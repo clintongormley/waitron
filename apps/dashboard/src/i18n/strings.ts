@@ -573,7 +573,7 @@ export const en = {
   "orders.credited_in_part": "Credited in part",
   "orders.left_on": "Left without paying ({date})",
   "orders.view": "View details",
-  "orders.detail_unavailable": "This order is not available. Choose another order.",
+  "orders.detail_unavailable": "This order is not available.",
   "orders.loading": "Loading orders",
   "orders.refused.status": "Choose a status from the list",
   "orders.refused.date": "Enter a date as day, month and year",
@@ -691,9 +691,9 @@ export const en = {
   "folders.matching_products_one": "{matching} of 1 product",
   "folders.no_active_station": "No active station assigned",
   "folders.routing_unavailable":
-    "Station routing unavailable: categories with no station are not marked. Try again later.",
+    "Station routing unavailable: categories with no station are not marked.",
   "folders.preview_loading": "Checking which products change station…",
-  "folders.preview_error": "The routing preview could not be loaded. Retry the preview or cancel.",
+  "folders.preview_error": "The routing preview could not be loaded.",
   "folders.preview_retry": "Retry preview",
   "folders.summary_loading": "Checking what this affects…",
   "folders.summary_error":
@@ -701,7 +701,7 @@ export const en = {
   "folders.summary_changed":
     "These categories changed while this window was open. Review the selection and choose Delete again.",
   "folders.changed_unshown":
-    "What these categories hold changed just as they were being deleted, so nothing was deleted. What is shown here is up to date; choose Delete to try again.",
+    "What these categories hold changed just as they were being deleted, so nothing was deleted. The counts shown here are up to date.",
   "folders.all_products": "All products",
   "folders.search": "Search products and categories",
   "folders.name": "Category name",
@@ -903,7 +903,7 @@ export const en = {
   "modifiers.count_products_one": "1 product",
   "modifiers.search_products": "Search products",
   "modifiers.no_product_usage": "No products use this list.",
-  "modifiers.usage_error": "The products could not be loaded. Try again.",
+  "modifiers.usage_error": "The products could not be loaded.",
   "modifiers.delete_list": "Delete list",
   "modifiers.disable": "Disable",
   "modifiers.edit_list": "Edit list",
@@ -920,7 +920,7 @@ export const en = {
   "options.description":
     "A choice the customer makes about a dish, such as how a steak is cooked or which milk. It goes to the kitchen with the dish and adds nothing to the bill. To charge for a choice, use",
   "options.loading": "Loading options…",
-  "options.load_error": "Options could not be loaded. Try again.",
+  "options.load_error": "Options could not be loaded.",
   "options.help": "Use options for choices the kitchen needs to see that do not change the price.",
   "options.help_label": "About options",
   "options.add": "Add options list",
@@ -956,7 +956,7 @@ export const en = {
   "extras.description":
     "Products a customer can add to a dish, such as a side of chips or an extra shot. Each one goes on the bill as its own line, with its own price and VAT. For a free choice, such as how a steak is cooked, use",
   "extras.loading": "Loading extras…",
-  "extras.load_error": "Extras could not be loaded. Try again.",
+  "extras.load_error": "Extras could not be loaded.",
   "extras.help": "Use extras to offer products that go on the bill with their own price and VAT.",
   "extras.help_label": "About extras",
   "extras.add": "Add extras list",
@@ -983,8 +983,7 @@ export const en = {
   "extras.remove_item": "Remove product",
   "extras.choose_product": "Add a product",
   "extras.new_product": "New product…",
-  "extras.new_product_load":
-    "The product editor couldn't be loaded. Choose New product to try again.",
+  "extras.new_product_load": "The product editor couldn't be loaded.",
   "extras.new_product_reload": "The product was saved. Try again to load it.",
   "extras.new_product_variant": "Choose a variant of the new product.",
   "extras.search_product": "Search products",
@@ -1008,9 +1007,9 @@ export const en = {
   "extras.items_required": "Add a product, or disable this list.",
   "extras.quantity_invalid": "Enter a whole number of at least 1, within the allowed limit.",
   "extras.price_invalid": "Use up to two decimals, or leave blank for the product price.",
-  "extras.duplicate_product": "This product is already on the list. Remove one of the two rows.",
+  "extras.duplicate_product": "This product is already on the list.",
   "extras.has_variants": "Has variants, so it can't be an extra",
-  "extras.has_variants_remove": "Has variants, so it can't be an extra. Remove it from this list.",
+  "extras.has_variants_remove": "Has variants, so it can't be an extra.",
 
   "nav.venue_settings": "Venue settings",
   "receipts.subtitle": "Subtitle",
@@ -1028,7 +1027,7 @@ export const en = {
     "Enter a valid phone number. Start foreign numbers with + and the country code.",
   "receipts.invalid_email": "Enter an email address such as name@example.com.",
   "receipts.invalid_logo": "Choose an image from the library.",
-  "receipts.logo_not_found": "This image is no longer in the library. Choose another.",
+  "receipts.logo_not_found": "This image is no longer in the library.",
   "receipts.footer_message_hint": "Printed at the bottom, e.g. a thank-you or opening hours",
   "receipts.preview": "Preview",
   "receipts.preview_language": "Preview language",
@@ -1189,14 +1188,12 @@ export const en = {
     "The save could not be confirmed. Review this field before editing again.",
   "translations.unstage": "Undo",
   "translations.unstage_named": "Undo edit · {name} · {language} · {field}",
-  "translations.uncertain":
-    "The save could not be confirmed. Retry these exact changes, or review every field before editing them again.",
+  "translations.uncertain": "The save could not be confirmed.",
   "translations.scope_shared":
     "Changes the shared customer-facing name wherever this definition is used.",
   "translations.scope_menu": "Changes this menu or section's customer-facing name.",
   "translations.scope_include": "Changes only this included folder's name in this menu.",
-  "translations.unavailable":
-    "This item is no longer available for translation. Open its editor to review it.",
+  "translations.unavailable": "This item is no longer available for translation.",
   "translations.name_bytes": "Keep each name within 4 KiB of UTF-8 text.",
   "translations.batch_bytes":
     "These edits exceed 256 KiB. Shorten or undo some names before saving.",
@@ -1206,8 +1203,7 @@ export const en = {
   "translations.show_all": "Show all",
   "translations.batch_full": "This batch has reached its 100-field limit.",
   "translations.capacity": "Your batch exceeds 100 fields. Unstage a field before saving.",
-  "translations.input_unavailable":
-    "This edit could not be staged. Review your staged edits and try again.",
+  "translations.input_unavailable": "This edit could not be staged.",
   "translations.previous": "Previous",
   "translations.next": "Next",
   "translations.page": "Page {page} of {pages}",
@@ -1319,8 +1315,7 @@ export const en = {
   "printers.probe_waiting": "Connecting to printer",
   "printers.probe_found":
     "Printer reachable. Choose Add below, then send a test print to check the printer.",
-  "printers.probe_missing":
-    "No print agent reported this address. Check the address, port, printer power and network connection, and make sure a print agent is online. Then try again.",
+  "printers.probe_missing": "No print agent reported this address.",
   "printers.probe_registered": "Printer reachable. This printer is already added.",
   "printers.probe_page_printer":
     "Printer reachable. It's an office printer, not a receipt printer: see its row below.",
@@ -1338,8 +1333,7 @@ export const en = {
     "Could not send the reprint for the original job ({time}). {reason}",
   "printers.preview_invoice_paper": "Invoice paper",
   "printers.preview_invoice_page": "Invoice page {page}",
-  "printers.reprint_destination_unavailable":
-    "That printer is unavailable. Choose another printer.",
+  "printers.reprint_destination_unavailable": "That printer is unavailable.",
   "printers.preview_paper": "Receipt paper",
   "printers.preview_cut": "Paper cut",
   "printers.preview_qr_data": "QR code content",
@@ -2497,8 +2491,7 @@ export const en = {
   "printers.agent_setup": "Open print agent",
   "printers.calibrate": "Calibrate printer",
   "printers.edit_calibrate_hint": "if you are not sure of these.",
-  "printers.setting_unavailable":
-    "This setting is not available for this printer. Close closes this window.",
+  "printers.setting_unavailable": "This setting is not available for this printer.",
   "printers.calibration_progress": "Step {step} of 3",
   "printers.calibration_job_failed": "Not printed: {reason}",
   "printers.calibration_layout": "Set paper width and resolution",
@@ -2645,30 +2638,22 @@ export const en = {
   "printers.bluetooth_forgetting": "Unpairing…",
   "printers.bluetooth_forgotten": "Unpaired",
   "printers.bluetooth_forget_failed": "Could not unpair",
-  "printers.bluetooth_pair_failed_general":
-    "check the printer is on, close by and ready to pair, then try again",
-  "printers.bluetooth_forget_failed_general":
-    "try again. If it keeps failing, switch the printer off and on, then try again",
   "printers.bluetooth_reason.pairing_refused":
-    "The printer refused to pair. It may still remember another box. Switch it off and on, put it in pairing mode and try again.",
+    "The printer refused to pair. It may still remember another box.",
   "printers.delete_bluetooth_warning_named":
-    "{printer} was deleted from Waitron but may still be paired to {agent}. Make sure that box is on and wait for any Bluetooth request to finish. Then add the printer and delete it again to clear the pairing.",
+    "{printer} was deleted from Waitron but may still be paired to {agent}.",
   "printers.delete_bluetooth_warning":
-    "{printer} was deleted from Waitron but may still be paired to a box. Make sure the box that used the printer is on and wait for any Bluetooth request to finish. Then add the printer and delete it again to clear the pairing.",
+    "{printer} was deleted from Waitron but may still be paired to a box.",
   "printers.bluetooth_reason.wrong_pin": "the PIN is not correct",
-  "printers.bluetooth_reason.pin_needed": "this printer needs a PIN. Enter it and try again",
-  "printers.bluetooth_reason.pin_too_slow":
-    "the printer stopped waiting for the PIN. Try again and enter it sooner",
+  "printers.bluetooth_reason.pin_needed": "this printer needs a PIN",
+  "printers.bluetooth_reason.pin_too_slow": "the printer stopped waiting for the PIN",
   "printers.bluetooth_reason.unsupported_method":
-    "this printer asks for a pairing method Waitron does not support. If it has a USB or network port, connect it that way instead",
-  "printers.bluetooth_reason.not_found": "the printer was not found. Scan again, then pair",
-  "printers.bluetooth_reason.out_of_range":
-    "the printer is off or out of range. Switch it on, bring it closer and try again",
-  "printers.bluetooth_reason.timed_out":
-    "the printer did not answer in time. Check it is on and ready to pair, then try again",
-  "printers.bluetooth_reason.bluetooth_unavailable":
-    "the print agent's Bluetooth is not available. Check Bluetooth is on where the print agent runs, then try again",
-  "printers.bluetooth_no_answer": "No answer from the print agent — try again",
+    "this printer asks for a pairing method Waitron does not support",
+  "printers.bluetooth_reason.not_found": "the printer was not found",
+  "printers.bluetooth_reason.out_of_range": "the printer is off or out of range",
+  "printers.bluetooth_reason.timed_out": "the printer did not answer in time",
+  "printers.bluetooth_reason.bluetooth_unavailable": "the print agent's Bluetooth is not available",
+  "printers.bluetooth_no_answer": "No answer from the print agent",
   "printers.bluetooth_not_seen": "No longer found by the scan",
   "printers.jobs_title": "Print queue",
   "printers.agents_search": "Search print agents",
@@ -3231,7 +3216,7 @@ export const en = {
   "editor.ordered_on_own_group": "Ordering",
   "editor.per_unit": "per {unit}",
   "editor.summary_course": "Course",
-  "editor.field_rejected": "The box rejected this value. Check it and try again.",
+  "editor.field_rejected": "The box rejected this value.",
   "editor.clock_unconfirmed":
     "Not saved: the box is waiting for its time to be confirmed. Confirm it on the Box status page, or with “Check the time” on a till.",
   "editor.price": "Price",
@@ -4123,8 +4108,8 @@ export const en = {
   "menus.set_menu_copy_dishes": "Copy dishes from another set menu",
   "menus.set_menu_copy_confirm": "Copy dishes",
   "menus.set_menu_no_copy_source": "There are no other set menus to copy dishes from.",
-  "menus.set_menu_products_load_error": "The products could not be loaded. Try again.",
-  "menus.set_menu_sources_load_error": "The set menus could not be loaded. Try again.",
+  "menus.set_menu_products_load_error": "The products could not be loaded.",
+  "menus.set_menu_sources_load_error": "The set menus could not be loaded.",
   "menus.set_menu_cannot_add_measured":
     "{name} is sold by weight or measure, and a set menu covers one portion of each dish. Sell it à la carte, or sell it by the portion on the product.",
   "menus.set_menu_cannot_add_measured_unnamed":
@@ -4138,16 +4123,11 @@ export const en = {
   "menus.set_menu_fix_before_publishing": "Fix before publishing",
   "menus.set_menu_no_dishes": "Add a dish to this set menu.",
   "menus.set_menu_no_lines": "Add a line to say what one set menu includes.",
-  "menus.set_menu_line_without_course":
-    "Saved line {number} needs a course. Choose a course or remove the line.",
-  "menus.set_menu_line_unfillable":
-    "No dish counts towards saved line {number}. Add a dish in one of its courses or change the line.",
-  "menus.set_menu_dish_not_included":
-    "{name} counts as {course}, which no line includes. Add {course} to a line, or leave {variant} out.",
-  "menus.set_menu_dish_without_course":
-    "{name} has no course. Choose a course for it or leave it out.",
-  "menus.set_menu_dish_by_measure":
-    "{name} is now sold by weight or measure. Leave it out, or sell it by the portion on the product.",
+  "menus.set_menu_line_without_course": "Saved line {number} needs a course.",
+  "menus.set_menu_line_unfillable": "No dish counts towards saved line {number}.",
+  "menus.set_menu_dish_not_included": "{name} counts as {course}, which no line includes.",
+  "menus.set_menu_dish_without_course": "{name} has no course.",
+  "menus.set_menu_dish_by_measure": "{name} is now sold by weight or measure.",
   "menus.set_menu_edit_product": "Edit {name}",
   "menu_preview.set_menu_problem_count_one": "{name} has 1 problem",
   "menu_preview.set_menu_problem_count": "{name} has {count} problems",
@@ -4159,7 +4139,7 @@ export const en = {
   "menus.copy": "Copy…",
   "menus.copy_action": "Copy",
   "menus.copy_heading": "Copy {name}",
-  "menus.name_taken": "Another menu already has this name. Enter a different name.",
+  "menus.name_taken": "Another menu already has this name.",
   "menus.rename_heading": "Rename {name}",
   "menus.open": "Open",
   "menus.unavailable": "This menu is not available in this list.",
@@ -4172,8 +4152,7 @@ export const en = {
   "menus.delete_starting": "New main menu for {name}",
   "menus.delete_staff": "New staff menu for {name}",
   "menus.delete_remove_staff": "Staff will no longer be able to switch to this menu in {name}.",
-  "menus.delete_period_blocked":
-    "No replacement is available for {name}. Set up another full menu for this period before deleting this one.",
+  "menus.delete_period_blocked": "No replacement is available for {name}.",
   "menus.delete_period_publish": "Publish another full menu for {name} before deleting this one.",
   "menus.delete_default_reason": "New departments start with the venue default menu.",
   "menus.delete_default_blocked": "Publish another full menu, then delete this one.",
@@ -4279,21 +4258,17 @@ export const en = {
     "Off: its sections and products appear in this list directly, in their own order.",
   "menus.include_names_required":
     "Add the folder's customer-facing name in the main language, or remove all of the folder's customer-facing names.",
-  "menus.include_image_invalid":
-    "The folder's image is not in the library. Choose another, or remove it.",
-  "menus.include_color_invalid":
-    "The folder's colour was not accepted. Choose another colour, or no colour.",
+  "menus.include_image_invalid": "The folder's image is not in the library.",
+  "menus.include_color_invalid": "The folder's colour was not accepted.",
 
   "menus.new_section_heading": "Add section to {list}",
-  "menus.section_not_added":
-    "{name} was created, but it could not be added to this list. Choose it below to add it.",
+  "menus.section_not_added": "{name} was created, but it could not be added to this list.",
   "menus.section_not_added_to": "{name} was created, but it could not be added to {list}.",
   "menus.list_gone":
     "Another change took {name} away from where you were editing it, so its window was closed.",
   "menus.list_gone_saved":
     "Your change to {name} was saved, but meanwhile another change took it away from where you were editing it.",
-  "menus.schedule_not_saved":
-    "The schedule change for {name} was not confirmed. Open its Preview tab and check Scheduled versions before trying again.",
+  "menus.schedule_not_saved": "The schedule change for {name} was not confirmed.",
   "menus.change_not_saved": "Your change to {name} was not saved. {reason}",
   "menus.tab_preview": "Preview",
   "menus.tab_customer_menu": "Customer menu",
@@ -4390,8 +4365,7 @@ export const en = {
   "customer_menu.print_action": "Print or save as PDF",
   "customer_menu.print_position": "Page {page} of {count}",
   "customer_menu.print_preview": "Print preview",
-  "customer_menu.print_too_large":
-    "An item does not fit on this paper. Choose larger paper or smaller photos.",
+  "customer_menu.print_too_large": "An item does not fit on this paper.",
   "customer_menu.print_loading": "Preparing pages…",
   "customer_menu.settings": "Settings",
   "customer_menu.address": "Address",
@@ -4463,7 +4437,7 @@ export const en = {
   "customer_menu.style.dishLines": "Lines",
   "customer_menu.style.no_lines": "None",
   "customer_menu.style.between_dishes": "Between dishes",
-  "customer_menu.style.logo_missing": "This logo is unavailable. Choose another or remove it.",
+  "customer_menu.style.logo_missing": "This logo is unavailable.",
   "customer_menu.style.pageColor": "Page colour",
   "customer_menu.style.textColor": "Text colour",
   "customer_menu.style.headingColor": "Heading colour",
@@ -4570,8 +4544,7 @@ export const en = {
   "live_declarations.update": "Update now",
   "live_declarations.not_now": "Not now",
   "live_declarations.retry": "Try again",
-  "live_declarations.refused":
-    "The product is saved, but these menus were not updated: {menus}. Try again, or publish them.",
+  "live_declarations.refused": "The product is saved, but these menus were not updated: {menus}.",
   "live_declarations.unconfirmed":
     "The product is saved, but Waitron could not confirm the update for: {menus}.",
   "menu_preview.document_heading": "The menu as it will be published",
@@ -4617,8 +4590,7 @@ export const en = {
   "menu_patch.no_image": "no image",
   "menu_patch.current_image": "current image",
   "menu_patch.new_image": "new image",
-  "menu_patch.image_not_found":
-    "This image is no longer in the image library. Choose another, or remove it.",
+  "menu_patch.image_not_found": "This image is no longer in the image library.",
   "menu_patch.open_orders_note": "Lines already on open orders keep their old price.",
   "menu_patch.declarations": "Use the product's current allergens and diets",
   "menu_patch.declarations_variants":
@@ -4646,7 +4618,7 @@ export const en = {
   "menu_patch.put_live": "Put live now",
   "menu_patch.reload": "Reload",
   "menu_patch.base_changed_live":
-    "Version {liveNumber} went live while you were patching. Reload to patch it instead; changes that still fit are kept.",
+    "Version {liveNumber} went live while you were patching. Changes that still fit can be kept.",
   "menu_patch.dropped_one": "1 change no longer fits the live version and was dropped.",
   "menu_patch.dropped_many": "{count} changes no longer fit the live version and were dropped.",
   "menu_patch.trimmed_one": "1 change lost what was typed in a language that was removed.",
@@ -4676,30 +4648,24 @@ export const en = {
   "menu_publications.date_required": "Choose a date.",
   "menu_publications.time_required": "Choose a time.",
   "menu_publications.schedule_action": "Schedule",
-  "menu_publications.late_refusal":
-    "An earlier schedule change may not have gone through. Check Scheduled versions and make the change again if it is not there.",
-  "menu_publications.time_skipped": "The clock skips {time} on {date}. Choose another time.",
-  "menu_publications.time_repeated":
-    "{time} happens twice on {date}, because the clocks go back. Choose which.",
+  "menu_publications.late_refusal": "An earlier schedule change may not have gone through.",
+  "menu_publications.time_skipped": "The clock skips {time} on {date}.",
+  "menu_publications.time_repeated": "{time} happens twice on {date}, because the clocks go back.",
   "menu_publications.occurrence_label": "Which {time}",
   "menu_publications.occurrence_choose": "Choose a time",
   "menu_publications.preview_unavailable":
-    "The preview could not be read, so nothing was scheduled. Try again once the preview shows.",
+    "The preview could not be read, so nothing was scheduled.",
   "menu_publications.occurrence_earlier": "First {time} (UTC{offset})",
   "menu_publications.occurrence_later": "Second {time} (UTC{offset})",
   "menu_publications.in_the_way_item": "{number} ({time})",
   "menu_publications.in_the_way_earlier":
-    "Version {number}, scheduled for {time}, must go live first. Cancel it or move it earlier, then try again.",
-  "menu_publications.in_the_way_earlier_many":
-    "Versions {list} must go live first. Cancel them or move them earlier, then try again.",
+    "Version {number}, scheduled for {time}, must go live first.",
+  "menu_publications.in_the_way_earlier_many": "Versions {list} must go live first.",
   "menu_publications.in_the_way_later":
-    "Version {number}, scheduled for {time}, must go live after this one. Cancel it or move it later, then try again.",
-  "menu_publications.in_the_way_later_many":
-    "Versions {list} must go live after this one. Cancel them or move them later, then try again.",
-  "menu_publications.in_the_way_now":
-    "Version {number}, scheduled for {time}, must go live first. Cancel it, or publish once it is live.",
-  "menu_publications.in_the_way_now_many":
-    "Versions {list} must go live first. Cancel them, or publish once they are live.",
+    "Version {number}, scheduled for {time}, must go live after this one.",
+  "menu_publications.in_the_way_later_many": "Versions {list} must go live after this one.",
+  "menu_publications.in_the_way_now": "Version {number}, scheduled for {time}, must go live first.",
+  "menu_publications.in_the_way_now_many": "Versions {list} must go live first.",
   "menu_publications.move": "Change time",
   "menu_publications.move_dialog": "Change time…",
   "menu_publications.move_heading": "Change the time of version {number}",
@@ -5952,7 +5918,7 @@ export const es: Record<StringKey, string> = {
   "orders.credited_in_part": "Abonada en parte",
   "orders.left_on": "Se fueron sin pagar ({date})",
   "orders.view": "Ver detalle",
-  "orders.detail_unavailable": "Este pedido no está disponible. Elige otro pedido.",
+  "orders.detail_unavailable": "Este pedido no está disponible.",
   "orders.loading": "Cargando pedidos",
   "orders.refused.status": "Elige un estado de la lista",
   "orders.refused.date": "Escribe la fecha con día, mes y año",
@@ -6074,10 +6040,9 @@ export const es: Record<StringKey, string> = {
   "folders.matching_products_one": "{matching} de 1 producto",
   "folders.no_active_station": "Ninguna estación activa asignada",
   "folders.routing_unavailable":
-    "Envío a la estación no disponible: las categorías sin estación no se marcan. Inténtalo más tarde.",
+    "Envío a la estación no disponible: las categorías sin estación no se marcan.",
   "folders.preview_loading": "Comprobando qué productos cambian de estación…",
-  "folders.preview_error":
-    "No se ha podido cargar la vista previa de los destinos. Vuelve a intentarlo o cancela.",
+  "folders.preview_error": "No se ha podido cargar la vista previa de los destinos.",
   "folders.preview_retry": "Reintentar vista previa",
   "folders.summary_loading": "Comprobando a qué afecta…",
   "folders.summary_error":
@@ -6085,7 +6050,7 @@ export const es: Record<StringKey, string> = {
   "folders.summary_changed":
     "Estas categorías cambiaron mientras la ventana estaba abierta. Revisa la selección y vuelve a elegir Eliminar.",
   "folders.changed_unshown":
-    "Lo que contienen estas categorías ha cambiado justo mientras se eliminaban, así que no se ha eliminado nada. Lo que se muestra aquí está actualizado; elige Eliminar para volver a intentarlo.",
+    "Lo que contienen estas categorías ha cambiado justo mientras se eliminaban, así que no se ha eliminado nada. Las cifras que se muestran aquí están actualizadas.",
   "folders.all_products": "Todos los productos",
   "folders.search": "Buscar productos y categorías",
   "folders.name": "Nombre de la categoría",
@@ -6295,7 +6260,7 @@ export const es: Record<StringKey, string> = {
   "modifiers.count_products_one": "1 producto",
   "modifiers.search_products": "Buscar productos",
   "modifiers.no_product_usage": "Ningún producto usa esta lista.",
-  "modifiers.usage_error": "No se pudieron cargar los productos. Inténtalo de nuevo.",
+  "modifiers.usage_error": "No se pudieron cargar los productos.",
   "modifiers.delete_list": "Eliminar lista",
   "modifiers.disable": "Deshabilitar",
   "modifiers.edit_list": "Editar lista",
@@ -6310,7 +6275,7 @@ export const es: Record<StringKey, string> = {
   "options.description":
     "Una elección que el cliente hace sobre un plato, como el punto de la carne o qué leche quiere. Va a cocina con el plato y no añade nada a la cuenta. Para cobrar por una elección, usa",
   "options.loading": "Cargando opciones…",
-  "options.load_error": "No se pudieron cargar las opciones. Inténtalo de nuevo.",
+  "options.load_error": "No se pudieron cargar las opciones.",
   "options.help":
     "Usa opciones para las elecciones que cocina necesita ver y que no cambian el precio.",
   "options.help_label": "Acerca de las opciones",
@@ -6346,7 +6311,7 @@ export const es: Record<StringKey, string> = {
   "extras.description":
     "Productos que el cliente puede añadir a un plato, como una ración de patatas o una carga extra de café. Cada uno va en la cuenta como una línea propia, con su precio y su IVA. Para una elección sin coste, como el punto de la carne, usa",
   "extras.loading": "Cargando extras…",
-  "extras.load_error": "No se pudieron cargar los extras. Inténtalo de nuevo.",
+  "extras.load_error": "No se pudieron cargar los extras.",
   "extras.help":
     "Usa extras para ofrecer productos que van en la cuenta con su propio precio y su IVA.",
   "extras.help_label": "Acerca de los extras",
@@ -6374,8 +6339,7 @@ export const es: Record<StringKey, string> = {
   "extras.remove_item": "Quitar producto",
   "extras.choose_product": "Añadir un producto",
   "extras.new_product": "Nuevo producto…",
-  "extras.new_product_load":
-    "No se pudo cargar el editor. Elige Nuevo producto para volver a intentarlo.",
+  "extras.new_product_load": "No se pudo cargar el editor.",
   "extras.new_product_reload": "El producto se ha guardado. Vuelve a intentarlo para cargarlo.",
   "extras.new_product_variant": "Elige una variante del nuevo producto.",
   "extras.search_product": "Buscar productos",
@@ -6402,10 +6366,9 @@ export const es: Record<StringKey, string> = {
     "Introduce un número entero de al menos 1, dentro del límite permitido.",
   "extras.price_invalid":
     "Usa hasta dos decimales o déjalo vacío para cobrar el precio del producto.",
-  "extras.duplicate_product": "Este producto ya está en la lista. Quita una de las dos filas.",
+  "extras.duplicate_product": "Este producto ya está en la lista.",
   "extras.has_variants": "Tiene variantes, así que no puede ser un extra",
-  "extras.has_variants_remove":
-    "Tiene variantes, así que no puede ser un extra. Quítalo de esta lista.",
+  "extras.has_variants_remove": "Tiene variantes, así que no puede ser un extra.",
 
   "nav.venue_settings": "Ajustes del local",
   "receipts.subtitle": "Subtítulo",
@@ -6424,7 +6387,7 @@ export const es: Record<StringKey, string> = {
     "Introduce un teléfono válido. Empieza los números extranjeros con + y el prefijo del país.",
   "receipts.invalid_email": "Introduce un correo electrónico como nombre@ejemplo.com.",
   "receipts.invalid_logo": "Elige una imagen de la biblioteca.",
-  "receipts.logo_not_found": "Esta imagen ya no está en la biblioteca. Elige otra.",
+  "receipts.logo_not_found": "Esta imagen ya no está en la biblioteca.",
   "receipts.footer_message_hint": "Se imprime al final; p. ej., un agradecimiento o el horario",
   "receipts.preview": "Vista previa",
   "receipts.preview_language": "Idioma de la vista previa",
@@ -6589,14 +6552,12 @@ export const es: Record<StringKey, string> = {
     "No se ha podido confirmar el guardado. Revisa este campo antes de volver a editarlo.",
   "translations.unstage": "Deshacer",
   "translations.unstage_named": "Deshacer cambio · {name} · {language} · {field}",
-  "translations.uncertain":
-    "No se ha podido confirmar el guardado. Reintenta estos mismos cambios o revisa cada campo antes de volver a editarlos.",
+  "translations.uncertain": "No se ha podido confirmar el guardado.",
   "translations.scope_shared":
     "Cambia el nombre para el cliente en todos los lugares que usan esta definición.",
   "translations.scope_menu": "Cambia el nombre para el cliente de esta carta o sección.",
   "translations.scope_include": "Cambia solo el nombre de esta carpeta incluida en esta carta.",
-  "translations.unavailable":
-    "Este elemento ya no está disponible para traducir. Abre su editor para revisarlo.",
+  "translations.unavailable": "Este elemento ya no está disponible para traducir.",
   "translations.name_bytes": "Cada nombre debe ocupar como máximo 4 KiB de texto UTF-8.",
   "translations.batch_bytes":
     "Estos cambios superan 256 KiB. Acorta o deshaz algunos nombres antes de guardar.",
@@ -6604,8 +6565,7 @@ export const es: Record<StringKey, string> = {
   "translations.hidden": "{count} cambios ocultos",
   "translations.show_edited": "Ver solo los editados",
   "translations.show_all": "Ver todos",
-  "translations.input_unavailable":
-    "No se ha podido preparar este cambio. Revisa los cambios pendientes e inténtalo de nuevo.",
+  "translations.input_unavailable": "No se ha podido preparar este cambio.",
   "translations.batch_full": "Este lote ha llegado al límite de 100 campos.",
   "translations.capacity":
     "El lote supera los 100 campos. Retira un campo del lote antes de guardar.",
@@ -6722,8 +6682,7 @@ export const es: Record<StringKey, string> = {
   "printers.probe_waiting": "Conectando con la impresora",
   "printers.probe_found":
     "Impresora accesible. Elige Añadir abajo y envía una impresión de prueba para comprobarla.",
-  "printers.probe_missing":
-    "Ningún agente de impresión ha comunicado esta dirección. Revisa la dirección, el puerto, la alimentación y la conexión de la impresora, y comprueba que haya un agente conectado. Después, inténtalo de nuevo.",
+  "printers.probe_missing": "Ningún agente de impresión ha comunicado esta dirección.",
   "printers.probe_registered": "Impresora accesible. Esta impresora ya está añadida.",
   "printers.probe_page_printer":
     "Impresora accesible. Es una impresora de oficina, no de tickets: mira su fila abajo.",
@@ -6742,8 +6701,7 @@ export const es: Record<StringKey, string> = {
     "No se pudo enviar la reimpresión del trabajo original ({time}). {reason}",
   "printers.preview_invoice_paper": "Papel de la factura",
   "printers.preview_invoice_page": "Página {page} de la factura",
-  "printers.reprint_destination_unavailable":
-    "Esa impresora no está disponible. Elige otra impresora.",
+  "printers.reprint_destination_unavailable": "Esa impresora no está disponible.",
   "printers.preview_paper": "Papel del recibo",
   "printers.preview_cut": "Corte de papel",
   "printers.preview_qr_data": "Contenido del código QR",
@@ -7920,8 +7878,7 @@ export const es: Record<StringKey, string> = {
   "printers.agent_setup": "Abrir agente de impresión",
   "printers.calibrate": "Calibrar impresora",
   "printers.edit_calibrate_hint": "si tienes dudas sobre estos ajustes.",
-  "printers.setting_unavailable":
-    "Este ajuste no está disponible para esta impresora. Cerrar cierra esta ventana.",
+  "printers.setting_unavailable": "Este ajuste no está disponible para esta impresora.",
   "printers.calibration_progress": "Paso {step} de 3",
   "printers.calibration_job_failed": "No se ha impreso: {reason}",
   "printers.calibration_layout": "Ajusta el ancho y la resolución",
@@ -8072,32 +8029,23 @@ export const es: Record<StringKey, string> = {
   "printers.bluetooth_forgetting": "Desvinculando…",
   "printers.bluetooth_forgotten": "Desvinculado",
   "printers.bluetooth_forget_failed": "No se pudo desvincular",
-  "printers.bluetooth_pair_failed_general":
-    "comprueba que la impresora esté encendida, cerca y lista para emparejar, y vuelve a intentarlo",
-  "printers.bluetooth_forget_failed_general":
-    "vuelve a intentarlo. Si sigue fallando, apaga y enciende la impresora y vuelve a intentarlo",
   "printers.bluetooth_reason.pairing_refused":
-    "La impresora rechazó el emparejamiento. Puede que aún recuerde otra caja. Apágala y vuelve a encenderla, ponla en modo de emparejamiento e inténtalo de nuevo.",
+    "La impresora rechazó el emparejamiento. Puede que aún recuerde otro servidor.",
   "printers.delete_bluetooth_warning_named":
-    "{printer} se eliminó de Waitron, pero puede seguir vinculada a {agent}. Comprueba que esa caja esté encendida y espera a que termine cualquier solicitud Bluetooth. Después, vuelve a añadir la impresora y elimínala de nuevo para desvincularla.",
+    "{printer} se eliminó de Waitron, pero puede seguir vinculada a {agent}.",
   "printers.delete_bluetooth_warning":
-    "{printer} se eliminó de Waitron, pero puede seguir vinculada a una caja. Comprueba que la caja que usaba la impresora esté encendida y espera a que termine cualquier solicitud Bluetooth. Después, vuelve a añadir la impresora y elimínala de nuevo para desvincularla.",
+    "{printer} se eliminó de Waitron, pero puede seguir vinculada a un servidor.",
   "printers.bluetooth_reason.wrong_pin": "el PIN no es correcto",
-  "printers.bluetooth_reason.pin_needed":
-    "esta impresora necesita un PIN. Introdúcelo y vuelve a intentarlo",
-  "printers.bluetooth_reason.pin_too_slow":
-    "la impresora dejó de esperar el PIN. Vuelve a intentarlo e introdúcelo más rápido",
+  "printers.bluetooth_reason.pin_needed": "esta impresora necesita un PIN",
+  "printers.bluetooth_reason.pin_too_slow": "la impresora dejó de esperar el PIN",
   "printers.bluetooth_reason.unsupported_method":
-    "esta impresora pide un método de emparejamiento que Waitron no admite. Si tiene USB o conexión de red, conéctala así",
-  "printers.bluetooth_reason.not_found":
-    "no se encontró la impresora. Vuelve a buscar y luego empareja",
-  "printers.bluetooth_reason.out_of_range":
-    "la impresora está apagada o fuera de alcance. Enciéndela, acércala y vuelve a intentarlo",
-  "printers.bluetooth_reason.timed_out":
-    "la impresora no respondió a tiempo. Comprueba que esté encendida y lista para emparejar, y vuelve a intentarlo",
+    "esta impresora pide un método de emparejamiento que Waitron no admite",
+  "printers.bluetooth_reason.not_found": "no se encontró la impresora",
+  "printers.bluetooth_reason.out_of_range": "la impresora está apagada o fuera de alcance",
+  "printers.bluetooth_reason.timed_out": "la impresora no respondió a tiempo",
   "printers.bluetooth_reason.bluetooth_unavailable":
-    "el Bluetooth del agente de impresión no está disponible. Comprueba que el Bluetooth esté activado donde funciona el agente de impresión y vuelve a intentarlo",
-  "printers.bluetooth_no_answer": "El agente de impresión no ha respondido; inténtalo de nuevo",
+    "el Bluetooth del agente de impresión no está disponible",
+  "printers.bluetooth_no_answer": "El agente de impresión no respondió",
   "printers.bluetooth_not_seen": "La búsqueda ya no lo encuentra",
   "printers.jobs_title": "Cola de impresión",
   "printers.agents_search": "Buscar agentes de impresión",
@@ -8687,7 +8635,7 @@ export const es: Record<StringKey, string> = {
   "editor.ordered_on_own_group": "Pedidos",
   "editor.per_unit": "por {unit}",
   "editor.summary_course": "Orden de plato",
-  "editor.field_rejected": "El servidor rechazó este valor. Revísalo e inténtalo de nuevo.",
+  "editor.field_rejected": "El servidor rechazó este valor.",
   "editor.clock_unconfirmed":
     "No se ha guardado: el servidor espera a que se confirme su hora. Confírmala en Estado del servidor o con «Comprobar la hora» en una caja.",
   "editor.price": "Precio",
@@ -9586,9 +9534,8 @@ export const es: Record<StringKey, string> = {
   "menus.set_menu_copy_dishes": "Copiar platos de otro menú",
   "menus.set_menu_copy_confirm": "Copiar platos",
   "menus.set_menu_no_copy_source": "No hay otro menú del que copiar platos.",
-  "menus.set_menu_products_load_error":
-    "No se han podido cargar los productos. Inténtalo de nuevo.",
-  "menus.set_menu_sources_load_error": "No se han podido cargar los menús. Inténtalo de nuevo.",
+  "menus.set_menu_products_load_error": "No se han podido cargar los productos.",
+  "menus.set_menu_sources_load_error": "No se han podido cargar los menús.",
   "menus.set_menu_cannot_add_measured":
     "{name} se vende al peso o por medida, y un menú cubre una ración de cada plato. Véndelo a la carta, o por ración en el producto.",
   "menus.set_menu_cannot_add_measured_unnamed":
@@ -9602,15 +9549,12 @@ export const es: Record<StringKey, string> = {
   "menus.set_menu_fix_before_publishing": "Corrige estos problemas antes de publicar",
   "menus.set_menu_no_dishes": "Añade un plato a este menú.",
   "menus.set_menu_no_lines": "Añade una línea para indicar qué incluye el menú.",
-  "menus.set_menu_line_without_course":
-    "La línea guardada {number} necesita un orden de plato. Elige uno o quita la línea.",
-  "menus.set_menu_line_unfillable":
-    "Ningún plato cuenta para la línea guardada {number}. Añade un plato con uno de los órdenes de plato de la línea o cambia la línea.",
+  "menus.set_menu_line_without_course": "La línea guardada {number} necesita un orden de plato.",
+  "menus.set_menu_line_unfillable": "Ningún plato cuenta para la línea guardada {number}.",
   "menus.set_menu_dish_not_included":
-    "{name} cuenta como {course}, pero ninguna línea incluye ese orden de plato. Añade {course} a una línea o excluye {variant}.",
-  "menus.set_menu_dish_without_course": "{name} no tiene orden de plato. Asígnale uno o exclúyelo.",
-  "menus.set_menu_dish_by_measure":
-    "{name} ahora se vende al peso o por medida. Exclúyelo o cambia el producto para venderlo por ración.",
+    "{name} cuenta como {course}, pero ninguna línea incluye ese orden de plato.",
+  "menus.set_menu_dish_without_course": "{name} no tiene orden de plato.",
+  "menus.set_menu_dish_by_measure": "{name} ahora se vende al peso o por medida.",
   "menus.set_menu_edit_product": "Editar {name}",
   "menu_preview.set_menu_problem_count_one": "{name} tiene 1 problema",
   "menu_preview.set_menu_problem_count": "{name} tiene {count} problemas",
@@ -9622,7 +9566,7 @@ export const es: Record<StringKey, string> = {
   "menus.copy": "Copiar…",
   "menus.copy_action": "Copiar",
   "menus.copy_heading": "Copiar {name}",
-  "menus.name_taken": "Otra carta ya tiene este nombre. Introduce otro nombre.",
+  "menus.name_taken": "Otra carta ya tiene este nombre.",
   "menus.rename_heading": "Cambiar el nombre de {name}",
   "menus.open": "Abrir",
   "menus.unavailable": "Esta carta no está disponible en esta lista.",
@@ -9635,8 +9579,7 @@ export const es: Record<StringKey, string> = {
   "menus.delete_starting": "Nueva carta principal para {name}",
   "menus.delete_staff": "Nueva carta del personal para {name}",
   "menus.delete_remove_staff": "El personal ya no podrá cambiar a esta carta en {name}.",
-  "menus.delete_period_blocked":
-    "No hay otra carta disponible para {name}. Configura otra carta completa para este periodo antes de eliminar esta.",
+  "menus.delete_period_blocked": "No hay otra carta disponible para {name}.",
   "menus.delete_period_publish": "Publica otra carta completa para {name} antes de eliminar esta.",
   "menus.delete_default_reason":
     "Los nuevos departamentos empiezan con la carta predeterminada del local.",
@@ -9745,20 +9688,17 @@ export const es: Record<StringKey, string> = {
     "Desactivado: sus secciones y productos aparecen directamente en esta lista, en su propio orden.",
   "menus.include_names_required":
     "Añade el nombre de la carpeta para el cliente en el idioma principal, o quita todos los nombres de la carpeta para el cliente.",
-  "menus.include_image_invalid":
-    "La imagen de la carpeta no está en la biblioteca. Elige otra o quítala.",
-  "menus.include_color_invalid": "No se aceptó el color de la carpeta. Elige otro color o ninguno.",
+  "menus.include_image_invalid": "La imagen de la carpeta no está en la biblioteca.",
+  "menus.include_color_invalid": "No se aceptó el color de la carpeta.",
 
   "menus.new_section_heading": "Añadir sección a {list}",
-  "menus.section_not_added":
-    "Se creó {name}, pero no se pudo añadir a esta lista. Elígela abajo para añadirla.",
+  "menus.section_not_added": "Se creó {name}, pero no se pudo añadir a esta lista.",
   "menus.section_not_added_to": "Se creó {name}, pero no se pudo añadir a {list}.",
   "menus.list_gone":
     "Otro cambio ha quitado {name} de donde la estabas editando, así que se ha cerrado su ventana.",
   "menus.list_gone_saved":
     "Se ha guardado tu cambio en {name}, pero entretanto otro cambio la ha quitado de donde la estabas editando.",
-  "menus.schedule_not_saved":
-    "No se ha confirmado el cambio de programación de {name}. Abre su pestaña Vista previa y comprueba las Versiones programadas antes de volver a intentarlo.",
+  "menus.schedule_not_saved": "No se ha confirmado el cambio de programación de {name}.",
   "menus.change_not_saved": "No se ha guardado tu cambio en {name}. {reason}",
   "menus.tab_preview": "Vista previa",
   "menus.tab_customer_menu": "Carta para clientes",
@@ -9855,8 +9795,7 @@ export const es: Record<StringKey, string> = {
   "customer_menu.print_action": "Imprimir o guardar como PDF",
   "customer_menu.print_position": "Página {page} de {count}",
   "customer_menu.print_preview": "Vista previa de impresión",
-  "customer_menu.print_too_large":
-    "Un elemento no cabe en este papel. Elige un papel más grande o fotos más pequeñas.",
+  "customer_menu.print_too_large": "Un elemento no cabe en este papel.",
   "customer_menu.print_loading": "Preparando las páginas…",
   "customer_menu.settings": "Ajustes",
   "customer_menu.address": "Dirección",
@@ -9930,7 +9869,7 @@ export const es: Record<StringKey, string> = {
   "customer_menu.style.dishLines": "Líneas",
   "customer_menu.style.no_lines": "Ninguna",
   "customer_menu.style.between_dishes": "Entre platos",
-  "customer_menu.style.logo_missing": "Este logotipo no está disponible. Elige otro o quítalo.",
+  "customer_menu.style.logo_missing": "Este logotipo no está disponible.",
   "customer_menu.style.pageColor": "Color de la página",
   "customer_menu.style.textColor": "Color del texto",
   "customer_menu.style.headingColor": "Color de los títulos",
@@ -10042,7 +9981,7 @@ export const es: Record<StringKey, string> = {
   "live_declarations.not_now": "Ahora no",
   "live_declarations.retry": "Volver a intentar",
   "live_declarations.refused":
-    "El producto se ha guardado, pero no se han actualizado estas cartas: {menus}. Vuelve a intentarlo o publícalas.",
+    "El producto se ha guardado, pero no se han actualizado estas cartas: {menus}.",
   "live_declarations.unconfirmed":
     "El producto se ha guardado, pero Waitron no ha podido confirmar la actualización de estas cartas: {menus}.",
   "menu_preview.document_heading": "La carta tal como se publicará",
@@ -10088,8 +10027,7 @@ export const es: Record<StringKey, string> = {
   "menu_patch.no_image": "sin imagen",
   "menu_patch.current_image": "imagen actual",
   "menu_patch.new_image": "imagen nueva",
-  "menu_patch.image_not_found":
-    "Esta imagen ya no está en la biblioteca de imágenes. Elige otra o quítala.",
+  "menu_patch.image_not_found": "Esta imagen ya no está en la biblioteca de imágenes.",
   "menu_patch.open_orders_note":
     "Las líneas que ya están en pedidos abiertos mantienen su precio anterior.",
   "menu_patch.declarations": "Usar los alérgenos y dietas actuales del producto",
@@ -10119,7 +10057,7 @@ export const es: Record<StringKey, string> = {
   "menu_patch.put_live": "Publicar la corrección",
   "menu_patch.reload": "Volver a cargar",
   "menu_patch.base_changed_live":
-    "La versión {liveNumber} se ha publicado mientras corregías la carta. Vuelve a cargar para corregir esa versión; se conservan las correcciones que todavía encajan.",
+    "La versión {liveNumber} se ha publicado mientras corregías la carta. Las correcciones que todavía encajan se pueden conservar.",
   "menu_patch.dropped_one": "1 corrección ya no encaja en la versión publicada y se ha descartado.",
   "menu_patch.dropped_many":
     "{count} correcciones ya no encajan en la versión publicada y se han descartado.",
@@ -10152,29 +10090,26 @@ export const es: Record<StringKey, string> = {
   "menu_publications.time_required": "Elige una hora.",
   "menu_publications.schedule_action": "Programar",
   "menu_publications.late_refusal":
-    "Puede que un cambio de programación anterior no se haya completado. Comprueba Versiones programadas y repítelo si no aparece.",
-  "menu_publications.time_skipped": "El reloj se salta las {time} el {date}. Elige otra hora.",
-  "menu_publications.time_repeated":
-    "Las {time} se repiten el {date}, porque se atrasa la hora. Elige cuál de las dos.",
+    "Puede que un cambio de programación anterior no se haya completado.",
+  "menu_publications.time_skipped": "El reloj se salta las {time} el {date}.",
+  "menu_publications.time_repeated": "Las {time} se repiten el {date}, porque se atrasa la hora.",
   "menu_publications.occurrence_label": "Cuál de las {time}",
   "menu_publications.occurrence_choose": "Elige una hora",
   "menu_publications.preview_unavailable":
-    "No se pudo leer la vista previa, así que no se ha programado nada. Vuelve a intentarlo cuando se muestre la vista previa.",
+    "No se pudo leer la vista previa, así que no se ha programado nada.",
   "menu_publications.occurrence_earlier": "Primera {time} (UTC{offset})",
   "menu_publications.occurrence_later": "Segunda {time} (UTC{offset})",
   "menu_publications.in_the_way_item": "{number} ({time})",
   "menu_publications.in_the_way_earlier":
-    "La versión {number}, programada para el {time}, debe publicarse antes. Cancélala o adelántala y vuelve a intentarlo.",
-  "menu_publications.in_the_way_earlier_many":
-    "Las versiones {list} deben publicarse antes. Cancélalas o adelántalas y vuelve a intentarlo.",
+    "La versión {number}, programada para el {time}, debe publicarse antes.",
+  "menu_publications.in_the_way_earlier_many": "Las versiones {list} deben publicarse antes.",
   "menu_publications.in_the_way_later":
-    "La versión {number}, programada para el {time}, debe publicarse después de esta. Cancélala o retrásala y vuelve a intentarlo.",
+    "La versión {number}, programada para el {time}, debe publicarse después de esta.",
   "menu_publications.in_the_way_later_many":
-    "Las versiones {list} deben publicarse después de esta. Cancélalas o retrásalas y vuelve a intentarlo.",
+    "Las versiones {list} deben publicarse después de esta.",
   "menu_publications.in_the_way_now":
-    "La versión {number}, programada para el {time}, debe publicarse antes. Cancélala o publica cuando ya esté publicada.",
-  "menu_publications.in_the_way_now_many":
-    "Las versiones {list} deben publicarse antes. Cancélalas o publica cuando ya estén publicadas.",
+    "La versión {number}, programada para el {time}, debe publicarse antes.",
+  "menu_publications.in_the_way_now_many": "Las versiones {list} deben publicarse antes.",
   "menu_publications.move": "Cambiar la hora",
   "menu_publications.move_dialog": "Cambiar la hora…",
   "menu_publications.move_heading": "Cambiar la hora de la versión {number}",

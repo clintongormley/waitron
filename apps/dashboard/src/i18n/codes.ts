@@ -287,8 +287,8 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES-valencia": "Waitron tarda massa a respondre.",
   },
   "category.not_found": {
-    en: "This category no longer exists. Refresh the list.",
-    es: "Esta categoría ya no existe. Actualiza la lista.",
+    en: "This category no longer exists.",
+    es: "Esta categoría ya no existe.",
   },
   "category.invalid": {
     en: "Enter a name for the category.",
@@ -303,16 +303,16 @@ export const CODE_MESSAGES: Readonly<
     es: "Otra categoría en el mismo lugar ya tiene este nombre.",
   },
   "category.contents_changed": {
-    en: "What these categories hold has changed, so nothing was deleted. Check the new counts and try again.",
-    es: "Lo que contienen estas categorías ha cambiado, así que no se ha eliminado nada. Revisa las nuevas cifras y vuelve a intentarlo.",
+    en: "What these categories hold has changed, so nothing was deleted.",
+    es: "Lo que contienen estas categorías ha cambiado, así que no se ha eliminado nada.",
   },
   "menu_section.not_found": {
-    en: "This section, or the item in it, no longer exists. Refresh the list.",
-    es: "Esta sección, o el elemento que contiene, ya no existe. Actualiza la lista.",
+    en: "This section, or the item in it, no longer exists.",
+    es: "Esta sección, o el elemento que contiene, ya no existe.",
   },
   "menu_section.invalid": {
-    en: "Check the section's details or the position you chose, and try again.",
-    es: "Revisa los datos de la sección o la posición elegida y vuelve a intentarlo.",
+    en: "The section details or its position could not be saved.",
+    es: "No se pudieron guardar los datos de la sección o su posición.",
   },
   "menu_section.translation_required": {
     en: "Add the section's customer-facing name in the main language, or remove the customer-facing names.",
@@ -331,52 +331,52 @@ export const CODE_MESSAGES: Readonly<
     es: "La lista propia de una carta no se puede usar de esta forma.",
   },
   "menu_section.membership_invalid": {
-    en: "Some of the chosen items cannot be used. Refresh the list and try again.",
-    es: "Algunos de los elementos elegidos no se pueden usar. Actualiza la lista e inténtalo de nuevo.",
+    en: "Some of the chosen items cannot be used.",
+    es: "Algunos de los elementos elegidos no se pueden usar.",
   },
   "menu.reset_required": {
-    en: "This venue has a menu in an unsupported format. Reset the venue before using menus.",
-    es: "Este local tiene una carta en un formato no compatible. Restablece el local antes de usar las cartas.",
+    en: "This venue has a menu in an unsupported format.",
+    es: "Este local tiene una carta en un formato no compatible.",
   },
   "menu.shortcut_unreachable": {
     en: "Only products and sections that are on this menu can be shortcuts on its Device Home Page.",
     es: "Solo los productos y secciones que están en esta carta pueden ser accesos directos en su pantalla inicial.",
   },
   "menu.clashes_unresolved": {
-    en: "Resolve the price clashes before publishing this menu.",
-    es: "Resuelve los conflictos de precio antes de publicar esta carta.",
+    en: "The menu cannot be published with conflicting prices.",
+    es: "La carta no se puede publicar con precios en conflicto.",
   },
   "menu.changed_since_preview": {
-    en: "This menu changed after the preview was shown, so it was not published. Check the new preview and publish again.",
-    es: "Esta carta ha cambiado después de mostrar la vista previa, así que no se ha publicado. Revisa la nueva vista previa y vuelve a publicarla.",
+    en: "This menu changed after the preview was shown, so it was not published.",
+    es: "Esta carta ha cambiado después de mostrar la vista previa, así que no se ha publicado.",
   },
   "menu_patch.base_changed": {
-    en: "Another version went live while you were patching. Reload to patch it instead; changes that still fit are kept.",
-    es: "Otra versión se ha publicado mientras corregías la carta. Vuelve a cargar para corregir esa versión; se conservan las correcciones que todavía encajan.",
+    en: "Another version went live while you were patching. Changes that still fit can be kept.",
+    es: "Otra versión se ha publicado mientras corregías la carta. Las correcciones que todavía encajan se pueden conservar.",
   },
   "menu_patch.declarations_changed": {
-    en: "Allergens, diets or scheduled versions changed while you were reviewing. Nothing was put live. Reload and review the changes again.",
-    es: "Los alérgenos, las dietas o las versiones programadas han cambiado mientras revisabas. No se ha publicado nada. Vuelve a cargar y revisa las correcciones de nuevo.",
+    en: "Allergens, diets or scheduled versions changed while you were reviewing. Nothing was put live.",
+    es: "Los alérgenos, las dietas o las versiones programadas han cambiado mientras revisabas. No se ha publicado nada.",
   },
   "menu_patch.unchanged": {
     en: "These values are already live. Nothing was saved.",
     es: "Estos valores ya están publicados. No se ha guardado nada.",
   },
   "menu_patch.not_published": {
-    en: "This menu has never been published, so there is nothing live to patch. Publish it first.",
-    es: "Esta carta no se ha publicado nunca, así que no hay nada publicado que corregir. Publícala primero.",
+    en: "This menu has never been published, so there is nothing live to patch.",
+    es: "Esta carta no se ha publicado nunca, así que no hay nada publicado que corregir.",
   },
   "menu_patch.invalid": {
     en: "Check this value.",
     es: "Revisa este valor.",
   },
   "menu_publication.overtakes_queued": {
-    en: "A version that is already scheduled would go live in the wrong order. Cancel it or change its time, then try again.",
-    es: "Una versión ya programada se publicaría en el orden equivocado. Cancélala o cambia su hora y vuelve a intentarlo.",
+    en: "A version that is already scheduled would go live in the wrong order.",
+    es: "Una versión ya programada se publicaría en el orden equivocado.",
   },
   "menu_publication.not_found": {
-    en: "That scheduled version no longer exists. Refresh the list and try again.",
-    es: "Esa versión programada ya no existe. Actualiza la lista y vuelve a intentarlo.",
+    en: "That scheduled version no longer exists.",
+    es: "Esa versión programada ya no existe.",
   },
   "menu_publication.not_queued": {
     en: "That version is no longer scheduled: it has already gone live or been cancelled.",
@@ -391,16 +391,16 @@ export const CODE_MESSAGES: Readonly<
     es: "No hay nada que programar: esta carta es igual que la versión a la que seguiría.",
   },
   "menu_publication.time_skipped": {
-    en: "The venue's clock never shows that time, because the clocks go forward past it. Choose another time.",
-    es: "El reloj del local nunca marca esa hora, porque se adelanta al cambiar la hora. Elige otra hora.",
+    en: "The venue's clock never shows that time, because the clocks go forward past it.",
+    es: "El reloj del local nunca marca esa hora, porque se adelanta al cambiar la hora.",
   },
   "menu_publication.time_repeated": {
-    en: "The venue's clock shows that time twice, because the clocks go back. Choose which one.",
-    es: "El reloj del local marca esa hora dos veces, porque se atrasa al cambiar la hora. Elige cuál.",
+    en: "The venue's clock shows that time twice, because the clocks go back.",
+    es: "El reloj del local marca esa hora dos veces, porque se atrasa al cambiar la hora.",
   },
   "time_zone.unreadable": {
-    en: "The venue's time zone or day cutover cannot be read. Check them in Venue settings → Venue.",
-    es: "No se puede leer la zona horaria o el corte del día del local. Revísalos en Ajustes del local → Local.",
+    en: "The venue's time zone or day cutover cannot be read.",
+    es: "No se puede leer la zona horaria o el corte del día del local.",
   },
   "sale_classification.invalid": {
     en: "Today's categories could not be read: a product's category setup is inconsistent. The report at time of sale still works.",
@@ -408,24 +408,24 @@ export const CODE_MESSAGES: Readonly<
   },
 
   "printer.probe_busy": {
-    en: "Several addresses are being checked. Wait a moment and try again.",
-    es: "Se están comprobando varias direcciones. Espera un momento e inténtalo de nuevo.",
+    en: "Several addresses are being checked.",
+    es: "Se están comprobando varias direcciones.",
     "ca-ES": "Ja s’estan comprovant diverses adreces.",
   },
   "printer.bluetooth_command_busy": {
-    en: "A Bluetooth request is already running. Wait for its answer, then try again.",
-    es: "Ya hay una solicitud Bluetooth en curso. Espera su respuesta e inténtalo de nuevo.",
+    en: "A Bluetooth request is already running.",
+    es: "Ya hay una solicitud Bluetooth en curso.",
     "ca-ES": "Ja hi ha una sol·licitud Bluetooth en curs.",
   },
   "printer.bluetooth_not_discovered": {
-    en: "This print agent has not found that Bluetooth device recently. Scan for printers, then try again.",
-    es: "Este agente de impresión no ha encontrado ese dispositivo Bluetooth recientemente. Pulsa Buscar impresoras e inténtalo de nuevo.",
+    en: "This print agent has not found that Bluetooth device recently.",
+    es: "Este agente de impresión no ha encontrado ese dispositivo Bluetooth recientemente.",
     "ca-ES": "L’agent d’impressió no ha trobat aquest dispositiu Bluetooth fa poc.",
     "ca-ES-valencia": "L’agent d’impressió no ha trobat este dispositiu Bluetooth fa poc.",
   },
   "printer.not_visible": {
-    en: "No print agent currently sees this printer. Check the printer connection and print agent.",
-    es: "Ningún agente de impresión ve esta impresora ahora. Comprueba la conexión de la impresora y el agente.",
+    en: "No print agent currently sees this printer.",
+    es: "Ningún agente de impresión ve esta impresora ahora.",
     "ca-ES": "Ara mateix cap agent d’impressió detecta aquesta impressora.",
     "ca-ES-valencia": "Ara mateix cap agent d’impressió detecta esta impressora.",
   },
@@ -450,8 +450,8 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES": "No s’ha pogut imprimir",
   },
   "print_job.drawer_expired": {
-    en: "The drawer command expired before it was sent. Open the drawer again if needed.",
-    es: "La orden del cajón caducó antes de enviarse. Vuelve a abrirlo si hace falta.",
+    en: "The drawer command expired before it was sent.",
+    es: "La orden del cajón caducó antes de enviarse.",
     "ca-ES": "L’ordre d’obrir el calaix ha caducat abans d’enviar-se.",
   },
   "print_job.drawer_outcome_unknown": {
@@ -496,16 +496,16 @@ export const CODE_MESSAGES: Readonly<
     es: "Tu cuenta de Waitron Cloud debe aceptar primero que los nombres de la carta se envíen a sus proveedores de traducción.",
   },
   "content.suggestion_languages_limit": {
-    en: "Translate all supports up to 20 languages. Reduce the languages customers can choose in Venue settings → Languages and try again.",
-    es: "Traducir todo admite hasta 20 idiomas. Reduce los idiomas que pueden elegir los clientes en Ajustes del local → Idiomas e inténtalo de nuevo.",
+    en: "Translate all supports up to 20 languages.",
+    es: "Traducir todo admite hasta 20 idiomas.",
   },
   "content.suggestion_limit_reached": {
     en: "This month's translation limit is reached.",
     es: "Se ha alcanzado el límite de traducción de este mes.",
   },
   "content.suggestion_service_unavailable": {
-    en: "The translation service failed. Try again later.",
-    es: "El servicio de traducción ha fallado. Vuelve a intentarlo más tarde.",
+    en: "The translation service failed.",
+    es: "El servicio de traducción ha fallado.",
   },
   "content.suggestion_expired": {
     en: "The results were deleted before Waitron collected them. Press Translate all again.",
@@ -556,8 +556,8 @@ export const CODE_MESSAGES: Readonly<
     es: "No se ha encontrado esa unidad.",
   },
   "unit.target_not_found": {
-    en: "The unit you chose no longer exists. Choose another unit.",
-    es: "La unidad que elegiste ya no existe. Elige otra unidad.",
+    en: "The unit you chose no longer exists.",
+    es: "La unidad que elegiste ya no existe.",
   },
   "unit.name_taken": {
     en: "Another unit already uses that name.",
@@ -700,48 +700,48 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES-valencia": "No s’ha trobat esta persona",
   },
   "menu.deleted": {
-    en: "This menu was deleted. Reload the menu list and choose another menu.",
-    es: "Se ha eliminado esta carta o este menú. Vuelve a cargar la lista de cartas y elige otra opción.",
+    en: "This menu was deleted.",
+    es: "Se ha eliminado esta carta o este menú.",
   },
   "menu.delete_default": {
-    en: "The venue default menu changed or its replacement is no longer available. Close this window and open Delete again.",
-    es: "La carta predeterminada del local cambió o su sustituta ya no está disponible. Cierra esta ventana y vuelve a pulsar Eliminar.",
+    en: "The venue default menu changed or its replacement is no longer available.",
+    es: "La carta predeterminada del local cambió o su sustituta ya no está disponible.",
   },
   "menu_period.delete_replacement": {
-    en: "The period or the available menus changed. Close this window and open Delete again.",
-    es: "El periodo o las cartas disponibles han cambiado. Cierra esta ventana y vuelve a pulsar Eliminar.",
+    en: "The period or the available menus changed.",
+    es: "El periodo o las cartas disponibles han cambiado.",
   },
   "menu.not_found": {
     en: "That menu could not be found",
     es: "No se ha encontrado esa carta",
   },
   "menu_item.not_found": {
-    en: "This item is no longer on the menu. Check the current menu before saving.",
-    es: "Este artículo ya no está en la carta. Revisa la carta actual antes de guardar.",
+    en: "This item is no longer on the menu.",
+    es: "Este artículo ya no está en la carta.",
   },
   "menu_item.has_variants": {
-    en: "A product with variants is priced on its variants. Set the price on each variant instead.",
-    es: "Un producto con variantes se cobra por sus variantes. Pon el precio en cada variante.",
+    en: "A product with variants is priced on its variants.",
+    es: "Un producto con variantes se cobra por sus variantes.",
   },
   "set_menu.not_found": {
-    en: "That set menu could not be found. Reload the menu list and choose a set menu.",
-    es: "No se ha encontrado ese menú. Recarga la lista y elige un menú.",
+    en: "That set menu could not be found.",
+    es: "No se ha encontrado ese menú.",
   },
   "set_menu.invalid": {
-    en: "Check the set-menu details and try again.",
-    es: "Revisa los datos del menú e inténtalo de nuevo.",
+    en: "The set-menu details were not accepted.",
+    es: "No se han aceptado los datos del menú.",
   },
   "set_menu.dishes_only": {
-    en: "A set menu lists dishes only. Add products to it. To group them, set each product's course.",
-    es: "Un menú solo admite platos. Añade productos y asigna un orden de plato a cada uno para agruparlos.",
+    en: "A set menu lists dishes only.",
+    es: "Un menú solo admite platos.",
   },
   "set_menu.not_publishable": {
-    en: "Fix the problems in the set menu before publishing this menu.",
-    es: "Corrige los problemas del menú antes de publicar esta carta.",
+    en: "The menu could not be published because a set menu has problems.",
+    es: "No se pudo publicar la carta porque hay problemas en un menú.",
   },
   "set_menu.wrong_place": {
-    en: "A set menu is sold by placing it in a menu. Open that menu's Structure and add the set menu there.",
-    es: "Para vender un menú, abre la Estructura de la carta que quieres publicar y añádelo allí.",
+    en: "A set menu can only be sold as part of a menu.",
+    es: "Un menú solo se puede vender como parte de una carta.",
   },
   "node.operation_page_required": {
     en: "This operation needs an encrypted connection from this box's own page. Open the box's HTTPS address, then try again.",
@@ -1328,16 +1328,16 @@ export const CODE_MESSAGES: Readonly<
       "El perfil d’este dispositiu no permet esta acció. Activa-la a «Perfils de dispositiu» o fes-la des d’un dispositiu amb un perfil que la permeta.",
   },
   "invoice_delivery.active": {
-    en: "This invoice is already waiting for delivery. Check its status before trying again.",
-    es: "Esta factura ya está pendiente de entrega. Comprueba su estado antes de intentarlo de nuevo.",
+    en: "This invoice is already waiting for delivery.",
+    es: "Esta factura ya está pendiente de entrega.",
   },
   "invoice_delivery.printer_invalid": {
-    en: "That printer is unavailable. Choose another printer.",
-    es: "Esa impresora no está disponible. Elige otra impresora.",
+    en: "That printer is unavailable.",
+    es: "Esa impresora no está disponible.",
   },
   "invoice_delivery.email_unavailable": {
-    en: "Invoice email is unavailable. Check the mail server in System → Email and the Email field on the department's Receipts tab in Departments and zones.",
-    es: "No se puede enviar la factura por correo. Revisa el servidor de correo en Sistema → Correo y el campo Correo electrónico de la pestaña Recibos del departamento en Departamentos y zonas.",
+    en: "Invoice email is unavailable.",
+    es: "No se puede enviar la factura por correo.",
   },
   "invoice_delivery.full_invoice_required": {
     en: "Only a full invoice can be sent this way.",
@@ -1352,12 +1352,12 @@ export const CODE_MESSAGES: Readonly<
     es: "Esta cuenta no se puede cerrar como pago aplazado: ya se ha pagado, modificado o anulado, o su total es cero",
   },
   "deferred_close.conflict": {
-    en: "This bill's total or invoice details have changed since you opened it. Reload the bill, check them and try again",
-    es: "El total o los datos de factura de esta cuenta han cambiado desde que la abriste. Vuelve a cargarla, revísalos e inténtalo de nuevo",
+    en: "This bill's total or invoice details have changed since you opened it.",
+    es: "El total o los datos de factura de esta cuenta han cambiado desde que la abriste.",
   },
   "submission.id_reused": {
-    en: "This request could not be matched to what was sent before. Reload and try again",
-    es: "Esta petición no coincide con la que se envió antes. Vuelve a cargar e inténtalo de nuevo",
+    en: "This request could not be matched to what was sent before.",
+    es: "Esta petición no coincide con la que se envió antes.",
   },
   "printer.already_registered": {
     en: "That device is already registered as a printer",
@@ -1372,8 +1372,8 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES-valencia": "Esta és una impressora d’oficina, no de tiquets",
   },
   "page_printer.not_found": {
-    en: "That office printer wasn't found. Scan again and retry",
-    es: "No se encontró esa impresora de oficina. Vuelve a buscar e inténtalo de nuevo",
+    en: "That office printer wasn't found.",
+    es: "No se encontró esa impresora de oficina.",
     "ca-ES": "No s’ha trobat la impressora d’oficina",
   },
   "page_printer.not_printable": {
@@ -1383,14 +1383,14 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES-valencia": "Esta impressora no pot imprimir les factures de Waitron",
   },
   "page_printer.no_agent": {
-    en: "That printer has no print agent. Find it again in Add a printer",
-    es: "Esa impresora no tiene agente de impresión. Búscala de nuevo en Añadir impresora",
+    en: "That printer has no print agent.",
+    es: "Esa impresora no tiene agente de impresión.",
     "ca-ES": "Aquesta impressora no té cap agent d’impressió",
     "ca-ES-valencia": "Esta impressora no té cap agent d’impressió",
   },
   "print_job.sale_payload_expired": {
-    en: "Saved print data is removed after a week. Reprint this receipt or invoice from Orders in the dashboard.",
-    es: "Los datos de impresión guardados se eliminan al cabo de una semana. Vuelve a imprimir este recibo o factura desde Pedidos en el panel.",
+    en: "Saved print data is removed after a week. This receipt or invoice can no longer be reprinted here.",
+    es: "Los datos de impresión guardados se eliminan al cabo de una semana. Este recibo o factura ya no se puede reimprimir desde aquí.",
     "ca-ES":
       "Les dades d’impressió s’han esborrat al cap d’una setmana. El document ja no es pot tornar a imprimir des d’aquí.",
     "ca-ES-valencia":
@@ -1411,14 +1411,14 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES-valencia": "Este treball encara està pendent d’impressió o de reintent automàtic",
   },
   "print_job.own_printer_only": {
-    en: "This printout can only be reprinted on its own printer. Choose that printer.",
-    es: "Esta impresión solo se puede reimprimir en su propia impresora. Elige esa impresora.",
+    en: "This printout can only be reprinted on its own printer.",
+    es: "Esta impresión solo se puede reimprimir en su propia impresora.",
     "ca-ES": "Aquest document només es pot tornar a imprimir a la impressora original.",
     "ca-ES-valencia": "Este document només es pot tornar a imprimir a la impressora original.",
   },
   "print_job.printer_unsuitable": {
-    en: "That printer is disabled, deleted or narrower than this printout. Choose another printer.",
-    es: "Esa impresora está deshabilitada, eliminada o es más estrecha que esta impresión. Elige otra impresora.",
+    en: "That printer is disabled, deleted or narrower than this printout.",
+    es: "Esa impresora está deshabilitada, eliminada o es más estrecha que esta impresión.",
     "ca-ES":
       "Aquesta impressora està desactivada, s’ha eliminat o és massa estreta per al document.",
     "ca-ES-valencia":
@@ -1455,8 +1455,8 @@ export const CODE_MESSAGES: Readonly<
     es: "Revisa los nombres de la lista de opciones, sus opciones y cuál es la predeterminada.",
   },
   "options.not_found": {
-    en: "This options list no longer exists. Refresh the list and try again.",
-    es: "Esta lista de opciones ya no existe. Actualiza la lista e inténtalo de nuevo.",
+    en: "This options list no longer exists.",
+    es: "Esta lista de opciones ya no existe.",
   },
   "options.translation_required": {
     en: "Enter the customer-facing name in the main language.",
@@ -1467,8 +1467,8 @@ export const CODE_MESSAGES: Readonly<
     es: "Revisa el nombre de la lista de extras, sus productos, los límites de selección y los precios.",
   },
   "extras.not_found": {
-    en: "This extras list no longer exists. Refresh the list and try again.",
-    es: "Esta lista de extras ya no existe. Actualiza la lista e inténtalo de nuevo.",
+    en: "This extras list no longer exists.",
+    es: "Esta lista de extras ya no existe.",
   },
   "extras.translation_required": {
     en: "Enter the customer-facing name in the main language.",
@@ -1483,20 +1483,20 @@ export const CODE_MESSAGES: Readonly<
     es: "Este producto se eliminó y ya no se puede modificar.",
   },
   "product.on_live_menu": {
-    en: "It is on a live or scheduled menu. Take it off the menu and publish, then delete it.",
-    es: "Está en una carta publicada o programada. Quítalo de la carta y publica; después elimínalo.",
+    en: "It is on a live or scheduled menu.",
+    es: "Está en una carta publicada o programada.",
   },
   "product.name_taken": {
     en: "Another active product or variant already has this name.",
     es: "Ya hay otro producto o variante activo con este nombre.",
   },
   "product.not_found": {
-    en: "This product no longer exists. Refresh the page and try again.",
-    es: "Este producto ya no existe. Actualiza la página y vuelve a intentarlo.",
+    en: "This product no longer exists.",
+    es: "Este producto ya no existe.",
   },
   "product.variant_not_found": {
-    en: "This variant can no longer be used here. Refresh the page and try again.",
-    es: "Esta variante ya no se puede usar aquí. Actualiza la página y vuelve a intentarlo.",
+    en: "This variant can no longer be used here.",
+    es: "Esta variante ya no se puede usar aquí.",
   },
   // `codeMessage` names the rate when the refusal carries one.
   "product.takeaway_vat_changed": {
@@ -1515,12 +1515,12 @@ export const CODE_MESSAGES: Readonly<
   },
   // The screen shows the names of the lists after this sentence.
   "product.offered_as_extra": {
-    en: "A product offered as an extra can't have active variants. First remove it from these extras lists:",
-    es: "Un producto que se ofrece como extra no puede tener variantes activas. Quítalo primero de estas listas de extras:",
+    en: "A product offered as an extra can't have active variants. It appears on these extras lists:",
+    es: "Un producto que se ofrece como extra no puede tener variantes activas. Aparece en estas listas de extras:",
   },
   "media.read_failed": {
-    en: "The image couldn't be read, try again",
-    es: "No se pudo leer la imagen, inténtalo de nuevo",
+    en: "The image couldn't be read",
+    es: "No se pudo leer la imagen",
   },
   "media.unsupported_type": {
     en: "That image type isn't supported",
@@ -2871,8 +2871,8 @@ export function codeMessage(
     );
     return pickLocale(
       {
-        en: "{operation} is still running. Its request expires in about {seconds} seconds; try again then.",
-        es: "{operation} sigue en curso. La solicitud vence en unos {seconds} segundos; inténtalo de nuevo entonces.",
+        en: "{operation} is still running. Its request expires in about {seconds} seconds.",
+        es: "{operation} sigue en curso. La solicitud vence en unos {seconds} segundos.",
         "ca-ES":
           "{operation} encara està en curs i la sol·licitud caduca d’aquí a uns {seconds} segons.",
         "ca-ES-valencia":
@@ -2906,8 +2906,8 @@ export function codeMessage(
     const { name, count } = params;
     return pickLocale(
       {
-        en: `${name} has ${count} ${count === 1 ? "problem" : "problems"}. Correct the set-menu draft before publishing this menu.`,
-        es: `${name} tiene ${count} ${count === 1 ? "problema" : "problemas"}. Corrige el borrador del menú antes de publicar esta carta.`,
+        en: `${name} has ${count} ${count === 1 ? "problem" : "problems"}.`,
+        es: `${name} tiene ${count} ${count === 1 ? "problema" : "problemas"}.`,
       },
       locale,
     );

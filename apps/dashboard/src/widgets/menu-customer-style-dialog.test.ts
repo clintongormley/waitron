@@ -453,11 +453,7 @@ it("focuses the logo control when a style save refuses its image", async () => {
   );
   await expect.element(saveButton(), { timeout: 1000 }).toBeEnabled();
   await saveButton().click();
-  await expect
-    .element(
-      page.getByText("This logo is unavailable. Choose another or remove it.", { exact: true }),
-    )
-    .toBeVisible();
+  await expect.element(page.getByText("This logo is unavailable.", { exact: true })).toBeVisible();
   await expect
     .poll(() => logo.shadowRoot?.activeElement?.getAttribute("data-test"))
     .toBe("replace-image");
@@ -473,9 +469,7 @@ it("shows a single logo refusal while saving a named style copy", async () => {
   await page.getByRole("button", { name: "Save as new style…", exact: true }).click();
   await page.getByRole("textbox", { name: "Style name", exact: true }).fill("Garden");
   await page.getByRole("button", { name: "Save as new style", exact: true }).click();
-  await expect
-    .poll(() => formErrorOf(el))
-    .toBe("This logo is unavailable. Choose another or remove it.");
+  await expect.poll(() => formErrorOf(el)).toBe("This logo is unavailable.");
 });
 
 it("offers Try again when the style cannot be read, and shows the style once it loads", async () => {

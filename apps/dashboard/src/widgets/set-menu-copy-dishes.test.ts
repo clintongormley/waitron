@@ -62,7 +62,7 @@ it("offers Try again when the set menus fail to load, and then lists the other s
   await mountCopy(api);
   await expect
     .element(page.getByRole("alert"))
-    .toHaveTextContent("The set menus could not be loaded. Try again.");
+    .toHaveTextContent("The set menus could not be loaded.");
   expect(copyButton().elements()).toHaveLength(0);
 
   await page.getByRole("button", { name: "Try again" }).click();
@@ -123,7 +123,7 @@ it("shows a refusal above the buttons without reading the product library", asyn
   api.copySetMenuDishes.mockRejectedValue({ code: "set_menu.not_found" });
   await chooseSpecial();
   await copyButton().click();
-  const text = "That set menu could not be found. Reload the menu list and choose a set menu.";
+  const text = "That set menu could not be found.";
   await expect.element(dialog().getByText(text)).toBeVisible();
   await expectMessageAboveButtons(
     el.shadowRoot!.querySelector("wt-modal")!,

@@ -9116,7 +9116,7 @@ describe("printers-screen Bluetooth pairing", () => {
     expect(q(el, sel(`discovered-command-a1:${ADDRESS}`))).toBeNull();
   });
 
-  it("shows the running action and retry seconds when another Bluetooth operation refuses Pair", async () => {
+  it("shows the running action and expiry when another Bluetooth operation refuses Pair", async () => {
     const { el } = await mountPairing([barPrinter], {
       pairBluetooth: vi.fn().mockRejectedValue({
         code: "printer.bluetooth_command_busy",
@@ -9130,9 +9130,9 @@ describe("printers-screen Bluetooth pairing", () => {
     q(el, sel("confirm-pair"))!.click();
     await flush(el);
     const message = await bottomOf(el, footerOf("pair-printer-modal"));
-    expect(message).toContain("La desvinculación");
-    expect(message).toContain("87");
-    expect(message).toContain("inténtalo de nuevo entonces");
+    expect(message).toBe(
+      "La desvinculación sigue en curso. La solicitud vence en unos 87 segundos.",
+    );
     expect(isDisabled(el, sel("confirm-pair"))).toBe(false);
   });
 
@@ -9321,7 +9321,7 @@ describe("printers-screen Bluetooth pairing", () => {
       await vi.advanceTimersByTimeAsync(SCAN_POLL_MS);
       await flush(el);
       expect(text(el, sel(`discovered-command-a1:${ADDRESS}`))).toBe(
-        `${t("printers.bluetooth_pair_failed")}: ${t("printers.bluetooth_pair_failed_general")}`,
+        codeMessage("server.internal"),
       );
       expect(isDisabled(el, sel(`pair-a1:${ADDRESS}`))).toBe(false);
       expect(cellButtons(el, `discovered-command-a1:${ADDRESS}`)).toEqual([`pair-a1:${ADDRESS}`]);
@@ -9333,7 +9333,7 @@ describe("printers-screen Bluetooth pairing", () => {
       await vi.advanceTimersByTimeAsync(EXPIRES_MS);
       await flush(el);
       expect(text(el, sel(`discovered-command-a1:${ADDRESS}`))).toBe(
-        `${t("printers.bluetooth_pair_failed")}: ${t("printers.bluetooth_pair_failed_general")}`,
+        codeMessage("server.internal"),
       );
       await submitPair(el);
       expect(text(el, sel(`discovered-command-a1:${ADDRESS}`))).toBe(
@@ -9348,27 +9348,15 @@ describe("printers-screen Bluetooth pairing", () => {
   it.each([
     ["en-GB", "wrong_pin", "Pairing failed: the PIN is not correct"],
     ["es-ES", "wrong_pin", "No se pudo emparejar: el PIN no es correcto"],
-    [
-      "en-GB",
-      "pairing_refused",
-      "The printer refused to pair. It may still remember another box. Switch it off and on, put it in pairing mode and try again.",
-    ],
+    ["en-GB", "pairing_refused", "The printer refused to pair. It may still remember another box."],
     [
       "es-ES",
       "pairing_refused",
-      "La impresora rechazó el emparejamiento. Puede que aún recuerde otra caja. Apágala y vuelve a encenderla, ponla en modo de emparejamiento e inténtalo de nuevo.",
+      "La impresora rechazó el emparejamiento. Puede que aún recuerde otro servidor.",
     ],
     ...(["from_a_newer_agent" as BluetoothFailureReason, undefined] as const).flatMap((reason) => [
-      [
-        "en-GB",
-        reason,
-        "Pairing failed: check the printer is on, close by and ready to pair, then try again",
-      ] as const,
-      [
-        "es-ES",
-        reason,
-        "No se pudo emparejar: comprueba que la impresora esté encendida, cerca y lista para emparejar, y vuelve a intentarlo",
-      ] as const,
+      ["en-GB", reason, "Request unsuccessful, please try again."] as const,
+      ["es-ES", reason, "No se pudo completar la solicitud. Inténtalo de nuevo."] as const,
     ]),
   ] as const)(
     "words a failed pairing's reason code %s (%s), never the agent's own text",
@@ -9530,7 +9518,7 @@ describe("printers-screen Bluetooth pairing", () => {
         t("printers.bluetooth_not_seen"),
       );
       expect(text(el, sel(`discovered-command-a1:${ADDRESS}`))).toBe(
-        `${t("printers.bluetooth_pair_failed")}: ${t("printers.bluetooth_pair_failed_general")}`,
+        codeMessage("server.internal"),
       );
       expect(isDisabled(el, sel(`pair-a1:${ADDRESS}`))).toBe(false);
     } finally {
@@ -10033,18 +10021,18 @@ describe("printers-screen Bluetooth pairing", () => {
           ...barPrinter,
           bluetoothCommand: finishedCommand("pair", "failed", { error: "Authentication Failed" }),
         },
-        "printers.bluetooth_pair_failed",
+        () => codeMessage("server.internal"),
       ],
-      ["went unanswered", barPrinter, "printers.bluetooth_no_answer"],
+      ["went unanswered", barPrinter, () => t("printers.bluetooth_no_answer")],
     ] as const)(
       "opens no form to add a device whose pairing %s, and keeps the reason in its row",
-      async (_, report, key) => {
+      async (_, report, message) => {
         const { el, passive } = await mountQuiet([barPrinter]);
         passive.mockResolvedValue([report]);
         await submitPair(el);
         await vi.advanceTimersByTimeAsync(EXPIRES_MS + SCAN_POLL_MS);
         await flush(el);
-        expect(text(el, sel(`discovered-command-a1:${ADDRESS}`))).toContain(t(key));
+        expect(text(el, sel(`discovered-command-a1:${ADDRESS}`))).toBe(message());
         expect(q(el, sel("name-printer-modal"))).toBeNull();
         expect(isDisabled(el, sel(`pair-a1:${ADDRESS}`))).toBe(false);
       },
@@ -10492,9 +10480,7 @@ describe("printers-screen Bluetooth pairing", () => {
       await typePin(el);
       await vi.advanceTimersByTimeAsync(SCAN_POLL_MS);
       await flush(el);
-      expect(text(el, sel("pair-again-command"))).toBe(
-        `${t("printers.bluetooth_pair_failed")}: ${t("printers.bluetooth_pair_failed_general")}`,
-      );
+      expect(text(el, sel("pair-again-command"))).toBe(codeMessage("server.internal"));
       expect(q(el, sel("pair-printer-modal"))).toBeNull();
       q(el, sel("pair-again-look"))!.click();
       await flush(el);
@@ -10884,7 +10870,7 @@ describe("Bluetooth calibration transport outcomes", () => {
             );
             expect(text(el, "[data-test=job-error-expired]")).toBe(
               locale === "en"
-                ? "The drawer command expired before it was sent. Open the drawer again if needed."
+                ? "The drawer command expired before it was sent."
                 : codeMessage("print_job.drawer_expired"),
             );
             expect(text(el, "[data-test=job-error-unknown]")).toBe(
@@ -10894,7 +10880,7 @@ describe("Bluetooth calibration transport outcomes", () => {
             );
             expect(text(el, "[data-test=job-wait-waiting]")).toBe(
               locale === "en"
-                ? "No print agent currently sees this printer. Check the printer connection and print agent."
+                ? "No print agent currently sees this printer."
                 : codeMessage("printer.not_visible"),
             );
             expect(text(el, "[data-test=job-error-expired]")).not.toBe("print_job.drawer_expired");

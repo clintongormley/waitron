@@ -5506,7 +5506,7 @@ it("says above the list that routing could not be read, when there are categorie
   expect(line!.getAttribute("slot")).toBe("toolbar-bottom");
   expect(line!.parentElement!.localName).toBe("dashboard-product-list");
   expect(line!.textContent!.trim()).toBe(
-    "Station routing unavailable: categories with no station are not marked. Try again later.",
+    "Station routing unavailable: categories with no station are not marked.",
   );
   expect(line!.getAttribute("role")).toBe("status");
   const search = el.shadowRoot!.querySelector<HTMLElement>('wt-input[name="menu-search"]')!;

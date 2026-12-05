@@ -52,7 +52,7 @@ it("offers Try again when the products to add cannot be loaded", async () => {
   await openAdd();
   await expect
     .element(choices().getByRole("alert"))
-    .toHaveTextContent("The products could not be loaded. Try again.");
+    .toHaveTextContent("The products could not be loaded.");
   expect(page.getByRole("checkbox", { name: "Wine" }).elements()).toHaveLength(0);
 
   await choices().getByRole("button", { name: "Try again" }).click();

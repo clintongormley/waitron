@@ -408,11 +408,7 @@ it("shows how to cover a variant's missing course and links to its product", asy
   await mount(dailyPath, client);
   await vi.waitFor(() => {
     expect(
-      page
-        .getByText(
-          "Bottle (Wine) counts as Desserts, which no line includes. Add Desserts to a line, or leave Bottle out.",
-        )
-        .element(),
+      page.getByText("Bottle (Wine) counts as Desserts, which no line includes.").element(),
     ).toBeDefined();
     expect(page.getByRole("link", { name: "Edit Wine" }).element().getAttribute("href")).toBe(
       "/products/product/wine",
@@ -703,7 +699,7 @@ it("keeps the creation form editable and names a duplicate beside the name field
   await save.click();
   await expect
     .element(form.getByRole("textbox", { name: /^Name/ }).first())
-    .toHaveAccessibleDescription("Another menu already has this name. Enter a different name.");
+    .toHaveAccessibleDescription("Another menu already has this name.");
   await expect.element(save).toBeEnabled();
   expect(location.pathname).toBe("/set-menus");
 });

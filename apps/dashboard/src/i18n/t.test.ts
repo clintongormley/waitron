@@ -126,11 +126,12 @@ it.each([
 );
 
 it.each(["ca-ES", "ca-ES-valencia"])(
-  "names the invoice and menu actions in the %s notices",
+  "names the invoice action and explains an unconfirmed menu schedule in the %s notices",
   (locale) => {
     expect(t("tax_office.notice_failed", locale)).toContain(t("tax_office.download_month", locale));
-    expect(t("menus.schedule_not_saved", locale)).toContain(t("menus.tab_preview", locale));
-    expect(t("menus.schedule_not_saved", locale)).toContain(t("menu_publications.heading", locale));
+    expect(t("menus.schedule_not_saved", locale)).toBe(
+      "No s’ha confirmat el canvi de programació de {name}.",
+    );
   },
 );
 

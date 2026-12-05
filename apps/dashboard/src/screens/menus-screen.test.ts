@@ -6599,9 +6599,7 @@ describe("publishing", () => {
         pending.reject({ code: "connection.failed" });
         await expect
           .poll(() => text(q(el, '[data-test="member-error"]')))
-          .toBe(
-            "The schedule change for Lunch Menu was not confirmed. Open its Preview tab and check Scheduled versions before trying again.",
-          );
+          .toBe("The schedule change for Lunch Menu was not confirmed.");
         expect(write).toHaveBeenCalledTimes(1);
       });
     }
@@ -6692,9 +6690,7 @@ describe("publishing", () => {
             '[data-test="save-refusal"]',
           )?.message,
       )
-      .toBe(
-        "The schedule change for Lunch Menu was not confirmed. Open its Preview tab and check Scheduled versions before trying again.",
-      );
+      .toBe("The schedule change for Lunch Menu was not confirmed.");
     expect(client.scheduleMenuPublication).toHaveBeenCalledTimes(1);
   });
 
@@ -7855,11 +7851,11 @@ describe("publishing", () => {
     it.each([
       [
         "en",
-        "Lunch Menu was not published: version 1 is still live. Your changes are still saved. Version 2, scheduled for 8 Oct 2026, 08:00, must go live first. Cancel it, or publish once it is live.",
+        "Lunch Menu was not published: version 1 is still live. Your changes are still saved. Version 2, scheduled for 8 Oct 2026, 08:00, must go live first.",
       ],
       [
         "es-ES",
-        "No se ha publicado Lunch Menu: la versión 1 sigue publicada. Tus cambios siguen guardados. La versión 2, programada para el 8 oct 2026, 08:00, debe publicarse antes. Cancélala o publica cuando ya esté publicada.",
+        "No se ha publicado Lunch Menu: la versión 1 sigue publicada. Tus cambios siguen guardados. La versión 2, programada para el 8 oct 2026, 08:00, debe publicarse antes.",
       ],
     ])("names the scheduled version in the way, in %s", async (locale, expected) => {
       const before = currentLocale();
@@ -7885,7 +7881,7 @@ describe("publishing", () => {
       await el.updateComplete;
       await vi.waitFor(() =>
         expect(text(inPanel(el, "result"))).toBe(
-          "Lunch Menu was not published: version 1 is still live. Your changes are still saved. Version 2, scheduled for 8 Oct 2026, 08:00, must go live first. Cancel it, or publish once it is live.",
+          "Lunch Menu was not published: version 1 is still live. Your changes are still saved. Version 2, scheduled for 8 Oct 2026, 08:00, must go live first.",
         ),
       );
       expect(inPanel(el, "publish-confirmation")).toBeNull();
@@ -7949,7 +7945,7 @@ describe("publishing", () => {
       out.reject(OVERTAKEN);
       await vi.waitFor(() =>
         expect(text(q(el, '[data-test="member-error"]'))).toBe(
-          "Lunch Menu was not published: version 1 is still live. Your changes are still saved. Version 2, scheduled for 8 Oct 2026, 08:00, must go live first. Cancel it, or publish once it is live.",
+          "Lunch Menu was not published: version 1 is still live. Your changes are still saved. Version 2, scheduled for 8 Oct 2026, 08:00, must go live first.",
         ),
       );
     });
@@ -9562,8 +9558,8 @@ it.each(["en", "es-ES"])(
     );
     const expected =
       locale === "en"
-        ? "This venue has a menu in an unsupported format. Reset the venue before using menus."
-        : "Este local tiene una carta en un formato no compatible. Restablece el local antes de usar las cartas.";
+        ? "This venue has a menu in an unsupported format."
+        : "Este local tiene una carta en un formato no compatible.";
     await vi.waitFor(() => expect(text(q(el, '[data-test="status-reset-error"]'))).toBe(expected));
     cleanupWidgets();
     const selected = await mount(
@@ -9593,8 +9589,8 @@ it("replaces a later preview reset refusal with the next successful document", a
   });
   live.refresh();
   await vi.waitFor(() =>
-    expect(text(panel.shadowRoot!.querySelector('[data-test="preview-error"]'))).toContain(
-      "Reset the venue before using menus.",
+    expect(text(panel.shadowRoot!.querySelector('[data-test="preview-error"]'))).toBe(
+      "This venue has a menu in an unsupported format.",
     ),
   );
   client.getMenuPreview.mockImplementation(normalRead);
