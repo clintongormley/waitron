@@ -21,7 +21,7 @@ it("keeps direct display intervals in the shared clock", () => {
 
 // Weaker than its name: counts literal setInterval calls in Till production TypeScript.
 // It can match comments and misses aliases, indirect calls and calls outside Till.
-// The timeout check covers only till-document-delivery.ts.
+// The timeout check covers direct setTimeout and AbortSignal.timeout calls in the three named screens.
 // Remove a file from the allow-list when its last direct interval goes away.
 it("keeps new Till timers in the shared helpers", () => {
   const allowed = new Set([
@@ -38,11 +38,14 @@ it("keeps new Till timers in the shared helpers", () => {
     })
     .sort();
   expect(copies, "Use TickingClock or liveGate for a new Till timer.").toEqual([]);
-  const delivery = readFileSync(
-    join(ROOT, "apps/till/src/screens/till-document-delivery.ts"),
-    "utf8",
-  );
-  expect(delivery, "Use TickingClock for Till delivery rereads.").not.toMatch(/\bsetTimeout\s*\(/);
+  const directTimeout = /\b(?:setTimeout|AbortSignal\s*\.\s*timeout)\s*\(/;
+  const timeouts = ["till-document-delivery", "till-pass-screen", "till-station-screen"]
+    .map((name) => `apps/till/src/screens/${name}.ts`)
+    .filter((file) => directTimeout.test(readFileSync(join(ROOT, file), "utf8")));
+  expect(
+    timeouts,
+    "Use TickingClock for delivery rereads or limited for board read deadlines.",
+  ).toEqual([]);
 });
 
 // Weaker than its name: counts literal setInterval calls in Dashboard app and module views.

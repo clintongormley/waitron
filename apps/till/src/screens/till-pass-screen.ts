@@ -1,5 +1,6 @@
 import { TILL_LIVE_TYPES, type TillLiveConnection } from "../api/live-connection.js";
 import { queuedLiveRefresh } from "../state/live-gate.js";
+import { limited } from "../state/draft-request.js";
 import { ContentLanguageController, TickingClock, baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-top-bar.js";
 import { scrollAncestors } from "@waitron/ui/src/reorder-table.js";
@@ -203,7 +204,7 @@ export class TillPassScreen extends LitElement {
   #lastGoodAt = new Date();
   @property({ attribute: false }) live?: TillLiveConnection;
   #liveRefresh?: { stop(): void };
-  readonly #refreshReads = new Set<AbortController>();
+  #refreshLifetime!: AbortController;
   #request = 0;
   #appliedRequest = 0;
   #failedRequest = 0;
@@ -236,6 +237,7 @@ export class TillPassScreen extends LitElement {
   readonly #clock = new TickingClock(this);
 
   override connectedCallback(): void {
+    this.#refreshLifetime = new AbortController();
     super.connectedCallback();
     if (this.monitor || this.deviceMode) {
       this.selected = this.monitor ? "monitor" : "pass";
@@ -252,8 +254,7 @@ export class TillPassScreen extends LitElement {
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.#liveRefresh?.stop();
-    for (const read of this.#refreshReads) read.abort();
-    this.#refreshReads.clear();
+    this.#refreshLifetime.abort();
   }
 
   async #loadChoice(signal?: AbortSignal): Promise<void> {
@@ -291,20 +292,12 @@ export class TillPassScreen extends LitElement {
   }
 
   async #refresh(): Promise<void> {
-    await this.#bounded((signal) =>
-      this.#followsChoice() ? this.#loadChoice(signal) : this.#reload(signal, true),
-    );
-  }
-
-  async #bounded(run: (signal: AbortSignal) => Promise<void>): Promise<void> {
-    const read = new AbortController();
-    const limit = setTimeout(() => read.abort(), READ_LIMIT_MS);
-    this.#refreshReads.add(read);
+    const limit = limited(READ_LIMIT_MS, this.#refreshLifetime.signal);
     try {
-      await run(read.signal);
+      if (this.#followsChoice()) await this.#loadChoice(limit.signal);
+      else await this.#reload(limit.signal, true);
     } finally {
-      clearTimeout(limit);
-      this.#refreshReads.delete(read);
+      limit.done();
     }
   }
 

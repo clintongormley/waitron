@@ -616,6 +616,27 @@ describe("A773 pass screen", () => {
         expect(cardKeys(el)).toEqual(["bill:a"]);
       }));
 
+    it("cancels the pending refresh on removal and shows new work on the next tick after reattaching", () =>
+      withFakeTimers(async () => {
+        const getDevicePassBoard = vi
+          .fn(likeFetch(deviceBoard(boardB)))
+          .mockImplementationOnce(hangUntilAborted);
+        const api = fakeApi({ getDevicePassBoard });
+        const el = await mount({ api, deviceMode: true, initialBoard: deviceBoard() });
+        const host = el.parentElement!;
+        expect(cardKeys(el)).toEqual(["bill:a"]);
+        await vi.advanceTimersByTimeAsync(15_000);
+        const pending = getDevicePassBoard.mock.calls[0]?.[0]?.signal;
+        expect(pending?.aborted).toBe(false);
+        el.remove();
+        expect(pending?.aborted).toBe(true);
+        host.appendChild(el);
+        await vi.advanceTimersByTimeAsync(15_000);
+        await flush(el);
+        expect(getDevicePassBoard.mock.calls[1]?.[0]?.signal?.aborted).toBe(false);
+        expect(cardKeys(el)).toEqual(["bill:b"]);
+      }));
+
     it("shows no stale line when an older refresh's choice read is cancelled after a newer refresh read its board", () =>
       withFakeTimers(async () => {
         const api = fakeApi({ getDevicePassBoard: vi.fn(likeFetch(deviceBoard())) });

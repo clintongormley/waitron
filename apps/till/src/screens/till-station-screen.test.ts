@@ -3603,24 +3603,31 @@ describe("till-station-screen 15-second refresh", () => {
   });
 
   it("taken off the page and put back, it refreshes on the timer again, even after a hung read", async () => {
-    const api = stubApi({
-      getStationQueue: vi
-        .fn()
-        .mockResolvedValueOnce({ printersDown: [], items: kitchenQueue, notices: [] })
-        .mockImplementationOnce(() => new Promise(() => {}))
-        .mockResolvedValue(later),
-    });
+    const initial = { printersDown: [], items: kitchenQueue, notices: [] };
+    const signals: AbortSignal[] = [];
+    const getStationQueue = vi
+      .fn((_stationId: string, options?: { signal?: AbortSignal }) => {
+        options?.signal?.throwIfAborted();
+        return Promise.resolve(later);
+      })
+      .mockResolvedValueOnce(initial)
+      .mockImplementationOnce(hangUntilAborted(signals))
+      .mockResolvedValueOnce(initial);
+    const api = stubApi({ getStationQueue });
     const { el, host } = await mountWidget<TillStationScreen>("till-station-screen", { api });
     await flush(el);
     vi.advanceTimersByTime(15_000); // this read hangs
     await flush(el);
     el.remove();
+    expect(signals[0]?.aborted).toBe(true);
     host.appendChild(el); // re-attaching reads once on its own
     await flush(el);
-    const afterReattach = vi.mocked(api.getStationQueue).mock.calls.length;
+    expect(queueWidget(el)!.notices).toEqual([]);
+    const afterReattach = getStationQueue.mock.calls.length;
     vi.advanceTimersByTime(15_000);
     await flush(el);
-    expect(api.getStationQueue).toHaveBeenCalledTimes(afterReattach + 1);
+    expect(getStationQueue).toHaveBeenCalledTimes(afterReattach + 1);
+    expect(getStationQueue.mock.lastCall?.[1]?.signal?.aborted).toBe(false);
     expect(queueWidget(el)!.notices).toEqual(later.notices);
   });
 

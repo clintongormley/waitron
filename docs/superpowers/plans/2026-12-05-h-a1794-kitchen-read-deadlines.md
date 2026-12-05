@@ -2,8 +2,9 @@
 
 **Goal.** Pass and Station use the Till’s existing request deadline for bounded refreshes. A slow
 board still gets new work, hung reads on those paths give up after 25 seconds, and leaving the
-board cancels them. [A1794 item 8 and A1795 measure 3](../specs/2026-12-02-one-of-each-ui-design.md).
-The Lane H watcher named this slice in `questions.md` on 5 December at 07:57.
+board cancels them. Read deadlines are Lane H’s extension of the owner’s “consolidate into a single
+version” request in the [one-of-each spec](../specs/2026-12-02-one-of-each-ui-design.md). The lane added
+them to the backlog in #5191, and the watcher named the slice in `questions.md` on 5 December at 07:57.
 
 **Product.** In `apps/till/src/screens/till-pass-screen.ts` and
 `apps/till/src/screens/till-station-screen.ts`, replace the refresh timeout and pending-controller
@@ -40,8 +41,8 @@ stay outside this slice. There is no copy or layout change.
 - [ ] Run those suites, keeping Station’s 24,999/25,000 ms and Pass’s 39,999/40,000 ms checks and the
   existing overlap and ordering cases. Run Till typecheck and the unchanged lane fiscal, Server
   published-sale and Till menu-refresh suites. Remove kitchen-board deadlines from A1794’s work in
-  `docs/backlog.md`. Sign off and finish with the two run-it reviews required for the change to
-  cancellation across overlapping reads.
+  `docs/backlog.md`. Sign off and finish with one run-it review, as the watcher cleared on 5 December at 11:17. The
+  existing tests cover overlap and reply ordering.
 
 **Expected size.** About 20 production lines added and 25 removed, about 40 test and guard lines
 added, and one backlog line changed.
