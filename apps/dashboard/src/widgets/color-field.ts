@@ -19,6 +19,9 @@ export const colourValueStyles = css`
   .colour-value > wt-input[data-has-code]::part(native) {
     font-family: var(--wt-font-family-mono);
   }
+  .colour-value > wt-input::part(native)::placeholder {
+    font-size: var(--wt-font-size-sm);
+  }
   .colour-picker {
     position: relative;
     flex: none;

@@ -154,7 +154,9 @@ describe("colourValueField", () => {
     const defaultHint = "Por defecto · Waitron #007392";
     const { el, host } = await mountValue(options({ code: "", defaultHint }));
     host.style.width = "324px";
+    host.style.setProperty("--wt-font-size-md", "16px");
     const input = codeField(el).shadowRoot!.querySelector("input")!;
+    expect(input.placeholder).toBe(defaultHint);
     const style = getComputedStyle(input, "::placeholder");
     const text = document.createElement("canvas").getContext("2d")!;
     text.font = style.font;
