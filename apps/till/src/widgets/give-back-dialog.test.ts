@@ -379,7 +379,7 @@ describe("Dishes", () => {
     const amount = amountField(el);
     const control = amount.shadowRoot!.querySelector("input")!;
     expect(amount.label).toBe("Refund");
-    expect(amount.variant).toBe("outlined");
+    expect(amount.variant).toBe("filled");
     expect(getComputedStyle(control).textAlign).toBe("end");
     expect(control.getBoundingClientRect().height).toBeCloseTo(44, 0);
     expect(text(nextButton(el))).toBe("Next · €4.00");
@@ -3891,5 +3891,58 @@ describe("layout and focus", () => {
     } finally {
       await page.viewport(previous.width, previous.height);
     }
+  });
+});
+
+describe("till-give-back-dialog: the amount on the till keypad", () => {
+  async function pressPad(el: TillGiveBackDialog, keys: string) {
+    for (const key of keys) {
+      root(el)
+        .querySelector("till-numeric-pad")!
+        .shadowRoot!.querySelector<HTMLElement>(`[data-key="${key}"]`)!
+        .click();
+      await el.updateComplete;
+    }
+  }
+
+  it("types the amount on the keypad under the field, with the device keyboard shut", async () => {
+    const { el, api } = await mount();
+    await choose(el, "goodwill");
+    await reason(el, "complaint");
+    await amountField(el).updateComplete;
+    expect(amountField(el).shadowRoot!.querySelector("input")!.inputMode).toBe("none");
+    expect(text(root(el).querySelector(".refund-amount > span"))).toBe("Refund*");
+    const pad = root(el).querySelector("till-numeric-pad")!;
+    expect(amountField(el).compareDocumentPosition(pad)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    await pressPad(el, "2.5");
+    expect(amountField(el).value).toBe("2.5");
+    await openRefundMethod(el);
+    await vi.waitFor(() => expect(api.previewGiveBack).toHaveBeenCalled());
+    expect(api.previewGiveBack.mock.lastCall![1]).toMatchObject({
+      purpose: "goodwill",
+      amount: "2.50",
+    });
+  });
+
+  it("marks an amount over what is left as it is typed, and Next does nothing", async () => {
+    const { el } = await mount();
+    await choose(el, "goodwill");
+    await reason(el, "complaint");
+    await pressPad(el, "47.01");
+    expect(amountField(el).error).toBe(t("give_back.amount_invalid").replace("{amount}", "€47.00"));
+    expect(nextButton(el).disabled).toBe(true);
+    await userEvent.keyboard("{Enter}");
+    await el.updateComplete;
+    expect(root(el).querySelector("[data-how]")).toBeNull();
+  });
+
+  it("goes on to the way back on the keypad's Enter", async () => {
+    const { el } = await mount();
+    await choose(el, "goodwill");
+    await reason(el, "complaint");
+    await pressPad(el, "5");
+    await userEvent.keyboard("{Enter}");
+    await el.updateComplete;
+    expect(root(el).querySelector("[data-how]")).not.toBeNull();
   });
 });

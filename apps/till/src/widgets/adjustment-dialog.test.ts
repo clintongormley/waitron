@@ -87,7 +87,12 @@ const actions = (el: TillAdjustmentDialog) =>
   root(el).querySelector<HTMLElement & { error: string }>("wt-form-actions")!;
 const field = (el: TillAdjustmentDialog, name: string) =>
   root(el).querySelector<
-    HTMLElement & { error: string; required: boolean; value: string; updateComplete: Promise<unknown> }
+    HTMLElement & {
+      error: string;
+      required: boolean;
+      value: string;
+      updateComplete: Promise<unknown>;
+    }
   >(`:is(wt-input, wt-price-input)[name="${name}"]`)!;
 const fieldsetError = (el: TillAdjustmentDialog, which: string) =>
   root(el).querySelector(`[data-error-for="${which}"]`)?.textContent?.trim() ?? "";
@@ -1288,9 +1293,7 @@ describe("till-adjustment-dialog: amounts on the till keypad", () => {
     await field(el, "amount").updateComplete;
     expect(native(el, "amount").inputMode).toBe("none");
     const pad = root(el).querySelector("till-numeric-pad")!;
-    expect(field(el, "amount").compareDocumentPosition(pad)).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING,
-    );
+    expect(field(el, "amount").compareDocumentPosition(pad)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     await pressPad(el, "2.5");
     expect(field(el, "amount").value).toBe("2.5");
     await press(continueButton(el), el);
@@ -1304,9 +1307,9 @@ describe("till-adjustment-dialog: amounts on the till keypad", () => {
     const asked = capture<AdjustmentChoice>(el, "adjust-preview");
     await choose(el, "discountKind", "percent");
     await chooseReason(el, "Regular");
-    const percent = root(el).querySelector<HTMLElement & { unit: string; updateComplete: Promise<unknown> }>(
-      'wt-price-input[name="percent"]',
-    )!;
+    const percent = root(el).querySelector<
+      HTMLElement & { unit: string; updateComplete: Promise<unknown> }
+    >('wt-price-input[name="percent"]')!;
     await percent.updateComplete;
     expect(percent.unit).toBe("%");
     expect(percent.shadowRoot!.textContent).not.toContain("€");

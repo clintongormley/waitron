@@ -124,19 +124,6 @@ export const giveBackDialogStyles = css`
     color: var(--wt-color-danger);
   }
 
-  .refund-amount wt-price-input {
-    flex: 0 0 calc(var(--wt-price-field-width) + var(--wt-space-5));
-    max-inline-size: 55%;
-    --wt-text-control-font-size: var(--wt-font-size-lg);
-    font-size: var(--wt-font-size-lg);
-    font-weight: var(--wt-font-weight-bold);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .refund-amount wt-price-input::part(currency) {
-    color: var(--wt-color-text);
-  }
-
   [data-how] + wt-switch {
     margin-block-start: calc(-1 * var(--wt-space-2));
   }

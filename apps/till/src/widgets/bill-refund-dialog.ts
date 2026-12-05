@@ -564,11 +564,7 @@ export class TillBillRefundDialog extends LitElement {
           ${option("whole", whole)} ${option("part", t("bill_refund.part"))}
         </div>
       </fieldset>
-      ${
-        this.howMuch === "part"
-          ? this.#amountEntry(error)
-          : nothing
-      }`;
+      ${this.howMuch === "part" ? this.#amountEntry(error) : nothing}`;
   }
 
   #amountEntry(error: string | undefined): TemplateResult {

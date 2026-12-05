@@ -69,3 +69,21 @@ it("pairs the keypad with its own editable amount field", async () => {
   await userEvent.keyboard("{Tab}");
   expect(pad.shadowRoot!.activeElement?.getAttribute("data-key")).toBe("1");
 });
+
+it("hides the field's own label where the screen draws it beside the field", async () => {
+  const { el } = await mountWidget("div", {});
+  const entry = (hideLabel: boolean) =>
+    amountEntry({
+      name: hideLabel ? "hidden" : "shown",
+      label: "Refund",
+      value: "",
+      hideLabel,
+      change: () => {},
+    });
+  render(html`${entry(true).field}${entry(false).field}`, el);
+  const [hidden, shown] =
+    el.querySelectorAll<HTMLElementTagNameMap["wt-price-input"]>("wt-price-input");
+  expect(hidden!.hasAttribute("hide-label")).toBe(true);
+  expect(shown!.hasAttribute("hide-label")).toBe(false);
+  expect(hidden!.label).toBe("Refund");
+});

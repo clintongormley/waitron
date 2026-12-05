@@ -147,7 +147,9 @@ it("reason changes clear an invalid kind and its amount without losing the reaso
   await click(el, 'input[name="discountKind"][value="amount"]');
   await type(el, "amount", "4");
   await click(el, 'input[name="reason"][value="Percent"]');
-  expect((q(el, 'wt-price-input[name="percent"]') as HTMLElement & { value: string }).value).toBe("");
+  expect((q(el, 'wt-price-input[name="percent"]') as HTMLElement & { value: string }).value).toBe(
+    "",
+  );
   await type(el, "percent", "5");
   await click(el, "[data-adjust-continue]");
   expect(seen).toEqual([

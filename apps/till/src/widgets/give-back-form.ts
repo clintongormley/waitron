@@ -1,9 +1,7 @@
 import { html, nothing, type TemplateResult } from "lit";
-import { live } from "lit/directives/live.js";
 import { decimal, formatMoney, subtractDecimal } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
-import "@waitron/ui/src/components/wt-price-input.js";
 import "@waitron/ui/src/components/wt-switch.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
 import type { GiveBackPurpose, GiveBackView, GiveBackWay } from "../api/give-back-types.js";
@@ -13,6 +11,7 @@ import { moneyPlus, typedMoney } from "../state/bill-payment.js";
 import { positive, usable, type Draft, type Field } from "./give-back-draft.js";
 import { dishLines, wayLines, type DishLinesOptions } from "./give-back-lines.js";
 import { helpBadge } from "./help-badge.js";
+import { amountEntry } from "./till-amount-entry.js";
 import { cashPayoutNote, refundPayout } from "./refund-payout.js";
 import { reasonPicker, type ReasonPicker } from "./reason-picker.js";
 
@@ -64,11 +63,25 @@ export function refundDetails(
     limit: string;
     errors: ReadonlyMap<Field, string>;
     onAmount: (amount: string) => void;
+    onEnter: () => void;
   } & Omit<DishLinesOptions, "ticked" | "portionCounts"> &
     Pick<ReasonPicker, "reasons" | "reasonsLoading" | "onReason" | "onNote" | "onRetry">,
 ) {
   const { purpose, view, draft, errors } = options;
   const label = t(purpose === "extra" ? "give_back.extra_amount" : "give_back.amount");
+  const amount = amountEntry({
+    name: "amount",
+    label,
+    hideLabel: true,
+    required: true,
+    value: draft.amount,
+    error: errors.get("amount") ?? "",
+    change: (event) => {
+      event.stopPropagation();
+      options.onAmount(event.detail.value);
+    },
+    enter: options.onEnter,
+  });
   return html`${
       purpose === "dishes"
         ? dishLines(view, { ...options, ticked: draft.lineIds, portionCounts: draft.portionCounts })
@@ -86,23 +99,9 @@ export function refundDetails(
     })}
     <div class="refund-amount">
       <span aria-hidden="true">${label}<span class="required-mark">*</span></span>
-      <wt-price-input
-        name="amount"
-        fixed-unit
-        align-amount-end
-        hide-label
-        variant="outlined"
-        .locale=${currentLocale()}
-        .label=${label}
-        .required=${true}
-        .value=${live(draft.amount)}
-        .error=${errors.get("amount") ?? ""}
-        @wt-change=${(event: CustomEvent<{ value: string }>) => {
-          event.stopPropagation();
-          options.onAmount(event.detail.value);
-        }}
-      ></wt-price-input>
+      ${amount.field}
     </div>
+    ${amount.pad}
     ${
       purpose === "dishes"
         ? nothing

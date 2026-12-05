@@ -18,6 +18,8 @@ interface AmountEntryOptions {
   disabled?: boolean;
   compact?: boolean;
   centered?: boolean;
+  /** For a screen that draws the label itself beside the field. */
+  hideLabel?: boolean;
   /** Draws the field focused while the keypad types into it. */
   active?: boolean;
   change: (event: CustomEvent<{ value: string }>) => void;
@@ -90,7 +92,7 @@ export function amountEntry(options: AmountEntryOptions) {
       ?align-amount-end=${!options.centered}
       ?data-centered-amount=${options.centered}
       ?locale-currency-spacing=${options.centered}
-      ?hide-label=${options.centered}
+      ?hide-label=${options.centered || options.hideLabel}
       inputmode="none"
       name=${options.name}
       .label=${options.label}
