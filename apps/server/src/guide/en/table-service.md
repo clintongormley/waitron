@@ -568,8 +568,9 @@ on:
 
 - **Refund … in cash** or **Refund … to card** refunds what is left that way.
 - **Finish** records what has been refunded. If it is available when the refund cannot be
-  recorded, it ends the refund and keeps the money already refunded. The window says what is
-  preventing recording. Choose **Check again** to read the latest status.
+  recorded, it ends the refund and keeps the money already refunded. If recording is refused and
+  **Finish** is unavailable, the window disables new refunds while the refusal lasts. Choose
+  **Check again** to read the latest status.
 - **Stop here**, offered instead while money is left, keeps what has already been refunded and
   refunds no more.
 - **Cancel this refund** ends one that has refunded nothing.

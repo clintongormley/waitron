@@ -159,7 +159,7 @@ export const en = {
   "tender_refund.failed": "The refund failed. No money was returned by this attempt.",
   "refund.provider_balance_unavailable": "The card provider cannot refund this yet.",
   "give_back.approval_title": "Supervisor approval required",
-  "give_back.approval_prompt": "This refund needs approval from a supervisor or manager.",
+  "give_back.approval_prompt": "Refunds need a supervisor or manager.",
   "give_back.title": "Refund",
   "give_back.loading": "Reading the receipt…",
   "give_back.read_failed": "The receipt could not be read. Nothing has changed.",
@@ -311,9 +311,8 @@ export const en = {
   "give_back.uw_closed": "This refund is finished. The {amount} refunded stays refunded.",
   "give_back.uw_finish_unrecorded": "The money already refunded stays refunded.",
   "give_back.uw_unknown":
-    "The box did not answer, so it is not known whether the request went through.",
-  "give_back.uw_unknown_end":
-    "The box did not answer, so it is not known whether this refund ended.",
+    "The box's answer did not arrive. The same request cannot refund money twice.",
+  "give_back.uw_unknown_end": "The box's answer did not arrive.",
   "full_invoice.make": "Make it a full invoice",
   "full_invoice.make_hint": "for a company",
   "full_invoice.show": "Open the full invoice",
@@ -1733,7 +1732,7 @@ export const en = {
   "copied_bill.refused_payment_in_flight":
     "A card payment on this bill has no outcome yet. Check it in the dashboard, under Check card payments, then answer again.",
   "copied_bill.refused_refund_in_progress":
-    "A card refund on this bill is still waiting for the card provider.",
+    "A card refund on this bill is still waiting for the card provider. Check it in the dashboard, under Check card payments, then answer again.",
   "copied_bill.refused_unsent":
     "This bill has dishes not yet sent, so it cannot be closed as paid on the old box. Go back to the bill, send or remove them, then answer again.",
   "copied_bill.number_too_long": "Use at most {max} characters",
@@ -2699,8 +2698,7 @@ export const en = {
     "This card was keyed on a separate card terminal, so Waitron cannot refund it itself. Refund {amount} on that terminal first, then confirm it here.",
   "bill_refund.terminal_done": "Refunded on the terminal",
   "bill_refund.approvers_failed": "Could not read who can approve this.",
-  "bill_refund.unconfirmed":
-    "No answer came back for this refund, so it may already have been made.",
+  "bill_refund.unconfirmed": "The refund got no answer, so it may have been made.",
   // Record unpaid departure
   "departure.record": "Record unpaid departure",
   "departure.title": "Record unpaid departure",
@@ -3211,8 +3209,7 @@ export const es: Record<StringKey, string> = {
   "refund.provider_balance_unavailable":
     "El proveedor de pagos aún no puede hacer esta devolución.",
   "give_back.approval_title": "Hace falta la aprobación de un responsable",
-  "give_back.approval_prompt":
-    "Esta devolución necesita la aprobación de un responsable o encargado.",
+  "give_back.approval_prompt": "Un responsable o encargado debe aprobar la devolución.",
   "give_back.title": "Devolución",
   "give_back.loading": "Leyendo el ticket…",
   "give_back.read_failed": "No se pudo cargar el ticket. No ha cambiado nada.",
@@ -3367,9 +3364,8 @@ export const es: Record<StringKey, string> = {
   "give_back.uw_closed": "Esta devolución ha terminado. Los {amount} devueltos quedan devueltos.",
   "give_back.uw_finish_unrecorded": "El dinero ya devuelto queda devuelto.",
   "give_back.uw_unknown":
-    "El servidor no respondió, así que no se sabe si la solicitud se completó.",
-  "give_back.uw_unknown_end":
-    "El servidor no respondió, así que no se sabe si esta devolución terminó.",
+    "No ha llegado la respuesta del servidor. Una misma petición no puede devolver el dinero dos veces.",
+  "give_back.uw_unknown_end": "No ha llegado la respuesta del servidor.",
   "full_invoice.make": "Pasar a factura completa",
   "full_invoice.make_hint": "para una empresa",
   "full_invoice.show": "Abrir la factura completa",
@@ -4776,7 +4772,7 @@ export const es: Record<StringKey, string> = {
   "copied_bill.refused_payment_in_flight":
     "Un pago con tarjeta de esta cuenta aún no tiene resultado. Revísalo en el panel, en Comprobar pagos con tarjeta, y vuelve a responder.",
   "copied_bill.refused_refund_in_progress":
-    "Una devolución con tarjeta de esta cuenta sigue esperando al proveedor de pagos.",
+    "Una devolución con tarjeta de esta cuenta sigue esperando al proveedor de pagos. Revísala en el panel, en Comprobar pagos con tarjeta, y vuelve a responder.",
   "copied_bill.refused_unsent":
     "Esta cuenta tiene platos sin enviar, así que no se puede cerrar como pagada en el servidor anterior. Vuelve a la cuenta, envía o quita esos platos y vuelve a responder.",
   "copied_bill.number_too_long": "Usa como máximo {max} caracteres",
@@ -5743,8 +5739,7 @@ export const es: Record<StringKey, string> = {
     "Esta tarjeta se cobró en un datáfono aparte, así que Waitron no puede devolverla por sí mismo. Devuelve primero {amount} en ese datáfono y luego confírmalo aquí.",
   "bill_refund.terminal_done": "Devuelto en el datáfono",
   "bill_refund.approvers_failed": "No se pudo cargar la lista de personas que pueden aprobarlo.",
-  "bill_refund.unconfirmed":
-    "No llegó respuesta para esta devolución, así que puede que ya se haya hecho.",
+  "bill_refund.unconfirmed": "La devolución no obtuvo respuesta, así que puede que se haya hecho.",
   "departure.record": "Registrar salida sin pagar",
   "departure.title": "Registrar salida sin pagar",
   "departure.left_unpaid": "Sin pagar",

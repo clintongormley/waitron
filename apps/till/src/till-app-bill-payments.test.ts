@@ -8700,7 +8700,7 @@ describe("till-app: giving back a bill payment", () => {
     const el = await askRefund({ refundBillPayment }, readerCard);
     expect(refundDialog(el)).toBeNull();
     expect(text(inDialog(el, "[data-pay-refunded]"))).toBe(
-      `${t("bill_refund.failed").replace("{amount}", money("50.00"))} The card provider cannot refund this yet. You can start a new refund later.`,
+      `${t("bill_refund.failed").replace("{amount}", money("50.00"))} The card provider cannot refund this yet.`,
     );
   });
 
