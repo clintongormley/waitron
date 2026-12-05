@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { cleanup, mount, mountInShadowRoot } from "../test-helpers.js";
+import { cleanup, frames, mount, mountInShadowRoot } from "../test-helpers.js";
 import { mountThemed } from "../a11y-helpers.js";
 import type { WtSelectingHeader } from "./wt-selecting-header.js";
 import "./wt-selecting-header.js";
@@ -9,6 +9,9 @@ afterEach(cleanup);
 
 const region = (el: Element) => el.shadowRoot!.querySelector<HTMLElement>('[role="status"]')!;
 const cancel = (el: Element) => el.shadowRoot!.querySelector<HTMLElement>("wt-button");
+// The bar's observer reports after the first frame's layout and acts in its next frame, after
+// callbacks queued earlier in that frame, so only the third frame waited for comes after it acts.
+const pastObserversLook = () => frames(3);
 
 it("keeps an empty status region in the accessibility tree and takes no height while closed", async () => {
   const el = await mount('<wt-selecting-header label="3 selected" cancel-label="Cancel">');
@@ -149,6 +152,176 @@ it("puts secondary actions under More at phone width and sends the chosen action
   expect(page.getByRole("button", { name: "More actions" }).query()).toBeNull();
 });
 
+it("opens in a narrow pane already in its two-row layout, with no frame drawn wide first", async () => {
+  const el = (await mount(
+    '<wt-selecting-header layout="dashboard" label="2 selected" cancel-label="Cancel" more-label="More actions">',
+  )) as WtSelectingHeader;
+  el.parentElement!.style.inlineSize = "378px";
+  el.actions = [
+    { id: "move", label: "Move to…" },
+    { id: "delete", label: "Delete", destructive: true },
+  ];
+  el.open = true;
+  await el.updateComplete;
+  expect(el.hasAttribute("data-compact")).toBe(true);
+  await pastObserversLook();
+  expect(el.hasAttribute("data-compact")).toBe(true);
+  const count = region(el).getBoundingClientRect();
+  const exit = page.getByRole("button", { name: "Cancel" }).element();
+  const move = page.getByRole("button", { name: "Move to…" }).element();
+  expect(exit.getBoundingClientRect().top).toBeLessThan(count.bottom);
+  expect(move.getBoundingClientRect().top).toBeGreaterThanOrEqual(count.bottom);
+});
+
+it("opens in a wide pane on one row straight away", async () => {
+  const el = (await mount(
+    '<wt-selecting-header layout="dashboard" label="2 selected" cancel-label="Cancel" more-label="More actions">',
+  )) as WtSelectingHeader;
+  el.parentElement!.style.inlineSize = "900px";
+  el.actions = [
+    { id: "move", label: "Move to…" },
+    { id: "delete", label: "Delete", destructive: true },
+  ];
+  el.open = true;
+  await el.updateComplete;
+  expect(el.hasAttribute("data-compact")).toBe(false);
+  await pastObserversLook();
+  expect(el.hasAttribute("data-compact")).toBe(false);
+  const count = region(el).getBoundingClientRect();
+  const move = page.getByRole("button", { name: "Move to…" }).element();
+  expect(move.getBoundingClientRect().top).toBeLessThan(count.bottom);
+});
+
+const dashboardBar = async (): Promise<WtSelectingHeader> => {
+  const el = (await mount(
+    '<wt-selecting-header layout="dashboard" label="2 selected" cancel-label="Cancel" more-label="More actions">',
+  )) as WtSelectingHeader;
+  el.actions = [
+    { id: "move", label: "Move to…" },
+    { id: "delete", label: "Delete", destructive: true },
+  ];
+  return el;
+};
+
+/** Every change to `data-compact` from now on, as the value it changed to. */
+const compactChanges = (el: Element): (() => boolean[]) => {
+  const seen: boolean[] = [];
+  const watch = new MutationObserver((records) => {
+    for (const record of records)
+      seen.push((record.target as Element).hasAttribute("data-compact"));
+  });
+  watch.observe(el, { attributeFilter: ["data-compact"] });
+  return () => {
+    for (const record of watch.takeRecords())
+      seen.push((record.target as Element).hasAttribute("data-compact"));
+    watch.disconnect();
+    return seen;
+  };
+};
+
+/** The inline padding the open bar draws, read from the same tokens its style uses. */
+const openInlinePadding = (el: Element): number => {
+  const probe = document.createElement("div");
+  probe.style.padding = "0 var(--wt-space-3) 0 var(--wt-space-4)";
+  el.parentElement!.append(probe);
+  const { paddingLeft, paddingRight } = getComputedStyle(probe);
+  probe.remove();
+  return parseFloat(paddingLeft) + parseFloat(paddingRight);
+};
+
+it.each([
+  [
+    "630 px of room for its contents, under the cutoff only once its padding is taken off",
+    630,
+    true,
+  ],
+  ["exactly 640 px of room for its contents", 640, true],
+  ["641 px of room for its contents", 641, false],
+])("opens in its final layout with %s", async (_, content, compact) => {
+  const el = await dashboardBar();
+  el.parentElement!.style.inlineSize = `${content + openInlinePadding(el)}px`;
+  el.open = true;
+  await el.updateComplete;
+  expect(el.hasAttribute("data-compact")).toBe(compact);
+  await pastObserversLook();
+  expect(el.hasAttribute("data-compact")).toBe(compact);
+});
+
+it("opens in an 800 px pane scaled to 600 px on screen on one row, as its unscaled width calls for", async () => {
+  const el = await dashboardBar();
+  el.parentElement!.style.cssText = "inline-size: 800px; transform: scale(0.75)";
+  el.open = true;
+  await el.updateComplete;
+  expect(el.hasAttribute("data-compact")).toBe(false);
+  const changes = compactChanges(el);
+  await pastObserversLook();
+  expect(changes()).toEqual([]);
+});
+
+it("takes its two-row layout as soon as an open till bar in a narrow pane becomes a dashboard bar", async () => {
+  const el = (await mount(
+    '<wt-selecting-header open label="2 selected" cancel-label="Cancel" more-label="More actions">',
+  )) as WtSelectingHeader;
+  el.parentElement!.style.inlineSize = "378px";
+  el.layout = "dashboard";
+  await el.updateComplete;
+  expect(el.hasAttribute("data-compact")).toBe(true);
+  await pastObserversLook();
+  expect(el.hasAttribute("data-compact")).toBe(true);
+});
+
+it("opened while its pane is hidden, draws one row throughout once shown in a wide pane", async () => {
+  const el = await dashboardBar();
+  el.parentElement!.style.cssText = "inline-size: 900px; display: none";
+  el.open = true;
+  await el.updateComplete;
+  await pastObserversLook();
+  const changes = compactChanges(el);
+  el.parentElement!.style.display = "";
+  await pastObserversLook();
+  expect(changes()).toEqual([]);
+  expect(el.hasAttribute("data-compact")).toBe(false);
+});
+
+it("open in a narrow pane that is hidden and shown again, keeps its two rows throughout", async () => {
+  const el = await dashboardBar();
+  el.parentElement!.style.inlineSize = "378px";
+  el.open = true;
+  await el.updateComplete;
+  await pastObserversLook();
+  const changes = compactChanges(el);
+  el.parentElement!.style.display = "none";
+  await pastObserversLook();
+  el.parentElement!.style.display = "";
+  await pastObserversLook();
+  expect(changes()).toEqual([]);
+  expect(el.hasAttribute("data-compact")).toBe(true);
+});
+
+it("reopened in a wide pane, stays on one row even though it was narrow just before it closed", async () => {
+  const el = await dashboardBar();
+  el.parentElement!.style.inlineSize = "378px";
+  el.open = true;
+  await el.updateComplete;
+  // Resolves just after the bar's own observer has seen the narrow width and queued its next-frame look.
+  await new Promise<void>((resolve) => {
+    const seen = new ResizeObserver(() => {
+      seen.disconnect();
+      resolve();
+    });
+    seen.observe(el);
+  });
+  el.open = false;
+  await el.updateComplete;
+  el.parentElement!.style.inlineSize = "900px";
+  el.open = true;
+  await el.updateComplete;
+  expect(el.hasAttribute("data-compact")).toBe(false);
+  const changes = compactChanges(el);
+  await pastObserversLook();
+  expect(changes()).toEqual([]);
+});
+
 it("gives desktop actions room after the count and a softer outline than Cancel", async () => {
   const el = (await mountThemed(
     '<wt-selecting-header layout="dashboard" open label="2 selected" cancel-label="Cancel">',
@@ -156,6 +329,7 @@ it("gives desktop actions room after the count and a softer outline than Cancel"
   )) as WtSelectingHeader;
   el.style.inlineSize = "900px";
   el.actions = [{ id: "move", label: "Move to…" }];
+  await vi.waitFor(() => expect(el.hasAttribute("data-compact")).toBe(false));
   const move = page.getByRole("button", { name: "Move to…" });
   await expect.element(move).toBeVisible();
   const exit = page.getByRole("button", { name: "Cancel" }).element();

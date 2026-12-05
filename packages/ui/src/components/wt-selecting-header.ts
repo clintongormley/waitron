@@ -1,5 +1,5 @@
 import { belongsToComposition } from "@waitron/ui-core/submit-on-enter";
-import { LitElement, css, html, nothing } from "lit";
+import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import { baseStyles, visuallyHiddenStyles } from "../base-styles.js";
@@ -28,6 +28,8 @@ export function selectionEscape(event: KeyboardEvent, cancel: () => void): void 
   }
   cancel();
 }
+
+const isCompact = (contentWidth: number): boolean => contentWidth <= 640;
 
 @customElement("wt-selecting-header")
 export class WtSelectingHeader extends LitElement {
@@ -190,10 +192,34 @@ export class WtSelectingHeader extends LitElement {
   @state() private compact = false;
 
   #widthFrame = 0;
-  readonly #width = new ResizeObserver(([entry]) => {
+  readonly #width = new ResizeObserver(() => {
     cancelAnimationFrame(this.#widthFrame);
-    this.#widthFrame = requestAnimationFrame(() => (this.compact = entry.contentRect.width <= 640));
+    this.#widthFrame = requestAnimationFrame(() => (this.compact = this.#fitsCompact()));
   });
+
+  // Opening and the observer's frame both measure here, so a frame queued earlier cannot disagree.
+  // clientWidth, like the observer's content box, ignores ancestor transforms; it is rounded to a
+  // whole pixel. A hidden bar measures 0 wide, which says nothing about the pane it will be shown
+  // in, so it keeps the layout it last had.
+  #fitsCompact(): boolean {
+    if (this.clientWidth === 0) return this.compact;
+    const style = getComputedStyle(this);
+    return isCompact(
+      this.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
+    );
+  }
+
+  override willUpdate(changed: PropertyValues<this>): void {
+    if (
+      (changed.has("open") || changed.has("layout")) &&
+      this.open &&
+      this.layout === "dashboard"
+    ) {
+      // Reflect [open] now, before this update would, so the bar has its open padding when it is measured.
+      this.toggleAttribute("open", true);
+      this.compact = this.#fitsCompact();
+    }
+  }
 
   override updated(): void {
     if (this.layout === "dashboard" && this.open) this.#width.observe(this);
