@@ -75,9 +75,7 @@ registerCatalogue({ en: { "test.acme": "Acme Pay" }, es: { "test.acme": "Acme Pa
 
 function client(overrides: Partial<DashboardApi> = {}) {
   return Object.assign({
-    listPaymentProviders: vi
-      .fn()
-      .mockResolvedValue([{ providerId: "acme", state: "connected", canUnpair: true }]),
+    listPaymentProviders: vi.fn().mockResolvedValue([{ providerId: "acme", state: "connected" }]),
     listReaders: vi.fn().mockResolvedValue(readers),
     listReaderHolders: vi.fn().mockResolvedValue([]),
     readerStatus: vi.fn().mockResolvedValue({ printsOwnSlipAutomatically: false, online: false }),

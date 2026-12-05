@@ -33,7 +33,6 @@ export interface OtherCardMachinesEdit {
 export interface PaymentProviderRow {
   providerId: string;
   state: "connected" | "not_connected";
-  canUnpair: boolean;
 }
 
 export interface ReaderRow {

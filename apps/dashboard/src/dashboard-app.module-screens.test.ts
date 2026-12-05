@@ -220,9 +220,7 @@ it("opens the core Modules menu for hardware managers without relying on enabled
   Object.assign(api, {
     listReaders: async () => [],
     listModules: async () => [{ id: "stripe", category: "card-provider", enabled: true }],
-    listPaymentProviders: async () => [
-      { providerId: "stripe", state: "connected", canUnpair: false },
-    ],
+    listPaymentProviders: async () => [{ providerId: "stripe", state: "connected" }],
   });
   const { el } = await mountWidget<DashboardApp>("dashboard-app", {
     api,
@@ -336,9 +334,7 @@ async function mountForCardSetup(path: string) {
     permissions: ["hardware.manage"],
     modules: [],
   });
-  const providers = vi
-    .fn()
-    .mockResolvedValue([{ providerId: "sumup", state: "not_connected", canUnpair: true }]);
+  const providers = vi.fn().mockResolvedValue([{ providerId: "sumup", state: "not_connected" }]);
   const availableReaders = vi.fn().mockResolvedValue([]);
   const listModules = vi
     .fn()
@@ -382,7 +378,7 @@ async function connectSumup(el: DashboardApp, providers: ReturnType<typeof vi.fn
     .shadowRoot!.querySelector("[data-test=api-key]")!
     .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "synthetic-key" } }));
   await form.updateComplete;
-  providers.mockResolvedValue([{ providerId: "sumup", state: "connected", canUnpair: true }]);
+  providers.mockResolvedValue([{ providerId: "sumup", state: "connected" }]);
   form.shadowRoot!.querySelector<HTMLElement>("[data-test=connect]")!.click();
 }
 
@@ -415,7 +411,7 @@ it("returns to Card readers only once: Back reaches Modules without the return, 
   const { el, providers, listModules } = await mountForCardSetup(FROM_READERS);
   await connectSumup(el, providers);
   await vi.waitFor(() => expect(location.pathname).toBe("/payments"));
-  providers.mockResolvedValue([{ providerId: "sumup", state: "not_connected", canUnpair: true }]);
+  providers.mockResolvedValue([{ providerId: "sumup", state: "not_connected" }]);
   history.back();
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("dashboard-modules-screen")).not.toBeNull(),

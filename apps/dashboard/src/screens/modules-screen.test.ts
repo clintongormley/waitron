@@ -112,8 +112,8 @@ it("ends the loading indication when provider configuration cannot be read, and 
       .fn()
       .mockRejectedValueOnce({ code: "connection.failed" })
       .mockResolvedValue([
-        { providerId: "sumup", state: "connected", canUnpair: true },
-        { providerId: "stripe", state: "not_connected", canUnpair: false },
+        { providerId: "sumup", state: "connected" },
+        { providerId: "stripe", state: "not_connected" },
       ]),
   });
   const { el } = await mountWidget<ModulesScreen>("dashboard-modules-screen", { api });

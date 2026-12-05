@@ -41,8 +41,8 @@ const PANELS: CardProviderPanel[] = [
 ];
 
 const PROVIDERS: PaymentProviderRow[] = [
-  { providerId: "acme", state: "connected", canUnpair: true },
-  { providerId: "zeta", state: "not_connected", canUnpair: false },
+  { providerId: "acme", state: "connected" },
+  { providerId: "zeta", state: "not_connected" },
 ];
 
 const READERS: ReaderRow[] = [

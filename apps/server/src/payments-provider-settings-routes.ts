@@ -170,7 +170,6 @@ export function mountPaymentsProviderSettingsRoutes(
           state: connected.has(p.credentialPurpose) ? "connected" : "not_connected",
           credentialFields: p.credentialFields,
           readerAdd: p.readerAdd,
-          canUnpair: p.readers.canUnpair,
         })),
       );
     }),

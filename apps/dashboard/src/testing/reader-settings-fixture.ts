@@ -14,9 +14,7 @@ export const reader: ReaderRow = {
 };
 export function readerResponses(readers: ReaderRow[] = [reader]): Record<string, unknown> {
   return {
-    "/management-api/payments/providers": [
-      { providerId: "test", state: "connected", canUnpair: true },
-    ],
+    "/management-api/payments/providers": [{ providerId: "test", state: "connected" }],
     "/management-api/payments/readers": readers,
     "/management-api/payments/reader-holders": [],
   };

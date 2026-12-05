@@ -20,9 +20,7 @@ beforeEach(() => setLocale("en"));
 afterEach(cleanupWidgets);
 afterEach(() => vi.restoreAllMocks());
 
-const providers: PaymentProviderRow[] = [
-  { providerId: "acme", state: "connected", canUnpair: true },
-];
+const providers: PaymentProviderRow[] = [{ providerId: "acme", state: "connected" }];
 const readers: ReaderRow[] = [
   {
     id: "r-1",

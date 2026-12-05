@@ -55,9 +55,7 @@ async function mount(overrides: Partial<DashboardApi> = {}, discovery = false) {
   setLocale("en-GB");
   const { el: app } = await mountWidget<ReaderLeaveApp>("reader-leave-test-app", {
     api: {
-      listPaymentProviders: async () => [
-        { providerId: "test", state: "connected", canUnpair: true },
-      ],
+      listPaymentProviders: async () => [{ providerId: "test", state: "connected" }],
       listReaders: async () => [
         reader,
         { ...reader, id: "r2", name: "Bar" },

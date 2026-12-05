@@ -89,8 +89,8 @@ export class SumUpPaymentsClient {
   }
 
   /** `DELETE /management-api/payments/readers/:id` — remove the reader row. */
-  deleteReader(id: string): Promise<void> {
-    return this.#request<void>(`/management-api/payments/readers/${id}`, "DELETE");
+  deleteReader(id: string): Promise<unknown> {
+    return this.#request<unknown>(`/management-api/payments/readers/${id}`, "DELETE");
   }
 }
 
