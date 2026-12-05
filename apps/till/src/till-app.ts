@@ -13813,9 +13813,6 @@ export class TillApp extends LitElement {
     if (this.#billCompositionCurrent(asked)) await this.#refreshBillDraft();
   }
 
-  /** The bill this sign-in's Print the bill request is out for: that bill takes no other action
-   * meanwhile, and this sign-in can print no other. A request left by someone who has signed out
-   * holds nobody back; the server refuses a second ticket for a bill. */
   readonly #tableServiceActions = this.#createTableServiceActions(this);
 
   #createTableServiceActions(app: TillApp): TableServiceActions {
@@ -13962,8 +13959,8 @@ export class TillApp extends LitElement {
       set cancelItems(value) {
         app.#cancelItems = value;
       },
-      set result(value: TillSaleResult | undefined) {
-        app.result = value;
+      setResult: (result) => {
+        app.result = result;
       },
       billComposition: (billIds) => app.#billComposition(billIds),
       billCompositionCurrent: (composition) => app.#billCompositionCurrent(composition),
@@ -13984,6 +13981,9 @@ export class TillApp extends LitElement {
     });
   }
 
+  /** The bill this sign-in's Print the bill request is out for: that bill takes no other action
+   * meanwhile, and this sign-in can print no other. A request left by someone who has signed out
+   * holds nobody back; the server refuses a second ticket for a bill. */
   #billPrinting(): string | null {
     const printing = this.mealEndPrinting;
     return printing?.session === this.#operatorSession ? printing.billId : null;

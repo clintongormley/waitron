@@ -53,7 +53,7 @@ interface ItemCancellationHost {
   cancelItemRead: CancellationOpening | undefined;
   cancellingItem: CancellingItem | null;
   cancelItems: number;
-  result: TillSaleResult | undefined;
+  setResult(result: TillSaleResult): void;
   billComposition(billIds: string[]): BillComposition | null;
   billCompositionCurrent(composition: BillComposition): boolean;
   billCompositionUnchanged(composition: BillComposition): boolean;
@@ -396,7 +396,7 @@ export class ItemCancellation {
       if (open.partyId !== null) this.host.notePartyRevision(open.partyId, answer.revision);
       this.closeCancelItem();
       if (answer.invoice !== undefined) {
-        this.host.result = answer.invoice;
+        this.host.setResult(answer.invoice);
         this.host.showTicket(open.billId, true, {
           surface: open.counter === undefined ? "table" : "counter",
           cashChange: null,
