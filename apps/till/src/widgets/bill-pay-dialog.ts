@@ -90,7 +90,7 @@ import { currentLocale, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { CapabilityFlag } from "../layout.js";
 import type { AllocationPreview, BillBalance } from "../api/payments-api.js";
-import type { DeviceEquipment, EquipmentRole } from "../api/device-session-api.js";
+import type { DeviceEquipment, EquipmentRole, TillCourse } from "../api/device-session-api.js";
 import {
   BILL_PAY_WAYS,
   cashShort,
@@ -225,6 +225,7 @@ export class TillBillPayDialog extends LitElement {
   @property({ type: Boolean }) takesManualCard = false;
   @property() tableName = "";
   @property({ attribute: false }) openingBack = "";
+  @property({ attribute: false }) courses: readonly TillCourse[] = [];
   @property({ attribute: false }) counterZoneName = "";
   @property({ attribute: false }) zeroClose?: () => Promise<void>;
   @property({ type: Boolean }) quiet = false;
@@ -1048,7 +1049,10 @@ export class TillBillPayDialog extends LitElement {
   }
 
   #receiptQuote(): AllocationPreview | null {
-    if (this.preview !== null || this.quietEntry) return this.preview;
+    return this.preview ?? (this.quietEntry ? null : this.#quoteForChoice());
+  }
+
+  #quoteForChoice(): AllocationPreview | null {
     const quote = this.checkedQuote;
     return quote?.request.context === this.quoteContext &&
       JSON.stringify(quote.request.asked.choice) === JSON.stringify(this.#choice())
@@ -1064,8 +1068,10 @@ export class TillBillPayDialog extends LitElement {
     if (this.busy || !this.#opening || (this.quietEntry && !this.#cashScreen)) return;
     const request = this.#quoteRequest();
     const quote = this.#openingQuote(request);
-    if (picking && quote !== null && (quote.preview !== null || quote.cash !== null))
-      this.#lastItemsQuote = quote;
+    if (picking && quote !== null) {
+      if (quote.preview !== null || quote.cash !== null) this.#lastItemsQuote = quote;
+      else if (this.itemsReview && quote.refusal !== null) this.#lastItemsQuote = null;
+    }
     const key = quoteKeyOf(request);
     if (this.#quoteKey === key) return;
     clearTimeout(this.#quoteTimer);
@@ -1145,18 +1151,26 @@ export class TillBillPayDialog extends LitElement {
     const checked = quote?.preview;
     const cashChecked = quote?.cash;
     const items = this.chosenWay === "items";
+    const emptyItems = items && this.picks.size === 0;
+    const reviewItems = this.#itemsOnScreen && this.itemsReview && !emptyItems;
+    const partItems = reviewItems && this.#choice().kind === "items";
     const itemsUnpriced = items && checked == null && cashChecked == null;
     const receipt = this.#receiptQuote();
     const ownReceipt = receipt !== null && this.#ownReceiptAsked(receipt);
     const receiptIncomplete = ownReceipt && this.ownReceipt === null;
     // A previous price is display only. Charge and Cash still need the current quote.
     const previous =
-      itemsUnpriced && request !== null && this.#lastItemsQuote?.request.context === request.context
+      (!partItems || quote?.refusal == null) &&
+      itemsUnpriced &&
+      request !== null &&
+      this.#lastItemsQuote?.request.context === request.context
         ? this.#lastItemsQuote
         : null;
     const shownCard = checked ?? previous?.preview;
     const shownCash = cashChecked ?? previous?.cash;
-    const base = shownCard?.applied ?? shownCash?.applied ?? this.#quietAmount();
+    const entryQuote = this.quietEntry && reviewItems ? this.#quoteForChoice() : null;
+    const base =
+      shownCard?.applied ?? shownCash?.applied ?? entryQuote?.applied ?? this.#quietAmount();
     const card = this.handheld ? this.takesReaderCard : this.cardReader !== "none";
     const acceptsTip = this.quietEntry || card;
     const tip =
@@ -1167,7 +1181,6 @@ export class TillBillPayDialog extends LitElement {
         : null;
     const includingTip = (value: string) =>
       this.#money(tip === null ? value : moneyPlus(value, tip));
-    const emptyItems = items && this.picks.size === 0;
     const amount =
       shownCard?.charged != null
         ? this.#money(shownCard.charged)
@@ -1179,8 +1192,9 @@ export class TillBillPayDialog extends LitElement {
     const errors = this.#fieldErrors(own);
     const manual = this.#canKeyCard;
     const sharePay = this.#sharePay;
-    const reviewItems = this.#itemsOnScreen && this.itemsReview && !emptyItems;
-    const partItems = reviewItems && this.#choice().kind === "items";
+    const priced = this.quietEntry ? entryQuote : (checked ?? cashChecked);
+    const reviewQuote = partItems ? (priced ?? undefined) : undefined;
+    const reviewUnpriced = partItems && reviewQuote?.itemsBill === undefined;
     const pickedCount = pickedDishCount(this.picks);
     const removeItemsTip = partItems && tip !== null;
     const quoted = checked != null || cashChecked != null;
@@ -1246,34 +1260,32 @@ export class TillBillPayDialog extends LitElement {
       equipment: payDeviceSheet(this, this.busy || this.confirmationLocked, (open) => {
         this.rowOpen = open;
       }),
-      amount: emptyItems ? this.#money("0.00") : amount,
+      amount: emptyItems ? this.#money("0.00") : reviewItems ? amount || undefined : amount,
       amountMuted: emptyItems || previous !== null,
-      breakdown:
-        this.quietEntry || !this.tipsEnabled || !card || (base === null && !items)
-          ? undefined
-          : quietTipBreakdown({
-              amount: base === null ? "" : this.#money(base),
-              wording: partItems
-                ? "bill_pay.items_breakdown"
-                : sharePay
-                  ? "bill_pay.quiet_breakdown_share"
-                  : "bill_pay.quiet_breakdown",
-              tip: tip === null || base === null ? undefined : this.#money(tip),
-              busy: this.busy || itemsUnpriced || own.has("cardTip"),
-              expanded: this.quietTip,
-              initialLabel: reviewingAmount ? "bill_pay.amount_add_tip" : undefined,
-              edit: () => {
-                if (!removeItemsTip) {
-                  this.quietTip = !this.quietTip;
-                  if (this.quietTip) this.selectedAmount = "cardTip";
-                } else {
-                  this.cardTip = "";
-                  this.quietTip = false;
-                  this.#changedDraft();
-                }
-              },
-              remove: removeItemsTip,
-            }),
+      breakdown: quietTipBreakdown({
+        showTip: !this.quietEntry && this.tipsEnabled && card && (base !== null || items),
+        amount: base === null ? "" : this.#money(base),
+        wording: partItems
+          ? "bill_pay.items_breakdown"
+          : sharePay
+            ? "bill_pay.quiet_breakdown_share"
+            : "bill_pay.quiet_breakdown",
+        tip: tip === null || base === null ? undefined : this.#money(tip),
+        busy: this.busy || itemsUnpriced || own.has("cardTip"),
+        expanded: this.quietTip,
+        initialLabel: reviewingAmount ? "bill_pay.amount_add_tip" : undefined,
+        edit: () => {
+          if (!removeItemsTip) {
+            this.quietTip = !this.quietTip;
+            if (this.quietTip) this.selectedAmount = "cardTip";
+          } else {
+            this.cardTip = "";
+            this.quietTip = false;
+            this.#changedDraft();
+          }
+        },
+        remove: removeItemsTip,
+      }),
       shares:
         sharePay && base !== null && this.balance !== null
           ? shareList(this.#run, stillToPay, base, this.balance.outstanding)
@@ -1286,7 +1298,7 @@ export class TillBillPayDialog extends LitElement {
       )}
       ${
         this.quietEntry
-          ? html`${reviewingAmount ? nothing : this.#wayFields(errors, false, reviewItems)}
+          ? html`${reviewingAmount ? nothing : this.#wayFields(errors, reviewUnpriced, reviewItems, reviewQuote)}
             ${this.#entryFields(errors)}`
           : html` ${
               this.quietTip
@@ -1317,8 +1329,8 @@ export class TillBillPayDialog extends LitElement {
                     },
                   )
             }
-            ${reviewItems ? this.#wayFields(errors, itemsUnpriced, true) : nothing}
-            ${sharePay || (ownReceipt && this.ownReceipt && this.ownInvoice) ? nothing : this.#invoiceLine(partItems ? receipt : null, pickedCount)}
+            ${reviewItems ? this.#wayFields(errors, reviewUnpriced, true, reviewQuote) : nothing}
+            ${sharePay || (ownReceipt && this.ownReceipt && this.ownInvoice) ? nothing : this.#invoiceLine(partItems ? receipt : null)}
             ${reviewItems || reviewingAmount ? nothing : this.#wayFields(errors, itemsUnpriced)}
             ${receipt === null || partItems ? nothing : itemsReceiptWarning(receipt, this)}
             ${ownReceipt ? this.#ownReceiptChoice(receipt.applied, this.receiptLanguage) : nothing}
@@ -2102,6 +2114,7 @@ export class TillBillPayDialog extends LitElement {
     errors: ReadonlyMap<Field, string>,
     itemsUnpriced = false,
     review = false,
+    quote?: AllocationPreview,
   ): TemplateResult | typeof nothing {
     switch (this.chosenWay) {
       case "whole":
@@ -2115,6 +2128,10 @@ export class TillBillPayDialog extends LitElement {
           unpriced: itemsUnpriced,
           wholeFirst: this.#itemsOnScreen,
           review,
+          quote,
+          courseNames: review
+            ? Object.fromEntries(this.courses.map(({ id, name }) => [id, name]))
+            : {},
           change: (picks) => {
             if (!this.isConnected || !this.#active || this.busy) return;
             this.picks = picks;
@@ -2350,10 +2367,10 @@ export class TillBillPayDialog extends LitElement {
     );
   }
 
-  #invoiceLine(receipt: AllocationPreview | null, pickedCount: number) {
+  #invoiceLine(receipt: AllocationPreview | null) {
     const items = this.chosenWay === "items" && this.#choice().kind !== "whole";
     const warning = receipt === null ? nothing : itemsReceiptWarning(receipt, this);
-    return renderPayInvoiceChoice(items, this, pickedCount, warning, (name) => this.#emit(name));
+    return renderPayInvoiceChoice(items, this, warning, (name) => this.#emit(name));
   }
 
   #confirmStep(asked: PayRequest, preview: AllocationPreview): SheetView {

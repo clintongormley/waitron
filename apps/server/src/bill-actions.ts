@@ -27,7 +27,7 @@ import {
 import { moveDraftsToBill } from "./order-drafts.js";
 import { inheritKitchenNote } from "./order-kitchen-note.js";
 import { guardParty, refuseMovedParty, requireBillOfParty } from "./parties.js";
-import { frozenLineIdSources } from "./set-menu-freeze.js";
+import { readGivenDiscountDishIds } from "./set-menu-freeze.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
 import type { OriginConfig, TradingContext } from "./trading-context.js";
 import {
@@ -263,7 +263,8 @@ export async function resolveMoveLines(
 
 /**
  * Whether the move leaves the bill with nothing. An extra goes with its dish, and the bill's
- * regrouping deletes a set menu none of whose dishes is left on it, unless it is frozen (D15).
+ * regrouping deletes a set menu none of whose dishes is left on it, unless a given dish discount
+ * keeps it in place.
  */
 export async function takesEveryDish(
   tx: Transaction,
@@ -284,7 +285,7 @@ export async function takesEveryDish(
   const left = rows.filter((row) => row.parentLineId === null && !moving.has(row.lineNo));
   if (left.length === 0) return true;
   if (left.some(({ setMenuRole }) => setMenuRole !== "set_menu")) return false;
-  const sources = await frozenLineIdSources(
+  const sources = await readGivenDiscountDishIds(
     tx,
     rows.map(({ id }) => id),
   );

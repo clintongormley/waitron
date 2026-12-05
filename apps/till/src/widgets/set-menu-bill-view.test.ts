@@ -93,6 +93,17 @@ it("opens six individual menus, showing recorded options, free places and a char
   expect(menus[0]!.querySelectorAll(".free")).toHaveLength(3);
 });
 
+it("keeps every menu open in review with prices near the right edge", async () => {
+  const { el } = await mountBill(7);
+  el.review = true;
+  await el.updateComplete;
+  const root = el.shadowRoot!;
+  expect(root.querySelector("wt-disclosure")).toBeNull();
+  expect(root.querySelectorAll("[data-bill-menu]")).toHaveLength(7);
+  const amount = root.querySelector("[data-bill-menu] .amount")!;
+  expect(el.getBoundingClientRect().right - amount.getBoundingClientRect().right).toBeLessThan(20);
+});
+
 it("aligns quantities and dish names with their menu and indents the included plates on a phone", async () => {
   const { innerWidth, innerHeight } = window;
   try {

@@ -1465,10 +1465,12 @@ lugar de **Pago parcial**. Pulsa **Cobrar** con el importe indicado y elige efec
 Si paga con tarjeta y quiere dejar propina, elige **Añadir propina**.
 
 En **Artículos**, fíjate en las opciones y los extras bajo el nombre del plato para elegir
-los platos correctos. Pulsa una fila para elegir todas sus raciones y usa **−** y **+** para
-cambiar la cantidad. Un plato vendido al peso se cobra entero. Pulsa **Pagar …** cuando muestre
-el importe y comprueba los platos antes de cobrar. Pulsa **Atrás** para cambiar la selección en
-**Artículos**. Vuelve a pulsarlo para ver todas las opciones de cobro. Si vuelves a **Artículos**,
+los platos correctos. Pulsa una fila para elegir todas sus raciones. Usa **−** y **+** debajo para
+cambiar la cantidad. Un plato vendido al peso se cobra entero. El menú muestra su precio en una
+fila propia. Los suplementos y los extras de pago aparecen junto a sus platos. Elige todos los
+platos del menú para cobrarlo junto. Pulsa **Pagar …** cuando muestre el importe de los platos
+elegidos. En **Platos que paga**, comprueba cómo se agrupan y cuánto cuestan en su nueva cuenta.
+Pulsa **Atrás** para cambiar la selección en **Artículos**. Vuelve a pulsarlo para ver todas las opciones de cobro. Si vuelves a **Artículos**,
 los platos que elegiste siguen seleccionados. Si eliges todos los platos, se cobra toda
 la cuenta. Cuando se confirma un cobro por artículos en una mesa, **Pagado** muestra
 los platos del comensal y lo que queda. Pulsa **Siguiente comensal: elegir platos** para elegir

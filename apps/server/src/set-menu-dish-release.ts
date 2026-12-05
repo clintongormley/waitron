@@ -5,7 +5,7 @@ import type { Decimal } from "@waitron/shared";
 import type { Row } from "./adjustment-rows.js";
 import type { AdjustmentAsk } from "./adjustments-apply.js";
 import { refuseBelowAdvances } from "./bill-advances.js";
-import { frozenLineIdSources } from "./set-menu-freeze.js";
+import { readGivenDiscountDishIds } from "./set-menu-freeze.js";
 import { refuseOrderOverSimplifiedLimit, storedOrderTotal } from "./stored-order-lines.js";
 import type { TradingContext } from "./trading-context.js";
 
@@ -28,7 +28,7 @@ export async function atReleasedPrices(
   if (placed.length === 0) return unchanged;
   const frozen = frozenLinesOf(
     rows,
-    await frozenLineIdSources(
+    await readGivenDiscountDishIds(
       tx,
       rows.map(({ id }) => id),
     ),

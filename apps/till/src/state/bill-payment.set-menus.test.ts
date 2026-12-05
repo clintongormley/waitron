@@ -1,7 +1,8 @@
 import { expect, it } from "vitest";
 import type { BillSetMenuState } from "@waitron/shared";
 import type { TabLine } from "../api/kitchen-api.js";
-import { payLines } from "./bill-payment.js";
+import { itemsPayLines, payLines } from "./bill-payment.js";
+import { payPortionGroups } from "./items-paid.js";
 
 const row = (over: Partial<TabLine> & Pick<TabLine, "lineNo">): TabLine => ({
   customerName: "Customer name",
@@ -59,7 +60,7 @@ const menus = [
   }),
 ];
 
-it("the items list shows set menus and leaves out covered dishes at 0.00", () => {
+it("Paid shows set menus and leaves out covered dishes at 0.00", () => {
   const lines = [
     ...menus,
     row({ lineNo: 3, id: "soup", name: "Soup" }),
@@ -102,6 +103,32 @@ it("the items list shows set menus and leaves out covered dishes at 0.00", () =>
       total: "5.00",
       unitTotal: null,
     },
+  ]);
+});
+
+it("Items keeps identical soups in different set menus apart and shows a covered dish's paid extra", () => {
+  const soup = row({ lineNo: 3, name: "Soup", portion: true });
+  const second = { ...soup, lineNo: 4, id: "second-soup" };
+  const hake = row({ lineNo: 5, name: "Hake" });
+  const bread = row({ lineNo: 6, parentLineNo: 5, name: "Bread", unitPriceGross: "1.50" });
+  const setMenus = state(
+    placed(soup.id, "daily-1", 0),
+    placed(second.id, "special-1", 0),
+    placed(hake.id, "special-1", 0),
+  );
+  const picker = itemsPayLines(
+    [...menus, soup, second, hake, bread],
+    (line) => line.name!,
+    setMenus,
+  );
+  expect(
+    payPortionGroups(picker).map((group) =>
+      group.map(({ name, setMenu, total }) => [name, setMenu?.name, total]),
+    ),
+  ).toEqual([
+    [["Soup", "Daily menu", "0.00"]],
+    [["Soup", "Special menu", "0.00"]],
+    [["Hake", "Special menu", "1.50"]],
   ]);
 });
 

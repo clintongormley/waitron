@@ -341,6 +341,9 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
 
 ### Menus and the menu
 
+- **Split table preview.** Show what the selected dishes will cost on their new bill.
+  [Detail](backlog/menu.md#split-table-preview)
+
 - **Loose ends left by A322 (#1372, an included menu can show its sections directly).** Folder photos
   and shortcut placement remain open.
   [Detail](backlog/menu.md#an-included-menu-can-show-its-sections-directly-a322-1372-left-open)
@@ -393,8 +396,6 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
   [Detail](backlog/menu.md#category-authoring-serialises-across-the-whole-database-and-nobody-has-measured-what-that-costs)
 
 - **Extras list forms** (remaining deliberate limits). [Detail](backlog/menu.md#bundle-extras-list-forms)
-
-- **Set menus on the till (A1515-4).** Show the price of a bill for selected dishes before taking payment. [Detail](backlog/menu.md#a1515-set-menus)
 
 - **Remaining actions on measured dishes** (adjustments, part payment and set-menu replacements).
   [Detail](backlog/menu.md#remaining-actions-on-measured-dishes)

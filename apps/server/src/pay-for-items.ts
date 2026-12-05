@@ -16,6 +16,8 @@ import {
   hasCode,
   isAppError,
   thousandthsToDecimal,
+  type BillSetMenuState,
+  type PendingDiscountView,
 } from "@waitron/shared";
 import {
   guardBillParty,
@@ -36,6 +38,7 @@ import {
   takeBillPaymentIn,
 } from "./bill-payments.js";
 import { namedAsHeld } from "./bill-discounts-crystallise.js";
+import { discountViewsOf } from "./bill-discounts-list.js";
 import { readHeldBillDiscounts } from "./bill-discounts-read.js";
 import { fundsOf } from "./bill-payment-rows.js";
 import {
@@ -61,8 +64,10 @@ import { fingerprint, partyRevision } from "./parties.js";
 import { lastReopenedBill } from "./reopened-bills.js";
 import { sentCounterOrderWithoutReceipt, withSentOrderOpen } from "./sent-order-open.js";
 import { renamingByOrigin, setMenusHeldWhole } from "./bill-discounts-moves.js";
-import { refuseMovingFrozenDishes } from "./set-menu-moves.js";
+import { readBillSetMenus } from "./set-menu-bill.js";
+import { refuseMovingDiscountedDishes } from "./set-menu-moves.js";
 import { reopenToSplitIn } from "./split-after-print.js";
+import { readTabLines, type TabLine } from "./stored-order-lines.js";
 import type { TillSaleResult } from "./till-sale.js";
 import { requireEconomicWrite, type TradingAdmission } from "./trading-admission.js";
 import type { DeviceRequestConfig, OriginConfig } from "./trading-context.js";
@@ -158,10 +163,23 @@ async function readPicks(
     return { id: row.id, lineNo: row.lineNo, part: quantity };
   });
   const ids = new Set(picked.map((line) => line.id));
-  // As the move works them out (`resolveMoveLines`, `moveOrderLines`) (D51).
   const wholePickIds = picked.flatMap((line) => (line.part === undefined ? [line.id] : []));
+  const whole = new Set(wholePickIds);
+  // Adding a menu also moves its dishes, so check the current membership inside the move.
+  for (const [id, dishes] of dishesOf) {
+    const menu = byId.get(id);
+    if (
+      menu?.setMenuRole !== "set_menu" ||
+      ids.has(id) ||
+      dishes.some((dish) => !whole.has(dish.id))
+    )
+      continue;
+    picked.push({ id, lineNo: menu.lineNo });
+    ids.add(id);
+    whole.add(id);
+  }
   for (const id of await setMenusHeldWhole(tx, billId, wholePickIds)) ids.add(id);
-  await refuseMovingFrozenDishes(
+  await refuseMovingDiscountedDishes(
     tx,
     chosen.flatMap(({ row }) =>
       row.setMenuRole === "dish" && (row.setMenuLineId === null || !ids.has(row.setMenuLineId))
@@ -169,11 +187,7 @@ async function readPicks(
         : [],
     ),
   );
-  // A dish leaves whole when chosen whole or brought along by a set menu chosen whole; a part
-  // always leaves the rest behind. A set menu counts as leaving when its every dish does: the move
-  // takes one holding a discount of its own or a share of a bill still to be written along (D51,
-  // spec 6.4, D8), and the regrouping deletes any other.
-  const whole = new Set(picked.filter((line) => line.part === undefined).map((line) => line.id));
+  // A part leaves the rest behind unless a whole menu brings that dish along.
   const everyDish = rows.every(
     (row) =>
       row.parentLineId !== null ||
@@ -657,6 +671,11 @@ export interface ItemsPreview {
   applied: string;
   tip: string;
   change: string | null;
+  bill: {
+    lines: TabLine[];
+    setMenus: BillSetMenuState;
+    discounts: PendingDiscountView[];
+  };
 }
 
 /** Ends a preview's transaction so the database undoes all of it. Only {@link previewPayForItems}
@@ -744,7 +763,7 @@ async function previewIn(
     { choice: ask.invoice, emailAvailable },
     bill,
   );
-  const { meal, preview } = await namingDiscountsAsBefore(tx, sourceId, fromBillId, async () => {
+  return namingDiscountsAsBefore(tx, sourceId, fromBillId, async () => {
     const { billId } = await move();
     const reading = deps.clock.now();
     await checkTradingFor(tx, deps, cfg, reading);
@@ -784,12 +803,18 @@ async function previewIn(
     );
     if (coversBill(payable, funds, allocated.applied))
       await checkCoveringPayment(tx, billId, advances, figures);
-    return { meal: total, preview: allocated };
+    const discounts = figures.discounts;
+    return {
+      total: money(total),
+      applied: money(allocated.applied),
+      tip: money(allocated.tip),
+      change: allocated.change === null ? null : money(allocated.change),
+      bill: {
+        lines: await readTabLines(tx, billId),
+        setMenus: await readBillSetMenus(tx, billId),
+        discounts:
+          discounts?.bill === undefined ? [] : discountViewsOf(discounts.bill, discounts.worked),
+      },
+    };
   });
-  return {
-    total: money(meal),
-    applied: money(preview.applied),
-    tip: money(preview.tip),
-    change: preview.change === null ? null : money(preview.change),
-  };
 }

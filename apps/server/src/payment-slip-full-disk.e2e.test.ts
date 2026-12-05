@@ -211,7 +211,19 @@ const itemsRoute = (app: Hono, billId: string, path: string, body: unknown) =>
 const FULL = { status: 507, json: { code: "storage.disk_full", params: {} } };
 const FIGURE = {
   status: 200,
-  json: { total: "18.00", applied: "18.00", tip: "0.00", change: "0.00" },
+  json: {
+    total: "18.00",
+    applied: "18.00",
+    tip: "0.00",
+    change: "0.00",
+    bill: {
+      lines: [
+        expect.objectContaining({ name: "Tarta", quantity: "1.000", unitPriceGross: "18.00" }),
+      ],
+      setMenus: { copies: [], dishes: [], exact: true, recorded: {}, setMenus: [] },
+      discounts: [],
+    },
+  },
 };
 
 it("on a full disk, a large bill's Pay for items preview answers its figure and notes nothing", async (ctx) => {

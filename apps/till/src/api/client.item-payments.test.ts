@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { ungroupedItemsBill } from "../../test/bill-pay-fixtures.js";
 import { TillApi } from "./client.js";
 import type { BillBalance } from "./payments-api.js";
 import type {
@@ -39,6 +40,7 @@ describe("TillApi: Pay for items", () => {
       applied: "17.50",
       tip: "0.00",
       change: "2.50",
+      bill: ungroupedItemsBill,
     };
     const fetchStub = vi.fn().mockResolvedValue(jsonResponse(preview));
     const signal = new AbortController().signal;

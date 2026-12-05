@@ -2120,7 +2120,6 @@ export const en = {
   "table.move_dishes_table_destination": "to a new bill at {table}",
   "table.pick_on_bill": "{n} on the bill",
   "table.move_dishes_includes": "Moves with {dishes}",
-  "table.move_dishes_cancelled": "Move {dish} with its set menu to keep the charge.",
   // Errors
   "pin.invalid": "Wrong PIN, try again",
   "pin.throttled": "Too many wrong PINs. Wait a moment, then try again",
@@ -2464,7 +2463,7 @@ export const en = {
   "bill_pay.way_items_hint": "choose dishes",
   "bill_pay.way_contribution_hint": "type it",
   "bill_pay.items": "Items to pay for",
-  "bill_pay.items_question": "Tap the dishes this guest is paying for.",
+  "bill_pay.items_question": "Tap the dishes this guest is paying for",
   "bill_pay.items_select": "Choose dishes",
   "bill_pay.items_one": "Pay for 1 dish",
   "bill_pay.items_many": "Pay for {count} dishes",
@@ -2623,13 +2622,10 @@ export const en = {
   "bill_pay.no_payment_taken": "No payment was taken.",
   "bill_pay.chargeable": "This venue does not take tips, so charge at most {amount} to this card",
   "bill_pay.items_set_menu_dish":
-    "{dishName} was cancelled but is still charged, so it can only be paid for with its set menu.",
+    "{dishName}’s discount means it can only be paid for with its set menu.",
   "bill_pay.items_own_bill_printed": "This cancels the existing receipt and reopens the bill.",
   "bill_pay.items_own_bill_printed_full":
     "This cancels the invoice to {customer} with a corrective invoice and reopens the bill.",
-  "bill_pay.items_own_receipt": "These dishes move to a bill of their own with its own receipt.",
-  "bill_pay.items_own_receipt_one": "This dish moves to a bill of its own with its own receipt.",
-  "bill_pay.items_rest_stays": "The rest stays on {bill}.",
   "bill_pay.items_invoice_save": "Use for this payment",
   "bill_pay.items_recipient_invalid": "The customer's details for this full invoice are invalid.",
   "bill_pay.card_declined": "The card was declined.",
@@ -5153,7 +5149,6 @@ export const es: Record<StringKey, string> = {
   "table.move_dishes_table_destination": "a una cuenta nueva en {table}",
   "table.pick_on_bill": "{n} en la cuenta",
   "table.move_dishes_includes": "Se mueve con {dishes}",
-  "table.move_dishes_cancelled": "Mueve {dish} con su menú para conservar el cargo.",
   "pin.invalid": "PIN incorrecto, inténtalo de nuevo",
   "pin.throttled": "Demasiados PIN incorrectos. Espera un momento y vuelve a intentarlo",
   "sale.error": "No se pudo completar la solicitud. Inténtalo de nuevo.",
@@ -5493,7 +5488,7 @@ export const es: Record<StringKey, string> = {
   "bill_pay.way_items_hint": "elige los platos",
   "bill_pay.way_contribution_hint": "escríbelo",
   "bill_pay.items": "Artículos que se pagan",
-  "bill_pay.items_question": "Toca los platos que paga este comensal.",
+  "bill_pay.items_question": "Toca los platos que paga este comensal",
   "bill_pay.items_select": "Elige los platos",
   "bill_pay.items_one": "Pagar 1 plato",
   "bill_pay.items_many": "Pagar {count} platos",
@@ -5655,13 +5650,10 @@ export const es: Record<StringKey, string> = {
   "bill_pay.chargeable":
     "Este local no acepta propinas, así que cobra como mucho {amount} en esta tarjeta",
   "bill_pay.items_set_menu_dish":
-    "{dishName} se canceló pero se sigue cobrando, así que solo se puede pagar junto con su menú.",
+    "Por su descuento, {dishName} solo se puede pagar junto con su menú.",
   "bill_pay.items_own_bill_printed": "Esto anula el ticket y reabre la cuenta.",
   "bill_pay.items_own_bill_printed_full":
     "Esto anula la factura a {customer} con una factura rectificativa y reabre la cuenta.",
-  "bill_pay.items_own_receipt": "Estos platos pasan a una cuenta aparte, con su propio ticket.",
-  "bill_pay.items_own_receipt_one": "Este plato pasa a una cuenta aparte, con su propio ticket.",
-  "bill_pay.items_rest_stays": "El resto se queda en {bill}.",
   "bill_pay.items_invoice_save": "Usar en este cobro",
   "bill_pay.items_recipient_invalid":
     "Los datos del cliente para esta factura completa no son válidos.",

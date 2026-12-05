@@ -52,6 +52,7 @@ import {
 import { takeCash } from "../test/cash-pay.js";
 import { deferred } from "../test/clock-app.js";
 import { liveReadFixture } from "../test/live-connection.js";
+import { daily } from "../test/set-menu-widgets.js";
 import { cancelReason, cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
 import {
   billChoiceText,
@@ -66,11 +67,13 @@ import type { TillApi } from "./api/client.js";
 import type { BillBalance, BillPaymentResult, BillPaymentView } from "./api/payments-api.js";
 import type { TabLine } from "./api/kitchen-api.js";
 import type {
+  ItemPaymentAsk,
   ItemPaymentPreview,
   ItemPaymentRequest,
   ItemPaymentResult,
 } from "./api/item-payment-types.js";
 import type { CapabilityFlag } from "./layout.js";
+import { setMenuCopyOf, type BillSetMenuState } from "@waitron/shared";
 
 let api: TillApi;
 
@@ -87,6 +90,11 @@ const itemsPreview = (over: Partial<ItemPaymentPreview> = {}): ItemPaymentPrevie
   applied: "30.00",
   tip: "0.00",
   change: "20.00",
+  bill: {
+    lines: [tarta, vino],
+    setMenus: { ...dailyMenu, setMenus: [], dishes: [] },
+    discounts: [],
+  },
   ...over,
 });
 
@@ -112,6 +120,24 @@ const paidOnWo9 = (
 });
 
 const formError = (el: TillApp) => inDialog(el, "wt-form-actions")!.error;
+
+const dailyMenu: BillSetMenuState = {
+  copies: [setMenuCopyOf(daily, "lunch")],
+  recorded: { daily: "lunch" },
+  exact: true,
+  setMenus: [{ lineId: "daily", copyId: "daily-copy", lineNo: 6 }],
+  dishes: [
+    { lineId: tarta.id, productId: "cake", place: 1 },
+    { lineId: vino.id, productId: "wine", place: 2 },
+  ].map((dish) => ({
+    ...dish,
+    setMenuLineId: "daily",
+    variantId: null,
+    priceCents: 0,
+    countsAsCourseId: "dessert",
+    movable: true,
+  })),
+};
 
 /** The printed bill wo-4, its receipt issued. */
 const printedWo4 = billOf({ status: "placed", invoiceNumber: "A-1/405" });
@@ -242,7 +268,8 @@ describe("till-app: Pay for items on a bill of their own", () => {
       await close();
       await expect.poll(acknowledgment).toBeNull();
       expect(location.pathname).toBe(`${orderPath}/payment/items-review`);
-      expect(inDialog(el, "[data-items-review] wt-dish-pick-row")).toHaveProperty("label", "Tarta");
+      const bill = inDialog(el, "[data-items-review] till-set-menu-bill-view");
+      expect(text(bill?.shadowRoot?.querySelector("[data-bill-dish] .name"))).toBe("Tarta");
       expect(text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("12.00"));
       await expect.poll(() => dialog(el)?.shadowRoot?.activeElement).toBe(inDialog(el, link));
       expect(el.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
@@ -450,8 +477,20 @@ describe("till-app: Pay for items on a bill of their own", () => {
       ];
     });
     const previewItemPayment = vi.fn(async (_id: string, { picks }: ItemPaymentRequest) => {
-      const amount = ["0.00", "13.00", "26.00", "39.00"][picks.length]!;
-      return itemsPreview({ total: amount, applied: amount });
+      const selected = lines.filter(({ id, parentLineNo }) =>
+        picks.some(({ lineId }) => lineId === (parentLineNo == null ? id : `line-${parentLineNo}`)),
+      );
+      const doubleCheese = picks.some(({ lineId }) => lineId === "line-9");
+      const amount = doubleCheese ? "14.00" : ["0.00", "13.00", "26.00", "39.00"][picks.length]!;
+      return itemsPreview({
+        total: amount,
+        applied: amount,
+        bill: {
+          lines: selected,
+          setMenus: { copies: [], recorded: {}, exact: true, setMenus: [], dishes: [] },
+          discounts: [],
+        },
+      });
     });
     const { el } = await mountApp({
       getBillBalance: vi
@@ -486,13 +525,22 @@ describe("till-app: Pay for items on a bill of their own", () => {
     }
     await reviewItems(el);
 
-    const row = dialog(el)!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-dish-pick-row"]>(
-      "[data-items-review] wt-dish-pick-row",
-    )!;
-    expect(row.quantity).toBe("1");
-    expect(row.description).toBe("Medium · Cheese");
+    const reviewedDish = () =>
+      inDialog(el, "[data-items-review] till-set-menu-bill-view")?.shadowRoot?.querySelector(
+        "[data-bill-dish]",
+      );
+    expect(text(reviewedDish()?.querySelector(".quantity"))).toBe("1");
+    expect(text(reviewedDish()?.querySelector(".more"))).toBe("Medium · Cheese");
     expect(text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("13.00"));
     expect(previewItemPayment.mock.lastCall?.[1].picks).toEqual([{ lineId: "line-1" }]);
+
+    history.back();
+    await expect.poll(() => inDialog(el, "[data-items-continue]")).not.toBeNull();
+    await pressPayDish(el, 1);
+    await pressPayDish(el, 9);
+    await reviewItems(el);
+    expect(text(reviewedDish()?.querySelector(".more"))).toBe("Medium · Cheese ×2");
+    expect(text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("14.00"));
   });
 
   it("pays for two dishes in cash on a bill of their own, shows its receipt, then the table's bill", async () => {
@@ -1144,19 +1192,188 @@ describe("till-app: Pay for items on a bill of their own", () => {
     expect(formError(el)).toContain(`its own receipt or invoice (${money("15.00")})`);
   });
 
-  it("a cancelled set-menu dish still charged, chosen alone, says to choose its set menu too", async () => {
+  it.each([
+    ["Tarta alone", false, "6.00"],
+    ["the whole menu with a discount", true, "29.00"],
+  ] as const)("shows the new bill's rows for %s", async (_choice, wholeMenu, quoted) => {
+    const menuLine = line({
+      id: "daily",
+      lineNo: 6,
+      productId: null,
+      name: "Daily menu",
+      unitPriceGross: "28.50",
+    });
+    const coveredTarta = { ...tarta, unitPriceGross: "0.00", cancelledQuantity: "1.000" };
+    const menuVino = { ...vino, unitPriceGross: "1.50" };
+    const previewItemPayment = vi.fn(async (_id: string, ask: ItemPaymentAsk) => {
+      const complete = ask.picks.length === 2;
+      const amount = complete ? "29.00" : "6.00";
+      return itemsPreview({
+        total: amount,
+        applied: amount,
+        change: ask.method === "cash" ? "20.00" : null,
+        bill: {
+          lines: complete
+            ? [coveredTarta, menuVino, menuLine]
+            : [{ ...coveredTarta, unitPriceGross: "6.00" }],
+          setMenus: complete ? dailyMenu : { ...dailyMenu, setMenus: [], dishes: [] },
+          discounts: complete
+            ? [
+                {
+                  id: "off-1",
+                  target: { kind: "bill" },
+                  action: "discount_amount",
+                  amount: "1.00",
+                  percentBp: null,
+                  takes: "1.00",
+                  holds: "yes",
+                  origin: "given",
+                  reasonName: "Regular",
+                },
+              ]
+            : [],
+        },
+      });
+    });
     const { el } = await mountApp({
-      previewItemPayment: vi.fn().mockRejectedValue({
-        code: "set_menu.moves_with_set_menu",
-        status: 409,
-        dishName: "Tarta",
+      smallScreen: true,
+      getTill: vi.fn().mockResolvedValue({
+        ...till,
+        capabilities: [...till.capabilities, "hand-keyed-card-payment"],
+        courses: [{ id: "starter", name: "Starter", displayOrder: 0, fireNowZoneIds: [] }],
       }),
+      getPartyBills: vi.fn().mockResolvedValue([billOf({ setMenus: dailyMenu })]),
+      getTabLines: vi.fn().mockResolvedValue({
+        lines: [coveredTarta, paella, menuVino, menuLine],
+        revision: 1,
+      }),
+      previewItemPayment,
+    });
+    await chooseItems(el, []);
+    const cake = payDishRow(dialog(el)!, 4);
+    expect(cake?.querySelector('[slot="details"]')?.textContent).toBe("Daily menu");
+    expect(cake?.amount).toBe("");
+    expect(payDishRow(dialog(el)!, 5)?.amount).toBe(money("1.50"));
+    const rows = [...inDialog(el, "[data-pay-lines]")!.querySelectorAll("wt-dish-pick-row")];
+    expect(rows.map(({ label }) => label)).toEqual(["Daily menu", "Tarta", "Vino", "Paella"]);
+    const menus = rows.filter((row) => row.hasAttribute("data-items-menu"));
+    expect(
+      menus.map(({ label, quantity, amount, displayOnly }) => [
+        label,
+        quantity,
+        amount,
+        displayOnly,
+      ]),
+    ).toEqual([["Daily menu", "1", money("28.50"), true]]);
+    expect(payDishRow(dialog(el)!, 6)).toBeNull();
+    await pressPayDish(el, 4);
+    await expect.poll(() => text(inDialog(el, "[data-items-continue]"))).toContain(money("6.00"));
+    expect(inDialog(el, "[data-items-continue]")?.disabled).toBe(false);
+    expect(previewItemPayment.mock.calls.at(-1)?.[1].picks).toEqual([{ lineId: "line-4" }]);
+
+    if (wholeMenu) await pressPayDish(el, 5);
+    await expect.poll(() => text(inDialog(el, "[data-items-continue]"))).toContain(money(quoted));
+    expect(previewItemPayment.mock.calls.at(-1)?.[1].picks).toEqual(
+      wholeMenu ? [{ lineId: "line-4" }, { lineId: "line-5" }] : [{ lineId: "line-4" }],
+    );
+    await reviewItems(el);
+    const view = inDialog(el, "[data-items-review] till-set-menu-bill-view")?.shadowRoot;
+    const dishes = [...(view?.querySelectorAll("[data-bill-dish]") ?? [])];
+    const cakeRow = dishes.find((row) => text(row).includes("Tarta"));
+    expect(cakeRow).toBeDefined();
+    const menu = view?.querySelector("[data-bill-menu]");
+    if (wholeMenu) {
+      expect(menu?.localName).toBe("section");
+      expect(text(menu?.querySelector(".quantity"))).toBe("1");
+      expect(text(menu?.querySelector(".amount"))).toBe(money("28.50"));
+      const freePlaces = [...menu!.querySelectorAll(".free")].map((row) => text(row));
+      expect(freePlaces).toContain(`Starter${t("set_menu.still_to_order")}`);
+      expect(cakeRow?.querySelector(".amount")).toBeNull();
+      const discount = view?.querySelector("till-bill-discount-row")?.shadowRoot;
+      expect(text(discount?.querySelector("[data-discount-label]"))).toBe(
+        `Discount ${money("1.00")}`,
+      );
+      expect(text(discount?.querySelector("[data-discount-amount]"))).toBe(`−${money("1.00")}`);
+      expect(discount?.querySelector("[data-discount-remove]")).toBeNull();
+    } else {
+      expect(menu).toBeNull();
+      expect(text(cakeRow?.querySelector(".amount"))).toBe(money("6.00"));
+      await press(el, "[data-quiet-pay-manual]");
+      expect(text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("6.00"));
+      const manualView = inDialog(el, "[data-items-review] till-set-menu-bill-view")?.shadowRoot;
+      expect(text(manualView?.querySelector("[data-bill-dish] .amount"))).toBe(money("6.00"));
+    }
+    expect(inDialog(el, "[data-pay-items-receipt]")).toBeNull();
+  });
+
+  it("drops the checked row prices when a covered dish's discount prevents the move", async () => {
+    const { el } = await mountApp({
+      smallScreen: true,
+      previewItemPayment: vi.fn().mockResolvedValue(
+        itemsPreview({
+          total: "6.00",
+          applied: "6.00",
+          bill: {
+            lines: [{ ...tarta, unitPriceGross: "6.00" }],
+            setMenus: { ...dailyMenu, setMenus: [], dishes: [] },
+            discounts: [],
+          },
+        }),
+      ),
     });
     await chooseItems(el, [4]);
-    await expect.poll(() => inDialog(el, "[data-items-continue]")?.disabled).toBe(true);
-    await expect
-      .poll(() => formError(el))
-      .toBe(fill(t("bill_pay.items_set_menu_dish"), { dishName: "Tarta" }));
+    await reviewItems(el);
+    const pay = dialog(el)!;
+    const priced = "[data-items-review] till-set-menu-bill-view";
+    expect(inDialog(el, priced)).not.toBeNull();
+    pay.checkedQuote = {
+      ...pay.checkedQuote!,
+      preview: null,
+      cash: null,
+      refusal: { code: "set_menu.moves_with_set_menu", dishName: "Tarta" },
+    };
+    await pay.updateComplete;
+    expect(inDialog(el, priced)).toBeNull();
+    const amount = inDialog(el, "[data-quiet-pay-amount]");
+    expect(text(amount)).toBe("");
+    expect(amount?.closest("wt-amount-block")?.checkVisibility()).toBe(false);
+    const row = payDishRow(pay, 4);
+    expect(row).toMatchObject({ label: "Tarta", amount: "" });
+  });
+
+  it("sends only the picked dish when the till's saved set menu lists no other dishes", async () => {
+    const { el } = await mountApp({
+      smallScreen: true,
+      getPartyBills: vi
+        .fn()
+        .mockResolvedValue([
+          billOf({ setMenus: { ...dailyMenu, dishes: dailyMenu.dishes.slice(0, 1) } }),
+        ]),
+      getTabLines: vi.fn().mockResolvedValue({
+        lines: [
+          paella,
+          { ...tarta, unitPriceGross: "0.00" },
+          line({
+            id: "daily",
+            lineNo: 6,
+            productId: null,
+            name: "Daily menu",
+            unitPriceGross: "14.00",
+          }),
+        ],
+        revision: 1,
+      }),
+      previewItemPayment: vi
+        .fn()
+        .mockResolvedValue(itemsPreview({ total: "6.00", applied: "6.00" })),
+    });
+
+    await chooseItems(el, [4]);
+    expect(api.previewItemPayment).toHaveBeenLastCalledWith(
+      "wo-4",
+      expect.objectContaining({ picks: [{ lineId: "line-4" }] }),
+      { signal: expect.any(AbortSignal) },
+    );
   });
 
   it("a changed allocation shows the items' new total", async () => {
@@ -1283,6 +1500,8 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
     expect(formError(el)).toBe(t("bill_pay.card_declined"));
     expect(windowCredited(el)).toBeNull();
     expect(inDialog(el, "#lines-error")).toBeNull();
+    inDialog(el, "wt-top-bar")!.dispatchEvent(new CustomEvent("wt-back"));
+    await expect.poll(() => inDialog(el, "[data-items-continue]")).not.toBeNull();
     expect(
       [...dialog(el)!.shadowRoot!.querySelectorAll("wt-dish-pick-row")]
         .filter((box) => box.checked)

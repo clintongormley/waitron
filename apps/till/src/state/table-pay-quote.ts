@@ -37,6 +37,7 @@ export interface BillPaying extends PayingOrder {
   refusal: PayDialog.PayRefusal | null;
   taken: PayDialog.PayTaken | null;
   refunded: PayDialog.RefundNotice | null;
+  refunding?: true;
   refundExcess?: true;
   /** Pay for items' invoice on a printed full invoice, for this window's payment only. */
   itemsInvoice?: ItemsInvoice;

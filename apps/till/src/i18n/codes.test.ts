@@ -1595,15 +1595,32 @@ it.each([
 
 it.each([
   ["set_menu.not_seated", "seated table", "mesa ocupada"],
-  ["set_menu.bill_holds_set_menus", "Keep it as it is", "Déjala como está"],
   ["set_menu.moves_with_set_menu", "Hake", "Hake"],
   ["set_menu.dish_sold_by_measure", "by weight", "al peso"],
-  ["set_menu.worked_out_by_bill", "Cancel or move its dishes", "Cancela o mueve sus platos"],
 ] as const)("words %s in English and Spanish", (code, english, spanish) => {
-  const params = { setMenuName: "Daily", dishName: "Hake" };
+  const params = { dishName: "Hake" };
   expect(codeMessage(code, "en-GB", params)).toContain(english);
   expect(codeMessage(code, "es-ES", params)).toContain(spanish);
 });
+
+it.each([
+  [
+    "set_menu.bill_holds_set_menus",
+    "This bill holds set menus, which are only for a seated table or a takeaway or delivery order.",
+    "Esta cuenta tiene menús, que solo son para una mesa ocupada o un pedido para llevar o a domicilio.",
+  ],
+  [
+    "set_menu.worked_out_by_bill",
+    "This is a set menu the bill works out by itself.",
+    "Este es un menú que la cuenta calcula sola.",
+  ],
+] as const)(
+  "states just the set-menu refusal for %s in English and Spanish",
+  (code, english, spanish) => {
+    expect(codeMessage(code, "en-GB")).toBe(english);
+    expect(codeMessage(code, "es-ES")).toBe(spanish);
+  },
+);
 
 it("words Print the bill's not-served refusal as a choice for the whole list, in both languages", () => {
   expect(codeMessage("meal_end.unserved_dishes", "en")).toBe(

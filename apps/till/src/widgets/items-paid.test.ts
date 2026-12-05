@@ -48,16 +48,12 @@ it.each(["available", "handed over", "refused"] as const)(
       dishes: [{ name: "Lunch", quantity: "1", lineNo: 1 }],
       tip: "0.00",
     };
-    const beer = {
-      lineId: "beer",
-      lineNo: 2,
-      name: "Beer",
-      quantity: "1",
-      total: "5.00",
-      unitTotal: null,
-    };
+    const beer = line({ id: "beer", lineNo: 2, name: "Beer", unitPriceGross: "5.00" });
     const handOver = vi.fn();
-    const card = counterItemsPaid(paid, "5.00", [beer], {
+    const card = counterItemsPaid({
+      items: paid,
+      remaining: { due: "5.00", lines: [beer] },
+      retry: vi.fn(),
       number: 8,
       sourceNumber: 7,
       collected: state === "handed over",

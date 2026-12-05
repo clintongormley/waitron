@@ -36,7 +36,7 @@ import {
   setMenuLineDescriptions,
   type RecordedSetMenuVersion,
 } from "./set-menu-bill.js";
-import { frozenLineIdSources } from "./set-menu-freeze.js";
+import { readGivenDiscountDishIds } from "./set-menu-freeze.js";
 import { readBillDiscountLines, targetOf } from "./bill-discounts-read.js";
 import { keptOf, noteDiscountOrigin } from "./bill-discounts-moves.js";
 
@@ -121,7 +121,7 @@ export async function readGroupingLines(tx: Transaction, billId: string): Promis
 }
 
 /**
- * Saves the bill's grouping over `copies`, leaving every frozen row as it is (D2, D15). Writes new
+ * Saves the bill's grouping over `copies`, keeping rows held by a given dish discount. Writes new
  * set-menu rows, then dishes, then surviving set-menu rows, then moves the shares of a bill held on
  * rows it deletes or on dishes it puts in a set menu ({@link keepSharesOfRegroupedLines}), then
  * deletes, so no dish points at a deleted row.
@@ -167,7 +167,7 @@ export async function planGrouping(
   calculate?: Calculate,
   { discounted = true }: { discounted?: boolean } = {},
 ): Promise<GroupingPlan> {
-  const sources = await frozenLineIdSources(
+  const sources = await readGivenDiscountDishIds(
     tx,
     lines.map(({ id }) => id),
   );

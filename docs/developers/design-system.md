@@ -8557,11 +8557,14 @@ and tip shown separately. Whole bill starts selected. Split equally, Items and A
 stacked choices with a hint each and a help-mode badge linked to the payment guide. Items opens
 its own panel. Its top bar goes back to Pay and names the bill with its outstanding amount. Tap a
 dish row to pick all its portions. Items, Review and the remaining dishes on Paid show the saved
-options and extras in muted text under the dish name. The `wt-dish-pick-row` shows the selected portion amount beside a
-`wt-stepper` when more than one portion can be picked. While the box prices a new selection, the
+options and extras in muted text under the dish name. Each set menu shows its price on a row of its
+own. Its dish rows show amounts for supplements and paid extras. `wt-dish-pick-row` shows a selected
+portion amount beside a `wt-stepper` when more than one portion can be picked. While the box prices a new selection, the
 disabled footer action keeps the previous price and the portion amount is muted. The checked
-price enables **Pay for …**. It opens a review with display-only dish rows, its own Back to Items,
-and one receipt notice when applicable. Charge is a
+price enables **Pay for …**. Under **Paying for**, the review shows the checked rows of the new
+bill. The set-menu row shows quantity and price, with its ordered dishes and empty places below it.
+Covered dishes show an amount only for a supplement or paid extra. Discount rows show the deduction. While prices are unavailable, the review shows the chosen
+dishes without amounts. Back returns to Items. Charge is a
 large, filled action for a reader. Card takes its place, with the same icon, when a separate
 machine is the device’s only card option. Otherwise Other card machine is a text action when
 offered. Cash is large and is filled when it is the only permitted tender. On a phone held sideways,
@@ -8570,8 +8573,8 @@ stacked choices. Each choice's name keeps to one line, and its hint wraps first,
 the name. Below the stacked choices, Pay offers
 Full invoice instead, or shows the saved full invoice's line (`till-pay-invoice-line`), with the
 receipt language under the link, or as the saved invoice box's last line, when more than one is
-offered. The Items review says the chosen dishes move to a bill with its own receipt, or warns
-that an existing receipt or full invoice will be cancelled. Choosing every item reviews the whole
+offered. The Items review warns when an existing receipt or full invoice will be cancelled.
+Choosing every item reviews the whole
 bill with its usual invoice choice. Where the box marks the bill `itemsStartAsFullInvoice`, the
 Items review shows the full invoice's line with Change and Receipt instead. Receipt instead is
 always offered there, because only the preview knows the items' total. The line's events are

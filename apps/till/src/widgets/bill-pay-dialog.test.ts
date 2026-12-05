@@ -16,7 +16,7 @@ import { es } from "../i18n/strings.js";
 import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import "./bill-pay-dialog.js";
-import { pendingCard } from "../../test/bill-pay-fixtures.js";
+import { pendingCard, ungroupedItemsBill } from "../../test/bill-pay-fixtures.js";
 import {
   guestsStillToPay,
   payDishCheckbox,
@@ -515,7 +515,7 @@ async function quotedWithReaderRefused(refused: { code: string; invoiceNumber?: 
   vi.spyOn(api, "previewItemPayment").mockImplementation(async (_, ask) =>
     ask.entry === "reader"
       ? Promise.reject(refused)
-      : { total: "8.00", applied: "8.00", tip: "0.00", change: null },
+      : { total: "8.00", applied: "8.00", tip: "0.00", change: null, bill: ungroupedItemsBill },
   );
   const edit = {
     billId: "wo-4",
@@ -920,14 +920,7 @@ describe("till-bill-pay-dialog: paying for items", () => {
     expect(
       quantity.getBoundingClientRect().left - reviewedRow.getBoundingClientRect().left,
     ).toBeLessThan(24);
-    const textStart = (selector: string) => {
-      const range = document.createRange();
-      range.selectNodeContents(root(el).querySelector(selector)!);
-      return range.getBoundingClientRect().left;
-    };
-    expect(textStart("[data-pay-items-receipt]")).toBeCloseTo(
-      textStart("[data-items-review] legend"),
-    );
+    expect(root(el).querySelector("[data-pay-items-receipt]")).toBeNull();
 
     top().dispatchEvent(new CustomEvent("wt-back"));
     await el.updateComplete;
@@ -1002,6 +995,9 @@ describe("till-bill-pay-dialog: paying for items", () => {
     await type(el, "cardTip", "2");
     expect(button(el, "[data-quiet-pay-card]").disabled).toBe(true);
     await expect.poll(() => reads.at(-1)?.asked.pay).toEqual({ method: "card", addedTip: "2" });
+    const pending = root(el).querySelector("[data-quiet-pay-amount]");
+    expect(text(pending)).toContain(money("35.00"));
+    expect(pending).toHaveAttribute("data-muted");
     expect(text(tip())).toBe(t("bill_pay.remove_tip"));
     const checked = el.checkedQuote!;
     el.checkedQuote = {
@@ -1014,6 +1010,31 @@ describe("till-bill-pay-dialog: paying for items", () => {
     await click(el, "[data-quiet-pay-tip]");
     expect(button(el, "[data-quiet-pay-card]").disabled).toBe(true);
     await expect.poll(() => reads.at(-1)?.asked.pay).toEqual({ method: "card" });
+  });
+
+  it("keeps the previous total hidden when a refused tip quote is edited", async () => {
+    const el = await mount({ quiet: true, cardReader: "simulator" });
+    await pick(el, "line", "1");
+    await showCardQuote(el, "35.00");
+    await click(el, "[data-items-continue]");
+    await click(el, "[data-quiet-pay-tip]");
+    const reads = capture<TablePayQuoteRequest>(el, "bill-pay-quote");
+    await type(el, "cardTip", "2");
+    await expect.poll(() => reads.at(-1)?.asked.pay).toEqual({ method: "card", addedTip: "2" });
+    el.checkedQuote = {
+      ...el.checkedQuote!,
+      request: reads.at(-1)!,
+      preview: null,
+      cash: null,
+      refusal: { code: "set_menu.moves_with_set_menu", dishName: "Paella" },
+    };
+    await el.updateComplete;
+    const amount = () => text(root(el).querySelector("[data-quiet-pay-amount]"));
+    expect(amount()).toBe("");
+
+    await type(el, "cardTip", "3");
+    await expect.poll(() => reads.at(-1)?.asked.pay).toEqual({ method: "card", addedTip: "3" });
+    expect(amount()).toBe("");
   });
 
   it.each([true, false])(
@@ -1036,6 +1057,21 @@ describe("till-bill-pay-dialog: paying for items", () => {
       expect(reads).toEqual([request]);
     },
   );
+
+  it("keeps the checked amount at the other card machine after all Items are chosen", async () => {
+    const el = await mount({
+      quiet: true,
+      handheld: true,
+      takesManualCard: true,
+      lines: [mainDish],
+    });
+    await pick(el, "line", "1");
+    const request = await showCardQuote(el, "35.00");
+    expect(request.asked.choice).toEqual({ kind: "whole" });
+    await click(el, "[data-items-continue]");
+    await click(el, "[data-quiet-pay-manual]");
+    expect(text(root(el).querySelector("[data-quiet-pay-amount]"))).toBe(money("35.00"));
+  });
 
   it.each([
     [390, 844, 0],

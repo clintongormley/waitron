@@ -114,10 +114,6 @@ export const billPayDialogStyles = css`
     overflow-wrap: normal;
   }
 
-  [data-pay-items-receipt] {
-    margin-block-start: var(--wt-space-4);
-  }
-
   [data-pay-items-invoice] {
     display: contents;
   }

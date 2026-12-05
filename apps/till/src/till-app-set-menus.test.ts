@@ -1291,7 +1291,7 @@ it("keeps the local total when a quote for the previous saved draft finishes and
   expect(screen.shadowRoot!.querySelector("[data-order-amount]")).toBeNull();
 });
 
-it("pays a set-menu bill by items without its covered dishes", async () => {
+it("gives Items the covered dishes with their set menu names", async () => {
   const lines = [
     tabRow({ id: "daily-1", lineNo: 1, name: "Daily menu", unitPriceGross: "14.00" }),
     tabRow({ id: "daily-2", lineNo: 2, name: "Daily menu", unitPriceGross: "14.00" }),
@@ -1328,16 +1328,9 @@ it("pays a set-menu bill by items without its covered dishes", async () => {
 
   await userEvent.click(screen.shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!);
 
-  expect(
-    paid.mock.calls[0]![0].lines.map(({ lineNo, total }: { lineNo: number; total: string }) => [
-      lineNo,
-      total,
-    ]),
-  ).toEqual([
-    [1, "14.00"],
-    [2, "14.00"],
-    [3, "19.00"],
-    [4, "5.00"],
+  expect(paid.mock.calls[0]![0].lines).toMatchObject([
+    { lineNo: 4, total: "5.00" },
+    { lineNo: 5, total: "0.00", setMenu: { name: "Daily menu" } },
   ]);
 });
 
@@ -1419,10 +1412,15 @@ const payDialogLines = (el: TillApp) =>
     ?.lines.map(({ lineNo, total }) => [lineNo, total]);
 
 it("a refund's pay window leaves out a covered dish at 0.00", async () => {
+  const stream = liveReadFixture();
+  const getPartyBills = vi.fn(async () => [soupPartyBill(soupBill)]);
   const { el, screen } = await tableWithSetMenus({
+    readLiveEvents: stream.read,
     getTabLines: vi.fn().mockResolvedValue({ lines: soupLines, revision: 6 }),
-    getPartyBills: vi.fn(async () => [soupPartyBill(soupBill)]),
+    getPartyBills,
   });
+  stream.event("ready");
+  await flush(el);
   await vi.waitFor(() => expect(screen.lines).toHaveLength(4));
 
   emitApp(screen, "refund-excess", { excess: "5.00" });
@@ -1434,9 +1432,19 @@ it("a refund's pay window leaves out a covered dish at 0.00", async () => {
       [3, "19.00"],
     ]),
   );
+
+  const reads = getPartyBills.mock.calls.length;
+  stream.event("change", '[{"type":"working_orders"}]');
+  await vi.waitFor(() => expect(getPartyBills.mock.calls.length).toBeGreaterThan(reads));
+  await flush(el, 10);
+  expect(payDialogLines(el)).toEqual([
+    [1, "14.00"],
+    [2, "14.00"],
+    [3, "19.00"],
+  ]);
 });
 
-it("an open pay window drops a covered dish when the bills read after the lines places it", async () => {
+it("an open pay window refreshes the Items menu name when only the bills read answers", async () => {
   const stream = liveReadFixture();
   const getTabLines = vi.fn().mockResolvedValue({ lines: soupLines, revision: 6 });
   const getPartyBills = vi.fn(async () => [soupPartyBill(bill)]);
@@ -1461,11 +1469,10 @@ it("an open pay window drops a covered dish when the bills read after the lines 
   await vi.waitFor(() =>
     expect(screen.bills[0]!.setMenus!.dishes.map(({ lineId }) => lineId)).toContain("sent-soup"),
   );
-  await vi.waitFor(() =>
-    expect(payDialogLines(el)).toEqual([
-      [1, "14.00"],
-      [2, "14.00"],
-      [3, "19.00"],
-    ]),
-  );
+  await vi.waitFor(() => {
+    expect(payDialogLines(el)).toEqual([[4, "0.00"]]);
+    expect(el.shadowRoot!.querySelector("till-bill-pay-dialog")?.lines[0]?.setMenu?.name).toBe(
+      "Daily menu",
+    );
+  });
 });

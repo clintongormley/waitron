@@ -6,6 +6,7 @@ import type { InvoiceEvidence } from "./invoice-evidence.js";
 import type { ItemsInvoice } from "./item-payment-types.js";
 import type {
   ItemPaymentAsk,
+  ItemPaymentBill,
   ItemPaymentPreview,
   ItemPaymentRequest,
   ItemPaymentResult,
@@ -347,6 +348,8 @@ export interface AllocationPreview {
   charged: string | null;
   /** Pay for items only: the chosen items' price. */
   total?: string;
+  /** Pay for items only: the checked prices and grouping of the chosen items. */
+  itemsBill?: ItemPaymentBill;
 }
 
 export interface BillRefundView {

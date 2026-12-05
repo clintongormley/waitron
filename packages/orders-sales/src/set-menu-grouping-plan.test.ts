@@ -580,7 +580,7 @@ describe("planBillGrouping", () => {
       ),
       menuRow("menu-b", 4),
     ];
-    const frozen = frozenLinesOf(lines, { reduced: none, held: none });
+    const frozen = frozenLinesOf(lines, none);
     const plan = planBillGrouping(lines, frozen, [daily], ids("unused"));
     expect(
       plan.dishUpdates.map(({ id, unitPriceGross, listUnitPriceGross }) => ({
@@ -599,7 +599,7 @@ describe("planBillGrouping", () => {
       placed(dish("hake", 1, "hake", { quantity: 2000 }), "menu-a", 1),
       menuRow("menu-a", 2),
     ];
-    const frozen = frozenLinesOf(lines, { reduced: new Set(["hake"]), held: none });
+    const frozen = frozenLinesOf(lines, new Set(["hake"]));
     const plan = planBillGrouping(lines, frozen, [daily], ids());
     expect(plan.dishUpdates).toEqual([]);
     expect(plan.deletes).toEqual([]);
@@ -611,7 +611,7 @@ describe("planBillGrouping", () => {
       placed(dish("hake", 2, "hake"), "menu-a", 1),
       menuRow("menu-a", 3),
     ];
-    const frozen = frozenLinesOf(lines, { reduced: none, held: none });
+    const frozen = frozenLinesOf(lines, none);
     const plan = planBillGrouping(lines, frozen, [daily], ids());
     expect(plan.dishUpdates).toEqual([
       {
@@ -629,7 +629,7 @@ describe("planBillGrouping", () => {
 
   it("clears the stamp on a dish it lowers into a set menu (D30)", () => {
     const lines = [dish("soup", 1, "soup", { listUnitPriceGross: 600 }), dish("hake", 2, "hake")];
-    const frozen = frozenLinesOf(lines, { reduced: none, held: none });
+    const frozen = frozenLinesOf(lines, none);
     const plan = planBillGrouping(lines, frozen, [daily], ids("menu-a"));
     expect(plan.dishUpdates.find(({ id }) => id === "soup")).toMatchObject({
       setMenuLineId: "menu-a",
@@ -771,40 +771,23 @@ describe("frozenLinesOf", () => {
     extra("cheese", 6, "soup-2", 100),
   ];
 
-  it("spreads from a held extra to its dish, its set menu and that set menu's other dishes", () => {
-    expect(frozenLinesOf(lines, { reduced: none, held: new Set(["croutons"]) })).toEqual(
-      new Set(["croutons", "soup", "menu-a", "hake"]),
-    );
-  });
-
   it("freezes neither the dish nor the set menu of a reduced extra (D34)", () => {
-    expect(frozenLinesOf(lines, { reduced: new Set(["croutons"]), held: none })).toEqual(
-      new Set(["croutons"]),
-    );
+    expect(frozenLinesOf(lines, new Set(["croutons"]))).toEqual(new Set(["croutons"]));
   });
 
-  it.each(["reduced", "held"] as const)("spreads from a %s set menu to its dishes", (source) => {
-    expect(
-      frozenLinesOf(lines, { reduced: none, held: none, [source]: new Set(["menu-a"]) }),
-    ).toEqual(new Set(["menu-a", "soup", "hake"]));
+  it("spreads from a reduced set menu to its dishes", () => {
+    expect(frozenLinesOf(lines, new Set(["menu-a"]))).toEqual(new Set(["menu-a", "soup", "hake"]));
   });
 
-  it.each(["reduced", "held"] as const)(
-    "spreads from a %s dish to its set menu and that set menu's other dishes",
-    (source) => {
-      expect(
-        frozenLinesOf(lines, { reduced: none, held: none, [source]: new Set(["hake"]) }),
-      ).toEqual(new Set(["hake", "menu-a", "soup"]));
-    },
-  );
+  it("spreads from a reduced dish to its set menu and that set menu's other dishes", () => {
+    expect(frozenLinesOf(lines, new Set(["hake"]))).toEqual(new Set(["hake", "menu-a", "soup"]));
+  });
 
   it("freezes a dish alone when it is in no set menu", () => {
-    expect(frozenLinesOf(lines, { reduced: none, held: new Set(["soup-2"]) })).toEqual(
-      new Set(["soup-2"]),
-    );
+    expect(frozenLinesOf(lines, new Set(["soup-2"]))).toEqual(new Set(["soup-2"]));
   });
 
   it("freezes nothing when nothing is named", () => {
-    expect(frozenLinesOf(lines, { reduced: none, held: none })).toEqual(none);
+    expect(frozenLinesOf(lines, none)).toEqual(none);
   });
 });

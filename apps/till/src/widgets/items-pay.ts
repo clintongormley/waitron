@@ -15,6 +15,10 @@ import { currentLocale, fill, t } from "../i18n/t.js";
 import { payPortionGroups } from "../state/items-paid.js";
 import type { AllocationPreview, BillBalance } from "../api/payments-api.js";
 import { paysOnNewBill } from "../state/pay-for-items.js";
+import { tableSetMenuBill } from "../state/table-set-menu-bill.js";
+import { billDiscountsViews } from "./bill-discount-row.js";
+import { countedExtraText } from "./dish-format.js";
+import "./set-menu-bill-view.js";
 
 export interface PayLine {
   lineNo: number;
@@ -26,6 +30,7 @@ export interface PayLine {
   /** One unit's price when the dish can be paid for a unit at a time; null when only whole. */
   unitTotal: string | null;
   portionKey?: string;
+  setMenu?: Pick<PayLine, "lineId" | "name" | "total" | "quantity">;
 }
 
 const money = (value: string): string => formatMoney(value, currentLocale());
@@ -50,7 +55,7 @@ export const itemsPayStyles = css`
     color: var(--wt-color-text-muted);
   }
 
-  [data-items-review] ~ :is([data-pay-items-receipt], [data-pay-own-bill]) {
+  [data-items-review] ~ [data-pay-own-bill] {
     padding-inline: var(--wt-space-1);
   }
 
@@ -163,13 +168,29 @@ interface ItemsField {
   unpriced?: boolean;
   wholeFirst: boolean;
   review?: boolean;
+  quote?: AllocationPreview | undefined;
+  courseNames?: Readonly<Record<string, string>>;
   change: (picks: Map<number, number>) => void;
 }
 
+const discountViews = billDiscountsViews();
+
 export function itemsField(field: ItemsField): TemplateResult {
-  const { error, unpriced, busy, lines, review } = field;
+  const { error, unpriced, busy, lines, review, quote } = field;
   if (lines.length === 0)
     return html`<p class="muted" data-items-none>${t("bill_pay.items_none")}</p>`;
+  const bill = review ? quote?.itemsBill : undefined;
+  const groups = payPortionGroups(lines);
+  const menuDishes = new Map<string, PayLine[][]>();
+  if (!review) {
+    for (const group of groups) {
+      const menu = group[0]!.setMenu;
+      if (menu === undefined) continue;
+      const dishes = menuDishes.get(menu.lineId) ?? [];
+      dishes.push(group);
+      menuDishes.set(menu.lineId, dishes);
+    }
+  }
   return html`<fieldset
     class="choice"
     data-pay-lines
@@ -184,7 +205,42 @@ export function itemsField(field: ItemsField): TemplateResult {
     <legend class=${field.wholeFirst && !review ? "quiet-pay-ways-label" : nothing}>
       ${t(review ? "bill_pay.items_review" : "bill_pay.items")}
     </legend>
-    ${payPortionGroups(lines).map((group) => lineRow(group, field))}
+    ${
+      bill === undefined || quote?.total === undefined
+        ? groups.map((group) => {
+            const menu = group[0]!.setMenu;
+            if (review || menu === undefined) return lineRow(group, field);
+            const dishes = menuDishes.get(menu.lineId);
+            if (dishes === undefined) return nothing;
+            menuDishes.delete(menu.lineId);
+            return html`<wt-dish-pick-row
+                data-items-menu
+                .displayOnly=${true}
+                .label=${menu.name}
+                .quantity=${formatDecimalInput(menu.quantity, currentLocale())}
+                .amount=${money(menu.total)}
+              ></wt-dish-pick-row>
+              ${dishes.map((dish) => lineRow(dish, field))}`;
+          })
+        : html`<till-set-menu-bill-view
+            review
+            .courseNames=${field.courseNames ?? {}}
+            .bill=${tableSetMenuBill(
+              { total: quote.total, setMenus: bill.setMenus },
+              bill.lines,
+              [],
+              undefined,
+              [],
+              (line) => {
+                const name = line.name ?? "";
+                return line.parentLineNo == null || name === ""
+                  ? name
+                  : countedExtraText(name, line.quantity);
+              },
+            )}
+            .discounts=${{ ...discountViews(bill.discounts, bill.lines, null), readOnly: true }}
+          ></till-set-menu-bill-view>`
+    }
     ${
       error === undefined
         ? nothing
@@ -208,13 +264,15 @@ function lineRow(group: PayLine[], field: ItemsField): TemplateResult | typeof n
     ? sumDecimals((review ? selected : group).map((member) => decimal(member.total)))
     : pickAmount(line, review ? units : remaining);
   const stepping = !review && units > 0 && remaining > 1;
-  const portion = !stepping
-    ? ""
-    : money(
-        grouped
-          ? sumDecimals(selected.map((member) => decimal(member.total)))
-          : pickAmount(line, units),
-      );
+  const covered = line.setMenu !== undefined && Number(total) === 0;
+  const portion =
+    !stepping || covered
+      ? ""
+      : money(
+          grouped
+            ? sumDecimals(selected.map((member) => decimal(member.total)))
+            : pickAmount(line, units),
+        );
   const setCount = (count: number) => {
     const next = new Map(picks);
     if (grouped) {
@@ -235,7 +293,7 @@ function lineRow(group: PayLine[], field: ItemsField): TemplateResult | typeof n
     .label=${line.name}
     .description=${line.description ?? ""}
     .quantity=${quantity}
-    .amount=${money(total)}
+    .amount=${(review && field.unpriced) || covered ? "" : money(total)}
     .checked=${units > 0}
     .indeterminate=${units > 0 && units < remaining}
     .disabled=${busy}
@@ -246,6 +304,7 @@ function lineRow(group: PayLine[], field: ItemsField): TemplateResult | typeof n
       setCount(units === 0 ? (field.wholeFirst ? remaining : 1) : 0);
     }}
   >
+    ${review || line.setMenu === undefined ? nothing : html`<span slot="details">${line.setMenu.name}</span>`}
     ${
       stepping
         ? html`<wt-stepper

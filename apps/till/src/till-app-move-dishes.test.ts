@@ -196,7 +196,7 @@ async function openSetMenuMove(overrides: Record<string, unknown> = {}) {
     chooseBill: (id: string) =>
       userEvent.click(root.querySelector<HTMLElement>(`[data-move-dishes-to="${id}"]`)!),
     confirm: () => userEvent.click(root.querySelector<HTMLElement>("[data-move-dishes-confirm]")!),
-    preview: () => root.querySelector("[data-move-price-preview]")?.textContent ?? "",
+    preview: () => root.querySelector("wt-foot-button-bar")!.textContent ?? "",
   };
 }
 
@@ -501,17 +501,14 @@ describe("set menus in Move dishes", () => {
     ).toContain("×2");
   });
 
-  it("keeps a cancelled dish's charge with its set menu", async () => {
+  it("lets staff move a stopped dish with its charge on its own", async () => {
     const move = await openSetMenuMove({
-      getPartyBills: vi.fn().mockResolvedValue([
-        bill("wo-4", 1, {
-          setMenus: {
-            ...sourceMenus,
-            dishes: sourceMenus.dishes.map((dish) => ({ ...dish, movable: false })),
-          },
-        }),
-        bill("bill-1", 2, { setMenus: targetMenus }),
-      ]),
+      getPartyBills: vi
+        .fn()
+        .mockResolvedValue([
+          bill("wo-4", 1, { setMenus: sourceMenus }),
+          bill("bill-1", 2, { setMenus: targetMenus }),
+        ]),
       getTabLines: vi.fn().mockResolvedValue({
         lines: [MENU_LINE, { ...SIRLOIN_LINE, cancelledQuantity: "1.000" }],
         revision: 0,
@@ -520,24 +517,21 @@ describe("set menus in Move dishes", () => {
     await move.pick("sent-sirloin");
     await move.chooseBill("bill-1");
     await vi.waitFor(() =>
-      expect(move.preview()).toContain("Move Sirloin with its set menu to keep the charge."),
+      expect(move.root.querySelector("[data-move-dishes-confirm]")).not.toHaveAttribute("disabled"),
     );
-    expect(move.root.querySelector("[data-move-dishes-confirm]")).toHaveAttribute("disabled");
-
-    await move.pick("daily-1");
     await move.confirm();
 
     await vi.waitFor(() =>
       expect(api.moveDishes).toHaveBeenCalledWith(
         "wo-4",
-        expect.arrayContaining(["daily-1"]),
+        ["sent-sirloin"],
         "bill-1",
         expect.any(Object),
       ),
     );
   });
 
-  it("shows what to do when the server refuses a move after the preview", async () => {
+  it("says what failed when the server refuses a move after the preview", async () => {
     const move = await openSetMenuMove({
       moveDishes: vi.fn().mockRejectedValue({
         code: "set_menu.moves_with_set_menu",
@@ -553,9 +547,7 @@ describe("set menus in Move dishes", () => {
     await move.confirm();
 
     await vi.waitFor(() =>
-      expect(bannerText(move.el)).toContain(
-        "Sirloin can only move together with its set menu. Move the set menu as well, or leave it on this bill.",
-      ),
+      expect(bannerText(move.el)).toBe("Sirloin can only move together with its set menu."),
     );
   });
 });

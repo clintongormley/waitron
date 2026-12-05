@@ -33,7 +33,7 @@ import { countedExtraText, trimQuantity } from "../widgets/dish-format.js";
 import { savedDishChoices } from "../widgets/option-snapshot.js";
 import type { PayLine, PayRefusal } from "../widgets/bill-pay-dialog.js";
 import type { ItemsPart } from "./pay-for-items.js";
-import { tabLinePortionKey } from "./portion-groups.js";
+import { apartInSetMenus, tabLinePortionKey } from "./portion-groups.js";
 import { discountsOf } from "./discount-check-words.js";
 
 /** What the operator chose to pay. A pick with no `units` is the whole line. An equal share names
@@ -394,15 +394,12 @@ export function refundOffered(payment: BillPaymentView, status: BillBalance["sta
   return compareDecimal(moneyPlus(left.applied, left.tip), decimal("0")) > 0;
 }
 
-/** The bill's dishes as an item payment offers them, each with its extras, which are paid with it.
- * A dish is paid a unit at a time only when its unit has no decimal places, it has several, and it
- * has no extras.
- * A set-menu dish whose amount, extras included, is 0.00 is left out (owner, 2026-11-21); its set
- * menu is listed as a line of its own. */
+/** The remaining bill shows its set menus and the dishes that added a charge. */
 export function payLines(
   lines: readonly TabLine[],
   name: (line: TabLine) => string,
   setMenus: BillSetMenuState | undefined,
+  keyOf = (line: TabLine) => tabLinePortionKey(line, lines),
 ): PayLine[] {
   const inSetMenu = new Set(setMenus?.dishes.map(({ lineId }) => lineId));
   return lines
@@ -411,7 +408,7 @@ export function payLines(
       const extras = lines.filter((row) => row.parentLineNo === line.lineNo);
       const total = toScale(sumDecimals([line, ...extras].map(tabLineGross)), MONEY_SCALE);
       if (inSetMenu.has(line.id) && compareDecimal(decimal(total), decimal("0")) === 0) return [];
-      const portionKey = tabLinePortionKey(line, lines);
+      const portionKey = keyOf(line);
       const extraNames = extras.flatMap((extra) => {
         const label = name(extra);
         return label === "" ? [] : countedExtraText(label, extra.quantity);
@@ -430,6 +427,31 @@ export function payLines(
             ? divideDecimal(total, decimal(line.quantity), MONEY_SCALE)
             : null,
       };
+    });
+}
+
+export function itemsPayLines(
+  lines: readonly TabLine[],
+  name: (line: TabLine) => string,
+  setMenus: BillSetMenuState | undefined,
+): PayLine[] {
+  if (setMenus === undefined) return payLines(lines, name, undefined);
+  const menus = new Set(setMenus.setMenus.map(({ lineId }) => lineId));
+  const menuByDish = new Map<string, NonNullable<PayLine["setMenu"]>>();
+  const keyOf = apartInSetMenus(setMenus, (line) => tabLinePortionKey(line, lines));
+  const rows = payLines(lines, name, undefined, keyOf);
+  for (const { lineId, name, total, quantity } of rows) {
+    if (!menus.has(lineId)) continue;
+    const menu = { lineId, name, total, quantity };
+    for (const dish of setMenus.dishes) {
+      if (dish.setMenuLineId === lineId) menuByDish.set(dish.lineId, menu);
+    }
+  }
+  return rows
+    .filter(({ lineId }) => !menus.has(lineId))
+    .map((row) => {
+      const setMenu = menuByDish.get(row.lineId);
+      return setMenu === undefined ? row : { ...row, setMenu };
     });
 }
 

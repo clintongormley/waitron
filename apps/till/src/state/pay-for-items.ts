@@ -202,6 +202,7 @@ export function itemsAllocated(
     change: preview.change,
     charged: method === "card" ? moneyPlus(preview.applied, preview.tip) : null,
     total: preview.total,
+    itemsBill: preview.bill,
   };
 }
 

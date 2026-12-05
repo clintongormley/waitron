@@ -758,7 +758,13 @@ describe("previewing Pay for items on a printed bill", () => {
     });
 
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
-    expect(answer.json).toEqual({ total: "15.00", applied: "15.00", tip: "0.00", change: "5.00" });
+    expect(answer.json).toEqual({
+      total: "15.00",
+      applied: "15.00",
+      tip: "0.00",
+      change: "5.00",
+      bill: expect.any(Object),
+    });
     expect(fixture.written(venue)).toEqual(before);
     expect(await statusOf(venue, party.tabId)).toBe("placed");
   });

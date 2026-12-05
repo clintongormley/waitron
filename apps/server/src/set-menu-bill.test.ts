@@ -376,7 +376,8 @@ it.each([false, true])(
         note: null,
       }),
     );
-    expect((await read(id)).dishes.map((dish) => dish.lineId)).toEqual(chargeKept ? [lineId] : []);
+    expect((await read(id)).dishes).toMatchObject(chargeKept ? [{ lineId, movable: true }] : []);
+    expect((await read(id)).dishes).toHaveLength(Number(chargeKept));
   },
 );
 

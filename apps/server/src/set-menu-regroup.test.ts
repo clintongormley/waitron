@@ -629,31 +629,25 @@ it("writes nothing on a bill discounted as a whole (D2)", async () => {
   expect(await rows(bill.tabId)).toEqual(before);
 });
 
-it("leaves a set menu whose dish was cancelled keeping its charge as it is (D15)", async () => {
-  const { bill, daily, soup, hake } = await groupedSoupAndHake("Soup", "fire");
-  const soupLineNo = (await rows(bill.tabId)).find(({ id }) => id === soup.id)!.lineNo;
+it("releases stopped Soup to its own price when unmade Hake is removed", async () => {
+  const { bill, soup, hake } = await groupedSoupAndHake(undefined, "fire");
+  const lines = await rows(bill.tabId);
+  const soupLineNo = lines.find(({ id }) => id === soup.id)!.lineNo;
+  const hakeLineNo = lines.find(({ id }) => id === hake.id)!.lineNo;
   await inTx(venue, (tx) =>
     cancelItemForTest(tx, venue.cfg, bill.tabId, soupLineNo, undefined, undefined, undefined, {
       outcome: "keep_charge",
       preparationStarted: true,
     }),
   );
-  const frozen = await shape(bill.tabId);
-  await expectFrozenThenNewPair(bill, frozen);
-
-  const hakeLineNo = (await rows(bill.tabId)).find(({ id }) => id === hake.id)!.lineNo;
   await inTx(venue, (tx) => cancelItemForTest(tx, venue.cfg, bill.tabId, hakeLineNo));
-  await regroup(bill.tabId);
-  const after = await shape(bill.tabId);
-  expect(after.find(({ id }) => id === daily.id)).toMatchObject({ price: 1400, total: 1400 });
-  expect(after.find(({ id }) => id === soup.id)).toMatchObject({
-    price: 0,
-    setMenuLineId: daily.id,
-    place: 0,
-  });
+
+  expect(await shape(bill.tabId)).toMatchObject([
+    { id: soup.id, price: 600, total: 600, setMenuLineId: null, place: null },
+  ]);
 });
 
-it("leaves a set menu whose dish carries a service cancellation, as a reopened bill's can, as it is (D15)", async () => {
+it("lets a reopened bill reprice a dish that carries a service cancellation", async () => {
   const { bill, hake } = await groupedSoupAndHake();
   await inTx(venue, (tx) =>
     tx.insert(lineServiceCancellations).values({
@@ -664,7 +658,6 @@ it("leaves a set menu whose dish carries a service cancellation, as a reopened b
       actorId: venue.operator.personId,
     }),
   );
-  const before = await rows(bill.tabId);
   const aLaCarte = vi.fn((input: SetMenuGroupingInput): SetMenuGrouping => ({
     exact: true,
     totalCents: 0,
@@ -680,8 +673,10 @@ it("leaves a set menu whose dish carries a service cancellation, as a reopened b
   await inTx(venue, async (tx) =>
     saveBillGrouping(tx, bill.tabId, await readGroupingCopies(tx, bill.tabId), aLaCarte),
   );
-  expect(aLaCarte.mock.calls[0]![0].dishes).toEqual([]);
-  expect(await rows(bill.tabId)).toEqual(before);
+  expect(await shape(bill.tabId)).toMatchObject([
+    { price: 600, setMenuLineId: null },
+    { id: hake.id, price: 1600, setMenuLineId: null },
+  ]);
 });
 
 it("works out again a dish stamped at its price, and clears the stamp (D30)", async () => {

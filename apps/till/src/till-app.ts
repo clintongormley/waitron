@@ -392,6 +392,7 @@ import {
   isPaymentInFlight,
   isTakePaymentRefusal,
   moneyPlus,
+  itemsPayLines,
   payLines,
   paymentAsk,
   paymentNotRecorded,
@@ -2648,7 +2649,7 @@ export class TillApp extends LitElement {
     document: () => this.settlementDocument,
     waiting: () => this.counterWaiting,
     refreshWaiting: () => this.#counterListRefresh.refreshAfterWrite("waiting", "refresh.waiting"),
-    readSource: (id) => readItemsSource(this.api, id),
+    readSource: (id) => readItemsSource(this.api, id, true),
     readPaidBalance: (id, signal) => this.api.getBillBalance(id, { signal }),
     live: () => this.#live,
     handOver: (id) => this.#handOver.order(id, true),
@@ -7421,6 +7422,7 @@ export class TillApp extends LitElement {
         .checkTimeOffered=${this.checkTimeOffered}
         .balance=${open.balance}
         .lines=${open.lines}
+        .courses=${this.courses}
         .way=${open.way}
         .amount=${open.amount}
         .asked=${open.asked}
@@ -13921,7 +13923,7 @@ export class TillApp extends LitElement {
   async #openRefund(
     excess: string,
     order?: PayingOrder,
-    lines = this.#payLinesOnScreen(),
+    lines = this.#payLinesOnScreen(true),
   ): Promise<void> {
     const open = await this.#openBillPaying("contribution", lines, undefined, order, true);
     const now = open === null ? null : this.#billPayingNow(open.id);
@@ -14111,15 +14113,17 @@ export class TillApp extends LitElement {
   }
 
   /** The bill on screen's lines as an item payment offers them, named as staff know them. */
-  #payLinesOnScreen(): PayLine[] {
+  #payLinesOnScreen(refunding = false): PayLine[] {
     const bill = this.partyBills.find(({ workingOrderId }) => workingOrderId === this.activeTabId);
-    return payLines(this.tabLines, (line) => line.name ?? "", bill?.setMenus);
+    const linesFor = refunding ? payLines : itemsPayLines;
+    return linesFor(this.tabLines, (line) => line.name ?? "", bill?.setMenus);
   }
 
-  #counterPayLines(): PayLine[] {
+  #counterPayLines(refunding = false): PayLine[] {
     const lines = this.counterLines;
     const bill = this.#counterSetMenuBill;
-    return payLines(
+    const linesFor = refunding ? payLines : itemsPayLines;
+    return linesFor(
       lines?.lines ?? [],
       (line) => line.name ?? "",
       bill !== undefined && bill.id === lines?.orderId ? bill.setMenus : undefined,
@@ -14129,9 +14133,10 @@ export class TillApp extends LitElement {
   #refreshOpenPayLines(billId: string): void {
     const open = this.billPaying;
     if (open === null || open.billId !== billId || open.asked !== null || open.busy) return;
-    if (open.surface === "table") this.billPaying = { ...open, lines: this.#payLinesOnScreen() };
+    if (open.surface === "table")
+      this.billPaying = { ...open, lines: this.#payLinesOnScreen(open.refunding) };
     else if (this.counterLines?.orderId === billId)
-      this.billPaying = { ...open, lines: this.#counterPayLines() };
+      this.billPaying = { ...open, lines: this.#counterPayLines(open.refunding) };
   }
 
   async #openBillPaying(
@@ -14184,6 +14189,7 @@ export class TillApp extends LitElement {
       taken: null,
       refunded: null,
       busy: false,
+      ...(refunding ? { refunding: true } : {}),
       ...(out === undefined ? {} : { ...out.shown, busy: true, refusal: { code: "sending" } }),
     };
     this.billPaying = open;
@@ -16849,7 +16855,7 @@ export class TillApp extends LitElement {
           void this.#openRefund(
             event.detail.excess,
             { surface: "counter", billId: this.#store.id, visit: this.#operatorSession },
-            this.#counterPayLines(),
+            this.#counterPayLines(true),
           )}
         @counter-keep-as-tip=${(event: CustomEvent<{ overpaid: string }>) =>
           void this.#onCounterKeepAsTip(event.detail.overpaid)}

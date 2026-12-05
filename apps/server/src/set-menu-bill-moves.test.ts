@@ -248,19 +248,17 @@ async function cancelKeepingCharge(source: Awaited<ReturnType<typeof bills>>) {
   });
 }
 
-it("refuses to reprice a cancelled dish whose charge was kept", async () => {
+it("reprices a stopped dish when it moves alone", async () => {
   const source = await bills();
   const { venue } = fixture;
   await inTx(venue, (tx) => seedBillSetMenu(tx, source.target, special, 1, 2100));
   await cancelKeepingCharge(source);
-  const before = await lines(source.billId);
-  await expect(move(source, source.dishId)).rejects.toMatchObject({
-    code: "set_menu.moves_with_set_menu",
-  });
-  expect(await lines(source.billId)).toEqual(before);
+  await move(source, source.dishId);
+  expect(await lines(source.billId)).toEqual([]);
+  await expectFlanInOwnDaily(source);
 });
 
-it("keeps a cancelled dish fixed at its charged price after moving its menu", async () => {
+it("reprices the stopped dish when its whole menu moves", async () => {
   const source = await bills();
   const { venue } = fixture;
   await cancelKeepingCharge(source);
@@ -268,10 +266,10 @@ it("keeps a cancelled dish fixed at its charged price after moving its menu", as
   expect(await total(source.billId)).toBe("19.00");
   await move(source, source.menuLineId);
   expect(await total(source.billId)).toBe("0.00");
-  expect(await total(source.target)).toBe("19.00");
+  expect(await total(source.target)).toBe("14.00");
   const state = await inTx(venue, (tx) => readBillSetMenus(tx, source.target));
   expect(state.dishes).toMatchObject([
-    { lineId: source.dishId, setMenuLineId: source.menuLineId, movable: false, priceCents: 500 },
+    { lineId: source.dishId, setMenuLineId: source.menuLineId, movable: true, priceCents: 0 },
   ]);
 });
 

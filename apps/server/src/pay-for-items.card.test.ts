@@ -731,7 +731,13 @@ describe("A1515 pay for items on the card reader", () => {
     expect(await sendItemsPayment(sourceId, { ...handed, picks, ...reader })).toEqual(previewed);
     expect(await preview(cash)).toEqual({
       status: 200,
-      json: { total: "18.00", applied: "18.00", tip: "0.00", change: "0.00" },
+      json: {
+        total: "18.00",
+        applied: "18.00",
+        tip: "0.00",
+        change: "0.00",
+        bill: expect.any(Object),
+      },
     });
     const paid = await sendItemsPayment(sourceId, {
       ...handed,

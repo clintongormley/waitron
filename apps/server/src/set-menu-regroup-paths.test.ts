@@ -907,7 +907,24 @@ it("previews and cancels Hake on a part-paid Daily, leaving Soup and excess (D25
   });
 });
 
-it("leaves the set menus as they are when a cancel keeps the dish's charge (D15)", async () => {
+it("groups stopped Soup with later Hake without sending Soup back to the kitchen", async () => {
+  const bill = await seated();
+  await sendDraft(bill, ["Soup"], venue.cfg, "fire");
+  const [soup] = await rowsOf(bill.tabId, "Soup");
+  await cancelDish(bill.tabId, soup!.id, { outcome: "keep_charge", preparationStarted: true });
+  expect(await billTotal(bill.tabId)).toBe(600);
+
+  await sendDraft(bill, ["Hake"], venue.cfg, "fire");
+  const [hake] = await rowsOf(bill.tabId, "Hake");
+  const tickets = await venue.db
+    .select({ lineId: ticketItems.workingOrderLineId })
+    .from(ticketItems)
+    .where(inArray(ticketItems.workingOrderLineId, [soup!.id, hake!.id]));
+  expect(tickets).toEqual([{ lineId: hake!.id }]);
+  await expectSoupAndHakeDaily(bill.tabId);
+});
+
+it("keeps the Daily price when staff stop Sirloin and send a Water", async () => {
   const bill = await seated();
   await sendDraft(bill, ["Soup", "Sirloin"], venue.cfg, "fire");
   const before = await saved(bill.tabId);
@@ -918,10 +935,10 @@ it("leaves the set menus as they are when a cancel keeps the dish's charge (D15)
   expect(await saved(bill.tabId)).toEqual(before);
   expect(await billTotal(bill.tabId)).toBe(1900);
 
-  // A later send works the bill out again and leaves the kept dish and its Daily as they were.
   await placeHeld(bill, [], { lines: [{ menuItemId: venue.item("Water") }] });
   const after = await saved(bill.tabId);
   for (const row of before) expect(after.find(({ id }) => id === row.id)).toEqual(row);
+  expect(await billTotal(bill.tabId)).toBe(2100);
 });
 
 /** The till API mounted for the venue, with the owner's session cookie. */

@@ -1672,6 +1672,8 @@ dated, to this design (spec 11's last row). Backlog: A1515's 26 November note an
 freezes nothing is not needed (no open bill holds one after 8); the grouping's own tests keep the
 kept-charge cancel's freeze.
 
+_2026-12-05: [the 4 December cancellation decision](2026-11-27-a1515-4-till-set-menus.md#plan-for-approval--cancelled-dishes) removes the cancellation freeze from grouping._
+
 **Changed test checks.** Whole-shape checks losing `discountNotices`; `reports.test.ts`'s came-off
 cases deleted with the rule.
 

@@ -363,6 +363,7 @@ export function quietWays(
 }
 
 export function quietTipBreakdown({
+  showTip,
   amount,
   wording = "bill_pay.quiet_breakdown",
   tip,
@@ -372,6 +373,7 @@ export function quietTipBreakdown({
   initialLabel = "bill_pay.quiet_tip",
   remove = false,
 }: {
+  showTip: boolean;
   amount: string;
   wording?:
     "bill_pay.quiet_breakdown" | "bill_pay.quiet_breakdown_share" | "bill_pay.items_breakdown";
@@ -381,7 +383,8 @@ export function quietTipBreakdown({
   edit: () => void;
   initialLabel?: StringKey;
   remove?: boolean;
-}): TemplateResult {
+}): TemplateResult | typeof nothing {
+  if (!showTip) return nothing;
   return html`<div slot="breakdown" data-quiet-pay-breakdown>
     ${tip === undefined ? nothing : html`<span>${fill(t(wording), { amount, tip })}</span>`}
     <wt-button

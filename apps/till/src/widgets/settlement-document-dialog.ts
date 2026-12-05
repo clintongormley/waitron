@@ -14,7 +14,6 @@ import type { PaidTable } from "../state/paid-settlement.js";
 import type { SettlementNext } from "../state/till-app-types.js";
 import { counterItemsPaid, itemsPaid, itemsPaidStyles } from "./items-paid.js";
 import { orderLabelFor, type CounterPaidView } from "../state/counter-paid-settlement.js";
-import { payLines } from "../state/bill-payment.js";
 import { cashChangePanel, cashChangePanelStyles } from "./cash-change-panel.js";
 import { trackDialog } from "./track-dialog.js";
 import "./paid-screen.js";
@@ -378,12 +377,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
               counterDue === null
                 ? null
                 : fill(t("paid.pay_the_rest"), { amount: money(counterDue) }),
-            content: counterItemsPaid(
-              counter.items,
-              counterDue,
-              payLines(counter.remaining?.lines ?? [], (line) => line.name ?? "", undefined),
-              counter,
-            ),
+            content: counterItemsPaid(counter),
           };
     const continuingItems = itemView?.rest != null;
     const loading = counter === undefined ? checking : counter.remaining === undefined;

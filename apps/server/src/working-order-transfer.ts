@@ -48,7 +48,7 @@ import {
   recordBillSetMenuVersions,
 } from "./set-menu-bill.js";
 import { recordedSetMenusListing } from "./set-menu-links.js";
-import { refuseMovingFrozenDishes } from "./set-menu-moves.js";
+import { refuseMovingDiscountedDishes } from "./set-menu-moves.js";
 import { regroupBills } from "./set-menu-regroup.js";
 import {
   totalBeforeEdit,
@@ -169,7 +169,7 @@ export async function moveOrderLines(
   const toTakesSetMenus = movedMenus.length > 0 || looseDishes.length > 0;
   if (toTakesSetMenus) await refuseUnlessSetMenuBill(tx, toTabId);
   const looseIds = looseDishes.map(({ id }) => id);
-  await refuseMovingFrozenDishes(tx, looseIds);
+  await refuseMovingDiscountedDishes(tx, looseIds);
   if (lineNos === undefined) {
     await carryBillSetMenuCopies(tx, fromTabId, toTabId);
   } else {

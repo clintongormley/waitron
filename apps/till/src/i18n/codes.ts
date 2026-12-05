@@ -25,20 +25,20 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Los menús están disponibles en una mesa ocupada o en un pedido para llevar o a domicilio. Abre uno de esos pedidos o pide aquí los platos a la carta.",
   },
   "set_menu.bill_holds_set_menus": {
-    en: "This bill holds set menus, which are only for a seated table or a takeaway or delivery order. Keep it as it is, or cancel or move the dishes in its set menus first.",
-    es: "Esta cuenta tiene menús, que solo son para una mesa ocupada o un pedido para llevar o a domicilio. Déjala como está, o cancela o mueve antes los platos de sus menús.",
+    en: "This bill holds set menus, which are only for a seated table or a takeaway or delivery order.",
+    es: "Esta cuenta tiene menús, que solo son para una mesa ocupada o un pedido para llevar o a domicilio.",
   },
   "set_menu.moves_with_set_menu": {
-    en: "{dishName} can only move together with its set menu. Move the set menu as well, or leave it on this bill.",
-    es: "{dishName} solo puede moverse junto con su menú. Mueve también el menú o deja el plato en esta cuenta.",
+    en: "{dishName} can only move together with its set menu.",
+    es: "{dishName} solo puede moverse junto con su menú.",
   },
   "set_menu.dish_sold_by_measure": {
     en: "A dish sold by weight or measure cannot go in a set menu. Order it à la carte.",
     es: "Un plato vendido al peso o por medida no puede ir en un menú. Pídelo a la carta.",
   },
   "set_menu.worked_out_by_bill": {
-    en: "This is a set menu the bill works out by itself. Cancel or move its dishes instead.",
-    es: "Este es un menú que la cuenta calcula sola. Cancela o mueve sus platos.",
+    en: "This is a set menu the bill works out by itself.",
+    es: "Este es un menú que la cuenta calcula sola.",
   },
   "sale.empty_basket": {
     en: "This order has no items.",
@@ -1393,7 +1393,6 @@ export function codeMessage(
     reason?: unknown;
     dining?: unknown;
     stationName?: unknown;
-    setMenuName?: unknown;
     dishName?: unknown;
     invoiceNumber?: unknown;
     printer?: unknown;
@@ -1490,17 +1489,11 @@ export function codeMessage(
       ? message.replace("{advances}", () => formatMoney(params.advances as string, locale))
       : message.replace(" ({advances})", "");
   if (typeof code !== "string" || !code.startsWith("set_menu.")) return message;
-  const setMenuName =
-    typeof params?.setMenuName === "string"
-      ? params.setMenuName
-      : pickLocale({ en: "This set menu", es: "Este menú" }, locale);
   const dishName =
     typeof params?.dishName === "string"
       ? params.dishName
       : pickLocale({ en: "this dish", es: "este plato" }, locale);
-  return message.replace(/\{(setMenuName|dishName)\}/g, (_, field: string) =>
-    field === "setMenuName" ? setMenuName : dishName,
-  );
+  return message.replaceAll("{dishName}", () => dishName);
 }
 
 /** " (A/1, 15/10/2026)" for an invoice number and its `YYYY-MM-DD` issue day; "" unless both are
