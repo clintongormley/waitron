@@ -268,7 +268,7 @@ describe("GET /api/transactions/:saleId/customer-change", () => {
 });
 
 describe("POST /api/transactions/:saleId/customer-change", () => {
-  it("files one R4 by replacement naming the corrected name, sent to the printer chosen", async () => {
+  it("files one R4 'S' (by substitution) naming the corrected name, sent to the printer chosen", async () => {
     const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
     const number = await inTx(venue, (tx) => readInvoiceNumber(tx, brandSaleId(saleId)));
 
@@ -530,7 +530,7 @@ describe("POST /api/transactions/:saleId/customer-change", () => {
     expect(await saleCount()).toBe(after);
   });
 
-  it("files an R4 by replacement carrying IDOtro when a passport customer is renamed", async () => {
+  it("files an R4 'S' (by substitution) carrying IDOtro when a passport customer is renamed", async () => {
     const passport = {
       taxId: "X1234567",
       legalName: "Jean Dupont",

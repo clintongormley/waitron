@@ -28,8 +28,8 @@ import { overridePinAttempts } from "./till-request-fields.js";
 import { assertRequestDevice, requireSession } from "./till-session.js";
 import "./errors.js";
 
-/** Change customer's read, and its write, which in this version corrects the same customer's
- * details. */
+/** Change customer's read, and its write, which corrects the same customer's details and refuses
+ * another customer with `sale.customer_different`. */
 export function mountCustomerChangeApi(
   app: Hono,
   deps: TillApiDeps,

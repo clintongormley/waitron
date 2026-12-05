@@ -183,8 +183,8 @@ export async function readCustomerChange(
 }
 
 /**
- * Corrects the details of the customer `ids.saleId`'s latest version names with an R4 by
- * replacement (`recordCustomerCorrection`), then sends it the way `ask.delivery` names, else the
+ * Corrects the details of the customer `ids.saleId`'s latest version names with an R4 "S"
+ * (`recordCustomerCorrection`), then sends it the way `ask.delivery` names, else the
  * way the give-back form would show (`readShownCorrectiveDelivery`). Refused before anything is
  * written on a bill not paid yet (`customer_change.reopen_first`), while a give-back is open or a
  * card refund pending on the invoice, or when the way chosen is not offered to `actor.device`;
