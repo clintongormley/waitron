@@ -543,6 +543,31 @@ it("opens no Change dish window when the kitchen started the dish after staff cl
   expect(windowOpen(el)).toBe(false);
 });
 
+it("keeps the sheet open, saying why, when the dish the kitchen started on its way back can no longer be changed", async () => {
+  const { el, panel, settle } = await recallWhileBusy();
+  // What the app reads again before it answers: the kitchen making the dish, at a station that
+  // takes no change once a dish is sent.
+  Object.assign(el, {
+    ...firedFlan("preparing"),
+    lines: [
+      flanLine({ sentAt: fired, firedAt: fired, state: "preparing", changesAfterSending: "held" }),
+    ],
+  });
+  const words = "Flan is already being made and can no longer be changed.";
+  await settle({ refused: "ticket.already_started", text: words, cancelOnly: true });
+  // A closing sheet reports it a task later.
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  await el.updateComplete;
+  await panel.updateComplete;
+  expect(windowOpen(el)).toBe(false);
+  expect(inSheet(panel, "[data-sent-more]")?.hasAttribute("data-open")).toBe(true);
+  expect(inSheet(panel, '[role="alert"]')?.textContent?.trim()).toBe(words);
+  expect(inSheet(panel, "[data-sent-line-change]")).toBeNull();
+  const cancel = inSheet(panel, "[data-sent-line-void]:not([disabled])");
+  expect(cancel).not.toBeNull();
+  await expect.poll(() => deepActive()).toBe(cancel);
+});
+
 it.each([
   ["as the app's command ends", false],
   ["after the app's command has ended", true],
@@ -919,6 +944,30 @@ it("moves focus to Cancel… on the question step once the box says the fired di
   await expect.poll(() => deepActive()).toBe(inSheet(panel, "[data-sent-line-void]"));
 });
 
+it("moves focus to Cancel…, never the dish's first action, on Back from the question step the box refused", async () => {
+  const opened = await openFlan(firedFlan());
+  const { el, panel } = opened;
+  await tap(el, panel, "[data-sent-line-change]");
+  const notStarted = inSheet<WtAnswerRow>(panel, '[data-sent-change-answer="not-started"]')!;
+  await refusedFrom(opened, notStarted, cannotGoBack);
+  const back = inSheet<HTMLButtonElement>(panel, "[data-sent-change-back]")!;
+  back.focus();
+  await userEvent.keyboard("{Enter}");
+  await el.updateComplete;
+  await panel.updateComplete;
+  for (let frame = 0; frame < 3; frame += 1)
+    await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
+  expect(inSheet(panel, "[data-sent-change-back]")).toBeNull();
+  expect(inSheet(panel, "[data-sent-line-change]")).toBeNull();
+  const cancel = inSheet(panel, "[data-sent-line-void]:not([disabled])");
+  expect(cancel).not.toBeNull();
+  expect(
+    inSheet(panel, "[data-sent-action]:not([disabled])"),
+    "another action comes first",
+  ).not.toBe(cancel);
+  expect(deepActive()).toBe(cancel);
+});
+
 it("leaves focus where it was when a refusal keeps the dish's rows", async () => {
   const opened = await openFlan();
   const { panel } = opened;
@@ -930,6 +979,74 @@ it("leaves focus where it was when a refusal keeps the dish's rows", async () =>
   for (let frame = 0; frame < 3; frame += 1)
     await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
   expect(deepActive()).toBe(change);
+});
+
+/** Draws the kitchen now making the fired Flan, as a live update brings it, and lets any focus
+ * move land. */
+async function startedMeanwhile(el: TillTableOrderScreen, panel: TillSentOrders) {
+  Object.assign(el, firedFlan("preparing"));
+  await el.updateComplete;
+  await panel.updateComplete;
+  for (let frame = 0; frame < 3; frame += 1)
+    await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
+}
+
+it("moves focus to Change… when a live update takes the question away from a focused answer", async () => {
+  const { el, panel } = await openFlan(firedFlan());
+  await tap(el, panel, "[data-sent-line-change]");
+  inSheet<WtAnswerRow>(panel, '[data-sent-change-answer="not-started"]')!.focus();
+  await startedMeanwhile(el, panel);
+  expect(inSheet(panel, "[data-sent-more]")?.hasAttribute("data-open")).toBe(true);
+  expect(inSheet(panel, "[data-sent-change-answer]")).toBeNull();
+  expect(deepActive()).toBe(inSheet(panel, "[data-sent-line-change]"));
+});
+
+it("moves focus to Cancel… when a live update takes the question and Change… away from a focused answer", async () => {
+  const { el, panel } = await openFlan(firedFlan());
+  await tap(el, panel, "[data-sent-line-change]");
+  inSheet<WtAnswerRow>(panel, '[data-sent-change-answer="not-started"]')!.focus();
+  // The bill takes a payment meanwhile, so Change… is no longer offered.
+  el.bills = [{ ...bill, holdsMoney: true }];
+  await el.updateComplete;
+  await panel.updateComplete;
+  for (let frame = 0; frame < 3; frame += 1)
+    await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
+  expect(inSheet(panel, "[data-sent-more]")?.hasAttribute("data-open")).toBe(true);
+  expect(inSheet(panel, "[data-sent-line-change]")).toBeNull();
+  const cancel = inSheet(panel, "[data-sent-line-void]:not([disabled])");
+  expect(cancel).not.toBeNull();
+  expect(deepActive()).toBe(cancel);
+});
+
+it("moves focus to the sheet itself when a live update leaves it no control that keeps it open", async () => {
+  const { el, panel } = await openFlan(firedFlan());
+  await tap(el, panel, "[data-sent-line-change]");
+  inSheet<WtAnswerRow>(panel, '[data-sent-change-answer="not-started"]')!.focus();
+  // The bill takes a payment, so Change… goes, while New order saves, so Cancel… waits.
+  el.bills = [{ ...bill, holdsMoney: true }];
+  el.draftStore!.sending = true;
+  await el.updateComplete;
+  await panel.updateComplete;
+  for (let frame = 0; frame < 3; frame += 1)
+    await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
+  expect(inSheet(panel, "[data-sent-more]")?.hasAttribute("data-open")).toBe(true);
+  expect(inSheet(panel, "[data-sent-line-change], [data-sent-line-void], [data-keep-open]")).toBe(
+    null,
+  );
+  expect(deepActive()).toBe(sheetOf(panel));
+});
+
+it("moves focus to Change… when a live update takes away the focused answer under a refusal", async () => {
+  const opened = await openFlan(firedFlan());
+  const { el, panel } = opened;
+  await tap(el, panel, "[data-sent-line-change]");
+  const notStarted = inSheet<WtAnswerRow>(panel, '[data-sent-change-answer="not-started"]')!;
+  await refusedFrom(opened, notStarted, changedElsewhere);
+  expect(inSheet(panel, '[data-sent-change-answer="not-started"]')).toBe(notStarted);
+  await startedMeanwhile(el, panel);
+  expect(inSheet(panel, '[role="alert"]')?.textContent?.trim()).toBe(changedElsewhere.text);
+  expect(inSheet(panel, "[data-sent-change-answer]")).toBeNull();
+  expect(deepActive()).toBe(inSheet(panel, "[data-sent-line-change]"));
 });
 
 /** Where the words in `element` start and end on screen, top to bottom. */

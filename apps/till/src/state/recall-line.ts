@@ -2,6 +2,7 @@ import { perDishExtraPicks, type ExtraSelection } from "@waitron/shared";
 import type { OfferedModifier } from "../api/client.js";
 import type { RecallAsk } from "../api/drafts-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
+import { optionNames } from "../widgets/option-snapshot.js";
 import { deriveOptionSelections } from "./held-options.js";
 
 /**
@@ -37,8 +38,5 @@ export function recallLineOf(
  * longer offers their list or label. */
 export function goneChoicesOf(dish: TabLine, line: RecallAsk["line"]): string[] {
   const kept = new Set<string | undefined>(line.options.map((option) => option.listId));
-  return (dish.optionSnapshots ?? [])
-    .filter((answer) => !kept.has(answer.listId))
-    .map((answer) => Object.values(answer.labelName)[0] ?? "")
-    .filter((name) => name !== "");
+  return optionNames(dish.optionSnapshots?.filter((answer) => !kept.has(answer.listId)));
 }

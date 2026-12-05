@@ -1910,7 +1910,7 @@ export class TillTableOrderScreen extends LitElement {
     this.#change.openRecalled(this.groupCommandBusy, (store, line) =>
       this.#openRow.open(store, line, () => focusWithSent(this.renderRoot)),
     );
-    this.#change.refocus(() => focusWithSent(this.renderRoot));
+    this.#change.follow(this.renderRoot);
   }
 
   /** Once the which-part step's action may no longer take either part, goes back to the dish's
@@ -3315,14 +3315,12 @@ export class TillTableOrderScreen extends LitElement {
         busy: recall.busy,
         refusal: recall.refusal,
         cancelOnly: recall.cancelOnly,
-        notStarted: () => this.#change.recall(pending),
+        notStarted: () => this.#change.recall(pending, offers),
         started: () => this.#openSentWindow(pending),
-        back: () => this.#change.change(pending, false),
+        back: () => this.#change.change(pending, false, offers),
       },
       choices: sentChoices(
-        recall?.busy === true && !recall.ask
-          ? { ...(recall.shown ?? offers), change: "recall" }
-          : offers,
+        recall?.busy === true && !recall.ask ? { ...recall.shown, change: "recall" } : offers,
         (action) =>
           action === "unserve"
             ? this.#unserveFromSentLine(pending)

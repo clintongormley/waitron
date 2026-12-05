@@ -1,5 +1,4 @@
 import { html, nothing, type TemplateResult } from "lit";
-import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 import { t } from "../i18n/t.js";
 import "@waitron/ui/src/components/wt-answer-row.js";
 import "@waitron/ui/src/components/wt-icon.js";
@@ -36,15 +35,15 @@ export function sentStepBack(
   label: string,
   back: () => void,
 ): TemplateResult {
-  return staticHtml`<button
+  return html`<button
     type="button"
     class="sent-part-back"
-    ${unsafeStatic(marker)}
+    ?data-sent-part-back=${marker === "data-sent-part-back"}
+    ?data-sent-change-back=${marker === "data-sent-change-back"}
     data-keep-open
     @click=${back}
   >
-    <wt-icon name="chevron-left" size="sm" aria-hidden="true"></wt-icon
-    ><span>${label}</span>
+    <wt-icon name="chevron-left" size="sm" aria-hidden="true"></wt-icon><span>${label}</span>
   </button>`;
 }
 

@@ -6,7 +6,7 @@ import { codeMessage } from "../i18n/codes.js";
 import { es } from "../i18n/strings.js";
 import { currentLocale, fill, setLocale } from "../i18n/t.js";
 import { draftServer } from "../widgets/test-helpers.js";
-import { DraftSync, SUBMIT_RETRIES, SUBMIT_RETRY_PAUSE_MS } from "./draft-sync.js";
+import { asRefusal, DraftSync, SUBMIT_RETRIES, SUBMIT_RETRY_PAUSE_MS } from "./draft-sync.js";
 import { recallResultOf, recallSentLine, type RecallCommandDeps } from "./recall-command.js";
 
 const beer: TillProduct = {
@@ -241,14 +241,14 @@ describe("the words for a recall that did not happen", () => {
     }
   });
 
-  it("words an invalid request about another field by its code alone", () => {
+  it("words an invalid request about another field as a request that did not succeed", () => {
     const result = recallResultOf(
       { refused: "management.request_invalid", field: "line.extras" },
       "Steak",
     );
     expect(result).toEqual({
       refused: "management.request_invalid",
-      text: codeMessage("management.request_invalid"),
+      text: "Request unsuccessful, please try again.",
     });
     expect(result).not.toEqual(
       recallResultOf({ refused: "management.request_invalid", field: "line.options" }, "Steak"),
@@ -256,14 +256,21 @@ describe("the words for a recall that did not happen", () => {
   });
 
   it.each(["working_order.out_of_date", "party.out_of_date"])(
-    "says %s was changed elsewhere and has been read again",
+    "says only that %s kept the dish from going back, not that anything was read again",
     (code) => {
       expect(recallResultOf({ refused: code }, "Steak")).toEqual({
         refused: code,
-        text: "This order was changed on another device. It has been reloaded: check it and make your change again",
+        text: "This order was changed on another device, so Steak didn't go back to New order.",
       });
     },
   );
+
+  it.each([
+    ["draft.already_submitted", "New order has already been sent, so Steak didn't go back to it."],
+    ["draft.not_found", "New order is no longer on this table, so Steak didn't go back to it."],
+  ])("says what %s means for the dish, without naming who changed it", (code, words) => {
+    expect(recallResultOf({ refused: code }, "Steak")).toEqual({ refused: code, text: words });
+  });
 
   it("names who has taken over New order", () => {
     expect(recallResultOf({ refused: "draft.taken_over", ownerName: "Ana" }, "Steak")).toEqual({
@@ -282,7 +289,7 @@ describe("the words for a recall that did not happen", () => {
   it("names the dish the kitchen has already served", () => {
     expect(recallResultOf({ refused: "ticket.already_served" }, "Steak")).toEqual({
       refused: "ticket.already_served",
-      text: "Steak has already been served and can no longer be changed. Use Cancel… to take it off the bill.",
+      text: "Steak has already been served, so it can't go back to New order.",
       cancelOnly: true,
     });
   });
@@ -292,9 +299,103 @@ describe("the words for a recall that did not happen", () => {
       recallResultOf({ refused: "ticket.already_fired", stationName: "Pastry" }, "Steak"),
     ).toEqual({
       refused: "ticket.already_fired",
-      text: "Steak has already been sent to Pastry and can no longer be changed. Use Cancel… to take it off the bill.",
+      text: "Steak has already been sent to Pastry, so it can't go back to New order.",
       cancelOnly: true,
     });
+    expect(recallResultOf({ refused: "ticket.already_fired" }, "Steak")).toMatchObject({
+      text: "Steak has already been sent, so it can't go back to New order.",
+    });
+  });
+
+  it.each([
+    ["Pastry", "Pastry has already started Steak, so it can no longer be changed."],
+    [undefined, "Steak is already being made and can no longer be changed."],
+  ])("says the kitchen has started the dish (station %s), with no next step", (station, words) => {
+    expect(
+      recallResultOf(
+        { refused: "ticket.already_started", ...(station ? { stationName: station } : {}) },
+        "Steak",
+      ),
+    ).toEqual({ refused: "ticket.already_started", text: words, cancelOnly: true });
+  });
+
+  it("says New order could not be saved, without sending the person to open the table", () => {
+    expect(recallResultOf("unsaved", "Steak")).toEqual({
+      text: "New order couldn't be saved, so Steak didn't go back to it.",
+    });
+  });
+
+  it("says a card payment in progress kept the dish from going back, and leaves Change… to try again", () => {
+    expect(recallResultOf({ refused: "order.payment_in_flight" }, "Steak")).toEqual({
+      refused: "order.payment_in_flight",
+      text: "A card payment for this bill is in progress, so Steak didn't go back to New order.",
+    });
+  });
+
+  it.each([
+    ["tab.not_open", codeMessage("working_order.not_open")],
+    ["tab.line_not_found", codeMessage("tab.line_not_found")],
+    ["bill.presented", codeMessage("bill.presented")],
+    ["service_zone.not_allowed", codeMessage("service_zone.not_allowed")],
+    ["session.required", codeMessage("session.required")],
+    ["device.forbidden_action", codeMessage("device.forbidden_action")],
+    ["venue.time_zone_not_ready", codeMessage("venue.time_zone_not_ready")],
+  ])("words %s as the till words that code elsewhere", (code, words) => {
+    expect(words).not.toBe("Request unsuccessful, please try again.");
+    expect(recallResultOf({ refused: code }, "Steak")).toEqual({ refused: code, text: words });
+  });
+
+  it.each(["restart_required", "missing"])(
+    "words a time-zone refusal by the box's reason %s, not as trading starting",
+    (reason) => {
+      const words = codeMessage("venue.time_zone_not_ready", currentLocale(), { reason });
+      expect(words).not.toBe(codeMessage("venue.time_zone_not_ready"));
+      expect(recallResultOf({ refused: "venue.time_zone_not_ready", reason }, "Steak")).toEqual({
+        refused: "venue.time_zone_not_ready",
+        text: words,
+      });
+    },
+  );
+
+  it("keeps the box's reason on a coded refusal", () => {
+    expect(asRefusal({ code: "venue.time_zone_not_ready", reason: "restart_required" })).toEqual({
+      refused: "venue.time_zone_not_ready",
+      reason: "restart_required",
+    });
+  });
+
+  it.each(["recall.not_a_code_the_till_knows", "server.internal"])(
+    "says only that the request did not succeed for %s, whose cause the till does not know",
+    (code) => {
+      expect(recallResultOf({ refused: code }, "Steak")).toEqual({
+        refused: code,
+        text: "Request unsuccessful, please try again.",
+      });
+    },
+  );
+
+  it("words the recall's own refusals in Spanish", () => {
+    const locale = currentLocale();
+    setLocale("es");
+    try {
+      expect(recallResultOf({ refused: "ticket.already_served" }, "Steak")).toMatchObject({
+        text: fill(es["table.change_served"], { dish: "Steak" }),
+      });
+      expect(recallResultOf({ refused: "party.out_of_date" }, "Steak")).toMatchObject({
+        text: fill(es["table.change_changed_elsewhere"], { dish: "Steak" }),
+      });
+      expect(recallResultOf("unsaved", "Steak")).toMatchObject({
+        text: fill(es["table.change_unsaved"], { dish: "Steak" }),
+      });
+      expect(recallResultOf({ refused: "draft.already_submitted" }, "Steak")).toMatchObject({
+        text: fill(es["table.change_draft_sent"], { dish: "Steak" }),
+      });
+      expect(recallResultOf({ refused: "draft.not_found" }, "Steak")).toMatchObject({
+        text: fill(es["table.change_draft_gone"], { dish: "Steak" }),
+      });
+    } finally {
+      setLocale(locale);
+    }
   });
 
   it.each([

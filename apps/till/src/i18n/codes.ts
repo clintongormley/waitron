@@ -1378,6 +1378,13 @@ const NAMED_STATION_MESSAGES = {
   },
 };
 
+/** Whether {@link codeMessage} has words of its own for `code`, rather than the sentence for a
+ * failure whose cause is unknown. */
+export function codeHasWords(code: string): boolean {
+  if (code === "server.internal") return false;
+  return code === "venue.time_zone_not_ready" || Object.hasOwn(CODE_MESSAGES, code);
+}
+
 /** Always a readable sentence, never the raw code. `locale` may be a full BCP-47 tag ("es-ES"). */
 export function codeMessage(
   code: string,

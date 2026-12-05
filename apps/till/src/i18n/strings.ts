@@ -1663,6 +1663,18 @@ export const en = {
   "table.change_choice_gone": "{choice} is no longer offered for {dish}.",
   "table.change_choices_gone": "{choices} are no longer offered for {dish}.",
   "table.change_choice_gone_unknown": "A choice for {dish} is no longer offered.",
+  "table.change_served": "{dish} has already been served, so it can't go back to New order.",
+  "table.change_fired": "{dish} has already been sent, so it can't go back to New order.",
+  "table.change_fired_named":
+    "{dish} has already been sent to {name}, so it can't go back to New order.",
+  "table.change_changed_elsewhere":
+    "This order was changed on another device, so {dish} didn't go back to New order.",
+  "table.change_unsaved": "New order couldn't be saved, so {dish} didn't go back to it.",
+  "table.change_draft_sent": "New order has already been sent, so {dish} didn't go back to it.",
+  "table.change_draft_gone":
+    "New order is no longer on this table, so {dish} didn't go back to it.",
+  "table.change_payment_in_flight":
+    "A card payment for this bill is in progress, so {dish} didn't go back to New order.",
   "table.part_unserved": "{n} not served yet",
   "table.part_served": "{n} served",
   "table.part_served_one": "1 served",
@@ -4703,6 +4715,18 @@ export const es: Record<StringKey, string> = {
   "table.change_choice_gone": "{choice} ya no se ofrece para {dish}.",
   "table.change_choices_gone": "{choices} ya no se ofrecen para {dish}.",
   "table.change_choice_gone_unknown": "Una opción de {dish} ya no se ofrece.",
+  "table.change_served": "{dish} ya se ha servido, así que no puede volver a Nuevo pedido.",
+  "table.change_fired": "{dish} ya se ha enviado, así que no puede volver a Nuevo pedido.",
+  "table.change_fired_named":
+    "{dish} ya se ha enviado a {name}, así que no puede volver a Nuevo pedido.",
+  "table.change_changed_elsewhere":
+    "Este pedido se ha cambiado en otro dispositivo, así que {dish} no ha vuelto a Nuevo pedido.",
+  "table.change_unsaved": "No se ha podido guardar Nuevo pedido, así que {dish} no ha vuelto a él.",
+  "table.change_draft_sent": "Nuevo pedido ya se ha enviado, así que {dish} no ha vuelto a él.",
+  "table.change_draft_gone":
+    "Nuevo pedido ya no está en esta mesa, así que {dish} no ha vuelto a él.",
+  "table.change_payment_in_flight":
+    "Se está cobrando esta cuenta con tarjeta, así que {dish} no ha vuelto a Nuevo pedido.",
   "table.part_unserved": "{n} sin servir aún",
   "table.part_served": "{n} servidos",
   "table.part_served_one": "1 servido",

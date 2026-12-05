@@ -85,6 +85,24 @@ it("words a refusal from a bill that has taken a payment", async () => {
   });
 });
 
+it("says the order was changed elsewhere, and not that it was read again, when the re-read fails", async () => {
+  const { el } = await mountApp({
+    recallLine: vi.fn().mockRejectedValue({ code: "working_order.out_of_date" }),
+  });
+  const order = await openTable(el);
+  api.getTabLines!.mockRejectedValue(new TypeError("Failed to fetch"));
+  const reads = api.getTabLines!.mock.calls.length;
+  const settled = vi.fn();
+  emit(order, "recall-line", { lineIds: ["sent-1"], line, dish: "Steak", settled });
+  await vi.waitFor(() => expect(settled).toHaveBeenCalledOnce());
+  await flush(el);
+  expect(api.getTabLines!.mock.calls.length).toBeGreaterThan(reads);
+  expect(settled).toHaveBeenCalledWith({
+    refused: "working_order.out_of_date",
+    text: "This order was changed on another device, so Steak didn't go back to New order.",
+  });
+});
+
 it("keeps the answer's revisions when the re-read fails, so the next recall sends them", async () => {
   const { el } = await mountApp({
     recallLine: vi.fn().mockResolvedValue({
@@ -169,7 +187,7 @@ it.each([
   [choicesRefused, "A choice for Steak is no longer offered.", steakLine],
   [
     { code: "working_order.out_of_date" },
-    "This order was changed on another device. It has been reloaded: check it and make your change again",
+    "This order was changed on another device, so Steak didn't go back to New order.",
     steakLine,
   ],
 ])(

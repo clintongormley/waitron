@@ -1,16 +1,9 @@
 import type { ReadOptions } from "../api/till-request.js";
 import type { RecallAsk, RecalledLine } from "../api/drafts-api.js";
-import { codeMessage } from "../i18n/codes.js";
-import { currentLocale, fill, t } from "../i18n/t.js";
-import { sentDishRefusal, sentDishRefusalText } from "../i18n/sent-item-refusal.js";
-import { errorText } from "../widgets/counter-error-message.js";
-import {
-  DRAFT_REFUSALS,
-  resendUnanswered,
-  type DraftRefused,
-  type DraftSync,
-} from "./draft-sync.js";
-import { draftRefusalError } from "./refusal-errors.js";
+import { codeHasWords, codeMessage } from "../i18n/codes.js";
+import { currentLocale, fill, named, t } from "../i18n/t.js";
+import type { StringKey } from "../i18n/strings.js";
+import { resendUnanswered, type DraftRefused, type DraftSync } from "./draft-sync.js";
 
 export interface RecallCommandDeps {
   sync: Pick<DraftSync, "runCommand" | "partyId" | "billId">;
@@ -97,56 +90,77 @@ export interface RecallLineDetail extends Pick<RecallAsk, "lineIds" | "line"> {
 export type RecallResult =
   { recalledLineId: string } | { refused?: string; text: string; cancelOnly?: true };
 
-/** The recalled line, or the words the sheet shows for why `dish` did not go back. The
- * out-of-date refusals say that what changed has been read again: by then New order and the bill
- * have been. */
+/** The recalled line, or the words the sheet shows for why `dish` did not go back: the recall's
+ * own words say what failed alone; a code the till words elsewhere keeps those shared words. None
+ * says that anything was read again, as the read after a refusal can fail. */
 export function recallResultOf(
   outcome: RecallOutcome,
   dish: string,
   goneChoices: readonly string[] = [],
 ): RecallResult {
-  if (outcome === "unsaved") return { text: t("table.draft_save_failed") };
+  if (outcome === "unsaved") return { text: fill(t("table.change_unsaved"), { dish }) };
   if (outcome === "failed") return { text: t("table.error") };
   if ("recalledLineId" in outcome) return { recalledLineId: outcome.recalledLineId };
-  const text = refusalText(outcome, dish, goneChoices);
-  return cancelOnly(outcome)
+  const { text, cancelOnly } = refusalOf(outcome, dish, goneChoices);
+  return cancelOnly
     ? { refused: outcome.refused, text, cancelOnly: true }
     : { refused: outcome.refused, text };
 }
 
-const CANCEL_ONLY = new Set([
-  "bill.payments_received",
-  "line_recall.discounted",
-  "line_recall.custom_item",
-  "line_recall.set_menu_dish",
-  "line_recall.cancelled_part",
-]);
-
-function cancelOnly({ refused, field }: DraftRefused): boolean {
-  return (
-    CANCEL_ONLY.has(refused) ||
-    (refused === "management.request_invalid" && field === "line.options") ||
-    sentDishRefusal(refused, "") !== undefined
-  );
-}
-
-function refusalText(
-  { refused, field, ownerName, stationName }: DraftRefused,
+/** The words for a refusal, and whether the box gives it however often it is asked, leaving
+ * Cancel… the sheet's only way to change the dish. */
+function refusalOf(
+  { refused, field, ownerName, stationName = "", reason }: DraftRefused,
   dish: string,
   goneChoices: readonly string[],
-): string {
-  if (refused === "bill.payments_received") return fill(t("table.change_paid"), { dish });
-  if (refused === "management.request_invalid" && field === "line.options")
-    return choicesGoneText(dish, goneChoices);
-  const sentDish = sentDishRefusal(refused, dish, stationName);
-  if (sentDish !== undefined) return sentDishRefusalText(sentDish);
-  if (DRAFT_REFUSALS.has(refused)) {
-    const text = errorText(draftRefusalError({ refused, ownerName }), [], []);
-    if (typeof text === "string") return text;
+): { text: string; cancelOnly: boolean } {
+  const words = (key: StringKey, withStation: StringKey = key) =>
+    fill(t(stationName === "" ? key : withStation), { dish, name: stationName });
+  const final = (text: string) => ({ text, cancelOnly: true });
+  const passing = (text: string) => ({ text, cancelOnly: false });
+  switch (refused) {
+    case "management.request_invalid":
+      return field === "line.options"
+        ? final(choicesGoneText(dish, goneChoices))
+        : passing(t("table.error"));
+    case "bill.payments_received":
+      return final(words("table.change_paid"));
+    case "ticket.already_served":
+      return final(words("table.change_served"));
+    case "ticket.already_fired":
+      return final(words("table.change_fired", "table.change_fired_named"));
+    case "ticket.already_started":
+      return final(words("table.change_dish_started", "table.change_dish_started_named"));
+    case "line_recall.discounted":
+    case "line_recall.custom_item":
+    case "line_recall.set_menu_dish":
+    case "line_recall.cancelled_part":
+      return final(codeMessage(refused));
+    case "working_order.out_of_date":
+    case "party.out_of_date":
+      return passing(words("table.change_changed_elsewhere"));
+    case "draft.not_found":
+      return passing(words("table.change_draft_gone"));
+    case "draft.already_submitted":
+      return passing(words("table.change_draft_sent"));
+    case "draft.out_of_date":
+      return passing(t("table.draft_changed_elsewhere"));
+    case "draft.taken_over":
+      return passing(
+        named(
+          ownerName ?? "",
+          t("table.draft_taken_over_unsaved"),
+          t("table.draft_taken_over_unsaved_unnamed"),
+        ),
+      );
+    case "order.payment_in_flight":
+      return passing(words("table.change_payment_in_flight"));
+    case "tab.not_open":
+      return passing(codeMessage("working_order.not_open"));
   }
-  if (refused === "working_order.out_of_date" || refused === "party.out_of_date")
-    return t("held.changed_elsewhere");
-  return codeMessage(refused);
+  return passing(
+    codeHasWords(refused) ? codeMessage(refused, currentLocale(), { reason }) : t("table.error"),
+  );
 }
 
 function choicesGoneText(dish: string, goneChoices: readonly string[]): string {

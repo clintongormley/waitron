@@ -69,6 +69,8 @@ export interface DraftRefused {
   field?: string;
   /** The kitchen station a refusal names. */
   stationName?: string;
+  /** The box's reason, where its code is worded by it. */
+  reason?: string;
 }
 
 export type TakeOverOutcome = "taken" | "failed" | "unsaved" | DraftRefused;
@@ -114,14 +116,15 @@ export interface DraftSyncOptions {
   candidates?: Map<string, RetainedDraftCandidate>;
 }
 
-/** A coded refusal, with the new owner's name, the field and the station it names when it
- * carries them; undefined for no answer. */
+/** A coded refusal, with the new owner's name, the field, the station and the reason it names
+ * when it carries them; undefined for no answer. */
 export function asRefusal(error: unknown): DraftRefused | undefined {
-  const { code, ownerName, field, stationName } = (error ?? {}) as {
+  const { code, ownerName, field, stationName, reason } = (error ?? {}) as {
     code?: unknown;
     ownerName?: unknown;
     field?: unknown;
     stationName?: unknown;
+    reason?: unknown;
   };
   if (typeof code !== "string") return undefined;
   return {
@@ -129,6 +132,7 @@ export function asRefusal(error: unknown): DraftRefused | undefined {
     ...(typeof ownerName === "string" ? { ownerName } : {}),
     ...(typeof field === "string" ? { field } : {}),
     ...(typeof stationName === "string" ? { stationName } : {}),
+    ...(typeof reason === "string" ? { reason } : {}),
   };
 }
 
