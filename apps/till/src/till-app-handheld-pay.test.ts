@@ -4790,6 +4790,28 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
     },
   );
 
+  it.each(["locked reader", "Other card machine"] as const)(
+    "losing the reader keeps the acknowledgment above the %s question",
+    async (payment) => {
+      const reader = payment === "locked reader";
+      const { el, sharePath, acknowledgment, open } = await secondCardWithAcknowledgment(
+        reader ? "reader" : "manual",
+      );
+      await open();
+      const replace = vi.spyOn(history, "replaceState");
+      onTestFinished(() => replace.mockRestore());
+      const form = dialog(el)!;
+      if (reader) form.confirmationLocked = true;
+      form.takesReaderCard = false;
+      await flush(el);
+
+      expect(location.pathname).toBe(sharePath.replace(/share$/, "refund-acknowledgment"));
+      expect(acknowledgment()).not.toBeNull();
+      expect(replace).not.toHaveBeenCalled();
+      expect(sent()).toHaveLength(1);
+    },
+  );
+
   it("closes QR when the second-card question loses Other card machine", async () => {
     const { el } = await pendingShare();
     await tick(el);
