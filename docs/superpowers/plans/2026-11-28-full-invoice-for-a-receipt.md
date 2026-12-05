@@ -2469,10 +2469,10 @@ Question 2's missing till entry, built as its own change.
   window, opens the documents window once the bill is closed, and handles Cancel. `till-app.ts`
   holds only the branch points.
 - **DEVIATION, size.** Counted with `git diff --numstat $(git merge-base origin/main HEAD)..HEAD`, `.test.` and `testing/`
-  files as tests, Markdown apart: product +247/−34 (server +47/−4, till +200/−30) against the
-  cleared ~+100; tests +416/−1 against ~+150; Markdown +32/−1. The largest product parts are the
-  controller (+66), `till-app.ts` (+52/−16, 19,970 lines against its cap of 19,986) and the server
-  read (+47/−4).
+  files as tests, Markdown apart: product +294/−67 (server +32/−6, till +262/−61) against the
+  cleared ~+100; tests +697/−1 against ~+150; Markdown +43/−8. The largest product parts are the
+  controller (+74), `till-app.ts` (+77/−44, 19,967 lines against its cap of 19,986) and the server
+  read (+32/−6).
 
 ---
 
