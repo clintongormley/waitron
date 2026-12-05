@@ -27,6 +27,16 @@ test("shows its message and its action, and is announced politely", async () => 
   expect(action(el)!.textContent!.trim()).toBe("Reload");
 });
 
+test("shows a slotted icon and formatted message with a link-style action", async () => {
+  const el = (await mount(
+    '<wt-banner action-label="Show only these" action-variant="link"><span slot="icon" aria-hidden="true">!</span><strong slot="message">Two printers need attention.</strong></wt-banner>',
+  )) as WtBanner;
+  await shown(el);
+  expect(el.querySelector('[slot="icon"]')!.assignedSlot?.name).toBe("icon");
+  expect(el.querySelector('[slot="message"]')!.assignedSlot?.name).toBe("message");
+  expect(action(el)!.getAttribute("variant")).toBe("link");
+});
+
 test("draws its live region empty for a whole frame before putting the message in", async () => {
   const el = (await mount('<wt-banner message="Waitron was updated."></wt-banner>')) as WtBanner;
   expect(message(el)).toBe("");

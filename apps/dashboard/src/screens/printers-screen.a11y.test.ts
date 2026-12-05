@@ -308,8 +308,10 @@ async function openDiscovery(el: PrintersScreen): Promise<void> {
 }
 
 afterEach(cleanupWidgets);
-// The printers table remembers its status filter for the tab; each case starts from the default.
-afterEach(() => sessionStorage.removeItem("waitron.printers.table"));
+afterEach(() => {
+  sessionStorage.removeItem("waitron.printers.table");
+  localStorage.removeItem("waitron.printers.table:columns");
+});
 
 // A printer-like device waiting to be paired, a device that does not look like a printer, and a
 // switched-off Bluetooth printer its agent reports paired.
@@ -551,11 +553,16 @@ describe.each(["light", "dark"] as const)("printers-screen a11y (%s theme)", (th
       theme,
     );
     await flush(el);
+    const table = q(el, "#printers-table")!.shadowRoot!;
+    await userEvent.click(table.querySelector(".columns-trigger")!);
+    await userEvent.click(table.querySelector('input[data-column="agent"]')!.closest("label")!);
+    await userEvent.keyboard("{Escape}");
+    await flush(el);
+    expect(q(el, "[data-test=printer-last-seen-p3]")).not.toBeNull();
     await openDiscovery(el);
     expect(q(el, "[data-test='register-a1:SN-1']")).toBeTruthy();
     expect(q(el, "[data-test='discovered-row-a1:SN-2']")).not.toBeNull();
     expect(q(el, "[data-test='register-a1:SN-2']")!.textContent).toContain(t("action.add"));
-    expect(q(el, "[data-test=printer-last-seen-p3]")).not.toBeNull();
     expect(q(el, "[data-test='page-printer-a1:10.0.0.56:9100']")).not.toBeNull();
     expect(q(el, "[data-test=new-transport]")).toBeNull();
     await expectNoA11yViolations(host);

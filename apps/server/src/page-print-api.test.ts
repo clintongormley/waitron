@@ -661,6 +661,51 @@ describe("reporting a page job", () => {
     });
   });
 
+  it("shows a newer failed agent report in the office printer summary", async () => {
+    const v = await venue();
+    const office = await printer(v.agentOne);
+    const sentId = await queueA4(await fullInvoice(v), office);
+    const sentJob = (await claim(v))!;
+    v.state.now = at(2_000);
+    expect((await result(v, sentId, { ...held(sentJob), status: "sent" })).status).toBe(204);
+
+    v.state.now = at(3_000);
+    const failedId = await queueA4(await fullInvoice(v, "Tea"), office, 3_000);
+    const failedJob = (await claim(v))!;
+    v.state.now = at(5_000);
+    const refused = await result(v, failedId, {
+      ...held(failedJob),
+      status: "failed",
+      failureCode: "printer_unreachable",
+    });
+    expect(refused.status).toBe(204);
+
+    const session = await withTransaction(suite.db, async (tx) => {
+      const [manager] = await seedPersons(tx, {
+        displayName: "Manager",
+        pinHash: fixturePinHash("1234"),
+        role: "manager",
+      });
+      return startManagementSession(tx, { method: "password", personId: manager!.id });
+    });
+    const response = await v.app.request("/management-api/page-printers?jobSummary=1", {
+      headers: { cookie: `${MANAGEMENT_COOKIE}=${session.token}` },
+    });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toContainEqual(
+      expect.objectContaining({
+        id: office,
+        lastPrintAt: at(2_000).toISOString(),
+        lastDeliveryFailure: "print_job.could_not_connect",
+        lastDeliveryFailureAt: at(5_000).toISOString(),
+      }),
+    );
+    expect(await row(failedId)).toMatchObject({
+      reportedOutcome: "failed",
+      reportedFailureCode: "printer_unreachable",
+    });
+  });
+
   it("refuses an outcome outside the list, or a failure without a code, and changes nothing", async () => {
     const v = await venue();
     const office = await printer(v.agentOne);
@@ -691,12 +736,12 @@ describe("reporting a page job", () => {
   });
 
   it.each([
-    ["failed", "printer_refused"],
-    ["failed", "printer_unreachable"],
-    ["failed", "document_unavailable"],
-    ["unknown", "printer_aborted"],
-    ["unknown", "timeout"],
-  ] as const)("records an agent's %s outcome with %s", async (status, failureCode) => {
+    ["failed", "printer_refused", "print_job.delivery_failed"],
+    ["failed", "printer_unreachable", "print_job.could_not_connect"],
+    ["failed", "document_unavailable", "print_job.delivery_failed"],
+    ["unknown", "printer_aborted", null],
+    ["unknown", "timeout", null],
+  ] as const)("records an agent's %s outcome with %s", async (status, failureCode, failure) => {
     const v = await venue();
     const office = await printer(v.agentOne);
     const id = await queueA4(await fullInvoice(v), office);
@@ -707,6 +752,19 @@ describe("reporting a page job", () => {
       reportedOutcome: status,
       reportedFailureCode: failureCode,
       failureCode,
+    });
+    const [printed] = await suite.db
+      .select({
+        lastError: printJobs.lastError,
+        lastDeliveryFailure: printJobs.lastDeliveryFailure,
+        lastDeliveryFailureAt: printJobs.lastDeliveryFailureAt,
+      })
+      .from(printJobs)
+      .where(eq(printJobs.id, id));
+    expect(printed).toEqual({
+      lastError: failureCode,
+      lastDeliveryFailure: failure,
+      lastDeliveryFailureAt: failure === null ? null : at(0).toISOString(),
     });
   });
 

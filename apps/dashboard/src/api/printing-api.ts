@@ -200,6 +200,8 @@ export interface PagePrinterJobSummary {
   id: string;
   pendingJobs: number;
   lastPrintAt: string | null;
+  lastDeliveryFailure: Printer["lastDeliveryFailure"];
+  lastDeliveryFailureAt: string | null;
   printerHold: NonNullable<PageTestPage["hold"]> | null;
 }
 /** An office printer's test page, held by the server for a few minutes only. */

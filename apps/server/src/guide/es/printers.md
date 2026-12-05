@@ -1,8 +1,13 @@
 # Impresoras
 
+Si falla una impresora, abre **Impresoras** y elige **Mostrar solo estas** para ver las que
+necesitan atención. Consulta **Estado** para ver qué ha pasado. **Imprime** muestra los perfiles de
+dispositivo y las estaciones de preparación que usan la impresora. **Conexión a través de** indica
+el agente de impresión cuando corresponde.
+
 ## Añadir una impresora {#add-printer}
 
-En **Impresoras**, abre la pestaña **Impresoras** y elige **Añadir impresora**. Waitron busca
+En **Impresoras**, elige **Añadir impresora** junto al título. Waitron busca
 impresoras de red, USB y Bluetooth. Elige **Añadir** junto a una impresora, cambia el nombre si
 quieres y vuelve a elegir **Añadir**. Si se te pide, marca los perfiles de dispositivo que deben
 usarla y elige **Guardar perfiles**, o elige **Dejar sin asignar**. Si es una impresora de recibos nueva,
@@ -119,8 +124,8 @@ cualquier impresora de tickets o A4 activa. Si la impresión falló o la cola in
 impreso**, revisa la impresora y usa **Pedidos** para volver a enviar la factura.
 
 Si un trabajo en A4 está **En espera** porque falta papel, añade papel y deja que termine.
-En **Impresoras**, consulta **Trabajos pendientes** para ver qué queda por imprimir. Mira
-**Última impresión** para saber si la impresora ha terminado algún trabajo hoy.
+Consulta **Última impresión** en la pestaña **Impresoras** para ver cuándo terminó el último trabajo.
+Abre **Personalizar columnas** y añade **Trabajos pendientes** para ver cuántos quedan por imprimir.
 
 Las órdenes del cajón no se pueden reenviar. Si la caja muestra **El cajón no se abrió**, comprueba
 la alimentación y la conexión de la impresora y pulsa **Abrir cajón** si aún necesitas abrirlo. Si no se recibió
@@ -144,7 +149,7 @@ comandas de estación, recibos de devolución, comprobantes de pago ni informes 
 
 ## Agentes de impresión {#print-agents}
 
-En **Impresoras**, abre **Agentes** y elige **Eliminar** en el menú del agente. Las impresoras accesibles solo a través de este agente no pueden imprimir hasta que lo añadas de nuevo; siguen en la lista.
+En **Impresoras**, abre **Agentes de impresión** y elige **Eliminar** en el menú del agente. Las impresoras accesibles solo a través de este agente no pueden imprimir hasta que lo añadas de nuevo; siguen en la lista.
 
 Para usar un agente en el que sigas confiando, elige **Añadir un agente** y **Añadir** junto a su nombre guardado, incluido el agente marcado como **En este servidor**. Los trabajos que sigan pendientes pueden imprimirse cuando vuelva.
 

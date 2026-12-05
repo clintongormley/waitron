@@ -368,7 +368,7 @@ and operation number you entered.
 
 If your print request fails, you can press **Print payment slip** again. To replace a slip that
 already printed, use **Reprint** in
-[Print Queue](printers.md#print-queue).
+[Print queue](printers.md#print-queue).
 
 If a card reader prints its own payment slip, open **Card readers** under **Hardware**, edit that
 reader and turn on **Prints its own slip automatically**, then choose **Save**. Waitron then leaves
@@ -436,7 +436,7 @@ choices intact. The same controls
 return you to a Counter payment confirmation in **Find a bill** if you opened the acknowledgment
 from that confirmation.
 After invoicing, you can open the refund in **Find a bill**.
-Choose **Print** for the first copy. You can reprint it from the dashboard’s **Print Queue** for seven days.
+Choose **Print** for the first copy. You can reprint it from the dashboard’s **Print queue** for seven days.
 
 ## Cancel a dish on a saved Counter bill {#counter-cancel-item}
 

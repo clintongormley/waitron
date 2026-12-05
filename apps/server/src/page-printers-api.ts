@@ -118,6 +118,8 @@ export function mountPagePrintersApi(app: Hono, deps: PagePrintersApiDeps, log: 
               ? {
                   pendingJobs: summary?.pendingJobs ?? 0,
                   lastPrintAt: summary?.lastPrintAt ?? null,
+                  lastDeliveryFailure: summary?.lastDeliveryFailure ?? null,
+                  lastDeliveryFailureAt: summary?.lastDeliveryFailureAt ?? null,
                   printerHold: pagePrinterHold(row.id, holds, deps.testPages),
                 }
               : {}),

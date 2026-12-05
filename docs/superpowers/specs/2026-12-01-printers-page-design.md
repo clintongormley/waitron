@@ -78,26 +78,31 @@ The printers, tickets and agents in the frames are invented to show every state.
 
 ### The printer list (`p1`, `p2`, `p3`)
 
-6. **The columns are Name, Status, Prints, Reached through and Last printed**, plus the row menu.
-   - Paper and Pending jobs leave the list. Paper stays in the printer's window, and the waiting
-     count moves into the Status cell.
-   - "Last seen by" is gone. Today it names the agent that delivered the last job
-     (`lastPrintAgentId`), which is what **Reached through** now says.
+6. **The default columns are Name, Status, Prints, Reached through and Last printed**, plus the row menu.
+   Paper, Last seen by and Pending jobs stay available in the column chooser. Where an observation
+   is missing, its cell shows a dash (owner decision relayed by the watcher on 5 December at 12:27).
 7. **Status is a word with a coloured dot, and a short second line when there is something to say.**
-   - The dot uses the job list's pattern: the `job-status` parts in `printers-screen.ts:531-556`,
-     painted with `--wt-color-success`, `--wt-color-warning`, `--wt-color-danger` and
-     `--wt-color-text-muted`.
+   - The dot uses the job list's shape. The printer list takes its amber (`#c98a00`) and green
+     (`#2d934b`) from frame `p1` in light mode. In dark mode amber is `#f2b24c` and green is `#4ac08d`.
+     Red uses the danger token and grey uses the muted text token.
    - The states, from worst to best:
      - **Can't be reached** (red): the printer can't be reached now; see decision 8.
      - **Out of paper**, **Paper jam**, **Cover open** and the other hold reasons (amber): a waiting
        job holds this printer for that reason (`printHoldCodes`). The second line is the action, for
        example "Add paper and it will print", plus the waiting count.
-     - **Turned off** (grey): the printer is disabled.
+     - **Check the printer** (amber): the latest print failed for a reason other than the connection
+       failures in decision 8. The second line gives the time, for example "Last print failed at
+       18:11". In Spanish, the two lines are "Revisa la impresora" and "La última impresión
+       falló a las 18:11". The watcher relayed the owner's wording and amber choice in Lane E’s
+       `questions.md` on 4 December at 12:11 and 12:14.
+     - **Turned off** (grey): the printer is disabled. A receipt printer's second line says
+       “Add this printer again to use it.”
      - **Not used yet** (grey): it has never printed and nothing has failed.
      - **Working** (green): its latest attempt printed. The second line, when present, gives the
        waiting count ("2 waiting") or, for a portable printer, who carries it ("Carried by Lucía",
        the existing holder).
-   - Printers in red or amber come first, then the rest by name.
+   - Red printers come first, followed by amber printers and then the rest. The default order
+     within each group is by name.
 8. **"Can't be reached" has two sources, and the wording is the same for both.**
    - **A USB or Bluetooth printer:** no agent reports seeing it now. This is the server's existing
      `seen` (`print-api.ts:108`). The second line reads "No print agent can see it".
@@ -111,23 +116,27 @@ The printers, tickets and agents in the frames are invented to show every state.
 9. **"N printers need attention. Shown first."** sits above the table, with a **Show only these**
    link.
    - It appears only when at least one printer is red or amber.
-   - The link sets the table's Status filter to the red and amber states.
+   - The link sets the table's Status filter to the red and amber states. The banner shows the count
+     alone while Status is filtered to printers that need attention.
    - The table gains a Status filter in its Filters panel.
 10. **Prints** lists what the printer is for, one line per kind of printout:
     - "Receipts: Counter, Handheld".
     - "Kitchen tickets: Kitchen, Deli prep".
     - "Full invoices (A4): Counter".
     - "Receipts, payment slips: Terrace handheld" when the same profiles take both.
+    - "Full invoices: Counter" or "Cash drawer: Counter" when the receipt printer has those assignments.
 
     It is the same information as the printer window's "Used by" section (`#renderUsedBy`,
     `printers-screen.ts:3965`), in words. A printer used by nothing reads "Nothing yet", muted.
 11. **Reached through** names the agent:
-    - For a USB or Bluetooth printer, the agent reporting it, with "(USB)" or "(Bluetooth)" added.
+    - For a USB or Bluetooth printer, an agent currently reporting it, with "(USB)" or "(Bluetooth)" added.
     - For a network printer, the agent that last delivered to it.
     - An office (A4) printer is tied to its agent (`printers.agent_id`).
     - When no agent applies, the cell shows "—".
 12. **On a phone**, Name and Status are the first two columns, so they show without scrolling the
     table sideways (`p3`).
+    When the desktop Filters panel is open, Name and Status keep room for their text and the
+    remaining columns can scroll sideways.
 
 ### The print queue (`p4`)
 
@@ -306,8 +315,7 @@ The printers, tickets and agents in the frames are invented to show every state.
 
 ## 2. How it looks
 
-Colours, spacing and type come from the `--wt-*` tokens; no new token is needed. Light and dark
-follow `p1` and `p2`.
+Colours, spacing and type come from the `--wt-*` tokens. Light and dark follow `p1` and `p2`.
 
 - **Page head:**
   - The title (the dashboard's page-title size) sits on the left, with **Add a printer**

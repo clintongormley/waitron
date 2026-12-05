@@ -35,8 +35,14 @@ export class WtBanner extends LitElement {
         padding: var(--wt-space-2) var(--wt-space-3);
       }
 
-      .message {
+      .content {
+        display: flex;
         flex: 1 1 auto;
+        align-items: center;
+        gap: var(--wt-space-2);
+      }
+
+      .message {
         margin: 0;
       }
     `,
@@ -45,6 +51,8 @@ export class WtBanner extends LitElement {
   @property({ reflect: true }) tone: WtBannerTone = "info";
   @property() message = "";
   @property({ attribute: "action-label" }) actionLabel = "";
+  @property({ attribute: "action-variant" }) actionVariant: "primary" | "secondary" | "link" =
+    "primary";
 
   @state() private shown = false;
   #frame = 0;
@@ -77,12 +85,16 @@ export class WtBanner extends LitElement {
   };
 
   override render(): TemplateResult {
-    return html`<div class="bar">
-      <p class="message">${this.shown ? this.message : nothing}</p>
+    const message = this.shown ? html`<slot name="message">${this.message}</slot>` : nothing;
+    return html`<div class="bar" part="bar">
+      <div class="content" part="content">
+        <slot name="icon"></slot>
+        <p class="message">${message}</p>
+      </div>
       ${
         this.actionLabel === ""
           ? nothing
-          : html`<wt-button variant="primary" @click=${this.#onAction}
+          : html`<wt-button part="action" .variant=${this.actionVariant} @click=${this.#onAction}
               >${this.actionLabel}</wt-button
             >`
       }
