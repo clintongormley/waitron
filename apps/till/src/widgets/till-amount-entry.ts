@@ -13,6 +13,7 @@ interface AmountEntryOptions {
   padValue?: string;
   unit?: string;
   placeholder?: string;
+  hint?: string;
   error?: string;
   required?: boolean;
   disabled?: boolean;
@@ -103,6 +104,7 @@ export function amountEntry(options: AmountEntryOptions) {
       unit=${options.unit ?? nothing}
       .value=${live(options.value)}
       .placeholder=${options.placeholder ?? ""}
+      .hint=${options.hint ?? ""}
       .error=${options.error ?? ""}
       ?required=${options.required}
       ?disabled=${options.disabled}

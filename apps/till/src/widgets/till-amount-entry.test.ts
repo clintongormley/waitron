@@ -104,3 +104,14 @@ it("gives the field the class a screen finds it by, and none otherwise", async (
   expect(named!.className).toBe("tip-input");
   expect(plain!.hasAttribute("class")).toBe(false);
 });
+
+it("gives the field the hint a screen passes, and none otherwise", async () => {
+  const { el } = await mountWidget("div", {});
+  const entry = (hint?: string) =>
+    amountEntry({ name: hint ? "hinted" : "plain", label: "Left", value: "", hint, change: () => {} });
+  render(html`${entry("Same as the last close.").field}${entry().field}`, el);
+  const [hinted, plain] =
+    el.querySelectorAll<HTMLElementTagNameMap["wt-price-input"]>("wt-price-input");
+  expect(hinted!.hint).toBe("Same as the last close.");
+  expect(plain!.hint).toBe("");
+});

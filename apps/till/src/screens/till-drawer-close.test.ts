@@ -603,3 +603,46 @@ it("keeps the count open with a retry message when saving fails for another reas
   );
   expect(action(el, "count")).toBeTruthy();
 });
+
+it("types the amount left on the till keypad and refuses more than the cash available", async () => {
+  setLocale("en-GB");
+  const requests = api();
+  requests.readDrawerClose.mockResolvedValue(pending);
+  const { el } = await mountWidget<TillDrawerClose>("till-drawer-close", {
+    api: requests,
+    printerId: "bar",
+  });
+  await vi.waitFor(() => expect(action(el, "finish")).toBeTruthy());
+  const left = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-price-input"]>(
+    'wt-price-input[name="amountLeft"]',
+  )!;
+  expect(left.getAttribute("inputmode")).toBe("none");
+  const pad = el.shadowRoot!.querySelector("till-numeric-pad");
+  expect(pad).not.toBeNull();
+  const key = async (name: string) => {
+    await userEvent.click(
+      page.elementLocator(pad!.shadowRoot!.querySelector(`[data-key="${name}"]`)!),
+    );
+    await el.updateComplete;
+  };
+  for (const name of ["backspace", "backspace", "backspace", "backspace", "5", "0"]) {
+    await key(name);
+  }
+  await vi.waitFor(() =>
+    expect(left.error).toBe("Enter an amount no greater than the cash available."),
+  );
+  expect(footerError(el)).toBe("Check the cash amount above.");
+  expect((action(el, "finish") as HTMLElementTagNameMap["wt-button"]).disabled).toBe(true);
+  await userEvent.keyboard("{Enter}");
+  expect(requests.finishDrawerClose).not.toHaveBeenCalled();
+
+  for (const name of ["backspace", "backspace", "2", ".", "5"]) await key(name);
+  await vi.waitFor(() => expect(left.error).toBe(""));
+  expect(left.value).toBe("2.5");
+  expect(words(el)).toContain("€39.50");
+  await press(el, "finish");
+  expect(requests.finishDrawerClose).toHaveBeenCalledExactlyOnceWith("first", {
+    confirmSequence: 8,
+    amountLeft: "2.50",
+  });
+});

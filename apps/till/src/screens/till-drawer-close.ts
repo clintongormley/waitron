@@ -1,5 +1,4 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
-import { live } from "lit/directives/live.js";
 import { customElement, property, state } from "lit/decorators.js";
 import { compareDecimal, decimal, formatMoney, subtractDecimal } from "@waitron/shared";
 import {
@@ -16,7 +15,6 @@ import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-icon.js";
-import "@waitron/ui/src/components/wt-price-input.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
 import { isBoxUnreachable, type TillApi } from "../api/client.js";
 import type { DrawerCloseRead, FinishedDrawerClose, SavedDrawerCount } from "../api/drawer-api.js";
@@ -404,18 +402,18 @@ export class TillDrawerClose extends LitElement {
   }
 
   #field(error: string, hint: string) {
-    return html`<wt-price-input
-      name="amountLeft"
-      fixed-unit
-      .label=${t("drawer_close.left")}
-      .hint=${hint}
-      .value=${live(this.input)}
-      .locale=${currentLocale()}
-      .error=${error}
-      .required=${true}
-      .disabled=${this.busy}
-      @wt-change=${(event: CustomEvent<{ value: string }>) => this.#changeAmount(event.detail.value)}
-    ></wt-price-input>`;
+    return amountEntry({
+      name: "amountLeft",
+      label: t("drawer_close.left"),
+      hint,
+      value: this.input,
+      error,
+      required: true,
+      compact: true,
+      disabled: this.busy,
+      change: (event) => this.#changeAmount(event.detail.value),
+      enter: () => void this.#save(),
+    });
   }
 
   #countScreen(error: string) {
@@ -484,6 +482,7 @@ export class TillDrawerClose extends LitElement {
       description =
         `${t("drawer_close.you_counted")} ${money(count.counted)}. ${t("drawer_close.expected")} ${money(count.expected)}. ${result}. ${leftHint}`.trim();
     }
+    const left = this.#field(error, description);
     return html`
       <wt-card data-stage-focus tabindex="-1">
         <dl class="figures">
@@ -511,8 +510,9 @@ export class TillDrawerClose extends LitElement {
               <div
                 @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.renderRoot.querySelector('[data-drawer-action="finish"]'))}
               >
-                ${this.#field(error, description)}
+                ${left.field}
                 ${leftHint ? html`<p class="left-hint" aria-hidden="true">${leftHint}</p>` : nothing}
+                ${left.pad}
               </div>
               ${
                 amount !== null && !error
