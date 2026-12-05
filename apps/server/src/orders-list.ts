@@ -58,6 +58,8 @@ export interface OrderListFilter {
   collectable?: boolean;
   /** A further condition on a bill's order id; an invoice with no bill never passes it. */
   orderIn?: (orderId: SQL) => SQL;
+  /** Keeps an empty abandoned bill that was never sent, which the list otherwise leaves out. */
+  includeEmptyBills?: true;
   scope: "all" | { today: { from: string; to: string } & BusinessDayClock };
 }
 export interface OrderRow {
@@ -163,7 +165,7 @@ function rowsSql(filter: OrderListFilter, off: PendingOff): SQL {
   left join sale_voids sv on sv.sale_id = s.id
   left join unpaid_departures ud on ud.working_order_id = wo.id
   left join deferred_closures tc on tc.working_order_id = wo.id
-  where ${LISTED_BILL}${billScope(filter)}
+  where ${filter.includeEmptyBills === true ? sql`1` : LISTED_BILL}${billScope(filter)}
   union all
   select 'sale', s.id, s.issued_at, null, null, null, null, null, s.id, sr.code, s.invoice_number,
          s.counterparty_tax_id,

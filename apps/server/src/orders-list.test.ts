@@ -271,6 +271,33 @@ describe("each status, from the product's own write paths", () => {
     expect(answer).toMatchObject({ status: 404, json: { code: "working_order.not_found" } });
   });
 
+  it("includeEmptyBills keeps an empty ended bill that orderIn names", async () => {
+    const empty = await seatedWith(venue);
+    const finished = await send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/parties/${empty.partyId}/finish`,
+      { expectedPartyRevision: empty.revision },
+    );
+    expect(finished.status).toBe(200);
+    const filter: OrderListFilter = {
+      status: "all",
+      dates: "any",
+      credited: false,
+      scope: "all",
+      limit: 10,
+      orderIn: (id) => sql`${id} = ${empty.tabId}`,
+    };
+    const read = (extra: Partial<OrderListFilter>) =>
+      inTx(venue, (tx) => listOrders(tx, { ...filter, ...extra }));
+
+    expect((await read({})).rows).toEqual([]);
+    expect((await read({ includeEmptyBills: true })).rows).toMatchObject([
+      { id: empty.tabId, status: "cancelled", total: "0.00" },
+    ]);
+  });
+
   it("reads a voided invoice's bill as Voided, ahead of Waiting for payment", async () => {
     const id = await placedIssuedBill(venue, "Small beer");
     await voidInvoice(venue, id);
