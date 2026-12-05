@@ -186,6 +186,13 @@ describe("Find a bill", () => {
     const cashLeft = el.shadowRoot!.querySelector("[data-cash]")!.getBoundingClientRect().left;
     const tapMin = parseFloat(getComputedStyle(el).getPropertyValue("--wt-tap-min"));
     const space3 = parseFloat(getComputedStyle(el).getPropertyValue("--wt-space-3"));
+    const probe = document.createElement("span");
+    probe.style.cssText =
+      "font-size: var(--wt-font-size-md); font-weight: var(--wt-font-weight-bold); color: var(--wt-color-primary-text)";
+    el.shadowRoot!.appendChild(probe);
+    const tokens = getComputedStyle(probe);
+    const [mdSize, boldWeight, primaryText] = [tokens.fontSize, tokens.fontWeight, tokens.color];
+    probe.remove();
     expect(tapMin).toBeGreaterThanOrEqual(44);
     for (const [selector, icon, hint] of [
       ["[data-full-invoice-instead]", "menu-bill", t("full_invoice.make_hint")],
@@ -204,6 +211,10 @@ describe("Find a bill", () => {
       expect(button.hasAttribute("aria-pressed"), selector).toBe(false);
       expect(row.shadowRoot!.querySelector('[part="hint"]')?.textContent, selector).toBe(hint);
       expect(getComputedStyle(button).borderTopWidth, selector).not.toBe("0px");
+      const label = row.shadowRoot!.querySelector<HTMLElement>('[part="label"]')!;
+      expect(getComputedStyle(label).fontSize, selector).toBe(mdSize);
+      expect(getComputedStyle(label).fontWeight, selector).toBe(boldWeight);
+      expect(getComputedStyle(row.querySelector("wt-icon")!).color, selector).toBe(primaryText);
       const box = button.getBoundingClientRect();
       expect(Math.abs(box.left - cashLeft), selector).toBeLessThan(1);
       expect(box.height, selector).toBeGreaterThanOrEqual(tapMin + space3);

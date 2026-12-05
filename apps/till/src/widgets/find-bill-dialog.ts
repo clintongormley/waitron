@@ -68,6 +68,21 @@ export class TillFindBillDialog extends LitElement {
         flex-direction: column;
         gap: var(--wt-space-2);
       }
+      /* The label keeps one line where it fits: its hint wraps first, then moves under it. */
+      .actions wt-choice-tile::part(button) {
+        flex-wrap: wrap;
+        row-gap: 0;
+        font-size: var(--wt-font-size-md);
+      }
+      .actions wt-choice-tile::part(label) {
+        white-space: nowrap;
+      }
+      .actions wt-choice-tile::part(hint) {
+        flex: 1000 1 min-content;
+      }
+      .actions wt-icon {
+        color: var(--wt-color-primary-text);
+      }
       .methods {
         display: flex;
         gap: var(--wt-space-2);
