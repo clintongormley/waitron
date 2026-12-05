@@ -566,28 +566,38 @@ describe("the copy when it goes to the standby box, not the owner's bucket", () 
     [
       "backup.stream_settings_unusable",
       "folder_in_use",
-      "holds a copy Waitron cannot use",
-      "contiene una copia que Waitron no puede usar",
+      "The continuous copy did not start because this folder in your backup location holds a copy Waitron cannot use.",
+      "La copia continua no se ha iniciado porque esta carpeta de la ubicación de la copia de seguridad contiene una copia que Waitron no puede usar.",
     ],
-    ["backup.stream_stopped", "litestream_unavailable", "copy program", "programa de copia"],
+    [
+      "backup.stream_stopped",
+      "litestream_unavailable",
+      "Sales continue. The box could not run the copy program.",
+      "Las ventas continúan. El servidor no ha podido ejecutar el programa de copia.",
+    ],
     [
       "backup.stream_stopped",
       "supervisor_failed",
-      "The copy service failed.",
-      "Ha fallado el servicio de copia.",
+      "Sales continue. The copy service failed.",
+      "Las ventas continúan. Ha fallado el servicio de copia.",
     ],
-    ["backup.stream_stopped", "reseal_required", "recovery data", "datos de recuperación"],
+    [
+      "backup.stream_stopped",
+      "reseal_required",
+      "Sales continue. The box could not prepare the recovery data.",
+      "Las ventas continúan. El servidor no ha podido preparar los datos de recuperación.",
+    ],
     [
       "backup.stream_stopped",
       "no_membership",
-      "no record linking it to this venue",
-      "no tiene un registro que lo vincule a este local",
+      "Sales continue. The box has no record linking it to this venue.",
+      "Las ventas continúan. El servidor no tiene un registro que lo vincule a este local.",
     ],
     [
       "backup.stream_stopped",
       "pointer_missing",
-      "find or create the copy marker",
-      "encontrar ni crear el marcador",
+      "Sales continue. The box could not find or create the copy marker.",
+      "Las ventas continúan. El servidor no ha podido encontrar ni crear el marcador de la copia.",
     ],
     [
       "backup.stream_stopped",
@@ -637,8 +647,8 @@ describe("the copy when it goes to the standby box, not the owner's bucket", () 
   it.each([
     [
       "pointer_changed",
-      "Another box may be writing the copy to the standby.",
-      "Puede que otro servidor esté copiando los datos al servidor en espera.",
+      "Another box may be writing the copy to the standby. Restarting this box can start a new copy attempt.",
+      "Puede que otro servidor esté copiando los datos al servidor en espera. Si este servidor se reinicia, puede volver a intentar la copia.",
     ],
     [
       "pointer_newer_term",

@@ -700,8 +700,8 @@ export const ALERT_WORDS: Readonly<
   standby_copy_refusal: {
     words: {
       pointer_changed: {
-        en: "Another box may be writing the copy to the standby.",
-        es: "Puede que otro servidor esté copiando los datos al servidor en espera.",
+        en: "Another box may be writing the copy to the standby. Restarting this box can start a new copy attempt.",
+        es: "Puede que otro servidor esté copiando los datos al servidor en espera. Si este servidor se reinicia, puede volver a intentar la copia.",
       },
       pointer_newer_term: COPY_NEWER_CLAIM,
     },
@@ -710,8 +710,8 @@ export const ALERT_WORDS: Readonly<
   bucket_copy_settings: {
     words: {
       folder_in_use: {
-        en: "This folder in your backup location holds a copy Waitron cannot use.",
-        es: "Esta carpeta de la ubicación de la copia de seguridad contiene una copia que Waitron no puede usar.",
+        en: "The continuous copy did not start because this folder in your backup location holds a copy Waitron cannot use.",
+        es: "La copia continua no se ha iniciado porque esta carpeta de la ubicación de la copia de seguridad contiene una copia que Waitron no puede usar.",
       },
     },
     otherwise: {

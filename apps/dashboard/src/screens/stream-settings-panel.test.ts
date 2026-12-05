@@ -707,10 +707,13 @@ describe("stream-settings-panel: once set up", () => {
   });
 
   it.each([
-    ["en-GB", "This folder in your backup location holds a copy Waitron cannot use."],
+    [
+      "en-GB",
+      "The continuous copy did not start because this folder in your backup location holds a copy Waitron cannot use.",
+    ],
     [
       "es-ES",
-      "Esta carpeta de la ubicación de la copia de seguridad contiene una copia que Waitron no puede usar.",
+      "La copia continua no se ha iniciado porque esta carpeta de la ubicación de la copia de seguridad contiene una copia que Waitron no puede usar.",
     ],
   ])("explains an occupied bucket folder in %s", async (locale, message) => {
     const previous = currentLocale();
