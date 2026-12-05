@@ -126,3 +126,27 @@ it("gives the pill and Skip tap boxes at least 44 px tall", async () => {
   for (const button of [pill, skip])
     expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
 });
+
+it("gives each choice in the open language menu at least the tap height, and ticks only the chosen one", async () => {
+  const { el } = await mountWidget<TillGuestBill>("till-guest-bill", { view });
+  const chip = el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>(
+    'wt-row-actions[data-sheet="guest-language"]',
+  )!;
+  await chip.updateComplete;
+  chip.shadowRoot!.querySelector<HTMLElement>('button[part="trigger"]')!.click();
+  await expect
+    .poll(() => chip.shadowRoot!.querySelector("[popover]")!.matches(":popover-open"))
+    .toBe(true);
+  const tapMin = parseFloat(getComputedStyle(el).getPropertyValue("--wt-tap-min"));
+  expect(tapMin).toBeGreaterThan(0);
+  const options = [...chip.querySelectorAll<HTMLElement>("[data-row-choice]")];
+  expect(options).toHaveLength(2);
+  for (const option of options)
+    expect(option.getBoundingClientRect().height).toBeGreaterThanOrEqual(tapMin);
+  const ticks = options.filter(
+    (option) =>
+      getComputedStyle(option.querySelector("[data-row-check]")!).visibility !== "hidden" &&
+      getComputedStyle(option.querySelector("[data-row-check]")!).display !== "none",
+  );
+  expect(ticks.map((option) => option.dataset.choice)).toEqual(["es-ES"]);
+});

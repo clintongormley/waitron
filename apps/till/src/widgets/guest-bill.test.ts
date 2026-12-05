@@ -293,6 +293,34 @@ describe("till-guest-bill", () => {
     }
   });
 
+  it("draws the language pill with no fill, on the page's ground as frame ah 1 does", async () => {
+    const el = await mount();
+    await chip(el)!.updateComplete;
+    const pill = chip(el)!.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!;
+    expect(getComputedStyle(pill).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+  });
+
+  it("starts each dish's name where the quantity column ends, with the price kept clear of a long name", async () => {
+    await page.viewport(390, 844);
+    try {
+      const long = {
+        ...burger,
+        customerName: "Slow roasted mountain beef burger with blue cheese and caramelised onions",
+      };
+      const el = await mount(view({ lines: [long], discounts: [] }));
+      const [quantity, name, price] = [...root(el).querySelector("[data-guest-row]")!.children];
+      expect(name!.getBoundingClientRect().left).toBe(quantity!.getBoundingClientRect().right);
+      const priceText = document.createRange();
+      priceText.selectNodeContents(price!);
+      const space2 = parseFloat(getComputedStyle(el).getPropertyValue("--wt-space-2"));
+      expect(
+        priceText.getBoundingClientRect().left - name!.getBoundingClientRect().right,
+      ).toBeGreaterThanOrEqual(space2);
+    } finally {
+      await page.viewport(1280, 900);
+    }
+  });
+
   it.each(["[data-guest-skip]", "[data-guest-done]"])(
     "%s hands the bill back once",
     async (selector) => {
