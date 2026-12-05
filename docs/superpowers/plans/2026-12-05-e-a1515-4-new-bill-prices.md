@@ -37,9 +37,11 @@ when a €14 Daily and €2 Water become €14 Hake on its own bill and €6 Sou
   Render discount labels and amounts through `widgets/bill-discount-row.ts`, with read-only
   review rows. Keep source rows for selecting quantities. During a fresh quote show the chosen
   names, then the new prices when that quote matches. Remove `itemsPriceBreakdown` and its
-  strings, the redundant receipt sentences in `widgets/pay-items-invoice-line.ts` and the source
-  menu caption in `widgets/items-paid.ts`. Keep the printed-source warning and the whole-bill
-  route. In `till-app-pay-for-items.test.ts`, check Tarta, a complete menu and a stale quote.
+  strings, `PayLine.setMenu.dishCount` and `total`, the redundant receipt sentences in
+  `widgets/pay-items-invoice-line.ts` and the source menu caption in `widgets/items-paid.ts`.
+  Keep the printed-source warning and the whole-bill route. In `till-app-pay-for-items.test.ts`,
+  check Tarta and a complete menu. When a menu's own discount causes a refusal, check that
+  Paying for shows the selected names without the previous prices.
 - Move's quantity picker shows names and counts. Show Move and the destination Bill in the
   pictures. D23 holds the Move quote. Split table needs its own price read for the table move,
   recorded in the menu backlog. Show Paid's remaining amount when breaking a menu raises the
