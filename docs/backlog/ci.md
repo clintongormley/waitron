@@ -190,8 +190,8 @@ case passed 3 of 3 runs, and the rerun of the failed job passed. The job log is 
 `~/waitron-campaign-c/receipts/a1858-stream-supervisor-flake-20261204/`. A second CI sighting
 makes it a root-cause item.
 
-**Two row-opening cases from #5094 still need investigation.** Both first failed on PR #5034,
-which changed neither screen's product files.
+**Three row-opening cases from #5094 still need investigation.** The first two failed on PR #5034,
+the third on PR #5204; none of those PRs changed the screens' product files.
 
 - Payments readers table, "hands focus back to the clicked row's button when the dialog closes, in
   a browser that does not focus a clicked button" (`apps/dashboard/src/screens/payments-screen.test.ts`):
@@ -210,6 +210,12 @@ which changed neither screen's product files.
   [47418645375](https://github.com/clintongormley/waitron/actions/runs/47418645375),
   `test-dashboard (6)`, job `145346369743`, head `3a4b946bc2`, the same assertion; locally the case
   passed 3 of 3 and its file 95 of 95. Log: `~/waitron-campaign-b/receipts/a1660-3a-units-row-click-20261204/`.
+- Options editor, "opens an option from the rest of its row, including …"
+  (`apps/dashboard/src/widgets/option-list-form.test.ts:820`): run
+  [47452927403](https://github.com/clintongormley/waitron/actions/runs/47452927403) attempt 1,
+  `test-dashboard (2)`, job `145460735021`, head `8434489597`, `expected false to be true` on
+  `editor(el).open` after a key press on the row. Locally it passed 3 of 3 runs; the rerun of the
+  failed job passed. Log: `~/waitron-campaign-c/receipts/a1869-ci-option-list-row-20261205/`.
 
 ## Server shard 2 stalled once on a hosted runner (PR #2664, 2026-11-09)
 
