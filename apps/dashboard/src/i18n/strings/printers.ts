@@ -168,8 +168,6 @@ export const catalanPrinters = {
   "printers.join_loading": "Carregant els números…",
   "printers.join_match_prompt": "Toca el número que es mostra a l’agent d’impressió",
   "printers.join_choice_label": "Número {number}",
-  "printers.join_hint":
-    "A l’ordinador on està connectada la impressora (o des d’aquí, a http://<that computer>:9110), obre la pàgina de configuració de l’agent d’impressió i indica-hi l’adreça d’aquest servidor:",
   "printers.provenance_self": "En aquest servidor",
   "printers.provenance_other_box": "En un altre servidor",
   "printers.no_printers": "Encara no hi ha cap impressora.",
@@ -244,7 +242,7 @@ export const catalanPrinters = {
   "printers.page_printer_use_agent": "Fes servir aquest agent",
   "printers.page_printer_added_here": "Afegida a través del servidor principal",
   "printers.page_printer_other_agent": "Afegida. Imprimeix a través d’un altre agent.",
-  "printers.page_printer_no_agent": "Afegida. L’agent que la feia servir ja no hi és.",
+  "printers.page_printer_no_agent": "Afegida. Ja no té cap agent d’impressió.",
   "printers.page_printer_lent": "L’agent no ha pogut comprovar la impressora d’oficina",
   "printers.page_printer_no_answer": "La impressora d’oficina no ha donat cap resposta útil",
   "printers.page_printer_unsupported_media": "Impressora d’oficina sense paper A4 ni carta",
@@ -457,8 +455,6 @@ export const valencianPrinters = {
   "printers.pairing_hint":
     "Els agents d’impressió nous poden demanar l’alta mentre esta finestra està oberta.",
   "printers.join_dialog_title": "Accepta este agent d’impressió",
-  "printers.join_hint":
-    "En l’ordinador on està connectada la impressora (o des d’ací, en http://<that computer>:9110), obri la pàgina de configuració de l’agent d’impressió i indica-hi l’adreça d’este servidor:",
   "printers.provenance_self": "En este servidor",
   "printers.paper_width": "Amplària del paper",
   "printers.paper_roll_58": "Rotllo de 58 mm",
@@ -494,7 +490,6 @@ export const valencianPrinters = {
   "printers.scan_empty": "Encara no s’ha trobat cap impressora. La busca continua…",
   "printers.page_printer_use_agent": "Usa este agent",
   "printers.page_printer_other_agent": "Afegida. Imprimix a través d’un altre agent.",
-  "printers.page_printer_no_agent": "Afegida. L’agent que la usava ja no està disponible.",
   "printers.page_printer_unsupported_raster":
     "Waitron no pot enviar el format d’imatge d’esta impressora d’oficina",
   "printers.test_page_failed": "No s’ha imprés la pàgina de prova: {reason}",

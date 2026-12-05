@@ -2408,8 +2408,6 @@ export const en = {
   "printers.join_loading": "Loading the numbers…",
   "printers.join_match_prompt": "Tap the number the print agent is showing",
   "printers.join_choice_label": "Number {number}",
-  "printers.join_hint":
-    "On the computer the printer is plugged into (or from here, at http://<that computer>:9110), open the print-agent setup page and enter this box address:",
   "printers.provenance_self": "On this box",
   "printers.provenance_other_box": "On another box",
   "printers.list_title": "Printers",
@@ -7768,8 +7766,6 @@ export const es: Record<StringKey, string> = {
   "printers.join_loading": "Cargando los números…",
   "printers.join_match_prompt": "Pulsa el número que muestra el agente de impresión",
   "printers.join_choice_label": "Número {number}",
-  "printers.join_hint":
-    "En el ordenador al que está conectada la impresora (o desde aquí, en http://<ese ordenador>:9110), abre la página de configuración del agente de impresión e introduce esta dirección del servidor:",
   "printers.provenance_self": "En este servidor",
   "printers.provenance_other_box": "En otro servidor",
   "printers.list_title": "Impresoras",

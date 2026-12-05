@@ -13726,18 +13726,26 @@ describe("office printers in discovery", () => {
     await flush(el);
   });
 
-  it("says no agent is recorded when the printer's agent is gone, and offers Use this agent", async () => {
-    const { el } = await mountWith([office()], {
-      listPagePrinters: vi.fn().mockResolvedValue([{ ...added, agentId: null, agentName: null }]),
-    });
-    expect(text(el, "[data-test='discovered-row-a1:10.0.0.56:9100']")).toContain(
-      t("printers.page_printer_no_agent"),
-    );
-    expect(text(el, "[data-test='discovered-row-a1:10.0.0.56:9100']")).not.toContain(
-      t("printers.page_printer_other_agent"),
-    );
-    expect(q(el, "[data-test='repoint-page-printer-a1:10.0.0.56:9100']")).not.toBeNull();
-  });
+  it.each([
+    ["es-ES", es["printers.page_printer_no_agent"]],
+    ["ca-ES", "Afegida. Ja no té cap agent d’impressió."],
+    ["ca-ES-valencia", "Afegida. Ja no té cap agent d’impressió."],
+  ] as const)(
+    "says no agent is recorded and offers Use this agent in %s",
+    async (locale, wording) => {
+      const previous = currentLocale();
+      setLocale(locale);
+      onTestFinished(() => setLocale(previous));
+      const { el } = await mountWith([office()], {
+        listPagePrinters: vi.fn().mockResolvedValue([{ ...added, agentId: null, agentName: null }]),
+      });
+      expect(text(el, "[data-test='discovered-row-a1:10.0.0.56:9100']")).toContain(wording);
+      expect(text(el, "[data-test='discovered-row-a1:10.0.0.56:9100']")).not.toContain(
+        t("printers.page_printer_other_agent"),
+      );
+      expect(q(el, "[data-test='repoint-page-printer-a1:10.0.0.56:9100']")).not.toBeNull();
+    },
+  );
 
   it("shows a refused move on its row and keeps the row and its action", async () => {
     const registerPagePrinter = vi.fn().mockRejectedValue({ code: "page_printer.not_found" });
