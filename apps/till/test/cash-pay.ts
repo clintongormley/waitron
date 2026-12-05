@@ -81,6 +81,11 @@ export const cashBackButton = (host: LitElement) =>
     ?.shadowRoot!.querySelector("wt-button")
     ?.shadowRoot!.querySelector("button") ?? null;
 
+/** The Cash screen keypad's key grid, the element that holds the keypad's focus. */
+export const cashKeypad = (host: LitElement) =>
+  root(host).querySelector("[data-cash-pay] till-numeric-pad")?.shadowRoot!.querySelector(".pad") ??
+  null;
+
 /** Fires the Cash screen's top bar `wt-back`. */
 export async function backFromCash(host: LitElement): Promise<void> {
   root(host)
