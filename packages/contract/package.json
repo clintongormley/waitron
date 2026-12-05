@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./spanish-nif": "./src/spanish-nif.ts"
   },
   "scripts": {
     "test": "vitest run",
@@ -32,6 +33,10 @@
       ".": {
         "types": "./dist/index.d.ts",
         "import": "./dist/index.js"
+      },
+      "./spanish-nif": {
+        "types": "./dist/spanish-nif.d.ts",
+        "import": "./dist/spanish-nif.js"
       }
     }
   }

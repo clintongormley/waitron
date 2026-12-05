@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { generateKeyPairSync, sign } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import {
   pairingPayload,
   pairingV4Payload,
@@ -17,10 +19,12 @@ import {
   verifyPlannedHandoverConfirmation,
   createLeaseIssuer,
   verifyLease,
+  validateSpanishNif,
   type PairingV4Action,
   type PairingV4Claims,
   type PlannedHandoverConfirmation,
 } from "@waitron/contract";
+import { validateSpanishNif as validateSpanishNifFromEntry } from "@waitron/contract/spanish-nif";
 const keys = generateKeyPairSync("ed25519");
 const publicKey = keys.publicKey.export({ type: "spki", format: "der" }).toString("base64url");
 const origin = "https://cloud.example.test",
@@ -255,4 +259,15 @@ const emergency = {
 assert.deepEqual(
   verifyEmergencyHandover(machineProof(emergency), { ...handoverClaims, spare }, now),
   handoverClaims,
+);
+assert.deepEqual(validateSpanishNif("b 1234567-4"), {
+  valid: true,
+  normalized: "B12345674",
+  kind: "entity",
+});
+assert.deepEqual(validateSpanishNif("B12345678"), { valid: false, reason: "checksum" });
+assert.equal(validateSpanishNifFromEntry, validateSpanishNif);
+assert.doesNotMatch(
+  readFileSync(fileURLToPath(import.meta.resolve("@waitron/contract/spanish-nif")), "utf8"),
+  /^\s*import\b|\bfrom\s+["']/m,
 );

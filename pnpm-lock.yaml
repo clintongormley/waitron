@@ -872,6 +872,9 @@ importers:
 
   packages/country-es:
     dependencies:
+      '@waitron/contract':
+        specifier: workspace:*
+        version: link:../contract
       '@waitron/country':
         specifier: workspace:*
         version: link:../country
