@@ -1404,8 +1404,8 @@ bill, choose **Cash** or **Card** and **Confirm payment** for €0.00 to close i
 ask whether they want their own receipt or invoice for that amount. In **An amount**, use the switch
 before choosing **Pay**. Where Pay asks **Yes** or **No**, answer before taking payment.
 
-With the switch on or **Yes**, a separate receipt prints for that payment; for a full invoice
-instead, choose **Full invoice instead**, fill in the customer's details and how it is sent, and
+With the switch on or **Yes**, the till issues a separate receipt or invoice for that payment; for
+a full invoice instead, choose **Full invoice instead**, fill in the customer's details and how it is sent, and
 choose **Use for this payment**. **Full invoice instead**, **Change** and **Receipt instead** appear
 only on a device whose profile **Takes orders**; on another device, the payment's own document
 follows the bill's choice. On a bill set for a full invoice, the payment's own document starts from

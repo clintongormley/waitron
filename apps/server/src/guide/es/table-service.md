@@ -1502,8 +1502,8 @@ factura, pregúntale si quiere su propio ticket o factura por ese importe. En **
 el interruptor antes de elegir **Cobrar**. Si aparece la pregunta, elige **Sí** o **No** antes de
 cobrar.
 
-Con el interruptor activado o al elegir **Sí**, se imprime un ticket separado para ese pago; para
-darle una factura completa, elige **Factura completa en su lugar**, rellena los datos del cliente y
+Con el interruptor activado o al elegir **Sí**, el punto de venta emite un ticket o una factura por
+separado para ese pago; para darle una factura completa, elige **Factura completa en su lugar**, rellena los datos del cliente y
 cómo se envía, y elige **Usar en este cobro**. **Factura completa en su lugar**, **Cambiar** y
 **Ticket en su lugar** solo aparecen en un dispositivo cuyo perfil **Toma pedidos**; en otro
 dispositivo, el documento propio del pago sigue la elección de la cuenta. En una cuenta con factura
