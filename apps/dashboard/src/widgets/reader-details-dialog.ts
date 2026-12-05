@@ -7,6 +7,7 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import type { EquipmentHolder } from "../api/devices-api.js";
 import type { ReaderStatusView } from "../api/payments-api.js";
 import { formatRecentMinute } from "../date-utils.js";
+import { codeMessage } from "../i18n/codes.js";
 import { holderText } from "../i18n/equipment.js";
 import { fill, t } from "../i18n/t.js";
 import { type ReaderStatusKey, readerStatusLabel, readerStatusTone } from "./reader-status.js";
@@ -20,15 +21,21 @@ function modelName(model: string): string {
   return model === "solo" ? "SumUp Solo" : model;
 }
 
-function reason(key: ReaderStatusKey, provider: string): string | undefined {
-  if (key === "unknown" || key === "offline")
-    return fill("payments.reader_unreachable", { provider });
-  if (key === "timed_out") return t("payments.reader_box_silent");
-  return undefined;
+function reason(
+  key: ReaderStatusKey,
+  provider: string,
+  failure: string | null,
+): string | undefined {
+  if (key === "timed_out") return t("payments.readers_no_answer");
+  if (key !== "unknown" && key !== "offline") return undefined;
+  return failure === null
+    ? fill("payments.reader_unreachable", { provider })
+    : codeMessage(failure);
 }
 
 /** One card reader's status and facts. Close dispatches `reader-details-close` and Check again
- * `reader-details-check`; the screen reads the status and clears `open`. */
+ * `reader-details-check`; the screen reads the status, sets `checking` while that read runs, and
+ * clears `open`. */
 @customElement("dashboard-reader-details-dialog")
 export class ReaderDetailsDialog extends LitElement {
   static override styles = [
@@ -73,6 +80,9 @@ export class ReaderDetailsDialog extends LitElement {
   /** The provider's display name. */
   @property() provider = "";
   @property() statusKey: ReaderStatusKey = "loading";
+  /** The error code of a status read that failed, or null when the provider answered. */
+  @property({ attribute: false }) failure: string | null = null;
+  @property({ type: Boolean }) checking = false;
   /** The provider's last answer, or null when there is none to show. */
   @property({ attribute: false }) status: ReaderStatusView | null = null;
   @property({ attribute: false }) holder: EquipmentHolder | null = null;
@@ -111,7 +121,8 @@ export class ReaderDetailsDialog extends LitElement {
   }
 
   override render() {
-    const why = reason(this.statusKey, this.provider);
+    const key = this.checking ? "loading" : this.statusKey;
+    const why = reason(key, this.provider, this.failure);
     return html`<wt-dialog
       .open=${this.open}
       .opener=${this.opener}
@@ -123,9 +134,7 @@ export class ReaderDetailsDialog extends LitElement {
     >
       <div class="body" data-test="reader-details-body">
         <p class="status" data-test="reader-details-status" aria-live="polite">
-          ${statusDot(readerStatusTone(this.statusKey))}<span
-            >${readerStatusLabel(this.statusKey)}</span
-          >
+          ${statusDot(readerStatusTone(key))}<span>${readerStatusLabel(key)}</span>
         </p>
         ${why === undefined ? nothing : html`<p data-test="reader-details-reason">${why}</p>`}
         <dl>${this.#facts()}</dl>
@@ -141,7 +150,7 @@ export class ReaderDetailsDialog extends LitElement {
         <wt-button
           variant="primary"
           data-test="reader-details-check"
-          ?disabled=${this.statusKey === "loading"}
+          ?disabled=${this.checking}
           @click=${() => this.#send("check")}
           >${t("payments.check_again")}</wt-button
         >

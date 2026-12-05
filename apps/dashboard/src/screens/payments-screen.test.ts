@@ -1290,18 +1290,46 @@ describe("payments-screen remaining edges", () => {
     expect(api.saveReader).not.toHaveBeenCalled();
   });
 
-  it("says Waitron couldn't reach the reader through its provider when its status could not be read", async () => {
+  it("says what failed when the reader's status could not be read", async () => {
+    const { el } = await mount(
+      stubApi({ readerStatus: vi.fn().mockRejectedValue({ code: "connection.failed" }) }),
+    );
+    qCell(el, "[data-test=details-r-1]")!.click();
+    await el.updateComplete;
+
+    expect(detailsText(el, "reader-details-status")).toBe("Unknown");
+    expect(detailsText(el, "reader-details-reason")).toBe(codeMessage("connection.failed"));
+    expect(detailsDialog(el)!.shadowRoot!.querySelectorAll("dt")).toHaveLength(1);
+  });
+
+  it("says only that the request was unsuccessful when a failed status read has no code", async () => {
     const { el } = await mount(
       stubApi({ readerStatus: vi.fn().mockRejectedValue(new Error("offline API")) }),
     );
     qCell(el, "[data-test=details-r-1]")!.click();
     await el.updateComplete;
 
-    expect(detailsText(el, "reader-details-status")).toBe("Unknown");
+    expect(detailsText(el, "reader-details-reason")).toBe(
+      "Request unsuccessful, please try again.",
+    );
+  });
+
+  it.each([
+    ["unreachable", { online: false, unreachable: true }, "Unknown"],
+    ["offline", { online: false }, "Offline"],
+  ])("says Waitron couldn't reach a reader its provider reports %s", async (_, answer, word) => {
+    const { el } = await mount(
+      stubApi({
+        readerStatus: vi.fn().mockResolvedValue({ printsOwnSlipAutomatically: false, ...answer }),
+      }),
+    );
+    qCell(el, "[data-test=details-r-1]")!.click();
+    await el.updateComplete;
+
+    expect(detailsText(el, "reader-details-status")).toBe(word);
     expect(detailsText(el, "reader-details-reason")).toBe(
       "Waitron couldn't reach this reader through Acme Pay.",
     );
-    expect(detailsDialog(el)!.shadowRoot!.querySelectorAll("dt")).toHaveLength(1);
   });
 
   it("shows a reader status timeout in its row and details", async () => {
@@ -1405,6 +1433,154 @@ describe("payments-screen remaining edges", () => {
         t("payments.reader_status_offline"),
       ),
     );
+  });
+
+  describe("Check again beside other status reads", () => {
+    // A reply left unanswered would keep its status-read place, which every later test shares.
+    let unanswered: (() => void)[] = [];
+    afterEach(() => {
+      for (const answer of unanswered) answer();
+      unanswered = [];
+    });
+    const held = () => {
+      let answer!: (view: ReaderStatusView) => void;
+      const reply = new Promise<ReaderStatusView>((resolve) => {
+        answer = resolve;
+      });
+      unanswered.push(() => answer(OFFLINE));
+      return { reply, answer };
+    };
+    const ONLINE = { printsOwnSlipAutomatically: false, online: true } as ReaderStatusView;
+    const OFFLINE = { printsOwnSlipAutomatically: false, online: false } as ReaderStatusView;
+    const checkDisabled = (el: PaymentsScreen) =>
+      detailsPart(el, "reader-details-check")!.hasAttribute("disabled");
+
+    it("waits for one of the two status-read places before asking the provider", async () => {
+      const readers: ReaderRow[] = [READERS[0]!, { ...READERS[0]!, id: "r-2", name: "Terrace" }];
+      const first = held();
+      const second = held();
+      const readerStatus = vi
+        .fn()
+        .mockReturnValueOnce(first.reply)
+        .mockReturnValueOnce(second.reply)
+        .mockResolvedValue(ONLINE);
+      const { el } = await mount(
+        stubApi({ listReaders: vi.fn().mockResolvedValue(readers), readerStatus }),
+      );
+      await waitForReaderStatusCalls(readerStatus, 2);
+      qCell(el, "[data-test=details-r-1]")!.click();
+      await flush(el);
+
+      detailsPart(el, "reader-details-check")!.click();
+      await flush(el);
+      expect(readerStatus).toHaveBeenCalledTimes(2);
+      expect(detailsText(el, "reader-details-status")).toBe(t("payments.reader_status_loading"));
+
+      second.answer(OFFLINE);
+      await waitForReaderStatusCalls(readerStatus, 3);
+      expect(readerStatus).toHaveBeenLastCalledWith("r-1");
+      await vi.waitFor(() =>
+        expect(detailsText(el, "reader-details-status")).toBe(t("payments.reader_status_online")),
+      );
+      first.answer(OFFLINE);
+      await flush(el);
+      expect(detailsText(el, "reader-details-status")).toBe(t("payments.reader_status_online"));
+    });
+
+    it.each(["older first", "older last"] as const)(
+      "never lets an older reply replace Check again's answer (%s)",
+      async (order) => {
+        const background = held();
+        const manual = held();
+        const readerStatus = vi
+          .fn()
+          .mockReturnValueOnce(background.reply)
+          .mockReturnValueOnce(manual.reply);
+        const { el } = await mount(stubApi({ readerStatus }));
+        await waitForReaderStatusCalls(readerStatus, 1);
+        qCell(el, "[data-test=details-r-1]")!.click();
+        await flush(el);
+
+        detailsPart(el, "reader-details-check")!.click();
+        await waitForReaderStatusCalls(readerStatus, 2);
+        await flush(el);
+        expect(checkDisabled(el)).toBe(true);
+
+        if (order === "older first") {
+          background.answer(OFFLINE);
+          await flush(el);
+          expect(detailsText(el, "reader-details-status")).toBe(
+            t("payments.reader_status_loading"),
+          );
+          expect(qCell(el, "[data-test=reader-status-r-1]")?.textContent).toBe(
+            t("payments.reader_status_loading"),
+          );
+          expect(checkDisabled(el)).toBe(true);
+          manual.answer(ONLINE);
+        } else {
+          manual.answer(ONLINE);
+          await flush(el);
+          background.answer(OFFLINE);
+        }
+        await flush(el);
+        await flush(el);
+        expect(detailsText(el, "reader-details-status")).toBe(t("payments.reader_status_online"));
+        expect(qCell(el, "[data-test=reader-status-r-1]")?.textContent).toBe(
+          t("payments.reader_status_online"),
+        );
+        expect(checkDisabled(el)).toBe(false);
+      },
+    );
+
+    it("shows a check still running when the dialog is opened again", async () => {
+      const manual = held();
+      const readerStatus = vi.fn().mockResolvedValueOnce(OFFLINE).mockReturnValueOnce(manual.reply);
+      const { el } = await mount(stubApi({ readerStatus }));
+      await waitForReaderStatusCalls(readerStatus, 1);
+      qCell(el, "[data-test=details-r-1]")!.click();
+      await flush(el);
+      detailsPart(el, "reader-details-check")!.click();
+      await flush(el);
+      detailsPart(el, "reader-details-close")!.click();
+      await vi.waitFor(() => expect(detailsDialog(el)).toBeNull());
+
+      qCell(el, "[data-test=details-r-1]")!.click();
+      await flush(el);
+      expect(detailsText(el, "reader-details-status")).toBe(t("payments.reader_status_loading"));
+      expect(checkDisabled(el)).toBe(true);
+
+      manual.answer(ONLINE);
+      await vi.waitFor(() =>
+        expect(detailsText(el, "reader-details-status")).toBe(t("payments.reader_status_online")),
+      );
+      expect(checkDisabled(el)).toBe(false);
+      expect(readerStatus).toHaveBeenCalledTimes(2);
+    });
+
+    it("shows a switched-off reader's check as running until it answers", async () => {
+      const manual = held();
+      const readerStatus = vi.fn().mockReturnValueOnce(manual.reply);
+      const { el } = await mount(
+        stubApi({
+          listReaders: vi.fn().mockResolvedValue([{ ...READERS[0]!, active: false }]),
+          readerStatus,
+        }),
+      );
+      qCell(el, "[data-test=details-r-1]")!.click();
+      await flush(el);
+      expect(detailsText(el, "reader-details-status")).toBe(t("payments.reader_unavailable"));
+
+      detailsPart(el, "reader-details-check")!.click();
+      await flush(el);
+      expect(detailsText(el, "reader-details-status")).toBe(t("payments.reader_status_loading"));
+      expect(detailsPart(el, "reader-details-status")!.querySelector("wt-spinner")).not.toBeNull();
+      expect(checkDisabled(el)).toBe(true);
+
+      manual.answer(ONLINE);
+      await vi.waitFor(() => expect(checkDisabled(el)).toBe(false));
+      expect(detailsText(el, "reader-details-status")).toBe(t("payments.reader_unavailable"));
+      expect(readerStatus).toHaveBeenCalledTimes(1);
+    });
   });
 
   it("ignores a superseded discovery list's late failure", async () => {

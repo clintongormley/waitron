@@ -359,10 +359,10 @@ export class PaymentsScreen extends LitElement {
   @state() private labelReader: ReaderRow | null = null;
   #labelOpener: HTMLElement | null = null;
   #labelWindow: EquipmentLabelWindow = "qr";
-  @state() private statuses = new Map<
-    string,
-    ReaderStatusView | "error" | "connection.timed_out"
-  >();
+  /** A reader's provider answer, or the error code of its failed read. */
+  @state() private statuses = new Map<string, ReaderStatusView | string>();
+  /** Each reader's latest status read; an earlier one's answer is dropped. */
+  #statusRequests = new Map<string, object>();
   @state() private choosingProvider = false;
   @state() private addingId: string | null = null;
   @state() private discoveringId: string | null = null;
@@ -374,7 +374,7 @@ export class PaymentsScreen extends LitElement {
   @state() private editor: { reader: ReaderRow } | null = null;
   @state() private detailsReader: ReaderRow | null = null;
   #detailsOpener?: HTMLElement;
-  #detailsCheck?: object;
+  @state() private checkingReaders = new Set<string>();
   @state() private editName = "";
   @state() private editOwnSlip = false;
   @state() private editAttempted = false;
@@ -738,7 +738,7 @@ export class PaymentsScreen extends LitElement {
     this.#discoveryVersion++;
     this.editor = null;
     this.detailsReader = null;
-    this.#detailsOpener = this.#detailsCheck = undefined;
+    this.#detailsOpener = undefined;
     this.discoveringId = this.addingId = null;
     this.#pairedReaders = [];
     this.profileAssignment = null;
@@ -830,26 +830,35 @@ export class PaymentsScreen extends LitElement {
     await Promise.all(
       readers
         .filter((r) => r.active)
-        .map(async (reader) => {
-          const releaseStatusSlot = await takeStatusSlot();
-          try {
-            if (version !== this.#statusVersion) return;
-            const status = await client.readerStatus(reader.id);
-            if (version === this.#statusVersion)
-              this.statuses = new Map(this.statuses).set(reader.id, status);
-          } catch (error) {
-            if (version === this.#statusVersion)
-              this.statuses = new Map(this.statuses).set(
-                reader.id,
-                codeOf(error) === "connection.timed_out" ? "connection.timed_out" : "error",
-              );
-          } finally {
-            releaseStatusSlot();
-          }
-        }),
+        .map((reader) =>
+          this.#readStatus(client, reader.id, () => version === this.#statusVersion),
+        ),
     );
     this.#statusCompletedAt = Date.now();
     this.#statusPasses--;
+  }
+
+  async #readStatus(
+    client: Pick<DashboardApi, "readerStatus">,
+    readerId: string,
+    current: () => boolean,
+  ): Promise<void> {
+    const request = {};
+    this.#statusRequests.set(readerId, request);
+    const latest = () => current() && this.#statusRequests.get(readerId) === request;
+    const releaseStatusSlot = await takeStatusSlot();
+    try {
+      if (!latest()) return;
+      let status: ReaderStatusView | string;
+      try {
+        status = await client.readerStatus(readerId);
+      } catch (error) {
+        status = codeOf(error);
+      }
+      if (latest()) this.statuses = new Map(this.statuses).set(readerId, status);
+    } finally {
+      releaseStatusSlot();
+    }
   }
 
   async #onAddReader(providerId: string): Promise<void> {
@@ -1039,13 +1048,12 @@ export class PaymentsScreen extends LitElement {
 
   #openDetails(reader: ReaderRow, opener?: HTMLElement): void {
     this.#detailsOpener = opener;
-    this.#detailsCheck = undefined;
     this.detailsReader = reader;
   }
 
   async #closeDetails(): Promise<void> {
     const opener = this.#detailsOpener;
-    this.#detailsOpener = this.#detailsCheck = undefined;
+    this.#detailsOpener = undefined;
     this.detailsReader = null;
     await this.updateComplete;
     if (this.isConnected && this.detailsReader === null)
@@ -1053,22 +1061,18 @@ export class PaymentsScreen extends LitElement {
   }
 
   async #checkDetails(reader: ReaderRow): Promise<void> {
-    if (this.#detailsCheck !== undefined) return;
-    const check = {};
-    this.#detailsCheck = check;
+    if (this.checkingReaders.has(reader.id)) return;
+    this.checkingReaders = new Set(this.checkingReaders).add(reader.id);
     const statuses = new Map(this.statuses);
     statuses.delete(reader.id);
     this.statuses = statuses;
-    let status: ReaderStatusView | "connection.timed_out" | "error";
     try {
-      status = await this.api.readerStatus(reader.id);
-    } catch (error) {
-      status = codeOf(error) === "connection.timed_out" ? "connection.timed_out" : "error";
+      await this.#readStatus(this.api, reader.id, () => this.isConnected);
+    } finally {
+      const checking = new Set(this.checkingReaders);
+      checking.delete(reader.id);
+      this.checkingReaders = checking;
     }
-    if (this.#detailsCheck === check) this.#detailsCheck = undefined;
-    // A whole-list read that answered meanwhile is as fresh, and the screen may have closed.
-    if (!this.isConnected || this.statuses.has(reader.id)) return;
-    this.statuses = new Map(this.statuses).set(reader.id, status);
   }
 
   #renderDetails(): TemplateResult | typeof nothing {
@@ -1083,6 +1087,8 @@ export class PaymentsScreen extends LitElement {
       .provider=${this.#providerName(reader.provider)}
       .statusKey=${this.#statusKey(reader)}
       .status=${typeof status === "object" ? status : null}
+      .failure=${typeof status === "string" ? status : null}
+      .checking=${this.checkingReaders.has(reader.id)}
       .holder=${this.holders.get(reader.id)?.holder ?? null}
       @reader-details-close=${() => {
         if (this.detailsReader === reader) void this.#closeDetails();
@@ -2205,7 +2211,7 @@ export class PaymentsScreen extends LitElement {
     const status = this.statuses.get(reader.id);
     if (status === undefined) return "loading";
     if (status === "connection.timed_out") return "timed_out";
-    if (status === "error" || status.unreachable) return "unknown";
+    if (typeof status === "string" || status.unreachable) return "unknown";
     if (status.pairingStatus === "processing") return "processing";
     return status.online ? "online" : "offline";
   }
@@ -2265,10 +2271,7 @@ export class PaymentsScreen extends LitElement {
         label: t("payments.reader_col_battery"),
         cell: (reader) => {
           const status = this.statuses.get(reader.id);
-          const battery =
-            status && status !== "error" && status !== "connection.timed_out"
-              ? status.batteryPercent
-              : undefined;
+          const battery = typeof status === "object" ? status.batteryPercent : undefined;
           return html`<span data-test=${`reader-battery-${reader.id}`}
             >${battery === undefined ? "" : `${battery}%`}</span
           >`;

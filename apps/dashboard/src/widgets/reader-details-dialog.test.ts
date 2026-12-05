@@ -130,6 +130,19 @@ describe("the card reader Details dialog", () => {
     },
   );
 
+  it.each(["connection.failed", "reader.not_found"])(
+    "says what failed when the status read failed with %s",
+    async (failure) => {
+      const el = await mount({ statusKey: "unknown", status: null, failure });
+      expect(text(q(el, "reader-details-reason"))).toBe(codeMessage(failure));
+    },
+  );
+
+  it("says only that the request was unsuccessful for a failed read with no known cause", async () => {
+    const el = await mount({ statusKey: "unknown", status: null, failure: "server.internal" });
+    expect(text(q(el, "reader-details-reason"))).toBe("Request unsuccessful, please try again.");
+  });
+
   it("says the box didn't answer when the status read timed out", async () => {
     const el = await mount({ statusKey: "timed_out", status: null });
     expect(text(q(el, "reader-details-reason"))).toBe("The box didn't answer.");
@@ -196,10 +209,23 @@ describe("the card reader Details dialog", () => {
     expect(text(button)).toBe(t("payments.check_again"));
     button.click();
     expect(heard).toHaveBeenCalledTimes(1);
-    el.statusKey = "loading";
+    el.checking = true;
     await el.updateComplete;
     expect(button.hasAttribute("disabled")).toBe(true);
+    el.checking = false;
+    await el.updateComplete;
+    expect(button.hasAttribute("disabled")).toBe(false);
   });
+
+  it.each(["unavailable", "unpaired", "online", "unknown"] as const)(
+    "shows a running check as Checking beside the spinner for a reader that is %s",
+    async (statusKey) => {
+      const el = await mount({ statusKey, failure: "connection.failed", checking: true });
+      expect(text(q(el, "reader-details-status"))).toBe(t("payments.reader_status_loading"));
+      expect(dotOf(el).localName).toBe("wt-spinner");
+      expect(q(el, "reader-details-reason")).toBeNull();
+    },
+  );
 
   it("asks to close from Close", async () => {
     const el = await mount();
