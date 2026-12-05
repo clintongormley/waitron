@@ -13,7 +13,9 @@ import { CUSTOMER_TAX_ID, chooseFullInvoice } from "./testing/full-invoice-give-
 import { provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
 import * as fixture from "./testing/split-after-print-fixture.js";
 import { offerProducts } from "./testing/zone-offers.js";
+import { printedLines } from "./testing/decode-ticket.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
+import { formatReceipt } from "./receipt-ticket.js";
 import "./errors.js";
 
 let venue: OrderVenue;
@@ -96,7 +98,7 @@ it("Reopen bill on a ticket prints its corrective as one restaurant-service line
   expect(page.join("\n")).not.toMatch(DISHES);
 });
 
-it("Cancel with nothing served on a full invoice whose payment was given back prints its R1 as -1 restaurant service at its base, with its rate, under the customer", async () => {
+it("Cancel with nothing served on a full invoice whose payment was given back prints its R1 as -1 restaurant service at its base, with its rate, under the customer, its words whole on 58 mm", async () => {
   const party = await seatedWith(venue, "Seafood rice", "Steak");
   await chooseFullInvoice(venue, party.tabId);
   // A payment given back in full makes Cancel file a corrective rather than a cancellation.
@@ -146,6 +148,24 @@ it("Cancel with nothing served on a full invoice whose payment was given back pr
   ]);
   expect(lines).toContain("Fully corrects invoice");
   expect(lines.join("\n")).not.toMatch(DISHES);
+
+  // «restauración» is wider than 58 mm's item column, so the row prints its figures below it.
+  const narrow = printedLines(
+    formatReceipt({
+      result: receipt,
+      issuer: receipt.issuer ?? { venueName: "Venue", nif: "B12345678" },
+      receipt: {},
+      invoiceLocale: receipt.locale,
+      printer: { paperWidth: "58mm", resolution: "180dpi" },
+    }),
+  );
+  const narrowItem = narrow.indexOf(` -1 ${spanish.restaurantService}`);
+  expect(narrowItem, JSON.stringify(narrow)).not.toBe(-1);
+  expect(narrow.slice(narrowItem, narrowItem + 3)).toEqual([
+    ` -1 ${spanish.restaurantService}`,
+    "                 54,55  -54,55",
+    `    ${spanish.pricesExcludeVat}`,
+  ]);
 
   const page = await a4(correctiveId);
   const row = page.findIndex((text) => text.startsWith(spanish.restaurantService));

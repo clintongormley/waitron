@@ -6,6 +6,8 @@ export interface ReceiptTableRow {
   rate?: string;
   /** Spaces before the item text. */
   itemIndent?: number;
+  /** On paper too narrow for a word of the item beside the figures, the figures go on the next line. */
+  wholeWords?: boolean;
 }
 
 export interface ReceiptTable {
