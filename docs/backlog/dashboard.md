@@ -12,9 +12,6 @@ their full text.
   (right credentials, a role without the permission) and the adjustment approver's
   `adjustment.approval_required` for a right PIN whose role is too low; a signed-in person's
   re-check of their OWN password or code (`profile.ts`) still names the field. Still open:
-  - The PIN back-off
-    (`packages/identity/src/pin-throttle.ts`) still refuses every new person for 60 seconds while
-    one of its slots is full, fed by paired tills and signed-in routes rather than strangers.
   - Password-reset timing (A147, #942; A159, #986): the reset route answers before it looks the
     address up (`apps/server/src/management-account-routes.ts`), then queues mail. A known address queues one
     mail; an unknown one queues a mail for a person nobody has and deletes it
