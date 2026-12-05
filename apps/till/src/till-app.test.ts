@@ -29,6 +29,7 @@ import {
   backFromCash,
   chooseCash,
   collectFindBillCashExact,
+  cashFoot,
   cashScreen,
   pressCollect,
   pressCashFoot,
@@ -15006,6 +15007,56 @@ describe("till-app", () => {
       await flush(el);
       expect(vi.mocked(currentApi.collectOrder).mock.calls).toStrictEqual([
         ["wo-debt", { method: "cash", amount: sent }, undefined, null, null],
+      ]);
+    });
+
+    it("Find a bill's Cash stays up while its payment is sent, and a lost answer's retry stays on the sent cash", async () => {
+      const replies: { reject: (error: unknown) => void }[] = [];
+      const { el } = await mountApp({
+        getFindBill: vi.fn().mockResolvedValue(
+          billRow({
+            workingOrderId: "wo-debt",
+            invoiceNumber: "A/12",
+            collectionStatus: "waiting_for_payment",
+            stillOwed: "80.52",
+          }),
+        ),
+        collectOrder: vi.fn(
+          () => new Promise<TillSaleResult>((_resolve, reject) => replies.push({ reject })),
+        ),
+      });
+      await toCounter(el);
+      await openFindBillFromMore(el);
+      await el.updateComplete;
+      const dialog = await selectDebt(el);
+      await pressCollect(dialog);
+      await chooseCash(dialog, "90");
+      await pressCashFoot(dialog);
+      await flush(el);
+      expect(replies).toHaveLength(1);
+      expect(dialog.busy).toBe(true);
+      expect(dialog.unconfirmed).toBe(true);
+      expect(cashScreen(dialog), "Cash screen while the payment reply is pending").not.toBeNull();
+      expect(cashFoot(dialog).loading).toBe(true);
+
+      replies[0]!.reject(new TypeError("Failed to fetch"));
+      await flush(el);
+      expect(dialog.busy).toBe(false);
+      expect(dialog.unconfirmed).toBe(true);
+      expect(cashScreen(dialog)).toBeNull();
+      expect(dialog.shadowRoot!.querySelector("[data-pay-tendered] dd")!.textContent).toBe(
+        formatMoney("90.00", currentLocale()),
+      );
+
+      await pressCollect(dialog);
+      await flush(el);
+      expect(replies).toHaveLength(2);
+      expect(dialog.busy).toBe(true);
+      expect(cashScreen(dialog), "Cash screen while the retry is pending").toBeNull();
+      expect(dialog.shadowRoot!.querySelector("[data-pay-tendered]")).not.toBeNull();
+      expect(vi.mocked(currentApi.collectOrder).mock.calls.map((call) => call[1])).toStrictEqual([
+        { method: "cash", amount: "90.00" },
+        { method: "cash", amount: "90.00" },
       ]);
     });
 

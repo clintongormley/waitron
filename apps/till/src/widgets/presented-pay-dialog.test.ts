@@ -1307,6 +1307,28 @@ describe("till-presented-pay-dialog: the Cash screen", () => {
     expect(cashScreen(el)).not.toBeNull();
   });
 
+  it("stays up while its payment is sent; with no answer it gives way to the locked sheet", async () => {
+    const el = await mount({ amount: "62.40" });
+    await pick(el, "cash");
+    await pressCashKeys(el, ["7", "0"]);
+    await pressCashFoot(el);
+    const sent = { tender: { method: "cash" as const, amount: "70" }, outstanding: "62.40" };
+    Object.assign(el, { busy: true, confirmation: sent });
+    await el.updateComplete;
+    expect(cashScreen(el)).not.toBeNull();
+    expect(cashFoot(el).loading).toBe(true);
+
+    el.busy = false;
+    await el.updateComplete;
+    expect(cashScreen(el)).toBeNull();
+    expect(root(el).querySelector("[data-presented-pay-resend]")).not.toBeNull();
+
+    el.busy = true;
+    await el.updateComplete;
+    expect(cashScreen(el)).toBeNull();
+    expect(root(el).querySelector("[data-presented-pay-resend]")).not.toBeNull();
+  });
+
   it("a tap on the word Cash opens the Cash screen", async () => {
     const el = await mount();
     await userEvent.click(radio(el, "cash").nextElementSibling!);

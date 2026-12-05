@@ -95,7 +95,14 @@ import {
   paidScreen,
   paidAlerts,
 } from "../test/bill-pay-app.js";
-import { collectFindBillCashExact, takeCash } from "../test/cash-pay.js";
+import {
+  cashFoot,
+  cashScreen,
+  chooseCash,
+  collectFindBillCashExact,
+  pressCashFoot,
+  takeCash,
+} from "../test/cash-pay.js";
 import {
   openPartyMenu,
   openTableMenu,
@@ -1859,6 +1866,27 @@ describe("a presented bill on a handheld", () => {
       ["wo-4", { method: "cash", amount: "140.00" }, undefined, editOfBill, null],
     ]);
     expect(presented(el)).toBeNull();
+  });
+
+  it("the Cash screen stays up while its payment is sent", async () => {
+    const { el } = await openPresented({
+      collectOrder: vi.fn(() => new Promise<TillSaleResult>(() => {})),
+    });
+    await userEvent.click(inPresented(el, 'input[name="method"][value="cash"]')!);
+    await presented(el)!.updateComplete;
+    await chooseCash(presented(el)!, "140");
+    await pressCashFoot(presented(el)!);
+    await flush(el);
+    // Anything else the till draws while it waits hands the sheet the payment it is sending.
+    el.requestUpdate();
+    await flush(el);
+
+    expect(vi.mocked(api.collectOrder)).toHaveBeenCalledOnce();
+    const sheet = presented(el)!;
+    expect(sheet.busy).toBe(true);
+    expect(sheet.confirmation).not.toBeUndefined();
+    expect(cashScreen(sheet), "Cash screen while the payment reply is pending").not.toBeNull();
+    expect(cashFoot(sheet).loading).toBe(true);
   });
 
   it("a till, not a phone, opens the same Cash screen at the bill's amount", async () => {

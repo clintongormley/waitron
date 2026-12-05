@@ -566,6 +566,12 @@ export class CashPayHost {
     this.#draft?.commit("");
   }
 
+  /** Cash stays up while its payment is sent. A send that ends with no answer leaves it, for the
+   * host's view of the payment as sent, and a retry from there stays on that view. */
+  afterSend(busy: boolean, unanswered: boolean): void {
+    if (this.#shown && !busy && unanswered) this.close();
+  }
+
   render(screen: CashHostScreen): TemplateResult {
     const { edited, ...shown } = screen;
     const read = (value: string, typed: boolean) => {
