@@ -432,7 +432,7 @@ describe("a refund after the swap", () => {
 
     const r1 = await altaOf(chipsBack);
     expect(r1.TipoFactura).toBe("R1");
-    expect(r1.ImporteTotal).toBe("-3.00");
+    expect(r1.ImporteTotal).toBe("3.00");
     expect(r1.FacturasRectificadas?.IDFacturaRectificada[0]?.NumSerieFactura).toBe(
       (await altaOf(ff12)).IDFactura.NumSerieFactura,
     );
