@@ -475,6 +475,12 @@ appear in progress. This limits the effect of lost runners whose jobs still appe
 When live capacity is unavailable, the workflow uses only the snapshot's occupied count and slot
 total to decide whether the pool is full.
 The check reports waiting runs with recent pickups separately from the runs named in the alarm.
+When the pool is not shown full, a waiting run also stays out of the alarm, as waiting its
+turn, when a capacity observation less than five minutes old shows free slots, at least that many
+server jobs got a runner in the five minutes before the scan, and none of those jobs was created
+after the run's oldest waiting job; a job with no readable creation time counts as newer. So a job
+skipped while newer jobs got runners, a queue where nothing started, or a server filling fewer
+slots than are free still raises `SERVER STUCK`.
 When `check` finds a waiting job old enough to raise the alarm, it reads the current capacity
 variable with the same dedicated read credential as planner recovery. It falls back to the
 workflow snapshot if that read is unavailable. On an alarm, the job log and step summary include the

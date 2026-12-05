@@ -221,7 +221,9 @@ export async function serverHealth(options, unavailable, staleQueuedCount, plann
   }
   const waitingRuns = [],
     deferredPlanners = [],
-    waitingWithRecentPickup = new Set();
+    waitingWithRecentPickup = new Set(),
+    recentPickups = [],
+    oldestWaiting = new Map();
   let running = 0,
     queued = 0,
     hosted = 0,
@@ -291,6 +293,12 @@ export async function serverHealth(options, unavailable, staleQueuedCount, plann
       );
     }
     running += jobs.filter(assigned).length;
+    recentPickups.push(
+      ...jobs.filter((job) => {
+        const age = now - Date.parse(job.started_at);
+        return job.runner_id > 0 && age >= 0 && age <= 300_000;
+      }),
+    );
     for (const job of jobs) {
       const start = busyRunnerStart(job);
       if (start < firstScanSecond) {
@@ -323,6 +331,10 @@ export async function serverHealth(options, unavailable, staleQueuedCount, plann
     );
     if (waiting.length) {
       waitingRuns.push(options.plannersOnly ? { ...run, plannerJobs: waiting } : run);
+      oldestWaiting.set(
+        run.id,
+        Math.min(...waiting.map((job) => Date.parse(job.created_at) || Date.parse(job.started_at))),
+      );
       if (
         jobs.some((job) => {
           const age = now - Date.parse(job.started_at);
@@ -336,6 +348,8 @@ export async function serverHealth(options, unavailable, staleQueuedCount, plann
     stuck: !options.plannersOnly && (running || progressing) ? [] : waitingRuns,
     waitingRuns,
     waitingWithRecentPickup,
+    recentPickups,
+    oldestWaiting,
     running,
     busyRunnerStarts,
     scanStartedAt: now,
@@ -852,13 +866,28 @@ export async function healthCommand(command, requestOptions, { report, output, r
           `Server runner pool is full based on ${runnersBusyAtScanStart} busy runners at scan start ${scanTime}. Runs ${waitingRunIds} are still waiting.`,
         );
       } else {
-        const { waitingWithRecentPickup } = state;
+        const { waitingWithRecentPickup, recentPickups, oldestWaiting } = state;
         if (waitingWithRecentPickup.size)
           report(
             `Recent server pickup in waiting runs ${[...waitingWithRecentPickup].join(", ")}.`,
           );
+        const free = capacity && capacity.slots - capacity.serverRunning;
+        const inTurn =
+          capacity && recentPickups.length >= free
+            ? state.waitingRuns
+                .filter((run) =>
+                  recentPickups.every(
+                    (job) => Date.parse(job.created_at) <= oldestWaiting.get(run.id),
+                  ),
+                )
+                .map((run) => run.id)
+            : [];
+        if (inTurn.length)
+          report(
+            `Server queue is moving oldest first: ${recentPickups.length} server jobs started in the last five minutes, none created after the waiting jobs in runs ${inTurn.join(", ")}; ${free} of ${capacity.slots} slots free.`,
+          );
         const stalledRunIds = state.waitingRuns
-          .filter((run) => !waitingWithRecentPickup.has(run.id))
+          .filter((run) => !waitingWithRecentPickup.has(run.id) && !inTurn.includes(run.id))
           .map((run) => run.id)
           .join(", ");
         if (stalledRunIds) {

@@ -239,6 +239,134 @@ describe("server health recovery", () => {
     }
   });
 
+  const pickups = (count, fields = {}) =>
+    Array.from({ length: count }, () => ({
+      status: "in_progress",
+      started_at: "2026-12-04T23:12:00Z",
+      created_at: "2026-12-04T23:05:00Z",
+      ...fields,
+    }));
+  it.each([
+    ["the 23:16 incident", pickups(11), {}, /moving oldest first.*runs 12;.*1 of 12 slots free/],
+    [
+      "the 21:06 shape",
+      [...pickups(10), ...pickups(10, { status: "completed" })],
+      {
+        serverRunning: 10,
+        serverOccupied: 10,
+        observedAt: Date.parse("2026-12-04T23:13:05Z"),
+        serverOccupancyObservedAt: Date.parse("2026-12-04T23:13:05Z"),
+      },
+      /moving oldest first: 20 server jobs.*runs 12;.*2 of 12 slots free/,
+    ],
+    [
+      "a reading over five minutes old",
+      pickups(11),
+      { observedAt: Date.parse("2026-12-04T23:10:00Z") },
+      /SERVER STUCK: runs 12 have/,
+    ],
+    [
+      "a pickup created after the waiting job",
+      [...pickups(10), ...pickups(1, { created_at: "2026-12-04T23:11:30Z" })],
+      {},
+      /SERVER STUCK: runs 12 have/,
+    ],
+    [
+      "no pickup in the last five minutes",
+      pickups(11, { started_at: "2026-12-04T23:10:00Z" }),
+      {},
+      /SERVER STUCK: runs 12 have/,
+    ],
+    [
+      "fewer pickups than free slots",
+      [...pickups(1), ...pickups(2, { started_at: "2026-12-04T23:10:00Z" })],
+      { serverRunning: 3, serverOccupied: 3 },
+      /SERVER STUCK: runs 12 have/,
+    ],
+    [
+      "a pickup with no readable creation time",
+      [...pickups(10), ...pickups(1, { created_at: undefined })],
+      {},
+      /SERVER STUCK: runs 12 have/,
+    ],
+    [
+      "one run in turn and one skipped",
+      [...pickups(10), ...pickups(1, { created_at: "2026-12-04T23:04:30Z" })],
+      {},
+      /SERVER STUCK: runs 14 have/,
+      true,
+    ],
+  ])("checks a moving queue with %s", async (_case, recent, capacityFields, outcome, skipped) => {
+    const f = fixture();
+    f.job.started_at = "2026-12-04T23:10:56Z";
+    const earlierRun = { ...f.run, id: 13, event: "pull_request" };
+    const olderRun = { ...f.run, id: 14 };
+    const olderJob = {
+      ...f.job,
+      id: 300,
+      run_id: 14,
+      labels: ["self-hosted", "dt-42-14-1-lint-1"],
+      started_at: "2026-12-04T23:04:00Z",
+    };
+    const runningJobs = recent.map((fields, index) => ({
+      ...f.job,
+      id: 200 + index,
+      run_id: earlierRun.id,
+      labels: ["self-hosted", `dt-42-13-1-server-${index + 1}`],
+      runner_id: 200 + index,
+      ...fields,
+    }));
+    const capacity = {
+      observedAt: Date.parse("2026-12-04T23:15:28Z"),
+      slots: 12,
+      serverRunning: 11,
+      serverWaiting: 44,
+      serverOccupied: 11,
+      serverPromised: 0,
+      serverOccupancyObservedAt: Date.parse("2026-12-04T23:15:28Z"),
+      ...capacityFields,
+    };
+    const request = async (path, options) => {
+      if (path.endsWith("/variables/DISPOSABLE_TESTS_CAPACITY"))
+        return { value: JSON.stringify(capacity) };
+      if (path.includes("status=in_progress"))
+        return {
+          total_count: skipped ? 3 : 2,
+          workflow_runs: [earlierRun, f.run, ...(skipped ? [olderRun] : [])],
+        };
+      if (path.includes("/runs/13/attempts/1/jobs?"))
+        return { total_count: runningJobs.length, jobs: runningJobs };
+      if (path.includes("/runs/14/attempts/1/jobs?")) return { total_count: 1, jobs: [olderJob] };
+      return f.request(path, options);
+    };
+    const directory = mkdtempSync(tmpdir() + "/health-moving-queue-");
+    const clock = vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-12-04T23:16:17Z"));
+    try {
+      const summary = directory + "/summary";
+      const check = health.main(
+        "check",
+        {
+          GITHUB_REPOSITORY: f.options.repository,
+          GITHUB_REPOSITORY_ID: String(f.options.repositoryId),
+          CAPACITY_READ_TOKEN: "capacity-token",
+          CAPACITY: JSON.stringify(capacity),
+          GITHUB_STEP_SUMMARY: summary,
+        },
+        request,
+      );
+      if (/SERVER STUCK/.test(outcome.source)) await expect(check).rejects.toThrow(outcome);
+      else {
+        await check;
+        expect(readFileSync(summary, "utf8")).toMatch(outcome);
+      }
+      if (skipped) expect(readFileSync(summary, "utf8")).toMatch(/moving oldest first.*runs 12;/);
+      expect(f.calls.every(([, options]) => !options.method)).toBe(true);
+    } finally {
+      clock.mockRestore();
+      rmSync(directory, { recursive: true });
+    }
+  });
+
   const breakout = {
     serverOccupied: 9,
     serverPromised: 2,
