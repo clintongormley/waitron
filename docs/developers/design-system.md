@@ -7143,8 +7143,9 @@ while the reason is the venue's last Void reason, or its last one asking for a n
 
 **A confirmed Delete asks with `wt-delete-dialog`.** The screen supplies the record's
 `DeleteImpact` and its wording. With `DeleteDialogCopy`, the dialog shows the impact's name in
-bold and lists work that ends and settings removed; with `nameInHeading` set it leaves that name
-line out, for a heading that already names the record. With `DeleteDialogSummaryCopy`, the screen
+bold and lists work that ends and settings removed; with `nameInHeading` set it leaves out the
+name row, and with it the `media` slot and `targetDetail`, for a heading that already names the
+record. With `DeleteDialogSummaryCopy`, the screen
 names the item in the heading and supplies summary text. Both forms show refusals, guidance and the
 optional `irreversible` sentence, in normal weight. Put screen-owned choices in the default body slot. Set
 `beforeClose` when Cancel and Escape must ask before discarding a staged choice. The Products
@@ -7163,7 +7164,8 @@ empty alt text when the name already identifies it. Set `copy.targetDetail` for 
 the name, such as the number of places that use a photo. The row starts with the name when you
 leave the slot empty.
 
-When a known refusal prevents deletion, keep Delete visible and disabled. Put the reason in the
+When a known refusal prevents deletion, keep Delete visible and disabled, unless `copy.refused`
+answers (below). Put the reason in the
 impact, or set `confirmDisabled` and use the body for the reason and links. An existing Close-only
 dialog can set `closeOnly` and put its explanation in `blocked-detail`. When it switches to that
 state, focus moves to Close as soon as the button is available. The optional `copy.refused(impact)`

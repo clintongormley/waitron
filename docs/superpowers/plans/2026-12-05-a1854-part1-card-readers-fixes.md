@@ -81,7 +81,9 @@ its 2,750-line cap (`scripts/product-file-size-limits.json:12`); the cap is neve
    `refused` answers only when `reader.payment_in_progress` is the impact's ONLY refusal: heading
    "{name} is taking a payment", line "It's in the middle of a payment on {device}, so it can't be
    deleted yet." (unnamed: "It's in the middle of a payment, so it can't be deleted yet."). With
-   another refusal beside it (`card-reader-delete.ts:93-102`), today's list shows both. The impact
+   another refusal beside it, today's list shows both (a defensive path: the impact read sets
+   `acceptRegistrationKept`, so today it never adds `reader.provider_disconnected`,
+   `card-reader-delete.ts:53,102`). The impact
    read is live, so the dialog also leaves the refused state by itself; Try again is the backstop.
    A payment starting between the read and the Delete press keeps today's send refusal (an unlikely
    race, left as is). After a successful delete, a `wt-toast` "{name} deleted" (the shared piece,
