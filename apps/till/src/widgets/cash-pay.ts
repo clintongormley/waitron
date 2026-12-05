@@ -1,10 +1,17 @@
 import { cashChangePanel, cashChangePanelStyles } from "./cash-change-panel.js";
-import { css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
-import { compareDecimal, decimal, formatMoney, formatWholeEuros } from "@waitron/shared";
+import { css, html, nothing, unsafeCSS, type LitElement, type TemplateResult } from "lit";
+import {
+  compareDecimal,
+  decimal,
+  formatMoney,
+  formatWholeEuros,
+  subtractDecimal,
+} from "@waitron/shared";
 import {
   formatDecimalInput,
   submitOnEnter,
   visuallyHiddenStyles,
+  type DraftScope,
   type LeaveCoordinator,
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-amount-block.js";
@@ -19,6 +26,7 @@ import { typedAmount } from "../state/bill-payment.js";
 import { cashTyped, roundCashAmounts } from "../state/cash-amounts.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import { amountEntry } from "./till-amount-entry.js";
+import { CashFit, compactKeys } from "./compact-keys.js";
 
 export function cashDraft(
   leave: LeaveCoordinator | undefined,
@@ -39,6 +47,20 @@ export function cashDraft(
 }
 
 const money = (amount: string) => formatMoney(amount, currentLocale());
+
+/** The cash as typed at the press, against what is due: a press before the next render checks what
+ * it sends. The change is known only for enough cash against a known amount. */
+export function cashCheck(
+  tendered: string,
+  due: string | null,
+): { valid: boolean; short: boolean; change: string | null } {
+  const cash = typedAmount(tendered);
+  const valid = cash !== null && compareDecimal(decimal(cash), decimal("0")) > 0;
+  const owed = due === null || typedAmount(due) === null ? null : decimal(due);
+  const short = valid && owed !== null && compareDecimal(decimal(cash), owed) < 0;
+  const change = valid && !short && owed !== null ? subtractDecimal(decimal(cash), owed) : null;
+  return { valid, short, change };
+}
 
 /** The confirmation's cash handed over and change. */
 export function cashRows(tendered: string, change: string): TemplateResult {
@@ -367,6 +389,8 @@ export interface CashScreen {
   notices: (TemplateResult | typeof nothing)[];
   busy: boolean;
   ready: boolean;
+  /** The top bar's Back; Pay's name unless the host is another screen. */
+  backLabel?: string;
   back: () => void;
   choose: (amount: string) => void;
   type: (value: string) => void;
@@ -422,7 +446,7 @@ export function cashPay(screen: CashScreen): TemplateResult {
       slot="header"
       .heading=${title}
       .subtitle=${screen.billName}
-      .backLabel=${t("action.pay")}
+      .backLabel=${screen.backLabel ?? t("action.pay")}
       .backDisabled=${screen.busy}
       @wt-back=${screen.back}
     ></wt-top-bar>
@@ -472,4 +496,85 @@ export function cashPay(screen: CashScreen): TemplateResult {
       </wt-foot-button-bar>
     </div>
   </wt-full-screen-panel>`;
+}
+
+/** What a host fills in for its Cash screen; the cash, its draft and the keypad's fit are kept here. */
+export type CashHostScreen = Omit<
+  CashScreen,
+  "tendered" | "typed" | "compactKeys" | "crowded" | "choose" | "type"
+> & {
+  /** After the cash changes, for a host that clears a refusal naming it. */
+  edited?: () => void;
+};
+
+/** The full-screen Cash a dialog shows in place of its sheet: the cash chosen, its leave-guard draft
+ * and the keypad fitted to the screen. Back leaves it without asking. */
+export class CashPayHost {
+  shown = false;
+  tendered = "";
+  typed = false;
+  readonly #host: LitElement;
+  readonly #fit: CashFit;
+  #draft?: DraftScope<string>;
+
+  constructor(host: LitElement) {
+    this.#host = host;
+    this.#fit = new CashFit(host, compactKeys(host));
+  }
+
+  open(leave: LeaveCoordinator | undefined): void {
+    this.shown = true;
+    this.#draft ??= cashDraft(
+      leave,
+      this.#host,
+      () => this.tendered,
+      (value) => {
+        this.tendered = value;
+        this.typed = false;
+        this.#host.requestUpdate();
+      },
+    );
+    this.#host.requestUpdate();
+  }
+
+  /** Leaves Cash and drops its cash, asking nothing. */
+  close(): void {
+    this.release();
+    this.tendered = "";
+    this.typed = false;
+    this.shown = false;
+    this.#host.requestUpdate();
+  }
+
+  /** Stops guarding the cash, keeping it shown. */
+  release(): void {
+    this.#draft?.dispose();
+    this.#draft = undefined;
+  }
+
+  /** A send under way drops any question already asked about leaving. */
+  sending(): void {
+    this.#draft?.commit("");
+  }
+
+  render(screen: CashHostScreen): TemplateResult {
+    const { edited, ...shown } = screen;
+    const read = (value: string, typed: boolean) => {
+      if (screen.busy) return;
+      this.tendered = value;
+      this.typed = typed;
+      this.#draft?.changed();
+      edited?.();
+      this.#host.requestUpdate();
+    };
+    return cashPay({
+      ...shown,
+      tendered: this.tendered,
+      typed: this.typed,
+      compactKeys: this.#fit.compactKeys,
+      crowded: this.#fit.crowded,
+      choose: (amount) => read(amount, false),
+      type: (value) => read(value, true),
+    });
+  }
 }

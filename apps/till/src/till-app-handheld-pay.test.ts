@@ -96,6 +96,7 @@ import {
   paidAlerts,
 } from "../test/bill-pay-app.js";
 import { takeCash } from "../test/cash-pay.js";
+import { collectFindBillCashExact } from "../test/find-bill-cash.js";
 import {
   openPartyMenu,
   openTableMenu,
@@ -9037,7 +9038,7 @@ describe("collecting a presented counter bill directly from Find a bill", () => 
       expect(api.getTabLines).not.toHaveBeenCalled();
       expect(stage(el)).toBe("order");
 
-      inFind(el, "[data-collect]")!.click();
+      await collectFindBillCashExact(findDialog(el)!);
       await vi.waitFor(() => expect(documentChoice(el)).not.toBeNull());
       expect(api.collectOrder).toHaveBeenCalledTimes(1);
       expect(vi.mocked(api.collectOrder).mock.calls[0]!.slice(0, 2)).toEqual([
@@ -9225,7 +9226,7 @@ describe("collecting a presented counter bill directly from Find a bill", () => 
         collectOrder: vi.fn().mockRejectedValue({ code, action: "hand-keyed-card-payment" }),
       });
       await vi.waitFor(() => expect(inFind(el, "[data-collect]")).not.toBeNull());
-      inFind(el, "[data-collect]")!.click();
+      await collectFindBillCashExact(findDialog(el)!);
       await vi.waitFor(() => expect(api.collectOrder).toHaveBeenCalledTimes(1));
       await flush(el);
       const actions = inFind(el, "wt-form-actions") as HTMLElement & {
