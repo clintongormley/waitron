@@ -1,6 +1,7 @@
 import { subscribeLocalDay } from "@waitron/shared";
 import { DashboardQueries } from "../api/query-controller.js";
 import { dashboardPath } from "../navigation.js";
+import { DialogEntryHistory } from "./dialog-entry-history.js";
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { live } from "lit/directives/live.js";
 import { customElement, property, state } from "lit/decorators.js";
@@ -10,6 +11,7 @@ import {
   rowActionTail,
   baseStyles,
   UrlStateController,
+  encodePathSegment,
   pageTitleStyles,
   draftScopeFor,
   leaveCoordinatorFor,
@@ -555,24 +557,45 @@ export class DevicesScreen extends LitElement {
   #initialRead = false;
   #linkedDevice: string | null = null;
   #addressDevice: string | null = null;
-  readonly #url = new UrlStateController(
-    this,
-    () => {
-      if (this.#url.read("dashboard") !== "devices") return;
-      const id = this.#url.read("device");
-      if (id === this.#addressDevice) return;
-      const previous = this.#addressDevice;
-      this.#linkedDevice = this.#addressDevice = id;
-      if (id === null) {
-        if (previous !== null) this.#endEdit(false);
-      } else if (this.#initialRead && !this.#readErrorShown) this.#openLinkedDevice();
-    },
-    dashboardPath,
-  );
+  #requestedEdit?: { device: DeviceRow; opener?: HTMLElement };
+  #editOpener?: HTMLElement;
+  readonly #url = new UrlStateController(this, () => this.#restoreDeviceAddress(), dashboardPath);
+  readonly #deviceHistory = new DialogEntryHistory(this.#url, "device");
+
+  #restoreDeviceAddress(): void {
+    if (this.#url.read("dashboard") !== "devices") return;
+    const id = this.#url.read("device");
+    if (id === this.#addressDevice) return;
+    const previous = this.#addressDevice;
+    this.#linkedDevice = this.#addressDevice = id;
+    const requested = this.#requestedEdit;
+    if (requested && requested.device.id === id) {
+      this.#linkedDevice = null;
+      this.#openEdit(requested.device, requested.opener);
+    } else if (id === null) {
+      if (previous !== null) this.#endEdit(false);
+    } else if (this.#initialRead && !this.#readErrorShown) this.#openLinkedDevice();
+  }
 
   #clearDeviceAddress(): void {
+    const id = this.#addressDevice;
     this.#linkedDevice = this.#addressDevice = null;
-    if (this.#url.read("dashboard") === "devices") void this.#url.write({ device: null }, true);
+    if (id !== null) this.#deviceHistory.close(id);
+  }
+
+  async #editFromList(device: DeviceRow, opener?: HTMLElement): Promise<void> {
+    if (this.#url.read("dashboard") !== "devices" || this.#addressDevice === device.id) {
+      this.#linkedDevice = null;
+      this.#openEdit(device, opener);
+      return;
+    }
+    const requested = { device, opener };
+    this.#requestedEdit = requested;
+    await this.#deviceHistory.push(device.id);
+    if (this.#requestedEdit === requested) {
+      this.#restoreDeviceAddress();
+      this.#requestedEdit = undefined;
+    }
   }
 
   #openLinkedDevice(): void {
@@ -581,7 +604,10 @@ export class DevicesScreen extends LitElement {
     if (id === null) return;
     const device = this.devices.find((device) => device.id === id);
     if (device) this.#openEdit(device);
-    else this.#clearDeviceAddress();
+    else {
+      this.#showError("devices.linked_device_missing");
+      this.#clearDeviceAddress();
+    }
   }
 
   #deleteCopy: { locale: string; copy: DeleteDialogCopy } | null = null;
@@ -811,6 +837,8 @@ export class DevicesScreen extends LitElement {
     this.#deleteDialog.close();
     this.#endAdding();
     this.#endEdit(false);
+    this.#linkedDevice = this.#addressDevice = null;
+    this.#requestedEdit = undefined;
     super.disconnectedCallback();
   }
 
@@ -1132,8 +1160,9 @@ export class DevicesScreen extends LitElement {
 
   // ── The Edit dialog ──────────────────────────────────────────────────────────────────────────────
 
-  #openEdit(device: DeviceRow): void {
+  #openEdit(device: DeviceRow, opener?: HTMLElement): void {
     this.#endEdit(false);
+    this.#editOpener = opener ?? this.renderRoot.querySelector<HTMLElement>("h1") ?? undefined;
     const epoch = ++this.#editEpoch;
     this.editing = device;
     const profileId = device.deviceProfileId ?? "";
@@ -1234,6 +1263,8 @@ export class DevicesScreen extends LitElement {
 
   #endEdit(clearAddress = true): void {
     if (this.editing === null) return;
+    const opener = this.#editOpener;
+    this.#editOpener = undefined;
     this.#editEpoch++;
     this.#editScope?.dispose();
     this.#editScope = undefined;
@@ -1242,6 +1273,10 @@ export class DevicesScreen extends LitElement {
     this.editing = null;
     this.editSaving = false;
     if (clearAddress) this.#clearDeviceAddress();
+    void this.updateComplete.then(() => {
+      if (this.isConnected && this.editing === null)
+        (opener?.isConnected ? opener : this.renderRoot.querySelector<HTMLElement>("h1"))?.focus();
+    });
   }
 
   #editOwnErrors(): IdentityErrors {
@@ -1567,7 +1602,8 @@ export class DevicesScreen extends LitElement {
       <wt-button
         icon="menu-edit"
         data-test=${`edit-device-${device.id}`}
-        @click=${() => this.#openEdit(device)}
+        @click=${(event: Event) =>
+          void this.#editFromList(device, this.#rowMenuButton(event.currentTarget as HTMLElement))}
         >${t("action.edit_dialog")}</wt-button
       >
       ${rowActionTail(true, [
@@ -1743,7 +1779,9 @@ export class DevicesScreen extends LitElement {
       .rows=${this.devices}
       .columns=${columns}
       .rowKey=${(d: DeviceRow) => d.id}
-      .rowClick=${(d: DeviceRow) => this.#openEdit(d)}
+      .rowHref=${(d: DeviceRow) => `/devices/device/${encodePathSegment(d.id)}`}
+      .rowLinkDraggable=${false}
+      .rowClick=${(d: DeviceRow, opener: HTMLElement) => void this.#editFromList(d, opener)}
       .rowClickLabel=${(d: DeviceRow) => fill("devices.edit_title", { name: d.label })}
       .emptyMessage=${t("devices.no_devices")}
     ></wt-data-table>`;
@@ -2083,6 +2121,7 @@ export class DevicesScreen extends LitElement {
       heading=${fill("devices.edit_title", { name: device.label })}
       .open=${true}
       .dismissible=${!this.editSaving}
+      .opener=${this.#editOpener ?? null}
       .beforeClose=${this.#editLeave ? this.#beforeEditClose : undefined}
       @wt-close=${(event: Event) => {
         event.stopPropagation();
@@ -2291,7 +2330,7 @@ export class DevicesScreen extends LitElement {
   override render(): TemplateResult {
     return html`
       <div class="heading">
-        <h1 class="title">${t("devices.title")}</h1>
+        <h1 class="title" tabindex="-1">${t("devices.title")}</h1>
         ${this.#renderAddButton()}
       </div>
 
@@ -2300,7 +2339,7 @@ export class DevicesScreen extends LitElement {
       ${
         this.errorKey
           ? html`<p class="error" role="alert" data-test="page-error">
-              ${codeMessage(this.errorKey)}
+              ${this.errorKey === "devices.linked_device_missing" ? t("devices.linked_device_missing") : codeMessage(this.errorKey)}
             </p>`
           : nothing
       }

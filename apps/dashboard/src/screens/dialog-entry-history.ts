@@ -1,9 +1,10 @@
+import { makeBrowserUuid } from "@waitron/shared";
 import { navigationGuardFor, type UrlStateController } from "@waitron/ui";
 
 const entryMarker = "__wtDialogEntry";
 
 export class DialogEntryHistory {
-  readonly #owner = crypto.randomUUID();
+  readonly #owner = makeBrowserUuid();
   #epoch: string | undefined;
   readonly #pushed = new Map<number, string>();
 
@@ -34,6 +35,12 @@ export class DialogEntryHistory {
     } else {
       history.replaceState({ ...history.state, [entryMarker]: { owner: this.#owner, id } }, "");
     }
+  }
+
+  close(id: string): void {
+    if (this.url.read(this.key) !== id) return;
+    if (this.owns(id)) history.back();
+    else void this.url.write({ [this.key]: null }, true);
   }
 
   owns(id: string): boolean {

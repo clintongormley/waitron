@@ -6,6 +6,7 @@ import {
   ChangeObserver,
   rowActionTail,
   UrlStateController,
+  encodePathSegment,
   baseStyles,
   pageTitleStyles,
   focusFirstInvalid,
@@ -55,6 +56,7 @@ import type {
 } from "../api/payments-api.js";
 import { guideHref } from "../help-guide.js";
 import { dashboardPath } from "../navigation.js";
+import { DialogEntryHistory } from "./dialog-entry-history.js";
 import { CARD_PROVIDERS_FROM_READERS_PATH } from "./modules-screen.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
@@ -401,25 +403,44 @@ export class PaymentsScreen extends LitElement {
   @state() private refreshing = false;
   #linkedReader: string | null = null;
   #addressReader: string | null = null;
-  readonly #url = new UrlStateController(
-    this,
-    () => {
-      if (this.surface !== "readers" || this.#url.read("dashboard") !== "payments") return;
-      const id = this.#url.read("reader");
-      if (id === this.#addressReader) return;
-      const previous = this.#addressReader;
-      this.#linkedReader = this.#addressReader = id;
-      if (id === null) {
-        if (previous !== null) void this.#closeEditor(false);
-      } else this.#openLinkedReader();
-    },
-    dashboardPath,
-  );
+  #requestedEdit?: { reader: ReaderRow; opener?: HTMLElement };
+  readonly #url = new UrlStateController(this, () => this.#restoreReaderAddress(), dashboardPath);
+  readonly #readerHistory = new DialogEntryHistory(this.#url, "reader");
+
+  #restoreReaderAddress(): void {
+    if (this.surface !== "readers" || this.#url.read("dashboard") !== "payments") return;
+    const id = this.#url.read("reader");
+    if (id === this.#addressReader) return;
+    const previous = this.#addressReader;
+    this.#linkedReader = this.#addressReader = id;
+    const requested = this.#requestedEdit;
+    if (requested && requested.reader.id === id) {
+      this.#linkedReader = null;
+      this.#openEditor(requested.reader, "edit", requested.opener);
+    } else if (id === null) {
+      if (previous !== null) void this.#closeEditor(false);
+    } else this.#openLinkedReader();
+  }
 
   #clearReaderAddress(): void {
+    const id = this.#addressReader;
     this.#linkedReader = this.#addressReader = null;
-    if (this.surface === "readers" && this.#url.read("dashboard") === "payments")
-      void this.#url.write({ reader: null }, true);
+    if (id !== null) this.#readerHistory.close(id);
+  }
+
+  async #editFromList(reader: ReaderRow, opener?: HTMLElement): Promise<void> {
+    if (this.#url.read("dashboard") !== "payments" || this.#addressReader === reader.id) {
+      this.#linkedReader = null;
+      this.#openEditor(reader, "edit", opener);
+      return;
+    }
+    const requested = { reader, opener };
+    this.#requestedEdit = requested;
+    await this.#readerHistory.push(reader.id);
+    if (this.#requestedEdit === requested) {
+      this.#restoreReaderAddress();
+      this.#requestedEdit = undefined;
+    }
   }
 
   #openLinkedReader(): void {
@@ -434,8 +455,10 @@ export class PaymentsScreen extends LitElement {
       return;
     this.#linkedReader = null;
     const reader = this.readers.find((row) => row.id === id);
-    if (!reader) this.#clearReaderAddress();
-    else if (this.editor?.reader.id !== id || this.editor.mode !== "edit")
+    if (!reader) {
+      this.#showError("payments.linked_reader_missing");
+      this.#clearReaderAddress();
+    } else if (this.editor?.reader.id !== id || this.editor.mode !== "edit")
       this.#openEditor(reader, "edit");
   }
 
@@ -697,6 +720,7 @@ export class PaymentsScreen extends LitElement {
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.#linkedReader = this.#addressReader = null;
+    this.#requestedEdit = undefined;
     this.#tenderRefundRead++;
     this.#heldRead++;
     this.#deleteDialog.close();
@@ -1002,12 +1026,15 @@ export class PaymentsScreen extends LitElement {
   }
 
   async #closeEditor(clearAddress = true): Promise<void> {
+    const opener = this.#opener;
+    this.#opener = undefined;
     this.#editScope?.dispose();
     this.#editScope = undefined;
     this.editor = null;
-    if (clearAddress && this.#addressReader !== null) this.#clearReaderAddress();
+    if (clearAddress) this.#clearReaderAddress();
     await this.updateComplete;
-    if (this.#opener?.isConnected) this.#opener.focus();
+    if (this.isConnected && this.editor === null)
+      (opener?.isConnected ? opener : this.renderRoot.querySelector<HTMLElement>("h1"))?.focus();
   }
 
   async #saveEditor(): Promise<void> {
@@ -1071,11 +1098,9 @@ export class PaymentsScreen extends LitElement {
     }
     if (this.editor?.reader.id === id) {
       open = true;
-      this.#editScope?.dispose();
-      this.#editScope = undefined;
       this.#readerOperation = undefined;
       this.busy = false;
-      this.editor = null;
+      void this.#closeEditor(false);
     }
     if (this.labelReader?.id === id) {
       open = true;
@@ -2207,7 +2232,7 @@ export class PaymentsScreen extends LitElement {
               icon="menu-edit"
               data-test=${`edit-${reader.id}`}
               ?disabled=${this.busy}
-              @click=${(event: Event) => this.#openEditor(reader, "edit", rowMenuTrigger(event))}
+              @click=${(event: Event) => void this.#editFromList(reader, rowMenuTrigger(event))}
               >${t("action.edit_dialog")}</wt-button
             >
             ${equipmentLabelItems(reader.id, (window, opener) => {
@@ -2536,6 +2561,10 @@ export class PaymentsScreen extends LitElement {
   }
 
   #renderReaders(): TemplateResult {
+    const errorText =
+      this.errorKey === "payments.linked_reader_missing"
+        ? t("payments.linked_reader_missing")
+        : this.errorKey && codeMessage(this.errorKey);
     return html`
       ${
         this.simulatedCardPayments === true
@@ -2544,11 +2573,7 @@ export class PaymentsScreen extends LitElement {
             </p>`
           : nothing
       }
-      ${
-        this.errorKey
-          ? html`<p class="error" role="alert">${codeMessage(this.errorKey)}</p>`
-          : nothing
-      }
+      ${errorText ? html`<p class="error" role="alert">${errorText}</p>` : nothing}
       <section data-test="readers-section">
         <div class="reader-tools">
           ${this.#renderAddReader()}
@@ -2588,8 +2613,15 @@ export class PaymentsScreen extends LitElement {
                 .rows=${this.readers ?? []}
                 .columns=${this.#readerColumns()}
                 .rowKey=${(reader: ReaderRow) => reader.id}
+                .rowHref=${(reader: ReaderRow) => {
+                  const view = this.#url.read("view");
+                  const list =
+                    view === null ? "/payments" : `/payments/view/${encodePathSegment(view)}`;
+                  return `${list}/reader/${encodePathSegment(reader.id)}`;
+                }}
+                .rowLinkDraggable=${false}
                 .rowClick=${(reader: ReaderRow, opener: HTMLElement) => {
-                  if (!this.busy) this.#openEditor(reader, "edit", opener);
+                  if (!this.busy) void this.#editFromList(reader, opener);
                 }}
                 .rowClickLabel=${(reader: ReaderRow) => `${t("action.edit")}: ${reader.name}`}
                 .emptyMessage=${this.readers?.length ? tableNoMatches() : t("payments.readers_empty")}

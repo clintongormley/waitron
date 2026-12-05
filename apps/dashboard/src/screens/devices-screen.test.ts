@@ -958,21 +958,43 @@ describe("the device table", () => {
     });
   });
 
-  it("opens Edit when an active device's row is clicked", async () => {
-    const { el } = await mountWidget<DevicesScreen>("dashboard-devices-screen", {
-      api: stubApi(),
+  it("opens the device row link after slight pointer movement while printers have failed", async () => {
+    history.replaceState(null, "", "/devices");
+    const { el: host } = await mountWidget<DevicesLeaveHost>("devices-screen-leave-test-host", {
+      api: stubApi({
+        listPrinters: vi
+          .fn()
+          .mockRejectedValue(Object.assign(new Error(), { code: "connection.failed" })),
+      }),
     });
-    await flush(el);
-    const row = devicesTable(el).shadowRoot!.querySelector('tr[data-row-key="d1"]')!;
-    const activator = row.querySelector<HTMLButtonElement>(".row-activate")!;
-    expect(activator.getAttribute("aria-label")).toBe(
-      t("devices.edit_title").replace("{name}", "Grill display"),
-    );
-    activator.click();
+    const el = host.shadowRoot!.querySelector<DevicesScreen>("dashboard-devices-screen")!;
+    await vi.waitFor(() => expect(q(el, "[data-test=page-error]")?.textContent).toBeTruthy());
+    const table = devicesTable(el).shadowRoot!;
+    const links = [
+      ...table.querySelectorAll<HTMLAnchorElement>(
+        'tr[data-row-key="d1"] a[href]:not([aria-hidden="true"])',
+      ),
+    ];
+    const heading = t("devices.edit_title").replace("{name}", "Grill display");
+    expect(links.map((link) => [link.pathname, link.getAttribute("aria-label")])).toEqual([
+      ["/devices/device/d1", heading],
+    ]);
+    const link = links[0]!;
+    const push = vi.spyOn(history, "pushState");
+    await userEvent.dragAndDrop(link, link, {
+      sourcePosition: { x: 8, y: 12 },
+      targetPosition: { x: 20, y: 12 },
+    });
     await vi.waitFor(() => expect(q(el, "[data-test=edit-device-modal]")).not.toBeNull());
-    expect(q(el, "[data-test=edit-device-modal]")!.getAttribute("heading")).toBe(
-      t("devices.edit_title").replace("{name}", "Grill display"),
-    );
+    const modal = q(el, "[data-test=edit-device-modal]")!;
+    expect(modal.getAttribute("heading")).toBe(heading);
+    expect(location.pathname).toBe("/devices/device/d1");
+    expect(push).toHaveBeenCalledTimes(1);
+
+    history.back();
+    await expect.poll(() => q(el, "[data-test=edit-device-modal]")).toBeNull();
+    await expect.poll(() => table.activeElement).toBe(link);
+    expect(location.pathname).toBe("/devices");
   });
 
   it("an active device's menu, named for it, offers Edit and Delete", async () => {
@@ -1360,7 +1382,7 @@ describe("the Edit dialog", () => {
     await vi.waitFor(() => expect(q(el, "[data-test=edit-device-modal]")).toBeNull());
     expect(location.pathname).toBe("/devices");
     expect(document.activeElement).toBe(el);
-    expect(el.shadowRoot!.activeElement).not.toBeNull();
+    expect(el.shadowRoot!.activeElement).toBe(q(el, "h1"));
   });
 
   it.each(["initial", "history"] as const)(
@@ -1393,6 +1415,28 @@ describe("the Edit dialog", () => {
     },
   );
 
+  it("opens the displayed device when its address is still waiting for a failed read", async () => {
+    history.replaceState(null, "", "/devices/device/t1");
+    const api = editApi({
+      listPrinters: vi
+        .fn()
+        .mockRejectedValue(Object.assign(new Error(), { code: "connection.failed" })),
+    });
+    const { el } = await mountWidget<DevicesScreen>("dashboard-devices-screen", { api });
+    await expect.poll(() => q(el, "[data-test=page-error]")?.textContent).toBeTruthy();
+    expect(q(el, "[data-test=edit-device-modal]")).toBeNull();
+    const row = devicesTable(el).shadowRoot!.querySelector<HTMLElement>(
+      'tr[data-row-key="t1"] a.row-activate',
+    )!;
+    const push = vi.spyOn(history, "pushState");
+    row.focus();
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => field(el, "edit-name")?.value).toBe("Cash till 1");
+    expect(push).not.toHaveBeenCalled();
+    await clickAndAwaitClose(el, "edit-device-modal", "edit-cancel");
+    expect(location.pathname).toBe("/devices");
+  });
+
   it("closes a linked editor when the address returns to Devices", async () => {
     history.replaceState(null, "", "/devices/device/t1");
     const { el: host } = await mountWidget<DevicesLeaveHost>("devices-screen-leave-test-host", {
@@ -1410,6 +1454,9 @@ describe("the Edit dialog", () => {
     const { el } = await mountWidget<DevicesScreen>("dashboard-devices-screen", { api: editApi() });
     await vi.waitFor(() => expect(location.pathname).toBe("/devices"));
     expect(q(el, "[data-test=edit-device-modal]")).toBeNull();
+    await expect
+      .poll(() => q(el, "[data-test=page-error]")?.textContent)
+      .toContain("No se encontró ese dispositivo");
   });
 
   it("keeps a linked draft through live reads and clears its address when the device goes", async () => {
@@ -3063,11 +3110,12 @@ describe("the Edit dialog", () => {
     });
   });
 
-  it("closing Edit opened from a row's menu puts focus back on that menu", async () => {
-    const { el } = await mountWidget<DevicesScreen>("dashboard-devices-screen", {
+  it("Cancel discards a menu edit and returns focus to the row menu", async () => {
+    history.replaceState(null, "", "/devices");
+    const { el: host } = await mountWidget<DevicesLeaveHost>("devices-screen-leave-test-host", {
       api: editApi(),
-      panels: PANELS,
     });
+    const el = host.shadowRoot!.querySelector<DevicesScreen>("dashboard-devices-screen")!;
     await flush(el);
     const table = devicesTable(el);
     const menu = table.shadowRoot!.querySelector<
@@ -3077,8 +3125,13 @@ describe("the Edit dialog", () => {
     await menu.updateComplete;
     await userEvent.click(menu.querySelector<HTMLElement>("[data-test=edit-device-t1]")!);
     await vi.waitFor(() => expect(q(el, "[data-test=edit-device-modal]")).not.toBeNull());
-    await flush(el);
+    expect(location.pathname).toBe("/devices/device/t1");
+    await rename(el, "Draft");
+    expect(unloadAsks()).toBe(true);
     await clickAndAwaitClose(el, "edit-device-modal", "edit-cancel");
+    await expect.poll(() => location.pathname).toBe("/devices");
+    expect(host.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
+    expect(unloadAsks()).toBe(false);
     await vi.waitFor(() => expect(q(el, "[data-test=edit-device-modal]")).toBeNull());
     await new Promise((resolve) => requestAnimationFrame(resolve));
     expect(table.shadowRoot!.activeElement).toBe(menu);

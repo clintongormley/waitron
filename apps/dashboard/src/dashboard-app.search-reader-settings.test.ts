@@ -33,6 +33,7 @@ it.each(["en-GB", "es-ES"])("%s settings land without writes", async (locale) =>
   const closed = dialogClosed(editor);
   await userEvent.click(editor.querySelector<HTMLElement>("[data-test=close-reader-editor]")!);
   await closed;
+  await expect.poll(() => location.pathname).toBe("/payments");
   expect(fetchImpl.mock.calls.slice(start).filter(([, init]) => init.method !== "GET")).toEqual([]);
 });
 it("chooser selects the reader and Cancel stays put", async () => {
