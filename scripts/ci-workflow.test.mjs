@@ -467,7 +467,7 @@ describe("disposable server routing", () => {
       "test-server": 24,
       "test-heavy": 3,
       "test-fiscal-verifactu": 4,
-      "test-till": 7,
+      "test-till": 9,
       "test-dashboard": 6,
       "test-venue-service": 4,
       "test-provisioning": 6,
@@ -4550,7 +4550,7 @@ describe("the sharded jobs", () => {
       "@waitron/provisioning": 6,
       "@waitron/server": 24,
       "@waitron/venue-service": 4,
-      "@waitron/till": 7,
+      "@waitron/till": 9,
     });
   });
 
