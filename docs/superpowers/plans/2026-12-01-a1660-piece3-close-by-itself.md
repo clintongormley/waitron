@@ -122,12 +122,15 @@ and the existing "bill gone" line above the table's bill names the reason.
      `packages/db/src/schema/sales.ts:423-425`) and was sold on this bill. Either the sale row itself
      names the bill (a receipt the copy already held, which the old box then took payment for; the
      hand-back adds a late settlement to a sale the receiver already holds,
-     `handover-return.test.ts:858`), or a `returned_sale_bills` row names the bill. A "Close as paid
-     later" on the old box settles its sale with a `deferred` tender
-     (`apps/server/src/deferred-close.ts:186-198`), so it counts as sold; piece 4 shows the tender.
+     `handover-return.test.ts:858`), or a `returned_sale_bills` row names the bill. As built
+     (2026-12-05), the sale also counts as paid only when its total plus its correctives' totals is
+     above zero and it has no `deferred` tender (`oldBoxPaid`, `apps/server/src/old-box-paid-sql.ts`):
+     a receipt credited away on the old box, or a "Close as paid later" there, is not paid.
    - **(d) The amount matches:** that sale's total equals what the bill comes to here (Decision 3).
+     Since the watcher's ruling of 2026-12-05 03:31, (d) also needs the bill to hold what it held
+     when it was first marked: the fingerprint stored with the mark is unchanged (Decision 3).
    - **(e) Nothing here is in the way:** the checks piece 2's "Paid on the old box" makes
-     (`apps/server/src/copied-bill-answer.ts:62,84-85`): no payment or refund under way
+     (`refuseEndingCopiedBill`, `apps/server/src/copied-bill-answer.ts`): no payment or refund under way
      (`refuseBillPaymentInFlight`), no money held (`refuseBillHoldingMoney`), no unsent dishes
      (`assertBillHasNoUnsent`).
 
@@ -146,6 +149,7 @@ and the existing "bill gone" line above the table's bill names the reason.
      never held, so nothing links it here (Decision 4);
    - **a reopened bill on the old box:** likewise, the new sale is on the bill Reopen made there;
    - **a receipt printed on the old box but not paid:** no settlement;
+   - **a receipt the old box credited in full, or closed as "Close as paid later":** not paid (c);
    - **"Left unpaid" on the old box:** settled only when nothing was owed
      (`apps/server/src/unpaid-departure.ts:152`);
    - **a bill this box already answered "Not paid", or invoiced itself:** no longer marked; a bill
@@ -159,7 +163,7 @@ and the existing "bill gone" line above the table's bill names the reason.
    `deps.db` (a return resends the old box's whole chain, `handover-return.ts:58`, so there can be
    many batches, and most find nothing). Only when there is a candidate does it open a second
    `withTransaction`, re-check each bill there, and end each one in its own savepoint
-   (`tx.transaction(...)`, the pattern at `handover-return.ts:431`). A bill whose ending fails is
+   (`withRecoverableWrite`, `packages/db/src/recoverable-write.ts`). A bill whose ending fails is
    logged with its id and left asking; the others still close. A failure of the whole close is
    logged and never refused to the old box. Reasons: a failure must not roll back the returned
    invoices (the old box would resend forever), nor let one bad bill stop every later close; and
@@ -181,6 +185,27 @@ and the existing "bill gone" line above the table's bill names the reason.
    asking. The cost: a bill the old box changed in its last seconds before taking payment also
    keeps asking. A test with a percentage discount over several lines (3b.1) guards against the two
    figures never matching through rounding; this was read, not run, until that test runs.
+   **Narrowed by the watcher's ruling of 2026-12-05 02:29:** a matching total is not enough when
+   this box may have changed the bill's dishes since the emergency switch, since a review closed a
+   €35 seafood rice bill with an old-box sale of €35 of steak and croquettes. The bill keeps
+   asking if it holds a dish sent here at or after the latest emergency takeover's recorded time
+   (`handover_activations.activated_at`, written in the transaction that marks the bills), or a
+   dish not yet sent (a held dish's quantity can be raised here leaving no time on any line), or if
+   a dish was cancelled off it since then (`order_events`, `dish.cancelled`). With no emergency
+   takeover recorded, nothing closes. No schema change.
+   **Replaced by the watcher's ruling of 2026-12-05 03:31:** clock times were beaten by edits that
+   leave none, a clock set back and a second takeover. The mark now stores a fingerprint of what
+   the bill holds (each line's id, dish, quantity, price, note, options, the line it is an extra
+   of and whether it was sent, and each discount on the bill or its lines), in
+   `working_orders.copied_fingerprint`; a bill already marked, or marked again after "Not paid",
+   keeps its first one. The bill closes only while that fingerprint is unchanged, and never
+   without one; no clock time decides. A bill holding a dish held when it was marked, and left
+   as it was, can close again. A bill unchanged here still closes when the old box sold other
+   dishes for the same total: the hand-back carries no invoice lines, and each automatic close
+   goes on piece 4's list. The added column rebuilt core's starting migration, so every venue resets.
+   **Amended 2026-12-05 (review fixes):** the fingerprint also carries the ids of the bill's
+   adjustments and of its `dish.cancelled` and `dish.moved` events; only an emergency switch stores
+   one (a restore's mark stores none); the database refuses changing or clearing it once set.
 
 4. **The link table: one row per returned sale, naming the bill it was sold on, when that bill is
    held here.** New core table `returned_sale_bills` (`sale_id` primary key, `working_order_id`),
@@ -203,7 +228,7 @@ and the existing "bill gone" line above the table's bill names the reason.
 5. **The automatic close is recorded as a new answer kind with no person, written by piece 2's file.**
    `copied_bill_answers` (`packages/db/src/schema/copied-bill-answers.ts`) gains answer
    `sold_on_old_box`, and `person_id` becomes nullable: null exactly for that kind. Its `sale_id` is
-   the old box's settled sale; `old_invoice_number` stays null (piece 4 reads the number from the
+   the old box's paid sale (Decision 1 (c)); `old_invoice_number` stays null (piece 4 reads the number from the
    sale, which meets the owner's "with the old invoice number"). The insert is an exported
    `recordSoldOnOldBox` in `apps/server/src/copied-bill-answer.ts`, so that file stays the table's
    only writer (`scripts/write-path-tables.json:21`; `docs/developers/conventions-data.md:1141`).
@@ -422,13 +447,25 @@ Not here: the write-path allowance for `returned_sale_bills` (3a.2, the commit t
 Branch `feat/b-a1660-3b-close-sold-bills`, after 3a lands. No schema change. About 720 hand-written
 lines (over half tests).
 
+As built (2026-12-05): the read also leaves out bills held here (Decision 1 (e)), so a batch whose
+bills are all held opens no write; the shared ending lives in `copied-bill-answer.ts`.
+After review (2026-12-05): each bill ends in `withRecoverableWrite`, not a bare
+`tx.transaction(...)`, so an error that ends the whole transaction reaches the route's handler; a
+bill whose check throws is logged and skipped by the read as well as the close; a bill any of whose
+sales has a refund still pending keeps asking (Decision 1 (e)); the close reads its candidates once
+inside its write; failures log `errorCode`; the route's dependency is `tradingContext`; and both
+answers share `refuseEndingCopiedBill`.
+After the watcher's ruling (2026-12-05 02:29): a bill whose dishes were sent, raised or cancelled
+here since the switch, or that still holds a dish not sent, keeps asking whatever the totals
+(Decision 3). Replaced on 2026-12-05 03:31: a bill keeps asking unless it holds what it held when
+it was first marked (Decision 3), which adds a column; "No schema change" above no longer holds.
+
 ### Task 3b.1: Finding and closing the bills the old box sold
 
 **Files:**
 - Create: `apps/server/src/copied-bill-return.ts`
 - Modify: `apps/server/src/copied-bill-answer.ts` (gains `recordSoldOnOldBox`; its paid-on-old-box
-  ending moves to the shared function below, its tests pass unedited),
-  `apps/server/src/copied-bill-mark.ts` (gains the shared ending)
+  ending moves to the shared function below, its tests pass unedited)
 - Modify: `apps/server/src/testing/returned-sale.ts` (a seeding helper, below)
 - Test: `apps/server/src/copied-bill-return.test.ts` (the fixtures of
   `apps/server/src/copied-bill-answer.test.ts:31-62`: `provisionBillVenue`, `tabWith`,
@@ -437,7 +474,7 @@ lines (over half tests).
 **Interfaces:**
 - Consumes: `returnedSaleBills`, the `sold_on_old_box` answer (3a.1).
 - Produces: `endCopiedBillAsPaid(tx: Transaction, cfg: OriginConfig, billId: string, partyId: string | null):
-  Promise<number>` in `copied-bill-mark.ts`: what `answerCopiedBill` does after inserting its
+  Promise<number>` in `copied-bill-answer.ts`: what `answerCopiedBill` does after inserting its
   paid-on-old-box answer (`copied-bill-answer.ts:101-111`: status `abandoned` with revision + 1,
   then for a party bill `ensureFamilyBill` and `bumpPartyRevision`, then
   `withdrawPendingDepartmentTransfers`); returns the new revision.
@@ -445,8 +482,8 @@ lines (over half tests).
   Promise<void>` in `copied-bill-answer.ts`: inserts `{ answer: "sold_on_old_box", personId: null,
   saleId, oldInvoiceNumber: null, billRevision, answeredAt: nowIso() }`.
 - Produces: `billsSoldOnOldBox(db: Database | Transaction): Promise<string[]>` in
-  `copied-bill-return.ts`: the ids of table bills meeting Decision 1 (a), (b), (c) and (d). Reads
-  only.
+  `copied-bill-return.ts`: the ids of table bills meeting Decision 1 (a) to (e), (e) by the same
+  three checks as the close. Reads only.
 - Produces: `closeBillsSoldOnOldBox(tx: Transaction, cfg: OriginConfig, billIds: readonly string[],
   log: Logger): Promise<string[]>`, the ids it closed. For each id, in its own savepoint: re-check
   Decision 1 (a) to (d); check (e) by calling the three checks and treating an `AppError` as "leave
@@ -475,7 +512,8 @@ lines (over half tests).
     origin `handover_return`, no device; a dish can be sent to it (`send` from
     `testing/bill-venue.ts`).
   - Leaves the bill asking, writing nothing, one case each: `a Counter order the old box sold`; `a
-    receipt the old box did not take payment for` (`settled: false`); `an old invoice for a different
+    receipt the old box did not take payment for` (`settled: false`); `a receipt the old box took
+    payment for and then credited in full`; `a receipt the old box closed as a deferred payment`; `an old invoice for a different
     total` (`total` one cent more); `a dish added here after the copy` (a dish sent after
     `leaveOpenBillsForStaffTx`); `an unsent dish`; `a bill split before the switch and finished on the
     old box` (a received cash part payment on the bill, then the returned sale for the whole);

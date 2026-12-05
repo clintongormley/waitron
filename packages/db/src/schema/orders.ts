@@ -92,6 +92,11 @@ export const workingOrders = table(
     // Set by a restore or an emergency switch on every bill its copy held open or placed: that copy
     // may be behind the box that served the bill.
     beforeRestore: flag("before_restore").notNull().default(false),
+    // The fingerprint of what the bill held when an emergency switch first marked it
+    // `before_restore` (`apps/server/src/bills-left-for-staff.ts`); a restore's mark stores none,
+    // and the database refuses to change or clear it once set. The bill closes by itself as sold on
+    // the old box only while it holds one and still holds the same.
+    copiedFingerprint: label("copied_fingerprint"),
     settledAt: tsString("settled_at"),
     // Set ⇒ this counter order is delivered to that table; a party's bill names its party instead.
     deliveryTableId: id("delivery_table_id").references(() => diningTables.id),

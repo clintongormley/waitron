@@ -15,17 +15,19 @@ import * as bootPeerCheck from "./boot-peer-check.js";
 import * as database from "@waitron/db";
 import { Hono } from "hono";
 import { beforeEach, expect, it, vi } from "vitest";
-import {
-  CORE_MIGRATIONS,
-  openVenueDatabase,
-  stampDeployment,
-  writeNodeMembership,
-} from "@waitron/db";
+import { openVenueDatabase, stampDeployment, writeNodeMembership } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { seedNode, seedPerson, seedVenue } from "@waitron/db/testing/seed.js";
+import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import {
+  seedCashSale,
+  seedNode,
+  seedPerson,
+  seedVenue,
+  seedWorkingOrder,
+  seedZone,
+} from "@waitron/db/testing/seed.js";
 import { loadKeyRing, nodeSigningPublicKey } from "@waitron/credentials";
 import { endorseKey, signDocumentBody, type CanonicalValue } from "@waitron/membership";
-import { NODE_MIGRATIONS } from "@waitron/node-db";
 import type { ReturnRefusal, WaitronModule } from "@waitron/module";
 import { establishNodeIdentity, readNodeIdentityKey } from "./node-identity.js";
 import { pinMainBoxKey } from "./testing/pinned-main-box.js";
@@ -43,16 +45,23 @@ import { abandonReturn } from "./return-abandoned.js";
 import { advanceHandover } from "./handover-store.js";
 import { listServers, removeStandby } from "./membership-removal.js";
 import { signAsThisBox } from "./handover-signing.js";
-import { AppError } from "@waitron/shared";
+import { AppError, nodeId as asNodeId } from "@waitron/shared";
 import { caCertPath } from "./box-secrets.js";
 import { mintBoxAuthority, startBoxServer } from "./testing/box-authority.js";
+import { seedPendingCardPayment } from "./testing/bill-payment-fixture.js";
+import { seedReturnedSale } from "./testing/returned-sale.js";
+import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
+import { runRestoreHooks } from "./restore.js";
 
 vi.mock("./return-completion.js", async (importOriginal) => {
   const original = await importOriginal<typeof import("./return-completion.js")>();
   return { ...original, returnCompletedFor: vi.fn(original.returnCompletedFor) };
 });
 
-const suite = useVenueDb({ migrations: [CORE_MIGRATIONS, NODE_MIGRATIONS] });
+const suite = useVenueDb({
+  migrations: migrationOptionsFor(manifestSets(), null),
+  timeoutMs: 60_000,
+});
 const ring = loadKeyRing({
   WAITRON_CREDENTIALS_KEY: Buffer.alloc(32, 9).toString("base64"),
   WAITRON_CREDENTIALS_KEY_VERSION: "1",
@@ -61,6 +70,8 @@ let source: string;
 let receiver: string;
 let received: CanonicalValue[];
 let accounted: boolean;
+/** What the sample seat also writes when it stores a batch, in the route's own transaction. */
+let onReceive: ((tx: database.Transaction, batch: CanonicalValue) => Promise<void>) | undefined;
 const modules: WaitronModule[] = [
   {
     name: "sample",
@@ -70,8 +81,9 @@ const modules: WaitronModule[] = [
       summarise: async () => null,
       returnRecords: {
         read: async () => ["first", "second"],
-        receive: async (_tx, _source, batch, _now, owner) => {
+        receive: async (tx, _source, batch, _now, owner) => {
           received.push(batch);
+          await onReceive?.(tx, batch);
           return accounted || (owner.own?.accepted ?? []).includes(returnDigest(batch));
         },
         acceptPermission: "sample.accept",
@@ -94,6 +106,7 @@ const modules: WaitronModule[] = [
 beforeEach(async () => {
   received = [];
   accounted = true;
+  onReceive = undefined;
   await seedVenue(suite.db, { name: "Return venue" });
   await seedPerson(suite.db, { id: "person", displayName: "Handover operator" });
   await stampDeployment(suite.db, "preproduction");
@@ -149,6 +162,7 @@ function destination(
       modules,
       requireWritable,
       wake: () => {},
+      tradingContext: { nodeId: asNodeId(receiver), locale: "es", simplifiedInvoiceLimit: null },
     },
     log,
   );
@@ -645,6 +659,7 @@ function hoursDestination(destinationModules = hoursFirst) {
       modules: destinationModules,
       requireWritable: () => {},
       wake: () => {},
+      tradingContext: { nodeId: asNodeId(receiver), locale: "es", simplifiedInvoiceLimit: null },
     },
     () => {},
   );
@@ -2414,4 +2429,242 @@ it("refuses a batch whose part is neither absent nor others", async () => {
     { error: { code: "handover.return_refused", params: { reason: "batch" } } },
   ]);
   expect(received).toEqual([]);
+});
+
+/** A table bill of one 10.00 dish still asking "Has this table paid?": marked as an emergency
+ * switch marks it, by a restore's hooks, or, when `mark` is "bare", with no fingerprint set. */
+async function askingTableBill(mark: "switch" | "restore" | "bare" = "switch") {
+  const zone = await seedZone(suite.db, { name: "Terrace" });
+  const [table] = await suite.db
+    .insert(database.diningTables)
+    .values({ zoneId: zone.id, label: "Table 1" })
+    .returning({ id: database.diningTables.id });
+  const [party] = await suite.db
+    .insert(database.parties)
+    .values({ openedBy: "person" })
+    .returning({ id: database.parties.id });
+  await suite.db.insert(database.partyTables).values({ partyId: party!.id, tableId: table!.id });
+  const bill = await seedWorkingOrder(suite.db, {
+    nodeId: receiver,
+    status: "open",
+    partyId: party!.id,
+    beforeRestore: mark === "bare",
+  });
+  await suite.db.insert(database.workingOrderLines).values({
+    workingOrderId: bill.id,
+    lineNo: 1,
+    name: "Seafood rice",
+    descriptions: { es: "Seafood rice" },
+    quantity: 1000,
+    unitPriceGross: 1000,
+    lineTotal: 1000,
+  });
+  if (mark === "switch")
+    await database.withTransaction(suite.db, (tx) =>
+      leaveOpenBillsForStaffTx(tx, "emergency_switch"),
+    );
+  if (mark === "restore") {
+    await database.withTransaction(suite.db, (tx) =>
+      database.insertNodeSeriesTx(tx, receiver, [
+        { code: "R", purpose: "standard" },
+        { code: "RF", purpose: "full" },
+      ]),
+    );
+    await runRestoreHooks({
+      db: suite.db,
+      nodeDb: suite.node,
+      node: { nodeId: asNodeId(receiver) },
+      modules: [],
+      log: () => {},
+    });
+  }
+  return bill.id;
+}
+
+/** The sample seat stores, with the old box's second batch, its settled sale of 10.00 for `billId`,
+ * once however often that batch is resent; unlinked, the sale names no bill. */
+async function oldBoxSells(billId: string, linked = true) {
+  const { saleId: templateSaleId } = await seedCashSale(suite.db);
+  let saleId: string | undefined;
+  onReceive = async (tx, batch) => {
+    if (batch !== "second" || saleId !== undefined) return;
+    saleId = await seedReturnedSale(tx, { billId, nodeId: source, templateSaleId, linked });
+  };
+  return () => saleId;
+}
+
+async function billState(billId: string) {
+  const [bill] = await suite.db
+    .select({ status: database.workingOrders.status, marked: database.workingOrders.beforeRestore })
+    .from(database.workingOrders)
+    .where(eq(database.workingOrders.id, billId));
+  const answers = await suite.db
+    .select({
+      answer: database.copiedBillAnswers.answer,
+      saleId: database.copiedBillAnswers.saleId,
+    })
+    .from(database.copiedBillAnswers)
+    .where(eq(database.copiedBillAnswers.workingOrderId, billId));
+  return { ...bill!, answers };
+}
+
+it("closes a bill the old box sold once its batch is stored", async () => {
+  const billId = await askingTableBill();
+  const sold = await oldBoxSells(billId);
+  const app = destination();
+  const answers: { status: number; body: unknown }[] = [];
+  const result = await send(async (url, init) => {
+    const response = await app.request(String(url), init);
+    answers.push({ status: response.status, body: await response.clone().json() });
+    return response;
+  });
+  expect(result).toBe("confirmed");
+  expect(answers).toEqual([
+    {
+      status: 200,
+      body: expect.objectContaining({ body: expect.objectContaining({ accounted: true }) }),
+    },
+    {
+      status: 200,
+      body: expect.objectContaining({ body: expect.objectContaining({ accounted: true }) }),
+    },
+  ]);
+  expect(await billState(billId)).toEqual({
+    status: "abandoned",
+    marked: true,
+    answers: [{ answer: "sold_on_old_box", saleId: sold() }],
+  });
+});
+
+it("leaves a sold bill asking when its mark holds no fingerprint of what it held", async () => {
+  const billId = await askingTableBill("bare");
+  const sold = await oldBoxSells(billId);
+  const app = destination();
+  expect(await send(async (url, init) => app.request(String(url), init))).toBe("confirmed");
+  expect(sold()).toBeDefined();
+  expect(await billState(billId)).toEqual({ status: "open", marked: true, answers: [] });
+});
+
+it("leaves asking a sold bill that a restore marked", async () => {
+  const billId = await askingTableBill("restore");
+  expect(await billState(billId)).toEqual({ status: "open", marked: true, answers: [] });
+  const sold = await oldBoxSells(billId);
+  const app = destination();
+  expect(await send(async (url, init) => app.request(String(url), init))).toBe("confirmed");
+  expect(sold()).toBeDefined();
+  expect(await billState(billId)).toEqual({ status: "open", marked: true, answers: [] });
+});
+
+it("opens no write when no bill qualifies", async () => {
+  const billId = await askingTableBill();
+  const sold = await oldBoxSells(billId, false);
+  let writes = 0;
+  const app = destination(() => {
+    writes++;
+  });
+  let posts = 0;
+  expect(
+    await send(async (url, init) => {
+      posts++;
+      return app.request(String(url), init);
+    }),
+  ).toBe("confirmed");
+  expect(sold()).toBeDefined();
+  expect(posts).toBe(2);
+  expect(writes).toBe(posts);
+  expect(await billState(billId)).toEqual({ status: "open", marked: true, answers: [] });
+});
+
+it("keeps the receipt and the stored invoices when the close fails", async () => {
+  const billId = await askingTableBill();
+  const sold = await oldBoxSells(billId);
+  const logged: { event: string; fields: unknown }[] = [];
+  // Once the second batch is stored, the next write asked for is the close's.
+  const app = destination(
+    () => {
+      if (received.length === 2) throw new AppError("node.read_only", {});
+    },
+    suite,
+    (_level, event, fields) => logged.push({ event, fields }),
+  );
+  const statuses: number[] = [];
+  expect(
+    await send(async (url, init) => {
+      const response = await app.request(String(url), init);
+      statuses.push(response.status);
+      return response;
+    }),
+  ).toBe("confirmed");
+  expect(statuses).toEqual([200, 200]);
+  expect(
+    await suite.db
+      .select({ id: database.sales.id })
+      .from(database.sales)
+      .where(eq(database.sales.id, sold()!)),
+  ).toEqual([{ id: sold() }]);
+  expect(logged).toContainEqual({
+    event: "copied_bill.return_close_failed",
+    fields: { errorCode: "node.read_only" },
+  });
+  expect(await billState(billId)).toEqual({ status: "open", marked: true, answers: [] });
+});
+
+it("a resent batch closes nothing more", async () => {
+  const billId = await askingTableBill();
+  const sold = await oldBoxSells(billId);
+  const events: string[] = [];
+  const app = destination(
+    () => {},
+    suite,
+    (_level, event) => events.push(event),
+  );
+  for (let attempt = 0; attempt < 2; attempt++)
+    expect(await send(async (url, init) => app.request(String(url), init))).toBe("confirmed");
+  expect(received).toEqual(["first", "second", "first", "second"]);
+  expect(await billState(billId)).toEqual({
+    status: "abandoned",
+    marked: true,
+    answers: [{ answer: "sold_on_old_box", saleId: sold() }],
+  });
+  expect(events).not.toContain("copied_bill.return_close_failed");
+});
+
+it("closes on a later batch a bill whose close failed", async () => {
+  const billId = await askingTableBill();
+  const sold = await oldBoxSells(billId);
+  let readOnly = true;
+  const app = destination(() => {
+    if (readOnly && received.length === 2) throw new AppError("node.read_only", {});
+  });
+  expect(await send(async (url, init) => app.request(String(url), init))).toBe("confirmed");
+  expect(await billState(billId)).toEqual({ status: "open", marked: true, answers: [] });
+
+  readOnly = false;
+  expect(await send(async (url, init) => app.request(String(url), init))).toBe("confirmed");
+  expect(await billState(billId)).toEqual({
+    status: "abandoned",
+    marked: true,
+    answers: [{ answer: "sold_on_old_box", saleId: sold() }],
+  });
+});
+
+it("opens no write for a sold bill that still holds money here", async () => {
+  const billId = await askingTableBill();
+  await seedPendingCardPayment(suite.db, billId);
+  const sold = await oldBoxSells(billId);
+  let writes = 0;
+  const app = destination(() => {
+    writes++;
+  });
+  let posts = 0;
+  expect(
+    await send(async (url, init) => {
+      posts++;
+      return app.request(String(url), init);
+    }),
+  ).toBe("confirmed");
+  expect(sold()).toBeDefined();
+  expect(posts).toBe(2);
+  expect(writes).toBe(posts);
+  expect(await billState(billId)).toEqual({ status: "open", marked: true, answers: [] });
 });

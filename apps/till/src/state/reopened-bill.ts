@@ -48,7 +48,8 @@ export function reopenedTo(
 }
 
 /** The notice once bill `gone` left the screen for `shown`: its receipt or invoice cancelled when
- * Pay for items reopened it, else {@link goneNotice}. */
+ * Pay for items reopened it, paid on the old box when `bills` lists it so, else
+ * {@link goneNotice}. */
 export function noticeAfterGone(
   reopened: ItemsReopen | undefined,
   gone: string,
@@ -57,7 +58,9 @@ export function noticeAfterGone(
   shown: BillRef | undefined,
 ): BillNotice | null {
   if (reopened?.from === gone) return creditedNotice(bills, reopened);
-  return shown === undefined ? null : goneNotice(was, shown);
+  if (shown === undefined) return null;
+  const paid = bills.some((bill) => bill.workingOrderId === gone && bill.paidOnOldBox);
+  return goneNotice(was, shown, paid ? "paid_on_old_box" : "gone");
 }
 
 /** Whether a card that charged nothing left the chosen dishes on `own`, the bill Pay for items made
@@ -95,15 +98,30 @@ type BillRef = Pick<PartyBill, "billNumber" | "billName">;
 
 /** A notice above the table's bill, kept as facts and worded only when drawn, so it follows a
  * change of language: the bill on screen left the table (`gone`, null when it had no number), or
- * Pay for items credited a printed bill's receipt, or its invoice to `customer`. */
+ * ended as paid on the old box, or Pay for items credited a printed bill's receipt, or its invoice
+ * to `customer`. */
 export type BillNotice =
-  | { kind: "gone"; gone: BillRef | null; shown: BillRef }
+  | { kind: GoneKind; gone: BillRef | null; shown: BillRef }
   | { kind: "credited"; shown: BillRef; customer?: string };
 
 const refOf = ({ billNumber, billName }: BillRef): BillRef => ({ billNumber, billName });
 
-export function goneNotice(gone: BillRef | undefined, shown: BillRef): BillNotice {
-  return { kind: "gone", gone: gone === undefined ? null : refOf(gone), shown: refOf(shown) };
+type GoneKind = "gone" | "paid_on_old_box";
+
+const GONE_TEXT = {
+  gone: { numbered: "table.bill_gone", unnumbered: "table.bill_gone_unnumbered" },
+  paid_on_old_box: {
+    numbered: "table.bill_paid_on_old_box",
+    unnumbered: "table.bill_paid_on_old_box_unnumbered",
+  },
+} as const;
+
+export function goneNotice(
+  gone: BillRef | undefined,
+  shown: BillRef,
+  kind: GoneKind = "gone",
+): BillNotice {
+  return { kind, gone: gone === undefined ? null : refOf(gone), shown: refOf(shown) };
 }
 
 /** The notice on `to`, the bill Pay for items left the table on after crediting a printed bill
@@ -130,12 +148,14 @@ export function latestCorrectiveOf(
 export function billNoticeText(notice: BillNotice | null | undefined): string | null {
   if (notice === null || notice === undefined) return null;
   const shown = billLabel(notice.shown);
-  if (notice.kind === "gone")
-    return notice.gone === null
-      ? fill(t("table.bill_gone_unnumbered"), { shown })
-      : fill(t("table.bill_gone"), { gone: billLabel(notice.gone), shown });
-  if (notice.customer === undefined) return fill(t("table.bill_credited"), { shown });
-  return fill(t("table.bill_credited_full"), { customer: notice.customer, shown });
+  if (notice.kind === "credited")
+    return notice.customer === undefined
+      ? fill(t("table.bill_credited"), { shown })
+      : fill(t("table.bill_credited_full"), { customer: notice.customer, shown });
+  const text = GONE_TEXT[notice.kind];
+  return notice.gone === null
+    ? fill(t(text.unnumbered), { shown })
+    : fill(t(text.numbered), { gone: billLabel(notice.gone), shown });
 }
 
 /** The bill to switch to on closing a settlement document: `returnTo` unless it is already shown, or

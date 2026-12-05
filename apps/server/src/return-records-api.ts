@@ -4,7 +4,7 @@ import { readOpenHandoverOperation } from "@waitron/node-db";
 import { BEFORE_ACTIVATION } from "@waitron/handover";
 import { recordReturnBatchTx, returnCompletedFor } from "./return-completion.js";
 import { advanceHandoverTx } from "./handover-store.js";
-import { AppError } from "@waitron/shared";
+import { AppError, jobOrigin } from "@waitron/shared";
 import type { Hono } from "hono";
 import {
   handoverActivations,
@@ -14,7 +14,8 @@ import {
   type Transaction,
 } from "@waitron/db";
 import { canonicalize, type CanonicalValue } from "@waitron/membership";
-import { createErrorBoundary, readJsonBody, type Logger } from "@waitron/server-kit";
+import { codeOf, createErrorBoundary, readJsonBody, type Logger } from "@waitron/server-kit";
+import { billsSoldOnOldBox, closeBillsSoldOnOldBox } from "./copied-bill-return.js";
 import { signAsThisBox } from "./handover-signing.js";
 import { returnDigest, type ReturnRecordsDeps } from "./return-records.js";
 import {
@@ -24,6 +25,7 @@ import {
   refuseReturn,
   retainReturnClashes,
 } from "./return-clash-acceptance.js";
+import type { TradingContext } from "./trading-context.js";
 import "./errors.js";
 
 export function mountReturnRecordsApi(
@@ -31,6 +33,7 @@ export function mountReturnRecordsApi(
   deps: ReturnRecordsDeps & {
     requireWritable(): void;
     wake(): void;
+    tradingContext: TradingContext;
   },
   log: Logger,
 ): void {
@@ -130,6 +133,10 @@ export function mountReturnRecordsApi(
         }
         return result.complete;
       });
+      // Its own transaction, after the batch has committed: a failed close must not roll back the
+      // returned invoices, or the old box would resend them forever. Every asking bill is read, not
+      // only this batch's, so a close that failed once is retried by the next batch.
+      await closeSoldBills(deps, log);
       deps.wake();
       // A refusal must not undo facts the venue transaction has already accounted for.
       if (outcome === "before activation") refuseReturn("activating");
@@ -152,6 +159,23 @@ export function mountReturnRecordsApi(
       );
     }),
   );
+}
+
+async function closeSoldBills(
+  deps: ReturnRecordsDeps & { requireWritable(): void; tradingContext: TradingContext },
+  log: Logger,
+): Promise<void> {
+  try {
+    const billIds = await billsSoldOnOldBox(deps.db, log);
+    if (billIds.length === 0) return;
+    const cfg = { ...deps.tradingContext, origin: jobOrigin("handover_return") };
+    await withTransaction(deps.db, async (tx) => {
+      deps.requireWritable();
+      await closeBillsSoldOnOldBox(tx, cfg, billIds, log);
+    });
+  } catch (error) {
+    log("error", "copied_bill.return_close_failed", { errorCode: codeOf(error) });
+  }
 }
 
 async function matchingActivation(

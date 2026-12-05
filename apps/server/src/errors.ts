@@ -918,7 +918,7 @@ declare module "@waitron/shared" {
     "copied_bill.not_marked": { workingOrderId: string };
     /** A bill copied from the old box is refused a new payment, Pay for items, Print bill, Left
      * unpaid, Close as paid later, Reopen bill, cancelling, and dishes moved onto or off it, until
-     * staff answer whether its table paid there; a card payment already under way still completes. */
+     * it is answered; a card payment already under way still completes. */
     "copied_bill.unanswered": { workingOrderId: string };
     /**
      * The bill would come to less than its payments on account with their own receipts.

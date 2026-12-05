@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { billOf } from "../../test/bill-pay-app.js";
 import type { BillBalance } from "../api/payments-api.js";
 import type { BillEditExpected } from "../api/order-types.js";
+import { es } from "../i18n/strings.js";
 import { fill, setLocale, t } from "../i18n/t.js";
 import {
   billAfterDocument,
@@ -186,6 +187,39 @@ describe("reopenedTo and noticeAfterGone", () => {
       goneNotice(other, reopened),
     );
     expect(noticeAfterGone(undefined, "wo-6", [reopened], other, undefined)).toBeNull();
+  });
+
+  it("noticeAfterGone words a bill that left as paid on the old box", () => {
+    const left = billOf({ workingOrderId: "wo-6", billNumber: null, status: "abandoned" });
+    const paidThere = { ...left, paidOnOldBox: true as const };
+    const numbered = noticeAfterGone(undefined, "wo-6", [paidThere, reopened], other, reopened);
+    const unnumbered = noticeAfterGone(
+      undefined,
+      "wo-6",
+      [paidThere, reopened],
+      undefined,
+      reopened,
+    );
+    expect(billNoticeText(numbered)).toBe(
+      "Bill 3 was paid on the old box and is closed. Now showing Bill 2.",
+    );
+    expect(billNoticeText(unnumbered)).toBe(
+      "That bill was paid on the old box and is closed. Now showing Bill 2.",
+    );
+    setLocale("es");
+    try {
+      expect(billNoticeText(numbered)).toBe(
+        fill(es["table.bill_paid_on_old_box"], { gone: "Cuenta 3", shown: "Cuenta 2" }),
+      );
+      expect(billNoticeText(unnumbered)).toBe(
+        fill(es["table.bill_paid_on_old_box_unnumbered"], { shown: "Cuenta 2" }),
+      );
+    } finally {
+      setLocale("en");
+    }
+    expect(
+      billNoticeText(noticeAfterGone(undefined, "wo-6", [left, reopened], other, reopened)),
+    ).toBe("Bill 3 is no longer at this table. Now showing Bill 2.");
   });
 });
 

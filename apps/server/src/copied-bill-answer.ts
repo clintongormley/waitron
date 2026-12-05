@@ -9,8 +9,8 @@ import type { BillEditExpected } from "./order-drafts.js";
 import { bumpPartyRevision, ensureFamilyBill } from "./parties.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { refuseBillPaymentInFlight } from "./till-sale.js";
-import type { DeviceRequestConfig } from "./trading-context.js";
-import type { TillSaleDeps } from "./working-order-context.js";
+import type { DeviceRequestConfig, OriginConfig } from "./trading-context.js";
+import type { TillSaleDeps, WorkingOrderStatus } from "./working-order-context.js";
 import { VENUE_SERVICE } from "./modules.js";
 import "./errors.js";
 
@@ -58,11 +58,11 @@ export async function answerCopiedBill(
     operatorId: personId,
     expectedEdit: request.expectedEdit,
   });
-  // A copied card payment with no reader row stays pending only while its bill is marked.
-  await refuseBillPaymentInFlight(tx, billId, order.status);
   const answeredAt = nowIso();
 
   if (request.answer === "normal") {
+    // A copied card payment with no reader row stays pending only while its bill is marked.
+    await refuseBillPaymentInFlight(tx, billId, order.status);
     await tx.insert(copiedBillAnswers).values({
       workingOrderId: billId,
       billRevision: order.revision,
@@ -81,8 +81,7 @@ export async function answerCopiedBill(
     return { revision: await billRevision(tx, billId) };
   }
 
-  await refuseBillHoldingMoney(tx, [billId]);
-  await assertBillHasNoUnsent(tx, billId);
+  await refuseEndingCopiedBill(tx, billId, order.status);
   const number = oldInvoiceNumber(request.oldInvoiceNumber);
   const [sale] = await tx
     .select({ id: sales.id })
@@ -98,17 +97,60 @@ export async function answerCopiedBill(
     personId,
     answeredAt,
   });
+  return { revision: await endCopiedBillAsPaid(tx, cfg, billId, order.partyId) };
+}
+
+/** Refuses ending a copied bill as paid on the old box while a card payment on it, or a refund of
+ * one of its part payments, is under way, it holds money, or a dish on it is unsent. A pending
+ * refund of one of its sales is not seen here. */
+export async function refuseEndingCopiedBill(
+  tx: Transaction,
+  billId: string,
+  status: WorkingOrderStatus,
+): Promise<void> {
+  // A copied card payment with no reader row stays pending only while its bill is marked.
+  await refuseBillPaymentInFlight(tx, billId, status);
+  await refuseBillHoldingMoney(tx, [billId]);
+  await assertBillHasNoUnsent(tx, billId);
+}
+
+/** Ends a copied bill as paid on the old box, keeping any receipt it holds: a party left with no
+ * bill gets a fresh one. Returns the bill's new revision. */
+export async function endCopiedBillAsPaid(
+  tx: Transaction,
+  cfg: OriginConfig,
+  billId: string,
+  partyId: string | null,
+): Promise<number> {
   const [ended] = await tx
     .update(workingOrders)
     .set({ status: "abandoned", revision: sql`${workingOrders.revision} + 1` })
     .where(eq(workingOrders.id, billId))
     .returning({ revision: workingOrders.revision });
-  if (order.partyId !== null) {
-    await ensureFamilyBill(tx, cfg, order.partyId);
-    await bumpPartyRevision(tx, order.partyId);
+  if (partyId !== null) {
+    await ensureFamilyBill(tx, cfg, partyId);
+    await bumpPartyRevision(tx, partyId);
   }
   await VENUE_SERVICE.withdrawPendingDepartmentTransfers(tx, [billId]);
-  return { revision: ended!.revision };
+  return ended!.revision;
+}
+
+/** Records that the old box sold the copied bill `billId` as `saleId`, with nobody answering. */
+export async function recordSoldOnOldBox(
+  tx: Transaction,
+  billId: string,
+  billRevision: number,
+  saleId: string,
+): Promise<void> {
+  await tx.insert(copiedBillAnswers).values({
+    workingOrderId: billId,
+    billRevision,
+    answer: "sold_on_old_box",
+    personId: null,
+    saleId,
+    oldInvoiceNumber: null,
+    answeredAt: nowIso(),
+  });
 }
 
 async function bumpBillRevision(tx: Transaction, billId: string): Promise<void> {

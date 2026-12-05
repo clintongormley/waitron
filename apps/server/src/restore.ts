@@ -885,7 +885,7 @@ export async function runRestoreHooks(args: {
       throw wrapHookError(owner, err);
     }
     // Bills from before a restore are left for staff (D6).
-    await leaveOpenBillsForStaffTx(tx);
+    await leaveOpenBillsForStaffTx(tx, "restore");
     for (const m of args.modules) {
       if (m.backup?.restore !== undefined) {
         try {

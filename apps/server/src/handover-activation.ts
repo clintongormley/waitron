@@ -162,7 +162,8 @@ async function activate(
                 personId: credentials.personId,
                 activatedAt: nowIso(),
               });
-              if (operation.scenario === "emergency") await leaveOpenBillsForStaffTx(tx);
+              if (operation.scenario === "emergency")
+                await leaveOpenBillsForStaffTx(tx, "emergency_switch");
               return series;
             }),
           // Venue first, node after: a repeat finishes this record from the committed row, and no record

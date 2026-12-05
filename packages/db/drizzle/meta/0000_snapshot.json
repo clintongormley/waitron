@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "de190159-4b1e-43c0-8123-d47653091f77",
+  "id": "0abf3755-2ec9-4220-9d5f-2b4ce6246a86",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -1261,6 +1261,13 @@
           "autoincrement": false,
           "default": false
         },
+        "copied_fingerprint": {
+          "name": "copied_fingerprint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "settled_at": {
           "name": "settled_at",
           "type": "text",
@@ -2112,6 +2119,13 @@
           "name": "order_events_line_idx",
           "columns": [
             "line_id"
+          ],
+          "isUnique": false
+        },
+        "order_events_from_order_idx": {
+          "name": "order_events_from_order_idx",
+          "columns": [
+            "from_order_id"
           ],
           "isUnique": false
         }

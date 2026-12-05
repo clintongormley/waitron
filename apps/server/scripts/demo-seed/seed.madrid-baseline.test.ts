@@ -3770,6 +3770,12 @@ for (const locale of ["en", "es"] as const) {
       );
       for (const row of Object.values(retainedOrders.rows))
         row.kitchen_ticketed = ticketBills.has(row.id) ? 1 : 0;
+      retainedOrders.columns.splice(
+        retainedOrders.columns.findIndex((column) => column.name === "before_restore") + 1,
+        0,
+        { name: "copied_fingerprint", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 },
+      );
+      for (const row of Object.values(retainedOrders.rows)) row.copied_fingerprint = null;
       // Every top-level product has one takeaway rate from the beginning of time: the deli's cheeses
       // 4%, the drinks it lists 21%, and the rest the area's 10%.
       const takeawayRates = expected[phase].tables.product_takeaway_vat_rates!;

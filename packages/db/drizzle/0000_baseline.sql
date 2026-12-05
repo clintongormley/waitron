@@ -202,6 +202,7 @@ CREATE TABLE `working_orders` (
 	`opened_at` text NOT NULL,
 	`trusted_opened_at` text,
 	`before_restore` integer DEFAULT false NOT NULL,
+	`copied_fingerprint` text,
 	`settled_at` text,
 	`delivery_table_id` text,
 	`delivery_table_label` text,
@@ -342,6 +343,7 @@ CREATE INDEX `order_events_party_idx` ON `order_events` (`party_id`);--> stateme
 CREATE INDEX `order_events_group_idx` ON `order_events` (`group_id`);--> statement-breakpoint
 CREATE INDEX `order_events_draft_idx` ON `order_events` (`draft_id`);--> statement-breakpoint
 CREATE INDEX `order_events_line_idx` ON `order_events` (`line_id`);--> statement-breakpoint
+CREATE INDEX `order_events_from_order_idx` ON `order_events` (`from_order_id`);--> statement-breakpoint
 CREATE TABLE `sale_line_dishes` (
 	`id` text PRIMARY KEY NOT NULL,
 	`sale_line_id` text NOT NULL,
@@ -3897,18 +3899,22 @@ BEGIN
 END;
 --> statement-breakpoint
 -- Its first placed-to-open branch names the modes `paysAfterSending` (apps/server/src/working-order-context.ts)
--- lists; the two lists change together, and nothing guards that.
+-- lists; the two lists change together, and nothing guards that. A bill's copied fingerprint, in
+-- every status, is set only from none and then never changed or cleared.
 CREATE TRIGGER working_orders_enforce_transition
 BEFORE UPDATE ON working_orders
 FOR EACH ROW
 BEGIN
   SELECT raise(abort, 'working order cannot make that transition')
-  WHERE NOT (
+  WHERE (old.copied_fingerprint IS NOT NULL
+         AND new.copied_fingerprint IS NOT old.copied_fingerprint)
+    OR NOT (
     (old.status = 'open' AND new.kitchen_ticketed IS old.kitchen_ticketed)
     OR (old.status = 'placed' AND new.status IN ('settled', 'abandoned')
         AND new.kitchen_ticketed IS old.kitchen_ticketed
         AND new.trusted_opened_at IS old.trusted_opened_at
         AND new.before_restore IS old.before_restore
+        AND new.copied_fingerprint IS old.copied_fingerprint
         AND new.invoice_type IS old.invoice_type
         AND new.recipient_tax_id IS old.recipient_tax_id
         AND new.recipient_legal_name IS old.recipient_legal_name
@@ -3933,6 +3939,7 @@ BEGIN
         AND new.opened_at IS old.opened_at
         AND new.trusted_opened_at IS old.trusted_opened_at
         AND new.before_restore IS old.before_restore
+        AND new.copied_fingerprint IS old.copied_fingerprint
         AND new.settled_at IS old.settled_at
         AND new.collected_at IS old.collected_at
         AND new.dining IS old.dining
@@ -3966,6 +3973,7 @@ BEGIN
         AND new.opened_at IS old.opened_at
         AND new.trusted_opened_at IS old.trusted_opened_at
         AND new.before_restore IS old.before_restore
+        AND new.copied_fingerprint IS old.copied_fingerprint
         AND new.settled_at IS old.settled_at
         AND new.delivery_table_id IS old.delivery_table_id
         AND new.delivery_table_label IS old.delivery_table_label
@@ -4008,6 +4016,7 @@ BEGIN
         AND new.opened_at IS old.opened_at
         AND new.trusted_opened_at IS old.trusted_opened_at
         AND new.before_restore IS old.before_restore
+        AND new.copied_fingerprint IS old.copied_fingerprint
         AND new.settled_at IS old.settled_at
         AND new.delivery_table_id IS old.delivery_table_id
         AND new.delivery_table_label IS old.delivery_table_label
@@ -4054,6 +4063,7 @@ BEGIN
         AND new.opened_at IS old.opened_at
         AND new.trusted_opened_at IS old.trusted_opened_at
         AND new.before_restore IS old.before_restore
+        AND new.copied_fingerprint IS old.copied_fingerprint
         AND new.settled_at IS old.settled_at
         AND new.delivery_table_id IS old.delivery_table_id
         AND new.revision IS old.revision
@@ -4100,6 +4110,7 @@ BEGIN
         AND new.opened_at IS old.opened_at
         AND new.trusted_opened_at IS old.trusted_opened_at
         AND new.before_restore IS old.before_restore
+        AND new.copied_fingerprint IS old.copied_fingerprint
         AND new.settled_at IS old.settled_at
         AND new.collected_at IS old.collected_at
         AND new.delivery_table_id IS old.delivery_table_id
@@ -4131,6 +4142,7 @@ BEGIN
         AND new.opened_at IS old.opened_at
         AND new.trusted_opened_at IS old.trusted_opened_at
         AND new.before_restore IS old.before_restore
+        AND new.copied_fingerprint IS old.copied_fingerprint
         AND new.settled_at IS old.settled_at
         AND new.collected_at IS old.collected_at
         AND new.revision IS old.revision
@@ -4159,6 +4171,7 @@ BEGIN
         AND new.kitchen_ticketed IS old.kitchen_ticketed
         AND old.trusted_opened_at IS NULL AND new.trusted_opened_at IS NOT NULL
         AND new.before_restore IS old.before_restore
+        AND new.copied_fingerprint IS old.copied_fingerprint
         AND new.id IS old.id
         AND new.source IS old.source
         AND new.device_id IS old.device_id
@@ -4232,6 +4245,7 @@ BEGIN
     OR (old.status = 'placed' AND new.status = 'placed'
         AND new.kitchen_ticketed IS old.kitchen_ticketed
         AND old.before_restore = 1 AND new.before_restore = 0
+        AND new.copied_fingerprint IS old.copied_fingerprint
         AND EXISTS (SELECT 1 FROM copied_bill_answers
                     WHERE working_order_id = old.id AND bill_revision = old.revision
                       AND answer = 'normal')

@@ -161,6 +161,7 @@ it("returns a real fiscal tail between isolated boxes and files it through the r
         wakes++;
       },
       now: () => now,
+      tradingContext: { nodeId: receiverId, locale: "es", simplifiedInvoiceLimit: null },
     },
     () => {},
   );
@@ -482,6 +483,7 @@ async function activatedTakeover(options: {
       requireWritable: () => {},
       wake: () => {},
       now: () => now,
+      tradingContext: { nodeId: receiverId, locale: "es", simplifiedInvoiceLimit: null },
     },
     () => {},
   );
@@ -855,6 +857,7 @@ it("returns an earlier box's records the main box lacks before the old box's own
     requireWritable: () => {},
     wake: () => {},
     now: () => now,
+    tradingContext: { nodeId: receiverId, locale: "es", simplifiedInvoiceLimit: null },
   };
   mountReturnRecordsApi(app, receiverDeps, () => {});
   mountResetOrderApi(app, { ...receiverDeps, reloadStream: async () => {} }, () => {});

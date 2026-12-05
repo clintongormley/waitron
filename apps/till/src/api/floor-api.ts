@@ -167,6 +167,8 @@ export interface PartyBill {
   /** An open or placed bill copied from the old box (an emergency switch or a restore) that can
    * still be answered "Has this table paid?"; absent on every other bill. */
   fromCopy?: true;
+  /** An abandoned bill answered, by staff or by the box itself, as paid on the old box. */
+  paidOnOldBox?: true;
   total: string;
   outstanding: string;
   overpaid?: string;
