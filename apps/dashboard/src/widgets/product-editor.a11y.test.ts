@@ -396,7 +396,9 @@ describe.each(["light", "dark"] as const)("product editor accessibility (%s)", (
       expect(
         picker.shadowRoot!.querySelector('[data-choice="inherit"]')!.getAttribute("aria-pressed"),
       ).toBe("true");
-      expect(picker.shadowRoot!.querySelectorAll(".inherited").length).toBeGreaterThan(0);
+      expect(
+        picker.shadowRoot!.querySelectorAll('.derived[aria-pressed="true"]').length,
+      ).toBeGreaterThan(0);
       const area = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-textarea"]>(
         "wt-textarea[name=description-en]",
       )!;

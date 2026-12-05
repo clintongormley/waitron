@@ -37,9 +37,9 @@ export class WtHelpSwitch extends LitElement {
       }
 
       button[aria-pressed="true"] {
-        border-color: var(--wt-color-primary);
-        background: var(--wt-color-surface-lifted);
-        color: var(--wt-color-text);
+        border-color: var(--wt-color-text);
+        background: var(--wt-color-text);
+        color: var(--wt-color-surface);
       }
 
       @media (forced-colors: active) {

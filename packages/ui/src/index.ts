@@ -212,6 +212,7 @@ export {
   subscribeHelpMode,
 } from "./help-mode.js";
 export { themeChoices, themeChoicesStyles, themeLabelsPerLocale } from "./theme-choices.js";
+export { togglePill, togglePillStyles, type TogglePillOptions } from "./toggle-pill.js";
 
 export {
   UrlStateController,

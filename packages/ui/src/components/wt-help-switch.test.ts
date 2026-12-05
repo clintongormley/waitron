@@ -80,15 +80,17 @@ test("is a --wt-tap-min target", async () => {
 test("paints from the tokens", async () => {
   const el = (await mount("<wt-help-switch></wt-help-switch>")) as WtHelpSwitch;
   host.style.setProperty("--wt-color-text-muted", "rgb(1, 2, 3)");
-  host.style.setProperty("--wt-color-primary", "rgb(4, 5, 6)");
-  host.style.setProperty("--wt-color-surface-lifted", "rgb(7, 8, 9)");
+  host.style.setProperty("--wt-color-text", "rgb(4, 5, 6)");
+  host.style.setProperty("--wt-color-surface", "rgb(247, 248, 249)");
   expect(getComputedStyle(buttonOf(el)).color).toBe("rgb(1, 2, 3)");
   setHelpMode(true);
   await el.updateComplete;
   const pressed = getComputedStyle(buttonOf(el));
-  expect(pressed.backgroundColor).toBe("rgb(7, 8, 9)");
+  expect(pressed.backgroundColor).toBe("rgb(4, 5, 6)");
   expect(pressed.borderColor).toBe("rgb(4, 5, 6)");
+  expect(pressed.color).toBe("rgb(247, 248, 249)");
   expect(parseFloat(pressed.borderWidth)).toBeGreaterThan(0);
+  expect(buttonOf(el).querySelector("wt-icon")!.getAttribute("name")).toBe("help");
 });
 
 test("takes the app's word for Help", async () => {

@@ -1,0 +1,203 @@
+import { html, render } from "lit";
+import { afterEach, expect, it, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import { togglePill, togglePillStyles, type TogglePillOptions } from "./toggle-pill.js";
+import { applyTokens } from "./tokens/index.js";
+
+const hosts: HTMLElement[] = [];
+afterEach(() => {
+  for (const host of hosts.splice(0)) host.remove();
+});
+
+function mountPills(pills: TogglePillOptions[], theme?: "light" | "dark", width = 600) {
+  const host = document.createElement("div");
+  host.style.width = `${width}px`;
+  document.body.append(host);
+  hosts.push(host);
+  applyTokens(host);
+  if (theme) host.setAttribute("data-theme", theme);
+  const root = host.attachShadow({ mode: "open" });
+  root.adoptedStyleSheets = [togglePillStyles.styleSheet!];
+  const draw = (next: TogglePillOptions[]) =>
+    render(
+      html`<div class="toggle-pills" role="group" aria-label="Allergens">
+        ${next.map((pill) => togglePill(pill))}
+      </div>`,
+      root,
+    );
+  draw(pills);
+  const buttons = [...root.querySelectorAll<HTMLButtonElement>("button")];
+  return { host, root, buttons, draw };
+}
+
+/** Resolves a colour expression the way the pill's own styles do, inside the same root. */
+function resolved(root: ShadowRoot, property: "color" | "backgroundColor", value: string) {
+  const probe = document.createElement("span");
+  probe.style[property] = value;
+  root.append(probe);
+  const out = getComputedStyle(probe)[property];
+  probe.remove();
+  return out;
+}
+
+const pill = (over: Partial<TogglePillOptions> = {}): TogglePillOptions => ({
+  label: "Milk",
+  pressed: false,
+  onClick: () => {},
+  ...over,
+});
+
+it("draws a native toggle button with its icon and name, and a tick only when on", () => {
+  const { buttons } = mountPills([
+    pill({ icon: "allergen-milk" }),
+    pill({ label: "Eggs", pressed: true, icon: "allergen-eggs" }),
+  ]);
+  const [off, on] = buttons;
+  expect(off!.type).toBe("button");
+  expect(off!.getAttribute("aria-pressed")).toBe("false");
+  expect(on!.getAttribute("aria-pressed")).toBe("true");
+  expect(off!.querySelector('wt-icon[name="check"]')).toBeNull();
+  expect([...on!.querySelectorAll("wt-icon")].map((i) => i.getAttribute("name"))).toEqual([
+    "check",
+    "allergen-eggs",
+  ]);
+  expect(on!.querySelector('wt-icon[name="check"]')!.getAttribute("aria-hidden")).toBe("true");
+  expect(on!.textContent!.trim()).toBe("Eggs");
+});
+
+it("names a derived pick with its hint, muted beside the name", async () => {
+  const { root, buttons } = mountPills([
+    pill({ label: "Vegetarian", pressed: true, derived: true, hint: "· from Vegan" }),
+  ]);
+  const button = buttons[0]!;
+  await expect.element(page.elementLocator(button)).toHaveAccessibleName("Vegetarian · from Vegan");
+  const hint = button.querySelector<HTMLElement>(".toggle-pill-hint")!;
+  expect(hint.textContent!.trim()).toBe("· from Vegan");
+  expect(getComputedStyle(hint).color).toBe(resolved(root, "color", "var(--wt-color-text-muted)"));
+});
+
+it("hands clicks to onClick and carries the caller's name, data and error link", () => {
+  const onClick = vi.fn();
+  const { buttons } = mountPills([
+    pill({
+      onClick,
+      name: "allergens",
+      data: { choice: "allergen-milk", test: "milk" },
+      errorId: "allergens-error",
+    }),
+    pill({ label: "Eggs" }),
+  ]);
+  const [milk, eggs] = buttons;
+  milk!.click();
+  expect(onClick).toHaveBeenCalledOnce();
+  expect(milk!.name).toBe("allergens");
+  expect(milk!.dataset.choice).toBe("allergen-milk");
+  expect(milk!.dataset.test).toBe("milk");
+  expect(milk!.getAttribute("aria-invalid")).toBe("true");
+  expect(milk!.getAttribute("aria-describedby")).toBe("allergens-error");
+  expect(eggs!.hasAttribute("name")).toBe(false);
+  expect(eggs!.hasAttribute("aria-invalid")).toBe(false);
+  expect(eggs!.hasAttribute("aria-describedby")).toBe(false);
+});
+
+it.each(["light", "dark"] as const)(
+  "paints off, on, derived and dashed pills from the tokens in the %s theme",
+  (theme) => {
+    const { root, buttons } = mountPills(
+      [
+        pill(),
+        pill({ label: "Eggs", pressed: true }),
+        pill({ label: "No meat", pressed: true, derived: true }),
+        pill({ label: "Contains none of the 14", dashed: true }),
+      ],
+      theme,
+    );
+    const [off, on, derived, dashed] = buttons.map((b) => getComputedStyle(b));
+    const text = resolved(root, "color", "var(--wt-color-text)");
+    const surface = resolved(root, "backgroundColor", "var(--wt-color-surface)");
+    const border = resolved(root, "color", "var(--wt-color-border)");
+    const pale = resolved(
+      root,
+      "backgroundColor",
+      "color-mix(in srgb, var(--wt-color-text) 8%, var(--wt-color-surface))",
+    );
+    const radius = getComputedStyle(root.host).getPropertyValue("--wt-radius-full").trim();
+    const bold = getComputedStyle(root.host).getPropertyValue("--wt-font-weight-bold").trim();
+
+    expect(off!.backgroundColor).toBe(surface);
+    expect(off!.color).toBe(text);
+    expect(off!.borderTopColor).toBe(border);
+    expect(off!.borderTopWidth).toBe("1px");
+    expect(off!.borderTopStyle).toBe("solid");
+    expect(off!.borderTopLeftRadius).toBe(radius);
+    expect(off!.fontWeight).not.toBe(bold);
+
+    expect(on!.backgroundColor).toBe(text);
+    expect(on!.borderTopColor).toBe(text);
+    expect(on!.color).toBe(resolved(root, "color", "var(--wt-color-surface)"));
+    expect(on!.fontWeight).toBe(bold);
+
+    expect(derived!.backgroundColor).toBe(pale);
+    expect(derived!.backgroundColor).not.toBe(surface);
+    expect(derived!.borderTopColor).toBe("rgba(0, 0, 0, 0)");
+    expect(derived!.color).toBe(text);
+
+    expect(dashed!.borderTopStyle).toBe("dashed");
+  },
+);
+
+it("dims a disabled pick but keeps a disabled derived pick readable", () => {
+  const { host, buttons } = mountPills([
+    pill({ disabled: true }),
+    pill({ label: "No fish", pressed: true, derived: true, disabled: true }),
+    pill({ label: "Barley", derived: true, disabled: true }),
+  ]);
+  host.style.setProperty("--wt-opacity-disabled", "0.23");
+  const [dimmed, derived, derivedOff] = buttons;
+  expect(dimmed!.disabled).toBe(true);
+  expect(getComputedStyle(dimmed!).opacity).toBe("0.23");
+  expect(getComputedStyle(dimmed!).cursor).toBe("default");
+  expect(derived!.disabled).toBe(true);
+  expect(getComputedStyle(derived!).opacity).toBe("1");
+  expect(getComputedStyle(derivedOff!).opacity).toBe("1");
+});
+
+it("wraps pills a small space apart, each at least a tap target, without overflowing", () => {
+  const labels = ["Cereals containing gluten", "Crustaceans", "Eggs", "Fish", "Peanuts", "Milk"];
+  const { host, root, buttons } = mountPills(
+    labels.map((label, i) => pill({ label, pressed: i === 2 })),
+    undefined,
+    320,
+  );
+  const group = root.querySelector<HTMLElement>(".toggle-pills")!;
+  const space = parseFloat(getComputedStyle(host).getPropertyValue("--wt-space-2"));
+  expect(getComputedStyle(group).columnGap).toBe(`${space}px`);
+  expect(getComputedStyle(group).rowGap).toBe(`${space}px`);
+  const boxes = buttons.map((b) => b.getBoundingClientRect());
+  expect(new Set(boxes.map((r) => Math.round(r.top))).size).toBeGreaterThan(1);
+  const tap = parseFloat(getComputedStyle(host).getPropertyValue("--wt-tap-min"));
+  for (const [i, r] of boxes.entries()) {
+    expect(r.height).toBeGreaterThanOrEqual(tap);
+    expect(r.right).toBeLessThanOrEqual(group.getBoundingClientRect().right + 0.5);
+    expect(buttons[i]!.scrollWidth).toBeLessThanOrEqual(buttons[i]!.clientWidth + 1);
+  }
+});
+
+it("rings a keyboard-focused pill with the focus tokens", async () => {
+  const { buttons } = mountPills([pill()]);
+  await userEvent.tab();
+  expect(buttons[0]!.matches(":focus-visible")).toBe(true);
+  const style = getComputedStyle(buttons[0]!);
+  expect(style.outlineStyle).toBe("solid");
+  expect(parseFloat(style.outlineWidth)).toBeGreaterThan(0);
+});
+
+it("updates a pill in place when it is drawn again", () => {
+  const { root, buttons, draw } = mountPills([pill({ data: { test: "milk" } })]);
+  draw([pill({ pressed: true, data: { test: "milk" } })]);
+  const again = root.querySelector<HTMLButtonElement>("button")!;
+  expect(again).toBe(buttons[0]);
+  expect(again.getAttribute("aria-pressed")).toBe("true");
+  expect(again.dataset.test).toBe("milk");
+  expect(again.querySelector('wt-icon[name="check"]')).not.toBeNull();
+});

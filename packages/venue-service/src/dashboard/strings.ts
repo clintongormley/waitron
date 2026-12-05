@@ -13,7 +13,7 @@ const en = {
   "calendar.selection_count": "{count} days selected",
   "calendar.selection_count_one": "1 day selected",
   "calendar.select_days": "Select days",
-  "calendar.selecting_days": "✓ Selecting days",
+  "calendar.selecting_days": "Selecting days",
   "calendar.selection_hint":
     "Click days to tick them, or drag across several. The ticks stay while you move between Year, Month and Week.",
   "calendar.selection_done": "Done",
@@ -1127,7 +1127,7 @@ const es: Record<keyof typeof en, string> = {
   "calendar.selection_count": "{count} días seleccionados",
   "calendar.selection_count_one": "1 día seleccionado",
   "calendar.select_days": "Seleccionar días",
-  "calendar.selecting_days": "✓ Seleccionando días",
+  "calendar.selecting_days": "Seleccionando días",
   "calendar.selection_hint":
     "Marca días con un clic o arrastra para marcar varios. La selección se mantiene al cambiar entre Año, Mes y Semana.",
   "calendar.selection_done": "Listo",

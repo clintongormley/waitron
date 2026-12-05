@@ -69,14 +69,24 @@ describe.each(["light", "dark"] as const)("product nutrition (%s)", (theme) => {
       { value: { allergens: { milk: {} }, dietaryDeclarations: ["vegan"] } },
       theme,
     );
-    el.style.setProperty("--wt-color-primary", "rgb(12, 34, 56)");
-    el.style.setProperty("--wt-color-surface-lifted", "rgb(67, 89, 101)");
+    el.style.setProperty("--wt-color-text", "rgb(12, 34, 56)");
+    el.style.setProperty("--wt-color-surface", "rgb(240, 241, 242)");
+    el.style.setProperty("--wt-color-text-muted", "rgb(67, 89, 101)");
     el.style.setProperty("--wt-radius-full", "17px");
     const chosen = el.shadowRoot!.querySelector<HTMLElement>('[data-choice="allergen-milk"]')!;
     const implied = el.shadowRoot!.querySelector<HTMLElement>('[data-choice="diet-vegetarian"]')!;
     expect(getComputedStyle(chosen).backgroundColor).toBe("rgb(12, 34, 56)");
+    expect(getComputedStyle(chosen).color).toBe("rgb(240, 241, 242)");
     expect(getComputedStyle(chosen).borderRadius).toBe("17px");
-    expect(getComputedStyle(implied).backgroundColor).toBe("rgb(67, 89, 101)");
+    const probe = document.createElement("span");
+    probe.style.background = "color-mix(in srgb, var(--wt-color-text) 8%, var(--wt-color-surface))";
+    el.shadowRoot!.append(probe);
+    expect(getComputedStyle(implied).backgroundColor).toBe(getComputedStyle(probe).backgroundColor);
+    expect(getComputedStyle(implied).color).toBe("rgb(12, 34, 56)");
+    expect(getComputedStyle(implied.querySelector(".toggle-pill-hint")!).color).toBe(
+      "rgb(67, 89, 101)",
+    );
+    probe.remove();
     const icon = chosen.querySelector("wt-icon")!;
     await icon.updateComplete;
     expect(icon.shadowRoot!.querySelector("path")!.getAttribute("d")!.length).toBeGreaterThan(10);

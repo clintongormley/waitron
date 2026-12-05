@@ -74,6 +74,49 @@ describe("till-diet-filter", () => {
     ).toEqual([...ALLERGEN_CODES]);
   });
 
+  it("draws the choices as wrapping pills, filled with a tick when on, and keeps Back a plain button", async () => {
+    const { el } = await mountWidget<TillDietFilter>("till-diet-filter", {
+      selected: { diets: ["vegan"], exclude: { nuts: "all" } },
+    });
+    await open(el);
+    const root = el.shadowRoot!;
+    const probe = document.createElement("span");
+    probe.style.color = "var(--wt-color-text)";
+    probe.style.background = "var(--wt-color-surface)";
+    probe.style.borderRadius = "var(--wt-radius-full)";
+    root.append(probe);
+    const ink = getComputedStyle(probe);
+    const groups = [...root.querySelectorAll<HTMLElement>('[role="group"]')];
+    expect(groups).toHaveLength(2);
+    for (const group of groups) {
+      expect(getComputedStyle(group).display).toBe("flex");
+      expect(getComputedStyle(group).flexWrap).toBe("wrap");
+    }
+    const vegan = option(el, "diet-filter-vegan");
+    const vegetarian = option(el, "diet-filter-vegetarian");
+    expect(getComputedStyle(vegan).backgroundColor).toBe(ink.color);
+    expect(getComputedStyle(vegan).color).toBe(ink.backgroundColor);
+    expect(getComputedStyle(vegan).borderTopLeftRadius).toBe(ink.borderTopLeftRadius);
+    expect(vegan.querySelector('wt-icon[name="check"]')).not.toBeNull();
+    expect(getComputedStyle(vegetarian).backgroundColor).toBe(ink.backgroundColor);
+    expect(vegetarian.querySelector('wt-icon[name="check"]')).toBeNull();
+    const nuts = root.querySelector<HTMLElement>('[data-allergen="nuts"]')!;
+    expect(getComputedStyle(nuts).backgroundColor).toBe(ink.color);
+    await userEvent.click(nuts);
+    await el.updateComplete;
+    const all = option(el, "kind-all");
+    expect(all.classList.contains("toggle-pill")).toBe(true);
+    expect(getComputedStyle(all).backgroundColor).toBe(ink.color);
+    expect(getComputedStyle(option(el, "kind-walnuts")).borderTopLeftRadius).toBe(
+      ink.borderTopLeftRadius,
+    );
+    const back = root.querySelector<HTMLElement>("[data-filter-back]")!;
+    expect(back.classList.contains("toggle-pill")).toBe(false);
+    expect(back.hasAttribute("aria-pressed")).toBe(false);
+    expect(getComputedStyle(back).borderTopLeftRadius).not.toBe(ink.borderTopLeftRadius);
+    probe.remove();
+  });
+
   it("A738 emits a bubbling composed immutable selection, keeping the parent in control", async () => {
     const selected: MenuFilters = { diets: ["vegan"], exclude: { milk: "all" } };
     const { el } = await mountWidget<TillDietFilter>("till-diet-filter", { selected });

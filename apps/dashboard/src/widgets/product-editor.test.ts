@@ -4882,17 +4882,22 @@ it.each([
   },
 );
 
-it("draws inherited nutritional values as muted chips with read-only allergens", async () => {
+it("draws inherited nutritional values as pale chips with read-only allergens", async () => {
   const el = await mountVariant();
   await openSection(el, "details");
   const picker = el.shadowRoot!.querySelector("dashboard-product-nutrition-picker")!;
   await picker.updateComplete;
-  el.style.setProperty("--wt-color-surface-lifted", "rgb(7, 8, 9)");
-  el.style.setProperty("--wt-color-text-muted", "rgb(10, 11, 12)");
+  el.style.setProperty("--wt-color-surface", "rgb(247, 248, 249)");
+  el.style.setProperty("--wt-color-text", "rgb(10, 11, 12)");
+  const probe = document.createElement("span");
+  probe.style.background = "color-mix(in srgb, var(--wt-color-text) 8%, var(--wt-color-surface))";
+  picker.shadowRoot!.append(probe);
+  const pale = getComputedStyle(probe).backgroundColor;
+  expect(pale).not.toBe("rgb(247, 248, 249)");
   for (const choice of ["allergen-milk", "diet-vegetarian"]) {
     const shown = picker.shadowRoot!.querySelector<HTMLButtonElement>(`[data-choice="${choice}"]`)!;
     expect(getComputedStyle(shown).color, choice).toBe("rgb(10, 11, 12)");
-    expect(getComputedStyle(shown).backgroundColor, choice).toBe("rgb(7, 8, 9)");
+    expect(getComputedStyle(shown).backgroundColor, choice).toBe(pale);
     expect(shown.disabled).toBe(choice === "allergen-milk");
     expect(shown.getAttribute("aria-pressed")).toBe("true");
   }
