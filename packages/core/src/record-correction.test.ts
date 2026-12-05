@@ -2907,6 +2907,76 @@ describe("recordCorrection — a restatement, chosen when the receipt stays abov
     ]);
   });
 
+  it("files by differences a change adding a rate the receipt does not carry", async () => {
+    const backend = new KeepsRequestsBackend(suite.db);
+    const { saleId: receiptId } = await sell(backend, nineEuroReceipt());
+
+    // No 10% on the receipt: 1.00 and 0.10 added there would restate it at a rate never sold.
+    const { saleId } = await correct(backend, receiptId, {
+      total: "1.10",
+      lines: [
+        {
+          lineNo: 1,
+          name: "Cake",
+          descriptions: { "es-ES": "Cake" },
+          quantity: "1",
+          unitPrice: "1.00",
+          vatRate: "10.00",
+          lineTotal: "1.00",
+        },
+      ],
+    });
+
+    expect(await stored(saleId)).toMatchObject({
+      total: 110,
+      vatBreakdown: [{ rate: "10.00", base: "1.00", tax: "0.10" }],
+      correctsSaleId: receiptId,
+      restatesSaleId: null,
+      restatedTotal: null,
+      restatedVatBreakdown: null,
+    });
+    expect(backend.requests).toEqual([
+      { correctsSaleId: receiptId, reason: "article_80", rectifiesSaleId: receiptId },
+    ]);
+  });
+
+  it("restates a rate the receipt was sold at that its latest version left out", async () => {
+    const backend = new KeepsRequestsBackend(suite.db);
+    // 14.41: 10.00 and 2.10 at 21%, 2.10 and 0.21 at 10%.
+    const { saleId: receiptId } = await sell(backend);
+    const water = (quantity: string, sign: string) => ({
+      lineNo: 1,
+      name: "Water",
+      descriptions: { "es-ES": "Water" },
+      quantity,
+      unitPrice: "2.10",
+      vatRate: "10.00",
+      lineTotal: `${sign}2.10`,
+    });
+    // Takes the water off: the restated receipt states 21% alone.
+    const { saleId: firstId } = await correct(backend, receiptId, {
+      total: "-2.31",
+      lines: [water("-1", "-")],
+    });
+
+    const { saleId } = await correct(backend, receiptId, {
+      total: "2.31",
+      lines: [water("1", "")],
+    });
+
+    expect((await stored(firstId)).restatedVatBreakdown).toEqual([
+      { rate: "21.00", base: "10.00", tax: "2.10" },
+    ]);
+    expect(await stored(saleId)).toMatchObject({
+      restatesSaleId: firstId,
+      restatedTotal: 1441,
+      restatedVatBreakdown: [
+        { rate: "21.00", base: "10.00", tax: "2.10" },
+        { rate: "10.00", base: "2.10", tax: "0.21" },
+      ],
+    });
+  });
+
   it("refuses with sale.correction_breakdown_invalid, writing nothing and taking no number, when the restated split would not add up to the restated total", async () => {
     const backend = new KeepsRequestsBackend(suite.db);
     // 14.41: 10.00 and 2.10 at 21%, 2.10 and 0.21 at 10%.

@@ -442,16 +442,53 @@ it("refuses with 400, writing nothing, a correction whose VAT split does not add
   correction.total = "-5.00";
   await refuses(body, "sale.correction_breakdown_invalid", 400);
 });
-it("refuses with 400, writing nothing, a correction at a rate the receipt does not carry", async () => {
-  correction.total = "-1.10";
-  correction.lines[0] = {
-    ...correction.lines[0]!,
-    unitPrice: "1.00",
-    vatRate: "10.00",
-    lineTotal: "-1.00",
-  };
-  await refuses(body, "sale.correction_breakdown_invalid", 400);
-});
+it.each([
+  { change: "-1.10", sign: "-", quantity: "-1" },
+  { change: "+1.10", sign: "", quantity: "1" },
+])(
+  "files by differences, refusing nothing, a change of $change at a rate the receipt does not carry",
+  async ({ sign, quantity }) => {
+    const before = await snapshot();
+    correction.total = `${sign}1.10`;
+    correction.lines[0] = {
+      ...correction.lines[0]!,
+      quantity,
+      unitPrice: "1.00",
+      vatRate: "10.00",
+      lineTotal: `${sign}1.00`,
+    };
+    const res = await send();
+    expect(res.status).toBe(200);
+    const result = (await res.json()) as { saleId: string; registroId: string };
+    const after = await snapshot();
+    expect(after.records).toHaveLength(2);
+    expect(after.records[1]).toMatchObject({
+      id: result.registroId,
+      tipoFactura: "R5",
+      tipoRectificativa: "I",
+      importeTotal: `${sign}1.10`,
+      cuotaTotal: `${sign}0.10`,
+      importeRectificacion: null,
+      facturasRectificadas: {
+        IDFacturaRectificada: [
+          {
+            IDEmisorFactura: before.records[0]!.idEmisorFactura,
+            NumSerieFactura: "GA/1",
+            FechaExpedicionFactura: "01-03-2026",
+          },
+        ],
+      },
+    });
+    expect(after.sales.find((row) => row.id === result.saleId)).toMatchObject({
+      correctsSaleId: before.sales[0]!.id,
+      total: Number(`${sign}110`),
+      restatesSaleId: null,
+      restatedTotal: null,
+      restatedVatBreakdown: null,
+    });
+    expect(after.events).toMatchObject([{ kind: "resolved", remedyRegistroId: result.registroId }]);
+  },
+);
 it("keeps the core original-line guard", async () => {
   correction.lines[0]!.correctsLineId = "another-invoice-line";
   await refuses(body, "sale.correction_line_not_on_invoice");

@@ -158,9 +158,10 @@ export interface RecordCorrectionInput {
  * names nobody (no `fullInvoice`), every earlier correction is a restatement correcting the
  * target itself, the invoice stays above zero after it (a `wholeInvoice` credit never does), its
  * lines with the versions before it take off each invoice line between nothing and its price
- * (`restatesWithinLines`), which is all the restated bill can print, and no restated rate would be
- * below zero, state VAT on no base, or state no VAT on a base whose VAT rounds to a cent or more,
- * which the record check refuses; otherwise it files by differences.
+ * (`restatesWithinLines`), which is all the restated bill can print, every restated rate is one the
+ * invoice was sold at, and no restated rate would be below zero, state VAT on no base, or state no
+ * VAT on a base whose VAT rounds to a cent or more, which the record check refuses; otherwise it
+ * files by differences.
  *
  * A credit as the sale to correct is refused (`sale.correction_not_admitted`, `credit`), then
  * a `reason` present but neither "article_80" nor "other", `fullInvoice` beside `wholeInvoice` with no
@@ -537,8 +538,9 @@ export async function recordCorrection(
  * Refused with `sale.correction_history_unusable` unless the replaced figures are the invoice's
  * own plus every correction of it, total and rate by rate, and with
  * `sale.correction_breakdown_invalid` when its split does not add up to the restated total; a
- * plain `Error` when the restated total is not above zero. Null when a restated rate would be
- * below zero, state VAT on no base, or state no VAT on a base whose VAT rounds to a cent or more.
+ * plain `Error` when the restated total is not above zero. Null when a restated rate is not one
+ * `invoice` was sold at, or would be below zero, state VAT on no base, or state no VAT on a base
+ * whose VAT rounds to a cent or more.
  */
 async function restatementFigures(
   tx: Transaction,
@@ -565,13 +567,21 @@ async function restatementFigures(
     tax: decimalToCents(group.tax),
     rate: decimalToBasisPoints(group.rate),
   }));
+  // A restatement states only rates the receipt was sold at; a change at another files by
+  // differences.
+  const sold = new Set(
+    invoice.vatBreakdown.map((group) => decimalToBasisPoints(decimal(group.rate))),
+  );
   // The record check (`S1_CUOTA_REPERCUTIDA_SIGN`) refuses a restated rate below zero, stating VAT
   // on no base, a base and VAT of opposite signs, or no VAT on a base whose VAT rounds to a cent or
   // more; such a change files by differences instead.
   if (
     cents.some(
       ({ base, tax, rate }) =>
-        base < 0 || tax < 0 || (tax === 0 ? Math.abs(base * rate) >= 5_000 : base === 0),
+        !sold.has(rate) ||
+        base < 0 ||
+        tax < 0 ||
+        (tax === 0 ? Math.abs(base * rate) >= 5_000 : base === 0),
     )
   ) {
     return null;
