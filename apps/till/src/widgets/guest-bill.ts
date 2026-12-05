@@ -15,6 +15,7 @@ import {
 } from "@waitron/shared";
 import { baseStyles } from "@waitron/ui";
 import { choiceChip, choiceChipStyles } from "@waitron/ui/src/components/choice-chip.js";
+import { actionChoiceStyles } from "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
@@ -26,6 +27,7 @@ import { guestLanguage, type GuestBillDiscount, type GuestBillView } from "../st
 export class TillGuestBill extends LitElement {
   static override styles = [
     baseStyles,
+    actionChoiceStyles,
     choiceChipStyles,
     css`
       :host {
@@ -40,6 +42,9 @@ export class TillGuestBill extends LitElement {
         align-items: center;
         justify-content: space-between;
         padding: calc(var(--wt-space-2) + var(--wt-space-1) / 2) var(--wt-space-4) 0;
+      }
+      .chip::part(trigger) {
+        background: transparent;
       }
       .skip {
         margin-inline-start: auto;
@@ -71,11 +76,14 @@ export class TillGuestBill extends LitElement {
       .discount {
         display: grid;
         grid-template-columns: calc(var(--wt-space-6) - var(--wt-space-1)) minmax(0, 1fr) auto;
-        gap: var(--wt-space-2);
         padding: calc(var(--wt-space-2) + 1px) var(--wt-space-4);
         border-bottom: 1px solid var(--wt-color-border);
         background: var(--wt-color-surface);
         font-variant-numeric: tabular-nums;
+      }
+      .row > :last-child,
+      .discount > :last-child {
+        padding-inline-start: var(--wt-space-2);
       }
       .row > :nth-child(2),
       .discount .label {
