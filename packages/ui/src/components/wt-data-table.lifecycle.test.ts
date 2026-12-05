@@ -358,37 +358,21 @@ test.each(
   },
 );
 
-test("a tree first put in a hidden place does not take the phone layout from its first read", async () => {
-  const place = await mount(`<div style="display: none; width: 1280px"></div>`);
-  const el = document.createElement("wt-data-table") as WtDataTable<Item>;
-  Object.assign(el, {
-    rows: items,
-    columns: [nameColumn],
-    rowKey: (item: Item) => item.id,
-    rowParent: (item: Item) => item.parent,
-  });
-  el.setAttribute("aria-label", "Items");
-  place.append(el);
-  await el.updateComplete;
-  expect(el.hasAttribute("narrow")).toBe(false);
-  place.style.display = "block";
-  await frames();
-  expect(el.hasAttribute("narrow")).toBe(false);
-  place.style.width = "390px";
-  await frames();
-  expect(el.hasAttribute("narrow")).toBe(true);
-});
-
 test.each([
-  [390, true],
-  [1280, false],
+  ["tree", 390, true, { rowParent: (item: Item) => item.parent }],
+  ["tree", 1280, false, { rowParent: (item: Item) => item.parent }],
+  ["dense-row", 390, true, { denseRows: true }],
+  ["dense-row", 1280, false, { denseRows: true }],
 ])(
-  "a dense-row table drawn hidden and measured when shown %i px wide has its phone layout or not from its first visible frame",
-  async (width, narrow) => {
+  "a %s table drawn hidden and measured when shown %i px wide has its phone layout or not from its first visible frame, and follows later resizes",
+  async (_kind, width, narrow, props) => {
     const place = await mount(`<div hidden style="width: ${width}px"></div>`);
     const el = document.createElement("wt-data-table") as WtDataTable<Item>;
-    Object.assign(el, { rows: items, columns: [nameColumn], rowKey: (item: Item) => item.id });
-    el.denseRows = true;
+    Object.assign(
+      el,
+      { rows: items, columns: [nameColumn], rowKey: (item: Item) => item.id },
+      props,
+    );
     el.setAttribute("aria-label", "Items");
     place.append(el);
     const errors: string[] = [];
@@ -413,6 +397,9 @@ test.each([
     expect(await shown).toBe(narrow);
     await frames();
     expect(el.hasAttribute("narrow")).toBe(narrow);
+    place.style.width = narrow ? "1280px" : "390px";
+    await frames();
+    expect(el.hasAttribute("narrow")).toBe(!narrow);
     expect(errors).toEqual([]);
   },
 );
