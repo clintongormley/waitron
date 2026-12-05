@@ -86,6 +86,13 @@ export const counterScreenStyles = [
       grid-row: 1 / span 3;
       overflow: hidden;
     }
+    .basket-cell[data-counter-round],
+    .basket-cell[data-counter-round] .total-cell {
+      background: var(--wt-color-bg);
+    }
+    .round-title {
+      font-size: var(--wt-font-size-lg);
+    }
     till-basket::part(sent-entry) {
       color: var(--wt-color-text-muted);
     }

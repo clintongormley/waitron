@@ -40,6 +40,7 @@ interface Visit {
   handOverError?: HandOverRefusal;
   read: number;
   remaining?: Remaining;
+  addedLines?: ReadonlySet<string>;
   paidRead?: AbortController;
   paidListed?: boolean;
   paidRetryAt?: number;
@@ -110,6 +111,11 @@ export class CounterPaidSettlement implements ReactiveController {
     ]);
     if (visit !== this.#visit || visit.document !== this.actions.document() || read !== visit.read)
       return;
+    if (visit.remaining && remaining) {
+      const previous = new Set(visit.remaining.lines.map(({ id }) => id));
+      const added = remaining.lines.filter(({ id }) => !previous.has(id));
+      if (added.length > 0) visit.addedLines = new Set(added.map(({ id }) => id));
+    }
     visit.remaining = remaining;
     const waiting = this.actions.waiting();
     visit.sourceNumber ??= waiting.find((row) => row.id === source)?.orderNumber;
@@ -196,6 +202,7 @@ export class CounterPaidSettlement implements ReactiveController {
       waitingForHandOver: waiting !== undefined,
       handOver: waiting?.canHandOver === true ? () => void this.#handOver(visit) : undefined,
       remaining: visit.remaining,
+      addedLines: visit.addedLines,
       retry: () => void this.#refresh(visit),
     };
   }

@@ -719,10 +719,15 @@ Toca la fila para cambiar la cantidad o abrir **Opciones** o **Nota**. Toca **×
 pedido. Para dar notas distintas a dos porciones, toca la flecha junto a la fila y abre cada
 porción por separado. Elige **Cobrar**
 cuando el cliente vaya a pagar, o **Enviar** para empezar a preparar el pedido si el mostrador
-lo permite. Abre el pedido enviado desde **En espera** cuando el cliente venga a pagar. Usa el botón
+lo permite. Abre el pedido enviado desde **En espera** para añadir otra ronda o cobrar. Usa el botón
 Atrás del navegador para cerrar la ventana de **Cobrar** y volver al pedido. Pulsa Atrás de nuevo
 para dejarlo en **En espera**. En una pantalla estrecha, **Carta** abre los platos y **Pedido**
 vuelve a la cuenta.
+
+Si el cliente pide algo más, elige los platos y pulsa **Enviar** para mandar la nueva ronda a
+cocina. Si acabas de cobrar algunos platos, puedes elegir el siguiente plato junto a **Pagado** en
+una pantalla ancha. En un teléfono, elige **Volver al** número del pedido y luego **Carta**. Los
+platos pagados siguen en su propia cuenta. Envía o quita los platos sin enviar antes de cobrar de nuevo.
 
 ## Volver a tus mesas con platos sin enviar {#unsent-tables}
 

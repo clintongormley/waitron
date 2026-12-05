@@ -29,6 +29,14 @@ export class TillTotal extends LitElement {
         font-weight: var(--wt-font-weight-bold);
         font-variant-numeric: tabular-nums;
       }
+      .label[data-order-label] {
+        font-size: var(--wt-font-size-sm);
+        letter-spacing: var(--wt-letter-spacing-caps);
+        text-transform: uppercase;
+      }
+      .label[data-order-label] + .amount {
+        font-size: var(--wt-font-size-lg);
+      }
     `,
   ];
 
@@ -36,6 +44,7 @@ export class TillTotal extends LitElement {
   @property({ attribute: false }) store!: WorkingOrderStore;
 
   @property({ attribute: false }) previewTotal?: Decimal;
+  @property() label?: string;
 
   constructor() {
     super();
@@ -44,7 +53,9 @@ export class TillTotal extends LitElement {
 
   override render() {
     return html`
-      <span class="label">${t("label.total")}</span>
+      <span class="label" ?data-order-label=${this.label !== undefined}
+        >${this.label ?? t("label.total")}</span
+      >
       <span class="amount"
         >${formatMoney(this.previewTotal ?? this.store.total, currentLocale())}</span
       >

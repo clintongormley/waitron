@@ -51,7 +51,8 @@ export class WtDishPickRow extends LitElement {
         cursor: inherit;
       }
 
-      label:has(input:checked:not(:indeterminate)) {
+      label:has(input:checked:not(:indeterminate)),
+      :host([highlighted]) div.row {
         background: var(--wt-color-surface-lifted);
       }
 

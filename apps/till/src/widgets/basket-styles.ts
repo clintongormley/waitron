@@ -138,7 +138,7 @@ export const basketStyles = [
       grid-template-columns: minmax(0, 1fr) auto max-content auto auto auto;
       column-gap: var(--wt-space-2);
     }
-    :host([line-details]) .order-lines > slot {
+    :host([line-details]) .order-lines > :is(slot, wt-course-heading) {
       grid-column: 1 / -1;
     }
     :host([line-details]) .entry,
