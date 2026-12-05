@@ -1,8 +1,4 @@
-import {
-  createDragCopy,
-  placeDragCopyBelowPointer,
-} from "@waitron/ui/src/components/wt-drag-copy.js";
-
+import { CourseHeadingDragPaint } from "./course-heading-drag-paint.js";
 import type { SentReorderDetail } from "./sent-orders.js";
 
 interface HeadingPress {
@@ -12,29 +8,20 @@ interface HeadingPress {
 }
 
 export class HeldHeadingDrag {
-  #copy?: HTMLElement;
-  #source?: HTMLElement;
+  readonly #paint = new CourseHeadingDragPaint();
   #target?: Element;
 
   move(root: ShadowRoot, press: HeadingPress, x: number, y: number): void {
-    if (!this.#copy) {
-      this.#source = press.heading.closest<HTMLElement>("[data-held-group]")!;
-      this.#copy = createDragCopy(root, press.heading.textContent!.trim(), { grip: false });
-      const { color, font, letterSpacing, textTransform } = getComputedStyle(press.heading);
-      const height = `${press.heading.closest("wt-course-heading")!.clientHeight}px`;
-      Object.assign(this.#copy.style, { color, font, letterSpacing, textTransform, height });
-      this.#source.setAttribute("data-dragging", "");
-    }
-    const box = this.#source!.getBoundingClientRect();
-    const inset = Number.parseFloat(getComputedStyle(this.#copy).getPropertyValue("--wt-space-3"));
-    const width = box.width - 2 * inset;
-    this.#copy.style.width = `${width}px`;
-    placeDragCopyBelowPointer(this.#copy, y, box.left + inset, width);
+    this.#paint.move(
+      root,
+      press.heading.closest("wt-course-heading")!,
+      press.heading,
+      press.heading.closest("[data-held-group]")!,
+      y,
+    );
     const drop = this.destination(root, press, x, y);
     if (drop) {
-      const dishes = drop.group.querySelector("ul")!.getBoundingClientRect();
-      const overlap = this.#copy.getBoundingClientRect().bottom - dishes.top;
-      if (overlap > 0) this.#copy.style.top = `calc(${this.#copy.style.top} - ${overlap}px)`;
+      this.#paint.keepAbove(drop.group.querySelector("ul")!.getBoundingClientRect().top);
     }
     const previous = drop?.group.previousElementSibling;
     const marker =
@@ -45,7 +32,7 @@ export class HeldHeadingDrag {
   }
 
   destination(root: ShadowRoot, press: HeadingPress, x: number, y: number) {
-    if (!this.#copy) return;
+    if (!this.#paint.active) return;
     const hit = root.elementFromPoint(x, y);
     const heading =
       hit?.closest<HTMLElement>("[data-group-drag]") ??
@@ -64,9 +51,8 @@ export class HeldHeadingDrag {
   }
 
   clear(): void {
-    this.#source?.removeAttribute("data-dragging");
+    this.#paint.clear();
     this.#target?.removeAttribute("data-drop-position");
-    this.#copy?.remove();
-    this.#source = this.#target = this.#copy = undefined;
+    this.#target = undefined;
   }
 }

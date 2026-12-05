@@ -11,6 +11,7 @@ import {
 } from "../state/fire-group-name.js";
 import type { OrderSelection } from "../state/order-selection.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
+import { courseHeadingDragStyles } from "../widgets/course-heading-drag-paint.js";
 import { draftSelectBox } from "../widgets/draft-row.js";
 import { GRIP_WIDTH } from "../widgets/row-text.js";
 
@@ -104,7 +105,7 @@ export function draftCourseHeading(
       ?mark-disabled=${group.invalidTarget || !canEdit()}
       data-draft-group-name
       @wt-mark-action=${switchTiming}
-      >${name}</wt-course-heading
+      ><span>${name}</span></wt-course-heading
     >
   </div>`;
 }
@@ -136,6 +137,8 @@ function courseCheckbox(
 }
 
 export const draftCourseHeadingStyles = css`
+  ${courseHeadingDragStyles}
+
   .draft-section {
     display: flex;
     flex-direction: column;
@@ -143,6 +146,7 @@ export const draftCourseHeadingStyles = css`
   }
 
   .draft-group {
+    position: relative;
     display: flex;
     flex-direction: column;
     gap: var(--wt-space-2);
@@ -164,6 +168,15 @@ export const draftCourseHeadingStyles = css`
     grid-area: 1 / 2;
   }
 
+  .draft-course-header[data-course-drag-source] {
+    visibility: visible;
+    background: transparent;
+  }
+
+  .draft-course-header[data-course-drag-source] > * {
+    opacity: 0;
+  }
+
   button[data-draft-course-grip] {
     position: relative;
     z-index: 1;
@@ -175,11 +188,7 @@ export const draftCourseHeadingStyles = css`
     background: transparent;
   }
 
-  [data-draft-course-drop="before"] {
-    box-shadow: 0 calc(-2 * var(--wt-field-line-width-active)) var(--wt-color-primary);
-  }
-
-  [data-draft-course-drop="after"] {
-    box-shadow: 0 calc(2 * var(--wt-field-line-width-active)) var(--wt-color-primary);
+  .draft-group[data-drop-position]::after {
+    z-index: 2;
   }
 `;

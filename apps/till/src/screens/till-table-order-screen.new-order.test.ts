@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { OrderGroup } from "../api/kitchen-api.js";
 import type { WtButton, WtStepSheet } from "@waitron/ui";
@@ -829,6 +829,8 @@ describe("New order: course headings", () => {
         "[data-draft-group-name]",
       ),
     ].map((each) => [each.textContent!.trim(), each.mark, each.markLabel]);
+  const preview = (el: TillTableOrderScreen) =>
+    root(el).querySelector(".drag-copy, [data-course-drag-source], [data-drop-position]");
 
   it("switches which Mains sends and keeps automatic drinks sending now", async () => {
     const drinks = {
@@ -901,12 +903,28 @@ describe("New order: course headings", () => {
       expect(root(el).elementFromPoint(x, point(grip).y)).toBe(grip);
     }
     const first = heading(el, "fire").getBoundingClientRect();
-    const at = { x: first.x + first.width / 2, y: first.y + 2 };
+    const at = { x: first.x + first.width / 2, y: first.y + 6 };
     pointer(grip!, "pointerdown", point(grip!));
     pointer(window, "pointermove", at);
-    expect(group(el, "fire")!.dataset.draftCourseDrop).toBe("before");
+    const copy = root(el).querySelector(".drag-copy")!;
+    expect(copy?.textContent).toBe("Mains");
+    const target = group(el, "fire")!;
+    const lineBottom = target.getBoundingClientRect().top + 2;
+    expect.soft(copy.getBoundingClientRect().top - lineBottom).toBeCloseTo(10, 0);
+    const firstTickBox = rowTicks(el, "fire")[0]!.querySelector(".draft-select-box")!;
+    expect(
+      firstTickBox.getBoundingClientRect().top - copy.getBoundingClientRect().bottom,
+    ).toBeGreaterThanOrEqual(8);
+    const source = grip.parentElement!;
+    expect.soft(getComputedStyle(source, "::before").borderTopStyle).toBe("dashed");
+    expect.soft(getComputedStyle(grip).opacity).toBe("0");
+    expect(getComputedStyle(rowTicks(el, "new:1")[0]!).visibility).toBe("visible");
+    expect(target.dataset.dropPosition).toBe("before");
+    expect(getComputedStyle(target).position).toBe("relative");
+    expect(getComputedStyle(target, "::after").borderTopStyle).toBe("dashed");
     pointer(window, "pointerup", at);
     await el.updateComplete;
+    expect(preview(el)).toBeNull();
     expect(rowTicks(el, "new:1").map((row) => row.dataset.draftSelect)).toEqual(["1", "3"]);
     expect(pills(el).map(([, mark]) => mark)).toEqual(["now", "held", "now"]);
 
@@ -924,6 +942,70 @@ describe("New order: course headings", () => {
       { release: "hold", lineIndexes: [3] },
     ]);
   });
+
+  it.each([
+    { sourceKey: "new:2", longKey: "fire", landingKey: "new:1", edge: "before", lastSlot: [7] },
+    {
+      sourceKey: "fire",
+      longKey: "new:2",
+      landingKey: "new:2",
+      edge: "after",
+      lastSlot: [1, 2, 3, 4, 5, 7],
+    },
+  ])(
+    "clears the $edge landing line over a long course's last dish and cancels with Escape",
+    async ({ sourceKey, longKey, landingKey, edge, lastSlot }) => {
+      const { innerWidth, innerHeight } = window;
+      onTestFinished(() => page.viewport(innerWidth, innerHeight));
+      await page.viewport(390, 1050);
+      const { el } = await mount({ courses });
+      const draft = store(el);
+      for (let index = 0; index < 8; index++) draft.addProduct(dish(`Dish ${index}`, "mains"), "1");
+      draft.setLinePlaces([6], { kind: "new", slot: 1 });
+      draft.setLinePlaces(lastSlot, { kind: "new", slot: 2 });
+      await el.updateComplete;
+      await resized(el);
+      await showView(el, "order", { ifShown: true, scripted: true });
+
+      const before = [...draft.lines];
+      const grip = group(el, sourceKey)!.querySelector<HTMLButtonElement>(
+        "[data-draft-course-grip]",
+      )!;
+      const start = point(grip);
+      const first = heading(el, longKey);
+      pointer(grip, "pointerdown", start);
+      pointer(window, "pointermove", point(first));
+      const copy = root(el).querySelector<HTMLElement>(".drag-copy");
+      expect(copy).not.toBeNull();
+      const dishes = group(el, longKey)!
+        .querySelector(".draft-group-rows")!
+        .getBoundingClientRect();
+      expect(copy!.getBoundingClientRect().bottom).toBeLessThanOrEqual(dishes.top + 1);
+
+      const at = point(rowTicks(el, longKey).at(-1)!);
+      at.y -= 4;
+      const next = group(el, landingKey)!;
+      pointer(window, "pointermove", at);
+      expect(next.dataset.dropPosition).toBe(edge);
+      const box = copy!.getBoundingClientRect();
+      expect(Math.abs(box.top - at.y)).toBeLessThanOrEqual(box.height + 24);
+      const { top, bottom } = next.getBoundingClientRect();
+      const lineWidth = Number.parseFloat(getComputedStyle(next, "::after").borderTopWidth);
+      const lineTop = edge === "before" ? top : bottom - lineWidth;
+      expect(box.bottom <= lineTop || box.top >= lineTop + lineWidth).toBe(true);
+
+      pointer(window, "pointermove", start);
+      expect(root(el).querySelector("[data-drop-position]")).toBeNull();
+      pointer(window, "pointermove", at);
+      expect(next.dataset.dropPosition).toBe(edge);
+      grip.focus();
+      await userEvent.keyboard("{Escape}");
+      pointer(window, "pointerup", at);
+      await el.updateComplete;
+      expect(preview(el)).toBeNull();
+      expect(draft.lines).toEqual(before);
+    },
+  );
 
   it.each(["new", "join"] as const)(
     "holds the automatic course ahead of the first draft %s at its sent-group anchor",

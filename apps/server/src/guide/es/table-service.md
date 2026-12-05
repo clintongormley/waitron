@@ -760,7 +760,8 @@ estación y puedes servirlas en cualquier momento. Cuando marques el Pica pica c
 Para cambiar cuándo va a cocina un orden del plato nuevo, toca su etiqueta **sale ya** o **en espera**.
 Si pones en espera el orden automático, las bebidas siguen yendo directamente a su estación.
 Para enviar un plato antes que los demás principales, mantenlo pulsado, pulsa **Mover**, elige
-**+ Nuevo orden del plato** y arrastra los puntos de su título por encima de los demás principales.
+**+ Nuevo orden del plato**, arrastra los puntos de su título y suelta cuando la línea discontinua
+quede por encima de los demás principales.
 También puedes seleccionar los puntos con el teclado y pulsar la flecha arriba o abajo. Los órdenes
 del plato en espera se marchan en el orden que ves. Toca la etiqueta de cada uno para elegir cuál
 espera.
