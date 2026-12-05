@@ -7323,8 +7323,9 @@ Back and Escape from the method return to the screen you opened it from. If you 
 your choices stay on the method’s screen. In table Pay and in the Counter Pay panel, the
 second-card question adds `/payment/second-card`. Back and Escape return to the same form with
 its choices intact. **Take another** removes the question’s step before continuing the payment.
-Items and its review add `/payment/items` and `/payment/items-review` at a table and in separate
-Counter Pay. Back and Escape take you from review to Items and then Pay, keeping your picks.
+Items and its review add `/payment/items` and `/payment/items-review` in table and Counter Pay,
+including when Pay sits beside the Counter order. Back and Escape take you from review to Items
+with your picks still ticked, and then to Pay.
 On a handheld, the camera adds `/payment/qr` from `/payment/pay`, `/payment/confirm` or
 `/payment/second-card` at a table or in separate Counter Pay, including the part-paid form
 opened from Find a bill. Back, Escape and the camera’s Back button return to the screen beneath
@@ -7332,8 +7333,9 @@ it with its choices intact. A scan removes the camera’s step before sending th
 At a table and in separate Counter Pay, **View acknowledgment** adds `/payment/refund-acknowledgment`
 from a Pay form or guest's share with its own address once the box has sent the acknowledgment.
 Cash and Other card machine confirmations with their own address add the same step, including
-confirmations you open from dish review at a table. Dish review also adds the step at a table
-and in separate Counter Pay. The full-form confirmation in separate Counter Pay adds it from
+confirmations you open from dish review at a table. **View acknowledgment** on dish review adds
+the step in table and Counter Pay, including when Pay sits beside the Counter order. The full-form
+confirmation in separate Counter Pay adds it from
 `/payment/pay`.
 When the acknowledgment adds a step, browser Back, Escape and the acknowledgment's **Back**
 return you to the screen beneath it with your choices intact and focus on **View acknowledgment**.
