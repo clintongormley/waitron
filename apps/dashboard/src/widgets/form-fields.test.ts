@@ -133,12 +133,12 @@ describe("namesLine", () => {
   it("lists the customer-facing names alone, with no kitchen name", () => {
     setLocale("en-GB");
     expect(namesLine(["es", "en"], { en: "Make it yours", es: "Añádele algo" })).toEqual([
-      { label: "ES", value: "Añádele algo" },
-      { label: "EN", value: "Make it yours" },
+      { label: "Spanish", value: "Añádele algo" },
+      { label: "English", value: "Make it yours" },
     ]);
   });
 
-  it("puts each language's name after its upper-case code, in the languages' order", () => {
+  it("puts each translation after its language name, in the languages' order", () => {
     setLocale("en-GB");
     expect(
       namesLine(["es", "en"], {
@@ -146,19 +146,19 @@ describe("namesLine", () => {
         es: "¿Cómo la quiere hecha?",
       }),
     ).toEqual([
-      { label: "ES", value: "¿Cómo la quiere hecha?" },
-      { label: "EN", value: "How would you like it cooked?" },
+      { label: "Spanish", value: "¿Cómo la quiere hecha?" },
+      { label: "English", value: "How would you like it cooked?" },
     ]);
     setLocale("es-ES");
     expect(namesLine(["es"], { es: "¿Cómo la quiere hecha?" })).toEqual([
-      { label: "ES", value: "¿Cómo la quiere hecha?" },
+      { label: "Español", value: "¿Cómo la quiere hecha?" },
     ]);
   });
 
   it("leaves out a blank name, trims the rest, and is empty when every name is blank", () => {
     setLocale("en-GB");
     expect(namesLine(["es", "en"], { es: "  ", en: " Make it yours " })).toEqual([
-      { label: "EN", value: "Make it yours" },
+      { label: "English", value: "Make it yours" },
     ]);
     expect(namesLine(["es", "en"], { es: "", en: " " })).toEqual([]);
     expect(namesLine(["es", "en"], {})).toEqual([]);
@@ -166,8 +166,8 @@ describe("namesLine", () => {
 
   it("lists an explicitly selected regional name", () => {
     expect(namesLine(["es-ES", "en-GB"], { "es-ES": "Pan", "en-GB": "Bread" })).toEqual([
-      { label: "ES-ES", value: "Pan" },
-      { label: "EN-GB", value: "Bread" },
+      { label: "Español (España)", value: "Pan" },
+      { label: "Inglés (RU)", value: "Bread" },
     ]);
   });
 });
@@ -228,8 +228,8 @@ describe("textField", () => {
 
 describe("optionalTextFields", () => {
   it.each([
-    ["en-GB", ["English", "Spanish", "English (United States)", "Valencian"]],
-    ["es-ES", ["Inglés", "Español", "Inglés (Estados Unidos)", "Valenciano"]],
+    ["en-GB", ["English", "Spanish", "English (US)", "Valencian"]],
+    ["es-ES", ["Inglés", "Español", "Inglés (EE. UU.)", "Valenciano"]],
   ])("labels regional and main languages in %s", async (locale, languages) => {
     setLocale(locale);
     const inputs = await renderAll<WtInput>(
@@ -377,29 +377,23 @@ describe("optionalTextFields", () => {
     expect(change).toHaveBeenCalledExactlyOnceWith({ ...stored, en: "Loaf" });
   });
 
-  it("keeps the description fallback and merges edits made before the form redraws", async () => {
-    let value = { en: "", es: "" };
-    const [english, spanish] = await renderAll<WtTextarea>(
+  it("keeps the description fallback in a two-row field that grows", async () => {
+    const [english] = await renderAll<WtTextarea>(
       optionalTextFields(
-        context({ locales: ["en", "es"], fallbackAsInherited: true }),
+        context({ locales: ["en"], fallbackAsInherited: true }),
         "description",
         "Description",
-        value,
-        (next) => {
-          value = { en: next.en ?? "", es: next.es ?? "" };
-        },
+        {},
+        () => {},
         () => "House recipe",
         undefined,
-        { textarea: { readValue: () => value } },
+        { textarea: { readValue: () => ({}) } },
       ),
       "wt-textarea",
     );
-    expect(english!.rows).toBe(2);
-    expect(english!.autogrow).toBe(true);
+    expect(english).toMatchObject({ rows: 2, autogrow: true });
     expect(english!.inherited?.value).toBe("House recipe");
     expect(changeFrom(english!, { value: "Grilled" })).toBe(false);
-    expect(changeFrom(spanish!, { value: "A la plancha" })).toBe(false);
-    expect(value).toEqual({ en: "Grilled", es: "A la plancha" });
   });
 });
 

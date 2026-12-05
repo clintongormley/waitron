@@ -3,9 +3,10 @@ import { type FormFeedback } from "@waitron/ui";
 import { installedContentLanguagePresentation } from "@waitron/country-packs";
 import {
   contentLanguageCode,
-  contentLanguageDisplayName,
   contentLanguageTag,
   formatMoney,
+  isRegionalContentLanguage,
+  languageDisplayName,
 } from "@waitron/shared";
 import { MAX_MODIFIER_INTEGER, isProductPrice } from "@waitron/menu/src/modifier-limits.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
@@ -17,6 +18,7 @@ import "@waitron/ui/src/components/wt-textarea.js";
 export interface FieldContext {
   busy: boolean;
   fallbackAsInherited?: boolean;
+  wrapLabel?: boolean;
   numberFeedback?: FormFeedback;
   numberKey?: string;
   /** The content languages a translated name is entered in. */
@@ -64,14 +66,23 @@ export function withLanguageText(
   return { ...Object.fromEntries(others), [locale]: text };
 }
 
-/** Each language's text after its upper-case code, blank ones left out. */
+export function formLanguageName(language: string): string {
+  const locale = currentLocale();
+  const name = languageDisplayName(language, locale, true, installedContentLanguagePresentation());
+  if (!isRegionalContentLanguage(language)) return name;
+  const region = new Intl.Locale(language).region;
+  if (!region) return name;
+  const regionName = new Intl.DisplayNames(locale, { type: "region", style: "short" }).of(region);
+  return `${name} (${regionName})`;
+}
+
 export function namesLine(
   locales: readonly string[],
   text: Record<string, string>,
 ): { label: string; value: string }[] {
   return locales.flatMap((locale) => {
     const value = languageText(text, locale).trim();
-    return value ? [{ label: locale.toUpperCase(), value }] : [];
+    return value ? [{ label: formLanguageName(locale), value }] : [];
   });
 }
 
@@ -104,6 +115,7 @@ export function textField(
   return html`<wt-input
     name=${key}
     label=${label}
+    ?wrap-label=${context.wrapLabel}
     placeholder=${context.fallbackAsInherited ? "" : placeholder}
     .inherited=${context.fallbackAsInherited ? inheritedValue(placeholder) : undefined}
     hint=${hint}
@@ -183,13 +195,11 @@ export function optionalTextFields(
     textarea?: { readValue: () => Record<string, string> };
   } = {},
 ) {
-  const presentation = installedContentLanguagePresentation();
-  const displayLocale = currentLocale();
   return context.locales.map((locale) => {
     const lockedHint = options.locked?.(locale) ?? "";
-    const fieldContext = lockedHint ? { ...context, busy: true } : context;
+    const fieldContext = { ...context, busy: context.busy || !!lockedHint, wrapLabel: true };
     const name = `${key}-${locale}`;
-    const fieldLabel = `${label} · ${contentLanguageDisplayName(locale, displayLocale, presentation)}`;
+    const fieldLabel = `${label} · ${formLanguageName(locale)}`;
     const text = languageText(value, locale);
     const fallback = lockedHint
       ? ""
@@ -202,10 +212,10 @@ export function optionalTextFields(
       ? html`<wt-textarea
           name=${name}
           label=${fieldLabel}
+          wrap-label
           rows="2"
           autogrow
-          placeholder=${fieldContext.fallbackAsInherited ? "" : fallback}
-          .inherited=${fieldContext.fallbackAsInherited ? inheritedValue(fallback) : undefined}
+          .inherited=${inheritedValue(fallback)}
           hint=${lockedHint}
           .value=${text}
           .disabled=${fieldContext.busy}

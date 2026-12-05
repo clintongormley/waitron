@@ -3629,6 +3629,7 @@ it("saves a disabled product's other edits without enabling it", async () => {
 });
 
 it("summarises Details' groups from their filled-in values", async () => {
+  inLocale("es-ES");
   const { el } = await mountWidget<ProductEditor>("dashboard-product-editor", {
     open: true,
     value: {
@@ -3648,8 +3649,8 @@ it("summarises Details' groups from their filled-in values", async () => {
   ]);
   // The image is not on the line: the photo sits beside Name.
   expect(detailsPart(el, "descriptors")).toEqual([
-    { label: t("editor.customer_name"), value: "EN: House coffee · ES: Café de la casa" },
-    { label: t("editor.description"), value: "EN: Freshly roasted" },
+    { label: t("editor.customer_name"), value: "Inglés: House coffee · Español: Café de la casa" },
+    { label: t("editor.description"), value: "Inglés: Freshly roasted" },
   ]);
   // The dashboard's shipped locale is Spanish, so these summaries are the Spanish strings.
   expect(detailsPart(el, "nutrition")).toEqual([
@@ -5372,20 +5373,47 @@ it("describes the product in a shared text area per language, the language in it
   expect(spanish.label).toBe(`${t("editor.description")} · Spanish`);
   expect(english.value).toBe("Freshly roasted");
   expect(spanish.value).toBe("");
-  spanish.dispatchEvent(
-    new CustomEvent("wt-change", {
-      detail: { value: "Recién tostado" },
-      bubbles: true,
-      composed: true,
-    }),
-  );
+  for (const [field, value] of [
+    [english, "Dark roast"],
+    [spanish, "Recién tostado"],
+  ] as const) {
+    field.dispatchEvent(new CustomEvent("wt-change", { detail: { value }, bubbles: true }));
+  }
   await el.updateComplete;
-  expect(el.currentValue.description).toEqual({ en: "Freshly roasted", es: "Recién tostado" });
+  expect(el.currentValue.description).toEqual({ en: "Dark roast", es: "Recién tostado" });
   el.fieldErrors = { "description-es": t("editor.field_rejected") };
   await el.updateComplete;
   expect(spanish.error).toBe(t("editor.field_rejected"));
   expect(english.error).toBe("");
 });
+
+it.each(["en-GB", "es-ES"] as const)(
+  "shows both lines of a long regional label at 390 px in %s",
+  async (locale) => {
+    inLocale(locale);
+    const size = [window.innerWidth, window.innerHeight] as const;
+    onTestFinished(() => page.viewport(...size));
+    await page.viewport(390, 844);
+    const { el } = await mountWidget<ProductEditor>("dashboard-product-editor", {
+      open: true,
+      value: product,
+      locales: ["en-US", "es-DO"],
+      units: [unit],
+    });
+    await openSection(el, "details");
+    const field = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
+      'wt-input[name="customer-name-es-DO"]',
+    )!;
+    await field.updateComplete;
+    const label = field.shadowRoot!.querySelector<HTMLElement>(".field-label-text")!;
+    const input = field.shadowRoot!.querySelector("input")!;
+    expect(textLines(label)).toHaveLength(2);
+    expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth + 1);
+    expect(label.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      input.getBoundingClientRect().top + 1,
+    );
+  },
+);
 
 // --- The VAT rate when taken away ---
 
@@ -6403,6 +6431,7 @@ it.each([
 );
 
 it("rows each language's customer-facing name and description in the languages' order, leaving out a blank one", async () => {
+  inLocale("es-ES");
   const mountWith = async (value: Partial<ProductEditorDraft>) =>
     (
       await mountWidget<ProductEditor>("dashboard-product-editor", {
@@ -6417,18 +6446,22 @@ it("rows each language's customer-facing name and description in the languages' 
     description: { es: " ", en: "Seared" },
   });
   expect(detailsPart(el, "descriptors")).toEqual([
-    { label: t("editor.customer_name"), value: "ES: Solomillo de ternera · EN: Beef tenderloin" },
-    { label: t("editor.description"), value: "EN: Seared" },
+    {
+      label: t("editor.customer_name"),
+      value: "Español: Solomillo de ternera · Inglés: Beef tenderloin",
+    },
+    { label: t("editor.description"), value: "Inglés: Seared" },
   ]);
   el = await mountWith({ customerName: { es: " " }, description: { es: "Sellado" } });
   expect(detailsPart(el, "descriptors")).toEqual([
-    { label: t("editor.description"), value: "ES: Sellado" },
+    { label: t("editor.description"), value: "Español: Sellado" },
   ]);
   el = await mountWith({ customerName: null, description: null });
   expect(detailsPart(el, "descriptors")).toEqual([]);
 });
 
 it("draws the On the menu row as named values, only the field names marked as names", async () => {
+  inLocale("es-ES");
   const long = (word: string) => Array.from({ length: 60 }, () => word).join(" ");
   const { el } = await mountWidget<ProductEditor>("dashboard-product-editor", {
     open: true,
@@ -6449,8 +6482,8 @@ it("draws the On the menu row as named values, only the field names marked as na
   expect([...summary.querySelectorAll(".summary-label")].map((label) => label.textContent)).toEqual(
     [`${t("editor.customer_name")}:`, `${t("editor.description")}:`],
   );
-  // The language codes are plain text: only the field names are marked.
-  expect(summary.textContent).toContain("EN: ");
+  // The language names are plain text: only the field names are marked.
+  expect(summary.textContent).toContain("Inglés: ");
 });
 
 it("starts another product with the image library closed", async () => {
@@ -6519,6 +6552,7 @@ it.each([
 );
 
 it("Details names only the languages that have text", async () => {
+  inLocale("es-ES");
   const { el } = await mountWidget<ProductEditor>("dashboard-product-editor", {
     open: true,
     value: { ...bare, customerName: { en: "Battered hake" } },
@@ -6526,7 +6560,7 @@ it("Details names only the languages that have text", async () => {
     units: [unit],
   });
   expect(detailsPart(el, "descriptors")).toEqual([
-    { label: t("editor.customer_name"), value: "EN: Battered hake" },
+    { label: t("editor.customer_name"), value: "Inglés: Battered hake" },
   ]);
 });
 
@@ -6687,6 +6721,7 @@ it("leaves inherited course and description off the folded line and keeps nutrit
 });
 
 it("shows folded what a variant will use where its parent has nothing set either", async () => {
+  inLocale("es-ES");
   const mountWith = (inherited: Partial<InheritedValues>) =>
     mountVariant({ ...glass, inherited: { ...parentValues, ...inherited } });
   let el = await mountWith({
@@ -6697,7 +6732,7 @@ it("shows folded what a variant will use where its parent has nothing set either
   });
   expect(detailsPart(el, "kitchen")).toEqual([{ label: t("editor.kitchen_name"), value: "GLS" }]);
   expect(detailsPart(el, "descriptors")).toEqual([
-    { label: t("editor.customer_name"), value: "EN: A glass" },
+    { label: t("editor.customer_name"), value: "Inglés: A glass" },
   ]);
   expect(detailsPart(el, "nutrition")).toEqual([
     {
@@ -6716,18 +6751,20 @@ it("shows folded what a variant will use where its parent has nothing set either
   });
   expect(detailsPart(el, "kitchen")).toEqual([{ label: t("editor.kitchen_name"), value: "GLS" }]);
   expect(detailsPart(el, "descriptors")).toEqual([
-    { label: t("editor.customer_name"), value: "EN: A glass" },
+    { label: t("editor.customer_name"), value: "Inglés: A glass" },
   ]);
 });
 
 it("shows no parent description folded for a variant described only in a language not shown", async () => {
+  inLocale("es-ES");
   const el = await mountVariant({ ...glass, description: { fr: "Glacé" } });
   expect(detailsPart(el, "descriptors")).toEqual([
-    { label: t("editor.customer_name"), value: "EN: A glass" },
+    { label: t("editor.customer_name"), value: "Inglés: A glass" },
   ]);
 });
 
 it("shows a variant's own values folded as its own, never as placeholders", async () => {
+  inLocale("es-ES");
   const el = await mountVariant({
     ...glass,
     courseId: "desserts",
@@ -6740,8 +6777,8 @@ it("shows a variant's own values folded as its own, never as placeholders", asyn
     { label: t("editor.summary_course"), value: "Desserts" },
   ]);
   expect(detailsPart(el, "descriptors")).toEqual([
-    { label: t("editor.customer_name"), value: "EN: A glass" },
-    { label: t("editor.description"), value: "EN: Iced" },
+    { label: t("editor.customer_name"), value: "Inglés: A glass" },
+    { label: t("editor.description"), value: "Inglés: Iced" },
   ]);
   expect(detailsPart(el, "nutrition")).toEqual([
     { label: t("modifiers.allergens"), value: allergenName("eggs") },

@@ -1136,13 +1136,8 @@ export class ProductEditor extends LitElement {
 
   /** Each language that has text, in the languages' order; `""` when none has. */
   private languagesLine(value: LocalizedText | null): string {
-    const text = value ?? {};
-    if (!namesLine(this.locales, text).length) return "";
-    return this.locales
-      .flatMap((locale) => {
-        const words = languageText(text, locale).trim();
-        return words ? [`${locale.toUpperCase()}: ${words}`] : [];
-      })
+    return namesLine(this.locales, value ?? {})
+      .map(({ label, value }) => `${label}: ${value}`)
       .join(SUMMARY_SEPARATOR);
   }
 

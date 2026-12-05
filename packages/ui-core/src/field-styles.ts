@@ -133,6 +133,52 @@ export const fieldStyles = css`
   .field-control:placeholder-shown + .inherit-cue {
     display: inline-flex;
   }
+  :host([wrap-label]) .field:not([data-compact]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    padding-block-start: 0;
+  }
+  :host([wrap-label]) .field-label {
+    grid-area: 1 / 1;
+    position: relative;
+    inset: auto;
+    z-index: 1;
+    margin: var(--wt-space-2) var(--wt-space-3) 0;
+  }
+  :host([wrap-label]) .field-label-text {
+    text-wrap: wrap;
+    overflow-wrap: anywhere;
+  }
+  :host([wrap-label]) .field:not([data-compact]) .field-control {
+    grid-area: 2 / 1;
+    align-self: stretch;
+    padding-block-start: 0;
+  }
+  :host([wrap-label]) .field:not([data-compact]) input.field-control {
+    min-height: 0;
+  }
+  :host([wrap-label]) .field:not([data-compact]) .inherit-cue {
+    grid-area: 2 / 1;
+    position: relative;
+    inset: auto;
+    align-self: start;
+    justify-self: start;
+    margin-inline-start: var(--wt-space-3);
+  }
+  :host([wrap-label]) .field[data-label="rest"]:not(:focus-within, :has(:autofill)) {
+    grid-template-rows: 1fr;
+    .field-label,
+    .field-control {
+      grid-area: 1 / 1;
+    }
+    .field-label {
+      align-self: center;
+      margin-block: 0;
+      inset: auto;
+      transform: none;
+    }
+  }
   .field-control:autofill {
     background-clip: text;
     -webkit-text-fill-color: var(--wt-color-field-value);

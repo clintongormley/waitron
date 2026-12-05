@@ -28,6 +28,7 @@ import { allergenWords } from "../i18n/domain.js";
 import { conjunctionList } from "../i18n/list.js";
 import type { StringKey } from "../i18n/strings.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
+import { formLanguageName } from "./form-fields.js";
 import {
   patchTree,
   targetKey,
@@ -216,7 +217,7 @@ export function changeLines(
         .map((language) =>
           fill("menu_patch.change_line", {
             item,
-            field: `${label} (${language.toUpperCase()})`,
+            field: `${label} · ${formLanguageName(language)}`,
             from: words(field, before[language] ?? null, false),
             to: words(field, after[language] ?? "", true),
           }),

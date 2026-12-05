@@ -8922,7 +8922,9 @@ versions stay grouped with their main language. A variant can be a main language
 
 Give each editable translation field a label that names its language, such as
 “Customer-facing name · English”. Use the dashboard’s `optionalTextFields` for names and product
-descriptions. Keep language codes for compact summaries.
+descriptions. The product and Extras summaries and the live menu correction review use the same
+language names as the fields. Regional names use the short form of their region where available.
+Translation inputs and textareas use `wrap-label` so a long region name can fit on a narrow screen.
 
 ### My hours
 
