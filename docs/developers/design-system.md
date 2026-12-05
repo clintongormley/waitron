@@ -3454,7 +3454,8 @@ rounding and keeps the tone's text colour, in browsers that support style contai
 
 These are not status badges: count badges (`wt-count-badge`), pill-shaped buttons such as filter
 chips, plain-text details such as "Credited in part", the floor card's Reserved mark and the floor's
-warning chips and marks, and Products' allergen mark, a fact about the dish.
+warning chips and marks, Products' allergen mark, a fact about the dish, and the status dot before
+a status word (`dashboard-status-dot`).
 
 `scripts/status-badge-styles.test.ts` refuses a `.pill`, `.badge` or `.tag` class, or a `pill`,
 `badge` or `tag` part, in a `css` rule outside `wt-lozenge`, bar the files it lists with a reason.
