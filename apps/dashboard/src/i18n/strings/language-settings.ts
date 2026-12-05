@@ -155,7 +155,7 @@ export const catalanLanguageSettings = {
   "translations.unavailable": "Aquest element ja no es pot traduir.",
   "translations.name_bytes": "Cada nom pot ocupar com a màxim 4 KiB de text UTF-8.",
   "translations.batch_bytes": "Aquests canvis superen els 256 KiB.",
-  "translations.edited": "{count} de modificats",
+  "translations.edited": "{count} modificats",
   "translations.hidden": "{count} canvis ocults",
   "translations.show_edited": "Mostra només els modificats",
   "translations.show_all": "Mostra’ls tots",

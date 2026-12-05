@@ -302,9 +302,15 @@ function dashboardLanguageSettings(strings: Strings): Strings {
 }
 
 function dashboardLanguageCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
+  const contentOrReceipt = /^(content\.|receipt\.language_)/;
+  const translationService = new Set([
+    "cloud.state_invalid",
+    "cloud.not_primary",
+    "cloud.not_configured",
+  ]);
   return Object.fromEntries(
     Object.entries(dashboardCodes).flatMap(([code, words]) =>
-      /^(content\.|receipt\.language_)/.test(code) && words[locale] !== undefined
+      (contentOrReceipt.test(code) || translationService.has(code)) && words[locale] !== undefined
         ? [[code, words[locale]]]
         : [],
     ),
