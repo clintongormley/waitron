@@ -8195,25 +8195,36 @@ describe("till-app: a reader refused at Take payment, and a printer that has gon
       );
     });
 
-    it("on the presented path through api.pay, opens the device sheet with the reader refusal", async () => {
-      const getDeviceEquipment = vi.fn().mockResolvedValue(holding());
-      const pay = vi.fn().mockRejectedValue(notHeld());
-      const { el } = await mountApp(
-        onPhone({
-          getDeviceEquipment,
-          pay,
-          getPartyBills: vi.fn().mockResolvedValue([billOf({ status: "placed" })]),
-        }),
-      );
-      const order = await openPhoneTable(el);
-      await pressPaySheet(el, order);
-      await presented(el)!.updateComplete;
-      getDeviceEquipment.mockResolvedValue(takenByMarc);
-      const readsBefore = getDeviceEquipment.mock.calls.length;
+    it.each([
+      ["phone", true],
+      ["wide till", false],
+    ] as const)(
+      "on the presented path on a %s, opens the device sheet with the reader refusal",
+      async (_width, smallScreen) => {
+        const viewport = { width: innerWidth, height: innerHeight };
+        onTestFinished(() => page.viewport(viewport.width, viewport.height));
+        await page.viewport(smallScreen ? 390 : 1280, 900);
+        const getDeviceEquipment = vi.fn().mockResolvedValue(holding());
+        const pay = vi.fn().mockRejectedValue(notHeld());
+        const { el } = await mountApp(
+          onPhone({
+            smallScreen,
+            getDeviceEquipment,
+            pay,
+            getPartyBills: vi.fn().mockResolvedValue([billOf({ status: "placed" })]),
+          }),
+        );
+        const order = await openPhoneTable(el);
+        if (!smallScreen) await expect.poll(() => order.wide).toBe(true);
+        await pressPaySheet(el, order);
+        await presented(el)!.updateComplete;
+        getDeviceEquipment.mockResolvedValue(takenByMarc);
+        const readsBefore = getDeviceEquipment.mock.calls.length;
 
-      presented(el)!.shadowRoot!.querySelector<HTMLElement>("[data-quiet-pay-card]")!.click();
-      await settled(el);
+        presented(el)!.shadowRoot!.querySelector<HTMLElement>("[data-quiet-pay-card]")!.click();
+        await settled(el);
 
+<<<<<<< HEAD
       expect(pay).toHaveBeenCalledOnce();
       expect(getDeviceEquipment).toHaveBeenCalledTimes(readsBefore + 1);
       expect(getDeviceEquipment.mock.calls.at(-1)).toEqual([{ signal: expect.any(AbortSignal) }]);
@@ -8226,6 +8237,30 @@ describe("till-app: a reader refused at Take payment, and a printer that has gon
         shownText(presented(el)!.shadowRoot!).split(t("bill_pay.reader_not_held")),
       ).toHaveLength(2);
     });
+||||||| parent of 5a84c915e5 (Keep presented Pay available while equipment needs attention)
+      expect(pay).toHaveBeenCalledOnce();
+      expect(getDeviceEquipment).toHaveBeenCalledTimes(readsBefore + 1);
+      expect(getDeviceEquipment.mock.calls.at(-1)).toEqual([{ signal: expect.any(AbortSignal) }]);
+      expect(inPresented(el, "till-device-sheet")).not.toBeNull();
+      expect(devicesOpen(el)).toBe(true);
+      expect(field(el, "cardReaderId").value).toBe("");
+      expect(field(el, "cardReaderId").error).toBe(t("bill_pay.reader_not_held"));
+      expect(bottom(el)).toBe("");
+      expect(shownText(presented(el)!.shadowRoot!)).not.toContain(codeMessage("reader.not_held"));
+    });
+=======
+        expect(pay).toHaveBeenCalledOnce();
+        expect(getDeviceEquipment).toHaveBeenCalledTimes(readsBefore + 1);
+        expect(getDeviceEquipment.mock.calls.at(-1)).toEqual([{ signal: expect.any(AbortSignal) }]);
+        expect(inPresented(el, "till-device-sheet")).not.toBeNull();
+        expect(devicesOpen(el)).toBe(true);
+        expect(field(el, "cardReaderId").value).toBe("");
+        expect(field(el, "cardReaderId").error).toBe(t("bill_pay.reader_not_held"));
+        expect(bottom(el)).toBe("");
+        expect(shownText(presented(el)!.shadowRoot!)).not.toContain(codeMessage("reader.not_held"));
+      },
+    );
+>>>>>>> 5a84c915e5 (Keep presented Pay available while equipment needs attention)
 
     const rereads = [
       ["fails with no answer", () => Promise.reject(new TypeError("Failed to fetch"))],
@@ -8951,8 +8986,12 @@ describe("till-app: a reader refused at Take payment, and a printer that has gon
       await pressPaySheet(el, order);
       await settled(el);
 
-      expect(devicesOpen(el)).toBe(true);
+      expect(devicesOpen(el)).toBe(false);
+      expect(deviceSheet(el)!.badge).toBe(true);
+      const equipment = await openDeviceSheet(el);
       expect(printerWarning(el)).toBe(switchedOffLine());
+      equipment.hide();
+      await expect.poll(() => devicesOpen(el)).toBe(false);
       const take = presented(el)!.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(
         "[data-quiet-pay-card]",
       )!;

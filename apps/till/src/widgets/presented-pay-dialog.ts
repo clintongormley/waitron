@@ -45,12 +45,7 @@ import { currentLocale, t } from "../i18n/t.js";
 import type { DeviceEquipment, EquipmentRole } from "../api/device-session-api.js";
 import { typedAmount } from "../state/bill-payment.js";
 import type { DeferredOffer } from "../state/deferred-close.js";
-import {
-  heldForEquipment,
-  payRowWantsOpen,
-  readyPayReader,
-  type FixedReader,
-} from "../state/pay-equipment.js";
+import { heldForEquipment, readyPayReader, type FixedReader } from "../state/pay-equipment.js";
 
 type Method = "card" | "cash" | "manual";
 type Field = "tendered" | "externalRef";
@@ -310,11 +305,12 @@ export class TillPresentedPayDialog extends LitElement {
     if (changed.has("refusal")) this.shownRefusal = this.refusal;
     const wanted =
       this.open &&
-      !this.busy &&
-      this.confirmation === undefined &&
+      this.takesReaderCard &&
       !this.autoPicking &&
-      payRowWantsOpen(this.equipment, this.fixedReader);
-    if (wanted && !this.#rowWanted && this.step === null) this.openEquipmentRow();
+      this.equipment !== null &&
+      readyPayReader(this.equipment, this.fixedReader) === null;
+    if (wanted && !this.#rowWanted && this.step === null && this.confirmation === undefined)
+      this.openEquipmentRow();
     this.#rowWanted = wanted;
     // A send under way drops any question already asked about leaving.
     if (changed.has("busy") && this.busy) {
@@ -507,7 +503,7 @@ export class TillPresentedPayDialog extends LitElement {
       back: manual ? t("action.pay") : this.tableName || t("action.back"),
       wrapBack: false,
       close: () => (manual ? void this.#backFromManual() : this.#requestClose()),
-      equipment: manual || !this.open ? undefined : payDeviceSheet(this, this.busy),
+      equipment: this.open ? payDeviceSheet(this, this.busy) : undefined,
       amount,
       body: manual
         ? html`<div class="body">

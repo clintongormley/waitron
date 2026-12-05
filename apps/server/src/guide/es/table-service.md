@@ -1504,8 +1504,8 @@ pago en el lector conectado o **Efectivo** para indicar cuánto te ha entregado 
 Pulsa **Tarjeta** u **Otro datáfono** para anotar un pago que ya has cobrado en otro datáfono. Si la
 ventana pide una forma de pago, elígela, pulsa **Continuar** y comprueba el importe en la confirmación.
 
-Para una cuenta presentada, abre **Cobrar** y comprueba **A pagar**. Para anotar un pago que has
-cobrado en otro datáfono, elige **Otro datáfono**, indica los datos que tengas y pulsa **Cobrar**.
+Para anotar el cobro de una cuenta presentada en otro datáfono, elige **Otro datáfono**, indica
+los datos que tengas y pulsa **Cobrar**.
 
 **Una cuenta pagada de más.** Una cuenta puede recibir más de lo que suma, por ejemplo una
 aportación seguida de platos cobrados en una cuenta propia. Entonces indica cuánto de más y

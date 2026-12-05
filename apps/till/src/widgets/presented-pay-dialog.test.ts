@@ -212,6 +212,27 @@ describe("till-presented-pay-dialog: by card on the reader", () => {
     expect(opened(el)).toBe(false);
   });
 
+  it("leaves Cash in view if the device does not take reader payments", async () => {
+    const el = await mount({ capabilities: ["print-receipt"], equipment: equipmentWith(null) });
+    await new Promise(requestAnimationFrame);
+    expect(opened(el)).toBe(false);
+    expect(tender(el, "cash")!.disabled).toBe(false);
+  });
+
+  it("keeps the equipment sheet closed after the original Cash submission is resolved", async () => {
+    const el = await mount({ equipment: equipmentWith(null) });
+    await expect.poll(() => opened(el)).toBe(true);
+    row(el)!.hide();
+    await expect.poll(() => opened(el)).toBe(false);
+    el.confirmation = { tender: { method: "cash", amount: "70.00" }, outstanding: "62.40" };
+    await el.updateComplete;
+    expect(row(el)).toBeNull();
+    el.confirmation = undefined;
+    await el.updateComplete;
+    await new Promise(requestAnimationFrame);
+    expect(opened(el)).toBe(false);
+  });
+
   it("opens the row when the reader goes while it is shown, and only the waiter closes it", async () => {
     const el = await mount();
     el.equipment = equipmentWith(null);
@@ -400,6 +421,7 @@ describe("till-presented-pay-dialog: in cash and on another machine", () => {
 
     expect(field(el, "externalRef")!.required).toBe(false);
     expect(root(el).querySelector("wt-top-bar")!.backLabel).toBe(t("action.pay"));
+    expect(row(el)).not.toBeNull();
     await take(el);
     await type(el, "externalRef", " 4821 ");
     await page
