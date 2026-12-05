@@ -2644,7 +2644,7 @@ export const en = {
   "bill_pay.no_payment_taken": "No payment was taken.",
   "bill_pay.chargeable": "This venue does not take tips, so charge at most {amount} to this card",
   "bill_pay.items_set_menu_dish":
-    "{dishName} can only be paid for with its set menu. Choose every dish in its set menu or leave {dishName} on this bill.",
+    "{dishName}’s discount means it can only be paid for with its set menu.",
   "bill_pay.items_own_bill_printed": "This cancels the existing receipt and reopens the bill.",
   "bill_pay.items_own_bill_printed_full":
     "This cancels the invoice to {customer} with a corrective invoice and reopens the bill.",
@@ -5691,7 +5691,7 @@ export const es: Record<StringKey, string> = {
   "bill_pay.chargeable":
     "Este local no acepta propinas, así que cobra como mucho {amount} en esta tarjeta",
   "bill_pay.items_set_menu_dish":
-    "{dishName} solo se puede pagar junto con su menú. Elige todos los platos del menú o deja {dishName} en esta cuenta.",
+    "Por su descuento, {dishName} solo se puede pagar junto con su menú.",
   "bill_pay.items_own_bill_printed": "Esto anula el ticket y reabre la cuenta.",
   "bill_pay.items_own_bill_printed_full":
     "Esto anula la factura a {customer} con una factura rectificativa y reabre la cuenta.",

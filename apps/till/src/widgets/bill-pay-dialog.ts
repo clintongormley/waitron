@@ -1048,7 +1048,10 @@ export class TillBillPayDialog extends LitElement {
   }
 
   #receiptQuote(): AllocationPreview | null {
-    if (this.preview !== null || this.quietEntry) return this.preview;
+    return this.preview ?? (this.quietEntry ? null : this.#quoteForChoice());
+  }
+
+  #quoteForChoice(): AllocationPreview | null {
     const quote = this.checkedQuote;
     return quote?.request.context === this.quoteContext &&
       JSON.stringify(quote.request.asked.choice) === JSON.stringify(this.#choice())
@@ -1154,7 +1157,7 @@ export class TillBillPayDialog extends LitElement {
     const receiptIncomplete = ownReceipt && this.ownReceipt === null;
     // A previous price is display only. Charge and Cash still need the current quote.
     const previous =
-      !partItems &&
+      (!partItems || quote?.refusal == null) &&
       itemsUnpriced &&
       request !== null &&
       this.#lastItemsQuote?.request.context === request.context
@@ -1184,7 +1187,8 @@ export class TillBillPayDialog extends LitElement {
     const errors = this.#fieldErrors(own);
     const manual = this.#canKeyCard;
     const sharePay = this.#sharePay;
-    const reviewQuote = partItems ? (checked ?? cashChecked ?? undefined) : undefined;
+    const priced = this.quietEntry ? this.#quoteForChoice() : (checked ?? cashChecked);
+    const reviewQuote = partItems ? (priced ?? undefined) : undefined;
     const reviewUnpriced = partItems && reviewQuote?.itemsBill === undefined;
     const pickedCount = pickedDishCount(this.picks);
     const removeItemsTip = partItems && tip !== null;

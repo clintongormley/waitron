@@ -253,6 +253,13 @@ original checks and their limits. The owner accepted its recommendations at 22:0
 [recorded decisions](../superpowers/specs/2026-11-11-a1517-allergen-proposal.md#owner-decisions-2026-11-11)
 retain the earlier scope and the six follow-ups.
 
+## Split table preview
+
+Price dishes going to a new table as their new bill will group them. The Split summary still adds
+their source-bill prices. The owner said on 5 December, “price the items being moved to a new bill
+as if they were already their own bill.” The [Items change](../superpowers/plans/2026-12-05-e-a1515-4-new-bill-prices.md)
+uses its payment quote. Split needs a price read for the table move itself.
+
 ## Decisions and deliberate limits
 
 - **Menu sorting on phones** (watcher, 2026-11-23). The Status heading sorts by status where
@@ -729,11 +736,6 @@ pick covered dishes in **Items** and see the price for their own bill before pay
 shows which dishes were paid for and what remains at a table or on a sent Counter order.
 A dish whose kitchen work was stopped stays payable with the same Items choices as other dishes.
 [Plan](../superpowers/plans/2026-11-27-a1515-4-till-set-menus.md).
-
-**Split table preview.** Price dishes going to a new table as their new bill will group them. The
-Split summary still adds their source-bill prices. The owner said on 5 December, “price the items
-being moved to a new bill as if they were already their own bill.” The [Items change](../superpowers/plans/2026-12-05-e-a1515-4-new-bill-prices.md)
-uses its payment quote. Split needs a price read for the table move itself.
 
 The old set-lunch build has been removed. The owner replaced it on 17 November 2026 with
 [set menus](../superpowers/specs/2026-11-17-set-menus-design.md): ordinary dishes were ordered,

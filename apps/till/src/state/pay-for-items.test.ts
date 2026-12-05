@@ -230,7 +230,7 @@ describe("itemsRefusal", () => {
     const refusal = itemsRefusal({ code: "set_menu.moves_with_set_menu", dishName: "Flan" });
 
     expect(refusalText(refusal)).toBe(
-      "Flan was cancelled but is still charged, so it can only be paid for with its set menu.",
+      "Flan’s discount means it can only be paid for with its set menu.",
     );
     setLocale("es");
     expect(

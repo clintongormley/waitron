@@ -1216,6 +1216,10 @@ describe("till-app: Pay for items on a bill of their own", () => {
     });
     const { el } = await mountApp({
       smallScreen: true,
+      getTill: vi.fn().mockResolvedValue({
+        ...till,
+        capabilities: [...till.capabilities, "hand-keyed-card-payment"],
+      }),
       getPartyBills: vi.fn().mockResolvedValue([billOf({ setMenus: dailyMenu })]),
       getTabLines: vi.fn().mockResolvedValue({
         lines: [paella, coveredTarta, menuVino, menuLine],
@@ -1256,11 +1260,14 @@ describe("till-app: Pay for items on a bill of their own", () => {
     } else {
       expect(menu).toBeNull();
       expect(text(cakeRow?.querySelector(".amount"))).toBe(money("6.00"));
+      await press(el, "[data-quiet-pay-manual]");
+      const manualView = inDialog(el, "[data-items-review] till-set-menu-bill-view")?.shadowRoot;
+      expect(text(manualView?.querySelector("[data-bill-dish] .amount"))).toBe(money("6.00"));
     }
     expect(inDialog(el, "[data-pay-items-receipt]")).toBeNull();
   });
 
-  it("drops the checked row prices when the menu's own discount prevents the move", async () => {
+  it("drops the checked row prices when a covered dish's discount prevents the move", async () => {
     const { el } = await mountApp({
       smallScreen: true,
       previewItemPayment: vi.fn().mockResolvedValue(
@@ -1288,6 +1295,7 @@ describe("till-app: Pay for items on a bill of their own", () => {
     };
     await pay.updateComplete;
     expect(inDialog(el, priced)).toBeNull();
+    expect(text(inDialog(el, "[data-quiet-pay-amount]"))).toBe("");
     const row = payDishRow(pay, 4);
     expect(row).toMatchObject({ label: "Tarta", amount: "" });
   });

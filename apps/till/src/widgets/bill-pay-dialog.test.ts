@@ -995,6 +995,9 @@ describe("till-bill-pay-dialog: paying for items", () => {
     await type(el, "cardTip", "2");
     expect(button(el, "[data-quiet-pay-card]").disabled).toBe(true);
     await expect.poll(() => reads.at(-1)?.asked.pay).toEqual({ method: "card", addedTip: "2" });
+    const pending = root(el).querySelector("[data-quiet-pay-amount]");
+    expect(text(pending)).toContain(money("35.00"));
+    expect(pending).toHaveAttribute("data-muted");
     expect(text(tip())).toBe(t("bill_pay.remove_tip"));
     const checked = el.checkedQuote!;
     el.checkedQuote = {
