@@ -202,8 +202,8 @@ export function mountPaymentsReaderAdoptionRoutes(
       // A reader its provider must unpair takes three transactions, not one: a transaction holds the
       // database's only write lock (`packages/store/src/write-queue.ts:5`,
       // `packages/db/src/tenancy.ts:19`), so a provider call inside one would make every other write
-      // wait on the network. A refusal after the unpair leaves the reader unpaired and switched off,
-      // as Unpair would, and not deleted. Every other delete checks and acts in one transaction.
+      // wait on the network. A refusal after the unpair leaves the reader unpaired, switched off and
+      // not deleted. Every other delete checks and acts in one transaction.
       return holdingReader(id, async (hold) => {
         const first = await gated(sessionId, (tx) => {
           hold();

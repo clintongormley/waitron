@@ -5,7 +5,6 @@ import {
   deviceProfiles,
   venueCredentials,
   readSettings,
-  nowIso,
 } from "@waitron/db";
 import {
   type CardProviderRuntimeDeps,
@@ -26,7 +25,6 @@ import {
 import { AppError } from "@waitron/shared";
 import { sql, isNull, eq, and } from "drizzle-orm";
 import type { Hono } from "hono";
-import { markCardReaderUnpaired } from "./card-reader-delete.js";
 import type { PaymentsApiDeps } from "./payments-api-deps.js";
 import { run, runBodyProvider } from "./payments-api-errors.js";
 import { readerProfileChoices } from "./payments-reader-profiles.js";
@@ -40,11 +38,8 @@ export function mountPaymentsReaderRoutes(
     fn: (tx: Transaction, personId: string) => Promise<T>,
   ) => Promise<T>,
   runtimeDeps: () => CardProviderRuntimeDeps,
-  requireConnected: (tx: Transaction, seat: CardProviderContribution) => Promise<void>,
   requireEnabled: (tx: Transaction, seat: CardProviderContribution) => Promise<void>,
   requireReader: (tx: Transaction, id: string) => Promise<typeof cardReaders.$inferSelect>,
-  holdingReader: <T>(id: string, fn: (hold: () => void) => Promise<T>) => Promise<T>,
-  removeAtProvider: (seat: CardProviderContribution, providerRef: string) => Promise<void>,
   requirePaymentsEnabled: (tx: Transaction) => Promise<void>,
   refuseWhileUnpairing: (id: string) => void,
 ): void {
@@ -212,29 +207,6 @@ export function mountPaymentsReaderRoutes(
       const seat = cardProviderById(deps.providers, reader.provider);
       const status = await seat.readers.status(runtimeDeps(), reader.providerRef);
       return c.json({ ...status, printsOwnSlipAutomatically: reader.printsOwnSlipAutomatically });
-    }),
-  );
-
-  app.post("/management-api/payments/readers/:id/unpair", (c) =>
-    run(c, log, async () => {
-      const sessionId = requireManagementSession(c);
-      const id = requireUuidParam(c.req.param("id"), "CardReaderId");
-      return holdingReader(id, async (hold) => {
-        const reader = await gated(sessionId, (tx) => {
-          hold();
-          return requireReader(tx, id);
-        });
-        const seat = cardProviderById(deps.providers, reader.provider);
-        if (!seat.readers.canUnpair)
-          throw new AppError("reader.unpair_unsupported", { providerId: reader.provider });
-        await gated(sessionId, (tx) => requireConnected(tx, seat));
-        // Vendor failure leaves the local row unchanged. Disabled rows remain addressable for retries.
-        await removeAtProvider(seat, reader.providerRef);
-        // One clock reading for both stamps, so the unpair lands as one moment.
-        const unpairedAt = nowIso();
-        await gated(sessionId, (tx) => markCardReaderUnpaired(tx, id, unpairedAt));
-        return c.body(null, 204);
-      });
     }),
   );
 }

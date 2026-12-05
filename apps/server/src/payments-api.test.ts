@@ -63,6 +63,7 @@ import { FakeFiscalBackend } from "@waitron/fiscal/src/testing/fake-backend.js";
 import { DEFAULT_DEVICE_PROFILES } from "@waitron/layouts";
 import { mountPaymentsApi } from "./payments-api.js";
 import { deleteDevice } from "./device-delete.js";
+import { markCardReaderUnpaired } from "./card-reader-delete.js";
 import { systemClock } from "./till-backend.js";
 import type { CardProviderPool } from "./card-provider-pool.js";
 import type { TradingContext } from "./trading-context.js";
@@ -72,7 +73,7 @@ import "./errors.js";
 
 /**
  * The card-provider and card-reader management routes: the `hardware.manage` gate, credential
- * sealing, and reader add/adopt/unpair against fake provider seats.
+ * sealing, and reader add/adopt/delete against fake provider seats.
  */
 registerModulePermissions(PAYMENTS_PERMISSIONS);
 const noopLog: Logger = () => {};
@@ -1158,56 +1159,7 @@ describe("add reader — races with a concurrent disconnect", () => {
   });
 });
 
-describe("unpair reader — retryable after a failed vendor unpair", () => {
-  it("re-attempts the vendor removal on a retry and 204s (unpairing is idempotent)", async () => {
-    // Vendor failure leaves the row active; a retry must call the vendor again and disable it.
-    const venue = await seedVenueWithStaff();
-    let removes = 0;
-    const seat: CardProviderContribution = {
-      ...stripeSeat,
-      readers: {
-        ...stripeSeat.readers,
-        canUnpair: true,
-        remove: async () => {
-          removes += 1;
-          if (removes === 1) throw new Error("temporary provider outage");
-        },
-      },
-    };
-    const app = new Hono();
-    mountPaymentsApi(
-      app,
-      {
-        isPrimary: () => true,
-        admission: testTradingAdmission(),
-        db: suite.db,
-        ...saleDeps(),
-        cfg: cfgOf(venue),
-        ring: RING,
-        environment: "preproduction",
-        pool,
-        providers: [seat],
-      },
-      noopLog,
-    );
-    await connectStripe(app, venue);
-    const reader = (await (await addReader(app, venue, nextRef())).json()) as { id: string };
-
-    const first = await send(app, "POST", `/management-api/payments/readers/${reader.id}/unpair`, {
-      cookie: venue.managerCookie,
-    });
-    expect(first.status).toBe(502);
-
-    const retry = await send(app, "POST", `/management-api/payments/readers/${reader.id}/unpair`, {
-      cookie: venue.managerCookie,
-    });
-    expect(retry.status).toBe(204);
-    // The vendor removal was re-attempted on the retry (2 calls total) and succeeded.
-    expect(removes).toBe(2);
-  });
-});
-
-describe("unpair reader — a failed provider call answers as Delete does", () => {
+describe("reader delete — a failed provider call", () => {
   const base = "/management-api/payments";
 
   function mountLogged(
@@ -1248,30 +1200,12 @@ describe("unpair reader — a failed provider call answers as Delete does", () =
     return row!.disabledAt === null;
   }
 
-  it("answers reader.provider_disconnected when the seat finds no credential during the call", async () => {
-    const venue = await seedVenueWithStaff();
-    const { app } = mountLogged(venue, [
-      failingSeat(new AppError("credentials.missing", { purpose: "payments.stripe" })),
-    ]);
-    const id = await pairedStripeReader(app, venue);
-
-    const res = await send(app, "POST", `${base}/readers/${id}/unpair`, {
-      cookie: venue.managerCookie,
-    });
-
-    expect(res.status).toBe(409);
-    expect(await res.json()).toEqual({
-      error: { code: "reader.provider_disconnected", params: { providerId: "stripe" } },
-    });
-    expect(await activeOf(id)).toBe(true);
-  });
-
-  it("answers reader.unpair_failed for a provider fault, leaving the reader as it was", async () => {
+  it("answers reader.unpair_failed for a provider fault, logging its reason as unknown", async () => {
     const venue = await seedVenueWithStaff();
     const { app, lines } = mountLogged(venue, [failingSeat(new Error("outage"))]);
     const id = await pairedStripeReader(app, venue);
 
-    const res = await send(app, "POST", `${base}/readers/${id}/unpair`, {
+    const res = await send(app, "DELETE", `${base}/readers/${id}`, {
       cookie: venue.managerCookie,
     });
 
@@ -1285,28 +1219,11 @@ describe("unpair reader — a failed provider call answers as Delete does", () =
         fields: expect.objectContaining({ logReason: "unknown" }),
       }),
     ]);
-    expect(await activeOf(id)).toBe(true);
-  });
-
-  it("passes a provider's own refusal through unwrapped", async () => {
-    const venue = await seedVenueWithStaff();
-    const { app } = mountLogged(venue, [
-      failingSeat(new AppError("payment.provider_credential_rejected", { providerId: "stripe" })),
-    ]);
-    const id = await pairedStripeReader(app, venue);
-
-    const res = await send(app, "POST", `${base}/readers/${id}/unpair`, {
-      cookie: venue.managerCookie,
-    });
-
-    expect(res.status).toBe(409);
-    expect(await res.json()).toEqual({
-      error: { code: "payment.provider_credential_rejected", params: { providerId: "stripe" } },
-    });
+    expect(await activeOf(id)).toBe(false);
   });
 
   describe("through the real SumUp client", () => {
-    /** SumUp's API as far as connect, pair and unpair reach it; `onDelete` answers the unpair. */
+    /** SumUp's API as far as connect, pair and delete reach it; `onDelete` answers the removal. */
     function sumupFetch(onDelete: () => Promise<Response>): typeof fetch {
       return async (input, init) => {
         const url = new URL(typeof input === "string" ? input : (input as Request).url);
@@ -1321,8 +1238,7 @@ describe("unpair reader — a failed provider call answers as Delete does", () =
       };
     }
 
-    async function unpairLogReason(
-      route: "unpair" | "delete",
+    async function deleteLogReason(
       onDelete: () => Promise<Response>,
     ): Promise<{ status: number; body: unknown; reasons: unknown[] }> {
       const venue = await seedVenueWithStaff();
@@ -1339,10 +1255,9 @@ describe("unpair reader — a failed provider call answers as Delete does", () =
       expect(added.status).toBe(201);
       const { id } = (await added.json()) as { id: string };
 
-      const res =
-        route === "unpair"
-          ? await send(app, "POST", `${base}/readers/${id}/unpair`, { cookie: venue.managerCookie })
-          : await send(app, "DELETE", `${base}/readers/${id}`, { cookie: venue.managerCookie });
+      const res = await send(app, "DELETE", `${base}/readers/${id}`, {
+        cookie: venue.managerCookie,
+      });
       return {
         status: res.status,
         body: await res.json(),
@@ -1356,39 +1271,8 @@ describe("unpair reader — a failed provider call answers as Delete does", () =
       error: { code: "reader.unpair_failed", params: { providerId: "sumup" } },
     };
 
-    it.each([
-      ["a refused key (401)", 401, "credential_rejected"],
-      ["a refused key (403)", 403, "credential_rejected"],
-      ["an outage (503)", 503, "provider_unavailable"],
-      ["another refusal (429)", 429, "http_429"],
-    ])("logs %s on Unpair with its own reason", async (_label, status, reason) => {
-      const result = await unpairLogReason("unpair", async () =>
-        Response.json({ title: "Refused" }, { status }),
-      );
-      expect(result).toEqual({ status: 502, body: unpairFailed, reasons: [reason] });
-    });
-
-    it("logs a refused key on Unpair as credential_rejected when the answer is an HTML page", async () => {
-      const result = await unpairLogReason(
-        "unpair",
-        async () =>
-          new Response("<html><body>Unauthorized</body></html>", {
-            status: 401,
-            headers: { "content-type": "text/html" },
-          }),
-      );
-      expect(result).toEqual({ status: 502, body: unpairFailed, reasons: ["credential_rejected"] });
-    });
-
-    it("logs a dropped connection on Unpair as unreachable", async () => {
-      const result = await unpairLogReason("unpair", async () => {
-        throw new TypeError("fetch failed");
-      });
-      expect(result).toEqual({ status: 502, body: unpairFailed, reasons: ["unreachable"] });
-    });
-
-    it("logs the same reasons on Delete", async () => {
-      const result = await unpairLogReason("delete", async () =>
+    it("logs a refused key on Delete as credential_rejected", async () => {
+      const result = await deleteLogReason(async () =>
         Response.json({ title: "Unauthorized" }, { status: 401 }),
       );
       expect(result).toEqual({ status: 502, body: unpairFailed, reasons: ["credential_rejected"] });
@@ -1770,7 +1654,7 @@ describe("reader adoption and local management", () => {
     expect(removed).toEqual([]);
   });
 
-  it("renames locally, while unpair alone calls the vendor", async () => {
+  it("renames locally without calling the vendor", async () => {
     const venue = await seedVenueWithStaff();
     const removed: string[] = [];
     const app = mountApp(venue, [
@@ -1801,37 +1685,25 @@ describe("reader adoption and local management", () => {
         .where(eq(cardReaders.id, id)),
     ).toEqual([{ name: "Terrace", active: true, disabledAt: null }]);
     expect(removed).toEqual([]);
-    expect((await send(app, "POST", `${base}/readers/${id}/unpair`, opts)).status).toBe(204);
-    expect(removed).toEqual([vendor.providerRef]);
-    expect(
-      await suite.db
-        .select({ active: sql<boolean>`${cardReaders.disabledAt} is null`.mapWith(Boolean) })
-        .from(cardReaders)
-        .where(eq(cardReaders.id, id)),
-    ).toEqual([{ active: false }]);
   });
 
-  it("refuses Add after unpair until the provider lists the reader again", async () => {
+  it("refuses Add of a reader unpaired at its provider until the provider lists it again", async () => {
     const venue = await seedVenueWithStaff();
     let paired = true;
     let listings = 0;
     const app = mountApp(venue, [
-      discoverySeat(
-        async () => {
-          listings++;
-          return paired ? [vendor] : [];
-        },
-        async () => {
-          paired = false;
-        },
-      ),
+      discoverySeat(async () => {
+        listings++;
+        return paired ? [vendor] : [];
+      }),
     ]);
     await connectStripe(app, venue);
     const { id } = (await (await addReader(app, venue, vendor.providerRef)).json()) as {
       id: string;
     };
     const opts = { cookie: venue.managerCookie };
-    expect((await send(app, "POST", `${base}/readers/${id}/unpair`, opts)).status).toBe(204);
+    await withTransaction(suite.db, (tx) => markCardReaderUnpaired(tx, id, nowIso()));
+    paired = false;
     const enabled = await send(app, "POST", `${base}/readers/adopt`, { ...opts, body: adoption });
     expect(enabled.status).toBe(400);
     expect(await enabled.json()).toEqual({
@@ -1891,20 +1763,6 @@ describe("reader adoption and local management", () => {
     },
   );
 
-  it("refuses unpair with 409 reader.unpair_unsupported when the provider cannot unpair", async () => {
-    const venue = await seedVenueWithStaff();
-    const app = mountApp(venue);
-    await connectStripe(app, venue);
-    const { id } = (await (await addReader(app, venue, nextRef())).json()) as { id: string };
-    const response = await send(app, "POST", `${base}/readers/${id}/unpair`, {
-      cookie: venue.managerCookie,
-    });
-    expect(response.status).toBe(409);
-    expect(await response.json()).toEqual({
-      error: { code: "reader.unpair_unsupported", params: { providerId: "stripe" } },
-    });
-  });
-
   it("rechecks the credential after the vendor list round-trip without vendor rollback", async () => {
     const venue = await seedVenueWithStaff();
     let removes = 0;
@@ -1958,7 +1816,6 @@ describe("reader adoption and local management", () => {
       ["GET", `${base}/providers/stripe/available-readers`],
       ["POST", `${base}/readers/adopt`],
       ["PATCH", `${base}/readers/${id}`],
-      ...["unpair"].map((a) => ["POST", `${base}/readers/${id}/${a}`]),
     ] as const;
     for (const [method, path] of routes) {
       const response = await send(app, method as "GET" | "POST" | "PATCH", path!, {
@@ -2064,7 +1921,6 @@ describe("screens and unknown ids", () => {
     const gone = { error: { code: "payment.provider_unknown", params: { providerId: "stripe" } } };
     for (const [method, suffix] of [
       ["GET", "/status"],
-      ["POST", "/unpair"],
       ["GET", "/delete-impact"],
       ["DELETE", ""],
     ] as const) {
@@ -2116,8 +1972,6 @@ describe("screens and unknown ids", () => {
 
   it.each([
     ["PATCH", "", { name: "Nuevo" }],
-
-    ["POST", "/unpair", undefined],
     ["GET", "/status", undefined],
   ] as const)(
     "404s %s on an unknown reader%s with reader.not_found",
@@ -2526,6 +2380,25 @@ describe("reader delete", () => {
     expect(await linksOf(id)).toEqual(links);
   });
 
+  it("deletes the reader on a second delete after the provider refused the first, asking the provider again", async () => {
+    const venue = await seedVenueWithStaff();
+    const { seat, removed } = unpairingSeat(async () => {
+      if (removed.length === 1) throw new Error("outage");
+    });
+    const app = mountApp(venue, [seat]);
+    const { id, ref } = await pairedReader(app, venue);
+
+    expect((await deleteOf(app, venue, id)).status).toBe(502);
+    expect((await readerRow(id)).deletedAt).toBeNull();
+    const retry = await deleteOf(app, venue, id);
+
+    expect(retry.status).toBe(200);
+    expect(removed).toEqual([ref, ref]);
+    const row = await readerRow(id);
+    expect(row.deletedAt).not.toBeNull();
+    expect(row.unpairedAt).not.toBeNull();
+  });
+
   it("passes a provider's own refusal through unwrapped", async () => {
     const venue = await seedVenueWithStaff();
     const { seat } = unpairingSeat(async () => {
@@ -2716,19 +2589,19 @@ describe("reader delete", () => {
     expect((await readerRow(id)).deletedAt).not.toBeNull();
   });
 
-  it("deletes a reader already unpaired through Unpair without the provider, even once disconnected", async () => {
+  it("deletes a reader already unpaired at its provider without the provider, even once disconnected", async () => {
     const venue = await seedVenueWithStaff();
     const { seat, removed } = unpairingSeat();
     const app = mountApp(venue, [seat]);
-    const { id, ref } = await pairedReader(app, venue);
+    const { id } = await pairedReader(app, venue);
     const opts = { cookie: venue.managerCookie };
-    expect((await send(app, "POST", `${base}/readers/${id}/unpair`, opts)).status).toBe(204);
+    await withTransaction(suite.db, (tx) => markCardReaderUnpaired(tx, id, nowIso()));
     expect((await send(app, "POST", `${base}/providers/stripe/disconnect`, opts)).status).toBe(204);
 
     const res = await deleteOf(app, venue, id);
 
     expect(res.status).toBe(200);
-    expect(removed).toEqual([ref]);
+    expect(removed).toEqual([]);
     expect((await readerRow(id)).deletedAt).not.toBeNull();
   });
 
@@ -2797,8 +2670,7 @@ describe("reader delete", () => {
     const app = mountApp(venue, [seat]);
     const { id } = await pairedReader(app, venue);
     await linkReader(id);
-    const opts = { cookie: venue.managerCookie };
-    expect((await send(app, "POST", `${base}/readers/${id}/unpair`, opts)).status).toBe(204);
+    await withTransaction(suite.db, (tx) => markCardReaderUnpaired(tx, id, nowIso()));
 
     const impact = await impactOf(app, venue, id);
     const deleted = await deleteOf(app, venue, id);
@@ -2828,7 +2700,7 @@ describe("reader delete", () => {
     expect(removed).toEqual([ref]);
   });
 
-  it("refuses Unpair, a second Delete and adopting its provider id while a delete is unpairing the reader; a failed unpair leaves it switched off", async () => {
+  it("refuses a second Delete and adopting its provider id while a delete is unpairing the reader; a failed unpair leaves it switched off", async () => {
     const venue = await seedVenueWithStaff();
     const refused: { request: string; status: number; body: unknown }[] = [];
     let activeDuringCall: boolean | undefined;
@@ -2836,7 +2708,6 @@ describe("reader delete", () => {
       if (removed.length > 1) return;
       activeDuringCall = (await readerRow(id)).active;
       for (const [method, path, body] of [
-        ["POST", `${base}/readers/${id}/unpair`, undefined],
         ["DELETE", `${base}/readers/${id}`, undefined],
         [
           "POST",
@@ -2870,7 +2741,6 @@ describe("reader delete", () => {
     expect(activeDuringCall).toBe(false);
     const inProgress = { error: { code: "reader.unpair_in_progress", params: { readerId: id } } };
     expect(refused).toEqual([
-      { request: `POST ${base}/readers/${id}/unpair`, status: 409, body: inProgress },
       { request: `DELETE ${base}/readers/${id}`, status: 409, body: inProgress },
       { request: `POST ${base}/readers/adopt`, status: 409, body: inProgress },
     ]);
@@ -2896,82 +2766,46 @@ describe("reader delete", () => {
     expect((await readerRow(id)).active).toBe(true);
   });
 
-  it("refuses a Delete while an Unpair of the reader is at its provider, calling the provider once", async () => {
+  it("refuses adopting a provider id whose listing was taken before a Delete dropped it there with 409 reader.removed_while_adding, changing nothing", async () => {
     const venue = await seedVenueWithStaff();
-    let during: { status: number; body: unknown } | undefined;
-    const { seat, removed } = unpairingSeat(async () => {
-      if (removed.length > 1) return;
-      const res = await deleteOf(app, venue, id);
-      during = { status: res.status, body: await res.json() };
-    });
-    const app = mountApp(venue, [seat]);
+    const { seat, removed } = unpairingSeat();
+    let dropped: { status: number; row: Awaited<ReturnType<typeof readerRow>> } | undefined;
+    const listing: CardProviderContribution = {
+      ...seat,
+      readers: {
+        ...seat.readers,
+        list: async () => {
+          const listed = [{ providerRef: ref, name: "My Reader", model: "solo" }];
+          const res = await deleteOf(app, venue, id);
+          dropped = { status: res.status, row: await readerRow(id) };
+          return listed;
+        },
+      },
+    };
+    const app = mountApp(venue, [listing]);
     const { id, ref } = await pairedReader(app, venue);
 
-    const unpaired = await send(app, "POST", `${base}/readers/${id}/unpair`, {
+    const res = await send(app, "POST", `${base}/readers/adopt`, {
       cookie: venue.managerCookie,
+      body: { providerId: "stripe", providerRef: ref, name: "Again" },
     });
 
-    expect(unpaired.status).toBe(204);
-    expect(during).toEqual({
+    expect(dropped?.status).toBe(200);
+    expect(removed).toEqual([ref]);
+    expect({ status: res.status, body: await res.json() }).toEqual({
       status: 409,
-      body: { error: { code: "reader.unpair_in_progress", params: { readerId: id } } },
+      body: {
+        error: { code: "reader.removed_while_adding", params: { providerId: "stripe" } },
+      },
     });
-    expect(removed).toEqual([ref]);
-    expect((await readerRow(id)).deletedAt).toBeNull();
-    // Once the Unpair has finished, the delete is served without calling the provider again.
-    expect((await deleteOf(app, venue, id)).status).toBe(200);
-    expect(removed).toEqual([ref]);
+    expect(
+      (await suite.db.select().from(cardReaders).where(eq(cardReaders.providerRef, ref))).map(
+        (row) => ({ ...row, active: row.disabledAt === null }),
+      ),
+    ).toEqual([dropped!.row]);
+    expect(dropped!.row).toMatchObject({ active: false });
+    expect(dropped!.row.unpairedAt).not.toBeNull();
   });
-
-  for (const [action, drop] of [
-    [
-      "an Unpair",
-      (app: Hono, venue: Venue, id: string) =>
-        send(app, "POST", `${base}/readers/${id}/unpair`, { cookie: venue.managerCookie }),
-    ],
-    ["a Delete", deleteOf],
-  ] as const) {
-    it(`refuses adopting a provider id whose listing was taken before ${action} dropped it there with 409 reader.removed_while_adding, changing nothing`, async () => {
-      const venue = await seedVenueWithStaff();
-      const { seat, removed } = unpairingSeat();
-      let dropped: { status: number; row: Awaited<ReturnType<typeof readerRow>> } | undefined;
-      const listing: CardProviderContribution = {
-        ...seat,
-        readers: {
-          ...seat.readers,
-          list: async () => {
-            const listed = [{ providerRef: ref, name: "My Reader", model: "solo" }];
-            const res = await drop(app, venue, id);
-            dropped = { status: res.status, row: await readerRow(id) };
-            return listed;
-          },
-        },
-      };
-      const app = mountApp(venue, [listing]);
-      const { id, ref } = await pairedReader(app, venue);
-
-      const res = await send(app, "POST", `${base}/readers/adopt`, {
-        cookie: venue.managerCookie,
-        body: { providerId: "stripe", providerRef: ref, name: "Again" },
-      });
-
-      expect(dropped?.status).toBe(action === "a Delete" ? 200 : 204);
-      expect(removed).toEqual([ref]);
-      expect({ status: res.status, body: await res.json() }).toEqual({
-        status: 409,
-        body: {
-          error: { code: "reader.removed_while_adding", params: { providerId: "stripe" } },
-        },
-      });
-      expect(
-        (await suite.db.select().from(cardReaders).where(eq(cardReaders.providerRef, ref))).map(
-          (row) => ({ ...row, active: row.disabledAt === null }),
-        ),
-      ).toEqual([dropped!.row]);
-      expect(dropped!.row).toMatchObject({ active: false });
-      expect(dropped!.row.unpairedAt).not.toBeNull();
-    });
-  }
 
   describe("a deleted reader", () => {
     const vendorOf = (providerRef: string) => ({
@@ -3012,7 +2846,7 @@ describe("reader delete", () => {
       return { id, ref, row: await readerRow(id) };
     }
 
-    it("answers reader.not_found to rename, unpair and status, calling no provider and changing nothing", async () => {
+    it("answers reader.not_found to rename and status, calling no provider and changing nothing", async () => {
       const venue = await seedVenueWithStaff();
       const spies = spySeat();
       const app = mountApp(venue, [spies.seat]);
@@ -3020,8 +2854,6 @@ describe("reader delete", () => {
 
       for (const [method, path, body] of [
         ["PATCH", `${base}/readers/${id}`, { name: "Terrace" }],
-
-        ["POST", `${base}/readers/${id}/unpair`, undefined],
         ["GET", `${base}/readers/${id}/status`, undefined],
       ] as const) {
         const res = await send(app, method, path, { cookie: venue.managerCookie, body });

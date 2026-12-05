@@ -543,7 +543,7 @@ declare module "@waitron/shared" {
     /** Adoption names a reference absent from the provider account. Public provider id only. */
     "reader.not_listed": { providerId: string };
     /**
-     * An Unpair or Delete asked the provider to remove the reader an adoption names after the
+     * A Delete asked the provider to remove the reader an adoption names after the
      * adoption's list request began, whether or not the provider removed it. Public provider id only.
      */
     "reader.removed_while_adding": { providerId: string };
@@ -553,13 +553,11 @@ declare module "@waitron/shared" {
      */
     "reader.provider_disconnected": { providerId: string };
     /**
-     * A Delete or Unpair of this reader is running, so a second one, an Enable, or an adoption of
+     * A Delete of this reader is running, so a second one, an Enable, or an adoption of
      * the same provider reader (`providerRef`) is refused until it ends. `readerId` is the reader's
      * uuid, which the reader list shows under the same permission; not a secret.
      */
     "reader.unpair_in_progress": { readerId: string };
-    /** Unpair asked of a reader whose provider cannot unpair readers from Waitron. */
-    "reader.unpair_unsupported": { providerId: string };
     /**
      * An active card reader's battery is at or below the warning floor — a dashboard alert, not a
      * thrown request error (`alert-sources.ts`). `reader` is the display name, `percent` a whole
