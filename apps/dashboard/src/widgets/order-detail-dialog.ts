@@ -218,11 +218,7 @@ export class OrderDetailDialog extends LitElement {
     (error) => {
       const code = codeOf(error);
       if (code === "working_order.not_found" && this.orderId !== null) {
-        const unavailable = new CustomEvent("order-unavailable", {
-          cancelable: true,
-          detail: this.orderId,
-        });
-        if (!this.dispatchEvent(unavailable)) return;
+        this.dispatchEvent(new CustomEvent("order-unavailable", { detail: this.orderId }));
       }
       this.error = codeMessage(code);
     },

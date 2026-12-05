@@ -31,7 +31,7 @@ export class DialogEntryHistory {
       else for (const entry of this.#pushed.keys()) if (entry >= index) this.#pushed.delete(entry);
       this.#epoch = epoch;
       this.#pushed.set(index, id);
-    } else if (this.url.read(this.key) === id) {
+    } else {
       history.replaceState({ ...history.state, [entryMarker]: { owner: this.#owner, id } }, "");
     }
   }

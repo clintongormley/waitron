@@ -696,8 +696,24 @@ describe("dashboard Orders", () => {
     expect(location.pathname).toBe(list);
     await expect.poll(() => table.shadowRoot!.activeElement).toBe(link);
 
-    history.forward();
+    const filter =
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input[name=table]")!;
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      filter.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "Terrace 4" } }));
+      const forward = new Promise<void>((resolve) =>
+        window.addEventListener("popstate", () => resolve(), { once: true }),
+      );
+      history.forward();
+      await forward;
+      vi.advanceTimersByTime(400);
+    } finally {
+      vi.useRealTimers();
+    }
     await expect.poll(() => modal().open).toBe(true);
+    expect(location.pathname).toBe(address);
+    expect(filter.value).toBe("");
+    expect(guard.position.index).toBe(1);
     await userEvent.keyboard("{Escape}");
     await expect.poll(() => location.pathname).toBe(list);
     expect(guard.position.index).toBe(0);
@@ -745,24 +761,23 @@ describe("dashboard Orders", () => {
     const table = el.shadowRoot!.querySelector("wt-data-table")!;
     await table.updateComplete;
     const row = table.shadowRoot!.querySelector<HTMLElement>("tbody .row-activate")!;
-    row.focus();
-    row.click();
+    await userEvent.click(row, { position: { x: 8, y: 12 } });
     const address = `/orders/order/${ROW.id}`;
     expect(location.pathname).toBe(address);
     const detail = el.shadowRoot!.querySelector("dashboard-order-detail-dialog")!;
     await expect.poll(() => detail.shadowRoot!.querySelector("wt-button")).not.toBeNull();
-    const open = () => detail.shadowRoot!.querySelector<HTMLElement>("wt-button")!.click();
+    const open = () => userEvent.click(detail.shadowRoot!.querySelector<HTMLElement>("wt-button")!);
     const picker = el.shadowRoot!.querySelector("dashboard-order-reprint-dialog")!;
     const native = (host: HTMLElement) =>
       host.shadowRoot!.querySelector("wt-dialog")!.shadowRoot!.querySelector("dialog")!;
-    open();
+    await open();
     await expect.poll(() => native(picker).open).toBe(true);
     await userEvent.keyboard("{Escape}");
     await expect.poll(() => native(picker).open).toBe(false);
     expect(native(detail).open).toBe(true);
     expect(location.pathname).toBe(address);
 
-    open();
+    await open();
     await expect.poll(() => native(picker).open).toBe(true);
     history.back();
     await expect.poll(() => [native(detail).open, native(picker).open]).toEqual([false, false]);
@@ -784,6 +799,8 @@ describe("dashboard Orders", () => {
     const form = email.shadowRoot!.querySelector("wt-invoice-email-dialog")!;
     email.show(ROW.id);
     await expect.poll(() => form.open).toBe(true);
+    email.dispatchEvent(new CustomEvent("wt-close", { bubbles: true, composed: true }));
+    expect(location.pathname).toBe(address);
     await userEvent.keyboard("{Escape}");
     await expect.poll(() => form.open).toBe(false);
     expect(location.pathname).toBe(address);
@@ -811,6 +828,30 @@ describe("dashboard Orders", () => {
     table.shadowRoot!.querySelector<HTMLElement>("tbody .row-activate")!.click();
     await expect.poll(() => detail.orderId).toBe(ROW.id);
     expect(el.shadowRoot!.querySelector("wt-notice")).toBeNull();
+  });
+
+  it("A1844 returns from an unavailable row without adding a copy of the list", async () => {
+    const guard = new NavigationGuard(window, {
+      isDirty: () => false,
+      request: async (proceed) => {
+        await proceed();
+        return "proceeded";
+      },
+    });
+    onTestFinished(() => guard.dispose());
+    const api = stubApi({
+      getOrder: vi.fn().mockRejectedValue({ code: "working_order.not_found" }),
+    });
+    const { el } = await loaded(api);
+    const table = el.shadowRoot!.querySelector("wt-data-table")!;
+    await table.updateComplete;
+    table.shadowRoot!.querySelector<HTMLElement>("tbody .row-activate")!.click();
+    await expect
+      .poll(() => el.shadowRoot!.querySelector("wt-notice")?.textContent)
+      .toContain("This order is not available");
+    await expect.poll(() => guard.position.index).toBe(0);
+    expect(location.pathname).toBe("/orders");
+    expect(el.shadowRoot!.querySelector("dashboard-order-detail-dialog")?.orderId).toBeNull();
   });
 
   it.each([false, true])(

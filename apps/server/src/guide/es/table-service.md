@@ -366,8 +366,8 @@ pulsa de nuevo el mismo encabezado para invertir el orden. La búsqueda por pala
 coincidencias más cercanas. Vacía **Buscar** para ordenar solo por la columna.
 
 Pulsa una fila para ver el pedido y usa **Atrás** en el navegador para volver a la lista.
-Para mantener la lista abierta en su propia pestaña, pulsa la fila con Ctrl (Cmd en Mac) o con el
-botón central del ratón, o haz clic derecho y elige **Abrir enlace en una pestaña nueva**.
+Para abrir el pedido en otra pestaña y mantener esta lista abierta, pulsa la fila con Ctrl (Cmd en
+Mac) o con el botón central del ratón, o haz clic derecho y elige **Abrir enlace en una pestaña nueva**.
 
 Para obtener un documento más tarde, abre **Pedidos** en el panel y elige **Imprimir / Reimprimir**
 en la cuenta. Para una factura completa, elige **Ticket** para papel de tickets o **Factura** para

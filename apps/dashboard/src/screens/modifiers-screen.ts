@@ -66,13 +66,13 @@ type ListDependants = { products: Dependant[] };
  * row still being in the list a later refresh loads. */
 type Target = { kind: Kind; id: string; name: string; active: boolean };
 
-/** The extras form picks its rows from products but never loads them: this screen reads them and
- * hands them over. */
 function modifierListPath(kind: "extras" | "options", id?: string): string {
   const base = `${dashboardPath.basePath}/${kind}`;
   return id === undefined ? base : `${base}/list/${encodePathSegment(id)}`;
 }
 
+/** The extras form picks its rows from products but never loads them: this screen reads them and
+ * hands them over. */
 @customElement("dashboard-modifiers-screen")
 export class ModifiersScreen extends LitElement {
   static override styles = [

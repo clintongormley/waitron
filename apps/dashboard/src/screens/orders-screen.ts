@@ -200,9 +200,13 @@ export class OrdersScreen extends LitElement {
     }
     const address = readOrdersFilter((key) => this.#url.read(key));
     const filters = addressOf(address);
-    if (detailChanged && filters === this.#addressFilters) return;
-    this.#addressFilters = filters;
+    const pendingTable = this.#textTimer !== undefined;
     this.#cancelTableTimer();
+    if (detailChanged && filters === this.#addressFilters) {
+      if (pendingTable) this.filter = { ...this.filter, table: address.table };
+      return;
+    }
+    this.#addressFilters = filters;
     // A write of the filters must leave the Table field's spelling alone.
     if (addressOf(sent(this.filter)) !== filters) this.filter = address;
     this.#watch();
@@ -335,7 +339,11 @@ export class OrdersScreen extends LitElement {
     if (!navigationGuardFor(window)) this.#restoreAddress();
   }
 
-  #clearOrder(): void {
+  #closeOrder(id: string): void {
+    if (this.#detailHistory.owns(id)) {
+      history.back();
+      return;
+    }
     const guard = navigationGuardFor(window);
     if (guard) {
       const address = new URL(guard.href);
@@ -352,8 +360,7 @@ export class OrdersScreen extends LitElement {
     if (id === null || this.#url.read("order") !== id) return;
     const detail = event.currentTarget as HTMLElementTagNameMap["dashboard-order-detail-dialog"];
     if (event.composedPath()[0] !== detail.shadowRoot?.querySelector("wt-dialog")) return;
-    if (this.#detailHistory.owns(id)) history.back();
-    else this.#clearOrder();
+    this.#closeOrder(id);
   }
 
   #printConfirmation() {
@@ -613,9 +620,8 @@ export class OrdersScreen extends LitElement {
         }}
         @order-unavailable=${(event: CustomEvent<string>) => {
           if (this.#url.read("order") !== event.detail) return;
-          event.preventDefault();
           this.detailUnavailable = true;
-          this.#clearOrder();
+          this.#closeOrder(event.detail);
         }}
         @wt-close=${this.#closeDetails}
         >${detailOrderId === null ? nothing : this.#printConfirmation()}</dashboard-order-detail-dialog
