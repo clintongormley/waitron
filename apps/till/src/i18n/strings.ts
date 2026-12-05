@@ -1470,15 +1470,13 @@ export const en = {
   "floor.split_strands": "Leave one of the guests' tables.",
   "floor.split_guests_move": "Guests move to {table}",
   "floor.back_to_saved": "Back to saved place",
-  "floor.back_group_saved_missing":
-    "{table} has no saved place. Use Split tables to separate it, then try again.",
-  "floor.back_group_check_plan":
-    "{table} has no place to return to. Check the floor plan before trying again.",
-  "floor.back_group_needs_clearing": "{table} needs clearing. Mark it cleared, then try again.",
-  "floor.back_group_delivery_pending":
-    "Food is on its way to {table}. Wait until it is handed over before trying again.",
-  "floor.back_group_occupied":
-    "Guests are still at {table}. Move them to another table before trying again.",
+  "floor.back_group_table": "Table {table}",
+  "floor.back_group_saved_missing": "{table} has no saved place.",
+  "floor.back_group_check_plan": "{table} has no place to return to.",
+  "floor.back_group_needs_moving": "{table} needs moving.",
+  "floor.back_group_needs_clearing": "{table} needs clearing.",
+  "floor.back_group_delivery_pending": "Food is on its way to {table}.",
+  "floor.back_group_occupied": "Guests are still at {table}.",
   "floor.zone_menu": "Today's plan",
   // The phone's ⋮ when it holds only the List/Map toggle.
   "floor.view_menu": "Floor view",
@@ -4527,16 +4525,13 @@ export const es: Record<StringKey, string> = {
   "floor.split_strands": "Deja una de las mesas de los clientes.",
   "floor.split_guests_move": "Los clientes pasan a {table}",
   "floor.back_to_saved": "Volver a su sitio",
-  "floor.back_group_saved_missing":
-    "{table} no tiene sitio guardado. Usa Separar mesas para separarla y vuelve a intentarlo.",
-  "floor.back_group_check_plan":
-    "{table} no tiene un sitio al que volver. Revisa el plano antes de volver a intentarlo.",
-  "floor.back_group_needs_clearing":
-    "{table} está por recoger. Márcala como recogida y vuelve a intentarlo.",
-  "floor.back_group_delivery_pending":
-    "Hay comida en camino a «{table}». Espera a que se entregue antes de volver a intentarlo.",
-  "floor.back_group_occupied":
-    "Todavía hay clientes en «{table}». Pásalos a otra mesa antes de volver a intentarlo.",
+  "floor.back_group_table": "La mesa {table}",
+  "floor.back_group_saved_missing": "{table} no tiene sitio guardado.",
+  "floor.back_group_check_plan": "{table} no tiene un sitio al que volver.",
+  "floor.back_group_needs_moving": "{table} está por mover.",
+  "floor.back_group_needs_clearing": "{table} está por recoger.",
+  "floor.back_group_delivery_pending": "{table} tiene comida en camino.",
+  "floor.back_group_occupied": "{table} todavía tiene clientes.",
   "floor.zone_menu": "Plano de hoy",
   "floor.view_menu": "Vista de la sala",
   "floor.zone_menu_heading": "Plano de hoy · {zone}",

@@ -138,12 +138,15 @@ export function backGroupRefusal(
   refused: TableState | undefined,
 ): string | undefined {
   if (table.today?.joinId == null || refused === undefined) return undefined;
-  const words = (key: StringKey) => fill(t(key), { table: detailsHeading(refused, null) });
+  const name = refused.today?.name ?? fill(t("floor.back_group_table"), { table: refused.label });
+  const words = (key: StringKey) => fill(t(key), { table: name });
   switch (code) {
     case "table.not_on_today_plan":
       return words(
         refused.id === table.id ? "floor.back_group_check_plan" : "floor.back_group_saved_missing",
       );
+    case "table.needs_moving":
+      return words("floor.back_group_needs_moving");
     case "table.needs_clearing":
       return words("floor.back_group_needs_clearing");
     case "table.delivery_pending":

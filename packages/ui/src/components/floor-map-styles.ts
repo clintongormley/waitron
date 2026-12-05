@@ -145,6 +145,21 @@ export const floorMapStyles = css`
     opacity: 0.5;
   }
 
+  /* The moving outline stays visible over the target without covering its name or hit area. */
+  .plan:has(> [data-drop-target]) > :is([data-moving], [part="ghost"]) {
+    z-index: 5;
+
+    [part="shape"] {
+      background: transparent;
+      outline: var(--map-selection, var(--wt-selected-ring));
+      pointer-events: none;
+    }
+
+    :is([part="allergy"], .ring, .pulse) {
+      visibility: hidden;
+    }
+  }
+
   [part="ghost"] [part="shape"] {
     pointer-events: none;
   }

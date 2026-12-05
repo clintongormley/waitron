@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { FloorMapDrop, WtDialog, WtFloorMap } from "@waitron/ui";
 import { setLocale } from "../i18n/t.js";
 import {
@@ -470,27 +470,33 @@ describe("till-floor-screen: dragging on today's plan", () => {
     [
       "table.not_on_today_plan",
       "t2",
-      "Table 2 has no saved place. Use Split tables to separate it, then try again.",
+      "Table 2 has no saved place.",
+      "La mesa 2 no tiene sitio guardado.",
     ],
     [
       "table.not_on_today_plan",
       "t1",
-      "Table 1 has no place to return to. Check the floor plan before trying again.",
+      "Table 1 has no place to return to.",
+      "La mesa 1 no tiene un sitio al que volver.",
     ],
-    ["table.needs_moving", "t2", "Table 2 needs moving. Mark it moved first."],
-    ["table.needs_clearing", "t2", "Table 2 needs clearing. Mark it cleared, then try again."],
+    ["table.needs_moving", "t2", "Table 2 needs moving.", "La mesa 2 está por mover."],
+    ["table.needs_clearing", "t2", "Table 2 needs clearing.", "La mesa 2 está por recoger."],
     [
       "table.delivery_pending",
       "t2",
-      "Food is on its way to Table 2. Wait until it is handed over before trying again.",
+      "Food is on its way to Table 2.",
+      "La mesa 2 tiene comida en camino.",
     ],
-    [
-      "tab.already_open",
-      "t2",
-      "Guests are still at Table 2. Move them to another table before trying again.",
-    ],
-  ];
-  it.each(groupedBackRefusals)("names the fix for %s at %s", async (code, tableId, words) => {
+    ["tab.already_open", "t2", "Guests are still at Table 2.", "La mesa 2 todavía tiene clientes."],
+  ] as const;
+  it.each(
+    groupedBackRefusals.flatMap(([code, tableId, english, spanish]) => [
+      [code, tableId, "en", english] as const,
+      [code, tableId, "es", spanish] as const,
+    ]),
+  )("names the Back refusal for %s at %s in %s", async (code, tableId, locale, words) => {
+    setLocale(locale);
+    onTestFinished(() => setLocale("en"));
     const backToSavedToday = vi
       .fn<TillApi["backToSavedToday"]>()
       .mockRejectedValue({ code, tableId });

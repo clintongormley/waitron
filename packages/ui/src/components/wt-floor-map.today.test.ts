@@ -285,11 +285,18 @@ it("marks the table under a dragged table as the drop target, and clears it on r
   expect(drops).toEqual([{ tableId: "t1", x: 6, y: 5, targetId: "t2" }]);
 });
 
-it("draws the highlighted target above the dragged table", async () => {
+it("keeps the moving outline above the highlighted target and the target clear", async () => {
   const el = await zoomedDragMap([t1, t2]);
   hold(el, 300, 150);
   move(el, 150, 150);
   await el.updateComplete;
+  const moving = button(el, "t1");
+  const shape = moving.querySelector("[part='shape']")!;
+  expect(Number(getComputedStyle(moving).zIndex)).toBeGreaterThan(
+    Number(getComputedStyle(button(el, "t2")).zIndex),
+  );
+  expect(getComputedStyle(shape).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+  expect(getComputedStyle(shape).outlineStyle).not.toBe("none");
   const { clientX, clientY } = at(el, 150, 150);
   const top = el.shadowRoot!.elementFromPoint(clientX, clientY)!.closest("[part='table']");
   expect(top).toBe(button(el, "t2"));
