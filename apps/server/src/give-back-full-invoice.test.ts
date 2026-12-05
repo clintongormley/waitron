@@ -20,9 +20,10 @@ import {
   saleId as brandSaleId,
   seriesId as brandSeriesId,
 } from "@waitron/shared";
-import * as regime from "@waitron/fiscal-verifactu";
-import { decodeRegistroRow } from "@waitron/fiscal-verifactu/src/registro-row.js";
-import { filedInvoiceOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
+import {
+  filedInvoiceOf,
+  filedOperationDateOf,
+} from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { correctiveRecordsOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import {
@@ -38,7 +39,14 @@ import { readReceiptEmailDocument } from "./invoice-document.js";
 import { REASONS } from "./testing/adjustment-venue.js";
 import * as fixture from "./testing/full-invoice-give-back.js";
 import { ask, r1, restatedR1, type Part } from "./testing/full-invoice-give-back.js";
-import { inTx, provisionBillVenue, send, tabWith, type BillVenue } from "./testing/bill-venue.js";
+import {
+  customerNameOf,
+  inTx,
+  provisionBillVenue,
+  send,
+  tabWith,
+  type BillVenue,
+} from "./testing/bill-venue.js";
 import { addTabRound } from "./testing/order-writer-fixture.js";
 import { takeOver } from "./testing/taken-over.js";
 import { clockAtIso } from "./testing/later-sale-date-fixture.js";
@@ -350,15 +358,6 @@ function naming(saleId: string) {
   return [{ issuerTaxId, number, issuedOn }];
 }
 
-/** The `FechaOperacion` of `saleId`'s one record, or undefined when it states none. */
-function operationDateOf(saleId: string): string | undefined {
-  const [row] = venue.db.all<regime.RegistroRow>(
-    sql`select * from verifactu_records where sale_id = ${saleId}`,
-  );
-  const record = regime.fromRegistroRow(decodeRegistroRow(row!));
-  return "FechaOperacion" in record ? record.FechaOperacion : undefined;
-}
-
 describe("Give back on a full invoice files a restatement while something is left to pay", () => {
   it("files goodwill as an R1 by substitution naming the F1, then the first, then the rest by differences naming the second", async () => {
     const { saleId } = await fullInvoice({ cash: "37.00" });
@@ -413,10 +412,10 @@ describe("Give back on a full invoice files a restatement while something is lef
       .from(sales)
       .where(eq(sales.id, corrective!.id));
     const [{ issuedOn }] = naming(saleId);
-    // FechaExpedicionFactura is dd-mm-yyyy; the stored day is yyyy-mm-dd.
+    // The invoice's issue day is dd-mm-yyyy; the stored day is yyyy-mm-dd.
     const day = issuedOn.split("-").reverse().join("-");
     expect(stored!.supplyDay).toBe(day);
-    expect(operationDateOf(corrective!.id)).toBe(issuedOn);
+    expect(filedOperationDateOf(venue.db, corrective!.id)).toBe(issuedOn);
   });
 
   it("files by differences on an F1 already holding a correction by differences", async () => {
@@ -958,7 +957,7 @@ describe("steaks given back from a full invoice's row of three", () => {
     const rows = [
       {
         units: "3",
-        item: "Chuletón a la brasa",
+        item: customerNameOf("Steak"),
         unitPrice: "22.73",
         amountExVat: "68.18",
         kind: "line",

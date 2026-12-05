@@ -196,6 +196,14 @@ export function filedRectificationOf(
   };
 }
 
+/** The `FechaOperacion` of sale `saleId`'s one record, or undefined when it states none. */
+export function filedOperationDateOf(db: Database, saleId: string): string | undefined {
+  const rows = db.all<RegistroRow>(sql`select * from verifactu_records where sale_id = ${saleId}`);
+  if (rows.length !== 1) throw new Error(`sale ${saleId} has ${rows.length} records`);
+  const record = fromRegistroRow(decodeRegistroRow(rows[0]!));
+  return "FechaOperacion" in record ? record.FechaOperacion : undefined;
+}
+
 /** The customers named on sale `saleId`'s one record (`Destinatarios`). */
 export function filedRecipientsOf(db: Database, saleId: string): { name: string; taxId: string }[] {
   const [row] = db.all<{ customers: string | null }>(
