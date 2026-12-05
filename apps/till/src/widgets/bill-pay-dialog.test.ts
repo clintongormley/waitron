@@ -1012,6 +1012,31 @@ describe("till-bill-pay-dialog: paying for items", () => {
     await expect.poll(() => reads.at(-1)?.asked.pay).toEqual({ method: "card" });
   });
 
+  it("keeps the previous total hidden when a refused tip quote is edited", async () => {
+    const el = await mount({ quiet: true, cardReader: "simulator" });
+    await pick(el, "line", "1");
+    await showCardQuote(el, "35.00");
+    await click(el, "[data-items-continue]");
+    await click(el, "[data-quiet-pay-tip]");
+    const reads = capture<TablePayQuoteRequest>(el, "bill-pay-quote");
+    await type(el, "cardTip", "2");
+    await expect.poll(() => reads.at(-1)?.asked.pay).toEqual({ method: "card", addedTip: "2" });
+    el.checkedQuote = {
+      ...el.checkedQuote!,
+      request: reads.at(-1)!,
+      preview: null,
+      cash: null,
+      refusal: { code: "set_menu.moves_with_set_menu", dishName: "Paella" },
+    };
+    await el.updateComplete;
+    const amount = () => text(root(el).querySelector("[data-quiet-pay-amount]"));
+    expect(amount()).toBe("");
+
+    await type(el, "cardTip", "3");
+    await expect.poll(() => reads.at(-1)?.asked.pay).toEqual({ method: "card", addedTip: "3" });
+    expect(amount()).toBe("");
+  });
+
   it.each([true, false])(
     "keeps a separate-machine tip out of the Items review price (cash: %s)",
     async (takesCash) => {

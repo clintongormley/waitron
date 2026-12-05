@@ -1067,8 +1067,10 @@ export class TillBillPayDialog extends LitElement {
     if (this.busy || !this.#opening || (this.quietEntry && !this.#cashScreen)) return;
     const request = this.#quoteRequest();
     const quote = this.#openingQuote(request);
-    if (picking && quote !== null && (quote.preview !== null || quote.cash !== null))
-      this.#lastItemsQuote = quote;
+    if (picking && quote !== null) {
+      if (quote.preview !== null || quote.cash !== null) this.#lastItemsQuote = quote;
+      else if (this.itemsReview && quote.refusal !== null) this.#lastItemsQuote = null;
+    }
     const key = quoteKeyOf(request);
     if (this.#quoteKey === key) return;
     clearTimeout(this.#quoteTimer);
