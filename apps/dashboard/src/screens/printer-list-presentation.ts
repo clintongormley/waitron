@@ -23,10 +23,10 @@ export const printerListStyles = css`
     --wt-color-text: var(--wt-color-primary-text);
   }
   #printers-table::part(printer-working)::before {
-    background: var(--wt-color-printer-working-dot);
+    background: var(--wt-color-success-printer-dot);
   }
   #printers-table::part(printer-warning)::before {
-    background: var(--wt-color-printer-warning-dot);
+    background: var(--wt-color-warning-printer-dot);
   }
   #printers-table::part(column-name) {
     min-inline-size: calc(var(--wt-space-6) * 5);
@@ -135,11 +135,18 @@ export const printerListStyles = css`
     #printers-table::part(printer-list-status) {
       display: inline-block;
     }
+    .printer-attention::part(bar) {
+      padding-block: var(--wt-space-3);
+    }
     .printer-attention::part(content) {
+      align-items: flex-start;
       flex-basis: 100%;
     }
     .printer-attention::part(action) {
+      /* The link keeps its full touch target inside the banner's lower padding. */
+      margin-block: calc(-1 * var(--wt-space-2)) calc(-1 * var(--wt-space-3));
       margin-inline-start: var(--wt-space-6);
+      --wt-action-padding: var(--wt-space-1) 0 0;
     }
   }
 `;

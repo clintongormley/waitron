@@ -13846,14 +13846,14 @@ describe("one table for every printer", () => {
       "es-ES",
       1,
       "Revisa la impresora",
-      "La última impresión falló a las 18:11",
+      "La última impresión falló a\u00a0las\u00a018:11",
       "1 impresora necesita atención. Aparece primero.",
     ],
     [
       "es-ES",
       2,
       "Revisa la impresora",
-      "La última impresión falló a las 18:11",
+      "La última impresión falló a\u00a0las\u00a018:11",
       "2 impresoras necesitan atención. Aparecen primero.",
     ],
   ] as const)(
@@ -14071,7 +14071,7 @@ describe("one table for every printer", () => {
     const status = rowOf(el, "pp1").querySelector('[part~="printer-list-status"]')!;
     expect(status.textContent).toBe(t("printers.list_failed"));
     expect(status.nextElementSibling?.textContent?.trim()).toBe(
-      "La última impresión falló a las 18:17",
+      "La última impresión falló a\u00a0las\u00a018:17",
     );
     expect(api.listPagePrinters).toHaveBeenCalledTimes(reads);
   });

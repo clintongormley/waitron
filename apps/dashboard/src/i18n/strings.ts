@@ -7881,7 +7881,7 @@ export const es: Record<StringKey, string> = {
   "printers.list_check_printer": "Revisa la impresora",
   "printers.list_waiting": "{count} en espera",
   "printers.list_last_failed": "Último intento fallido a las {time}",
-  "printers.list_last_print_failed": "La última impresión falló a las {time}",
+  "printers.list_last_print_failed": "La última impresión falló a\u00a0las\u00a0{time}",
   "printers.list_no_agent_sees": "Ningún agente de impresión la detecta",
   "printers.list_carried_by": "La lleva {name}",
   "printers.list_attention_one": "1 impresora necesita atención.",

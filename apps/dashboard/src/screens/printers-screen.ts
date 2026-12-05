@@ -90,7 +90,7 @@ import {
   jobStatus,
   jobWaitMessage,
 } from "../widgets/printer-job-status.js";
-import { formatIsoMinute, formatRecentMinute } from "../date-utils.js";
+import { formatRecentMinute } from "../date-utils.js";
 import {
   printerAttentionStatuses,
   printerAttentionGroup,
