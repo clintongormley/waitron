@@ -221,6 +221,34 @@ describe("Find a bill", () => {
     }
   });
 
+  it.each(["en", "es"] as const)(
+    "keeps each row's hint on one line at a 390 px wide screen (%s)",
+    async (locale) => {
+      const [width, height] = [window.innerWidth, window.innerHeight];
+      await page.viewport(390, 700);
+      try {
+        setLocale(locale);
+        const deferred = {
+          bill: { workingOrderId: "wo-1", revision: 8, total: "30.00" },
+          expectedEdit: null,
+        } as BillLookupRow["deferred"];
+        const el = await mount({ ...debt, receiptSaleId: "sale-1", deferred });
+        for (const selector of ["[data-full-invoice-instead]", "[data-close-deferred]"]) {
+          const row = el.shadowRoot!.querySelector<
+            HTMLElement & { updateComplete: Promise<unknown> }
+          >(selector)!;
+          await row.updateComplete;
+          const hint = row.shadowRoot!.querySelector<HTMLElement>('[part="hint"]')!;
+          const fontSize = parseFloat(getComputedStyle(hint).fontSize);
+          expect(fontSize, selector).toBeGreaterThan(0);
+          expect(hint.getBoundingClientRect().height, selector).toBeLessThan(2 * fontSize);
+        }
+      } finally {
+        await page.viewport(width, height);
+      }
+    },
+  );
+
   it("leaves Full invoice instead and Close as deferred payment disabled and doing nothing while busy", async () => {
     const deferred = {
       bill: { workingOrderId: "wo-1", revision: 8, total: "30.00" },
