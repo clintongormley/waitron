@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { receiptLabelsFor } from "@waitron/country-packs";
 import { receiptFacts, receiptFigures, type ReceiptDocumentInput } from "./receipt-facts.js";
 import type { OneLine } from "./invoice-typing.js";
 import type { TillSaleLine } from "./receipt-lines.js";
+
+const spanish = receiptLabelsFor("es-ES");
+const service = spanish.restaurantService;
 
 const burger: TillSaleLine = {
   descriptions: { "es-ES": "Hamburguesa" },
@@ -26,7 +30,7 @@ const comped: TillSaleLine = {
   net: { unitPrice: "0.00", priceQuantity: "1.000", base: "0.00", tax: "0.00", rate: "4.00" },
 };
 const advanceBack: TillSaleLine = {
-  descriptions: { "es-ES": "Pago a cuenta" },
+  descriptions: { "es-ES": "Payment on account" },
   quantity: "1",
   gross: "22.00",
   vatRate: "10.00",
@@ -75,7 +79,7 @@ describe("a document that takes its invoice to zero", () => {
         billAdjustments: [{ kind: "discount", amount: "-2.00" }],
       }),
     );
-    expect(figures.sections).toEqual([ticketRow("Servicio de restauración", "-71.50")]);
+    expect(figures.sections).toEqual([ticketRow(service, "-71.50")]);
     expect(figures.vat).toEqual([{ rate: "10.00", base: "-65.00", tax: "-6.50" }]);
     expect(figures.total).toBe("-71.50");
   });
@@ -109,7 +113,7 @@ describe("a document that takes its invoice to zero", () => {
         lines: [{ ...burger, gross: "0.00" }],
       }),
     );
-    expect(figures.sections).toEqual([ticketRow("Servicio de restauración", "0.00")]);
+    expect(figures.sections).toEqual([ticketRow(service, "0.00")]);
   });
 
   it("prints a full invoice's line at −1 times the base, with the rate and VAT included", () => {
@@ -151,9 +155,7 @@ describe("a document that takes its invoice to zero", () => {
       issuedAt: "2026-03-20T20:58:00.000Z",
       oneLine: "service",
     };
-    expect(receiptFigures(input).sections).toEqual([
-      ticketRow("Servicio de restauración", "-71.50"),
-    ]);
+    expect(receiptFigures(input).sections).toEqual([ticketRow(service, "-71.50")]);
   });
 
   it("keeps an advance taken off the bill as its own row, the line being the meal's figures", () => {
@@ -164,10 +166,16 @@ describe("a document that takes its invoice to zero", () => {
     };
     const ticket = receiptFigures(backOut(rest)).sections;
     expect(ticket).toHaveLength(2);
-    expect(ticket[0]).toEqual(ticketRow("Servicio de restauración", "-71.50"));
+    expect(ticket[0]).toEqual(ticketRow(service, "-71.50"));
     expect(ticket[1]).toMatchObject({
       kind: "withVat",
-      group: { item: "Pago a cuenta n.º S/90, 19/03/2026", amount: "22.00" },
+      group: {
+        item: spanish.advanceTakenOff
+          .replace("{paymentOnAccount}", spanish.paymentOnAccount)
+          .replace("{number}", "S/90")
+          .replace("{date}", "19/03/2026"),
+        amount: "22.00",
+      },
     });
     const full = receiptFigures(backOut({ ...rest, invoiceType: "R4" })).sections;
     expect(full).toEqual([
@@ -177,7 +185,7 @@ describe("a document that takes its invoice to zero", () => {
           {
             kind: "line",
             units: "-1",
-            item: "Servicio de restauración",
+            item: service,
             indent: 0,
             unitPrice: "65.00",
             amountExVat: "-65.00",

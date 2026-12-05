@@ -384,19 +384,22 @@ describe("earlierCorrectionsOf", () => {
   const read = (target: SaleId, upTo?: SaleId) =>
     withTransaction(suite.db, async (tx) => {
       const { corrections, lines } = await earlierCorrectionsOf(tx, target, upTo);
+      // Neither list has an order of its own, so both are compared sorted.
       return {
-        corrections: corrections.map((row) => row.id),
-        lines: lines.map((row) => row.saleId),
+        corrections: corrections.map((row) => row.id).sort(),
+        lines: lines.map((row) => row.saleId).sort(),
       };
     });
+  const sorted = (...ids: SaleId[]) => ids.sort();
 
   it("counts only the corrections written up to and including the bound, and every one without it", async () => {
     const ticket = await sale({ total: "9.00" });
     const part = await correction(ticket, "-3.00");
     const rest = await correction(ticket, "-6.00");
     expect(await read(ticket, part)).toEqual({ corrections: [part], lines: [part] });
-    expect(await read(ticket, rest)).toEqual({ corrections: [part, rest], lines: [part, rest] });
-    expect(await read(ticket)).toEqual({ corrections: [part, rest], lines: [part, rest] });
+    const both = sorted(part, rest);
+    expect(await read(ticket, rest)).toEqual({ corrections: both, lines: both });
+    expect(await read(ticket)).toEqual({ corrections: both, lines: both });
   });
 
   it("bounds the replaced invoice's corrections and the replacement's alike", async () => {
@@ -410,8 +413,8 @@ describe("earlierCorrectionsOf", () => {
     const part = await correction(replacement, "-2.00");
     const rest = await correction(replacement, "-6.00");
     expect((await read(replacement, before)).corrections).toEqual([before]);
-    expect((await read(replacement, part)).corrections).toEqual([before, part]);
-    expect((await read(replacement, rest)).corrections).toEqual([before, part, rest]);
+    expect((await read(replacement, part)).corrections).toEqual(sorted(before, part));
+    expect((await read(replacement, rest)).corrections).toEqual(sorted(before, part, rest));
   });
 });
 

@@ -42,12 +42,16 @@ async function correctiveOf(billId: string): Promise<string> {
   return corrections[0]!.id;
 }
 
-/** The 80 mm ticket of `saleId`, one entry per printed row. */
-async function roll(saleId: string): Promise<string[]> {
-  return printed(
-    await inTx(venue, (tx) => readTransactionReceipt(venue.backend, tx, venue.cfg, saleId)),
+/** The 80 mm ticket of `saleId`, one entry per printed row, in the venue's language or `locale`. */
+async function roll(saleId: string, locale?: string): Promise<string[]> {
+  const ticket = await inTx(venue, (tx) =>
+    readTransactionReceipt(venue.backend, tx, venue.cfg, saleId),
   );
+  return printed(locale === undefined ? ticket : { ...ticket, locale });
 }
+
+/** The dishes' customer-facing names, none of which a one-line document prints. */
+const DISHES = /Valencian rice|Chulet/u;
 
 /** The A4 page's texts of `saleId`, each row's cells joined by " | ", top to bottom. */
 async function a4(saleId: string): Promise<string[]> {
@@ -84,12 +88,12 @@ it("Reopen bill on a ticket prints its corrective as one restaurant-service line
     `${spanish.restaurantService} -60,00`,
     "TOTAL -60,00 €",
   ]);
-  expect(lines.join("\n")).not.toMatch(/Valencian rice|Chuletón/u);
+  expect(lines.join("\n")).not.toMatch(DISHES);
 
   const page = await a4(correctiveId);
   expect(page.join("\n")).toContain(spanish.correctsInvoiceInFull);
   expect(page).toContain(`${spanish.restaurantService} | -60,00 €`);
-  expect(page.join("\n")).not.toMatch(/Valencian rice|Chuletón/u);
+  expect(page.join("\n")).not.toMatch(DISHES);
 });
 
 it("Cancel with nothing served on a full invoice whose payment was given back prints its R1 as -1 restaurant service at its base, with its rate, under the customer", async () => {
@@ -127,25 +131,25 @@ it("Cancel with nothing served on a full invoice whose payment was given back pr
   );
   expect(receipt.invoiceType).toBe("R1");
 
-  const lines = await roll(correctiveId);
-  const customer = lines.findIndex((line) => line.includes(CUSTOMER_TAX_ID));
-  // The full invoice's roll has a narrow item column, so the words wrap under the figures.
-  const item = lines.indexOf("-1 Servicio de 54,55 -54,55");
+  // In English: the Spanish words wrap in the full invoice roll's narrow item column.
+  const lines = await roll(correctiveId, "en-GB");
+  const customer = lines.indexOf(`NIF: ${CUSTOMER_TAX_ID}`);
+  const item = lines.indexOf("-1 Restaurant service 54.55 -54.55");
   expect(customer, JSON.stringify(lines)).not.toBe(-1);
   expect(item, JSON.stringify(lines)).toBeGreaterThan(customer);
-  expect(lines.slice(item, item + 6)).toEqual([
-    "-1 Servicio de 54,55 -54,55",
-    "restauración",
-    "Precios sin IVA",
-    "Base imponible 10% -54,55 €",
-    "IVA 10% -5,45 €",
-    "TOTAL -60,00 €",
+  expect(lines.slice(item, item + 5)).toEqual([
+    "-1 Restaurant service 54.55 -54.55",
+    "Prices exclude VAT",
+    "Taxable base 10% -€54.55",
+    "VAT 10% -€5.45",
+    "TOTAL -€60.00",
   ]);
-  expect(lines).toContain(spanish.correctsInvoiceInFull);
+  expect(lines).toContain("Fully corrects invoice");
+  expect(lines.join("\n")).not.toMatch(DISHES);
 
   const page = await a4(correctiveId);
   const row = page.findIndex((text) => text.startsWith(spanish.restaurantService));
   expect(page.findIndex((text) => text.includes(CUSTOMER_TAX_ID))).toBeLessThan(row);
   expect(page[row]).toBe(`${spanish.restaurantService} | -1 | 54,55 € | -54,55 € | 10% | -60,00 €`);
-  expect(page.join("\n")).not.toMatch(/Valencian rice|Chuletón/u);
+  expect(page.join("\n")).not.toMatch(DISHES);
 });

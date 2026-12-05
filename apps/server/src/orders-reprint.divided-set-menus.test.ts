@@ -1,5 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
+import { receiptLabelsFor } from "@waitron/country-packs";
 import { kitchenCourses, printers, printJobs, products, sales } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -270,6 +271,7 @@ describe("a takeaway set menu divided between 10% and 21%", () => {
   });
 
   it("prints its credit note as one takeaway line per rate, matching its VAT rows", async () => {
+    const { takeawayGoods: takeaway } = receiptLabelsFor("es-ES");
     const bill = await lunchBill(spec, lunch);
     await printSpecBill(spec, bill.partyId, bill.tabId);
     const creditId = await inTx(venue, async (tx) =>
@@ -289,8 +291,8 @@ describe("a takeaway set menu divided between 10% and 21%", () => {
       creditId,
     );
     expect(itemsAndVat(credit)).toEqual([
-      "Comida y bebida para llevar -11,72 A",
-      "Comida y bebida para llevar -2,28 B",
+      `${takeaway} -11,72 A`,
+      `${takeaway} -2,28 B`,
       "A 10% -10,65 -1,07 -11,72",
       "B 21% -1,88 -0,40 -2,28",
     ]);
@@ -376,9 +378,10 @@ describe("a takeaway set menu divided between 10% and 21%", () => {
       creditId,
     );
     // The credit takes the bill to zero, so it prints one takeaway line per rate, not its dishes.
+    const { takeawayGoods: takeaway } = receiptLabelsFor("es-ES");
     expect(itemsAndVat(credit)).toEqual([
-      "Comida y bebida para llevar -25,72 A",
-      "Comida y bebida para llevar -2,28 B",
+      `${takeaway} -25,72 A`,
+      `${takeaway} -2,28 B`,
       "A 10% -23,38 -2,34 -25,72",
       "B 21% -1,88 -0,40 -2,28",
     ]);

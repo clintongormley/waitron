@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import { expect, it } from "vitest";
+import { receiptLabelsFor } from "@waitron/country-packs";
 import { printers, printJobs, sales } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -395,7 +396,7 @@ it("a credit of a bill with a comped set-menu dish prints one restaurant-service
   );
   const rows = items(credit);
   expect(credit.total).toBe("-59.00");
-  expect(rows).toEqual([["Servicio de restauración", "-59,00"]]);
+  expect(rows).toEqual([[receiptLabelsFor("es-ES").restaurantService, "-59,00"]]);
   expect(rows.filter(([, amount]) => amount.startsWith("--"))).toEqual([]);
   expect(credit.lines.filter((line) => line.adjustments !== undefined)).toEqual([]);
 });

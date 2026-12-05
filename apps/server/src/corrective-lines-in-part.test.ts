@@ -1,5 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
+import { receiptLabelsFor } from "@waitron/country-packs";
 import { recordReissue, recordReplacement } from "@waitron/core";
 import {
   invoiceCorrections,
@@ -261,12 +262,12 @@ it.each(["12.00", "36.00"])(
     expect(printed("en-GB", receipt)).toEqual(
       restated
         ? [["3", dish, "36.00", [["Discount", "-12.00"]]]]
-        : [["", "Restaurant service", "-36.00", []]],
+        : [["", receiptLabelsFor("en-GB").restaurantService, "-36.00", []]],
     );
     expect(printed("es-ES")).toEqual(
       restated
         ? [["3", dish, "36.00", [["Descuento", "-12.00"]]]]
-        : [["", "Servicio de restauración", "-36.00", []]],
+        : [["", receiptLabelsFor("es-ES").restaurantService, "-36.00", []]],
     );
   },
 );

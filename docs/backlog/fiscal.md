@@ -1097,6 +1097,21 @@ own certificate instead ([later.md](later.md#waitron-files-with-its-own-certific
 
 **The recovery pack's paper-block check compares no venue id (owner, 2026-11-09).** The box's recovery key is what counts; the venue name printed on the sheet is for the person to check by eye, though the signed block still carries `recipientVenueId`. The owner's words: "There is only one venue so there is no point comparing the ID. We have the name on the sheet that the user can check, but the important bit for us is the recovery key." (2026-11-24: the node recovery pack this named was removed in A1323 PR 2c; the check itself, `verifyPaperBlockSnapshot`, remains and compares no venue id.)
 
+**A corrective or credit that takes a bill to zero prints one line per VAT rate (A1884; owner,
+2026-12-05; D1–D10 cleared as recommended by the watcher, 2026-12-05 18:00, lane L
+`questions.md`).** Every corrective by differences that takes a ticket or full invoice to 0.00
+(Cancel, Reopen bill, Pay for some items, the give-back of everything left), the credit of a ticket
+made a full invoice and that credit's replacement print "Restaurant service" («Servicio de
+restauración»), or "Food and drink to take away" for a takeaway bill, once per rate, under the
+heading "Fully corrects invoice"; a full invoice's line reads −1 at the rate's base. An advance's own
+document keeps its payment-on-account line; an advance taken off the bill keeps its row; 0.00 rates,
+discounts and 0.00 given-back rows drop. Only printing changes: stored lines, reports and filing are
+as before. "To zero" is summed when printing, over the corrections this box wrote up to the
+document, so after a handover return with the clock stepped back a part give-back can print as one
+line (D9, accepted to avoid a schema reset). Built on our reading ahead of the adviser's answer to
+question 1(b) of the 5 December email; an answer asking for the dishes reverses it.
+[Plan](../superpowers/plans/2026-12-05-a1884-one-line-corrective.md).
+
 ### A VAT period counts what belongs to it and was recorded by its last day (owner, 2026-11-16 and 2026-11-19)
 
 The VAT return (modelo 303) for a month or quarter counts the sales VAT that belongs to that period
