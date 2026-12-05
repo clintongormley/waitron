@@ -128,11 +128,19 @@ it("A738 adding and merging reveal the exact Counter row while unrelated edits p
   });
   host.style.height = "720px";
   el.style.height = "100%";
+  const basket = el.shadowRoot!.querySelector<LitElement>("till-basket")!;
+  const scroller = basket.parentElement!;
+  let additionsScrolled = false;
+  scroller.addEventListener(
+    "scrollend",
+    () => {
+      additionsScrolled = true;
+    },
+    { once: true },
+  );
   for (const product of products) store.addMerging(product, "1");
   await el.updateComplete;
-  const basket = el.shadowRoot!.querySelector<LitElement>("till-basket")!;
   await basket.updateComplete;
-  const scroller = basket.parentElement!;
   await expect
     .poll(() => scroller.scrollTop, { message: "new dish must be revealed in the basket scroller" })
     .toBeGreaterThan(0);
@@ -140,12 +148,24 @@ it("A738 adding and merging reveal the exact Counter row while unrelated edits p
   await expect
     .poll(() => last.getBoundingClientRect().bottom <= scroller.getBoundingClientRect().bottom)
     .toBe(true);
+  await expect
+    .poll(() => additionsScrolled, { message: "adding dishes must finish scrolling" })
+    .toBe(true);
+  await new Promise<void>((r) => requestAnimationFrame(() => r()));
   const scroll = vi.spyOn(HTMLElement.prototype, "scrollIntoView");
   try {
     store.kitchenNote = "Separate sauce";
     await el.updateComplete;
     await new Promise<void>((r) => requestAnimationFrame(() => r()));
     expect(scroll).not.toHaveBeenCalled();
+    let mergeScrolled = false;
+    scroller.addEventListener(
+      "scrollend",
+      () => {
+        mergeScrolled = true;
+      },
+      { once: true },
+    );
     store.addMerging(products[0]!, "1");
     await el.updateComplete;
     await expect
@@ -157,6 +177,10 @@ it("A738 adding and merging reveal the exact Counter row while unrelated edits p
       )
       .toBe(true);
     expect(store.lines[0]!.quantity).toBe("2");
+    await expect
+      .poll(() => mergeScrolled, { message: "merging a dish must finish scrolling" })
+      .toBe(true);
+    await new Promise<void>((r) => requestAnimationFrame(() => r()));
     const calls = scroll.mock.calls.length;
     store.emit("changed");
     await el.updateComplete;
