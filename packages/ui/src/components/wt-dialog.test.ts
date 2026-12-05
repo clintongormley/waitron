@@ -3282,7 +3282,7 @@ test.each(["mouse", "keyboard"] as const)(
   },
 );
 
-test.each(["pressed Space", "lost focus", "pointer reopening"] as const)(
+test.each(["pressed Space", "lost focus", "pointer reopening", "unchanged focus"] as const)(
   "handles %s between a programmatic close and its native report",
   async (between) => {
     const opener = await mount(
@@ -3293,21 +3293,22 @@ test.each(["pressed Space", "lost focus", "pointer reopening"] as const)(
     await userEvent.click(opener);
     await dialog.updateComplete;
     const native = dialog.shadowRoot!.querySelector("dialog")!;
-    const report = new Promise<Event>((resolve) => {
+    const report = new Promise<void>((resolve) => {
       native.addEventListener(
         "close",
         (event) => {
           event.stopImmediatePropagation();
-          resolve(event);
+          resolve();
         },
         { capture: true, once: true },
       );
     });
+    if (between === "unchanged focus") await userEvent.keyboard("x");
     dialog.open = false;
     await dialog.updateComplete;
     expect(deepActiveElement()).toBe(opener);
     expect(opener.matches(":focus-visible")).toBe(false);
-    const close = await report;
+    await report;
 
     if (between === "lost focus") {
       await userEvent.keyboard("x");
@@ -3315,13 +3316,13 @@ test.each(["pressed Space", "lost focus", "pointer reopening"] as const)(
     } else if (between === "pressed Space") {
       await userEvent.keyboard("{Space>}");
       expect(opener.matches(":focus-visible")).toBe(true);
-    } else {
+    } else if (between === "pointer reopening") {
       await userEvent.click(opener);
       await dialog.updateComplete;
     }
-    native.dispatchEvent(close);
+    native.dispatchEvent(new Event("close"));
     if (between === "pressed Space") await userEvent.keyboard("{/Space}");
-    if (between !== "lost focus") {
+    if (between === "pressed Space" || between === "pointer reopening") {
       await dialog.updateComplete;
       expect(native.open).toBe(true);
       await userEvent.keyboard("{Escape}");
