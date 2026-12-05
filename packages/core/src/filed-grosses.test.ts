@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { receiptGrosses } from "./filed-grosses.js";
+import { receiptGrosses, soldGrosses } from "./filed-grosses.js";
 
 describe("receiptGrosses", () => {
   it("takes a one-cent difference from its band off the last row at that rate with no stored gross", () => {
@@ -80,5 +80,18 @@ describe("receiptGrosses", () => {
       [{ rate: "21", base: "3.00", tax: "0.63" }],
     );
     expect(Object.fromEntries(grosses)).toEqual({ a: "4.00", b: "1.16" });
+  });
+});
+
+describe("soldGrosses", () => {
+  it("takes a divided set menu's part off the row's filed gross", () => {
+    const grosses = soldGrosses(
+      [
+        { id: "menu", lineTotal: 1000, lineGross: 1100, vatRate: 1000, setMenuPart: null },
+        { id: "dish", lineTotal: 300, lineGross: null, vatRate: 1000, setMenuPart: 200 },
+      ],
+      [{ rate: "10", base: "13.00", tax: "1.30" }],
+    );
+    expect(Object.fromEntries(grosses)).toEqual({ menu: "11.00", dish: "1.30" });
   });
 });

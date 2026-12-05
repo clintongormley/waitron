@@ -8,6 +8,7 @@ import {
   decimalToCents,
   percentOf,
   centsToDecimal,
+  subtractDecimal,
 } from "@waitron/shared";
 
 type FiledRow = Pick<typeof saleLines.$inferSelect, "id" | "lineTotal" | "lineGross" | "vatRate">;
@@ -55,4 +56,23 @@ export function receiptGrosses(
     }
   }
   return new Map([...cents].map(([id, amount]) => [id, centsToDecimal(amount)]));
+}
+
+/**
+ * What each row was sold at: its `receiptGrosses` figure less the divided set menu's part it
+ * carries, since that part is the set menu's price, not the row's.
+ */
+export function soldGrosses(
+  rows: readonly (FiledRow & { setMenuPart: number | null })[],
+  bands: readonly { rate: string; base: string; tax: string }[],
+): Map<string, Decimal> {
+  const filed = receiptGrosses(rows, bands);
+  return new Map(
+    rows.map((row) => [
+      row.id,
+      row.setMenuPart === null
+        ? filed.get(row.id)!
+        : subtractDecimal(filed.get(row.id)!, centsToDecimal(row.setMenuPart)),
+    ]),
+  );
 }

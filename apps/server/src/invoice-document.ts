@@ -13,13 +13,12 @@ import {
   workingOrderLines,
   type Transaction,
 } from "@waitron/db";
-import { formatInvoiceNumber, receiptGrosses } from "@waitron/core";
+import { formatInvoiceNumber, soldGrosses } from "@waitron/core";
 import type { FiscalBackend } from "@waitron/fiscal";
 import {
   AppError,
   centsToDecimal,
   saleId as brandSaleId,
-  subtractDecimal,
   thousandthsToDecimal,
   resolveReceiptTrim,
 } from "@waitron/shared";
@@ -154,7 +153,7 @@ async function documentLines(tx: Transaction, sale: typeof sales.$inferSelect) {
       .orderBy(saleLines.lineNo),
   );
   const byId = new Map(rows.map((row) => [row.id, row.lineNo]));
-  const filedGrosses = receiptGrosses(rows, sale.vatBreakdown);
+  const grosses = soldGrosses(rows, sale.vatBreakdown);
   // `receiptLines` adds the lines that take an advance off, naming each advance.
   const dishes = rows.filter((row) => row.advanceRole !== "deduction");
   const orderLines =
@@ -181,10 +180,7 @@ async function documentLines(tx: Transaction, sale: typeof sales.$inferSelect) {
         quantity: thousandthsToDecimal(row.quantity),
         priceQuantity: thousandthsToDecimal(row.priceQuantity),
         // `receiptLines` adds a divided set menu's part back.
-        lineGross:
-          row.setMenuPart === null
-            ? filedGrosses.get(row.id)!
-            : subtractDecimal(filedGrosses.get(row.id)!, centsToDecimal(row.setMenuPart)),
+        lineGross: grosses.get(row.id)!,
         parentLineNo: row.parentLineId === null ? null : byId.get(row.parentLineId),
         setMenuRole: row.setMenuRole,
       })),
