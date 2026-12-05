@@ -411,7 +411,7 @@ export const SPAIN: CountryPack = {
   guestBillLabels: SPAIN_GUEST_BILL_LABELS,
   receiptSampleItems: SPAIN_RECEIPT_SAMPLE_ITEMS,
   officialLocales: ["es-ES", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"],
-  contentLanguageNames: { "ca-ES-valencia": { en: "Valencian", es: "valenciano" } },
+  contentLanguageNames: { "ca-ES-valencia": { en: "Valencian", es: "valenciano", ca: "valencià" } },
   requiredContentLocales: ["es-ES"],
   requiredContentLanguageNote: SPANISH.requiredContentLanguageNote!,
   moduleIds: ["workforce-es"],

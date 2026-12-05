@@ -610,7 +610,7 @@ describe("country time-zone policy", () => {
 
 it("supplies pack-owned short variant names to the language picker", () => {
   expect(getCountryPack("ES")!.contentLanguageNames).toEqual({
-    "ca-ES-valencia": { en: "Valencian", es: "valenciano" },
+    "ca-ES-valencia": { en: "Valencian", es: "valenciano", ca: "valencià" },
   });
   const presentation = registry.installedContentLanguagePresentation();
   expect(contentLanguageChoices("en-GB", presentation)).toContainEqual({
@@ -618,6 +618,15 @@ it("supplies pack-owned short variant names to the language picker", () => {
     name: "Valencian",
   });
   expect(languageDisplayName("ca-ES-valencia", "es-ES", false, presentation)).toBe("valenciano");
+});
+
+it.each(["ca-ES", "ca-ES-valencia"])("names Valencian in the %s language picker", (locale) => {
+  const presentation = registry.installedContentLanguagePresentation();
+  expect(contentLanguageChoices(locale, presentation)).toContainEqual({
+    code: "ca-ES-valencia",
+    name: "Valencià",
+  });
+  expect(languageDisplayName("ca-ES-valencia", locale, false, presentation)).toBe("valencià");
 });
 
 describe("venue telephone validation", () => {
