@@ -81,8 +81,11 @@ the advance to be issued from
 ([piece 1b plan](../superpowers/plans/2026-12-02-advance-full-invoice.md)). The bill's own invoice, however it is issued,
 takes each advance off (`apps/server/src/advance-deduction.ts`). Its printed ticket lists the
 dishes, then «Pago a cuenta n.º A/12, 19/11/2026 −30,00» for each advance, then the total less the
-advances, with no base or VAT printed under the advance line (`apps/server/src/receipt-advances.test.ts`,
-"no base or VAT, and no price each, is printed under an advance line"), though the ticket's VAT
+advances, with the advance's own filed base and VAT at the line's rate printed under the advance
+line, counting only the corrections of the advance written before the printed invoice was
+(`apps/server/src/receipt-advances.test.ts`, "the advance's own base and VAT, and no price each, is
+printed under an advance line"; `apps/server/src/reopen-with-advance.test.ts`, "a reprint of the
+old receipt and of its credit, …"), and the ticket's VAT
 table takes the advance off its rate's row: with dishes taken away of €20 at 10% and €80 at 21% and a €50
 advance, that row reads `10% −27,27 −2,73` (the same file, "example 2: … the VAT table's 10% row
 is negative"); whether that is enough is

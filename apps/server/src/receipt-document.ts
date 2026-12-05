@@ -221,10 +221,16 @@ export function buildReceiptDocument(input: ReceiptDocumentInput): ReceiptDocume
     rule();
   }
   const withRate = filedRates(result.lines).length > 1;
-  const tableRow = (figure: FiledFigureRow): ReceiptTableRow => {
+  const tableRow = (
+    figure: FiledFigureRow,
+    at: number,
+    rows: readonly FiledFigureRow[],
+  ): ReceiptTableRow => {
     const indent = figure.indent > 0 ? { itemIndent: figure.indent } : {};
     if (figure.kind === "answer") {
-      return { units: "", item: figure.item, ...indent, price: "", amount: "" };
+      // An advance's own base and VAT would wrap inside the item column.
+      const wide = rows[at - 1]?.kind === "advance" ? { wide: true as const } : {};
+      return { units: "", item: figure.item, ...indent, price: "", amount: "", ...wide };
     }
     const rate = figure.rate === undefined ? {} : { rate: formatVatRate(figure.rate, locale) };
     if (figure.kind === "discount") {

@@ -189,6 +189,7 @@ describe("a restatement of a full invoice that took a payment on account off", (
         advance: true,
       },
     ]);
+    expect(receipt.lines.at(-1)!.advance).toMatchObject({ base: "27.27", tax: "2.73" });
     expect(receipt.total).toBe("80.00");
     expect(receipt.vatBreakdown).toEqual([{ rate: "10.00", base: "72.73", tax: "7.27" }]);
   });

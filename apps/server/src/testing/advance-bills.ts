@@ -46,6 +46,14 @@ const DISHES: {
 
 export const spanish = receiptLabelsFor("es-ES");
 
+/** The line a Spanish receipt prints beneath an advance taken off: its own base and VAT. */
+export function ownFigures(base: string, rate: string, tax: string): string {
+  return spanish.advanceOwnFigures
+    .replace("{base}", base)
+    .replace("{rate}", rate)
+    .replace("{tax}", tax);
+}
+
 export interface AdvanceVenue {
   venue: BillVenue;
   offerFor(name: string): string;

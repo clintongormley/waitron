@@ -44,6 +44,7 @@ import { resolveTransactionScope } from "./find-bill-transactions.js";
 import type { GiveBackPlan, GiveBackRequest } from "./give-back-plan.js";
 import {
   advanceBills,
+  ownFigures,
   printed,
   provisionAdvanceVenue,
   type AdvanceVenue,
@@ -1359,5 +1360,132 @@ describe("Reports and the accountant export of a reopened bill with an advance",
       expect(byId.get(receipt)).toMatchObject({ total: expect.anything() });
       expect(byId.get(receipt)).not.toHaveProperty("takesOff");
     }
+  });
+});
+
+describe("the line beneath an advance taken off: the advance's own base and VAT", () => {
+  /** The printed line taking off `advanceId`, and the line beneath it. */
+  async function advanceAndBeneath(saleId: string, advanceId: string): Promise<string[]> {
+    const lines = printed(await readTicket(saleId));
+    const words = await caption(advanceId);
+    const at = lines.findIndex((line) => line.includes(words));
+    expect(at).toBeGreaterThanOrEqual(0);
+    return lines.slice(at, at + 2);
+  }
+
+  it("an advance given back in part before the meal: what is left of it, 18.18 / 1.82, beneath the −20.00 taken off", async () => {
+    const x = await seated("Tasting menu");
+    const advanceId = await advance(x, "30.00");
+    await givenBack(advanceId, "10.00");
+
+    const xReceipt = await print(x);
+
+    expect((await readTicket(xReceipt)).lines.at(-1)).toMatchObject({
+      gross: "-20.00",
+      advance: { base: "18.18", tax: "1.82" },
+    });
+    expect(await advanceAndBeneath(xReceipt, advanceId)).toEqual([
+      `1 ${await caption(advanceId)} -20,00`,
+      ownFigures("18,18", "10%", "1,82"),
+    ]);
+  });
+
+  it("Reopen bill's whole credit of the receipt takes the advance back at +30.00, its own figures still positive beneath", async () => {
+    const x = await seated("Tasting menu");
+    const advanceId = await advance(x, "30.00");
+    await print(x);
+
+    const y = await reopen(x);
+
+    expect((await readTicket(y.correctiveId)).lines.at(-1)).toMatchObject({
+      gross: "30.00",
+      advance: { base: "27.27", tax: "2.73" },
+    });
+    expect(await advanceAndBeneath(y.correctiveId, advanceId)).toEqual([
+      `-1 ${await caption(advanceId)} 30,00`,
+      ownFigures("27,27", "10%", "2,73"),
+    ]);
+  });
+
+  it("a reprint of the old receipt and of its credit, after Reopen bill and a correction of the advance, keeps the line beneath the advance as printed", async () => {
+    const x = await seated("Tasting menu");
+    const advanceId = await advance(x, "30.00");
+    const xReceipt = await print(x);
+    const before = await advanceAndBeneath(xReceipt, advanceId);
+    const y = await reopen(x);
+    const creditBefore = await advanceAndBeneath(y.correctiveId, advanceId);
+
+    await givenBack(advanceId, "10.00");
+
+    expect(before[1]).toBe(ownFigures("27,27", "10%", "2,73"));
+    expect(creditBefore[1]).toBe(ownFigures("27,27", "10%", "2,73"));
+    expect(await advanceAndBeneath(xReceipt, advanceId)).toEqual(before);
+    expect(await advanceAndBeneath(y.correctiveId, advanceId)).toEqual(creditBefore);
+    const final = await payRestOf(y.billId, "100.00");
+    expect(await advanceAndBeneath(final, advanceId)).toEqual([
+      `1 ${await caption(advanceId)} -20,00`,
+      ownFigures("18,18", "10%", "1,82"),
+    ]);
+  });
+
+  /** Runs `act` with the venue's clock reading `instant`, as after a step of the box's clock. */
+  async function clockAt<T>(instant: Date, act: () => Promise<T>): Promise<T> {
+    const reading = venue().clock.now();
+    const clock = vi.spyOn(venue().clock, "now").mockReturnValue({ ...reading, instant });
+    try {
+      return await act();
+    } finally {
+      clock.mockRestore();
+    }
+  }
+
+  async function issuedAt(saleId: string): Promise<number> {
+    const [sale] = await inTx(venue(), (tx) =>
+      tx.select({ issuedAt: sales.issuedAt }).from(sales).where(eq(sales.id, saleId)),
+    );
+    return Date.parse(sale!.issuedAt);
+  }
+
+  it.each([
+    ["a second before", -1000],
+    ["at the same moment as", 0],
+  ])(
+    "a reprint of the old receipt keeps the line beneath the advance as printed when the clock, stepped back, dates the advance's later correction %s the receipt",
+    async (_when, offset) => {
+      const x = await seated("Tasting menu");
+      const advanceId = await advance(x, "30.00");
+      const xReceipt = await print(x);
+      const before = await advanceAndBeneath(xReceipt, advanceId);
+      await reopen(x);
+
+      const correction = await clockAt(new Date((await issuedAt(xReceipt)) + offset), () =>
+        givenBack(advanceId, "10.00"),
+      );
+
+      expect((await issuedAt(correction)) - (await issuedAt(xReceipt))).toBe(offset);
+      expect(before).toEqual([
+        `1 ${await caption(advanceId)} -30,00`,
+        ownFigures("27,27", "10%", "2,73"),
+      ]);
+      expect(await advanceAndBeneath(xReceipt, advanceId)).toEqual(before);
+    },
+  );
+
+  it("a receipt issued after a correction of the advance counts it beneath the advance, though the clock, stepped back, dates the receipt before it", async () => {
+    const x = await seated("Tasting menu");
+    const advanceId = await advance(x, "30.00");
+    await print(x);
+    const y = await reopen(x);
+    const correction = await givenBack(advanceId, "10.00");
+
+    const final = await clockAt(new Date((await issuedAt(correction)) - 1000), () =>
+      payRestOf(y.billId, "100.00"),
+    );
+
+    expect(await issuedAt(final)).toBeLessThan(await issuedAt(correction));
+    expect(await advanceAndBeneath(final, advanceId)).toEqual([
+      `1 ${await caption(advanceId)} -20,00`,
+      ownFigures("18,18", "10%", "1,82"),
+    ]);
   });
 });

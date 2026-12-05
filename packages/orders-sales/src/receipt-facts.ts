@@ -30,7 +30,7 @@ import {
   type GroupDiscount,
 } from "./receipt-figures.js";
 import { receiptDayNumeric } from "./receipt-dates.js";
-import { formatVatRate } from "./receipt-money.js";
+import { formatAmount, formatVatRate } from "./receipt-money.js";
 import { printsAsFullInvoice, type DatedInvoice } from "./invoice-typing.js";
 import {
   groupByParent,
@@ -307,8 +307,17 @@ export function receiptFigures({
       .replace("{number}", () => invoiceNumber)
       .replace("{date}", () => receiptDayNumeric(issuedOn, locale));
   };
-  const answers = (dish: TillSaleLine): string[] =>
-    customerOptionSnapshotLabels(dish.optionSnapshots ?? [], namesLocale);
+  const answers = (dish: TillSaleLine): string[] => {
+    const advance = dish.advance;
+    return advance?.base === undefined
+      ? customerOptionSnapshotLabels(dish.optionSnapshots ?? [], namesLocale)
+      : [
+          label.advanceOwnFigures
+            .replace("{base}", () => formatAmount(advance.base!, locale))
+            .replace("{rate}", () => formatVatRate(dish.vatRate!, locale))
+            .replace("{tax}", () => formatAmount(advance.tax!, locale)),
+        ];
+  };
 
   const anyFiled = !simplified && filedRates(result.lines).length > 0;
   const billAdjustments = result.billAdjustments ?? [];
