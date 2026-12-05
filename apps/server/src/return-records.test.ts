@@ -50,6 +50,7 @@ import { caCertPath } from "./box-secrets.js";
 import { mintBoxAuthority, startBoxServer } from "./testing/box-authority.js";
 import { seedPendingCardPayment } from "./testing/bill-payment-fixture.js";
 import { seedReturnedSale } from "./testing/returned-sale.js";
+import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 
 vi.mock("./return-completion.js", async (importOriginal) => {
   const original = await importOriginal<typeof import("./return-completion.js")>();
@@ -2429,10 +2430,9 @@ it("refuses a batch whose part is neither absent nor others", async () => {
   expect(received).toEqual([]);
 });
 
-/** A table bill of one 10.00 dish, sent to the kitchen before the switch, still asking "Has this
- * table paid?" after it; the switch is recorded unless `switched` is false. */
-async function askingTableBill(switched = true) {
-  if (switched) await pastActivation("receiver-switch", "2026-11-12T10:00:00.000Z");
+/** A table bill of one 10.00 dish still asking "Has this table paid?", marked as a switch marks it,
+ * or, when `fingerprinted` is false, marked with no fingerprint of what it held. */
+async function askingTableBill(fingerprinted = true) {
   const zone = await seedZone(suite.db, { name: "Terrace" });
   const [table] = await suite.db
     .insert(database.diningTables)
@@ -2447,7 +2447,7 @@ async function askingTableBill(switched = true) {
     nodeId: receiver,
     status: "open",
     partyId: party!.id,
-    beforeRestore: true,
+    beforeRestore: !fingerprinted,
   });
   await suite.db.insert(database.workingOrderLines).values({
     workingOrderId: bill.id,
@@ -2457,8 +2457,8 @@ async function askingTableBill(switched = true) {
     quantity: 1000,
     unitPriceGross: 1000,
     lineTotal: 1000,
-    sentAt: "2026-11-12T09:00:00.000Z",
   });
+  if (fingerprinted) await database.withTransaction(suite.db, leaveOpenBillsForStaffTx);
   return bill.id;
 }
 
@@ -2517,7 +2517,7 @@ it("closes a bill the old box sold once its batch is stored", async () => {
   });
 });
 
-it("leaves a sold bill asking when no emergency switch is recorded", async () => {
+it("leaves a sold bill asking when its mark holds no fingerprint of what it held", async () => {
   const billId = await askingTableBill(false);
   const sold = await oldBoxSells(billId);
   const app = destination();

@@ -1474,7 +1474,42 @@ describe("working_orders_enforce_transition's exception for a restore's mark on 
     ).toBeUndefined();
   });
 
-  it.each(FROZEN_RESTORE_MARK_COLUMNS)(
+  it("accepts a placed order's restore mark setting a fingerprint it does not hold", () => {
+    placedCounterOrder("wo-restore-fingerprint");
+    expect(
+      refusalFor(
+        connection,
+        `update working_orders set before_restore = 1, copied_fingerprint = 'first' ` +
+          `where id = 'wo-restore-fingerprint'`,
+      ),
+    ).toBeUndefined();
+  });
+
+  it("refuses a placed order's restore mark changing a fingerprint it holds", () => {
+    const id = "wo-restore-fingerprint-held";
+    placedCounterOrder(id);
+    connection.exec(
+      `update working_orders set before_restore = 1, copied_fingerprint = 'first' where id = '${id}'`,
+    );
+    connection.exec(
+      `insert into copied_bill_answers (id, working_order_id, bill_revision, answer, person_id, ` +
+        `answered_at) values ('answer-${id}', '${id}', ` +
+        `(select revision from working_orders where id = '${id}'), 'normal', 'person', '${STAMP}')`,
+    );
+    connection.exec(`update working_orders set before_restore = 0 where id = '${id}'`);
+    expect(
+      refusalFor(
+        connection,
+        `update working_orders set before_restore = 1, copied_fingerprint = 'second' ` +
+          `where id = '${id}'`,
+      ),
+    ).toBe(TRANSITION_REFUSAL);
+    expect(
+      refusalFor(connection, `update working_orders set before_restore = 1 where id = '${id}'`),
+    ).toBeUndefined();
+  });
+
+  it.each(FROZEN_RESTORE_MARK_COLUMNS.filter((column) => column !== "copied_fingerprint"))(
     "refuses a placed order's restore mark when %s changes with it",
     (column) => {
       const id = `wo-restore-with-${column}`;

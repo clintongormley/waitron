@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "de190159-4b1e-43c0-8123-d47653091f77",
+  "id": "7e59c06a-7b9f-46fc-a0f6-c1b3201b4dc2",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -1260,6 +1260,13 @@
           "notNull": true,
           "autoincrement": false,
           "default": false
+        },
+        "copied_fingerprint": {
+          "name": "copied_fingerprint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         },
         "settled_at": {
           "name": "settled_at",

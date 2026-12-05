@@ -7,15 +7,16 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedNode } from "@waitron/db/testing/seed.js";
 import {
   copiedBillAnswers,
-  handoverActivations,
   saleSettlements,
   sales,
+  workingOrderLines,
   workingOrders,
 } from "@waitron/db";
 import { jobOrigin } from "@waitron/shared";
 import { readBillEditState } from "./bill-editing.js";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { answerCopiedBill } from "./copied-bill-answer.js";
+import { billFingerprints } from "./copied-bill-fingerprint.js";
 import { billsSoldOnOldBox, closeBillsSoldOnOldBox } from "./copied-bill-return.js";
 import type { Logger } from "./logger.js";
 import { saveDraft } from "./order-drafts.js";
@@ -82,35 +83,13 @@ function deps() {
 
 const returnCfg = () => ({ ...venue.cfg, origin: jobOrigin("handover_return") });
 
-/** The emergency switch as `activate` makes it: every open and placed bill marked, and the takeover
- * recorded, after every dish sent so far and no later than any sent from here on. */
-async function switchOver() {
-  const at = Date.now() + 1;
-  await inTx(venue, async (tx) => {
-    await leaveOpenBillsForStaffTx(tx);
-    const sourceNodeId = await seedNode(tx);
-    const destinationNodeId = await seedNode(tx);
-    await tx.insert(handoverActivations).values({
-      operationId: randomUUID(),
-      scenario: "emergency",
-      sourceNodeId,
-      destinationNodeId,
-      evidence: {
-        purpose: "waitron.handover.declaration.v1",
-        body: {},
-        signerNodeId: destinationNodeId,
-        signature: "signature",
-      },
-      personId: venue.operatorId,
-      activatedAt: new Date(at).toISOString(),
-    });
-  });
-  while (Date.now() < at) await new Promise((resolve) => setTimeout(resolve, 1));
+/** An emergency switch's marking: every open and placed bill marked, as `activate` marks them. */
+function switchOver() {
+  return inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx));
 }
 
-/** A party bill of `dishes` (Seafood rice by default), sent to the kitchen as a copied table bill's
- * are, printed when `printed`, and marked by a switch unless `marked` is false; `beforeMark` runs on
- * it first. */
+/** A party bill of `dishes` (Seafood rice by default), sent to the kitchen, printed when `printed`,
+ * and marked by a switch unless `marked` is false; `beforeMark` runs on it first. */
 async function copiedBill(
   opts: {
     printed?: boolean;
@@ -162,6 +141,23 @@ function owedHere(billId: string) {
     sql`select sum(line_total) as owed from working_order_lines where working_order_id = ${billId}`,
   );
   return row!.owed;
+}
+
+/** The bill's total as the table screen shows it, with what is held off it taken off. */
+async function partyBillTotal(billId: string) {
+  const { partyId } = await bill(billId);
+  const bills = await inTx(venue, (tx) => readPartyBills(tx, partyId!));
+  return bills.find((row) => row.workingOrderId === billId)!.total;
+}
+
+/** Raises line `lineNo` of `billId` to two through the till's route. */
+async function raiseDish(billId: string, lineNo: number) {
+  return send(venue.app, venue.cookie, "PUT", `/api/working-orders/${billId}/lines/${lineNo}`, {
+    portionLineNos: [],
+    revision: (await bill(billId)).revision,
+    quantity: "2",
+    expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, billId)),
+  });
 }
 
 async function totalOf(saleId: string) {
@@ -222,8 +218,13 @@ async function partyRevision(partyId: string) {
   return row!.revision;
 }
 
-/** Sends one `dish` to the party's bill `billId` through the till's route. */
-async function sendDish(billId: string, partyId: string, dish = "Tarta") {
+/** Sends one `dish` to the party's bill `billId` through the till's route, or holds it. */
+async function sendDish(
+  billId: string,
+  partyId: string,
+  dish = "Tarta",
+  release: "fire" | "hold" = "fire",
+) {
   return send(venue.app, venue.cookie, "POST", `/api/parties/${partyId}/groups`, {
     expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, billId)),
     submissionId: randomUUID(),
@@ -232,7 +233,7 @@ async function sendDish(billId: string, partyId: string, dish = "Tarta") {
       {
         billId,
         lines: [{ menuItemId: venue.offerFor(dish), quantity: "1" }],
-        release: "fire",
+        release,
       },
     ],
   });
@@ -332,6 +333,33 @@ describe("closeBillsSoldOnOldBox", () => {
     expect(await answerRows(billId)).toMatchObject([{ answer: "sold_on_old_box", saleId }]);
   });
 
+  // Nothing here tells a different basket at the same total apart: the hand-back carries no
+  // invoice lines. The old box's sale settled the bill, nothing was added here, and the close is on
+  // piece 4's list for the accountant (watcher, 2026-12-05 03:31).
+  it("closes a bill unchanged here when the old box sold other dishes for the same total", async () => {
+    const billId = await copiedBill();
+    const saleId = await soldOnOldBox(billId, { dishes: ["Steak", "Croquettes"] });
+    expect(await totalOf(saleId)).toBe(owedHere(billId));
+
+    expect(await close(await found())).toContain(billId);
+
+    expect(await answerRows(billId)).toMatchObject([{ answer: "sold_on_old_box", saleId }]);
+  });
+
+  it("closes a bill whose dish was held when the switch came and left as it was", async () => {
+    const billId = await copiedBill({
+      beforeMark: async (id) => {
+        const held = await sendDish(id, (await bill(id)).partyId!, "Tarta", "hold");
+        expect(held.status, JSON.stringify(held.json)).toBe(200);
+      },
+    });
+    const saleId = await soldOnOldBox(billId, { dishes: ["Seafood rice", "Tarta"] });
+
+    expect(await close(await found())).toContain(billId);
+
+    expect(await answerRows(billId)).toMatchObject([{ answer: "sold_on_old_box", saleId }]);
+  });
+
   it("gives the party a fresh bill when it was the party's only one", async () => {
     const billId = await copiedBill();
     await soldOnOldBox(billId);
@@ -414,18 +442,7 @@ describe("closeBillsSoldOnOldBox", () => {
 
     it("a dish raised here after the switch, sold on the old box with other dishes for the same total", async () => {
       const billId = await copiedBill({ dishes: ["Seafood rice", "Tarta"] });
-      const raised = await send(
-        venue.app,
-        venue.cookie,
-        "PUT",
-        `/api/working-orders/${billId}/lines/2`,
-        {
-          portionLineNos: [],
-          revision: (await bill(billId)).revision,
-          quantity: "2",
-          expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, billId)),
-        },
-      );
+      const raised = await raiseDish(billId, 2);
       expect(raised.status, JSON.stringify(raised.json)).toBe(200);
       await soldOnOldBox(billId, { dishes: ["Steak"], total: owedHere(billId) });
 
@@ -441,32 +458,131 @@ describe("closeBillsSoldOnOldBox", () => {
       await leftAsking(billId);
     });
 
-    it("a dish still held when the switch came, whose quantity can be raised here leaving no time", async () => {
+    it("a dish held when the switch came and raised here after it, sold on the old box with other dishes for the same total", async () => {
       const billId = await copiedBill({
         beforeMark: async (id) => {
-          const { partyId } = await bill(id);
-          const held = await send(
-            venue.app,
-            venue.cookie,
-            "POST",
-            `/api/parties/${partyId}/groups`,
-            {
-              expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, id)),
-              submissionId: randomUUID(),
-              expectedPartyRevision: await partyRevision(partyId!),
-              groups: [
-                {
-                  billId: id,
-                  lines: [{ menuItemId: venue.offerFor("Tarta"), quantity: "1" }],
-                  release: "hold",
-                },
-              ],
-            },
-          );
+          const held = await sendDish(id, (await bill(id)).partyId!, "Tarta", "hold");
           expect(held.status, JSON.stringify(held.json)).toBe(200);
         },
       });
-      await soldOnOldBox(billId, { dishes: ["Seafood rice", "Tarta"] });
+      const raised = await raiseDish(billId, 2);
+      expect(raised.status, JSON.stringify(raised.json)).toBe(200);
+      await soldOnOldBox(billId, { dishes: ["Steak"], total: owedHere(billId) });
+
+      await leftAsking(billId);
+    });
+
+    it("a dish whose note was changed here after the switch, sold on the old box with other dishes for the same total", async () => {
+      const billId = await copiedBill();
+      const edited = await send(
+        venue.app,
+        venue.cookie,
+        "PUT",
+        `/api/working-orders/${billId}/lines/1`,
+        {
+          portionLineNos: [],
+          revision: (await bill(billId)).revision,
+          note: "No salt",
+          expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, billId)),
+        },
+      );
+      expect(edited.status, JSON.stringify(edited.json)).toBe(200);
+      expect(
+        venue.db.all(sql`select note from working_order_lines where working_order_id = ${billId}`),
+      ).toEqual([{ note: "No salt" }]);
+      const saleId = await soldOnOldBox(billId, { dishes: ["Steak", "Croquettes"] });
+      expect(await totalOf(saleId)).toBe(owedHere(billId));
+
+      await leftAsking(billId);
+    });
+
+    it("a dish discounted 10% here after the switch, sold on the old box with other dishes for the new total", async () => {
+      const billId = await copiedBill();
+      const [line] = venue.db.all<{ id: string }>(
+        sql`select id from working_order_lines where working_order_id = ${billId}`,
+      );
+      const discounted = await send(
+        venue.app,
+        venue.cookie,
+        "POST",
+        `/api/working-orders/${billId}/adjustments`,
+        {
+          submissionId: randomUUID(),
+          expectedRevision: (await bill(billId)).revision,
+          expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, billId)),
+          lineId: line!.id,
+          reasonId: complaint,
+          action: "discount_percent",
+          percentBp: 1000,
+        },
+      );
+      expect(discounted.status, JSON.stringify(discounted.json)).toBe(200);
+      const templateSaleId = await templateSale(["Steak", "Croquettes"], async (id) => {
+        await holdTenPercent(venue, complaint, id);
+      });
+      const saleId = await soldOnOldBox(billId, { templateSaleId });
+      expect(await totalOf(saleId)).toBe(3150);
+      expect(await partyBillTotal(billId)).toBe("31.50");
+
+      await leftAsking(billId);
+    });
+
+    it("a bill discounted 10% here after the switch, sold on the old box with other dishes for the new total", async () => {
+      const billId = await copiedBill();
+      await holdTenPercent(venue, complaint, billId);
+      const templateSaleId = await templateSale(["Steak", "Croquettes"], async (id) => {
+        await holdTenPercent(venue, complaint, id);
+      });
+      const saleId = await soldOnOldBox(billId, { templateSaleId });
+      expect(await totalOf(saleId)).toBe(3150);
+      expect(await partyBillTotal(billId)).toBe("31.50");
+
+      await leftAsking(billId);
+    });
+
+    it("a dish sent here after the box's clock was set back two minutes, sold on the old box with other dishes for the same total", async () => {
+      const billId = await copiedBill();
+      const { partyId } = await bill(billId);
+      vi.setSystemTime(new Date(Date.now() - 120_000));
+      try {
+        const sent = await sendDish(billId, partyId!);
+        expect(sent.status, JSON.stringify(sent.json)).toBe(200);
+      } finally {
+        vi.useRealTimers();
+      }
+      await soldOnOldBox(billId, { dishes: ["Steak"], total: owedHere(billId) });
+
+      await leftAsking(billId);
+    });
+
+    it("a bill changed between two switches, sold on the old box with other dishes for the same total", async () => {
+      const billId = await copiedBill();
+      const sent = await sendDish(billId, (await bill(billId)).partyId!);
+      expect(sent.status, JSON.stringify(sent.json)).toBe(200);
+      await switchOver();
+      await soldOnOldBox(billId, { dishes: ["Steak"], total: owedHere(billId) });
+
+      await leftAsking(billId);
+    });
+
+    it("a bill answered Not paid, changed, and marked again by a second switch, sold on the old box with other dishes for the same total", async () => {
+      const billId = await copiedBill();
+      await staffAnswer(billId, { answer: "normal" });
+      const sent = await sendDish(billId, (await bill(billId)).partyId!);
+      expect(sent.status, JSON.stringify(sent.json)).toBe(200);
+      await switchOver();
+      expect((await bill(billId)).beforeRestore).toBe(true);
+      await soldOnOldBox(billId, { dishes: ["Steak"], total: owedHere(billId) });
+
+      await leftAsking(billId);
+    });
+
+    it("a bill marked with no fingerprint of what it held", async () => {
+      const billId = await copiedBill({ marked: false });
+      await inTx(venue, (tx) =>
+        tx.update(workingOrders).set({ beforeRestore: true }).where(eq(workingOrders.id, billId)),
+      );
+      await soldOnOldBox(billId);
 
       await leftAsking(billId);
     });
@@ -733,6 +849,36 @@ describe("closeBillsSoldOnOldBox", () => {
     expect(paid).toMatchObject({ status: 409, json: { code: "working_order.not_open" } });
     expect(await salesOf(billId)).toEqual([]);
     expect(await tableSnapshot(venue.db)).toEqual(before);
+  });
+});
+
+describe("billFingerprints", () => {
+  it("gives a bill the same fingerprint whatever order its lines are stored in", async () => {
+    const billId = await tabWith(venue, "Seafood rice", "Steak", "Tarta");
+    const stored = () =>
+      venue.db
+        .all<{ id: string }>(
+          sql`select id from working_order_lines where working_order_id = ${billId}`,
+        )
+        .map(({ id }) => id);
+    const first = stored();
+    const before = await inTx(venue, (tx) => billFingerprints(tx, [billId]));
+    await inTx(venue, async (tx) => {
+      const lines = await tx
+        .select()
+        .from(workingOrderLines)
+        .where(eq(workingOrderLines.workingOrderId, billId));
+      await tx.delete(workingOrderLines).where(eq(workingOrderLines.workingOrderId, billId));
+      // Stored and numbered the other way round, so a read in either order meets them reversed.
+      for (const line of lines.reverse())
+        await tx
+          .insert(workingOrderLines)
+          .values({ ...line, lineNo: lines.length + 1 - line.lineNo });
+    });
+
+    expect(stored()).toEqual([...first].reverse());
+    expect(await inTx(venue, (tx) => billFingerprints(tx, [billId]))).toEqual(before);
+    expect(before.get(billId)).toMatch(/^[0-9a-f]{64}$/);
   });
 });
 

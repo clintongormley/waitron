@@ -202,6 +202,7 @@ CREATE TABLE `working_orders` (
 	`opened_at` text NOT NULL,
 	`trusted_opened_at` text,
 	`before_restore` integer DEFAULT false NOT NULL,
+	`copied_fingerprint` text,
 	`settled_at` text,
 	`delivery_table_id` text,
 	`delivery_table_label` text,
@@ -3909,6 +3910,7 @@ BEGIN
         AND new.kitchen_ticketed IS old.kitchen_ticketed
         AND new.trusted_opened_at IS old.trusted_opened_at
         AND new.before_restore IS old.before_restore
+        AND new.copied_fingerprint IS old.copied_fingerprint
         AND new.invoice_type IS old.invoice_type
         AND new.recipient_tax_id IS old.recipient_tax_id
         AND new.recipient_legal_name IS old.recipient_legal_name
@@ -3933,6 +3935,7 @@ BEGIN
         AND new.opened_at IS old.opened_at
         AND new.trusted_opened_at IS old.trusted_opened_at
         AND new.before_restore IS old.before_restore
+        AND new.copied_fingerprint IS old.copied_fingerprint
         AND new.settled_at IS old.settled_at
         AND new.collected_at IS old.collected_at
         AND new.dining IS old.dining
@@ -3966,6 +3969,7 @@ BEGIN
         AND new.opened_at IS old.opened_at
         AND new.trusted_opened_at IS old.trusted_opened_at
         AND new.before_restore IS old.before_restore
+        AND new.copied_fingerprint IS old.copied_fingerprint
         AND new.settled_at IS old.settled_at
         AND new.delivery_table_id IS old.delivery_table_id
         AND new.delivery_table_label IS old.delivery_table_label
@@ -4008,6 +4012,7 @@ BEGIN
         AND new.opened_at IS old.opened_at
         AND new.trusted_opened_at IS old.trusted_opened_at
         AND new.before_restore IS old.before_restore
+        AND new.copied_fingerprint IS old.copied_fingerprint
         AND new.settled_at IS old.settled_at
         AND new.delivery_table_id IS old.delivery_table_id
         AND new.delivery_table_label IS old.delivery_table_label
@@ -4054,6 +4059,7 @@ BEGIN
         AND new.opened_at IS old.opened_at
         AND new.trusted_opened_at IS old.trusted_opened_at
         AND new.before_restore IS old.before_restore
+        AND new.copied_fingerprint IS old.copied_fingerprint
         AND new.settled_at IS old.settled_at
         AND new.delivery_table_id IS old.delivery_table_id
         AND new.revision IS old.revision
@@ -4100,6 +4106,7 @@ BEGIN
         AND new.opened_at IS old.opened_at
         AND new.trusted_opened_at IS old.trusted_opened_at
         AND new.before_restore IS old.before_restore
+        AND new.copied_fingerprint IS old.copied_fingerprint
         AND new.settled_at IS old.settled_at
         AND new.collected_at IS old.collected_at
         AND new.delivery_table_id IS old.delivery_table_id
@@ -4131,6 +4138,7 @@ BEGIN
         AND new.opened_at IS old.opened_at
         AND new.trusted_opened_at IS old.trusted_opened_at
         AND new.before_restore IS old.before_restore
+        AND new.copied_fingerprint IS old.copied_fingerprint
         AND new.settled_at IS old.settled_at
         AND new.collected_at IS old.collected_at
         AND new.revision IS old.revision
@@ -4159,6 +4167,7 @@ BEGIN
         AND new.kitchen_ticketed IS old.kitchen_ticketed
         AND old.trusted_opened_at IS NULL AND new.trusted_opened_at IS NOT NULL
         AND new.before_restore IS old.before_restore
+        AND new.copied_fingerprint IS old.copied_fingerprint
         AND new.id IS old.id
         AND new.source IS old.source
         AND new.device_id IS old.device_id
@@ -4195,6 +4204,7 @@ BEGIN
     OR (old.status = 'placed' AND new.status = 'placed'
         AND new.kitchen_ticketed IS old.kitchen_ticketed
         AND old.before_restore = 0 AND new.before_restore = 1
+        AND (old.copied_fingerprint IS NULL OR new.copied_fingerprint IS old.copied_fingerprint)
         AND new.trusted_opened_at IS old.trusted_opened_at
         AND new.id IS old.id
         AND new.source IS old.source
@@ -4232,6 +4242,7 @@ BEGIN
     OR (old.status = 'placed' AND new.status = 'placed'
         AND new.kitchen_ticketed IS old.kitchen_ticketed
         AND old.before_restore = 1 AND new.before_restore = 0
+        AND new.copied_fingerprint IS old.copied_fingerprint
         AND EXISTS (SELECT 1 FROM copied_bill_answers
                     WHERE working_order_id = old.id AND bill_revision = old.revision
                       AND answer = 'normal')
