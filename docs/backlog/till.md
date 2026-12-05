@@ -289,9 +289,10 @@ Open:
   `#rereadAmounts()` can put on screen what the party still owes, taken from its bills after its
   own floor read failed, while the revision on screen stays where it was. A later floor read that
   also fails keeps a floor listing the same party at that EQUAL revision, which
-  `#retakePartyFromFloor()` takes, and `#followDraft` → `#rememberOrderParty()` after a send with
-  no answer takes too, putting the floor's older amount back (`apps/till/src/till-app.ts`). Traced
-  in the code, not reproduced.
+  `#retakePartyFromFloor()` takes in `apps/till/src/till-app.ts`. After a send with no answer,
+  `#followDraft()` in `apps/till/src/screens/table-draft-send.ts` also takes that revision through
+  the app's `#rememberOrderParty()`, putting the floor's older amount back. Traced in the code,
+  not reproduced.
 
 ## Printer identity at enrolment
 
@@ -2158,8 +2159,9 @@ was the last timing trial. Size each subsequent move to open within three hours.
 [equipment and NFC extraction plan](../superpowers/plans/2026-12-04-f-split-till-device-equipment.md),
 [Counter and Table menu refresh extraction plan](../superpowers/plans/2026-12-04-f-split-till-menu-offers.md),
 [joined-table split extraction plan](../superpowers/plans/2026-12-04-f-split-till-table-split.md),
-[table-opening extraction plan](../superpowers/plans/2026-12-04-f-split-till-table-opening.md) and
-[table-service and item cancellation extraction plan](../superpowers/plans/2026-12-05-f-split-till-table-service.md).
+[table-opening extraction plan](../superpowers/plans/2026-12-04-f-split-till-table-opening.md),
+[table-service and item cancellation extraction plan](../superpowers/plans/2026-12-05-f-split-till-table-service.md) and
+[table draft Send and sent-dish Change extraction plan](../superpowers/plans/2026-12-05-f-split-till-table-draft-send.md).
 
 ## Check the till above a tablet's own keyboard again (left open by A1563, typing on the till with a keyboard, #3986)
 

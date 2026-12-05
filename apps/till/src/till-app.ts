@@ -19,7 +19,7 @@ import { TillTableOpening } from "./state/till-table-opening.js";
 import { TillTableSplit } from "./state/till-table-split.js";
 import { KitchenEntryCountRead } from "./state/kitchen-entry-counts.js";
 import { errorText } from "./widgets/counter-error-message.js";
-import type { AllergyCommand, PartyAllergyRead } from "@waitron/module";
+import type { PartyAllergyRead } from "@waitron/module";
 import "./widgets/party-allergy-dialog.js";
 import type { BillUnsent } from "./api/payments-api.js";
 import type { BillEditExpected } from "./api/order-types.js";
@@ -31,7 +31,6 @@ import {
   counterError,
   discardError,
   draftRefusalError,
-  isGroupGone,
   isPartyOutOfDate,
   lineWriteError,
   lostNothing,
@@ -39,7 +38,6 @@ import {
   tableWarningError,
   tableWriteError,
   takeOverRefusalError,
-  UNSELLABLE_LINE_REFUSALS,
   zoneLoadError,
 } from "./state/refusal-errors.js";
 import {
@@ -49,7 +47,6 @@ import {
 } from "./state/table-refusals.js";
 import {
   APPROVER_REFUSALS,
-  closedZoneQuestionOf,
   lateSendApprovalAsked,
   lateSendAsked,
   storedLateSendAsked,
@@ -97,7 +94,6 @@ import { emptyCounterOffers } from "./state/empty-counter-offers.js";
 import {
   draftPlacementContext,
   placeCarriedLines,
-  replaceInvalidDraftPlaces,
   wireDraftPlacement,
 } from "./state/table-draft-placement.js";
 import { activeReaderOf, readyPayReader, type FixedReader } from "./state/pay-equipment.js";
@@ -144,8 +140,6 @@ import { currentLocale, setLocale, t } from "./i18n/t.js";
 import { codeMessage, freeItemAtFinishMessage } from "./i18n/codes.js";
 import {
   SENT_DISH_SAVE_REFUSALS,
-  sentDishRefusal,
-  sentDishRefusalText,
   stationNameOf,
   type SentItemRefusal,
 } from "./i18n/sent-item-refusal.js";
@@ -194,7 +188,6 @@ import {
   wholeTabErrorOf,
 } from "./state/sale-refusals.js";
 import { TillApi, isBoxUnreachable, isNetworkFailure, type SessionPerson } from "./api/client.js";
-import type { ChangedDishFields } from "./api/order-types.js";
 import { MAIN_SILENT_MS, type ServerRouter } from "./api/server-router.js";
 import { startBatteryReport, type BatteryLike } from "./api/battery-report.js";
 import type { SaveKitchenNoteDetail, TillOrderKitchenNote } from "./widgets/order-kitchen-note.js";
@@ -216,8 +209,6 @@ import {
   pause,
   resendUnanswered,
   settledWithin,
-  type AnsweredAllergy,
-  type DraftFollowUp,
   type DraftRefused,
   type DraftSaveOutcome,
   type RetainedDraftCandidate,
@@ -240,7 +231,6 @@ import {
   type ShownBill,
 } from "./state/copied-bill-question.js";
 import {
-  dishesKey,
   PRESENTED_CARD_REFUSALS,
   heldOrderLoadRefusal,
   sameFinishContext,
@@ -250,7 +240,6 @@ import {
   CANCEL_MAY_HAVE_LANDED,
   REASON_REFUSALS,
   type ReadBills,
-  submittedText,
   takeOverRemoteConflict,
   basketPayload,
 } from "./till-app-helpers.js";
@@ -285,10 +274,8 @@ import { transferLocalCopy, type TransferEntry } from "./widgets/department-tran
 import type {
   AdjustDetail,
   ChangeLineDetail,
-  Draft,
   OtherDraft,
   ServeLinesDetail,
-  SubmitDraftDetail,
   TakeOverDraftDetail,
 } from "./screens/till-table-order-screen.js";
 import "@waitron/ui/src/components/wt-toast.js";
@@ -467,7 +454,6 @@ import "./widgets/late-send-dialog.js";
 import type { LateSendPurpose } from "./widgets/late-send-dialog.js";
 import {
   askCounterClosedZone,
-  closedZonePrompt,
   lateSendPrompt,
   showMarkedLateSend,
   writeWithClosedZone,
@@ -476,7 +462,7 @@ import {
   type LateSendChoice,
   type LateSendApprovalPrompt,
 } from "./widgets/late-send-prompts.js";
-import { lateExtrasDish, type LateChange } from "./state/sent-line-change.js";
+import type { LateChange } from "./state/sent-line-change.js";
 import "./widgets/reprint-language-dialog.js";
 import type { ReprintLanguageDetail } from "./widgets/reprint-language-dialog.js";
 import "./widgets/till-shell.js";
@@ -499,6 +485,11 @@ import type { StringKey } from "./i18n/strings.js";
 import { TillHeldOrders, type MoveHeldOrderDetail } from "./widgets/held-orders.js";
 import type { PayWaitingOrderDetail } from "./widgets/counter-waiting.js";
 import { TableServiceActions } from "./screens/table-service-actions.js";
+import { TableDraftSend, type TableDraftSendHost } from "./screens/table-draft-send.js";
+import {
+  TableSentLineChange,
+  type TableSentLineChangeHost,
+} from "./screens/table-sent-line-change.js";
 import { ItemCancellation, type CancellationOpening } from "./screens/item-cancellation.js";
 import { otherPartyRead, type SeatedRead } from "./widgets/table-targets.js";
 import { movesEveryDish, writeDishMove } from "./widgets/move-dishes-request.js";
@@ -550,12 +541,7 @@ import {
   type ReleasedBill,
 } from "./state/bar-tables.js";
 import type { TablesRead } from "./state/floor-table-opening.js";
-import {
-  carryRevisions,
-  nextFloorMoment,
-  shownUnder,
-  type CarriedRevision,
-} from "./state/floor-today.js";
+import { carryRevisions, nextFloorMoment, type CarriedRevision } from "./state/floor-today.js";
 import type { BillLookupRow } from "./api/find-bill-api.js";
 import type {
   CounterWaitingOrder,
@@ -576,14 +562,11 @@ import type {
   MoveBillResult,
 } from "./api/floor-api.js";
 import type { InvoiceDeliveryOptions, InvoiceDeliveryChoice } from "./api/invoice-delivery-api.js";
-import {
-  draftSubmissionGroups,
-  type Draft as PartyDraft,
-  type LateSend,
-  type SplitSources,
-  type DeadEndAnswer,
-  type DraftSubmission,
-  type SubmittedDraft,
+import type {
+  Draft as PartyDraft,
+  LateSend,
+  SplitSources,
+  DeadEndAnswer,
 } from "./api/drafts-api.js";
 import type {
   AdjustmentAsk,
@@ -678,6 +661,7 @@ import type {
 } from "./widgets/tender-pay.js";
 import { defaultReceiptGuestCount } from "./state/receipt-guests.js";
 import type {
+  EditDeadEnds,
   AskedBill,
   BillRefunding,
   CancelCrediting,
@@ -2412,14 +2396,7 @@ export class TillApp extends LitElement {
   @state() private splitRowsUnread: SplitRefusal | null = null;
   /** Rows and their press revision. "failed" means there is no answer to keep. */
   @state() private splitRead: SplitSources | "failed" | null = null;
-  @state() private editDeadEnds: {
-    answer: DeadEndAnswer;
-    change: ChangeLineDetail;
-    composition: BillComposition;
-    orderId: string;
-    visit: number;
-    stationId?: string;
-  } | null = null;
+  @state() private editDeadEnds: EditDeadEnds | null = null;
   #editDeadEndsScope?: DraftScope<string | undefined>;
   #editDeadEndsOwner?: ChangeLineDetail;
   #editDeadEndsClose?: (reason: LeaveReason) => Promise<boolean>;
@@ -10061,260 +10038,6 @@ export class TillApp extends LitElement {
     this.errorKey = words(error);
   }
 
-  async #recoverDraftTargets(sync: DraftSync, live: () => boolean): Promise<boolean> {
-    if (
-      !sync.store.lines.some(
-        (line) =>
-          line.place?.kind === "join" ||
-          (line.place?.kind === "new" &&
-            (line.place.beforeGroupId ?? line.place.afterGroupId) !== undefined),
-      )
-    )
-      return false;
-    const oldGroups = this.tabGroups;
-    const partyId = sync.partyId;
-    const billId = sync.billId;
-    const current = () =>
-      live() &&
-      this.#draftSync === sync &&
-      this.orderParty?.id === partyId &&
-      this.activeTabId === billId;
-    const limit = limited(TABLE_REQUEST_LIMIT_MS);
-    try {
-      const tablesRead = this.#startTablesRead();
-      const groupsRead = ++this.#groupsRead;
-      const refreshed = await Promise.race([
-        Promise.all([
-          this.api.getTablesState(),
-          this.api.listGroups(partyId),
-          this.api.readCurrentOrders(partyId),
-        ]),
-        pause(limit.signal).then(() => undefined),
-      ]);
-      if (!current()) return true;
-      if (refreshed === undefined) throw new Error("refresh timed out");
-      const [tables, groups, orders] = refreshed;
-      const party = tables.find((table) => table.id === this.activeTableId)?.party;
-      if (
-        party?.id !== partyId ||
-        party.revision < this.orderParty!.revision ||
-        groups.revision < this.orderParty!.revision ||
-        orders.revision < this.orderParty!.revision
-      ) {
-        this.errorKey = { code: "party.out_of_date" };
-        return true;
-      }
-      const { invalid, replacements } = replaceInvalidDraftPlaces(
-        sync.store.lines,
-        this.courses,
-        this.#tableZoneId,
-        orders,
-        groups.groups,
-      );
-      if (invalid.size === 0) return false;
-      const outcome = await sync.correctPlaces(replacements, limit.signal, current);
-      if (!current()) return true;
-      if (outcome !== "saved") {
-        this.errorKey =
-          outcome === "failed" ? "table.draft_recovery_failed" : { code: outcome.refused };
-        return true;
-      }
-      if (party.revision < this.orderParty!.revision) return true;
-      this.#applyTables(tablesRead, tables);
-      this.orderParty = party;
-      this.#tablePrint.show(groupsRead, groups);
-      if (this.#showGroups(groupsRead, groups.groups, orders)) {
-        this.#groupsUnread = false;
-        this.#groupsReadFor = partyId;
-        this.currentOrdersUnread = false;
-      }
-      this.errorKey = {
-        replacedGroups: [...new Set(invalid.values())]
-          .map((id) => {
-            const group = oldGroups.find((group) => group.id === id);
-            return group === undefined
-              ? t("table.group_held")
-              : t("table.group_n").replace("{n}", () => String(group.displayNumber));
-          })
-          .join(", "),
-      };
-      return true;
-    } catch {
-      if (current()) this.errorKey = "table.draft_recovery_failed";
-      return true;
-    } finally {
-      limit.done();
-    }
-  }
-
-  #onSubmitDraft(event: Event): Promise<void> {
-    return this.#sendDraft((event as CustomEvent<Partial<SubmitDraftDetail>>).detail);
-  }
-
-  async #sendDraft(
-    detail: Partial<SubmitDraftDetail>,
-    lateSend?: LateSend,
-    answered?: AnsweredAllergy,
-    closed?: { zoneId: string; submissionId: string },
-  ): Promise<void> {
-    const { groups, joinGroupId, billId, store, sent, draft, intent } = detail;
-    const tabId = this.activeTabId;
-    const tableId = this.activeTableId;
-    let party = this.orderParty;
-    if (tabId === undefined || store?.sending === true) return;
-    if (sent?.some((line) => line.blocked === "period_ended")) {
-      this.errorKey = "menu.last_orders_ended";
-      return;
-    }
-    if (party === null) {
-      this.errorKey = "table.error";
-      return;
-    }
-    if (
-      (joinGroupId !== undefined ||
-        groups?.some(
-          (group) =>
-            group.joinGroupId !== undefined ||
-            group.afterGroupId !== undefined ||
-            group.beforeGroupId !== undefined,
-        )) &&
-      (await this.#refuseWithGroupsUnread())
-    )
-      return;
-    const sync = this.#draftSync;
-    if (sync === undefined || store !== sync.store || groups === undefined || sent === undefined) {
-      this.errorKey = "table.error";
-      return;
-    }
-    if (store.sending || store.editsLocked) return;
-    if (
-      this.tableService?.zoneOpen !== false &&
-      showMarkedLateSend(
-        this.#presentLateSend,
-        sent,
-        lateSend,
-        "send",
-        (confirmed) => this.#sendDraft(detail, confirmed),
-        (listed) => this.#removeDraftLines(store, listed),
-      )
-    )
-      return;
-    const partyId = party.id;
-    const session = this.#operatorSession;
-    const live = () => session === this.#operatorSession;
-    store.sending = true;
-    const visit = this.#orderVisit;
-    let followUp: DraftFollowUp;
-    try {
-      if (
-        !(await this.#partyKitchenNote.flush()) ||
-        visit !== this.#orderVisit ||
-        !live() ||
-        this.orderParty?.id !== partyId
-      )
-        return;
-      party = this.orderParty;
-      followUp = await this.#submitDraft(
-        tabId,
-        party,
-        sync,
-        { groups, joinGroupId, billId, intent },
-        sent,
-        live,
-        false,
-        lateSend,
-        answered,
-        closed,
-      );
-      // Awaited before `finally` so `store.sending` stays set while the managers are read: a second
-      // Send meanwhile cannot open the late-send window under the PIN dialog.
-      if (typeof followUp === "object" && "approval" in followUp) {
-        const { approval, answered: carried } = followUp;
-        await this.#askLateSendApproval(
-          approval.lateSend,
-          approval.pinError,
-          (confirmed) => this.#sendDraft(detail, confirmed, carried, closed),
-          () => visit === this.#orderVisit && this.orderParty?.id === partyId,
-        );
-        return;
-      }
-    } finally {
-      store.sending = false;
-    }
-    if (followUp === undefined) return;
-    if (typeof followUp === "object" && "closedZone" in followUp) {
-      if (!live() || this.#hasLeftOrder(tabId, visit)) return;
-      const { answered: carried, closedZone, submissionId } = followUp;
-      const confirmation = { zoneId: closedZone.zoneId, submissionId };
-      this.#presentLateSend(
-        closedZonePrompt(closedZone, sent, "send", (confirmed) =>
-          this.#sendDraft(detail, confirmed ?? lateSend, carried, confirmation),
-        ),
-      );
-      return;
-    }
-    if (typeof followUp === "object" && "lateSend" in followUp) {
-      const carried = followUp.answered;
-      this.#openLateSend(
-        followUp.lateSend.listed,
-        followUp.lateSend.periods,
-        "send",
-        (confirmed) => this.#sendDraft(detail, confirmed, carried, closed),
-        (listed) => this.#removeDraftLines(store, listed),
-      );
-      return;
-    }
-    if (followUp === "mark-unsellable") {
-      await this.#menuOffers.markUnsellable(store);
-      return;
-    }
-    if (followUp === "recheck-dead-ends") {
-      this.renderRoot
-        .querySelector<TillTableOrderScreen>("till-table-order-screen")
-        ?.refreshDraftRouting(store, sent);
-      return;
-    }
-    const onSentTable = () => this.activeTabId === tabId && this.activeTableId === tableId;
-    if (intent === undefined && followUp !== "find-tab" && draft !== undefined)
-      this.#tally(draft, groups, joinGroupId);
-    if (followUp === "find-tab" && onSentTable()) {
-      await this.#retakePartyFromFloor();
-      if (!live()) return;
-      const now = this.tables.find((row) => row.id === tableId)?.party;
-      if (billId !== undefined && now?.id === partyId && onSentTable())
-        this.#followDraft(tabId, billId);
-    } else if (typeof followUp === "object" && this.activeTabId === tabId) {
-      await this.#reloadTables();
-      if (!live()) return;
-      this.#followDraft(tabId, followUp.landedOn);
-    }
-    await this.#loadTabLines();
-    if (this.orderParty !== null) await this.#loadPartyBills();
-    if (!live() || store.lineCount > 0 || draft === undefined) return;
-    if (followUp === "find-tab" || this.activeTableId !== tableId) return;
-    if (intent === "pay-and-send") {
-      if (!this.#hasLeftOrder(tabId, visit))
-        await this.#openBillPaying("whole", this.#payLinesOnScreen());
-      return;
-    }
-    this.#sayDone(submittedText(draft.tally));
-    // Leaving re-read the floor, where the table's still-to-pay figure comes from; staying reads
-    // it here.
-    if (!this.handheldMode) {
-      this.#returnToFloor();
-      return;
-    }
-    const floorRead = await this.#retakePartyFromFloor();
-    if (
-      !floorRead &&
-      live() &&
-      onSentTable() &&
-      !this.#hasLeftOrder(tabId, visit) &&
-      this.errorKey === undefined
-    )
-      this.errorKey = "table.reread_failed";
-  }
-
   #closeLateSend(open = this.lateSendWindow, action: LateSendChoice = "cancel"): void {
     if (open === null || open !== this.lateSendWindow) return;
     this.lateSendWindow = null;
@@ -10394,278 +10117,6 @@ export class TillApp extends LitElement {
   #removeDraftLines(store: WorkingOrderStore, listed: readonly OrderLine[]): void {
     const indexes = listed.map((line) => store.lines.indexOf(line)).sort((a, b) => b - a);
     for (const index of indexes) store.removeLine(index);
-  }
-
-  #draftRoutingRevision(store: WorkingOrderStore | null): number | null {
-    const sync = this.#draftSync;
-    if (
-      !this.#draftReady ||
-      sync === undefined ||
-      store !== sync.store ||
-      sync.saving ||
-      sync.draftId === null ||
-      sync.lineIds(sync.store.lines.map((_, index) => index)) === null
-    )
-      return null;
-    return sync.revision;
-  }
-
-  async #onCheckDeadEnds(event: Event): Promise<void> {
-    event.preventDefault();
-    const { sent, checkId } = (
-      event as CustomEvent<{ sent: readonly OrderLine[]; checkId: number }>
-    ).detail;
-    const screen = event
-      .composedPath()
-      .find((node) => node instanceof HTMLElement && node.tagName === "TILL-TABLE-ORDER-SCREEN") as
-      TillTableOrderScreen | undefined;
-    if (screen === undefined) return;
-    const sync = this.#draftSync;
-    const party = this.orderParty;
-    if (sync === undefined || party === null) {
-      screen.answerDeadEnds(sent, undefined, checkId);
-      return;
-    }
-    const session = this.#operatorSession;
-    const api = this.api;
-    const draftId = sync.draftId;
-    const revision = sync.revision;
-    const current = () =>
-      session === this.#operatorSession &&
-      api === this.api &&
-      sync === this.#draftSync &&
-      party.id === this.orderParty?.id &&
-      screen.currentDeadEndsCheck(checkId) &&
-      sync.draftId === draftId &&
-      sync.revision === revision &&
-      this.#draftRoutingRevision(sync.store) === revision &&
-      !sync.store.editsLocked;
-    if (!current()) return;
-    const request = limited(TABLE_REQUEST_LIMIT_MS);
-    try {
-      const positions = sent.map((line) => sync.store.lines.indexOf(line));
-      const ids = positions.includes(-1) ? null : sync.lineIds(positions);
-      if (ids === null || sync.draftId === null) return;
-      const question = limited(3_000, request.signal);
-      let answer: DeadEndAnswer | undefined;
-      try {
-        answer = await Promise.race([
-          api.askDraftDeadEnds(party.id, sync.draftId, ids, { signal: question.signal }),
-          pause(question.signal).then(() => undefined),
-        ]);
-      } finally {
-        question.done();
-      }
-      if (answer === undefined) return;
-      if (!current()) return;
-      const byId = new Map(ids.map((id, index) => [id, index]));
-      screen.answerDeadEnds(
-        sent,
-        {
-          ...answer,
-          deadEnds: answer.deadEnds.flatMap((row) => {
-            const index = byId.get(row.key);
-            return index === undefined ? [] : [{ ...row, key: String(index) }];
-          }),
-        },
-        checkId,
-      );
-    } catch {
-      // A check may have no answer; the submit still enforces station routing.
-    } finally {
-      request.done();
-      if (session === this.#operatorSession) screen.answerDeadEnds(sent, undefined, checkId);
-    }
-  }
-
-  #tally({ tally }: Draft, groups: SubmitDraftDetail["groups"], joinGroupId?: string): void {
-    for (const group of groups) {
-      if (group.release === "fire") tally.fired += 1;
-      else if (group.joinGroupId !== undefined || joinGroupId !== undefined) tally.joined += 1;
-      else tally.held += 1;
-    }
-  }
-
-  /**
-   * Saves the draft, then sends the `sent` lines under the ids that save answered. A refused
-   * submission stays in the draft. One that got no answer is sent again as it was; if none answers,
-   * the draft is read again, because the server may have taken the lines.
-   */
-  async #submitDraft(
-    tabId: string,
-    party: TableParty,
-    sync: DraftSync,
-    submission: Pick<SubmitDraftDetail, "groups" | "joinGroupId" | "billId" | "intent">,
-    sent: readonly OrderLine[],
-    live: () => boolean,
-    retried: boolean,
-    lateSend?: LateSend,
-    answered?: AnsweredAllergy,
-    closed?: { zoneId: string; submissionId: string },
-  ): Promise<DraftFollowUp> {
-    const { groups, joinGroupId, billId, intent } = submission;
-    this.errorKey = undefined;
-    const saving = limited(TABLE_REQUEST_LIMIT_MS);
-    let submitted: SubmittedDraft;
-    let carried: AnsweredAllergy | undefined;
-    let submissionId = closed?.submissionId ?? crypto.randomUUID();
-    try {
-      const saved = await sync.flush(saving.signal);
-      if (!live()) return;
-      if (saved !== "saved") {
-        if (
-          saved !== "failed" &&
-          isGroupGone({ code: saved.refused }) &&
-          (await this.#recoverDraftTargets(sync, live))
-        )
-          return;
-        if (saved !== "failed" && BILL_LEFT_REFUSALS.has(saved.refused)) return;
-        if (saved === "failed" && this.#leftBillDrafts.get(sync) === true) return;
-        this.errorKey = saved === "failed" ? "table.error" : this.#draftRefusal(saved);
-        return;
-      }
-      const positions = sent.map((line) => sync.store.lines.indexOf(line));
-      const ids = positions.includes(-1) ? null : sync.lineIds(positions);
-      if (ids === null || sync.draftId === null) {
-        await sync.load();
-        if (!live()) return;
-        this.errorKey = "table.draft_recount";
-        return;
-      }
-      saving.done();
-      const allergy = await this.#tableAllergy.prepare(
-        party.id,
-        { kind: "draft", draftId: sync.draftId, lineIds: ids },
-        live,
-        answered,
-      );
-      if (allergy === null) return;
-      const command: Omit<DraftSubmission, keyof AllergyCommand> = {
-        expectedEdit: sync.expectedEdit!,
-        dining: this.#tableBillDining(sync.expectedEdit!.billId),
-        ...(closed === undefined ? {} : { closedZoneId: closed.zoneId }),
-        draftRevision: sync.revision,
-        groups: draftSubmissionGroups(groups, ids),
-        ...(intent === undefined ? {} : { intent }),
-        ...(joinGroupId === undefined ? {} : { joinGroupId }),
-        ...(billId === undefined ? {} : { billId }),
-        ...(lateSend === undefined ? {} : { lateSend }),
-      };
-      const draftId = sync.draftId;
-      const written = await this.#tableAllergy.write(
-        allergy,
-        (packet, signal) => {
-          submissionId = packet.submissionId;
-          const read = allergy.read();
-          carried =
-            packet.allergy === undefined || read === undefined
-              ? undefined
-              : {
-                  patch: packet.allergy,
-                  revision: packet.expectedPartyRevision,
-                  dishes: dishesKey(read),
-                };
-          return allergy.api.submitDraft(party.id, draftId, { ...command, ...packet }, { signal });
-        },
-        lateSend,
-        submissionId,
-      );
-      if (written === null) return;
-      submitted = written.value;
-    } catch (error) {
-      if (!live()) return;
-      const asked = lateSendAsked(error, sent);
-      const kept = carried === undefined ? {} : { answered: carried };
-      const zone = closedZoneQuestionOf(error);
-      if (zone !== undefined) return { closedZone: zone, submissionId, ...kept };
-      if (asked !== undefined) return { lateSend: asked, ...kept };
-      const approval = lateSendApprovalAsked(error, lateSend);
-      if (approval !== undefined) return { approval, ...kept };
-      const reread = () => this.#rereadAmounts(sync.billId, this.#orderVisit);
-      const checking = this.#billDiscounts.ask(error, { counter: false, reread });
-      if (checking) return void (await checking);
-      if (isVersionRefusal(error)) {
-        const outcome = await this.#menuOffers.refreshRound(sync.store);
-        if (!live()) return;
-        if (outcome === "adopted" && !retried) {
-          const given = carried ?? answered;
-          // A menu version change reconsiders the dishes, never the people: an answer that ticked a
-          // dish is asked again, while the guests and their allergies alone may be sent again.
-          return this.#submitDraft(
-            tabId,
-            party,
-            sync,
-            submission,
-            sent,
-            live,
-            true,
-            lateSend,
-            given?.patch.ticks.length === 0 ? given : undefined,
-            closed,
-          );
-        }
-        if (outcome !== "confirming") this.errorKey = { code: "menu.version_changed" };
-        return;
-      }
-      if (isNetworkFailure(error)) {
-        await sync.load();
-        if (!live()) return;
-        this.errorKey = "table.round_unconfirmed";
-        return "find-tab";
-      }
-      if (
-        (isGroupGone(error) ||
-          (isPartyOutOfDate(error) &&
-            groups.some(
-              (group) =>
-                group.joinGroupId !== undefined ||
-                group.afterGroupId !== undefined ||
-                group.beforeGroupId !== undefined,
-            ))) &&
-        (await this.#recoverDraftTargets(sync, live))
-      )
-        return;
-      if (isPartyOutOfDate(error)) {
-        await this.#onPartyOutOfDate(error, live);
-        return;
-      }
-      const refusal = asRefusal(error);
-      if (refusal?.refused === "station.no_replacement") return "recheck-dead-ends";
-      if (refusal !== undefined && DRAFT_REFUSALS.has(refusal.refused)) {
-        await sync.load();
-        if (!live()) return;
-        this.errorKey = draftRefusalError(refusal, true);
-        return;
-      }
-      if (isGroupGone(error)) await this.#loadTabLines();
-      if (!live()) return;
-      this.errorKey =
-        billId !== undefined && refusal?.refused === "tab.not_open"
-          ? { code: "tab.not_open" }
-          : this.#lineOrExcessError(error, "send");
-      return refusal !== undefined && UNSELLABLE_LINE_REFUSALS.has(refusal.refused)
-        ? "mark-unsellable"
-        : undefined;
-    } finally {
-      saving.done();
-    }
-    this.#notePartyRevision(party.id, submitted.revision);
-    if (!live()) return;
-    sync.submitted(submitted.draft, sent, submitted.edit);
-    if (submitted.invoice !== undefined) {
-      this.result = submitted.invoice;
-      this.#showTicket(submitted.tabId, true, { surface: "table", cashChange: null });
-      if (intent === "pay-and-send") return;
-    }
-    return submitted.tabId === tabId ? "read-tab" : { landedOn: submitted.tabId };
-  }
-
-  /** Moves the screen from the tab a draft was sent to onto the tab it went to, only while the
-   * operator is still on the first; the floor has already been read after the send. */
-  #followDraft(sentTo: string, landedOn: string): void {
-    if (landedOn === sentTo || this.activeTabId !== sentTo) return;
-    this.#chooseBill(landedOn);
-    this.#rememberOrderParty();
   }
 
   /** A line write's refusal as said; one that would leave a bill holding more than it owes names by
@@ -11231,196 +10682,6 @@ export class TillApp extends LitElement {
     }
   }
 
-  async #onChangeLine(event: Event, lateSend?: LateSend, closedZoneId?: string): Promise<void> {
-    const change = (event as CustomEvent<ChangeLineDetail>).detail;
-    const { lineNo, lineName, patch, revision } = change;
-    const orderId = this.activeTabId;
-    if (orderId === undefined) return;
-    const composition = this.#billComposition([orderId]);
-    if (composition === null) return;
-    if (
-      change.expectedEdit == null ||
-      change.expectedEdit.billId !== orderId ||
-      !this.#billChoiceCurrent(change.expectedEdit)
-    ) {
-      this.errorKey = { code: "draft.out_of_date" };
-      return;
-    }
-    const identity = () =>
-      this.api === composition.api && this.#operatorSession === composition.session;
-    const visit = this.#orderVisit;
-    const left = () => this.#hasLeftOrder(orderId, visit);
-    const tableId = this.activeTableId;
-    // The screen that sent the change, which alone can reopen its window.
-    const sender = event.target as Element | null;
-    this.errorKey = undefined;
-    this.changeRefusal = null;
-    let outcome:
-      | { saved: { revision: number; party: BillParty; invoice?: TillSaleResult } }
-      | { error: unknown };
-    const changed = this.#changedDish.taken();
-    try {
-      outcome = {
-        saved: await composition.api.updateOrderLine(
-          orderId,
-          lineNo,
-          patch,
-          revision,
-          change.expectedEdit,
-          lateSend,
-          ...((changed.changedDishDiscounts !== undefined
-            ? [closedZoneId, changed]
-            : closedZoneId === undefined
-              ? []
-              : [closedZoneId]) as [string?, ChangedDishFields?]),
-        ),
-      };
-    } catch (error) {
-      outcome = { error };
-    }
-    if (!identity()) return;
-    if (
-      this.activeTabId === orderId &&
-      this.#draftReady &&
-      !this.#billChoiceCurrent(change.expectedEdit)
-    ) {
-      if (
-        "saved" in outcome &&
-        this.#draftSync === composition.sync &&
-        this.#draftSync?.edit?.editorId === this.operatorPersonId
-      )
-        await this.#rereadAmounts(orderId, visit);
-      return;
-    }
-    if ("saved" in outcome) {
-      this.#changedDish.done();
-      if (this.activeTabId !== orderId) return;
-      this.#noteBillParty(outcome.saved.party);
-      this.tabRevision = outcome.saved.revision;
-      if (outcome.saved.invoice !== undefined) {
-        this.result = outcome.saved.invoice;
-        this.#showTicket(orderId, true, { surface: "table", cashChange: null });
-      }
-      await this.#rereadAmounts(orderId, visit);
-      return;
-    }
-    const code = (outcome.error as { code?: string } | undefined)?.code;
-    const resend = () => this.#onChangeLine(event, lateSend, closedZoneId);
-    const current = () => identity() && !left();
-    const held = () => this.#discountsOn(orderId, false);
-    if (this.#changedDish.ask(outcome.error, { request: "change", resend, current, held })) return;
-    if (
-      !left() &&
-      (await this.#recoverSettlingEdit(
-        orderId,
-        outcome.error,
-        "table",
-        () => identity() && !left(),
-        checkWording("change"),
-      ))
-    )
-      return;
-    if (left()) {
-      const table = this.tables.find((each) => each.id === tableId);
-      const tableLabel = table === undefined ? undefined : shownUnder(table);
-      this.errorKey = {
-        lateChange: {
-          lineName,
-          unanswered: isNetworkFailure(outcome.error),
-          stationName: stationNameOf(outcome.error),
-          ...(tableLabel === undefined ? {} : { tableLabel }),
-          ...(table !== undefined && tableLabel !== table.label ? { tableNamed: true } : {}),
-          ...(code === undefined ? {} : { code }),
-        },
-      };
-      return;
-    }
-    const dish = lateExtrasDish(change, this.tabLines, this.#menuOffers.tableOffers);
-    const zone = closedZoneQuestionOf(outcome.error);
-    if (zone !== undefined) {
-      this.#presentLateSend(
-        closedZonePrompt(zone, dish === undefined ? [] : [dish], "extras", (confirmed) => {
-          if (identity() && !left()) return this.#onChangeLine(event, confirmed, zone.zoneId);
-        }),
-      );
-      return;
-    }
-    const asked =
-      dish === undefined
-        ? undefined
-        : lateSendAsked(outcome.error, [dish], new Set([dish.workingOrderLineId!]));
-    const retry = (confirmed: LateSend) => this.#onChangeLine(event, confirmed, closedZoneId);
-    if (asked !== undefined) {
-      // Don't add them only abandons the change: the dish was never changed, so Sent is read as it
-      // stands.
-      this.#openLateSend(asked.listed, asked.periods, "extras", retry, () => {
-        if (identity() && !left()) void this.#loadTabLines();
-      });
-      return;
-    }
-    const approval = lateSendApprovalAsked(outcome.error, lateSend);
-    if (approval !== undefined) {
-      await this.#askLateSendApproval(
-        approval.lateSend,
-        approval.pinError,
-        retry,
-        () => identity() && !left(),
-      );
-      return;
-    }
-    if (code === "station.no_replacement" && change.saleLine !== undefined) {
-      const question = limited(3_000);
-      try {
-        const answer = await Promise.race([
-          composition.api.askSaleDeadEnds([change.saleLine], orderId),
-          pause(question.signal).then(() => undefined),
-        ]);
-        if (!identity() || left()) return;
-        if (answer !== undefined && answer.deadEnds.length > 0) {
-          this.editDeadEnds = { answer, change, composition, orderId, visit };
-          return;
-        }
-      } catch {
-        // The original refusal remains available below when the question has no answer.
-      } finally {
-        question.done();
-      }
-    }
-    if (!identity()) return;
-    const stationName = stationNameOf(outcome.error);
-    if (code === "ticket.already_started" && sender?.isConnected === true)
-      this.changeRefusal = {
-        lineNo,
-        banner: { key: "table.change_dish_started_void", dish: lineName, stationName },
-        message: sentDishRefusalText({
-          key: "table.change_dish_started",
-          dish: lineName,
-          stationName,
-        }),
-      };
-    else {
-      const sentDish = sentDishRefusal(code, lineName, stationName);
-      this.errorKey =
-        sentDish !== undefined
-          ? { sentDishRefused: sentDish }
-          : code !== undefined && DRAFT_REFUSALS.has(code)
-            ? draftRefusalError({
-                refused: code,
-                ownerName: (outcome.error as { ownerName?: string }).ownerName,
-              })
-            : code === "working_order.out_of_date"
-              ? "held.changed_elsewhere"
-              : code === "bill.received_exceeds_total"
-                ? billWriteError(outcome.error, "line")
-                : lineWriteError(outcome.error);
-    }
-    if (isNetworkFailure(outcome.error)) await this.#rereadAmounts(orderId, visit);
-    else if (isBillMoneyRefusal(outcome.error)) await this.#loadLinesAndBills();
-    else await this.#loadTabLines();
-    if (!identity()) return;
-    if (code !== undefined && DRAFT_REFUSALS.has(code)) await this.#refreshBillDraft();
-  }
-
   #releaseEditDeadEnds(): void {
     this.#editDeadEndsScope?.dispose();
     this.#editDeadEndsScope = undefined;
@@ -11482,7 +10743,7 @@ export class TillApp extends LitElement {
     this.#editDeadEndsScope?.commit(pending.stationId);
     this.#releaseEditDeadEnds();
     this.editDeadEnds = null;
-    void this.#onChangeLine(
+    void this.#tableSentLineChange.onChangeLine(
       new CustomEvent<ChangeLineDetail>("change-line", {
         detail: {
           ...pending.change,
@@ -13818,6 +13079,153 @@ export class TillApp extends LitElement {
     const { bills } = await this.#rereadBillsAfterPrint();
     this.#onTicketFoundAfterRefusal(asked, bills);
     if (this.#billCompositionCurrent(asked)) await this.#refreshBillDraft();
+  }
+
+  readonly #tableOrderActionHost = this.#createTableOrderActionHost(this);
+  readonly #tableDraftSend = new TableDraftSend(this.#tableOrderActionHost);
+  readonly #tableSentLineChange = new TableSentLineChange(this.#tableOrderActionHost);
+
+  #createTableOrderActionHost(app: TillApp): TableDraftSendHost & TableSentLineChangeHost {
+    return {
+      get api() {
+        return app.api;
+      },
+      get activeTabId() {
+        return app.activeTabId;
+      },
+      get activeTableId() {
+        return app.activeTableId;
+      },
+      get operatorSession() {
+        return app.#operatorSession;
+      },
+      get orderVisit() {
+        return app.#orderVisit;
+      },
+      get operatorPersonId() {
+        return app.operatorPersonId;
+      },
+      get draftReady() {
+        return app.#draftReady;
+      },
+      get draftSync() {
+        return app.#draftSync;
+      },
+      get tables() {
+        return app.tables;
+      },
+      get tableZoneId() {
+        return app.#tableZoneId;
+      },
+      get tableService() {
+        return app.tableService;
+      },
+      get courses() {
+        return app.courses;
+      },
+      get tabGroups() {
+        return app.tabGroups;
+      },
+      get tabLines() {
+        return app.tabLines;
+      },
+      get handheldMode() {
+        return app.handheldMode;
+      },
+      get menuOffers() {
+        return app.#menuOffers;
+      },
+      get billDiscounts() {
+        return app.#billDiscounts;
+      },
+      get partyKitchenNote() {
+        return app.#partyKitchenNote;
+      },
+      get tableAllergy() {
+        return app.#tableAllergy;
+      },
+      get tablePrint() {
+        return app.#tablePrint;
+      },
+      get leftBillDrafts() {
+        return app.#leftBillDrafts;
+      },
+      get changedDish() {
+        return app.#changedDish;
+      },
+      get errorKey() {
+        return app.errorKey;
+      },
+      get orderParty() {
+        return app.orderParty;
+      },
+      set errorKey(value) {
+        app.errorKey = value;
+      },
+      set orderParty(value) {
+        app.orderParty = value;
+      },
+      setResult: (value) => {
+        app.result = value;
+      },
+      setGroupsUnread: (value) => {
+        app.#groupsUnread = value;
+      },
+      setGroupsReadFor: (value) => {
+        app.#groupsReadFor = value;
+      },
+      setCurrentOrdersUnread: (value) => {
+        app.currentOrdersUnread = value;
+      },
+      setChangeRefusal: (value) => {
+        app.changeRefusal = value;
+      },
+      setEditDeadEnds: (value) => {
+        app.editDeadEnds = value;
+      },
+      setTabRevision: (value) => {
+        app.tabRevision = value;
+      },
+      startTablesRead: () => app.#startTablesRead(),
+      applyTables: (read, tables) => app.#applyTables(read, tables),
+      showGroups: (read, groups, orders) => app.#showGroups(read, groups, orders),
+      refuseWithGroupsUnread: () => app.#refuseWithGroupsUnread(),
+      presentLateSend: (prompt) => app.#presentLateSend(prompt),
+      askLateSendApproval: (lateSend, pinError, retry, current) =>
+        app.#askLateSendApproval(lateSend, pinError, retry, current),
+      openLateSend: (listed, periods, purpose, retry, remove) =>
+        app.#openLateSend(listed, periods, purpose, retry, remove),
+      removeDraftLines: (store, listed) => app.#removeDraftLines(store, listed),
+      hasLeftOrder: (orderId, visit) => app.#hasLeftOrder(orderId, visit),
+      reloadTables: () => app.#reloadTables(),
+      retakePartyFromFloor: () => app.#retakePartyFromFloor(),
+      loadTabLines: () => app.#loadTabLines(),
+      loadPartyBills: () => app.#loadPartyBills(),
+      openBillPaying: (way, lines) => app.#openBillPaying(way, lines),
+      payLinesOnScreen: () => app.#payLinesOnScreen(),
+      sayDone: (words) => app.#sayDone(words),
+      returnToFloor: () => app.#returnToFloor(),
+      draftRefusal: (refusal) => app.#draftRefusal(refusal),
+      tableBillDining: (billId) => app.#tableBillDining(billId),
+      rereadAmounts: (orderId, visit) => app.#rereadAmounts(orderId, visit),
+      onPartyOutOfDate: (error, live) => app.#onPartyOutOfDate(error, live),
+      lineOrExcessError: (error, cause) => app.#lineOrExcessError(error, cause),
+      notePartyRevision: (partyId, revision) => app.#notePartyRevision(partyId, revision),
+      showTicket: (billId, issued, settlement) => app.#showTicket(billId, issued, settlement),
+      chooseBill: (billId) => app.#chooseBill(billId),
+      rememberOrderParty: () => app.#rememberOrderParty(),
+      billChoiceCurrent: (expected) => app.#billChoiceCurrent(expected),
+      billComposition: (billIds) => app.#billComposition(billIds),
+      discountsOn: (billId, counter) => app.#discountsOn(billId, counter),
+      loadLinesAndBills: () => app.#loadLinesAndBills(),
+      noteBillParty: (party) => app.#noteBillParty(party),
+      recoverSettlingEdit: (billId, error, surface, current, wording) =>
+        app.#recoverSettlingEdit(billId, error, surface, current, wording),
+      refreshBillDraft: () => app.#refreshBillDraft(),
+      nextGroupsRead: () => ++app.#groupsRead,
+      orderScreen: () =>
+        app.renderRoot.querySelector<TillTableOrderScreen>("till-table-order-screen"),
+    };
   }
 
   readonly #tableServiceActions = this.#createTableServiceActions(this);
@@ -17514,7 +16922,7 @@ export class TillApp extends LitElement {
       .billEdits=${this.#tableBillEdits()}
       .billEdit=${this.#draftReady ? (this.#draftSync?.expectedEdit ?? null) : null}
       .discountRemoving=${this.#billDiscounts.removing}
-      .routingRevision=${this.#draftRoutingRevision(draft)}
+      .routingRevision=${this.#tableDraftSend.draftRoutingRevision(draft)}
       .draftStore=${draft}
       .otherDrafts=${this.#otherDrafts(draft)}
       .retainedDraft=${draft === this.#draftSync?.store ? this.#draftSync.candidate : null}
@@ -17741,7 +17149,7 @@ export class TillApp extends LitElement {
           .billEdits=${this.#tableBillEdits()}
           .billEdit=${this.#draftReady ? (this.#draftSync?.expectedEdit ?? null) : null}
           .discountRemoving=${this.#billDiscounts.removing}
-          .routingRevision=${this.#draftRoutingRevision(draft)}
+          .routingRevision=${this.#tableDraftSend.draftRoutingRevision(draft)}
           .draftStore=${draft}
           .otherDrafts=${this.#otherDrafts(draft)}
           .retainedDraft=${draft === this.#draftSync?.store ? this.#draftSync.candidate : null}
@@ -18181,7 +17589,7 @@ export class TillApp extends LitElement {
         @floor-refresh=${(event: CustomEvent<FloorRefreshDetail | null>) =>
           this.#onFloorRefresh(event.detail ?? {})}
         @open-table=${(event: Event) => void this.#onOpenTable(event)}
-        @submit-draft=${(event: Event) => void this.#onSubmitDraft(event)}
+        @submit-draft=${(event: Event) => void this.#tableDraftSend.onSubmitDraft(event)}
         @table-pane=${(event: CustomEvent<{ pane: TablePane; push: boolean }>) => this.#navigation.changePane(event)}
         @order-pane-resized=${() => {
           if (
@@ -18199,7 +17607,7 @@ export class TillApp extends LitElement {
           event.stopPropagation();
           void this.#tableAllergy.edit();
         }}
-        @check-dead-ends=${(event: Event) => void this.#onCheckDeadEnds(event)}
+        @check-dead-ends=${(event: Event) => void this.#tableDraftSend.onCheckDeadEnds(event)}
         @take-over-draft=${(event: Event) => void this.#onTakeOverDraft(event)}
         @resolve-draft-candidate=${(event: CustomEvent<{ candidate: RetainedDraftCandidate; apply: boolean }>) => void this.#onResolveDraftCandidate(event)}
         @fire-group=${(event: Event) => void this.#tableServiceActions.onFireGroup(event)}
@@ -18221,7 +17629,7 @@ export class TillApp extends LitElement {
         @open-make-at=${(event: Event) => void this.#stationChoices.openMakeAt(event)}
         @adjust=${(event: Event) => void this.#onAdjust(event)}
         @cancel-item=${(event: CustomEvent<{ lineId: string; lineIds?: string[] }>) => void this.#itemCancellation.onCancelItem(event)}
-        @change-line=${(event: Event) => void this.#onChangeLine(event)}
+        @change-line=${(event: Event) => void this.#tableSentLineChange.onChangeLine(event)}
         @change-refusal-taken=${(event: CustomEvent<{ refusal: unknown; shown: boolean }>) => {
           event.stopPropagation();
           const refusal = this.changeRefusal;
