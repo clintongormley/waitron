@@ -70,6 +70,8 @@ interface ItemCancellationHost {
   showTicket(billId: string, invoiceIssuedNow: boolean, settlement: SettlementDocument): void;
   reloadCounterOrder(billId: string, session: number): Promise<Reread>;
   rereadAmounts(billId: string, visit: number): Promise<void>;
+  releaseCounterOrder(billId: string): void;
+  refreshHeldAfterSale(): Promise<void>;
   requestLeave(proceed: () => void | Promise<void>): void;
   openHistoricalReceipt(
     row: { saleId: string; workingOrderId: string; refundId: null },
@@ -402,8 +404,13 @@ export class ItemCancellation {
           cashChange: null,
         });
       }
-      if (open.counter !== undefined) await this.host.reloadCounterOrder(open.billId, open.session);
-      else await this.host.rereadAmounts(open.billId, open.visit);
+      if (open.counter === undefined) await this.host.rereadAmounts(open.billId, open.visit);
+      else if (answer.invoice === undefined)
+        await this.host.reloadCounterOrder(open.billId, open.session);
+      else {
+        this.host.releaseCounterOrder(open.billId);
+        await this.host.refreshHeldAfterSale();
+      }
       if (choice.outcome === "refund" && this.cancellationCurrent(open)) {
         await this.host.updateComplete;
         const fill = cancelRefundFill(open, choice, answer.refundLinks ?? []);
