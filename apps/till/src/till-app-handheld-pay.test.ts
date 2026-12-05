@@ -2396,7 +2396,7 @@ describe("an unanswered presented payment on a handheld", () => {
     expect(inPresented(el, "till-pay-equipment")).toBeNull();
     expect(text(inPresented(el, '[role="status"]'))).toBe(t("sale.unconfirmed"));
     if (method === "cash")
-      expect(text(inPresented(el, "[data-presented-pay-tendered]"))).toBe(money("150.00"));
+      expect(text(inPresented(el, "[data-pay-tendered] dd"))).toBe(money("150.00"));
     else {
       const ref = inPresented(el, 'wt-input[name="externalRef"]') as HTMLElement & {
         value: string;

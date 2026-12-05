@@ -63,7 +63,7 @@ export function cashCheck(
   return { valid, short, change };
 }
 
-/** The confirmation's cash handed over and change. */
+/** The cash handed over and the change, as rows of a `<dl class="figure-rows">`. */
 export function cashRows(tendered: string, change: string): TemplateResult {
   return html`<div data-pay-tendered>
       <dt>${t("bill_pay.tendered")}</dt>
@@ -74,6 +74,31 @@ export function cashRows(tendered: string, change: string): TemplateResult {
       <dd>${money(change)}</dd>
     </div>`;
 }
+
+/** A `<dl class="figure-rows">`: each label with its figure at the line's end, a headline row larger. */
+export const figureRowsStyles = css`
+  .figure-rows {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wt-space-1);
+    margin: 0;
+  }
+
+  .figure-rows div {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--wt-space-4);
+  }
+
+  .figure-rows dd {
+    margin: 0;
+    font-weight: var(--wt-font-weight-bold);
+  }
+
+  .figure-rows .headline {
+    font-size: var(--wt-font-size-lg);
+  }
+`;
 
 /** Ready with no change means the read was refused or went unanswered: a press then asks the box
  * and opens the confirmation. */
