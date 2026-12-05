@@ -77,11 +77,6 @@ export const counterScreenStyles = [
       overflow: auto;
       scroll-padding-block-start: calc(var(--wt-tap-min) + var(--wt-space-3));
     }
-    [data-counter-split-note] {
-      margin: 0 var(--wt-space-4) var(--wt-space-2);
-      color: var(--wt-color-text-muted);
-      font-size: var(--wt-font-size-sm);
-    }
     .basket-cell[data-counter-paid-pane] {
       grid-row: 1 / span 3;
       overflow: hidden;
@@ -89,9 +84,6 @@ export const counterScreenStyles = [
     .basket-cell[data-counter-round],
     .basket-cell[data-counter-round] .total-cell {
       background: var(--wt-color-bg);
-    }
-    .basket-cell[data-counter-round] [data-counter-split-note] {
-      font-size: var(--wt-font-size-md);
     }
     .round-title {
       font-size: var(--wt-font-size-lg);

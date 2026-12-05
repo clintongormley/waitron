@@ -8437,7 +8437,7 @@ Discard opens a held order when its sent dishes still need cancellation. A kept 
 When a sent Counter order offers another round, its menu adds draft dishes under **New · Not sent**.
 Sent dishes stay compact under a shared `wt-course-heading` for each send time. The order number and
 total appear above the shared foot. **Send** names the number of new dishes and sends them as a
-separate round. After paying for some dishes, the order shows which dishes went onto the paid bill.
+separate round.
 On a wide till, adding a dish beside **Paid** brings the order into that pane. If another till sends
 a round while **Paid** is open, newly listed dishes use the lifted `wt-dish-pick-row` surface and
 the remaining amount updates.

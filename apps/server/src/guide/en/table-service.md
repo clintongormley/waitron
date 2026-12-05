@@ -677,7 +677,8 @@ to pay, or **Send** to start preparation first if your counter offers it. Open t
 **Pay** window and return to the order. Go back again to leave the order in **Waiting**. On a narrow
 screen, **Menu** opens the dishes and **Order** brings you back to the ticket.
 
-If the guest orders more, pick the dishes and use **Send** to send the new round to the kitchen.
+When your counter takes payment after sending, you can add more dishes to the sent order. Use
+**Send** to send the new round to the kitchen.
 If you've just paid for some dishes, you can pick the next dish beside **Paid** on a wide till. On
 a phone, choose **Back to** the order number, then **Menu**. The paid dishes stay on their own bill.
 Send or remove the unsent dishes before taking the next payment.

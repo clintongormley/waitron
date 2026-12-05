@@ -16444,7 +16444,6 @@ export class TillApp extends LitElement {
       return html`<till-counter-screen
         .paidPane=${counterPaid !== undefined}
         .roundNumber=${this.#canAddCounterRound() ? this.#counterBillEdit?.roundNumber : undefined}
-        .paidSplit=${this.#counterPaid.split(this.#store.id, this.#operatorSession)}
         .sumUpConnected=${this.sumUpConnected}
         .setMenuBill=${bill?.setMenus}
         .setMenuCopies=${copies}

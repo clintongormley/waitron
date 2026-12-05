@@ -92,7 +92,7 @@ export const itemsPaidStyles = css`
 
 const money = (amount: Parameters<typeof formatMoney>[0]) => formatMoney(amount, currentLocale());
 
-export function paidDishNames(dishes: PaidDishes): string {
+function paidDishNames(dishes: PaidDishes): string {
   return payPortionGroups(dishes)
     .map((group) => {
       const { name, quantity } = group[0]!;

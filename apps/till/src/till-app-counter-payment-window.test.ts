@@ -1951,9 +1951,7 @@ it.each(counterItemsPaidScenarios)(
       expect(text(total.shadowRoot!.querySelector(".amount"))).toBe(money("11.50"));
       expect(foot("pay")!.getBoundingClientRect().width).toBeGreaterThanOrEqual(118);
       if (phone) expect(foot("menu")!.getBoundingClientRect().width).toBeGreaterThanOrEqual(96);
-      expect(text(screen.shadowRoot!.querySelector("[data-counter-split-note]"))).toBe(
-        "1 Lunch was paid as No. 8.",
-      );
+      expect(screen.shadowRoot!.textContent).not.toContain("was paid as No. 8");
       if (!phone) {
         const readWaiting = vi.mocked(api.listCounterWaiting).getMockImplementation()!;
         vi.mocked(api.listCounterWaiting).mockImplementation(async (options) =>
@@ -2452,14 +2450,10 @@ it.each([
         ? orderPath.slice(0, orderPath.lastIndexOf("/collect/"))
         : orderPath,
     );
-    if (leave !== "Counter header")
-      expect(
-        text(
-          el
-            .shadowRoot!.querySelector("till-counter-screen")
-            ?.shadowRoot?.querySelector("[data-counter-split-note]"),
-        ),
-      ).toContain("1 Lunch was paid as No. 8.");
+    if (leave !== "Counter header") {
+      const order = el.shadowRoot!.querySelector("till-counter-screen")!;
+      expect(order.shadowRoot!.textContent).not.toContain("was paid as No. 8");
+    }
   },
 );
 

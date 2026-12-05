@@ -724,8 +724,8 @@ Atrás del navegador para cerrar la ventana de **Cobrar** y volver al pedido. Pu
 para dejarlo en **En espera**. En una pantalla estrecha, **Carta** abre los platos y **Pedido**
 vuelve a la cuenta.
 
-Si el cliente pide algo más, elige los platos y pulsa **Enviar** para mandar la nueva ronda a
-cocina. Si acabas de cobrar algunos platos, puedes elegir el siguiente plato junto a **Pagado** en
+Si en tu mostrador se cobra después de enviar, puedes añadir más platos al pedido enviado. Pulsa
+**Enviar** para mandar la nueva ronda a cocina. Si acabas de cobrar algunos platos, puedes elegir el siguiente plato junto a **Pagado** en
 una pantalla ancha. En un teléfono, elige **Volver al** número del pedido y luego **Carta**. Los
 platos pagados siguen en su propia cuenta. Envía o quita los platos sin enviar antes de cobrar de nuevo.
 

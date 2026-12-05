@@ -1,5 +1,4 @@
-import { orderLabelFor, type CounterPaidSettlement } from "../state/counter-paid-settlement.js";
-import { paidDishNames } from "../widgets/items-paid.js";
+import { orderLabelFor } from "../state/counter-paid-settlement.js";
 import { receiptStatus, serviceStatus } from "../widgets/service-period.js";
 import type { BillDiscountsView } from "../widgets/bill-discount-row.js";
 import type { MenuState } from "../api/client.js";
@@ -195,7 +194,6 @@ export class TillCounterScreen extends LitElement {
   get #editsDraft(): boolean {
     return this.stage === "order" || this.roundNumber !== undefined;
   }
-  @property({ attribute: false }) paidSplit?: ReturnType<CounterPaidSettlement["split"]>;
   @property() stage: "order" | "collect" = "order";
   /** The stored order's pending discounts, drawn in the basket. */
   @property({ attribute: false }) discounts: BillDiscountsView | null = null;
@@ -720,23 +718,6 @@ export class TillCounterScreen extends LitElement {
       ${showTotal ? html`<till-total .store=${this.store} .previewTotal=${total} .label=${roundLabel}></till-total>` : nothing}
       ${notCheapest === undefined ? nothing : html`<p class="not-cheapest" data-not-cheapest>${notCheapest}</p>`}
     </div>`;
-    const paidNote =
-      this.paidSplit === undefined
-        ? nothing
-        : html`<p data-counter-split-note>
-            ${fill(
-              t(
-                this.paidSplit.dishes.length === 1 &&
-                  Number(this.paidSplit.dishes[0]?.quantity) === 1
-                  ? "paid.counter_split_note_one"
-                  : "paid.counter_split_note",
-              ),
-              {
-                dishes: paidDishNames(this.paidSplit.dishes),
-                order: orderLabelFor(this.paidSplit.number),
-              },
-            )}
-          </p>`;
     const menu = html`<div class="menu-cell" data-menu-scroll>
       ${tableMenuSheet({
         wide: !narrow,
@@ -837,11 +818,10 @@ export class TillCounterScreen extends LitElement {
               ? retryBillBalance(() => this.#emit("counter-balance-retry", {}))
               : nothing
           }
-          ${roundLabel !== undefined ? html`${totalCell}${paidNote}` : headScrolls ? totalCell : nothing}
+          ${roundLabel !== undefined || headScrolls ? totalCell : nothing}
         </div>
         ${headScrolls || roundLabel !== undefined ? nothing : totalCell}
         <div class="payment-cell" ?inert=${menuUp}>
-          ${roundLabel === undefined ? paidNote : nothing}
           ${
             this.payRest !== null && !heldOverpaid && totals === nothing
               ? this.#takeRest(this.payRest)
