@@ -805,6 +805,58 @@ async function mailedPdfText(r1: string, recipient: string): Promise<string> {
   return (await pdfText(mine[0]!.content)).replace(/\s+/g, " ");
 }
 
+describe("an R1 restating a full invoice goes the way the invoice went", () => {
+  /** The restated total `r1` files, and the sale it restates. */
+  async function restated(r1: string) {
+    const [row] = await venue.db
+      .select({ restates: sales.restatesSaleId, restatedTotal: sales.restatedTotal })
+      .from(sales)
+      .where(eq(sales.id, r1));
+    return row!;
+  }
+
+  it("emails the restatement to the address the invoice was emailed to, and the answer carries the 10.00 given back", async () => {
+    const saleId = await fullInvoice({ cash: "37.00" });
+    await fixture.markDelivered(venue, saleId, {
+      medium: "email",
+      recipient: "accounts@harbour.example",
+    });
+    const { answer, r1 } = await givenBackInCash(saleId);
+    expect(await restated(r1)).toEqual({ restates: saleId, restatedTotal: 2700 });
+    expect(await wayOf(r1)).toEqual(EMAIL);
+    expect(correctivePart(answer)).toMatchObject({
+      saleId: r1,
+      amount: "10.00",
+      delivery: { medium: "email", invoiceRecipientEmail: "accounts@harbour.example" },
+    });
+  });
+
+  it("prints the restatement on paper when the invoice was printed on paper", async () => {
+    const saleId = await fullInvoice({ cash: "37.00" });
+    await printedOriginal(saleId);
+    const { answer, r1 } = await givenBackInCash(saleId);
+    expect(await restated(r1)).toEqual({ restates: saleId, restatedTotal: 2700 });
+    expect(await wayOf(r1)).toEqual(PAPER(receiptPrinterId()));
+    expect(correctivePart(answer)).toMatchObject({ amount: "10.00" });
+  });
+
+  it("emails the restatement to the address staff chose in the give-back window, not the invoice's", async () => {
+    const saleId = await fullInvoice({ cash: "37.00" });
+    await fixture.markDelivered(venue, saleId, {
+      medium: "email",
+      recipient: "accounts@harbour.example",
+    });
+    const body = await giveBody(saleId, "10.00", {
+      correctiveDelivery: { medium: "email", recipient: "ana@example.com" },
+    });
+    const answer = await give(saleId, body);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const r1 = (await correctionOf(answer)).correctiveSaleId!;
+    expect(await restated(r1)).toEqual({ restates: saleId, restatedTotal: 2700 });
+    expect(await wayOf(r1)).toEqual({ ...EMAIL, recipient: "ana@example.com" });
+  });
+});
+
 describe("a corrective full invoice carries the letterhead of the invoice it corrects", () => {
   /** Every department prints the trading name "Sala Mar" on the sales made from here on. */
   async function tradingNamePrinted() {
