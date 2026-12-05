@@ -344,7 +344,9 @@ export class TillBillPayDialog extends LitElement {
     const child = this.askingSecondCard
       ? "second-card"
       : (this.#tenderChild() ??
-        (this.#opening && this.#separatePay ? (this.amountStep ?? this.#itemsChild()) : undefined));
+        (this.#opening
+          ? ((this.#separatePay ? this.amountStep : null) ?? this.#itemsChild())
+          : undefined));
     if (reason === "escape" && child) {
       this.#backFromChild(this.preview === null ? child : "confirm");
       return false;
@@ -546,7 +548,6 @@ export class TillBillPayDialog extends LitElement {
       !this.busy &&
       !this.confirmationLocked &&
       this.quiet &&
-      this.#separatePay &&
       (this.#opening || reviewingItems || this.preview !== null) &&
       this.chosenWay === "items" &&
       this.itemsBarred !== null
@@ -564,7 +565,7 @@ export class TillBillPayDialog extends LitElement {
       else this.quietEntry = false;
       this.payHistory?.retirePayChild("items-review", "items");
     }
-    if (this.#separatePay && this.#opening && this.#itemsChild() === "items" && !this.quietEntry)
+    if (this.#opening && this.#itemsChild() === "items" && !this.quietEntry)
       this.payHistory?.enterPayChild("items");
     const cashQuote = this.#cashScreen ? this.#openingQuote() : null;
     const cashFigure = cashQuote?.preview ?? cashQuote?.cash;
@@ -1613,7 +1614,9 @@ export class TillBillPayDialog extends LitElement {
   }
 
   get canTrackRefundAcknowledgment(): boolean {
-    if (!this.#separatePay || this.confirmationLocked || this.nextOffered) return false;
+    if (this.confirmationLocked || this.nextOffered) return false;
+    if (!this.#separatePay)
+      return this.#opening && !this.quietEntry && this.#itemsChild() === "items-review";
     return !this.preview || !!this.qrHistory || !!this.#tenderChild();
   }
 
