@@ -1530,8 +1530,8 @@ repack used that elapsed time as a lower bound and multiplied the 12 files' form
 using completed shard 43's 2,936 seconds at 8,444.5 refreshed weight. The new layout spreads those
 12 files across jobs and gives `popup-helpers.ts` its own job. The 42m02s combobox range becomes two
 jobs at the boundary before `filteredOptions`. The [plan's estimates](../superpowers/plans/2026-12-05-e-a1843-mutation-repack.md)
-start with one observed rate per package and show how slower rates affect db and UI. Use the first
-scheduled run on the new layout to check the elapsed times.
+start with one observed rate per package and show how slower rates affect db and mixed UI jobs.
+Use the first scheduled run on the new layout to check the elapsed times.
 
 **Refreshing the browser tables.** Download available reports from several runs into separate
 folders. Set `pkg` to `ui` or `ui-core` in the recipe you run from the repository root. Download
