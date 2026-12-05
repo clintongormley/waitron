@@ -1,7 +1,11 @@
 import { customerOptionSnapshotLabels } from "@waitron/menu";
 import type { ReceiptLabels } from "@waitron/country";
 import type { BankAccount } from "@waitron/db";
-import { receiptLabelsFor, type RecipientIdentifierType } from "@waitron/country-packs";
+import {
+  adjustmentLabel,
+  receiptLabelsFor,
+  type RecipientIdentifierType,
+} from "@waitron/country-packs";
 import {
   addDecimal,
   compareDecimal,
@@ -44,10 +48,11 @@ import {
   printsOnTicket,
   soldGross,
   type LineGroup,
-  type ReceiptAdjustment,
   type TillSaleLine,
 } from "./receipt-lines.js";
 import type { BillTenderLine, TenderBlock, TillSaleResult } from "./receipt-sale-types.js";
+
+export { adjustmentLabel };
 
 export interface ReceiptIssuer {
   venueName: string;
@@ -211,23 +216,6 @@ export type ReceiptFacts = ReceiptFigures & {
 
 const ZERO = decimal("0.00");
 const ONE = decimal("1");
-
-const percentFormatters = new Map<string, Intl.NumberFormat>();
-
-export function adjustmentLabel(
-  adjustment: Pick<ReceiptAdjustment, "kind" | "percentBp">,
-  locale: string,
-  label: ReceiptLabels,
-): string {
-  const percentBp = adjustment.kind === "comp" ? 10000 : adjustment.percentBp;
-  if (percentBp === undefined) return label.discount;
-  let formatter = percentFormatters.get(locale);
-  if (formatter === undefined) {
-    formatter = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
-    percentFormatters.set(locale, formatter);
-  }
-  return `${label.discount} ${formatter.format(percentBp / 100)}%`;
-}
 
 function sameRate(left: string, right: string): boolean {
   return compareDecimal(decimal(left), decimal(right)) === 0;
