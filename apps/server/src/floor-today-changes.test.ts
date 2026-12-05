@@ -20,6 +20,7 @@ import { saveLayout, type ZonePlanSave } from "./floor-plan.js";
 import { defaultLayout } from "./testing/floor-sets.js";
 import { resetZone } from "./floor-today-store.js";
 import { listTablesWithState } from "./working-order-table-state.js";
+import { handOverOrder } from "./working-order-counter.js";
 import {
   backToSaved,
   moveToday,
@@ -478,6 +479,15 @@ describe("today's changes", () => {
         .where(eq(workingOrders.id, bill)),
     );
     await pay(v, bill, "20.00");
+    const collected = await counterOrder(v, "Paella");
+    await inTx(v, (tx) =>
+      tx
+        .update(workingOrders)
+        .set({ deliveryTableId: table.free! })
+        .where(eq(workingOrders.id, collected)),
+    );
+    await pay(v, collected, "20.00");
+    await inTx(v, (tx) => handOverOrder(tx, v.cfg, collected));
 
     await back(table.a!);
 
