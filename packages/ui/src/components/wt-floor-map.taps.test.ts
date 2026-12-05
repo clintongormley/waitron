@@ -164,11 +164,13 @@ it("a mouse double-click on a table opens it once and leaves the menu closed", a
 it("a touch double tap on the table just tapped sends nothing more", async () => {
   const el = await map([t1]);
   tapAt(el, 300, 150);
+  expect(button(el, "t1").hasAttribute("data-held")).toBe(false);
   vi.advanceTimersByTime(100);
   tapAt(el, 300, 150);
   vi.advanceTimersByTime(300);
   expect(taps).toEqual([{ tableId: "t1" }]);
   expect(details).toEqual([]);
+  expect(button(el, "t1").hasAttribute("data-held")).toBe(false);
 });
 
 /** Two touching tables, and a point 10 px either side of where they meet. */
@@ -457,10 +459,10 @@ it("a tap on empty space sends nothing", async () => {
   expect(taps).toEqual([{ tableId: "t1" }]);
 });
 
-it("a second finger during a hold cancels it", async () => {
+it.each([0, 500])("a second finger cancels the table lift after %d ms", async (holdMs) => {
   const el = await map([t1]);
   down(el, 300, 150);
-  vi.advanceTimersByTime(500);
+  vi.advanceTimersByTime(holdMs);
   expect(button(el, "t1").hasAttribute("data-held")).toBe(true);
   down(el, 350, 150, { pointerId: 2 });
   expect(button(el, "t1").hasAttribute("data-held")).toBe(false);

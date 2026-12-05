@@ -193,7 +193,7 @@ describe("a free push of or onto a joined table stores its real tables", () => {
     expect(await beforeOf(table.bar!)).toEqual({ x: 40, y: 0, rotation: 0 });
   });
 
-  it("Long table with Counter 5 split off brings Counter 3 and 4 only", async () => {
+  it("keeps a split member separate through another join and Back", async () => {
     const { table } = await LONG_TABLE();
     await inTx(v, (tx) =>
       splitOff(tx, v.cfg, REMOVALS, NOW, {
@@ -211,6 +211,11 @@ describe("a free push of or onto a joined table stores its real tables", () => {
     expect(await placeOf(table.c3!)).toEqual({ x: 10, y: 20 });
     expect(await placeOf(table.c4!)).toEqual({ x: 12, y: 20 });
     expect(await placeOf(table.bar!)).toEqual({ x: 8, y: 20 });
+    expect(await todayRow(v, table.c5!)).toEqual(c5Before);
+    expect(await mergeOf(v, table.c5!)).toBeNull();
+
+    await inTx(v, (tx) => backToSaved(tx, v.cfg, REMOVALS, table.c3!, NOW));
+    expect(await mergeOf(v, table.c3!)).toBeNull();
     expect(await todayRow(v, table.c5!)).toEqual(c5Before);
     expect(await mergeOf(v, table.c5!)).toBeNull();
   });

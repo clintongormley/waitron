@@ -334,6 +334,20 @@ it("marks and sends the overlapped table while the finger stays inside the dragg
   expect(drops).toEqual([{ tableId: "t1", x: 10, y: 7, targetId: "t2" }]);
 });
 
+it("sends a clear place when the dropped table only covers a quarter of its neighbour", async () => {
+  const below = t("t2", "T2", { x: 10, y: 9, width: 4, height: 4 });
+  const el = await zoomedDragMap([t1, below]);
+  const box = await boxIn(el, button(el, "t1"));
+  const x = box.left + 10;
+  const y = box.top + 10;
+  hold(el, x, y);
+  move(el, x, y + box.width / 8);
+  await el.updateComplete;
+  expect(targets(el)).toEqual([]);
+  up(el, x, y + box.width / 8);
+  expect(drops).toEqual([{ tableId: "t1", x: 10, y: 5, targetId: null }]);
+});
+
 it("a fixed table stays put while its copy follows the finger", async () => {
   const el = await zoomedDragMap([fixedT1]);
   hold(el, 300, 150);
@@ -381,7 +395,9 @@ it("without canDrag a held table moves nothing and drops nothing", async () => {
   const el = await zoomedDragMap([t1, t2]);
   expect(el.canDrag).toBe(true);
   el.canDrag = false;
-  hold(el, 300, 150);
+  down(el, 300, 150);
+  expect(button(el, "t1").hasAttribute("data-held")).toBe(false);
+  vi.advanceTimersByTime(500);
   move(el, 150, 150);
   expect((await boxIn(el, button(el, "t1"))).left).toBe(225);
   expect(targets(el)).toEqual([]);
