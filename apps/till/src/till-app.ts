@@ -13165,25 +13165,25 @@ export class TillApp extends LitElement {
       set orderParty(value) {
         app.orderParty = value;
       },
-      set result(value: TillSaleResult) {
+      setResult: (value) => {
         app.result = value;
       },
-      set groupsUnread(value: boolean) {
+      setGroupsUnread: (value) => {
         app.#groupsUnread = value;
       },
-      set groupsReadFor(value: string) {
+      setGroupsReadFor: (value) => {
         app.#groupsReadFor = value;
       },
-      set currentOrdersUnread(value: boolean) {
+      setCurrentOrdersUnread: (value) => {
         app.currentOrdersUnread = value;
       },
-      set changeRefusal(value: TillApp["changeRefusal"]) {
+      setChangeRefusal: (value) => {
         app.changeRefusal = value;
       },
-      set editDeadEnds(value: EditDeadEnds) {
+      setEditDeadEnds: (value) => {
         app.editDeadEnds = value;
       },
-      set tabRevision(value: number) {
+      setTabRevision: (value) => {
         app.tabRevision = value;
       },
       startTablesRead: () => app.#startTablesRead(),

@@ -83,10 +83,10 @@ export interface TableDraftSendHost {
   readonly leftBillDrafts: Pick<WeakMap<DraftSync, boolean>, "get">;
   errorKey: CounterError | undefined;
   orderParty: TableParty | null;
-  set result(value: TillSaleResult);
-  set groupsUnread(value: boolean);
-  set groupsReadFor(value: string);
-  set currentOrdersUnread(value: boolean);
+  setResult(value: TillSaleResult): void;
+  setGroupsUnread(value: boolean): void;
+  setGroupsReadFor(value: string): void;
+  setCurrentOrdersUnread(value: boolean): void;
   startTablesRead(): TablesRead;
   applyTables(read: TablesRead, tables: TableState[]): void;
   nextGroupsRead(): number;
@@ -194,9 +194,9 @@ export class TableDraftSend {
       this.host.orderParty = party;
       this.host.tablePrint.show(groupsRead, groups);
       if (this.host.showGroups(groupsRead, groups.groups, orders)) {
-        this.host.groupsUnread = false;
-        this.host.groupsReadFor = partyId;
-        this.host.currentOrdersUnread = false;
+        this.host.setGroupsUnread(false);
+        this.host.setGroupsReadFor(partyId);
+        this.host.setCurrentOrdersUnread(false);
       }
       this.host.errorKey = {
         replacedGroups: [...new Set(invalid.values())]
@@ -641,7 +641,7 @@ export class TableDraftSend {
     if (!live()) return;
     sync.submitted(submitted.draft, sent, submitted.edit);
     if (submitted.invoice !== undefined) {
-      this.host.result = submitted.invoice;
+      this.host.setResult(submitted.invoice);
       this.host.showTicket(submitted.tabId, true, { surface: "table", cashChange: null });
       if (intent === "pay-and-send") return;
     }

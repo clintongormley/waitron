@@ -35,7 +35,7 @@ export interface TableSentLineChangeHost extends Pick<
   | "draftReady"
   | "draftSync"
   | "errorKey"
-  | "result"
+  | "setResult"
   | "tables"
   | "askLateSendApproval"
   | "openLateSend"
@@ -49,9 +49,11 @@ export interface TableSentLineChangeHost extends Pick<
   readonly tabLines: readonly TabLine[];
   readonly menuOffers: Pick<TillMenuOffers, "tableOffers">;
   readonly changedDish: Pick<ChangedDishQuestion, "taken" | "done" | "ask">;
-  set changeRefusal(value: { lineNo: number; message: string; banner: SentItemRefusal } | null);
-  set editDeadEnds(value: EditDeadEnds);
-  set tabRevision(value: number);
+  setChangeRefusal(
+    value: { lineNo: number; message: string; banner: SentItemRefusal } | null,
+  ): void;
+  setEditDeadEnds(value: EditDeadEnds): void;
+  setTabRevision(value: number): void;
   billChoiceCurrent(expected: BillEditExpected): boolean;
   billComposition(billIds: string[]): BillComposition | null;
   discountsOn(billId: string, counter: boolean): readonly PendingDiscountView[];
@@ -93,7 +95,7 @@ export class TableSentLineChange {
     // The screen that sent the change, which alone can reopen its window.
     const sender = event.target as Element | null;
     this.host.errorKey = undefined;
-    this.host.changeRefusal = null;
+    this.host.setChangeRefusal(null);
     let outcome:
       | { saved: { revision: number; party: BillParty; invoice?: TillSaleResult } }
       | { error: unknown };
@@ -135,9 +137,9 @@ export class TableSentLineChange {
       this.host.changedDish.done();
       if (this.host.activeTabId !== orderId) return;
       this.host.noteBillParty(outcome.saved.party);
-      this.host.tabRevision = outcome.saved.revision;
+      this.host.setTabRevision(outcome.saved.revision);
       if (outcome.saved.invoice !== undefined) {
-        this.host.result = outcome.saved.invoice;
+        this.host.setResult(outcome.saved.invoice);
         this.host.showTicket(orderId, true, { surface: "table", cashChange: null });
       }
       await this.host.rereadAmounts(orderId, visit);
@@ -217,7 +219,7 @@ export class TableSentLineChange {
         ]);
         if (!identity() || left()) return;
         if (answer !== undefined && answer.deadEnds.length > 0) {
-          this.host.editDeadEnds = { answer, change, composition, orderId, visit };
+          this.host.setEditDeadEnds({ answer, change, composition, orderId, visit });
           return;
         }
       } catch {
@@ -229,7 +231,7 @@ export class TableSentLineChange {
     if (!identity()) return;
     const stationName = stationNameOf(outcome.error);
     if (code === "ticket.already_started" && sender?.isConnected === true)
-      this.host.changeRefusal = {
+      this.host.setChangeRefusal({
         lineNo,
         banner: { key: "table.change_dish_started_void", dish: lineName, stationName },
         message: sentDishRefusalText({
@@ -237,7 +239,7 @@ export class TableSentLineChange {
           dish: lineName,
           stationName,
         }),
-      };
+      });
     else {
       const sentDish = sentDishRefusal(code, lineName, stationName);
       this.host.errorKey =
