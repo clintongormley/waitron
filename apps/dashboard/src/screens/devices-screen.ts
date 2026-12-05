@@ -2121,7 +2121,6 @@ export class DevicesScreen extends LitElement {
       heading=${fill("devices.edit_title", { name: device.label })}
       .open=${true}
       .dismissible=${!this.editSaving}
-      .opener=${this.#editOpener ?? null}
       .beforeClose=${this.#editLeave ? this.#beforeEditClose : undefined}
       @wt-close=${(event: Event) => {
         event.stopPropagation();
