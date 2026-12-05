@@ -4,8 +4,10 @@ import { afterEach, describe, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanup, host } from "../test-helpers.js";
 import { expectNoA11yViolations, mountThemed } from "../a11y-helpers.js";
-import "./wt-row-actions.js";
+import type { WtMenuRow } from "./wt-menu-row.js";
+import { actionChoiceStyles } from "./wt-row-actions.js";
 import "./wt-button.js";
+import "./wt-menu-row.js";
 
 registerIcons({
   bin: "M6 1.75H10V3.25H13.5V4.75H2.5V3.25H6ZM3.75 4.75H12.25V13a1 1 0 0 1-1 1H4.75a1 1 0 0 1-1-1ZM5 4.75V12.75H11V4.75ZM6.5 6.5H7.5V11H6.5ZM8.5 6.5H9.5V11H8.5Z",
@@ -139,6 +141,25 @@ describe.each(["light", "dark"] as const)("wt-row-actions a11y (%s theme)", (the
     );
     await expectNoA11yViolations(host);
     (el as unknown as { show(): void }).show();
+    await expectNoA11yViolations(host);
+  });
+
+  test("an open menu sheet whose choices are disabled, waiting and busy", async () => {
+    const el = await mountThemed(
+      `<wt-row-actions label="Sirloin" bottom-sheet>
+        <style>${actionChoiceStyles.cssText}</style>
+        <button type="button" data-row-choice><wt-menu-row label="Fire now"></wt-menu-row></button>
+        <button type="button" data-row-choice disabled><wt-menu-row label="Discount…" chevron></wt-menu-row></button>
+        <button type="button" data-row-choice aria-disabled="true"><wt-menu-row label="Move…" chevron></wt-menu-row></button>
+        <button type="button" data-row-choice aria-disabled="true" aria-busy="true"><wt-menu-row label="Change…" busy></wt-menu-row></button>
+      </wt-row-actions>`,
+      theme,
+    );
+    await userEvent.click(el.shadowRoot!.querySelector("button")!);
+    await expect.element(page.getByRole("dialog", { name: "Sirloin" })).toBeVisible();
+    const busy = el.querySelector<WtMenuRow>("[aria-busy] wt-menu-row")!;
+    await busy.updateComplete;
+    expect(busy.shadowRoot!.querySelector("wt-spinner")).not.toBeNull();
     await expectNoA11yViolations(host);
   });
 

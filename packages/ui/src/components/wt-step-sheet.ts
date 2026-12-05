@@ -247,6 +247,7 @@ export class WtStepSheet extends LitElement {
       if (this.#isShown() && this.hasAttribute("data-sheet-panel")) this.#place();
     }),
   );
+  #watchedRows = new Set<Element>();
   // A step replaces its rows while `open` stays true; the removed row took focus with it.
   readonly #rowsWatch = new MutationObserver(() => {
     if (this.#isShown() && !this.#holdsFocus()) this.#focusStart(true);
@@ -265,7 +266,7 @@ export class WtStepSheet extends LitElement {
     this.#swipe?.disconnect();
     this.#swipe = undefined;
     this.#rowsWatch.disconnect();
-    this.#sheetResize.disconnect();
+    this.#stopWatching();
     window.removeEventListener("resize", this.#place);
   }
 
@@ -366,7 +367,15 @@ export class WtStepSheet extends LitElement {
 
   #watchRows(): void {
     if (!this.#isShown()) return;
-    for (const row of slottedElements(this.rows)) this.#sheetResize.observe(row);
+    const rows = new Set(slottedElements(this.rows));
+    for (const row of this.#watchedRows) if (!rows.has(row)) this.#sheetResize.unobserve(row);
+    for (const row of rows) if (!this.#watchedRows.has(row)) this.#sheetResize.observe(row);
+    this.#watchedRows = rows;
+  }
+
+  #stopWatching(): void {
+    this.#sheetResize.disconnect();
+    this.#watchedRows.clear();
   }
 
   #settle(): void {
@@ -444,7 +453,7 @@ export class WtStepSheet extends LitElement {
     this.removeAttribute("data-over-menu");
     this.#menu = null;
     window.removeEventListener("resize", this.#place);
-    this.#sheetResize.disconnect();
+    this.#stopWatching();
     const focusInside = this.#holdsFocus();
     if (this.layer?.matches(":popover-open")) this.layer.hidePopover();
     if (focusInside && this.#opener?.isConnected) this.#opener.focus();

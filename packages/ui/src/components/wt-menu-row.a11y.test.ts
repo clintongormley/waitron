@@ -49,6 +49,26 @@ describe.each(["light", "dark"] as const)("wt-menu-row a11y (%s theme)", (theme)
     expect((action.element() as HTMLButtonElement).disabled).toBe(name === "Move");
   });
 
+  test.each([
+    ['action label="Change…" busy', "Change…", false],
+    ['action label="Change…" value="2" chevron busy disabled', "Change… 2", true],
+  ] as const)("a busy action with %s", async (attributes, name, disabled) => {
+    await mountThemed(`<wt-menu-row ${attributes}></wt-menu-row>`, theme);
+    const action = page.getByRole("button", { name, exact: true });
+    await expect.element(action).toHaveAttribute("aria-busy", "true");
+    expect((action.element() as HTMLButtonElement).disabled).toBe(disabled);
+    await expectNoA11yViolations(host, { enable: ["target-size"] });
+  });
+
+  test("a busy plain row", async () => {
+    const row = (await mountThemed(
+      '<wt-menu-row label="Change…" value="2" busy></wt-menu-row>',
+      theme,
+    )) as WtMenuRow;
+    expect(row.shadowRoot!.querySelector("wt-spinner")).not.toBeNull();
+    await expectNoA11yViolations(host);
+  });
+
   test("a plain row with its own control", async () => {
     await mountThemed(
       '<wt-menu-row label="Notifications"><input type="checkbox" aria-label="Notifications"></wt-menu-row>',

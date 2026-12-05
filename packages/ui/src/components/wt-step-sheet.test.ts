@@ -525,6 +525,41 @@ describe("continuing a menu sheet from its anchor", () => {
     expect(box.bottom).toBeLessThanOrEqual(792.5);
   });
 
+  it("is placed again, whole, when a row grows once it fills the room beside its anchor", async () => {
+    await page.viewport(1280, 800);
+    const { el } = await anchoredSheet("right: 30px; top: 100px", 'align="end"');
+    const opener = el.anchor as HTMLElement;
+    await frames(2);
+    const { height } = sheet(el).getBoundingClientRect();
+    opener.style.top = `${792 - height - 8 - 44}px`;
+    el.reposition();
+    expect(sheet(el).getBoundingClientRect().bottom).toBeCloseTo(792, 0);
+    await frames(2);
+    const row = el.querySelector<HTMLElement>("button:last-of-type")!;
+    const rowHeight = row.getBoundingClientRect().height;
+    row.style.blockSize = `${rowHeight + 120}px`;
+    await frames(4);
+    const rows = sheet(el).querySelector<HTMLElement>('[part="rows"]')!;
+    expect(rows.scrollHeight).toBeLessThanOrEqual(rows.clientHeight + 1);
+    const box = sheet(el).getBoundingClientRect();
+    expect(box.height).toBeGreaterThan(height + 100);
+    expect(box.bottom).toBeLessThanOrEqual(792.5);
+  });
+
+  it("stops watching a row once it leaves the sheet", async () => {
+    await page.viewport(1280, 900);
+    const { el, opener } = await anchoredSheet("right: 30px; top: 600px", 'align="end"');
+    const row = el.querySelector<HTMLElement>("button:last-of-type")!;
+    host.append(row);
+    await frames(4);
+    const { bottom } = sheet(el).getBoundingClientRect();
+    expect(bottom).toBeCloseTo(opener.top - 8, 0);
+    (el.anchor as HTMLElement).style.top = "500px";
+    row.style.blockSize = "300px";
+    await frames(4);
+    expect(sheet(el).getBoundingClientRect().bottom).toBeCloseTo(bottom, 0);
+  });
+
   const answers = (count: number) =>
     Array.from(
       { length: count },

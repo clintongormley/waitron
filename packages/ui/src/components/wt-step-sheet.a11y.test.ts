@@ -47,6 +47,16 @@ describe.each(["light", "dark"] as const)("wt-step-sheet a11y (%s theme)", (them
     await expectNoA11yViolations(host);
   });
 
+  test("open with a question among its rows, after a refusal", async () => {
+    const el = (await mountThemed(
+      `<wt-step-sheet heading="Change" back-label="Sirloin"><p data-sheet-message data-tone="danger" role="alert">The box refused.</p><p data-sheet-question>Has the kitchen started it?</p><button>Not started yet</button><button>Started</button></wt-step-sheet>`,
+      theme,
+    )) as WtStepSheet;
+    el.open = true;
+    await el.updateComplete;
+    await expectNoA11yViolations(host);
+  });
+
   test("busy", async () => {
     await openThemed("busy", theme);
     await expectNoA11yViolations(host);
