@@ -1043,12 +1043,13 @@ export class TillShell extends LitElement {
     `;
   }
 
-  #themeChoices(inFloorSheet = false): TemplateResult {
+  /** The Floor More sheet stays open on a Theme pick and ignores the checked one; others close. */
+  #themeChoices(inFloorMenu = false): TemplateResult {
     const onPick = (choice: ThemeChoice, from: Element) => {
       this.#emit(THEME_SELECTED_EVENT, { choice });
-      if (!inFloorSheet) closeMenuOf(from);
+      if (!inFloorMenu) closeMenuOf(from);
     };
-    return html`${menuThemeChoices(onPick, inFloorSheet)}${this.#pressBuzzSwitch()}`;
+    return html`${menuThemeChoices(onPick, inFloorMenu)}${this.#pressBuzzSwitch()}`;
   }
 
   #pressBuzzSwitch(): TemplateResult | typeof nothing {
