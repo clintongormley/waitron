@@ -1,5 +1,5 @@
 import { generateKeyPairSync, randomBytes, randomUUID } from "node:crypto";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { sql } from "drizzle-orm";
 import { Hono } from "hono";
@@ -21,6 +21,7 @@ import {
 } from "@waitron/credentials";
 import {
   CORE_MIGRATIONS,
+  nodes,
   readCloudVenueId,
   readNodeMembership,
   withNodeTransaction,
@@ -39,6 +40,7 @@ import {
   type Follower,
 } from "@waitron/stream";
 import { createMemoryObjectStore } from "@waitron/stream/testing/memory-store.js";
+import { emergencyReply } from "../test/cloud-emergency-fixture.js";
 import { installationFixture } from "../test/cloud-installation-fixture.js";
 import { caCertPath } from "./box-secrets.js";
 import { createCloudBootConnection } from "./cloud-boot-connection.js";
@@ -199,6 +201,67 @@ it("keeps the mirror's nominated keys across restarts and withholds them after i
   await expect(read()).resolves.toBeUndefined();
 });
 
+async function mirrorReader(isMirror: () => boolean = () => true) {
+  const deps = await setup("serves");
+  const origin = "https://cloud.example.test";
+  const venueId = randomUUID();
+  const tunnelControlDir = join(dir, "tunnel");
+  await mkdir(tunnelControlDir);
+  await writeFile(join(tunnelControlDir, "public-key"), randomBytes(32).toString("base64"));
+  const reader = emergencySpareReader(
+    deps,
+    { stateDir: dir, tunnelControlDir, environment: "preproduction" },
+    createCloudConnection({
+      stateDir: dir,
+      origin,
+      environment: "test",
+      readVenueId: async () => venueId,
+      readVenueName: async () => "Test venue",
+      recordVenueId: async () => {},
+      forgetVenueId: async () => {},
+    }),
+    isMirror,
+    { readCloudVenueId: async () => venueId },
+  )!;
+  const binding = {
+    origin,
+    venueId,
+    sourceInstallationId: randomUUID(),
+    sourceNodeId: main.nodeId,
+    nodeId: spare.nodeId,
+  };
+  return { reader, binding, nominationFile: join(dir, CLOUD_EMERGENCY_SPARE_FILE) };
+}
+
+it("names no keys for another box's spare, another signer or another Cloud, nor once it stops being the mirror", async () => {
+  let isMirror = true;
+  const { reader, binding, nominationFile } = await mirrorReader(() => isMirror);
+  const other = randomUUID();
+  expect(await reader({ ...binding, nodeId: other }, main.nodeId)).toBeUndefined();
+  expect(await reader(binding, other)).toBeUndefined();
+  expect(
+    await reader({ ...binding, origin: "https://other-cloud.example.test" }, main.nodeId),
+  ).toBeUndefined();
+  isMirror = false;
+  expect(await reader(binding, main.nodeId)).toBeUndefined();
+  await expect(readFile(nominationFile)).rejects.toMatchObject({ code: "ENOENT" });
+  isMirror = true;
+  expect(await reader(binding, main.nodeId)).toMatchObject(binding);
+});
+
+it.skipIf(process.getuid?.() === 0)(
+  "fails the answer rather than replacing staged keys it may not read",
+  async () => {
+    const { reader, binding, nominationFile } = await mirrorReader();
+    await reader(binding, main.nodeId);
+    const staged = await readFile(nominationFile, "utf8");
+    await chmod(nominationFile, 0o000);
+    await expect(reader(binding, main.nodeId)).rejects.toMatchObject({ code: "EACCES" });
+    await chmod(nominationFile, 0o600);
+    expect(await readFile(nominationFile, "utf8")).toBe(staged);
+  },
+);
+
 it("saves and renews only the live Cloud pair", async () => {
   const deps = await setup("streams");
   const f = await installationFixture(undefined, {
@@ -283,6 +346,175 @@ it("saves and renews only the live Cloud pair", async () => {
   clock.mockReturnValue(now + 110 * 60000);
   await cloud.refresh();
   expect(lastRenewal()).toBe("{}");
+});
+
+it("logs Cloud's refusal of the named spare, then holds the chart Cloud sends when it hands the venue on", async () => {
+  const deps = await setup("streams");
+  const held = (await readNodeMembership(deps.db))!;
+  await writeNodeMembership(deps.db, {
+    ...held,
+    endorsements: [endorseKey(spare.nodeId, spare.publicKey, main.nodeId, main.privateKey)],
+  });
+  const f = await installationFixture(undefined, {
+    remoteAccess: () => ({ state: "ready", configuration: {} }),
+    declineEmergencySpare: true,
+  });
+  await deps.db.insert(nodes).values({ id: main.nodeId, name: "Main", publicKey: main.publicKey });
+  onTestFinished(f.close);
+  await f.client.refresh();
+  const file = join(f.stateDir, CLOUD_CONNECTION_FILE);
+  await writeFile(
+    file,
+    JSON.stringify({
+      ...JSON.parse(await readFile(file, "utf8")),
+      emergencySpare: {
+        sourceNodeId: main.nodeId,
+        nodeId: spare.nodeId,
+        localPublicKey: spare.publicKey,
+        cloudPublicKey: generateKeyPairSync("ed25519")
+          .publicKey.export({ format: "der", type: "spki" })
+          .toString("base64url"),
+        tunnelPublicKey: randomBytes(32).toString("base64"),
+      },
+    }),
+  );
+  const cloud = createCloudBootConnection(
+    {
+      stateDir: f.stateDir,
+      managementOrigin: f.options.origin,
+      tunnelControlDir: dir,
+      environment: "preproduction",
+    },
+    f.options.origin,
+    f.options,
+    undefined,
+    undefined,
+    deps,
+    deps,
+    () => true,
+  )!;
+  const now = Date.now(),
+    clock = vi.spyOn(Date, "now").mockReturnValue(now + 55 * 60000);
+  onTestFinished(() => clock.mockRestore());
+  await cloud.refresh();
+  expect(deps.log).toHaveBeenCalledWith("info", "cloud.emergency_spare_refused", {});
+  const body = {
+    term: 2,
+    nodes: [
+      { nodeId: main.nodeId, contactUrl: "https://main", standing: "sell-only" as const },
+      { nodeId: spare.nodeId, contactUrl: "https://spare", standing: "serving-primary" as const },
+    ],
+  };
+  const fencing = {
+    body,
+    signerNodeId: spare.nodeId,
+    signature: signDocumentBody(body, spare.privateKey),
+    endorsements: [endorseKey(spare.nodeId, spare.publicKey, main.nodeId, main.privateKey)],
+  };
+  f.revoke(Buffer.from(JSON.stringify(fencing)).toString("base64url"));
+  clock.mockReturnValue(now + 110 * 60000);
+  await cloud.refresh();
+  expect(deps.log).not.toHaveBeenCalledWith(
+    "warn",
+    "cloud.emergency_chart_refused",
+    expect.anything(),
+  );
+  expect(await readNodeMembership(deps.db)).toEqual(fencing);
+});
+
+it.skipIf(process.getuid?.() === 0)(
+  "logs a Cloud emergency read whose hints the box may not save",
+  async () => {
+    const deps = await setup("streams");
+    const f = await installationFixture(undefined, {
+      emergency: async (_v, saved, _q, res) => {
+        const { installationId, venueId } = (
+          saved.view as { registration: { installationId: string; venueId: string } }
+        ).registration;
+        res.end(JSON.stringify(emergencyReply(installationId, venueId, new Date().toISOString())));
+      },
+    });
+    onTestFinished(f.close);
+    await f.client.refresh();
+    const cloud = createCloudBootConnection(
+      {
+        stateDir: f.stateDir,
+        managementOrigin: f.options.origin,
+        tunnelControlDir: dir,
+        environment: "preproduction",
+      },
+      f.options.origin,
+      f.options,
+      undefined,
+      undefined,
+      deps,
+      deps,
+      () => true,
+    )!;
+    const folder = join(f.stateDir, "cloud");
+    await chmod(folder, 0o500);
+    onTestFinished(() => chmod(folder, 0o700));
+    await expect(cloud.emergency("https://staff.test")).resolves.toMatchObject({
+      emergency: { open: true },
+    });
+    expect(deps.log).toHaveBeenCalledWith("warn", "cloud.emergency_state_failed", {
+      errorCode: "unknown",
+      errno: "EACCES",
+    });
+  },
+);
+
+it("resumes a Cloud sign-in published on this box only while it is primary", async () => {
+  const deps = await setup("streams");
+  const key = generateKeyPairSync("ed25519");
+  const origin = "https://127.0.0.1:9";
+  const token = () => randomBytes(32).toString("base64url");
+  await mkdir(join(dir, "cloud"), { mode: 0o700 });
+  await writeFile(
+    join(dir, CLOUD_CONNECTION_FILE),
+    JSON.stringify({
+      version: 4,
+      origin,
+      privateKey: key.privateKey.export({ format: "der", type: "pkcs8" }).toString("base64url"),
+      publicKey: key.publicKey.export({ format: "der", type: "spki" }).toString("base64url"),
+      attempt: {
+        kind: "setup",
+        tab: randomUUID(),
+        session: randomBytes(32).toString("hex"),
+        requestId: randomUUID(),
+        state: token(),
+        verifier: token(),
+        expiresAt: new Date(Date.now() + 600_000).toISOString(),
+        phase: "account_bound",
+        publishedNodeId: deps.nodeId,
+      },
+    }),
+    { mode: 0o600 },
+  );
+  let primary = false;
+  const cloud = createCloudBootConnection(
+    { stateDir: dir, managementOrigin: origin, environment: "preproduction" },
+    origin,
+    {
+      readVenueId: async () => null,
+      readVenueName: async () => "Test venue",
+      recordVenueId: async () => {},
+      forgetVenueId: async () => {},
+    },
+    {
+      callback: "https://box.waitron.test/cloud/pairing/callback",
+      readProfile: async () => {
+        throw new Error("not asked");
+      },
+    },
+    undefined,
+    deps,
+    deps,
+    () => primary,
+  )!;
+  await expect(cloud.refresh()).resolves.toMatchObject({ state: "not_connected" });
+  primary = true;
+  await expect(cloud.refresh()).rejects.toMatchObject({ code: "cloud.unavailable" });
 });
 
 it("nominates a joined spare when Cloud pairing reaches its followed copy", async () => {

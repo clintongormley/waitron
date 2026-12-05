@@ -1,5 +1,5 @@
 import { generateKeyPairSync, randomBytes, randomUUID } from "node:crypto";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer as createHttpServer } from "node:http";
@@ -477,16 +477,63 @@ it.each(["matching", "wrong key", "adoption refused"])(
   },
 );
 
-it.each(["uncommitted", "rotated", "independently paired"] as const)(
+it.each(["uncommitted", "rotated", "independently paired", "unactivated"] as const)(
   "keeps Cloud untouched with an %s emergency move",
   async (scenario) => {
     const box = await setup({
       ...emergencyMove,
       activation: scenario === "uncommitted" ? null : "emergency",
       independentlyPaired: scenario === "independently paired",
+      ...(scenario === "unactivated" ? { operationState: "filing_assumed" as const } : {}),
     });
     if (scenario === "rotated") await box.rotateKey();
     await box.run();
     expect(box.requests).toEqual([]);
   },
 );
+
+it("waits for Cloud's retry time after it throttles an emergency move", async () => {
+  const box = await setup(emergencyMove);
+  box.reply.mockReturnValueOnce(
+    new Response(null, { status: 429, headers: { "retry-after": "60" } }),
+  );
+  const before = Date.now();
+  await box.run();
+  const { retryAt, refused } = JSON.parse(await box.readNomination());
+  expect(retryAt).toBeGreaterThanOrEqual(before + 60000);
+  expect(retryAt).toBeLessThanOrEqual(Date.now() + 60000);
+  expect(refused).toBeUndefined();
+  expect(box.log).not.toHaveBeenCalled();
+  await box.restart();
+  expect(box.requests).toHaveLength(1);
+  vi.spyOn(Date, "now").mockReturnValue(retryAt + 1);
+  await box.restart();
+  expect(box.requests).toHaveLength(2);
+});
+
+it("reports an unconfirmed emergency move when the connection drops, and sends it again", async () => {
+  const box = await setup(emergencyMove);
+  box.reply.mockImplementationOnce(() => {
+    throw new TypeError("fetch failed");
+  });
+  await box.run();
+  expect(box.log).toHaveBeenCalledWith("warn", "cloud.emergency_handover_failed", {
+    operationId: box.operationId,
+    reason: "submit_or_renewal_unconfirmed",
+  });
+  const staged = JSON.parse(await box.readNomination());
+  expect(staged).toMatchObject({ operationId: box.operationId, chart: expect.any(String) });
+  expect(staged.refused).toBeUndefined();
+  await box.restart();
+  expect(box.requests).toEqual([box.requests[0], box.requests[0]]);
+});
+
+it("sends no emergency move while other users may read its staged keys", async () => {
+  const box = await setup(emergencyMove);
+  await chmod(join(box.stateDir, CLOUD_EMERGENCY_SPARE_FILE), 0o644);
+  await box.run();
+  expect(box.requests).toEqual([]);
+  expect(box.log).toHaveBeenCalledWith("warn", "cloud.emergency_handover_failed", {
+    errorCode: "cloud.state_invalid",
+  });
+});
