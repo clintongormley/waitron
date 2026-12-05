@@ -159,11 +159,17 @@ the owner's decisions, not a cleared design).
    words the accountant already meets on Orders (`orders-list.ts:106-114`).
 
 4. **The old box's invoice, linked by the bill, never by the typed text** (C4; piece 3's
-   Decision 6), and whether the old box was paid for it. "Paid" means a `sale_settlements` row
-   and money taken (a `tenders` row): a sale credited in full or fully comped settles with no
-   tender, so a settlement alone is not a payment. In order:
+   Decision 6), and whether the old box was paid for it. "Paid" (`PAID` in
+   `copied-bills-report.ts`) means the sale has a `sale_settlements` row, its total plus its
+   correctives' totals (`correctivesOf`) is above zero, and it has no tender of method `deferred`.
+   A sale credited in full or comped to zero settles with nothing to collect; a bill closed as a
+   deferred payment settles with a `deferred` tender, and Waitron records no money arriving for it
+   later (`docs/backlog/payments.md`, "Closing a bill as a deferred payment is final"), so such an
+   invoice never reads as paid. A bill paid wholly by advances is invoiced at 0.00 (the advances'
+   deduction lines), so it too reads as not paid: its money is on the advances' own tickets. In
+   order:
    - a returned sale linked to the bill (`returned_sale_bills`), ordinary (no `corrects_sale_id`,
-     no `credits_sale_id`), one with money taken first, then the latest issued: its number, then
+     no `credits_sale_id`), a paid one first, then the latest issued: its number, then
      **Received, paid** / **Recibida, cobrada** when paid, else **Received, no payment** /
      **Recibida, sin cobro**. The old box can hold one sale per bill (`sales_working_order_id_key`,
      `packages/db/src/schema/sales.ts:212`), so normally there is at most one;
@@ -211,7 +217,7 @@ the owner's decisions, not a cleared design).
    and **VAT on the old box's invoice: {amount}** / **IVA de la factura del servidor anterior:
    {amount}** (the sum of its `vat_breakdown` `tax` values, `sales.ts:96`, summed at money scale as Global Constraints say). Both
    facts stay true after staff refund this box's payment: the refund's correction number appears
-   in the **Invoice** column, and the guide says that means the refund is done (Task 4). The
+   in the **Correctives** / **Rectificativos** column, beside this box's invoice number, and the guide says that means the refund is done (Task 4). The
    frame's "VAT €5.55 counted twice" is not used: the hand-back carries no invoice lines, so the
    box cannot know how much of it overlaps, and the phrase would stay after a refund.
    When the old box's linked invoice is **not** paid and this box invoiced the bill, there is no

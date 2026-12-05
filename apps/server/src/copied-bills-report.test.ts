@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { expect, it } from "vitest";
 import { formatInvoiceNumber } from "@waitron/core";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedNode } from "@waitron/db/testing/seed.js";
-import { saleSettlements } from "@waitron/db";
+import { invoiceSeries, saleSettlements, sales } from "@waitron/db";
 import { readBillEditState } from "./bill-editing.js";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { answerCopiedBill } from "./copied-bill-answer.js";
@@ -65,7 +65,7 @@ async function sentBill(dishes = ["Seafood rice"], printed = false, served = fal
  * `settled` is false; its figures copy a printed bill of a Seafood rice. */
 async function returned(
   billId: string,
-  opts: Pick<Parameters<typeof seedReturnedSale>[1], "settled" | "vatBreakdown"> = {},
+  opts: Pick<Parameters<typeof seedReturnedSale>[1], "settled" | "vatBreakdown" | "method"> = {},
 ) {
   const template = await tabWith(venue, "Seafood rice");
   await printOrderForTest(deps(), venue.cfg, template, venue.operatorId);
@@ -112,6 +112,28 @@ function settle(sale: { id: string; total: number }) {
     await tx
       .insert(saleSettlements)
       .values({ saleId: sale.id, settledAt: new Date().toISOString() });
+  });
+}
+
+/** A corrective of the sale taking `cents` off, invoice 1 of a series of its own; its number. */
+function correct(saleId: string, cents: number) {
+  return inTx(venue, async (tx) => {
+    const [sale] = await tx.select().from(sales).where(eq(sales.id, saleId));
+    const code = `R-${randomUUID()}`;
+    const [series] = await tx
+      .insert(invoiceSeries)
+      .values({ nodeId: sale!.nodeId, code })
+      .returning({ id: invoiceSeries.id });
+    await tx.insert(sales).values({
+      ...sale!,
+      id: randomUUID(),
+      seriesId: series!.id,
+      invoiceNumber: 1,
+      correctsSaleId: saleId,
+      correctionReason: "article_80",
+      total: -cents,
+    });
+    return formatInvoiceNumber(code, 1);
   });
 }
 
@@ -204,15 +226,29 @@ it("a printed bill closed as paid on the old box, then its receipt paid", async 
 it("a bill closed by itself", async () => {
   const billId = await sentBill();
   await mark();
-  await returned(billId);
+  const old = await returned(billId);
   const cfg = { ...venue.cfg, origin: jobOrigin("handover_return") };
   await inTx(venue, (tx) => closeBillsSoldOnOldBox(tx, cfg, [billId], () => {}));
+  const corrective = await correct(old, 500);
 
   expect(await rowOf(billId)).toMatchObject({
     ending: "sold_on_old_box",
     answer: { kind: "sold_on_old_box", by: null, typedNumber: null },
     invoices: [],
-    oldInvoice: { number: `OLD-${billId}/1`, source: "returned", paid: true },
+    oldInvoice: {
+      number: `OLD-${billId}/1`,
+      source: "returned",
+      paid: true,
+      correctives: [corrective],
+    },
+  });
+
+  // Credited down to nothing after it was paid.
+  const rest = await correct(old, saleOf(null, old).total - 500);
+
+  expect((await rowOf(billId)).oldInvoice).toMatchObject({
+    paid: false,
+    correctives: [corrective, rest],
   });
 });
 
@@ -241,6 +277,14 @@ it("a bill treated as normal and paid here, then the old box's receipt arrives, 
 
   expect(await rowOf(billId)).toMatchObject({
     invoices: [{ number: invoice }],
+    oldInvoice: { source: "returned", paid: false },
+    twoInvoices: null,
+  });
+
+  // Waitron records no money arriving for a deferred payment, so it never reads as paid.
+  await returned(billId, { method: "deferred" });
+
+  expect(await rowOf(billId)).toMatchObject({
     oldInvoice: { source: "returned", paid: false },
     twoInvoices: null,
   });

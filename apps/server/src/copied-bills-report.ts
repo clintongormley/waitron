@@ -1,6 +1,6 @@
 import { sql, type SQL } from "drizzle-orm";
 import { formatInvoiceNumber } from "@waitron/core";
-import type { Transaction } from "@waitron/db";
+import { correctivesOf, type Transaction } from "@waitron/db";
 import { decimal, sumDecimals, toScale, type Decimal } from "@waitron/shared";
 import { readPendingOff } from "./bill-discounts-off-sql.js";
 import { listOrders, readCorrectiveNumbers, type OrderStatus } from "./orders-list.js";
@@ -72,10 +72,13 @@ type OldInvoice = Omit<NonNullable<CopiedBillRow["oldInvoice"]>, "correctives"> 
   saleId: string | null;
 };
 
-/** Settled with money taken: a credited or comped sale settles with no tender. */
+/** Settled, its total plus its correctives' totals above zero, and with no deferred-payment tender
+ * (Waitron records no money arriving for one later). */
 const PAID = (saleId: SQL) =>
   sql`(exists (select 1 from sale_settlements st where st.sale_id = ${saleId})
-    and exists (select 1 from tenders t where t.sale_id = ${saleId}))`;
+    and (select own.total from sales own where own.id = ${saleId})
+      + coalesce((select sum(c.total) from sales c where ${correctivesOf(sql`c`, saleId)}), 0) > 0
+    and not exists (select 1 from tenders t where t.sale_id = ${saleId} and t.method = 'deferred'))`;
 
 /** Every bill an emergency switch or a restore left for staff: those still marked, and those
  * answered, which clears the mark only for "Not paid". Newest opened first. */
