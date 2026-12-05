@@ -1,97 +1,55 @@
-import { css, html, type TemplateResult } from "lit";
+import { html, type TemplateResult } from "lit";
 import { THEME_CHOICES, type ThemeChoice } from "./theme-choice.js";
 import type { WtThemeLabels } from "./components/wt-theme-chooser.js";
-// Registers the `theme-*` icons the choices draw.
-import "./components/wt-theme-chooser.js";
-import "./components/wt-icon.js";
-
-/** Styles for `themeChoices`; the host's shadow root must adopt them. */
-export const themeChoicesStyles = css`
-  .theme-choices {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--wt-space-1);
-    padding-inline: var(--wt-space-3);
-  }
-
-  .theme-choices-label {
-    grid-column: 1 / -1;
-    color: var(--wt-color-text-muted);
-    font-size: var(--wt-font-size-sm);
-  }
-
-  .theme-choice {
-    box-sizing: border-box;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--wt-space-1);
-    min-width: var(--wt-tap-min);
-    min-height: var(--wt-tap-min);
-    padding: var(--wt-space-1);
-    border: var(--wt-field-line-width) solid var(--wt-color-border);
-    border-radius: var(--wt-radius-md);
-    background: transparent;
-    color: var(--wt-color-text);
-    font: inherit;
-    font-size: var(--wt-font-size-sm);
-    cursor: pointer;
-  }
-  .theme-choice:hover {
-    border-color: var(--wt-color-primary-text);
-  }
-  .theme-choice[aria-pressed="true"] {
-    border-color: var(--wt-color-primary);
-    background: var(--wt-color-surface-lifted);
-  }
-  .theme-choice > wt-icon {
-    color: inherit;
-    flex: none;
-  }
-  .theme-choice:focus-visible {
-    outline: var(--wt-focus-ring);
-    outline-offset: var(--wt-focus-offset);
-  }
-  @media (forced-colors: active) {
-    .theme-choice[aria-pressed="true"] {
-      border-color: Highlight;
-    }
-  }
-`;
+import type { WtSegmentedControl } from "./components/wt-segmented-control.js";
+import "./components/wt-menu-row.js";
+import "./components/wt-segmented-control.js";
 
 /**
- * Never changes the theme itself: `onPick` decides what a pick means. Its label has a fixed id,
- * so a shadow root holds one at most.
+ * Never changes the theme itself: `onPick` decides what a pick means, and the bar keeps `active`
+ * checked until its owner draws it again. The arrow keys only move focus, so an owner that closes
+ * its menu on a pick closes it once, on Enter, Space or a press. With `reselect`, a pick of the
+ * checked choice reaches `onPick` too, so such a menu closes on it.
+ *
+ * `layout` uses `wt-language-chooser`'s layout names: `group` draws the label muted and small beside
+ * the bar, as that chooser's `group` layout does, and needs the host to adopt `choiceGroupStyles`;
+ * `segmented` is a `wt-menu-row` with its line under it.
  */
 export function themeChoices(options: {
   active: ThemeChoice;
   labels: WtThemeLabels;
   shortDeviceLabel: string;
-  onPick: (choice: ThemeChoice) => void;
+  onPick: (choice: ThemeChoice, from: Element) => void;
+  layout: "group" | "segmented";
+  reselect?: boolean;
 }): TemplateResult {
-  const { active, labels, onPick, shortDeviceLabel } = options;
-  return html`<div
+  const { active, labels, layout, onPick, shortDeviceLabel, reselect = false } = options;
+  const bar = html`<wt-segmented-control
     class="theme-choices"
-    role="group"
-    aria-labelledby="theme-choices-label"
     data-test="theme-choices"
-  >
-    <span id="theme-choices-label" class="theme-choices-label">${labels.theme}</span>
-    ${THEME_CHOICES.map(
-      (choice) =>
-        html`<button
-          type="button"
-          class="theme-choice"
-          aria-pressed=${String(choice === active)}
-          aria-label=${labels[choice]}
-          data-test="theme-choice-${choice}"
-          @click=${() => onPick(choice)}
-        >
-          <wt-icon name="theme-${choice}"></wt-icon>
-          ${choice === "device" ? shortDeviceLabel : labels[choice]}
-        </button>`,
+    name="theme"
+    label=${labels.theme}
+    hide-label
+    manual-activation
+    ?reselect=${reselect}
+    .value=${active}
+    .options=${THEME_CHOICES.map((value) =>
+      value === "device"
+        ? { value, label: shortDeviceLabel, accessibleLabel: labels.device }
+        : { value, label: labels[value] },
     )}
-  </div>`;
+    @wt-change=${(event: CustomEvent<{ value: ThemeChoice }>) => {
+      event.stopPropagation();
+      const control = event.currentTarget as WtSegmentedControl;
+      control.value = active;
+      onPick(event.detail.value, control);
+    }}
+  ></wt-segmented-control>`;
+  return layout === "segmented"
+    ? html`<wt-menu-row label=${labels.theme} divider data-test="theme-row">${bar}</wt-menu-row>`
+    : html`<div class="choice-group" data-test="theme-row">
+        <span class="choice-group-label" aria-hidden="true">${labels.theme}</span>${bar}
+      </div>`;
 }
 
 /** Lit compares `.labels` by identity, so a fresh object every render redraws the chooser. */

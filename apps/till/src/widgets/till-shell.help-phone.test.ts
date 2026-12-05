@@ -132,11 +132,12 @@ describe("till-shell's language chooser in More, beside the Help switch", () => 
       );
       await openMore(el);
       const other = locale === "en-GB" ? "es-ES" : "en-GB";
-      const chooser = moreChooser(el)!;
-      await vi.waitFor(() =>
-        expect(chooser.shadowRoot!.querySelector(`[data-test="lang-${other}"]`)).not.toBeNull(),
-      );
-      await userEvent.click(chooser.shadowRoot!.querySelector(`[data-test="lang-${other}"]`)!);
+      const radio = () =>
+        moreChooser(el)!
+          .shadowRoot!.querySelector("wt-segmented-control")
+          ?.shadowRoot?.querySelector<HTMLElement>(`[role="radio"][value="${other}"]`);
+      await vi.waitFor(() => expect(radio()).toBeTruthy());
+      await userEvent.click(radio()!);
       expect(picked).toEqual([other]);
     },
   );
@@ -208,7 +209,7 @@ describe("till-shell's language chooser in More, beside the Help switch", () => 
     expect(
       (before.localName === "wt-menu-row" ? before.firstElementChild! : before).classList,
     ).toContain("equipment");
-    expect(chooser.nextElementSibling!.getAttribute("data-test")).toBe("theme-choices");
+    expect(chooser.nextElementSibling!.getAttribute("data-test")).toBe("theme-row");
   });
 
   it("picking a language in More asks for it", async () => {
@@ -221,11 +222,12 @@ describe("till-shell's language chooser in More, beside the Help switch", () => 
       picked.push((event as CustomEvent<{ code: string }>).detail.code),
     );
     await openMore(el);
-    const chooser = moreChooser(el)!;
-    await vi.waitFor(() =>
-      expect(chooser.shadowRoot!.querySelector('[data-test="lang-es-ES"]')).not.toBeNull(),
-    );
-    await userEvent.click(chooser.shadowRoot!.querySelector('[data-test="lang-es-ES"]')!);
+    const radio = () =>
+      moreChooser(el)!
+        .shadowRoot!.querySelector("wt-segmented-control")
+        ?.shadowRoot?.querySelector<HTMLElement>('[role="radio"][value="es-ES"]');
+    await vi.waitFor(() => expect(radio()).toBeTruthy());
+    await userEvent.click(radio()!);
     expect(picked).toEqual(["es-ES"]);
   });
 });

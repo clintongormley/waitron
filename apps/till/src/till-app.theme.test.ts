@@ -231,7 +231,7 @@ it("picking a theme in the person's menu with an unsent order open asks nothing 
   expect(shell.shadowRoot!.querySelector("header wt-theme-chooser")).toBeNull();
   await openTillMore(shell, "phone");
   const dark = page.getByRole("radio", { name: t("theme.dark"), exact: true });
-  const device = page.getByRole("radio", { name: t("theme.device_short"), exact: true });
+  const device = page.getByRole("radio", { name: t("theme.device"), exact: true });
   await dark.click();
   await vi.waitFor(() => expect(bg(host)).toBe(DARK_BG));
   await expect.element(dark).toHaveAttribute("aria-checked", "true");

@@ -1,7 +1,11 @@
-import { html, render } from "lit";
+import { adoptStyles, html, render } from "lit";
 import { afterEach, expect, it, vi } from "vitest";
-import { page } from "vitest/browser";
-import { themeChoices, themeChoicesStyles, themeLabelsPerLocale } from "./theme-choices.js";
+import { page, userEvent } from "vitest/browser";
+import { themeChoices, themeLabelsPerLocale } from "./theme-choices.js";
+import { choiceGroupStyles } from "./components/choice-group-styles.js";
+import type { WtSegmentedControl } from "./components/wt-segmented-control.js";
+import type { WtLanguageChooser } from "./components/wt-language-chooser.js";
+import "./components/wt-language-chooser.js";
 import { applyTokens } from "./tokens/index.js";
 import type { ThemeChoice } from "./theme-choice.js";
 
@@ -15,109 +19,133 @@ afterEach(() => {
 function mountChoices(
   active: ThemeChoice,
   onPick: (choice: ThemeChoice) => void = () => {},
-  theme?: "light" | "dark",
+  reselect?: boolean,
+  layout: "group" | "segmented" = "group",
 ) {
   const host = document.createElement("div");
   host.style.width = "320px";
   document.body.append(host);
   hosts.push(host);
   applyTokens(host);
-  if (theme) host.setAttribute("data-theme", theme);
   const root = host.attachShadow({ mode: "open" });
-  root.adoptedStyleSheets = [themeChoicesStyles.styleSheet!];
-  const options = { active, labels, onPick, shortDeviceLabel: "Dispositivo" };
+  adoptStyles(root, [choiceGroupStyles]);
+  const options = { active, labels, onPick, shortDeviceLabel: "Dispositivo", reselect, layout };
   render(html`${themeChoices(options)}`, root);
-  const group = root.querySelector<HTMLElement>("[data-test=theme-choices]")!;
-  const buttons = [...group.querySelectorAll<HTMLButtonElement>("button")];
-  return { root, group, buttons };
+  const bar = root.querySelector<WtSegmentedControl>("wt-segmented-control")!;
+  const radios = () => [...bar.shadowRoot!.querySelectorAll<HTMLButtonElement>('[role="radio"]')];
+  return { root, bar, radios };
 }
 
-it("is a labelled group with an icon and a short visible label for each choice", async () => {
-  const { group, buttons } = mountChoices("device");
-  expect(group.getAttribute("role")).toBe("group");
-  await expect.element(page.elementLocator(group)).toHaveAccessibleName("Tema");
-  expect(buttons.map((b) => b.getAttribute("data-test"))).toEqual([
-    "theme-choice-light",
-    "theme-choice-dark",
-    "theme-choice-device",
-  ]);
-  for (const [i, name] of ["Claro", "Oscuro", "Según el dispositivo"].entries())
-    await expect.element(page.elementLocator(buttons[i]!)).toHaveAccessibleName(name);
-  expect(buttons.map((b) => b.textContent!.trim())).toEqual(["Claro", "Oscuro", "Dispositivo"]);
-  expect(group.querySelector("#theme-choices-label")!.textContent).toBe("Tema");
-  expect(buttons.map((b) => b.type)).toEqual(["button", "button", "button"]);
-  expect(buttons.map((b) => b.querySelector("wt-icon")!.getAttribute("name"))).toEqual([
-    "theme-light",
-    "theme-dark",
-    "theme-device",
-  ]);
+it("is a radio group named Theme with a text-only radio for each choice", async () => {
+  const { root, bar, radios } = mountChoices("device");
+  await bar.updateComplete;
+  const group = page.elementLocator(root.host).getByRole("radiogroup", { name: "Tema" });
+  await expect.element(group).toBeVisible();
+  for (const name of ["Claro", "Oscuro", "Según el dispositivo"])
+    await expect.element(group.getByRole("radio", { name, exact: true })).toBeVisible();
+  expect(radios().map((b) => b.textContent!.trim())).toEqual(["Claro", "Oscuro", "Dispositivo"]);
+  expect(bar.shadowRoot!.querySelector("wt-icon")).toBeNull();
+  expect(root.querySelector("[aria-pressed]")).toBeNull();
 });
 
-it.each(["light", "dark", "device"] as const)("marks %s alone as pressed", (active) => {
-  const { buttons } = mountChoices(active);
-  expect(buttons.map((b) => b.getAttribute("aria-pressed"))).toEqual(
+it.each(["light", "dark", "device"] as const)("checks %s alone", async (active) => {
+  const { bar, radios } = mountChoices(active);
+  await bar.updateComplete;
+  expect(radios().map((b) => b.getAttribute("aria-checked"))).toEqual(
     ["light", "dark", "device"].map((choice) => String(choice === active)),
   );
 });
 
-it("hands a pick to onPick and changes nothing itself", () => {
+it("hands one pick to onPick per click and changes nothing itself", async () => {
   const onPick = vi.fn();
-  const { buttons } = mountChoices("device", onPick);
-  buttons[1]!.click();
-  expect(onPick).toHaveBeenCalledExactlyOnceWith("dark");
-  expect(buttons[2]!.getAttribute("aria-pressed")).toBe("true");
-  buttons[0]!.click();
-  expect(onPick).toHaveBeenLastCalledWith("light");
+  const { bar, radios } = mountChoices("device", onPick);
+  await bar.updateComplete;
+  radios()[1]!.click();
+  expect(onPick).toHaveBeenCalledExactlyOnceWith("dark", bar);
+  await bar.updateComplete;
+  expect(radios()[2]!.getAttribute("aria-checked")).toBe("true");
+  radios()[2]!.click();
+  expect(onPick).toHaveBeenCalledOnce();
 });
 
-it.each(["light", "dark"] as const)(
-  "lifts and outlines the pressed choice alone in the %s theme",
-  (theme) => {
-    const { buttons } = mountChoices("dark", () => {}, theme);
-    const bg = (b: HTMLButtonElement) => getComputedStyle(b).backgroundColor;
-    expect(bg(buttons[1]!)).not.toBe(bg(buttons[0]!));
-    expect(bg(buttons[0]!)).toBe(bg(buttons[2]!));
-    expect(bg(buttons[0]!)).toBe("rgba(0, 0, 0, 0)");
-    const probe = document.createElement("span");
-    probe.style.background = "var(--wt-color-surface-lifted)";
-    probe.style.borderColor = "var(--wt-color-primary)";
-    buttons[1]!.parentElement!.append(probe);
-    expect(bg(buttons[1]!)).toBe(getComputedStyle(probe).backgroundColor);
-    expect(getComputedStyle(buttons[1]!).borderColor).toBe(getComputedStyle(probe).borderColor);
-    probe.remove();
-  },
-);
+it("moves with the arrow keys and commits one pick on Enter", async () => {
+  const onPick = vi.fn();
+  const { bar, radios } = mountChoices("device", onPick);
+  await bar.updateComplete;
+  bar.focus();
+  await userEvent.keyboard("{ArrowLeft}");
+  expect(bar.focusedOption).toBe("dark");
+  expect(onPick).not.toHaveBeenCalled();
+  await userEvent.keyboard("{Enter}");
+  expect(onPick).toHaveBeenCalledExactlyOnceWith("dark", bar);
+  expect(radios()[1]!.matches(":focus")).toBe(true);
+});
 
-it("puts the label above three equal choices at 320 px, each at least a tap target", () => {
-  const { root, buttons } = mountChoices("device");
-  const label = root.querySelector<HTMLElement>("#theme-choices-label")!.getBoundingClientRect();
-  const boxes = buttons.map((b) => b.getBoundingClientRect());
-  expect(new Set(boxes.map((r) => r.top)).size).toBe(1);
-  expect(new Set(boxes.map((r) => r.width)).size).toBe(1);
-  expect(label.bottom).toBeLessThan(boxes[0]!.top);
-  const tap = parseFloat(
-    getComputedStyle(root.host as HTMLElement).getPropertyValue("--wt-tap-min"),
+it("with reselect, hands the checked choice to onPick once on a click, on Enter and on Space", async () => {
+  const onPick = vi.fn();
+  const { bar, radios } = mountChoices("device", onPick, true);
+  await bar.updateComplete;
+  radios()[2]!.click();
+  expect(onPick).toHaveBeenCalledExactlyOnceWith("device", bar);
+  radios()[2]!.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(onPick).toHaveBeenCalledTimes(2);
+  await userEvent.keyboard(" ");
+  expect(onPick).toHaveBeenCalledTimes(3);
+  expect(onPick.mock.calls.every(([choice]) => choice === "device")).toBe(true);
+  await userEvent.keyboard("{ArrowLeft}");
+  expect(bar.focusedOption).toBe("dark");
+  expect(onPick).toHaveBeenCalledTimes(3);
+  expect(radios().map((b) => b.getAttribute("aria-checked"))).toEqual(["false", "false", "true"]);
+});
+
+it("in group layout, names the bar muted and small and ends it where the language chooser's group ends its own, with no line under it", async () => {
+  const { root, bar } = mountChoices("device");
+  const language = document.createElement("wt-language-chooser") as WtLanguageChooser;
+  Object.assign(language, { layout: "group", label: "Idioma", active: "es-ES" });
+  root.append(language);
+  await bar.updateComplete;
+  await vi.waitFor(() =>
+    expect(language.shadowRoot!.querySelector("wt-segmented-control")?.options).toHaveLength(2),
   );
-  for (const r of boxes) {
-    expect(r.width).toBeGreaterThanOrEqual(tap);
-    expect(r.height).toBeGreaterThanOrEqual(tap);
-  }
-  for (const button of buttons) expect(button.scrollWidth).toBeLessThanOrEqual(button.clientWidth);
+  const look = (label: HTMLElement, control: Element) => {
+    const range = document.createRange();
+    range.selectNodeContents(label);
+    const style = getComputedStyle(label);
+    return {
+      fontSize: style.fontSize,
+      color: style.color,
+      left: range.getBoundingClientRect().left,
+      end: control.shadowRoot!.querySelector('[role="radiogroup"]')!.getBoundingClientRect().right,
+      hidden: label.getAttribute("aria-hidden"),
+    };
+  };
+  const row = root.querySelector<HTMLElement>("[data-test=theme-row]")!;
+  const themeLook = look(row.querySelector(".choice-group-label")!, bar);
+  expect(themeLook).toEqual(
+    look(
+      language.shadowRoot!.querySelector(".choice-group-label")!,
+      language.shadowRoot!.querySelector("wt-segmented-control")!,
+    ),
+  );
+  const tokens = document.createElement("span");
+  tokens.style.cssText = "font-size: var(--wt-font-size-sm); color: var(--wt-color-text-muted)";
+  root.append(tokens);
+  expect([themeLook.fontSize, themeLook.color]).toEqual([
+    getComputedStyle(tokens).fontSize,
+    getComputedStyle(tokens).color,
+  ]);
+  expect(row.textContent!.trim()).toBe("Tema");
+  expect(getComputedStyle(row).borderBlockEndWidth).toBe("0px");
 });
 
-it("places each label beside its icon and gives unpressed choices a visible border", () => {
-  const { buttons } = mountChoices("device");
-  const button = buttons[0]!;
-  const icon = button.querySelector("wt-icon")!.getBoundingClientRect();
-  const label = [...button.childNodes].find((node) => node.textContent?.trim() === "Claro")!;
-  const text = document.createRange();
-  text.selectNodeContents(label);
-  const box = text.getBoundingClientRect();
-  expect(icon.right).toBeLessThan(box.left);
-  expect(box.top).toBeLessThan(icon.bottom);
-  const style = getComputedStyle(button);
-  expect(style.borderColor).not.toBe("rgba(0, 0, 0, 0)");
-  expect(parseFloat(style.borderWidth)).toBeGreaterThan(0);
+it("in segmented layout, is a menu row labelled Theme with its line under it", async () => {
+  const { root, bar } = mountChoices("device", undefined, undefined, "segmented");
+  await bar.updateComplete;
+  const row = root.querySelector("wt-menu-row[data-test=theme-row]")!;
+  expect(row.getAttribute("label")).toBe("Tema");
+  expect(row.hasAttribute("divider")).toBe(true);
+  expect(bar.parentElement).toBe(row);
 });
 
 it("themeLabelsPerLocale hands back the same labels until the language changes", () => {

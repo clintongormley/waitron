@@ -12,7 +12,7 @@ import {
   baseStyles,
   reportVenueLogoFailure,
   reportVenueLogoLoaded,
-  themeChoicesStyles,
+  type ThemeChoice,
   type VenueLogoState,
   type WtRowActions,
 } from "@waitron/ui";
@@ -112,6 +112,10 @@ function logoKey(state: VenueLogoState): string {
     : state.kind;
 }
 
+function closeMenuOf(from: Element): void {
+  from.closest<WtRowActions>("wt-row-actions")?.hide({ restoreFocus: true });
+}
+
 /**
  * Presentational: `till-app` owns data, active screen state and the drill-in stack; the shell only emits
  * intent; the one read it makes itself is About Waitron's `/legal/about`, from the page's own server.
@@ -209,7 +213,6 @@ export class TillShell extends LitElement {
     baseStyles,
     actionChoiceStyles,
     chooserStyles,
-    themeChoicesStyles,
     edgeFadeStyles,
     floorBarStyles,
     floorClockStyles,
@@ -818,6 +821,7 @@ export class TillShell extends LitElement {
           label=${t("shell.language")}
           active=${currentLocale()}
           .loadLocales=${this.loadLocales}
+          @wt-locale-selected=${layout === "menu" ? nothing : (event: Event) => closeMenuOf(event.currentTarget as Element)}
         ></wt-language-chooser>`
       : nothing;
   }
@@ -1039,8 +1043,13 @@ export class TillShell extends LitElement {
     `;
   }
 
-  #themeChoices(joined = false): TemplateResult {
-    return html`${menuThemeChoices((choice) => this.#emit(THEME_SELECTED_EVENT, { choice }), joined)}${this.#pressBuzzSwitch()}`;
+  /** The Floor More sheet stays open on a Theme pick and ignores the checked one; others close. */
+  #themeChoices(inFloorMenu = false): TemplateResult {
+    const onPick = (choice: ThemeChoice, from: Element) => {
+      this.#emit(THEME_SELECTED_EVENT, { choice });
+      if (!inFloorMenu) closeMenuOf(from);
+    };
+    return html`${menuThemeChoices(onPick, inFloorMenu)}${this.#pressBuzzSwitch()}`;
   }
 
   #pressBuzzSwitch(): TemplateResult | typeof nothing {
