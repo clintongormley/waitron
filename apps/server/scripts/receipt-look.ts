@@ -910,6 +910,63 @@ for (const locale of ["es-ES", "en-GB"])
         `${name}-${locale}-${paper}.png`,
       );
 
+// A full invoice given back in part and restated in full (R1 "S"): one water given back, then, on
+// the transfer sample, the second water given back from that restatement.
+const restatedIn = (locale: string, transfer = false): ReceiptDocumentInput => {
+  const input = transfer ? deferred(fixture(locale), ACCOUNT) : fixture(locale);
+  const [menu, water] = input.result.lines as [SaleLine, SaleLine];
+  const left: SaleLine[] = transfer
+    ? [menu]
+    : [
+        menu,
+        {
+          ...water,
+          quantity: "1",
+          gross: "4.40",
+          net: { ...water.net!, base: "4.00", tax: "0.40" },
+        },
+      ];
+  const total = transfer ? "10.89" : "15.29";
+  const number = transfer ? "FR/2" : "FR/1";
+  input.result = {
+    ...input.result,
+    invoiceType: "R1",
+    invoiceNumber: number,
+    issuedAt: transfer ? "2026-08-20T11:05:00.000Z" : "2026-08-19T10:15:00.000Z",
+    corrects: {
+      ...(transfer
+        ? { invoiceNumber: "FR/1", issuedAt: "2026-08-19T10:15:00.000Z" }
+        : { invoiceNumber: "FF/1", issuedAt: "2026-08-17T22:34:00.000Z" }),
+      inFull: true,
+      rectificationAmount: "-4.40",
+    },
+    lines: left,
+    vatBreakdown: [
+      { rate: "21", base: "9.00", tax: "1.89" },
+      ...(transfer ? [] : [{ rate: "10", base: "4.00", tax: "0.40" }]),
+    ],
+    total,
+    tender: { method: "unpaid" },
+    qr: aeatQr("B12345678", number, transfer ? "20-08-2026" : "19-08-2026", total),
+  };
+  delete input.result.owed;
+  return input;
+};
+for (const [name, input] of [
+  ["restated-es-ES", restatedIn("es-ES")],
+  ["restated-en-GB", restatedIn("en-GB")],
+  ["restated-transfer-es-ES", restatedIn("es-ES", true)],
+] as const) {
+  const pages = a4Pictures ? await renderInvoiceRaster(input, 300) : [];
+  for (const [index, page] of pages.entries())
+    await sharp(page.pixels, { raw: { width: page.width, height: page.height, channels: 1 } })
+      .png()
+      .toFile(join(out, `${name}-a4-page${index + 1}.png`));
+  writeFileSync(join(out, `${name}-a4.pdf`), await renderInvoicePdf(input));
+  for (const [paper, printer] of Object.entries(PRINTERS))
+    await ticketPng(formatReceipt({ ...input, printer }), `${name}-${paper}.png`);
+}
+
 // A1642: the restatements and a Q37 replacement, as the till prints them.
 for (const [name, sample] of Object.entries(RESTATEMENTS)) {
   const [year, month, day] = sample.issuedAt.slice(0, 10).split("-");
