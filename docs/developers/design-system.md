@@ -3963,7 +3963,7 @@ on screen, and on the payment choices that would start a card charge. On Find a 
 and Close drawer's amount left, it presses the action only once the amount has been typed on since
 it was filled in, and on the Counter's card entry for another card machine (or a till with no card
 reader) only once the tip has been typed on since the entry opened, so a stray Enter does not move
-money or record a payment with an amount nobody entered.
+money or record a payment nobody confirmed.
 
 Server code that prints a quantity imports `formatDecimalInput` from `@waitron/ui-core/decimal-input`,
 which loads no component.
