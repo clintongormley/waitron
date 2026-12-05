@@ -3435,6 +3435,7 @@ async function bootServer(
       requireWritable: () => routeCtx.recordGeneration!.requireWritable(),
       wake: wakeFiscalDrain,
       now,
+      trading: tradingContext,
     },
     log,
   );

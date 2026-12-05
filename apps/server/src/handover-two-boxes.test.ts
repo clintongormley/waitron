@@ -499,6 +499,7 @@ function returnReceiver(store: OpenStore, nodeId: string, modules: readonly Wait
       modules,
       requireWritable: () => {},
       wake: () => {},
+      trading: { nodeId: asNodeId(nodeId), locale: "es-ES", simplifiedInvoiceLimit: null },
     },
     () => undefined,
   );
