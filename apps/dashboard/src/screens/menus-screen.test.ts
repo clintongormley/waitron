@@ -1562,7 +1562,7 @@ describe("the menus list's Status column and its changes link", () => {
   }
 
   function mark(el: MenusScreen, id: string): HTMLElement | null {
-    return row(el, id).querySelector<HTMLElement>('[part="changes-mark"]');
+    return row(el, id).querySelector<HTMLElement>('[part="changes"] > dashboard-status-dot');
   }
 
   function statusOf(el: MenusScreen, id: string): string {
@@ -1712,6 +1712,7 @@ describe("the menus list's Status column and its changes link", () => {
       expect(style.borderRadius).not.toBe("0px");
       const anchor = link(el, "menu-lunch")!.getBoundingClientRect();
       expect(box.right, "before the link").toBeLessThanOrEqual(anchor.left);
+      expect(anchor.left - box.right, "one space between them").toBeCloseTo(box.width, 0);
       expect(box.top + box.height / 2).toBeGreaterThan(anchor.top);
       expect(box.top + box.height / 2).toBeLessThan(anchor.bottom);
     });
@@ -1801,7 +1802,9 @@ describe("the menus list's Status column and its changes link", () => {
   it("marks the clash line with a danger dot, so its words start where the changes link's do", async () => {
     await at([1280, 900], "en-GB", async () => {
       const el = await listed(clashing());
-      const dot = row(el, "menu-lunch").querySelector<HTMLElement>('[part="clashes-mark"]')!;
+      const dot = row(el, "menu-lunch").querySelector<HTMLElement>(
+        '[part="clashes"] > dashboard-status-dot',
+      )!;
       expect(dot.getAttribute("aria-hidden")).toBe("true");
       expect(getComputedStyle(dot).backgroundColor).toBe(
         computedColour(el.shadowRoot!, "var(--wt-color-danger)"),

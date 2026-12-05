@@ -72,6 +72,7 @@ import "../widgets/section-add-products.js";
 import "../widgets/device-home-preview.js";
 import "../widgets/home-shortcut-picker.js";
 import "../widgets/menu-patch-dialog.js";
+import "../widgets/status-dot.js";
 import "../widgets/menu-copy-dialog.js";
 import "../widgets/menu-delete-dialog.js";
 import { overtakeSentence } from "../widgets/menu-publications.js";
@@ -425,18 +426,6 @@ export class MenusScreen extends LitElement {
       wt-data-table::part(clashes) {
         display: flex;
         align-items: center;
-        gap: var(--wt-space-2);
-      }
-      wt-data-table::part(changes-mark),
-      wt-data-table::part(clashes-mark) {
-        flex: none;
-        inline-size: var(--wt-space-2);
-        block-size: var(--wt-space-2);
-        border-radius: var(--wt-radius-full);
-        background: var(--wt-color-warning);
-      }
-      wt-data-table::part(clashes-mark) {
-        background: var(--wt-color-danger);
       }
       wt-data-table::part(changes-link) {
         display: inline-flex;
@@ -1777,7 +1766,7 @@ export class MenusScreen extends LitElement {
         ? t("menus.price_clash")
         : fill("menus.price_clashes", { count: String(clashes) });
     return html`<span part="clashes"
-      ><span part="clashes-mark" aria-hidden="true"></span
+      ><dashboard-status-dot tone="danger"></dashboard-status-dot
       ><a
         part="clashes-link"
         data-test=${`clashes-${menu.id}`}
@@ -1792,7 +1781,7 @@ export class MenusScreen extends LitElement {
   #changesLink(menu: MenuRow) {
     const label = t("menus.changes_link");
     return html`<span part="changes"
-      ><span part="changes-mark" aria-hidden="true"></span
+      ><dashboard-status-dot tone="warning"></dashboard-status-dot
       ><a
         part="changes-link"
         data-test=${`changes-${menu.id}`}
@@ -2885,7 +2874,9 @@ export class MenusScreen extends LitElement {
     return html`<span class="live" data-test="menu-status">${words}</span>${
         !this.statusError && this.status?.state === "changed"
           ? html`<span class="unpublished" data-test="unpublished-changes"
-              >${t("menu_status.changed")}</span
+              ><dashboard-status-dot tone="warning"></dashboard-status-dot>${t(
+                "menu_status.changed",
+              )}</span
             >`
           : nothing
       }`;
