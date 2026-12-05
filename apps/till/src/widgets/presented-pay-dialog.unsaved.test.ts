@@ -155,6 +155,29 @@ it("a typed operation number counts, compared trimmed", async () => {
   ]);
 });
 
+it("Escape from Other card machine discards the details and returns to Pay on Discard", async () => {
+  const { app, form } = await mount();
+  click(form, "[data-quiet-pay-manual]");
+  await form.updateComplete;
+  await fill(form, "externalRef", "slip-9");
+
+  await userEvent.keyboard("{Escape}");
+  expect((await question(app)).open).toBe(true);
+  await answer(app, "discard");
+  await expect
+    .poll(() => form.shadowRoot!.querySelector("wt-top-bar")?.heading)
+    .toBe(t("action.pay"));
+  expect(app.closes).toBe(0);
+  expect(app.paid).toEqual([]);
+  click(form, "[data-quiet-pay-manual]");
+  await form.updateComplete;
+  expect(
+    form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
+      'wt-input[name="externalRef"]',
+    )!.value,
+  ).toBe("");
+});
+
 it("a payment being sent drops a pending question and blocks closing; a refusal keeps the draft", async () => {
   const { app, form } = await mount();
   await openCash(form);

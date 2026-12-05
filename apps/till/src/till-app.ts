@@ -15229,7 +15229,6 @@ export class TillApp extends LitElement {
       if (this.#copiedBills.refused(error, billId)) return this.#closePresented(id);
       paidMeanwhile = isPaymentsReceived(error);
       readerLost =
-        this.handheldMode &&
         this.#presentedNow(id) !== null &&
         (error as { code?: unknown } | null)?.code === "reader.not_held";
       if (!readerLost)
