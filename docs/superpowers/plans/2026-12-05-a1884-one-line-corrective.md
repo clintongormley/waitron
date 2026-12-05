@@ -22,6 +22,25 @@ advance's own ticket "in one line"; question 11's table lists the back-outs as o
 How claims below were checked: "read" means I read the code at that line; "ran" means the probe in
 §5. Nothing else was run.
 
+
+**CLEARED by the watcher 2026-12-05 18:00, D1–D10 as recommended, with three changes** (lane L
+`questions.md`, "WATCHER 2026-12-05 18:00 — A1884"); they override the sections below:
+
+1. **Test each rule once, at the layer that owns it** (owner, 9 Nov). Which documents get one line:
+   `readInvoiceTyping` (the credit, D10, D3 by both routes, the invoice replaced after a 1112
+   refusal, part give-backs and restatements keeping their lines, the D9 bound). How the rows are
+   built: `receiptFigures` (one row per rate, 0.00 rates skipped, the all-zero bill, D7(b), D8, the
+   takeaway words). Server: only the routes whose answer differs — one ticket by Reopen bill, the R1
+   full invoice at −1 × 65,00, and the credit; Cancel and Reopen bill both go through
+   `creditWholeInvoice`, so keep one. Render once on the 80 mm ticket and once on A4; the PDF and
+   58 mm only if their drawing code changes. No new case where one of the 15 rewritten tests already
+   pins the one line.
+2. **One size after that trim:** about 110 lines of product code and about 200 of new tests, plus
+   the 15 changed checks.
+3. **#5261 has landed (16af146b7b):** build on it from the start; §4's overlap note about it no
+   longer applies. A1883 (#5282, waiting for the owner) prints a sub-line under an advance row;
+   under D7(b) it prints under the kept advance row; whoever lands second rebases.
+
 ## 1. What a person gets
 
 The table's ticket S/101 (€71.50 = €65.00 + €6.50 VAT, eaten in) is taken to zero by **Reopen
