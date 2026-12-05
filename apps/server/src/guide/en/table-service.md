@@ -1011,10 +1011,6 @@ If the till says a bill that already holds a payment cannot be closed as paid on
 choose **Back**, then **Not paid**, and record what the guests paid on the old box the same way.
 Do not take it again: that charges them twice.
 
-When the old box of an emergency switch is back on and returns its invoices, a table bill it took
-payment for, for the same total, closes by itself as paid on the old box, unless this box holds a
-payment, a refund or unsent dishes for it. Every other bill still asks.
-
 ## A card-payment check failed {#card-check-failed}
 
 For a payment listed under **Bill payments and refunds awaiting a card provider**,

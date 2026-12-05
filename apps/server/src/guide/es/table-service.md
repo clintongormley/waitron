@@ -1078,11 +1078,6 @@ Si la caja dice que una cuenta que ya tiene un pago no se puede cerrar como paga
 anterior, elige **Atrás** y después **No ha pagado**, y registra del mismo modo lo que los clientes
 pagaron en el servidor anterior. No lo cobres otra vez: pagarían dos veces.
 
-Cuando el servidor anterior de un traspaso de emergencia vuelve a encenderse y devuelve sus
-facturas, una cuenta de mesa que ese servidor cobró por el mismo total se cierra sola como pagada en
-el servidor anterior, salvo que este servidor tenga un pago, una devolución o platos sin enviar en
-ella. Las demás cuentas siguen preguntando.
-
 ## Falló la comprobación de un cobro con tarjeta {#card-check-failed}
 
 Para un pago que aparezca en **Pagos de cuentas y devoluciones pendientes del proveedor

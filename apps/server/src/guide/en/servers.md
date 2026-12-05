@@ -173,9 +173,7 @@ When the venue has started, **This box now runs the venue** says not to reset th
 may hold data this box does not have. When it is switched on again, it sends its invoice records
 and working hours here by itself and stands down. Afterwards, choose [**Wipe and remove**](servers.md#old-box-returns) for it on this
 box's Servers page in the dashboard. On the till, a bill that was open in the copy
-asks [**Has this table paid?**](table-service.md#copied-bill) before staff take payment for it,
-unless it is a table bill the old box took payment for, for the same total: that one closes by
-itself when the old box returns ([which bills](table-service.md#copied-bill)).
+asks [**Has this table paid?**](table-service.md#copied-bill) before staff take payment for it.
 
 If emergency hosting is available for your venue, the red screen also offers **Start the venue in the cloud**, even without a spare. The option is visible on the sign-in screen and to all staff. [Check what you need](servers.md#cloud-emergency) before opening it.
 
