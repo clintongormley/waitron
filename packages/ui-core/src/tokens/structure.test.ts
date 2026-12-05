@@ -344,7 +344,7 @@ test("deployment rules override the token layer's defaults even when data-theme 
 });
 
 test.each(["light", "dark"] as const)(
-  "a pill switched on by another choice is the text colour at 8 percent over the surface, and its words stay readable (%s)",
+  "a pill switched on by another choice is the text colour at 8 percent over the surface, and the text colour stays readable on it (%s)",
   (theme) => {
     const el = mount();
     el.setAttribute("data-theme", theme);

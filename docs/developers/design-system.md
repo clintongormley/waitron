@@ -1109,15 +1109,14 @@ on a tile that is not a pill, drops the pressed state too. Tiles expose their ow
 choice or several without changing the tile. `label-weight="medium"` draws the label in the medium
 weight until the tile is picked, then bold, and gives the label the room its bold name needs either
 way, so picking never moves it onto another line; the default is bold at every state. A picked
-tile's thicker border never makes it taller or shifts what it holds. Use `togglePill` instead when
-each button must carry the screen's field name, error id and focus, or show a check when on.
+tile's thicker border never makes it taller or shifts what it holds. A group where several
+choices can be on at once uses `togglePill`, not this tile.
 
 Use `togglePill` and `togglePillStyles` (`packages/ui/src/toggle-pill.ts`) for a group where
 several choices can be on at once, such as allergens, diets and the till's menu filter. Put the
 pills in a `role="group"` element with an accessible name and the `toggle-pills` class, so they
 wrap `--wt-space-2` apart. Each pill is a native `aria-pressed` button in the caller's own root,
-so the caller keeps its field name, error id, disabled state and focus. When none of that is
-needed and an on pill needs no check, use `wt-choice-tile`'s pill instead. A pill is `--wt-tap-min`
+so the caller keeps its field name, error id, disabled state and focus. A pill is `--wt-tap-min`
 tall and fully rounded, with a 1px `--wt-color-border` line on `--wt-color-surface`. An on pill
 takes the pick-one bar's chosen colours: filled with `--wt-color-text`, words in
 `--wt-color-surface`, bold, with a check before the optional icon and the name. A pill that
@@ -3655,8 +3654,8 @@ leave in the brand colour. The shared controls use these marks:
 - `wt-dish-facts` draws each pill in its `pills` slot with a `CanvasText` border at `--wt-field-line-width`, taking that width off its padding so the pill keeps its size;
 - `wt-lozenge` draws each badge with a `CanvasText` border at `--wt-field-line-width`, taking that width off its padding so the badge keeps its size; a plain badge draws none;
 - `wt-answer-row` draws its mark the same way; its line under is a border, which forced colours keep;
-- `wt-help-switch` fills its pressed icon in `Highlight` with `HighlightText`;
-- `wt-help-switch`, `togglePill` and the calendar's Select days ring a keyboard-focused button in `Highlight`;
+- `wt-help-switch` fills its pressed button in `Highlight` and draws its icon in `HighlightText`;
+- `wt-help-switch`, `togglePill` and the calendar's Select days ring a keyboard-focused button in `Highlight` (no test covers Select days' ring);
 - `wt-combobox` keeps the field's `Highlight` outline while a non-search list is open,
   and outlines the search box when focused; its boxed look keeps its border on every side and
   has no bottom line, and a highlighted, focused or invalid boxed field's border is drawn at

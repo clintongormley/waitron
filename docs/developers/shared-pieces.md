@@ -13,7 +13,7 @@ see [Primitives](design-system.md#primitives).
 - `wt-choice-row` offers a choice with a heading and explanation. See **Demo**, **Prepare your restaurant** and **Live**.
 - `wt-choice-tile` marks a selected option in a group of large buttons or pills. Its button sits in its own shadow root, with no field name or error link, and its pill draws no check. [Source](../../packages/ui/src/components/wt-choice-tile.ts)
 - `wt-segmented-control` offers a short, visible list of mutually exclusive choices. See **Anyone**, **Staff only** and **Nobody**.
-- `togglePill()` and `togglePillStyles` draw a wrapping group of pills where several can be on at once. Use them instead of `wt-choice-tile` when each button must sit in the screen's own root with its field name, error id and focus, or show a check when on. See the allergens and diets in a product's details. [Source](../../packages/ui/src/toggle-pill.ts)
+- `togglePill()` and `togglePillStyles` draw a wrapping group of pills where several can be on at once. Each button sits in the screen's own root with its field name, error id and focus, and an on pill shows a check. See the allergens and diets in a product's details. [Source](../../packages/ui/src/toggle-pill.ts)
 - `wt-row-actions` opens actions attached to a row or a trigger. See **Table 4** and **Team actions**.
 - `popupSurfaceStyles` supplies the border, background, corners and shadow for anchored panels. [Source](../../packages/ui/src/base-styles.ts)
 - `actionChoiceCheck()` and `actionChoiceStyles` mark the checked menu choice with a tick and keep the labels aligned. See the language and theme choosers. [Source](../../packages/ui/src/components/wt-row-actions.ts)
