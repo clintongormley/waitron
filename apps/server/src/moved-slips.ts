@@ -12,11 +12,11 @@ export type SlipsLater = object;
 
 /**
  * Whose sent work a write may move: the parties at `tables` (and the orders delivered to them),
- * widened by `targetGroupOf`'s merge members; `parties` and the orders delivered to `deliveredTo`;
+ * widened by the merge members of `groupsOf`; `parties` and the orders delivered to `deliveredTo`;
  * or `later`, an outer call that snapshots and tells the kitchen itself.
  */
 export type MovedSlipsReach =
-  | { tables: readonly string[]; targetGroupOf?: string }
+  | { tables: readonly string[]; groupsOf?: readonly string[] }
   | { parties: readonly string[]; deliveredTo?: readonly string[] }
   | { later: SlipsLater };
 
@@ -45,7 +45,9 @@ async function sentWorkIn(
   reach: Exclude<MovedSlipsReach, { later: SlipsLater }>,
 ): Promise<Map<string, SentWork>> {
   if ("parties" in reach) return readPartiesSentWork(tx, reach.parties, reach.deliveredTo);
-  const group =
-    reach.targetGroupOf === undefined ? [] : await mergeMembers(tx, reach.targetGroupOf);
-  return readSentWorkAt(tx, [...new Set([...reach.tables, ...group])]);
+  const tables = new Set(reach.tables);
+  for (const id of reach.groupsOf ?? []) {
+    for (const member of await mergeMembers(tx, id)) tables.add(member);
+  }
+  return readSentWorkAt(tx, [...tables]);
 }

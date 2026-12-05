@@ -20,6 +20,9 @@ import {
   roomRevisions,
   refuseStale,
   roomPrints,
+  readRoomPlans,
+  printRoomPlans,
+  type RoomPlans,
   moveChangedRooms,
   sentRevision,
   requiredRevision,
@@ -114,7 +117,7 @@ async function movingRooms<T extends object>(
   tx: Transaction,
   tableIds: readonly string[],
   check: { tableId: string; sent: number } | undefined,
-  write: () => Promise<T>,
+  write: (plans: RoomPlans) => Promise<T>,
 ): Promise<T | (T & { zoneRevisions: Record<string, number> })> {
   const rooms = await zonesOf(tx, tableIds);
   const revisions = await roomRevisions(tx, rooms);
@@ -122,10 +125,10 @@ async function movingRooms<T extends object>(
     const zoneId = await zoneOfTable(tx, check.tableId);
     refuseStale(zoneId, check.sent, revisions.get(zoneId)!);
   }
-  const before = await roomPrints(tx, rooms);
-  const result = await write();
+  const before = await readRoomPlans(tx, rooms);
+  const result = await write(before);
   const after = await roomPrints(tx, rooms);
-  const moved = await moveChangedRooms(tx, revisions, before, after);
+  const moved = await moveChangedRooms(tx, revisions, printRoomPlans(before), after);
   return moved.size === 0 ? result : { ...result, zoneRevisions: Object.fromEntries(moved) };
 }
 
@@ -459,7 +462,7 @@ export function mountTillTableRoutes(
           await checkZones(tx, session, [{ partyId }, { tableId }]);
           const heldBefore = await memberTables(tx, partyId);
           const check = sent === undefined ? undefined : { tableId, sent };
-          return movingRooms(tx, [...heldBefore, tableId], check, async () => {
+          return movingRooms(tx, [...heldBefore, tableId], check, async (plans) => {
             const actAndMerge = async (slipsLater?: SlipsLater) => {
               const acted = await act(tx, sendCfg, partyId, tableId, { ...command, slipsLater });
               await joinMergeMembers(tx, sendCfg, acted.partyId, tableId, personId, slipsLater);
@@ -472,6 +475,7 @@ export function mountTillTableRoutes(
                   side: merge.side,
                   seats: merge.seats,
                   free: false,
+                  plans,
                 });
               }
               return acted;
@@ -484,7 +488,7 @@ export function mountTillTableRoutes(
               acted = await withMovedSlips(
                 tx,
                 sendCfg,
-                { tables: [merge.moving, merge.target], targetGroupOf: merge.target },
+                { tables: [merge.moving, merge.target], groupsOf: [merge.moving, merge.target] },
                 actAndMerge,
               );
             }

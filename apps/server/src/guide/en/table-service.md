@@ -1216,7 +1216,13 @@ before you confirm. To change a zone's hours for the day, use **Calendar** in th
 
 ## Join and split tables {#join-tables}
 
-A saved joined table starts as its real tables together in a named group. To add a table, hold the table and let go, then choose **Join tables**. To separate tables, open the group, choose **Split tables…**, tick the tables to take out and confirm **Split**. Use **Join tables** to put a table back in the group.
+Drag a table or joined group over another table or group until it highlights, then let go and confirm.
+On a touch screen, hold the table for a moment before dragging it. To join from the menu, hold a
+single table and let go to open its actions, then choose **Join tables**.
+
+To take tables out of a group, open it and choose **Split tables…**. Tick the tables to take out
+and confirm **Split**. To return the whole group to its saved places, open it and choose
+**Back to saved place**.
 
 When you join tables to seat guests, **Join tables** leaves out any table that needs clearing or moving until you mark it cleared or moved.
 

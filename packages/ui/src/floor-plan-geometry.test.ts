@@ -11,6 +11,8 @@ import {
   firstFreeSpot,
   fitScale,
   gridExtent,
+  joinOverlapArea,
+  nearestClearStep,
   resizeCursor,
   outward,
   resizeFrom,
@@ -71,6 +73,46 @@ describe("floor plan geometry", () => {
     expect(box.height).toBeCloseTo(side, 4);
     expect(box.x + box.width / 2).toBeCloseTo(4, 9);
     expect(box.y + box.height / 2).toBeCloseTo(2, 9);
+  });
+
+  it.each([
+    [14, 16],
+    [15, 8],
+    [15.75, 2],
+    [16, 0],
+    [16.25, 0],
+  ] as const)("measures the overlap with a turned table at x %s", (x, area) => {
+    const target = table(10, 10, 8, 4, 90);
+    expect(joinOverlapArea(table(x, 8, 4, 8), target)).toBe(area);
+  });
+
+  it("measures the visible overlap of round tables, including a narrow lens", () => {
+    const round: PlanPlacement = { ...table(10, 10, 8, 8), shape: "round" };
+    expect(joinOverlapArea(round, { ...round, x: 17, y: 17 })).toBe(0);
+    expect(joinOverlapArea(round, { ...round, x: 18 })).toBe(0);
+    expect(joinOverlapArea(round, { ...round, x: 16, y: 17, width: 2, height: 2 })).toBe(0);
+    const sliver = joinOverlapArea(round, { ...round, x: 17, y: 13 });
+    expect(sliver).toBeGreaterThan(0);
+    expect(sliver).toBeLessThan(joinOverlapArea(round, { ...round, x: 17 }));
+  });
+
+  it("uses the angle of rectangular and oval tables", () => {
+    const rectangle = table(10, 10, 8, 2, 45);
+    expect(joinOverlapArea(rectangle, table(10, 13, 2, 2))).toBe(0);
+    expect(joinOverlapArea(rectangle, table(12, 9, 2, 2))).toBeGreaterThan(0);
+    const oval: PlanPlacement = { ...table(10, 10, 12, 4, 90), shape: "round" };
+    expect(joinOverlapArea(oval, table(18, 11, 2, 2))).toBe(0);
+    expect(joinOverlapArea(oval, table(16, 16, 2, 2))).toBeGreaterThan(0);
+    const diagonal = { ...oval, rotation: 45 };
+    expect(joinOverlapArea(diagonal, table(19, 15, 2, 2))).toBeGreaterThan(0);
+    expect(joinOverlapArea(diagonal, table(19, 7, 2, 2))).toBe(0);
+  });
+
+  it("settles just outside another table while keeping the whole group on the grid", () => {
+    const group = [table(1, 0, 4, 4), table(5, 0, 4, 4)];
+    const tables = [table(8, 0, 4, 4), table(10, 4, 4, 4)];
+    expect(nearestClearStep(group, tables, { dx: 0, dy: 0 })).toEqual({ dx: -1, dy: 0 });
+    expect(nearestClearStep(group, tables, { dx: -1, dy: 0 })).toEqual({ dx: -1, dy: 0 });
   });
 
   it("bounds nothing as null and several tables as their union", () => {

@@ -74,6 +74,7 @@ import { codeMessage } from "../i18n/codes.js";
 import {
   type DropAction,
   type SheetAction,
+  backGroupRefusal,
   dropAction,
   dropSeatingRefusal,
   detailsHeading,
@@ -1053,7 +1054,19 @@ export class TillFloorScreen extends LitElement {
         this.renaming = this.#renameOpening(table);
         return;
       case "back":
-        void this.#settle(this.#send(revision, (sent) => api.backToSavedToday(table.id, sent)));
+        void this.#settle(
+          this.#send(revision, (sent) => api.backToSavedToday(table.id, sent)),
+          {
+            offerRefusal: (cause) => {
+              const refused = (cause ?? {}) as Refused;
+              const member = this.tables.find(({ id }) => id === refused.tableId);
+              const words = backGroupRefusal(refused.code, table, member);
+              if (words === undefined) return false;
+              this.refusal = words;
+              return true;
+            },
+          },
+        );
         return;
       case "take-off":
         send((sent) => api.takeOffToday(table.id, sent));

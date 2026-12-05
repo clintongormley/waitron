@@ -246,3 +246,61 @@ it("names the four sides and is exported from the package", () => {
   expect(shared.NEW_TABLE_SIZE).toBe(8);
   expect(NEW_TABLE_SIZE).toBe(8);
 });
+
+describe("groupJoinStep", () => {
+  it("contacts a table using the moving member's current rotation", () => {
+    const moving = place(30, 20, 8, 4, 90);
+    const group = [moving, place(37, 20, 4, 4, 15)];
+    const target = place(10, 20);
+    expect(shared.groupJoinStep(target, moving, group, [], "right")).toEqual({
+      dx: -14,
+      dy: 2,
+    });
+  });
+
+  it("tries the next free side when another moving member would overlap the target group", () => {
+    const moving = place(50, 20);
+    const group = [moving, place(58, 20)];
+    const target = place(20, 20);
+    expect(shared.groupJoinStep(target, moving, group, [place(36, 20)], "right")).toEqual({
+      dx: -30,
+      dy: -8,
+    });
+  });
+
+  it("also clears a rotated neighbour that overlaps by less than a square", () => {
+    const moving = place(10, 10, 4, 4);
+    const group = [moving, place(10, 14, 4, 4)];
+    const target = place(40, 20, 4, 4);
+    const neighbour = place(48, 25, 4, 4, 45);
+    expect(shared.groupJoinStep(target, moving, group, [neighbour], "right")).toEqual({
+      dx: 30,
+      dy: 14,
+    });
+  });
+
+  it("tries the next side when the group would go off the grid", () => {
+    const moving = place(50, 20);
+    const group = [moving, place(58, 20)];
+    const target = place(990, 20);
+    expect(shared.groupJoinStep(target, moving, group, [], "right")).toEqual({
+      dx: 940,
+      dy: -8,
+    });
+  });
+
+  it("leaves the group in place when every side is covered", () => {
+    const moving = place(50, 20);
+    const group = [moving, place(58, 20)];
+    const target = place(20, 20);
+    expect(
+      shared.groupJoinStep(
+        target,
+        moving,
+        group,
+        [place(28, 20), place(20, 12), place(20, 28), place(12, 20)],
+        "right",
+      ),
+    ).toBeNull();
+  });
+});

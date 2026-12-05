@@ -290,7 +290,7 @@ describe("till-floor-screen: dragging on today's plan — joins and seating", ()
     });
     expect(el.shadowRoot!.querySelector("till-today-seats-dialog")).toBeNull();
     expect(drawnAt(el, "t1")).toBe(2);
-    expect(refusal(el)).toBe("That table needs clearing first. Mark it cleared, then try again");
+    expect(refusal(el)).toBe("That table needs clearing");
     expect(refreshes.count).toBe(1);
   });
 
@@ -677,7 +677,7 @@ describe("till-floor-screen: dragging on today's plan — joins and seating", ()
     await drop(el, { tableId: "t1", x: 17, y: 3, targetId: "t2" });
     await settle(el);
 
-    expect(refusal(el)).toBe("That table needs clearing first. Mark it cleared, then try again");
+    expect(refusal(el)).toBe("That table needs clearing");
     expect(el.shadowRoot!.querySelector("till-seat-dialog, till-today-seats-dialog")).toBeNull();
     expect(api.joinTables).not.toHaveBeenCalled();
   });
@@ -691,7 +691,7 @@ describe("till-floor-screen: dragging on today's plan — joins and seating", ()
     await drop(el, { tableId: "t1", x: 17, y: 3, targetId: "t2" });
     await settle(el);
 
-    expect(refusal(el)).toBe("Table 2 needs moving. Mark it moved first.");
+    expect(refusal(el)).toBe("Table 2 needs moving.");
     expect(el.shadowRoot!.querySelector("till-today-seats-dialog")).toBeNull();
     expect(api.joinTables).not.toHaveBeenCalled();
   });
@@ -711,6 +711,35 @@ describe("till-floor-screen: dragging on today's plan — joins and seating", ()
 });
 
 describe("till-floor-screen: joins and the room's revision", () => {
+  it("confirms a group drop using the contact table and the revision at the drop", async () => {
+    const api = stubApi();
+    const el = await mount(
+      [
+        planned("t1", 2, { joinId: "left", joinSeats: 4, zoneRevision: 7 }),
+        planned("t3", 4, { joinId: "left", joinSeats: 4, zoneRevision: 7 }),
+        planned("t2", 20, { zoneRevision: 7 }, "2", Q),
+      ],
+      api,
+    );
+    await drop(el, { tableId: "t1", x: 16, y: 3, targetId: "t2" });
+    await settle(el);
+    const dialog = el.shadowRoot!.querySelector("till-today-seats-dialog");
+    expect(dialog).not.toBeNull();
+    expect(api.joinTables).not.toHaveBeenCalled();
+    send(dialog!, "today-seats-confirm", { seats: 8 });
+    await settle(el);
+    expect(api.joinTables).toHaveBeenCalledExactlyOnceWith(
+      "Q",
+      "t3",
+      {
+        expectedPartyRevision: 7,
+        otherPartyId: null,
+        expectedEdits: [{ billId: "bill-Q", editorVersion: 7, draftId: null, draftRevision: null }],
+      },
+      { moving: "t3", target: "t2", side: "left", seats: 8, zoneRevision: 7 },
+    );
+  });
+
   it("a join sends the revision read at the drop, through the bill reads and the seats window", async () => {
     const api = stubApi();
     const held = holdFirstDraftRead(api);

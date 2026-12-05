@@ -31,8 +31,10 @@ import { mountTillApi } from "./till-api.js";
 import { withMovedSlips } from "./moved-slips.js";
 import { partyRevision } from "./parties.js";
 import {
+  counterOrder,
   inTx,
   order,
+  pay,
   seat as seatParty,
   setupPartyVenue,
   tableRow,
@@ -237,6 +239,46 @@ describe("a join that merges", () => {
     expect((await mergeOf(v, a!))?.joinId).toBe((await mergeOf(v, b!))?.joinId);
     expect(await place(a!)).toEqual({ x: 12, y: 0, rotation: 0 });
   });
+
+  it.each(["free", "party"] as const)(
+    "%s join tells the kitchen about a delivery to a non-contact table",
+    async (kind) => {
+      const { a, b, c, d } = await tables(
+        ...["a", "b", "c", "d"].map((key, index) => ({ key, x: index * 20 })),
+      );
+      await freeMerge(b!, a!);
+      await freeMerge(d!, c!);
+      const name = `Window group ${floorLabelSuffix()}`;
+      await ok(post(`/api/tables/${c}/today/name`, { name }));
+      const bill = await counterOrder(v, "Paella");
+      await inTx(v, (tx) =>
+        tx.update(workingOrders).set({ deliveryTableId: a! }).where(eq(workingOrders.id, bill)),
+      );
+      await pay(v, bill, "20.00");
+
+      if (kind === "free") {
+        await ok(post(`/api/tables/${b}/today/merge`, { targetId: c, side: "left", seats: 16 }));
+      } else {
+        const partyId = await seat(c!);
+        await ok(
+          join(partyId, {
+            tableId: b,
+            expectedPartyRevision: await revision(partyId),
+            otherPartyId: null,
+            merge: { moving: b, target: c, side: "left", seats: 16 },
+          }),
+        );
+      }
+
+      const notices = await inTx(v, (tx) =>
+        tx
+          .select({ movedTo: kitchenNotices.movedTo })
+          .from(kitchenNotices)
+          .where(and(eq(kitchenNotices.workingOrderId, bill), eq(kitchenNotices.kind, "moved"))),
+      );
+      expect(notices).toEqual([{ movedTo: name }]);
+    },
+  );
 
   it("a party joined to a table of a free merge holds every table of it", async () => {
     const { a, b, c } = await tables({ key: "a", x: 0 }, { key: "b", x: 20 }, { key: "c", x: 40 });
@@ -738,6 +780,43 @@ describe("a party change that changes a room answers its revision", () => {
     });
     expect((await zoneRevisionOf(v, zoneId))!).toBe(read + 1);
     expect(await holders(a, b, c)).toEqual([p, p, null]);
+  });
+
+  it("joins two parties at groups through the touching members and keeps both bills", async () => {
+    const { a, b, c, d } = await tables(
+      { key: "a", x: 0 },
+      { key: "b", x: 20 },
+      { key: "c", x: 40 },
+      { key: "d", x: 60 },
+    );
+    await freeMerge(b!, a!);
+    await freeMerge(d!, c!);
+    const moving = await seat(a!);
+    const target = await seat(c!);
+    const billIds = [await onlyBill(moving), await onlyBill(target)];
+    const { zoneId } = (await tableRow(v, a!))!;
+    const read = (await zoneRevisionOf(v, zoneId))!;
+    const body = {
+      tableId: b,
+      expectedPartyRevision: await revision(target),
+      otherPartyId: moving,
+      expectedOtherPartyRevision: await revision(moving),
+      merge: { moving: b, target: c, side: "left", seats: 16 },
+    };
+    const before = await everything();
+    expect(await refusal(join(target, { ...body, zoneRevision: read - 1 }))).toMatchObject({
+      status: 409,
+      body: { error: { code: "floor_today.out_of_date" } },
+    });
+    expect(await everything()).toEqual(before);
+
+    const result = (await ok(join(target, { ...body, zoneRevision: read }))) as {
+      partyId: string;
+      billIds: string[];
+    };
+    expect(result.partyId).toBe(target);
+    expect(result.billIds.sort()).toEqual(billIds.sort());
+    expect(await holders(a!, b!, c!, d!)).toEqual([target, target, target, target]);
   });
 
   it("a join with a merge refuses a table needing clearing without changing the floor", async () => {

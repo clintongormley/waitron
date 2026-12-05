@@ -352,7 +352,7 @@ describe("today's changes", () => {
     expect(await todayRow(v, table.b!)).toMatchObject({ x: 20, y: 0 });
   });
 
-  it("Back leaves its partners merged even when one stands in its saved place", async () => {
+  it("Back restores every table to its saved place and ends the join", async () => {
     const { zoneId, table } = await plannedZone(
       v,
       [
@@ -367,26 +367,30 @@ describe("today's changes", () => {
     await setToday(table.c!, { x: 18 });
     await merge(zoneId, [
       { tableId: table.a!, beforeX: 0, beforeY: 0 },
-      { tableId: table.b!, beforeX: 40, beforeY: 0 },
-      { tableId: table.c!, beforeX: 60, beforeY: 0 },
+      { tableId: table.b!, beforeX: 30, beforeY: 0 },
+      { tableId: table.c!, beforeX: 50, beforeY: 0 },
     ]);
     const before = await everything();
 
     await back(table.a!);
 
     const after = await everything();
+    const saved = new Map([
+      [table.a!, 0],
+      [table.b!, 40],
+      [table.c!, 60],
+    ]);
     expect(after.today).toEqual(
-      before.today.map((row) => (row.tableId === table.a ? { ...row, x: 0 } : row)),
+      before.today.map((row) =>
+        saved.has(row.tableId) ? { ...row, x: saved.get(row.tableId) } : row,
+      ),
     );
-    expect(after.joins).toEqual(before.joins);
-    expect(after.joinTables).toEqual(before.joinTables.filter((row) => row.tableId !== table.a));
-    expect(await mergeOf(v, table.a!)).toBeNull();
-    expect((await mergeOf(v, table.b!))!.members.map((row) => row.tableId)).toEqual(
-      [table.b!, table.c!].sort(),
-    );
+    const joinId = before.joinTables.find((row) => row.tableId === table.a)!.mergeId;
+    expect(after.joins).toEqual(before.joins.filter((row) => row.id !== joinId));
+    expect(after.joinTables).toEqual(before.joinTables.filter((row) => row.mergeId !== joinId));
   });
 
-  it("Back restores both partners even when their places overlap", async () => {
+  it("Back restores both partners to their saved places when the pre-join places overlap", async () => {
     const { zoneId, table } = await plannedZone(
       v,
       [
@@ -411,7 +415,7 @@ describe("today's changes", () => {
         row.tableId === table.a
           ? { ...row, x: 0 }
           : row.tableId === table.b
-            ? { ...row, x: 2 }
+            ? { ...row, x: 40 }
             : row,
       ),
     );
@@ -421,6 +425,47 @@ describe("today's changes", () => {
     expect(await mergeOf(v, table.a!)).toBeNull();
     expect(await mergeOf(v, table.b!)).toBeNull();
   });
+
+  it.each([
+    ["guests", "tab.already_open"],
+    ["food", "table.delivery_pending"],
+  ] as const)(
+    "refuses to return a joined table with %s to the spare tray",
+    async (blockedBy, code) => {
+      const { zoneId, table } = await plannedZone(
+        v,
+        [
+          { key: "a", place: { x: 0, y: 0 } },
+          { key: "s", place: null },
+        ],
+        NOW,
+      );
+      await inTx(v, (tx) => placeSpareToday(tx, table.s!, { x: 8, y: 0 }));
+      await merge(zoneId, [
+        { tableId: table.a!, beforeX: 0, beforeY: 0 },
+        { tableId: table.s!, beforeX: 20, beforeY: 0 },
+      ]);
+      if (blockedBy === "guests") {
+        await seat(v, table.s!);
+      } else {
+        const bill = await counterOrder(v, "Paella");
+        await inTx(v, (tx) =>
+          tx
+            .update(workingOrders)
+            .set({ deliveryTableId: table.s! })
+            .where(eq(workingOrders.id, bill)),
+        );
+        await pay(v, bill, "20.00");
+      }
+      const before = await everything();
+
+      await expect(back(table.a!)).rejects.toMatchObject({
+        code,
+        params: { tableId: table.s },
+      });
+      expect(await everything()).toEqual(before);
+    },
+  );
 
   it("sends a table the last reset copied as a spare back to the spares", async () => {
     const { table } = await plannedZone(v, [{ key: "spare", place: null }], NOW);

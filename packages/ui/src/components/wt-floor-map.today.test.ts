@@ -249,7 +249,10 @@ it("draws a compact stool's copy and link using its visible target", async () =>
   expect(a.width).toBe(44);
   expect(part(el, "cue")).toBeNull();
   hold(el, a.left + 22, a.top + 22);
-  move(el, c.left + 22, c.top + 22);
+  // The enlarged tap targets are pushed away from the screen edges. Drag by the
+  // stools’ 72-square separation in the 78-square fitted crop.
+  const x = a.left + 22 + (72 * el.clientWidth) / 78;
+  move(el, x, a.top + 22);
   await el.updateComplete;
   expect((await boxIn(el, part(el, "ghost")!)).width).toBe(44);
   for (const name of ["links", "drag-link"]) {
@@ -260,7 +263,8 @@ it("draws a compact stool's copy and link using its visible target", async () =>
   expect(Number(part(el, "drag-link")!.querySelector("line")!.getAttribute("x2"))).toBeCloseTo(
     c.left + 22,
   );
-  up(el, c.left + 22, c.top + 22);
+  up(el, x, a.top + 22);
+  expect(drops).toEqual([{ tableId: "b0", x: 89, y: 59, targetId: "b2" }]);
 });
 
 it("marks the table under a dragged table as the drop target, and clears it on release", async () => {
@@ -281,17 +285,24 @@ it("marks the table under a dragged table as the drop target, and clears it on r
   expect(drops).toEqual([{ tableId: "t1", x: 6, y: 5, targetId: "t2" }]);
 });
 
-it("draws a dragged table over the table it is dragged onto", async () => {
+it("keeps the moving outline above the highlighted target and the target clear", async () => {
   const el = await zoomedDragMap([t1, t2]);
   hold(el, 300, 150);
   move(el, 150, 150);
   await el.updateComplete;
+  const moving = button(el, "t1");
+  const shape = moving.querySelector("[part='shape']")!;
+  expect(Number(getComputedStyle(moving).zIndex)).toBeGreaterThan(
+    Number(getComputedStyle(button(el, "t2")).zIndex),
+  );
+  expect(getComputedStyle(shape).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+  expect(getComputedStyle(shape).outlineStyle).not.toBe("none");
   const { clientX, clientY } = at(el, 150, 150);
   const top = el.shadowRoot!.elementFromPoint(clientX, clientY)!.closest("[part='table']");
-  expect(top).toBe(button(el, "t1"));
+  expect(top).toBe(button(el, "t2"));
 });
 
-it("lets the table it is dragged onto show through it, and is drawn whole again on release", async () => {
+it("fades the moving table while the target is highlighted, then restores it on release", async () => {
   const el = await zoomedDragMap([t1, t2]);
   hold(el, 300, 150);
   expect(getComputedStyle(button(el, "t1")).opacity).toBe("1");
@@ -315,24 +326,64 @@ it("a cancelled drag clears the drop target", async () => {
   expect(targets(el)).toEqual([]);
 });
 
-it("a drag that stays in one square still marks a target it comes over", async () => {
-  // t2 4 × 4 at x 10, below t1, 37.5 px a square: from 6 px above t1's bottom edge, 10 px up passes the
-  // 8 px slop and 11 px down is over t2, both in the press's own square.
+it("marks and sends the overlapped table while the finger stays inside the dragged table", async () => {
   const below = t("t2", "T2", { x: 10, y: 9, width: 4, height: 4 });
   const el = await zoomedDragMap([t1, below]);
   const t1Box = await boxIn(el, button(el, "t1"));
-  const bottom = t1Box.top + t1Box.height;
-  hold(el, t1Box.left + 10, bottom - 6);
-  move(el, t1Box.left + 10, bottom - 16);
-  await el.updateComplete;
-  expect(button(el, "t1").hasAttribute("data-held")).toBe(true);
-  expect(targets(el)).toEqual([]);
-  move(el, t1Box.left + 10, bottom + 5);
+  expect(button(el, "t1").querySelector('[part="name"]')?.textContent).toBe("T1");
+  const x = t1Box.left + 10;
+  const y = t1Box.top + 10;
+  hold(el, x, y);
+  move(el, x, y + 75);
   await el.updateComplete;
   expect(targets(el)).toEqual(["t2"]);
-  expect((await boxIn(el, button(el, "t1"))).top).toBe(t1Box.top);
-  up(el, t1Box.left + 10, bottom + 5);
-  expect(drops).toEqual([{ tableId: "t1", x: 10, y: 5, targetId: "t2" }]);
+  expect(button(el, "t1").querySelector('[part="name"]')).toBeNull();
+  expect(button(el, "t2").querySelector('[part="name"]')?.textContent).toBe("T2");
+  expect((await boxIn(el, button(el, "t1"))).top).toBe(t1Box.top + 75);
+  up(el, x, y + 75);
+  expect(drops).toEqual([{ tableId: "t1", x: 10, y: 7, targetId: "t2" }]);
+});
+
+it.each([
+  { dropY: 6, marked: [], targetId: null, contact: "only touches" },
+  { dropY: 7, marked: ["t3"], targetId: "t3", contact: "overlaps by one square" },
+])(
+  "picks a join target by drawn area when the table $contact",
+  async ({ dropY, marked, targetId }) => {
+    const narrow = t("t2", "T2", { x: 10, y: 10, width: 2, height: 8 });
+    const wide = t("t3", "T3", { x: 12, y: 10, width: 6, height: 8 });
+    const el = await zoomedDragMap([t1, narrow, wide]);
+    const box = await boxIn(el, button(el, "t1"));
+    const x = box.left + box.width / 2;
+    const y = box.top + box.height - 10;
+    const endY = y + ((dropY - t1.placement.y) * box.height) / t1.placement.height;
+    hold(el, x, y);
+    move(el, x, endY);
+    await el.updateComplete;
+    expect(targets(el)).toEqual(marked);
+    up(el, x, endY);
+    expect(drops).toEqual([{ tableId: "t1", x: 10, y: dropY, targetId }]);
+  },
+);
+
+it.each([
+  { offset: 7, marked: [], targetId: null },
+  { offset: 5, marked: ["t2"], targetId: "t2" },
+])("highlights and drops round tables at a diagonal offset of $offset", async (example) => {
+  const { offset, marked, targetId } = example;
+  const round = t("t1", "T1", { x: 10, y: 5, width: 8, height: 8, shape: "round" });
+  const target = t("t2", "T2", { ...round.placement, x: 20 });
+  const el = await map([round, target]);
+  const box = await boxIn(el, button(el, "t1"));
+  const square = box.width / round.placement.width;
+  const x = box.left + box.width / 2;
+  const y = box.top + box.height / 2;
+  hold(el, x, y);
+  move(el, x + (10 + offset) * square, y + offset * square);
+  await el.updateComplete;
+  expect(targets(el)).toEqual(marked);
+  up(el, x + (10 + offset) * square, y + offset * square);
+  expect(drops).toEqual([{ tableId: "t1", x: 20 + offset, y: 5 + offset, targetId }]);
 });
 
 it("a fixed table stays put while its copy follows the finger", async () => {
@@ -382,7 +433,9 @@ it("without canDrag a held table moves nothing and drops nothing", async () => {
   const el = await zoomedDragMap([t1, t2]);
   expect(el.canDrag).toBe(true);
   el.canDrag = false;
-  hold(el, 300, 150);
+  down(el, 300, 150);
+  expect(button(el, "t1").hasAttribute("data-held")).toBe(false);
+  vi.advanceTimersByTime(500);
   move(el, 150, 150);
   expect((await boxIn(el, button(el, "t1"))).left).toBe(225);
   expect(targets(el)).toEqual([]);
@@ -473,6 +526,9 @@ it("a fixed table's copy over another table draws a line to it", async () => {
   await el.updateComplete;
   expect(targets(el)).toEqual(["t2"]);
   move(el, 100, 280);
+  await el.updateComplete;
+  expect(targets(el)).toEqual(["t2"]);
+  move(el, 100, 299);
   await el.updateComplete;
   expect(part(el, "drag-link")).toBeNull();
   expect(targets(el)).toEqual([]);

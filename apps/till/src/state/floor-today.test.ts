@@ -233,18 +233,44 @@ describe("dropAction", () => {
     });
   });
 
-  it("a merge dropped on a table does nothing but say so", () => {
-    const m1 = table("m1", "1", { today: today({ joinId: "j" }) });
-    const m2 = table("m2", "2", { today: today({ joinId: "j", placement: place(4, 0) }) });
-    const loose = table("l", "3", { today: today({ placement: place(20, 0) }) });
-    expect(dropAction([m1, m2, loose], { tableId: "m1", x: 16, y: 0, targetId: "l" })).toEqual({
-      kind: "say",
-      message: "Drag the other table onto it",
+  it("uses the nearest moving member to join and preview both moving tables", () => {
+    const m1 = table("m1", "1", {
+      today: today({ joinId: "j", joinName: "Long table", placement: place(0, 10) }),
     });
-    setLocale("es");
-    expect(dropAction([m1, m2, loose], { tableId: "m1", x: 16, y: 0, targetId: "l" })).toEqual({
-      kind: "say",
-      message: "Arrastra la otra mesa encima",
+    const m2 = table("m2", "2", {
+      today: today({
+        joinId: "j",
+        joinName: "Long table",
+        placement: place(4, 10, { rotation: 90 }),
+      }),
+    });
+    const loose = table("l", "3", { today: today({ placement: place(20, 10) }) });
+    const tables = [m1, m2, loose];
+    const action = dropAction(tables, { tableId: "m1", x: 14, y: 10, targetId: "l" });
+    expect(action).toEqual({
+      kind: "merge",
+      tableId: "m2",
+      targetId: "l",
+      side: "left",
+      heading: "Long table",
+    });
+    expect([...pendingPlaces(tables, action)]).toEqual([
+      ["m1", place(12, 10)],
+      ["m2", place(16, 10, { rotation: 90 })],
+    ]);
+  });
+
+  it("adds every member to a seat join when a member is fixed", () => {
+    const m1 = table("m1", "1", { today: today({ joinId: "j" }) });
+    const m2 = table("m2", "2", {
+      today: today({ joinId: "j", placement: place(4, 0), fixed: true }),
+    });
+    const loose = table("l", "3", { today: today({ placement: place(20, 0) }) });
+    expect(dropAction([m1, m2, loose], { tableId: "m1", x: 14, y: 0, targetId: "l" })).toEqual({
+      kind: "seat",
+      tableId: "m1",
+      withTableIds: ["m2", "l"],
+      heading: "1+2+3",
     });
   });
 
@@ -376,8 +402,8 @@ describe("drop seating", () => {
   const clearing = table("b", "2", { condition: "needs_clearing" });
   const moving = table("b", "2", { today: today({ needsMoving: true }) });
   const fixed = table("a", "1", { today: today({ fixed: true }) });
-  const clearFirst = "That table needs clearing first. Mark it cleared, then try again";
-  const moveFirst = "Table 2 needs moving. Mark it moved first.";
+  const clearFirst = "That table needs clearing";
+  const moveFirst = "Table 2 needs moving.";
 
   it.each([
     { blocked: clearing, reason: clearFirst, needs: "clearing" },
@@ -423,6 +449,30 @@ describe("pendingPlaces", () => {
         ["m2", place(18, 12)],
       ]),
     );
+  });
+
+  it("previews a group on a clear side away from other tables in the room", () => {
+    const a = table("a", "1", { today: today({ joinId: "both", placement: place(10, 10) }) });
+    const b = table("b", "2", { today: today({ joinId: "both", placement: place(10, 14) }) });
+    const c = table("c", "3", { today: today({ placement: place(40, 20) }) });
+    const d = table("d", "4", { today: today({ placement: place(44, 24) }) });
+    const tables = [a, b, c, d];
+    const action = dropAction(tables, { tableId: "a", x: 43, y: 20, targetId: "c" });
+    expect([...pendingPlaces(tables, action)]).toEqual([
+      ["a", place(40, 24)],
+      ["b", place(40, 28)],
+    ]);
+  });
+
+  it("previews the rounded contact with a turned target", () => {
+    const a = table("a", "1", { today: today({ joinId: "both", placement: place(0, 0) }) });
+    const b = table("b", "2", { today: today({ joinId: "both", placement: place(0, 4) }) });
+    const c = table("c", "3", { today: today({ placement: place(20, 20, { rotation: 45 }) }) });
+    const drop = dropAction([a, b, c], { tableId: "a", x: 23, y: 23, targetId: "c" });
+    expect([...pendingPlaces([a, b, c], drop)]).toEqual([
+      ["a", place(23, 23)],
+      ["b", place(23, 27)],
+    ]);
   });
 
   it("holds a moved merge inside the grid, as the server does", () => {

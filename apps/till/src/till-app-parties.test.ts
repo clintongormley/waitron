@@ -461,7 +461,7 @@ describe("till-app: seating a party", () => {
     emit(screen, "open-table", { tableId: "t9", seated: false, guestCount: null });
     await flush(el);
 
-    expect(banner(el)!.textContent).toContain("Table 9 needs moving. Mark it moved first.");
+    expect(banner(el)!.textContent).toBe("Table 9 needs moving.");
     expect(tableOrder(el)).toBeNull();
   });
 
@@ -514,7 +514,7 @@ describe("till-app: seating a party", () => {
     emit(order, "move-guests", { toTableId: "t9" });
     await flush(el);
 
-    expect(banner(el)!.textContent).toContain("Ventana needs moving. Mark it moved first.");
+    expect(banner(el)!.textContent).toBe("Ventana needs moving.");
   });
 
   it("says the code's words when the table a needs-moving refusal names is not on the floor read", async () => {

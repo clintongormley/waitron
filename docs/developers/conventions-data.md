@@ -2386,6 +2386,16 @@ tests are under “Today's station destination and zone extension” at
 `e16bc0c3b2cce034a9db5b0f472fb8fe91f80cbd`. The FK2 fixture converter and the November 25
 Till client split inventory retain the shapes used at those checkpoints.
 
+## Joined tables on today's floor
+
+When one group joins another, its tables keep their first pre-join places for Split. The target
+keeps its group, name and positions. When the target is a single table, the moving group keeps
+its name. The contact table allows rounding to the grid. Every other table in the room must
+stay clear of the moving group. Back restores every member from the last reset and rebuilds any
+complete saved group.
+Party and bill links stay in place. The join routes snapshot sent work at tables in both groups
+before writing. [A1771 plan](../superpowers/plans/2026-12-05-f-a1771-floor-group-drag.md)
+
 **Transactions**
 
 ## Multi-table writes share ONE transaction, and `withTransaction` IS that transaction

@@ -114,11 +114,13 @@ export const floorMapStyles = css`
     }
   }
 
-  /* Above every table that is neither held nor focused, and above that table's allergy mark
-     (z-index 2), as a focused table is, so a moving table is not hidden under the one it is dragged
-     onto and a held table's ring is not cut by such a table or its mark. */
+  /* The held outline clears the allergy marks. The highlighted target keeps its caption legible. */
   [part="table"][data-held] {
     z-index: 3;
+  }
+
+  [part="table"][data-drop-target] {
+    z-index: 4;
   }
 
   [part="ghost"],
@@ -141,6 +143,21 @@ export const floorMapStyles = css`
   [part="ghost"],
   [part="table"][data-moving] {
     opacity: 0.5;
+  }
+
+  /* The moving outline stays visible over the target without covering its name or hit area. */
+  .plan:has(> [data-drop-target]) > :is([data-moving], [part="ghost"]) {
+    z-index: 5;
+
+    [part="shape"] {
+      background: transparent;
+      outline: var(--map-selection, var(--wt-selected-ring));
+      pointer-events: none;
+    }
+
+    :is([part="allergy"], .ring, .pulse) {
+      visibility: hidden;
+    }
   }
 
   [part="ghost"] [part="shape"] {

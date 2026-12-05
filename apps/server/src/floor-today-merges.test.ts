@@ -136,7 +136,44 @@ describe("today's merges", () => {
     expect(await place(table.c!)).toEqual({ x: 0, y: 8, rotation: 0 });
   });
 
-  it("refuses a fixed table either way, a merged moving table, two zones and one table twice", async () => {
+  it("keeps the moving join and first pre-join places when it joins a lone table", async () => {
+    const { table } = await threeTables();
+    const { a, b, c } = table;
+    await merge(b!, a!, "right", 8);
+    const before = (await mergeOf(v, a!))!;
+    await merge(b!, c!, "left", 12);
+    expect(await place(c!)).toEqual({ x: 40, y: 0, rotation: 30 });
+    expect(await mergeOf(v, c!)).toMatchObject({
+      joinId: before.joinId,
+      seats: 12,
+      members: byId([
+        ...before.members,
+        { tableId: c!, beforeX: 40, beforeY: 0, beforeRotation: 30 },
+      ]),
+    });
+  });
+
+  it("uses a clear side when the drop side would put a group member on another table", async () => {
+    const {
+      table: { a, b, c, d },
+    } = await plannedZone(
+      v,
+      [
+        { key: "a", place: { x: 10, y: 10, width: 4, height: 4 } },
+        { key: "b", place: { x: 30, y: 10, width: 4, height: 4 } },
+        { key: "c", place: { x: 40, y: 20, width: 4, height: 4 } },
+        { key: "d", place: { x: 44, y: 24, width: 4, height: 4 } },
+      ],
+      NOW,
+    );
+    await merge(b!, a!, "bottom", 8);
+    await merge(a!, c!, "right", 12);
+    expect(await place(a!)).toEqual({ x: 40, y: 24, rotation: 0 });
+    expect(await place(b!)).toEqual({ x: 40, y: 28, rotation: 0 });
+    expect(await place(d!)).toEqual({ x: 44, y: 24, rotation: 0 });
+  });
+
+  it("refuses a fixed table either way, two zones and one table twice", async () => {
     const { table } = await plannedZone(
       v,
       [
@@ -156,11 +193,6 @@ describe("today's merges", () => {
     await expect(merge(table.a!, table.f!, "right", 8)).rejects.toMatchObject({
       code: "table.fixed",
       params: { tableId: table.f },
-    });
-    await merge(table.b!, table.a!, "right", 8);
-    await expect(merge(table.b!, table.c!, "right", 8)).rejects.toMatchObject({
-      code: "table.merged",
-      params: { tableId: table.b },
     });
     await expect(merge(other.table.o!, table.c!, "right", 8)).rejects.toMatchObject({
       code: "service_zone.join_mismatch",

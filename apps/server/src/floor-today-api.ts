@@ -31,7 +31,9 @@ import {
   moveRoom,
   refuseStale,
   requiredRevision,
+  readRoomPlans,
   roomPrints,
+  type RoomPlans,
   roomRevision,
 } from "./floor-revision.js";
 import { zoneOfTable } from "./floor-today-table.js";
@@ -62,7 +64,7 @@ function seatsOf(body: Record<string, unknown>): number {
 
 /** A write and the other tables its zone check covers. */
 interface TableWrite {
-  write: (tx: Transaction, tableId: string) => Promise<void>;
+  write: (tx: Transaction, tableId: string, plans: RoomPlans) => Promise<void>;
   others?: readonly string[];
 }
 
@@ -137,12 +139,13 @@ export function mountFloorTodayApi(app: Hono, deps: TillApiDeps, log: Logger, ru
     tx: Transaction,
     zoneId: string,
     sent: number,
-    write: () => Promise<void>,
+    write: (plans: RoomPlans) => Promise<void>,
   ): Promise<{ zoneId: string; revision: number }> => {
     const from = await roomRevision(tx, zoneId);
     refuseStale(zoneId, sent, from);
-    const before = (await roomPrints(tx, [zoneId])).get(zoneId);
-    await write();
+    const plans = await readRoomPlans(tx, [zoneId]);
+    const before = JSON.stringify(plans.get(zoneId));
+    await write(plans);
     const after = (await roomPrints(tx, [zoneId])).get(zoneId);
     return { zoneId, revision: after === before ? from : await moveRoom(tx, zoneId, from) };
   };
@@ -167,7 +170,7 @@ export function mountFloorTodayApi(app: Hono, deps: TillApiDeps, log: Logger, ru
           ]);
           await ensureToday(tx, removals, deps.clock.now().instant);
           const zoneId = await zoneOfTable(tx, tableId);
-          return changeRoom(tx, zoneId, sent, () => write(tx, tableId));
+          return changeRoom(tx, zoneId, sent, (plans) => write(tx, tableId, plans));
         });
         return c.json(answer);
       }),
@@ -205,12 +208,12 @@ export function mountFloorTodayApi(app: Hono, deps: TillApiDeps, log: Logger, ru
   tableRoute("merge", (body, tableId) => {
     const { targetId, side, seats } = mergeBody(body, tableId);
     return {
-      write: (tx, movingId) =>
+      write: (tx, movingId, plans) =>
         withMovedSlips(
           tx,
           deps.cfg,
-          { tables: [movingId, targetId], targetGroupOf: targetId },
-          () => writeMerge(tx, { movingId, targetId, side, seats, free: true }),
+          { tables: [movingId, targetId], groupsOf: [movingId, targetId] },
+          () => writeMerge(tx, { movingId, targetId, side, seats, free: true, plans }),
         ),
       others: [targetId],
     };

@@ -585,16 +585,23 @@ describe("back to its saved place on a group renamed for today, as the kitchen s
     expect(slips[0]!.join(" ")).toContain(fromTo(name, `${own}, ${nine}`));
   });
 
-  it("Bar back to its saved place leaves a named group behind and prints no MOVED slip: the party keeps every table and the name", async () => {
-    const { table, guests } = await seatedGroup();
+  it("Bar back to its saved place restores Long table and tells the kitchen that today's group name is gone", async () => {
+    const { table } = await LONG_TABLE();
+    const savedName = (await floorRow(v, table.c3!)).today!.joinName!;
+    const guests = await seat(v, table.c3!, 12);
+    await pushOnto(guests.partyId, table.bar!, table.c3!, 14);
     const name = suffixed("García birthday");
     await rename(table.c3!, name);
     await orderForParty(v, guests.partyId, ["Burger"], guests.tabId);
 
     const printed = await jobsFrom(() => backToSavedPlace(table.bar!));
 
-    expect((await floorRow(v, table.c3!)).today?.joinName).toBe(name);
-    expect(printed.filter(isMovedSlip)).toEqual([]);
+    expect((await floorRow(v, table.c3!)).today?.joinName).toBe(savedName);
+    const slips = printed.filter(isMovedSlip);
+    expect(slips).toHaveLength(1);
+    expect(slips[0]!.join(" ")).toContain(
+      fromTo(name, `${savedName}, ${await labelOf(table.bar!)}`),
+    );
   });
 
   it("an unnamed group of two ended the same way prints no MOVED slip", async () => {

@@ -4,6 +4,7 @@ export function preventTouchContextMenu(event: PointerEvent): void {
 }
 
 export const LONG_PRESS_MS = 500;
+const TOUCH_DRAG_MS = 250;
 export const DOUBLE_TAP_MS = 300;
 export const SLOP_PX = 8;
 export const DOUBLE_TAP_PX = 24;
@@ -41,7 +42,9 @@ export interface GestureHandlers {
   tap?(at: GesturePoint): void;
   /** The second of two taps within DOUBLE_TAP_MS and DOUBLE_TAP_PX; sent instead of a second tap. */
   doubleTap?(at: GesturePoint): void;
-  /** The press has stayed within SLOP_PX for LONG_PRESS_MS. */
+  /** Opts a press into immediate mouse drag or early touch lift and drag. */
+  canDrag?(at: GesturePoint): boolean;
+  /** A stationary hold or the initial lift of a draggable press. */
   holdStart?(at: GesturePoint): void;
   /** A hold released without moving SLOP_PX. */
   longPress?(at: GesturePoint): void;
@@ -82,6 +85,7 @@ export class Gestures {
   readonly #extras = new Set<number>();
   #pressId!: number;
   #pressStartedAt!: number;
+  #canDrag = false;
   #target!: EventTarget | null;
   #pointerType!: string;
   #start!: Spot;
@@ -133,6 +137,9 @@ export class Gestures {
       this.#start = { ...spot };
       for (const type of WINDOW_EVENTS) window.addEventListener(type, this.#onWindow);
       this.#cancelHold = startHoldTimer(this.#onHold);
+      const point = this.#point(spot);
+      this.#canDrag = this.#handlers.canDrag?.(point) === true;
+      if (this.#earlyLift()) this.#handlers.holdStart?.(point);
       return;
     }
     if (this.#state === "pinching" || this.#state === "spent") {
@@ -140,8 +147,7 @@ export class Gestures {
       return;
     }
     this.#holdIfOverdue(e.timeStamp);
-    if (this.#state === "held" || this.#state === "dragging" || this.#state === "panning")
-      this.#handlers.cancel?.();
+    if (this.#state !== "pressed" || this.#earlyLift()) this.#handlers.cancel?.();
     this.#clearHold();
     this.#closeTapWindow();
     this.#pointers.set(e.pointerId, spot);
@@ -167,12 +173,16 @@ export class Gestures {
     if (e.type !== "pointercancel") this.#holdIfOverdue(event.timeStamp);
     spot.x = event.clientX;
     spot.y = event.clientY;
-    if (e.type === "pointermove") this.#onMove(spot);
+    if (e.type === "pointermove") this.#onMove(spot, event.timeStamp);
     else if (e.type === "pointerup") this.#onUp(event.pointerId, spot);
     else this.#onCancel(event.pointerId);
   };
 
-  #onMove(spot: Spot): void {
+  #earlyLift(): boolean {
+    return this.#canDrag && this.#pointerType === "touch";
+  }
+
+  #onMove(spot: Spot, timeStamp: number): void {
     const dx = spot.x - this.#start.x;
     const dy = spot.y - this.#start.y;
     const moved = reachedDragThreshold(dx, dy);
@@ -181,6 +191,16 @@ export class Gestures {
         if (!moved) return;
         this.#clearHold();
         this.#closeTapWindow();
+        if (
+          this.#canDrag &&
+          (this.#pointerType !== "touch" || timeStamp - this.#pressStartedAt >= TOUCH_DRAG_MS)
+        ) {
+          if (!this.#earlyLift()) this.#handlers.holdStart?.(this.#point(this.#start));
+          this.#state = "dragging";
+          this.#drag(spot, dx, dy);
+          return;
+        }
+        if (this.#earlyLift()) this.#handlers.cancel?.();
         this.#state = "panning";
         this.#lastPan = { ...this.#start };
         this.#pan(spot);
@@ -253,7 +273,9 @@ export class Gestures {
   readonly #onHold = (): void => {
     this.#cancelHold = undefined;
     this.#state = "held";
-    this.#handlers.holdStart?.(this.#point(this.#pointers.get(this.#pressId) as Spot));
+    if (!this.#earlyLift()) {
+      this.#handlers.holdStart?.(this.#point(this.#pointers.get(this.#pressId)!));
+    }
   };
 
   /** Queued input can arrive before an overdue hold timer. */

@@ -1299,7 +1299,13 @@ el panel.
 
 ## Unir y separar mesas {#join-tables}
 
-Una mesa unida guardada empieza como sus mesas reales juntas en un grupo con nombre. Para añadir una mesa, mantén pulsada la mesa y suéltala, y elige **Unir mesas**. Para separar mesas, abre el grupo, elige **Separar mesas…**, marca las mesas que quieres sacar y confirma **Separar**. Usa **Unir mesas** para volver a añadir una mesa al grupo.
+Arrastra una mesa o un grupo sobre otra mesa u otro grupo hasta que se resalte. Suelta y confirma.
+En una pantalla táctil, mantén pulsada la mesa un momento antes de arrastrarla. Para unir desde
+el menú, mantén pulsada una mesa sin unir, levanta el dedo y elige **Unir mesas**.
+
+Para sacar mesas de un grupo, ábrelo y elige **Separar mesas…**. Marca las mesas que quieres sacar
+y confirma **Separar**. Para devolver todas las mesas del grupo a su sitio, abre el grupo y elige
+**Volver a su sitio**.
 
 Cuando unes mesas para sentar a clientes, **Unir mesas** deja fuera cualquier mesa que esté por recoger o por mover hasta que la marques como recogida o movida.
 

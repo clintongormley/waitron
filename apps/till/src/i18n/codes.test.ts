@@ -460,13 +460,16 @@ it("says a held dish cancelled in full cannot be sent, in both languages", () =>
   ]);
 });
 
+it("says another party is already seated at the table in both languages", () => {
+  expect(codeMessage("tab.already_open", "en")).toBe(
+    "Another party is already seated at this table",
+  );
+  expect(codeMessage("tab.already_open", "es")).toBe("Ya hay clientes sentados en esta mesa");
+});
+
 it("says a table needs clearing, and that a table has gone, in both languages", () => {
-  expect(codeMessage("table.needs_clearing", "en")).toBe(
-    "That table needs clearing first. Mark it cleared, then try again",
-  );
-  expect(codeMessage("table.needs_clearing", "es")).toBe(
-    "Esa mesa está por recoger. Márcala como recogida e inténtalo de nuevo",
-  );
+  expect(codeMessage("table.needs_clearing", "en")).toBe("That table needs clearing");
+  expect(codeMessage("table.needs_clearing", "es")).toBe("Esa mesa está por recoger");
   expect(codeMessage("table.not_found", "en")).toBe("That table no longer exists");
   expect(codeMessage("table.not_found", "es")).toBe("Esa mesa ya no existe");
 });
@@ -931,10 +934,7 @@ it("says a table needs moving in both languages", () => {
   expect([
     codeMessage("table.needs_moving", "en"),
     codeMessage("table.needs_moving", "es"),
-  ]).toEqual([
-    "That table needs moving. Mark it moved first",
-    "Esa mesa está por mover. Márcala como movida primero",
-  ]);
+  ]).toEqual(["That table needs moving", "Esa mesa está por mover"]);
 });
 
 it("says a booking holds a table back, in both languages", () => {

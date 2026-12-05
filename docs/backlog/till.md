@@ -57,9 +57,6 @@ Left open by A429 slice 3.
 Left open by A429 slice 4
 (#1526).
 
-- `wt-floor-map` works out which table is under the finger on every pointer move. Two cheaper
-  versions were tried and each picked a different table (one failed an existing test, the other
-  a probe), so the faster version still needs a way that keeps the same answer.
 - Back to saved place reports `table.not_on_today_plan` when a table still has today's row but
   the last reset's copy removes it. The real `floor-today-changes.test.ts` case "refuses a
   table whose master table was deleted, and one never on a plan" checks both the existing row and that refusal (A476
@@ -1392,7 +1389,10 @@ handles belong to A672. (2026-10-16: A672 built those corner handles.) The curre
   ([plan](https://github.com/clintongormley/waitron/blob/ebd0cc11d3bb50e77f2ace2b2ed8cb764b65375f/docs/superpowers/plans/2026-10-14-a650-moved-slips-design.md)). 2026-11-04, A803 4c: Split a
   table no longer tells bills that stay, by spec §3.7, except where a name on their paper has gone:
   a staying dish is told only when no name its paper printed is still one of its places (the owner's
-  answer to the 4c plan's Question 3, choice B).
+  answer to the 4c plan's Question 3, choice B). A1771 PR 6 applies Back to every member of
+  the current group. The examples above describe the earlier single-member Back. Returning Bar and
+  Long table now restores the saved group name. The kitchen slip names both Long table and Bar
+  when it previously knew the order as García birthday.
 - **The table screen shows no "(was N)" (A650 question A, owner 2026-10-14: the default kept).** A
   party's bills stay named "Ana · Bill 1" with no order number; "(was 28)" shows where numbers
   already show, such as the Pass screen, because a waiter answering a kitchen call looks there

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { FloorMapDrop, WtDialog, WtFloorMap } from "@waitron/ui";
 import { setLocale } from "../i18n/t.js";
 import {
@@ -451,36 +451,96 @@ describe("till-floor-screen: dragging on today's plan", () => {
     expect(refusal(el)).toBeNull();
   });
 
-  it("a merge dropped on a table says to drag the other one", async () => {
+  it("a joined group dropped onto a table waits for seats before sending", async () => {
     const api = stubApi();
     const el = await mount(
       [planned("t1", 2, { joinId: "j1" }), planned("t2", 4, { joinId: "j1" }), planned("t3", 20)],
       api,
     );
-    await drop(el, { tableId: "t1", x: 18, y: 3, targetId: "t3" });
+    await drop(el, { tableId: "t1", x: 14, y: 3, targetId: "t3" });
 
-    expect(refusal(el)).toBe("Drag the other table onto it");
+    expect(el.shadowRoot!.querySelector("till-today-seats-dialog")).not.toBeNull();
+    expect(refusal(el)).toBeNull();
     expect(api.moveToday).not.toHaveBeenCalled();
     expect(api.mergeToday).not.toHaveBeenCalled();
-    expect(drawnAt(el, "t1")).toBe(2);
+    expect(drawnAt(el, "t1")).toBe(16);
+  });
+
+  const groupedBackRefusals = [
+    [
+      "table.not_on_today_plan",
+      "t2",
+      "Table 2 has no saved place.",
+      "La mesa 2 no tiene sitio guardado.",
+    ],
+    [
+      "table.not_on_today_plan",
+      "t1",
+      "Table 1 has no place to return to.",
+      "La mesa 1 no tiene un sitio al que volver.",
+    ],
+    ["table.needs_moving", "t2", "Table 2 needs moving.", "La mesa 2 está por mover."],
+    ["table.needs_clearing", "t2", "Table 2 needs clearing.", "La mesa 2 está por recoger."],
+    [
+      "table.delivery_pending",
+      "t2",
+      "Food is on its way to Table 2.",
+      "La mesa 2 tiene comida en camino.",
+    ],
+    ["tab.already_open", "t2", "Guests are still at Table 2.", "La mesa 2 todavía tiene clientes."],
+  ] as const;
+  it.each(
+    groupedBackRefusals.flatMap(([code, tableId, english, spanish]) => [
+      [code, tableId, "en", english] as const,
+      [code, tableId, "es", spanish] as const,
+    ]),
+  )("names the Back refusal for %s at %s in %s", async (code, tableId, locale, words) => {
+    setLocale(locale);
+    onTestFinished(() => setLocale("en"));
+    const backToSavedToday = vi
+      .fn<TillApi["backToSavedToday"]>()
+      .mockRejectedValue({ code, tableId });
+    const api = { ...stubApi(), backToSavedToday };
+    const el = await mount(
+      [planned("t1", 2, { joinId: "j" }), planned("t2", 4, { joinId: "j" })],
+      api,
+    );
+    mapOf(el).dispatchEvent(
+      new CustomEvent("wt-table-details", {
+        detail: { tableId: "t1" },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+    await el.updateComplete;
+    el.shadowRoot!.querySelector("till-table-details-sheet")!.dispatchEvent(
+      new CustomEvent("today-action", {
+        detail: { action: "back", tableId: "t1" },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+    await settle(el);
+    expect(backToSavedToday).toHaveBeenCalledExactlyOnceWith("t1", 0);
+    expect(refusal(el)).toBe(words);
   });
 
   it("the status line clears on the next drop and on a change of zone", async () => {
     const api = stubApi();
     const zones = [zone(), zone({ id: "z2", name: "Terraza", displayOrder: 1 })];
     const tables = [
-      planned("t1", 2, { joinId: "j1" }),
+      planned("t1", 2, { fixed: true, joinId: "j1" }),
       planned("t2", 4, { joinId: "j1" }),
       planned("t3", 20),
     ];
     const el = await mount(tables, api, zones);
-    await drop(el, { tableId: "t1", x: 18, y: 3, targetId: "t3" });
+    await drop(el, { tableId: "t1", x: 18, y: 3, targetId: null });
     expect(refusal(el)).not.toBeNull();
 
     await drop(el, { tableId: "t3", x: 20, y: 3, targetId: null });
     expect(refusal(el)).toBeNull();
 
-    await drop(el, { tableId: "t1", x: 18, y: 3, targetId: "t3" });
+    await drop(el, { tableId: "t1", x: 18, y: 3, targetId: null });
     expect(refusal(el)).not.toBeNull();
     (await floorRoomControls(el)).querySelector<HTMLElement>('[data-floor-zone="z2"]')!.click();
     await el.updateComplete;

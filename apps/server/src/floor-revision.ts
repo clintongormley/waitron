@@ -52,14 +52,7 @@ export async function roomRevisions(
   return new Map(zoneIds.map((zoneId) => [zoneId, found.get(zoneId) ?? 0]));
 }
 
-/**
- * What each room's plan for the day holds, one comparable string per zone in `zoneIds`. Two
- * reads with no write between must print alike, or every poll would move the room.
- */
-export async function roomPrints(
-  tx: Transaction,
-  zoneIds: readonly string[],
-): Promise<Map<string, string>> {
+export async function readRoomPlans(tx: Transaction, zoneIds: readonly string[]) {
   const rows = await tx
     .select({
       zoneId: diningTables.zoneId,
@@ -94,7 +87,21 @@ export async function roomPrints(
     zoneIds.map((zoneId) => [zoneId, []]),
   );
   for (const { zoneId, ...row } of rows) byZone.get(zoneId)!.push(row);
-  return new Map([...byZone].map(([zoneId, zoneRows]) => [zoneId, JSON.stringify(zoneRows)]));
+  return byZone;
+}
+
+export type RoomPlans = Awaited<ReturnType<typeof readRoomPlans>>;
+
+export function printRoomPlans(plans: RoomPlans): Map<string, string> {
+  return new Map([...plans].map(([zoneId, rows]) => [zoneId, JSON.stringify(rows)]));
+}
+
+/** An ordered room read prints the same before and after a write that leaves its plan alone. */
+export async function roomPrints(
+  tx: Transaction,
+  zoneIds: readonly string[],
+): Promise<Map<string, string>> {
+  return printRoomPlans(await readRoomPlans(tx, zoneIds));
 }
 
 /** Sets the room's revision to `from + 1` and answers it; a room with no recorded business day answers `from`. */

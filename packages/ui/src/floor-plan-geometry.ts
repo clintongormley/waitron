@@ -1,4 +1,4 @@
-import { NEW_TABLE_SIZE } from "@waitron/shared";
+import { groupStep, NEW_TABLE_SIZE } from "@waitron/shared";
 
 export { NEW_TABLE_SIZE };
 export const GRID_SQUARE_PX = 12;
@@ -284,6 +284,160 @@ function overlaps(a: PlanRect, b: PlanRect): boolean {
     a.y < b.y + b.height - EPSILON &&
     b.y < a.y + a.height - EPSILON
   );
+}
+
+function boxOverlapArea(moving: PlanRect, target: PlanRect): number {
+  const width =
+    Math.min(moving.x + moving.width, target.x + target.width) - Math.max(moving.x, target.x);
+  const height =
+    Math.min(moving.y + moving.height, target.y + target.height) - Math.max(moving.y, target.y);
+  return width > EPSILON && height > EPSILON ? width * height : 0;
+}
+
+type VerticalSlice = (x: number) => [top: number, bottom: number];
+
+function shapeSlices(
+  p: PlanPlacement,
+  box: PlanRect,
+): { left: number; right: number; at: VerticalSlice } {
+  const cx = p.x + p.width / 2;
+  const cy = p.y + p.height / 2;
+  const rx = p.width / 2;
+  const ry = p.height / 2;
+  const radians = (p.rotation * Math.PI) / 180;
+  const sin = Math.sin(radians);
+  const cos = Math.cos(radians);
+  const limits = { left: box.x, right: box.x + box.width };
+  if (p.shape === "round") {
+    // Solving the rotated ellipse equation for y gives each slice midpoint and half-height.
+    const radius = Math.hypot(rx * cos, ry * sin);
+    const slope = ((rx ** 2 - ry ** 2) * sin * cos) / radius;
+    return {
+      left: cx - radius,
+      right: cx + radius,
+      at(x) {
+        const offset = (x - cx) / radius;
+        const middle = cy + slope * offset;
+        const half = ((rx * ry) / radius) * Math.sqrt(Math.max(0, 1 - offset ** 2));
+        return [middle - half, middle + half];
+      },
+    };
+  }
+  if (p.rotation % 90 === 0) return { ...limits, at: () => [box.y, box.y + box.height] };
+  return {
+    ...limits,
+    at(x) {
+      const dx = x - cx;
+      const across = cy - (dx * cos) / sin;
+      const along = cy + (dx * sin) / cos;
+      const acrossHalf = rx / Math.abs(sin);
+      const alongHalf = ry / Math.abs(cos);
+      return [
+        Math.max(across - acrossHalf, along - alongHalf),
+        Math.min(across + acrossHalf, along + alongHalf),
+      ];
+    },
+  };
+}
+
+export function joinOverlapArea(moving: PlanPlacement, target: PlanPlacement): number {
+  const movingBox = rotatedRect(moving);
+  const targetBox = rotatedRect(target);
+  const boxArea = boxOverlapArea(movingBox, targetBox);
+  if (boxArea === 0) return 0;
+  if (
+    moving.shape === "rect" &&
+    moving.rotation % 90 === 0 &&
+    target.shape === "rect" &&
+    target.rotation % 90 === 0
+  )
+    return boxArea;
+
+  const a = shapeSlices(moving, movingBox);
+  const b = shapeSlices(target, targetBox);
+  const left = Math.max(a.left, b.left);
+  const right = Math.min(a.right, b.right);
+  if (right - left <= EPSILON) return 0;
+  const height = (x: number) => {
+    const [aTop, aBottom] = a.at(x);
+    const [bTop, bBottom] = b.at(x);
+    return Math.min(aBottom, bBottom) - Math.max(aTop, bTop);
+  };
+
+  // The shared slice height is concave. Find its peak first so even a thin overlap has positive area.
+  let lo = left;
+  let hi = right;
+  while (hi - lo > EPSILON) {
+    const third = (hi - lo) / 3;
+    if (height(lo + third) < height(hi - third)) lo += third;
+    else hi -= third;
+  }
+  const peak = (lo + hi) / 2;
+  if (height(peak) <= EPSILON) return 0;
+
+  const edge = (outside: number) => {
+    let inside = peak;
+    while (Math.abs(inside - outside) > EPSILON) {
+      const middle = (inside + outside) / 2;
+      if (height(middle) > 0) inside = middle;
+      else outside = middle;
+    }
+    return inside;
+  };
+  const start = height(left) >= 0 ? left : edge(left);
+  const end = height(right) >= 0 ? right : edge(right);
+  const slices = 32;
+  const width = (end - start) / slices;
+  let area = 0;
+  for (let i = 0; i < slices; i++) area += height(start + (i + 0.5) * width) * width;
+  return area;
+}
+
+/** If a drop overlaps after the floor changes, try whole-square offsets beyond table bounds.
+ * Edge contact counts as clear. */
+export function nearestClearStep(
+  members: readonly PlanPlacement[],
+  others: readonly PlanPlacement[],
+  requested: { dx: number; dy: number },
+): { dx: number; dy: number } | null {
+  const landsClear = members.every((p) =>
+    others.every(
+      (other) =>
+        joinOverlapArea({ ...p, x: p.x + requested.dx, y: p.y + requested.dy }, other) === 0,
+    ),
+  );
+  if (landsClear) return requested;
+  const moving = members.map(rotatedRect);
+  const fixed = others.map(rotatedRect);
+  const clear = (dx: number, dy: number) =>
+    moving.every((box) =>
+      fixed.every((other) => !overlaps({ ...box, x: box.x + dx, y: box.y + dy }, other)),
+    );
+  const low = groupStep(members, { x: -GRID_MAX, y: -GRID_MAX });
+  const high = groupStep(members, { x: GRID_MAX, y: GRID_MAX });
+  const xs = new Set([requested.dx]);
+  const ys = new Set([requested.dy]);
+  for (const box of moving) {
+    for (const other of fixed) {
+      xs.add(Math.floor(other.x - box.x - box.width + EPSILON));
+      xs.add(Math.ceil(other.x + other.width - box.x - EPSILON));
+      ys.add(Math.floor(other.y - box.y - box.height + EPSILON));
+      ys.add(Math.ceil(other.y + other.height - box.y - EPSILON));
+    }
+  }
+  let nearest: { dx: number; dy: number } | null = null;
+  let best = Infinity;
+  for (const dx of xs) {
+    if (dx < low.dx || dx > high.dx) continue;
+    for (const dy of ys) {
+      if (dy < low.dy || dy > high.dy) continue;
+      const distance = (dx - requested.dx) ** 2 + (dy - requested.dy) ** 2;
+      if (distance >= best || !clear(dx, dy)) continue;
+      best = distance;
+      nearest = { dx, dy };
+    }
+  }
+  return nearest;
 }
 
 /**

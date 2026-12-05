@@ -250,7 +250,7 @@ it("a release after the marked table left the tables drops on no table", async (
   expect(drops).toEqual([expect.objectContaining({ tableId: "t1", targetId: null })]);
 });
 
-it("a release after the marked table joined a merge it does not head drops on no table", async () => {
+it("a release after the marked table joins another group drops beside it", async () => {
   const t2 = t("t2", "T2", { x: 22, y: 5, width: 4, height: 4 });
   const el = await growingMap([t1, t2]);
   const from = centreOf(el, "t1");
@@ -268,7 +268,7 @@ it("a release after the marked table joined a merge it does not head drops on no
   await settled(el);
   expect(marked(el)).toEqual([]);
   up(el, to.x, to.y);
-  expect(drops).toEqual([expect.objectContaining({ tableId: "t1", targetId: null })]);
+  expect(drops).toEqual([{ tableId: "t1", x: 20, y: 1, targetId: null }]);
 });
 
 it("a fixed table's drag draws no line to a marked table that joined a merge it does not head", async () => {
