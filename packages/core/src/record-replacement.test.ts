@@ -20,7 +20,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedDevice } from "@waitron/db/testing/seed.js";
 import { hashPin, loginWithPin, startManagementSession } from "@waitron/identity";
 import { recordCorrection } from "./record-correction.js";
-import { seedInvoiceCorrectionByDifferences } from "../test/seeded-corrections.js";
+import { seedReceiptCorrectionByDifferences } from "../test/seeded-corrections.js";
 import { recordReplacement } from "./record-replacement.js";
 import type { RecordReplacementInput } from "./record-replacement.js";
 import { recordReissue } from "./record-reissue.js";
@@ -570,7 +570,7 @@ describe("recordReplacement — a full invoice", () => {
     const { saleId: r1 } = await fullCorrection(
       "-6.05",
       "-5.00",
-      seedInvoiceCorrectionByDifferences,
+      seedReceiptCorrectionByDifferences,
     );
 
     const { saleId } = await replace(backend, originalId, { seriesId: fullRect });

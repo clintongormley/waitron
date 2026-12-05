@@ -3,7 +3,7 @@ import { and, asc, eq, sql } from "drizzle-orm";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { createAdjustmentReason, listAdjustmentReasons } from "@waitron/adjustments";
 import { previewCorrectionAmounts, recordReplacement } from "@waitron/core";
-import { seedInvoiceCorrectionByDifferences } from "@waitron/core/test/seeded-corrections.js";
+import { seedReceiptCorrectionByDifferences } from "@waitron/core/test/seeded-corrections.js";
 import {
   billAdvances,
   invoiceCorrections,
@@ -444,7 +444,7 @@ describe("Give back on a full invoice files a restatement while something is lef
         personId: venue.adminId,
         pin: "1234",
       });
-      await seedInvoiceCorrectionByDifferences(tx, venue.backend, {
+      await seedReceiptCorrectionByDifferences(tx, venue.backend, {
         operationDescription: "Restaurant service",
         origin: venue.cfg.origin,
         nodeId: venue.cfg.nodeId,

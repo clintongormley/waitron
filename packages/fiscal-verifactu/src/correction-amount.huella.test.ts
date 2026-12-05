@@ -10,7 +10,7 @@ import { hashPin, loginWithPin } from "@waitron/identity";
 import { centsToDecimal, seriesId as brandSeriesId, deviceOrigin } from "@waitron/shared";
 import type { NodeId, SaleId, SeriesId, DeviceId } from "@waitron/shared";
 import { seedCorrectionByDifferences } from "@waitron/core/test/fixtures.js";
-import { seedInvoiceCorrectionByDifferences } from "@waitron/core/test/seeded-corrections.js";
+import { seedReceiptCorrectionByDifferences } from "@waitron/core/test/seeded-corrections.js";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
 import { seedTaxpayerWithSif } from "../test/fixtures.js";
 import { saleInput, steadyClock } from "../test/write-path-fixtures.js";
@@ -75,7 +75,7 @@ async function sell(): Promise<SaleId> {
  */
 async function holdingCorrectionByDifferences(saleId: SaleId): Promise<SaleId> {
   await withTransaction(suite.db, (tx) =>
-    seedInvoiceCorrectionByDifferences(tx, backend, correctionInput(saleId, "-0.01", ["-0.01"])),
+    seedReceiptCorrectionByDifferences(tx, backend, correctionInput(saleId, "-0.01", ["-0.01"])),
   );
   return saleId;
 }
