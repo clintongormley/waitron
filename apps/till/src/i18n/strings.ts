@@ -60,7 +60,6 @@ export const en = {
   "service.printer_unknown": "Receipt printer status unknown",
   "service.printer_none": "No receipt printer",
   "service.printer_unavailable": "Receipt printer unavailable: {name}",
-  "service.printer_available": "Receipt printer available: {name}",
 
   "allergy.invalid": "Check the allergy details and dish assignments.",
   "allergy.title": "Allergies",
@@ -3101,7 +3100,6 @@ export const es: Record<StringKey, string> = {
   "service.printer_unknown": "Estado de la impresora de tickets desconocido",
   "service.printer_none": "Sin impresora de tickets",
   "service.printer_unavailable": "Impresora de tickets no disponible: {name}",
-  "service.printer_available": "Impresora de tickets disponible: {name}",
 
   "allergy.invalid": "Revisa los datos de las alergias y los platos asignados.",
   "allergy.title": "Alergias",

@@ -855,7 +855,7 @@ describe("till-table-order-screen: the period line above the menu box", () => {
         keepOpen: null,
       },
       zoneName: "Dining room",
-      receiptEquipment: { id: "p1", name: "Bar receipt printer by the door", available: true },
+      receiptEquipment: { id: "p1", name: "Bar receipt printer by the door", available: false },
     });
     host.style.width = `${width}px`;
     await resized(el);

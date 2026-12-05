@@ -59,8 +59,9 @@ export function serviceStatus(
 }
 
 export function receiptStatus(receiptEquipment?: RoleEquipment["resolved"]) {
+  if (receiptEquipment?.available) return nothing;
   return html`<span data-receipt-status role="status"
-    >${receiptEquipment === undefined ? t("service.printer_unknown") : receiptEquipment === null ? t("service.printer_none") : t(receiptEquipment.available ? "service.printer_available" : "service.printer_unavailable").replace("{name}", () => receiptEquipment.name)}</span
+    >${receiptEquipment === undefined ? t("service.printer_unknown") : receiptEquipment === null ? t("service.printer_none") : t("service.printer_unavailable").replace("{name}", () => receiptEquipment.name)}</span
   >`;
 }
 

@@ -763,7 +763,7 @@ export class TillCounterScreen extends LitElement {
               ${serviceStatus(this.service, this.departmentName, this.zoneName)}
             </div>
             <div slot="counter-status">
-              ${this.service === null || this.receiptEquipment?.available ? nothing : receiptStatus(this.receiptEquipment)}
+              ${this.service === null ? nothing : receiptStatus(this.receiptEquipment)}
               ${diningControl(
                 this.#diningShown(),
                 this,

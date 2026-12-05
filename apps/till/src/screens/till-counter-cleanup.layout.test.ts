@@ -193,7 +193,6 @@ for (const kind of ["counter", "table"] as const) {
           })
         : await (await import("./till-table-order-screen.test-helpers.js")).mount(shared);
     if (kind === "table") {
-      // The narrow table's menu sheet draws none of these lines; side by side shows them all.
       const { resized } = await import("./till-table-order-screen.test-helpers.js");
       host.style.width = "390px";
       await resized(el as TillTableOrderScreen);
@@ -230,8 +229,7 @@ for (const kind of ["counter", "table"] as const) {
     screen.receiptEquipment = { id: "receipt", name: "Front printer", available: true };
     await el.updateComplete;
     const available = el.shadowRoot!.querySelector("[data-receipt-status]");
-    if (kind === "counter") expect(available).toBeNull();
-    else expect(available?.textContent?.trim()).toBe("Receipt printer available: Front printer");
+    expect(available).toBeNull();
     el.service = { ...shared.service, open: false };
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector("[data-service-closed]")?.textContent).toContain(

@@ -396,12 +396,11 @@ describe("the menu box's cover on a till", () => {
         keepOpen: null,
         closedZoneName: null,
       },
-      receiptEquipment: { id: "p1", name: "Bar printer", available: true },
+      receiptEquipment: { id: "p1", name: "Bar printer", available: false },
     });
     await openMenuBox(menuSwitcherOf(root));
     await el.updateComplete;
     const [boxBefore, coverBefore] = [box(menuBox(menuSwitcherOf(root))), box(menuCoverOf(root)!)];
-    // The receipt printer drops out, under a name long enough to wrap the line.
     el.receiptEquipment = {
       id: "p1",
       name: "Receipt printer at the far end of the bar, by the terrace door, ".repeat(3),

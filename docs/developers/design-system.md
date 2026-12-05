@@ -1763,10 +1763,12 @@ the top bar and the sheet, a strip of the order behind shows under `--wt-color-s
 notice (`[data-print-problem]`, `[data-bill-gone]`) in its header, in place of the covered screen
 head. The printing problem is one row at every width, on `--wt-color-notice-warning-tint` in
 `--wt-color-notice-text` (`--wt-color-notice-info-tint` once every ticket has been sent to print
-again), rounded in the menu sheet's header and elsewhere a band with a bottom border: its words wrap within their own column and **Reprint** stays at the row's end. The header draws no open period, zone or receipt printer line (side by side keeps them); only
-a closed zone (`[data-zone-closed]`) shows there, muted at `--wt-font-size-sm`, because it stops
-ordering and the sheet shows it nowhere else. A closed department shows as the menu box's "No menu
-on" and its panel's Now "Closed". The menu box (`till-menu-switcher`) is a `wt-row-actions` with
+again), rounded in the menu sheet's header and elsewhere a band with a bottom border. Its words
+wrap within their own column and **Reprint** stays at the row's end. The side-by-side header shows
+the service and zone, and shows receipt-printer status when it is unknown, unconfigured or
+unavailable. The narrow menu header shows a closed zone (`[data-zone-closed]`), muted at
+`--wt-font-size-sm`, because it stops ordering and the sheet shows it nowhere else. A closed
+department shows as the menu box's "No menu on" and its panel's Now "Closed". The menu box (`till-menu-switcher`) is a `wt-row-actions` with
 `opens-below`, `stays-below`, `starts-at-top` and `fit-trigger`, styled as the bill box (`apps/till/src/widgets/dropdown-box-styles.ts`):
 44 px, outlined, on the surface, the menu's name bold and `dropdownBoxChevron` (`wt-icon`'s
 `dropdown-chevron`, 12 wide in a 20 square, which the bill box ends in too), at every width, drawn
@@ -8389,10 +8391,9 @@ keep their own placement and permissions. A sent dish leaves its bill through Ca
 Change dish changes its details or increases its count.
 
 On the Counter and the side-by-side table screen, the status row above the menu or selected list
-shows the service and zone. The Counter shows receipt-printer status when it is unknown, unconfigured
-or unavailable. The side-by-side table screen also shows an available printer. The narrow table
-screen's rising menu shows only a closed zone. A closed department shows as its menu box's "No menu on".
-The existing equipment poll supplies changes.
+shows the service and zone. Both screens show receipt-printer status when it is unknown,
+unconfigured or unavailable. The narrow table screen's rising menu shows only a closed zone. A
+closed department shows as its menu box's "No menu on". The existing equipment poll supplies changes.
 
 Park opens a small dialog for an optional name. Blank sends no label, preserving the existing
 order number and retrieved-name handling; it does not create a timestamp name. Park is available
