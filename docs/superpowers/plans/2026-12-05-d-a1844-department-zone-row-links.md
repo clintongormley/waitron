@@ -7,44 +7,43 @@ The [owner’s note on #5094](https://github.com/clintongormley/waitron/pull/509
 records the new-tab decision. The watcher’s 5 December 16:22 note quotes the owner’s agreement to
 the six points.
 
-- Share the click activator and pinned opener in `wt-data-table.ts` and `row-activate.ts`. A tree
-  row with `rowActivation: "click"` uses `rowHref` in its first eligible cell and in clickable pinned
-  space. Keep branch toggles, button fallback and child controls. Pass `rowLinkDraggable` to both
-  link surfaces, including pinned space on flat tables that already turn off row link drag. Factor
-  out the two copies of the click button to stay under the 3,500-line cap (3,494 lines at the base).
+- Share click markup in `row-activate.ts` so `wt-data-table.ts` stays within its 3,500-line cap
+  (3,494 lines at the base). A tree row with `rowActivation: "click"` uses `rowHref` in its first
+  eligible cell and clickable pinned space. Preserve branch toggles, child controls, click bubbling
+  on fallback buttons and the existing pinned link’s mouse-down behavior.
 - In `packages/venue-service/src/dashboard/departments-list.ts`, replace the two inner name links
   with text and use the existing `/venue-operations/department/:id` and
   `/venue-operations/department/:id/view/zones/zone/:id` addresses with `encodePathSegment`. Keep
   name wrapping, Edit in the row menu and the zone handle’s pointer, touch and keyboard controls.
   Set `rowLinkDraggable` to false and leave the browser’s link menu available outside the handle.
-- Move `DialogEntryHistory` and its tests to `@waitron/ui`, keeping the existing Dashboard import
-  as a re-export. In `venue-departments-shell.ts`, use the helper to record the entry from the list
-  and any department tab steps pushed after it. Use the existing guarded writes and preserve Back
-  between tabs. Close from an editor opened on the list goes back over its owned steps to that list.
-  Close from a directly loaded address clears `department`, `view` and `zone` in place. Focus the
-  named link after a row open and the menu trigger after a menu open, on accepted Back or Close.
-  Pass the row origin through the existing open events and clear it after returning focus. Refresh
-  after Save once the list route is accepted, as with the existing address write.
-- Resolve targets against the loaded venue model. If the same active zone moved to another active
-  department, replace the stale address with its current address. If the item is gone or inactive,
-  clear its address and keep a list notice until the next valid open or Add. Reuse
-  `venue.department_not_found` and add a zone string in `strings.ts`. Keep the existing dismissal
-  and focus path when a live refresh removes an open editor and show the same notice there.
+- Move `DialogEntryHistory` and its tests to `@waitron/ui`. Update the six Dashboard imports and
+  keep their single-step behavior. Add `writeStep(id, changes, { start, replace })` for the venue
+  shell. It writes the extra address words, including when `department` stays the same. An accepted
+  open from the list starts the owned range. Accepted department tab and in-editor zone steps
+  carry it forward. Close traverses that range back to the list. When there is no owned list step,
+  Close clears `department`, `view` and `zone` in place, including after a tab change on a direct link.
+  `venue-departments-shell.ts` uses the accepted-route callback for focus and the post-Save refresh.
+  The row event identifies the row opener. Menu and Edit description keep the menu trigger.
+- Resolve targets against the loaded venue model. Clear an unavailable address and keep its list
+  notice until the next valid open or Add. Reuse `venue.department_not_found` and add one zone
+  notice in `strings.ts` that also fits a zone no longer in the addressed department. Use the same
+  rule when a live refresh removes an open editor. Keep the existing loading and read refusals.
 - Run the new Chromium cases before implementation. In UI’s `wt-data-table.head-and-cells.test.ts`,
   check the named child link, pinned address, slight mouse movement on both surfaces and branch
-  toggles. In `dialog-entry-history.test.ts`, check Close over owned steps and the direct-entry case.
+  toggles. In `dialog-entry-history.test.ts`, use a local path fixture and check Close over owned
+  steps, a refused write and the direct-entry case.
   In Venue Service, run `departments-list{,.a11y,-readiness.a11y}.test.ts`,
   `departments-zones-{shell,drag}.test.ts`, `venue-departments-shell{,.actions,.unsaved}.test.ts`
-  and `venue-navigation.test.ts`. Check row and menu opens followed by Back or Close, a direct
-  close, and Close after a tab change. Replace the old assertions that retain missing or stale
-  addresses with notice and redirect checks. Update name selectors and keep the drag and draft
+  and `venue-navigation.test.ts`. Check row and menu focus after Back or Close, direct entry with a
+  tab change, and list → department → tab → zone → Close. Replace the old assertions that retain
+  missing addresses with list notice checks. Update name selectors and keep the drag and draft
   assertions. Run UI’s tree keyboard suite and the existing Dashboard history consumers’ checks.
 - Check a real new tab in the Lane D demo. Confirm the zone handle still
   reorders with mouse and touch input. Show the list in English and Spanish, light and dark, at
   1440 and 390. Update `docs/developers/design-system.md`, `docs/backlog.md` and the Departments and
   zones instructions in `apps/server/src/guide/{en,es}/table-service.md`.
 
-About 145–200 new production lines, 95–145 new test lines, and 15 documentation lines beyond this
+About 170–230 new production lines, 110–160 new test lines, and 15 documentation lines beyond this
 plan, plus the move of the 58-line history helper and its tests. Periods and the other tree tables
 follow separately. The screen still uses `venue.configure` and the existing venue model. Run both
 Claude branch reviews for the shared change, then use the normal finish-branch and landing checks.
