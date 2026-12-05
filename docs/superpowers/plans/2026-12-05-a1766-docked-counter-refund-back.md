@@ -19,18 +19,22 @@ records the watcher’s relay of the owner’s address decision on 1 December.
    parent address, live Pay controls or checked amount, and focus on **View acknowledgment**.
    Exercise browser Back from Pay, Escape from Cash and the view’s **Back** from Other card machine.
 2. In the wide Cash case, open the acknowledgment again and withdraw Cash. Assert dish review
-   and Back through Items to Pay without a discard question. In the handheld Cash case, open it
-   again and set `confirmationLocked`. Assert it closes at `/payment/confirm`. Reopen with
-   **Check again** showing and assert zero pushes and that the view’s **Back** leaves it locked.
+   and Back through Items to Pay without a discard question. The handheld Pay suite already
+   checks that an acknowledgment closes in place when confirmation locks and that **Check again**
+   keeps its lock (the cases at lines 695 and 9421 when this plan was reviewed).
 3. In `apps/till/src/widgets/bill-pay-dialog.ts`, remove the two-pane branch in
    `canTrackRefundAcknowledgment`. Keep its lock, next-guest and preview checks. The existing
    `till-navigation.ts` `enterPayChild` accepts the live parent, including post-payment views
    still addressed as `/payment/pay`. Reuse traversal, retirement, reply validation and focus return.
+   Other card machine withdrawal uses the same `willUpdate` path in every layout. #5071 added
+   that path, and separate Counter Pay has reached it since #5157.
 4. Rerun the Counter payment-window and handheld Pay Chromium files and the existing acknowledgment
    cases in `till-app-pay-for-items.test.ts` and `till-app-bill-payments.test.ts`. Run Till typecheck
    and the root `no-history-length` and `product-file-size` guards. Record Back beside the Counter
-   order. Update the acknowledgment paragraphs in `docs/developers/design-system.md` and the EN and ES
-   `apps/server/src/guide/*/table-service.md` files. Name the remaining paths in `docs/backlog.md`.
+   order. Drop the layout qualifiers for Pay, the Cash and Other card machine confirmations and
+   dish review in the acknowledgment paragraphs of `docs/developers/design-system.md` and
+   the EN and ES `apps/server/src/guide/*/table-service.md` files. Name the remaining paths in
+   `docs/backlog.md`.
 
 Three hours to open the PR. Estimate code **+0–4 / −2–5**, tests **+80–120 / −0–5** and
 other docs **+5–15 / −5–15**. Run both Claude reviews because the change exposes an additional
