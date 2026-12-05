@@ -237,6 +237,21 @@ it("busy collection cannot go Back, change the cash, resubmit or dismiss with Es
   expect(app.closes).toBe(0);
   expect((await question(app)).open).toBe(false);
 });
+it("busy collection on the sheet cannot choose Cash or go Back", async () => {
+  const { app, form } = await mount();
+  click(form, "[data-card]");
+  await form.updateComplete;
+  form.busy = true;
+  await form.updateComplete;
+  await form.shadowRoot!.querySelector("wt-dialog")!.updateComplete;
+  click(form, "[data-cash]");
+  click(form, "[slot=cancel]");
+  await form.updateComplete;
+  expect(cashScreen(form)).toBeNull();
+  expect(form.shadowRoot!.querySelector("[data-card]")!.getAttribute("variant")).toBe("primary");
+  expect(app.closes).toBe(0);
+  expect((await question(app)).open).toBe(false);
+});
 it("disconnect aborts collection Discard and reconnect protects the retained draft", async () => {
   const { app, form } = await mount();
   await reference(form);
