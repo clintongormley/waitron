@@ -929,7 +929,7 @@ describe("till-shell's Zones on this device entry", () => {
             "zones",
             "equipment",
             "wt-language-chooser",
-            "theme-choices",
+            "theme-row",
             "press-buzz-switch",
             "report-problem",
             "about",
@@ -997,7 +997,7 @@ describe("a handheld's More", () => {
     [...parent.children].flatMap((child): string[] => {
       if (child.hasAttribute("slot")) return [];
       const item = child.localName === "wt-menu-row" ? child.firstElementChild! : child;
-      if (item.getAttribute("data-test") === "theme-choices") return ["theme"];
+      if (item.getAttribute("data-test") === "theme-row") return ["theme"];
       if (item.localName === "hr") return ["—"];
       if (item.classList.contains("operator")) return ["name"];
       if (item.getAttribute("data-test") === "department-transfers") return ["transfers count"];
@@ -1690,7 +1690,7 @@ describe("till-shell at phone width", () => {
         "zones",
         "equipment",
         "wt-language-chooser",
-        "theme-choices",
+        "theme-row",
         "press-buzz-switch",
         "report-problem",
         "about",
@@ -1900,7 +1900,7 @@ describe("till-shell at phone width", () => {
         "zones",
         "equipment",
         "wt-language-chooser",
-        "theme-choices",
+        "theme-row",
         "press-buzz-switch",
         "report-problem",
         "about",
@@ -1939,7 +1939,7 @@ describe("till-shell at phone width", () => {
           "zones",
           "equipment",
           "wt-language-chooser",
-          "theme-choices",
+          "theme-row",
           "press-buzz-switch",
           "report-problem",
           "about",
@@ -2085,7 +2085,7 @@ describe("till-shell above phone width", () => {
     "zones",
     "equipment",
     "wt-language-chooser",
-    "theme-choices",
+    "theme-row",
     "press-buzz-switch",
     "report-problem",
     "about",
@@ -2290,7 +2290,7 @@ describe("till-shell above phone width", () => {
         "zones",
         "equipment",
         "wt-language-chooser",
-        "theme-choices",
+        "theme-row",
         "press-buzz-switch",
         "report-problem",
         "about",
@@ -2305,7 +2305,9 @@ describe("till-shell above phone width", () => {
           ? `[${key}]`
           : key.startsWith("wt-")
             ? key
-            : `.${key}`;
+            : key === "theme-row"
+              ? "[data-test=theme-row]"
+              : `.${key}`;
         if (key === "department-transfers") continue;
         expect(el.shadowRoot!.querySelectorAll(`header ${selector}`), key).toHaveLength(1);
       }
@@ -2374,7 +2376,7 @@ describe("till-shell above phone width", () => {
         "zones",
         "equipment",
         "wt-language-chooser",
-        "theme-choices",
+        "theme-row",
         "press-buzz-switch",
         "report-problem",
         "about",
@@ -2394,7 +2396,7 @@ describe("till-shell above phone width", () => {
         "zones",
         "equipment",
         "wt-language-chooser",
-        "theme-choices",
+        "theme-row",
         "press-buzz-switch",
         "report-problem",
         "about",

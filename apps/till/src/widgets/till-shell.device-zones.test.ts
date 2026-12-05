@@ -856,9 +856,9 @@ it("shows the active language in the joined floor menu choice and gives Log out 
     expect(english!.getAttribute("aria-checked")).toBe("true");
     expect(chooser.shadowRoot!.querySelector("[aria-pressed]")).toBeNull();
     expect(spanish!.getBoundingClientRect().right).toBe(english!.getBoundingClientRect().left);
-    expect(getComputedStyle(chooser.shadowRoot!.querySelector(".group-label")!).fontSize).toBe(
-      "16px",
-    );
+    expect(
+      getComputedStyle(chooser.shadowRoot!.querySelector(".choice-group-label")!).fontSize,
+    ).toBe("16px");
     const themeSelected = vi.fn();
     el.addEventListener("wt-theme-selected", themeSelected);
     await theme.getByRole("radio", { name: "Dark", exact: true }).click();

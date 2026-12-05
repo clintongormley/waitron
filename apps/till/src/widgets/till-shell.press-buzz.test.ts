@@ -54,7 +54,9 @@ const nameMenu = (el: TillShell) =>
 
 /** The item drawn after `item`, looking through the menu's row wrapper on either side. */
 function itemAfter(item: Element): Element | null {
-  const row = item.parentElement?.localName === "wt-menu-row" ? item.parentElement : item;
+  const row = item.parentElement?.matches("wt-menu-row, [data-test=theme-row]")
+    ? item.parentElement
+    : item;
   const next = row.nextElementSibling;
   return next?.localName === "wt-menu-row" ? next.firstElementChild : next;
 }

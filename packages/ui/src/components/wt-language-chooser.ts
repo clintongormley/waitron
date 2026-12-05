@@ -3,6 +3,7 @@ import { customElement, property, query, state } from "lit/decorators.js";
 import { SUPPORTED_LOCALES } from "@waitron/shared";
 import { baseStyles, visuallyHiddenStyles } from "../base-styles.js";
 import { stagedLocaleLabels } from "../i18n/language-chooser.js";
+import { choiceGroupStyles } from "./choice-group-styles.js";
 import { actionChoiceCheck, actionChoiceStyles, type WtRowActions } from "./wt-row-actions.js";
 import type { WtSegmentedControl } from "./wt-segmented-control.js";
 import "./wt-button.js";
@@ -36,6 +37,7 @@ export class WtLanguageChooser extends LitElement {
   static override styles = [
     baseStyles,
     actionChoiceStyles,
+    choiceGroupStyles,
     css`
       :host {
         display: inline-block;
@@ -61,27 +63,13 @@ export class WtLanguageChooser extends LitElement {
         display: block;
       }
 
-      .group {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: var(--wt-space-1);
-        padding-inline-start: var(--wt-space-4);
-      }
-
-      .group-label {
-        flex: 1;
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
-      }
-
-      :host([layout="segmented"]) .group {
+      :host([layout="segmented"]) .choice-group {
         min-block-size: calc(var(--wt-tap-min) + var(--wt-space-2));
         padding-inline: var(--wt-menu-row-padding-start) var(--wt-space-4);
         border-block-end: 1px solid var(--wt-color-border);
       }
 
-      :host([layout="segmented"]) .group-label {
+      :host([layout="segmented"]) .choice-group-label {
         color: var(--wt-color-text);
         font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
       }
@@ -247,8 +235,8 @@ export class WtLanguageChooser extends LitElement {
 
   #renderGroup() {
     const choices = this.locales ?? [{ code: this.active, label: this.#label(this.active) }];
-    return html`<div class="group">
-      <span class="group-label" aria-hidden="true">${this.label}</span>
+    return html`<div class="choice-group">
+      <span class="choice-group-label" aria-hidden="true">${this.label}</span>
       <wt-segmented-control
         name="language"
         label=${this.label}

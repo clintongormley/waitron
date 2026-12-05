@@ -985,7 +985,7 @@ describe('wt-language-chooser layout="group"', () => {
   const groupOf = (el: WtLanguageChooser) =>
     barOf(el).shadowRoot!.querySelector<HTMLElement>('[role="radiogroup"]')!;
   const labelOf = (el: WtLanguageChooser) =>
-    el.shadowRoot!.querySelector<HTMLElement>(".group-label")!;
+    el.shadowRoot!.querySelector<HTMLElement>(".choice-group-label")!;
   const choicesOf = (el: WtLanguageChooser) => [
     ...groupOf(el).querySelectorAll<HTMLButtonElement>('[role="radio"]'),
   ];
