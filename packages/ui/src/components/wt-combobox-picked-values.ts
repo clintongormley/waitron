@@ -6,13 +6,21 @@ export const pickedValuesStyles = css`
     text-wrap: nowrap;
   }
 
-  /* The full text gives intrinsic fields a width before the visible line is fitted. */
+  /* The full text supplies the natural width and wraps in the invisible sizing line when constrained. */
   .picked-values::before {
     content: attr(data-full-text);
     display: block;
     block-size: 0;
     overflow: hidden;
+    overflow-wrap: anywhere;
+    text-wrap: wrap;
     visibility: hidden;
+  }
+
+  .picked-line {
+    display: block;
+    inline-size: 0;
+    min-inline-size: 100%;
   }
 
   :host([stable-width]) .picked-values {
@@ -95,7 +103,8 @@ export class PickedValues implements ReactiveController {
     const fullText = names.join(this.#separator);
     return {
       shown: html`<span class="picked-values" data-full-text=${fullText}
-        ><span class="picked-text"></span><span class="picked-overflow"></span
+        ><span class="picked-line"
+          ><span class="picked-text"></span><span class="picked-overflow"></span></span
       ></span>`,
       widths: html`<span class="picked-widths">
         <span id=${nameId}>${fullText}</span>

@@ -230,6 +230,17 @@ export class StaffRoleDialog extends LitElement {
       },
     );
   }
+
+  private unavailablePlaces(): AreaRef[] {
+    if (!this.areas) return [];
+    const available = new Set(this.areas.map(({ area }) => areaKey(area)));
+    return (this.draft.worksIn ?? []).filter((area) => !available.has(areaKey(area)));
+  }
+
+  private unavailablePlaceName(area: AreaRef): string {
+    return t(`staffing.role.unavailable_${area.kind}`);
+  }
+
   /** The shown field a refusal names, and what to say under it; `undefined` for any other refusal. */
   private refused(refusal: Refusal | undefined): { field: Field; message: string } | undefined {
     if (refusal?.code === "staff_role.name_taken")
@@ -253,8 +264,20 @@ export class StaffRoleDialog extends LitElement {
       };
     }
     if (refusal?.code !== "staffing.invalid") return undefined;
-    if (typeof refusal.params?.field === "string" && /^worksIn(?:\.|$)/.test(refusal.params.field))
-      return { field: "worksIn", message: t("staffing.role.areas_invalid") };
+    if (
+      typeof refusal.params?.field === "string" &&
+      /^worksIn(?:\.|$)/.test(refusal.params.field)
+    ) {
+      const missing = this.unavailablePlaces().map((area) => this.unavailablePlaceName(area));
+      return {
+        field: "worksIn",
+        message: missing.length
+          ? tf("staffing.role.untick_unavailable_places", {
+              places: conjunctionList(missing, currentLocale()),
+            })
+          : t("staffing.role.areas_invalid"),
+      };
+    }
     switch (refusal.params?.field) {
       case "name":
         return { field: "name", message: t("staffing.role.name_required") };
@@ -410,9 +433,7 @@ export class StaffRoleDialog extends LitElement {
         area.kind === "department" ? "staffing.painter.departments" : "staffing.painter.stations",
       ),
     }));
-    const missing = this.areas
-      ? values.filter((value) => !options.some((option) => option.value === value))
-      : [];
+    const missing = this.unavailablePlaces();
     return html`<wt-segmented-control
         name="worksIn"
         equal-width
@@ -447,10 +468,9 @@ export class StaffRoleDialog extends LitElement {
                 .values=${values}
                 .options=${[
                   ...options,
-                  ...missing.map((value) => ({
-                    value,
-                    label: t("staffing.role.place_unavailable"),
-                    disabled: true,
+                  ...missing.map((area) => ({
+                    value: areaKey(area),
+                    label: this.unavailablePlaceName(area),
                   })),
                 ]}
                 searchPlaceholder=${t("staffing.role.search")}
@@ -459,9 +479,10 @@ export class StaffRoleDialog extends LitElement {
                 ?disabled=${this.busy || this.areas === undefined}
                 @wt-change=${(event: CustomEvent<{ values: string[] }>) => {
                   event.stopPropagation();
-                  const worksIn = this.areas!.map(({ area }) => area).filter((area) =>
-                    event.detail.values.includes(areaKey(area)),
-                  );
+                  const worksIn = [
+                    ...this.areas!.map(({ area }) => area),
+                    ...this.unavailablePlaces(),
+                  ].filter((area) => event.detail.values.includes(areaKey(area)));
                   this.change({ ...this.draft, worksIn }, "worksIn");
                 }}
               ></wt-combobox>

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { applyTokens } from "@waitron/ui";
 import { chooseOptions, formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { codeMessage, currentLocale, setLocale } from "@waitron/dashboard-kit";
@@ -111,24 +111,48 @@ function closed() {
 }
 
 describe("staff-role dialog", () => {
-  it("keeps an unavailable saved place visible after the places load", async () => {
-    await mount({
-      ...waiter,
-      worksIn: [
-        { kind: "department", id: "dining" },
-        { kind: "station", id: "removed" },
-      ],
+  it("keeps an unavailable place until it is unticked and explains a refused save", async () => {
+    const dining = { kind: "department", id: "dining" } as const;
+    const terrace = { kind: "department", id: "terrace" } as const;
+    const removed = { kind: "station", id: "removed" } as const;
+    const api = fakeApi();
+    api.listAreas.mockResolvedValue([
+      { area: dining, name: "Dining room" },
+      { area: terrace, name: "Terrace" },
+    ]);
+    api.updateStaffRole.mockRejectedValueOnce({
+      code: "staffing.invalid",
+      params: { field: "worksIn" },
     });
+    await mount({ ...waiter, worksIn: [dining, removed] }, api);
     const places = field("wt-combobox", "places");
     await vi.waitFor(() => expect(places.disabled).toBe(false));
+    const trigger = places.shadowRoot!.querySelector<HTMLButtonElement>(".trigger")!;
+    await userEvent.click(trigger);
+    await page.getByRole("option", { name: "Terrace", exact: true }).click();
+    expect(places.values).toEqual(["department:dining", "department:terrace", "station:removed"]);
+    await page.getByRole("option", { name: "Dining room", exact: true }).click();
+    expect(places.values).toEqual(["department:terrace", "station:removed"]);
+    await userEvent.keyboard("{Escape}");
     expect(places.shadowRoot!.querySelector('[part="value"]')!.textContent?.trim()).toBe(
-      "Dining room, Unavailable place",
+      "Terrace, Unavailable prep station",
     );
-    const unavailable = [...places.shadowRoot!.querySelectorAll('[role="option"]')].find((row) =>
-      row.textContent?.includes("Unavailable place"),
+    await press();
+    await vi.waitFor(() =>
+      expect(places.error).toBe("Untick Unavailable prep station before saving."),
     );
-    expect(unavailable?.getAttribute("aria-selected")).toBe("true");
-    expect(unavailable?.getAttribute("aria-disabled")).toBe("true");
+    await userEvent.click(trigger);
+    await page.getByRole("option", { name: "Unavailable prep station", selected: true }).click();
+    expect(places.values).toEqual(["department:terrace"]);
+    await userEvent.keyboard("{Escape}");
+    expect(places.error).toBe("");
+    await press();
+    await vi.waitFor(() =>
+      expect(api.updateStaffRole).toHaveBeenLastCalledWith(
+        waiter.id,
+        expect.objectContaining({ worksIn: [terrace] }),
+      ),
+    );
   });
 
   it("requires a place on the first Save of a new restricted role", async () => {

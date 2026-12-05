@@ -190,6 +190,8 @@ departamento o puesto de preparación. En el Calendario podrás pintar personal 
 Para quitar un sitio, primero borra los bloques de ese rol en el sitio, en la temporada o el día
 especial donde los pintaste. Después vuelve a **Roles de personal** y guarda la lista más corta.
 
+Si la lista muestra un departamento o puesto de preparación no disponible, desmárcalo antes de guardar.
+
 ## Eliminar un rol de personal {#delete-staff-role}
 
 En la lista de roles de personal, elige **Eliminar** en el menú del rol. Comprueba cuántas

@@ -686,13 +686,18 @@ test("fits whole picked names in list order and restores them as the field gets 
 });
 
 test("the picked names give a field its width when it sits between other controls", async () => {
-  const { el } = await mountCombobox(
-    '<wt-combobox multiple style="display: inline-block"></wt-combobox>',
+  const outer = await mount(
+    '<div style="width: 440px"><wt-combobox multiple style="display: inline-block"></wt-combobox></div>',
   );
+  const el = outer.querySelector<WtCombobox>("wt-combobox")!;
   el.options = TAGS;
   el.values = ["vegetarian", "vegan", "gluten-free"];
   await el.updateComplete;
-  expect(fieldParts(el).value.textContent?.trim()).toBe("Gluten-free, Vegan, Vegetarian");
+  const { value } = fieldParts(el);
+  expect(value.textContent?.trim()).toBe("Gluten-free, Vegan, Vegetarian");
+  outer.style.width = "180px";
+  expect(el.getBoundingClientRect().width).toBeLessThanOrEqual(180);
+  await expect.poll(() => value.textContent?.trim()).toBe("Gluten-free +2");
 });
 
 test("the larger boxed text fits without cutting the last visible name", async () => {
@@ -733,6 +738,7 @@ test("searching the open list leaves unchanged picked names alone", async () => 
     await el.updateComplete;
     expect(optionRows(el).map((row) => row.textContent?.trim())).toEqual(["Vegetarian"]);
     expect(writes).not.toHaveBeenCalled();
+    expect(observer.takeRecords()).toEqual([]);
   } finally {
     observer.disconnect();
   }

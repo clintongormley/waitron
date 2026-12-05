@@ -177,6 +177,8 @@ In Calendar, those are the places where you can paint staffing for it.
 To take a place off a role, first remove that role's paint from the place in the season or special
 day where you painted it. Then return to **Staff roles** and save the shorter list.
 
+If the list shows an unavailable department or prep station, untick it before saving.
+
 ## Delete a staff role {#delete-staff-role}
 
 In the staff roles list, choose **Delete** from the role's row menu. Check how many people
