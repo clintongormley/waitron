@@ -5,14 +5,7 @@ import { decimal, deviceOrigin } from "@waitron/shared";
 import type { DeviceId, NodeId, SaleId, SeriesId } from "@waitron/shared";
 import { FakeFiscalBackend } from "@waitron/fiscal/src/testing/fake-backend.js";
 import type { TrustedClock } from "@waitron/fiscal";
-import {
-  CORE_MIGRATIONS,
-  captureError,
-  saleLines,
-  saleReissues,
-  sales,
-  withTransaction,
-} from "@waitron/db";
+import { CORE_MIGRATIONS, captureError, saleReissues, sales, withTransaction } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedDevice } from "@waitron/db/testing/seed.js";
@@ -22,6 +15,7 @@ import { previewCorrectionAmounts } from "./correction-history.js";
 import {
   correctionTargetFor,
   correctionTargetsFor,
+  earlierCorrectionTotalsOf,
   earlierCorrectionsOf,
   latestVersionOf,
 } from "./correction-target.js";
@@ -362,47 +356,30 @@ describe("correcting a credit", () => {
   });
 });
 
-describe("earlierCorrectionsOf", () => {
-  /** A correction of `target` by `total`, with one line of the same amount. */
-  async function correction(target: SaleId, total: string): Promise<SaleId> {
-    const id = await sale({ total, correctsSaleId: target });
-    const cents = Math.round(Number(total) * 100);
-    await suite.db.insert(saleLines).values({
-      saleId: id,
-      lineNo: 1,
-      name: "Burger",
-      descriptions: {},
-      quantity: -1000,
-      unitPrice: -cents,
-      vatRate: 1000,
-      lineTotal: cents,
-      lineGross: cents,
-    });
-    return id;
-  }
+describe("earlierCorrectionTotalsOf", () => {
+  const correction = (target: SaleId, total: string) => sale({ total, correctsSaleId: target });
 
   const read = (target: SaleId, upTo?: SaleId) =>
-    withTransaction(suite.db, async (tx) => {
-      const { corrections, lines } = await earlierCorrectionsOf(tx, target, upTo);
-      // Neither list has an order of its own, so both are compared sorted.
-      return {
-        corrections: corrections.map((row) => row.id).sort(),
-        lines: lines.map((row) => row.saleId).sort(),
-      };
-    });
-  const sorted = (...ids: SaleId[]) => ids.sort();
+    withTransaction(suite.db, async (tx) =>
+      // The rows have no order of their own, so they are compared sorted.
+      (await earlierCorrectionTotalsOf(tx, target, upTo))
+        .map((row) => `${row.id} ${row.total}`)
+        .sort(),
+    );
+  const rows = (...pairs: [SaleId, number][]) =>
+    pairs.map(([id, total]) => `${id} ${total}`).sort();
 
   it("counts only the corrections written up to and including the bound, and every one without it", async () => {
     const ticket = await sale({ total: "9.00" });
     const part = await correction(ticket, "-3.00");
     const rest = await correction(ticket, "-6.00");
-    expect(await read(ticket, part)).toEqual({ corrections: [part], lines: [part] });
-    const both = sorted(part, rest);
-    expect(await read(ticket, rest)).toEqual({ corrections: both, lines: both });
-    expect(await read(ticket)).toEqual({ corrections: both, lines: both });
+    expect(await read(ticket, part)).toEqual(rows([part, -300]));
+    const both = rows([part, -300], [rest, -600]);
+    expect(await read(ticket, rest)).toEqual(both);
+    expect(await read(ticket)).toEqual(both);
   });
 
-  it("bounds the replaced invoice's corrections and the replacement's alike", async () => {
+  it("bounds the replaced invoice's corrections and the replacement's alike, as earlierCorrectionsOf selects them", async () => {
     const ticket = await sale({ total: "9.00" });
     const before = await correction(ticket, "-1.00");
     const replacement = await sale({
@@ -412,9 +389,12 @@ describe("earlierCorrectionsOf", () => {
     });
     const part = await correction(replacement, "-2.00");
     const rest = await correction(replacement, "-6.00");
-    expect((await read(replacement, before)).corrections).toEqual([before]);
-    expect((await read(replacement, part)).corrections).toEqual(sorted(before, part));
-    expect((await read(replacement, rest)).corrections).toEqual(sorted(before, part, rest));
+    expect(await read(replacement, before)).toEqual(rows([before, -100]));
+    expect(await read(replacement, part)).toEqual(rows([before, -100], [part, -200]));
+    const all = rows([before, -100], [part, -200], [rest, -600]);
+    expect(await read(replacement, rest)).toEqual(all);
+    const full = await withTransaction(suite.db, (tx) => earlierCorrectionsOf(tx, replacement));
+    expect(full.corrections.map((row) => `${row.id} ${row.total}`).sort()).toEqual(all);
   });
 });
 

@@ -1,13 +1,14 @@
 import { and, eq, sql, type SQL, type SQLWrapper } from "drizzle-orm";
 import {
   invoiceSeries,
+  returnedSaleBills,
   saleLines,
   saleReissues,
   sales,
   workingOrders,
   type Transaction,
 } from "@waitron/db";
-import { earlierCorrectionsOf, formatInvoiceNumber, latestVersionOf } from "@waitron/core";
+import { earlierCorrectionTotalsOf, formatInvoiceNumber, latestVersionOf } from "@waitron/core";
 import { centsToDecimal, localCalendarDate, saleId as brandSaleId } from "@waitron/shared";
 import { storedInvoiceRecipient, type InvoiceRecipient } from "./invoice-selection.js";
 
@@ -134,7 +135,9 @@ async function standingAtReissue(
 
 /**
  * The dining of the order `invoiceId` was issued from. A replacement and a full invoice made from
- * a ticket have no order of their own, so it is read through the invoice replaced or the ticket.
+ * a ticket have no order of their own, so it is read through the invoice replaced or the ticket; a
+ * sale a handover returned has none either, so it is read through the bill `returned_sale_bills`
+ * names.
  */
 async function diningOf(tx: Transaction, invoiceId: string): Promise<string | null> {
   let id: string | null = invoiceId;
@@ -148,7 +151,14 @@ async function diningOf(tx: Transaction, invoiceId: string): Promise<string | nu
         reissuedFrom: saleReissues.originalSaleId,
       })
       .from(sales)
-      .leftJoin(workingOrders, eq(workingOrders.id, sales.workingOrderId))
+      .leftJoin(returnedSaleBills, eq(returnedSaleBills.saleId, sales.id))
+      .leftJoin(
+        workingOrders,
+        eq(
+          workingOrders.id,
+          sql`coalesce(${sales.workingOrderId}, ${returnedSaleBills.workingOrderId})`,
+        ),
+      )
       .leftJoin(saleReissues, eq(saleReissues.invoiceSaleId, sales.id))
       .where(eq(sales.id, id));
     if (invoice!.dining !== null) return invoice!.dining;
@@ -186,8 +196,12 @@ async function takesToZero(
     .select({ total: sales.total })
     .from(sales)
     .where(eq(sales.id, correctsSaleId));
-  const earlier = await earlierCorrectionsOf(tx, brandSaleId(correctsSaleId), brandSaleId(sale.id));
-  return earlier.corrections.reduce((sum, row) => sum + row.total, target!.total) === 0;
+  const earlier = await earlierCorrectionTotalsOf(
+    tx,
+    brandSaleId(correctsSaleId),
+    brandSaleId(sale.id),
+  );
+  return earlier.reduce((sum, row) => sum + row.total, target!.total) === 0;
 }
 
 /** Only a full invoice can be a reissue's (`sale_reissues_check_pair`), so a ticket reads nothing. */

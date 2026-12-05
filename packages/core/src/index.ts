@@ -23,6 +23,7 @@ export { customerColumns, customerOfVersion } from "./counterparty.js";
 export {
   correctionTargetFor,
   correctionTargetsFor,
+  earlierCorrectionTotalsOf,
   earlierCorrectionsOf,
   latestVersionOf,
   replacementOrSelf,

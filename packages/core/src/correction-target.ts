@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { correctivesOf, saleLines, saleReissues, sales } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { saleId as brandSaleId } from "@waitron/shared";
@@ -56,6 +56,45 @@ async function replacementsOf(
   return new Map(rows.map((row) => [brandSaleId(row.replaces!), brandSaleId(row.id)]));
 }
 
+/** The `sales` rows {@link earlierCorrectionsOf} reads for `targetId`, bounded by `upTo` when given,
+ * and the invoice `targetId` replaced, if it is a replacement. */
+async function correctionsSelection(
+  tx: Transaction,
+  targetId: SaleId,
+  upTo?: SaleId,
+): Promise<{ ofTarget: SQL | undefined; replaced: SaleId | null }> {
+  const [target] = await tx
+    .select({ correctsSaleId: sales.correctsSaleId, replacesOriginal: sales.replacesOriginal })
+    .from(sales)
+    .where(eq(sales.id, targetId));
+  const replaced =
+    target?.replacesOriginal === true && target.correctsSaleId !== null
+      ? brandSaleId(target.correctsSaleId)
+      : null;
+  const ofTarget = and(
+    correctivesOf(sql`${sales}`, sql`${replaced ?? targetId}`),
+    upTo === undefined
+      ? undefined
+      : sql`${sales}.rowid <= (select bound.rowid from ${sales} bound where bound.id = ${upTo})`,
+  );
+  return { ofTarget, replaced };
+}
+
+/**
+ * The total of each correction {@link earlierCorrectionsOf} reads for `targetId`, without their
+ * lines; with `upTo`, only those written no later than that sale, in the order this box wrote its
+ * rows (`rowid`). A handover return writes rows by issue time, so after a clock stepped back a
+ * later correction can count as earlier (A1884 D9; see `standingAtReissue`).
+ */
+export async function earlierCorrectionTotalsOf(
+  tx: Transaction,
+  targetId: SaleId,
+  upTo?: SaleId,
+): Promise<Pick<typeof sales.$inferSelect, "id" | "total">[]> {
+  const { ofTarget } = await correctionsSelection(tx, targetId, upTo);
+  return tx.select({ id: sales.id, total: sales.total }).from(sales).where(ofTarget);
+}
+
 /** What `earlierCorrectionsOf` reads: the corrections' stored figures and their lines. */
 export interface EarlierCorrections {
   corrections: Pick<
@@ -79,28 +118,13 @@ export interface EarlierCorrections {
  * (`correctionTargetFor`) owes, read through `correctivesOf`: for a replacement, the replaced
  * invoice's own (the replacement left out) and the replacement's. A line of the replaced
  * invoice's correction names that invoice's line, so it is read as naming the replacement's line
- * with the same line number. With `upTo`, only those written no later than that sale, in the order
- * this box wrote its rows (`rowid`).
+ * with the same line number.
  */
 export async function earlierCorrectionsOf(
   tx: Transaction,
   targetId: SaleId,
-  upTo?: SaleId,
 ): Promise<EarlierCorrections> {
-  const [target] = await tx
-    .select({ correctsSaleId: sales.correctsSaleId, replacesOriginal: sales.replacesOriginal })
-    .from(sales)
-    .where(eq(sales.id, targetId));
-  const replaced =
-    target?.replacesOriginal === true && target.correctsSaleId !== null
-      ? brandSaleId(target.correctsSaleId)
-      : null;
-  const ofTarget = and(
-    correctivesOf(sql`${sales}`, sql`${replaced ?? targetId}`),
-    upTo === undefined
-      ? undefined
-      : sql`${sales}.rowid <= (select bound.rowid from ${sales} bound where bound.id = ${upTo})`,
-  );
+  const { ofTarget, replaced } = await correctionsSelection(tx, targetId);
   const corrections = await tx
     .select({
       ...versionFigureColumns,
