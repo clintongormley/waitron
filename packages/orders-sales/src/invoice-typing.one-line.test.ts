@@ -79,7 +79,7 @@ async function venue(tx: Transaction) {
       saleId: sale.id,
       lineNo: 1,
       name: opts.advance ? "Payment on account" : "Burger",
-      descriptions: { "es-ES": opts.advance ? "Pago a cuenta" : "Hamburguesa" },
+      descriptions: { "es-ES": opts.advance ? "Payment on account" : "Burger" },
       quantity: 1000,
       unitPrice: total,
       vatRate: 1000,

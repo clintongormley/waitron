@@ -152,7 +152,8 @@ it("the credit of a receipt that printed a price each prints one restaurant-serv
   expect(await printedText(receiptId)).toContain(each);
 
   const credit = await printedText(creditSaleId);
-  expect(credit).toContain('"caption":"Servicio de restauración","amount":"-85,00"');
+  const service = receiptLabelsFor("es-ES").restaurantService;
+  expect(credit).toContain(`"caption":"${service}","amount":"-85,00"`);
   expect(credit).not.toContain("Steak");
   expect(credit).not.toContain(each);
 });
