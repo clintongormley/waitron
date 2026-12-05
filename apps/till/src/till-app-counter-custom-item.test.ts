@@ -569,6 +569,7 @@ const storedCustom = (id: string, over: Record<string, unknown> = {}) => ({
 /** The same line as the order's line listing reads it. */
 const listedCustom = (id: string, lineNo: number, over: Record<string, unknown> = {}) => ({
   id,
+  customerName: "Customer name",
   lineNo,
   stationId: KITCHEN.id,
   changesAfterSending: null,
@@ -1886,6 +1887,7 @@ describe("a custom item's approval at Pay", () => {
         } as never);
         vi.mocked(counter().api.getTabLines).mockResolvedValue({
           revision,
+          receiptTradingName: null,
           lines:
             revision === 2
               ? [listedCustom("l1", 1)]
@@ -2049,6 +2051,7 @@ describe("a custom item's approval at Pay", () => {
         } as never);
         vi.mocked(counter().api.getTabLines).mockResolvedValue({
           revision: 3,
+          receiptTradingName: null,
           lines: [listedCustom("l1", 1), listedCustom("l2", 2, { name: "Candles" })],
         });
         await collect(el, counter());
@@ -2415,6 +2418,7 @@ describe("a custom item's approval at Pay", () => {
       } as never);
       vi.mocked(counter().api.getTabLines).mockResolvedValue({
         revision: 3,
+        receiptTradingName: null,
         lines: [
           listedCustom("l1", 1),
           listedCustom("l2", 2, { name: "Candles", unitPriceGross: "2.00", stationId: null }),

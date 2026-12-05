@@ -69,6 +69,7 @@ function bill(status: PartyBill["status"]): PartyBill {
 /** The bill line behind a Sent row: the held Flan by default, sold as the till's Flan. */
 function line(over: Partial<TabLine> = {}): TabLine {
   return {
+    customerName: "Customer name",
     changesAfterSending: "held-or-waiting",
     id: "l-flan",
     name: "Flan",

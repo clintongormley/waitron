@@ -11,6 +11,7 @@ import { withRowRequestedAt } from "../../test/kitchen-stamps.js";
 
 function line(id: string, lineNo: number, over: Partial<TabLine> = {}): TabLine {
   return {
+    customerName: "Customer name",
     id,
     lineNo,
     stationId: "grill",

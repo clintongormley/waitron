@@ -18,6 +18,7 @@ import {
   chargesTakeawayVat,
   findFiscalModules,
   getCountryPack,
+  guestBillLabelsFor,
   getVenueSetupCountryPack,
   isValidVenueTelephone,
   receiptLabelsFor,
@@ -325,6 +326,24 @@ describe("receipt labels", () => {
     expect(receiptLabelsFor("es-ES").date).not.toBe("Data");
   });
 
+  it("finds a locale's guest's bill words as it finds its receipt labels, Spain's Spanish ones otherwise", () => {
+    const guest = getCountryPack("ES")!.guestBillLabels!;
+    for (const locale of ["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"])
+      expect(guestBillLabelsFor(locale), locale).toBe(guest[locale]);
+    for (const locale of ["es", "en", "ca", "gl", "eu", "fr-FR", "en-US", "ca-ES-valencia-extra"])
+      expect(guestBillLabelsFor(locale), locale).toBe(guest["es-ES"]);
+  });
+
+  it.each(["constructor", "__proto__", "toString"])(
+    "gives Spain's Spanish words for %s, a name every object inherits",
+    (locale) => {
+      const pack = getCountryPack("ES")!;
+      expect(receiptLabelsFor(locale)).toBe(spain["es-ES"]);
+      expect(guestBillLabelsFor(locale)).toBe(pack.guestBillLabels!["es-ES"]);
+      expect(receiptSampleItemsFor(locale)).toBe(pack.receiptSampleItems!["es-ES"]);
+    },
+  );
+
   it("prints Spain's Spanish labels for a locale no installed pack labels", () => {
     for (const locale of ["es", "fr-FR"]) expect(receiptLabelsFor(locale)).toBe(spain["es-ES"]);
   });
@@ -433,9 +452,14 @@ describe("recipient country names", () => {
       expect(receiptCountryNameFor("ES", locale)).toBe(getCountryPack("ES")!.countryNames![locale]);
     },
   );
-  it.each(["unknown", "es"])("keeps Spain receipts Spanish for %s", (locale) => {
-    expect(receiptCountryNameFor("ES", locale)).toBe(getCountryPack("ES")!.countryNames!["es-ES"]);
-  });
+  it.each(["unknown", "es", "constructor", "toString"])(
+    "keeps Spain receipts Spanish for %s",
+    (locale) => {
+      expect(receiptCountryNameFor("ES", locale)).toBe(
+        getCountryPack("ES")!.countryNames!["es-ES"],
+      );
+    },
+  );
   it("names countries in the screen language and falls back to English", () => {
     expect(countryNameFor("ES", "en-GB")).toBe("Spain");
     expect(countryNameFor("ES", "unknown")).toBe("Spain");

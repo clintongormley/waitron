@@ -13,6 +13,7 @@ import type { WtButton } from "@waitron/ui";
 
 function line(id: string, lineNo: number, over: Partial<TabLine> = {}): TabLine {
   return {
+    customerName: "Customer name",
     id,
     lineNo,
     stationId: "bar",

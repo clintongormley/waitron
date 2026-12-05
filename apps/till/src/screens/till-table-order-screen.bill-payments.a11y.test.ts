@@ -50,6 +50,7 @@ const bill: PartyBill = {
 
 function line(over: Partial<TabLine>): TabLine {
   return {
+    customerName: "Customer name",
     changesAfterSending: null,
     stationId: null,
     movable: false,

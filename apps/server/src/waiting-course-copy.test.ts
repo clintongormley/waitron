@@ -25,7 +25,7 @@ import {
   workingOrders,
 } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
-import { readContentLanguages, writeContentLanguages } from "@waitron/menu";
+import { readContentLanguages, readReceiptLanguage, writeContentLanguages } from "@waitron/menu";
 import { createPrinter } from "@waitron/printing";
 import { kitchenNotices, setRoutingCell } from "@waitron/venue-service";
 import type { AttendanceRecorder } from "./attendance-capture.js";
@@ -281,7 +281,9 @@ describe("A803 waiting copy: copyHeldGroups", () => {
       { names: ["Flan"], release: "hold" },
       { names: ["Water"], release: "fire", courseId: null },
     ]);
-    const lines = await inTx(v, (tx) => readBillLines(tx, billId));
+    const lines = await inTx(v, async (tx) =>
+      readBillLines(tx, billId, (await readReceiptLanguage(tx)).locale),
+    );
     const flan = lines.find((line) => line.name === "Flan")!;
     expect(flan.course?.name).toBe("Desserts");
     expect(flan.groupId).not.toBeNull();
@@ -295,9 +297,11 @@ describe("A803 waiting copy: copyHeldGroups", () => {
   describe("A803 waiting mark: the rows' own read says whether a dish waits, as the order screen's released does", () => {
     /** One dish's mark as the bill's lines give it, beside the order screen's row for that dish. */
     async function markOf(partyId: string, billId: string, name: string) {
-      const line = (await inTx(v, (tx) => readBillLines(tx, billId))).find(
-        (each) => each.name === name && each.parentLineNo === null,
-      )!;
+      const line = (
+        await inTx(v, async (tx) =>
+          readBillLines(tx, billId, (await readReceiptLanguage(tx)).locale),
+        )
+      ).find((each) => each.name === name && each.parentLineNo === null)!;
       const orders = await inTx(v, (tx) => readCurrentOrders(tx, partyId));
       const row = orders.groups.flatMap((group) => group.rows).find((each) => each.name === name)!;
       return {
@@ -390,7 +394,9 @@ describe("A803 waiting copy: copyHeldGroups", () => {
         { names: ["Flan"], release: "hold" },
       ]);
       const extra = await addExtra(a.billId, (await lineOf(a.billId, "Flan")).id);
-      const lines = await inTx(v, (tx) => readBillLines(tx, a.billId));
+      const lines = await inTx(v, async (tx) =>
+        readBillLines(tx, a.billId, (await readReceiptLanguage(tx)).locale),
+      );
       expect(lines.map((line) => [line.id === extra, line.name, line.waitsInHeldGroup])).toEqual([
         [false, "Burger", undefined],
         [false, "Flan", true],

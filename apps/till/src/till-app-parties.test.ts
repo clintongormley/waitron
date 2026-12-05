@@ -991,7 +991,7 @@ describe("till-app: the party's bills and Finish table", () => {
     await flush(el);
     expect(figures(el)).toEqual(figuresOf("18.50", "48.50"));
 
-    answerLines({ lines: [tabLine], revision: 1 });
+    answerLines({ lines: [tabLine], revision: 1, receiptTradingName: null });
     await flush(el);
 
     expect(figures(el)).toEqual(figuresOf("18.50", "48.50"));
@@ -3721,7 +3721,11 @@ describe("till-app: moving a bill", () => {
       outstanding: "0.00",
     };
     bills.mockResolvedValue([replacement]);
-    vi.mocked(api.getTabLines).mockResolvedValue({ lines: [], revision: 0 });
+    vi.mocked(api.getTabLines).mockResolvedValue({
+      lines: [],
+      revision: 0,
+      receiptTradingName: null,
+    });
 
     emit(order, "move-bill", { to: { counter: true } });
     await flush(el);

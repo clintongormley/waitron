@@ -85,6 +85,7 @@ const product = (id: string, name: string, unitPrice: string): TillProduct => ({
 });
 
 const tabLine = (over: Partial<TabLine> & Pick<TabLine, "id" | "lineNo">): TabLine => ({
+  customerName: "Customer name",
   changesAfterSending: null,
   stationId: null,
   movable: false,
@@ -158,6 +159,7 @@ function listing(
   draughtBeerQuantity = "1.000",
 ): TabLines {
   return {
+    receiptTradingName: null,
     revision,
     lines: [
       tabLine({
@@ -3856,6 +3858,7 @@ describe("A1208 actions on a retrieved row of identical portions", () => {
       })),
     }) as HeldOrder;
   const portionsListed = (): TabLines => ({
+    receiptTradingName: null,
     revision: 4,
     lines: ["b-1", "b-2", "b-3"].map((id, i) =>
       tabLine({

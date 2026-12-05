@@ -52,6 +52,7 @@ const bills: PartyBill[] = ["main", "other"].map((workingOrderId, index) => ({
   receiptAvailable: false,
 }));
 const lines: TabLine[] = [1, 2].map((lineNo) => ({
+  customerName: "Customer name",
   changesAfterSending: null,
   id: `line-${lineNo}`,
   name: lineNo === 1 ? "Staff Beer" : "Staff Wine",

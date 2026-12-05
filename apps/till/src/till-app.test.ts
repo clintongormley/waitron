@@ -7782,6 +7782,7 @@ describe("till-app", () => {
 
   describe("a stored line of two cafés the listing shows is not a portion (A1208)", () => {
     const listedCoffee = (over: Partial<TabLine> = {}): TabLine => ({
+      customerName: "Customer name",
       changesAfterSending: "held-or-waiting",
       stationId: null,
       movable: false,
@@ -9176,6 +9177,7 @@ describe("till-app", () => {
   ])("does not ask to choose a renamed answer again: $kitchen", async ({ sentAt, firedAt }) => {
     const offering: TillProduct = { ...coffee, offeredModifiers: [donenessList] };
     const listed: TabLine = {
+      customerName: "Customer name",
       changesAfterSending: "held-or-waiting",
       stationId: null,
       movable: false,
@@ -11342,6 +11344,7 @@ describe("till-app", () => {
 
     describe("table-order screen", () => {
       const tabLine: TabLine = {
+        customerName: "Customer name",
         changesAfterSending: "held-or-waiting",
         stationId: null,
         movable: false,

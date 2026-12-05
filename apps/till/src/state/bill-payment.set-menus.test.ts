@@ -4,6 +4,7 @@ import type { TabLine } from "../api/kitchen-api.js";
 import { payLines } from "./bill-payment.js";
 
 const row = (over: Partial<TabLine> & Pick<TabLine, "lineNo">): TabLine => ({
+  customerName: "Customer name",
   changesAfterSending: null,
   stationId: null,
   movable: false,

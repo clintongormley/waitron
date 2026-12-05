@@ -1,5 +1,6 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 import {
+  GUEST_BILL_LABEL_KEYS,
   RECEIPT_LABEL_KEYS,
   contentLanguageRules,
   findAdministrativeAreaByPostalCode,
@@ -400,6 +401,32 @@ describe("receipt labels", () => {
         expect(typeof labels?.[key], key).toBe("string");
         expect(labels?.[key].trim(), key).not.toBe("");
       }
+    },
+  );
+
+  it("words the guest's bill in the pack's receipt languages and English", () => {
+    expect(Object.keys(SPAIN.guestBillLabels ?? {}).sort()).toEqual(
+      [...SPAIN.invoiceLocales, "en-GB"].sort(),
+    );
+  });
+
+  it("uses the Valencian heading on the guest's bill and the other Catalan words", () => {
+    expect(SPAIN.guestBillLabels?.["ca-ES-valencia"]).toEqual({
+      ...SPAIN.guestBillLabels?.["ca-ES"],
+      heading: "Ací té el seu compte",
+    });
+  });
+
+  it.each([...SPAIN.invoiceLocales, "en-GB"])(
+    "gives %s every guest's bill word as non-empty text, the table line naming its table",
+    (locale) => {
+      const labels = SPAIN.guestBillLabels?.[locale];
+      expect(Object.keys(labels ?? {}).sort()).toEqual([...GUEST_BILL_LABEL_KEYS].sort());
+      for (const key of GUEST_BILL_LABEL_KEYS) {
+        expect(typeof labels?.[key], key).toBe("string");
+        expect(labels?.[key].trim(), key).not.toBe("");
+      }
+      expect(labels?.table).toContain("{table}");
     },
   );
 

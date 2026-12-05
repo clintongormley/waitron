@@ -65,6 +65,7 @@ export const sentCurrent = (
 
 /** The bill line behind one portion of a burger, which makes identical portions one row. */
 export const burgerLine = (id: string, lineNo: number): TabLine => ({
+  customerName: "Customer name",
   id,
   lineNo,
   stationId: null,

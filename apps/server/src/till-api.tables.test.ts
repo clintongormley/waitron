@@ -8,23 +8,29 @@ import { observedGroupSubmitBody, placeGroupedRound } from "./testing/group-subm
 import { createZone } from "./testing/service-zone.js";
 import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
-import { withTransaction } from "@waitron/db";
+import { dayCutoverChanges, departments, readTaxpayer, withTransaction } from "@waitron/db";
 import type { Database } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { setRoutingCell } from "@waitron/venue-service";
+import { createDepartment, createServiceZone, setRoutingCell } from "@waitron/venue-service";
 import { seedKitchenStation, seedNode, seedVenue } from "@waitron/db/testing/seed.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { hashPin, loginWithPin } from "@waitron/identity";
-import { assignMenuToVenue, createMenu, createCategory, createProduct } from "@waitron/menu";
+import {
+  assignMenuToVenue,
+  createMenu,
+  createCategory,
+  createProduct,
+  setProductVariants,
+} from "@waitron/menu";
 import { jobOrigin, nodeId as brandNodeId } from "@waitron/shared";
 import type { FiscalBackend, TrustedClock } from "@waitron/fiscal";
 import type { Logger, LogLevel } from "./logger.js";
 import { mountTillApi } from "./till-api.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import { seedLegacySellingUnits } from "./testing/seed-units.js";
-import { offerProducts } from "./testing/zone-offers.js";
+import { offerProducts, type ZoneOffers } from "./testing/zone-offers.js";
 import "./errors.js";
 import { cancelItemRequest } from "./testing/cancel-line.js";
 import { createTable } from "./testing/live-table.js";
@@ -806,4 +812,152 @@ it("answers a table's state without the old columns", async () => {
     expect(row).not.toHaveProperty(key);
   }
   expect(row.today).not.toBeNull();
+});
+
+describe("the lines read as the guest's bill shows it", () => {
+  /** A table in a zone of a new department, its tab holding one round of `lines`. */
+  async function billInDepartment(
+    department: { tradingName: string; printTradingName: boolean },
+    lines: (offers: ZoneOffers) => unknown[],
+  ): Promise<string> {
+    const suffix = randomUUID().slice(0, 8);
+    const zone = await withTransaction(suite.db, async (tx) => {
+      const created = await createDepartment(tx, {
+        name: `Guest bill ${suffix}`,
+        tradingName: department.tradingName,
+        orderStart: "table",
+      });
+      await tx
+        .update(departments)
+        .set({ printTradingName: department.printTradingName })
+        .where(eq(departments.id, created.id));
+      return createServiceZone(tx, { name: `Guest zone ${suffix}`, departmentId: created.id });
+    });
+    const offers = await withTransaction(suite.db, (tx) =>
+      offerProducts(tx, {
+        zone: { zoneId: zone.id },
+        orderStart: "table",
+        productIds: [productId],
+      }),
+    );
+    const { id } = await withTransaction(suite.db, (tx) =>
+      createTable(tx, { label: `G-${suffix}`, zoneId: zone.id }),
+    );
+    const { tabId, partyId } = await seat(id);
+    expect((await sendRound(partyId, lines(offers))).status).toBe(200);
+    return tabId;
+  }
+
+  async function readLines(tabId: string) {
+    const res = await request(`/api/working-orders/${tabId}/lines`);
+    expect(res.status).toBe(200);
+    return (await res.json()) as {
+      lines: { productId: string; name: string; customerName: string }[];
+      receiptTradingName: string | null;
+    };
+  }
+
+  it("names each line by its customer-facing text, never its staff or kitchen name", async () => {
+    const { burger, fries, large } = await withTransaction(suite.db, async (tx) => {
+      const category = await createCategory(tx, { name: `Burgers ${randomUUID().slice(0, 6)}` });
+      const product = (name: string, customer: string, kitchenName: string) =>
+        createProduct(tx, {
+          categoryId: category.id,
+          name,
+          customerName: { es: customer },
+          kitchenName,
+          pricingUnit: "each",
+          unitPrice: "8.00",
+        });
+      const beef = await product("Burg. beef", "Beef burger", "BRGR");
+      const chips = await product("Frs", "Chips", "FRY");
+      const [variant] = await setProductVariants(
+        tx,
+        chips.id,
+        [
+          {
+            name: "Lg",
+            customerName: { es: "Large" },
+            kitchenName: "LG",
+            image: null,
+            unitPrice: "4.00",
+            available: true,
+          },
+        ],
+        "es-ES",
+      );
+      return { burger: beef.id, fries: chips.id, large: variant!.id };
+    });
+    const offers = await withTransaction(suite.db, (tx) =>
+      offerProducts(tx, {
+        zone: { zoneId: tablesZoneId },
+        orderStart: "table",
+        productIds: [burger, fries],
+      }),
+    );
+    const { id } = await withTransaction(suite.db, (tx) =>
+      createTable(tx, { label: `B-${randomUUID().slice(0, 8)}`, zoneId: tablesZoneId }),
+    );
+    const { tabId, partyId } = await seat(id);
+    const round = await sendRound(partyId, [
+      { menuItemId: offers.offerFor(burger), quantity: "1" },
+      { menuItemId: offers.offerFor(fries), variantId: large, quantity: "1" },
+    ]);
+    expect(round.status).toBe(200);
+
+    const { lines } = await readLines(tabId);
+    expect(lines.map(({ name, customerName }) => ({ name, customerName }))).toEqual([
+      { name: "Burg. beef", customerName: "Beef burger" },
+      { name: "Frs (Lg)", customerName: "Chips (Large)" },
+    ]);
+  });
+
+  it("reads without the business-day history, for the lines and the party's split sources", async () => {
+    const { id } = await withTransaction(suite.db, (tx) =>
+      createTable(tx, { label: `H-${randomUUID().slice(0, 8)}`, zoneId: tablesZoneId }),
+    );
+    const { tabId, partyId } = await seat(id);
+    expect((await sendRound(partyId, [{ menuItemId, quantity: "1" }])).status).toBe(200);
+    const history = await withTransaction(suite.db, (tx) => tx.select().from(dayCutoverChanges));
+    expect(history).not.toEqual([]);
+    await withTransaction(suite.db, (tx) => tx.delete(dayCutoverChanges));
+    try {
+      expect((await readLines(tabId)).lines.map((line) => line.customerName)).toEqual([
+        "Agua mineral",
+      ]);
+      const sources = await request(`/api/parties/${partyId}/split-sources`);
+      expect(sources.status).toBe(200);
+      const { bills } = (await sources.json()) as {
+        bills: { billId: string; lines: { customerName: string }[] }[];
+      };
+      expect(bills.map((bill) => bill.lines.map((line) => line.customerName))).toEqual([
+        ["Agua mineral"],
+      ]);
+    } finally {
+      await withTransaction(suite.db, (tx) => tx.insert(dayCutoverChanges).values(history));
+    }
+  });
+
+  it("carries the trading name a receipt issued now would print, and null when it would print none", async () => {
+    const legalName = (await withTransaction(suite.db, readTaxpayer))!.legalName;
+    const oneLine = (offers: ZoneOffers) => [
+      { menuItemId: offers.offerFor(productId), quantity: "1" },
+    ];
+    const printed = await billInDepartment(
+      { tradingName: "Casa Pepe", printTradingName: true },
+      oneLine,
+    );
+    const notPrinted = await billInDepartment(
+      { tradingName: "Casa Pepe", printTradingName: false },
+      oneLine,
+    );
+    const legal = await billInDepartment(
+      { tradingName: legalName, printTradingName: true },
+      oneLine,
+    );
+
+    expect((await readLines(printed)).receiptTradingName).toBe("Casa Pepe");
+    expect((await readLines(notPrinted)).receiptTradingName).toBeNull();
+    expect((await readLines(legal)).receiptTradingName).toBeNull();
+  });
 });

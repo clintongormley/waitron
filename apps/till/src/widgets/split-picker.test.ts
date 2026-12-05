@@ -21,6 +21,7 @@ import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 
 function line(id: string, lineNo: number, over: Partial<TabLine> = {}): TabLine {
   return {
+    customerName: "Customer name",
     id,
     lineNo,
     stationId: "bar",

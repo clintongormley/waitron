@@ -62,6 +62,7 @@ const menus: TillZoneMenu[] = servedMenus(
 
 const lines: TabLine[] = [
   {
+    customerName: "Customer name",
     changesAfterSending: "held-or-waiting",
     stationId: null,
     movable: false,
@@ -84,6 +85,7 @@ const lines: TabLine[] = [
     parentProductId: null,
   },
   {
+    customerName: "Customer name",
     changesAfterSending: "held-or-waiting",
     stationId: null,
     movable: false,
@@ -201,6 +203,7 @@ describe.each(["light", "dark"] as const)("till-table-order-screen a11y (%s them
     // The child row is painted muted and a size down from its dish, so its contrast is its own
     // state — the scan above, which has no child row, cannot see it.
     const childLine: TabLine = {
+      customerName: "Customer name",
       changesAfterSending: null,
       stationId: null,
       movable: false,

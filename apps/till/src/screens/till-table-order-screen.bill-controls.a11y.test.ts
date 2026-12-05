@@ -99,6 +99,7 @@ describe.each(["light", "dark"] as const)("Table and bill actions in the %s them
   describe.each(menuStates)("%s", (_name, bills, orderId, party) => {
     it.each(["closed", "open"] as const)("is accessible %s", async (state) => {
       const line = {
+        customerName: "Customer name",
         changesAfterSending: null,
         id: "line-1",
         name: "Beer",

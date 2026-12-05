@@ -86,6 +86,7 @@ const abandoned: PartyBill = {
 };
 
 const wine: TabLine = {
+  customerName: "Customer name",
   changesAfterSending: null,
   stationId: null,
   movable: false,

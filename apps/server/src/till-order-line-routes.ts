@@ -16,6 +16,7 @@ import { parseLateSend, withLateSendCheck } from "./late-send.js";
 import { sendingCfg } from "./made-here.js";
 import type { BillEditExpected } from "./order-drafts.js";
 import { partyRevisionOfOrder } from "./parties.js";
+import { readBillReceiptTradingName } from "./receipt-guests.js";
 import { requestCfg } from "./request-config.js";
 import { moveDishesToStation } from "./station-move.js";
 import { readTabLines } from "./stored-order-lines.js";
@@ -128,6 +129,7 @@ export function mountTillOrderLineRoutes(
         return {
           lines: await readTabLines(tx, id),
           revision: await readOrderRevision(tx, id),
+          receiptTradingName: await readBillReceiptTradingName(tx, id),
         };
       });
       return c.json(tab);

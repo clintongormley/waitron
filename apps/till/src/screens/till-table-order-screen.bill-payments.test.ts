@@ -57,6 +57,7 @@ const partlyPaid: PartyBill = { ...untouched, outstanding: "39.00", hasPayments:
 
 function line(over: Partial<TabLine>): TabLine {
   return {
+    customerName: "Customer name",
     changesAfterSending: null,
     stationId: null,
     movable: false,

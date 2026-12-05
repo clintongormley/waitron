@@ -412,10 +412,13 @@ export interface PassReleaseAsk {
 export interface PassReleaseResult {
   releasedTicketItemIds: string[];
 }
-/** `GET /api/working-orders/:id/lines` — an open tab's lines and the revision they were read at. */
+/** `GET /api/working-orders/:id/lines`: an open tab's lines. */
 export interface TabLines {
   lines: TabLine[];
   revision: number;
+  /** The trading name a receipt issued now for this bill would print above the legal name; null
+   * when it would print none. */
+  receiptTradingName: string | null;
 }
 /**
  * One line of a bill: an open one from `GET /api/working-orders/:id/lines`, an open or presented
@@ -435,6 +438,9 @@ export interface TabLine {
   /** The line's frozen STAFF label — the variant's name on a variant line, else the product's. Absent
    * only on a fixture that omits it, which falls back to the live menu name. */
   name?: string;
+  /** The line's customer-facing name in the venue's first receipt language, as its receipt prints
+   * it. */
+  customerName: string;
   /** The dish's recorded answers with their list ids and frozen names. */
   optionSnapshots?: OptionSnapshot[];
   lineNo: number;

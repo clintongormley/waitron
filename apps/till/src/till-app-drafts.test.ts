@@ -9250,6 +9250,7 @@ describe("native app phone order view with mixed dish families", () => {
             afterGroupId: null,
           });
           const source: import("./api/kitchen-api.js").TabLine = {
+            customerName: "Customer name",
             changesAfterSending: null,
             id: "review-source",
             name: "Recorded dish",

@@ -1,6 +1,7 @@
 import type { TabLine } from "../api/kitchen-api.js";
 
 export const storedDish: TabLine = {
+  customerName: "Customer name",
   changesAfterSending: "held-or-waiting",
   id: "stored-dish",
   lineNo: 1,

@@ -1,11 +1,12 @@
 import { and, eq, inArray, ne } from "drizzle-orm";
 import type { RecordSaleInput } from "@waitron/core";
-import { parties, sales, workingOrders } from "@waitron/db";
+import { parties, readTaxpayer, sales, workingOrders } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { defaultGuestCount, isValidGuestCount } from "@waitron/shared";
 import { invalid } from "./bill-allocation.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { partyFamily } from "./parties.js";
+import { printedTradingName } from "./receipt-facts.js";
 
 /** The guest count a payment request chose: a count, `null` for no line, `undefined` when it sent none. */
 export type GuestCountChoice = number | null | undefined;
@@ -22,8 +23,7 @@ export async function saleReceiptFacts(
   counterparty: RecordSaleInput["counterparty"],
   choice: GuestCountChoice,
 ): Promise<NonNullable<RecordSaleInput["receipt"]>> {
-  const context = await VENUE_SERVICE.findOrderContext(tx, workingOrderId);
-  const header = await VENUE_SERVICE.saleReceiptHeader(tx, context?.zoneId ?? null);
+  const header = await billReceiptHeader(tx, workingOrderId);
   const guestCount =
     counterparty == null
       ? choice === undefined
@@ -31,6 +31,27 @@ export async function saleReceiptFacts(
         : choice
       : null;
   return { ...header, guestCount };
+}
+
+async function billReceiptHeader(tx: Transaction, workingOrderId: string) {
+  const context = await VENUE_SERVICE.findOrderContext(tx, workingOrderId);
+  return VENUE_SERVICE.saleReceiptHeader(tx, context?.zoneId ?? null);
+}
+
+/** The trading name a receipt issued now for this bill would print above the legal name, or null
+ * when it would print none. */
+export async function readBillReceiptTradingName(
+  tx: Transaction,
+  workingOrderId: string,
+): Promise<string | null> {
+  const header = await billReceiptHeader(tx, workingOrderId);
+  const legalName = (await readTaxpayer(tx))?.legalName ?? "";
+  return (
+    printedTradingName(
+      { tradingName: header.tradingName, printTradingName: header.printsTradingName },
+      legalName,
+    ) ?? null
+  );
 }
 
 /** The default as the row can hold it: a party's count above 999, which the parties table allows, stores no line. */

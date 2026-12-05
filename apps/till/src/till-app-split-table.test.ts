@@ -68,6 +68,7 @@ const bills = (revision = 0): PartyBill[] => [
 
 function dish(id: string, lineNo: number): TabLine {
   return {
+    customerName: "Customer name",
     id,
     lineNo,
     stationId: "bar",

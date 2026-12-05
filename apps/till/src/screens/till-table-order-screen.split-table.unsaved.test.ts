@@ -19,6 +19,7 @@ import { partyBill, switcherParty } from "./till-table-order-screen.bill-switche
 
 function dish(id: string, lineNo: number): TabLine {
   return {
+    customerName: "Customer name",
     id,
     lineNo,
     stationId: "bar",
