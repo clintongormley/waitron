@@ -2205,7 +2205,7 @@ describe("the corrective invoice (R5)", () => {
     corrects: undefined,
     invoiceType: "F2",
     invoiceNumber: "FS/124",
-    credits: { ...RECEIPT, issuedOffsetMinutes: 60 },
+    credits: { ...RECEIPT, issuedOffsetMinutes: 60, oneLine: "service" },
   };
 
   it.each([
@@ -2241,7 +2241,7 @@ describe("the corrective invoice (R5)", () => {
     ["58mm", "en-GB"],
     ["80mm", "en-GB"],
   ] as const)(
-    "prints a credit as a receipt with negative amounts naming the receipt it credits, on %s in %s",
+    "prints a credit as a receipt with one restaurant-service line naming the receipt it credits, on %s in %s",
     (paperWidth, locale) => {
       const label = receiptLabelsFor(locale);
       const lines = printed(CREDIT, paperWidth, locale);
@@ -2254,7 +2254,8 @@ describe("the corrective invoice (R5)", () => {
         ].join(" "),
       );
       const dish = CREDIT.lines[0]!.descriptions[locale]!;
-      expect(lines).toContain(`-1 ${dish} ${formatAmount("-6.00", locale)}`);
+      expect(lines).toContain(`${label.restaurantService} ${formatAmount("-5.00", locale)}`);
+      expect(lines.join("\n")).not.toContain(dish);
       for (const absent of [label.correctiveInvoice, label.rectificationAmount]) {
         expect(lines.join("\n")).not.toContain(absent);
       }

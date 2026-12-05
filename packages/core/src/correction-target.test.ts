@@ -384,7 +384,10 @@ describe("earlierCorrectionsOf", () => {
   const read = (target: SaleId, upTo?: SaleId) =>
     withTransaction(suite.db, async (tx) => {
       const { corrections, lines } = await earlierCorrectionsOf(tx, target, upTo);
-      return { corrections: corrections.map((row) => row.id), lines: lines.map((row) => row.saleId) };
+      return {
+        corrections: corrections.map((row) => row.id),
+        lines: lines.map((row) => row.saleId),
+      };
     });
 
   it("counts only the corrections written up to and including the bound, and every one without it", async () => {

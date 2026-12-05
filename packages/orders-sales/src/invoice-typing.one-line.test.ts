@@ -197,7 +197,9 @@ it("reads the takeaway dining of the ticket a full invoice was made from, throug
     const { invoice } = await reissue(await bill(1950, { dining: "takeaway" }));
     const backedOut = await correct(invoice, -1950, { correctionReason: "article_80" });
     expect(await oneLineOf(tx, backedOut)).toEqual({ corrects: "takeaway", credits: undefined });
-    const replaced = await replace((await reissue(await bill(1950, { dining: "takeaway" }))).invoice);
+    const replaced = await replace(
+      (await reissue(await bill(1950, { dining: "takeaway" }))).invoice,
+    );
     expect((await oneLineOf(tx, await correct(replaced, -1950))).corrects).toBe("takeaway");
     const { invoice: eatenIn } = await reissue(await bill(7150));
     expect((await oneLineOf(tx, await correct(eatenIn, -7150))).corrects).toBe("service");
