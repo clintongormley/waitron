@@ -611,7 +611,6 @@ import type { EquipmentCode } from "./state/equipment-nfc.js";
 import { isVersionRefusal } from "./state/menu-refresh.js";
 import { isOrderGone } from "./state/counter-copies-read.js";
 import { movedToTableNotice } from "./screens/bill-money-notice.js";
-import { refundedText } from "./widgets/payment-taken.js";
 import {
   billRefunding,
   chooseRefundPayment,
@@ -620,6 +619,8 @@ import {
   refundBalance,
   readRefundBalance,
   renderBillRefunding,
+  shownRefundOutcome,
+  type BillRefundOutcome,
 } from "./screens/till-bill-refund.js";
 import type { ShellAffordance } from "./widgets/till-shell.js";
 import type { BasketRefusal, OrderLine } from "./state/working-order.js";
@@ -2763,7 +2764,7 @@ export class TillApp extends LitElement {
   @state() private cancelCreditApprovers?: StaffMember[];
   @state() private cancelCreditApproverError: ApproverRefusal | null = null;
   @state() private billRefunding: BillRefunding | null = null;
-  @state() private refundedOn?: { text: string; current: () => boolean };
+  @state() private refundedOn?: BillRefundOutcome;
   #billRefunds = 0;
   /** The people who can approve the refund being confirmed; set, their PIN prompt is open. */
   @state() private refundApprovers?: StaffMember[];
@@ -13145,7 +13146,8 @@ export class TillApp extends LitElement {
       if (direct !== undefined) {
         this.billPaying = null;
         this.refundedOn = undefined;
-        this.billRefunding = direct;
+        if ("error" in direct) this.errorKey = direct.error;
+        else this.billRefunding = direct;
         return;
       }
       this.billPaying = { ...now, openingRefund: false };
@@ -13333,7 +13335,6 @@ export class TillApp extends LitElement {
     }
   }
 
-  /** The bill on screen's lines as an item payment offers them, named as staff know them. */
   #payLinesOnScreen(refunding = false): PayLine[] {
     const bill = this.partyBills.find(({ workingOrderId }) => workingOrderId === this.activeTabId);
     const linesFor = refunding ? payLines : itemsPayLines;
@@ -13459,9 +13460,7 @@ export class TillApp extends LitElement {
   #billPayingNow(id: number): BillPaying | null {
     return this.billPaying?.id === id ? this.billPaying : null;
   }
-  /** The bill's balance read again into the dialog `id` and the screen, and returned. A failed read
-   * says so above the dialog's action unless it already shows a refusal. Given `order`, a read that
-   * frees the bill reads the order's amounts again too. */
+  /** A balance that releases a held payment also refreshes the order. */
   async #rereadBillPaying(
     id: number,
     billId: string,
@@ -14738,7 +14737,7 @@ export class TillApp extends LitElement {
     if (paying !== null)
       this.billPaying = { ...paying, balance: result.balance, taken: null, refunded };
     else if (open.live)
-      this.refundedOn = { text: refundedText(refunded), current: open.live.current };
+      this.refundedOn = { id: result.refund.id, notice: refunded, current: open.live.current };
     if (open.surface === "counter" && result.balance.status === "settled") {
       if (!this.#hasLeftCounterOrder(open.billId, open.visit)) await this.#newSaleAfterSettled();
       return;
@@ -15141,7 +15140,7 @@ export class TillApp extends LitElement {
         .payRest=${this.#basketPaidInPart()?.outstanding ?? null}
         .overpaidBalance=${this.#counterBillBalance.balanceFor(this.#basketPaidInPart())}
         .overpaidBusy=${this.overpaidBusy}
-        .refundOutcome=${this.refundedOn?.current() ? this.refundedOn.text : undefined}
+        .refundOutcome=${shownRefundOutcome(this.refundedOn, this.#counterBillBalance.balanceFor(this.#basketPaidInPart()))}
         .keepsTips=${this.tipsEnabled && this.permissions.includes("payment.take")}
         .cardProvider=${this.#cardReader()}
         .takesCash=${this.#takesCash()}
@@ -15309,7 +15308,7 @@ export class TillApp extends LitElement {
       .billBalanceFailed=${this.failedBillBalanceFor === this.activeTabId}
       .tipsEnabled=${this.tipsEnabled}
       .overpaidBusy=${this.overpaidBusy}
-      .refundOutcome=${this.refundedOn?.current() ? this.refundedOn.text : undefined}
+      .refundOutcome=${shownRefundOutcome(this.refundedOn, this.billBalance)}
       .paymentConfirmation=${this.activeTabId === undefined ? undefined : this.#unansweredWholePayments.get(this.activeTabId)}
       .billPaymentHeld=${this.activeTabId !== undefined && this.#billPaymentHeld(this.activeTabId)}
       .finishRefused=${this.finishRefused}
@@ -15536,7 +15535,7 @@ export class TillApp extends LitElement {
           .billBalanceFailed=${this.failedBillBalanceFor === this.activeTabId}
           .tipsEnabled=${this.tipsEnabled}
           .overpaidBusy=${this.overpaidBusy}
-          .refundOutcome=${this.refundedOn?.current() ? this.refundedOn.text : undefined}
+          .refundOutcome=${shownRefundOutcome(this.refundedOn, this.billBalance)}
           .paymentConfirmation=${this.activeTabId === undefined ? undefined : this.#unansweredWholePayments.get(this.activeTabId)}
           .billPaymentHeld=${this.activeTabId !== undefined && this.#billPaymentHeld(this.activeTabId)}
           .finishRefused=${this.finishRefused}

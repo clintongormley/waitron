@@ -6,10 +6,11 @@ import type { BillBalance, BillPaymentView, BillRefundResult } from "../api/paym
 import { t } from "../i18n/t.js";
 import { moneyPlus, refundableOf, refundOffered } from "../state/bill-payment.js";
 import { overpaidOf } from "../state/bill-state.js";
+import type { CounterError } from "../state/counter-error.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import type { BillPaying, PayingOrder } from "../state/table-pay-quote.js";
 import type { BillRefunding } from "../state/till-app-types.js";
-import type { RefundNotice } from "../widgets/payment-taken.js";
+import { refundedText, type RefundNotice } from "../widgets/payment-taken.js";
 import type { ApproverRefusal } from "../widgets/supervisor-override-dialog.js";
 import "../widgets/bill-refund-dialog.js";
 
@@ -82,7 +83,8 @@ export function directBillRefund(
   pay: BillPaying,
   order: PayingOrder,
   current: () => boolean,
-): BillRefunding | null | undefined {
+): BillRefunding | { error: CounterError } | undefined {
+  if (pay.refusal?.code === "unread") return { error: "bill_pay.balance_unavailable" };
   if (
     pay.balance === null ||
     pay.printed ||
@@ -91,16 +93,15 @@ export function directBillRefund(
     pay.taken?.pending !== undefined
   )
     return undefined;
+  const excess = overpaidOf(pay.balance);
+  if (excess === null) return { error: { code: "bill.not_overpaid" } };
   const payment = liveRefundPayments(pay.balance)[0];
   if (payment === undefined) return undefined;
-  const excess = overpaidOf(pay.balance);
-  return excess === null
-    ? null
-    : billRefunding(id, order, payment, refundSuggested(pay.balance, payment), {
-        balance: pay.balance,
-        current,
-        excess,
-      });
+  return billRefunding(id, order, payment, refundSuggested(pay.balance, payment), {
+    balance: pay.balance,
+    current,
+    excess,
+  });
 }
 
 export function chooseRefundPayment(
@@ -184,4 +185,25 @@ export function refundNoticeOf(
     method: refund.method ?? open.payment.method,
     terminal: open.asked!.manualConfirmed === true,
   };
+}
+
+export interface BillRefundOutcome {
+  id: string;
+  notice: RefundNotice;
+  current: () => boolean;
+}
+
+export function shownRefundOutcome(
+  outcome: BillRefundOutcome | undefined,
+  balance: BillBalance | null | undefined,
+): string | undefined {
+  if (!outcome?.current()) return undefined;
+  const { notice } = outcome;
+  if (notice.state !== "pending") return refundedText(notice);
+  const saved = balance?.payments
+    .flatMap(({ refunds }) => refunds)
+    .find(({ id }) => id === outcome.id);
+  return refundedText(
+    saved ? { ...notice, state: saved.state, refusalReason: saved.refusalReason } : notice,
+  );
 }
