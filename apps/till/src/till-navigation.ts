@@ -414,7 +414,10 @@ export class TillNavigation {
     const from = pay.phase;
     const acknowledgmentFromChild =
       phase === "refund-acknowledgment" &&
-      (from === "confirm" || from === "items-review" || from === "amount-review");
+      (from === "confirm" ||
+        from === "items-review" ||
+        from === "amount-review" ||
+        from === "second-card");
     if (
       (phase === "refund-acknowledgment" || phase === "paid") &&
       from !== "pay" &&

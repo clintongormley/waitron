@@ -7402,8 +7402,8 @@ Pay panel beside a Counter order.
 Back, Escape and the camera’s Back button return to the screen beneath it with its choices intact.
 A scan removes the camera’s step before sending the equipment pick.
 **View acknowledgment** adds `/payment/refund-acknowledgment` from Pay, a guest's share, dish
-review, or a Cash or Other card machine confirmation with its own address, once the box has
-sent the acknowledgment. The full-form confirmation in separate Counter Pay adds it from
+review, the second-card question, or a Cash or Other card machine confirmation with its own
+address, once the box has sent the acknowledgment. The full-form confirmation in separate Counter Pay adds it from
 `/payment/pay`.
 When the acknowledgment adds a step, browser Back, Escape and the acknowledgment's **Back**
 return you to the screen beneath it with your choices intact and focus on **View acknowledgment**.
