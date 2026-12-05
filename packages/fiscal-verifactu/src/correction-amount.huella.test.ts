@@ -73,7 +73,6 @@ async function correct(
   total: string,
   lineTotals: string[],
   vatRate = "21.00",
-  seam: { byRestatement?: true } = {},
 ): Promise<SaleId> {
   const input: RecordCorrectionInput = {
     operationDescription: "Venta en establecimiento",
@@ -93,7 +92,6 @@ async function correct(
     })),
     authz: { sessionId: rectifySessionId },
     clock: steadyClock,
-    ...seam,
   };
   const { saleId } = await withTransaction(suite.db, (tx) => recordCorrection(tx, backend, input));
   return saleId;
@@ -188,9 +186,7 @@ describe("a correction is filed at the cent amounts its rows store", () => {
 describe("a restatement is filed at the restated figures its row stores", () => {
   it("files a restatement at its row's restated total and split, and a later correction by differences at its own", async () => {
     const original = await sell();
-    const restatement = await correct(original, "-1.00", ["-0.83"], "21.00", {
-      byRestatement: true,
-    });
+    const restatement = await correct(original, "-1.00", ["-0.83"], "21.00");
 
     const [row] = await suite.db
       .select({

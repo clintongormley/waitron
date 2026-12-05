@@ -212,7 +212,6 @@ function restateThreeOff(invoiceId: SaleId) {
       seriesId: fullRectSeriesId,
       correctsSaleId: invoiceId,
       fullInvoice: true,
-      byRestatement: true,
       total: "-3.00",
       lines: [
         {

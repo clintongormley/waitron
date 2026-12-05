@@ -555,6 +555,22 @@ it("files partial refunds of a replaced sale against its replacement, the second
     correctsSaleId: replacementId,
     reason: "article_80",
     rectifiesSaleId: replacementId,
+    restatement: {
+      replaced: {
+        total: "25.52",
+        vatBreakdown: [
+          { rate: "10.00", base: "10.00", tax: "1.00" },
+          { rate: "21.00", base: "12.00", tax: "2.52" },
+        ],
+      },
+      restated: {
+        total: "13.42",
+        vatBreakdown: [
+          { rate: "10.00", base: "10.00", tax: "1.00" },
+          { rate: "21.00", base: "2.00", tax: "0.42" },
+        ],
+      },
+    },
   });
   expect(spy.mock.calls[0]![1].vatBreakdown).toEqual([
     { rate: "21.00", base: "-10.00", tax: "-2.10" },

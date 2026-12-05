@@ -517,7 +517,6 @@ it("refuses a corrective invoice for a refused record of a corrective, with core
 });
 
 it("refuses a corrective invoice for a refused record of a restatement, before anything is written", async () => {
-  input.request.correction = { ...input.request.correction, byRestatement: true };
   const restatement = await apply();
   const [filed] = await suite.db
     .select({ tipoRectificativa: verifactuRecords.tipoRectificativa })
@@ -539,7 +538,6 @@ it("refuses a corrective invoice for a refused record of a restatement, before a
   input.request.caseRegistroId = filingCase.registroId;
   input.request.registroId = restatement.registroId;
   input.request.actionKey = "corrective-of-restatement";
-  delete input.request.correction.byRestatement;
   await refuses("sale.correction_not_admitted");
   await expect(apply()).rejects.toMatchObject({ params: { reason: "not_simplified" } });
 });

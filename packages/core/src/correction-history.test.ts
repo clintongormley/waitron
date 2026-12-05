@@ -182,7 +182,7 @@ function correctionInput(
   saleId: SaleId,
   total: string,
   lines: RecordSaleLine[],
-  how: { wholeInvoice?: true; byRestatement?: true } = {},
+  how: { wholeInvoice?: true } = {},
 ): RecordCorrectionInput {
   return {
     operationDescription: "Sale on premises",
@@ -971,12 +971,7 @@ it.each<
   ],
 ])("refuses when the filed figures show %s for the %s", async (_name, whose, figures, reason) => {
   const { saleId, ids } = await sellSteak();
-  const corrective = await correct(
-    saleId,
-    "-1.05",
-    [steakTaken(1, ids[0]!, "-0.87", "-1.05")],
-    whose === "restatement" ? { byRestatement: true } : {},
-  );
+  const corrective = await correct(saleId, "-1.05", [steakTaken(1, ids[0]!, "-0.87", "-1.05")], {});
   backend.setFiledFigures(whose === "invoice" ? saleId : corrective.saleId, figures);
 
   expect(await captureError(() => preview(saleId))).toMatchObject({
@@ -987,9 +982,7 @@ it.each<
 
 it("admits a further correction after a restatement whose filed figures are its restated ones", async () => {
   const { saleId, ids } = await sellSteak();
-  await correct(saleId, "-1.05", [steakTaken(1, ids[0]!, "-0.87", "-1.05")], {
-    byRestatement: true,
-  });
+  await correct(saleId, "-1.05", [steakTaken(1, ids[0]!, "-0.87", "-1.05")]);
 
   expect(await preview(saleId)).toMatchObject({
     gross: "6.05",

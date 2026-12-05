@@ -409,7 +409,12 @@ describe("recordCorrection — the sale being corrected", () => {
     // The original exists in `sales` but has no fiscal record, so the fake backend refuses with
     // `fiscal.sale_not_recorded`.
     const backend = new FakeFiscalBackend(suite.db);
-    const bareOriginal = await seedBareSale(suite.db, { deviceId, nodeId, seriesId });
+    // At 14.41, the default correction takes it to zero, so it files by differences.
+    const bareOriginal = await seedBareSale(
+      suite.db,
+      { deviceId, nodeId, seriesId },
+      { total: "14.41" },
+    );
     await expect(correct(backend, bareOriginal)).rejects.toMatchObject({
       code: "fiscal.sale_not_recorded",
       params: { saleId: bareOriginal },
@@ -522,7 +527,8 @@ describe("recordCorrection — the corrective sale", () => {
       credit("0.045", "-0.055", "10.00"),
     );
 
-    expect((await backend.recordsFor(nodeId))[1]?.total).toBe("-0.06");
+    // Restated: 14.41 less the stored 0.06.
+    expect((await backend.recordsFor(nodeId))[1]?.total).toBe("14.35");
     const breakdown = [{ rate: "10.00", base: "-0.05", tax: "-0.01" }];
     expect(backend.filed[0]).toEqual(breakdown);
     const [row] = await suite.db.select().from(sales).where(eq(sales.id, correctiveId));
@@ -941,6 +947,20 @@ describe("recordCorrection — a sale may be corrected more than once", () => {
 });
 
 describe("recordCorrection — never below zero", () => {
+  /** A correction by differences of 10.00 at 10% (9.09 and 0.91), filed as one before
+   * restatements would be: more than the invoice's 2.31 at 10%, which a restatement refuses. */
+  function seedCorrectionByDifferences(originalId: SaleId): Promise<SaleId> {
+    return seedBareSale(
+      suite.db,
+      { deviceId, nodeId, seriesId: rectSeriesId },
+      {
+        total: "-10.00",
+        correctsSaleId: originalId,
+        vatBreakdown: [{ rate: "10.00", base: "-9.09", tax: "-0.91" }],
+      },
+    );
+  }
+
   it("refuses a correction one cent larger than the invoice, and writes nothing", async () => {
     const backend = new FakeFiscalBackend(suite.db);
     const { saleId: originalId } = await sell(backend);
@@ -960,7 +980,7 @@ describe("recordCorrection — never below zero", () => {
     const backend = new FakeFiscalBackend(suite.db);
     const { saleId: originalId } = await sell(backend);
     // 9.09 at 10% is 10.00, leaving 4.41 on the invoice.
-    await correct(backend, originalId, credit("9.09", "-10.00", "10.00"));
+    await seedCorrectionByDifferences(originalId);
 
     // 4.02 at 10% is 4.42.
     await expect(
@@ -977,7 +997,7 @@ describe("recordCorrection — never below zero", () => {
   it("records a correction that takes the invoice to exactly zero", async () => {
     const backend = new FakeFiscalBackend(suite.db);
     const { saleId: originalId } = await sell(backend);
-    await correct(backend, originalId, credit("9.09", "-10.00", "10.00"));
+    await seedCorrectionByDifferences(originalId);
 
     // 4.01 at 10% is 4.41, everything left on the invoice.
     const { saleId: correctiveId } = await correct(
@@ -2009,11 +2029,7 @@ describe("recordCorrection — a full invoice's corrective, asked for with fullI
       const { originalId, fixId } = await fixedInvoice(backend);
       const filing = vi.spyOn(backend, "recordCorrection");
 
-      const { saleId } = await correct(
-        backend,
-        originalId,
-        full({ ...credit("2.48", "-3.00"), byRestatement: true }),
-      );
+      const { saleId } = await correct(backend, originalId, full({ ...credit("2.48", "-3.00") }));
 
       expect(await customerOf(saleId)).toEqual(asCorrected);
       expect(filing.mock.calls[0]![1].counterparty).toEqual(CORRECTED);
@@ -2047,6 +2063,21 @@ describe("recordCorrection — a full invoice's corrective, asked for with fullI
     });
   });
 
+  it("files a partial correction of a full invoice by differences", async () => {
+    const backend = new FakeFiscalBackend(suite.db);
+    const { saleId: originalId } = await sellFull(backend);
+    const filing = vi.spyOn(backend, "recordCorrection");
+
+    const { saleId } = await correct(backend, originalId, full(credit("2.48", "-3.00")));
+
+    const [row] = await suite.db
+      .select({ restatesSaleId: sales.restatesSaleId, restatedTotal: sales.restatedTotal })
+      .from(sales)
+      .where(eq(sales.id, saleId));
+    expect(row).toEqual({ restatesSaleId: null, restatedTotal: null });
+    expect(filing.mock.calls[0]![2].restatement).toBeUndefined();
+  });
+
   it("refuses reason other on a partial credit of a full invoice", async () => {
     const backend = new FakeFiscalBackend(suite.db);
     const { saleId: originalId } = await sellFull(backend);
@@ -2064,7 +2095,7 @@ describe("recordCorrection — a full invoice's corrective, asked for with fullI
     await expectRefused(
       backend,
       originalId,
-      full({ reason: "other", byRestatement: true, ...credit("1.00", "-1.21") }),
+      full({ reason: "other", ...credit("1.00", "-1.21") }),
       { code: "sale.correction_unsupported", params: { saleId: originalId } },
     );
   });
@@ -2421,7 +2452,7 @@ describe("recordCorrection — a refund of the receipt before its replacement st
   });
 });
 
-describe("recordCorrection — a restatement, asked for with byRestatement", () => {
+describe("recordCorrection — a restatement, chosen when the receipt stays above zero", () => {
   /** Keeps what each correction tells the backend beside the corrective itself. */
   class KeepsRequestsBackend extends FakeFiscalBackend {
     readonly requests: CorrectionRequest[] = [];
@@ -2517,7 +2548,7 @@ describe("recordCorrection — a restatement, asked for with byRestatement", () 
     const backend = new KeepsRequestsBackend(suite.db);
     const { saleId: receiptId } = await sell(backend, nineEuroReceipt());
 
-    const { saleId } = await correct(backend, receiptId, { ...threeOff, byRestatement: true });
+    const { saleId } = await correct(backend, receiptId, threeOff);
 
     expect(await stored(saleId)).toEqual({
       total: -300,
@@ -2544,15 +2575,9 @@ describe("recordCorrection — a restatement, asked for with byRestatement", () 
   it("names the latest restatement in a second, then files the rest by differences naming that one", async () => {
     const backend = new KeepsRequestsBackend(suite.db);
     const { saleId: receiptId } = await sell(backend, nineEuroReceipt());
-    const { saleId: firstId } = await correct(backend, receiptId, {
-      ...threeOff,
-      byRestatement: true,
-    });
+    const { saleId: firstId } = await correct(backend, receiptId, threeOff);
 
-    const { saleId: secondId } = await correct(backend, receiptId, {
-      ...threeOff,
-      byRestatement: true,
-    });
+    const { saleId: secondId } = await correct(backend, receiptId, threeOff);
 
     expect(await stored(secondId)).toMatchObject({
       total: -300,
@@ -2604,14 +2629,8 @@ describe("recordCorrection — a restatement, asked for with byRestatement", () 
       }),
     );
 
-    const { saleId: firstId } = await correct(backend, receiptId, {
-      ...threeOff,
-      byRestatement: true,
-    });
-    const { saleId: secondId } = await correct(backend, receiptId, {
-      ...threeOff,
-      byRestatement: true,
-    });
+    const { saleId: firstId } = await correct(backend, receiptId, threeOff);
+    const { saleId: secondId } = await correct(backend, receiptId, threeOff);
 
     expect(await stored(firstId)).toMatchObject({
       correctsSaleId: replacementId,
@@ -2640,10 +2659,18 @@ describe("recordCorrection — a restatement, asked for with byRestatement", () 
   it("files by differences when the receipt already holds a correction by differences", async () => {
     const backend = new KeepsRequestsBackend(suite.db);
     const { saleId: receiptId } = await sell(backend, nineEuroReceipt());
-    // 1.00 off at 21%: 0.83 and 0.17.
-    await correct(backend, receiptId, credit("0.83", "-1.00"));
+    // 1.00 off at 21%: 0.83 and 0.17, filed by differences as before restatements.
+    await seedBareSale(
+      suite.db,
+      { deviceId, nodeId, seriesId: rectSeriesId },
+      {
+        total: "-1.00",
+        correctsSaleId: receiptId,
+        vatBreakdown: [{ rate: "21.00", base: "-0.83", tax: "-0.17" }],
+      },
+    );
 
-    const { saleId } = await correct(backend, receiptId, { ...threeOff, byRestatement: true });
+    const { saleId } = await correct(backend, receiptId, threeOff);
 
     expect(await stored(saleId)).toMatchObject({
       total: -300,
@@ -2652,7 +2679,8 @@ describe("recordCorrection — a restatement, asked for with byRestatement", () 
       restatedVatBreakdown: null,
       supplyDay: null,
     });
-    expect(backend.requests[1]).toEqual({
+    expect(backend.requests).toHaveLength(1);
+    expect(backend.requests[0]).toEqual({
       correctsSaleId: receiptId,
       reason: "article_80",
       rectifiesSaleId: receiptId,
@@ -2675,7 +2703,7 @@ describe("recordCorrection — a restatement, asked for with byRestatement", () 
       }),
     );
 
-    const { saleId } = await correct(backend, receiptId, { ...threeOff, byRestatement: true });
+    const { saleId } = await correct(backend, receiptId, threeOff);
 
     expect((await stored(saleId)).supplyDay).toBe("2026-02-28");
     expect(backend.requests[0]?.operationDate).toBe("2026-02-28");
@@ -2697,7 +2725,7 @@ describe("recordCorrection — a restatement, asked for with byRestatement", () 
       }),
     );
 
-    const { saleId } = await correct(backend, receiptId, { ...threeOff, byRestatement: true });
+    const { saleId } = await correct(backend, receiptId, threeOff);
 
     expect((await stored(saleId)).supplyDay).toBe("2026-02-28");
     expect(backend.requests[0]?.operationDate).toBe("2026-02-28");
@@ -2721,7 +2749,6 @@ describe("recordCorrection — a restatement, asked for with byRestatement", () 
     // 00:30 on 1 March in Spain is still 28 February, the receipt's day, in UTC.
     const { saleId } = await correct(backend, receiptId, {
       ...threeOff,
-      byRestatement: true,
       clock: fixedClock(() => ({
         instant: new Date("2026-03-01T00:30:00+01:00"),
         offsetMinutes: 60,
@@ -2739,7 +2766,7 @@ describe("recordCorrection — a restatement, asked for with byRestatement", () 
     const backend = new KeepsRequestsBackend(suite.db);
     const { saleId: receiptId } = await sell(backend, nineEuroReceipt());
 
-    const { saleId } = await correct(backend, receiptId, { ...threeOff, byRestatement: true });
+    const { saleId } = await correct(backend, receiptId, threeOff);
 
     expect((await stored(saleId)).supplyDay).toBeNull();
     expect(backend.requests[0]).not.toHaveProperty("operationDate");
@@ -2748,41 +2775,110 @@ describe("recordCorrection — a restatement, asked for with byRestatement", () 
   it("refuses a restatement as the invoice to correct before taking a number", async () => {
     const backend = new KeepsRequestsBackend(suite.db);
     const { saleId: receiptId } = await sell(backend, nineEuroReceipt());
-    const { saleId: restatementId } = await correct(backend, receiptId, {
-      ...threeOff,
-      byRestatement: true,
-    });
+    const { saleId: restatementId } = await correct(backend, receiptId, threeOff);
     const salesBefore = await countRows("sales");
     const nextBefore = await rectSeriesNext();
 
-    for (const overrides of [
-      { ...credit("0.83", "-1.00") },
-      { ...credit("0.83", "-1.00"), byRestatement: true as const },
-    ]) {
-      expect(await refusalOf(backend, restatementId, overrides)).toMatchObject({
-        code: "sale.correction_not_admitted",
-        params: { reason: "not_simplified" },
-      });
-    }
+    expect(await refusalOf(backend, restatementId, credit("0.83", "-1.00"))).toMatchObject({
+      code: "sale.correction_not_admitted",
+      params: { reason: "not_simplified" },
+    });
 
     expect(await rectSeriesNext()).toBe(nextBefore);
     expect(await countRows("sales")).toBe(salesBefore);
     expect(backend.requests).toHaveLength(1);
   });
 
-  it("throws, writing nothing and taking no number, for a restatement taking everything left", async () => {
+  it("files by differences a correction taking everything left", async () => {
+    const backend = new KeepsRequestsBackend(suite.db);
+    const { saleId: receiptId } = await sell(backend, nineEuroReceipt());
+
+    const { saleId } = await correct(backend, receiptId, credit("7.44", "-9.00"));
+
+    expect(await stored(saleId)).toMatchObject({
+      total: -900,
+      restatesSaleId: null,
+      restatedTotal: null,
+      restatedVatBreakdown: null,
+    });
+    expect(backend.requests).toEqual([
+      { correctsSaleId: receiptId, reason: "article_80", rectifiesSaleId: receiptId },
+    ]);
+  });
+
+  it("files by differences a whole-invoice credit", async () => {
+    const backend = new KeepsRequestsBackend(suite.db);
+    const { saleId: receiptId } = await sell(backend, nineEuroReceipt());
+    const [lineId] = await lineIdsOf(receiptId);
+
+    const { saleId } = await correct(backend, receiptId, {
+      total: "-9.00",
+      wholeInvoice: true,
+      lines: [
+        {
+          lineNo: 1,
+          name: "Coffee",
+          descriptions: { "es-ES": "Coffee" },
+          quantity: "-1",
+          unitPrice: "7.44",
+          vatRate: "21.00",
+          lineTotal: "-7.44",
+          correctsLineId: lineId!,
+        },
+      ],
+    });
+
+    expect(await stored(saleId)).toMatchObject({
+      total: -900,
+      restatesSaleId: null,
+      restatedTotal: null,
+    });
+    expect(backend.requests).toEqual([
+      { correctsSaleId: receiptId, reason: "article_80", rectifiesSaleId: receiptId },
+    ]);
+  });
+
+  it("after a restated receipt's replacement, files by differences naming the replacement", async () => {
+    const backend = new KeepsRequestsBackend(suite.db);
+    const { saleId: receiptId } = await sell(backend, nineEuroReceipt());
+    const { saleId: restatementId } = await correct(backend, receiptId, threeOff);
+    const { saleId: replacementId } = await withTransaction(suite.db, (tx) =>
+      recordReplacement(tx, backend, {
+        origin: deviceOrigin(deviceId),
+        operationDescription: "Venta en establecimiento",
+        nodeId,
+        seriesId: rectSeriesId,
+        correctsSaleId: receiptId,
+        authz: { sessionId: supervisorSessionId },
+        clock: steadyClock,
+      }),
+    );
+
+    const { saleId } = await correct(backend, receiptId, credit("0.83", "-1.00"));
+
+    expect(await stored(restatementId)).toMatchObject({ restatesSaleId: receiptId });
+    expect(await stored(saleId)).toMatchObject({
+      total: -100,
+      correctsSaleId: replacementId,
+      restatesSaleId: null,
+      restatedTotal: null,
+      restatedVatBreakdown: null,
+    });
+    expect(backend.requests.at(-1)).toEqual({
+      correctsSaleId: replacementId,
+      reason: "article_80",
+      rectifiesSaleId: replacementId,
+    });
+  });
+
+  it("refuses with sale.correction_breakdown_invalid, writing nothing and taking no number, a change at a rate the receipt does not carry", async () => {
     const backend = new KeepsRequestsBackend(suite.db);
     const { saleId: receiptId } = await sell(backend, nineEuroReceipt());
     const salesBefore = await countRows("sales");
 
-    const refusal = await refusalOf(backend, receiptId, {
-      ...credit("7.44", "-9.00"),
-      byRestatement: true,
+    expect(await refusalOf(backend, receiptId, credit("0.91", "-1.00", "10.00"))).toMatchObject({
+      code: "sale.correction_breakdown_invalid",
     });
-
-    expect(refusal).toBeInstanceOf(Error);
-    expect(refusal).not.toBeInstanceOf(AppError);
-    expect((refusal as Error).message).toMatch(/must leave the invoice above zero/);
 
     expect(await rectSeriesNext()).toBe(1);
     expect(await countRows("sales")).toBe(salesBefore);
@@ -2798,7 +2894,6 @@ describe("recordCorrection — a restatement, asked for with byRestatement", () 
     // Its lines derive 1.00 and 0.21, which add up to 1.21, not the 1.00 it states.
     const refusal = await refusalOf(backend, receiptId, {
       ...credit("1.00", "-1.00"),
-      byRestatement: true,
     });
 
     expect(refusal).toBeInstanceOf(Error);
@@ -2809,7 +2904,7 @@ describe("recordCorrection — a restatement, asked for with byRestatement", () 
     expect(backend.requests).toHaveLength(0);
   });
 
-  it("throws, writing nothing and taking no number, when the restatement would leave a rate below zero", async () => {
+  it("refuses with sale.correction_breakdown_invalid, writing nothing and taking no number, when the restatement would leave a rate below zero", async () => {
     const backend = new KeepsRequestsBackend(suite.db);
     const { saleId: receiptId } = await sell(backend);
     const salesBefore = await countRows("sales");
@@ -2820,25 +2915,22 @@ describe("recordCorrection — a restatement, asked for with byRestatement", () 
       // No 0% on the receipt: 1.00 off there would leave -1.00 and no VAT.
       credit("1.00", "-1.00", "0.00"),
     ]) {
-      const refusal = await refusalOf(backend, receiptId, { ...change, byRestatement: true });
-
-      expect(refusal).toBeInstanceOf(Error);
-      expect(refusal).not.toBeInstanceOf(AppError);
-      expect((refusal as Error).message).toMatch(/leave no rate below zero/);
+      expect(await refusalOf(backend, receiptId, change)).toMatchObject({
+        code: "sale.correction_breakdown_invalid",
+      });
     }
     expect(await rectSeriesNext()).toBe(1);
     expect(await countRows("sales")).toBe(salesBefore);
     expect(backend.requests).toHaveLength(0);
   });
 
-  it("throws when rounding would leave a rate's VAT below zero above a positive base", async () => {
+  it("refuses with sale.correction_breakdown_invalid when rounding would leave a rate's VAT below zero above a positive base", async () => {
     const backend = new KeepsRequestsBackend(suite.db);
     const { saleId: receiptId } = await sell(backend);
     // Each takes 0.95 and 0.10 at 10%, leaving 0.20 and 0.01 there after both.
     for (let i = 0; i < 2; i++) {
       await correct(backend, receiptId, {
         ...credit("0.95", "-1.05", "10.00"),
-        byRestatement: true,
       });
     }
     const salesBefore = await countRows("sales");
@@ -2847,33 +2939,12 @@ describe("recordCorrection — a restatement, asked for with byRestatement", () 
     // 0.15 and 0.02 would leave 0.05 and -0.01.
     const refusal = await refusalOf(backend, receiptId, {
       ...credit("0.15", "-0.17", "10.00"),
-      byRestatement: true,
     });
 
-    expect(refusal).toBeInstanceOf(Error);
-    expect(refusal).not.toBeInstanceOf(AppError);
-    expect((refusal as Error).message).toMatch(/leave no rate below zero/);
+    expect(refusal).toMatchObject({ code: "sale.correction_breakdown_invalid" });
     expect(await rectSeriesNext()).toBe(nextBefore);
     expect(await countRows("sales")).toBe(salesBefore);
     expect(backend.requests).toHaveLength(2);
-  });
-
-  it("throws, writing nothing and taking no number, beside wholeInvoice", async () => {
-    const backend = new KeepsRequestsBackend(suite.db);
-    const { saleId: receiptId } = await sell(backend, nineEuroReceipt());
-    const salesBefore = await countRows("sales");
-
-    const refusal = await refusalOf(backend, receiptId, {
-      ...credit("7.44", "-9.00"),
-      wholeInvoice: true,
-      byRestatement: true,
-    });
-
-    expect(refusal).toBeInstanceOf(Error);
-    expect(refusal).not.toBeInstanceOf(AppError);
-    expect(await rectSeriesNext()).toBe(1);
-    expect(await countRows("sales")).toBe(salesBefore);
-    expect(backend.requests).toHaveLength(0);
   });
 
   it("refuses when the receipt's corrections do not add up to its latest version's figures", async () => {
@@ -2884,9 +2955,9 @@ describe("recordCorrection — a restatement, asked for with byRestatement", () 
     const salesBefore = await countRows("sales");
     const nextBefore = await rectSeriesNext();
 
-    expect(
-      await refusalOf(backend, receiptId, { ...credit("0.83", "-1.00"), byRestatement: true }),
-    ).toMatchObject({ code: "sale.correction_history_unusable" });
+    expect(await refusalOf(backend, receiptId, { ...credit("0.83", "-1.00") })).toMatchObject({
+      code: "sale.correction_history_unusable",
+    });
 
     expect(await rectSeriesNext()).toBe(nextBefore);
     expect(await countRows("sales")).toBe(salesBefore);
@@ -2928,7 +2999,6 @@ describe("recordCorrection — a restatement, asked for with byRestatement", () 
           correctsLineId: lineId,
         },
       ],
-      byRestatement: true,
     };
   }
 
@@ -3044,7 +3114,6 @@ describe("recordCorrection — a restatement, asked for with byRestatement", () 
       await refusalOf(backend, receiptId, {
         total: "-2.49",
         lines: [back(2, second!), back(1, first!)],
-        byRestatement: true,
       }),
     ).toMatchObject({ code: "sale.correction_amount_invalid" });
     expect(await rectSeriesNext()).toBe(nextBefore);
@@ -3115,9 +3184,9 @@ describe("recordCorrection — a restatement, asked for with byRestatement", () 
     const { saleId: receiptId } = await sell(backend, nineEuroReceipt());
     await seedRestatement(receiptId, "6.00", "5.00", "1.00");
 
-    await expect(
-      correct(backend, receiptId, { ...credit("0.83", "-1.00"), byRestatement: true }),
-    ).rejects.toMatchObject({ code: "sale.correction_history_unusable" });
+    await expect(correct(backend, receiptId, { ...credit("0.83", "-1.00") })).rejects.toMatchObject(
+      { code: "sale.correction_history_unusable" },
+    );
     expect(backend.requests).toHaveLength(0);
   });
 });
