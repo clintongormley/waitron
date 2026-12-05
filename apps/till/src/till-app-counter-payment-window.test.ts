@@ -1942,11 +1942,10 @@ it.each(counterItemsPaidScenarios)(
       ).toBeLessThan(24);
       expect(text(basket.shadowRoot!.querySelector(".sent-row"))).toContain("Beer");
       await userEvent.click(basket.shadowRoot!.querySelector(".sent-row .draft-row-open")!);
+      await screen.updateComplete;
+      expect(basket.querySelector('[data-draft-open="0"]')).toBeNull();
       const sentDetails = () => basket.shadowRoot!.querySelector("till-modifier-picker");
       await expect.poll(() => sentDetails()?.readOnly).toBe(true);
-      expect(
-        screen.shadowRoot!.querySelector('[slot="opened-0"] [data-draft-open-remove]'),
-      ).toBeNull();
       emit(sentDetails()!, "wt-modifier-cancel");
       expect(basket.shadowRoot!.textContent).toContain(t("table.draft_not_sent"));
       expect(text(total.shadowRoot!.querySelector(".amount"))).toBe(money("11.50"));
@@ -1996,24 +1995,52 @@ it.each(counterItemsPaidScenarios)(
             stations: [{ id: "hot", name: "Hot kitchen", open: true }],
           })
           .mockResolvedValue({ sends: true, deadEnds: [], stations: [] });
-        sendCounterRound.mockRejectedValueOnce(new TypeError("Network request failed"));
+        let lockedDuringSend = false;
+        sendCounterRound.mockImplementationOnce(async () => {
+          lockedDuringSend = screen.store.editsLocked;
+          throw new TypeError("Network request failed");
+        });
         await userEvent.click(foot("send")!);
         const routing = () => el.shadowRoot!.querySelector("till-dead-ends-dialog");
         await expect.poll(routing).toBeTruthy();
         expect(sendCounterRound).not.toHaveBeenCalled();
         emit(routing()!, "dead-ends-continue", { choices: { "0": "hot" }, removed: [] });
         await expect.poll(() => el.shadowRoot!.textContent).toContain(t("place.unconfirmed"));
+        expect(lockedDuringSend).toBe(true);
         expect(screen.store.editsLocked).toBe(true);
       } else {
+        const bravas = screen.store.lines[1]!;
+        screen.store.appendLines([{ ...bravas, product: { ...bravas.product, name: "Soup" } }]);
+        api.askSaleDeadEnds = vi
+          .fn()
+          .mockResolvedValueOnce({
+            sends: true,
+            deadEnds: [
+              {
+                key: "1",
+                name: "Soup",
+                quantity: "1",
+                stationId: "old",
+                stationName: "Pass",
+                why: "closed",
+              },
+            ],
+            stations: [],
+          })
+          .mockResolvedValue({ sends: true, deadEnds: [], stations: [] });
         sendCounterRound.mockRejectedValueOnce({ code: "working_order.out_of_date" });
         roundRevision += 1;
+        await expect.poll(() => text(foot("send"))).toBe("Send 2");
         await userEvent.click(foot("send")!);
+        const routing = () => el.shadowRoot!.querySelector("till-dead-ends-dialog");
+        await expect.poll(routing).toBeTruthy();
+        emit(routing()!, "dead-ends-continue", { choices: {}, removed: ["1"] });
         await expect.poll(() => screen.store.revision).toBe(2);
+        expect(screen.store.lines.map(({ product }) => product.name)).toEqual(["Beer", "Bravas"]);
         expect(el.shadowRoot!.textContent).toContain(t("held.changed_elsewhere"));
         expect(
           screen.store.lines.find(({ product }) => product.name === "Bravas")?.workingOrderLineId,
         ).toBeUndefined();
-        expect(screen.store.lines.map(({ product }) => product.name)).toContain("Bravas");
         vi.mocked(api.retrievePlacedOrder).mockRejectedValueOnce(
           new TypeError("Network request failed"),
         );

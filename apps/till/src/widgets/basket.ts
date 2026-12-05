@@ -87,7 +87,7 @@ export interface StoredLines {
 export class TillBasket extends LitElement {
   static override styles = basketStyles;
 
-  /** The order this basket shows and mutates. Set before the widget connects (its lifecycle subscribes). */
+  /** The same working order payment reads. Set before the widget connects and subscribes. */
   @property({ attribute: false }) store!: WorkingOrderStore;
   @property({ attribute: false }) coursePrices?: ReadonlyMap<OrderLine, CoursePrice>;
   @property({ attribute: false }) placedPrice?: (line: OrderLine) => string | undefined;

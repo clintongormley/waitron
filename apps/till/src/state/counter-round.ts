@@ -175,6 +175,7 @@ export async function askCounterDeadEnds(
   if (store.id !== id || (round && store.loadGeneration !== loadGeneration)) return false;
   if (answer === undefined) return proceedWithoutAnswer;
   if (clearInactiveChoices) {
+    // The reply only names unresolved routes. Clearing a custom dish's station sends it nowhere.
     const available = new Set(answer.stations.map((station) => station.id));
     const rows = store.lines;
     for (const index of indexes) {

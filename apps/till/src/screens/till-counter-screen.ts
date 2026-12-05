@@ -825,7 +825,7 @@ export class TillCounterScreen extends LitElement {
               (line, index) =>
                 html`${this.#portionControls(line, index, sentIds)}
                 ${this.#openRow.controls(this.store, line, index, {
-                  allowed: roundLabel === undefined || line.workingOrderLineId === undefined,
+                  allowed: true,
                   binWithoutStepper: true,
                   run: () => this.store.removeLine(this.store.lines.indexOf(line)),
                 })}`,

@@ -112,7 +112,6 @@ export const orderFootStyles = css`
   }
 
   [data-counter-round-foot] {
-    --wt-foot-action-font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
     --wt-foot-padding-inline: var(--wt-space-3);
   }
   [data-counter-round-foot] wt-button {

@@ -5385,14 +5385,15 @@ export class TillApp extends LitElement {
       }
       if (!isNetworkFailure(error)) this.#unconfirmedPlace = undefined;
       if (round && (error as { code?: string }).code === "working_order.out_of_date") {
+        const additions = this.#store.lines.filter(
+          ({ workingOrderLineId }) => workingOrderLineId === undefined,
+        );
         const read = await readPlacedAfterFirstSend((signal) =>
           this.#loadPlacedCounterOrder(id, () => !current(), signal, null, true),
         );
         if (this.#hasLeftCounterOrder(id, session)) return;
         if (read) {
-          this.#store.appendLines(
-            basketLines.filter(({ workingOrderLineId }) => workingOrderLineId === undefined),
-          );
+          this.#store.appendLines(additions);
           this.errorKey = "held.changed_elsewhere";
         } else this.errorKey = { code: "working_order.out_of_date" };
         return;
