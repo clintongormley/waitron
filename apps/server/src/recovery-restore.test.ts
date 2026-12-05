@@ -17,15 +17,13 @@ import { tmpdir } from "node:os";
 import { afterEach, expect, it, vi } from "vitest";
 import { hashPassword } from "@waitron/identity";
 import { recoveryApp } from "./recovery-surface.js";
+import { NO_SECRETS } from "./testing/no-secrets.js";
 import { FRESH, readRecoveryState, writeRecoveryState } from "./recovery-state.js";
 import { publishRestoreFlow } from "./restore-flow.js";
 import { RESTORE_DISCARD_WORDS } from "./i18n/recovery-page.js";
 import { mountRestoreDiscard } from "./recovery-restore.js";
 import type { AdministratorView } from "./recovery-administrator.js";
 import type { Logger } from "./logger.js";
-
-/** The recovery page's secret list where a case plants no secret. */
-const NO_SECRETS = (): Promise<readonly string[]> => Promise.resolve([]);
 
 const files = vi.hoisted(() => ({ lstat: vi.fn() }));
 vi.mock("node:fs/promises", async (original) => {

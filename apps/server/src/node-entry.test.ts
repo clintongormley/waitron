@@ -45,7 +45,15 @@ import {
 import { escapeHtml } from "./html-page.js";
 import { OPERATOR_WORDS } from "./i18n/recovery-page.js";
 import { recoveryApp } from "./recovery-surface.js";
-import { boxSecrets } from "./recovery-secrets.js";
+import { NO_SECRETS } from "./testing/no-secrets.js";
+import {
+  MASKED_NOTES,
+  PLANTED_SECRETS,
+  VISIBLE_NODE_ID,
+  plantSecrets,
+  plantedSpellings,
+  writeSecretLog,
+} from "./testing/planted-secrets.js";
 import { loadBoxEnv } from "./box-env.js";
 import { ensureBoxSecrets, tightenTlsDir } from "./box-secrets.js";
 import {
@@ -60,9 +68,6 @@ import type { StagedRestoreDeps } from "./restore-request.js";
 import * as cloudRecovery from "./cloud-recovery.js";
 
 vi.mock("./cloud-recovery.js", { spy: true });
-
-/** The recovery page's secret list where a case plants no secret. */
-const NO_SECRETS = (): Promise<readonly string[]> => Promise.resolve([]);
 
 type StartServer = (env: NodeJS.ProcessEnv) => Promise<{ close: () => Promise<void> }>;
 
@@ -1323,18 +1328,17 @@ describe("runEntry", () => {
     expect(reported).not.toContain("hunter2");
   });
 
-  it("masks every inventory secret in a failed start's detail on the page", async () => {
-    const credentialsKey = "q+Z/9vR2kL0xYb8=wT3/Ab+cD==";
-    const backupRecoveryKey = "rk_live/backup+recovery=key";
-    const adminPassword = 'pa"ss\\word-42';
-    const masterKey = "mk-token_9QzXyW";
+  it("serves the page with every secret in its environment and state folder masked, in the tail and the failed start's detail", async () => {
     const stateDir = await mkdtemp(join(tmpdir(), "wt-entry-state-"));
-    await writeFile(join(stateDir, "secrets.env"), `WAITRON_CREDENTIALS_KEY=${credentialsKey}\n`);
-    await writeFile(
-      join(stateDir, "backup.env"),
-      `WAITRON_BACKUP_RECOVERY_KEY=${backupRecoveryKey}\n`,
-    );
-    const env = { WAITRON_ADMIN_PASSWORD: adminPassword, WAITRON_MASTER_KEY: masterKey };
+    onTestFinished(() => rm(stateDir, { recursive: true, force: true }));
+    const baseEnv = {
+      ...(await plantSecrets(stateDir)),
+      // Operator TLS: a `secrets.env` beside no TLS folder would serve connection repair instead.
+      WAITRON_TLS_CERT_FILE: "/operator/cert.pem",
+    };
+    const logDir = await mkdtemp(join(tmpdir(), "wt-entry-log-"));
+    await writeSecretLog(logDir);
+    const { adminPassword, backupRecoveryKey, masterKey, credentialsKey } = PLANTED_SECRETS;
     const failure = new Error(`start failed: admin ${adminPassword} end`, {
       cause: new Error(`backup ${backupRecoveryKey} master ${masterKey} end`, {
         cause: new AppError("provisioning.database_in_use", {
@@ -1342,39 +1346,31 @@ describe("runEntry", () => {
         }),
       }),
     });
-    const logDir = await mkdtemp(join(tmpdir(), "wt-entry-log-"));
-    const writeRecoveryState = vi.fn<(stateDir: string, next: RecoveryState) => Promise<void>>(() =>
-      Promise.resolve(),
-    );
+    const volume = recoveryVolume({ ...FRESH, failures: 2, level: levelFor(2) });
+    const start = (over: Partial<Parameters<typeof runEntry>[0]>) =>
+      runEntry(deps({ baseEnv, stateDir, logDir, spareBytes: 0, ...volume.deps, ...over }));
     await expect(
-      runEntry(
-        deps({
-          logDir,
-          writeRecoveryState,
-          startServer: vi.fn<StartServer>(() => Promise.reject(failure)),
-        }),
-      ),
+      start({ startServer: vi.fn<StartServer>(() => Promise.reject(failure)) }),
     ).rejects.toBe(failure);
+    expect(volume.current().level).toBe("recovery");
 
-    const persisted = writeRecoveryState.mock.calls.at(-1)![1];
-    const body = await (
-      await recoveryApp({
-        state: persisted,
-        logDir,
-        onRetry: vi.fn(),
-        knownSecrets: boxSecrets(env, stateDir),
-      }).request("/")
-    ).text();
-    for (const secret of [credentialsKey, backupRecoveryKey, adminPassword, masterKey]) {
-      for (const spelling of [secret, JSON.stringify(secret).slice(1, -1)]) {
-        expect(body).not.toContain(spelling);
-        expect(body).not.toContain(escapeHtml(spelling));
-      }
-    }
-    // The control, in the other direction: the failure IS on the page, masked.
+    let served: Hono | undefined;
+    await start({
+      serveRecovery: (app: Hono) => {
+        served = app;
+        return Promise.resolve(undefined);
+      },
+    });
+    const body = await (await served!.request("/")).text();
+
+    for (const spelling of plantedSpellings()) expect(body).not.toContain(spelling);
+    // The control, in the other direction: each line IS on the page, masked.
+    for (const words of MASKED_NOTES) expect(body).toContain(words);
+    expect(body).toContain("Why the last start failed");
     expect(body).toContain("start failed: admin *** end");
     expect(body).toContain("backup *** master *** end");
     expect(body).toContain("ring *** end");
+    expect(body).toContain(`node ${VISIBLE_NODE_ID} end`);
   });
 
   it("records the start, then the failure's code and full detail, in the file the page reads", async () => {

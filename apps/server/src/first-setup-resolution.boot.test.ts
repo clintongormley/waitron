@@ -29,6 +29,13 @@ import {
 import { START_AGAIN_PAGE_WORDS } from "./i18n/start-again-page.js";
 import { closeListener } from "./close-listener.js";
 import { listener } from "./testing/ephemeral-listener.js";
+import {
+  MASKED_NOTES,
+  VISIBLE_NODE_ID,
+  plantSecrets,
+  plantedSpellings,
+  writeSecretLog,
+} from "./testing/planted-secrets.js";
 
 vi.mock("@hono/node-server", async () => {
   const mock = await (await import("./testing/ephemeral-listener.js")).ephemeralHttpMock();
@@ -434,7 +441,11 @@ const MODES = ["supervised", "direct"] as const;
 type Mode = (typeof MODES)[number];
 
 /** Starts the box in `mode` on a real listener; `restart` is what Try again reaches in either mode. */
-async function startIn(mode: Mode, roots: { stateDir: string; venueDir: string }) {
+async function startIn(
+  mode: Mode,
+  roots: { stateDir: string; venueDir: string },
+  extraEnv: NodeJS.ProcessEnv = {},
+) {
   listener.port = undefined;
   const listenerEnv = {
     WAITRON_HTTP_HOST: "127.0.0.1",
@@ -449,7 +460,7 @@ async function startIn(mode: Mode, roots: { stateDir: string; venueDir: string }
       ...roots,
       args: [],
       statfs: plentyOfSpace,
-      baseEnv: listenerEnv,
+      baseEnv: { ...listenerEnv, ...extraEnv },
       readRecoveryState: async () => FRESH,
       writeRecoveryState: writes,
       withRecoveryLock: async (_path, body) => body(),
@@ -472,7 +483,12 @@ async function startIn(mode: Mode, roots: { stateDir: string; venueDir: string }
     });
   } else {
     const server = await entry.startServerOrFirstSetupResolution(
-      { WAITRON_STATE_DIR: roots.stateDir, WAITRON_VENUE_DIR: roots.venueDir, ...listenerEnv },
+      {
+        WAITRON_STATE_DIR: roots.stateDir,
+        WAITRON_VENUE_DIR: roots.venueDir,
+        ...listenerEnv,
+        ...extraEnv,
+      },
       {},
       { startServer, requestRestart: restart },
     );
@@ -600,6 +616,22 @@ it.each(MODES)(
     await gone(join(f.stateDir, "recovery.json"));
   },
 );
+it.each(MODES)(
+  "a refused start's page masks every secret in its environment and state folder (%s)",
+  async (mode) => {
+    const f = await startingBox("unfinishable");
+    const env = await plantSecrets(f.stateDir);
+    await writeSecretLog(join(f.stateDir, "logs"));
+    const started = await startIn(mode, f, env);
+    const { status, body } = await overHttps(started.port, "/", "en-GB");
+    expect(status).toBe(200);
+    expect(body).toContain(escapeHtml(REFUSED_TEXT["setup.start_again_incomplete"].title));
+    for (const spelling of plantedSpellings()) expect(body).not.toContain(spelling);
+    for (const words of MASKED_NOTES) expect(body).toContain(words);
+    expect(body).toContain(`node ${VISIBLE_NODE_ID} end`);
+  },
+);
+
 it("a refused start after an earlier failed start shows the new code under 'Why the last start failed'", async () => {
   const f = await startingBox("unfinishable");
   await mkdir(join(f.stateDir, "logs"));

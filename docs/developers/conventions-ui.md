@@ -1610,15 +1610,27 @@ browser's `Accept-Language` also reaches the page, and only selects the language
 `resolveLoginLocale` returns from the supported set (`apps/server/src/login-locale.ts`). The log
 file's lines carry caught errors' own words and `AppError` params, and `redactSecrets` masks only a
 password in a URL. Before the tail and the last failure's detail are shown, `readLog` also replaces
-with `***` every set value, raw or JSON-escaped, of a variable `ENVIRONMENT_VARIABLES` marks
-`secret`, read from the process environment and from `secrets.env`, `backup.env` and `trading.env`
-in the state folder (`boxSecrets`, `apps/server/src/recovery-secrets.ts`); when those values cannot
-be read it shows no log. A secret outside that inventory, or one the box never held as a variable,
-is still kept off the page only by the convention that params never carry a secret (stated in the
-header of `apps/server/src/errors.ts`). Built in #310 and extended in #695;
-`apps/server/src/recovery-surface.ts`. Acceptance cases: `apps/server/src/recovery-secrets.test.ts`
-and "masks every inventory secret in a failed start's detail on the page" in
-`apps/server/src/node-entry.test.ts`.
+with one `***` each set value of a variable `ENVIRONMENT_VARIABLES` marks `secret`, spelt raw,
+JSON-escaped once or twice, or URL-encoded, merging matches that overlap or touch (`secretMask`,
+`apps/server/src/recovery-secrets.ts`). `boxSecrets` reads those values from the process
+environment and from the variables `secrets.env` and `backup.env` own (`BOX_FILE_VARIABLES`): no
+secret variable belongs to `trading.env`, and a secret written into a file that does not own it is
+not read, so not masked. It keeps every value it has read since the page was built, so a key
+replaced while the page is served stays masked. The page shows no log when a box file exists but
+cannot be read (a missing one adds nothing), or when a set secret is shorter than eight characters,
+because masking every match of a four-digit PIN would show where it is. A secret outside the inventory (such as the
+credentials sealed in `venue_credentials`), one the box never loaded as a variable, a value replaced
+before the page was built, or a spelling other than those four, is still kept off the page only
+by the convention that params never carry a secret (stated in the header of
+`apps/server/src/errors.ts`). Built in #310 and extended in #695;
+`apps/server/src/recovery-surface.ts`. Guards: `apps/server/src/recovery-secrets.test.ts`, weaker
+than its name: it plants one value of a few shapes, only in the environment and the files that own
+them, and checks only the four spellings; and the wiring cases that read the page each entry builds,
+"serves the page with every secret in its environment and state folder masked, …" in
+`apps/server/src/node-entry.test.ts`, "serves it with every secret in its environment and state
+folder masked" in `apps/server/src/node-entry.full-disk.test.ts` and "a refused start's page masks
+every secret in its environment and state folder" (both modes) in
+`apps/server/src/first-setup-resolution.boot.test.ts`.
 
 **The tail is not only the failed start's lines** (A980 S10). It is the last 200 lines of the
 current `waitron.log`, whichever process wrote them (`readLog`, `apps/server/src/recovery-surface.ts`).
@@ -2793,7 +2805,8 @@ These excerpts retain the root instruction receipts from `CLAUDE.md` at
 2026-11-24: the personal-data mask is the owner's, who asked on 26 October for it to be partial; the
 tail's span was kept by the watcher, not asked.
 
-2026-12-05 (A1877): the page now also masks every value the environment inventory marks secret; the
+2026-12-05 (A1877): the page now also masks the set values of the variables the environment
+inventory marks secret, within the limits stated above beside the strings that reach the page; the
 rule's current wording is in `.claude/rules/data.md`.
 
 ### Which drawer opens, and who may open it

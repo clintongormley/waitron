@@ -4,6 +4,7 @@ import { mkdir } from "node:fs/promises";
 import { hashPassword } from "@waitron/identity";
 import { publishRestoreFlow } from "./restore-flow.js";
 import { recoveryApp } from "./recovery-surface.js";
+import { NO_SECRETS } from "./testing/no-secrets.js";
 import { FRESH } from "./recovery-state.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createHash, createPublicKey, verify } from "node:crypto";
@@ -21,9 +22,6 @@ import {
 } from "./backup-verification-protocol.js";
 import * as verificationRuntime from "./backup-verification-target.js";
 import * as v2 from "./cloud-recovery-v2.js";
-
-/** The recovery page's secret list where a case plants no secret. */
-const NO_SECRETS = (): Promise<readonly string[]> => Promise.resolve([]);
 
 vi.mock("./backup-verification-target.js", { spy: true });
 

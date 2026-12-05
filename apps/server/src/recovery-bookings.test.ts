@@ -17,6 +17,7 @@ import {
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { hashPassword } from "@waitron/identity";
 import { recoveryApp } from "./recovery-surface.js";
+import { NO_SECRETS } from "./testing/no-secrets.js";
 import {
   FRESH,
   readRecoveryState,
@@ -28,9 +29,6 @@ import * as recoveryState from "./recovery-state.js";
 import { MODULES_SETTINGS } from "./modules.js";
 
 import { NODE_MIGRATIONS, box } from "@waitron/node-db";
-
-/** The recovery page's secret list where a case plants no secret. */
-const NO_SECRETS = (): Promise<readonly string[]> => Promise.resolve([]);
 
 const NODE_ID = "99999999-9999-4999-8999-999999999999";
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS, NODE_MIGRATIONS] });

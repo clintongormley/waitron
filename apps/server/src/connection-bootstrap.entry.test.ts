@@ -20,12 +20,10 @@ import { runEntry } from "./node-entry.js";
 import { type EntryDeps } from "./node-entry-deps.js";
 import { FRESH } from "./recovery-state.js";
 import { recoveryApp } from "./recovery-surface.js";
+import { NO_SECRETS } from "./testing/no-secrets.js";
 import { DECLARATION_PAGE_WORDS } from "./i18n/declaration-page.js";
 import { NOT_SET_UP_WORDS } from "./i18n/trust-page.js";
 import { TRADING_ENV_FILE } from "@waitron/store";
-
-/** The recovery page's secret list where a case plants no secret. */
-const NO_SECRETS = (): Promise<readonly string[]> => Promise.resolve([]);
 
 const { renameMock } = vi.hoisted(() => ({ renameMock: vi.fn() }));
 vi.mock("node:fs/promises", async (importOriginal) => {

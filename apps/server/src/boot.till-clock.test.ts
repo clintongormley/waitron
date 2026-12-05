@@ -40,10 +40,8 @@ import { mountTillApi } from "./till-api.js";
 import { makeFiscalBackend, systemClock } from "./till-backend.js";
 import { serveRecovery } from "./node-entry.js";
 import { recoveryApp } from "./recovery-surface.js";
+import { NO_SECRETS } from "./testing/no-secrets.js";
 import { FRESH } from "./recovery-state.js";
-
-/** The recovery page's secret list where a case plants no secret. */
-const NO_SECRETS = (): Promise<readonly string[]> => Promise.resolve([]);
 
 const listener = vi.hoisted(() => ({
   current: undefined as ReturnType<typeof import("@hono/node-server").serve> | undefined,

@@ -21,13 +21,11 @@ import {
   type RecoveryState,
 } from "./recovery-state.js";
 import { recoveryApp, startAgainDraw, type RecoveryDeps } from "./recovery-surface.js";
+import { NO_SECRETS } from "./testing/no-secrets.js";
 import { GENERIC_WORDS, OPERATOR_WORDS } from "./i18n/recovery-page.js";
 import { escapeHtml } from "./html-page.js";
 import { START_AGAIN_PAGE_WORDS } from "./i18n/start-again-page.js";
 import { DECLARATION_LINK_WORDS } from "./i18n/declaration-page.js";
-
-/** The recovery page's secret list where a case plants no secret. */
-const NO_SECRETS = (): Promise<readonly string[]> => Promise.resolve([]);
 
 const state = afterFailure(
   afterFailure(afterFailure(FRESH, "module.config_invalid", new Date()), "x", new Date()),

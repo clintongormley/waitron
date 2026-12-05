@@ -39,7 +39,7 @@ import {
   type BoxMessage,
 } from "./guide-pages.js";
 import { redactSecrets } from "./redact-secrets.js";
-import { maskKnownSecrets } from "./recovery-secrets.js";
+import { secretMask } from "./recovery-secrets.js";
 import { outgoingOf, restartAfterResponse } from "./restart-after-response.js";
 import type { RecoveryLevel, RecoveryState } from "./recovery-state.js";
 import {
@@ -83,7 +83,7 @@ font-size: var(--wt-font-size-sm);
 export interface RecoveryDeps {
   state: RecoveryState;
   logDir: string;
-  /** The values masked out of the log tail and the last failure's detail before they are shown. */
+  /** The values masked out of the log tail and the last failure's detail; a rejection shows no log. */
   knownSecrets: () => Promise<readonly string[]>;
   onRetry: (level: RecoveryLevel) => Promise<void>;
   /** Bytes free on the box's disk, read on every request; null when it cannot be read. */
@@ -151,24 +151,28 @@ function tailLine(line: string): string {
 }
 
 /**
- * Never throws: a box that failed before it ever wrote a log still has to serve this page. When the
- * secrets cannot be read it shows no log rather than an unmasked one.
+ * Never throws: a box that failed before it ever wrote a log still has to serve this page. Shows no
+ * log when the secrets cannot be read, or one is too short to mask (`recovery-secrets.ts`).
  */
 async function readLog(deps: Pick<RecoveryDeps, "logDir" | "knownSecrets">): Promise<LogView> {
+  const none = { tail: [], lastFailure: null };
   let text: string;
-  let secrets: readonly string[];
+  let mask: ((text: string) => string) | null;
   try {
     text = await readFile(join(deps.logDir, LOG_FILE_NAME), "utf8");
-    secrets = await deps.knownSecrets();
+    mask = secretMask(await deps.knownSecrets());
   } catch {
-    return { tail: [], lastFailure: null };
+    return none;
   }
-  const mask = (value: string) => maskKnownSecrets(value, secrets);
-  const lines = text.split("\n").filter((line) => line !== "");
+  if (mask === null) return none;
+  // The whole text first, for a secret written across lines; each shown line again, for a detail
+  // that `JSON.parse` decoded from an escape no spelling matches (`\u0071`).
+  const lines = mask(text)
+    .split("\n")
+    .filter((line) => line !== "");
   // Read from the whole file, so the tail's line cap cannot cut the failure off.
   const lastFailure = lastFailureIn(lines);
   return {
-    // Masked after `tailLine`, which prints the failure's detail unescaped below its JSON record.
     tail: lines.slice(-MAX_LOG_LINES).map((line) => mask(tailLine(line))),
     lastFailure: lastFailure === null ? null : { ...lastFailure, detail: mask(lastFailure.detail) },
   };

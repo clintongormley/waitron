@@ -14,6 +14,13 @@ import { startFailureCode } from "./boot-failure.js";
 import { recordedStartFailureCode, runEntry } from "./node-entry.js";
 import { firstFiscalFixture } from "../test/first-fiscal.js";
 import { holdVenueElsewhere } from "./testing/venue-held-elsewhere.js";
+import {
+  MASKED_NOTES,
+  VISIBLE_NODE_ID,
+  plantSecrets,
+  plantedSpellings,
+  writeSecretLog,
+} from "./testing/planted-secrets.js";
 
 type StartServer = (env: NodeJS.ProcessEnv) => Promise<{ close: () => Promise<void> }>;
 type Lock = <T>(stateDir: string, body: () => Promise<T>) => Promise<T>;
@@ -182,6 +189,28 @@ describe("a start below the free-space floor", () => {
       errorCode: "unknown",
       errno: null,
     });
+  });
+
+  it("serves it with every secret in its environment and state folder masked", async () => {
+    const stateDir = await mkdtemp(join(tmpdir(), "wt-entry-full-secrets-"));
+    const logDir = await mkdtemp(join(tmpdir(), "wt-entry-full-secrets-log-"));
+    dirs.push(stateDir, logDir);
+    const baseEnv = {
+      ...(await plantSecrets(stateDir)),
+      // Operator TLS: a `secrets.env` beside no TLS folder would serve connection repair instead.
+      WAITRON_TLS_CERT_FILE: "/operator/cert.pem",
+    };
+    await writeSecretLog(logDir);
+    const d = deps(
+      { baseEnv, stateDir, logDir, withRecoveryLock: rejectingLock(diskFull()) },
+      () => 10,
+    );
+    await runEntry(d);
+    const page = await (await servedApp(d).request("/")).text();
+    expect(page).toContain(TITLE);
+    for (const spelling of plantedSpellings()) expect(page).not.toContain(spelling);
+    for (const words of MASKED_NOTES) expect(page).toContain(words);
+    expect(page).toContain(`node ${VISIBLE_NODE_ID} end`);
   });
 
   it("still fails the start as today when the count cannot be written and there is room", async () => {

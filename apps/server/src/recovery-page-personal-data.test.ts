@@ -29,14 +29,12 @@ import { mountMeApi } from "./me-api.js";
 import { ALL_MODULES, enabledTableRemovals } from "./modules.js";
 import { FRESH, afterFailure } from "./recovery-state.js";
 import { recoveryApp } from "./recovery-surface.js";
+import { NO_SECRETS } from "./testing/no-secrets.js";
 import { mountTillApi } from "./till-api.js";
 import { inTx, setupPartyVenue } from "./testing/party-venue.js";
 import { plannedZone, withRevision } from "./testing/floor-today-venue.js";
 import { seedSessionDevice, sessionCookieForTest } from "./testing/session-device.js";
 import { smtpRig } from "./testing/smtp-settings-fixture.js";
-
-/** The recovery page's secret list where a case plants no secret. */
-const NO_SECRETS = (): Promise<readonly string[]> => Promise.resolve([]);
 
 type SmtpRig = Awaited<ReturnType<typeof smtpRig>>;
 
