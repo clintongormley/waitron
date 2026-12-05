@@ -1775,3 +1775,77 @@ describe("the reason filter", () => {
     expect(text(field.shadowRoot!.querySelector(".empty"))).toBe(t("adjustments.no_results", "es"));
   });
 });
+
+describe("cancels given no reason", () => {
+  const noReasonGroup = {
+    reasonId: null,
+    reasonName: null,
+    count: 1,
+    reduction: "0.00",
+    cancelledNominalValue: "9.00",
+    requesters: [{ personId: SAM, name: "Sam", count: 1 }],
+    guestRequests: 0,
+    approvers: [],
+  };
+  function withNoReason(from = "2026-09-29", to = from) {
+    const report = fixtureReport(from, to);
+    report.overall.byReason.push(noReasonGroup);
+    return report;
+  }
+  const noReasonEntry = (): AdjustmentEntry => ({
+    ...samEntry(),
+    id: "e5",
+    action: "cancel",
+    stage: "fired",
+    stageGroup: "afterFiring",
+    reasonId: null,
+    reasonName: null,
+    lineName: "Steak",
+    chargeKept: true,
+  });
+  const api = () =>
+    fakeApi({
+      getReport: vi.fn((range?: Range) => Promise.resolve(answer(withNoReason, range))),
+      listEntries: vi.fn().mockResolvedValue(onePage([noReasonEntry()])),
+    });
+
+  it("reads No reason in By reason's last row and in the list's reason cell", async () => {
+    const el = await mount(api());
+    expect(breakdown(el, "by-reason").at(-1)).toEqual([
+      "No reason",
+      "1",
+      "€0.00",
+      "€9.00",
+      "Sam (1)",
+      "—",
+    ]);
+    part(el, "show-all")!.click();
+    await settle(el);
+    expect(row(part(el, "entries")!, "e5").Reason).toBe("No reason");
+  });
+
+  it("reads Sin motivo in Spanish", async () => {
+    setLocale("es");
+    const el = await mount(api());
+    expect(breakdown(el, "by-reason").at(-1)![0]).toBe("Sin motivo");
+    part(el, "show-all")!.click();
+    await settle(el);
+    const reasonHeading = ADJUSTMENTS_STRINGS.es["adjustment_report.column.reason"];
+    expect(row(part(el, "entries")!, "e5")[reasonHeading]).toBe("Sin motivo");
+  });
+
+  it("leaves the no-reason group out of the reason filter", async () => {
+    const el = await mount(api());
+    part(el, "show-all")!.click();
+    await settle(el);
+    const field = el.shadowRoot!.querySelector<HTMLElement & { options: { label: string }[] }>(
+      'wt-combobox[name="reason"]',
+    )!;
+    expect(field.options.map((option) => option.label)).toEqual([
+      "All reasons",
+      "Cold food",
+      "Entry error",
+      "Staff meal",
+    ]);
+  });
+});

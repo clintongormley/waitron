@@ -137,6 +137,10 @@ function personName(ref: PersonRef): string {
   return ref.name ?? t("adjustment_report.unknown_person");
 }
 
+function reasonLabel(name: string | null): string {
+  return name ?? t("adjustment_report.no_reason");
+}
+
 /** One line per person with their count, then the guests' count when there is one. */
 function peopleCell(
   people: (PersonRef & { count: number })[],
@@ -570,10 +574,9 @@ export class AdjustmentReportScreen extends LitElement {
 
   /** Every reason the range counted, by name, and the chosen one even when the range lost it. */
   #reasonOptions(report: AdjustmentReport): ComboboxOption[] {
-    const reasons = report.overall.byReason.map((reason) => ({
-      id: reason.reasonId,
-      name: reason.reasonName,
-    }));
+    const reasons = report.overall.byReason.flatMap((reason) =>
+      reason.reasonId === null ? [] : [{ id: reason.reasonId, name: reason.reasonName! }],
+    );
     const chosen = this.reasonFilter;
     if (chosen !== undefined && !reasons.some((reason) => reason.id === chosen.id)) {
       reasons.push(chosen);
@@ -741,8 +744,8 @@ export class AdjustmentReportScreen extends LitElement {
         key: "reason",
         label: t("adjustment_report.column.reason"),
         choosable: "shown",
-        sortValue: (entry) => entry.reasonName,
-        cell: (entry) => entry.reasonName,
+        sortValue: (entry) => reasonLabel(entry.reasonName),
+        cell: (entry) => reasonLabel(entry.reasonName),
       },
       {
         key: "note",
@@ -989,7 +992,7 @@ export class AdjustmentReportScreen extends LitElement {
               heading("reason"),
               t("adjustment_report.column.reason"),
               totals.byReason.map((reason) => ({
-                label: reason.reasonName,
+                label: reasonLabel(reason.reasonName),
                 tally: reason,
                 extra: [
                   peopleCell(reason.requesters, reason.guestRequests),

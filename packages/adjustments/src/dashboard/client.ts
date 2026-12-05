@@ -41,8 +41,9 @@ export interface AdjustmentTally {
 export type AdjustmentStageGroup = "beforeFiring" | "afterFiring" | "afterServing" | "billDiscount";
 
 export interface ReasonTally extends AdjustmentTally {
-  reasonId: string;
-  reasonName: string;
+  /** Null on the one group of charge-keeping cancels given no reason. */
+  reasonId: string | null;
+  reasonName: string | null;
   requesters: (PersonRef & { count: number })[];
   guestRequests: number;
   approvers: (PersonRef & { count: number })[];
@@ -82,8 +83,9 @@ export interface AdjustmentEntry {
   stage: "unsent" | "held" | "fired" | "served" | null;
   /** The stage group the report's totals count this row under. */
   stageGroup: AdjustmentStageGroup;
-  reasonId: string;
-  reasonName: string;
+  /** Both null on a charge-keeping cancel given no reason. */
+  reasonId: string | null;
+  reasonName: string | null;
   note: string | null;
   lineName: string | null;
   /** The bill line this adjusted; null on a discount on the whole bill. */

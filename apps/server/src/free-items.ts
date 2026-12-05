@@ -303,7 +303,8 @@ export async function listFreeItems(
           })),
         ),
         estimatedCost: estimatedCost(prices, department?.marginBp ?? null),
-        reason: entry.reasonName,
+        // Only a cancel may lack a reason (`adjustments_reason_ck`), and cancels are left out above.
+        reason: entry.reasonName!,
         note: entry.note,
       });
     }
