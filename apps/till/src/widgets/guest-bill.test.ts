@@ -75,19 +75,10 @@ const view = (over: Partial<GuestBillSource> = {}): GuestBillView =>
     receiptTradingName: "Casa Delgado",
     legalName: "Delgado e Hijos SL",
     table: "4",
-    openedAt: OPENED,
+    shownAt: OPENED,
     languages: ["en-GB", "es-ES", "ca-ES"],
     language: "en-GB",
-    balance: {
-      workingOrderId: "wo-1",
-      status: "open",
-      total: "39.15",
-      received: "0.00",
-      reserved: "0.00",
-      outstanding: "39.15",
-      tips: "0.00",
-      payments: [],
-    },
+    total: "39.15",
     ...over,
   });
 
@@ -133,10 +124,19 @@ describe("till-guest-bill", () => {
     expect(cells(el, "[data-guest-total]")).toBe("Total €39.15");
   });
 
-  it("draws a placeholder for the total until the box's balance is read", async () => {
-    const el = await mount(view({ balance: null }));
+  it("draws a placeholder for the total until the box's total is read with the lines", async () => {
+    const el = await mount(view({ total: null }));
     expect(root(el).querySelector("[data-guest-total] wt-placeholder")).not.toBeNull();
     expect(text(el, "[data-guest-total]")).toBe("Total");
+  });
+
+  it("says the bill could not be read, with no total, and keeps Skip", async () => {
+    const el = await mount(view({ lines: [], discounts: [], total: null, failed: true }));
+    expect(text(el, "[data-guest-failed]")).toBe(t("table.error"));
+    expect(root(el).querySelector<HTMLElement>("[data-guest-total]")!.hidden).toBe(true);
+    expect(root(el).querySelector("[data-guest-skip]")).not.toBeNull();
+    const shown = await mount();
+    expect(root(shown).querySelector("[data-guest-failed]")).toBeNull();
   });
 
   it("offers each offered language by its own name, and no pill with one language", async () => {

@@ -11,7 +11,6 @@ import {
 } from "@waitron/shared";
 import type { PartyBill } from "../api/floor-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
-import type { BillBalance } from "../api/payments-api.js";
 import { dishAndExtraLineIds } from "../widgets/bill-discount-row.js";
 import { trimQuantity } from "../widgets/dish-format.js";
 import { tabLineGross } from "./adjust-target.js";
@@ -82,22 +81,26 @@ export interface GuestBillSource {
   receiptTradingName: string | null;
   legalName: string;
   table: string;
-  openedAt: string;
+  shownAt: string;
   languages: readonly string[];
   language: string;
-  balance: BillBalance | null;
+  /** The box's total, read with these lines and discounts; null where it was not. */
+  total: string | null;
+  /** The bill's lines could not be read. */
+  failed?: boolean;
 }
 
 export interface GuestBillView {
   venueName: string;
   table: string;
-  openedAt: string;
+  shownAt: string;
   languages: readonly string[];
   language: string;
   rows: GuestBillRow[];
   billDiscounts: GuestBillDiscount[];
-  /** The box's total; null until its balance is read. */
+  /** Null until the box's total is read with the lines the rows show. */
   total: string | null;
+  failed: boolean;
 }
 
 function worded(discount: PendingDiscountView): GuestBillDiscount {
@@ -110,37 +113,63 @@ function worded(discount: PendingDiscountView): GuestBillDiscount {
   return { id: discount.id, adjustment, takes: discount.takes };
 }
 
+/** A dish's answers by value, as the receipt compares them: neither their order nor any key order
+ * tells two dishes apart. */
+function answersKey(answers: readonly unknown[] | undefined): string {
+  const sorted = (value: unknown): unknown =>
+    value === null || typeof value !== "object"
+      ? value
+      : Object.fromEntries(
+          Object.entries(value)
+            .sort(([x], [y]) => (x < y ? -1 : 1))
+            .map(([key, inner]) => [key, sorted(inner)]),
+        );
+  return JSON.stringify((answers ?? []).map((answer) => JSON.stringify(sorted(answer))).sort());
+}
+
 export function guestBillView(source: GuestBillSource): GuestBillView {
   const { lines, setMenus } = source;
   const taking = source.discounts.filter((discount) => above(discount.takes));
   const dishes = lines.filter((line) => (line.parentLineNo ?? null) === null);
-  const extrasOf = (dish: TabLine) => lines.filter((line) => line.parentLineNo === dish.lineNo);
-  const discountsOn = (dish: TabLine) => {
-    const ids = dishAndExtraLineIds([dish.id], extrasOf(dish), []).dish;
-    return taking.filter(
-      ({ target }) =>
-        (target.kind === "line" && ids.includes(target.lineId)) ||
-        (target.kind === "set_menu" && target.lineId === dish.id),
-    );
-  };
+  const extrasByDish = new Map<number, TabLine[]>();
+  for (const line of lines) {
+    if ((line.parentLineNo ?? null) === null) continue;
+    const extras = extrasByDish.get(line.parentLineNo!) ?? [];
+    extras.push(line);
+    extrasByDish.set(line.parentLineNo!, extras);
+  }
+  const extrasOf = (dish: TabLine) => extrasByDish.get(dish.lineNo) ?? [];
+  const discountsByDish = new Map(
+    dishes.map((dish) => {
+      const ids = new Set(dishAndExtraLineIds([dish.id], extrasOf(dish), []).dish);
+      const on = taking.filter(
+        ({ target }) =>
+          (target.kind === "line" && ids.has(target.lineId)) ||
+          (target.kind === "set_menu" && target.lineId === dish.id),
+      );
+      return [dish.id, on];
+    }),
+  );
+  const discountsOn = (dish: TabLine) => discountsByDish.get(dish.id)!;
+  const setMenuIds = new Set(setMenus?.setMenus.map(({ lineId }) => lineId));
+  const setMenuDishIds = new Set(setMenus?.dishes.map(({ lineId }) => lineId));
   const roleOf = (dish: TabLine) =>
-    setMenus?.setMenus.some(({ lineId }) => lineId === dish.id)
-      ? "set_menu"
-      : setMenus?.dishes.some(({ lineId }) => lineId === dish.id)
-        ? "dish"
-        : null;
+    setMenuIds.has(dish.id) ? "set_menu" : setMenuDishIds.has(dish.id) ? "dish" : null;
   const counted = (line: TabLine) =>
     line.unitPrecision === 0 &&
     /^[1-9]\d*$/.test(trimQuantity(line.quantity)) &&
     line.listUnitPriceGross === undefined;
-  const price = (line: TabLine) => toScale(decimal(line.unitPriceGross), MONEY_SCALE);
+  const price = (line: TabLine) => [
+    toScale(decimal(line.unitPriceGross), MONEY_SCALE),
+    trimQuantity(line.priceQuantity ?? "1"),
+  ];
   const receiptKey = (dish: TabLine) => {
     const extras = extrasOf(dish);
     if (discountsOn(dish).length > 0 || ![dish, ...extras].every(counted)) return null;
     return JSON.stringify([
       roleOf(dish),
       dish.customerName,
-      (dish.optionSnapshots ?? []).map((answer) => JSON.stringify(answer)).sort(),
+      answersKey(dish.optionSnapshots),
       price(dish),
       extras.map((extra) => [
         extra.customerName,
@@ -178,27 +207,93 @@ export function guestBillView(source: GuestBillSource): GuestBillView {
   return {
     venueName: source.receiptTradingName ?? source.legalName,
     table: source.table,
-    openedAt: source.openedAt,
+    shownAt: source.shownAt,
     languages: source.languages,
     language: source.language,
     rows,
     billDiscounts: taking.filter(({ id }) => !placed.has(id)).map(worded),
-    total: source.balance?.total ?? null,
+    total: source.total,
+    failed: source.failed === true,
   };
 }
 
-/** The guest's bill for an open Pay, or null where it does not show. */
-export function guestBillOf(
+/** What the app last read of a bill's lines: the bill they belong to and its receipt's trading name,
+ * or that the read failed. */
+export interface GuestBillLinesRead {
+  billId: string;
+  receiptTradingName: string | null;
+  failed?: true;
+}
+
+export interface GuestBillFacts {
+  read: GuestBillLinesRead | null;
+  /** The lines of {@link read}'s bill, read at {@link revision}. */
+  lines: readonly TabLine[];
+  revision: number;
+  legalName: string;
+  table: string;
+  languages: readonly string[];
+  language: string;
+}
+
+export type GuestBillParty = Pick<
+  PartyBill,
+  "hasPayments" | "total" | "discounts" | "setMenus" | "revision"
+>;
+
+/** The guest's bill for an open Pay, or null where it does not show. The rows are the open bill's
+ * lines; the discounts and the total show only beside the lines they were read with: the party
+ * bill's revision is the lines', and the box's balance, once read, agrees with its total. The time
+ * is taken when a Pay first shows the guest's bill, and the view is kept while its inputs are. */
+export function guestBills(
+  now: () => string = () => new Date().toISOString(),
+): (
   open: BillPaying,
   tipsEnabled: boolean,
-  bill: Pick<PartyBill, "hasPayments" | "total" | "discounts" | "setMenus"> | undefined,
-  facts: Omit<GuestBillSource, "discounts" | "setMenus" | "balance">,
-): GuestBillView | null {
-  if (!showsGuestBill(open, tipsEnabled, bill)) return null;
-  return guestBillView({
-    ...facts,
-    discounts: bill?.discounts ?? [],
-    setMenus: bill?.setMenus,
-    balance: open.balance,
-  });
+  bill: GuestBillParty | undefined,
+  facts: GuestBillFacts,
+) => GuestBillView | null {
+  let shown: { payId: number; at: string } | undefined;
+  let last: { inputs: unknown[]; view: GuestBillView } | undefined;
+  return (open, tipsEnabled, bill, facts) => {
+    if (!showsGuestBill(open, tipsEnabled, bill)) return null;
+    if (shown?.payId !== open.id) shown = { payId: open.id, at: now() };
+    const inputs = [
+      shown,
+      open.billId,
+      open.balance,
+      bill,
+      facts.read,
+      facts.lines,
+      facts.revision,
+      facts.legalName,
+      facts.table,
+      facts.languages,
+      facts.language,
+    ];
+    if (last?.inputs.every((input, at) => input === inputs[at])) return last.view;
+    const read = facts.read?.billId === open.billId ? facts.read : null;
+    const lines = read === null || read.failed === true ? [] : facts.lines;
+    const paired =
+      lines.length > 0 &&
+      bill !== undefined &&
+      bill.revision === facts.revision &&
+      (open.balance === null ||
+        compareDecimal(decimal(open.balance.total), decimal(bill.total)) === 0);
+    const view = guestBillView({
+      lines,
+      discounts: paired ? bill.discounts : [],
+      setMenus: bill?.setMenus,
+      receiptTradingName: read?.receiptTradingName ?? null,
+      legalName: facts.legalName,
+      table: facts.table,
+      shownAt: shown.at,
+      languages: facts.languages,
+      language: facts.language,
+      total: paired ? bill.total : null,
+      failed: read?.failed === true,
+    });
+    last = { inputs, view };
+    return view;
+  };
 }
