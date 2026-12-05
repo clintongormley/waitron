@@ -422,13 +422,15 @@ Not here: the write-path allowance for `returned_sale_bills` (3a.2, the commit t
 Branch `feat/b-a1660-3b-close-sold-bills`, after 3a lands. No schema change. About 720 hand-written
 lines (over half tests).
 
+As built (2026-12-05): the read also leaves out bills held here (Decision 1 (e)), so a batch whose
+bills are all held opens no write; the shared ending lives in `copied-bill-answer.ts`.
+
 ### Task 3b.1: Finding and closing the bills the old box sold
 
 **Files:**
 - Create: `apps/server/src/copied-bill-return.ts`
 - Modify: `apps/server/src/copied-bill-answer.ts` (gains `recordSoldOnOldBox`; its paid-on-old-box
-  ending moves to the shared function below, its tests pass unedited),
-  `apps/server/src/copied-bill-mark.ts` (gains the shared ending)
+  ending moves to the shared function below, its tests pass unedited)
 - Modify: `apps/server/src/testing/returned-sale.ts` (a seeding helper, below)
 - Test: `apps/server/src/copied-bill-return.test.ts` (the fixtures of
   `apps/server/src/copied-bill-answer.test.ts:31-62`: `provisionBillVenue`, `tabWith`,
@@ -437,7 +439,7 @@ lines (over half tests).
 **Interfaces:**
 - Consumes: `returnedSaleBills`, the `sold_on_old_box` answer (3a.1).
 - Produces: `endCopiedBillAsPaid(tx: Transaction, cfg: OriginConfig, billId: string, partyId: string | null):
-  Promise<number>` in `copied-bill-mark.ts`: what `answerCopiedBill` does after inserting its
+  Promise<number>` in `copied-bill-answer.ts`: what `answerCopiedBill` does after inserting its
   paid-on-old-box answer (`copied-bill-answer.ts:101-111`: status `abandoned` with revision + 1,
   then for a party bill `ensureFamilyBill` and `bumpPartyRevision`, then
   `withdrawPendingDepartmentTransfers`); returns the new revision.
@@ -445,8 +447,8 @@ lines (over half tests).
   Promise<void>` in `copied-bill-answer.ts`: inserts `{ answer: "sold_on_old_box", personId: null,
   saleId, oldInvoiceNumber: null, billRevision, answeredAt: nowIso() }`.
 - Produces: `billsSoldOnOldBox(db: Database | Transaction): Promise<string[]>` in
-  `copied-bill-return.ts`: the ids of table bills meeting Decision 1 (a), (b), (c) and (d). Reads
-  only.
+  `copied-bill-return.ts`: the ids of table bills meeting Decision 1 (a) to (e), (e) by the same
+  three checks as the close. Reads only.
 - Produces: `closeBillsSoldOnOldBox(tx: Transaction, cfg: OriginConfig, billIds: readonly string[],
   log: Logger): Promise<string[]>`, the ids it closed. For each id, in its own savepoint: re-check
   Decision 1 (a) to (d); check (e) by calling the three checks and treating an `AppError` as "leave
