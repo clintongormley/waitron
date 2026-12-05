@@ -1,7 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { WtModal } from "@waitron/ui/src/components/wt-modal.js";
-import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
+import {
+  cleanupWidgets,
+  computedColour,
+  expectNoA11yViolations,
+  mountWidget,
+} from "./test-helpers.js";
 import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import type { PrintJobPreview } from "../api/printing-api.js";
 import { PrintJobPreviewDialog } from "./print-job-preview.js";
@@ -474,4 +479,35 @@ it("splits a long run of bands into pictures no taller than the bound, keeping t
   expect([...ctx.getImageData(0, bottom, 1, 1).data]).toEqual([0, 0, 0, 255]);
   expect([...ctx.getImageData(575, bottom, 1, 1).data]).toEqual([0, 0, 0, 255]);
   expect([...ctx.getImageData(0, bottom - 1, 1, 1).data]).toEqual([255, 255, 255, 255]);
+});
+
+it.each([
+  ["done", "var(--wt-color-success)"],
+  ["failed", "var(--wt-color-danger)"],
+  ["unknown", "var(--wt-color-warning)"],
+  ["printing", "var(--wt-color-primary)"],
+  ["queued", "var(--wt-color-text-muted)"],
+] as const)("paints a %s job's status dot from %s", async (status, token) => {
+  const { el } = await mountWidget<PrintJobPreviewDialog>("dashboard-print-job-preview", {
+    open: true,
+    job: {
+      id: "job",
+      printerId: "printer",
+      printerName: "Kitchen",
+      status,
+      canResend: true,
+      attempts: 1,
+      lastError: null,
+      createdAt: "2026-11-06T13:00:00.000Z",
+      deliveredAt: null,
+      printout: { kind: "receipt", detail: "Table 3" },
+      reprintRule: "own",
+      reprintPrinterIds: [],
+      stuck: false,
+    } satisfies NonNullable<PrintJobPreviewDialog["job"]>,
+  });
+  const root = el.shadowRoot!;
+  const dot = root.querySelector<HTMLElement>("[data-test=preview-status] .status-dot")!;
+  expect(dot.getAttribute("aria-hidden")).toBe("true");
+  expect(getComputedStyle(dot).backgroundColor).toBe(computedColour(root, token));
 });

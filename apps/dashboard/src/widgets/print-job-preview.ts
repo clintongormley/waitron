@@ -15,11 +15,28 @@ import { printJobLabel } from "./print-job-label.js";
 import { jobErrorMessage, jobStatus, jobWaitMessage } from "./printer-job-status.js";
 import { fill, t } from "../i18n/t.js";
 import { PrintPaper, paperStyles } from "./print-paper.js";
+import { type StatusDotTone, statusDot, statusDotStyles } from "./status-dot.js";
 
 registerIcons({
   "preview-left": "M7 3 2 8l5 5 1.05-1.05L4.85 8.75H14v-1.5H4.85L8.05 4.05Z",
   "preview-right": "M9 3l5 5-5 5-1.05-1.05 3.2-3.2H2v-1.5h9.15l-3.2-3.2Z",
 });
+
+function jobStatusTone(status: ReturnType<typeof jobStatus>): StatusDotTone {
+  switch (status) {
+    case "done":
+      return "success";
+    case "failed":
+      return "danger";
+    case "held":
+    case "unknown":
+      return "warning";
+    case "printing":
+      return "primary";
+    default:
+      return "muted";
+  }
+}
 
 @customElement("dashboard-print-job-preview")
 export class PrintJobPreviewDialog extends LitElement {
@@ -31,6 +48,7 @@ export class PrintJobPreviewDialog extends LitElement {
   static override styles = [
     baseStyles,
     paperStyles,
+    statusDotStyles,
     css`
       :host {
         display: block;
@@ -62,29 +80,6 @@ export class PrintJobPreviewDialog extends LitElement {
       .reason {
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
-      }
-      .job-status::before {
-        content: "";
-        display: inline-block;
-        vertical-align: middle;
-        margin-inline-end: var(--wt-space-2);
-        inline-size: var(--wt-space-2);
-        block-size: var(--wt-space-2);
-        border-radius: var(--wt-radius-full);
-        background: var(--status-dot, var(--wt-color-text-muted));
-      }
-      [data-status="done"] {
-        --status-dot: var(--wt-color-success);
-      }
-      [data-status="failed"] {
-        --status-dot: var(--wt-color-danger);
-      }
-      [data-status="held"],
-      [data-status="unknown"] {
-        --status-dot: var(--wt-color-warning);
-      }
-      [data-status="printing"] {
-        --status-dot: var(--wt-color-primary);
       }
       .paper-viewport {
         /* One millimetre on paper takes three quarters of a CSS millimetre. */
@@ -194,8 +189,8 @@ export class PrintJobPreviewDialog extends LitElement {
       <p class="printout-name" data-test="preview-printout">${printJobLabel(job)}</p>
       <p class="printer-name" data-test="preview-printer">${this.printerName}</p>
       <p class="job-meta">
-        <span class="job-status" data-test="preview-status" data-status=${status}
-          >${jobStatusName(status)}</span
+        <span class="job-status" data-test="preview-status"
+          >${statusDot(jobStatusTone(status))}${jobStatusName(status)}</span
         >
         <time datetime=${time} data-test="preview-time"
           >${fill(
