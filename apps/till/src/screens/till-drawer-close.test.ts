@@ -540,7 +540,7 @@ it("takes the keyboard from the keypad to cash left after Enter saves the count"
 });
 
 it.each(["drawer.close_changed", "drawer.recount_unavailable", "drawer.close_not_found"])(
-  "reloads the same count and says the count could not be used when finishing is refused with %s",
+  "reloads the same count and explains the refusal when finishing fails with %s",
   async (code) => {
     setLocale("en-GB");
     const requests = api();
@@ -552,7 +552,9 @@ it.each(["drawer.close_changed", "drawer.recount_unavailable", "drawer.close_not
     });
     await press(el, "finish");
     await vi.waitFor(() => expect(requests.readDrawerClose).toHaveBeenCalledTimes(2));
-    await vi.waitFor(() => expect(footerError(el)).toBe("The drawer count could not be used."));
+    await vi.waitFor(() =>
+      expect(footerError(el)).toBe("The box refused this step of the drawer close."),
+    );
     expect(action(el, "finish")).toBeTruthy();
   },
 );
