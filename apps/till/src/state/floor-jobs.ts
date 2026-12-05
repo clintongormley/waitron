@@ -27,7 +27,7 @@ export interface FloorOtherJob {
   time?: string;
 }
 
-const perTable = new Set<MapKind>(["clearing", "moving", "reserved"]);
+const perTable = new Set<MapKind>(["clearing", "moving", "reserved", "delivery"]);
 
 function timeOf(station: ReadyAtStation): number {
   const time = Date.parse(station.oldestReadyAt ?? "");

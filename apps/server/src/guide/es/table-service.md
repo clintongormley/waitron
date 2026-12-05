@@ -1304,8 +1304,14 @@ En una pantalla táctil, mantén pulsada la mesa un momento antes de arrastrarla
 el menú, mantén pulsada una mesa sin unir, levanta el dedo y elige **Unir mesas**.
 
 Para sacar mesas de un grupo, ábrelo y elige **Separar mesas…**. Marca las mesas que quieres sacar
-y confirma **Separar**. Para devolver todas las mesas del grupo a su sitio, abre el grupo y elige
-**Volver a su sitio**.
+y confirma **Separar**. Para separar el grupo y devolver las mesas a su sitio, abre el grupo y
+elige **Volver a su sitio**. Si hay comida en camino a una mesa que volvería a quedar de
+reserva, esa mesa se queda donde está con su propio nombre. La comida sigue yendo a esa mesa,
+aunque otra mesa quede superpuesta en el plano al volver a su sitio. Busca la mesa de entrega
+por su nombre en **Lista**.
+
+Si la mesa indica **Por mover**, **Volver a su sitio** aplica la distribución pendiente igual
+que **Marcar movida**. Si hay comida en camino, ese cambio puede quedar pendiente.
 
 Cuando unes mesas para sentar a clientes, **Unir mesas** deja fuera cualquier mesa que esté por recoger o por mover hasta que la marques como recogida o movida.
 
