@@ -9,31 +9,35 @@ A1766 handoff name the remaining docked Counter work. Items and its review, QR, 
 refund acknowledgments keep their later slices. The amounts and payment requests stay as they are.
 
 1. In `apps/till/src/till-app-counter-payment-window.test.ts`, replace “docked Counter Pay keeps
-   only its existing Cash history step” with the new behaviour. Keep its 1440 × 900 viewport,
-   `panelInset > 0` check, pending card and existing Cash entry assertion. Drive browser Back,
-   Escape and the question’s Back in the existing Other card machine fixture. Check the
-   `/pos/.../payment/second-card` step, the restored `/payment/other-card` and the operation
-   number before choosing **Take another** once. Check confirmation returns to Other card
-   machine and Back reaches Pay without a dead stop at the old question. Add a docked Cash
-   confirmation case using the existing quote fixture. Check its first Back returns to Cash,
-   with the typed tender still there, and Keep editing holds Cash and its address on the next
-   Back. Observe pushes and replacements via spies, and assert that Back sends no payment.
-   Run both cases first on the unchanged product and see the expected URLs fail.
-2. In `apps/till/src/widgets/bill-pay-dialog.ts`, let the existing `payHistory` callbacks track
-   these three children in docked Counter too. Keep the existing confirmation conditions on a
-   new preview, recognized tender, busy and payment lock. Use the existing second-card Escape
-   branch, tender leave checks and retirement callbacks, including Cash being withdrawn during
-   confirmation. Keep `#separatePay` for the other children. Reuse `till-navigation.ts`’s existing
-   immediate-parent traversal and stale Forward handling. No new history format or UI control.
-3. Run the whole Counter payment-window file and the named confirmation, second-card and locked
-   send cases in the existing phone payment and Pay dialog suites. Run Till typecheck and the
-   root history and file-size guards. Record Back at 1440 × 900. On the changed behaviour,
-   update the payment paragraph in `docs/developers/design-system.md` and the two
-   `apps/server/src/guide/{en,es}/table-service.md` guides, and narrow the remaining A1766 line
-   in `docs/backlog.md`. Run `guide-links` and the Server `guide-content` test.
+   only its existing Cash history step”. Keep the 1440 × 900 viewport, `panelInset > 0`, pending
+   card and Cash entry assertion. In Other card machine, type an operation number. Use browser
+   Back and Escape from `/payment/second-card` to `/payment/other-card` and check the number.
+   Reopen the question, choose **Take another** once, then use Back from confirmation to the
+   method and back to Pay without a dead stop at the old question.
+2. In the same file, check **Card** → question → Back returns to `/payment/pay`. Reopen the
+   question, choose **Take another**, let the fixture’s reader send return its refusal and
+   clear the lock, then check one Back leaves Pay. In a separate docked Cash case, open
+   confirmation with a typed tender. Back preserves the tender, and Keep editing at the next
+   Back holds Cash and its address. Reopen confirmation, withdraw Cash and check Pay’s
+   address and Back to the order. During the wide recording verify the order pane’s Back
+   if it is available during confirmation. Spy on history writes and check the recorded
+   payment calls at each tested exit. Run the new cases first and observe the wrong addresses.
+3. In `apps/till/src/widgets/bill-pay-dialog.ts`, let the existing `payHistory` callbacks track
+   these three children in docked Counter too. Remove `#separatePay` from the second-card
+   Escape and entry checks, Other card machine entry, confirmation entry and confirmation
+   cleanup when Cash is withdrawn. Keep the existing new-preview, tender, busy and lock
+   checks, and the inset guard for the other children. Use the existing leave and retirement
+   callbacks and `till-navigation.ts`’s existing parent traversal and stale Forward handling.
+4. Run the full Counter payment-window file. In `till-app-handheld-pay.test.ts`, run “browser
+   Back from confirmation returns through” and “Other card machine keeps its operation
+   number when the second-card question closes”. In `widgets/bill-pay-dialog.unsaved.test.ts`,
+   run “clean confirmation Back preserves entered cash without an extra question”. Run Till
+   typecheck and the root `product-file-size` and `no-history-length` guards. Record Back in the
+   docked view. Update `docs/developers/design-system.md`’s payment addresses and narrow
+   what remains in `docs/backlog.md`. The staff guides already describe the on-screen Back.
 
-Three hours to open the PR. Estimate code **+5–15 / −5–15**, tests **+65–100 / −10–25** and
-other docs **+5–10 / −3–8**. The previously addressed phone and table paths remain in scope
+Three hours to open the PR. Estimate code **+5–15 / −5–15**, tests **+90–125 / −15–30** and
+other docs **+4–8 / −3–6**. The previously addressed phone and table paths remain in scope
 for focused regression checks.
 
 [design]: ../specs/2026-12-01-till-browser-back-design.md#decisions
