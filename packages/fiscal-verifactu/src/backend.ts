@@ -850,7 +850,7 @@ export class VerifactuBackend implements FiscalBackend {
   /**
    * A full invoice's corrective names the customer AEAT was sent for `filed`, the version it names
    * (or, for a replacement, the original), as stored rather than rebuilt from today's columns; a
-   * correction of the customer's details names `changed` instead.
+   * correction of the customer's details, or a replacement filed after one, names `changed`.
    */
   private correctiveDestinatarios(
     changed: Counterparty | null,

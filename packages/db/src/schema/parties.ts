@@ -120,7 +120,7 @@ export const partyTables = table(
 export const serviceCommandScope = enumType(["party", "bill"]);
 
 /**
- * `scope_id` names a party or a working order by `scope_kind`, so it carries no key.
+ * `scope_id` names a party, or under "bill" a working order or a sale, so it carries no key.
  */
 export const serviceCommands = table(
   "service_commands",

@@ -35,6 +35,7 @@ import { hashPin, loginWithPin, startManagementSession } from "@waitron/identity
 import { recordCorrection } from "./record-correction.js";
 import {
   recordCustomerCorrection,
+  requireCustomerCorrectable,
   type RecordCustomerCorrectionInput,
 } from "./record-customer-correction.js";
 import { recordReissue } from "./record-reissue.js";
@@ -414,6 +415,77 @@ describe("recordCustomerCorrection", () => {
       });
     },
   );
+
+  it.each([
+    ["while the fix waits", false],
+    ["after the fix's own record was refused", true],
+  ] as const)(
+    "a replacement carries the customer as an earlier fix corrected them, %s",
+    async (_name, refuseFix) => {
+      const invoiceId = await sellFull();
+      const { fiscal } = await fix(invoiceId);
+      if (refuseFix) await backend.refuse(fiscal.recordId);
+      backend.requests.length = 0;
+
+      const { saleId: replacementId } = await replace(invoiceId);
+
+      expect(await stored(replacementId)).toMatchObject({
+        counterpartyTaxId: ANA.taxId,
+        counterpartyLegalName: "Ana Garcia Lopez",
+        counterpartyCountryCode: "ES",
+        counterpartyAddress: "4 Main Street, 28013 Madrid, Spain",
+      });
+      expect(backend.requests[0]!.sale.counterparty).toEqual({
+        ...ANA,
+        legalName: "Ana Garcia Lopez",
+      });
+      expect(backend.requests[0]!.correction).toMatchObject({
+        correctsSaleId: invoiceId,
+        replaces: true,
+        customerChange: true,
+      });
+
+      backend.requests.length = 0;
+      const { saleId: laterId } = await takeOffByDifferences(invoiceId);
+
+      expect(await stored(laterId)).toMatchObject({
+        correctsSaleId: replacementId,
+        counterpartyLegalName: "Ana Garcia Lopez",
+        counterpartyAddress: "4 Main Street, 28013 Madrid, Spain",
+      });
+      expect(backend.requests[0]!.sale.counterparty).toEqual({
+        ...ANA,
+        legalName: "Ana Garcia Lopez",
+      });
+    },
+  );
+
+  it("a replacement of an F1 no fix touched tells the backend of no customer change", async () => {
+    const invoiceId = await sellFull();
+    backend.requests.length = 0;
+
+    const { saleId: replacementId } = await replace(invoiceId);
+
+    expect(await stored(replacementId)).toMatchObject({
+      counterpartyLegalName: "Ana Garcia",
+      counterpartyAddress: ANA_ADDRESS,
+    });
+    expect(backend.requests[0]!.correction).not.toHaveProperty("customerChange");
+  });
+
+  it("a replacement of an F1 restated with the same customer tells the backend of no customer change", async () => {
+    const invoiceId = await sellFull();
+    await restateThreeOff(invoiceId);
+    backend.requests.length = 0;
+
+    const { saleId: replacementId } = await replace(invoiceId);
+
+    expect(await stored(replacementId)).toMatchObject({
+      counterpartyLegalName: "Ana Garcia",
+      counterpartyAddress: ANA_ADDRESS,
+    });
+    expect(backend.requests[0]!.correction).not.toHaveProperty("customerChange");
+  });
 
   it("a second fix of a replaced F1 names the first", async () => {
     const invoiceId = await sellFull();
@@ -847,5 +919,54 @@ describe("recordCustomerCorrection — each refusal takes no number", () => {
       { code: "sale.series_wrong_purpose", params: { expected: "full_corrective" } },
       { authz: { sessionId: staffSessionId }, seriesId: rectSeriesId },
     );
+  });
+});
+
+describe("requireCustomerCorrectable: what Change customer's read asks, as the write refuses it", () => {
+  const check = (targetId: SaleId, counterparty?: Counterparty) =>
+    withTransaction(suite.db, (tx) =>
+      captureError(() => requireCustomerCorrectable(tx, targetId, counterparty)),
+    );
+
+  it("admits a paid F1 standing above zero, naming its latest version", async () => {
+    const invoiceId = await sellFull();
+    expect(
+      await withTransaction(suite.db, (tx) => requireCustomerCorrectable(tx, invoiceId)),
+    ).toMatchObject({ latestId: invoiceId, figures: { total: decimal("36.30") } });
+  });
+
+  it("refuses an F1 holding a correction by differences, as the write does", async () => {
+    const invoiceId = await sellFull();
+    await takeOffByDifferences(invoiceId);
+    expect(await check(invoiceId)).toMatchObject({
+      code: "sale.customer_fix_after_difference",
+      params: { saleId: invoiceId },
+    });
+  });
+
+  it("refuses an F1 at zero", async () => {
+    const invoiceId = await sellFull({
+      total: "0.00",
+      lines: [
+        {
+          lineNo: 1,
+          name: "Tasting",
+          descriptions: { "es-ES": "Tasting menu" },
+          quantity: "1",
+          unitPrice: "0.00",
+          vatRate: "21.00",
+          lineTotal: "0.00",
+        },
+      ],
+    });
+    expect(await check(invoiceId)).toMatchObject({ code: "sale.correction_unsupported" });
+  });
+
+  it("with a customer, refuses another before a correction by differences, in the write's order", async () => {
+    const invoiceId = await sellFull();
+    await takeOffByDifferences(invoiceId);
+    expect(await check(invoiceId, { ...ANA, taxId: "87654321X" })).toMatchObject({
+      code: "sale.customer_different",
+    });
   });
 });

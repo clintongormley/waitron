@@ -287,18 +287,29 @@ function invoiceLine() {
               reason: "other",
               replaces: true,
             })
-          : backend.recordCorrection(tx, filed, {
-              correctsSaleId: corrected,
-              reason: "article_80",
-              rectifiesSaleId: previous!.saleId,
-              ...(restated !== undefined && {
-                operationDate: "2026-03-01",
-                restatement: {
-                  replaced: { total: sum(previous!.split), vatBreakdown: asFiled(previous!.split) },
-                  restated: { total: sum(restated), vatBreakdown: asFiled(restated) },
-                },
-              }),
-            }),
+          : backend.recordCorrection(
+              tx,
+              filed,
+              restated === undefined
+                ? {
+                    correctsSaleId: corrected,
+                    reason: "article_80",
+                    rectifiesSaleId: previous!.saleId,
+                  }
+                : {
+                    correctsSaleId: corrected,
+                    reason: "article_80",
+                    rectifiesSaleId: previous!.saleId,
+                    operationDate: "2026-03-01",
+                    restatement: {
+                      replaced: {
+                        total: sum(previous!.split),
+                        vatBreakdown: asFiled(previous!.split),
+                      },
+                      restated: { total: sum(restated), vatBreakdown: asFiled(restated) },
+                    },
+                  },
+            ),
     );
     recordOf.set(id, recordId);
     if (corrected === undefined) target = id;

@@ -373,6 +373,12 @@ export class FakeFiscalBackend implements FiscalBackend {
     `);
   }
 
+  async refuse(recordId: string): Promise<void> {
+    await this.db.execute(sql`
+      update fake_fiscal_records set state = 'refused' where record_id = ${recordId}
+    `);
+  }
+
   async recordsFor(nodeId: NodeId): Promise<FakeFiscalRecord[]> {
     const rows = await this.db.execute<FakeFiscalRecord & { sequence: number }>(sql`
       select record_id as "recordId", node_id as "nodeId", sale_id as "saleId",

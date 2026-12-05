@@ -204,6 +204,17 @@ describe("pendingCount", () => {
     expect(await backend.pendingCount(NODE_A)).toBe(1);
   });
 
+  it("drops when a record is refused, which stores the record as refused", async () => {
+    const ref = await suite.db.transaction((tx) => backend.recordSale(tx, saleOn(NODE_A, 1)));
+    await suite.db.transaction((tx) => backend.recordSale(tx, saleOn(NODE_A, 2)));
+    await backend.refuse(ref.recordId);
+    expect(await backend.pendingCount(NODE_A)).toBe(1);
+    expect((await backend.recordsFor(NODE_A)).map((record) => record.state)).toEqual([
+      "refused",
+      "pending",
+    ]);
+  });
+
   it("is scoped to one node", async () => {
     await suite.db.transaction((tx) => backend.registerNode(tx, NODE_B));
     await suite.db.transaction((tx) => backend.recordSale(tx, saleOn(NODE_A, 1)));
@@ -440,6 +451,23 @@ describe("recordCorrection", () => {
       // @ts-expect-error -- a restatement never travels beside a replacement
       const request: CorrectionRequest = both;
       expect(request).toBe(both);
+    });
+
+    it("tells of a customer change only beside a replacement or a restatement", () => {
+      const replacement: CorrectionRequest = {
+        correctsSaleId: original.saleId,
+        reason: "other",
+        replaces: true,
+        customerChange: true,
+      };
+      const byDifferences = {
+        correctsSaleId: original.saleId,
+        reason: "other" as const,
+        customerChange: true as const,
+      };
+      // @ts-expect-error -- a correction by differences files the customer as the original names them
+      const request: CorrectionRequest = byDifferences;
+      expect([replacement.customerChange, request.customerChange]).toEqual([true, true]);
     });
 
     it("refuses restated figures that are not the replaced ones plus the change, and writes nothing", async () => {

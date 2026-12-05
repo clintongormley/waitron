@@ -30,8 +30,7 @@ import { readReceiptIssuer } from "./receipt-issuer.js";
 import { readInvoiceTyping } from "./invoice-typing.js";
 import { readReceiptOrder } from "./receipt-order.js";
 import { readReceiptPresentation } from "./receipt-presentation.js";
-import { readRestatedInvoice } from "./restated-invoice.js";
-import { withRestatedDiscounts } from "./restated-receipt-lines.js";
+import { readVersionLines } from "./restated-receipt-lines.js";
 import { readSalePayments } from "./sale-payments.js";
 import { receiptQr, type TillSaleResult } from "./till-sale.js";
 import { resolveTransactionScope } from "./find-bill-transactions.js";
@@ -192,20 +191,9 @@ export async function readTransactionReceipt(
     .where(eq(sales.id, saleId));
   if (issued === undefined) throw new AppError("sale.not_found", { saleId });
   const { sale } = issued;
-  const restated = await readRestatedInvoice(tx, sale);
-  let lines;
-  if (restated === null) {
-    ({ lines } = await printedLines(tx, sale));
-  } else {
-    // A restatement prints the invoice's lines with what its versions gave back taken off them.
-    const [invoice] = await tx.select().from(sales).where(eq(sales.id, sale.correctsSaleId!));
-    const printed = await printedLines(tx, invoice!);
-    lines = {
-      ...printed.lines,
-      lines: withRestatedDiscounts(printed.lines.lines, printed.dishes, restated),
-      ...(restated.reductions.length === 0 ? {} : { reductions: restated.reductions }),
-    };
-  }
+  const { total, vatBreakdown, lines } = await readVersionLines(tx, sale, (printed) =>
+    printedLines(tx, printed),
+  );
   const filed = await backend.filedReceiptFor(tx, brandSaleId(saleId));
   const issuer = await readReceiptIssuer(backend, tx, brandSaleId(saleId), sale);
   const taxpayer = issuer.issuer === undefined ? await readTaxpayer(tx) : null;
@@ -234,8 +222,8 @@ export async function readTransactionReceipt(
     namesLocale: sale.invoiceLocales[0]!,
     invoiceNumber: formatInvoiceNumber(issued.code, sale.invoiceNumber),
     issuedAt: new Date(sale.issuedAt).toISOString(),
-    total: restated?.total ?? centsToDecimal(sale.total),
-    vatBreakdown: restated?.vatBreakdown ?? sale.vatBreakdown,
+    total,
+    vatBreakdown,
     ...lines,
     ...(await readSalePayments(tx, sale, issued.settlementId !== null)),
     ...receiptQr(backend, filed?.verificationUrl),

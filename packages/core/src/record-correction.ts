@@ -37,7 +37,7 @@ import {
   requireSupportedCorrection,
   requireTaxpayerDomicile,
 } from "./correction-eligibility.js";
-import { storedCounterparty } from "./counterparty.js";
+import { customerOfVersion, storedCounterparty } from "./counterparty.js";
 import { authorizeCorrectionApproval } from "./correction-approval.js";
 import { authorizeReopenedCredit } from "./correction-reopen.js";
 import {
@@ -520,34 +520,18 @@ export async function recordCorrection(
       vatBreakdown,
       counterparty,
     },
-    {
-      correctsSaleId,
-      reason,
-      rectifiesSaleId,
-      ...(restatement !== undefined && {
-        restatement,
-        ...(supplyDay !== null && { operationDate: supplyDay }),
-      }),
-    },
+    restatement === undefined
+      ? { correctsSaleId, reason, rectifiesSaleId }
+      : {
+          correctsSaleId,
+          reason,
+          rectifiesSaleId,
+          restatement,
+          ...(supplyDay !== null && { operationDate: supplyDay }),
+        },
   );
 
   return { saleId, fiscal };
-}
-
-/** The customer columns of `saleId`'s row. */
-async function customerOfVersion(tx: Transaction, saleId: SaleId) {
-  const [row] = await tx
-    .select({
-      counterpartyTaxId: sales.counterpartyTaxId,
-      counterpartyLegalName: sales.counterpartyLegalName,
-      counterpartyCountryCode: sales.counterpartyCountryCode,
-      counterpartyIdentifierType: sales.counterpartyIdentifierType,
-      counterpartyIdentifierCountryCode: sales.counterpartyIdentifierCountryCode,
-      counterpartyAddress: sales.counterpartyAddress,
-    })
-    .from(sales)
-    .where(eq(sales.id, saleId));
-  return row!;
 }
 
 /**

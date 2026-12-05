@@ -311,9 +311,12 @@ backend when its caller asks for one; no route asks yet. A1642 PR 1c lets the Ve
 it as a substitution naming the latest version. A1642 PR 2a makes a corrective's receipt data name the
 version it corrects and the amount of the correction, and the receipt read answer a restatement with
 the corrected bill. A1642 PR 2b makes the receipt printer's paper print the amount of the
-correction and a Reduction row for money given back that names no dish. Until PR 4 the A4 page, which
-the emailed copy uses and the PDF download uses when it has no ticket drawing, prints a restatement's change as its total and 0.00 as the
-amount of the correction, so PR 3 files no restatement for a receipt while those copies print that way; no route files one yet._
+correction and a Reduction row for money given back that names no dish. Since 2026-12-05 (A1643 PR 5a)
+the A4 page, which the emailed copy uses and the PDF download uses when it has no ticket drawing, prints a
+restatement's lines and total as the receipt printer's paper does, but it still prints 0.00 as the amount
+of the correction (`apps/server/src/invoice-layout.ts`), so PR 3 files no restatement for a receipt while
+that copy prints that way; no route files a receipt's restatement yet (PR 5a's customer change files
+one for a full invoice)._
 _2026-12-03: A1642 PR 2c makes the **Invoices** page (Sales and tax) and its month download show a restatement as
 filed (its corrected total and VAT split, naming the version it replaces) and name the latest version on a
 correction by differences; the accountant sheet keeps the change and labels it a corrective by substitution._
@@ -345,7 +348,7 @@ same customer by default, or, chosen on Pay, for another customer or a receipt. 
 by substitution when it leaves the invoice above zero (D1), and cancelling or splitting a printed F1
 is built (A1643 PRs 2 and 3) by differences to zero, an R4 for a split and an R1 for a cancel, best guesses the
 adviser is to confirm (D4). Since A1643 PR 1a every corrective stores why it was issued
-(`sales.correction_reason`; on a full invoice "article_80" files an R1 and "other" an R4), and core credits a full invoice to zero when its caller states one of the two. Since A1643 PR 1b core also takes a whole credit of an invoice that already holds corrections, at what it stands at (`standingCredit`, `packages/core/src/standing-credit.ts`), and the papers, the tax office list and the till call a customer-naming corrective R4 when its stored reason is "other" and R1 otherwise. Since A1643 PR 4 core can restate a full invoice for the same customer with corrected details, an R4 by substitution (`recordCustomerCorrection`, `packages/core/src/record-customer-correction.ts`), and every later corrective of it names the corrected customer, unless the invoice is then replaced: the replacement, and the correctives after it until its own customer fix, name the customer as first recorded. Nothing calls it until PR 5a.)
+(`sales.correction_reason`; on a full invoice "article_80" files an R1 and "other" an R4), and core credits a full invoice to zero when its caller states one of the two. Since A1643 PR 1b core also takes a whole credit of an invoice that already holds corrections, at what it stands at (`standingCredit`, `packages/core/src/standing-credit.ts`), and the papers, the tax office list and the till call a customer-naming corrective R4 when its stored reason is "other" and R1 otherwise. Since A1643 PR 4 core can restate a full invoice for the same customer with corrected details, an R4 by substitution (`recordCustomerCorrection`, `packages/core/src/record-customer-correction.ts`), and every later corrective of it names the corrected customer. Since A1643 PR 5a the till's server calls it: `POST /api/transactions/:saleId/customer-change` (`apps/server/src/customer-change.ts`) corrects a paid full invoice's customer details for the same customer (the same tax number, document type and issuing country) with one R4 "S"; a replacement of a refused full invoice names the customer as last corrected; and invoice lookup, Find a bill, order detail and the pay-later invoices export show the latest customer. The till's **Change customer** screen and a change to another customer wait for PRs 6 and 5b.)
 
 The owner approved the historical-export fixture's current artifact
 refusal, including its could-not-open operator advice; provenance, HTTP400/domain-error,

@@ -2,7 +2,7 @@ import { and, eq, sql, type SQL, type SQLWrapper } from "drizzle-orm";
 import { invoiceSeries, saleReissues, sales, type Transaction } from "@waitron/db";
 import { formatInvoiceNumber, latestVersionOf } from "@waitron/core";
 import { centsToDecimal, localCalendarDate, saleId as brandSaleId } from "@waitron/shared";
-import { storedRecipientIdentifier, type InvoiceRecipient } from "./invoice-selection.js";
+import { storedInvoiceRecipient, type InvoiceRecipient } from "./invoice-selection.js";
 
 export type TypedSale = Pick<
   typeof sales.$inferSelect,
@@ -57,24 +57,8 @@ export function printsAsFullInvoice(invoiceType: InvoiceTyping["invoiceType"]): 
 }
 
 function storedRecipient(sale: TypedSale): Pick<InvoiceTyping, "recipient"> {
-  const { counterpartyTaxId: taxId, counterpartyLegalName: legalName } = sale;
-  const { counterpartyCountryCode: countryCode, counterpartyAddress: address } = sale;
-  if (taxId === null) return {};
-  if (legalName === null || countryCode === null || address === null) {
-    throw new Error("A sale names a customer's tax number without their name, country or address");
-  }
-  return {
-    recipient: {
-      taxId,
-      ...storedRecipientIdentifier(
-        sale.counterpartyIdentifierType,
-        sale.counterpartyIdentifierCountryCode,
-      ),
-      legalName,
-      countryCode,
-      address,
-    },
-  };
+  const recipient = storedInvoiceRecipient(sale);
+  return recipient === null ? {} : { recipient };
 }
 
 function saleDayOf(sale: TypedSale): Pick<InvoiceTyping, "saleDay"> {

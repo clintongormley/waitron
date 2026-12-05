@@ -118,6 +118,8 @@ const NAMED_REFUSED = [
   "GET /api/transactions/:saleId/give-back",
   "POST /api/transactions/:saleId/give-back/preview",
   "POST /api/transactions/:saleId/give-back",
+  "GET /api/transactions/:saleId/customer-change",
+  "POST /api/transactions/:saleId/customer-change",
   "GET /api/stations",
   "GET /api/problem-reports/preview",
   "POST /api/problem-reports/:id/send",

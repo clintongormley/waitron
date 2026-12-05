@@ -673,6 +673,13 @@ const EXTERNAL_ACTION_ROUTES: readonly RouteGroup[] = [
     proof: "matching request (source)",
     actions: ["print-receipt"],
     basis:
+      'Change customer files a corrective full invoice changing no amount: it moves no money and opens no drawer. print-receipt never refuses: the corrective goes only a way the device is offered now (checkCorrectiveDelivery), and with none chosen and none offered it is filed and recorded unsent; customer-change.test.ts: "files the corrective and records it unsent when the till has no way to send it" and "refuses a way to send the corrective the till is not offered, writing nothing". Zones and admission through checkAccess; customer-change.test.ts: "refuses a till whose profile does not serve the invoice\'s zone, writing nothing"',
+    routes: ["POST /api/transactions/:saleId/customer-change"],
+  },
+  {
+    proof: "matching request (source)",
+    actions: ["print-receipt"],
+    basis:
       'Only when the bill needs paper: a full invoice staged for A4 or email prints nothing and is not refused; meal-end-api.test.ts: "refuses a till whose profile may not print receipts, issuing nothing, when the bill needs paper" and "issues a full invoice staged for email on a till whose profile may not print receipts"',
     routes: ["POST /api/parties/:id/end-meal"],
   },
@@ -804,6 +811,7 @@ const ACTIONLESS_ROUTES: readonly RouteGroup[] = [
       "GET /api/transactions/:saleId/receipt-print",
       "GET /api/transactions/:saleId/refundable-tenders",
       "GET /api/transactions/:saleId/give-back",
+      "GET /api/transactions/:saleId/customer-change",
       "GET /api/unpaid-departure-authorizers",
       "GET /api/working-orders",
       "GET /api/working-orders/:id",

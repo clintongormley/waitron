@@ -1,5 +1,6 @@
+import { eq } from "drizzle-orm";
 import { setMenuPartsLeft } from "@waitron/core";
-import type { saleLines } from "@waitron/db";
+import { sales, type saleLines, type Transaction } from "@waitron/db";
 import {
   addDecimal,
   centsToDecimal,
@@ -10,10 +11,47 @@ import {
   type Decimal,
 } from "@waitron/shared";
 import { soldGross } from "./receipt-lines.js";
-import type { RestatedInvoice } from "./restated-invoice.js";
+import { readRestatedInvoice, type RestatedInvoice } from "./restated-invoice.js";
 import type { TillSaleLine } from "./till-sale.js";
 
 type InvoiceRow = Pick<typeof saleLines.$inferSelect, "id" | "setMenuRole" | "setMenuPart">;
+
+type Sale = typeof sales.$inferSelect;
+
+/**
+ * The total, VAT split and lines `sale` prints, its lines as `linesOf` builds a sale's own: a
+ * restatement prints its corrected bill's total and split, and its invoice's lines with what its
+ * versions gave back taken off them; any other sale prints its own.
+ */
+export async function readVersionLines<Lines extends { lines: TillSaleLine[] }>(
+  tx: Transaction,
+  sale: Sale,
+  linesOf: (sale: Sale) => Promise<{ dishes: readonly InvoiceRow[]; lines: Lines }>,
+): Promise<{
+  total: Decimal;
+  vatBreakdown: RestatedInvoice["vatBreakdown"] | Sale["vatBreakdown"];
+  lines: Lines & { reductions?: RestatedInvoice["reductions"] };
+}> {
+  const restated = await readRestatedInvoice(tx, sale);
+  if (restated === null) {
+    return {
+      total: centsToDecimal(sale.total),
+      vatBreakdown: sale.vatBreakdown,
+      lines: (await linesOf(sale)).lines,
+    };
+  }
+  const [invoice] = await tx.select().from(sales).where(eq(sales.id, sale.correctsSaleId!));
+  const printed = await linesOf(invoice!);
+  return {
+    total: restated.total,
+    vatBreakdown: restated.vatBreakdown,
+    lines: {
+      ...printed.lines,
+      lines: withRestatedDiscounts(printed.lines.lines, printed.dishes, restated),
+      ...(restated.reductions.length === 0 ? {} : { reductions: restated.reductions }),
+    },
+  };
+}
 
 /**
  * The invoice's receipt `lines`, one per entry of `dishes` in order and then the advances, as the
@@ -23,7 +61,7 @@ type InvoiceRow = Pick<typeof saleLines.$inferSelect, "id" | "setMenuRole" | "se
  * core's `setMenuPartsLeft`. A full
  * invoice's lines state filed figures instead (`filedAfter`).
  */
-export function withRestatedDiscounts(
+function withRestatedDiscounts(
   lines: readonly TillSaleLine[],
   dishes: readonly InvoiceRow[],
   restated: RestatedInvoice,

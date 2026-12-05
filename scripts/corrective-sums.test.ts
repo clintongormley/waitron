@@ -63,6 +63,19 @@ const ALLOWED: readonly { file: string; fragment: string; lines: number; reason:
     reason: "finds the replacement itself, to list it as Replaced by",
   },
   {
+    file: "apps/server/src/latest-version-sql.ts",
+    fragment:
+      "on replacement.corrects_sale_id = ${invoiceId} and replacement.replaces_original = 1",
+    lines: 1,
+    reason: "finds the invoice's replacement itself, whose restatements carry its newest customer",
+  },
+  {
+    file: "apps/server/src/latest-version-sql.ts",
+    fragment: "on version.corrects_sale_id = coalesce(replacement.id, ${invoiceId})",
+    lines: 1,
+    reason: "finds the newest restatement of the invoice or its replacement, to read its customer",
+  },
+  {
     file: "apps/server/src/deferred-payment-export.ts",
     fragment: "eq(correction.correctsSaleId, deferredClosures.saleId)",
     lines: 1,

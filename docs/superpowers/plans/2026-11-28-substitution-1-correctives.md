@@ -756,7 +756,9 @@ download when it has no ticket drawing (`apps/server/src/orders-invoice-pdf.ts:1
 page, which for a stored restatement printed the change as the bill's total (`TOTAL -€4.63` where the
 roll paper printed 10.04) and 0.00 as the amount of the correction. This PR does not switch
 restatements on for receipts while those print that way: Task 14's A4 work comes first, or this PR
-makes those two paths read the corrected bill. (2) The Give back route spreads goodwill naming no dish
+makes those two paths read the corrected bill. _2026-12-05: A1643 PR 5a made both paths print a
+restatement's lines and total through `readVersionLines`; the amount of the correction is still 0.00
+(`apps/server/src/invoice-layout.ts:281`)._ (2) The Give back route spreads goodwill naming no dish
 over the dishes (`allocateCorrectionAmounts`, `packages/core/src/correction-allocation.ts`, through
 `previewCorrectionAmounts`, which `apps/server/src/invoice-corrections.ts` calls): on a 9.00 bill,
 2.00 goodwill came out as Discount -0.67 under Beer and -1.33 under Chips, not the one Reduction -2.00
@@ -844,7 +846,9 @@ keeps taking "I" by the global rule.
 
 **Files:** `packages/core/src/record-correction.ts` (drop `!fullInvoice`), `apps/server/src/invoice-document.ts`
 (restated rows through Task 8a's reader, as `transaction-receipt.ts` does), `apps/server/src/invoice-layout.ts`
-(`:274-284`: the heading and `corrects.rectificationAmount`; reduction rows). Tests:
+(`:274-284`: the heading and `corrects.rectificationAmount`; reduction rows). _2026-12-05: A1643 PR 5a
+did the `invoice-document.ts` part (`readVersionLines`); the amount line at `invoice-layout.ts:281`
+remains._ Tests:
 `apps/server/src/give-back-full-invoice.test.ts` (its R1 "I" expectations become "S" where the invoice
 stays above zero and holds no "I"), `apps/server/src/testing/full-invoice-give-back.ts`,
 `invoice-layout.test.ts`, the delivery tests #4560 and PR 4b added, the existing tests of

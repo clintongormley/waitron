@@ -68,7 +68,7 @@ import { optionalDocument } from "./optional-document.js";
 import { fingerprint } from "./parties.js";
 import { deviceMayPrintReceipts, enqueueOriginalReceipt } from "./receipt-print.js";
 import { filedOrCurrentOperationDescription } from "./sale-operation-description.js";
-import { readRefundableTenders } from "./tender-refund-balance.js";
+import { pendingRefundRefusal, readRefundableTenders } from "./tender-refund-balance.js";
 import type { RefundableTender } from "./tender-refund-types.js";
 import { toTenderRefundView, type TenderRefundDeps } from "./tender-refunds.js";
 import type { TenderRefundView } from "./tender-refund-types.js";
@@ -162,12 +162,8 @@ async function checkCorrectionOpenable(
   await refuseTakenOffAdvance(tx, saleId);
   await refuseWhileCorrectionOpen(tx, saleId);
   const refundable = await readRefundableTenders(tx, saleId);
-  const pending = refundable.find((row) => row.pendingRefundId !== null);
-  if (pending !== undefined)
-    throw new AppError("invoice_correction.refund_pending", {
-      saleId,
-      refundId: pending.pendingRefundId!,
-    });
+  const pending = pendingRefundRefusal(saleId, refundable);
+  if (pending !== null) throw pending;
   const moneyRefundable = appliedRemainingOf(refundable);
   const preview = await previewCorrectionAmounts(
     tx,
@@ -272,16 +268,13 @@ export async function readCorrectableNow(
   }
   const left = lines.reduce((total, line) => total + decimalToCents(line.left), 0);
   const amounts = { refundable, correctable: Math.min(refundable, left) };
-  const pending = tenders.find((row) => row.pendingRefundId !== null);
-  if (pending !== undefined)
+  const pending = pendingRefundRefusal(saleId, tenders);
+  if (pending !== null)
     return {
       tenders,
       lines,
       amounts,
-      waiting: new AppError("invoice_correction.refund_pending", {
-        saleId,
-        refundId: pending.pendingRefundId!,
-      }),
+      waiting: pending,
       fullInvoice,
     };
   if (!stillRefused(amounts, fullInvoice))

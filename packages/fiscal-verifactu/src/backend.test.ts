@@ -831,6 +831,7 @@ describe("recordCorrection — a replacement of a refused simplified invoice", (
     issuedAt: Date,
     operationDate?: string,
     counterparty: Counterparty | null = null,
+    customerChange = false,
   ) {
     return withTransaction(suite.db, async (tx) => {
       await tx.insert(sales).values({
@@ -857,6 +858,7 @@ describe("recordCorrection — a replacement of a refused simplified invoice", (
         reason: "other",
         replaces: true,
         ...(operationDate === undefined ? {} : { operationDate }),
+        ...(customerChange && { customerChange: true as const }),
       });
     });
   }
@@ -1149,6 +1151,24 @@ describe("recordCorrection — a replacement of a refused simplified invoice", (
     const [row] = await storedReplacement();
     expect(row!.destinatarios).toEqual(originalRow!.destinatarios);
     expect(JSON.stringify(row!.destinatarios)).toContain("Cliente SL");
+  });
+
+  it("names the customer it is handed when told the customer was corrected", async () => {
+    const original = await fullOriginalWithDelivery();
+
+    await replace(
+      original,
+      laterDay,
+      "2026-03-01",
+      { ...customer, legalName: "Otro Nombre SL" },
+      true,
+    );
+
+    const [row] = await storedReplacement();
+    expect(row!.destinatarios).toEqual({
+      IDDestinatario: [{ NombreRazon: "Otro Nombre SL", NIF: customer.taxId }],
+    });
+    expect(validate(fromRegistroRow(row!) as RegistroAlta, { now: laterDay })).toEqual([]);
   });
 
   it("refuses an F1 replacement handed no customer, and an F2 replacement handed one, recording nothing", async () => {

@@ -39,6 +39,9 @@ import { insertCorrective } from "./testing/replacement-fixture.js";
 import { reversedLines } from "./cancel-credit.js";
 import { deliversAsFullInvoice, deliversAsFullInvoiceSql } from "./invoice-selection.js";
 import { readInvoiceTyping } from "./invoice-typing.js";
+import { readInvoiceDocument } from "./invoice-document.js";
+import { layoutA4Invoice } from "./invoice-layout.js";
+import { correctCustomer } from "./testing/customer-fix.js";
 
 const AT = "2026-10-14T23:30:00.000Z";
 let v: BillVenue;
@@ -53,7 +56,11 @@ const CUSTOMER_ADDRESS = "2 Main Street, 28013 Madrid, Madrid";
 async function issue(
   prepared: boolean,
   full = false,
-  { at = AT, operationDate }: { at?: string; operationDate?: string } = {},
+  {
+    at = AT,
+    operationDate,
+    locale = "en-GB",
+  }: { at?: string; operationDate?: string; locale?: string } = {},
 ) {
   if (full) await v.db.update(taxpayer).set({ taxpayerDomicile: "Calle Fiscal 8, 28013 Madrid" });
   const fullSeries = full
@@ -74,8 +81,8 @@ async function issue(
       nodeId: v.cfg.nodeId,
       seriesId: fullSeries === undefined ? v.seriesId : brandSeriesId(fullSeries),
       ...(full ? { counterparty: CUSTOMER, recipientAddress: CUSTOMER_ADDRESS } : {}),
-      locale: "en-GB",
-      invoiceLocales: ["en-GB"],
+      locale,
+      invoiceLocales: [locale],
       operationDescription: "Restaurant service",
       total: "12.10",
       lines: [
@@ -490,6 +497,76 @@ describe("the version a correction filed through recordCorrection names", () => 
       issuedOffsetMinutes: secondTicket!.issuedOffsetMinutes,
     });
     expect(thirdTicket).not.toHaveProperty("saleDay");
+  });
+});
+
+describe("the paper of a correction of the customer's details", () => {
+  const FIXED = { ...CUSTOMER, legalName: "Cliente Nuevo SL" };
+  const FIXED_ADDRESS = "4 Calle del Puerto, 28013 Madrid, Madrid";
+
+  /** A Spanish full invoice for a Customer dish (12,10 €) and the correction of its customer. */
+  async function fixedCustomer() {
+    const sale = await issue(false, true, { locale: "es-ES" });
+    const fixId = brandSaleId(await correctCustomer(v, sale.saleId, FIXED, FIXED_ADDRESS));
+    const invoiceNumber = await withTransaction(
+      v.db,
+      async (tx) => (await readTransactionReceipt(v.backend, tx, v.cfg, sale.saleId)).invoiceNumber,
+    );
+    return { fixId, invoiceNumber };
+  }
+
+  it("prints the 80 mm copy as the invoice restated under the corrected customer", async () => {
+    const { fixId, invoiceNumber } = await fixedCustomer();
+    const text = await withTransaction(v.db, async (tx) => {
+      const ticket = await readTransactionReceipt(v.backend, tx, v.cfg, fixId);
+      expect(ticket).toMatchObject({
+        invoiceType: "R4",
+        total: "12.10",
+        corrects: { invoiceNumber, inFull: true, rectificationAmount: "0.00" },
+        recipient: { legalName: FIXED.legalName, address: FIXED_ADDRESS },
+      });
+      const [printer] = await tx
+        .select({ id: printers.id, ...receiptRollColumns })
+        .from(printers)
+        .where(isReceiptPrinter());
+      const job = await enqueueReceiptCopy(tx, v.cfg, ticket, fixId, printer!, "es-ES");
+      const [saved] = await tx.select().from(printJobs).where(eq(printJobs.id, job!.jobId));
+      return previewPrintJob(saved!.payload!).text;
+    });
+    expect(text).toContain("Factura rectificativa");
+    expect(text).toContain(FIXED.legalName);
+    expect(text).not.toContain("Cliente SL");
+    expect(text).toContain(invoiceNumber);
+    expect(text).toContain("Customer dish");
+    expect(text).toContain("12,10");
+    expect(text).toContain("0,00");
+  });
+
+  it("prints the A4 copy as the invoice restated under the corrected customer", async () => {
+    const { fixId, invoiceNumber } = await fixedCustomer();
+    const document = await withTransaction(v.db, (tx) =>
+      readInvoiceDocument(v.backend, tx, v.cfg, fixId),
+    );
+    expect(document.result).toMatchObject({
+      invoiceType: "R4",
+      total: "12.10",
+      vatBreakdown: [{ rate: "21.00", base: "10.00", tax: "2.10" }],
+      corrects: { invoiceNumber, inFull: true, rectificationAmount: "0.00" },
+      recipient: { legalName: FIXED.legalName, address: FIXED_ADDRESS },
+    });
+    expect(document.result.lines.map((line) => line.descriptions)).toEqual([
+      { "en-GB": "Customer dish" },
+    ]);
+    const text = layoutA4Invoice(document)
+      .flatMap(({ elements }) => elements.flatMap((e) => (e.kind === "text" ? [e.text] : [])))
+      .join("\n");
+    expect(text).toContain("Factura rectificativa");
+    expect(text).toContain(FIXED.legalName);
+    expect(text).not.toContain("Cliente SL");
+    expect(text).toContain(invoiceNumber);
+    expect(text).toContain("Customer dish");
+    expect(text).toContain("12,10");
+    expect(text).toContain("0,00");
   });
 });
 

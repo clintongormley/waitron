@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { sql } from "drizzle-orm";
 import { Hono } from "hono";
@@ -14,7 +15,8 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { readOrderRevision } from "./working-order-context.js";
 import { setOrderInvoiceChoice } from "./testing/order-writer-fixture.js";
-import { inTx, seatedWith } from "./testing/bill-venue.js";
+import { inTx, seatedWith, send } from "./testing/bill-venue.js";
+import { adminTillCookie } from "./testing/full-invoice-give-back.js";
 import { credit } from "./testing/order-venue.js";
 import {
   RECIPIENT,
@@ -285,6 +287,40 @@ describe("listDeferredPaymentInvoices", () => {
     expect(roll.join(" ").replace(/\s+/g, " ")).toContain(
       labels.transferInstruction.replace("{number}", numberOf(replacement)),
     );
+  });
+
+  it("names a full invoice's customer as the till's Change customer last left them", async () => {
+    const party = await seatedWith(t.venue, "House salad");
+    await setOrderInvoiceChoice(t.venue.db, t.venue.backend, t.venue.cfg, party.tabId, {
+      revision: await inTx(t.venue, (tx) => readOrderRevision(tx, party.tabId)),
+      invoiceType: "F1",
+      recipient: RECIPIENT,
+    });
+    await t.close(await t.requestFor(party.tabId, "12.00", party.partyId));
+    const [sale] = t.venue.db.all<{ id: string }>(
+      sql`select id from sales where working_order_id = ${party.tabId}`,
+    );
+    const cookie = await inTx(t.venue, (tx) => adminTillCookie(tx, t.venue));
+    const changed = await send(
+      t.venue.app,
+      cookie,
+      "POST",
+      `/api/transactions/${sale!.id}/customer-change`,
+      {
+        submissionId: randomUUID(),
+        recipient: { ...RECIPIENT, legalName: "Quayside Provisions SL" },
+      },
+    );
+    expect(changed.status, JSON.stringify(changed.json)).toBe(200);
+    const day = closedDay(party.tabId);
+
+    expect(
+      (await list(day, day)).find((row) => row.invoiceNumber === numberOf(sale!.id)),
+    ).toMatchObject({
+      recipientName: "Quayside Provisions SL",
+      recipientTaxId: RECIPIENT.taxId,
+      total: "12.00",
+    });
   });
 });
 

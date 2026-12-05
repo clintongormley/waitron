@@ -277,6 +277,60 @@ describe("Find Transactions SQL paging", () => {
     });
   });
 
+  it("names an invoice's customer as its latest version does, and a restatement's as it was issued", async () => {
+    const harbour = { counterpartyTaxId: "B12345674", counterpartyLegalName: "Harbour Foods" };
+    const full = await invoice(harbour);
+    const untouched = await invoice(harbour);
+    const restated = (restates: string, counterpartyLegalName: string) =>
+      invoice({
+        ...harbour,
+        counterpartyLegalName,
+        correctsSaleId: full,
+        restatesSaleId: restates,
+        restatedTotal: 1210,
+        restatedVatBreakdown: [],
+        total: 0,
+      });
+    const first = await restated(full, "Harbour Foods SL");
+    const second = await restated(first, "Quayside Provisions SL");
+    const nameOf = async (saleId: string, values: Record<string, string> = {}) =>
+      (await list(values)).rows.find((r) => r.saleId === saleId)?.customerName;
+
+    expect(await nameOf(full)).toBe("Quayside Provisions SL");
+    expect(await nameOf(first)).toBe("Harbour Foods SL");
+    expect(await nameOf(second)).toBe("Quayside Provisions SL");
+    expect(await nameOf(untouched)).toBe("Harbour Foods");
+    expect(new Set((await list({ q: "quayside" })).rows.map((r) => r.saleId))).toEqual(
+      new Set([full, second]),
+    );
+  });
+
+  it("names a replaced invoice's customer, and its replacement's, as the newest fix of the replacement does", async () => {
+    const harbour = { counterpartyTaxId: "B12345674", counterpartyLegalName: "Harbour Foods" };
+    const full = await invoice(harbour);
+    const replacement = await invoice({ ...harbour, correctsSaleId: full, replacesOriginal: true });
+    const restated = (restates: string, counterpartyLegalName: string) =>
+      invoice({
+        ...harbour,
+        counterpartyLegalName,
+        correctsSaleId: replacement,
+        restatesSaleId: restates,
+        restatedTotal: 1210,
+        restatedVatBreakdown: [],
+        total: 0,
+      });
+    const first = await restated(replacement, "Quayside SL");
+    const second = await restated(first, "Pier Traders SL");
+    const rows = (await list()).rows;
+    const nameOf = (saleId: string) => rows.find((r) => r.saleId === saleId)?.customerName;
+
+    expect(nameOf(full)).toBe("Pier Traders SL");
+    expect(nameOf(replacement)).toBe("Pier Traders SL");
+    expect(nameOf(first)).toBe("Quayside SL");
+    expect(nameOf(second)).toBe("Pier Traders SL");
+    expect((await list({ q: "harbour" })).rows).toEqual([]);
+  });
+
   it("types a full invoice's replacement `full-replacement`, and asks for it with corrective", async () => {
     const customer = { counterpartyTaxId: "B12345674", counterpartyLegalName: "Cliente SL" };
     const full = await invoice(customer);

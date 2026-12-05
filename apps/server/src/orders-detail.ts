@@ -31,6 +31,7 @@ import {
 } from "@waitron/shared";
 import { readPendingOff, type PendingOff } from "./bill-discounts-off-sql.js";
 import { inArray, eq, desc, asc, sql, or, and } from "drizzle-orm";
+import { alias } from "drizzle-orm/sqlite-core";
 import {
   type InvoiceDeliveryAttempt,
   type InvoiceDeliveryStatus,
@@ -39,6 +40,7 @@ import {
 } from "./invoice-delivery-status.js";
 import { canEmailInvoice } from "./invoice-email-contact.js";
 import { storedRecipientIdentifier } from "./invoice-selection.js";
+import { latestVersionIdSql } from "./latest-version-sql.js";
 import type { LineNutrition } from "./line-nutrition.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { type OrderRow, type OrderListFilter, listOrders } from "./orders-list.js";
@@ -426,15 +428,17 @@ async function readSaleLines(tx: Transaction, saleId: string): Promise<OrderLine
 }
 
 async function readInvoices(tx: Transaction, saleId: string): Promise<OrderInvoice[]> {
+  // The customer as the invoice's newest version (`latestVersionIdSql`) names them.
+  const latest = alias(sales, "latest_version");
   const base = await tx
     .select({
       id: sales.id,
-      counterpartyTaxId: sales.counterpartyTaxId,
-      identifierType: sales.counterpartyIdentifierType,
-      identifierCountryCode: sales.counterpartyIdentifierCountryCode,
-      counterpartyLegalName: sales.counterpartyLegalName,
-      counterpartyCountryCode: sales.counterpartyCountryCode,
-      counterpartyAddress: sales.counterpartyAddress,
+      counterpartyTaxId: latest.counterpartyTaxId,
+      identifierType: latest.counterpartyIdentifierType,
+      identifierCountryCode: latest.counterpartyIdentifierCountryCode,
+      counterpartyLegalName: latest.counterpartyLegalName,
+      counterpartyCountryCode: latest.counterpartyCountryCode,
+      counterpartyAddress: latest.counterpartyAddress,
       taxpayerDomicile: sales.taxpayerDomicile,
       number: sales.invoiceNumber,
       code: invoiceSeries.code,
@@ -443,6 +447,7 @@ async function readInvoices(tx: Transaction, saleId: string): Promise<OrderInvoi
       rungBy: persons.displayName,
     })
     .from(sales)
+    .innerJoin(latest, eq(latest.id, latestVersionIdSql(sql`${sales.id}`)))
     .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
     .leftJoin(persons, eq(persons.id, sales.operatorId))
     .where(eq(sales.id, saleId));
