@@ -226,6 +226,18 @@ describe("till-presented-pay-dialog: by card on the reader", () => {
     expect(opened(el)).toBe(false);
   });
 
+  it("opens Equipment on returning to Pay when the reader went away during Cash", async () => {
+    const el = await mount();
+    await pick(el, "cash");
+    el.equipment = equipmentWith(null);
+    await el.updateComplete;
+    expect(row(el)).toBeNull();
+
+    back(el);
+    await expect.poll(() => opened(el)).toBe(true);
+    expect(charge(el).disabled).toBe(true);
+  });
+
   it("opens the row when the reader goes while it is shown, and only the waiter closes it", async () => {
     const el = await mount();
     el.equipment = equipmentWith(null);

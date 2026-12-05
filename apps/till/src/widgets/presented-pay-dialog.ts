@@ -44,7 +44,12 @@ import { currentLocale, t } from "../i18n/t.js";
 import type { DeviceEquipment, EquipmentRole } from "../api/device-session-api.js";
 import { typedAmount } from "../state/bill-payment.js";
 import type { DeferredOffer } from "../state/deferred-close.js";
-import { heldForEquipment, readyPayReader, type FixedReader } from "../state/pay-equipment.js";
+import {
+  heldForEquipment,
+  payNeedsReader,
+  readyPayReader,
+  type FixedReader,
+} from "../state/pay-equipment.js";
 
 type Method = "card" | "cash" | "manual";
 type Field = "tendered" | "externalRef";
@@ -300,15 +305,11 @@ export class TillPresentedPayDialog extends LitElement {
     if (this.step === "cash" && !this.busy && !this.takesCash) this.#leaveCash();
     if (this.step === "manual" && !this.busy && !this.takesManualCard) this.#leaveManual();
     if (changed.has("refusal")) this.shownRefusal = this.refusal;
-    const wanted =
-      this.open &&
-      this.takesReaderCard &&
-      !this.autoPicking &&
-      this.equipment !== null &&
-      readyPayReader(this.equipment, this.fixedReader) === null;
-    if (wanted && !this.#rowWanted && this.step === null && this.confirmation === undefined)
-      this.openEquipmentRow();
-    this.#rowWanted = wanted;
+    if (!this.busy && this.step === null && this.confirmation === undefined) {
+      const wanted = this.open && !this.autoPicking && payNeedsReader(this);
+      if (wanted && !this.#rowWanted) this.openEquipmentRow();
+      this.#rowWanted = wanted;
+    }
     // A send under way drops any question already asked about leaving.
     if (changed.has("busy") && this.busy) {
       this.#entry?.commit(this.#baseline);

@@ -106,6 +106,7 @@ import { ShareRun } from "../state/share-run.js";
 import { itemsChoiceOf, paysOnNewBill, type PayItemsInvoice } from "../state/pay-for-items.js";
 import {
   heldForEquipment,
+  payNeedsReader,
   payPrinterOf,
   payRowWantsOpen,
   readyPayReader,
@@ -859,8 +860,7 @@ export class TillBillPayDialog extends LitElement {
    * marks its button instead. */
   #rowWantsOpen(): boolean {
     if (!this.handheld || this.autoPicking) return false;
-    if (this.#opening)
-      return this.takesReaderCard && this.equipment !== null && this.#readyReader() === null;
+    if (this.#opening) return payNeedsReader(this);
     return payRowWantsOpen(this.equipment, this.fixedReader);
   }
 
