@@ -12,3 +12,5 @@
 - [ ] Update `apps/server/src/guide/{en,es}/table-service.md` under Join and split tables and distinguish a saved group return from Mark moved for a pending layout. Update the Back paragraphs under “Joined tables on today's floor” and “A zone's floor plan” in `docs/developers/conventions-data.md` and the Floor entry in `docs/backlog.md`. Capture real Back before and after at phone and wide widths in English and Spanish, light and dark. Check the spare's name on the map and in List when saved placements overlap. Send the pictures to lane P and then the owner before landing.
 
 Budget about 10–30 product lines and 60–100 test lines, plus the guide and backlog edits. Use focused tests before finish-branch. The room write and order destination read share the existing transaction.
+
+On 5 December at 18:46 the watcher cleared one addition after the phone capture showed the saved number in List. Use the existing table name for today's delivery row in `apps/till/src/state/floor-jobs.ts`, with one regression case in `floor-jobs.test.ts`. Check the name again on the demo in both languages.

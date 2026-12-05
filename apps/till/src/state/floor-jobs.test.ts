@@ -60,3 +60,25 @@ it("groups shared jobs once and includes a reserved table in the free count", ()
   expect(jobs.calm.map(({ id }) => id)).toEqual(["t8"]);
   expect(jobs.free.map(({ id }) => id)).toEqual(["t6"]);
 });
+
+it("names a delivery destination in List by the table's name for today", () => {
+  const destination = table({
+    label: "4",
+    state: "delivery-pending",
+    pendingDeliveries: 1,
+    today: {
+      placement: { x: 16, y: 14, width: 8, height: 8, shape: "rect", rotation: 0 },
+      seats: 4,
+      fixed: false,
+      takenOff: false,
+      joinId: null,
+      joinSeats: null,
+      zoneRevision: 7,
+      name: "Window",
+      joinName: null,
+      needsMoving: false,
+    },
+  });
+
+  expect(floorJobs([destination], now).other).toMatchObject([{ kind: "delivery", name: "Window" }]);
+});

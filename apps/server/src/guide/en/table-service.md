@@ -1225,7 +1225,8 @@ To take tables out of a group, open it and choose **Split tables…**. Tick the 
 and confirm **Split**. To separate the group and return its tables to their saved places, open
 it and choose **Back to saved place**. If food is on its way to a table that would go back to
 the spare tray, that table stays where it is under its own name. The food still goes to that
-table, even if a returning table overlaps it on the map.
+table, even if a returning table overlaps it on the map. Find the delivery table by its name
+in **List**.
 
 If the table shows **Needs moving**, **Back to saved place** applies the pending layout like
 **Mark moved**. A delivery still on its way can hold that layout change.

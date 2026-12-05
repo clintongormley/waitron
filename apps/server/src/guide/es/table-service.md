@@ -1307,7 +1307,8 @@ Para sacar mesas de un grupo, ábrelo y elige **Separar mesas…**. Marca las me
 y confirma **Separar**. Para separar el grupo y devolver las mesas a su sitio, abre el grupo y
 elige **Volver a su sitio**. Si hay comida en camino a una mesa que volvería a quedar de
 reserva, esa mesa se queda donde está con su propio nombre. La comida sigue yendo a esa mesa,
-aunque otra mesa quede superpuesta en el plano al volver a su sitio.
+aunque otra mesa quede superpuesta en el plano al volver a su sitio. Busca la mesa de entrega
+por su nombre en **Lista**.
 
 Si la mesa indica **Por mover**, **Volver a su sitio** aplica la distribución pendiente igual
 que **Marcar movida**. Si hay comida en camino, ese cambio puede quedar pendiente.
