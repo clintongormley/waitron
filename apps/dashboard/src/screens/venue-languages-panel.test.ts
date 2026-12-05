@@ -91,6 +91,16 @@ async function change(el: Panel, field: string, value: string) {
   await el.updateComplete;
 }
 
+it.each([
+  ["ca-ES", "Els tiquets s’imprimeixen en"],
+  ["ca-ES-valencia", "Els tiquets s’imprimixen en"],
+])("shows the main and receipt language labels in %s", async (locale, receipts) => {
+  setLocale(locale);
+  const { el } = await mount();
+  expect(el.shadowRoot!.textContent).toContain("Idioma principal");
+  expect(el.shadowRoot!.textContent).toContain(receipts);
+});
+
 it("previews kitchen fallback and saves the staged new main language once", async () => {
   const { el, api } = await mount();
   find(el, "[data-test=edit]").click();
@@ -539,7 +549,11 @@ it("lets a manager undo a blocked fixed-language correction and save content alo
   await correction().updateComplete;
   expect.soft(el.shadowRoot!.activeElement).toBe(correction());
   const error = find(el, "[data-test=receipt-error]").textContent!.trim();
-  expect.soft(error).toContain("Undo the receipt language change to save your other changes now.");
+  expect
+    .soft(error)
+    .toBe(
+      "1 order at this venue is still in progress in the current receipt language, so it cannot be changed yet.",
+    );
   expect
     .soft(correction().shadowRoot?.querySelector("button")?.getAttribute("aria-description"))
     .toBe(error);
@@ -566,7 +580,7 @@ it("lets a manager undo a blocked fixed-language correction and save content alo
 it.each([
   [
     "receipt.language_orders_open",
-    /2 orders at this venue are still in progress.*Close the open orders before changing the receipt language\./,
+    /^2 orders at this venue are still in progress in the current receipt language, so it cannot be changed yet\.$/,
   ],
   ["management.request_invalid", /Choose one of the languages offered\./],
 ])("explains %s beside the receipt picker and focuses it", async (code, message) => {

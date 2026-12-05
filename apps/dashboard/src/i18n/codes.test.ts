@@ -1111,6 +1111,15 @@ describe("receipt language refusal while orders are open", () => {
     );
   });
 
+  it.each(["ca-ES", "ca-ES-valencia"])("keeps the open order count in %s", (locale) => {
+    expect(codeMessage(code, locale, { count: 1 })).toBe(
+      "No es pot canviar la llengua dels tiquets mentre hi ha 1 comanda oberta.",
+    );
+    expect(codeMessage(code, locale, { count: 3 })).toBe(
+      "No es pot canviar la llengua dels tiquets mentre hi ha 3 comandes obertes.",
+    );
+  });
+
   it("keeps the general sentence when the refusal carries no count", () => {
     for (const params of [undefined, {}, { count: "3" }]) {
       expect(codeMessage(code, "en-GB", params)).toBe(

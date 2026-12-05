@@ -165,6 +165,17 @@ describe("regional content languages", () => {
     },
   );
 
+  it.each(["08", "46", "15", "07", "28"])(
+    "provides Catalan and Valencian wording for the required languages in %s",
+    (code) => {
+      const note = area(code).requiredContentLanguageNote!;
+      for (const locale of ["ca-ES", "ca-ES-valencia"]) {
+        expect(note.area[locale], locale).toBeTruthy();
+        expect(note.reason[locale], locale).toBeTruthy();
+      }
+    },
+  );
+
   it("names Spain's official languages", () => {
     expect(SPAIN.officialLocales).toEqual(["es-ES", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"]);
   });
@@ -182,7 +193,7 @@ describe("regional content languages", () => {
       expect(area(code).defaultContentLocale).toBe("ca-ES-valencia");
       const notice = area(code).foreignLanguageNotice!;
       expect(notice.minimumForeign).toBe(1);
-      expect(Object.keys(notice.text).sort()).toEqual(["en", "es"]);
+      expect(Object.keys(notice.text).sort()).toEqual(["ca-ES", "ca-ES-valencia", "en", "es"]);
       for (const text of Object.values(notice.text)) expect(text).toContain("36/2023");
     },
   );
@@ -194,7 +205,7 @@ describe("regional content languages", () => {
       expect(area(code).defaultContentLocale).toBe("gl-ES");
       const notice = area(code).foreignLanguageNotice!;
       expect(notice.minimumForeign).toBe(2);
-      expect(Object.keys(notice.text).sort()).toEqual(["en", "es"]);
+      expect(Object.keys(notice.text).sort()).toEqual(["ca-ES", "ca-ES-valencia", "en", "es"]);
       for (const text of Object.values(notice.text)) expect(text).toContain("108/2006");
     },
   );
@@ -245,13 +256,18 @@ describe("receipt language", () => {
   });
 
   it.each(["08", "17", "25", "43"])(
-    "fixes %s to Catalan and says why in English and Spanish",
+    "fixes %s to Catalan and says why in each staff language",
     (code) => {
       const rules = receiptLanguageRules(SPAIN, code);
       expect(rules.choices).toEqual(OFFICIAL);
       expect(rules.defaultLocale).toBe("ca-ES");
       expect(rules.fixed?.locale).toBe("ca-ES");
-      expect(Object.keys(rules.fixed!.reason).sort()).toEqual(["en", "es"]);
+      expect(Object.keys(rules.fixed!.reason).sort()).toEqual([
+        "ca-ES",
+        "ca-ES-valencia",
+        "en",
+        "es",
+      ]);
       for (const text of Object.values(rules.fixed!.reason)) expect(text).toContain("128-1.2.a");
     },
   );
