@@ -381,7 +381,8 @@ row folds again (§4).
 2. **"Their own receipt for €20.00"** is a switch on the same screen, off by default ("Otherwise it
    goes on the bill's receipt at the end"). Today the till asks a question after the amount.
    (2026-12-05: #5208 names this switch "Their own receipt or invoice for €20.00" where it can
-   lead to either document; watcher, 2026-12-05 09:25.)
+   lead to either document; watcher, 2026-12-05 09:25. Later that day the owner replaced it with a
+   two-option control, "Part payment" | "Separate receipt", starting on Part payment.)
 3. **No tip screen is turned to the guest.** The amount goes towards the bill. The owner: "it feels a
    bit obvious to hand over just an amount and 'WANNA TIP???'". A small "Add a tip" link is there for
    the waiter, for a guest who says "€30, and €5 for you" (a call made in the write-up).

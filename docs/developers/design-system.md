@@ -8562,8 +8562,9 @@ starting from the bill's choice. Its events are `pay-own-choose-invoice` and
 `pay-own-receipt-instead`; Receipt instead is not offered while the payment is over the
 simplified-invoice limit. The choice is dropped when the answer leaves Yes or the payment is
 taken, and kept for Try again after a card that charged nothing. On another device Yes uses the
-bill's choice and no line is shown. On a table's An amount, the switch takes the question's place:
-with it on, Pay after the keypad shows that line alone, in place of the bill's.
+bill's choice and no line is shown. On a table's An amount, the **Part payment** | **Separate
+receipt** choice takes the question's place: with Separate receipt chosen, Pay after the keypad
+shows that line alone, in place of the bill's.
 
 On a table, Split equally opens its own full-screen panel (`till-split-equally`): a top bar whose
 back says Pay, the muted question, a round `wt-stepper` for the guests, a `wt-share-list` of every
@@ -8614,9 +8615,11 @@ till whose share card is left at the reader ends the split and shows Pay's form.
 keep their window or form.
 
 **An amount** on a table bill opens the shared full-screen panel with the centred 40 px amount
-field and compact keypad from `amountEntry`. The remainder updates while you type. The switch for
-the payer's own receipt or invoice starts off, and its card keeps its space when the amount covers
-the balance. With it on, on a device that takes orders where the box issues full invoices, Pay shows the payer's own invoice line.
+field and compact keypad from `amountEntry`. The remainder updates while you type. Below it, the
+shared `wt-segmented-control` offers **Part payment** | **Separate receipt**, starting on Part
+payment, with no line of help under it; it is shown only while the payment can have its own
+receipt (`offersOwnReceipt`). With Separate receipt chosen, on a device that takes orders where the
+box issues full invoices, Pay shows the payer's own invoice line.
 **Pay** opens the tender screen for the amount you entered. **Add a tip** is on the card path.
 
 After a confirmed **An amount** payment on a table bill with money still due, **Paid** shows what

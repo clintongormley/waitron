@@ -200,10 +200,14 @@ task adds net lines to it. (PR B added 9.)
 - 2026-12-05 09:25, after the rebase onto main's #5188 (on a table's **An amount** a switch takes
   the question's place; with it on, Pay after the keypad shows the payer's line alone): "Use
   "Their own receipt or invoice for €X" / "Su propio ticket o factura por X €"" for the switch.
-- 2026-12-05, review wave (not yet cleared by the watcher): on An amount, a payer's Receipt instead
+- 2026-12-05, review wave (cleared by the watcher at 11:17, (a)): on An amount, a payer's Receipt instead
   held from a smaller amount gives way, while the payment is over the simplified-invoice limit, to
   the bill's own full invoice; the payment carries no invoice of its own, and back under the limit
   the receipt holds again.
+- 2026-12-05 12:24, the owner, relayed by the watcher: "replace it with a black|white toggle saying
+  "Part payment" or "Separate receipt", defaulting to part payment". The switch became the shared
+  two-option control: **Part payment** (the switch off) | **Separate receipt** (on), with no line
+  under it. Spanish proposed in #5208: "Pago parcial" | "Ticket propio".
 
 - **B1a. Store the choice.** Columns and triggers above; `bill-payment-types.ts:72-73`; parse an
   `invoice` in `bill-payments-api.ts:162-165` as `parseItemsInvoice` does, refused unless

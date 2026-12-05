@@ -1401,10 +1401,10 @@ If the bill comes to €0.00, choose **Close** after you see the refund confirma
 bill, choose **Cash** or **Card** and **Confirm payment** for €0.00 to close it.
 
 **A receipt or invoice of their own.** When a guest pays part of a bill that has no invoice yet,
-ask whether they want their own receipt or invoice for that amount. In **An amount**, use the switch
-before choosing **Pay**. Where Pay asks **Yes** or **No**, answer before taking payment.
+ask whether they want their own receipt or invoice for that amount. In **An amount**, choose **Separate
+receipt** before choosing **Pay**. Where Pay asks **Yes** or **No**, answer before taking payment.
 
-With the switch on or **Yes**, the till issues a separate receipt or invoice for that payment; for
+With **Separate receipt** or **Yes**, the till issues a separate receipt or invoice for that payment; for
 a full invoice instead, choose **Full invoice instead**, fill in the customer's details and how it is sent, and
 choose **Use for this payment**. **Full invoice instead**, **Change** and **Receipt instead** appear
 only on a device whose profile **Takes orders**; on another device, the payment's own document
