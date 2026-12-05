@@ -316,7 +316,8 @@ correction and a Reduction row for money given back that names no dish. Since 20
 the A4 page, which the emailed copy uses and the PDF download uses when it has no ticket drawing, prints a
 restatement's lines and total as the receipt printer's paper does, but it still prints 0.00 as the amount
 of the correction (`apps/server/src/invoice-layout.ts`). A1642 PR 3 files a receipt's correction by substitution when the receipt stays above zero and
-every earlier correction restated that same receipt (not one a Q37 replacement replaced), and prints the corrected bill on the receipt printer's paper._
+every earlier correction restated that same receipt (not one a Q37 replacement replaced), unless a restated rate would
+state VAT the record check refuses (then by differences: watcher, 5 Dec 08:18), and prints the corrected bill on the receipt printer's paper._
 _2026-12-03: A1642 PR 2c makes the **Invoices** page (Sales and tax) and its month download show a restatement as
 filed (its corrected total and VAT split, naming the version it replaces) and name the latest version on a
 correction by differences; the accountant sheet keeps the change and labels it a corrective by substitution._
