@@ -1375,15 +1375,20 @@ export class TillTenderPay extends LitElement {
               </div>`
             : nothing
         }
-        ${this.#renderTip(".pay-card")}
+        ${this.#renderTip(".pay-card", false)}
       </div>
     `;
   }
 
-  #renderTip(action: string) {
+  #renderTip(action: string, padEnter: boolean) {
     if (!this.tipsEnabled) return nothing;
-    return tipEntry(this.shadowRoot!, this.tipEntry, this.#tipInvalid(), action, (event) =>
-      this.#onTipChange(event),
+    return tipEntry(
+      this.shadowRoot!,
+      this.tipEntry,
+      this.#tipInvalid(),
+      action,
+      padEnter,
+      (event) => this.#onTipChange(event),
     );
   }
 
@@ -1589,7 +1594,7 @@ export class TillTenderPay extends LitElement {
           >
         </div>
       </div>
-      ${this.#renderTip(".confirm")}
+      ${this.#renderTip(".confirm", true)}
       <wt-input
         @keydown=${(e: KeyboardEvent) => submitOnEnter(e, this.shadowRoot!.querySelector<HTMLElement>(".confirm"))}
         name="externalRef"

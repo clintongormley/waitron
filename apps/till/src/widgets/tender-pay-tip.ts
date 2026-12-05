@@ -4,12 +4,17 @@ import { pressIfEnabled } from "../state/pad-keys.js";
 import { submitOnEnter } from "@waitron/ui";
 import { amountEntry } from "./till-amount-entry.js";
 
-/** The card tip with the till keypad under it; Enter presses `action`. */
+/**
+ * The card tip with the till keypad under it. Enter in the field presses `action`; the keypad's
+ * Enter does too only with `padEnter`, since the key router sends it a hardware Enter pressed
+ * while nothing has focus.
+ */
 export function tipEntry(
   root: ShadowRoot,
   value: string,
   invalid: boolean,
   action: string,
+  padEnter: boolean,
   change: (event: CustomEvent<{ value: string }>) => void,
 ) {
   const entry = amountEntry({
@@ -20,7 +25,7 @@ export function tipEntry(
     error: invalid ? t("bill_pay.tip_invalid") : "",
     change,
     keydown: (event) => submitOnEnter(event, root.querySelector<HTMLElement>(action)),
-    enter: () => pressIfEnabled(root.querySelector<HTMLElement>(action)),
+    enter: padEnter ? () => pressIfEnabled(root.querySelector<HTMLElement>(action)) : undefined,
   });
   return html`${entry.field}${entry.pad}`;
 }

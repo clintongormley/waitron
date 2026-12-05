@@ -2761,14 +2761,28 @@ describe("Counter card tip on the till keypad", () => {
     expect(sent).toEqual([]);
   });
 
-  it("starts the card collection on the keypad's Enter", async () => {
+  it("does not start the card collection on the keypad's Enter", async () => {
     const el = await mountTip("stripe_on_device");
     const sent: unknown[] = [];
     el.addEventListener("collect-card", (event) => sent.push((event as CustomEvent).detail));
     await type(el, "1");
     await userEvent.keyboard("{Enter}");
     await el.updateComplete;
-    expect(sent).toEqual([{ tip: "1" }]);
+    expect(sent).toEqual([]);
+  });
+
+  it("confirms the card terminal's payment on the keypad's Enter", async () => {
+    const el = await mountTip("none");
+    const sent: unknown[] = [];
+    el.addEventListener("confirm-payment", (event) => sent.push((event as CustomEvent).detail));
+    click(el, ".pay-card");
+    await el.updateComplete;
+    await typeRef(el, "OP-1");
+    await type(el, "0.5");
+    await userEvent.keyboard("{Enter}");
+    await el.updateComplete;
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ addedTip: "0.5" });
   });
 
   it("types the tip on the keypad on the card terminal's confirmation and sends it", async () => {
