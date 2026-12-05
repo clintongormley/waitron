@@ -4,20 +4,28 @@ import type { Transaction } from "@waitron/db";
 import { saleId as brandSaleId, stringToCents } from "@waitron/shared";
 import type { SaleId } from "@waitron/shared";
 
+type VatBreakdown = (typeof sales.$inferInsert)["vatBreakdown"];
+
 /**
  * Inserts a corrective of `correctsSaleId` directly, numbered next in its node's corrective
  * series — `full_corrective` when the corrected sale names a customer, else `corrective` — made
  * when the node has none: a replacement repeating the corrected sale's total and
  * customer (with `supplyDay`, the real day of the sale), or, with `total`, an ordinary corrective
  * such as a refund of a replacement; with `restates` as well, a restatement of that sale coming to
- * `restatedTotal`.
+ * `restatedTotal`. `vatBreakdown` and `restatedVatBreakdown` default to none.
  */
 export async function insertCorrective(
   tx: Transaction,
   correctsSaleId: string,
   change:
     | { replaces: true; supplyDay?: string }
-    | { total: string; restates?: string; restatedTotal?: string },
+    | {
+        total: string;
+        restates?: string;
+        restatedTotal?: string;
+        vatBreakdown?: VatBreakdown;
+        restatedVatBreakdown?: VatBreakdown;
+      },
 ): Promise<SaleId> {
   const [corrected] = await tx.select().from(sales).where(eq(sales.id, correctsSaleId));
   const full = corrected!.counterpartyTaxId !== null;
@@ -47,7 +55,7 @@ export async function insertCorrective(
       issuedAt: corrected!.issuedAt,
       issuedOffsetMinutes: corrected!.issuedOffsetMinutes,
       total: replaces ? corrected!.total : stringToCents(change.total),
-      vatBreakdown: replaces ? corrected!.vatBreakdown : [],
+      vatBreakdown: replaces ? corrected!.vatBreakdown : (change.vatBreakdown ?? []),
       locale: corrected!.locale,
       invoiceLocales: corrected!.invoiceLocales,
       fiscalBackend: corrected!.fiscalBackend,
@@ -70,7 +78,7 @@ export async function insertCorrective(
         ? {
             restatesSaleId: change.restates,
             restatedTotal: stringToCents(change.restatedTotal!),
-            restatedVatBreakdown: [],
+            restatedVatBreakdown: change.restatedVatBreakdown ?? [],
           }
         : {}),
     })

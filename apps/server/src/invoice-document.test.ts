@@ -2130,3 +2130,110 @@ describe("a correction's receipts", () => {
     expect(shown(receipt.lines)).toEqual(FILED);
   });
 });
+
+describe("a restatement's emailed copy", () => {
+  // Salad €10.00, a draught beer €3.34 and a tortilla €3.33, eaten here at 10 % and paid €16.67;
+  // then €3.00 given back off the beer, which restates the receipt at €13.67.
+  async function restated(): Promise<string> {
+    const { billId } = await billWith(venue, [
+      { name: "Salad" },
+      { name: "Draught beer" },
+      { name: "Tortilla" },
+    ]);
+    return withTransaction(suite.db, async (tx) => {
+      const [payment] = await tx
+        .insert(billPayments)
+        .values({
+          workingOrderId: billId,
+          submissionId: randomUUID(),
+          fingerprint: "invoice-document-restated",
+          kind: "contribution",
+          method: "cash",
+          applied: 1667,
+          tendered: 1667,
+          state: "pending",
+          requestedBy: venue.supervisorId,
+          source: venue.cfg.origin.source,
+          deviceId: venue.cfg.origin.deviceId,
+        })
+        .returning();
+      await completeBillPayment(
+        tx,
+        { ...venue, admission: testTradingAdmission() },
+        venue.cfg,
+        payment!.id,
+        new Date(),
+      );
+      const [sale] = await tx.select().from(sales).where(eq(sales.workingOrderId, billId));
+      const original = brandSaleId(sale!.id);
+      const [beer] = await tx
+        .select({ id: saleLines.id })
+        .from(saleLines)
+        .where(eq(saleLines.saleId, original))
+        .orderBy(saleLines.lineNo)
+        .limit(1)
+        .offset(1);
+      const preview = await previewCorrectionAmounts(
+        tx,
+        venue.backend,
+        original,
+        venue.cfg.nodeId,
+        { gross: decimal("3.00"), lineIds: [beer!.id] },
+      );
+      const [series] = await tx
+        .select({ id: invoiceSeries.id })
+        .from(invoiceSeries)
+        .where(eq(invoiceSeries.purpose, "corrective"));
+      const session = await loginWithPin(tx, {
+        deviceId: venue.deviceId,
+        personId: venue.managerId,
+        pin: PINS.manager,
+      });
+      const { saleId } = await recordCorrection(tx, venue.backend, {
+        operationDescription: "Restaurante",
+        origin: venue.cfg.origin,
+        nodeId: venue.cfg.nodeId,
+        seriesId: seriesId(series!.id),
+        correctsSaleId: original,
+        total: negateDecimal(preview.gross),
+        lines: preview.lines,
+        partialVatBreakdown: preview.vatBreakdown.map(({ rate, base, tax }) => ({
+          rate,
+          base: negateDecimal(base),
+          tax: negateDecimal(tax),
+        })),
+        authz: { sessionId: session.id },
+        clock: venue.clock,
+      });
+      const [stored] = await tx.select().from(sales).where(eq(sales.id, saleId));
+      expect(stored!.restatesSaleId).toBe(original);
+      return saleId;
+    });
+  }
+
+  // Fails if the A4 copy prints the change (-3.00) as its total, or 0,00 as the amount of the
+  // correction.
+  it("prints the corrected bill, the beer's discount and the amount of the correction", async () => {
+    const saleId = await restated();
+    const document = await withTransaction(suite.db, (tx) =>
+      readReceiptEmailDocument(venue.backend, tx, venue.cfg, saleId),
+    );
+    expect(document.result.total).toBe("13.67");
+    expect(
+      document.result.lines.map(({ gross, listGross, adjustments }) => ({
+        gross,
+        listGross,
+        adjustments: adjustments?.map(({ kind, amount }) => ({ kind, amount })),
+      })),
+    ).toEqual([
+      { gross: "10.00", listGross: undefined, adjustments: undefined },
+      { gross: "0.34", listGross: "3.34", adjustments: [{ kind: "discount", amount: "3.00" }] },
+      { gross: "3.33", listGross: undefined, adjustments: undefined },
+    ]);
+    expect(document.result.reductions).toBeUndefined();
+    expect(document.result.vatBreakdown).toEqual([{ rate: "10.00", base: "12.43", tax: "1.24" }]);
+    expect(pageTexts(document)).toContain(
+      `${receiptLabelsFor("es-ES").rectificationAmount}: ${formatMoney("-3.00", "es-ES")}`,
+    );
+  });
+});
