@@ -126,6 +126,20 @@ describe("colourValueField", () => {
     expect(field.shadowRoot!.querySelector("input")!.placeholder).toBe("Default · #007392");
   });
 
+  it("fits the whole default brand name and code in the phone field", async () => {
+    const defaultHint = "Por defecto · Waitron #007392";
+    const { el, host } = await mountValue(options({ code: "", defaultHint }));
+    host.style.width = "324px";
+    const input = codeField(el).shadowRoot!.querySelector("input")!;
+    const style = getComputedStyle(input, "::placeholder");
+    const text = document.createElement("canvas").getContext("2d")!;
+    text.font = style.font;
+    const { paddingInlineStart, paddingInlineEnd } = getComputedStyle(input);
+    const available =
+      input.clientWidth - parseFloat(paddingInlineStart) - parseFloat(paddingInlineEnd);
+    expect(text.measureText(input.placeholder).width).toBeLessThanOrEqual(available);
+  });
+
   it("reports a pick once and a typed code, and keeps both events inside", async () => {
     const opts = options();
     const { el } = await mountValue(opts);

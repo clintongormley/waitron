@@ -15,9 +15,8 @@ export const colourValueStyles = css`
     flex: 1;
     min-width: 0;
   }
-  .colour-value > wt-input::part(field) {
+  .colour-value > wt-input[data-has-code]::part(native) {
     font-family: var(--wt-font-family-mono);
-    font-size: var(--wt-text-control-font-size);
   }
   .colour-picker {
     position: relative;
@@ -101,6 +100,7 @@ export function colourValueField(options: ColourValueOptions): TemplateResult {
       name=${options.name}
       label=${options.codeLabel}
       ?hide-label=${options.compact ?? false}
+      ?data-has-code=${options.code !== ""}
       .value=${options.code}
       .hint=${options.code === "" ? options.defaultHint : ""}
       .error=${options.error}

@@ -1085,8 +1085,8 @@ export class LookCard extends LitElement {
                 pickerName: "brandColorPicker",
                 label: fill("appearance.pick_colour", { value: t("appearance.brand") }),
                 codeLabel: t("appearance.brand"),
-                defaultHint: fill("appearance.default_colour", {
-                  value: `${t("appearance.brand_waitron")} ${WAITRON_DEFAULTS.light[PRIMARY]!}`,
+                defaultHint: fill("appearance.default_brand_colour", {
+                  colour: WAITRON_DEFAULTS.light[PRIMARY]!,
                 }),
                 clearLabel: fill("appearance.clear_colour", { value: t("appearance.brand") }),
                 clear: () =>
