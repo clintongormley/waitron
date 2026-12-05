@@ -18,6 +18,7 @@ type Dialog = LitElement & {
   reasonsLoading: boolean;
   busy: boolean;
   refusal: string;
+  preparationStarted: boolean;
 };
 const cancelReason = {
   id: "house",
@@ -613,6 +614,29 @@ it("asks preparation before defaulting a fired paid dish's Refund tick", async (
   expect(root(el).querySelector<HTMLInputElement>('input[name="refund"]')!.checked).toBe(true);
   await click(el, 'input[name="preparation"][value="yes"]');
   expect(root(el).querySelector<HTMLInputElement>('input[name="refund"]')!.checked).toBe(false);
+});
+it("takes the started answer given on the till, asking no preparation question", async () => {
+  const consent = read();
+  consent.context.components[0]!.firedAt = "2026-10-19T10:00:00Z";
+  const el = await mount({ consent, preparationStarted: true });
+  expect(root(el).querySelector("[data-preparation]")).toBeNull();
+  expect(choices(el)).toEqual(["keep_charge", "remove_charge"]);
+  const outcomes = root(el).querySelectorAll<HTMLInputElement>("input[name=outcome]");
+  expect([...outcomes].filter((outcome) => outcome.checked)).toEqual([]);
+  await click(el, 'input[name="outcome"][value="keep_charge"]');
+  await pickReason(el);
+  const calls = collect(el);
+  await click(el);
+  expect(calls).toEqual([
+    {
+      lineId: "dish-1",
+      quantity: "3",
+      outcome: "keep_charge",
+      reasonId: "house",
+      preparationStarted: true,
+      consent,
+    },
+  ]);
 });
 it("offers the unserved 2 of a partly served paid line", async () => {
   const consent = read("settled", "started");

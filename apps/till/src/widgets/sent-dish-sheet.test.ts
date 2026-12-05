@@ -164,3 +164,45 @@ it("keeps every answer from acting while the sheet is disabled and nothing is bu
   const rows = [...host.querySelectorAll<HTMLElement>("wt-answer-row")];
   expect(rows.map((one) => one.hasAttribute("disabled"))).toEqual([true, true]);
 });
+
+it.each([
+  ["en", en],
+  ["es", es],
+] as const)(
+  "groups the kitchen step's rows under its sentence, so a row read alone names the dish (%s)",
+  (locale, words) => {
+    setLocale(locale);
+    const sentence = words["table.change_kitchen_started"].replace("{dish}", "Flan");
+    const host = changeSheet(step({ ask: false, kitchen: "Flan", cancelInstead: vi.fn() }));
+    expect(host.querySelector("[data-sent-change-kitchen-started]")!.textContent!.trim()).toBe(
+      sentence,
+    );
+    const group = host.querySelector('[role="group"]');
+    expect(group?.getAttribute("aria-label")).toBe(sentence);
+    expect(
+      [...group!.querySelectorAll("[data-sent-change-kitchen]")].map((row) =>
+        row.getAttribute("data-sent-change-kitchen"),
+      ),
+    ).toEqual(["can", "cancel"]);
+  },
+);
+
+it("offers Cancel it instead… on the kitchen step only where Cancel… is offered", () => {
+  const offered = step({
+    ask: false,
+    kitchen: "Flan",
+    kitchenCan: vi.fn(),
+    cancelInstead: vi.fn(),
+  });
+  const rows = (change: SentChangeStep) =>
+    [...changeSheet(change).querySelectorAll<HTMLElement>("[data-sent-change-kitchen]")].map(
+      (row) => row.getAttribute("data-sent-change-kitchen"),
+    );
+  expect(rows(offered)).toEqual(["can", "cancel"]);
+  expect(rows({ ...offered, cancelInstead: undefined })).toEqual(["can"]);
+  const host = changeSheet(offered);
+  host.querySelector<HTMLElement>('[data-sent-change-kitchen="cancel"]')!.click();
+  expect(offered.cancelInstead).toHaveBeenCalledOnce();
+  host.querySelector<HTMLElement>('[data-sent-change-kitchen="can"]')!.click();
+  expect(offered.kitchenCan).toHaveBeenCalledOnce();
+});

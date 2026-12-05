@@ -50,6 +50,8 @@ export interface CancellingItem {
   lineId: string;
   /** Every portion of the row the till shows as one, `lineId` among them; absent on one line. */
   lineIds?: string[];
+  /** Staff already said, on the table screen, that the kitchen has started the dish. */
+  preparationStarted?: true;
   name: string;
   unitPrecision: number;
   session: number;

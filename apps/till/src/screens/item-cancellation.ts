@@ -137,7 +137,9 @@ export class ItemCancellation {
     this.host.cancellingItem = null;
   }
 
-  async onCancelItem(event: CustomEvent<{ lineId: string; lineIds?: string[] }>): Promise<void> {
+  async onCancelItem(
+    event: CustomEvent<{ lineId: string; lineIds?: string[]; preparationStarted?: true }>,
+  ): Promise<void> {
     if (
       this.host.cancellingItem !== null ||
       this.host.cancelItemRead !== undefined ||
@@ -188,6 +190,7 @@ export class ItemCancellation {
         id: ++this.host.cancelItems,
         lineId,
         ...lineIds,
+        ...(event.detail.preparationStarted ? { preparationStarted: true as const } : {}),
         name: line?.name ?? recorded?.name ?? "",
         unitPrecision: line?.unitPrecision ?? recorded?.unitPrecision ?? 0,
         consent,

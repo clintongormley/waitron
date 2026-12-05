@@ -21,9 +21,11 @@ interface SentChangeStep<Pending> {
   /** A "can't go back" refusal, or Back after one, took away the control pressed: focus moves back
    * into the sheet once the screen takes taps. */
   refocus?: boolean;
-  /** The kitchen started the dish on its way back: the line whose Change dish window opens once
-   * the screen takes taps, if the dish can still be changed then. */
+  /** The kitchen started the dish on its way back: the line whose sheet says so once the screen
+   * takes taps, if the dish can still be changed then. */
   started?: string | undefined;
+  /** The kitchen has started the dish: the sheet says so before the Change dish window opens. */
+  kitchen?: boolean;
 }
 
 /** Change…'s step, apart from the row's offers, which drop Change… while New order saves. */
@@ -70,8 +72,6 @@ export interface SentChangeScreen<Pending> {
   sheetOpen(lineId: string): boolean;
   /** Done with the dish: its sheet closes and the screen lets go of it. */
   letGo(pending: Pending, lineId: string): void;
-  /** The kitchen started the dish while it was on its way back: the Change dish window opens. */
-  started(pending: Pending, lineId: string): void;
 }
 
 /** A sent dish's Change…: the step its ⋮ sheet shows, the recall it raises, and the recalled dish
@@ -98,8 +98,13 @@ export class SentChangeFlow<Pending> {
   }
 
   /** What the ⋮ sheet of `pending` draws for its Change…, when it has a step; `offers` is what the
-   * sheet offers. */
-  step(pending: Pending, offers: SentOffers): SheetStep | undefined {
+   * sheet offers, `name` the dish's, and `cancel` takes it off the bill as one the kitchen started. */
+  step(
+    pending: Pending,
+    offers: SentOffers,
+    name: string,
+    cancel: () => void,
+  ): SheetStep | undefined {
     const state = this.of(pending);
     return (
       state && {
@@ -108,7 +113,10 @@ export class SentChangeFlow<Pending> {
         refusal: state.refusal,
         cancelOnly: state.cancelOnly,
         notStarted: () => this.recall(pending, offers),
-        started: () => this.screen.openWindow(pending),
+        started: () => this.change(pending, "started", offers),
+        kitchen: state.kitchen === true && offers.change !== false ? name : undefined,
+        kitchenCan: () => this.kitchenCan(pending),
+        cancelInstead: offers.void ? cancel : undefined,
         back: () => this.change(pending, false, offers),
       }
     );
@@ -135,8 +143,10 @@ export class SentChangeFlow<Pending> {
   change(pending: Pending, step: RecallStep | false, shown: SentOffers): void {
     if (pending !== this.screen.pending() || this.screen.blocked()) return;
     if (this.#state?.busy) return;
-    if (step === "started") this.screen.openWindow(pending);
-    else if (step === "recall") this.recall(pending, shown);
+    if (step === "started") {
+      this.#set({ pending, ask: false, busy: false, kitchen: true });
+      this.screen.focus(KITCHEN_FOCUS);
+    } else if (step === "recall") this.recall(pending, shown);
     else {
       const refused = this.#state?.pending === pending && this.#state.cancelOnly === true;
       this.#set(
@@ -153,8 +163,8 @@ export class SentChangeFlow<Pending> {
   }
 
   /** Raises `recall-line` for the pending dish; the app's answer opens the dish in New order, or,
-   * while its sheet is open, says why it did not go back or, where the kitchen started it
-   * meanwhile, opens the Change dish window. With its sheet closed, a refusal lets go of the dish. */
+   * while its sheet is open, says why it did not go back or that the kitchen started it meanwhile.
+   * With its sheet closed, a refusal lets go of the dish. */
   recall(pending: Pending, shown: SentOffers): void {
     const { screen } = this;
     const members = screen.members();
@@ -202,20 +212,24 @@ export class SentChangeFlow<Pending> {
     this.#keepFocus(root);
   }
 
-  /** Once the screen takes taps again: a dish the kitchen started on its way back opens its Change
-   * dish window, or, where the dish can no longer be changed, its sheet stays open saying why; and
+  /** Once the screen takes taps again: the sheet of a dish the kitchen started on its way back says
+   * so, or, where the dish can no longer be changed, says why; and
    * focus that a "can't go back" refusal, or Back after one, took out of the sheet moves back into
    * it. The app's `#onRecallLine` reads the bill again before the screen takes taps. */
   #settle(state: SentChangeState<Pending>, root: ParentNode): void {
     const { pending, started } = state;
     if (started !== undefined) {
       const members = pending === this.screen.pending() ? this.screen.members() : undefined;
-      if (members === undefined || this.screen.lines(members) !== undefined) {
+      if (members === undefined) {
         this.#set(null);
-        if (members !== undefined) this.screen.started(pending, started);
         return;
       }
-      this.#set({ ...state, started: undefined });
+      const changeable = this.screen.lines(members) !== undefined;
+      this.#set(
+        changeable
+          ? { pending, ask: state.ask, busy: false, kitchen: true }
+          : { ...state, started: undefined },
+      );
     } else if (state.refocus === true) this.#set({ ...state, refocus: false });
     else return;
     if (focusWithSent(root)) void this.#focusInSheet(root);
@@ -240,12 +254,23 @@ export class SentChangeFlow<Pending> {
     if (!shadow || !open || !lost() || !focusWithSent(root)) return;
     if (shadow.activeElement?.closest("li[data-open]")) return;
     // Not the sheet's first action: Fire now or Not served, among others, act at once.
-    const control = ["[data-sent-line-change]", "[data-sent-line-void]", "[data-keep-open]"]
+    const control = [
+      KITCHEN_FOCUS,
+      "[data-sent-line-change]",
+      "[data-sent-line-void]",
+      "[data-keep-open]",
+    ]
       .map((selector) =>
         shadow.querySelector<HTMLElement>(`li[data-open] ${selector}:not([disabled])`),
       )
       .find((found) => found !== null);
     (control ?? sheetOf(open))?.focus();
+  }
+
+  /** The kitchen can change the started dish: the Change dish window opens. */
+  kitchenCan(pending: Pending): void {
+    if (this.#state?.pending === pending && this.#state.kitchen === true)
+      this.screen.openWindow(pending);
   }
 
   /** What the status under New order says while it saves: that a dish is on its way back, while
@@ -276,6 +301,8 @@ export class SentChangeFlow<Pending> {
     open(store!, line);
   }
 }
+
+const KITCHEN_FOCUS = '[data-sent-change-kitchen="can"]';
 
 /** The ⋮ sheet's own surface, which takes focus when none of its controls can. */
 function sheetOf(more: Element): HTMLElement | null | undefined {

@@ -903,10 +903,6 @@ export class TillTableOrderScreen extends LitElement {
         this.renderRoot.querySelector("till-sent-orders")?.openMore(lineId)?.hide();
         if (this.sentLinePending === pending) this.sentLinePending = null;
       },
-      started: (pending, lineId) => {
-        this.renderRoot.querySelector("till-sent-orders")?.openMore(lineId)?.hide();
-        this.sentWindow = pending;
-      },
     },
   );
   /** What the open Sent window's fields last reported, for the row it was opened on. */
@@ -3022,6 +3018,8 @@ export class TillTableOrderScreen extends LitElement {
     const patch: OrderLinePatch = {
       note: detail.note ?? null,
       portionLineNos: others.map((other) => other.lineNo),
+      // Staff reach the window only through The kitchen can change it, or a refusal reopening it.
+      kitchenAgreed: true,
     };
     // The server takes a row's total only as digits, so "3.0" goes as "3".
     const quantity = detail.quantity === undefined ? undefined : trimQuantity(detail.quantity);
@@ -3203,6 +3201,7 @@ export class TillTableOrderScreen extends LitElement {
     pending: typeof this.sentLinePending,
     action: "fire" | "station" | "void" | "comp" | "void-served" | "comp-served",
     asked = false,
+    started = false,
   ): void {
     if (
       pending === null ||
@@ -3214,7 +3213,7 @@ export class TillTableOrderScreen extends LitElement {
     )
       return;
     if (!asked && this.#sentChangeHeld(pending)) {
-      this.#askSentChangeLeave(() => this.#actOnSentLine(pending, action, true));
+      this.#askSentChangeLeave(() => this.#actOnSentLine(pending, action, true, started));
       return;
     }
     const apart = action === "void-served" || action === "comp-served";
@@ -3241,7 +3240,11 @@ export class TillTableOrderScreen extends LitElement {
     else if (action === "comp")
       this.#dispatch("adjust", { kind: "comp", target: this.#sentCompTarget(members)! });
     else if (action === "void")
-      this.#dispatch("cancel-item", { lineId: slice.row.lineId, ...lineIds });
+      this.#dispatch("cancel-item", {
+        lineId: slice.row.lineId,
+        ...lineIds,
+        ...(started ? { preparationStarted: true } : {}),
+      });
     else {
       this.sentStationAsking = pending;
       this.#dispatch("move-station", {
@@ -3310,7 +3313,9 @@ export class TillTableOrderScreen extends LitElement {
         this.sentStationAsking !== null ||
         recall?.busy === true,
       asking: this.sentStationAsking === pending,
-      change: this.#change.step(pending, offers),
+      change: this.#change.step(pending, offers, lead.name, () =>
+        this.#actOnSentLine(pending, "void", false, true),
+      ),
       choices: sentChoices(
         recall?.busy === true && !recall.ask ? { ...recall.shown, change: "recall" } : offers,
         (action) =>

@@ -1875,14 +1875,18 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
     return { el, screen, dialog };
   }
 
-  /** Opens a dish's window from Sent. */
+  /** Opens a started dish's window from Sent: Change…, then The kitchen can change it. */
   async function openSentWindow(el: TillApp, screen: TillTableOrderScreen, lineId: string) {
     const panel = screen.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
     await panel.updateComplete;
     await openSentDetails(panel, lineId);
     await flush(el);
-    await userEvent.click(panel.shadowRoot!.querySelector<HTMLElement>("[data-sent-line-change]")!);
-    await flush(el);
+    for (const selector of ["[data-sent-line-change]", '[data-sent-change-kitchen="can"]']) {
+      const tap = panel.shadowRoot!.querySelector<HTMLElement>(`li[data-open] ${selector}`);
+      expect(tap, `${selector} is drawn`).not.toBeNull();
+      await userEvent.click(tap!);
+      await flush(el);
+    }
     const dialog = screen.shadowRoot!.querySelector<WtDialog>("[data-sent-line-dialog]")!;
     await expect.poll(() => dialog.open).toBe(true);
     return dialog;
@@ -1943,7 +1947,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
       expect(api.updateOrderLine).toHaveBeenCalledWith(
         "wo-7",
         5,
-        { note: "no onions", portionLineNos: [] },
+        { note: "no onions", portionLineNos: [], kitchenAgreed: true },
         7,
         { billId: "wo-7", editorVersion: 0, draftId: null, draftRevision: null },
         undefined,

@@ -3415,6 +3415,7 @@ describe("till-table-order-screen", () => {
         note: null,
         portionLineNos: [],
         options: [{ listId: "list-cooked", labelId: "label-medium" }],
+        kitchenAgreed: true,
       });
       expect(el.lines[1]).toEqual(cheeseChild);
     });

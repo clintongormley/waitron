@@ -116,7 +116,7 @@ describe.each(["en", "es"] as const)("Sent dish actions in %s", (locale) => {
       }
     });
 
-    it("asks in place whether the kitchen started a fired dish", async () => {
+    it("asks in place whether the kitchen started a fired dish, then what it can do once started", async () => {
       await page.viewport(1280, 1000);
       setLocale(locale);
       const { el, host } = await mountWidget<TillTableOrderScreen>(
@@ -150,6 +150,19 @@ describe.each(["en", "es"] as const)("Sent dish actions in %s", (locale) => {
       ];
       expect(answers).toHaveLength(2);
       for (const answer of answers) expect(answer.checkVisibility()).toBe(true);
+      await expectNoA11yViolations(host);
+      await userEvent.click(
+        panel.shadowRoot!.querySelector('li[data-open] [data-sent-change-answer="started"]')!,
+      );
+      await el.updateComplete;
+      await panel.updateComplete;
+      const rows = [
+        ...panel.shadowRoot!.querySelectorAll<HTMLElement>(
+          "li[data-open] [data-sent-change-kitchen]",
+        ),
+      ];
+      expect(rows).toHaveLength(2);
+      for (const row of rows) expect(row.checkVisibility()).toBe(true);
       await expectNoA11yViolations(host);
     });
   });

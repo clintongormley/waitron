@@ -1929,6 +1929,15 @@ describe("till-app: service cancellation consent", () => {
     );
   });
 
+  it("passes on to the Cancel item window that staff said the kitchen has started the dish", async () => {
+    const methods = apiFor();
+    const { el } = await mountApp(methods);
+    await openTable4(el);
+    emit(tableOrder(el), "cancel-item", { lineId: "line-1", preparationStarted: true });
+    await flush(el);
+    expect(cancelDialog(el)!.preparationStarted).toBe(true);
+  });
+
   it("A803 portion grouping: Cancel on a single line reads and sends that line alone", async () => {
     const methods = apiFor();
     const { el } = await mountApp(methods);

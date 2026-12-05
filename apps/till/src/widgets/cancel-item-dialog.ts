@@ -166,6 +166,8 @@ export class TillCancelItemDialog extends LitElement {
   /** The cancel would leave the bill below what was paid, while a discount it lists still stands. */
   @property({ attribute: false }) belowPaid: CancelBelowPaidView | null = null;
   @property({ type: Boolean }) counter = false;
+  /** Staff already said, on the till, that the kitchen has started the dish. */
+  @property({ type: Boolean }) preparationStarted = false;
   @state() private draft: Draft = {
     quantity: "",
     outcome: null,
@@ -302,6 +304,7 @@ export class TillCancelItemDialog extends LitElement {
   #currentKey(): string {
     return JSON.stringify([
       this.lineId,
+      this.preparationStarted,
       this.lineIds ?? null,
       this.unitPrecision,
       consentKey(this.consent),
@@ -320,12 +323,13 @@ export class TillCancelItemDialog extends LitElement {
       this.#key = key;
       const quantity =
         this.unitPrecision === 0 ? trimQuantity(this.#remaining()) : this.#remaining();
+      const preparationStarted = this.preparationStarted ? true : null;
       this.draft = {
-        preparationStarted: null,
+        preparationStarted,
         reasonId: "",
         note: "",
         quantity,
-        outcome: this.#defaultOutcome({ preparationStarted: null, quantity }),
+        outcome: this.#defaultOutcome({ preparationStarted, quantity }),
       };
       this.#baseline = { ...this.draft };
       this.attempted = false;
@@ -527,7 +531,7 @@ export class TillCancelItemDialog extends LitElement {
       >
         <p class="name">${this.name}</p>
         ${
-          this.#asksPreparation()
+          this.#asksPreparation() && !this.preparationStarted
             ? html`<fieldset data-preparation>
                 <legend>
                   ${t("cancel_item.preparation")} <span class="required" aria-hidden="true">*</span>
