@@ -1630,7 +1630,9 @@ them, and checks only the four spellings; and the wiring cases that read the pag
 `apps/server/src/node-entry.test.ts`, "serves it with every secret in its environment and state
 folder masked" in `apps/server/src/node-entry.full-disk.test.ts` and "a refused start's page masks
 every secret in its environment and state folder" (both modes) in
-`apps/server/src/first-setup-resolution.boot.test.ts`.
+`apps/server/src/first-setup-resolution.boot.test.ts`, weaker than their names: each plants the
+same fixed values as `apps/server/src/testing/planted-secrets.ts`, and none replaces a file while
+the page is served.
 
 **The tail is not only the failed start's lines** (A980 S10). It is the last 200 lines of the
 current `waitron.log`, whichever process wrote them (`readLog`, `apps/server/src/recovery-surface.ts`).

@@ -6,7 +6,10 @@ const SECRET_NAMES = (Object.keys(ENVIRONMENT_VARIABLES) as EnvironmentVariableN
   (name) => ENVIRONMENT_VARIABLES[name].secret,
 );
 
-/** Masking every occurrence of a shorter one would show where it is: "1234" in a timestamp. */
+/**
+ * A shorter secret is likely to match ordinary log text (a PIN inside a timestamp), and each masked
+ * match would show what it is.
+ */
 const SHORTEST_MASKABLE = 8;
 
 function secretValues(env: Readonly<Record<string, string | undefined>>): string[] {

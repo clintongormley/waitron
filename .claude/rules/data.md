@@ -86,8 +86,9 @@ are relative to this file.
   marks secret, from the environment and the box files that own them, including a value a file
   held earlier while the page was served (`apps/server/src/recovery-secrets.ts`). It shows no log
   when a box file exists but cannot be read, or when a set secret is shorter than eight characters.
-  A secret outside that inventory, one the box never loaded as a variable, or a value replaced
-  before the page was built still relies on the convention that no code's params and no logged
+  A secret outside that inventory, one the box never loaded as a variable or wrote in a file that
+  does not own it, a value replaced before the page was built, or a spelling other than raw,
+  JSON-escaped once or twice, or URL-encoded still relies on the convention that no code's params and no logged
   message carry a secret. The page's
   password forms, for `setup.start_again_files_found`, `deployment.environment_mismatch` and the failed-start Bookings-Off action, take
   the administrator password over HTTPS only; their Move choices are the exceptions to never
@@ -99,7 +100,7 @@ are relative to this file.
   each entry's page (in `apps/server/src/node-entry.test.ts`,
   `apps/server/src/node-entry.full-disk.test.ts` and
   `apps/server/src/first-setup-resolution.boot.test.ts`), weaker than their names.
-  [Limits](../../docs/developers/conventions-ui.md).
+  [Limits](../../docs/developers/conventions-ui.md#the-unauthenticated-recovery-page-curated-title-and-action-the-failed-starts-report-and-the-logs-last-lines).
 
 ## From §3: Data, modules and migrations
 
