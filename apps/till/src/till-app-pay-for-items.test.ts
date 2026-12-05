@@ -1167,7 +1167,7 @@ describe("till-app: Pay for items on a bill of their own", () => {
 
   it.each([
     ["30.00", "Daily menu €28.50 + dishes and extras €1.50"],
-    ["31.00", "€1.50 on the original bill. The box priced these dishes again on their own bill."],
+    ["31.00", "€30.00 on the original bill. The box priced these dishes again on their own bill."],
   ])("prices covered dishes at %s and explains the quote", async (quoted, explanation) => {
     const previewItemPayment = vi.fn(async (_id: string, ask: ItemPaymentAsk) => {
       const amount = ask.picks.length === 1 ? "6.00" : quoted;

@@ -17,6 +17,7 @@ import { crystallised } from "./testing/bill-discounts.js";
 import { commandFor, inTx, seatWithNoAllergies, type PartyVenue } from "./testing/party-venue.js";
 import {
   addEmptySpecSetMenus,
+  cancelSpecLineKeepingCharge,
   sendSpecDishes,
   setupSetMenuSpecVenue,
   specBill,
@@ -246,12 +247,17 @@ it("a discounted set-menu dish moves alone, with its discount", async () => {
 });
 
 /** A Soup with Bread and a Hake in a Daily, and a second bill of the party. */
-async function soupWithBread() {
+async function soupWithBread(release: "hold" | "fire" = "hold") {
   const bill = await seatWithNoAllergies(venue, await venue.table(crypto.randomUUID()));
-  await sendSpecDishes(spec, bill, [
-    { dish: "Soup", from: spec.daily, extras: [spec.bread] },
-    { dish: "Hake", from: spec.daily },
-  ]);
+  await sendSpecDishes(
+    spec,
+    bill,
+    [
+      { dish: "Soup", from: spec.daily, extras: [spec.bread] },
+      { dish: "Hake", from: spec.daily },
+    ],
+    release,
+  );
   const other = await inTx(venue, (tx) => insertPartyBill(tx, venue.cfg, bill.partyId));
   await addEmptySpecSetMenus(spec, other, spec.daily);
   const rows = await specRows(spec, bill.tabId);
@@ -279,17 +285,9 @@ it("a dish whose extra is comped moves alone, the extra still free (D34)", async
   ]);
 });
 
-it("moves a dish on its own with an extra that was stopped", async () => {
-  const { bill, other, soup, bread } = await soupWithBread();
-  await inTx(venue, (tx) =>
-    tx.insert(lineServiceCancellations).values({
-      lineId: bread,
-      quantity: 1000,
-      cancelledAt: new Date().toISOString(),
-      wasStarted: false,
-      actorId: venue.operator.personId,
-    }),
-  );
+it("moves a stopped dish with its extra and keeps their charges", async () => {
+  const { bill, other, soup, bread } = await soupWithBread("fire");
+  await cancelSpecLineKeepingCharge(spec, bill.tabId, soup);
 
   await moveAlone(bill.partyId, bill.tabId, other, [soup]);
 
@@ -303,8 +301,11 @@ it("moves a dish on its own with an extra that was stopped", async () => {
   ]);
   expect(
     await venue.db
-      .select({ quantity: lineServiceCancellations.quantity })
+      .select({
+        quantity: lineServiceCancellations.quantity,
+        wasStarted: lineServiceCancellations.wasStarted,
+      })
       .from(lineServiceCancellations)
-      .where(eq(lineServiceCancellations.lineId, bread)),
-  ).toEqual([{ quantity: 1000 }]);
+      .where(eq(lineServiceCancellations.lineId, soup)),
+  ).toEqual([{ quantity: 1000, wasStarted: true }]);
 });
