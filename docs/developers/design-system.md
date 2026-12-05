@@ -6030,7 +6030,7 @@ slice 5), built with `settingsCard` and `settingsRows`, and below it Themes
   from a 600 px section, and narrower each value carries its own Light or Dark label. The rows are
   drawn while their section is closed. Beside a value's
   code field, or under it on a narrow screen, a worked-out one reads "Worked out" (Main buttons: "Brand colour", or "Fixed" while that kind of
-  screen's fix is taken); a hand-set one carries a "Set by hand" tag, with a "Use worked-out colour"
+  screen's fix is taken); a hand-set one carries a blue "Set by hand" status badge, with a "Use worked-out colour"
   link on the line below. A hand-set value that warns gets a warning line in the warning colour and icon, a "Use
   {colour}" fix button when a shade exists, and after a fix a "{screens}: fixed from {colour} ·
   Undo" line until the value changes or the editor closes. Reset all to worked-out sits at the
@@ -6040,7 +6040,7 @@ slice 5), built with `settingsCard` and `settingsRows`, and below it Themes
   of Advanced's Text section, the last one, before Reset all: Typeface and the three weights are `wt-combobox`es (`hide-label`, `search="never"`,
   `stable-width`; weights drawn as digits), each size a `wt-number-stepper` from 8 to 40 with its −
   and + named in the screen's language and "px" beside it, hidden from assistive technology. Rows
-  read "Worked out" or carry the "Set by hand" tag and a "Use worked-out size / typeface / weight"
+  read "Worked out" or carry the "Set by hand" status badge and a "Use worked-out size / typeface / weight"
   link, as the colour rows do; from a 600 px section the name column is the colour rows' name
   column. Away from 100% each size row has an "at {step}: {size} px" line; under it, a size drawn
   under 12 px gets the warning line and its fix button, and one drawn above Waitron's own size at
