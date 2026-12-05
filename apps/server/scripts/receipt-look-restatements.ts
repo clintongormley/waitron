@@ -614,3 +614,247 @@ RESTATEMENTS["one-rate-left"] = {
   vatBreakdown: [{ rate: "10.00", base: "8.18", tax: "0.82" }],
   lines: rateGivenBack.lines.filter((line) => line.vatRate !== "4.00"),
 };
+
+// A/1 (beer 4.00 sold at 3.00, two chips 6.00) restated with 1.00 more given back off the beer: the
+// discount at sale and the one given back print as two Discount rows. Read on the harness of
+// `restated-invoice.test.ts`; no case there pins this bill.
+RESTATEMENTS["discounted-then-given-back"] = {
+  orderLabel: null,
+  orderNumber: 0,
+  simulatedCardPayment: false,
+  receiptTrim: {},
+  venueAddress: ["Calle Mayor 1", "28013 Madrid"],
+  venueAddressLine: "Calle Mayor 1, 28013 Madrid, Madrid",
+  receiptSettings: {
+    printAddress: false,
+  },
+  issuedOffsetMinutes: 60,
+  invoiceEvidence: {
+    taxpayerId: "61000002T",
+    environment: "preproduction",
+    invoiceNumber: "R/1",
+    issuedDate: "2026-12-05",
+    recordEvidence: "63A62BE4E48C93DF77CBA15FEB28545F83107438A9FCD7BD730846EED43649F9",
+    series: "R",
+  },
+  invoiceType: "R5",
+  corrects: {
+    invoiceNumber: "A/1",
+    issuedAt: "2026-12-05T06:55:29.395Z",
+    issuedOffsetMinutes: 60,
+    inFull: true,
+    rectificationAmount: "-1.00",
+  },
+  issuer: {
+    venueName: "Tarjetas SL",
+    nif: "61000002T",
+  },
+  locale: "en-GB",
+  namesLocale: "en-GB",
+  invoiceNumber: "R/1",
+  issuedAt: "2026-12-05T06:55:29.507Z",
+  total: "8.00",
+  vatBreakdown: [
+    {
+      rate: "10.00",
+      base: "7.27",
+      tax: "0.73",
+    },
+  ],
+  lines: [
+    {
+      descriptions: {
+        "en-GB": "Beer",
+      },
+      optionSnapshots: [],
+      quantity: "1",
+      unitName: null,
+      unitPrecision: null,
+      gross: "2.00",
+      listGross: "4.00",
+      listUnitPriceGross: "4.00",
+      parentLineNo: null,
+      vatRate: "10.00",
+      adjustments: [
+        {
+          kind: "discount",
+          amount: "1.00",
+        },
+        {
+          kind: "discount",
+          amount: "1.00",
+        },
+      ],
+    },
+    {
+      descriptions: {
+        "en-GB": "Chips",
+      },
+      optionSnapshots: [],
+      quantity: "2",
+      unitName: null,
+      unitPrecision: null,
+      gross: "6.00",
+      parentLineNo: null,
+      vatRate: "10.00",
+    },
+  ],
+  tender: {
+    method: "unpaid",
+  },
+};
+
+// Lunch to go (11.63) and Lunch B (5.50), both divided; 1.00 given back off the Burger in Lunch to go
+// prints shared over both set menus by price (0.68 and 0.32), as core's standing shares it.
+RESTATEMENTS["set-menu-share"] = {
+  orderLabel: null,
+  orderNumber: 0,
+  simulatedCardPayment: false,
+  receiptTrim: {},
+  venueAddress: ["Calle Mayor 1", "28013 Madrid"],
+  venueAddressLine: "Calle Mayor 1, 28013 Madrid, Madrid",
+  receiptSettings: {
+    printAddress: false,
+  },
+  issuedOffsetMinutes: 60,
+  invoiceEvidence: {
+    taxpayerId: "61000002T",
+    environment: "preproduction",
+    invoiceNumber: "R/1",
+    issuedDate: "2026-12-05",
+    recordEvidence: "B4FD926E9132DE019790743365474DA2A0770624CCDC002F91AC2621A570B5C5",
+    series: "R",
+  },
+  invoiceType: "R5",
+  corrects: {
+    invoiceNumber: "A/1",
+    issuedAt: "2026-12-05T06:55:29.905Z",
+    issuedOffsetMinutes: 60,
+    inFull: true,
+    rectificationAmount: "-1.00",
+  },
+  issuer: {
+    venueName: "Tarjetas SL",
+    nif: "61000002T",
+  },
+  locale: "en-GB",
+  namesLocale: "en-GB",
+  invoiceNumber: "R/1",
+  issuedAt: "2026-12-05T06:55:29.977Z",
+  total: "16.13",
+  vatBreakdown: [
+    {
+      rate: "10.00",
+      base: "9.54",
+      tax: "0.96",
+    },
+    {
+      rate: "21.00",
+      base: "4.65",
+      tax: "0.98",
+    },
+  ],
+  lines: [
+    {
+      descriptions: {
+        "en-GB": "Lunch to go",
+      },
+      optionSnapshots: [],
+      quantity: "1",
+      unitName: null,
+      unitPrecision: null,
+      gross: "-0.68",
+      parentLineNo: null,
+      setMenuRole: "set_menu",
+      vatRate: "10.00",
+      setMenuPart: "-11.63",
+      listGross: "11.63",
+      adjustments: [
+        {
+          kind: "discount",
+          amount: "0.68",
+        },
+      ],
+    },
+    {
+      descriptions: {
+        "en-GB": "Burger",
+      },
+      optionSnapshots: [],
+      quantity: "1",
+      unitName: null,
+      unitPrecision: null,
+      gross: "8.00",
+      parentLineNo: null,
+      setMenuRole: "dish",
+      vatRate: "10.00",
+      setMenuPart: "8.00",
+    },
+    {
+      descriptions: {
+        "en-GB": "Drink",
+      },
+      optionSnapshots: [],
+      quantity: "1",
+      unitName: null,
+      unitPrecision: null,
+      gross: "3.63",
+      parentLineNo: null,
+      setMenuRole: "dish",
+      vatRate: "21.00",
+      setMenuPart: "3.63",
+    },
+    {
+      descriptions: {
+        "en-GB": "Lunch B",
+      },
+      optionSnapshots: [],
+      quantity: "1",
+      unitName: null,
+      unitPrecision: null,
+      gross: "-0.32",
+      parentLineNo: null,
+      setMenuRole: "set_menu",
+      vatRate: "10.00",
+      setMenuPart: "-5.50",
+      listGross: "5.50",
+      adjustments: [
+        {
+          kind: "discount",
+          amount: "0.32",
+        },
+      ],
+    },
+    {
+      descriptions: {
+        "en-GB": "Sandwich",
+      },
+      optionSnapshots: [],
+      quantity: "1",
+      unitName: null,
+      unitPrecision: null,
+      gross: "3.50",
+      parentLineNo: null,
+      setMenuRole: "dish",
+      vatRate: "10.00",
+      setMenuPart: "3.50",
+    },
+    {
+      descriptions: {
+        "en-GB": "Juice",
+      },
+      optionSnapshots: [],
+      quantity: "1",
+      unitName: null,
+      unitPrecision: null,
+      gross: "2.00",
+      parentLineNo: null,
+      setMenuRole: "dish",
+      vatRate: "21.00",
+      setMenuPart: "2.00",
+    },
+  ],
+  tender: {
+    method: "unpaid",
+  },
+};
