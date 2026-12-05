@@ -2167,8 +2167,9 @@ was the last timing trial. Size each subsequent move to open within three hours.
 [table-opening extraction plan](../superpowers/plans/2026-12-04-f-split-till-table-opening.md),
 [table-service and item cancellation extraction plan](../superpowers/plans/2026-12-05-f-split-till-table-service.md),
 [table draft Send and sent-dish Change extraction plan](../superpowers/plans/2026-12-05-f-split-till-table-draft-send.md),
-[Counter and Table adjustments extraction plan](../superpowers/plans/2026-12-05-f-split-till-adjustments.md) and
-[Finish table extraction plan](../superpowers/plans/2026-12-05-f-split-till-finish-table.md).
+[Counter and Table adjustments extraction plan](../superpowers/plans/2026-12-05-f-split-till-adjustments.md),
+[Finish table extraction plan](../superpowers/plans/2026-12-05-f-split-till-finish-table.md) and
+[Left unpaid, Cancel with credit and Print the bill extraction plan](../superpowers/plans/2026-12-05-f-split-till-unpaid-departure.md).
 
 ## Check the till above a tablet's own keyboard again (left open by A1563, typing on the till with a keyboard, #3986)
 
