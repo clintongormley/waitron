@@ -428,7 +428,9 @@ it("Save refused with image.not_found does not claim the photo was deleted", asy
   api.updateImage.mockRejectedValueOnce({ code: "image.not_found" });
   save().click();
   await vi.waitFor(() =>
-    expect(formError()).toBe("The image could not be saved. Something went wrong, try again"),
+    expect(formError()).toBe(
+      "The image could not be saved. Request unsuccessful, please try again.",
+    ),
   );
 });
 

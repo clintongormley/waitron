@@ -47,13 +47,13 @@ it.each([
 
 it("degrades an unknown code to the generic message, NEVER the raw code", () => {
   const message = codeMessage("totally.made.up", "en");
-  expect(message).toBe("Something went wrong, try again");
+  expect(message).toBe("Request unsuccessful, please try again.");
   expect(message).not.toBe("totally.made.up");
 });
 
 it("degrades a prototype-chain code (toString/constructor) to GENERIC, never undefined", () => {
   for (const code of ["toString", "constructor", "valueOf", "hasOwnProperty"]) {
-    expect(codeMessage(code, "en")).toBe("Something went wrong, try again");
+    expect(codeMessage(code, "en")).toBe("Request unsuccessful, please try again.");
   }
 });
 
@@ -129,7 +129,7 @@ it("has actionable copy for Google login failures", () => {
 });
 
 it("has a sentence for each roster/shift/convenio code (shift-planning slice 1)", () => {
-  const GENERIC_ES = "Algo salió mal, inténtalo de nuevo";
+  const GENERIC_ES = codeMessage("test.unmapped_code", "es");
   for (const code of [
     "roster.draft_exists",
     "roster.not_draft",
@@ -219,7 +219,7 @@ it("places a translation refusal beside its language's name, and any other by th
 });
 
 it("has a sentence for each staff self-service code (my-schedule portal)", () => {
-  const GENERIC_ES = "Algo salió mal, inténtalo de nuevo";
+  const GENERIC_ES = codeMessage("test.unmapped_code", "es");
   for (const code of [
     "swap.not_permitted",
     "swap.return_shift_not_owned",
@@ -242,8 +242,8 @@ it("says an inspection-only sign-in reaches Invoices alone, in both languages", 
 });
 
 it("has a sentence for each gate and request-screen code the management routes answer", () => {
-  const GENERIC_ES = "Algo salió mal, inténtalo de nuevo";
-  const GENERIC_EN = "Something went wrong, try again";
+  const GENERIC_ES = codeMessage("test.unmapped_code", "es");
+  const GENERIC_EN = codeMessage("test.unmapped_code", "en");
   for (const code of [
     "management_session.required",
     "management_session.expired",
@@ -260,7 +260,7 @@ it("has a sentence for each gate and request-screen code the management routes a
 });
 
 it("has a sentence for each printing code (Impresoras screen)", () => {
-  const GENERIC_ES = "Algo salió mal, inténtalo de nuevo";
+  const GENERIC_ES = codeMessage("test.unmapped_code", "es");
   for (const code of ["printer.invalid_config", "printer.not_found", "agent.not_found"]) {
     expect(codeMessage(code, "es")).not.toBe(code);
     expect(codeMessage(code, "es")).not.toBe(GENERIC_ES);
@@ -268,8 +268,8 @@ it("has a sentence for each printing code (Impresoras screen)", () => {
 });
 
 it("has a sentence for each purchase-invoice code (Compras screen)", () => {
-  const GENERIC_ES = "Algo salió mal, inténtalo de nuevo";
-  const GENERIC_EN = "Something went wrong, try again";
+  const GENERIC_ES = codeMessage("test.unmapped_code", "es");
+  const GENERIC_EN = codeMessage("test.unmapped_code", "en");
   for (const code of [
     "purchase.not_found",
     "purchase.duplicate",
@@ -284,15 +284,15 @@ it("has a sentence for each purchase-invoice code (Compras screen)", () => {
 });
 
 it("has a sentence for a missing menu", () => {
-  const GENERIC_ES = "Algo salió mal, inténtalo de nuevo";
-  const GENERIC_EN = "Something went wrong, try again";
+  const GENERIC_ES = codeMessage("test.unmapped_code", "es");
+  const GENERIC_EN = codeMessage("test.unmapped_code", "en");
   expect(codeMessage("menu.not_found", "es")).not.toBe("menu.not_found");
   expect(codeMessage("menu.not_found", "es")).not.toBe(GENERIC_ES);
   expect(codeMessage("menu.not_found", "en")).not.toBe(GENERIC_EN);
 });
 
 it("has a sentence for the allergen declaration codes", () => {
-  const GENERIC_ES = "Algo salió mal, inténtalo de nuevo";
+  const GENERIC_ES = codeMessage("test.unmapped_code", "es");
   for (const code of ["allergen.invalid_code"]) {
     expect(codeMessage(code, "es")).not.toBe(code);
     expect(codeMessage(code, "es")).not.toBe(GENERIC_ES);
@@ -1063,8 +1063,8 @@ it("has English and Spanish copy for a recovery pack request the box could not r
 });
 
 it("has a sentence in both languages for the box's refused or failed clock set", () => {
-  const GENERIC_ES = "Algo salió mal, inténtalo de nuevo";
-  const GENERIC_EN = "Something went wrong, try again";
+  const GENERIC_ES = codeMessage("test.unmapped_code", "es");
+  const GENERIC_EN = codeMessage("test.unmapped_code", "en");
   for (const code of ["clock.set_refused", "clock.set_failed"]) {
     expect(codeMessage(code, "es")).not.toBe(GENERIC_ES);
     expect(codeMessage(code, "en")).not.toBe(GENERIC_EN);

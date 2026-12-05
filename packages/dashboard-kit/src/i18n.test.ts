@@ -8,6 +8,7 @@ import {
   setLocale,
   subscribeLocale,
   t,
+  wordsLocale,
   type NameTable,
 } from "./i18n.js";
 
@@ -61,6 +62,22 @@ it("selects the most specific available dashboard name without borrowing a Valen
   expect(resolveNameTable(table, "booked", "ca-ES-valencia")).toBe("Valencian booking");
   expect(resolveNameTable(table, "arrived", "ca-ES-valencia")).toBe("Catalan arrival");
   expect(resolveNameTable(table, "waiting", "ca-ES")).toBe("English wait");
+});
+
+it("names the locale whose words t shows, and English where that locale has none", () => {
+  registerCatalogue({
+    en: { "x.english_only": "English only" },
+    es: {},
+    "ca-ES": { "x.catalan": "Catalan label" },
+  });
+  expect(wordsLocale("x.hi")).toBe("es-ES");
+  expect(wordsLocale("x.hi", "en-GB")).toBe("en-GB");
+  expect(wordsLocale("x.english_only", "es-ES")).toBe("en");
+  expect(wordsLocale("x.catalan", "ca-ES")).toBe("ca-ES");
+  expect(wordsLocale("x.catalan", "ca-ES-valencia")).toBe("ca-ES-valencia");
+  expect(wordsLocale("x.hi", "ca-ES")).toBe("en");
+  expect(wordsLocale("x.hi", "fr")).toBe("en");
+  expect(wordsLocale("toString", "es-ES")).toBe("en");
 });
 
 it("falls back to the English base for a locale with no catalogue", () => {
