@@ -6061,7 +6061,10 @@ describe("till-app", () => {
       const c = await toCounter(el);
       c.store.addProduct(coffee, "2");
       const id = c.store.id;
-      if (fakeClock) vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      if (fakeClock)
+        vi.useFakeTimers({
+          toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"],
+        });
       emit(c, "confirm-payment", { method: "cash", amount: "5" });
       return { el, id };
     }
@@ -6154,9 +6157,11 @@ describe("till-app", () => {
         const { el } = await soldF1({ getInvoiceDeliveries }, true);
         await pass(el, 0);
         expect(getInvoiceDeliveries).toHaveBeenCalledOnce();
+        const timers = vi.getTimerCount();
         closeTicket(el);
         await pass(el, 0);
         expect(ticket(el)).toBeNull();
+        expect(vi.getTimerCount()).toBe(timers - 1);
         await pass(el, 20_000);
         expect(getInvoiceDeliveries).toHaveBeenCalledOnce();
       } finally {

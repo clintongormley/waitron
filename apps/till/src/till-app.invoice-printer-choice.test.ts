@@ -376,11 +376,11 @@ it.each([null, bar])("uses the invoice's A4 printer with equipment %j", async (s
 });
 
 function fastDeliveryRereads() {
-  const setTimeout = globalThis.setTimeout;
+  const setInterval = globalThis.setInterval;
   const timers = vi
-    .spyOn(globalThis, "setTimeout")
+    .spyOn(globalThis, "setInterval")
     .mockImplementation((run, delay, ...args) =>
-      setTimeout(run, delay === 5_000 ? 100 : delay, ...args),
+      setInterval(run, delay === 5_000 ? 100 : delay, ...args),
     );
   onTestFinished(() => void timers.mockRestore());
 }

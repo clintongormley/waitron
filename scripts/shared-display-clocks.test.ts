@@ -20,7 +20,8 @@ it("keeps direct display intervals in the shared clock", () => {
 });
 
 // Weaker than its name: counts literal setInterval calls in Till production TypeScript.
-// It can match comments and misses aliases, recurring timeouts and calls outside Till.
+// It can match comments and misses aliases, indirect calls and calls outside Till.
+// The timeout check covers only till-document-delivery.ts.
 // Remove a file from the allow-list when its last direct interval goes away.
 it("keeps new Till timers in the shared helpers", () => {
   const allowed = new Set([
@@ -37,6 +38,11 @@ it("keeps new Till timers in the shared helpers", () => {
     })
     .sort();
   expect(copies, "Use TickingClock or liveGate for a new Till timer.").toEqual([]);
+  const delivery = readFileSync(
+    join(ROOT, "apps/till/src/screens/till-document-delivery.ts"),
+    "utf8",
+  );
+  expect(delivery, "Use TickingClock for Till delivery rereads.").not.toMatch(/\bsetTimeout\s*\(/);
 });
 
 // Weaker than its name: counts literal setInterval calls in Dashboard app and module views.
@@ -47,7 +53,6 @@ it("keeps new Dashboard timers in the shared helpers", () => {
     ["apps/dashboard/src/dashboard-app.ts", 1],
     ["apps/dashboard/src/screens/printers-screen.ts", 4],
     ["apps/dashboard/src/screens/servers-screen.ts", 1],
-    ["apps/dashboard/src/widgets/order-detail-dialog.ts", 1],
     ["packages/fiscal-verifactu/src/dashboard/conflict-recovery.ts", 1],
     ["packages/payments-sumup/src/dashboard/sumup-add-reader.ts", 1],
     ["packages/venue-service/src/dashboard/model-watch.ts", 1], // Fallback for callers without LiveData. Dashboard hosts pass the instance from apps/dashboard/src/api/client.ts.

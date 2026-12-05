@@ -13,7 +13,7 @@ import {
 } from "@waitron/shared";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { ChangeObserver, saveFile, baseStyles } from "@waitron/ui";
+import { ChangeObserver, saveFile, baseStyles, TickingClock } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
@@ -217,7 +217,10 @@ export class OrderDetailDialog extends LitElement {
   /** The bills whose Download PDF request is still out. */
   @state() private downloadBusy: ReadonlySet<string> = new Set();
   @state() private emailAgainBusy: ReadonlySet<string> = new Set();
-  #reread?: ReturnType<typeof setInterval>;
+  readonly #reread = new TickingClock(this, DELIVERY_REREAD_MS, undefined, {
+    startOnConnect: false,
+    onTick: () => this.#readDeliveries(),
+  });
   readonly #queries = new DashboardQueries(
     this,
     () => this.api,
@@ -254,20 +257,10 @@ export class OrderDetailDialog extends LitElement {
         .catch(() => undefined);
   }
 
-  override disconnectedCallback(): void {
-    super.disconnectedCallback();
-    clearInterval(this.#reread);
-    this.#reread = undefined;
-  }
-
   #syncReread(): void {
     const status = this.detail?.deliveries?.current?.status;
-    if (status !== "queued" && status !== "sending") {
-      clearInterval(this.#reread);
-      this.#reread = undefined;
-      return;
-    }
-    this.#reread ??= setInterval(() => this.#readDeliveries(), DELIVERY_REREAD_MS);
+    if (status === "queued" || status === "sending") this.#reread.start();
+    else this.#reread.stop();
   }
 
   #readDeliveries(): void {

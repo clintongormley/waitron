@@ -120,7 +120,9 @@ see [Primitives](design-system.md#primitives).
   The clock uses `shouldUpdate` only for redraws. Pass, Station, the kitchen-screen notice,
   Diagnostics and Demo printer use the callback to refresh from the box.
   Use `{ startOnConnect: false }` with `start()` and `stop()` when the view
-  controls when it needs ticks. For a timer that also follows live events, use `liveGate`. Use
+  controls when it needs ticks. The Till stops the clock on its first delivery tick so each
+  follow-up gets a full delay from the read that schedules it. Use `liveGate` for a fixed interval
+  paired with live events. Use
   `queuedLiveRefresh` when live events must queue behind an in-flight read.
   [TickingClock](../../packages/ui/src/ticking-clock.ts), [live refresh](../../apps/till/src/state/live-gate.ts)
 - `subscribeLocalDay` updates relative date labels at local midnight and catches up when a tab becomes visible. [Source](../../packages/shared/src/date-time.ts)

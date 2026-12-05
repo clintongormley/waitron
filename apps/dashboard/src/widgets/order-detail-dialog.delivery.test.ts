@@ -1172,6 +1172,26 @@ describe("re-reading while an attempt is on its way", () => {
     expect(api.getOrder).toHaveBeenCalledTimes(1);
   });
 
+  it("waits five seconds from opening a different bill before re-reading its delivery", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    setLocale("en-GB");
+    const api = stubApi(f1(deliveries(attempt())));
+    const el = await open(api);
+    await vi.advanceTimersByTimeAsync(3_000);
+
+    api.background.getOrder.mockResolvedValue(f1(deliveries(attempt({ status: "sending" }))));
+    el.orderId = "bill-2";
+    await vi.advanceTimersByTimeAsync(0);
+    await el.updateComplete;
+    expect(text(el, "delivery-status")).toBe("Sending the invoice.");
+    expect(api.background.getOrder.mock.calls).toEqual([["bill-2"]]);
+
+    await vi.advanceTimersByTimeAsync(4_999);
+    expect(api.background.getOrder.mock.calls).toEqual([["bill-2"]]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(api.background.getOrder.mock.calls).toEqual([["bill-2"], ["bill-2"]]);
+  });
+
   it("does not re-read a delivery that is not on its way", async () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     setLocale("en-GB");

@@ -17,8 +17,9 @@ kitchen-board read deadlines and arrow keys have their own slices.
   target, session and visit. On the first tick, take the callback and stop the clock before
   invoking it. The callback keeps `#ticketIsCurrent` and the existing paired reads. Their
   outcomes can schedule the next tick, including a late failure of the receipt-print read.
-  Keep `stopDeliveryReread()` clearing both the clock and the callback. `liveGate` runs on a
-  fixed interval, while this delay restarts after each result that needs another read. Record
+  Call `stopDeliveryReread()` when the sale view closes so the clock and callback are both cleared.
+  `liveGate` runs on a fixed interval, while this delay restarts after each result that needs
+  another read. Record
   the one-tick use in the `TickingClock` entry in `docs/developers/shared-pieces.md`.
 - In `docs/backlog.md`, remove both delivery views from the remaining work once they share
   the clock. Estimate about 30 product lines added and 20 removed, and 25 test and guard
@@ -42,7 +43,9 @@ kitchen-board read deadlines and arrow keys have their own slices.
    5,000 ms boundary, close, retries and handover. In `src/till-app.invoice-printer-choice.test.ts`
    and `src/till-app.document-printer-choice.test.ts`, point the existing five-second timer shims
    at intervals. Run both files and keep their assertions for disconnected retries, late
-   receipt-print failure and live recovery.
+   receipt-print failure and live recovery. Both suites pay cash, so the five-second interval shim
+   does not advance a pending card-payment check. In a disposable checkout, remove the clock stop
+   from `stopDeliveryReread()`, verify the sale-view close test fails, and restore it.
 4. Run unchanged `write-path.e2e.test.ts`, `inmutabilidad.test.ts`, `till-api.sell-published.test.ts`
    and `till-app-menu-refresh.test.ts`. Review the branch and use the normal hook and current-head
    CI before landing.

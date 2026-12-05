@@ -784,11 +784,11 @@ it("an orderless R1 whose receipt printer is gone by the time its original is pr
 });
 
 function fastDeliveryRereads() {
-  const setTimeout = globalThis.setTimeout;
+  const setInterval = globalThis.setInterval;
   const timers = vi
-    .spyOn(globalThis, "setTimeout")
+    .spyOn(globalThis, "setInterval")
     .mockImplementation((run, delay, ...args) =>
-      setTimeout(run, delay === 5_000 ? 100 : delay, ...args),
+      setInterval(run, delay === 5_000 ? 100 : delay, ...args),
     );
   onTestFinished(() => void timers.mockRestore());
 }
