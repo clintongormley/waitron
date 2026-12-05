@@ -9,7 +9,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { saleId as brandSaleId } from "@waitron/shared";
 import { inTx, provisionBillVenue, type BillVenue } from "./testing/bill-venue.js";
 import { correctCustomer, replaceRefused } from "./testing/customer-fix.js";
-import { giveBackCash } from "./testing/invoice-correction.js";
+import { seedFullInvoiceCorrectionByDifferences } from "./testing/invoice-correction.js";
 import { CUSTOMER_TAX_ID, fullInvoice } from "./testing/full-invoice-give-back.js";
 import { latestVersionIdSql } from "./latest-version-sql.js";
 import "./errors.js";
@@ -99,17 +99,16 @@ describe("latestVersionIdSql beside core's replacementOrSelf and latestVersionOf
     const session = await inTx(venue, (tx) =>
       loginWithPin(tx, { deviceId: venue.deviceId, personId: venue.adminId, pin: "1234" }),
     );
-    const given = await giveBackCash(
+    await seedFullInvoiceCorrectionByDifferences(
       { ...venue, operator: { personId: venue.adminId, sessionId: session.id } },
       brandSaleId(saleId),
       "5.00",
     );
-    const correction = given.correction.correctiveSaleId!;
-    const [filed] = await inTx(venue, (tx) =>
+    const [{ id: correction, ...filed }] = await inTx(venue, (tx) =>
       tx
-        .select({ restatesSaleId: sales.restatesSaleId })
+        .select({ id: sales.id, restatesSaleId: sales.restatesSaleId })
         .from(sales)
-        .where(sql`${sales.id} = ${correction}`),
+        .where(sql`${sales.correctsSaleId} = ${saleId}`),
     );
     expect(filed).toEqual({ restatesSaleId: null });
 
