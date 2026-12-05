@@ -2402,7 +2402,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       return el;
     }
 
-    it("at the Counter reopening an overpaid order shows the excess without asking for payment", async () => {
+    it("at the Counter an overpaid order only reports a refusal when a payment is attempted", async () => {
       const el = await retrieved({
         listWorkingOrders: vi
           .fn()
@@ -2424,6 +2424,10 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
         money("5.00"),
       );
       expect(el.shadowRoot!.querySelector(".error")).toBeNull();
+
+      emit(counter(el), "confirm-payment", { method: "cash", amount: "5.00" });
+      await flush(el);
+      expect(text(el.shadowRoot!.querySelector(".error"))).toBe(codeMessage("bill.overpaid"));
     });
 
     async function pickFirst(el: TillApp): Promise<string> {

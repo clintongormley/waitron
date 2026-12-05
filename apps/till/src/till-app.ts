@@ -4657,10 +4657,12 @@ export class TillApp extends LitElement {
     );
   }
 
-  #sayBillPayments(outstanding: string): void {
+  #sayBillPayments(outstanding: string, reportOverpaid = false): void {
     this.errorKey =
       compareDecimal(decimal(outstanding), decimal("0")) < 0
-        ? undefined
+        ? reportOverpaid
+          ? { code: "bill.overpaid" }
+          : undefined
         : { billPayments: outstanding };
   }
 
@@ -4676,9 +4678,9 @@ export class TillApp extends LitElement {
     return true;
   }
 
-  #refusePaidInPart(): boolean {
+  #refusePaidInPart(reportOverpaid = true): boolean {
     const held = this.#basketPaidInPart();
-    if (held !== undefined) this.#sayBillPayments(held.outstanding);
+    if (held !== undefined) this.#sayBillPayments(held.outstanding, reportOverpaid);
     return held !== undefined;
   }
 
@@ -6446,7 +6448,7 @@ export class TillApp extends LitElement {
           payload !== this.#basketPayload(),
       );
       if (!this.#counterRetrievals.has(read) || session !== this.#operatorSession) return;
-      this.#refusePaidInPart();
+      this.#refusePaidInPart(false);
     } catch (error) {
       if (!this.#counterRetrievals.has(read) || session !== this.#operatorSession) return;
       this.errorKey = heldOrderLoadRefusal(error);
@@ -12644,7 +12646,7 @@ export class TillApp extends LitElement {
       paidInPart(bill) &&
       !closingRefundedBill
     ) {
-      this.#sayBillPayments(bill.outstanding);
+      this.#sayBillPayments(bill.outstanding, true);
       return false;
     }
     this.submitting = true;
