@@ -71,6 +71,9 @@ export function itemsChoiceOf(
 export interface PayItemsInvoice {
   line: PayInvoice | null;
   invoice?: ItemsInvoice;
+  /** A part payer's held receipt only: the bill's own choice, which the line shows and the payment
+   * carries instead while the payment is over the simplified-invoice limit. */
+  overLimit?: PayItemsInvoice;
 }
 
 /** The full invoice the box gives the items by default, as Pay for items' line reads it: the

@@ -505,6 +505,33 @@ describe("till-app: a part payer's own full invoice", () => {
     }
   });
 
+  it("Receipt instead chosen for 30.00 no longer holds once the amount goes over the limit: the line and the payment are the bill's full invoice", async () => {
+    let quoted = "30.00";
+    const el = await askedYes(fullInvoiceBill, {
+      getTill: vi.fn().mockResolvedValue({ ...ordering, simplifiedInvoiceLimit: "3000.00" }),
+      getPartyBills: vi.fn(async () => [
+        billOf({ ...fullInvoiceBill, total: "5000.00", outstanding: "5000.00" }),
+      ]),
+      getBillBalance: vi
+        .fn()
+        .mockResolvedValue(balanceOf({ total: "5000.00", outstanding: "5000.00" })),
+      previewBillPayment: vi.fn(async () => cash(quoted, "0.00")),
+    });
+    await pressOnLine(el, "[data-receipt-instead]");
+    await vi.waitFor(() => expect(ownLine(el)?.invoice).toBeNull());
+    await backToAmount(el);
+    quoted = "3500.00";
+    await type(el, "amount", "3500");
+    await reviewAmount(el);
+    await vi.waitFor(() => expect(ownLine(el)?.invoice).toBeTruthy());
+    expect(lineText(el)).toMatch(/^Full invoice · Example Trading SL/);
+    expect(ownLine(el)!.shadowRoot!.querySelector("[data-receipt-instead]")).toBeNull();
+    await takeCash(el, { tendered: "3500" });
+    expect(sent()).toHaveLength(1);
+    expect(sent()[0]).toMatchObject({ ownReceipt: true });
+    expect(sent()[0]).not.toHaveProperty("invoice");
+  });
+
   /** Pay open on a Counter bill of 30.00 whose saved order adds `order`, at its own-receipt
    * question for a part payment of 10.00. */
   async function counterAsked(order: Record<string, unknown> = {}): Promise<TillApp> {

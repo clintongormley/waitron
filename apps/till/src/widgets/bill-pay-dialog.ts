@@ -40,7 +40,7 @@ import { helpBadge } from "./help-badge.js";
 import { recoveryLink } from "./recovery-refusal.js";
 import type { PayInvoice } from "./pay-invoice-line.js";
 import { renderPayInvoiceChoice } from "./pay-items-invoice-line.js";
-import { renderOwnReceiptChoice } from "./pay-own-invoice.js";
+import { ownInvoiceAt, renderOwnReceiptChoice } from "./pay-own-invoice.js";
 import { LitElement, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { compareDecimal, decimal, equalShare, formatMoney, type Decimal } from "@waitron/shared";
@@ -2306,7 +2306,8 @@ export class TillBillPayDialog extends LitElement {
       this.#namesShownReader && onReader && !this.confirmationLocked ? this.#readyReader() : null;
     this.#sent = reader === null ? null : sentCard(reader, preview.charged!);
     const ownReceipt = this.#ownReceiptAsked(preview) && this.ownReceipt === true;
-    const ownLine = this.ownInvoice === null ? this.savedInvoice : this.ownInvoice.line;
+    const own = ownInvoiceAt(this, preview.applied);
+    const ownLine = own === null ? this.savedInvoice : own.line;
     if (!this.confirmationLocked) this.#sentOwnInvoice = ownReceipt ? ownLine : undefined;
     this.#run.sending(
       asked.choice.kind === "share" ? asked.choice.shareOf : null,
@@ -2320,7 +2321,7 @@ export class TillBillPayDialog extends LitElement {
       ...(quote === undefined ? {} : { quote }),
       ...(reader?.id === undefined ? {} : { readerId: reader.id }),
       ...(ownReceipt ? { ownReceipt: true as const } : {}),
-      ...(ownReceipt && this.ownInvoice?.invoice ? { invoice: this.ownInvoice.invoice } : {}),
+      ...(ownReceipt && own?.invoice ? { invoice: own.invoice } : {}),
     } satisfies BillPayConfirmDetail);
   }
 

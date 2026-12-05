@@ -26,9 +26,16 @@ export interface OwnReceiptAnswer {
 export type OwnInvoiceEvent = "pay-own-choose-invoice" | "pay-own-receipt-instead";
 
 /** The box refuses a payer's own receipt naming no customer over the simplified-invoice limit. */
-function receiptAllowed(view: OwnReceiptView, { applied }: OwnReceiptAnswer): boolean {
+function receiptAllowed(view: OwnReceiptView, applied: string): boolean {
   const limit = view.simplifiedLimit;
   return limit === null || compareDecimal(decimal(applied), decimal(limit)) <= 0;
+}
+
+/** The payer's choice as Pay shows and sends it for a payment of `applied`: a held receipt gives way
+ * to the bill's own choice over the simplified-invoice limit, where the box refuses it. */
+export function ownInvoiceAt(view: OwnReceiptView, applied: string): PayItemsInvoice | null {
+  const own = view.ownInvoice;
+  return own?.overLimit === undefined || receiptAllowed(view, applied) ? own : own.overLimit;
 }
 
 /** Whether a part payer wants their own receipt; after Yes, inside the question, the till's invoice
@@ -46,12 +53,13 @@ export function renderOwnReceiptChoice(
   answer: (yes: boolean) => void,
   raise: (name: OwnInvoiceEvent, receiptAllowed: boolean) => void,
 ): TemplateResult | typeof nothing {
-  const allowed = receiptAllowed(view, asked);
-  const own = view.ownInvoice?.line ?? null;
+  const allowed = receiptAllowed(view, asked.applied);
+  const ownInvoice = ownInvoiceAt(view, asked.applied);
+  const own = ownInvoice?.line ?? null;
   const line = own === null || allowed ? own : { ...own, receiptAllowed: false };
-  const offered = view.ownInvoice !== null && (view.invoiceChoiceOffered || line !== null);
+  const offered = ownInvoice !== null && (view.invoiceChoiceOffered || line !== null);
   const ownLine =
-    asked.answer === true && view.ownInvoice !== null
+    asked.answer === true && ownInvoice !== null
       ? ownChoiceLine(
           "own",
           (name) => raise(name, allowed),

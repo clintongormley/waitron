@@ -121,7 +121,11 @@ function payerMode(payer: (open: BillPaying) => HeldInvoice | null): FlowMode {
   return {
     field: "ownInvoice",
     start: payer,
-    line: (open, ...rest) => payerInvoiceOf(payer(open), ...rest),
+    line: (open, chosen, ...rest) => {
+      const own = payerInvoiceOf(payer(open), chosen, ...rest);
+      if (chosen?.invoiceType !== "F2") return own;
+      return { ...own, overLimit: payerInvoiceOf(payer(open), undefined, ...rest) };
+    },
     kept: (open, chosen) => payerInvoiceChosen(payer(open), chosen),
   };
 }
