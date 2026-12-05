@@ -328,7 +328,7 @@ address has not been looked at.
 Left open by C47 (#838/#839/#840/#841). The till's other surfaces have not been checked against
 the rule, and whether a number pad or a choice picker counts as a form under it is open: the payment and weighing steps
 (`apps/till/src/widgets/tender-pay.ts`) keep Confirm payment disabled while the cash entered is
-below the total and Add disabled while the weight is invalid, before any press, with no message;
+below what is still owed and Add disabled while the weight is invalid, before any press, with no message;
 the dish options picker (`apps/till/src/widgets/modifier-picker.ts`) keeps Add or Save disabled
 until its required choices are made, and shows changed or unavailable choices as `role="alert"`
 paragraphs rather than beside a field. Adding a dish and opening an unsent row draw the full-screen
@@ -1860,8 +1860,8 @@ Board 3 is the target. The order's bottom row becomes **Hold · Pay**.
   receipt, the same whichever way is chosen, then **Cash** and **Card**. Cash asks for the cash
   handed over with quick amounts and shows the change; Card waits on the reader. The cost, accepted:
   a quick cash sale is one tap longer.
-- **Paying part of a counter order is new.** Today the counter takes one payment for the whole
-  total (`apps/till/src/widgets/tender-pay.ts`), and the bill payments design said partial payment
+- **Paying part of a counter order is new.** Today the counter takes one payment for everything
+  still owed (`apps/till/src/widgets/tender-pay.ts`), and the bill payments design said partial payment
   at the counter was not asked for (`docs/superpowers/specs/2026-09-26-bill-payments-design.md` §9).
   Tables already have Items, An amount and Split equally (`apps/till/src/widgets/bill-pay-dialog.ts`);
   the counter takes the same path. What is printed follows that design: a payment that leaves

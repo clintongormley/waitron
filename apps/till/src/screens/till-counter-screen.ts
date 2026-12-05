@@ -65,6 +65,7 @@ import {
 import type { StaffMember } from "../api/device-session-api.js";
 import type { CustomItemApproval } from "../api/order-types.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
+import { owedReader } from "../state/counter-owed.js";
 import { diningControl, diningShown } from "../widgets/dining-choice.js";
 import type { TillApi } from "../api/client.js";
 import type { TillLiveConnection } from "../api/live-connection.js";
@@ -140,6 +141,9 @@ export class TillCounterScreen extends LitElement {
   @state() private customItemApproverError: ApproverRefusal | null = null;
   /** Each ask, so an answer for one closed since changes nothing. */
   #customItemAsk = 0;
+  readonly #readOwed = owedReader({
+    getBillBalance: (billId, options) => this.api.getBillBalance(billId, options),
+  });
   /** The PIN the open window was approved with: it goes to the store with the line it adds. */
   #customItemPin?: CustomItemApproval["override"];
   /** Set while {@link askCustomItemApproval} waits: a right PIN goes to the store, not a window. */
@@ -804,6 +808,7 @@ export class TillCounterScreen extends LitElement {
             .payOffered=${payOffered}
             .filters=${this.selectedFilters}
             .paymentWindow=${paymentWindow}
+            .readOwed=${this.#readOwed}
             .counterFoot=${{
               amount: hasPayWindow || this.store.lineCount === 0 ? payAmount : null,
               sendCount,
