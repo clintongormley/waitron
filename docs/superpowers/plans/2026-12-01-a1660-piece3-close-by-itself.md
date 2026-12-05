@@ -126,6 +126,8 @@ and the existing "bill gone" line above the table's bill names the reason.
      later" on the old box settles its sale with a `deferred` tender
      (`apps/server/src/deferred-close.ts:186-198`), so it counts as sold; piece 4 shows the tender.
    - **(d) The amount matches:** that sale's total equals what the bill comes to here (Decision 3).
+     Since the watcher's ruling of 2026-12-05 03:31, (d) also needs the bill to hold what it held
+     when it was first marked: the fingerprint stored with the mark is unchanged (Decision 3).
    - **(e) Nothing here is in the way:** the checks piece 2's "Paid on the old box" makes
      (`refuseEndingCopiedBill`, `apps/server/src/copied-bill-answer.ts`): no payment or refund under way
      (`refuseBillPaymentInFlight`), no money held (`refuseBillHoldingMoney`), no unsent dishes
@@ -189,6 +191,16 @@ and the existing "bill gone" line above the table's bill names the reason.
    dish not yet sent (a held dish's quantity can be raised here leaving no time on any line), or if
    a dish was cancelled off it since then (`order_events`, `dish.cancelled`). With no emergency
    takeover recorded, nothing closes. No schema change.
+   **Replaced by the watcher's ruling of 2026-12-05 03:31:** clock times were beaten by edits that
+   leave none, a clock set back and a second takeover. The mark now stores a fingerprint of what
+   the bill holds (each line's id, dish, quantity, price, note, options, the line it is an extra
+   of and whether it was sent, and each discount on the bill or its lines), in
+   `working_orders.copied_fingerprint`; a bill already marked, or marked again after "Not paid",
+   keeps its first one. The bill closes only while that fingerprint is unchanged, and never
+   without one; no clock time decides. A bill holding a dish held when it was marked, and left
+   as it was, can close again. A bill unchanged here still closes when the old box sold other
+   dishes for the same total: the hand-back carries no invoice lines, and each automatic close
+   goes on piece 4's list. The added column rebuilt core's starting migration, so every venue resets.
 
 4. **The link table: one row per returned sale, naming the bill it was sold on, when that bill is
    held here.** New core table `returned_sale_bills` (`sale_id` primary key, `working_order_id`),
@@ -440,7 +452,8 @@ inside its write; failures log `errorCode`; the route's dependency is `tradingCo
 answers share `refuseEndingCopiedBill`.
 After the watcher's ruling (2026-12-05 02:29): a bill whose dishes were sent, raised or cancelled
 here since the switch, or that still holds a dish not sent, keeps asking whatever the totals
-(Decision 3).
+(Decision 3). Replaced on 2026-12-05 03:31: a bill keeps asking unless it holds what it held when
+it was first marked (Decision 3), which adds a column; "No schema change" above no longer holds.
 
 ### Task 3b.1: Finding and closing the bills the old box sold
 
