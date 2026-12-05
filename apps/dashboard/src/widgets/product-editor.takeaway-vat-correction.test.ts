@@ -252,7 +252,7 @@ it("still refuses today in the editor and sends nothing", async () => {
   expect(api.scheduleTakeawayVatRate).not.toHaveBeenCalled();
   expect(dialog.open).toBe(true);
   expect(dialog.shadowRoot!.querySelector<WtInput>("wt-input[name=takeawayVatFrom]")!.error).toBe(
-    "Today's rate is the one above. Choose an earlier or a later day.",
+    "Today's rate can't be changed here.",
   );
 });
 
@@ -280,7 +280,7 @@ it("sends nothing when the venue's day moves past the later day chosen while the
   expect(api.scheduleTakeawayVatRate).not.toHaveBeenCalled();
   expect(dialog.open).toBe(true);
   expect(dialog.shadowRoot!.querySelector<WtInput>("wt-input[name=takeawayVatFrom]")!.error).toBe(
-    "Today's date changed while this window was open. Choose the day again.",
+    "Today's date changed while this window was open.",
   );
 });
 

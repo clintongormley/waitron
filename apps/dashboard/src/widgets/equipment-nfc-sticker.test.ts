@@ -8,7 +8,7 @@ import "./equipment-nfc-sticker.js";
 
 const ID = "0b3f6c1e-2a4d-4e8f-9a1b-7c6d5e4f3a2b";
 const OTHER = "7d2c9a10-5b3e-4f61-8a2d-1c0e9b8a7f65";
-const FAILED = "Hold the sticker still and try again. A locked sticker can’t be rewritten.";
+const FAILED = "Could not write the sticker. A locked sticker can’t be rewritten.";
 const READY = "Hold a sticker against the phone.";
 
 class FakeWriter {
@@ -240,25 +240,21 @@ describe("NFC sticker window", () => {
     expect(FakeWriter.writes).toHaveLength(2);
   });
 
-  it("a failed lock stays retryable and explains holding the sticker still", async () => {
+  it("says the sticker could not be locked and still offers Lock", async () => {
     const el = await mountWritten();
     FakeWriter.lockResult = refused;
     await confirmLock(el);
-    await vi.waitFor(() => expect(message(el)).toBe("Hold the sticker still and try again."));
+    await vi.waitFor(() => expect(message(el)).toBe("Could not lock the sticker."));
     expect(footer(el)).toEqual([t("action.close"), "Lock…", "Write another"]);
     expect(button(el, "write-equipment-nfc").disabled).toBe(false);
     expect(button(el, "lock-equipment-nfc").disabled).toBe(false);
   });
 
-  it("a lock the phone blocks says where to allow NFC, and locks once allowed", async () => {
+  it("names the NFC block and locks once allowed", async () => {
     const el = await mountWritten();
     FakeWriter.lockResult = () => Promise.reject(new DOMException("denied", "NotAllowedError"));
     await confirmLock(el);
-    await vi.waitFor(() =>
-      expect(message(el)).toBe(
-        "NFC is blocked for Waitron. Allow it in this app’s or browser’s permissions, then try again.",
-      ),
-    );
+    await vi.waitFor(() => expect(message(el)).toBe("NFC is blocked for Waitron."));
     expect(footer(el)).toEqual([t("action.close"), "Lock…", "Write another"]);
     expect(button(el, "write-equipment-nfc").disabled).toBe(false);
     expect(button(el, "lock-equipment-nfc").disabled).toBe(false);
@@ -277,14 +273,10 @@ describe("NFC sticker window", () => {
     expect(message(el)).not.toContain("locked sticker");
   });
 
-  it("says where to allow NFC when the phone blocks it, and tries again once allowed", async () => {
+  it("names the NFC block and retries writing once allowed", async () => {
     FakeWriter.writeResult = () => Promise.reject(new DOMException("denied", "NotAllowedError"));
     const el = await mount();
-    await vi.waitFor(() =>
-      expect(message(el)).toBe(
-        "NFC is blocked for Waitron. Allow it in this app’s or browser’s permissions, then try again.",
-      ),
-    );
+    await vi.waitFor(() => expect(message(el)).toBe("NFC is blocked for Waitron."));
     expect(footer(el)).toEqual([t("action.close"), "Try again"]);
     FakeWriter.writeResult = () => Promise.resolve();
     button(el, "write-equipment-nfc").click();

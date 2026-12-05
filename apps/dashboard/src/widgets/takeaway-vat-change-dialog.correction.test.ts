@@ -17,7 +17,7 @@ afterEach(() => {
 
 const PAST_NOTE =
   "15 Sept 2026 is before today. Sales from today take 21%. Tickets already issued stay as they are and nothing is sent to AEAT: the takeaway sales charged another rate since 15 Sept go on a report for your accountant.";
-const TODAY_REFUSED = "Today's rate is the one above. Choose an earlier or a later day.";
+const TODAY_REFUSED = "Today's rate can't be changed here.";
 
 async function fixture(props: Partial<TakeawayVatChangeDialog> = {}) {
   setLocale("en-GB");
@@ -149,7 +149,7 @@ it("refuses a day before the earliest as before when the host gives no today", a
   await userEvent.click(save());
   await el.updateComplete;
   expect(saved).not.toHaveBeenCalled();
-  expect(from().error).toBe("Choose 30 Nov 2026 or a later day.");
+  expect(from().error).toBe("The earliest available day is 30 Nov 2026.");
 });
 
 it("words a server refusal of a correction's day as today's day being refused", async () => {
@@ -162,9 +162,9 @@ it("words a server refusal of a correction's day as today's day being refused", 
   expect(from().error).toBe(TODAY_REFUSED);
 });
 
-const DAY_MOVED = "Today's date changed while this window was open. Choose the day again.";
+const DAY_MOVED = "Today's date changed while this window was open.";
 
-it("sends nothing when the venue's day moves past a day chosen as today, and asks for the day again", async () => {
+it("sends nothing when the venue's day moves past a day chosen as today, and says today's date changed", async () => {
   const { el, saved, rate, from, save } = await fixture({
     today: "2026-11-30",
     earliest: "2026-11-30",

@@ -19,7 +19,7 @@ const en = {
   "payments.stripe.connected_as": "Connected as {name}",
   "payments.stripe.fix_fields": "Correct the highlighted fields to continue.",
   "payments.stripe.secret_key_required": "Enter your Stripe secret key",
-  "payments.stripe.connect_failed": "That secret key was not accepted. Check it and try again.",
+  "payments.stripe.connect_failed": "That secret key was not accepted.",
   "payments.stripe.add_reader_heading": "Add a Stripe reader",
   "payments.stripe.reader_name": "Reader name",
   "payments.stripe.reader_id": "Reader ID",
@@ -48,8 +48,7 @@ const es: Record<keyof typeof en, string> = {
   "payments.stripe.connected_as": "Conectado como {name}",
   "payments.stripe.fix_fields": "Corrige los campos marcados para continuar.",
   "payments.stripe.secret_key_required": "Introduce tu clave secreta de Stripe",
-  "payments.stripe.connect_failed":
-    "No se aceptó esa clave secreta. Compruébala e inténtalo de nuevo.",
+  "payments.stripe.connect_failed": "No se aceptó esa clave secreta.",
   "payments.stripe.add_reader_heading": "Añadir un lector Stripe",
   "payments.stripe.reader_name": "Nombre del lector",
   "payments.stripe.reader_id": "ID del lector",

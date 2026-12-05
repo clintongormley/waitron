@@ -23,7 +23,7 @@ const en = {
   "payments.sumup.merchant": "Merchant",
   "payments.sumup.combobox_search": "Search",
   "payments.sumup.combobox_no_results": "No results",
-  "payments.sumup.connect_failed": "That API key was not accepted. Check it and try again.",
+  "payments.sumup.connect_failed": "That API key was not accepted.",
   "payments.sumup.add_reader_heading": "Add a SumUp reader",
   "payments.sumup.reader_name": "Reader name",
   "payments.sumup.pairing_code": "Pairing code",
@@ -35,7 +35,7 @@ const en = {
   "payments.sumup.pairing_in_progress": "Waiting for the reader to confirm…",
   "payments.sumup.pairing_time_left": "{time} left",
   "payments.sumup.pairing_expired": "The pairing code ran out before the reader confirmed.",
-  "payments.sumup.pairing_failed": "Pairing did not work. Check the code and try again.",
+  "payments.sumup.pairing_failed": "Pairing did not work.",
   "payments.sumup.try_again": "Try again",
   "payments.sumup.cancel": "Cancel",
 } as const;
@@ -57,8 +57,7 @@ const es: Record<keyof typeof en, string> = {
   "payments.sumup.merchant": "Comercio",
   "payments.sumup.combobox_search": "Buscar",
   "payments.sumup.combobox_no_results": "Sin resultados",
-  "payments.sumup.connect_failed":
-    "No se aceptó esa clave de API. Compruébala e inténtalo de nuevo.",
+  "payments.sumup.connect_failed": "No se aceptó esa clave de API.",
   "payments.sumup.add_reader_heading": "Añadir un lector SumUp",
   "payments.sumup.reader_name": "Nombre del lector",
   "payments.sumup.pairing_code": "Código de emparejamiento",
@@ -71,8 +70,7 @@ const es: Record<keyof typeof en, string> = {
   "payments.sumup.pairing_time_left": "quedan {time}",
   "payments.sumup.pairing_expired":
     "El código de emparejamiento caducó antes de que el lector confirmara.",
-  "payments.sumup.pairing_failed":
-    "El emparejamiento no funcionó. Comprueba el código e inténtalo de nuevo.",
+  "payments.sumup.pairing_failed": "El emparejamiento no funcionó.",
   "payments.sumup.try_again": "Inténtalo de nuevo",
   "payments.sumup.cancel": "Cancelar",
 };

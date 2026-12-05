@@ -6751,7 +6751,7 @@ it("sends nothing when a list update changes the selected products while the cha
   expect(vat.open).toBe(true);
   expect(vat.busy).toBe(false);
   expect(takeawayVatBottom(vat)).toBe(
-    "The selected products changed while this window was open, so no takeaway VAT was changed. What is shown here is up to date; choose Save to try again.",
+    "The selected products changed while this window was open, so no takeaway VAT was changed. What is shown here is up to date.",
   );
   expect(takeawayVatText(vat, "takeaway-vat-subject")).toBe("2 products");
   expect(takeawayVatText(vat, "takeaway-vat-note")).toBe(
@@ -6963,11 +6963,7 @@ it("words a past day the box refuses as no longer before today, in the list's wo
     vat.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
       "wt-input[name=takeawayVatFrom]",
     )!;
-  await vi.waitFor(() =>
-    expect(from().error).toBe(
-      "That day is no longer before today. Choose an earlier or a later day.",
-    ),
-  );
+  await vi.waitFor(() => expect(from().error).toBe("That day is no longer before today."));
   expect(vat.open).toBe(true);
 });
 
@@ -6987,7 +6983,7 @@ it("records nothing when the venue's day moves on past today's day chosen in the
     vat.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
       "wt-input[name=takeawayVatFrom]",
     )!.error,
-  ).toBe("Today's date changed while this window was open. Choose the day again.");
+  ).toBe("Today's date changed while this window was open.");
 });
 
 it("keeps the recorded-correction notice and its button after Done until Close, then focuses Select", async () => {
