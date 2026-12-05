@@ -198,14 +198,14 @@ In **Hardware**, open **Device profiles**. Search for the profile you need, then
 edit. Use its **⋮** menu to duplicate or delete it. If the confirmation says a device still uses
 this profile, give that device another profile before trying again.
 
-When adding a profile, choose **POS device** for a till, phone or tablet, or **Prep station
-display** for a kitchen screen. Use **Counter** for a fixed counter or **Waiter** for staff who
-work across the venue.
+Choose **Add profile**, pick what the devices will be used for, then choose **Next**. The choice
+fills in the usual settings, which you can adjust before saving. General shows the kind of
+device. To change between a till and a kitchen screen, add a new profile.
 
 For a till profile, open **What it can do**. Choose the kitchen screen and the stations or zones
 it covers, then use **Opens on** to pick the first screen. To fire and mark orders ready from a
-Pass, switch on both **Can fire and mark orders ready** and **Marks dishes ready**. For a prep
-station display, choose its screen under **Station screens**. Open a marked tab to fix its field,
+Pass, switch on both **Can fire and mark orders ready** and **Marks dishes ready**. For a kitchen
+screen, choose its screen under **Station screens**. Open a marked tab to fix its field,
 then choose **Save**.
 
 In **Printers and card readers**, switch on the equipment this profile can use. To reorder

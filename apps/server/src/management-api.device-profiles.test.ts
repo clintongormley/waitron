@@ -5,14 +5,7 @@ import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
 import { eq, sql } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
-import {
-  deviceProfileAdmissionRoles,
-  deviceProfiles,
-  floorZones,
-  devices,
-  printers,
-  withTransaction,
-} from "@waitron/db";
+import { deviceProfiles, floorZones, devices, printers, withTransaction } from "@waitron/db";
 import { createMenu } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -281,18 +274,18 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
       headers: { ...JSON_HEADERS, cookie: managerCookie },
       body: JSON.stringify({
         name: renamed,
-        formFactor: "kds",
+        formFactor: "pos",
 
-        capabilities: ["act-as-kds"],
+        capabilities: ["take-orders"],
       }),
     });
     expect(updated.status).toBe(200);
     expect(await updated.json()).toEqual({
       id,
       name: renamed,
-      formFactor: "kds",
+      formFactor: "pos",
 
-      capabilities: ["act-as-kds"],
+      capabilities: ["take-orders"],
       inactivityTimeoutSeconds: null,
       receiptPrinterIds: [],
       paymentSlipPrinterIds: [],
@@ -303,10 +296,10 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
       invoicePrinterIds: [],
       invoicePrinterDefaultId: null,
       startingScreen: null,
-      departmentId: null,
+      departmentId: ordering.departmentId,
       allowedZoneIds: null,
-      startingZoneId: null,
-      admittedStaffRoleIds: [],
+      startingZoneId: ordering.startingZoneId,
+      admittedStaffRoleIds: await visibleJobs(),
     });
 
     // DELETE → 204, then GET → 404 device_profile.not_found.
@@ -803,9 +796,17 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
         headers: { ...JSON_HEADERS, cookie: staffCookie },
         body: JSON.stringify({
           name: uniqueName("Nope"),
-          formFactor: "pos",
-
-          capabilities: [],
+          formFactor: "kds",
+          capabilities: ["act-as-kds"],
+        }),
+      }),
+      app.request(`/management-api/device-profiles/${id}/copy`, {
+        method: "POST",
+        headers: { ...JSON_HEADERS, cookie: staffCookie },
+        body: JSON.stringify({
+          name: uniqueName("Nope"),
+          formFactor: "kds",
+          capabilities: ["act-as-kds"],
         }),
       }),
       app.request(`/management-api/device-profiles/${id}`, {
@@ -1625,7 +1626,7 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
       });
     });
 
-    it("moves a kitchen display profile with a pass monitor to a till, keeping its pass monitor", async () => {
+    it("keeps a kitchen profile and its pass monitor when a PUT attempts to change kind", async () => {
       const app = mountApp();
       const name = uniqueName("Monitor");
       const monitor = { pass_monitor: { stationIds: null, zoneIds: null } };
@@ -1650,26 +1651,16 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
         headers: { ...JSON_HEADERS, cookie: managerCookie },
         body: JSON.stringify(asTill()),
       });
-      expect(moved.status).toBe(200);
+      expect(moved.status).toBe(400);
+      expect(await moved.json()).toEqual({
+        error: { code: "management.request_invalid", params: { field: "formFactor" } },
+      });
       const stored = await app.request(`/management-api/device-profiles/${id}`, {
         headers: { cookie: managerCookie },
       });
-      expect(((await stored.json()) as { formFactor: string }).formFactor).toBe("pos");
+      expect(((await stored.json()) as { formFactor: string }).formFactor).toBe("kds");
       expect(await screensOf(app, id)).toEqual({
         pass_monitor: { ...monitor.pass_monitor, showNonPassStations: true },
-      });
-
-      const accepted = await app.request(`/management-api/device-profiles/${id}`, {
-        method: "PUT",
-        headers: { ...JSON_HEADERS, cookie: managerCookie },
-        body: JSON.stringify(
-          asTill({ kitchenScreens: { pass: { stationIds: null, zoneIds: null } } }),
-        ),
-      });
-      expect(accepted.status).toBe(200);
-      expect(((await accepted.json()) as { formFactor: string }).formFactor).toBe("pos");
-      expect(await screensOf(app, id)).toEqual({
-        pass: { stationIds: null, zoneIds: null, showNonPassStations: true },
       });
     });
 
@@ -2582,21 +2573,23 @@ describe("Management API — who and where a device profile serves (W97)", () =>
     });
   });
 
-  it("drops a profile's department when a PUT makes it a kitchen display", async () => {
-    const name = uniqueName("Becomes kitchen");
+  it("keeps a till's kind and service scope when a PUT tries to make it a kitchen display", async () => {
+    const name = uniqueName("Till stays a till");
     const created = await send("POST", handheld(name, ordering));
     const id = (created.body as Detail).id;
+    const before = await read(id);
     const res = await send("PUT", { name, formFactor: "kds", capabilities: ["act-as-kds"] }, id);
-    expect(res.status).toBe(200);
-    expect(await read(id)).toMatchObject({
-      formFactor: "kds",
-      departmentId: null,
-      allowedZoneIds: null,
-      startingZoneId: null,
+    expect(res).toEqual({
+      status: 400,
+      body: { error: { code: "management.request_invalid", params: { field: "formFactor" } } },
     });
+    expect(await read(id)).toEqual(before);
+    const renamed = await send("PUT", handheld(`${name} renamed`, ordering), id);
+    expect(renamed.status).toBe(200);
+    expect(await read(id)).toMatchObject({ name: `${name} renamed`, formFactor: "pos" });
   });
 
-  it("refuses job roles on a kitchen profile and clears them when it becomes one", async () => {
+  it("refuses job roles on kitchen creation and copy", async () => {
     const kitchen = { formFactor: "kds", capabilities: ["act-as-kds"] };
     const refusedName = uniqueName("Kitchen jobs");
     expect(
@@ -2622,38 +2615,32 @@ describe("Management API — who and where a device profile serves (W97)", () =>
       expect((await read((created.body as Detail).id)).admittedStaffRoleIds).toEqual([]);
     }
 
-    const name = uniqueName("Till becomes kitchen");
-    const till = await send(
-      "POST",
-      handheld(name, { ...ordering, admittedStaffRoleIds: [waiter] }),
-    );
-    const tillId = (till.body as Detail).id;
-    expect((await read(tillId)).admittedStaffRoleIds).toEqual([waiter]);
-    expect((await send("PUT", { ...kitchen, name }, tillId)).status).toBe(200);
-    expect((await read(tillId)).admittedStaffRoleIds).toEqual([]);
-    expect(
-      await suite.db
-        .select()
-        .from(deviceProfileAdmissionRoles)
-        .where(eq(deviceProfileAdmissionRoles.deviceProfileId, tillId)),
-    ).toEqual([]);
-
-    const source = await send(
-      "POST",
-      handheld(uniqueName("Copy source"), { ...ordering, admittedStaffRoleIds: [waiter] }),
-    );
-    const copied = await mountApp().request(
-      `/management-api/device-profiles/${(source.body as Detail).id}/copy`,
-      {
+    const source = await send("POST", { ...kitchen, name: uniqueName("Kitchen source") });
+    const copyUrl = `/management-api/device-profiles/${(source.body as Detail).id}/copy`;
+    const copy = (body: object) =>
+      mountApp().request(copyUrl, {
         method: "POST",
         headers: { ...JSON_HEADERS, cookie },
-        body: JSON.stringify({ ...kitchen, name: uniqueName("Kitchen copy") }),
+        body: JSON.stringify(body),
+      });
+    const refused = await copy({
+      ...kitchen,
+      name: uniqueName("Kitchen copy"),
+      admittedStaffRoleIds: [waiter],
+    });
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toEqual({
+      error: {
+        code: "device_profile.admission_invalid",
+        params: { field: "admittedStaffRoleIds", reason: "shared_display" },
       },
-    );
+    });
+    const copied = await copy({ ...kitchen, name: uniqueName("Kitchen copy") });
     expect(copied.status).toBe(201);
-    const copy = (await copied.json()) as Detail;
-    expect(copy.admittedStaffRoleIds).toEqual([]);
-    expect((await read(copy.id)).admittedStaffRoleIds).toEqual([]);
+    expect(await read(((await copied.json()) as Detail).id)).toMatchObject({
+      formFactor: "kds",
+      admittedStaffRoleIds: [],
+    });
 
     const [stored] = await seedDeviceProfiles(suite.db, {
       name: uniqueName("Stored kitchen"),
@@ -2665,51 +2652,34 @@ describe("Management API — who and where a device profile serves (W97)", () =>
     expect((await listed(stored!.id))!.admittedStaffRoleIds).toEqual([]);
   });
 
-  it("never carries a kitchen profile's stored job roles into a till, on a PUT or a copy that omits them", async () => {
-    const kitchen = { formFactor: "kds" as const, capabilities: ["act-as-kds"] };
-    const storedRows = (profileId: string) =>
-      suite.db
-        .select({ staffRoleId: deviceProfileAdmissionRoles.staffRoleId })
-        .from(deviceProfileAdmissionRoles)
-        .where(eq(deviceProfileAdmissionRoles.deviceProfileId, profileId));
-    const staleKitchen = async () => {
-      const [stored] = await seedDeviceProfiles(suite.db, {
-        name: uniqueName("Stale kitchen"),
-        ...kitchen,
-        admitted: [waiter],
+  it.each(["pos", "kds"] as const)(
+    "refuses to copy a %s profile into a different kind",
+    async (kind) => {
+      const name = uniqueName("Different kind copy");
+      const kitchen = { name, formFactor: "kds" as const, capabilities: ["act-as-kds"] };
+      const till = handheld(name, ordering);
+      const source = await send("POST", {
+        ...(kind === "kds" ? kitchen : till),
+        name: uniqueName("Copy source"),
       });
-      expect(await storedRows(stored!.id)).toEqual([{ staffRoleId: waiter }]);
-      return stored!;
-    };
-
-    const converted = await staleKitchen();
-    const put = await send("PUT", handheld(converted.name, ordering), converted.id);
-    expect(put.status).toBe(200);
-    expect((put.body as Detail).admittedStaffRoleIds).toEqual([]);
-    expect((await read(converted.id)).admittedStaffRoleIds).toEqual([]);
-    expect(await storedRows(converted.id)).toEqual([]);
-
-    const source = await staleKitchen();
-    const copied = await mountApp().request(`/management-api/device-profiles/${source.id}/copy`, {
-      method: "POST",
-      headers: { ...JSON_HEADERS, cookie },
-      body: JSON.stringify(handheld(uniqueName("Till from kitchen"), ordering)),
-    });
-    expect(copied.status).toBe(201);
-    const copy = (await copied.json()) as Detail;
-    expect(copy.admittedStaffRoleIds).toEqual([]);
-    expect(await storedRows(copy.id)).toEqual([]);
-
-    const named = await staleKitchen();
-    const explicit = await send(
-      "PUT",
-      handheld(named.name, { ...ordering, admittedStaffRoleIds: [chef] }),
-      named.id,
-    );
-    expect(explicit.status).toBe(200);
-    expect((await read(named.id)).admittedStaffRoleIds).toEqual([chef]);
-    expect(await storedRows(named.id)).toEqual([{ staffRoleId: chef }]);
-  });
+      expect(source.status).toBe(201);
+      const copied = await mountApp().request(
+        `/management-api/device-profiles/${(source.body as Detail).id}/copy`,
+        {
+          method: "POST",
+          headers: { ...JSON_HEADERS, cookie },
+          body: JSON.stringify(kind === "kds" ? till : kitchen),
+        },
+      );
+      expect(copied.status).toBe(400);
+      expect(await copied.json()).toEqual({
+        error: { code: "management.request_invalid", params: { field: "formFactor" } },
+      });
+      expect(
+        await suite.db.select().from(deviceProfiles).where(eq(deviceProfiles.name, name)),
+      ).toEqual([]);
+    },
+  );
 
   it("reads back a zone switched off since it was chosen, so the manager sees what is stored", async () => {
     const spare = await withTransaction(suite.db, (tx) =>

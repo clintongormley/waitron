@@ -211,14 +211,14 @@ En **Hardware**, abre **Perfiles de dispositivo**. Busca el perfil que necesitas
 fila para editarlo. Usa su menú **⋮** para duplicarlo o eliminarlo. Si la confirmación indica
 que un dispositivo aún usa ese perfil, asígnale otro perfil antes de volver a intentarlo.
 
-Al añadir un perfil, elige **Dispositivo TPV** para una caja, un teléfono o una tableta, o
-**Pantalla de estación** para una pantalla de cocina. Usa **Mostrador** para un puesto fijo o
-**Camarero** para el personal que trabaja en todo el local.
+Pulsa **Añadir perfil**, elige para qué se usarán los dispositivos y pulsa **Siguiente**. La
+opción rellena los ajustes habituales, que puedes cambiar antes de guardar. En General verás el
+tipo de dispositivo. Para pasar de una caja a una pantalla de cocina, añade un perfil nuevo.
 
 En un perfil de TPV, abre **Qué puede hacer**. Elige la pantalla de cocina y las estaciones o
 zonas que abarca. Después, usa **Se abre en** para elegir la primera pantalla. Para dar salida y
 marcar pedidos como listos desde el pase, activa **Permite dar salida y marcar pedidos como
-listos** y **Marca platos como listos**. En un perfil de pantalla de estación, elige la pantalla
+listos** y **Marca platos como listos**. En un perfil de pantalla de cocina, elige la pantalla
 en **Pantallas de estación**. Abre una pestaña marcada para corregir su campo y pulsa **Guardar**.
 
 En **Impresoras y lectores de tarjetas**, activa los equipos que puede usar este perfil. Para

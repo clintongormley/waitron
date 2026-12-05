@@ -24,6 +24,12 @@ import { renderSwitchGroup } from "../widgets/device-profile-switch-group.js";
 import { renderDeviceProfileWhere } from "../widgets/device-profile-where.js";
 import { renderDeviceProfileWho } from "../widgets/device-profile-who.js";
 import {
+  profilePurposeStyles,
+  renderProfileKind,
+  renderProfilePurpose,
+} from "../widgets/device-profile-purpose.js";
+import { DialogEntryHistory } from "./dialog-entry-history.js";
+import {
   renderDeviceProfileKitchenScreens,
   renderTillKitchenChoice,
   tillKitchenChoiceStyles,
@@ -57,13 +63,14 @@ import type { StringKey } from "../i18n/strings.js";
 // A local mirror keeps the layouts barrel's database imports out of the browser bundle.
 import {
   CAPABILITY_FLAGS,
-  FORM_FACTORS,
+  PURPOSE_CAPABILITIES,
   PROFILE_ACTIONS,
   PROFILE_SCREENS,
   isSharedDisplay,
   sharedDisplayMay,
   type CapabilityFlag,
   type FormFactor,
+  type ProfilePurpose,
 } from "../device-profile-types.js";
 import { toggleMembership } from "../array-utils.js";
 import type { DashboardApi } from "../api/client.js";
@@ -437,7 +444,7 @@ export const profileTabLabels = {
 } as const;
 export const profileSettingFields: readonly ProfileSetting[] = [
   profileField("name", "device_profiles.name", FIELD_TAB.name),
-  profileField("formFactor", "device_profiles.form_factor", "general"),
+  profileField("formFactor", "device_profiles.kind", "general"),
   profileField(
     "inactivityTimeout",
     "device_profiles.inactivity_timeout_label",
@@ -638,6 +645,7 @@ const FIELD_BY_REASON: Record<string, EditorField> = {
 export class DeviceProfilesScreen extends LitElement {
   static override styles = [
     tillKitchenChoiceStyles,
+    profilePurposeStyles,
     baseStyles,
     pageTitleStyles,
     css`
@@ -781,31 +789,51 @@ export class DeviceProfilesScreen extends LitElement {
     },
   );
 
-  @state() private mode: "list" | "editor" = "list";
+  @state() private mode: "list" | "purpose" | "editor" = "list";
+  @state() private purpose: ProfilePurpose = "counter";
   @state() private editorTab: EditorTab = "general";
   @state() private targetUnavailable = false;
-  readonly #url = new UrlStateController(
-    this,
-    () => {
-      if (this.#url.read("dashboard") !== "device-profiles") return;
-      const before = this.#addressProfile;
-      this.#linkedProfile = this.#addressProfile = this.#url.read("profile");
-      if (this.#linkedProfile === null) {
-        if (before !== null) {
-          if (this.mode === "editor" || this.#openingId !== null) this.#closeEditor(false);
-        } else if (this.mode === "editor" && this.editingId !== null)
-          this.#nameKeptProfile(this.editingId);
-      } else if (this.#profilesRead) this.#openLinkedProfile();
-    },
-    dashboardPath,
-  );
+  readonly #url = new UrlStateController(this, () => this.#restoreAddress(), dashboardPath);
+  readonly #addHistory = new DialogEntryHistory(this.#url, "editor");
   #linkedProfile: string | null = null;
-  /** The `profile` word as this screen last read or wrote it. A new profile's editor is named by
-   * none, so only the word going away closes an editor. */
   #addressProfile: string | null = null;
+  #addressNew = false;
+
+  #restoreAddress(): void {
+    if (this.#url.read("dashboard") !== "device-profiles") return;
+    const before = this.#addressProfile;
+    const wasNew = this.#addressNew;
+    this.#linkedProfile = this.#addressProfile = this.#url.read("profile");
+    this.#addressNew = this.#addressProfile === null && this.#url.read("editor") === "new";
+    if (this.#addressNew) {
+      if (wasNew && this.editingId !== null) this.#nameKeptProfile(this.editingId);
+      else if (!wasNew) this.#choosePurpose();
+    } else if (this.#linkedProfile !== null) {
+      if (this.#profilesRead) this.#openLinkedProfile();
+    } else if (before !== null || (wasNew && this.editingId === null)) {
+      if (this.mode !== "list" || this.#openingId !== null) this.#closeEditor(false);
+    } else if (this.mode === "editor" && this.editingId !== null) {
+      this.#nameKeptProfile(this.editingId);
+    }
+  }
+
+  #choosePurpose(): void {
+    this.#clearDraft();
+    this.purpose = "counter";
+    this.mode = "purpose";
+  }
+
+  async #openAdd(): Promise<void> {
+    if (this.#url.read("dashboard") !== "device-profiles") {
+      this.#choosePurpose();
+      return;
+    }
+    await this.#addHistory.push("new");
+    this.#restoreAddress();
+  }
 
   #writeProfileWord(profile: string | null, view = this.#url.read("view")): void {
-    void this.#url.write({ profile, view: profile === null ? null : view }, true);
+    void this.#url.write({ profile, editor: null, view: profile === null ? null : view }, true);
     if (this.#url.read("dashboard") === "device-profiles")
       this.#addressProfile = this.#url.read("profile");
   }
@@ -850,7 +878,9 @@ export class DeviceProfilesScreen extends LitElement {
   #closeEditor(writeUrl = true): void {
     this.#clearDraft();
     this.mode = "list";
-    if (writeUrl && this.#url.read("profile") !== null) this.#writeProfileWord(null);
+    if (!writeUrl) return;
+    if (this.#url.read("profile") !== null) this.#writeProfileWord(null);
+    else this.#addHistory.close("new");
   }
 
   @state() private profiles: DeviceProfile[] = [];
@@ -1000,7 +1030,7 @@ export class DeviceProfilesScreen extends LitElement {
   override disconnectedCallback(): void {
     this.#clearDraft();
     this.mode = "list";
-    this.#profilesRead = false;
+    this.#profilesRead = this.#addressNew = false;
     super.disconnectedCallback();
   }
 
@@ -1454,17 +1484,25 @@ export class DeviceProfilesScreen extends LitElement {
   #openCreate(): void {
     this.#clearDraft();
     this.#clearErrorOnOpen();
+    this.draftCapabilities = CAPABILITY_FLAGS.filter((flag) =>
+      (PURPOSE_CAPABILITIES[this.purpose] as readonly CapabilityFlag[]).includes(flag),
+    );
+    if (this.purpose === "station" || this.purpose === "pass") {
+      this.draftFormFactor = "kds";
+      this.draftKitchenScreens = { [this.purpose]: EVERY };
+    }
     this.mode = "editor";
     this.#registerDraft();
     const baseline = this.#draftValue();
     const scope = this.#draftScope;
     const opened = this.#opened;
-    void this.#loadReaders(null, opened);
+    if (this.#ordering()) void this.#loadReaders(null, opened);
     Promise.all([this.#watchScopeChoices(), this.#jobRolesReady]).then(
       ([initialChoices]) => {
         if (opened !== this.#opened) return;
         const choices = this.#latestScopeChoices ?? initialChoices;
         this.scopeChoices = choices;
+        if (!this.#ordering()) return;
         const defaults = this.jobRoles.map((role) => role.id);
         if (sameIds(this.draftRoles, baseline.roles)) this.draftRoles = defaults;
         baseline.roles = [...defaults].sort();
@@ -1617,13 +1655,6 @@ export class DeviceProfilesScreen extends LitElement {
     event.stopPropagation();
     this.draftName = event.detail.value;
     this.#clearRefusal("name");
-    this.#draftScope?.changed();
-  }
-
-  #onFormFactor(event: CustomEvent<{ value: string }>): void {
-    event.stopPropagation();
-    this.draftFormFactor = event.detail.value as FormFactor;
-    this.#clearRefusal("actions");
     this.#draftScope?.changed();
   }
 
@@ -2319,7 +2350,7 @@ export class DeviceProfilesScreen extends LitElement {
     return html`
       <div class="list-heading">
         <h1 class="title">${t("device_profiles.title")}</h1>
-        <wt-button variant="primary" data-test="create" @click=${() => this.#openCreate()}
+        <wt-button variant="primary" data-test="create" @click=${() => void this.#openAdd()}
           >${t("device_profiles.create")}</wt-button
         >
       </div>
@@ -2601,18 +2632,8 @@ export class DeviceProfilesScreen extends LitElement {
     );
     return html`
       <div class="editor" data-test="editor-form" data-editing-id=${this.editingId ?? nothing}>
-        <nav aria-label=${t("device_profiles.title")}>
-          <a
-            href="/device-profiles"
-            @click=${(event: MouseEvent) => {
-              if (leftToBrowser(event)) return;
-              event.preventDefault();
-              void this.#cancel("navigation");
-            }}
-            >${t("device_profiles.title")}</a
-          ><span aria-hidden="true">›</span>
-        </nav>
-        <h1 class="title">${this.#loaded?.name ?? t("device_profiles.create")}</h1>
+        ${this.#profileBreadcrumb(true)}
+        <h1 class="title">${this.#loaded?.name ?? t("device_profiles.add_title")}</h1>
         <wt-tabs
           label=${t("device_profiles.title")}
           .items=${this.#editorTabs(errors)}
@@ -2633,19 +2654,7 @@ export class DeviceProfilesScreen extends LitElement {
               .error=${errors.name ?? ""}
               @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onName(e)}
             ></wt-input>
-            <wt-combobox
-              class="field"
-              data-test="profile-form-factor"
-              name="formFactor"
-              label=${t("device_profiles.form_factor")}
-              search="auto"
-              .options=${FORM_FACTORS.map((ff) => ({
-                value: ff,
-                label: t(`device_profiles.form_factor.${ff}` as StringKey),
-              }))}
-              .value=${this.draftFormFactor}
-              @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onFormFactor(e)}
-            ></wt-combobox>
+            ${renderProfileKind(this.draftFormFactor)}
             ${
               ordering
                 ? html`<wt-input
@@ -2698,7 +2707,31 @@ export class DeviceProfilesScreen extends LitElement {
     `;
   }
 
+  #profileBreadcrumb(arrow: boolean) {
+    return html`<nav aria-label=${t("device_profiles.title")}>
+      <a
+        href="/device-profiles"
+        @click=${(event: MouseEvent) => {
+          if (leftToBrowser(event)) return;
+          event.preventDefault();
+          void this.#cancel("navigation");
+        }}
+        >${t("device_profiles.title")}</a
+      >${arrow ? html`<span aria-hidden="true">›</span>` : nothing}
+    </nav>`;
+  }
+
   override render(): TemplateResult {
+    if (this.mode === "purpose")
+      return renderProfilePurpose(
+        this.purpose,
+        (purpose) => {
+          this.purpose = purpose;
+        },
+        () => this.#openCreate(),
+        () => void this.#cancel(),
+        this.#profileBreadcrumb(false),
+      );
     if (this.targetUnavailable)
       return html`<p role="alert">${t("device_profiles.setting_unavailable")}</p>
         <wt-button data-test="profile-target-cancel" @click=${() => this.#closeEditor()}

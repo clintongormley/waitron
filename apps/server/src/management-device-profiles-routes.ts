@@ -285,6 +285,8 @@ export function mountManagementDeviceProfileRoutes(
           });
           source = await getDeviceProfileWithPrinters(tx, sourceId);
           if (source === undefined) throw new AppError("device_profile.not_found", {});
+          if (source.formFactor !== formFactor)
+            throw new AppError("management.request_invalid", { field: "formFactor" });
         }
         await requireListedPrinters(tx, sessionId, lists);
         const created = await createDeviceProfile(tx, {
@@ -301,16 +303,14 @@ export function mountManagementDeviceProfileRoutes(
           await VENUE_SERVICE.copyProfileKitchenScreens(tx, sourceId, created.id);
         else if (kitchenScreens !== undefined)
           await VENUE_SERVICE.setProfileKitchenScreens(tx, created.id, kitchenScreens);
-        // A kitchen profile's stored job roles are never shown, so none is carried into a till.
         if (
           source !== undefined &&
           formFactor !== "kds" &&
           admission.admittedStaffRoleIds === undefined
         )
-          admission.admittedStaffRoleIds =
-            source.formFactor === "kds"
-              ? []
-              : (await readProfileAdmissions(tx, [source.id]))[0]!.admittedStaffRoleIds;
+          admission.admittedStaffRoleIds = (
+            await readProfileAdmissions(tx, [source.id])
+          )[0]!.admittedStaffRoleIds;
         await setProfileAdmission(tx, created.id, admission);
         return (await withProfileAccess(tx, [created]))[0];
       });
@@ -321,8 +321,7 @@ export function mountManagementDeviceProfileRoutes(
 
   // An omitted `inactivityTimeoutSeconds` stores null. These stay as
   // they were when omitted: the starting screen, a printer list, the kitchen screens, the job-role
-  // ticks (none on a kitchen profile, nor on a till it becomes) and each of the department, the
-  // zones and the starting zone.
+  // ticks and each of the department, the zones and the starting zone.
   app.put("/management-api/device-profiles/:id", (c) =>
     runBodyPrinters(c, log, async () => {
       const sessionId = requireManagementSession(c);
@@ -335,8 +334,15 @@ export function mountManagementDeviceProfileRoutes(
       const scope = parseProfileScope(body);
       const admission = parseProfileAdmission(body);
       const result = await withTransaction(deps.db, async (tx) => {
-        await requireListedPrinters(tx, sessionId, lists);
+        await authorizeManager(tx, {
+          managementSessionId: sessionId,
+          permission: "venue.configure",
+        });
         const before = await getDeviceProfile(tx, id);
+        if (before === undefined) throw new AppError("device_profile.not_found", {});
+        if (before.formFactor !== formFactor)
+          throw new AppError("management.request_invalid", { field: "formFactor" });
+        await requireListedPrinters(tx, sessionId, lists);
         const printerLists =
           Object.keys(lists).length === 0
             ? undefined
@@ -354,9 +360,6 @@ export function mountManagementDeviceProfileRoutes(
         await VENUE_SERVICE.setProfileServiceScope(tx, id, scope);
         if (kitchenScreens !== undefined)
           await VENUE_SERVICE.setProfileKitchenScreens(tx, id, kitchenScreens);
-        // A kitchen profile's stored job roles are never shown, so none is carried into a till.
-        if (before!.formFactor === "kds" && admission.admittedStaffRoleIds === undefined)
-          admission.admittedStaffRoleIds = [];
         await setProfileAdmission(tx, id, admission);
         return (await withProfileAccess(tx, [updated]))[0]!;
       });

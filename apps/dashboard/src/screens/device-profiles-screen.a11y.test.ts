@@ -1,4 +1,4 @@
-import { selectProfileTab, profileAction } from "../testing/profile-table.js";
+import { openNewProfile, selectProfileTab, profileAction } from "../testing/profile-table.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { setHelpMode } from "@waitron/ui";
@@ -170,6 +170,19 @@ describe.each(["light", "dark"] as const)("device-profiles-screen a11y (%s theme
       theme,
     );
     await flush(el);
+    await expectNoA11yViolations(host);
+  });
+
+  it("renders the purpose chooser accessibly", async () => {
+    const { el, host } = await mountWidget<DeviceProfilesScreen>(
+      "dashboard-device-profiles-screen",
+      { api: stubApi() },
+      theme,
+    );
+    await flush(el);
+    el.shadowRoot!.querySelector<HTMLElement>("[data-test=create]")!.click();
+    await flush(el);
+    expect(el.shadowRoot!.querySelector("[data-test=profile-purpose]")).not.toBeNull();
     await expectNoA11yViolations(host);
   });
 
@@ -607,7 +620,7 @@ describe.each(["light", "dark"] as const)("device-profiles-screen a11y (%s theme
       theme,
     );
     await flush(el);
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=create]")!.click();
+    await openNewProfile(el);
     await flush(el);
     await selectProfileTab(el, "equipment");
     expect(el.shadowRoot!.querySelector("[data-test=no-printers]")).not.toBeNull();

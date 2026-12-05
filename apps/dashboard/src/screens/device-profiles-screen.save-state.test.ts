@@ -1,4 +1,4 @@
-import { selectProfileTab, profileAction } from "../testing/profile-table.js";
+import { openNewProfile, selectProfileTab, profileAction } from "../testing/profile-table.js";
 import { LitElement, html } from "lit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -316,7 +316,7 @@ async function openCreate(api: DashboardApi = stubApi()) {
     api,
   });
   await vi.waitFor(() => expect(q(el, "create")).not.toBeNull());
-  q(el, "create")!.click();
+  await openNewProfile(el);
   await vi.waitFor(() => expect(q(el, "profile-save")).not.toBeNull());
   await vi.waitFor(() => expect(api.getProfileScopeChoices).toHaveBeenCalled());
   await settle(el);
@@ -342,7 +342,9 @@ describe("the device profile editor's Save", () => {
   it("opens a till profile with every field filled and Save quiet, and a press sends nothing", async () => {
     const { el, api } = await openEdit();
     expect(value(el, "profile-name")).toBe("Front counter");
-    expect(value(el, "profile-form-factor")).toBe("pos");
+    expect(q(el, "profile-form-factor")?.querySelector("dd")?.textContent).toBe(
+      t("device_profiles.kind.pos"),
+    );
     expect(value(el, "profile-inactivity")).toBe("1.5");
     expect(value(el, "profile-department")).toBe("d1");
     expect(checked(el, "profile-every-zone")).toBe(false);
@@ -493,7 +495,7 @@ describe("the device profile editor's Save", () => {
     expect(api.createDeviceProfile).toHaveBeenCalledWith(
       "Waiter",
 
-      [],
+      expect.any(Array),
       "pos",
       null,
       { receiptPrinterIds: [], paymentSlipPrinterIds: [] },
@@ -525,11 +527,6 @@ describe("the device profile editor's Save", () => {
     (el: DeviceProfilesScreen) => Promise<void>,
     (el: DeviceProfilesScreen) => Promise<void>,
   ][] = [
-    [
-      "the form factor",
-      (el) => change(el, "profile-form-factor", "kds"),
-      (el) => change(el, "profile-form-factor", "pos"),
-    ],
     [
       "the inactivity minutes",
       (el) => change(el, "profile-inactivity", "2"),

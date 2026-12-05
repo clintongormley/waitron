@@ -7,11 +7,14 @@ import {
   NAVIGATION_SCREENS as sourceNavigation,
 } from "@waitron/layouts/src/device-types.js";
 import {
+  DEFAULT_DEVICE_PROFILES,
+  DEFAULT_PROFILE_CAPABILITIES,
   isSharedDisplay as sourceIsSharedDisplay,
   validateCapabilities,
 } from "@waitron/layouts/src/device-profile.js";
 import {
   CAPABILITY_FLAGS,
+  PURPOSE_CAPABILITIES,
   FORM_FACTORS,
   PROFILE_ACTIONS,
   PROFILE_SCREENS,
@@ -29,6 +32,22 @@ describe("device profile browser contract", () => {
     expect(PROFILE_ACTIONS).toEqual(sourceActions);
     expect(PROFILE_SCREENS).toEqual(sourceScreens);
     expect(NAVIGATION_SCREENS).toEqual(sourceNavigation);
+  });
+
+  it("starts new profiles with the server starter flags for their purpose", () => {
+    const starter = (name: "counter" | "waiter") =>
+      DEFAULT_DEVICE_PROFILES.find((profile) => profile.starter === name)!.capabilities;
+    expect(PURPOSE_CAPABILITIES.counter).toEqual(
+      starter("counter").filter(
+        (flag) => flag !== "show-station" && flag !== "show-expo" && flag !== "run-the-pass",
+      ),
+    );
+    expect(PURPOSE_CAPABILITIES.waiter).toEqual(starter("waiter"));
+    expect(PURPOSE_CAPABILITIES.station).toEqual(DEFAULT_PROFILE_CAPABILITIES.kds);
+    expect(PURPOSE_CAPABILITIES.pass).toEqual([
+      ...DEFAULT_PROFILE_CAPABILITIES.kds,
+      "run-the-pass",
+    ]);
   });
 
   it("labels the POS form factor in English and Spanish", () => {
