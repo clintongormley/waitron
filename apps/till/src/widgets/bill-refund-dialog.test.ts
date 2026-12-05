@@ -176,6 +176,7 @@ it("asks for an ordinary reason and approval above the excess", async () => {
   const requests = capture<RefundAsk>(el, "bill-refund-continue");
 
   await type(el, "amount", "10.01");
+  expect(root(el).querySelector("wt-dialog")?.heading).toBe(t("bill_refund.title"));
   expect(field(el, "reason")).not.toBeNull();
   expect(root(el).querySelector("[data-refund-reason]")).toBeNull();
   expect(text(root(el).querySelector("[data-refund-next]"))).toBe(t("bill_refund.approval_next"));

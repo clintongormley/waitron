@@ -3502,6 +3502,7 @@ describe("till-app: a bill paid more than it comes to", () => {
     expect(payments).not.toBeNull();
     payments!.click();
     await expect.poll(() => inDialog(el, '[data-payment-refund="pay-2"]')).not.toBeNull();
+    expect(inDialog(el, "[data-pay-payments] > h3")).toBeNull();
     expect(inDialog(el, "[data-pay-continue]")).toBeNull();
     expect(location.pathname).toBe(orderPath);
 

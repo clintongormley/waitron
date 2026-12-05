@@ -301,7 +301,7 @@ export class TillBillRefundDialog extends LitElement {
   }
 
   #usesOverpaidReason(): boolean {
-    if (!this.overpaid) return false;
+    if (!this.overpaid || this.overpaid.excess === "0.00") return false;
     const amount = this.#partAmount();
     return amount === null || compareDecimal(decimal(amount), decimal(this.overpaid.excess)) <= 0;
   }
@@ -439,7 +439,7 @@ export class TillBillRefundDialog extends LitElement {
       .panelInset=${this.panelInset}
       .open=${this.active}
       .heading=${
-        this.overpaid && this.overpaid.excess !== "0.00"
+        this.overpaid && this.#usesOverpaidReason()
           ? fill(t("bill_refund.overpaid_title"), {
               amount: this.#money(this.overpaid.excess),
               bill: this.overpaid.bill,

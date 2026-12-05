@@ -107,6 +107,12 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
     </dl>
     ${outcome}
     ${
+      excess !== null && draftTotal === undefined
+        ? html`${overpaidActions(notice, excess, balance.total)}
+          ${closes ? html`<p data-closes-bill>${fill(t("bill_refund.closes"), { bill: notice.closeLabel!, total: formatMoney(balance.total, currentLocale()) })}</p>` : nothing}`
+        : nothing
+    }
+    ${
       hasRefund
         ? html`<div class="bill-money-actions">
             <wt-button
@@ -118,12 +124,6 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
               >${t("bill_pay.view_payments")}</wt-button
             >
           </div>`
-        : nothing
-    }
-    ${
-      excess !== null && draftTotal === undefined
-        ? html`${overpaidActions(notice, excess, balance.total)}
-          ${closes ? html`<p data-closes-bill>${fill(t("bill_refund.closes"), { bill: notice.closeLabel!, total: formatMoney(balance.total, currentLocale()) })}</p>` : nothing}`
         : nothing
     }
   </div>`;
@@ -272,6 +272,10 @@ export const billMoneyNoticeStyles = css`
       minmax(min(100%, var(--wt-till-settlement-action-min-width)), 1fr)
     );
     grid-auto-rows: 1fr;
+  }
+
+  .bill-order-totals [data-view-payments] {
+    margin-block-start: var(--wt-space-2);
   }
 
   .bill-order-totals .bill-money-actions wt-button::part(button) {

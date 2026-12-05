@@ -1916,6 +1916,7 @@ export class TillBillPayDialog extends LitElement {
   #payments(): TemplateResult | typeof nothing {
     return paymentsList({
       balance: this.balance,
+      showHeading: !this.paymentsOnly,
       busy: this.busy,
       pendingShown: this.handheld && this.taken?.pending !== undefined,
       emit: (type, detail) => this.#emit(type, detail),
