@@ -35,10 +35,7 @@ export function parseFinishCancellations(body: Record<string, unknown>): {
       expectedContext: parseCancellationContext(value.expectedContext),
       preparationStarted: value.preparationStarted as boolean | undefined,
       refundHandoff: value.refundHandoff as boolean | undefined,
-      reasonId:
-        value.reasonId === undefined
-          ? undefined
-          : requireBodyUuid(value.reasonId, "reasonId").toLowerCase(),
+      reasonId: requireBodyUuid(value.reasonId, "reasonId").toLowerCase(),
       note: value.note as string | undefined,
     };
   });

@@ -239,9 +239,9 @@ describe("the adjustments table", () => {
       line_quantity: 0,
       line_list_unit_price: 0,
       credited_to: 0,
-      reason_id: 1,
-      reason_name: 1,
-      policy_snapshot: 1,
+      reason_id: 0,
+      reason_name: 0,
+      policy_snapshot: 0,
       action: 1,
       quantity: 0,
       percent_bp: 0,
@@ -336,6 +336,27 @@ describe("the adjustments table", () => {
 
   it("refuses a blank reason name", async () => {
     await adjustmentRefused({ reason_name: "  " }, "adjustments_reason_name_ck");
+  });
+
+  it("holds no reason only on a charge-keeping cancel, and the reason's three columns together", async () => {
+    const none = { reason_id: null, reason_name: null, policy_snapshot: null };
+    const cancel = { action: "cancel", after_amount: 5000, reduction: 0 };
+    await adjustmentRefused(none, "adjustments_reason_ck");
+    await adjustmentRefused(
+      { ...none, action: "discount_percent", percent_bp: 1000, after_amount: 4500, reduction: 500 },
+      "adjustments_reason_ck",
+    );
+    await adjustmentRefused({ ...none, ...cancel, charge_kept: 0 }, "adjustments_reason_ck");
+    await adjustmentRefused({ reason_name: null }, "adjustments_reason_ck");
+    await adjustmentRefused({ policy_snapshot: null }, "adjustments_reason_ck");
+    await insertAdjustment(await adjustmentRow({ ...none, ...cancel, charge_kept: 1 }));
+    expect(
+      (
+        await db.execute(
+          sql`select count(*) as n from adjustments where reason_id is null and charge_kept = 1`,
+        )
+      ).rows,
+    ).toEqual([{ n: 1 }]);
   });
 
   it("refuses a line adjustment missing its snapshot, stage or a quantity within the line", async () => {

@@ -35,7 +35,7 @@ export interface NewAdjustment {
   splits?: readonly AdjustmentSplit[];
   /** How much of the line the adjustment covered; null exactly when `line` is. */
   quantity: string | null;
-  reason: { id: string; name: string; policy: AdjustmentPolicySnapshot };
+  reason: { id: string; name: string; policy: AdjustmentPolicySnapshot } | null;
   action: AdjustmentAction;
   percentBp: number | null;
   beforeAmount: Decimal;
@@ -70,9 +70,9 @@ export async function recordAdjustment(tx: Transaction, row: NewAdjustment): Pro
       lineQuantity: line === null ? null : stringToThousandths(line.quantity),
       lineListUnitPrice: line === null ? null : decimalToCents(line.listUnitPriceGross),
       creditedTo: line?.creditedTo ?? null,
-      reasonId: row.reason.id,
-      reasonName: row.reason.name,
-      policySnapshot: row.reason.policy,
+      reasonId: row.reason?.id ?? null,
+      reasonName: row.reason?.name ?? null,
+      policySnapshot: row.reason?.policy ?? null,
       action: row.action,
       quantity: row.quantity === null ? null : stringToThousandths(row.quantity),
       percentBp: row.percentBp,

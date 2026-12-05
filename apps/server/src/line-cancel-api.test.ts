@@ -413,6 +413,28 @@ describe("the public cancellation read and command", () => {
     expect(await cancelRows(p)).toHaveLength(1);
   });
 
+  it("answers a paid refund handoff with no reason with the same refund value as with one", async () => {
+    const handoff = async (reasonId: string | undefined) => {
+      const p = await paidFixture();
+      const answer = await post(
+        p,
+        await bodyFor(p, { outcome: "keep_charge", refundHandoff: true, reasonId }),
+        venue.cookie.manager,
+      );
+      expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+      const [row] = (
+        await venue.db.select().from(adjustments).where(eq(adjustments.lineId, p.parent.id))
+      ).filter((adjustment) => adjustment.action === "cancel");
+      expect(answer.json.refundLinks).toEqual([{ lineId: p.parent.id, adjustmentId: row!.id }]);
+      return row!;
+    };
+    const given = await handoff(venue.reasonId.houseVoid);
+    const none = await handoff(undefined);
+    expect(none).toMatchObject({ reasonId: null, reasonName: null, policySnapshot: null });
+    expect(given.refundValue).not.toBeNull();
+    expect(none.refundValue).toBe(given.refundValue);
+  });
+
   it("records no approver whose PIN was never checked on a handed-off cancel", async () => {
     const p = await paidFixture();
     const answer = await post(
@@ -560,7 +582,6 @@ describe("the public cancellation read and command", () => {
   );
 
   it.each([
-    { reasonId: undefined, code: "management.request_invalid", status: 400 },
     { reasonId: "", code: "management.request_invalid", status: 400 },
     { reasonId: "wrong-action", code: "adjustment.action_not_allowed", status: 409 },
     { reasonId: "note-required", code: "adjustment.note_required", status: 400 },

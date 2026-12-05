@@ -2526,9 +2526,9 @@ CREATE TABLE `adjustments` (
 	`line_quantity` integer,
 	`line_list_unit_price` integer,
 	`credited_to` text,
-	`reason_id` text NOT NULL,
-	`reason_name` text NOT NULL,
-	`policy_snapshot` text NOT NULL,
+	`reason_id` text,
+	`reason_name` text,
+	`policy_snapshot` text,
 	`action` text NOT NULL,
 	`quantity` integer,
 	`percent_bp` integer,
@@ -2557,6 +2557,9 @@ CREATE TABLE `adjustments` (
 	CONSTRAINT "adjustments_action_ck" CHECK("adjustments"."action" in ('cancel', 'comp', 'discount_percent', 'discount_amount')),
 	CONSTRAINT "adjustments_stage_ck" CHECK("adjustments"."stage" in ('unsent', 'held', 'fired', 'served')),
 	CONSTRAINT "adjustments_reason_name_ck" CHECK(length(trim("adjustments"."reason_name")) > 0),
+	CONSTRAINT "adjustments_reason_ck" CHECK(("adjustments"."reason_id" is null) = ("adjustments"."reason_name" is null)
+          and ("adjustments"."reason_id" is null) = ("adjustments"."policy_snapshot" is null)
+          and ("adjustments"."reason_id" is not null or ("adjustments"."action" = 'cancel' and "adjustments"."charge_kept" = 1))),
 	CONSTRAINT "adjustments_amounts_ck" CHECK("adjustments"."after_amount" >= 0 and "adjustments"."after_amount" <= "adjustments"."before_amount"
           and "adjustments"."reduction" = "adjustments"."before_amount" - "adjustments"."after_amount" and "adjustments"."nominal_value" >= 0),
 	CONSTRAINT "adjustments_percent_ck" CHECK(("adjustments"."action" = 'discount_percent') = ("adjustments"."percent_bp" is not null)

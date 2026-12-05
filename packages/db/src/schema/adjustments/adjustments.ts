@@ -55,9 +55,9 @@ export const adjustments = table(
     creditedTo: id("credited_to"),
     // No foreign key: the configuration import deletes every reason; `reason_name` and
     // `policy_snapshot` keep the history, and this id only groups rows.
-    reasonId: id("reason_id").notNull(),
-    reasonName: label("reason_name").notNull(),
-    policySnapshot: json<AdjustmentPolicySnapshot>("policy_snapshot").notNull(),
+    reasonId: id("reason_id"),
+    reasonName: label("reason_name"),
+    policySnapshot: json<AdjustmentPolicySnapshot>("policy_snapshot"),
     action: adjustmentAction("action").notNull(),
     /** How much of the line the adjustment covered. */
     quantity: quantity("quantity"),
@@ -117,6 +117,12 @@ export const adjustments = table(
     check("adjustments_action_ck", enumCheck(t.action)),
     check("adjustments_stage_ck", enumCheck(t.stage)),
     check("adjustments_reason_name_ck", sql`length(trim(${t.reasonName})) > 0`),
+    check(
+      "adjustments_reason_ck",
+      sql`(${t.reasonId} is null) = (${t.reasonName} is null)
+          and (${t.reasonId} is null) = (${t.policySnapshot} is null)
+          and (${t.reasonId} is not null or (${t.action} = 'cancel' and ${t.chargeKept} = 1))`,
+    ),
     check(
       "adjustments_amounts_ck",
       sql`${t.afterAmount} >= 0 and ${t.afterAmount} <= ${t.beforeAmount}

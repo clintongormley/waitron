@@ -2889,7 +2889,8 @@ describe("the bill's comp limit", () => {
     await adjust(billId, cancel);
     await crystallise(billId);
     expect(
-      (await recordedOn(billId)).find((row) => row.action === "cancel")!.policySnapshot.maxBillComp,
+      (await recordedOn(billId)).find((row) => row.action === "cancel")!.policySnapshot!
+        .maxBillComp,
     ).toBeNull();
     expect((await recordedOn(billId)).map((row) => [row.action, row.approvedBy]).sort()).toEqual([
       ["cancel", null],

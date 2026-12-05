@@ -246,6 +246,19 @@ describe("finishing paid food service", () => {
     expect(await snapshot(p)).toEqual(before);
   });
 
+  it("refuses a dish cancellation with no reason without cancelling anything", async () => {
+    const p = await fixture();
+    const body = await confirm(p);
+    delete (body.cancellations[1] as { reasonId?: string }).reasonId;
+    const before = await snapshot(p);
+    const answer = await post(p, body);
+    expect(answer.status).toBe(400);
+    expect(answer.body).toMatchObject({
+      error: { code: "management.request_invalid", params: { field: "reasonId" } },
+    });
+    expect(await snapshot(p)).toEqual(before);
+  });
+
   it("keeps the outstanding bill refusal ahead of the food confirmation", async () => {
     const p = await fixture(false);
     const before = await snapshot(p);

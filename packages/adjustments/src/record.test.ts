@@ -245,6 +245,22 @@ describe("recordAdjustment", () => {
     });
   });
 
+  it("writes no reason as three empty reason columns on a charge-kept cancel", async () => {
+    const order = await seedWorkingOrder(db);
+    const reason = await seedReason(db);
+    const id = await record(
+      comp(order, reason, { action: "cancel", chargeKept: true, reason: null }),
+    );
+    const [row] = await db.select().from(adjustments).where(eq(adjustments.id, id));
+    expect(row).toMatchObject({
+      action: "cancel",
+      chargeKept: true,
+      reasonId: null,
+      reasonName: null,
+      policySnapshot: null,
+    });
+  });
+
   it("defaults the flags for a comp", async () => {
     const order = await seedWorkingOrder(db);
     const reason = await seedReason(db);

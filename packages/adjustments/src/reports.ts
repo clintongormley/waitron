@@ -318,6 +318,7 @@ async function readReportRows(tx: Transaction, window: SQL) {
     .where(and(window, LAST_OF_CHAIN));
   return rows.map((row) => ({
     ...row,
+    reasonId: row.reasonId!,
     reduction: centsToDecimal(row.reduction),
     nominalValue: centsToDecimal(row.nominalValue),
   }));
@@ -361,6 +362,8 @@ async function readEntryRows(tx: Transaction, where: SQL, limit: number) {
     .limit(limit);
   return rows.map((row) => ({
     ...row,
+    reasonId: row.reasonId!,
+    reasonName: row.reasonName!,
     stageGroup: stageGroupOf(row.stage),
     quantity: row.quantity === null ? null : thousandthsToDecimal(row.quantity),
     beforeAmount: centsToDecimal(row.beforeAmount),
