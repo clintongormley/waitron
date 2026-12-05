@@ -15,6 +15,7 @@ export function tipEntry(
   invalid: boolean,
   action: string,
   padEnter: boolean,
+  disabled: boolean,
   change: (event: CustomEvent<{ value: string }>) => void,
 ) {
   const entry = amountEntry({
@@ -23,6 +24,7 @@ export function tipEntry(
     label: t("card.tip"),
     value,
     error: invalid ? t("bill_pay.tip_invalid") : "",
+    disabled,
     change,
     keydown: (event) => submitOnEnter(event, root.querySelector<HTMLElement>(action)),
     enter: padEnter ? () => pressIfEnabled(root.querySelector<HTMLElement>(action)) : undefined,

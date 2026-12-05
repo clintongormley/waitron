@@ -393,7 +393,6 @@ export class TillTenderPay extends LitElement {
 
   @state() private selected?: TillProduct;
   @state() private tipEntry = "";
-  readonly #tipFeedback = new FormFeedback(this);
   #tipOrderId?: string;
   @property({ type: Boolean }) sumUpConnected = false;
 
@@ -782,7 +781,6 @@ export class TillTenderPay extends LitElement {
     this.#extrasScope = undefined;
     this.#extrasBaseline = undefined;
     this.tipEntry = "";
-    this.#tipFeedback.reset();
   }
 
   #tipInvalid(): boolean {
@@ -791,7 +789,6 @@ export class TillTenderPay extends LitElement {
 
   /** Asked again after the check before payment, which can wait while the field stays open. */
   #tipRefused(): boolean {
-    this.#tipFeedback.press();
     if (!this.#tipInvalid()) return false;
     this.shadowRoot!.querySelector<HTMLElement>(".tip-input")?.focus();
     return true;
@@ -980,7 +977,6 @@ export class TillTenderPay extends LitElement {
     this.tipEntry = tender.addedTip ?? "";
     this.refEntry = tender.externalRef ?? "";
     this.outside = outsideCardValues(tender);
-    this.#tipFeedback.reset();
     this.view = "card";
   }
 
@@ -1255,12 +1251,9 @@ export class TillTenderPay extends LitElement {
   }
 
   #renderFormMessage() {
-    const fields = new Set<string>();
-    if (this.#tipFeedback.attempted && this.#tipInvalid()) fields.add("tip");
+    if (this.#tipInvalid()) return formMessage(t("form.fix_fields"));
     const owed = this.#owed?.owed;
-    if (owed !== undefined && "refusal" in owed && fields.size === 0)
-      return formMessage(t(owed.refusal));
-    return formMessage(this.#tipFeedback.message({}, fields, t("form.fix_fields")));
+    return formMessage(owed !== undefined && "refusal" in owed ? t(owed.refusal) : "");
   }
 
   /** No Hold: a placed order is not parked again. */
@@ -1388,6 +1381,7 @@ export class TillTenderPay extends LitElement {
       this.#tipInvalid(),
       action,
       padEnter,
+      this.busy,
       (event) => this.#onTipChange(event),
     );
   }

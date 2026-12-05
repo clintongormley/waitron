@@ -2761,6 +2761,28 @@ describe("Counter card tip on the till keypad", () => {
     expect(sent).toEqual([]);
   });
 
+  it("says to fix the fields at the bottom for a tip it cannot use, and nothing for an empty tip", async () => {
+    const el = await mountTip("stripe_on_device");
+    const bottom = () => query(el, ".form-message")?.textContent?.trim() ?? "";
+    expect(bottom()).toBe("");
+    await type(el, "1.234");
+    expect(bottom()).toBe(t("form.fix_fields"));
+    for (let at = 0; at < 5; at++) await press(el, "backspace");
+    expect((query(el, ".tip-input") as HTMLElement & { value: string }).value).toBe("");
+    expect(bottom()).toBe("");
+  });
+
+  it("shuts the tip's field and keypad while a payment is being sent", async () => {
+    const el = await mountTip("stripe_on_device");
+    el.busy = true;
+    await el.updateComplete;
+    const tip = query(el, ".tip-input") as HTMLElement & { disabled: boolean };
+    const pad = query(el, "till-numeric-pad") as HTMLElement & { disabled: boolean };
+    expect(tip.disabled).toBe(true);
+    expect(pad.disabled).toBe(true);
+    expect(pad.inert).toBe(true);
+  });
+
   it("does not start the card collection on the keypad's Enter", async () => {
     const el = await mountTip("stripe_on_device");
     const sent: unknown[] = [];
