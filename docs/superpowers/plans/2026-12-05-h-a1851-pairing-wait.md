@@ -30,8 +30,9 @@ pairs the device, its existing ended screen offers **Try again**.
 - [ ] In `apps/till/src/screens/till-enrol-screen.test.ts`, drive a closed POST through the
   actual screen. Assert the waiting text, closed reads with exactly one POST, and one new POST
   with the original name after an open reading. Cover a window that shuts between the read and
-  the POST, a non-window refusal, and Start over while a read is pending. Run the new assertions
-  against the current screen before implementation.
+  the POST, a non-window refusal, and Start over while a read is pending. From the ended screen,
+  assert that **Try again** goes to d2 when the window is shut. Run the new assertions against
+  the current screen before implementation.
 - [ ] Add `pairingWindow(options?: ReadOptions): Promise<{ open: boolean }>` in
   `apps/till/src/api/device-session-api.ts` and pin the bodyless GET in `api/client.test.ts`.
   In `till-enrol-screen.ts`, keep the initial POST and enter the d2 state on
@@ -42,17 +43,20 @@ pairs the device, its existing ended screen offers **Try again**.
   number and continues to approval. Assert that an accepted POST shows its number even if the
   operator presses **Start over** while it is disabled. Other POST refusals use the existing
   form handling, with the shared F22 sentence for the three specified codes.
-- [ ] Render d2 with the shared spinner, status text, plain-text dashboard directions and button.
-  Localise the new text and **Ask to pair** action in `i18n/strings.ts` and the F22 sentence in
-  `i18n/codes.ts`. Preserve the name as a dirty draft while d2 is open, including after choosing
-  **Keep editing**. Update the existing assertion in `till-enrol-screen.unsaved.test.ts`.
-  Run the enrolment accessibility cases in
-  `till-enrol-screen.a11y.test.ts` for d2 in both themes. Part 2 keeps the name, number and
-  ended screen redesigns. Parts 3–6 keep the dashboard, devices guide and print-agent changes.
+- [ ] Render d2 with the submitted name in small capitals, the shared spinner, status text,
+  plain-text dashboard directions and button. Localise the new text and **Ask to pair** action
+  in Till `i18n/strings.ts`. Match that button in `devices.add_hint` in Dashboard
+  `i18n/strings.ts`, in English and Spanish. Change the F22 cases in Till `i18n/codes.test.ts`
+  to expect one sentence for all three errors, then add it to `i18n/codes.ts` and remove its
+  obsolete unmapped-codes comment. The general catalogue retains `device.pairing_closed`.
+- [ ] Preserve the name as a dirty draft while d2 is open, including after **Keep editing**.
+  Update `till-enrol-screen.unsaved.test.ts` and check d2 in both themes in
+  `till-enrol-screen.a11y.test.ts`. Part 2 keeps the name, number and ended screen redesigns.
+  Parts 3–6 keep the dashboard redesign, devices guide and print-agent changes.
 
-Run the named Server and Till files through their package Vitest commands, plus the unchanged
-fiscal and menu gates named in the queue. Open d2 at 390 px and till width, in light and dark,
-English and Spanish, and put the captures beside frame d2 with differences listed. Update the
-A1851 backlog line after Part 1 works. Use the full sign-in and permissions review path, with
-two Claude run-it reads and one fresh read of any fixes, in one PR.
+Run the named Server and Till test files, Dashboard's `screens/devices-screen.test.ts`, and the
+unchanged fiscal and menu gates named in the queue. Open d2 at 390 px and till width, in light
+and dark, English and Spanish, and put the captures beside frame d2 with differences listed.
+Update the A1851 backlog line after Part 1 works. Use the full sign-in and permissions review
+path, with two Claude run-it reads and one fresh read of any fixes, in one PR.
 Estimated additions are 100–135 product lines and 150–200 test lines.
