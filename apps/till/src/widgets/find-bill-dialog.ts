@@ -26,6 +26,17 @@ import type { StringKey } from "../i18n/strings.js";
 import { codeMessage } from "../i18n/codes.js";
 import { trackDialog } from "./track-dialog.js";
 import { CashPayHost, cashCheck, cashPayStyles, cashRows, figureRowsStyles } from "./cash-pay.js";
+import { LANDSCAPE_PHONE } from "./chooser-styles.js";
+import { MediaQueryController } from "../state/media-query-controller.js";
+import { orderColumnWidth } from "../screens/order-columns.js";
+import {
+  DRAFT_SIDE_BY_SIDE_MIN_WIDTH,
+  dockedPayPanelStyles,
+} from "../screens/table-action-panel-placement.js";
+
+/** Where a table order shows its column beside the menu and docks Pay in it. The order measures
+ * its own box against the same width, so it switches a few pixels wider than this. */
+const ORDER_COLUMN_BESIDE = `(min-width: ${DRAFT_SIDE_BY_SIDE_MIN_WIDTH}px) and (not (${LANDSCAPE_PHONE}))`;
 
 /** What the collection window closed to: a receipt to make a full invoice, or the pay-later window. */
 export type FindBillCloseDetail = { saleId: string } | { deferred: true };
@@ -50,7 +61,12 @@ export class TillFindBillDialog extends LitElement {
     outsideCardStyles,
     cashPayStyles,
     figureRowsStyles,
+    dockedPayPanelStyles,
+    orderColumnWidth("wt-dialog[data-pay-docked]"),
     css`
+      wt-dialog[data-pay-docked][full-screen] {
+        --wt-dialog-inset-inline-start: calc(100% - var(--order-column-width));
+      }
       .body {
         display: flex;
         flex-direction: column;
@@ -101,6 +117,9 @@ export class TillFindBillDialog extends LitElement {
       p {
         margin: 0;
       }
+      wt-top-bar::part(back-label) {
+        white-space: normal;
+      }
     `,
   ];
 
@@ -129,6 +148,7 @@ export class TillFindBillDialog extends LitElement {
   #baseline?: CollectionDraft;
   /** Cash, for a bill that owes something, shows the shared Cash screen in place of the sheet. */
   readonly #cash = new CashPayHost(this);
+  readonly #docked = new MediaQueryController(this, ORDER_COLUMN_BESIDE);
   readonly #beforeClose = async (reason: LeaveReason): Promise<boolean> => {
     if (this.busy || this.unconfirmed) return false;
     if (reason === "escape" && this.#cash.shown) {
@@ -374,6 +394,7 @@ export class TillFindBillDialog extends LitElement {
       ${trackDialog()}
       .open=${this.active}
       .fullScreen=${cash !== null}
+      ?data-pay-docked=${cash !== null && this.#docked.matches}
       .ariaLabel=${cash === null ? "" : t("find_bill.title")}
       .heading=${cash === null ? t("find_bill.title") : ""}
       .dismissible=${!this.busy && !this.unconfirmed}

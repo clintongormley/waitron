@@ -1,6 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { formatMoney } from "@waitron/shared";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import {
+  cleanupWidgets,
+  loadPhoneFont,
+  mountWidget,
+  pageAt,
+  PHONE_FONT,
+  resetPage,
+  textRects,
+} from "./test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import "./find-bill-dialog.js";
 import type { FindBillPayDetail, TillFindBillDialog } from "./find-bill-dialog.js";
@@ -222,5 +230,63 @@ describe("Find a bill: the Cash screen", () => {
     await pressCollect(el);
     expect(cashScreen(el)).toBeNull();
     expect(paid).toEqual([cash("0.00")]);
+  });
+});
+
+describe("Find a bill: where the Cash screen sits", () => {
+  const dialogBox = (el: TillFindBillDialog) =>
+    root(el)
+      .querySelector("wt-dialog")!
+      .shadowRoot!.querySelector("dialog")!
+      .getBoundingClientRect();
+
+  it("at 390 px in Spanish the Back label wraps rather than being cut", async () => {
+    const face = await loadPhoneFont();
+    await pageAt(390, 844);
+    try {
+      setLocale("es-ES");
+      const { el } = await mount();
+      el.style.setProperty("--wt-font-family", PHONE_FONT);
+      await pressCollect(el);
+      const bar = root(el).querySelector<HTMLElement>("[data-cash-pay] wt-top-bar")!;
+      const label = bar.shadowRoot!.querySelector<HTMLElement>('[part="back-label"]')!;
+      expect(label.textContent).toBe(t("find_bill.title"));
+      expect(label.clientWidth).toBeGreaterThanOrEqual(label.scrollWidth);
+      expect(Array.from(textRects(label)).every((line) => line.right <= 390)).toBe(true);
+    } finally {
+      document.fonts.delete(face);
+      await resetPage();
+    }
+  });
+
+  it.each([
+    [1024, 768, 420],
+    [768, 1024, 400],
+  ])("at %i by %i the Cash screen takes the %i px pane on the right", async (w, h, pane) => {
+    await pageAt(w, h);
+    try {
+      const { el } = await mount();
+      await pressCollect(el);
+      const box = dialogBox(el);
+      expect(box.width).toBe(pane);
+      expect(box.right).toBe(w);
+      const foot = cashFoot(el).getBoundingClientRect();
+      expect(foot.left).toBeGreaterThanOrEqual(w - pane);
+      expect(foot.right).toBeLessThanOrEqual(w);
+    } finally {
+      await resetPage();
+    }
+  });
+
+  it("on a 390 px phone the Cash screen fills the screen", async () => {
+    await pageAt(390, 844);
+    try {
+      const { el } = await mount();
+      await pressCollect(el);
+      const box = dialogBox(el);
+      expect([box.left, box.width]).toEqual([0, 390]);
+    } finally {
+      await resetPage();
+    }
   });
 });
