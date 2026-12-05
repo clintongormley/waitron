@@ -1,7 +1,8 @@
 # A1854 Part 1 — Card readers: what's broken (plan)
 
-Status: plan, for the watcher's approval (lane A, 2026-12-05); a fresh read (CHANGE, no Critical)
-is folded in. Spec: [2026-12-04-a1854-card-readers-design.md](../specs/2026-12-04-a1854-card-readers-design.md),
+Status: cleared by the watcher 2026-12-05 13:28 (lane A questions.md): two PRs; Q1 (c), "Pair again…"
+left out of Part 1 and the owner's answer goes into Part 4; Q2, both recommendations taken. A fresh
+read (CHANGE, no Critical) is folded in. Spec: [2026-12-04-a1854-card-readers-design.md](../specs/2026-12-04-a1854-card-readers-design.md),
 Part 1 (frames r3–r8 in `~/waitron-campaign-shared/mockups/2026-12-04-a1854-card-readers/`). Not
 fiscal; no migration, no server change, no risk trigger: light review path.
 
