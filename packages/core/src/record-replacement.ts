@@ -17,22 +17,18 @@ import { authorize, authorizeManager, type AuthzInput } from "@waitron/identity"
 import { insertSale } from "./insert-sale.js";
 import { recordIncident } from "./incidents.js";
 import type { IncidentSeverity } from "./incidents.js";
-import { storedCounterparty } from "./counterparty.js";
+import {
+  customerColumns,
+  customerOfVersion,
+  sameStoredCustomer,
+  storedCounterparty,
+} from "./counterparty.js";
 import { requireCorrectiveSeries } from "./corrective-series.js";
 import {
   refuseCreditReplacementTarget,
   requireTaxpayerDomicile,
 } from "./correction-eligibility.js";
 import { latestVersionOf, replacementOrSelf } from "./correction-target.js";
-
-const customerColumns = {
-  counterpartyTaxId: sales.counterpartyTaxId,
-  counterpartyLegalName: sales.counterpartyLegalName,
-  counterpartyCountryCode: sales.counterpartyCountryCode,
-  counterpartyIdentifierType: sales.counterpartyIdentifierType,
-  counterpartyIdentifierCountryCode: sales.counterpartyIdentifierCountryCode,
-  counterpartyAddress: sales.counterpartyAddress,
-};
 
 export interface RecordReplacementInput {
   origin: SaleOrigin;
@@ -84,10 +80,9 @@ export async function recordReplacement(
   // as the latest version does, whether or not AEAT accepted that version, and tells the backend
   // of a customer change only when those details differ from the original's.
   const sourceId = await latestVersionOf(tx, input.correctsSaleId);
-  const customer = (await tx.select(customerColumns).from(sales).where(eq(sales.id, sourceId)))[0]!;
-  const customerChange = (Object.keys(customerColumns) as (keyof typeof customerColumns)[]).some(
-    (column) => customer[column] !== original[column],
-  );
+  const customer =
+    sourceId === input.correctsSaleId ? original : await customerOfVersion(tx, sourceId);
+  const customerChange = !sameStoredCustomer(customer, original);
 
   const [voided] = await tx
     .select({ saleId: saleVoids.saleId })

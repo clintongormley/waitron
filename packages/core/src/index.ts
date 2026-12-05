@@ -19,6 +19,7 @@ export type {
   RecordCustomerCorrectionInput,
 } from "./record-customer-correction.js";
 export { sameCustomer } from "./same-customer.js";
+export { customerColumns, customerOfVersion } from "./counterparty.js";
 export {
   correctionTargetFor,
   correctionTargetsFor,

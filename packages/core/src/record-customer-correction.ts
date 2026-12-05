@@ -22,8 +22,11 @@ import { correctionTargetFor, earlierCorrectionsOf, latestVersionOf } from "./co
 import { latestVersionFigures, type Figures } from "./restatement-figures.js";
 import {
   checkedCounterparty,
+  customerOfVersion,
   requireRecipientAddress,
+  sameStoredCustomer,
   storedCounterparty,
+  type StoredCustomer,
 } from "./counterparty.js";
 import { sameCustomer } from "./same-customer.js";
 
@@ -126,7 +129,7 @@ export async function recordCustomerCorrection(
 
   const counterparty = checkedCounterparty(backend, input.counterparty);
   requireRecipientAddress(input.recipientAddress);
-  const customer = {
+  const customer: StoredCustomer = {
     counterpartyTaxId: counterparty.taxId,
     counterpartyLegalName: counterparty.legalName,
     counterpartyCountryCode: counterparty.countryCode,
@@ -135,11 +138,7 @@ export async function recordCustomerCorrection(
     counterpartyAddress: input.recipientAddress,
   };
   // Compared as the insert below stores them, so a fix that changes nothing takes no number.
-  if (
-    (Object.keys(customer) as (keyof typeof customer)[]).every(
-      (key) => customer[key] === latest[key],
-    )
-  ) {
+  if (sameStoredCustomer(customer, latest)) {
     throw new AppError("sale.customer_unchanged", { saleId: targetId });
   }
   const taxpayerDomicile = await requireTaxpayerDomicile(tx);
@@ -234,20 +233,11 @@ export async function recordCustomerCorrection(
   return { saleId, fiscal };
 }
 
-const customerColumns = {
-  counterpartyTaxId: sales.counterpartyTaxId,
-  counterpartyLegalName: sales.counterpartyLegalName,
-  counterpartyCountryCode: sales.counterpartyCountryCode,
-  counterpartyIdentifierType: sales.counterpartyIdentifierType,
-  counterpartyIdentifierCountryCode: sales.counterpartyIdentifierCountryCode,
-  counterpartyAddress: sales.counterpartyAddress,
-};
-
 /** What a customer correction restates: the latest version, its figures and the customer it names. */
 export interface CustomerCorrectable {
   latestId: SaleId;
   figures: Figures;
-  latest: { [K in keyof typeof customerColumns]: (typeof sales.$inferSelect)[K] };
+  latest: StoredCustomer;
 }
 
 /**
@@ -278,9 +268,9 @@ export async function requireCustomerCorrectable(
   if (decimalToCents(figures.total) <= 0) {
     throw new AppError("sale.correction_unsupported", { saleId: targetId });
   }
-  const [latest] = await tx.select(customerColumns).from(sales).where(eq(sales.id, latestId));
+  const latest = await customerOfVersion(tx, latestId);
   if (counterparty !== undefined) {
-    const latestCustomer = storedCounterparty(latest!);
+    const latestCustomer = storedCounterparty(latest);
     if (latestCustomer === null || !sameCustomer(latestCustomer, counterparty)) {
       throw new AppError("sale.customer_different", { saleId: targetId });
     }
@@ -303,5 +293,5 @@ export async function requireCustomerCorrectable(
   if (byDifferences !== undefined) {
     throw new AppError("sale.customer_fix_after_difference", { saleId: targetId });
   }
-  return { latestId, figures, latest: latest! };
+  return { latestId, figures, latest };
 }

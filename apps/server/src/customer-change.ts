@@ -1,6 +1,8 @@
 import { eq } from "drizzle-orm";
 import {
   correctionTargetFor,
+  customerColumns,
+  customerOfVersion,
   latestVersionOf,
   recordCustomerCorrection,
   requireCustomerCorrectable,
@@ -71,15 +73,6 @@ export interface CustomerChangeFiled {
   delivery: Awaited<ReturnType<typeof storedCorrectiveDelivery>>;
 }
 
-const customerColumns = {
-  counterpartyTaxId: sales.counterpartyTaxId,
-  counterpartyLegalName: sales.counterpartyLegalName,
-  counterpartyCountryCode: sales.counterpartyCountryCode,
-  counterpartyIdentifierType: sales.counterpartyIdentifierType,
-  counterpartyIdentifierCountryCode: sales.counterpartyIdentifierCountryCode,
-  counterpartyAddress: sales.counterpartyAddress,
-};
-
 /** The refusal a change of `ids`' customer meets now while money is moving on it: an open
  * give-back, then a pending card refund; null when none. */
 async function movingMoneyRefusal(
@@ -149,12 +142,12 @@ export async function readCustomerChange(
   }
   const target = await correctionTargetFor(tx, ids.saleId);
   const latest = await latestVersionOf(tx, target);
-  const [latestRow] = await tx.select(customerColumns).from(sales).where(eq(sales.id, latest));
+  const latestRow = await customerOfVersion(tx, latest);
   const checked = await offersChange(tx, ids, sale!, target);
   const { offered } = checked;
   const refusal = offered ? await movingMoneyRefusal(tx, ids) : checked.refusal;
   return {
-    customer: storedInvoiceRecipient(latestRow!),
+    customer: storedInvoiceRecipient(latestRow),
     latestNumber: await readInvoiceNumber(tx, latest),
     offered,
     ...(refusal !== null && { refusal: { code: refusal.code } }),

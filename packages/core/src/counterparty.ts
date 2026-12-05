@@ -1,8 +1,39 @@
 // Side-effect only: registers this package's error codes (./errors.ts).
 import "./errors.js";
+import { eq } from "drizzle-orm";
 import { recipientIdentifierResult } from "@waitron/country-packs";
+import { sales, type Transaction } from "@waitron/db";
 import type { Counterparty, FiscalBackend } from "@waitron/fiscal";
 import { AppError } from "@waitron/shared";
+import type { SaleId } from "@waitron/shared";
+
+/** The columns of a sale that name its customer, the postal address included. */
+export const customerColumns = {
+  counterpartyTaxId: sales.counterpartyTaxId,
+  counterpartyLegalName: sales.counterpartyLegalName,
+  counterpartyCountryCode: sales.counterpartyCountryCode,
+  counterpartyIdentifierType: sales.counterpartyIdentifierType,
+  counterpartyIdentifierCountryCode: sales.counterpartyIdentifierCountryCode,
+  counterpartyAddress: sales.counterpartyAddress,
+};
+
+/** A sale's {@link customerColumns}, as stored. */
+export type StoredCustomer = {
+  [K in keyof typeof customerColumns]: (typeof sales.$inferSelect)[K];
+};
+
+/** The {@link customerColumns} of `saleId`, which exists. */
+export async function customerOfVersion(tx: Transaction, saleId: SaleId): Promise<StoredCustomer> {
+  const [row] = await tx.select(customerColumns).from(sales).where(eq(sales.id, saleId));
+  return row!;
+}
+
+/** Whether `a` and `b` store the same value in every one of {@link customerColumns}. */
+export function sameStoredCustomer(a: StoredCustomer, b: StoredCustomer): boolean {
+  return (Object.keys(customerColumns) as (keyof StoredCustomer)[]).every(
+    (column) => a[column] === b[column],
+  );
+}
 
 export function checkedCounterparty(
   backend: FiscalBackend,
@@ -34,14 +65,7 @@ export function requireRecipientAddress(address: string | null | undefined): voi
 
 /** A sale row's stored recipient, as the `Counterparty` it was recorded with; null when it names
  * none. Throws when the row names a tax number without the customer's name, country or address. */
-export function storedCounterparty(row: {
-  counterpartyTaxId: string | null;
-  counterpartyLegalName: string | null;
-  counterpartyCountryCode: string | null;
-  counterpartyIdentifierType: string | null;
-  counterpartyIdentifierCountryCode: string | null;
-  counterpartyAddress: string | null;
-}): Counterparty | null {
+export function storedCounterparty(row: StoredCustomer): Counterparty | null {
   if (row.counterpartyTaxId === null) return null;
   const { counterpartyLegalName: legalName, counterpartyCountryCode: countryCode } = row;
   if (legalName === null || countryCode === null || row.counterpartyAddress === null) {
