@@ -790,6 +790,7 @@ describe("the print queue's resend to another printer", () => {
 
   it("keeps exhausted jobs within the recent failures shown in the queue", async () => {
     const source = await printerAt(at80);
+    const target = await printerAt(at80fine);
     const old = await kitchenTicket(at58);
     const latest = await kitchenTicket(at58);
     await setJob(old, { ...exhausted, printerId: source, createdAt: "2020-01-01T00:00:00.000Z" });
@@ -818,6 +819,19 @@ describe("the print queue's resend to another printer", () => {
     expect(queue.moveOffers).toContainEqual(
       expect.objectContaining({ sourcePrinterId: source, jobIds: [latest] }),
     );
+
+    const move = await printApi().request("/management-api/print-jobs/move-stuck", {
+      method: "POST",
+      headers: { cookie: venue.adminDashboard, "content-type": "application/json" },
+      body: JSON.stringify({
+        sourcePrinterId: source,
+        targetPrinterId: target,
+        jobIds: [old, latest],
+      }),
+    });
+    expect(move.status).toBe(202);
+    expect(await move.json()).toEqual({ moved: 1, skipped: 1 });
+    expect(await jobRow(old)).toMatchObject({ printerId: source, status: "failed" });
   });
 
   it("can move a current job when a large offer has gone stale", async () => {

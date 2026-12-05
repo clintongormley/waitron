@@ -185,10 +185,7 @@ export async function moveStuckPrintJobs(
     .orderBy(sql`${printJobs}.rowid`);
   let moved = 0;
   for (const job of jobs) {
-    if (
-      !isStuckJob(job, source, reachable) &&
-      !(source.transport === "network_tcp" && failedConnections.has(source.id) && job.exhausted)
-    )
+    if (!isStuckJob(job, source, reachable) && !(failedConnections.has(source.id) && job.exhausted))
       continue;
     const queued = await withRecoverableWrite(
       tx,

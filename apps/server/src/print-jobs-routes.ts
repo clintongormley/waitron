@@ -150,11 +150,9 @@ export function mountPrintJobsRoutes(
             and(
               inArray(
                 printJobs.saleId,
-                sql`(select value from json_each(${JSON.stringify(
-                  jobs.flatMap((job) =>
-                    job.receiptCopy === false && job.saleId !== null ? [job.saleId] : [],
-                  ),
-                )}))`,
+                jobs.flatMap((job) =>
+                  job.receiptCopy === false && job.saleId !== null ? [job.saleId] : [],
+                ),
               ),
               eq(printJobs.receiptCopy, false),
               or(
