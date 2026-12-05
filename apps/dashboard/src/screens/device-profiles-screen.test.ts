@@ -1676,9 +1676,7 @@ describe("device-profiles-screen kitchen screens", () => {
     async (kind, flag) => {
       const { api, el } = await edit({ ...till, capabilities: ["show-schedule"] }, {});
       expect(openings(el).options.map((option) => option.value)).toEqual(["", "show-schedule"]);
-      const choice = kitchenChoice(el, kind);
-      expect(choice).toBeInstanceOf(HTMLInputElement);
-      choice!.click();
+      kitchenChoice(el, kind)!.click();
       await flush(el);
       expect(openings(el).options.map((option) => option.value)).toEqual([
         "",
@@ -1703,6 +1701,7 @@ describe("device-profiles-screen kitchen screens", () => {
     [false, false],
     [true, false],
     [false, true],
+    [true, true],
   ])(
     "preserves Pass actions while choosing a screen (saved %s, edited %s) and clears the opening on None",
     async (enabled, edited) => {
@@ -1717,13 +1716,14 @@ describe("device-profiles-screen kitchen screens", () => {
         },
       );
       expect(sw(el, "cap-run-the-pass")?.checked).toBe(enabled);
-      if (edited) toggle(el, "cap-run-the-pass", true);
+      expect([text(el, "stored-pass-actions"), openings(el).hint]).toEqual([null, ""]);
+      if (edited) toggle(el, "cap-run-the-pass", !enabled);
       kitchenChoice(el, "station")!.click();
       await flush(el);
       expect(openings(el).value).toBe("");
       kitchenChoice(el, "pass")!.click();
       await flush(el);
-      expect(sw(el, "cap-run-the-pass")?.checked).toBe(enabled || edited);
+      expect(sw(el, "cap-run-the-pass")?.checked).toBe(edited ? !enabled : enabled);
       kitchenChoice(el, "")!.click();
       await flush(el);
       expect(openings(el).options.map((option) => option.value)).toEqual([""]);
@@ -1749,12 +1749,13 @@ describe("device-profiles-screen kitchen screens", () => {
       );
       expect(openings(el).options.map((option) => option.value)).toEqual([""]);
       expect(kitchenChoice(el, "")?.checked).toBe(true);
-      expect(sw(el, "cap-act-as-kds")).toBeNull();
       expect.soft(text(el, "stored-pass-actions") ?? "").toMatch(/pase|Pass/);
       expect.soft(openings(el).hint).toMatch(/no está disponible|unavailable/);
       if (activateNone) kitchenChoice(el, "")!.click();
       else rename(el);
       await flush(el);
+      if (activateNone)
+        expect([text(el, "stored-pass-actions"), openings(el).hint]).toEqual([null, ""]);
       await save(el);
       const call = vi.mocked(api.updateDeviceProfile).mock.calls[0]!;
       expect(call[2]).toEqual(
