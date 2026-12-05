@@ -61,7 +61,6 @@ export const accountMenuStyles = css`
   }
 
   [data-test="account-menu"] .choice-group {
-    gap: var(--wt-space-2);
     padding: var(--wt-space-2) var(--wt-space-3);
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-sm);
