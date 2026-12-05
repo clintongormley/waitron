@@ -120,25 +120,32 @@ describe.each(surfaces)("Pay's invoice choice %s", (_, surface) => {
     expect(choice(el)!.hidden).toBe(true);
   });
 
-  it("says the items get a receipt of their own in place of the invoice line when paying for items", async () => {
+  it.each([
+    {
+      picks: [1],
+      notice: "This dish moves to a bill of its own with its own receipt.",
+    },
+    {
+      picks: [1, 2],
+      notice: "These dishes move to a bill of their own with its own receipt.",
+    },
+  ])("describes the separate receipt for picks $picks", async ({ picks, notice }) => {
     const el = await mount({
       ...surface,
       invoiceChoiceOffered: true,
       invoice: office,
       way: "items",
-      lines: twoDishes,
+      lines: [...twoDishes, { ...twoDishes[0]!, lineNo: 3, lineId: "line-3", name: "Dish 3" }],
       billName: "Bill 1",
     });
-    await review(el, 1);
+    await review(el, ...picks);
     expect(choice(el)).toBeNull();
     expect(
       el
         .shadowRoot!.querySelector("[data-pay-items-receipt]")
         ?.textContent?.replace(/\s+/g, " ")
         .trim(),
-    ).toBe(
-      "These dishes move to a bill of their own with its own receipt. The rest stays on Bill 1.",
-    );
+    ).toBe(`${notice} The rest stays on Bill 1.`);
   });
 
   it("keeps the receipt language under the items' own-receipt line, as the new bill prints in it", async () => {
