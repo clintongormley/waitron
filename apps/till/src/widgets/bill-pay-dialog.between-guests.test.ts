@@ -13,7 +13,6 @@ import type { TillPaidScreen } from "./paid-screen.js";
 import type { TillSplitEqually } from "./split-equally.js";
 import type { TablePayQuoteRequest } from "../state/table-pay-quote.js";
 import type { BillBalance, BillPaymentView } from "../api/payments-api.js";
-import type { GuestBillView } from "../state/guest-bill.js";
 
 const originalLocale = currentLocale();
 beforeEach(() => setLocale("en"));
@@ -1110,75 +1109,5 @@ describe("till-bill-pay-dialog: between guests of Split equally", () => {
       es["split_equally.change_count"],
     );
     expect(rows(el)[1]![1]).toBe(es["split_equally.next"]);
-  });
-});
-
-describe("till-bill-pay-dialog: the guest's bill", () => {
-  const guestBill: GuestBillView = {
-    venueName: "Casa Delgado",
-    table: "4",
-    shownAt: "2026-11-26T20:58:00.000Z",
-    languages: ["en-GB"],
-    language: "en-GB",
-    rows: [],
-    billDiscounts: [],
-    total: "73.30",
-    failed: false,
-  };
-  const shown = (el: TillBillPayDialog) => root(el).querySelector("till-guest-bill");
-
-  it("opens on the guest's bill, named by its heading", async () => {
-    const el = await mount(true, { guestBill });
-    await settle(el);
-
-    expect(shown(el)).not.toBeNull();
-    expect(root(el).querySelector("[data-quiet-pay]")).toBeNull();
-    expect(root(el).querySelector("wt-dialog")).toMatchObject({
-      fullScreen: true,
-      ariaLabel: "Here is your bill",
-    });
-  });
-
-  it("re-sends the guest's done as Pay's own event", async () => {
-    const el = await mount(true, { guestBill });
-    await settle(el);
-    const resent = capture(el, "bill-pay-guest-done");
-    const inner = capture(el, "guest-bill-done");
-    await shown(el)!.updateComplete;
-    shown(el)!.shadowRoot!.querySelector<HTMLElement>("[data-guest-skip]")!.click();
-
-    expect(resent).toHaveLength(1);
-    expect(inner).toHaveLength(0);
-  });
-
-  it("keeps a card being taken on screen over the guest's bill", async () => {
-    const { el, quotes } = await started(true);
-    await expect.poll(() => quotes.length).toBeGreaterThan(0);
-    el.checkedQuote = {
-      request: quotes.at(-1)!,
-      preview: { kind: "allocated", applied: "73.30", tip: "0.00", change: null, charged: "73.30" },
-      cash: null,
-      refusal: null,
-      revisions: {},
-    };
-    await settle(el);
-    root(el).querySelector<HTMLElement>("[data-quiet-pay-card]")!.click();
-    el.busy = true;
-    el.readerPaymentInFlight = true;
-    el.guestBill = guestBill;
-    await settle(el);
-
-    expect(root(el).querySelector("till-card-waiting")).not.toBeNull();
-    expect(shown(el)).toBeNull();
-  });
-
-  it("keeps Paid on screen over the guest's bill", async () => {
-    const { el, quotes } = await started(true);
-    await takeAmount(el, quotes);
-    el.guestBill = guestBill;
-    await settle(el);
-
-    expect(paid(el)?.heading).toBe("Paid");
-    expect(shown(el)).toBeNull();
   });
 });

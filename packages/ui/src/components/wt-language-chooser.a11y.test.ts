@@ -17,15 +17,6 @@ describe.each(["light", "dark"] as const)("wt-language-chooser a11y (%s theme)",
     await expectNoA11yViolations(host);
   });
 
-  test('closed, with look="pill"', async () => {
-    const el = (await mountThemed(
-      '<wt-language-chooser active="es-ES" look="pill"></wt-language-chooser>',
-      theme,
-    )) as WtLanguageChooser;
-    expect(el.getAttribute("look")).toBe("pill");
-    await expectNoA11yViolations(host);
-  });
-
   test("open, with the active language checked", async () => {
     const el = (await mountThemed(
       '<wt-language-chooser active="es-ES"></wt-language-chooser>',

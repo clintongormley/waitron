@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { guestBillLabelsFor } from "@waitron/country-packs";
 import type { TillApi } from "./api/client.js";
 import {
@@ -289,15 +289,26 @@ describe("the guest's bill in the till", () => {
   });
 
   it("keeps the guest's language pick inside the guest's bill", async () => {
-    const { el, api } = await mountApp(tipsVenue({ receiptLanguages: ["es-ES", "ca-ES"] }));
+    const { el, api } = await mountApp({
+      ...tipsVenue({ receiptLanguages: ["es-ES", "ca-ES"] }),
+      setOrderReceiptLanguage: vi.fn(),
+    });
     await openPay(el);
     await vi.waitFor(() => expect(guestBill(el)).not.toBeNull());
     const staff = currentLocale();
-    const chooser = guestBill(el)!.shadowRoot!.querySelector("wt-language-chooser")!;
-    emit(chooser, "wt-locale-selected", { code: "ca-ES" });
+    await guestBill(el)!.updateComplete;
+    const chip = guestBill(el)!.shadowRoot!.querySelector<HTMLElement>(
+      'wt-row-actions[data-sheet="guest-language"]',
+    )!;
+    await userEvent.click(chip.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!);
+    await vi.waitFor(() =>
+      expect(chip.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true),
+    );
+    await userEvent.click(chip.querySelector<HTMLElement>('[data-choice="ca-ES"]')!);
     await flush(el);
 
     expect(vi.mocked(api.putLocale)).not.toHaveBeenCalled();
+    expect(vi.mocked(api.setOrderReceiptLanguage)).not.toHaveBeenCalled();
     expect(currentLocale()).toBe(staff);
     expect(el.shadowRoot!.querySelector("wt-unsaved-changes")?.open ?? false).toBe(false);
     await guestBill(el)!.updateComplete;
