@@ -33,6 +33,10 @@
       ".": {
         "types": "./dist/index.d.ts",
         "import": "./dist/index.js"
+      },
+      "./spanish-nif": {
+        "types": "./dist/spanish-nif.d.ts",
+        "import": "./dist/spanish-nif.js"
       }
     }
   }

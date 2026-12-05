@@ -51,6 +51,8 @@ spaces, hyphens and letter case. An accepted number returns `{ valid: true, norm
 where `normalized` is the number in upper case without spaces or hyphens and `kind` is `personal`,
 `foreigner`, `tax-assigned-personal` or `entity`. A refused number returns
 `{ valid: false, reason }`, where `reason` is `empty`, `format` or `checksum`.
+Import it from `@waitron/contract/spanish-nif` in browser code: that entry point loads none of
+the signing code, which needs `node:crypto`.
 
 ## Emergency handover
 
