@@ -583,8 +583,10 @@ export class TillBillPayDialog extends LitElement {
     if (changed.has("busy") && this.busy) {
       if (this.#entryBaseline) this.#entry?.commit(this.#entryBaseline);
     }
-    if ((changed as Map<PropertyKey, unknown>).get("ownReceipt") === true && !this.ownReceipt)
+    const before = changed as Map<PropertyKey, unknown>;
+    if (before.get("ownReceipt") === true && !this.ownReceipt)
       this.#emit("pay-own-receipt-cleared");
+    if (before.get("amountStep") === "amount-review") this.#emit("pay-own-review-left");
     this.#syncDrafts();
     this.#syncPaidStep();
   }

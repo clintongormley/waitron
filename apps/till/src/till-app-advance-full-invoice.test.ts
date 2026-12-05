@@ -276,6 +276,66 @@ describe("till-app: a part payer's own full invoice", () => {
     expect(invoiceScreen(el)).toBeNull();
   });
 
+  it.each(["[data-full-invoice-instead]", "[data-change-invoice]"])(
+    "Back to the keypad while %s's options are still read opens no screen and keeps the payer's choice",
+    async (selector) => {
+      let answerOptions = (): void => undefined;
+      const el = await askedYes();
+      const chosen = selector === "[data-change-invoice]";
+      if (chosen) await chooseGuest(el, "[data-full-invoice-instead]");
+      vi.mocked(api.getInvoiceDeliveryOptions).mockImplementationOnce(
+        () => new Promise((resolve) => (answerOptions = () => resolve({ printers: [] } as never))),
+      );
+      const asked = vi.mocked(api.getInvoiceDeliveryOptions).mock.calls.length;
+      await pressOnLine(el, selector);
+      await vi.waitFor(() =>
+        expect(api.getInvoiceDeliveryOptions).toHaveBeenCalledTimes(asked + 1),
+      );
+      await backToAmount(el);
+      answerOptions();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      await flush(el);
+      expect(invoiceScreen(el)).toBeNull();
+
+      await reviewAmount(el);
+      await vi.waitFor(() => expect(ownLine(el)).not.toBeNull());
+      expect(invoiceScreen(el)).toBeNull();
+      await takeIt(el);
+      if (chosen) expect(sent()[0]).toMatchObject({ ownReceipt: true, invoice: guestInvoice });
+      else expect(sent()[0]).not.toHaveProperty("invoice");
+    },
+  );
+
+  it("an options answer held over Back and a new amount over the limit opens no screen offering a receipt", async () => {
+    let answerOptions: (options: { printers: [] }) => void = () => undefined;
+    let quoted = "30.00";
+    const el = await askedYes(fullInvoiceBill, {
+      getTill: vi.fn().mockResolvedValue({ ...ordering, simplifiedInvoiceLimit: "3000.00" }),
+      getPartyBills: vi.fn(async () => [
+        billOf({ ...fullInvoiceBill, total: "5000.00", outstanding: "5000.00" }),
+      ]),
+      getBillBalance: vi
+        .fn()
+        .mockResolvedValue(balanceOf({ total: "5000.00", outstanding: "5000.00" })),
+      previewBillPayment: vi.fn(async () => cash(quoted, "0.00")),
+      getInvoiceDeliveryOptions: vi.fn(() => new Promise((resolve) => (answerOptions = resolve))),
+    });
+    await pressOnLine(el, "[data-change-invoice]");
+    await vi.waitFor(() => expect(api.getInvoiceDeliveryOptions).toHaveBeenCalledOnce());
+    await backToAmount(el);
+    quoted = "3500.00";
+    await type(el, "amount", "3500");
+    await reviewAmount(el);
+    await vi.waitFor(() => {
+      expect(ownLine(el)?.shadowRoot?.querySelector("[data-change-invoice]")).toBeTruthy();
+      expect(ownLine(el)!.shadowRoot!.querySelector("[data-receipt-instead]")).toBeNull();
+    });
+    answerOptions({ printers: [] });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    await flush(el);
+    expect(invoiceScreen(el)).toBeNull();
+  });
+
   it("a payment taken leaves no choice for the next guest", async () => {
     const el = await askedYes();
     await chooseGuest(el, "[data-full-invoice-instead]");
