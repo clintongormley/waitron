@@ -781,7 +781,9 @@ export async function pressPayDish(el: TillApp, lineNo: number): Promise<void> {
 
 /** Pay's device button and sheet. */
 export const deviceSheet = (el: TillApp) =>
-  inDialog(el, "till-device-sheet") as unknown as TillDeviceSheet | null;
+  (
+    dialog(el) ?? el.shadowRoot!.querySelector("till-presented-pay-dialog")
+  )?.shadowRoot?.querySelector<TillDeviceSheet>("till-device-sheet") ?? null;
 
 /** Whether Pay's device sheet is open, as its button tells a screen reader. */
 export function deviceSheetOpen(el: TillApp): boolean {
@@ -793,7 +795,7 @@ export function deviceSheetOpen(el: TillApp): boolean {
 
 /** Opens Pay's device sheet with its button, as a waiter does, and returns it. */
 export async function openDeviceSheet(el: TillApp): Promise<TillDeviceSheet> {
-  await dialog(el)!.updateComplete;
+  await (dialog(el) ?? el.shadowRoot!.querySelector("till-presented-pay-dialog"))?.updateComplete;
   const sheet = deviceSheet(el);
   expect(sheet, "Pay draws the device button").not.toBeNull();
   await sheet!.updateComplete;

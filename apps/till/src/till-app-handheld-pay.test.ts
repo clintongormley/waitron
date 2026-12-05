@@ -31,7 +31,7 @@ import type {
   StaffNotice,
 } from "./api/device-session-api.js";
 import type { TillProduct } from "./api/menu-api.js";
-import type { TillPayEquipment } from "./widgets/pay-equipment.js";
+import type { TillDeviceSheet } from "./widgets/device-sheet.js";
 import type { PresentedPayDetail, TillPresentedPayDialog } from "./widgets/presented-pay-dialog.js";
 import type { TillTenderPay } from "./widgets/tender-pay.js";
 import type { TillSplitEqually } from "./widgets/split-equally.js";
@@ -207,14 +207,8 @@ async function closePresentedPay(el: TillApp): Promise<void> {
 
 const inPresented = (el: TillApp, selector: string) =>
   presented(el)!.shadowRoot!.querySelector<HTMLElement>(selector);
-/** The open pay sheet's devices: Pay's device sheet on a bill, the folded row on a presented bill.
- * Both draw the reader and receipt dropdowns, their notes and the printer warning. */
-const devicesOf = (el: TillApp) =>
-  (dialog(el) ?? presented(el))!.shadowRoot!.querySelector<TillPayEquipment>(
-    "till-device-sheet, till-pay-equipment",
-  )!;
-const devicesOpen = (el: TillApp): boolean =>
-  dialog(el) !== null ? deviceSheetOpen(el) : devicesOf(el).open;
+const devicesOf = (el: TillApp) => deviceSheet(el)!;
+const devicesOpen = deviceSheetOpen;
 const continueButton = (el: TillApp) => paymentStart(el)!;
 const ticketView = (el: TillApp) => el.shadowRoot!.querySelector("till-ticket-view");
 const documentChoice = (el: TillApp) =>
@@ -244,9 +238,9 @@ async function finishFromTable(el: TillApp): Promise<void> {
   await flush(el);
 }
 
-/** What the pay sheet names for each device: the folded row's summary, else its dropdowns. */
+/** The devices named by the equipment dropdowns. */
 async function rowSummary(el: TillApp): Promise<string> {
-  await dialog(el)!.updateComplete;
+  await (dialog(el) ?? presented(el))!.updateComplete;
   const devices = devicesOf(el);
   await devices.updateComplete;
   return (
@@ -1303,7 +1297,7 @@ describe("a presented bill on a handheld", () => {
   }
 
   async function takeOnReader(el: TillApp): Promise<void> {
-    inPresented(el, "[data-presented-pay-take]")!.click();
+    inPresented(el, "[data-quiet-pay-card]")!.click();
     await flush(el);
   }
 
@@ -1402,6 +1396,9 @@ describe("a presented bill on a handheld", () => {
     expect(sheet!.open).toBe(true);
     expect(sheet!.amount).toBe("120.00");
     expect(sheet!.tableName).toBe(t("floor.table_title").replace("{table}", "4"));
+    expect(text(inPresented(el, "[data-quiet-pay] [data-quiet-pay-amount]"))).toBe(money("120.00"));
+    expect(inPresented(el, "[data-pay-way]")).toBeNull();
+    expect(inPresented(el, "wt-dialog")).toHaveProperty("fullScreen", true);
     expect(sheet!.takesReaderCard).toBe(true);
     expect(sheet!.takesCash).toBe(true);
     expect(sheet!.takesManualCard).toBe(true);
@@ -1500,7 +1497,7 @@ describe("a presented bill on a handheld", () => {
               (stopOutcome === "refused" ? "bill_pay.card_declined" : "bill_pay.no_payment_taken"),
           ),
         );
-        expect(inPresented(el, "[data-presented-pay-take]")).toHaveProperty("disabled", false);
+        expect(inPresented(el, "[data-quiet-pay-card]")).toHaveProperty("disabled", false);
       }
       expect(pay).toHaveBeenCalledOnce();
     },
@@ -1721,7 +1718,7 @@ describe("a presented bill on a handheld", () => {
       getTill: practice.getTill,
       getDeviceEquipment: practice.getDeviceEquipment,
     });
-    expect(inPresented(el, "[data-presented-pay-take]")).toHaveProperty("disabled", false);
+    expect(inPresented(el, "[data-quiet-pay-card]")).toHaveProperty("disabled", false);
     await takeOnReader(el);
     expect(vi.mocked(api.pay)).toHaveBeenCalledOnce();
     expect(vi.mocked(api.pay).mock.calls[0]![0]).toEqual({
@@ -1735,9 +1732,12 @@ describe("a presented bill on a handheld", () => {
     expect(documentChoice(el)).not.toBeNull();
   });
 
-  it("a card is charged on the row's reader through the integrated payment, then the document choice shows", async () => {
+  it("Charge sends the whole presented bill to the chosen reader, then shows the document choice", async () => {
     const { el } = await openPresented();
-    await takeOnReader(el);
+    const charge = inPresented(el, "[data-quiet-pay-card]");
+    expect(text(charge)).toContain(money("120.00"));
+    await userEvent.click(charge!);
+    await flush(el);
 
     expect(vi.mocked(api.pay)).toHaveBeenCalledOnce();
     expect(vi.mocked(api.pay).mock.calls[0]![0]).toEqual({
@@ -1754,34 +1754,52 @@ describe("a presented bill on a handheld", () => {
     expect(documentChoice(el)).not.toBeNull();
   });
 
-  it("the Cash screen's tile is collected with the same body as before", async () => {
-    const { el } = await openPresented();
-    await userEvent.click(inPresented(el, 'input[name="method"][value="cash"]')!);
+  it("the presented Cash screen sends €90 once for an €80.52 bill", async () => {
+    const { el } = await openPresented({
+      getPartyBills: vi.fn().mockResolvedValue([{ ...placedBill, outstanding: "80.52" }]),
+    });
+    const cash = inPresented(el, "[data-quiet-pay-cash]");
+    expect(text(cash)).toBe(t("tender.cash"));
+    await userEvent.click(cash!);
     await presented(el)!.updateComplete;
     [
       ...presented(el)!.shadowRoot!.querySelectorAll<HTMLElement & { label: string }>(
         "[data-cash-tile]",
       ),
     ]
-      .find((tile) => tile.label === "€140")!
+      .find((tile) => tile.label === "€90")!
       .click();
     await presented(el)!.updateComplete;
     inPresented(el, "[data-cash-pay] [data-pay-continue]")!.click();
     await flush(el);
 
     expect(vi.mocked(api.collectOrder).mock.calls).toEqual([
-      ["wo-4", { method: "cash", amount: "140.00" }, undefined, editOfBill, null],
+      ["wo-4", { method: "cash", amount: "90.00" }, undefined, editOfBill, null],
     ]);
     expect(presented(el)).toBeNull();
   });
 
-  it("a till, not a phone, opens the same Cash screen at the bill's amount", async () => {
-    const { el } = await openPresented({ smallScreen: false });
-    expect((el as unknown as { handheldMode: boolean }).handheldMode).toBe(false);
-    await userEvent.click(inPresented(el, 'input[name="method"][value="cash"]')!);
-    await presented(el)!.updateComplete;
+  it("wide presented Pay and Cash fill the order column at the bill's balance", async () => {
+    const viewport = { width: innerWidth, height: innerHeight };
+    await page.viewport(1280, 900);
+    try {
+      const { el, order } = await openPresented({ smallScreen: false });
+      await expect.poll(() => order.wide).toBe(true);
+      const edge = inOrder(order, "[data-draft-pane]")!.getBoundingClientRect().left;
+      expect(edge).toBeGreaterThan(0);
+      const panel = presented(el)!.shadowRoot!.querySelector("wt-dialog")!;
+      expect(panel.fullScreen).toBe(true);
+      expect(panel.panelInset).toBeCloseTo(edge, 0);
+      await userEvent.click(inPresented(el, "[data-quiet-pay-cash]")!);
+      await presented(el)!.updateComplete;
 
-    expect(text(inPresented(el, "[data-cash-pay] [data-quiet-pay-amount]"))).toBe(money("120.00"));
+      expect(text(inPresented(el, "[data-cash-pay] [data-quiet-pay-amount]"))).toBe(
+        money("120.00"),
+      );
+      expect(panel.panelInset).toBeCloseTo(edge, 0);
+    } finally {
+      await page.viewport(viewport.width, viewport.height);
+    }
   });
 
   it("cash is collected with what was handed over, then the document choice shows", async () => {
@@ -1852,12 +1870,17 @@ describe("a presented bill on a handheld", () => {
 
   it("another card machine is collected as a card of the whole amount with its operation number", async () => {
     const { el } = await openPresented();
-    await payFromSheet(el, {
-      method: "manual",
-      externalRef: "OP-7",
-      externalProvider: "other",
-      externalMachine: "Bank counter",
+    const manual = inPresented(el, "[data-quiet-pay-manual]");
+    expect(text(manual)).toBe(t("bill_pay.method_other_terminal"));
+    await userEvent.click(manual!);
+    await presented(el)!.updateComplete;
+    emit(inPresented(el, 'wt-input[name="externalRef"]')!, "wt-change", { value: "OP-7" });
+    emit(inPresented(el, 'wt-input[name="externalMachine"]')!, "wt-change", {
+      value: "Bank counter",
     });
+    await presented(el)!.updateComplete;
+    await userEvent.click(inPresented(el, "[data-presented-pay-take]")!);
+    await flush(el);
 
     expect(vi.mocked(api.collectOrder).mock.calls[0]).toEqual([
       "wo-4",
@@ -2218,7 +2241,7 @@ describe("a presented bill on a handheld", () => {
         path: `__screenshots__/look/a796-presented-from-bill-${theme}-${width}.png`,
       });
       const box = panel.getBoundingClientRect();
-      const take = inPresented(el, "[data-presented-pay-take]")!.getBoundingClientRect();
+      const take = inPresented(el, "[data-quiet-pay-card]")!.getBoundingClientRect();
       await commands.writeFile(
         `src/${shot}.json`,
         JSON.stringify({
@@ -2589,7 +2612,7 @@ describe("an unanswered presented payment on a handheld", () => {
 
     expect(presented(el)!.confirmation).toBeUndefined();
     expect(inPresented(el, "[data-presented-pay-resend]")).toBeNull();
-    expect(inPresented(el, "[data-presented-pay-take]")).not.toBeNull();
+    expect(inPresented(el, "[data-quiet-pay-card]")).not.toBeNull();
     expect(send).toHaveBeenCalledTimes(2);
   });
 
@@ -2834,7 +2857,7 @@ describe("till-app: a pick from the sheet", () => {
   }
 
   async function pickReader(el: TillApp, label: string): Promise<void> {
-    await openRow(el);
+    await openDeviceSheet(el);
     const combobox = row(el)!.shadowRoot!.querySelector<WtCombobox>(
       'wt-combobox[name="cardReaderId"]',
     )!;
@@ -2868,7 +2891,7 @@ describe("till-app: a pick from the sheet", () => {
 
   it("Card reader carries no required mark while a card is the way of paying", async () => {
     const el = await phoneSheet({});
-    await openRow(el);
+    await openDeviceSheet(el);
     const combobox = row(el)!.shadowRoot!.querySelector<WtCombobox>(
       'wt-combobox[name="cardReaderId"]',
     )!;
@@ -3150,7 +3173,7 @@ describe("till-app: a pick from the sheet that fails", () => {
   }
 
   async function pick(el: TillApp, name: string, label: string): Promise<void> {
-    await openRow(el);
+    await openDeviceSheet(el);
     const combobox = await field(el, name);
     await userEvent.click(combobox.shadowRoot!.querySelector<HTMLElement>(".trigger")!);
     await combobox.updateComplete;
@@ -3394,11 +3417,10 @@ describe("till-app: a pick from the presented bill's sheet", () => {
     };
   }
 
-  const row = (el: TillApp) =>
-    presented(el)!.shadowRoot!.querySelector<TillPayEquipment>("till-pay-equipment")!;
+  const row = devicesOf;
   const take = (el: TillApp) =>
     presented(el)!.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(
-      "[data-presented-pay-take]",
+      "[data-quiet-pay-card]",
     )!;
 
   async function note(el: TillApp): Promise<Element | null> {
@@ -3407,16 +3429,8 @@ describe("till-app: a pick from the presented bill's sheet", () => {
     return row(el).shadowRoot!.querySelector('[data-pay-note="card_terminal"]');
   }
 
-  async function openRow(el: TillApp): Promise<void> {
-    await presented(el)!.updateComplete;
-    await row(el).updateComplete;
-    const change = row(el).shadowRoot!.querySelector<HTMLElement>("[data-pay-equipment-change]");
-    if (change !== null) await userEvent.click(change);
-    await flush(el);
-  }
-
   async function pickReader(el: TillApp, label: string): Promise<void> {
-    await openRow(el);
+    await openDeviceSheet(el);
     const combobox = row(el).shadowRoot!.querySelector<WtCombobox>(
       'wt-combobox[name="cardReaderId"]',
     )!;
@@ -3468,12 +3482,12 @@ describe("till-app: a pick from the presented bill's sheet", () => {
     expect(
       row(el).shadowRoot!.querySelector<WtCombobox>('wt-combobox[name="cardReaderId"]')!.value,
     ).toBe(READER_ID);
-    expect(text(take(el))).toContain("Lector 3");
+    expect(await rowSummary(el)).toContain("Lector 3");
 
     await closePresentedPay(el);
     await pressPaySheet(el, order);
     expect(await note(el)).toBeNull();
-    expect(text(take(el))).toContain("Lector 3");
+    expect(await rowSummary(el)).toContain("Lector 3");
   });
 
   it("a refused pick says why under its field, and the reopened sheet does not", async () => {
@@ -3492,7 +3506,7 @@ describe("till-app: a pick from the presented bill's sheet", () => {
 
     await closePresentedPay(el);
     await pressPaySheet(el, order);
-    await openRow(el);
+    await openDeviceSheet(el);
     expect(field().error).toBe("");
   });
 
@@ -3630,13 +3644,7 @@ describe("till-app: a sticker scanned from the sheet", () => {
       }),
     );
     await pressPaySheet(el, await openPhoneTable(el));
-    const sheet = el.shadowRoot!.querySelector<TillPresentedPayDialog>(
-      "till-presented-pay-dialog",
-    )!;
-    await sheet.updateComplete;
-    const row = sheet.shadowRoot!.querySelector<TillPayEquipment>("till-pay-equipment")!;
-    await row.updateComplete;
-    row.shadowRoot!.querySelector<HTMLElement>("[data-pay-qr]")!.click();
+    const sheet = await openDeviceSheet(el);
 
     await vi.waitFor(() => expect(setDeviceEquipment).toHaveBeenCalledOnce(), { timeout: 10_000 });
     expect(setDeviceEquipment.mock.calls[0]![0]).toEqual({
@@ -3645,10 +3653,8 @@ describe("till-app: a sticker scanned from the sheet", () => {
       via: "scan",
     });
     await flush(el);
-    expect(sheet.shadowRoot!.querySelector("till-equipment-scanner")).toBeNull();
-    expect(text(sheet.shadowRoot!.querySelector("[data-presented-pay-take]"))).toContain(
-      "Lector 3",
-    );
+    expect(sheet.shadowRoot!.querySelector("till-equipment-scanner")).not.toBeNull();
+    expect(await rowSummary(el)).toContain("Lector 3");
   });
 
   it("a printer's sticker refused changes nothing on the device sheet", async () => {
@@ -6346,7 +6352,7 @@ describe("the document choice on a handheld", () => {
     await sheet.updateComplete;
     const billsBeforePayment = vi.mocked(api.getPartyBills).mock.calls.length;
     if (detail === undefined)
-      sheet.shadowRoot!.querySelector<HTMLElement>("[data-presented-pay-take]")!.click();
+      sheet.shadowRoot!.querySelector<HTMLElement>("[data-quiet-pay-card]")!.click();
     else emit(sheet, "presented-pay", detail);
     await flush(el);
     return { el, billsBeforePayment };
@@ -7845,7 +7851,7 @@ describe("till-app: a reader refused at Take payment, and a printer that has gon
 
   const sheet = (el: TillApp) => dialog(el) ?? presented(el);
   const row = devicesOf;
-  async function settled(el: TillApp): Promise<TillPayEquipment> {
+  async function settled(el: TillApp): Promise<TillDeviceSheet> {
     await flush(el);
     await sheet(el)!.updateComplete;
     await row(el)?.updateComplete;
@@ -7924,34 +7930,46 @@ describe("till-app: a reader refused at Take payment, and a printer that has gon
       expect(shownText(dialog(el)!.shadowRoot!)).not.toContain(codeMessage("reader.not_held"));
     });
 
-    it("on the presented path through api.pay, says so under the reader field, reads the equipment once, and opens the row with the reader empty", async () => {
-      const getDeviceEquipment = vi.fn().mockResolvedValue(holding());
-      const pay = vi.fn().mockRejectedValue(notHeld());
-      const { el } = await mountApp(
-        onPhone({
-          getDeviceEquipment,
-          pay,
-          getPartyBills: vi.fn().mockResolvedValue([billOf({ status: "placed" })]),
-        }),
-      );
-      const order = await openPhoneTable(el);
-      await pressPaySheet(el, order);
-      await presented(el)!.updateComplete;
-      getDeviceEquipment.mockResolvedValue(takenByMarc);
-      const readsBefore = getDeviceEquipment.mock.calls.length;
+    it.each([
+      ["phone", true],
+      ["wide till", false],
+    ] as const)(
+      "on the presented path on a %s, opens the device sheet with the reader refusal",
+      async (_width, smallScreen) => {
+        const viewport = { width: innerWidth, height: innerHeight };
+        onTestFinished(() => page.viewport(viewport.width, viewport.height));
+        await page.viewport(smallScreen ? 390 : 1280, 900);
+        const getDeviceEquipment = vi.fn().mockResolvedValue(holding());
+        const pay = vi.fn().mockRejectedValue(notHeld());
+        const { el } = await mountApp(
+          onPhone({
+            smallScreen,
+            getDeviceEquipment,
+            pay,
+            getPartyBills: vi.fn().mockResolvedValue([billOf({ status: "placed" })]),
+          }),
+        );
+        const order = await openPhoneTable(el);
+        if (!smallScreen) await expect.poll(() => order.wide).toBe(true);
+        await pressPaySheet(el, order);
+        await presented(el)!.updateComplete;
+        getDeviceEquipment.mockResolvedValue(takenByMarc);
+        const readsBefore = getDeviceEquipment.mock.calls.length;
 
-      presented(el)!.shadowRoot!.querySelector<HTMLElement>("[data-presented-pay-take]")!.click();
-      await settled(el);
+        presented(el)!.shadowRoot!.querySelector<HTMLElement>("[data-quiet-pay-card]")!.click();
+        await settled(el);
 
-      expect(pay).toHaveBeenCalledOnce();
-      expect(getDeviceEquipment).toHaveBeenCalledTimes(readsBefore + 1);
-      expect(getDeviceEquipment.mock.calls.at(-1)).toEqual([{ signal: expect.any(AbortSignal) }]);
-      expect(devicesOpen(el)).toBe(true);
-      expect(field(el, "cardReaderId").value).toBe("");
-      expect(field(el, "cardReaderId").error).toBe(t("bill_pay.reader_not_held"));
-      expect(bottom(el)).toBe("");
-      expect(shownText(presented(el)!.shadowRoot!)).not.toContain(codeMessage("reader.not_held"));
-    });
+        expect(pay).toHaveBeenCalledOnce();
+        expect(getDeviceEquipment).toHaveBeenCalledTimes(readsBefore + 1);
+        expect(getDeviceEquipment.mock.calls.at(-1)).toEqual([{ signal: expect.any(AbortSignal) }]);
+        expect(inPresented(el, "till-device-sheet")).not.toBeNull();
+        expect(devicesOpen(el)).toBe(true);
+        expect(field(el, "cardReaderId").value).toBe("");
+        expect(field(el, "cardReaderId").error).toBe(t("bill_pay.reader_not_held"));
+        expect(bottom(el)).toBe("");
+        expect(shownText(presented(el)!.shadowRoot!)).not.toContain(codeMessage("reader.not_held"));
+      },
+    );
 
     const rereads = [
       ["fails with no answer", () => Promise.reject(new TypeError("Failed to fetch"))],
@@ -7964,7 +7982,7 @@ describe("till-app: a reader refused at Take payment, and a printer that has gon
         const { el, getDeviceEquipment } = await billReadyToCharge({
           takeBillPayment: vi.fn().mockRejectedValue(notHeld()),
         });
-        expect(row(el)?.open ?? false).toBe(false);
+        expect(devicesOpen(el)).toBe(false);
         getDeviceEquipment.mockImplementation(reread);
 
         await takeBillPaymentFromDialog(el);
@@ -7992,7 +8010,7 @@ describe("till-app: a reader refused at Take payment, and a printer that has gon
         expect(devicesOpen(el)).toBe(false);
         getDeviceEquipment.mockImplementation(reread);
 
-        presented(el)!.shadowRoot!.querySelector<HTMLElement>("[data-presented-pay-take]")!.click();
+        presented(el)!.shadowRoot!.querySelector<HTMLElement>("[data-quiet-pay-card]")!.click();
         await settled(el);
 
         expect(devicesOpen(el)).toBe(true);
@@ -8135,8 +8153,8 @@ describe("till-app: a reader refused at Take payment, and a printer that has gon
   const notCharged = () => t("bill_pay.reader_not_held").split(". ").at(-1)!;
 
   /** The presented sheet's Take, pressed and settled. */
-  async function pressTake(el: TillApp): Promise<TillPayEquipment> {
-    presented(el)!.shadowRoot!.querySelector<HTMLElement>("[data-presented-pay-take]")!.click();
+  async function pressTake(el: TillApp): Promise<TillDeviceSheet> {
+    presented(el)!.shadowRoot!.querySelector<HTMLElement>("[data-quiet-pay-card]")!.click();
     return settled(el);
   }
 
@@ -8146,7 +8164,7 @@ describe("till-app: a reader refused at Take payment, and a printer that has gon
   async function expectUnknownRefusal(
     el: TillApp,
     getDeviceEquipment: Mock,
-    act: () => Promise<TillPayEquipment>,
+    act: () => Promise<TillDeviceSheet>,
     reread: DeviceEquipment = takenByMarc,
   ): Promise<void> {
     getDeviceEquipment.mockResolvedValue(reread);
@@ -8194,10 +8212,8 @@ describe("till-app: a reader refused at Take payment, and a printer that has gon
       // The re-reads still show the phone holding the reader, so the waiter can press again.
       await expectUnknownRefusal(el, getDeviceEquipment, () => pressTake(el), holding());
       // The waiter closes the row; the next refusal opens it again and reads the equipment again.
-      row(el).dispatchEvent(
-        new CustomEvent("pay-equipment-toggle", { detail: { open: false }, bubbles: true }),
-      );
-      expect((await settled(el)).open).toBe(false);
+      row(el).hide();
+      await expect.poll(() => devicesOpen(el)).toBe(false);
       await expectUnknownRefusal(el, getDeviceEquipment, () => pressTake(el), holding());
       expect(pay).toHaveBeenCalledTimes(3);
     },
@@ -8279,7 +8295,7 @@ describe("till-app: a reader refused at Take payment, and a printer that has gon
     const order = await openPhoneTable(el);
     await pressPaySheet(el, order);
     await settled(el);
-    presented(el)!.shadowRoot!.querySelector<HTMLElement>("[data-presented-pay-take]")!.click();
+    presented(el)!.shadowRoot!.querySelector<HTMLElement>("[data-quiet-pay-card]")!.click();
     await flush(el);
     expect(answers).toHaveLength(1);
     const app = el as unknown as { activeTabId?: string };
@@ -8679,10 +8695,14 @@ describe("till-app: a reader refused at Take payment, and a printer that has gon
       await pressPaySheet(el, order);
       await settled(el);
 
-      expect(devicesOpen(el)).toBe(true);
+      expect(devicesOpen(el)).toBe(false);
+      expect(deviceSheet(el)!.badge).toBe(true);
+      const equipment = await openDeviceSheet(el);
       expect(printerWarning(el)).toBe(switchedOffLine());
+      equipment.hide();
+      await expect.poll(() => devicesOpen(el)).toBe(false);
       const take = presented(el)!.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(
-        "[data-presented-pay-take]",
+        "[data-quiet-pay-card]",
       )!;
       expect(take.disabled).toBe(false);
       take.click();

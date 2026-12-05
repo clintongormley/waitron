@@ -155,6 +155,18 @@ export function readyPayReader(
   return reader.kind === "ready" ? reader : null;
 }
 
+export function payNeedsReader({
+  takesReaderCard,
+  equipment,
+  fixedReader,
+}: {
+  takesReaderCard: boolean;
+  equipment: DeviceEquipment | null;
+  fixedReader: FixedReader | null;
+}): boolean {
+  return takesReaderCard && equipment !== null && readyPayReader(equipment, fixedReader) === null;
+}
+
 /** Whether a payment waits for its equipment: a change is out, or a card on the reader has no ready
  * reader. */
 export function heldForEquipment(

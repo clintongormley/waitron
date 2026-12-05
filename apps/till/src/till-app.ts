@@ -8350,12 +8350,11 @@ export class TillApp extends LitElement {
       .tableName=${this.#activeTableTitle()}
       .billName=${billLabel(bill)}
       .takesCash=${this.#takesCash()}
-      .takesManualCard=${this.capabilities.includes("hand-keyed-card-payment")}
-      .takesReaderCard=${this.capabilities.includes("integrated-card-payment")}
+      .capabilities=${this.capabilities}
       .equipment=${this.deviceEquipment}
-      .canScan=${canFilm()}
       .notice=${this.nfcNotice}
-      .askNfc=${this.nfcPermission === "prompt"}
+      .nfcPermission=${this.nfcPermission}
+      .nfcUnavailable=${this.#equipmentFlow.nfcUnavailable}
       .fixedReader=${this.#fixedPayReader()}
       .autoPicking=${this.payAutoPicking}
       .readerReason=${reason?.line ?? null}
@@ -15236,7 +15235,6 @@ export class TillApp extends LitElement {
       if (this.#copiedBills.refused(error, billId)) return this.#closePresented(id);
       paidMeanwhile = isPaymentsReceived(error);
       readerLost =
-        this.handheldMode &&
         this.#presentedNow(id) !== null &&
         (error as { code?: unknown } | null)?.code === "reader.not_held";
       if (!readerLost)
@@ -15255,6 +15253,7 @@ export class TillApp extends LitElement {
       this.submitting = false;
       this.sendingTender = null;
     }
+    if (readerLost) await this.updateComplete;
     if (readerLost) await this.#onReaderNotHeld("till-presented-pay-dialog", billId);
     if (paidMeanwhile && this.activeTabId === billId) await this.#loadPartyBills();
   }

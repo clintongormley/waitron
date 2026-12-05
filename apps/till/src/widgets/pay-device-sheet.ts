@@ -37,7 +37,7 @@ function emit<T>(host: HTMLElement, type: string, detail: T): void {
 export function payDeviceSheet(
   host: PayDeviceSheetHost,
   disabled: boolean,
-  toggled: (open: boolean) => void,
+  toggled?: (open: boolean) => void,
 ): TemplateResult {
   const badge =
     host.capabilities.includes("print-receipt") &&
@@ -59,7 +59,7 @@ export function payDeviceSheet(
     .fixedReader=${host.fixedReader}
     .invoicePrinter=${host.invoicePrinter}
     @device-sheet-toggle=${(event: CustomEvent<{ open: boolean }>) => {
-      toggled(event.detail.open);
+      toggled?.(event.detail.open);
       if (!event.detail.open) emit(host, "pay-device-sheet-close", {});
       else if (host.invoicePrinter !== null) emit(host, "pay-device-sheet-open", {});
     }}
