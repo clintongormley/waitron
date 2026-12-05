@@ -264,7 +264,7 @@ describe("Pay for items prices chosen items as their own bill groups them", () =
       ],
     },
   ])(
-    "uses $choice when moving $moved with Hake at $hakeCents cents à la carte",
+    "uses $choice when moving $moved with Hake at $hakeCents cents on its own",
     async ({ moved, hakeCents, quoteTotal, left }) => {
       const bill = await seatedBill("Soup", "Hake");
       const hake = await specLineId(spec, bill.tabId, "Hake");
