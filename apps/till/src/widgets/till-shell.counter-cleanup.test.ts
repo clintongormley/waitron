@@ -236,18 +236,38 @@ it("A738 Language choices remain reachable inside More and emit one selection", 
   const more = el.shadowRoot!.querySelector<WtRowActions>('[data-test="more-menu"]')!;
   await more.updateComplete;
   await userEvent.click(more.shadowRoot!.querySelector("button")!);
-  const chooser =
-    more.querySelector<HTMLElementTagNameMap["wt-language-chooser"]>("wt-language-chooser")!;
-  await vi.waitFor(() =>
-    expect(chooser.shadowRoot!.querySelector('[role="group"]')).not.toBeNull(),
-  );
-  const spanish = chooser.shadowRoot!.querySelector<HTMLButtonElement>('[data-test="lang-es-ES"]')!;
+  const language = page.getByRole("radiogroup", { name: "Language", exact: true });
+  await vi.waitFor(() => expect(language.getByRole("radio").elements()).toHaveLength(2));
+  const spanish = language.getByRole("radio", { name: "Spanish", exact: true }).element();
   expect(spanish.checkVisibility()).toBe(true);
   const picked: unknown[] = [];
   el.addEventListener("wt-locale-selected", (event) => picked.push((event as CustomEvent).detail));
   await userEvent.click(spanish);
   expect(picked).toEqual([{ code: "es-ES" }]);
-  expect(more.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(false);
+  const trigger = more.shadowRoot!.querySelector("button")!;
+  await vi.waitFor(() =>
+    expect(more.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(false),
+  );
+  expect(trigger.matches(":focus")).toBe(true);
+});
+
+it("a Theme pick in More emits one selection and closes More onto its trigger", async () => {
+  const { el } = await mountWidget<TillShell>("till-shell", { formFactor: "phone-portrait" });
+  const more = el.shadowRoot!.querySelector<WtRowActions>('[data-test="more-menu"]')!;
+  await more.updateComplete;
+  const trigger = more.shadowRoot!.querySelector("button")!;
+  await userEvent.click(trigger);
+  const picked = vi.fn();
+  el.addEventListener("wt-theme-selected", picked);
+  const theme = page.getByRole("radiogroup", { name: "Theme", exact: true });
+  await userEvent.click(theme.getByRole("radio", { name: "Dark", exact: true }));
+  expect(picked).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ detail: { choice: "dark" } }),
+  );
+  await vi.waitFor(() =>
+    expect(more.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(false),
+  );
+  expect(trigger.matches(":focus")).toBe(true);
 });
 
 it("opens Transfers from More with the keyboard", async () => {

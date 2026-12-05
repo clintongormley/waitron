@@ -180,7 +180,7 @@ describe.each(["light", "dark"] as const)("till-shell a11y (%s theme)", (theme) 
     );
     const chooser = menu.querySelector(":scope > .settings-group > wt-language-chooser")!;
     await vi.waitFor(() => {
-      expect(chooser.shadowRoot!.querySelector('[role="group"]')).not.toBeNull();
+      expect(chooser.shadowRoot!.querySelector("wt-segmented-control")).not.toBeNull();
     });
     await expectNoA11yViolations(host);
   });

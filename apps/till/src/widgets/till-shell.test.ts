@@ -24,6 +24,14 @@ const mountWidget = <T extends TillShell>(
   theme?: "light" | "dark",
 ) => mountBaseWidget<T>(tag, { formFactor: "phone-portrait", ...props }, theme);
 
+const themeRadios = (menu: ParentNode) => [
+  ...menu
+    .querySelector("wt-segmented-control[data-test=theme-choices]")!
+    .shadowRoot!.querySelectorAll<HTMLButtonElement>('[role="radio"]'),
+];
+const themeRadio = (menu: ParentNode, choice: string) =>
+  themeRadios(menu).find((radio) => radio.value === choice)!;
+
 // Many cases here list More's or the name menu's contents, which hold the vibrate switch only on a
 // touch screen; headless Chromium has none.
 let forgetTouchScreen = (): void => {};
@@ -323,8 +331,10 @@ describe("till-shell", () => {
           expect(menu.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true),
         );
         const choice = await vi.waitFor(() => {
-          const found = chooser.shadowRoot!.querySelector<HTMLElement>('[data-test="lang-es-ES"]');
-          expect(found).not.toBeNull();
+          const found = chooser
+            .shadowRoot!.querySelector("wt-segmented-control")
+            ?.shadowRoot?.querySelector<HTMLElement>('[role="radio"][value="es-ES"]');
+          expect(found).toBeTruthy();
           return found!;
         });
         expect(choice.textContent!.trim()).toBe("Español");
@@ -408,22 +418,19 @@ describe("till-shell", () => {
         expect(el.shadowRoot!.querySelector("wt-row-actions.operator-menu")).toBeNull();
         const menu = menuOf(el)! as HTMLElement;
         expect(
-          menu.querySelector(".settings-group > [data-test=theme-choices]")!.previousElementSibling!
+          menu.querySelector(".settings-group > [data-test=theme-row]")!.previousElementSibling!
             .localName,
         ).toBe("wt-language-chooser");
         await (menu as LitElement).updateComplete;
         await userEvent.click(menu.shadowRoot!.querySelector("button")!);
-        const group = menu.querySelector<HTMLElement>('[data-test=theme-choices][role="group"]')!;
-        await expect.element(group).toHaveAccessibleName("Theme");
-        const buttons = [...group.querySelectorAll<HTMLButtonElement>("button")];
-        expect(buttons.map((b) => b.getAttribute("data-test"))).toEqual([
-          "theme-choice-light",
-          "theme-choice-dark",
-          "theme-choice-device",
-        ]);
+        await expect
+          .element(page.elementLocator(menu).getByRole("radiogroup", { name: "Theme" }))
+          .toBeVisible();
+        const buttons = themeRadios(menu);
+        expect(buttons.map((b) => b.value)).toEqual(["light", "dark", "device"]);
         for (const [i, name] of ["Light", "Dark", "Follow device"].entries())
           await expect.element(buttons[i]!).toHaveAccessibleName(name);
-        expect(buttons.map((b) => b.getAttribute("aria-pressed"))).toEqual([
+        expect(buttons.map((b) => b.getAttribute("aria-checked"))).toEqual([
           "false",
           "false",
           "true",
@@ -446,9 +453,10 @@ describe("till-shell", () => {
         const menu = menuOf(el) as WtRowActions;
         await menu.updateComplete;
         await userEvent.click(menu.shadowRoot!.querySelector("button")!);
-        const group = menu.querySelector<HTMLElement>('[data-test=theme-choices][role="group"]')!;
-        await expect.element(group).toHaveAccessibleName("Tema");
-        const buttons = [...group.querySelectorAll("button")];
+        await expect
+          .element(page.elementLocator(menu).getByRole("radiogroup", { name: "Tema" }))
+          .toBeVisible();
+        const buttons = themeRadios(menu);
         for (const [i, name] of ["Claro", "Oscuro", "Según el dispositivo"].entries())
           await expect.element(buttons[i]!).toHaveAccessibleName(name);
       } finally {
@@ -467,15 +475,13 @@ describe("till-shell", () => {
       try {
         chooseTheme("dark");
         await el.updateComplete;
-        expect(
-          ["light", "dark", "device"].map((choice) =>
-            el
-              .shadowRoot!.querySelector(
-                `[data-test=more-menu] [data-test=theme-choice-${choice}]`,
-              )!
-              .getAttribute("aria-pressed"),
-          ),
-        ).toEqual(["false", "true", "false"]);
+        const menu = el.shadowRoot!.querySelector("[data-test=more-menu]")!;
+        await menu.querySelector<LitElement>("wt-segmented-control")!.updateComplete;
+        expect(themeRadios(menu).map((radio) => radio.getAttribute("aria-checked"))).toEqual([
+          "false",
+          "true",
+          "false",
+        ]);
       } finally {
         chooseTheme("device");
         localStorage.removeItem(THEME_STORAGE_KEY);
@@ -499,9 +505,10 @@ describe("till-shell", () => {
       try {
         await userEvent.click(menu.shadowRoot!.querySelector("button")!);
         expect(popup.matches(":popover-open")).toBe(true);
-        await userEvent.click(menu.querySelector<HTMLElement>("[data-test=theme-choice-dark]")!);
+        await userEvent.click(themeRadio(menu, "dark"));
         expect(picks).toEqual([{ choice: "dark" }]);
         expect(popup.matches(":popover-open")).toBe(false);
+        expect(menu.shadowRoot!.querySelector("button")!.matches(":focus")).toBe(true);
         expect(currentThemeChoice()).toBe("device");
         expect(localStorage.getItem(THEME_STORAGE_KEY)).toBeNull();
       } finally {
@@ -538,8 +545,8 @@ describe("till-shell", () => {
         const hours = menu.querySelector<LitElement>("[data-my-hours]")!;
         await hours.updateComplete;
         const bg = (e: Element) => getComputedStyle(e).backgroundColor;
-        const pressed = bg(menu.querySelector("[data-test=theme-choice-device]")!);
-        const unpressed = bg(menu.querySelector("[data-test=theme-choice-light]")!);
+        const pressed = bg(themeRadio(menu, "device"));
+        const unpressed = bg(themeRadio(menu, "light"));
         const bordered = bg(hours.shadowRoot!.querySelector("button")!);
         expect(pressed, "pressed against unpressed").not.toBe(unpressed);
         expect(pressed, "pressed against a bordered menu button").not.toBe(bordered);
@@ -900,11 +907,11 @@ describe("a handheld's More", () => {
     [...parent.children].flatMap((child): string[] => {
       if (child.hasAttribute("slot")) return [];
       const item = child.localName === "wt-menu-row" ? child.firstElementChild! : child;
+      if (item.getAttribute("data-test") === "theme-choices") return ["theme"];
       if (item.localName === "hr") return ["—"];
       if (item.classList.contains("operator")) return ["name"];
       if (item.getAttribute("data-test") === "department-transfers") return ["transfers count"];
       if (item.localName === "wt-language-chooser") return ["language"];
-      if (item.getAttribute("data-test") === "theme-choices") return ["theme"];
       if (item.getAttribute("data-test") === "press-buzz-switch") return ["vibrate"];
       if (item.getAttribute("role") === "group") {
         const heading = item.querySelector(`#${item.getAttribute("aria-labelledby")}`)!;
@@ -1493,9 +1500,7 @@ describe("till-shell at phone width", () => {
         const { el } = await mountWidget<TillShell>("till-shell", clockedIn);
         await frame();
         await openMore(el);
-        const tops = [
-          ...menuOf(el)!.querySelectorAll<HTMLElement>("[data-test=theme-choices] button"),
-        ].map((b) => b.getBoundingClientRect().top);
+        const tops = themeRadios(menuOf(el)!).map((b) => b.getBoundingClientRect().top);
         expect(tops).toHaveLength(3);
         expect(new Set(tops).size, "the three choices share a top edge").toBe(1);
       },
@@ -1641,8 +1646,8 @@ describe("till-shell at phone width", () => {
       for (const [, type] of phoneMenuActions) el.addEventListener(type, () => fired.push(type));
       const tabsEls = el.shadowRoot!.querySelectorAll<HTMLElement>(".tab");
       // Tab stops into More for each action: they rise in More's order, and before Log out come
-      // the two languages, the three Theme choices, the Vibrate on button press switch, Report a
-      // problem and About Waitron.
+      // the languages and the Theme choices (one stop each), the Vibrate on button press switch,
+      // Report a problem and About Waitron.
       const steps: number[] = [];
       for (const [selector] of phoneMenuActions) {
         tabsEls[tabsEls.length - 1]!.focus();
@@ -1666,7 +1671,7 @@ describe("till-shell at phone width", () => {
       }
       expect(fired).toEqual(phoneMenuActions.map(([, type]) => type));
       expect(steps.slice(0, -1)).toEqual(steps.slice(0, -1).map((_, index) => index + 1));
-      expect(steps.at(-1)).toBe(steps.at(-2)! + 2 + 3 + 1 + 2 + 1);
+      expect(steps.at(-1)).toBe(steps.at(-2)! + 1 + 1 + 1 + 2 + 1);
     });
   });
 

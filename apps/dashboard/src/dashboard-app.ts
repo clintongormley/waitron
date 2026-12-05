@@ -22,7 +22,6 @@ import {
   ThemeChoiceController,
   applyThemePick,
   THEME_SELECTED_EVENT,
-  themeChoicesStyles,
   themeLabelsPerLocale,
   trackIconTooltip,
   UrlStateController,
@@ -459,7 +458,6 @@ export class DashboardApp extends LitElement {
   static override styles = [
     baseStyles,
     iconButtonStyles,
-    themeChoicesStyles,
     accountMenuStyles,
     sidebarHeadingStyles,
     css`

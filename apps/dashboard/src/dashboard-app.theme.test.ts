@@ -1,7 +1,8 @@
-import { commands, page } from "vitest/browser";
+import { commands, page, userEvent } from "vitest/browser";
 import {
   chooseTheme,
   startThemeChoice,
+  subscribeThemeChoice,
   THEME_STORAGE_KEY,
   type WtRowActions,
   type WtThemeChooser,
@@ -209,9 +210,14 @@ const accountInitials = (el: DashboardApp) =>
   getComputedStyle(q(el, "[slot=trigger]")!, "::before").content;
 const menuPopup = (el: DashboardApp) =>
   accountMenu(el).shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+const themeBar = (el: DashboardApp) => q(el, "wt-segmented-control[data-test=theme-choices]")!;
 const choiceButtons = (el: DashboardApp) => [
-  ...el.shadowRoot!.querySelectorAll<HTMLButtonElement>("[data-test=theme-choices] button"),
+  ...themeBar(el).shadowRoot!.querySelectorAll<HTMLButtonElement>('[role="radio"]'),
 ];
+const themeChoice = (el: DashboardApp, choice: string) =>
+  choiceButtons(el).find((b) => b.value === choice)!;
+const menuTrigger = (el: DashboardApp) =>
+  accountMenu(el).shadowRoot!.querySelector<HTMLButtonElement>("button")!;
 const bg = (host: HTMLElement) => getComputedStyle(host).getPropertyValue("--wt-color-bg").trim();
 const DARK_BG = "#101216";
 
@@ -244,7 +250,7 @@ it("signed in, the banner has no theme chooser and the account menu holds the Th
     null,
     "profile-row",
     null,
-    "theme-choices",
+    "theme-row",
     "language-row",
     null,
     "about",
@@ -253,13 +259,15 @@ it("signed in, the banner has no theme chooser and the account menu holds the Th
   await openAccountMenu(el);
   expect(q(el, "[data-test=account-name]")?.textContent).toBe("Maya Ellen Patel");
   expect(q(el, "[data-test=account-email]")?.textContent?.trim()).toBe("maya@example.com");
-  const group = q(el, '[data-test=theme-choices][role="group"]')!;
-  await expect.element(group).toHaveAccessibleName("Theme");
+  const group = page.elementLocator(accountMenu(el)).getByRole("radiogroup", { name: "Theme" });
+  await expect.element(group).toBeVisible();
   const buttons = choiceButtons(el);
   for (const [i, name] of ["Light", "Dark", "Follow device"].entries())
     await expect.element(buttons[i]!).toHaveAccessibleName(name);
   expect(buttons).toHaveLength(3);
-  expect(buttons.map((b) => b.getAttribute("aria-pressed"))).toEqual(["false", "false", "true"]);
+  expect(buttons.map((b) => b.getAttribute("aria-checked"))).toEqual(["false", "false", "true"]);
+  expect(buttons.map((b) => b.textContent!.trim())).toEqual(["Light", "Dark", "Device"]);
+  expect(themeBar(el).shadowRoot!.querySelector("wt-icon")).toBeNull();
 });
 
 it("shows one initial and no email row for a one-word name without an email", async () => {
@@ -298,22 +306,53 @@ it("signed out, a pick in the banner turns the dashboard dark and is kept", asyn
   expect(bannerChooser(el)!.active).toBe("device");
 });
 
-it("signed in, a pick in the account menu turns the dashboard dark, closes the menu, and is marked next time", async () => {
+it("signed in, a pick in the account menu turns the dashboard dark, closes the menu onto its trigger, and is marked next time", async () => {
   await commands.emulateColorScheme("light");
   const { el, host } = await mountApp(signedInApi("en-GB"));
   startThemeChoice(host);
   await openAccountMenu(el);
-  q(el, "[data-test=theme-choice-dark]")!.click();
-  await vi.waitFor(() => expect(bg(host)).toBe(DARK_BG));
-  expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe("dark");
-  expect(menuPopup(el).matches(":popover-open")).toBe(false);
+  const changes = vi.fn();
+  const stop = subscribeThemeChoice(changes);
+  try {
+    await userEvent.click(themeChoice(el, "dark"));
+    await vi.waitFor(() => expect(bg(host)).toBe(DARK_BG));
+    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe("dark");
+    await vi.waitFor(() => expect(menuPopup(el).matches(":popover-open")).toBe(false));
+    expect(menuTrigger(el).matches(":focus")).toBe(true);
+    expect(changes).toHaveBeenCalledOnce();
+  } finally {
+    stop();
+  }
   await el.updateComplete;
   await openAccountMenu(el);
-  expect(
-    ["light", "dark", "device"].map((choice) =>
-      q(el, `[data-test=theme-choice-${choice}]`)!.getAttribute("aria-pressed"),
-    ),
-  ).toEqual(["false", "true", "false"]);
+  expect(choiceButtons(el).map((b) => b.getAttribute("aria-checked"))).toEqual([
+    "false",
+    "true",
+    "false",
+  ]);
+});
+
+it("signed in, the arrow keys move along the Theme choices with the menu open and Enter commits one pick", async () => {
+  await commands.emulateColorScheme("light");
+  const { el, host } = await mountApp(signedInApi("en-GB"));
+  startThemeChoice(host);
+  await openAccountMenu(el);
+  const changes = vi.fn();
+  const stop = subscribeThemeChoice(changes);
+  try {
+    (themeBar(el) as HTMLElement).focus();
+    await userEvent.keyboard("{ArrowLeft}");
+    expect(themeChoice(el, "dark").matches(":focus")).toBe(true);
+    expect(changes).not.toHaveBeenCalled();
+    expect(menuPopup(el).matches(":popover-open")).toBe(true);
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() => expect(menuPopup(el).matches(":popover-open")).toBe(false));
+    expect(changes).toHaveBeenCalledOnce();
+    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe("dark");
+    expect(menuTrigger(el).matches(":focus")).toBe(true);
+  } finally {
+    stop();
+  }
 });
 
 it("labels the Theme choices in Spanish", async () => {
@@ -334,8 +373,10 @@ it("labels the Theme choices in Spanish", async () => {
   const signedIn = await mountApp(signedInApi("es-ES"));
   await openAccountMenu(signedIn.el);
   await expect
-    .element(q(signedIn.el, '[data-test=theme-choices][role="group"]')!)
-    .toHaveAccessibleName("Tema");
+    .element(
+      page.elementLocator(accountMenu(signedIn.el)).getByRole("radiogroup", { name: "Tema" }),
+    )
+    .toBeVisible();
   const buttons = choiceButtons(signedIn.el);
   expect(buttons).toHaveLength(3);
   for (const [i, word] of words.entries())

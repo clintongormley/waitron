@@ -57,11 +57,6 @@ export const accountMenuStyles = css`
     font-size: var(--wt-font-size-sm);
   }
 
-  [data-test="account-menu"] .theme-choices {
-    padding-block: var(--wt-space-2);
-    row-gap: var(--wt-space-2);
-  }
-
   .account-language {
     display: flex;
     align-items: center;
@@ -138,7 +133,10 @@ export function accountMenu(options: {
       active: options.theme,
       labels: options.themeLabels,
       shortDeviceLabel: t("theme.device_short"),
-      onPick: chooseTheme,
+      onPick: (choice, from) => {
+        chooseTheme(choice);
+        from.closest<WtRowActions>("wt-row-actions")!.hide({ restoreFocus: true });
+      },
     })}
     <div class="account-language" data-test="language-row">
       <span>${t("profile.language")}</span>
