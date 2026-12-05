@@ -138,7 +138,7 @@ export class TillEnrolScreen extends LitElement {
     },
   });
   #scope?: DraftScope<string>;
-  #connection = 0;
+  #requestGeneration = 0;
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -149,6 +149,10 @@ export class TillEnrolScreen extends LitElement {
       equal: (a, b) => a === b,
       restore: (value) => {
         if (this.phase === "dashboard") this.#leaveDashboardWait();
+        if (this.busy) {
+          this.#requestGeneration++;
+          this.busy = false;
+        }
         this.name = value;
       },
     });
@@ -156,7 +160,7 @@ export class TillEnrolScreen extends LitElement {
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
-    this.#connection++;
+    this.#requestGeneration++;
     this.#cancelWindowCheck();
     this.#pairingName = "";
     this.#scope?.dispose();
@@ -187,10 +191,10 @@ export class TillEnrolScreen extends LitElement {
       return;
     }
     this.busy = true;
-    const connection = this.#connection;
+    const generation = this.#requestGeneration;
     try {
       const { joinId, verificationNumber } = await this.api.join(submitted);
-      if (!this.isConnected || connection !== this.#connection) return;
+      if (!this.isConnected || generation !== this.#requestGeneration) return;
       this.#scope?.commit(submitted);
       this.joinId = joinId;
       this.verificationNumber = verificationNumber;
@@ -198,7 +202,7 @@ export class TillEnrolScreen extends LitElement {
       this.phase = "waiting";
       this.#clock.start();
     } catch (cause) {
-      if (!this.isConnected || connection !== this.#connection) return;
+      if (!this.isConnected || generation !== this.#requestGeneration) return;
       this.errorCode = (cause as { code?: string }).code ?? "server.internal";
       if (this.errorCode === "device.pairing_closed") {
         const entering = this.phase !== "dashboard";
@@ -214,7 +218,7 @@ export class TillEnrolScreen extends LitElement {
         this.phase = "name";
       }
     } finally {
-      if (this.isConnected && connection === this.#connection) this.busy = false;
+      if (this.isConnected && generation === this.#requestGeneration) this.busy = false;
     }
   }
 
@@ -257,14 +261,14 @@ export class TillEnrolScreen extends LitElement {
   /** A transient failure keeps waiting: a knock the device abandons on a network blip cannot be
    * resumed. */
   async #tick(): Promise<void> {
-    const connection = this.#connection;
+    const generation = this.#requestGeneration;
     let status: string;
     try {
       ({ status } = await this.api.joinStatus());
     } catch {
       return;
     }
-    if (!this.isConnected || connection !== this.#connection) return;
+    if (!this.isConnected || generation !== this.#requestGeneration) return;
     if (status === "approved") {
       this.#clock.stop();
       this.dispatchEvent(

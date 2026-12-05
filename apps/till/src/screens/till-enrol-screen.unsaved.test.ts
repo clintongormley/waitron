@@ -169,6 +169,29 @@ it("keeps a waiting draft after Keep editing and drops it on Discard", async () 
   await choice(app, "discard");
   expect(await discarded).toBe("proceeded");
   answer({ open: true });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(api.join).toHaveBeenCalledExactlyOnceWith("Front counter");
+  expect(nameField(screen)?.value).toBe("");
+  expect(unload()).toBe(false);
+});
+it("discarding a name while its request is pending cannot start another wait", async () => {
+  let refuse!: (reason: unknown) => void;
+  const pending = new Promise((_resolve, reject) => {
+    refuse = reject;
+  });
+  const { app, screen, api } = await mount({
+    join: vi.fn(() => pending),
+    pairingWindow: vi.fn(async () => ({ open: true })),
+  });
+  await fill(screen, "Front counter");
+  submit(screen);
+  const discarded = leave(app);
+  await choice(app, "discard");
+  expect(await discarded).toBe("proceeded");
+
+  vi.useFakeTimers();
+  refuse({ code: "device.pairing_closed" });
+  await vi.advanceTimersByTimeAsync(2_000);
   await screen.updateComplete;
   expect(api.join).toHaveBeenCalledExactlyOnceWith("Front counter");
   expect(nameField(screen)?.value).toBe("");
