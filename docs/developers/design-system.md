@@ -2656,15 +2656,20 @@ one can sit against the scrolling box's edge. The table publishes
 the arrow slot's width as `--tree-arrow-width`, which a screen reads to line up its Name heading
 or its own slots (W85e, owner 2026-10-05). A CSS condition cannot
 read a token, so the table watches the box of a tree or a table with `denseRows`. A frame after
-its width changes, the table sets `narrow` at 440 px or less and removes it above that width.
-Each time it starts watching a box (its first draw, or a return to the page) it reads the box's width at once,
-unless the box is hidden and reads 0 wide, so a table 440 px wide or less is narrow from its first frame (guard: the "phone layout or not
-from the first frame" cases in `packages/ui/src/components/wt-data-table.lifecycle.test.ts`).
-A hidden box's 0 width changes nothing. A screen that shows a table it drew hidden calls the table's
-`measureWidth()` before the next frame, which sets or removes `narrow` from the box's width at once;
-the Products browser does when its products load. Without that call the layout follows a frame
-after the table is first shown (guards: the "measured when shown" cases in the same file and the
-"held hidden until the products load" cases in `apps/dashboard/src/widgets/product-browser.test.ts`).
+its width changes, the table sets `narrow` at 440 px or less and removes it above that width,
+reading the width in the whole pixels the browser rounds it to (`clientWidth`); a hidden box,
+which reads 0 wide, changes nothing. When it starts watching a box (its first draw, or a return to
+the page) it reads the same width at once, so a table first drawn 440 px wide or less is narrow
+from its first frame and stays so (guards: the "phone layout or not from the first frame" and
+"keeps the phone layout or not it drew on its first frame" cases in
+`packages/ui/src/components/wt-data-table.lifecycle.test.ts`, weaker than the rule: they cover a
+first draw, not a return to the page). A screen that shows a table it drew hidden calls the
+table's `measureWidth()` before the next frame, which sets or removes `narrow` from the box's width
+at once; the Products browser does when its products load. Without that call the layout follows a
+frame after the table is first shown (guards: the "measured when shown" cases in the same file and
+the "held hidden until the products load" cases in
+`apps/dashboard/src/widgets/product-browser.test.ts`, weaker than the rule: they cover the call,
+not a table shown without it).
 A screen may style its cells on
 `wt-data-table[narrow]`, as the Products tree does for its category name box. An always-open
 tree can set `hide-tree-spacer` to omit the arrow gap while keeping the nesting indent.
