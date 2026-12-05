@@ -43,7 +43,7 @@ The watcher cleared this slice on 4 December at 20:22. Run the Orders and Diagno
 ## 3b. Use the tick list in the remaining flat pickers
 
 - Move `equipment-profile-picker.ts` and the flat Approved profiles fieldset in `devices-screen.ts` onto it without adding search, bulk selection or a count to those surfaces. Keep availability explanations and field errors with their rows or fieldset. Set-menu dish choice already uses Add products for picking. Its later variant step, Add to menus’ nested placement tree, the two scheduled-version confirmations and Till Device zones’ joint checkbox and radio grid keep their distinct controls.
-- Check `menu-patch-review.ts` and `live-declarations-dialog.ts` against the same list. Move each one or record which different behaviour requires keeping its controls. Check the pickers’ disabled rows and draft behaviour in their own screen tests. Estimate 215 production and 80 test lines changed.
+- Keep `menu-patch-review.ts` as a review of each scheduled version’s affected dishes and before-and-after changes beneath its date. Keep `live-declarations-dialog.ts` as a confirmation of the published menus named above the optional scheduled versions. It ticks the versions that still have the old declarations and lets staff include any other scheduled versions individually. Check the profile pickers’ disabled rows and draft behaviour in their own screen tests. Estimate 215 production and 80 test lines changed.
 
 ## 4. Remove the unused picker
 

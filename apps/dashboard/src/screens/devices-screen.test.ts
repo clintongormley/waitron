@@ -2689,9 +2689,18 @@ describe("the Edit dialog", () => {
         ),
       );
       expect(await bottom(el)).toBe(t("form.fix_fields"));
+      const profiles = page.getByRole("group", { name: t("devices.approved_profiles") });
+      await expect
+        .element(profiles, { timeout: 1_000 })
+        .toHaveAccessibleDescription(
+          `${t("devices.approved_profiles_hint")} ${codeMessage("device_profile.incompatible")}`,
+        );
       q(el, '[data-test=edit-approved-profiles] input[value="pd"]')!.click();
       await flush(el);
       expect(q(el, "[data-test=edit-approved-error]")).toBeNull();
+      await expect
+        .element(profiles)
+        .toHaveAccessibleDescription(t("devices.approved_profiles_hint"));
     });
 
     it("an approved profile that no longer exists shows under the approvals, not the profile", async () => {

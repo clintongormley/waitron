@@ -1,7 +1,7 @@
 import { html, render } from "lit";
 import { afterEach, expect, it } from "vitest";
 import { page } from "vitest/browser";
-import { tickList, tickListStyles } from "./index.js";
+import { tickList, tickListRows, tickListStyles } from "./index.js";
 
 const rows = [
   { id: "ginger", label: "Fresh Ginger" },
@@ -141,4 +141,22 @@ it("shows the supplied message without a bulk control when there are no rows", (
   const list = mount([], []);
   expect(list.bulk()).toBeNull();
   expect(host.querySelector("fieldset")!.textContent).toContain("No drinks offered");
+});
+
+it("keeps an unavailable row's reason separate from its name", async () => {
+  host = document.createElement("div");
+  document.body.append(host);
+  render(
+    tickListRows({
+      name: "drink",
+      inputIdPrefix: "house-drink-",
+      rows: [{ id: "barrel", label: "Barrel Gin", disabled: true, description: "Sold out" }],
+      getSelected: () => new Set(),
+      change: () => {},
+    }),
+    host,
+  );
+  const box = page.getByRole("checkbox", { name: "Barrel Gin", exact: true });
+  await expect.element(box).toBeDisabled();
+  await expect.element(box).toHaveAccessibleDescription("Sold out");
 });

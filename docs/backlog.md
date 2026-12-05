@@ -1201,8 +1201,8 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-2--loading-couldnt-load-nothing-here-a1799),
   [plan](superpowers/plans/2026-12-02-a1799-load-empty-error.md).
 - **A1806. One of each, round 7: search boxes and pick-several lists** (owner, 2026-12-02). Search
-  uses the shared outlined field, and closed pick-several fields show the picked names. Move the
-  remaining flat pickers onto the list Add products uses, and retire the unused allergen picker. Lane item;
+  uses the shared outlined field, and closed pick-several fields show the picked names. Add products
+  and the device profile pickers share their tick rows. Retire the unused allergen picker. Lane item;
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-7--search-boxes-and-pick-several-lists-a1806).
 - **A1807. One of each, round 8: number, money, percentage and time entry** (owner, 2026-12-02).
   The till’s shared keypad has 1 2 3 on top and follows the selected amount on Pay. Adjustments,

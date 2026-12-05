@@ -1,6 +1,6 @@
 import { LitElement, html } from "lit";
 import { afterEach, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { LeaveController, type WtDialog } from "@waitron/ui";
 import { codeMessage } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
@@ -113,6 +113,10 @@ it("saves only the profiles left ticked for a new receipt printer", async () => 
   expect(tick("bar").checked).toBe(true);
   expect(tick("expo").checked).toBe(false);
   expect(tick("expo").disabled).toBe(true);
+  const profiles = page.getByRole("group", { name: t("device_profiles.title") });
+  await expect
+    .element(profiles.getByRole("checkbox", { name: "Expediter" }), { timeout: 1_000 })
+    .toHaveAccessibleDescription(t("equipment_profiles.reader_unavailable"));
   await userEvent.click(tick("counter"));
   expect(tick("counter").checked).toBe(false);
   const closed = new Promise((resolve) =>
