@@ -6,6 +6,7 @@ import { OLD_INVOICE_NUMBER_MAX } from "@waitron/shared";
 import { en, es, type StringKey } from "./i18n/strings.js";
 import { codeMessage } from "./i18n/codes.js";
 import type { TillApi } from "./api/client.js";
+import type { PartyBill } from "./api/floor-api.js";
 import type { TillCopiedBillDialog } from "./widgets/copied-bill-dialog.js";
 import type { TillFindBillDialog } from "./widgets/find-bill-dialog.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
@@ -32,6 +33,7 @@ import {
   type,
 } from "../test/bill-pay-app.js";
 import { billOptions, billRow, listPage } from "../test/find-bill-fixtures.js";
+import { liveReadFixture } from "../test/live-connection.js";
 
 beforeEach(() => {
   setLocale("en");
@@ -881,4 +883,59 @@ it("Paid on the old box on a placed Counter order fills in the waiting list's in
   expect(
     sheet(el)!.shadowRoot!.querySelector<HTMLElement & { value: string }>("wt-input")!.value,
   ).toBe("A/123");
+});
+
+/** A table showing marked bill 1 as `over` makes it, with live updates connected, when the box
+ * closes it as paid on the old box and gives the party bill 2: a change to `working_orders`
+ * arrives and the party's bills now read so. */
+async function closedOnOldBoxLive(over: Partial<PartyBill>) {
+  const stream = liveReadFixture();
+  const getPartyBills = vi.fn().mockResolvedValue([billOf({ ...over, fromCopy: true })]);
+  api = stubApi({ getPartyBills, readLiveEvents: stream.read });
+  const { el } = await mountWidget<TillApp>("till-app", { api });
+  await flush(el);
+  stream.event("ready");
+  await openTable(el, ["payment.take"]);
+  expect(tableOrder(el).orderId).toBe("wo-4");
+  getPartyBills.mockResolvedValue([
+    billOf({
+      ...over,
+      status: "abandoned",
+      billNumber: null,
+      outstanding: "0.00",
+      paidOnOldBox: true,
+    }),
+    billOf({ workingOrderId: "wo-5", billNumber: 2, total: "0.00", outstanding: "0.00" }),
+  ]);
+  stream.event("change", JSON.stringify([{ type: "working_orders" }]));
+  await flush(el, 5);
+  return el;
+}
+
+const billGone = (el: TillApp) =>
+  tableOrder(el).shadowRoot!.querySelector<HTMLElement>("[data-bill-gone]");
+
+it("an open bill on screen that closed as paid on the old box leaves with the note", async () => {
+  const el = await closedOnOldBoxLive({ revision: 5 });
+
+  await vi.waitFor(() => expect(tableOrder(el).orderId).toBe("wo-5"));
+  await flush(el);
+  expect(text(billGone(el)!)).toBe(
+    "Bill 1 was paid on the old box and is closed. Now showing Bill 2.",
+  );
+});
+
+it("a printed bill on screen that closed as paid on the old box leaves with the note", async () => {
+  const el = await closedOnOldBoxLive({
+    status: "placed",
+    receiptAvailable: true,
+    invoiceNumber: "A/1",
+    revision: 5,
+  });
+
+  await vi.waitFor(() => expect(tableOrder(el).orderId).toBe("wo-5"));
+  await flush(el);
+  expect(text(billGone(el)!)).toBe(
+    "Bill 1 was paid on the old box and is closed. Now showing Bill 2.",
+  );
 });

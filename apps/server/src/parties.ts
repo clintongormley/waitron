@@ -7,6 +7,7 @@ import { and, eq, inArray, isNull, ne, notInArray, sql } from "drizzle-orm";
 import { formatInvoiceNumber } from "@waitron/core";
 import {
   deferredClosures,
+  copiedBillAnswers,
   diningTables,
   invoiceSeries,
   newId,
@@ -131,6 +132,8 @@ export interface PartyBill {
   /** An open or placed bill copied from the old box (an emergency switch or a restore) that can
    * still be answered "Has this table paid?"; absent on every other bill. */
   fromCopy?: true;
+  /** An abandoned bill answered, by staff or by the box itself, as paid on the old box. */
+  paidOnOldBox?: true;
   total: string;
   /**
    * What is still to pay: the total of an open or placed bill less the money received against it,
@@ -708,6 +711,7 @@ export async function readPartyBills(
       status: bill.status,
       leftUnpaid: bill.leftUnpaid,
       ...(bill.fromCopy === undefined ? {} : { fromCopy: bill.fromCopy }),
+      ...(bill.paidOnOldBox === undefined ? {} : { paidOnOldBox: bill.paidOnOldBox }),
       total: bill.total,
       outstanding: bill.outstanding,
       ...(bill.overpaid === undefined ? {} : { overpaid: bill.overpaid }),
@@ -800,6 +804,10 @@ async function readFamilyBills(
       status: workingOrders.status,
       leftUnpaid: sql<boolean>`${unpaidDepartures.id} is not null`.mapWith(Boolean),
       beforeRestore: workingOrders.beforeRestore,
+      paidOnOldBox:
+        sql<boolean>`exists (select 1 from ${copiedBillAnswers} where ${copiedBillAnswers.workingOrderId} = ${workingOrders.id} and ${copiedBillAnswers.answer} in ('paid_on_old_box', 'sold_on_old_box'))`.mapWith(
+          Boolean,
+        ),
       total: heldTotalCents(off),
       lines: sql<number>`count(${workingOrderLines.id})`,
     })
@@ -846,6 +854,7 @@ async function readFamilyBills(
       status: row.status,
       leftUnpaid: row.leftUnpaid,
       ...(isUnansweredCopy(row) ? { fromCopy: true as const } : {}),
+      ...(abandoned && row.paidOnOldBox ? { paidOnOldBox: true as const } : {}),
       total,
       outstanding: overpaid === undefined ? outstanding : ZERO,
       ...(overpaid === undefined ? {} : { overpaid }),

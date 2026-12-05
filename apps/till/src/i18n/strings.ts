@@ -1728,7 +1728,7 @@ export const en = {
     "This bill has dishes not yet sent, so it cannot be closed as paid on the old box. Go back to the bill, send or remove them, then answer again.",
   "copied_bill.number_too_long": "Use at most {max} characters",
   "copied_bill.answered_elsewhere":
-    "“Has this table paid?” no longer needs answering for this bill: it was answered, or the bill closed, on another device. Check the bill before trying again.",
+    "“Has this table paid?” no longer needs answering for this bill: it was answered on another device, or the bill has closed. Check the bill before trying again.",
   "discount_check.heading": "Check the discount",
   "discount_check.heading_many": "Check {n} discounts",
   "discount_check.remove": "Remove it",
@@ -2090,6 +2090,10 @@ export const en = {
   "table.take_over_gone": "This order is no longer on this table. Here is the table as it is now.",
   "table.bill_gone": "{gone} is no longer at this table. Now showing {shown}.",
   "table.bill_gone_unnumbered": "That bill is no longer at this table. Now showing {shown}.",
+  "table.bill_paid_on_old_box":
+    "{gone} was paid on the old box and is closed. Now showing {shown}.",
+  "table.bill_paid_on_old_box_unnumbered":
+    "That bill was paid on the old box and is closed. Now showing {shown}.",
   "table.bill_credited": "Receipt cancelled and the bill reopened. The dishes are on {shown}.",
   "table.bill_credited_full":
     "Invoice to {customer} cancelled with a corrective invoice and the bill reopened. The dishes are on {shown}.",
@@ -4784,7 +4788,7 @@ export const es: Record<StringKey, string> = {
     "Esta cuenta tiene platos sin enviar, así que no se puede cerrar como pagada en el servidor anterior. Vuelve a la cuenta, envía o quita esos platos y vuelve a responder.",
   "copied_bill.number_too_long": "Usa como máximo {max} caracteres",
   "copied_bill.answered_elsewhere":
-    "Esta cuenta ya no necesita respuesta a «¿Ha pagado esta mesa?»: se respondió, o se cerró la cuenta, en otro dispositivo. Revisa la cuenta antes de volver a intentarlo.",
+    "Esta cuenta ya no necesita respuesta a «¿Ha pagado esta mesa?»: se respondió en otro dispositivo o la cuenta se ha cerrado. Revisa la cuenta antes de volver a intentarlo.",
   "discount_check.heading": "Revisa el descuento",
   "discount_check.heading_many": "Revisa {n} descuentos",
   "discount_check.remove": "Quitarlo",
@@ -5151,6 +5155,10 @@ export const es: Record<StringKey, string> = {
   "table.take_over_gone": "Este pedido ya no está en esta mesa. Así está ahora la mesa.",
   "table.bill_gone": "{gone} ya no está en esta mesa. Ahora se muestra {shown}.",
   "table.bill_gone_unnumbered": "Esa cuenta ya no está en esta mesa. Ahora se muestra {shown}.",
+  "table.bill_paid_on_old_box":
+    "{gone} se pagó en el servidor anterior y está cerrada. Ahora se muestra {shown}.",
+  "table.bill_paid_on_old_box_unnumbered":
+    "Esa cuenta se pagó en el servidor anterior y está cerrada. Ahora se muestra {shown}.",
   "table.bill_credited": "Ticket anulado y cuenta reabierta. Los platos están en {shown}.",
   "table.bill_credited_full":
     "Factura a {customer} anulada con una factura rectificativa y cuenta reabierta. Los platos están en {shown}.",

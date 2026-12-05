@@ -187,6 +187,39 @@ describe("reopenedTo and noticeAfterGone", () => {
     );
     expect(noticeAfterGone(undefined, "wo-6", [reopened], other, undefined)).toBeNull();
   });
+
+  it("noticeAfterGone words a bill that left as paid on the old box", () => {
+    const left = billOf({ workingOrderId: "wo-6", billNumber: null, status: "abandoned" });
+    const paidThere = { ...left, paidOnOldBox: true as const };
+    const numbered = noticeAfterGone(undefined, "wo-6", [paidThere, reopened], other, reopened);
+    const unnumbered = noticeAfterGone(
+      undefined,
+      "wo-6",
+      [paidThere, reopened],
+      undefined,
+      reopened,
+    );
+    expect(billNoticeText(numbered)).toBe(
+      "Bill 3 was paid on the old box and is closed. Now showing Bill 2.",
+    );
+    expect(billNoticeText(unnumbered)).toBe(
+      "That bill was paid on the old box and is closed. Now showing Bill 2.",
+    );
+    setLocale("es");
+    try {
+      expect(billNoticeText(numbered)).toBe(
+        "Cuenta 3 se pagó en el servidor anterior y está cerrada. Ahora se muestra Cuenta 2.",
+      );
+      expect(billNoticeText(unnumbered)).toBe(
+        "Esa cuenta se pagó en el servidor anterior y está cerrada. Ahora se muestra Cuenta 2.",
+      );
+    } finally {
+      setLocale("en");
+    }
+    expect(
+      billNoticeText(noticeAfterGone(undefined, "wo-6", [left, reopened], other, reopened)),
+    ).toBe("Bill 3 is no longer at this table. Now showing Bill 2.");
+  });
 });
 
 describe("the bill shown on closing a settlement document", () => {

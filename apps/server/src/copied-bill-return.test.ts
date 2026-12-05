@@ -13,6 +13,7 @@ import { answerCopiedBill } from "./copied-bill-answer.js";
 import { billsSoldOnOldBox, closeBillsSoldOnOldBox } from "./copied-bill-return.js";
 import type { Logger } from "./logger.js";
 import { saveDraft } from "./order-drafts.js";
+import { readPartyBills } from "./parties.js";
 import { parkOrder } from "./working-order-open.js";
 import { REASONS } from "./testing/adjustment-venue.js";
 import { holdTenPercent } from "./testing/bill-discounts.js";
@@ -517,5 +518,46 @@ describe("closeBillsSoldOnOldBox", () => {
     expect(paid).toMatchObject({ status: 409, json: { code: "working_order.not_open" } });
     expect(await salesOf(billId)).toEqual([]);
     expect(await tableSnapshot(venue.db)).toEqual(before);
+  });
+});
+
+describe("the party read", () => {
+  /** The bill `billId` as the table screen's read of its party's bills lists it. */
+  async function partyBill(billId: string) {
+    const { partyId } = await bill(billId);
+    const bills = await inTx(venue, (tx) => readPartyBills(tx, partyId!));
+    return bills.find((row) => row.workingOrderId === billId)!;
+  }
+
+  /** An empty bill beside `billId`'s, closed by staff with Close this bill. */
+  async function discardedBeside(billId: string) {
+    const { partyId } = await bill(billId);
+    const added = await send(venue.app, venue.cookie, "POST", `/api/parties/${partyId}/bills`, {
+      expectedPartyRevision: await partyRevision(partyId!),
+    });
+    expect(added.status, JSON.stringify(added.json)).toBe(200);
+    const discarded = added.json.billId as string;
+    const closed = await send(venue.app, venue.cookie, "POST", `/api/bills/${discarded}/close`, {
+      expectedPartyRevision: await partyRevision(partyId!),
+      partyId,
+      expectedEdits: [await inTx(venue, (tx) => readBillEditState(tx, discarded))],
+    });
+    expect(closed.status, JSON.stringify(closed.json)).toBe(200);
+    return discarded;
+  }
+
+  it("the party read flags a bill closed as paid on the old box", async () => {
+    const closedHere = await copiedBill();
+    await soldOnOldBox(closedHere);
+    expect(await closeFound()).toContain(closedHere);
+    const answered = await copiedBill();
+    await staffAnswer(answered, { answer: "paid_on_old_box", oldInvoiceNumber: null });
+    const discarded = await discardedBeside(closedHere);
+
+    expect(await partyBill(closedHere)).toMatchObject({ status: "abandoned", paidOnOldBox: true });
+    expect(await partyBill(answered)).toMatchObject({ status: "abandoned", paidOnOldBox: true });
+    const staffClosed = await partyBill(discarded);
+    expect(staffClosed.status).toBe("abandoned");
+    expect(staffClosed).not.toHaveProperty("paidOnOldBox");
   });
 });
