@@ -3926,14 +3926,15 @@ describe("add a device", () => {
   });
 
   it.each([
-    ["en-GB", "Ask to pair"],
-    ["es-ES", "Solicitar emparejamiento"],
-  ])("names the device's pairing button in %s", async (locale, label) => {
+    ["en-GB", "Ask to pair", "pair"],
+    ["es-ES", "Solicitar emparejamiento", "emparejar"],
+  ])("describes pairing in the instruction and QR text in %s", async (locale, label, verb) => {
     const previous = currentLocale();
     setLocale(locale);
     try {
       const el = await openAdd(stubApi(), fakeQr());
       expect(q(el, "[data-test=device-address]")!.parentElement!.textContent).toContain(label);
+      expect(q(el, "[data-test=device-qr]")!.getAttribute("alt")).toContain(verb);
     } finally {
       setLocale(previous);
     }

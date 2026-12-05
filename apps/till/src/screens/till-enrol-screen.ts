@@ -148,6 +148,7 @@ export class TillEnrolScreen extends LitElement {
       snapshot: (value) => value,
       equal: (a, b) => a === b,
       restore: (value) => {
+        if (this.phase === "dashboard") this.#leaveDashboardWait();
         this.name = value;
       },
     });
@@ -239,14 +240,18 @@ export class TillEnrolScreen extends LitElement {
 
   #startOver(): void {
     if (this.phase !== "dashboard" || this.busy) return;
+    this.#leaveDashboardWait();
+    this.name = "";
+    this.#scope?.commit("");
+  }
+
+  #leaveDashboardWait(): void {
     this.#clock.stop();
     this.#cancelWindowCheck();
     this.#pairingName = "";
-    this.name = "";
     this.attempted = false;
     this.errorCode = "";
     this.phase = "name";
-    this.#scope?.commit("");
   }
 
   /** A transient failure keeps waiting: a knock the device abandons on a network blip cannot be

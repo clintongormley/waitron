@@ -140,8 +140,14 @@ it("same-event edits and reverts update the native leave warning", async () => {
   change(screen, "");
   expect(unload()).toBe(false);
 });
-it("waiting for the dashboard keeps the typed name protected", async () => {
+it("keeps a waiting draft after Keep editing and drops it on Discard", async () => {
+  let answer!: (result: { open: boolean }) => void;
+  const pending = new Promise<{ open: boolean }>((resolve) => {
+    answer = resolve;
+  });
+  const pairingWindow = vi.fn(() => pending);
   const { app, screen, api } = await mount({
+    pairingWindow,
     join: vi.fn(async () => {
       throw { code: "device.pairing_closed" };
     }),
@@ -157,6 +163,16 @@ it("waiting for the dashboard keeps the typed name protected", async () => {
   expect(screen.shadowRoot!.textContent).toContain("Front counter");
   expect(screen.shadowRoot!.querySelector("[data-start-over]")).not.toBeNull();
   expect(unload()).toBe(true);
+
+  await expect.poll(() => pairingWindow.mock.calls.length, { timeout: 3_000 }).toBe(1);
+  const discarded = leave(app);
+  await choice(app, "discard");
+  expect(await discarded).toBe("proceeded");
+  answer({ open: true });
+  await screen.updateComplete;
+  expect(api.join).toHaveBeenCalledExactlyOnceWith("Front counter");
+  expect(nameField(screen)?.value).toBe("");
+  expect(unload()).toBe(false);
 });
 it("join success commits the captured name while retaining later delivered input", async () => {
   let resolve!: (value: unknown) => void;

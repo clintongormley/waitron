@@ -360,9 +360,9 @@ export class DeviceSessionApi extends MenuApi {
   // `credentials: "include"` like the session cookie. ---
 
   /**
-   * Ask to join this venue → `POST /api/device/join`. Unauthenticated. Refused `device.pairing_closed`
-   * (403) unless an admin has pairing mode open, or if it shut during the knock; otherwise sets an
-   * httpOnly cookie naming a pending REQUEST, inert until an admin approves it. A flood draws
+   * `POST /api/device/join` is unauthenticated. Outside dev mode, the request draws
+   * `device.pairing_closed` (403) if the window is shut or shuts during the request. The HttpOnly
+   * cookie for a pending request cannot sign the device in until it is paired. A flood draws
    * `device.join_rate_limited`; a venue at its pending cap `device.join_full`; a knock another knock
    * or an approval of this device overtook `device.join_stale`, with no new cookie.
    */

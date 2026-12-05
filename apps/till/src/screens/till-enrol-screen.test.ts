@@ -34,7 +34,6 @@ function query(el: TillEnrolScreen, selector: string): HTMLElement | null {
   return el.shadowRoot!.querySelector<HTMLElement>(selector);
 }
 
-/** The form's one message above Ask to join. */
 function bottomMessage(el: TillEnrolScreen): string {
   return (query(el, "wt-form-actions") as HTMLElement & { error: string }).error;
 }
@@ -370,7 +369,7 @@ it("retries a failed window read and shows a later join refusal on the name form
   }
 });
 
-it("Start over drops a pending window check and returns to a blank name", async () => {
+it("Start over stops waiting, and a late answer cannot pair a new draft", async () => {
   vi.useFakeTimers();
   try {
     const join = vi.fn().mockRejectedValue({ code: "device.pairing_closed" });
@@ -379,8 +378,9 @@ it("Start over drops a pending window check and returns to a blank name", async 
       finish = resolve;
     });
     const pairingWindow = vi.fn(() => read);
+    const joinStatus = vi.fn().mockResolvedValue({ status: "not_approved" });
     const { el } = await mountWidget<TillEnrolScreen>("till-enrol-screen", {
-      api: stubApi({ join, pairingWindow }),
+      api: stubApi({ join, pairingWindow, joinStatus }),
     });
     typeName(el, "Bar tablet");
     await flushFake(el);
@@ -389,11 +389,19 @@ it("Start over drops a pending window check and returns to a blank name", async 
     await vi.advanceTimersByTimeAsync(4_000);
     expect(pairingWindow).toHaveBeenCalledTimes(1);
     query(el, "[data-start-over]")!.click();
-    finish({ open: true });
-    await vi.advanceTimersByTimeAsync(4_000);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(joinStatus).not.toHaveBeenCalled();
     expect((query(el, "[data-name]") as HTMLElement & { value: string }).value).toBe("");
-    expect(join).toHaveBeenCalledExactlyOnceWith("Bar tablet");
     expect(pairingWindow).toHaveBeenCalledTimes(1);
+
+    typeName(el, "New tablet");
+    await flushFake(el);
+    query(el, "[data-submit]")!.click();
+    await flushFake(el);
+    expect(query(el, "[data-start-over]")).not.toBeNull();
+    finish({ open: true });
+    await flushFake(el);
+    expect(join.mock.calls).toEqual([["Bar tablet"], ["New tablet"]]);
   } finally {
     vi.useRealTimers();
   }
