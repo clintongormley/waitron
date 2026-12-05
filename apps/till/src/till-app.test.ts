@@ -21560,7 +21560,10 @@ describe("the counter's held orders: moving one to a table, and paying a moved b
 
   it("shows what a partly paid bill still owes and takes no single payment", async () => {
     const partly: HeldOrderSummary = { ...heldSummary, outstanding: "1.00", hasPayments: true };
-    const { el, c } = await counterWith({ listWorkingOrders: vi.fn().mockResolvedValue([partly]) });
+    const { el, c } = await counterWith({
+      getTill: vi.fn().mockResolvedValue({ ...till, locale: "en-GB" }),
+      listWorkingOrders: vi.fn().mockResolvedValue([partly]),
+    });
 
     emit(c, "retrieve-order", { id: "wo-1" });
     await flush(el);
@@ -21570,7 +21573,7 @@ describe("the counter's held orders: moving one to a table, and paying a moved b
     emit(c, "collect-card", {});
     await flush(el);
 
-    expect(said).toContain(t("bill.pay_with_bill_payments"));
+    expect(said).toContain("Part of this bill is already paid.");
     expect(said).toContain(
       t("table.bill_to_pay").replace("{amount}", formatMoney("1.00", currentLocale())),
     );

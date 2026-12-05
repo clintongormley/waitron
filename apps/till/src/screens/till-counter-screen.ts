@@ -539,7 +539,6 @@ export class TillCounterScreen extends LitElement {
       .stations=${this.makeAtStations.filter((station) => station.active)}
       .rates=${this.takeawayVatRates}
       .refusal=${this.customItemRefusal}
-      .eatHereSwitch=${this.#diningShown()?.switchable === true}
       @custom-item-add=${(event: CustomEvent<CustomItemDetail>) => this.#addCustomItem(event)}
       @custom-item-edit=${() => (this.customItemRefusal = "")}
       @custom-item-cancel=${() => this.#closeCustomItem()}

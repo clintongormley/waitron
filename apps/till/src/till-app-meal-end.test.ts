@@ -586,7 +586,7 @@ describe("till-app: Print the bill", () => {
   });
 
   it.each(["fiscal.record_invalid", "fiscal.foreign_recipient_unsupported"])(
-    "says the bill could not be filed and nothing was issued for %s",
+    "says the bill could not be filed, nothing was issued and the same request would be refused again for %s",
     async (code) => {
       const { el } = await openBill({
         endMeal: vi.fn().mockRejectedValue({ code, status: 409 }),

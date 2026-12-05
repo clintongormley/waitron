@@ -318,7 +318,9 @@ describe("till-split-picker", () => {
       const reason = el.shadowRoot!.getElementById(
         header(el, "b1").getAttribute("aria-describedby")!,
       );
-      expect(reason!.textContent).toBe("Toma el pedido para marcar esta cuenta.");
+      expect(reason!.textContent).toBe(
+        "No se puede marcar esta cuenta mientras otra persona tenga el pedido sin enviar.",
+      );
     } finally {
       setLocale(before);
     }

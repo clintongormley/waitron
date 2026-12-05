@@ -114,7 +114,6 @@ export class TillCustomItemDialog extends LitElement {
   /** Why the parent refused the last Add, shown above the buttons until a field changes. */
   @property() refusal = "";
   /** Whether the order can be switched to eaten here, named when there is no takeaway rate. */
-  @property({ type: Boolean, attribute: "eat-here-switch" }) eatHereSwitch = false;
   /** Where the order's column starts, when the window opens over that column alone. */
   @property({ attribute: false }) panelInset = 0;
 
@@ -273,11 +272,7 @@ export class TillCustomItemDialog extends LitElement {
     const noRates = this.#noRates();
     const { unchanged } = saveActionState(this.#scope);
     const footer = noRates
-      ? t(
-          this.eatHereSwitch
-            ? "custom_item.no_takeaway_rates_eat_here"
-            : "custom_item.no_takeaway_rates",
-        )
+      ? t("custom_item.no_takeaway_rates")
       : marked
         ? t("form.fix_fields")
         : this.refusal;

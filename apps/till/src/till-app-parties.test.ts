@@ -5376,7 +5376,7 @@ describe("till-app: paying a bill by its state", () => {
     expect(banner(el)!.textContent).not.toContain(t("sale.error"));
   });
 
-  it("takes no single payment for a partly paid bill, and says the bill already holds a part payment", async () => {
+  it("takes no single payment for a partly paid bill, and says part of the bill is already paid", async () => {
     const partly: PartyBill = { ...checkBill, outstanding: "10.00", hasPayments: true };
     const { el } = await mountApp({ getPartyBills: vi.fn().mockResolvedValue([tabBill, partly]) });
     const order = await openPartyTable(el);

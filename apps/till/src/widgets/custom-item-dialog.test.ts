@@ -237,7 +237,7 @@ describe("till-custom-item-dialog with no takeaway rates", () => {
     const { el, added } = await mountDialog({ takeaway: true, rates: [] });
     expect(rateField(el)).toBeNull();
     expect(bottom(el)).toBe(
-      "This venue's tax area has no takeaway VAT rate to choose, so this item can't go on a takeaway order. This order cannot switch to eat here.",
+      "This venue's tax area has no takeaway VAT rate to choose, so this item can't go on a takeaway order.",
     );
     await typeName(el, "Cake");
     await pressPad(el, "5");
@@ -249,13 +249,8 @@ describe("till-custom-item-dialog with no takeaway rates", () => {
     expect(cancelButton(el).disabled).toBe(false);
   });
 
-  it("says why the item cannot be added when Eat here remains available", async () => {
-    const { el } = await mountDialog({ takeaway: true, rates: [], eatHereSwitch: true });
-    expect(bottom(el)).toBe(t("custom_item.no_takeaway_rates_eat_here"));
-  });
-
   it("says nothing of it on an order eaten here", async () => {
-    const { el } = await mountDialog({ takeaway: false, rates: [], eatHereSwitch: true });
+    const { el } = await mountDialog({ takeaway: false, rates: [] });
     expect(bottom(el)).toBe("");
   });
 });

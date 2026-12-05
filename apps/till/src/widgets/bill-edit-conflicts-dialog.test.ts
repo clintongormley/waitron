@@ -84,7 +84,7 @@ it.each([
   ["en", "Close", "The change did not go through."],
   ["es-ES", "Cerrar", "No se pudo completar el cambio."],
 ])(
-  "after resolving a whole-table conflict, says the action did not go through in %s",
+  "after resolving a whole-table conflict, says the change did not go through in %s",
   async (language, label, message) => {
     setLocale(language);
     const { button, root, prompt } = await mount();

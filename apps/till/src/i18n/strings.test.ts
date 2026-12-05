@@ -523,7 +523,6 @@ it("says what closing the documents window does with the receipt, in both langua
     "settlement.closing_prints_no_email",
     "settlement.closing_switched_off",
     "settlement.closing_no_printer",
-    "settlement.closing_no_printer_no_email",
     "settlement.closing_not_allowed",
   ] as const;
   expect(keys.map((key) => [en[key], es[key]])).toEqual([
@@ -539,10 +538,6 @@ it("says what closing the documents window does with the receipt, in both langua
     [
       "This device has no receipt printer. The receipt will print if it gets one within a day.",
       "Este dispositivo no tiene impresora de tickets. El ticket se imprimirá si este dispositivo pasa a tener una en el plazo de un día.",
-    ],
-    [
-      "This device has no receipt printer. The receipt will print if it gets one within a day. Email is unavailable for this receipt.",
-      "Este dispositivo no tiene impresora de tickets. El ticket se imprimirá si este dispositivo pasa a tener una en el plazo de un día. Este ticket no se puede enviar por correo.",
     ],
     [
       "This device may not print or email receipts.",
@@ -561,8 +556,8 @@ it("says what happens to the ticket when the receipt printer is switched off, in
       "{item} está desactivada. El ticket se imprimirá cuando vuelva a activarse.",
     ],
     [
-      "{item} is switched off. No ticket will print.",
-      "{item} está desactivada. No se imprimirá el ticket.",
+      "{item} is switched off. The ticket cannot print on this printer while it is off.",
+      "{item} está desactivada. El ticket no se puede imprimir en esta impresora mientras esté desactivada.",
     ],
   ]);
 });

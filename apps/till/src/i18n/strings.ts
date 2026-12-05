@@ -561,8 +561,6 @@ export const en = {
     "{printer} is switched off. The receipt will print when it is switched back on.",
   "settlement.closing_no_printer":
     "This device has no receipt printer. The receipt will print if it gets one within a day.",
-  "settlement.closing_no_printer_no_email":
-    "This device has no receipt printer. The receipt will print if it gets one within a day. Email is unavailable for this receipt.",
   "settlement.closing_not_allowed": "This device may not print or email receipts.",
   "settlement.replacement_unavailable": "Full invoice replacement is not available yet.",
   "document.receipt": "Receipt",
@@ -574,7 +572,8 @@ export const en = {
   "document.no_printers_note": "No receipt printer is available to this device.",
   "document.printer_off_no_other":
     "{item} is switched off, and this device has no other receipt printer.",
-  "document.printer_off_choose_other": "{item} is switched off. No ticket will print.",
+  "document.printer_off_choose_other":
+    "{item} is switched off. The ticket cannot print on this printer while it is off.",
   "document.no_receipt_printer_assigned": "No receipt printer is assigned to this device.",
   "document.no_receipt_printer_assigned_copy":
     "This device has no receipt printer assigned to print the copy.",
@@ -983,8 +982,7 @@ export const en = {
   "kitchen_screen.pass_display": "Pass display",
   "kitchen_screen.pass_monitor": "Pass display (view only)",
   "kitchen_screen.read_failed": "The screen could not be read. Trying again…",
-  "kitchen_screen.none":
-    "This screen has nothing to show yet. Choose a screen in its profile in the dashboard, under Device profiles.",
+  "kitchen_screen.none": "This device has no kitchen screen selected.",
   "kitchen_screen.unavailable": "This screen is no longer available: {screen}",
   "kitchen_screen.switched": "Now showing: {screen}",
   "kitchen_screen.choose_again": "This device has no stations or zones to show here.",
@@ -2305,8 +2303,6 @@ export const en = {
   "table.keep_as_tip": "Keep {amount} as tip",
   "table.finish_overpaid":
     "The table cannot be finished because {bill} was paid {amount} more than it comes to.",
-  "table.finish_overpaid_give_back":
-    "The table cannot be finished because {bill} was paid {amount} more than it comes to. The excess cannot be kept as a tip.",
   "table.go_to_bill": "Go to {bill}",
   "table.bill_overpaid": "{amount} overpaid",
   "table.finish": "Finish table",
@@ -2323,8 +2319,7 @@ export const en = {
   "counter.moved_to_table_overpaid_give_back":
     "Moved to {table}. It has been paid {amount} more than it now comes to: refund the extra on its bill there.",
   "counter.held_move_draft_conflict": "Someone else has unsent dishes on this parked order.",
-  "bill.pay_with_bill_payments":
-    "This payment was refused because part of the bill is already paid.",
+  "bill.pay_with_bill_payments": "Part of this bill is already paid.",
   "bill.received_exceeds_total_excess":
     "Moving these items would leave this bill owing {amount} less than has already been paid on it.",
   "bill.received_exceeds_total_line_excess":
@@ -2948,8 +2943,6 @@ export const en = {
   "custom_item.rate": "Takeaway VAT",
   "custom_item.rate_required": "Choose the takeaway VAT",
   "custom_item.no_takeaway_rates":
-    "This venue's tax area has no takeaway VAT rate to choose, so this item can't go on a takeaway order. This order cannot switch to eat here.",
-  "custom_item.no_takeaway_rates_eat_here":
     "This venue's tax area has no takeaway VAT rate to choose, so this item can't go on a takeaway order.",
   "custom_item.order_sending": "The item was not added because the order is being sent.",
   "custom_item.approval_prompt":
@@ -3538,8 +3531,6 @@ export const es: Record<StringKey, string> = {
     "{printer} está desactivada. El ticket se imprimirá cuando vuelva a activarse.",
   "settlement.closing_no_printer":
     "Este dispositivo no tiene impresora de tickets. El ticket se imprimirá si este dispositivo pasa a tener una en el plazo de un día.",
-  "settlement.closing_no_printer_no_email":
-    "Este dispositivo no tiene impresora de tickets. El ticket se imprimirá si este dispositivo pasa a tener una en el plazo de un día. Este ticket no se puede enviar por correo.",
   "settlement.closing_not_allowed": "Este dispositivo no puede imprimir ni enviar tickets.",
   "settlement.replacement_unavailable":
     "El cambio por una factura completa aún no está disponible.",
@@ -3553,7 +3544,8 @@ export const es: Record<StringKey, string> = {
   "document.no_printers_note": "Este dispositivo no tiene ninguna impresora de tickets disponible.",
   "document.printer_off_no_other":
     "{item} está desactivada y este dispositivo no tiene otra impresora de tickets.",
-  "document.printer_off_choose_other": "{item} está desactivada. No se imprimirá el ticket.",
+  "document.printer_off_choose_other":
+    "{item} está desactivada. El ticket no se puede imprimir en esta impresora mientras esté desactivada.",
   "document.no_receipt_printer_assigned":
     "Este dispositivo no tiene ninguna impresora de tickets asignada.",
   "document.no_receipt_printer_assigned_copy":
@@ -3959,8 +3951,7 @@ export const es: Record<StringKey, string> = {
   "kitchen_screen.pass_display": "Pantalla de pase",
   "kitchen_screen.pass_monitor": "Pantalla de pase (solo lectura)",
   "kitchen_screen.read_failed": "No se pudo cargar la pantalla. Reintentando…",
-  "kitchen_screen.none":
-    "Esta pantalla aún no tiene nada que mostrar. Elige una pantalla en su perfil en el panel, en Perfiles de dispositivo.",
+  "kitchen_screen.none": "Este dispositivo no tiene ninguna pantalla de cocina seleccionada.",
   "kitchen_screen.unavailable": "Esta pantalla ya no está disponible: {screen}",
   "kitchen_screen.switched": "Ahora muestra: {screen}",
   "kitchen_screen.choose_again": "Este dispositivo no tiene estaciones ni zonas que mostrar aquí.",
@@ -4400,7 +4391,7 @@ export const es: Record<StringKey, string> = {
   "floor.split_title": "Separar {table}",
   "floor.split_parts": "Mesas que se separan",
   "floor.split_none": "No hay mesas seleccionadas para separar.",
-  "floor.split_all": "Todas las mesas están seleccionadas. Al menos una debe seguir unida.",
+  "floor.split_all": "Se han seleccionado todas las mesas. Al menos una debe seguir unida.",
   "floor.split_strands": "Deja una de las mesas de los clientes.",
   "floor.split_guests_move": "Los clientes pasan a {table}",
   "floor.back_to_saved": "Volver a su sitio",
@@ -5263,8 +5254,6 @@ export const es: Record<StringKey, string> = {
   "table.keep_as_tip": "Dejar {amount} de propina",
   "table.finish_overpaid":
     "No se puede cerrar la mesa porque se pagaron {amount} de más en la {bill}.",
-  "table.finish_overpaid_give_back":
-    "No se puede cerrar la mesa porque se pagaron {amount} de más en la {bill}. El exceso no se puede conservar como propina.",
   "table.go_to_bill": "Ir a la {bill}",
   "table.bill_overpaid": "{amount} de más",
   "table.finish": "Cerrar mesa",
@@ -5284,8 +5273,7 @@ export const es: Record<StringKey, string> = {
     "Pasado a {table}. Se han pagado {amount} de más: devuelve lo que sobra en su cuenta.",
   "counter.held_move_draft_conflict":
     "Otra persona tiene platos sin enviar en este pedido aparcado.",
-  "bill.pay_with_bill_payments":
-    "No se pudo cobrar de esta forma porque parte de la cuenta ya está pagada.",
+  "bill.pay_with_bill_payments": "Parte de esta cuenta ya está pagada.",
   "bill.received_exceeds_total_excess":
     "Mover estos artículos dejaría un total de {amount} menos de lo que ya se ha pagado en esta cuenta.",
   "bill.received_exceeds_total_line_excess":
@@ -5916,8 +5904,6 @@ export const es: Record<StringKey, string> = {
   "custom_item.rate": "IVA para llevar",
   "custom_item.rate_required": "Elige el IVA para llevar",
   "custom_item.no_takeaway_rates":
-    "La zona fiscal de este local no tiene un tipo de IVA para llevar, así que este artículo no se puede añadir a un pedido para llevar. Este pedido no puede pasar a Para tomar aquí.",
-  "custom_item.no_takeaway_rates_eat_here":
     "La zona fiscal de este local no tiene un tipo de IVA para llevar, así que este artículo no se puede añadir a un pedido para llevar.",
   "custom_item.order_sending": "No se añadió el artículo porque el pedido se está enviando.",
   "custom_item.approval_prompt":

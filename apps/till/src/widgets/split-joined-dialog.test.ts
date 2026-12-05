@@ -341,7 +341,9 @@ it("speaks Spanish", async () => {
   expect(seatsField(el)!.label).toBe("Plazas para lo que queda");
   await choose(el, ["c3", "c4", "c5"]);
   await press(el);
-  expect(pick(el).error).toBe("Deja al menos 1 mesa unida.");
+  expect(pick(el).error).toBe(
+    "Se han seleccionado todas las mesas. Al menos una debe seguir unida.",
+  );
   await choose(el, ["c3", "c4"]);
   expect(text(el)).toContain("Los clientes pasan a Counter 5");
   await choose(el, []);

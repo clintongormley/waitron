@@ -616,8 +616,8 @@ const closingLines = {
     es: es["settlement.closing_switched_off"].replace("{printer}", "Bar"),
   },
   "no-printer": {
-    en: "This device has no receipt printer. The receipt will print if it gets one within a day. Email is unavailable for this receipt.",
-    es: es["settlement.closing_no_printer_no_email"],
+    en: "This device has no receipt printer. The receipt will print if it gets one within a day.",
+    es: es["settlement.closing_no_printer"],
   },
   "not-allowed": {
     en: "This device may not print or email receipts.",

@@ -4486,7 +4486,6 @@ export class TillTableOrderScreen extends LitElement {
       const id = firstUnpaid.workingOrderId;
       return finishOverpaidRefusal(
         firstUnpaid,
-        this.tipsEnabled && this.takesPayment,
         id === this.orderId
           ? undefined
           : () => this.#dispatch("take-payment", { workingOrderId: id }),
