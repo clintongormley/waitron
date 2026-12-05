@@ -107,6 +107,9 @@ it("shows an example report while reporting is on or off, and keeps it after a c
   await expect.poll(() => example()?.textContent).toBe(JSON.stringify(JSON.parse(body), null, 2));
   expect(example()!.getAttribute("aria-label")).toBe("Example report");
   expect(getComputedStyle(example()!).whiteSpace).toBe("pre-wrap");
+  const heading = getComputedStyle(el.shadowRoot!.querySelector("h3")!);
+  expect(heading.fontSize).toBe("12px");
+  expect(heading.fontWeight).toBe("600");
   await expectNoA11yViolations(el);
   click(el, "error-reports-toggle");
   await expect

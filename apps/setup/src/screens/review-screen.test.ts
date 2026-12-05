@@ -86,6 +86,8 @@ it("shows the example report beside the choice, wrapping, and nothing in demo", 
   const label = q(el, "wt-text-preview")!.previousElementSibling!;
   expect(label.matches("p.group-help")).toBe(true);
   expect(label.textContent!.trim()).toBe("Example report");
+  expect(getComputedStyle(label).marginTop).toBe("12px");
+  expect(getComputedStyle(q(el, "wt-text-preview")!).marginTop).toBe("4px");
   expect(el.shadowRoot!.querySelectorAll("h3")).toHaveLength(0);
   el.draft = { ...fullDraft(), mode: "demo" };
   await el.updateComplete;

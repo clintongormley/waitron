@@ -65,6 +65,9 @@ export class SetupReviewScreen extends LitElement {
         margin: var(--wt-space-1) 0 0;
         color: var(--wt-color-text-muted);
       }
+      .example-label {
+        margin-block-start: var(--wt-space-3);
+      }
       .report-choice {
         display: flex;
         align-items: center;
@@ -75,7 +78,7 @@ export class SetupReviewScreen extends LitElement {
         accent-color: var(--wt-color-primary);
       }
       wt-text-preview {
-        margin: var(--wt-space-2) 0 0;
+        margin: var(--wt-space-1) 0 0;
       }
       .group-header wt-button {
         margin-inline-start: auto;
@@ -262,7 +265,9 @@ export class SetupReviewScreen extends LitElement {
               ${
                 this.errorReportExample === undefined
                   ? html`<p class="group-help">${t("review.error_reports_no_example")}</p>`
-                  : html`<p class="group-help">${t("review.error_reports_example")}</p>
+                  : html`<p class="group-help example-label">
+                        ${t("review.error_reports_example")}
+                      </p>
                       <wt-text-preview
                         .label=${t("review.error_reports_example")}
                         .text=${JSON.stringify(JSON.parse(this.errorReportExample), null, 2)}
