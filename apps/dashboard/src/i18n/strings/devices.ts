@@ -86,6 +86,28 @@ export const catalanDevices = {
     "Aquest perfil no pot fer servir aquest lector de targetes o el lector està desactivat. Tria’n un altre",
   "device_profiles.title": "Perfils de dispositiu",
   "device_profiles.create": "Afegeix un perfil",
+  "device_profiles.add_title": "Afegeix un perfil",
+  "device_profiles.purpose_lead":
+    "Per a què es faran servir els dispositius amb aquest perfil? Activarem les funcions habituals. Podràs canviar-les al pas següent.",
+  "device_profiles.purpose.counter": "Caixa de taulell",
+  "device_profiles.purpose.waiter": "Telèfon o tauleta de cambrer",
+  "device_profiles.purpose.station": "Pantalla d’estació de cuina",
+  "device_profiles.purpose.pass": "Pantalla del passe",
+  "device_profiles.purpose_detail.counter":
+    "Una caixa fixa a la barra o al taulell. Pren comandes, cobra en efectiu i amb targeta, imprimeix rebuts i obre el calaix.",
+  "device_profiles.purpose_detail.waiter":
+    "Per dur per la sala. Pren comandes a taula i cobra amb targeta.",
+  "device_profiles.purpose_detail.station":
+    "Una pantalla en una estació de cuina. Mostra els plats de l’estació per marcar-los com a llestos.",
+  "device_profiles.purpose_detail.pass":
+    "Una pantalla al passe. Mostra els plats de totes les estacions per enviar-los a preparar i donar-los sortida.",
+  "device_profiles.purpose_note":
+    "No podràs canviar el tipus més endavant. Per passar d’un perfil de caixa a un de cuina, afegeix un perfil nou.",
+  "device_profiles.purpose_next": "Següent",
+  "device_profiles.kind": "Tipus de dispositiu",
+  "device_profiles.kind.pos": "Caixa, telèfon o tauleta",
+  "device_profiles.kind.kds": "Pantalla de cuina",
+  "device_profiles.kind_fixed": "El tipus es fixa quan afegeixes el perfil.",
   "device_profiles.empty": "Encara no hi ha cap perfil de dispositiu",
   "device_profiles.duplicate": "Duplica",
   "device_profiles.copy_suffix": " (còpia)",
@@ -146,9 +168,6 @@ export const catalanDevices = {
   "device_profiles.narrowed_device": "{device} ja no mostra {lost}.",
   "device_profiles.move_up": "Mou amunt",
   "device_profiles.move_down": "Mou avall",
-  "device_profiles.form_factor": "Tipus de dispositiu",
-  "device_profiles.form_factor.pos": "Dispositiu de punt de venda",
-  "device_profiles.form_factor.kds": "Pantalla d’estació",
   "device_profiles.inactivity_timeout_label": "Tancament automàtic de la sessió (minuts)",
   "device_profiles.err_inactivity":
     "Introdueix els minuts amb un sol separador decimal o deixa el camp buit perquè no es tanqui mai.",
@@ -293,6 +312,28 @@ export const valencianDevices = {
   "devices.err_reader_not_allowed":
     "Este perfil no pot usar este lector de targetes o el lector està desactivat. Tria’n un altre",
   "device_profiles.create": "Afig un perfil",
+  "device_profiles.add_title": "Afig un perfil",
+  "device_profiles.purpose_lead":
+    "Per a què es faran servir els dispositius amb este perfil? Activarem les funcions habituals. Podràs canviar-les en el pas següent.",
+  "device_profiles.purpose.counter": "Caixa de taulell",
+  "device_profiles.purpose.waiter": "Telèfon o tauleta de cambrer",
+  "device_profiles.purpose.station": "Pantalla d’estació de cuina",
+  "device_profiles.purpose.pass": "Pantalla del passe",
+  "device_profiles.purpose_detail.counter":
+    "Una caixa fixa a la barra o al taulell. Pren comandes, cobra en efectiu i amb targeta, imprimix rebuts i obri el calaix.",
+  "device_profiles.purpose_detail.waiter":
+    "Per a portar per la sala. Pren comandes a taula i cobra amb targeta.",
+  "device_profiles.purpose_detail.station":
+    "Una pantalla en una estació de cuina. Mostra els plats de l’estació per a marcar-los com a llestos.",
+  "device_profiles.purpose_detail.pass":
+    "Una pantalla al passe. Mostra els plats de totes les estacions per a enviar-los a preparar i donar-los eixida.",
+  "device_profiles.purpose_note":
+    "No podràs canviar el tipus més avant. Per a passar d’un perfil de caixa a un de cuina, afig un perfil nou.",
+  "device_profiles.purpose_next": "Següent",
+  "device_profiles.kind": "Tipus de dispositiu",
+  "device_profiles.kind.pos": "Caixa, telèfon o tauleta",
+  "device_profiles.kind.kds": "Pantalla de cuina",
+  "device_profiles.kind_fixed": "El tipus es fixa quan afiges el perfil.",
   "device_profiles.setting_unavailable":
     "Este perfil no té esta pestanya. Tria «Cancel·la» per a tornar a la llista de perfils.",
   "device_profiles.search": "Busca perfils",

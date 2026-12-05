@@ -64,6 +64,9 @@ it.each(["en-GB", "es-ES"])(
             .toBeTruthy();
         const actual = new Set<string>();
         const form = screen.shadowRoot!.querySelector("[data-test=editor-form]")!;
+        const kindLabel = form.querySelector("[data-test=profile-form-factor] dt");
+        const kindTab = kindLabel?.closest("section[slot]")?.getAttribute("slot");
+        actual.add(JSON.stringify(["formFactor", kindLabel?.textContent?.trim(), kindTab]));
         for (const field of form.querySelectorAll<HTMLElement & { label?: string }>("[name]")) {
           const tab = field.closest("section[slot]")?.getAttribute("slot");
           const name = field.getAttribute("name")!;

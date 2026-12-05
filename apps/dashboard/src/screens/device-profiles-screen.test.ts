@@ -1,5 +1,7 @@
 import {
   selectProfileTab,
+  openNewProfile,
+  counterProfileFlags,
   profileAction,
   profileListRoot,
   withProfileListRead,
@@ -176,16 +178,20 @@ async function mount(api = stubApi()) {
 }
 
 it.each([
-  ["ca-ES", "Afegeix un perfil"],
-  ["ca-ES-valencia", "Afig un perfil"],
-] as const)("shows the Device profiles heading and add action in %s", async (locale, add) => {
-  const previous = currentLocale();
-  onTestFinished(() => setLocale(previous));
-  setLocale(locale);
-  const el = await mount();
-  expect(el.shadowRoot!.querySelector("h1")?.textContent?.trim()).toBe("Perfils de dispositiu");
-  expect(el.shadowRoot!.querySelector('[data-test="create"]')?.textContent?.trim()).toBe(add);
-});
+  ["es-ES", "Perfiles de dispositivo", "Añadir perfil"],
+  ["ca-ES", "Perfils de dispositiu", "Afegeix un perfil"],
+  ["ca-ES-valencia", "Perfils de dispositiu", "Afig un perfil"],
+] as const)(
+  "shows the Device profiles heading and add action in %s",
+  async (locale, heading, add) => {
+    const previous = currentLocale();
+    onTestFinished(() => setLocale(previous));
+    setLocale(locale);
+    const el = await mount();
+    expect(el.shadowRoot!.querySelector("h1")?.textContent?.trim()).toBe(heading);
+    expect(el.shadowRoot!.querySelector('[data-test="create"]')?.textContent?.trim()).toBe(add);
+  },
+);
 
 function change(el: DeviceProfilesScreen, testId: string, value: string) {
   el.shadowRoot!.querySelector(`[data-test=${testId}]`)!.dispatchEvent(
@@ -210,10 +216,6 @@ async function expectSaveQuiet(el: DeviceProfilesScreen) {
     "[data-test=profile-save]",
   )!;
   expect([button.variant, button.disabled]).toEqual(["secondary", true]);
-}
-
-function selectFormFactor(el: DeviceProfilesScreen, value: string) {
-  void chooseOption(el.shadowRoot!.querySelector("[data-test=profile-form-factor]")!, value);
 }
 
 describe("device profile editor tabs", () => {
@@ -306,40 +308,6 @@ describe("device profile editor tabs", () => {
   );
 
   it.each([
-    [
-      "where",
-      {
-        code: "device_profile.access_invalid",
-        params: { field: "departmentId", reason: "not_found" },
-      },
-    ],
-    ["general", { code: "device_profile.invalid", params: { reason: "bad_starting_screen" } }],
-  ] as const)(
-    "drops a %s tab's stale error when switching to a kind without that field",
-    async (tab, refusal) => {
-      const el = await mount(
-        stubApi({
-          updateDeviceProfile: vi.fn().mockRejectedValue(refusal),
-        }),
-      );
-      await profileAction(el, "edit-p1");
-      await flush(el);
-      rename(el);
-      await flush(el);
-      el.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-save]")!.click();
-      const tabs = el.shadowRoot!.querySelector("wt-tabs")!;
-      await vi.waitFor(() => expect(tabs.value).toBe(tab));
-      await vi.waitFor(() => expect(tabs.items.some((item) => item.marked)).toBe(true));
-      expect(tabs.items.some((item) => item.marked)).toBe(true);
-      await selectProfileTab(el, "general");
-      await chooseOption(el.shadowRoot!.querySelector("[data-test=profile-form-factor]")!, "kds");
-      await flush(el);
-      expect(tabs.items.some((item) => item.marked)).toBe(false);
-      expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
-    },
-  );
-
-  it.each([
     ["departmentId", "profile-department", "where"],
     ["admittedStaffRoleIds", "profile-roles", "who"],
     ["capabilities", "profile-actions", "capabilities"],
@@ -409,7 +377,7 @@ describe("device-profiles-screen list mode", () => {
     await table!.updateComplete;
     expect(table!.columns.map(({ label }) => label)).toEqual([
       "Name",
-      "Device type",
+      "Kind of device",
       "Where it serves",
       "Capabilities",
       "Actions",
@@ -456,7 +424,7 @@ describe("device-profiles-screen list mode", () => {
         (row) => row.dataset.rowKey,
       );
     expect(keys()).toEqual(["p1"]);
-    await userEvent.fill(tableSearchInput(table!.shadowRoot!), "Prep station display");
+    await userEvent.fill(tableSearchInput(table!.shadowRoot!), "Kitchen screen");
     await table!.updateComplete;
     expect(keys()).toEqual(["p2"]);
   });
@@ -697,29 +665,135 @@ describe("device-profiles-screen list mode", () => {
 });
 
 describe("device-profiles-screen editor form", () => {
-  it("Add profile opens a blank editor form (no id) and Save creates via createDeviceProfile", async () => {
+  it("opens the Add chooser from its address again when the screen reconnects", async () => {
+    history.replaceState(null, "", "/device-profiles/editor/new");
     const api = stubApi();
     const el = await mount(api);
-    const add = el.shadowRoot!.querySelector<HTMLElement>("[data-test=create]")!;
-    expect(add.textContent!.trim()).toBe("Añadir perfil");
-    add.click();
+    expect(el.shadowRoot!.querySelector("[data-test=profile-purpose]")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-test=editor-form]")).toBeNull();
+    el.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-purpose-next]")!.click();
+    await flush(el);
+    expect(el.shadowRoot!.querySelector("[data-test=editor-form]")).not.toBeNull();
+    expect(location.pathname).toBe("/device-profiles/editor/new");
+    expect(api.createDeviceProfile).not.toHaveBeenCalled();
+    const parent = el.parentElement!;
+    el.remove();
+    parent.append(el);
+    await flush(el);
+    expect(el.shadowRoot!.querySelector("[data-test=profile-purpose]")).not.toBeNull();
+    el.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-cancel]")!.click();
+    await flush(el);
+    expect(location.pathname).toBe("/device-profiles");
+  });
+
+  it("one Back from the clean Add editor returns to the profiles list", async () => {
+    history.replaceState(null, "", "/device-profiles");
+    const el = await mount();
+    await openNewProfile(el);
+    expect(location.pathname).toBe("/device-profiles/editor/new");
+    history.back();
+    await expect.poll(() => location.pathname).toBe("/device-profiles");
+    await expect.poll(() => el.shadowRoot!.querySelector("[data-test=editor-form]")).toBeNull();
+  });
+
+  it.each(["en-GB", "es-ES"])(
+    "shows the same device kind label in the list and General in %s",
+    async (locale) => {
+      setLocale(locale);
+      const el = await mount();
+      const table = el.shadowRoot!.querySelector("wt-data-table")!;
+      const label = table.columns.find(({ key }) => key === "formFactor")?.label;
+      const row = profileListRoot(el).querySelector('[data-row-key="p1"]')?.textContent;
+      await profileAction(el, "edit-p1");
+      await flush(el);
+      expect(label).toBe(
+        el.shadowRoot!.querySelector("[data-test=profile-form-factor] dt")?.textContent,
+      );
+      const kind = el.shadowRoot!.querySelector("[data-test=profile-form-factor] dd");
+      expect(kind?.textContent).toBeTruthy();
+      expect(row).toContain(kind!.textContent);
+    },
+  );
+
+  it("Cancel returns to the previous entry and Forward opens a fresh chooser", async () => {
+    history.replaceState(null, "", "/device-profiles");
+    const el = await mount();
+    el.shadowRoot!.querySelector<HTMLElement>("[data-test=create]")!.click();
+    const pass = () =>
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-choice-tile"]>(
+        "[data-test=profile-purpose-pass]",
+      );
+    await expect.poll(pass).not.toBeNull();
+    pass()!.click();
+    await el.updateComplete;
+    expect(pass()!.selected).toBe(true);
+    el.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-cancel]")!.click();
+    await expect.poll(() => location.pathname).toBe("/device-profiles");
+    history.forward();
+    await expect.poll(() => location.pathname).toBe("/device-profiles/editor/new");
+    await expect.poll(pass).not.toBeNull();
+    expect(pass()!.selected).toBe(false);
+    expect(
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-choice-tile"]>(
+        "[data-test=profile-purpose-counter]",
+      )!.selected,
+    ).toBe(true);
+  });
+
+  it("starts a Pass from a choice made with the keyboard", async () => {
+    setLocale("en-GB");
+    history.replaceState(null, "", "/device-profiles");
+    const api = stubApi({ listReaders: vi.fn().mockRejectedValue({ code: "connection.failed" }) });
+    const el = await mount(api);
+    el.shadowRoot!.querySelector<HTMLElement>("[data-test=create]")!.click();
+    await flush(el);
+    expect(location.pathname).toBe("/device-profiles/editor/new");
+    const pass = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-choice-tile"]>(
+      "[data-test=profile-purpose-pass]",
+    )!;
+    await pass.updateComplete;
+    pass.focus();
+    await userEvent.keyboard("{Enter}");
+    await flush(el);
+    el.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-purpose-next]")!.click();
+    await flush(el);
+    expect(el.shadowRoot!.querySelector("[data-test=profile-form-factor]")?.textContent).toContain(
+      "Kitchen screen",
+    );
+    await expectSaveQuiet(el);
+    expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
+    rename(el, "New pass");
+    await flush(el);
+    el.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-save]")!.click();
+    await flush(el);
+    const [, flags, kind, timeout, , extras] = vi.mocked(api.createDeviceProfile).mock.calls[0]!;
+    expect(flags).toEqual([
+      "act-as-kds",
+      "take-orders",
+      "prepare-orders",
+      "hand-over-orders",
+      "run-the-pass",
+    ]);
+    expect([kind, timeout]).toEqual(["kds", null]);
+    expect(extras?.kitchenScreens).toEqual({ pass: { stationIds: null, zoneIds: null } });
+  });
+
+  it("creates a named profile without an existing id", async () => {
+    const api = stubApi();
+    const el = await mount(api);
+    await openNewProfile(el);
     await el.updateComplete;
     const form = el.shadowRoot!.querySelector("[data-test=editor-form]")!;
     expect(form).toBeTruthy();
     expect(form.getAttribute("data-editing-id")).toBeNull();
     change(el, "profile-name", "Kitchen tablet");
     await el.updateComplete;
-    await el.updateComplete;
-    selectFormFactor(el, "pos");
-    await el.updateComplete;
-    toggle(el, "cap-take-orders", true);
-    await el.updateComplete;
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-save]")!.click();
     await flush(el);
     expect(api.createDeviceProfile).toHaveBeenCalledWith(
       "Kitchen tablet",
 
-      ["take-orders"],
+      counterProfileFlags,
       "pos",
       null,
       NO_PRINTERS,
@@ -729,22 +803,21 @@ describe("device-profiles-screen editor form", () => {
     expect(el.shadowRoot!.querySelector("[data-test=editor-form]")).toBeNull();
   });
 
-  it("lets a POS profile enable receipt printing", async () => {
+  it("lets a new till turn receipt printing off", async () => {
     const api = stubApi();
     const el = await mount(api);
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=create]")!.click();
+    await openNewProfile(el);
     await el.updateComplete;
     change(el, "profile-name", "Waiter");
-    selectFormFactor(el, "pos");
     await el.updateComplete;
-    toggle(el, "cap-print-receipt", true);
+    toggle(el, "cap-print-receipt", false);
     await el.updateComplete;
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-save]")!.click();
     await flush(el);
     expect(api.createDeviceProfile).toHaveBeenCalledWith(
       "Waiter",
 
-      ["print-receipt"],
+      counterProfileFlags.filter((flag) => flag !== "print-receipt"),
       "pos",
       null,
       NO_PRINTERS,
@@ -755,10 +828,9 @@ describe("device-profiles-screen editor form", () => {
   it("draws a staff schedule switch whose save sends show-schedule", async () => {
     const api = stubApi();
     const el = await mount(api);
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=create]")!.click();
+    await openNewProfile(el, "waiter");
     await el.updateComplete;
     change(el, "profile-name", "Waiter");
-    selectFormFactor(el, "pos");
     await el.updateComplete;
     const scheduleSwitch = el.shadowRoot!.querySelector("[data-test=cap-show-schedule]")!;
     // Shipped locale is es-ES.
@@ -770,7 +842,17 @@ describe("device-profiles-screen editor form", () => {
     expect(api.createDeviceProfile).toHaveBeenCalledWith(
       "Waiter",
 
-      ["show-schedule"],
+      [
+        "integrated-card-payment",
+        "print-receipt",
+        "show-schedule",
+        "take-cash",
+        "take-orders",
+        "hand-keyed-card-payment",
+        "prepare-orders",
+        "hand-over-orders",
+        "clock-in",
+      ],
       "pos",
       null,
       NO_PRINTERS,
@@ -778,25 +860,24 @@ describe("device-profiles-screen editor form", () => {
     );
   });
 
-  it("draws a Takes cash switch whose save sends take-cash", async () => {
+  it("draws a Takes cash switch and saves it turned off", async () => {
     const api = stubApi();
     const el = await mount(api);
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=create]")!.click();
+    await openNewProfile(el);
     await el.updateComplete;
     change(el, "profile-name", "Waiter");
-    selectFormFactor(el, "pos");
     await el.updateComplete;
     const cashSwitch = el.shadowRoot!.querySelector("[data-test=cap-take-cash]")!;
     // Shipped locale is es-ES.
     expect(cashSwitch.getAttribute("label")).toBe("Cobra en efectivo");
-    toggle(el, "cap-take-cash", true);
+    toggle(el, "cap-take-cash", false);
     await el.updateComplete;
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-save]")!.click();
     await flush(el);
     expect(api.createDeviceProfile).toHaveBeenCalledWith(
       "Waiter",
 
-      ["take-cash"],
+      counterProfileFlags.filter((flag) => flag !== "take-cash"),
       "pos",
       null,
       NO_PRINTERS,
@@ -804,10 +885,10 @@ describe("device-profiles-screen editor form", () => {
     );
   });
 
-  it("Add profile defaults to POS with no permissions selected", async () => {
+  it("starts a Counter with counter capabilities and no kitchen screen", async () => {
     const api = stubApi();
     const el = await mount(api);
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=create]")!.click();
+    await openNewProfile(el);
     await el.updateComplete;
     change(el, "profile-name", "Counter");
     await el.updateComplete;
@@ -816,7 +897,7 @@ describe("device-profiles-screen editor form", () => {
     expect(api.createDeviceProfile).toHaveBeenCalledWith(
       "Counter",
 
-      [],
+      counterProfileFlags,
       "pos",
       null,
       NO_PRINTERS,
@@ -824,33 +905,14 @@ describe("device-profiles-screen editor form", () => {
     );
   });
 
-  it.each([
-    ["en-GB", "Device type", "POS device", "Prep station display"],
-    ["es-ES", "Tipo de dispositivo", "Dispositivo TPV", "Pantalla de estación"],
-  ])("offers the two device kinds on a new profile in %s", async (locale, label, pos, prep) => {
-    setLocale(locale);
-    const el = await mount(stubApi());
-    const table = el.shadowRoot!.querySelector("wt-data-table")!;
-    const columnLabel = table.columns.find(({ key }) => key === "formFactor")?.label;
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=create]")!.click();
-    await el.updateComplete;
-    const field = el.shadowRoot!.querySelector<Combobox>("[data-test=profile-form-factor]")!;
-    expect([columnLabel, field.label]).toEqual([label, label]);
-    expect(field.options.map(({ value, label }) => ({ value, label }))).toEqual([
-      { value: "pos", label: pos },
-      { value: "kds", label: prep },
-    ]);
-    expect(field.value).toBe("pos");
-  });
-
   it("Save refuses an empty name (banner shown, no write)", async () => {
     const api = stubApi();
     const el = await mount(api);
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=create]")!.click();
+    await openNewProfile(el);
     await el.updateComplete;
     change(el, "profile-name", "   ");
     // A name of spaces alone is no change; another edit makes the form one Save can press.
-    toggle(el, "cap-take-cash", true);
+    toggle(el, "cap-take-cash", false);
     await el.updateComplete;
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-save]")!.click();
     await flush(el);
@@ -878,19 +940,21 @@ describe("device-profiles-screen editor form", () => {
       "[data-test=cap-act-as-kds]",
     )!;
     expect(kdsSwitch).toBeNull();
-    // The form-factor picker pre-selects the loaded profile's form factor (p1 is a till).
-    const formFactor = el.shadowRoot!.querySelector<Combobox>("[data-test=profile-form-factor]")!;
-    expect(formFactor.value).toBe("pos");
+    expect(el.shadowRoot!.querySelector("[data-test=profile-form-factor] dd")?.textContent).toBe(
+      "Caja, teléfono o tableta",
+    );
   });
 
-  it("Edit pre-selects a non-default form factor and Save sends it via updateDeviceProfile", async () => {
+  it("shows a kitchen profile’s fixed kind and keeps it when renaming", async () => {
     const kdsProfile: DeviceProfile = { ...profiles[0], formFactor: "kds" };
     const api = stubApi({ getDeviceProfile: vi.fn().mockResolvedValue(kdsProfile) });
     const el = await mount(api);
     await profileAction(el, "edit-p1");
     await flush(el);
-    const formFactor = el.shadowRoot!.querySelector<Combobox>("[data-test=profile-form-factor]")!;
-    expect(formFactor.value).toBe("kds");
+    expect(el.shadowRoot!.querySelector("[data-test=profile-form-factor] dd")?.textContent).toBe(
+      "Pantalla de cocina",
+    );
+    expect(el.shadowRoot!.querySelector("wt-combobox[data-test=profile-form-factor]")).toBeNull();
     rename(el, "Kitchen counter");
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-save]")!.click();
     await flush(el);
@@ -991,28 +1055,11 @@ describe("device-profiles-screen editor form", () => {
     return { api, el };
   }
 
-  it("a till profile changed to kitchen saves a null wait and no roles", async () => {
+  it("a till profile keeps its wait when saving changed job roles", async () => {
     const { api, el } = await editTillWithWaitAndWaiter();
     toggle(el, "profile-role-job-chef", true);
     await flush(el);
-    selectFormFactor(el, "kds");
     await flush(el);
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-save]")!.click();
-    await flush(el);
-
-    const call = vi.mocked(api.updateDeviceProfile).mock.calls[0]!;
-    expect(call[3]).toBe("kds");
-    expect(call[4]).toBeNull();
-    expect(call[6] ?? {}).not.toHaveProperty("admittedStaffRoleIds");
-  });
-
-  it("a till profile switched to kitchen and back before saving still sends its wait and ticked roles", async () => {
-    const { api, el } = await editTillWithWaitAndWaiter();
-    toggle(el, "profile-role-job-chef", true);
-    await flush(el);
-    selectFormFactor(el, "kds");
-    await flush(el);
-    selectFormFactor(el, "pos");
     await flush(el);
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-save]")!.click();
     await flush(el);
@@ -1054,7 +1101,7 @@ describe("device-profiles-screen editor form", () => {
   it("Cancel discards the form and returns to the list", async () => {
     const api = stubApi();
     const el = await mount(api);
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=create]")!.click();
+    await openNewProfile(el);
     await el.updateComplete;
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-cancel]")!.click();
     await el.updateComplete;
@@ -1068,7 +1115,7 @@ describe("device-profiles-screen editor form", () => {
       createDeviceProfile: vi.fn().mockRejectedValue({ code: "device_profile.name_taken" }),
     });
     const el = await mount(api);
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=create]")!.click();
+    await openNewProfile(el);
     await el.updateComplete;
     change(el, "profile-name", "Front counter");
     await el.updateComplete;
@@ -1094,8 +1141,7 @@ it.each(["create", "edit-p1"])(
       )
       .mockResolvedValue(profiles[0]);
     const el = await mount(stubApi({ createDeviceProfile: save, updateDeviceProfile: save }));
-    if (action === "create")
-      el.shadowRoot!.querySelector<HTMLElement>("[data-test=create]")!.click();
+    if (action === "create") await openNewProfile(el);
     else await profileAction(el, action);
     await flush(el);
     change(el, "profile-name", "Retry profile");
@@ -1240,38 +1286,6 @@ type Combobox = HTMLElement & {
 };
 
 describe("device-profiles-screen fields", () => {
-  const box = (el: DeviceProfilesScreen, selector: string) =>
-    el.shadowRoot!.querySelector(`wt-combobox${selector}`) as Combobox | null;
-
-  it("picks the form factor from a labelled dropdown showing the profile's own", async () => {
-    const api = stubApi();
-    const el = await mount(api);
-    await profileAction(el, "edit-p1");
-    await flush(el);
-
-    const formFactor = box(el, "[data-test=profile-form-factor]")!;
-    expect(formFactor.name).toBe("formFactor");
-    expect(formFactor.label).toBe(t("device_profiles.form_factor"));
-    expect(formFactor.search).toBe("auto");
-    expect(formFactor.options.map((o) => o.value)).toEqual(["pos", "kds"]);
-    expect(formFactor.options.find(({ value }) => value === "pos")?.label).toBe("Dispositivo TPV");
-    expect(formFactor.value).toBe("pos");
-
-    await chooseOption(formFactor, "kds");
-    await el.updateComplete;
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-save]")!.click();
-    await flush(el);
-    expect(api.updateDeviceProfile).toHaveBeenCalledWith(
-      "p1",
-      "Front counter",
-
-      [],
-      "kds",
-      null,
-      NO_PRINTERS,
-    );
-  });
-
   it("draws no home page section and reads no layout choices", async () => {
     const api = stubApi();
     expect("getDeviceHomeLayouts" in api).toBe(false);
@@ -1562,7 +1576,7 @@ describe("device-profiles-screen printer lists", () => {
   it("creates a new profile with the lists chosen in its editor", async () => {
     const api = stubApi({ listPrinters: vi.fn().mockResolvedValue(venuePrinters) });
     const el = await mount(api);
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=create]")!.click();
+    await openNewProfile(el);
     await el.updateComplete;
     change(el, "profile-name", "Register");
     toggle(el, "receipt-printers-pr2", true);
@@ -1572,7 +1586,7 @@ describe("device-profiles-screen printer lists", () => {
     expect(api.createDeviceProfile).toHaveBeenCalledWith(
       "Register",
 
-      [],
+      counterProfileFlags,
       "pos",
       null,
       { receiptPrinterIds: ["pr2"], paymentSlipPrinterIds: ["pr1"] },
@@ -1599,7 +1613,7 @@ describe("device-profiles-screen printer lists", () => {
     await el.updateComplete;
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-cancel]")!.click();
     await flush(el);
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=create]")!.click();
+    await openNewProfile(el);
     await el.updateComplete;
     expect(switchedOn(el, "receipt-printers")).toEqual([]);
     expect(switchedOn(el, "payment-slip-printers")).toEqual([]);
@@ -2004,44 +2018,12 @@ describe("device-profiles-screen kitchen screens", () => {
     });
   });
 
-  it("keeps a pass monitor in the draft and in what is sent when the form factor changes", async () => {
+  it("creates a kitchen display with the stations chosen", async () => {
     const api = stubApi({ listStations: vi.fn().mockResolvedValue(venueStations) });
     const el = await mount(api);
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=create]")!.click();
-    await flush(el);
-    change(el, "profile-name", "Pass board");
-    selectFormFactor(el, "kds");
-    await flush(el);
-    change(el, "profile-kitchen-screens", "pass_monitor");
-    await flush(el);
-    selectFormFactor(el, "pos");
-    await flush(el);
-    expect(kitchenChoice(el, "")?.checked).toBe(true);
-    selectFormFactor(el, "kds");
-    await flush(el);
-    expect(
-      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
-        "[data-test=profile-kitchen-screens]",
-      )?.value,
-    ).toBe("pass_monitor");
-    selectFormFactor(el, "pos");
-    await flush(el);
-    await save(el);
-    expect(vi.mocked(api.createDeviceProfile).mock.calls[0]![5]).toEqual({
-      ...ORDERING,
-      kitchenScreens: { pass_monitor: { stationIds: null, zoneIds: null } },
-    });
-  });
-
-  it("creates a kitchen display with the screens chosen, and a till with none sends none", async () => {
-    const api = stubApi({ listStations: vi.fn().mockResolvedValue(venueStations) });
-    const el = await mount(api);
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=create]")!.click();
+    await openNewProfile(el, "station");
     await flush(el);
     change(el, "profile-name", "Kitchen 2");
-    selectFormFactor(el, "kds");
-    await flush(el);
-    change(el, "profile-kitchen-screens", "station");
     await flush(el);
     toggle(el, "profile-station-screen-every-station", false);
     await flush(el);
@@ -2049,7 +2031,10 @@ describe("device-profiles-screen kitchen screens", () => {
     toggle(el, "profile-station-screen-station-s3", false);
     await flush(el);
     await save(el);
-    expect(vi.mocked(api.createDeviceProfile).mock.calls[0]![5]).toEqual({
+    const [, flags, kind, timeout, , extras] = vi.mocked(api.createDeviceProfile).mock.calls[0]!;
+    expect(flags).toEqual(["act-as-kds", "take-orders", "prepare-orders", "hand-over-orders"]);
+    expect([kind, timeout]).toEqual(["kds", null]);
+    expect(extras).toEqual({
       kitchenScreens: { station: { stationIds: ["s1"], zoneIds: null } },
     });
   });
@@ -2282,7 +2267,7 @@ describe("device-profiles-screen where a profile serves and who signs in (W97)",
 
   async function openCreate(api = stubApi()) {
     const el = await mount(api);
-    q(el, "create")!.click();
+    await openNewProfile(el);
     await flush(el);
     change(el, "profile-name", "Patio");
     await el.updateComplete;
@@ -2371,11 +2356,11 @@ describe("device-profiles-screen where a profile serves and who signs in (W97)",
         }),
     });
     const el = await mount(api);
-    q(el, "create")!.click();
+    await openNewProfile(el);
     await flush(el);
     q(el, "profile-cancel")!.click();
     await flush(el);
-    q(el, "create")!.click();
+    await openNewProfile(el);
     await flush(el);
     arriveLate(scopeChoices);
     await flush(el);
@@ -2394,7 +2379,7 @@ describe("device-profiles-screen where a profile serves and who signs in (W97)",
     const el = await mount(api);
     await profileAction(el, "edit-p1");
     await flush(el);
-    q(el, "create")!.click();
+    await openNewProfile(el);
     await flush(el);
     change(el, "profile-name", "Patio");
     await flush(el);
@@ -2621,13 +2606,13 @@ describe("device-profiles-screen where a profile serves and who signs in (W97)",
   });
 
   it("draws actions and screens as separate groups, and offers a kitchen display taking, preparing and handing over", async () => {
-    const { api, el } = await openEdit({
+    const { el } = await openEdit({
       ...profiles[0]!,
       capabilities: ["take-orders", "open-cash-drawer", "act-as-kds", "prepare-orders"],
     });
-    const flags = (group: string) =>
-      [...q(el, group)!.querySelectorAll<Field>("wt-switch")].map((s) => s.dataset.test);
-    expect(flags("profile-actions")).toEqual([
+    const flags = (screen: DeviceProfilesScreen, group: string) =>
+      [...q(screen, group)!.querySelectorAll<Field>("wt-switch")].map((s) => s.dataset.test);
+    expect(flags(el, "profile-actions")).toEqual([
       "cap-take-orders",
       "cap-take-cash",
       "cap-integrated-card-payment",
@@ -2636,20 +2621,28 @@ describe("device-profiles-screen where a profile serves and who signs in (W97)",
       "cap-print-receipt",
       "cap-open-cash-drawer",
     ]);
-    expect(flags("profile-all-screens")).toEqual(["cap-prepare-orders", "cap-hand-over-orders"]);
-    selectFormFactor(el, "kds");
-    await flush(el);
-    expect(flags("profile-actions")).toEqual([
+    expect(flags(el, "profile-all-screens")).toEqual([
+      "cap-prepare-orders",
+      "cap-hand-over-orders",
+    ]);
+    await cleanupWidgets();
+    const { api, el: kitchen } = await openEdit({
+      ...profiles[0]!,
+      formFactor: "kds",
+      capabilities: ["take-orders", "open-cash-drawer", "act-as-kds", "prepare-orders"],
+    });
+    expect(flags(kitchen, "profile-actions")).toEqual([
       "cap-take-orders",
       "cap-prepare-orders",
       "cap-hand-over-orders",
     ]);
-    expect(flags("profile-screens")).toContain("cap-run-the-pass");
-    expect(text(el, "actions-hint")).toBe(t("device_profiles.shared_display_actions_hint"));
-    expect(q(el, "profile-department")).toBeNull();
-    expect(q(el, "profile-roles")).toBeNull();
-    expect(q(el, "profile-starting-screen")).toBeNull();
-    await save(el);
+    expect(flags(kitchen, "profile-screens")).toContain("cap-run-the-pass");
+    expect(text(kitchen, "actions-hint")).toBe(t("device_profiles.shared_display_actions_hint"));
+    expect(q(kitchen, "profile-department")).toBeNull();
+    expect(q(kitchen, "profile-roles")).toBeNull();
+    expect(q(kitchen, "profile-starting-screen")).toBeNull();
+    rename(kitchen);
+    await save(kitchen);
     expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![2]).toEqual([
       "act-as-kds",
       "take-orders",
@@ -2926,7 +2919,7 @@ describe("device-profiles-screen where a profile serves and who signs in (W97)",
       ),
     });
     const el = await mount(api);
-    q(el, "create")!.click();
+    await openNewProfile(el);
     await flush(el);
     arrive(scopeChoices);
     await flush(el);
@@ -3093,15 +3086,6 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
   function savedExtras(api: DashboardApi) {
     return vi.mocked(api.updateDeviceProfile).mock.calls[0]![6];
   }
-
-  it("changing an edited printer default to a kitchen profile sends no hidden default", async () => {
-    const { api, el } = await editListed();
-    await chooseOption(field(el, "receipt-printers-default"), "pr2");
-    await chooseOption(field(el, "profile-form-factor"), "kds");
-    await save(el);
-    expect(api.updateDeviceProfile).toHaveBeenCalledTimes(1);
-    expect(savedExtras(api) ?? {}).not.toHaveProperty("receiptPrinterDefaultId");
-  });
 
   it("a kitchen profile offers no payment or receipt equipment and saves empty printer lists", async () => {
     const { api, el } = await editListed(
@@ -4064,28 +4048,6 @@ it("decimal input inactivity refuses ambiguous marks without clearing the timeou
   expect(save.disabled).toBe(false);
 });
 
-it("an invalid wait typed on a till profile does not block saving it as a kitchen profile", async () => {
-  const phone: DeviceProfile = { ...profiles[0]!, formFactor: "pos", inactivityTimeoutSeconds: 90 };
-  const api = stubApi({ getDeviceProfile: vi.fn().mockResolvedValue(phone) });
-  const el = await mount(api);
-  await profileAction(el, "edit-p1");
-  await flush(el);
-  const control = el.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-inactivity]")!;
-  const native = control.shadowRoot!.querySelector("input")!;
-  native.value = "1,2,3";
-  native.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
-  await el.updateComplete;
-  await chooseOption(el.shadowRoot!.querySelector("[data-test=profile-form-factor]")!, "kds");
-  await flush(el);
-  el.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-save]")!.click();
-  await flush(el);
-  expect(api.updateDeviceProfile).toHaveBeenCalledOnce();
-  const call = vi.mocked(api.updateDeviceProfile).mock.calls[0]!;
-  expect(call[3]).toBe("kds");
-  expect(call[4]).toBeNull();
-  expect(call[6] ?? {}).not.toHaveProperty("admittedStaffRoleIds");
-});
-
 describe("the printer lists while the venue's printers are not read", () => {
   const loading = { en: "Loading printers…", es: "Cargando impresoras…" } as const;
   const bottom = (el: DeviceProfilesScreen) =>
@@ -4103,7 +4065,7 @@ describe("the printer lists while the venue's printers are not read", () => {
         const el = await mount(
           stubApi({ listPrinters: vi.fn().mockReturnValue(new Promise(() => undefined)) }),
         );
-        el.shadowRoot!.querySelector<HTMLElement>("[data-test=create]")!.click();
+        await openNewProfile(el);
         await flush(el);
         expect(el.shadowRoot!.querySelector("[data-test=editor-form]")).not.toBeNull();
         expect(noPrinters(el)).toBeNull();
@@ -4125,8 +4087,7 @@ describe("the printer lists while the venue's printers are not read", () => {
           codeMessage("connection.failed"),
         ),
       );
-      if (open === "create")
-        el.shadowRoot!.querySelector<HTMLElement>("[data-test=create]")!.click();
+      if (open === "create") await openNewProfile(el);
       else await profileAction(el, open);
       await flush(el);
       expect(el.shadowRoot!.querySelector("[data-test=editor-form]")).not.toBeNull();
@@ -4140,7 +4101,7 @@ describe("the printer lists while the venue's printers are not read", () => {
     const liveData = new LiveData();
     const listPrinters = vi.fn().mockRejectedValue({ code: "connection.failed" });
     const el = await mount(stubApi({ listPrinters, liveData } as Partial<DashboardApi>));
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=create]")!.click();
+    await openNewProfile(el);
     await flush(el);
     expect(bottom(el)).toBe(codeMessage("connection.failed"));
     listPrinters.mockResolvedValue([
@@ -4167,7 +4128,7 @@ describe("the printer lists while the venue's printers are not read", () => {
         codeMessage("connection.failed"),
       ),
     );
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=create]")!.click();
+    await openNewProfile(el);
     await flush(el);
     expect(el.shadowRoot!.querySelector("[data-test=editor-form]")).not.toBeNull();
     expect(bottom(el)).toBe(codeMessage("connection.failed"));
@@ -4204,7 +4165,7 @@ describe("the printer lists while the venue's printers are not read", () => {
       confirmation.shadowRoot!.querySelector<HTMLElement>('[data-test="delete-cancel"]')!,
     );
     await closed;
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=create]")!.click();
+    await openNewProfile(el);
     await flush(el);
     expect(bottom(el)).toBe(codeMessage("connection.failed"));
   });
@@ -4213,7 +4174,7 @@ describe("the printer lists while the venue's printers are not read", () => {
     const liveData = new LiveData();
     const listPrinters = vi.fn().mockRejectedValue({ code: "connection.failed" });
     const el = await mount(stubApi({ listPrinters, liveData } as Partial<DashboardApi>));
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=create]")!.click();
+    await openNewProfile(el);
     await flush(el);
     expect(loadingLine(el)).toBeNull();
     listPrinters.mockReturnValue(new Promise(() => undefined));
@@ -4228,7 +4189,7 @@ describe("the printer lists while the venue's printers are not read", () => {
     const liveData = new LiveData();
     const listPrinters = vi.fn().mockResolvedValue([]);
     const el = await mount(stubApi({ listPrinters, liveData } as Partial<DashboardApi>));
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=create]")!.click();
+    await openNewProfile(el);
     await flush(el);
     expect(noPrinters(el)).not.toBeNull();
     listPrinters.mockRejectedValue({ code: "connection.failed" });
@@ -4246,7 +4207,7 @@ describe("the printer lists while the venue's printers are not read", () => {
     );
     const alert = () => inScreenOrRow(el, "[role=alert]")?.textContent?.trim();
     await vi.waitFor(() => expect(alert()).toBe(codeMessage("connection.failed")));
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=create]")!.click();
+    await openNewProfile(el);
     await flush(el);
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-cancel]")!.click();
     await flush(el);
@@ -4602,16 +4563,16 @@ describe("a device profile's address", () => {
     expect(profileListRoot(el).querySelector('[data-row-key="p1"]')).toBeTruthy();
   });
 
-  it("keeps a new profile's editor when the address comes back from another page naming no profile", async () => {
+  it("keeps a new profile's editor when its address comes back from another page", async () => {
     history.replaceState(null, "", "/device-profiles");
     const el = await mount();
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=create]")!.click();
+    await openNewProfile(el);
     await el.updateComplete;
     change(el, "profile-name", "New counter");
     await el.updateComplete;
     history.replaceState(null, "", "/profile");
     window.dispatchEvent(new PopStateEvent("popstate"));
-    history.replaceState(null, "", "/device-profiles");
+    history.replaceState(null, "", "/device-profiles/editor/new");
     window.dispatchEvent(new PopStateEvent("popstate"));
     await flush(el);
     expect(
@@ -4720,10 +4681,10 @@ it("keeps a card-reader load refusal through live profiles", async () => {
 describe("the editor's message in a short scroller", () => {
   it("lies directly above the held Save row and in view after a refusal", async () => {
     const el = await mount(stubApi());
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=create]")!.click();
+    await openNewProfile(el);
     await el.updateComplete;
     change(el, "profile-name", "   ");
-    toggle(el, "cap-take-cash", true);
+    toggle(el, "cap-take-cash", false);
     await el.updateComplete;
     const scroller = el.parentElement!;
     scroller.style.height = "300px";

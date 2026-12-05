@@ -1,6 +1,6 @@
 import { deferred } from "./testing/backup-settings-evidence-fixture.js";
 import { withStaffPages } from "./testing/staff-page-fixture.js";
-import { profileAction, profileListRoot } from "./testing/profile-table.js";
+import { openNewProfile, profileAction, profileListRoot } from "./testing/profile-table.js";
 import { accessRoleChoices } from "./testing/access-role-fixture.js";
 import {
   chooseTheme,
@@ -1492,7 +1492,8 @@ describe("dashboard-app", () => {
     history.replaceState(null, "", "/device-profiles");
     const { el, screen, name, rename } = await mountOnDeviceProfiles();
     await expect.poll(() => screen.shadowRoot!.querySelector("[data-test=create]")).not.toBeNull();
-    screen.shadowRoot!.querySelector<HTMLElement>("[data-test=create]")!.click();
+    await openNewProfile(screen);
+    expect(location.pathname).toBe("/device-profiles/editor/new");
     await expect.poll(() => name()).not.toBeNull();
     await rename("New counter");
 
@@ -1504,7 +1505,7 @@ describe("dashboard-app", () => {
     await flush(el);
     await screen.updateComplete;
 
-    expect(location.pathname).toBe("/device-profiles");
+    expect(location.pathname).toBe("/device-profiles/editor/new");
     expect(name()?.value).toBe("New counter");
     expect(el.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
   });

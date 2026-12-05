@@ -1,4 +1,6 @@
+import { expect } from "vitest";
 import { userEvent } from "vitest/browser";
+import type { ProfilePurpose } from "../device-profile-types.js";
 import type { DashboardApi } from "../api/client.js";
 import type { ProfileScopeChoices } from "../api/devices-api.js";
 import type { DeviceProfilesScreen } from "../screens/device-profiles-screen.js";
@@ -37,4 +39,31 @@ export async function selectProfileTab(screen: DeviceProfilesScreen, key: string
   await userEvent.click(tabs.shadowRoot!.querySelector<HTMLElement>(`[data-key="${key}"]`)!);
   await screen.updateComplete;
   await tabs.updateComplete;
+}
+
+export const counterProfileFlags = [
+  "integrated-card-payment",
+  "open-cash-drawer",
+  "print-receipt",
+  "show-schedule",
+  "take-cash",
+  "take-orders",
+  "hand-keyed-card-payment",
+  "prepare-orders",
+  "hand-over-orders",
+  "clock-in",
+];
+
+export async function openNewProfile(
+  screen: DeviceProfilesScreen,
+  purpose: ProfilePurpose = "counter",
+) {
+  const root = screen.shadowRoot!;
+  root.querySelector<HTMLElement>("[data-test=create]")!.click();
+  const card = () => root.querySelector<HTMLElement>(`[data-test=profile-purpose-${purpose}]`);
+  await expect.poll(card).not.toBeNull();
+  card()!.click();
+  await screen.updateComplete;
+  root.querySelector<HTMLElement>("[data-test=profile-purpose-next]")!.click();
+  await screen.updateComplete;
 }

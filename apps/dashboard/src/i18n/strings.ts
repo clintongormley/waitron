@@ -3536,6 +3536,28 @@ export const en = {
 
   "device_profiles.title": "Device profiles",
   "device_profiles.create": "Add profile",
+  "device_profiles.add_title": "Add a profile",
+  "device_profiles.purpose_lead":
+    "What will devices with this profile be used for? We'll switch on what that kind of device usually does; you can change any of it next.",
+  "device_profiles.purpose.counter": "Counter till",
+  "device_profiles.purpose.waiter": "Waiter's phone or tablet",
+  "device_profiles.purpose.station": "Kitchen station screen",
+  "device_profiles.purpose.pass": "Pass screen",
+  "device_profiles.purpose_detail.counter":
+    "A fixed till at the bar or counter. Takes orders, cash and cards, prints receipts, opens the drawer.",
+  "device_profiles.purpose_detail.waiter":
+    "Carried around the floor. Takes orders at the table and payment by card.",
+  "device_profiles.purpose_detail.station":
+    "A screen at a cooking station. Shows that station's dishes to mark ready.",
+  "device_profiles.purpose_detail.pass":
+    "A screen at the pass. Shows every station's dishes to fire and send out.",
+  "device_profiles.purpose_note":
+    "You can't change this later. To make a kitchen version of a till profile, add a new one.",
+  "device_profiles.purpose_next": "Next",
+  "device_profiles.kind": "Kind of device",
+  "device_profiles.kind.pos": "Till, phone or tablet",
+  "device_profiles.kind.kds": "Kitchen screen",
+  "device_profiles.kind_fixed": "The kind is set when you add a profile.",
   "device_profiles.empty": "No device profiles yet",
   "device_profiles.duplicate": "Duplicate",
   "device_profiles.copy_suffix": " (copy)",
@@ -3597,9 +3619,6 @@ export const en = {
   "device_profiles.narrowed_device": "{device} no longer shows {lost}.",
   "device_profiles.move_up": "Move up",
   "device_profiles.move_down": "Move down",
-  "device_profiles.form_factor": "Device type",
-  "device_profiles.form_factor.pos": "POS device",
-  "device_profiles.form_factor.kds": "Prep station display",
   "device_profiles.inactivity_timeout_label": "Auto-logout after (minutes)",
   "device_profiles.err_inactivity":
     "Enter minutes with one decimal mark, or leave blank for never.",
@@ -8922,6 +8941,28 @@ export const es: Record<StringKey, string> = {
 
   "device_profiles.title": "Perfiles de dispositivo",
   "device_profiles.create": "Añadir perfil",
+  "device_profiles.add_title": "Añadir un perfil",
+  "device_profiles.purpose_lead":
+    "¿Para qué se usarán los dispositivos con este perfil? Activaremos las funciones habituales. Podrás cambiarlas en el siguiente paso.",
+  "device_profiles.purpose.counter": "Caja de mostrador",
+  "device_profiles.purpose.waiter": "Teléfono o tableta de camarero",
+  "device_profiles.purpose.station": "Pantalla de estación de cocina",
+  "device_profiles.purpose.pass": "Pantalla del pase",
+  "device_profiles.purpose_detail.counter":
+    "Una caja fija en la barra o el mostrador. Toma pedidos, cobra en efectivo y con tarjeta, imprime recibos y abre el cajón.",
+  "device_profiles.purpose_detail.waiter":
+    "Para llevar por el local. Toma pedidos en la mesa y cobra con tarjeta.",
+  "device_profiles.purpose_detail.station":
+    "Una pantalla en una estación de cocina. Muestra los platos de la estación para marcarlos como listos.",
+  "device_profiles.purpose_detail.pass":
+    "Una pantalla en el pase. Muestra los platos de todas las estaciones para mandar a preparar y dar salida.",
+  "device_profiles.purpose_note":
+    "No podrás cambiar el tipo más adelante. Para pasar de un perfil de caja a uno de cocina, añade un perfil nuevo.",
+  "device_profiles.purpose_next": "Siguiente",
+  "device_profiles.kind": "Tipo de dispositivo",
+  "device_profiles.kind.pos": "Caja, teléfono o tableta",
+  "device_profiles.kind.kds": "Pantalla de cocina",
+  "device_profiles.kind_fixed": "El tipo se fija al añadir el perfil.",
   "device_profiles.empty": "Todavía no hay perfiles de dispositivo",
   "device_profiles.duplicate": "Duplicar",
   "device_profiles.copy_suffix": " (copia)",
@@ -8983,9 +9024,6 @@ export const es: Record<StringKey, string> = {
   "device_profiles.narrowed_device": "{device} ya no muestra {lost}.",
   "device_profiles.move_up": "Subir",
   "device_profiles.move_down": "Bajar",
-  "device_profiles.form_factor": "Tipo de dispositivo",
-  "device_profiles.form_factor.pos": "Dispositivo TPV",
-  "device_profiles.form_factor.kds": "Pantalla de estación",
   "device_profiles.inactivity_timeout_label": "Cierre de sesión automático (minutos)",
   "device_profiles.err_inactivity":
     "Introduce minutos con un solo separador decimal, o deja el campo vacío para nunca.",

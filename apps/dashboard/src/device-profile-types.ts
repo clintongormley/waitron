@@ -1,3 +1,8 @@
+import {
+  DEFAULT_DEVICE_PROFILES,
+  DEFAULT_PROFILE_CAPABILITIES,
+} from "@waitron/layouts/src/device-profile.js";
+
 export const CAPABILITY_FLAGS = [
   "integrated-card-payment",
   "open-cash-drawer",
@@ -67,3 +72,15 @@ export function sharedDisplayMay(flag: CapabilityFlag): boolean {
     SHARED_DISPLAY_ACTIONS.includes(flag)
   );
 }
+
+export const PROFILE_PURPOSES = ["counter", "waiter", "station", "pass"] as const;
+export type ProfilePurpose = (typeof PROFILE_PURPOSES)[number];
+
+export const PURPOSE_CAPABILITIES = {
+  counter: DEFAULT_PROFILE_CAPABILITIES.pos.filter(
+    (flag) => flag !== "show-station" && flag !== "show-expo" && flag !== "run-the-pass",
+  ),
+  waiter: DEFAULT_DEVICE_PROFILES.find((profile) => profile.starter === "waiter")!.capabilities,
+  station: DEFAULT_PROFILE_CAPABILITIES.kds,
+  pass: [...DEFAULT_PROFILE_CAPABILITIES.kds, "run-the-pass"],
+} satisfies Record<ProfilePurpose, readonly CapabilityFlag[]>;
