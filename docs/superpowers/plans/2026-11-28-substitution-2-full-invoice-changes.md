@@ -132,6 +132,10 @@ The build goes ahead on each default.
 | P12 | The tax-office list's R4 wording, now that R4 is not only a replacement | "Corrective invoice (other causes)" / «Factura rectificativa (resto)» for every R4, in place of CORRECT-FULL-INVOICE D11's "replacing another". | owner |
 | P13 | Crediting an invoice that holds corrections | A whole credit of minus what it stands at, naming the latest version (plan 1's S3), for receipts and full invoices alike; today it refuses `sale.correction_not_whole`. Plan 1's S9 leaves this to plan 2. So Reopen bill and Nothing was served work after an earlier give-back on a receipt too. | owner |
 
+_2026-12-05, beside P11: A1643 PR 5a's route refuses any change on a bill not paid yet with
+`customer_change.reopen_first`, a fix of the same customer's details included, not only a different
+customer (`isPaid`, `apps/server/src/customer-change.ts`)._
+
 **The owner's 25 November answer** ("once we have issued a full invoice … keep with full invoices,
 and not switch back to receipts", CORRECT-FULL-INVOICE design §6, answer 2) and **option "b"** of 28
 November cover different things in this plan's reading: every document issued **against** a full
@@ -594,6 +598,8 @@ incident); tests `same-customer.test.ts`, `record-customer-correction.test.ts`.
   (`sale.correction_history_unusable`, through `latestVersionFigures`) and details that change
   nothing (`sale.customer_unchanged`), which PR 5a words for the till. The order as built is the doc
   comment on `recordCustomerCorrection`._
+  _2026-12-05: PR 5a changes nothing in the till; the till's words for `sale.customer_unchanged` move
+  to Task 17 (PR 6)._
 
 - [ ] **Step 1: failing tests**: the same NIF with spaces or lower case is the same; another NIF, a
   passport of the same number, another issuing country are not. An F1 of 36.30 € (two rates) gives one
@@ -658,6 +664,8 @@ fiscal, money (5b), permissions. Full path, two Codex reviews each.
   the first; another body under it refuses `submission.id_reused`. Until 5b, a different tax number
   refuses `sale.customer_different`, and a target holding a correction by differences refuses
   `sale.customer_fix_after_difference`; from 5b both reissue.
+  _2026-12-05: as built, PR 5a never uses `customer_change.unpaid_unsupported`: it refuses every bill
+  not paid yet with `customer_change.reopen_first`._
 
 - [ ] **Step 1: failing tests**: the read offers a paid F1 with the latest customer, and not a receipt,
   a corrective or an F1 at zero; a corrected name files one R4 "S" sent the chosen way (print, email)
@@ -768,9 +776,16 @@ section (`table-service.md:195` onward and the Spanish twin).
 | `customer_change.confirm_other` | Issue new invoice | Emitir factura nueva |
 | `customer_change.done_same` | Corrective invoice {number} for {customer} {sent}. | Factura rectificativa {number} para {customer}: {sent}. |
 | `customer_change.done_other` | Invoice {number} for {customer} {sent}. Corrective invoice {corrective} cancels {old}. | Factura {number} para {customer}: {sent}. La factura rectificativa {corrective} anula {old}. |
-| `customer_change.reopen_first` | This bill is not paid yet, so it is not moved to another customer here. Choose Reopen bill on the table, then choose the new customer there. | Esta cuenta aún no está pagada, así que aquí no se pasa a otro cliente. Elige Reabrir cuenta en la mesa y luego elige allí el cliente nuevo. |
+| `customer_change.reopen_first` | This bill is not paid yet, so its customer is not changed here. Choose Reopen bill on the table, then choose the customer there with the right details. | Esta cuenta aún no está pagada, así que aquí no se cambia su cliente. Elige Reabrir cuenta en la mesa y luego elige allí el cliente con los datos correctos. |
 | `customer_change.give_back_open` | Money is still being given back on this invoice. Finish it in Money back under way, then change the customer. | Aún se está devolviendo dinero de esta factura. Termínalo en Devolución en curso y luego cambia el cliente. |
 | `customer_change.unpaid_unsupported` | This invoice is not fully paid or took an advance off, so it cannot go to another customer yet. You can still correct this customer's details. | Esta factura no está pagada del todo o descontó un anticipo, así que aún no puede pasar a otro cliente. Sí puedes corregir los datos de este cliente. |
+| `sale.customer_unchanged` | These details are the same as on the invoice, so nothing was issued. Change a detail to correct it, or leave the invoice as it is. | Estos datos son los mismos que los de la factura, así que no se ha emitido nada. Cambia algún dato para corregirla o deja la factura como está. |
+| `sale.customer_different` | This is another tax number, and an invoice cannot go to another customer yet, so nothing was issued. You can still correct this customer's details under the same tax number. | Es otro número fiscal y aún no se puede pasar una factura a otro cliente, así que no se ha emitido nada. Sí puedes corregir los datos de este cliente con el mismo número fiscal. |
+| `sale.customer_fix_after_difference` | This invoice already has a corrective invoice that took money off it, so its customer details cannot be corrected yet. Nothing was issued, and the invoice keeps its details. | Esta factura ya tiene una factura rectificativa que le descontó dinero, así que aún no se pueden corregir los datos del cliente. No se ha emitido nada y la factura conserva sus datos. |
+
+_2026-12-05: the last three rows are proposed wording for PR 6, added after A1643 PR 5a. The route
+refuses `sale.customer_different` and `sale.customer_fix_after_difference` only until PR 5b, from which
+both reissue._
 
 `{sent}` reuses CORRECT-FULL-INVOICE PR 5's "is printing" / "is being emailed to …" / "has been
 emailed to …".

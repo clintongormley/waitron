@@ -296,5 +296,8 @@ the plan's sections 1, 5 and 6):
   _2026-11-28: decided ([corrections by substitution](2026-11-28-corrections-by-substitution-design.md), D5, best guesses): wrong details, an R4
   by substitution with the same amounts; details and amounts together, one R1 by substitution; a
   different customer, an R4 by differences to zero and a new F1._
+  _2026-12-05: the server side of correcting the same customer's details (one R4 by substitution) was
+  built in A1643 PR 5a ([plan](../plans/2026-11-28-substitution-2-full-invoice-changes.md), Task 13);
+  the till screen follows in PR 6._
 - Tickets' cancelled-dish correctives (question 2): unchanged here. _2026-11-25: still so, by answer 2.
   Receipts' correctives do change in one way: the two blank columns of answer 4._
