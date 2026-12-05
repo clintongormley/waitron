@@ -309,7 +309,7 @@ function shapeSlices(
   const cos = Math.cos(radians);
   const limits = { left: box.x, right: box.x + box.width };
   if (p.shape === "round") {
-    // In a turned ellipse, the midpoints of the vertical slices lie on a sloping line.
+    // Solving the rotated ellipse equation for y gives each slice midpoint and half-height.
     const radius = Math.hypot(rx * cos, ry * sin);
     const slope = ((rx ** 2 - ry ** 2) * sin * cos) / radius;
     return {
@@ -393,7 +393,8 @@ export function joinOverlapArea(moving: PlanPlacement, target: PlanPlacement): n
   return area;
 }
 
-/** If a drop overlaps after the floor changes, settle beyond the colliding tables' bounds. */
+/** If a drop overlaps after the floor changes, try whole-square offsets beyond table bounds.
+ * Edge contact counts as clear. */
 export function nearestClearStep(
   members: readonly PlanPlacement[],
   others: readonly PlanPlacement[],

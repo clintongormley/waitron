@@ -90,6 +90,7 @@ describe("floor plan geometry", () => {
     const round: PlanPlacement = { ...table(10, 10, 8, 8), shape: "round" };
     expect(joinOverlapArea(round, { ...round, x: 17, y: 17 })).toBe(0);
     expect(joinOverlapArea(round, { ...round, x: 18 })).toBe(0);
+    expect(joinOverlapArea(round, { ...round, x: 16, y: 17, width: 2, height: 2 })).toBe(0);
     const sliver = joinOverlapArea(round, { ...round, x: 17, y: 13 });
     expect(sliver).toBeGreaterThan(0);
     expect(sliver).toBeLessThan(joinOverlapArea(round, { ...round, x: 17 }));
@@ -102,6 +103,9 @@ describe("floor plan geometry", () => {
     const oval: PlanPlacement = { ...table(10, 10, 12, 4, 90), shape: "round" };
     expect(joinOverlapArea(oval, table(18, 11, 2, 2))).toBe(0);
     expect(joinOverlapArea(oval, table(16, 16, 2, 2))).toBeGreaterThan(0);
+    const diagonal = { ...oval, rotation: 45 };
+    expect(joinOverlapArea(diagonal, table(19, 15, 2, 2))).toBeGreaterThan(0);
+    expect(joinOverlapArea(diagonal, table(19, 7, 2, 2))).toBe(0);
   });
 
   it("settles just outside another table while keeping the whole group on the grid", () => {
