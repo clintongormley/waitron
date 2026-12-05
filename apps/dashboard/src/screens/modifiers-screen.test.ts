@@ -1197,7 +1197,7 @@ class ModifiersLeaveApp extends LitElement {
 }
 customElements.define("modifiers-leave-app", ModifiersLeaveApp);
 
-async function mountGuardedExtras(client = extraProductApi()) {
+async function mountExtrasWithLeaveGuard(client = extraProductApi()) {
   setLocale("en-GB");
   const { el: app } = await mountWidget<ModifiersLeaveApp>("modifiers-leave-app", {
     api: client,
@@ -1210,10 +1210,25 @@ async function mountGuardedExtras(client = extraProductApi()) {
   onTestFinished(() => guard.dispose());
   const el = app.shadowRoot!.querySelector("dashboard-modifiers-screen")!;
   await vi.waitFor(() => expect(table(el, "extra-lists")).not.toBeNull());
+  return el;
+}
+
+async function mountGuardedExtras(client = extraProductApi()) {
+  const el = await mountExtrasWithLeaveGuard(client);
   await clickInTable(el, "extra-lists", "edit-extra-e1");
   await fillExtraDraftField(extraForm(el), "name", "Draft list name");
   return el;
 }
+
+it("keeps the Extras library in view when cancelling an editor opened from a copied address", async () => {
+  history.replaceState(null, "", "/profile");
+  history.pushState(null, "", "/extras/list/e1");
+  const el = await mountExtrasWithLeaveGuard();
+  expect(extraForm(el).open).toBe(true);
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await vi.waitFor(() => expect(extraForm(el).open).toBe(false));
+  expect(location.pathname).toBe("/extras");
+});
 
 it("keeps dirty Extras drafts on Stay and closes both editors when Back is accepted", async () => {
   const el = await mountGuardedExtras();
@@ -1493,7 +1508,7 @@ it("creates an extras list, closes the editor and reloads", async () => {
   await vi.waitFor(() => expect(client.listExtraLists).toHaveBeenCalledTimes(2));
 });
 
-it("updates the options list with its save body and commits the full draft", async () => {
+it("saves the options draft and goes Back so Forward can open it again", async () => {
   const client = api();
   const el = await mount(client, "options");
   await clickInTable(el, "option-lists", "edit-option-o1");
@@ -1522,6 +1537,9 @@ it("updates the options list with its save body and commits the full draft", asy
   expect(closeSaved).toHaveBeenCalledWith(value);
   expect(client.createOptionList).not.toHaveBeenCalled();
   await vi.waitFor(() => expect(location.pathname).toBe("/options"));
+  history.forward();
+  await vi.waitFor(() => expect(form.open).toBe(true));
+  expect(location.pathname).toBe("/options/list/o1");
 });
 
 it("keeps a refused save in the form and puts the refusal beside the field it names", async () => {
@@ -1850,6 +1868,7 @@ it("opens a compact Used by window with searchable products and Edit list", asyn
   expect(modal.open).toBe(false);
   expect(extraForm(el).open).toBe(true);
   expect(extraForm(el).value).toEqual(extraList);
+  expect(location.pathname).toBe("/extras/list/e1");
 });
 
 it("lists only products in an options list's Used by table, with no Type column", async () => {

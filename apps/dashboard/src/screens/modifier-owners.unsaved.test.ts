@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
 import { LeaveController, registerIcons, type WtCombobox } from "@waitron/ui";
@@ -185,6 +185,12 @@ for (const kind of ["extras", "options"] as const) {
           onRefresh();
           return await read();
         };
+      }
+      if (!related) {
+        const href = location.href;
+        const entry = history.state;
+        history.replaceState(null, "", `/${kind}`);
+        onTestFinished(() => history.replaceState(entry, "", href));
       }
       const { el: app } = await mountWidget<ModifierOwnersApp>("modifier-owners-leave-test-app", {
         api: client,

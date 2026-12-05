@@ -5,8 +5,7 @@ vez en **Extras** u **Opciones**, en **Productos y cartas**, y asígnala a cada 
 
 Selecciona la fila de una lista guardada para editarla. Para mantener tu sitio en la biblioteca,
 pulsa Ctrl (Cmd en Mac) y haz clic en la fila. También puedes hacer clic con el botón derecho
-para abrir el editor en otra pestaña o copiar su dirección desde el menú del navegador. Atrás
-cierra el editor que abriste desde la lista.
+para abrir el editor en otra pestaña o copiar su dirección desde el menú del navegador.
 
 ## Elige entre extras y opciones {#kinds}
 

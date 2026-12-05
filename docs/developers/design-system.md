@@ -2223,7 +2223,7 @@ the same address and gives focus to the named link on a plain click. A row witho
 its button. Menus, Set menus, Extras and Options use the editor address and show their names as text.
 These tables turn off native link dragging with `rowLinkDraggable` so a slight pointer movement
 still opens the row. Extras and Options add one history entry when you open a saved list from its
-row. Back closes the editor and Forward reopens it.
+row, its row menu, or the Used by window. Back closes the editor and Forward reopens it.
 
 The product editor's **Extras and options** table and its variant table are plain tables, not
 `wt-data-table`s, and their rows open too, through the shared row button below: a click on an

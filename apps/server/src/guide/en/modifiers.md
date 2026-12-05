@@ -5,7 +5,7 @@ When several dishes offer the same additions, or the same preparation choice, bu
 
 Select a saved list's row to edit it. To keep your place in the library, Ctrl-click the row
 (Cmd-click on a Mac). You can also right-click the row to open the editor in a new tab or copy its
-address from the browser’s menu. Back closes an editor you opened from the list.
+address from the browser’s menu.
 
 ## Choose between extras and options {#kinds}
 
