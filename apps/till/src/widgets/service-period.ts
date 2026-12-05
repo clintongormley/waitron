@@ -10,7 +10,6 @@ export const receiptStatusStyles = css`
 `;
 
 export const servicePeriodStyles = css`
-  ${receiptStatusStyles}
   .service-period {
     display: flex;
     flex-wrap: wrap;
