@@ -134,13 +134,13 @@ async function chooseGuest(el: TillApp, selector: string): Promise<void> {
   await vi.waitFor(() => expect(lineText(el)).toMatch(/^Full invoice · Example Guest/));
 }
 
-/** The next guest's part payment of 30.00, on Pay once a payment is taken. */
+/** The next guest's part payment of 30.00, typed on An amount's keypad after Paid's Another
+ * amount. */
 async function toTakeAgain(el: TillApp): Promise<void> {
-  inDialog(el, 'input[name="way"][value="contribution"]')!.click();
-  await flush(el);
+  await vi.waitFor(() => expect(paidScreen(el)).not.toBeNull());
+  paidScreen(el)!.shadowRoot!.querySelector<HTMLElement>("[data-pay-rest]")!.click();
+  await expect.poll(() => inDialog(el, "[data-amount-receipt] wt-switch")).not.toBeNull();
   await type(el, "amount", "30");
-  await type(el, "tendered", "30");
-  await press(el, "[data-pay-continue]");
 }
 
 const guestInvoice = {
@@ -337,17 +337,27 @@ describe("till-app: a part payer's own full invoice", () => {
   });
 
   it("a payment taken leaves no choice for the next guest", async () => {
-    const el = await askedYes();
+    const taken = paymentOf({ applied: "30.00", tendered: "30.00" });
+    const el = await askedYes(
+      {},
+      {
+        takeBillPayment: vi
+          .fn()
+          .mockResolvedValue(
+            takenOf(taken, { received: "30.00", outstanding: "90.00", payments: [taken] }),
+          ),
+      },
+    );
     await chooseGuest(el, "[data-full-invoice-instead]");
     await takeIt(el);
     expect(sent()[0]).toMatchObject({ ownReceipt: true, invoice: guestInvoice });
 
-    await vi.waitFor(() => expect(inDialog(el, "[data-pay-taken]")).not.toBeNull());
     await toTakeAgain(el);
     await answerOwnReceipt(el, "yes");
+    await reviewAmount(el);
     await vi.waitFor(() => expect(ownLine(el)).not.toBeNull());
     expect(ownLine(el)!.invoice).toBeNull();
-    await press(el, "[data-pay-confirm]");
+    await takeIt(el);
     expect(sent()).toHaveLength(2);
     expect(sent()[1]).toMatchObject({ ownReceipt: true });
     expect(sent()[1]).not.toHaveProperty("invoice");
