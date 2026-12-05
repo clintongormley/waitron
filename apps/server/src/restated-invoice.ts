@@ -17,11 +17,11 @@ type StoredLine = typeof saleLines.$inferSelect;
 
 /** The corrected bill a restatement prints. */
 export interface RestatedInvoice {
-  /** Every line of the invoice, at its quantity. `discount` is what the versions gave back off its
-   * own price (its gross less any divided set menu's share it carries), from 0 up to that price;
-   * `setMenuPartTaken` is what they gave back off that share, from 0 up to it, which a document
-   * prints with the set menu. `baseTaken` is the base the versions' rows naming it took off, so
-   * its filed base after them is its own less this. */
+  /** Every line of the invoice, at its quantity. `discount` is what the versions whose give-back
+   * named dishes gave back off its own price (its gross less any divided set menu's share it
+   * carries), from 0 up to that price; `setMenuPartTaken` is what they gave back off that share,
+   * from 0 up to it, which a document prints with the set menu. `baseTaken` is the base those
+   * versions' rows naming it took off. */
   rows: { line: StoredLine; discount: Decimal; setMenuPartTaken: Decimal; baseTaken: Decimal }[];
   /** By rate, what each version filed at that rate, base and VAT, less what its rows naming a line
    * took there: its goodwill, give or take a rounding cent, and below zero when only that cent. A
