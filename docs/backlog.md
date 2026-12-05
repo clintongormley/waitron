@@ -1207,7 +1207,8 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   and theme percentages share one formatter. Other Dashboard date labels still need the midnight
   redraw. Full elapsed labels now use the same wording and count in hours and minutes past an hour.
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-3--how-dates-and-times-read-a1801),
-  [plan](superpowers/plans/2026-12-02-a1801-date-time.md).
+  [earlier plan](superpowers/plans/2026-12-02-a1801-date-time.md),
+  [Dashboard dates plan](superpowers/plans/2026-12-05-a1801-dashboard-dates.md).
 - **A1802. One of each, round 4: status badges** (owner, 2026-12-02). One badge, a soft tint with
   coloured text and no border, in five meanings; count badges unchanged. The till floor card's
   "to serve", Find a bill's labels, Products' Unavailable, the cancel and discount reasons' "Note
