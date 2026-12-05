@@ -33,7 +33,6 @@ export type CounterError =
       issuedOn?: string;
       /** The way an `order.dining_fixed` refusal names. */
       dining?: string;
-      /** Followed by how to finish the counter's sale with a printed invoice instead. */
       printedInstead?: true;
       setMenuName?: unknown;
       dishName?: unknown;

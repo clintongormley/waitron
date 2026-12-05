@@ -2122,7 +2122,7 @@ describe("a presented bill on a handheld", () => {
     expect(await sheetMessage(el)).toBe(t("sale.clock_unusable").replace("{date}", "1 Jan 2001"));
   });
 
-  it("a cash send refused for a wrong clock points at Check the time while the box offers it", async () => {
+  it("a cash send refused for a wrong clock names the date while Check the time is available", async () => {
     const marker = {
       owner: "box-clock",
       key: "clock.check_time",
@@ -2698,7 +2698,7 @@ describe("an unanswered presented payment on a handheld", () => {
     },
   );
 
-  it("a hand-keyed card resend refused by a box handing over stays locked as unconfirmed, with no terminal refund advice", async () => {
+  it("a hand-keyed card resend refused by a box handing over stays locked as unconfirmed without reporting a terminal charge", async () => {
     const send = vi
       .fn()
       .mockRejectedValueOnce(noAnswer())
@@ -8003,7 +8003,9 @@ describe("till-app: a reader refused at Take payment, and a printer that has gon
       expect(field(el, "cardReaderId").value).toBe("");
       expect(field(el, "cardReaderId").error).toBe(t("bill_pay.reader_not_held"));
       expect(bottom(el)).toBe("");
-      expect(shownText(dialog(el)!.shadowRoot!)).not.toContain(codeMessage("reader.not_held"));
+      expect(shownText(dialog(el)!.shadowRoot!).split(t("bill_pay.reader_not_held"))).toHaveLength(
+        2,
+      );
     });
 
     it("on the presented path through api.pay, says so under the reader field, reads the equipment once, and opens the row with the reader empty", async () => {
@@ -8032,7 +8034,9 @@ describe("till-app: a reader refused at Take payment, and a printer that has gon
       expect(field(el, "cardReaderId").value).toBe("");
       expect(field(el, "cardReaderId").error).toBe(t("bill_pay.reader_not_held"));
       expect(bottom(el)).toBe("");
-      expect(shownText(presented(el)!.shadowRoot!)).not.toContain(codeMessage("reader.not_held"));
+      expect(
+        shownText(presented(el)!.shadowRoot!).split(t("bill_pay.reader_not_held")),
+      ).toHaveLength(2);
     });
 
     const rereads = [

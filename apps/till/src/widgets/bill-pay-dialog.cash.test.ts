@@ -25,7 +25,7 @@ import type { TillBillPayDialog } from "./bill-pay-dialog.js";
 import type { TablePayQuoteRequest } from "../state/table-pay-quote.js";
 import type { AllocationPreview } from "../api/payments-api.js";
 import type { PayRequest } from "./bill-pay-dialog.js";
-import { refusalText } from "./pay-refusal.js";
+import { refusalText, type PayRefusal } from "./pay-refusal.js";
 
 beforeEach(() => setLocale("en"));
 afterEach(cleanupWidgets);
@@ -953,28 +953,37 @@ async function expectEveryKeyReachable(el: TillBillPayDialog) {
 }
 
 /** Cash with a box refusal above the foot that names no field: one line, or three. */
-async function refuseCash(el: TillBillPayDialog, short: boolean, code: string, lines: number) {
+async function refuseCash(
+  el: TillBillPayDialog,
+  short: boolean,
+  refusal: PayRefusal,
+  lines: number,
+) {
   await typeCash(el, short);
-  el.refusal = { code };
+  el.refusal = refusal;
   await el.updateComplete;
   const message = find(el, "[data-cash-pay] wt-form-actions")!.shadowRoot!.querySelector(
     "[data-error]",
   )!;
-  expect(text(message)).toBe(refusalText({ code }, { billPayment: true }));
+  expect(text(message)).toBe(refusalText(refusal, { billPayment: true }));
   const range = document.createRange();
   range.selectNodeContents(message);
   expect(new Set([...range.getClientRects()].map((line) => Math.round(line.top))).size).toBe(lines);
   if (short) expect(cashField(el).error).toBe(t("bill_pay.tendered_short"));
 }
 
+const chargedClockRefusal = {
+  code: "sale.charged_not_recorded",
+  reason: "clock_unconfirmed",
+};
 const refusals = [
-  ["one line", "bill.nothing_outstanding", 1],
-  ["three lines", "clock.unconfirmed", 3],
+  ["one line", { code: "bill.nothing_outstanding" }, 1],
+  ["three lines", chargedClockRefusal, 3],
 ] as const;
 const refusalCases = (sizes: [number, number][]) =>
   sizes.flatMap(([width, height]) =>
-    refusals.flatMap(([words, code, lines]) =>
-      [false, true].map((short) => [width, height, words, short, code, lines] as const),
+    refusals.flatMap(([words, refusal, lines]) =>
+      [false, true].map((short) => [width, height, words, short, refusal, lines] as const),
     ),
   );
 
@@ -986,11 +995,11 @@ it.each(
   ]),
 )(
   "keeps every key above the foot at %i×%i under a refusal of %s (short cash: %s)",
-  async (width, height, _words, short, code, lines) => {
+  async (width, height, _words, short, refusal, lines) => {
     await page.viewport(width, height);
     onTestFinished(() => page.viewport(414, 896));
     const el = await mount();
-    await refuseCash(el, short, code, lines);
+    await refuseCash(el, short, refusal, lines);
     await settled(el);
 
     expect(lowestKey(el)).toBeLessThanOrEqual(footTop(el));
@@ -1004,11 +1013,11 @@ it.each(
   ]),
 )(
   "scrolls every key into view above a foot that stays put at %i×%i under a refusal of %s (short cash: %s)",
-  async (width, height, _words, short, code, lines) => {
+  async (width, height, _words, short, refusal, lines) => {
     await page.viewport(width, height);
     onTestFinished(() => page.viewport(414, 896));
     const el = await mount();
-    await refuseCash(el, short, code, lines);
+    await refuseCash(el, short, refusal, lines);
 
     await expectEveryKeyReachable(el);
   },
@@ -1432,7 +1441,7 @@ it("shows the box's new figures on the Cash screen when the bill changed, and ta
   expect(giveBack(el)).toBe(`${t("bill_pay.change")} ${money("5.00")}`);
   // There is no confirmation to give again: the next step is the foot.
   expect(find<HTMLElement & { error: string }>(el, "[data-cash-pay] wt-form-actions")!.error).toBe(
-    "The bill changed. Check the new amounts",
+    "The bill changed.",
   );
   expect(text(foot(el))).toBe(`Took ${money("90.00")} · give ${money("5.00")}`);
   foot(el).click();
@@ -1641,13 +1650,13 @@ describe("in a phone's font", () => {
       const el = await mount();
       el.parentElement!.style.setProperty("--wt-font-family", PHONE_FONT);
       await typeCash(el, short);
-      el.refusal = { code: "clock.unconfirmed" };
+      el.refusal = chargedClockRefusal;
       await settled(el);
 
       const message = find(el, "[data-cash-pay] wt-form-actions")!.shadowRoot!.querySelector(
         "[data-error]",
       )!;
-      expect(text(message)).toBe(refusalText({ code: "clock.unconfirmed" }, { billPayment: true }));
+      expect(text(message)).toBe(refusalText(chargedClockRefusal, { billPayment: true }));
       const range = document.createRange();
       range.selectNodeContents(message);
       expect(new Set([...range.getClientRects()].map((line) => Math.round(line.top))).size).toBe(2);
@@ -1709,7 +1718,7 @@ describe("in a phone's font", () => {
       el.balance = { ...el.balance!, reserved: "20.00", outstanding: "60.52" };
       await el.updateComplete;
       await typeCash(el, true);
-      el.refusal = { code: "clock.unconfirmed" };
+      el.refusal = chargedClockRefusal;
       await settled(el);
       expect(find(el, ".cash-pay")!.hasAttribute("data-crowded")).toBe(true);
 
@@ -1729,7 +1738,7 @@ describe("in a phone's font", () => {
     el.balance = { ...el.balance!, reserved: "20.00", outstanding: "60.52" };
     await el.updateComplete;
     await typeCash(el, true);
-    el.refusal = { code: "clock.unconfirmed" };
+    el.refusal = chargedClockRefusal;
     const errors: string[] = [];
     const record = (event: ErrorEvent) => errors.push(event.message);
     addEventListener("error", record);

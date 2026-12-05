@@ -209,21 +209,21 @@ it("registers en-GB as a first-class catalogue entry", () => {
 });
 
 it.each([
-  ["en-GB", "Use “Check the time” at the top of the screen.", "Box status"],
-  ["es-ES", "Usa «Comprobar la hora» arriba.", "Estado del servidor"],
-])(
-  "points a clock refusal at Check the time while the box offers it, and nowhere else (%s)",
-  (locale, check, boxStatus) => {
-    setLocale(locale);
-    const unusable = clockUnusableText("2001-01-01T23:45:00.000Z", 60, true);
-    expect(unusable).toContain(locale === "en-GB" ? "2 Jan 2001" : "2 ene 2001");
-    expect(unusable).toContain(check);
-    expect(unusable).not.toContain(boxStatus);
-    expect(clockUnusableText("2001-01-01T10:00:00.000Z", 60)).not.toContain(check);
-  },
-);
+  [
+    "en-GB",
+    "Payment not recorded: the box's clock is wrong (it reads 2 Jan 2001). Any charge made on the card terminal still stands.",
+  ],
+  [
+    "es-ES",
+    "Pago no registrado: la hora del servidor es incorrecta (marca 2 ene 2001). Si ya se hizo un cobro en el datáfono, no se ha anulado.",
+  ],
+])("names the box's local clock date in its payment refusal in %s", (locale, message) => {
+  setLocale(locale);
+  expect(clockUnusableText("2001-01-01T23:45:00.000Z", 60, true)).toBe(message);
+  expect(clockUnusableText("2001-01-01T23:45:00.000Z", 60)).toBe(message);
+});
 
-it("words a clock.unusable payment refusal with Check the time only while it is offered", () => {
+it("uses the detailed clock refusal when the error contains the box's clock reading", () => {
   const clockAt = "2025-03-14T08:12:00.000Z";
   const unusable = { code: "clock.unusable", clockAt, offsetMinutes: 60 };
   expect(refusalText(unusable, { checkTime: true })).toBe(clockUnusableText(clockAt, 60, true));
@@ -234,16 +234,16 @@ it.each([
   [
     "en-GB",
     "Payments wait: the box is waiting for devices to connect and agree with its time (1 of 2 so far)",
-    "Payment not recorded: the box is waiting for its time to be confirmed. The order stays open. Use “Check the time” at the top of the screen.",
-    "Card charged, but the payment is not recorded: the box is waiting for its time to be confirmed. Don't charge again. Once it is confirmed, try this payment again: it is recorded without charging again.",
-    "Card charged, but the payment is not recorded: the box is waiting for its time to be confirmed. Don't charge again. Once it is confirmed, the payment is recorded automatically.",
+    "Payment not recorded: the box is waiting for its time to be confirmed. The order stays open.",
+    "Card charged, but the payment is not recorded: the box is waiting for its time to be confirmed. Recording this payment does not charge the card again.",
+    "Card charged, but the payment is not recorded: the box is waiting for its time to be confirmed. Once it is confirmed, the payment is recorded automatically.",
   ],
   [
     "es-ES",
     "Los cobros esperan: el servidor espera a que se conecten dispositivos y coincidan con su hora (1 de 2 por ahora)",
-    "Cobro no registrado: el servidor espera a que se confirme su hora. El pedido sigue abierto. Usa «Comprobar la hora» en la parte superior de la pantalla.",
-    "Tarjeta cobrada, pero el cobro no está registrado: el servidor espera a que se confirme su hora. No cobres otra vez. Cuando esté confirmada, vuelve a intentar este cobro: se registra sin cobrar otra vez.",
-    "Cobrado con tarjeta, pero el pago no se ha registrado: el servidor espera a que se confirme su hora. No vuelvas a cobrar. Cuando esté confirmada, el pago se registra automáticamente.",
+    "Cobro no registrado: el servidor espera a que se confirme su hora. El pedido sigue abierto.",
+    "Tarjeta cobrada, pero el cobro no está registrado: el servidor espera a que se confirme su hora. Registrar este pago no vuelve a cobrar la tarjeta.",
+    "Cobrado con tarjeta, pero el pago no se ha registrado: el servidor espera a que se confirme su hora. Cuando esté confirmada, el pago se registra automáticamente.",
   ],
 ])(
   "words the waiting start's notice, with its count, and its payment refusals, a bill payment's own (%s)",

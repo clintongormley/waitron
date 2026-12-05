@@ -59,7 +59,7 @@ export function errorText(
         : fill(t("station.no_default_named"), { dishes: error.dishes });
     const bill = error.bill;
     if (bill !== undefined) return fill(t("table.refused_on_bill"), { bill, message });
-    if (error.printedInstead === true) return `${message} ${t("sale.email_unavailable_print")}`;
+    if (error.printedInstead === true) return t("sale.email_unavailable_print");
     return message;
   }
   if ("billNameTakenOver" in error)

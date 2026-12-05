@@ -53,7 +53,6 @@ function chargeableText(amount: string): string {
   return t("bill_pay.chargeable").replace("{amount}", () => formatMoney(amount, currentLocale()));
 }
 
-/** With `checkTime`, a clock stop's words point at the till's "Check the time". */
 export function refusalText(
   refusal: PayRefusal,
   { checkTime = false, billPayment = false }: { checkTime?: boolean; billPayment?: boolean } = {},

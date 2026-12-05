@@ -236,8 +236,6 @@ export function counterError(error: unknown, fallback: StringKey): CounterError 
   const overLimit = overLimitOf(error);
   if (overLimit !== undefined) return overLimit;
   const code = (error as { code?: string } | undefined)?.code;
-  // The code's own words also serve the ticket view's email form, used after the sale, where the
-  // full invoice's send choice no longer applies.
   if (code === "invoice_delivery.email_unavailable") return { code, printedInstead: true };
   return code !== undefined && ACTIONABLE_REFUSALS.has(code) ? withDishes(code, error) : fallback;
 }

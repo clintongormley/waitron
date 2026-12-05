@@ -81,8 +81,7 @@ export function clockReadingOf(refusal: {
     : undefined;
 }
 
-/** `clockAt`'s date in the reading's own offset, the one the record would carry, never the till's
- * own time zone; with `checkTime`, pointing at the till's "Check the time". */
+/** Date the refusal at the box's offset because that is the date the payment record would carry. */
 export function clockUnusableText(
   clockAt: string,
   offsetMinutes: number,

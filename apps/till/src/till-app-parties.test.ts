@@ -5441,9 +5441,7 @@ describe("till-app: paying a bill by its state", () => {
     const order = await openPartyTable(el);
     emit(order, "pay-tab", { method: "cash", amount: "14.00" });
     await flush(el);
-    expect(banner(el)?.textContent?.trim()).toBe(
-      "This order has no items. Add an item before continuing.",
-    );
+    expect(banner(el)?.textContent?.trim()).toBe("This order has no items.");
   });
 
   it("says to take the rest as a bill payment when the single payment is refused for money already on the bill", async () => {

@@ -2623,9 +2623,7 @@ describe("till-app simplified-invoice limit", () => {
     c.store.addProduct(c.products[0]!, "1");
     emit(c, "confirm-payment", { method: "cash", amount: "5" });
     await flush(el);
-    expect(said(el)).toBe(
-      "El pedido pasaría de 3010,00 €, el límite de una factura simplificada. Elige Factura completa para añadir los datos del cliente o quita artículos.",
-    );
+    expect(said(el)).toBe("El pedido pasaría de 3010,00 €, el límite de una factura simplificada.");
     expect(c.store.lines).toHaveLength(1);
   });
 
@@ -2645,14 +2643,8 @@ describe("till-app simplified-invoice limit", () => {
   });
 
   it.each([
-    [
-      "en-GB",
-      "This payment cannot issue a full invoice. An order with nothing to pay cannot have one. Otherwise, open the order on the Counter and pay it with Pay to issue the invoice.",
-    ],
-    [
-      "es-ES",
-      "Este cobro no puede emitir una factura completa. Un pedido sin nada que cobrar no puede tenerla. Si no es el caso, abre el pedido en el Mostrador y cóbralo con Cobrar para emitir la factura.",
-    ],
+    ["en-GB", "This payment cannot issue a full invoice."],
+    ["es-ES", "Este cobro no puede emitir una factura completa."],
   ])("explains the counter F1 refusal in %s and keeps its basket", async (locale, message) => {
     try {
       const { el } = await mountApp({
@@ -2724,14 +2716,14 @@ describe("till-app simplified-invoice limit", () => {
   it.each([
     [
       "en-GB",
-      "This invoice can't be emailed from this box. In the dashboard, check the mail server in System → Email and the Email field on the department's Receipts tab in Departments and zones. To finish this sale now, open Full invoice and, under Send the invoice, choose Print it if shown, then Receipt printer.",
+      "Payment not recorded: this invoice could not be emailed. Any charge made on the card terminal still stands.",
     ],
     [
       "es-ES",
-      "Esta factura no se puede enviar por correo desde este servidor. En el panel, revisa el servidor de correo en Sistema → Correo y el campo Correo electrónico de la pestaña Recibos del departamento en Departamentos y zonas. Para terminar esta venta ahora, abre Factura completa y, en Enviar la factura, elige Imprimirla si aparece y después Impresora de tickets.",
+      "Pago no registrado: esta factura no se pudo enviar por correo. Si ya se hizo un cobro en el datáfono, no se ha anulado.",
     ],
   ])(
-    "says in %s why the invoice cannot be emailed, and how to finish the sale on paper, when the server refuses the sale for it",
+    "explains in %s that the sale was refused because the invoice cannot be emailed",
     async (locale, message) => {
       try {
         const { el } = await mountApp({

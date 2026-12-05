@@ -8622,18 +8622,16 @@ is crowded: the tiles are 44 px high and the change panel has 4 px above and bel
 under 370 px tall the tiles lose the room round them, the change panel has 4 px above and below it,
 the field sits straight under it, and the keys are 44 px high and 4 px apart. So at 360 px tall
 every key stays above the foot with no refusal there or a refusal of one line, and so does the
-short-cash message while no notice shows above the field. A longer refusal, such as
-`clock.unconfirmed` (two lines at 740 and 640 px wide), leaves less room than four rows of 44 px
-keys need, and a notice such as a card payment in progress pushes the field down, so the lowest key
+short-cash message while no notice shows above the field. At 360 px tall and 740 or 640 px wide, a
+refusal of two lines leaves less room than four rows of 44 px keys need. A notice such as a card
+payment in progress pushes the field down. In those cases, the lowest key
 row, or the short-cash message, scrolls into view above a foot that stays put. At 568×320 the field
 and the lowest keys need a scroll. One
 press, or Enter on a till's keyboard while the button is enabled (a held Enter takes once), checks
 the payment with the box and takes it only if the box's figures equal those shown, with the Cash screen kept up
 meanwhile. Other figures, from the check or a take refused `bill.allocation_changed`, take nothing
-and show on the screen with its own bottom message, `bill_pay.cash_bill_changed` ("The bill changed.
-Check the new amounts"), since the next step is the foot, not a confirmation; the confirmation keeps
-the code's wording. _2026-12-05, A1878: under the refusal rule "Check the new amounts" is an
-instruction not to copy; A1879 is queued to remove it._ Cash never asks about a tip (owner,
+and appear on the Cash screen with the bottom message “The bill changed.” The confirmation uses
+the refusal code's wording. Cash never asks about a tip (owner,
 2026-12-04: "drop it. tips in waitron attract tax. tips in cash that nobody knows about don't"). The
 confirmation opens only for an own-receipt question newly needed, a press after a refused or
 unanswered read, or a lost answer, which offers Check again under the same submission.

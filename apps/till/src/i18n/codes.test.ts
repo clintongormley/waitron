@@ -10,12 +10,8 @@ import {
 import { formatMoney } from "@waitron/shared";
 
 it("explains an empty order in English and Spanish", () => {
-  expect(codeMessage("sale.empty_basket", "en")).toBe(
-    "This order has no items. Add an item before continuing.",
-  );
-  expect(codeMessage("sale.empty_basket", "es")).toBe(
-    "Este pedido no tiene artículos. Añade uno antes de continuar.",
-  );
+  expect(codeMessage("sale.empty_basket", "en")).toBe("This order has no items.");
+  expect(codeMessage("sale.empty_basket", "es")).toBe("Este pedido no tiene artículos.");
 });
 
 it.each([
@@ -31,40 +27,36 @@ it.each([
   }
 });
 
-it("words Keep as tip refused while the venue takes no tips, saying to give the money back", () => {
+it("explains why Keep as tip is refused at a venue that takes no tips", () => {
   expect(codeMessage("bill.tip_not_allowed_on_excess", "en")).toBe(
-    "This venue does not take tips. Refund the money instead.",
+    "This venue does not take tips.",
   );
   expect(codeMessage("bill.tip_not_allowed_on_excess", "es")).toBe(
-    "Este local no acepta propinas. Devuelve el dinero.",
+    "Este local no acepta propinas.",
   );
 });
 
-it("words Keep as tip refused for an amount that has changed, asking staff to check it and choose again", () => {
+it("names the changed overpayment in the Keep as tip refusal", () => {
   expect(codeMessage("bill.overpaid_changed", "en")).toBe(
-    "What this bill was paid over its total has changed. Check the new amount and choose again.",
+    "What this bill was paid over its total has changed.",
   );
   expect(codeMessage("bill.overpaid_changed", "es")).toBe(
-    "Lo pagado de más en esta cuenta ha cambiado. Revisa el nuevo importe y vuelve a elegir.",
+    "Lo pagado de más en esta cuenta ha cambiado.",
   );
 });
 
-it("words Keep as tip refused on a bill that comes to nothing, saying why and to give the money back", () => {
+it("explains why Keep as tip is refused on a bill that comes to nothing", () => {
   expect(codeMessage("bill.tip_needs_a_sale", "en")).toBe(
-    "This bill comes to nothing, so there is no sale to tip on. Refund the money instead.",
+    "This bill comes to nothing, so there is no sale to tip on.",
   );
   expect(codeMessage("bill.tip_needs_a_sale", "es")).toBe(
-    "Esta cuenta no suma nada, así que no hay venta en la que dejar propina. Devuelve el dinero.",
+    "Esta cuenta no suma nada, así que no hay venta en la que dejar propina.",
   );
 });
 
 it("words a bill paid more than it comes to without promising Keep as tip where the bill does not offer it", () => {
-  expect(codeMessage("bill.overpaid", "en")).toBe(
-    "This bill has been paid more than it comes to. First refund the extra on the bill, or keep it as a tip where the bill offers that.",
-  );
-  expect(codeMessage("bill.overpaid", "es")).toBe(
-    "Esta cuenta se ha pagado de más. Primero devuelve en la cuenta lo que sobra, o guárdalo como propina si la cuenta lo ofrece.",
-  );
+  expect(codeMessage("bill.overpaid", "en")).toBe("This bill has been paid more than it comes to.");
+  expect(codeMessage("bill.overpaid", "es")).toBe("Esta cuenta se ha pagado de más.");
 });
 
 it("words a refund that now has to be recorded on the receipt, in both languages", () => {
@@ -167,14 +159,16 @@ it("strips the region subtag — es-ES resolves to the es copy", () => {
 
 it("degrades an UNKNOWN code to the generic sentence, never the raw code", () => {
   const msg = codeMessage("some.unmapped_code", "en");
-  expect(msg).toBe("Something went wrong, try again");
+  expect(msg).toBe("Request unsuccessful, please try again.");
   expect(msg).not.toContain("some.unmapped_code");
 });
 
 it("degrades a code colliding with an Object.prototype member to the generic sentence", () => {
   // "toString"/"constructor" resolve an inherited method under a bare lookup.
-  expect(codeMessage("toString", "en")).toBe("Something went wrong, try again");
-  expect(codeMessage("constructor", "es")).toBe("Algo salió mal, inténtalo de nuevo");
+  expect(codeMessage("toString", "en")).toBe("Request unsuccessful, please try again.");
+  expect(codeMessage("constructor", "es")).toBe(
+    "No se pudo completar la solicitud. Inténtalo de nuevo.",
+  );
 });
 
 it("defaults to the module locale when none is passed (shipped default en-GB)", () => {
@@ -358,10 +352,10 @@ it("explains each refusal a bill paid in parts can give, in both languages, nami
 
 it("words the bill-would-owe-less refusal so it fits a comp or discount as well as a move, in both languages", () => {
   expect(codeMessage("bill.received_exceeds_total", "en")).toBe(
-    "The bill would owe less than has already been paid on it. Take less off the bill, or refund the difference first",
+    "The bill would owe less than has already been paid on it.",
   );
   expect(codeMessage("bill.received_exceeds_total", "es")).toBe(
-    "La cuenta quedaría por debajo de lo que ya se ha pagado. Quita menos de la cuenta o devuelve antes la diferencia",
+    "La cuenta quedaría por debajo de lo que ya se ha pagado.",
   );
 });
 
@@ -887,12 +881,12 @@ it("says the layout changed under a till, in English and Spanish", () => {
   );
 });
 
-it("tells staff a department without a tax-agency description cannot sell, and names where to enter it, in both languages", () => {
+it("explains in both languages why a department without an invoice description cannot sell", () => {
   expect(codeMessage("department.operation_description_required", "en")).toBe(
-    "This department cannot sell until it has an invoice operation description. In the dashboard, open Departments and zones and enter it for this department.",
+    "This department cannot sell until it has an invoice operation description.",
   );
   expect(codeMessage("department.operation_description_required", "es")).toBe(
-    "Este departamento no puede vender hasta que tenga una descripción de la operación. Abre Departamentos y zonas en el panel e introdúcela en este departamento.",
+    "Este departamento no puede vender hasta que tenga una descripción de la operación.",
   );
 });
 
@@ -950,13 +944,13 @@ it("says a booking holds a table back, in both languages", () => {
   ]);
 });
 
-it("says a start whose time is unconfirmed means nothing can be recorded, and points at Check the time, in both languages", () => {
+it("says a start whose time is unconfirmed means nothing can be recorded, in both languages", () => {
   expect([
     codeMessage("clock.unconfirmed", "en-GB"),
     codeMessage("clock.unconfirmed", "es-ES"),
   ]).toEqual([
-    "Can't be recorded: the box is waiting for its time to be confirmed. Use “Check the time” at the top of the screen.",
-    "No se puede registrar: el servidor espera a que se confirme su hora. Usa «Comprobar la hora» en la parte superior de la pantalla.",
+    "Can't be recorded: the box is waiting for its time to be confirmed.",
+    "No se puede registrar: el servidor espera a que se confirme su hora.",
   ]);
 });
 
@@ -969,13 +963,13 @@ it("names a full disk, a card charged but not recorded, and a wrong clock in bot
     ],
     [
       "sale.charged_not_recorded",
-      "Cobrado con tarjeta, pero la venta no se ha registrado. No vuelvas a cobrar. Accede al panel y abre Comprobar pagos con tarjeta para revisar este cobro.",
-      "Card charged, but the sale is not recorded. Do not charge again. Sign in to the dashboard and open Check card payments to check this payment.",
+      "Cobrado con tarjeta, pero la venta no se ha registrado.",
+      "Card charged, but the sale is not recorded.",
     ],
     [
       "clock.unusable",
-      "No se puede registrar: la hora del servidor es incorrecta. Se puede poner en hora en el panel, en Estado del servidor.",
-      "Can't be recorded: the box's clock is wrong. It can be set in the dashboard, under Box status.",
+      "No se puede registrar: la hora del servidor es incorrecta.",
+      "Can't be recorded: the box's clock is wrong.",
     ],
   ];
   for (const [code, spanish, english] of cases) {
@@ -1061,16 +1055,16 @@ const deferredTaken = [
   "Alguien ya ha cobrado un pago de esta cuenta, la ha cerrado o la ha anulado. La cuenta en pantalla ya muestra lo que ha pasado.",
 ] as const;
 const deferredCorrected = [
-  "This bill's invoice has been corrected, so it can't be closed as a deferred payment. Take payment with Pay instead.",
-  "La factura de esta cuenta se ha rectificado, así que no se puede cerrar como pago aplazado. Cobra la cuenta con Cobrar.",
+  "This bill's invoice has been corrected, so it can't be closed as a deferred payment.",
+  "La factura de esta cuenta se ha rectificado, así que no se puede cerrar como pago aplazado.",
 ] as const;
 
 it.each([
   ["prior_payment", ...deferredTaken],
   [
     "sold_by_old_box",
-    "The old main box already invoiced a card payment for this bill before it returned its records here. Check that invoice in Find a bill before you charge this bill.",
-    "El servidor principal anterior ya facturó un pago con tarjeta de esta cuenta antes de devolver aquí sus registros. Revisa esa factura en Buscar cuenta antes de cobrar esta cuenta.",
+    "The old main box already invoiced a card payment for this bill before it returned its records here.",
+    "El servidor principal anterior ya facturó un pago con tarjeta de esta cuenta antes de devolver aquí sus registros.",
   ],
   ["prior_tender", ...deferredTaken],
   ["final_without_deferral", ...deferredTaken],
@@ -1090,10 +1084,10 @@ it.each([
 it("names the invoice the old main box issued, and its day, in the till's English and Spanish", () => {
   const params = { reason: "sold_by_old_box", invoiceNumber: "OLD/7", issuedOn: "2026-10-15" };
   expect(codeMessage("deferred_close.ineligible", "en-GB", params)).toBe(
-    "The old main box already invoiced a card payment for this bill (OLD/7, 15/10/2026) before it returned its records here. Check that invoice in Find a bill before you charge this bill.",
+    "The old main box already invoiced a card payment for this bill (OLD/7, 15/10/2026) before it returned its records here.",
   );
   expect(codeMessage("deferred_close.ineligible", "es-ES", params)).toBe(
-    "El servidor principal anterior ya facturó un pago con tarjeta de esta cuenta (OLD/7, 15/10/2026) antes de devolver aquí sus registros. Revisa esa factura en Buscar cuenta antes de cobrar esta cuenta.",
+    "El servidor principal anterior ya facturó un pago con tarjeta de esta cuenta (OLD/7, 15/10/2026) antes de devolver aquí sus registros.",
   );
 });
 
@@ -1539,13 +1533,13 @@ it("tells staff the receipt waits for the advance's open money back, naming the 
 it("tells staff only Charge waits for the advance's open money back when Cash takes the payment", () => {
   const advance = { invoiceNumber: "A/12", cashTakes: true };
   expect(codeMessage("advance.correction_open", "en", advance)).toBe(
-    "Charge is not available while a refund on the payment on account A/12 is under way. Take cash, or in Refund on that ticket finish, stop or cancel the refund; if it offers none of these, follow what it says. Then try again.",
+    "Charge is not available while a refund on the payment on account A/12 is under way.",
   );
   expect(codeMessage("advance.correction_open", "es", advance)).toBe(
-    "No se puede usar Cobrar mientras siga en curso una devolución del pago a cuenta A/12. Cobra en efectivo, o en Devolución de ese ticket termina, para o anula la devolución; si no ofrece nada de esto, sigue lo que indica. Después vuelve a intentarlo.",
+    "No se puede usar Cobrar mientras siga en curso una devolución del pago a cuenta A/12.",
   );
-  expect(codeMessage("advance.correction_open", "en", { cashTakes: true })).toMatch(
-    /while a refund on the payment on account is under way\. /,
+  expect(codeMessage("advance.correction_open", "en", { cashTakes: true })).toBe(
+    "Charge is not available while a refund on the payment on account is under way.",
   );
 });
 
@@ -1705,8 +1699,8 @@ it("words the table refusals Print the bill shows in their own words, in both la
     ],
     [
       "invoice.recipient_invalid",
-      "Check the customer's invoice details and try again",
-      "Revisa los datos de facturación del cliente e inténtalo de nuevo",
+      "The customer's invoice details are invalid.",
+      "Los datos de facturación del cliente no son válidos.",
     ],
     [
       "fiscal.taxpayer_domicile_missing",
@@ -1730,8 +1724,8 @@ it("words the table refusals Print the bill shows in their own words, in both la
     ],
     [
       "clock.unusable",
-      "Can't be recorded: the box's clock is wrong. It can be set in the dashboard, under Box status.",
-      "No se puede registrar: la hora del servidor es incorrecta. Se puede poner en hora en el panel, en Estado del servidor.",
+      "Can't be recorded: the box's clock is wrong.",
+      "No se puede registrar: la hora del servidor es incorrecta.",
     ],
   ];
   for (const [code, en, es] of pins) {
@@ -1799,13 +1793,13 @@ it("words Finish table's tab.free_item_with_dish with an unknown reason as the g
 
 it("words bill.below_advances with the advances' amount, and without it when none came", () => {
   expect(codeMessage("bill.below_advances", "en", { advances: "15.00" })).toBe(
-    `Part of this bill was paid with its own receipt (${formatMoney("15.00", "en")}), so it cannot come to less than that. Choose fewer items, or pay by amount.`,
+    `Part of this bill was paid with its own receipt (${formatMoney("15.00", "en")}), so it cannot come to less than that.`,
   );
   expect(codeMessage("bill.below_advances", "es", { advances: "15.00" })).toContain(
     `(${formatMoney("15.00", "es")})`,
   );
   expect(codeMessage("bill.below_advances", "en")).toBe(
-    "Part of this bill was paid with its own receipt, so it cannot come to less than that. Choose fewer items, or pay by amount.",
+    "Part of this bill was paid with its own receipt, so it cannot come to less than that.",
   );
 });
 

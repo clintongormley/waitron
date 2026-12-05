@@ -12517,7 +12517,7 @@ describe("till-app", () => {
       },
     );
 
-    it("keeps separate-terminal refund advice beside module recovery", async () => {
+    it("keeps the separate terminal charge visible beside module recovery", async () => {
       const { el } = await mountApp({
         recordSale: vi.fn().mockRejectedValue({
           code: "sif.allocation_invalid",
@@ -12538,7 +12538,7 @@ describe("till-app", () => {
       );
     });
 
-    it("a cash sale refused for a full disk says not to take payment", async () => {
+    it("a cash sale refused for a full disk says the sale was not recorded", async () => {
       const text = await payCash(diskFull);
       expect(text).toContain(t("sale.disk_full"));
       expect(text).not.toContain(codeMessage("storage.disk_full"));
@@ -12590,7 +12590,7 @@ describe("till-app", () => {
       },
     );
 
-    it("a reader card pay refused for a full disk says not to take payment", async () => {
+    it("a reader card pay refused for a full disk says the sale was not recorded", async () => {
       const text = await payReader(diskFull);
       expect(text).toContain(t("sale.disk_full"));
       expect(text).not.toContain(codeMessage("storage.disk_full"));
@@ -12633,7 +12633,7 @@ describe("till-app", () => {
       expect(text).not.toContain(t("sale.charged_disk_full"));
     });
 
-    it("a wrong clock points at Check the time while the box offers it", async () => {
+    it("a wrong clock names its date while Check the time is available", async () => {
       const marker = {
         owner: "box-clock",
         key: "clock.check_time",
@@ -12714,18 +12714,18 @@ describe("till-app", () => {
       expect(text).toContain(codeMessage("clock.unusable"));
     });
 
-    it("a cash sale refused while the start's time is unconfirmed points at Check the time", async () => {
+    it("a cash sale refused while the start's time is unconfirmed explains why the payment was not recorded", async () => {
       const text = await payCash({ code: "clock.unconfirmed", status: 409 });
       expect(text).toContain(t("sale.clock_unconfirmed"));
       expect(text).not.toContain(t("sale.error"));
     });
 
-    it("a reader card pay refused while the start's time is unconfirmed points at Check the time", async () => {
+    it("a reader card pay refused while the start's time is unconfirmed explains why the payment was not recorded", async () => {
       const text = await payReader({ code: "clock.unconfirmed", status: 409 });
       expect(text).toContain(t("sale.clock_unconfirmed"));
     });
 
-    it("a card charged while the start's time is unconfirmed says not to charge again, and to retry once confirmed", async () => {
+    it("a card charged while the start's time is unconfirmed names the unrecorded charge", async () => {
       const text = await payReader({
         code: "sale.charged_not_recorded",
         workingOrderId: "wo-1",
@@ -12736,7 +12736,7 @@ describe("till-app", () => {
       expect(text).not.toContain(codeMessage("sale.charged_not_recorded"));
     });
 
-    it("a charged card stopped by an unusable clock says to recover without charging again", async () => {
+    it("a charged card stopped by an unusable clock says recording will not charge again", async () => {
       const text = await payReader({
         code: "sale.charged_not_recorded",
         workingOrderId: "wo-1",
@@ -13679,7 +13679,7 @@ describe("till-app", () => {
       await flush(el);
       const payWidget = tenderPay(el);
       expect(payWidget.shadowRoot!.querySelector(".prompt")!.textContent).toBe(
-        "Card declined: the bank asks you to keep this card. Do not retry.",
+        "Card declined: the bank asks you to keep this card.",
       );
       expect(payWidget.shadowRoot!.querySelector(".retry")).toBeNull();
       expect(payWidget.shadowRoot!.querySelector(".wait")).toBeNull();
@@ -14613,7 +14613,7 @@ describe("till-app", () => {
           .error;
       }
 
-      it("a cash payment refused for a full disk says not to take payment", async () => {
+      it("a cash payment refused for a full disk says the sale was not recorded", async () => {
         expect(
           await findBillRefused(
             { code: "storage.disk_full", status: 507 },
@@ -15152,7 +15152,7 @@ describe("till-app", () => {
 
     it("explains that a Find a bill collection still cannot issue a counter F1", async () => {
       expect(await findBillPayRefused({ code: "sale.full_invoice_unavailable", status: 409 })).toBe(
-        "Este cobro no puede emitir una factura completa. Un pedido sin nada que cobrar no puede tenerla. Si no es el caso, abre el pedido en el Mostrador y cóbralo con Cobrar para emitir la factura.",
+        "Este cobro no puede emitir una factura completa.",
       );
     });
 
@@ -15164,9 +15164,7 @@ describe("till-app", () => {
           limit: "3010.00",
           status: 409,
         }),
-      ).toBe(
-        "El pedido pasaría de 3010,00 €, el límite de una factura simplificada. Elige Factura completa para añadir los datos del cliente o quita artículos.",
-      );
+      ).toBe("El pedido pasaría de 3010,00 €, el límite de una factura simplificada.");
     });
 
     it("tells the operator a Find a bill collection has no department", async () => {
@@ -15326,7 +15324,7 @@ describe("till-app", () => {
         return el.shadowRoot!.querySelector('[role="alert"]')!.textContent!;
       }
 
-      it("a cash collect refused for a full disk says not to take payment", async () => {
+      it("a cash collect refused for a full disk says the sale was not recorded", async () => {
         const text = await collectRefused(
           { code: "storage.disk_full", status: 507 },
           { method: "cash", amount: "5" },

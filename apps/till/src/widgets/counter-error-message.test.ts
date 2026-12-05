@@ -36,19 +36,19 @@ it.each([
   expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(tapMin());
 });
 
-it("the over-limit refusal says what Full invoice does", () => {
+it("the over-limit refusal names the limit for a simplified invoice", () => {
   expect(errorText({ orderOverLimit: "20.00" }, [], [])).toBe(
-    "This order is over €20.00, the limit for a simplified invoice. Choose Full invoice to add the customer's details, or remove items.",
+    "This order is over €20.00, the limit for a simplified invoice.",
   );
 });
 
-it("in Spanish, the over-limit refusal names the limit and the Spanish Full invoice", () => {
+it("in Spanish, the over-limit refusal names the limit for a simplified invoice", () => {
   setLocale("es-ES");
   try {
     const words = errorText({ orderOverLimit: "20.00" }, [], []) as string;
-    expect(words).toContain(formatMoney("20.00", "es-ES"));
-    expect(words).toContain(t("invoice.full"));
-    expect(t("invoice.full")).not.toBe("Full invoice");
+    expect(words).toBe(
+      t("sale.order_over_simplified_limit").replace("{amount}", formatMoney("20.00", "es-ES")),
+    );
   } finally {
     setLocale("en");
   }

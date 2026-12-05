@@ -130,7 +130,7 @@ it.each(
     ["fiscal.chain_handed_over", "handover.stepping_down"].map((code) => ({ locale, code })),
   ),
 )(
-  "adds terminal refund advice for $code on a hand-keyed card counter sale in $locale",
+  "keeps the terminal charge visible for $code on a hand-keyed card counter sale in $locale",
   async ({ locale, code }) => {
     const write = vi.fn().mockRejectedValue({ ...refusal, code });
     const { el } = await mount(locale, { recordSale: write });
@@ -214,7 +214,7 @@ it.each(["en-GB", "es-ES"])(
     expect(error).not.toBe(codeMessage("handover.stepping_down"));
     expect(error).toBe(t("bill_pay.unconfirmed"));
     expect(error).toMatch(
-      locale === "es-ES" ? /No se ha podido confirmar/ : /could not be confirmed/,
+      locale === "es-ES" ? /No se pudo confirmar este pago/ : /could not be confirmed/,
     );
     expect(dialog(el)!.confirmationLocked).toBe(true);
     await press(el, "[data-pay-confirm]");
@@ -271,7 +271,7 @@ it.each(["en-GB", "es-ES"])(
 );
 
 it.each(["en-GB", "es-ES"])(
-  "keeps terminal refund advice on a stopped hand-keyed table bill in %s",
+  "keeps the terminal charge visible on a stopped hand-keyed table bill in %s",
   async (locale) => {
     const write = vi.fn().mockRejectedValue({ ...refusal, code: "handover.stepping_down" });
     const { el } = await mount(locale, { takeBillPayment: write });
@@ -373,7 +373,7 @@ it.each(
     (["manual", "collect"] as const).map((method) => ({ locale, method })),
   ),
 )(
-  "gives terminal refund advice on a $method counter sale once a refusal says the unanswered tap was not recorded, in $locale",
+  "keeps the terminal charge visible on a $method counter sale once a refusal says the earlier send was not recorded, in $locale",
   async ({ locale, method }) => {
     const write = vi
       .fn()
