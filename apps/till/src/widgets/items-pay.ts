@@ -139,6 +139,7 @@ export function itemsPriceBreakdown(
   picked: readonly PayLine[],
   picks: ReadonlyMap<number, number>,
   quote: string | null,
+  billName: string,
 ): string | undefined {
   if (quote === null || !picked.some((line) => line.setMenu !== undefined)) return;
   const dishes = sumDecimals(picked.map((line) => pickAmount(line, picks.get(line.lineNo)!)));
@@ -156,6 +157,15 @@ export function itemsPriceBreakdown(
     return fill(t("bill_pay.items_menu_price"), {
       menus: menus.map(({ name, total }) => `${name} ${money(total)}`).join(" + "),
       dishes: money(dishes),
+    });
+  }
+  const menu = picked[0]?.setMenu;
+  if (menu !== undefined && pickedDishCount(picks) === 1) {
+    return fill(t("bill_pay.items_repriced_one"), {
+      amount: money(original),
+      bill: billName || t("bill_pay.items_original_bill"),
+      menu: menu.name,
+      quote: money(quote),
     });
   }
   return fill(t("bill_pay.items_repriced"), { amount: money(original) });

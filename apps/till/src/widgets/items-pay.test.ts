@@ -98,6 +98,12 @@ it("offers the weighed dish whole and uses the till's decimal mark", async () =>
 });
 
 it.each([
+  [
+    "one dish from a menu",
+    [1],
+    "6.00",
+    "€0.00 on Bill 1 as part of Daily menu. On its own it costs €6.00.",
+  ],
   ["a whole menu and Water", [1, 2, 5], "16.00", "Daily menu €14.00 + dishes and extras €2.00"],
   [
     "two whole menus",
@@ -129,6 +135,7 @@ it.each([
       lines.filter(({ lineNo }) => picks.has(lineNo)),
       picks,
       quote,
+      "Bill 1",
     ),
   ).toBe(explanation);
 });

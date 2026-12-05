@@ -1256,6 +1256,7 @@ export class TillBillPayDialog extends LitElement {
                 this.lines.filter(({ lineNo }) => this.picks.has(lineNo)),
                 this.picks,
                 base,
+                this.billName,
               )
             : undefined,
         showTip: !this.quietEntry && this.tipsEnabled && card && (base !== null || items),

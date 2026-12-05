@@ -2494,6 +2494,9 @@ export const en = {
   "bill_pay.items_menu_price": "{menus} + dishes and extras {dishes}",
   "bill_pay.items_repriced":
     "{amount} on the original bill. The box priced these dishes again on their own bill.",
+  "bill_pay.items_repriced_one":
+    "{amount} on {bill} as part of {menu}. On its own it costs {quote}.",
+  "bill_pay.items_original_bill": "the original bill",
   "bill_pay.items_none": "Nothing to choose on this bill.",
   "bill_pay.items_barred_moved_to_table":
     "A Counter order sent to the kitchen and then moved to a table is paid with An amount, Split equally or Whole bill.",
@@ -5545,6 +5548,9 @@ export const es: Record<StringKey, string> = {
   "bill_pay.items_menu_price": "{menus} + platos y extras {dishes}",
   "bill_pay.items_repriced":
     "{amount} en la cuenta original. El servidor ha vuelto a calcular el precio de estos platos para la nueva cuenta.",
+  "bill_pay.items_repriced_one":
+    "{amount} en {bill} como parte de {menu}. Por separado cuesta {quote}.",
+  "bill_pay.items_original_bill": "la cuenta original",
   "bill_pay.items_none": "No hay nada que elegir en esta cuenta.",
   "bill_pay.items_barred_moved_to_table":
     "Un pedido de mostrador enviado a cocina y pasado después a una mesa se paga con Una cantidad, Dividir a partes iguales o Toda la cuenta.",
