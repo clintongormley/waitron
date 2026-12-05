@@ -2300,8 +2300,16 @@ it("docked handheld Back and Escape close QR over Cash confirmation", async () =
   onTestFinished(() => media.mockRestore());
   const { el, payPath } = await counterPayLayout("docked handheld", {
     getDeviceEquipment: vi.fn().mockResolvedValue(equipmentWith(null)),
-    previewBillPayment: vi.fn().mockResolvedValue(cash("35.00", "15.00")),
+    // Pay's figure covers the whole balance and asks nothing. The stub's figure for €50 applies only
+    // €20 of the €35, so the payer's own-receipt question is newly needed and the confirmation opens.
+    previewBillPayment: vi.fn(async (_id: string, ask: { tendered?: string }) =>
+      ask.tendered === "50"
+        ? cash("20.00", "30.00")
+        : { ...cash("35.00", "0.00"), charged: "35.00", change: null },
+    ),
   });
+  await choosePayWay(el, "contribution");
+  await type(el, "amount", "35");
   await enterCash(el, "50");
   await press(el, "[data-pay-continue]");
   await expect.poll(() => inDialog(el, "[data-pay-confirm]")).not.toBeNull();
@@ -2318,7 +2326,7 @@ it("docked handheld Back and Escape close QR over Cash confirmation", async () =
     await expect.poll(scanner).toBeNull();
     expect(location.pathname).toBe(confirmPath);
     expect(inDialog(el, "[data-pay-confirm]")).not.toBeNull();
-    expect(dialog(el)?.preview?.applied).toBe("35.00");
+    expect(dialog(el)?.preview?.applied).toBe("20.00");
   }
 });
 
