@@ -26,16 +26,15 @@ import {
   resolvedDates,
 } from "../test/find-bill-fixtures.js";
 import {
-  backFromFindBillCash,
-  chooseFindBillCash,
+  backFromCash,
+  chooseCash,
   collectFindBillCashExact,
-  findBillCash,
-  findBillCashTiles,
-  openFindBillCash,
-  pressFindBillCashFoot,
-  pressFindBillCashKeys,
-  typeFindBillCash,
-} from "../test/find-bill-cash.js";
+  cashScreen,
+  pressCollect,
+  pressCashFoot,
+  pressCashKeys,
+  typeCash,
+} from "../test/cash-pay.js";
 import { leaveCoordinatorFor } from "@waitron/ui";
 import { commands, page, userEvent } from "vitest/browser";
 import { type WtInput, type WtCombobox, applyTokens, currentContentLanguages } from "@waitron/ui";
@@ -14962,9 +14961,9 @@ describe("till-app", () => {
         await el.updateComplete;
         const dialog = await selectDebt(el);
         expect(lookup).toHaveBeenCalledWith("wo-debt", { signal: expect.any(AbortSignal) });
-        await openFindBillCash(dialog);
-        await chooseFindBillCash(dialog, 0);
-        await pressFindBillCashFoot(dialog);
+        await pressCollect(dialog);
+        await chooseCash(dialog, t("bill_pay.cash_exact"));
+        await pressCashFoot(dialog);
         await flush(el);
         expect(currentApi.collectOrder).toHaveBeenCalledWith(
           "wo-debt",
@@ -15000,14 +14999,10 @@ describe("till-app", () => {
       await openFindBillFromMore(el);
       await el.updateComplete;
       const dialog = await selectDebt(el);
-      await openFindBillCash(dialog);
-      if (how === "the €90 tile")
-        await chooseFindBillCash(
-          dialog,
-          findBillCashTiles(dialog).findIndex((tile) => tile.label.includes("90")),
-        );
-      else await pressFindBillCashKeys(dialog, ["9", "0"]);
-      await pressFindBillCashFoot(dialog);
+      await pressCollect(dialog);
+      if (how === "the €90 tile") await chooseCash(dialog, "90");
+      else await pressCashKeys(dialog, ["9", "0"]);
+      await pressCashFoot(dialog);
       await flush(el);
       expect(vi.mocked(currentApi.collectOrder).mock.calls).toStrictEqual([
         ["wo-debt", { method: "cash", amount: sent }, undefined, null, null],
@@ -15042,15 +15037,15 @@ describe("till-app", () => {
       await el.updateComplete;
       const form = await selectDebt(el);
       await form.updateComplete;
-      await openFindBillCash(form);
-      await typeFindBillCash(form, "40.00");
+      await pressCollect(form);
+      await typeCash(form, "40.00");
       const unload = () => {
         const event = new Event("beforeunload", { cancelable: true });
         window.dispatchEvent(event);
         return event.defaultPrevented;
       };
       expect(unload()).toBe(true);
-      await pressFindBillCashFoot(form);
+      await pressCashFoot(form);
       await el.updateComplete;
       expect(currentApi.collectOrder).toHaveBeenCalledWith(
         "wo-debt",
@@ -15273,7 +15268,7 @@ describe("till-app", () => {
         };
         await collectFindBillCashExact(dialog);
         expect(await shownError()).toContain("3010,00");
-        await backFromFindBillCash(dialog);
+        await backFromCash(dialog);
         dialog.shadowRoot!.querySelector<HTMLElement>("[slot=cancel]")!.click();
         await expect.poll(() => el.shadowRoot!.querySelector("till-find-bill-dialog")).toBeNull();
         return { search, selectFound, shownError };
@@ -27947,11 +27942,11 @@ describe("A737 Find a bill page", () => {
     );
     const collector = el.shadowRoot!.querySelector("till-find-bill-dialog")!;
     await collector.updateComplete;
-    expect(findBillCash(collector)).toBeNull();
+    expect(cashScreen(collector)).toBeNull();
     expect(collector.shadowRoot!.querySelector("[name=bill-search]")).toBeNull();
     expect(collector.shadowRoot!.textContent).toContain("F/99");
     expect(counter.store.lines).toHaveLength(1);
-    await openFindBillCash(collector);
+    await pressCollect(collector);
     expect(collector.shadowRoot!.querySelector("[data-quiet-pay-amount]")!.textContent).toBe(
       formatMoney("17.25", currentLocale()),
     );

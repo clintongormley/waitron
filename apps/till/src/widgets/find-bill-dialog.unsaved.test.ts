@@ -8,14 +8,14 @@ import type { BillLookupRow } from "../api/find-bill-api.js";
 import "./find-bill-dialog.js";
 import type { FindBillPayDetail, TillFindBillDialog } from "./find-bill-dialog.js";
 import {
-  backFromFindBillCash,
-  findBillCash,
-  findBillCashField,
-  findBillCashFoot,
-  openFindBillCash,
-  pressFindBillCashFoot,
-  pressFindBillCashKeys,
-} from "../../test/find-bill-cash.js";
+  backFromCash,
+  cashScreen,
+  cashField,
+  cashFoot,
+  pressCollect,
+  pressCashFoot,
+  pressCashKeys,
+} from "../../test/cash-pay.js";
 
 const debt: BillLookupRow = {
   workingOrderId: "collection-1",
@@ -74,8 +74,8 @@ async function fill(form: TillFindBillDialog, name: string, value: string) {
   return input;
 }
 async function cash(form: TillFindBillDialog, keys = ["4", "0"]) {
-  await openFindBillCash(form);
-  await pressFindBillCashKeys(form, keys);
+  await pressCollect(form);
+  await pressCashKeys(form, keys);
 }
 async function reference(form: TillFindBillDialog, value = "receipt-7") {
   click(form, "[data-card]");
@@ -102,11 +102,11 @@ for (const route of ["Back", "Escape"]) {
     const { app, form } = await mount();
     await cash(form);
     expect(unload()).toBe(true);
-    if (route === "Back") await backFromFindBillCash(form);
+    if (route === "Back") await backFromCash(form);
     else await userEvent.keyboard("{Escape}");
     await form.updateComplete;
     expect((await question(app)).open).toBe(false);
-    expect(findBillCash(form)).toBeNull();
+    expect(cashScreen(form)).toBeNull();
     expect(form.shadowRoot!.querySelector("[data-cash]")!.getAttribute("variant")).toBe("primary");
     expect(app.closes).toBe(0);
     expect(app.submitted).toEqual([]);
@@ -150,13 +150,13 @@ it("a press while the unsaved question is open keeps the first press's destinati
 it("collection defaults are clean, cash on Cash is dirty, and short cash collects nothing", async () => {
   const { app, form } = await mount();
   expect(unload()).toBe(false);
-  await openFindBillCash(form);
+  await pressCollect(form);
   expect(unload()).toBe(false);
-  await pressFindBillCashKeys(form, ["2", "0"]);
+  await pressCashKeys(form, ["2", "0"]);
   expect(unload()).toBe(true);
-  await pressFindBillCashFoot(form);
+  await pressCashFoot(form);
   expect(app.submitted).toEqual([]);
-  await backFromFindBillCash(form);
+  await backFromCash(form);
   expect(unload()).toBe(false);
   click(form, "[slot=cancel]");
   await expect.poll(() => app.closes).toBe(1);
@@ -205,14 +205,14 @@ it("busy collection cannot go Back, change the cash, resubmit or dismiss with Es
   form.busy = true;
   await form.updateComplete;
   await form.shadowRoot!.querySelector("wt-dialog")!.updateComplete;
-  await backFromFindBillCash(form);
-  await pressFindBillCashKeys(form, ["5"]);
-  await pressFindBillCashFoot(form);
+  await backFromCash(form);
+  await pressCashKeys(form, ["5"]);
+  await pressCashFoot(form);
   await userEvent.keyboard("{Escape}");
   await form.updateComplete;
-  expect(findBillCash(form)).not.toBeNull();
-  expect(findBillCashField(form)!.value).toBe("40");
-  expect(findBillCashFoot(form).loading).toBe(true);
+  expect(cashScreen(form)).not.toBeNull();
+  expect(cashField(form)!.value).toBe("40");
+  expect(cashFoot(form).loading).toBe(true);
   expect(app.submitted).toEqual([]);
   expect(app.closes).toBe(0);
   expect((await question(app)).open).toBe(false);
@@ -257,7 +257,7 @@ it("a reverted payment method ignores dormant entry fields and returning to a bi
   form.shadowRoot!.querySelector<HTMLElement>(".methods wt-button")!.click();
   await form.updateComplete;
   expect(unload()).toBe(false);
-  await backFromFindBillCash(form);
+  await backFromCash(form);
   click(form, "[slot=cancel]");
   await expect.poll(() => app.closes).toBe(1);
   const dialog = form.shadowRoot!.querySelector("wt-dialog")!;
@@ -265,7 +265,7 @@ it("a reverted payment method ignores dormant entry fields and returning to a bi
   const reopened = await mount();
   for (const shown of [reopened.form, form]) {
     expect(shown.shadowRoot!.querySelector("[data-cash]")!.getAttribute("variant")).toBe("primary");
-    expect(findBillCash(shown)).toBeNull();
+    expect(cashScreen(shown)).toBeNull();
   }
   expect(unload()).toBe(false);
   expect((await question(app)).open).toBe(false);
@@ -289,14 +289,14 @@ it("departed collection controls cannot collect or change the retained draft", a
 it("departed Cash cannot collect, and reconnect protects its cash", async () => {
   const { app, form } = await mount();
   await cash(form);
-  const foot = findBillCashFoot(form);
+  const foot = cashFoot(form);
   form.remove();
   foot.click();
   expect(app.submitted).toEqual([]);
   expect(unload()).toBe(false);
   app.shadowRoot!.appendChild(form);
   await form.updateComplete;
-  expect(findBillCashField(form)!.value).toBe("40");
+  expect(cashField(form)!.value).toBe("40");
   expect(unload()).toBe(true);
 });
 it("starting collection invalidates an earlier Discard without losing the failed request draft", async () => {
@@ -333,10 +333,10 @@ it("a changed selected bill asks before replacing the cash on Cash", async () =>
   await form.updateComplete;
   const q = await question(app);
   expect(q.open).toBe(true);
-  expect(findBillCashField(form)!.value).toBe("40");
+  expect(cashField(form)!.value).toBe("40");
   q.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
   await expect.poll(() => q.open).toBe(false);
-  expect(findBillCashField(form)!.value).toBe("40");
+  expect(cashField(form)!.value).toBe("40");
   app.bill = { ...next };
   app.requestUpdate();
   await app.updateComplete;
@@ -344,7 +344,7 @@ it("a changed selected bill asks before replacing the cash on Cash", async () =>
   await question(app);
   expect(q.open).toBe(true);
   q.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
-  await expect.poll(() => findBillCash(form)).toBeNull();
+  await expect.poll(() => cashScreen(form)).toBeNull();
   expect(form.shadowRoot!.textContent).toContain("12.00");
   expect(unload()).toBe(false);
   expect(app.submitted).toEqual([]);
@@ -364,7 +364,7 @@ it("an obsolete selection cannot replace the cash draft when the bill changes as
   app.requestUpdate();
   await form.updateComplete;
   await expect.poll(() => q.open).toBe(false);
-  expect(findBillCashField(form)!.value).toBe("");
+  expect(cashField(form)!.value).toBe("");
   expect(form.shadowRoot!.querySelector("[data-quiet-pay-amount]")!.textContent).toContain("30.00");
   expect(app.selections).toBe(1);
   expect(app.submitted).toEqual([]);
