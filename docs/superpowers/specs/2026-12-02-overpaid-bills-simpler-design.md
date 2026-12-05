@@ -37,6 +37,8 @@ simpler, more consistent, and can apply anywhere". Their words, in the order the
   part of a report, maybe with one alert saying (n) overpaid bills or the like" (section 6).
 - Shown the two notes on Sales & takings, explained with an example, and asked whether to use the
   clearer wording in section 9: "Yes, use these".
+- After seeing the Table and Counter totals on 4 December, the owner said “Remove the ‘counts
+  towards…’ line” and “Then land”, as recorded by the watcher at 23:39 for #5084.
 
 Still true from earlier decisions: English says **Refund** and Spanish **Devolver**, never "give
 back" (owner, 26 November). Cash back for a card payment uses the **Refund payments** permission and
@@ -96,7 +98,6 @@ already look:
 Total                       €50.00
 Paid                        €60.00
 Overpaid                    €10.00
-Counts towards anything they order next.
 [ Refund €10.00 ]   [ Keep €10.00 as tip ]
 Either one closes Bill 1 at €50.00.
 ```
@@ -303,7 +304,6 @@ One name for the money, one for each action. English and Spanish:
 | Where | English | Spanish |
 | --- | --- | --- |
 | Totals line | Overpaid €10.00 | Pagado de más 10,00 € |
-| Under it | Counts towards anything they order next. | Vale para lo que pidan después. |
 | Buttons | Refund €10.00 · Keep €10.00 as tip | Devolver 10,00 € · Dejar 10,00 € de propina |
 | Under the buttons | Either one closes Bill 1 at €50.00. | Cualquiera de las dos cierra la Cuenta 1 por 50,00 €. |
 | Bill picker | Bill 1 · €10.00 overpaid | Cuenta 1 · 10,00 € de más |
@@ -439,10 +439,9 @@ second line. No icons are added beyond those named here.
 separated from it by a 1-pixel border: rows **Total** and **Paid**, each with the label in muted
 bold on the left and the amount in bold on the right. Then another 1-pixel border, and **Overpaid**:
 its label in ordinary text colour, bold, and its amount one size larger than Total's (the
-extra-large font size token). Under it, in muted text, "Counts towards anything they order next."
-Then the button pair. Under the buttons, centred, in small muted text: "Either one closes Bill 1 at
-€50.00." The old box between the order and the totals is gone. The bill picker reads **Bill 1** in
-bold, then "· €10.00 overpaid" in muted text. The footer has Send only; no Pay while overpaid. Not
+extra-large font size token). Then the button pair. Under the buttons, centred, in small muted text:
+"Either one closes Bill 1 at €50.00." The old box between the order and the totals is gone. The bill
+picker reads **Bill 1** in bold, then "· €10.00 overpaid" in muted text. The footer has Send only; no Pay while overpaid. Not
 overpaid but part-paid: Total, Paid, then **Still to pay** in the place of Overpaid, with no line,
 buttons or note under it.
 

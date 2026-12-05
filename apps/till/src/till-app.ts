@@ -428,7 +428,7 @@ import {
   type RefundAsk,
   type RefundSubmission,
 } from "./state/bill-payment.js";
-import { CounterOverpaidRead } from "./state/counter-overpaid.js";
+import { CounterBillBalanceRead } from "./state/counter-overpaid.js";
 import {
   billPaymentsBannerOutstanding,
   counterItemsEditFor,
@@ -2617,6 +2617,7 @@ export class TillApp extends LitElement {
   #adjustments = 0;
   /** The payments of the bill on screen, while its party's bills say it holds any. */
   @state() private billBalance: BillBalance | null = null;
+  @state() private failedBillBalanceFor: string | null = null;
   @state() private overpaidBusy = false;
   #billBalanceRead = 0;
   @state() private billPaying: BillPaying | null = null;
@@ -4681,29 +4682,16 @@ export class TillApp extends LitElement {
       await this.#collectCard(event, true, lateSend, closedZoneId);
   }
 
-  readonly #counterOverpaid = new CounterOverpaidRead(
+  readonly #counterBillBalance = new CounterBillBalanceRead(
     (billId, signal) => this.api.getBillBalance(billId, { signal }),
     () => this.requestUpdate(),
   );
 
-  #basketPaidInPartFor?: {
-    orders: HeldOrderSummary[];
-    id: string | undefined;
-    held: HeldOrderSummary | undefined;
-  };
-
-  /** The retrieved order in the basket, when the held list says a payment is on it. Worked out
-   * again only when the held list or the basket's order changes. */
   #basketPaidInPart(): HeldOrderSummary | undefined {
-    const id = this.#store.persisted ? this.#store.id : undefined;
-    const known = this.#basketPaidInPartFor;
-    if (known?.orders === this.heldOrders && known.id === id) return known.held;
-    const held =
-      id === undefined
-        ? undefined
-        : this.heldOrders.find((order) => order.id === id && paidInPart(order));
-    this.#basketPaidInPartFor = { orders: this.heldOrders, id, held };
-    return held;
+    return this.#counterBillBalance.paidOrder(
+      this.heldOrders,
+      this.#store.persisted ? this.#store.id : undefined,
+    );
   }
 
   /** The single payment refuses a bill with a payment on it, so the till says to take the rest as a
@@ -5121,6 +5109,7 @@ export class TillApp extends LitElement {
       this.#changedDish.done();
       if (movedOn()) return false;
       this.#store.markSaved(saved.revision);
+      this.#counterBillBalance.refresh();
       this.#commitBasket(payload);
       if (saved.invoice !== undefined) {
         this.result = saved.invoice;
@@ -10384,6 +10373,7 @@ export class TillApp extends LitElement {
   async #loadBillBalance(known?: BillBalance): Promise<boolean> {
     const read = ++this.#billBalanceRead;
     const billId = this.activeTabId;
+    this.failedBillBalanceFor = null;
     const bill = this.partyBills.find((row) => row.workingOrderId === billId);
     const paying = this.billPaying;
     const open = paying?.surface === "table" && paying.billId === billId;
@@ -10404,7 +10394,10 @@ export class TillApp extends LitElement {
         return true;
       }
     } catch {
-      if (read === this.#billBalanceRead && !open) this.billBalance = null;
+      if (read === this.#billBalanceRead && !open) {
+        this.billBalance = null;
+        this.failedBillBalanceFor = billId;
+      }
     }
     return false;
   }
@@ -18508,7 +18501,7 @@ export class TillApp extends LitElement {
         .sendingTender=${this.sendingTender}
         .payHeld=${this.basketHeld}
         .payRest=${this.#basketPaidInPart()?.outstanding ?? null}
-        .overpaidBalance=${this.#counterOverpaid.balanceFor(this.#basketPaidInPart())}
+        .overpaidBalance=${this.#counterBillBalance.balanceFor(this.#basketPaidInPart())}
         .overpaidBusy=${this.overpaidBusy}
         .keepsTips=${this.tipsEnabled && this.permissions.includes("payment.take")}
         .cardProvider=${this.#cardReader()}
@@ -18674,6 +18667,7 @@ export class TillApp extends LitElement {
       .receiptLanguages=${this.receiptLanguages}
       .fullInvoices=${this.fullInvoices}
       .billBalance=${this.billBalance}
+      .billBalanceFailed=${this.failedBillBalanceFor === this.activeTabId}
       .tipsEnabled=${this.tipsEnabled}
       .overpaidBusy=${this.overpaidBusy}
       .paymentConfirmation=${this.activeTabId === undefined ? undefined : this.#unansweredWholePayments.get(this.activeTabId)}
@@ -18899,6 +18893,7 @@ export class TillApp extends LitElement {
           .diningStart=${this.#tableDining}
           .fullInvoices=${this.fullInvoices}
           .billBalance=${this.billBalance}
+          .billBalanceFailed=${this.failedBillBalanceFor === this.activeTabId}
           .tipsEnabled=${this.tipsEnabled}
           .overpaidBusy=${this.overpaidBusy}
           .paymentConfirmation=${this.activeTabId === undefined ? undefined : this.#unansweredWholePayments.get(this.activeTabId)}
@@ -19422,12 +19417,14 @@ export class TillApp extends LitElement {
         @pay-tab=${(event: Event) => void this.#onPayTab(event)}
         @pay-presented=${(event: Event) => this.#onPayPresented(event)}
         @bill-pay=${(event: Event) => void this.#onBillPay(event)}
+        @bill-balance-retry=${() => void this.#loadBillBalance()}
         @choose-bill-invoice=${(event: Event) => this.#onChooseBillInvoice(event)}
         @refund-excess=${(event: Event) => void this.#onRefundExcess(event)}
         @keep-as-tip=${(event: CustomEvent<{ overpaid: string }>) =>
           void this.#onKeepAsTip(event.detail.overpaid)}
         @dining-change=${(event: CustomEvent<{ dining: Dining }>) => void this.#onDiningChange(event)}
         @counter-bill-pay=${(event: Event) => void this.#onCounterBillPay(event)}
+        @counter-balance-retry=${() => this.#counterBillBalance.retry()}
         @counter-give-back=${(event: CustomEvent<{ excess: string }>) =>
           void this.#openRefund(
             event.detail.excess,

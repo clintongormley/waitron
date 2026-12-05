@@ -178,6 +178,7 @@ import {
   emptyOpenBill,
   finishBlocker,
   overpaidOf,
+  reservedOf,
   owing,
   paidInPart,
   printBillOffered,
@@ -339,7 +340,9 @@ import {
   beingPaidNotice,
   billMoneyNoticeStyles,
   finishOverpaidRefusal,
-  overpaidNotice,
+  billOrderTotals,
+  draftBillDue,
+  retryBillBalance,
 } from "./bill-money-notice.js";
 
 /** The screen's own width, in CSS pixels, from which browsing and the order show side by side.
@@ -827,6 +830,7 @@ export class TillTableOrderScreen extends LitElement {
   @property({ type: Boolean }) fullInvoices = false;
   /** The payments of the bill on screen, when it holds any; a balance of another bill is ignored. */
   @property({ attribute: false }) billBalance: BillBalance | null = null;
+  @property({ type: Boolean }) billBalanceFailed = false;
   @property({ type: Boolean }) tipsEnabled = false;
   /** A Keep as tip of the bill on screen is unanswered. */
   @property({ type: Boolean }) overpaidBusy = false;
@@ -2541,12 +2545,16 @@ export class TillTableOrderScreen extends LitElement {
 
   #orderSummary(draft: WorkingOrderStore | null): TemplateResult {
     const docked = draft !== null || this.#footPays();
-    return html`${this.#finishRefusal()} ${this.#mealEndOutcome()} ${this.#billMoneyNotices()}
+    const totals = this.#billTotals(draft);
+    const actions =
+      this.#payOffered() && !this.#selecting.active
+        ? this.#paySection(docked, totals !== nothing)
+        : nothing;
+    return html`${this.#finishRefusal()} ${this.#mealEndOutcome()}
+      ${beingPaidNotice(this.#balanceShown())}
       ${this.#showingSetMenuBill ? nothing : discountFoot(this.#discounts())}
-      ${this.#billAmount(draft)} ${this.#stillToPay(draft)}
-      <div data-bill-actions>
-        ${this.#payOffered() && !this.#selecting.active ? this.#paySection(docked) : nothing}
-      </div>`;
+      ${this.#billAmount(draft, totals !== nothing)} ${this.#stillToPay(draft)} ${totals}
+      <div data-bill-actions ?hidden=${totals !== nothing && actions === nothing}>${actions}</div>`;
   }
 
   /** At the order's foot, held at the window's foot while the order shows: the sentence a quiet Pay
@@ -2635,7 +2643,9 @@ export class TillTableOrderScreen extends LitElement {
       extraAction: selecting ? this.#payFirstRemoveButton(store) : nothing,
       payAndSend,
       payAmount:
-        !selecting && (payAndSend ? this.#payOffered() : pays) ? this.#payEstimate(store) : null,
+        !selecting && (payAndSend ? this.#payOffered() : pays)
+          ? (this.#draftBillDue(store) ?? this.#payEstimate(store))
+          : null,
       payAmountPending: this.#payQuoteOut(store),
       payDisabled:
         this.busy ||
@@ -2696,10 +2706,21 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   /** A device that cannot take payment shows, without Pay, the amount Pay would show. */
-  #billAmount(draft: WorkingOrderStore | null): TemplateResult | typeof nothing {
-    if (this.canSettle || !this.#chargeable() || overpaidOf(this.#balanceShown()) !== null)
-      return nothing;
+  #billAmount(
+    draft: WorkingOrderStore | null,
+    totalsShown: boolean,
+  ): TemplateResult | typeof nothing {
+    if (this.canSettle || !this.#chargeable() || this.#overpaidHere() !== null) return nothing;
+    if (totalsShown && this.#billHasUnsent()) return nothing;
     const pay = this.#payAmount(draft);
+    const outstanding = totalsShown ? this.#balanceShown()?.outstanding : undefined;
+    if (
+      pay !== null &&
+      outstanding !== undefined &&
+      compareDecimal(decimal(outstanding), decimal("0")) > 0 &&
+      compareDecimal(decimal(pay), decimal(outstanding)) === 0
+    )
+      return nothing;
     return html`<div class="total-row" data-order-summary>
       <span class="label">${t("bill_pay.quiet_amount")}</span>
       <span class="amount" data-order-amount>${pay === null ? nothing : this.#money(pay)}</span>
@@ -4249,22 +4270,53 @@ export class TillTableOrderScreen extends LitElement {
     return this.paymentConfirmation !== undefined || shown === undefined || owing(shown);
   }
 
-  /** An overpaid bill offers its excess back, or as a tip, rather than Pay. */
   #payOffered(): boolean {
-    return this.canSettle && this.#chargeable() && overpaidOf(this.#balanceShown()) === null;
+    if (!this.canSettle || !this.#chargeable()) return false;
+    const draftDue = this.#draftBillDue(this.#draftStore);
+    return draftDue === undefined
+      ? this.#overpaidHere() === null
+      : compareDecimal(draftDue, decimal("0")) > 0;
   }
 
-  #billMoneyNotices(): TemplateResult {
+  #overpaidHere(): string | null {
+    return overpaidOf(this.#balanceShown() ?? this.#shownBill ?? null);
+  }
+
+  #draftBillTotal(
+    draft: WorkingOrderStore | null,
+    balance: BillBalance | null,
+  ): string | null | undefined {
+    const unsent = this.#billDraftLines(draft);
+    if (balance === null || unsent.length === 0) return undefined;
+    if (this.#payPending) return null;
+    return addDecimal(
+      decimal(balance.total),
+      decimal(unsentAdds(this.#shownBill, this.#payStore!.total, unsent, this.#quotedBill?.total)),
+    );
+  }
+
+  #draftBillDue(draft: WorkingOrderStore | null): Decimal | undefined {
     const balance = this.#balanceShown();
-    return html`${beingPaidNotice(balance)}
-    ${overpaidNotice({
+    if (reservedOf(balance) !== null) return;
+    return draftBillDue(balance, this.#draftBillTotal(draft, balance));
+  }
+
+  #billTotals(draft: WorkingOrderStore | null): TemplateResult | typeof nothing {
+    const balance = this.#balanceShown();
+    if (balance === null && this.#overpaidHere() !== null) {
+      return this.billBalanceFailed
+        ? retryBillBalance(() => this.#dispatch("bill-balance-retry", {}))
+        : html`<div class="bill-order-totals"><p>${t("bill_pay.reading")}</p></div>`;
+    }
+    return billOrderTotals({
       balance,
+      draftTotal: this.#draftBillTotal(draft, balance),
       // The server's keep-as-tip route needs `payment.take` (bill-payments-api.ts).
       tipsEnabled: this.tipsEnabled && this.takesPayment,
       busy: this.overpaidBusy,
       onGiveBack: (excess) => this.#dispatch("refund-excess", { excess }),
       onKeepAsTip: (overpaid) => this.#dispatch("keep-as-tip", { overpaid }),
-    })}`;
+    });
   }
 
   #billHasUnsent(): boolean {
@@ -4313,7 +4365,7 @@ export class TillTableOrderScreen extends LitElement {
 
   /** What the pay section holds besides the foot's Pay; the quiet-Pay sentence is drawn in the
    * dock when there is one. */
-  #paySection(docked: boolean): TemplateResult | typeof nothing {
+  #paySection(docked: boolean, totalsShown: boolean): TemplateResult | typeof nothing {
     const shown = this.#shownBill;
     const partlyPaid =
       this.paymentConfirmation === undefined &&
@@ -4345,15 +4397,14 @@ export class TillTableOrderScreen extends LitElement {
         ${unsent}
       </section>`;
     if (partlyPaid === undefined) return unsent;
-    const received = this.#balanceShown()?.received;
+    if (totalsShown && sheet) return unsent;
     return html`<section class="pay" data-bill-payments>
-      <p class="amount">
-        ${t("table.bill_to_pay").replace("{amount}", () => this.#money(partlyPaid.outstanding))}
-      </p>
       ${
-        received === undefined
+        totalsShown
           ? nothing
-          : html`<p data-bill-received>${t("bill_pay.received")}: ${this.#money(received)}</p>`
+          : html`<p class="amount">
+              ${t("table.bill_to_pay").replace("{amount}", () => this.#money(partlyPaid.outstanding))}
+            </p>`
       }
       ${
         sheet
@@ -5842,14 +5893,17 @@ export class TillTableOrderScreen extends LitElement {
 
   #billControls(): TemplateResult | typeof nothing {
     if (this.party === null) return nothing;
-    const owes = this.#payEstimate(this.#draftStore);
+    const draft = this.#draftStore;
+    const hideAmount =
+      this.#payQuoteOut(draft) ||
+      (this.#billHasUnsent() && overpaidOf(this.#shownBill ?? null) !== null);
     return html`<div class="head-bill-controls">
       ${billSwitcher({
         party: this.party,
         bills: this.bills,
         billId: this.orderId,
         personId: this.personId,
-        shownOwes: this.#payQuoteOut(this.#draftStore) ? null : owes,
+        shownOwes: hideAmount ? null : this.#payEstimate(draft),
         newBillBusy: this.newBillBusy,
         place: () => this.#placeOrderPanels(),
         onSwitch: (workingOrderId) =>

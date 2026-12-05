@@ -487,9 +487,8 @@ it("at 390×844 with nothing for the head to show, the order starts under the he
   expect(el.shadowRoot!.querySelector("[data-draft-new-course]")).toBeNull();
 });
 
-it("while selecting, the bill's pay section is not drawn, on a phone, a sideways phone and a till; it is back once selecting ends", async () => {
-  const charge = (el: TillTableOrderScreen) =>
-    el.shadowRoot!.querySelector("[data-bill-actions] section.pay");
+it("hides Pay while selecting and restores it afterwards on a phone, a sideways phone and a till", async () => {
+  const charge = (el: TillTableOrderScreen) => el.shadowRoot!.querySelector("[data-pay-sheet]");
   for (const [width, height] of [
     [390, 844],
     [844, 390],
@@ -502,7 +501,10 @@ it("while selecting, the bill's pay section is not drawn, on a phone, a sideways
     el.billBalance = footerBalance;
     await showView(el, "order", { ifShown: true });
     await baskets(el);
-    expect(charge(el)?.querySelector(".amount")?.textContent).toContain("8.00");
+    expect(el.shadowRoot!.querySelector("[data-bill-totals] [data-last] dd")?.textContent).toBe(
+      "€23.00",
+    );
+    expect(charge(el)).not.toBeNull();
     await holdRow(el, 0);
     expect(header(el).open).toBe(true);
     expect(charge(el)).toBeNull();

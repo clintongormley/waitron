@@ -46,7 +46,10 @@ At a new venue, **Complaint**, **On the house** and **General discount** start o
 Choose **Pay** to take all or part of a Counter bill. **Whole bill** starts selected;
 you can enter an amount, split equally or choose items. Check **To pay** and answer any receipt
 questions. Choose **Charge** to start the connected reader or **Cash** to enter what the guest
-handed over. After a part payment, check **Still to pay** before taking the next payment.
+handed over. Check **Paid** and **Still to pay** below the order before taking the next payment.
+The total includes anything you add. If the order was overpaid, **Pay** returns when there is
+money still to pay. To refund or keep an overpayment as a tip after editing the order, choose
+**Park** and reopen it first.
 
 To finish a €0.00 Counter set menu, choose **Pay**, then **Confirm payment**.
 
@@ -866,11 +869,12 @@ including dishes not yet sent. On a device that does not take payments, **To pay
 amount instead of **Pay**. When more than one of the table's bills owes money, **Still to pay at
 this table** above the foot shows what the whole table owes, dishes not yet sent on any of its
 bills included. Open **Pay** to choose a receipt language or a full invoice. To enter invoice
-details before paying, choose **Full invoice** from the bill's **⋮**. A partly paid bill whose
-invoice is not yet issued also shows what has been
-received and what remains. The foot has no **Park**: a table's bill already waits at its table. On a
-handheld, when a bill is paid with a simplified invoice and others are not, **Back to the table**
-opens the first unpaid bill.
+details before paying, choose **Full invoice** from the bill's **⋮**. On a bill that has taken a
+payment, check **Paid** and **Still to pay** below the order. The total includes dishes in
+**New order**. Send or remove those dishes before choosing **Refund** or **Keep as tip** on an
+overpaid bill. If the bill was overpaid, **Pay** returns when there is money still to pay.
+The foot has no **Park** because the bill already waits at the table. On a handheld, when a bill is
+paid with a simplified invoice and others are not, **Back to the table** opens the first unpaid bill.
 
 Waitron takes no payment for a bill with dishes not yet sent. While the bill on screen has your
 new dishes, or another person's unsent dishes for it are shown with their **Take over

@@ -144,17 +144,18 @@ describe("till-table-order-screen handheld Pay button look", () => {
           const switcher = el
             .shadowRoot!.querySelector("[data-bill-switcher]")!
             .shadowRoot!.querySelector<HTMLElement>('[part~="trigger"]')!;
-          const pay = el.shadowRoot!.querySelector<HTMLElement>("section.pay")!;
-          expect(pay.getBoundingClientRect().width).toBeGreaterThan(0);
-          expect(pay.scrollWidth).toBeLessThanOrEqual(pay.clientWidth);
+          const totals = el.shadowRoot!.querySelector<HTMLElement>("[data-bill-totals]")!;
+          const pay = el.shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!;
+          expect(totals.getBoundingClientRect().width).toBeGreaterThan(0);
+          expect(totals.scrollWidth).toBeLessThanOrEqual(totals.clientWidth);
+          expect(pay.checkVisibility()).toBe(true);
           backgrounds[theme] = getComputedStyle(switcher).backgroundColor;
-          // The pay section sits below the fold at phone width; the viewport capture shows it.
-          pay.scrollIntoView({ block: "end" });
+          totals.scrollIntoView({ block: "end" });
           await page.screenshot({
             path: `__screenshots__/look/a796-handheld-pay-${theme}-${width}.png`,
           });
           console.info(
-            `look ${theme} ${width}: pay section ${pay.getBoundingClientRect().width}px, Pay ${el.shadowRoot!.querySelector("[data-pay-sheet]")!.getBoundingClientRect().width}px`,
+            `look ${theme} ${width}: totals ${totals.getBoundingClientRect().width}px, Pay ${pay.getBoundingClientRect().width}px`,
           );
           cleanupWidgets();
         }

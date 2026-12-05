@@ -1138,7 +1138,8 @@ describe("A669 live table editor", () => {
     const { el } = await mountApp();
     const screen = await openTable(el);
     await vi.waitFor(() => expect(screen.allergyView?.snapshot.answer).toBe("none"));
-    await leaveMenuSheet(screen);
+    await expect.poll(() => screen.wide).toBe(true);
+    await screen.updateComplete;
     const menu = screen.shadowRoot!.querySelector("[data-party-menu]")!;
     await userEvent.click(menu.shadowRoot!.querySelector("button")!);
     await userEvent.click(menu.querySelector<HTMLElement>('[data-action="allergy"]')!);

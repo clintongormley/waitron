@@ -1,41 +1,43 @@
 import { describe, expect, it, vi } from "vitest";
 import type { HeldOrderSummary } from "../api/orders-api.js";
 import type { BillBalance } from "../api/payments-api.js";
-import { CounterOverpaidRead } from "./counter-overpaid.js";
+import { CounterBillBalanceRead } from "./counter-overpaid.js";
 import { TABLE_REQUEST_LIMIT_MS } from "./draft-sync.js";
 
 const row = (outstanding: string, id = "wo-1") => ({ id, outstanding }) as HeldOrderSummary;
-const balance = (overpaid: string) => ({ workingOrderId: "wo-1", overpaid }) as BillBalance;
+const balance = (overpaid: string, workingOrderId = "wo-1") =>
+  ({ workingOrderId, overpaid }) as BillBalance;
 
-describe("CounterOverpaidRead", () => {
-  it("reads nothing for an order the held list says is not paid over its total", () => {
+describe("CounterBillBalanceRead", () => {
+  it("reads nothing without a retrieved order with payments", () => {
     const read = vi.fn();
-    const counter = new CounterOverpaidRead(read, () => {});
+    const counter = new CounterBillBalanceRead(read, () => {});
 
     expect(counter.balanceFor(undefined)).toBeNull();
-    expect(counter.balanceFor(row("0.00"))).toBeNull();
-    expect(counter.balanceFor(row("3.00"))).toBeNull();
     expect(read).not.toHaveBeenCalled();
   });
 
-  it("reads the balance once for each held-list row, and again for a refreshed one", async () => {
-    const read = vi.fn(async () => balance("7.00"));
-    const answered = vi.fn();
-    const counter = new CounterOverpaidRead(read, answered);
-    const listed = row("-5.00");
+  it.each(["25.00", "0.00", "-5.00"])(
+    "reads the balance once for each held-list row with %s outstanding, and again when refreshed",
+    async (outstanding) => {
+      const read = vi.fn(async () => balance("7.00"));
+      const answered = vi.fn();
+      const counter = new CounterBillBalanceRead(read, answered);
+      const listed = row(outstanding);
 
-    expect(counter.balanceFor(listed)).toBeUndefined();
-    await vi.waitFor(() => expect(answered).toHaveBeenCalledOnce());
-    expect(counter.balanceFor(listed)).toEqual(balance("7.00"));
-    expect(read).toHaveBeenCalledExactlyOnceWith("wo-1", expect.any(AbortSignal));
+      expect(counter.balanceFor(listed)).toBeUndefined();
+      await vi.waitFor(() => expect(answered).toHaveBeenCalledOnce());
+      expect(counter.balanceFor(listed)).toEqual(balance("7.00"));
+      expect(read).toHaveBeenCalledExactlyOnceWith("wo-1", expect.any(AbortSignal));
 
-    expect(counter.balanceFor(row("-5.00"))).toBeUndefined();
-    expect(read).toHaveBeenCalledTimes(2);
-  });
+      expect(counter.balanceFor(row(outstanding))).toBeUndefined();
+      expect(read).toHaveBeenCalledTimes(2);
+    },
+  );
 
   it("answers null once the read fails", async () => {
     const answered = vi.fn();
-    const counter = new CounterOverpaidRead(() => Promise.reject(new Error("down")), answered);
+    const counter = new CounterBillBalanceRead(() => Promise.reject(new Error("down")), answered);
     const listed = row("-5.00");
 
     counter.balanceFor(listed);
@@ -56,7 +58,7 @@ describe("CounterOverpaidRead", () => {
           ),
       );
       const answered = vi.fn();
-      const counter = new CounterOverpaidRead(read, answered);
+      const counter = new CounterBillBalanceRead(read, answered);
       const listed = row("-5.00");
 
       expect(counter.balanceFor(listed)).toBeUndefined();
@@ -73,23 +75,42 @@ describe("CounterOverpaidRead", () => {
     }
   });
 
-  it("drops an answer for a row the basket has moved past", async () => {
-    let release!: (value: BillBalance) => void;
-    const read = vi
-      .fn<(billId: string) => Promise<BillBalance>>()
-      .mockReturnValueOnce(new Promise((resolve) => (release = resolve)))
-      .mockResolvedValue(balance("2.00"));
+  it("answers null when the response belongs to a different bill", async () => {
     const answered = vi.fn();
-    const counter = new CounterOverpaidRead(read, answered);
+    const counter = new CounterBillBalanceRead(async () => balance("7.00", "other"), answered);
+    const listed = row("-5.00");
 
-    counter.balanceFor(row("-5.00"));
-    const later = row("-2.00", "wo-2");
-    counter.balanceFor(later);
+    counter.balanceFor(listed);
     await vi.waitFor(() => expect(answered).toHaveBeenCalledOnce());
-    release(balance("5.00"));
-    await Promise.resolve();
 
-    expect(answered).toHaveBeenCalledOnce();
-    expect(counter.balanceFor(later)).toEqual(balance("2.00"));
+    expect(counter.balanceFor(listed)).toBeNull();
   });
+
+  it.each(["another bill", "a save of the same bill"])(
+    "drops the old answer after %s",
+    async (reason) => {
+      const listed = row("-5.00");
+      const later = reason === "another bill" ? row("-2.00", "wo-2") : listed;
+      let release!: (value: BillBalance) => void;
+      const read = vi
+        .fn<(billId: string) => Promise<BillBalance>>()
+        .mockReturnValueOnce(new Promise((resolve) => (release = resolve)))
+        .mockResolvedValue(balance("2.00", later.id));
+      const answered = vi.fn();
+      const counter = new CounterBillBalanceRead(read, answered);
+
+      counter.balanceFor(listed);
+      if (later === listed) {
+        counter.refresh();
+        answered.mockClear();
+      }
+      expect(counter.balanceFor(later)).toBeUndefined();
+      await vi.waitFor(() => expect(answered).toHaveBeenCalledOnce());
+      release(balance("5.00"));
+      await Promise.resolve();
+
+      expect(answered).toHaveBeenCalledOnce();
+      expect(counter.balanceFor(later)).toEqual(balance("2.00", later.id));
+    },
+  );
 });

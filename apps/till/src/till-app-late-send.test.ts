@@ -2062,8 +2062,11 @@ describe("counter pay of a partly paid order", () => {
     await choose(el, "data-late-agreed");
 
     expect(savedLateSends()).toEqual([BREAKFAST_CONFIRMED]);
+    const balances = api.getBillBalance!.mock;
+    const openingRead = balances.calls.findIndex(([, options]) => options?.signal === undefined);
+    expect(openingRead).toBeGreaterThanOrEqual(0);
     expect(api.updateWorkingOrder!.mock.invocationCallOrder[0]).toBeLessThan(
-      api.getBillBalance!.mock.invocationCallOrder[0]!,
+      balances.invocationCallOrder[openingRead]!,
     );
     expect(billPayDialog(el)).not.toBeNull();
     expect(windowOf(el)).toBeNull();

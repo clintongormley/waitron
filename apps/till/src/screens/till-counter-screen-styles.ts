@@ -137,6 +137,9 @@ export const counterScreenStyles = [
       grid-column: 2;
       grid-row: 3;
     }
+    .basket-cell > .bill-order-totals {
+      padding-inline: var(--wt-space-3);
+    }
     .pay-rest {
       display: flex;
       flex-direction: column;

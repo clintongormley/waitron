@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { render } from "lit";
 import { decimal, formatMoney } from "@waitron/shared";
 import type { BillBalance } from "../api/payments-api.js";
-import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
-import { beingPaidNotice, overpaidNotice, type OverpaidNotice } from "./bill-money-notice.js";
+import { currentLocale, setLocale } from "../i18n/t.js";
+import { beingPaidNotice, billOrderTotals } from "./bill-money-notice.js";
 
 const money = (amount: string) => formatMoney(decimal(amount), currentLocale());
 const text = (node: Element | null) => (node?.textContent ?? "").replace(/\s+/g, " ").trim();
@@ -31,10 +31,10 @@ beforeEach(() => {
 });
 afterEach(() => host.remove());
 
-function overpaid(over: Partial<OverpaidNotice> = {}) {
+function overpaid(over: Partial<Parameters<typeof billOrderTotals>[0]> = {}) {
   const asked: string[] = [];
   render(
-    overpaidNotice({
+    billOrderTotals({
       balance: balance(),
       tipsEnabled: true,
       busy: false,
@@ -62,8 +62,8 @@ describe("bill money notices", () => {
 
   it("says by how much the bill was overpaid and offers to give it back or keep it as a tip", () => {
     const asked = overpaid();
-    expect(text(host.querySelector("[data-overpaid] p"))).toBe(
-      fill(t("table.overpaid"), { amount: money("5.00") }),
+    expect(text(host.querySelector("[data-overpaid] [data-last]"))).toBe(
+      `Overpaid ${money("5.00")}`,
     );
     expect(text(host.querySelector("[data-give-back]"))).toBe(`Refund ${money("5.00")}`);
     expect(text(host.querySelector("[data-keep-as-tip]"))).toBe(`Keep ${money("5.00")} as tip`);
@@ -98,12 +98,12 @@ describe("bill money notices", () => {
     ).toBe(true);
   });
 
-  it("draws nothing for a bill paid no more than it comes to, or whose balance names no excess", () => {
+  it("offers neither overpayment action when the balance names no excess", () => {
     overpaid({ balance: balance({ overpaid: "0.00", outstanding: "0.00" }) });
-    expect(host.querySelector("[data-overpaid]")).toBeNull();
+    expect(host.querySelector("[data-overpaid], [data-give-back], [data-keep-as-tip]")).toBeNull();
     const unnamed = balance();
     delete unnamed.overpaid;
     overpaid({ balance: unnamed });
-    expect(host.querySelector("[data-overpaid]")).toBeNull();
+    expect(host.querySelector("[data-overpaid], [data-give-back], [data-keep-as-tip]")).toBeNull();
   });
 });

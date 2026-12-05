@@ -2253,8 +2253,8 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       const el = await leftOverpaid();
 
       const notice = counter(el).shadowRoot!.querySelector("[data-overpaid]");
-      expect(text(notice?.querySelector("p"))).toBe(
-        fill(t("table.overpaid"), { amount: money("5.00") }),
+      expect(text(notice?.querySelector("[data-last]"))).toBe(
+        `${t("bill_pay.overpaid")} ${money("5.00").replace(/\s+/g, " ")}`,
       );
       expect(notice!.querySelector("[data-keep-as-tip]")).toBeNull();
       const pay = counter(el).shadowRoot!.querySelector("till-tender-pay")!;
@@ -2354,8 +2354,8 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       const reads = getBillBalance.mock.calls.length;
 
       const notice = counter(el).shadowRoot!.querySelector("[data-overpaid]");
-      expect(text(notice?.querySelector("p"))).toBe(
-        fill(t("table.overpaid"), { amount: money("7.00") }),
+      expect(text(notice?.querySelector("[data-last]"))).toBe(
+        `${t("bill_pay.overpaid")} ${money("7.00").replace(/\s+/g, " ")}`,
       );
       counter(el).requestUpdate();
       el.requestUpdate();
@@ -2368,14 +2368,15 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       expect(keepOverpaidAsTip.mock.calls[0]![2]).toBe("7.00");
     });
 
-    it("at the Counter Pay returns once an unanswered bill balance read reaches its time limit", async () => {
+    it("at the Counter Retry recovers an overpaid order after its balance read times out", async () => {
       let paid = false;
+      let answerBalance = false;
       // Only the Counter's own read of the overpaid order is left unanswered; the Pay window's
       // reads, which send no signal, answer.
       const getBillBalance = vi.fn(
         (_billId: string, options?: { signal?: AbortSignal }) =>
           new Promise<BillBalance>((resolve, reject) => {
-            if (paid && options?.signal !== undefined) {
+            if (paid && !answerBalance && options?.signal !== undefined) {
               options.signal.addEventListener("abort", () =>
                 reject(new DOMException("aborted", "AbortError")),
               );
@@ -2426,10 +2427,16 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       await vi.advanceTimersByTimeAsync(1_000);
       await flush(el, 4);
 
-      expect(payButton()).not.toBeNull();
-      expect(
-        counter(el).shadowRoot!.querySelector("[data-counter-bill-payments]")!.textContent,
-      ).toContain(t("table.bill_to_pay").replace("{amount}", money("0.00")));
+      expect(payButton()).toBeNull();
+      const retry = counter(el).shadowRoot!.querySelector<HTMLElement>("[data-bill-balance-retry]");
+      expect(retry).not.toBeNull();
+      answerBalance = true;
+      retry!.click();
+      await flush(el, 4);
+
+      expect(counter(el).shadowRoot!.querySelector("[data-overpaid]")).not.toBeNull();
+      expect(counter(el).shadowRoot!.querySelector("[data-bill-balance-retry]")).toBeNull();
+      expect(payButton()).toBeNull();
     });
 
     it("at the Counter giving back the whole excess starts a new sale", async () => {
