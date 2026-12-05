@@ -242,15 +242,25 @@ it.each(["12.00", "36.00"])(
         namesLocale: "en",
       }).sections.flatMap((section) =>
         section.kind === "withVat"
-          ? [[section.group.quantity, section.group.item, section.group.amount]]
+          ? [
+              [
+                section.group.quantity,
+                section.group.item,
+                section.group.amount,
+                section.group.adjustments.map((each) => [each.item, each.amount]),
+              ],
+            ]
           : [],
       );
-    expect(printed("en-GB", receipt)).toEqual([
-      ["", `Discount · ${rows[0]!.descriptions["es-ES"]}`, `-${amount}`],
-    ]);
-    expect(printed("es-ES")).toEqual([
-      ["", `Descuento · ${rows[0]!.descriptions["es-ES"]}`, `-${amount}`],
-    ]);
+    const dish = rows[0]!.descriptions["es-ES"];
+    // Giving back 12.00 leaves the receipt at 24.00, so it is restated: the roll prints the dish
+    // as sold with the give-back under it.
+    expect(printed("en-GB", receipt)).toEqual(
+      amount === "12.00"
+        ? [["3", dish, "36.00", [["Discount", "-12.00"]]]]
+        : [["", `Discount · ${dish}`, `-${amount}`, []]],
+    );
+    expect(printed("es-ES")).toEqual([["", `Descuento · ${dish}`, `-${amount}`, []]]);
   },
 );
 
@@ -493,8 +503,10 @@ describe("a dish on its own row given back whole", () => {
 });
 
 describe("a corrective row given back", () => {
+  // On full invoices, which file by differences, so both copies print the corrective's own rows: a
+  // receipt left above zero is restated, and its roll prints the whole bill instead.
   it("as 6.82 of a paella of one is in part", async () => {
-    const { saleId, rows } = await paidBill(
+    const { saleId, rows } = await paidFullInvoice(
       [{ menuItemId: venue.item("Paella"), quantity: "1" }],
       "20.00",
     );
@@ -502,18 +514,21 @@ describe("a corrective row given back", () => {
   });
 
   it("as one burger's share of a row of three is a discount", async () => {
-    const { saleId, rows } = await paidBill(
+    const { saleId, rows } = await paidFullInvoice(
       [{ menuItemId: venue.item("Burger"), quantity: "3" }],
       "36.00",
     );
     expect(rows[0]).toMatchObject({ quantity: 3000, lineGross: 3600 });
     const correctiveId = await giveBack(saleId, "12.00", [rows[0]!.id]);
     expect(await inPart(correctiveId)).toEqual(both(["Burger"]));
-    expect(await printedRow(correctiveId)).toEqual(onBoth({ quantity: "-3", inPart: true }));
+    // A full invoice prints each row's price before VAT: 12.00 at 10%.
+    expect(await printedRow(correctiveId)).toEqual(
+      onBoth({ quantity: "-3", unitPrice: "10.91", inPart: true }),
+    );
   });
 
   it("as two halves of one paella is in part, each time", async () => {
-    const { saleId, rows } = await paidBill(
+    const { saleId, rows } = await paidFullInvoice(
       [{ menuItemId: venue.item("Paella"), quantity: "1" }],
       "20.00",
     );
@@ -524,7 +539,7 @@ describe("a corrective row given back", () => {
   });
 
   it("as the whole of 350 g at 5.20/kg is a discount", async () => {
-    const { saleId, rows } = await paidBill(
+    const { saleId, rows } = await paidFullInvoice(
       [{ menuItemId: cheeseItem, quantity: "0.350" }],
       "1.82",
     );
@@ -533,13 +548,17 @@ describe("a corrective row given back", () => {
   });
 
   it("as one kilo's money of 2 kg at 5.20/kg is in part", async () => {
-    const { saleId, rows } = await paidBill([{ menuItemId: cheeseItem, quantity: "2" }], "10.40");
+    const { saleId, rows } = await paidFullInvoice(
+      [{ menuItemId: cheeseItem, quantity: "2" }],
+      "10.40",
+    );
     expect(rows[0]).toMatchObject({ quantity: 2000, lineGross: 1040 });
     expect(await inPart(await giveBack(saleId, "5.20", [rows[0]!.id]))).toEqual(both(["Cheese"]));
   });
 
   it("discounts the filed gross of a divided set menu's lemonade", async () => {
     const bill = await lunchBill(spec, lunch);
+    await fullInvoice(venue, bill.tabId, BAR_SOL);
     await cashContribution(venue, bill.tabId, "14.00");
     const { saleId, rows } = await filedOf(bill.tabId);
     const lemonade = rows.find((row) => row.name === "Lemonade")!;
