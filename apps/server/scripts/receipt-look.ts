@@ -912,21 +912,25 @@ for (const locale of ["es-ES", "en-GB"])
       );
 
 // A full invoice given back in part and restated in full (R1 "S"): one water given back, then, on
-// the transfer sample, the second water given back from that restatement.
+// the transfer sample, the second water given back from that restatement. The water's row copies
+// what `readVersionLines` returned when the give-back route gave back a full invoice's line of two
+// one at a time: its quantity kept, what was given back a discount beneath it, a comp once none of
+// its price is left.
 const restatedIn = (locale: string, transfer = false): ReceiptDocumentInput => {
   const input = transfer ? deferred(fixture(locale), ACCOUNT) : fixture(locale);
   const [menu, water] = input.result.lines as [SaleLine, SaleLine];
-  const left: SaleLine[] = transfer
-    ? [menu]
-    : [
-        menu,
-        {
-          ...water,
-          quantity: "1",
-          gross: "4.40",
-          net: { ...water.net!, base: "4.00", tax: "0.40" },
-        },
-      ];
+  const off = transfer ? "8.80" : "4.40";
+  const left: SaleLine[] = [
+    menu,
+    {
+      ...water,
+      gross: transfer ? "0.00" : "4.40",
+      listGross: water.gross,
+      keepsUnitPrice: true,
+      net: { ...water.net!, base: transfer ? "0.00" : "4.00", tax: transfer ? "0.00" : "0.40" },
+      adjustments: [{ kind: transfer ? "comp" : "discount", amount: off }],
+    },
+  ];
   const total = transfer ? "10.89" : "15.29";
   const number = transfer ? "FR/2" : "FR/1";
   input.result = {

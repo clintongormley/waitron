@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { receiptLabelsFor } from "@waitron/country-packs";
+import { formatMoney } from "../src/receipt-money.js";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import sharp from "sharp";
 import { expect, it } from "vitest";
@@ -79,6 +80,12 @@ it("renders English sample identities and dishes while retaining the Spanish inv
       ])
         expect(restated).toContain(text);
       expect(restated).not.toContain(locale === "es-ES" ? "19,69" : "19.69");
+      // As the live reader prints a restatement: both waters kept, the one given back a discount.
+      const money = (amount: string) => formatMoney(amount, locale);
+      const water = locale === "es-ES" ? "Agua mineral" : "Mineral water";
+      expect(restated).toContain(
+        `${water} 2 ${money("4.00")} ${money("8.00")} 10% ${money("8.80")} ${labels.discount} ${money("-4.00")} 10% ${money("-4.40")}`,
+      );
     }
     const restatedAgain = texts["restated-transfer-es-ES-a4.pdf"]!;
     for (const text of [
@@ -88,6 +95,9 @@ it("renders English sample identities and dishes while retaining the Spanish inv
       "ES91 2100 0418 4502 0005 1332",
     ])
       expect(restatedAgain).toContain(text);
+    expect(restatedAgain).toContain(
+      `Agua mineral 2 4,00 € 8,00 € 10% 8,80 € ${spanish.discount} 100% -8,00 € 10% -8,80 €`,
+    );
     const correctiveR1 = texts["a1566-corrective-a4.pdf"]!;
     for (const text of ["FR/1", "FF/1", "B11223344", "-8,80"]) expect(correctiveR1).toContain(text);
     for (const text of ["19,69", spanish.change]) expect(correctiveR1).not.toContain(text);
