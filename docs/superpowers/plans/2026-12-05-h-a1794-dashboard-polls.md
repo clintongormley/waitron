@@ -22,18 +22,22 @@ views, the other polls, kitchen-board read deadlines and arrow keys follow separ
 
 ## Tests and finish
 
-- [ ] Extend `scripts/shared-display-clocks.test.ts` to count literal `setInterval(` calls
-  across Dashboard production TypeScript as it does for Till. Allow one each in `api/pairing-hold.ts`,
-  `dashboard-app.ts`, `screens/servers-screen.ts` and `widgets/order-detail-dialog.ts`, and four
-  in `screens/printers-screen.ts`. The source check can match comments and misses aliases and
-  recurring timeouts. First run it with root Vitest and expect the three converted screens to fail.
-  After the move, inject one old interval in a throwaway worktree and verify that the check rejects it.
-- [ ] Run the existing Diagnostics and Demo printer Chromium files and keep their assertions.
+- [ ] Extend `scripts/shared-display-clocks.test.ts` to match exact literal `setInterval(` counts
+  across production TypeScript in `apps/dashboard/src/` and `packages/*/src/dashboard/`. Expect one
+  each in the app's `api/pairing-hold.ts`, `dashboard-app.ts`, `screens/servers-screen.ts` and
+  `widgets/order-detail-dialog.ts`, plus four in `screens/printers-screen.ts`. Expect one each in
+  the modules' `conflict-recovery.ts`, `sumup-add-reader.ts`, `model-watch.ts` and
+  `prep-stations-screen.ts`. The text check can match comments and misses aliases and recurring
+  timeouts. Run `pnpm exec vitest run scripts/shared-display-clocks.test.ts` and expect the three
+  converted screens to fail before the move. Afterward, restore one raw interval in a throwaway
+  worktree under `mktemp -d` and verify that the check rejects it.
+- [ ] Keep the assertions in `diagnostics-screen.test.ts` and `demo-printer-screen.test.ts`.
   In `apps/dashboard/src/screens/dashboard-overview-screen.test.ts`, mount the four timer cases
-  with `LiveData`. Confirm at 30 seconds that only overdue reads recur. At 60 seconds both queries
-  tick independently. Detach and confirm both stop. Keep the no-overlap assertion and verify the
-  missed tick runs once when the slow read settles. Preserve the two error-field assertions and
-  recovery. Run all three screen files and the root source check after the move. Run the unedited
+  with `LiveData`. At 30 seconds only overdue reads recur. At 60 seconds both queries tick
+  independently. Detach and confirm both stop. In the slow-read case, the second overdue read
+  stays in flight through a tick. The count stays at two until it resolves, then reaches three
+  at once and four on the next 30-second tick. Preserve the two error-field assertions and
+  recovery. Run all three Chromium files and the root check after the move. Run the unedited
   lane fiscal and published-sale checks before finishing.
 - [ ] Name Diagnostics and Demo printer in the existing `TickingClock` catalogue entry in
   `docs/developers/shared-pieces.md`. Update the A1794 line in `docs/backlog.md`. Sign off and finish
