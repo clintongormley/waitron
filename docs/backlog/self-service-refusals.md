@@ -42,7 +42,6 @@ referrals, not completed recovery experiments.
 | [Certificate](#certificate), #2056 | Referral reworked: file changes, another check with Save and Cancel are explained. Persistent connection/configuration diagnosis and its repair choice remain open below. |
 | [Backup key](#backup-key), #2058 | Referral reworked: retain both key records and stop changing keys; the page states its diagnostic limit. Authenticated inspection and correction of effective configuration remain open below. |
 | [Setup state](#setup-state) | Offer a next step and any required authentication. A1042's S7l change is in; since 2026-11-16 the `attempt_invalid` words name reload, Reconnect, a new tab, Start again and Recover from backup instead of support; the repair page can still refuse Start again (A1159, A1161). |
-| [Incomplete join](#setup-reset) | Give the person an authenticated retry/restart choice and its outcome if the half-join remains. |
 | [Setup readiness](#setup-readiness) | Explain the missing capability or refused source and offer an applicable source/image/recovery choice. Replace administrator referrals in repeated status failures too. |
 | [Archive settings](#backup-settings) | Referral reworked: Backups shows the load error, accepts replacement choices, retains a field refusal and permits leaving without applying. The **What the box recorded** panel shows what the box recorded; repair (key numbers, an old credentials key, rewriting the record) remains open. |
 | [Bucket stream](#backup-stream) | Box status, the bell and Backups explain the reported stop or refusal and name the applicable next step. Host-configuration diagnosis and a decision about who may resume a disputed copy remain open. |
@@ -532,7 +531,7 @@ _On 26 November 2026 the half-finished adopt check moved with `/setup-api/reset-
 
 ### `shell.reset.resetting`
 
-Screen: Setup wizard. Fix: [setup-reset](#setup-reset).
+Screen: Setup wizard. No fix needed (2026-12-05, A1089-RESET dropped by the watcher): a reset staged after a join stopped once `trading.env` was written is discarded at the next start (`setup.reset_discarded`, "recovers a real adopt interrupted at %s" in `apps/server/src/reset-request.test.ts`, A1726 #4841); starting again is Remove on the main box's Servers page (A1735, #4870).
 
 | Language | Current words |
 | --- | --- |
@@ -719,14 +718,6 @@ written", ported in A1131bc slice 4). The owner asked for a safe self-service wa
 damaged evidence, planned first (2026-10-25); intact files are not answered.
 
 A1159 and A1161 list what still refuses. Start again (former A1158) and Recover from backup still have no warned way out when a damaged setup retains its installed box row, even without sales or fiscal records. A refusal at Provision still leaves the setup page stuck, because the recovery pack's grant is used up before the module's checks run (`packages/provisioning/src/first-setup-activation.ts:116-120`); since SETUP-STALE-CLOCK a clock refusal there needs a reboot, a server restart or a clock step after the series step, or a time service that does not answer.
-
-### setup-reset
-
-**An incomplete-join reset needs an outcome after a failed restart.** Add a supported way to retry or restart if the half-join remains.
-
-_2026-11-11, A1089 slice 1: the resetting message now names pressing Reset this server again instead of support; a reset that never takes effect is still open._
-
-_2026-11-11, A1089 B3 dropped: a probe on main 3c064196a1 stopped the real join (`/setup-api/adopt`) at each of its five writes, then ran the staged reset. The reset was dropped only when stopped just after `trading.env` was written; that file sets `WAITRON_NODE_ID` (`apps/server/src/trading-config.ts:34`), and setup mode needs it unset (`apps/server/src/node-config.ts:36`, `apps/server/src/boot.ts:1345`). The probe did not try damaged files. Its steps are in the A1494 pull request._
 
 ### setup-readiness
 
