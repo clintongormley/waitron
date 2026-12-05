@@ -573,10 +573,10 @@ async function restatementFigures(
   );
   // The rest mirrors record checks a change filed by differences escapes: `MACRODATO_REQUIRED` (a
   // total of 100,000,000.00 or more, without the flag no record of ours carries),
-  // `S1_CUOTA_REPERCUTIDA_SIGN` (a rate below zero, VAT on no base, base and VAT of opposite signs,
-  // or no VAT on a base whose VAT rounds to a cent or more) and `S1_CUOTA_REPERCUTIDA_FORMULA` (VAT
+  // `S1_CUOTA_REPERCUTIDA_SIGN` (VAT on no base, base and VAT of opposite signs, or no VAT on a
+  // base whose VAT rounds to a cent or more) and `S1_CUOTA_REPERCUTIDA_FORMULA` (VAT
   // more than 10.00 from base times rate, compared there in floating-point euros, so exactly 10.00
-  // counts as refused here).
+  // counts as refused here). A base or VAT below zero at a rate files by differences too.
   if (
     restatedCents >= 10_000_000_000 ||
     cents.some(
