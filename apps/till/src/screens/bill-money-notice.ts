@@ -69,7 +69,19 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
   const hasRefund = balance.payments.some(({ refunds }) =>
     refunds.some(({ state }) => state === "completed"),
   );
-  if (!paid && !pending && !hasRefund) return outcome;
+  const history = hasRefund
+    ? html`<div class="bill-money-actions">
+        <wt-button
+          variant="secondary"
+          size="md"
+          data-view-payments
+          ?disabled=${notice.busy}
+          @click=${() => notice.onGiveBack(null)}
+          >${t("bill_pay.view_payments")}</wt-button
+        >
+      </div>`
+    : nothing;
+  if (!paid && !pending) return hasRefund ? html`${outcome}${history}` : outcome;
   const { draftTotal } = notice;
   const total = draftTotal === undefined ? balance.total : draftTotal;
   const outstanding =
@@ -112,20 +124,7 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
           ${closes ? html`<p data-closes-bill>${fill(t("bill_refund.closes"), { bill: notice.closeLabel!, total: formatMoney(balance.total, currentLocale()) })}</p>` : nothing}`
         : nothing
     }
-    ${
-      hasRefund
-        ? html`<div class="bill-money-actions">
-            <wt-button
-              variant="secondary"
-              size="md"
-              data-view-payments
-              ?disabled=${notice.busy}
-              @click=${() => notice.onGiveBack(null)}
-              >${t("bill_pay.view_payments")}</wt-button
-            >
-          </div>`
-        : nothing
-    }
+    ${history}
   </div>`;
 }
 

@@ -93,29 +93,26 @@ export function directBillRefund(
   order: PayingOrder,
   current: () => boolean,
 ): BillRefunding | { error: CounterError } | { receipt: ReceiptRefundTarget } | undefined {
-  if (pay.refusal?.code === "unread") return { error: "bill_pay.balance_unavailable" };
-  if (
-    pay.balance === null ||
-    pay.printed ||
-    pay.refusal !== null ||
-    pay.busy ||
-    pay.taken?.pending !== undefined
-  )
-    return undefined;
-  const excess = overpaidOf(pay.balance);
-  if (excess === null) return { error: { code: "bill.not_overpaid" } };
-  const payment = liveRefundPayments(pay.balance)[0];
+  const { balance, refusal } = pay;
+  if (refusal?.code === "network") return { error: "bill_pay.unconfirmed" };
+  if (refusal?.code === "unread" || balance === null)
+    return { error: "bill_pay.balance_unavailable" };
+  if (pay.busy || pay.taken?.pending !== undefined || !isZeroDecimal(decimal(balance.reserved)))
+    return { error: { code: "order.payment_in_flight" } };
+  if (refusal !== null) return { error: "sale.error" };
+  if (balance.payments.some(({ refunds }) => refunds.some(({ state }) => state === "pending")))
+    return { error: { code: "bill.refund_in_progress" } };
+  if (overpaidOf(balance) === null) return { error: { code: "bill.not_overpaid" } };
+  if (pay.printed || balance.dayClosed) return undefined;
+  const payment = liveRefundPayments(balance)[0];
   if (payment === undefined) {
-    const receipt = liveRefundPayments(pay.balance, true)[0];
+    const receipt = liveRefundPayments(balance, true)[0];
     const saleId = receipt?.fullInvoiceSaleId ?? receipt?.saleId;
-    if (saleId !== undefined)
-      return { receipt: { saleId, workingOrderId: null, refundId: null, returnTo: "origin" } };
-    return undefined;
+    return saleId === undefined
+      ? { error: "bill_refund.no_eligible_payment" }
+      : { receipt: { saleId, workingOrderId: null, refundId: null, returnTo: "origin" } };
   }
-  return billRefunding(id, order, payment, refundSuggested(pay.balance, payment), {
-    balance: pay.balance,
-    current,
-  });
+  return billRefunding(id, order, payment, refundSuggested(balance, payment), { balance, current });
 }
 
 export function chooseRefundPayment(

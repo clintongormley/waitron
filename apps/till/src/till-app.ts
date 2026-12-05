@@ -13138,7 +13138,7 @@ export class TillApp extends LitElement {
       true,
       order === undefined ? undefined : current,
     );
-    const now = open === null ? null : this.#billPayingNow(open.id);
+    let now = open === null ? null : this.#billPayingNow(open.id);
     if (now === null) return;
     if (order !== undefined && !current()) return this.#closeBillPaying();
     if (excess === null) {
@@ -13162,7 +13162,8 @@ export class TillApp extends LitElement {
         }
         return;
       }
-      this.billPaying = { ...now, openingRefund: false };
+      now = { ...now, openingRefund: false, paymentsOnly: true };
+      this.billPaying = now;
     }
     if (balance === null || now.refusal !== null || this.billRefunding !== null) return;
     const offered = balance.payments.filter((payment) => refundOffered(payment, balance.status));

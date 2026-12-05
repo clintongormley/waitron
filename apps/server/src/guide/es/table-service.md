@@ -1503,7 +1503,7 @@ ventana pide una forma de pago, elígela, pulsa **Continuar** y comprueba el imp
 aportación seguida de platos cobrados en una cuenta propia. Entonces indica cuánto de más y
 ofrece **Devolver 5,00 €**. La ventana se abre sobre la cuenta con el pago y el importe ya
 elegidos. Elige otro pago si el cliente te lo pide. Si ningún pago sin documento propio admite la
-devolución, el punto de venta abre **Devolver** en el ticket o la factura de un pago que tenga uno.
+devolución, el punto de venta abre la devolución en el ticket o la factura de un pago que tenga uno.
 Si introduces más de lo pagado de más en la ventana de la cuenta, elige un motivo y confirma con
 permiso para hacer devoluciones. Abre **Ver pagos** para consultar los justificantes de devoluciones
 anteriores. Si el local acepta propinas, **Dejar 5,00 € de propina** guarda el exceso como propina.

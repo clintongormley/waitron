@@ -8304,6 +8304,7 @@ describe("till-app: giving back a bill payment", () => {
   it.each([
     ["the box cannot read the payments", t("bill_pay.balance_unavailable")],
     ["another till has already settled the excess", codeMessage("bill.not_overpaid", "en")],
+    ["a card refund is already pending", codeMessage("bill.refund_in_progress", "en")],
   ])("Refund stays on the bill and says why when %s", async (reason, wording) => {
     const getBillBalance = vi.fn().mockResolvedValue(
       balanceOf({
@@ -8326,9 +8327,24 @@ describe("till-app: giving back a bill payment", () => {
     await expect.poll(button).not.toBeNull();
     if (reason === "the box cannot read the payments")
       getBillBalance.mockRejectedValue(new Error("unread"));
-    else
+    else if (reason === "another till has already settled the excess")
       getBillBalance.mockResolvedValue(
         balanceOf({ status: "settled", outstanding: "0.00", payments: [cashPaid] }),
+      );
+    else
+      getBillBalance.mockResolvedValue(
+        balanceOf({
+          received: "150.00",
+          outstanding: "-30.00",
+          overpaid: "30.00",
+          payments: [
+            {
+              ...readerCard,
+              applied: "150.00",
+              refunds: [refundOf({ state: "pending", completedAt: null })],
+            },
+          ],
+        }),
       );
 
     button()!.click();
