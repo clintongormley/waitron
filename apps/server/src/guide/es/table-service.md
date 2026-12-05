@@ -115,6 +115,9 @@ En una caja asignada al cajón, abre **Más** y elige **Cerrar cajón**. Si no s
 llave. Introduce el recuento en el teclado numérico y elige **Guardar recuento**. Después verás la
 diferencia, si la hay, y podrás elegir **Volver a contar** una vez. Si sales después de guardar el
 recuento, elige **Cerrar cajón** en cualquier caja asignada al mismo cajón para continuar.
+Para terminar, escribe en **Deja en el cajón para el próximo servicio**, con el teclado numérico que
+aparece debajo, el efectivo que se queda y elige **Finalizar cierre**. El campo empieza con el importe
+del último cierre, y la primera tecla lo sustituye.
 
 Si al cerrar el cajón ves **No se puede conectar con el servidor**, comprueba la conexión de la
 caja y pulsa **Reintentar**.

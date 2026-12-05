@@ -1200,10 +1200,6 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   uses the shared outlined field, and closed pick-several fields show the picked names. Move the
   remaining flat pickers onto the list Add products uses, and retire the unused allergen picker. Lane item;
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-7--search-boxes-and-pick-several-lists-a1806).
-- **A1807. One of each, round 8: number, money, percentage and time entry** (owner, 2026-12-02).
-  Left: on the till's Close drawer, the amount left in the drawer (`drawer_close.left`) is still
-  typed on the device's own keyboard rather than the till keypad. Lane E;
-  [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-8--number-money-percentage-and-time-of-day-entry-a1807).
 - **A1811. One of each, round 10: tabs, switches and top bars** (owner, 2026-12-02). Move the
   remaining language and theme switches to the joined bar. Lane item;
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-10--tabs-switches-and-top-bars-a1811).

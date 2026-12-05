@@ -108,6 +108,9 @@ On a till assigned to the drawer, open **More** and choose **Close drawer**. Ope
 if it stays shut. Enter the count on the keypad and choose **Save the count**. Waitron then shows
 any difference. Choose **Count again** once if you want to check it. If you leave after saving a
 count, choose **Close drawer** again from any till assigned to it to pick up where you left off.
+To finish, type the cash to **Leave in the drawer for the next service** on the keypad under it and
+choose **Finish close**. The field opens holding the last close's amount, and the first key replaces
+it.
 
 If Close drawer says **Can't reach the box**, check the till's connection and choose **Try again**.
 If it says **The drawer could not be loaded**, choose **Try again**.
