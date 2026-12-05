@@ -113,9 +113,9 @@ it("lets the user close a confirmed refusal without losing the product save", as
   await update.click();
   await expect
     .element(
-      page.getByText(
-        "The product is saved, but these menus were not updated: Lunch. Try again, or publish them.",
-      ),
+      page.getByText("The product is saved, but these menus were not updated: Lunch.", {
+        exact: true,
+      }),
     )
     .toBeVisible();
   await page.getByRole("button", { name: "Close", exact: true }).click();

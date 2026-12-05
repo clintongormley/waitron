@@ -448,7 +448,7 @@ it("places a refused value under the field of the change it names", () => {
   ).toEqual({ change: price, message: codeMessage("content.translation_invalid") });
 });
 
-it("says a refused picture is no longer in the image library and what to do, in English and Spanish", () => {
+it("says a refused picture is no longer in the image library, in English and Spanish", () => {
   const picture = { target: soup, field: "image", value: "gone.jpg" };
   const gone = refused("menu_patch.invalid", {
     change: 0,
@@ -457,12 +457,12 @@ it("says a refused picture is no longer in the image library and what to do, in 
   });
   expect(placeRefusal(gone, [picture])).toEqual({
     change: picture,
-    message: "This image is no longer in the image library. Choose another, or remove it.",
+    message: "This image is no longer in the image library.",
   });
   setLocale("es");
   expect(placeRefusal(gone, [picture])).toEqual({
     change: picture,
-    message: "Esta imagen ya no está en la biblioteca de imágenes. Elige otra o quítala.",
+    message: "Esta imagen ya no está en la biblioteca de imágenes.",
   });
 });
 
@@ -484,10 +484,10 @@ it("leaves at the bottom a refusal that names no change the form shows", () => {
 
 it("words a bottom refusal, naming the version that went live and saying when a change no longer fits", () => {
   expect(refusalWords({ code: "menu_patch.base_changed", params: { liveNumber: 4 } })).toBe(
-    "Version 4 went live while you were patching. Reload to patch it instead; changes that still fit are kept.",
+    "Version 4 went live while you were patching. Changes that still fit are kept.",
   );
   expect(refusalWords({ code: "menu_patch.base_changed", params: {} })).toBe(
-    "Another version went live while you were patching. Reload to patch it instead; changes that still fit are kept.",
+    "Another version went live while you were patching. Changes that still fit are kept.",
   );
   expect(refusalWords({ code: "menu_patch.invalid", params: { change: 0, field: "target" } })).toBe(
     "One of these changes no longer fits the live menu, for example because the venue's languages changed while you were editing. Nothing was put live. Reload reads the live menu and languages again and checks each change: it drops each one that does not fit, says how many, and keeps the rest.",

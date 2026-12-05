@@ -1,3 +1,4 @@
+import { codeMessage } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import type {
@@ -63,21 +64,14 @@ export const BLUETOOTH_UNAVAILABLE_TEXT: Readonly<Record<BluetoothUnavailableRea
   dbus_unreachable: "printers.bluetooth_unavailable.not_enabled",
 };
 
-const FAILURE_GENERAL_TEXT: Record<BluetoothCommandStatus["kind"], StringKey> = {
-  pair: "printers.bluetooth_pair_failed_general",
-  forget: "printers.bluetooth_forget_failed_general",
-};
-
 /** The agent's own error text is English for its log, so a failure is worded from its code alone. */
 export function commandText({ kind, state, reason }: TrackedCommand): string {
   const text = t(COMMAND_TEXT[kind][state]);
   if (state !== "failed") return text;
   if (reason === "pairing_refused") return t("printers.bluetooth_reason.pairing_refused");
-  const words =
-    reason !== undefined && Object.hasOwn(FAILURE_REASON_TEXT, reason)
-      ? FAILURE_REASON_TEXT[reason]
-      : FAILURE_GENERAL_TEXT[kind];
-  return `${text}: ${t(words)}`;
+  if (reason === undefined || !Object.hasOwn(FAILURE_REASON_TEXT, reason))
+    return codeMessage("server.internal");
+  return `${text}: ${t(FAILURE_REASON_TEXT[reason])}`;
 }
 
 export const commandKey = (agentId: string, address: string): string =>

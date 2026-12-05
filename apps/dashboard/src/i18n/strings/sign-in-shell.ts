@@ -180,8 +180,7 @@ export const catalanSignInAndShell = {
   "help.account.settings": "Canvia les dades personals i la manera d’iniciar la sessió.",
   "hours.mine": "Les meves hores",
   "menu_publications.heading": "Versions programades",
-  "menus.schedule_not_saved":
-    "No s’ha confirmat el canvi de programació de {name}. Obre la pestanya Previsualització i comprova Versions programades abans de tornar-ho a provar.",
+  "menus.schedule_not_saved": "No s’ha confirmat el canvi de programació de {name}.",
   "menus.tab_preview": "Previsualització",
   "mode.demo": "Demostració",
   "mode.prepare": "Preparació",
@@ -255,8 +254,7 @@ export const valencianSignInAndShell = {
   "login.reset_sent":
     "Si hi ha un compte per a {email}, rebràs un enllaç per a triar una contrasenya nova.",
   "login.resend_countdown": "Torna a enviar l’enllaç d’ací a {seconds} s",
-  "menus.schedule_not_saved":
-    "No s’ha confirmat el canvi de programació de {name}. Obri la pestanya Previsualització i comprova Versions programades abans de tornar-ho a provar.",
+  "menus.schedule_not_saved": "No s’ha confirmat el canvi de programació de {name}.",
   "nav.no_matches": "No hi ha cap pàgina que coincidisca.",
   "nav.search": "Busca pàgines",
   "nav.setting_loading": "S’estan buscant les finestres disponibles…",

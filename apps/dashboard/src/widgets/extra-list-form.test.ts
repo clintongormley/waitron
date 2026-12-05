@@ -2601,8 +2601,8 @@ const wineOnList: ExtraList = {
 
 it("marks a listed product that has an Active variant on its row before any save, in English and Spanish, without holding Save once anything changes", async () => {
   const expected = {
-    en: "Has variants, so it can't be an extra. Remove it from this list.",
-    es: "Tiene variantes, así que no puede ser un extra. Quítalo de esta lista.",
+    en: "Has variants, so it can't be an extra.",
+    es: "Tiene variantes, así que no puede ser un extra.",
   };
   for (const locale of ["en", "es"] as const) {
     setLocale(locale);

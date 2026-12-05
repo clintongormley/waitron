@@ -243,7 +243,7 @@ const changedDot = (el: MenuPatchDialog, label: string) =>
 const soup = { kind: "offer", menuItemId: "mi-soup" } as const;
 
 const newerNotice = (number: number) =>
-  `Version ${number} went live while you were patching. Reload to patch it instead; changes that still fit are kept.`;
+  `Version ${number} went live while you were patching. Changes that still fit are kept.`;
 
 /** Waits for the notice that version `number` went live while the draft held work, checks the
  * dialog still shows version 3, then presses Reload. */
@@ -1581,7 +1581,7 @@ it("offers to reload onto a newer live version, keeping what still fits and coun
   await press(el, "review");
   await press(el, "put-live");
   expect(bottomMessage(el)).toBe(
-    "Version 4 went live while you were patching. Reload to patch it instead; changes that still fit are kept.",
+    "Version 4 went live while you were patching. Changes that still fit are kept.",
   );
   expect(droppedNote(el)).toBeNull();
   await press(el, "reload");
@@ -1657,7 +1657,7 @@ it("explains a reload that fails and offers it again", async () => {
   await press(el, "put-live");
   await press(el, "reload");
   expect(bottomMessage(el)).toBe(
-    `Version 4 went live while you were patching. Reload to patch it instead; changes that still fit are kept. ${codeMessage("server.internal")}`,
+    `Version 4 went live while you were patching. Changes that still fit are kept. ${codeMessage("server.internal")}`,
   );
   expect(footerButton(el, "reload")).not.toBeNull();
   await press(el, "reload");
@@ -2271,8 +2271,7 @@ it("keeps correcting the version read when a newer one goes live with changes st
   await flush(el);
   expect(modal(el).heading).toBe("Patch version 3 of Lunch Menu");
   expect(reviewLines(el)).toEqual(["Soup: Price €3.00 → €4.00"]);
-  const notice =
-    "Version 4 went live while you were patching. Reload to patch it instead; changes that still fit are kept.";
+  const notice = "Version 4 went live while you were patching. Changes that still fit are kept.";
   expect(bottomMessage(el)).toBe(notice);
   expect(footerButton(el, "reload")).not.toBeNull();
   await press(el, "put-live");
@@ -2801,7 +2800,7 @@ it("says under the picture that a refused picture left the image library, as its
   await press(el, "put-live");
   const upload = form(el).querySelector("dashboard-image-upload")!;
   await upload.updateComplete;
-  const gone = "This image is no longer in the image library. Choose another, or remove it.";
+  const gone = "This image is no longer in the image library.";
   expect(upload.shadowRoot!.querySelector('[data-test="image-error"]')!.textContent!.trim()).toBe(
     gone,
   );

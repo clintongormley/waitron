@@ -751,12 +751,12 @@ describe("scheduling a publication", () => {
   it.each([
     [
       "en",
-      "Version 2, scheduled for 8 Oct 2026, 08:00, must go live first. Cancel it or move it earlier, then try again.",
+      "Version 2, scheduled for 8 Oct 2026, 08:00, must go live first.",
       "Correct the highlighted fields to continue.",
     ],
     [
       "es-ES",
-      "La versión 2, programada para el 8 oct 2026, 08:00, debe publicarse antes. Cancélala o adelántala y vuelve a intentarlo.",
+      "La versión 2, programada para el 8 oct 2026, 08:00, debe publicarse antes.",
       "Corrige los campos marcados para continuar.",
     ],
   ])(
@@ -803,7 +803,7 @@ describe("scheduling a publication", () => {
     });
     const el = await scheduleAt(api, "2026-10-08", "07:00");
     expect(field(el, "time").error).toBe(
-      "Versions 2 (8 Oct 2026, 08:00) and 3 (9 Oct 2026, 08:00) must go live first. Cancel them or move them earlier, then try again.",
+      "Versions 2 (8 Oct 2026, 08:00) and 3 (9 Oct 2026, 08:00) must go live first.",
     );
   });
 
@@ -840,8 +840,8 @@ describe("scheduling a publication", () => {
   });
 
   it.each([
-    ["en", "The clock skips 02:30 on 28 Mar 2027. Choose another time."],
-    ["es-ES", "El reloj se salta las 02:30 el 28 mar 2027. Elige otra hora."],
+    ["en", "The clock skips 02:30 on 28 Mar 2027."],
+    ["es-ES", "El reloj se salta las 02:30 el 28 mar 2027."],
   ])("says under the time field when the venue clock skips it (%s)", async (locale, sentence) => {
     setLocale(locale);
     const api = stubApi({
@@ -957,9 +957,7 @@ describe("scheduling a publication", () => {
       { value: "earlier", label: "First 02:30 (UTC+02:00)" },
       { value: "later", label: "Second 02:30 (UTC+01:00)" },
     ]);
-    expect(choice.error).toBe(
-      "02:30 happens twice on 25 Oct 2026, because the clocks go back. Choose which.",
-    );
+    expect(choice.error).toBe("02:30 happens twice on 25 Oct 2026, because the clocks go back.");
     expect(field(el, "time").error).toBe("");
     expect(await bottom(el)).toBe("Correct the highlighted fields to continue.");
     expect(submitButton(el).disabled).toBe(true);
@@ -1026,72 +1024,72 @@ describe("scheduling a publication", () => {
 });
 
 describe("overtakeSentence", () => {
-  it("asks for a lower-numbered version to be cancelled or moved earlier", () => {
+  it("says a lower-numbered version must go live first", () => {
     expect(overtakeSentence([V2_IN_THE_WAY], 3, queue())).toBe(
-      "Version 2, scheduled for 8 Oct 2026, 08:00, must go live first. Cancel it or move it earlier, then try again.",
+      "Version 2, scheduled for 8 Oct 2026, 08:00, must go live first.",
     );
   });
 
-  it("asks for a higher-numbered version to be cancelled or moved later", () => {
+  it("says a higher-numbered version must go live after this one", () => {
     expect(overtakeSentence([V3_IN_THE_WAY], 2, queue())).toBe(
-      "Version 3, scheduled for 9 Oct 2026, 08:00, must go live after this one. Cancel it or move it later, then try again.",
+      "Version 3, scheduled for 9 Oct 2026, 08:00, must go live after this one.",
     );
   });
 
   it("treats every version as lower when nothing is being moved", () => {
     expect(overtakeSentence([V4_IN_THE_WAY], null, queue())).toBe(
-      "Version 4, scheduled for 25 Oct 2026, 02:30 (UTC+01:00), must go live first. Cancel it or move it earlier, then try again.",
+      "Version 4, scheduled for 25 Oct 2026, 02:30 (UTC+01:00), must go live first.",
     );
   });
 
   it("gives a repeated local time its offset", () => {
     expect(overtakeSentence([V4_IN_THE_WAY], 3, queue())).toBe(
-      "Version 4, scheduled for 25 Oct 2026, 02:30 (UTC+01:00), must go live after this one. Cancel it or move it later, then try again.",
+      "Version 4, scheduled for 25 Oct 2026, 02:30 (UTC+01:00), must go live after this one.",
     );
   });
 
   it("names several versions on each side, the lower ones first", () => {
     expect(overtakeSentence([V4_IN_THE_WAY, V3_IN_THE_WAY, V2_IN_THE_WAY], 1, queue())).toBe(
-      "Versions 2 (8 Oct 2026, 08:00), 3 (9 Oct 2026, 08:00), and 4 (25 Oct 2026, 02:30 (UTC+01:00)) must go live after this one. Cancel them or move them later, then try again.",
+      "Versions 2 (8 Oct 2026, 08:00), 3 (9 Oct 2026, 08:00), and 4 (25 Oct 2026, 02:30 (UTC+01:00)) must go live after this one.",
     );
     expect(overtakeSentence([V4_IN_THE_WAY, V2_IN_THE_WAY], 3, queue())).toBe(
-      "Version 2, scheduled for 8 Oct 2026, 08:00, must go live first. Cancel it or move it earlier, then try again. " +
-        "Version 4, scheduled for 25 Oct 2026, 02:30 (UTC+01:00), must go live after this one. Cancel it or move it later, then try again.",
+      "Version 2, scheduled for 8 Oct 2026, 08:00, must go live first. " +
+        "Version 4, scheduled for 25 Oct 2026, 02:30 (UTC+01:00), must go live after this one.",
     );
     expect(overtakeSentence([V3_IN_THE_WAY, V2_IN_THE_WAY], null, queue())).toBe(
-      "Versions 2 (8 Oct 2026, 08:00) and 3 (9 Oct 2026, 08:00) must go live first. Cancel them or move them earlier, then try again.",
+      "Versions 2 (8 Oct 2026, 08:00) and 3 (9 Oct 2026, 08:00) must go live first.",
     );
   });
 
   it("names them in Spanish", () => {
     setLocale("es-ES");
     expect(overtakeSentence([V2_IN_THE_WAY, V3_IN_THE_WAY], null, queue())).toBe(
-      "Las versiones 2 (8 oct 2026, 08:00) y 3 (9 oct 2026, 08:00) deben publicarse antes. Cancélalas o adelántalas y vuelve a intentarlo.",
+      "Las versiones 2 (8 oct 2026, 08:00) y 3 (9 oct 2026, 08:00) deben publicarse antes.",
     );
     expect(overtakeSentence([V3_IN_THE_WAY], 2, queue())).toBe(
-      "La versión 3, programada para el 9 oct 2026, 08:00, debe publicarse después de esta. Cancélala o retrásala y vuelve a intentarlo.",
+      "La versión 3, programada para el 9 oct 2026, 08:00, debe publicarse después de esta.",
     );
     expect(overtakeSentence([V3_IN_THE_WAY, V4_IN_THE_WAY], 2, queue())).toBe(
-      "Las versiones 3 (9 oct 2026, 08:00) y 4 (25 oct 2026, 02:30 (UTC+01:00)) deben publicarse después de esta. Cancélalas o retrásalas y vuelve a intentarlo.",
+      "Las versiones 3 (9 oct 2026, 08:00) y 4 (25 oct 2026, 02:30 (UTC+01:00)) deben publicarse después de esta.",
     );
   });
 
   it("asks for an immediate publish to wait, never for a version to be moved earlier", () => {
     expect(overtakeSentence([V3_IN_THE_WAY], "now", queue())).toBe(
-      "Version 3, scheduled for 9 Oct 2026, 08:00, must go live first. Cancel it, or publish once it is live.",
+      "Version 3, scheduled for 9 Oct 2026, 08:00, must go live first.",
     );
     expect(overtakeSentence([V3_IN_THE_WAY, V2_IN_THE_WAY], "now", queue())).toBe(
-      "Versions 2 (8 Oct 2026, 08:00) and 3 (9 Oct 2026, 08:00) must go live first. Cancel them, or publish once they are live.",
+      "Versions 2 (8 Oct 2026, 08:00) and 3 (9 Oct 2026, 08:00) must go live first.",
     );
   });
 
   it("asks for an immediate publish to wait in Spanish", () => {
     setLocale("es-ES");
     expect(overtakeSentence([V3_IN_THE_WAY], "now", queue())).toBe(
-      "La versión 3, programada para el 9 oct 2026, 08:00, debe publicarse antes. Cancélala o publica cuando ya esté publicada.",
+      "La versión 3, programada para el 9 oct 2026, 08:00, debe publicarse antes.",
     );
     expect(overtakeSentence([V3_IN_THE_WAY, V2_IN_THE_WAY], "now", queue())).toBe(
-      "Las versiones 2 (8 oct 2026, 08:00) y 3 (9 oct 2026, 08:00) deben publicarse antes. Cancélalas o publica cuando ya estén publicadas.",
+      "Las versiones 2 (8 oct 2026, 08:00) y 3 (9 oct 2026, 08:00) deben publicarse antes.",
     );
   });
 
@@ -1349,9 +1347,7 @@ describe("schedule fix round 1", () => {
     await flush(el);
     await submit(el);
     expect(api.scheduleMenuPublication).not.toHaveBeenCalled();
-    expect(await bottom(el)).toBe(
-      "The preview could not be read, so nothing was scheduled. Try again once the preview shows.",
-    );
+    expect(await bottom(el)).toBe("The preview could not be read, so nothing was scheduled.");
     expect(submitButton(el).disabled).toBe(false);
   });
 
@@ -1365,7 +1361,7 @@ describe("schedule fix round 1", () => {
     await flush(el);
     await submit(el);
     expect(await bottom(el)).toBe(
-      "No se pudo leer la vista previa, así que no se ha programado nada. Vuelve a intentarlo cuando se muestre la vista previa.",
+      "No se pudo leer la vista previa, así que no se ha programado nada.",
     );
   });
 
@@ -1378,13 +1374,13 @@ describe("schedule fix round 1", () => {
     });
     const el = await scheduleAt(api, "2026-10-08", "08:00");
     expect(field(el, "time").error).toBe(
-      "Version 2, scheduled for 8 Oct 2026, 08:00, must go live first. Cancel it or move it earlier, then try again.",
+      "Version 2, scheduled for 8 Oct 2026, 08:00, must go live first.",
     );
     try {
       setLocale("es-ES");
       await flush(el);
       expect(field(el, "time").error).toBe(
-        "La versión 2, programada para el 8 oct 2026, 08:00, debe publicarse antes. Cancélala o adelántala y vuelve a intentarlo.",
+        "La versión 2, programada para el 8 oct 2026, 08:00, debe publicarse antes.",
       );
       expect(await bottom(el)).toBe("Corrige los campos marcados para continuar.");
     } finally {
@@ -1403,9 +1399,7 @@ describe("schedule fix round 1", () => {
     try {
       setLocale("es-ES");
       await flush(el);
-      expect(field(el, "time").error).toBe(
-        "El reloj se salta las 02:30 el 28 mar 2027. Elige otra hora.",
-      );
+      expect(field(el, "time").error).toBe("El reloj se salta las 02:30 el 28 mar 2027.");
     } finally {
       setLocale("en");
     }
@@ -1469,7 +1463,7 @@ describe("schedule fix round 1", () => {
     await flush(el);
     expect(cell(el, "version-v-lunch-2")).toBeNull();
     expect(field(el, "time").error).toBe(
-      "Version 2, scheduled for 8 Oct 2026, 08:00, must go live first. Cancel it or move it earlier, then try again.",
+      "Version 2, scheduled for 8 Oct 2026, 08:00, must go live first.",
     );
   });
 
@@ -1665,8 +1659,7 @@ describe("changing a queued version's time", () => {
   it.each([
     {
       locale: "en",
-      sentence:
-        "Version 2, scheduled for 8 Oct 2026, 08:00, must go live first. Cancel it or move it earlier, then try again.",
+      sentence: "Version 2, scheduled for 8 Oct 2026, 08:00, must go live first.",
       action: "Change time",
       cancelled: "Cancelled",
       scheduled: "Scheduled",
@@ -1675,8 +1668,7 @@ describe("changing a queued version's time", () => {
     },
     {
       locale: "es-ES",
-      sentence:
-        "La versión 2, programada para el 8 oct 2026, 08:00, debe publicarse antes. Cancélala o adelántala y vuelve a intentarlo.",
+      sentence: "La versión 2, programada para el 8 oct 2026, 08:00, debe publicarse antes.",
       action: "Cambiar la hora",
       cancelled: "Cancelada",
       scheduled: "Programada",
@@ -1761,13 +1753,12 @@ describe("changing a queued version's time", () => {
   it.each([
     {
       locale: "en",
-      sentence:
-        "Version 3, scheduled for 9 Oct 2026, 08:00, must go live after this one. Cancel it or move it later, then try again.",
+      sentence: "Version 3, scheduled for 9 Oct 2026, 08:00, must go live after this one.",
     },
     {
       locale: "es-ES",
       sentence:
-        "La versión 3, programada para el 9 oct 2026, 08:00, debe publicarse después de esta. Cancélala o retrásala y vuelve a intentarlo.",
+        "La versión 3, programada para el 9 oct 2026, 08:00, debe publicarse después de esta.",
     },
   ] as const)(
     "refuses to move v2 after v3, naming v3 as the one that must go live after it ($locale)",
@@ -1880,7 +1871,7 @@ describe("changing a queued version's time", () => {
     [
       "menu_publication.time_skipped",
       { date: "2027-03-28", time: "02:30" },
-      "The clock skips 02:30 on 28 Mar 2027. Choose another time.",
+      "The clock skips 02:30 on 28 Mar 2027.",
     ],
     ["menu_publication.time_past", { activatesAt: "2026-10-07T07:59:00.000Z" }, null],
   ])("puts a %s refusal under the time field", async (code, params, sentence) => {

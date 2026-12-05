@@ -26,22 +26,19 @@ it("explains the size and free-space limits that can stop a backup check", () =>
   );
 });
 
-it("names the deleted menu and menu list in the shared Spanish refusal", () => {
-  const message = codeMessage("menu.deleted", "es");
-  expect(message).toContain("esta carta o este menú");
-  expect(message).toContain("la lista de cartas");
+it("names the deleted menu in the shared Spanish refusal", () => {
+  expect(codeMessage("menu.deleted", "es")).toBe("Se ha eliminado esta carta o este menú.");
 });
 
 it.each([
-  ["en", "pair", "Pairing", "try again then"],
-  ["es", "forget", "La desvinculación", "inténtalo de nuevo entonces"],
+  ["en", "pair", "Pairing is still running. Its request expires in about 87 seconds."],
+  ["es", "forget", "La desvinculación sigue en curso. La solicitud vence en unos 87 segundos."],
 ])(
-  "explains the running Bluetooth action and retry deadline in %s",
-  (locale, kind, action, retry) => {
-    const message = codeMessage("printer.bluetooth_command_busy", locale, { kind, seconds: 87 });
-    expect(message).toContain(action);
-    expect(message).toContain("87");
-    expect(message).toContain(retry);
+  "names the running Bluetooth action and when its request expires in %s",
+  (locale, kind, expected) => {
+    expect(codeMessage("printer.bluetooth_command_busy", locale, { kind, seconds: 87 })).toBe(
+      expected,
+    );
   },
 );
 
@@ -99,9 +96,7 @@ it("words the office-printer refusals in both languages", () => {
       expect(codeMessage(code, locale)).not.toBe(codeMessage("unknown.code", locale));
     }
   }
-  expect(codeMessage("page_printer.not_found", "en")).toBe(
-    "That office printer wasn't found. Scan again and retry",
-  );
+  expect(codeMessage("page_printer.not_found", "en")).toBe("That office printer wasn't found.");
 });
 
 it("words a Cloud connection with nothing left to finish in both languages, naming Connect to Cloud", () => {
@@ -478,42 +473,42 @@ it("has English and Spanish copy for each menu publication code", () => {
     expect(codeMessage(code, "es"), code).not.toBe(codeMessage(code, "en"));
   }
   expect(codeMessage("menu_publication.overtakes_queued", "en")).toBe(
-    "A version that is already scheduled would go live in the wrong order. Cancel it or change its time, then try again.",
+    "A version that is already scheduled would go live in the wrong order.",
   );
   expect(codeMessage("menu_publication.overtakes_queued", "es")).toBe(
-    "Una versión ya programada se publicaría en el orden equivocado. Cancélala o cambia su hora y vuelve a intentarlo.",
+    "Una versión ya programada se publicaría en el orden equivocado.",
   );
 });
 
 it("has English and Spanish copy for a publish refused because the menu changed", () => {
   const code = "menu.changed_since_preview";
   expect(codeMessage(code, "en")).toBe(
-    "This menu changed after the preview was shown, so it was not published. Check the new preview and publish again.",
+    "This menu changed after the preview was shown, so it was not published.",
   );
   expect(codeMessage(code, "es")).toBe(
-    "Esta carta ha cambiado después de mostrar la vista previa, así que no se ha publicado. Revisa la nueva vista previa y vuelve a publicarla.",
+    "Esta carta ha cambiado después de mostrar la vista previa, así que no se ha publicado.",
   );
 });
 
 it("has English and Spanish copy for each refusal of a live menu patch", () => {
   const english: Record<string, string> = {
     "menu_patch.base_changed":
-      "Another version went live while you were patching. Reload to patch it instead; changes that still fit are kept.",
+      "Another version went live while you were patching. Changes that still fit are kept.",
     "menu_patch.declarations_changed":
-      "Allergens, diets or scheduled versions changed while you were reviewing. Nothing was put live. Reload and review the changes again.",
+      "Allergens, diets or scheduled versions changed while you were reviewing. Nothing was put live.",
     "menu_patch.unchanged": "These values are already live. Nothing was saved.",
     "menu_patch.not_published":
-      "This menu has never been published, so there is nothing live to patch. Publish it first.",
+      "This menu has never been published, so there is nothing live to patch.",
     "menu_patch.invalid": "Check this value.",
   };
   const spanish: Record<string, string> = {
     "menu_patch.base_changed":
-      "Otra versión se ha publicado mientras corregías la carta. Vuelve a cargar para corregir esa versión; se conservan las correcciones que todavía encajan.",
+      "Otra versión se ha publicado mientras corregías la carta. Se conservan las correcciones que todavía encajan.",
     "menu_patch.declarations_changed":
-      "Los alérgenos, las dietas o las versiones programadas han cambiado mientras revisabas. No se ha publicado nada. Vuelve a cargar y revisa las correcciones de nuevo.",
+      "Los alérgenos, las dietas o las versiones programadas han cambiado mientras revisabas. No se ha publicado nada.",
     "menu_patch.unchanged": "Estos valores ya están publicados. No se ha guardado nada.",
     "menu_patch.not_published":
-      "Esta carta no se ha publicado nunca, así que no hay nada publicado que corregir. Publícala primero.",
+      "Esta carta no se ha publicado nunca, así que no hay nada publicado que corregir.",
     "menu_patch.invalid": "Revisa este valor.",
   };
   for (const [code, text] of Object.entries(english)) {
@@ -734,10 +729,10 @@ it("says why a receipt language cannot be changed, in both languages", () => {
 
 it("says a category delete deleted nothing because the categories' contents changed", () => {
   expect(codeMessage("category.contents_changed", "en")).toBe(
-    "What these categories hold has changed, so nothing was deleted. Check the new counts and try again.",
+    "What these categories hold has changed, so nothing was deleted.",
   );
   expect(codeMessage("category.contents_changed", "es")).toBe(
-    "Lo que contienen estas categorías ha cambiado, así que no se ha eliminado nada. Revisa las nuevas cifras y vuelve a intentarlo.",
+    "Lo que contienen estas categorías ha cambiado, así que no se ha eliminado nada.",
   );
 });
 
@@ -768,31 +763,27 @@ it("says disabled, never deactivated, for a record that is switched off and kept
   );
 });
 
-it("explains that unsupported published menus require a venue reset in both languages", () => {
+it("names an unsupported menu format in both languages", () => {
   expect(codeMessage("menu.reset_required", "en")).toBe(
-    "This venue has a menu in an unsupported format. Reset the venue before using menus.",
+    "This venue has a menu in an unsupported format.",
   );
   expect(codeMessage("menu.reset_required", "es-ES")).toBe(
-    "Este local tiene una carta en un formato no compatible. Restablece el local antes de usar las cartas.",
+    "Este local tiene una carta en un formato no compatible.",
   );
 });
 
-it("tells a person whose variant can no longer be used to refresh the page and try again, in English and Spanish", () => {
+it("says that a variant can no longer be used here, in English and Spanish", () => {
   expect(codeMessage("product.variant_not_found", "en")).toBe(
-    "This variant can no longer be used here. Refresh the page and try again.",
+    "This variant can no longer be used here.",
   );
   expect(codeMessage("product.variant_not_found", "es")).toBe(
-    "Esta variante ya no se puede usar aquí. Actualiza la página y vuelve a intentarlo.",
+    "Esta variante ya no se puede usar aquí.",
   );
 });
 
-it("says a product that no longer exists needs a refresh, in English and Spanish", () => {
-  expect(codeMessage("product.not_found", "en")).toBe(
-    "This product no longer exists. Refresh the page and try again.",
-  );
-  expect(codeMessage("product.not_found", "es")).toBe(
-    "Este producto ya no existe. Actualiza la página y vuelve a intentarlo.",
-  );
+it("says that a product no longer exists, in English and Spanish", () => {
+  expect(codeMessage("product.not_found", "en")).toBe("This product no longer exists.");
+  expect(codeMessage("product.not_found", "es")).toBe("Este producto ya no existe.");
 });
 
 it.each([
@@ -868,21 +859,21 @@ it("has its own English and Spanish copy for a reader id the provider does not k
 
 it("ends the already-waiting delivery refusal with a full stop, like the delivery lines beside it", () => {
   expect(codeMessage("invoice_delivery.active", "en")).toBe(
-    "This invoice is already waiting for delivery. Check its status before trying again.",
+    "This invoice is already waiting for delivery.",
   );
   expect(codeMessage("invoice_delivery.active", "es")).toBe(
-    "Esta factura ya está pendiente de entrega. Comprueba su estado antes de intentarlo de nuevo.",
+    "Esta factura ya está pendiente de entrega.",
   );
 });
 
 // The order detail's email routes (`STATUS` in apps/server/src/orders-api.ts, and the codes
 // `requestEmailDelivery` and `retryEmailDelivery` throw).
-it("says what to check when invoice email is unavailable, in English and Spanish", () => {
+it("says that invoice email is unavailable, in English and Spanish", () => {
   expect(codeMessage("invoice_delivery.email_unavailable", "en")).toBe(
-    "Invoice email is unavailable. Check the mail server in System → Email and the Email field on the department's Receipts tab in Departments and zones.",
+    "Invoice email is unavailable.",
   );
   expect(codeMessage("invoice_delivery.email_unavailable", "es")).toBe(
-    "No se puede enviar la factura por correo. Revisa el servidor de correo en Sistema → Correo y el campo Correo electrónico de la pestaña Recibos del departamento en Departamentos y zonas.",
+    "No se puede enviar la factura por correo.",
   );
 });
 
@@ -1175,8 +1166,8 @@ it.each([
   ],
   [
     "deferred_close.conflict",
-    "This bill's total or invoice details have changed since you opened it. Reload the bill, check them and try again",
-    "El total o los datos de factura de esta cuenta han cambiado desde que la abriste. Vuelve a cargarla, revísalos e inténtalo de nuevo",
+    "This bill's total or invoice details have changed since you opened it.",
+    "El total o los datos de factura de esta cuenta han cambiado desde que la abriste.",
   ],
 ])("explains close-deferred refusal %s in English and Spanish", (code, english, spanish) => {
   expect(codeMessage(code, "en")).toBe(english);
@@ -1208,15 +1199,24 @@ it.each(["en", "es"] as const)(
 );
 
 it.each([
-  ["en", "Orders", "week", "refund receipts", "dashboard"],
-  ["es", "Pedidos", "semana", "recibos de devolución", "panel"],
+  [
+    "en",
+    "Saved print data is removed after a week. This receipt or invoice can no longer be reprinted here.",
+    "Orders",
+    "week",
+    "refund receipts",
+  ],
+  [
+    "es",
+    "Los datos de impresión guardados se eliminan al cabo de una semana. Este recibo o factura ya no se puede reimprimir desde aquí.",
+    "Pedidos",
+    "semana",
+    "recibos de devolución",
+  ],
 ])(
-  "explains expired print payloads and their next step in %s",
-  (locale, orders, week, refunds, dashboard) => {
-    const sale = codeMessage("print_job.sale_payload_expired", locale);
-    expect(sale).toContain(orders);
-    expect(sale).toContain(dashboard);
-    expect(sale).toContain(week);
+  "distinguishes expired receipt and invoice print data from other expired print data in %s",
+  (locale, sale, orders, week, refunds) => {
+    expect(codeMessage("print_job.sale_payload_expired", locale)).toBe(sale);
     const opaque = codeMessage("print_job.payload_expired", locale);
     expect(opaque).toContain(refunds);
     expect(opaque).toContain(week);
@@ -1455,21 +1455,15 @@ it.each([
 });
 
 it.each([
-  ["en", "Correct the set-menu draft before publishing"],
-  ["es", "Corrige el borrador del menú antes de publicar"],
-])(
-  "names the set menu, problem count and next action in a publication refusal in %s",
-  (locale, action) => {
-    const message = codeMessage("set_menu.not_publishable", locale, {
-      name: "Daily menu",
-      count: 3,
-    });
-    expect(message).toContain("Daily menu");
-    expect(message).toMatch(/3 problem/);
-    expect(message).toContain(action);
-    expect(message).not.toMatch(/page|página/);
-  },
-);
+  ["en", "Daily menu has 3 problems."],
+  ["es", "Daily menu tiene 3 problemas."],
+])("names the set menu and problem count in a publication refusal in %s", (locale, expected) => {
+  const message = codeMessage("set_menu.not_publishable", locale, {
+    name: "Daily menu",
+    count: 3,
+  });
+  expect(message).toBe(expected);
+});
 
 it.each([
   ["en", "This item is no longer on the menu."],

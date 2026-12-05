@@ -112,7 +112,6 @@ export class SetMenuEditor extends LitElement {
             ? fill("menus.set_menu_dish_not_included", {
                 name,
                 course: problem.courseName,
-                variant: problem.name,
               })
             : fill(
                 problem.kind === "dish_without_course"

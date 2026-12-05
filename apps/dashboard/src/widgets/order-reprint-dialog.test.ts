@@ -1045,9 +1045,7 @@ describe("printing a full invoice", () => {
     const el = await openInvoice(api);
     await chooseListed(el, OFFICE_PRINTER.id);
     printButton(el).click();
-    await vi.waitFor(() =>
-      expect(chooser(el)?.error).toBe("That printer is unavailable. Choose another printer."),
-    );
+    await vi.waitFor(() => expect(chooser(el)?.error).toBe("That printer is unavailable."));
     expect((await errorMessage(el))?.textContent).toBe(
       "Correct the highlighted fields to continue.",
     );

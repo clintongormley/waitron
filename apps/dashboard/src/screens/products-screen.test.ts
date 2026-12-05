@@ -1221,7 +1221,7 @@ describe("menu-screen", () => {
       expect(editor(el).open).toBe(true);
     }
     expect(message?.textContent?.trim()).toBe(
-      "It is on a live or scheduled menu. Take it off the menu and publish, then delete it. Menus: Dinner, Lunch Menu.",
+      "It is on a live or scheduled menu. Menus: Dinner, Lunch Menu.",
     );
   });
 

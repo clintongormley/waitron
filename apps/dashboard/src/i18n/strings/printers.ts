@@ -365,8 +365,6 @@ export const catalanPrinters = {
   "printers.bluetooth_forgetting": "Desfent l’aparellament…",
   "printers.bluetooth_forgotten": "Aparellament desfet",
   "printers.bluetooth_forget_failed": "No s’ha pogut desfer l’aparellament",
-  "printers.bluetooth_pair_failed_general": "la sol·licitud no s’ha completat",
-  "printers.bluetooth_forget_failed_general": "la sol·licitud no s’ha completat",
   "printers.bluetooth_reason.pairing_refused": "La impressora ha rebutjat l’aparellament.",
   "printers.delete_bluetooth_warning_named":
     "{printer} s’ha eliminat de Waitron, però pot ser que encara estigui aparellada amb {agent}.",

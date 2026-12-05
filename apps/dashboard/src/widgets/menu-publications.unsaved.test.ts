@@ -620,8 +620,7 @@ for (const p of SCHEDULE_PATHS) {
 const lateRefusal = (panel: Panel) =>
   panel.shadowRoot!.querySelector<HTMLElement>('[data-test="late-refusal"]');
 const lateText = (panel: Panel) => lateRefusal(panel)?.textContent?.trim();
-const LATE_WORDS =
-  "An earlier schedule change may not have gone through. Check Scheduled versions and make the change again if it is not there.";
+const LATE_WORDS = "An earlier schedule change may not have gone through.";
 const footerMessage = (dialog: Dialog) =>
   dialog.querySelector<HTMLElementTagNameMap["wt-form-actions"]>("wt-form-actions")!.error;
 const occurrenceField = (dialog: Dialog) => dialog.querySelector('[name="occurrence"]');
@@ -898,16 +897,15 @@ for (const p of SCHEDULE_PATHS) {
   });
 }
 
-it("the late refusal names the panel's own heading, in the screen's language", async () => {
+it("the late refusal says the schedule change may not have gone through, in the screen's language", async () => {
   const { panel, write } = await sentAndWaiting(SCHEDULE_PATHS[0]);
   await putBack(panel, "at once");
   write.reject(PAST);
   await expect.poll(() => lateText(panel)).toBe(LATE_WORDS);
-  expect(lateText(panel)).toContain(t("menu_publications.heading"));
   setLocale("es");
   await panel.updateComplete;
   const spanish = t("menu_publications.late_refusal");
   expect(spanish).not.toBe(LATE_WORDS);
-  expect(spanish).toContain(t("menu_publications.heading"));
+  expect(spanish).toBe("Puede que un cambio de programaci\u00f3n anterior no se haya completado.");
   await expect.poll(() => lateText(panel)).toBe(spanish);
 });

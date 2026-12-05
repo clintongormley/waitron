@@ -101,9 +101,7 @@ it("puts an unavailable destination refusal beneath the A4 printer choice", asyn
     resendPrintJob: vi.fn().mockRejectedValue({ code: "print_job.printer_unsuitable" }),
   });
   reprint(el).click();
-  await vi.waitFor(() =>
-    expect(combobox(el)!.error).toBe("That printer is unavailable. Choose another printer."),
-  );
+  await vi.waitFor(() => expect(combobox(el)!.error).toBe("That printer is unavailable."));
 });
 
 it("says only printers wide enough are offered for a kitchen ticket or refund receipt", async () => {
