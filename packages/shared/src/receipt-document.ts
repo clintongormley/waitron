@@ -6,6 +6,8 @@ export interface ReceiptTableRow {
   rate?: string;
   /** Spaces before the item text. */
   itemIndent?: number;
+  /** The item prints across the table's whole width, with no figures. */
+  wide?: true;
 }
 
 export interface ReceiptTable {

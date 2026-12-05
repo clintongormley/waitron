@@ -26,6 +26,7 @@ import {
   type AdvanceVenue,
 } from "./testing/advance-bills.js";
 import { inTx, send } from "./testing/bill-venue.js";
+import { printedLines, withoutRules } from "./testing/decode-ticket.js";
 import "./errors.js";
 
 // What the rest's invoice prints once the bill's advances are taken off it (advances plan, Task
@@ -283,6 +284,33 @@ describe("the rest's full invoice prints each advance it takes off", () => {
       /^81,82/,
     );
   });
+
+  it.each(["80mm", "58mm"] as const)(
+    "example 1 on %s paper: the advance's own base and VAT print as one line across the paper, under the advance's row",
+    async (paperWidth) => {
+      const billId = await seated("Tasting menu");
+      await advance(billId, "30.00");
+      await setFullInvoice(billId);
+
+      const invoice = await payRest(billId, "90.00");
+
+      const lines = withoutRules(
+        printedLines(
+          formatReceipt({
+            result: invoice,
+            issuer: invoice.issuer ?? { venueName: "Venue", nif: "B12345678" },
+            receipt: {},
+            invoiceLocale: invoice.locale,
+            namesLocale: invoice.namesLocale,
+            printer: { paperWidth, resolution: "180dpi" },
+          }),
+        ),
+      );
+      const own = lines.indexOf(`  ${ownFigures("27,27", "10%", "2,73")}`);
+      expect(own).toBeGreaterThan(lines.findIndex((line) => line.includes("-27,27")));
+      expect(lines[own + 1]!.trim()).toBe(spanish.pricesExcludeVat);
+    },
+  );
 
   it("example 8 on A4: the advance's base −2.73, and Base imponible 10% 3.92", async () => {
     const billId = await seated(...Array<string>(7).fill("Bread roll"));

@@ -52,6 +52,22 @@ describe("tableLines", () => {
     ]);
   });
 
+  it("prints a wide row across the whole width, leaving the other rows' columns as they were", () => {
+    const { header, rows, withRate } = table(false);
+    const wide: ReceiptTableRow = {
+      units: "",
+      item: "Base 27,27 · IVA 10% 2,73",
+      itemIndent: 2,
+      price: "",
+      amount: "",
+      wide: true,
+    };
+    expect(tableLines({ header, rows: [...rows, wide], withRate }, 32).map((l) => l.text)).toEqual([
+      ...tableLines({ header, rows, withRate }, 32).map((l) => l.text),
+      "  Base 27,27 · IVA 10% 2,73",
+    ]);
+  });
+
   it("wraps a long item inside its column", () => {
     const long = {
       ...table(false),
