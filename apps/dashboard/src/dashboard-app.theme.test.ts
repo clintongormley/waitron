@@ -468,6 +468,48 @@ it.each(
   },
 );
 
+/** The drawn text node reading `text` in `root` or its shadow roots, never inside the bar itself. */
+function drawnText(root: Node, text: string): Text | undefined {
+  if (root instanceof Element && root.localName === "wt-segmented-control") return undefined;
+  if (root.nodeType === Node.TEXT_NODE && root.textContent!.trim() === text) return root as Text;
+  const shadow = root instanceof Element && root.shadowRoot ? [...root.shadowRoot.childNodes] : [];
+  for (const child of [...shadow, ...root.childNodes]) {
+    const found = drawnText(child, text);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+it.each([1280, 390])(
+  "at %ipx, the account menu's Theme row looks like its Language row and adds no line under it",
+  async (width) => {
+    const { el, host } = await mountApp(signedInApi("en-GB"));
+    await atViewport(host, width, async () => {
+      await openAccountMenu(el);
+      const look = (row: Element, label: string, end: Element) => {
+        const text = drawnText(row, label)!;
+        expect(text, `${label} is drawn`).toBeDefined();
+        const range = document.createRange();
+        range.selectNodeContents(text);
+        const style = getComputedStyle(text.parentElement!);
+        return {
+          fontSize: style.fontSize,
+          color: style.color,
+          fontWeight: style.fontWeight,
+          labelLeft: Math.round(range.getBoundingClientRect().left),
+          end: Math.round(end.getBoundingClientRect().right),
+        };
+      };
+      const theme = q(el, "[data-test=theme-row]")!;
+      const language = q(el, "[data-test=language-row]")!;
+      expect(
+        look(theme, "Theme", themeBar(el).shadowRoot!.querySelector('[role="radiogroup"]')!),
+      ).toEqual(look(language, "Language", q(el, "[data-test=language-chooser]")!));
+      expect(getComputedStyle(theme).borderBlockEndWidth).toBe("0px");
+    });
+  },
+);
+
 it("has no accessibility violations with the account menu open, in both themes", async () => {
   for (const theme of ["light", "dark"] as const) {
     const { el, host } = await mountApp(signedInApi("en-GB"), theme);

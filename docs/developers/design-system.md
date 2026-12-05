@@ -5339,11 +5339,20 @@ divider (A1096, `apps/dashboard/src/dashboard-app.powered-by-banner.test.ts`). T
 covers the banner and the menu with its full-window modal; its Undo, Redo, Cancel and Save keep one
 row down to 320 px (A502). Signed out, the Theme chooser (`wt-theme-chooser`) and then the language
 chooser (`wt-language-chooser`) sit at the trailing edge, with nothing after them (see "Navigation
-and language controls"). After sign-in, put Theme and Language in the account menu. Theme is a menu row labelled Theme
+and language controls"). After sign-in, put Theme and Language in the account menu. Theme is a row labelled Theme
 holding a joined bar (`wt-segmented-control` with `manual-activation`) of Light, Dark and Device,
 words only. Device keeps the accessible name Follow device. The dashboard and the till share
 `themeChoices` in `packages/ui/src/theme-choices.ts`; its `onPick` gets the choice and the bar, and
-the owner closes its menu. With `reselect`, which the account menu and the till's More and name
+the owner closes its menu. Its `layout` takes the name `wt-language-chooser` uses for the Language
+row in the same menu, so the two rows look alike: `group` (the account menu and the till's More and
+name menus) draws the label muted and small at the start and the bar at the end, with no line of its
+own, from `choiceGroupStyles`, which the host adopts and the language chooser's `group` layout uses
+too; `segmented` (the till's Floor More sheet) is a `wt-menu-row` with its line under it. The account
+menu pads both rows `--wt-space-2` by `--wt-space-3`, as its other rows. Pinned by
+`apps/till/src/widgets/till-shell.theme-row.test.ts`, the account-menu Theme-row cases in
+`apps/dashboard/src/dashboard-app.theme.test.ts` and the layout cases in
+`packages/ui/src/theme-choices.test.ts`: label size, colour and start, the bar's end edge, and no
+line under Theme. With `reselect`, which the account menu and the till's More and name
 menus pass, a pick of the checked choice reaches `onPick` too and closes the menu; the till's Floor
 More sheet stays open on a Theme pick and leaves it out. The Language row labels a dropdown
 showing the current language's full name and a chevron. It loads the list on open, opens below its

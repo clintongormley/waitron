@@ -20,16 +20,18 @@ export function themeLabels(): WtThemeLabels {
   return labelsFor(currentLocale());
 }
 
+/** The Floor More sheet stays open on a Theme pick and ignores the checked one; others close. */
 export function menuThemeChoices(
   onPick: (choice: ThemeChoice, from: Element) => void,
-  reselect: boolean,
+  inFloorSheet: boolean,
 ) {
   return themeChoices({
     active: currentThemeChoice(),
     labels: themeLabels(),
     shortDeviceLabel: t("theme.device_short"),
     onPick,
-    reselect,
+    layout: inFloorSheet ? "segmented" : "group",
+    reselect: !inFloorSheet,
   });
 }
 

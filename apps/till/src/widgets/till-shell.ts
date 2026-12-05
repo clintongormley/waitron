@@ -13,6 +13,7 @@ import {
   popupIndex,
   reportVenueLogoFailure,
   reportVenueLogoLoaded,
+  type ThemeChoice,
   type VenueLogoState,
   type WtRowActions,
 } from "@waitron/ui";
@@ -1043,12 +1044,12 @@ export class TillShell extends LitElement {
     `;
   }
 
-  /** The Floor More sheet stays open on a Theme pick and ignores the checked one; others close. */
-  #themeChoices(closesMenu = true): TemplateResult {
-    return html`${menuThemeChoices((choice, from) => {
+  #themeChoices(inFloorSheet = false): TemplateResult {
+    const onPick = (choice: ThemeChoice, from: Element) => {
       this.#emit(THEME_SELECTED_EVENT, { choice });
-      if (closesMenu) closeMenuOf(from);
-    }, closesMenu)}${this.#pressBuzzSwitch()}`;
+      if (!inFloorSheet) closeMenuOf(from);
+    };
+    return html`${menuThemeChoices(onPick, inFloorSheet)}${this.#pressBuzzSwitch()}`;
   }
 
   #pressBuzzSwitch(): TemplateResult | typeof nothing {
@@ -1131,7 +1132,7 @@ export class TillShell extends LitElement {
         transfer: (hasOtherActions) =>
           floorTransferRow(this, () => this.#emit("open-transfers"), hasOtherActions),
         time: [this.#operatorHours(true), items.schedule],
-        settings: html`${this.#chooser("segmented")}${this.#themeChoices(false)}${items.equipment}${items.profile}`,
+        settings: html`${this.#chooser("segmented")}${this.#themeChoices(true)}${items.equipment}${items.profile}`,
         information: html`${this.#reportOption(true)}${this.#aboutOption(true)}`,
         help: helpInBar ? nothing : this.#helpSwitch(),
         logout: floorMoreRow(t("shell.logout"), () => this.#emit("logout"), {

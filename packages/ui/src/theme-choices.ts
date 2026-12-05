@@ -10,38 +10,45 @@ import "./components/wt-segmented-control.js";
  * checked until its owner draws it again. The arrow keys only move focus, so an owner that closes
  * its menu on a pick closes it once, on Enter, Space or a press. With `reselect`, a pick of the
  * checked choice reaches `onPick` too, so such a menu closes on it.
+ *
+ * `layout` takes `wt-language-chooser`'s name for the Language row in the same menu, so the two
+ * rows match; `group` needs the host to adopt `choiceGroupStyles`.
  */
 export function themeChoices(options: {
   active: ThemeChoice;
   labels: WtThemeLabels;
   shortDeviceLabel: string;
   onPick: (choice: ThemeChoice, from: Element) => void;
+  layout: "group" | "segmented";
   reselect?: boolean;
 }): TemplateResult {
-  const { active, labels, onPick, shortDeviceLabel, reselect = false } = options;
-  return html`<wt-menu-row label=${labels.theme} divider data-test="theme-row">
-    <wt-segmented-control
-      class="theme-choices"
-      data-test="theme-choices"
-      name="theme"
-      label=${labels.theme}
-      hide-label
-      manual-activation
-      ?reselect=${reselect}
-      .value=${active}
-      .options=${THEME_CHOICES.map((value) =>
-        value === "device"
-          ? { value, label: shortDeviceLabel, accessibleLabel: labels.device }
-          : { value, label: labels[value] },
-      )}
-      @wt-change=${(event: CustomEvent<{ value: ThemeChoice }>) => {
-        event.stopPropagation();
-        const bar = event.currentTarget as WtSegmentedControl;
-        bar.value = active;
-        onPick(event.detail.value, bar);
-      }}
-    ></wt-segmented-control>
-  </wt-menu-row>`;
+  const { active, labels, layout, onPick, shortDeviceLabel, reselect = false } = options;
+  const bar = html`<wt-segmented-control
+    class="theme-choices"
+    data-test="theme-choices"
+    name="theme"
+    label=${labels.theme}
+    hide-label
+    manual-activation
+    ?reselect=${reselect}
+    .value=${active}
+    .options=${THEME_CHOICES.map((value) =>
+      value === "device"
+        ? { value, label: shortDeviceLabel, accessibleLabel: labels.device }
+        : { value, label: labels[value] },
+    )}
+    @wt-change=${(event: CustomEvent<{ value: ThemeChoice }>) => {
+      event.stopPropagation();
+      const control = event.currentTarget as WtSegmentedControl;
+      control.value = active;
+      onPick(event.detail.value, control);
+    }}
+  ></wt-segmented-control>`;
+  return layout === "segmented"
+    ? html`<wt-menu-row label=${labels.theme} divider data-test="theme-row">${bar}</wt-menu-row>`
+    : html`<div class="choice-group" data-test="theme-row">
+        <span class="choice-group-label" aria-hidden="true">${labels.theme}</span>${bar}
+      </div>`;
 }
 
 /** Lit compares `.labels` by identity, so a fresh object every render redraws the chooser. */

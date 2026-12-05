@@ -1,5 +1,5 @@
 import { css } from "lit";
-import { visuallyHiddenStyles } from "@waitron/ui";
+import { choiceGroupStyles, visuallyHiddenStyles } from "@waitron/ui";
 import { actionDividerStyles } from "@waitron/ui/src/components/wt-row-actions.js";
 
 export const tillShellStyles = css`
@@ -182,6 +182,8 @@ export const tillShellStyles = css`
   .head.phone .session {
     gap: var(--wt-space-2);
   }
+
+  ${choiceGroupStyles}
 
   .settings-group {
     display: flex;

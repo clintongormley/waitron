@@ -1,8 +1,11 @@
-import { html, render } from "lit";
+import { adoptStyles, html, render } from "lit";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { themeChoices, themeLabelsPerLocale } from "./theme-choices.js";
+import { choiceGroupStyles } from "./components/choice-group-styles.js";
 import type { WtSegmentedControl } from "./components/wt-segmented-control.js";
+import type { WtLanguageChooser } from "./components/wt-language-chooser.js";
+import "./components/wt-language-chooser.js";
 import { applyTokens } from "./tokens/index.js";
 import type { ThemeChoice } from "./theme-choice.js";
 
@@ -17,6 +20,7 @@ function mountChoices(
   active: ThemeChoice,
   onPick: (choice: ThemeChoice) => void = () => {},
   reselect?: boolean,
+  layout: "group" | "segmented" = "group",
 ) {
   const host = document.createElement("div");
   host.style.width = "320px";
@@ -24,7 +28,8 @@ function mountChoices(
   hosts.push(host);
   applyTokens(host);
   const root = host.attachShadow({ mode: "open" });
-  const options = { active, labels, onPick, shortDeviceLabel: "Dispositivo", reselect };
+  adoptStyles(root, [choiceGroupStyles]);
+  const options = { active, labels, onPick, shortDeviceLabel: "Dispositivo", reselect, layout };
   render(html`${themeChoices(options)}`, root);
   const bar = root.querySelector<WtSegmentedControl>("wt-segmented-control")!;
   const radios = () => [...bar.shadowRoot!.querySelectorAll<HTMLButtonElement>('[role="radio"]')];
@@ -92,6 +97,55 @@ it("with reselect, hands the checked choice to onPick once on a click, on Enter 
   expect(bar.focusedOption).toBe("dark");
   expect(onPick).toHaveBeenCalledTimes(3);
   expect(radios().map((b) => b.getAttribute("aria-checked"))).toEqual(["false", "false", "true"]);
+});
+
+it("in group layout, names the bar muted and small and ends it where the language chooser's group ends its own, with no line under it", async () => {
+  const { root, bar } = mountChoices("device");
+  const language = document.createElement("wt-language-chooser") as WtLanguageChooser;
+  Object.assign(language, { layout: "group", label: "Idioma", active: "es-ES" });
+  root.append(language);
+  await bar.updateComplete;
+  await vi.waitFor(() =>
+    expect(language.shadowRoot!.querySelector("wt-segmented-control")?.options).toHaveLength(2),
+  );
+  const look = (label: HTMLElement, control: Element) => {
+    const range = document.createRange();
+    range.selectNodeContents(label);
+    const style = getComputedStyle(label);
+    return {
+      fontSize: style.fontSize,
+      color: style.color,
+      left: range.getBoundingClientRect().left,
+      end: control.shadowRoot!.querySelector('[role="radiogroup"]')!.getBoundingClientRect().right,
+      hidden: label.getAttribute("aria-hidden"),
+    };
+  };
+  const row = root.querySelector<HTMLElement>("[data-test=theme-row]")!;
+  const themeLook = look(row.querySelector(".choice-group-label")!, bar);
+  expect(themeLook).toEqual(
+    look(
+      language.shadowRoot!.querySelector(".choice-group-label")!,
+      language.shadowRoot!.querySelector("wt-segmented-control")!,
+    ),
+  );
+  const tokens = document.createElement("span");
+  tokens.style.cssText = "font-size: var(--wt-font-size-sm); color: var(--wt-color-text-muted)";
+  root.append(tokens);
+  expect([themeLook.fontSize, themeLook.color]).toEqual([
+    getComputedStyle(tokens).fontSize,
+    getComputedStyle(tokens).color,
+  ]);
+  expect(row.textContent!.trim()).toBe("Tema");
+  expect(getComputedStyle(row).borderBlockEndWidth).toBe("0px");
+});
+
+it("in segmented layout, is a menu row labelled Theme with its line under it", async () => {
+  const { root, bar } = mountChoices("device", undefined, undefined, "segmented");
+  await bar.updateComplete;
+  const row = root.querySelector("wt-menu-row[data-test=theme-row]")!;
+  expect(row.getAttribute("label")).toBe("Tema");
+  expect(row.hasAttribute("divider")).toBe(true);
+  expect(bar.parentElement).toBe(row);
 });
 
 it("themeLabelsPerLocale hands back the same labels until the language changes", () => {
