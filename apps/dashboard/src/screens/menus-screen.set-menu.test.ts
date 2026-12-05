@@ -249,8 +249,8 @@ it.each([
   expect(location.pathname).toBe(list);
   expect(page.getByRole("alert").element().textContent?.trim()).toBe(
     heading === "Menus"
-      ? "This link does not point to a menu in this list."
-      : "This link does not point to a set menu in this list.",
+      ? "This menu is not available in this list."
+      : "This set menu is not available in this list.",
   );
   expect(client.readSetMenu).not.toHaveBeenCalled();
 });
@@ -607,6 +607,21 @@ it("keeps a set menu address when content languages fail before the menu list an
   await expect.element(page.getByRole("textbox", { name: /^Price per set menu/ })).toBeVisible();
 });
 
+it("explains why the editor closed if the menu was removed elsewhere", async () => {
+  const live = new LiveData();
+  const client = { ...api(), liveData: live };
+  await mount(lunchPath, client);
+  await expect
+    .element(page.getByRole("heading", { level: 1, name: "Lunch", exact: true }))
+    .toBeVisible();
+  client.listMenus.mockResolvedValue([daily]);
+  live.invalidate([{ type: "menus" }]);
+  const notice = page.getByRole("alert");
+  await expect.element(notice).toBeVisible();
+  expect(notice.element().textContent?.trim()).toBe("This menu is not available in this list.");
+  expect(location.pathname).toBe("/menus");
+});
+
 it("returns to the list if the set menu being edited is deleted elsewhere", async () => {
   const live = new LiveData();
   const client = { ...api(), liveData: live };
@@ -618,6 +633,9 @@ it("returns to the list if the set menu being edited is deleted elsewhere", asyn
   client.listMenus.mockResolvedValue([menu]);
   live.invalidate([{ type: "menus" }]);
   await expect.element(page.getByText("No set menus yet.")).toBeVisible();
+  const notice = page.getByRole("alert");
+  await expect.element(notice).toBeVisible();
+  expect(notice.element().textContent?.trim()).toBe("This set menu is not available in this list.");
   expect(location.pathname).toBe("/set-menus");
   expect(request).not.toHaveBeenCalled();
 });

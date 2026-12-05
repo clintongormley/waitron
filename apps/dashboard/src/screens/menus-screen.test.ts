@@ -1101,9 +1101,7 @@ it("replaces an address naming an unknown menu or tab rather than adding a histo
   const el = await mount(api(), "/menus/menu/menu-gone/view/structure");
   await vi.waitFor(() => expect(location.pathname).toBe("/menus"));
   expect(table(el)).not.toBeNull();
-  expect(text(q(el, '[role="alert"]'))).toBe(
-    "Este enlace no corresponde a ninguna carta de esta lista.",
-  );
+  expect(text(q(el, '[role="alert"]'))).toBe("Esta carta no está disponible en esta lista.");
   cleanupWidgets();
   await mount(api(), "/menus/menu/menu-lunch/view/bogus");
   await vi.waitFor(() => expect(location.pathname).toBe(LUNCH_PATH));

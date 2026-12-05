@@ -343,8 +343,9 @@ allergens and dietary suitability in **Products**.
 
 ## Put a new product on your menus {#menus}
 
-Select a row in **Menus** or **Set menus** to open its editor. To keep your place in the list,
-use your browser’s link menu to open the editor in another tab or copy its address.
+Select a row in **Menus** or **Set menus** to open its editor. To keep your place, Ctrl-click
+the row (Cmd-click on a Mac). You can also right-click the row to open the editor in a new tab or
+copy its address from the browser’s menu.
 
 To remove a menu permanently, find it under **Menus** or **Set menus**. Choose **Delete…** from
 its row menu, check the product count and choose any replacements the window asks for. Under
