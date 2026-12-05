@@ -1,11 +1,10 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { workingOrders, type Database, type Transaction } from "@waitron/db";
 import { AppError } from "@waitron/shared";
 import { readPendingOff } from "./bill-discounts-off-sql.js";
 import { refuseBillHoldingMoney } from "./bill-payment-rows.js";
 import { assertBillHasNoUnsent } from "./bill-unsent.js";
-import { recordSoldOnOldBox } from "./copied-bill-answer.js";
-import { endCopiedBillAsPaid } from "./copied-bill-mark.js";
+import { endCopiedBillAsPaid, recordSoldOnOldBox } from "./copied-bill-answer.js";
 import type { Logger } from "./logger.js";
 import { refuseBillPaymentInFlight } from "./till-sale.js";
 import type { OriginConfig } from "./trading-context.js";
@@ -20,7 +19,20 @@ async function soldBills(
   db: Database | Transaction,
   billId?: string,
 ): Promise<{ billId: string; saleId: string }[]> {
-  const off = await readPendingOff(db, billId === undefined ? undefined : { bills: [billId] });
+  const marked = await db
+    .select({ id: workingOrders.id })
+    .from(workingOrders)
+    .where(
+      and(
+        inArray(workingOrders.status, ["open", "placed"]),
+        eq(workingOrders.beforeRestore, true),
+        isNotNull(workingOrders.partyId),
+        billId === undefined ? undefined : eq(workingOrders.id, billId),
+      ),
+    );
+  if (marked.length === 0) return [];
+  const bills = marked.map(({ id }) => id);
+  const off = await readPendingOff(db, { bills });
   const { rows } = await db.execute<{ billId: string; saleId: string | null }>(sql`
     select bill.id as billId, (
       select s.id from sales s
@@ -40,9 +52,7 @@ async function soldBills(
           where l.working_order_id = wo.id) - ${off.of(sql`wo.id`)}
       ) as owed
       from working_orders wo
-      where wo.status in ('open', 'placed') and wo.before_restore = 1
-        and wo.party_id is not null
-        ${billId === undefined ? sql`` : sql`and wo.id = ${billId}`}
+      where wo.id in (select value from json_each(${JSON.stringify(bills)}))
     ) bill
     order by bill.id`);
   return rows.flatMap((row) => (row.saleId === null ? [] : [{ ...row, saleId: row.saleId }]));

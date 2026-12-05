@@ -348,6 +348,7 @@ describe("closeBillsSoldOnOldBox", () => {
       );
       await soldOnOldBox(billId);
 
+      expect(await found()).toContain(billId);
       await stillAsks(billId);
     });
 
@@ -374,6 +375,7 @@ describe("closeBillsSoldOnOldBox", () => {
       });
       await soldOnOldBox(billId);
 
+      expect(await found()).toContain(billId);
       await stillAsks(billId);
     });
 
@@ -382,6 +384,33 @@ describe("closeBillsSoldOnOldBox", () => {
       await strandedPending(venue, billId, 500);
       await soldOnOldBox(billId);
 
+      expect(await found()).toContain(billId);
+      await stillAsks(billId);
+    });
+
+    it("a card payment the old box was taking when the copy was made", async () => {
+      // The copy holds the card attempt on the printed bill; the old box then finished it.
+      const billId = await copiedBill({
+        printed: true,
+        beforeMark: async (id) => {
+          const [s1] = await salesOf(id);
+          await inTx(venue, async (tx) => {
+            await tx.execute(sql`insert into payments (id, working_order_id, source, device_id,
+              node_id, sale_id, provider, payment_ref, amount, state, created_at, updated_at)
+              values (${randomUUID()}, ${id}, 'device', ${venue.deviceId}, ${s1!.nodeId},
+              ${s1!.id}, 'recorded-provider', ${`attempt-${id}`}, ${s1!.total}, 'attempting',
+              ${s1!.issuedAt}, ${s1!.issuedAt})`);
+          });
+        },
+      });
+      const [s1] = await salesOf(billId);
+      await inTx(venue, async (tx) => {
+        await tx.execute(sql`insert into tenders (id, sale_id, method, amount, settled_at)
+          values (${randomUUID()}, ${s1!.id}, 'card', ${s1!.total}, ${s1!.issuedAt})`);
+        await tx.insert(saleSettlements).values({ saleId: s1!.id, settledAt: s1!.issuedAt });
+      });
+
+      expect(await found()).toContain(billId);
       await stillAsks(billId);
     });
 

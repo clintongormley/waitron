@@ -6,12 +6,12 @@ import { requireOrderBillEditor } from "./bill-editing.js";
 import { refuseBillHoldingMoney } from "./bill-payment-rows.js";
 import { assertBillHasNoUnsent } from "./bill-unsent.js";
 import type { BillEditExpected } from "./order-drafts.js";
-import { bumpPartyRevision } from "./parties.js";
-import { endCopiedBillAsPaid } from "./copied-bill-mark.js";
+import { bumpPartyRevision, ensureFamilyBill } from "./parties.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { refuseBillPaymentInFlight } from "./till-sale.js";
-import type { DeviceRequestConfig } from "./trading-context.js";
+import type { DeviceRequestConfig, OriginConfig } from "./trading-context.js";
 import type { TillSaleDeps } from "./working-order-context.js";
+import { VENUE_SERVICE } from "./modules.js";
 import "./errors.js";
 
 export type CopiedBillAnswer = {
@@ -99,6 +99,27 @@ export async function answerCopiedBill(
     answeredAt,
   });
   return { revision: await endCopiedBillAsPaid(tx, cfg, billId, order.partyId) };
+}
+
+/** Ends a copied bill as paid on the old box, keeping any receipt it holds: a party left with no
+ * bill gets a fresh one. Returns the bill's new revision. */
+export async function endCopiedBillAsPaid(
+  tx: Transaction,
+  cfg: OriginConfig,
+  billId: string,
+  partyId: string | null,
+): Promise<number> {
+  const [ended] = await tx
+    .update(workingOrders)
+    .set({ status: "abandoned", revision: sql`${workingOrders.revision} + 1` })
+    .where(eq(workingOrders.id, billId))
+    .returning({ revision: workingOrders.revision });
+  if (partyId !== null) {
+    await ensureFamilyBill(tx, cfg, partyId);
+    await bumpPartyRevision(tx, partyId);
+  }
+  await VENUE_SERVICE.withdrawPendingDepartmentTransfers(tx, [billId]);
+  return ended!.revision;
 }
 
 /** Records that the old box sold the copied bill `billId` as `saleId`, with nobody answering. */

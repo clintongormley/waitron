@@ -1,9 +1,6 @@
-import { eq, inArray, sql } from "drizzle-orm";
+import { inArray } from "drizzle-orm";
 import { workingOrders, type Transaction } from "@waitron/db";
 import { AppError } from "@waitron/shared";
-import { VENUE_SERVICE } from "./modules.js";
-import { bumpPartyRevision, ensureFamilyBill } from "./parties.js";
-import type { OriginConfig } from "./trading-context.js";
 import "./errors.js";
 
 type BillStatus = (typeof workingOrders.$inferSelect)["status"];
@@ -33,25 +30,4 @@ export async function refuseUnansweredCopiedBill(
   const workingOrderId = workingOrderIds.find((id) => unanswered.has(id));
   if (workingOrderId !== undefined)
     throw new AppError("copied_bill.unanswered", { workingOrderId });
-}
-
-/** Ends a copied bill as paid on the old box, keeping any receipt it holds: a party left with no
- * bill gets a fresh one. Returns the bill's new revision. */
-export async function endCopiedBillAsPaid(
-  tx: Transaction,
-  cfg: OriginConfig,
-  billId: string,
-  partyId: string | null,
-): Promise<number> {
-  const [ended] = await tx
-    .update(workingOrders)
-    .set({ status: "abandoned", revision: sql`${workingOrders.revision} + 1` })
-    .where(eq(workingOrders.id, billId))
-    .returning({ revision: workingOrders.revision });
-  if (partyId !== null) {
-    await ensureFamilyBill(tx, cfg, partyId);
-    await bumpPartyRevision(tx, partyId);
-  }
-  await VENUE_SERVICE.withdrawPendingDepartmentTransfers(tx, [billId]);
-  return ended!.revision;
 }
