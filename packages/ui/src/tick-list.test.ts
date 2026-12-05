@@ -55,7 +55,7 @@ function mount(initial: string[] = [], items = rows) {
     bulk: () => host.querySelector<HTMLInputElement>('input[name="select-listed"]')!,
     shown: () => [...host.querySelectorAll<HTMLInputElement>('input[name="drink"]')],
     picked: () => [...selected].sort(),
-    count: () => host.querySelector('[role="status"]')!.textContent!.trim(),
+    count: () => host.querySelector(".tick-list-count")!.textContent!.trim(),
     search: (value: string) => page.elementLocator(host).getByRole("searchbox").fill(value),
   };
 }
@@ -98,9 +98,9 @@ it("searches words in any order and disables bulk selection when no result can b
   await list.search("&");
   expect(list.shown()).toEqual([]);
   expect(list.bulk().disabled).toBe(true);
-  expect(host.querySelector('[data-test="no-matches"]')!.textContent!.trim()).toBe(
-    "No drinks found",
-  );
+  const notice = host.querySelector<HTMLElement>('fieldset [role="status"]');
+  expect(notice?.textContent?.trim()).toBe("No drinks found");
+  expect(getComputedStyle(notice!).textAlign).toBe("center");
 });
 
 it("uses the search ranking and lets a second tick clear a row", async () => {

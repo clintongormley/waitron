@@ -63,6 +63,16 @@ function expectInView(target: HTMLElement, body: HTMLElement, label: string): vo
   expect(box.bottom, `${label}: bottom in the body`).toBeLessThanOrEqual(visible.bottom);
 }
 
+it("gives the search hint a full row under Category at phone width", async () => {
+  await at(390, 700);
+  const { picker } = await openWindow(many(3));
+  const root = picker.shadowRoot!;
+  const category = root.querySelector('wt-combobox[name="category"]')!.getBoundingClientRect();
+  const search = root.querySelector('wt-input[name="search"]')!.getBoundingClientRect();
+  expect(search.top).toBeGreaterThan(category.bottom);
+  expect(search.left).toBeCloseTo(category.left);
+});
+
 /** The top edge of the block holding the messages, the count and the buttons. */
 function blockTop(picker: SectionAddProducts): number {
   return picker.shadowRoot!.querySelector<HTMLElement>(".bottom")!.getBoundingClientRect().top;

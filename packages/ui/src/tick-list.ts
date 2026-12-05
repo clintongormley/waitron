@@ -2,6 +2,7 @@ import { searchBy } from "@waitron/shared";
 import { css, html, nothing, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { visuallyHiddenStyles } from "./base-styles.js";
+import { emptyReadMessage, emptyReadMessageStyles } from "./empty-read-message.js";
 import "./components/wt-input.js";
 
 interface TickListRow {
@@ -34,6 +35,8 @@ interface TickListOptions {
 }
 
 export const tickListStyles = css`
+  ${emptyReadMessageStyles}
+
   .tick-list-filters {
     display: flex;
     flex-wrap: wrap;
@@ -43,7 +46,7 @@ export const tickListStyles = css`
   }
   .tick-list-filters wt-input {
     flex: 1;
-    min-width: 0;
+    min-inline-size: min(100%, calc(var(--wt-space-6) * 6));
   }
   .tick-list {
     margin: 0;
@@ -190,7 +193,7 @@ export function tickList(options: TickListOptions) {
                           </li>`,
                       )}
                     </ul>`
-                  : html`<p class="notice" data-test="no-matches">${options.noMatches}</p>`
+                  : emptyReadMessage(options.noMatches)
               }`
       }
     </fieldset>`,

@@ -203,7 +203,7 @@ it("searches by name, ignoring case, within the chosen category", async () => {
   expect(listed(el)).toEqual(["p-lager"]);
   await filterBy(el, "c-mains");
   expect(listed(el)).toEqual([]);
-  expect(q(el, '[data-test="no-matches"]').textContent!.trim()).toBe(t("add_products.no_matches"));
+  expect(q(el, 'fieldset [role="status"]').textContent!.trim()).toBe(t("add_products.no_matches"));
 });
 
 it("selecting three and confirming emits one event carrying the three ids", async () => {
@@ -275,7 +275,7 @@ it("says every product is already in the section when it holds them all", async 
   expect(q(el, '[data-test="all-in-section"]').textContent!.trim()).toBe(
     t("add_products.all_in_section"),
   );
-  expect(el.shadowRoot!.querySelector('[data-test="no-matches"]')).toBeNull();
+  expect(el.shadowRoot!.querySelector('fieldset [role="status"]')).toBeNull();
   expect(el.shadowRoot!.querySelector('[data-test="empty"]')).toBeNull();
 });
 
@@ -284,7 +284,11 @@ it("shows no On this menu mark outside a menu", async () => {
   expect(el.shadowRoot!.textContent).not.toContain(t("add_products.on_menu"));
 });
 
-it("explains, rather than emitting, when confirmed with nothing left to add", async () => {
+it.each([
+  ["en-GB", "No products are ticked."],
+  ["es-ES", "No hay ningún producto marcado."],
+])("states what failed when confirmed with nothing left to add (%s)", async (locale, message) => {
+  setLocale(locale);
   const el = await mount();
   const adds = capture(el);
   await tick(el, "p-lemonade");
@@ -293,7 +297,7 @@ it("explains, rather than emitting, when confirmed with nothing left to add", as
   q(el, '[data-test="add"]').click();
   await el.updateComplete;
   expect(adds).toEqual([]);
-  expect(q(el, '[data-test="error"]').textContent!.trim()).toBe(t("add_products.none_chosen"));
+  expect(q(el, '[data-test="error"]').textContent!.trim()).toBe(message);
   expect(q(el, "fieldset").getAttribute("aria-describedby")).toBe(q(el, '[data-test="error"]').id);
   await tick(el, "p-ipa");
   expect(el.shadowRoot!.querySelector('[data-test="error"]')).toBeNull();
@@ -315,7 +319,7 @@ it("says so when there are no products at all", async () => {
   const el = await mount({ products: [] });
   expect(listed(el)).toEqual([]);
   expect(q(el, '[data-test="empty"]').textContent!.trim()).toBe(t("add_products.empty"));
-  expect(el.shadowRoot!.querySelector('[data-test="no-matches"]')).toBeNull();
+  expect(el.shadowRoot!.querySelector('fieldset [role="status"]')).toBeNull();
 });
 
 it("puts a Cancel the host supplies beside its own action", async () => {
