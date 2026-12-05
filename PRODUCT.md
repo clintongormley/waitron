@@ -51,12 +51,12 @@ What future design leads with (owner, 2026-11-22):
   under the Apache License 2.0 (`LICENSE-GRANTS.md`, Grant 2). The till does not die with the
   vendor.
 - **The person in front of the screen fixes it.** There is no paid support. The rule for a refusal
-  is that it says plainly what happened and what each choice does, offers an administrator or owner
-  sign-in right there when more rights are needed, and lets the person choose, with a safe way to
-  stop before anything destructive, never sending them to "your administrator", "support" or
-  "whoever installed this". The owner's few exceptions are in `docs/developers/conventions-ui.md`
-  ("Refusals name a self-service next step"). When a boot fails, the box's own recovery page shows
-  why and what to do.
+  is that it says plainly what failed and never what to do instead; the screen keeps the choices
+  left visible, with an administrator or owner sign-in right there when more rights are needed and
+  a safe way to stop before anything destructive, never sending them to "your administrator",
+  "support" or "whoever installed this". The owner's few exceptions are in
+  `docs/developers/conventions-ui.md` ("Refusals say what failed; the screen shows the choices
+  left"). When a boot fails, the box's own recovery page shows why.
 
 Veri\*Factu filing is built in but is not what the design leads with: it should work without the
 venue having to think about it.
@@ -121,8 +121,8 @@ venue having to think about it.
 1. **Service does not wait on the outside world.** Nothing outside the venue stands between a staff
    member and a sale, apart from the time check above, and nothing optional stands between logging
    in and working.
-2. **The person at the screen can act.** Explain, offer the sign-in that unlocks the next step, and
-   let them choose. Never strand them.
+2. **The person at the screen can act.** Say what failed, keep the choices left in view with the
+   sign-in that unlocks them, and let them choose. Never strand them.
 3. **Say less.** The more a screen says, the less people read. Help orients; the guide documents.
 4. **Fix it once, in the shared part.** A complaint about a shared component is fixed in that
    component, for every screen that uses it.

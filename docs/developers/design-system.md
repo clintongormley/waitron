@@ -2499,7 +2499,9 @@ cancel anything; the manager cancels or moves the version in the way through its
 again; a refused Publish clears only once each version in the way is cancelled or has gone live, so
 its sentence says to cancel the version or publish once it is live, never to move it (A376). The
 form's dismiss button reads "Close", not "Cancel", because a refusal shown above it can tell the
-manager to cancel a version.
+manager to cancel a version. _2026-12-05, A1878: the refusal rule no longer lets a refusal say what
+to do instead, so a sentence telling the manager to cancel a version or publish once it is live is
+not a pattern to copy; A1879 is queued to remove it._
 
 **Style your own cell markup with `part=` and `::part()`, never with a CSS class.** A cell callback
 returns a template, but the nodes it produces are rendered by `wt-data-table` and so end up inside
@@ -8565,7 +8567,8 @@ the payment with the box and takes it only if the box's figures equal those show
 meanwhile. Other figures, from the check or a take refused `bill.allocation_changed`, take nothing
 and show on the screen with its own bottom message, `bill_pay.cash_bill_changed` ("The bill changed.
 Check the new amounts"), since the next step is the foot, not a confirmation; the confirmation keeps
-the code's wording. The confirmation opens only for a tip from the
+the code's wording. _2026-12-05, A1878: under the refusal rule "Check the new amounts" is an
+instruction not to copy; A1879 is queued to remove it._ The confirmation opens only for a tip from the
 change (tips on and change left), an own-receipt question newly needed, a press after a refused or
 unanswered read, or a lost answer, which offers Check again under the same submission.
 Card and Other card machine open a form with the card tip (where tips are on) and the payment's details before confirmation. A presented bill uses its whole

@@ -194,7 +194,7 @@ The rest of this section is in `.claude/rules/ui.md`, `.claude/rules/hardware.md
   keeps the choices left visible as controls, with an in-place administrator or owner sign-in where
   more rights are needed and a safe Stop before anything destructive. Never send the person to
   somebody else. A failure with no known cause says only "Request unsuccessful, please try
-  again."** (owner, 2026-12-05). Nothing guards it. Receipt and the owner's few exceptions:
+  again."** (owner, 2026-10-25; 2026-12-05). Nothing guards it. Receipt and the owner's few exceptions:
   [conventions-ui.md](docs/developers/conventions-ui.md#refusals-say-what-failed-the-screen-shows-the-choices-left).
 - **The Waitron machine is "box" in English and "servidor" in Spanish, never "equipo"; the
   dashboard page keeps its name "Servers"** (owner, 2026-11-22). Guards, weaker than their names:

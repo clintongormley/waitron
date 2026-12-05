@@ -5,18 +5,18 @@ This file holds the evidence behind the UI-facing conventions in the repo root `
 recovery page: the regressions, measurements and pointers that paid for each rule. `CLAUDE.md` or its
 `.claude/rules/` files keep the one-line version of each rule and point here for the rest.
 
-## Refusals say what failed; the screen shows the choices left
-
 <a id="refusals-name-a-self-service-next-step"></a>
+
+## Refusals say what failed; the screen shows the choices left
 
 A refusal names what failed, in the person's terms. It does not tell them what to do instead: no
 “Use Cancel… and order it again”, no “Check the floor plan before trying again”. The screen keeps
 the choices left visible as controls: an administrator or owner sign-in in place where a choice
-needs more rights, and a safe Stop before anything destructive. A failure with no known cause says
-only “Request unsuccessful, please try again.” Never send the person to somebody else: “Contact
-support”, “ask your administrator” and “ask whoever installed” are refusals of that kind. The only
-exception is a state only a product bug can cause: establish that at its site and identify it as a
-fault in Waitron. No guard enforces this rule.
+needs more rights, and a safe Stop before anything destructive. The first exception is a state only
+a product bug can cause, which may leave the person no choice at all: establish that at its site and
+identify it as a fault in Waitron. A failure with no known cause says only “Request unsuccessful,
+please try again.” Never send the person to somebody else: “Contact support”, “ask your
+administrator” and “ask whoever installed” are refusals of that kind. No guard enforces this rule.
 
 Owner decision, 2026-12-05, after reviewing #5044's “Use Cancel… and order it again”: “I said to
 you that we should always give somebody a route they can take to solve the problem. And you've

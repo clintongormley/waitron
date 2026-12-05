@@ -561,8 +561,7 @@ Slice 3.
 - **A1275: a Cloud peer's chart is refused on the checked paths** (promotion, retiring, adding a
   spare). [Detail](replication-cloud.md#a1275-a-cloud-peers-chart-is-refused-on-the-checked-paths)
 - **A1276: after two promotions, a box can refuse the main box's chart**, in a venue of three or
-  more boxes, when no key it trusts vouched for that main box; the refusal names no next step.
-  Measured at the helper, not end to end.
+  more boxes, when no key it trusts vouched for that main box. Measured at the helper, not end to end.
   [Detail](replication-cloud.md#a1276-after-two-promotions-a-box-can-refuse-the-main-boxs-chart)
 
 ## Decisions and deliberate limits
@@ -911,8 +910,7 @@ Left open by A947 slice 3a. Promotion (both functions), retiring and the spare-a
 the held chart against the keys this box stores itself: its own, and the main box's key pinned when
 it joined, plus a spare one of those endorsed (`readStoredTrustSet` and `assertHeldDocumentTrusted`,
 `apps/server/src/membership-trust.ts`). A chart a Cloud peer signs is vouched for by none of them,
-so once one exists those paths would refuse it `membership.held_untrusted`, and the screens show
-the generic text. Not run with a Cloud peer: none signs charts today. Decide with the Cloud standby
+so once one exists those paths would refuse it `membership.held_untrusted`. Not run with a Cloud peer: none signs charts today. Decide with the Cloud standby
 work which keys a box trusts.
 
 ## A1276: after two promotions, a box can refuse the main box's chart
@@ -921,10 +919,7 @@ Left open by A947 slice 3a. A box trusts only its own key and the ONE main-box k
 joined (`pinPrimaryKeyTx` has one production caller, `apps/server/src/adopt.ts`), and a chart carries
 only its signer's own endorsement. So in a venue of three or more boxes, after two promotions, a box
 can hold a chart from a main box that no key it trusts vouched for. It then refuses to be promoted
-or to retire (`membership.held_untrusted`, reason `endorsement_invalid`), and the screen shows only
-the generic text though the cause is known; the [refusal rule](../developers/conventions-ui.md#refusals-say-what-failed-the-screen-shows-the-choices-left)
-asks a refusal to name what failed, and keeps the generic text for a failure with no known cause. Two
-sequences:
+or to retire (`membership.held_untrusted`, reason `endorsement_invalid`). Two sequences:
 
 - (a) Main box M; spares S1 and S2 join under M. M fails and S1 is promoted. Spare D joins under S1,
   so D trusts D and S1. S1 fails and S2 is promoted. S2's chart carries M's endorsement of S2, and D

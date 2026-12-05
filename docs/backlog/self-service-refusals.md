@@ -4,8 +4,13 @@ _2026-11-15, A1529: The card-payment recovery destinations named below moved to 
 
 _2026-11-16, Bluetooth pairing commands: the `printer.bluetooth_command_busy` row under *Temporary waits and other screened matches* is superseded by one pending operation per agent. A differing request names the current action and remaining seconds before retry. [Plan](https://github.com/clintongormley/waitron/blob/28f9998ef84db3fb671b1e59a7a5916b0d317da4/docs/superpowers/plans/2026-11-16-bluetooth-pairing-commands.md)._
 
+_2026-12-05, A1878: the owner corrected the rule again. A refusal says what failed and never what
+to do instead; the screen keeps the choices left visible as controls. Where this file states the rule,
+or asks for a message that names or explains a next step, read it under the
+[current rule](../developers/conventions-ui.md#refusals-say-what-failed-the-screen-shows-the-choices-left)._
+
 You should be able to resolve an operational refusal without paid Waitron support. Start with the
-actual refusal and name an action you can perform. Do not replace a support instruction with a
+actual refusal, say what failed, and keep the choices left in view. Do not replace a support instruction with a
 retry, reset or restore that the affected screen cannot complete.
 
 This is the **audit milestone**, read against `9c896b1aeb3455bd092c45a1be1e594df4e258d0`
@@ -14,11 +19,6 @@ not reproduced incidents, exercised recovery procedures or an approval to implem
 No row establishes that a product bug is the only possible cause. No bug-only exception is granted.
 
 ## Owner correction, 2026-10-25
-
-_2026-12-05, A1878: the owner corrected the rule again. A refusal says what failed and never what
-to do instead; the screen keeps the choices left visible as controls. Where an entry below asks for
-a message that names or explains a next step, read it under the
-[current rule](../developers/conventions-ui.md#refusals-say-what-failed-the-screen-shows-the-choices-left)._
 
 At 14:02 CET the owner clarified: “Never send the user to talk to somebody else. Explain the
 situation, ask for an admin login (if appropriate) and let the user make the choice.”
