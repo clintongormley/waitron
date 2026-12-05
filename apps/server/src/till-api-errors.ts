@@ -95,8 +95,6 @@ export const STATUS: Record<string, ContentfulStatusCode> = {
   "sale.customer_different": 409,
   "sale.customer_fix_after_difference": 409,
   "sale.customer_unchanged": 409,
-  "customer_change.give_back_open": 409,
-  "customer_change.reopen_first": 409,
   // A record built from the invoice as stored, or from the server's own pricing, disagrees with
   // itself: nothing the request sent, and permanent for the same invoice or basket.
   "sale.correction_lines_mismatch": 409,
