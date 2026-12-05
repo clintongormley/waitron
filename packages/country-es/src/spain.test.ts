@@ -1,14 +1,16 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 import {
   RECEIPT_LABEL_KEYS,
   contentLanguageRules,
   findAdministrativeAreaByPostalCode,
   receiptLanguageRules,
   resolveFiscalJurisdiction,
+  type ValidationResult,
 } from "@waitron/country";
 import { validateSpanishNif as contractValidateSpanishNif } from "@waitron/contract/spanish-nif";
 import {
   SPAIN,
+  type SpanishNifKind,
   validateSpanishNif,
   validateSpanishPhone,
   validateSpanishPostalCode,
@@ -18,6 +20,10 @@ describe("validateSpanishNif", () => {
   it("is the contract package's checker, for the export and the pack", () => {
     expect(validateSpanishNif).toBe(contractValidateSpanishNif);
     expect(SPAIN.taxIdentifier?.validate).toBe(contractValidateSpanishNif);
+  });
+
+  it("keeps the country pack's result type", () => {
+    expectTypeOf(validateSpanishNif).returns.toEqualTypeOf<ValidationResult<SpanishNifKind>>();
   });
 });
 

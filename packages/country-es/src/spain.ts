@@ -5,12 +5,18 @@ import type {
   ValidationResult,
 } from "@waitron/country";
 
-import { validateSpanishNif } from "@waitron/contract/spanish-nif";
+import {
+  validateSpanishNif as contractValidateSpanishNif,
+  type SpanishNifKind,
+} from "@waitron/contract/spanish-nif";
 
 import { SPAIN_HOLIDAY_CALENDAR } from "./holidays.js";
 import { SPAIN_RECEIPT_LABELS, SPAIN_RECEIPT_SAMPLE_ITEMS } from "./receipt-labels.js";
 
-export { validateSpanishNif, type SpanishNifKind } from "@waitron/contract/spanish-nif";
+export type { SpanishNifKind };
+
+export const validateSpanishNif: (value: string) => ValidationResult<SpanishNifKind> =
+  contractValidateSpanishNif;
 
 export type SpanishPhoneKind = "mobile" | "geographic";
 
