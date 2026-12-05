@@ -84,6 +84,33 @@ describe("refuseRestatementPastLines", () => {
     });
   });
 
+  it("admits a full correction whose rows with no stored gross share their band's rounding", () => {
+    const lines = Array.from({ length: 15 }, (_, index) => ({
+      id: `r${index}`,
+      lineTotal: 3,
+      lineGross: 4,
+      vatRate: 2100,
+      correctsLineId: null,
+    }));
+    const change: SaleRows = {
+      rows: lines.map((line) => ({
+        lineTotal: -3,
+        lineGross: null,
+        vatRate: 2100,
+        correctsLineId: line.id,
+      })),
+      vatBreakdown: [{ rate: "21.00", base: "-0.45", tax: "-0.09" }],
+    };
+    // Nine rows print -0.04 and six -0.03, each within its line's 0.04.
+    expect(() =>
+      refuseRestatementPastLines(
+        { rows: lines, vatBreakdown: [{ rate: "21.00", base: "0.45", tax: "0.09" }] },
+        [],
+        change,
+      ),
+    ).not.toThrow();
+  });
+
   it("leaves a row naming a line not on the invoice to its own refusal", () => {
     const elsewhere = taking(5000, null);
     expect(
