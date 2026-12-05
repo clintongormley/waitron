@@ -10196,6 +10196,8 @@ describe("inline translation application leave paths", () => {
   );
 });
 
+const restaurantDepartmentRowLink = 'tr[data-row-key="department:d1"] a.row-activate';
+
 describe("department list links inside dashboard capture", () => {
   async function listInDashboard() {
     const { el } = await mountWidget<DashboardApp>("dashboard-app", {
@@ -10228,9 +10230,7 @@ describe("department list links inside dashboard capture", () => {
     const table = list.shadowRoot?.querySelector("wt-data-table");
     expect(table, "the module registers and renders the department list").toBeTruthy();
     await table!.updateComplete;
-    const link = table!.shadowRoot!.querySelector<HTMLAnchorElement>(
-      '[data-test="open-department-name-d1"]',
-    )!;
+    const link = table!.shadowRoot!.querySelector<HTMLAnchorElement>(restaurantDepartmentRowLink)!;
     return { el, list, link };
   }
   it("delivers a plain department link once to its page owner without dashboard capture navigating first", async () => {
@@ -10242,7 +10242,10 @@ describe("department list links inside dashboard capture", () => {
     link.dispatchEvent(event);
     expect(event.defaultPrevented).toBe(true);
     expect(opened).toHaveBeenCalledTimes(1);
-    expect((opened.mock.calls[0]![0] as CustomEvent).detail).toEqual({ departmentId: "d1" });
+    expect((opened.mock.calls[0]![0] as CustomEvent).detail).toEqual({
+      departmentId: "d1",
+      opener: link,
+    });
     await flush(el);
     expect(location.href).toBe(before);
   });
@@ -10431,12 +10434,12 @@ describe("mounted public department dialogs", () => {
     await flush(app);
     return box;
   }
-  it("opens the department list through the dashboard route and a department through its real name link", async () => {
+  it("opens the department list through the dashboard route and a department through its real row link", async () => {
     const app = await mountDepartments();
     await expect.poll(() => find(app, "departments-list")).not.toBeNull();
     expect(find(app, "departments-list")!.textContent).not.toContain("Ready for service");
-    await expect.poll(() => find(app, '[data-test="open-department-name-d1"]')).not.toBeNull();
-    find(app, '[data-test="open-department-name-d1"]')!.click();
+    await expect.poll(() => find(app, restaurantDepartmentRowLink)).not.toBeNull();
+    find(app, restaurantDepartmentRowLink)!.click();
     await expect.poll(() => location.pathname).toBe("/venue-operations/department/d1");
     await expect.poll(() => find(app, "department-edit-dialog")).not.toBeNull();
     expect(
@@ -10459,8 +10462,8 @@ describe("mounted public department dialogs", () => {
   });
   it("real Back keeps a dirty department, then Discard reaches the list and Forward reopens saved values", async () => {
     const app = await mountDepartments();
-    await expect.poll(() => find(app, '[data-test="open-department-name-d1"]')).not.toBeNull();
-    find(app, '[data-test="open-department-name-d1"]')!.click();
+    await expect.poll(() => find(app, restaurantDepartmentRowLink)).not.toBeNull();
+    find(app, restaurantDepartmentRowLink)!.click();
     const box = await draft(app);
     history.back();
     await choose(app, "keep");
@@ -10671,10 +10674,12 @@ describe("mounted public department dialogs", () => {
   });
   it("a real zone row pushes its exact editor and a department row clears the selected zone", async () => {
     const app = await mountDepartments();
-    await expect.poll(() => find(app, '[data-test="open-zone-name-z2"]')).not.toBeNull();
-    const push = vi.spyOn(history, "pushState"),
-      replace = vi.spyOn(history, "replaceState");
-    find(app, '[data-test="open-zone-name-z2"]')!.click();
+    const zoneRowLink = 'tr[data-row-key="zone:z2"] a.row-activate';
+    await expect.poll(() => find(app, zoneRowLink)).not.toBeNull();
+    const push = vi.spyOn(history, "pushState");
+    const replace = vi.spyOn(history, "replaceState");
+    const back = vi.spyOn(history, "back");
+    find(app, zoneRowLink)!.click();
     await expect
       .poll(() => location.pathname)
       .toBe("/venue-operations/department/d1/view/zones/zone/z2");
@@ -10684,14 +10689,15 @@ describe("mounted public department dialogs", () => {
     await userEvent.keyboard("{Escape}");
     await expect.poll(() => location.pathname).toBe("/venue-operations");
     expect(editor.isConnected).toBe(false);
-    expect(replace).toHaveBeenCalledTimes(1);
-    find(app, '[data-test="open-department-name-d1"]')!.click();
+    expect(back).toHaveBeenCalledTimes(1);
+    expect(replace).not.toHaveBeenCalled();
+    find(app, restaurantDepartmentRowLink)!.click();
     await expect.poll(() => location.pathname).toBe("/venue-operations/department/d1");
     expect(push).toHaveBeenCalledTimes(2);
-    expect(replace).toHaveBeenCalledTimes(1);
+    expect(replace).not.toHaveBeenCalled();
     expect(find(app, "department-settings")).not.toBeNull();
   });
-  it("a deleted department deep link keeps its address and parent without editable fields", async () => {
+  it("a deleted department deep link returns to the list without editable fields", async () => {
     const app = await mountDepartments("/venue-operations/department/d2");
     await expect.poll(() => find(app, "venue-departments-shell")).not.toBeNull();
     expect(
@@ -10699,7 +10705,7 @@ describe("mounted public department dialogs", () => {
         .shadowRoot!.querySelector('[role="status"]')!
         .textContent!.trim(),
     ).toBe("This department no longer exists.");
-    expect(location.pathname).toBe("/venue-operations/department/d2");
+    await expect.poll(() => location.pathname).toBe("/venue-operations");
     expect(find(app, 'wt-input[name="name"]')).toBeNull();
     expect(find(app, "department-settings")).toBeNull();
     expect(find(app, '[data-test="enable-department"]')).toBeNull();
@@ -10709,18 +10715,17 @@ describe("mounted public department dialogs", () => {
     await expect.poll(() => location.pathname).toBe("/venue-operations");
     await expect.poll(() => find(app, "departments-list")).not.toBeNull();
   });
-  it("an unknown department keeps its address and returns through the real parent link", async () => {
-    const app = await mountDepartments("/venue-operations/department/gone");
+  it("an unknown department clears the item address and keeps unrelated query values", async () => {
+    const app = await mountDepartments("/venue-operations/department/gone?source=bookmark");
     await expect.poll(() => find(app, "venue-departments-shell")).not.toBeNull();
     const shell = find(app, "venue-departments-shell")!;
     expect(shell.shadowRoot!.querySelector('[role="status"]')!.textContent!.trim()).toBe(
       "This department no longer exists.",
     );
-    expect(location.pathname).toBe("/venue-operations/department/gone");
-    expect(find(app, "department-settings")).toBeNull();
-    navItem(app, "venue-operations")!.click();
     await expect.poll(() => location.pathname).toBe("/venue-operations");
-    await expect.poll(() => find(app, "departments-list")).not.toBeNull();
+    expect(location.search).toBe("?source=bookmark");
+    expect(find(app, "department-settings")).toBeNull();
+    expect(find(app, "departments-list")).not.toBeNull();
   });
   it.each(["departments", "zones", "status", "menus", "kitchen"])(
     "a saved %s bookmark opens the list without an extra history entry",

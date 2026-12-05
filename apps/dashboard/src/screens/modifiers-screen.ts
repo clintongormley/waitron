@@ -3,6 +3,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { tableNoMatches } from "@waitron/dashboard-kit";
 import { ifDefined } from "lit/directives/if-defined.js";
 import {
+  DialogEntryHistory,
   rowActionTail,
   UrlStateController,
   encodePathSegment,
@@ -45,7 +46,6 @@ import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { extraProductChoices, type ExtraProductChoice } from "../widgets/extra-product-choices.js";
 import { MenuStructureProductEditor } from "../widgets/menu-structure-product-editor.js";
-import { DialogEntryHistory } from "./dialog-entry-history.js";
 
 type Kind = "extras" | "options";
 

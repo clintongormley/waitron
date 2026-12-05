@@ -310,7 +310,9 @@ it("a pending move disables only conflicting grips and a refusal preserves assig
   const opened = vi.fn();
   el.addEventListener("edit-zone", opened);
   edit.click();
-  table.shadowRoot!.querySelector<HTMLElement>('[data-test="open-zone-name-z1"]')!.click();
+  table
+    .shadowRoot!.querySelector<HTMLElement>('tr[data-row-key="zone:z1"] a.row-activate')!
+    .click();
   expect(opened).not.toHaveBeenCalled();
   finish();
   await expect

@@ -1353,3 +1353,43 @@ test("opens a linked row when the pointer moves slightly during a click", async 
   });
   expect(open.mock.calls).toEqual([[rows[0], anchor]]);
 });
+
+test("tree child links open after slight movement in the row and its pinned space", async () => {
+  const open = vi.fn();
+  const el = await table({
+    ...treeProps,
+    columns: [nameColumn, { key: "menu", label: "Menu", pinned: "end", cell: () => "" }],
+    rowActivation: (row) => (row.parent ? "click" : "toggle"),
+    rowClick: open,
+    rowClickLabel: (row) => `Open ${row.name}`,
+    rowHref: (row) => `/items/${row.id}`,
+    rowLinkDraggable: false,
+  });
+  const root = el.shadowRoot!;
+  const branch = root.querySelector('tr[data-row-key="food"] .row-activate')!;
+  expect(branch).toBeInstanceOf(HTMLButtonElement);
+  await userEvent.click(branch);
+  expect(root.querySelector('tr[data-row-key="eggs"]')).toBeNull();
+  await userEvent.click(branch);
+  expect(open).not.toHaveBeenCalled();
+  const child = root.querySelector('tr[data-row-key="eggs"]')!;
+  const link = page.getByRole("link", { name: "Open Eggs" });
+  await expect.element(link).toHaveAttribute("href", "/items/eggs");
+  const anchor = link.element();
+  const pinned = child.querySelector('td[data-pinned="end"] a')!;
+  expect(pinned.getAttribute("href")).toBe("/items/eggs");
+  for (const surface of [anchor, pinned]) {
+    const { width, height } = surface.getBoundingClientRect();
+    await userEvent.dragAndDrop(surface, surface, {
+      sourcePosition: { x: 4, y: height / 2 },
+      targetPosition: { x: Math.min(width - 1, 16), y: height / 2 },
+    });
+  }
+  expect(open.mock.calls).toEqual([
+    [rows[1], anchor],
+    [rows[1], anchor],
+  ]);
+  expect(root.activeElement).toBe(anchor);
+  await userEvent.click(branch);
+  expect(root.querySelector('tr[data-row-key="eggs"]')).toBeNull();
+});

@@ -1,10 +1,16 @@
 import { ReactiveElement } from "lit";
-import { NavigationGuard, UrlStateController } from "@waitron/ui";
+import { NavigationGuard } from "./navigation-guard.js";
+import { UrlStateController, type UrlPathConfig } from "./url-state.js";
 import { afterEach, expect, it, onTestFinished } from "vitest";
-import { dashboardPath } from "../navigation.js";
 import { DialogEntryHistory } from "./dialog-entry-history.js";
 
 customElements.define("dialog-history-test-host", class extends ReactiveElement {});
+
+const pathConfig: UrlPathConfig = {
+  basePath: "",
+  primary: "screen",
+  children: { orders: { order: "order", status: "status" } },
+};
 
 function setup(dirty = false, redirects = false, path = "/orders") {
   history.replaceState(null, "", path);
@@ -18,13 +24,19 @@ function setup(dirty = false, redirects = false, path = "/orders") {
     },
   });
   const host = document.createElement("dialog-history-test-host") as ReactiveElement;
-  const url = new UrlStateController(host, () => {}, dashboardPath);
+  const url = new UrlStateController(host, () => {}, pathConfig);
   document.body.append(host);
   onTestFinished(() => {
     host.remove();
     guard.dispose();
   });
-  return { entries: new DialogEntryHistory(url, "order"), guard };
+  return {
+    entries: new DialogEntryHistory(url, "order"),
+    guard,
+    setDirty: (value: boolean) => {
+      dirty = value;
+    },
+  };
 }
 
 afterEach(() => {
@@ -66,7 +78,7 @@ it("owns an accepted push until the browser history session resets", async () =>
 it("uses the current history entry when there is no guard", async () => {
   history.replaceState(null, "", "/orders");
   const host = document.createElement("dialog-history-test-host") as ReactiveElement;
-  const url = new UrlStateController(host, () => {}, dashboardPath);
+  const url = new UrlStateController(host, () => {}, pathConfig);
   document.body.append(host);
   onTestFinished(() => host.remove());
   const entries = new DialogEntryHistory(url, "order");
@@ -120,4 +132,37 @@ it("retargets an owned entry while keeping Back pointed at the list", async () =
   expect(entries.owns("first")).toBe(false);
   entries.close("second");
   await expect.poll(() => location.pathname).toBe("/orders");
+});
+
+it("closes across the tab and zone steps owned by a list open", async () => {
+  const { entries, guard } = setup();
+  await entries.writeStep("first", { status: null }, { start: true });
+  await entries.writeStep("first", { status: "unpaid" });
+  await entries.writeStep("first", { status: "paid" }, { replace: true });
+  expect(location.pathname).toBe("/orders/order/first/status/paid");
+  expect(guard.position.index).toBe(2);
+  entries.close("first", ["status"]);
+  await expect.poll(() => location.pathname).toBe("/orders");
+  expect(guard.position.index).toBe(0);
+});
+
+it("does not claim a tab step when the item opened by a direct link", async () => {
+  const { entries, guard } = setup(false, false, "/orders/order/first?keep=1");
+  await entries.writeStep("first", { status: "paid" });
+  expect(location.pathname).toBe("/orders/order/first/status/paid");
+  entries.close("first", ["status"]);
+  await expect.poll(() => location.pathname + location.search).toBe("/orders?keep=1");
+  expect(guard.position.index).toBe(1);
+});
+
+it("keeps the original Close destination after a tab step is refused", async () => {
+  const { entries, guard, setDirty } = setup();
+  await entries.writeStep("first", {}, { start: true });
+  setDirty(true);
+  await entries.writeStep("first", { status: "paid" });
+  setDirty(false);
+  expect(location.pathname).toBe("/orders/order/first");
+  entries.close("first", ["status"]);
+  await expect.poll(() => location.pathname).toBe("/orders");
+  expect(guard.position.index).toBe(0);
 });

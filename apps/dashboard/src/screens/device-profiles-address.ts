@@ -1,7 +1,11 @@
-import { encodePathSegment, navigationGuardFor, UrlStateController } from "@waitron/ui";
+import {
+  DialogEntryHistory,
+  encodePathSegment,
+  navigationGuardFor,
+  UrlStateController,
+} from "@waitron/ui";
 import type { LitElement } from "lit";
 import { dashboardPath } from "../navigation.js";
-import { DialogEntryHistory } from "./dialog-entry-history.js";
 
 interface ProfileAddressEditor {
   editedId(): string | null;

@@ -2262,13 +2262,16 @@ a click anywhere on it, reversing A813, commit `4be612b238`). The guard
 `scripts/row-opt-out.test.ts` reads source text for `activatesRow` and allows it only in
 `apps/dashboard/src/widgets/product-list.ts`, not which column there sets it; nothing checks that a
 table with an Edit item opens on a row click. Clicking blank space in such a column does not open
-the row; its controls keep their own actions. This also applies to pinned columns. Both tree and flat tables draw the activator in the first shown
-column that allows row activation, and pass it to `rowClick` as its second argument, the opener. Without `activatesRow: false`, a control in a clickable row's cell — any of those `rowActivateButtonStyles` lists in `packages/ui/src/row-activate.ts`, the list the plain tables below share — still sits above the row's activator, so
-a click on it reaches that control. A flat table can give each row a `rowHref`. An address makes the
-activator one named link. Enter and a plain click call `rowClick` with that link as the opener. The
-browser handles modified clicks, middle-click and the link menu. Blank space in a pinned cell uses
-the same address and gives focus to the named link on a plain click. A row without an address keeps
-its button. Menus, Set menus, Extras and Options use the editor address and show their names as text.
+the row; its controls keep their own actions. This also applies to pinned columns. Both tree and
+flat tables draw the activator in the first shown column that allows row activation and pass it
+to `rowClick` as its second argument, the opener. The controls listed by `rowActivateButtonStyles`
+in `packages/ui/src/row-activate.ts` sit above the row's activator and keep their own clicks.
+A flat or tree table can give each clickable row a `rowHref`. An address makes the activator one
+named link. Enter and a plain click call `rowClick` with that link as the opener. The browser
+handles modified clicks, middle-click and the link menu. Blank space in a pinned cell uses the
+same address and gives focus to the named link on a plain click. A row without an address keeps
+its button. A tree branch with row activation set to toggle keeps its toggle. Menus, Set menus,
+Extras and Options use the editor address and show their names as text.
 These tables turn off native link dragging with `rowLinkDraggable` so a slight pointer movement
 still opens the row. Extras and Options add one history entry when you open a saved list from its
 row, its row menu, or the Used by window. Back closes the editor and Forward reopens it.
@@ -2280,6 +2283,10 @@ to the browser’s history. Back closes Edit and returns focus to the opening co
 to the list in that tab. Device profiles and Printers also use one named row link and turn off link
 dragging. A plain click adds one step for the profile editor or printer details. Back or Close
 returns to the list, where a missing item’s address leaves a notice.
+
+Departments and zones use the same row links. A zone’s handle still reorders it. Back follows
+the department and zone editor steps. Close returns to the list, including from a zone opened
+inside its department editor.
 
 The product editor's **Extras and options** table and its variant table are plain tables, not
 `wt-data-table`s, and their rows open too, through the shared row button below: a click on an

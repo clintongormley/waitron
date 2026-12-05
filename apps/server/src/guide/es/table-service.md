@@ -1222,7 +1222,9 @@ zonas en **Departamentos y zonas**. Elige **Servicio de mesa** para las mesas y 
 mostrador** para la recogida. Dibuja las mesas en **Planos de sala**. En la caja, elige la zona
 de mesas en **Sala** cuando atiendas a clientes sentados y la zona de recogida en
 **Mostrador** cuando entregues pedidos.
-Arrastra una zona por su asa en **Departamentos y zonas** para cambiar el orden en la caja.
+En **Departamentos y zonas**, haz clic en una fila para editarla. Mantén pulsada la tecla Ctrl
+(Comando en Mac) al hacer clic para abrirla en otra pestaña y conservar la lista en la actual.
+Arrastra una zona por su asa para cambiar el orden en la caja.
 
 Al editar una zona, elige **Heredar** en cada ajuste de servicio que quieras seguir del
 departamento. El botón con borde indica la opción del departamento. Para la recogida, elige

@@ -3,6 +3,7 @@ import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 import { customElement, property, state } from "lit/decorators.js";
 import {
+  DialogEntryHistory,
   ChangeObserver,
   rowActionTail,
   UrlStateController,
@@ -57,7 +58,6 @@ import type {
 } from "../api/payments-api.js";
 import { guideHref } from "../help-guide.js";
 import { dashboardPath } from "../navigation.js";
-import { DialogEntryHistory } from "./dialog-entry-history.js";
 import { CARD_PROVIDERS_FROM_READERS_PATH } from "./modules-screen.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";

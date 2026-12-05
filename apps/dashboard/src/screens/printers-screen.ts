@@ -5,6 +5,7 @@ import { tableNoMatches } from "@waitron/dashboard-kit";
 import { createLabelComparator } from "@waitron/shared";
 import { ifDefined } from "lit/directives/if-defined.js";
 import {
+  DialogEntryHistory,
   ChangeObserver,
   rowActionTail,
   focusFirstInvalid,
@@ -25,7 +26,6 @@ import {
   type LeaveReason,
   encodePathSegment,
 } from "@waitron/ui";
-import { DialogEntryHistory } from "./dialog-entry-history.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-input.js";

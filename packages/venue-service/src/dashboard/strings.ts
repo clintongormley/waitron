@@ -628,6 +628,7 @@ const en = {
   "venue.transfers_load_error": "Tab transfers could not be loaded.",
   "venue.enable_department_settings": "This department has been deleted.",
   "venue.department_not_found": "This department no longer exists.",
+  "venue.zone_not_found": "This zone is no longer in this department.",
   "venue.open": "Open",
   "venue.no_enabled_department": "No department is available: add one to take orders.",
   "venue.zones_no_department": "Zones in no department",
@@ -1758,6 +1759,7 @@ const es: Record<keyof typeof en, string> = {
   "venue.transfers_load_error": "No se pudieron cargar los traslados de cuentas.",
   "venue.enable_department_settings": "Este departamento se ha eliminado.",
   "venue.department_not_found": "Este departamento ya no existe.",
+  "venue.zone_not_found": "Esta zona ya no está en este departamento.",
   "venue.open": "Abrir",
   "venue.no_enabled_department":
     "No hay ningún departamento disponible: añade uno para aceptar pedidos.",

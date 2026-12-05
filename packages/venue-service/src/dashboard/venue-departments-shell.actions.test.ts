@@ -165,12 +165,14 @@ it("Add zone uses the originating department row", async () => {
 });
 it("unknown action ids do not open a dialog or write", async () => {
   const { shell, request } = await mount();
+  const push = vi.spyOn(history, "pushState");
   emit(shell.shadowRoot!.querySelector("departments-list")!, "open-department", {
     departmentId: "gone",
   });
   await shell.updateComplete;
   expect(shell.shadowRoot!.querySelector("department-dialogs")?.dialog).toBeUndefined();
   expect(request).not.toHaveBeenCalled();
+  expect(push).not.toHaveBeenCalled();
 });
 it("Add saves once, closes, refreshes passively and opens the created department", async () => {
   const { shell, request, loaded } = await mount();
@@ -401,11 +403,16 @@ it.each(["department", "zone"] as const)(
       .poll(() => list.shadowRoot!.activeElement)
       .toBe(list.shadowRoot!.querySelector("[data-test=add-department]"));
     expect(location.pathname).toBe("/venue-operations");
+    expect(shell.shadowRoot!.querySelector("[role=status]")!.textContent).toContain(
+      kind === "department"
+        ? "This department no longer exists."
+        : "This zone is no longer in this department.",
+    );
     expect(request.mock.calls.filter(([, method]) => method !== "GET")).toEqual([]);
   },
 );
 it("a saved department edit returns focus to the same row menu after refresh", async () => {
-  const { shell, loaded } = await mount();
+  const { shell, loaded, request } = await mount();
   const { table } = await listTable(shell);
   table.shadowRoot!.querySelector<HTMLElement>("[data-test=open-department-d1]")!.click();
   const form = await departmentForm(shell);
@@ -413,6 +420,10 @@ it("a saved department edit returns focus to the same row menu after refresh", a
   next.departments[0]!.name = "Brunch";
   loaded(next);
   await saveDepartmentName(form, "Brunch");
+  await expect.poll(() => location.pathname).toBe("/venue-operations");
+  await expect
+    .poll(() => request.mock.calls.some(([url]) => url === "/management-api/venue-service"))
+    .toBe(true);
   await expect.poll(() => shell.model.departments[0]!.name).toBe("Brunch");
   await expect.poll(() => shell.getAttribute("aria-busy")).toBe("false");
   await table.updateComplete;

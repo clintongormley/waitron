@@ -1,12 +1,12 @@
 import { subscribeLocalDay } from "@waitron/shared";
 import { DashboardQueries } from "../api/query-controller.js";
 import { dashboardPath } from "../navigation.js";
-import { DialogEntryHistory } from "./dialog-entry-history.js";
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { live } from "lit/directives/live.js";
 import { customElement, property, state } from "lit/decorators.js";
 import { qrPngDataUrl } from "@waitron/shared/src/qr.js";
 import {
+  DialogEntryHistory,
   ChangeObserver,
   rowActionTail,
   baseStyles,
