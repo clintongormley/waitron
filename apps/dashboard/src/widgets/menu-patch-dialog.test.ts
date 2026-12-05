@@ -785,7 +785,9 @@ it("draws a name language every copy's folder fixes as disabled, and reviews onl
   ]);
   await type(el, "wt-input", "names-es", "Para empezar");
   await press(el, "review");
-  expect(reviewLines(el)).toEqual(["Starters: Customer-facing name (ES) Entrantes → Para empezar"]);
+  expect(reviewLines(el)).toEqual([
+    "Starters: Customer-facing name · Spanish: Entrantes → Para empezar",
+  ]);
 });
 
 it("lets go of a section name typed only in a language a newer version's folder fixes", async () => {
@@ -2934,7 +2936,7 @@ it("sends the stored text of a language switched off and back on that the person
   expect(droppedNote(el)).toBeNull();
   expect(trimmedNote(el)).toBeNull();
   await press(el, "review");
-  expect(reviewLines(el)).toEqual(["Soup: Description (ES) Sopa vieja → Sopa nueva"]);
+  expect(reviewLines(el)).toEqual(["Soup: Description · Spanish: Sopa vieja → Sopa nueva"]);
   await press(el, "put-live");
   expect(api.patchLiveMenu).toHaveBeenCalledWith("menu-lunch", {
     baseVersionId: "v-3",
@@ -2958,7 +2960,7 @@ it("sends the stored text, or a blank, in each language switched on while a chan
   expect(field(el, "wt-input", "description-fr").value).toBe("Vieille soupe");
   expect(field(el, "wt-input", "description-it").value).toBe("");
   await press(el, "review");
-  expect(reviewLines(el)).toEqual(["Soup: Description (ES) Sopa vieja → Sopa nueva"]);
+  expect(reviewLines(el)).toEqual(["Soup: Description · Spanish: Sopa vieja → Sopa nueva"]);
   await press(el, "put-live");
   expect(api.patchLiveMenu).toHaveBeenCalledWith("menu-lunch", {
     baseVersionId: "v-3",
@@ -3014,7 +3016,7 @@ it("moves text the person left as it was onto the version a Reload reads, and se
   const { api, el } = await reloadedOntoOtherSpanish();
   expect(field(el, "wt-input", "description-es").value).toBe("Sopa de otro");
   await press(el, "review");
-  expect(reviewLines(el)).toEqual(["Soup: Description (EN) Old soup → New soup"]);
+  expect(reviewLines(el)).toEqual(["Soup: Description · English: Old soup → New soup"]);
   await press(el, "put-live");
   expect(api.patchLiveMenu).toHaveBeenCalledWith("menu-lunch", {
     baseVersionId: "v-4",
@@ -3062,7 +3064,7 @@ it("moves the untouched text of a field failing its own check onto the version a
   const { api, el } = await fixedAfterReloadOntoOtherSpanish();
   expect(field(el, "wt-input", "description-es").value).toBe("Sopa de otro");
   await press(el, "review");
-  expect(reviewLines(el)).toEqual(["Soup: Description (EN) Old soup → New soup"]);
+  expect(reviewLines(el)).toEqual(["Soup: Description · English: Old soup → New soup"]);
   await press(el, "put-live");
   expect(api.patchLiveMenu).toHaveBeenCalledWith("menu-lunch", {
     baseVersionId: "v-4",

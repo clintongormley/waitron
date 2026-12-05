@@ -39,7 +39,6 @@ import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-price-input.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-switch.js";
-import "@waitron/ui/src/components/wt-textarea.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "./product-nutrition-picker.js";
@@ -70,7 +69,6 @@ import {
   priceLabel,
   switchField,
   textField,
-  withLanguageText,
   type FieldContext,
 } from "./form-fields.js";
 import type { DashboardApi, ExtraList } from "../api/client.js";
@@ -1136,18 +1134,6 @@ export class ProductEditor extends LitElement {
     >`;
   }
 
-  /** Each language that has text, in the languages' order; `""` when none has. */
-  private languagesLine(value: LocalizedText | null): string {
-    const text = value ?? {};
-    if (!namesLine(this.locales, text).length) return "";
-    return this.locales
-      .flatMap((locale) => {
-        const words = languageText(text, locale).trim();
-        return words ? [`${locale.toUpperCase()}: ${words}`] : [];
-      })
-      .join(SUMMARY_SEPARATOR);
-  }
-
   private renderName(fields: FieldContext) {
     const name = textField(
       fields,
@@ -1222,12 +1208,17 @@ export class ProductEditor extends LitElement {
   }
 
   private descriptorsSummary(): SummaryField[] {
-    const customerName = this.languagesLine(this.draft.customerName);
-    const description = this.languagesLine(this.draft.description);
     return [
-      ...(customerName ? [{ label: t("editor.customer_name"), value: customerName }] : []),
-      ...(description ? [{ label: t("editor.description"), value: description }] : []),
+      ...this.translatedSummary(t("editor.customer_name"), this.draft.customerName),
+      ...this.translatedSummary(t("editor.description"), this.draft.description),
     ];
+  }
+
+  private translatedSummary(field: string, text: LocalizedText | null): SummaryField[] {
+    return namesLine(this.locales, text ?? {}).map(({ label: language, value }, index) => ({
+      label: index === 0 ? `${field} · ${language}` : language,
+      value,
+    }));
   }
 
   private renderDescriptors() {
@@ -1255,25 +1246,16 @@ export class ProductEditor extends LitElement {
         this.draft.name,
         this.language,
       )}
-      ${this.locales.map((locale) => {
-        return html`<wt-textarea
-          name=${`description-${locale}`}
-          label=${`${t("editor.description")} (${locale})`}
-          rows="2"
-          autogrow
-          .inherited=${inheritedValue(descriptionHint(locale))}
-          .value=${languageText(this.draft.description ?? {}, locale)}
-          .disabled=${this.busy}
-          error=${this.error(`description-${locale}`)}
-          @wt-change=${(event: CustomEvent<{ value: string }>) => {
-            event.stopPropagation();
-            this.change(
-              "description",
-              withLanguageText(this.draft.description ?? {}, locale, event.detail.value),
-            );
-          }}
-        ></wt-textarea>`;
-      })}
+      ${optionalTextFields(
+        this.fields(),
+        "description",
+        t("editor.description"),
+        this.draft.description ?? {},
+        (value) => this.change("description", value),
+        descriptionHint,
+        undefined,
+        { textarea: { readValue: () => this.draft.description ?? {} } },
+      )}
     </fieldset>`;
   }
 

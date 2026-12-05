@@ -135,7 +135,12 @@ export class CourseNamesDialog extends LitElement {
         <fieldset>
           <legend>${t("sections.customer_names")}</legend>
           ${optionalTextFields(
-            { busy: this.saving, locales: this.languages.languages, error: () => "" },
+            {
+              busy: this.saving,
+              fallbackAsInherited: true,
+              locales: this.languages.languages,
+              error: () => "",
+            },
             "customerNames",
             t("sections.customer_name"),
             this.names,

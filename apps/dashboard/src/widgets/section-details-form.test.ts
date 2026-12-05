@@ -362,11 +362,11 @@ it("offers No colour first and clears an existing section's colour", async () =>
 });
 
 it.each([
-  ["en-GB", "Customer-facing names", "Customer-facing name"],
-  ["es-ES", "Nombres para el cliente", "Nombre para el cliente"],
+  ["en-GB", "Customer-facing names", "Customer-facing name", "English", "Spanish"],
+  ["es-ES", "Nombres para el cliente", "Nombre para el cliente", "Inglés", "Español"],
 ])(
   "heads the names with the option window's group label, worded alike (%s)",
-  async (locale, headingText, fieldLabel) => {
+  async (locale, headingText, fieldLabel, english, spanish) => {
     setLocale(locale);
     try {
       const el = await detailsForm();
@@ -374,8 +374,8 @@ it.each([
         '[data-test="customer-names-heading"]',
       )!;
       expect(heading.textContent!.trim()).toBe(headingText);
-      expect(field(el, "names-en").label).toBe(`${fieldLabel} (en)`);
-      expect(field(el, "names-es").label).toBe(`${fieldLabel} (es)`);
+      expect(field(el, "names-en").label).toBe(`${fieldLabel} · ${english}`);
+      expect(field(el, "names-es").label).toBe(`${fieldLabel} · ${spanish}`);
 
       const { el: optionWindow } = await mountWidget<
         HTMLElementTagNameMap["dashboard-option-label-form"]

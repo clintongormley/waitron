@@ -1027,12 +1027,12 @@ it("folds the customer-facing names into a closed section that lists them", asyn
   for (const name of ["customer-name-en", "customer-name-es"])
     expect(field(el, name).closest("wt-disclosure"), name).toBe(section);
   expect(field(el, "name").closest("wt-disclosure")).toBeNull();
-  expect(section.summaryFields).toEqual([{ label: "ES", value: "Añádele algo" }]);
+  expect(section.summaryFields).toEqual([{ label: "Spanish", value: "Añádele algo" }]);
 
   await type(el, "customer-name-en", "Make it yours");
   expect(section.summaryFields).toEqual([
-    { label: "EN", value: "Make it yours" },
-    { label: "ES", value: "Añádele algo" },
+    { label: "English", value: "Make it yours" },
+    { label: "Spanish", value: "Añádele algo" },
   ]);
 });
 
@@ -1108,23 +1108,23 @@ it("lists the customer-facing names in the closed section's line, but not the ki
   const { el } = await mount({ value: addons });
 
   expect(disclosure(el).summaryFields).toEqual([
-    { label: "EN", value: "Make it yours" },
-    { label: "ES", value: "Añádele algo" },
+    { label: "English", value: "Make it yours" },
+    { label: "Spanish", value: "Añádele algo" },
   ]);
 });
 
-it("draws each language's code in the line's own weight with a colon, before its name, on the closed line", async () => {
+it("draws each language name in the line's own weight with a colon, before its name, on the closed line", async () => {
   const { el } = await mount({ value: addons });
   const section = disclosure(el);
   await section.updateComplete;
   const line = section.shadowRoot!.querySelector(".summary")!;
   expect(line.textContent!.replace(/\s+/g, " ").trim()).toBe(
-    "EN: Make it yours · ES: Añádele algo",
+    "English: Make it yours · Spanish: Añádele algo",
   );
-  const codes = [...line.querySelectorAll(".summary-label")];
-  expect(codes.map((code) => code.textContent)).toEqual(["EN:", "ES:"]);
+  const labels = [...line.querySelectorAll(".summary-label")];
+  expect(labels.map((label) => label.textContent)).toEqual(["English:", "Spanish:"]);
   const weight = getComputedStyle(line).fontWeight;
-  expect(codes.map((code) => getComputedStyle(code).fontWeight)).toEqual([weight, weight]);
+  expect(labels.map((label) => getComputedStyle(label).fontWeight)).toEqual([weight, weight]);
 });
 
 function namesShown(el: ExtraListForm) {
@@ -1164,7 +1164,7 @@ it("shows only a fixed name on the closed line while blank fields follow the def
   const submitted = record(host);
 
   expect(namesShown(el)).toEqual({
-    line: [{ label: "EN", value: "Make it yours" }],
+    line: [{ label: "English", value: "Make it yours" }],
     hints: ["", "Make it yours"],
   });
   expectSaveQuiet(el);
@@ -1228,7 +1228,7 @@ it("never fills a blank default-language field from another language", async () 
   const submitted = record(host);
 
   expect(namesShown(el)).toEqual({
-    line: [{ label: "ES", value: "Añádele algo" }],
+    line: [{ label: "Spanish", value: "Añádele algo" }],
     hints: ["Add-ons", ""],
   });
   expectSaveQuiet(el);
@@ -1243,7 +1243,7 @@ it("updates field fallbacks and shows only enabled languages on the closed line"
   el.languages = { defaultLanguage: "es", languages: ["es", "en"] };
   await el.updateComplete;
   expect(namesShown(el)).toEqual({
-    line: [{ label: "ES", value: "Añádele algo" }],
+    line: [{ label: "Spanish", value: "Añádele algo" }],
     hints: ["", "Añádele algo"],
   });
 
@@ -1260,9 +1260,9 @@ it("leaves a language out of the closed line while nothing at all names the list
 
   expect(disclosure(el).summaryFields).toEqual([]);
   await type(el, "customer-name-es", "Añádele algo");
-  expect(disclosure(el).summaryFields).toEqual([{ label: "ES", value: "Añádele algo" }]);
+  expect(disclosure(el).summaryFields).toEqual([{ label: "Spanish", value: "Añádele algo" }]);
   await type(el, "name", "Add-ons");
-  expect(disclosure(el).summaryFields).toEqual([{ label: "ES", value: "Añádele algo" }]);
+  expect(disclosure(el).summaryFields).toEqual([{ label: "Spanish", value: "Añádele algo" }]);
 });
 
 it("shows a kitchen-name refusal under the kitchen field without marking the names section", async () => {

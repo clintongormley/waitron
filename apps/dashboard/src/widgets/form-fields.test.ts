@@ -1,7 +1,7 @@
 import { useLocale } from "../testing/locale-setup.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, type TemplateResult } from "lit";
-import { setContentLanguages, type WtInput } from "@waitron/ui";
+import { setContentLanguages, type WtInput, type WtTextarea } from "@waitron/ui";
 import type { WtSwitch } from "@waitron/ui/src/components/wt-switch.js";
 import type { WtPriceInput } from "@waitron/ui/src/components/wt-price-input.js";
 import { MAX_MODIFIER_INTEGER } from "@waitron/menu/src/modifier-limits.js";
@@ -9,7 +9,6 @@ import { setLocale } from "../i18n/t.js";
 import {
   type FieldContext,
   isModifierQuantity,
-  nameFields,
   namesLine,
   nonBlankNames,
   optionalTextFields,
@@ -134,12 +133,12 @@ describe("namesLine", () => {
   it("lists the customer-facing names alone, with no kitchen name", () => {
     setLocale("en-GB");
     expect(namesLine(["es", "en"], { en: "Make it yours", es: "Añádele algo" })).toEqual([
-      { label: "ES", value: "Añádele algo" },
-      { label: "EN", value: "Make it yours" },
+      { label: "Spanish", value: "Añádele algo" },
+      { label: "English", value: "Make it yours" },
     ]);
   });
 
-  it("puts each language's name after its upper-case code, in the languages' order", () => {
+  it("puts each translation after its language name, in the languages' order", () => {
     setLocale("en-GB");
     expect(
       namesLine(["es", "en"], {
@@ -147,19 +146,19 @@ describe("namesLine", () => {
         es: "¿Cómo la quiere hecha?",
       }),
     ).toEqual([
-      { label: "ES", value: "¿Cómo la quiere hecha?" },
-      { label: "EN", value: "How would you like it cooked?" },
+      { label: "Spanish", value: "¿Cómo la quiere hecha?" },
+      { label: "English", value: "How would you like it cooked?" },
     ]);
     setLocale("es-ES");
     expect(namesLine(["es"], { es: "¿Cómo la quiere hecha?" })).toEqual([
-      { label: "ES", value: "¿Cómo la quiere hecha?" },
+      { label: "Español", value: "¿Cómo la quiere hecha?" },
     ]);
   });
 
   it("leaves out a blank name, trims the rest, and is empty when every name is blank", () => {
     setLocale("en-GB");
     expect(namesLine(["es", "en"], { es: "  ", en: " Make it yours " })).toEqual([
-      { label: "EN", value: "Make it yours" },
+      { label: "English", value: "Make it yours" },
     ]);
     expect(namesLine(["es", "en"], { es: "", en: " " })).toEqual([]);
     expect(namesLine(["es", "en"], {})).toEqual([]);
@@ -167,8 +166,8 @@ describe("namesLine", () => {
 
   it("lists an explicitly selected regional name", () => {
     expect(namesLine(["es-ES", "en-GB"], { "es-ES": "Pan", "en-GB": "Bread" })).toEqual([
-      { label: "ES-ES", value: "Pan" },
-      { label: "EN-GB", value: "Bread" },
+      { label: "Español (España)", value: "Pan" },
+      { label: "Inglés (RU)", value: "Bread" },
     ]);
   });
 });
@@ -227,61 +226,27 @@ describe("textField", () => {
   });
 });
 
-describe("nameFields", () => {
-  it("renders one input per language, requiring only the default language", async () => {
+describe("optionalTextFields", () => {
+  it.each([
+    ["en-GB", ["English", "Spanish", "English (US)", "Valencian"]],
+    ["es-ES", ["Inglés", "Español", "Inglés (EE. UU.)", "Valenciano"]],
+  ])("labels regional and main languages in %s", async (locale, languages) => {
+    setLocale(locale);
     const inputs = await renderAll<WtInput>(
-      nameFields(context(), "name", "Name", { es: "Pan" }, () => {}),
-      "wt-input",
-    );
-    expect(inputs.map((input) => [input.name, input.label, input.value, input.required])).toEqual([
-      ["name-es", "Name (es)", "Pan", true],
-      ["name-en", "Name (en)", "", false],
-    ]);
-  });
-
-  it("shows the whole name's error on the default language only", async () => {
-    const inputs = await renderAll<WtInput>(
-      nameFields(
-        context({ error: (key) => (key === "name" ? "Name required" : "") }),
-        "name",
-        "Name",
+      optionalTextFields(
+        context({ locales: ["en", "es", "en-US", "ca-ES-valencia"] }),
+        "customer",
+        "Menu name",
         {},
         () => {},
       ),
       "wt-input",
     );
-    expect(inputs.map((input) => [input.error, input.invalid])).toEqual([
-      ["Name required", true],
-      ["", false],
-    ]);
-  });
-
-  it("prefers a language's own error over the whole name's", async () => {
-    const errors: Record<string, string> = {
-      name: "Name required",
-      "name-es": "Too long",
-      "name-en": "Not English",
-    };
-    const inputs = await renderAll<WtInput>(
-      nameFields(context({ error: (key) => errors[key] ?? "" }), "name", "Name", {}, () => {}),
-      "wt-input",
+    expect(inputs.map((input) => input.label)).toEqual(
+      languages.map((language) => `Menu name · ${language}`),
     );
-    expect(inputs.map((input) => input.error)).toEqual(["Too long", "Not English"]);
   });
 
-  it("is disabled while busy and merges one language's edit into the others", async () => {
-    const change = vi.fn();
-    const inputs = await renderAll<WtInput>(
-      nameFields(context({ busy: true }), "name", "Name", { es: "Pan" }, change),
-      "wt-input",
-    );
-    expect(inputs.every((input) => input.disabled)).toBe(true);
-    expect(changeFrom(inputs[1]!, { value: "Bread" })).toBe(false);
-    expect(change).toHaveBeenCalledExactlyOnceWith({ es: "Pan", en: "Bread" });
-  });
-});
-
-describe("optionalTextFields", () => {
   it("renders one optional input per language carrying the fallback as its placeholder", async () => {
     const inputs = await renderAll<WtInput>(
       optionalTextFields(context(), "customer", "Menu name", { en: "Bread" }, () => {}, "Pan"),
@@ -296,8 +261,8 @@ describe("optionalTextFields", () => {
         input.placeholder,
       ]),
     ).toEqual([
-      ["customer-es", "Menu name (es)", "", false, "Pan"],
-      ["customer-en", "Menu name (en)", "Bread", false, "Pan"],
+      ["customer-es", "Menu name · Español", "", false, "Pan"],
+      ["customer-en", "Menu name · Inglés", "Bread", false, "Pan"],
     ]);
   });
 
@@ -410,6 +375,25 @@ describe("optionalTextFields", () => {
     );
     changeFrom(inputs[1]!, { value: "Loaf" });
     expect(change).toHaveBeenCalledExactlyOnceWith({ ...stored, en: "Loaf" });
+  });
+
+  it("keeps the description fallback in a two-row field that grows", async () => {
+    const [english] = await renderAll<WtTextarea>(
+      optionalTextFields(
+        context({ locales: ["en"], fallbackAsInherited: true }),
+        "description",
+        "Description",
+        {},
+        () => {},
+        () => "House recipe",
+        undefined,
+        { textarea: { readValue: () => ({}) } },
+      ),
+      "wt-textarea",
+    );
+    expect(english).toMatchObject({ rows: 2, autogrow: true });
+    expect(english!.inherited?.value).toBe("House recipe");
+    expect(changeFrom(english!, { value: "Grilled" })).toBe(false);
   });
 });
 

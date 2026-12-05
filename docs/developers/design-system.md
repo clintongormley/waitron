@@ -9013,6 +9013,13 @@ readable; a missing name falls back to the runtime. The picker caches only base-
 then adds the installed packs’ variants and labels for each call. Region-only and script-only
 versions stay grouped with their main language. A variant can be a main language on its own.
 
+Give each editable translation field a label that names its language, such as
+“Customer-facing name · English”. Use the dashboard’s `optionalTextFields` for names and product
+descriptions. The product and Extras summaries and the live menu correction review use the same
+language names as the fields. Regional names use the short form of their region where available.
+Translation inputs and textareas use `wrap-label` to keep the label above the control and let a long
+region name wrap on a narrow screen.
+
 ### My hours
 
 My hours uses the same worked and rota totals and the same day rows on the till and in the dashboard.

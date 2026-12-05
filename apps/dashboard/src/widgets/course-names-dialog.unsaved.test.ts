@@ -47,10 +47,13 @@ customElements.define("course-names-leave-test-host", CourseNamesLeaveHost);
 
 it("keeps a changed course name when Escape is followed by Keep editing", async () => {
   const updateCourse = vi.fn();
-  await mountWidget<CourseNamesLeaveHost>("course-names-leave-test-host", {
+  const { el: host } = await mountWidget<CourseNamesLeaveHost>("course-names-leave-test-host", {
     api: { updateCourse } as unknown as DashboardApi,
   });
   const name = page.getByRole("textbox", { name: /Customer-facing name/ });
+  const input = editor(host).shadowRoot!.querySelector("wt-input")!;
+  expect(input.value).toBe("");
+  expect(input.inherited?.value).toBe("Starters");
   await name.fill("First course");
   await userEvent.keyboard("{Escape}");
   await expect.element(page.getByRole("dialog", { name: "Unsaved changes" })).toBeVisible();

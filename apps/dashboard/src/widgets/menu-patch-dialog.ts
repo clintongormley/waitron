@@ -1199,7 +1199,7 @@ export class MenuPatchDialog extends LitElement {
           change,
           field === "customerName" ? (this.#shown(target, "name") as string) : "",
           languages.defaultLanguage,
-          (locale) => (fixed.includes(locale) ? t("menu_patch.folder_fixed") : ""),
+          { locked: (locale) => (fixed.includes(locale) ? t("menu_patch.folder_fixed") : "") },
         )}`;
       }
       case "kitchenName":

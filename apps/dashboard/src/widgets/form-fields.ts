@@ -1,15 +1,25 @@
 import { html } from "lit";
-import { currentContentLanguages, type FormFeedback } from "@waitron/ui";
-import { contentLanguageCode, contentLanguageTag, formatMoney } from "@waitron/shared";
+import { type FormFeedback } from "@waitron/ui";
+import { installedContentLanguagePresentation } from "@waitron/country-packs";
+import {
+  contentLanguageCode,
+  contentLanguageTag,
+  formatMoney,
+  isRegionalContentLanguage,
+  languageDisplayName,
+} from "@waitron/shared";
 import { MAX_MODIFIER_INTEGER, isProductPrice } from "@waitron/menu/src/modifier-limits.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-price-input.js";
 import "@waitron/ui/src/components/wt-switch.js";
+import "@waitron/ui/src/components/wt-textarea.js";
 
 export interface FieldContext {
   busy: boolean;
+  /** Show a single-line field's fallback with the inherited value cue. */
   fallbackAsInherited?: boolean;
+  wrapLabel?: boolean;
   numberFeedback?: FormFeedback;
   numberKey?: string;
   /** The content languages a translated name is entered in. */
@@ -57,14 +67,23 @@ export function withLanguageText(
   return { ...Object.fromEntries(others), [locale]: text };
 }
 
-/** Each language's text after its upper-case code, blank ones left out. */
+export function formLanguageName(language: string): string {
+  const locale = currentLocale();
+  const name = languageDisplayName(language, locale, true, installedContentLanguagePresentation());
+  if (!isRegionalContentLanguage(language)) return name;
+  const region = new Intl.Locale(language).region;
+  if (!region) return name;
+  const regionName = new Intl.DisplayNames(locale, { type: "region", style: "short" }).of(region);
+  return `${name} (${regionName})`;
+}
+
 export function namesLine(
   locales: readonly string[],
   text: Record<string, string>,
 ): { label: string; value: string }[] {
   return locales.flatMap((locale) => {
     const value = languageText(text, locale).trim();
-    return value ? [{ label: locale.toUpperCase(), value }] : [];
+    return value ? [{ label: formLanguageName(locale), value }] : [];
   });
 }
 
@@ -97,6 +116,7 @@ export function textField(
   return html`<wt-input
     name=${key}
     label=${label}
+    ?wrap-label=${context.wrapLabel}
     placeholder=${context.fallbackAsInherited ? "" : placeholder}
     .inherited=${context.fallbackAsInherited ? inheritedValue(placeholder) : undefined}
     hint=${hint}
@@ -146,34 +166,6 @@ export function priceField(
   ></wt-price-input>`;
 }
 
-/** One input per content language, named `<key>-<locale>`. Only the default language is required,
- * and it also shows the error reported for the name as a whole (`key`). */
-export function nameFields(
-  context: FieldContext,
-  key: string,
-  label: string,
-  value: Record<string, string>,
-  change: (value: Record<string, string>) => void,
-) {
-  return context.locales.map((locale) => {
-    const required = locale === currentContentLanguages().defaultLanguage;
-    const error = context.error(`${key}-${locale}`) || (required ? context.error(key) : "");
-    return html`<wt-input
-      name=${`${key}-${locale}`}
-      label=${`${label} (${locale})`}
-      .value=${value[locale] ?? ""}
-      .required=${required}
-      .disabled=${context.busy}
-      .error=${error}
-      .invalid=${!!error}
-      @wt-change=${(event: CustomEvent<{ value: string }>) => {
-        event.stopPropagation();
-        change({ ...value, [locale]: event.detail.value });
-      }}
-    ></wt-input>`;
-  });
-}
-
 /** A regional field inherits its main language before the venue default. */
 export function defaultLanguageHint(
   value: Record<string, string>,
@@ -187,15 +179,9 @@ export function defaultLanguageHint(
 }
 
 /**
- * Unlike {@link nameFields} no language is required: a customer-facing name left blank falls back to
- * the staff name rather than being a missing value. `placeholder` is what it falls back TO, shown
- * rather than stored. Given `defaultLanguage`, every other language falls back to the default
- * language's text first; regional fields try their main language before that default.
- * A `placeholder` given per language is each field's whole fallback, and `defaultLanguage` adds
- * nothing to it. A language `locked` answers a hint for is drawn disabled, with that hint as its
- * description, and again under it as a `.locked-note` paragraph, hidden from a screen reader, which
- * would otherwise hear it twice; the host styles both classes. `wt-input` draws a hint only as an
- * empty field's placeholder, so a locked field holding text would show no reason without it.
+ * A per-language placeholder supplies the whole fallback. A regional field otherwise tries its
+ * main language before the venue default. Show the lock reason below the field because a filled
+ * input's hint is available to screen readers but hidden visually.
  */
 export function optionalTextFields(
   context: FieldContext,
@@ -205,24 +191,42 @@ export function optionalTextFields(
   change: (value: Record<string, string>) => void,
   placeholder: string | ((locale: string) => string) = "",
   defaultLanguage?: string,
-  locked: (locale: string) => string = () => "",
+  options: {
+    locked?: (locale: string) => string;
+    textarea?: { readValue: () => Record<string, string> };
+  } = {},
 ) {
   return context.locales.map((locale) => {
-    const lockedHint = locked(locale);
-    const input = textField(
-      lockedHint === "" ? context : { ...context, busy: true },
-      `${key}-${locale}`,
-      `${label} (${locale})`,
-      languageText(value, locale),
-      (text) => change(withLanguageText(value, locale, text)),
-      false,
-      lockedHint !== ""
-        ? ""
-        : typeof placeholder === "function"
-          ? placeholder(locale)
-          : defaultLanguageHint(value, locale, defaultLanguage) || placeholder,
-      lockedHint,
-    );
+    const lockedHint = options.locked?.(locale) ?? "";
+    const fieldContext = { ...context, busy: context.busy || !!lockedHint, wrapLabel: true };
+    const name = `${key}-${locale}`;
+    const fieldLabel = `${label} · ${formLanguageName(locale)}`;
+    const text = languageText(value, locale);
+    const fallback = lockedHint
+      ? ""
+      : typeof placeholder === "function"
+        ? placeholder(locale)
+        : defaultLanguageHint(value, locale, defaultLanguage) || placeholder;
+    const edit = (next: string) =>
+      change(withLanguageText(options.textarea?.readValue() ?? value, locale, next));
+    const input = options.textarea
+      ? html`<wt-textarea
+          name=${name}
+          label=${fieldLabel}
+          wrap-label
+          rows="2"
+          autogrow
+          .inherited=${inheritedValue(fallback)}
+          hint=${lockedHint}
+          .value=${text}
+          .disabled=${fieldContext.busy}
+          .error=${fieldContext.error(name)}
+          @wt-change=${(event: CustomEvent<{ value: string }>) => {
+            event.stopPropagation();
+            edit(event.detail.value);
+          }}
+        ></wt-textarea>`
+      : textField(fieldContext, name, fieldLabel, text, edit, false, fallback, lockedHint);
     return lockedHint === ""
       ? input
       : html`<div class="locked">
