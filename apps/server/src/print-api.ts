@@ -398,6 +398,7 @@ export function mountPrintApi(app: Hono, deps: PrintApiDeps, log: Logger): void 
     gated,
     discovered,
     isListed,
+    isFresh,
     addressOf,
     queueKeyOf,
     printerProbes,

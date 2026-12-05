@@ -88,6 +88,8 @@ function printer(id: string, name: string, active = true): Printer {
     holder: null,
     pendingJobs: 0,
     lastPrintAt: null,
+    lastDeliveryFailure: null,
+    lastDeliveryFailureAt: null,
     lastPrintAgentId: null,
     active,
   };

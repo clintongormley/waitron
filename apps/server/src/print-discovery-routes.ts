@@ -16,6 +16,7 @@ export function mountPrintDiscoveryRoutes(
   gated: PrintPermissionGate,
   discovered: Map<string, DiscoveredEntry>,
   isListed: (at: number | undefined, now: number) => boolean,
+  isFresh: (at: number | undefined, now: number) => boolean,
   addressOf: (host: string, port: number | undefined) => string,
   queueKeyOf: (device: DiscoveredDeviceWire) => string | undefined,
   printerProbes: ReturnType<typeof createPrinterProbes>,
@@ -143,6 +144,7 @@ export function mountPrintDiscoveryRoutes(
             alreadyRegistered: printerId !== null,
             printerId,
             lastSeenAt: new Date(e.lastSeenAt).toISOString(),
+            seenNow: isFresh(e.visibleAt, now),
           };
         }),
       );

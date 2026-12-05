@@ -65,6 +65,27 @@ async function failFirstAttempt() {
   return id;
 }
 
+it("records the accepted document failure even after a new claim", async () => {
+  const id = await failFirstAttempt();
+  vi.setSystemTime(start + 5_000);
+  expect(await claim()).toEqual([id]);
+  expect(suite.db.all(sql`select * from print_jobs where id = ${id}`)[0]).toMatchObject({
+    last_delivery_failure: "print_job.delivery_failed",
+    last_delivery_failure_at: "2026-11-18T12:00:00.000Z",
+  });
+});
+
+it("keeps a failed drawer pulse out of document delivery history", async () => {
+  const drawer = await queue("drawer");
+  expect(await claim()).toEqual([drawer]);
+  expect(await report(drawer, "failed")).toEqual({ updated: true });
+  expect(suite.db.all(sql`select * from print_jobs where id = ${drawer}`)[0]).toMatchObject({
+    status: "failed",
+    last_delivery_failure: null,
+    last_delivery_failure_at: null,
+  });
+});
+
 it("waits 5, 15, 30 and 60 seconds between failed attempts and ends after the fifth", async () => {
   const id = await failFirstAttempt();
   let due = start;

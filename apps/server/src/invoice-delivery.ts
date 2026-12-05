@@ -631,6 +631,12 @@ async function recordDeliveryReport(
               status: "failed",
               attempts: MAX_DELIVERY_ATTEMPTS,
               lastError: outcome.printFailure ?? outcome.failureCode,
+              ...(outcome.printFailure === undefined
+                ? {}
+                : {
+                    lastDeliveryFailure: outcome.printFailure,
+                    lastDeliveryFailureAt: now.toISOString(),
+                  }),
             },
       )
       .where(and(eq(printJobs.id, delivery.printJobId), eq(printJobs.claimedBy, holder)));

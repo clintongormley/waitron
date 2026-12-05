@@ -58,6 +58,8 @@ const printer: Printer = {
   lastPrintAgentId: null,
   pendingJobs: 0,
   lastPrintAt: null,
+  lastDeliveryFailure: null,
+  lastDeliveryFailureAt: null,
 };
 const station: Station = {
   id: "s1",

@@ -153,6 +153,8 @@ const printers: Printer[] = [
     holder: null,
     pendingJobs: 0,
     lastPrintAt: null,
+    lastDeliveryFailure: null,
+    lastDeliveryFailureAt: null,
     lastPrintAgentId: null,
     active: true,
   },
@@ -172,6 +174,8 @@ const printers: Printer[] = [
     holder: null,
     pendingJobs: 0,
     lastPrintAt: null,
+    lastDeliveryFailure: null,
+    lastDeliveryFailureAt: null,
     lastPrintAgentId: null,
     active: false,
   },
@@ -191,6 +195,8 @@ const printers: Printer[] = [
     holder: null,
     pendingJobs: 0,
     lastPrintAt: null,
+    lastDeliveryFailure: null,
+    lastDeliveryFailureAt: null,
     lastPrintAgentId: null,
     active: false,
   },
@@ -206,6 +212,7 @@ const discovered: DiscoveredPrinter[] = [
     make: "Epson",
     model: "TM-T20",
     name: "EPSON TM-T20",
+    seenNow: true,
     alreadyRegistered: false,
     printerId: null,
     lastSeenAt: "2023-11-14T22:13:20.000Z",
@@ -218,6 +225,7 @@ const discovered: DiscoveredPrinter[] = [
     make: "Star",
     model: "TSP143",
     name: null,
+    seenNow: true,
     alreadyRegistered: true,
     printerId: "p3",
     lastSeenAt: "2023-11-14T22:13:20.000Z",
@@ -234,6 +242,7 @@ const discoveredNetwork: DiscoveredPrinter[] = [
     make: "Epson",
     model: "TM-m30",
     name: "Kitchen IP",
+    seenNow: false,
     alreadyRegistered: false,
     printerId: null,
     lastSeenAt: "2023-11-14T22:13:20.000Z",
@@ -250,6 +259,7 @@ const discoveredRegisteredNetwork: DiscoveredPrinter[] = [
     host: "10.0.0.5",
     port: 9100,
     name: "Counter",
+    seenNow: false,
     alreadyRegistered: true,
     printerId: "p1",
     lastSeenAt: "2023-11-14T22:13:20.000Z",
@@ -2564,6 +2574,7 @@ describe("printers-screen", () => {
       transport: "network_tcp",
       host: "192.168.20.247",
       port: 9200,
+      seenNow: false,
       alreadyRegistered: false,
       printerId: null,
       lastSeenAt: new Date(requestedAt).toISOString(),
@@ -2618,6 +2629,7 @@ describe("printers-screen", () => {
       port: 9100,
       name: "HP LaserJet",
       pagePrinter: true,
+      seenNow: false,
       alreadyRegistered: false,
       printerId: null,
       lastSeenAt: new Date(requestedAt).toISOString(),
@@ -2929,6 +2941,7 @@ describe("printers-screen", () => {
         host: target.host,
         port: target.port,
         lastSeenAt: new Date(target.requestedAt).toISOString(),
+        seenNow: false,
         alreadyRegistered: true,
         printerId: row.id,
       };
@@ -2979,6 +2992,7 @@ describe("printers-screen", () => {
       port: target.port,
       pagePrinter: true,
       lastSeenAt: new Date(target.requestedAt).toISOString(),
+      seenNow: false,
       alreadyRegistered: true,
       printerId: row.id,
     };
@@ -3268,6 +3282,7 @@ describe("printers-screen", () => {
       model: "LaserJet Pro M404",
       name: "HP LaserJet",
       pagePrinter: true,
+      seenNow: false,
       alreadyRegistered: false,
       printerId: null,
       lastSeenAt: "2023-11-14T22:13:20.000Z",
@@ -3867,6 +3882,8 @@ describe("printers-screen", () => {
       holder: null,
       pendingJobs: 0,
       lastPrintAt: null,
+      lastDeliveryFailure: null,
+      lastDeliveryFailureAt: null,
       lastPrintAgentId: null,
       active: true,
     };
@@ -3909,6 +3926,8 @@ describe("printers-screen", () => {
       holder: null,
       pendingJobs: 0,
       lastPrintAt: null,
+      lastDeliveryFailure: null,
+      lastDeliveryFailureAt: null,
       lastPrintAgentId: null,
       active: true,
     };
@@ -4659,6 +4678,7 @@ it.each(["usb", "bluetooth", "network_tcp"] as const)(
       port: stored.port,
       localKey: stored.localKey ?? undefined,
       retainedName: stored.name,
+      seenNow: false,
       alreadyRegistered: false,
       printerId: null,
       ...(transport === "bluetooth" ? { printerLike: true as const, paired: true as const } : {}),
@@ -8539,6 +8559,7 @@ describe("printers-screen Bluetooth pairing", () => {
     localKey: ADDRESS,
     name: "Bar printer",
     printerLike: true,
+    seenNow: true,
     alreadyRegistered: false,
     printerId: null,
     lastSeenAt: "2023-11-14T22:13:20.000Z",
@@ -9457,6 +9478,7 @@ describe("printers-screen Bluetooth pairing", () => {
     const device: DiscoveredPrinter = {
       ...headphones,
       paired: true,
+      seenNow: false,
       alreadyRegistered: true,
       printerId: "p4",
     };
@@ -9481,6 +9503,7 @@ describe("printers-screen Bluetooth pairing", () => {
     const stored = btPrinter("p4", OTHER, false);
     const device: DiscoveredPrinter = {
       ...headphones,
+      seenNow: false,
       alreadyRegistered: true,
       printerId: "p4",
     };
@@ -9508,6 +9531,7 @@ describe("printers-screen Bluetooth pairing", () => {
       ...barPrinter,
       localKey,
       paired,
+      seenNow: false,
       alreadyRegistered: true,
       printerId,
     });
@@ -9559,12 +9583,14 @@ describe("printers-screen Bluetooth pairing", () => {
     const reported: DiscoveredPrinter = {
       ...barPrinter,
       paired: true,
+      seenNow: false,
       alreadyRegistered: true,
       printerId: "p8",
     };
     describe("once it loses its pairing", () => {
       const unpaired: DiscoveredPrinter = {
         ...barPrinter,
+        seenNow: false,
         alreadyRegistered: true,
         printerId: "p8",
       };
@@ -9718,6 +9744,7 @@ describe("printers-screen Bluetooth pairing", () => {
             ...barPrinter,
             agentId: "a2",
             agentName: "Bar agent",
+            seenNow: false,
             alreadyRegistered: true,
             printerId: "p8",
           },
@@ -10048,6 +10075,7 @@ describe("printers-screen Bluetooth pairing", () => {
       passive.mockResolvedValue([
         {
           ...succeeded(true),
+          seenNow: false,
           alreadyRegistered: true,
           printerId: "p9",
           bluetoothCommand: { ...finishedCommand("pair", "succeeded"), id: ADDRESS },
@@ -11629,6 +11657,7 @@ describe("Deleting a printer", () => {
         agentName: "Kitchen box",
         localKey: address,
         transport: "bluetooth" as const,
+        seenNow: true,
         alreadyRegistered: true,
         printerId: "p1",
         paired: true as const,
@@ -12258,6 +12287,7 @@ describe("Deleting a printer", () => {
     const stale = deferred<DiscoveredPrinter[]>();
     const fresh: DiscoveredPrinter = {
       ...discovered[1]!,
+      seenNow: false,
       alreadyRegistered: false,
       printerId: null,
     };
@@ -12320,6 +12350,7 @@ describe("Deleting a printer", () => {
   it("a deleted printer found again is offered Add, which makes a new printer", async () => {
     const found: DiscoveredPrinter = {
       ...discovered[1]!,
+      seenNow: false,
       alreadyRegistered: false,
       printerId: null,
     };
@@ -12359,6 +12390,7 @@ describe("office printers in discovery", () => {
     name: "HP LaserJet",
     pagePrinter: true,
     office: printable,
+    seenNow: false,
     alreadyRegistered: false,
     printerId: null,
     lastSeenAt: "2023-11-14T22:13:20.000Z",
@@ -12543,6 +12575,7 @@ describe("office printers in discovery", () => {
           ...sharedOffice("/printers/reception", "Reception A4"),
           serverName: undefined,
           printerId: "p1",
+          seenNow: false,
           alreadyRegistered: true,
         },
       ],
@@ -12630,6 +12663,7 @@ describe("office printers in discovery", () => {
       office({
         host: "10.0.0.61",
         retainedName: "Old kitchen",
+        seenNow: false,
         alreadyRegistered: false,
         printerId: null,
       }),
@@ -13346,6 +13380,7 @@ describe("office printers in discovery", () => {
       name: "HP LaserJet",
       pagePrinter: true,
       office: printable,
+      seenNow: false,
       alreadyRegistered: false,
       printerId: null,
       lastSeenAt: new Date(requestedAt).toISOString(),
@@ -14730,6 +14765,7 @@ describe("the Add a printer dialog's discovered rows", () => {
       resolutionDpi: 600,
       supportedFormats: ["application/pdf"],
     },
+    seenNow: false,
     alreadyRegistered: false,
     printerId: null,
     lastSeenAt: "2023-11-14T22:13:20.000Z",
@@ -14742,6 +14778,7 @@ describe("the Add a printer dialog's discovered rows", () => {
     name: "BlueTooth Printer",
     printerLike: true,
     paired: true,
+    seenNow: false,
     alreadyRegistered: false,
     printerId: null,
     lastSeenAt: "2023-11-14T22:13:20.000Z",
@@ -14811,6 +14848,7 @@ describe("the name dialogs open with the found name filled in and selected", () 
     transport: "network_tcp",
     host: "192.168.10.30",
     port: 9100,
+    seenNow: false,
     alreadyRegistered: false,
     printerId: null,
     lastSeenAt: "2023-11-14T22:13:20.000Z",

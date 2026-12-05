@@ -208,6 +208,8 @@ export function mountPrintPrintersRoutes(
             pendingJobs: summary?.pendingJobs ?? 0,
             lastPrintAgentId: summary?.lastPrintAgentId ?? null,
             lastPrintAt: summary?.lastPrintAt ?? null,
+            lastDeliveryFailure: summary?.lastDeliveryFailure ?? null,
+            lastDeliveryFailureAt: summary?.lastDeliveryFailureAt ?? null,
           };
         });
       });

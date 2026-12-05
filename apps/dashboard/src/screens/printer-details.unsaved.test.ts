@@ -34,6 +34,8 @@ const printer: Printer = {
   holder: null,
   pendingJobs: 0,
   lastPrintAt: null,
+  lastDeliveryFailure: null,
+  lastDeliveryFailureAt: null,
   lastPrintAgentId: null,
   active: true,
 };

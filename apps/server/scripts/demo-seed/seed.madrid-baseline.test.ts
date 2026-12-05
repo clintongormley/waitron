@@ -3654,6 +3654,10 @@ for (const locale of ["en", "es"] as const) {
         pk: 0,
       });
       for (const row of Object.values(printJobsTable.rows)) row.printout_kind = null;
+      for (const name of ["last_delivery_failure", "last_delivery_failure_at"]) {
+        printJobsTable.columns.push({ name, type: "TEXT", notnull: 0, dflt_value: null, pk: 0 });
+        for (const row of Object.values(printJobsTable.rows)) row[name] = null;
+      }
       printJobsTable.foreignKeys = [
         {
           id: 0,

@@ -301,6 +301,46 @@ describe("Print API — the agent lifecycle end to end", () => {
     );
   });
 
+  it("expires a visible report before the open discovery list drops it", async () => {
+    const app = mountApp();
+    const { token } = await joinAndAccept(app, "Inventory expiry");
+    const localKey = randomUUID();
+    const reported = performance.now();
+    const time = vi.spyOn(performance, "now").mockReturnValue(reported);
+    try {
+      expect(
+        (
+          await send(app, "POST", "/management-api/printer-discovery/start", {
+            cookie: managerCookie,
+            body: {},
+          })
+        ).status,
+      ).toBe(200);
+      expect(
+        (
+          await send(app, "POST", "/print-api/agent/jobs", {
+            bearer: token,
+            body: { visible: [{ transport: "usb", localKey }], scanned: [] },
+          })
+        ).status,
+      ).toBe(200);
+      const read = async () => {
+        const response = await send(app, "GET", "/management-api/discovered-printers", {
+          cookie: managerCookie,
+        });
+        expect(response.status).toBe(200);
+        return ((await response.json()) as { localKey?: string }[]).find(
+          (row) => row.localKey === localKey,
+        );
+      };
+      expect(await read()).toMatchObject({ seenNow: true });
+      time.mockReturnValue(reported + 15_001);
+      expect(await read()).toMatchObject({ seenNow: false });
+    } finally {
+      time.mockRestore();
+    }
+  });
+
   it("discovered-printers reads registered keys + agent names", async () => {
     const app = mountApp();
     const { agentId, token } = await joinAndAccept(app, "Inventory");
@@ -835,6 +875,81 @@ describe("Receipt-printer and drawer config routes (hardware.manage)", () => {
       cookie: managerCookie,
     });
     expect(manager.status).toBe(200);
+  });
+});
+
+it("reports the newer failed attempt on an older document until another document prints", async () => {
+  const app = mountApp();
+  const { agentId, token } = await joinAndAccept(app, "Attempt reporter");
+  const printerId = await createUsbPrinter(app, randomUUID(), "Attempt history");
+  const old = await enqueue(printerId, new Uint8Array([1]));
+  const newer = await enqueue(printerId, new Uint8Array([2]));
+  const earlierSuccess = "2026-11-18T12:00:00.000Z";
+  await suite.db
+    .update(printJobs)
+    .set({
+      status: "printing",
+      claimedBy: agentId,
+      attempts: 1,
+    })
+    .where(eq(printJobs.id, old));
+  await suite.db
+    .update(printJobs)
+    .set({
+      status: "done",
+      claimedBy: agentId,
+      deliveredAt: earlierSuccess,
+    })
+    .where(eq(printJobs.id, newer));
+  const result = await send(app, "POST", `/print-api/agent/jobs/${old}/result`, {
+    bearer: token,
+    body: { status: "failed", error: "print_job.stopped_answering" },
+  });
+  expect(result.status).toBe(204);
+
+  const readPrinter = async () => {
+    const response = await send(app, "GET", "/management-api/printers", { cookie: managerCookie });
+    expect(response.status).toBe(200);
+    const rows = (await response.json()) as { id: string; lastDeliveryFailureAt: string }[];
+    return rows.find((row) => row.id === printerId)!;
+  };
+  const failed = await readPrinter();
+  expect(failed).toMatchObject({
+    lastDeliveryFailure: "print_job.stopped_answering",
+    lastDeliveryFailureAt: expect.any(String),
+    lastPrintAt: earlierSuccess,
+  });
+  const later = new Date(Date.parse(failed.lastDeliveryFailureAt) + 1).toISOString();
+  await suite.db.insert(printJobs).values({
+    printerId,
+    payload: new Uint8Array([3]),
+    kind: "drawer",
+    status: "done",
+    deliveredAt: later,
+  });
+  expect(await readPrinter()).toMatchObject({
+    lastDeliveryFailure: "print_job.stopped_answering",
+    lastPrintAt: earlierSuccess,
+  });
+  await suite.db.update(printJobs).set({ deliveredAt: later }).where(eq(printJobs.id, newer));
+  expect(await readPrinter()).toMatchObject({
+    lastDeliveryFailure: null,
+    lastDeliveryFailureAt: null,
+    lastPrintAt: later,
+  });
+
+  await suite.db
+    .update(printJobs)
+    .set({ deliveredAt: earlierSuccess })
+    .where(eq(printJobs.id, newer));
+  await suite.db
+    .update(printJobs)
+    .set({ status: "done", deliveredAt: failed.lastDeliveryFailureAt })
+    .where(eq(printJobs.id, old));
+  expect(await readPrinter()).toMatchObject({
+    lastDeliveryFailure: null,
+    lastDeliveryFailureAt: null,
+    lastPrintAt: failed.lastDeliveryFailureAt,
   });
 });
 

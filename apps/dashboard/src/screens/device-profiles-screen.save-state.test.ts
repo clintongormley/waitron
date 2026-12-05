@@ -42,6 +42,8 @@ const printer = (id: string, name: string, extra: Partial<Printer> = {}): Printe
   holder: null,
   pendingJobs: 0,
   lastPrintAt: null,
+  lastDeliveryFailure: null,
+  lastDeliveryFailureAt: null,
   lastPrintAgentId: null,
   active: true,
   ...extra,

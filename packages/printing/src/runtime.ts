@@ -1,6 +1,7 @@
 import { sql, type SQL } from "drizzle-orm";
 import { claimRows, nowIso, type Transaction } from "@waitron/db";
 import {
+  isPrintSendFailureCode,
   printSendFailureCode,
   type PrintTransport,
   type PrinterTarget,
@@ -194,6 +195,10 @@ export async function reportPrintJob(
     outcome.status === "done"
       ? sql`status = 'done', delivered_at = ${now}, next_attempt_at = null`
       : sql`status = 'failed', last_error = ${outcome.error}, attempts = print_jobs.attempts + 1,
+        last_delivery_failure = case when print_jobs.kind = 'document' then
+          ${isPrintSendFailureCode(outcome.error) ? outcome.error : "print_job.delivery_failed"}
+        end,
+        last_delivery_failure_at = case when print_jobs.kind = 'document' then ${now} end,
         next_attempt_at = case when print_jobs.kind = 'document' then
           case print_jobs.attempts ${sql.join(retryTimes, sql` `)} end
         end`;

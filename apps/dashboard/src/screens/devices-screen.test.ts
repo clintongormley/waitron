@@ -242,6 +242,8 @@ const printers: Printer[] = [
     transport: "network_tcp",
     pendingJobs: 0,
     lastPrintAt: null,
+    lastDeliveryFailure: null,
+    lastDeliveryFailureAt: null,
     lastPrintAgentId: null,
     host: "10.0.0.9",
     port: 9100,

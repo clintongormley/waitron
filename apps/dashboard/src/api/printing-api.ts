@@ -31,10 +31,18 @@ export interface PrintAgentRow {
 export type BluetoothUnavailableReason =
   "dbus_unreachable" | "bluez_not_answering" | "no_controller" | "failed";
 
+export type PrintDeliveryFailure =
+  | "print_job.could_not_connect"
+  | "print_job.connection_refused"
+  | "print_job.stopped_answering"
+  | "print_job.delivery_failed";
+
 export interface Printer {
   lastPrintAgentId: string | null;
   pendingJobs: number;
   lastPrintAt: string | null;
+  lastDeliveryFailure: PrintDeliveryFailure | null;
+  lastDeliveryFailureAt: string | null;
   id: string;
   name: string;
   transport: PrintTransport;
@@ -169,6 +177,8 @@ export interface DiscoveredPrinter {
   alreadyRegistered: boolean;
   printerId: string | null;
   lastSeenAt: string;
+  /** Whether a fresh USB or Bluetooth agent pull reported this device as visible. */
+  seenNow: boolean;
 }
 /** An office printer, as `GET /management-api/page-printers` lists it. */
 export interface PagePrinterRow {
@@ -190,6 +200,7 @@ export interface PagePrinterJobSummary {
   id: string;
   pendingJobs: number;
   lastPrintAt: string | null;
+  printerHold: NonNullable<PageTestPage["hold"]> | null;
 }
 /** An office printer's test page, held by the server for a few minutes only. */
 export interface PageTestPage {
