@@ -1294,3 +1294,29 @@ describe('wt-language-chooser look="pill"', () => {
     expect(innerTriggerOf(el).getBoundingClientRect().height).toBeGreaterThanOrEqual(tapMin);
   });
 });
+
+describe("wt-language-chooser options", () => {
+  const offered = [
+    { code: "gl-ES", label: "Galego" },
+    { code: "eu-ES", label: "Euskara" },
+  ];
+
+  it("names the closed trigger from the options it is given", async () => {
+    const loadLocales = vi.fn(twoLocales);
+    const el = await mountChooser({ active: "gl-ES", options: offered, loadLocales });
+    expect(nameOf(el)).toBe("Galego");
+    el.active = "eu-ES";
+    await el.updateComplete;
+    expect(nameOf(el)).toBe("Euskara");
+    expect(loadLocales).not.toHaveBeenCalled();
+  });
+
+  it("lists the options it is given without loading any", async () => {
+    const loadLocales = vi.fn(twoLocales);
+    const el = await mountChooser({ active: "gl-ES", options: offered, loadLocales });
+    await open(el);
+    expect(optionOf(el, "eu-ES")!.textContent!.trim()).toBe("Euskara");
+    expect(optionOf(el, "es-ES")).toBeNull();
+    expect(loadLocales).not.toHaveBeenCalled();
+  });
+});

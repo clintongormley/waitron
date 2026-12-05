@@ -175,17 +175,77 @@ describe("guestBillView", () => {
     ]);
   });
 
-  it("keeps a dish with extras and a dish with its own discount alone", () => {
+  it("folds a dish across rounds, courses and kitchen notes, as the receipt does", () => {
+    const beer = { customerName: "Estrella beer", productId: "beer", unitPriceGross: "3.20" };
     const view = guestBillView(
       source({
-        lines: [line("b1", 1), line("b2", 2), extra("c2", 2), line("b3", 3), line("b4", 4)],
-        discounts: [discount("d-dish", { kind: "line", lineId: "b3" })],
+        lines: [
+          line("b1", 1),
+          line("e1", 2, { ...beer, quantity: "2.000" }),
+          line("b2", 3, {
+            groupId: "g2",
+            courseId: "starters",
+            sentAt: "2026-11-26T21:15:00.000Z",
+            firedAt: null,
+            state: null,
+          }),
+          line("b3", 4, { note: "No onions" }),
+          line("e2", 5, beer),
+        ],
       }),
     );
     expect(summary(view)).toEqual([
+      ["3", "Beef burger", "43.50", []],
+      ["3", "Estrella beer", "9.60", []],
+    ]);
+  });
+
+  it("folds dishes with the same extras, keeping other extras, answers, prices and a discounted dish apart", () => {
+    const answer = {
+      listName: { "en-GB": "Cooking" },
+      listCustomerName: null,
+      listKitchenName: null,
+      labelName: { "en-GB": "Rare" },
+      labelCustomerName: null,
+      labelKitchenName: null,
+    };
+    const view = guestBillView(
+      source({
+        lines: [
+          line("b1", 1),
+          extra("c1", 1),
+          line("b2", 2),
+          extra("c2", 2),
+          line("b3", 3),
+          line("b4", 4),
+          line("b5", 5, { unitPriceGross: "15.00" }),
+          line("b6", 6, { optionSnapshots: [answer] }),
+          line("b7", 7),
+        ],
+        discounts: [discount("d-dish", { kind: "line", lineId: "b4" })],
+      }),
+    );
+    expect(summary(view)).toEqual([
+      ["2", "Beef burger", "31.00", []],
       ["2", "Beef burger", "29.00", []],
-      ["1", "Beef burger", "15.50", []],
       ["1", "Beef burger", "14.50", ["d-dish"]],
+      ["1", "Beef burger", "15.00", []],
+      ["1", "Beef burger", "14.50", []],
+    ]);
+  });
+
+  it("keeps measured lines apart", () => {
+    const ham = {
+      customerName: "Ham",
+      productId: "ham",
+      unitPrecision: 3,
+      quantity: "0.100",
+      unitPriceGross: "80.00",
+    };
+    const view = guestBillView(source({ lines: [line("h1", 1, ham), line("h2", 2, ham)] }));
+    expect(summary(view)).toEqual([
+      ["0.1", "Ham", "8.00", []],
+      ["0.1", "Ham", "8.00", []],
     ]);
   });
 
@@ -215,33 +275,37 @@ describe("guestBillView", () => {
     expect(view.billDiscounts).toEqual([]);
   });
 
-  it("puts a set menu's discount under the set menu and a whole-bill one above Total", () => {
+  it("shows a set menu as the receipt does: its price, a dish costing more with a plus, a covered dish not at all", () => {
     const menu = line("m1", 1, {
       customerName: "Daily menu",
-      name: "Menú",
+      name: "Menu of the day",
       productId: null,
       unitPriceGross: "14.00",
       portion: false,
     });
+    const placed = (lineId: string) => ({
+      lineId,
+      setMenuLineId: "m1",
+      place: 0,
+      productId: "burger",
+      variantId: null,
+      priceCents: 0,
+      countsAsCourseId: "mains",
+      movable: true,
+    });
     const view = guestBillView(
       source({
-        lines: [menu, line("b1", 2), line("b2", 3)],
+        lines: [
+          menu,
+          line("s1", 2, { customerName: "Soup", productId: "soup", unitPriceGross: "0.00" }),
+          line("b1", 3, { unitPriceGross: "2.00" }),
+          line("b2", 4),
+        ],
         setMenus: {
           copies: [],
           recorded: {},
           setMenus: [{ lineId: "m1", copyId: "copy-1", lineNo: 1 }],
-          dishes: [
-            {
-              lineId: "b1",
-              setMenuLineId: "m1",
-              place: 0,
-              productId: "burger",
-              variantId: null,
-              priceCents: 0,
-              countsAsCourseId: "mains",
-              movable: true,
-            },
-          ],
+          dishes: [placed("s1"), placed("b1")],
           exact: true,
         },
         discounts: [
@@ -253,9 +317,10 @@ describe("guestBillView", () => {
     );
     expect(summary(view)).toEqual([
       ["1", "Daily menu", "14.00", ["d-menu"]],
-      ["1", "Beef burger", "14.50", []],
+      ["1", "Beef burger", "2.00", []],
       ["1", "Beef burger", "14.50", []],
     ]);
+    expect(view.rows.map(({ surcharge }) => surcharge)).toEqual([false, true, false]);
     expect(view.billDiscounts.map(({ id }) => id)).toEqual(["d-bill", "d-gone"]);
     expect(view.billDiscounts[0]!.adjustment).toEqual({ kind: "discount" });
   });

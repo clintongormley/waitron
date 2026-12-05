@@ -112,6 +112,10 @@ export class WtLanguageChooser extends LitElement {
     ...SUPPORTED_LOCALES,
   ];
 
+  /** The languages offered, named by the caller; given, they name the closed trigger and replace
+   * `loadLocales`. */
+  @property({ attribute: false }) options: readonly WtLocaleOption[] | undefined = undefined;
+
   @state() private open = false;
 
   @state() private locales?: WtLocaleOption[];
@@ -187,7 +191,7 @@ export class WtLanguageChooser extends LitElement {
 
   async #load(): Promise<void> {
     try {
-      this.locales = await this.loadLocales();
+      this.locales = this.options === undefined ? await this.loadLocales() : [...this.options];
     } catch {
       // Leaving `locales` unset makes the next open fetch again.
     }
@@ -247,6 +251,7 @@ export class WtLanguageChooser extends LitElement {
 
   #label(code: string): string {
     return (
+      this.options?.find((l) => l.code === code)?.label ??
       this.locales?.find((l) => l.code === code)?.label ??
       SUPPORTED_LOCALES.find((l) => l.code === code)?.label ??
       stagedLocaleLabels.get(code)?.name ??
