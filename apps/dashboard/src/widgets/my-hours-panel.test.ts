@@ -689,6 +689,8 @@ it("opens Check your times from My hours and returns focus on dismissal", async 
   await ready(el);
   const panel = page.elementLocator(el);
   const open = panel.getByRole("button", { name: "Check your times" });
+  const summary = panel.getByRole("status").filter({ hasText: "1 question about your times" });
+  await expect.element(summary, { timeout: 2000 }).toBeVisible();
   await expect.element(open, { timeout: 2000 }).toBeVisible();
   await open.click();
   const dialog = panel.getByRole("dialog", { name: "Check your times" });
@@ -700,9 +702,40 @@ it("opens Check your times from My hours and returns focus on dismissal", async 
   await expect.element(questions.getByText("The deli", { exact: false })).not.toBeInTheDocument();
   await userEvent.keyboard("{Escape}");
   await expect.element(dialog, { timeout: 2000 }).not.toBeInTheDocument();
-  const control = el.shadowRoot!.querySelector(".questions-strip wt-button")!;
-  await expect.poll(() => control.shadowRoot!.activeElement).toBe(open.element());
+  const button = open.element();
+  await expect.poll(() => (button.getRootNode() as ShadowRoot).activeElement).toBe(button);
   expect(sent).toEqual([]);
+});
+it("keeps recovery in the question dialog after a lost reply and returns to My hours once found", async () => {
+  let recorded = false;
+  let receiptReads = 0;
+  const { el, sent, liveData } = await mount({
+    live: true,
+    fetch: async (url, method) => {
+      if (method === "POST") {
+        recorded = true;
+        throw { code: "connection.lost" };
+      }
+      if (url.includes("/commands/")) {
+        if (++receiptReads === 1) throw { code: "connection.lost" };
+        return { commandId: url.split("/").at(-1), entryIds: ["saved"], replayed: true };
+      }
+      if (url.endsWith("/inbox")) return recorded ? { ...inbox(), prompts: [] } : inbox();
+      return hoursView({ selection: { kind: "week" } });
+    },
+  });
+  await ready(el);
+  await answerQuestion(el, "confirm");
+  const questions = el.shadowRoot!.querySelector("workforce-attendance-questions")!;
+  const retry = page.elementLocator(questions).getByRole("button", { name: "Retry read" });
+  await expect.element(retry, { timeout: 2000 }).toBeEnabled();
+  liveData!.invalidate([{ type: "attendance_questions" }]);
+  await expect.poll(() => questions.inbox?.prompts.length).toBe(0);
+  await expect.element(retry, { timeout: 2000 }).toBeVisible();
+  await retry.click();
+  await expect.poll(() => el.shadowRoot!.activeElement?.tagName).toBe("H1");
+  expect(sent).toHaveLength(1);
+  expect(receiptReads).toBe(2);
 });
 it("month selections retire a held older summary", async () => {
   const held = deferred<unknown>();

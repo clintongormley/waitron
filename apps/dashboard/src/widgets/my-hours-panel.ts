@@ -14,6 +14,7 @@ import type {
 } from "@waitron/dashboard-modules";
 import { baseStyles, ChangeObserver, pageTitleStyles } from "@waitron/ui";
 import { hoursText } from "@waitron/dashboard-modules/hours-ui";
+import "@waitron/ui/src/components/wt-banner.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import { StaffApi, type MyShift } from "../api/staff-api.js";
 import { dashboardQuery } from "../api/live-queries.js";
@@ -48,15 +49,11 @@ export class MyHoursPanel extends LitElement {
       .content {
         max-inline-size: 760px;
       }
-      .heading,
-      .questions-strip {
+      .heading {
         display: flex;
         flex-wrap: wrap;
         gap: var(--wt-space-2);
         align-items: center;
-      }
-      .heading,
-      .questions-strip {
         justify-content: space-between;
       }
       p,
@@ -65,11 +62,14 @@ export class MyHoursPanel extends LitElement {
         overflow-wrap: anywhere;
       }
       .questions-strip {
-        padding: var(--wt-space-3) var(--wt-space-4);
         border: 1px solid var(--wt-color-border);
         border-inline-start: var(--wt-space-1) solid var(--wt-color-warning);
         border-radius: var(--wt-radius-md);
         background: var(--wt-color-surface);
+        overflow-wrap: anywhere;
+      }
+      .questions-strip::part(bar) {
+        padding: var(--wt-space-3) var(--wt-space-4);
       }
       .error {
         color: var(--wt-color-danger);
@@ -559,7 +559,7 @@ export class MyHoursPanel extends LitElement {
   #retryCommand() {
     if (this.retry && this.#pending) void this.#send(this.#pending, true);
   }
-  #questionStrip(prompts: AttendanceInbox["prompts"], disabled: boolean) {
+  #questionStrip(prompts: AttendanceInbox["prompts"]) {
     const locale = currentLocale();
     const first = prompts[0];
     const automatic = prompts.length === 1 && first?.kind === "automatic-out" && first.businessDay;
@@ -568,22 +568,22 @@ export class MyHoursPanel extends LitElement {
           new Date(automatic),
         )
       : "";
-    return html`<div class="questions-strip">
-      <p>
+    return html`<wt-banner
+      class="questions-strip"
+      .actionLabel=${hoursText(locale, "attendance.questions")}
+      action-variant="secondary"
+      @wt-banner-action=${(event: Event) => {
+        event.stopPropagation();
+        if (!this.busy && !this.editorOpen) this.questionsOpen = true;
+      }}
+    >
+      <span slot="message">
         <strong
           >${hoursText(locale, prompts.length === 1 ? "attendance.question_count_one" : "attendance.question_count_many", { count: String(prompts.length) })}</strong
         >
         ${date ? html` · ${hoursText(locale, "attendance.question_automatic_out", { date })}` : nothing}
-      </p>
-      <wt-button
-        variant="secondary"
-        .disabled=${disabled}
-        @click=${() => {
-          this.questionsOpen = true;
-        }}
-        >${hoursText(locale, "attendance.questions")}</wt-button
-      >
-    </div>`;
+      </span>
+    </wt-banner>`;
   }
   #questionDialog() {
     const locale = currentLocale();
@@ -705,7 +705,7 @@ export class MyHoursPanel extends LitElement {
             : nothing
         }
       </div>
-      ${this.inbox?.prompts.length ? this.#questionStrip(this.inbox.prompts, disabled) : nothing}
+      ${this.inbox?.prompts.length ? this.#questionStrip(this.inbox.prompts) : nothing}
       ${this.reading ? html`<p role="status">${t("attendance.loading")}</p>` : nothing}
       ${
         this.readError

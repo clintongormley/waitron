@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { page } from "vitest/browser";
+import { hoursText } from "@waitron/dashboard-modules/hours-ui";
 import type { DashboardRequest } from "@waitron/dashboard-kit";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
+import { attendancePrompt } from "../../test/attendance-fixtures.js";
 import { hoursView, hoursWithPending } from "../../test/hours-fixtures.js";
 import type { MyHoursPanel } from "./my-hours-panel.js";
 import "./my-hours-panel.js";
@@ -12,7 +15,7 @@ afterEach(() => {
 });
 describe.each(["light", "dark"] as const)("own Hours panel in%s", (theme) => {
   it.each(["en-GB", "es-ES"])(
-    "empty/loading/refused/open/break/automatic/pending/frozen/disputed in%s",
+    "empty/loading/refused/open/break/automatic/pending/question/frozen/disputed in%s",
     async (language) => {
       setLocale(language);
       for (const state of [
@@ -23,6 +26,7 @@ describe.each(["light", "dark"] as const)("own Hours panel in%s", (theme) => {
         "break",
         "automatic",
         "pending",
+        "question",
         "frozen",
         "disputed",
       ]) {
@@ -80,7 +84,10 @@ describe.each(["light", "dark"] as const)("own Hours panel in%s", (theme) => {
                   personId: "p1",
                   revision: "r",
                   timeZone: "Europe/Madrid",
-                  prompts: view.pending.prompts,
+                  prompts:
+                    state === "question"
+                      ? [attendancePrompt({ personId: "p1" })]
+                      : view.pending.prompts,
                   items: view.pending.items,
                 }
               : view
@@ -100,6 +107,12 @@ describe.each(["light", "dark"] as const)("own Hours panel in%s", (theme) => {
             await vi.waitFor(() =>
               expect(el.shadowRoot!.querySelector("workforce-hours-view")?.view).not.toBeNull(),
             );
+          if (state === "question") {
+            const title = hoursText(language, "attendance.questions");
+            const panel = page.elementLocator(el);
+            await panel.getByRole("button", { name: title }).click();
+            await expect.element(panel.getByRole("dialog", { name: title })).toBeVisible();
+          }
           await expectNoA11yViolations(host);
         } finally {
           host.remove();
