@@ -1,4 +1,5 @@
 import { invoiceScreen, refusalFullInvoice } from "../test/invoice-screen.js";
+import { deferred } from "../test/clock-app.js";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { deviceZonesFixture } from "../test/device-zones.js";
@@ -1645,8 +1646,8 @@ it.each(["cash", "late card", "find a bill", "schedule", "floor", "no kitchen ti
     const waiting = vi.mocked(api.listCounterWaiting).getMockImplementation()!;
     const collectedAt = "2026-11-10T10:06:00Z";
     const paidBalance = balanceOf({ ...paidBill, status: "settled", received: "30.00" });
-    const stalled = Promise.withResolvers<BillBalance>();
-    const stalledClose = Promise.withResolvers<BillBalance>();
+    const stalled = deferred<BillBalance>();
+    const stalledClose = deferred<BillBalance>();
     let remoteCollected = false;
     let paidReads = 0;
     let closingSignal: AbortSignal | undefined;
