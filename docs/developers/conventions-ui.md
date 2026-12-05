@@ -2261,7 +2261,8 @@ sign-in (`#enterSignedIn`, `apps/till/src/till-app.ts`).
 
 **Each zone's menu.** `TillMenuOffers` (`apps/till/src/state/till-menu-offers.ts`) keeps the menu of
 every zone the till has read. A table in a zone already held shows that menu at once and sends one
-`/api/menu-state` check for the zone (`#openTable`, `apps/till/src/till-app.ts`). The answer goes to
+`/api/menu-state` check for the zone (`TillTableOpening.openTable`,
+`apps/till/src/state/till-table-opening.ts`). The answer goes to
 `TillMenuOffers.onMenuState`, which reads the whole menu again only when the
 published versions, the service state or `liveFields` moved; `unavailable` (sold-out dishes and
 options) is applied in place. `liveFields` digests the current course and reporting category
