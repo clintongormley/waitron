@@ -161,18 +161,44 @@ function recordOf(saleId: string): { total: string; breakdown: string[][] } {
   };
 }
 
-/** Each rate's base and tax added up over the sales' filed records. */
+/** Each rate's base and tax added up over the sales' filed records, a restatement's ("S") in place
+ * of those of the version it restates, which must be listed before it. */
 function sumOfRecords(saleIds: readonly string[]): string[][] {
-  const sums = new Map<string, { base: string; tax: string }>();
-  for (const saleId of saleIds)
-    for (const [rate, base, tax] of recordOf(saleId).breakdown) {
-      const seen = sums.get(rate!) ?? { base: "0.00", tax: "0.00" };
-      sums.set(rate!, {
-        base: String(addDecimal(decimal(seen.base), decimal(base!))),
-        tax: String(addDecimal(decimal(seen.tax), decimal(tax!))),
-      });
+  const counted = new Map<string, string[][]>();
+  for (const saleId of saleIds) {
+    const [filed] = venue().db.all<{ by: string | null; restates: string | null }>(
+      sql`select r.tipo_rectificativa as by, s.restates_sale_id as restates
+          from sales s join verifactu_records r on r.sale_id = s.id where s.id = ${saleId}`,
+    );
+    if (filed!.by === "S") {
+      expect(
+        counted.has(filed!.restates!),
+        `${saleId} restates a version not listed before it`,
+      ).toBe(true);
+      counted.delete(filed!.restates!);
+    } else {
+      expect(filed!.restates).toBeNull();
     }
+    counted.set(saleId, recordOf(saleId).breakdown);
+  }
+  const sums = new Map<string, { base: string; tax: string }>();
+  for (const [rate, base, tax] of [...counted.values()].flat()) {
+    const seen = sums.get(rate!) ?? { base: "0.00", tax: "0.00" };
+    sums.set(rate!, {
+      base: String(addDecimal(decimal(seen.base), decimal(base!))),
+      tax: String(addDecimal(decimal(seen.tax), decimal(tax!))),
+    });
+  }
   return [...sums].map(([rate, { base, tax }]) => [rate, base, tax]).sort();
+}
+
+/** A corrective's stored change, in cents, and the version its record restates ("S"), if any. */
+function changeOf(saleId: string): { change: number; restates: string | null; by: string | null } {
+  const [row] = venue().db.all<{ change: number; restates: string | null; by: string | null }>(
+    sql`select s.total as change, s.restates_sale_id as restates, r.tipo_rectificativa as by
+        from sales s join verifactu_records r on r.sale_id = s.id where s.id = ${saleId}`,
+  );
+  return row!;
 }
 
 function tendersOf(saleId: string) {
@@ -712,9 +738,10 @@ describe("Giving back an advance on a bill printed, or reopened, after it was ta
 
     const corrective = await givenBack(advanceId, "10.00");
 
+    expect(changeOf(corrective)).toEqual({ change: -1000, restates: advanceId, by: "S" });
     expect(recordOf(corrective)).toEqual({
-      total: "-10.00",
-      breakdown: [["10.00", "-9.09", "-0.91"]],
+      total: "20.00",
+      breakdown: [["10.00", "18.18", "1.82"]],
     });
     expect(await balanceOf(x)).toMatchObject({ received: "20.00", outstanding: "100.00" });
     const xReceipt = await print(x);
@@ -732,9 +759,10 @@ describe("Giving back an advance on a bill printed, or reopened, after it was ta
 
     const corrective = await givenBack(advanceId, "10.00");
 
+    expect(changeOf(corrective)).toEqual({ change: -1000, restates: advanceId, by: "S" });
     expect(recordOf(corrective)).toEqual({
-      total: "-10.00",
-      breakdown: [["10.00", "-9.09", "-0.91"]],
+      total: "20.00",
+      breakdown: [["10.00", "18.18", "1.82"]],
     });
     expect(await refundsOf(advanceId)).toEqual([{ state: "completed", appliedAmount: 1000 }]);
     expect(await balanceOf(y.billId)).toMatchObject({ received: "20.00", outstanding: "100.00" });
@@ -804,9 +832,10 @@ describe("Giving back an advance on a bill printed, or reopened, after it was ta
 
     const corrective = await givenBack(advanceId, "20.00");
 
+    expect(changeOf(corrective)).toEqual({ change: -2000, restates: advanceId, by: "S" });
     expect(recordOf(corrective)).toEqual({
-      total: "-20.00",
-      breakdown: [["10.00", "-18.18", "-1.82"]],
+      total: "30.00",
+      breakdown: [["10.00", "27.27", "2.73"]],
     });
     expect(await balanceOf(y.billId)).toMatchObject({ received: "30.00", outstanding: "70.00" });
     const seventy = {
