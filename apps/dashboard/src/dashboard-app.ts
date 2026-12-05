@@ -20,6 +20,7 @@ import {
   iconButtonStyles,
   popupSurfaceStyles,
   ThemeChoiceController,
+  TickingClock,
   applyThemePick,
   THEME_SELECTED_EVENT,
   themeChoicesStyles,
@@ -1137,7 +1138,13 @@ export class DashboardApp extends LitElement {
   @state() private taxOfficeFile: MonthDownloadDto | null = null;
   /** A file saved or found gone, whose Invoices line no longer applies. */
   @state() private taxOfficeSettled: string | null = null;
-  #taxOfficePoll?: ReturnType<typeof setInterval>;
+  readonly #taxOfficePoll = new TickingClock(this, 10_000, undefined, {
+    startOnConnect: false,
+    onTick: () => {
+      if (!this.api.liveData.connected)
+        this.api.liveData.invalidate([{ type: "tax_office_download" }]);
+    },
+  });
   readonly #taxOfficeQueries = new DashboardQueries(
     this,
     () => this.api,
@@ -1385,8 +1392,6 @@ export class DashboardApp extends LitElement {
     this.#coreSettingDestinations = [];
     this.sessionEpoch.advance();
     this.#permissionContinuation.disconnect();
-    clearInterval(this.#taxOfficePoll);
-    this.#taxOfficePoll = undefined;
     this.liveUpdates?.stop();
     this.#breakpoint?.removeEventListener("change", this.#onBreakpointChange);
     this.#breakpoint = undefined;
@@ -1625,14 +1630,8 @@ export class DashboardApp extends LitElement {
   #setTaxOfficeFile(view: MonthDownloadDto | null): void {
     this.taxOfficeFile = view;
     // A session without the live stream would otherwise learn of the end only at the minute's read.
-    if (view?.status !== "building") {
-      clearInterval(this.#taxOfficePoll);
-      this.#taxOfficePoll = undefined;
-    } else
-      this.#taxOfficePoll ??= setInterval(() => {
-        if (!this.api.liveData.connected)
-          this.api.liveData.invalidate([{ type: "tax_office_download" }]);
-      }, 10_000);
+    if (view?.status === "building") this.#taxOfficePoll.start();
+    else this.#taxOfficePoll.stop();
   }
 
   #settleTaxOfficeFile(id: string): void {
