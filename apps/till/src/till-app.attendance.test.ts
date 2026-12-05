@@ -421,7 +421,7 @@ describe("till attendance sign-in flow", () => {
     await questionButton(f.el, "[data-confirm]");
     await vi.waitFor(() =>
       expect(questions(f.el)?.shadowRoot!.textContent).toContain(
-        "The box did not answer. Your response may have been recorded.",
+        "Could not confirm whether your response was recorded.",
       ),
     );
     expect(
@@ -772,7 +772,7 @@ it("Cancel can return to work during uncertainty, and My hours can recover it wi
   await questionButton(f.el, "[data-confirm]");
   await vi.waitFor(() =>
     expect(questions(f.el)?.shadowRoot!.textContent).toContain(
-      "The box did not answer. Your response may have been recorded.",
+      "Could not confirm whether your response was recorded.",
     ),
   );
   await questionButton(f.el, "[data-cancel]");

@@ -359,7 +359,7 @@ export const en = {
   "hours.time_added_by_waitron": "({time} added by Waitron)",
   "hours.edit": "Edit",
   "hours.shift_refused": "The hours could not be saved with these shifts or breaks.",
-  "hours.shift_reopen": "Could not save this change to the hours.",
+  "hours.shift_reopen": "The box refused this change to the hours.",
   "hours.no_approvals": "No hours are waiting for your approval.",
   "hours.approvals_reading": "Reading the hours to approve…",
   "hours.approvals_read_failed": "Could not read the hours to approve.",
@@ -411,7 +411,7 @@ export const en = {
 
   "attendance.automatic_out_question":
     "Waitron clocked you out at {time}, the time of your last recorded activity.",
-  "attendance.uncertain": "The box did not answer. Your response may have been recorded.",
+  "attendance.uncertain": "Could not confirm whether your response was recorded.",
   "attendance.stale": "Your hours changed.",
   "clock.working": "Working",
   "clock.working_since": "Working since\u00a0{time}",
@@ -433,7 +433,7 @@ export const en = {
   "clock.reading": "Reading your clock…",
   "clock.read_error": "Your clock could not be read.",
   "clock.write_error": "Your time could not be recorded.",
-  "clock.uncertain": "The box did not answer. Your time may have been recorded.",
+  "clock.uncertain": "Could not confirm whether your time was recorded.",
   "clock.retry": "Retry read",
   "clock.recorded_out": "Clocked out",
   "clock.logout_failed": "Your finish was recorded. This device is locked.",
@@ -2221,13 +2221,14 @@ export const en = {
   "drawer_close.back_to_floor": "Back to the floor",
   "drawer_close.slip_queued": "Slip queued for the drawer printer.",
   "drawer_close.slip_queued_named": 'Slip sent to "{name}" printer.',
-  "drawer_close.slip_unavailable": "The drawer slip is unavailable here.",
-  "drawer_close.slip_already_closed": "This drawer was already closed.",
+  "drawer_close.slip_unavailable": "You can reprint the slip in Sales.",
+  "drawer_close.slip_already_closed":
+    "This drawer was already closed. You can reprint the slip in Sales.",
   "drawer_close.amount": "Enter a cash amount with up to two decimal places.",
   "drawer_close.too_much": "Enter an amount no greater than the cash available.",
   "drawer_close.check_amount": "The cash amount was not accepted.",
-  "drawer_close.changed": "Cash moved after this count.",
-  "drawer_close.reopen": "The drawer or its count changed.",
+  "drawer_close.changed": "The drawer count could not be used.",
+  "drawer_close.reopen": "Could not continue with this drawer or count.",
   "drawer_close.failed": "Could not save the drawer close.",
   "drawer_close.read_failed": "Could not read the drawer.",
   "drawer.error": "Could not open the cash drawer.",
@@ -2934,7 +2935,7 @@ export const en = {
   "box_time.refused.set_failed_unverified":
     "The box asked for its clock to be set but could not confirm it took.",
   "box_time.refused.stopped":
-    "The box cannot keep its own time while payments are stopped because of its clock.",
+    "The box's current time cannot be confirmed because its clock is stopping payments.",
   "box_time.refused.pending_step": "The box has not finished saving its last clock change.",
   "box_time.refused.other": "The box's time could not be checked.",
   "staff_notice.retried": "Retried automatically",
@@ -2967,9 +2968,10 @@ export const en = {
   "custom_item.approvers_failed": "Could not read who can approve this.",
   "custom_item.approval_at_pay":
     "This order has an item that is not on the menu. Someone who can add such items must enter their PIN.",
-  "custom_item.approval_refused": "The approval for the item that is not on the menu was refused.",
+  "custom_item.approval_refused":
+    "The approval for the item that is not on the menu was refused. Someone who can add such items must enter their PIN.",
   "custom_item.approval_off_screen":
-    "The approval for the item that is not on the menu was refused.",
+    "Could not open the approval for the item that is not on the menu.",
   "custom_item.rates_title": "Takeaway VAT",
   "custom_item.rates_prompt":
     "This order is takeaway. Choose the VAT for each item that is not on the menu.",
@@ -3348,7 +3350,7 @@ export const es: Record<StringKey, string> = {
   "hours.time_added_by_waitron": "({time} la añadió Waitron)",
   "hours.edit": "Editar",
   "hours.shift_refused": "No se pudieron guardar las horas con estos turnos o descansos.",
-  "hours.shift_reopen": "No se pudo guardar este cambio en las horas.",
+  "hours.shift_reopen": "El servidor rechazó este cambio en las horas.",
   "hours.no_approvals": "No hay horas pendientes de tu aprobación.",
   "hours.approvals_reading": "Cargando las horas por aprobar…",
   "hours.approvals_read_failed": "No se pudieron cargar las horas pendientes de aprobación.",
@@ -3400,8 +3402,7 @@ export const es: Record<StringKey, string> = {
 
   "attendance.automatic_out_question":
     "Waitron registró tu salida a la{plural} {time}, la hora de tu última actividad registrada.",
-  "attendance.uncertain":
-    "El servidor no respondió. Es posible que tu respuesta se haya registrado.",
+  "attendance.uncertain": "No se pudo confirmar si se registró tu respuesta.",
   "attendance.stale": "Tus horas han cambiado.",
   "clock.working": "Trabajando",
   "clock.working_since": "Trabajando desde la{plural}\u00a0{time}",
@@ -3423,7 +3424,7 @@ export const es: Record<StringKey, string> = {
   "clock.reading": "Consultando tu fichaje…",
   "clock.read_error": "No se pudo cargar tu fichaje.",
   "clock.write_error": "No se ha podido registrar la hora.",
-  "clock.uncertain": "El servidor no respondió. Es posible que se haya registrado la hora.",
+  "clock.uncertain": "No se pudo confirmar si se registró la hora.",
   "clock.retry": "Reintentar",
   "clock.recorded_out": "Salida registrada",
   "clock.logout_failed": "Tu salida está registrada. Este dispositivo está bloqueado.",
@@ -5192,13 +5193,14 @@ export const es: Record<StringKey, string> = {
   "drawer_close.back_to_floor": "Volver a la sala",
   "drawer_close.slip_queued": "Justificante en la cola de la impresora del cajón.",
   "drawer_close.slip_queued_named": "Justificante enviado a la impresora «{name}».",
-  "drawer_close.slip_unavailable": "El justificante de cierre no está disponible aquí.",
-  "drawer_close.slip_already_closed": "Este cajón ya estaba cerrado.",
+  "drawer_close.slip_unavailable": "Puedes reimprimir el justificante en Ventas.",
+  "drawer_close.slip_already_closed":
+    "El cajón ya estaba cerrado. Puedes reimprimir el justificante en Ventas.",
   "drawer_close.amount": "Introduce un importe con hasta dos decimales.",
   "drawer_close.too_much": "Introduce un importe que no supere el efectivo disponible.",
   "drawer_close.check_amount": "No se ha aceptado el importe en efectivo.",
-  "drawer_close.changed": "Se movió efectivo después de este recuento.",
-  "drawer_close.reopen": "El cajón o su recuento ha cambiado.",
+  "drawer_close.changed": "No se pudo usar el recuento del cajón.",
+  "drawer_close.reopen": "No se pudo continuar con este cajón o recuento.",
   "drawer_close.failed": "No se pudo guardar el cierre de cajón.",
   "drawer_close.read_failed": "No se pudo cargar el cajón.",
   "drawer.error": "No se pudo abrir el cajón.",
@@ -5911,7 +5913,7 @@ export const es: Record<StringKey, string> = {
   "box_time.refused.set_failed_unverified":
     "El servidor pidió poner su reloj en hora, pero no ha podido confirmar que se hiciera.",
   "box_time.refused.stopped":
-    "El servidor no puede mantener su hora mientras los cobros están parados por su reloj.",
+    "No se puede confirmar la hora actual del servidor porque su reloj ha detenido los cobros.",
   "box_time.refused.pending_step":
     "El servidor aún no ha terminado de guardar su último cambio de hora.",
   "box_time.refused.other": "No se ha podido comprobar la hora del servidor.",
@@ -5946,9 +5948,10 @@ export const es: Record<StringKey, string> = {
   "custom_item.approvers_failed": "No se pudo cargar la lista de personas que pueden aprobarlo.",
   "custom_item.approval_at_pay":
     "Este pedido tiene un artículo que no está en la carta. Alguien que pueda añadir estos artículos debe introducir su PIN.",
-  "custom_item.approval_refused": "Se rechazó la aprobación del artículo que no está en la carta.",
+  "custom_item.approval_refused":
+    "Se rechazó la aprobación del artículo que no está en la carta. Alguien que pueda añadir estos artículos debe introducir su PIN.",
   "custom_item.approval_off_screen":
-    "Se rechazó la aprobación del artículo que no está en la carta.",
+    "No se pudo abrir la aprobación del artículo que no está en la carta.",
   "custom_item.rates_title": "IVA para llevar",
   "custom_item.rates_prompt":
     "Este pedido es para llevar. Elige el IVA de cada artículo que no está en la carta.",

@@ -444,7 +444,7 @@ it("keeps an unfinished clock-in with the requested clock-out and reports a refu
   const send = page.getByRole("button", { name: "Save and send to Javier" });
   await send.click();
   await vi.waitFor(() =>
-    expect(root.textContent).toContain("Could not save this change to the hours."),
+    expect(root.textContent).toContain("The box refused this change to the hours."),
   );
   expect(reason.value).toBe("Manual clock-out");
   await expect.element(send).toBeEnabled();
