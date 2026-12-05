@@ -279,6 +279,11 @@ export function receiptFigures({
     (oneRate && result.vatBreakdown.some((row) => sameRate(row.rate, rate))
       ? ""
       : formatVatRate(rate, locale));
+  // The VAT table's rates in its order, which is their letters', then the rates it no longer holds.
+  const markOrder = (rate: string): number => {
+    const at = result.vatBreakdown.findIndex((row) => sameRate(row.rate, rate));
+    return at === -1 ? result.vatBreakdown.length : at;
+  };
   // A divided set menu's own row has no rate of its own on the ticket: its dishes carry them.
   const letter = (line: TillSaleLine): string =>
     !simplified ||
@@ -547,6 +552,7 @@ export function receiptFigures({
         // A rate's base can move by a rounding cent while what it charged does not.
         ...reductions
           .filter((reduction) => !isZeroDecimal(decimal(reduction.gross)))
+          .sort((a, b) => markOrder(a.rate) - markOrder(b.rate))
           .map((reduction) => ({
             item: label.reduction,
             amount: negateDecimal(decimal(reduction.gross)),

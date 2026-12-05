@@ -2492,6 +2492,16 @@ describe("restated receipt amounts on narrow paper", () => {
     },
   );
 
+  it("prints the reductions in the order of their letters", () => {
+    const lines = restated("two-rates", "58mm", (sample) => ({
+      ...sample,
+      vatBreakdown: [...sample.vatBreakdown].reverse(),
+    }));
+    expect(
+      lines.filter((line) => line.startsWith("Reduction")).map((line) => line.replace(/ +/gu, " ")),
+    ).toEqual(["Reduction -1.21 A", "Reduction -2.00 B"]);
+  });
+
   // Both printed byte for byte the same before amounts were padded to the widest mark.
   it.each([
     [

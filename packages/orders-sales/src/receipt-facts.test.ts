@@ -1193,6 +1193,19 @@ describe("a restatement's reductions", () => {
     ]);
   });
 
+  it("takes the reductions off in the order of their letters, then those the VAT table no longer holds", () => {
+    const input = restatedReceipt();
+    input.result.vatBreakdown.reverse();
+    input.result.reductions!.reverse();
+    input.result.reductions!.push({ rate: "4.00", gross: "1.04", base: "1.00", tax: "0.04" });
+    expect(takenOff(receiptFigures(input)).map((row) => row.rateLetter)).toEqual(["A", "B", "21%"]);
+    expect(takenOff(receiptFigures(input)).map((row) => row.amount)).toEqual([
+      decimal("-1.04"),
+      decimal("-1.00"),
+      decimal("-3.63"),
+    ]);
+  });
+
   it("names a reduction's rate in the receipt's own language", () => {
     const input = restatedReceipt();
     input.invoiceLocale = "en-GB";
