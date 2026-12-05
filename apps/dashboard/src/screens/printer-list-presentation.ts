@@ -104,9 +104,7 @@ export const printerListStyles = css`
   #printers-table::part(printer-name) {
     display: inline-block;
     max-inline-size: calc(var(--wt-space-6) * 6);
-    color: var(--wt-color-primary-text);
     white-space: normal;
-    overflow-wrap: anywhere;
   }
   .printer-list {
     container-type: inline-size;
