@@ -1030,31 +1030,29 @@ is still unknown.
 
 
 **Recurrence, 4 December 2026 (Lane F, PR #5152 at `68a11d3d23`).** Till shard 2 reached its
-360-second process deadline (exit 124) after 112 files completed. The only unfinished file was
-`src/till-app.test.ts`. Chromium navigated to that file’s iframe about 0.3 seconds before the
-process stopped. The log gives no failed assertion or stack sample for the unfinished file.
-`pnpm exec vitest run src/till-app.test.ts --reporter=default` from `apps/till` passed all 1,313
-cases locally on the PR head. The blocked operation is still unknown.
+360-second process deadline (exit 124) after 112 files completed. The stale table had no
+measurements for 32 assigned files and estimated `src/till-app.test.ts` at 119.8 s. It was still
+running at 251.5 s in the last progress report, and Chromium navigated to its iframe 0.3 s before
+exit. The file passed all 1,313 cases in a focused local run on the PR head.
 [Failed job](https://github.com/clintongormley/waitron/actions/runs/47298905354/job/144925897101),
 [Lane F’s evidence and comparisons](https://github.com/clintongormley/waitron/pull/5152#issuecomment-7406472304).
 
 **Recurrence, 4 December 2026 (Lane F, PR #5169 at `d86721c266`).** Till shard 7 reached its
-360-second process deadline (exit 124) after 34 completed file reports. The unfinished files were
+360-second process deadline (exit 124) after 34 completed file reports. The stale table had no
+measurements for 33 assigned files, including offline navigation. Playwright logged successful
+clicks and navigation in the final second. The unfinished files were
 `src/till-app-split-table.test.ts`, `src/till-app-adjustments.test.ts` and
-`src/screens/till-table-order-screen.sent.a11y.test.ts`. Playwright logged successful clicks and
-navigation in the final second. The job exited before it reported an assertion failure. What made
-the shard run past the deadline remains open. All 524 cases in the three unfinished files passed
-on the same head in a focused local Chromium run.
+`src/screens/till-table-order-screen.sent.a11y.test.ts`. They passed all 524 cases in a focused
+local Chromium run on the same head.
 [Failed job](https://github.com/clintongormley/waitron/actions/runs/47352773919/job/145110323728),
 [Lane F’s evidence](https://github.com/clintongormley/waitron/pull/5169#issuecomment-7414514867).
 
 **Recurrence, 4 December 2026 (lane N, PR #5175 at `72f9e1798e`).** Till shard 2 reached its
 360-second process deadline (exit 124) while `src/till-app.test.ts` was still running, 226.7 s in at
-its last progress line, with no assertion failure; the rerun passed. In the same attempt till shard
-5 failed one race case in `src/till-app-till-device-sheet.test.ts` ("an earlier Pay's equipment
-answer, arriving after a newer Pay's, leaves the newer reader shown", `expected
-<till-bill-pay-dialog> to be null`); that file passed 20 of 20 locally on the head and on the rerun.
-The branch touches neither file. The blocked operation is still unknown.
+its last progress line. The stale table had no measurements for 33 assigned files and estimated that
+file at 119.8 s. The rerun passed. In the same attempt till shard 5 failed a separate race in
+`src/till-app-till-device-sheet.test.ts` ("an earlier Pay's equipment answer, arriving after a newer
+Pay's, leaves the newer reader shown"); the file passed 20 cases locally and on the rerun.
 [Shard 2](https://github.com/clintongormley/waitron/actions/runs/47387841046/job/145233379414),
 [shard 5](https://github.com/clintongormley/waitron/actions/runs/47387841046/job/145233379460),
 [evidence](https://github.com/clintongormley/waitron/pull/5175#issuecomment-7419379947).
