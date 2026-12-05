@@ -276,6 +276,44 @@ describe("bill payments: the two tables, their checks and their triggers", () =>
     expect(declined).toHaveProperty("remainingAfter", 2000);
   });
 
+  it("stores the row mark of a card's receipt only as it becomes received, then freezes it", async () => {
+    const id = await insertPayment();
+    const cash = await receivedPayment({ method: "cash", tendered: 1000 });
+    for (const [payment, change] of [
+      [id, "received_after_row = 7"],
+      [id, "state = 'failed', failed_at = '2026-09-27T12:05:00.000Z', received_after_row = 7"],
+      [cash, "received_after_row = 7"],
+    ] as const) {
+      expect(
+        triggerRaised(
+          await captureError(() => updatePayment(payment, change)),
+          BILL_PAYMENT_CHANGE_REFUSAL,
+        ),
+      ).toBe(true);
+    }
+    await updatePayment(
+      id,
+      "state = 'received', received_at = '2026-09-27T12:00:00.000Z', received_after_row = 7",
+    );
+    const [received] = await inTx((tx) =>
+      tx.select().from(billPayments).where(eq(billPayments.id, id)),
+    );
+    expect(received).toHaveProperty("receivedAfterRow", 7);
+    for (const change of ["received_after_row = 8", "received_after_row = null"]) {
+      expect(
+        triggerRaised(
+          await captureError(() => updatePayment(id, change)),
+          BILL_PAYMENT_CHANGE_REFUSAL,
+        ),
+      ).toBe(true);
+    }
+    await updatePayment(id, "state = 'declined'");
+    const [declined] = await inTx((tx) =>
+      tx.select().from(billPayments).where(eq(billPayments.id, id)),
+    );
+    expect(declined).toHaveProperty("receivedAfterRow", 7);
+  });
+
   it("keeps the slip choice it was written with, through every change of state", async () => {
     const unasked = await insertPayment();
     const [row] = await inTx((tx) =>

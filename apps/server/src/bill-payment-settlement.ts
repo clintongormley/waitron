@@ -123,14 +123,11 @@ async function latestAcceptance(
  * Issue `payment`'s advance when it is one: its payer wants their own receipt, the bill has no
  * invoice (neither before it nor from it), and the meal less the received money of this payment
  * and of the payments received by the time its row was written (each advance by what is left of
- * it) still leaves something owed. A payment counts as received by then when its row was written
- * before this one's and it was received as it was written, or, for a reader card, its received
- * time is no later than this payment's creation time. That comparison reads clocks, so a clock set
- * back while a card waits can count a card received after this one, or leave out one received
- * before it. A flagged payment that paid the bill off is part of the rest's invoice. `figures` are
- * the bill's as they stand, when the caller has read them; it calls this only when no invoice of
- * the bill was issued or settled since. Runs in the payment's transaction, so a refused advance
- * takes the payment back with it.
+ * it) still leaves something owed. Which payments were received by then is read from the order the
+ * database wrote them in, never from a clock ({@link receivedBefore}). A flagged payment that paid
+ * the bill off is part of the rest's invoice. `figures` are the bill's as they stand, when the
+ * caller has read them; it calls this only when no invoice of the bill was issued or settled
+ * since. Runs in the payment's transaction, so a refused advance takes the payment back with it.
  */
 export async function issueAdvanceIfOwed(
   tx: Transaction,
@@ -146,35 +143,34 @@ export async function issueAdvanceIfOwed(
   const { held, advances } = await readHeld(tx, [workingOrderId], figures?.advances);
   const bill = figures ?? (await readBillFigures(tx, workingOrderId, advances));
   if (bill.issued !== undefined || advances.payments.has(payment.id)) return;
-  const writtenBefore = await paymentsWrittenBefore(tx, payment);
-  const receivedByThen = (row: PaymentRow) =>
-    row.id === payment.id ||
-    (writtenBefore.has(row.id) &&
-      (receivedWhenWritten(row) ||
-        (row.state === "received" && row.receivedAt! <= payment.createdAt)));
+  const receivedByThen = await receivedBefore(tx, payment);
   const { received } = fundsOf(
     workingOrderId,
     ZERO,
-    held.filter(({ row }) => receivedByThen(row)),
+    held.filter(({ row }) => row.id === payment.id || receivedByThen(row)),
   );
   const left = subtractDecimal(bill.meal, received);
   if (compareDecimal(left, ZERO) <= 0) return;
   await issueAdvance(tx, deps, cfg, payment, printers);
 }
-/** The ids of the payments of `payment`'s bill whose rows were written before its own. */
-async function paymentsWrittenBefore(tx: Transaction, payment: PaymentRow): Promise<Set<string>> {
+/**
+ * A test of whether a received payment of `payment`'s bill was received before `payment`'s row was
+ * written. A row's `rowid` is the order the database wrote it in: `bill_payments` rows are never
+ * deleted. A payment received as its row was written was received by then when its `rowid` is
+ * lower; a reader card, received later in {@link completeBillPayment}, when the highest `rowid` at
+ * its receipt, its `received_after_row`, is lower.
+ */
+async function receivedBefore(
+  tx: Transaction,
+  payment: PaymentRow,
+): Promise<(row: PaymentRow) => boolean> {
   const rows = await tx
     .select({ id: billPayments.id, written: sql<number>`${billPayments}.rowid` })
     .from(billPayments)
     .where(eq(billPayments.workingOrderId, payment.workingOrderId));
-  const own = rows.find(({ id }) => id === payment.id)!.written;
-  return new Set(rows.filter(({ written }) => written < own).map(({ id }) => id));
-}
-/** A payment received in the transaction that wrote it: cash, or a hand-keyed card. Only a reader
- * card is written pending, and only its move to received, in {@link completeBillPayment}, sets
- * `remaining_after`, which `bill_payments_guard_update` lets no other update change. */
-function receivedWhenWritten(row: PaymentRow): boolean {
-  return row.state === "received" && row.remainingAfter === null;
+  const written = new Map(rows.map(({ id, written }) => [id, written]));
+  const own = written.get(payment.id)!;
+  return (row) => row.state === "received" && (row.receivedAfterRow ?? written.get(row.id)!) < own;
 }
 type IssueOptions = {
   moneyMoved?: boolean;
@@ -673,6 +669,7 @@ export async function completeBillPayment(
       tip: actual === undefined ? undefined : actual - applied!,
       state: "received",
       receivedAt: receivedAt.toISOString(),
+      receivedAfterRow: sql<number>`(select max(rowid) from ${billPayments})`,
       ...attestationColumns(attestation),
     })
     .where(eq(billPayments.id, billPaymentId))

@@ -104,7 +104,10 @@ without one (the watcher's 13:52 decision, under PR B below). Rules, by trigger 
 has (`packages/db/triggers/core.sql:688-718`): customer columns all set or all empty; set only with
 `own_receipt = 1`; the identifier type in the same list and its country two capital letters, both or
 neither; a tax number that is not blank. The guard trigger at `core.sql:94` keeps them unchanged.
-Test venues are reset.
+Test venues are reset. As built, PR B also adds `received_after_row`: the highest `rowid` of
+`bill_payments` when a reader card becomes received, set only in that move by the guard trigger.
+`issueAdvanceIfOwed` compares it with the own-receipt payment's `rowid` to tell which payments were
+received before that payment was written, so the answer does not depend on the box's clock.
 
 ## Depends on
 

@@ -2045,6 +2045,11 @@ for (const locale of ["en", "es"] as const) {
           null,
         ],
         [
+          "bill_payments",
+          { name: "received_after_row", type: "INTEGER", notnull: 0, dflt_value: null, pk: 0 },
+          null,
+        ],
+        [
           "dashboard_sessions",
           { name: "proved_at", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 },
           null,

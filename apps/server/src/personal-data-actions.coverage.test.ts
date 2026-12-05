@@ -195,6 +195,7 @@ const COLUMNS: Record<string, { readonly in: string[]; readonly out: string[] }>
       "recipient_identifier_type",
       "recipient_identifier_country_code",
       "invoice_delivery",
+      "received_after_row",
     ],
   },
   waiter_floats: {

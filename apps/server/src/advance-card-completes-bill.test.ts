@@ -356,3 +356,58 @@ describe("a reader card with its own receipt, when the box's clock is set back w
     }
   });
 });
+
+describe("a reader card with its own receipt and another till's reader card, whatever the clock reads", () => {
+  it("is its own advance when the other card started before it is received after the clock is set back", async () => {
+    const billId = await bill70();
+    const before = saleCount();
+    const now = Date.now();
+    vi.setSystemTime(now);
+    try {
+      const other = await heldCardOn(billId, venue().cookie2, "40.00", {});
+      const own = await heldCard(billId, ACME_OWN);
+      vi.setSystemTime(now - 5_000);
+      expect((await released(other)).json.invoice).toBeUndefined();
+      const captured = await released(own);
+
+      await expectAcmeAdvanceAndRest(billId, captured, before);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("is part of the bill's one €70 invoice when the other card was received before it started and the clock is then set back", async () => {
+    const billId = await bill70();
+    const before = saleCount();
+    const now = Date.now();
+    vi.setSystemTime(now);
+    try {
+      await released(await heldCardOn(billId, venue().cookie2, "40.00", {}));
+      vi.setSystemTime(now - 5_000);
+      const captured = await released(await heldCard(billId, ACME_OWN));
+
+      expect(await advancesOf(billId)).toEqual([]);
+      expect(await billSales(billId)).toEqual([expect.objectContaining({ total: 7000 })]);
+      expect(captured.json.invoice).toMatchObject({ total: "70.00" });
+      expect(saleCount() - before).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("is its own advance when both cards are started and received within the same millisecond", async () => {
+    const billId = await bill70();
+    const before = saleCount();
+    vi.setSystemTime(Date.now());
+    try {
+      const other = await heldCardOn(billId, venue().cookie2, "40.00", {});
+      const own = await heldCard(billId, ACME_OWN);
+      expect((await released(other)).json.invoice).toBeUndefined();
+      const captured = await released(own);
+
+      await expectAcmeAdvanceAndRest(billId, captured, before);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

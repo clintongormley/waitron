@@ -1425,6 +1425,7 @@ CREATE TABLE `bill_payments` (
 	`recipient_identifier_type` text,
 	`recipient_identifier_country_code` text,
 	`invoice_delivery` text,
+	`received_after_row` integer,
 	FOREIGN KEY (`waiter_float_id`) REFERENCES `waiter_floats`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`device_id`) REFERENCES `devices`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`working_order_id`) REFERENCES `working_orders`(`id`) ON UPDATE no action ON DELETE restrict,
@@ -3157,6 +3158,8 @@ BEGIN
           IN ('open', 'placed')))
     AND (new.remaining_after IS old.remaining_after
       OR (old.state = 'pending' AND new.state = 'received' AND old.method = 'card'))
+    AND (new.received_after_row IS old.received_after_row
+      OR (old.state = 'pending' AND new.state = 'received'))
     AND new.tendered IS old.tendered
     AND new.requested_by IS old.requested_by
     AND new.waiter_float_id IS old.waiter_float_id

@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { check, foreignKey, unique } from "drizzle-orm/sqlite-core";
 import {
+  bigCount,
   count,
   enumCheck,
   enumType,
@@ -83,6 +84,11 @@ export const billPayments = table(
     recipientIdentifierType: label("recipient_identifier_type"),
     recipientIdentifierCountryCode: label("recipient_identifier_country_code"),
     invoiceDelivery: json<StagedInvoiceDelivery>("invoice_delivery"),
+    /** The highest `rowid` of this table when a pending payment moved to received, set only in that
+     * move (the guard trigger). Rows are never deleted, so a payment whose row was written later
+     * has a higher `rowid`: this one was received before that row was written exactly when this
+     * value is lower. Null for a payment received as its row was written. */
+    receivedAfterRow: bigCount("received_after_row"),
   },
   (t) => [
     foreignKey({

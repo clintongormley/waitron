@@ -84,6 +84,8 @@ BEGIN
           IN ('open', 'placed')))
     AND (new.remaining_after IS old.remaining_after
       OR (old.state = 'pending' AND new.state = 'received' AND old.method = 'card'))
+    AND (new.received_after_row IS old.received_after_row
+      OR (old.state = 'pending' AND new.state = 'received'))
     AND new.tendered IS old.tendered
     AND new.requested_by IS old.requested_by
     AND new.waiter_float_id IS old.waiter_float_id
