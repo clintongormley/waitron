@@ -260,7 +260,7 @@ describe("a weighed row's amount on the till keypad", () => {
     el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-price-input"]>('[name="quantity"]')!;
   const save = (el: TillModifierPicker) => el.shadowRoot!.querySelector<WtButton>(".confirm")!;
 
-  it("types the amount on the compact keypad under the field in the body, the foot still drawn, with the device keyboard shut", async () => {
+  it("types the amount on the compact keypad under the field in the body, outside the foot, with the device keyboard shut", async () => {
     const { el, sent } = await open();
     await field(el).updateComplete;
     expect(field(el).shadowRoot!.querySelector("input")!.inputMode).toBe("none");
