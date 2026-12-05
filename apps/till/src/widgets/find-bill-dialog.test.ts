@@ -152,8 +152,13 @@ describe("Find a bill", () => {
     const bill = { workingOrderId: "wo-1", revision: 8, total: "30.00" };
     const deferred = { bill, expectedEdit: null } as BillLookupRow["deferred"];
     const el = await mount({ ...debt, deferred });
-    const button = el.shadowRoot!.querySelector<HTMLElement>("[data-close-deferred]")!;
-    expect(button.textContent!.trim()).toBe(t("deferred_close.title"));
+    const button = el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>(
+      "[data-close-deferred]",
+    )!;
+    await button.updateComplete;
+    expect(button.shadowRoot!.querySelector('[part="label"]')!.textContent!.trim()).toBe(
+      t("deferred_close.title"),
+    );
     const closed: unknown[] = [];
     el.addEventListener("find-bill-close", (event) => closed.push((event as CustomEvent).detail));
     await click(el, "[data-close-deferred]");
@@ -172,28 +177,56 @@ describe("Find a bill", () => {
     expect(el.shadowRoot!.querySelector("[data-close-deferred]")).toBeNull();
   });
 
-  it("starts the words of Full invoice instead and Close as deferred payment at the summary's left edge, on a full-height tap area", async () => {
+  it("draws Full invoice instead and Close as deferred payment as outlined action rows with an icon and a hint, lined up with Cash", async () => {
     const deferred = {
       bill: { workingOrderId: "wo-1", revision: 8, total: "30.00" },
       expectedEdit: null,
     } as BillLookupRow["deferred"];
     const el = await mount({ ...debt, receiptSaleId: "sale-1", deferred });
-    const summaryLeft = el.shadowRoot!.querySelector(".summary")!.getBoundingClientRect().left;
+    const cashLeft = el.shadowRoot!.querySelector("[data-cash]")!.getBoundingClientRect().left;
     const tapMin = parseFloat(getComputedStyle(el).getPropertyValue("--wt-tap-min"));
+    const space3 = parseFloat(getComputedStyle(el).getPropertyValue("--wt-space-3"));
     expect(tapMin).toBeGreaterThanOrEqual(44);
-    for (const selector of ["[data-full-invoice-instead]", "[data-close-deferred]"]) {
-      const action = el.shadowRoot!.querySelector<
-        HTMLElement & { updateComplete: Promise<unknown> }
-      >(selector)!;
-      await action.updateComplete;
-      const words = document.createRange();
-      words.selectNodeContents(action);
-      expect(Math.abs(words.getBoundingClientRect().left - summaryLeft), selector).toBeLessThan(1);
-      expect(
-        action.shadowRoot!.querySelector("button")!.getBoundingClientRect().height,
+    for (const [selector, icon, hint] of [
+      ["[data-full-invoice-instead]", "menu-bill", t("full_invoice.make_hint")],
+      ["[data-close-deferred]", "menu-unpaid", t("deferred_close.hint")],
+    ] as const) {
+      const row = el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>(
         selector,
-      ).toBeGreaterThanOrEqual(tapMin);
+      )!;
+      expect(row.tagName, selector).toBe("WT-CHOICE-TILE");
+      expect(row.getAttribute("check-position"), selector).toBe("none");
+      expect(row.querySelector('wt-icon[slot="leading"]')?.getAttribute("name"), selector).toBe(
+        icon,
+      );
+      await row.updateComplete;
+      const button = row.shadowRoot!.querySelector("button")!;
+      expect(button.hasAttribute("aria-pressed"), selector).toBe(false);
+      expect(row.shadowRoot!.querySelector('[part="hint"]')?.textContent, selector).toBe(hint);
+      expect(getComputedStyle(button).borderTopWidth, selector).not.toBe("0px");
+      const box = button.getBoundingClientRect();
+      expect(Math.abs(box.left - cashLeft), selector).toBeLessThan(1);
+      expect(box.height, selector).toBeGreaterThanOrEqual(tapMin + space3);
     }
+  });
+
+  it("leaves Full invoice instead and Close as deferred payment disabled and doing nothing while busy", async () => {
+    const deferred = {
+      bill: { workingOrderId: "wo-1", revision: 8, total: "30.00" },
+      expectedEdit: null,
+    } as BillLookupRow["deferred"];
+    const el = await mount({ ...debt, receiptSaleId: "sale-1", deferred });
+    const closed: unknown[] = [];
+    el.addEventListener("find-bill-close", (event) => closed.push((event as CustomEvent).detail));
+    el.busy = true;
+    await el.updateComplete;
+    for (const selector of ["[data-full-invoice-instead]", "[data-close-deferred]"]) {
+      const row = el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(selector)!;
+      expect(row.disabled, selector).toBe(true);
+      await click(el, selector);
+    }
+    await new Promise((done) => setTimeout(done, 50));
+    expect(closed).toEqual([]);
   });
 
   it.each([

@@ -17,6 +17,8 @@ import {
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-price-input.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
+import "@waitron/ui/src/components/wt-choice-tile.js";
+import "@waitron/ui/src/components/wt-icon.js";
 import type { BillLookupRow } from "../api/find-bill-api.js";
 import type { Tender } from "../api/payments-api.js";
 import { typedAmount } from "../state/bill-payment.js";
@@ -61,10 +63,10 @@ export class TillFindBillDialog extends LitElement {
         flex-direction: column;
         gap: var(--wt-space-1);
       }
-      [data-full-invoice-instead],
-      [data-close-deferred] {
-        --wt-button-padding-inline: 0;
-        --wt-action-border: 0 solid transparent;
+      .actions {
+        display: flex;
+        flex-direction: column;
+        gap: var(--wt-space-2);
       }
       .methods {
         display: flex;
@@ -320,28 +322,36 @@ export class TillFindBillDialog extends LitElement {
           ><strong>${t("find_bill.owes").replace("{amount}", amount)}</strong>
         </div>
         ${
-          saleId === undefined
+          saleId === undefined && !deferred
             ? nothing
-            : html`<wt-button
-                data-full-invoice-instead
-                variant="ghost"
-                align="start"
-                .disabled=${this.busy || this.unconfirmed}
-                @click=${() => this.#back({ saleId })}
-                >${t("invoice.full_instead")}</wt-button
-              >`
-        }
-        ${
-          !deferred
-            ? nothing
-            : html`<wt-button
-                data-close-deferred
-                variant="ghost"
-                align="start"
-                .disabled=${this.busy}
-                @click=${() => this.#back({ deferred: true })}
-                >${t("deferred_close.title")}</wt-button
-              >`
+            : html`<div class="actions">
+                ${
+                  saleId === undefined
+                    ? nothing
+                    : html`<wt-choice-tile
+                        data-full-invoice-instead
+                        check-position="none"
+                        .label=${t("invoice.full_instead")}
+                        .hint=${t("full_invoice.make_hint")}
+                        .disabled=${this.busy || this.unconfirmed}
+                        @click=${() => this.#back({ saleId })}
+                        ><wt-icon slot="leading" size="lg" name="menu-bill"></wt-icon
+                      ></wt-choice-tile>`
+                }
+                ${
+                  !deferred
+                    ? nothing
+                    : html`<wt-choice-tile
+                        data-close-deferred
+                        check-position="none"
+                        .label=${t("deferred_close.title")}
+                        .hint=${t("deferred_close.hint")}
+                        .disabled=${this.busy}
+                        @click=${() => this.#back({ deferred: true })}
+                        ><wt-icon slot="leading" size="lg" name="menu-unpaid"></wt-icon
+                      ></wt-choice-tile>`
+                }
+              </div>`
         }
         ${methods.length === 0 ? nothing : this.#methodFields(methods, amount)}
         <wt-form-actions
