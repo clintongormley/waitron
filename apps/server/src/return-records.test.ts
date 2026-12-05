@@ -160,7 +160,7 @@ function destination(
       modules,
       requireWritable,
       wake: () => {},
-      trading: { nodeId: asNodeId(receiver), locale: "es", simplifiedInvoiceLimit: null },
+      tradingContext: { nodeId: asNodeId(receiver), locale: "es", simplifiedInvoiceLimit: null },
     },
     log,
   );
@@ -657,7 +657,7 @@ function hoursDestination(destinationModules = hoursFirst) {
       modules: destinationModules,
       requireWritable: () => {},
       wake: () => {},
-      trading: { nodeId: asNodeId(receiver), locale: "es", simplifiedInvoiceLimit: null },
+      tradingContext: { nodeId: asNodeId(receiver), locale: "es", simplifiedInvoiceLimit: null },
     },
     () => {},
   );
@@ -2563,7 +2563,7 @@ it("keeps the receipt and the stored invoices when the close fails", async () =>
   ).toEqual([{ id: sold() }]);
   expect(logged).toContainEqual({
     event: "copied_bill.return_close_failed",
-    fields: { reason: expect.any(String) },
+    fields: { errorCode: "node.read_only" },
   });
   expect(await billState(billId)).toEqual({ status: "open", marked: true, answers: [] });
 });

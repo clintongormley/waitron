@@ -14,7 +14,7 @@ import {
   type Transaction,
 } from "@waitron/db";
 import { canonicalize, type CanonicalValue } from "@waitron/membership";
-import { createErrorBoundary, readJsonBody, type Logger } from "@waitron/server-kit";
+import { codeOf, createErrorBoundary, readJsonBody, type Logger } from "@waitron/server-kit";
 import { billsSoldOnOldBox, closeBillsSoldOnOldBox } from "./copied-bill-return.js";
 import { signAsThisBox } from "./handover-signing.js";
 import { returnDigest, type ReturnRecordsDeps } from "./return-records.js";
@@ -33,7 +33,7 @@ export function mountReturnRecordsApi(
   deps: ReturnRecordsDeps & {
     requireWritable(): void;
     wake(): void;
-    trading: TradingContext;
+    tradingContext: TradingContext;
   },
   log: Logger,
 ): void {
@@ -162,21 +162,19 @@ export function mountReturnRecordsApi(
 }
 
 async function closeSoldBills(
-  deps: ReturnRecordsDeps & { requireWritable(): void; trading: TradingContext },
+  deps: ReturnRecordsDeps & { requireWritable(): void; tradingContext: TradingContext },
   log: Logger,
 ): Promise<void> {
   try {
-    const billIds = await billsSoldOnOldBox(deps.db);
+    const billIds = await billsSoldOnOldBox(deps.db, log);
     if (billIds.length === 0) return;
-    const cfg = { ...deps.trading, origin: jobOrigin("handover_return") };
+    const cfg = { ...deps.tradingContext, origin: jobOrigin("handover_return") };
     await withTransaction(deps.db, async (tx) => {
       deps.requireWritable();
       await closeBillsSoldOnOldBox(tx, cfg, billIds, log);
     });
   } catch (error) {
-    log("error", "copied_bill.return_close_failed", {
-      reason: error instanceof Error ? error.message : String(error),
-    });
+    log("error", "copied_bill.return_close_failed", { errorCode: codeOf(error) });
   }
 }
 
