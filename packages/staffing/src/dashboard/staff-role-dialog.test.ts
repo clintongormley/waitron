@@ -19,6 +19,8 @@ const waiter: StaffRole = {
   holderIds: ["p-held"],
 };
 
+const withStop = (text: string): string => (/[.!?]$/.test(text) ? text : `${text}.`);
+
 let el: StaffRoleDialog;
 let locale: string;
 beforeEach(() => {
@@ -562,7 +564,20 @@ describe("staff-role dialog", () => {
     await press();
     await vi.waitFor(async () =>
       expect(await bottom()).toBe(
-        `Could not load the venue's people: ${codeMessage("connection.failed")}. That staff role could not be found. It may have been deleted.`,
+        `${withStop(`Could not load the venue's people: ${codeMessage("connection.failed")}`)} That staff role could not be found. It may have been deleted.`,
+      ),
+    );
+  });
+
+  it("adds a full stop between messages when the first has none", async () => {
+    expect(codeMessage("staffing.invalid")).not.toMatch(/[.!?]$/);
+    const api = await mount(undefined, fakeApi(Promise.reject({ code: "staffing.invalid" })));
+    api.createStaffRole.mockRejectedValueOnce({ code: "staff_role.not_found" });
+    await typeName("Runner");
+    await press();
+    await vi.waitFor(async () =>
+      expect(await bottom()).toBe(
+        "Could not load the venue's people: Some of the details are not valid. That staff role could not be found. It may have been deleted.",
       ),
     );
   });
