@@ -193,17 +193,19 @@ export function sendCounterRound(
         })
         .from(workingOrders)
         .where(eq(workingOrders.id, id));
-      if (order === undefined || !(await sentUnpaidCounterOrder(tx, id, order))) {
-        if (order?.status === "placed" && order.partyId === null && order.serviceMode === "prepay")
-          throw new AppError("bill.pay_before_send", {});
+      if (order?.status !== "placed" || order.partyId !== null)
         throw new AppError("working_order.not_placed", { workingOrderId: id });
-      }
       if (isUnansweredCopy(order))
         throw new AppError("copied_bill.unanswered", { workingOrderId: id });
       if (order.collectedAt !== null)
         throw new AppError("working_order.already_collected", { workingOrderId: id });
       if (await hasInvoice(tx, id))
         throw new AppError("meal_end.already_issued", { workingOrderId: id });
+      if (!(await sentUnpaidCounterOrder(tx, id, order))) {
+        if ((order.serviceMode ?? "prepay") === "prepay")
+          throw new AppError("bill.pay_before_send", {});
+        throw new AppError("working_order.not_placed", { workingOrderId: id });
+      }
       await refuseBillPaymentInFlight(tx, id, "placed");
       await refusePendingItemsPayment(tx, [id]);
       return withSentOrderOpen(

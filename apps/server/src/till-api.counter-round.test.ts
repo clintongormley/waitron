@@ -199,14 +199,26 @@ it.each([
   },
 );
 
-it("keeps a placed pay-first Counter order out of the round flow", async () => {
+it.each([
+  ["prepay", "bill.pay_before_send"],
+  [null, "bill.pay_before_send"],
+  ["issued receipt", "meal_end.already_issued"],
+])("keeps a placed pay-first Counter order (%s) out of the round flow", async (mode, code) => {
   const { venue, id } = await sentOrder("prepay");
+  if (mode === null) {
+    await venue.db
+      .update(workingOrders)
+      .set({ zoneId: null, departmentId: null, serviceMode: null })
+      .where(eq(workingOrders.id, id));
+  }
+  if (mode === "issued receipt")
+    await issueOrderInvoice(deps(venue), venue.cfg, id, venue.operatorId);
   const placed = await readPlaced(venue, id);
   expect(placed.status).toBe(200);
   expect(placed.json).not.toHaveProperty("canAddRound");
   expect(await postRound(venue, id, await roundRequest(venue, id))).toMatchObject({
     status: 409,
-    json: { code: "bill.pay_before_send" },
+    json: { code },
   });
 });
 
