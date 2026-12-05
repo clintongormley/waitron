@@ -547,8 +547,6 @@ it("a real pointer drop previews a product's station change before moving it", a
     new Promise((resolve) => (resolvePreview = resolve)),
   );
   await press(el, "select");
-  // The table turns narrow a frame after its resize observer first reports, in the 414 px test
-  // window, and the rows move; a drag started before then often lost its press.
   const table = await tableOf(el);
   await vi.waitFor(() => expect(table.hasAttribute("narrow")).toBe(true));
   await userEvent.dragAndDrop(

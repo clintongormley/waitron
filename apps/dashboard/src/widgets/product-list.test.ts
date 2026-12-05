@@ -4435,7 +4435,6 @@ describe("a product's variants in the list", () => {
         await page.viewport(width, 844);
         const { table, root } = await mountDeli();
         await openVariants(root, table, "cecina");
-        // The table turns narrow a frame after it resizes.
         for (let i = 0; i < 3; i += 1) await new Promise(requestAnimationFrame);
         expect(table.hasAttribute("narrow")).toBe(width === 390);
         expect(rowKeys(root)).toEqual([
@@ -4859,7 +4858,6 @@ describe("the Products tree's Name column", () => {
       await page.viewport(restore.width, restore.height);
     });
 
-    /** The table sets `narrow` a frame after it resizes; three frames cover that and the layout. */
     async function mountPhone(props: Partial<ProductList> = {}) {
       const mounted = await mountDeep(props);
       for (let i = 0; i < 3; i += 1) await new Promise(requestAnimationFrame);

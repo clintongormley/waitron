@@ -625,8 +625,7 @@ export class ProductList extends LitElement {
     });
   }
 
-  /** Lays out for the table's width at once; the browser calls it as it shows a list it drew hidden,
-   * which would otherwise draw its first visible frame in the hidden layout. */
+  /** Lays out for the table's width at once; the browser calls it as it shows a list it drew hidden. */
   fitShownTable(): void {
     this.#fitWidth();
     this.#table()!.measureWidth();
