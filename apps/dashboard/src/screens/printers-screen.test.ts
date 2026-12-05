@@ -1892,14 +1892,12 @@ describe("printers-screen", () => {
       transportName("network_tcp", "es-ES"),
     );
     expect(text(el, "[data-test=printer-connection-p1]")).toBe("Cualquier agente del local");
-    pressCloseDetails(el);
-    await flush(el);
+    await closeDetails(el);
     printerRowLink(el, "p2").click();
     await flush(el);
     expect(text(el, "[data-test=printer-transport-p2]")).toBe(transportName("cloud_poll", "es-ES"));
     expect(text(el, "[data-test=printer-connection-p2]")).toBe("Directa (sin agente)");
-    pressCloseDetails(el);
-    await flush(el);
+    await closeDetails(el);
     printerRowLink(el, "p3").click();
     await flush(el);
     expect(text(el, "[data-test=printer-detail-connected-through]")).toBe("Kitchen agent");
@@ -4845,15 +4843,17 @@ it("keeps a disabled printer available when adding it again fails", async () => 
   expect(topAlertOf(el, "new-printer-modal")).toBeNull();
 });
 
-it.each(["printer-row-p1", "job-printer-j1"])(
+it.each(["printers", "queue"] as const)(
   "opens printer details then the details form from %s",
-  async (selector) => {
+  async (view) => {
     const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
       api: stubApi(),
     });
     await flush(el);
-    await selectTab(el, selector.startsWith("printer-row") ? "printers" : "queue");
-    q(el, `[data-test=${selector}]`)!.click();
+    await selectTab(el, view);
+    const opener =
+      view === "printers" ? printerRowLink(el, "p1") : q(el, "[data-test=job-printer-j1]")!;
+    opener.click();
     await flush(el);
     expect(q(el, "[data-test=printer-status]")?.checkVisibility()).toBe(true);
     expect(q(el, "[data-test=edit-printer-modal]")).toBeNull();
@@ -4871,6 +4871,7 @@ async function closeDetails(el: PrintersScreen): Promise<void> {
   const closed = dialogClosed(q(el, "[data-test=printer-details-modal]")!);
   q(el, "[data-test=printer-details-close]")!.click();
   await closed;
+  await expect.poll(() => location.pathname).not.toContain("/printer/");
   await flush(el);
 }
 
@@ -5950,15 +5951,17 @@ it("keeps printer status live without replacing a name draft in the details form
   );
 });
 
-it("explains an unknown printer URL and lets you return to the list", async () => {
-  history.replaceState(null, "", "/printers/view/printers/printer/missing");
+it("clears unknown printer settings from the address and keeps unrelated query values", async () => {
+  history.replaceState(
+    null,
+    "",
+    "/printers/view/printers/printer/missing/editor/calibrate/step/2?keep=1",
+  );
   const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api: stubApi() });
   await flush(el);
-  expect(text(el, '[data-test=printer-details-body] [role="status"]')).toContain(
-    codeMessage("printer.not_found"),
-  );
-  pressCloseDetails(el);
-  await flush(el);
+  expect(text(el, "p.error")).toBe(codeMessage("printer.not_found"));
+  expect(detailsOpen(el)).toBe(false);
+  expect(location.pathname + location.search).toBe("/printers/view/printers?keep=1");
   expect(q(el, "[data-test=printer-row-p1]")).not.toBeNull();
 });
 
@@ -16382,7 +16385,7 @@ describe("the printers and print agents tables' row click", () => {
     expect(location.pathname).toBe("/printers/view/printers");
   });
 
-  it("hands focus back to the clicked printer row's button when the details close, in a browser that does not focus a clicked button", async () => {
+  it("hands focus back to the printer row link when the details close, even if the click did not focus it", async () => {
     const { el, table } = await mountOn("printers");
     const { button, click } = await rowParts(table, "receipt:p1");
     keepFocusOnClick(table);
