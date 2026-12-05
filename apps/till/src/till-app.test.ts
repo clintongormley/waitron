@@ -5680,7 +5680,7 @@ describe("till-app", () => {
     });
     const c = await toCounter(el);
     c.store.addProduct(coffee, "2");
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
     onTestFinished(() => void vi.useRealTimers());
     emit(c, "confirm-payment", { method: "cash", amount: "5" });
     await vi.advanceTimersByTimeAsync(0);
@@ -5851,7 +5851,7 @@ describe("till-app", () => {
     const c = await toCounter(el);
     stream.event("ready");
     await flush(el);
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
     onTestFinished(() => void vi.useRealTimers());
     c.store.addProduct(coffee, "2");
     emit(c, "confirm-payment", { method: "cash", amount: "5" });
@@ -6140,10 +6140,11 @@ describe("till-app", () => {
 
     it("reads the status on opening, and every 5 s while an attempt waits or sends, until it ends", async () => {
       try {
+        const sending = deferred<InvoiceDeliveryStatus>();
         const getInvoiceDeliveries = vi
           .fn()
           .mockResolvedValueOnce(statusOf(attempt()))
-          .mockResolvedValueOnce(statusOf(attempt({ status: "sending", printerHold: "paper_out" })))
+          .mockReturnValueOnce(sending.promise)
           .mockResolvedValue(statusOf(attempt({ status: "sent" })));
         const { el, id } = await soldF1({ getInvoiceDeliveries }, true);
         await pass(el, 0);
@@ -6153,6 +6154,10 @@ describe("till-app", () => {
         expect(getInvoiceDeliveries).toHaveBeenCalledTimes(1);
         await pass(el, 1);
         expect(getInvoiceDeliveries).toHaveBeenCalledTimes(2);
+        await pass(el, 5_000);
+        expect(getInvoiceDeliveries).toHaveBeenCalledTimes(2);
+        sending.resolve(statusOf(attempt({ status: "sending", printerHold: "paper_out" })));
+        await pass(el, 0);
         expect(deliveryLine(el)).toBe("Esperando en la impresora de oficina: sin papel.");
         await pass(el, 5_000);
         expect(getInvoiceDeliveries).toHaveBeenCalledTimes(3);
@@ -6175,7 +6180,7 @@ describe("till-app", () => {
         });
         await pass(el, 0);
         expect(getInvoiceDeliveries).toHaveBeenCalledOnce();
-        const delivery = intervals!.mock.calls.findLastIndex(([, delay]) => delay === 5_000);
+        const delivery = intervals!.mock.calls.map(([, delay]) => delay).lastIndexOf(5_000);
         expect(delivery).toBeGreaterThanOrEqual(0);
         const timer = intervals!.mock.results[delivery]!.value;
         clears = vi.spyOn(globalThis, "clearInterval");

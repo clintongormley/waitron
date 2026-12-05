@@ -573,7 +573,6 @@ export class TillDocumentDelivery {
   }
 
   #scheduleDeliveryReread(target: TicketDeliveryTarget, session: number, visit: number): void {
-    // Reset the full delay after a read that still needs a follow-up.
     this.stopDeliveryReread();
     const stale =
       this.#view.invoiceDeliveriesReadFailed ||

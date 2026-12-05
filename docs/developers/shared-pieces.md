@@ -117,13 +117,11 @@ see [Primitives](design-system.md#primitives).
 - `popupPlacement` calculates where to put an anchored pop-up and how much height it can use. Open **Team actions**.
 - `TickingClock` starts a timer when a view connects and stops it when the view disconnects. It
   redraws the view by default. With `onTick`, each tick runs your callback in place of the redraw.
-  The clock uses `shouldUpdate` only for redraws. Pass, Station, the kitchen-screen notice,
-  Diagnostics and Demo printer use the callback to refresh from the box.
-  Use `{ startOnConnect: false }` with `start()` and `stop()` when the view
-  controls when it needs ticks. The Till stops the clock on its first delivery tick so each
-  follow-up gets a full delay from the read that schedules it. Use `liveGate` for a fixed interval
-  paired with live events. Use
-  `queuedLiveRefresh` when live events must queue behind an in-flight read.
+  The clock uses `shouldUpdate` only for redraws. Use `{ startOnConnect: false }` with `start()`
+  and `stop()` when the view controls when it needs ticks. The Till stops the clock on its first
+  delivery tick so that the same timer cannot start another read while its answer is pending.
+  For a timer that also follows live events, use `liveGate`. Use `queuedLiveRefresh` when live
+  events must queue behind an in-flight read.
   [TickingClock](../../packages/ui/src/ticking-clock.ts), [live refresh](../../apps/till/src/state/live-gate.ts)
 - `subscribeLocalDay` updates relative date labels at local midnight and catches up when a tab becomes visible. [Source](../../packages/shared/src/date-time.ts)
 - `watchFirstRead` stages loading feedback and `firstReadNotice` displays it. `readStateCopy` supplies the waiting and retry wording. Each screen supplies its failure message. [Timer](../../packages/ui/src/first-read.ts), [notice](../../packages/ui/src/first-read-notice.ts), [wording](../../packages/ui/src/i18n/read-state-strings.ts)
