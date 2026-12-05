@@ -135,11 +135,13 @@ async function charges(billId: string) {
   delete bill.billNumber;
   const payments = await get(`/api/working-orders/${billId}/payments`);
   expect(payments.status).toBe(200);
+  const balance = { ...(payments.json as Record<string, unknown>) };
+  delete balance.revision;
   const lines = await get(`/api/working-orders/${billId}/lines`);
   expect(lines.status).toBe(200);
   return {
     bill,
-    payments: payments.json,
+    payments: balance,
     lines: (lines.json.lines as Record<string, unknown>[]).map((line) => ({
       id: line.id,
       lineNo: line.lineNo,
