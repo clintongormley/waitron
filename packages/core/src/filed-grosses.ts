@@ -5,43 +5,54 @@ import {
   basisPointsToDecimal,
   compareDecimal,
   decimal,
+  decimalToCents,
   percentOf,
-  subtractDecimal,
   centsToDecimal,
 } from "@waitron/shared";
 
 type FiledRow = Pick<typeof saleLines.$inferSelect, "id" | "lineTotal" | "lineGross" | "vatRate">;
 
 /**
- * Each of a sale's filed rows' gross by row id: its `line_gross`, or, where that is null, its
- * share of the filed VAT band at its rate. `rows` are all the sale's rows.
+ * Each of a sale's filed rows' gross by row id: its `line_gross`, or, where that is null, its base
+ * with its VAT, moved a cent at a time, from the last such row back, until the rows at its rate
+ * add up to the filed VAT bands at that rate. `rows` are all the sale's rows.
  */
 export function receiptGrosses(
   rows: readonly FiledRow[],
   bands: readonly { rate: string; base: string; tax: string }[],
 ): Map<string, Decimal> {
-  const amounts = new Map(
+  const cents = new Map(
     rows.map((row) => {
       const base = centsToDecimal(row.lineTotal);
       return [
         row.id,
-        row.lineGross === null
-          ? addDecimal(base, percentOf(base, basisPointsToDecimal(row.vatRate)))
-          : centsToDecimal(row.lineGross),
+        row.lineGross ??
+          decimalToCents(addDecimal(base, percentOf(base, basisPointsToDecimal(row.vatRate)))),
       ];
     }),
   );
+  const byRate: { rate: Decimal; cents: number }[] = [];
   for (const band of bands) {
-    const atRate = rows.filter(
-      (row) => compareDecimal(basisPointsToDecimal(row.vatRate), decimal(band.rate)) === 0,
-    );
-    const last = [...atRate].reverse().find((row) => row.lineGross === null);
-    if (last === undefined) continue;
-    // The filed VAT group owns rounding; only an absent line gross takes its remainder.
-    let remainder = addDecimal(decimal(band.base), decimal(band.tax));
-    for (const row of atRate)
-      if (row.id !== last.id) remainder = subtractDecimal(remainder, decimal(amounts.get(row.id)!));
-    amounts.set(last.id, remainder);
+    const rate = decimal(band.rate);
+    const gross = decimalToCents(decimal(band.base)) + decimalToCents(decimal(band.tax));
+    const same = byRate.find((total) => compareDecimal(total.rate, rate) === 0);
+    if (same === undefined) byRate.push({ rate, cents: gross });
+    else same.cents += gross;
   }
-  return amounts;
+  for (const band of byRate) {
+    const atRate = rows.filter(
+      (row) => compareDecimal(basisPointsToDecimal(row.vatRate), band.rate) === 0,
+    );
+    const open = atRate.filter((row) => row.lineGross === null).reverse();
+    if (open.length === 0) continue;
+    // The filed band owns rounding: rows with no stored gross take its difference from their own
+    // figures, a cent each in turn.
+    let left = band.cents - atRate.reduce((sum, row) => sum + cents.get(row.id)!, 0);
+    for (let i = 0; left !== 0; i = (i + 1) % open.length) {
+      const step = Math.sign(left);
+      cents.set(open[i]!.id, cents.get(open[i]!.id)! + step);
+      left -= step;
+    }
+  }
+  return new Map([...cents].map(([id, amount]) => [id, centsToDecimal(amount)]));
 }
