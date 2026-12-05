@@ -2283,7 +2283,7 @@ describe("the end screen says how the corrective full invoice went", () => {
   });
 
   it.each(["queued", "sending"] as const)(
-    "says it is waiting at the office printer, and what to do, as Find a bill does, while the box reports the %s A4 job out of paper",
+    "names the office printer and that it is out of paper, as Find a bill does, while the box reports the %s A4 job out of paper",
     async (status) => {
       const el = await finished(
         sentCorrective({ medium: "a4", status, printerHold: "paper_out", printerName: "Office" }),
@@ -2291,7 +2291,7 @@ describe("the end screen says how the corrective full invoice went", () => {
       expect(lines(el)).toEqual([
         finishedWords(),
         "A corrective invoice for Acme SL (−€4.50) is waiting at the office printer.",
-        "Office is out of paper. Add paper and it will print.",
+        "Office is out of paper.",
       ]);
     },
   );
@@ -2308,7 +2308,7 @@ describe("the end screen says how the corrective full invoice went", () => {
     expect(lines(el)).toEqual([
       finishedWords(),
       "A corrective invoice for Acme SL (−€4.50) is waiting at the office printer.",
-      "Waiting at Office (paper jam). Check the printer. It will print when ready.",
+      "Waiting at Office (paper jam). It will print when ready.",
     ]);
   });
 

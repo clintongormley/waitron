@@ -646,9 +646,7 @@ describe("till-app: the party's bills and Finish table", () => {
     await flush(el);
 
     const text = banner(el)!.textContent!;
-    expect(text).toContain(
-      "A bill on this table owes nothing but still holds money. Refund it before finishing the table",
-    );
+    expect(text).toContain("A bill on this table owes nothing but still holds money.");
     expect(text).not.toContain(codeMessage("bill.payments_received"));
     expect(tableOrder(el)!.finishRefused).toBe(false);
     expect(tableOrder(el)!.orderId).toBe("wo-4");
@@ -5378,7 +5376,7 @@ describe("till-app: paying a bill by its state", () => {
     expect(banner(el)!.textContent).not.toContain(t("sale.error"));
   });
 
-  it("takes no single payment for a partly paid bill, and says to take the rest as a bill payment", async () => {
+  it("takes no single payment for a partly paid bill, and says the bill already holds a part payment", async () => {
     const partly: PartyBill = { ...checkBill, outstanding: "10.00", hasPayments: true };
     const { el } = await mountApp({ getPartyBills: vi.fn().mockResolvedValue([tabBill, partly]) });
     const order = await openPartyTable(el);

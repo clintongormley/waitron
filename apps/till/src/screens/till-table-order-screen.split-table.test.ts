@@ -2297,7 +2297,9 @@ describe("A803 split: a read and a selected bill", () => {
 
     const line = refusalLine(el)!;
     expect(line.getAttribute("role")).toBe("alert");
-    expect(sentence(el)).toBe("Take over unsent items from Ana and Luis before splitting.");
+    expect(sentence(el)).toBe(
+      "This table cannot be split while there are unsent items from Ana and Luis.",
+    );
     expect(split(el).variant).toBe("secondary");
     expect(split(el).disabled).toBe(true);
   });
@@ -2321,7 +2323,9 @@ describe("A803 split: a read and a selected bill", () => {
     const { el } = await selected();
     el.partyDrafts = [draft("b1", "ana", "Ana"), draft("b3", "x", "")];
     await settled(el);
-    expect(sentence(el)).toBe("Take over the unsent items before splitting.");
+    expect(sentence(el)).toBe(
+      "This table cannot be split while another person still has unsent items.",
+    );
     setLocale("es-ES");
     el.requestUpdate();
     await settled(el);

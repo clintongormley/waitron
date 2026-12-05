@@ -904,7 +904,7 @@ it("says a served free item cannot come back and offers no refund for every port
   expect(root(el).querySelector('input[name="refund"]')).toBeNull();
   expect(freeLine(el)).toBeUndefined();
   expect(root(el).querySelector("[data-free-served]")?.textContent?.trim()).toBe(
-    "A dish given free with this one has been served, so it cannot come back with it. Cancel this dish here, then refund it from the receipt.",
+    "A dish given free with this one has been served, so it cannot come back with it.",
   );
   expect(button(el).textContent?.trim()).toBe("Cancel");
   await pickReason(el);

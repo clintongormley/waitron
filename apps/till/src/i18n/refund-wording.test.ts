@@ -7,21 +7,18 @@ describe("A803 refund wording", () => {
   it.each([
     ["cancel_item.refund_at_till", "Refund it at a till: choose Refund on the receipt."],
     ["held.discard_holds_money", "This order still holds money from a payment."],
-    [
-      "table.finish_bill_holds_money",
-      "A bill on this table owes nothing but still holds money. Refund it before finishing the table",
-    ],
+    ["table.finish_bill_holds_money", "A bill on this table owes nothing but still holds money."],
     [
       "bill.received_exceeds_total_excess",
-      "Moving these items would leave this bill owing {amount} less than has already been paid on it. Refund {amount} first, or move fewer items.",
+      "Moving these items would leave this bill owing {amount} less than has already been paid on it.",
     ],
     [
       "bill.received_exceeds_total_send_excess",
-      "Sending these dishes would leave this bill owing {amount} less than has already been paid on it. Refund {amount} first.",
+      "Sending these dishes would leave this bill owing {amount} less than has already been paid on it.",
     ],
     [
       "bill.received_exceeds_total_merge_excess",
-      "Merging would leave this bill owing {amount} less than has already been paid on it. Refund {amount} first, or keep the bills apart.",
+      "Merging would leave this bill owing {amount} less than has already been paid on it.",
     ],
     [
       "bill.refund_excess_bill_gone",
@@ -29,7 +26,7 @@ describe("A803 refund wording", () => {
     ],
     [
       "bill.received_exceeds_total_line_excess",
-      "This change would leave this bill owing {amount} less than has already been paid on it. Change less, or refund {amount} first.",
+      "This change would leave this bill owing {amount} less than has already been paid on it.",
     ],
     ["bill.refund_excess", "Refund {amount}"],
     ["bill_pay.refunded", "Refunded: {amount}"],
@@ -145,13 +142,13 @@ describe("Refund names the receipt's action in English", () => {
     expect(en["find_page.refund"]).toBe("Refund");
   });
 
-  it("tells the checkbox from the receipt's Refund where a sentence names both", () => {
+  it("names a served free dish as the reason the refund cannot go ahead", () => {
     const tables = CODE_TABLES as Record<string, Record<string, { en: string }>>;
     expect(tables.FREE_ITEM_WITH_DISH!.served!.en).toBe(
-      "A dish given free with this one has been served, so it cannot come back with it. Untick Refund to cancel this dish, then refund it from the receipt.",
+      "A dish given free with this one has been served, so it cannot come back with it.",
     );
     expect(freeItemAtFinishMessage("served", "en")).toBe(
-      "A dish given free on this bill has been served, so the paid dishes cannot all be refunded here. Untick Refund on one of them, then refund it from the receipt.",
+      "A dish given free on this bill has been served, so the paid dishes cannot all be refunded here.",
     );
   });
 
@@ -179,19 +176,19 @@ describe("Devolución names the receipt's action in Spanish", () => {
     ["cancel_item.refund_at_till", "Devuélvelo en una caja: elige Devolución en el ticket."],
     [
       "cancel_item.free_served",
-      "Un plato por invitación que iba con este ya se ha servido, así que no puede volver con él. Cancela este plato aquí y después devuélvelo desde el ticket.",
+      "Un plato por invitación que iba con este ya se ha servido, así que no puede volver con él.",
     ],
   ] as const)("%s", (key, wording) => {
     expect(es[key]).toBe(wording);
   });
 
-  it("tells the checkbox from the receipt's Devolución where a sentence names both", () => {
+  it("names a served free dish as the reason the refund cannot go ahead", () => {
     const tables = CODE_TABLES as Record<string, Record<string, { es: string }>>;
     expect(tables.FREE_ITEM_WITH_DISH!.served!.es).toBe(
-      "Un plato por invitación que iba con este ya se ha servido, así que no puede volver con él. Desmarca Devolución para cancelar este plato y después devuélvelo desde el ticket.",
+      "Un plato por invitación que iba con este ya se ha servido, así que no puede volver con él.",
     );
     expect(freeItemAtFinishMessage("served", "es")).toBe(
-      "Un plato por invitación de esta cuenta ya se ha servido, así que aquí no pueden devolver dinero todos los platos pagados. Desmarca Devolución en uno de ellos y después devuélvelo desde el ticket.",
+      "Un plato por invitación de esta cuenta ya se ha servido, así que aquí no se pueden devolver todos los platos pagados.",
     );
   });
 

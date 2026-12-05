@@ -2056,7 +2056,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     await expect
       .poll(() => finishDialog(el)?.refusal)
       .toBe(
-        "A dish given free on this bill can no longer come back with the paid dishes ticked here: the bill changed since this window opened. The window now shows it as it is: check the dishes and choose again.",
+        "A dish given free on this bill can no longer come back with the paid dishes ticked here: the bill changed since this window opened. The window now shows it as it is.",
       );
     expect(getCancellation).toHaveBeenCalledTimes(4);
     expect(finishDialog(el)!.freeItems).toEqual({ "line-w": ["line-1"] });

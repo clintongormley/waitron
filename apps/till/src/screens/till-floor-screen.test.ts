@@ -299,14 +299,8 @@ describe("till-floor-screen", () => {
   });
 
   it.each([
-    [
-      "en-GB",
-      "This device's profile doesn't allow that. It can be changed in the dashboard, under Device profiles.",
-    ],
-    [
-      "es-ES",
-      "El perfil de este dispositivo no lo permite. Se puede cambiar en el panel, en Perfiles de dispositivo.",
-    ],
+    ["en-GB", "This device's profile doesn't allow that."],
+    ["es-ES", "El perfil de este dispositivo no lo permite."],
   ])(
     "refuses to seat a free table on a device whose profile cannot take orders, in %s",
     async (locale, words) => {
@@ -361,7 +355,7 @@ describe("till-floor-screen", () => {
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector("till-seat-dialog")).toBeNull();
     expect(el.shadowRoot!.querySelector("[data-floor-refusal]")?.textContent?.trim()).toBe(
-      "This device's profile doesn't allow that. It can be changed in the dashboard, under Device profiles.",
+      "This device's profile doesn't allow that.",
     );
     expect(seen.detail).toBeUndefined();
   });

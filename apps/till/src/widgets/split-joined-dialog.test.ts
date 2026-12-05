@@ -194,7 +194,7 @@ it("explains a Split with no table chosen beside the field", async () => {
   await typeSeats(el, "6");
   await press(el);
   expect(seen.confirmed).toEqual([]);
-  expect(pick(el).error).toBe("Choose at least 1 table.");
+  expect(pick(el).error).toBe("No tables selected to split off.");
   expect(foot(el).error).toBe("Correct the highlighted fields to continue.");
 });
 
@@ -347,7 +347,7 @@ it("speaks Spanish", async () => {
   await choose(el, []);
   await typeSeats(el, "4");
   await press(el);
-  expect(pick(el).error).toBe("Elige al menos 1 mesa.");
+  expect(pick(el).error).toBe("No hay mesas seleccionadas para separar.");
 });
 
 for (const [width, height] of [

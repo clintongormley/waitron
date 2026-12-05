@@ -768,10 +768,9 @@ Detail: [backlog/dashboard.md](backlog/dashboard.md).
 
 _Formerly entries spread across the old sections, C125 among them; part of A9._ Detail: [backlog/languages.md](backlog/languages.md).
 
-- **A1879. Refusals say what failed.** Finish the Till wording on Floor, Counter and refunds.
-  Check the remaining printer, already-issued invoice, bill-closing, equipment, office printer
-  and Box status messages. Then do Dashboard, server and setup, and the separate fiscal wording
-  change.
+- **A1879. Refusals say what failed.** Check the remaining Till refund and box-status notice
+  hints, then update Dashboard, server, setup, print agent and recovery pack. Keep the fiscal
+  module wording in its own change.
   [Plan](superpowers/plans/2026-12-05-a1879-refusal-copy.md)
 
 - **Native speaker review** (bundle of 3, size S, needs a third party). [Detail](backlog/languages.md#bundle-native-speaker-review)

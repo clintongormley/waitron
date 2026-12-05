@@ -902,8 +902,8 @@ describe("a refusal's own reads have a time limit", () => {
 
 describe("the sentence when party.out_of_date's table could not be read again (the owner's words, 2026-11-05)", () => {
   const WORDS = [
-    ["en", "The table was updated by somebody else. Try to Split again."],
-    ["es-ES", "Otra persona ha actualizado la mesa. Intenta Separar de nuevo."],
+    ["en", "The table was updated by somebody else."],
+    ["es-ES", "Otra persona ha actualizado la mesa."],
   ] as const;
 
   it.each(WORDS)("in %s the foot says the owner's words", async (language, words) => {
@@ -1181,7 +1181,7 @@ describe("a party's first bill arriving behind the panel, and a press", () => {
       ["Luis", takeOverFrom("Luis")],
       [null, t("table.split_taken_unnamed")],
     ] as const)(
-      "the server's state naming someone else (%s), its floor read hung: the next press sends nothing and the foot says to take over",
+      "the server's state naming someone else (%s), its floor read hung: the next press sends nothing and the foot says who has unsent items",
       async (editorName, words) => {
         const state = noEdit("b9", { editorVersion: 1, draftId: "d-luis", draftRevision: 1 });
         const { el } = await reloadOut({
@@ -1448,7 +1448,7 @@ describe("a refusal naming someone else's hold on a bill whose drafts did not an
     expect(el.shadowRoot!.querySelector(".error")).toBeNull();
   }
 
-  it("its drafts reads failing since the table opened: the next press sends nothing and the foot says to take over", async () => {
+  it("its drafts reads failing since the table opened: the next press sends nothing and the foot says who has unsent items", async () => {
     const el = await billTwoTicked({
       listDrafts: vi.fn().mockRejectedValue(lost()),
       splitTable: refusedFor(),
@@ -1458,7 +1458,7 @@ describe("a refusal naming someone else's hold on a bill whose drafts did not an
     await secondPressStops(el);
   });
 
-  it("its drafts reads failing since the table opened, and hung from the press: the sentence at the limit, then the next press sends nothing and the foot says to take over", async () => {
+  it("its drafts reads failing since the table opened, and hung from the press: the sentence at the limit, then the next press sends nothing and the foot says who has unsent items", async () => {
     const el = await billTwoTicked({
       listDrafts: vi.fn().mockRejectedValue(lost()),
       splitTable: refusedFor(),
@@ -1473,7 +1473,7 @@ describe("a refusal naming someone else's hold on a bill whose drafts did not an
     await secondPressStops(el);
   });
 
-  it("a state recorded at the tick, its drafts reads failing since: the next press sends nothing and the foot says to take over", async () => {
+  it("a state recorded at the tick, its drafts reads failing since: the next press sends nothing and the foot says who has unsent items", async () => {
     const el = await billTwoTicked({ splitTable: refusedFor() });
     api.listDrafts!.mockReset().mockRejectedValue(lost());
     await press(el, "[data-split-confirm]");
