@@ -107,8 +107,8 @@ export function buildReceiptDocument(input: ReceiptDocumentInput): ReceiptDocume
   const align = (alignment: "left" | "center"): void => {
     elements.push({ kind: "align", alignment });
   };
-  // A restatement can leave a "21%" mark beside "A" or an unmarked amount: padding every amount to
-  // the widest mark keeps them in one column. Letters alone stay as they are.
+  // A restatement can leave a "21%" mark beside "A" or an unmarked amount: padding each item row's
+  // amount to the widest mark keeps those amounts in one column. Letters alone stay as they are.
   const markWidth = Math.max(
     0,
     ...facts.sections.flatMap((section) => {

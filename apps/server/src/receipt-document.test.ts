@@ -2302,11 +2302,16 @@ describe("the corrective invoice (R5)", () => {
 });
 
 describe("restated receipt amounts on narrow paper", () => {
-  const restated = (name: string, paperWidth: "58mm" | "80mm"): string[] => {
+  const restated = (name: string, paperWidth: "58mm" | "80mm", meal?: string): string[] => {
     const sample = RESTATEMENTS[name]!;
+    const lines = sample.lines.map((line) =>
+      meal !== undefined && line.descriptions["en-GB"] === "Meal"
+        ? { ...line, descriptions: { "en-GB": meal } }
+        : line,
+    );
     return printedLines(
       formatReceipt({
-        result: { ...sample, qr: "" },
+        result: { ...sample, lines, qr: "" },
         issuer: sample.issuer!,
         receipt: sample.receiptTrim,
         venueAddress: [],
@@ -2339,6 +2344,25 @@ describe("restated receipt amounts on narrow paper", () => {
       );
       expect(amounts.filter((line) => / 21% *$/u.test(line))).toHaveLength(2);
       expect(amounts.filter((line) => /\d *$/u.test(line))).toHaveLength(2);
+      const lastDigit = (line: string): number => line.search(/\d\.\d{2}(?!.*\d\.\d{2})/u) + 3;
+      expect(new Set(amounts.map(lastDigit)).size).toBe(1);
+    },
+  );
+
+  it.each([
+    ["rate-given-back", "58mm", "Grilled sea bass with lemon and garlicky sauce"],
+    ["rate-given-back", "80mm", "Grilled sea bass with lemon butter"],
+    ["one-rate-left", "58mm", "Grilled sea bass with lemon and garlicky sauce"],
+    ["one-rate-left", "80mm", "Grilled sea bass with lemon butter"],
+  ] as const)(
+    "on %s at %s, ends an amount pushed under a long dish name in the same column",
+    (name, paperWidth, meal) => {
+      const lines = restated(name, paperWidth, meal);
+      const amounts = lines.filter((line) =>
+        /^(?:1 | +|Reduction).* -?\d+\.\d{2}(?: +(?:[A-Z]|\d+%))? *$/u.test(line),
+      );
+      expect(amounts).toContainEqual(expect.stringMatching(/^ +10\.00\b/u));
+      expect(amounts.length).toBeGreaterThanOrEqual(3);
       const lastDigit = (line: string): number => line.search(/\d\.\d{2}(?!.*\d\.\d{2})/u) + 3;
       expect(new Set(amounts.map(lastDigit)).size).toBe(1);
     },

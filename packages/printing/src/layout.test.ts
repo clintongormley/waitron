@@ -144,6 +144,13 @@ describe("labelAmountLines", () => {
     expect(line).toBe("  Extra herbs ×2" + " ".repeat(columns - 22) + "1,50 €");
   });
 
+  it("keeps an amount's trailing spaces when it drops to its own line", () => {
+    expect(labelAmountLines("x".repeat(28), "1.80 A  ", 30)).toEqual([
+      "x".repeat(28),
+      " ".repeat(22) + "1.80 A  ",
+    ]);
+  });
+
   it("wraps an amount wider than the paper onto right-aligned lines of its own", () => {
     expect(labelAmountLines("Invoice", "ORDER-REFERENCE-2026/000123", 20)).toEqual([
       "Invoice",
