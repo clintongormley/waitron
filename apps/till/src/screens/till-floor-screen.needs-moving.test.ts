@@ -340,7 +340,7 @@ describe("till-floor-screen: a table that needs moving", () => {
       seats: 6,
     });
     await settle(el);
-    expect(refusal(el)).toBe("Table 3 needs moving. Mark it moved first.");
+    expect(refusal(el)).toBe("Table 3 needs moving.");
   });
 
   it("clears a refusal once a later write succeeds", async () => {
@@ -373,7 +373,7 @@ describe("till-floor-screen: a table that needs moving", () => {
       seats: 6,
     });
     await settle(el);
-    expect(refusal(el)).toBe("Table 3 needs moving. Mark it moved first.");
+    expect(refusal(el)).toBe("Table 3 needs moving.");
 
     setLocale("es");
     api.markMovedToday.mockRejectedValueOnce({ code: "table.needs_moving", tableId: "t9" });
@@ -391,14 +391,14 @@ describe("till-floor-screen: a table that needs moving", () => {
     await tap(el, "t3");
     moveDialog(el)!.querySelector<HTMLElement>("[data-mark-moved]")!.click();
     await settle(el);
-    expect(refusal(el)).toBe("La mesa 3 está por mover. Márcala como movida primero.");
+    expect(refusal(el)).toBe("La mesa 3 está por mover.");
 
     el.tables = [moving("t3", 12, { name: "Ventana" })];
     await el.updateComplete;
     await tap(el, "t3");
     moveDialog(el)!.querySelector<HTMLElement>("[data-mark-moved]")!.click();
     await settle(el);
-    expect(refusal(el)).toBe("Ventana está por mover. Márcala como movida primero.");
+    expect(refusal(el)).toBe("Ventana está por mover.");
   });
 
   it("offers no Mark moved on a device that cannot change today's plan", async () => {

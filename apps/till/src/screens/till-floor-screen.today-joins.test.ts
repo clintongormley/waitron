@@ -290,7 +290,7 @@ describe("till-floor-screen: dragging on today's plan — joins and seating", ()
     });
     expect(el.shadowRoot!.querySelector("till-today-seats-dialog")).toBeNull();
     expect(drawnAt(el, "t1")).toBe(2);
-    expect(refusal(el)).toBe("That table needs clearing first. Mark it cleared, then try again");
+    expect(refusal(el)).toBe("That table needs clearing");
     expect(refreshes.count).toBe(1);
   });
 
@@ -677,7 +677,7 @@ describe("till-floor-screen: dragging on today's plan — joins and seating", ()
     await drop(el, { tableId: "t1", x: 17, y: 3, targetId: "t2" });
     await settle(el);
 
-    expect(refusal(el)).toBe("That table needs clearing first. Mark it cleared, then try again");
+    expect(refusal(el)).toBe("That table needs clearing");
     expect(el.shadowRoot!.querySelector("till-seat-dialog, till-today-seats-dialog")).toBeNull();
     expect(api.joinTables).not.toHaveBeenCalled();
   });
@@ -691,7 +691,7 @@ describe("till-floor-screen: dragging on today's plan — joins and seating", ()
     await drop(el, { tableId: "t1", x: 17, y: 3, targetId: "t2" });
     await settle(el);
 
-    expect(refusal(el)).toBe("Table 2 needs moving. Mark it moved first.");
+    expect(refusal(el)).toBe("Table 2 needs moving.");
     expect(el.shadowRoot!.querySelector("till-today-seats-dialog")).toBeNull();
     expect(api.joinTables).not.toHaveBeenCalled();
   });

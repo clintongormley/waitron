@@ -215,16 +215,16 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "No hay nada que registrar sin pagar en esta cuenta. Comprueba que has elegido la cuenta correcta",
   },
   "tab.already_open": {
-    en: "Another party is already seated at this table. Check the floor and try again",
-    es: "Ya hay clientes sentados en esta mesa. Revisa la sala e inténtalo de nuevo",
+    en: "Another party is already seated at this table",
+    es: "Ya hay clientes sentados en esta mesa",
   },
   "table.needs_clearing": {
-    en: "That table needs clearing first. Mark it cleared, then try again",
-    es: "Esa mesa está por recoger. Márcala como recogida e inténtalo de nuevo",
+    en: "That table needs clearing",
+    es: "Esa mesa está por recoger",
   },
   "table.needs_moving": {
-    en: "That table needs moving. Mark it moved first",
-    es: "Esa mesa está por mover. Márcala como movida primero",
+    en: "That table needs moving",
+    es: "Esa mesa está por mover",
   },
 
   "table.booked": {

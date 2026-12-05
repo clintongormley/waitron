@@ -402,8 +402,8 @@ describe("drop seating", () => {
   const clearing = table("b", "2", { condition: "needs_clearing" });
   const moving = table("b", "2", { today: today({ needsMoving: true }) });
   const fixed = table("a", "1", { today: today({ fixed: true }) });
-  const clearFirst = "That table needs clearing first. Mark it cleared, then try again";
-  const moveFirst = "Table 2 needs moving. Mark it moved first.";
+  const clearFirst = "That table needs clearing";
+  const moveFirst = "Table 2 needs moving.";
 
   it.each([
     { blocked: clearing, reason: clearFirst, needs: "clearing" },

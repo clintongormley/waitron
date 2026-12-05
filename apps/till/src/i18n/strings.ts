@@ -1522,8 +1522,8 @@ export const en = {
   "floor.move_title_named": "{table} needs moving",
   "floor.move_body":
     "Mark it moved once it stands, is put away or is taken apart as the new layout has it.",
-  "floor.needs_moving_first": "Table {table} needs moving. Mark it moved first.",
-  "floor.needs_moving_first_named": "{table} needs moving. Mark it moved first.",
+  "floor.needs_moving_first": "Table {table} needs moving.",
+  "floor.needs_moving_first_named": "{table} needs moving.",
   "floor.booked_first": "Table {table} has a booking. Move or cancel it first.",
   "floor.booked_first_named": "{table} has a booking. Move or cancel it first.",
   "floor.open_delivery_first": "Finish the open order at Table {table} first.",
@@ -4575,8 +4575,8 @@ export const es: Record<StringKey, string> = {
   "floor.move_title_named": "{table} está por mover",
   "floor.move_body":
     "Márcala como movida cuando esté colocada, guardada o separada como indica el plano nuevo.",
-  "floor.needs_moving_first": "La mesa {table} está por mover. Márcala como movida primero.",
-  "floor.needs_moving_first_named": "{table} está por mover. Márcala como movida primero.",
+  "floor.needs_moving_first": "La mesa {table} está por mover.",
+  "floor.needs_moving_first_named": "{table} está por mover.",
   "floor.booked_first": "La mesa {table} tiene una reserva. Muévela o cancélala primero.",
   "floor.booked_first_named": "{table} tiene una reserva. Muévela o cancélala primero.",
   "floor.open_delivery_first": "Termina primero el pedido abierto de la mesa {table}.",
