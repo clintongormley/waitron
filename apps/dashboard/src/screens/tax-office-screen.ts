@@ -2,6 +2,7 @@ import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { tableNoMatches } from "@waitron/dashboard-kit";
 import {
+  ChangeObserver,
   saveFileUrl,
   FormFeedback,
   UrlStateController,
@@ -12,9 +13,13 @@ import {
 } from "@waitron/ui";
 import {
   formatBytes,
+  formatCalendarDay,
   formatMoney,
   formatPercent,
+  formatRecentDate,
+  formatRecentMinute,
   isCalendarDate,
+  subscribeLocalDay,
   TAX_OFFICE_NUMBER_PATTERNS,
 } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-button.js";
@@ -98,6 +103,11 @@ function monthRange(offset = 0): { from: string; to: string } {
 /** Every invoice the venue issued, for the tax office: find, open, download and print any one. */
 @customElement("dashboard-tax-office-screen")
 export class TaxOfficeScreen extends LitElement {
+  constructor() {
+    super();
+    new ChangeObserver(this, subscribeLocalDay);
+  }
+
   static override styles = [
     baseStyles,
     pageTitleStyles,
@@ -511,14 +521,7 @@ export class TaxOfficeScreen extends LitElement {
   #columns(): DataTableColumn<TaxOfficeInvoiceDto>[] {
     const locale = currentLocale();
     const money = (value: string) => formatMoney(value, locale);
-    const day = (value: string) =>
-      new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(
-        new Date(`${value}T00:00:00Z`),
-      );
-    const venueDay = (instant: string) =>
-      new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: this.timeZone }).format(
-        new Date(instant),
-      );
+    const zone = { timeZone: this.timeZone };
     const lines = (
       invoice: TaxOfficeInvoiceDto,
       part: string,
@@ -560,7 +563,9 @@ export class TaxOfficeScreen extends LitElement {
               invoice.cancelledAt === null
                 ? nothing
                 : html`<span part="cancelled">${t("tax_office.cancelled")}</span
-                    ><span part="mark">${venueDay(invoice.cancelledAt)}</span>`
+                    ><span part="mark"
+                      >${formatRecentDate(invoice.cancelledAt, locale, zone)}</span
+                    >`
             }`;
         },
       },
@@ -576,18 +581,13 @@ export class TaxOfficeScreen extends LitElement {
         label: t("tax_office.col.issued"),
         choosable: "shown",
         cell: (invoice) =>
-          html`${venueDay(invoice.issuedAt)}<span part="mark"
-              >${new Intl.DateTimeFormat(locale, {
-                timeStyle: "short",
-                timeZone: this.timeZone,
-              }).format(new Date(invoice.issuedAt))}</span
-            >${
-              invoice.operationDate === null
-                ? nothing
-                : html`<span part="mark"
-                    >${fill("tax_office.operation_on", { date: day(invoice.operationDate) })}</span
-                  >`
-            }`,
+          html`${formatRecentMinute(invoice.issuedAt, locale, zone)}${
+            invoice.operationDate === null
+              ? nothing
+              : html`<span part="mark"
+                  >${fill("tax_office.operation_on", { date: formatCalendarDay(invoice.operationDate, locale) })}</span
+                >`
+          }`,
       },
       {
         key: "customer",

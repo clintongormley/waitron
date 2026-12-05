@@ -1,4 +1,4 @@
-import { formatRecentMinute } from "@waitron/shared";
+import { formatRecentMinute, subscribeLocalDay } from "@waitron/shared";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { QueryController, type DashboardRequest, type LiveData } from "@waitron/dashboard-kit";
@@ -15,6 +15,7 @@ import type {
 } from "@waitron/dashboard-modules";
 import {
   baseStyles,
+  ChangeObserver,
   draftScopeFor,
   pageTitleStyles,
   saveActionState,
@@ -59,6 +60,7 @@ type Entry = AttendanceDayView["record"]["entries"][number]["entry"];
 export class AttendanceCorrectionsScreen extends LitElement {
   constructor() {
     super();
+    new ChangeObserver(this, subscribeLocalDay);
     new LocaleChangeController(this);
   }
   static override styles = [

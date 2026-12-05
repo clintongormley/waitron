@@ -2,12 +2,12 @@ import "../widgets/handover-report-warning.js";
 import "../widgets/drawer-close-history.js";
 import { renderDepartmentTakings } from "../widgets/department-takings-table.js";
 import { renderOutsidePayments } from "../widgets/outside-payments-table.js";
-import { ContentLanguageController } from "@waitron/ui";
+import { ChangeObserver, ContentLanguageController } from "@waitron/ui";
 import { DashboardQueries } from "../api/query-controller.js";
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { saveFile, baseStyles, pageTitleStyles, type DataTableColumn } from "@waitron/ui";
-import { formatMoney } from "@waitron/shared";
+import { formatMoney, subscribeLocalDay } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-data-table.js";
@@ -51,6 +51,7 @@ type TenderRow = TenderMethodRow & { key: string; device: string };
 export class SalesScreen extends LitElement {
   constructor() {
     super();
+    new ChangeObserver(this, subscribeLocalDay);
     new ContentLanguageController(this);
   }
 

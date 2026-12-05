@@ -18,9 +18,12 @@ clear that filter. You can also narrow the list by the following details.
 - **VAT rate**
 - **Kind**
 
-Choose an invoice's row to see it as a PDF, then print or save it from there. A cancelled
-invoice stays in the list, marked with the day it was cancelled. An invoice made from a receipt
-shows that receipt's number. If the list ends with
+In **Issued**, you see when the venue issued the invoice in its own time zone, for example
+**Today 21:30**. A cancelled invoice stays in the list, marked with its cancellation date,
+such as **Yesterday**.
+
+Choose an invoice's row to see it as a PDF, then print or save it from there. An invoice made
+from a receipt shows that receipt's number. If the list ends with
 **Show more invoices**, choose it to see the rest.
 
 To hand over a whole month, choose **Download**, which names the month of the first date in the

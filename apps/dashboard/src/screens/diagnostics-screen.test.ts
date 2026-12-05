@@ -1,3 +1,4 @@
+import { browserTimeZone } from "@waitron/shared";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { page, userEvent } from "vitest/browser";
@@ -282,6 +283,39 @@ describe("diagnostics-screen", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("redraws a paused log at midnight without another read", async () => {
+    const previousLocale = currentLocale();
+    setLocale("en-GB");
+    vi.useFakeTimers({
+      toFake: ["Date", "setTimeout", "clearTimeout", "setInterval", "clearInterval"],
+    });
+    vi.setSystemTime(new Date(2026, 8, 30, 23, 59, 59));
+    onTestFinished(() => {
+      cleanupWidgets();
+      vi.useRealTimers();
+      setLocale(previousLocale);
+    });
+    const at = new Date(2026, 8, 30, 13, 9, 7).toISOString();
+    const getRecentLogs = vi.fn().mockResolvedValue({
+      lines: [{ at, level: "warn", event: "printer.retry" }],
+      timeZone: browserTimeZone(),
+      oldestScannedAt: null,
+    });
+    const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", {
+      api: stubApi({ getRecentLogs }),
+    });
+    q(el, "[data-test=toggle-pause]")!.click();
+    await el.updateComplete;
+    const label = () => q(el, "[data-test=log] time")?.textContent;
+    expect(label()).toBe("13:09:07");
+    expect(getRecentLogs).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(1500);
+    await el.updateComplete;
+    expect(label()).toBe("Yesterday 13:09:07");
+    expect(getRecentLogs).toHaveBeenCalledTimes(1);
   });
 
   it("single-flights the poll: a tick while a refresh is in flight is skipped", async () => {

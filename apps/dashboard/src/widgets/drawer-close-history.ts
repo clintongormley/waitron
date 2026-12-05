@@ -1,5 +1,5 @@
-import { ContentLanguageController, baseStyles } from "@waitron/ui";
-import { formatMoney, formatRecentMinute } from "@waitron/shared";
+import { ChangeObserver, ContentLanguageController, baseStyles } from "@waitron/ui";
+import { formatMoney, formatRecentMinute, subscribeLocalDay } from "@waitron/shared";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
@@ -73,6 +73,7 @@ export class DrawerCloseHistory extends LitElement {
 
   constructor() {
     super();
+    new ChangeObserver(this, subscribeLocalDay);
     new ContentLanguageController(this);
   }
 

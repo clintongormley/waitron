@@ -5,8 +5,9 @@ import {
   formatClockTime,
   formatLogTimestamp,
   formatRecentMinute,
+  subscribeLocalDay,
 } from "@waitron/shared";
-import { baseStyles, pageTitleStyles, TickingClock } from "@waitron/ui";
+import { baseStyles, ChangeObserver, pageTitleStyles, TickingClock } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-input.js";
@@ -135,6 +136,7 @@ export class DiagnosticsScreen extends LitElement {
 
   constructor() {
     super();
+    new ChangeObserver(this, subscribeLocalDay);
     new TickingClock(this, POLL_MS, undefined, {
       onTick: () => {
         if (!this.paused) void this.#refresh(true);

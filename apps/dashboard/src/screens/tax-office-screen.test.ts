@@ -305,7 +305,8 @@ it("links to the guide page on showing invoices to the tax office", async () => 
   expect(link.textContent).toBe(en["tax_office.guide"]);
 });
 
-it("dates an invoice on the venue's calendar, not the browser's", async () => {
+it("shows the issue time on the venue's calendar", async () => {
+  vi.setSystemTime(new Date("2026-11-05T03:00:00Z"));
   const el = await mount({
     listTaxOfficeInvoices: vi.fn().mockResolvedValue({
       rows: [invoice({ issuedAt: "2026-11-05T02:30:00.000Z", issueDate: "2026-11-04" })],
@@ -316,9 +317,7 @@ it("dates an invoice on the venue's calendar, not the browser's", async () => {
   await vi.waitFor(() => expect(table(el).rows).toHaveLength(1));
 
   const text = await tableText(el);
-  expect(text).toContain("4 Nov 2026");
-  expect(text).toContain("21:30");
-  expect(text).not.toContain("5 Nov 2026");
+  expect(text).toContain("Today 21:30");
 });
 
 it("defaults the issue range to the current month", async () => {
@@ -1157,17 +1156,27 @@ it("clears an earlier download refusal when the month is asked for again", async
   expect(actionError(el)).toBeUndefined();
 });
 
-it("marks a cancelled invoice Cancelled, with its date on the next line", async () => {
-  const el = await mount({
-    listTaxOfficeInvoices: vi
-      .fn()
-      .mockResolvedValue(page([invoice({ cancelledAt: "2026-11-06T09:00:00.000Z" })])),
+it("refreshes the venue's cancellation date at browser midnight without another read", async () => {
+  vi.useFakeTimers({
+    toFake: ["Date", "setTimeout", "clearTimeout"],
+    now: new Date("2026-11-06T00:30:00Z"),
   });
+  const listTaxOfficeInvoices = vi
+    .fn()
+    .mockResolvedValue(page([invoice({ cancelledAt: "2026-11-05T23:30:00.000Z" })]));
+  const el = await mount({ listTaxOfficeInvoices });
   await vi.waitFor(() => expect(table(el).rows).toHaveLength(1));
+  await table(el).updateComplete;
 
-  const cancelled = table(el).shadowRoot!.querySelector('[part~="cancelled"]')!;
-  expect(cancelled.textContent!.trim()).toBe(en["tax_office.cancelled"]);
-  expect(cancelled.nextElementSibling!.textContent!.trim()).toBe("6 Nov 2026");
+  const cancelled = () => table(el).shadowRoot!.querySelector('[part~="cancelled"]')!;
+  expect(cancelled().textContent!.trim()).toBe(en["tax_office.cancelled"]);
+  expect(cancelled().nextElementSibling!.textContent!.trim()).toBe("Today");
+
+  await vi.advanceTimersByTimeAsync(Date.parse("2026-11-07T00:00:00Z") - Date.now());
+  await el.updateComplete;
+  await table(el).updateComplete;
+  expect(cancelled().nextElementSibling!.textContent!.trim()).toBe("Yesterday");
+  expect(listTaxOfficeInvoices).toHaveBeenCalledTimes(1);
 });
 
 it("names the invoice a corrective corrects, and an operation date that differs", async () => {

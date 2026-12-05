@@ -1,8 +1,9 @@
-import { formatRecentMinute } from "@waitron/shared";
+import { formatRecentMinute, subscribeLocalDay } from "@waitron/shared";
 import { LitElement, css, html } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   baseStyles,
+  ChangeObserver,
   TableRequestController,
   belongsToComposition,
   type DataTableColumn,
@@ -23,6 +24,11 @@ import type {
 
 @customElement("dashboard-handover-intervals-screen")
 export class HandoverIntervalsScreen extends LitElement {
+  constructor() {
+    super();
+    new ChangeObserver(this, subscribeLocalDay);
+  }
+
   static override styles = [
     baseStyles,
     css`

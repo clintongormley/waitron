@@ -17,9 +17,12 @@ Elige **Cualquier fecha** para quitar ese filtro. También puedes acotar la list
 - **Tipo de IVA**
 - **Tipo de factura**
 
+En **Emitida**, ves cuándo se emitió la factura en la zona horaria del local, por ejemplo
+**Hoy 21:30**. Una factura anulada sigue en la lista, marcada con la fecha de anulación,
+como **Ayer**.
+
 Elige la fila de una factura para verla en PDF y, desde ahí, imprimirla o guardarla. Una factura
-anulada sigue en la lista, marcada con el día en que se anuló. Una factura emitida a partir de un
-ticket muestra el número de ese ticket. Si la lista termina con
+emitida a partir de un ticket muestra el número de ese ticket. Si la lista termina con
 **Mostrar más facturas**, elígelo para ver el resto.
 
 Para entregar un mes entero, elige **Descargar**. El botón indica el mes de la primera fecha del
