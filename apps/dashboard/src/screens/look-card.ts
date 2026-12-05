@@ -2,7 +2,6 @@ import { LitElement, css, html, nothing, type PropertyValues, type TemplateResul
 import { customElement, property, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
 import {
-  CATEGORY_PALETTE,
   baseStyles,
   draftScopeFor,
   focusFirstInvalid,
@@ -49,7 +48,7 @@ import type { ThemeList, ThemeView } from "../api/email-theme-api.js";
 import { guideHref } from "../help-guide.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { fill, t } from "../i18n/t.js";
-import { colorField, colorFieldStyles } from "../widgets/color-field.js";
+import { colourValueField, colourValueStyles } from "../widgets/color-field.js";
 import { fixLineStyles } from "../widgets/fix-line-styles.js";
 import { repaintVenueTheme } from "../widgets/venue-theme-repaint.js";
 import {
@@ -125,11 +124,7 @@ function brandRow(view: ThemeView | undefined, choices: ThemeChoices): TemplateR
   const brand =
     brandColor === null
       ? html`${chip(WAITRON_DEFAULTS.light[PRIMARY]!)}${t("appearance.brand_waitron")}`
-      : html`${chip(brandColor)}${
-          (CATEGORY_PALETTE as readonly string[]).includes(brandColor)
-            ? brandColor
-            : fill("appearance.brand_custom", { colour: brandColor })
-        }`;
+      : html`${chip(brandColor)}${brandColor}`;
   const versions = MODES.flatMap((mode: Mode) => {
     const hand = choices.handSet[mode].primary;
     if (hand !== undefined) {
@@ -206,7 +201,7 @@ export class LookCard extends LitElement {
   static override styles = [
     baseStyles,
     settingsCardStyles,
-    colorFieldStyles,
+    colourValueStyles,
     fixLineStyles,
     css`
       :host {
@@ -723,9 +718,9 @@ export class LookCard extends LitElement {
   #errorsFor(draft: LookDraft): HandErrors {
     const errors: Partial<Record<HandField, string>> = {};
     if (this.submitted) {
-      for (const field of invalidHandCodes(draft)) errors[field] = t("appearance.bad_code");
+      for (const field of invalidHandCodes(draft)) errors[field] = t("form.invalid_colour_code");
     }
-    if (this.refusedHand) errors[this.refusedHand] = t("appearance.bad_code");
+    if (this.refusedHand) errors[this.refusedHand] = t("form.invalid_colour_code");
     if (!sameErrors(errors, this.#handErrors)) this.#handErrors = errors;
     return this.#handErrors;
   }
@@ -950,7 +945,7 @@ export class LookCard extends LitElement {
         };
         await this.#focusInvalid();
       } else if (code === "theme.invalid" && field === "brandColor") {
-        this.refusedCode = t("appearance.bad_brand_code");
+        this.refusedCode = t("form.invalid_colour_code");
         await this.#focusInvalid();
       } else if (code === "theme.invalid" && isHandField(field)) {
         this.refusedHand = field;
@@ -1031,7 +1026,7 @@ export class LookCard extends LitElement {
       this.submitted &&
       (invalidBrand || invalidHandCodes(draft).length > 0 || invalidTextCodes(draft).length > 0);
     const codeError =
-      this.submitted && invalidBrand ? t("appearance.bad_brand_code") : this.refusedCode;
+      this.submitted && invalidBrand ? t("form.invalid_colour_code") : this.refusedCode;
     const heldNote = invalidBrand
       ? fill("appearance.preview_held", {
           colour: draft.choices.brandColor ?? t("appearance.preview_waitron_colour"),
@@ -1081,28 +1076,25 @@ export class LookCard extends LitElement {
                   this.#change((d) => setLogo(d, event.detail.logo));
                 }}
               ></dashboard-theme-logo-field>
-              ${colorField({
-                color: draft.choices.brandColor,
-                codeInvalid: invalidBrand,
+              ${colourValueField({
+                colour: draft.choices.brandColor ?? WAITRON_DEFAULTS.light[PRIMARY]!,
+                code: draft.code,
                 busy,
-                error: "",
-                name: "brandColorPicker",
-                errorId: "brand-color-error",
-                legend: t("appearance.brand"),
-                noneChoice: {
-                  label: t("appearance.brand_waitron"),
-                  chip: WAITRON_DEFAULTS.light[PRIMARY]!,
-                },
-                change: (colour) =>
+                error: codeError,
+                name: "brandColor",
+                pickerName: "brandColorPicker",
+                label: fill("appearance.pick_colour", { value: t("appearance.brand") }),
+                codeLabel: t("appearance.brand"),
+                defaultHint: fill("appearance.default_brand_colour", {
+                  colour: WAITRON_DEFAULTS.light[PRIMARY]!.toUpperCase(),
+                }),
+                clearLabel: fill("appearance.clear_colour", { value: t("appearance.brand") }),
+                clear: () =>
+                  this.#change((d) => pickBrand(d, null, this.#expected), { code: true }),
+                pick: (colour) =>
                   this.#change((d) => pickBrand(d, colour, this.#expected), { code: true }),
-                code: {
-                  name: "brandColor",
-                  label: t("appearance.brand_code"),
-                  value: draft.code,
-                  error: codeError,
-                  change: (text) =>
-                    this.#change((d) => typeCode(d, text, this.#expected), { code: true }),
-                },
+                type: (text) =>
+                  this.#change((d) => typeCode(d, text, this.#expected), { code: true }),
               })}
               ${invalidBrand ? this.#darkLine(draft, busy) : this.#brandLines(draft, busy)}
               ${this.#keptNote(draft)}

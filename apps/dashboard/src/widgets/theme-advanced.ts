@@ -95,26 +95,16 @@ export class ThemeAdvanced extends LitElement {
       }
       .value {
         display: grid;
-        justify-items: start;
-        min-width: 0;
-      }
-      .value.hand wt-input::part(field) {
-        font-weight: var(--wt-font-weight-bold);
-      }
-      .line {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: baseline;
-        gap: var(--wt-space-2);
+        gap: var(--wt-space-1);
         min-width: 0;
       }
       .mode-label {
-        min-width: var(--wt-space-6);
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
         font-weight: var(--wt-font-weight-normal);
       }
       .status {
+        justify-self: start;
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
         font-weight: var(--wt-font-weight-normal);
@@ -150,11 +140,6 @@ export class ThemeAdvanced extends LitElement {
         display: flex;
         justify-content: flex-end;
         margin: var(--wt-space-5) 0 0;
-      }
-      @container (width < 600px) {
-        .line {
-          column-gap: var(--wt-space-1);
-        }
       }
       @container (min-width: 600px) {
         .row {
@@ -280,45 +265,41 @@ export class ThemeAdvanced extends LitElement {
       name: themeColourName(key),
       screens: t(`appearance.saved_fix_${mode}`),
     });
-    return html`<div class="value ${hand ? "hand" : ""}">
-      <span class="line"
-        ><span class="mode-label">${t(`theme.${mode}`)}</span>${colourValueField({
-          colour,
-          code: handCodes[mode][key] ?? colour,
-          name: `handSet.${mode}.${key}`,
-          pickerName: `handSetPicker.${mode}.${key}`,
-          label: value,
-          codeLabel: fill("appearance.hand_code", {
-            name: themeColourName(key),
-            screens: t(`appearance.saved_fix_${mode}`),
-          }),
-          error: this.errors[`handSet.${mode}.${key}`] ?? "",
-          busy: this.busy,
-          pick: (picked) => this.#pick(mode, key, picked),
-          type: (text) => this.#send({ kind: "type", mode, key, text }),
-        })}${
-          hand
-            ? html`<wt-lozenge tone="current" data-test="hand-status-${mode}-${key}"
-                >${t("appearance.set_by_hand")}</wt-lozenge
-              >`
-            : html`<span class="status" data-test="hand-status-${mode}-${key}"
-                >${this.#status(mode, key)}</span
-              >`
-        }</span
-      >${
+    const status = this.#status(mode, key);
+    const workedOut = () => this.#send({ kind: "worked-out", mode, key });
+    return html`<div class="value">
+      <span class="mode-label">${t(`theme.${mode}`)}</span>${colourValueField({
+        colour,
+        code: handCodes[mode][key] ?? choices.handSet[mode][key] ?? "",
+        name: `handSet.${mode}.${key}`,
+        pickerName: `handSetPicker.${mode}.${key}`,
+        label: fill("appearance.pick_colour", { value }),
+        codeLabel: fill("appearance.hand_code", {
+          name: themeColourName(key),
+          screens: t(`appearance.saved_fix_${mode}`),
+        }),
+        compact: true,
+        defaultHint: fill("appearance.calculated_colour_value", {
+          source: status,
+          colour: worked.toUpperCase(),
+        }),
+        clearLabel: fill("appearance.hand_action", {
+          action: t("appearance.use_worked_out"),
+          value,
+        }),
+        error: this.errors[`handSet.${mode}.${key}`] ?? "",
+        busy: this.busy,
+        clear: workedOut,
+        pick: (picked) => this.#pick(mode, key, picked),
+        type: (text) => {
+          if (text === "") workedOut();
+          else this.#send({ kind: "type", mode, key, text });
+        },
+      })}
+      ${
         hand
-          ? html`<wt-button
-              data-test="hand-worked-out-${mode}-${key}"
-              class="link flush"
-              variant="ghost"
-              size="sm"
-              aria-label=${fill("appearance.hand_action", {
-                action: t("appearance.use_worked_out"),
-                value,
-              })}
-              ?disabled=${this.busy}
-              @click=${() => this.#send({ kind: "worked-out", mode, key })}
-              >${t("appearance.use_worked_out")}</wt-button
+          ? html`<wt-lozenge class="status" tone="current" data-test="hand-status-${mode}-${key}"
+              >${t("appearance.set_by_hand")}</wt-lozenge
             >`
           : nothing
       }

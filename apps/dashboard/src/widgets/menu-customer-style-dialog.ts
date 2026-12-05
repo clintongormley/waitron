@@ -128,9 +128,6 @@ export class MenuCustomerStyleDialog extends LitElement {
       .fields p:not(.warning) {
         margin: 0;
       }
-      .colour-value > wt-input {
-        flex-grow: 1;
-      }
       .error {
         color: var(--wt-color-danger);
         font-size: var(--wt-font-size-sm);
@@ -500,16 +497,18 @@ export class MenuCustomerStyleDialog extends LitElement {
   #color(key: Color, color: string, error: string, warning?: string) {
     const label = t(`customer_menu.style.${key}`);
     return html`<div>
-      <p>${label}</p>
       ${colourValueField({
         colour: color,
         code: this.draft[key] ?? "",
         name: key,
         pickerName: `${key}-picker`,
-        label: `${label} · ${t("editor.color_custom")}`,
+        label: fill("appearance.pick_colour", { value: label }),
         codeLabel: label,
+        defaultHint: fill("appearance.default_colour", { value: color.toUpperCase() }),
+        clearLabel: fill("appearance.clear_colour", { value: label }),
         error,
         busy: this.busy,
+        clear: () => this.#edit(key, undefined),
         pick: (value) => this.#edit(key, value),
         type: (text) => this.#edit(key, text.toLowerCase() || undefined),
       })}
@@ -710,7 +709,6 @@ export class MenuCustomerStyleDialog extends LitElement {
           ${this.#font("textFont", errors.textFontFile)}
         </div>
         <p>${t("customer_menu.style.font_license")}</p>
-        <p>${t("customer_menu.style.default_colour")}</p>
         ${this.#color("pageColor", page, errors.pageColor ?? "")}
         ${this.#color("textColor", text, errors.textColor ?? "", contrastRatio(text, page) < 4.5 ? t("customer_menu.style.text_contrast") : undefined)}
         ${this.#color("headingColor", heading, errors.headingColor ?? "", contrastRatio(heading, page) < 4.5 ? t("customer_menu.style.heading_contrast") : undefined)}
@@ -829,7 +827,7 @@ export class MenuCustomerStyleDialog extends LitElement {
     const errors = Object.fromEntries(
       colors.flatMap((key) =>
         this.#feedback.attempted && this.#invalid(key)
-          ? [[key, t("customer_menu.style.hex")]]
+          ? [[key, t("form.invalid_colour_code")]]
           : key === colorRefusal && this.#feedback.shows(key)
             ? [[key, codeMessage(codeOf(this.refusal))]]
             : [],

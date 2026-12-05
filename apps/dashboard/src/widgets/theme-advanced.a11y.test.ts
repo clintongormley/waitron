@@ -87,7 +87,7 @@ const states: Record<
     draft: CREAM,
     open: true,
     sections: ["surfaces"],
-    check: (el) => visible(q(el, "[data-test=hand-worked-out-light-bg]")),
+    check: (el) => visible(q(el, 'wt-input[name="handSet.light.bg"] > wt-button[slot="end"]')),
   },
   "open, a warning and its fix": {
     draft: TWO_FIXES,
@@ -110,7 +110,7 @@ const states: Record<
     draft: HALF_TYPED,
     open: true,
     sections: [],
-    extra: () => ({ errors: { "handSet.light.bg": t("appearance.bad_code") } }),
+    extra: () => ({ errors: { "handSet.light.bg": t("form.invalid_colour_code") } }),
     check: (el) => {
       expect(section(el, "surfaces").open).toBe(true);
       const input = q<HTMLElementTagNameMap["wt-input"]>(el, 'wt-input[name="handSet.light.bg"]')!;

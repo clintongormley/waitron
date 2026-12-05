@@ -20,6 +20,7 @@ import {
   openDisclosure,
   openFoldsAround,
   lookCardButton as button,
+  pickBrandColour,
 } from "../widgets/test-helpers.js";
 import { advancedSummary, handNames, keptNote } from "../widgets/theme-words.js";
 import "./look-card.js";
@@ -113,9 +114,9 @@ const picker = (el: Card, mode: string, key: string) =>
     `input[type=color][name="handSetPicker.${mode}.${key}"]`,
   ) as HTMLInputElement;
 const workedOut = (el: Card, mode: string, key: string) =>
-  advanced(el).shadowRoot!.querySelector(
-    `[data-test=hand-worked-out-${mode}-${key}]`,
-  ) as HTMLElementTagNameMap["wt-button"];
+  handCode(el, mode, key).querySelector<HTMLElementTagNameMap["wt-button"]>(
+    'wt-button[slot="end"]',
+  )!;
 const preview = (el: Card) =>
   q(el, "dashboard-theme-preview") as HTMLElementTagNameMap["dashboard-theme-preview"];
 const bottom = async (el: Card) =>
@@ -197,12 +198,18 @@ describe("the Look card's Advanced section", () => {
     const { el } = await mountEditing();
     await typeHand(el, "light", "bg", "#f8f1e1");
     expect(button(el, "save").disabled).toBe(false);
-    await openFoldsAround(workedOut(el, "light", "bg"), { domClick: true });
-    await userEvent.click(workedOut(el, "light", "bg"));
-    await settle(el);
+    await clearHandColour(el, "light", "bg");
     expect(button(el, "save").variant).toBe("secondary");
     expect(button(el, "save").disabled).toBe(true);
     expect(preview(el).theme.light["--wt-color-bg"]).toBe(lucia.light!["--wt-color-bg"]);
+  });
+
+  it("erasing a hand-set code restores the worked-out preview colour", async () => {
+    const { el } = await mountEditing();
+    await typeHand(el, "light", "bg", "#f8f1e1");
+    await typeHand(el, "light", "bg", "");
+    expect(preview(el).theme.light["--wt-color-bg"]).toBe(lucia.light!["--wt-color-bg"]);
+    expect(button(el, "save").disabled).toBe(true);
   });
 
   it("a half-typed code stops Save, opens Advanced and points at the field until it is fixed", async () => {
@@ -215,7 +222,7 @@ describe("the Look card's Advanced section", () => {
     expect(saveTheme).not.toHaveBeenCalled();
     await expect.poll(() => disclosure(el).open).toBe(true);
     expect(disclosure(el).hasAttribute("has-error")).toBe(true);
-    expect(handCode(el, "light", "bg").error).toBe(t("appearance.bad_code"));
+    expect(handCode(el, "light", "bg").error).toBe("This colour code is invalid.");
     expect(handCode(el, "dark", "bg").error).toBe("");
     expect(await bottom(el)).toBe(t("form.fix_fields"));
     const inner = handCode(el, "light", "bg").shadowRoot!.querySelector("input");
@@ -223,9 +230,7 @@ describe("the Look card's Advanced section", () => {
     expect(button(el, "save").disabled).toBe(true);
     expect(button(el, "save-as-new").disabled).toBe(true);
 
-    await openFoldsAround(workedOut(el, "light", "bg"), { domClick: true });
-    await userEvent.click(workedOut(el, "light", "bg"));
-    await settle(el);
+    await clearHandColour(el, "light", "bg");
     expect(handCode(el, "light", "bg").error).toBe("");
     expect(await bottom(el)).toBe("");
     expect(button(el, "save-as-new").disabled).toBe(false);
@@ -235,7 +240,7 @@ describe("the Look card's Advanced section", () => {
     const { el } = await mountEditing();
     await typeHand(el, "light", "bg", "#12");
     await userEvent.click(button(el, "save"));
-    await expect.poll(() => handCode(el, "light", "bg").error).toBe(t("appearance.bad_code"));
+    await expect.poll(() => handCode(el, "light", "bg").error).toBe(t("form.invalid_colour_code"));
     await typeHand(el, "light", "bg", "#123456");
     expect(handCode(el, "light", "bg").error).toBe("");
     expect(await bottom(el)).toBe("");
@@ -251,7 +256,7 @@ describe("the Look card's Advanced section", () => {
     });
     await closeAdvanced(el);
     await userEvent.click(button(el, "save"));
-    await expect.poll(() => handCode(el, "light", "bg").error).toBe(t("appearance.bad_code"));
+    await expect.poll(() => handCode(el, "light", "bg").error).toBe(t("form.invalid_colour_code"));
     expect(disclosure(el).open).toBe(true);
     expect(await bottom(el)).toBe(t("form.fix_fields"));
     expect(button(el, "save").disabled).toBe(false);
@@ -366,7 +371,7 @@ describe("the Look card's Advanced section", () => {
     const { el } = await mountEditing();
     await typeHand(el, "light", "bg", "#12");
     await userEvent.click(button(el, "save"));
-    await expect.poll(() => handCode(el, "light", "bg").error).toBe(t("appearance.bad_code"));
+    await expect.poll(() => handCode(el, "light", "bg").error).toBe(t("form.invalid_colour_code"));
     const errors = advanced(el).errors;
     const corners = q(
       el,
@@ -434,6 +439,13 @@ const inAdvanced = (el: Card, name: string) =>
 function mountChoices(choices: ThemeChoices) {
   const view = theme("t-hand", "By hand", choices);
   return mountEditing({ themes: [view], inUse: view.id });
+}
+
+async function clearHandColour(el: Card, mode: string, key: string) {
+  const clear = workedOut(el, mode, key);
+  await openFoldsAround(clear, { domClick: true });
+  await userEvent.click(clear);
+  await settle(el);
 }
 
 async function press(el: Card, name: string) {
@@ -585,7 +597,7 @@ describe("fixes and Undo in Advanced", () => {
     expect(advanced(el).fixed).toEqual({
       "handSet.light.text": { from: "#6a6a6a", to: "#4a4a4a" },
     });
-    await press(el, "hand-worked-out-light-text");
+    await clearHandColour(el, "light", "text");
     expect(advanced(el).draft.choices.handSet.light.text).toBeUndefined();
     expect(advanced(el).fixed).toEqual({});
     await typeHand(el, "light", "text", "#6b6b6b");
@@ -604,7 +616,7 @@ describe("fixes and Undo in Advanced", () => {
     await typeHand(el, "light", "text", "#6a6a6a");
     await press(el, "hand-fix-light-text");
     expect(handCode(el, "light", "text").value).toBe("#4a4a4a");
-    await press(el, "hand-worked-out-light-text");
+    await clearHandColour(el, "light", "text");
     expect(button(el, "save").disabled).toBe(true);
     const newer = theme("t-hand", "By hand", {
       ...sunken,
@@ -632,7 +644,7 @@ describe("fixes and Undo in Advanced", () => {
       );
     await expect.poll(() => dialog.shadowRoot!.querySelector("wt-dialog")!.open).toBe(true);
     await userEvent.click(anyway()!);
-    await expect.poll(() => handCode(el, "light", "bg").error).toBe(t("appearance.bad_code"));
+    await expect.poll(() => handCode(el, "light", "bg").error).toBe(t("form.invalid_colour_code"));
     await press(el, "fix-all");
     expect(handCode(el, "light", "bg").error).toBe("");
     expect(await bottom(el)).toBe("");
@@ -672,22 +684,22 @@ describe("the kept-colours note", () => {
   it("shows after the brand colour changes while a colour is set by hand, until none is", async () => {
     const { el } = await mountChoices(CREAM);
     expect(q(el, "[data-test=kept-note]")).toBeNull();
-    await userEvent.click(q(el, 'button.swatch[data-color="#b12525"]')!);
+    await pickBrandColour(el, "#b12525");
     await settle(el);
     expect(words(q(el, "[data-test=kept-note]"))).toBe(keptNote(advanced(el).draft.choices));
     expect(words(q(el, "[data-test=kept-note]"))).not.toBe("");
     await openAdvanced(el);
-    await press(el, "hand-worked-out-light-bg");
+    await clearHandColour(el, "light", "bg");
     expect(q(el, "[data-test=kept-note]")).toBeNull();
   });
 
   it("does not come back once no colour is set by hand", async () => {
     const { el } = await mountChoices(CREAM);
-    await userEvent.click(q(el, 'button.swatch[data-color="#b12525"]')!);
+    await pickBrandColour(el, "#b12525");
     await settle(el);
     expect(q(el, "[data-test=kept-note]")).not.toBeNull();
     await openAdvanced(el);
-    await press(el, "hand-worked-out-light-bg");
+    await clearHandColour(el, "light", "bg");
     expect(q(el, "[data-test=kept-note]")).toBeNull();
     await typeHand(el, "light", "text", "#333333");
     expect(q(el, "[data-test=kept-note]")).toBeNull();
@@ -727,12 +739,12 @@ describe("putting every colour back", () => {
       params: { field: "handSet.light.bg", reason: "bad_value" },
     });
     await userEvent.click(button(el, "save"));
-    await expect.poll(() => handCode(el, "light", "bg").error).toBe(t("appearance.bad_code"));
-    await userEvent.click(q(el, 'button.swatch[data-color="#b12525"]')!);
+    await expect.poll(() => handCode(el, "light", "bg").error).toBe(t("form.invalid_colour_code"));
+    await pickBrandColour(el, "#b12525");
     await settle(el);
     expect(q(el, "[data-test=kept-note]")).not.toBeNull();
     expect(inAdvanced(el, "hand-fixed-light-text-muted")).not.toBeNull();
-    expect(handCode(el, "light", "bg").error).toBe(t("appearance.bad_code"));
+    expect(handCode(el, "light", "bg").error).toBe(t("form.invalid_colour_code"));
 
     await userEvent.click(button(el, "use-waitron"));
     await settle(el);
@@ -858,7 +870,7 @@ describe("the dark version's own button colour", () => {
 
   it("the brand colour changed away and back keeps the fix out while dark Main buttons are set by hand", async () => {
     const { el, saveTheme } = await darkOwn();
-    await userEvent.click(q(el, 'button.swatch[data-color="#b12525"]')!);
+    await pickBrandColour(el, "#b12525");
     await settle(el);
     await typeBrand(el, "#1e5b3a");
     expect(advanced(el).draft.choices.brandColor).toBe("#1e5b3a");
@@ -881,7 +893,7 @@ describe("the dark version's own button colour", () => {
     expect(q(el, "[data-test=brand-warning-dark]")).toBeNull();
     expect(inAdvanced(el, "hand-warning-dark-primary")).toBeNull();
 
-    await press(el, "hand-worked-out-dark-primary");
+    await clearHandColour(el, "dark", "primary");
     expect(preview(el).theme.dark["--wt-color-primary"]).toBe("#1e5b3a");
     expect(q(el, "[data-test=brand-warning-dark]")).not.toBeNull();
     expect(words(q(el, "[data-test=brand-fix-dark]"))).toBe("Use #4a8562 on dark screens");
@@ -993,9 +1005,7 @@ describe("a card action taken while a picked colour waits for its frame", () => 
 
   it("a brand swatch chosen after a Page pick keeps the Page colour and says so", async () => {
     const { el } = await mountEditing();
-    await pickThen(el, ["light", "bg", "#f8f1e1"], () =>
-      userEvent.click(q(el, 'button.swatch[data-color="#b12525"]')!),
-    );
+    await pickThen(el, ["light", "bg", "#f8f1e1"], () => pickBrandColour(el, "#b12525"));
     expect(advanced(el).draft.choices.handSet.light).toEqual({ bg: "#f8f1e1" });
     expect(advanced(el).draft.choices.brandColor).toBe("#b12525");
     expect(words(q(el, "[data-test=kept-note]"))).toBe(keptNote(advanced(el).draft.choices));

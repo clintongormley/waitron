@@ -251,7 +251,7 @@ export {
   type AddressLookupSuggestion,
 } from "./components/wt-address-lookup.js";
 
-export { readableTextColor, isHexColor, CATEGORY_PALETTE } from "./category-color.js";
+export { readableTextColor, isHexColor } from "./category-color.js";
 
 export { WtLozenge, type WtLozengeTone } from "./components/wt-lozenge.js";
 export { WtCountBadge, type WtCountBadgeTone } from "./components/wt-count-badge.js";

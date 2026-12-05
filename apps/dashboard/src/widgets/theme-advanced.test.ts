@@ -81,9 +81,11 @@ const picker = (el: ThemeAdvanced, mode: string, key: string) =>
 const status = (el: ThemeAdvanced, mode: string, key: string) =>
   q(el, `[data-test=hand-status-${mode}-${key}]`).textContent!.trim();
 const workedOut = (el: ThemeAdvanced, mode: string, key: string) =>
-  el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
-    `[data-test=hand-worked-out-${mode}-${key}]`,
+  codeField(el, mode, key).querySelector<HTMLElementTagNameMap["wt-button"]>(
+    'wt-button[slot="end"]',
   );
+const square = (el: ThemeAdvanced, mode: string, key: string) =>
+  picker(el, mode, key).parentElement!.querySelector<HTMLButtonElement>(".colour-square")!;
 
 const sections = (el: ThemeAdvanced) => [
   ...el.shadowRoot!.querySelectorAll<HTMLElementTagNameMap["wt-disclosure"]>(
@@ -158,39 +160,53 @@ describe("opened", () => {
       }
   });
 
-  it("says how each value is set, bold when set by hand", async () => {
+  it("names a worked-out colour only in its empty box and keeps the hand-set badge", async () => {
     const el = await mount(CREAM);
     await open(el);
-    const bold = getComputedStyle(el).getPropertyValue("--wt-font-weight-bold").trim();
+    const normal = getComputedStyle(el).getPropertyValue("--wt-font-weight-normal").trim();
     const inner = (mode: string, key: string) =>
       codeField(el, mode, key).shadowRoot!.querySelector("input")!;
-    expect(getComputedStyle(inner("light", "bg")).fontWeight).toBe(bold);
-    expect(getComputedStyle(inner("dark", "bg")).fontWeight).not.toBe(bold);
+    expect(getComputedStyle(inner("dark", "bg")).fontWeight).toBe(normal);
     el.errors = { "handSet.light.bg": "x" };
     await el.updateComplete;
     await codeField(el, "light", "bg").updateComplete;
     const message = codeField(el, "light", "bg").shadowRoot!.querySelector("[data-error]")!;
-    expect(getComputedStyle(message).fontWeight).toBe(
-      getComputedStyle(el).getPropertyValue("--wt-font-weight-normal").trim(),
-    );
-    expect(getComputedStyle(inner("light", "bg")).fontWeight).toBe(bold);
+    expect(getComputedStyle(message).fontWeight).toBe(normal);
     expect(status(el, "light", "bg")).toBe("Set by hand");
-    expect(workedOut(el, "light", "bg")!.textContent!.trim()).toBe("Use worked-out colour");
-    expect(codeField(el, "dark", "bg").value).toBe("#0b110d");
-    expect(status(el, "dark", "bg")).toBe("Worked out");
+    expect(workedOut(el, "light", "bg")).not.toBeNull();
+    expect(codeField(el, "dark", "bg").value).toBe("");
+    expect(codeField(el, "dark", "bg").hint).toBe("Worked out · #0B110D");
+    expect(el.shadowRoot!.querySelector("[data-test=hand-status-dark-bg]")).toBeNull();
     expect(workedOut(el, "dark", "bg")).toBeNull();
-    expect(status(el, "light", "primary")).toBe("Brand colour");
-    expect(status(el, "dark", "primary")).toBe("Fixed");
     const tag = q(el, "[data-test=hand-status-light-bg]") as HTMLElement & { tone?: string };
     expect([tag.localName, tag.tone]).toEqual(["wt-lozenge", "current"]);
-    expect(q(el, "[data-test=hand-status-dark-bg]").localName).toBe("span");
 
     const own = setHand(CREAM, "dark", "primary", "#5fa77a");
     el.draft = own;
     el.derived = deriveTheme(own.choices);
     await el.updateComplete;
     expect(status(el, "dark", "primary")).toBe("Set by hand");
+    expect(getComputedStyle(inner("light", "bg")).fontWeight).toBe(normal);
   });
+
+  it.each([
+    ["en-GB", "Brand colour", "Fixed"],
+    ["es-ES", es["appearance.brand"], es["appearance.value_fixed"]],
+  ] as const)(
+    "names Main buttons defaults only inside the empty boxes (%s)",
+    async (locale, brand, fixed) => {
+      setLocale(locale);
+      const el = await mount(CREAM);
+      await open(el);
+      await openDisclosure(sectionAt(el, "buttons"));
+
+      expect(codeField(el, "light", "primary").hint).toBe(`${brand} · #1E5B3A`);
+      expect(codeField(el, "dark", "primary").hint).toBe(`${fixed} · #4A8562`);
+      expect(
+        el.shadowRoot!.querySelectorAll('[data-test^="hand-status-"][data-test$="-primary"]'),
+      ).toHaveLength(0);
+    },
+  );
 
   it("shows typed text over the colour, and the picker the colour set by hand or worked out", async () => {
     const typed = typeHandCode(CREAM, "light", "text", "#12");
@@ -256,7 +272,9 @@ describe("events", () => {
     expect(
       workedOut(el, "light", "bg")!.shadowRoot!.querySelector("button")!.getAttribute("aria-label"),
     ).toBe(label);
-    expect(picker(el, "light", "bg").getAttribute("aria-label")).toBe(value);
+    expect(square(el, "light", "bg").getAttribute("aria-label")).toBe(
+      fill("appearance.pick_colour", { value }),
+    );
   });
 
   it("Reset all waits while nothing is set by hand", async () => {
@@ -270,10 +288,11 @@ describe("events", () => {
     await open(el);
     const controls = [
       ...el.shadowRoot!.querySelectorAll<HTMLInputElement>("input[type=color]"),
+      ...el.shadowRoot!.querySelectorAll<HTMLButtonElement>("button.colour-square"),
       ...el.shadowRoot!.querySelectorAll<HTMLElementTagNameMap["wt-input"]>("wt-input"),
       ...el.shadowRoot!.querySelectorAll<HTMLElementTagNameMap["wt-button"]>("wt-button"),
     ];
-    expect(controls.length).toBe(46 + 46 + 2);
+    expect(controls.length).toBe(46 + 46 + 46 + 2);
     expect(controls.every((control) => control.disabled)).toBe(true);
   });
 });
@@ -465,35 +484,27 @@ describe("layout", () => {
     return { el, row, name: row.querySelector<HTMLElement>(".name")!, light: light!, dark: dark! };
   }
   const centre = (rect: DOMRect) => (rect.top + rect.bottom) / 2;
-  /** Where a button's words are drawn, not its padded box. */
-  const wordsBox = (button: Element) => {
-    const range = document.createRange();
-    range.selectNodeContents(button);
-    return range.getBoundingClientRect();
-  };
-
   const restore = { width: innerWidth, height: innerHeight };
   afterEach(async () => {
     await page.viewport(restore.width, restore.height);
   });
 
-  it("a code error keeps the picker and tag beside the native code box", async () => {
+  it("a code error keeps the picker beside the box and the status below the error", async () => {
     const { el } = await rowAt(1280, "primary");
     el.draft = setHand(el.draft, "light", "primary", "#225588");
     el.derived = deriveTheme(el.draft.choices);
     await el.updateComplete;
     const input = codeField(el, "light", "primary").shadowRoot!.querySelector("input")!;
     const tag = q(el, "[data-test=hand-status-light-primary]");
-    const before = box(tag);
-    el.errors = { "handSet.light.primary": t("appearance.bad_code") };
+    el.errors = { "handSet.light.primary": t("form.invalid_colour_code") };
     await el.updateComplete;
     await codeField(el, "light", "primary").updateComplete;
     expect(codeField(el, "light", "primary").error).not.toBe("");
-    expect(Math.abs(centre(box(picker(el, "light", "primary"))) - centre(box(input)))).toBeLessThan(
+    expect(Math.abs(centre(box(square(el, "light", "primary"))) - centre(box(input)))).toBeLessThan(
       2,
     );
-    expect(Math.abs(box(tag).left - before.left)).toBeLessThan(2);
-    expect(Math.abs(box(tag).top - before.top)).toBeLessThan(2);
+    const error = codeField(el, "light", "primary").shadowRoot!.querySelector("[data-error]")!;
+    expect(box(tag).top).toBeGreaterThanOrEqual(box(error).bottom);
   });
 
   it("stacks name, Light and Dark at phone width", async () => {
@@ -546,40 +557,41 @@ describe("layout", () => {
     for (const label of modeLabels(row)) expect(getComputedStyle(label).display).toBe("none");
   });
 
-  // A 390 px window gives a 310 px Look card, which leaves Advanced 276 px. Whether the status fits
-  // beside the code is measured there in a phone's font, as CI's DejaVu Sans draws far wider.
   for (const [width, section] of [
     [1280, undefined],
     [390, 260],
   ] as const) {
-    it(`draws each code field just wide enough for its code, its status beside it (${width} px)`, async () => {
+    it(`fits the square, the whole code and its clear button, with status below (${width} px)`, async () => {
       const font = await loadPhoneFont();
       try {
-        const { el, light } = await rowAt(width, "bg", section && 276);
+        const { el, light } = await rowAt(width, "bg", section);
         el.style.setProperty("--wt-font-family", PHONE_FONT);
         await document.fonts.ready;
         await nextFrame();
         for (const mode of ["light", "dark"] as const) {
-          const code = box(codeField(el, mode, "bg"));
-          const inner = codeField(el, mode, "bg").shadowRoot!.querySelector("input")!;
-          expect(code.width, mode).toBeLessThan(140);
-          expect(inner.scrollWidth, mode).toBeLessThanOrEqual(inner.clientWidth);
-          const said = box(q(el, `[data-test=hand-status-${mode}-bg]`));
-          expect(said.left, mode).toBeGreaterThanOrEqual(code.right);
-          expect(Math.abs(centre(said) - centre(code)), mode).toBeLessThanOrEqual(4);
+          const field = codeField(el, mode, "bg");
+          const input = field.shadowRoot!.querySelector("input")!;
+          const code = box(field.shadowRoot!.querySelector('[part="field"]')!);
+          const chip = box(square(el, mode, "bg"));
+          expect(chip.height, mode).toBeCloseTo(code.height);
+          expect(chip.width, mode).toBeCloseTo(code.height);
+          expect(input.scrollWidth, mode).toBeLessThanOrEqual(input.clientWidth);
+          const clear = workedOut(el, mode, "bg");
+          if (mode === "light") {
+            const badge = box(q(el, "[data-test=hand-status-light-bg]"));
+            expect(badge.top).toBeGreaterThanOrEqual(code.bottom);
+            expect(box(clear!).right).toBeLessThanOrEqual(code.right);
+            expect(box(clear!).width).toBeGreaterThanOrEqual(44);
+          } else {
+            expect(clear).toBeNull();
+          }
         }
-        const badge = box(q(el, "[data-test=hand-status-light-bg]"));
-        expect(box(light).right - badge.right).toBeGreaterThanOrEqual(4);
+        expect(
+          box(light).right - box(q(el, "[data-test=hand-status-light-bg]")).right,
+        ).toBeGreaterThanOrEqual(4);
       } finally {
         document.fonts.delete(font);
       }
-    });
-
-    it(`puts Use worked-out colour under its value, flush with the value's start (${width} px)`, async () => {
-      const { el, light } = await rowAt(width, "bg", section);
-      const link = workedOut(el, "light", "bg")!;
-      expect(box(link).top).toBeGreaterThanOrEqual(box(codeField(el, "light", "bg")).bottom);
-      expect(Math.abs(wordsBox(link).left - box(light).left)).toBeLessThanOrEqual(1);
     });
 
     it(`draws a line under every row and puts Reset all at the right (${width} px)`, async () => {
@@ -595,7 +607,7 @@ describe("layout", () => {
     });
   }
 
-  it("names Light and Dark on the line of their value at phone width, under a bold name", async () => {
+  it("names Light and Dark above their values at phone width, under a bold name", async () => {
     const { el, row, name } = await rowAt(390, "bg", 260);
     expect(Number(getComputedStyle(name).fontWeight)).toBeGreaterThanOrEqual(600);
     const [lightLabel, darkLabel] = modeLabels(row);
@@ -603,9 +615,8 @@ describe("layout", () => {
       ["light", lightLabel!],
       ["dark", darkLabel!],
     ] as const) {
-      const chip = box(picker(el, mode, "bg"));
-      expect(box(label).right, mode).toBeLessThanOrEqual(chip.left);
-      expect(Math.abs(centre(box(label)) - centre(chip)), mode).toBeLessThanOrEqual(4);
+      const chip = box(square(el, mode, "bg"));
+      expect(box(label).bottom, mode).toBeLessThanOrEqual(chip.top);
     }
   });
 });

@@ -148,6 +148,7 @@ export function pickBrand(draft: LookDraft, colour: string | null, opened?: Look
 
 export function typeCode(draft: LookDraft, text: string, opened?: LookDraft): LookDraft {
   const key = codeKey(text);
+  if (key === "") return pickBrand(draft, null, opened);
   return {
     ...draft,
     choices: CODE.test(key) ? withBrand(draft, key, opened) : draft.choices,
@@ -157,7 +158,7 @@ export function typeCode(draft: LookDraft, text: string, opened?: LookDraft): Lo
 
 export function codeInvalid(draft: LookDraft): boolean {
   const key = codeKey(draft.code);
-  return key === "" ? draft.choices.brandColor !== null : !CODE.test(key);
+  return key !== "" && !CODE.test(key);
 }
 
 export function setBackground(d: LookDraft, b: Background): LookDraft {

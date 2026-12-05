@@ -99,13 +99,13 @@ it("sends its first read as activity and a live re-read passively", async () => 
   setLocale("en-GB");
   const { api, fetchImpl, active } = stubApi([json(listOf(GREEN)), json(listOf(BLUE))]);
   const el = await mount(api);
-  await expect.poll(() => brand(el)).toBe("Custom · #1e5b3a");
+  await expect.poll(() => brand(el)).toBe("#1e5b3a");
   expect(fetchImpl).toHaveBeenCalledTimes(1);
   expect(fetchImpl.mock.calls[0]![0]).toBe("/management-api/themes");
   expect(new Headers(fetchImpl.mock.calls[0]![1].headers).has("x-waitron-live")).toBe(false);
 
   api.liveData.invalidate([{ type: "custom_themes" }]);
-  await expect.poll(() => brand(el)).toBe("Custom · #2a4b8d");
+  await expect.poll(() => brand(el)).toBe("#2a4b8d");
   expect(fetchImpl).toHaveBeenCalledTimes(2);
   expect(fetchImpl.mock.calls[1]![0]).toBe("/management-api/themes");
   expect(new Headers(fetchImpl.mock.calls[1]![1].headers).get("x-waitron-live")).toBe("1");
@@ -124,7 +124,7 @@ it("shows a failed read's message, and Retry reads again", async () => {
     .toBe(codeMessage("permission.denied"));
   expect(card(el)).toBeNull();
   (q(el, "[data-test=retry]") as HTMLElement).click();
-  await expect.poll(() => brand(el)).toBe("Custom · #1e5b3a");
+  await expect.poll(() => brand(el)).toBe("#1e5b3a");
   expect(q(el, "[data-test=read-error]")).toBeNull();
   expect(fetchImpl).toHaveBeenCalledTimes(2);
 });
@@ -145,7 +145,7 @@ it("takes a saved theme into the card at once, and a read sent before the save d
       }),
   ]);
   const el = await mount(api);
-  await expect.poll(() => brand(el)).toBe("Custom · #1e5b3a");
+  await expect.poll(() => brand(el)).toBe("#1e5b3a");
 
   api.liveData.invalidate([{ type: "custom_themes" }]);
   await expect.poll(() => fetchImpl.mock.calls.length).toBe(2);
@@ -157,7 +157,7 @@ it("takes a saved theme into the card at once, and a read sent before the save d
     }),
   );
   await flush(el);
-  expect(brand(el)).toBe("Custom · #2a4b8d");
+  expect(brand(el)).toBe("#2a4b8d");
 
   let consumed = false;
   const old = new Response();
@@ -169,7 +169,7 @@ it("takes a saved theme into the card at once, and a read sent before the save d
   await expect.poll(() => consumed).toBe(true);
   await flush(el);
   await flush(el);
-  expect(brand(el)).toBe("Custom · #2a4b8d");
+  expect(brand(el)).toBe("#2a4b8d");
   answerFresh(new Response(JSON.stringify(listOf(BLUE))));
   await expect.poll(() => card(el)!.list).toEqual(listOf(BLUE));
 });

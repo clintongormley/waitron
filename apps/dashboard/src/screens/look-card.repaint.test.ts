@@ -6,7 +6,7 @@ import { deriveTheme } from "@waitron/ui-core/theme/waitron";
 import type { DashboardApi } from "../api/client.js";
 import type { ThemeList, ThemeView } from "../api/email-theme-api.js";
 import { setLocale } from "../i18n/t.js";
-import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import { cleanupWidgets, mountWidget, pickBrandColour } from "../widgets/test-helpers.js";
 import "./look-card.js";
 
 type Card = HTMLElementTagNameMap["dashboard-look-card"];
@@ -73,9 +73,7 @@ async function editAndSave(list: ThemeList) {
   const { el } = await mountWidget<Card>("dashboard-look-card", { api, list, canEdit: true });
   await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-test=edit]")!);
   await el.updateComplete;
-  await userEvent.click(
-    el.shadowRoot!.querySelector<HTMLElement>('button.swatch[data-color="#b12525"]')!,
-  );
+  await pickBrandColour(el, "#b12525");
   await el.updateComplete;
   return { el, saveTheme, getVenueTheme };
 }

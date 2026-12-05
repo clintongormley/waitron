@@ -320,7 +320,7 @@ it("refuses to name a new style while a colour code is not #rrggbb", async () =>
   await pageColour.fill("#12");
   await button("Save as new style…").click();
   await expect.element(pageColour).toHaveAttribute("aria-invalid", "true");
-  await expect.element(page.getByText("Enter a colour code like #a12b3c.")).toBeVisible();
+  await expect.element(page.getByText("This colour code is invalid.")).toBeVisible();
   expect(nameField().query()).toBeNull();
   expect(saveCustomerStyle).not.toHaveBeenCalled();
 });

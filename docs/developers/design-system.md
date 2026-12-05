@@ -572,11 +572,12 @@ pairs that fill with the theme's matching text token (`packages/ui/src/menu-tile
 sold-out tiles, the fill recedes to an edge stripe and the label uses the standard text colour.
 [Tile colours and contrast checks](products.md#colour).
 
-Brand and customer-menu page colours can store hex values. These are data colours, so the chosen
-value paints their preview swatches. Appearance's Look card still uses the grid in
-`apps/dashboard/src/widgets/color-field.ts`. Its swatches and Custom field use `--wt-tap-min`, and
-the selected swatch has a text-colour ring. The Custom code box shows a `#` while it is empty.
-Swatches have localized names, which the palette also shows on hover and keyboard focus.
+The Look card, Advanced and Menu Style use `colourValueField` from
+`apps/dashboard/src/widgets/color-field.ts`. The square shows the colour and opens the browser's
+colour window. It matches the height of the labelled `wt-input` code box or the compact box in
+Advanced. The code uses capitals in the ordinary field font. Clear the code with ✕ or erase it to restore
+the default named in the empty box.
+[Option D](../superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-9--colour-pickers-a1809).
 
 **A menu's Device Home Page, on the till and in the dashboard's preview.** The till's menu browser
 and the dashboard's Device home page tab draw the tiles and home blocks through
@@ -5947,8 +5948,7 @@ slice 5), built with `settingsCard` and `settingsRows`, and below it Themes
 - **Saved, its rows are** Theme in use, Logo (A841 slice 8, D11: "None", or the image in a
   `wt-venue-logo` `size="banner"` box with alt `""`, then "Dark screens: own version" or "Dark
   screens: on a light plate" in `--wt-color-text-muted`; the box follows the page's own Theme
-  setting, so a dark dashboard draws the dark image, or the light one on its plate), Brand colour (a chip and the value, "Custom · " before a
-  colour that is not a swatch, then for each kind of screen, light before dark, " · {light
+  setting, so a dark dashboard draws the dark image, or the light one on its plate), Brand colour (a chip and the code or "Waitron's", then for each kind of screen, light before dark, " · {light
   screens / dark screens}" with a chip and either its Main buttons colour set by hand followed by
   ", set by hand" or the shade of its taken fix — A841 slice 6, D14; a kind of screen cannot hold
   both), Background, Corners, Text size ("100% (standard)", or the step, such as "115%") and
@@ -6032,9 +6032,8 @@ slice 5), built with `settingsCard` and `settingsRows`, and below it Themes
   error**, and never disables Save. A brand-colour warning with a fix carries the fix as a button
   below it, and a fix taken shows its shade with Undo; two or more warnings with fixes add a Fix all
   line, with the button label kept on one line while the sentence wraps. The "·" before Undo travels with Undo: when Undo wraps onto a line of its own the "·" is
-  clipped away, so no line starts with it. While the brand code is incomplete, the Custom well
-  shows stripes, the preview dims and names the last complete colour, and the brand warning and
-  shade actions wait until the code is complete. The field explains the bad code after Save is
+  clipped away, so no line starts with it. While the brand code is incomplete, the square keeps the last complete colour. The preview dims
+  and names that colour, and the brand warning and shade actions wait until the code is complete. The field explains the bad code after Save is
   pressed.
 - **Under Brand colour's lines, the dark version's own button colour** (A841 slice 6, D13): while
   dark Main buttons is not set by hand, a link "Pick a different colour for dark screens" opens
@@ -6042,7 +6041,7 @@ slice 5), built with `settingsCard` and `settingsRows`, and below it Themes
   code field, leaving the other sections as
   they were; once set, the link gives way to "Buttons on dark
   screens: {colour}, set by hand · Use the brand colour", drawn with the Undo line's markup, and Use
-  the brand colour is Use worked-out colour on that value. Both are disabled while a save is under
+  the brand colour clears the hand-set value. Both are disabled while a save is under
   way. The light version has no such line.
 - **Advanced** (`apps/dashboard/src/widgets/theme-advanced.ts`, A841 slice 6) is a `wt-disclosure`
   below the editor and preview, closed each time the editor opens. Its closed line is "None set by
@@ -6057,12 +6056,11 @@ slice 5), built with `settingsCard` and `settingsRows`, and below it Themes
   hard to read" count of its own hand-set colours' warnings (Text: its text sizes'); the brand
   colour's warning counts in no section. Each colour section has its own column heads (Colour,
   Light screens, Dark screens) and one row per theme colour it holds, each with a Light and a Dark
-  value drawn by `colourValueField` (a native colour picker and a code field); column heads show
-  from a 600 px section, and narrower each value carries its own Light or Dark label. The rows are
-  drawn while their section is closed. Beside a value's
-  code field, or under it on a narrow screen, a worked-out one reads "Worked out" (Main buttons: "Brand colour", or "Fixed" while that kind of
-  screen's fix is taken); a hand-set one carries a blue "Set by hand" status badge, with a "Use worked-out colour"
-  link on the line below. A hand-set value that warns gets a warning line in the warning colour and icon, a "Use
+  value drawn by `colourValueField`. Column heads show from a 600 px section. In narrower sections,
+  each value has its own Light or Dark label. The empty box names the worked-out colour, with
+  "Brand colour" or "Fixed" for Main buttons. A hand-set value carries a blue
+  "Set by hand" status badge. Clear its code to return to the worked-out colour. A hand-set value
+  that warns gets a warning line in the warning colour and icon, a "Use
   {colour}" fix button when a shade exists, and after a fix a "{screens}: fixed from {colour} ·
   Undo" line until the value changes or the editor closes. Reset all to worked-out sits at the
   bottom, after the Text section, at the right. While a value shows an error, `has-error` holds

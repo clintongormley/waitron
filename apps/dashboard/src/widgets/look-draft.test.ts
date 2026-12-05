@@ -91,6 +91,14 @@ describe("the Look card's draft", () => {
     expect(sameDraft(other, draft)).toBe(false);
   });
 
+  it("restores the default brand colour when its code is erased", () => {
+    const draft = typeCode(openDraft(LUCIA), "");
+    expect(draft.choices.brandColor).toBeNull();
+    expect(draft.choices.brandFix).toEqual({});
+    expect(draft.code).toBe("");
+    expect(codeInvalid(draft)).toBe(false);
+  });
+
   it("takes back the opened draft's fix when the brand colour returns to the opened one", () => {
     const opened = openDraft(LUCIA);
     const bySwatch = pickBrand(pickBrand(opened, "#b12525", opened), "#1e5b3a", opened);
@@ -112,9 +120,8 @@ describe("the Look card's draft", () => {
     expect(sameDraft(draft, openDraft(LUCIA))).toBe(false);
   });
 
-  it("calls an empty code invalid with a custom colour and valid with Waitron's", () => {
-    expect(codeInvalid(typeCode(openDraft(LUCIA), ""))).toBe(true);
-    expect(codeInvalid(typeCode(openDraft(LUCIA), "  "))).toBe(true);
+  it("allows blank codes and rejects a partial override for the default colour", () => {
+    expect(codeInvalid(typeCode(openDraft(LUCIA), "  "))).toBe(false);
     expect(codeInvalid(openDraft(null))).toBe(false);
     expect(codeInvalid(typeCode(openDraft(null), "#12"))).toBe(true);
   });
