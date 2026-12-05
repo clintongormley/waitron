@@ -25,6 +25,8 @@ import {
   type ReceiptSource,
 } from "./receipt-lines.js";
 import { VENUE_SERVICE } from "./modules.js";
+import type { AdvanceGroup } from "./advance-deduction.js";
+import { advanceOwnGroups } from "./advance-own-groups.js";
 import { withPrintedParts } from "./printed-set-menu-parts.js";
 import type { ReceiptAdjustment, TillSaleLine, TillSaleResult } from "./till-sale.js";
 import {
@@ -78,7 +80,8 @@ async function withSoldPrices(
  * their own lines: each line's beneath the row it was made on, or the part it carved off, and each
  * on the whole bill after the goods. When the bill's records no longer add up to its lines (a part
  * cancelled after it was discounted, for one) each dish instead prints what its rows lost, which
- * always adds up. Presentation only: nothing here is filed.
+ * always adds up. Presentation only: nothing here is filed. `advanceGroups`, by advance, are the
+ * groups the sale's advance lines were taken from, when the caller holds them.
  */
 export async function receiptLines(
   tx: Transaction,
@@ -87,12 +90,20 @@ export async function receiptLines(
   identities: readonly Pick<OrderLineIdentity, "id" | "listUnitGross" | "lineIds">[],
   saleId?: string,
   stored?: GrossOrder | null,
+  advanceGroups?: ReadonlyMap<string, { groups: readonly AdvanceGroup[] }>,
 ): Promise<Pick<TillSaleResult, "lines" | "billAdjustments">> {
   const filed = saleId === undefined ? undefined : await readFiledLines(tx, saleId);
   const dishes = await dishLines(tx, workingOrderId, priced, identities, filed, stored);
   const advances = filed?.filter((row) => row.advance !== null) ?? [];
   if (advances.length === 0) return dishes;
   const fullInvoice = filed![0]!.counterpartyTaxId !== null;
+  const own =
+    advanceGroups ??
+    (await advanceOwnGroups(
+      tx,
+      advances.map((row) => row.deductsSaleId!),
+      saleId,
+    ));
   const grosses = receiptGrosses(
     filed!.map((row) => ({
       id: row.id,
@@ -106,7 +117,9 @@ export async function receiptLines(
     ...dishes,
     lines: [
       ...dishes.lines,
-      ...advances.map((row) => advanceLine(row, grosses.get(row.id)!, fullInvoice)),
+      ...advances.map((row) =>
+        advanceLine(row, grosses.get(row.id)!, fullInvoice, own.get(row.deductsSaleId!)!.groups),
+      ),
     ],
   };
 }
@@ -140,6 +153,7 @@ async function readFiledLines(tx: Transaction, saleId: string) {
       vatBreakdown: sales.vatBreakdown,
       reissued: saleReissues.invoiceSaleId,
       advanceRole: saleLines.advanceRole,
+      deductsSaleId: saleLines.deductsSaleId,
       advanceTicket: {
         code: advanceSeries.code,
         number: advanceSales.invoiceNumber,
@@ -190,16 +204,24 @@ async function readFiledLines(tx: Transaction, saleId: string) {
 
 type FiledLine = Awaited<ReturnType<typeof readFiledLines>>[number];
 
-/** A line taking an advance off: never merged with another, and nothing printed beneath it. */
-function advanceLine(row: FiledLine, gross: Decimal, fullInvoice: boolean): TillSaleLine {
+/** A line taking an advance off, never merged with another; beneath it, when `groups` has the
+ * line's rate, the advance's own figures at that rate, which can differ from the line's own base
+ * where AEAT's sign rule moved what was left (`advance-deduction.ts`). */
+function advanceLine(
+  row: FiledLine,
+  gross: Decimal,
+  fullInvoice: boolean,
+  groups: readonly AdvanceGroup[],
+): TillSaleLine {
   const rate = basisPointsToDecimal(row.rate);
+  const own = groups.find((group) => compareDecimal(group.rate, rate) === 0);
   return {
     descriptions: row.descriptions,
     quantity: trimQuantityForDisplay(thousandthsToDecimal(row.quantity)),
     gross,
     vatRate: rate,
     parentLineNo: null,
-    advance: row.advance!,
+    advance: own === undefined ? row.advance! : { ...row.advance!, base: own.base, tax: own.tax },
     ...(fullInvoice
       ? {
           net: {

@@ -470,6 +470,16 @@ describe("receipt labels", () => {
         .replace("{date}", "19/11/2026"),
     ).toBe("Pago a cuenta n.º A/12, 19/11/2026");
   });
+
+  it("words an advance's own base and VAT beneath its line, in Spanish", () => {
+    const labels = SPAIN.receiptLabels?.["es-ES"];
+    expect(
+      labels?.advanceOwnFigures
+        .replace("{base}", "27,27")
+        .replace("{rate}", "10%")
+        .replace("{tax}", "2,73"),
+    ).toBe("Base 27,27 · IVA 10% 2,73");
+  });
 });
 
 describe("validateSpanishPhone", () => {

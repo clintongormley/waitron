@@ -58,6 +58,7 @@ export function tableLines(table: ReceiptTable, columns: number): TableLine[] {
       return [...wrapText(row.units, columns), ...rowLines({ ...row, units: "" })];
     const indent = row.itemIndent ?? 0;
     const item = " ".repeat(indent) + row.item;
+    if (row.wide) return wrapText(item, columns, indent);
     const [first = "", ...rest] = wrapText(item, itemWidth, indent);
     const lead = row.units.padStart(unitsWidth) + " ";
     const itemAndPriceWidth = itemWidth + 1 + priceWidth;
