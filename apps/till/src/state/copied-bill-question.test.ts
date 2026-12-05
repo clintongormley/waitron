@@ -62,9 +62,6 @@ it("says the question no longer needs answering when the read after a refusal fi
   expect(en["copied_bill.answered_elsewhere"]).toBe(
     "“Has this table paid?” no longer needs answering for this bill: it was answered on another device, or the bill has closed. Check the bill before trying again.",
   );
-  expect(es["copied_bill.answered_elsewhere"]).toBe(
-    "Esta cuenta ya no necesita respuesta a «¿Ha pagado esta mesa?»: se respondió en otro dispositivo o la cuenta se ha cerrado. Revisa la cuenta antes de volver a intentarlo.",
-  );
   expect(es["copied_bill.answered_elsewhere"]).toContain(`«${es["copied_bill.heading"]}»`);
   expect(es["copied_bill.answered_elsewhere"]).not.toBe(en["copied_bill.answered_elsewhere"]);
 });

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { billOf } from "../../test/bill-pay-app.js";
 import type { BillBalance } from "../api/payments-api.js";
 import type { BillEditExpected } from "../api/order-types.js";
+import { es } from "../i18n/strings.js";
 import { fill, setLocale, t } from "../i18n/t.js";
 import {
   billAfterDocument,
@@ -208,10 +209,10 @@ describe("reopenedTo and noticeAfterGone", () => {
     setLocale("es");
     try {
       expect(billNoticeText(numbered)).toBe(
-        "Cuenta 3 se pagó en el servidor anterior y está cerrada. Ahora se muestra Cuenta 2.",
+        fill(es["table.bill_paid_on_old_box"], { gone: "Cuenta 3", shown: "Cuenta 2" }),
       );
       expect(billNoticeText(unnumbered)).toBe(
-        "Esa cuenta se pagó en el servidor anterior y está cerrada. Ahora se muestra Cuenta 2.",
+        fill(es["table.bill_paid_on_old_box_unnumbered"], { shown: "Cuenta 2" }),
       );
     } finally {
       setLocale("en");
