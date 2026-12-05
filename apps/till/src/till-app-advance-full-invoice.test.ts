@@ -82,7 +82,10 @@ async function mountApp(overrides: Record<string, unknown> = {}): Promise<TillAp
 }
 
 /** Pay for a 30.00 part payment on `bill`, Separate receipt chosen on An amount. */
-async function separateChosen(bill: Partial<PartyBill> = {}, overrides: Record<string, unknown> = {}) {
+async function separateChosen(
+  bill: Partial<PartyBill> = {},
+  overrides: Record<string, unknown> = {},
+) {
   const el = await mountApp({ ...partPaymentApi(bill), ...overrides });
   await toTake(el);
   await answerOwnReceipt(el, "yes");
