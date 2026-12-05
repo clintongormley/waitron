@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { LOG_FILE_NAME } from "@waitron/db";
 import { describe, expect, it, vi } from "vitest";
 import { escapeHtml } from "./html-page.js";
+import { RECOVERY_PAGE_WORDS } from "./i18n/recovery-page.js";
 import { createRotatingFileSink } from "./log-file.js";
 import { createLogger } from "./logger.js";
 import { FRESH, afterFailure } from "./recovery-state.js";
@@ -20,24 +21,33 @@ import {
 
 const state = afterFailure(FRESH, "unknown", new Date());
 const NO_LOG = "(no log yet)";
+// Fixed on purpose, and as escaped on the page: a table read here would pass the wrong row.
+const LOG_HIDDEN =
+  "The log is hidden: a settings file on the box could not be read, or a secret value is too short to hide safely. Check that the box&#39;s settings files can be read and that every secret value is at least 8 characters long, then press “Retry a normal boot”.";
+// The Spanish page's lines are read from the table; `i18n/recovery-page.test.ts` pins their text.
+const SPANISH = RECOVERY_PAGE_WORDS["es-ES"];
 
 const tempDir = (prefix: string) => mkdtemp(join(tmpdir(), prefix));
 
 async function page(
   logDir: string,
   knownSecrets: RecoveryDeps["knownSecrets"],
+  acceptLanguage = "en-GB",
 ): Promise<{ status: number; body: string }> {
   const response = await recoveryApp({ state, logDir, onRetry: vi.fn(), knownSecrets }).request(
     "/",
+    { headers: { "Accept-Language": acceptLanguage } },
   );
   return { status: response.status, body: await response.text() };
 }
 
-/** The page rendered, with its fixed heading, and no log at all in it. */
-function expectNoLog({ status, body }: { status: number; body: string }) {
+/** The page rendered, with its fixed heading, and the notice that the log is hidden in its place. */
+function expectLogHidden({ status, body }: { status: number; body: string }) {
   expect(status).toBe(200);
   expect(body).toContain("Waitron did not start");
-  expect(body).toContain(NO_LOG);
+  expect(body).toContain(LOG_HIDDEN);
+  expect(body).not.toContain(NO_LOG);
+  expect(body).not.toContain("Why the last start failed");
   expect(body).not.toContain(VISIBLE_NODE_ID);
 }
 
@@ -70,7 +80,7 @@ describe("the recovery page never shows a value the box knows is secret", () => 
       log("warn", "probe.secret", { note: `${name} ${value} end` });
     log("info", "probe.node", { note: `node ${VISIBLE_NODE_ID} end` });
 
-    const { body } = await page(logDir, boxSecrets(env, stateDir));
+    const { body } = await page(logDir, await boxSecrets(env, stateDir));
 
     for (const spelling of plantedSpellings()) expect(body).not.toContain(spelling);
     // The control, in the other direction: each line IS on the page, masked.
@@ -79,7 +89,7 @@ describe("the recovery page never shows a value the box knows is secret", () => 
     expect(body).toContain(`node ${VISIBLE_NODE_ID} end`);
   });
 
-  it("shows no log at all, rather than an unmasked one, when the secrets cannot be read", async () => {
+  it("hides the log, rather than showing it unmasked, when the secrets cannot be read", async () => {
     const logDir = await tempDir("wt-secrets-log-");
     await writeFile(
       join(logDir, LOG_FILE_NAME),
@@ -89,11 +99,30 @@ describe("the recovery page never shows a value the box knows is secret", () => 
 
     const view = await page(logDir, () => Promise.reject(new Error("unreadable")));
 
-    expectNoLog(view);
+    expectLogHidden(view);
     expect(view.body).not.toContain("probe-detail-words");
   });
 
-  it("shows no log when a box file exists but cannot be read, and the log when the file is missing", async () => {
+  it("says in Spanish that the log is hidden, and still says there is no log when the file is missing", async () => {
+    const logDir = await tempDir("wt-secrets-log-");
+    await writeSecretLog(logDir);
+    const hidden = await page(logDir, () => Promise.reject(new Error("unreadable")), "es-ES");
+    expect(hidden.body).toContain(escapeHtml(SPANISH.logHidden));
+    expect(hidden.body).not.toContain(escapeHtml(SPANISH.noLog));
+    expect(hidden.body).not.toContain(VISIBLE_NODE_ID);
+
+    const stateDir = await tempDir("wt-secrets-state-");
+    const env = await plantSecrets(stateDir);
+    const empty = await tempDir("wt-secrets-log-");
+    const missing = await page(empty, await boxSecrets(env, stateDir));
+    expect(missing.body).toContain(NO_LOG);
+    expect(missing.body).not.toContain(LOG_HIDDEN);
+    const missingEs = await page(empty, await boxSecrets(env, stateDir), "es-ES");
+    expect(missingEs.body).toContain(escapeHtml(SPANISH.noLog));
+    expect(missingEs.body).not.toContain(escapeHtml(SPANISH.logHidden));
+  });
+
+  it("hides the log when a box file exists but cannot be read, and shows it when the file is missing", async () => {
     const stateDir = await tempDir("wt-secrets-state-");
     const env = await plantSecrets(stateDir);
     const logDir = await tempDir("wt-secrets-log-");
@@ -102,14 +131,14 @@ describe("the recovery page never shows a value the box knows is secret", () => 
     // A folder where the file should be: reading it fails with EISDIR, not ENOENT.
     await mkdir(join(stateDir, "backup.env"));
 
-    const unreadable = await page(logDir, boxSecrets(env, stateDir));
+    const unreadable = await page(logDir, await boxSecrets(env, stateDir));
 
-    expectNoLog(unreadable);
+    expectLogHidden(unreadable);
     for (const spelling of plantedSpellings()) expect(unreadable.body).not.toContain(spelling);
 
     // The control: with the file missing instead, the log is shown.
     await rm(join(stateDir, "backup.env"), { recursive: true });
-    const missing = await page(logDir, boxSecrets(env, stateDir));
+    const missing = await page(logDir, await boxSecrets(env, stateDir));
     expect(missing.body).toContain(`node ${VISIBLE_NODE_ID} end`);
     expect(missing.body).toContain("credentialsKey *** end");
   });
@@ -119,7 +148,7 @@ describe("the recovery page never shows a value the box knows is secret", () => 
     const env = await plantSecrets(stateDir);
     const logDir = await tempDir("wt-secrets-log-");
     await writeSecretLog(logDir);
-    const knownSecrets = boxSecrets(env, stateDir);
+    const knownSecrets = await boxSecrets(env, stateDir);
     expect((await page(logDir, knownSecrets)).body).toContain("backupRecoveryKey *** end");
 
     const replacement = "rk_live/replaced+recovery=key2";
@@ -136,6 +165,41 @@ describe("the recovery page never shows a value the box knows is secret", () => 
     for (const spelling of plantedSpellings()) expect(body).not.toContain(spelling);
     expect(body).toContain("backupRecoveryKey *** end");
     expect(body).toContain("replacement *** end");
+  });
+
+  it("masks a box file's key replaced after the page is built and before its first request", async () => {
+    const stateDir = await tempDir("wt-secrets-state-");
+    const env = await plantSecrets(stateDir);
+    const logDir = await tempDir("wt-secrets-log-");
+    await writeSecretLog(logDir);
+    const knownSecrets = await boxSecrets(env, stateDir);
+
+    await replaceAtomically(
+      join(stateDir, "backup.env"),
+      "WAITRON_BACKUP_RECOVERY_KEY=rk_live/replaced+recovery=key2\n",
+    );
+
+    const { body } = await page(logDir, knownSecrets);
+    for (const spelling of plantedSpellings()) expect(body).not.toContain(spelling);
+    expect(body).toContain("backupRecoveryKey *** end");
+  });
+
+  it("is built, and the page served with the log hidden until the next start, when a box file cannot be read as it is built", async () => {
+    const stateDir = await tempDir("wt-secrets-state-");
+    const env = await plantSecrets(stateDir);
+    const logDir = await tempDir("wt-secrets-log-");
+    await writeSecretLog(logDir);
+    const backup = join(stateDir, "backup.env");
+    await rm(backup);
+    await mkdir(backup);
+
+    const knownSecrets = await boxSecrets(env, stateDir);
+    expectLogHidden(await page(logDir, knownSecrets));
+
+    // Readable again, but whatever the file held as the page was built was never read.
+    await rm(backup, { recursive: true });
+    await writeFile(backup, "WAITRON_BACKUP_RECOVERY_KEY=rk_live/replaced+recovery=key2\n");
+    expectLogHidden(await page(logDir, knownSecrets));
   });
 
   it("masks a secret URL-encoded, inside JSON escaped twice, and spread over lines", async () => {
@@ -158,7 +222,7 @@ describe("the recovery page never shows a value the box knows is secret", () => 
       ].join("\n"),
     );
 
-    const { body } = await page(logDir, boxSecrets(env, stateDir));
+    const { body } = await page(logDir, await boxSecrets(env, stateDir));
 
     const twice = JSON.stringify(JSON.stringify(password).slice(1, -1)).slice(1, -1);
     for (const spelling of [
@@ -184,14 +248,14 @@ describe("the recovery page never shows a value the box knows is secret", () => 
       failedStart(`"Error: ring \\u0071${key.slice(1)} end"`),
     );
 
-    const { body } = await page(logDir, boxSecrets(env, stateDir));
+    const { body } = await page(logDir, await boxSecrets(env, stateDir));
 
     expect(body).not.toContain(escapeHtml(key));
     expect(body).toContain("Why the last start failed");
     expect(body.split("Error: ring *** end")).toHaveLength(3);
   });
 
-  it("shows no log when a secret is too short to mask without showing where it is", async () => {
+  it("hides the log when a secret is too short to mask without showing where it is", async () => {
     const stateDir = await tempDir("wt-secrets-state-");
     const env = await plantSecrets(stateDir);
     const logDir = await tempDir("wt-secrets-log-");
@@ -202,12 +266,14 @@ describe("the recovery page never shows a value the box knows is secret", () => 
     );
 
     for (const pin of ["1234", "1234567"])
-      expectNoLog(await page(logDir, boxSecrets({ ...env, WAITRON_ADMIN_PIN: pin }, stateDir)));
+      expectLogHidden(
+        await page(logDir, await boxSecrets({ ...env, WAITRON_ADMIN_PIN: pin }, stateDir)),
+      );
 
     // The boundary: eight characters are masked like any other secret.
     const eight = await page(
       logDir,
-      boxSecrets({ ...env, WAITRON_ADMIN_PIN: "12345678" }, stateDir),
+      await boxSecrets({ ...env, WAITRON_ADMIN_PIN: "12345678" }, stateDir),
     );
     expect(eight.body).toContain(`node ${VISIBLE_NODE_ID} end`);
     expect(eight.body).toContain("order 1234567 at 12:34:56.***");
@@ -217,7 +283,7 @@ describe("the recovery page never shows a value the box knows is secret", () => 
 describe("boxSecrets", () => {
   it("takes the set values of the variables the inventory marks secret, and nothing else", async () => {
     const stateDir = await tempDir("wt-secrets-state-");
-    const secrets = await boxSecrets(
+    const read = await boxSecrets(
       {
         WAITRON_MASTER_KEY: "master-key-1",
         WAITRON_ADMIN_PIN: "1234",
@@ -226,8 +292,8 @@ describe("boxSecrets", () => {
         WAITRON_NOT_A_THING: "other",
       },
       stateDir,
-    )();
-    expect([...secrets].sort()).toEqual(["1234", "master-key-1"]);
+    );
+    expect([...(await read())].sort()).toEqual(["1234", "master-key-1"]);
   });
 });
 

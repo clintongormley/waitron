@@ -1615,10 +1615,14 @@ JSON-escaped once or twice, or URL-encoded, merging matches that overlap or touc
 `apps/server/src/recovery-secrets.ts`). `boxSecrets` reads those values from the process
 environment and from the variables `secrets.env` and `backup.env` own (`BOX_FILE_VARIABLES`): no
 secret variable belongs to `trading.env`, and a secret written into a file that does not own it is
-not read, so not masked. It keeps every value it has read since the page was built, so a key
-replaced while the page is served stays masked. The page shows no log when a box file exists but
-cannot be read (a missing one adds nothing), or when a set secret is shorter than eight characters,
-because masking every match of a four-digit PIN would show where it is. A secret outside the inventory (such as the
+not read, so not masked. It reads the files once before the page is built and again on every
+request, and keeps every value it has read, so a key replaced after the page is built stays masked,
+even before the first request. In place of the log, and of the failed start's detail, the page
+shows a notice that the log is hidden, saying what to check and to press “Retry a normal boot”,
+when a box file exists but cannot be read (a missing one adds nothing; one unreadable as the page
+is built keeps the log hidden until the next start, since what it held then is unknown), or when a
+set secret is shorter than eight characters, because masking every match of a four-digit PIN would
+show where it is. With no log file the tail still reads "(no log yet)". A secret outside the inventory (such as the
 credentials sealed in `venue_credentials`), one the box never loaded as a variable, a value replaced
 before the page was built, or a spelling other than those four, is still kept off the page only
 by the convention that params never carry a secret (stated in the header of

@@ -83,7 +83,7 @@ font-size: var(--wt-font-size-sm);
 export interface RecoveryDeps {
   state: RecoveryState;
   logDir: string;
-  /** The values masked out of the log tail and the last failure's detail; a rejection shows no log. */
+  /** The values masked out of the log tail and the last failure's detail; a rejection hides the log. */
   knownSecrets: () => Promise<readonly string[]>;
   onRetry: (level: RecoveryLevel) => Promise<void>;
   /** Bytes free on the box's disk, read on every request; null when it cannot be read. */
@@ -110,6 +110,8 @@ export interface RecoveryDeps {
 }
 
 interface LogView {
+  /** The log exists, but its secrets cannot all be masked, so none of it is shown. */
+  hidden: boolean;
   tail: string[];
   /** The detail `node-entry.ts` recorded for the latest start, when that start failed. */
   lastFailure: { at: string; detail: string } | null;
@@ -151,20 +153,25 @@ function tailLine(line: string): string {
 }
 
 /**
- * Never throws: a box that failed before it ever wrote a log still has to serve this page. Shows no
- * log when the secrets cannot be read, or one is too short to mask (`recovery-secrets.ts`).
+ * Never throws: a box that failed before it ever wrote a log still has to serve this page. Hides
+ * the log when the secrets cannot be read, or one is too short to mask (`recovery-secrets.ts`).
  */
 async function readLog(deps: Pick<RecoveryDeps, "logDir" | "knownSecrets">): Promise<LogView> {
-  const none = { tail: [], lastFailure: null };
+  const none = { hidden: false, tail: [], lastFailure: null };
+  const hidden = { ...none, hidden: true };
   let text: string;
-  let mask: ((text: string) => string) | null;
   try {
     text = await readFile(join(deps.logDir, LOG_FILE_NAME), "utf8");
-    mask = secretMask(await deps.knownSecrets());
   } catch {
     return none;
   }
-  if (mask === null) return none;
+  let mask: ((text: string) => string) | null;
+  try {
+    mask = secretMask(await deps.knownSecrets());
+  } catch {
+    return hidden;
+  }
+  if (mask === null) return hidden;
   // The whole text first, for a secret written across lines; each shown line again, for a detail
   // that `JSON.parse` decoded from an escape no spelling matches (`\u0071`).
   const lines = mask(text)
@@ -173,6 +180,7 @@ async function readLog(deps: Pick<RecoveryDeps, "logDir" | "knownSecrets">): Pro
   // Read from the whole file, so the tail's line cap cannot cut the failure off.
   const lastFailure = lastFailureIn(lines);
   return {
+    hidden: false,
     tail: lines.slice(-MAX_LOG_LINES).map((line) => mask(tailLine(line))),
     lastFailure: lastFailure === null ? null : { ...lastFailure, detail: mask(lastFailure.detail) },
   };
@@ -261,10 +269,13 @@ function renderPage(
     state.lastErrorCode ?? page.noCode,
     state.lastFailureAt ?? page.noTime,
   );
-  const tail =
-    log.tail.length === 0
-      ? escapeHtml(page.noLog)
-      : log.tail.map((line) => escapeHtml(line)).join("\n");
+  const tail = log.hidden
+    ? `<p>${escapeHtml(page.logHidden)}</p>`
+    : `<pre>${
+        log.tail.length === 0
+          ? escapeHtml(page.noLog)
+          : log.tail.map((line) => escapeHtml(line)).join("\n")
+      }</pre>`;
   const lastFailure =
     log.lastFailure === null
       ? ""
@@ -289,7 +300,7 @@ ${section}${RETRY_FORM}
 ${detailRow(status)}${freeSpaceRow(freeBytes, locale)}${triggerRows(state, page)}${detailRow(lastError)}</dl>
 </section>
 ${lastFailure}<h2>${escapeHtml(page.logTail)}</h2>
-<pre>${tail}</pre>
+${tail}
 <p><a href="/legal/declaration">${escapeHtml(DECLARATION_LINK_WORDS.title)}</a></p>`,
     style: BOX_FORM_STYLE + RECOVERY_STYLE,
   };

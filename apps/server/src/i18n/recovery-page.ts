@@ -61,6 +61,7 @@ export const RECOVERY_PAGE_WORDS: Readonly<
       noCode: string;
       noTime: string;
       noLog: string;
+      logHidden: string;
     }
   >
 > = {
@@ -89,6 +90,8 @@ export const RECOVERY_PAGE_WORDS: Readonly<
     noCode: "none",
     noTime: "never",
     noLog: "(no log yet)",
+    logHidden:
+      "The log is hidden: a settings file on the box could not be read, or a secret value is too short to hide safely. Check that the box's settings files can be read and that every secret value is at least 8 characters long, then press “Retry a normal boot”.",
   },
   "es-ES": {
     heading: "Waitron no ha arrancado",
@@ -115,6 +118,8 @@ export const RECOVERY_PAGE_WORDS: Readonly<
     noCode: "ninguno",
     noTime: "nunca",
     noLog: "(todavía no hay registro)",
+    logHidden:
+      "El registro está oculto: no se pudo leer un archivo de configuración del servidor, o un valor secreto es demasiado corto para ocultarlo con seguridad. Comprueba que los archivos de configuración del servidor se puedan leer y que cada valor secreto tenga al menos 8 caracteres, y pulsa «Reintentar un arranque normal».",
   },
 };
 

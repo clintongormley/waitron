@@ -22,22 +22,27 @@ function secretValues(env: Readonly<Record<string, string | undefined>>): string
 }
 
 /**
- * The secret values in `baseEnv` and in the box files' own variables, and every value this
- * function has read from those files before, so a key replaced since is still masked. Each call
- * reads the files again and rejects when one exists but cannot be read.
+ * The secret values in `baseEnv` and in the box files' own variables, and every value read from
+ * those files since it was called, so a key replaced since is still masked. Resolves even when a
+ * box file exists but cannot be read; each call then rejects, because what that file held is
+ * unknown. Otherwise each call reads the files again and rejects when one cannot be read.
  */
-export function boxSecrets(
+export async function boxSecrets(
   baseEnv: NodeJS.ProcessEnv,
   stateDir: string,
-): () => Promise<readonly string[]> {
+): Promise<() => Promise<readonly string[]>> {
   const known = new Set(secretValues(baseEnv));
   const remember = async () => {
     for (const value of secretValues(await readBoxFilesStrictly(stateDir))) known.add(value);
   };
-  const first = remember();
-  first.catch(() => {});
+  let unread: { error: unknown } | null = null;
+  try {
+    await remember();
+  } catch (error) {
+    unread = { error };
+  }
   return async () => {
-    await first.catch(() => {});
+    if (unread !== null) throw unread.error;
     await remember();
     return [...known];
   };
