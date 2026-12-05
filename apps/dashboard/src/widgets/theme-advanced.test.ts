@@ -160,7 +160,7 @@ describe("opened", () => {
       }
   });
 
-  it("names a worked-out colour only in its empty box and keeps the other statuses", async () => {
+  it("names a worked-out colour only in its empty box and keeps the hand-set badge", async () => {
     const el = await mount(CREAM);
     await open(el);
     const normal = getComputedStyle(el).getPropertyValue("--wt-font-weight-normal").trim();
@@ -178,13 +178,8 @@ describe("opened", () => {
     expect(codeField(el, "dark", "bg").hint).toBe("Worked out · #0B110D");
     expect(el.shadowRoot!.querySelector("[data-test=hand-status-dark-bg]")).toBeNull();
     expect(workedOut(el, "dark", "bg")).toBeNull();
-    expect(status(el, "light", "primary")).toBe("Brand colour");
-    expect(status(el, "dark", "primary")).toBe("Fixed");
     const tag = q(el, "[data-test=hand-status-light-bg]") as HTMLElement & { tone?: string };
     expect([tag.localName, tag.tone]).toEqual(["wt-lozenge", "current"]);
-    expect(q(el, "[data-test=hand-status-dark-primary]").localName).toBe("span");
-    expect(codeField(el, "light", "primary").hint).toBe("Brand colour · #1E5B3A");
-    expect(codeField(el, "dark", "primary").hint).toBe("Fixed · #4A8562");
 
     const own = setHand(CREAM, "dark", "primary", "#5fa77a");
     el.draft = own;
@@ -193,6 +188,25 @@ describe("opened", () => {
     expect(status(el, "dark", "primary")).toBe("Set by hand");
     expect(getComputedStyle(inner("light", "bg")).fontWeight).toBe(normal);
   });
+
+  it.each([
+    ["en-GB", "Brand colour", "Fixed"],
+    ["es-ES", es["appearance.brand"], es["appearance.value_fixed"]],
+  ] as const)(
+    "names Main buttons defaults only inside the empty boxes (%s)",
+    async (locale, brand, fixed) => {
+      setLocale(locale);
+      const el = await mount(CREAM);
+      await open(el);
+      await openDisclosure(sectionAt(el, "buttons"));
+
+      expect(codeField(el, "light", "primary").hint).toBe(`${brand} · #1E5B3A`);
+      expect(codeField(el, "dark", "primary").hint).toBe(`${fixed} · #4A8562`);
+      expect(
+        el.shadowRoot!.querySelectorAll('[data-test^="hand-status-"][data-test$="-primary"]'),
+      ).toHaveLength(0);
+    },
+  );
 
   it("shows typed text over the colour, and the picker the colour set by hand or worked out", async () => {
     const typed = typeHandCode(CREAM, "light", "text", "#12");

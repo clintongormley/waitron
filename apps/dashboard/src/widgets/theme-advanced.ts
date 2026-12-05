@@ -301,9 +301,7 @@ export class ThemeAdvanced extends LitElement {
           ? html`<wt-lozenge class="status" tone="current" data-test="hand-status-${mode}-${key}"
               >${t("appearance.set_by_hand")}</wt-lozenge
             >`
-          : key === "primary"
-            ? html`<span class="status" data-test="hand-status-${mode}-${key}">${status}</span>`
-            : nothing
+          : nothing
       }
     </div>`;
   }

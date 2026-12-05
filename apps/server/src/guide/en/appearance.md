@@ -217,9 +217,9 @@ closed.
 In the four colour sections, a row for each of the section's colours gives its value on light
 screens and on dark screens, under the headings **Light screens** and **Dark screens** at the top of
 the section on a wide card, or each labelled
-**Light** or **Dark** on a narrow one. The empty code box names the **Worked out** colour.
-Main buttons also shows **Brand colour** or **Fixed** below its box. Pick a colour or type a code
-and you see **Set by hand** below the box.
+**Light** or **Dark** on a narrow one. The empty code box names the **Worked out** colour, or
+**Brand colour** or **Fixed** for **Main buttons**. Pick a colour or type a code and you see
+**Set by hand** below the box.
 Select ✕ or erase the code to restore the worked-out value. **Reset all to worked-out**, at the bottom of Advanced after the
 sections, puts every value back to worked out, the text rows included; it is greyed out while
 nothing is set by hand. The **Text** section holds the rows for the typeface, the text sizes and the

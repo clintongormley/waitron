@@ -238,8 +238,8 @@ cerradas.
 En las cuatro secciones de colores, una fila por cada color de la sección da su valor en las
 pantallas claras y en las oscuras, bajo los títulos **Pantallas claras** y **Pantallas oscuras**
 arriba de la sección en una tarjeta ancha, o con la etiqueta
-**Claro** u **Oscuro** en cada valor en una estrecha. La casilla vacía indica el color **Calculado**.
-Botones principales también indica **Color de marca** o **Corregido** debajo de la casilla.
+**Claro** u **Oscuro** en cada valor en una estrecha. La casilla vacía indica el color **Calculado**,
+o **Color de marca** o **Corregido** para **Botones principales**.
 Elige un color o escribe un código y verás **Fijado a mano** debajo de la casilla. Pulsa ✕ o borra
 el código para volver al valor que calcula Waitron. **Volver a calcularlos todos**, al
 final de Avanzado, después de las secciones, devuelve todos los valores a calculados, también los

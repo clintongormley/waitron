@@ -6041,8 +6041,8 @@ slice 5), built with `settingsCard` and `settingsRows`, and below it Themes
   colour's warning counts in no section. Each colour section has its own column heads (Colour,
   Light screens, Dark screens) and one row per theme colour it holds, each with a Light and a Dark
   value drawn by `colourValueField`. Column heads show from a 600 px section. In narrower sections,
-  each value has its own Light or Dark label. The empty box names the worked-out colour. Main
-  buttons also shows "Brand colour" or "Fixed" below its box. A hand-set value carries a blue
+  each value has its own Light or Dark label. The empty box names the worked-out colour, with
+  "Brand colour" or "Fixed" for Main buttons. A hand-set value carries a blue
   "Set by hand" status badge. Clear its code to return to the worked-out colour. A hand-set value
   that warns gets a warning line in the warning colour and icon, a "Use
   {colour}" fix button when a shade exists, and after a fix a "{screens}: fixed from {colour} ·
