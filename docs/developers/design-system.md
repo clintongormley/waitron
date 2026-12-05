@@ -1146,7 +1146,8 @@ clearing never resizes the keys, and a notice or refusal turns the keys compact 
 full-size ones would not fit; a new screen size, such as a phone turning, takes the steps again
 from the start. Cash sets `--wt-till-keypad-gap` itself so its full-size
 keys keep the compact gap. Table Pay's **An amount** keypad (`widgets/amount-pay.ts`), the waiter
-float, drawer cash count and drawer close keypads set `compact` on every screen.
+float, drawer cash count and drawer close keypads, Give back's amount and a weighed row's amount in
+the dish options set `compact` on every screen.
 
 Use `wt-tabs` to switch between different parts of a screen, such as Open and Handled alerts.
 Use `wt-segmented-control` to show the same information another way, such as Week and Month,
@@ -3948,6 +3949,21 @@ On the till, use [`amountEntry`](shared-pieces.md#fields-and-forms) to put the k
 amount field. Its first row is **1 2 3**. The field uses `inputmode="none"` to keep the device
 keyboard shut and accepts physical keys in the editable text box. Tapping the keypad keeps the
 amount as entered. A valid money amount shows two decimal places once you leave both controls.
+The discount and comp amount or percentage, a bill refund's part amount, Give back's amount, a
+changed dish's new amount off, Find a bill's cash received, the Counter's card tip, a weighed
+row's amount in the dish options and Close drawer's amount left use it, with the keypad under the
+field. A weighed row's keypad is the compact one, in the sheet's scrolling body, so the foot with
+Save stays drawn. Where the field opens holding an amount (Find a bill's debt, a weighed row's
+amount, the last close's amount left, Give back's picked-dishes total or extra left, and a part
+refund's overpaid excess), the first key replaces it. On these screens an amount the screen cannot
+use shows its error as soon as it is typed, and the screen's main action stays disabled until it is
+fixed. On all of them but a changed dish and the Counter's payment choices, the keypad's Enter
+presses that action: the till sends a hardware Enter pressed while nothing has focus to the keypad
+on screen, and on the payment choices that would start a card charge. On Find a bill, a part refund
+and Close drawer's amount left, it presses the action only once the amount has been typed on since
+it was filled in, and on the Counter's card entry for another card machine (or a till with no card
+reader) only once the tip has been typed on since the entry opened, so a stray Enter does not move
+money or record a payment nobody confirmed.
 
 Server code that prints a quantity imports `formatDecimalInput` from `@waitron/ui-core/decimal-input`,
 which loads no component.

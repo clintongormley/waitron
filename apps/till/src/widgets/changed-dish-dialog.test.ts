@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { setLocale } from "../i18n/t.js";
 import {
   changedDishWords,
@@ -225,6 +225,46 @@ describe("till-changed-dish-dialog", () => {
         "aria-description",
       ),
     ).toBe("Chosen");
+  });
+
+  it("types each amount on one till keypad, under the amount it is typing into", async () => {
+    const { el } = await mountWidget<TillChangedDishDialog>("till-changed-dish-dialog", {
+      view: viewOf({
+        items: [
+          item(burger, { choice: "edit", value: "1" }),
+          item(soup, { choice: "edit", value: "" }),
+        ],
+        confirm: true,
+      }),
+    });
+    const heard = vi.fn();
+    document.body.addEventListener("changed-dish-amount", heard);
+    onTestFinished(() => document.body.removeEventListener("changed-dish-amount", heard));
+    const pads = () => all(el, "till-numeric-pad");
+    const fields = all(el, "wt-price-input") as HTMLElementTagNameMap["wt-price-input"][];
+    await fields[0]!.updateComplete;
+    expect(fields.map((field) => field.shadowRoot!.querySelector("input")!.inputMode)).toEqual([
+      "none",
+      "none",
+    ]);
+    expect(pads()).toHaveLength(1);
+    expect(fields[0]!.compareDocumentPosition(pads()[0]!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(fields[1]!.compareDocumentPosition(pads()[0]!)).toBe(Node.DOCUMENT_POSITION_PRECEDING);
+    expect(fields.map((field) => field.active)).toEqual([true, false]);
+    pads()[0]!.shadowRoot!.querySelector<HTMLElement>('[data-key="5"]')!.click();
+
+    fields[1]!.shadowRoot!.querySelector("input")!.focus();
+    await el.updateComplete;
+    expect(pads()).toHaveLength(1);
+    expect(fields[1]!.compareDocumentPosition(pads()[0]!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(fields.map((field) => field.active)).toEqual([false, true]);
+    pads()[0]!.shadowRoot!.querySelector<HTMLElement>('[data-key="2"]')!.click();
+
+    await vi.waitFor(() => expect(heard).toHaveBeenCalledTimes(2));
+    expect(heard.mock.calls.map(([event]) => event.detail)).toEqual([
+      { discountId: "d-burger", value: "15" },
+      { discountId: "d-soup", value: "2" },
+    ]);
   });
 
   it("says why the box refused the answers, as an alert in the danger colour", async () => {

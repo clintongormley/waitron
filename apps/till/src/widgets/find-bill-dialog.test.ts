@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import {
   cleanupWidgets,
   loadPhoneFont,
@@ -585,5 +585,76 @@ describe("only the methods the device takes", () => {
     const actions = el.shadowRoot!.querySelector("wt-form-actions")!;
     await actions.updateComplete;
     expect(actions.shadowRoot!.textContent).not.toContain(codeMessage("device.forbidden_action"));
+  });
+});
+
+describe("Find a bill: cash received on the till keypad", () => {
+  async function pressPad(el: TillFindBillDialog, keys: string) {
+    for (const key of keys) {
+      el.shadowRoot!.querySelector("till-numeric-pad")!
+        .shadowRoot!.querySelector<HTMLElement>(`[data-key="${key}"]`)!
+        .click();
+      await el.updateComplete;
+    }
+  }
+
+  it("types cash under the field on the keypad, the first key replacing the debt, with the device keyboard shut", async () => {
+    const el = await mount();
+    const paid: unknown[] = [];
+    el.addEventListener("find-bill-pay", (event) => paid.push((event as CustomEvent).detail));
+    const control = input(el, "cash-received");
+    await control.updateComplete;
+    expect(control.shadowRoot!.querySelector("input")!.inputMode).toBe("none");
+    const pad = el.shadowRoot!.querySelector("till-numeric-pad")!;
+    expect(control.compareDocumentPosition(pad)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    await pressPad(el, "32.5");
+    expect(control.value).toBe("32.5");
+    await click(el, "[data-collect]");
+    expect(paid).toEqual([
+      { workingOrderId: "wo-1", tender: { method: "cash", amount: "32.5" }, invoiced: true },
+    ]);
+  });
+
+  it("marks cash below the debt as it is typed, with Collect disabled and no payment", async () => {
+    const el = await mount();
+    const paid: unknown[] = [];
+    el.addEventListener("find-bill-pay", (event) => paid.push((event as CustomEvent).detail));
+    await pressPad(el, "2.5");
+    expect(input(el, "cash-received").error).toBe(
+      t("find_bill.cash_short").replace("{amount}", "€30.00"),
+    );
+    const collect = el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(
+      "[data-collect]",
+    )!;
+    expect(collect.disabled).toBe(true);
+    await userEvent.keyboard("{Enter}");
+    await el.updateComplete;
+    expect(paid).toEqual([]);
+  });
+
+  it("collects nothing on a page Enter while the cash is the debt it opened with, untouched", async () => {
+    const el = await mount();
+    const paid: unknown[] = [];
+    el.addEventListener("find-bill-pay", (event) => paid.push((event as CustomEvent).detail));
+    expect(input(el, "cash-received").value).toBe("30.00");
+    await userEvent.keyboard("{Enter}");
+    await el.updateComplete;
+    expect(paid).toEqual([]);
+    await click(el, "[data-collect]");
+    expect(paid).toEqual([
+      { workingOrderId: "wo-1", tender: { method: "cash", amount: "30.00" }, invoiced: true },
+    ]);
+  });
+
+  it("collects on the keypad's Enter", async () => {
+    const el = await mount();
+    const paid: unknown[] = [];
+    el.addEventListener("find-bill-pay", (event) => paid.push((event as CustomEvent).detail));
+    await pressPad(el, "40");
+    await userEvent.keyboard("{Enter}");
+    await el.updateComplete;
+    expect(paid).toEqual([
+      { workingOrderId: "wo-1", tender: { method: "cash", amount: "40" }, invoiced: true },
+    ]);
   });
 });

@@ -45,6 +45,7 @@ import { currentLocale, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { receiptLanguageLabel } from "./receipt-language.js";
 import { amountEntry } from "./till-amount-entry.js";
+import { tipEntry } from "./tender-pay-tip.js";
 import { padInputFor, pressIfEnabled } from "../state/pad-keys.js";
 import "./reader-picker.js";
 import "./modifier-picker.js";
@@ -392,13 +393,13 @@ export class TillTenderPay extends LitElement {
 
   @state() private selected?: TillProduct;
   @state() private tipEntry = "";
-  readonly #tipFeedback = new FormFeedback(this);
+  /** Until the tip is typed on after the card entry opens, the keypad's Enter confirms nothing. */
+  #tipTyped = false;
   #tipOrderId?: string;
   @property({ type: Boolean }) sumUpConnected = false;
 
   @state() private simulationOutcome: CardDraft["simulation"] = "captured";
-  /** Replayed by `#retryCard`: the idle screen's tip field is gone by the time
-   * Retry is tapped. */
+  /** Replayed by `#retryCard`: the idle screen's tip field is gone by the time Retry is tapped. */
   #lastCollectDetail: CollectCardDetail = {};
   #cardOutcomeOrderId?: string;
   /** Stays chosen for later sales on this widget instance, until the operator picks again. */
@@ -516,6 +517,7 @@ export class TillTenderPay extends LitElement {
           this.refEntry = value.ref;
           this.outside = value.outside;
           this.tipEntry = value.tip;
+          this.#tipTyped = false;
         },
       });
       this.#entryScope?.commit(this.#entryBaseline);
@@ -539,6 +541,7 @@ export class TillTenderPay extends LitElement {
               a.simulation === b.simulation),
           restore: (value) => {
             this.tipEntry = value.tip;
+            this.#tipTyped = false;
             this.simulationOutcome = value.simulation;
           },
         });
@@ -772,6 +775,7 @@ export class TillTenderPay extends LitElement {
     this.#readOwedThen("card", () => {
       this.refEntry = "";
       this.outside = {};
+      this.#tipTyped = false;
       this.view = "card";
     });
   }
@@ -781,7 +785,7 @@ export class TillTenderPay extends LitElement {
     this.#extrasScope = undefined;
     this.#extrasBaseline = undefined;
     this.tipEntry = "";
-    this.#tipFeedback.reset();
+    this.#tipTyped = false;
   }
 
   #tipInvalid(): boolean {
@@ -790,7 +794,6 @@ export class TillTenderPay extends LitElement {
 
   /** Asked again after the check before payment, which can wait while the field stays open. */
   #tipRefused(): boolean {
-    this.#tipFeedback.press();
     if (!this.#tipInvalid()) return false;
     this.shadowRoot!.querySelector<HTMLElement>(".tip-input")?.focus();
     return true;
@@ -859,6 +862,7 @@ export class TillTenderPay extends LitElement {
     event.stopPropagation();
     if (!this.isConnected || !(event.currentTarget as HTMLElement).isConnected || this.busy) return;
     this.tipEntry = (event as CustomEvent<{ value: string }>).detail.value;
+    this.#tipTyped = true;
     if (this.view === "card") this.#entryScope?.changed();
     this.#extrasScope?.changed();
   }
@@ -935,6 +939,8 @@ export class TillTenderPay extends LitElement {
       );
     }
     this.#finishEntry();
+    // The idle screen may draw no tip field to correct it in.
+    if (this.view === "card" && this.#tipInvalid()) this.tipEntry = "";
     this.selected = undefined;
     this.entry = "";
     this.labelEntry = "";
@@ -977,9 +983,9 @@ export class TillTenderPay extends LitElement {
     this.#entryView = "card";
     this.#entryBaseline = { entry: "", label: "", ref: "", outside: {}, tip: "" };
     this.tipEntry = tender.addedTip ?? "";
+    this.#tipTyped = false;
     this.refEntry = tender.externalRef ?? "";
     this.outside = outsideCardValues(tender);
-    this.#tipFeedback.reset();
     this.view = "card";
   }
 
@@ -1012,11 +1018,9 @@ export class TillTenderPay extends LitElement {
 
   @state() private modifierDraft?: { product: TillProduct; quantity: string };
 
-  /**
-   * Single-flight, so two rapid clicks before Lit re-renders ring the line ONCE: the view is
+  /** Single-flight, so two rapid clicks before Lit re-renders ring the line ONCE: the view is
    * flipped to `"idle"` first, so the second synchronous call sees `view !== "weighing"` and
-   * returns.
-   */
+   * returns. */
   #addWeight(product: TillProduct): void {
     if (!this.isConnected || this.#quantityBlocked() || this.view !== "weighing") return;
     const quantity = this.#quantityEntry();
@@ -1137,7 +1141,7 @@ export class TillTenderPay extends LitElement {
         variant=${this.#tenderVariant("card")}
         .loading=${(this.busy && this.sendingTender === "card") || (this.#reading === "card" && this.cardProvider === "none")}
         size="md"
-        ?disabled=${disabled || (this.#tipFeedback.attempted && this.#tipInvalid())}
+        ?disabled=${disabled || this.#tipInvalid()}
         @click=${() => {
           if (!this.#quietTap()) this.#onCardTap();
         }}
@@ -1151,7 +1155,7 @@ export class TillTenderPay extends LitElement {
               variant="secondary"
               size="md"
               .loading=${this.#reading === "card"}
-              ?disabled=${disabled || (this.#tipFeedback.attempted && this.#tipInvalid())}
+              ?disabled=${disabled || this.#tipInvalid()}
               @click=${() => {
                 if (!this.#quietTap()) this.#onOtherCardTap();
               }}
@@ -1254,12 +1258,11 @@ export class TillTenderPay extends LitElement {
   }
 
   #renderFormMessage() {
-    const fields = new Set<string>();
-    if (this.#tipFeedback.attempted && this.#tipInvalid()) fields.add("tip");
+    const tipShown =
+      this.view === "card" || (this.cardProvider !== "none" && !this.#opensPaymentWindow());
+    if (tipShown && this.#tipInvalid()) return formMessage(t("form.fix_fields"));
     const owed = this.#owed?.owed;
-    if (owed !== undefined && "refusal" in owed && fields.size === 0)
-      return formMessage(t(owed.refusal));
-    return formMessage(this.#tipFeedback.message({}, fields, t("form.fix_fields")));
+    return formMessage(owed !== undefined && "refusal" in owed ? t(owed.refusal) : "");
   }
 
   /** No Hold: a placed order is not parked again. */
@@ -1374,24 +1377,22 @@ export class TillTenderPay extends LitElement {
               </div>`
             : nothing
         }
-        ${this.#renderTip(".pay-card")}
+        ${this.#renderTip(".pay-card", () => false)}
       </div>
     `;
   }
 
-  #renderTip(action: string) {
-    return !this.tipsEnabled
-      ? nothing
-      : html`<wt-input
-          @keydown=${(e: KeyboardEvent) => submitOnEnter(e, this.shadowRoot!.querySelector<HTMLElement>(action))}
-          name="tip"
-          class="tip-input"
-          decimal-locale=${currentLocale()}
-          .error=${this.#tipFeedback.attempted && this.#tipInvalid() ? t("bill_pay.tip_invalid") : ""}
-          .value=${live(this.tipEntry)}
-          .label=${t("card.tip")}
-          @wt-change=${(event: Event) => this.#onTipChange(event)}
-        ></wt-input>`;
+  #renderTip(action: string, padEnter: () => boolean) {
+    if (!this.tipsEnabled) return nothing;
+    return tipEntry(
+      this.shadowRoot!,
+      this.tipEntry,
+      this.#tipInvalid(),
+      action,
+      padEnter,
+      this.busy,
+      (event) => this.#onTipChange(event),
+    );
   }
 
   #cardTotal(amount: string, addedTip?: string): Decimal {
@@ -1596,7 +1597,7 @@ export class TillTenderPay extends LitElement {
           >
         </div>
       </div>
-      ${this.#renderTip(".confirm")}
+      ${this.#renderTip(".confirm", () => this.#tipTyped)}
       <wt-input
         @keydown=${(e: KeyboardEvent) => submitOnEnter(e, this.shadowRoot!.querySelector<HTMLElement>(".confirm"))}
         name="externalRef"
@@ -1620,7 +1621,7 @@ export class TillTenderPay extends LitElement {
           class="confirm"
           variant=${this.payQuiet ? "secondary" : "primary"}
           size="lg"
-          ?disabled=${this.busy || (this.#tipFeedback.attempted && this.#tipInvalid())}
+          ?disabled=${this.busy || this.#tipInvalid()}
           @click=${() => {
             if (!this.#quietTap()) this.#confirmCard();
           }}

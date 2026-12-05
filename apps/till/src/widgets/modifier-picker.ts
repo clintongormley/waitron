@@ -1,11 +1,11 @@
 import { ContentLanguageController } from "@waitron/ui";
 import { LitElement, css, html, nothing } from "lit";
-import { html as staticHtml, literal } from "lit/static-html.js";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, draftScopeFor, FormFeedback, saveActionState } from "@waitron/ui";
 import { assertQuantityPrecision } from "@waitron/menu/src/unit-validation.js";
 import "@waitron/ui/src/components/wt-input.js";
-import "@waitron/ui/src/components/wt-price-input.js";
+import { pressIfEnabled } from "../state/pad-keys.js";
+import { amountEntry } from "./till-amount-entry.js";
 import type {
   ComboboxOption,
   DraftScope,
@@ -270,6 +270,8 @@ export class TillModifierPicker extends LitElement {
   #reported?: ModifierChangeDetail;
   @state() private courseId = "";
   @state() private editedQuantity = "1";
+  /** Until the first key, the keypad replaces the amount the row opened with. */
+  #quantityTyped = false;
   private readonly feedback = new FormFeedback(this);
 
   /** How many of each offered product is taken, keyed by {@link pickKey}. */
@@ -363,6 +365,7 @@ export class TillModifierPicker extends LitElement {
         Object.entries(a.answers).every(([key, label]) => b.answers[key] === label),
       restore: (value) => {
         this.editedQuantity = value.quantity;
+        this.#quantityTyped = false;
         this.variantId = value.variantId;
         this.picks = { ...value.picks };
         this.answers = { ...value.answers };
@@ -387,6 +390,7 @@ export class TillModifierPicker extends LitElement {
 
   #restore(selection: ModifierConfirmDetail): void {
     if (selection.quantity !== undefined) this.editedQuantity = selection.quantity;
+    this.#quantityTyped = false;
     if (this.withNote) {
       this.note = selection.note ?? "";
       this.noteExpanded = this.note !== "";
@@ -412,6 +416,7 @@ export class TillModifierPicker extends LitElement {
   #seedSelections(): void {
     this.#seeded = true;
     this.editedQuantity = this.quantity;
+    this.#quantityTyped = false;
     this.courseId = this.initialCourse ?? "";
     if (this.initialSelections !== undefined) {
       this.variantId = this.product.variantId ?? "";
@@ -783,7 +788,7 @@ export class TillModifierPicker extends LitElement {
   override updated(): void {
     if (!this.inline || !this.product || !this.#scope) return;
     const { saveAction, satisfied } = this.#checks;
-    const quantityRefused = this.feedback.attempted && this.lineDetails && this.#quantityInvalid();
+    const quantityRefused = this.#quantityShown() && this.lineDetails && this.#quantityInvalid();
     const extras = this.#selectedExtras();
     const report: ModifierChangeDetail = {
       changed: !saveAction.unchanged,
@@ -876,7 +881,7 @@ export class TillModifierPicker extends LitElement {
     const variants = this.#variants;
     const adding = this.#adding;
     const amount = !adding && this.#quantityInvalid() ? null : lineGross(this.#previewLine());
-    const quantityRefused = this.feedback.attempted && !adding && this.#quantityInvalid();
+    const quantityRefused = this.#quantityShown() && !adding && this.#quantityInvalid();
     const addDisabled =
       this.disabled || !satisfied || (!adding && (saveAction.unchanged || quantityRefused));
     const [plain, withAmount] = adding
@@ -973,32 +978,57 @@ export class TillModifierPicker extends LitElement {
   }
 
   #renderQuantityField() {
-    const measured = !soldByTheUnit(this.product);
-    const quantityField = measured ? literal`wt-price-input` : literal`wt-input`;
-    return html`${staticHtml`<${quantityField}
-                        name="quantity"
-                        label=${!measured ? t("table.split_quantity") : this.inline ? lineProductName(this.product) : t("line.amount")}
-                        unit=${measured ? unitName(this.product) : nothing}
-                        ?fixed-unit=${measured}
-                        ?align-amount-end=${measured}
-                        required
-                        decimal-locale=${currentLocale()}
-                        .value=${this.editedQuantity}
-                        .error=${!this.feedback.attempted || !this.#quantityInvalid() ? "" : this.#quantityBelowMinimum() ? this.minQuantityMessage : t("line.quantity_invalid")}
-                        @wt-change=${(event: CustomEvent<{ value: string }>) => {
-                          event.stopPropagation();
-                          if (!this.isConnected || !this.active || this.disabled || this.readOnly)
-                            return;
-                          this.editedQuantity = event.detail.value;
-                          this.#scope?.changed();
-                        }}
-                      ></${quantityField}>`}${
-      this.feedback.attempted && this.#quantityBelowMinimum()
-        ? html`<div class="min-quantity-action">
-            <slot name="min-quantity-action"></slot>
-          </div>`
-        : nothing
-    }`;
+    const error =
+      !this.#quantityShown() || !this.#quantityInvalid()
+        ? ""
+        : this.#quantityBelowMinimum()
+          ? this.minQuantityMessage
+          : t("line.quantity_invalid");
+    const change = (event: CustomEvent<{ value: string }>) => {
+      event.stopPropagation();
+      if (!this.isConnected || !this.active || this.disabled || this.readOnly) return;
+      this.editedQuantity = event.detail.value;
+      this.#quantityTyped = true;
+      this.#scope?.changed();
+    };
+    if (!soldByTheUnit(this.product)) {
+      const entry = amountEntry({
+        name: "quantity",
+        label: this.inline ? lineProductName(this.product) : t("line.amount"),
+        unit: unitName(this.product),
+        value: this.editedQuantity,
+        padValue: this.#quantityTyped ? this.editedQuantity : "",
+        required: true,
+        compact: true,
+        error,
+        change,
+        enter: () => pressIfEnabled(this.shadowRoot!.querySelector(".confirm")),
+      });
+      return html`${entry.field}${entry.pad}${this.#minQuantityAction()}`;
+    }
+    return html`<wt-input
+        name="quantity"
+        label=${t("table.split_quantity")}
+        required
+        decimal-locale=${currentLocale()}
+        .value=${this.editedQuantity}
+        .error=${error}
+        @wt-change=${change}
+      ></wt-input
+      >${this.#minQuantityAction()}`;
+  }
+
+  #minQuantityAction() {
+    return this.feedback.attempted && this.#quantityBelowMinimum()
+      ? html`<div class="min-quantity-action"><slot name="min-quantity-action"></slot></div>`
+      : nothing;
+  }
+
+  /** A weighed amount's own error shows once one is typed; any other only after Save. */
+  #quantityShown(): boolean {
+    if (this.feedback.attempted) return true;
+    const typed = this.editedQuantity.trim();
+    return !soldByTheUnit(this.product) && typed !== "" && typed !== "0";
   }
 
   #renderCourse() {

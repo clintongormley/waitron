@@ -13,11 +13,15 @@ interface AmountEntryOptions {
   padValue?: string;
   unit?: string;
   placeholder?: string;
+  hint?: string;
   error?: string;
   required?: boolean;
   disabled?: boolean;
   compact?: boolean;
   centered?: boolean;
+  /** For a screen that draws the label itself beside the field. */
+  hideLabel?: boolean;
+  className?: string;
   /** Draws the field focused while the keypad types into it. */
   active?: boolean;
   change: (event: CustomEvent<{ value: string }>) => void;
@@ -86,11 +90,12 @@ export function amountEntry(options: AmountEntryOptions) {
   return {
     field: html`<wt-price-input
       ${ref(field)}
+      class=${options.className ?? nothing}
       fixed-unit
       ?align-amount-end=${!options.centered}
       ?data-centered-amount=${options.centered}
       ?locale-currency-spacing=${options.centered}
-      ?hide-label=${options.centered}
+      ?hide-label=${options.centered || options.hideLabel}
       inputmode="none"
       name=${options.name}
       .label=${options.label}
@@ -99,6 +104,7 @@ export function amountEntry(options: AmountEntryOptions) {
       unit=${options.unit ?? nothing}
       .value=${live(options.value)}
       .placeholder=${options.placeholder ?? ""}
+      .hint=${options.hint ?? ""}
       .error=${options.error ?? ""}
       ?required=${options.required}
       ?disabled=${options.disabled}

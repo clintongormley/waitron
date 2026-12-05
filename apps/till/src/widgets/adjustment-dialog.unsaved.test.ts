@@ -159,7 +159,7 @@ it("invalid discount input stays protected without a request", async () => {
   click(form, "[data-adjust-continue]");
   await form.updateComplete;
   expect(app.previews).toEqual([]);
-  expect(form.shadowRoot!.querySelector<WtInput>('wt-input[name="percent"]')!.error).toBe(
+  expect(form.shadowRoot!.querySelector<WtInput>('wt-price-input[name="percent"]')!.error).toBe(
     t("adjust.percent_invalid"),
   );
   expect(unload()).toBe(true);

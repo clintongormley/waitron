@@ -3150,7 +3150,7 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
         el.shadowRoot!.querySelector<TillBillRefundDialog>("till-bill-refund-dialog");
       const amountOf = (dialog: TillBillRefundDialog) =>
         dialog.shadowRoot!.querySelector<HTMLElement & { value: string }>(
-          'wt-input[name="amount"]',
+          'wt-price-input[name="amount"]',
         )!.value;
 
       it("Refund, bill on screen: the bottom message offers it and the dialog opens on that bill", async () => {

@@ -117,7 +117,9 @@ for (const action of ["Escape"]) {
     expect(input.value).toBe("  Charged twice  ");
     expect((input.getRootNode() as ShadowRoot).activeElement).toBe(input);
     expect(
-      form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=amount]")!.value,
+      form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-price-input"]>(
+        "wt-price-input[name=amount]",
+      )!.value,
     ).toBe("12.50");
     await userEvent.keyboard("{Escape}");
     await question(app);

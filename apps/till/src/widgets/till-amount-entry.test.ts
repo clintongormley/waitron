@@ -69,3 +69,55 @@ it("pairs the keypad with its own editable amount field", async () => {
   await userEvent.keyboard("{Tab}");
   expect(pad.shadowRoot!.activeElement?.getAttribute("data-key")).toBe("1");
 });
+
+it("hides the field's own label where the screen draws it beside the field", async () => {
+  const { el } = await mountWidget("div", {});
+  const entry = (hideLabel: boolean) =>
+    amountEntry({
+      name: hideLabel ? "hidden" : "shown",
+      label: "Refund",
+      value: "",
+      hideLabel,
+      change: () => {},
+    });
+  render(html`${entry(true).field}${entry(false).field}`, el);
+  const [hidden, shown] =
+    el.querySelectorAll<HTMLElementTagNameMap["wt-price-input"]>("wt-price-input");
+  expect(hidden!.hasAttribute("hide-label")).toBe(true);
+  expect(shown!.hasAttribute("hide-label")).toBe(false);
+  expect(hidden!.label).toBe("Refund");
+});
+
+it("gives the field the class a screen finds it by, and none otherwise", async () => {
+  const { el } = await mountWidget("div", {});
+  const entry = (className?: string) =>
+    amountEntry({
+      name: className ?? "plain",
+      label: "Tip",
+      value: "",
+      className,
+      change: () => {},
+    });
+  render(html`${entry("tip-input").field}${entry().field}`, el);
+  const [named, plain] =
+    el.querySelectorAll<HTMLElementTagNameMap["wt-price-input"]>("wt-price-input");
+  expect(named!.className).toBe("tip-input");
+  expect(plain!.hasAttribute("class")).toBe(false);
+});
+
+it("gives the field the hint a screen passes, and none otherwise", async () => {
+  const { el } = await mountWidget("div", {});
+  const entry = (hint?: string) =>
+    amountEntry({
+      name: hint ? "hinted" : "plain",
+      label: "Left",
+      value: "",
+      hint,
+      change: () => {},
+    });
+  render(html`${entry("Same as the last close.").field}${entry().field}`, el);
+  const [hinted, plain] =
+    el.querySelectorAll<HTMLElementTagNameMap["wt-price-input"]>("wt-price-input");
+  expect(hinted!.hint).toBe("Same as the last close.");
+  expect(plain!.hint).toBe("");
+});

@@ -1,6 +1,5 @@
 import { recoveryLink, recoveryRefusalText } from "./recovery-refusal.js";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
-import { live } from "lit/directives/live.js";
 import { customElement, property, state } from "lit/decorators.js";
 import { MONEY_SCALE, compareDecimal, decimal, formatMoney, toScale } from "@waitron/shared";
 import {
@@ -18,6 +17,9 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-input.js";
 import { choiceStackStyles } from "./choice-styles.js";
 import { trackDialog } from "./track-dialog.js";
+import { amountEntry } from "./till-amount-entry.js";
+import { pressIfEnabled } from "../state/pad-keys.js";
+import { shownErrors } from "../state/shown-errors.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { AdjustmentReason, BillPaymentView } from "../api/payments-api.js";
@@ -121,6 +123,9 @@ export class TillBillRefundDialog extends LitElement {
 
   @state() private howMuch: "whole" | "part" = "whole";
   @state() private typedAmountValue = "";
+  /** Until the first key, the keypad replaces the amount filled in, and a stray Enter refunds
+   * nothing. */
+  #amountTyped = false;
   @state() private reasonId = "";
   @state() private note = "";
   @state() private cashInstead = false;
@@ -207,6 +212,7 @@ export class TillBillRefundDialog extends LitElement {
       this.#paymentId = this.payment.id;
       this.howMuch = "whole";
       this.typedAmountValue = "";
+      this.#amountTyped = false;
       this.reasonId = "";
       this.note = "";
       this.cashInstead = false;
@@ -217,6 +223,7 @@ export class TillBillRefundDialog extends LitElement {
     if (changed.has("suggested") && this.suggested !== null && this.#canGivePart(this.suggested)) {
       this.howMuch = "part";
       this.typedAmountValue = this.suggested;
+      this.#amountTyped = false;
       this.#scope?.changed();
     }
     if (!this.isConnected || !this.active || this.#scope) return;
@@ -230,6 +237,7 @@ export class TillBillRefundDialog extends LitElement {
       restore: (value) => {
         this.howMuch = value.howMuch;
         this.typedAmountValue = value.amount;
+        this.#amountTyped = false;
         this.reasonId = value.reasonId;
         this.note = value.note;
         this.cashInstead = value.cashInstead;
@@ -449,8 +457,17 @@ export class TillBillRefundDialog extends LitElement {
     </wt-button>`;
   }
 
+  #shownOwnErrors(): Map<Field, string> {
+    return shownErrors(
+      this.#ownErrors(),
+      this.#feedback.attempted,
+      "amount",
+      this.typedAmountValue,
+    );
+  }
+
   #form(): TemplateResult {
-    const own = this.#feedback.attempted ? this.#ownErrors() : new Map<Field, string>();
+    const own = this.#shownOwnErrors();
     const errors = this.#fieldErrors(own);
     const left = this.#left();
     const giving = this.#part() ? this.#partAmount() : left.total;
@@ -553,26 +570,31 @@ export class TillBillRefundDialog extends LitElement {
           ${option("whole", whole)} ${option("part", t("bill_refund.part"))}
         </div>
       </fieldset>
-      ${
-        this.howMuch === "part"
-          ? html`<wt-input
-              name="amount"
-              decimal-locale=${currentLocale()}
-              autocomplete="off"
-              .disabled=${this.busy}
-              .label=${t("bill_refund.amount")}
-              .value=${live(this.typedAmountValue)}
-              .required=${true}
-              .error=${error ?? ""}
-              @wt-change=${(event: CustomEvent<{ value: string }>) => {
-                event.stopPropagation();
-                if (!this.isConnected || !this.active || this.busy) return;
-                this.typedAmountValue = event.detail.value;
-                this.#changed("amount");
-              }}
-            ></wt-input>`
-          : nothing
-      }`;
+      ${this.howMuch === "part" ? this.#amountEntry(error) : nothing}`;
+  }
+
+  #amountEntry(error: string | undefined): TemplateResult {
+    const entry = amountEntry({
+      name: "amount",
+      label: t("bill_refund.amount"),
+      required: true,
+      value: this.typedAmountValue,
+      padValue: this.#amountTyped ? this.typedAmountValue : "",
+      error: error ?? "",
+      disabled: this.busy,
+      change: (event) => {
+        event.stopPropagation();
+        if (!this.isConnected || !this.active || this.busy) return;
+        this.typedAmountValue = event.detail.value;
+        this.#amountTyped = true;
+        this.#changed("amount");
+      },
+      enter: () => {
+        if (this.#amountTyped)
+          pressIfEnabled(this.shadowRoot!.querySelector("[data-refund-continue]"));
+      },
+    });
+    return html`${entry.field}${entry.pad}`;
   }
 
   #terminalStep(): TemplateResult {

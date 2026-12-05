@@ -43,7 +43,7 @@ import {
   refundWays,
 } from "./give-back-form.js";
 import {
-  AMOUNT_REFUSALS,
+  amountRefusal,
   PURPOSES,
   blank,
   comparable,
@@ -59,12 +59,14 @@ import {
   type Field,
   type GiveBackFill,
 } from "./give-back-draft.js";
+import { shownErrors } from "../state/shown-errors.js";
 import type { StringKey } from "../i18n/strings.js";
 import { REASON_MAX, moneyPlus, refusalOf, typedMoney } from "../state/bill-payment.js";
 import type { GiveBackSession } from "../state/give-back.js";
 import type { InvoiceCorrectionSession } from "../state/invoice-correction.js";
 import type { InvoiceCorrectionView } from "../api/invoice-correction-types.js";
 import type { TenderRefundSession } from "../state/tender-refund.js";
+import { pressIfEnabled } from "../state/pad-keys.js";
 import {
   chosenDelivery,
   correctiveError,
@@ -191,6 +193,7 @@ export class TillGiveBackDialog extends LitElement {
       equal: (a, b) => JSON.stringify(comparable(a)) === JSON.stringify(comparable(b)),
       restore: (value) => {
         this.draft = copyDraft(value);
+        this.amountTyped = false;
       },
     });
     this.#scope = scope;
@@ -711,15 +714,17 @@ export class TillGiveBackDialog extends LitElement {
   }
   #details(view: GiveBackView, purpose: GiveBackPurpose) {
     const own = this.#errors(true);
-    const errors = new Map<Field, string>(this.#feedback.attempted ? own : []);
+    const shownOwn = shownErrors(own, this.#feedback.attempted, "amount", this.draft.amount);
+    const errors = new Map<Field, string>(shownOwn);
     const shown = this.sendRefusal;
-    if (this.#amountRefusal(shown))
+    if (amountRefusal(shown))
       errors.set("amount", this.#refusalText(shown!, "give_back.preview_failed"));
     return {
       body: refundDetails({
         purpose,
         view,
         draft: this.draft,
+        amountTyped: this.amountTyped,
         namesLocale: this.namesLocale,
         allocation: this.#answer()?.parts.find((part) => part.kind === "correction")?.allocation,
         limit: this.#money(this.#limit(true).amount),
@@ -734,6 +739,7 @@ export class TillGiveBackDialog extends LitElement {
           this.amountTyped = true;
           this.#set({ amount });
         },
+        onEnter: () => pressIfEnabled(this.shadowRoot!.querySelector("[data-next]")),
         onReason: (reasonId) => this.#set({ reasonId, note: "" }),
         onNote: (note) => this.#set({ note }),
         onRetry: () => void this.#loadReasons(),
@@ -742,18 +748,10 @@ export class TillGiveBackDialog extends LitElement {
         errors.size > 0 ? t("form.fix_fields") : "",
         this.draft.amount,
         own.size === 0,
-        (this.#feedback.attempted && own.size > 0) ||
-          (purpose === "dishes" && this.draft.lineIds.length === 0),
+        shownOwn.size > 0 || (purpose === "dishes" && this.draft.lineIds.length === 0),
         () => this.#next(),
       ),
     };
-  }
-  #amountRefusal(refusal: Refusal | null): boolean {
-    return (
-      refusal !== null &&
-      (AMOUNT_REFUSALS.has(refusal.code) ||
-        (refusal.code === "management.request_invalid" && refusal.field === "amount"))
-    );
   }
   #method(purpose: GiveBackPurpose) {
     const answer = this.#answer();
@@ -762,7 +760,7 @@ export class TillGiveBackDialog extends LitElement {
     const amount = typedMoney(this.draft.amount);
     const total = amount === null ? null : moneyPlus(amount, this.#extra());
     const ownAmountError = this.#errors().get("amount");
-    const invalidAmount = ownAmountError !== undefined || this.#amountRefusal(refusal);
+    const invalidAmount = ownAmountError !== undefined || amountRefusal(refusal);
     const onCorrective = correctiveError(answer?.corrective, this.draft.corrective, sent);
     const message =
       sent !== null && onCorrective === ""
@@ -802,7 +800,7 @@ export class TillGiveBackDialog extends LitElement {
       footer: refundMethodActions(
         [
           ownAmountError ?? message,
-          invalidAmount || this.#amountRefusal(sent) ? t("give_back.change_amount") : "",
+          invalidAmount || amountRefusal(sent) ? t("give_back.change_amount") : "",
         ]
           .filter(Boolean)
           .join(" "),

@@ -4,6 +4,8 @@ import type { BillUnsent } from "../api/payments-api.js";
 import { billUnsentText } from "../state/bill-unsent.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { live } from "lit/directives/live.js";
+import { pressIfEnabled } from "../state/pad-keys.js";
+import { amountEntry } from "./till-amount-entry.js";
 import { customElement, property, state } from "lit/decorators.js";
 import { formatMoney, stringToCents } from "@waitron/shared";
 import {
@@ -15,7 +17,6 @@ import {
   type WtDialog,
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-input.js";
-import "@waitron/ui/src/components/wt-price-input.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-choice-tile.js";
 import "@waitron/ui/src/components/wt-icon.js";
@@ -120,6 +121,9 @@ export class TillFindBillDialog extends LitElement {
   @state() private method: "cash" | "card" = "cash";
   @state() private cash = "";
   @state() private cashError = false;
+  /** Until the first key, the keypad replaces the debt it was opened with, and a stray Enter
+   * collects nothing. */
+  private cashTyped = false;
   @state() private externalRef = "";
   @state() private outside: OutsideCardDetails = {};
   @state() private active = true;
@@ -163,6 +167,7 @@ export class TillFindBillDialog extends LitElement {
         this.outside = outsideCardValues(tender);
       }
       this.cashError = false;
+      this.cashTyped = false;
     }
     const offered = this.#methods();
     if (offered.length > 0 && !offered.includes(this.method)) this.method = offered[0]!;
@@ -181,6 +186,7 @@ export class TillFindBillDialog extends LitElement {
         this.externalRef = value.externalRef;
         this.outside = value.outside;
         this.cashError = false;
+        this.cashTyped = false;
       },
     });
     this.#scope?.commit(this.#baseline);
@@ -283,6 +289,7 @@ export class TillFindBillDialog extends LitElement {
       this.selected = row;
       this.cash = row.stillOwed;
       this.cashError = false;
+      this.cashTyped = false;
       this.method = this.#methods()[0] ?? "cash";
       this.#emit("find-bill-selection");
     };
@@ -296,13 +303,7 @@ export class TillFindBillDialog extends LitElement {
     if (!this.isConnected || !this.active || bill === null || this.busy) return;
     if (!this.#methods().includes(this.method)) return;
     if (this.method === "cash") {
-      let enough = false;
-      try {
-        const amount = typedAmount(this.cash);
-        enough = amount !== null && stringToCents(amount) >= stringToCents(bill.stillOwed);
-      } catch {
-        /* invalid amount */
-      }
+      const enough = this.#cashEnough();
       this.cashError = !enough;
       if (!enough) return;
     }
@@ -396,7 +397,7 @@ export class TillFindBillDialog extends LitElement {
                   data-collect
                   variant="primary"
                   .loading=${this.busy}
-                  .disabled=${this.busy || this.cashError}
+                  .disabled=${this.busy || (this.method === "cash" && this.#cashShown())}
                   @click=${() => this.#collect()}
                 >
                   ${t("find_bill.confirm").replace("{amount}", amount)}</wt-button
@@ -442,22 +443,7 @@ export class TillFindBillDialog extends LitElement {
       </div>
       ${
         this.method === "cash"
-          ? html`<wt-price-input
-              name="cash-received"
-              fixed-unit
-              .locale=${currentLocale()}
-              .label=${t("find_bill.cash_received")}
-              .value=${live(this.cash)}
-              .disabled=${this.busy || this.unconfirmed}
-              .error=${this.cashError ? t("find_bill.cash_short").replace("{amount}", amount) : ""}
-              @wt-change=${(event: CustomEvent<{ value: string }>) => {
-                event.stopPropagation();
-                if (!this.isConnected || !this.active || this.busy || this.unconfirmed) return;
-                this.cash = event.detail.value;
-                this.cashError = false;
-                this.#scope?.changed();
-              }}
-            ></wt-price-input>`
+          ? this.#cashEntry(amount)
           : html`<wt-input
                 name="terminal-reference"
                 autocapitalize="none"
@@ -485,6 +471,45 @@ export class TillFindBillDialog extends LitElement {
       } `;
   }
 
+  #cashEntry(amount: string) {
+    const entry = amountEntry({
+      name: "cash-received",
+      label: t("find_bill.cash_received"),
+      value: this.cash,
+      padValue: this.cashTyped ? this.cash : "",
+      disabled: this.busy || this.unconfirmed,
+      error: this.#cashShown() ? t("find_bill.cash_short").replace("{amount}", amount) : "",
+      change: (event) => {
+        event.stopPropagation();
+        if (!this.isConnected || !this.active || this.busy || this.unconfirmed) return;
+        this.cash = event.detail.value;
+        this.cashTyped = true;
+        this.cashError = false;
+        this.#scope?.changed();
+      },
+      enter: () => {
+        if (this.cashTyped) pressIfEnabled(this.shadowRoot!.querySelector("[data-collect]"));
+      },
+    });
+    return html`${entry.field}${entry.pad}`;
+  }
+
+  #cashEnough(): boolean {
+    const bill = this.selected;
+    if (bill === null) return false;
+    try {
+      const amount = typedAmount(this.cash);
+      return amount !== null && stringToCents(amount) >= stringToCents(bill.stillOwed);
+    } catch {
+      return false;
+    }
+  }
+
+  /** A typed amount's own error shows once something is typed; an empty one only after Collect. */
+  #cashShown(): boolean {
+    return this.cashError || (this.cash.trim() !== "" && !this.#cashEnough());
+  }
+
   #errorText(bill: BillLookupRow): string {
     return typeof this.error === "string"
       ? t(this.error)
@@ -499,7 +524,7 @@ export class TillFindBillDialog extends LitElement {
                   this.error.clockUnusable.offsetMinutes,
                 )
               : overLimitText(this.error.overLimit)
-        : this.cashError
+        : this.method === "cash" && this.#cashShown()
           ? t("form.fix_fields")
           : "";
   }

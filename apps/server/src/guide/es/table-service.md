@@ -9,7 +9,8 @@ registrar un cobro.
 ## Aplicar un descuento {#comps-and-discounts}
 
 Para aplicar un descuento a toda la cuenta de una mesa, elige **Descuento en la cuenta** en **⋮**
-junto al selector de cuentas. Elige **Revisar descuento** para ver el importe antes de aplicarlo.
+junto al selector de cuentas. Escribe el importe o el porcentaje que se descuenta en el teclado
+numérico que aparece debajo. Elige **Revisar descuento** para ver el importe antes de aplicarlo.
 Usa la flecha para volver y cambiar el importe o el motivo.
 
 Un descuento en toda la cuenta aparece en su propia línea, en **Descuentos**, al pie de la cuenta,
@@ -40,7 +41,8 @@ En un local nuevo, **Queja**, **Invitación** y **Descuento general** empiezan e
 Si un descuento deja la cuenta a cero, Waitron la cierra y emite la factura en el momento. Entrega esa factura al cliente.
 
 Si cambias los extras o la variante de un plato con un importe descontado, elige **Mantener**,
-**Cambiar importe** o **Quitar**. Si no puedes cambiar descuentos, o el cambio supera un límite,
+**Cambiar importe** o **Quitar**. Con **Cambiar importe**, escribe el nuevo importe descontado en el
+teclado numérico. Si no puedes cambiar descuentos, o el cambio supera un límite,
 elige **Pedir aprobación** y pide a alguien con **Aprobar descuentos** que introduzca su PIN.
 
 ## Repartir una cuenta del mostrador {#counter-part-payments}
@@ -121,8 +123,8 @@ Si ves **No se pudo cargar el cajón**, pulsa **Reintentar**.
 Si Waitron te pide que vuelvas a contar tras un movimiento de efectivo, elige **Volver a contar**
 e indica cuánto hay ahora en el cajón.
 
-Introduce el efectivo que quieres dejar para el próximo servicio y comprueba el importe **Para el
-banco** antes de retirar el resto. Elige **Finalizar e imprimir el justificante**, o **Finalizar
+Escribe en el teclado numérico el efectivo que quieres dejar para el próximo servicio y comprueba el
+importe **Para el banco** antes de retirar el resto. Elige **Finalizar e imprimir el justificante**, o **Finalizar
 cierre** si la impresora está apagada. Puedes reimprimir el justificante en
 [Ventas](sales.md#drawer-close-history). Cuando veas **Cajón cerrado**, vuelve a la sala o elige
 **Fichar salida** para terminar tu turno.
@@ -136,7 +138,8 @@ otra cuenta u otro proveedor. Si no hay una conexión con SumUp,
 Waitron registra el pago como **Cobrado fuera de Waitron**. Puedes indicar el número de operación
 y el nombre del datáfono para identificar el pago más adelante.
 
-Si el local acepta propinas, introduce en **Propina** la que has cobrado en ese datáfono.
+Si el local acepta propinas, escribe en **Propina**, con el teclado numérico que aparece debajo, la
+que has cobrado en ese datáfono.
 La propina que escribas antes de abrir el formulario del otro datáfono se conserva. Comprueba que
 el total coincide con el del datáfono.
 
@@ -308,7 +311,9 @@ de hoy. Para una anterior, abre el botón debajo de la búsqueda. Elige **Cualqu
 **Desde / Hasta** e introduce ambas fechas. Los botones de
 al lado muestran las ventas de una persona o de un tipo, como
 las devoluciones. Encima de las ventas, una franja cuenta las cuentas de clientes que se fueron sin
-pagar y los pedidos de mostrador aún sin terminar: tócala y elige uno para abrirlo. Las devoluciones
+pagar y los pedidos de mostrador aún sin terminar: tócala y elige uno para abrirlo. Para cobrar en
+efectivo una cuenta de clientes que se fueron sin pagar, escribe el **Efectivo recibido** en el
+teclado numérico y elige **Cobrar**. Las devoluciones
 aún sin terminar están en una franja propia encima de ella: tócala y elige una para continuar.
 
 En un dispositivo de mano, toca un acceso directo junto a **Más** para abrir esa mesa. Usa
@@ -434,7 +439,7 @@ Cuando tengas que devolver un pago de una cuenta, empieza por ese pago para comp
 disponible para devolver.
 
 En la ventana de pagos de la cuenta, elige **Devolver** junto al pago. La ventana **Devolver un
-pago** te pide cuánto se devuelve y por qué. Para **Una parte**, escribe el **Importe a devolver**.
+pago** te pide cuánto se devuelve y por qué. Para **Una parte**, escribe el **Importe a devolver** en el teclado numérico.
 Elige el **Motivo** de la lista. Un motivo que necesita una nota te pide que la escribas, y la nota queda registrada como motivo.
 
 Mientras la cuenta no tenga factura, o cuando su factura ya ha descontado ese pago, **Devolver**
@@ -556,7 +561,8 @@ En un ticket anterior, elige **Devolución**. **¿Qué se devuelve?** ofrece tre
   Si un plato tiene porciones canceladas y servidas, devuelve primero las canceladas. Vuelve a abrir la
   devolución para descontar las servidas. Elige **Un importe** para devolver más de lo que valen
   los platos que has marcado.
-- **Un importe**. Escribe en **A devolver** el importe que elijas, hasta el saldo que aparece.
+- **Un importe**. Escribe en **A devolver**, con el teclado numérico, el importe que elijas, hasta el
+  saldo que aparece.
 - **La propina**. Devuelve una parte o todo lo que el cliente pagó de más sobre la cuenta.
 
 Elige un motivo en **Por qué**. Si eliges uno como **Otro motivo**, escribe también una nota. Pulsa
@@ -704,7 +710,7 @@ liberas.
 Cada plato al peso va en su propia línea y pasa entero a otra cuenta. Para una medida como un
 zumo vendido por ml, toca el plato, escribe la cantidad en su campo o usa el teclado de la caja
 y elige **Añadir**. Por ejemplo, 250 ml van en una sola línea. Antes de enviar, toca su fila y
-elige **Opciones** para editar la cantidad. En una mesa, **Servir** en la fila del plato enviado
+elige **Opciones** para editar la cantidad en el teclado numérico. En una mesa, **Servir** en la fila del plato enviado
 sirve toda la cantidad.
 
 En una mesa o en el mostrador puedes añadir hasta 99 porciones de un mismo plato cada vez.
