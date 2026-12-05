@@ -424,7 +424,8 @@ export class WtCombobox extends LitElement {
       .field[data-boxed]:not([data-compact]):is(:not([data-label="rest"]), :focus-within) .chevron {
         translate: 0 calc((var(--wt-space-2) - var(--wt-space-3) - var(--wt-font-size-sm)) / 2);
       }
-      .field[data-boxed] .value {
+      .field[data-boxed] .value,
+      .field[data-boxed] .picked-widths {
         font-size: var(--wt-font-size-lg);
         font-weight: var(--wt-font-weight-medium);
       }

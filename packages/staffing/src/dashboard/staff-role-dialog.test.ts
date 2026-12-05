@@ -111,6 +111,26 @@ function closed() {
 }
 
 describe("staff-role dialog", () => {
+  it("keeps an unavailable saved place visible after the places load", async () => {
+    await mount({
+      ...waiter,
+      worksIn: [
+        { kind: "department", id: "dining" },
+        { kind: "station", id: "removed" },
+      ],
+    });
+    const places = field("wt-combobox", "places");
+    await vi.waitFor(() => expect(places.disabled).toBe(false));
+    expect(places.shadowRoot!.querySelector('[part="value"]')!.textContent?.trim()).toBe(
+      "Dining room, Unavailable place",
+    );
+    const unavailable = [...places.shadowRoot!.querySelectorAll('[role="option"]')].find((row) =>
+      row.textContent?.includes("Unavailable place"),
+    );
+    expect(unavailable?.getAttribute("aria-selected")).toBe("true");
+    expect(unavailable?.getAttribute("aria-disabled")).toBe("true");
+  });
+
   it("requires a place on the first Save of a new restricted role", async () => {
     const api = await mount();
     await typeName("Host");

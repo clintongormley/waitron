@@ -8969,6 +8969,8 @@ test("unticking every value of a multi-select filter with an initial choice reme
 
 test("a multi-select filter shows picked labels and its empty choice", async () => {
   const el = await multiTable();
+  el.shadowRoot!.querySelector<HTMLButtonElement>(".filters-trigger")!.click();
+  await el.updateComplete;
   expect(closedText(statusSelect(el))).toBe("Any status");
   await chooseOptions(statusSelect(el), ["off"]);
   await el.updateComplete;
@@ -9006,6 +9008,8 @@ test("a stored list restores a multi-select filter and its dropdown shows those 
     JSON.stringify({ filters: { status: ["off", "paused"] } }),
   );
   const el = await multiTable({ viewKey: "test.multi-restore" });
+  el.shadowRoot!.querySelector<HTMLButtonElement>(".filters-trigger")!.click();
+  await el.updateComplete;
   expect(rowKeysS(el)).toEqual(["2", "3", "4"]);
   expect(statusSelect(el).values).toEqual(["off", "paused"]);
   expect(closedText(statusSelect(el))).toBe("Inactive, Paused");

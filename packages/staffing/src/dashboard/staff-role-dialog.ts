@@ -403,6 +403,16 @@ export class StaffRoleDialog extends LitElement {
     const { worksIn } = this.draft;
     const restricted = worksIn !== null;
     const values = worksIn?.map(areaKey) ?? [];
+    const options = (this.areas ?? []).map(({ area, name }) => ({
+      value: areaKey(area),
+      label: name,
+      group: t(
+        area.kind === "department" ? "staffing.painter.departments" : "staffing.painter.stations",
+      ),
+    }));
+    const missing = this.areas
+      ? values.filter((value) => !options.some((option) => option.value === value))
+      : [];
     return html`<wt-segmented-control
         name="worksIn"
         equal-width
@@ -435,15 +445,14 @@ export class StaffRoleDialog extends LitElement {
                     : t("staffing.role.places_placeholder")
                 }
                 .values=${values}
-                .options=${(this.areas ?? []).map(({ area, name }) => ({
-                  value: areaKey(area),
-                  label: name,
-                  group: t(
-                    area.kind === "department"
-                      ? "staffing.painter.departments"
-                      : "staffing.painter.stations",
-                  ),
-                }))}
+                .options=${[
+                  ...options,
+                  ...missing.map((value) => ({
+                    value,
+                    label: t("staffing.role.place_unavailable"),
+                    disabled: true,
+                  })),
+                ]}
                 searchPlaceholder=${t("staffing.role.search")}
                 noResultsLabel=${t("staffing.role.no_results")}
                 .error=${this.fieldError("worksIn") || this.areasError || ""}

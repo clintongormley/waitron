@@ -685,6 +685,59 @@ test("fits whole picked names in list order and restores them as the field gets 
   expect(value.textContent?.trim()).toBe("Everyone");
 });
 
+test("the picked names give a field its width when it sits between other controls", async () => {
+  const { el } = await mountCombobox(
+    '<wt-combobox multiple style="display: inline-block"></wt-combobox>',
+  );
+  el.options = TAGS;
+  el.values = ["vegetarian", "vegan", "gluten-free"];
+  await el.updateComplete;
+  expect(fieldParts(el).value.textContent?.trim()).toBe("Gluten-free, Vegan, Vegetarian");
+});
+
+test("the larger boxed text fits without cutting the last visible name", async () => {
+  const { el } = await mountCombobox(
+    '<wt-combobox multiple variant="boxed" style="width: 190px"></wt-combobox>',
+  );
+  el.options = [
+    { value: "alpha", label: "Alpha" },
+    { value: "bravo", label: "Bravo" },
+    { value: "charlie", label: "Charlie" },
+  ];
+  el.values = ["alpha", "bravo", "charlie"];
+  await el.updateComplete;
+  const { value } = fieldParts(el);
+  expect(value.textContent?.trim()).toBe("Alpha, Bravo +1");
+  expect(value.scrollWidth).toBe(value.clientWidth);
+});
+
+test("searching the open list leaves unchanged picked names alone", async () => {
+  const { el, trigger } = await mountCombobox(
+    '<wt-combobox multiple style="width: 150px"></wt-combobox>',
+  );
+  el.options = TAGS;
+  el.values = ["vegetarian", "vegan", "gluten-free"];
+  await el.updateComplete;
+  await userEvent.click(trigger);
+  await new Promise<void>((done) =>
+    requestAnimationFrame(() => requestAnimationFrame(() => done())),
+  );
+  const measure = el.shadowRoot!.querySelector(".picked-measure")!;
+  const writes = vi.fn();
+  const observer = new MutationObserver(writes);
+  observer.observe(measure, { childList: true });
+  try {
+    const search = el.shadowRoot!.querySelector<HTMLInputElement>(".search")!;
+    search.value = "vegetarian";
+    search.dispatchEvent(new Event("input"));
+    await el.updateComplete;
+    expect(optionRows(el).map((row) => row.textContent?.trim())).toEqual(["Vegetarian"]);
+    expect(writes).not.toHaveBeenCalled();
+  } finally {
+    observer.disconnect();
+  }
+});
+
 test("wt-change bubbles and crosses shadow boundaries", async () => {
   const el = (await mountInShadowRoot(
     '<wt-combobox label="Dietary tags"></wt-combobox>',
@@ -3890,14 +3943,14 @@ test("stable-width reserves named choices including disabled options and exclude
 test("the reserved width stays the same when picks change in an intrinsic-width field", async () => {
   const el = await mountWith(
     '<wt-combobox label="Dietary tags" multiple show-empty-option stable-width style="display: inline-block"></wt-combobox>',
-    ANY_TAG,
+    [...ANY_TAG, { value: "kosher", label: "Approved kosher dishes" }],
   );
   const { trigger, value } = fieldParts(el);
   const before = trigger.getBoundingClientRect().width;
   const reservation = trigger.querySelector(".width-option");
-  el.values = ["gluten-free", "vegan"];
+  el.values = ["gluten-free", "vegan", "vegetarian"];
   await el.updateComplete;
-  expect(value.textContent).toMatch(/\+2|Gluten-free \+1/);
+  expect(value.textContent?.trim()).toBe("Gluten-free, Vegan +1");
   expect(trigger.getBoundingClientRect().width).toBe(before);
   expect(trigger.querySelector(".width-option")).toBe(reservation);
 });
@@ -3963,6 +4016,9 @@ test("the empty option changes neither the names nor their colour when real valu
     '<wt-combobox label="Floor plans" multiple show-empty-option></wt-combobox>',
     [...MUTED_DEFAULT, { value: "garden", label: "Garden" }],
   );
+  el.values = ["", "terrace"];
+  await el.updateComplete;
+  expect(fieldParts(el).value.textContent).toBe("Terrace");
   el.values = ["", "terrace", "garden"];
   await el.updateComplete;
   expect(fieldParts(el).value.textContent).toBe("Garden, Terrace");
