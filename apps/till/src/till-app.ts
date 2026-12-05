@@ -11049,6 +11049,10 @@ export class TillApp extends LitElement {
       if (answer.invoice !== undefined) {
         this.result = answer.invoice;
         this.#showTicket(open.orderId, true, { surface: open.surface, cashChange: null });
+        if (open.surface === "counter") {
+          this.#releaseCounterOrder(open.orderId);
+          return await this.#refreshAfterWrite("held", "refresh.held_after_sale");
+        }
       }
       await this.#rereadAdjusted(open);
     } catch (error) {
@@ -13977,6 +13981,8 @@ export class TillApp extends LitElement {
       showTicket: (billId, issued, settlement) => app.#showTicket(billId, issued, settlement),
       reloadCounterOrder: (billId, session) => app.#reloadCounterOrder(billId, session),
       rereadAmounts: (billId, visit) => app.#rereadAmounts(billId, visit),
+      releaseCounterOrder: (billId) => app.#releaseCounterOrder(billId),
+      refreshHeldAfterSale: () => app.#refreshAfterWrite("held", "refresh.held_after_sale"),
       requestLeave: (proceed) => app.#requestLeave(proceed),
       openHistoricalReceipt: (row, cancellation, fill) =>
         app.#openHistoricalReceipt(row, cancellation, fill),

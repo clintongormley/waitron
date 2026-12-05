@@ -27,7 +27,7 @@ import type { TillSupervisorOverrideDialog } from "./widgets/supervisor-override
 import type { CapabilityFlag } from "./layout.js";
 import type { TillApi } from "./api/client.js";
 import type { HeldOrder } from "./api/orders-api.js";
-import type { AdjustmentPreview, AdjustmentReason } from "./api/payments-api.js";
+import type { AdjustmentPreview, AdjustmentReason, TillSaleResult } from "./api/payments-api.js";
 import type { TabLine, TabLines } from "./api/kitchen-api.js";
 import type { TillProduct, ZoneOffers } from "./api/menu-api.js";
 
@@ -278,6 +278,7 @@ const counter = (el: TillApp) =>
 const basket = (el: TillApp) => counter(el).shadowRoot!.querySelector<TillBasket>("till-basket")!;
 const inBasket = (el: TillApp, selector: string) =>
   basket(el).shadowRoot!.querySelector<HTMLElement>(selector);
+const shell = (el: TillApp) => el.shadowRoot!.querySelector<HTMLElement>("till-shell")!;
 const banner = (el: TillApp) => el.shadowRoot!.querySelector<HTMLElement>(".error");
 const dialog = (el: TillApp) =>
   el.shadowRoot!.querySelector<TillAdjustmentDialog>("till-adjustment-dialog");
@@ -339,13 +340,23 @@ function counterCancellationRead(revision = 4) {
   return { billId: "wo-9", billRevision: 4, revision, context };
 }
 
-/** Signs in and retrieves the stored order wo-9 into the counter's basket. */
-async function retrieved(overrides: Record<string, unknown> = {}): Promise<TillApp> {
+/** Signs in and retrieves the stored order wo-9 into the counter's basket. `automaticZone` selects
+ * the counter zone without the counter floor first, as the till's automatic zone choice does; with
+ * the floor shown, the floor reads the parked list itself and would hide whether the till's own
+ * refresh ran. */
+async function retrieved(
+  overrides: Record<string, unknown> = {},
+  { automaticZone = false } = {},
+): Promise<TillApp> {
   api = stubApi(overrides);
   const { el } = await mountWidget<TillApp>("till-app", { api });
   await flush(el);
   emit(lock(el)!, "logged-in", { personId: "p1", displayName: "Ana", permissions: [] });
   await flush(el);
+  if (automaticZone) {
+    emit(shell(el), "counter-zone-selected", { zoneId: "zone-counter" });
+    await flush(el);
+  }
   emit(counter(el), "retrieve-order", { id: "wo-9" });
   await flush(el);
   return el;
@@ -379,6 +390,29 @@ async function placeCounter(overrides: Record<string, unknown> = {}): Promise<Ti
     ...overrides,
   });
 }
+
+const parkedCounterRow = {
+  zoneId: null,
+  id: "wo-9",
+  orderNumber: 12,
+  items: [],
+  label: "Table 4",
+  counter: true,
+  counts: { ordered: 0, unsent: 0, held: 0, waiting: 0, ready: 0 },
+  total: "8.50",
+  outstanding: "8.50",
+  hasPayments: false,
+  partyId: null,
+  billNumber: null,
+  billName: null,
+  openedAt: "2026-11-07T12:00:00.000Z",
+  signals: [],
+};
+
+const documents = (el: TillApp) =>
+  el.shadowRoot!.querySelectorAll("till-settlement-document-dialog");
+const inDocument = (el: TillApp, selector: string) =>
+  documents(el)[0]!.shadowRoot!.querySelector<HTMLElement>(selector);
 
 async function chooseReason(el: TillApp, name: string): Promise<void> {
   const radio = [
@@ -1403,6 +1437,59 @@ describe("till-app: comping a stored counter order", () => {
   });
 
   it.each([
+    ["Cancel item", "cancel", "l-1"],
+    ["bill discount", "discount", null],
+  ] as const)(
+    "opens no %s on a placed order paid from the waiting list",
+    async (_name, kind, lineId) => {
+      const getCancellation = vi.fn().mockResolvedValue(counterCancellationRead());
+      api = stubApi({
+        listCounterWaiting: vi.fn().mockResolvedValue([
+          {
+            id: "wo-9",
+            items: [],
+            zoneId: null,
+            orderNumber: 12,
+            label: "Table 4",
+            status: "placed",
+            total: "8.50",
+            openedAt: "2026-11-07T12:00:00.000Z",
+            settledAt: null,
+            collectedAt: null,
+            serviceMode: "ticket_then_pay",
+            counts: { ordered: 2, unsent: 0, held: 0, waiting: 2, ready: 0 },
+            canHandOver: false,
+            movableDishes: [],
+          },
+        ]),
+        retrievePlacedOrder: vi
+          .fn()
+          .mockResolvedValue({ ...heldOrder(4), serviceMode: "ticket_then_pay" }),
+        getCancellation,
+      });
+      const { el } = await mountWidget<TillApp>("till-app", { api });
+      await flush(el);
+      emit(lock(el)!, "logged-in", { personId: "p1", displayName: "Ana", permissions: [] });
+      await flush(el);
+      emit(counter(el), "pay-waiting-order", { id: "wo-9" });
+      await flush(el);
+      expect(counter(el).stage).toBe("collect");
+      expect(counter(el).store.id).toBe("wo-9");
+      expect(counter(el).store.lines).toHaveLength(2);
+      expect(offered(el)).toBe(0);
+
+      const target = { lineId, name: "Croquetas", quantity: null, total: "6.00", unitTotal: null };
+      emit(basket(el), "adjust", { kind, target, counter: true });
+      await flush(el);
+
+      expect(getCancellation).not.toHaveBeenCalled();
+      expect(api.listAdjustmentReasons).not.toHaveBeenCalled();
+      expect(el.shadowRoot!.querySelector("till-cancel-item-dialog")).toBeNull();
+      expect(dialog(el)).toBeNull();
+    },
+  );
+
+  it.each([
     ["en", "The box did not answer. Send again: the station will not get the order twice."],
     [
       "es",
@@ -2071,6 +2158,105 @@ describe("till-app: comping a stored counter order", () => {
     });
   });
 
+  describe("a Free discount that closes the order at 0.00", () => {
+    const receipt: TillSaleResult = {
+      receiptTrim: {},
+      venueAddress: [],
+      receiptSettings: { printAddress: false },
+      issuer: { venueName: "Filed venue", nif: "B12345678" },
+      orderLabel: "Table 4",
+      orderNumber: 12,
+      invoiceType: "F2",
+      invoiceNumber: "F/12",
+      issuedAt: "2026-10-17T11:00:00.000Z",
+      total: "0.00",
+      vatBreakdown: [],
+      lines: [
+        { descriptions: { en: "Croquetas" }, quantity: "1", gross: "0.00" },
+        { descriptions: { en: "Caña" }, quantity: "1", gross: "0.00" },
+      ],
+      tender: { method: "unpaid" },
+      qr: "",
+    };
+    async function closedByFree(getReceiptPrintStatus: ReturnType<typeof vi.fn>) {
+      const el = await retrieved(
+        {
+          listWorkingOrders: vi.fn().mockResolvedValue([parkedCounterRow]),
+          retrieveWorkingOrder: vi
+            .fn()
+            .mockResolvedValueOnce(heldOrder(4))
+            .mockRejectedValue({ code: "working_order.not_found", status: 404 }),
+          previewAdjustment: vi
+            .fn()
+            .mockResolvedValue(
+              preview({ reduction: "8.50", billTotal: { before: "8.50", after: "0.00" } }),
+            ),
+          applyAdjustment: vi
+            .fn()
+            .mockResolvedValue({ adjustmentIds: [], revision: 5, party: null, invoice: receipt }),
+          getReceiptPrintStatus,
+        },
+        { automaticZone: true },
+      );
+      await press(el, inBasket(el, "[data-discount-bill]")!);
+      await press(el, inDialog(el, 'input[name="discountKind"][value="free"]'));
+      await chooseReason(el, "Complaint");
+      await press(el, inDialog(el, "[data-adjust-continue]"));
+      expect(counter(el).heldOrders.map((row) => row.id)).toEqual(["wo-9"]);
+      vi.mocked(api.listWorkingOrders).mockResolvedValue([]);
+      await press(el, inDialog(el, "[data-adjust-confirm]"));
+      expect(counter(el).shadowRoot!.querySelector("till-counter-floor")).toBeNull();
+      return el;
+    }
+
+    it("opens the receipt once and lets the order go", async () => {
+      const getReceiptPrintStatus = vi
+        .fn()
+        .mockResolvedValue({ status: "done", jobId: "job-1", canRetry: false });
+      const el = await closedByFree(getReceiptPrintStatus);
+
+      expect(applied()).toEqual([
+        {
+          orderId: "wo-9",
+          command: {
+            expectedEdit: null,
+            expectedRevision: 4,
+            lineId: null,
+            reasonId: "r-complaint",
+            note: null,
+            action: "discount_percent",
+            percentBp: 10000,
+            submissionId: expect.any(String),
+          },
+        },
+      ]);
+      expect(api.retrieveWorkingOrder).toHaveBeenCalledTimes(1);
+      expect(documents(el)).toHaveLength(1);
+      expect(documents(el)[0]!.result).toEqual(receipt);
+      expect(getReceiptPrintStatus).toHaveBeenCalledTimes(1);
+      expect(getReceiptPrintStatus).toHaveBeenCalledWith("wo-9");
+      expect(banner(el)).toBeNull();
+      expect(counter(el).store.lines).toHaveLength(0);
+      expect(counter(el).heldOrders).toEqual([]);
+    });
+
+    it("keeps the receipt open with its own warning when its print status cannot be read", async () => {
+      const getReceiptPrintStatus = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+      const el = await closedByFree(getReceiptPrintStatus);
+
+      await vi.waitFor(() => expect(documents(el)[0]!.originalReceiptReadFailed).toBe(true));
+      expect(documents(el)).toHaveLength(1);
+      expect(inDocument(el, '[data-test="original-delivery"]')!.textContent).toContain(
+        t("invoice.print_status_failed"),
+      );
+      expect(getReceiptPrintStatus).toHaveBeenCalledTimes(1);
+      expect(api.retrieveWorkingOrder).toHaveBeenCalledTimes(1);
+      expect(banner(el)).toBeNull();
+      expect(el.shadowRoot!.textContent).not.toContain(t("held.stale"));
+      expect(counter(el).store.lines).toHaveLength(0);
+    });
+  });
+
   it("still offers Cancel on a dish the kitchen has started", async () => {
     const lines = listing(4);
     lines.lines[0] = { ...lines.lines[0]!, state: "preparing" };
@@ -2427,6 +2613,78 @@ describe("till-app: comping a stored counter order", () => {
     expect(api.retrieveWorkingOrder).toHaveBeenCalledTimes(2);
     expect(counter(el).store.revision).toBe(5);
     expect(open()).toBeNull();
+  });
+
+  it("opens the receipt once and lets the order go when Cancel item closes a part-paid Counter order", async () => {
+    const consent = counterCancellationRead();
+    const receipt: TillSaleResult = {
+      receiptTrim: {},
+      venueAddress: [],
+      receiptSettings: { printAddress: false },
+      issuer: { venueName: "Filed venue", nif: "B12345678" },
+      orderLabel: "Table 4",
+      orderNumber: 12,
+      invoiceType: "F2",
+      invoiceNumber: "F/12",
+      issuedAt: "2026-10-17T11:00:00.000Z",
+      total: "2.50",
+      vatBreakdown: [],
+      lines: [{ descriptions: { en: "Caña" }, quantity: "1", gross: "2.50" }],
+      tender: { method: "cash", change: "0.00" },
+      qr: "",
+    };
+    const cancelItem = vi.fn().mockResolvedValue({ revision: 5, invoice: receipt });
+    const getReceiptPrintStatus = vi
+      .fn()
+      .mockResolvedValue({ status: "done", jobId: "job-1", canRetry: false });
+    const el = await retrieved(
+      {
+        listWorkingOrders: vi
+          .fn()
+          .mockResolvedValue([{ ...parkedCounterRow, outstanding: "6.00", hasPayments: true }]),
+        getBillBalance: vi.fn().mockResolvedValue({
+          workingOrderId: "wo-9",
+          status: "open",
+          total: "8.50",
+          received: "2.50",
+          reserved: "0.00",
+          outstanding: "6.00",
+          tips: "0.00",
+          payments: [],
+        }),
+        retrieveWorkingOrder: vi
+          .fn()
+          .mockResolvedValueOnce(heldOrder(4))
+          .mockRejectedValue({ code: "working_order.not_found", status: 404 }),
+        getCancellation: vi.fn().mockResolvedValue(consent),
+        cancelItem,
+        getReceiptPrintStatus,
+      },
+      { automaticZone: true },
+    );
+    await press(el, inBasket(el, '[data-cancel-line="0"]')!);
+    expect(counter(el).heldOrders.map((row) => row.id)).toEqual(["wo-9"]);
+    vi.mocked(api.listWorkingOrders).mockResolvedValue([]);
+    emit(el.shadowRoot!.querySelector("till-cancel-item-dialog")!, "cancel-item-choice", {
+      lineId: "l-1",
+      quantity: "2",
+      outcome: "remove_charge",
+      consent,
+    });
+    await flush(el, 8);
+
+    expect(cancelItem).toHaveBeenCalledTimes(1);
+    expect(el.shadowRoot!.querySelector("till-cancel-item-dialog")).toBeNull();
+    expect(api.retrieveWorkingOrder).toHaveBeenCalledTimes(1);
+    expect(documents(el)).toHaveLength(1);
+    expect(documents(el)[0]!.result).toEqual(receipt);
+    expect(getReceiptPrintStatus).toHaveBeenCalledTimes(1);
+    expect(getReceiptPrintStatus).toHaveBeenCalledWith("wo-9");
+    expect(banner(el)).toBeNull();
+    expect(el.shadowRoot!.textContent).not.toContain(t("held.stale"));
+    expect(counter(el).store.lines).toHaveLength(0);
+    expect(counter(el).shadowRoot!.querySelector("till-counter-floor")).toBeNull();
+    expect(counter(el).heldOrders).toEqual([]);
   });
 
   it("rereads the Counter bill after an invoice refusal while keeping its cancellation refusal", async () => {

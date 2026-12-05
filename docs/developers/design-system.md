@@ -8361,7 +8361,8 @@ Cases: `apps/dashboard/src/screens/box-status-screen.test.ts`, its `box-status-s
 ### Counter basket and payment space
 
 A saved Counter row's × removes an unsent dish locally. On a sent dish it opens the existing
-Cancel item dialog, as does the row's Cancel action; confirmation refreshes the saved basket.
+Cancel item dialog, as does the row's Cancel action; confirmation refreshes the saved basket,
+or, when the cancellation settles the order, opens its receipt and clears the basket.
 Discard opens a held order when its sent dishes still need cancellation. A kept charge stays payable.
 
 
