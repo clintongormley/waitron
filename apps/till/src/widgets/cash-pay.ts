@@ -28,7 +28,6 @@ import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import { amountEntry } from "./till-amount-entry.js";
 import { CashFit, compactKeys } from "./compact-keys.js";
 import { focusIn } from "./focus-in.js";
-import { UnansweredSend } from "./unanswered-send.js";
 
 export function cashDraft(
   leave: LeaveCoordinator | undefined,
@@ -546,7 +545,6 @@ export class CashPayHost {
   #opener?: string;
   readonly #host: LitElement;
   readonly #fit: CashFit;
-  readonly #sent = new UnansweredSend();
   #draft?: DraftScope<string>;
 
   constructor(host: LitElement) {
@@ -609,7 +607,7 @@ export class CashPayHost {
   /** Cash stays up while its payment is sent. A send that ends with no answer leaves it, for the
    * host's view of the payment as sent, and a retry from there stays on that view. */
   afterSend(busy: boolean, unanswered: boolean): void {
-    if (this.#sent.update(busy, unanswered) && this.#shown) this.close();
+    if (this.#shown && !busy && unanswered) this.close();
   }
 
   render(screen: CashHostScreen): TemplateResult {
