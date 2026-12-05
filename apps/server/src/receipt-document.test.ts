@@ -2302,12 +2302,15 @@ describe("the corrective invoice (R5)", () => {
 });
 
 describe("restated receipt amounts on narrow paper", () => {
-  const restated = (name: string, paperWidth: "58mm" | "80mm", meal?: string): string[] => {
+  type SampleLine = (typeof RESTATEMENTS)[string]["lines"][number];
+  const restated = (
+    name: string,
+    paperWidth: "58mm" | "80mm",
+    meal: (line: SampleLine) => SampleLine[] = (line) => [line],
+  ): string[] => {
     const sample = RESTATEMENTS[name]!;
-    const lines = sample.lines.map((line) =>
-      meal !== undefined && line.descriptions["en-GB"] === "Meal"
-        ? { ...line, descriptions: { "en-GB": meal } }
-        : line,
+    const lines = sample.lines.flatMap((line) =>
+      line.descriptions["en-GB"] === "Meal" ? meal(line) : [line],
     );
     return printedLines(
       formatReceipt({
@@ -2357,7 +2360,9 @@ describe("restated receipt amounts on narrow paper", () => {
   ] as const)(
     "on %s at %s, ends an amount pushed under a long dish name in the same column",
     (name, paperWidth, meal) => {
-      const lines = restated(name, paperWidth, meal);
+      const lines = restated(name, paperWidth, (line) => [
+        { ...line, descriptions: { "en-GB": meal } },
+      ]);
       const amounts = lines.filter((line) =>
         /^(?:1 | +|Reduction).* -?\d+\.\d{2}(?: +(?:[A-Z]|\d+%))? *$/u.test(line),
       );
@@ -2367,6 +2372,57 @@ describe("restated receipt amounts on narrow paper", () => {
       expect(new Set(amounts.map(lastDigit)).size).toBe(1);
     },
   );
+
+  it.each(["58mm", "80mm"] as const)(
+    "puts the letter of a dish its set menu covers in the letter column on %s",
+    (paperWidth) => {
+      const lines = restated("rate-given-back", paperWidth, (meal) => {
+        const dish = (item: string, gross: string): SampleLine => ({
+          ...meal,
+          descriptions: { "en-GB": item },
+          gross,
+          setMenuPart: gross,
+          setMenuRole: "dish",
+        });
+        return [
+          {
+            ...meal,
+            descriptions: { "en-GB": "Daily menu" },
+            gross: "0.00",
+            setMenuPart: "-10.00",
+            setMenuRole: "set_menu",
+          },
+          dish("Soup", "6.00"),
+          dish("Hake", "4.00"),
+        ];
+      });
+      const lettered = lines.filter((line) => / A *$/u.test(line));
+      expect(lettered).toContainEqual(expect.stringMatching(/^1 {2}Soup +A *$/u));
+      expect(lettered).toContainEqual(expect.stringMatching(/^Reduction +-1\.00 A *$/u));
+      expect(new Set(lettered.map((line) => line.lastIndexOf("A"))).size).toBe(1);
+    },
+  );
+
+  it("adds no blank line after a set menu's dish that has no letter on a percent-marked receipt", () => {
+    const lines = restated("one-rate-left", "58mm", (meal) => [
+      {
+        ...meal,
+        descriptions: { "en-GB": "Daily menu" },
+        gross: "0.00",
+        setMenuPart: "-10.00",
+        setMenuRole: "set_menu",
+      },
+      {
+        ...meal,
+        descriptions: { "en-GB": "Grilled sea bass, lemony" },
+        setMenuPart: "10.00",
+        setMenuRole: "dish",
+      },
+    ]);
+    const dish = lines.indexOf("1  Grilled sea bass, lemony");
+    expect(dish).toBeGreaterThan(0);
+    expect(lines[dish + 1]).toMatch(/^1 {2}Drink/u);
+  });
 
   it("prints a restated receipt marked with letters only as before", () => {
     expect(restated("two-rates", "58mm").filter((line) => / [AB]$/u.test(line))).toEqual([

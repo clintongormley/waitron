@@ -247,7 +247,7 @@ export function buildReceiptDocument(input: ReceiptDocumentInput): ReceiptDocume
     row(
       `${quantity}${group.item}${included}`,
       group.amount === undefined
-        ? group.rateLetter
+        ? group.rateLetter && group.rateLetter.padEnd(markWidth)
         : `${plus}${itemAmount(group.amount)}${lettered(group.rateLetter)}`,
       { after: quantity },
     );
