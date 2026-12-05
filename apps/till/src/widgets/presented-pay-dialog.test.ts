@@ -454,8 +454,8 @@ describe("till-presented-pay-dialog: in cash and on another machine", () => {
   });
 
   it.each([
-    ["en-GB", "80.52", /^It went through · €80\.52$/],
-    ["es-ES", "62.40", / · 62,40 €$/],
+    ["en-GB", "80.52", "It went through · €80.52"],
+    ["es-ES", "62.40", es["presented_pay.manual_accepted"].replace("{amount}", "62,40 €")],
   ] as const)(
     "shows the amount being recorded on the other-machine button in %s",
     async (locale, amount, label) => {
@@ -465,7 +465,7 @@ describe("till-presented-pay-dialog: in cash and on another machine", () => {
         const el = await mount({ amount });
         await pick(el, "manual");
 
-        expect(text(charge(el))).toMatch(label);
+        expect(text(charge(el))).toBe(label);
       } finally {
         setLocale(previous);
       }
