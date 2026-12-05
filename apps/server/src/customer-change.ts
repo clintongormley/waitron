@@ -6,6 +6,7 @@ import {
   latestVersionOf,
   recordCustomerCorrection,
   requireCustomerCorrectable,
+  type CustomerCorrectable,
 } from "@waitron/core";
 import { readLiveSeriesIdTx, saleSettlements, sales, type Transaction } from "@waitron/db";
 import { prepareIssueClock, type Counterparty } from "@waitron/fiscal";
@@ -55,8 +56,8 @@ export interface CustomerChangeView {
   latestNumber: string;
   /** Whether the sale is a paid full invoice whose history admits a change of its customer. */
   offered: boolean;
-  /** What the write refuses with: with `offered`, money moving on the invoice now; without, the
-   * invoice's history, until a reissue is filed instead (5b). */
+  /** A reason the write would refuse a paid invoice: with `offered`, money moving on the invoice
+   * now; without, the invoice's history, until a reissue is filed instead (5b). */
   refusal?: { code: string };
   delivery: CorrectiveChoice;
 }
@@ -93,25 +94,24 @@ async function isPaid(tx: Transaction, ids: CustomerChangeIds): Promise<boolean>
   return settled !== undefined;
 }
 
-/** Whether `saleId` is a paid full invoice, not a corrective other than a replacement, and, when
- * it is, what core's `requireCustomerCorrectable` refuses a change of it with. */
+/** Core's `requireCustomerCorrectable` answer for `saleId` when it is a paid full invoice, not a
+ * corrective other than a replacement, else null; and what that check refuses a change with. */
 async function offersChange(
   tx: Transaction,
   ids: CustomerChangeIds,
   sale: { correctsSaleId: string | null; replacesOriginal: boolean },
   target: SaleId,
-): Promise<{ offered: boolean; refusal: AppError | null }> {
+): Promise<{ correctable: CustomerCorrectable | null; refusal: AppError | null }> {
   if (sale.correctsSaleId !== null && !sale.replacesOriginal)
-    return { offered: false, refusal: null };
-  if (!(await isPaid(tx, ids))) return { offered: false, refusal: null };
-  const refusal = await requireCustomerCorrectable(tx, target).then(
-    () => null,
+    return { correctable: null, refusal: null };
+  if (!(await isPaid(tx, ids))) return { correctable: null, refusal: null };
+  return requireCustomerCorrectable(tx, target).then(
+    (correctable) => ({ correctable, refusal: null }),
     (error: unknown) => {
-      if (error instanceof AppError) return error;
+      if (error instanceof AppError) return { correctable: null, refusal: error };
       throw error;
     },
   );
-  return { offered: refusal === null, refusal };
 }
 
 /** What Change customer shows for `ids.saleId` on `device`. */
@@ -141,10 +141,10 @@ export async function readCustomerChange(
     };
   }
   const target = await correctionTargetFor(tx, ids.saleId);
-  const latest = await latestVersionOf(tx, target);
-  const latestRow = await customerOfVersion(tx, latest);
   const checked = await offersChange(tx, ids, sale!, target);
-  const { offered } = checked;
+  const latest = checked.correctable?.latestId ?? (await latestVersionOf(tx, target));
+  const latestRow = checked.correctable?.latest ?? (await customerOfVersion(tx, latest));
+  const offered = checked.correctable !== null;
   const refusal = offered ? await movingMoneyRefusal(tx, ids) : checked.refusal;
   return {
     customer: storedInvoiceRecipient(latestRow),
