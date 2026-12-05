@@ -807,10 +807,10 @@ export class DeviceProfilesScreen extends LitElement {
   #profilesRead = false;
   /** The profile whose editor is being read, until the read lands. */
   #openingId: string | null = null;
-  #editOpenerId: string | null = null;
+  #editOpener: { id: string; fromMenu: boolean } | null = null;
 
-  #editFromList(id: string): void {
-    this.#editOpenerId = id;
+  #editFromList(id: string, fromMenu = false): void {
+    this.#editOpener = { id, fromMenu };
     if (this.#address.onList) void this.#address.openEdit(id, this.#openingId !== null);
     else void this.#openEditor(id);
   }
@@ -847,19 +847,23 @@ export class DeviceProfilesScreen extends LitElement {
     this.#clearDraft();
     this.mode = "list";
     if (writeUrl) this.#address.close();
-    const id = this.#editOpenerId;
-    this.#editOpenerId = null;
-    if (id !== null) void this.#focusEditRow(id);
+    const opener = this.#editOpener;
+    this.#editOpener = null;
+    if (opener !== null) void this.#focusEditRow(opener.id, opener.fromMenu);
   }
 
-  async #focusEditRow(id: string): Promise<void> {
+  async #focusEditRow(id: string, fromMenu: boolean): Promise<void> {
     await this.updateComplete;
     const table =
       this.renderRoot.querySelector<HTMLElementTagNameMap["wt-data-table"]>("wt-data-table");
     await table?.updateComplete;
-    table?.shadowRoot
-      ?.querySelector<HTMLElement>(`[data-row-key="${CSS.escape(id)}"] .row-activate`)
-      ?.focus({ preventScroll: true });
+    const row = table?.shadowRoot?.querySelector(`[data-row-key="${CSS.escape(id)}"]`);
+    const menuButton = fromMenu
+      ? row?.querySelector("wt-row-actions")?.shadowRoot?.querySelector("button")
+      : null;
+    (menuButton ?? row?.querySelector<HTMLElement>(".row-activate"))?.focus({
+      preventScroll: true,
+    });
   }
 
   @state() private profiles: DeviceProfile[] = [];
@@ -2251,7 +2255,7 @@ export class DeviceProfilesScreen extends LitElement {
             <wt-button
               icon="menu-edit"
               data-test=${`edit-${profile.id}`}
-              @click=${() => this.#editFromList(profile.id)}
+              @click=${() => this.#editFromList(profile.id, true)}
               >${t("action.edit")}</wt-button
             >
             <wt-button

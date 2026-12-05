@@ -4962,6 +4962,29 @@ it("says a printer named in the address does not exist, once both lists are read
   expect(text(el, "p.error")).toBe(codeMessage("printer.not_found"));
 });
 
+it("returns from Forward to a deleted printer without leaving two list entries", async () => {
+  history.replaceState(null, "", "/devices");
+  history.pushState(null, "", "/printers/view/printers");
+  const liveData = new LiveData();
+  const api = stubApi({ liveData } as Partial<DashboardApi>);
+  const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+  await flush(el);
+  printerRowLink(el, "p1").click();
+  await expect.poll(() => location.pathname).toBe("/printers/view/printers/printer/p1");
+  history.back();
+  await expect.poll(() => location.pathname).toBe("/printers/view/printers");
+  vi.mocked(api.listPrinters).mockResolvedValue(printers.slice(1));
+  liveData.invalidate([{ type: "printers", id: "p1" }]);
+  await expect.poll(() => q(el, "[data-test=printer-row-p1]")).toBeNull();
+
+  history.forward();
+  await expect.poll(() => text(el, "p.error")).toBe(codeMessage("printer.not_found"));
+  await expect.poll(() => location.pathname).toBe("/printers/view/printers");
+  expect(detailsOpen(el)).toBe(false);
+  history.back();
+  await expect.poll(() => location.pathname).toBe("/devices");
+});
+
 it("closes the details of a printer deleted from another tab and says so", async () => {
   history.replaceState(null, "", "/printers/view/printers/printer/p1");
   const liveData = new LiveData();

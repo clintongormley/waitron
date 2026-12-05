@@ -4531,6 +4531,19 @@ describe("a device profile's address", () => {
     expect(location.pathname).toBe("/device-profiles");
   });
 
+  it("returns keyboard focus to the row menu that opened Edit", async () => {
+    history.replaceState(null, "", "/device-profiles");
+    const el = await mount();
+    await profileAction(el, "edit-p1");
+    await expect.poll(() => editingId(el)).toBe("p1");
+    el.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-cancel]")!.click();
+    await expect.poll(() => location.pathname).toBe("/device-profiles");
+    const menu = profileListRoot(el).querySelector('[data-row-key="p1"] wt-row-actions')!;
+    const trigger = menu.shadowRoot!.querySelector("button");
+    expect(trigger).not.toBeNull();
+    await expect.poll(() => menu.shadowRoot!.activeElement).toBe(trigger);
+  });
+
   it("opens only the newer row when two profiles are clicked during a pending read", async () => {
     history.replaceState(null, "", "/device-profiles");
     let finish!: (value: DeviceProfile) => void;
