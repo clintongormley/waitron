@@ -127,8 +127,7 @@ pedido** igual. **Empezado**, o un plato que la estación ya muestra empezado, a
 **Cambiar plato**, donde el plato conserva el precio al que se vendió: cámbialo y pulsa
 **Cambiar plato**, y la estación recibe el cambio. Cuando la estación ya ha empezado el plato, el
 servidor solo acepta allí más unidades y rechaza cualquier otro cambio. Una fila de platos iguales
-cambia entera. **Cambiar…** no aparece mientras la cuenta tiene un pago, ni en un plato servido, con
-descuento, de un menú, con precio propio o cancelado en parte. Para quitar uno o varios platos
+cambia entera. Para quitar uno o varios platos
 enviados de la cuenta, usa **Cancelar…**; pide el plato de nuevo para cambiarlo.
 
 Elige **Deshabilitar** en la ventana de confirmación para apagar la lista y conservar sus vínculos

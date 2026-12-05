@@ -118,8 +118,7 @@ it?**, and **Not started yet** takes it back to **New order** the same way. **St
 the station already shows as started, opens **Change dish** instead, where
 the dish keeps the price it was sold at: change it and press **Change dish**, and the station gets
 the change. Once the station has started the dish, the box takes only more of it there and refuses
-any other change. A row of identical dishes changes together. **Change…** is not offered while the
-bill holds a payment, nor on a served, discounted, set-menu, own-price or partly cancelled dish. To
+any other change. A row of identical dishes changes together. To
 take one or more sent dishes off the bill, use **Cancel…**, which opens **Cancel item**; order the
 dish again to change it.
 

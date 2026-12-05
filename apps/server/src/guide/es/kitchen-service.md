@@ -184,7 +184,7 @@ campos son
 Usa **En espera en el pase** para elegir si sus platos esperan a que el pase los marche.
 Consulta [Haz que una estación espere al pase](kitchen-service.md#station-waits).
 **Cerrar por hoy** empieza con la estación elegida en **Al cerrar por hoy, enviar sus platos a**.
-Un plato que la estación ha empezado no se puede cambiar. Un plato que no fue a ninguna estación,
+Un plato que no fue a ninguna estación,
 sin ningún extra que fuera a una estación propia, se puede cambiar sea cual sea el ajuste de las estaciones.
 
 Si tienes el rol de supervisor, [elige una estación en el calendario](opening-hours.md#station-hours)
