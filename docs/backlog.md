@@ -732,7 +732,7 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
 - **A1844. Every item the dashboard opens is a real link** (owner, 2026-12-04, "i agree"). Ctrl-,
   Cmd- or middle-click, or the right-click link menu, opens the item in a new tab: the list with
   that item's window open. Each table row becomes one link; item windows without an address get
-  one, and Back closes them. Menus, Set menus, Extras and Options have row links. The other tables,
+  one, and Back closes them. Menus, Set menus, Extras, Options and Orders have row links. The other tables,
   new addresses and item mentions are still open. Lane D;
   [spec](superpowers/specs/2026-12-04-items-open-as-links-design.md).
 

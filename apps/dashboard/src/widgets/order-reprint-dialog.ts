@@ -26,6 +26,7 @@ export class OrderReprintDialog extends LitElement {
   ];
   @property({ attribute: false }) api!: DashboardApi;
   @property({ attribute: false }) row: OrderRowDto | null = null;
+  @property({ attribute: false }) opener: HTMLElement | null = null;
   @property({ attribute: false }) mode: "choose" | "receipt" | "invoice" = "receipt";
   @state() private printers: { id: string; name: string; kind?: OfferedPrinter["kind"] }[] | null =
     null;
@@ -271,7 +272,11 @@ export class OrderReprintDialog extends LitElement {
       this.row?.orderNumber === null
         ? (this.row.label ?? "")
         : t("orders.order_number").replace("{number}", String(this.row?.orderNumber ?? ""));
-    return html`<wt-dialog .open=${this.row !== null} heading=${this.#heading()}>
+    return html`<wt-dialog
+      .open=${this.row !== null}
+      heading=${this.#heading()}
+      .opener=${this.opener}
+    >
       ${
         this.row
           ? html`<p>

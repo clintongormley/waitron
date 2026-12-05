@@ -2225,6 +2225,9 @@ These tables turn off native link dragging with `rowLinkDraggable` so a slight p
 still opens the row. Extras and Options add one history entry when you open a saved list from its
 row, its row menu, or the Used by window. Back closes the editor and Forward reopens it.
 
+Orders also turns off native link dragging. Its row address carries the list filters. Back closes
+the details and any printer picker opened from them.
+
 The product editor's **Extras and options** table and its variant table are plain tables, not
 `wt-data-table`s, and their rows open too, through the shared row button below: a click on an
 attached list's name or blank space, or Enter or Space on its button, sends the same

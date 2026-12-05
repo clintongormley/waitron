@@ -201,6 +201,7 @@ export class OrderDetailDialog extends LitElement {
   ];
   @property({ attribute: false }) api!: DashboardApi;
   @property({ attribute: false }) orderId: string | null = null;
+  @property({ attribute: false }) opener?: () => HTMLElement | null;
   @property({ attribute: false }) mayReprint: (row: OrderRowDto) => boolean = () => false;
   /** The session holds `report.export`, which the PDF download and email need. */
   @property({ attribute: false }) mayExport = false;
@@ -215,7 +216,15 @@ export class OrderDetailDialog extends LitElement {
     this,
     () => this.api,
     (error) => {
-      this.error = codeMessage(codeOf(error));
+      const code = codeOf(error);
+      if (code === "working_order.not_found" && this.orderId !== null) {
+        const unavailable = new CustomEvent("order-unavailable", {
+          cancelable: true,
+          detail: this.orderId,
+        });
+        if (!this.dispatchEvent(unavailable)) return;
+      }
+      this.error = codeMessage(code);
     },
     (error) => {
       if (this.error === codeMessage(codeOf(error))) this.error = null;
@@ -429,7 +438,11 @@ export class OrderDetailDialog extends LitElement {
 
   override render() {
     const detail = this.detail;
-    return html`<wt-dialog .open=${this.orderId !== null} heading=${t("orders.view")}>
+    return html`<wt-dialog
+        .open=${this.orderId !== null}
+        heading=${t("orders.view")}
+        .opener=${this.opener?.() ?? null}
+      >
         <slot></slot>
         ${this.error ? html`<p role="alert" data-test="read-failed">${this.error}</p>` : nothing}
         ${

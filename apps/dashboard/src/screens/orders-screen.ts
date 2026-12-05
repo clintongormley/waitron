@@ -6,6 +6,8 @@ import {
   TableRequestController,
   baseStyles,
   belongsToComposition,
+  encodePathSegment,
+  navigationGuardFor,
   pageTitleStyles,
   type DataTableColumn,
 } from "@waitron/ui";
@@ -14,6 +16,7 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-data-table.js";
 import "@waitron/ui/src/components/wt-input.js";
+import "@waitron/ui/src/components/wt-notice.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-switch.js";
 import "@waitron/ui/src/components/wt-toast.js";
@@ -30,6 +33,7 @@ import { codeMessage, codeOf } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { dashboardPath } from "../navigation.js";
+import { DialogEntryHistory } from "./dialog-entry-history.js";
 import {
   DEFAULT_ORDERS_FILTER,
   readOrdersFilter,
@@ -126,12 +130,17 @@ export class OrdersScreen extends LitElement {
   @state() private refusal: { field: string | null; message: string } | null = null;
   @state() private loading = true;
   @state() private linkedOrder: string | null = null;
-  @state() private openId: string | null = null;
+  @state() private detailUnavailable = false;
   @state() private reprintRow: OrderRowDto | null = null;
   @state() private reprintMode: "receipt" | "choose" = "receipt";
   @state() private printNotice: string | null = null;
   @state() private findingCustomer = false;
   #textTimer?: ReturnType<typeof setTimeout>;
+  #addressFilters = addressOf(DEFAULT_ORDERS_FILTER);
+  #printingFromDetail = false;
+  #openedFrom?: HTMLElement;
+  readonly #detailOpener = () =>
+    this.#openedFrom?.isConnected ? this.#openedFrom : this.renderRoot.querySelector("h1");
   #sort?: Pick<OrdersPageQuery, "sortKey" | "sortDirection">;
   #rangeReleased = false;
   #shownQuery?: Omit<OrdersPageQuery, "q" | "page"> & { search: string };
@@ -174,22 +183,34 @@ export class OrdersScreen extends LitElement {
           : { field: field.control, message: t(field.message) };
     },
   );
-  readonly #url = new UrlStateController(
-    this,
-    () => {
-      if (this.#url.read("dashboard") !== "orders") return;
-      const linkedOrder = this.#url.read("order");
-      if (linkedOrder !== null && linkedOrder !== this.linkedOrder) this.printNotice = null;
-      this.linkedOrder = linkedOrder;
-      clearTimeout(this.#textTimer);
-      const address = readOrdersFilter((key) => this.#url.read(key));
-      // The address this screen just wrote leaves the Table field's own spelling, such as a space
-      // still being typed, alone.
-      if (addressOf(sent(this.filter)) !== addressOf(address)) this.filter = address;
-      this.#watch();
-    },
-    dashboardPath,
-  );
+  readonly #url = new UrlStateController(this, () => this.#restoreAddress(), dashboardPath);
+  readonly #detailHistory = new DialogEntryHistory(this.#url, "order");
+
+  #restoreAddress(): void {
+    if (this.#url.read("dashboard") !== "orders") return;
+    const id = this.#url.read("order");
+    const detailChanged = id !== this.linkedOrder;
+    if (detailChanged) {
+      this.linkedOrder = id;
+      if (id !== null) {
+        this.printNotice = null;
+        this.detailUnavailable = false;
+      }
+      if (this.#printingFromDetail) this.reprintRow = null;
+    }
+    const address = readOrdersFilter((key) => this.#url.read(key));
+    const filters = addressOf(address);
+    const pendingTable = this.#textTimer !== undefined;
+    this.#cancelTableTimer();
+    if (detailChanged && filters === this.#addressFilters) {
+      if (pendingTable) this.filter = { ...this.filter, table: address.table };
+      return;
+    }
+    this.#addressFilters = filters;
+    // A write of the filters must leave the Table field's spelling alone.
+    if (addressOf(sent(this.filter)) !== filters) this.filter = address;
+    this.#watch();
+  }
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -201,7 +222,7 @@ export class OrdersScreen extends LitElement {
   }
 
   override disconnectedCallback(): void {
-    clearTimeout(this.#textTimer);
+    this.#cancelTableTimer();
     super.disconnectedCallback();
   }
 
@@ -228,12 +249,19 @@ export class OrdersScreen extends LitElement {
     if (released && previous === this.#pages.query) void this.#pages.reload();
   }
 
-  #apply(next: OrdersFilter, replace = false): void {
+  #cancelTableTimer(): void {
     clearTimeout(this.#textTimer);
+    this.#textTimer = undefined;
+  }
+
+  #apply(next: OrdersFilter, replace = false) {
+    this.#cancelTableTimer();
     const filter = next.from && next.to ? next : { ...next, from: undefined, to: undefined };
     this.filter = filter;
-    this.#url.write(writeOrdersFilter(sent(filter)), replace);
+    const move = this.#url.write(writeOrdersFilter(sent(filter)), replace);
+    if (!move) this.#addressFilters = addressOf(readOrdersFilter((key) => this.#url.read(key)));
     this.#watch();
+    return move;
   }
 
   #date(field: "from" | "to", value: string): void {
@@ -248,7 +276,7 @@ export class OrdersScreen extends LitElement {
       if (immediate) void this.#pages.reload();
       return;
     }
-    clearTimeout(this.#textTimer);
+    this.#cancelTableTimer();
     this.filter = { ...this.filter, table: value };
     if (immediate) this.#apply(this.filter);
     else this.#textTimer = setTimeout(() => this.#apply(this.filter), 400);
@@ -276,14 +304,63 @@ export class OrdersScreen extends LitElement {
     return row.kind === "bill" && row.invoiceNumber !== null && row.invoiceType === "F1";
   }
 
-  #openPrint(row: OrderRowDto): void {
+  #openPrint(row: OrderRowDto, fromDetail = false): void {
+    this.#printingFromDetail = fromDetail;
     this.reprintMode = row.invoiceType === "F1" ? "choose" : "receipt";
     this.reprintRow = row;
   }
 
-  #openDetails(id: string): void {
-    this.printNotice = null;
-    this.openId = id;
+  #orderPath(id: string | null): string {
+    const pairs = Object.entries(dashboardPath.children.orders!).flatMap(([key, label]) => {
+      const value = key === "order" ? id : this.#url.read(key);
+      return value === null ? [] : [label, encodePathSegment(value)];
+    });
+    return [`${dashboardPath.basePath}/orders`, ...pairs].join("/");
+  }
+
+  async #openDetails(id: string, opener: HTMLElement): Promise<void> {
+    if (this.#textTimer !== undefined) {
+      const draft = this.filter;
+      const complete = draft.from && draft.to;
+      const move = this.#apply(
+        complete
+          ? draft
+          : {
+              ...draft,
+              from: this.#url.read("from") ?? undefined,
+              to: this.#url.read("to") ?? undefined,
+            },
+      );
+      if (move && (await move) !== "proceeded") return;
+      if (!complete) this.filter = { ...this.filter, from: draft.from, to: draft.to };
+    }
+    this.#openedFrom = opener;
+    void this.#detailHistory.push(id);
+    if (!navigationGuardFor(window)) this.#restoreAddress();
+  }
+
+  #closeOrder(id: string): void {
+    if (this.#detailHistory.owns(id)) {
+      history.back();
+      return;
+    }
+    const guard = navigationGuardFor(window);
+    if (guard) {
+      const address = new URL(guard.href);
+      address.pathname = this.#orderPath(null);
+      guard.rewrite(address);
+    } else {
+      this.#url.write({ order: null }, true);
+      this.#restoreAddress();
+    }
+  }
+
+  #closeDetails(event: Event): void {
+    const id = this.linkedOrder;
+    if (id === null || this.#url.read("order") !== id) return;
+    const detail = event.currentTarget as HTMLElementTagNameMap["dashboard-order-detail-dialog"];
+    if (event.composedPath()[0] !== detail.shadowRoot?.querySelector("wt-dialog")) return;
+    this.#closeOrder(id);
   }
 
   #printConfirmation() {
@@ -370,7 +447,7 @@ export class OrdersScreen extends LitElement {
               icon="menu-open"
               @click=${(event: Event) => {
                 event.stopPropagation();
-                this.#openDetails(row.id);
+                void this.#openDetails(row.id, event.currentTarget as HTMLElement);
               }}
               >${t("orders.view")}</wt-button
             >${
@@ -392,10 +469,10 @@ export class OrdersScreen extends LitElement {
 
   override render() {
     const rows = this.page?.rows ?? [];
-    const detailOrderId = this.linkedOrder ?? this.openId;
+    const detailOrderId = this.linkedOrder;
     const errorFor = (field: string) => (this.refusal?.field === field ? this.refusal.message : "");
     return html`<div class="heading">
-        <h1>${t("orders.title")}</h1>
+        <h1 tabindex="-1">${t("orders.title")}</h1>
         ${
           this.canExportPersonalData
             ? html`<wt-button
@@ -485,6 +562,7 @@ export class OrdersScreen extends LitElement {
           }}
         ></wt-input>
       </div>
+      ${this.detailUnavailable ? html`<wt-notice duration="0">${t("orders.detail_unavailable")}</wt-notice>` : nothing}
       <wt-data-table
         noMatchesMessage=${tableNoMatches()}
         aria-label=${t("orders.title")}
@@ -511,10 +589,18 @@ export class OrdersScreen extends LitElement {
         .rows=${rows}
         .columns=${this.#columns()}
         .rowKey=${(row: OrderRowDto) => row.id}
-        .rowClick=${(row: OrderRowDto) => {
-          this.#openDetails(row.id);
+        .rowHref=${(row: OrderRowDto) => this.#orderPath(row.id)}
+        .rowLinkDraggable=${false}
+        .rowClick=${(row: OrderRowDto, opener: HTMLElement) => void this.#openDetails(row.id, opener)}
+        .rowClickLabel=${(row: OrderRowDto) => {
+          const label =
+            row.invoiceNumber ??
+            (row.orderNumber === null
+              ? row.label
+              : fill("orders.order_number", { number: String(row.orderNumber) })) ??
+            formatRecentMinute(row.at, currentLocale());
+          return `${t("orders.view")}: ${label}`;
         }}
-        .rowClickLabel=${() => t("orders.view")}
         .loading=${this.loading}
         .loadingMessage=${t("orders.loading")}
         .emptyMessage=${tableNoMatches()}
@@ -523,24 +609,29 @@ export class OrdersScreen extends LitElement {
       <dashboard-order-detail-dialog
         .api=${this.api}
         .orderId=${detailOrderId}
+        .opener=${this.#detailOpener}
         .mayReprint=${(row: OrderRowDto) => this.#mayReprint(row)}
         .mayExport=${this.canExport}
         @order-reprint=${(event: CustomEvent<{ row: OrderRowDto }>) => {
-          this.#openPrint(event.detail.row);
+          this.#openPrint(event.detail.row, true);
         }}
         @order-invoice-print=${(event: CustomEvent<{ row: OrderRowDto }>) => {
-          this.#openPrint(event.detail.row);
+          this.#openPrint(event.detail.row, true);
         }}
-        @wt-close=${() => {
-          this.openId = null;
-          if (this.linkedOrder !== null) this.#url.write({ order: null }, true);
+        @order-unavailable=${(event: CustomEvent<string>) => {
+          if (this.#url.read("order") !== event.detail) return;
+          event.preventDefault();
+          this.detailUnavailable = true;
+          this.#closeOrder(event.detail);
         }}
+        @wt-close=${this.#closeDetails}
         >${detailOrderId === null ? nothing : this.#printConfirmation()}</dashboard-order-detail-dialog
       >
       <dashboard-order-reprint-dialog
         .api=${this.api}
         .row=${this.reprintRow}
         .mode=${this.reprintMode}
+        .opener=${this.#printingFromDetail ? this.#detailOpener() : null}
         @wt-close=${() => {
           this.reprintRow = null;
         }}

@@ -1,0 +1,78 @@
+import { ReactiveElement } from "lit";
+import { NavigationGuard, UrlStateController } from "@waitron/ui";
+import { afterEach, expect, it, onTestFinished } from "vitest";
+import { dashboardPath } from "../navigation.js";
+import { DialogEntryHistory } from "./dialog-entry-history.js";
+
+customElements.define("dialog-history-test-host", class extends ReactiveElement {});
+
+function setup(dirty = false, redirects = false) {
+  history.replaceState(null, "", "/orders");
+  const guard = new NavigationGuard(window, {
+    isDirty: () => dirty,
+    request: async (proceed) => {
+      if (!redirects) return "kept";
+      await proceed();
+      guard.rewrite("/orders/order/another");
+      return "proceeded";
+    },
+  });
+  const host = document.createElement("dialog-history-test-host") as ReactiveElement;
+  const url = new UrlStateController(host, () => {}, dashboardPath);
+  document.body.append(host);
+  onTestFinished(() => {
+    host.remove();
+    guard.dispose();
+  });
+  return { entries: new DialogEntryHistory(url, "order"), guard };
+}
+
+afterEach(() => {
+  history.replaceState(null, "", "/orders");
+});
+
+it.each([false, true])(
+  "does not own a refused or redirected write (redirect=%s)",
+  async (redirects) => {
+    const { entries, guard } = setup(true, redirects);
+    await entries.push("first");
+    expect(location.pathname).toBe(redirects ? "/orders/order/another" : "/orders");
+    expect(entries.owns("first")).toBe(false);
+    await guard.write("/orders/order/first", true);
+    guard.rewrite("/orders/order/first");
+    expect(entries.owns("first")).toBe(false);
+  },
+);
+
+it("owns an accepted push until the browser history session resets", async () => {
+  const { entries, guard } = setup();
+  await entries.push("first");
+  expect(location.pathname).toBe("/orders/order/first");
+  expect(entries.owns("first")).toBe(true);
+  guard.reset();
+  await guard.write("/orders/order/first/status/paid");
+  expect(entries.owns("first")).toBe(false);
+  await entries.push("second");
+  expect(entries.owns("second")).toBe(true);
+  const back = new Promise<void>((resolve) =>
+    window.addEventListener("popstate", () => resolve(), { once: true }),
+  );
+  history.back();
+  await back;
+  expect(location.pathname).toBe("/orders/order/first/status/paid");
+  expect(entries.owns("first")).toBe(false);
+});
+
+it("uses the current history entry when there is no guard", async () => {
+  history.replaceState(null, "", "/orders");
+  const host = document.createElement("dialog-history-test-host") as ReactiveElement;
+  const url = new UrlStateController(host, () => {}, dashboardPath);
+  document.body.append(host);
+  onTestFinished(() => host.remove());
+  const entries = new DialogEntryHistory(url, "order");
+  await entries.push("first");
+  expect(location.pathname).toBe("/orders/order/first");
+  expect(entries.owns("first")).toBe(true);
+  history.replaceState(null, "", "/orders/order/first");
+  expect(entries.owns("first")).toBe(false);
+});
