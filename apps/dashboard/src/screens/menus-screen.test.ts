@@ -725,6 +725,14 @@ function table(el: MenusScreen): Table {
   return q<Table>(el, '[data-test="menus"]')!;
 }
 
+async function openMenuRow(el: MenusScreen, id: string): Promise<void> {
+  await table(el).updateComplete;
+  table(el)
+    .shadowRoot.querySelector<HTMLAnchorElement>(`tr[data-row-key="${id}"] .row-activate`)!
+    .click();
+  await el.updateComplete;
+}
+
 async function inTable(el: MenusScreen, testId: string): Promise<void> {
   await table(el).updateComplete;
   table(el).shadowRoot.querySelector<HTMLElement>(`[data-test="${testId}"]`)!.click();
@@ -999,7 +1007,7 @@ it("lists the menus and opens one, recording the menu and its tab in the address
   const rows = text(table(el).shadowRoot.querySelector("tbody"));
   expect(rows).toContain("Lunch Menu");
   expect(rows).toContain("Dinner Menu");
-  await inTable(el, "open-menu-lunch");
+  await openMenuRow(el, "menu-lunch");
   expect(location.pathname).toBe(LUNCH_PATH);
   await vi.waitFor(() => expect(text(q(el, "h1"))).toBe("Lunch Menu"));
   const tabs = q<HTMLElementTagNameMap["wt-tabs"]>(el, "wt-tabs")!;
@@ -1093,10 +1101,19 @@ it("replaces an address naming an unknown menu or tab rather than adding a histo
   const el = await mount(api(), "/menus/menu/menu-gone/view/structure");
   await vi.waitFor(() => expect(location.pathname).toBe("/menus"));
   expect(table(el)).not.toBeNull();
+  expect(text(q(el, '[role="alert"]'))).toBe("Esta carta no está disponible en esta lista.");
   cleanupWidgets();
   await mount(api(), "/menus/menu/menu-lunch/view/bogus");
   await vi.waitFor(() => expect(location.pathname).toBe(LUNCH_PATH));
   expect(push).not.toHaveBeenCalled();
+});
+
+it("clears the invalid menu link notice when adding a menu", async () => {
+  const el = await mount(api(), "/menus/menu/menu-gone/view/structure");
+  await vi.waitFor(() => expect(q(el, '[role="alert"]')).not.toBeNull());
+  await chooseOrdinaryMenu(el, headerAdd(el));
+  expect(modal(el, "menu-form").open).toBe(true);
+  expect(q(el, '[role="alert"]')).toBeNull();
 });
 
 it("puts Add menu under the empty menu table's sentence, opening the same form", async () => {
@@ -1242,7 +1259,7 @@ describe("the menus list's heading row", () => {
     await list.updateComplete;
     await userEvent.fill(tableSearchInput(list.shadowRoot), "Burger");
     await vi.waitFor(() =>
-      expect(list.shadowRoot.querySelectorAll('tbody [data-test^="open-menu-"]')).toHaveLength(0),
+      expect(list.shadowRoot.querySelectorAll('tbody [part="name"]')).toHaveLength(0),
     );
     await el.updateComplete;
     expect(headerAdd(el)).not.toBeNull();
@@ -1308,24 +1325,26 @@ describe("a menus list row", () => {
     });
   });
 
-  it("opens its menu once from a real click on the name button", async () => {
+  it("opens its menu once from a real click on the name", async () => {
     const opens = countOpens();
     const el = await mount();
     await table(el).updateComplete;
-    await userEvent.click(
-      table(el).shadowRoot.querySelector<HTMLElement>('[data-test="open-menu-lunch"]')!,
-    );
+    await userEvent.click(row(el, "menu-lunch").querySelector('[part="name"]')!, { force: true });
     await vi.waitFor(() => expect(location.pathname).toBe(LUNCH_PATH));
     expect(opens()).toHaveLength(1);
   });
 
-  it("names the row's own button by its action and menu, and opens once from Enter", async () => {
+  it("gives the menu row its editor address and opens once from Enter", async () => {
     const opens = countOpens();
     const el = await mount();
     await table(el).updateComplete;
-    const activator = row(el, "menu-lunch").querySelector<HTMLButtonElement>(".row-activate")!;
-    expect(activator.getAttribute("aria-label")).toBe(`${t("menus.open")}: Lunch Menu`);
-    activator.focus();
+    const lunch = row(el, "menu-lunch");
+    const activator = lunch.querySelector<HTMLAnchorElement>("a.row-activate");
+    expect(activator?.getAttribute("href")).toBe(LUNCH_PATH);
+    expect(activator!.draggable).toBe(false);
+    expect(activator!.getAttribute("aria-label")).toBe(`${t("menus.open")}: Lunch Menu`);
+    expect(lunch.querySelector('[part="name"]')?.tagName).toBe("SPAN");
+    activator!.focus();
     await userEvent.keyboard("{Enter}");
     await vi.waitFor(() => expect(location.pathname).toBe(LUNCH_PATH));
     expect(opens()).toHaveLength(1);
@@ -1373,7 +1392,7 @@ describe("a menus list row", () => {
     for (const cell of cells) expect(getComputedStyle(cell).backgroundColor).toBe(highlight);
     await commands.parkPointer();
     for (const cell of cells) expect(getComputedStyle(cell).backgroundColor).not.toBe(highlight);
-    const activator = live.querySelector<HTMLButtonElement>(".row-activate")!;
+    const activator = live.querySelector<HTMLAnchorElement>("a.row-activate")!;
     activator.focus();
     await userEvent.keyboard("{Shift>}{Tab}{/Shift}{Tab}");
     expect(table(el).shadowRoot.activeElement).toBe(activator);
@@ -1397,7 +1416,7 @@ it.each([
       expect(search).not.toBeNull();
       expect(search!.getAttribute("aria-label")).toBe(label);
       const names = () =>
-        [...list.shadowRoot.querySelectorAll('tbody [data-test^="open-menu-"]')].map((row) =>
+        [...list.shadowRoot.querySelectorAll('tbody [part="name"]')].map((row) =>
           row.textContent!.trim(),
         );
       await userEvent.fill(search!, "lunch");
@@ -1539,7 +1558,7 @@ describe("the menus list's Status column and its changes link", () => {
   }
 
   function link(el: MenusScreen, id: string): HTMLAnchorElement | null {
-    return row(el, id).querySelector<HTMLAnchorElement>("a");
+    return row(el, id).querySelector<HTMLAnchorElement>('a[part="changes-link"]');
   }
 
   function mark(el: MenusScreen, id: string): HTMLElement | null {
@@ -1944,7 +1963,8 @@ describe("the menus list's Status column and its changes link", () => {
       await table(el).updateComplete;
       for (const id of ["menu-lunch", "menu-dinner", "menu-brunch"]) {
         expect(statusOf(el, id), id).toBe("Could not be checked");
-        expect(row(el, id).querySelector("a"), id).toBeNull();
+        expect(link(el, id), id).toBeNull();
+        expect(clashLink(el, id), id).toBeNull();
       }
       q<HTMLElement>(el, '[data-test="statuses-retry"]')!.click();
       await vi.waitFor(() => expect(q(el, '[data-test="statuses-error"]')).toBeNull());
@@ -2027,7 +2047,7 @@ describe("the menus list's Status column and its changes link", () => {
         const cells = [...row(el, id).querySelectorAll("td")];
         expect(cells).toHaveLength(3);
         for (const cell of cells) expect(getComputedStyle(cell).verticalAlign).toBe("top");
-        const name = firstLine(row(el, id).querySelector('[part="name-text"]')!);
+        const name = firstLine(row(el, id).querySelector('[part="name"]')!);
         const status = firstLine(table(el).shadowRoot.querySelector(`[data-test="status-${id}"]`)!);
         expect(Math.abs(status.bottom - name.bottom), "state against name").toBeLessThanOrEqual(2);
         const menu = row(el, id)
@@ -2056,31 +2076,29 @@ describe("the menus list's Status column and its changes link", () => {
         // The Name heading also carries its sort arrow.
         expect(text(table(el).shadowRoot.querySelector("thead th"))).toMatch(/^Name\b/);
         for (const id of ["menu-lunch", "menu-dinner", "menu-brunch"]) {
-          const button = row(el, id).querySelector<HTMLElement>('[part~="name"]')!;
-          const name = firstLine(row(el, id).querySelector('[part="name-text"]')!);
+          const item = row(el, id);
+          const activator = item.querySelector<HTMLAnchorElement>("a.row-activate")!;
+          const name = firstLine(item.querySelector('[part="name"]')!);
           expect(Math.abs(name.left - heading.left), id).toBeLessThanOrEqual(1);
           expect(
-            button.getBoundingClientRect().height,
+            activator.getBoundingClientRect().height,
             `${id}'s tap height`,
           ).toBeGreaterThanOrEqual(44);
           const edge = table(el).shadowRoot.querySelector(".scroll")!.getBoundingClientRect().left;
-          expect(
-            button.getBoundingClientRect().left,
-            `${id}'s button box inside the table`,
-          ).toBeGreaterThanOrEqual(edge + 1);
-          const inner = button.shadowRoot!.querySelector("button")!;
           await userEvent.keyboard("{Shift}");
-          inner.focus();
-          expect(inner.matches(":focus-visible"), `${id} focused as from the keyboard`).toBe(true);
-          const ring = getComputedStyle(inner);
+          activator.focus();
+          expect(activator.matches(":focus-visible"), `${id} focused as from the keyboard`).toBe(
+            true,
+          );
+          const ring = getComputedStyle(activator);
           expect(ring.outlineStyle).not.toBe("none");
           expect(
-            inner.getBoundingClientRect().left -
+            activator.getBoundingClientRect().left -
               parseFloat(ring.outlineOffset) -
               parseFloat(ring.outlineWidth),
             `${id}'s focus ring inside the table`,
           ).toBeGreaterThanOrEqual(edge + 1);
-          inner.blur();
+          activator.blur();
           if (width === 390) {
             const state = firstLine(
               table(el).shadowRoot.querySelector(`[data-test="status-${id}"]`)!,
@@ -2311,19 +2329,19 @@ describe("the menus list's Status column and its changes link", () => {
     },
   );
 
-  it("keeps the focus on a row's open button when the list narrows to the phone layout", async () => {
+  it("keeps the focus on a row's link when the list narrows to the phone layout", async () => {
     await at([700, 900], "en-GB", async () => {
       const opens = opened();
       const el = await listed(mixed());
       await threeColumns(el);
-      const before = row(el, "menu-lunch").querySelector<HTMLButtonElement>(".row-activate")!;
+      const before = row(el, "menu-lunch").querySelector<HTMLAnchorElement>("a.row-activate")!;
       expect(before.getAttribute("aria-label")).toContain("Lunch Menu");
       expect(before.closest("td")).toBe(row(el, "menu-lunch").querySelectorAll("td")[0]);
       before.focus();
       await page.viewport(390, 844);
       await vi.waitFor(() => expect(heads(el)).not.toContain(t("menus.status")));
       await table(el).updateComplete;
-      const after = row(el, "menu-lunch").querySelector<HTMLButtonElement>(".row-activate")!;
+      const after = row(el, "menu-lunch").querySelector<HTMLAnchorElement>("a.row-activate")!;
       expect(after.closest("td")).toBe(row(el, "menu-lunch").querySelectorAll("td")[0]);
       expect(table(el).shadowRoot.activeElement).toBe(after);
       await userEvent.keyboard("{Enter}");
@@ -2339,7 +2357,7 @@ describe("the menus list's Status column and its changes link", () => {
       const el = await listed(mixed());
       await vi.waitFor(() => expect(heads(el)).not.toContain(t("menus.status")));
       const cell = row(el, "menu-lunch").querySelector<HTMLElement>("td[data-pinned]")!;
-      const activator = row(el, "menu-lunch").querySelector<HTMLButtonElement>(".row-activate")!;
+      const activator = row(el, "menu-lunch").querySelector<HTMLAnchorElement>("a.row-activate")!;
       expect(activator.getAttribute("aria-label")).toContain("Lunch Menu");
       const box = cell.getBoundingClientRect();
       const menu = cell
@@ -2349,10 +2367,9 @@ describe("the menus list's Status column and its changes link", () => {
       // Below the row menu's button, in the cell's bottom padding.
       const position = { x: box.width / 2, y: box.height - 3 };
       expect(box.y + position.y).toBeGreaterThan(menu.bottom + 4);
-      // The pinned cell lies over the row's button and opens the row from its own blank space.
-      expect(table(el).shadowRoot.elementFromPoint(box.x + position.x, box.y + position.y)).toBe(
-        cell,
-      );
+      const hit = table(el).shadowRoot.elementFromPoint(box.x + position.x, box.y + position.y);
+      expect(hit?.closest("td")).toBe(cell);
+      expect(hit?.getAttribute("href")).toBe(activator.getAttribute("href"));
       await userEvent.click(cell, { position });
       const structure = "/menus/menu/menu-lunch/view/structure";
       await vi.waitFor(() => expect(location.pathname).toBe(structure));
@@ -7465,7 +7482,7 @@ describe("publishing", () => {
     const client = api({ liveData: live });
     const el = await mount(client);
     await vi.waitFor(() => expect(client.getMenuStatuses).toHaveBeenCalledTimes(1));
-    await inTable(el, "open-menu-lunch");
+    await openMenuRow(el, "menu-lunch");
     await vi.waitFor(() =>
       expect(text(q(el, '[data-test="menu-status"]'))).toBe(`Live: version 2 · 1 hour ago`),
     );
@@ -9165,7 +9182,7 @@ describe("review fix: menu details opening", () => {
       client.getMenuStructure.mockReturnValueOnce(pending.promise);
       const el = await mount(client);
       await rename(el, "menu-lunch");
-      await inTable(el, "open-menu-dinner");
+      await openMenuRow(el, "menu-dinner");
       if (outcome === "answer") pending.resolve(details("lunch", "Lunch Menu"));
       else pending.reject({ code: "server.internal" });
       await new Promise((resolve) => setTimeout(resolve));
@@ -10376,7 +10393,7 @@ it.each(
         for (const row of root.querySelectorAll("tbody tr")) {
           const pinned = row.querySelector('td[data-pinned="end"]')!.getBoundingClientRect().left;
           for (const content of row.querySelectorAll(
-            '[part~="name-text"], [part~="status"], [part~="time"]',
+            '[part~="name"], [part~="status"], [part~="time"]',
           )) {
             const range = document.createRange();
             range.selectNodeContents(content);

@@ -1235,3 +1235,99 @@ test("widths a filter holds are let go and redrawn when the table's own width ch
   el.style.width = "1000px";
   await vi.waitFor(() => expect(headerWidths(el)).toEqual(headerWidths(natural)));
 });
+
+test("opens a flat row through its named link and keeps a button for a row without an address", async () => {
+  const open = vi.fn();
+  const el = await table({
+    rowClick: open,
+    rowClickLabel: (row) => `Open ${row.name}`,
+    rowHref: (row: Row) => (row.id === "food" ? "/items/food" : null),
+  });
+  const root = el.shadowRoot!;
+  const link = page.getByRole("link", { name: "Open Food" });
+  await expect.element(link).toHaveAttribute("href", "/items/food");
+  const anchor = link.element() as HTMLAnchorElement;
+  expect(anchor.draggable).toBe(true);
+  await userEvent.click(link);
+  expect(open.mock.calls).toEqual([[rows[0], anchor]]);
+  expect(root.activeElement).toBe(anchor);
+  await userEvent.keyboard("{Enter}");
+  expect(open.mock.calls).toEqual([
+    [rows[0], anchor],
+    [rows[0], anchor],
+  ]);
+  await expect.element(page.getByRole("button", { name: "Open Drinks" })).toBeVisible();
+});
+
+test("a pinned cell keeps its own controls and offers its row's link in the visible blank space", async () => {
+  const open = vi.fn();
+  const action = vi.fn();
+  const el = await table({
+    rowClick: open,
+    rowHref: (row: Row) => `/items/${row.id}`,
+    rowClickLabel: (row) => `Open ${row.name}`,
+    columns: [
+      {
+        ...nameColumn,
+        cell: (row) => html`<span style="display:inline-block;width:185px">${row.name}</span>`,
+      },
+      {
+        key: "other",
+        label: "Other",
+        cell: () =>
+          html`<a href="/another-item" style="display:inline-block;width:250px">Other item</a>`,
+      },
+      {
+        key: "actions",
+        label: "Actions",
+        pinned: "end",
+        cell: () => html`<button @click=${action}>Act</button>`,
+      },
+    ],
+  });
+  el.style.width = "240px";
+  const root = el.shadowRoot!;
+  const row = root.querySelector('tr[data-row-key="food"]')!;
+  const primary = page.getByRole("link", { name: "Open Food" }).element();
+  const cell = row.querySelector('td[data-pinned="end"]')!;
+  const button = cell.querySelector("button")!;
+  root.querySelector(".scroll")!.scrollLeft = 80;
+  const { left, top } = box(cell);
+  const other = box(row.querySelector("a[href='/another-item']")!);
+  const x = left + 3;
+  const y = other.top + other.height / 2;
+  const position = { x: x - left, y: y - top };
+  expect(x).toBeGreaterThan(other.left);
+  expect(x).toBeLessThan(other.right);
+  const hit = root.elementFromPoint(x, y);
+  expect(hit).toBeInstanceOf(HTMLAnchorElement);
+  expect(hit).not.toBe(primary);
+  expect(hit?.getAttribute("href")).toBe("/items/food");
+  expect(hit?.getAttribute("tabindex")).toBe("-1");
+  expect(hit?.getAttribute("aria-hidden")).toBe("true");
+  await userEvent.click(button);
+  expect(action).toHaveBeenCalledOnce();
+  expect(open).not.toHaveBeenCalled();
+  el.addEventListener("auxclick", (event) => event.preventDefault(), { once: true });
+  await userEvent.click(cell, { position, button: "middle", force: true });
+  expect(root.activeElement).not.toBe(hit);
+  expect(open).not.toHaveBeenCalled();
+  await userEvent.click(cell, { position, force: true });
+  expect(open.mock.calls).toEqual([[rows[0], primary]]);
+  expect(root.activeElement).toBe(primary);
+});
+
+test("opens a linked row when the pointer moves slightly during a click", async () => {
+  const open = vi.fn();
+  const el = await table({
+    rowClick: open,
+    rowLinkDraggable: false,
+    rowHref: (row: Row) => `/items/${row.id}`,
+  });
+  const anchor = el.shadowRoot!.querySelector('tr[data-row-key="food"] a.row-activate')!;
+  await userEvent.dragAndDrop(anchor, anchor, {
+    sourcePosition: { x: 8, y: 12 },
+    targetPosition: { x: 20, y: 12 },
+  });
+  expect(open.mock.calls).toEqual([[rows[0], anchor]]);
+});

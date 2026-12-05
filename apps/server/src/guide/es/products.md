@@ -369,6 +369,10 @@ alérgenos y la aptitud dietética de los productos los gestionas en **Productos
 
 ## Pon un producto nuevo en tus cartas {#menus}
 
+Selecciona una fila de **Cartas** o **Menús** para abrir su editor. Para mantener tu sitio, pulsa
+Ctrl (Cmd en Mac) y haz clic en la fila. También puedes hacer clic con el botón derecho para
+abrir el editor en otra pestaña o copiar su dirección desde el menú del navegador.
+
 Para eliminar una carta o un menú definitivamente, búscalo en **Cartas** o **Menús**. Elige
 **Eliminar…** en el menú de su fila, revisa cuántos productos contiene y elige las sustituciones
 que te pida la ventana. En **Qué cambia**, revisa qué cartas dejarán de incluirlo la próxima

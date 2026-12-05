@@ -17,7 +17,7 @@ import { repeat } from "lit/directives/repeat.js";
 import { baseStyles, visuallyHiddenStyles } from "../base-styles.js";
 import { iconButtonStyles, trackIconTooltip } from "../icon-button.js";
 import { holdPageCursor, offsetY, releasePageCursor, scrollAncestors } from "../reorder-table.js";
-import { rowActivateButtonStyles } from "../row-activate.js";
+import { pinnedRowLink, rowActivate, rowActivateButtonStyles } from "../row-activate.js";
 import { createDragCopy, dragCopyStyles, dragGapStyles, placeDragCopy } from "./wt-drag-copy.js";
 import { registerIcons } from "./wt-icon.js";
 import "./wt-combobox.js";
@@ -826,6 +826,10 @@ export class WtDataTable<Row = unknown> extends LitElement {
    * second argument is the row's activator, whether the activator or a pinned cell's empty space
    * was clicked, for a dialog the call opens to return focus to. */
   @property({ attribute: false }) rowClick?: (row: Row, opener: HTMLElement) => void;
+  /** The address of a clickable flat row. A null address keeps its button. */
+  @property({ attribute: false }) rowHref?: (row: Row) => string | null;
+  /** Set false when a flat row link needs to suppress native mouse dragging. */
+  @property({ attribute: false }) rowLinkDraggable?: boolean;
   @property({ attribute: false }) rowClickLabel: (row: Row) => string = () => "Open row";
   /** What a row's activator does: "click" calls `rowClick`, "none" draws no activator and leaves the
    * row to its own controls, and "toggle" opens and closes a tree row that can collapse and acts as
@@ -3261,6 +3265,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
                 const key = rowKeys[index]!;
                 const clicks =
                   this.rowClick !== undefined && (this.rowActivation?.(row) ?? "click") === "click";
+                const href = clicks ? this.rowHref?.(row) : null;
                 const cellParts = this.rowCellParts?.(row);
                 return html`
                   <tr data-row-key=${key} class=${classMap({ clickable: clicks })}>
@@ -3272,16 +3277,29 @@ export class WtDataTable<Row = unknown> extends LitElement {
                         html`
                           ${
                             ci === activatorColumn && clicks
-                              ? html`<button
-                                  class="row-activate"
-                                  aria-label=${this.rowClickLabel(row)}
-                                  @click=${(event: Event) =>
-                                    this.rowClick!(row, event.currentTarget as HTMLElement)}
-                                ></button>`
-                              : nothing
+                              ? href == null
+                                ? html`<button
+                                    class="row-activate"
+                                    aria-label=${this.rowClickLabel(row)}
+                                    @click=${(event: Event) =>
+                                      this.rowClick!(row, event.currentTarget as HTMLElement)}
+                                  ></button>`
+                                : rowActivate({
+                                    href,
+                                    draggable: this.rowLinkDraggable,
+                                    label: this.rowClickLabel(row),
+                                    onClick: (opener) => this.rowClick!(row, opener),
+                                  })
+                              : href != null && column.pinned && column.activatesRow !== false
+                                ? pinnedRowLink(href, (event) => {
+                                    const opener = rowOpener(event);
+                                    opener.focus({ preventScroll: true });
+                                    this.rowClick!(row, opener);
+                                  })
+                                : nothing
                           }${column.cell(row, { ancestorOnly: false })}
                         `,
-                        column.pinned && column.activatesRow !== false && clicks
+                        column.pinned && column.activatesRow !== false && clicks && href == null
                           ? (event: Event) => this.#openFromPinnedCell(event, row)
                           : undefined,
                       ),

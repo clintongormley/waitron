@@ -505,6 +505,7 @@ export class MenusScreen extends LitElement {
 
   @state() private loading = true;
   @state() private loadError = false;
+  @state() private unavailableMenu = false;
 
   /** The menu being edited; null on the list. */
   @state() private menuId: string | null = null;
@@ -1238,6 +1239,7 @@ export class MenusScreen extends LitElement {
     this.#menuReadKey = "";
     this.#includedStatusesFor = null;
     this.menuId = menuId;
+    if (menuId !== null) this.unavailableMenu = false;
     this.#setClashAddress(false);
     this.status = null;
     this.statusError = false;
@@ -1282,6 +1284,7 @@ export class MenusScreen extends LitElement {
     const menu = this.#selectedMenu();
     if (!menu && !this.loading && !this.loadError) {
       this.#select(null);
+      this.unavailableMenu = true;
       this.#url.write({ menu: null, view: null, section: null, "price-filter": null }, true);
       return;
     }
@@ -1878,15 +1881,7 @@ export class MenusScreen extends LitElement {
    * does with its prices (docs/developers/design-system.md). */
   #buildColumns(layout: ListLayout, withUsage = false): DataTableColumn<MenuRow>[] {
     const narrow = layout === "narrow";
-    const name = (menu: MenuRow) =>
-      html`<wt-button
-        variant="ghost"
-        part="name"
-        align="start"
-        data-test=${`open-${menu.id}`}
-        @click=${() => this.#open(menu.id)}
-        ><span part="name-text">${menu.name}</span></wt-button
-      >`;
+    const name = (menu: MenuRow) => html`<span part="name">${menu.name}</span>`;
     return [
       {
         key: "name",
@@ -2078,6 +2073,7 @@ export class MenusScreen extends LitElement {
       slot=${ifDefined(slot)}
       variant="primary"
       @click=${(event: Event) => {
+        this.unavailableMenu = false;
         this.#addOpener = event.currentTarget as HTMLElement;
         void this.#openMenuForm(null);
       }}
@@ -2121,6 +2117,7 @@ export class MenusScreen extends LitElement {
         ${loaded && (this.#rows.length || this.statusFilter !== "all") ? this.#renderAddMenu() : nothing}
       </div>
       ${this.#renderLoadState()} ${this.#renderMemberError()}
+      ${this.unavailableMenu ? html`<p class="error" role="alert">${t("menus.unavailable")}</p>` : nothing}
       ${loaded && this.statusesError ? this.#renderStatusesError() : nothing}
       ${
         loaded
@@ -2153,6 +2150,8 @@ export class MenusScreen extends LitElement {
                   () => this.#listColumns(),
                 )}
                 .rowKey=${(menu: MenuRow) => menu.id}
+                .rowHref=${(menu: MenuRow) => tabAddress(menu.id, "structure")}
+                .rowLinkDraggable=${false}
                 .rowClick=${(menu: MenuRow) => this.#open(menu.id)}
                 .rowClickLabel=${(menu: MenuRow) => `${t("menus.open")}: ${menu.name}`}
                 .emptyMessage=${emptyMessage}

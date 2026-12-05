@@ -1,6 +1,6 @@
 import { DEFAULT_CUSTOMER_MENU_PRINT } from "@waitron/shared";
 import { afterEach, expect, it, onTestFinished } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import type { DashboardApi, DashboardMenuSummary } from "../api/client.js";
 import { useLocale } from "../testing/locale-setup.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
@@ -59,7 +59,10 @@ it.each([
   expect(getComputedStyle(unused.element()).color).toBe(getComputedStyle(token).color);
   token.remove();
   await expectNoA11yViolations(host);
-  await page.getByRole("button", { name: "Daily menu", exact: true }).click();
+  (
+    table.getByRole("link", { name: "Open: Daily menu", exact: true }).element() as HTMLElement
+  ).focus();
+  await userEvent.keyboard("{Enter}");
   await page.getByRole("tab", { name: "Customer menu" }).click();
   await expect.element(page.getByText("No published menu sells this set menu.")).toBeVisible();
   await expectNoA11yViolations(host);

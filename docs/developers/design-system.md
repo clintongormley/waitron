@@ -2215,8 +2215,12 @@ a click anywhere on it, reversing A813, commit `4be612b238`). The guard
 table with an Edit item opens on a row click. Clicking blank space in such a column does not open
 the row; its controls keep their own actions. This also applies to pinned columns. Both tree and flat tables draw the activator in the first shown
 column that allows row activation, and pass it to `rowClick` as its second argument, the opener. Without `activatesRow: false`, a control in a clickable row's cell — any of those `rowActivateButtonStyles` lists in `packages/ui/src/row-activate.ts`, the list the plain tables below share — still sits above the row's activator, so
-a click on it reaches that control and not the row: the Menus list's name button opens its menu once,
-by its own click (the "opens its menu once" cases in `apps/dashboard/src/screens/menus-screen.test.ts`).
+a click on it reaches that control. A flat table can give each row a `rowHref`. An address makes the
+activator one named link. Enter and a plain click call `rowClick` with that link as the opener. The
+browser handles modified clicks, middle-click and the link menu. Blank space in a pinned cell uses
+the same address and gives focus to the named link on a plain click. A row without an address keeps
+its button. Menus and Set menus use the editor address and show their names as text. Both turn
+off native link dragging with `rowLinkDraggable` so a slight pointer movement still opens the row.
 
 The product editor's **Extras and options** table and its variant table are plain tables, not
 `wt-data-table`s, and their rows open too, through the shared row button below: a click on an
@@ -2230,7 +2234,8 @@ menu's Edit. Both sit in the editor's dialog, whose panel is the raised surface,
 Every plain table whose rows open something uses `rowActivate` and `rowActivateStyles`
 (`packages/ui/src/row-activate.ts`), the shared form of that button. Put `rowActivate({ label,
 onClick })` in any cell of the row: it draws a transparent button over the whole row, named by
-`label`, and `onClick` receives that button as the opener to give focus back to. The controls
+`label`, and `onClick` receives the opener to give focus back to. Pass `href` for a named link and
+the same plain-click handler. The controls
 `rowActivateButtonStyles` lists, among them buttons, links, fields, switches and drag handles,
 sit above it and keep their own action. A cell layered above the button, such
 as a sticky actions cell with its own background, takes `@click=${clickRowFromCell}`, so a click
@@ -2366,8 +2371,8 @@ its line from its first item, so that item must carry text, or the row uses `ali
 A picture beside the text goes inline with `vertical-align: middle`.
 
 A table given `topAligned` (the `top-aligned` attribute) starts every body cell's content at the
-cell's top instead, the pinned cell included; its headings keep the baseline. Only the Menus list
-sets it (W87, owner, 2026-10-04). There the name button and the row menu are a `--wt-tap-min` tall
+cell's top instead, the pinned cell included; its headings keep the baseline. Menus and Set menus
+set it. In Menus the name and the row menu are a `--wt-tap-min` tall
 with their text centred, so the state's first line is pushed down by half of `--wt-tap-min` less one
 line: on a list wider than a phone the name, the state and the row menu start on one line, whatever
 lines follow the state's first. Guards: the `topAligned` case in
@@ -2451,7 +2456,7 @@ probe element:
   button when the period columns are unavailable.
 - At `30rem` or less, the state, its time and the links stack under the name, as the variants
   table's prices do (above). A click on the Name cell's blank space beside the links opens the
-  menu, as the name's button, the row menu's Open and the Actions cell's blank space do.
+  menu, as a click on the name, the row menu's Open and the Actions cell's blank space do.
 
 **Set menus** has its own sidebar entry, search and remembered table choices. Above `30rem`,
 the table shows Name, Price, Offered on and Actions, with numeric price sorting. At `30rem`

@@ -1,17 +1,27 @@
 import { css, html, nothing, type TemplateResult } from "lit";
+import { leftToBrowser } from "./app-links.js";
 
 export interface RowActivateOptions {
-  /** The button's accessible name: the action and the row it opens, e.g. "Edit: Starters". */
+  /** The activator's accessible name: the action and the row it opens, e.g. "Edit: Starters". */
   label: string;
   /** Receives the row's button, the element to give focus back to when what it opened closes. */
   onClick: (opener: HTMLButtonElement) => void;
+  href?: undefined;
   disabled?: boolean;
   /** Its `data-test` value. */
   test?: string;
 }
 
+interface RowLinkOptions {
+  label: string;
+  href: string;
+  draggable?: boolean;
+  onClick: (opener: HTMLElement) => void;
+  test?: string;
+}
+
 /**
- * The row's button and the controls lifted above it, shared by `wt-data-table` and
+ * The row's activator and the controls lifted above it, shared by `wt-data-table` and
  * `rowActivateStyles`. The button covers its row, or only a positioned cell it sits in, so a click
  * on blank space opens the row; the controls listed here sit above it and keep their own click.
  */
@@ -20,7 +30,8 @@ export const rowActivateButtonStyles = css`
     position: relative;
   }
 
-  .row-activate {
+  .row-activate,
+  .pinned-row-link {
     position: absolute;
     inset: 0;
     width: 100%;
@@ -42,6 +53,11 @@ export const rowActivateButtonStyles = css`
     outline-offset: var(--wt-focus-offset);
   }
 
+  /* The link reaches the row edge, where the scrolling table can clip an outer outline. */
+  a.row-activate:focus-visible {
+    outline-offset: calc(-1 * var(--wt-focus-offset));
+  }
+
   tr:has(> :is(td, th) > .row-activate)
     > :is(td, th)
     :is(
@@ -58,7 +74,7 @@ export const rowActivateButtonStyles = css`
       wt-combobox,
       wt-input,
       .handle
-    ):not(.row-activate) {
+    ):not(.row-activate, .pinned-row-link) {
     position: relative;
     z-index: 1;
   }
@@ -79,23 +95,52 @@ export const rowActivateStyles = css`
   }
 `;
 
-export function rowActivate({
-  label,
-  onClick,
-  disabled = false,
-  test,
-}: RowActivateOptions): TemplateResult {
+function followRowLink(event: MouseEvent, open: () => void): void {
+  if (leftToBrowser(event)) return;
+  event.preventDefault();
+  event.stopPropagation();
+  open();
+}
+
+export function rowActivate(options: RowActivateOptions | RowLinkOptions): TemplateResult {
+  const { label, test } = options;
+  if (options.href !== undefined) {
+    return html`<a
+      class="row-activate"
+      aria-label=${label}
+      data-test=${test ?? nothing}
+      href=${options.href}
+      draggable=${options.draggable ?? nothing}
+      data-own-click
+      @click=${(event: MouseEvent) =>
+        followRowLink(event, () => options.onClick(event.currentTarget as HTMLElement))}
+    ></a>`;
+  }
   return html`<button
     type="button"
     class="row-activate"
     aria-label=${label}
     data-test=${test ?? nothing}
-    .disabled=${disabled}
+    .disabled=${options.disabled ?? false}
     @click=${(event: Event) => {
       event.stopPropagation();
-      onClick(event.currentTarget as HTMLButtonElement);
+      options.onClick(event.currentTarget as HTMLButtonElement);
     }}
   ></button>`;
+}
+
+/** A sticky cell covers the row's link and any controls scrolled under it. A pointer can use the
+ * same address there while focus stays with the row's named link. */
+export function pinnedRowLink(href: string, open: (event: MouseEvent) => void): TemplateResult {
+  return html`<a
+    class="pinned-row-link"
+    href=${href}
+    tabindex="-1"
+    aria-hidden="true"
+    data-own-click
+    @mousedown=${(event: MouseEvent) => event.preventDefault()}
+    @click=${(event: MouseEvent) => followRowLink(event, () => open(event))}
+  ></a>`;
 }
 
 /**
