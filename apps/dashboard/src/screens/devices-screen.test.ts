@@ -1415,6 +1415,28 @@ describe("the Edit dialog", () => {
     },
   );
 
+  it("opens the displayed device when its address is still waiting for a failed read", async () => {
+    history.replaceState(null, "", "/devices/device/t1");
+    const api = editApi({
+      listPrinters: vi
+        .fn()
+        .mockRejectedValue(Object.assign(new Error(), { code: "connection.failed" })),
+    });
+    const { el } = await mountWidget<DevicesScreen>("dashboard-devices-screen", { api });
+    await expect.poll(() => q(el, "[data-test=page-error]")?.textContent).toBeTruthy();
+    expect(q(el, "[data-test=edit-device-modal]")).toBeNull();
+    const row = devicesTable(el).shadowRoot!.querySelector<HTMLElement>(
+      'tr[data-row-key="t1"] a.row-activate',
+    )!;
+    const push = vi.spyOn(history, "pushState");
+    row.focus();
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => field(el, "edit-name")?.value).toBe("Cash till 1");
+    expect(push).not.toHaveBeenCalled();
+    await clickAndAwaitClose(el, "edit-device-modal", "edit-cancel");
+    expect(location.pathname).toBe("/devices");
+  });
+
   it("closes a linked editor when the address returns to Devices", async () => {
     history.replaceState(null, "", "/devices/device/t1");
     const { el: host } = await mountWidget<DevicesLeaveHost>("devices-screen-leave-test-host", {
@@ -1434,7 +1456,7 @@ describe("the Edit dialog", () => {
     expect(q(el, "[data-test=edit-device-modal]")).toBeNull();
     await expect
       .poll(() => q(el, "[data-test=page-error]")?.textContent)
-      .toContain(codeMessage("device.not_found"));
+      .toContain("No se encontró ese dispositivo");
   });
 
   it("keeps a linked draft through live reads and clears its address when the device goes", async () => {
@@ -1981,8 +2003,8 @@ describe("the Edit dialog", () => {
   });
 
   it.each([
-    ["en", "That card reader no longer exists"],
-    ["es", "Ese lector de tarjetas ya no existe"],
+    ["en", "That card reader was not found"],
+    ["es", "No se encontró ese lector de tarjetas"],
   ] as const)(
     "a deleted reader picked from a stale list is refused in %s, then read again: no longer offered, the device on Use default",
     async (locale, sentence) => {

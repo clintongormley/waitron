@@ -42,7 +42,7 @@ const languages: Language[] = [
     ],
     paying: "Payment in progress on Handheld Ana, Bar till",
     payingUnnamed: "A payment is in progress",
-    unknownRefusal: "That card reader no longer exists: Handheld Ana",
+    unknownRefusal: "That card reader was not found: Handheld Ana",
     lines: [
       [item("provider_pairing", [sumup]), "Unpairs it from SumUp"],
       [
@@ -84,7 +84,7 @@ const languages: Language[] = [
     ],
     paying: "Cobro en curso en Handheld Ana, Bar till",
     payingUnnamed: "Hay un cobro en curso",
-    unknownRefusal: "Ese lector de tarjetas ya no existe: Handheld Ana",
+    unknownRefusal: "No se encontró ese lector de tarjetas: Handheld Ana",
     lines: [
       [item("provider_pairing", [sumup]), "Se desvincula de SumUp"],
       [

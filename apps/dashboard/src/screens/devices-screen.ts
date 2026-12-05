@@ -584,7 +584,8 @@ export class DevicesScreen extends LitElement {
   }
 
   async #editFromList(device: DeviceRow, opener?: HTMLElement): Promise<void> {
-    if (this.#url.read("dashboard") !== "devices") {
+    if (this.#url.read("dashboard") !== "devices" || this.#addressDevice === device.id) {
+      this.#linkedDevice = null;
       this.#openEdit(device, opener);
       return;
     }

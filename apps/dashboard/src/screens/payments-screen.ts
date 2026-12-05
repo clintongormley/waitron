@@ -430,7 +430,8 @@ export class PaymentsScreen extends LitElement {
 
   async #editFromList(reader: ReaderRow, opener?: HTMLElement): Promise<void> {
     if (this.busy) return;
-    if (this.#url.read("dashboard") !== "payments") {
+    if (this.#url.read("dashboard") !== "payments" || this.#addressReader === reader.id) {
+      this.#linkedReader = null;
       this.#openEditor(reader, "edit", opener);
       return;
     }

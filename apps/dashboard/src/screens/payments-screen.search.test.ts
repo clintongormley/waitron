@@ -112,7 +112,7 @@ it("linked reader follows history/remount and close/unknown cleanup", async () =
   );
   await expect.poll(() => location.pathname).toBe("/payments");
   expect(screen.shadowRoot!.querySelector("[data-test=reader-editor]")).toBeNull();
-  expect(screen.shadowRoot!.textContent).toContain(codeMessage("reader.not_found"));
+  expect(screen.shadowRoot!.textContent).toContain("That card reader was not found");
 });
 it("live reads retain the linked draft and disappearance clears its address", async () => {
   let rows = [reader];
