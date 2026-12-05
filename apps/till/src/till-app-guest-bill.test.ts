@@ -4,18 +4,32 @@ import { guestBillLabelsFor } from "@waitron/country-packs";
 import type { TillApi } from "./api/client.js";
 import {
   balanceOf,
+  billOf,
   closeBillPay,
+  deviceSheetOpen,
   dialog,
   emit,
   flush,
+  inDialog,
   openTable,
+  paymentOf,
   resetBillPayDrafts,
+  showBillFooter,
   stubApi,
   tableOrder,
   till,
 } from "../test/bill-pay-app.js";
+import { twoReaderEquipment } from "../test/pay-equipment-fixtures.js";
+import { deviceZonesFixture } from "../test/device-zones.js";
+import type { CapabilityFlag } from "./layout.js";
 import * as party from "../test/party-app-fixture.js";
-import { cleanupWidgets, mountWidget, pageAt, resetPage } from "./widgets/test-helpers.js";
+import {
+  cancelReason,
+  cleanupWidgets,
+  mountWidget,
+  pageAt,
+  resetPage,
+} from "./widgets/test-helpers.js";
 import { currentLocale, setLocale } from "./i18n/t.js";
 import type { TillApp } from "./till-app.js";
 import "./till-app.js";
@@ -194,5 +208,92 @@ describe("the guest's bill in the till", () => {
       .filter(([, fn]) => vi.mocked(fn as TillApi["pay"]).mock.calls.length > 0)
       .map(([name]) => name);
     expect(sent).toEqual([]);
+  });
+
+  it("on a phone with no ready reader, opens Pay's device sheet by itself after Skip", async () => {
+    const api = stubApi({
+      getTill: vi.fn().mockResolvedValue({
+        ...till,
+        tipsEnabled: true,
+        formFactor: "pos",
+        capabilities: ["print-receipt", "integrated-card-payment", "take-cash"] as CapabilityFlag[],
+        cardProvider: "sumup_cloud",
+        activeReaders: [{ id: "r2", name: "Lector 2", provider: "sumup_cloud" }],
+        defaultReaderId: "r2",
+      }),
+      getDeviceIdentity: vi
+        .fn()
+        .mockResolvedValue({ deviceId: "d1", name: "Móvil", formFactor: "pos" }),
+      getDeviceEquipment: vi.fn().mockResolvedValue(twoReaderEquipment(null)),
+      getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture(undefined, ["z1"], null)),
+    });
+    const { el } = await mountWidget<TillApp>("till-app", { api, smallScreen: true });
+    const order = await openTable(el);
+    await showBillFooter(order);
+    order.shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!.click();
+    await flush(el);
+    await vi.waitFor(() => expect(guestBill(el)).not.toBeNull());
+    await handBack(el, "skip");
+
+    await vi.waitFor(() => expect(quietPay(el)).not.toBeNull());
+    await expect.poll(() => deviceSheetOpen(el)).toBe(true);
+  });
+
+  it("stays on Pay when a refund leaves nothing received on a Pay that opened holding money", async () => {
+    const cashPaid = paymentOf();
+    const refund = {
+      id: "r-1",
+      paymentId: "pay-1",
+      submissionId: "rs-1",
+      appliedAmount: "50.00",
+      tipAmount: "0.00",
+      reason: "Charged twice",
+      state: "completed" as const,
+      createdAt: "2026-09-30T20:10:00.000Z",
+      completedAt: "2026-09-30T20:10:00.000Z",
+    };
+    const { el } = await mountApp({
+      getPartyBills: vi
+        .fn()
+        .mockResolvedValue([billOf({ outstanding: "70.00", hasPayments: true })]),
+      getBillBalance: vi
+        .fn()
+        .mockResolvedValue(
+          balanceOf({ received: "50.00", outstanding: "70.00", payments: [cashPaid] }),
+        ),
+      listAdjustmentReasons: vi
+        .fn()
+        .mockResolvedValue([
+          cancelReason,
+          { ...cancelReason, id: "Charged twice", name: "Charged twice" },
+        ]),
+      refundBillPayment: vi.fn().mockResolvedValue({
+        refund,
+        balance: balanceOf({ payments: [{ ...cashPaid, refunds: [refund] }] }),
+      }),
+    });
+    await openTable(el);
+    tableOrder(el).shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!.click();
+    await flush(el);
+    await vi.waitFor(() => expect(inDialog(el, '[data-payment-refund="pay-1"]')).not.toBeNull());
+    expect(guestBill(el)).toBeNull();
+    inDialog(el, '[data-payment-refund="pay-1"]')!.click();
+    await flush(el);
+    const refunding = el.shadowRoot!.querySelector("till-bill-refund-dialog")!;
+    const combo = refunding.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
+      'wt-combobox[name="reason"]',
+    )!;
+    await expect
+      .poll(() => combo.options.find((option) => option.label === "Charged twice"))
+      .toBeDefined();
+    emit(combo, "wt-change", {
+      value: combo.options.find((option) => option.label === "Charged twice")!.value,
+    });
+    await flush(el);
+    refunding.shadowRoot!.querySelector<HTMLElement>("[data-refund-continue]")!.click();
+    await flush(el);
+
+    await vi.waitFor(() => expect(inDialog(el, "[data-pay-refunded]")).not.toBeNull());
+    expect(guestBill(el)).toBeNull();
   });
 });

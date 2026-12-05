@@ -42,6 +42,23 @@ export function showsGuestBill(
   return bill !== undefined && !bill.hasPayments && above(bill.total);
 }
 
+/** The guest's bill is only ever Pay's first view: once the open Pay shows anything else, with the
+ * bill's money known, it is marked handed back so the guest's bill never covers it again. */
+export function pastGuestBill(
+  open: BillPaying,
+  tipsEnabled: boolean,
+  partyBills: readonly PartyBill[],
+): BillPaying {
+  if (open.guestHandedBack === true) return open;
+  const bill =
+    open.surface === "table"
+      ? partyBills.find((row) => row.workingOrderId === open.billId)
+      : undefined;
+  if ((open.balance === null && bill === undefined) || showsGuestBill(open, tipsEnabled, bill))
+    return open;
+  return { ...open, guestHandedBack: true };
+}
+
 export interface GuestBillDiscount {
   id: string;
   adjustment: WordedAdjustment;

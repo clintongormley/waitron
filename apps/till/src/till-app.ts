@@ -413,7 +413,7 @@ import {
   type TablePayQuote,
   type TablePayQuoteRequest,
 } from "./state/table-pay-quote.js";
-import { guestBillOf } from "./state/guest-bill.js";
+import { guestBillOf, pastGuestBill } from "./state/guest-bill.js";
 import { requestBillReaderStop, type BillReaderStop } from "./state/bill-reader-stop.js";
 import {
   billAfterItems,
@@ -3221,6 +3221,8 @@ export class TillApp extends LitElement {
       !this.#unsentOnScreen(paying.billId)
     )
       this.billPaying = { ...paying, refusal: null };
+    if (this.billPaying !== null)
+      this.billPaying = pastGuestBill(this.billPaying, this.tipsEnabled, this.partyBills);
     // A sheet shows only the notices of taps made while it is open, and the toast does not repeat
     // them once it closes.
     const sheetOpen = this.#paySheetOpen();

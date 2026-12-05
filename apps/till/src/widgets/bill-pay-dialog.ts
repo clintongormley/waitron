@@ -601,7 +601,9 @@ export class TillBillPayDialog extends LitElement {
     if (changed.has("balance") && shareGivenBack(this.balance, this.#run)) this.#shareLost();
     if (changed.has("balance") && !this.#owing()) this.nextOffered = false;
     const wanted = this.#rowWantsOpen();
-    if (wanted && !this.#rowWanted) this.openEquipmentRow();
+    // The sheet asked for under the guest's bill was not drawn: it opens as Pay shows.
+    const guestLeft = changed.get("guestBill") != null && this.guestBill === null;
+    if ((wanted && !this.#rowWanted) || (guestLeft && this.rowOpen)) this.openEquipmentRow();
     this.#rowWanted = wanted;
     if (changed.has("busy") && !this.busy) [this.#sent, this.#cashPressed] = [null, false];
     if (changed.has("readerPaymentInFlight") && this.readerPaymentInFlight && this.#sent !== null)

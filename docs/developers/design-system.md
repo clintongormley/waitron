@@ -8687,7 +8687,9 @@ your bill" (also the dialog's accessible name), the table with the date and time
 its customer-facing name, the discounts placed as the receipt places them, and the total, with one
 filled foot button. The guest's language pick changes only this screen. A screen about money
 already moving, Paid or a card being taken, is drawn instead. Skip or the foot button goes on to
-Pay, which does not show the guest's bill again while it stays open.
+Pay. The guest's bill is only Pay's first view: once Pay has shown anything else, it does not come
+back while that Pay stays open (`pastGuestBill`), and a phone's device sheet that wanted to open by
+itself opens when Pay shows.
 
 Table bills open a full-screen Pay panel from the foot. To pay leads with the amount, with the bill
 and tip shown separately. Whole bill starts selected. Split equally, Items and An amount are

@@ -7948,6 +7948,10 @@ describe("till-app: a phone's first payment picks up the one free reader (defaul
       inOrder(order, "[data-pay-sheet]")!.click();
       await vi.advanceTimersByTimeAsync(0);
       await el.updateComplete;
+      await skipGuestBill(el, async (app) => {
+        await vi.advanceTimersByTimeAsync(0);
+        await app.updateComplete;
+      });
       await sheet(el)!.updateComplete;
       expect(getDeviceEquipment).toHaveBeenCalledTimes(2);
       expect(expanded(el)).toBe("false");
