@@ -218,7 +218,7 @@ bill, then **Make it a full invoice**. The bill is then paid as usual.
 Saved a full invoice by mistake? Open **Full invoice** again and choose **Receipt
 instead**, or choose **Receipt instead** under the customer's name on **Pay**. Once the bill is printed, it stays a full invoice
 unless it is reopened with **Reopen bill**; a bill holding a payment stays one too, though a part
-payment that got its own receipt does not count.
+payment that got its own receipt or invoice does not count.
 
 Enter the customer's NIF, NIE or CIF in the first field and keep **Spanish tax ID**. For a passport
 or another accepted document, choose its **Identifier type** and **Issuing country**. Enter its number
@@ -407,8 +407,8 @@ the **Reason** from the list. A reason that needs a note, such as **Other**, ask
 and the note is recorded as the reason.
 
 While the bill has no invoice, or once its invoice has taken that payment off, **Refund** beside a
-payment that has a ticket of its own opens [Refund from a receipt](table-service.md#give-money-back)
-on that ticket instead.
+payment that has a receipt or invoice of its own opens [Refund from a receipt](table-service.md#give-money-back)
+on that receipt or invoice instead.
 
 Choose **Refund** with the amount shown. If you cannot approve refunds yourself, a supervisor or
 manager enters their PIN. For a cash refund, hand the money to the guest when the result tells you
@@ -417,8 +417,9 @@ to do so.
 If an open bill shows more money than it comes to, choose **Refund** with the extra amount on that
 bill. If several payments can be refunded, choose one in the bill's payments.
 
-If an edit would leave the bill below the total of payments with their own tickets, [refund the
-shortfall on those tickets](table-service.md#give-money-back) before trying the edit again.
+If an edit would leave the bill below the total of payments with their own receipts or invoices,
+[refund the shortfall on those documents](table-service.md#give-money-back) before trying the edit
+again.
 
 If the card provider cannot refund the payment yet, this attempt returned no money.
 You can close the window and start a new refund later.
@@ -908,8 +909,8 @@ everyone has finished.
 
 A bill still open when the business day ends gets its receipt then, without printing. Take its
 payment with **Pay**, or record an unpaid departure. A bill with dishes held or not yet sent stays
-open. A bill with a refund under way on a payment that has its own ticket stays open until that
-refund is finished or cancelled. A bill this box found open after an emergency switch or a restore
+open. A bill with a refund under way on a payment that has its own receipt or invoice stays
+open until that refund is finished or cancelled. A bill this box found open after an emergency switch or a restore
 stays open until you [answer **Has this table paid?**](table-service.md#copied-bill) for it.
 
 To find a bill issued when the business day ended, choose the day it opened in **Sales & takings**.
@@ -974,8 +975,8 @@ instead. If anything on the bill was served, the till lists those
 dishes instead: take payment, or use **Reopen bill** where it is offered.
 
 When a guest has already paid part of the bill with
-[a receipt of their own](table-service.md#pay-window), the bill lists the dishes, then that payment
-taken off by its ticket number, date and amount.
+[a receipt or invoice of their own](table-service.md#pay-window), the bill lists the dishes, then that payment
+taken off by its number, date and amount.
 
 Take payment with **Pay** as usual, in one go or in parts.
 
@@ -1378,12 +1379,14 @@ that amount. If the venue takes tips, **Keep €5.00 as tip** keeps it as a tip 
 If the bill comes to €0.00, choose **Close** after you see the refund confirmation. Back on the
 bill, choose **Cash** or **Card** and **Confirm payment** for €0.00 to close it.
 
-**A receipt of their own.** When a guest pays part of a bill that has no invoice yet and is set for
-a receipt, ask whether they want their own receipt for that amount. On the opening Pay screen,
+**A receipt of their own.** When a guest pays part of a bill that has no invoice yet, ask whether
+they want their own receipt for that amount. On the opening Pay screen,
 answer before choosing **Charge** or **Cash**. If the question appears on the confirmation,
-answer before taking payment. **Yes** prints a separate receipt for that payment.
-**No** lists it on the bill's final receipt.
-To see what took a part payment off, open the part payment's receipt in **Find a bill**.
+answer before taking payment. **Yes** prints a separate receipt for that payment. On a bill set
+for a full invoice, **Yes** gives them a full invoice for that amount to the bill's customer, sent
+the way the bill's invoice is set to go. **No** lists it on the bill's final receipt or invoice.
+To see what took a part payment off, open the part payment's receipt or invoice in **Find a
+bill**.
 
 **Cash and change.** Choose **Cash**, then tap what the guest handed over, **Exact** or a round
 amount, or type it on the keypad. Check **Change to give**, then press the button that says what

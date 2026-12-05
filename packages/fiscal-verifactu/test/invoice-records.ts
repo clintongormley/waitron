@@ -179,6 +179,21 @@ export function filedInvoiceOf(db: Database, saleId: string): FiledInvoiceRecord
   };
 }
 
+/** The customers named on sale `saleId`'s one record (`Destinatarios`). */
+export function filedRecipientsOf(db: Database, saleId: string): { name: string; taxId: string }[] {
+  const [row] = db.all<{ customers: string | null }>(
+    sql`select destinatarios as customers from verifactu_records where sale_id = ${saleId}`,
+  );
+  if (row?.customers == null) return [];
+  return (
+    JSON.parse(row.customers) as { IDDestinatario: { NombreRazon: string; NIF: string }[] }
+  ).IDDestinatario.map(({ NombreRazon, NIF, ...rest }) => ({
+    name: NombreRazon,
+    taxId: NIF,
+    ...rest,
+  }));
+}
+
 /** Whether the sale's one record sits on the chain `nodeId` holds open now. */
 export function onOpenChainOf(db: Database, saleId: string, nodeId: string): boolean {
   const rows = db.all<{ open: number }>(sql`

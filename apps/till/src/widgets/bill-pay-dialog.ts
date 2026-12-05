@@ -1,18 +1,16 @@
-import { billPayDialogStyles } from "./bill-pay-dialog-styles.js";
+import { billPayDialogStyleSheets } from "./bill-pay-dialog-styles.js";
 import {
   itemsField,
   itemsReceiptWarning,
-  itemsPayStyles,
   itemsContinue,
   itemsTitle,
   pickedDishCount,
   reconcileItemPicks,
   type PayLine,
 } from "./items-pay.js";
-import { dockedPayPanelStyles } from "../screens/table-action-panel-placement.js";
 import type { TablePayQuote, TablePayQuoteRequest } from "../state/table-pay-quote.js";
 import type { PaymentSlipAction } from "./pay-equipment.js";
-import { paidContribution, partPaidScreen, partPaidStyles } from "./part-paid.js";
+import { paidContribution, partPaidScreen } from "./part-paid.js";
 import {
   nextPaymentActions,
   paymentTaken,
@@ -21,19 +19,12 @@ import {
   type PayTaken,
   type RefundNotice,
 } from "./payment-taken.js";
-import {
-  outsideCardFields,
-  outsideCardValues,
-  outsideCardStyles,
-  outsideCardSummary,
-} from "./outside-card.js";
+import { outsideCardFields, outsideCardValues, outsideCardSummary } from "./outside-card.js";
 import type { OutsideCardDetails } from "../api/payments-api.js";
-import { choiceRowStyles } from "./choice-styles.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import { MediaQueryController } from "../state/media-query-controller.js";
 import {
   quietPay,
-  quietPayStyles,
   quietTenderActions,
   quietTipBreakdown,
   quietWays,
@@ -41,7 +32,7 @@ import {
 } from "./quiet-pay.js";
 import { payDeviceSheet, showPayDeviceSheet } from "./pay-device-sheet.js";
 import type { SheetInvoicePrinter } from "./device-sheet.js";
-import { helpAnchorStyles, helpBadge } from "./help-badge.js";
+import { helpBadge } from "./help-badge.js";
 import { recoveryLink } from "./recovery-refusal.js";
 import type { PayInvoice } from "./pay-invoice-line.js";
 import { renderPayInvoiceChoice } from "./pay-items-invoice-line.js";
@@ -49,7 +40,6 @@ import { LitElement, html, nothing, type PropertyValues, type TemplateResult } f
 import { customElement, property, state } from "lit/decorators.js";
 import { compareDecimal, decimal, equalShare, formatMoney, type Decimal } from "@waitron/shared";
 import {
-  baseStyles,
   FormFeedback,
   bottomMessage,
   submitOnEnter,
@@ -67,13 +57,11 @@ import { payScope } from "./bill-pay-scope.js";
 import {
   payEquipmentRow,
   payNotice,
-  payNoticeStyles,
   payScanView,
   readerButtonLabel,
   type SheetView,
 } from "./pay-equipment.js";
 import {
-  cardWaitingStyles,
   cardWaitingView,
   readerStopControl,
   readerStopPending,
@@ -98,7 +86,7 @@ import {
   unreadPayConfirmation,
 } from "./bill-payments-list.js";
 import { holdsOtherPayments, shareGivenBack, shareList, shareTitle } from "./share-pay.js";
-import { paidFeedback, sharePaidScreen, sharePaidStyles } from "./share-paid.js";
+import { paidFeedback, sharePaidScreen } from "./share-paid.js";
 import { currentLocale, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { CapabilityFlag } from "../layout.js";
@@ -129,7 +117,6 @@ import { refusalText, type PayRefusal } from "./pay-refusal.js";
 import {
   cashDraft,
   cashPay,
-  cashPayStyles,
   cashRows,
   cashTipChoice,
   offersTipFromChange,
@@ -173,21 +160,7 @@ function quoteKeyOf(request: TablePayQuoteRequest | null): string {
 
 @customElement("till-bill-pay-dialog")
 export class TillBillPayDialog extends LitElement {
-  static override styles = [
-    baseStyles,
-    choiceRowStyles,
-    quietPayStyles,
-    itemsPayStyles,
-    outsideCardStyles,
-    helpAnchorStyles,
-    payNoticeStyles,
-    cardWaitingStyles,
-    billPayDialogStyles,
-    dockedPayPanelStyles,
-    sharePaidStyles,
-    partPaidStyles,
-    cashPayStyles,
-  ];
+  static override styles = billPayDialogStyleSheets;
 
   @property({ attribute: false }) panelInset = 0;
 
@@ -216,11 +189,13 @@ export class TillBillPayDialog extends LitElement {
   @property({ attribute: false }) readerStop: BillReaderStopStatus | null = null;
   @property({ attribute: false }) readerStopRefusal: PayRefusal | null = null;
   @property({ attribute: false }) paymentSlip?: PaymentSlipAction;
-  /** The bill has no invoice and is set for a simplified one, so a part payment may have its own. */
+  /** The bill has no invoice yet, so a part payment may have its own. */
   @property({ type: Boolean }) ownReceiptOffered = false;
   /** Pay offers Full invoice instead, or shows {@link invoice} once one is saved. */
   @property({ type: Boolean }) invoiceChoiceOffered = false;
   @property({ attribute: false }) invoice: PayInvoice | null = null;
+  /** The full invoice the bill holds, offered or not: what a payer's own one is and how it goes. */
+  @property({ attribute: false }) savedInvoice: PayInvoice | null = null;
   /** Pay for items' choice where the box says the items start as a full invoice; null elsewhere. */
   @property({ attribute: false }) itemsInvoice: PayItemsInvoice | null = null;
   /** The customer a printed bill's full invoice names; null for a receipt or a bill not printed. */
@@ -343,6 +318,7 @@ export class TillBillPayDialog extends LitElement {
   #takenForItems = false;
   #paidStep = false;
   #receiptPrinterForTaken?: PayPrinter;
+  #invoiceForTaken?: PayInvoice;
 
   #leave?: LeaveCoordinator;
   #entry?: DraftScope<PaymentDraft>;
@@ -611,11 +587,12 @@ export class TillBillPayDialog extends LitElement {
         this.#endRun();
     }
     if (changed.has("taken") && this.taken?.settled === true)
-      this.#run.received(changed.get("taken") as PayTaken, this.#printer());
+      this.#run.received(changed.get("taken") as PayTaken, this.#printer(), this.savedInvoice);
     if (changed.has("taken") && this.taken !== null) {
       const asked = (changed.has("asked") ? changed.get("asked") : this.asked) as PayRequest | null;
       this.#takenForItems = asked?.choice.kind === "items";
       this.#receiptPrinterForTaken = this.#printer() ?? undefined;
+      this.#invoiceForTaken = this.savedInvoice ?? undefined;
       this.#accept(this.taken);
     }
     if (changed.has("preview") && this.preview === null) {
@@ -671,7 +648,7 @@ export class TillBillPayDialog extends LitElement {
   cardEnded(taken: PayTaken, charged: boolean): void {
     if (!this.#run.counts(taken)) return;
     this.requestUpdate();
-    if (charged) return this.#run.received(taken, this.#printer());
+    if (charged) return this.#run.received(taken, this.#printer(), this.savedInvoice);
     this.#shareLost();
   }
 
@@ -720,7 +697,7 @@ export class TillBillPayDialog extends LitElement {
    * holds one fewer, and the next guest is offered while money is owing (on a till, only while the
    * split has guests left). A card in progress that is then received was counted already. */
   #offerNext(taken: PayTaken): void {
-    this.#run.taken(taken, this.#printer());
+    this.#run.taken(taken, this.#printer(), this.savedInvoice);
     if (!this.handheld && !(this.#owing() && this.#run.left > 0)) return this.#run.end();
     const left = this.#sharesLeft();
     if (left > 0) this.people = String(left);
@@ -1519,7 +1496,7 @@ export class TillBillPayDialog extends LitElement {
       billName: this.billName,
       place: this.openingBack || this.tableName || t("action.back"),
       back: this.#paidStep ? () => this.#backFromChild("paid") : undefined,
-      fullInvoice: this.invoice !== null,
+      fullInvoice: this.savedInvoice !== null,
       notices: this.#notices(),
       close: () => this.#requestClose(),
     };
@@ -1528,6 +1505,7 @@ export class TillBillPayDialog extends LitElement {
         ...paid,
         payment: part,
         printer: this.#receiptPrinterForTaken,
+        invoice: this.#invoiceForTaken,
         reader: this.handheld ? taken?.reader : undefined,
         next: () => this.#takeNext(),
       });
@@ -2349,14 +2327,13 @@ export class TillBillPayDialog extends LitElement {
   }
 
   #ownReceiptChoice(): TemplateResult {
+    const key = this.savedInvoice === null ? "bill_pay.own_receipt" : "bill_pay.own_invoice";
     const answers = [
-      { value: "yes", answer: true, label: t("bill_pay.own_receipt_yes") },
-      { value: "no", answer: false, label: t("bill_pay.own_receipt_no") },
+      { value: "yes", answer: true, label: t(`${key}_yes`) },
+      { value: "no", answer: false, label: t(`${key}_no`) },
     ];
     return html`<fieldset class="choice" data-pay-own-receipt ?disabled=${this.busy}>
-      <legend>
-        ${t("bill_pay.own_receipt")}<span class="required" aria-hidden="true">&#8288;*</span>
-      </legend>
+      <legend>${t(key)}<span class="required" aria-hidden="true">&#8288;*</span></legend>
       <div class="options">
         ${answers.map(({ value, answer, label }) =>
           this.#radio("ownReceipt", value, label, this.ownReceipt === answer, () => {

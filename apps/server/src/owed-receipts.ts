@@ -49,7 +49,12 @@ import {
 } from "./receipt-print.js";
 import type { LayOutSaleReceipt } from "./receipt-print.js";
 import type { FiscalBackend } from "@waitron/fiscal";
-import { savedElsewhere, usedInvoiceDelivery } from "./staged-invoice-printer.js";
+import {
+  saleBill,
+  saleReceiptLookup,
+  savedElsewhere,
+  usedInvoiceDelivery,
+} from "./staged-invoice-printer.js";
 import { queueOwedOriginal } from "./till-sale.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 import type { OriginConfig, TradingContext } from "./trading-context.js";
@@ -234,19 +239,9 @@ function hasOriginalJob(q: Transaction, saleId: SQLiteColumn): SQL {
   );
 }
 
-/** Whether the sale is an advance's own ticket, which has no working order of its own. */
-function isAdvance(q: Transaction, saleId: SQLiteColumn): SQL {
-  return exists(
-    q
-      .select({ one: sql`1` })
-      .from(billAdvances)
-      .where(eq(billAdvances.advanceSaleId, saleId)),
-  );
-}
-
 /**
  * This installation's sales made by a device, issued in the last day, that still owe their receipt
- * and have no original job: a bill's invoice, or an advance's own ticket. `workingOrderId` is null
+ * and have no original job: a bill's invoice, or an advance's own receipt or invoice. `workingOrderId` is null
  * for an advance.
  */
 export function owedSales(q: Transaction, nodeId: string, now: Date, saleId?: string) {
@@ -262,13 +257,14 @@ export function owedSales(q: Transaction, nodeId: string, now: Date, saleId?: st
       })
       // A one-sale read goes by its id; the day's read names its index as `givenUpOriginals` does.
       .from(saleId === undefined ? sql`${sales} indexed by sales_issued_idx` : sales)
-      .leftJoin(workingOrders, eq(workingOrders.id, sales.workingOrderId))
+      .leftJoin(billAdvances, eq(billAdvances.advanceSaleId, sales.id))
+      .leftJoin(workingOrders, eq(workingOrders.id, saleBill))
       .where(
         and(
           gte(sales.issuedAt, new Date(now.getTime() - OWED_FOR_MS).toISOString()),
           saleId === undefined ? undefined : eq(sales.id, saleId),
           eq(sales.source, "device"),
-          or(isNotNull(sales.workingOrderId), isAdvance(q, sales.id)),
+          or(isNotNull(sales.workingOrderId), isNotNull(billAdvances.advanceSaleId)),
           thisInstallation(nodeId),
           not(hasOriginalJob(q, sales.id)),
           stillOwed(q, sales.id),
@@ -295,10 +291,10 @@ async function originalsPrinter(
 
 /**
  * Queues the original of each owed till sale (a bill's invoice as the till's close request does, an
- * advance's ticket as its payment does) issued at least 10 minutes ago on its device's receipt
- * printer, or, for a full invoice another device saved, on the device's receipt-style invoice
- * printer, or, for one the device saved on a receipt printer, there while it can take it, and says
- * when the next sale will be due. A sale its device cannot print is left until the device changes.
+ * advance's own receipt or invoice as `issueAdvance` does) issued at least 10 minutes ago on its
+ * device's receipt printer, or, for a full invoice another device saved, on the device's
+ * receipt-style invoice printer, or, for one the device saved on a receipt printer, there while it
+ * can take it, and says when the next sale will be due. A sale its device cannot print is left until the device changes.
  */
 export async function printOwedTickets(
   deps: { db: Database; backend: FiscalBackend; cfg: TradingContext; log: Logger },
@@ -372,7 +368,12 @@ async function queueOwedAdvance(
   const ticket = await readTransactionReceipt(backend, tx, cfg, saleId);
   const made = await enqueueOriginalReceipt(tx, cfg, ticket, saleId, {
     personId: null,
-    printers: printerLookup(tx, cfg.origin, { whileSwitchedOff: true }),
+    printers: await saleReceiptLookup(
+      tx,
+      cfg,
+      saleId,
+      printerLookup(tx, cfg.origin, { whileSwitchedOff: true }),
+    ),
   });
   return typeof made === "object";
 }

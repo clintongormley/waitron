@@ -2,13 +2,14 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { html, nothing, render } from "lit";
 import { formatMoney } from "@waitron/shared";
 import { applyTokens, type WtButton, type WtShareList } from "@waitron/ui";
-import { currentLocale, setLocale } from "../i18n/t.js";
+import { currentLocale, fill, setLocale } from "../i18n/t.js";
 import { es } from "../i18n/strings.js";
 import { ShareRun, type ShareTaken } from "../state/share-run.js";
 import type { BillBalance } from "../api/payments-api.js";
 import type { DeviceEquipment } from "../api/device-session-api.js";
 import { BAR_PRINTER, equipmentItem, roleOf } from "../../test/pay-equipment-fixtures.js";
 import { payPrinterOf } from "../state/pay-equipment.js";
+import type { PayInvoice, PayInvoiceDelivery } from "./pay-invoice-line.js";
 import { sharePaidScreen, sharePaidStyles, type SharePaid } from "./share-paid.js";
 import { tokenColour } from "./test-helpers.js";
 import type { TillPaidScreen } from "./paid-screen.js";
@@ -54,7 +55,16 @@ interface Share {
   taken?: ShareTaken;
   /** The device's equipment when the payment was answered. */
   equipment?: DeviceEquipment | null;
+  /** The bill's saved full invoice when the payment was answered. */
+  invoice?: PayInvoice;
 }
+
+/** A full invoice saved on the bill, sent by `delivery`. */
+const invoicedBy = (delivery: PayInvoiceDelivery): PayInvoice => ({
+  name: "Acme SL",
+  delivery,
+  receiptAllowed: true,
+});
 
 /** Guest 1 of 3 paid as `share` describes. */
 function recorded(share: Share = {}): ShareRun {
@@ -67,7 +77,11 @@ function recorded(share: Share = {}): ShareRun {
     share.ownReceipt ?? false,
   );
   const equipment = share.equipment === undefined ? printers(true) : share.equipment;
-  run.taken(share.taken ?? {}, equipment === null ? null : payPrinterOf(equipment));
+  run.taken(
+    share.taken ?? {},
+    equipment === null ? null : payPrinterOf(equipment),
+    share.invoice ?? null,
+  );
   return run;
 }
 
@@ -80,8 +94,8 @@ function drawn(run: ShareRun, over: Partial<SharePaid> = {}): TillPaidScreen {
       billName: "Bill 1",
       place: "Table 4",
       slip: null,
-      change: null,
       fullInvoice: false,
+      change: null,
       result: nothing,
       notices: html``,
       payments: nothing,
@@ -113,8 +127,8 @@ function styled(over: Partial<SharePaid> = {}): ShadowRoot {
       billName: "Bill 1",
       place: "Table 4",
       slip: null,
-      change: null,
       fullInvoice: false,
+      change: null,
       result: nothing,
       notices: html``,
       payments: nothing,
@@ -173,12 +187,97 @@ describe("sharePaidScreen", () => {
     );
   });
 
+  it("on a full-invoice bill, says the own invoice waits for the card, and how it went in Spanish", () => {
+    const invoice = invoicedBy({ by: "email", address: "acme@example.es" });
+    const pending = { ownReceipt: true, taken: { pending: "24.44" }, invoice };
+    expect(shown(pending).receiptLine).toBe("Own invoice is sent when the card goes through");
+    setLocale("es");
+    expect(shown({ ownReceipt: true, invoice }).receiptLine).toBe(
+      fill(es["paid.own_invoice_emailed"], { address: "acme@example.es" }),
+    );
+    expect(
+      shown({ ownReceipt: true, invoice: invoicedBy({ by: "print", printer: "Office" }) })
+        .receiptLine,
+    ).toBe(fill(es["paid.own_invoice_goes_to"], { printer: "Office" }));
+  });
+
+  it.each([
+    [
+      { by: "email", address: "acme@example.es" },
+      "Own invoice is being emailed to acme@example.es",
+    ],
+    [{ by: "print", printer: null, printerId: "a4-1" }, "Own invoice goes to the A4 printer"],
+    [{ by: "print", printer: "Office", printerId: "a4-1" }, "Own invoice goes to Office"],
+  ] as const)(
+    "on a full-invoice bill, says where the own invoice goes without saying it went (%o)",
+    (delivery, line) => {
+      expect(shown({ ownReceipt: true, invoice: invoicedBy(delivery) }).receiptLine).toBe(line);
+    },
+  );
+
+  it("on a full-invoice bill, says in Spanish that the own invoice goes to the A4 printer", () => {
+    setLocale("es");
+    const invoice = invoicedBy({ by: "print", printer: null, printerId: "a4-1" });
+    expect(shown({ ownReceipt: true, invoice }).receiptLine).toBe(es["paid.own_invoice_a4"]);
+  });
+
+  const notPrinted = "Own invoice not printed: no receipt printer is assigned to this device";
+  const barOff = "Own invoice not printed: Bar is switched off";
+  const onBar = { by: "print", printer: "Bar", printerId: BAR_PRINTER.id } as const;
+  it.each([
+    ["no saved delivery, its receipt printer on", printers(true), null, "Own invoice sent to Bar"],
+    ["no saved delivery, its receipt printer off", printers(false), null, barOff],
+    ["no saved delivery, no receipt printer", printers(null), null, notPrinted],
+    ["the bill's delivery on its receipt printer, switched off", printers(false), onBar, barOff],
+    [
+      "the bill's delivery on its receipt printer, switched on",
+      printers(true),
+      onBar,
+      "Own invoice sent to Bar",
+    ],
+  ] as const)(
+    "on a full-invoice bill, says where an own invoice went with %s",
+    (_, equipment, delivery, line) => {
+      const invoice = invoicedBy(delivery);
+      expect(shown({ ownReceipt: true, equipment, invoice }).receiptLine).toBe(line);
+    },
+  );
+
+  it("on a full-invoice bill with no saved delivery, says the own invoice waits for the card, in Spanish too", () => {
+    const invoice = invoicedBy(null);
+    const pending = { ownReceipt: true, taken: { pending: "24.44" }, invoice };
+    expect(shown(pending).receiptLine).toBe("Own invoice is sent when the card goes through");
+    setLocale("es");
+    expect(shown({ ownReceipt: true, equipment: printers(false), invoice }).receiptLine).toBe(
+      fill(es["paid.own_invoice_printer_off"], { printer: "Bar" }),
+    );
+  });
+
   it("names the printer the device has when the guest's card goes through", () => {
     const taken: ShareTaken = { pending: "24.44" };
     const run = recorded({ ownReceipt: true, taken });
     run.received(taken, { kind: "ready", id: "p2", name: "Kitchen" });
 
     expect(drawn(run).receiptLine).toBe("Own receipt sent to Kitchen");
+  });
+
+  it("on a full-invoice bill, names the delivery saved when the guest's card goes through", () => {
+    const taken: ShareTaken = { pending: "24.44" };
+    const first = invoicedBy({ by: "email", address: "first@example.es" });
+    const run = recorded({ ownReceipt: true, taken, invoice: first });
+    const second = invoicedBy({ by: "email", address: "second@example.es" });
+    run.received(taken, payPrinterOf(printers(true)), second);
+
+    expect(drawn(run).receiptLine).toBe("Own invoice is being emailed to second@example.es");
+  });
+
+  it("names an own receipt once the bill's full invoice is gone when the guest's card goes through", () => {
+    const taken: ShareTaken = { pending: "24.44" };
+    const invoice = invoicedBy({ by: "email", address: "first@example.es" });
+    const run = recorded({ ownReceipt: true, taken, invoice });
+    run.received(taken, payPrinterOf(printers(true)), null);
+
+    expect(drawn(run).receiptLine).toBe("Own receipt sent to Bar");
   });
 
   it("says nothing of where the receipt went when the equipment was not read as the card went through", () => {
@@ -292,11 +391,12 @@ describe("sharePaidScreen", () => {
     ["en", "Receipt at the end, with the bill", "Full invoice at the end, with the bill"],
     ["es", es["paid.receipt_at_end"], es["paid.invoice_at_end"]],
   ] as const)(
-    "names the bill's document for a share without its own receipt in %s",
+    "names the bill's document as it is set now for a share without its own receipt in %s",
     (locale, receipt, invoice) => {
       setLocale(locale);
       expect(shown().receiptLine).toBe(receipt);
       expect(shown({}, { fullInvoice: true }).receiptLine).toBe(invoice);
+      expect(shown({ invoice: invoicedBy(null) }).receiptLine).toBe(receipt);
     },
   );
 });

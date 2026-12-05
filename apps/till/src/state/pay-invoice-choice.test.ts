@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { payInvoiceChoiceFor, payInvoiceOf } from "./pay-invoice-choice.js";
+import { payInvoiceChoiceFor, payInvoiceOf, paySavedInvoice } from "./pay-invoice-choice.js";
 import { balanceOf, equipmentItem, paymentOf, roleOf } from "../../test/bill-pay-app.js";
 
 const office = equipmentItem("pp-office", "Office", { kind: "a4" });
@@ -266,6 +266,31 @@ describe("Pay's Full invoice instead on the Counter", () => {
 
   it("is offered before the bill's balance is read", () => {
     expect(payInvoiceChoiceFor(open(null), facts).offered).toBe(true);
+  });
+
+  it("hands over the bill's saved full invoice where Pay opens without the Counter's panel", () => {
+    const stored = {
+      orderId: "wo-1",
+      invoiceType: "F1" as const,
+      recipient: {
+        taxId: "B12345678",
+        legalName: "Acme SL",
+        address: "1 Main Street",
+        countryCode: "ES",
+      },
+      invoiceDelivery: { medium: "email" as const, recipient: "acme@example.es" },
+    };
+    const opened = { ...open("30.00"), counterPayPanel: false };
+    expect(payInvoiceChoiceFor(opened, { ...facts, stored })).toEqual({
+      offered: false,
+      invoice: null,
+    });
+    expect(paySavedInvoice(opened, { ...facts, stored })).toEqual({
+      name: "Acme SL",
+      delivery: { by: "email", address: "acme@example.es" },
+      receiptAllowed: true,
+    });
+    expect(paySavedInvoice(opened, facts)).toBeNull();
   });
 
   it("leaves a full invoice saved on a bill at 0.00 on show, with Receipt instead", () => {

@@ -67,9 +67,10 @@ the adviser is still to confirm the details:
   (owner, 2026-11-19 20:30). So a part payment during the meal is an advance only when its payer
   wants their own receipt.
 
-Built: on a part payment that leaves something owed on a bill with no invoice yet, set for a
-ticket, the till asks "Does this payer want their own receipt for this amount?"
-(`#ownReceiptAsked` in `apps/till/src/widgets/bill-pay-dialog.ts`). **Yes** issues the payer a ticket of one line,
+Built: on a part payment that leaves something owed on a bill with no invoice yet, the till asks
+"Does this payer want their own receipt for this amount?" ("…their own receipt or invoice…" on a
+bill set for a full invoice) (`#ownReceiptAsked` in `apps/till/src/widgets/bill-pay-dialog.ts`).
+**Yes** issues the payer a ticket of one line (a full invoice on a bill set for one, below),
 «Pago a cuenta — consumo en mesa 7», at the dine-in rate of the day it was paid
 (`issueAdvance` in `apps/server/src/bill-advances.ts`). The bill's own invoice, however it is issued,
 takes each advance off (`apps/server/src/advance-deduction.ts`). Its printed ticket lists the
@@ -118,7 +119,11 @@ so can a receipt still unpaid or closed as a deferred payment: what is owed stay
 a later payment settles the receipt, and the accountant's deferred sheet names the full invoice
 beside the receipt.
 
-To build: an advance issued as a full invoice when it is paid (the advances plan's piece 1b), and an advance paid before the
+On a bill set for a full invoice, a payer who wants their own receipt gets a full invoice to the bill's
+customer, sent the way the bill's invoice is set to go (`issueAdvance`, `apps/server/src/bill-advances.ts`).
+
+To build: a ticket, or a full invoice to another customer, for one payer when paying
+([piece 1b plan](../superpowers/plans/2026-12-02-advance-full-invoice.md), PR B), and an advance paid before the
 day, such as a company's €1,000 for its staff dinner, where staff record the transfer against the
 booking, or the booking takes the payment, and Waitron issues the company a full invoice for the
 advance and deducts it on the night (piece 4). Where the company can pay afterwards instead, the dinner can

@@ -887,9 +887,6 @@ declare module "@waitron/shared" {
     /** The advances taken on a bill are worth more than its meal, so the rest's invoice would
      * come to less than nothing. */
     "advance.exceeds_bill": { mealTotal: string; advances: string };
-    /** A payer asked for their own receipt for part of a bill set for a full invoice, which the
-     * till cannot issue as an advance yet. */
-    "advance.full_invoice_unsupported": { workingOrderId: string };
     /** A refund or correction of the advance `saleId` after the invoice `finalSaleId` took it off:
      * money comes back through Correct invoice on the document `invoiceNumber` names
      * (`finalSaleId`'s own number, or that of the full invoice it was since made), which can still

@@ -9,7 +9,6 @@ import {
   invoiceCorrections,
   invoiceSeries,
   orderTableLabels,
-  readLiveSeriesIdTx,
   saleReissues,
   sales,
   refunds,
@@ -30,7 +29,6 @@ import {
   decimal,
   localCalendarDate,
   rawCentsToDecimal,
-  seriesId,
   subtractDecimal,
   sumDecimals,
   timeZoneOffsetMinutes,
@@ -42,8 +40,12 @@ import { pinnedAt, type IssueAdvances } from "./issue-moment.js";
 import { saleReceiptFacts } from "./receipt-guests.js";
 import { enqueueOriginalReceipt, type PrinterLookup } from "./receipt-print.js";
 import { readReceiptOrder } from "./receipt-order.js";
+import { optionalDocument } from "./optional-document.js";
 import { readSaleOperationDescription } from "./sale-operation-description.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
+import { reserveStagedInvoiceDelivery } from "./invoice-choice-delivery.js";
+import { selectOrderInvoice } from "./invoice-selection.js";
+import { saleReceiptLookup } from "./staged-invoice-printer.js";
 import { saleLanguageFor } from "./venue-locale.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 import type { TillSaleDeps } from "./working-order-context.js";
@@ -84,9 +86,10 @@ function advanceOperationDescription(
 
 /**
  * The advance invoice of a received bill payment whose payer wants their own receipt: one line of
- * its applied money at the area's dine-in rate on the payment's local day, settled by one tender
- * carrying the payment's money and tip, linked to its bill in `bill_advances`, and queued on the
- * receipt printer `printers` resolves; it emails nothing (advances plan, ruling L11).
+ * its applied money at the area's dine-in rate on the payment's local day, of the bill's invoice
+ * kind and customer, settled by one tender carrying the payment's money and tip, linked to its bill
+ * in `bill_advances`, and sent as the bill's staged full invoice would be, else queued on the
+ * receipt printer `printers` resolves.
  */
 export async function issueAdvance(
   tx: Transaction,
@@ -169,9 +172,7 @@ export async function issueAdvance(
     receipt: await saleReceiptFacts(tx, workingOrderId, null, null),
     origin: cfg.origin,
     nodeId: cfg.nodeId,
-    seriesId: seriesId(await readLiveSeriesIdTx(tx, cfg.nodeId, "standard")),
-    counterparty: null,
-    recipientAddress: null,
+    ...(await selectOrderInvoice(tx, deps.backend, cfg, workingOrderId, applied)).sale,
     // Read for its refusals too: an advance is refused where the table's invoice would be.
     operationDescription: advanceOperationDescription(
       await readSaleOperationDescription(tx, cfg, { kind: "order", orderId: workingOrderId }),
@@ -212,11 +213,14 @@ export async function issueAdvance(
         saleId,
       });
   }
-  // Built as Find a bill's copy is, so a duplicate prints what the original printed.
-  const ticket = await readTransactionReceipt(deps.backend, tx, cfg, saleId);
-  await enqueueOriginalReceipt(tx, cfg, ticket, saleId, {
-    printers,
-    personId: payment.requestedBy,
+  if ((await reserveStagedInvoiceDelivery(tx, saleId)) === true) return { saleId };
+  await optionalDocument(tx, "enqueueAdvanceReceipt", saleId, async () => {
+    // Built as Find a bill's copy is, so a duplicate prints what the original printed.
+    const ticket = await readTransactionReceipt(deps.backend, tx, cfg, saleId);
+    await enqueueOriginalReceipt(tx, cfg, ticket, saleId, {
+      printers: await saleReceiptLookup(tx, cfg, saleId, printers),
+      personId: payment.requestedBy,
+    });
   });
   return { saleId };
 }

@@ -4139,7 +4139,7 @@ describe("till-bill-pay-dialog: the payer's own receipt", () => {
     expect(confirmed[0]).not.toHaveProperty("ownReceipt");
   });
 
-  it("never asks when the bill has an invoice or is set for a full invoice", async () => {
+  it("never asks when the bill has an invoice", async () => {
     const el = await confirming({ kind: "contribution", amount: "30.00" }, "30.00", {
       ownReceiptOffered: false,
     });
@@ -4161,6 +4161,50 @@ describe("till-bill-pay-dialog: the payer's own receipt", () => {
       setLocale("en");
     }
   });
+
+  it.each([
+    [
+      "en",
+      "Does this payer want their own receipt or invoice for this amount?",
+      [
+        "Yes, a separate receipt or invoice. The final invoice deducts this payment.",
+        "No, include it on the final invoice",
+      ],
+    ],
+    [
+      "es",
+      "¿Quiere quien paga su propio ticket o factura por este importe?",
+      [
+        "Sí, un ticket o factura propios. La factura final descuenta este pago.",
+        "No, inclúyelo en la factura final",
+      ],
+    ],
+  ] as const)(
+    "on a bill set for a full invoice, asks for a receipt or invoice in %s, and Yes sends ownReceipt",
+    async (locale, legend, labels) => {
+      setLocale(locale);
+      try {
+        const el = await confirming({ kind: "contribution", amount: "30.00" }, "30.00", {
+          savedInvoice: {
+            name: "Acme SL",
+            delivery: { by: "email", address: "acme@example.es" },
+            receiptAllowed: true,
+          },
+        });
+        const confirmed = capture<Record<string, unknown>>(el, "bill-pay-confirm");
+
+        expect(text(question(el)!.querySelector("legend"))).toBe(`${legend}\u2060*`);
+        expect([...question(el)!.querySelectorAll("label")].map((label) => text(label))).toEqual(
+          labels,
+        );
+        await pick(el, "ownReceipt", "yes");
+        await click(el, "[data-pay-confirm]");
+        expect(confirmed).toEqual([{ ownReceipt: true }]);
+      } finally {
+        setLocale("en");
+      }
+    },
+  );
 });
 
 describe("till-bill-pay-dialog: a payment that has its own ticket", () => {

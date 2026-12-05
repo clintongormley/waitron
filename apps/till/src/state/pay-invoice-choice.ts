@@ -137,23 +137,31 @@ export function payInvoiceChoiceFor(
       ? open.counterPayPanel === true && id === facts.counterOrderId
       : facts.partyOpen);
   if (!offered) return { offered, invoice: null };
-  const held = payHeldInvoice(open, facts);
+  const invoice = paySavedInvoice(open, facts);
   if (
-    held === null &&
+    invoice === null &&
     bill === undefined &&
     open.balance !== null &&
     compareDecimal(decimal(open.balance.total), decimal("0")) <= 0
   )
     return { offered: false, invoice: null };
-  const saved = held && { legalName: held.recipient.legalName, delivery: held.delivery };
-  const invoice = payInvoiceOf(
-    saved,
+  return { offered, invoice };
+}
+
+/** The full invoice the bill holds, whether or not Pay offers its choice: a payer's own invoice is
+ * issued to its customer and sent its way. */
+export function paySavedInvoice(
+  open: PayingOrder & { balance: BillBalance | null },
+  facts: Omit<PayInvoiceFacts, "fullInvoices" | "partyOpen" | "counterOrderId">,
+): PayInvoice | null {
+  const held = payHeldInvoice(open, facts);
+  return payInvoiceOf(
+    held && { legalName: held.recipient.legalName, delivery: held.delivery },
     facts.equipment,
     open.balance,
     facts.limit,
     facts.printsReceipts,
   );
-  return { offered, invoice };
 }
 
 /** The choice this till holds for the bill Pay is open on, which Pay draws and its payment names,

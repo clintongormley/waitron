@@ -7546,9 +7546,10 @@ export class TillApp extends LitElement {
         .confirmationLocked=${this.#billPayLocked(open)}
         .tipsEnabled=${this.tipsEnabled}
         .deferredOffered=${this.#deferredOfferFor(open)}
-        .ownReceiptOffered=${this.#ownReceiptOffered(open)}
+        .ownReceiptOffered=${open.printed !== true}
         .invoiceChoiceOffered=${choice.offered}
         .invoice=${choice.invoice}
+        .savedInvoice=${choice.saved}
         @pay-choose-invoice=${() => this.#onPayChooseInvoice(open)}
         .receiptLanguage=${this.#payReceiptLanguage(open)}
         @pay-choose-receipt-language=${() => this.#onPayChooseReceiptLanguage(open)}
@@ -7655,17 +7656,6 @@ export class TillApp extends LitElement {
     });
   }
 
-  /** A part payment may have its own receipt only on a bill with no invoice yet, set for a
-   * simplified one: the server builds no advance for a full invoice (`advance.full_invoice_unsupported`). */
-  #ownReceiptOffered(open: BillPaying): boolean {
-    if (open.printed === true) return false;
-    if (open.surface === "table")
-      return (
-        this.partyBills.find((bill) => bill.workingOrderId === open.billId)?.invoiceType === "F2"
-      );
-    return !this.#counterFullInvoice(open.billId);
-  }
-
   #counterFullInvoice(billId: string): boolean {
     return (
       this.invoiceChoice?.orderId === billId ||
@@ -7674,8 +7664,8 @@ export class TillApp extends LitElement {
     );
   }
 
-  #payInvoiceChoice(open: BillPaying): ReturnType<typeof payInvoice.payInvoiceChoiceFor> {
-    return payInvoice.payInvoiceChoiceFor(open, {
+  #payInvoiceChoice(open: BillPaying) {
+    const facts = {
       ...this.#payInvoiceFacts(),
       fullInvoices: this.fullInvoices,
       partyOpen: this.orderParty?.id !== undefined,
@@ -7683,7 +7673,9 @@ export class TillApp extends LitElement {
       equipment: this.deviceEquipment,
       limit: this.#simplifiedInvoiceLimit,
       printsReceipts: this.#mayPrintReceipt,
-    });
+    };
+    const saved = payInvoice.paySavedInvoice(open, facts);
+    return { ...payInvoice.payInvoiceChoiceFor(open, facts), saved };
   }
 
   readonly #payPrinter = new PayInvoicePrinter(this, this.#store, {

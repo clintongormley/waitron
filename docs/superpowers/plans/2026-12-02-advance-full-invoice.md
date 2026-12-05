@@ -174,7 +174,10 @@ task adds net lines to it.
   `:682`); a retry with another choice is another request; €3,500 ticket refused with no row.
 - **B1b. Issue from the payment's choice**, else the bill's: example 7 (Acme on a ticket bill,
   272.73 / 27.27, the rest a ticket naming the F1's number); the payment's email; a reader card keeps
-  the choice through `settlePendingBillPayments`; the A4-off case again.
+  the choice through `settlePendingBillPayments`; the A4-off case again. An owed advance's paper
+  original follows the stored `invoice_delivery`, not the bill's current one: since PR A it reads
+  the bill's (`saleReceiptLookup` through `bill_advances.working_order_id`), so after the bill's
+  choice moves to another receipt printer, the reprint goes there (found in PR A's run-it review).
 - **B2a. The choice in Pay:** after **Yes**, **Ticket** / **Full invoice** in the dialog's existing
   radio fieldset (as `#ownReceiptChoice`, `bill-pay-dialog.ts:2341-2358`), no hand-made control;
   customer screen through a per-payment flow generalised from `PayItemsInvoiceFlow`, filled with the

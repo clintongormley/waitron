@@ -26,6 +26,7 @@ export interface PaidContinuation {
   readonly place: string;
   readonly back?: () => void;
   readonly slip: PaymentSlipAction | null;
+  /** Whether the bill is set for a full invoice now: a payment without its own receipt goes on it. */
   readonly fullInvoice: boolean;
   /** Above the list: warnings and notices that stay whatever the screen. */
   readonly notices: TemplateResult;
@@ -63,21 +64,39 @@ export function paidFeedback(
 
 /** Only what the till knows: the server issues an own receipt once the card is received, and
  * queues it on the device's receipt printer only if that printer is switched on then. If the
- * device's equipment was not read when the payment was received, it says nothing. */
+ * device's equipment was not read when the payment was received, it says nothing. On a bill set
+ * for a full invoice, the own invoice goes the bill's invoice's way, which is that printer when it
+ * names none or names it; another printer it names may be switched off, so the line says only
+ * where it goes. A payment without its own receipt goes on the bill's final document, so that line
+ * follows `billFullInvoice`, the bill's choice now, not the one kept with the payment. */
 export function receiptLine(
-  share: Pick<PaidShare, "ownReceipt" | "printer" | "state">,
-  fullInvoice: boolean,
+  share: Pick<PaidShare, "ownReceipt" | "printer" | "state" | "invoice">,
+  billFullInvoice: boolean,
 ): string {
   if (share.ownReceipt !== true)
-    return t(fullInvoice ? "paid.invoice_at_end" : "paid.receipt_at_end");
+    return t(billFullInvoice ? "paid.invoice_at_end" : "paid.receipt_at_end");
+  const delivery = share.invoice?.delivery ?? null;
   const printer = share.printer;
+  const onDevicePrinter =
+    delivery?.by === "print" &&
+    (printer?.kind === "ready" || printer?.kind === "switched_off") &&
+    delivery.printerId === printer.id;
+  if (delivery !== null && !onDevicePrinter) {
+    if (share.state === "card") return t("paid.own_invoice_after_card");
+    if (delivery.by === "email")
+      return fill(t("paid.own_invoice_emailed"), { address: delivery.address });
+    return delivery.printer === null
+      ? t("paid.own_invoice_a4")
+      : fill(t("paid.own_invoice_goes_to"), { printer: delivery.printer });
+  }
   if (printer === undefined) return "";
+  const own = share.invoice !== undefined ? "paid.own_invoice" : "paid.own_receipt";
   if (printer.kind === "switched_off")
-    return fill(t("paid.own_receipt_printer_off"), { printer: printer.name });
-  if (printer.kind !== "ready") return t("paid.own_receipt_no_printer");
+    return fill(t(`${own}_printer_off`), { printer: printer.name });
+  if (printer.kind !== "ready") return t(`${own}_no_printer`);
   return share.state === "card"
-    ? t("paid.own_receipt_after_card")
-    : fill(t("paid.own_receipt_sent"), { printer: printer.name });
+    ? t(`${own}_after_card`)
+    : fill(t(`${own}_sent`), { printer: printer.name });
 }
 
 /** The screen after one guest of Split equally pays, or leaves a card at the reader, while guests are left to pay. */
