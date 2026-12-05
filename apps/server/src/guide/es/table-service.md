@@ -1539,10 +1539,9 @@ Atrás del navegador o Esc te devuelven al momento, sin preguntar, a la revisió
 **Otro datáfono**, si cambiaste los datos del cobro, elige **Descartar cambios** para volver y
 conservar la selección anterior. En una cuenta ya presentada, **Efectivo** abre la misma pantalla
 para toda la cuenta, y esa sola pulsación cobra el pago. **Atrás** vuelve allí a la pantalla
-anterior al momento y no cobra nada. En **Buscar cuenta**, **Efectivo** en una cuenta con importe
-pendiente abre la misma pantalla con lo que queda por pagar. **‹ Buscar cuenta** o Escape vuelve al
-momento y no cobra nada. Una cuenta que debe 0,00 € no tiene pantalla de efectivo: **Cobrar** la
-cobra al momento.
+anterior al momento y no cobra nada. En **Buscar cuenta**, **Efectivo** o **Cobrar** en una cuenta
+con importe pendiente abre la misma pantalla con lo que queda por pagar. **Atrás** o Esc vuelve al
+momento y no cobra nada.
 
 **Tarjeta y lector.** El icono sin contacto de la parte superior de Cobrar abre **Equipo**. Escanea
 con la cámara las etiquetas de Waitron del lector y las impresoras que vas a usar, una tras otra, o
