@@ -319,7 +319,7 @@ the correction too (0.00 on a Q37 replacement). A1642 PR 3 files a receipt's cor
 every earlier correction restated that same receipt (not one a Q37 replacement replaced), unless a restated rate would
 be one the record check refuses (VAT on no base: watcher, 5 Dec 08:18; below zero, such as a corrective at a rate the receipt
 was never sold at: watcher, 5 Dec 11:17) or its lines would take a line past its price, which the corrected bill cannot
-print: then it files by differences, and only a split that does not add up to its total is refused. It prints the corrected bill on the receipt printer's paper._
+print: then it files by differences, and among the restatement's own checks only a split that does not add up to its total is refused. It prints the corrected bill on the receipt printer's paper._
 _2026-12-03: A1642 PR 2c makes the **Invoices** page (Sales and tax) and its month download show a restatement as
 filed (its corrected total and VAT split, naming the version it replaces) and name the latest version on a
 correction by differences; the accountant sheet keeps the change and labels it a corrective by substitution._
