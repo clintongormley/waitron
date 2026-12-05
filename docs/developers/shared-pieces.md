@@ -103,6 +103,8 @@ see [Primitives](design-system.md#primitives).
 
 ## Helpers
 
+- Use `tickList` and `tickListStyles` to show a searchable checkbox list with bulk selection and a selected count. See **Add products** in a menu section. [Source](../../packages/ui/src/tick-list.ts)
+
 - Use `requestPasskeyAssertion` for the browser's passkey prompt or email-field autofill. Call `supportsPasskeyAutofill` before offering autofill and `cancelPasskeyAuthentication` when leaving an active browser request owned by the screen. The screen owns server requests and how it handles the browser's answer. The shared UI guard checks named imports of the assertion, autofill and cancellation APIs from `@simplewebauthn/browser` and its subpaths. It can miss namespace and default imports, dynamic imports, re-exports and direct browser calls. It skips tests and the UI demo. [Source](../../packages/ui/src/passkey-sign-in.ts)
 
 - Use `guidePageHref` to link a browser screen to a guide page or section in the screen’s locale. The Till, Dashboard, VeriFactu and Venue Service each keep a `guideHref(key)` wrapper to choose the destination from their own typed list. [Source](../../packages/ui/src/guide-page-href.ts)

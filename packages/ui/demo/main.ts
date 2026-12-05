@@ -1,9 +1,11 @@
-import { html, render } from "lit";
+import { html, nothing, render } from "lit";
 import { invoiceIdentifierFields } from "../src/invoice-identifier-fields.js";
 import {
   DROPDOWN_ICONS,
   applyTokens,
   registerIcons,
+  tickList,
+  tickListStyles,
   type FloorMapFill,
   type FloorMapTable,
   type TableSelect,
@@ -388,6 +390,7 @@ const panel = (theme: "light" | "dark") => `
         <h3>Menu</h3>
         <wt-input type="search" variant="outlined" name="dish-search" value="Coffee"
           placeholder="Find a dish" clear-label="Clear search"></wt-input>
+        <div class="demo-tick-list"></div>
         <wt-data-table class="demo-search-table" aria-label="Menu" searchable></wt-data-table>
       </section>
     </wt-tabs>
@@ -454,6 +457,45 @@ app.innerHTML = `<div class="panels">${panel("light")}${panel("dark")}</div>`;
 
 for (const el of app.querySelectorAll<HTMLElement>(".panel")) {
   applyTokens(el);
+  const drinks = [
+    { id: "coffee", label: "Coffee" },
+    { id: "tea", label: "Black tea", disabled: true },
+    { id: "water", label: "Sparkling water" },
+  ];
+  let selectedDrinks: ReadonlySet<string> = new Set(["tea"]);
+  let drinkQuery = "";
+  function drawDrinks() {
+    const list = tickList({
+      rows: drinks,
+      getSelected: () => selectedDrinks,
+      name: "drink",
+      label: "Drinks",
+      search: {
+        value: drinkQuery,
+        placeholder: "Search drinks",
+        clearLabel: "Clear search",
+        change(value) {
+          drinkQuery = value;
+          drawDrinks();
+        },
+      },
+      empty: nothing,
+      noMatches: "No drinks found",
+      selectListed: { label: "Select all listed", accessibleLabel: "Select all listed drinks" },
+      countLabel: (count) => `${count} selected`,
+      change(value) {
+        selectedDrinks = value;
+        drawDrinks();
+      },
+    });
+    render(
+      html`<style>
+          ${tickListStyles.cssText}</style
+        >${list.filters}${list.choices}${list.count}`,
+      el.querySelector(".demo-tick-list")!,
+    );
+  }
+  drawDrinks();
   const identifier = el.querySelector<HTMLElement>(".invoice-identifier")!;
   const values: Parameters<typeof invoiceIdentifierFields>[0]["values"] = {
     taxId: "",

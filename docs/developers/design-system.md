@@ -3226,9 +3226,13 @@ scroller; the strip uses the dialog surface and leaves scroll margin for focused
 Both options default off. An editor rendered through another shadow root can supply its own
 action template to the modal footer, keeping handlers and draft state with that editor.
 
-A section's Add products (`apps/dashboard/src/widgets/section-add-products.ts`) draws its own count
-and buttons, so they cannot go in the window's footer slot; it keeps them in a block stuck to the
-bottom of the scrolling body (`position: sticky`) instead.
+Use the shared `tickList` and `tickListStyles` from `@waitron/ui` for the Add products pattern.
+On a narrow phone, the outlined search wraps below the other filters. **Select all listed**
+changes only visible choices that can be ticked. The count includes choices hidden by filtering or
+shown disabled. Supply the picker's wording and keep the selection in the caller's draft. Add
+products puts the count beside Cancel and Add in a block stuck to the bottom of the scrolling body.
+Set `--tick-list-footer-height` on the host to leave room for the sticky footer when a row receives
+focus.
 
 The setup wizard is not a modal: its screens sit in a raised column centred on the page, with the
 Waitron logo at the top of every screen (owner decision 2026-09-28, C39).
