@@ -669,10 +669,11 @@ _Formerly A6, and the old Track C's payments items; part of A9._ Detail: [backlo
 See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1332-owner-kept-every-default-2026-10-07) for how a default reader reaches a till.
 
 - **A1854. Card readers page, aligned with Devices** (owner, 2026-12-04, approved over mock-ups).
-  Details and Unpair say what is wrong; how an unpaired reader is paired again waits for the owner's
-  choice (plan Q1, Part 4); the list follows the Devices list (button in the title row, status dots,
+  Details says what is wrong; Unpair and Delete become one action, Remove, which takes the reader out
+  of the provider account and off the list together (owner, 2026-12-05; a server change, and
+  CLAUDE.md §3's card-reader sentences change with it); the list follows the Devices list (button in the title row, status dots,
   "↳" for profile use, Last seen, one row per reader on a phone); a first visit says to connect the
-  card provider; pairing ends on a "paired" step; tips move to Venue settings → Venue. Lane D;
+  card provider; pairing ends on a "paired" step; tips move to Venue settings → Venue. Lane A;
   [spec](superpowers/specs/2026-12-04-a1854-card-readers-design.md). Part 1's first pull request
   (1a) has landed: the list's loading and failed states with Try again (Refresh removed), the delete
   dialog's wording and refused state, and the row menu's order.
