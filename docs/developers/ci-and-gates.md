@@ -1525,11 +1525,13 @@ keeps its six shards and its [3 December](https://github.com/clintongormley/wait
 and [4 December](https://github.com/clintongormley/waitron/actions/runs/47271291162) samples.
 The UI table refresh uses the 43 available [UI-only reports](https://github.com/clintongormley/waitron/actions/runs/47495216635)
 after the timer fix in #5238, keeping prior weights or byte estimates for files without a report.
-Shard 34 reached 50m17s without a report. Its 12 files' former weights were multiplied by 2.004,
+Shard 34 reached 50m17s without a report. Its last progress line showed seven mutations left. The
+repack used that elapsed time as a lower bound and multiplied the 12 files' former weights by 2.004,
 using completed shard 43's 2,936 seconds at 8,444.5 refreshed weight. The new layout spreads those
 12 files across jobs and gives `popup-helpers.ts` its own job. The 42m02s combobox range becomes two
 jobs at the boundary before `filteredOptions`. The [plan's estimates](../superpowers/plans/2026-12-05-e-a1843-mutation-repack.md)
-use the observed job rates. Use the first scheduled run on the new layout to check the elapsed times.
+start with one observed rate per package and show how slower rates affect db and UI. Use the first
+scheduled run on the new layout to check the elapsed times.
 
 **Refreshing the browser tables.** Download available reports from several runs into separate
 folders. Set `pkg` to `ui` or `ui-core` in the recipe you run from the repository root. Download
