@@ -1,0 +1,211 @@
+import type { StringKey } from "../strings.js";
+
+export const catalanVenueSettings = {
+  "business_day.title": "Inici de la jornada",
+  "business_day.starts_at": "Comença a les",
+  "business_day.starts_at_help":
+    "Tria una hora en què el local estigui tancat. Els comptes de taula que encara estiguin oberts en aquell moment tindran un rebut, que no s’imprimirà.",
+  "business_day.new_start": "Nou inici",
+  "business_day.new_start_value": "{time}, a partir de {when}",
+  "business_day.day_length": "La jornada del {day} dura {duration}.",
+  "business_day.changed": "L’hora d’inici de la jornada ha canviat.",
+  "business_day.takes_effect": "El canvi s’aplica al següent canvi de jornada: {when}.",
+  "business_day.today_runs": "La jornada d’avui ({day}) va de {start} a {end} i dura {duration}.",
+  "business_day.day_runs": "La jornada del {day} va de {start} a {end} i dura {duration}.",
+  "business_day.history": "Els informes anteriors conserven les seves jornades.",
+  "business_day.conflicts": "Horaris d’obertura incompatibles amb el nou inici:",
+  "business_day.conflicts_more": "i {count} més",
+  "business_day.conflicts_block_save":
+    "Els horaris d’obertura no són compatibles amb el nou inici de jornada.",
+  "business_day.conflict_range": "Travessa el nou inici de jornada",
+  "business_day.conflict_overlap": "Franja no vàlida o solapada",
+  "business_day.conflict_endpoint": "Passa a un altre dia",
+  "business_day.conflict_all_day": "La franja de tot el dia és incompatible",
+  "business_day.conflict_strip": "L’horari se solapa amb el nou inici",
+  "business_day.conflict_in_season": "{season}: {line}",
+  "business_day.conflict_on_special_day": "{name}: {line}",
+  "business_day.open_hours": "Revisa els horaris d’obertura",
+  "business_day.changeover_passed": "El canvi de jornada ja ha passat.",
+  "business_day.clock_transition":
+    "Hi ha un canvi d’hora el {date}. El nou inici es pot desar a partir de {when}.",
+  "business_day.change": "Canvia l’inici",
+  "menu_settings.default_takeaway_vat": "IVA per emportar",
+  "menu_settings.takeaway_invalid":
+    "El tipus d’IVA per emportar per als productes nous no és vàlid.",
+  "venue_details.name": "Nom del local",
+  "venue_details.addressLine1": "Carrer i número",
+  "venue_details.addressLine2": "Línia 2 de l’adreça",
+  "venue_details.address_lookup.unavailable": "No s’ha pogut emplenar l’adreça.",
+  "venue_details.address_lookup.other_country": "L’adreça no és a {country}.",
+  "venue_details.address_lookup.other_province":
+    "L’adreça és en una altra província i la província no es pot canviar aquí.",
+  "venue_details.postalCode": "Codi postal",
+  "venue_details.city": "Municipi",
+  "venue_details.province": "Província",
+  "venue_details.timeZone": "Fus horari",
+  "venue_details.dayCutover": "La jornada comença a les",
+  "venue_details.address": "Adreça",
+  "venue_details.legal_name": "Nom o raó social",
+  "venue_details.tax_id": "NIF",
+  "venue_details.country": "País",
+  "venue_details.change_legal_name": "Canvia el nom o la raó social",
+  "venue_details.legal_name_note":
+    "Registra el nou nom a l’Agència Tributària abans de canviar-lo. Els registres fiscals ja emesos conserven el nom anterior.",
+  "venue_details.legal_name_unchanged": "El nom o la raó social ja és aquest.",
+  "venue_details.legal_name_format":
+    "El nom admet fins a 120 caràcters i no admet caràcters de control.",
+  "venue_details.legal_name_not_saved": "No s’ha pogut confirmar el canvi del nom o la raó social.",
+  "venue_details.legal_name_changed": "El nom o la raó social ha canviat en una altra sessió.",
+  "venue_details.taxpayer_domicile": "Domicili fiscal",
+  "venue_details.change_taxpayer_domicile": "Canvia el domicili fiscal",
+  "venue_details.registered_province": "Província (opcional)",
+  "venue_details.registered_same": "Igual que l’adreça del local",
+  "venue_details.registered_same_hint":
+    "En desar, es copia l’adreça del local. Els canvis posteriors a l’adreça del local no modifiquen el domicili fiscal.",
+  "venue_details.registered_same_unusable":
+    "L’adreça del local no es pot fer servir com a domicili fiscal.",
+  "venue_details.registered_postal_code": "El codi postal no és vàlid.",
+  "venue_details.registered_province_mismatch":
+    "El codi postal no correspon a la província indicada.",
+  "venue_details.registered_city_comma": "El nom del municipi no admet comes.",
+  "venue_details.taxpayer_domicile_incomplete":
+    "El carrer, el codi postal i el municipi són obligatoris.",
+  "venue_details.taxpayer_domicile_postcode":
+    "El codi postal no correspon a la província indicada.",
+  "venue_details.taxpayer_domicile_note":
+    "Les factures completes que s’emetin a partir d’ara portaran la nova adreça. Les ja emeses conservaran la seva.",
+  "venue_details.taxpayer_domicile_unchanged": "El domicili fiscal ja és aquest.",
+  "venue_details.taxpayer_domicile_not_saved":
+    "No s’ha pogut confirmar el canvi de domicili fiscal.",
+  "venue_details.taxpayer_domicile_changed": "El domicili fiscal ha canviat en una altra sessió.",
+  "venue_details.bank_account": "Compte bancari",
+  "venue_details.change_bank_account": "Canvia el compte bancari",
+  "venue_details.iban": "IBAN",
+  "venue_details.bank_name": "Entitat bancària (opcional)",
+  "venue_details.bank_account_note":
+    "S’imprimeix a les factures dels comptes tancats amb pagament ajornat. Si fas servir un servidor de correu propi, cada canvi es comunica als administradors que tenen una adreça electrònica.",
+  "venue_details.iban_format":
+    "L’IBAN ha de començar pel codi del país, com ara ES, i tenir la longitud i els caràcters que corresponen al país.",
+  "venue_details.iban_checksum": "Els dígits de control de l’IBAN no coincideixen.",
+  "venue_details.bank_iban_required": "L’IBAN és obligatori si hi ha una entitat bancària.",
+  "venue_details.bank_name_length": "El nom de l’entitat bancària admet fins a {max} caràcters.",
+  "venue_details.bank_account_unchanged": "El compte bancari ja és aquest.",
+  "venue_details.bank_account_not_saved": "No s’ha pogut confirmar el canvi de compte bancari.",
+  "venue_details.bank_account_changed": "El compte bancari ha canviat en una altra sessió.",
+  "venue_details.unset": "Sense configurar",
+  "venue_details.loading": "S’estan carregant les dades del local…",
+  "venue_details.required": "Aquest camp és obligatori.",
+  "venue_details.length": "Aquest camp admet fins a 200 caràcters.",
+  "venue_details.cutover": "L’hora ha d’estar entre les 00:00 i les 23:59.",
+  "venue_details.time_zone": "El fus horari no correspon al país del local.",
+  "venue_details.time_zone_current": "{zone} (actual)",
+  "venue_details.review": "Revisa aquests canvis abans de desar-los.",
+  "venue_details.acknowledge": "He revisat els canvis",
+  "venue_details.postcode_invalid": "El codi postal no és vàlid per a aquesta adreça.",
+  "venue_details.province_help": "La província no es pot canviar aquí.",
+  "venue_details.current_clock": "Ara",
+  "venue_details.proposed_clock": "Després de desar",
+  "venue_details.local_time": "Data i hora locals",
+  "venue_details.business_day": "Jornada",
+  "venue_details.transitions": "Pròxims canvis d’hora (en els propers 400 dies)",
+  "venue_details.clock_change": "Canvi d’hora",
+  "venue_details.resolved_cutover": "Inici de la jornada",
+  "venue_details.no_transitions": "No hi ha cap canvi d’hora en els propers 400 dies.",
+  "venue_details.clock_unavailable": "No s’ha pogut previsualitzar el rellotge configurat.",
+  "venue_details.preview_at": "Hora de la previsualització:",
+  "venue_details.times_in_utc": "Hores en UTC",
+  "venue_details.cutover_mapping":
+    "Si l’inici de la jornada cau en un canvi d’hora, aquella nit la jornada pot començar a una hora diferent. Consulta les hores de més amunt.",
+  "venue_details.archive_deadline": "Còpia d’arxiu programada",
+  "venue_details.cloud_deadline": "Còpia de Cloud programada",
+  "venue_details.no_deadline": "Sense programar",
+  "venue_details.preview_loading": "S’està carregant la previsualització del rellotge…",
+  "venue_details.retry_preview": "Torna a previsualitzar el rellotge",
+  "venue_details.clock_warning":
+    "Els horaris d’obertura, les dates especials, les reserves i els horaris excepcionals conserven les seves dates i hores. Els informes anteriors i les hores de treball registrades no canvien. La pròxima còpia de seguretat conserva l’hora. Les còpies posteriors i els correus dels comptes segueixen el nou rellotge.",
+  "venue_details.geography_context":
+    "La ubicació no es pot canviar aquí. Un context fiscal o lingüístic diferent requereix una configuració independent o restablir el local.",
+  "venue_details.sales": "Bloquejat perquè el local ha registrat vendes.",
+  "venue_details.orders": "Bloquejat perquè el local té un historial de comandes.",
+  "venue_details.business_day_history":
+    "Bloquejat perquè el local ha registrat un canvi d’inici de jornada.",
+  "venue_details.changed": "Aquest valor ha canviat en una altra sessió.",
+  "venue_details.invalid": "El valor no és vàlid.",
+  "venue_details.read_only": "Aquest valor és només de lectura.",
+  "venue_details.business_intro": "Aquestes dades consten a les factures i als registres fiscals.",
+  "venue_details.business_help":
+    "Canvia el nom o la raó social només després de registrar el nou nom a l’Agència Tributària. Les factures ja emeses conserven les seves dades.",
+  "venue_details.business_guide": "Dades del negoci a les factures",
+  "venue_privacy.notice_url": "Pàgina de l’avís de privacitat",
+  "venue_privacy.notice_url_placeholder": "p. ex., https://example.com/privacy",
+  "venue_privacy.email": "Correu electrònic de privacitat",
+  "venue_privacy.email_placeholder": "p. ex., privacy@example.com",
+  "venue_privacy.web_address_invalid":
+    "L’adreça web ha de començar per https:// o http://, sense espais, nom d’usuari ni contrasenya, com ara https://example.com/privacy.",
+  "venue_privacy.email_invalid":
+    "L’adreça de correu ha de tenir un format com privacy@example.com.",
+  "venue_privacy.too_long": "El camp admet fins a {max} caràcters.",
+  "venue_privacy.notice_url_help":
+    "La pàgina del teu web on publiques l’avís de privacitat complet. La guia inclou una llista de comprovació i plantilles per als avisos breus que hi enllacen.",
+  "venue_privacy.notice_url_help_label": "Per a què serveix aquesta pàgina",
+  "venue_privacy.notice_url_help_guide": "Plantilles d’avisos de privacitat",
+  "venue_settings.title": "Ajustos del local",
+  "venue_settings.card.business": "Negoci",
+  "venue_settings.card.venue": "Local",
+  "venue_settings.card.business_day": "Jornada",
+  "venue_settings.card.defaults": "Productes nous",
+  "venue_settings.card.privacy": "Privacitat",
+  "venue_settings.takeaway_vat_note": "Aquest és el tipus inicial de cada producte nou.",
+  "venue_settings.loading": "S’està carregant…",
+  "venue_settings.required": "La descripció de l’operació de la factura és obligatòria.",
+  "venue_settings.invalid":
+    "La descripció no és vàlida. Admet fins a 500 caràcters i no admet caràcters de control.",
+  "venue_settings.fix_on_details":
+    "Falta la descripció de l’operació de la factura o no és vàlida.",
+  "venue_settings.retry": "Torna-ho a provar",
+} satisfies Partial<Record<StringKey, string>>;
+
+export const valencianVenueSettings = {
+  "business_day.starts_at_help":
+    "Tria una hora en què el local estiga tancat. Els comptes de taula que encara estiguen oberts en aquell moment tindran un rebut, que no s’imprimirà.",
+  "business_day.today_runs": "La jornada de hui ({day}) va de {start} a {end} i dura {duration}.",
+  "business_day.history": "Els informes anteriors conserven les seues jornades.",
+  "business_day.clock_transition":
+    "Hi ha un canvi d’hora el {date}. El nou inici es pot guardar a partir de {when}.",
+  "menu_settings.default_takeaway_vat": "IVA per a emportar",
+  "menu_settings.takeaway_invalid":
+    "El tipus d’IVA per a emportar per als productes nous no és vàlid.",
+  "venue_details.address_lookup.unavailable": "No s’ha pogut omplir l’adreça.",
+  "venue_details.address_lookup.other_province":
+    "L’adreça és en una altra província i la província no es pot canviar ací.",
+  "venue_details.legal_name_unchanged": "El nom o la raó social ja és este.",
+  "venue_details.registered_same_hint":
+    "En guardar, es copia l’adreça del local. Els canvis posteriors a l’adreça del local no modifiquen el domicili fiscal.",
+  "venue_details.registered_same_unusable":
+    "L’adreça del local no es pot usar com a domicili fiscal.",
+  "venue_details.taxpayer_domicile_note":
+    "Les factures completes que s’emeten a partir d’ara portaran la nova adreça. Les ja emeses conservaran la seua.",
+  "venue_details.taxpayer_domicile_unchanged": "El domicili fiscal ja és este.",
+  "venue_details.bank_account_note":
+    "S’imprimix en les factures dels comptes tancats amb pagament ajornat. Si uses un servidor de correu propi, cada canvi es comunica als administradors que tenen una adreça electrònica.",
+  "venue_details.bank_account_unchanged": "El compte bancari ja és este.",
+  "venue_details.required": "Este camp és obligatori.",
+  "venue_details.length": "Este camp admet fins a 200 caràcters.",
+  "venue_details.review": "Revisa estos canvis abans de guardar-los.",
+  "venue_details.postcode_invalid": "El codi postal no és vàlid per a esta adreça.",
+  "venue_details.province_help": "La província no es pot canviar ací.",
+  "venue_details.proposed_clock": "Després de guardar",
+  "venue_details.transitions": "Pròxims canvis d’hora (en els pròxims 400 dies)",
+  "venue_details.no_transitions": "No hi ha cap canvi d’hora en els pròxims 400 dies.",
+  "venue_details.clock_warning":
+    "Els horaris d’obertura, les dates especials, les reserves i els horaris excepcionals conserven les seues dates i hores. Els informes anteriors i les hores de treball registrades no canvien. La pròxima còpia de seguretat conserva l’hora. Les còpies posteriors i els correus dels comptes seguixen el nou rellotge.",
+  "venue_details.geography_context":
+    "La ubicació no es pot canviar ací. Un context fiscal o lingüístic diferent requerix una configuració independent o restablir el local.",
+  "venue_details.changed": "Este valor ha canviat en una altra sessió.",
+  "venue_details.read_only": "Este valor és només de lectura.",
+  "venue_details.business_intro": "Estes dades consten en les factures i en els registres fiscals.",
+  "venue_details.business_help":
+    "Canvia el nom o la raó social només després de registrar el nou nom en l’Agència Tributària. Les factures ja emeses conserven les seues dades.",
+  "venue_privacy.notice_url_help_label": "Per a què servix esta pàgina",
+  "venue_settings.takeaway_vat_note": "Este és el tipus inicial de cada producte nou.",
+} satisfies Partial<Record<keyof typeof catalanVenueSettings, string>>;

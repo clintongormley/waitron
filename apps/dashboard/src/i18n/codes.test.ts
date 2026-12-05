@@ -14,6 +14,10 @@ it("resolves a known code to its Spanish copy", () => {
   expect(codeMessage("password.invalid", "es")).toBe("Contraseña incorrecta, inténtalo de nuevo");
 });
 
+it.each(["ca-ES", "ca-ES-valencia"])("words an invalid business-day time in %s", (locale) => {
+  expect(codeMessage("venue.business_day_invalid", locale)).toBe("L’hora d’inici no és vàlida.");
+});
+
 it("explains that checking a backup needs free disk space", () => {
   expect(codeMessage("backup.staging_space_low", "en")).toContain("more free disk space");
   expect(codeMessage("backup.staging_space_low", "es")).toContain("más espacio libre en disco");

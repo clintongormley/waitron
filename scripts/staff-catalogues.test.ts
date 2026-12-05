@@ -263,7 +263,21 @@ const topics: { name: string; english: Strings; base: Strings; overrides?: Strin
     base: dashboardPrinterCodeText("ca-ES"),
     overrides: dashboardPrinterCodeText("ca-ES-valencia"),
   },
+  {
+    name: "Catalan and Valencian dashboard Venue settings",
+    english: dashboardVenueSettings(dashboardEnglish),
+    base: dashboardVenueSettings(regionalDashboardCatalogues["ca-ES"]),
+    overrides: dashboardVenueSettings(regionalDashboardCatalogues["ca-ES-valencia"]),
+  },
 ];
+
+function dashboardVenueSettings(strings: Strings): Strings {
+  const sections = /^(business_day|venue_details|venue_privacy|venue_settings)\./;
+  const defaults = /^menu_settings\.(default_takeaway_vat|takeaway_invalid)$/;
+  return Object.fromEntries(
+    Object.entries(strings).filter(([key]) => sections.test(key) || defaults.test(key)),
+  );
+}
 
 function dashboardPrinters(strings: Strings): Strings {
   const sections =

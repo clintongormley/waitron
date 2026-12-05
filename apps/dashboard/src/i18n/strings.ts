@@ -8,6 +8,7 @@ import {
   catalanUsersAndAccessRoles,
   valencianUsersAndAccessRoles,
 } from "./strings/users-and-access-roles.js";
+import { catalanVenueSettings, valencianVenueSettings } from "./strings/venue-settings.js";
 import { TABLE_CUSTOMISATION_STRINGS } from "@waitron/dashboard-kit/src/strings.js";
 import { NO_ACCESS_ROLE_NAMES } from "@waitron/shared";
 export const en = {
@@ -10800,6 +10801,7 @@ export const regionalDashboardCatalogues = {
     ...catalanBackupRecovery,
     ...catalanDevices,
     ...catalanPrinters,
+    ...catalanVenueSettings,
   },
   "ca-ES-valencia": {
     ...valencianSignInAndShell,
@@ -10809,6 +10811,7 @@ export const regionalDashboardCatalogues = {
     ...valencianBackupRecovery,
     ...valencianDevices,
     ...valencianPrinters,
+    ...valencianVenueSettings,
   },
 };
 
