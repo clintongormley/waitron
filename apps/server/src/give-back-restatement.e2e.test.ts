@@ -223,6 +223,36 @@ describe("Every way to give back on a receipt files what the rule picks", () => 
     expect(pressed!.filed).toMatchObject({ correctionKind: "I", total: "-2.00" });
     expect(pressed!.filed.corrects).toEqual(naming(saleId));
   });
+
+  // The 9.00 receipt's 10% is 8.19 and 0.81. Left at 0.04, the restated 0.04 carries VAT that
+  // rounds to nothing; left at 0.05, it would carry a cent the record check wants stated.
+  it("restates the receipt left at 0.04, its VAT rounding to nothing", async () => {
+    const saleId = await nineEuroReceipt();
+
+    await gave(saleId, ask("goodwill", "8.96"));
+
+    const [corrective] = await correctivesOf(saleId);
+    expect(corrective!.filed).toMatchObject({
+      correctionKind: "S",
+      total: "0.04",
+      breakdown: [expect.objectContaining({ rate: "10.00", base: "0.04", vat: "0.00" })],
+    });
+  });
+
+  it("files by differences a give-back that would restate the receipt as 0.05 with no VAT", async () => {
+    const saleId = await nineEuroReceipt();
+
+    await gave(saleId, ask("goodwill", "8.95"));
+
+    const [corrective] = await correctivesOf(saleId);
+    expect(corrective!.restates).toBeNull();
+    expect(corrective!.filed).toMatchObject({
+      correctionKind: "I",
+      total: "-8.95",
+      breakdown: [expect.objectContaining({ rate: "10.00", base: "-8.14", vat: "-0.81" })],
+    });
+    expect(corrective!.filed.corrects).toEqual(naming(saleId));
+  });
 });
 
 describe("Two give-backs pressed one after the other on two tills", () => {

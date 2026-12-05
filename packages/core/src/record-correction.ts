@@ -9,6 +9,7 @@ import {
   centsToDecimal,
   compareDecimal,
   decimal,
+  decimalToBasisPoints,
   decimalToCents,
   localCalendarDate,
   negateDecimal,
@@ -156,8 +157,9 @@ export interface RecordCorrectionInput {
  * the change while `total`, `lines` and the stored breakdown stay the change, when the invoice
  * names nobody (no `fullInvoice`), every earlier correction is a restatement correcting the
  * target itself, the invoice stays above zero after it (a `wholeInvoice` credit never does), and
- * no restated rate would state VAT on no base or a base and VAT of opposite signs, which the
- * record check refuses; otherwise it files by differences.
+ * no restated rate would state VAT on no base, a base and VAT of opposite signs, or no VAT on a
+ * base whose VAT rounds to a cent or more, which the record check refuses; otherwise it files by
+ * differences.
  *
  * A credit as the sale to correct is refused (`sale.correction_not_admitted`, `credit`), then
  * a `reason` present but neither "article_80" nor "other", `fullInvoice` beside `wholeInvoice` with no
@@ -541,7 +543,7 @@ export async function recordCorrection(
  * `sale.correction_breakdown_invalid` when its split does not add up to the restated total or a
  * rate is left with neither its base nor its VAT above zero and one of them below; a plain `Error`
  * when the restated total is not above zero. Null when a restated rate would state VAT on no base,
- * or a base and VAT of opposite signs.
+ * a base and VAT of opposite signs, or no VAT on a base whose VAT rounds to a cent or more.
  */
 async function restatementFigures(
   tx: Transaction,
@@ -566,13 +568,19 @@ async function restatementFigures(
   const cents = restated.vatBreakdown.map((group) => ({
     base: decimalToCents(group.base),
     tax: decimalToCents(group.tax),
+    rate: decimalToBasisPoints(group.rate),
   }));
   if (cents.some(({ base, tax }) => base <= 0 && tax <= 0 && (base < 0 || tax < 0))) {
     throw new AppError("sale.correction_breakdown_invalid", {});
   }
   // The record check (`S1_CUOTA_REPERCUTIDA_SIGN`) refuses a restated rate stating VAT on no base,
-  // or a base and VAT of opposite signs; such a change files by differences instead.
-  if (cents.some(({ base, tax }) => tax !== 0 && (base === 0 || base < 0 !== tax < 0))) {
+  // a base and VAT of opposite signs, or no VAT on a base whose VAT rounds to a cent or more; such
+  // a change files by differences instead.
+  if (
+    cents.some(({ base, tax, rate }) =>
+      tax === 0 ? Math.abs(base * rate) >= 5_000 : base === 0 || base < 0 !== tax < 0,
+    )
+  ) {
     return null;
   }
   return { replaced, restated };
