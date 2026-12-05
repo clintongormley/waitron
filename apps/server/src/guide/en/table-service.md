@@ -1363,6 +1363,9 @@ For another round at the same seat, choose **+ New bill**. Use **Finish table** 
 
 To collect a bill, open **Pay** at the Counter or on the table's bill. In ordinary table service,
 send or remove any unsent items first. **To pay** shows the amount at the top of the Pay screen.
+At a venue that takes tips, **Pay** on a table's whole bill, before the bill is printed or anything
+is paid, first shows the guest their bill, in the receipt's language. Turn the screen to the guest; **Skip** or
+the guest's **Hand back to your waiter** goes on to Pay.
 On a wide screen, take the payment in the order column on the right.
 To leave **Pay**, use your browser’s Back button or back gesture until you return to the Counter
 order or the table’s bill. From a guest’s share, Back takes you to **Split equally** first. If you have

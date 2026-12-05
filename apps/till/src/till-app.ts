@@ -413,6 +413,7 @@ import {
   type TablePayQuote,
   type TablePayQuoteRequest,
 } from "./state/table-pay-quote.js";
+import { guestBillOf } from "./state/guest-bill.js";
 import { requestBillReaderStop, type BillReaderStop } from "./state/bill-reader-stop.js";
 import {
   billAfterItems,
@@ -2342,6 +2343,7 @@ export class TillApp extends LitElement {
   /** The open tab's lines at their locked add-time prices; a tab does not re-price. */
   @state() private tabLines: TabLine[] = [];
   @state() private tabRevision = 0;
+  #receiptTradingName: string | null = null;
   /** The order groups of {@link orderParty}, read with {@link tabLines}; empty with no party. */
   @state() private tabGroups: OrderGroup[] = [];
   /** The kitchen tickets of {@link orderParty} that have not printed, read with {@link tabGroups}. */
@@ -7390,6 +7392,19 @@ export class TillApp extends LitElement {
         .checkedQuote=${open.quote ?? null}
         .refusal=${open.refusal}
         .taken=${open.taken}
+        .guestBill=${guestBillOf(open, this.tipsEnabled, bill, {
+          lines: this.tabLines,
+          receiptTradingName: this.#receiptTradingName,
+          legalName: this.issuer?.venueName ?? "",
+          table: this.tables.find((table) => table.id === this.activeTableId)?.label ?? "",
+          openedAt: new Date().toISOString(),
+          languages: this.receiptLanguages,
+          language: this.#billReceiptLanguageShown(open.billId) || this.invoiceLocale,
+        })}
+        @bill-pay-guest-done=${() => {
+          if (this.billPaying?.id === open.id)
+            this.billPaying = { ...this.billPaying, guestHandedBack: true };
+        }}
         .zeroClose=${counterZeroPay(
           open,
           () => this.#canPayFromFloor() && !this.submitting && !this.#paymentSent(open.billId),
@@ -7820,6 +7835,7 @@ export class TillApp extends LitElement {
         surface: "table",
         billId: open.billId,
         visit: open.visit,
+        guestHandedBack: true,
       });
   }
 
@@ -8791,6 +8807,7 @@ export class TillApp extends LitElement {
       this.#tabLinesCurrent = read;
       this.tabLines = tab.lines;
       this.tabRevision = tab.revision;
+      this.#receiptTradingName = tab.receiptTradingName;
       this.#refreshOpenPayLines(billId);
     } catch {
       if (isCurrent === undefined && read === this.#tabLinesRead && billId === this.activeTabId)
@@ -8830,6 +8847,7 @@ export class TillApp extends LitElement {
         readLines = true;
         this.tabLines = tab.lines;
         this.tabRevision = tab.revision;
+        this.#receiptTradingName = tab.receiptTradingName;
         this.#refreshOpenPayLines(billId);
       }
     } catch {

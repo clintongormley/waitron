@@ -8678,6 +8678,17 @@ and the last payer uses Customer document.
 Readers configured to print their own slips handle their own card payments. The till disables the
 action while sending. The server queues one original for the payment. Use Print queue for copies.
 
+At a venue with tips on, Pay on a table's whole bill with nothing received, held or printed opens
+first on the guest's bill (`till-guest-bill`, `apps/till/src/widgets/guest-bill.ts`; when it shows:
+`showsGuestBill`, `apps/till/src/state/guest-bill.ts`), turned to the guest: no app bar, the
+receipt-language pill (`wt-language-chooser look="pill"`, hidden with one language) and a quiet
+**Skip ›** in the staff language on the top row, the venue's name as the receipt heads it, "Here is
+your bill" (also the dialog's accessible name), the table with the date and time, each dish under
+its customer-facing name, the discounts placed as the receipt places them, and the total, with one
+filled foot button. The guest's language pick changes only this screen. A screen about money
+already moving, Paid or a card being taken, is drawn instead. Skip or the foot button goes on to
+Pay, which does not show the guest's bill again while it stays open.
+
 Table bills open a full-screen Pay panel from the foot. To pay leads with the amount, with the bill
 and tip shown separately. Whole bill starts selected. Split equally, Items and An amount are
 stacked choices with a hint each and a help-mode badge linked to the payment guide. Items opens

@@ -169,3 +169,19 @@ export function guestBillView(source: GuestBillSource): GuestBillView {
     total: source.balance?.total ?? null,
   };
 }
+
+/** The guest's bill for an open Pay, or null where it does not show. */
+export function guestBillOf(
+  open: BillPaying,
+  tipsEnabled: boolean,
+  bill: Pick<PartyBill, "hasPayments" | "total" | "discounts" | "setMenus"> | undefined,
+  facts: Omit<GuestBillSource, "discounts" | "setMenus" | "balance">,
+): GuestBillView | null {
+  if (!showsGuestBill(open, tipsEnabled, bill)) return null;
+  return guestBillView({
+    ...facts,
+    discounts: bill?.discounts ?? [],
+    setMenus: bill?.setMenus,
+    balance: open.balance,
+  });
+}

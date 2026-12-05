@@ -1,0 +1,198 @@
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { page } from "vitest/browser";
+import { guestBillLabelsFor } from "@waitron/country-packs";
+import type { TillApi } from "./api/client.js";
+import {
+  balanceOf,
+  closeBillPay,
+  dialog,
+  emit,
+  flush,
+  openTable,
+  resetBillPayDrafts,
+  stubApi,
+  tableOrder,
+  till,
+} from "../test/bill-pay-app.js";
+import * as party from "../test/party-app-fixture.js";
+import { cleanupWidgets, mountWidget, pageAt, resetPage } from "./widgets/test-helpers.js";
+import { currentLocale, setLocale } from "./i18n/t.js";
+import type { TillApp } from "./till-app.js";
+import "./till-app.js";
+
+beforeEach(() => {
+  setLocale("en");
+  resetBillPayDrafts();
+});
+afterEach(cleanupWidgets);
+
+const tipsVenue = (over: Record<string, unknown> = {}) => ({
+  getTill: vi.fn().mockResolvedValue({ ...till, tipsEnabled: true, ...over }),
+});
+
+async function mountApp(overrides: Record<string, unknown> = {}) {
+  const api = stubApi({
+    ...tipsVenue(),
+    putLocale: vi.fn().mockResolvedValue(undefined),
+    ...overrides,
+  });
+  const { el } = await mountWidget<TillApp>("till-app", { api });
+  return { el, api };
+}
+
+async function openPay(el: TillApp): Promise<void> {
+  const order =
+    el.shadowRoot!.querySelector("till-table-order-screen") ??
+    (await openTable(el, ["payment.take"]));
+  vi.clearAllMocks();
+  order.shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!.click();
+  await flush(el);
+  await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
+}
+
+const guestBill = (el: TillApp) => dialog(el)?.shadowRoot?.querySelector("till-guest-bill") ?? null;
+const quietPay = (el: TillApp) => dialog(el)?.shadowRoot?.querySelector("[data-quiet-pay]") ?? null;
+
+async function handBack(el: TillApp, control: "skip" | "done"): Promise<void> {
+  await vi.waitFor(() => expect(guestBill(el)).not.toBeNull());
+  const shown = guestBill(el)!;
+  await shown.updateComplete;
+  shown.shadowRoot!.querySelector<HTMLElement>(`[data-guest-${control}]`)!.click();
+  await flush(el);
+}
+
+describe("the guest's bill in the till", () => {
+  it("opens first on Pay from the order screen", async () => {
+    const { el } = await mountApp();
+    await openPay(el);
+
+    await vi.waitFor(() => expect(guestBill(el)).not.toBeNull());
+    expect(quietPay(el)).toBeNull();
+  });
+
+  it("opens first on Pay from the floor's Pay", async () => {
+    await pageAt(390, 844);
+    const { el } = await party.mountApp(
+      {
+        getTill: vi.fn(async () => ({
+          ...party.till,
+          tipsEnabled: true,
+          capabilities: ["take-orders", "take-cash"],
+        })),
+        getBillBalance: vi.fn(async (workingOrderId: string) =>
+          balanceOf({ workingOrderId, total: "30.00", outstanding: "30.00" }),
+        ),
+        getTablesState: vi.fn(async () => [
+          party.seated({
+            signals: [{ kind: "bill_requested", requestedAt: "2026-11-01T12:00:00Z" }],
+          }),
+        ]),
+      },
+      { smallScreen: true },
+    );
+    await party.toFloor(el, ["payment.take"]);
+    onTestFinished(resetPage);
+    await page.getByRole("button", { name: "Pay · Table 4", exact: true }).click();
+
+    await vi.waitFor(() => expect(guestBill(el)).not.toBeNull());
+  });
+
+  it.each([false, true])("Back closes Pay to the table (after Skip: %s)", async (skipped) => {
+    const { el } = await mountApp();
+    await openPay(el);
+    if (skipped) await handBack(el, "skip");
+    else await vi.waitFor(() => expect(guestBill(el)).not.toBeNull());
+    history.back();
+
+    await expect.poll(() => dialog(el)).toBeNull();
+    expect(tableOrder(el)?.orderId).toBe("wo-4");
+  });
+
+  it.each(["skip", "done"] as const)(
+    "%s goes on to Pay and Edit does not bring the guest's bill back",
+    async (control) => {
+      const { el } = await mountApp();
+      await openPay(el);
+      await handBack(el, control);
+
+      await vi.waitFor(() => expect(quietPay(el)).not.toBeNull());
+      expect(guestBill(el)).toBeNull();
+      emit(dialog(el)!, "bill-pay-edit");
+      await flush(el);
+      expect(guestBill(el)).toBeNull();
+      expect(quietPay(el)).not.toBeNull();
+    },
+  );
+
+  it("does not show the guest's bill again when a deferred close is cancelled", async () => {
+    const { el } = await mountApp({
+      getTill: vi.fn().mockResolvedValue({
+        ...till,
+        tipsEnabled: true,
+        capabilities: [...till.capabilities, "close-deferred"],
+      }),
+      readCurrentOrders: vi.fn().mockResolvedValue({
+        revision: 3,
+        hasGroups: false,
+        nextDisplayNumber: 1,
+        retainedCourses: [],
+        reminder: null,
+        groups: [],
+        ungrouped: [],
+      }),
+    });
+    await openPay(el);
+    await handBack(el, "skip");
+    emit(dialog(el)!, "bill-pay-deferred");
+    await flush(el);
+    const closing = () => el.shadowRoot!.querySelector("till-deferred-close-dialog");
+    await vi.waitFor(() => expect(closing()).not.toBeNull());
+    emit(closing()!, "deferred-close-cancel");
+    await vi.waitFor(() => expect(quietPay(el)).not.toBeNull());
+
+    expect(guestBill(el)).toBeNull();
+  });
+
+  it("opens again on a fresh Pay after Pay was closed", async () => {
+    const { el } = await mountApp();
+    await openPay(el);
+    await handBack(el, "skip");
+    await closeBillPay(el);
+    await openPay(el);
+
+    await vi.waitFor(() => expect(guestBill(el)).not.toBeNull());
+  });
+
+  it("keeps the guest's language pick inside the guest's bill", async () => {
+    const { el, api } = await mountApp(tipsVenue({ receiptLanguages: ["es-ES", "ca-ES"] }));
+    await openPay(el);
+    await vi.waitFor(() => expect(guestBill(el)).not.toBeNull());
+    const staff = currentLocale();
+    const chooser = guestBill(el)!.shadowRoot!.querySelector("wt-language-chooser")!;
+    emit(chooser, "wt-locale-selected", { code: "ca-ES" });
+    await flush(el);
+
+    expect(vi.mocked(api.putLocale)).not.toHaveBeenCalled();
+    expect(currentLocale()).toBe(staff);
+    expect(el.shadowRoot!.querySelector("wt-unsaved-changes")?.open ?? false).toBe(false);
+    await guestBill(el)!.updateComplete;
+    expect(guestBill(el)!.shadowRoot!.querySelector("h2")!.textContent).toBe(
+      guestBillLabelsFor("ca-ES").heading,
+    );
+  });
+
+  it("sends nothing but Pay's own reads between opening and Skip", async () => {
+    const { el, api } = await mountApp(tipsVenue({ receiptLanguages: ["es-ES", "ca-ES"] }));
+    await openPay(el);
+    await vi.waitFor(() => expect(guestBill(el)).not.toBeNull());
+    await handBack(el, "skip");
+
+    const watched = /payment|pay$|^pay|sale|collect|receiptlanguage|adjust|discount|locale/i;
+    const allowed = new Set(["getBillBalance", "previewBillPayment", "getLocales"]);
+    const sent = Object.entries(api as unknown as Record<string, unknown>)
+      .filter(([name, fn]) => watched.test(name) && !allowed.has(name) && vi.isMockFunction(fn))
+      .filter(([, fn]) => vi.mocked(fn as TillApi["pay"]).mock.calls.length > 0)
+      .map(([name]) => name);
+    expect(sent).toEqual([]);
+  });
+});

@@ -22,6 +22,8 @@ export interface PayingOrder {
   /** A bill Find bill pays without loading it into a screen: the edit state its row was read with,
    * sent in place of the basket's, undefined when the row carried none, and its invoice. */
   found?: { expectedEdit: BillEditExpected | null | undefined; invoice?: StoredInvoice };
+  /** Skip or the guest's foot button was pressed: this Pay does not show the guest's bill again. */
+  guestHandedBack?: boolean;
 }
 
 export interface BillPaying extends PayingOrder {
@@ -48,8 +50,6 @@ export interface BillPaying extends PayingOrder {
   /** The printed bill this window paid from was credited and reopened as the bill it is now on. */
   credited?: BillNotice;
   busy: boolean;
-  /** Skip or the guest's foot button was pressed: this Pay does not show the guest's bill again. */
-  guestHandedBack?: boolean;
 }
 
 /** Pay drawn as its full-screen view, with the device sheet: a table's, or the Counter's Pay panel. */
