@@ -576,7 +576,9 @@ sold-out tiles, the fill recedes to an edge stripe and the label uses the standa
 The Look card, Advanced and Menu Style use `colourValueField` from
 `apps/dashboard/src/widgets/color-field.ts`. The square shows the colour and opens the browser's
 colour window. It matches the height of the labelled `wt-input` code box or the compact box in
-Advanced. Clear the code with ✕ or erase it to restore the default named in the empty box.
+Advanced. The code uses the ordinary field font. Clear the code with ✕ or erase it to restore
+the default named in the empty box.
+[Option D](../superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-9--colour-pickers-a1809).
 
 **A menu's Device Home Page, on the till and in the dashboard's preview.** The till's menu browser
 and the dashboard's Device home page tab draw the tiles and home blocks through

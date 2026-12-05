@@ -550,7 +550,7 @@ describe("layout", () => {
     it(`fits the square, the whole code and its clear button, with status below (${width} px)`, async () => {
       const font = await loadPhoneFont();
       try {
-        const { el, light } = await rowAt(width, "bg", section && 276);
+        const { el, light } = await rowAt(width, "bg", section);
         el.style.setProperty("--wt-font-family", PHONE_FONT);
         await document.fonts.ready;
         await nextFrame();
