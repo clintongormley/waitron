@@ -3281,3 +3281,74 @@ test.each(["mouse", "keyboard"] as const)(
     ).toBe(opening === "keyboard");
   },
 );
+
+test.each(["pressed Space", "lost focus", "pointer reopening", "unchanged focus"] as const)(
+  "handles %s between a programmatic close and its native report",
+  async (between) => {
+    const opener = await mount(
+      '<button>Open editor</button><wt-dialog heading="Edit device"><input aria-label="Device name"></wt-dialog>',
+    );
+    const dialog = host.querySelector<WtDialog>("wt-dialog")!;
+    opener.addEventListener("click", () => (dialog.open = true));
+    await userEvent.click(opener);
+    await dialog.updateComplete;
+    const native = dialog.shadowRoot!.querySelector("dialog")!;
+    const report = new Promise<void>((resolve) => {
+      native.addEventListener(
+        "close",
+        (event) => {
+          event.stopImmediatePropagation();
+          resolve();
+        },
+        { capture: true, once: true },
+      );
+    });
+    if (between === "unchanged focus") await userEvent.keyboard("x");
+    dialog.open = false;
+    await dialog.updateComplete;
+    expect(deepActiveElement()).toBe(opener);
+    expect(opener.matches(":focus-visible")).toBe(false);
+    await report;
+
+    if (between === "lost focus") {
+      await userEvent.keyboard("x");
+      opener.blur();
+    } else if (between === "pressed Space") {
+      await userEvent.keyboard("{Space>}");
+      expect(opener.matches(":focus-visible")).toBe(true);
+    } else if (between === "pointer reopening") {
+      await userEvent.click(opener);
+      await dialog.updateComplete;
+    }
+    native.dispatchEvent(new Event("close"));
+    if (between === "pressed Space") await userEvent.keyboard("{/Space}");
+    if (between === "pressed Space" || between === "pointer reopening") {
+      await dialog.updateComplete;
+      expect(native.open).toBe(true);
+      await userEvent.keyboard("{Escape}");
+      await expect.poll(() => dialog.open).toBe(false);
+    }
+    expect(deepActiveElement()).toBe(opener);
+    expect(opener.matches(":focus-visible")).toBe(between === "pressed Space");
+  },
+);
+
+test("returns quiet pointer focus when a dialog closes before the dialog above it", async () => {
+  const opener = await mount(`<button>Open editor</button>
+    <wt-dialog heading="Edit device"><button>Review changes</button></wt-dialog>
+    <wt-dialog heading="Review changes"><button>Keep editing</button></wt-dialog>`);
+  const [editor, review] = host.querySelectorAll<WtDialog>("wt-dialog");
+  opener.addEventListener("click", () => (editor.open = true));
+  editor.querySelector("button")!.addEventListener("click", () => (review.open = true));
+  await userEvent.click(opener);
+  await editor.updateComplete;
+  await userEvent.keyboard("{Enter}");
+  await review.updateComplete;
+  expect(review.open).toBe(true);
+  editor.open = false;
+  review.open = false;
+  await Promise.all([editor.updateComplete, review.updateComplete]);
+  await closeReportsDelivered();
+  expect(deepActiveElement()).toBe(opener);
+  expect(opener.matches(":focus-visible")).toBe(false);
+});

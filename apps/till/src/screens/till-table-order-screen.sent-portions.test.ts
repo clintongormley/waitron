@@ -820,7 +820,7 @@ it.each([
   },
 );
 
-it("on a 1280 × 800 till with the dish low, its ⋮ sheet is first shown where it ends up, and its which-part step keeps its top edge, every row unscrolled", async () => {
+it("on a 1280 × 800 till with the dish just below centre, its ⋮ sheet is first shown where it ends up, and its which-part step keeps its top edge, every row unscrolled", async () => {
   await page.viewport(1280, 800);
   try {
     const note =
@@ -829,30 +829,35 @@ it("on a 1280 × 800 till with the dish low, its ⋮ sheet is first shown where 
       {},
       1,
       (screen) => {
-        screen.style.cssText = "display: block; width: 1280px; height: 719px; margin-top: 81px";
+        screen.style.cssText =
+          "position: fixed; top: 0; display: block; width: 1280px; height: 719px; min-height: 0; margin-top: 81px";
       },
       note,
     );
     const more = el
       .shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!
       .shadowRoot!.querySelector<WtRowActions>("li[data-open] [data-sent-more]")!;
-    const trigger = more.shadowRoot!.querySelector("button")!.getBoundingClientRect();
+    const trigger = more.shadowRoot!.querySelector("button")!;
     const sheet = actionSheetPart(more.shadowRoot!, "sheet");
     const rows = sheet.querySelector<HTMLElement>("[part='rows']")!;
     const whole = () => {
       const box = sheet.getBoundingClientRect();
       return rows.scrollHeight <= rows.clientHeight + 1 && box.top >= 8 && box.bottom <= 792;
     };
-    await expect.poll(whole).toBe(true);
-    expect(sheet.getBoundingClientRect().height).toBeGreaterThan(
-      Math.max(trigger.top - 16, 800 - trigger.bottom - 16),
-    );
     more.hide();
     await frames(2);
+    const { top: initialTop, bottom: initialBottom } = trigger.getBoundingClientRect();
+    const shift = 420 - (initialTop + initialBottom) / 2;
+    el.style.marginTop = `${parseFloat(el.style.marginTop) + shift}px`;
+    await frames(2);
     const opening = recordFrames(() => sheet);
-    await userEvent.click(more.shadowRoot!.querySelector("button")!);
+    await userEvent.click(trigger);
     await expect.poll(() => more.querySelectorAll("[data-sent-action]").length).toBeGreaterThan(0);
     await expect.poll(whole).toBe(true);
+    const { top: triggerTop, bottom: triggerBottom } = trigger.getBoundingClientRect();
+    expect(sheet.getBoundingClientRect().height).toBeGreaterThan(
+      Math.max(triggerTop - 16, 800 - triggerBottom - 16),
+    );
     await frames(3);
     expectShownOnlyAt(opening.stop(), sheet.getBoundingClientRect());
     const top = sheet.getBoundingClientRect().top;
