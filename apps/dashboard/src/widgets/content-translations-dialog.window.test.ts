@@ -277,24 +277,28 @@ describe("bounded multilingual translation editor", () => {
   it("keeps an edited translation when the window narrows and widens", async () => {
     await page.viewport(1280, 900);
     const settings = { defaultLanguage: "en", languages: ["en", "es", "fr", "it", "pt"] };
-    const { el } = await mount(
-      {
-        getContentTranslationTargets: vi.fn(async (query: TranslationQuery) => ({
-          ...result([row("001", [...query.languages])]),
-          config: settings,
-        })),
-      },
-      settings,
-    );
+    const targets = vi.fn(async (query: TranslationQuery) => ({
+      ...result([row("001", [...query.languages])]),
+      config: settings,
+    }));
+    const { el } = await mount({ getContentTranslationTargets: targets }, settings);
     await edit(el, "Soup");
     await vi.waitFor(() => expect(input(el, "001", "pt")).toBeTruthy());
 
     await page.viewport(390, 900);
-    await vi.waitFor(() => expect(input(el, "001", "pt")).toBeNull());
+    await vi.waitFor(() =>
+      expect(targets.mock.lastCall?.[0].languages).toEqual(["en", "es", "fr"]),
+    );
+    await vi.waitFor(() => expect(button(el, "save").disabled).toBe(false));
+    expect(input(el, "001", "pt")).toBeNull();
     expect(input(el)?.value).toBe("Soup");
 
     await page.viewport(1280, 900);
-    await vi.waitFor(() => expect(input(el, "001", "pt")).toBeTruthy());
+    await vi.waitFor(() =>
+      expect(targets.mock.lastCall?.[0].languages).toEqual(["en", "es", "fr", "it", "pt"]),
+    );
+    await vi.waitFor(() => expect(button(el, "save").disabled).toBe(false));
+    expect(input(el, "001", "pt")).toBeTruthy();
     expect(input(el)?.value).toBe("Soup");
   });
 
