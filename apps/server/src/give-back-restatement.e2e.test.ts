@@ -253,6 +253,27 @@ describe("Every way to give back on a receipt files what the rule picks", () => 
     });
     expect(corrective!.filed.corrects).toEqual(naming(saleId));
   });
+
+  it("files by differences a give-back that would restate the receipt as VAT on no base", async () => {
+    const billId = await tabWith(venue, "Tarta", "Tarta");
+    await fixture.payPart(venue, billId, { cash: "36.00" });
+    const saleId = await fixture.saleOf(venue, billId);
+    // Each Tarta's base rounds down (16.36), so 35.99 given back takes the whole 32.72 base.
+    expect(filedInvoiceOf(venue.db, saleId).breakdown).toEqual([
+      expect.objectContaining({ rate: "10.00", base: "32.72", vat: "3.28" }),
+    ]);
+
+    await gave(saleId, ask("goodwill", "35.99"));
+
+    const [corrective] = await correctivesOf(saleId);
+    expect(corrective!.restates).toBeNull();
+    expect(corrective!.filed).toMatchObject({
+      correctionKind: "I",
+      total: "-35.99",
+      breakdown: [expect.objectContaining({ rate: "10.00", base: "-32.72", vat: "-3.27" })],
+    });
+    expect(corrective!.filed.corrects).toEqual(naming(saleId));
+  });
 });
 
 describe("Two give-backs pressed one after the other on two tills", () => {
