@@ -17,6 +17,7 @@ import type { AllocationPreview, BillBalance } from "../api/payments-api.js";
 import { paysOnNewBill } from "../state/pay-for-items.js";
 import { tableSetMenuBill } from "../state/table-set-menu-bill.js";
 import { billDiscountsViews } from "./bill-discount-row.js";
+import { countedExtraText } from "./dish-format.js";
 import "./set-menu-bill-view.js";
 
 export interface PayLine {
@@ -224,7 +225,19 @@ export function itemsField(field: ItemsField): TemplateResult {
         : html`<till-set-menu-bill-view
             review
             .courseNames=${field.courseNames ?? {}}
-            .bill=${tableSetMenuBill({ total: quote.total, setMenus: bill.setMenus }, bill.lines, [], undefined, [], (line) => line.name ?? "")}
+            .bill=${tableSetMenuBill(
+              { total: quote.total, setMenus: bill.setMenus },
+              bill.lines,
+              [],
+              undefined,
+              [],
+              (line) => {
+                const name = line.name ?? "";
+                return line.parentLineNo == null || name === ""
+                  ? name
+                  : countedExtraText(name, line.quantity);
+              },
+            )}
             .discounts=${{ ...discountViews(bill.discounts, bill.lines, null), readOnly: true }}
           ></till-set-menu-bill-view>`
     }

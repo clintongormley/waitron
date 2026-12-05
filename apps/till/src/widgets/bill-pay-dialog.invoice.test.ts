@@ -123,17 +123,17 @@ describe.each(surfaces)("Pay's invoice choice %s", (_, surface) => {
   it.each([{ picks: [1] }, { picks: [1, 2] }])(
     "hides the source bill's invoice choice when the picked items $picks get their own receipt",
     async ({ picks }) => {
-    const el = await mount({
-      ...surface,
-      invoiceChoiceOffered: true,
-      invoice: office,
-      way: "items",
-      lines: [...twoDishes, { ...twoDishes[0]!, lineNo: 3, lineId: "line-3", name: "Dish 3" }],
-      billName: "Bill 1",
-    });
-    await review(el, ...picks);
-    expect(choice(el)).toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-pay-items-receipt]")).toBeNull();
+      const el = await mount({
+        ...surface,
+        invoiceChoiceOffered: true,
+        invoice: office,
+        way: "items",
+        lines: [...twoDishes, { ...twoDishes[0]!, lineNo: 3, lineId: "line-3", name: "Dish 3" }],
+        billName: "Bill 1",
+      });
+      await review(el, ...picks);
+      expect(choice(el)).toBeNull();
+      expect(el.shadowRoot!.querySelector("[data-pay-items-receipt]")).toBeNull();
     },
   );
 

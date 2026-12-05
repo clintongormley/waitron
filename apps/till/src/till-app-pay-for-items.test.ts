@@ -477,8 +477,20 @@ describe("till-app: Pay for items on a bill of their own", () => {
       ];
     });
     const previewItemPayment = vi.fn(async (_id: string, { picks }: ItemPaymentRequest) => {
-      const amount = ["0.00", "13.00", "26.00", "39.00"][picks.length]!;
-      return itemsPreview({ total: amount, applied: amount });
+      const selected = lines.filter(({ id, parentLineNo }) =>
+        picks.some(({ lineId }) => lineId === (parentLineNo == null ? id : `line-${parentLineNo}`)),
+      );
+      const doubleCheese = picks.some(({ lineId }) => lineId === "line-9");
+      const amount = doubleCheese ? "14.00" : ["0.00", "13.00", "26.00", "39.00"][picks.length]!;
+      return itemsPreview({
+        total: amount,
+        applied: amount,
+        bill: {
+          lines: selected,
+          setMenus: { copies: [], recorded: {}, exact: true, setMenus: [], dishes: [] },
+          discounts: [],
+        },
+      });
     });
     const { el } = await mountApp({
       getBillBalance: vi
@@ -513,13 +525,22 @@ describe("till-app: Pay for items on a bill of their own", () => {
     }
     await reviewItems(el);
 
-    const row = dialog(el)!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-dish-pick-row"]>(
-      "[data-items-review] wt-dish-pick-row",
-    )!;
-    expect(row.quantity).toBe("1");
-    expect(row.description).toBe("Medium · Cheese");
+    const reviewedDish = () =>
+      inDialog(el, "[data-items-review] till-set-menu-bill-view")?.shadowRoot?.querySelector(
+        "[data-bill-dish]",
+      );
+    expect(text(reviewedDish()?.querySelector(".quantity"))).toBe("1");
+    expect(text(reviewedDish()?.querySelector(".more"))).toBe("Medium · Cheese");
     expect(text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("13.00"));
     expect(previewItemPayment.mock.lastCall?.[1].picks).toEqual([{ lineId: "line-1" }]);
+
+    history.back();
+    await expect.poll(() => inDialog(el, "[data-items-continue]")).not.toBeNull();
+    await pressPayDish(el, 1);
+    await pressPayDish(el, 9);
+    await reviewItems(el);
+    expect(text(reviewedDish()?.querySelector(".more"))).toBe("Medium · Cheese ×2");
+    expect(text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("14.00"));
   });
 
   it("pays for two dishes in cash on a bill of their own, shows its receipt, then the table's bill", async () => {
