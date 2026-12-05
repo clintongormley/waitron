@@ -1551,10 +1551,10 @@ it.each([
 
 it("explains why a custom item blocks the switch to takeaway (A1564)", () => {
   expect(codeMessage("order.custom_item_rate_required", "en")).toBe(
-    "This order cannot switch to takeaway because a custom item is missing its takeaway VAT rate.",
+    "This order cannot switch to takeaway while any custom item has no takeaway VAT rate.",
   );
   expect(codeMessage("order.custom_item_rate_required", "es")).toBe(
-    "Este pedido no se puede cambiar a «Para llevar» porque falta el tipo de IVA de un artículo libre.",
+    "Este pedido no se puede cambiar a «Para llevar» mientras haya artículos libres sin un tipo de IVA para llevar.",
   );
 });
 

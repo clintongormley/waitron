@@ -317,8 +317,8 @@ el pase lo marcha. Cuando el camarero
 [pide la preparación](kitchen-service.md#request-cooking), su tarjeta pasa a **Por marchar** y el
 plato dice **Esperando al pase · Parrilla**. Toca **Marchar** en la tarjeta para enviar a sus
 estaciones los platos que esperan a este pase; la tarjeta pasa entonces a **En curso**. Si la mesa
-ha cambiado desde la última lectura de la pantalla, no se envía nada y la pantalla dice **La
-pantalla se ha actualizado: revísala y vuelve a pulsar.**
+ha cambiado desde la última lectura de la pantalla, no se envía nada. La pantalla dice **No se
+pudo completar la acción. La pantalla se ha actualizado.**
 
 Si la estación de un plato está cerrada, el plato dice **Parrilla está cerrada: cambia el plato de
 estación desde la caja o abre Parrilla por hoy**, y **Marchar** sigue desactivado hasta que se haga

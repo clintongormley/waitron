@@ -822,8 +822,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Una de estas cuentas es para tomar aquí y la otra para llevar, así que los platos no pueden pasar de una a otra.",
   },
   "order.custom_item_rate_required": {
-    en: "This order cannot switch to takeaway because a custom item is missing its takeaway VAT rate.",
-    es: "Este pedido no se puede cambiar a «Para llevar» porque falta el tipo de IVA de un artículo libre.",
+    en: "This order cannot switch to takeaway while any custom item has no takeaway VAT rate.",
+    es: "Este pedido no se puede cambiar a «Para llevar» mientras haya artículos libres sin un tipo de IVA para llevar.",
   },
 
   "station.no_default": {

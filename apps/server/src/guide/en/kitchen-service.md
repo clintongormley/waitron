@@ -280,8 +280,8 @@ the pass fires it. When the waiter
 [requests cooking](kitchen-service.md#request-cooking), its card moves to **To fire** and the dish
 says **Waiting for the pass · Grill**. Tap **Fire** on the card to send its dishes that wait for
 this pass to their stations; the card then moves to **In progress**. If the table changed since the
-screen last read it, nothing is sent and the screen says **The screen has been refreshed: check it
-and press again.**
+screen last read it, nothing is sent. The screen says **The action did not go through. The screen
+has been refreshed.**
 
 If a dish's station is closed, the dish says **Grill is closed: move the dish to another station
 from the till, or open Grill for today**, and **Fire** stays off until one of those is done. An
