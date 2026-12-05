@@ -57,6 +57,7 @@ function flanLine(over: Partial<TabLine> = {}): TabLine {
     changesAfterSending: "held-or-waiting",
     id: "l-flan",
     name: "Flan",
+    customerName: "Flan",
     lineNo: 1,
     groupId: "g3",
     productId: flan.id,

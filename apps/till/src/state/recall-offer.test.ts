@@ -7,6 +7,7 @@ import { recallOffer } from "./recall-offer.js";
 function line(fields: Partial<TabLine>): TabLine {
   return {
     id: "dish",
+    customerName: "Sirloin steak",
     stationId: "grill",
     changesAfterSending: null,
     movable: true,

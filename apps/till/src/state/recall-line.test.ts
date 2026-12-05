@@ -25,6 +25,7 @@ const doneness: OfferedModifier = {
 function line(fields: Partial<TabLine>): TabLine {
   return {
     id: "line",
+    customerName: "Sirloin steak",
     stationId: null,
     changesAfterSending: null,
     movable: true,
