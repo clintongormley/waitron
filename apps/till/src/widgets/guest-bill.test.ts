@@ -249,6 +249,44 @@ describe("till-guest-bill", () => {
     expect(text(el, "[data-guest-skip]")).toBe(t("guest_bill.skip", "es"));
   });
 
+  it("heads the open language menu in the guest's language, not the staff's", async () => {
+    const heading = async (el: TillGuestBill) => {
+      await chip(el)!.updateComplete;
+      await userEvent.click(chip(el)!.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!);
+      await vi.waitFor(() => expect(menuOpen(el)).toBe(true));
+      return chip(el)!.querySelector(".chip-menu-heading")!.textContent!.trim();
+    };
+    const catalan = await mount();
+    await pick(catalan, "ca-ES");
+    expect(await heading(catalan)).toBe("Idioma");
+    cleanupWidgets();
+    setLocale("es");
+    const english = await mount(view({ language: "es-ES" }));
+    await pick(english, "en-GB");
+    expect(await heading(english)).toBe("Language");
+  });
+
+  it("marks each dish's name with the language the names are written in, the rest the guest's", async () => {
+    const el = await mount(
+      view({
+        lines: [{ ...burger, customerName: "Hamburguesa de ternera" }],
+        discounts: [],
+        languages: ["es-ES", "en-GB"],
+        language: "es-ES",
+        total: "14.50",
+      }),
+    );
+    await pick(el, "en-GB");
+    const name = root(el).querySelector("[data-guest-row] [data-guest-name]")!;
+    expect(name.textContent).toBe("Hamburguesa de ternera");
+    expect(name.getAttribute("lang")).toBe("es-ES");
+    const price = root(el).querySelector("[data-guest-row]")!.lastElementChild!;
+    expect(price.closest("[lang]")!.getAttribute("lang")).toBe("en-GB");
+    expect(
+      root(el).querySelector("[data-guest-total]")!.closest("[lang]")!.getAttribute("lang"),
+    ).toBe("en-GB");
+  });
+
   it("reports the guest's pick to its host and leaves the staff language alone", async () => {
     const el = await mount();
     const picks: string[] = [];

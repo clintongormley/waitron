@@ -130,7 +130,7 @@ export class TillGuestBill extends LitElement {
     this.dispatchEvent(new CustomEvent("guest-bill-done", { bubbles: true, composed: true }));
   }
 
-  #languageChip(language: string) {
+  #languageChip(language: string, heading: string) {
     const choices = this.view.languages.map((code) => ({
       key: code,
       label: languageDisplayName(code, code, true, installedContentLanguagePresentation()),
@@ -139,7 +139,7 @@ export class TillGuestBill extends LitElement {
     return choiceChip({
       name: "guest-language",
       label: fill(t("guest_bill.language_chip"), { language: shown }),
-      heading: t("guest_bill.language"),
+      heading,
       chosen: language,
       choices,
       choose: (code) => this.#pick(code),
@@ -157,11 +157,13 @@ export class TillGuestBill extends LitElement {
     const { view } = this;
     const language = guestLanguage(view, this.picked);
     const labels = guestBillLabelsFor(language);
+    // The server words every line in the venue's first receipt language, the first one offered.
+    const namesLanguage = view.languages[0] ?? view.language;
     const opened = `${formatAbsoluteDate(view.shownAt, language)}, ${formatClockTime(view.shownAt, undefined, language)}`;
     return html`<wt-full-screen-panel .bodyLabel=${labels.heading}>
       <header slot="header">
         <div class="top">
-          ${view.languages.length > 1 ? this.#languageChip(language) : nothing}
+          ${view.languages.length > 1 ? this.#languageChip(language, labels.language) : nothing}
           <wt-button class="skip" variant="ghost" data-guest-skip @click=${this.#done}
             >${t("guest_bill.skip")}</wt-button
           >
@@ -180,7 +182,8 @@ export class TillGuestBill extends LitElement {
           (row) => row.id,
           (row) =>
             html`<div class="row" data-guest-row>
-                <span>${row.quantity}</span><span>${row.name}</span
+                <span>${row.quantity}</span
+                ><span lang=${namesLanguage} data-guest-name>${row.name}</span
                 ><span>${row.surcharge ? "+" : ""}${formatMoney(row.price, language)}</span>
               </div>
               ${row.discounts.map((discount) => this.#discount(discount, language))}`,
