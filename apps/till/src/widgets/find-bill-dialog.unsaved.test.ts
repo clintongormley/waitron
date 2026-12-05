@@ -10,6 +10,7 @@ import type { FindBillPayDetail, TillFindBillDialog } from "./find-bill-dialog.j
 import {
   backFromCash,
   cashBackButton,
+  cashKeypad,
   cashScreen,
   deepActive,
   cashField,
@@ -123,13 +124,14 @@ for (const [opener, route] of [
   ["[data-cash]", "Escape"],
   ["[data-collect]", "Back"],
 ] as const) {
-  it(`Cash opened from ${opener} takes focus to its Back, and ${route} hands it back`, async () => {
+  it(`Cash opened from ${opener} takes focus to its keypad, and ${route} hands it back`, async () => {
     const { form } = await mount();
     await userEvent.click(form.shadowRoot!.querySelector<HTMLElement>(opener)!);
     await form.updateComplete;
     expect(cashScreen(form)).not.toBeNull();
-    await expect.poll(deepActive).toBe(cashBackButton(form));
-    await userEvent.keyboard(route === "Back" ? "{Enter}" : "{Escape}");
+    await expect.poll(deepActive).toBe(cashKeypad(form));
+    if (route === "Back") await userEvent.click(cashBackButton(form)!);
+    else await userEvent.keyboard("{Escape}");
     await form.updateComplete;
     expect(cashScreen(form)).toBeNull();
     await expect
@@ -137,6 +139,34 @@ for (const [opener, route] of [
       .toBe(form.shadowRoot!.querySelector(opener)!.shadowRoot!.querySelector("button"));
   });
 }
+it("Enter pressed on Collect and again once Cash is open leaves Cash open, sending nothing", async () => {
+  const { app, form } = await mount();
+  form.shadowRoot!.querySelector("[data-collect]")!.shadowRoot!.querySelector("button")!.focus();
+  // As a held key, whose repeats start after a pause, by when Cash is drawn and has placed focus.
+  await userEvent.keyboard("{Enter>}");
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  await userEvent.keyboard("{Enter>}{/Enter}");
+  await form.updateComplete;
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  expect(cashScreen(form)).not.toBeNull();
+  expect(app.submitted).toEqual([]);
+  expect(deepActive()).toBe(cashKeypad(form));
+});
+it("Enter on the opened Cash screen takes nothing until the cash covers the bill, then takes it", async () => {
+  const { app, form } = await mount();
+  await userEvent.click(form.shadowRoot!.querySelector<HTMLElement>("[data-collect]")!);
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  await userEvent.keyboard("{Enter}");
+  await form.updateComplete;
+  expect(cashScreen(form)).not.toBeNull();
+  expect(app.submitted).toEqual([]);
+  await userEvent.keyboard("30{Enter}");
+  await expect
+    .poll(() => app.submitted)
+    .toEqual([
+      { workingOrderId: "collection-1", tender: { method: "cash", amount: "30" }, invoiced: true },
+    ]);
+});
 it("a Full invoice instead the unsaved question kept leaves a later Escape opening no receipt", async () => {
   const { app, form } = await mount({ bill: { ...debt, receiptSaleId: "s-9" } });
   await reference(form);

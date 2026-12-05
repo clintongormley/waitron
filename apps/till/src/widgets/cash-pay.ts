@@ -534,9 +534,9 @@ export type CashHostScreen = Omit<
 };
 
 /** The full-screen Cash a dialog shows in place of its sheet: the cash chosen, its leave-guard draft
- * and the keypad fitted to the screen. Back leaves it without asking. Opening it focuses its Back,
- * not the cash field, so a phone shows no keyboard of its own; closing it focuses the control that
- * opened it, if the sheet still draws one. */
+ * and the keypad fitted to the screen. Back leaves it without asking. Opening it focuses the keypad
+ * without scrolling to it, so a phone shows no keyboard of its own and Enter takes the cash only once
+ * it is enough; closing it focuses the control that opened it, if the sheet still draws one. */
 export class CashPayHost {
   #shown = false;
   #tendered = "";
@@ -577,7 +577,8 @@ export class CashPayHost {
       },
     );
     this.#host.requestUpdate();
-    if (opening) void focusIn(this.#host, "[data-cash-pay] wt-top-bar");
+    if (opening)
+      void focusIn(this.#host, "[data-cash-pay] till-numeric-pad", { preventScroll: true });
   }
 
   /** Leaves Cash and drops its cash, asking nothing. */

@@ -96,7 +96,7 @@ export function splitEquallyScreen(
       event.stopPropagation();
       history?.startShare();
       start(event.detail);
-      void focusIn(host, "[data-quiet-pay] wt-top-bar", SHARE_WAY);
+      void focusIn(host, ["[data-quiet-pay] wt-top-bar", SHARE_WAY]);
     }}
   ></till-split-equally>`;
 }

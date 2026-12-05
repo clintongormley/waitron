@@ -20,7 +20,7 @@ import {
 } from "../../test/pay-equipment-fixtures.js";
 import type { PresentedPayDetail, TillPresentedPayDialog } from "./presented-pay-dialog.js";
 import {
-  cashBackButton,
+  cashKeypad,
   cashFoot,
   cashScreen,
   deepActive,
@@ -434,14 +434,14 @@ describe("till-presented-pay-dialog: in cash and on another machine", () => {
     const el = await mount({ takesReaderCard: false });
     const paid = capture<PresentedPayDetail>(el, "presented-pay");
     await take(el);
-    await expect.poll(deepActive).toBe(cashBackButton(el));
+    await expect.poll(deepActive).toBe(cashKeypad(el));
     const enter = async () => {
-      (deepActive() as HTMLElement | null)?.blur();
       await userEvent.keyboard("{Enter}");
       await el.updateComplete;
     };
     await enter();
     expect(paid).toEqual([]);
+    expect(cashScreen(el)).not.toBeNull();
     await type(el, "tendered", "50");
     await enter();
     expect(field(el, "tendered")!.error).toBe(t("bill_pay.tendered_short"));
