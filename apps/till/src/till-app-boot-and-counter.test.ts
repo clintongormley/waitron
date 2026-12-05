@@ -2643,14 +2643,8 @@ describe("till-app simplified-invoice limit", () => {
   });
 
   it.each([
-    [
-      "en-GB",
-      "This payment cannot issue a full invoice. An order with nothing to pay cannot have one.",
-    ],
-    [
-      "es-ES",
-      "Este cobro no puede emitir una factura completa. Un pedido sin nada que cobrar no puede tenerla.",
-    ],
+    ["en-GB", "This payment cannot issue a full invoice."],
+    ["es-ES", "Este cobro no puede emitir una factura completa."],
   ])("explains the counter F1 refusal in %s and keeps its basket", async (locale, message) => {
     try {
       const { el } = await mountApp({

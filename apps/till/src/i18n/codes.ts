@@ -413,8 +413,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Este pedido supera el límite de una factura simplificada.",
   },
   "sale.full_invoice_unavailable": {
-    en: "This payment cannot issue a full invoice. An order with nothing to pay cannot have one.",
-    es: "Este cobro no puede emitir una factura completa. Un pedido sin nada que cobrar no puede tenerla.",
+    en: "This payment cannot issue a full invoice.",
+    es: "Este cobro no puede emitir una factura completa.",
   },
   "receipt.not_printed": {
     en: "The original has not finished printing. Check its status before confirming handover",

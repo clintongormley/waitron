@@ -25,12 +25,12 @@ describe("the permanent-refusal messages", () => {
   it.each([
     [
       "en-GB",
-      "The invoice record could not be saved for the tax agency. No sale was recorded. Any charge made on the card terminal still stands.",
+      "The invoice record could not be saved for the tax agency. No sale was recorded. The same request would be refused again. Any charge made on the card terminal still stands.",
       "The till could not complete this order because its invoice record could not be saved for the tax agency. No invoice was recorded. Trying again without changes will not help. If it has a full invoice, check its customer's details; if they are right, this is a fault in Waitron.",
     ],
     [
       "es-ES",
-      "No se ha podido guardar el registro de facturación para Hacienda. No se ha registrado la venta. Si ya se hizo un cobro en el datáfono, no se ha anulado.",
+      "No se ha podido guardar el registro de facturación para Hacienda. No se ha registrado la venta. Se volvería a rechazar la misma solicitud. Si ya se hizo un cobro en el datáfono, no se ha anulado.",
       "La caja no ha podido completar este pedido porque no se ha podido guardar su registro de facturación para Hacienda. No se ha registrado ninguna factura. Volver a intentarlo sin hacer cambios no servirá de nada. Si lleva factura completa, revisa los datos del cliente; si son correctos, es un fallo de Waitron.",
     ],
   ])("describes the permanent sale and order refusals in %s", (locale, sale, place) => {

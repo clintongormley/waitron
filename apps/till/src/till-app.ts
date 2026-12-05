@@ -2701,8 +2701,6 @@ export class TillApp extends LitElement {
     );
   }
 
-  /** What a new payment or issued document on `billId` outside Pay is refused with while a bill
-   * payment holds it, naming the button this device draws to reopen that payment. */
   #holdRefusal(billId: string): StringKey | null {
     if (!this.#billPaymentHeld(billId)) return null;
     if (this.#paymentsOut.has(billId)) return "bill_pay.sending";

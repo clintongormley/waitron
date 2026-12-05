@@ -8003,7 +8003,9 @@ describe("till-app: a reader refused at Take payment, and a printer that has gon
       expect(field(el, "cardReaderId").value).toBe("");
       expect(field(el, "cardReaderId").error).toBe(t("bill_pay.reader_not_held"));
       expect(bottom(el)).toBe("");
-      expect(shownText(dialog(el)!.shadowRoot!)).not.toContain(codeMessage("reader.not_held"));
+      expect(shownText(dialog(el)!.shadowRoot!).split(t("bill_pay.reader_not_held"))).toHaveLength(
+        2,
+      );
     });
 
     it("on the presented path through api.pay, says so under the reader field, reads the equipment once, and opens the row with the reader empty", async () => {
@@ -8032,7 +8034,9 @@ describe("till-app: a reader refused at Take payment, and a printer that has gon
       expect(field(el, "cardReaderId").value).toBe("");
       expect(field(el, "cardReaderId").error).toBe(t("bill_pay.reader_not_held"));
       expect(bottom(el)).toBe("");
-      expect(shownText(presented(el)!.shadowRoot!)).not.toContain(codeMessage("reader.not_held"));
+      expect(
+        shownText(presented(el)!.shadowRoot!).split(t("bill_pay.reader_not_held")),
+      ).toHaveLength(2);
     });
 
     const rereads = [

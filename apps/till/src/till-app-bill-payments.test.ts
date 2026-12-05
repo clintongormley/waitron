@@ -7375,7 +7375,7 @@ describe("till-app: a bill payment on the card reader", () => {
         } else if (stopError !== undefined || stopOutcome === "unknown") {
           expect(status).toContain(t("bill_pay.stop_unknown"));
         } else if (stopOutcome === "unavailable") {
-          expect(status?.trim()).toBe("The reader is not ready to cancel.");
+          expect(status?.trim()).toBe("The card reader is not ready to cancel the payment.");
         } else {
           expect(status).toContain(
             stopOutcome === "requested" ? "Stop requested" : "Could not stop the reader",

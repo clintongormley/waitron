@@ -15152,7 +15152,7 @@ describe("till-app", () => {
 
     it("explains that a Find a bill collection still cannot issue a counter F1", async () => {
       expect(await findBillPayRefused({ code: "sale.full_invoice_unavailable", status: 409 })).toBe(
-        "Este cobro no puede emitir una factura completa. Un pedido sin nada que cobrar no puede tenerla.",
+        "Este cobro no puede emitir una factura completa.",
       );
     });
 

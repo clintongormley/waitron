@@ -142,7 +142,6 @@ export function saleRefusalOf(
     case "handover.stepping_down":
     case "fiscal.chain_handed_over":
       return tender.manualCard ? "sale.chain_handed_over_manual_card" : { code: refusal.code };
-    // The till sent nothing here, so an already charged card can still be recorded.
     case NO_BOX_ANSWERING:
       return { code: NO_BOX_ANSWERING };
     case "storage.disk_full":

@@ -1195,7 +1195,8 @@ export const en = {
   "profile.title": "This device's profile",
   "profile.label": "Device profile",
   "profile.switch": "Switch",
-  "tender.tip_not_recorded": "The card was charged, but the tip cannot be recorded on this bill.",
+  "tender.tip_not_recorded":
+    "This bill cannot take a tip. Any charge made on the card terminal still stands.",
   "profile.payment_recovery":
     "Use Check card payments / sign in to see its outcome, then try Switch again. Cancel keeps the current profile.",
   "profile.order_open": "Park or clear the order in progress before switching profile.",
@@ -2121,7 +2122,7 @@ export const en = {
   // A PERMANENT refusal, unlike `sale.error`: retrying cannot work. It must never say nothing was
   // charged, because a settle path can reach it after a card was already charged on a terminal.
   "sale.refused":
-    "The invoice record could not be saved for the tax agency. No sale was recorded. Any charge made on the card terminal still stands.",
+    "The invoice record could not be saved for the tax agency. No sale was recorded. The same request would be refused again. Any charge made on the card terminal still stands.",
   // Their "tell a manager" is the owner's stated exception to never sending the person elsewhere: a
   // waiter at a stopped till has no step of their own (2026-11-06, A1384).
   "sale.disk_full": "Sale not recorded: the box is out of disk space. Tell a manager.",
@@ -2132,7 +2133,7 @@ export const en = {
   "sale.chain_handed_over_manual_card":
     "This box is no longer the main box, so it cannot record this payment. Any charge made on the card terminal still stands.",
   "sale.invoice_changed_manual_card":
-    "The card was charged, but the payment was not recorded because this bill's invoice changed.",
+    "This bill's invoice changed, so the payment was not recorded. Any charge made on the card terminal still stands.",
   "sale.clock_unusable":
     "Payment not recorded: the box's clock is wrong (it reads {date}). Any charge made on the card terminal still stands.",
   "sale.clock_unusable_check":
@@ -2615,7 +2616,7 @@ export const en = {
   "bill_pay.cancel_reader": "Cancel payment",
   "bill_pay.stop_requested": "Stop requested. Checking the payment…",
   "bill_pay.stop_unavailable": "The reader is not ready to cancel.",
-  "bill_pay.stop_unavailable_at_reader": "The reader is not ready to cancel.",
+  "bill_pay.stop_unavailable_at_reader": "The card reader is not ready to cancel the payment.",
   "bill_pay.stop_refused": "Could not stop the reader.",
   "bill_pay.stop_unknown": "The reader may still be waiting.",
   "bill_pay.no_payment_taken": "No payment was taken.",
@@ -4234,7 +4235,7 @@ export const es: Record<StringKey, string> = {
   "profile.label": "Perfil de dispositivo",
   "profile.switch": "Cambiar",
   "tender.tip_not_recorded":
-    "Se ha cobrado con tarjeta, pero la propina no se puede registrar en esta cuenta.",
+    "Esta cuenta no admite propina. Si ya se hizo un cobro en el datáfono, no se ha anulado.",
   "profile.payment_recovery":
     "Usa Comprobar pagos con tarjeta / acceder para consultar el resultado y vuelve a pulsar Cambiar. Cancelar mantiene el perfil actual.",
   "profile.order_open": "Aparca o vacía el pedido en curso antes de cambiar de perfil.",
@@ -5152,7 +5153,7 @@ export const es: Record<StringKey, string> = {
   "sale.payment_in_flight": "Se está cobrando este pedido con tarjeta.",
   "sale.email_unavailable_print": "Esta factura no se puede enviar por correo electrónico.",
   "sale.refused":
-    "No se ha podido guardar el registro de facturación para Hacienda. No se ha registrado la venta. Si ya se hizo un cobro en el datáfono, no se ha anulado.",
+    "No se ha podido guardar el registro de facturación para Hacienda. No se ha registrado la venta. Se volvería a rechazar la misma solicitud. Si ya se hizo un cobro en el datáfono, no se ha anulado.",
   "sale.disk_full":
     "Venta no registrada: el servidor no tiene espacio en disco. Avisa al encargado.",
   "sale.disk_full_manual_card":
@@ -5162,7 +5163,7 @@ export const es: Record<StringKey, string> = {
   "sale.chain_handed_over_manual_card":
     "Este servidor ya no es el servidor principal, así que no puede registrar este pago. Si ya se hizo un cobro en el datáfono, no se ha anulado.",
   "sale.invoice_changed_manual_card":
-    "Se ha cobrado con tarjeta, pero el pago no se ha registrado porque cambió la factura de esta cuenta.",
+    "La factura de esta cuenta cambió, así que el pago no se registró. Si ya se hizo un cobro en el datáfono, no se ha anulado.",
   "sale.clock_unusable":
     "Pago no registrado: la hora del servidor es incorrecta (marca {date}). Si ya se hizo un cobro en el datáfono, no se ha anulado.",
   "sale.clock_unusable_check":
@@ -5644,7 +5645,7 @@ export const es: Record<StringKey, string> = {
   "bill_pay.cancel_reader": "Cancelar cobro",
   "bill_pay.stop_requested": "Cancelación solicitada. Comprobando el cobro…",
   "bill_pay.stop_unavailable": "El lector aún no permite cancelar.",
-  "bill_pay.stop_unavailable_at_reader": "El lector de tarjetas aún no permite cancelar.",
+  "bill_pay.stop_unavailable_at_reader": "El lector de tarjetas aún no permite cancelar este pago.",
   "bill_pay.stop_refused": "No se pudo detener el lector.",
   "bill_pay.stop_unknown": "El lector puede seguir esperando.",
   "bill_pay.no_payment_taken": "No se ha cobrado nada.",
