@@ -8270,6 +8270,37 @@ describe("till-app: giving back a bill payment", () => {
     );
   });
 
+  it("opens Refund directly from the overpaid Table bill and picks the newest cash payment", async () => {
+    const newestCash = { ...cashPaid, id: "cash-new", receivedAt: "2026-09-30T20:06:00.000Z" };
+    const oldCash = { ...cashPaid, id: "cash-old", createdAt: "2026-09-30T20:01:00.000Z" };
+    const card = { ...readerCard, id: "card", createdAt: "2026-09-30T20:08:00.000Z" };
+    const { el } = await mountApp({
+      getPartyBills: vi
+        .fn()
+        .mockResolvedValue([
+          billOf({ hasPayments: true, outstanding: "-30.00", overpaid: "30.00" }),
+        ]),
+      getBillBalance: vi.fn().mockResolvedValue(
+        balanceOf({
+          received: "150.00",
+          outstanding: "-30.00",
+          overpaid: "30.00",
+          payments: [card, oldCash, newestCash],
+        }),
+      ),
+      ...refundReasons(),
+    });
+    const order = await openTable(el);
+    const button = () => order.shadowRoot!.querySelector<HTMLElement>("[data-give-back]");
+    await expect.poll(button).not.toBeNull();
+    button()!.click();
+    await flush(el);
+
+    expect(dialog(el) !== null).toBe(false);
+    expect(refundDialog(el)?.payment.id).toBe("cash-new");
+    expect(refundDialog(el)?.pinFreeUpTo).toBe("30.00");
+  });
+
   it("closes after a full refund of the last payment on a zero-total bill", async () => {
     const bill = billOf({ total: "0.00", outstanding: "0.00", hasPayments: true });
     const holding = balanceOf({
@@ -8309,16 +8340,12 @@ describe("till-app: giving back a bill payment", () => {
     await expect.poll(() => order.shadowRoot!.querySelector("[data-give-back]")).not.toBeNull();
     order.shadowRoot!.querySelector<HTMLElement>("[data-give-back]")!.click();
     await flush(el);
-    await chooseRefundReason(el, "Charged twice");
-    expect(text(inDialog(el, "[data-pay-refunded]"))).toBe(
+    inRefund(el, "[data-refund-continue]")!.click();
+    await flush(el);
+    expect(text(order.shadowRoot!.querySelector("[data-refund-outcome]"))).toBe(
       t("bill_refund.done_cash").replace("{amount}", money("50.00")),
     );
-    const closed = new Promise<void>((resolve) => {
-      dialog(el)!.addEventListener("bill-pay-close", () => resolve(), { once: true });
-    });
-    const back = inDialog(el, "wt-top-bar")!.shadowRoot!.querySelector("wt-button")!;
-    await userEvent.click(back.shadowRoot!.querySelector("button")!);
-    await closed;
+    expect(refundDialog(el)).toBeNull();
     expect(dialog(el)).toBeNull();
 
     emit(tableOrder(el), "pay-tab", { method: "cash", amount: "0.00" });

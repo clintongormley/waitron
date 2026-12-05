@@ -1408,11 +1408,12 @@ a payment method, select it, choose **Continue** and check the amount on the con
 
 **A bill paid more than it comes to.** A bill can take more than it comes to, for example a
 contribution followed by dishes paid on a bill of their own. It then says how much more and
-offers no **Pay**. Choose **Refund €5.00** to refund the extra; no manager's PIN is needed for
-that amount. If the venue takes tips, **Keep €5.00 as tip** keeps it as a tip instead.
+offers **Refund €5.00**. The refund window opens over the bill with a payment and amount already
+chosen. Choose another payment if the guest asks. Check the amount and how it goes back, then
+choose **Refund**. If the venue takes tips, **Keep €5.00 as tip** keeps it as a tip instead.
 
-If the bill comes to €0.00, choose **Close** after you see the refund confirmation. Back on the
-bill, choose **Cash** or **Card** and **Confirm payment** for €0.00 to close it.
+When you see the refund confirmation on a bill that comes to €0.00, choose **Cash** or **Card**
+and **Confirm payment** for €0.00 to close it.
 
 **A receipt or invoice of their own.** When a guest pays part of a bill that has no invoice yet,
 ask whether they want their own receipt or invoice for that amount. In **An amount**, choose **Separate

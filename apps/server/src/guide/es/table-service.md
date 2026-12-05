@@ -1501,12 +1501,12 @@ ventana pide una forma de pago, elígela, pulsa **Continuar** y comprueba el imp
 
 **Una cuenta pagada de más.** Una cuenta puede recibir más de lo que suma, por ejemplo una
 aportación seguida de platos cobrados en una cuenta propia. Entonces indica cuánto de más y no
-ofrece **Cobrar**. Elige **Devolver 5,00 €** para devolver lo que sobra; para ese importe no hace
-falta el PIN de un encargado. Si el local acepta propinas, **Dejar 5,00 € de propina** lo guarda
-como propina.
+ofrece **Devolver 5,00 €**. La ventana se abre sobre la cuenta con el pago y el importe ya
+elegidos. Elige otro pago si el cliente te lo pide. Comprueba el importe y cómo se devuelve, y
+pulsa **Devolver**. Si el local acepta propinas, **Dejar 5,00 € de propina** lo guarda como propina.
 
-Si la cuenta suma 0,00 €, pulsa **Cerrar** cuando veas la confirmación de la devolución. En la
-cuenta, elige **Efectivo** o **Tarjeta** y pulsa **Confirmar cobro** por 0,00 € para cerrarla.
+Cuando veas la confirmación de la devolución en una cuenta de 0,00 €, elige **Efectivo** o
+**Tarjeta** y pulsa **Confirmar cobro** por 0,00 € para cerrarla.
 
 **Un ticket o una factura propios.** Cuando un cliente paga una parte de una cuenta que aún no tiene
 factura, pregúntale si quiere su propio ticket o factura por ese importe. En **Una cantidad**, elige

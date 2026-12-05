@@ -461,6 +461,7 @@ export interface BillRefundRequest {
   appliedAmount: string;
   tipAmount: string;
   reason: string;
+  overpaid?: true;
   override?: { personId: string; pin: string };
   manualConfirmed?: boolean;
   cashInstead?: true;

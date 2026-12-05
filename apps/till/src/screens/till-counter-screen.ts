@@ -211,6 +211,7 @@ export class TillCounterScreen extends LitElement {
   /** The retrieved order's bill balance, undefined while reading it. */
   @property({ attribute: false }) overpaidBalance: BillBalance | null | undefined = null;
   @property({ type: Boolean }) overpaidBusy = false;
+  @property({ attribute: false }) refundOutcome?: string;
   /** Keep as tip needs `payment.take` and tips on. */
   @property({ type: Boolean }) keepsTips = false;
   @property() cardProvider: CardProvider = "none";
@@ -656,6 +657,11 @@ export class TillCounterScreen extends LitElement {
     const totals = billOrderTotals({
       balance: balance ?? null,
       draftTotal,
+      closeLabel:
+        !this.orderInFlight && !this.payHeld && this.stage === "order"
+          ? t("bill_refund.counter_order")
+          : undefined,
+      refundOutcome: this.refundOutcome,
       tipsEnabled: this.keepsTips,
       busy: this.overpaidBusy,
       onGiveBack: (excess) => this.#emit("counter-give-back", { excess }),

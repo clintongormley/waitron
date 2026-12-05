@@ -2402,7 +2402,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       return el;
     }
 
-    it("at the Counter retrieving an order paid over its total says nothing negative is to pay", async () => {
+    it("at the Counter reopening an overpaid order shows the excess without asking for payment", async () => {
       const el = await retrieved({
         listWorkingOrders: vi
           .fn()
@@ -2414,17 +2414,16 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
             workingOrderId: "wo-1",
             total: "90.00",
             received: "95.00",
+            outstanding: "-5.00",
             overpaid: "5.00",
           }),
         ),
       });
 
-      expect(text(el.shadowRoot!.querySelector(".error"))).toBe(
-        [
-          t("table.bill_to_pay").replace("{amount}", money("0.00")),
-          t("bill.pay_with_bill_payments"),
-        ].join(". "),
+      expect(text(counter(el).shadowRoot!.querySelector("[data-overpaid]"))).toContain(
+        money("5.00"),
       );
+      expect(el.shadowRoot!.querySelector(".error")).toBeNull();
     });
 
     async function pickFirst(el: TillApp): Promise<string> {
@@ -2582,7 +2581,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       notice!.querySelector<HTMLElement>("[data-give-back]")!.click();
       await flush(el, 6);
 
-      expect(dialog(el)!.balance?.workingOrderId).toBe("wo-1");
+      expect(dialog(el)).toBeNull();
       const giving =
         el.shadowRoot!.querySelector<HTMLElementTagNameMap["till-bill-refund-dialog"]>(
           "till-bill-refund-dialog",
@@ -2799,26 +2798,38 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
         el.shadowRoot!.querySelector<HTMLElementTagNameMap["till-bill-refund-dialog"]>(
           "till-bill-refund-dialog",
         )!;
-      const combo = refund.shadowRoot!.querySelector(
-        'wt-combobox[name="reason"]',
-      ) as HTMLElementTagNameMap["wt-combobox"];
-      await expect.poll(() => combo.options[0]?.value).toBeDefined();
-      combo.dispatchEvent(
-        new CustomEvent("wt-change", {
-          detail: { value: combo.options[0]!.value },
-          bubbles: true,
-          composed: true,
-        }),
-      );
-      await flush(el);
+      expect(dialog(el)).toBeNull();
       refund.shadowRoot!.querySelector<HTMLElement>("[data-refund-continue]")!.click();
       await flush(el, 8);
 
       expect(api.refundBillPayment).toHaveBeenCalledOnce();
+      expect(api.refundBillPayment).toHaveBeenCalledWith(
+        "wo-1",
+        "pay-1",
+        expect.objectContaining({ appliedAmount: "5.00", tipAmount: "0.00", overpaid: true }),
+        expect.anything(),
+      );
       expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-1", { ifOwed: true });
       expect(counter(el).store.id).not.toBe("wo-1");
       expect(counter(el).shadowRoot!.querySelector("[data-overpaid]")).toBeNull();
       expect(el.shadowRoot!.querySelector(".error")).toBeNull();
+    });
+
+    it("keeps the Counter refund open when the box refuses the amount", async () => {
+      const el = await leftOverpaid({
+        refundBillPayment: vi
+          .fn()
+          .mockRejectedValue({ code: "bill.refund_exceeds_payment", applied: "4.00", status: 409 }),
+      });
+      counter(el).shadowRoot!.querySelector<HTMLElement>("[data-give-back]")!.click();
+      await flush(el, 6);
+      const refund = () => el.shadowRoot!.querySelector("till-bill-refund-dialog");
+      refund()!.shadowRoot!.querySelector<HTMLElement>("[data-refund-continue]")!.click();
+      await flush(el, 8);
+      expect(refund()?.refusal).toMatchObject({
+        code: "bill.refund_exceeds_payment",
+        applied: "4.00",
+      });
     });
 
     it("at the Counter Print payment slip names the bill that received the payment", async () => {
@@ -3199,7 +3210,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
         expect(banner(el)).toBe(toPay("40.00"));
       });
 
-      it("at the Counter the banner says nothing is to pay once dishes paid for leave the order paid over its total", async () => {
+      it("at the Counter paying for items clears the remaining-payment banner when the order becomes overpaid", async () => {
         let left: string | null = null;
         const el = await partPaid(
           {
@@ -3212,7 +3223,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
                   ...onWo1,
                   total: "45.00",
                   received: "50.00",
-                  outstanding: "0.00",
+                  outstanding: "-5.00",
                   overpaid: "5.00",
                 },
               );
@@ -3227,7 +3238,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
         emit(dialog(el)!, "bill-pay-close");
         await flush(el);
 
-        expect(banner(el)).toBe(toPay("0.00"));
+        expect(banner(el)).toBe("");
       });
 
       it("at the Counter a payment leaves another message over the order as it was", async () => {
@@ -3457,7 +3468,7 @@ describe("till-app: a bill paid more than it comes to", () => {
     order.shadowRoot!.querySelector<HTMLElement>("[data-give-back]")!.click();
     await flush(el, 6);
 
-    expect(dialog(el)).not.toBeNull();
+    expect(dialog(el)).toBeNull();
     const giving =
       el.shadowRoot!.querySelector<HTMLElementTagNameMap["till-bill-refund-dialog"]>(
         "till-bill-refund-dialog",
@@ -3554,24 +3565,24 @@ describe("till-app: giving back money just taken on this bill", () => {
     if (overpaid === "0.00") {
       await openDialog(el, "rest");
       await press(el, `[data-payment-refund="${keyed.id}"]`);
+      const combo = inRefund(
+        el,
+        'wt-combobox[name="reason"]',
+      ) as HTMLElementTagNameMap["wt-combobox"];
+      await expect.poll(() => combo.options[0]?.value).toBeDefined();
+      combo.dispatchEvent(
+        new CustomEvent("wt-change", {
+          detail: { value: combo.options[0]!.value },
+          bubbles: true,
+          composed: true,
+        }),
+      );
     } else {
       await flush(el);
       order.shadowRoot!.querySelector<HTMLElement>("[data-give-back]")!.click();
       await flush(el, 6);
       expect(refundDialog(el)!.suggested).toBe(overpaid);
     }
-    const combo = inRefund(
-      el,
-      'wt-combobox[name="reason"]',
-    ) as HTMLElementTagNameMap["wt-combobox"];
-    await expect.poll(() => combo.options[0]?.value).toBeDefined();
-    combo.dispatchEvent(
-      new CustomEvent("wt-change", {
-        detail: { value: combo.options[0]!.value },
-        bubbles: true,
-        composed: true,
-      }),
-    );
     await flush(el);
     inRefund(el, "[data-refund-continue]")!.click();
     await flush(el);
@@ -3608,7 +3619,8 @@ describe("till-app: giving back money just taken on this bill", () => {
         submissionId: expect.any(String),
         appliedAmount: "5.00",
         tipAmount: "0.00",
-        reason: cancelReason.name,
+        reason: "Overpaid",
+        overpaid: true,
         manualConfirmed: true,
       },
     ]);

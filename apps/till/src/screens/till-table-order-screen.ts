@@ -830,6 +830,7 @@ export class TillTableOrderScreen extends LitElement {
   @property({ type: Boolean }) tipsEnabled = false;
   /** A Keep as tip of the bill on screen is unanswered. */
   @property({ type: Boolean }) overpaidBusy = false;
+  @property({ attribute: false }) refundOutcome?: string;
   /** Finish table was refused because a bill is unpaid. */
   @property({ type: Boolean }) finishRefused = false;
   @property({ attribute: false }) mealEnd: MealEndShown | null = null;
@@ -4309,10 +4310,19 @@ export class TillTableOrderScreen extends LitElement {
     return billOrderTotals({
       balance,
       draftTotal: this.#draftBillTotal(draft, balance),
+      closeLabel:
+        this.#shownBill &&
+        !this.#shownBill.invoiceNumber &&
+        !this.#billHasUnsent() &&
+        !this.billPaymentHeld &&
+        !this.paymentConfirmation
+          ? billLabel(this.#shownBill)
+          : undefined,
+      refundOutcome: this.refundOutcome,
       // The server's keep-as-tip route needs `payment.take` (bill-payments-api.ts).
       tipsEnabled: this.tipsEnabled && this.takesPayment,
       busy: this.overpaidBusy,
-      onGiveBack: (excess) => this.#dispatch("refund-excess", { excess }),
+      onGiveBack: (excess) => this.#dispatch("table-give-back", { excess }),
       onKeepAsTip: (overpaid) => this.#dispatch("keep-as-tip", { overpaid }),
     });
   }

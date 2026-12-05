@@ -4,6 +4,7 @@ import { decimal, formatMoney } from "@waitron/shared";
 import type { BillBalance } from "../api/payments-api.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { beingPaidNotice, billOrderTotals } from "./bill-money-notice.js";
+import { paymentOf } from "../../test/bill-pay-app.js";
 
 const money = (amount: string) => formatMoney(decimal(amount), currentLocale());
 const text = (node: Element | null) => (node?.textContent ?? "").replace(/\s+/g, " ").trim();
@@ -76,6 +77,16 @@ describe("bill money notices", () => {
     overpaid({ tipsEnabled: false });
     expect(host.querySelector("[data-give-back]")).not.toBeNull();
     expect(host.querySelector("[data-keep-as-tip]")).toBeNull();
+  });
+
+  it("says when either action closes the bill, and drops the promise with an unsent dish", () => {
+    const paid = balance({ payments: [paymentOf({ applied: "15.00" })] });
+    overpaid({ balance: paid, closeLabel: "Bill 1" });
+    expect(text(host.querySelector("[data-closes-bill]"))).toBe(
+      `Either one closes Bill 1 at ${money("10.00")}.`,
+    );
+    overpaid({ balance: paid });
+    expect(host.querySelector("[data-closes-bill]")).toBeNull();
   });
 
   it("offers only Give back on a bill that comes to nothing, as there is no sale to tip on", () => {

@@ -386,8 +386,8 @@ import {
   payLines,
   paymentAsk,
   paymentNotRecorded,
-  refundOffered,
   refundSubmissionFor,
+  refundOffered,
   refusalOf,
   submissionFor,
   unansweredAfter,
@@ -500,7 +500,6 @@ import {
   renderMergeInvoiceQuestion,
 } from "./screens/table-bill-confirmations.js";
 import {
-  amountToPay,
   billLabel,
   billName,
   billNumberLabel,
@@ -612,6 +611,16 @@ import type { EquipmentCode } from "./state/equipment-nfc.js";
 import { isVersionRefusal } from "./state/menu-refresh.js";
 import { isOrderGone } from "./state/counter-copies-read.js";
 import { movedToTableNotice } from "./screens/bill-money-notice.js";
+import { refundedText } from "./widgets/payment-taken.js";
+import {
+  billRefunding,
+  chooseRefundPayment,
+  directBillRefund,
+  refundNoticeOf,
+  refundBalance,
+  readRefundBalance,
+  renderBillRefunding,
+} from "./screens/till-bill-refund.js";
 import type { ShellAffordance } from "./widgets/till-shell.js";
 import type { BasketRefusal, OrderLine } from "./state/working-order.js";
 import type { StoredLines } from "./widgets/basket.js";
@@ -2754,6 +2763,7 @@ export class TillApp extends LitElement {
   @state() private cancelCreditApprovers?: StaffMember[];
   @state() private cancelCreditApproverError: ApproverRefusal | null = null;
   @state() private billRefunding: BillRefunding | null = null;
+  @state() private refundedOn?: { text: string; current: () => boolean };
   #billRefunds = 0;
   /** The people who can approve the refund being confirmed; set, their PIN prompt is open. */
   @state() private refundApprovers?: StaffMember[];
@@ -4648,7 +4658,10 @@ export class TillApp extends LitElement {
   }
 
   #sayBillPayments(outstanding: string): void {
-    this.errorKey = { billPayments: amountToPay(outstanding) };
+    this.errorKey =
+      compareDecimal(decimal(outstanding), decimal("0")) < 0
+        ? undefined
+        : { billPayments: outstanding };
   }
 
   /** A held basket sends nothing until it is loaded again or cleared, or a refused retry finds its
@@ -7374,7 +7387,7 @@ export class TillApp extends LitElement {
 
   #renderBillPaying(): TemplateResult | typeof nothing {
     const open = this.billPaying;
-    if (open === null) return nothing;
+    if (open === null || open.openingRefund) return this.#renderBillRefunding();
     const quiet = quietPayOf(open);
     const zones = this.deviceZoneSelection?.zones ?? this.profileServiceZones;
     const counterZone = zones.find((zone) => zone.id === this.counterServiceZoneId)?.name;
@@ -8307,44 +8320,27 @@ export class TillApp extends LitElement {
     return this.cardProvider === "simulator" ? { name: t("card.instant_simulator") } : null;
   }
 
-  /** Stop refund approval events before they reach the drawer's override handlers. */
-  #renderBillRefunding(): TemplateResult | typeof nothing {
+  #renderBillRefunding() {
     const open = this.billRefunding;
-    if (open === null) return nothing;
-    const paying = this.#billPayingNow(open.payId);
-    return html`<till-bill-refund-dialog
-        .panelInset=${this.#payOrderPanePlacement(this.billPaying).start}
-        .payment=${open.payment}
-        .suggested=${open.suggested}
-        .pinFreeUpTo=${paying?.balance?.dayClosed ? null : overpaidOf(paying?.balance ?? null)}
-        .takesCash=${this.#takesCash()}
-        .terminal=${open.terminal}
-        .refusal=${open.refusal}
-        .busy=${open.busy}
-        .reasons=${open.reasons}
-        .reasonsLoading=${open.reasonsLoading}
-        @bill-refund-reasons=${(event: Event) => {
-          event.stopPropagation();
-          void this.#loadBillRefundReasons(open.id);
-        }}
-        @bill-refund-continue=${(event: Event) => void this.#onRefundContinue(event)}
-        @bill-refund-close=${() => this.#closeBillRefunding()}
-      ></till-bill-refund-dialog>
-      ${
-        this.refundApprovers === undefined
-          ? nothing
-          : html`<till-supervisor-override-dialog
-              data-refund-approval
-              .reason=${open.asked?.cashInstead ? t("refund_payout.pin") : undefined}
-              .authorizers=${this.refundApprovers}
-              .error=${this.refundApproverError}
-              @override-confirm=${(event: Event) => void this.#onRefundApproverConfirm(event)}
-              @override-cancel=${(event: Event) => {
-                event.stopPropagation();
-                this.#closeRefundApprovers();
-              }}
-            ></till-supervisor-override-dialog>`
-      }`;
+    if (open === null || open.live?.current() === false) return nothing;
+    return renderBillRefunding({
+      open,
+      balance: refundBalance(open, this.billPaying),
+      bill: this.#shownBill(open.billId, open.surface).label ?? t("bill_refund.counter_order"),
+      panelInset: this.#payOrderPanePlacement(open).start,
+      takesCash: this.#takesCash(),
+      approvers: this.refundApprovers,
+      approverError: this.refundApproverError,
+      choose: (payment) => {
+        this.billRefunding =
+          chooseRefundPayment(this.#billRefundingNow(open.id), payment) ?? this.billRefunding;
+      },
+      retryReasons: () => void this.#loadBillRefundReasons(open.id),
+      ask: (event) => void this.#onRefundContinue(event),
+      close: () => this.#closeBillRefunding(),
+      approve: (event) => void this.#onRefundApproverConfirm(event),
+      cancelApproval: () => this.#closeRefundApprovers(),
+    });
   }
 
   #onNewSale(returnToCounter?: () => void): void {
@@ -13116,19 +13112,46 @@ export class TillApp extends LitElement {
     await this.#refreshAfterWrite("held", "refresh.held_after_sale");
   }
 
-  async #openRefund(
-    excess: string,
-    order?: PayingOrder,
-    lines = this.#payLinesOnScreen(true),
-  ): Promise<void> {
-    const open = await this.#openBillPaying("contribution", lines, undefined, order, true);
+  async #openRefund(excess: string, order?: PayingOrder): Promise<void> {
+    const session = this.#operatorSession;
+    const generation = this.#store.loadGeneration;
+    const api = this.api;
+    const current = () =>
+      this.isConnected &&
+      this.api === api &&
+      session === this.#operatorSession &&
+      (order?.surface === "counter"
+        ? !this.#hasLeftCounterOrder(order.billId, session) &&
+          generation === this.#store.loadGeneration
+        : order?.billId === this.activeTabId && order?.visit === this.#orderVisit);
+    const lines =
+      order?.surface === "counter" ? this.#counterPayLines(true) : this.#payLinesOnScreen(true);
+    const open = await this.#openBillPaying(
+      "contribution",
+      lines,
+      undefined,
+      order,
+      true,
+      order === undefined ? undefined : current,
+    );
     const now = open === null ? null : this.#billPayingNow(open.id);
-    // Only on payments just read: a failed read says so above the dialog's action instead.
-    if (now?.balance == null || now.refusal !== null || this.billRefunding !== null) return;
-    const balance = now.balance;
+    if (now === null) return;
+    if (order !== undefined && !current()) return this.#closeBillPaying();
+    const { balance } = now;
+    if (order !== undefined) {
+      const direct = directBillRefund(++this.#billRefunds, now, order, current);
+      if (direct !== undefined) {
+        this.billPaying = null;
+        this.refundedOn = undefined;
+        this.billRefunding = direct;
+        return;
+      }
+      this.billPaying = { ...now, openingRefund: false };
+    }
+    if (balance === null || now.refusal !== null || this.billRefunding !== null) return;
     const offered = balance.payments.filter((payment) => refundOffered(payment, balance.status));
     if (offered.length === 1) this.#refundPayment(now, offered[0]!, excess);
-    else this.billPaying = { ...now, refundExcess: true };
+    else this.billPaying = { ...now, openingRefund: false, refundExcess: true };
   }
 
   /** Persist the Counter basket before the payment window allocates its stored dishes. */
@@ -13343,8 +13366,10 @@ export class TillApp extends LitElement {
       ? undefined
       : { surface: "table", billId: this.activeTabId, visit: this.#orderVisit },
     refunding = false,
+    liveRefund?: () => boolean,
   ): Promise<BillPaying | null> {
-    if (order === undefined || this.billPaying !== null) return null;
+    if (order === undefined || this.billPaying !== null || this.billRefunding?.live?.current())
+      return null;
     const { billId } = order;
     if (this.#unansweredWholePayments.has(billId)) {
       this.errorKey = "sale.unconfirmed";
@@ -13364,6 +13389,7 @@ export class TillApp extends LitElement {
     if (this.billPaying !== null) return null;
     const open: BillPaying = {
       id: ++this.#billPays,
+      openingRefund: liveRefund !== undefined,
       ...order,
       printed:
         order.printed ??
@@ -13400,7 +13426,7 @@ export class TillApp extends LitElement {
       const now = this.#billPayingNow(open.id);
       return now !== null && !now.busy && !this.#billPayLocked(now);
     });
-    await this.#rereadBillPaying(open.id, billId, order);
+    await this.#rereadBillPaying(open.id, billId, order, liveRefund);
     return open;
   }
 
@@ -13438,17 +13464,23 @@ export class TillApp extends LitElement {
     id: number,
     billId: string,
     order?: PayingOrder,
+    current?: () => boolean,
   ): Promise<BillBalance | undefined> {
     const sentAt = ++this.#payTicks;
     let balance: BillBalance;
     try {
-      balance = await this.api.getBillBalance(billId);
+      balance =
+        current === undefined
+          ? await this.api.getBillBalance(billId)
+          : (await readRefundBalance(this.api, billId))!;
+      if (balance === undefined) throw new Error("Unread bill balance");
     } catch {
       const now = this.#billPayingNow(id);
       if (now !== null && now.refusal === null)
         this.billPaying = { ...now, refusal: { code: "unread" } };
       return undefined;
     }
+    if (current?.() === false) return undefined;
     await this.#showBillPayingBalance(id, billId, balance, sentAt, order);
     return balance;
   }
@@ -14542,21 +14574,7 @@ export class TillApp extends LitElement {
   }
 
   #openBillRefunding(open: BillPaying, payment: BillPaymentView, suggested: string | null): void {
-    this.billRefunding = {
-      id: ++this.#billRefunds,
-      payId: open.id,
-      surface: open.surface,
-      billId: open.billId,
-      visit: open.visit,
-      payment,
-      suggested,
-      terminal: false,
-      asked: null,
-      refusal: null,
-      busy: false,
-      reasons: null,
-      reasonsLoading: false,
-    };
+    this.billRefunding = billRefunding(++this.#billRefunds, open, payment, suggested);
     void this.#loadBillRefundReasons(this.billRefunding.id);
   }
 
@@ -14577,7 +14595,8 @@ export class TillApp extends LitElement {
   }
 
   #billRefundingNow(id: number): BillRefunding | null {
-    return this.billRefunding?.id === id ? this.billRefunding : null;
+    const open = this.billRefunding;
+    return open?.id === id && open.live?.current() !== false ? open : null;
   }
 
   #closeBillRefunding(): void {
@@ -14594,15 +14613,15 @@ export class TillApp extends LitElement {
   async #onRefundContinue(event: Event): Promise<void> {
     const asked = (event as CustomEvent<RefundAsk>).detail;
     // The dialog's events come only while it is open. A press while a request is out is dropped.
-    const open = this.billRefunding!;
-    if (open.busy) return;
+    const open = this.billRefunding;
+    if (open === null || open.busy || open.live?.current() === false) return;
     if (open.payment.entry === "manual" && !asked.cashInstead && asked.manualConfirmed !== true) {
       this.billRefunding = { ...open, asked, terminal: true, refusal: null };
       return;
     }
     const sending: BillRefunding = { ...open, asked, refusal: null, busy: true };
     this.billRefunding = sending;
-    const balance = this.#billPayingNow(open.payId)?.balance ?? null;
+    const balance = refundBalance(open, this.billPaying);
     const pinFree = !balance?.dayClosed && givesBackOverpaid(balance, asked);
     if (asked.cashInstead || (asked.manualConfirmed === true && !pinFree))
       await this.#askRefundApprover(open.id);
@@ -14632,8 +14651,8 @@ export class TillApp extends LitElement {
     event.stopPropagation();
     const override = (event as CustomEvent<{ personId: string; pin: string }>).detail;
     // The PIN prompt is drawn only over an open refund dialog.
-    const open = this.billRefunding!;
-    if (open.busy) return;
+    const open = this.billRefunding;
+    if (open === null || open.busy || open.live?.current() === false) return;
     this.refundApproverError = null;
     this.billRefunding = { ...open, refusal: null, busy: true };
     await this.#sendRefund(open, { personId: override.personId, pin: override.pin });
@@ -14710,28 +14729,20 @@ export class TillApp extends LitElement {
     this.#closeBillRefunding();
     if (this.activeTabId === open.billId) this.billBalance = result.balance;
     // Whatever closes the payment dialog closes the refund dialog over it (#closeBillPaying).
-    const paying = this.#billPayingNow(open.payId)!;
-    const before = paying.balance?.status;
+    const paying = open.payId === undefined ? null : this.#billPayingNow(open.payId);
+    const before = (paying?.balance ?? open.live?.balance)?.status;
     if (before !== undefined && before !== "settled" && result.balance.status === "settled")
       void this.#printOwedReceipt(open.billId);
-    this.billPaying = {
-      ...paying,
-      balance: result.balance,
-      taken: null,
-      refunded: {
-        state: result.refund.state,
-        ...(result.refund.refusalReason === "provider_balance_unavailable"
-          ? { refusalReason: result.refund.refusalReason }
-          : {}),
-        amount: moneyPlus(result.refund.appliedAmount, result.refund.tipAmount),
-        method: result.refund.method ?? open.payment.method,
-        terminal: open.asked!.manualConfirmed === true,
-      },
-    };
+    const refunded = refundNoticeOf(open, result.refund);
+    if (paying !== null)
+      this.billPaying = { ...paying, balance: result.balance, taken: null, refunded };
+    else if (open.live)
+      this.refundedOn = { text: refundedText(refunded), current: open.live.current };
     if (open.surface === "counter" && result.balance.status === "settled") {
       if (!this.#hasLeftCounterOrder(open.billId, open.visit)) await this.#newSaleAfterSettled();
       return;
     }
+    if (open.live && open.surface === "counter") return this.#counterBillBalance.refresh();
     await this.#rereadPayingOrder(open, result.balance);
   }
 
@@ -14757,7 +14768,14 @@ export class TillApp extends LitElement {
       this.#closeRefundApprovers();
       this.billRefunding = { ...now, refusal, busy: false };
     }
-    const balance = await this.#rereadBillPaying(open.payId, open.billId);
+    const balance =
+      open.payId === undefined
+        ? await readRefundBalance(this.api, open.billId)
+        : await this.#rereadBillPaying(open.payId, open.billId);
+    const latest = this.#billRefundingNow(open.id);
+    if (latest?.live && balance?.workingOrderId === open.billId)
+      this.billRefunding = { ...latest, live: { ...latest.live, balance } };
+    if (latest?.live && open.surface === "counter") return this.#counterBillBalance.refresh();
     await this.#rereadPayingOrder(open, balance);
   }
 
@@ -15122,6 +15140,7 @@ export class TillApp extends LitElement {
         .payRest=${this.#basketPaidInPart()?.outstanding ?? null}
         .overpaidBalance=${this.#counterBillBalance.balanceFor(this.#basketPaidInPart())}
         .overpaidBusy=${this.overpaidBusy}
+        .refundOutcome=${this.refundedOn?.current() ? this.refundedOn.text : undefined}
         .keepsTips=${this.tipsEnabled && this.permissions.includes("payment.take")}
         .cardProvider=${this.#cardReader()}
         .takesCash=${this.#takesCash()}
@@ -15289,6 +15308,7 @@ export class TillApp extends LitElement {
       .billBalanceFailed=${this.failedBillBalanceFor === this.activeTabId}
       .tipsEnabled=${this.tipsEnabled}
       .overpaidBusy=${this.overpaidBusy}
+      .refundOutcome=${this.refundedOn?.current() ? this.refundedOn.text : undefined}
       .paymentConfirmation=${this.activeTabId === undefined ? undefined : this.#unansweredWholePayments.get(this.activeTabId)}
       .billPaymentHeld=${this.activeTabId !== undefined && this.#billPaymentHeld(this.activeTabId)}
       .finishRefused=${this.finishRefused}
@@ -15515,6 +15535,7 @@ export class TillApp extends LitElement {
           .billBalanceFailed=${this.failedBillBalanceFor === this.activeTabId}
           .tipsEnabled=${this.tipsEnabled}
           .overpaidBusy=${this.overpaidBusy}
+          .refundOutcome=${this.refundedOn?.current() ? this.refundedOn.text : undefined}
           .paymentConfirmation=${this.activeTabId === undefined ? undefined : this.#unansweredWholePayments.get(this.activeTabId)}
           .billPaymentHeld=${this.activeTabId !== undefined && this.#billPaymentHeld(this.activeTabId)}
           .finishRefused=${this.finishRefused}
@@ -16042,17 +16063,18 @@ export class TillApp extends LitElement {
         @bill-balance-retry=${() => void this.#loadBillBalance()}
         @choose-bill-invoice=${(event: Event) => this.#onChooseBillInvoice(event)}
         @refund-excess=${(event: Event) => void this.#onRefundExcess(event)}
+        @table-give-back=${(event: CustomEvent<{ excess: string }>) => (this.activeTabId === undefined ? undefined : void this.#openRefund(event.detail.excess, { surface: "table", billId: this.activeTabId, visit: this.#orderVisit }))}
         @keep-as-tip=${(event: CustomEvent<{ overpaid: string }>) =>
           void this.#onKeepAsTip(event.detail.overpaid)}
         @dining-change=${(event: CustomEvent<{ dining: Dining }>) => void this.#onDiningChange(event)}
         @counter-bill-pay=${(event: Event) => void this.#onCounterBillPay(event)}
         @counter-balance-retry=${() => this.#counterBillBalance.retry()}
         @counter-give-back=${(event: CustomEvent<{ excess: string }>) =>
-          void this.#openRefund(
-            event.detail.excess,
-            { surface: "counter", billId: this.#store.id, visit: this.#operatorSession },
-            this.#counterPayLines(true),
-          )}
+          void this.#openRefund(event.detail.excess, {
+            surface: "counter",
+            billId: this.#store.id,
+            visit: this.#operatorSession,
+          })}
         @counter-keep-as-tip=${(event: CustomEvent<{ overpaid: string }>) =>
           void this.#onCounterKeepAsTip(event.detail.overpaid)}
         @back-to-floor=${() => this.#requestLeave(() => this.#returnToFloor(true))}

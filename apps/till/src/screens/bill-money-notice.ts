@@ -13,6 +13,7 @@ import type { BillBalance } from "../api/payments-api.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { billNumberLabel, overpaidOf } from "../state/bill-state.js";
 import { billTotalPair } from "../widgets/bill-total-pair.js";
+import { liveRefundPayments, refundSuggested } from "./till-bill-refund.js";
 
 /** "Being paid on Bill 3" while the bill's chosen items wait for their card on a bill of their own. */
 export function beingPaidNotice(balance: BillBalance | null): TemplateResult | typeof nothing {
@@ -27,6 +28,8 @@ interface BillOrderTotals {
   balance: BillBalance | null;
   /** Null while the box prices the draft. Undefined uses the saved total. */
   draftTotal?: string | null;
+  refundOutcome?: string;
+  closeLabel?: string;
   tipsEnabled: boolean;
   busy: boolean;
   onGiveBack: (excess: string) => void;
@@ -56,10 +59,14 @@ export function draftBillDue(
 
 export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeof nothing {
   const { balance } = notice;
-  if (balance === null) return nothing;
+  const outcome =
+    notice.refundOutcome === undefined
+      ? nothing
+      : html`<p role="status" data-refund-outcome>${notice.refundOutcome}</p>`;
+  if (balance === null) return outcome;
   const pending = !isZeroDecimal(decimal(balance.reserved));
   const paid = !isZeroDecimal(decimal(balance.received));
-  if (!paid && !pending) return nothing;
+  if (!paid && !pending) return outcome;
   const { draftTotal } = notice;
   const total = draftTotal === undefined ? balance.total : draftTotal;
   const outstanding =
@@ -72,6 +79,16 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
       : difference < 0
         ? subtractDecimal(decimal("0"), outstanding)
         : null;
+  const first = liveRefundPayments(balance)[0];
+  const closes =
+    notice.closeLabel !== undefined &&
+    notice.tipsEnabled &&
+    !notice.busy &&
+    !isZeroDecimal(decimal(balance.total)) &&
+    excess !== null &&
+    first !== undefined &&
+    refundSuggested(balance, first) === excess &&
+    !balance.payments.some(({ refunds }) => refunds.some(({ state }) => state === "pending"));
   return html`<div class="bill-order-totals" ?data-overpaid=${excess !== null}>
     <dl data-bill-totals>
       ${total === null ? nothing : html`<div>${billTotalPair(t("bill_pay.total"), total)}</div>`}
@@ -85,9 +102,11 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
             : nothing
       }
     </dl>
+    ${outcome}
     ${
       excess !== null && draftTotal === undefined
-        ? overpaidActions(notice, excess, balance.total)
+        ? html`${overpaidActions(notice, excess, balance.total)}
+          ${closes ? html`<p data-closes-bill>${fill(t("bill_refund.closes"), { bill: notice.closeLabel!, total: formatMoney(balance.total, currentLocale()) })}</p>` : nothing}`
         : nothing
     }
   </div>`;

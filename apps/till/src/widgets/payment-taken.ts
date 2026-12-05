@@ -119,7 +119,7 @@ export function refundNotice(refunded: RefundNotice | null): TemplateResult | ty
     : html`<p class="taken" role="status" data-pay-refunded>${refundedText(refunded)}</p>`;
 }
 
-function refundedText(refunded: RefundNotice): string {
+export function refundedText(refunded: RefundNotice): string {
   const key: StringKey =
     refunded.state === "failed"
       ? "bill_refund.failed"

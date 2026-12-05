@@ -3974,6 +3974,37 @@ describe("a line write that leaves the bill exactly paid (design §7)", () => {
     expect(fiscalRecordCount(billId)).toBe(0);
   });
 
+  it("keeps the venue's reason on replay of an overpaid refund", async () => {
+    const billId = await tabWith("Paella", "Beer");
+    await raiseLine(billId, 2, "3");
+    const paymentId = paymentIdOf(await contribute(billId, "42.00"));
+    await cancelItemHttp(
+      suite.db,
+      venue.app,
+      venue.cookie,
+      billId,
+      2,
+      "1",
+      await todayLine(suite, billId, 2),
+    );
+
+    const ask = {
+      submissionId: randomUUID(),
+      appliedAmount: "1.00",
+      tipAmount: "0.00",
+      reason: "Overpaid",
+      overpaid: true,
+    } as const;
+    const first = await refund(billId, paymentId, ask);
+    expect(first).toMatchObject({
+      status: 200,
+      json: { refund: { reason: "Pagado de más", state: "completed" } },
+    });
+    const replay = await refund(billId, paymentId, ask);
+    expect(replay).toMatchObject({ status: 200, json: { refund: first.json.refund } });
+    expect(await refundRows(paymentId)).toHaveLength(1);
+  });
+
   it("requires device proof to void a line of a bill with no payments", async () => {
     const billId = await tabWith("Steak", "Cake");
     const { path, body } = await cancelItemRequest(suite.db, billId, 2);
@@ -4224,6 +4255,7 @@ interface RefundBody {
   appliedAmount: string;
   tipAmount: string;
   reason?: string;
+  overpaid?: true;
   override?: { personId: string; pin: string };
   manualConfirmed?: boolean;
 }
