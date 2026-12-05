@@ -1,9 +1,10 @@
-# Shared Cloud signing formats
+# Shared Cloud signing formats and checks
 
 Use `@waitron/contract` inside Waitron when you need the bytes that a box and Cloud
 sign and verify. The package exports the `waitron-cloud-pair-v3`, `waitron-cloud-pair-v4`, `waitron-cloud-pair-v5`,
 `waitron-cloud-machine-v1`, `waitron-cloud-planned-handover-v1`,
-`waitron-cloud-emergency-handover-v1` and `waitron-cloud-access-v1` formats for Node.js.
+`waitron-cloud-emergency-handover-v1` and `waitron-cloud-access-v1` formats for Node.js,
+and the check Waitron uses for a Spanish tax number.
 It has no runtime dependencies on other Waitron packages.
 
 Use `pairingPayload` and `verifyPairingProof` for v3 pairing requests. Pass an empty
@@ -42,6 +43,14 @@ Use the promoted box’s new Cloud public key to verify its two machine requests
 challenge request for the challenge and from the verified confirmation for the submission. Use the
 old box’s installation ID in both requests. On submission, check the request’s origin and installation
 ID against the confirmation. Give each request a fresh ID and carry the handover ID inside the confirmation.
+
+## Spanish tax numbers
+
+Use `validateSpanishNif` to check a Spanish tax number (NIF) the way Waitron does. It ignores
+spaces, hyphens and letter case. An accepted number returns `{ valid: true, normalized, kind }`,
+where `normalized` is the number in upper case without spaces or hyphens and `kind` is `personal`,
+`foreigner`, `tax-assigned-personal` or `entity`. A refused number returns
+`{ valid: false, reason }`, where `reason` is `empty`, `format` or `checksum`.
 
 ## Emergency handover
 

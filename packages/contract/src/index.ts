@@ -56,3 +56,4 @@ export {
   type NodeStanding,
   type SignedMembershipDocument,
 } from "./membership-document.js";
+export { validateSpanishNif, type SpanishNifKind, type SpanishNifResult } from "./spanish-nif.js";

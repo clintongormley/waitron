@@ -17,6 +17,7 @@ import {
   verifyPlannedHandoverConfirmation,
   createLeaseIssuer,
   verifyLease,
+  validateSpanishNif,
   type PairingV4Action,
   type PairingV4Claims,
   type PlannedHandoverConfirmation,
@@ -256,3 +257,9 @@ assert.deepEqual(
   verifyEmergencyHandover(machineProof(emergency), { ...handoverClaims, spare }, now),
   handoverClaims,
 );
+assert.deepEqual(validateSpanishNif("b 1234567-4"), {
+  valid: true,
+  normalized: "B12345674",
+  kind: "entity",
+});
+assert.deepEqual(validateSpanishNif("B12345678"), { valid: false, reason: "checksum" });
