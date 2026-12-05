@@ -7,7 +7,7 @@ import { helpLinkStyles, actionsStyles, errorStyles, statusStyles } from "../for
 import { dispatchProvisionRequested, dispatchSetupGoto } from "../events.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
 import { format, t } from "../i18n/t.js";
-import { modePill, modePillStyles } from "../mode-pill.js";
+import { modePill } from "../mode-pill.js";
 
 /** Renders the provision state the shell maps onto its props; the shell does the POST
  * (`apps/setup/src/setup-app.ts`). */
@@ -20,7 +20,6 @@ export class SetupProvisioningScreen extends LitElement {
     statusStyles,
     errorStyles,
     actionsStyles,
-    modePillStyles,
     css`
       :host {
         display: block;

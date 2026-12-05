@@ -4,6 +4,7 @@ import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-disclosure.js";
 import "@waitron/ui/src/components/wt-icon.js";
+import "@waitron/ui/src/components/wt-lozenge.js";
 import {
   MODES,
   colourToken,
@@ -118,12 +119,6 @@ export class ThemeAdvanced extends LitElement {
         font-size: var(--wt-font-size-sm);
         font-weight: var(--wt-font-weight-normal);
         white-space: nowrap;
-      }
-      .tag {
-        padding: 0 var(--wt-space-2);
-        border: 1px solid var(--wt-color-primary-text);
-        border-radius: var(--wt-radius-full);
-        color: var(--wt-color-primary-text);
       }
       wt-button.link::part(button) {
         font-weight: var(--wt-font-weight-normal);
@@ -303,8 +298,8 @@ export class ThemeAdvanced extends LitElement {
           type: (text) => this.#send({ kind: "type", mode, key, text }),
         })}${
           hand
-            ? html`<span class="status tag" data-test="hand-status-${mode}-${key}"
-                >${t("appearance.set_by_hand")}</span
+            ? html`<wt-lozenge tone="current" data-test="hand-status-${mode}-${key}"
+                >${t("appearance.set_by_hand")}</wt-lozenge
               >`
             : html`<span class="status" data-test="hand-status-${mode}-${key}"
                 >${this.#status(mode, key)}</span

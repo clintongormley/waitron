@@ -1017,11 +1017,12 @@ export class ProductList extends LitElement {
         // every row and a variant is shown or hidden together with its product.
         cell: ({ product, variant }) => {
           if (variant || product.ordering === "public") return nothing;
-          return html`<span
-            part="badge product-detail"
+          return html`<wt-lozenge
+            part="product-detail"
+            tone="neutral"
             data-test="ordering-badge"
             data-ordering=${product.ordering}
-            >${orderingName(product.ordering)}</span
+            >${orderingName(product.ordering)}</wt-lozenge
           >`;
         },
         sortValue: ({ product }) => PRODUCT_ORDERINGS.indexOf(product.ordering),

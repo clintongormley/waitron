@@ -14,6 +14,7 @@ import {
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-icon.js";
+import "@waitron/ui/src/components/wt-lozenge.js";
 import "@waitron/ui/src/components/wt-segmented-control.js";
 import "@waitron/ui/src/components/wt-slider.js";
 import "@waitron/ui/src/components/wt-venue-logo.js";
@@ -253,12 +254,6 @@ export class LookCard extends LitElement {
         list-style: none;
         margin: var(--wt-space-2) 0;
         padding: 0;
-      }
-      .shows-on li {
-        background: var(--wt-color-bg);
-        border: 1px solid var(--wt-color-border);
-        border-radius: var(--wt-radius-full);
-        padding: var(--wt-space-1) var(--wt-space-3);
       }
       .shows-on p {
         margin: var(--wt-space-2) 0;
@@ -1244,10 +1239,10 @@ export class LookCard extends LitElement {
     return html`<section class="shows-on" aria-labelledby="look-shows-on" data-test="look-shows-on">
       <h3 id="look-shows-on">${t("appearance.shows_on")}</h3>
       <ul role="list">
-        <li>${t("appearance.shows_dashboard")}</li>
-        <li>${t("appearance.shows_tills")}</li>
-        <li>${t("appearance.shows_stations")}</li>
-        <li>${t("appearance.shows_print")}</li>
+        <li><wt-lozenge tone="neutral">${t("appearance.shows_dashboard")}</wt-lozenge></li>
+        <li><wt-lozenge tone="neutral">${t("appearance.shows_tills")}</wt-lozenge></li>
+        <li><wt-lozenge tone="neutral">${t("appearance.shows_stations")}</wt-lozenge></li>
+        <li><wt-lozenge tone="neutral">${t("appearance.shows_print")}</wt-lozenge></li>
       </ul>
       <p>${t("appearance.screen_choice")}</p>
       <p data-test="look-customer-menus">

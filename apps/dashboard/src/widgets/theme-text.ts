@@ -4,6 +4,7 @@ import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-icon.js";
+import "@waitron/ui/src/components/wt-lozenge.js";
 import "@waitron/ui/src/components/wt-number-stepper.js";
 import {
   TEXT_SIZE_KEYS,
@@ -115,12 +116,6 @@ export class ThemeTextRows extends LitElement {
         font-weight: var(--wt-font-weight-normal);
         white-space: nowrap;
       }
-      .tag {
-        padding: 0 var(--wt-space-2);
-        border: 1px solid var(--wt-color-primary-text);
-        border-radius: var(--wt-radius-full);
-        color: var(--wt-color-primary-text);
-      }
       wt-button.link::part(button) {
         font-weight: var(--wt-font-weight-normal);
         text-decoration: underline;
@@ -188,8 +183,8 @@ export class ThemeTextRows extends LitElement {
   #status(field: TextField, hand: boolean): TemplateResult {
     const row = field.slice("text.".length);
     return hand
-      ? html`<span class="status tag" data-test="text-status-${row}"
-          >${t("appearance.set_by_hand")}</span
+      ? html`<wt-lozenge tone="current" data-test="text-status-${row}"
+          >${t("appearance.set_by_hand")}</wt-lozenge
         >`
       : html`<span class="status" data-test="text-status-${row}"
           >${t("appearance.worked_out")}</span

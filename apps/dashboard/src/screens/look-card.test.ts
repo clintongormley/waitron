@@ -137,6 +137,13 @@ describe("the read-only Look card", () => {
         "Station screens",
         "Receipts and invoices: the logo",
       ]);
+      expect(
+        [...shows.querySelectorAll("li")].map((place) => [
+          place.children.length,
+          place.firstElementChild?.localName,
+          (place.firstElementChild as (HTMLElement & { tone?: string }) | null)?.tone,
+        ]),
+      ).toEqual(Array(4).fill([1, "wt-lozenge", "neutral"]));
       expect(text(shows)).toContain("Each screen chooses Light, Dark or Device itself.");
       expect(text(shows.querySelector("[data-test=look-customer-menus]"))).toBe(
         "Customer menus have their own style." +

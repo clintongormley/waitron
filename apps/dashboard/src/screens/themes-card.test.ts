@@ -102,40 +102,24 @@ describe("dashboard-themes-card", () => {
     expect(summer.warnings).toHaveLength(1);
     expect(summer.warnings[0]!.mode).toBe("dark");
     expect(text(warning)).toBe("1 hard to read");
-    expect(warning!.querySelector("wt-icon")!.getAttribute("name")).toBe("warning");
   });
 
-  for (const scheme of ["light", "dark"] as const) {
-    it("the In use tag paints with the text and surface colours", async () => {
-      const el = await mount(four, true, scheme);
-      const tag = row(el, "t-lucia")!.querySelector<HTMLElement>("[data-test=tag-in-use]")!;
-      const probe = document.createElement("span");
-      probe.style.backgroundColor = "var(--wt-color-text)";
-      probe.style.color = "var(--wt-color-surface)";
-      tag.after(probe);
-      expect([getComputedStyle(tag).backgroundColor, getComputedStyle(tag).color]).toEqual([
-        getComputedStyle(probe).backgroundColor,
-        getComputedStyle(probe).color,
-      ]);
-      probe.remove();
-    });
-
-    it(`the built in tag has a visible outline without a fill (${scheme})`, async () => {
-      const el = await mount(four, true, scheme);
-      const tag = row(el, "waitron")!.querySelector<HTMLElement>("[data-test=tag-built-in]")!;
-      const pill = getComputedStyle(tag);
-      const probe = document.createElement("span");
-      probe.style.borderColor = "var(--wt-color-border)";
-      probe.style.color = "var(--wt-color-text-muted)";
-      tag.after(probe);
-      expect(pill.backgroundColor).toBe("rgba(0, 0, 0, 0)");
-      expect(pill.borderTopStyle).toBe("solid");
-      expect(pill.borderTopWidth).toBe("1px");
-      expect(pill.borderTopColor).toBe(getComputedStyle(probe).borderTopColor);
-      expect(pill.color).toBe(getComputedStyle(probe).color);
-      probe.remove();
-    });
-  }
+  it("draws Built in, In use and Hard to read as status badges in their tones", async () => {
+    const el = await mount(four, true);
+    const badge = (key: string, test: string) =>
+      row(el, key)!.querySelector<HTMLElement & { tone?: string }>(`[data-test=${test}]`)!;
+    expect(
+      [
+        badge("waitron", "tag-built-in"),
+        badge("t-lucia", "tag-in-use"),
+        badge("t-summer", "tag-hard-to-read"),
+      ].map((each) => [each.localName, each.tone, each.querySelector("wt-icon")]),
+    ).toEqual([
+      ["wt-lozenge", "neutral", null],
+      ["wt-lozenge", "current", null],
+      ["wt-lozenge", "warning", null],
+    ]);
+  });
 
   it("counts two warnings, and words the count in Spanish", async () => {
     const doubled: ThemeView = { ...summer, warnings: [...summer.warnings, ...summer.warnings] };
@@ -252,12 +236,13 @@ describe("the Themes card fits its own width", () => {
             box.clientWidth,
           );
           const edge = box.getBoundingClientRect();
-          const tags = [...table(el).shadowRoot!.querySelectorAll<HTMLElement>("[part~=tag]")];
+          const tags = [...table(el).shadowRoot!.querySelectorAll<HTMLElement>("wt-lozenge")];
           expect(tags.length).toBeGreaterThanOrEqual(3);
           for (const tag of tags) {
             const rect = tag.getBoundingClientRect();
             expect(rect.right, text(tag)).toBeLessThanOrEqual(edge.right);
-            expect(tag.scrollWidth, text(tag)).toBeLessThanOrEqual(tag.clientWidth);
+            const words = tag.shadowRoot!.querySelector("span")!;
+            expect(words.scrollWidth, text(tag)).toBeLessThanOrEqual(words.clientWidth);
           }
         });
       }
@@ -295,13 +280,17 @@ describe("the Themes card fits its own width", () => {
       expect(box.scrollWidth, `${box.scrollWidth} in ${box.clientWidth}`).toBeLessThanOrEqual(
         box.clientWidth,
       );
-      const both = row(el, "t-summer")!.querySelectorAll<HTMLElement>("[part~=tag]");
+      const both = row(el, "t-summer")!.querySelectorAll<HTMLElement>("wt-lozenge");
       expect(both).toHaveLength(2);
       for (const tag of both) {
         expect(tag.getBoundingClientRect().right).toBeLessThanOrEqual(
           box.getBoundingClientRect().right,
         );
       }
+      const [first, second] = [...both].map((tag) => tag.getBoundingClientRect());
+      expect(
+        second!.top === first!.top ? second!.left >= first!.right : second!.top >= first!.bottom,
+      ).toBe(true);
     });
   }
 
@@ -379,8 +368,47 @@ describe("the Themes card fits its own width", () => {
       "1 hard to read",
     );
     expect(name("waitron").querySelector("[data-test=tag-built-in]")).not.toBeNull();
-    expect(name("t-xmas").querySelector("[part~=tag]")).toBeNull();
+    expect(name("t-xmas").querySelector("wt-lozenge")).toBeNull();
   });
+
+  it.each([
+    [900, "waitron", "tag-built-in"],
+    [310, "t-lucia", "tag-in-use"],
+  ] as const)(
+    "puts a badge 8 px after the name without making the row taller (%s px card, supervisor)",
+    async (card, key, test) => {
+      setLocale("en-GB");
+      const plainList: ThemeList = { themes: [lucia, xmas], inUse: "t-lucia" };
+      const el = await sized(card, plainList, false);
+      const nameBox = (rowKey: string) =>
+        row(el, rowKey)!.querySelector(`[data-test=theme-row-${rowKey}]`)!.getBoundingClientRect();
+      const rowBox = (rowKey: string) => row(el, rowKey)!.getBoundingClientRect();
+      const badge = row(el, key)!.querySelector(`[data-test=${test}]`)!.getBoundingClientRect();
+      expect(Math.abs(badge.left - nameBox(key).right - 8)).toBeLessThanOrEqual(0.5);
+      const offset = (rowKey: string) => nameBox(rowKey).top - rowBox(rowKey).top;
+      expect(Math.abs(offset(key) - offset("t-xmas"))).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(rowBox(key).height - rowBox("t-xmas").height)).toBeLessThanOrEqual(0.5);
+    },
+  );
+
+  it.each([
+    [1280, 900, "t-lucia", "tag-in-use"],
+    [1280, 900, "t-summer", "tag-hard-to-read"],
+    [800, 420, "t-lucia", "tag-in-use"],
+    [800, 420, "t-summer", "tag-hard-to-read"],
+  ] as const)(
+    "keeps a row level with a plain row when its Status column holds a badge (%s px window, %s px card, %s)",
+    async (window, card, key, test) => {
+      await page.viewport(window, 800);
+      setLocale("en-GB");
+      const el = await sized(card, four, false);
+      expect(columnKeys(el)).toContain("status");
+      expect(row(el, key)!.querySelector(`td [data-test=${test}]`)).not.toBeNull();
+      expect(row(el, key)!.querySelector("[part~=name-cell] wt-lozenge")).toBeNull();
+      const height = (rowKey: string) => row(el, rowKey)!.getBoundingClientRect().height;
+      expect(Math.abs(height(key) - height("t-xmas"))).toBeLessThanOrEqual(0.5);
+    },
+  );
 
   it("a tag that wraps under the name lines up with it", async () => {
     setLocale("en-GB");
@@ -388,7 +416,7 @@ describe("the Themes card fits its own width", () => {
     const cell = row(el, "t-summer")!;
     const name = cell.querySelector("[data-test=theme-row-t-summer]")!.getBoundingClientRect();
     const tag = cell.querySelector("[data-test=tag-hard-to-read]")!.getBoundingClientRect();
-    expect(tag.top).toBeGreaterThanOrEqual(name.bottom);
+    expect(Math.abs(tag.top - name.bottom - 8)).toBeLessThanOrEqual(0.5);
     expect(tag.left).toBeCloseTo(name.left, 0);
   });
 });

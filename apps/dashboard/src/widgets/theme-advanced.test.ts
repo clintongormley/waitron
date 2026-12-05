@@ -8,6 +8,7 @@ import {
   type ThemeColour,
 } from "@waitron/ui-core/theme";
 import { deriveTheme } from "@waitron/ui-core/theme/waitron";
+import { loadPhoneFont, PHONE_FONT } from "@waitron/ui/src/test-helpers.js";
 import { es } from "../i18n/strings.js";
 import { fill, setLocale, t } from "../i18n/t.js";
 import {
@@ -180,6 +181,9 @@ describe("opened", () => {
     expect(workedOut(el, "dark", "bg")).toBeNull();
     expect(status(el, "light", "primary")).toBe("Brand colour");
     expect(status(el, "dark", "primary")).toBe("Fixed");
+    const tag = q(el, "[data-test=hand-status-light-bg]") as HTMLElement & { tone?: string };
+    expect([tag.localName, tag.tone]).toEqual(["wt-lozenge", "current"]);
+    expect(q(el, "[data-test=hand-status-dark-bg]").localName).toBe("span");
 
     const own = setHand(CREAM, "dark", "primary", "#5fa77a");
     el.draft = own;
@@ -542,23 +546,32 @@ describe("layout", () => {
     for (const label of modeLabels(row)) expect(getComputedStyle(label).display).toBe("none");
   });
 
-  // On a 390 px phone the Look card leaves Advanced 260 px (measured on the dashboard page), where
-  // a hand-set Light line has about 8 px to spare in macOS's fonts; the status check gets 20 px
-  // more, for CI's wider ones.
+  // A 390 px window gives a 310 px Look card, which leaves Advanced 276 px. Whether the status fits
+  // beside the code is measured there in a phone's font, as CI's DejaVu Sans draws far wider.
   for (const [width, section] of [
     [1280, undefined],
     [390, 260],
   ] as const) {
     it(`draws each code field just wide enough for its code, its status beside it (${width} px)`, async () => {
-      const { el } = await rowAt(width, "bg", section && section + 20);
-      for (const mode of ["light", "dark"] as const) {
-        const code = box(codeField(el, mode, "bg"));
-        const inner = codeField(el, mode, "bg").shadowRoot!.querySelector("input")!;
-        expect(code.width, mode).toBeLessThan(140);
-        expect(inner.scrollWidth, mode).toBeLessThanOrEqual(inner.clientWidth);
-        const said = box(q(el, `[data-test=hand-status-${mode}-bg]`));
-        expect(said.left, mode).toBeGreaterThanOrEqual(code.right);
-        expect(Math.abs(centre(said) - centre(code)), mode).toBeLessThanOrEqual(4);
+      const font = await loadPhoneFont();
+      try {
+        const { el, light } = await rowAt(width, "bg", section && 276);
+        el.style.setProperty("--wt-font-family", PHONE_FONT);
+        await document.fonts.ready;
+        await nextFrame();
+        for (const mode of ["light", "dark"] as const) {
+          const code = box(codeField(el, mode, "bg"));
+          const inner = codeField(el, mode, "bg").shadowRoot!.querySelector("input")!;
+          expect(code.width, mode).toBeLessThan(140);
+          expect(inner.scrollWidth, mode).toBeLessThanOrEqual(inner.clientWidth);
+          const said = box(q(el, `[data-test=hand-status-${mode}-bg]`));
+          expect(said.left, mode).toBeGreaterThanOrEqual(code.right);
+          expect(Math.abs(centre(said) - centre(code)), mode).toBeLessThanOrEqual(4);
+        }
+        const badge = box(q(el, "[data-test=hand-status-light-bg]"));
+        expect(box(light).right - badge.right).toBeGreaterThanOrEqual(4);
+      } finally {
+        document.fonts.delete(font);
       }
     });
 
@@ -697,7 +710,7 @@ describe("warnings under the rows", () => {
       expect(line.textContent!.trim().startsWith("Dark screens: ")).toBe(true);
       expect(warningLine(el, "light", key)).toBeNull();
     }
-    expect(rowButton(el, "hand-fix-dark-text")!.textContent!.trim()).toBe("Use #bebebe");
+    expect(rowButton(el, "hand-fix-dark-text")!.textContent!.trim()).toBe("Use #c4c4c4");
     expect(rowButton(el, "hand-fix-dark-bg")).toBeNull();
   });
 });

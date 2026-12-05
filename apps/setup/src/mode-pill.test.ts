@@ -16,42 +16,18 @@ afterEach(() => {
 function rendered(mode: string | undefined): HTMLElement {
   const container = document.createElement("div");
   render(modePill(mode, "some-pill"), container);
-  return container.querySelector<HTMLElement>("span")!;
+  return container.firstElementChild as HTMLElement;
 }
 
-const LOOK = [
-  "border-top-left-radius",
-  "border-bottom-right-radius",
-  "padding-top",
-  "padding-right",
-  "padding-bottom",
-  "padding-left",
-  "background-color",
-  "border-top-color",
-  "border-top-width",
-  "border-top-style",
-  "font-weight",
-  "color",
-] as const;
-
 async function pillOf(tag: string, props: object, testId: string): Promise<HTMLElement> {
-  const { el, host } = await mountWidget<HTMLElement>(tag, props);
-  host.style.setProperty("--wt-color-surface", "rgb(1, 2, 3)");
-  host.style.setProperty("--wt-color-surface-raised", "rgb(4, 5, 6)");
-  host.style.setProperty("--wt-color-border", "rgb(7, 8, 9)");
-  host.style.setProperty("--wt-radius-full", "29px");
-  host.style.setProperty("--wt-space-1", "3px");
-  host.style.setProperty("--wt-space-3", "11px");
+  const { el } = await mountWidget<HTMLElement>(tag, props);
   return el.shadowRoot!.querySelector<HTMLElement>(`[data-test=${testId}]`)!;
 }
 
-const look = (pill: HTMLElement) => {
-  const style = getComputedStyle(pill);
-  return Object.fromEntries(LOOK.map((name) => [name, style.getPropertyValue(name)]));
-};
+const badge = (pill: HTMLElement & { tone?: string }) => [pill.localName, pill.tone];
 
 describe("the mode pill", () => {
-  it("looks the same on the review, provisioning and done screens, drawn from tokens", async () => {
+  it("is the same status badge on the review, provisioning and done screens", async () => {
     const review = await pillOf("setup-review-screen", { draft: { mode: "live" } }, "mode-badge");
     const provisioning = await pillOf(
       "setup-provisioning-screen",
@@ -67,23 +43,26 @@ describe("the mode pill", () => {
       },
       "mode-indicator",
     );
-    expect(look(review)).toMatchObject({
-      "border-top-left-radius": "29px",
-      "padding-top": "3px",
-      "padding-left": "11px",
-      "background-color": "rgb(4, 5, 6)",
-      "border-top-color": "rgb(7, 8, 9)",
-    });
-    expect(look(provisioning)).toEqual(look(review));
-    expect(look(done)).toEqual(look(review));
+    expect([review, provisioning, done].map(badge)).toEqual(
+      Array(3).fill(["wt-lozenge", "success"]),
+    );
   });
 });
 
 describe("modePill", () => {
-  it("is one span carrying the pill class and the given test id", () => {
-    const pill = rendered("demo");
-    expect(pill.className).toBe("mode-pill");
-    expect(pill.dataset.test).toBe("some-pill");
+  it.each([
+    [undefined, "neutral"],
+    ["demo", "neutral"],
+    ["prepare", "neutral"],
+    ["live", "success"],
+    ["someday", "neutral"],
+  ] as const)("draws the mode %s as one status badge in the %s tone", (mode, tone) => {
+    const pill = rendered(mode) as HTMLElement & { tone?: string };
+    expect([pill.localName, pill.tone, pill.dataset.test]).toEqual([
+      "wt-lozenge",
+      tone,
+      "some-pill",
+    ]);
   });
 
   it.each([

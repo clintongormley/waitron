@@ -833,10 +833,16 @@ describe("product-list", () => {
     const root = await tableRoot(el);
     const headers = [...root.querySelectorAll("thead th")].map((cell) => cell.textContent!.trim());
     expect(headers.some((header) => header.startsWith(t("product.ordering")))).toBe(true);
-    const badges = [...root.querySelectorAll<HTMLElement>("[data-test=ordering-badge]")];
+    const badges = [
+      ...root.querySelectorAll<HTMLElement & { tone?: string }>("[data-test=ordering-badge]"),
+    ];
     expect(badges.map((badge) => [badge.dataset.ordering, badge.textContent!.trim()])).toEqual([
       ["staff_only", t("product.ordering_staff_only")],
       ["not_sold_separately", t("product.ordering_not_sold_separately")],
+    ]);
+    expect(badges.map((badge) => [badge.localName, badge.tone])).toEqual([
+      ["wt-lozenge", "neutral"],
+      ["wt-lozenge", "neutral"],
     ]);
     const publicRow = cellUnder(root, "a-dish", t("product.ordering"));
     expect(publicRow.textContent?.trim()).toBe("");
@@ -1516,12 +1522,12 @@ describe("product-list", () => {
       '[data-test=availability-badge][data-state="unavailable"]',
     )!;
     expect([unavailable.localName, unavailable.tone]).toEqual(["wt-lozenge", "neutral"]);
-    for (const test of ["[data-test=ordering-badge]", "[data-test=allergen-state]"]) {
-      const badge = getComputedStyle(root.querySelector<HTMLElement>(test)!);
-      expect(badge.display, test).toBe("inline-flex");
-      expect(parseFloat(badge.borderTopWidth), test).toBeGreaterThan(0);
-      expect(parseFloat(badge.paddingLeft), test).toBeGreaterThan(0);
-    }
+    const allergens = getComputedStyle(
+      root.querySelector<HTMLElement>("[data-test=allergen-state]")!,
+    );
+    expect(allergens.display).toBe("inline-flex");
+    expect(parseFloat(allergens.borderTopWidth)).toBeGreaterThan(0);
+    expect(parseFloat(allergens.paddingLeft)).toBeGreaterThan(0);
   });
 
   it("renders a placeholder (no <img>) when image is null", async () => {

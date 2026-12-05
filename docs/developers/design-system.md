@@ -202,11 +202,12 @@ Waitron's amber, and overriding `--wt-color-success` leaves `--wt-color-tab-read
 
 ### Colour
 
-The contrast rules the palette is held to are listed once, in
+Most of the contrast rules the palette is held to are listed once, in
 `packages/ui-core/src/theme/contrast-rules.ts`: `packages/ui-core/src/tokens/colors.test.ts` runs all of them against the browser's
 resolved tokens, and the theme derivation runs the ones that read a colour a theme writes against a
-venue's colours. A rule of another kind, such as the CIEDE2000 and CIELAB lightness checks of the calm card
-edge and the pulse dim colours, is in `colors.test.ts` alone, and the derivation does not run it.
+venue's colours. A rule written in `colors.test.ts` alone, such as the CIEDE2000 and CIELAB lightness
+checks of the calm card edge and the pulse dim colours, or the dark grey badge's 1.8:1 below, is not
+run by the derivation.
 
 `--wt-color-bg`, `--wt-color-surface`, `--wt-color-surface-raised`, `--wt-color-surface-lifted`,
 `--wt-color-surface-sunken`, `--wt-color-track`, `--wt-color-text`, `--wt-color-text-muted`, `--wt-color-primary`,
@@ -265,7 +266,7 @@ so in the dark theme a sold-out tile sits at the page's own level, below an avai
 `--wt-color-surface`.
 
 `--wt-color-track` is the empty track behind the Opening hours Week's bars, on the page on a wide
-screen and on a card on a phone, behind the Opening hours Month's bars on each date, the fill of the Rota's "Draft" pill on the page, and the part of a `wt-slider`'s range after its thumb: `#cdd0d8` light and `#333945`, the value of `--wt-color-border`,
+screen and on a card on a phone, behind the Opening hours Month's bars on each date, and the part of a `wt-slider`'s range after its thumb: `#cdd0d8` light and `#333945`, the value of `--wt-color-border`,
 dark, 1.4:1 or more from both `--wt-color-bg` and `--wt-color-surface` with `--wt-color-text` at
 4.5:1 or more on it (the "bar track" cases in `packages/ui-core/src/tokens/colors.test.ts`).
 
@@ -508,14 +509,19 @@ its own:
 
 | Token                           | Use                                         | Light     | Dark      |
 | ------------------------------- | ------------------------------------------- | --------- | --------- |
-| `--wt-color-badge-neutral-tint` | the neutral badge's ground                  | `#e8eaef` | `#2f343e` |
+| `--wt-color-badge-neutral-tint` | the neutral badge's ground                  | `#e8eaef` | `#4a5160` |
 | `--wt-color-badge-success-text` | the success badge's words on the ready tint | `#146b4b` | `#4ac08d` |
 
 The other tones reuse existing colours: current is `--wt-color-primary-text` on
 `--wt-color-surface-lifted`, warning `--wt-color-warning` on `--wt-color-notice-warning-tint`, and
 danger `--wt-color-danger` on `--wt-color-notice-danger-tint`. The "status badge colours" cases in
-`colors.test.ts` hold each badge's text at 4.5:1 or more on its ground, in both themes (the current
-badge's pair through the primary-text group).
+`colors.test.ts` hold, in both themes, that each badge's text is 4.5:1 or more on its ground (the
+current badge's pair through the primary-text group), and that the `prefers-color-scheme` blocks give
+both badge colours the same values as the explicit themes. A dark-only case holds the neutral ground
+at 1.8:1 or more from the page, the surface and a card (`--wt-color-bg`, `--wt-color-surface` and
+`--wt-color-surface-raised`). That case is not in `contrast-rules.ts`, so the theme derivation never
+checks it: a venue whose dark page, surface or card colour, set by hand or tinted toward its brand,
+makes the grey badge hard to see gets no warning.
 
 `--wt-color-table-calm-edge` is the soft left edge of a calm list card: `#8fb7f5` light, `#4d6aa6`
 dark. `--wt-color-danger-pulse-dim` and `--wt-color-warning-pulse-dim` are the colours a pulsing
@@ -3388,7 +3394,8 @@ corners as round as a one-line badge's (Find a bill sets it on a document's kind
 Pick the tone from what the badge says, never from the screen it sits on, so the same words take the
 same colour everywhere. The words carry the meaning; the colour only repeats it.
 
-A badge after a name (Products on a wider screen, Options, and Cancel and discount reasons) sits
+A badge after a name (Products on a wider screen, Options, Cancel and discount reasons, and the
+Themes card's Name cell) sits
 `--wt-space-2` after it on the same line when it fits, starts its own line flush with the name when
 it wraps, and does not make the name's line taller.
 
@@ -3397,8 +3404,8 @@ or a `::part` rule on the badge, sets `--wt-lozenge-plain: true`, which drops th
 rounding and keeps the tone's text colour, in browsers that support style container queries.
 
 These are not status badges: count badges (`wt-count-badge`), pill-shaped buttons such as filter
-chips, plain-text details such as "Credited in part", and the floor card's Reserved mark and the floor's
-warning chips and marks.
+chips, plain-text details such as "Credited in part", the floor card's Reserved mark and the floor's
+warning chips and marks, and Products' allergen mark, a fact about the dish.
 
 `scripts/status-badge-styles.test.ts` refuses a `.pill`, `.badge` or `.tag` class, or a `pill`,
 `badge` or `tag` part, in a `css` rule outside `wt-lozenge`, bar the files it lists with a reason.
@@ -6024,7 +6031,7 @@ slice 5), built with `settingsCard` and `settingsRows`, and below it Themes
   from a 600 px section, and narrower each value carries its own Light or Dark label. The rows are
   drawn while their section is closed. Beside a value's
   code field, or under it on a narrow screen, a worked-out one reads "Worked out" (Main buttons: "Brand colour", or "Fixed" while that kind of
-  screen's fix is taken); a hand-set one carries a "Set by hand" tag, with a "Use worked-out colour"
+  screen's fix is taken); a hand-set one carries a blue "Set by hand" status badge, with a "Use worked-out colour"
   link on the line below. A hand-set value that warns gets a warning line in the warning colour and icon, a "Use
   {colour}" fix button when a shade exists, and after a fix a "{screens}: fixed from {colour} ·
   Undo" line until the value changes or the editor closes. Reset all to worked-out sits at the
@@ -6034,7 +6041,7 @@ slice 5), built with `settingsCard` and `settingsRows`, and below it Themes
   of Advanced's Text section, the last one, before Reset all: Typeface and the three weights are `wt-combobox`es (`hide-label`, `search="never"`,
   `stable-width`; weights drawn as digits), each size a `wt-number-stepper` from 8 to 40 with its −
   and + named in the screen's language and "px" beside it, hidden from assistive technology. Rows
-  read "Worked out" or carry the "Set by hand" tag and a "Use worked-out size / typeface / weight"
+  read "Worked out" or carry the "Set by hand" status badge and a "Use worked-out size / typeface / weight"
   link, as the colour rows do; from a 600 px section the name column is the colour rows' name
   column. Away from 100% each size row has an "at {step}: {size} px" line; under it, a size drawn
   under 12 px gets the warning line and its fix button, and one drawn above Waitron's own size at
@@ -6047,18 +6054,18 @@ slice 5), built with `settingsCard` and `settingsRows`, and below it Themes
   Each warning for a value that Fix and save changes names the resulting shade or text size.
 - **A theme saved with warnings keeps them**: while it is the theme in use, the Look card shows one
   warning line each, in the same warning colour and icon; its row on the Themes card shows the
-  "{count} hard to read" tag whether or not it is in use.
+  "{count} hard to read" status badge whether or not it is in use.
 
 The Themes card lists Waitron's theme first, then the venue's own, in a `wt-data-table`:
 
-- **Its columns are Name, Colours and Status, then Actions.** Name carries an outlined "Built in"
-  tag on Waitron's row, with `--wt-color-border` and `--wt-color-text-muted` text.
-  Colours shows three chips (the brand colour, the light and the dark page
-  colour), painted as data in each chip's `style`. Status carries "In use" and "{count} hard to
-  read" tags. Chips and tags are styled through `::part()`, never a class (Primitives, above).
+- **Its columns are Name, Colours and Status, then Actions.** Name carries a `neutral` "Built in"
+  status badge on Waitron's row. Colours shows three chips (the brand colour, the light and the dark
+  page colour), painted as data in each chip's `style`. Status carries a `current` "In use" and a
+  `warning` "{count} hard to read" status badge. The chips are styled through `::part()`, never a
+  class (Primitives, above).
 - **The columns follow the card's own width, never the window's** (a `ResizeObserver` on the
   card), and the table is `wrap-to-fit`, so it never scrolls sideways: Colours shows from a 480 px
-  card, Status has its own column from 400 px, and narrower still the status tags follow the name
+  card, Status has its own column from 400 px, and narrower still the status badges follow the name
   in the Name cell. Measured in Spanish, the wider language, the four columns need a 429 px card
   and Name, Status and Actions a 360 px one; each threshold leaves about a tenth more for a larger
   font. A 390 px window gives a 310 px card, an 800 px window with the side menu open a 420 px one.

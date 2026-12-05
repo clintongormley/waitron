@@ -1482,9 +1482,13 @@ const PILL_LOOK = [
   "color",
 ] as const;
 
-const pillLook = (pill: HTMLElement) => {
-  const style = getComputedStyle(pill);
-  return PILL_LOOK.map((name) => `${name}: ${style.getPropertyValue(name)}`);
+const pillLook = (pill: HTMLElement & { tone?: string }) => {
+  const style = getComputedStyle(pill.shadowRoot!.querySelector("span")!);
+  return [
+    pill.localName,
+    pill.tone,
+    ...PILL_LOOK.map((name) => `${name}: ${style.getPropertyValue(name)}`),
+  ];
 };
 
 describe("setup-done-screen layout", () => {

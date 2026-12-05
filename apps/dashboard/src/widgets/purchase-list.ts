@@ -4,6 +4,7 @@ import { baseStyles } from "@waitron/ui";
 import { formatMoney } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-lozenge.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { regimeName } from "../i18n/domain.js";
 import type { PurchaseInvoice } from "../api/reporting-api.js";
@@ -44,17 +45,9 @@ export class PurchaseList extends LitElement {
       .meta {
         display: flex;
         flex-wrap: wrap;
+        align-items: center;
         gap: var(--wt-space-2);
         color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
-      }
-      .badge {
-        display: inline-flex;
-        align-items: center;
-        padding: 0 var(--wt-space-2);
-        border: 1px solid var(--wt-color-border);
-        border-radius: var(--wt-radius-sm);
-        color: var(--wt-color-text);
         font-size: var(--wt-font-size-sm);
       }
       .controls {
@@ -134,8 +127,8 @@ export class PurchaseList extends LitElement {
                     <span class="number">${inv.supplierInvoiceNumber}</span>
                     <span class="received">${inv.receivedOn}</span>
                     <span class="total">${formatMoney(inv.total, currentLocale())}</span>
-                    <span class="badge" data-test="regime" data-regime=${inv.regime}
-                      >${regimeName(inv.regime)}</span
+                    <wt-lozenge tone="neutral" wrap data-test="regime" data-regime=${inv.regime}
+                      >${regimeName(inv.regime)}</wt-lozenge
                     >
                   </span>
                 </div>

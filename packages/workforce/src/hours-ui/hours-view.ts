@@ -11,6 +11,7 @@ import {
 import "@waitron/ui/src/components/wt-amount-block.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-icon.js";
+import "@waitron/ui/src/components/wt-lozenge.js";
 import "@waitron/ui/src/components/wt-segmented-control.js";
 
 type StringKey = keyof typeof hoursViewEnglish;
@@ -155,25 +156,13 @@ export class HoursView extends LitElement {
         color: var(--wt-color-text-muted);
       }
       small,
-      .pill,
       .adjustment {
         font-size: var(--wt-font-size-sm);
       }
-      .pill {
-        display: table;
-        margin-block-start: var(--wt-space-1);
-        padding-inline: var(--wt-space-2);
-        border-radius: var(--wt-radius-md);
-        background: var(--wt-color-surface-sunken);
-        font-weight: var(--wt-font-weight-bold);
-      }
-      .automatic {
-        background: var(--wt-color-palette-amber);
-        color: var(--wt-color-on-palette-amber);
-      }
-      .working {
-        background: var(--wt-color-success);
-        color: var(--wt-color-on-success);
+      wt-lozenge {
+        display: flex;
+        inline-size: fit-content;
+        margin-block-start: calc(var(--wt-space-1) * 1.5);
       }
       .payroll,
       .adjustment {
@@ -201,9 +190,6 @@ export class HoursView extends LitElement {
           font-size: var(--wt-font-size-md);
           min-block-size: calc(var(--wt-tap-min) + var(--wt-space-5));
           padding: var(--wt-space-4) var(--wt-space-5);
-        }
-        .pill {
-          padding-block: calc(var(--wt-space-1) / 2);
         }
       }
       p {
@@ -313,14 +299,14 @@ export class HoursView extends LitElement {
               ${shortAttendanceTime(start.eventAt, start.offsetMinutes, date)} –
               ${this.#t("hours.now")}
               ${breakStart ? html`<small>${this.#t("clock.on_break")} · ${shortAttendanceTime(breakStart.eventAt, breakStart.offsetMinutes, date)}</small>` : nothing}
-              <span class="pill working">${this.#t("hours.working_now")}</span>
+              <wt-lozenge tone="success" wrap>${this.#t("hours.working_now")}</wt-lozenge>
             </span>`,
         )}
         ${sessions.length || shifts.length ? nothing : html`<small>${this.#t("attendance.no_times")}</small>`}
         ${approved && !lastBreak ? html`<small>${approved}</small>` : nothing}
-        ${automatic ? html`<span class="pill automatic">${this.#t("hours.automatic_out")}</span>` : nothing}
-        ${approval?.status === "pending" ? html`<span class="pill">${this.#t("hours.not_approved")}</span>` : nothing}
-        ${items.map(({ status }) => html`<span class="pill">${status === "waiting-manager" ? this.#t("hours.request_waiting") : this.#t(attendanceStatusKey(status))}</span>`)}
+        ${automatic ? html`<wt-lozenge tone="warning" wrap>${this.#t("hours.automatic_out")}</wt-lozenge>` : nothing}
+        ${approval?.status === "pending" ? html`<wt-lozenge tone="neutral" wrap>${this.#t("hours.not_approved")}</wt-lozenge>` : nothing}
+        ${items.map(({ status }) => html`<wt-lozenge tone="neutral" wrap>${status === "waiting-manager" ? this.#t("hours.request_waiting") : this.#t(attendanceStatusKey(status))}</wt-lozenge>`)}
       </span>
       <strong class="minutes">${duration(workedMinutes).slice(0, -4)}</strong>
       <wt-icon name="chevron-right"></wt-icon>

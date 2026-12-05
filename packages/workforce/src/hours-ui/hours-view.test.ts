@@ -18,10 +18,8 @@ it("marks only the day of a pending retime while the recorded total still counts
   const { el } = await mount({ view });
   const root = el.shadowRoot!;
   expect(root.querySelector("[data-total]")!.textContent).toContain("8 h 00 min");
-  expect(root.querySelector('[data-day="2026-01-05"]')!.textContent).not.toContain("You asked");
-  expect(root.querySelector('[data-day="2026-01-06"]')!.textContent).toContain(
-    "You asked to change it · waiting",
-  );
+  expect(root.querySelector('[data-day="2026-01-05"]')!.textContent).not.toContain("Pending");
+  expect(root.querySelector('[data-day="2026-01-06"]')!.textContent).toContain("Pending");
   expect(root.querySelector("[data-prompt-action]")).toBeNull();
   expect(root.querySelector("[data-refresh]")).toBeNull();
 });
@@ -259,3 +257,96 @@ it.each([
   await el.updateComplete;
   expect(textLineCount(root.querySelector(".period strong")!)).toBe(1);
 });
+
+it("draws each status as a badge in its tone, each on its own line", async () => {
+  const view = hoursView();
+  view.days[0]!.approval = { status: "pending", digest: "digest" };
+  view.pending.items = [attendanceItem({ date: "2026-01-05", status: "waiting-manager" })];
+  view.openShifts = [
+    {
+      start: { ...view.record.entries[0]!.entry, eventAt: "2026-01-05T20:00:00Z", entryKind: "in" },
+      breakStart: null,
+    },
+  ];
+  const { el } = await mount({ view });
+  const day = el.shadowRoot!.querySelector('[data-day="2026-01-05"]')!;
+  const badges = [...day.querySelectorAll("wt-lozenge")];
+  expect(badges.map((badge) => [badge.textContent?.trim(), badge.tone])).toEqual([
+    ["Working now", "success"],
+    ["Clocked out automatically", "warning"],
+    ["Not approved yet", "neutral"],
+    ["Pending", "neutral"],
+  ]);
+  const start = day.querySelector("[data-open-shift]")!.getBoundingClientRect().left;
+  const boxes = badges.map((badge) => badge.getBoundingClientRect());
+  for (const [index, box] of boxes.entries()) {
+    expect(box.left).toBeCloseTo(start, 0);
+    if (index) expect(box.top).toBeGreaterThanOrEqual(boxes[index - 1]!.bottom);
+  }
+});
+
+it("shows each status in full on a phone, still one badge per line", async () => {
+  const view = hoursView();
+  view.days[0]!.approval = { status: "pending", digest: "digest" };
+  view.pending.items = [attendanceItem({ date: "2026-01-05", status: "waiting-manager" })];
+  const { el, host } = await mount({ view });
+  host.style.inlineSize = "320px";
+  await el.updateComplete;
+  const day = el.shadowRoot!.querySelector('[data-day="2026-01-05"]')!;
+  const badges = [...day.querySelectorAll("wt-lozenge")];
+  expect(badges.map((badge) => badge.textContent?.trim())).toEqual([
+    "Clocked out automatically",
+    "Not approved yet",
+    "Pending",
+  ]);
+  const start = day.querySelector(".line")!.getBoundingClientRect().left;
+  const boxes = badges.map((badge) => badge.getBoundingClientRect());
+  for (const [index, badge] of badges.entries()) {
+    const words = badge.shadowRoot!.querySelector("span")!;
+    expect(words.scrollWidth).toBeLessThanOrEqual(words.clientWidth);
+    expect(boxes[index]!.left).toBeCloseTo(start, 0);
+    if (index) expect(boxes[index]!.top).toBeGreaterThanOrEqual(boxes[index - 1]!.bottom);
+  }
+  expect(textLineCount(badges[0]!)).toBeGreaterThan(1);
+});
+
+it.each([
+  [false, 320],
+  [false, 960],
+  [true, 320],
+  [true, 960],
+])(
+  "puts a badge 6px below the time line above it (dashboard %s, %ipx wide)",
+  async (dashboard, width) => {
+    const day = async (view: ReturnType<typeof hoursView>) => {
+      const { el, host } = await mount({ view, dashboard });
+      host.style.inlineSize = `${width}px`;
+      await el.updateComplete;
+      return el.shadowRoot!.querySelector('[data-day="2026-01-05"]')!;
+    };
+    const line = (await day(hoursView())).querySelector(".line")!;
+    expect(line.nextElementSibling!.localName).toBe("wt-lozenge");
+    const gaps = [
+      line.nextElementSibling!.getBoundingClientRect().top - line.getBoundingClientRect().bottom,
+    ];
+    cleanup();
+    const view = hoursView();
+    view.openShifts = [
+      {
+        start: {
+          ...view.record.entries[0]!.entry,
+          eventAt: "2026-01-05T20:00:00Z",
+          entryKind: "in",
+        },
+        breakStart: null,
+      },
+    ];
+    const open = (await day(view)).querySelector("[data-open-shift]")!;
+    const badge = open.querySelector("wt-lozenge")!;
+    const time = document.createRange();
+    time.setStart(open, 0);
+    time.setEndBefore(badge);
+    gaps.push(badge.getBoundingClientRect().top - time.getBoundingClientRect().bottom);
+    for (const gap of gaps) expect(gap).toBeCloseTo(6, 0);
+  },
+);
