@@ -1389,7 +1389,8 @@ turn as it.
 
 - Every report table becomes `wt-data-table` (Sales and takings, the Overview, the Adjustment
   report, Planned vs actual), which gains a totals row; reports then take the lists' column chooser
-  and sorting.
+  and sorting. **2026-12-04:** the owner chose daily rows without a Total row for Planned vs
+  actual and asked to see time in hours. [Planned vs actual plan](../plans/2026-12-04-d-a1815-planned-actual-table.md).
 - Numbers sit on the right in every table, in even-width digits (round 8 already put money on the
   right in table columns); Orders' money and Planned vs actual's numbers move.
 - A one-line row is `--wt-tap-min` tall; only rows holding two lines grow.

@@ -268,6 +268,7 @@ it.each(GUIDE_LANGUAGES)(
       "device-profile-sign-in",
       "rota",
       "hours",
+      "planned-actual",
       "approve-hours",
       "monthly-hours-close",
     ]);

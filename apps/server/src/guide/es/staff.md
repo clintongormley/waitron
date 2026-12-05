@@ -289,6 +289,12 @@ el fichaje que quieres cambiar o añadir, indica la hora correcta y el motivo, y
 cierra el editor y vuelve a pulsar **Corregir mis horas** antes de enviarla. Si un responsable te
 envía un cambio, responde en **Comprueba tus horas** al iniciar sesión.
 
+## Compara el tiempo previsto con el real {#planned-actual}
+
+Abre **Previsto vs real** en el menú lateral del panel y elige una fecha en **Semana**. Pulsa
+el encabezado de una columna para ordenar las filas. Usa **Personalizar columnas** para cambiar
+su orden u ocultar **Avisos**.
+
 ## Aprobar los días terminados {#approve-hours}
 
 En tu caja, abre **Más** y elige **Horas por aprobar** o **Por aprobar**. El número indica las solicitudes, los
