@@ -1852,7 +1852,7 @@ describe("backup-key configuration refusal", () => {
 
 describe("A1089 unreadable archive settings choices", () => {
   for (const locale of ["en-GB", "es-ES"] as const) {
-    it(`explains reconfiguration, keeps a refusal, and applies corrected choices (${locale})`, async () => {
+    it(`shows a refusal and applies corrected choices (${locale})`, async () => {
       const previous = currentLocale();
       setLocale(locale);
       try {
@@ -1871,16 +1871,8 @@ describe("A1089 unreadable archive settings choices", () => {
         });
         const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", { api });
         await flush(el);
-        const message = alertMessage("backup.archive_settings_unusable", {}, locale);
         const apply = () => q(el, "[data-test=apply]") as HTMLElement & { disabled: boolean };
-        expect(message).toContain(apply().textContent!.trim());
-        if (locale === "en-GB") {
-          expect(message).toContain("leave without applying");
-          expect(message).not.toContain("contact support");
-        } else {
-          expect(message).toContain("sal sin aplicarlos para conservarlos");
-          expect(message).not.toMatch(/instal|soporte|encargad|gerente|responsable/i);
-        }
+        expect(apply().textContent!.trim()).toBe(t("backup.apply"));
         expect(q(el, "[data-test=load-failed]")!.textContent).toContain(
           codeMessage("backup.archive_settings_invalid"),
         );
@@ -1913,7 +1905,7 @@ describe("A1089 unreadable archive settings choices", () => {
       }
     });
 
-    it(`names the button that replaces invalid saved settings (${locale})`, async () => {
+    it(`shows invalid saved settings beside the Turn on backups button (${locale})`, async () => {
       const previous = currentLocale();
       setLocale(locale);
       try {
@@ -1922,16 +1914,16 @@ describe("A1089 unreadable archive settings choices", () => {
         await flush(el);
         const message = codeMessage("backup.archive_settings_invalid");
         const apply = q(el, "[data-test=apply]")!.textContent!.trim();
-        expect(apply).not.toBe("");
+        expect(apply).toBe(t("backup.apply"));
         expect(q(el, "[data-test=load-failed]")!.textContent).toContain(message);
-        expect(message).toContain(apply);
+        expect(message).not.toContain(apply);
         expect(message).not.toMatch(/Save them again|Vuelve a guardarlos/);
       } finally {
         setLocale(previous);
       }
     });
 
-    it(`a load failure with no words of its own says what happened and what each choice does (${locale})`, async () => {
+    it(`a load failure with no words of its own says what happened (${locale})`, async () => {
       const previous = currentLocale();
       setLocale(locale);
       try {
@@ -1943,8 +1935,8 @@ describe("A1089 unreadable archive settings choices", () => {
         expect(hasCodeMessage("backup.archive_settings_unusable")).toBe(true);
         expect(line).toBe(words);
         expect(line).not.toContain(codeMessage("server.internal"));
-        expect(words).toContain(t("backup_evidence.heading"));
-        expect(words).toContain(t("backup.apply"));
+        expect(line).not.toContain(t("backup_evidence.heading"));
+        expect(line).not.toContain(t("backup.apply"));
         expect(words).not.toMatch(/support|soporte|manager|responsable|encargad/i);
       } finally {
         setLocale(previous);
@@ -1981,8 +1973,7 @@ describe("A1089 unreadable archive settings choices", () => {
         );
         const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", { api });
         await flush(el);
-        const message = alertMessage("backup.archive_settings_unusable", {}, locale);
-        expect(message).toContain(t("backup.apply"));
+
         const line = q(el, "[data-test=load-failed]")!.textContent!;
         expect(line).toContain(codeMessage("backup.archive_settings_unusable"));
         expect(line).not.toContain(codeMessage("credentials.decrypt_failed"));
@@ -2131,9 +2122,11 @@ describe("A1089 what the box recorded", () => {
       }
     });
 
-    it(`the alert for unusable settings names the button (${locale})`, () => {
-      expect(alertMessage("backup.archive_settings_unusable", {}, locale)).toContain(
-        words["backup_evidence.heading"],
+    it(`the alert for unusable settings says why backups are off (${locale})`, () => {
+      expect(alertMessage("backup.archive_settings_unusable", {}, locale)).toBe(
+        locale === "en-GB"
+          ? "Scheduled backups are off because their saved settings could not be used. Sales continue."
+          : "Las copias programadas están desactivadas porque no se han podido usar sus ajustes guardados. Las ventas continúan.",
       );
     });
   }

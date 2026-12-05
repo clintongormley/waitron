@@ -695,7 +695,10 @@ describe("stream-settings-panel: once set up", () => {
   });
 
   it.each([
-    ["pointer_changed", "“Change backup location” in Backups only if"],
+    [
+      "pointer_changed",
+      "Another box may be writing this venue's copy to the same backup location.",
+    ],
     ["pointer_newer_term", "Restarting this box will not resume it"],
   ])("gives the matching guidance after %s", async (reason, hint) => {
     const { el } = await mount(stubApi({}, withStatus({ ...STREAMING, state: "refused", reason })));
@@ -706,11 +709,11 @@ describe("stream-settings-panel: once set up", () => {
   it.each([
     [
       "en-GB",
-      "This folder in your backup location holds a copy Waitron cannot use. Choose an unused folder under “Change backup location”.",
+      "The continuous copy has not started because this folder in your backup location holds a copy Waitron cannot use.",
     ],
     [
       "es-ES",
-      "Esta carpeta de la ubicación de la copia de seguridad contiene una copia que Waitron no puede usar. Elige una carpeta sin usar en «Cambiar la ubicación de la copia de seguridad».",
+      "La copia continua no se ha iniciado porque esta carpeta de la ubicación de la copia de seguridad contiene una copia que Waitron no puede usar.",
     ],
   ])("explains an occupied bucket folder in %s", async (locale, message) => {
     const previous = currentLocale();
@@ -738,7 +741,7 @@ describe("stream-settings-panel: once set up", () => {
       const { el } = await mount(stubApi({}, withStatus(status)));
       expect(text(el, "[data-test=stream-state]")).toBe(
         "reason" in status
-          ? "The continuous copy is stopped. New changes are not reaching it. Sales continue. The box has no record linking it to this venue. Open Diagnostics."
+          ? "The continuous copy is stopped. New changes are not reaching it. Sales continue. The box has no record linking it to this venue."
           : t("stream.state.not_running"),
       );
       expect(q(el, "[data-test=stream-lag]")).toBeNull();
@@ -1045,7 +1048,7 @@ describe("stream-settings-panel: once set up", () => {
 
 describe("A1089 unsafe bucket settings choices", () => {
   for (const locale of ["en-GB", "es-ES"] as const) {
-    it(`explains testing and saving corrected settings after a refusal (${locale})`, async () => {
+    it(`shows a settings refusal and lets you test and save corrected settings (${locale})`, async () => {
       const previous = currentLocale();
       setLocale(locale);
       try {
@@ -1057,10 +1060,12 @@ describe("A1089 unsafe bucket settings choices", () => {
         });
         const { el } = await mount(api);
         const message = alertMessage("backup.stream_settings_unusable", {}, locale);
-        expect(message).toContain(q(el, "[data-test=change]")!.textContent!.trim());
+        expect(text(el, "[data-test=stream-state]")).toBe(message);
+        expect(message).not.toContain(text(el, "[data-test=change]"));
         await press(el, "change");
         for (const action of ["test", "save", "cancel"]) {
-          expect(message).toContain(q(el, `[data-test=${action}]`)!.textContent!.trim());
+          expect(q(el, `[data-test=${action}]`)).not.toBeNull();
+          expect(message).not.toContain(text(el, `[data-test=${action}]`));
         }
         type(el, "bucket-secret-access-key", "replacement-test-secret");
         type(el, "bucket-prefix", "saved/../copy");
@@ -1089,7 +1094,7 @@ describe("A1089 unsafe bucket settings choices", () => {
       }
     });
 
-    it(`explains cancelling a settings change without a save or shutdown (${locale})`, async () => {
+    it(`lets you cancel a settings change without a save or shutdown (${locale})`, async () => {
       const previous = currentLocale();
       setLocale(locale);
       try {
@@ -1097,7 +1102,7 @@ describe("A1089 unsafe bucket settings choices", () => {
         const api = stubApi({}, refused);
         const { el } = await mount(api);
         const message = alertMessage("backup.stream_settings_unusable", {}, locale);
-        expect(message).toContain(t("stream.form.cancel"));
+        expect(message).not.toContain(t("stream.form.cancel"));
         await press(el, "change");
         type(el, "bucket-prefix", "reconsidered");
         await press(el, "cancel");
@@ -1133,12 +1138,12 @@ describe("stream-settings-panel: Start the copy again", () => {
   it.each([
     [
       "en-GB",
-      "The continuous copy is stopped. New changes are not reaching it. Sales continue. The box could not find or create the copy marker. Try “Start the copy again”. If it stops again, open Diagnostics.",
+      "The continuous copy is stopped. New changes are not reaching it. Sales continue. The box could not find or create the copy marker.",
       "Start the copy again",
     ],
     [
       "es-ES",
-      "La copia continua está detenida. Los cambios nuevos no llegan a la ubicación de la copia de seguridad. Las ventas continúan. El servidor no ha podido encontrar ni crear el marcador de la copia. Prueba «Volver a iniciar la copia». Si vuelve a detenerse, abre Diagnóstico.",
+      "La copia continua está detenida. Los cambios nuevos no llegan a la ubicación de la copia de seguridad. Las ventas continúan. El servidor no ha podido encontrar ni crear el marcador de la copia.",
       "Volver a iniciar la copia",
     ],
   ])("explains the missing pointer and offers recovery in %s", async (locale, message, label) => {
@@ -1215,7 +1220,7 @@ describe("stream-settings-panel: Start the copy again", () => {
     expect(q(el, "[data-test=restart]")).not.toBeNull();
   });
 
-  it("points to the Recovery pack when the copy needs a backup key", async () => {
+  it("says the copy needs a new backup key", async () => {
     const { el } = await mount(
       stubApi(
         {},
@@ -1226,7 +1231,9 @@ describe("stream-settings-panel: Start the copy again", () => {
         }),
       ),
     );
-    expect(text(el, "[data-test=stream-state]")).toContain("Change the backup key");
+    expect(text(el, "[data-test=stream-state]")).toBe(
+      "The continuous copy needs a new backup key.",
+    );
     expect(q(el, "[data-test=restart]")).toBeNull();
   });
 

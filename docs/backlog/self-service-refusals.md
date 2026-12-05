@@ -805,6 +805,8 @@ Start the copy again refuses both a changed marker and a newer claim.
 
 **A failed sealed-state refresh needs a correction beyond a restart.** 2026-11-11, A1089 B2: the alert names the cause (full disk: free space on Box status, then restart; missing own files: says only that; any other cause: restart) and clears once a refresh seals. 2026-11-11, A1089: missing own files now also says it is a fault in Waitron or this box's disk, or a program other than Waitron removed them; the owner's answer plans no route for it. Still open: an unrecognised cause has no correction beyond a restart. Do not promise current recovery keys before success.
 
+_2026-12-05, A1879: the Dashboard alert keeps the cause and the effect on the saved copy. Box status retains its own controls._
+
 ### backup-preparation
 
 **2026-10-25 staging-space wording:** `backup.staging_space_low` now points to the existing
@@ -857,6 +859,8 @@ The effective-key diagnosis and correction workflow remains open.
 _2026-11-11, A1089 slice 1: the alert now says to switch the box off and on, and to check the internet connection and the bucket if it stays, instead of contacting support; a box restart button and a persistent non-bucket failure are still open._
 
 _2026-11-11, A1498: the alert now says to press Restart the box on the Box status page instead of switching the box off and on._
+
+_2026-12-05, A1879: the alert says the box cannot copy until it finishes setup and that each start tries again. The persistent failure still needs its own remedy._
 
 ### fiscal-integrity
 

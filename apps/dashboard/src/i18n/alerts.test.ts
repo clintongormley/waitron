@@ -468,62 +468,57 @@ it("points the disk warning at the Box status page, in three sentences, in both 
 });
 
 it.each([
-  ["en-GB", "Change the backup key"],
-  ["es-ES", "Cambiar la clave de las copias"],
-])("points owners to the backup key change for a stopped bucket copy in %s", (locale, action) => {
-  expect(alertMessage("backup.stream_stopped", { numberedKeyRequired: true }, locale)).toContain(
-    action,
+  ["en-GB", "The continuous copy needs a new backup key."],
+  ["es-ES", "La copia continua necesita una nueva clave de las copias."],
+])("explains why a copy stopped for a missing backup key in %s", (locale, message) => {
+  expect(alertMessage("backup.stream_stopped", { numberedKeyRequired: true }, locale)).toBe(
+    message,
   );
 });
 
 describe("the copy when it goes to the standby box, not the owner's bucket", () => {
-  const CHECK_EN =
-    "Check that the standby box is switched on and connected to the restaurant's network.";
-  const CHECK_ES =
-    "Comprueba que el servidor en espera esté encendido y conectado a la red del restaurante.";
-
   it.each([
     [
       "backup.stream_behind",
       { seconds: 70, phase: "upload" },
-      `The spare copy is 70 seconds behind while changes wait to be sent to the spare. Sales continue. ${CHECK_EN}`,
-      `La copia de reserva lleva 70 segundos de retraso mientras hay cambios pendientes de enviar al servidor de reserva. Las ventas continúan. ${CHECK_ES}`,
+      "The spare copy is 70 seconds behind while changes wait to be sent to the spare. Sales continue.",
+      "La copia de reserva lleva 70 segundos de retraso mientras hay cambios pendientes de enviar al servidor de reserva. Las ventas continúan.",
     ],
     [
       "backup.stream_paused",
       {},
-      `The copy to the standby box is paused: this box could not reach the standby for so long that it stopped copying to protect its disk. Sales continue. ${CHECK_EN}`,
-      `La copia en el servidor en espera está en pausa: este servidor no ha podido contactar con él durante tanto tiempo que ha dejado de copiar para proteger su disco. Las ventas continúan. ${CHECK_ES}`,
+      "The copy to the standby box is paused: this box could not reach the standby for so long that it stopped copying to protect its disk. Sales continue.",
+      "La copia en el servidor en espera está en pausa: este servidor no ha podido contactar con él durante tanto tiempo que ha dejado de copiar para proteger su disco. Las ventas continúan.",
     ],
     [
       "backup.stream_bucket_unusable",
       {},
-      `The standby box is not receiving the restaurant's data: this box cannot reach it, or the standby is refusing this box. Sales continue. ${CHECK_EN}`,
-      `El servidor en espera no está recibiendo los datos del restaurante: este servidor no consigue contactar con él, o el servidor en espera está rechazando este servidor. Las ventas continúan. ${CHECK_ES}`,
+      "The standby box is not receiving the restaurant's data: this box cannot reach it, or the standby is refusing this box. Sales continue.",
+      "El servidor en espera no está recibiendo los datos del restaurante: este servidor no consigue contactar con él, o el servidor en espera está rechazando este servidor. Las ventas continúan.",
     ],
     [
       "backup.disabled",
       {},
-      "No up-to-date copy of your data is being kept: there are no scheduled backups, and the standby box is not receiving the restaurant's data. Check that the standby box is switched on and connected to the restaurant's network, or set up scheduled backups on the Backups page.",
-      "No se está guardando ninguna copia al día de tus datos: no hay copias de seguridad programadas, y el servidor en espera no está recibiendo los datos del restaurante. Comprueba que el servidor en espera esté encendido y conectado a la red del restaurante, o configura copias programadas en la página de Copias.",
+      "No up-to-date copy of your data is being kept: there are no scheduled backups, and the standby box is not receiving the restaurant's data.",
+      "No se está guardando ninguna copia al día de tus datos: no hay copias de seguridad programadas, y el servidor en espera no está recibiendo los datos del restaurante.",
     ],
     [
       "backup.stream_stopped",
       { reason: "start_failed" },
-      "The copy to the standby box is not running, so new changes are not reaching the standby box. Sales continue. When the restaurant is not serving, choose “Restart the box” on Box status to try again. If the copy stops again, open Diagnostics.",
-      "La copia en el servidor en espera no está en marcha, así que los cambios nuevos no llegan al servidor en espera. Las ventas continúan. Cuando no haya servicio, elige «Reiniciar el servidor» en Estado del servidor para volver a intentarlo. Si la copia vuelve a detenerse, abre Diagnóstico.",
+      "The copy to the standby box is not running, so new changes are not reaching the standby box. Sales continue. The box could not start the copy.",
+      "La copia en el servidor en espera no está en marcha, así que los cambios nuevos no llegan al servidor en espera. Las ventas continúan. El servidor no ha podido iniciar la copia.",
     ],
     [
       "backup.stream_refused",
       {},
-      "The copy to the standby box was refused. Open Diagnostics to see why. If another box replaced this one, switch this box off.",
-      "Se ha rechazado la copia en el servidor en espera. Abre Diagnóstico para ver el motivo. Si otro servidor sustituyó a este, apaga este servidor.",
+      "The copy to the standby box was refused. No new changes from this box are reaching it.",
+      "Se ha rechazado la copia en el servidor en espera. No le llegan cambios nuevos de este servidor.",
     ],
     [
       "backup.stream_settings_unusable",
       {},
-      "The copy to the standby box has not started because this box's own configuration could not be used safely. Sales continue. This is a fault in Waitron or this box's installation, and restarting the box does not change it. Scheduled backups on the Backups page can still keep copies of your data.",
-      "La copia en el servidor en espera no se ha iniciado porque no se ha podido usar de forma segura la configuración del propio servidor. Las ventas continúan. Es un fallo de Waitron o de la instalación de este servidor, y reiniciar el servidor no lo cambia. Las copias programadas de la página de Copias de seguridad pueden seguir guardando copias de tus datos.",
+      "The copy to the standby box has not started because this box's own configuration could not be used safely. Sales continue. This is a fault in Waitron or this box's installation, and restarting the box does not change it.",
+      "La copia en el servidor en espera no se ha iniciado porque no se ha podido usar de forma segura la configuración del propio servidor. Las ventas continúan. Es un fallo de Waitron o de la instalación de este servidor, y reiniciar el servidor no lo cambia.",
     ],
   ])("words %s for the standby, never naming a bucket or the internet", (code, params, en, es) => {
     expect(alertMessage(code, { ...params, toSpare: true }, "en")).toBe(en);
@@ -531,16 +526,26 @@ describe("the copy when it goes to the standby box, not the owner's bucket", () 
     for (const text of [en, es]) expect(text).not.toMatch(/bucket|internet/i);
   });
 
-  it("explains retained copies and a next step for bucket and standby retention warnings", () => {
+  it("explains why old copies remain and when Waitron checks again", () => {
     for (const lang of ["en", "es"] as const) {
       const bucket = alertMessage("backup.stream_retention_blocked", {}, lang);
-      expect(bucket).toContain(lang === "en" ? "Restart the box" : "Reiniciar el servidor");
+      expect(bucket).toContain(
+        lang === "en" ? "marker could not be found" : "no se ha encontrado su marcador",
+      );
       expect(bucket).toContain(lang === "en" ? "old copies" : "copias antiguas");
       const spare = alertMessage("backup.stream_retention_blocked", { toSpare: true }, lang);
       expect(spare).toContain(lang === "en" ? "standby box" : "servidor en espera");
+      expect(spare).toContain(
+        lang === "en" ? "marker could not be found" : "no se ha encontrado su marcador",
+      );
       expect(spare).not.toMatch(/bucket|internet|contact support|switched on|encendido/i);
       for (const text of [bucket, spare]) {
-        expect(text).toContain(lang === "en" ? "running normally" : "funciona con normalidad");
+        expect(text).toContain(
+          lang === "en"
+            ? "daily while the copy is running normally."
+            : "cada día mientras la copia funciona con normalidad.",
+        );
+        expect(text).not.toMatch(/Restart the box|Reiniciar el servidor/);
       }
     }
   });
@@ -558,74 +563,99 @@ describe("the copy when it goes to the standby box, not the owner's bucket", () 
       "Restarting this box will not resume it",
       "aunque reinicies el servidor",
     ],
-    ["backup.stream_settings_unusable", "folder_in_use", "unused folder", "carpeta sin usar"],
-    ["backup.stream_stopped", "litestream_unavailable", "copy program", "programa de copia"],
-    ["backup.stream_stopped", "supervisor_failed", "saved settings", "ajustes guardados"],
-    ["backup.stream_stopped", "reseal_required", "recovery data", "datos de recuperación"],
+    [
+      "backup.stream_settings_unusable",
+      "folder_in_use",
+      "The continuous copy has not started because this folder in your backup location holds a copy Waitron cannot use.",
+      "La copia continua no se ha iniciado porque esta carpeta de la ubicación de la copia de seguridad contiene una copia que Waitron no puede usar.",
+    ],
+    [
+      "backup.stream_stopped",
+      "litestream_unavailable",
+      "Sales continue. The box could not run the copy program.",
+      "Las ventas continúan. El servidor no ha podido ejecutar el programa de copia.",
+    ],
+    [
+      "backup.stream_stopped",
+      "supervisor_failed",
+      "Sales continue. The copy service failed.",
+      "Las ventas continúan. Ha fallado el servicio de copia.",
+    ],
+    [
+      "backup.stream_stopped",
+      "reseal_required",
+      "Sales continue. The box could not prepare the recovery data.",
+      "Las ventas continúan. El servidor no ha podido preparar los datos de recuperación.",
+    ],
     [
       "backup.stream_stopped",
       "no_membership",
-      "no record linking it to this venue",
-      "no tiene un registro que lo vincule a este local",
+      "Sales continue. The box has no record linking it to this venue.",
+      "Las ventas continúan. El servidor no tiene un registro que lo vincule a este local.",
     ],
     [
       "backup.stream_stopped",
       "pointer_missing",
-      "find or create the copy marker",
-      "encontrar ni crear el marcador",
+      "Sales continue. The box could not find or create the copy marker.",
+      "Las ventas continúan. El servidor no ha podido encontrar ni crear el marcador de la copia.",
     ],
-    ["backup.stream_stopped", "unknown_reason", "Diagnostics", "Diagnóstico"],
+    [
+      "backup.stream_stopped",
+      "unknown_reason",
+      /^The continuous copy is stopped\. New changes are not reaching it\. Sales continue\.$/,
+      /^La copia continua está detenida\. Los cambios nuevos no llegan a la ubicación de la copia de seguridad\. Las ventas continúan\.$/,
+    ],
   ])("explains %s with reason %s in both languages", (code, reason, en, es) => {
-    expect(alertMessage(code, { reason }, "en")).toContain(en);
-    expect(alertMessage(code, { reason }, "es")).toContain(es);
+    expect(alertMessage(code, { reason }, "en")).toMatch(en);
+    expect(alertMessage(code, { reason }, "es")).toMatch(es);
   });
 
   it.each([
     [
       "en",
       "New changes are not reaching it. Sales continue.",
-      "If it stops again, open Diagnostics.",
+      "The box could not prepare the recovery data.",
     ],
     [
       "es",
       "Los cambios nuevos no llegan a la ubicación de la copia de seguridad. Las ventas continúan.",
-      "Si vuelve a detenerse, abre Diagnóstico.",
+      "El servidor no ha podido preparar los datos de recuperación.",
     ],
-  ])(
-    "warns what a stopped bucket copy leaves out and gives %s readers a next step after a failed retry",
-    (lang, consequence, nextStep) => {
-      const message = alertMessage("backup.stream_stopped", { reason: "reseal_required" }, lang);
-      expect(message).toContain(consequence);
-      expect(message).toContain(nextStep);
-    },
-  );
+  ])("names the stopped copy’s consequences and cause in %s", (lang, consequence, cause) => {
+    const message = alertMessage("backup.stream_stopped", { reason: "reseal_required" }, lang);
+    expect(message).toContain(consequence);
+    expect(message).toContain(cause);
+    expect(message).not.toMatch(/open Diagnostics|abre Diagnóstico/);
+  });
 
   it.each([
     ["reseal_required", "recovery data", "datos de recuperación"],
     ["pointer_missing", "find or create the copy marker", "encontrar ni crear el marcador"],
-  ])("explains %s and how to retry a stopped standby copy", (reason, en, es) => {
-    for (const [lang, cause, action] of [
-      ["en", en, /Restart the box.*open Diagnostics/],
-      ["es", es, /Reiniciar el servidor.*abre Diagnóstico/],
+  ])("explains %s for a stopped standby copy", (reason, en, es) => {
+    for (const [lang, cause] of [
+      ["en", en],
+      ["es", es],
     ] as const) {
       const message = alertMessage("backup.stream_stopped", { reason, toSpare: true }, lang);
       expect(message).toContain(cause);
-      expect(message).toMatch(action);
+      expect(message).not.toMatch(
+        /Restart the box|Reiniciar el servidor|open Diagnostics|abre Diagnóstico/,
+      );
     }
   });
 
   it.each([
     [
       "pointer_changed",
-      "alone until you know this box is serving",
-      "hasta saber que este servidor atiende al local",
+      "Another box may be writing the copy to the standby. If this box restarts, it can take over the copy from the other box.",
+      "Puede que otro servidor esté copiando los datos al servidor en espera. Si este servidor se reinicia, puede tomar el relevo de la copia del otro servidor.",
     ],
     [
       "pointer_newer_term",
       "Restarting this box will not resume it",
       "aunque reinicies el servidor",
     ],
-  ])("gives the matching standby restart advice for %s", (reason, en, es) => {
+  ])("gives the matching standby refusal reason for %s", (reason, en, es) => {
     const params = { reason, toSpare: true };
     expect(alertMessage("backup.stream_refused", params, "en")).toContain(en);
     expect(alertMessage("backup.stream_refused", params, "es")).toContain(es);
@@ -633,11 +663,11 @@ describe("the copy when it goes to the standby box, not the owner's bucket", () 
 
   it("keeps the backup location wording when the copy goes to a bucket", () => {
     expect(alertMessage("backup.stream_behind", { minutes: 20 }, "en")).toBe(
-      "The continuous copy is 20 minutes behind: your most recent sales are not in it yet. Sales continue. Check the box's internet connection, and your backup location on the Backups page.",
+      "The continuous copy is 20 minutes behind: your most recent sales are not in it yet. Sales continue.",
     );
     for (const [code, wording] of [
       ["backup.stream_paused", /your backup location/],
-      ["backup.stream_bucket_unusable", /your backup location/],
+      ["backup.stream_bucket_unusable", /^Your backup location/],
       ["backup.disabled", /the continuous copy/],
     ] as const) {
       expect(alertMessage(code, {}, "en")).toBe(ALERT_MESSAGES[code]!.en);
@@ -713,15 +743,9 @@ describe("a box that could not update the locked copy of its own keys and settin
   const say = (errorCode: string, lang: "en" | "es") =>
     alertMessage("backup.sealed_state_failed", { errorCode }, lang);
 
-  it("says a full disk stopped it, and to free space on Box status and restart, never that sales continue", () => {
-    expect(say("storage.disk_full", "en")).toBe(
-      `${LEAD_EN} The box's disk is full. Free space on the Box status page, then press Restart the box there: each start updates the copy again.`,
-    );
-    expect(say("storage.disk_full", "es")).toBe(
-      `${LEAD_ES} El disco del servidor está lleno. Libera espacio en Estado del servidor y después pulsa allí Reiniciar el servidor: cada arranque vuelve a actualizar la copia.`,
-    );
-    expect(say("storage.disk_full", "en")).toContain(t("nav.box_status", "en-GB"));
-    expect(say("storage.disk_full", "es")).toContain(t("nav.box_status", "es-ES"));
+  it("says a full disk stopped the update", () => {
+    expect(say("storage.disk_full", "en")).toBe(`${LEAD_EN} The box's disk is full.`);
+    expect(say("storage.disk_full", "es")).toBe(`${LEAD_ES} El disco del servidor está lleno.`);
   });
 
   it("says files the copy must include are missing, and that this is a fault", () => {
@@ -734,11 +758,9 @@ describe("a box that could not update the locked copy of its own keys and settin
   });
 
   it("says each start tries again for any other cause, never showing the raw code", () => {
-    expect(say("unknown", "en")).toBe(
-      `${LEAD_EN} Sales continue. Each start tries again, so open Box status and press Restart the box.`,
-    );
+    expect(say("unknown", "en")).toBe(`${LEAD_EN} Sales continue. Each start tries again.`);
     expect(say("unknown", "es")).toBe(
-      `${LEAD_ES} Las ventas continúan. Cada arranque lo vuelve a intentar, así que abre Estado del servidor y pulsa Reiniciar el servidor.`,
+      `${LEAD_ES} Las ventas continúan. Cada arranque lo vuelve a intentar.`,
     );
   });
 });
@@ -1168,24 +1190,17 @@ describe("refusals that name a way out the product already has", () => {
   );
 
   it.each([
-    ["en", "en-GB", /install|support|manager/i],
-    ["es", "es-ES", /instal|soporte|encargad|gerente/i],
-  ] as const)(
-    "tells %s readers a failed first start after a restore is tried again at each start, and sends nobody elsewhere",
-    (lang, locale, elsewhere) => {
-      const text = alertMessage("restore.first_start_failed", {}, lang);
-      expect(text).toContain(
-        lang === "en"
-          ? "Each start tries again, so open Box status and press Restart the box."
-          : "Cada arranque lo vuelve a intentar, así que abre Estado del servidor y pulsa Reiniciar el servidor.",
-      );
-      expect(text).toContain(
-        lang === "en" ? "and a continuous copy is set up" : "y hay una copia continua configurada",
-      );
-      expect(text).toContain(t("nav.backup", locale));
-      expect(text).not.toMatch(elsewhere);
-    },
-  );
+    [
+      "en",
+      "This box could not finish setting itself up after the restore. Sales continue, but it will not copy to your backup location until it does. Each start tries again.",
+    ],
+    [
+      "es",
+      "Este servidor no ha podido terminar de configurarse después de la restauración. Las ventas continúan, pero no copiará a la ubicación de la copia de seguridad hasta que lo consiga. Cada arranque lo vuelve a intentar.",
+    ],
+  ] as const)("says what a failed start after a restore affects in %s", (lang, message) => {
+    expect(alertMessage("restore.first_start_failed", {}, lang)).toBe(message);
+  });
 
   it.each([
     ["en", "en-GB", /install|support|manager/i, "Do not charge the card again."],

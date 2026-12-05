@@ -1616,7 +1616,7 @@ describe("switching off", () => {
   });
 
   for (const locale of ["en-GB", "es-ES"] as const) {
-    it(`a refused Turn off for unreadable settings names the buttons that replace them (${locale})`, async () => {
+    it(`a refused Turn off for unreadable settings leaves the settings editor available (${locale})`, async () => {
       const previous = currentLocale();
       setLocale(locale);
       try {
@@ -1629,9 +1629,10 @@ describe("switching off", () => {
         await vi.waitFor(() => expect(text(banner(el)!)).toContain(message));
         const edit = q(el, "[data-test=edit-settings]")!.textContent!.trim();
         expect(edit).not.toBe("");
-        expect(text(banner(el)!)).toContain(edit);
-        expect(message).toContain(t("backup.apply"));
-        expect(message).toContain(t("backup.edit.save"));
+        expect(text(banner(el)!)).not.toContain(edit);
+        expect(message).not.toContain(t("backup.apply"));
+        await press(el, "edit-settings");
+        expect(q(el, "[data-test=save-settings]")?.textContent?.trim()).toBe(t("backup.edit.save"));
         expect(message).not.toMatch(/Save them again|Vuelve a guardarlos/);
       } finally {
         setLocale(previous);
