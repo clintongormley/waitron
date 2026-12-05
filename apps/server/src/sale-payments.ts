@@ -29,6 +29,20 @@ export async function correctionSaleOf(tx: Transaction, saleId: SaleId): Promise
   return reissue === undefined ? saleId : (reissue.receiptId as SaleId);
 }
 
+/** The sale holding `saleId`'s payments: for a replacement, the one holding the replaced invoice's
+ * ({@link correctionSaleOf}), since a replacement moves no money; otherwise
+ * `correctionSaleOf(saleId)`. */
+export async function paymentSaleOf(tx: Transaction, saleId: SaleId): Promise<SaleId> {
+  const [sale] = await tx
+    .select({ replaced: sales.correctsSaleId, replaces: sales.replacesOriginal })
+    .from(sales)
+    .where(eq(sales.id, saleId));
+  return correctionSaleOf(
+    tx,
+    sale?.replaces === true && sale.replaced !== null ? brandSaleId(sale.replaced) : saleId,
+  );
+}
+
 /**
  * The completed refunds of corrections of the receipt `receiptId` and of its replacement: what its
  * full invoice's total already has taken off. Once the receipt is made a full invoice, every

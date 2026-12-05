@@ -28,7 +28,7 @@ import type { Hono } from "hono";
 import { readBillEditState } from "./bill-editing.js";
 import { DEVICE_COOKIE } from "./device-session.js";
 import { readInvoiceNumber } from "./stored-order-lines.js";
-import { correctCustomer } from "./testing/customer-fix.js";
+import { correctCustomer, replaceRefused } from "./testing/customer-fix.js";
 import { enrolDeviceForTest } from "./testing/enrol.js";
 import {
   inTx,
@@ -188,6 +188,27 @@ async function paidInvoiceFor(recipient: Record<string, unknown>): Promise<strin
   return fixture.saleOf(venue, billId);
 }
 
+/** Gives `amount` back in cash as goodwill on the full invoice `saleId`: a correction by
+ * differences. */
+async function goodwillBack(saleId: string, amount: string): Promise<void> {
+  const [reason] = await inTx(venue, (tx) => listAdjustmentReasons(tx));
+  const body = await fixture.giveBackBody(
+    venue,
+    adminCookie,
+    saleId,
+    fixture.ask("goodwill", amount),
+    reason!.id,
+  );
+  const given = await send(
+    venue.app,
+    adminCookie,
+    "POST",
+    `/api/transactions/${saleId}/give-back`,
+    body,
+  );
+  expect(given.status, JSON.stringify(given.json)).toBe(200);
+}
+
 describe("GET /api/transactions/:saleId/customer-change", () => {
   it("offers a paid full invoice with its latest version's customer and number", async () => {
     const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
@@ -247,23 +268,22 @@ describe("GET /api/transactions/:saleId/customer-change", () => {
     expect((await read(unpaid)).json).toMatchObject({ customer: HARBOUR, offered: false });
 
     const zero = await fixture.fullInvoice(venue, { cash: "37.00" });
-    const [reason] = await inTx(venue, (tx) => listAdjustmentReasons(tx));
-    const body = await fixture.giveBackBody(
-      venue,
-      adminCookie,
-      zero.saleId,
-      fixture.ask("goodwill", "37.00"),
-      reason!.id,
-    );
-    const given = await send(
-      venue.app,
-      adminCookie,
-      "POST",
-      `/api/transactions/${zero.saleId}/give-back`,
-      body,
-    );
-    expect(given.status, JSON.stringify(given.json)).toBe(200);
+    await goodwillBack(zero.saleId, "37.00");
     expect((await read(zero.saleId)).json).toMatchObject({ customer: HARBOUR, offered: false });
+  });
+
+  it("offers a paid full invoice's change from its replacement's row, as from the invoice's", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const replacementId = await replaceRefused(venue, saleId);
+
+    const shown = await read(replacementId);
+    expect(shown.status, JSON.stringify(shown.json)).toBe(200);
+    expect(shown.json).toMatchObject({
+      customer: HARBOUR,
+      latestNumber: await inTx(venue, (tx) => readInvoiceNumber(tx, brandSaleId(replacementId))),
+      offered: true,
+    });
+    expect(shown.json.refusal).toBeUndefined();
   });
 });
 
@@ -505,6 +525,62 @@ describe("POST /api/transactions/:saleId/customer-change", () => {
       },
     );
     expect(await saleCount()).toBe(before);
+  });
+
+  it("files the change from a paid full invoice's replacement's row against the replacement", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const replacementId = await replaceRefused(venue, saleId);
+    const number = await inTx(venue, (tx) => readInvoiceNumber(tx, brandSaleId(replacementId)));
+
+    const answer = await change(replacementId, renamed("Harbour Foods Ltd"));
+
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(answer.json).toMatchObject({
+      kind: "details",
+      corrective: { customer: "Harbour Foods Ltd" },
+    });
+    await onlyCorrectiveOf(replacementId);
+    expect(correctiveRecipientsOf(venue.db, replacementId)).toEqual([
+      {
+        type: "R4",
+        by: "replacement",
+        number: expect.any(String),
+        customers: [{ name: "Harbour Foods Ltd", taxId: HARBOUR.taxId }],
+        corrects: [number],
+      },
+    ]);
+  });
+
+  it("refuses from a replacement's row while a give-back is open on the invoice it replaced, writing nothing", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const replacementId = await replaceRefused(venue, saleId);
+    const [reason] = await inTx(venue, (tx) => listAdjustmentReasons(tx));
+    const correctionId = await openedCorrection(
+      venue,
+      saleId,
+      {
+        submissionId: randomUUID(),
+        gross: "5.00",
+        reasonId: reason!.id,
+        note: "Cold",
+        expectedSplit: await previewedSplit(venue, saleId, { gross: "5.00" }),
+      },
+      adminCookie,
+    );
+    const before = await saleCount();
+
+    expect(await change(replacementId, renamed("Harbour Foods Ltd"))).toEqual({
+      status: 409,
+      json: {
+        code: "customer_change.give_back_open",
+        params: { saleId: replacementId, correctionId },
+      },
+    });
+    expect(await saleCount()).toBe(before);
+    expect((await read(replacementId)).json).toMatchObject({
+      offered: true,
+      refusal: { code: "customer_change.give_back_open" },
+    });
   });
 
   it("answers a resend as the first and files nothing more; another body under its id is refused", async () => {

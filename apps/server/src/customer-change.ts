@@ -38,8 +38,8 @@ export type CustomerChangeDeps = Pick<
   admission: TradingAdmission;
 };
 
-/** A full invoice and the sale its give-backs are opened on: the receipt it replaced, else itself
- * (`correctionSaleOf`). */
+/** A full invoice, the fiscal target as the till names it, and the sale holding its payments, on
+ * which its give-backs are opened (`paymentSaleOf`). */
 export interface CustomerChangeIds {
   saleId: SaleId;
   contactId: SaleId;

@@ -1,14 +1,10 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { recordReplacement } from "@waitron/core";
-import { invoiceSeries, readLiveSeriesIdTx, sales, taxpayer } from "@waitron/db";
+import { invoiceSeries, sales, taxpayer } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { refusedByAeat } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
-import { loginWithPin } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { saleId as brandSaleId, seriesId as brandSeriesId } from "@waitron/shared";
 import { inTx, provisionBillVenue, send, type BillVenue } from "./testing/bill-venue.js";
-import { correctCustomer } from "./testing/customer-fix.js";
+import { correctCustomer, replaceRefused } from "./testing/customer-fix.js";
 import { CUSTOMER_TAX_ID, fullInvoice } from "./testing/full-invoice-give-back.js";
 import { findInvoiceCustomerSales } from "./invoice-customer-data.js";
 import { readOrderDetail } from "./orders-detail.js";
@@ -38,29 +34,6 @@ async function lookup(q: string) {
   );
   expect(answer.status).toBe(200);
   return (answer.json as { invoices: { invoiceNumber: string; customerName: string }[] }).invoices;
-}
-
-/** AEAT refuses the full invoice `saleId` as dated in the future (`1112`) and it is replaced; the
- * replacement's sale id. */
-async function replaceRefused(saleId: string): Promise<string> {
-  return inTx(venue, async (tx) => {
-    await refusedByAeat(tx, saleId);
-    const session = await loginWithPin(tx, {
-      deviceId: venue.deviceId,
-      personId: venue.adminId,
-      pin: "1234",
-    });
-    const replaced = await recordReplacement(tx, venue.backend, {
-      operationDescription: "Restaurante",
-      origin: venue.cfg.origin,
-      nodeId: venue.cfg.nodeId,
-      seriesId: brandSeriesId(await readLiveSeriesIdTx(tx, venue.cfg.nodeId, "full_corrective")),
-      correctsSaleId: brandSaleId(saleId),
-      authz: { sessionId: session.id },
-      clock: venue.clock,
-    });
-    return replaced.saleId;
-  });
 }
 
 const renamed = (legalName: string) =>
@@ -100,7 +73,7 @@ describe("invoice lookup after a full invoice's customer details are corrected",
 describe("invoice lookup after a replaced full invoice's customer details are corrected", () => {
   it("names the customer as the newest fix of the replacement left them, and finds the invoice by that name", async () => {
     const { saleId } = await fullInvoice(venue, { cash: "37.00" });
-    await replaceRefused(saleId);
+    await replaceRefused(venue, saleId);
     const number = await numberOf(saleId);
     const rowOf = async (q: string) =>
       (await lookup(q)).find((row) => row.invoiceNumber === number)?.customerName;
@@ -158,7 +131,7 @@ describe("an order's detail after a replaced full invoice's customer details are
 
   it("shows the customer and address as the newest fix of the replacement left them", async () => {
     const { billId, saleId } = await fullInvoice(venue, { cash: "37.00" });
-    await replaceRefused(saleId);
+    await replaceRefused(venue, saleId);
 
     await correctCustomer(venue, saleId, renamed("Quayside SL"), "4 Quay Street, 28013 Madrid");
 

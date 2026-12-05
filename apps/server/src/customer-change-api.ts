@@ -19,7 +19,7 @@ import type { Logger } from "./logger.js";
 import { runServiceCommand } from "./parties.js";
 import { overrideToCheck, withCheck, withPinCheckAhead } from "./pin-check-ahead.js";
 import { requestCfg } from "./request-config.js";
-import { correctionSaleOf } from "./sale-payments.js";
+import { paymentSaleOf } from "./sale-payments.js";
 import { overrideOf, pathId } from "./tender-refund-api.js";
 import { checkAccess } from "./tender-refund-authorization.js";
 import { STATUS } from "./till-api-errors.js";
@@ -59,7 +59,7 @@ export function mountCustomerChangeApi(
       const result = await withTransaction(deps.db, async (tx) => {
         // The clock first, so a box waiting for its time reads no sale.
         await deps.backend.refuseUntilRecordable(tx, deps.clock.now());
-        const contactId = await correctionSaleOf(tx, saleId);
+        const contactId = await paymentSaleOf(tx, saleId);
         const device = await checkAccess(tx, session, contactId);
         return readCustomerChange(tx, changeDeps, cfg, device, { saleId, contactId });
       });
@@ -91,7 +91,7 @@ export function mountCustomerChangeApi(
           deps.db,
           async (tx) => {
             await deps.backend.refuseUntilRecordable(tx, deps.clock.now());
-            const contactId = await correctionSaleOf(tx, saleId);
+            const contactId = await paymentSaleOf(tx, saleId);
             const device = await checkAccess(tx, session, contactId);
             const authz = { sessionId: session.sessionId, override: withCheck(override, checked) };
             // Here as well as in core, so that wrong PINs are counted and a resend is checked too.
