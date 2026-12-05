@@ -401,6 +401,43 @@ it("pays a held Counter takeaway whose basket now holds a dish tapped in a set-m
   ).toMatchObject({ total: "4.00", received: "4.00" });
 });
 
+it("groups a new takeaway set-menu dish on a sent Counter order at the set menu's price", async () => {
+  const body = await freshBasket("takeaway");
+  const { venue } = fixture;
+  await inTx(venue, (tx) =>
+    venueService.setZoneSalePolicyOverride(tx, body.zoneId, "paidWhen", "ticket_then_pay"),
+  );
+  const path = `/api/working-orders/${body.id}`;
+  try {
+    expect(
+      (
+        await request("POST", "/api/working-orders", {
+          ...body,
+          lines: [{ menuItemId: venue.counterItem("Flan"), quantity: "1" }],
+        })
+      ).status,
+    ).toBe(200);
+    expect((await request("POST", `${path}/place`, { expectedEdit: null })).status).toBe(200);
+    const { revision } = await (await request("GET", `${path}/placed`)).json();
+    const round = await request("POST", `${path}/rounds`, {
+      submissionId: crypto.randomUUID(),
+      revision,
+      expectedEdit: null,
+      lines: body.lines,
+    });
+    expect(round.status, JSON.stringify(await round.clone().json())).toBe(200);
+    const setMenuId = body.lines[0]!.setMenuId;
+    expect((await billRows(body.id)).filter((row) => row.setMenuId === setMenuId)).toEqual([
+      { role: "dish", setMenuId, price: 0 },
+      { role: "set_menu", setMenuId, price: 400 },
+    ]);
+  } finally {
+    await inTx(venue, (tx) =>
+      venueService.setZoneSalePolicyOverride(tx, body.zoneId, "paidWhen", null),
+    );
+  }
+});
+
 const askSaleDeadEnds = (body: Record<string, unknown>) =>
   request("POST", "/api/dead-ends/sale", body);
 

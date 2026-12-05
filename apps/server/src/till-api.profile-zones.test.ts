@@ -142,6 +142,7 @@ import { setStationsWaitForPass } from "./testing/pass-waiting.js";
  * | PUT  /api/working-orders/:id/dining                     | order                  | refuses PUT .../dining                               |
  * | DELETE /api/working-orders/:id                          | order                  | refuses DELETE /api/working-orders/:id               |
  * | POST /api/working-orders/:id/place                      | order                  | refuses POST .../place                               |
+ * | POST /api/working-orders/:id/rounds                     | order                  | refuses POST .../rounds                              |
  * | POST /api/orders/:id/ready  | recorded or pickup zone | refuses POST /api/orders/:id/<verb>|
  * | GET  /api/orders/counter-waiting                        | list, by pickup or recorded zone | "lists only the profile's zones, tables and orders"  |
  * | POST /api/orders/:id/collect                            | recorded or pickup zone | refuses POST /api/orders/:id/collect                 |
@@ -247,7 +248,7 @@ import { setStationsWaitForPass } from "./testing/pass-waiting.js";
  * Where the check runs: first inside the route's own transaction, except where the route's work
  * runs in a helper that opens its own transaction — POST
  * `/api/working-orders`, GET, PUT and DELETE `/api/working-orders/:id`, `/placed`,
- * `/invoice-choice`, `/receipt-language`, `/place`, `/collect`, `/cancel`, `/split-after-print`,
+ * `/invoice-choice`, `/receipt-language`, `/place`, `/rounds`, `/collect`, `/cancel`, `/split-after-print`,
  * `/api/sales/:id/receipt`, `/reprint` and the four bill-payment routes — where it reads just
  * before, outside any transaction.
  *
@@ -664,6 +665,13 @@ const ROUTES: readonly Row[] = [
     "POST /api/working-orders/:id/place",
     "POST",
     (x) => `/api/working-orders/${x.deliOrder}/place`,
+    () => ({}),
+    deliOrderZone,
+  ],
+  [
+    "POST /api/working-orders/:id/rounds",
+    "POST",
+    (x) => `/api/working-orders/${x.deliOrder}/rounds`,
     () => ({}),
     deliOrderZone,
   ],

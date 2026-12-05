@@ -13,7 +13,7 @@ import {
 } from "@waitron/db";
 import type { TrustedClock } from "@waitron/fiscal";
 import { type PinAttempts, type Override, authorize } from "@waitron/identity";
-import type { ServiceMode } from "@waitron/module";
+import type { ClosedZoneConfirmation, ServiceMode } from "@waitron/module";
 import { AppError, partyTablesName, rawCentsToDecimal } from "@waitron/shared";
 import { eq, and, isNull, sql, isNotNull, gt, inArray } from "drizzle-orm";
 import { type AttendanceRecorder, captureKitchenActivity } from "./attendance-capture.js";
@@ -26,6 +26,7 @@ import {
   refuseServedDishes,
   type IssuedInvoice as OrderInvoice,
 } from "./cancel-credit.js";
+import type { CustomItemConfirmation, CustomOrderLine } from "./custom-item.js";
 import { readFormerNumbers } from "./former-numbers.js";
 import { enqueueCorrectionSlips } from "./kitchen-ticket-corrections.js";
 import { firedQuantity, isStarted } from "./kitchen-ticket-state.js";
@@ -43,10 +44,10 @@ import {
 import { withPinCheckAhead, withCheck } from "./pin-check-ahead.js";
 import { enqueueCollectionTicket } from "./receipt-print.js";
 import { readIssuedSales } from "./sale-due.js";
-import { sentUnpaidCounterOrder } from "./sent-order-open.js";
+import { hasInvoice, sentUnpaidCounterOrder, withSentOrderOpen } from "./sent-order-open.js";
 import { stillMovable } from "./station-move.js";
 import { readInvoiceNumbers } from "./stored-order-lines.js";
-import { ordersWithUnfiledPayment } from "./till-sale.js";
+import { ordersWithUnfiledPayment, refuseBillPaymentInFlight } from "./till-sale.js";
 import { requireEconomicWrite } from "./trading-admission.js";
 import type { DeviceRequestConfig, OriginConfig, TradingContext } from "./trading-context.js";
 import {
@@ -54,8 +55,18 @@ import {
   type WorkingOrderDeps,
   type OrderAttendance,
   paysAfterSending,
+  captureOrderEdit,
 } from "./working-order-context.js";
-import { refusePaymentInFlight, refusePendingPartPayment } from "./working-order-edit-state.js";
+import {
+  readEditableOrder,
+  refusePaymentInFlight,
+  refusePendingItemsPayment,
+  refusePendingPartPayment,
+  requireEditableOrder,
+  type RequestedLine,
+} from "./working-order-edit-state.js";
+import { applyLineEdits } from "./working-order-line-edits.js";
+import { countEdit } from "./working-order-removal.js";
 import {
   unsentDishLines,
   assertSendable,
@@ -133,6 +144,101 @@ export async function placeOrder(
       },
       cfg.madeHereSink,
     ),
+  );
+}
+
+interface CounterRoundRequest extends OrderEditAuthority {
+  operatorId: string;
+  submissionId: string;
+  revision: number;
+  lines: (RequestedLine | CustomOrderLine)[];
+  customItemConfirmation: CustomItemConfirmation;
+  zoneConfirmation?: ClosedZoneConfirmation;
+  lateSend?: LateSendConfirmation;
+}
+
+export function sendCounterRound(
+  tx: Transaction,
+  deps: Pick<TillSaleDeps, "admission">,
+  cfg: DeviceRequestConfig,
+  id: string,
+  request: CounterRoundRequest,
+  wire: { lines: unknown; lateSend: unknown; customItemApprover: string | undefined },
+  attendance?: OrderAttendance,
+): Promise<PlaceOrderResult & { revision: number }> {
+  const { operatorId, submissionId, revision, expectedEdit } = request;
+  return runServiceCommand(
+    tx,
+    { kind: "bill", workingOrderId: id },
+    submissionId,
+    "counter.round.send",
+    {
+      workingOrderId: id,
+      operatorId,
+      origin: cfg.origin,
+      revision,
+      expectedEdit,
+      ...wire,
+      zoneConfirmation: request.zoneConfirmation,
+    },
+    async () => {
+      await requireEconomicWrite(tx, cfg, deps.admission);
+      const [order] = await tx
+        .select({
+          status: workingOrders.status,
+          partyId: workingOrders.partyId,
+          serviceMode: workingOrders.serviceMode,
+          beforeRestore: workingOrders.beforeRestore,
+          collectedAt: workingOrders.collectedAt,
+        })
+        .from(workingOrders)
+        .where(eq(workingOrders.id, id));
+      if (order?.status !== "placed" || order.partyId !== null)
+        throw new AppError("working_order.not_placed", { workingOrderId: id });
+      if (isUnansweredCopy(order))
+        throw new AppError("copied_bill.unanswered", { workingOrderId: id });
+      if (order.collectedAt !== null)
+        throw new AppError("working_order.already_collected", { workingOrderId: id });
+      if (await hasInvoice(tx, id))
+        throw new AppError("meal_end.already_issued", { workingOrderId: id });
+      if (!(await sentUnpaidCounterOrder(tx, id, order))) {
+        if ((order.serviceMode ?? "prepay") === "prepay")
+          throw new AppError("bill.pay_before_send", {});
+        throw new AppError("working_order.not_placed", { workingOrderId: id });
+      }
+      await refuseBillPaymentInFlight(tx, id, "placed");
+      await refusePendingItemsPayment(tx, [id]);
+      return withSentOrderOpen(
+        tx,
+        id,
+        async () => {
+          await requireEditableOrder(tx, id, revision);
+          await requireOrderBillEditor(tx, id, request);
+          const editable = await readEditableOrder(tx, id);
+          const { changed, chargesUnchanged, at } = await applyLineEdits(
+            tx,
+            cfg,
+            id,
+            { ...editable, newWork: "fire" },
+            {
+              edits: [],
+              removed: [],
+              fresh: request.lines,
+              customItemConfirmation: request.customItemConfirmation,
+            },
+            operatorId,
+            attendance,
+            request.lateSend,
+            request.zoneConfirmation,
+          );
+          const saved = await countEdit(tx, id, revision, changed, chargesUnchanged);
+          if (changed) await captureOrderEdit(tx, attendance, id, operatorId, saved, "save", at);
+          return { id, status: "placed" as const, revision: saved };
+        },
+        true,
+      );
+    },
+    cfg.madeHereSink,
   );
 }
 

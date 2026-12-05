@@ -1,0 +1,299 @@
+import { randomUUID } from "node:crypto";
+import {
+  printJobs,
+  sales,
+  ticketItems,
+  withTransaction,
+  workingOrders,
+  workingOrderLines,
+} from "@waitron/db";
+import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { insertCapturedPayment } from "@waitron/payments";
+import { decimal, workingOrderId } from "@waitron/shared";
+import { setRoutingCell } from "@waitron/venue-service";
+import { asc, eq } from "drizzle-orm";
+import { Hono } from "hono";
+import { expect, it } from "vitest";
+import { readBillEditState } from "./bill-editing.js";
+import { provisionBillVenue, send, type BillVenue } from "./testing/bill-venue.js";
+import { issueOrderInvoice } from "./testing/issue-order.js";
+import { mountTillApi } from "./till-api.js";
+import { handOverOrder } from "./working-order-counter.js";
+import { placeOrder } from "./testing/order-writer-fixture.js";
+import { testTradingAdmission } from "./testing/trading-admission.js";
+import { attachedPrinter } from "./testing/working-order.test-support.js";
+import { offerProducts } from "./testing/zone-offers.js";
+import { parkOrder } from "./working-order-open.js";
+
+const suite = useVenueDb({
+  migrations: migrationOptionsFor(manifestSets(), null),
+  timeoutMs: 60_000,
+});
+
+const deps = ({ db, backend, clock }: BillVenue) => ({
+  db,
+  backend,
+  clock,
+  admission: testTradingAdmission(),
+});
+
+async function sentOrder(paidWhen: "prepay" | "ticket_then_pay" = "ticket_then_pay") {
+  const venue = await provisionBillVenue(suite.db);
+  const { zoneId, printerId } = await withTransaction(venue.db, async (tx) => {
+    const { zoneId } = await offerProducts(tx, { zone: "counter", paidWhen });
+    const { station, printerId } = await attachedPrinter(
+      tx,
+      { name: "Kitchen" },
+      "Kitchen printer",
+    );
+    await setRoutingCell(
+      tx,
+      { row: { kind: "all" }, zoneId },
+      {
+        kind: "station",
+        stationId: station.id,
+      },
+    );
+    return { zoneId, printerId };
+  });
+  const id = randomUUID();
+  await parkOrder(deps(venue), venue.cfg, {
+    id,
+    zoneId,
+    operatorId: venue.operatorId,
+    lines: ["Croquettes", "House salad"].map((name) => ({
+      menuItemId: venue.offerFor(name),
+      quantity: "1",
+    })),
+  });
+  await placeOrder(deps(venue), venue.cfg, id, venue.operatorId);
+  return { venue, id, printerId };
+}
+
+const orderLines = (venue: BillVenue, id: string) =>
+  venue.db
+    .select()
+    .from(workingOrderLines)
+    .where(eq(workingOrderLines.workingOrderId, id))
+    .orderBy(asc(workingOrderLines.lineNo));
+
+async function roundRequest(venue: BillVenue, id: string) {
+  const placed = await readPlaced(venue, id);
+  expect(placed.status).toBe(200);
+  return {
+    expectedEdit: null,
+    revision: placed.json.revision as number,
+    submissionId: randomUUID(),
+    lines: [{ menuItemId: venue.offerFor("Croquettes"), quantity: "1" }],
+  };
+}
+
+const postRound = (venue: BillVenue, id: string, body: unknown) =>
+  send(venue.app, venue.cookie, "POST", `/api/working-orders/${id}/rounds`, body);
+const readPlaced = (venue: BillVenue, id: string) =>
+  send(venue.app, venue.cookie, "GET", `/api/working-orders/${id}/placed`);
+
+it("sends the added dish once after Pay for items, keeping the paid and sent dishes", async () => {
+  const { venue, id, printerId } = await sentOrder();
+  const [original, salad] = await orderLines(venue, id);
+  const paid = await send(
+    venue.app,
+    venue.cookie,
+    "POST",
+    `/api/working-orders/${id}/item-payments`,
+    {
+      submissionId: randomUUID(),
+      picks: [{ lineId: salad!.id }],
+      method: "cash",
+      expectedEdits: [await withTransaction(venue.db, (tx) => readBillEditState(tx, id))],
+      tendered: "12.00",
+      applied: "12.00",
+      tip: "0.00",
+    },
+  );
+  expect(paid).toMatchObject({ status: 200, json: { payment: { outcome: "received" } } });
+  const paidId = paid.json.billId as string;
+  const paidLines = await orderLines(venue, paidId);
+  const invoices = () => venue.db.select().from(sales).where(eq(sales.workingOrderId, paidId));
+  const paidInvoices = await invoices();
+  expect(paidLines.map(({ name }) => name)).toEqual(["House salad"]);
+  expect(paidInvoices).toHaveLength(1);
+  const tickets = () => venue.db.select().from(ticketItems);
+  const before = await tickets();
+  expect(before).toHaveLength(2);
+  const printQueue = () =>
+    venue.db.select({ id: printJobs.id }).from(printJobs).where(eq(printJobs.printerId, printerId));
+  const queued = await printQueue();
+  expect(queued).toHaveLength(1);
+
+  const request = await roundRequest(venue, id);
+  const first = await postRound(venue, id, request);
+  expect(first).toMatchObject({
+    status: 200,
+    json: { id, status: "placed", revision: request.revision + 1 },
+  });
+  expect(await postRound(venue, id, request)).toEqual(first);
+  expect(
+    await postRound(venue, id, { ...request, lines: [{ ...request.lines[0]!, quantity: "2" }] }),
+  ).toMatchObject({ status: 409, json: { code: "submission.id_reused" } });
+  expect(await postRound(venue, id, { ...request, submissionId: randomUUID() })).toMatchObject({
+    status: 409,
+    json: { code: "working_order.out_of_date" },
+  });
+  const [kept, added] = await orderLines(venue, id);
+  expect(kept).toEqual(original);
+  expect(added).toMatchObject({ name: "Croquettes", quantity: 1000, sentAt: expect.any(String) });
+  expect((await tickets()).filter((item) => item.workingOrderLineId !== added!.id)).toEqual(before);
+  expect((await tickets()).filter((item) => item.workingOrderLineId === added!.id)).toEqual([
+    expect.objectContaining({ firedAt: expect.any(String), quantity: 1000 }),
+  ]);
+  expect(
+    (await printQueue()).filter(({ id }) => !queued.some((job) => job.id === id)),
+  ).toHaveLength(1);
+  expect(await readPlaced(venue, id)).toMatchObject({ status: 200, json: { canAddRound: true } });
+  const waiting = await send(venue.app, venue.cookie, "GET", "/api/orders/counter-waiting");
+  expect(waiting.status).toBe(200);
+  expect(waiting.json).toContainEqual(
+    expect.objectContaining({ id, status: "placed", total: "20.00" }),
+  );
+  expect(await orderLines(venue, paidId)).toEqual(paidLines);
+  expect(await invoices()).toEqual(paidInvoices);
+});
+
+it.each([
+  [
+    "an issued receipt",
+    "meal_end.already_issued",
+    (venue, id) => issueOrderInvoice(deps(venue), venue.cfg, id, venue.operatorId),
+  ],
+  [
+    "dishes handed over",
+    "working_order.already_collected",
+    (venue, id) => withTransaction(venue.db, (tx) => handOverOrder(tx, venue.cfg, id)),
+  ],
+  [
+    "an unanswered copy",
+    "copied_bill.unanswered",
+    async (venue, id) => {
+      await venue.db
+        .update(workingOrders)
+        .set({ beforeRestore: true })
+        .where(eq(workingOrders.id, id));
+    },
+  ],
+] satisfies [string, string, (venue: BillVenue, id: string) => Promise<void>][])(
+  "does not add a round to an order with %s",
+  async (_, code, prepare) => {
+    const { venue, id } = await sentOrder();
+    await prepare(venue, id);
+    const placed = await readPlaced(venue, id);
+    expect(placed.status).toBe(200);
+    expect(placed.json).not.toHaveProperty("canAddRound");
+    const before = await orderLines(venue, id);
+    expect(await postRound(venue, id, await roundRequest(venue, id))).toMatchObject({
+      status: 409,
+      json: { code, params: { workingOrderId: id } },
+    });
+    expect(await orderLines(venue, id)).toEqual(before);
+  },
+);
+
+it.each([
+  ["prepay", "bill.pay_before_send"],
+  [null, "bill.pay_before_send"],
+  ["issued receipt", "meal_end.already_issued"],
+])("keeps a placed pay-first Counter order (%s) out of the round flow", async (mode, code) => {
+  const { venue, id } = await sentOrder("prepay");
+  if (mode === null) {
+    await venue.db
+      .update(workingOrders)
+      .set({ zoneId: null, departmentId: null, serviceMode: null })
+      .where(eq(workingOrders.id, id));
+  }
+  if (mode === "issued receipt")
+    await issueOrderInvoice(deps(venue), venue.cfg, id, venue.operatorId);
+  const placed = await readPlaced(venue, id);
+  expect(placed.status).toBe(200);
+  expect(placed.json).not.toHaveProperty("canAddRound");
+  expect(await postRound(venue, id, await roundRequest(venue, id))).toMatchObject({
+    status: 409,
+    json: { code },
+  });
+});
+
+it("refuses a round when the box must restart before trading", async () => {
+  const { venue, id } = await sentOrder();
+  const admission = testTradingAdmission();
+  admission.requireRestart();
+  const app = new Hono();
+  mountTillApi(
+    app,
+    {
+      ...deps(venue),
+      admission,
+      cfg: venue.cfg,
+      venueLocale: venue.cfg.locale,
+      secureCookies: false,
+    },
+    () => {},
+  );
+  expect(
+    await send(
+      app,
+      venue.cookie,
+      "POST",
+      `/api/working-orders/${id}/rounds`,
+      await roundRequest(venue, id),
+    ),
+  ).toMatchObject({
+    status: 409,
+    json: { code: "venue.time_zone_not_ready", params: { reason: "restart_required" } },
+  });
+});
+
+it.each(["source", "split"] as const)(
+  "refuses an unfinished card payment on the %s bill",
+  async (on) => {
+    const { venue, id } = await sentOrder();
+    let pendingId: string = id;
+    if (on === "split") {
+      const [, salad] = await orderLines(venue, id);
+      venue.card.stallNextCollect();
+      const paid = await send(
+        venue.app,
+        venue.cookie,
+        "POST",
+        `/api/working-orders/${id}/item-payments`,
+        {
+          submissionId: randomUUID(),
+          picks: [{ lineId: salad!.id }],
+          method: "card",
+          entry: "reader",
+          expectedEdits: [await withTransaction(venue.db, (tx) => readBillEditState(tx, id))],
+          applied: "12.00",
+          tip: "0.00",
+        },
+      );
+      expect(paid).toMatchObject({ status: 200, json: { payment: { outcome: "timeout" } } });
+      pendingId = paid.json.billId as string;
+      expect(pendingId).not.toBe(id);
+    } else {
+      await withTransaction(venue.db, (tx) =>
+        insertCapturedPayment(tx, {
+          origin: venue.cfg.origin,
+          nodeId: venue.cfg.nodeId,
+          workingOrderId: workingOrderId(id),
+          provider: "fake",
+          paymentRef: randomUUID(),
+          amount: decimal("22.00"),
+          settledAt: venue.clock.now().instant,
+        }),
+      );
+    }
+    expect(await postRound(venue, id, await roundRequest(venue, id))).toMatchObject({
+      status: 409,
+      json: { code: "order.payment_in_flight", params: { workingOrderId: pendingId } },
+    });
+  },
+);

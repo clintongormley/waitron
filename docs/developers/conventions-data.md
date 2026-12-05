@@ -7565,6 +7565,11 @@ is open, the database lets it change anything an open order may, so only the cod
 short. The trigger's mode list and `paysAfterSending`'s (`apps/server/src/working-order-context.ts`)
 change together; nothing guards that.
 
+Sending another round on a sent Counter order (`sendCounterRound`) uses the same switch.
+It checks for a receipt, hand-over, unanswered copy and payments in flight, including on an Items
+split, before opening the order. The transaction adds and sends the new dishes and returns the
+source order to `placed`. The paid split stays on its own bill.
+
 The same file holds the second reopen. A placed order with no sale keeps its discounts held until
 its invoice, and crystallising them (`crystalliseBillDiscounts`,
 `apps/server/src/bill-discounts-crystallise.ts`) writes lines, which the database allows only under
@@ -7586,9 +7591,9 @@ menu, so taking that discount off can put it back, which writes lines. Remove ca
 discount it removes is still held, so the database's check still finds a row.
 
 What the database cannot tell is which caller reopens. Pay for items' move on a party's placed
-order holding a held discount would pass the second branch, so Pay for items stays held to the
-orders the first branch describes by its own check (`sentCounterOrderWithoutReceipt`) and by the
-guard's caller list. The second branch accepts any placed order with no sale that something
+order holding a held discount would pass the second branch, so Pay for items and a new round each
+check for a sent Counter order with no sale before using the first branch. The caller guard checks
+where the wrapper is used. The second branch accepts any placed order with no sale that something
 has first written a held discount row on, so it rests on the write-path guard
 (`scripts/write-path-tables.test.ts`, which reads text only) keeping those writes to
 `packages/adjustments/src/pending-discounts.ts`.
