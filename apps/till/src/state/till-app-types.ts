@@ -1,4 +1,5 @@
 import type { TillApi } from "../api/client.js";
+import type { DeadEndAnswer } from "../api/drafts-api.js";
 import type { BillLookupRow } from "../api/find-bill-api.js";
 import type { SplitSelection, TableParty } from "../api/floor-api.js";
 import type { BillEditExpected } from "../api/order-types.js";
@@ -13,6 +14,7 @@ import type { BuiltInScreen } from "../built-in-screens.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { TillDestination } from "../navigation.js";
 import type {
+  ChangeLineDetail,
   MealEndShown,
   ServeLinesDetail,
   SplitTableDetail,
@@ -33,6 +35,15 @@ import type { PaidDishes, PaidItems } from "./items-paid.js";
 import type { PayingOrder } from "./table-pay-quote.js";
 import type { AllergyPatch, PartyAllergyRead } from "@waitron/module";
 import type { Dining } from "@waitron/shared";
+
+export type EditDeadEnds = {
+  answer: DeadEndAnswer;
+  change: ChangeLineDetail;
+  composition: BillComposition;
+  orderId: string;
+  visit: number;
+  stationId?: string;
+};
 
 export type Screen = "lock" | "counter" | "floor" | "station";
 
