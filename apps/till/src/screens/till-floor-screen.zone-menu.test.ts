@@ -309,7 +309,7 @@ describe("till-floor-screen: the zone menu and the room's revision", () => {
     const refreshes = countRefreshes(el);
     await send(el, "zone-put-back", { tableId: "t3" });
     expect(api.putBackToday).not.toHaveBeenCalled();
-    expect(refusal(el)).toBe("The floor has changed. Check and try again");
+    expect(refusal(el)).toBe("The floor has changed.");
     expect(refreshes.count).toBe(1);
   });
 });

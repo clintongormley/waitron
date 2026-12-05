@@ -743,8 +743,8 @@ describe("floor zones that seat no one", () => {
       const notice = el.shadowRoot!.querySelector("[data-zone-no-seating]");
       expect(notice?.textContent?.trim()).toBe(
         locale === "en-GB"
-          ? "That table is in an area that does not seat guests. Choose another table"
-          : "Esa mesa está en una zona sin servicio de mesa. Elige otra mesa",
+          ? "That table is in an area that does not seat guests."
+          : "Esa mesa está en una zona sin servicio de mesa.",
       );
       expect(notice?.getAttribute("role")).toBe("status");
       expect(open).not.toHaveBeenCalled();

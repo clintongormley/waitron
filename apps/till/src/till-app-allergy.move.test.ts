@@ -299,7 +299,7 @@ it("explains what staff can do when the counter order itself has an unsent draft
   await vi.waitFor(() => expect(heldReads.mock.calls).toHaveLength(before + 1));
   await flush(el);
   expect(el.shadowRoot!.textContent).toContain(
-    "Someone else has unsent dishes on this parked order. Choose a table with no unsent orders, or leave the order where it is.",
+    "Someone else has unsent dishes on this parked order.",
   );
   expect(el.shadowRoot!.querySelector("till-bill-edit-conflicts-dialog")).toBeNull();
   expect(takeOverDraft).not.toHaveBeenCalled();

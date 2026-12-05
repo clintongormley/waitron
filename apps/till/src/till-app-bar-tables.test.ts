@@ -509,7 +509,7 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
       expect(api.submitDraft).toHaveBeenCalledTimes(1);
       expect(activeScreen(el)).toBe("order");
       expect(el.shadowRoot!.querySelector(".error")?.textContent?.trim()).toBe(
-        "The order was updated, but the table could not be read again. Open the table again to check its amounts.",
+        "The order was updated, but the table could not be read again.",
       );
     } finally {
       await resetPage();

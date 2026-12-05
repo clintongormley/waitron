@@ -3218,9 +3218,7 @@ describe("till-app: service cancellation consent", () => {
     await chooseChargedReason(el);
     await clickChoice(el, "[data-confirm]");
     expect(cancelDialog(el)).toBeNull();
-    expect(banner(el)?.textContent).toBe(
-      "The dish changed. Check its current station state and choose again.",
-    );
+    expect(banner(el)?.textContent).toBe("The dish changed before it could be cancelled.");
     expect(methods.cancelItem).toHaveBeenCalledOnce();
   });
 

@@ -9603,7 +9603,7 @@ describe("till-app: a party bill's receipt language", () => {
     await choose(el, "ca-ES");
 
     expect(text(el.shadowRoot!.querySelector('[role="alert"]'))).toBe(
-      "This order was changed on another device. It has been reloaded: check it and make your change again",
+      "This order was changed on another device. It has been reloaded.",
     );
     expect(text(billLanguageLine(el))).toBe("Receipt in Galician · Change");
 
@@ -10227,7 +10227,7 @@ describe("A773 unsent-dish payment refusal", () => {
       expect(api.takeBillPayment).toHaveBeenCalledTimes(stage === "take" ? 1 : 0);
 
       const error = inDialog(el, "wt-form-actions")!.error;
-      expect(error).toBe("4 · Bill 1. Send or remove the unsent dishes before paying.");
+      expect(error).toBe("4 · Bill 1. This bill cannot be paid while it has unsent dishes.");
       expect(dialog(el)!.shadowRoot!.querySelector("chef")).toBeNull();
       expect(tableOrder(el)).toBe(order);
       expect(order.orderId).toBe("wo-4");
@@ -10257,7 +10257,7 @@ it("A773 keeps the approved refusal when the refused payment's follow-up balance
   await type(el, "tendered", "40.00");
   await press(el, "[data-pay-continue]");
   expect(inDialog(el, "wt-form-actions")!.error).toBe(
-    "4 · Bill 1. Send or remove the unsent dishes before paying.",
+    "4 · Bill 1. This bill cannot be paid while it has unsent dishes.",
   );
 });
 

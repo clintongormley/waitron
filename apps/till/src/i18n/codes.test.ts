@@ -207,13 +207,13 @@ it.each(["device.join_rate_limited", "device.join_full", "device.join_stale"])(
 it.each([
   [
     "copied_bill.unanswered",
-    "This bill came from the copy this box started from. Answer “Has this table paid?” on it, then try again.",
-    "Esta cuenta viene de la copia con la que arrancó este servidor. Responde a «¿Ha pagado esta mesa?» en ella y vuelve a intentarlo.",
+    "This bill came from the copy this box started from, and “Has this table paid?” has not been answered yet.",
+    "Esta cuenta viene de la copia con la que arrancó este servidor y todavía no tiene respuesta a «¿Ha pagado esta mesa?».",
   ],
   [
     "copied_bill.not_marked",
-    "This bill no longer needs that answer: another till has answered it, or it is closed. Go back to the bill.",
-    "Esta cuenta ya no necesita esa respuesta: otra caja la ha respondido o está cerrada. Vuelve a la cuenta.",
+    "This bill no longer needs that answer: another till has answered it, or it is closed.",
+    "Esta cuenta ya no necesita esa respuesta: otra caja la ha respondido o está cerrada.",
   ],
 ])("words %s for a bill copied from the old box in both languages", (code, english, spanish) => {
   expect(codeMessage(code, "en")).toBe(english);
@@ -222,22 +222,22 @@ it.each([
 
 it("tells staff about a card payment and an unavailable item or variant in both languages", () => {
   expect(codeMessage("order.payment_in_flight", "en")).toBe(
-    "A card payment for this order is in progress. Wait for it to finish before changing the order",
+    "This order already has a card payment in progress.",
   );
   expect(codeMessage("order.payment_in_flight", "es")).toBe(
-    "Se está cobrando este pedido con tarjeta. Espera a que termine antes de cambiarlo",
+    "Este pedido ya tiene un cobro con tarjeta en curso.",
   );
   expect(codeMessage("product.unavailable", "en")).toBe(
-    "An item on this order is no longer available. Remove it and try again",
+    "An item on this order is no longer available.",
   );
   expect(codeMessage("product.unavailable", "es")).toBe(
-    "Un artículo de este pedido ya no está disponible. Quítalo e inténtalo de nuevo",
+    "Un artículo de este pedido ya no está disponible.",
   );
   expect(codeMessage("product.variant_unavailable", "en")).toBe(
-    "A variant on this order is no longer available. Change or remove that item and try again",
+    "A variant on this order is no longer available.",
   );
   expect(codeMessage("product.variant_unavailable", "es")).toBe(
-    "Una variante de este pedido ya no está disponible. Cambia o quita ese artículo e inténtalo de nuevo",
+    "Una variante de este pedido ya no está disponible.",
   );
 });
 
@@ -254,68 +254,58 @@ it("localises the refusals of changing a sent line in both languages", () => {
     expect(codeMessage(code, "en")).not.toBe(codeMessage(code, "es"));
   }
   expect(codeMessage("ticket.already_started", "en")).toBe(
-    "This item has already been started, so it can no longer be changed. You can cancel it",
+    "This item has already been started, so it can no longer be changed.",
   );
   expect(codeMessage("ticket.already_started", "es")).toBe(
-    "Este artículo ya se ha empezado, así que ya no se puede cambiar. Puedes cancelarlo",
+    "Este artículo ya se ha empezado, así que ya no se puede cambiar.",
   );
   expect(codeMessage("ticket.already_started", "en", { stationName: "Grill" })).toBe(
-    "Grill has already started this item, so it can no longer be changed. You can cancel it",
+    "Grill has already started this item, so it can no longer be changed.",
   );
   expect(codeMessage("ticket.already_started", "es", { stationName: "Grill" })).toBe(
-    "Grill ya ha empezado este artículo, así que ya no se puede cambiar. Puedes cancelarlo",
+    "Grill ya ha empezado este artículo, así que ya no se puede cambiar.",
   );
   expect(codeMessage("ticket.already_fired", "en")).toBe(
-    "This item has already been sent and cannot be changed. You can cancel it",
+    "This item has already been sent and cannot be changed.",
   );
   expect(codeMessage("ticket.already_fired", "es")).toBe(
-    "Este artículo ya se ha enviado y no se puede cambiar. Puedes cancelarlo",
+    "Este artículo ya se ha enviado y no se puede cambiar.",
   );
   expect(codeMessage("ticket.already_fired", "en", { stationName: "Bar" })).toBe(
-    "This item has already been sent to Bar and cannot be changed. You can cancel it",
+    "This item has already been sent to Bar and cannot be changed.",
   );
   expect(codeMessage("ticket.already_fired", "es", { stationName: "Bar" })).toBe(
-    "Este artículo ya se ha enviado a Bar y no se puede cambiar. Puedes cancelarlo",
+    "Este artículo ya se ha enviado a Bar y no se puede cambiar.",
   );
   expect(codeMessage("ticket.already_sent", "en")).toBe(
-    "This item has already been sent and cannot be changed. You can cancel it",
+    "This item has already been sent and cannot be changed.",
   );
   expect(codeMessage("ticket.already_sent", "es")).toBe(
-    "Este artículo ya se ha enviado y no se puede cambiar. Puedes cancelarlo",
+    "Este artículo ya se ha enviado y no se puede cambiar.",
   );
 });
 
 it("explains station move refusals in English and Spanish", () => {
-  expect(codeMessage("ticket.not_sent", "en")).toBe(
-    "This item has not been sent yet. Choose where it is made before sending it",
-  );
-  expect(codeMessage("ticket.not_sent", "es")).toBe(
-    "Este artículo aún no se ha enviado. Elige dónde se prepara antes de enviarlo",
-  );
+  expect(codeMessage("ticket.not_sent", "en")).toBe("This item has not been sent yet.");
+  expect(codeMessage("ticket.not_sent", "es")).toBe("Este artículo aún no se ha enviado.");
   expect(codeMessage("ticket.made_here", "en")).toBe(
     "This item is made here at the till, so it cannot be moved to a station",
   );
   expect(codeMessage("ticket.made_here", "es")).toBe(
     "Este artículo se prepara aquí en la caja, así que no se puede pasar a una estación",
   );
-  expect(codeMessage("route.station_inactive", "en")).toBe(
-    "That station has been disabled. Choose another",
-  );
-  expect(codeMessage("route.station_inactive", "es")).toBe(
-    "Esa estación se ha deshabilitado. Elige otra",
-  );
-  expect(codeMessage("station.not_found", "en")).toBe(
-    "That station no longer exists. Choose another",
-  );
-  expect(codeMessage("station.not_found", "es")).toBe("Esa estación ya no existe. Elige otra");
+  expect(codeMessage("route.station_inactive", "en")).toBe("That station has been disabled.");
+  expect(codeMessage("route.station_inactive", "es")).toBe("Esa estación se ha deshabilitado.");
+  expect(codeMessage("station.not_found", "en")).toBe("That station no longer exists.");
+  expect(codeMessage("station.not_found", "es")).toBe("Esa estación ya no existe.");
 });
 
 it("says in both languages that a served quantity does not fit the line", () => {
   expect(codeMessage("tab.serve_quantity_invalid", "en")).toBe(
-    "That quantity cannot be marked on this line. Check how many are left to serve, or how many were served",
+    "That quantity cannot be marked on this line.",
   );
   expect(codeMessage("tab.serve_quantity_invalid", "es")).toBe(
-    "No se puede marcar esa cantidad en esta línea. Comprueba cuántos quedan por servir o cuántos se han servido",
+    "No se puede marcar esa cantidad en esta línea.",
   );
 });
 
@@ -374,21 +364,15 @@ it("explains each refusal of an unsent order, in both languages", () => {
       (code) => [codeMessage(code, "en"), codeMessage(code, "es")],
     ),
   ).toEqual([
+    ["This order belongs to someone else.", "Este pedido es de otra persona."],
+    ["This order has already been sent.", "Este pedido ya se ha enviado."],
     [
-      "This order belongs to someone else. Reload the table to see it",
-      "Este pedido es de otra persona. Vuelve a cargar la mesa para verlo",
+      "This order has changed since you opened it.",
+      "Este pedido ha cambiado desde que lo abriste.",
     ],
     [
-      "This order has already been sent. Reload the table to see it",
-      "Este pedido ya se ha enviado. Vuelve a cargar la mesa para verlo",
-    ],
-    [
-      "This order has changed since you opened it. Reload it and make your change again",
-      "Este pedido ha cambiado desde que lo abriste. Vuelve a cargarlo y repite el cambio",
-    ],
-    [
-      "This unsent order is no longer on this table. Reload the table and try again",
-      "Este pedido sin enviar ya no está en esta mesa. Vuelve a cargar la mesa e inténtalo de nuevo",
+      "This unsent order is no longer on this table.",
+      "Este pedido sin enviar ya no está en esta mesa.",
     ],
   ]);
 });
@@ -402,18 +386,9 @@ it("explains each refusal about a table's party, in both languages", () => {
       "group.held_leaves_party",
     ].map((code) => [codeMessage(code, "en"), codeMessage(code, "es")]),
   ).toEqual([
-    [
-      "This table has changed since you opened it. Reload the floor and try again",
-      "Esta mesa ha cambiado desde que la abriste. Vuelve a cargar el plano e inténtalo de nuevo",
-    ],
-    [
-      "Someone else changed this table. Reload it and try again",
-      "Otra persona ha cambiado esta mesa. Vuelve a cargarla e inténtalo de nuevo",
-    ],
-    [
-      "A bill for this table is still unpaid. Take payment before finishing the table",
-      "Hay una cuenta de esta mesa sin pagar. Cóbrala antes de cerrar la mesa",
-    ],
+    ["This table has changed since you opened it.", "Esta mesa ha cambiado desde que la abriste."],
+    ["Someone else changed this table.", "Otra persona ha cambiado esta mesa."],
+    ["A bill for this table is still unpaid.", "Hay una cuenta de esta mesa sin pagar."],
     [
       "Items still on hold cannot move to the counter until their group is fired. They can move to another table.",
       "Los artículos en espera no se pueden pasar al mostrador hasta que se marche su grupo. Sí se pueden pasar a otra mesa.",
@@ -435,18 +410,14 @@ it("words the presented, paid and other-party refusals of an order sent to a bil
 });
 
 it("words an order sent to a bill that is no longer open, in both languages", () => {
-  expect(codeMessage("tab.not_open", "en")).toBe(
-    "That bill is no longer open. Choose another bill and send again",
-  );
-  expect(codeMessage("tab.not_open", "es")).toBe(
-    "Esa cuenta ya no está abierta. Elige otra cuenta y vuelve a enviar el pedido",
-  );
+  expect(codeMessage("tab.not_open", "en")).toBe("That bill is no longer open.");
+  expect(codeMessage("tab.not_open", "es")).toBe("Esa cuenta ya no está abierta.");
 });
 
 it("explains a snooze refused because another group is the one waiting, in both languages", () => {
   expect([codeMessage("group.not_waiting", "en"), codeMessage("group.not_waiting", "es")]).toEqual([
-    "Only the next group to fire can be snoozed. Check the table before trying again",
-    "Solo se puede posponer el siguiente grupo por marchar. Revisa la mesa antes de volver a intentarlo",
+    "Only the next group to fire can be snoozed.",
+    "Solo se puede posponer el siguiente grupo por marchar.",
   ]);
 });
 
@@ -455,8 +426,8 @@ it("says a held dish cancelled in full cannot be sent, in both languages", () =>
     codeMessage("group.line_cancelled", "en"),
     codeMessage("group.line_cancelled", "es"),
   ]).toEqual([
-    "That item has been cancelled, so there is nothing to send. Check the table before trying again",
-    "Ese artículo se ha cancelado, así que no hay nada que enviar. Revisa la mesa antes de volver a intentarlo",
+    "That item has been cancelled, so there is nothing to send.",
+    "Ese artículo se ha cancelado, así que no hay nada que enviar.",
   ]);
 });
 
@@ -480,25 +451,17 @@ it("words the refusals a bill move to a table or away from its party can meet, i
       expect(codeMessage(code, locale)).not.toBe(codeMessage("some.unmapped_code", locale));
     }
   }
-  expect(codeMessage("table.already_in_party", "en")).toBe(
-    "Those guests already have that table. Choose another table",
-  );
-  expect(codeMessage("table.already_in_party", "es")).toBe(
-    "Esa mesa ya es de estos clientes. Elige otra mesa",
-  );
-  expect(codeMessage("table.inactive", "en")).toBe(
-    "That table is no longer in use. Choose another table",
-  );
-  expect(codeMessage("table.inactive", "es")).toBe("Esa mesa ya no está en uso. Elige otra mesa");
+  expect(codeMessage("table.already_in_party", "en")).toBe("Those guests already have that table.");
+  expect(codeMessage("table.already_in_party", "es")).toBe("Esa mesa ya es de estos clientes.");
+  expect(codeMessage("table.inactive", "en")).toBe("That table is no longer in use.");
+  expect(codeMessage("table.inactive", "es")).toBe("Esa mesa ya no está en uso.");
 });
 
 it("words Split a table's refusals of a table the party does not hold, or its only table, in both languages", () => {
   expect(codeMessage("table.not_joined", "en")).toBe(
-    "That table is not one of these guests' tables. Reload the table and try again",
+    "That table is not one of these guests' tables.",
   );
-  expect(codeMessage("table.not_joined", "es")).toBe(
-    "Esa mesa no es de estos clientes. Vuelve a cargar la mesa e inténtalo de nuevo",
-  );
+  expect(codeMessage("table.not_joined", "es")).toBe("Esa mesa no es de estos clientes.");
   expect(codeMessage("table.not_shared", "en")).toBe(
     "This is the only table these guests have, so it cannot be split off",
   );
@@ -515,10 +478,10 @@ it("says in both languages why a table cannot be joined across service areas, or
     "Esas mesas están en zonas de servicio distintas, así que no se pueden unir",
   );
   expect(codeMessage("service_zone.mode_incompatible", "en")).toBe(
-    "That table is in an area that does not seat guests. Choose another table",
+    "That table is in an area that does not seat guests.",
   );
   expect(codeMessage("service_zone.mode_incompatible", "es")).toBe(
-    "Esa mesa está en una zona sin servicio de mesa. Elige otra mesa",
+    "Esa mesa está en una zona sin servicio de mesa.",
   );
 });
 
@@ -599,15 +562,15 @@ it("says in both languages that a bill presented, paid or discarded is no longer
   );
 });
 
-it("says what to do about each refusal of an unpaid departure, in both languages", () => {
+it("explains each refusal of an unpaid departure, in both languages", () => {
   const cases = {
     "unpaid_departure.unfired_dishes": {
-      en: "This bill holds items the station is not making: not sent, on hold, or waiting for the pass and not fully served. Cancel them first, then record the departure again",
-      es: "Esta cuenta tiene artículos que la estación no está preparando: sin enviar, en espera, o esperando al pase y sin servir del todo. Cancélalos primero y vuelve a registrar la salida",
+      en: "This bill holds items the station is not making: not sent, on hold, or waiting for the pass and not fully served.",
+      es: "Esta cuenta tiene artículos que la estación no está preparando: sin enviar, en espera, o esperando al pase y sin servir del todo.",
     },
     "unpaid_departure.nothing_outstanding": {
-      en: "There is nothing to record as unpaid for this bill. Check that you chose the right bill",
-      es: "No hay nada que registrar sin pagar en esta cuenta. Comprueba que has elegido la cuenta correcta",
+      en: "There is nothing to record as unpaid for this bill.",
+      es: "No hay nada que registrar sin pagar en esta cuenta.",
     },
   };
   for (const [code, text] of Object.entries(cases)) {
@@ -684,12 +647,12 @@ it("says in both languages that a printer cannot be chosen for this device, nami
   expect(codeMessage("device.binding_invalid", "es")).toMatch(/impresora/i);
 });
 
-it("explains that unsupported published menus require a venue reset in both languages", () => {
+it("explains that the venue menu format is unsupported in both languages", () => {
   expect(codeMessage("menu.reset_required", "en")).toBe(
-    "This venue has a menu in an unsupported format. Reset the venue before using menus.",
+    "This venue has a menu in an unsupported format.",
   );
   expect(codeMessage("menu.reset_required", "es-ES")).toBe(
-    "Este local tiene una carta en un formato no compatible. Restablece el local antes de usar las cartas.",
+    "Este local tiene una carta en un formato no compatible.",
   );
 });
 
@@ -713,10 +676,10 @@ it("says where a device's profile can be changed when it refuses an action, in b
 
 it("says a zone the device's profile does not work in, and a profile left with no zone, in both locales", () => {
   expect(codeMessage("service_zone.not_allowed", "en")).toBe(
-    "This device's profile does not work in that area. Choose one of its own areas",
+    "This device's profile does not work in that area.",
   );
   expect(codeMessage("service_zone.not_allowed", "es")).toBe(
-    "El perfil de este dispositivo no trabaja en esa zona. Elige una de sus zonas",
+    "El perfil de este dispositivo no trabaja en esa zona.",
   );
   expect(codeMessage("device_profile.no_service_zone", "en")).toBe(
     "This device's profile has no area it can take orders in. It can be changed in the dashboard, under Hardware › Device profiles",
@@ -867,21 +830,13 @@ it("says each refusal of splitting tables off a group in English and Spanish", (
 });
 
 it("says the floor changed under a till, in English and Spanish", () => {
-  expect(codeMessage("floor_today.out_of_date", "en")).toBe(
-    "The floor has changed. Check and try again",
-  );
-  expect(codeMessage("floor_today.out_of_date", "es")).toBe(
-    "La sala ha cambiado. Revísala y vuelve a intentarlo",
-  );
+  expect(codeMessage("floor_today.out_of_date", "en")).toBe("The floor has changed.");
+  expect(codeMessage("floor_today.out_of_date", "es")).toBe("La sala ha cambiado.");
 });
 
 it("says the layout changed under a till, in English and Spanish", () => {
-  expect(codeMessage("floor_today.layout_changed", "en")).toBe(
-    "The layout has changed. Check the floor and try again",
-  );
-  expect(codeMessage("floor_today.layout_changed", "es")).toBe(
-    "El plano ha cambiado. Revisa la sala e inténtalo de nuevo",
-  );
+  expect(codeMessage("floor_today.layout_changed", "en")).toBe("The layout has changed.");
+  expect(codeMessage("floor_today.layout_changed", "es")).toBe("El plano ha cambiado.");
 });
 
 it("explains in both languages why a department without an invoice description cannot sell", () => {
@@ -939,8 +894,8 @@ it("says a table needs moving in both languages", () => {
 
 it("says a booking holds a table back, in both languages", () => {
   expect([codeMessage("table.booked", "en"), codeMessage("table.booked", "es")]).toEqual([
-    "That table has a booking. Move or cancel it first",
-    "Esa mesa tiene una reserva. Muévela o cancélala primero",
+    "That table has a booking.",
+    "Esa mesa tiene una reserva.",
   ]);
 });
 
@@ -981,12 +936,8 @@ it("names a full disk, a card charged but not recorded, and a wrong clock in bot
 });
 
 it("words a dish whose period has ended, in both languages", () => {
-  expect(codeMessage("menu_period.ended", "en")).toBe(
-    "A dish's period has ended. Review the order and remove dishes from ended periods before sending again.",
-  );
-  expect(codeMessage("menu_period.ended", "es")).toBe(
-    "Ha terminado el periodo de un plato. Revisa el pedido y quita los platos de periodos terminados antes de volver a enviarlo.",
-  );
+  expect(codeMessage("menu_period.ended", "en")).toBe("A dish's period has ended.");
+  expect(codeMessage("menu_period.ended", "es")).toBe("Ha terminado el periodo de un plato.");
 });
 
 it("words the box clock's check refusals plainly, in both languages, never as the generic sentence", () => {
@@ -1013,14 +964,14 @@ it.each([
   );
 });
 
-it("A773 pass asks the pass to check a refreshed screen when its card went stale", () => {
+it("A773 pass says the screen refreshed when its card went stale", () => {
   expect(codeMessage("ticket.pass_context_changed", "en-GB")).toBe(en["station.table_changed"]);
   expect(codeMessage("ticket.pass_context_changed", "es-ES")).toBe(es["station.table_changed"]);
   expect(codeMessage("ticket.pass_context_changed", "en-GB")).toBe(
-    "The screen has been refreshed: check it and press again.",
+    "The screen has been refreshed.",
   );
   expect(codeMessage("ticket.pass_context_changed", "es-ES")).toBe(
-    "La pantalla se ha actualizado: revísala y vuelve a pulsar.",
+    "La pantalla se ha actualizado.",
   );
 });
 
@@ -1043,10 +994,10 @@ it.each([
 
 it("words the merge refusal for invoice details that changed, in both languages", () => {
   expect(codeMessage("bill.merge_invoice_choice_required", "en")).toBe(
-    "The bills' invoice details have changed. Check them and merge again.",
+    "The bills' invoice details have changed.",
   );
   expect(codeMessage("bill.merge_invoice_choice_required", "es")).toBe(
-    "Los datos de factura de las cuentas han cambiado. Revísalos y vuelve a juntarlas.",
+    "Los datos de factura de las cuentas han cambiado.",
   );
 });
 
@@ -1590,8 +1541,8 @@ it.each([
   ],
   [
     "order.dining_differs",
-    "One of these bills is to eat here and the other to take away, so dishes cannot move between them. Switch one bill to match the other first, if it has not gone to the kitchen",
-    "Una de estas cuentas es para tomar aquí y la otra para llevar, así que los platos no pueden pasar de una a otra. Cambia primero una de ellas para que coincidan, si aún no ha ido a cocina",
+    "One of these bills is to eat here and the other to take away, so dishes cannot move between them.",
+    "Una de estas cuentas es para tomar aquí y la otra para llevar, así que los platos no pueden pasar de una a otra.",
   ],
 ])("words %s in English and Spanish (A1522)", (code, en, es) => {
   expect(codeMessage(code, "en")).toBe(en);
@@ -1600,10 +1551,10 @@ it.each([
 
 it("asks for the takeaway VAT of each custom item when a switch to takeaway needs it (A1564)", () => {
   expect(codeMessage("order.custom_item_rate_required", "en")).toBe(
-    "Choose the takeaway VAT for each custom item on this order, then switch again",
+    "This order has items that are not on the menu and have no takeaway VAT rate.",
   );
   expect(codeMessage("order.custom_item_rate_required", "es")).toBe(
-    "Elige el IVA para llevar de cada artículo libre de este pedido y vuelve a cambiarlo",
+    "Este pedido tiene artículos fuera de carta sin un tipo de IVA para llevar.",
   );
 });
 
@@ -1688,8 +1639,8 @@ it("words the table refusals Print the bill shows in their own words, in both la
   const pins: [string, string, string][] = [
     [
       "draft.out_of_date",
-      "This order has changed since you opened it. Reload it and make your change again",
-      "Este pedido ha cambiado desde que lo abriste. Vuelve a cargarlo y repite el cambio",
+      "This order has changed since you opened it.",
+      "Este pedido ha cambiado desde que lo abriste.",
     ],
     [
       "invoice.recipient_invalid",

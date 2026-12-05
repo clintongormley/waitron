@@ -566,7 +566,7 @@ describe("till-floor-screen: dragging on today's plan — joins and seating", ()
 
   describe("in a zone that seats no one", () => {
     const prepay = [zone({ serviceMode: "prepay" })];
-    const noSeating = "That table is in an area that does not seat guests. Choose another table";
+    const noSeating = "That table is in an area that does not seat guests.";
 
     it("two fixed free tables dropped together seat no one and say why", async () => {
       const api = stubApi();
@@ -948,9 +948,7 @@ describe("floor join ownership observations", () => {
       expect(api.joinTables).not.toHaveBeenCalled();
       expect(dialogs(el)).toEqual([]);
       expect(refusal(el)).toBe(
-        code === undefined
-          ? "The order on this table could not be read. Open the table again."
-          : codeMessage(code),
+        code === undefined ? "The order on this table could not be read." : codeMessage(code),
       );
       expect(drawnAt(el, "t1")).toBe(2);
     },

@@ -936,11 +936,11 @@ describe("the sentence when party.out_of_date's table could not be read again (t
 
   it("table.reread_failed keeps its words for its other uses, in both languages", () => {
     expect(t("table.reread_failed")).toBe(
-      "The order was updated, but the table could not be read again. Open the table again to check its amounts.",
+      "The order was updated, but the table could not be read again.",
     );
     setLocale("es-ES");
     expect(t("table.reread_failed")).toBe(
-      "El pedido se actualizó, pero no se pudo volver a cargar la mesa. Vuelve a abrir la mesa para comprobar sus importes.",
+      "El pedido se actualizó, pero no se pudo volver a cargar la mesa.",
     );
   });
 });

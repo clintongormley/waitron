@@ -1212,7 +1212,7 @@ describe("till-app table ordering: refused and failed table actions", () => {
       await flush(el);
 
       expect(banner(el)!.textContent).toContain(
-        "Se está cobrando este pedido con tarjeta. Espera a que termine antes de cambiarlo",
+        "Este pedido ya tiene un cobro con tarjeta en curso.",
       );
       expect(banner(el)!.textContent).not.toContain("order.payment_in_flight");
     },
@@ -1277,9 +1277,7 @@ describe("till-app table ordering: refused and failed table actions", () => {
     const message = dialog.shadowRoot!.querySelector<HTMLElement & { error: string }>(
       "wt-form-actions",
     )!.error;
-    expect(message).toContain(
-      "Se está cobrando este pedido con tarjeta. Espera a que termine antes de cambiarlo",
-    );
+    expect(message).toContain("Este pedido ya tiene un cobro con tarjeta en curso.");
     expect(message).not.toContain("order.payment_in_flight");
   });
 
@@ -2140,9 +2138,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
 
       await expect
         .poll(() => banner(el)?.textContent ?? "")
-        .toContain(
-          "Flan ya se está preparando y no se puede cambiar. Usa Cancelar… para quitarlo de la cuenta.",
-        );
+        .toContain("Flan ya se está preparando y no se puede cambiar.");
       expect(windowSentence(dialog)).toBe(started.es);
       expect((await noteBox(screen)).value).toBe("no onions");
     });
@@ -2227,7 +2223,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
       await flush(el);
 
       expect(banner(el)!.textContent).toContain(
-        "El servidor no ha respondido a tu cambio en Burger de la mesa 2. Abre esa mesa y comprueba si se ha guardado.",
+        "El servidor no ha respondido a tu cambio en Burger de la mesa 2.",
       );
     });
 
@@ -2292,7 +2288,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
       await flush(el);
 
       expect(banner(el)!.textContent).toContain(
-        "El servidor no ha respondido a tu cambio en Burger de Terraza. Abre esa mesa y comprueba si se ha guardado.",
+        "El servidor no ha respondido a tu cambio en Burger de Terraza.",
       );
     });
 
@@ -2345,7 +2341,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
     }
 
     const startedRefusal =
-      "Tu cambio en Burger de la mesa 2 no se ha guardado. Burger ya se está preparando y no se puede cambiar. Usa Cancelar… para quitarlo de la cuenta.";
+      "Tu cambio en Burger de la mesa 2 no se ha guardado. Burger ya se está preparando y no se puede cambiar.";
 
     it("names the refused change, and offers nothing on the next table, when the refusal lands while that table is still opening", async () => {
       const { el, settle, release, reads } = await changeThenLeave();
@@ -2632,7 +2628,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
       await flush(el);
 
       expect(banner(el)!.textContent!.trim()).toBe(
-        "Tu cambio en Burger no se ha guardado. Burger ya se está preparando y no se puede cambiar. Usa Cancelar… para quitarlo de la cuenta.",
+        "Tu cambio en Burger no se ha guardado. Burger ya se está preparando y no se puede cambiar.",
       );
     });
 
@@ -2648,7 +2644,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
       await flush(el);
 
       expect(banner(el)!.textContent!.trim()).toBe(
-        "El servidor no ha respondido a tu cambio en Burger. Abre su mesa y comprueba si se ha guardado.",
+        "El servidor no ha respondido a tu cambio en Burger.",
       );
     });
 
@@ -2838,9 +2834,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
 
       const text = banner(el)!.textContent!;
       expect(text).not.toContain("Tu cambio");
-      expect(text).toContain(
-        "Burger ya se está preparando y no se puede cambiar. Usa Cancelar… para quitarlo de la cuenta.",
-      );
+      expect(text).toContain("Burger ya se está preparando y no se puede cambiar.");
       expect(reads()).toBe(readsBack + 1);
       expect(tableOrder(el)!.orderId).toBe("wo-7");
       expect(tableOrder(el)!.changeRefusal).toBeNull();
@@ -3170,16 +3164,10 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
   });
 
   it.each([
-    [
-      "es-ES",
-      "Burger ya se ha servido y no se puede cambiar. Usa Cancelar… para quitarlo de la cuenta.",
-    ],
-    [
-      "en-GB",
-      "Burger has already been served and can no longer be changed. Use Cancel… to take it off the bill.",
-    ],
+    ["es-ES", "Burger ya se ha servido y no se puede cambiar."],
+    ["en-GB", "Burger has already been served and can no longer be changed."],
   ])(
-    "in %s, says a served dish cannot be changed and how to take it off, and reloads the line's actions",
+    "in %s, says a served dish cannot be changed and reloads the line's actions",
     async (locale, words) => {
       const { el } = await openBurgerTab({
         updateOrderLine: vi.fn().mockRejectedValue({ code: "ticket.already_served" }),
@@ -3191,7 +3179,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
       emit(tableOrder(el)!, "change-line", change);
       await flush(el);
 
-      expect(banner(el)!.textContent).toContain(words);
+      expect(banner(el)!.textContent!.trim()).toBe(words);
       expect(api.getTabLines).toHaveBeenCalledTimes(reads + 1);
     },
   );

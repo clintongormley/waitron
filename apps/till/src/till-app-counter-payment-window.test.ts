@@ -2048,7 +2048,7 @@ it.each(counterItemsPaidScenarios)(
       }
       await userEvent.click(foot("send")!);
       if (phone) {
-        const message = "The round was sent. Reopen this order from Waiting to check it.";
+        const message = "The round was sent, but the order could not be read again.";
         await expect.poll(() => el.shadowRoot!.textContent).toContain(message);
         expect(basket.shadowRoot!.textContent).not.toContain(t("table.draft_not_sent"));
         await userEvent.click(foot("pay")!);

@@ -388,9 +388,7 @@ describe("A773 pass screen: Fire", () => {
       });
       const el = await mountDisplay(api);
       await pressFire(el);
-      expect(tableChanged(el)!.textContent!.trim()).toBe(
-        "La pantalla se ha actualizado: revísala y vuelve a pulsar.",
-      );
+      expect(tableChanged(el)!.textContent!.trim()).toBe("La pantalla se ha actualizado.");
     } finally {
       setLocale(previous);
     }

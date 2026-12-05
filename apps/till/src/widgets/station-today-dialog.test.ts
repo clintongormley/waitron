@@ -74,7 +74,7 @@ it("replaces a vanished selection with the default and keeps the field refusal w
   await el.updateComplete;
   const field = el.shadowRoot!.querySelector("wt-combobox")!;
   expect(field.value).toBe("pass");
-  expect(field.error).toBe("That station cannot take the work now. Choose another.");
+  expect(field.error).toBe("That station cannot take the work now.");
   expect(el.shadowRoot!.querySelector('[role="alert"]')!.textContent).toBe(
     "Correct the highlighted fields to continue.",
   );

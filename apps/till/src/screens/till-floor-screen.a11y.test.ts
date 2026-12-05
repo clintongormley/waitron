@@ -972,8 +972,8 @@ for (const locale of ["en-GB", "es-ES"]) {
             const notice = el.shadowRoot!.querySelector<HTMLElement>("[data-zone-no-seating]");
             expect(notice?.textContent).toContain(
               locale === "en-GB"
-                ? "That table is in an area that does not seat guests. Choose another table"
-                : "Esa mesa está en una zona sin servicio de mesa. Elige otra mesa",
+                ? "That table is in an area that does not seat guests."
+                : "Esa mesa está en una zona sin servicio de mesa.",
             );
             expect(notice!.getBoundingClientRect().right).toBeLessThanOrEqual(width);
             expect(el.shadowRoot!.querySelector("till-seat-dialog")).toBeNull();

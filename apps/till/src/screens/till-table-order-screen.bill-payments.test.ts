@@ -537,7 +537,7 @@ describe("till-table-order-screen: a bill paid elsewhere or paid too much", () =
         const asked = capture<BillPayDetail>(el, "bill-pay");
         await press(el, "[data-pay-sheet]");
         expect(text(el.shadowRoot!.querySelector("[data-pay-unsent]"))).toContain(
-          "Send or remove the unsent dishes before paying.",
+          "This bill cannot be paid while it has unsent dishes.",
         );
         expect(asked).toEqual([]);
       }

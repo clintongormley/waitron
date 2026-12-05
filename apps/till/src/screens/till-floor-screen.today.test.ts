@@ -379,7 +379,7 @@ describe("till-floor-screen: dragging on today's plan", () => {
     );
     expect(el.shadowRoot!.querySelector("till-today-seats-dialog")).toBeNull();
     expect(drawnAt(el, "t2")).toBe(20);
-    expect(refusal(el)).toBe("That table is joined to another. Split it first");
+    expect(refusal(el)).toBe("That table is joined to another.");
     expect(refreshes.count).toBe(1);
   });
 
@@ -877,7 +877,7 @@ describe("till-floor-screen: the room's revision on today's plan", () => {
     const refreshes = countRefreshes(el);
     await drop(el, { tableId: "t1", x: 12, y: 5, targetId: null });
     await settle(el);
-    expect(refusal(el)).toBe("The floor has changed. Check and try again");
+    expect(refusal(el)).toBe("The floor has changed.");
     expect(drawnAt(el, "t1")).toBe(2);
     expect(refreshes.count).toBe(1);
   });

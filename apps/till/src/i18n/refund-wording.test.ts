@@ -6,10 +6,7 @@ import { helpEn, helpEs } from "./help-strings.js";
 describe("A803 refund wording", () => {
   it.each([
     ["cancel_item.refund_at_till", "Refund it at a till: choose Refund on the receipt."],
-    [
-      "held.discard_holds_money",
-      "This order still holds money from a payment. Refund it before discarding the order",
-    ],
+    ["held.discard_holds_money", "This order still holds money from a payment."],
     [
       "table.finish_bill_holds_money",
       "A bill on this table owes nothing but still holds money. Refund it before finishing the table",

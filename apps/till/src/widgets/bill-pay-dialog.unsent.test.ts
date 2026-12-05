@@ -15,14 +15,14 @@ describe.each([
   {
     locale: "en",
     label: "Terrace · Bill 2",
-    sentence: "Send or remove the unsent dishes before paying.",
-    codeOnly: "Send or remove the unsent dishes first.",
+    sentence: "This bill cannot be paid while it has unsent dishes.",
+    codeOnly: "This bill still has unsent dishes.",
   },
   {
     locale: "es",
     label: "Terraza · Cuenta 2",
-    sentence: "Envía o quita los platos sin enviar antes de cobrar.",
-    codeOnly: "Envía o quita primero los platos sin enviar.",
+    sentence: "Esta cuenta no se puede cobrar mientras tenga platos sin enviar.",
+    codeOnly: "Esta cuenta todavía tiene platos sin enviar.",
   },
 ])("unsent payment refusal in $locale", ({ locale, label, sentence, codeOnly }) => {
   describe.each(["light", "dark"] as const)("%s", (theme) => {

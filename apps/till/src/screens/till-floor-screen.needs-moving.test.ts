@@ -481,7 +481,7 @@ describe("till-floor-screen: a table that needs moving", () => {
     moveDialog(el)!.querySelector<HTMLElement>("[data-mark-moved]")!.click();
     await settle(el);
 
-    expect(refusal(el)).toBe("That table has a booking. Move or cancel it first");
+    expect(refusal(el)).toBe("That table has a booking.");
     expect(refusal(el)).not.toBe(codeMessage("server.internal"));
   });
 
