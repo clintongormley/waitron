@@ -14,7 +14,7 @@ export const catalanPrinters = {
   "printers.pending_jobs": "Treballs pendents",
   "printers.last_print": "Última impressió",
   "printers.enable": "Activa",
-  "printers.add_again_hint": "Torna a afegir aquesta impressora per fer-la servir.",
+  "printers.add_again_hint": "Torna-la a afegir per fer-la servir.",
   "printers.used_by": "On es fa servir",
   "printers.used_by_stations": "Estacions de preparació",
   "printers.used_by_departments": "Departaments",
@@ -150,7 +150,7 @@ export const catalanPrinters = {
     "Fes servir un agent d’impressió separat per accedir a les impressores connectades a un altre ordinador.",
   "printers.title": "Configuració d’impressores",
   "printers.agents_title": "Agents d’impressió",
-  "printers.agents_tab": "Agents d’impressió",
+  "printers.agents_tab": "Agents",
   "printers.no_agents": "Encara no hi ha cap agent d’impressió.",
   "printers.status_active": "Activa",
   "printers.last_seen_never": "Mai",
@@ -414,7 +414,7 @@ export const catalanPrinters = {
 export const valencianPrinters = {
   "printers.add_agent": "Afig un agent",
   "printers.open": "Obri",
-  "printers.add_again_hint": "Torna a afegir esta impressora per a usar-la.",
+  "printers.add_again_hint": "Torna a afegir-la per a usar-la.",
   "printers.used_by": "On s’usa",
   "printers.used_by_nothing":
     "Encara no hi ha cap perfil de dispositiu ni cap estació de preparació que use esta impressora.",
