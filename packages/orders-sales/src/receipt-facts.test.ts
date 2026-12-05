@@ -1,8 +1,7 @@
 import { addDecimal, decimal, type Decimal } from "@waitron/shared";
 import { describe, expect, it } from "vitest";
-import { receiptLabelsFor } from "@waitron/country-packs";
+import { adjustmentLabel, receiptLabelsFor } from "@waitron/country-packs";
 import {
-  adjustmentLabel,
   rateLetters,
   receiptFacts,
   receiptFigures,

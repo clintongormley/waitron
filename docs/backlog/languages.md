@@ -21,9 +21,8 @@ their full text.
 
 - **Content-language names outside English and Spanish (A419 review, 2026-10-08):** when you add
   these interface languages, give Valencian its own translated display name and check the picker.
-  The review probe returned the raw `ca-ES-valencia` code in Galician and the compound
-  `Català (Espanya, valencià)` in Catalan from `languageDisplayName`; A419 supplies the English and
-  Spanish names.
+  The review probe returned the raw `ca-ES-valencia` code in Galician; Spain's pack supplies the
+  English, Spanish and Catalan names.
 
 ### Decisions and deliberate limits
 

@@ -22,8 +22,7 @@ export interface PayingOrder {
   /** A bill Find bill pays without loading it into a screen: the edit state its row was read with,
    * sent in place of the basket's, undefined when the row carried none, and its invoice. */
   found?: { expectedEdit: BillEditExpected | null | undefined; invoice?: StoredInvoice };
-  /** Skip or the guest's foot button was pressed, or Pay showed something else (`pastGuestBill`):
-   * this Pay does not show the guest's bill again. */
+  /** This Pay does not show the guest's bill again. */
   guestHandedBack?: boolean;
 }
 
