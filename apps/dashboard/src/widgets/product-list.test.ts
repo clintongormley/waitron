@@ -2303,6 +2303,31 @@ describe("the product list at phone width", () => {
     },
   );
 
+  it.each(["en-GB", "es-ES"])(
+    "keeps every product row's menu on screen and uncovered at 390 px while the optional columns scroll sideways (%s)",
+    async (locale) => {
+      const width = window.innerWidth,
+        height = window.innerHeight;
+      const before = currentLocale();
+      try {
+        setLocale(locale);
+        showColumns("course", "modifiers", "ordering", "allergens", "dietary");
+        await page.viewport(390, 844);
+        expect(window.innerWidth).toBe(390);
+        const { el } = await mountWidget<ProductList>("dashboard-product-list", {
+          products: phoneProducts(),
+        });
+        await tableRoot(el);
+        const table = el.shadowRoot!.querySelector("wt-data-table")!;
+        await vi.waitFor(() => expect(table.hasAttribute("data-phone")).toBe(true));
+        expectRowMenusOnScreen(table, 3, 'wt-row-actions[data-test^="actions-"]');
+      } finally {
+        setLocale(before);
+        await page.viewport(width, height);
+      }
+    },
+  );
+
   it.each(
     ["en-GB", "es-ES"].flatMap((locale) =>
       ["category.name_taken", "category.invalid"].flatMap((code) =>
