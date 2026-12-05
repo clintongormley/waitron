@@ -1618,7 +1618,7 @@ secret variable belongs to `trading.env`, and a secret written into a file that 
 not read, so not masked. It reads the files once before the page is built and again on every
 request, and keeps every value it has read, so a key replaced after the page is built stays masked,
 even before the first request. In place of the log, and of the failed start's detail, the page
-shows a notice that the log is hidden, saying what to check and to press “Retry a normal boot”,
+shows a notice that the log is hidden, saying what to check and that the log is shown at the box's next start once that is fixed,
 when a box file exists but cannot be read (a missing one adds nothing; one unreadable as the page
 is built keeps the log hidden until the next start, since what it held then is unknown), or when a
 set secret is shorter than eight characters, because masking every match of a four-digit PIN would

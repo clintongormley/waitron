@@ -22,12 +22,12 @@ describe("recovery page wording", () => {
     [
       "en-GB",
       "(no log yet)",
-      "The log is hidden: a settings file on the box could not be read, or a secret value is too short to hide safely. Check that the box's settings files can be read and that every secret value is at least 8 characters long, then press “Retry a normal boot”.",
+      "The log, and why the last start failed, are hidden: a settings file on the box could not be read, or a secret value is too short to hide safely. Check that the box's settings files can be read and that every secret value is at least 8 characters long. Once that is fixed, they are shown when the box next starts: where this page offers “Retry a normal boot”, press it.",
     ],
     [
       "es-ES",
       "(todavía no hay registro)",
-      "El registro está oculto: no se pudo leer un archivo de configuración del servidor, o un valor secreto es demasiado corto para ocultarlo con seguridad. Comprueba que los archivos de configuración del servidor se puedan leer y que cada valor secreto tenga al menos 8 caracteres, y pulsa «Reintentar un arranque normal».",
+      "El registro y el motivo por el que falló el último arranque están ocultos: no se pudo leer un archivo de configuración del servidor, o un valor secreto es demasiado corto para ocultarlo con seguridad. Comprueba que los archivos de configuración del servidor se puedan leer y que cada valor secreto tenga al menos 8 caracteres. Una vez corregido, se muestran en el siguiente arranque del servidor: si esta página ofrece «Reintentar un arranque normal», púlsalo.",
     ],
   ] as const)("tells a missing log from a hidden one in %s", (locale, noLog, logHidden) => {
     expect(RECOVERY_PAGE_WORDS[locale].noLog).toBe(noLog);

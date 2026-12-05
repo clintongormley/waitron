@@ -1,4 +1,5 @@
 import { appendFile, mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
+import { renameSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { LOG_FILE_NAME } from "@waitron/db";
@@ -23,7 +24,7 @@ const state = afterFailure(FRESH, "unknown", new Date());
 const NO_LOG = "(no log yet)";
 // Fixed on purpose, and as escaped on the page: a table read here would pass the wrong row.
 const LOG_HIDDEN =
-  "The log is hidden: a settings file on the box could not be read, or a secret value is too short to hide safely. Check that the box&#39;s settings files can be read and that every secret value is at least 8 characters long, then press “Retry a normal boot”.";
+  "The log, and why the last start failed, are hidden: a settings file on the box could not be read, or a secret value is too short to hide safely. Check that the box&#39;s settings files can be read and that every secret value is at least 8 characters long. Once that is fixed, they are shown when the box next starts: where this page offers “Retry a normal boot”, press it.";
 // The Spanish page's lines are read from the table; `i18n/recovery-page.test.ts` pins their text.
 const SPANISH = RECOVERY_PAGE_WORDS["es-ES"];
 
@@ -174,10 +175,10 @@ describe("the recovery page never shows a value the box knows is secret", () => 
     await writeSecretLog(logDir);
     const knownSecrets = await boxSecrets(env, stateDir);
 
-    await replaceAtomically(
-      join(stateDir, "backup.env"),
-      "WAITRON_BACKUP_RECOVERY_KEY=rk_live/replaced+recovery=key2\n",
-    );
+    // Synchronous, so nothing is awaited between building it and the replacement.
+    const replacement = join(stateDir, "backup.env.next");
+    writeFileSync(replacement, "WAITRON_BACKUP_RECOVERY_KEY=rk_live/replaced+recovery=key2\n");
+    renameSync(replacement, join(stateDir, "backup.env"));
 
     const { body } = await page(logDir, knownSecrets);
     for (const spelling of plantedSpellings()) expect(body).not.toContain(spelling);
