@@ -124,8 +124,6 @@ import {
 } from "@waitron/ui";
 import {
   MONEY_SCALE,
-  cancelRefundShare,
-  subtractDecimal,
   compareDecimal,
   decimal,
   formatMoney,
@@ -136,7 +134,7 @@ import {
   type PendingDiscountView,
 } from "@waitron/shared";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
-import { codeMessage, freeItemAtFinishMessage } from "./i18n/codes.js";
+import { codeMessage } from "./i18n/codes.js";
 import {
   SENT_DISH_SAVE_REFUSALS,
   stationNameOf,
@@ -172,6 +170,7 @@ import type {
   BillComposition,
   CancellingItem,
   Departing,
+  FinishRefunds,
   FinishingTable,
   PartyComposition,
   Sent,
@@ -228,7 +227,6 @@ import {
 import {
   PRESENTED_CARD_REFUSALS,
   heldOrderLoadRefusal,
-  sameFinishContext,
   READER_REFUSED_BEFORE_LOOKUP,
   NOT_CHARGED_OUTCOMES,
   TYPED_FIELDS,
@@ -298,15 +296,8 @@ import {
 import "./widgets/adjustment-dialog.js";
 import type { CancelItemChoice } from "./widgets/cancel-item-dialog.js";
 import "./widgets/finish-table-dialog.js";
-import type { FinishTableChoice } from "./widgets/finish-table-dialog.js";
-import type { FinishTableResolution, UnservedDish } from "./api/finish-table-types.js";
-import type { CancellationRead, RefundLink } from "./api/line-cancel-types.js";
-import { finishFreeItems } from "./finish-free-items.js";
-import {
-  refusalField,
-  type TillAdjustmentDialog,
-  type AdjustTarget,
-} from "./widgets/adjustment-dialog.js";
+import { FinishTable } from "./screens/finish-table.js";
+import { type TillAdjustmentDialog, type AdjustTarget } from "./widgets/adjustment-dialog.js";
 import "./widgets/bill-pay-dialog.js";
 import "./widgets/deferred-close-dialog.js";
 import type { CloseDeferredRequest, CloseDeferredResult } from "./api/deferred-close-types.js";
@@ -1289,8 +1280,8 @@ export class TillApp extends LitElement {
     this.#heldOrderMove.close();
     this.#tableAllergy.stop();
     this.#tableAllergy.close();
-    this.#closeFinishTable();
-    this.#closeFinishRefunds();
+    this.#finishTable.closeFinishTable();
+    this.#finishTable.closeFinishRefunds();
     this.#tableServiceActions.disconnect();
     this.#deviceSettings.closeZones();
     this.deviceSettingsOpen = false;
@@ -2634,16 +2625,7 @@ export class TillApp extends LitElement {
   @state() private cancellingItem: CancellingItem | null = null;
   #cancelItems = 0;
   @state() private finishingTable: FinishingTable | null = null;
-  #finishOpening?: { composition: BillComposition; controller: AbortController; reading?: boolean };
-  @state() private finishRefunds: {
-    api: TillApi;
-    session: number;
-    visit: number;
-    tab: BuiltInScreen | undefined;
-    receipts: (FinishingTable["receipts"][number] & { fill: GiveBackFill })[];
-    busy: boolean;
-    refusal: string;
-  } | null = null;
+  @state() private finishRefunds: FinishRefunds | null = null;
   #cancelItemRead?: CancellationOpening;
   /** The people who can approve the adjustment being confirmed; set, their PIN prompt is open. */
   @state() private adjustApprovers?: StaffMember[];
@@ -3279,17 +3261,7 @@ export class TillApp extends LitElement {
     const sheetOpen = this.#paySheetOpen();
     if (this.#paySheetWasOpen !== sheetOpen) this.nfcNotice = null;
     this.#paySheetWasOpen = sheetOpen;
-    if (this.finishRefunds !== null && !this.#finishRefundsCurrent(this.finishRefunds))
-      this.#closeFinishRefunds();
-    if (
-      (this.finishingTable !== null && !this.#finishCurrent(this.finishingTable.composition)) ||
-      (this.#finishOpening !== undefined &&
-        (this.#finishOpening.reading
-          ? !this.#finishCurrent(this.#finishOpening.composition)
-          : this.api !== this.#finishOpening.composition.api ||
-            this.#operatorSession !== this.#finishOpening.composition.session))
-    )
-      this.#closeFinishTable();
+    this.#finishTable.sync();
     if (
       this.cancellingItem !== null &&
       !this.#itemCancellation.cancellationCurrent(this.cancellingItem)
@@ -11453,622 +11425,6 @@ export class TillApp extends LitElement {
     );
   }
 
-  #closeFinishTable(): void {
-    this.#finishOpening?.controller.abort();
-    this.#finishOpening = undefined;
-    this.finishingTable = null;
-  }
-
-  async #onFinishTable(): Promise<void> {
-    const party = this.orderParty;
-    if (party === null || this.#finishOpening !== undefined || this.finishingTable !== null) return;
-    const asked = this.#billComposition(this.partyBills.map((bill) => bill.workingOrderId));
-    if (asked === null || !this.#billCompositionUnchanged(asked)) return;
-    const opening = { composition: asked, controller: new AbortController() };
-    this.#finishOpening = opening;
-    const live = () => this.api === asked.api && this.#operatorSession === asked.session;
-    this.errorKey = undefined;
-    this.finishRefused = false;
-    try {
-      await asked.api.finishTable(party.id, party.revision, asked.expectedEdits);
-    } catch (error) {
-      if (!live() || this.#hasLeftParty(party.id, asked.sent)) return;
-      const code = (error as { code?: string } | undefined)?.code;
-      if (code === "party.unserved_dishes") {
-        await this.#readFinishDishes(opening, party.revision, error as { dishes: UnservedDish[] });
-        return;
-      }
-      if (code === "party.bill_outstanding") {
-        this.finishRefused = true;
-        await this.#readAfterFinishRefused(asked.visit);
-        return;
-      }
-      if (isPaymentsReceived(error)) {
-        this.errorKey = "table.finish_bill_holds_money";
-        await this.#readAfterFinishRefused(asked.visit);
-        return;
-      }
-      if (code === "draft.out_of_date" || code === "draft.taken_over") this.errorKey = { code };
-      else await this.#onTableRefusal(error, live);
-      if (live() && !this.#hasLeftParty(party.id, asked.sent)) await this.#refreshBillDraft();
-      return;
-    } finally {
-      if (this.#finishOpening === opening) this.#finishOpening = undefined;
-    }
-    if (live()) await this.#onTableClosed(party.id, asked.visit, asked.sent);
-  }
-
-  async #readAfterFinishRefused(visit: number, rereadFloor = false): Promise<void> {
-    if (
-      (rereadFloor || this.settlementDocument?.surface === "table") &&
-      this.activeTabId !== undefined
-    )
-      await this.#rereadAmounts(this.activeTabId, visit);
-    else await this.#loadPartyBills();
-  }
-
-  async #readFinishDishes(
-    opening: { composition: BillComposition; controller: AbortController; reading?: boolean },
-    partyRevision: number,
-    observation: { dishes: UnservedDish[] },
-  ): Promise<void> {
-    opening.reading = true;
-    const asked = opening.composition;
-    const current = () => this.#finishOpening === opening && this.#finishCurrent(asked);
-    const refunds: Record<string, string> = {};
-    const receipts: FinishingTable["receipts"] = [];
-    const budgets = new Map<string, ReturnType<typeof decimal>>();
-    let refundAtTill = false;
-    const consents = new Map<string, CancellationRead>();
-    const unvalued = new Map<string, FinishingTable["receipts"][number]>();
-    const valued: { dish: UnservedDish; consent: CancellationRead; saleId: string }[] = [];
-    try {
-      for (const dish of observation.dishes) {
-        const consent = await asked.api.getCancellation(asked.partyId, dish.lineId, {
-          signal: opening.controller.signal,
-        });
-        if (!current()) return;
-        consents.set(dish.lineId, consent);
-        if (
-          consent.billId !== dish.billId ||
-          consent.billRevision !== dish.billRevision ||
-          consent.revision !== partyRevision ||
-          !sameFinishContext(consent.context, dish.context)
-        )
-          throw { code: "tab.cancel_context_changed" };
-        if (
-          consent.saleId === undefined ||
-          consent.refundValue === undefined ||
-          this.#tenderRefundSession === undefined
-        )
-          continue;
-        if (!budgets.has(consent.saleId)) {
-          const payments = await this.#itemCancellation.cancellationTenders(
-            asked.api,
-            consent,
-            opening.controller.signal,
-          );
-          if (!current()) return;
-          const available = payments.filter((row) =>
-            this.#itemCancellation.cancellationPaymentAvailable(row),
-          );
-          const eligible = available.filter((row) => this.#refundMethodAllowed(row));
-          refundAtTill ||= available.length > 0 && eligible.length === 0;
-          budgets.set(
-            consent.saleId,
-            sumDecimals(eligible.map((row) => decimal(row.appliedRemaining))),
-          );
-        }
-        const value = consent.refundValue;
-        if (compareDecimal(decimal(value.quantity), decimal("0")) <= 0) continue;
-        valued.push({ dish, consent, saleId: consent.saleId });
-      }
-      // A free item gives money back only with its paid dishes, so they take the money left first.
-      valued.sort(
-        (a, b) => Number(a.consent.givenFree === true) - Number(b.consent.givenFree === true),
-      );
-      for (const { dish, consent, saleId } of valued) {
-        const gross = cancelRefundShare(
-          consent.refundValue!,
-          consent.context.components.find((row) => row.lineId === dish.lineId)!.cancelledQuantity,
-          dish.quantity,
-        );
-        const budget = budgets.get(saleId)!;
-        const amount = compareDecimal(gross, budget) < 0 ? gross : budget;
-        const receipt = {
-          saleId,
-          workingOrderId: dish.billId,
-          lineId: dish.lineId,
-          label: this.#paymentBillLabel(dish.billId) ?? dish.name,
-        };
-        if (compareDecimal(gross, decimal("0")) === 0) unvalued.set(dish.lineId, receipt);
-        if (compareDecimal(amount, decimal("0")) <= 0) continue;
-        refunds[dish.lineId] = toScale(amount, MONEY_SCALE);
-        budgets.set(saleId, subtractDecimal(budget, amount));
-        receipts.push(receipt);
-      }
-      // A paid dish whose own share is €0.00 still brings back a free item that gives money back.
-      for (const [lineId, consent] of consents) {
-        if (consent.givenFree !== true || refunds[lineId] === undefined) continue;
-        for (const paid of consent.comesBackWith ?? []) {
-          const receipt = unvalued.get(paid);
-          if (receipt === undefined || refunds[paid] !== undefined) continue;
-          refunds[paid] = toScale(decimal("0"), MONEY_SCALE);
-          receipts.push(receipt);
-        }
-      }
-      const row = (lineId: string) =>
-        observation.dishes.findIndex((dish) => dish.lineId === lineId);
-      receipts.sort((a, b) => row(a.lineId) - row(b.lineId));
-      if (!current() || !this.#billCompositionUnchanged(asked)) return;
-      this.finishingTable = {
-        composition: asked,
-        partyRevision,
-        dishes: structuredClone(observation.dishes),
-        refunds,
-        freeItems: finishFreeItems(observation.dishes, consents),
-        receipts,
-        refundAtTill,
-        reasons: null,
-        reasonsLoading: false,
-        busy: false,
-        refusal: "",
-      };
-      await this.#loadFinishReasons();
-    } catch (error) {
-      if (current())
-        this.errorKey = { code: (error as { code?: string })?.code ?? "server.internal" };
-    }
-  }
-
-  async #loadFinishReasons(): Promise<void> {
-    const open = this.finishingTable;
-    if (open === null || open.busy || open.reasonsLoading || !this.#finishCurrent(open.composition))
-      return;
-    this.finishingTable = { ...open, reasonsLoading: true, refusal: "" };
-    try {
-      const reasons = await open.composition.api.listAdjustmentReasons();
-      if (
-        this.finishingTable?.composition === open.composition &&
-        this.#finishCurrent(open.composition)
-      )
-        this.finishingTable = {
-          ...this.finishingTable,
-          reasons,
-          reasonsLoading: false,
-          refusal: "",
-        };
-    } catch {
-      if (
-        this.finishingTable?.composition === open.composition &&
-        this.#finishCurrent(open.composition)
-      )
-        this.finishingTable = {
-          ...this.finishingTable,
-          reasonsLoading: false,
-          refusal: t("adjust.reasons_error"),
-        };
-    }
-  }
-
-  async #confirmFinishTable(event: CustomEvent<FinishTableChoice>): Promise<void> {
-    event.stopPropagation();
-    const open = this.finishingTable;
-    if (
-      open === null ||
-      open.busy ||
-      open.approval !== undefined ||
-      !this.#finishCurrent(open.composition)
-    )
-      return;
-    if (!open.unconfirmed && !this.#billCompositionUnchanged(open.composition)) {
-      this.finishingTable = { ...open, busy: false, refusal: codeMessage("draft.out_of_date") };
-      return;
-    }
-    if (open.command !== undefined && "collect" in open.command) return;
-    const choices = event.detail.cancellations;
-    if (
-      choices.length !== open.dishes.length ||
-      new Set(choices.map((row) => row.lineId)).size !== choices.length ||
-      open.dishes.some((dish) => {
-        const choice = choices.find((row) => row.lineId === dish.lineId);
-        return (
-          choice === undefined ||
-          choice.quantity !== dish.quantity ||
-          choice.expectedBillRevision !== dish.billRevision ||
-          !sameFinishContext(choice.expectedContext, dish.context) ||
-          (choice.refundHandoff === true &&
-            open.refunds[dish.lineId] === undefined &&
-            !Object.hasOwn(open.freeItems, dish.lineId))
-        );
-      })
-    )
-      return;
-    const command = open.command ?? {
-      submissionId: crypto.randomUUID(),
-      cancellations: structuredClone(event.detail.cancellations),
-    };
-    if (open.unconfirmed && open.retryApproverId !== undefined) {
-      this.finishingTable = { ...open, command, busy: true, refusal: "" };
-      await this.#askFinishApprover({ ...open, command });
-    } else await this.#sendFinishTable({ ...open, command });
-  }
-
-  async #collectFinishTable(event: Event): Promise<void> {
-    event.stopPropagation();
-    const open = this.finishingTable;
-    if (
-      open === null ||
-      open.busy ||
-      open.approval !== undefined ||
-      !this.#finishCurrent(open.composition)
-    )
-      return;
-    if (!open.unconfirmed && !this.#billCompositionUnchanged(open.composition)) {
-      this.finishingTable = { ...open, busy: false, refusal: codeMessage("draft.out_of_date") };
-      return;
-    }
-    if (open.command !== undefined && !("collect" in open.command)) return;
-    const bills = new Map<string, number>();
-    for (const dish of open.dishes)
-      if (!bills.has(dish.billId)) bills.set(dish.billId, dish.billRevision);
-    const command = open.command ?? {
-      submissionId: crypto.randomUUID(),
-      collect: {
-        bills: [...bills]
-          .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-          .map(([billId, expectedBillRevision]) => ({ billId, expectedBillRevision })),
-      },
-    };
-    await this.#sendFinishTable({ ...open, command });
-  }
-
-  async #sendFinishTable(
-    open: FinishingTable,
-    approver?: { personId: string; pin: string },
-  ): Promise<void> {
-    const asked = open.composition;
-    if (!this.#finishCurrent(asked)) return;
-    if (!open.unconfirmed && !this.#billCompositionUnchanged(asked)) {
-      this.finishingTable = {
-        ...open,
-        busy: false,
-        approval: undefined,
-        command: undefined,
-        refusal: codeMessage("draft.out_of_date"),
-      };
-      return;
-    }
-    this.finishingTable = { ...open, busy: true, refusal: "", refusalField: null };
-    const limit = limited(TABLE_REQUEST_LIMIT_MS);
-    try {
-      const answer = await this.#resend(
-        (signal) =>
-          asked.api.finishTable(
-            asked.partyId,
-            open.partyRevision,
-            asked.expectedEdits,
-            approver === undefined || open.command!.cancellations === undefined
-              ? open.command!
-              : { ...open.command!, approver },
-            { signal },
-          ),
-        limit.signal,
-        () => this.#finishCurrent(asked),
-      );
-      if (!this.#finishCurrent(asked)) return;
-      this.#closeFinishTable();
-      if (open.command!.cancellations === undefined) {
-        await this.#onTableClosed(asked.partyId, asked.visit, asked.sent);
-        if (!this.isConnected || this.api !== asked.api || this.#operatorSession !== asked.session)
-          return;
-        this.#sayDone(t("station.notice.moved_to_counter"));
-        void this.#refreshAfterWrite("waiting", "refresh.waiting_after_move");
-        return;
-      }
-      const handedOff = open.command!.cancellations.filter((row) => row.refundHandoff);
-      const selected = new Set(handedOff.map((row) => row.lineId));
-      const ticked = open.receipts.filter((row) => selected.has(row.lineId));
-      const receipts = ticked
-        .filter((row, index) => ticked.findIndex((other) => other.saleId === row.saleId) === index)
-        .map((row) => ({
-          ...row,
-          fill: this.#finishRefundFill(
-            ticked.filter((other) => other.saleId === row.saleId),
-            handedOff,
-            answer.refundLinks ?? [],
-          ),
-        }));
-      await this.#onTableClosed(asked.partyId, asked.visit, asked.sent);
-      if (
-        receipts.length > 0 &&
-        this.isConnected &&
-        this.api === asked.api &&
-        this.#operatorSession === asked.session &&
-        this.orderParty === null
-      ) {
-        this.finishRefunds = {
-          api: asked.api,
-          session: asked.session,
-          visit: this.#orderVisit,
-          tab: this.activeTabKey,
-          receipts,
-          busy: false,
-          refusal: "",
-        };
-        if (receipts.length === 1) await this.#openFinishRefund(receipts[0]!);
-      }
-    } catch (error) {
-      if (!this.#finishCurrent(asked) || this.finishingTable?.composition !== asked) return;
-      const code = (error as { code?: string })?.code ?? "server.internal";
-      if (isPartyOutOfDate(error) || code === "party.not_open") {
-        this.#closeFinishTable();
-        await this.#onTableRefusal(
-          error,
-          () => this.api === asked.api && this.#operatorSession === asked.session,
-        );
-        if (this.#finishCurrent(asked)) await this.#refreshBillDraft();
-      } else if (code === "party.bill_outstanding" || isPaymentsReceived(error)) {
-        this.#closeFinishTable();
-        if (code === "party.bill_outstanding") this.finishRefused = true;
-        else this.errorKey = "table.finish_bill_holds_money";
-        await this.#readAfterFinishRefused(asked.visit, true);
-      } else if (code === "party.unserved_dishes" || code === "tab.free_item_with_dish") {
-        const opening = { composition: asked, controller: new AbortController() };
-        this.#finishOpening = opening;
-        this.finishingTable = null;
-        try {
-          await this.#readFinishDishes(
-            opening,
-            open.partyRevision,
-            code === "party.unserved_dishes"
-              ? (error as { dishes: UnservedDish[] })
-              : { dishes: open.dishes },
-          );
-        } finally {
-          if (this.#finishOpening === opening) this.#finishOpening = undefined;
-        }
-        const reread = this.finishingTable as FinishingTable | null;
-        if (code === "tab.free_item_with_dish" && reread?.composition === asked)
-          this.finishingTable = {
-            ...reread,
-            refusal: freeItemAtFinishMessage((error as { reason?: unknown }).reason),
-          };
-      } else if (
-        code === "authorization.not_permitted" &&
-        approver === undefined &&
-        open.command!.cancellations?.some((row) => row.refundHandoff) === true
-      ) {
-        await this.#askFinishApprover(open);
-      } else if (
-        approver !== undefined &&
-        APPROVER_REFUSALS.has(code) &&
-        open.approval !== undefined
-      ) {
-        this.finishingTable = {
-          ...open,
-          busy: false,
-          approval: { ...open.approval, error: approverRefusal(error, approver.personId) },
-        };
-      } else {
-        const field = refusalField(code, "cancel", false);
-        this.finishingTable = {
-          ...open,
-          busy: false,
-          refusalField: field === "reason" || field === "note" ? field : null,
-          reasons:
-            code === "adjustment.note_required"
-              ? (open.reasons?.map((reason) =>
-                  open.command!.cancellations?.some((row) => row.reasonId === reason.id) === true
-                    ? { ...reason, noteRequired: true }
-                    : reason,
-                ) ?? null)
-              : open.reasons,
-          command: isNetworkFailure(error) ? open.command : undefined,
-          approval: undefined,
-          unconfirmed: isNetworkFailure(error),
-          retryApproverId: isNetworkFailure(error)
-            ? (approver?.personId ?? open.retryApproverId)
-            : undefined,
-          refusal: isNetworkFailure(error)
-            ? t("adjust.unconfirmed")
-            : codeMessage(code, undefined, {
-                reason: (error as { reason?: unknown } | undefined)?.reason,
-              }),
-        };
-        if (DRAFT_REFUSALS.has(code)) await this.#refreshBillDraft();
-      }
-    } finally {
-      limit.done();
-    }
-  }
-
-  #finishRefundFill(
-    lines: FinishingTable["receipts"],
-    cancellations: FinishTableResolution["cancellations"],
-    links: RefundLink[],
-  ): GiveBackFill {
-    return {
-      cancellationIds: lines.flatMap((row) =>
-        links.filter((link) => link.lineId === row.lineId).map((link) => link.adjustmentId),
-      ),
-      reasonId: cancellations.find((row) => row.lineId === lines[0]!.lineId)?.reasonId ?? "",
-    };
-  }
-
-  #closeFinishRefunds(): void {
-    this.finishRefunds = null;
-  }
-
-  async #askFinishApprover(open: FinishingTable): Promise<void> {
-    const asked = open.composition;
-    const limit = limited(TABLE_REQUEST_LIMIT_MS);
-    try {
-      const all = await asked.api.listRefundAuthorizers({ signal: limit.signal });
-      if (this.finishingTable?.composition !== asked || !this.#finishCurrent(asked)) return;
-      const authorizers =
-        open.retryApproverId === undefined
-          ? all
-          : all.filter((row) => row.personId === open.retryApproverId);
-      this.finishingTable = { ...open, busy: false, approval: { authorizers, error: null } };
-    } catch {
-      if (this.finishingTable?.composition === asked && this.#finishCurrent(asked))
-        this.finishingTable = {
-          ...open,
-          busy: false,
-          command: open.unconfirmed ? open.command : undefined,
-          refusal: codeMessage("server.internal"),
-        };
-    } finally {
-      limit.done();
-    }
-  }
-
-  async #approveFinishTable(
-    event: CustomEvent<{ personId: string; pin: string }>,
-    offered: FinishingTable,
-  ): Promise<void> {
-    event.stopPropagation();
-    const open = this.finishingTable;
-    if (
-      open === null ||
-      open.composition !== offered.composition ||
-      open.approval === undefined ||
-      open.approval !== offered.approval ||
-      open.busy ||
-      (open.retryApproverId !== undefined && open.retryApproverId !== event.detail.personId)
-    )
-      return;
-    await this.#sendFinishTable(
-      { ...open, approval: { ...open.approval, error: null } },
-      event.detail,
-    );
-  }
-
-  #finishRefundsCurrent(open: NonNullable<TillApp["finishRefunds"]>): boolean {
-    return (
-      this.isConnected &&
-      this.api === open.api &&
-      this.#operatorSession === open.session &&
-      this.#orderVisit === open.visit &&
-      this.activeTabKey === open.tab &&
-      this.orderParty === null
-    );
-  }
-
-  async #openFinishRefund(
-    receipt: NonNullable<TillApp["finishRefunds"]>["receipts"][number],
-  ): Promise<void> {
-    const open = this.finishRefunds;
-    if (open === null || open.busy || !this.#finishRefundsCurrent(open)) return;
-    this.finishRefunds = { ...open, busy: true, refusal: "" };
-    const origin = this.drill;
-    await this.#openHistoricalReceipt(
-      { saleId: receipt.saleId, workingOrderId: receipt.workingOrderId, refundId: null },
-      () =>
-        this.finishRefunds !== null && this.#finishRefundsCurrent(open) && this.drill === origin,
-      receipt.fill,
-    );
-    if (this.finishRefunds === null || !this.#finishRefundsCurrent(open)) return;
-    if (
-      this.historicalReceipt?.kind === "invoice" &&
-      this.historicalReceipt.saleId === receipt.saleId
-    ) {
-      const receipts = open.receipts.filter((row) => row.saleId !== receipt.saleId);
-      this.finishRefunds =
-        receipts.length === 0 ? null : { ...open, receipts, busy: false, refusal: "" };
-    } else
-      this.finishRefunds = { ...open, busy: false, refusal: t("find_bill.invoice_load_failed") };
-  }
-
-  #renderFinishTable(): TemplateResult | typeof nothing {
-    const open = this.finishingTable;
-    const handoff = this.finishRefunds;
-    return html`${
-      open === null
-        ? nothing
-        : html`<till-finish-table-dialog
-              .panelInset=${this.renderRoot.querySelector("till-table-order-screen")?.orderPaneInset ?? 0}
-              .dishes=${open.dishes}
-              .refunds=${open.refunds}
-              .freeItems=${open.freeItems}
-              .refundAtTill=${open.refundAtTill}
-              .reasons=${open.reasons}
-              .defaultReasonId=${open.reasons?.find((reason) => reason.startsFinishTable)?.id ?? ""}
-              .reasonsLoading=${open.reasonsLoading}
-              .busy=${open.busy || open.approval !== undefined}
-              .refusal=${open.refusal}
-              .confirmationLocked=${open.unconfirmed === true}
-              .collectPending=${open.unconfirmed === true && open.command !== undefined && "collect" in open.command}
-              .refusalField=${open.refusalField ?? null}
-              @finish-table-choice=${(event: CustomEvent<FinishTableChoice>) => void this.#confirmFinishTable(event)}
-              @finish-table-collect=${(event: Event) => void this.#collectFinishTable(event)}
-              @finish-table-reasons=${() => void this.#loadFinishReasons()}
-              @finish-table-close=${() => this.#closeFinishTable()}
-            ></till-finish-table-dialog>
-            ${
-              open.approval === undefined
-                ? nothing
-                : html`<till-supervisor-override-dialog
-                    data-finish-approval
-                    .authorizers=${open.approval.authorizers}
-                    .error=${open.approval.error}
-                    @override-confirm=${(event: CustomEvent<{ personId: string; pin: string }>) => void this.#approveFinishTable(event, open)}
-                    @override-cancel=${(event: Event) => {
-                      event.stopPropagation();
-                      if (
-                        this.finishingTable?.approval === open.approval &&
-                        !this.finishingTable?.busy
-                      )
-                        this.finishingTable = {
-                          ...open,
-                          approval: undefined,
-                          command: open.unconfirmed ? open.command : undefined,
-                        };
-                    }}
-                  ></till-supervisor-override-dialog>`
-            }`
-    }
-    ${
-      handoff === null || this.drill?.kind === "ticket"
-        ? nothing
-        : html`<wt-dialog
-            ${trackDialog()}
-            .open=${true}
-            .heading=${t("find_page.refund")}
-            .beforeClose=${async () => !this.finishRefunds?.busy}
-            @wt-close=${(event: Event) => {
-              event.stopPropagation();
-              this.#closeFinishRefunds();
-            }}
-          >
-            <div class="finish-refund-list">
-              ${handoff.receipts.map(
-                (receipt) =>
-                  html`<wt-button
-                    data-finish-refund=${receipt.saleId}
-                    .disabled=${handoff.busy}
-                    .loading=${handoff.busy}
-                    @click=${() => void this.#openFinishRefund(receipt)}
-                    >${receipt.label}</wt-button
-                  >`,
-              )}
-            </div>
-            <wt-form-actions slot="footer" .error=${handoff.refusal}>
-              <wt-button
-                slot="cancel"
-                variant="secondary"
-                .disabled=${handoff.busy}
-                @click=${() => {
-                  if (!this.finishRefunds?.busy) this.#closeFinishRefunds();
-                }}
-                >${t("action.back")}</wt-button
-              >
-            </wt-form-actions>
-          </wt-dialog>`
-    }`;
-  }
-
   async #onTableClosed(partyId: string, visit: number, sent: Sent): Promise<void> {
     // Logout and a server switch leave `orderParty` set; a server switch leaves `#orderVisit` too,
     // so without this `#leaveTable` would unlock the till.
@@ -12889,6 +12245,88 @@ export class TillApp extends LitElement {
         app.#takeServedFromMealEnd(partyId, items, sent, answer),
       partyRequest: (party, revision, request, current) =>
         app.#partyRequest(party, revision, request, current),
+    });
+  }
+
+  readonly #finishTable = this.#createFinishTable(this);
+
+  #createFinishTable(app: TillApp): FinishTable {
+    return new FinishTable({
+      get operatorSession() {
+        return app.#operatorSession;
+      },
+      get orderVisit() {
+        return app.#orderVisit;
+      },
+      get tenderRefundSession() {
+        return app.#tenderRefundSession;
+      },
+      get itemCancellation() {
+        return app.#itemCancellation;
+      },
+      get api() {
+        return app.api;
+      },
+      get isConnected() {
+        return app.isConnected;
+      },
+      get activeTabId() {
+        return app.activeTabId;
+      },
+      get activeTabKey() {
+        return app.activeTabKey;
+      },
+      get orderParty() {
+        return app.orderParty;
+      },
+      get partyBills() {
+        return app.partyBills;
+      },
+      get settlementDocument() {
+        return app.settlementDocument;
+      },
+      get finishingTable() {
+        return app.finishingTable;
+      },
+      get finishRefunds() {
+        return app.finishRefunds;
+      },
+      get drill() {
+        return app.drill;
+      },
+      get historicalReceipt() {
+        return app.historicalReceipt;
+      },
+      get renderRoot() {
+        return app.renderRoot;
+      },
+      set finishingTable(value) {
+        app.finishingTable = value;
+      },
+      set finishRefunds(value) {
+        app.finishRefunds = value;
+      },
+      set finishRefused(value: boolean) {
+        app.finishRefused = value;
+      },
+      set errorKey(value: CounterError | undefined) {
+        app.errorKey = value;
+      },
+      finishCurrent: (composition) => app.#finishCurrent(composition),
+      billComposition: (billIds) => app.#billComposition(billIds),
+      billCompositionUnchanged: (composition) => app.#billCompositionUnchanged(composition),
+      hasLeftParty: (partyId, sent) => app.#hasLeftParty(partyId, sent),
+      onTableRefusal: (error, live) => app.#onTableRefusal(error, live),
+      refreshBillDraft: () => app.#refreshBillDraft(),
+      onTableClosed: (partyId, visit, sent) => app.#onTableClosed(partyId, visit, sent),
+      rereadAmounts: (orderId, visit) => app.#rereadAmounts(orderId, visit),
+      loadPartyBills: () => app.#loadPartyBills(),
+      paymentBillLabel: (billId) => app.#paymentBillLabel(billId),
+      refundMethodAllowed: (row) => app.#refundMethodAllowed(row),
+      resend: (send, signal, live) => app.#resend(send, signal, live),
+      sayDone: (words) => app.#sayDone(words),
+      refreshAfterWrite: (list, key) => app.#refreshAfterWrite(list, key),
+      openHistoricalReceipt: (row, current, fill) => app.#openHistoricalReceipt(row, current, fill),
     });
   }
 
@@ -17372,7 +16810,7 @@ export class TillApp extends LitElement {
         @merge-bills=${(event: Event) => void this.#ownBillsChange(() => this.#onMergeBills(event))}
         @move-dishes-open=${(event: Event) => void this.#onMoveDishesOpen(event)}
         @move-dishes=${(event: Event) => void this.#ownBillsChange(() => this.#onMoveDishes(event))}
-        @finish-table=${() => void this.#onFinishTable()}
+        @finish-table=${() => void this.#finishTable.onFinishTable()}
         @close-bill=${(event: Event) => void this.#onCloseBill(event)}
         @record-unpaid-departure=${(event: Event) => this.#onRecordUnpaidDeparture(event)}
         @end-meal=${(event: Event) => void this.#onEndMeal(event)}
@@ -17613,7 +17051,7 @@ export class TillApp extends LitElement {
             : nothing
         }
         ${this.#manualDrawer.renderOverride()} ${this.#renderCancelItem()}
-        ${this.#renderFinishTable()} ${this.#tillAdjustments.render()}
+        ${this.#finishTable.render()} ${this.#tillAdjustments.render()}
         ${discountsCheck(this.adjusting === null ? this.#billDiscounts.check : null)}
         ${changedDishQuestion(this.#changedDish.view)} ${discountApproval(this.#billDiscounts)}
         ${this.#renderBillPaying()} ${this.#renderDeferredClosing()}

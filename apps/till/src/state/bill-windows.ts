@@ -10,6 +10,8 @@ import type { CancellationRead } from "../api/line-cancel-types.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import type { AdjustmentPreview, AdjustmentReason } from "../api/payments-api.js";
 import type { RefundableTender } from "../api/tender-refund-types.js";
+import type { BuiltInScreen } from "../built-in-screens.js";
+import type { GiveBackFill } from "../widgets/give-back-dialog.js";
 import type { AdjustKind, AdjustmentChoice, AdjustTarget } from "../widgets/adjustment-dialog.js";
 import type { CancelItemChoice } from "../widgets/cancel-item-dialog.js";
 import type { ApproverRefusal } from "../widgets/supervisor-override-dialog.js";
@@ -87,6 +89,16 @@ export interface FinishingTable {
   unconfirmed?: boolean;
   retryApproverId?: string;
   approval?: { authorizers: StaffMember[]; error: ApproverRefusal | null };
+}
+
+export interface FinishRefunds {
+  api: TillApi;
+  session: number;
+  visit: number;
+  tab: BuiltInScreen | undefined;
+  receipts: (FinishingTable["receipts"][number] & { fill: GiveBackFill })[];
+  busy: boolean;
+  refusal: string;
 }
 
 export interface Adjusting {

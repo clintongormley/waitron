@@ -1484,6 +1484,30 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     }
   });
 
+  it("sends Finish table once when the same table is reopened before the answer", async () => {
+    const pending = held();
+    const finishTable = vi
+      .fn()
+      .mockImplementationOnce(() => pending.call())
+      .mockResolvedValue({ state: "closed" });
+    const { el } = await mountFinish({ finishTable });
+    try {
+      const order = await openPartyTable(el);
+      emit(order, "finish-table");
+      await vi.waitFor(() => expect(finishTable).toHaveBeenCalledOnce());
+      emit(order, "open-table", { tableId: "t7", seated: true });
+      await vi.waitFor(() => expect(tableOrder(el)?.party?.id).toBe("v7"));
+      emit(tableOrder(el)!, "open-table", { tableId: "t4", seated: true });
+      await vi.waitFor(() => expect(tableOrder(el)?.party?.id).toBe("v1"));
+      emit(tableOrder(el)!, "finish-table");
+      await flush(el, 8);
+      expect(finishTable).toHaveBeenCalledOnce();
+    } finally {
+      pending.answer.settle({ state: "closed" });
+      await flush(el);
+    }
+  });
+
   it("opens the paid-food dialog with the authoritative filed remainder and no guessed reason", async () => {
     const { el } = await mountFinish();
     const dialog = await openFinish(el);
