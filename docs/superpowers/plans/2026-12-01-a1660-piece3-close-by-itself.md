@@ -201,6 +201,9 @@ and the existing "bill gone" line above the table's bill names the reason.
    as it was, can close again. A bill unchanged here still closes when the old box sold other
    dishes for the same total: the hand-back carries no invoice lines, and each automatic close
    goes on piece 4's list. The added column rebuilt core's starting migration, so every venue resets.
+   **Amended 2026-12-05 (review fixes):** the fingerprint also carries the ids of the bill's
+   adjustments and of its `dish.cancelled` and `dish.moved` events; only an emergency switch stores
+   one (a restore's mark stores none); the database refuses changing or clearing it once set.
 
 4. **The link table: one row per returned sale, naming the bill it was sold on, when that bill is
    held here.** New core table `returned_sale_bills` (`sale_id` primary key, `working_order_id`),

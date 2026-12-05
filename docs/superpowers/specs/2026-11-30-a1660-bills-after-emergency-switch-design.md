@@ -69,7 +69,7 @@ new code.
 | 5 | Cancel the old box's receipt for a bill the spare invoiced again (C5) | When the old box hands back a receipt it printed for a bill the spare has since invoiced itself, and the old box took no payment on it, Waitron files a correction to zero against the old receipt by itself. Until it is filed, or if the old box never returns, the bill is on the accountant's list | ~600–900 lines | owner (fiscal; new ground) |
 
 Piece 3 narrowed (2026-12-05): a bill closes by itself only while it holds what it held when it was
-first marked, checked by a fingerprint stored with the mark (the watcher's ruling of 2026-12-05
+first marked, checked by a fingerprint stored when an emergency switch marks it (the watcher's ruling of 2026-12-05
 03:31; [plan](../plans/2026-12-01-a1660-piece3-close-by-itself.md), Decisions 1 and 3).
 
 Each piece is its own pull request or pair, and leaves `main` working on its own. Order: 2, 3, 4,

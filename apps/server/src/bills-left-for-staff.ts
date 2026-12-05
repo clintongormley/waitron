@@ -5,8 +5,9 @@ import { billFingerprints } from "./copied-bill-fingerprint.js";
 /**
  * Marks every open and placed bill `before_restore`: the copy these bills came from may be behind
  * the box that served them. An emergency switch also stores, on each bill it marks that holds no
- * fingerprint yet, the fingerprint of what it holds now; a restore stores none, so a bill it marks
- * never closes by itself.
+ * fingerprint yet, the fingerprint of what it holds now; a restore stores none, so a bill only
+ * restores have marked never closes by itself; one an emergency switch marked earlier keeps that
+ * switch's fingerprint.
  */
 export async function leaveOpenBillsForStaffTx(
   tx: Transaction,

@@ -1450,7 +1450,7 @@ describe("working_orders_enforce_transition's exception for a placed order's tru
   });
 });
 
-/** The column a restore's mark may set, once, from none. */
+/** The column the `before_restore` mark may set, once, from none (only an emergency switch's mark sets it). */
 const RESTORE_MARK_SETS = new Set(["copied_fingerprint"]);
 /**
  * Every column of `working_orders` except `before_restore`: what clearing an answered mark must
