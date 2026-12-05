@@ -457,7 +457,7 @@ describe("today's changes", () => {
       [
         { key: "a", place: { x: 0, y: 0 } },
         { key: "delivery", place: null },
-        { key: "free", place: null },
+        { key: "handedOver", place: null },
       ],
       NOW,
     );
@@ -465,11 +465,11 @@ describe("today's changes", () => {
     const placement = { x: 2, y: 1, width: 7, height: 6, shape: "rect", rotation: 15 } as const;
     await setToday(table.a!, { x: 10 });
     await setToday(table.delivery!, { ...placement, name, seats: 2 });
-    await inTx(v, (tx) => placeSpareToday(tx, table.free!, { x: 18, y: 0 }));
+    await inTx(v, (tx) => placeSpareToday(tx, table.handedOver!, { x: 18, y: 0 }));
     await merge(zoneId, [
       { tableId: table.a!, beforeX: 0, beforeY: 0 },
       { tableId: table.delivery!, beforeX: 30, beforeY: 0 },
-      { tableId: table.free!, beforeX: 40, beforeY: 0 },
+      { tableId: table.handedOver!, beforeX: 40, beforeY: 0 },
     ]);
     const bill = await counterOrder(v, "Paella");
     await inTx(v, (tx) =>
@@ -483,7 +483,7 @@ describe("today's changes", () => {
     await inTx(v, (tx) =>
       tx
         .update(workingOrders)
-        .set({ deliveryTableId: table.free! })
+        .set({ deliveryTableId: table.handedOver! })
         .where(eq(workingOrders.id, collected)),
     );
     await pay(v, collected, "20.00");
@@ -500,7 +500,7 @@ describe("today's changes", () => {
       placement: place(0, 0),
       joinId: null,
     });
-    expect(floor.find(({ id }) => id === table.free)?.today).toMatchObject({
+    expect(floor.find(({ id }) => id === table.handedOver)?.today).toMatchObject({
       placement: null,
       joinId: null,
     });
