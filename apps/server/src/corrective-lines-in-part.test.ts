@@ -253,14 +253,20 @@ it.each(["12.00", "36.00"])(
           : [],
       );
     const dish = rows[0]!.descriptions["es-ES"];
-    // Giving back 12.00 leaves the receipt at 24.00, so it is restated: the roll prints the dish
-    // as sold with the give-back under it.
+    // Giving back 12.00 leaves the receipt at 24.00, so it is restated: the roll and the emailed
+    // copy print the dish as sold with the give-back under it. 36.00 takes it to zero, which files
+    // by differences, so both print the give-back alone.
+    const restated = amount === "12.00";
     expect(printed("en-GB", receipt)).toEqual(
-      amount === "12.00"
+      restated
         ? [["3", dish, "36.00", [["Discount", "-12.00"]]]]
         : [["", `Discount · ${dish}`, `-${amount}`, []]],
     );
-    expect(printed("es-ES")).toEqual([["", `Descuento · ${dish}`, `-${amount}`, []]]);
+    expect(printed("es-ES")).toEqual(
+      restated
+        ? [["3", dish, "36.00", [["Descuento", "-12.00"]]]]
+        : [["", `Descuento · ${dish}`, `-${amount}`, []]],
+    );
   },
 );
 
