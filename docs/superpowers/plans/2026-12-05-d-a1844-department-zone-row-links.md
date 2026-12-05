@@ -15,7 +15,8 @@ the six points.
   with text and use the existing `/venue-operations/department/:id` and
   `/venue-operations/department/:id/view/zones/zone/:id` addresses with `encodePathSegment`. Keep
   name wrapping, Edit in the row menu and the zone handle’s pointer, touch and keyboard controls.
-  Set `rowLinkDraggable` to false and leave the browser’s link menu available outside the handle.
+  Drop the link colour from the name and remove the unused `leftToBrowser` import. Set
+  `rowLinkDraggable` to false and leave the browser’s link menu available outside the handle.
 - Move `DialogEntryHistory` and its tests to `@waitron/ui`. Update the six Dashboard imports and
   keep their single-step behavior. Add `writeStep(id, changes, { start, replace })` for the venue
   shell. It writes the extra address words, including when `department` stays the same. An accepted
@@ -26,18 +27,20 @@ the six points.
   The row event identifies the row opener. Menu and Edit description keep the menu trigger.
 - Resolve targets against the loaded venue model. Clear an unavailable address and keep its list
   notice until the next valid open or Add. Reuse `venue.department_not_found` and add one zone
-  notice in `strings.ts` that also fits a zone no longer in the addressed department. Use the same
-  rule when a live refresh removes an open editor. Keep the existing loading and read refusals.
+  notice in `strings.ts` that also fits a zone no longer in the addressed department. When a live
+  refresh removes the open editor, use the same Close history traversal and keep the notice on the
+  list so Back does not reopen a deleted item. Keep the existing loading and read refusals.
 - Run the new Chromium cases before implementation. In UI’s `wt-data-table.head-and-cells.test.ts`,
   check the named child link, pinned address, slight mouse movement on both surfaces and branch
   toggles. In `dialog-entry-history.test.ts`, use a local path fixture and check Close over owned
   steps, a refused write and the direct-entry case.
   In Venue Service, run `departments-list{,.a11y,-readiness.a11y}.test.ts`,
   `departments-zones-{shell,drag}.test.ts`, `venue-departments-shell{,.actions,.unsaved}.test.ts`
-  and `venue-navigation.test.ts`. Check row and menu focus after Back or Close, direct entry with a
-  tab change, and list → department → tab → zone → Close. Replace the old assertions that retain
-  missing addresses with list notice checks. Update name selectors and keep the drag and draft
-  assertions. Run UI’s tree keyboard suite and the existing Dashboard history consumers’ checks.
+  and `venue-navigation.test.ts`. Check only this screen’s choices: list → department → tab →
+  zone → Close, focus after opening from a row or menu, the list notice, and draft decisions.
+  The helper covers Close after a tab change on a direct link. Replace the old assertions that
+  retain missing addresses with list notice checks. Update name selectors and keep the drag and
+  draft assertions. Run UI’s tree keyboard suite and the existing Dashboard history consumers’ checks.
 - Check a real new tab in the Lane D demo. Confirm the zone handle still
   reorders with mouse and touch input. Show the list in English and Spanish, light and dark, at
   1440 and 390. Update `docs/developers/design-system.md`, `docs/backlog.md` and the Departments and
