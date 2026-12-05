@@ -3,7 +3,7 @@ import type { PendingDiscountView } from "@waitron/shared";
 import type { TabLine } from "../api/kitchen-api.js";
 import type { BillBalance } from "../api/payments-api.js";
 import type { BillPaying } from "./table-pay-quote.js";
-import { guestBillView, showsGuestBill, type GuestBillSource } from "./guest-bill.js";
+import { guestBillOf, guestBillView, showsGuestBill, type GuestBillSource } from "./guest-bill.js";
 
 const balance = (over: Partial<BillBalance> = {}): BillBalance => ({
   workingOrderId: "wo-1",
@@ -392,5 +392,26 @@ describe("guestBillView", () => {
     expect(guestBillView(source({ receiptTradingName: null })).venueName).toBe(
       "Delgado e Hijos SL",
     );
+  });
+});
+
+describe("guestBillOf", () => {
+  const facts = (): Parameters<typeof guestBillOf>[3] => source();
+  const bill = {
+    hasPayments: false,
+    total: "20.00",
+    discounts: [discount("d-bill", { kind: "bill" })],
+  };
+
+  it("is null where the guest's bill does not show", () => {
+    expect(guestBillOf(paying({ guestHandedBack: true }), true, bill, facts())).toBeNull();
+    expect(guestBillOf(paying(), false, bill, facts())).toBeNull();
+  });
+
+  it("builds the view from the open Pay's balance and the party bill's discounts", () => {
+    const view = guestBillOf(paying({ balance: balance() }), true, bill, facts());
+
+    expect(view?.total).toBe("20.00");
+    expect(view?.billDiscounts.map(({ id }) => id)).toEqual(["d-bill"]);
   });
 });
