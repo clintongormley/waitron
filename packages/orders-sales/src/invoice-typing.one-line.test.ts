@@ -1,6 +1,7 @@
 import {
   invoiceSeries,
   nodes,
+  returnedSaleBills,
   saleLines,
   saleReissues,
   sales,
@@ -60,10 +61,16 @@ async function venue(tx: Transaction) {
     return sale!;
   };
   /** A ticket (or, with `full`, a full invoice) of `total` cents, from an order eaten in or taken
-   *  away; `advance` makes it an advance's own document. */
+   *  away; `advance` makes it an advance's own document. `returned` stores it as a handover return
+   *  does: with no order of its own, its bill named in `returned_sale_bills` unless `"unlinked"`. */
   const bill = async (
     total: number,
-    opts: { dining?: "eat_in" | "takeaway"; full?: true; advance?: true } = {},
+    opts: {
+      dining?: "eat_in" | "takeaway";
+      full?: true;
+      advance?: true;
+      returned?: "linked" | "unlinked";
+    } = {},
   ): Promise<Sale> => {
     orderNumber += 1;
     const [order] = await tx
@@ -72,9 +79,11 @@ async function venue(tx: Transaction) {
       .returning();
     const sale = await insert({
       total,
-      workingOrderId: order!.id,
+      workingOrderId: opts.returned === undefined ? order!.id : null,
       ...(opts.full ? { ...customer, seriesId: full!.id } : {}),
     });
+    if (opts.returned === "linked")
+      await tx.insert(returnedSaleBills).values({ saleId: sale.id, workingOrderId: order!.id });
     await tx.insert(saleLines).values({
       saleId: sale.id,
       lineNo: 1,
@@ -218,6 +227,25 @@ it("prints one line on the credit cancelling a ticket made a full invoice, and o
       replacement: true,
       oneLine: "takeaway",
     });
+  });
+});
+
+it("reads the takeaway dining of a returned sale through the bill it was sold on", async () => {
+  await withTransaction(suite.db, async (tx) => {
+    const { bill, correct, credit } = await venue(tx);
+    const backedOut = await correct(
+      await bill(1950, { dining: "takeaway", returned: "linked" }),
+      -1950,
+    );
+    const credited = await credit(await bill(1950, { dining: "takeaway", returned: "linked" }));
+    const unlinked = await correct(
+      await bill(1950, { dining: "takeaway", returned: "unlinked" }),
+      -1950,
+    );
+    expect(await oneLineOf(tx, backedOut)).toEqual({ corrects: "takeaway", credits: undefined });
+    expect(await oneLineOf(tx, credited)).toEqual({ corrects: undefined, credits: "takeaway" });
+    // No bill recorded: no order is found, so the default.
+    expect(await oneLineOf(tx, unlinked)).toEqual({ corrects: "service", credits: undefined });
   });
 });
 
