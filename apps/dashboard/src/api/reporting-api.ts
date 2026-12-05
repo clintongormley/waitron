@@ -1,5 +1,6 @@
 import type { DashboardRequest, DownloadedFile } from "@waitron/dashboard-kit";
 import type { TimingBand } from "@waitron/shared";
+import type { OrderStatus } from "./orders-api.js";
 import { DevicesApi } from "./devices-api.js";
 
 export interface HandoverInterval {
@@ -49,6 +50,37 @@ export interface ReturnedInvoices {
 
 export interface HandoverIntervals {
   intervals: HandoverInterval[];
+  timeZone: string;
+}
+
+export interface CopiedBillRow {
+  billId: string;
+  openedAt: string;
+  markedBy: "emergency_switch" | "restore";
+  orderNumber: number | null;
+  label: string | null;
+  tables: string[];
+  counter: boolean;
+  total: string;
+  ending: "not_answered" | "sold_on_old_box" | "paid_on_old_box" | OrderStatus;
+  answer: {
+    kind: "normal" | "paid_on_old_box" | "sold_on_old_box";
+    by: string | null;
+    at: string;
+    typedNumber: string | null;
+  } | null;
+  invoices: { number: string; correctives: string[] }[];
+  oldInvoice: {
+    number: string | null;
+    source: "returned" | "printed" | "typed";
+    paid: boolean | null;
+    correctives: string[];
+  } | null;
+  twoInvoices: { vatOld: string } | null;
+}
+
+export interface CopiedBills {
+  rows: CopiedBillRow[];
   timeZone: string;
 }
 // ── Purchase-invoice types ──────────────────────────────────────────────────────────────────────
@@ -541,6 +573,19 @@ export class ReportingApi extends DevicesApi {
       "GET",
       undefined,
       { passive: true },
+    );
+  }
+  listCopiedBills(): Promise<CopiedBills> {
+    return this.#request<CopiedBills>("/management-api/reports/copied-bills", "GET", undefined, {
+      passive: true,
+    });
+  }
+  downloadCopiedBills(): Promise<DownloadedFile> {
+    return this.#request<DownloadedFile>(
+      "/management-api/reports/copied-bills/download",
+      "GET",
+      undefined,
+      { as: "file" },
     );
   }
   getOverdueOrders(): Promise<{ orders: OverdueOrder[] }> {

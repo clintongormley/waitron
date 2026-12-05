@@ -39,6 +39,7 @@ describe.each(["light", "dark"] as const)("handover intervals (%s)", (theme) => 
       {
         api: {
           listHandoverIntervals: list,
+          listCopiedBills: async () => ({ rows: [], timeZone: "Europe/Madrid" }),
           listReturnedInvoices: async () => ({
             rows: [],
             total: 0,
@@ -142,6 +143,7 @@ describe.each(["light", "dark"] as const)("returned invoices (%s)", (theme) => {
         {
           api: {
             listHandoverIntervals: async () => ({ intervals: [], timeZone: "Europe/Madrid" }),
+            listCopiedBills: async () => ({ rows: [], timeZone: "Europe/Madrid" }),
             listReturnedInvoices,
           } as unknown as DashboardApi,
         },

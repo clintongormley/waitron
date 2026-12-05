@@ -3577,6 +3577,19 @@ it("reads returned invoice pages without extending an unattended session", async
   expect(active).not.toHaveBeenCalled();
 });
 
+it("reads the bills from before a switch or restore without extending an unattended session", async () => {
+  const reply = { rows: [], timeZone: "Europe/Madrid" };
+  const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(reply));
+  const active = vi.fn();
+  const api = new DashboardApi("", fetchImpl, undefined, active);
+  expect(await api.listCopiedBills()).toEqual(reply);
+  const [path, init] = fetchImpl.mock.calls[0]!;
+  expect(path).toBe("/management-api/reports/copied-bills");
+  expect(init.method).toBe("GET");
+  expect(new Headers(init.headers).get("x-waitron-live")).toBe("1");
+  expect(active).not.toHaveBeenCalled();
+});
+
 it("sends access-role lifecycle writes with their expected snapshots", async () => {
   const fetch = vi
     .fn()

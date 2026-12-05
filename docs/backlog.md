@@ -992,11 +992,11 @@ Not in any track until the standalone primary is done.
   internal API without a screen. Sale lines, reprints and real-box qualification remain open.
   [Detail](backlog/replication-cloud.md#a1342-return-a-stopped-boxs-records-before-reset)
 
-- **A1660 pieces 4 and 5: the accountant's list after an emergency switch, and cancelling an old
-  receipt.** Not built: the list on Servers of every bill from before the switch and how it ended
-  (piece 4), and filing a correction to zero against a receipt the old box printed for a bill the
-  spare invoiced again (piece 5). Until piece 4, no screen lists the bills that keep asking "Has this table paid?";
-  staff see each one only on its table. [Design](superpowers/specs/2026-11-30-a1660-bills-after-emergency-switch-design.md)
+- **A1660 piece 5: cancelling an old receipt after an emergency switch.** Not built: filing a
+  correction to zero against a receipt the old box printed for a bill the spare invoiced again.
+  Until then, once the old box returns its receipt, such a bill shows on Handover intervals'
+  **Bills from before a switch or restore** as **Received, no payment** beside this box's own
+  invoice. Before that, its old box's invoice reads **None**. [Design](superpowers/specs/2026-11-30-a1660-bills-after-emergency-switch-design.md)
 
 - **A third box's chart can leave another box serving-secondary and filing.** The remaining
   third-box cases from A1342 need their own approved scope; the owner accepted the two-box bucket

@@ -1,0 +1,312 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
+import type { WtButton } from "@waitron/ui";
+import type { DashboardApi } from "../api/client.js";
+import type { CopiedBillRow } from "../api/reporting-api.js";
+import { codeMessage } from "../i18n/codes.js";
+import { en, es, type StringKey } from "../i18n/strings.js";
+import { currentLocale, setLocale } from "../i18n/t.js";
+import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import type { CopiedBillsList } from "./copied-bills-list.js";
+import "./copied-bills-list.js";
+
+const locale = currentLocale();
+afterEach(() => {
+  cleanupWidgets();
+  setLocale(locale);
+  vi.restoreAllMocks();
+  localStorage.removeItem("waitron.copied-bills.table:columns");
+});
+
+const AT = "2026-11-30T20:14:00Z";
+const base: CopiedBillRow = {
+  billId: "",
+  openedAt: "2026-11-30T19:00:00Z",
+  markedBy: "emergency_switch",
+  orderNumber: 41,
+  label: null,
+  tables: ["7"],
+  counter: false,
+  total: "48.50",
+  ending: "paid",
+  answer: null,
+  invoices: [],
+  oldInvoice: null,
+  twoInvoices: null,
+};
+const row = (billId: string, fields: Partial<CopiedBillRow>): CopiedBillRow => ({
+  ...base,
+  billId,
+  ...fields,
+});
+const marta = { by: "Marta", at: AT, typedNumber: null };
+const ROWS: CopiedBillRow[] = [
+  row("asking", { ending: "not_answered", answer: { kind: "paid_on_old_box", ...marta } }),
+  row("sold", {
+    markedBy: "restore",
+    ending: "sold_on_old_box",
+    answer: { kind: "sold_on_old_box", by: null, at: AT, typedNumber: null },
+    oldInvoice: { number: "T1-000412", source: "printed", paid: true, correctives: [] },
+  }),
+  row("typed", {
+    ending: "paid_on_old_box",
+    answer: { kind: "paid_on_old_box", ...marta, typedNumber: "T1-000415" },
+    oldInvoice: { number: "T1-000415", source: "typed", paid: null, correctives: [] },
+  }),
+  row("unknown", {
+    ending: "paid_on_old_box",
+    answer: { kind: "paid_on_old_box", ...marta },
+    oldInvoice: { number: null, source: "typed", paid: null, correctives: [] },
+  }),
+  row("normal", {
+    answer: { kind: "normal", by: "Luis", at: AT, typedNumber: null },
+    invoices: [{ number: "S2-000022", correctives: ["R2-000001"] }],
+    oldInvoice: { number: "T1-000411", source: "returned", paid: false, correctives: ["R1-3"] },
+  }),
+  row("deferred", {
+    ending: "deferred_payment",
+    oldInvoice: { number: "T1-000409", source: "printed", paid: false, correctives: [] },
+  }),
+  row("cancelled", {
+    ending: "cancelled",
+    orderNumber: null,
+    label: "Bar tab",
+    tables: [],
+    counter: true,
+    total: "0.00",
+  }),
+  row("two", {
+    invoices: [{ number: "S2-000019", correctives: [] }],
+    oldInvoice: { number: "T1-000410", source: "returned", paid: true, correctives: [] },
+    twoInvoices: { vatOld: "5.55" },
+  }),
+  row("bare", { orderNumber: null, label: null, tables: [], counter: false }),
+];
+
+function stubApi(fields: Partial<DashboardApi> = {}): DashboardApi {
+  return {
+    listCopiedBills: vi.fn().mockResolvedValue({ rows: ROWS, timeZone: "Europe/Madrid" }),
+    downloadCopiedBills: vi.fn(),
+    ...fields,
+  } as unknown as DashboardApi;
+}
+
+async function mount(api: DashboardApi, canExport = false) {
+  const { el } = await mountWidget<CopiedBillsList>("dashboard-copied-bills-list", {
+    api,
+    canExport,
+  });
+  await vi.waitFor(() => expect(table(el).loading).toBe(false));
+  await table(el).updateComplete;
+  return el;
+}
+const table = (el: CopiedBillsList) => el.shadowRoot!.querySelector("wt-data-table")!;
+const rowOf = (el: CopiedBillsList, key: string) =>
+  table(el).shadowRoot!.querySelector(`tr[data-row-key="${key}"]`)!;
+/** Each cell after Opened, its lines joined with " | ". */
+function cells(el: CopiedBillsList, key: string): string[] {
+  return [...rowOf(el, key).querySelectorAll("td, th")].slice(1).map((cell) =>
+    (cell as HTMLElement).innerText
+      .replace(/[\u00a0\u202f]/g, " ")
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .join(" | "),
+  );
+}
+const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const at = (text: string) => expect.stringMatching(new RegExp(`^${escape(text)}.*21:14$`));
+
+/** Each bill's cells after Opened, worded from the language's own catalogue. */
+function expectedCells(c: Record<StringKey, string>, money: { full: string; zero: string }) {
+  const no41 = c["orders.order_number"].replace("{number}", "41");
+  const switched = c["copied_bills.marked_by.emergency_switch"];
+  const paidOnOld = c["copied_bills.ending.paid_on_old_box"];
+  const typed = c["copied_bills.old.typed"];
+  return {
+    asking: [
+      switched,
+      no41,
+      "7",
+      money.full,
+      c["copied_bills.ending.not_answered"],
+      "",
+      c["copied_bills.old.none"],
+    ],
+    sold: [
+      c["copied_bills.marked_by.restore"],
+      no41,
+      "7",
+      money.full,
+      at(`${c["copied_bills.ending.sold_on_old_box"]} | `),
+      "",
+      `T1-000412 | ${c["copied_bills.old.printed_paid"]}`,
+    ],
+    typed: [
+      switched,
+      no41,
+      "7",
+      money.full,
+      at(`${paidOnOld} | Marta, `),
+      "",
+      `T1-000415 | ${typed}`,
+    ],
+    unknown: [
+      switched,
+      no41,
+      "7",
+      money.full,
+      at(`${paidOnOld} | Marta, `),
+      "",
+      `${c["copied_bills.old.not_known"]} | ${typed}`,
+    ],
+    normal: [
+      switched,
+      no41,
+      "7",
+      money.full,
+      at(
+        `${c["orders.status.paid"]} | ${c["copied_bills.normal_answer"].replace("{answer}", "Luis, ")}`,
+      ),
+      "S2-000022 | R2-000001",
+      `T1-000411 | ${c["copied_bills.old.returned_unpaid"]} | R1-3`,
+    ],
+    deferred: [
+      switched,
+      no41,
+      "7",
+      money.full,
+      c["orders.status.deferred_payment"],
+      "",
+      `T1-000409 | ${c["copied_bills.old.printed_unpaid"]}`,
+    ],
+    cancelled: [
+      switched,
+      "Bar tab",
+      c["orders.counter"],
+      money.zero,
+      c["orders.status.cancelled"],
+      "",
+      c["copied_bills.old.none"],
+    ],
+    bare: [switched, "", "", money.full, c["orders.status.paid"], "", c["copied_bills.old.none"]],
+  };
+}
+
+it.each([
+  ["en-GB", expectedCells(en, { full: "€48.50", zero: "€0.00" })],
+  ["es-ES", expectedCells(es, { full: "48,50 €", zero: "0,00 €" })],
+] as const)(
+  "shows each ending, how each was marked and each old invoice (%s)",
+  async (language, expected) => {
+    setLocale(language);
+    const el = await mount(stubApi());
+    for (const [key, want] of Object.entries(expected)) expect(cells(el, key)).toEqual(want);
+    expect(el.shadowRoot!.textContent).toContain("Europe/Madrid");
+  },
+);
+
+it("marks a bill with two invoices and the old box's VAT, and not one the old box was not paid for", async () => {
+  setLocale("en-GB");
+  localStorage.setItem("waitron.copied-bills.table:columns", JSON.stringify({ oldInvoice: false }));
+  const el = await mount(stubApi());
+  expect(cells(el, "two").slice(-2)).toEqual([
+    "S2-000019",
+    "T1-000410 | Received, paid | Two invoices | VAT on the old box's invoice: €5.55",
+  ]);
+  const lozenge = rowOf(el, "two").querySelector("wt-lozenge")!;
+  expect(lozenge.getAttribute("tone")).toBe("warning");
+  expect(rowOf(el, "normal").querySelector("wt-lozenge")).toBeNull();
+});
+
+it("offers Download only with report.export", async () => {
+  setLocale("en-GB");
+  const without = await mount(stubApi());
+  expect(without.shadowRoot!.querySelector("[data-test=download]")).toBeNull();
+  const withExport = await mount(stubApi(), true);
+  expect(withExport.shadowRoot!.querySelector("[data-test=download]")!.textContent!.trim()).toBe(
+    "Download spreadsheet",
+  );
+});
+
+it("downloads the spreadsheet, shows it is working, and says what failed when it cannot", async () => {
+  setLocale("en-GB");
+  const file = new Blob(["xlsx"]);
+  let answer!: (value: unknown) => void;
+  const api = stubApi({
+    downloadCopiedBills: vi
+      .fn()
+      .mockRejectedValueOnce({ code: "report.failed" })
+      .mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)))
+      .mockResolvedValueOnce({ blob: file, fileName: null }),
+  });
+  const el = await mount(api, true);
+  const createObjectURL = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:bills");
+  vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+  const names: string[] = [];
+  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+    this: HTMLAnchorElement,
+  ) {
+    names.push(this.download);
+  });
+  const alert = () => el.shadowRoot!.querySelector("[role=alert]");
+  const button = el.shadowRoot!.querySelector<WtButton>("[data-test=download]")!;
+  await userEvent.click(button);
+  await vi.waitFor(() => expect(alert()?.textContent?.trim()).toBe(codeMessage("report.failed")));
+  expect(button.loading).toBe(false);
+  await userEvent.click(button);
+  await vi.waitFor(() => expect(button.loading).toBe(true));
+  await userEvent.click(button, { force: true });
+  expect(api.downloadCopiedBills).toHaveBeenCalledTimes(2);
+  answer({ blob: file, fileName: "copied-bills-2026-12-05.xlsx" });
+  await vi.waitFor(() => expect(names).toEqual(["copied-bills-2026-12-05.xlsx"]));
+  await vi.waitFor(() => expect(button.loading).toBe(false));
+  expect(alert()).toBeNull();
+  await userEvent.click(button);
+  await vi.waitFor(() =>
+    expect(names).toEqual(["copied-bills-2026-12-05.xlsx", "copied-bills.xlsx"]),
+  );
+  expect(createObjectURL).toHaveBeenCalledWith(file);
+  expect(api.downloadCopiedBills).toHaveBeenCalledTimes(3);
+});
+
+it("keeps the bills on screen when Refresh fails, and says what failed", async () => {
+  setLocale("en-GB");
+  const api = stubApi({
+    listCopiedBills: vi
+      .fn()
+      .mockResolvedValueOnce({ rows: ROWS, timeZone: "Europe/Madrid" })
+      .mockRejectedValueOnce({ code: "report.failed" }),
+  });
+  const el = await mount(api);
+  const refresh = [...el.shadowRoot!.querySelectorAll("wt-button")].find(
+    (button) => button.textContent!.trim() === "Refresh bills",
+  )!;
+  await userEvent.click(refresh);
+  const root = table(el).shadowRoot!;
+  await vi.waitFor(() =>
+    expect(root.querySelector('[role="alert"]')?.textContent).toContain(
+      codeMessage("report.failed"),
+    ),
+  );
+  expect(api.listCopiedBills).toHaveBeenCalledTimes(2);
+  expect(root.querySelectorAll("tbody tr")).toHaveLength(ROWS.length);
+  expect(cells(el, "asking")[0]).toBe("Emergency switch");
+});
+
+it("a failed read is retried from the table", async () => {
+  setLocale("en-GB");
+  const api = stubApi({
+    listCopiedBills: vi
+      .fn()
+      .mockRejectedValueOnce({ code: "report.failed" })
+      .mockResolvedValue({ rows: [ROWS[0]], timeZone: "Europe/Madrid" }),
+  });
+  const el = await mount(api);
+  const root = table(el).shadowRoot!;
+  expect(root.querySelector('[role="alert"]')?.textContent).toContain(codeMessage("report.failed"));
+  await userEvent.click(root.querySelector<HTMLElement>("[data-first-read-retry]")!);
+  await vi.waitFor(() => expect(rowOf(el, "asking")).not.toBeNull());
+  expect(api.listCopiedBills).toHaveBeenCalledTimes(2);
+  expect(root.querySelector('[role="alert"]')).toBeNull();
+});

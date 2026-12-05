@@ -295,7 +295,7 @@ this box last ran the venue, and the authenticator code if the account uses one,
 **Download**. Or choose **Sign in with a passkey** and use a passkey that account had then; the file
 then downloads straight away. Google sign-in does not work here. The file's **Invoices** tab lists the invoice
 records; its first line says whether they are only those the main box did not have or every one this
-box holds. After an [emergency handover](servers.md#emergency), the file also has **Orders**,
+box holds. After an [emergency switch](servers.md#emergency), the file also has **Orders**,
 **Payments and cash**, **Working hours** and **Activity** tabs. Each tab's first line says what it
 lists, normally from shortly before the last sale or order in the copy
 the new main box started from.
@@ -332,7 +332,7 @@ The page is in Spanish when your browser prefers Spanish, and in English otherwi
 
 ## Check handover intervals {#reconciliation}
 
-After an emergency handover, open **Handover intervals** under **System**, to check the period
+After an emergency switch, open **Handover intervals** under **System**, to check the period
 whose activity may be missing. You need permission to view reports. The list shows the previous
 and new main boxes, the latest sale or order time in the copy, the declaration and activation times, and
 the reason entered at takeover. All times use the venue's time zone. **Unknown** means the copy
@@ -356,7 +356,16 @@ readable kind beside their original type code. Corrections and cancellations app
 read more; **Refresh invoices** returns to the first page.
 
 Tracking starts with this feature. Invoices already held in a copy are not added, so an empty
-list is not a complete history of earlier returns. The list does not identify duplicates.
+list is not a complete history of earlier returns. To find a bill invoiced on both boxes, use
+**Bills from before a switch or restore** below.
+
+**Bills from before a switch or restore** lists every bill that was open or printed in the copy
+this box started from, and how it ended. **Not answered yet** means the till still asks
+[**Has this table paid?**](table-service.md#copied-bill) for it: answer it on its table.
+**Two invoices** means the old box was paid for the bill and this box also issued an invoice for
+it. If this box also took a payment, the guests paid twice: refund this box's payment
+([how](table-service.md#give-money-back)). If you can export reports, **Download spreadsheet**
+saves the same list for your accountant.
 
 The report notice also tells you when returned invoices are recorded, independently of the dates
 you select. Follow the notice’s **Check handover intervals** link; **Returned invoices** is below

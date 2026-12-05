@@ -72,6 +72,16 @@ Piece 3 narrowed (2026-12-05): a bill closes by itself only while it holds what 
 first marked, checked by a fingerprint stored when an emergency switch marks it (the watcher's ruling of 2026-12-05
 03:31; [plan](../plans/2026-12-01-a1660-piece3-close-by-itself.md), Decisions 1 and 3).
 
+Piece 4 settled (2026-12-05): the download is a spreadsheet (.xlsx), not a CSV; the bills are one
+list with a **Marked by** column ("Emergency switch" or "Restore"), not one section per switch; and
+the list sits on **System → Handover intervals**, below Returned invoices, not on Servers. The
+watcher settled these three open questions on 2026-12-05 at 06:30, within the owner's C6 (30
+November, 14:21). The watcher also ruled on 2026-12-05 at 12:57 that the dashboard calls the event
+"emergency switch" in English and "traspaso de emergencia" in Spanish, as the till does
+([plan](../plans/2026-12-05-a1660-piece4-accountants-list.md), open questions 1–3). As built
+(2026-12-05), C4's "not yet received" reads "From staff's answer; no returned invoice is linked to
+this bill".
+
 Each piece is its own pull request or pair, and leaves `main` working on its own. Order: 2, 3, 4,
 then 5, the newest fiscal ground, last. Frame 1 (Pay refused, naming the old invoice) is gone: the
 owner chose that a bill the old box sold closes by itself (14:03).

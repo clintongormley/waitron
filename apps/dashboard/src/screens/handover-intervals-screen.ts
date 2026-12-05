@@ -10,6 +10,7 @@ import {
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-data-table.js";
+import "../widgets/copied-bills-list.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { tableNoMatches } from "@waitron/dashboard-kit";
 import { currentLocale, fill, t } from "../i18n/t.js";
@@ -40,7 +41,8 @@ export class HandoverIntervalsScreen extends LitElement {
         font-size: var(--wt-font-size-lg);
         margin: 0 0 var(--wt-space-4);
       }
-      .returned-invoices {
+      .returned-invoices,
+      dashboard-copied-bills-list {
         margin-top: var(--wt-space-5);
       }
       p {
@@ -63,6 +65,7 @@ export class HandoverIntervalsScreen extends LitElement {
     `,
   ];
   @property({ attribute: false }) api!: DashboardApi;
+  @property({ type: Boolean }) canExport = false;
   @state() private rows: HandoverInterval[] = [];
   @state() private timeZone = "";
   @state() private loading = true;
@@ -321,7 +324,11 @@ export class HandoverIntervalsScreen extends LitElement {
           .emptyMessage=${this.invoiceError === null ? t("returned_invoices.empty") : ""}
           .errorMessage=${this.invoiceError === null ? "" : codeMessage(this.invoiceError)}
         ></wt-data-table>
-      </section>`;
+      </section>
+      <dashboard-copied-bills-list
+        .api=${this.api}
+        .canExport=${this.canExport}
+      ></dashboard-copied-bills-list>`;
   }
 }
 declare global {

@@ -2226,6 +2226,24 @@ it("downloads a recorded wrong-VAT-rate report by its recording as a named file"
   expect([...new Uint8Array(await file.blob.arrayBuffer())]).toEqual([0x50, 0x4b, 3, 4]);
 });
 
+it("downloads the bills from before a switch or restore as a named file", async () => {
+  const fetchImpl = vi.fn().mockResolvedValue(
+    new Response(new Uint8Array([0x50, 0x4b, 3, 4]), {
+      status: 200,
+      headers: { "content-disposition": 'attachment; filename="copied-bills-2026-12-05.xlsx"' },
+    }),
+  );
+  const api = new DashboardApi("", fetchImpl);
+
+  const file = await api.downloadCopiedBills();
+
+  const [url, init] = fetchImpl.mock.calls[0] as [string, RequestInit];
+  expect(url).toBe("/management-api/reports/copied-bills/download");
+  expect(init.method).toBe("GET");
+  expect(file.fileName).toBe("copied-bills-2026-12-05.xlsx");
+  expect([...new Uint8Array(await file.blob.arrayBuffer())]).toEqual([0x50, 0x4b, 3, 4]);
+});
+
 it("puts address search text in the POST body", async () => {
   const reply = { candidates: [{ text: "Main Street 2" }] };
   const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(reply));
