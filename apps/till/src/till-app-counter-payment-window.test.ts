@@ -2024,6 +2024,7 @@ it.each([
   ["separate", "Counter header"],
   ["separate", "Back to order"],
   ["docked", "browser Back"],
+  ["docked handheld", "browser Back"],
   ["docked", "Next guest: choose dishes"],
 ])(
   "paying for one of the dishes at the %s Counter follows %s from the Paid screen",
@@ -2217,6 +2218,8 @@ async function counterPayLayout(
   paid: Parameters<typeof sentWaitingOrder>[0] = () => "no",
 ) {
   if (layout === "docked") return dockedCounterPay(overrides, paid);
+  if (layout === "docked handheld")
+    return dockedCounterPay(overrides, paid, { width: 1100, height: 550 }, true);
   const { el, api } = await sentWaitingOrder(paid, overrides);
   const payPath = location.pathname;
   const push = vi.spyOn(history, "pushState");
@@ -2227,13 +2230,32 @@ async function counterPayLayout(
 async function dockedCounterPay(
   overrides: Record<string, unknown> = {},
   paid: Parameters<typeof sentWaitingOrder>[0] = () => "no",
+  viewport = { width: 1440, height: 900 },
+  smallScreen = false,
 ) {
   const { innerWidth, innerHeight } = window;
   onTestFinished(() => page.viewport(innerWidth, innerHeight));
-  await page.viewport(1440, 900);
-  const { el, api } = await sentWaitingOrder(paid, overrides);
+  await page.viewport(viewport.width, viewport.height);
+  const { el, api } = await sentWaitingOrder(
+    paid,
+    smallScreen
+      ? {
+          getDeviceZones: vi
+            .fn()
+            .mockResolvedValue(deviceZonesFixture(["bar-de-abajo"], ["z1"], null)),
+          listZoneOffers: vi.fn(async (zoneId: string) => ({
+            ...offers,
+            context: { ...offers.context, zoneId },
+          })),
+          ...overrides,
+        }
+      : overrides,
+    smallScreen ? "waiting" : undefined,
+    smallScreen,
+  );
   const form = dialog(el)!;
   await expect.poll(() => form.panelInset).toBeGreaterThan(0);
+  if (smallScreen) expect(form.handheld).toBe(true);
   const payPath = location.pathname;
   expect(payPath).toMatch(/^\/pos\/.*\/payment\/pay$/);
   const push = vi.spyOn(history, "pushState");
@@ -2254,6 +2276,83 @@ const pendingCounterBalance = () =>
       ],
     }),
   );
+
+it("docked handheld Back and Escape close QR over Cash confirmation", async () => {
+  const media = vi
+    .spyOn(navigator.mediaDevices, "getUserMedia")
+    .mockReturnValue(new Promise(() => {}));
+  onTestFinished(() => media.mockRestore());
+  const { el, payPath } = await counterPayLayout("docked handheld", {
+    getDeviceEquipment: vi.fn().mockResolvedValue(equipmentWith(null)),
+    previewBillPayment: vi.fn().mockResolvedValue(cash("35.00", "15.00")),
+  });
+  await enterCash(el, "50");
+  await press(el, "[data-pay-continue]");
+  await expect.poll(() => inDialog(el, "[data-pay-confirm]")).not.toBeNull();
+  const confirmPath = payPath.replace(/pay$/, "confirm");
+  expect(location.pathname).toBe(confirmPath);
+  const scanner = () => inDialog(el, "till-equipment-scanner");
+
+  for (const close of [() => history.back(), () => userEvent.keyboard("{Escape}")]) {
+    const equipment = inDialog(el, "till-pay-equipment")!;
+    await userEvent.click(equipment.shadowRoot!.querySelector<HTMLElement>("[data-pay-qr]")!);
+    await expect.poll(scanner).not.toBeNull();
+    expect(location.pathname).toBe(payPath.replace(/pay$/, "qr"));
+    await close();
+    await expect.poll(scanner).toBeNull();
+    expect(location.pathname).toBe(confirmPath);
+    expect(inDialog(el, "[data-pay-confirm]")).not.toBeNull();
+    expect(dialog(el)?.preview?.applied).toBe("35.00");
+  }
+});
+
+it("docked handheld Back from Take the next returns to the remaining Counter balance", async () => {
+  const payment = paymentOf({ applied: "2.00", tendered: "2.00" });
+  const balance = balanceOf({
+    workingOrderId: "placed-order",
+    status: "placed",
+    total: "35.00",
+    received: "2.00",
+    outstanding: "33.00",
+    payments: [payment],
+  });
+  const getBillBalance = vi.fn().mockResolvedValue(
+    balanceOf({
+      workingOrderId: "placed-order",
+      status: "placed",
+      total: "35.00",
+      outstanding: "35.00",
+    }),
+  );
+  const { el, payPath, push } = await counterPayLayout("docked handheld", {
+    getBillBalance,
+    previewBillPayment: vi.fn().mockResolvedValue(cash("2.00", "0.00")),
+    takeBillPayment: vi.fn(async () => {
+      getBillBalance.mockResolvedValue(balance);
+      return takenOf(payment, balance);
+    }),
+  });
+  await choosePayWay(el, "contribution");
+  await type(el, "amount", "2");
+  await type(el, "tendered", "2");
+  await takeBillPaymentFromDialog(el);
+  await expect.poll(() => inDialog(el, "[data-pay-next]")).not.toBeNull();
+  const paidPath = payPath.replace(/pay$/, "paid");
+  expect(location.pathname).toBe(paidPath);
+  expect(
+    push.mock.calls
+      .map(([, , url]) => new URL(String(url), location.href).pathname)
+      .filter((url) => url === paidPath),
+  ).toEqual([paidPath]);
+
+  history.back();
+  await expect.poll(() => location.pathname).toBe(payPath);
+  await expect.poll(() => inDialog(el, "[data-pay-next]")).toBeNull();
+  expect(dialog(el)?.balance).toMatchObject({
+    workingOrderId: "placed-order",
+    outstanding: "33.00",
+  });
+});
 
 it("docked Counter Back returns from the second-card question and confirmation to Other card machine", async () => {
   const { el, api, payPath, push } = await dockedCounterPay({

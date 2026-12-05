@@ -484,8 +484,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
 
 - **A1766. Back through till dialogs.** Give the remaining dialogs and full-screen pages their
   own steps so Back closes the top one. Refund acknowledgments still need steps from other
-  untracked payment screens. When Pay sits beside the Counter order, QR, Paid and refund
-  acknowledgments opened outside dish review still need steps.
+  untracked payment screens, including when Pay sits beside the Counter order and the
+  acknowledgment opens outside dish review.
   [Design](superpowers/specs/2026-12-01-till-browser-back-design.md)
 
 - **Overpaid open bills (OVERPAID-BILLS, lane F).** Cash back for a card uses Refund payments and asks for a PIN.

@@ -7337,10 +7337,12 @@ its choices intact. **Take another** removes the question’s step before contin
 Items and its review add `/payment/items` and `/payment/items-review` in table and Counter Pay,
 including when Pay sits beside the Counter order. Back and Escape take you from review to Items
 with your picks still ticked, and then to Pay.
-On a handheld, the camera adds `/payment/qr` from `/payment/pay`, `/payment/confirm` or
-`/payment/second-card` at a table or in separate Counter Pay, including the part-paid form
-opened from Find a bill. Back, Escape and the camera’s Back button return to the screen beneath
-it with its choices intact. A scan removes the camera’s step before sending the equipment pick.
+On a handheld at a table or in separate Counter Pay, the camera adds `/payment/qr` from
+`/payment/pay`, `/payment/confirm` or `/payment/second-card`, including the part-paid form opened
+from Find a bill. On a handheld, the camera also adds this step from Cash confirmation in the
+Pay panel beside a Counter order.
+Back, Escape and the camera’s Back button return to the screen beneath it with its choices intact.
+A scan removes the camera’s step before sending the equipment pick.
 At a table and in separate Counter Pay, **View acknowledgment** adds `/payment/refund-acknowledgment`
 from a Pay form or guest's share with its own address once the box has sent the acknowledgment.
 Cash and Other card machine confirmations with their own address add the same step, including
@@ -7352,7 +7354,8 @@ When the acknowledgment adds a step, browser Back, Escape and the acknowledgment
 return you to the screen beneath it with your choices intact and focus on **View acknowledgment**.
 While confirmation is locked on **Check again**, the acknowledgment’s **Back** closes it in place.
 After a part payment at a table or in separate Counter Pay with its own address, **Paid** and
-**Take the next** add `/payment/paid`. Browser Back, Escape and the **Pay** button in Paid's top
+**Take the next** add `/payment/paid`. On a handheld, **Take the next** also adds this step in
+the Pay panel beside a Counter order. Browser Back, Escape and the **Pay** button in Paid's top
 bar return to Pay for what is still due. After an equal share, the next guest's share opens. **Next** and
 **Pay the rest** remove the Paid step as they open the next form. **Back to Table** and
 **Close** leave Pay.
