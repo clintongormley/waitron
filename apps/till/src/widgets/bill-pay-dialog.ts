@@ -1403,7 +1403,6 @@ export class TillBillPayDialog extends LitElement {
     return amountPay(this, {
       value: this.typedAmountValue,
       ownReceipt: this.ownReceipt,
-      fullInvoice: this.savedInvoice !== null,
       notices: this.#notices(
         payHeldNotices(this.balance, this.handheld ? this.taken?.pending : undefined),
       ),

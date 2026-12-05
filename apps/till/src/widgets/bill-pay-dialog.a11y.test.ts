@@ -367,7 +367,7 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
         }
       });
 
-      it(`has no violations on Pay after An amount's switch, the payer's line in place of the bill's, in ${locale} at ${width}px`, async () => {
+      it(`has no violations on An amount's keypad, then on Pay after Separate receipt with the payer's line in place of the bill's, in ${locale} at ${width}px`, async () => {
         setLocale(locale);
         await page.viewport(width, 900);
         try {
@@ -400,12 +400,17 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
           el.quoteContext = "table bill";
           await pressed(el, '[data-quiet-pay-way="contribution"]');
           await typed(el, "amount", "20.00");
-          const receipt = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-switch"]>(
-            "[data-amount-receipt] wt-switch",
-          )!;
+          const receipt = el.shadowRoot!.querySelector<
+            HTMLElementTagNameMap["wt-segmented-control"]
+          >("[data-amount-receipt] wt-segmented-control")!;
           await receipt.updateComplete;
-          receipt.shadowRoot!.querySelector("input")!.click();
+          expect(receipt.value).toBe("part");
+          await expectNoA11yViolations(host);
+          receipt.shadowRoot!.querySelector<HTMLElement>('button[value="part"]')!.focus();
+          await userEvent.keyboard("{ArrowRight}");
           await el.updateComplete;
+          expect(receipt.value).toBe("separate");
+          await expectNoA11yViolations(host);
           await pressed(el, "[data-amount-continue]");
           const own = () =>
             el.shadowRoot!.querySelector<LitElement>(

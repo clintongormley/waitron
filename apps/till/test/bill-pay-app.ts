@@ -852,13 +852,14 @@ export async function answerOwnReceipt(
   answer: "yes" | "no",
   options: { ifUnanswered?: boolean } = {},
 ): Promise<void> {
-  const receipt = dialog(el)?.shadowRoot?.querySelector<HTMLElementTagNameMap["wt-switch"]>(
-    "[data-amount-receipt] wt-switch",
-  );
+  const receipt = dialog(el)?.shadowRoot?.querySelector<
+    HTMLElementTagNameMap["wt-segmented-control"]
+  >("[data-amount-receipt] wt-segmented-control");
   if (receipt) {
     await receipt.updateComplete;
-    if (!options.ifUnanswered && (answer === "yes") !== receipt.checked) {
-      receipt.shadowRoot!.querySelector("input")!.click();
+    const wanted = answer === "yes" ? "separate" : "part";
+    if (!options.ifUnanswered && receipt.value !== wanted) {
+      receipt.shadowRoot!.querySelector<HTMLElement>(`button[value="${wanted}"]`)!.click();
       await flush(el);
     }
     return;

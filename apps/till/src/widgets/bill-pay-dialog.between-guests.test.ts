@@ -223,7 +223,7 @@ const billInvoice = {
   receiptAllowed: true,
 } as const;
 
-/** An amount of €20.00 taken with the payer's own receipt switched on; the app then shows the
+/** An amount of €20.00 taken with Separate receipt chosen; the app then shows the
  * bill's choice again, as it does once a payment is taken. */
 async function paidOwn(el: TillBillPayDialog, quotes: TablePayQuoteRequest[]): Promise<void> {
   await choose(el, "contribution");
@@ -233,13 +233,13 @@ async function paidOwn(el: TillBillPayDialog, quotes: TablePayQuoteRequest[]): P
   input.value = "20.00";
   input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
   await settle(el);
-  const receipt = root(el).querySelector<HTMLElementTagNameMap["wt-switch"]>(
-    "[data-amount-receipt] wt-switch",
+  const receipt = root(el).querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
+    "[data-amount-receipt] wt-segmented-control",
   )!;
   await receipt.updateComplete;
-  receipt.shadowRoot!.querySelector("input")!.click();
+  receipt.shadowRoot!.querySelector<HTMLElement>('button[value="separate"]')!.click();
   await settle(el);
-  expect(receipt.checked).toBe(true);
+  expect(receipt.value).toBe("separate");
   root(el).querySelector<HTMLElement>("[data-amount-continue]")!.click();
   await settle(el);
   await pay(

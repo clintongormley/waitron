@@ -16,6 +16,8 @@ import {
   loadPhoneFont,
   mountWidget,
   PHONE_FONT,
+  segmentedButton,
+  segmentedButtons,
   textRects,
 } from "./test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
@@ -161,19 +163,33 @@ it.each([false, true])(
     const seen = reads(el);
     const taken = confirms(el);
     await openAmount(el);
-    const receipt = find<HTMLElementTagNameMap["wt-switch"]>(
+    const receipt = find<HTMLElementTagNameMap["wt-segmented-control"]>(
       el,
-      "[data-amount-receipt] wt-switch",
+      "[data-amount-receipt] wt-segmented-control",
     )!;
-    expect(receipt.checked).toBe(false);
+    expect(receipt.value).toBe("part");
     await pressKeys(el, ["2", "0", ".", "2", "5"]);
-    expect(receipt.label).toBe(`Their own receipt for ${money("20.25")}`);
+    expect(receipt.label).toBe("Does this payer want their own receipt for this amount?");
+    expect(
+      segmentedButtons(el.shadowRoot!, "[data-amount-receipt] wt-segmented-control").map(
+        (button) => [button.value, button.textContent!.trim(), button.getAttribute("aria-checked")],
+      ),
+    ).toEqual([
+      ["part", "Part payment", "true"],
+      ["separate", "Separate receipt", "false"],
+    ]);
+    expect(text(find(el, "[data-amount-receipt]"))).toBe("");
     expect(text(find(el, "[data-amount-remainder]"))).toBe(
       `Still to pay after this ${money("60.27")}`,
     );
     if (own) {
-      receipt.shadowRoot!.querySelector("input")!.click();
+      segmentedButton(
+        el.shadowRoot!,
+        "[data-amount-receipt] wt-segmented-control",
+        "separate",
+      )!.click();
       await el.updateComplete;
+      expect(receipt.value).toBe("separate");
     }
     find(el, "[data-amount-continue]")!.click();
     await expect
@@ -201,6 +217,33 @@ it.each([false, true])(
   },
 );
 
+it("puts a Table amount back on the bill's receipt when Part payment is chosen again", async () => {
+  const el = await mount({ ownReceiptOffered: true });
+  const seen = reads(el);
+  const taken = confirms(el);
+  await openAmount(el);
+  await pressKeys(el, ["2", "0"]);
+  const control = "[data-amount-receipt] wt-segmented-control";
+  segmentedButton(el.shadowRoot!, control, "separate")!.click();
+  await el.updateComplete;
+  segmentedButton(el.shadowRoot!, control, "part")!.click();
+  await el.updateComplete;
+  expect(find<HTMLElementTagNameMap["wt-segmented-control"]>(el, control)!.value).toBe("part");
+  find(el, "[data-amount-continue]")!.click();
+  await expect
+    .poll(() => seen.at(-1)?.asked.choice)
+    .toEqual({ kind: "contribution", amount: "20" });
+  await answer(el, seen.at(-1)!, { preview: cardFigure("20.00") });
+  find(el, "[data-quiet-pay-cash]")!.click();
+  await el.updateComplete;
+  await pressKeys(el, ["2", "0"]);
+  await expect.poll(() => seen.at(-1)?.asked.pay).toEqual({ method: "cash", tendered: "20" });
+  await answer(el, seen.at(-1)!, { preview: cashFigure("20.00", "0.00") });
+  foot(el).click();
+  await el.updateComplete;
+  expect(taken).toEqual([{ quote: el.checkedQuote }]);
+});
+
 it("keeps the Table amount above the balance and drops the ineligible receipt without shifting the keypad", async () => {
   const el = await mount({ ownReceiptOffered: true, tipsEnabled: true });
   const seen = reads(el);
@@ -208,9 +251,17 @@ it("keeps the Table amount above the balance and drops the ineligible receipt wi
   await openAmount(el);
   await pressKeys(el, ["9"]);
   const switchForReceipt = () =>
-    find<HTMLElementTagNameMap["wt-switch"]>(el, "[data-amount-receipt] wt-switch");
-  switchForReceipt()!.shadowRoot!.querySelector("input")!.click();
+    find<HTMLElementTagNameMap["wt-segmented-control"]>(
+      el,
+      "[data-amount-receipt] wt-segmented-control",
+    );
+  segmentedButton(
+    el.shadowRoot!,
+    "[data-amount-receipt] wt-segmented-control",
+    "separate",
+  )!.click();
   await el.updateComplete;
+  expect(switchForReceipt()!.value).toBe("separate");
   const padTop = find(el, "till-numeric-pad")!.getBoundingClientRect().top;
   await pressKeys(el, ["0"]);
   expect(text(find(el, "[data-amount-remainder]"))).toBe(

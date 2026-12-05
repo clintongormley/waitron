@@ -1454,8 +1454,8 @@ devolver un pago, vuelve a **Dividir a partes iguales** y después a **Cobrar**.
 indica cuántas personas quedan por pagar, incluida esta.
 
 En una cuenta de mesa, elige **Una cantidad** e introduce lo que paga el comensal. Comprueba
-**Quedará por pagar**. Si el comensal quiere un documento por separado, activa **Su propio ticket**
-(o **Su propio ticket o factura**). Pulsa **Cobrar** con el importe indicado y elige efectivo o tarjeta.
+**Quedará por pagar**. Si el comensal quiere un documento por separado, elige **Ticket propio** en
+lugar de **Pago parcial**. Pulsa **Cobrar** con el importe indicado y elige efectivo o tarjeta.
 Si paga con tarjeta y quiere dejar propina, elige **Añadir propina**.
 
 En **Artículos**, pulsa una fila para elegir todas sus raciones. Usa **−** y **+** debajo para

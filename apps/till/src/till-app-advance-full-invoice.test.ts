@@ -81,7 +81,7 @@ async function mountApp(overrides: Record<string, unknown> = {}): Promise<TillAp
   return el;
 }
 
-/** Pay for a 30.00 part payment on `bill`, its payer's switch on An amount turned on. */
+/** Pay for a 30.00 part payment on `bill`, Separate receipt chosen on An amount. */
 async function switchedOn(bill: Partial<PartyBill> = {}, overrides: Record<string, unknown> = {}) {
   const el = await mountApp({ ...partPaymentApi(bill), ...overrides });
   await toTake(el);
@@ -93,10 +93,12 @@ async function switchedOn(bill: Partial<PartyBill> = {}, overrides: Record<strin
 /** Takes the part payment of 30.00 in cash from Pay. */
 const takeIt = (el: TillApp) => takeCash(el, { tendered: "30" });
 
-/** Back from Pay to An amount's keypad, where the payer's switch is. */
+/** Back from Pay to An amount's keypad, where Part payment and Separate receipt are. */
 async function backToAmount(el: TillApp): Promise<void> {
   emit(inDialog(el, "[data-quiet-pay] wt-top-bar")!, "wt-back");
-  await expect.poll(() => inDialog(el, "[data-amount-receipt] wt-switch")).not.toBeNull();
+  await expect
+    .poll(() => inDialog(el, "[data-amount-receipt] wt-segmented-control"))
+    .not.toBeNull();
 }
 
 const sent = (): BillPaymentRequest[] =>
@@ -139,7 +141,9 @@ async function chooseGuest(el: TillApp, selector: string): Promise<void> {
 async function toTakeAgain(el: TillApp): Promise<void> {
   await vi.waitFor(() => expect(paidScreen(el)).not.toBeNull());
   paidScreen(el)!.shadowRoot!.querySelector<HTMLElement>("[data-pay-rest]")!.click();
-  await expect.poll(() => inDialog(el, "[data-amount-receipt] wt-switch")).not.toBeNull();
+  await expect
+    .poll(() => inDialog(el, "[data-amount-receipt] wt-segmented-control"))
+    .not.toBeNull();
   await type(el, "amount", "30");
 }
 
@@ -149,12 +153,12 @@ const guestInvoice = {
 };
 
 describe("till-app: a part payer's own full invoice", () => {
-  it("on a ticket bill, the switch on then Full invoice opens the customer screen; saving sends the payer's invoice and writes nothing to the bill", async () => {
+  it("on a ticket bill, Separate receipt then Full invoice opens the customer screen; saving sends the payer's invoice and writes nothing to the bill", async () => {
     const el = await mountApp(partPaymentApi());
     await toTake(el);
-    expect(inDialog(el, "[data-amount-receipt] wt-switch")).toHaveProperty(
+    expect(inDialog(el, "[data-amount-receipt] wt-segmented-control")).toHaveProperty(
       "label",
-      "Their own receipt or invoice for €30.00",
+      "Does this payer want their own receipt or invoice for this amount?",
     );
     await answerOwnReceipt(el, "yes");
     await reviewAmount(el);
@@ -171,7 +175,7 @@ describe("till-app: a part payer's own full invoice", () => {
     expect(api.setOrderInvoiceChoice).not.toHaveBeenCalled();
   });
 
-  it("on a bill set for a full invoice to Example Trading SL, the switch on shows that invoice by default and sends only ownReceipt", async () => {
+  it("on a bill set for a full invoice to Example Trading SL, Separate receipt shows that invoice by default and sends only ownReceipt", async () => {
     const el = await switchedOn(fullInvoiceBill);
     await vi.waitFor(() => expect(ownLine(el)?.invoice).toBeTruthy());
     expect(lineText(el)).toMatch(/^Full invoice · Example Trading SL/);
@@ -240,7 +244,9 @@ describe("till-app: a part payer's own full invoice", () => {
     const form = await openScreen(el, "[data-change-invoice]");
     await fill(form, SPANISH_CUSTOMER);
     history.back();
-    await expect.poll(() => inDialog(el, "[data-amount-receipt] wt-switch")).not.toBeNull();
+    await expect
+      .poll(() => inDialog(el, "[data-amount-receipt] wt-segmented-control"))
+      .not.toBeNull();
     await flush(el);
     expect(invoiceScreen(el)).toBe(form);
     invoiceBack(form).click();
@@ -251,16 +257,19 @@ describe("till-app: a part payer's own full invoice", () => {
     expect(invoiceScreen(el)).toBe(form);
   });
 
-  it("on a device that takes no orders, the switch names a receipt and, on, keeps the bill's choice: no payer's line, and the payment sends no invoice", async () => {
+  it("on a device that takes no orders, the choice names a receipt and Separate receipt keeps the bill's choice: no payer's line, and the payment sends no invoice", async () => {
     const el = await mountApp({
       ...partPaymentApi(),
       getTill: vi.fn().mockResolvedValue({ ...till, fullInvoices: true }),
     });
     await toTake(el);
-    const receiptSwitch = inDialog(el, "[data-amount-receipt] wt-switch");
-    expect(receiptSwitch).toHaveProperty("label", "Their own receipt for €30.00");
+    const receiptChoice = inDialog(el, "[data-amount-receipt] wt-segmented-control");
+    expect(receiptChoice).toHaveProperty(
+      "label",
+      "Does this payer want their own receipt for this amount?",
+    );
     await answerOwnReceipt(el, "yes");
-    expect(receiptSwitch).toHaveProperty("checked", true);
+    expect(receiptChoice).toHaveProperty("value", "separate");
     await reviewAmount(el);
     expect(ownLine(el)).toBeNull();
     await takeIt(el);
@@ -270,7 +279,7 @@ describe("till-app: a part payer's own full invoice", () => {
     expect(sent()[0]).not.toHaveProperty("invoice");
   });
 
-  it("turning the switch off forgets the payer's choice: on again starts from the bill's", async () => {
+  it("Part payment forgets the payer's choice: Separate receipt again starts from the bill's", async () => {
     const el = await switchedOn(fullInvoiceBill);
     await chooseGuest(el, "[data-change-invoice]");
     await backToAmount(el);
@@ -283,7 +292,7 @@ describe("till-app: a part payer's own full invoice", () => {
     expect(sent()[0]).not.toHaveProperty("invoice");
   });
 
-  it("a delivery-options answer that arrives after the switch is turned off opens no screen", async () => {
+  it("a delivery-options answer that arrives after Part payment is chosen again opens no screen", async () => {
     let answerOptions: (options: { printers: [] }) => void = () => undefined;
     const el = await switchedOn(
       {},
@@ -388,7 +397,7 @@ describe("till-app: a part payer's own full invoice", () => {
     expect(sent()[1]).not.toHaveProperty("invoice");
   });
 
-  it("a declined card keeps the payer's switch on and their full invoice, and Try again sends it", async () => {
+  it("a declined card keeps Separate receipt and their full invoice, and Try again sends it", async () => {
     const reader = { id: "5b1c3a52-0000-4000-8000-000000000001", name: "Barra" };
     const onReader = (state: "failed" | "received") =>
       takenOf({ method: "card", applied: "30.00", tendered: null, change: null, state }, {});
@@ -428,7 +437,10 @@ describe("till-app: a part payer's own full invoice", () => {
 
     expect(lineText(el)).toMatch(/^Full invoice · Example Guest/);
     await backToAmount(el);
-    expect(inDialog(el, "[data-amount-receipt] wt-switch")).toHaveProperty("checked", true);
+    expect(inDialog(el, "[data-amount-receipt] wt-segmented-control")).toHaveProperty(
+      "value",
+      "separate",
+    );
     await userEvent.click(await readyBillCharge(el));
     await flush(el);
     expect(sent()).toHaveLength(2);
@@ -444,8 +456,8 @@ describe("till-app: a part payer's own full invoice", () => {
     hasTicket: true,
   });
 
-  /** Pay on table 4 for a card part payment of 30.00 on the reader, on `bill`, its payer's switch
-   * on; every send gets no answer until `chargeUnansweredThenAgain` lets the next one through. */
+  /** Pay on table 4 for a card part payment of 30.00 on the reader, on `bill`, Separate receipt
+   * chosen; every send gets no answer until `chargeUnansweredThenAgain` lets the next one through. */
   async function cardSwitchedOn(bill: Partial<PartyBill> = {}): Promise<TillApp> {
     const reader = { id: "5b1c3a52-0000-4000-8000-000000000001", name: "Barra reader" };
     const el = await mountApp({
@@ -541,7 +553,7 @@ describe("till-app: a part payer's own full invoice", () => {
   });
 
   /** Pay for 3,500.00 on a bill of 5,000.00 set for a full invoice, over a simplified-invoice
-   * limit of 3,000.00, its payer's switch turned on at 30.00 and Receipt instead chosen there
+   * limit of 3,000.00, Separate receipt chosen at 30.00 and Receipt instead chosen there
    * first when `heldReceipt`. */
   async function overTheLimit(heldReceipt = true): Promise<TillApp> {
     let quoted = "30.00";

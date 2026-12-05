@@ -438,7 +438,7 @@ describe("A part payer's own receipt", () => {
     expect(ownLine(el)).toBeNull();
   });
 
-  /** A table's Pay after An amount's keypad: 30.00 typed, the payer's own-receipt switch on, then
+  /** A table's Pay after An amount's keypad: 30.00 typed, Separate receipt chosen, then
    * Continue, its quote answered. */
   async function switchedOn(over: Partial<TillBillPayDialog> = {}) {
     const el = await mount({
@@ -469,19 +469,19 @@ describe("A part payer's own receipt", () => {
     amount.value = "30.00";
     amount.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
     await el.updateComplete;
-    const receipt = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-switch"]>(
-      "[data-amount-receipt] wt-switch",
+    const receipt = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
+      "[data-amount-receipt] wt-segmented-control",
     )!;
     await receipt.updateComplete;
-    receipt.shadowRoot!.querySelector("input")!.click();
+    receipt.shadowRoot!.querySelector<HTMLElement>('button[value="separate"]')!.click();
     await el.updateComplete;
-    expect(receipt.checked).toBe(true);
+    expect(receipt.value).toBe("separate");
     el.shadowRoot!.querySelector<HTMLElement>("[data-amount-continue]")!.click();
     await expect.poll(() => ownLine(el)).not.toBeNull();
     return el;
   }
 
-  it("after An amount's switch, Pay draws the payer's line in place of the bill's, with no question", async () => {
+  it("after An amount's Separate receipt, Pay draws the payer's line in place of the bill's, with no question", async () => {
     const el = await switchedOn();
     expect(onlyLine(el)).toBe(ownLine(el));
     expect(ownLine(el)!.invoice).toEqual(acme);

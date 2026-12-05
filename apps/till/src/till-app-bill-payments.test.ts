@@ -10686,7 +10686,8 @@ describe("till-app: a part payer's own receipt", () => {
     await openTable(el);
     await openDialog(el, "contribution");
     await type(el, "amount", "30");
-    if (answer === undefined) expect(inDialog(el, "[data-amount-receipt] wt-switch")).toBeNull();
+    if (answer === undefined)
+      expect(inDialog(el, "[data-amount-receipt] wt-segmented-control")).toBeNull();
     else await answerOwnReceipt(el, answer);
     await takeCash(el, { tendered: "30" });
   }
@@ -10728,13 +10729,13 @@ describe("till-app: a part payer's own receipt", () => {
     await openTable(el);
     await openDialog(el, "contribution");
     await type(el, "amount", "30");
-    const invoiceSwitch = inDialog(el, "[data-amount-receipt] wt-switch");
-    expect(invoiceSwitch).toHaveProperty("label", "Their own receipt or invoice for €30.00");
-    expect(invoiceSwitch).toHaveProperty(
-      "description",
-      "Otherwise it goes on the bill's invoice at the end",
+    const invoiceChoice = inDialog(el, "[data-amount-receipt] wt-segmented-control");
+    expect(invoiceChoice).toHaveProperty(
+      "label",
+      "Does this payer want their own receipt or invoice for this amount?",
     );
-    expect(invoiceSwitch).toHaveProperty("checked", false);
+    expect(invoiceChoice).toHaveProperty("value", "part");
+    expect(inDialog(el, "[data-amount-receipt]")!.textContent!.trim()).toBe("");
     await answerOwnReceipt(el, "yes");
     await takeCash(el, { tendered: "30" });
 

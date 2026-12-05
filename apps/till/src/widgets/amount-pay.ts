@@ -1,7 +1,7 @@
 import { css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
 import { compareDecimal, decimal, formatMoney, subtractDecimal } from "@waitron/shared";
 import { submitOnEnter } from "@waitron/ui";
-import "@waitron/ui/src/components/wt-switch.js";
+import "@waitron/ui/src/components/wt-segmented-control.js";
 import type { BillBalance } from "../api/payments-api.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { typedMoney } from "../state/bill-payment.js";
@@ -35,16 +35,12 @@ export const amountPayStyles = css`
     text-align: center;
   }
 
-  .amount-pay-remainder,
-  .amount-pay-receipt {
+  .amount-pay-remainder {
+    display: flex;
     justify-content: space-between;
     align-items: center;
     gap: var(--wt-space-2);
     font-size: var(--wt-amount-pay-text);
-  }
-
-  .amount-pay-remainder {
-    display: flex;
     margin-block: calc(var(--wt-space-1) + var(--wt-space-1) / 2);
   }
 
@@ -54,24 +50,15 @@ export const amountPayStyles = css`
   }
 
   .amount-pay-receipt {
-    display: grid;
-    border: var(--wt-field-line-width) solid var(--wt-color-border);
-    border-radius: calc(var(--wt-radius-md) + var(--wt-field-line-width-active));
-    background: var(--wt-color-surface);
-    grid-template-columns: minmax(0, 1fr) var(--wt-tap-min);
-    min-block-size: calc(var(--wt-tap-min) + var(--wt-space-5));
-    padding: calc(var(--wt-space-2) + var(--wt-space-1) / 2)
-      calc(var(--wt-space-3) + var(--wt-space-1) / 2);
+    min-block-size: var(--wt-tap-min);
   }
 
-  .amount-pay-receipt[data-unavailable] {
-    visibility: hidden;
+  .amount-pay-receipt wt-segmented-control {
+    max-inline-size: none;
   }
 
-  .amount-pay-receipt small {
-    display: block;
-    color: var(--wt-color-text-muted);
-    font-size: calc(var(--wt-font-size-md) - var(--wt-space-1) / 4);
+  .amount-pay-receipt wt-segmented-control::part(button) {
+    font-size: var(--wt-font-size-md);
   }
 
   .amount-pay-footer wt-button {
@@ -99,7 +86,6 @@ interface AmountPaySource extends OwnReceiptView {
 interface AmountPay {
   value: string;
   ownReceipt: boolean | null;
-  fullInvoice: boolean;
   notices: TemplateResult;
   feedback: TemplateResult;
   back: () => void;
@@ -128,13 +114,9 @@ export function amountPay(source: AmountPaySource, screen: AmountPay): TemplateR
   const title = t("bill_pay.way_contribution");
   const question = t("bill_pay.amount_question");
   const receipt = offersOwnReceipt(source, amount ?? "0");
-  const documentKind = screen.fullInvoice ? "invoice" : "receipt";
-  const own = ownMayBeInvoice(source, amount ?? "0") ? "either" : "receipt";
-  const receiptLabel =
-    amount === null
-      ? t(`bill_pay.amount_own_${own}`)
-      : fill(t(`bill_pay.amount_own_${own}_for`), { amount: money(amount) });
-  const receiptHint = t(`bill_pay.amount_${documentKind}_hint`);
+  const receiptLabel = t(
+    ownMayBeInvoice(source, amount ?? "0") ? "bill_pay.own_invoice" : "bill_pay.own_receipt",
+  );
   const entry = amountEntry({
     name: "amount",
     label: question,
@@ -177,18 +159,25 @@ export function amountPay(source: AmountPaySource, screen: AmountPay): TemplateR
             >${remainder === null ? "–" : money(compareDecimal(remainder, decimal("0")) > 0 ? remainder : "0")}</strong
           >
         </div>
-        <div class="amount-pay-receipt" data-amount-receipt ?data-unavailable=${!receipt}>
-          <div>${receiptLabel}<small>${receiptHint}</small></div>
+        <div class="amount-pay-receipt" data-amount-receipt>
           ${
             receipt
-              ? html`<wt-switch
+              ? html`<wt-segmented-control
+                  name="ownReceipt"
+                  equal-width
                   hide-label
                   .label=${receiptLabel}
-                  .description=${receiptHint}
-                  .checked=${screen.ownReceipt === true}
-                  ?disabled=${disabled}
-                  @wt-change=${(event: CustomEvent<{ checked: boolean }>) => screen.receipt(event.detail.checked)}
-                ></wt-switch>`
+                  .options=${[
+                    { value: "part", label: t("bill_pay.amount_part_payment") },
+                    { value: "separate", label: t("bill_pay.amount_separate_receipt") },
+                  ]}
+                  .value=${screen.ownReceipt === true ? "separate" : "part"}
+                  .disabled=${disabled}
+                  @wt-change=${(event: CustomEvent<{ value: string }>) => {
+                    event.stopPropagation();
+                    screen.receipt(event.detail.value === "separate");
+                  }}
+                ></wt-segmented-control>`
               : nothing
           }
         </div>

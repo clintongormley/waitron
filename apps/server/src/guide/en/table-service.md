@@ -1359,8 +1359,8 @@ To pay another way or refund a payment, go back to **Split equally**, then back 
 Counter, enter how many people are still to pay, including this guest.
 
 On a table bill, choose **An amount** and enter what the guest is paying. Check **Still to pay
-after this**. If the guest wants a separate document, turn on **Their own receipt** (or **Their own
-receipt or invoice**). Press **Pay** with the amount shown, then choose Cash or card. For a card tip on this
+after this**. If the guest wants a separate document, choose **Separate receipt** in place of
+**Part payment**. Press **Pay** with the amount shown, then choose Cash or card. For a card tip on this
 payment, choose **Add a tip**.
 
 In **Items**, tap a row to choose all its portions. Use **−** and **+** below it to change the

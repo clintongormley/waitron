@@ -1163,7 +1163,10 @@ describe("till-app: paying a table from a handheld", () => {
     await answerOwnReceipt(el, "yes");
 
     await type(el, "amount", "40");
-    expect(inDialog(el, "[data-amount-receipt] wt-switch")).toHaveProperty("checked", true);
+    expect(inDialog(el, "[data-amount-receipt] wt-segmented-control")).toHaveProperty(
+      "value",
+      "separate",
+    );
     await reviewAmount(el);
     const charge = () => inDialog(el, "[data-quiet-pay-card]");
     await expect.poll(() => text(charge())).toBe(`Charge ${money("40.00")}`);
