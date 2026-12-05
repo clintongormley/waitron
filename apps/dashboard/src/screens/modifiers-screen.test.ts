@@ -340,7 +340,7 @@ describe("a path naming one list", () => {
     await vi.waitFor(() => expect(location.pathname).toBe("/options"));
     expect(optionForm(el).open).toBe(false);
     expect(push).not.toHaveBeenCalled();
-    const notice = page.getByText("This list is no longer available.", { exact: true });
+    const notice = page.getByText("This list is unavailable.", { exact: true });
     expect(notice.query()?.checkVisibility()).toBe(true);
     await page.getByRole("button", { name: "Add options list", exact: true }).click();
     expect(notice.query()).toBeNull();
@@ -1197,10 +1197,10 @@ class ModifiersLeaveApp extends LitElement {
 }
 customElements.define("modifiers-leave-app", ModifiersLeaveApp);
 
-async function mountGuardedExtras() {
+async function mountGuardedExtras(client = extraProductApi()) {
   setLocale("en-GB");
   const { el: app } = await mountWidget<ModifiersLeaveApp>("modifiers-leave-app", {
-    api: extraProductApi(),
+    api: client,
   });
   const guard = new NavigationGuard(window, {
     isDirty: () => app.leave.coordinator.isDirty(),
@@ -1250,6 +1250,43 @@ it("discards a dirty Extras draft and returns to the list on explicit Cancel", a
   expect(location.pathname).toBe("/extras/list/e1");
   expect(extraForm(el).value?.name).toBe("Breads");
 });
+
+it.each(["succeeds", "fails"] as const)(
+  "keeps the next Extras editor open when an earlier Save %s after Back",
+  async (outcome) => {
+    const secondList = { ...extraList, id: "e2", name: "Toppings" };
+    let finishSave!: () => void;
+    const heldSave = new Promise<ExtraListRow>((resolve, reject) => {
+      finishSave = () => {
+        if (outcome === "succeeds") resolve(extraList);
+        else reject({ code: "extras.invalid", params: { field: "name" } });
+      };
+    });
+    const client = extraProductApi({
+      listExtraLists: vi.fn().mockResolvedValue([extraList, secondList]),
+      updateExtraList: vi.fn().mockReturnValue(heldSave),
+    });
+    const el = await mountGuardedExtras(client);
+    submitFrom(extraForm(el), extraList);
+    await vi.waitFor(() => expect(client.updateExtraList).toHaveBeenCalledOnce());
+
+    history.back();
+    await page.getByRole("button", { name: t("unsaved.discard"), exact: true }).click();
+    await vi.waitFor(() => expect(location.pathname).toBe("/extras"));
+    await afterDialogCloses(el);
+    await clickInTable(el, "extra-lists", "edit-extra-e2");
+    expect(extraForm(el).value?.id).toBe("e2");
+    finishSave();
+
+    if (outcome === "succeeds")
+      await vi.waitFor(() => expect(client.listExtraLists).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(extraForm(el).busy).toBe(false));
+    expect(location.pathname).toBe("/extras/list/e2");
+    expect(extraForm(el).open).toBe(true);
+    expect(extraForm(el).value?.id).toBe("e2");
+    expect(extraForm(el).fieldErrors).toEqual({});
+  },
+);
 
 it("adds a newly saved measured product to the existing draft after retrying its read", async () => {
   setLocale("en-GB");

@@ -404,8 +404,14 @@ export class ModifiersScreen extends LitElement {
         else await this.api.createOptionList(input);
       }
     } catch (error) {
-      this.fieldErrors = { [this.#fieldOf(error)]: codeMessage(codeOf(error)) };
+      if (this.editing === editing)
+        this.fieldErrors = { [this.#fieldOf(error)]: codeMessage(codeOf(error)) };
       this.busy = false;
+      return;
+    }
+    if (this.editing !== editing) {
+      this.busy = false;
+      await this.#load();
       return;
     }
     // The write succeeded, so the editor closes BEFORE the refresh: a failed refresh is a load
