@@ -51,6 +51,18 @@ it("degrades an unknown code to the generic message, NEVER the raw code", () => 
   expect(message).not.toBe("totally.made.up");
 });
 
+it.each([
+  ["ca-ES", "pair", "L’aparellament", "d’aquí"],
+  ["ca-ES-valencia", "forget", "El desemparellament", "d’ací"],
+] as const)(
+  "keeps the Bluetooth request expiry in a printer refusal in %s",
+  (locale, kind, action, when) => {
+    expect(codeMessage("printer.bluetooth_command_busy", locale, { kind, seconds: 87 })).toBe(
+      `${action} encara està en curs i la sol·licitud caduca ${when} a uns 87 segons.`,
+    );
+  },
+);
+
 it("degrades a prototype-chain code (toString/constructor) to GENERIC, never undefined", () => {
   for (const code of ["toString", "constructor", "valueOf", "hasOwnProperty"]) {
     expect(codeMessage(code, "en")).toBe("Request unsuccessful, please try again.");

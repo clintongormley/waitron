@@ -1,6 +1,7 @@
 import { catalanBackupRecovery, valencianBackupRecovery } from "./strings/backup-recovery.js";
 import { catalanBackups, valencianBackups } from "./strings/backups.js";
 import { catalanDevices, valencianDevices } from "./strings/devices.js";
+import { catalanPrinters, valencianPrinters } from "./strings/printers.js";
 import { catalanServers, valencianServers } from "./strings/servers.js";
 import { catalanSignInAndShell, valencianSignInAndShell } from "./strings/sign-in-shell.js";
 import {
@@ -10755,6 +10756,7 @@ export const regionalDashboardCatalogues = {
     ...catalanBackups,
     ...catalanBackupRecovery,
     ...catalanDevices,
+    ...catalanPrinters,
   },
   "ca-ES-valencia": {
     ...valencianSignInAndShell,
@@ -10763,6 +10765,7 @@ export const regionalDashboardCatalogues = {
     ...valencianBackups,
     ...valencianBackupRecovery,
     ...valencianDevices,
+    ...valencianPrinters,
   },
 };
 

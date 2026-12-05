@@ -251,7 +251,34 @@ const topics: { name: string; english: Strings; base: Strings; overrides?: Strin
     base: dashboardDeviceCodeText("ca-ES"),
     overrides: dashboardDeviceCodeText("ca-ES-valencia"),
   },
+  {
+    name: "Catalan and Valencian dashboard Printers",
+    english: dashboardPrinters(dashboardEnglish),
+    base: dashboardPrinters(regionalDashboardCatalogues["ca-ES"]),
+    overrides: dashboardPrinters(regionalDashboardCatalogues["ca-ES-valencia"]),
+  },
+  {
+    name: "Catalan and Valencian dashboard printer refusals and outcomes",
+    english: dashboardPrinterCodeText("en"),
+    base: dashboardPrinterCodeText("ca-ES"),
+    overrides: dashboardPrinterCodeText("ca-ES-valencia"),
+  },
 ];
+
+function dashboardPrinters(strings: Strings): Strings {
+  const sections =
+    /^(printers|demo_printer|equipment_profiles)\.|^equipment\.(qr_|nfc_|label_|holder_|print|try_again$|show_code$|hide_code$|copy_|code_copied$)/;
+  return Object.fromEntries(Object.entries(strings).filter(([key]) => sections.test(key)));
+}
+
+function dashboardPrinterCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
+  const sections = /^(printer|page_printer|print_job|agent)\.|^receipt\.out_of_date$/;
+  return Object.fromEntries(
+    Object.entries(dashboardCodes)
+      .filter(([code, words]) => sections.test(code) && words[locale] !== undefined)
+      .map(([code, words]) => [code, words[locale]!]),
+  );
+}
 
 function dashboardDevices(strings: Strings): Strings {
   const sections = /^(devices|device_profiles)\./;

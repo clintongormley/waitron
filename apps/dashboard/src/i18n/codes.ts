@@ -410,54 +410,74 @@ export const CODE_MESSAGES: Readonly<
   "printer.probe_busy": {
     en: "Several addresses are being checked. Wait a moment and try again.",
     es: "Se están comprobando varias direcciones. Espera un momento e inténtalo de nuevo.",
+    "ca-ES": "Ja s’estan comprovant diverses adreces.",
   },
   "printer.bluetooth_command_busy": {
     en: "A Bluetooth request is already running. Wait for its answer, then try again.",
     es: "Ya hay una solicitud Bluetooth en curso. Espera su respuesta e inténtalo de nuevo.",
+    "ca-ES": "Ja hi ha una sol·licitud Bluetooth en curs.",
   },
   "printer.bluetooth_not_discovered": {
     en: "This print agent has not found that Bluetooth device recently. Scan for printers, then try again.",
     es: "Este agente de impresión no ha encontrado ese dispositivo Bluetooth recientemente. Pulsa Buscar impresoras e inténtalo de nuevo.",
+    "ca-ES": "L’agent d’impressió no ha trobat aquest dispositiu Bluetooth fa poc.",
+    "ca-ES-valencia": "L’agent d’impressió no ha trobat este dispositiu Bluetooth fa poc.",
   },
   "printer.not_visible": {
     en: "No print agent currently sees this printer. Check the printer connection and print agent.",
     es: "Ningún agente de impresión ve esta impresora ahora. Comprueba la conexión de la impresora y el agente.",
+    "ca-ES": "Ara mateix cap agent d’impressió detecta aquesta impressora.",
+    "ca-ES-valencia": "Ara mateix cap agent d’impressió detecta esta impressora.",
   },
   "print_job.could_not_connect": {
     en: "Couldn't reach the printer",
     es: "No se pudo conectar con la impresora",
+    "ca-ES": "No s’ha pogut connectar amb la impressora",
   },
   "print_job.connection_refused": {
     en: "The printer refused the connection",
     es: "La impresora rechazó la conexión",
+    "ca-ES": "La impressora ha rebutjat la connexió",
   },
   "print_job.stopped_answering": {
     en: "The printer stopped answering",
     es: "La impresora dejó de responder",
+    "ca-ES": "La impressora ha deixat de respondre",
   },
   "print_job.delivery_failed": {
     en: "Printing failed",
     es: "No se ha podido imprimir",
+    "ca-ES": "No s’ha pogut imprimir",
   },
   "print_job.drawer_expired": {
     en: "The drawer command expired before it was sent. Open the drawer again if needed.",
     es: "La orden del cajón caducó antes de enviarse. Vuelve a abrirlo si hace falta.",
+    "ca-ES": "L’ordre d’obrir el calaix ha caducat abans d’enviar-se.",
   },
   "print_job.drawer_outcome_unknown": {
     en: "No result was reported. The drawer may have opened. This command will not be retried.",
     es: "No se recibió el resultado. El cajón puede haberse abierto. Esta orden no se volverá a intentar.",
+    "ca-ES":
+      "No s’ha rebut cap resultat. Pot ser que el calaix s’hagi obert. L’ordre no es repetirà.",
+    "ca-ES-valencia":
+      "No s’ha rebut cap resultat. Pot ser que el calaix s’haja obert. L’ordre no es repetirà.",
   },
   "printer.deleted": {
     en: "The printer was deleted, so this job will not be retried.",
     es: "La impresora se eliminó, así que este trabajo no se volverá a intentar.",
+    "ca-ES": "S’ha eliminat la impressora. El treball d’impressió no es tornarà a enviar.",
   },
   "print_job.moved": {
     en: "Reprinted on another printer, so this job will not be retried.",
     es: "Se reimprimió en otra impresora, así que este trabajo no se volverá a intentar.",
+    "ca-ES": "S’ha tornat a imprimir en una altra impressora. El treball no es tornarà a enviar.",
   },
   "receipt.out_of_date": {
     en: "A later payment could not be added to this receipt, so it was not printed. Reprint it to list every payment.",
     es: "No se pudo añadir un pago posterior a este recibo, así que no se imprimió. Reimprímelo para que muestre todos los pagos.",
+    "ca-ES": "No s’ha pogut afegir un pagament posterior al rebut i el rebut no s’ha imprès.",
+    "ca-ES-valencia":
+      "No s’ha pogut afegir un pagament posterior al rebut i el rebut no s’ha imprés.",
   },
   "content.language_invalid": {
     en: "Choose a recognised language.",
@@ -1283,10 +1303,13 @@ export const CODE_MESSAGES: Readonly<
   "printer.invalid_config": {
     en: "Check the printer's connection settings",
     es: "Revisa los ajustes de conexión de la impresora",
+    "ca-ES": "La configuració de connexió de la impressora no és vàlida",
   },
   "printer.not_found": {
     en: "That printer no longer exists",
     es: "Esa impresora ya no existe",
+    "ca-ES": "Aquesta impressora ja no existeix",
+    "ca-ES-valencia": "Esta impressora ja no existix",
   },
   "drawer.close_not_found": {
     en: "This drawer close is unavailable. Choose another close.",
@@ -1339,50 +1362,79 @@ export const CODE_MESSAGES: Readonly<
   "printer.already_registered": {
     en: "That device is already registered as a printer",
     es: "Ese dispositivo ya está dado de alta como impresora",
+    "ca-ES": "Aquest dispositiu ja està donat d’alta com a impressora",
+    "ca-ES-valencia": "Este dispositiu ja està donat d’alta com a impressora",
   },
   "printer.office_printer": {
     en: "That is an office printer, not a receipt printer",
     es: "Es una impresora de oficina, no una impresora de tickets",
+    "ca-ES": "Aquesta és una impressora d’oficina, no de tiquets",
+    "ca-ES-valencia": "Esta és una impressora d’oficina, no de tiquets",
   },
   "page_printer.not_found": {
     en: "That office printer wasn't found. Scan again and retry",
     es: "No se encontró esa impresora de oficina. Vuelve a buscar e inténtalo de nuevo",
+    "ca-ES": "No s’ha trobat la impressora d’oficina",
   },
   "page_printer.not_printable": {
     en: "That printer can't print Waitron's invoices",
     es: "Esa impresora no puede imprimir las facturas de Waitron",
+    "ca-ES": "Aquesta impressora no pot imprimir les factures de Waitron",
+    "ca-ES-valencia": "Esta impressora no pot imprimir les factures de Waitron",
   },
   "page_printer.no_agent": {
     en: "That printer has no print agent. Find it again in Add a printer",
     es: "Esa impresora no tiene agente de impresión. Búscala de nuevo en Añadir impresora",
+    "ca-ES": "Aquesta impressora no té cap agent d’impressió",
+    "ca-ES-valencia": "Esta impressora no té cap agent d’impressió",
   },
   "print_job.sale_payload_expired": {
     en: "Saved print data is removed after a week. Reprint this receipt or invoice from Orders in the dashboard.",
     es: "Los datos de impresión guardados se eliminan al cabo de una semana. Vuelve a imprimir este recibo o factura desde Pedidos en el panel.",
+    "ca-ES":
+      "Les dades d’impressió s’han esborrat al cap d’una setmana. El document ja no es pot tornar a imprimir des d’aquí.",
+    "ca-ES-valencia":
+      "Les dades d’impressió s’han esborrat al cap d’una setmana. El document ja no es pot tornar a imprimir des d’ací.",
   },
   "print_job.payload_expired": {
     en: "Saved print data is removed after a week. This printout can no longer be reprinted, including station tickets, refund receipts, payment slips and reports.",
     es: "Los datos de impresión guardados se eliminan al cabo de una semana. Ya no se puede reimprimir este documento, incluidos los comandas de estación, recibos de devolución, comprobantes de pago e informes.",
+    "ca-ES":
+      "Les dades d’impressió s’han esborrat al cap d’una setmana. Aquest document ja no es pot tornar a imprimir.",
+    "ca-ES-valencia":
+      "Les dades d’impressió s’han esborrat al cap d’una setmana. Este document ja no es pot tornar a imprimir.",
   },
   "print_job.not_resendable": {
     en: "That job is still waiting to print or retry automatically",
     es: "Ese trabajo sigue pendiente de impresión o reintento automático",
+    "ca-ES": "Aquest treball encara està pendent d’impressió o de reintent automàtic",
+    "ca-ES-valencia": "Este treball encara està pendent d’impressió o de reintent automàtic",
   },
   "print_job.own_printer_only": {
     en: "This printout can only be reprinted on its own printer. Choose that printer.",
     es: "Esta impresión solo se puede reimprimir en su propia impresora. Elige esa impresora.",
+    "ca-ES": "Aquest document només es pot tornar a imprimir a la impressora original.",
+    "ca-ES-valencia": "Este document només es pot tornar a imprimir a la impressora original.",
   },
   "print_job.printer_unsuitable": {
     en: "That printer is disabled, deleted or narrower than this printout. Choose another printer.",
     es: "Esa impresora está deshabilitada, eliminada o es más estrecha que esta impresión. Elige otra impresora.",
+    "ca-ES":
+      "Aquesta impressora està desactivada, s’ha eliminat o és massa estreta per al document.",
+    "ca-ES-valencia":
+      "Esta impressora està desactivada, s’ha eliminat o és massa estreta per al document.",
   },
   "print_job.not_found": {
     en: "That print job no longer exists",
     es: "Ese trabajo de impresión ya no existe",
+    "ca-ES": "Aquest treball d’impressió ja no existeix",
+    "ca-ES-valencia": "Este treball d’impressió ja no existix",
   },
   "agent.not_found": {
     en: "That print agent no longer exists",
     es: "Ese agente de impresión ya no existe",
+    "ca-ES": "Aquest agent d’impressió ja no existeix",
+    "ca-ES-valencia": "Este agent d’impressió ja no existix",
   },
   "allergen.kinds_required": {
     en: "Choose which cereals",
@@ -2817,6 +2869,7 @@ export function codeMessage(
       {
         en: params.kind === "pair" ? "Pairing" : "Unpairing",
         es: params.kind === "pair" ? "El emparejamiento" : "La desvinculación",
+        "ca-ES": params.kind === "pair" ? "L’aparellament" : "El desemparellament",
       },
       locale,
     );
@@ -2824,6 +2877,10 @@ export function codeMessage(
       {
         en: "{operation} is still running. Its request expires in about {seconds} seconds; try again then.",
         es: "{operation} sigue en curso. La solicitud vence en unos {seconds} segundos; inténtalo de nuevo entonces.",
+        "ca-ES":
+          "{operation} encara està en curs i la sol·licitud caduca d’aquí a uns {seconds} segons.",
+        "ca-ES-valencia":
+          "{operation} encara està en curs i la sol·licitud caduca d’ací a uns {seconds} segons.",
       },
       locale,
     )

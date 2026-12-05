@@ -1522,6 +1522,24 @@ describe("printer configuration tabs", () => {
     expect(q(el, "[data-test=scan-printers]")).toBeTruthy();
     expect(q(el, "[data-test=refresh-discovered]")).toBeNull();
   });
+
+  it.each([
+    ["ca-ES", "Afegeix una impressora"],
+    ["ca-ES-valencia", "Afig una impressora"],
+  ] as const)("shows the printer discovery controls in %s", async (locale, addPrinter) => {
+    const previous = currentLocale();
+    setLocale(locale);
+    onTestFinished(() => setLocale(previous));
+    const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
+      api: stubApi(),
+    });
+    await flush(el);
+    await openDiscovery(el);
+
+    expect.soft(text(el, "h1")).toBe("Configuració d’impressores");
+    expect.soft(text(el, "[data-test=open-add-printer]")).toBe(addPrinter);
+    expect(q(el, "[data-test=new-printer-modal]")?.getAttribute("heading")).toBe(addPrinter);
+  });
 });
 
 describe("the Printers tab at phone width", () => {

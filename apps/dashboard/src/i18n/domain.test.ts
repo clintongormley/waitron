@@ -154,6 +154,13 @@ it("resolves a print-job-status token to Spanish and English, unknown value raw"
   expect(jobStatusName("paused", "es")).toBe("paused");
 });
 
+it.each([
+  ["ca-ES", "Pot haver-se imprès"],
+  ["ca-ES-valencia", "Pot haver-se imprés"],
+] as const)("names an uncertain print outcome in %s", (locale, wording) => {
+  expect(jobStatusName("unknown", locale)).toBe(wording);
+});
+
 it("resolves a purchase-VAT-kind token to Spanish and English, unknown value raw", () => {
   expect(vatKindName("ordinary", "es")).toBe("Corriente");
   expect(vatKindName("capital", "es")).toBe("Bien de inversión");
