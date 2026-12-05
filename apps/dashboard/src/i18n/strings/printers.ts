@@ -51,7 +51,7 @@ export const catalanPrinters = {
   "printers.view_job": "Mostra el document imprès",
   "printers.resend_job": "Torna a imprimir",
   "printers.last_seen_by": "Últim agent que l’ha detectada",
-  "printers.agent_unknown": "Sense deteccions recents",
+  "printers.filter_agent_unknown": "Cap agent registrat",
   "printers.connection": "Connexió",
   "printers.connected_through": "Connexió a través de",
   "printers.details_paper": "Paper i calaix de caixa",

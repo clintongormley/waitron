@@ -102,8 +102,11 @@ export const printerListStyles = css`
     white-space: nowrap;
   }
   #printers-table::part(printer-name) {
+    display: inline-block;
     max-inline-size: calc(var(--wt-space-6) * 6);
+    color: var(--wt-color-primary-text);
     white-space: normal;
+    overflow-wrap: anywhere;
   }
   .printer-list {
     container-type: inline-size;
@@ -111,15 +114,16 @@ export const printerListStyles = css`
   @container (inline-size >= 1000px) {
     #printers-table {
       --wt-table-cell-padding-inline: var(--wt-space-2);
+      --printer-status-width: calc(var(--wt-space-6) * 9);
     }
     #printers-table::part(printer-list-cell) {
-      padding-block: var(--wt-space-2);
+      padding-block: var(--wt-space-2) var(--wt-space-3);
     }
     #printers-table::part(column-printerStatus) {
-      min-inline-size: calc(var(--wt-space-6) * 10 - var(--wt-space-2));
+      min-inline-size: calc(var(--printer-status-width) + 2 * var(--wt-space-2));
     }
     #printers-table::part(printer-status-detail) {
-      max-inline-size: calc(var(--wt-space-6) * 10);
+      max-inline-size: var(--printer-status-width);
     }
   }
   @container (inline-size < 440px) {
@@ -422,9 +426,7 @@ export function printerStatusColumn(): DataTableColumn<PrinterTableRow> {
     filter: {
       label: t("printers.status"),
       allLabel: t("printers.filter_status_all"),
-      multiple: {
-        countLabel: (count) => fill("printers.filter_status_count", { count: String(count) }),
-      },
+      multiple: true,
       value: (r) => r.status,
       options: statuses.map((value) => ({ value, label: printerStatusLabel(value) })),
     },

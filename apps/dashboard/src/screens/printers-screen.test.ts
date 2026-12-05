@@ -14066,6 +14066,9 @@ describe("one table for every printer", () => {
   });
 
   it("keeps Spanish printer facts readable with room above the desktop row divider", async () => {
+    const viewport = [innerWidth, innerHeight] as const;
+    onTestFinished(() => page.viewport(...viewport));
+    await page.viewport(1280, 900);
     const before = currentLocale();
     setLocale("es-ES");
     try {

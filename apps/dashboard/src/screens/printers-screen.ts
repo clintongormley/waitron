@@ -4102,9 +4102,7 @@ export class PrintersScreen extends LitElement {
           preserveOrder: true,
           label: t("printers.invoice_printer_paper"),
           allLabel: t("printers.filter_paper_all"),
-          multiple: {
-            countLabel: (count) => fill("printers.filter_paper_count", { count: String(count) }),
-          },
+          multiple: true,
           value: paperOf,
           options: [
             { value: "58mm", label: t("printers.paper_roll_58") },
