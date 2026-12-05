@@ -1116,8 +1116,12 @@ export class WtDataTable<Row = unknown> extends LitElement {
     if (this.#observedScroll) this.#scrollObserver.unobserve(this.#observedScroll);
     if (scroll) {
       // `.scroll` has no padding: its clientWidth is the observer's contentRect width, to the pixel.
-      this.#scrollWidth = scroll.clientWidth;
-      this.toggleAttribute("narrow", this.#scrollWidth <= NARROW_TABLE_WIDTH);
+      // A hidden box reads 0, which is no width to lay out for; the observer decides once it reports.
+      const width = scroll.clientWidth;
+      if (width > 0) {
+        this.#scrollWidth = width;
+        this.toggleAttribute("narrow", width <= NARROW_TABLE_WIDTH);
+      }
       this.#scrollObserver.observe(scroll);
     }
     this.#observedScroll = scroll;

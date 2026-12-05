@@ -1262,6 +1262,9 @@ it("returns focus to the view switch when clearing a search on an empty Tree", a
 });
 
 it("forgets a Category sort when leaving List and restores Name after a reload", async () => {
+  const viewport = [innerWidth, innerHeight] as const;
+  onTestFinished(() => page.viewport(...viewport));
+  await page.viewport(1280, 844);
   localStorage.setItem("waitron.products.view", "list");
   const el = await mountBrowser();
   const table = await tableOf(el);

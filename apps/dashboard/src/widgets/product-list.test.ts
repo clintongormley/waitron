@@ -2247,6 +2247,30 @@ it("keeps touch scrolling on the name cell and starts a drag from its grip", asy
 });
 
 describe("the product list at phone width", () => {
+  it.each([
+    [390, true],
+    [1280, false],
+  ])("draws its %i px layout from the first frame", async (width, phone) => {
+    const previous = [window.innerWidth, window.innerHeight] as const;
+    try {
+      await page.viewport(width, 844);
+      const { el } = await mountWidget<ProductList>("dashboard-product-list", {
+        products: treeProducts(),
+      });
+      const table = el.shadowRoot!.querySelector("wt-data-table")!;
+      await el.updateComplete;
+      await table.updateComplete;
+      expect(table.hasAttribute("data-phone")).toBe(phone);
+      expect(table.hasAttribute("data-compact-products")).toBe(phone);
+      expect(table.hasAttribute("narrow")).toBe(phone);
+      for (let frame = 0; frame < 3; frame++) await new Promise(requestAnimationFrame);
+      expect(table.hasAttribute("data-phone")).toBe(phone);
+      expect(table.hasAttribute("data-compact-products")).toBe(phone);
+    } finally {
+      await page.viewport(...previous);
+    }
+  });
+
   // A long unbroken product name, which the phone layout wraps rather than widening the table.
   const phoneProducts = () => [
     product({ id: "a" }),

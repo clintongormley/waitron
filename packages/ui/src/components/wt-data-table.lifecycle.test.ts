@@ -358,6 +358,27 @@ test.each(
   },
 );
 
+test("a tree first put in a hidden place does not take the phone layout from its first read", async () => {
+  const place = await mount(`<div style="display: none; width: 1280px"></div>`);
+  const el = document.createElement("wt-data-table") as WtDataTable<Item>;
+  Object.assign(el, {
+    rows: items,
+    columns: [nameColumn],
+    rowKey: (item: Item) => item.id,
+    rowParent: (item: Item) => item.parent,
+  });
+  el.setAttribute("aria-label", "Items");
+  place.append(el);
+  await el.updateComplete;
+  expect(el.hasAttribute("narrow")).toBe(false);
+  place.style.display = "block";
+  await frames();
+  expect(el.hasAttribute("narrow")).toBe(false);
+  place.style.width = "390px";
+  await frames();
+  expect(el.hasAttribute("narrow")).toBe(true);
+});
+
 test("the toolbar's buttons and the Customise dialog's grips and eyes each draw a picture", async () => {
   const el = await itemTable();
   await userEvent.click(part(el, ".columns-trigger"));

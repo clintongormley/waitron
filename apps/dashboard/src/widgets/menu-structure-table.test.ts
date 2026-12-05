@@ -2890,17 +2890,7 @@ describe("colour swatches", () => {
           ).toBe(icon);
           expect(swatch.closest('[part~="folder-frame"]'), key).not.toBeNull();
           const name = row(el, key)!.querySelector('[part~="name-stack"]')!.getBoundingClientRect();
-          // At phone width a 44 px swatch-box overhangs its narrower, transparent frame; the frame and
-          // the drawn icon are what must end before the name.
-          const ends =
-            width === 1280
-              ? [swatch]
-              : [
-                  swatch.closest('[part~="folder-frame"]')!,
-                  swatch.querySelector('[part~="media-placeholder-icon"]')!,
-                ];
-          for (const end of ends)
-            expect(end.getBoundingClientRect().right, key).toBeLessThanOrEqual(name.left);
+          expect(swatch.getBoundingClientRect().right, key).toBeLessThanOrEqual(name.left);
         }
         if (width === 1280) {
           const nameLeft = (key: string) => {
