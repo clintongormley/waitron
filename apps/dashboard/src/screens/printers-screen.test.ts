@@ -97,6 +97,13 @@ async function choosePrinter(el: PrintersScreen, choice: "keep" | "discard") {
   await expect.poll(() => question.open).toBe(false);
 }
 
+function pinPrinterDay(): void {
+  vi.setSystemTime(new Date("2026-12-05T12:00:00Z"));
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+}
+
 beforeEach(() => {
   localStorage.removeItem("waitron.printers.agents.table:columns");
   localStorage.removeItem("waitron.printers.table:columns");
@@ -1630,6 +1637,7 @@ describe("the Agents tab at phone width", () => {
 
 describe("printers-screen", () => {
   it("updates a printer and its recent jobs after a data event while keeping a name draft in the details form", async () => {
+    pinPrinterDay();
     const liveData = new LiveData();
     const api = Object.assign(stubApi(), { liveData });
     const { el } = await mountSharedPrinter(api);
@@ -1677,7 +1685,7 @@ describe("printers-screen", () => {
     expect(
       row.querySelector('[data-column="pending"]')?.textContent?.trim() ?? row.textContent,
     ).toContain("7");
-    expect(row.textContent).toContain(formatRecentMinute("2026-09-11T12:34:00.000Z"));
+    expect(row.textContent).toContain("11 sept 12:34");
     await selectTab(el, "queue");
     expect(q(el, "[data-test=job-row-j1]")).toBeNull();
   });
@@ -1698,6 +1706,7 @@ describe("printers-screen", () => {
   });
 
   it("renders agent names and formatted last-seen (and Never for a never-seen agent)", async () => {
+    pinPrinterDay();
     const api = stubApi({
       listAgents: vi.fn().mockResolvedValue(agents.map((agent) => ({ ...agent, active: true }))),
     });
@@ -1705,9 +1714,7 @@ describe("printers-screen", () => {
     await flush(el);
 
     expect(text(el, "[data-test=agent-name-a1]")).toBe("Kitchen agent");
-    expect(text(el, "[data-test=agent-last-seen-a1]")).toBe(
-      formatRecentMinute(agents[0]!.lastSeenAt!),
-    );
+    expect(text(el, "[data-test=agent-last-seen-a1]")).toBe("25 ago 14:30");
     expect(text(el, "[data-test=agent-last-seen-a2]")).toBe(t("printers.last_seen_never", "es-ES"));
   });
 
@@ -2015,6 +2022,7 @@ describe("printers-screen", () => {
   // ── Agents: the join queue ───────────────────────────────────────────────────────────────────────
 
   it("lists a waiting agent by the name it asked for, and shows the setup-page hint with this origin", async () => {
+    pinPrinterDay();
     const api = stubApi();
     const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
     await flush(el);
@@ -2022,7 +2030,7 @@ describe("printers-screen", () => {
     await flush(el);
 
     expect(text(el, "[data-test=join-label-j1]")).toBe("kitchen-pi");
-    expect(text(el, "[data-test=join-asked-j1]")).toBe(formatRecentMinute("2026-09-08T10:02:00Z"));
+    expect(text(el, "[data-test=join-asked-j1]")).toBe("8 sept 10:02");
     expect(text(el, "[data-test=join-origin]")).toBe(window.location.origin);
   });
 
@@ -3386,7 +3394,7 @@ describe("printers-screen", () => {
     expect(text(el, "[data-test=printer-last-seen-p3]")).toBe(
       t("printers.seen_at")
         .replace("{agent}", "Kitchen agent")
-        .replace("{time}", formatRecentMinute("2023-11-14T22:13:20Z")),
+        .replace("{time}", "14 nov 2023 22:13"),
     );
     expect(q(el, "[data-test='register-a1:SN-1']")).toBeTruthy();
     expect(q(el, "[data-test=discovered-registered-SN-1]")).toBeNull();
@@ -4625,7 +4633,7 @@ it("hides a scan result that is already registered and shows when it was seen ag
   expect(text(el, "[data-test=printer-last-seen-p1]")).toBe(
     t("printers.seen_at")
       .replace("{agent}", "Kitchen agent")
-      .replace("{time}", formatRecentMinute("2023-11-14T22:13:20Z")),
+      .replace("{time}", "14 nov 2023 22:13"),
   );
   expect(q(el, "[data-test=printer-last-seen-p2]")).toBeNull();
 
@@ -5886,6 +5894,7 @@ it("explains an unknown printer URL and lets you return to the list", async () =
 });
 
 it("shows the newest observing agent even when discovery entries arrive out of order", async () => {
+  pinPrinterDay();
   const device = discovered[1]!;
   const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
     api: stubApi({
@@ -5902,9 +5911,7 @@ it("shows the newest observing agent even when discovery entries arrive out of o
   });
   await flush(el);
   expect(text(el, "[data-test=printer-agent-p3]")).toBe("Bar agent");
-  expect(text(el, "[data-test=printer-last-seen-p3]")).toContain(
-    formatRecentMinute("2026-09-26T13:00:00Z"),
-  );
+  expect(text(el, "[data-test=printer-last-seen-p3]")).toContain("26 sept 13:00");
 });
 
 it("labels Reprint and separates it visibly from View printout", async () => {
@@ -7482,7 +7489,7 @@ describe("printers-screen tabs, tables and refresh edges", () => {
     expect(text(el, "[data-test=printer-last-seen-p1]")).toBe(
       t("printers.seen_at")
         .replace("{agent}", "Kitchen agent")
-        .replace("{time}", formatRecentMinute("2023-11-14T22:13:20Z")),
+        .replace("{time}", "14 nov 2023 22:13"),
     );
   });
 
@@ -14698,8 +14705,16 @@ describe("an A4 printer's details", () => {
 });
 
 describe("literal translated printer labels", () => {
-  for (const [locale, actions, sent, added, seen, foundBy] of [
-    ["en-GB", "Actions for", "Test page sent to", "Added", "Seen on", "Found by"],
+  for (const [locale, actions, sent, added, seen, foundBy, observedAt] of [
+    [
+      "en-GB",
+      "Actions for",
+      "Test page sent to",
+      "Added",
+      "Seen on",
+      "Found by",
+      "14 Nov 2023 22:13",
+    ],
     [
       "es-ES",
       "Acciones de",
@@ -14707,6 +14722,7 @@ describe("literal translated printer labels", () => {
       "Se ha añadido",
       "Detectada en",
       "Detectada por",
+      "14 nov 2023 22:13",
     ],
   ] as const) {
     describe(locale, () => {
@@ -14763,7 +14779,7 @@ describe("literal translated printer labels", () => {
         const el = await mounted();
         await selectTab(el, "printers");
         expect(text(el, "[data-test=printer-last-seen-p3]")).toBe(
-          `${seen} ${name} · ${formatRecentMinute("2023-11-14T22:13:20Z")}`,
+          `${seen} ${name} · ${observedAt}`,
         );
       });
       it("keeps the discovered agent name literal", async () => {
@@ -15613,9 +15629,7 @@ it("starts one stream with discovery before the printer lists arrive", async () 
     expect(decodeURIComponent(streams[0]!.url)).toContain('"type":"printer_discovery"');
     finish(printers);
     await vi.waitFor(() =>
-      expect(text(el, "[data-test=printer-last-seen-p1]")).toContain(
-        formatRecentMinute("2023-11-14T22:13:20Z"),
-      ),
+      expect(text(el, "[data-test=printer-last-seen-p1]")).toContain("14 nov 2023 22:13"),
     );
     expect(streams).toHaveLength(1);
     expect(streams[0]!.close).not.toHaveBeenCalled();
@@ -15710,6 +15724,7 @@ describe("stable printer column inputs", () => {
   });
 
   it("shows current printer data and agent choices, and translates, from kept columns", async () => {
+    pinPrinterDay();
     const before = currentLocale();
     const liveData = new LiveData();
     const api = Object.assign(
@@ -15732,9 +15747,7 @@ describe("stable printer column inputs", () => {
           .find((column) => column.key === "agent")!
           .filter!.options.map(({ value }) => value);
       expect(agentChoices()).toEqual(["a1", "unknown", "cloud"]);
-      expect(text(el, "[data-test=printer-last-seen-p1]")).toContain(
-        formatRecentMinute("2026-09-26T13:00:00Z"),
-      );
+      expect(text(el, "[data-test=printer-last-seen-p1]")).toContain("26 Sept 13:00");
       const columns = found.columns;
 
       vi.mocked(api.listPrinters).mockResolvedValue([
@@ -15743,9 +15756,7 @@ describe("stable printer column inputs", () => {
       ]);
       liveData.refresh();
       await vi.waitFor(() =>
-        expect(text(el, "[data-test=printer-last-seen-p1]")).toContain(
-          formatRecentMinute("2026-09-26T15:00:00Z"),
-        ),
+        expect(text(el, "[data-test=printer-last-seen-p1]")).toContain("26 Sept 15:00"),
       );
       expect(found.columns).toBe(columns);
 
