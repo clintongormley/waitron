@@ -118,6 +118,7 @@ are relative to this file.
   property.
 - **A browser test using fake timers must advance an awaited animation frame or restore real timers
   first**, or it stalls on its own paused `requestAnimationFrame`.
+  In `packages/ui`, restore the clock before the [mutation setup hook](../../docs/developers/testing-guide.md#a-browser-test-using-fake-timers-must-advance-an-awaited-animation-frame-or-restore-real-timers-first). `onTestFinished` runs later.
 - **A test that pins `Date` while it waits on real I/O and asserts an exact time pins it with
   `vi.setSystemTime` alone, never under `vi.useFakeTimers`: there `expect.poll` moves the pinned
   instant on by its interval (50 ms by default) after each failed attempt, and `vi.waitFor` at every
