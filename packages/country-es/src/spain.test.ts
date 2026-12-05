@@ -372,10 +372,49 @@ describe("receipt labels", () => {
     expect(SPAIN.receiptLabels?.[locale]).toMatchObject({ reduction });
   });
 
+  it.each([
+    ["en-GB", "Restaurant service", "Food and drink to take away", "Fully corrects invoice"],
+    [
+      "es-ES",
+      "Servicio de restauración",
+      "Comida y bebida para llevar",
+      "Rectifica íntegramente la factura",
+    ],
+    [
+      "ca-ES",
+      "Servei de restauració",
+      "Menjar i beguda per emportar",
+      "Rectifica íntegrament la factura",
+    ],
+    [
+      "ca-ES-valencia",
+      "Servei de restauració",
+      "Menjar i beguda per a emportar",
+      "Rectifica íntegrament la factura",
+    ],
+    [
+      "gl-ES",
+      "Servizo de restauración",
+      "Comida e bebida para levar",
+      "Rectifica integramente a factura",
+    ],
+    ["eu-ES", "Jatetxe-zerbitzua", "Eramateko janaria eta edaria", "Osorik zuzendutako faktura"],
+  ])(
+    "names a document corrected to zero and its one line in %s",
+    (locale, restaurantService, takeawayGoods, correctsInvoiceInFull) => {
+      expect(SPAIN.receiptLabels?.[locale]).toMatchObject({
+        restaurantService,
+        takeawayGoods,
+        correctsInvoiceInFull,
+      });
+    },
+  );
+
   it("uses the reviewed Valencian words and inherits the other Catalan receipt labels", () => {
     expect(SPAIN.receiptLabels?.["ca-ES-valencia"]).toEqual({
       ...SPAIN.receiptLabels?.["ca-ES"],
       takeAway: "Per a emportar",
+      takeawayGoods: "Menjar i beguda per a emportar",
       paymentNotice: "Este document no és una factura",
       sampleItemName: "Café i torrada",
     });

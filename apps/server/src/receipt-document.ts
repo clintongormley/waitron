@@ -14,7 +14,6 @@ import {
   type ReceiptStyle,
 } from "@waitron/shared";
 import {
-  filedRates,
   receiptFacts,
   type DatedInvoice,
   type ReceiptDocumentInput,
@@ -69,7 +68,7 @@ function sameAddress(lines: readonly string[], line: string, domicile: string): 
 }
 
 export function buildReceiptDocument(input: ReceiptDocumentInput): ReceiptDocument {
-  const { result, venueAddressLine = "", paperWidth } = input;
+  const { venueAddressLine = "", paperWidth } = input;
   const facts = receiptFacts(input);
   const { labels: label, locale, simplified, practice, testPage, letterhead, band } = facts;
   const itemAmount = (value: string): string =>
@@ -196,7 +195,13 @@ export function buildReceiptDocument(input: ReceiptDocumentInput): ReceiptDocume
     row(label.saleDate, day(band.saleDay, locale));
   }
   if (corrects) {
-    text(corrects.inFull ? label.replacesInvoiceInFull : label.correctsInvoice);
+    text(
+      corrects.inFull
+        ? label.replacesInvoiceInFull
+        : corrects.oneLine === undefined
+          ? label.correctsInvoice
+          : label.correctsInvoiceInFull,
+    );
     dated(corrects);
     // Invoicing regulation art. 15.5: a correction in full states the rectification's amount.
     if (corrects.inFull) {
@@ -220,7 +225,10 @@ export function buildReceiptDocument(input: ReceiptDocumentInput): ReceiptDocume
     text(receiptCountryNameFor(customer.countryCode, locale));
     rule();
   }
-  const withRate = filedRates(result.lines).length > 1;
+  const printedRates = facts.sections.flatMap((section) =>
+    section.kind === "filed" ? section.rows.flatMap((row) => row.rate ?? []) : [],
+  );
+  const withRate = printedRates.some((rate) => compareDecimal(rate, printedRates[0]!) !== 0);
   const tableRow = (
     figure: FiledFigureRow,
     at: number,

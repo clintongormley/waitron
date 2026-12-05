@@ -274,7 +274,11 @@ export function layoutInvoiceHeader(
   const dated = ({ invoiceNumber, issuedAt, issuedOffsetMinutes }: DatedInvoice): string =>
     `${invoiceNumber}${CONTACT_SEPARATOR}${receiptDateTime(issuedAt, locale, issuedOffsetMinutes)}`;
   if (corrects !== undefined) {
-    const heading = corrects.inFull ? labels.replacesInvoiceInFull : labels.correctsInvoice;
+    const heading = corrects.inFull
+      ? labels.replacesInvoiceInFull
+      : corrects.oneLine === undefined
+        ? labels.correctsInvoice
+        : labels.correctsInvoiceInFull;
     bodyLines(wrapInvoiceText(`${heading} ${dated(corrects)}`, TEXT_WIDTH, BODY_SIZE), MARGIN);
     // Invoicing regulation art. 15.5: a correction in full states the rectification's amount.
     if (corrects.inFull) {

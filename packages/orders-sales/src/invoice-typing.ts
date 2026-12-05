@@ -1,6 +1,13 @@
 import { and, eq, sql, type SQL, type SQLWrapper } from "drizzle-orm";
-import { invoiceSeries, saleReissues, sales, type Transaction } from "@waitron/db";
-import { formatInvoiceNumber, latestVersionOf } from "@waitron/core";
+import {
+  invoiceSeries,
+  saleLines,
+  saleReissues,
+  sales,
+  workingOrders,
+  type Transaction,
+} from "@waitron/db";
+import { earlierCorrectionsOf, formatInvoiceNumber, latestVersionOf } from "@waitron/core";
 import { centsToDecimal, localCalendarDate, saleId as brandSaleId } from "@waitron/shared";
 import { storedInvoiceRecipient, type InvoiceRecipient } from "./invoice-selection.js";
 
@@ -31,6 +38,13 @@ export interface DatedInvoice {
   issuedOffsetMinutes?: number;
 }
 
+/**
+ * A document that takes the invoice it corrects or credits to zero prints one line per VAT rate
+ * instead of its dishes: in the restaurant-service words, or the takeaway words for a bill taken
+ * away.
+ */
+export type OneLine = "service" | "takeaway";
+
 export interface InvoiceTyping {
   invoiceType?: "F1" | "F2" | "R1" | "R4" | "R5";
   /**
@@ -39,12 +53,17 @@ export interface InvoiceTyping {
    * latest version. `inFull` when it replaces that version whole, with `rectificationAmount` its
    * change ("0.00" on a replacement, which is the only one marked `replacement`).
    */
-  corrects?: DatedInvoice & { inFull?: true; rectificationAmount?: string; replacement?: true };
+  corrects?: DatedInvoice & {
+    inFull?: true;
+    rectificationAmount?: string;
+    replacement?: true;
+    oneLine?: OneLine;
+  };
   /** On a full invoice made from a receipt (`sale_reissues`), and on the credit cancelling that
    * receipt: what stood for the receipt when both were issued, its replacement if one was already
    * recorded, else the receipt. */
   replaces?: DatedInvoice;
-  credits?: DatedInvoice;
+  credits?: DatedInvoice & { oneLine?: OneLine };
   /** The real day (`YYYY-MM-DD`) of the sale, when it is not its issue day: an F1/F2 issued on a later day, a restatement or a replacement. */
   saleDay?: string;
   recipient?: InvoiceRecipient;
@@ -113,6 +132,43 @@ async function standingAtReissue(
   return namedInvoice(tx, replacement?.id ?? receiptId);
 }
 
+/**
+ * {@link OneLine} for a document taking `invoiceId` to zero, by the dining of the order that
+ * invoice was issued from ("service" when it has none). An advance's own document keeps its one
+ * payment-on-account line, which names what was paid.
+ */
+async function oneLineFor(tx: Transaction, invoiceId: string): Promise<{ oneLine?: OneLine }> {
+  const [invoice] = await tx
+    .select({
+      dining: workingOrders.dining,
+      advance: sql<number>`exists (select 1 from ${saleLines}
+        where ${saleLines.saleId} = ${sales.id} and ${saleLines.advanceRole} = 'payment_on_account')`,
+    })
+    .from(sales)
+    .leftJoin(workingOrders, eq(workingOrders.id, sales.workingOrderId))
+    .where(eq(sales.id, invoiceId));
+  if (invoice!.advance === 1) return {};
+  return { oneLine: invoice!.dining === "takeaway" ? "takeaway" : "service" };
+}
+
+/**
+ * Whether the correction by differences `sale` took `correctsSaleId` to zero, summed as
+ * `recordCorrection` checks what is left: from the invoice it names, over the corrections written
+ * up to and including this one.
+ */
+async function takesToZero(
+  tx: Transaction,
+  sale: TypedSale,
+  correctsSaleId: string,
+): Promise<boolean> {
+  const [target] = await tx
+    .select({ total: sales.total })
+    .from(sales)
+    .where(eq(sales.id, correctsSaleId));
+  const earlier = await earlierCorrectionsOf(tx, brandSaleId(correctsSaleId), brandSaleId(sale.id));
+  return earlier.corrections.reduce((sum, row) => sum + row.total, target!.total) === 0;
+}
+
 /** Only a full invoice can be a reissue's (`sale_reissues_check_pair`), so a ticket reads nothing. */
 async function reissueLinks(
   tx: Transaction,
@@ -120,7 +176,12 @@ async function reissueLinks(
   full: boolean,
 ): Promise<Pick<InvoiceTyping, "replaces" | "credits">> {
   if (sale.creditsSaleId !== null) {
-    return { credits: await standingAtReissue(tx, sale.creditsSaleId, sale.id) };
+    return {
+      credits: {
+        ...(await standingAtReissue(tx, sale.creditsSaleId, sale.id)),
+        ...(await oneLineFor(tx, sale.creditsSaleId)),
+      },
+    };
   }
   if (!full) return {};
   const [reissue] = await tx
@@ -162,14 +223,23 @@ async function correctedVersion(
     };
   }
   if (sale.replacesOriginal) {
+    const [replaced] = await tx
+      .select({ creditsSaleId: sales.creditsSaleId })
+      .from(sales)
+      .where(eq(sales.id, correctsSaleId));
     return {
       ...(await namedInvoice(tx, correctsSaleId)),
       inFull: true,
       rectificationAmount: "0.00",
       replacement: true,
+      // A credit's replacement prints as the credit it replaces did.
+      ...(replaced!.creditsSaleId === null ? {} : await oneLineFor(tx, replaced!.creditsSaleId)),
     };
   }
-  return namedInvoice(tx, await latestVersionOf(tx, brandSaleId(correctsSaleId)));
+  return {
+    ...(await namedInvoice(tx, await latestVersionOf(tx, brandSaleId(correctsSaleId)))),
+    ...((await takesToZero(tx, sale, correctsSaleId)) ? await oneLineFor(tx, correctsSaleId) : {}),
+  };
 }
 
 /**
