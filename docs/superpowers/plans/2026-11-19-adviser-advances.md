@@ -1644,6 +1644,8 @@ How each choice is invoiced and filed (example 3):
 
 ## Piece 5 (PR 5): a kept deposit's corrective, issued by itself
 
+_2026-12-05: superseded by [the piece 5 plan](2026-12-05-adviser-advances-piece5.md), written against today's code._
+
 **Order:** after piece 4. **Landing:** fiscal; the owner lands it.
 **Adds:** nothing to the database (piece 4 added `advance_outcomes`).
 **Builders touched:** `recordCorrection`, unchanged, through `correctAdvance`.
