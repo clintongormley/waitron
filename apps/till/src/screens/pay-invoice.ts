@@ -217,6 +217,11 @@ export class PayInvoiceFlow {
     this.#deps.host.requestUpdate();
   }
 
+  /** Drops an options read still out; a screen already open stays for its own Back. */
+  cancelRead(): void {
+    this.#asking = null;
+  }
+
   /** Drops the screen and an options read still out, as a sign-out or the start of a payment must;
    * a closed or replaced Pay window, or one moved to another bill, hides the screen because
    * `render` matches its id and bill. */

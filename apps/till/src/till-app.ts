@@ -7469,7 +7469,7 @@ export class TillApp extends LitElement {
         @pay-own-choose-invoice=${(event: CustomEvent<{ receiptAllowed: boolean }>) => void this.#payOwn.change(open, event.detail.receiptAllowed)}
         @pay-own-receipt-instead=${() => this.#payOwn.receiptInstead(open)}
         @pay-own-receipt-cleared=${() => this.#payOwn.forget()}
-        @pay-own-review-left=${() => this.#payOwn.close()}
+        @pay-own-review-left=${() => this.#payOwn.cancelRead()}
         .itemsBarred=${this.#itemsBarredFor(open)}
         .sentWithoutReceipt=${open.surface === "counter" && open.printed !== true}
         .counter=${open.surface === "counter"}
