@@ -215,6 +215,7 @@ export class TillDrawerClose extends LitElement {
   #firstAttempt?: ReturnType<typeof startFirstRead<DrawerCloseRead>>;
   #clockOutAfterClose = false;
   #focusAmountLeft = false;
+  #typed = false;
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -315,6 +316,7 @@ export class TillDrawerClose extends LitElement {
   #showCount(snapshot: SavedDrawerCount, fromKeyboard = false): void {
     this.snapshot = snapshot;
     this.input = snapshot.openingCash;
+    this.#typed = false;
     this.recounting = false;
     this.#focusAmountLeft = fromKeyboard;
   }
@@ -397,6 +399,7 @@ export class TillDrawerClose extends LitElement {
 
   #changeAmount(value: string): void {
     if (this.busy) return;
+    this.#typed = true;
     this.input = value;
     this.error = "";
   }
@@ -407,6 +410,7 @@ export class TillDrawerClose extends LitElement {
       label: t("drawer_close.left"),
       hint,
       value: this.input,
+      padValue: this.#typed ? this.input : "",
       error,
       required: true,
       compact: true,

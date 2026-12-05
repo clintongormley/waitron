@@ -604,7 +604,7 @@ it("keeps the count open with a retry message when saving fails for another reas
   expect(action(el, "count")).toBeTruthy();
 });
 
-it("types the amount left on the till keypad and refuses more than the cash available", async () => {
+it("types the amount left on the till keypad, replacing the last close's amount, and refuses more than the cash available", async () => {
   setLocale("en-GB");
   const requests = api();
   requests.readDrawerClose.mockResolvedValue(pending);
@@ -625,9 +625,9 @@ it("types the amount left on the till keypad and refuses more than the cash avai
     );
     await el.updateComplete;
   };
-  for (const name of ["backspace", "backspace", "backspace", "backspace", "5", "0"]) {
-    await key(name);
-  }
+  expect(left.value).toBe("5.00");
+  for (const name of ["5", "0"]) await key(name);
+  expect(left.value).toBe("50");
   await vi.waitFor(() =>
     expect(left.error).toBe("Enter an amount no greater than the cash available."),
   );

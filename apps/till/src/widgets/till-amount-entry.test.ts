@@ -108,7 +108,13 @@ it("gives the field the class a screen finds it by, and none otherwise", async (
 it("gives the field the hint a screen passes, and none otherwise", async () => {
   const { el } = await mountWidget("div", {});
   const entry = (hint?: string) =>
-    amountEntry({ name: hint ? "hinted" : "plain", label: "Left", value: "", hint, change: () => {} });
+    amountEntry({
+      name: hint ? "hinted" : "plain",
+      label: "Left",
+      value: "",
+      hint,
+      change: () => {},
+    });
   render(html`${entry("Same as the last close.").field}${entry().field}`, el);
   const [hinted, plain] =
     el.querySelectorAll<HTMLElementTagNameMap["wt-price-input"]>("wt-price-input");
