@@ -2058,7 +2058,9 @@ describe("sending", () => {
     await expect
       .element(page.getByRole("heading", { name: "Supervisor approval required" }))
       .toHaveTextContent("Supervisor approval required");
-    await expect.element(page.getByText("Refunds need a supervisor or manager.")).toBeVisible();
+    await expect
+      .element(page.getByText("Refunds need a supervisor or manager. Hand them the phone."))
+      .toBeVisible();
     const picker = approval(el)!.shadowRoot!.querySelector("wt-combobox")!;
     expect(picker.variant).toBe("boxed");
     await userEvent.click(page.getByRole("combobox", { name: /Who approves/ }));

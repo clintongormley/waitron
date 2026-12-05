@@ -159,7 +159,7 @@ export const en = {
   "tender_refund.failed": "The refund failed. No money was returned by this attempt.",
   "refund.provider_balance_unavailable": "The card provider cannot refund this yet.",
   "give_back.approval_title": "Supervisor approval required",
-  "give_back.approval_prompt": "Refunds need a supervisor or manager.",
+  "give_back.approval_prompt": "Refunds need a supervisor or manager. Hand them the phone.",
   "give_back.title": "Refund",
   "give_back.loading": "Reading the receipt…",
   "give_back.read_failed": "The receipt could not be read. Nothing has changed.",
@@ -311,8 +311,9 @@ export const en = {
   "give_back.uw_closed": "This refund is finished. The {amount} refunded stays refunded.",
   "give_back.uw_finish_unrecorded": "The money already refunded stays refunded.",
   "give_back.uw_unknown":
-    "The box's answer did not arrive. The same request cannot refund money twice.",
-  "give_back.uw_unknown_end": "The box's answer did not arrive.",
+    "The box did not answer, so it is not known whether the request went through. The same request never refunds money twice.",
+  "give_back.uw_unknown_end":
+    "The box did not answer, so it is not known whether this refund ended.",
   "full_invoice.make": "Make it a full invoice",
   "full_invoice.make_hint": "for a company",
   "full_invoice.show": "Open the full invoice",
@@ -3209,7 +3210,8 @@ export const es: Record<StringKey, string> = {
   "refund.provider_balance_unavailable":
     "El proveedor de pagos aún no puede hacer esta devolución.",
   "give_back.approval_title": "Hace falta la aprobación de un responsable",
-  "give_back.approval_prompt": "Un responsable o encargado debe aprobar la devolución.",
+  "give_back.approval_prompt":
+    "Un responsable o encargado debe aprobar la devolución. Pásale el teléfono.",
   "give_back.title": "Devolución",
   "give_back.loading": "Leyendo el ticket…",
   "give_back.read_failed": "No se pudo cargar el ticket. No ha cambiado nada.",
@@ -3364,8 +3366,9 @@ export const es: Record<StringKey, string> = {
   "give_back.uw_closed": "Esta devolución ha terminado. Los {amount} devueltos quedan devueltos.",
   "give_back.uw_finish_unrecorded": "El dinero ya devuelto queda devuelto.",
   "give_back.uw_unknown":
-    "No ha llegado la respuesta del servidor. Una misma petición no puede devolver el dinero dos veces.",
-  "give_back.uw_unknown_end": "No ha llegado la respuesta del servidor.",
+    "El servidor no respondió, así que no se sabe si la solicitud se completó. Una misma petición nunca devuelve el dinero dos veces.",
+  "give_back.uw_unknown_end":
+    "El servidor no respondió, así que no se sabe si esta devolución terminó.",
   "full_invoice.make": "Pasar a factura completa",
   "full_invoice.make_hint": "para una empresa",
   "full_invoice.show": "Abrir la factura completa",
