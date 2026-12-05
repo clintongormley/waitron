@@ -80,8 +80,10 @@ it.each(["available", "handed over", "refused"] as const)(
           : "Not handed over",
     );
     const button = row?.querySelector("wt-button");
-    if (state === "handed over") expect(button).toBeNull();
-    else {
+    if (state === "handed over") {
+      expect(button).toBeNull();
+      expect(row?.querySelector('wt-icon[name="check"]')?.getAttribute("size")).toBe("lg");
+    } else {
       button?.click();
       expect(handOver).toHaveBeenCalledOnce();
     }

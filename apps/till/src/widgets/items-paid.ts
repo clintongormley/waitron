@@ -152,7 +152,8 @@ export function counterItemsPaid(
       ? html`<div data-paid-hand-over ?data-collected=${counter.collected}>
           ${
             counter.collected
-              ? html`<wt-icon name="check" aria-hidden="true"></wt-icon>${t("waiting.hand_over")}`
+              ? html`<wt-icon name="check" size="lg" aria-hidden="true"></wt-icon
+                  >${t("waiting.hand_over")}`
               : html`<span role=${refusal === undefined ? nothing : "alert"}>
                     ${refusal ?? t("paid.not_handed_over")}
                   </span>
