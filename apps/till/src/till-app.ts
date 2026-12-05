@@ -172,7 +172,7 @@ import { discountApproval, discountsCheck } from "./widgets/discounts-check-dial
 import { changedDishQuestion } from "./widgets/changed-dish-dialog.js";
 import { ChangedDishQuestion, type ChangedDishRequest } from "./state/changed-dish-question.js";
 import { checkWording, type CheckWording } from "./state/discount-check-words.js";
-import { cancelBelowPaidView, listedDiscountsOf, paidOn } from "./state/cancel-below-paid.js";
+import { cancelBelowPaidView, paidOn } from "./state/cancel-below-paid.js";
 import { confirmsTicket, fallbackOf, isPermanentSaleRefusal } from "./state/meal-end-refusals.js";
 import type {
   Adjusting,
@@ -252,7 +252,6 @@ import {
   type ReadBills,
   submittedText,
   takeOverRemoteConflict,
-  cancelRefundFill,
   basketPayload,
 } from "./till-app-helpers.js";
 import type { TillClockAction } from "./state/clocking.js";
@@ -287,17 +286,10 @@ import type {
   AdjustDetail,
   ChangeLineDetail,
   Draft,
-  FireGroupDetail,
-  MoveGroupLineDetail,
   OtherDraft,
-  ReorderGroupsDetail,
-  ServeGroupDetail,
   ServeLinesDetail,
-  SnoozeGroupDetail,
-  SplitGroupLineDetail,
   SubmitDraftDetail,
   TakeOverDraftDetail,
-  UnsnoozeGroupDetail,
 } from "./screens/till-table-order-screen.js";
 import "@waitron/ui/src/components/wt-toast.js";
 import "@waitron/ui/src/components/wt-banner.js";
@@ -318,7 +310,7 @@ import type { CancelItemChoice } from "./widgets/cancel-item-dialog.js";
 import "./widgets/finish-table-dialog.js";
 import type { FinishTableChoice } from "./widgets/finish-table-dialog.js";
 import type { FinishTableResolution, UnservedDish } from "./api/finish-table-types.js";
-import type { CancellationRead, CancelItemRequest, RefundLink } from "./api/line-cancel-types.js";
+import type { CancellationRead, RefundLink } from "./api/line-cancel-types.js";
 import { finishFreeItems } from "./finish-free-items.js";
 import {
   refusalField,
@@ -506,7 +498,8 @@ import type { FindBillPayDetail } from "./widgets/find-bill-dialog.js";
 import type { StringKey } from "./i18n/strings.js";
 import { TillHeldOrders, type MoveHeldOrderDetail } from "./widgets/held-orders.js";
 import type { PayWaitingOrderDetail } from "./widgets/counter-waiting.js";
-import { servedToast } from "./widgets/served-toast.js";
+import { TableServiceActions } from "./screens/table-service-actions.js";
+import { ItemCancellation, type CancellationOpening } from "./screens/item-cancellation.js";
 import { otherPartyRead, type SeatedRead } from "./widgets/table-targets.js";
 import { movesEveryDish, writeDishMove } from "./widgets/move-dishes-request.js";
 import type {
@@ -1310,8 +1303,7 @@ export class TillApp extends LitElement {
     this.#tableAllergy.close();
     this.#closeFinishTable();
     this.#closeFinishRefunds();
-    clearTimeout(this.#servedTimer);
-    this.servedCommand = null;
+    this.#tableServiceActions.disconnect();
     this.#deviceSettings.closeZones();
     this.deviceSettingsOpen = false;
     this.givingBack = null;
@@ -2543,7 +2535,6 @@ export class TillApp extends LitElement {
   /** What a complete submission of a draft did, said once the till is back on the floor. */
   @state() private submittedNotice: string | null = null;
   @state() private servedCommand: ServedCommand | null = null;
-  #servedTimer?: ReturnType<typeof setTimeout>;
   /** The device's equipment as the server last said; `null` until it has been read, while the pay
    * screens offer the reader the boot read named. */
   @state() private deviceEquipment: DeviceEquipment | null = null;
@@ -2646,10 +2637,7 @@ export class TillApp extends LitElement {
     busy: boolean;
     refusal: string;
   } | null = null;
-  #cancelItemRead?: Pick<
-    CancellingItem,
-    "partyId" | "billId" | "session" | "visit" | "api" | "bill" | "counter"
-  > & { controller: AbortController };
+  #cancelItemRead?: CancellationOpening;
   /** The people who can approve the adjustment being confirmed; set, their PIN prompt is open. */
   @state() private adjustApprovers?: StaffMember[];
   @state() private adjustApproverError: ApproverRefusal | null = null;
@@ -3299,10 +3287,16 @@ export class TillApp extends LitElement {
             this.#operatorSession !== this.#finishOpening.composition.session))
     )
       this.#closeFinishTable();
-    if (this.cancellingItem !== null && !this.#cancellationCurrent(this.cancellingItem))
-      this.#closeCancelItem();
-    if (this.#cancelItemRead !== undefined && !this.#cancellationCurrent(this.#cancelItemRead))
-      this.#closeCancelItem();
+    if (
+      this.cancellingItem !== null &&
+      !this.#itemCancellation.cancellationCurrent(this.cancellingItem)
+    )
+      this.#itemCancellation.closeCancelItem();
+    if (
+      this.#cancelItemRead !== undefined &&
+      !this.#itemCancellation.cancellationCurrent(this.#cancelItemRead)
+    )
+      this.#itemCancellation.closeCancelItem();
     if (changed.has("api")) {
       this.#menuOffers.forgetZoneOffers();
       if (changed.get("api") !== undefined && this.#draftSync !== undefined)
@@ -5674,7 +5668,7 @@ export class TillApp extends LitElement {
         ? undefined
         : typeof cancellation === "function"
           ? cancellation
-          : () => this.#cancellationCurrent(cancellation);
+          : () => this.#itemCancellation.cancellationCurrent(cancellation);
     if (originCurrent !== undefined && !originCurrent()) return;
     if (this.findBillBusy) return;
     this.#cancelFindBillRead();
@@ -7371,16 +7365,16 @@ export class TillApp extends LitElement {
         .consent=${open.consent}
         .reasons=${open.reasons ?? null}
         .reasonsLoading=${open.reasonsLoading === true}
-        .refundAvailable=${this.#cancellationRefundAvailable(open)}
-        .refundAtTill=${!this.#cancellationRefundAvailable(open) && open.refundableTenders.some((row) => this.#cancellationPaymentAvailable(row))}
+        .refundAvailable=${this.#itemCancellation.cancellationRefundAvailable(open)}
+        .refundAtTill=${!this.#itemCancellation.cancellationRefundAvailable(open) && open.refundableTenders.some((row) => this.#itemCancellation.cancellationPaymentAvailable(row))}
         .busy=${open.busy || open.approval !== undefined}
         .refusal=${open.refusal}
         .refusalField=${open.refusalField ?? null}
         .belowPaid=${this.#cancelBelowPaid(open)}
         .counter=${open.counter !== undefined}
-        @cancel-item-choice=${(event: CustomEvent<CancelItemChoice>) => void this.#onCancelItemChoice(event)}
-        @cancel-item-reasons=${(event: Event) => void this.#loadCancelReasons(event)}
-        @cancel-item-close=${() => this.#closeCancelItem()}
+        @cancel-item-choice=${(event: CustomEvent<CancelItemChoice>) => void this.#itemCancellation.onCancelItemChoice(event)}
+        @cancel-item-reasons=${(event: Event) => void this.#itemCancellation.loadCancelReasons(event)}
+        @cancel-item-close=${() => this.#itemCancellation.closeCancelItem()}
         @remove-discount=${(event: CustomEvent<RemoveDiscountDetail>) => void this.#removeBelowPaid(event)}
       ></till-cancel-item-dialog>
       ${
@@ -7390,7 +7384,7 @@ export class TillApp extends LitElement {
               data-cancel-approval
               .authorizers=${open.approval.authorizers}
               .error=${open.approval.error}
-              @override-confirm=${(event: CustomEvent<{ personId: string; pin: string }>) => void this.#onCancelApprover(event, open)}
+              @override-confirm=${(event: CustomEvent<{ personId: string; pin: string }>) => void this.#itemCancellation.onCancelApprover(event, open)}
               @override-cancel=${(event: Event) => {
                 event.stopPropagation();
                 if (
@@ -7411,11 +7405,11 @@ export class TillApp extends LitElement {
     const open = this.cancellingItem;
     if (open === null) return;
     const refused = (refusal: string) => {
-      if (this.#itemCancellationShown(open))
+      if (this.#itemCancellation.itemCancellationShown(open))
         this.cancellingItem = { ...this.cancellingItem!, refusal, refusalField: null };
     };
     if (!(await this.#billDiscounts.remove(event.detail, refused))) return;
-    if (!this.#itemCancellationShown(open)) return;
+    if (!this.#itemCancellation.itemCancellationShown(open)) return;
     this.cancellingItem = { ...this.cancellingItem!, refusal: "" };
     const limit = limited(TABLE_REQUEST_LIMIT_MS);
     const lineIds = open.lineIds === undefined ? {} : { lineIds: open.lineIds };
@@ -7426,7 +7420,7 @@ export class TillApp extends LitElement {
       })
       .catch(() => null)
       .finally(() => limit.done());
-    if (consent?.billId === open.billId && this.#itemCancellationShown(open))
+    if (consent?.billId === open.billId && this.#itemCancellation.itemCancellationShown(open))
       this.cancellingItem = { ...this.cancellingItem!, consent, refusal: "" };
   }
 
@@ -8852,7 +8846,8 @@ export class TillApp extends LitElement {
         this.#groupsReadFor === action.partyId &&
         !this.#groupsUnread &&
         floorFireDue(this.tables, tableId, action, this.tabGroups);
-      if ((await this.#fireGroup(action.groupId, due)) && current()) this.#returnToFloor();
+      if ((await this.#tableServiceActions.fireGroup(action.groupId, due)) && current())
+        this.#returnToFloor();
       return;
     }
     await this.updateComplete;
@@ -10673,62 +10668,12 @@ export class TillApp extends LitElement {
     this.#rememberOrderParty();
   }
 
-  /** A refused send or group command: a party changed elsewhere is read again and described, and never
-   * sent again; anything else reads the order and its groups again, since part of it may have gone,
-   * and then says what was refused. */
-  async #onReleaseRefusal(error: unknown, cause: "line" | "send" = "line"): Promise<void> {
-    if (isPartyOutOfDate(error)) {
-      await this.#onPartyOutOfDate(error);
-      return;
-    }
-    if (isNetworkFailure(error)) await this.#retakePartyFromFloor();
-    await this.#loadTabLines();
-    this.errorKey = this.#lineOrExcessError(error, cause);
-  }
-
   /** A line write's refusal as said; one that would leave a bill holding more than it owes names by
    * how much, with the offer to give that back first. */
   #lineOrExcessError(error: unknown, cause: "line" | "send"): CounterError {
     return (error as { code?: unknown } | undefined)?.code === "bill.received_exceeds_total"
       ? this.#excessOnBill(billWriteError(error, cause), error)
       : lineWriteError(error);
-  }
-
-  /** `cause`: what a refusal for leaving a bill owing less than it received says was refused. */
-  async #onGroupCommand(
-    send: (party: TableParty) => Promise<unknown>,
-    current: () => boolean = () => true,
-    cause: "line" | "send" = "line",
-  ): Promise<void> {
-    if (this.groupCommandBusy || !current()) return;
-    this.groupCommandBusy = true;
-    const visit = this.#orderVisit;
-    const session = this.#operatorSession;
-    try {
-      this.errorKey = undefined;
-      if (await this.#refuseWithGroupsUnread()) return;
-      if (
-        !(await this.#partyKitchenNote.flush()) ||
-        visit !== this.#orderVisit ||
-        session !== this.#operatorSession ||
-        !current()
-      )
-        return;
-      const party = this.orderParty;
-      if (party === null) {
-        this.errorKey = "table.error";
-        return;
-      }
-      try {
-        await send(party);
-      } catch (error) {
-        if (current()) await this.#onReleaseRefusal(error, cause);
-        return;
-      }
-      if (current()) await this.#loadTabLines();
-    } finally {
-      this.groupCommandBusy = false;
-    }
   }
 
   async #partyRequest(
@@ -10743,181 +10688,6 @@ export class TillApp extends LitElement {
     });
     if (current()) this.#notePartyRevision(party.id, answer.revision);
     return answer.revision;
-  }
-
-  async #onGroupRequest(
-    request: (party: TableParty, command: GroupCommand) => Promise<{ revision: number }>,
-    current: () => boolean = () => true,
-  ): Promise<void> {
-    await this.#onGroupCommand(
-      (party) =>
-        this.#partyRequest(party, party.revision, (command) => request(party, command), current),
-      current,
-    );
-  }
-
-  async #onFireGroup(event: Event): Promise<void> {
-    const { groupId } = (event as CustomEvent<FireGroupDetail>).detail;
-    await this.#fireGroup(groupId);
-  }
-
-  async #fireGroup(groupId: string, current = () => true): Promise<boolean> {
-    let sent = false;
-    await this.#onGroupCommand(
-      async (party) => {
-        const allergy = await this.#tableAllergy.prepare(
-          party.id,
-          { kind: "group", groupId },
-          current,
-        );
-        if (allergy === null) return;
-        const written = await this.#tableAllergy.write(allergy, (command, signal) =>
-          allergy.api.fireGroup(party.id, groupId, command, { signal }),
-        );
-        if (written === null) return;
-        sent = true;
-        if (!allergy.current()) return;
-        this.#notePartyRevision(party.id, written.value.revision);
-      },
-      current,
-      "send",
-    );
-    return sent;
-  }
-
-  async #onFireHeldLine(event: Event): Promise<void> {
-    const { lineId, ...members } = (event as CustomEvent<{ lineId: string; lineIds?: string[] }>)
-      .detail;
-    await this.#onGroupCommand(
-      async (party) => {
-        const allergy = await this.#tableAllergy.prepare(
-          party.id,
-          { kind: "held-line", lineId, ...members },
-          () => true,
-        );
-        if (allergy === null) return;
-        const written = await this.#tableAllergy.write(allergy, (command, signal) =>
-          allergy.api.fireHeldLine(party.id, lineId, { ...command, ...members }, { signal }),
-        );
-        if (written === null || !allergy.current()) return;
-        this.#notePartyRevision(party.id, written.value.revision);
-      },
-      undefined,
-      "send",
-    );
-  }
-
-  async #onReorderGroups(event: Event): Promise<void> {
-    const { heldGroupIds } = (event as CustomEvent<ReorderGroupsDetail>).detail;
-    await this.#onGroupRequest((party, command) =>
-      this.api.reorderGroups(party.id, heldGroupIds, command),
-    );
-  }
-
-  async #onMoveGroupLine(event: Event): Promise<void> {
-    if (this.groupCommandBusy) return;
-    if (this.orderParty === null) {
-      this.errorKey = "table.error";
-      return;
-    }
-    const { lineId, quantity, target, expectedEdits } = (event as CustomEvent<MoveGroupLineDetail>)
-      .detail;
-    const row = this.currentOrders?.groups
-      .flatMap((group) => group.rows)
-      .find((row) => row.lineId === lineId);
-    const billId =
-      row?.workingOrderId ??
-      (this.tabLines.some((line) => line.id === lineId) ? this.activeTabId : undefined);
-    const expectedEdit =
-      Array.isArray(expectedEdits) && expectedEdits.length === 1 ? expectedEdits[0] : null;
-    if (
-      billId === undefined ||
-      expectedEdit == null ||
-      expectedEdit.billId !== billId ||
-      !this.#billChoiceCurrent(expectedEdit)
-    ) {
-      this.errorKey = { code: "draft.out_of_date" };
-      return;
-    }
-    const composition = this.#billComposition([billId]);
-    if (composition === null) return;
-    const live = () =>
-      this.#billCompositionCurrent(composition) && this.#billChoiceCurrent(expectedEdit);
-    this.groupCommandBusy = true;
-    this.errorKey = undefined;
-    try {
-      if (await this.#refuseWithGroupsUnread()) return;
-      if (!(await this.#partyKitchenNote.flush()) || !live()) return;
-      const party = this.orderParty!;
-      const answer = await composition.api.moveLinesToGroup(
-        party.id,
-        [{ lineId, quantity }],
-        target,
-        {
-          submissionId: crypto.randomUUID(),
-          expectedPartyRevision: party.revision,
-          expectedEdits: [{ ...expectedEdit }],
-        },
-      );
-      if (!live()) return;
-      this.#notePartyRevision(party.id, answer.revision);
-      await this.#loadTabLines();
-    } catch (error) {
-      if (live()) await this.#onReleaseRefusal(error);
-    } finally {
-      this.groupCommandBusy = false;
-    }
-  }
-
-  async #onSplitGroupLine(event: Event): Promise<void> {
-    if (this.groupCommandBusy) return;
-    if (this.orderParty === null) {
-      this.errorKey = "table.error";
-      return;
-    }
-    const { lineId } = (event as CustomEvent<SplitGroupLineDetail>).detail;
-    const row = this.currentOrders?.groups
-      .flatMap((group) => group.rows)
-      .find((row) => row.lineId === lineId);
-    const billId =
-      row?.workingOrderId ??
-      (this.tabLines.some((line) => line.id === lineId) ? this.activeTabId : undefined);
-    const expectedEdit = billId === undefined ? null : this.#billChoiceEdit(billId);
-    if (billId === undefined || expectedEdit == null) {
-      this.errorKey = { code: "draft.out_of_date" };
-      return;
-    }
-    const composition = this.#billComposition([billId]);
-    if (composition === null) return;
-    const live = () =>
-      this.#billCompositionCurrent(composition) && this.#billChoiceCurrent(expectedEdit);
-    await this.#onGroupRequest(
-      (party, command) =>
-        composition.api.splitHeldLineIntoUnits(party.id, lineId, { ...command, expectedEdit }),
-      live,
-    );
-  }
-
-  async #onServiceRequest(
-    request: (party: TableParty, command: GroupCommand) => Promise<{ revision: number }>,
-  ): Promise<void> {
-    const api = this.api;
-    const billId = this.activeTabId;
-    const partyId = this.orderParty?.id;
-    const visit = this.#orderVisit;
-    const session = this.#operatorSession;
-    if (billId === undefined) return;
-    await this.#onGroupRequest(
-      request,
-      () =>
-        this.isConnected &&
-        api === this.api &&
-        billId === this.activeTabId &&
-        partyId === this.orderParty?.id &&
-        visit === this.#orderVisit &&
-        session === this.#operatorSession &&
-        this.#orderScreenShown(),
-    );
   }
 
   readonly #billRequests = tableBillRequests(
@@ -10951,59 +10721,6 @@ export class TillApp extends LitElement {
     }
   }
 
-  async #onServeLines(event: Event): Promise<void> {
-    const items = (event as CustomEvent<ServeLinesDetail>).detail.items.map((item) => ({
-      ...item,
-    }));
-    const api = this.api;
-    const billId = this.activeTabId;
-    const visit = this.#orderVisit;
-    const session = this.#operatorSession;
-    const rows = [
-      ...(this.currentOrders?.ungrouped ?? []),
-      ...(this.currentOrders?.groups.flatMap((group) => group.rows) ?? []),
-    ];
-    const names = [
-      ...new Set(
-        items.flatMap(({ lineId }) => {
-          const row = rows.find((row) => row.lineId === lineId);
-          return row ? [row.name] : [];
-        }),
-      ),
-    ];
-    await this.#onServiceRequest(async (party, command) => {
-      const answer = await api.markServed(party.id, items, command);
-      this.#takeServedFromMealEnd(party.id, items, command.expectedPartyRevision, answer.revision);
-      if (
-        this.isConnected &&
-        api === this.api &&
-        billId !== undefined &&
-        billId === this.activeTabId &&
-        party.id === this.orderParty?.id &&
-        visit === this.#orderVisit &&
-        session === this.#operatorSession &&
-        this.#orderScreenShown() &&
-        items.length > 0
-      ) {
-        clearTimeout(this.#servedTimer);
-        this.servedCommand = {
-          api,
-          partyId: party.id,
-          billId,
-          visit,
-          session,
-          expiresAt: Date.now() + 5_000,
-          items,
-          names,
-        };
-        this.#servedTimer = setTimeout(() => {
-          this.servedCommand = null;
-        }, 5_000);
-      }
-      return answer;
-    });
-  }
-
   readonly #floorJobSettled: FloorJobSettled = async ({ api, session }, partyId, answer) => {
     const current = () => this.isConnected && api === this.api && session === this.#operatorSession;
     if (!current()) return;
@@ -11035,650 +10752,6 @@ export class TillApp extends LitElement {
     }
   }
 
-  #currentServedCommand(): ServedCommand | null {
-    const served = this.servedCommand;
-    return served &&
-      this.isConnected &&
-      served.api === this.api &&
-      served.billId === this.activeTabId &&
-      served.partyId === this.orderParty?.id &&
-      served.visit === this.#orderVisit &&
-      served.session === this.#operatorSession &&
-      this.#orderScreenShown() &&
-      Date.now() < served.expiresAt
-      ? served
-      : null;
-  }
-
-  #renderServedToast(served: ServedCommand | null, inPrintChoice = false): TemplateResult {
-    return servedToast(
-      served,
-      inPrintChoice,
-      this.groupCommandBusy,
-      (command) => void this.#undoServed(command),
-      () => {
-        this.servedCommand = null;
-        clearTimeout(this.#servedTimer);
-      },
-    );
-  }
-
-  async #undoServed(served: ServedCommand): Promise<void> {
-    if (this.groupCommandBusy || this.#currentServedCommand() !== served) return;
-    await this.#onServiceRequest(async (party, command) => {
-      const answer = await served.api.unmarkServed(party.id, served.items, command);
-      if (this.servedCommand === served) {
-        clearTimeout(this.#servedTimer);
-        this.servedCommand = null;
-      }
-      return answer;
-    });
-  }
-
-  async #onUnserveLines(event: Event): Promise<void> {
-    const { items } = (event as CustomEvent<ServeLinesDetail>).detail;
-    await this.#onServiceRequest((party, command) =>
-      this.api.unmarkServed(party.id, items, command),
-    );
-  }
-
-  async #onServeGroup(event: Event): Promise<void> {
-    const { groupId } = (event as CustomEvent<ServeGroupDetail>).detail;
-    await this.#onServiceRequest((party, command) =>
-      this.api.markGroupServed(party.id, groupId, command),
-    );
-  }
-
-  async #onSnoozeGroup(event: Event): Promise<void> {
-    const { groupId, minutes } = (event as CustomEvent<SnoozeGroupDetail>).detail;
-    await this.#onServiceRequest((party, command) =>
-      this.api.snoozeGroup(party.id, groupId, minutes, command),
-    );
-  }
-
-  async #onUnsnoozeGroup(event: Event): Promise<void> {
-    const { groupId } = (event as CustomEvent<UnsnoozeGroupDetail>).detail;
-    await this.#onServiceRequest((party, command) =>
-      this.api.unsnoozeGroup(party.id, groupId, command),
-    );
-  }
-
-  async #onSetLineCourse(event: Event): Promise<void> {
-    const { lineNo, courseId, expectedEdit } = (
-      event as CustomEvent<{
-        lineNo: number;
-        courseId: string | null;
-        expectedEdit: BillEditExpected | null;
-      }>
-    ).detail;
-    const billId = this.activeTabId;
-    if (billId === undefined) return;
-    const composition = this.#billComposition([billId]);
-    if (composition === null) return;
-    if (
-      expectedEdit == null ||
-      expectedEdit.billId !== billId ||
-      !this.#billChoiceCurrent(expectedEdit)
-    ) {
-      this.errorKey = { code: "draft.out_of_date" };
-      return;
-    }
-    const live = () =>
-      this.#billCompositionCurrent(composition) && this.#billChoiceCurrent(expectedEdit);
-    this.errorKey = undefined;
-    try {
-      await composition.api.setLineCourse(billId, lineNo, courseId, expectedEdit);
-    } catch (error) {
-      if (!live()) return;
-      this.errorKey = tableWriteError(error);
-    }
-    if (live()) await this.#loadTabLines();
-  }
-
-  async #onSendLines(event: Event): Promise<void> {
-    const { lineNos, expectedEdit } = (
-      event as CustomEvent<{
-        lineNos: number[];
-        expectedEdit: BillEditExpected | null;
-      }>
-    ).detail;
-    await this.#sendLines(lineNos, expectedEdit);
-  }
-
-  async #sendLines(lineNos: number[], expectedEdit: BillEditExpected | null): Promise<void> {
-    const billId = this.activeTabId;
-    if (billId === undefined) return;
-    const composition = this.#billComposition([billId]);
-    if (composition === null) return;
-    if (
-      expectedEdit == null ||
-      expectedEdit.billId !== billId ||
-      !this.#billChoiceCurrent(expectedEdit)
-    ) {
-      this.errorKey = { code: "draft.out_of_date" };
-      return;
-    }
-    const live = () =>
-      this.#billCompositionCurrent(composition) && this.#billChoiceCurrent(expectedEdit);
-    this.errorKey = undefined;
-    try {
-      if (!(await this.#partyKitchenNote.flush()) || !live()) return;
-      const party = this.orderParty;
-      if (party === null) return;
-      const allergy = await this.#tableAllergy.prepare(
-        party.id,
-        { kind: "lines", orderId: billId, lineNos },
-        live,
-      );
-      if (allergy === null) return;
-      const written = await this.#tableAllergy.write(allergy, (command, signal) =>
-        composition.api.sendLines(billId, lineNos, expectedEdit, command, {
-          signal,
-        }),
-      );
-      if (written === null) return;
-    } catch (error) {
-      if (!live()) return;
-      await this.#onReleaseRefusal(error, "send");
-      return;
-    }
-    if (live()) await this.#loadTabLines();
-  }
-
-  #cancellationCurrent(
-    open: Pick<
-      CancellingItem,
-      "partyId" | "billId" | "session" | "visit" | "api" | "bill" | "counter"
-    >,
-  ): boolean {
-    return (
-      this.isConnected &&
-      open.api === this.api &&
-      open.session === this.#operatorSession &&
-      (open.counter !== undefined
-        ? this.screen === "counter" &&
-          this.#store.id === open.billId &&
-          this.#store.loadGeneration === open.counter.load
-        : open.bill !== null &&
-          this.#billCompositionCurrent(open.bill) &&
-          this.orderParty?.id === open.partyId &&
-          !this.#hasLeftOrder(open.billId, open.visit))
-    );
-  }
-
-  #cancellationPaymentAvailable(row: RefundableTender): boolean {
-    return (
-      (row.method === "cash" || row.method === "card") &&
-      row.pendingRefundId === null &&
-      compareDecimal(decimal(row.appliedRemaining), decimal("0")) > 0
-    );
-  }
-
-  #cancellationRefundAvailable(open: CancellingItem): boolean {
-    return (
-      open.consent.context.billStatus === "settled" &&
-      open.consent.saleId !== undefined &&
-      this.#tenderRefundSession !== undefined &&
-      open.refundableTenders.some(
-        (row) => this.#cancellationPaymentAvailable(row) && this.#refundMethodAllowed(row),
-      )
-    );
-  }
-
-  async #cancellationTenders(
-    api: TillApi,
-    consent: CancellationRead,
-    signal?: AbortSignal,
-  ): Promise<RefundableTender[]> {
-    return consent.context.billStatus === "settled" &&
-      consent.saleId !== undefined &&
-      this.#tenderRefundSession !== undefined
-      ? api.getRefundableTenders(consent.saleId, { signal })
-      : [];
-  }
-
-  #closeCancelItem(): void {
-    this.#cancelItemRead?.controller.abort();
-    this.#cancelItemRead = undefined;
-    this.cancellingItem = null;
-  }
-
-  async #onCancelItem(event: CustomEvent<{ lineId: string; lineIds?: string[] }>): Promise<void> {
-    if (
-      this.cancellingItem !== null ||
-      this.#cancelItemRead !== undefined ||
-      this.adjusting !== null ||
-      this.#adjustOpening ||
-      this.groupCommandBusy ||
-      this.orderParty === null ||
-      this.activeTabId === undefined
-    )
-      return;
-    const lineId = event.detail.lineId;
-    const lineIds = event.detail.lineIds === undefined ? {} : { lineIds: event.detail.lineIds };
-    const line = this.tabLines.find((row) => row.id === lineId && row.parentLineNo == null);
-    const recorded = [
-      ...(this.currentOrders?.ungrouped ?? []),
-      ...(this.currentOrders?.groups.flatMap((group) => group.rows) ?? []),
-    ].find((row) => row.lineId === lineId && row.workingOrderId === this.activeTabId);
-    if (line === undefined && recorded === undefined) return;
-    const bill = this.#billComposition([this.activeTabId]);
-    if (bill === null) return;
-    const opening = {
-      bill,
-      partyId: this.orderParty.id,
-      billId: this.activeTabId,
-      session: this.#operatorSession,
-      visit: this.#orderVisit,
-      api: this.api,
-      controller: new AbortController(),
-    };
-    this.#cancelItemRead = opening;
-    this.errorKey = undefined;
-    try {
-      const consent = await opening.api.getCancellation(opening.partyId, lineId, {
-        signal: opening.controller.signal,
-        ...lineIds,
-      });
-      if (this.#cancelItemRead !== opening || !this.#cancellationCurrent(opening)) return;
-      const refundableTenders = await this.#cancellationTenders(
-        opening.api,
-        consent,
-        opening.controller.signal,
-      );
-      if (this.#cancelItemRead !== opening || !this.#cancellationCurrent(opening)) return;
-      if (consent.billId !== opening.billId || !this.#billCompositionUnchanged(opening.bill))
-        return;
-      this.cancellingItem = {
-        ...opening,
-        id: ++this.#cancelItems,
-        lineId,
-        ...lineIds,
-        name: line?.name ?? recorded?.name ?? "",
-        unitPrecision: line?.unitPrecision ?? recorded?.unitPrecision ?? 0,
-        consent,
-        refundableTenders,
-        busy: false,
-        refusal: "",
-      };
-    } catch (error) {
-      if (this.#cancelItemRead === opening && this.#cancellationCurrent(opening))
-        this.errorKey = {
-          code: (error as { code?: string } | undefined)?.code ?? "server.internal",
-        };
-    } finally {
-      if (this.#cancelItemRead === opening) this.#cancelItemRead = undefined;
-    }
-  }
-
-  async #onCancelItemChoice(event: CustomEvent<CancelItemChoice>): Promise<void> {
-    event.stopPropagation();
-    const open = this.cancellingItem;
-    if (
-      open === null ||
-      open.busy ||
-      open.reasonsLoading === true ||
-      open.approval !== undefined ||
-      !this.#cancellationCurrent(open) ||
-      event.detail.lineId !== open.lineId
-    )
-      return;
-    if (!this.#cancellationReady(open)) return;
-    const choice = event.detail;
-    if (choice.outcome === "remove_charge") {
-      if (choice.consent.context.stage === "started" || choice.preparationStarted === true)
-        await this.#previewItemCancellation(open, choice);
-      else await this.#sendItemCancellation(open, choice);
-      return;
-    }
-    if (choice.outcome === "keep_charge" || choice.outcome === "refund")
-      await this.#sendItemCancellation(open, choice);
-  }
-
-  async #loadCancelReasons(event: Event): Promise<void> {
-    event.stopPropagation();
-    const open = this.cancellingItem;
-    if (open === null || open.busy || open.reasonsLoading || !this.#cancellationReady(open)) return;
-    this.cancellingItem = { ...open, reasonsLoading: true, refusal: "" };
-    try {
-      const reasons = await open.api.listAdjustmentReasons();
-      if (this.cancellingItem?.id !== open.id || !this.#cancellationReady(open)) return;
-      this.cancellingItem = {
-        ...this.cancellingItem!,
-        reasons,
-        reasonsLoading: false,
-        refusal: "",
-      };
-    } catch {
-      if (this.cancellingItem?.id === open.id && this.#cancellationCurrent(open))
-        this.cancellingItem = {
-          ...this.cancellingItem,
-          reasonsLoading: false,
-          refusal: t("adjust.reasons_error"),
-        };
-    }
-  }
-
-  /** A reason the server no longer accepts may have been deleted or changed, so the list is read
-   * again; if that read fails, the reasons already shown stay. */
-  async #rereadCancelReasons(refused: CancellingItem): Promise<void> {
-    this.cancellingItem = { ...refused, reasonsLoading: true };
-    let reasons = refused.reasons;
-    try {
-      reasons = await refused.api.listAdjustmentReasons();
-    } catch {
-      // The refusal already says to choose another reason.
-    }
-    if (this.#itemCancellationShown(refused))
-      this.cancellingItem = { ...this.cancellingItem!, reasons, reasonsLoading: false };
-  }
-
-  async #previewItemCancellation(open: CancellingItem, choice: CancelItemChoice): Promise<void> {
-    this.cancellingItem = { ...open, busy: true, refusal: "", refusalField: null };
-    try {
-      const preview = await open.api.previewAdjustment(open.billId, {
-        expectedEdit: open.counter?.expectedEdit ?? open.bill?.expectedEdits[0] ?? null,
-        expectedRevision: choice.consent.billRevision,
-        lineId: open.lineId,
-        ...(open.lineIds === undefined ? {} : { lineIds: open.lineIds }),
-        action: "cancel",
-        quantity: choice.quantity,
-        reasonId: choice.reasonId!,
-        note: choice.note ?? null,
-      });
-      if (!this.#cancellationReady(open)) return;
-      if (preview.needsApproval === null) {
-        await this.#sendItemCancellation(open, choice);
-        return;
-      }
-      const limit = limited(TABLE_REQUEST_LIMIT_MS);
-      let authorizers: StaffMember[];
-      try {
-        authorizers = await open.api.listRefundAuthorizers({ signal: limit.signal });
-      } finally {
-        limit.done();
-      }
-      if (!this.#cancellationReady(open)) return;
-      this.cancellingItem = {
-        ...open,
-        busy: false,
-        refusal: "",
-        approval: {
-          choice: structuredClone(choice),
-          authorizers,
-          error: null,
-        },
-      };
-    } catch (error) {
-      if (this.#itemCancellationShown(open))
-        await this.#refuseItemCancellation(open, choice, error, "preview");
-    }
-  }
-
-  async #onCancelApprover(
-    event: CustomEvent<{ personId: string; pin: string }>,
-    offered: CancellingItem,
-  ): Promise<void> {
-    event.stopPropagation();
-    const open = this.cancellingItem;
-    if (
-      open === null ||
-      open.id !== offered.id ||
-      open.approval !== offered.approval ||
-      open.busy ||
-      open.approval === undefined ||
-      !this.#cancellationReady(open)
-    )
-      return;
-    await this.#sendItemCancellation(
-      { ...open, approval: { ...open.approval, error: null } },
-      open.approval.choice,
-      event.detail,
-    );
-  }
-
-  #itemCancellationShown(open: CancellingItem): boolean {
-    return this.#cancellationCurrent(open) && this.cancellingItem?.id === open.id;
-  }
-
-  #cancellationReady(open: CancellingItem): boolean {
-    if (!this.#itemCancellationShown(open)) return false;
-    if (
-      open.counter !== undefined
-        ? this.#counterStillAdjustable({ orderId: open.billId, revision: open.counter.revision })
-        : open.bill !== null && this.#billCompositionUnchanged(open.bill)
-    )
-      return true;
-    if (this.cancellingItem?.id === open.id)
-      this.cancellingItem = {
-        ...open,
-        busy: false,
-        approval: undefined,
-        refusal: codeMessage("draft.out_of_date"),
-      };
-    return false;
-  }
-
-  async #sendItemCancellation(
-    open: CancellingItem,
-    choice: CancelItemChoice,
-    approver?: { personId: string; pin: string },
-  ): Promise<void> {
-    if (!this.#cancellationReady(open)) return;
-    if (choice.outcome === "refund" && !this.#cancellationRefundAvailable(open)) return;
-    const command: CancelItemRequest = {
-      expectedEdit: open.counter?.expectedEdit ?? open.bill?.expectedEdits[0] ?? null,
-      ...(open.lineIds === undefined ? {} : { lineIds: open.lineIds }),
-      quantity: choice.quantity,
-      outcome: choice.outcome === "refund" ? "keep_charge" : choice.outcome,
-      ...(choice.outcome === "refund" ? { refundHandoff: true } : {}),
-      ...(choice.outcome === "refund" && choice.withFree !== undefined
-        ? { withFree: [...choice.withFree] }
-        : {}),
-      ...(choice.preparationStarted === undefined
-        ? {}
-        : { preparationStarted: choice.preparationStarted }),
-      ...(open.partyId === null ? {} : { expectedPartyRevision: choice.consent.revision }),
-      expectedBillRevision: choice.consent.billRevision,
-      expectedContext: structuredClone(choice.consent.context),
-      submissionId: crypto.randomUUID(),
-      ...(choice.reasonId === undefined ? {} : { reasonId: choice.reasonId }),
-      ...(choice.note === undefined ? {} : { note: choice.note }),
-      ...(approver === undefined ? {} : { approver }),
-    };
-    this.cancellingItem = { ...open, busy: true, refusal: "", refusalField: null };
-    const limit = limited(TABLE_REQUEST_LIMIT_MS);
-    try {
-      const answer = await this.#resend(
-        (signal) =>
-          open.api.cancelItem(open.partyId ?? { billId: open.billId }, open.lineId, command, {
-            signal,
-          }),
-        limit.signal,
-        () => this.#cancellationCurrent(open),
-      );
-      if (!this.#itemCancellationShown(open)) return;
-      if (open.partyId !== null) this.#notePartyRevision(open.partyId, answer.revision);
-      this.#closeCancelItem();
-      if (answer.invoice !== undefined) {
-        this.result = answer.invoice;
-        this.#showTicket(open.billId, true, {
-          surface: open.counter === undefined ? "table" : "counter",
-          cashChange: null,
-        });
-      }
-      if (open.counter !== undefined) await this.#reloadCounterOrder(open.billId, open.session);
-      else await this.#rereadAmounts(open.billId, open.visit);
-      if (choice.outcome === "refund" && this.#cancellationCurrent(open)) {
-        await this.updateComplete;
-        const fill = cancelRefundFill(open, choice, answer.refundLinks ?? []);
-        // Kitchen cancellation is committed before entering the independently retried refund flow.
-        this.#requestLeave(() =>
-          this.#openHistoricalReceipt(
-            {
-              saleId: open.consent.saleId!,
-              workingOrderId: open.billId,
-              refundId: null,
-            },
-            open,
-            fill,
-          ),
-        );
-      }
-    } catch (error) {
-      if (!this.#itemCancellationShown(open)) return;
-      await this.#refuseItemCancellation(
-        open,
-        choice,
-        error,
-        approver === undefined ? "apply" : "approved",
-        limit.signal,
-        approver?.personId,
-      );
-    } finally {
-      limit.done();
-    }
-  }
-
-  async #refuseItemCancellation(
-    open: CancellingItem,
-    choice: CancelItemChoice,
-    error: unknown,
-    stage: "preview" | "apply" | "approved",
-    signal?: AbortSignal,
-    approverId?: string,
-  ): Promise<void> {
-    if (!this.#itemCancellationShown(open)) return;
-    const code = (error as { code?: string } | undefined)?.code ?? "server.internal";
-    const reason = (error as { reason?: unknown } | undefined)?.reason;
-    const said =
-      code === "tab.free_item_with_dish"
-        ? codeMessage(code, undefined, { reason })
-        : codeMessage(code);
-    const checking = this.#billDiscounts.ask(error, {
-      counter: open.counter !== undefined,
-      wording: checkWording("cancel"),
-      close: () => this.#closeCancelItem(),
-      reread: () =>
-        open.counter === undefined
-          ? this.#rereadAmounts(open.billId, open.visit)
-          : this.#reloadCounterOrder(open.billId, open.session),
-    });
-    if (checking) return void (await checking);
-    if (
-      code === "tab.cancel_context_changed" ||
-      (code === "tab.free_item_with_dish" && reason === "not_listed")
-    ) {
-      try {
-        const consent = await open.api.getCancellation(
-          open.partyId ?? { billId: open.billId },
-          open.lineId,
-          {
-            signal,
-            ...(open.lineIds === undefined ? {} : { lineIds: open.lineIds }),
-          },
-        );
-        if (!this.#itemCancellationShown(open)) return;
-        const refundableTenders = await this.#cancellationTenders(open.api, consent, signal);
-        if (!this.#itemCancellationShown(open)) return;
-        this.#closeCancelItem();
-        if (consent.billId !== open.billId) return;
-        this.cancellingItem = {
-          ...open,
-          id: ++this.#cancelItems,
-          consent,
-          refundableTenders,
-          approval: undefined,
-          busy: false,
-          refusal: said,
-        };
-      } catch {
-        if (this.#itemCancellationShown(open)) {
-          this.#closeCancelItem();
-          this.errorKey = { code };
-        }
-      }
-    } else if (
-      stage === "apply" &&
-      choice.outcome === "refund" &&
-      code === "authorization.not_permitted"
-    ) {
-      this.cancellingItem = { ...open, busy: true, refusal: "" };
-      const limit = limited(TABLE_REQUEST_LIMIT_MS);
-      try {
-        const authorizers = await open.api.listRefundAuthorizers({ signal: limit.signal });
-        if (!this.#cancellationReady(open)) return;
-        this.cancellingItem = {
-          ...open,
-          busy: false,
-          refusal: "",
-          approval: { choice: structuredClone(choice), authorizers, error: null },
-        };
-      } catch {
-        if (this.#itemCancellationShown(open))
-          this.cancellingItem = { ...open, busy: false, refusal: codeMessage("server.internal") };
-      } finally {
-        limit.done();
-      }
-    } else if (
-      approverId !== undefined &&
-      APPROVER_REFUSALS.has(code) &&
-      open.approval !== undefined
-    ) {
-      this.cancellingItem = {
-        ...open,
-        busy: false,
-        approval: { ...open.approval, error: approverRefusal(error, approverId) },
-      };
-    } else if (stage !== "preview" && isNetworkFailure(error)) {
-      this.#closeCancelItem();
-      if (open.counter !== undefined) {
-        const read = await this.#reloadCounterOrder(open.billId, open.session);
-        if (
-          read !== "gone" &&
-          this.isConnected &&
-          open.api === this.api &&
-          !this.#hasLeftCounterOrder(open.billId, open.session)
-        )
-          this.errorKey = read === "read" ? "adjust.unconfirmed" : "adjust.unconfirmed_unread";
-      } else {
-        await this.#rereadAmounts(open.billId, open.visit);
-        if (
-          this.#cancellationCurrent(open) &&
-          (this.errorKey === undefined || this.errorKey === "table.reread_failed")
-        )
-          this.errorKey = "adjust.unconfirmed";
-      }
-    } else {
-      const field = refusalField(code, "cancel", open.unitPrecision === 0);
-      const belowPaid = listedDiscountsOf(error);
-      const refused: CancellingItem = {
-        ...open,
-        busy: false,
-        approval: undefined,
-        refusal: belowPaid === null ? said : "",
-        belowPaid,
-        refusalField: field === "quantity" || field === "reason" || field === "note" ? field : null,
-        reasons:
-          code === "adjustment.note_required"
-            ? open.reasons?.map((reason) =>
-                reason.id === choice.reasonId ? { ...reason, noteRequired: true } : reason,
-              )
-            : open.reasons,
-      };
-      if (REASON_REFUSALS.has(code)) await this.#rereadCancelReasons(refused);
-      else this.cancellingItem = refused;
-      if (
-        (isBillMoneyRefusal(error) || code === "product.unavailable") &&
-        this.#cancellationCurrent(open)
-      ) {
-        if (open.counter !== undefined) await this.#reloadCounterOrder(open.billId, open.session);
-        else await this.#rereadAmounts(open.billId, open.visit);
-      }
-      if (DRAFT_REFUSALS.has(code)) await this.#refreshBillDraft();
-    }
-  }
-
   async #openCounterCancellation(target: AdjustTarget): Promise<void> {
     const billId = this.#store.id;
     if (!this.#counterStillAdjustable({ orderId: billId, revision: this.#store.revision })) return;
@@ -11707,7 +10780,8 @@ export class TillApp extends LitElement {
           ...(target.lineIds === undefined ? {} : { lineIds: target.lineIds }),
         },
       );
-      if (this.#cancelItemRead !== opening || !this.#cancellationCurrent(opening)) return;
+      if (this.#cancelItemRead !== opening || !this.#itemCancellation.cancellationCurrent(opening))
+        return;
       if (consent.billId !== billId) return;
       this.cancellingItem = {
         ...opening,
@@ -11724,7 +10798,7 @@ export class TillApp extends LitElement {
         refusal: "",
       };
     } catch (error) {
-      if (this.#cancelItemRead === opening && this.#cancellationCurrent(opening))
+      if (this.#cancelItemRead === opening && this.#itemCancellation.cancellationCurrent(opening))
         this.errorKey = { code: (error as { code?: string })?.code ?? "server.internal" };
     } finally {
       if (this.#cancelItemRead === opening) this.#cancelItemRead = undefined;
@@ -13610,13 +12684,15 @@ export class TillApp extends LitElement {
         )
           continue;
         if (!budgets.has(consent.saleId)) {
-          const payments = await this.#cancellationTenders(
+          const payments = await this.#itemCancellation.cancellationTenders(
             asked.api,
             consent,
             opening.controller.signal,
           );
           if (!current()) return;
-          const available = payments.filter((row) => this.#cancellationPaymentAvailable(row));
+          const available = payments.filter((row) =>
+            this.#itemCancellation.cancellationPaymentAvailable(row),
+          );
           const eligible = available.filter((row) => this.#refundMethodAllowed(row));
           refundAtTill ||= available.length > 0 && eligible.length === 0;
           budgets.set(
@@ -14738,6 +13814,174 @@ export class TillApp extends LitElement {
     const { bills } = await this.#rereadBillsAfterPrint();
     this.#onTicketFoundAfterRefusal(asked, bills);
     if (this.#billCompositionCurrent(asked)) await this.#refreshBillDraft();
+  }
+
+  readonly #tableServiceActions = this.#createTableServiceActions(this);
+
+  #createTableServiceActions(app: TillApp): TableServiceActions {
+    return new TableServiceActions({
+      get api() {
+        return app.api;
+      },
+      get isConnected() {
+        return app.isConnected;
+      },
+      get operatorSession() {
+        return app.#operatorSession;
+      },
+      get orderVisit() {
+        return app.#orderVisit;
+      },
+      get orderParty() {
+        return app.orderParty;
+      },
+      get activeTabId() {
+        return app.activeTabId;
+      },
+      get tabLines() {
+        return app.tabLines;
+      },
+      get currentOrders() {
+        return app.currentOrders;
+      },
+      get partyKitchenNote() {
+        return app.#partyKitchenNote;
+      },
+      get tableAllergy() {
+        return app.#tableAllergy;
+      },
+      get errorKey() {
+        return app.errorKey;
+      },
+      set errorKey(value) {
+        app.errorKey = value;
+      },
+      get groupCommandBusy() {
+        return app.groupCommandBusy;
+      },
+      set groupCommandBusy(value) {
+        app.groupCommandBusy = value;
+      },
+      get servedCommand() {
+        return app.servedCommand;
+      },
+      set servedCommand(value) {
+        app.servedCommand = value;
+      },
+      onPartyOutOfDate: (error) => app.#onPartyOutOfDate(error),
+      retakePartyFromFloor: () => app.#retakePartyFromFloor(),
+      loadTabLines: () => app.#loadTabLines(),
+      lineOrExcessError: (error, cause) => app.#lineOrExcessError(error, cause),
+      refuseWithGroupsUnread: () => app.#refuseWithGroupsUnread(),
+      notePartyRevision: (partyId, revision) => app.#notePartyRevision(partyId, revision),
+      billChoiceCurrent: (expected) => app.#billChoiceCurrent(expected),
+      billComposition: (billIds) => app.#billComposition(billIds),
+      billCompositionCurrent: (composition) => app.#billCompositionCurrent(composition),
+      billChoiceEdit: (billId) => app.#billChoiceEdit(billId),
+      orderScreenShown: () => app.#orderScreenShown(),
+      takeServedFromMealEnd: (partyId, items, sent, answer) =>
+        app.#takeServedFromMealEnd(partyId, items, sent, answer),
+      partyRequest: (party, revision, request, current) =>
+        app.#partyRequest(party, revision, request, current),
+    });
+  }
+
+  readonly #itemCancellation = this.#createItemCancellation(this);
+
+  #createItemCancellation(app: TillApp): ItemCancellation {
+    return new ItemCancellation({
+      get api() {
+        return app.api;
+      },
+      get isConnected() {
+        return app.isConnected;
+      },
+      get operatorSession() {
+        return app.#operatorSession;
+      },
+      get orderVisit() {
+        return app.#orderVisit;
+      },
+      get screen() {
+        return app.screen;
+      },
+      get store() {
+        return app.#store;
+      },
+      get orderParty() {
+        return app.orderParty;
+      },
+      get activeTabId() {
+        return app.activeTabId;
+      },
+      get tabLines() {
+        return app.tabLines;
+      },
+      get currentOrders() {
+        return app.currentOrders;
+      },
+      get adjusting() {
+        return app.adjusting;
+      },
+      get adjustOpening() {
+        return app.#adjustOpening;
+      },
+      get groupCommandBusy() {
+        return app.groupCommandBusy;
+      },
+      get tenderRefundSession() {
+        return app.#tenderRefundSession;
+      },
+      get updateComplete() {
+        return app.updateComplete;
+      },
+      get billDiscounts() {
+        return app.#billDiscounts;
+      },
+      get errorKey() {
+        return app.errorKey;
+      },
+      set errorKey(value) {
+        app.errorKey = value;
+      },
+      get cancelItemRead() {
+        return app.#cancelItemRead;
+      },
+      set cancelItemRead(value) {
+        app.#cancelItemRead = value;
+      },
+      get cancellingItem() {
+        return app.cancellingItem;
+      },
+      set cancellingItem(value) {
+        app.cancellingItem = value;
+      },
+      get cancelItems() {
+        return app.#cancelItems;
+      },
+      set cancelItems(value) {
+        app.#cancelItems = value;
+      },
+      setResult: (result) => {
+        app.result = result;
+      },
+      billComposition: (billIds) => app.#billComposition(billIds),
+      billCompositionCurrent: (composition) => app.#billCompositionCurrent(composition),
+      billCompositionUnchanged: (composition) => app.#billCompositionUnchanged(composition),
+      hasLeftOrder: (billId, visit) => app.#hasLeftOrder(billId, visit),
+      hasLeftCounterOrder: (billId, session) => app.#hasLeftCounterOrder(billId, session),
+      refundMethodAllowed: (row) => app.#refundMethodAllowed(row),
+      counterStillAdjustable: (open) => app.#counterStillAdjustable(open),
+      resend: (send, signal, live) => app.#resend(send, signal, live),
+      notePartyRevision: (partyId, revision) => app.#notePartyRevision(partyId, revision),
+      showTicket: (billId, issued, settlement) => app.#showTicket(billId, issued, settlement),
+      reloadCounterOrder: (billId, session) => app.#reloadCounterOrder(billId, session),
+      rereadAmounts: (billId, visit) => app.#rereadAmounts(billId, visit),
+      requestLeave: (proceed) => app.#requestLeave(proceed),
+      openHistoricalReceipt: (row, cancellation, fill) =>
+        app.#openHistoricalReceipt(row, cancellation, fill),
+      refreshBillDraft: () => app.#refreshBillDraft(),
+    });
   }
 
   /** The bill this sign-in's Print the bill request is out for: that bill takes no other action
@@ -18293,7 +17537,7 @@ export class TillApp extends LitElement {
       .finishRefused=${this.finishRefused}
       .mealEnd=${this.#mealEndShown()}
       .mealEndRefusal=${this.#saidInDialog()?.text ?? null}
-      .mealEndServedToast=${this.#renderServedToast(this.#currentServedCommand(), true)}
+      .mealEndServedToast=${this.#tableServiceActions.renderServedToast(this.#tableServiceActions.currentServedCommand(), true)}
       .canMarkServed=${this.capabilities.includes("hand-over-orders")}
       .canPrintReceipt=${this.#mayPrintReceipt}
       .takesPayment=${this.permissions.includes("payment.take")}
@@ -18519,7 +17763,7 @@ export class TillApp extends LitElement {
           .finishRefused=${this.finishRefused}
           .mealEnd=${this.#mealEndShown()}
           .mealEndRefusal=${this.#saidInDialog()?.text ?? null}
-          .mealEndServedToast=${this.#renderServedToast(this.#currentServedCommand(), true)}
+          .mealEndServedToast=${this.#tableServiceActions.renderServedToast(this.#tableServiceActions.currentServedCommand(), true)}
           .canMarkServed=${this.capabilities.includes("hand-over-orders")}
           .canPrintReceipt=${this.#mayPrintReceipt}
           .takesPayment=${this.permissions.includes("payment.take")}
@@ -18777,7 +18021,7 @@ export class TillApp extends LitElement {
     const coveringSignIn = salesWait !== undefined && mainServerStrip === undefined;
     const attendanceMessage = this.attendancePage ? this.#ownTime.attendanceMessage(true) : "";
     const { lateSendWindow, lateSendApproval } = this;
-    const served = this.#currentServedCommand();
+    const served = this.#tableServiceActions.currentServedCommand();
     const errorLine = (error: CounterError) => {
       const said = errorText(
         error,
@@ -18952,25 +18196,25 @@ export class TillApp extends LitElement {
         @check-dead-ends=${(event: Event) => void this.#onCheckDeadEnds(event)}
         @take-over-draft=${(event: Event) => void this.#onTakeOverDraft(event)}
         @resolve-draft-candidate=${(event: CustomEvent<{ candidate: RetainedDraftCandidate; apply: boolean }>) => void this.#onResolveDraftCandidate(event)}
-        @fire-group=${(event: Event) => void this.#onFireGroup(event)}
-        @fire-held-line=${(event: Event) => void this.#onFireHeldLine(event)}
-        @reorder-groups=${(event: Event) => void this.#onReorderGroups(event)}
-        @move-group-line=${(event: Event) => void this.#onMoveGroupLine(event)}
-        @split-group-line=${(event: Event) => void this.#onSplitGroupLine(event)}
-        @serve-lines=${(event: Event) => void this.#onServeLines(event)}
-        @unserve-lines=${(event: Event) => void this.#onUnserveLines(event)}
-        @serve-group=${(event: Event) => void this.#onServeGroup(event)}
-        @snooze-group=${(event: Event) => void this.#onSnoozeGroup(event)}
-        @unsnooze-group=${(event: Event) => void this.#onUnsnoozeGroup(event)}
-        @set-line-course=${(event: Event) => void this.#onSetLineCourse(event)}
-        @send-lines=${(event: Event) => void this.#onSendLines(event)}
+        @fire-group=${(event: Event) => void this.#tableServiceActions.onFireGroup(event)}
+        @fire-held-line=${(event: Event) => void this.#tableServiceActions.onFireHeldLine(event)}
+        @reorder-groups=${(event: Event) => void this.#tableServiceActions.onReorderGroups(event)}
+        @move-group-line=${(event: Event) => void this.#tableServiceActions.onMoveGroupLine(event)}
+        @split-group-line=${(event: Event) => void this.#tableServiceActions.onSplitGroupLine(event)}
+        @serve-lines=${(event: Event) => void this.#tableServiceActions.onServeLines(event)}
+        @unserve-lines=${(event: Event) => void this.#tableServiceActions.onUnserveLines(event)}
+        @serve-group=${(event: Event) => void this.#tableServiceActions.onServeGroup(event)}
+        @snooze-group=${(event: Event) => void this.#tableServiceActions.onSnoozeGroup(event)}
+        @unsnooze-group=${(event: Event) => void this.#tableServiceActions.onUnsnoozeGroup(event)}
+        @set-line-course=${(event: Event) => void this.#tableServiceActions.onSetLineCourse(event)}
+        @send-lines=${(event: Event) => void this.#tableServiceActions.onSendLines(event)}
         @move-station=${(event: CustomEvent<{ settled?: (opened: boolean) => void }>) =>
           void this.#stationChoices
             .openMoveStation(event)
             .finally(() => event.detail.settled?.(this.#stationChoices.moveOpen))}
         @open-make-at=${(event: Event) => void this.#stationChoices.openMakeAt(event)}
         @adjust=${(event: Event) => void this.#onAdjust(event)}
-        @cancel-item=${(event: CustomEvent<{ lineId: string; lineIds?: string[] }>) => void this.#onCancelItem(event)}
+        @cancel-item=${(event: CustomEvent<{ lineId: string; lineIds?: string[] }>) => void this.#itemCancellation.onCancelItem(event)}
         @change-line=${(event: Event) => void this.#onChangeLine(event)}
         @change-refusal-taken=${(event: CustomEvent<{ refusal: unknown; shown: boolean }>) => {
           event.stopPropagation();
@@ -19157,7 +18401,7 @@ export class TillApp extends LitElement {
           close-label=${t("table.submitted_close")}
           @wt-close=${() => (this.submittedNotice = null)}
         ></wt-toast>
-        ${this.#renderServedToast(served)}
+        ${this.#tableServiceActions.renderServedToast(served)}
         <till-make-now
           .items=${this.#makeNow.items}
           @dismiss=${this.#makeNow.dismiss}
