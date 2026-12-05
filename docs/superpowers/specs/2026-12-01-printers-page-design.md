@@ -95,7 +95,8 @@ The printers, tickets and agents in the frames are invented to show every state.
      - **Check the printer** (amber): the latest print failed for a reason other than the connection
        failures in decision 8. The second line gives the time, for example "Last print failed at
        18:11". In Spanish, the two lines are "Revisa la impresora" and "La última impresión
-       falló a las 18:11". Wording and colours settled by the owner on 4 December.
+       falló a las 18:11". The watcher relayed the owner's wording and amber choice in Lane E’s
+       `questions.md` on 4 December at 12:11 and 12:14.
      - **Turned off** (grey): the printer is disabled. A receipt printer's second line says
        “Add this printer again to use it.”
      - **Not used yet** (grey): it has never printed and nothing has failed.

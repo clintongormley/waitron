@@ -231,17 +231,18 @@ The visible list changes in 2b.
 **Decisions 1–12, frames p1–p3. About 220 product and 150 test lines, plus moved cells.**
 Managers can identify printers needing attention and see their use and connection in the list.
 
-On 4 December the owner settled the amber failure wording and colours in the spec’s decision 7.
+The watcher relayed the wording and colour decisions in Lane E’s `questions.md` on 4 December
+at 12:11 and 12:14. See the spec’s decision 7.
 
 - Extract the changed cells into `printer-list-presentation.ts` and use the facts from 2a.
   Put the status choice in one function. Turned off comes first, then Can't be reached for a
   missing local report or any of the three connection failure codes, then current office holds.
-  The newest other failure is amber **Printing failed** / **Error de impresión**, with
-  “Last try failed at HH:MM · N waiting” below it. Then come Not used yet and Working.
+  The newest other failure is amber **Check the printer** / **Revisa la impresora**, with
+  “Last print failed at HH:MM” and any waiting count below it. Then come Not used yet and Working.
   The green second line gives the portable holder or waiting count. Test the three connection
   codes and catch-all before and after a success, disabled, held, not seen and demo cases in
   `printer-list-presentation.test.ts`. Keep discovery's passive refresh and visibility expiry.
-- In `printers-screen.ts` reuse `wt-tabs`, `wt-data-table`, the queue's dot styles, and the
+- In `printers-screen.ts` reuse `wt-tabs`, `wt-data-table`, the queue's dot shape, and the
   profile and station reads. Add decision 5's lead and move Add beside the title on all tabs.
   Keep direct URLs, the no-active-agent default and still-applicable table preferences. Show
   Name, Status, Prints, Reached through, Last printed and the row menu. Put attention first with
@@ -250,7 +251,7 @@ On 4 December the owner settled the amber failure wording and colours in the spe
   will reuse it. Cover drawing, sorting and filtering in the screen suites.
 - Use the shared empty sentence with the page's Add action. Decision 31's full p9 treatment goes
   with Add. Update both guides and the backlog. Compare p1–p3 at 390 px and desktop in both
-  themes and languages. Send the watcher one desktop light English picture of Printing failed
+  themes and languages. Send the watcher one desktop light English picture of Check the printer
   beside Working for the owner's decision. Show all the pictures to Lane P, then the owner.
   Wait for the owner's status and visual decisions before landing.
 
