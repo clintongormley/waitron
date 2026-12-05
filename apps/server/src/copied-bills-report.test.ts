@@ -272,11 +272,18 @@ it("a printed bill paid in part through Pay for items lists the reopened and spl
   const paid = await send(venue.app, venue.cookie, "POST", path, { ...body, tendered: "18.00" });
   expect(paid.status, JSON.stringify(paid.json)).toBe(200);
   const splitOff = saleOf(paid.json.billId as string).invoice;
-  // Read as a box that issued neither invoice, the receipt is the old box's invoice.
+  // Read as a box that issued neither invoice, the receipt is the old box's invoice; crediting it
+  // settled it with no money taken.
   const otherBox = randomUUID();
-  expect(await rowOf(billId, otherBox)).toMatchObject({
+  const asOther = await rowOf(billId, otherBox);
+  expect(asOther).toMatchObject({
     invoices: [],
-    oldInvoice: { number: receipt, source: "printed", paid: true },
+    oldInvoice: {
+      number: receipt,
+      source: "printed",
+      paid: false,
+      correctives: [expect.any(String)],
+    },
     twoInvoices: null,
   });
 
@@ -284,14 +291,14 @@ it("a printed bill paid in part through Pay for items lists the reopened and spl
 
   const row = await rowOf(billId);
   expect(row.invoices).toMatchObject([
-    { number: receipt, correctives: [expect.any(String)] },
+    { number: receipt, correctives: asOther.oldInvoice!.correctives },
     { number: splitOff, correctives: [] },
   ]);
   expect(row.twoInvoices).toEqual({ vatOld: "4.82" });
 
   expect(await rowOf(billId, otherBox)).toMatchObject({
     invoices: [],
-    oldInvoice: { number: `OLD-${billId}/1`, source: "returned", paid: true },
+    oldInvoice: { number: `OLD-${billId}/1`, source: "returned", paid: true, correctives: [] },
     twoInvoices: null,
   });
 });

@@ -33,6 +33,7 @@ export interface CopiedBillRow {
     source: "returned" | "printed" | "typed";
     /** Null for a typed number. */
     paid: boolean | null;
+    correctives: string[];
   } | null;
   twoInvoices: { vatOld: Decimal } | null;
 }
@@ -46,11 +47,14 @@ interface Facts extends Record<string, unknown> {
   by: string | null;
   answered_at: string | null;
   typed: string | null;
+  own_id: string | null;
   own_node: string | null;
   own_paid: number;
+  printed_id: string | null;
   printed_code: string | null;
   printed_number: number | null;
   printed_paid: number | null;
+  returned_id: string | null;
   returned_code: string | null;
   returned_number: number | null;
   returned_paid: number | null;
@@ -64,8 +68,14 @@ interface Reached extends Record<string, unknown> {
   number: number;
 }
 
+type OldInvoice = Omit<NonNullable<CopiedBillRow["oldInvoice"]>, "correctives"> & {
+  saleId: string | null;
+};
+
+/** Settled with money taken: a credited or comped sale settles with no tender. */
 const PAID = (saleId: SQL) =>
-  sql`exists (select 1 from sale_settlements st where st.sale_id = ${saleId})`;
+  sql`(exists (select 1 from sale_settlements st where st.sale_id = ${saleId})
+    and exists (select 1 from tenders t where t.sale_id = ${saleId}))`;
 
 /** Every bill an emergency switch or a restore left for staff: those still marked, and those
  * answered, which clears the mark only for "Not paid". Newest opened first. */
@@ -94,10 +104,10 @@ export async function readCopiedBills(tx: Transaction, nodeId: string): Promise<
     select wo.id as id, wo.status as status, wo.before_restore as marked, wo.copied_fingerprint is not null as switched,
            a.answer as answer, p.display_name as by, a.answered_at as answered_at,
            a.old_invoice_number as typed,
-           os.node_id as own_node, ${PAID(sql`os.id`)} as own_paid,
-           psr.code as printed_code, ps.invoice_number as printed_number,
+           os.id as own_id, os.node_id as own_node, ${PAID(sql`os.id`)} as own_paid,
+           ps.id as printed_id, psr.code as printed_code, ps.invoice_number as printed_number,
            case when ps.id is null then null else ${PAID(sql`ps.id`)} end as printed_paid,
-           rsr.code as returned_code, rs.invoice_number as returned_number,
+           rs.id as returned_id, rsr.code as returned_code, rs.invoice_number as returned_number,
            case when rs.id is null then null else ${PAID(sql`rs.id`)} end as returned_paid,
            rs.vat_breakdown as returned_vat
     from working_orders wo
@@ -133,11 +143,17 @@ export async function readCopiedBills(tx: Transaction, nodeId: string): Promise<
     where r.id <> r.root and s.node_id = ${nodeId}
       and s.corrects_sale_id is null and s.credits_sale_id is null
     order by s.issued_at, s.rowid`);
-  const correctives = await readCorrectiveNumbers(
-    tx,
-    reached.map((row) => row.sale_id),
-  );
   const byBill = new Map(facts.map((row) => [row.id, row]));
+  const olds = new Map(
+    orders.map((order) => [
+      order.id,
+      oldInvoiceOf(byBill.get(order.id)!, order.invoiceNumber, nodeId),
+    ]),
+  );
+  const correctives = await readCorrectiveNumbers(tx, [
+    ...reached.map((row) => row.sale_id),
+    ...[...olds.values()].flatMap((old) => (old?.saleId ? [old.saleId] : [])),
+  ]);
 
   return orders.map((order): CopiedBillRow => {
     const fact = byBill.get(order.id)!;
@@ -155,7 +171,13 @@ export async function readCopiedBills(tx: Transaction, nodeId: string): Promise<
           correctives: correctives.get(row.sale_id) ?? [],
         })),
     ];
-    const oldInvoice = oldInvoiceOf(fact, order.invoiceNumber, nodeId);
+    const old = olds.get(order.id)!;
+    const oldInvoice = old && {
+      number: old.number,
+      source: old.source,
+      paid: old.paid,
+      correctives: (old.saleId !== null && correctives.get(old.saleId)) || [],
+    };
     return {
       billId: order.id,
       openedAt: order.at,
@@ -185,26 +207,25 @@ export async function readCopiedBills(tx: Transaction, nodeId: string): Promise<
   });
 }
 
-function oldInvoiceOf(
-  fact: Facts,
-  ownNumber: string | null,
-  nodeId: string,
-): CopiedBillRow["oldInvoice"] {
+function oldInvoiceOf(fact: Facts, ownNumber: string | null, nodeId: string): OldInvoice | null {
   if (fact.returned_code !== null)
     return {
+      saleId: fact.returned_id,
       number: formatInvoiceNumber(fact.returned_code, fact.returned_number!),
       source: "returned",
       paid: fact.returned_paid === 1,
     };
   if (fact.printed_code !== null)
     return {
+      saleId: fact.printed_id,
       number: formatInvoiceNumber(fact.printed_code, fact.printed_number!),
       source: "printed",
       paid: fact.printed_paid === 1,
     };
   if (ownNumber !== null && fact.own_node !== nodeId)
-    return { number: ownNumber, source: "printed", paid: fact.own_paid === 1 };
-  if (fact.answer === "paid_on_old_box") return { number: fact.typed, source: "typed", paid: null };
+    return { saleId: fact.own_id, number: ownNumber, source: "printed", paid: fact.own_paid === 1 };
+  if (fact.answer === "paid_on_old_box")
+    return { saleId: null, number: fact.typed, source: "typed", paid: null };
   return null;
 }
 

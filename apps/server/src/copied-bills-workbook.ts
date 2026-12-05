@@ -39,7 +39,7 @@ export async function renderCopiedBillsWorkbook(
       answer === null ? undefined : minute(answer.at, timeZone),
       text(bill.invoices.map(({ number }) => number).join(", ")),
       text(
-        bill.invoices
+        [...bill.invoices, ...(bill.oldInvoice === null ? [] : [bill.oldInvoice])]
           .flatMap(({ number, correctives }) => correctives.map((each) => `${each} (${number})`))
           .join(", "),
       ),

@@ -29,25 +29,25 @@ const cases: CopiedBillRow[] = [
     ...base,
     ending: "sold_on_old_box",
     answer: { kind: "sold_on_old_box", by: null, at, typedNumber: null },
-    oldInvoice: { number: "OLD-1", source: "returned", paid: true },
+    oldInvoice: { number: "OLD-1", source: "returned", paid: true, correctives: [] },
   },
   {
     ...base,
     ending: "paid_on_old_box",
     answer: { kind: "paid_on_old_box", by: "Anna", at, typedNumber: "T1-415" },
-    oldInvoice: { number: "T1-415", source: "typed", paid: null },
+    oldInvoice: { number: "T1-415", source: "typed", paid: null, correctives: [] },
   },
   {
     ...base,
     ending: "paid_on_old_box",
     answer: { kind: "paid_on_old_box", by: "Anna", at, typedNumber: null },
-    oldInvoice: { number: null, source: "typed", paid: null },
+    oldInvoice: { number: null, source: "typed", paid: null, correctives: [] },
   },
   {
     ...base,
     ending: "paid_on_old_box",
     answer: { kind: "paid_on_old_box", by: "Anna", at, typedNumber: null },
-    oldInvoice: { number: "R-7", source: "printed", paid: false },
+    oldInvoice: { number: "R-7", source: "printed", paid: false, correctives: [] },
   },
   {
     ...base,
@@ -58,12 +58,16 @@ const cases: CopiedBillRow[] = [
     counter: true,
     answer: { kind: "normal", by: "Anna", at, typedNumber: null },
     invoices: [
-      { number: "A-1", correctives: ["R-1"] },
+      { number: "A-1", correctives: ["R-1", "R-3"] },
       { number: "A-2", correctives: ["R-2"] },
     ],
-    oldInvoice: { number: "OLD-2", source: "returned", paid: false },
+    oldInvoice: { number: "OLD-2", source: "returned", paid: false, correctives: ["R-4"] },
   },
-  { ...base, ending: "cancelled", oldInvoice: { number: "R-8", source: "printed", paid: true } },
+  {
+    ...base,
+    ending: "cancelled",
+    oldInvoice: { number: "R-8", source: "printed", paid: true, correctives: [] },
+  },
 ];
 
 const sheet = async (rows: readonly CopiedBillRow[], language: "en" | "es", timeZone = "UTC") =>
@@ -110,7 +114,7 @@ it("writes each ending and the old invoice in English", async () => {
     "Closed as paid on the old box | Anna | 2026-11-30 21:15 |  |  | T1-415 | From staff&apos;s answer; no returned invoice is linked to this bill | T1-415",
     "Closed as paid on the old box | Anna | 2026-11-30 21:15 |  |  | Not known | From staff&apos;s answer; no returned invoice is linked to this bill",
     "Closed as paid on the old box | Anna | 2026-11-30 21:15 |  |  | R-7 | Printed on the old box, no payment",
-    "Paid | Anna | 2026-11-30 21:15 | A-1, A-2 | R-1 (A-1), R-2 (A-2) | OLD-2 | Received, no payment",
+    "Paid | Anna | 2026-11-30 21:15 | A-1, A-2 | R-1 (A-1), R-3 (A-1), R-2 (A-2), R-4 (OLD-2) | OLD-2 | Received, no payment",
     "Cancelled |  |  |  |  | R-8 | Printed on the old box, paid",
   ]);
   expect(rows[6]!.slice(2, 4)).toEqual(["Garden party", "Counter"]);
@@ -153,7 +157,7 @@ it("a bill with two invoices names the old box's VAT", async () => {
     [
       {
         ...cases[5]!,
-        oldInvoice: { number: "OLD-2", source: "returned", paid: true },
+        oldInvoice: { number: "OLD-2", source: "returned", paid: true, correctives: [] },
         twoInvoices: { vatOld: decimal("5.55") },
       },
     ],
