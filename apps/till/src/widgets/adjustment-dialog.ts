@@ -23,6 +23,7 @@ import { choiceRowStyles } from "./choice-styles.js";
 import { trackDialog } from "./track-dialog.js";
 import { amountEntry } from "./till-amount-entry.js";
 import { pressIfEnabled } from "../state/pad-keys.js";
+import { shownErrors } from "../state/shown-errors.js";
 import { formatDecimalInput, parseDecimalInput } from "@waitron/ui";
 import { currentLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -502,14 +503,8 @@ export class TillAdjustmentDialog extends LitElement {
     return errors;
   }
 
-  /** Every check once Continue was pressed; before that, only a typed amount's own. */
   #shownOwnErrors(): Map<Field, string> {
-    const own = this.#ownErrors();
-    if (this.attempted) return own;
-    const value = own.get("value");
-    return value === undefined || this.value.trim() === ""
-      ? new Map()
-      : new Map([["value", value]]);
+    return shownErrors(this.#ownErrors(), this.attempted, "value", this.value);
   }
 
   #refusalField(): Field | null {

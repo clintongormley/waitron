@@ -53,16 +53,6 @@ export const amountRefusal = (refusal: { code: string; field?: string } | null):
   refusal !== null &&
   (AMOUNT_REFUSALS.has(refusal.code) ||
     (refusal.code === "management.request_invalid" && refusal.field === "amount"));
-/** Every check once Next was pressed; before that, only a typed amount's own. */
-export function shownErrors(
-  own: ReadonlyMap<Field, string>,
-  attempted: boolean,
-  amount: string,
-): Map<Field, string> {
-  if (attempted) return new Map(own);
-  const error = own.get("amount");
-  return error === undefined || amount.trim() === "" ? new Map() : new Map([["amount", error]]);
-}
 /** A payment this device's profile does not take is held, as the preview refuses it. */
 export const usable = (way: GiveBackWay) => way.reason === null && way.allowedHere;
 export const payoutAvailable = (way: GiveBackWay) =>

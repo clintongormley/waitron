@@ -19,6 +19,7 @@ import { choiceStackStyles } from "./choice-styles.js";
 import { trackDialog } from "./track-dialog.js";
 import { amountEntry } from "./till-amount-entry.js";
 import { pressIfEnabled } from "../state/pad-keys.js";
+import { shownErrors } from "../state/shown-errors.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { AdjustmentReason, BillPaymentView } from "../api/payments-api.js";
@@ -456,14 +457,13 @@ export class TillBillRefundDialog extends LitElement {
     </wt-button>`;
   }
 
-  /** Every check once Continue was pressed; before that, only a typed part's own. */
   #shownOwnErrors(): Map<Field, string> {
-    const own = this.#ownErrors();
-    if (this.#feedback.attempted) return own;
-    const amount = own.get("amount");
-    return amount === undefined || this.typedAmountValue.trim() === ""
-      ? new Map()
-      : new Map([["amount", amount]]);
+    return shownErrors(
+      this.#ownErrors(),
+      this.#feedback.attempted,
+      "amount",
+      this.typedAmountValue,
+    );
   }
 
   #form(): TemplateResult {
