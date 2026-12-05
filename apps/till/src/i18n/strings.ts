@@ -1659,8 +1659,7 @@ export const en = {
   "table.sent_started": "Started",
   "table.change_to_new_order": "Back to New order",
   "table.change_taking_back": "Taking {dish} back to New order…",
-  "table.change_paid":
-    "This bill has taken a payment, so {dish} can't go back to New order. Use Cancel… and order it again.",
+  "table.change_paid": "This bill has taken a payment, so {dish} can't go back to New order.",
   "table.change_choice_gone": "{choice} is no longer offered for {dish}.",
   "table.change_choices_gone": "{choices} are no longer offered for {dish}.",
   "table.change_choice_gone_unknown": "A choice for {dish} is no longer offered.",
@@ -4700,7 +4699,7 @@ export const es: Record<StringKey, string> = {
   "table.change_to_new_order": "Vuelve a Nuevo pedido",
   "table.change_taking_back": "Devolviendo {dish} a Nuevo pedido…",
   "table.change_paid":
-    "Esta cuenta ya tiene un pago, así que {dish} no puede volver a Nuevo pedido. Usa Cancelar… y pídelo de nuevo.",
+    "Esta cuenta ya tiene un pago, así que {dish} no puede volver a Nuevo pedido.",
   "table.change_choice_gone": "{choice} ya no se ofrece para {dish}.",
   "table.change_choices_gone": "{choices} ya no se ofrecen para {dish}.",
   "table.change_choice_gone_unknown": "Una opción de {dish} ya no se ofrece.",

@@ -80,7 +80,7 @@ it("words a refusal from a bill that has taken a payment", async () => {
   const { settled } = await recall(vi.fn().mockRejectedValue({ code: "bill.payments_received" }));
   expect(settled).toHaveBeenCalledWith({
     refused: "bill.payments_received",
-    text: "This bill has taken a payment, so Steak can't go back to New order. Use Cancel… and order it again.",
+    text: "This bill has taken a payment, so Steak can't go back to New order.",
     cancelOnly: true,
   });
 });
