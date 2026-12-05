@@ -20,6 +20,7 @@ import { runEntry } from "./node-entry.js";
 import { type EntryDeps } from "./node-entry-deps.js";
 import { FRESH } from "./recovery-state.js";
 import { recoveryApp } from "./recovery-surface.js";
+import { NO_SECRETS } from "./testing/no-secrets.js";
 import { DECLARATION_PAGE_WORDS } from "./i18n/declaration-page.js";
 import { NOT_SET_UP_WORDS } from "./i18n/trust-page.js";
 import { TRADING_ENV_FILE } from "@waitron/store";
@@ -397,12 +398,15 @@ it("healthy recovery keeps its protected Retry on verified HTTPS and flushes its
     material.serverCertPem + material.serverKeyPem,
   );
   const onRetry = vi.fn(async () => {});
-  const server = await serveRecovery(recoveryApp({ state: FRESH, logDir: f.stateDir, onRetry }), {
-    stateDir: f.stateDir,
-    port: 0,
-    httpHost: "127.0.0.1",
-    log: () => {},
-  });
+  const server = await serveRecovery(
+    recoveryApp({ knownSecrets: NO_SECRETS, state: FRESH, logDir: f.stateDir, onRetry }),
+    {
+      stateDir: f.stateDir,
+      port: 0,
+      httpHost: "127.0.0.1",
+      log: () => {},
+    },
+  );
   closes.push(() => closeListener(server));
   const address = server.address();
   if (address === null || typeof address === "string") throw new Error("Expected TCP listener");

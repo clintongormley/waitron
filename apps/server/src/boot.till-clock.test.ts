@@ -40,6 +40,7 @@ import { mountTillApi } from "./till-api.js";
 import { makeFiscalBackend, systemClock } from "./till-backend.js";
 import { serveRecovery } from "./node-entry.js";
 import { recoveryApp } from "./recovery-surface.js";
+import { NO_SECRETS } from "./testing/no-secrets.js";
 import { FRESH } from "./recovery-state.js";
 
 const listener = vi.hoisted(() => ({
@@ -109,6 +110,7 @@ it("the real recovery listener serves its recovery status and no clock routes", 
     await writeFile(join(scratch, "tls", name), value);
   const requestedPort = await occupiedPort();
   const app = recoveryApp({
+    knownSecrets: NO_SECRETS,
     state: { ...FRESH, level: "recovery", failures: 3 },
     logDir: scratch,
     onRetry: async () => {},

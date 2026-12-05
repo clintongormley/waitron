@@ -4,6 +4,7 @@ import { mkdir } from "node:fs/promises";
 import { hashPassword } from "@waitron/identity";
 import { publishRestoreFlow } from "./restore-flow.js";
 import { recoveryApp } from "./recovery-surface.js";
+import { NO_SECRETS } from "./testing/no-secrets.js";
 import { FRESH } from "./recovery-state.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createHash, createPublicKey, verify } from "node:crypto";
@@ -1025,6 +1026,7 @@ it.each([false, true])(
     if (marked) await client.markRestored({ requestId: original.requestId, pointId: point.id });
     await writeFile(join(f.stateDir, "flows/restore/record.json"), "broken");
     const app = recoveryApp({
+      knownSecrets: NO_SECRETS,
       state: { ...FRESH, level: "recovery" },
       logDir: f.stateDir,
       onRetry: async () => {},

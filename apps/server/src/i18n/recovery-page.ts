@@ -61,6 +61,7 @@ export const RECOVERY_PAGE_WORDS: Readonly<
       noCode: string;
       noTime: string;
       noLog: string;
+      logHidden: string;
     }
   >
 > = {
@@ -89,6 +90,8 @@ export const RECOVERY_PAGE_WORDS: Readonly<
     noCode: "none",
     noTime: "never",
     noLog: "(no log yet)",
+    logHidden:
+      "The log, and why the last start failed, are hidden: a settings file on the box could not be read, or a secret value is too short to hide safely. Check that the box's settings files can be read and that every secret value is at least 8 characters long. Once that is fixed, they are shown when the box next starts: where this page offers “Retry a normal boot”, press it.",
   },
   "es-ES": {
     heading: "Waitron no ha arrancado",
@@ -115,6 +118,8 @@ export const RECOVERY_PAGE_WORDS: Readonly<
     noCode: "ninguno",
     noTime: "nunca",
     noLog: "(todavía no hay registro)",
+    logHidden:
+      "El registro y el motivo por el que falló el último arranque están ocultos: no se pudo leer un archivo de configuración del servidor, o un valor secreto es demasiado corto para ocultarlo con seguridad. Comprueba que los archivos de configuración del servidor se puedan leer y que cada valor secreto tenga al menos 8 caracteres. Una vez corregido, se muestran en el siguiente arranque del servidor: si esta página ofrece «Reintentar un arranque normal», púlsalo.",
   },
 };
 
@@ -172,10 +177,7 @@ const PRODUCER_ACTION_ES =
  *
  * The tail and the detail carry caught errors' own words, stacks and `AppError` params: the
  * operator's only window on why the box did not start (owner decision, 2026-09-26). What bounds
- * them is not this page: `redactSecrets`, which masks passwords in a URL and nothing else, the
- * personal-data mask over the details `PERSONAL_LOG_KEYS` names
- * (`apps/server/src/log-personal-data.ts`), and the convention that an `AppError`'s params never
- * carry a secret (`apps/server/src/errors.ts`).
+ * them: the rule in `.claude/rules/data.md` and `apps/server/src/recovery-secrets.ts`.
  *
  * The wording never suggests wiping or resetting anything: a real venue's database holds fiscal
  * records that cannot be re-created, so the action is always restore or reinstall (owner decision,

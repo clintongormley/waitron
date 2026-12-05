@@ -60,6 +60,7 @@ import {
   type RecoveryState,
 } from "./recovery-state.js";
 import { BOOT_INCOMPLETE, HOLDER_STALLED, recoveryApp } from "./recovery-surface.js";
+import { boxSecrets } from "./recovery-secrets.js";
 import { installShutdownHandlers } from "./run-server.js";
 import { readPreviousStop, type PreviousStop } from "./stop-mark.js";
 import { closeListener } from "./close-listener.js";
@@ -441,6 +442,7 @@ export async function runEntry(deps: EntryDeps): Promise<void> {
         state: fullDiskAtStart(await deps.readRecoveryState(rooted.stateDir), now()),
         uncounted: true,
         logDir: deps.logDir ?? join(rooted.stateDir, LOGS_DIR),
+        knownSecrets: await boxSecrets(deps.baseEnv, rooted.stateDir),
         onRetry: async () => {
           await persistState(rooted, cleared);
           exit(0);
@@ -497,6 +499,7 @@ export async function runEntry(deps: EntryDeps): Promise<void> {
         state: refusedAtStart(await deps.readRecoveryState(rooted.stateDir), admission.code, now()),
         refusedAtStart: true,
         logDir,
+        knownSecrets: await boxSecrets(deps.baseEnv, rooted.stateDir),
         onRetry: async () => {
           exit(0);
         },
@@ -627,6 +630,7 @@ async function runAdmittedEntry(
               },
             }),
         logDir,
+        knownSecrets: await boxSecrets(deps.baseEnv, deps.stateDir),
         // The exit is the whole retry: Docker's restart policy performs the restart.
         onRetry: async () => {
           await persistState(deps, cleared);

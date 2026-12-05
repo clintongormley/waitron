@@ -1609,10 +1609,34 @@ trigger names only beside `refused` and only as two lists of strings. The
 browser's `Accept-Language` also reaches the page, and only selects the language
 `resolveLoginLocale` returns from the supported set (`apps/server/src/login-locale.ts`). The log
 file's lines carry caught errors' own words and `AppError` params, and `redactSecrets` masks only a
-password in a URL. So the convention that params never carry a secret (stated in the header of
-`apps/server/src/errors.ts`) is what keeps a page anyone on the venue's LAN can open safe; a new code
-carrying a credential in its params, or a logged message carrying one in any other form, puts it on
-that page. Built in #310 and extended in #695; `apps/server/src/recovery-surface.ts`.
+password in a URL. Before the tail and the last failure's detail are shown, `readLog` also replaces
+with one `***` each set value of a variable `ENVIRONMENT_VARIABLES` marks `secret`, spelt raw,
+JSON-escaped once or twice, or URL-encoded, merging matches that overlap or touch (`secretMask`,
+`apps/server/src/recovery-secrets.ts`). `boxSecrets` reads those values from the process
+environment and from the variables `secrets.env` and `backup.env` own (`BOX_FILE_VARIABLES`): no
+secret variable belongs to `trading.env`, and a secret written into a file that does not own it is
+not read, so not masked. It reads the files once before the page is built and again on every
+request, and keeps every value it has read, so a key replaced after the page is built stays masked,
+even before the first request. In place of the log, and of the failed start's detail, the page
+shows a notice that the log is hidden, saying what to check and that the log is shown at the box's next start once that is fixed,
+when a box file exists but cannot be read (a missing one adds nothing; one unreadable as the page
+is built keeps the log hidden until the next start, since what it held then is unknown), or when a
+set secret is shorter than eight characters, because masking every match of a four-digit PIN would
+show where it is. With no log file the tail still reads "(no log yet)". A secret outside the inventory (such as the
+credentials sealed in `venue_credentials`), one the box never loaded as a variable, a value replaced
+before the page was built, or a spelling other than those four, is still kept off the page only
+by the convention that params never carry a secret (stated in the header of
+`apps/server/src/errors.ts`). Built in #310 and extended in #695;
+`apps/server/src/recovery-surface.ts`. Guards: `apps/server/src/recovery-secrets.test.ts`, weaker
+than its name: it plants one value of a few shapes, only in the environment and the files that own
+them, and checks only the four spellings; and the wiring cases that read the page each entry builds,
+"serves the page with every secret in its environment and state folder masked, …" in
+`apps/server/src/node-entry.test.ts`, "serves it with every secret in its environment and state
+folder masked" in `apps/server/src/node-entry.full-disk.test.ts` and "a refused start's page masks
+every secret in its environment and state folder" (both modes) in
+`apps/server/src/first-setup-resolution.boot.test.ts`, weaker than their names: each plants the
+same fixed values as `apps/server/src/testing/planted-secrets.ts`, and none replaces a file while
+the page is served.
 
 **The tail is not only the failed start's lines** (A980 S10). It is the last 200 lines of the
 current `waitron.log`, whichever process wrote them (`readLog`, `apps/server/src/recovery-surface.ts`).
@@ -2786,6 +2810,10 @@ These excerpts retain the root instruction receipts from `CLAUDE.md` at
 
 2026-11-24: the personal-data mask is the owner's, who asked on 26 October for it to be partial; the
 tail's span was kept by the watcher, not asked.
+
+2026-12-05 (A1877): the page now also masks the set values of the variables the environment
+inventory marks secret, within the limits stated above beside the strings that reach the page; the
+rule's current wording is in `.claude/rules/data.md`.
 
 ### Which drawer opens, and who may open it
 

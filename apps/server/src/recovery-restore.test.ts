@@ -17,6 +17,7 @@ import { tmpdir } from "node:os";
 import { afterEach, expect, it, vi } from "vitest";
 import { hashPassword } from "@waitron/identity";
 import { recoveryApp } from "./recovery-surface.js";
+import { NO_SECRETS } from "./testing/no-secrets.js";
 import { FRESH, readRecoveryState, writeRecoveryState } from "./recovery-state.js";
 import { publishRestoreFlow } from "./restore-flow.js";
 import { RESTORE_DISCARD_WORDS } from "./i18n/recovery-page.js";
@@ -64,6 +65,7 @@ async function fixture(phase: "staged" | "placing" | "first-start" | "unreadable
   const state = { ...FRESH, level: "recovery" as const, lastErrorCode: "restore.flow_unreadable" };
   await writeRecoveryState(stateDir, state);
   const app = recoveryApp({
+    knownSecrets: NO_SECRETS,
     state,
     logDir: stateDir,
     onRetry: async () => {},

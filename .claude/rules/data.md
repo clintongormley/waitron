@@ -82,13 +82,26 @@ are relative to this file.
   tail is written through `redactSecrets` and the personal-data mask (except the frozen-process
   watchdog's own line, which goes through neither), and HTML-escaped** (owner decision 2026-09-26;
   the partial personal-data mask, 2026-10-26). `redactSecrets` masks only a
-  password in a URL, which is why no code's params and no logged message may carry a secret. Its
+  password in a URL; the page also masks the set values of the variables the environment inventory
+  marks secret, from the environment and the box files that own them, including a value a file
+  held when the page was built or at an earlier request (`apps/server/src/recovery-secrets.ts`). In place of
+  the log it shows a notice that the log is hidden when a box file exists but cannot be read, or
+  when a set secret is shorter than eight characters.
+  A secret outside that inventory, one the box never loaded as a variable or wrote in a file that
+  does not own it, a value replaced before the page was built, or a spelling other than raw,
+  JSON-escaped once or twice, or URL-encoded still relies on the convention that no code's params and no logged
+  message carry a secret. The page's
   password forms, for `setup.start_again_files_found`, `deployment.environment_mismatch` and the failed-start Bookings-Off action, take
   the administrator password over HTTPS only; their Move choices are the exceptions to never
   suggesting removal (A1098, A1501). The
   tail's span and the cost of taking that password without HTTPS:
   [conventions-ui.md](../../docs/developers/conventions-ui.md#root-receipts-moved-on-2026-11-06). Guard:
-  the never-delete cases in `apps/server/src/recovery-surface.test.ts`, weaker than their name.
+  the never-delete cases in `apps/server/src/recovery-surface.test.ts`, weaker than their name;
+  for the inventory mask, `apps/server/src/recovery-secrets.test.ts` and the wiring cases that read
+  each entry's page (in `apps/server/src/node-entry.test.ts`,
+  `apps/server/src/node-entry.full-disk.test.ts` and
+  `apps/server/src/first-setup-resolution.boot.test.ts`), weaker than their names.
+  [Limits](../../docs/developers/conventions-ui.md#the-unauthenticated-recovery-page-curated-title-and-action-the-failed-starts-report-and-the-logs-last-lines).
 
 ## From §3: Data, modules and migrations
 

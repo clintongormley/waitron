@@ -17,6 +17,7 @@ import {
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { hashPassword } from "@waitron/identity";
 import { recoveryApp } from "./recovery-surface.js";
+import { NO_SECRETS } from "./testing/no-secrets.js";
 import {
   FRESH,
   readRecoveryState,
@@ -72,6 +73,7 @@ async function fixture(
   await writeRecoveryState(stateDir, state);
   const restart = vi.fn();
   const app = recoveryApp({
+    knownSecrets: NO_SECRETS,
     state,
     logDir: stateDir,
     onRetry: async () => {},

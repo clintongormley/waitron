@@ -5,6 +5,7 @@ import { resolveLogDir } from "@waitron/db";
 import { DEFAULT_STATE_ROOT, startServer } from "./boot.js";
 import { DEFAULT_HTTP_HOST, resolveConfigDir } from "./config.js";
 import { keyRingVariables, loadBoxEnv } from "./box-env.js";
+import { boxSecrets } from "./recovery-secrets.js";
 import { finishTlsInstall } from "./box-tls-install.js";
 import { isUnset } from "./env-value.js";
 import { createLogger } from "./logger.js";
@@ -155,6 +156,7 @@ export async function startServerOrFirstSetupResolution(
           ),
           refusedAtStart: true,
           logDir: resolveLogDir(env, admission.roots.stateDir),
+          knownSecrets: await boxSecrets(env, admission.roots.stateDir),
           onRetry: async () => {
             requestRestart();
           },

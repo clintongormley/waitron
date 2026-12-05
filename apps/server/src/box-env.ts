@@ -20,12 +20,35 @@ export async function loadBoxEnv(
   stateDir: string,
   onIgnored?: (file: BoxFile, names: string[]) => void,
 ): Promise<NodeJS.ProcessEnv> {
+  const merged: Record<string, string | undefined> = await readBoxFiles(stateDir, false, onIgnored);
+  for (const [k, v] of Object.entries(base)) {
+    // An empty value is unset (`env-value.ts`), so it never masks a file value: compose passes
+    // the backup variables as `${VAR:-}`, which is "".
+    if (!isUnset(v)) merged[k] = v;
+  }
+  return merged;
+}
+
+/**
+ * The variables each box file owns, as the files hold them. Unlike `loadBoxEnv`, only a missing
+ * file is skipped: any other failure to read one rejects.
+ */
+export function readBoxFilesStrictly(stateDir: string): Promise<Record<string, string>> {
+  return readBoxFiles(stateDir, true);
+}
+
+async function readBoxFiles(
+  stateDir: string,
+  strict: boolean,
+  onIgnored?: (file: BoxFile, names: string[]) => void,
+): Promise<Record<string, string>> {
   const fromFiles: Record<string, string> = {};
   for (const file of FILES) {
     let parsed: Record<string, string>;
     try {
       parsed = parseEnvFile(await readFile(join(stateDir, file), "utf8"));
-    } catch {
+    } catch (error) {
+      if (strict && (error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
       continue;
     }
     const owned = new Set<string>(BOX_FILE_VARIABLES[file]);
@@ -37,13 +60,7 @@ export async function loadBoxEnv(
     }
     if (ignored.length > 0) onIgnored?.(file, ignored.sort());
   }
-  const merged: Record<string, string | undefined> = { ...fromFiles };
-  for (const [k, v] of Object.entries(base)) {
-    // An empty value is unset (`env-value.ts`), so it never masks a file value: compose passes
-    // the backup variables as `${VAR:-}`, which is "".
-    if (!isUnset(v)) merged[k] = v;
-  }
-  return merged;
+  return fromFiles;
 }
 
 /** The vault key variables `env` sets non-empty: the ones that win over `secrets.env` at every start. */
