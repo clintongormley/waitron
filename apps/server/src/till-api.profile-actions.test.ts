@@ -723,8 +723,8 @@ const ACTIONLESS_ROUTES: readonly RouteGroup[] = [
     proof: "public",
     actions: [],
     basis:
-      "Join bootstrap checks pairing window/rate limit; status checks a pending join token, not an enrolled device. device-api.test.ts.",
-    routes: ["POST /api/device/join", "GET /api/device/join/status"],
+      "Join bootstrap checks the pairing window and rate limit. The window read only reports whether it is open. Status checks the pending join token. device-api.test.ts.",
+    routes: ["POST /api/device/join", "GET /api/device/join/window", "GET /api/device/join/status"],
   },
   {
     proof: "public",

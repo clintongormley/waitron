@@ -467,11 +467,11 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   starts from "What is it for?" and fixes the kind; printers become one row per printer; the list
   gains "Used by". Lane D; [spec](superpowers/specs/2026-12-04-a1849-device-profiles-redesign-design.md).
 
-- **A1851. Devices page and pairing a device** (owner, 2026-12-04, approved over mock-ups). A
-  device that asks before Add a device is open waits for the dashboard instead of being refused;
-  one verb, "pair", on both screens; Back no longer denies; inherited printers show in the list;
-  rows on a phone; fields follow what the profile supports; print agents say "pair" too. Part 1 (asking early) is a sign-in
-  change, so the full review path. Lane D;
+- **A1851. Devices page and pairing a device** (owner, 2026-12-04, approved over mock-ups).
+  Finish the device's pairing screens and use "pair" across the journey. In the dashboard,
+  Back leaves a request waiting, inherited printers show in the list, devices have rows on a
+  phone, and fields follow what the profile supports. Update the devices guide and print-agent
+  wording. Lane D;
   [spec](superpowers/specs/2026-12-04-a1851-devices-and-pairing-design.md).
 
 - **Till and handheld redesign, passes 1 and 2: the floor, the order, the menu and payment

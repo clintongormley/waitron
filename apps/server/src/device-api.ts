@@ -201,6 +201,11 @@ export function mountDeviceApi(root: Hono, deps: DeviceApiDeps, log: Logger): vo
 
   const ownDeviceById = (id: string) => eq(devices.id, id);
 
+  app.get("/api/device/join/window", (c) => {
+    c.header("Cache-Control", "no-store");
+    return c.json({ open: deps.pairingMode.isOpen() });
+  });
+
   // ── Knock (UNAUTHENTICATED) ────────────────────────────────────────────────────────────────────────
   app.post("/api/device/join", (c) =>
     run(c, log, async () => {

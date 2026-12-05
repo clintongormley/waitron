@@ -17539,7 +17539,7 @@ it("leaves login and pairing actions clear of the language chooser on a narrow s
     expect(trigger.right).toBeLessThanOrEqual(window.innerWidth);
     el.remove();
     // The device front door: a FRESH browser (401 identity probe) renders the
-    // join screen — its own language chooser must sit clear of the Ask to join action.
+    // pairing screen — its own language chooser must sit clear of Ask to pair.
     const fresh = await mountApp({
       getDeviceIdentity: vi.fn().mockRejectedValue({ code: "device.unauthorized" }),
     });

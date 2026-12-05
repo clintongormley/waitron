@@ -25,7 +25,6 @@ it("keeps direct display intervals in the shared clock", () => {
 it("keeps new Till timers in the shared helpers", () => {
   const allowed = new Set([
     "apps/till/src/api/battery-report.ts",
-    "apps/till/src/screens/till-enrol-screen.ts",
     "apps/till/src/state/live-gate.ts",
     "apps/till/src/till-app.ts",
   ]);

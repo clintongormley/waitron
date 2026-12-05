@@ -41,6 +41,7 @@ async function mount(overrides: Record<string, unknown> = {}, theme?: "light" | 
   const api = {
     join: vi.fn(async () => ({ joinId: "join-1", verificationNumber: "47" })),
     joinStatus: vi.fn(async () => ({ status: "pending" })),
+    pairingWindow: vi.fn(async () => ({ open: false })),
     getLocales: async () => ({ locales: [] }),
     ...overrides,
   } as unknown as TillApi;
@@ -139,21 +140,62 @@ it("same-event edits and reverts update the native leave warning", async () => {
   change(screen, "");
   expect(unload()).toBe(false);
 });
-it("a refused join keeps the typed name protected", async () => {
+it("keeps a waiting draft after Keep editing and drops it on Discard", async () => {
+  let answer!: (result: { open: boolean }) => void;
+  const pending = new Promise<{ open: boolean }>((resolve) => {
+    answer = resolve;
+  });
+  const pairingWindow = vi.fn(() => pending);
   const { app, screen, api } = await mount({
+    pairingWindow,
     join: vi.fn(async () => {
       throw { code: "device.pairing_closed" };
     }),
   });
   await fill(screen, "Front counter");
   submit(screen);
-  await expect.poll(() => screen.shadowRoot!.querySelector("wt-form-actions")?.error).not.toBe("");
+  await expect.poll(() => screen.shadowRoot!.querySelector("[data-start-over]")).toBeTruthy();
   expect(api.join).toHaveBeenCalledExactlyOnceWith("Front counter");
   expect(unload()).toBe(true);
   const kept = leave(app);
   await choice(app, "keep");
   expect(await kept).toBe("kept");
-  expect(nameField(screen).value).toBe("Front counter");
+  expect(screen.shadowRoot!.textContent).toContain("Front counter");
+  expect(screen.shadowRoot!.querySelector("[data-start-over]")).not.toBeNull();
+  expect(unload()).toBe(true);
+
+  await expect.poll(() => pairingWindow.mock.calls.length, { timeout: 3_000 }).toBe(1);
+  const discarded = leave(app);
+  await choice(app, "discard");
+  expect(await discarded).toBe("proceeded");
+  answer({ open: true });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(api.join).toHaveBeenCalledExactlyOnceWith("Front counter");
+  expect(nameField(screen)?.value).toBe("");
+  expect(unload()).toBe(false);
+});
+it("discarding a name while its request is pending cannot start another wait", async () => {
+  let refuse!: (reason: unknown) => void;
+  const pending = new Promise((_resolve, reject) => {
+    refuse = reject;
+  });
+  const { app, screen, api } = await mount({
+    join: vi.fn(() => pending),
+    pairingWindow: vi.fn(async () => ({ open: true })),
+  });
+  await fill(screen, "Front counter");
+  submit(screen);
+  const discarded = leave(app);
+  await choice(app, "discard");
+  expect(await discarded).toBe("proceeded");
+
+  vi.useFakeTimers();
+  refuse({ code: "device.pairing_closed" });
+  await vi.advanceTimersByTimeAsync(2_000);
+  await screen.updateComplete;
+  expect(api.join).toHaveBeenCalledExactlyOnceWith("Front counter");
+  expect(nameField(screen)?.value).toBe("");
+  expect(unload()).toBe(false);
 });
 it("join success commits the captured name while retaining later delivered input", async () => {
   let resolve!: (value: unknown) => void;

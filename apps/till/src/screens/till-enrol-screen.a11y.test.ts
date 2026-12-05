@@ -4,11 +4,12 @@ import "./till-enrol-screen.js";
 import type { TillEnrolScreen } from "./till-enrol-screen.js";
 import type { TillApi } from "../api/client.js";
 
-type JoinVerbs = "join" | "joinStatus" | "getLocales";
+type JoinVerbs = "join" | "joinStatus" | "pairingWindow" | "getLocales";
 function stubApi(overrides: Partial<Record<JoinVerbs, unknown>> = {}): TillApi {
   return {
     join: vi.fn().mockResolvedValue({ joinId: "jr-1", verificationNumber: "47" }),
     joinStatus: vi.fn().mockResolvedValue({ status: "pending" }),
+    pairingWindow: vi.fn().mockResolvedValue({ open: false }),
     getLocales: vi.fn().mockResolvedValue({ locales: [] }),
     ...overrides,
   } as unknown as TillApi;
@@ -37,7 +38,7 @@ async function knock(el: TillEnrolScreen): Promise<void> {
 afterEach(cleanupWidgets);
 
 describe.each(["light", "dark"] as const)("till-enrol-screen a11y (%s theme)", (theme) => {
-  it("has no violations on the name phase (labelled field + Ask to join)", async () => {
+  it("has no violations on the name phase (labelled field + Ask to pair)", async () => {
     const { el, host } = await mountWidget<TillEnrolScreen>(
       "till-enrol-screen",
       { api: stubApi() },
@@ -59,7 +60,7 @@ describe.each(["light", "dark"] as const)("till-enrol-screen a11y (%s theme)", (
     await expectNoA11yViolations(host);
   });
 
-  it("has no violations with a refusal shown above Ask to join", async () => {
+  it("has no violations while waiting for the dashboard", async () => {
     const { el, host } = await mountWidget<TillEnrolScreen>(
       "till-enrol-screen",
       { api: stubApi({ join: vi.fn().mockRejectedValue({ code: "device.pairing_closed" }) }) },
@@ -67,9 +68,10 @@ describe.each(["light", "dark"] as const)("till-enrol-screen a11y (%s theme)", (
     );
     await flush(el);
     await knock(el);
-    const actions = el.shadowRoot!.querySelector("wt-form-actions")!;
-    await actions.updateComplete;
-    expect(actions.shadowRoot!.querySelector("[data-error]")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-start-over]")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector('[role="status"]')?.textContent).toContain(
+      "Waiting for the dashboard",
+    );
     await expectNoA11yViolations(host);
   });
 
