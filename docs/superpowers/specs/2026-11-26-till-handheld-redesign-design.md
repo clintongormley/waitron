@@ -460,7 +460,7 @@ at the right end, and a muted line naming the dishes and the tip.
 **An amount** (`bc` 1): a muted question; the amount in a field 40px bold, centred, with a 2px
 primary border while it is being typed into; under it "Still to pay after this" on the left and the
 figure in bold at the right end; then a card with a line border holding "Their own receipt for
-€20.00" with a muted explanation under it and a switch at the right end (off: grey track); then
+€20.00" with a muted explanation under it and a switch at the right end (off: grey track) (2026-12-05: the owner replaced this switch with a "Part payment" | "Separate receipt" choice, starting on Part payment; #5208.); then
 the keypad of §7.5 (three columns, 46px keys with line borders, the decimal point bottom left and
 backspace bottom right).
 
@@ -1688,7 +1688,7 @@ How to read it:
   as a teal link.
 - **An amount** (`bc`): "How much is this guest paying?" muted; the amount in a box with a 2px teal
   border, 40 bold, centred; "Still to pay after this" with the figure bold at the right; a white
-  card holding the switch "Their own receipt for €20.00" with a muted second line; the keypad; the
+  card holding the switch "Their own receipt for €20.00" with a muted second line (2026-12-05: the owner replaced this switch with a "Part payment" | "Separate receipt" choice, starting on Part payment; #5208.); the keypad; the
   teal foot. After paying (`bc` 2): a white card listing the bill, each payment muted and negative,
   a line, then "Still to pay" bold.
 - **Other card machine** (`bd`): the amount as on Pay; three numbered steps in a light blue box;

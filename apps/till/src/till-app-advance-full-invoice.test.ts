@@ -82,7 +82,7 @@ async function mountApp(overrides: Record<string, unknown> = {}): Promise<TillAp
 }
 
 /** Pay for a 30.00 part payment on `bill`, Separate receipt chosen on An amount. */
-async function switchedOn(bill: Partial<PartyBill> = {}, overrides: Record<string, unknown> = {}) {
+async function separateChosen(bill: Partial<PartyBill> = {}, overrides: Record<string, unknown> = {}) {
   const el = await mountApp({ ...partPaymentApi(bill), ...overrides });
   await toTake(el);
   await answerOwnReceipt(el, "yes");
@@ -176,7 +176,7 @@ describe("till-app: a part payer's own full invoice", () => {
   });
 
   it("on a bill set for a full invoice to Example Trading SL, Separate receipt shows that invoice by default and sends only ownReceipt", async () => {
-    const el = await switchedOn(fullInvoiceBill);
+    const el = await separateChosen(fullInvoiceBill);
     await vi.waitFor(() => expect(ownLine(el)?.invoice).toBeTruthy());
     expect(lineText(el)).toMatch(/^Full invoice · Example Trading SL/);
     await takeIt(el);
@@ -185,7 +185,7 @@ describe("till-app: a part payer's own full invoice", () => {
   });
 
   it("Full invoice instead after Receipt instead starts from the bill's customer, and saving it sends no choice", async () => {
-    const el = await switchedOn(fullInvoiceBill);
+    const el = await separateChosen(fullInvoiceBill);
     await pressOnLine(el, "[data-receipt-instead]");
     const form = await openScreen(el, "[data-full-invoice-instead]");
     const value = (name: string) =>
@@ -203,7 +203,7 @@ describe("till-app: a part payer's own full invoice", () => {
   });
 
   it("Receipt there sends invoice F2, and nothing to the bill", async () => {
-    const el = await switchedOn(fullInvoiceBill);
+    const el = await separateChosen(fullInvoiceBill);
     const form = await openScreen(el, "[data-change-invoice]");
     form.shadowRoot!.querySelector<HTMLElement>("[data-invoice-simplified]")!.click();
     await flush(el);
@@ -215,7 +215,7 @@ describe("till-app: a part payer's own full invoice", () => {
   });
 
   it("Receipt instead on the payer's line sends invoice F2 and leaves focus on that line", async () => {
-    const el = await switchedOn(fullInvoiceBill);
+    const el = await separateChosen(fullInvoiceBill);
     await pressOnLine(el, "[data-receipt-instead]");
     await vi.waitFor(() => expect(ownLine(el)?.invoice).toBeNull());
     await expect.poll(() => dialog(el)!.shadowRoot!.activeElement).toBe(ownLine(el));
@@ -228,7 +228,7 @@ describe("till-app: a part payer's own full invoice", () => {
   });
 
   it("Back on the screen leaves the choice as it was and returns to Pay", async () => {
-    const el = await switchedOn(fullInvoiceBill);
+    const el = await separateChosen(fullInvoiceBill);
     const form = await openScreen(el, "[data-change-invoice]");
     invoiceBack(form).click();
     await flush(el);
@@ -240,7 +240,7 @@ describe("till-app: a part payer's own full invoice", () => {
   });
 
   it("the browser's Back while the screen holds typed details keeps the screen, and its own Back asks about them", async () => {
-    const el = await switchedOn(fullInvoiceBill);
+    const el = await separateChosen(fullInvoiceBill);
     const form = await openScreen(el, "[data-change-invoice]");
     await fill(form, SPANISH_CUSTOMER);
     history.back();
@@ -280,7 +280,7 @@ describe("till-app: a part payer's own full invoice", () => {
   });
 
   it("Part payment forgets the payer's choice: Separate receipt again starts from the bill's", async () => {
-    const el = await switchedOn(fullInvoiceBill);
+    const el = await separateChosen(fullInvoiceBill);
     await chooseGuest(el, "[data-change-invoice]");
     await backToAmount(el);
     await answerOwnReceipt(el, "no");
@@ -294,7 +294,7 @@ describe("till-app: a part payer's own full invoice", () => {
 
   it("a delivery-options answer that arrives after Part payment is chosen again opens no screen", async () => {
     let answerOptions: (options: { printers: [] }) => void = () => undefined;
-    const el = await switchedOn(
+    const el = await separateChosen(
       {},
       {
         getInvoiceDeliveryOptions: vi.fn(() => new Promise((resolve) => (answerOptions = resolve))),
@@ -314,7 +314,7 @@ describe("till-app: a part payer's own full invoice", () => {
     "Back to the keypad while %s's options are still read opens no screen and keeps the payer's choice",
     async (selector) => {
       let answerOptions = (): void => undefined;
-      const el = await switchedOn();
+      const el = await separateChosen();
       const chosen = selector === "[data-change-invoice]";
       if (chosen) await chooseGuest(el, "[data-full-invoice-instead]");
       vi.mocked(api.getInvoiceDeliveryOptions).mockImplementationOnce(
@@ -343,7 +343,7 @@ describe("till-app: a part payer's own full invoice", () => {
   it("an options answer held over Back and a new amount over the limit opens no screen offering a receipt", async () => {
     let answerOptions: (options: { printers: [] }) => void = () => undefined;
     let quoted = "30.00";
-    const el = await switchedOn(fullInvoiceBill, {
+    const el = await separateChosen(fullInvoiceBill, {
       getTill: vi.fn().mockResolvedValue({ ...ordering, simplifiedInvoiceLimit: "3000.00" }),
       getPartyBills: vi.fn(async () => [
         billOf({ ...fullInvoiceBill, total: "5000.00", outstanding: "5000.00" }),
@@ -372,7 +372,7 @@ describe("till-app: a part payer's own full invoice", () => {
 
   it("a payment taken leaves no choice for the next guest", async () => {
     const taken = paymentOf({ applied: "30.00", tendered: "30.00" });
-    const el = await switchedOn(
+    const el = await separateChosen(
       {},
       {
         takeBillPayment: vi
@@ -458,7 +458,7 @@ describe("till-app: a part payer's own full invoice", () => {
 
   /** Pay on table 4 for a card part payment of 30.00 on the reader, on `bill`, Separate receipt
    * chosen; every send gets no answer until `chargeUnansweredThenAgain` lets the next one through. */
-  async function cardSwitchedOn(bill: Partial<PartyBill> = {}): Promise<TillApp> {
+  async function cardSeparateChosen(bill: Partial<PartyBill> = {}): Promise<TillApp> {
     const reader = { id: "5b1c3a52-0000-4000-8000-000000000001", name: "Barra reader" };
     const el = await mountApp({
       ...partPaymentApi(bill),
@@ -507,7 +507,7 @@ describe("till-app: a part payer's own full invoice", () => {
   }
 
   it("a card payment with the payer's own full invoice that got no answer names that invoice on Paid once pressed again", async () => {
-    const el = await cardSwitchedOn();
+    const el = await cardSeparateChosen();
     await chooseGuest(el, "[data-full-invoice-instead]");
     await chargeUnansweredThenAgain(el);
     expect(sent()[0]).toMatchObject({ ownReceipt: true, invoice: guestInvoice });
@@ -515,7 +515,7 @@ describe("till-app: a part payer's own full invoice", () => {
   });
 
   it("Receipt instead on a bill set for a full invoice, its card payment unanswered, says Own receipt on Paid once pressed again", async () => {
-    const el = await cardSwitchedOn(fullInvoiceBill);
+    const el = await cardSeparateChosen(fullInvoiceBill);
     await pressOnLine(el, "[data-receipt-instead]");
     await vi.waitFor(() => expect(ownLine(el)?.invoice).toBeNull());
     await chargeUnansweredThenAgain(el);
@@ -557,7 +557,7 @@ describe("till-app: a part payer's own full invoice", () => {
    * first when `heldReceipt`. */
   async function overTheLimit(heldReceipt = true): Promise<TillApp> {
     let quoted = "30.00";
-    const el = await switchedOn(fullInvoiceBill, {
+    const el = await separateChosen(fullInvoiceBill, {
       getTill: vi.fn().mockResolvedValue({ ...ordering, simplifiedInvoiceLimit: "3000.00" }),
       getPartyBills: vi.fn(async () => [
         billOf({ ...fullInvoiceBill, total: "5000.00", outstanding: "5000.00" }),

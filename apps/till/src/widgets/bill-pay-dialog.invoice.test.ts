@@ -440,7 +440,7 @@ describe("A part payer's own receipt", () => {
 
   /** A table's Pay after An amount's keypad: 30.00 typed, Separate receipt chosen, then
    * Continue, its quote answered. */
-  async function switchedOn(over: Partial<TillBillPayDialog> = {}) {
+  async function separateChosen(over: Partial<TillBillPayDialog> = {}) {
     const el = await mount({
       tableName: "Table 4",
       ownReceiptOffered: true,
@@ -482,7 +482,7 @@ describe("A part payer's own receipt", () => {
   }
 
   it("after An amount's Separate receipt, Pay draws the payer's line in place of the bill's, with no question", async () => {
-    const el = await switchedOn();
+    const el = await separateChosen();
     expect(onlyLine(el)).toBe(ownLine(el));
     expect(ownLine(el)!.invoice).toEqual(acme);
     expect(el.shadowRoot!.querySelector("[data-pay-own-receipt]")).toBeNull();

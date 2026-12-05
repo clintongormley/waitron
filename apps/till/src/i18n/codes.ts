@@ -1324,24 +1324,24 @@ const TAKEN_OFF_REOPEN_BILL = {
  * on account off. */
 const MONEY_SHORT_NOTHING_LEFT = {
   one: {
-    en: "Nothing paid on this bill is left to refund. The separate payment on account is on ticket {numbers}.",
-    es: "No queda nada pagado en esta cuenta por devolver. El pago a cuenta por separado figura en el ticket {numbers}.",
+    en: "Nothing paid on this bill is left to refund. The separate payment on account is on ticket or invoice {numbers}.",
+    es: "No queda nada pagado en esta cuenta por devolver. El pago a cuenta por separado figura en el ticket o la factura {numbers}.",
   },
   many: {
-    en: "Nothing paid on this bill is left to refund. The separate payments on account are on tickets {numbers}.",
-    es: "No queda nada pagado en esta cuenta por devolver. Los pagos a cuenta por separado figuran en los tickets {numbers}.",
+    en: "Nothing paid on this bill is left to refund. The separate payments on account are on tickets or invoices {numbers}.",
+    es: "No queda nada pagado en esta cuenta por devolver. Los pagos a cuenta por separado figuran en los tickets o las facturas {numbers}.",
   },
 };
 
 /** What `invoice_correction.money_short` adds when the receipt took payments on account off. */
 const MONEY_SHORT_ADVANCES = {
   one: {
-    en: "The separate payment on account is on ticket {numbers}.",
-    es: "El pago a cuenta por separado figura en el ticket {numbers}.",
+    en: "The separate payment on account is on ticket or invoice {numbers}.",
+    es: "El pago a cuenta por separado figura en el ticket o la factura {numbers}.",
   },
   many: {
-    en: "The separate payments on account are on tickets {numbers}.",
-    es: "Los pagos a cuenta por separado figuran en los tickets {numbers}.",
+    en: "The separate payments on account are on tickets or invoices {numbers}.",
+    es: "Los pagos a cuenta por separado figuran en los tickets o las facturas {numbers}.",
   },
 };
 

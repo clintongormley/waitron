@@ -1510,7 +1510,7 @@ dispositivo, el documento propio del pago sigue la elección de la cuenta. En un
 completa, el documento propio del pago parte de una factura completa a nombre del cliente de la
 cuenta, enviada como la factura de la cuenta: elige **Cambiar** para indicar otro cliente u otra
 forma de envío, o **Ticket en su lugar** para un ticket. La elección vale solo para ese pago; la
-cuenta conserva la suya. Con el interruptor desactivado o al elegir **No**, el pago va en el ticket
+cuenta conserva la suya. Con **Pago parcial** o al elegir **No**, el pago va en el ticket
 o la factura final de la cuenta.
 Para ver dónde se descontó un pago parcial, abre el ticket o la factura de ese pago en
 **Buscar cuenta**.

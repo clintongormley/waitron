@@ -250,7 +250,7 @@ it("keeps the Table amount above the balance and drops the ineligible receipt wi
   const taken = confirms(el);
   await openAmount(el);
   await pressKeys(el, ["9"]);
-  const switchForReceipt = () =>
+  const receiptChoice = () =>
     find<HTMLElementTagNameMap["wt-segmented-control"]>(
       el,
       "[data-amount-receipt] wt-segmented-control",
@@ -261,13 +261,13 @@ it("keeps the Table amount above the balance and drops the ineligible receipt wi
     "separate",
   )!.click();
   await el.updateComplete;
-  expect(switchForReceipt()!.value).toBe("separate");
+  expect(receiptChoice()!.value).toBe("separate");
   const padTop = find(el, "till-numeric-pad")!.getBoundingClientRect().top;
   await pressKeys(el, ["0"]);
   expect(text(find(el, "[data-amount-remainder]"))).toBe(
     `Still to pay after this ${money("0.00")}`,
   );
-  expect(switchForReceipt()).toBeNull();
+  expect(receiptChoice()).toBeNull();
   expect(find(el, "till-numeric-pad")!.getBoundingClientRect().top).toBeCloseTo(padTop, 0);
   find(el, "[data-amount-continue]")!.click();
   await expect

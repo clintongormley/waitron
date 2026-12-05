@@ -237,12 +237,12 @@ export async function issueAdvance(
 
 /**
  * True for a `bill_payments` row of the query that paid no advance, whose money is on its bill
- * rather than on an advance's own ticket. `${billPayments}.id` renders table-qualified, so the
+ * rather than on an advance's own ticket or invoice. `${billPayments}.id` renders table-qualified, so the
  * subquery's own table cannot capture a bare `"id"`.
  */
 export const paidNoAdvance = sql`not exists (select 1 from ${billAdvances} where ${billAdvances.billPaymentId} = ${billPayments}.id)`;
 
-/** An advance's own ticket, as printed: its number, local issue day, total and VAT breakdown. */
+/** An advance's own ticket or invoice, as printed: its number, local issue day, total and VAT breakdown. */
 export interface AdvanceTicket {
   invoiceNumber: string;
   issuedOn: string;

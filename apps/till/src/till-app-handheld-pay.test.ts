@@ -1150,7 +1150,7 @@ describe("till-app: paying a table from a handheld", () => {
     expect(inDialog(el, "[data-pay-confirm]")).toBeNull();
   });
 
-  it("keeps the own-receipt switch on while staff change the contribution", async () => {
+  it("keeps Separate receipt chosen while staff change the contribution", async () => {
     const previewBillPayment = vi.fn(async (_id, ask: BillPaymentAsk) => {
       if (ask.kind === "share") return wholeCard;
       const applied = ask.amount === "30" ? "30.00" : "40.00";

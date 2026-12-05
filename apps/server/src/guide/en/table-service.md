@@ -1411,7 +1411,7 @@ only on a device whose profile **Takes orders**; on another device, the payment'
 follows the bill's choice. On a bill set for a full invoice, the payment's own document starts from
 a full invoice to the bill's customer, sent the way the bill's invoice is set to go: choose
 **Change** to name another customer or send it another way, or **Receipt instead** for a receipt.
-The choice is for that payment alone; the bill keeps its own. With the switch off or **No**, the
+The choice is for that payment alone; the bill keeps its own. With **Part payment** or **No**, the
 payment goes on the bill's final receipt or invoice.
 To see what took a part payment off, open the part payment's receipt or invoice in **Find a
 bill**.

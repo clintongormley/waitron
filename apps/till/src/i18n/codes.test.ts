@@ -1431,13 +1431,13 @@ it.each([
 it.each([
   [
     "en",
-    "Nothing paid on this bill is left to refund. The separate payment on account is on ticket A/12.",
-    "Nothing paid on this bill is left to refund. The separate payments on account are on tickets A/12 and A/13.",
+    "Nothing paid on this bill is left to refund. The separate payment on account is on ticket or invoice A/12.",
+    "Nothing paid on this bill is left to refund. The separate payments on account are on tickets or invoices A/12 and A/13.",
   ],
   [
     "es",
-    "No queda nada pagado en esta cuenta por devolver. El pago a cuenta por separado figura en el ticket A/12.",
-    "No queda nada pagado en esta cuenta por devolver. Los pagos a cuenta por separado figuran en los tickets A/12 y A/13.",
+    "No queda nada pagado en esta cuenta por devolver. El pago a cuenta por separado figura en el ticket o la factura A/12.",
+    "No queda nada pagado en esta cuenta por devolver. Los pagos a cuenta por separado figuran en los tickets o las facturas A/12 y A/13.",
   ],
 ])(
   "says nothing is left to refund and names the separate advance tickets, in %s",
@@ -1461,16 +1461,16 @@ it("says the bill holds less than the requested refund and names the separate ad
   const one = { advanceInvoiceNumbers: ["A/12"] };
   const two = { advanceInvoiceNumbers: ["A/12", "A/13"] };
   expect(codeMessage("invoice_correction.money_short", "en", one)).toBe(
-    "That is more than is left to refund from this bill's payments. The separate payment on account is on ticket A/12.",
+    "That is more than is left to refund from this bill's payments. The separate payment on account is on ticket or invoice A/12.",
   );
   expect(codeMessage("invoice_correction.money_short", "es", one)).toBe(
-    "Es más de lo que queda por devolver de los pagos de esta cuenta. El pago a cuenta por separado figura en el ticket A/12.",
+    "Es más de lo que queda por devolver de los pagos de esta cuenta. El pago a cuenta por separado figura en el ticket o la factura A/12.",
   );
   expect(codeMessage("invoice_correction.money_short", "en", two)).toBe(
-    "That is more than is left to refund from this bill's payments. The separate payments on account are on tickets A/12 and A/13.",
+    "That is more than is left to refund from this bill's payments. The separate payments on account are on tickets or invoices A/12 and A/13.",
   );
   expect(codeMessage("invoice_correction.money_short", "es", two)).toBe(
-    "Es más de lo que queda por devolver de los pagos de esta cuenta. Los pagos a cuenta por separado figuran en los tickets A/12 y A/13.",
+    "Es más de lo que queda por devolver de los pagos de esta cuenta. Los pagos a cuenta por separado figuran en los tickets o las facturas A/12 y A/13.",
   );
   for (const params of [undefined, { advanceInvoiceNumbers: [] }])
     expect(codeMessage("invoice_correction.money_short", "en", params)).toBe(

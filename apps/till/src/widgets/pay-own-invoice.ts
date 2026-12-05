@@ -15,7 +15,8 @@ export interface OwnReceiptView {
 
 /** The question's answer, the payment's amount, and the language its line names (null for none:
  * in the usual Pay window the payer's line takes the bill's place, language and all). `switched`
- * is an answer given on An amount's switch, which leaves only the payer's line to draw. */
+ * is an answer given on An amount's Part payment | Separate receipt choice, which leaves only the
+ * payer's line to draw. */
 export interface OwnReceiptAnswer {
   answer: boolean | null;
   applied: string;
@@ -47,7 +48,7 @@ export function ownMayBeInvoice(view: OwnReceiptView, applied: string): boolean 
 }
 
 /** Whether a part payer wants their own receipt; after Yes, inside the question, the till's invoice
- * line for that receipt alone (only that line after An amount's switch). */
+ * line for that receipt alone (only that line after An amount's choice). */
 export function renderOwnReceiptChoice(
   view: OwnReceiptView,
   asked: OwnReceiptAnswer,

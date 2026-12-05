@@ -8556,12 +8556,13 @@ never saved to the bill: a payment taken, a card answer that charged nothing, or
 another bill drops it; a payment the till must send again unchanged keeps it. The Counter ticket
 and table bill menus also open Full invoice. Back uses the payment draft's leave check.
 
-After **Yes** to the own receipt question, on a device that takes orders, the question holds the
+After **Yes** to the own receipt question, on a device that takes orders where the box issues full
+invoices, the question holds the
 payer's own invoice line (`apps/till/src/widgets/pay-own-invoice.ts`), the same shared line,
 starting from the bill's choice. Its events are `pay-own-choose-invoice` and
 `pay-own-receipt-instead`; Receipt instead is not offered while the payment is over the
 simplified-invoice limit. The choice is dropped when the answer leaves Yes or the payment is
-taken, and kept for Try again after a card that charged nothing. On another device Yes uses the
+taken, and kept for Try again after a card that charged nothing. Elsewhere Yes uses the
 bill's choice and no line is shown. On a table's An amount, the **Part payment** | **Separate
 receipt** choice takes the question's place: with Separate receipt chosen, Pay after the keypad
 shows that line alone, in place of the bill's.
