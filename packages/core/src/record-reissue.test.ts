@@ -37,7 +37,7 @@ import { previewReissue, recordReissue } from "./record-reissue.js";
 import { readReceiptStanding } from "./receipt-standing.js";
 import { standingCredit } from "./standing-credit.js";
 import type { ReissueRefusal, RecordReissueInput } from "./record-reissue.js";
-import { previewCorrectionAmounts } from "./correction-history.js";
+import { previewCorrectionAmounts, readCorrectableLines } from "./correction-history.js";
 import { recordCorrection, type RecordCorrectionInput } from "./record-correction.js";
 import { recordSale } from "./record-sale.js";
 import { settleSale } from "./settle-sale.js";
@@ -1509,6 +1509,14 @@ it("credits the whole of a full invoice with no 0.00 group at a rate only a dish
   expect(credit.vatBreakdown).toEqual([{ rate: "10.00", base: "-5.45", tax: "-0.55" }]);
   expect(filings(files).map(([, sale]) => sale.vatBreakdown)).toEqual([
     [{ rate: "10.00", base: "-5.45", tax: "-0.55" }],
+  ]);
+  const left = await withTransaction(suite.db, (tx) =>
+    readCorrectableLines(tx, backend, invoiceSaleId, nodeId, { fullInvoice: true }),
+  );
+  expect(left.map((line) => [line.rate, line.gross, line.left])).toEqual([
+    ["21.00", "0.00", "0.00"],
+    ["21.00", "5.00", "0.00"],
+    ["10.00", "6.00", "0.00"],
   ]);
 });
 

@@ -243,6 +243,8 @@ interface Change {
   readCorrection?: true;
   readUnknown?: true;
   storedSplit?: StoredSplit;
+  /** A further correction line on the rice (10%), and the correction's total with it. */
+  rice?: { lineTotal: string; lineGross: string; total: string };
 }
 
 /** A correction line taking `lineGross` off the steak. */
@@ -262,12 +264,22 @@ async function history(change: Change) {
   const { saleId, ids } = await sell(lines);
   const write = (...args: Parameters<typeof correct>) =>
     change.storedSplit ? correctStoring(change.storedSplit, ...args) : correct(...args);
+  const steak = (change.correctionLines ?? [["-0.87", "-1.05"]]).map(
+    ([lineTotal, lineGross], index) =>
+      steakTaken(index + 1, change.namesLine === false ? null : ids[1]!, lineTotal, lineGross),
+  );
+  const rice = change.rice && {
+    ...lines[0]!,
+    lineNo: steak.length + 1,
+    quantity: "-1",
+    lineTotal: change.rice.lineTotal,
+    lineGross: change.rice.lineGross,
+    correctsLineId: ids[0]!,
+  };
   const correction = await write(
     saleId,
-    "-1.05",
-    (change.correctionLines ?? [["-0.87", "-1.05"]]).map(([lineTotal, lineGross], index) =>
-      steakTaken(index + 1, change.namesLine === false ? null : ids[1]!, lineTotal, lineGross),
-    ),
+    change.rice?.total ?? "-1.05",
+    rice ? [...steak, rice] : steak,
   );
   const target = change.readUnknown
     ? brandSaleId(newId())
@@ -312,6 +324,21 @@ it("gives each line its filed menu price where one is stored, and its gross othe
 });
 
 const UNUSABLE = "sale.correction_history_unusable";
+const STEAK_SPLIT = { rate: "21.00", base: "-0.87", tax: "-0.18" };
+
+// A whole credit of a full invoice made from a receipt copies a line given back on the receipt at
+// 0.00, at a rate the credit files no group for.
+it("reads an earlier correction's line of 0.00 at a rate its stored split leaves out", async () => {
+  const { ids, result } = await history({
+    storedSplit: [STEAK_SPLIT],
+    rice: { lineTotal: "0.00", lineGross: "0.00", total: "-1.05" },
+  });
+
+  expect((await result()).consumed).toEqual([
+    { saleLineId: ids[1], rate: "21.00", gross: "1.05", base: "0.87", tax: "0.18" },
+    { saleLineId: ids[0], rate: "10.00", gross: "0.00", base: "0.00", tax: "0.00" },
+  ]);
+});
 
 it.each<[name: string, change: Change, code: string]>([
   ["an unknown sale", { readUnknown: true }, "sale.not_found"],
@@ -351,6 +378,30 @@ it.each<[name: string, change: Change, code: string]>([
   [
     "an earlier correction's stored base that is not its lines', at their gross",
     { storedSplit: [{ rate: "21.00", base: "-0.86", tax: "-0.19" }] },
+    UNUSABLE,
+  ],
+  [
+    "an earlier correction's line of -0.01, base 0.00, at a rate its stored split leaves out",
+    {
+      storedSplit: [STEAK_SPLIT],
+      rice: { lineTotal: "0.00", lineGross: "-0.01", total: "-1.06" },
+    },
+    UNUSABLE,
+  ],
+  [
+    "an earlier correction's line of 0.00, base -0.01, at a rate its stored split leaves out",
+    {
+      storedSplit: [STEAK_SPLIT],
+      rice: { lineTotal: "-0.01", lineGross: "0.00", total: "-1.05" },
+    },
+    UNUSABLE,
+  ],
+  [
+    "an earlier correction's line of -1.10, base -1.00, at a rate its stored split leaves out",
+    {
+      storedSplit: [STEAK_SPLIT],
+      rice: { lineTotal: "-1.00", lineGross: "-1.10", total: "-2.15" },
+    },
     UNUSABLE,
   ],
 ])("refuses %s", async (_name, change, code) => {
