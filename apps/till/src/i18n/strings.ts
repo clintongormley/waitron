@@ -323,7 +323,7 @@ export const en = {
   "full_invoice.made":
     "Full invoice {number} for {name} has been made. Print or email it from here.",
   "full_invoice.no_answer":
-    "The box did not answer. The full invoice may already have been issued.",
+    "The box did not answer. If the full invoice was already issued, a repeat request opens that same invoice.",
   "invoice_correction.split": "VAT {rate}%: base {base}, VAT {tax}",
 
   "kitchen_note.changed": "Station note changed",
@@ -785,7 +785,6 @@ export const en = {
   "invoice.email": "Customer email",
   "invoice.email_invalid": "Enter an email address such as name@example.com.",
   "invoice.delivery_printer_changed": "This device can no longer print invoices on that printer.",
-  "invoice.printer_gone": "This device can no longer print invoices on that printer.",
   "tender.card_ref": "Operation number (optional)",
   "tender.operation_number": "Operation number",
   "tender.outside_source": "Card taken on (optional)",
@@ -1824,8 +1823,6 @@ export const en = {
   "adjust.amount_too_large": "Enter no more than {total}",
   "adjust.over_simplified_limit":
     "This would raise the bill above the limit for a simplified invoice.",
-  "adjust.over_simplified_limit_free":
-    "This would raise the bill above the limit for a simplified invoice.",
   "adjust.no_reasons":
     "No reason allows this yet. One can be added in the dashboard, under Cancellations and discounts.",
   "adjust.takes_off": "Takes {amount} off the bill",
@@ -2742,7 +2739,6 @@ export const en = {
     "The person who approved this cannot issue corrective receipts and invoices.",
   "split.refused_not_at_table": "Only a table's bill can be reopened.",
   "split.refused_not_issued": "This bill has no receipt yet.",
-  "split.refused_payment_in_flight": "A card payment on this bill is pending.",
   "split.done":
     "Receipt cancelled and the bill reopened. Move each guest's dishes to their own bill, then print each one.",
   "split.credited_elsewhere": "This bill's receipt was already cancelled on another device.",
@@ -3333,7 +3329,7 @@ export const es: Record<StringKey, string> = {
   "full_invoice.made":
     "La factura completa {number} para {name} se ha emitido. Imprímela o envíala por correo desde aquí.",
   "full_invoice.no_answer":
-    "El servidor no ha respondido. Puede que la factura completa ya se haya emitido.",
+    "El servidor no ha respondido. Si la factura completa ya se emitió, repetir la solicitud abre esa misma factura.",
   "invoice_correction.split": "IVA {rate} %: base {base}, IVA {tax}",
 
   "kitchen_note.changed": "Nota para la estación cambiada",
@@ -3809,7 +3805,6 @@ export const es: Record<StringKey, string> = {
   "invoice.email_invalid": "Introduce un correo electrónico como nombre@ejemplo.com.",
   "invoice.delivery_printer_changed":
     "Este dispositivo ya no puede imprimir facturas en esa impresora.",
-  "invoice.printer_gone": "Este dispositivo ya no puede imprimir facturas en esa impresora.",
   "tender.card_ref": "Número de operación (opcional)",
   "tender.operation_number": "Número de operación",
   "tender.outside_source": "Tarjeta cobrada en (opcional)",
@@ -4819,8 +4814,6 @@ export const es: Record<StringKey, string> = {
   "adjust.amount_too_large": "Introduce como máximo {total}",
   "adjust.over_simplified_limit":
     "Esto subiría la cuenta por encima del límite de una factura simplificada.",
-  "adjust.over_simplified_limit_free":
-    "Esto subiría la cuenta por encima del límite de una factura simplificada.",
   "adjust.no_reasons":
     "Todavía no hay ningún motivo que lo permita. Se puede añadir uno en el panel, en Cancelaciones y descuentos.",
   "adjust.takes_off": "Quita {amount} de la cuenta",
@@ -5744,7 +5737,6 @@ export const es: Record<StringKey, string> = {
     "La persona que lo ha aprobado no puede emitir tickets y facturas rectificativos.",
   "split.refused_not_at_table": "Solo se puede reabrir la cuenta de una mesa.",
   "split.refused_not_issued": "Esta cuenta aún no tiene ticket.",
-  "split.refused_payment_in_flight": "Hay un pago con tarjeta pendiente en esta cuenta.",
   "split.done":
     "Ticket anulado y cuenta reabierta. Pasa los platos de cada cliente a su propia cuenta y después imprime cada una.",
   "split.credited_elsewhere": "El ticket de esta cuenta ya se anuló en otro dispositivo.",

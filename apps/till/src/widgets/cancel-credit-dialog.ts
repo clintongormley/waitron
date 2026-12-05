@@ -104,7 +104,6 @@ const TEXT = {
     refusals: {
       ...REFUSALS,
       network: "split.unconfirmed",
-      "order.payment_in_flight": "split.refused_payment_in_flight",
       "bill.payments_received": "split.refused_payments",
       "authorization.not_permitted": "split.refused_not_permitted",
       "bill.left_unpaid": "split.refused_left_unpaid",

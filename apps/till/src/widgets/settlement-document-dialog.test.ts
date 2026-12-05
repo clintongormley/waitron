@@ -6,7 +6,7 @@ import type { TillSettlementDocumentDialog } from "./settlement-document-dialog.
 import { invoiceOf } from "../../test/bill-pay-app.js";
 import "./settlement-document-dialog.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
-import { es } from "../i18n/strings.js";
+import { en, es } from "../i18n/strings.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import type { InvoiceDeliveryAttempt, OriginalReceiptPrint } from "../api/invoice-delivery-api.js";
 import type { RoleEquipment } from "../api/device-session-api.js";
@@ -994,7 +994,11 @@ describe("one line about the receipt printer while the original is unsent", () =
       ),
     ].map((line) => line.textContent!.trim());
   const notSaid = {
-    en: ["no ticket will print", "Print from another device", "Choose one in Equipment"],
+    en: [
+      "no ticket will print",
+      "Print from another device",
+      en["document.no_receipt_printer_assigned"],
+    ],
     es: [
       es["document.printer_off_choose_other"].replace("{item}", "Bar"),
       es["document.printer_off_no_other"].replace("{item}", "Bar"),
