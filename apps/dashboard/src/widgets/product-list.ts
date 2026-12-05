@@ -611,7 +611,11 @@ export class ProductList extends LitElement {
     const table = this.#table()!;
     this.#tableResize.observe(table);
     this.#tableNarrow.observe(table, { attributes: true, attributeFilter: ["narrow"] });
-    this.#fitWidth();
+    // Once the table has drawn its scrolling box, still before the next frame, and outside this
+    // list's own update, which setting `phone` inside would schedule again.
+    void table.updateComplete.then(() => {
+      if (this.isConnected) this.#fitWidth();
+    });
   }
 
   /** Re-measured a frame after the table resizes, updates or its `narrow` changes, never inside the
@@ -634,14 +638,11 @@ export class ProductList extends LitElement {
   #fitWidth(): void {
     const table = this.#table()!;
     const width = table.clientWidth;
-    if (width > 0) {
-      this.phone = width <= PRODUCTS_PHONE_WIDTH;
-      const scroll = table.shadowRoot!.querySelector<HTMLElement>(".scroll");
-      table.toggleAttribute(
-        "data-compact-products",
-        (scroll?.clientWidth ?? width) < PRODUCTS_COMPACT_WIDTH,
-      );
-    }
+    if (width === 0) return;
+    this.phone = width <= PRODUCTS_PHONE_WIDTH;
+    const scroll = table.shadowRoot!.querySelector<HTMLElement>(".scroll");
+    if (scroll)
+      table.toggleAttribute("data-compact-products", scroll.clientWidth < PRODUCTS_COMPACT_WIDTH);
   }
 
   #fitNameBox(): void {

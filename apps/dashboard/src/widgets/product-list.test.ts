@@ -2248,24 +2248,34 @@ it("keeps touch scrolling on the name cell and starts a drag from its grip", asy
 
 describe("the product list at phone width", () => {
   it.each([
-    [390, true],
-    [1280, false],
-  ])("draws its %i px layout from the first frame", async (width, phone) => {
+    [390, true, true],
+    [800, false, true],
+    [1280, false, false],
+  ])("draws its %i px layout from the first frame", async (width, phone, compact) => {
     const previous = [window.innerWidth, window.innerHeight] as const;
     try {
       await page.viewport(width, 844);
-      const { el } = await mountWidget<ProductList>("dashboard-product-list", {
-        products: treeProducts(),
-      });
+      const { host } = await mountWidget<HTMLElement>("div", {});
+      const el = document.createElement("dashboard-product-list") as ProductList;
+      el.products = treeProducts();
+      const layout = () => {
+        const table = el.shadowRoot!.querySelector("wt-data-table")!;
+        return {
+          phone: table.hasAttribute("data-phone"),
+          compact: table.hasAttribute("data-compact-products"),
+          narrow: table.hasAttribute("narrow"),
+        };
+      };
+      const firstFrame = new Promise<ReturnType<typeof layout>>((resolve) =>
+        requestAnimationFrame(() => resolve(layout())),
+      );
+      host.append(el);
+      expect(await el.updateComplete, "nothing changed while the first update ran").toBe(true);
       const table = el.shadowRoot!.querySelector("wt-data-table")!;
-      await el.updateComplete;
       await table.updateComplete;
-      expect(table.hasAttribute("data-phone")).toBe(phone);
-      expect(table.hasAttribute("data-compact-products")).toBe(phone);
-      expect(table.hasAttribute("narrow")).toBe(phone);
+      expect(await firstFrame).toEqual({ phone, compact, narrow: phone });
       for (let frame = 0; frame < 3; frame++) await new Promise(requestAnimationFrame);
-      expect(table.hasAttribute("data-phone")).toBe(phone);
-      expect(table.hasAttribute("data-compact-products")).toBe(phone);
+      expect(layout()).toEqual({ phone, compact, narrow: phone });
     } finally {
       await page.viewport(...previous);
     }
