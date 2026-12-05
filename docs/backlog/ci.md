@@ -196,8 +196,8 @@ case passed 3 of 3 runs, and the rerun of the failed job passed. The job log is 
 `~/waitron-campaign-c/receipts/a1858-stream-supervisor-flake-20261204/`. A second CI sighting
 makes it a root-cause item.
 
-**Three row-opening cases from #5094 still need investigation.** The first two failed on PR #5034,
-the third on PR #5204; none of those PRs changed the screens' product files.
+**Two row-opening cases from #5094 still need investigation.** The first failed on PR #5034, the
+second on PR #5204; neither PR changed the screens' product files.
 
 - Payments readers table, "hands focus back to the clicked row's button when the dialog closes, in
   a browser that does not focus a clicked button" (`apps/dashboard/src/screens/payments-screen.test.ts`):
@@ -205,17 +205,6 @@ the third on PR #5204; none of those PRs changed the screens' product files.
   `test-dashboard (4)`, job `145017033783`, head `7d10144c03`, `expected null not to be null` at
   line 2366 after the row click and one `flush`. Locally the case's group of four passed in each of
   three runs on the same head. Log: `~/waitron-campaign-c/receipts/a1802-1-ci-payments-row-click-20261204/`.
-- Units' in-use list, "still opens a product from its row while selecting products"
-  (`apps/dashboard/src/screens/units-screen.test.ts`): run
-  [47350848223](https://github.com/clintongormley/waitron/actions/runs/47350848223),
-  `test-dashboard (6)`, job `145102976648`, head `c715f74a19`, `expected [] to deeply equal [ {
-  productId: 'p1', unitId: 'u1' } ]` at line 869 after the forced click from `rowBlankSpot`
-  (`packages/ui/src/test-helpers.ts`). Locally the file passed 95 of 95 in each of three runs on the
-  same head. Log: `~/waitron-campaign-c/receipts/a1802-1-ci-units-row-click-20261204/`.
-  Second sighting, on PR #5190 (changes two dashboard strings only): run
-  [47418645375](https://github.com/clintongormley/waitron/actions/runs/47418645375),
-  `test-dashboard (6)`, job `145346369743`, head `3a4b946bc2`, the same assertion; locally the case
-  passed 3 of 3 and its file 95 of 95. Log: `~/waitron-campaign-b/receipts/a1660-3a-units-row-click-20261204/`.
 - Options editor, "opens an option from the rest of its row, including …"
   (`apps/dashboard/src/widgets/option-list-form.test.ts:820`): run
   [47452927403](https://github.com/clintongormley/waitron/actions/runs/47452927403) attempt 1,
