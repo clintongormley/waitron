@@ -1126,6 +1126,8 @@ the main-run timing check for the two typecheck jobs.
 For Shared, see the [mutation shard layout](developers/ci-and-gates.md#shared-mutation-shards).
 For db, Shared, ui-core and ui mutation packing, use their
 [cost-table refresh instructions](developers/ci-and-gates.md#dbs-mutation-shards-are-packed-by-estimated-cost).
+The [A1843 repack plan](superpowers/plans/2026-12-05-e-a1843-mutation-repack.md) records the
+scheduled timing check for db, UI Core and UI.
 
 
 For browser storage checks, inspect the operation's own entry and every write, comparing complete
