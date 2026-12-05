@@ -82,6 +82,7 @@ export const orderEvents = table(
     index("order_events_group_idx").on(t.groupId),
     index("order_events_draft_idx").on(t.draftId),
     index("order_events_line_idx").on(t.lineId),
+    index("order_events_from_order_idx").on(t.fromOrderId),
     check("order_events_kind_ck", enumCheck(t.kind)),
     check(
       "order_events_dish_ck",

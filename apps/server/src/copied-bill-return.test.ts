@@ -6,6 +6,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedNode } from "@waitron/db/testing/seed.js";
 import {
+  billDiscounts,
   copiedBillAnswers,
   saleSettlements,
   sales,
@@ -37,7 +38,7 @@ import {
 import { issueOrderInvoice, printOrderForTest } from "./testing/issue-order.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
 import { seedReturnedCardSale, seedReturnedSale } from "./testing/returned-sale.js";
-import { cancelItemHttp } from "./testing/cancel-line.js";
+import { cancelItemHttp, cancelReasonId } from "./testing/cancel-line.js";
 import { fireAll, serveLine } from "./testing/serve-line.js";
 import { tableSnapshot } from "./testing/table-snapshot.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -85,7 +86,7 @@ const returnCfg = () => ({ ...venue.cfg, origin: jobOrigin("handover_return") })
 
 /** An emergency switch's marking: every open and placed bill marked, as `activate` marks them. */
 function switchOver() {
-  return inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx));
+  return inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx, "emergency_switch"));
 }
 
 /** A party bill of `dishes` (Seafood rice by default), sent to the kitchen, printed when `printed`,
@@ -360,6 +361,22 @@ describe("closeBillsSoldOnOldBox", () => {
     expect(await answerRows(billId)).toMatchObject([{ answer: "sold_on_old_box", saleId }]);
   });
 
+  it("closes a bill a restore marked and staff answered Not paid, once a later switch marks it", async () => {
+    const billId = await copiedBill({ marked: false });
+    await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx, "restore"));
+    await staffAnswer(billId, { answer: "normal" });
+    await switchOver();
+    expect((await bill(billId)).copiedFingerprint).toMatch(/^[0-9a-f]{64}$/);
+    const saleId = await soldOnOldBox(billId);
+
+    expect(await close(await found())).toContain(billId);
+
+    expect(await answerRows(billId)).toMatchObject([
+      { answer: "normal" },
+      { answer: "sold_on_old_box", saleId },
+    ]);
+  });
+
   it("gives the party a fresh bill when it was the party's only one", async () => {
     const billId = await copiedBill();
     await soldOnOldBox(billId);
@@ -398,7 +415,7 @@ describe("closeBillsSoldOnOldBox", () => {
         operatorId: venue.operatorId,
       });
       await placeOrder(deps(), venue.cfg, billId, venue.operatorId);
-      await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx));
+      await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx, "emergency_switch"));
       await soldOnOldBox(billId, { templateSaleId: templateRow!.id });
       expect(await bill(billId)).toMatchObject({ partyId: null, beforeRestore: true });
 
@@ -457,6 +474,63 @@ describe("closeBillsSoldOnOldBox", () => {
 
       await leftAsking(billId);
     });
+
+    it("a sent dish cancelled here after the switch with its charge kept, sold on the old box for the same total", async () => {
+      const billId = await copiedBill();
+      const reasonId = await inTx(venue, cancelReasonId);
+      const cancelled = await cancelItemHttp(
+        venue.db,
+        venue.app,
+        venue.cookie,
+        billId,
+        1,
+        undefined,
+        {
+          reasonId,
+          outcome: "keep_charge",
+          preparationStarted: true,
+        },
+      );
+      expect(cancelled.status, JSON.stringify(cancelled.json)).toBe(200);
+      expect(
+        venue.db.all(sql`select quantity from line_service_cancellations where line_id in
+          (select id from working_order_lines where working_order_id = ${billId})`),
+      ).toEqual([{ quantity: 1000 }]);
+      const saleId = await soldOnOldBox(billId);
+      expect(await totalOf(saleId)).toBe(owedHere(billId));
+
+      await leftAsking(billId);
+    });
+
+    it.each([false, true])(
+      "a dish sent here after the switch and cancelled again (served first: %s), sold on the old box for the same total",
+      async (served) => {
+        const billId = await copiedBill();
+        const sent = await sendDish(billId, (await bill(billId)).partyId!);
+        expect(sent.status, JSON.stringify(sent.json)).toBe(200);
+        if (served) await inTx(venue, (tx) => serveLine(tx, venue.cfg, billId, 2));
+        const reasonId = await inTx(venue, cancelReasonId);
+        const cancelled = await cancelItemHttp(
+          venue.db,
+          venue.app,
+          venue.cookie,
+          billId,
+          2,
+          undefined,
+          { reasonId, ...(served ? { approver: { personId: venue.adminId, pin: "1234" } } : {}) },
+        );
+        expect(cancelled.status, JSON.stringify(cancelled.json)).toBe(200);
+        expect(
+          venue.db.all(
+            sql`select count(*) as n from working_order_lines where working_order_id = ${billId}`,
+          ),
+        ).toEqual([{ n: 1 }]);
+        const saleId = await soldOnOldBox(billId);
+        expect(await totalOf(saleId)).toBe(owedHere(billId));
+
+        await leftAsking(billId);
+      },
+    );
 
     it("a dish held when the switch came and raised here after it, sold on the old box with other dishes for the same total", async () => {
       const billId = await copiedBill({
@@ -582,6 +656,16 @@ describe("closeBillsSoldOnOldBox", () => {
       await inTx(venue, (tx) =>
         tx.update(workingOrders).set({ beforeRestore: true }).where(eq(workingOrders.id, billId)),
       );
+      await soldOnOldBox(billId);
+
+      await leftAsking(billId);
+    });
+
+    it("a bill a restore marked, still asking at a later switch", async () => {
+      const billId = await copiedBill({ marked: false });
+      await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx, "restore"));
+      await switchOver();
+      expect(await bill(billId)).toMatchObject({ beforeRestore: true, copiedFingerprint: null });
       await soldOnOldBox(billId);
 
       await leftAsking(billId);
@@ -879,6 +963,33 @@ describe("billFingerprints", () => {
     expect(stored()).toEqual([...first].reverse());
     expect(await inTx(venue, (tx) => billFingerprints(tx, [billId]))).toEqual(before);
     expect(before.get(billId)).toMatch(/^[0-9a-f]{64}$/);
+  });
+  it("gives a bill the same fingerprint whatever order its discounts are stored in", async () => {
+    const billId = await tabWith(venue, "Seafood rice", "Steak");
+    await holdTenPercent(venue, complaint, billId);
+    const [held] = await inTx(venue, (tx) =>
+      tx.select().from(billDiscounts).where(eq(billDiscounts.workingOrderId, billId)),
+    );
+    const discounts = [
+      { ...held!, id: randomUUID() },
+      { ...held!, id: randomUUID(), percentBp: 500 },
+    ];
+    const storeInOrder = (rows: typeof discounts) =>
+      inTx(venue, async (tx) => {
+        await tx.delete(billDiscounts).where(eq(billDiscounts.workingOrderId, billId));
+        for (const row of rows) await tx.insert(billDiscounts).values(row);
+      });
+    const stored = () =>
+      venue.db
+        .all<{ id: string }>(sql`select id from bill_discounts where working_order_id = ${billId}`)
+        .map(({ id }) => id);
+    await storeInOrder(discounts);
+    const first = stored();
+    const before = await inTx(venue, (tx) => billFingerprints(tx, [billId]));
+    await storeInOrder([...discounts].reverse());
+
+    expect(stored()).toEqual([...first].reverse());
+    expect(await inTx(venue, (tx) => billFingerprints(tx, [billId]))).toEqual(before);
   });
 });
 

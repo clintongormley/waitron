@@ -4,8 +4,10 @@ import type { Database, Transaction } from "@waitron/db";
 
 /**
  * The fingerprint of what each of `billIds` holds now: each line's id, dish, quantity, price, note,
- * options, the line it is an extra of and whether it was sent, and each discount on the bill or one
- * of its lines, in id order. Serving a dish changes none of it.
+ * options, the line it is an extra of and whether it was sent; each discount on the bill or one of
+ * its lines; and the ids of the bill's adjustments and of the dish events that cancelled a dish on
+ * it or moved one off it, which outlive the line they name. Each list is in id order. Serving a
+ * dish changes none of it.
  */
 export async function billFingerprints(
   db: Database | Transaction,
@@ -22,7 +24,12 @@ export async function billFingerprints(
             from bill_discounts d
             where d.working_order_id = bill.value
                or d.line_id in (select id from working_order_lines
-                                where working_order_id = bill.value)))
+                                where working_order_id = bill.value))),
+      json((select json_group_array(a.id order by a.id)
+            from adjustments a where a.working_order_id = bill.value)),
+      json((select json_group_array(e.id order by e.id)
+            from order_events e
+            where e.from_order_id = bill.value and e.kind in ('dish.cancelled', 'dish.moved')))
     ) as held
     from json_each(${JSON.stringify(billIds)}) bill`);
   return new Map(rows.map(({ id, held }) => [id, createHash("sha256").update(held).digest("hex")]));

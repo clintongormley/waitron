@@ -43,18 +43,30 @@ async function soldBills(
         inArray(workingOrders.status, ["open", "placed"]),
         eq(workingOrders.beforeRestore, true),
         isNotNull(workingOrders.partyId),
+        isNotNull(workingOrders.copiedFingerprint),
         billIds === undefined ? undefined : inArray(workingOrders.id, [...billIds]),
       ),
     );
   if (marked.length === 0) return [];
-  const now = await billFingerprints(
+  const sold = await billsWithSales(
     db,
     marked.map(({ id }) => id),
   );
-  const bills = marked
-    .filter(({ id, fingerprint }) => fingerprint === now.get(id))
-    .map(({ id }) => id);
-  if (bills.length === 0) return [];
+  if (sold.length === 0) return [];
+  // `billsWithSales` works out each bill's row from that bill alone, so only the bills it returns
+  // need a fingerprint.
+  const now = await billFingerprints(
+    db,
+    sold.map(({ billId }) => billId),
+  );
+  const held = new Map(marked.map(({ id, fingerprint }) => [id, fingerprint]));
+  return sold.filter(({ billId }) => held.get(billId) === now.get(billId));
+}
+
+async function billsWithSales(
+  db: Database | Transaction,
+  bills: readonly string[],
+): Promise<SoldBill[]> {
   const ids = sql`(select value from json_each(${JSON.stringify(bills)}))`;
   const off = await readPendingOff(db, { bills });
   const { rows } = await db.execute<SoldBill>(sql`

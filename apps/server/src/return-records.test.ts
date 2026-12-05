@@ -51,6 +51,7 @@ import { mintBoxAuthority, startBoxServer } from "./testing/box-authority.js";
 import { seedPendingCardPayment } from "./testing/bill-payment-fixture.js";
 import { seedReturnedSale } from "./testing/returned-sale.js";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
+import { runRestoreHooks } from "./restore.js";
 
 vi.mock("./return-completion.js", async (importOriginal) => {
   const original = await importOriginal<typeof import("./return-completion.js")>();
@@ -2430,9 +2431,9 @@ it("refuses a batch whose part is neither absent nor others", async () => {
   expect(received).toEqual([]);
 });
 
-/** A table bill of one 10.00 dish still asking "Has this table paid?", marked as a switch marks it,
- * or, when `fingerprinted` is false, marked with no fingerprint of what it held. */
-async function askingTableBill(fingerprinted = true) {
+/** A table bill of one 10.00 dish still asking "Has this table paid?": marked as an emergency
+ * switch marks it, by a restore's hooks, or, when `mark` is "bare", with no fingerprint set. */
+async function askingTableBill(mark: "switch" | "restore" | "bare" = "switch") {
   const zone = await seedZone(suite.db, { name: "Terrace" });
   const [table] = await suite.db
     .insert(database.diningTables)
@@ -2447,7 +2448,7 @@ async function askingTableBill(fingerprinted = true) {
     nodeId: receiver,
     status: "open",
     partyId: party!.id,
-    beforeRestore: !fingerprinted,
+    beforeRestore: mark === "bare",
   });
   await suite.db.insert(database.workingOrderLines).values({
     workingOrderId: bill.id,
@@ -2458,7 +2459,25 @@ async function askingTableBill(fingerprinted = true) {
     unitPriceGross: 1000,
     lineTotal: 1000,
   });
-  if (fingerprinted) await database.withTransaction(suite.db, leaveOpenBillsForStaffTx);
+  if (mark === "switch")
+    await database.withTransaction(suite.db, (tx) =>
+      leaveOpenBillsForStaffTx(tx, "emergency_switch"),
+    );
+  if (mark === "restore") {
+    await database.withTransaction(suite.db, (tx) =>
+      database.insertNodeSeriesTx(tx, receiver, [
+        { code: "R", purpose: "standard" },
+        { code: "RF", purpose: "full" },
+      ]),
+    );
+    await runRestoreHooks({
+      db: suite.db,
+      nodeDb: suite.node,
+      node: { nodeId: asNodeId(receiver) },
+      modules: [],
+      log: () => {},
+    });
+  }
   return bill.id;
 }
 
@@ -2518,7 +2537,17 @@ it("closes a bill the old box sold once its batch is stored", async () => {
 });
 
 it("leaves a sold bill asking when its mark holds no fingerprint of what it held", async () => {
-  const billId = await askingTableBill(false);
+  const billId = await askingTableBill("bare");
+  const sold = await oldBoxSells(billId);
+  const app = destination();
+  expect(await send(async (url, init) => app.request(String(url), init))).toBe("confirmed");
+  expect(sold()).toBeDefined();
+  expect(await billState(billId)).toEqual({ status: "open", marked: true, answers: [] });
+});
+
+it("leaves asking a sold bill that a restore marked", async () => {
+  const billId = await askingTableBill("restore");
+  expect(await billState(billId)).toEqual({ status: "open", marked: true, answers: [] });
   const sold = await oldBoxSells(billId);
   const app = destination();
   expect(await send(async (url, init) => app.request(String(url), init))).toBe("confirmed");

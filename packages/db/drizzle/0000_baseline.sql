@@ -343,6 +343,7 @@ CREATE INDEX `order_events_party_idx` ON `order_events` (`party_id`);--> stateme
 CREATE INDEX `order_events_group_idx` ON `order_events` (`group_id`);--> statement-breakpoint
 CREATE INDEX `order_events_draft_idx` ON `order_events` (`draft_id`);--> statement-breakpoint
 CREATE INDEX `order_events_line_idx` ON `order_events` (`line_id`);--> statement-breakpoint
+CREATE INDEX `order_events_from_order_idx` ON `order_events` (`from_order_id`);--> statement-breakpoint
 CREATE TABLE `sale_line_dishes` (
 	`id` text PRIMARY KEY NOT NULL,
 	`sale_line_id` text NOT NULL,
@@ -3898,13 +3899,16 @@ BEGIN
 END;
 --> statement-breakpoint
 -- Its first placed-to-open branch names the modes `paysAfterSending` (apps/server/src/working-order-context.ts)
--- lists; the two lists change together, and nothing guards that.
+-- lists; the two lists change together, and nothing guards that. A bill's copied fingerprint, in
+-- every status, is set only from none and then never changed or cleared.
 CREATE TRIGGER working_orders_enforce_transition
 BEFORE UPDATE ON working_orders
 FOR EACH ROW
 BEGIN
   SELECT raise(abort, 'working order cannot make that transition')
-  WHERE NOT (
+  WHERE (old.copied_fingerprint IS NOT NULL
+         AND new.copied_fingerprint IS NOT old.copied_fingerprint)
+    OR NOT (
     (old.status = 'open' AND new.kitchen_ticketed IS old.kitchen_ticketed)
     OR (old.status = 'placed' AND new.status IN ('settled', 'abandoned')
         AND new.kitchen_ticketed IS old.kitchen_ticketed
@@ -4204,7 +4208,6 @@ BEGIN
     OR (old.status = 'placed' AND new.status = 'placed'
         AND new.kitchen_ticketed IS old.kitchen_ticketed
         AND old.before_restore = 0 AND new.before_restore = 1
-        AND (old.copied_fingerprint IS NULL OR new.copied_fingerprint IS old.copied_fingerprint)
         AND new.trusted_opened_at IS old.trusted_opened_at
         AND new.id IS old.id
         AND new.source IS old.source

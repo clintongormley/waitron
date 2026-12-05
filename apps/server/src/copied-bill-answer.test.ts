@@ -58,7 +58,8 @@ async function copiedBill(opts: { printed?: boolean; ours?: boolean; marked?: bo
       await tx.update(workingOrders).set({ nodeId: node }).where(eq(workingOrders.id, billId));
     });
   if (opts.printed === true) await printOrderForTest(deps(), venue.cfg, billId, venue.operatorId);
-  if (opts.marked !== false) await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx));
+  if (opts.marked !== false)
+    await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx, "emergency_switch"));
   return billId;
 }
 
@@ -287,7 +288,7 @@ describe("answerCopiedBill", () => {
         it(`${printed ? "a printed" : "an open"} bill answered ${choice.answer}`, async () => {
           const billId = await copiedBill({ printed });
           await ask(billId, { answer: "normal" });
-          await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx));
+          await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx, "emergency_switch"));
           const before = await bill(billId);
           expect(before.beforeRestore).toBe(true);
 
@@ -440,7 +441,7 @@ describe("answerCopiedBill", () => {
         },
       );
       expect(paid.status).toBe(200);
-      await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx));
+      await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx, "emergency_switch"));
       const request = await requestFor(billId, {
         answer: "paid_on_old_box",
         oldInvoiceNumber: null,

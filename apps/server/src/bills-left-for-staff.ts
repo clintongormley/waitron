@@ -1,27 +1,45 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { workingOrders, type Transaction } from "@waitron/db";
 import { billFingerprints } from "./copied-bill-fingerprint.js";
 
-/** Marks every open and placed bill `before_restore`: the copy these bills came from may be behind
- * the box that served them. A bill marked for the first time keeps the fingerprint of what it holds
- * now. */
-export async function leaveOpenBillsForStaffTx(tx: Transaction): Promise<void> {
-  const bills = await tx
-    .select({ id: workingOrders.id, fingerprint: workingOrders.copiedFingerprint })
-    .from(workingOrders)
-    .where(
-      and(
-        inArray(workingOrders.status, ["open", "placed"]),
-        eq(workingOrders.beforeRestore, false),
-      ),
-    );
-  const fingerprints = await billFingerprints(
-    tx,
-    bills.filter(({ fingerprint }) => fingerprint === null).map(({ id }) => id),
+/**
+ * Marks every open and placed bill `before_restore`: the copy these bills came from may be behind
+ * the box that served them. An emergency switch also stores, on each bill it marks that holds no
+ * fingerprint yet, the fingerprint of what it holds now; a restore stores none, so a bill it marks
+ * never closes by itself.
+ */
+export async function leaveOpenBillsForStaffTx(
+  tx: Transaction,
+  marking: "restore" | "emergency_switch",
+): Promise<void> {
+  const unmarked = and(
+    inArray(workingOrders.status, ["open", "placed"]),
+    eq(workingOrders.beforeRestore, false),
   );
-  for (const { id, fingerprint } of bills)
-    await tx
-      .update(workingOrders)
-      .set({ beforeRestore: true, copiedFingerprint: fingerprint ?? fingerprints.get(id)! })
-      .where(eq(workingOrders.id, id));
+  if (marking === "restore") {
+    await tx.update(workingOrders).set({ beforeRestore: true }).where(unmarked);
+    return;
+  }
+  const bills = await tx
+    .select({ id: workingOrders.id })
+    .from(workingOrders)
+    .where(and(unmarked, isNull(workingOrders.copiedFingerprint)));
+  const fingerprints = JSON.stringify(
+    Object.fromEntries(
+      await billFingerprints(
+        tx,
+        bills.map(({ id }) => id),
+      ),
+    ),
+  );
+  // `working_orders.id` is spelled out: json_each has an `id` column of its own.
+  await tx
+    .update(workingOrders)
+    .set({
+      beforeRestore: true,
+      copiedFingerprint: sql`coalesce(copied_fingerprint,
+        (select fingerprint.value from json_each(${fingerprints}) fingerprint
+         where fingerprint.key = working_orders.id))`,
+    })
+    .where(unmarked);
 }

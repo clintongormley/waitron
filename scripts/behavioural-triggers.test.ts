@@ -1450,7 +1450,12 @@ describe("working_orders_enforce_transition's exception for a placed order's tru
   });
 });
 
-/** Every column of `working_orders` a restore's mark on a placed order must leave as it is. */
+/** The column a restore's mark may set, once, from none. */
+const RESTORE_MARK_SETS = new Set(["copied_fingerprint"]);
+/**
+ * Every column of `working_orders` except `before_restore`: what clearing an answered mark must
+ * leave as it is, and, apart from `RESTORE_MARK_SETS`, what a restore's mark must leave as it is.
+ */
 const FROZEN_RESTORE_MARK_COLUMNS = connection
   .prepare(`select name from pragma_table_info('working_orders') order by cid`)
   .all()
@@ -1509,7 +1514,29 @@ describe("working_orders_enforce_transition's exception for a restore's mark on 
     ).toBeUndefined();
   });
 
-  it.each(FROZEN_RESTORE_MARK_COLUMNS.filter((column) => column !== "copied_fingerprint"))(
+  it("lets an open bill's fingerprint be set once, from none, and never replaced or cleared", () => {
+    const id = "wo-open-fingerprint";
+    connection.exec(workingOrder(id, "open"));
+    expect(
+      refusalFor(
+        connection,
+        `update working_orders set before_restore = 1, copied_fingerprint = 'first' ` +
+          `where id = '${id}'`,
+      ),
+    ).toBeUndefined();
+    for (const value of ["'second'", "null"])
+      expect(
+        refusalFor(
+          connection,
+          `update working_orders set copied_fingerprint = ${value} where id = '${id}'`,
+        ),
+      ).toBe(TRANSITION_REFUSAL);
+    expect(
+      connection.prepare(`select copied_fingerprint from working_orders where id = '${id}'`).get(),
+    ).toEqual({ copied_fingerprint: "first" });
+  });
+
+  it.each(FROZEN_RESTORE_MARK_COLUMNS.filter((column) => !RESTORE_MARK_SETS.has(column)))(
     "refuses a placed order's restore mark when %s changes with it",
     (column) => {
       const id = `wo-restore-with-${column}`;
