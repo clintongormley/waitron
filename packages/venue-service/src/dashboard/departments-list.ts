@@ -145,7 +145,7 @@ export class DepartmentsList extends LitElement {
         align-items: flex-start;
         min-inline-size: 0;
       }
-      wt-data-table::part(name-link) {
+      wt-data-table::part(item-name) {
         display: inline-block;
         max-inline-size: var(--wt-cell-name-max-width);
         overflow-wrap: anywhere;
@@ -477,7 +477,7 @@ export class DepartmentsList extends LitElement {
                   </button>`
                 : nothing
             }<span part="name-notes"
-              ><span part=${row.kind === "department" ? "name-link department-name" : "name-link"}
+              ><span part=${row.kind === "department" ? "item-name department-name" : "item-name"}
                 >${row.name}</span
               >${model.readiness.map((issue) => this.#setup(row, issue))}</span
             ></span

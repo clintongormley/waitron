@@ -195,7 +195,7 @@ describe("department list", () => {
       const box = control.getBoundingClientRect();
       return box.top + box.height / 2;
     };
-    const name = middle(row.querySelector('[part~="name-link"]')!);
+    const name = middle(row.querySelector('[part~="item-name"]')!);
     for (const control of [
       row.querySelector('wt-icon[name="grip"]')!,
       row.querySelector('[part="inherited"]')!,
@@ -292,7 +292,7 @@ describe("department list", () => {
         if (locale === "es") host.style.setProperty("--wt-font-family", 'Verdana, "DejaVu Sans"');
         await vi.waitFor(() => expect(table(el).hasAttribute("narrow")).toBe(true));
         const row = find(el, '[data-row-key="zone:z2"]')!;
-        const name = row.querySelector('[part~="name-link"]')!.getBoundingClientRect();
+        const name = row.querySelector('[part~="item-name"]')!.getBoundingClientRect();
         const notes = [...row.querySelectorAll('[part="setup-issue"]')];
         expect(notes).toHaveLength(2);
         const menuLeft = row.querySelector('td[data-pinned="end"]')!.getBoundingClientRect().left;
@@ -488,6 +488,8 @@ describe("department list", () => {
     const el = await setup(model, true);
     const opener = find(el, 'tr[data-row-key="department:d2"] a.row-activate')!;
     expect(opener.getAttribute("href")).toBe("/venue-operations/department/d2");
+    expect(opener.draggable).toBe(false);
+    expect(find(el, 'tr[data-row-key="zone:z1"] a.row-activate')!.draggable).toBe(false);
     const opened = new Promise<CustomEvent>((resolve) =>
       document.addEventListener("open-department", (event) => resolve(event as CustomEvent), {
         once: true,

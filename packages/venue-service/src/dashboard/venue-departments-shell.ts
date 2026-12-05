@@ -28,6 +28,7 @@ type EditorOrigin = { kind: "department" | "zone"; id: string; row?: boolean };
 const editorWords = ["view", "zone"] as const;
 
 type View = "settings" | "service" | "tables" | "transfers" | "zones" | "receipt";
+type EditorAddressChange = { department?: string; view?: View | null; zone?: string | null };
 const tabOf = (view: View | null): DepartmentTab | undefined =>
   view === "settings" || view === null
     ? "details"
@@ -85,11 +86,14 @@ export class VenueDepartmentsShell extends LitElement {
   #opener?: HTMLElement;
   #editorOrigin?: EditorOrigin;
   #refreshOnClose = false;
+  #closeTraversal?: AbortController;
   override disconnectedCallback() {
     this.#generation = {};
     this.#refreshAgain = false;
     this.#refreshActive = undefined;
     this.#refreshOnClose = false;
+    this.#closeTraversal?.abort();
+    this.#closeTraversal = undefined;
     this.#editorOrigin = undefined;
     this.busy = false;
     super.disconnectedCallback();
@@ -100,7 +104,7 @@ export class VenueDepartmentsShell extends LitElement {
     if (this.#targetChanged(changed)) {
       this.missing = !this.#offer
         ? "department"
-        : this.view === "zones" && !this.#openZoneModel()
+        : this.view === "zones" && this.zone && !this.#openZoneModel()
           ? "zone"
           : undefined;
     }
@@ -117,13 +121,13 @@ export class VenueDepartmentsShell extends LitElement {
   }
   protected override updated(changed: PropertyValues) {
     this.setAttribute("aria-busy", String(this.busy));
-    if (this.missing && this.#targetChanged(changed)) {
-      const { departmentId, zone } = this;
+    if ((this.missing || (this.view === "zones" && !this.zone)) && this.#targetChanged(changed)) {
+      const { departmentId, view, zone } = this;
       queueMicrotask(() => {
         if (
           this.isConnected &&
-          this.missing &&
           this.departmentId === departmentId &&
+          this.view === view &&
           this.zone === zone
         )
           void this.#closeEditor();
@@ -432,7 +436,7 @@ export class VenueDepartmentsShell extends LitElement {
       }
     }
   }
-  async #navigate(changes: Record<string, string | null>, replace = false) {
+  async #navigate(changes: EditorAddressChange, replace = false) {
     const id = changes.department ?? this.departmentId;
     if (id) await this.#history.writeStep(id, changes, { start: !this.departmentId, replace });
     else await this.#url.write(changes, replace);
@@ -490,10 +494,20 @@ export class VenueDepartmentsShell extends LitElement {
     )
       return;
     if (event.type === "gone") this.missing = event.detail.zoneId ? "zone" : "department";
-    this.#refreshOnClose = saved;
+    if (saved) this.#refreshOnClose = true;
     void this.#closeEditor();
   }
   async #closeEditor() {
+    if (this.#closeTraversal) return;
+    if (this.#history.owns(this.departmentId)) {
+      const traversal = new AbortController();
+      this.#closeTraversal = traversal;
+      // The address stays on the editor until Back arrives, so a live removal can ask to close again.
+      window.addEventListener("popstate", () => (this.#closeTraversal = undefined), {
+        once: true,
+        signal: traversal.signal,
+      });
+    }
     await this.#history.close(this.departmentId, editorWords);
     if (this.isConnected && !navigationGuardFor(window)) this.#restore();
   }
