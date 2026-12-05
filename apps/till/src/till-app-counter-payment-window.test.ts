@@ -1778,6 +1778,7 @@ it.each(counterItemsPaidScenarios)(
             )
           : view.lines;
         return {
+          ...view,
           revision: paid === "items" ? roundRevision : view.revision,
           lines: roundSent ? [...lines, bravas] : lines,
         };
