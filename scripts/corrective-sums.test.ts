@@ -65,13 +65,13 @@ const ALLOWED: readonly { file: string; fragment: string; lines: number; reason:
   {
     file: "apps/server/src/latest-version-sql.ts",
     fragment:
-      "where replacement.corrects_sale_id = ${invoiceId} and replacement.replaces_original = 1",
+      "on replacement.corrects_sale_id = ${invoiceId} and replacement.replaces_original = 1",
     lines: 1,
     reason: "finds the invoice's replacement itself, whose restatements carry its newest customer",
   },
   {
     file: "apps/server/src/latest-version-sql.ts",
-    fragment: "where version.corrects_sale_id = coalesce(${replacement}, ${invoiceId})",
+    fragment: "on version.corrects_sale_id = coalesce(replacement.id, ${invoiceId})",
     lines: 1,
     reason: "finds the newest restatement of the invoice or its replacement, to read its customer",
   },
