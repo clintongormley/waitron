@@ -268,7 +268,9 @@ export class StaffRoleDialog extends LitElement {
       typeof refusal.params?.field === "string" &&
       /^worksIn(?:\.|$)/.test(refusal.params.field)
     ) {
-      const missing = this.unavailablePlaces().map((area) => this.unavailablePlaceName(area));
+      const missing = this.unavailablePlaces().map((area) =>
+        tf("staffing.role.unavailable_place_reference", { name: this.unavailablePlaceName(area) }),
+      );
       return {
         field: "worksIn",
         message: missing.length
@@ -471,7 +473,7 @@ export class StaffRoleDialog extends LitElement {
                   ...missing.map((area) => ({
                     value: areaKey(area),
                     label: this.unavailablePlaceName(area),
-                    depth: 1,
+                    group: t("staffing.role.no_longer_available"),
                     muted: true,
                   })),
                 ]}

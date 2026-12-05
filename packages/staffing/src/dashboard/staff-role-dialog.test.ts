@@ -151,10 +151,13 @@ describe("staff-role dialog", () => {
     );
     await press();
     await vi.waitFor(() =>
-      expect(places.error).toBe("Untick Unavailable prep station before saving."),
+      expect(places.error).toBe("Untick “Unavailable prep station” before saving."),
     );
     await userEvent.click(trigger);
-    await page.getByRole("option", { name: "Unavailable prep station", selected: true }).click();
+    await page
+      .getByRole("group", { name: "No longer available" })
+      .getByRole("option", { name: "Unavailable prep station", selected: true })
+      .click();
     expect(places.values).toEqual(["department:terrace"]);
     await userEvent.keyboard("{Escape}");
     expect(places.error).toBe("");
