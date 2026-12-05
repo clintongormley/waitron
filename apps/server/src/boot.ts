@@ -2477,7 +2477,6 @@ async function bootServer(
   const assertAccountMailPrimary = async () => {
     if (holders.singletonRole.current !== "primary") throw new AppError("node.read_only", {});
   };
-  // Interim: the venue row's id; removed by S18e or S28.
   const tradingAdmission = new TradingAdmission();
   health.readTradingAdmission = () => tradingAdmission.snapshot();
   const scope = { nodeId: tradingContext.nodeId };
