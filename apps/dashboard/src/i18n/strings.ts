@@ -3801,7 +3801,7 @@ export const en = {
   "payments.remove_dialog": "Remove…",
   "payments.remove_refused": "{provider} didn't confirm the removal, so {name} is switched off.",
   "payments.delete_heading": "Remove {name}?",
-  "payments.delete_refusals": "Why it can't be deleted",
+  "payments.delete_refusals": "Why it can't be removed",
   "payments.delete_ends": "At {provider}",
   "payments.delete_removes": "Where it's used now",
   "payments.delete_irreversible":

@@ -74,8 +74,8 @@ export const CODE_MESSAGES: Readonly<
     es: "Solo puedes usar cuentas de prueba en un servidor configurado para Preparar. No se han guardado tus cambios.",
   },
   "module.providers_enabled": {
-    en: "Turn off all card providers before turning Payments off. Open Card providers and remove or unpair each provider's readers first.",
-    es: "Desactiva todos los proveedores de tarjeta antes de desactivar Pagos. Abre Proveedores de tarjeta y elimina o desvincula sus lectores primero.",
+    en: "Payments can't be turned off while a card provider is on.",
+    es: "No se puede desactivar Pagos mientras haya un proveedor de tarjeta activado.",
   },
   "module.disabled": {
     en: "Payments is off or waiting for restart. Open Modules, turn Payments on and restart the box before adding readers or turning a provider on.",
@@ -1917,8 +1917,8 @@ export const CODE_MESSAGES: Readonly<
     es: "Activa este proveedor en Módulos antes de añadir un lector",
   },
   "payment.provider_in_use": {
-    en: "Delete or unpair this provider's card readers before disconnecting it",
-    es: "Elimina o desvincula los lectores de tarjetas de este proveedor antes de desconectarlo",
+    en: "This provider still has card readers switched on.",
+    es: "Este proveedor todavía tiene lectores de tarjetas activados.",
   },
   "payment.provider_credential_rejected": {
     en: "The payment provider rejected those details — check them and try again",

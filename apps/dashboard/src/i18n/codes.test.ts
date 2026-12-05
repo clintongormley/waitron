@@ -764,7 +764,7 @@ it("says disabled, never deactivated, for a record that is switched off and kept
     "La cuenta con la que habías iniciado sesión está deshabilitada. Inicia sesión con otra cuenta. Una cuenta con permiso para gestionarla puede volver a habilitarla en Usuarios y enviarle una nueva invitación.",
   );
   expect(codeMessage("payment.provider_in_use", "es")).toBe(
-    "Elimina o desvincula los lectores de tarjetas de este proveedor antes de desconectarlo",
+    "Este proveedor todavía tiene lectores de tarjetas activados.",
   );
 });
 

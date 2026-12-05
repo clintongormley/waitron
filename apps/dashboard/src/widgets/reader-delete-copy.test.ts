@@ -33,7 +33,7 @@ const languages: Language[] = [
     locale: "en",
     fixed: [
       "Remove Bar Solo?",
-      "Why it can't be deleted",
+      "Why it can't be removed",
       "At SumUp",
       "Where it's used now",
       "Its payment history is kept. Adding it again doesn't bring back where it was used.",

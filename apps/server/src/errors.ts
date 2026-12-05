@@ -553,8 +553,9 @@ declare module "@waitron/shared" {
      */
     "reader.provider_disconnected": { providerId: string };
     /**
-     * A Delete of this reader is running, so a second one, an Enable, or an adoption of
-     * the same provider reader (`providerRef`) is refused until it ends. `readerId` is the reader's
+     * A Delete of this reader is running, so a second Delete, a change of the profiles it is
+     * assigned to, or an adoption of the same provider reader (`providerRef`) is refused until it
+     * ends. `readerId` is the reader's
      * uuid, which the reader list shows under the same permission; not a secret.
      */
     "reader.unpair_in_progress": { readerId: string };

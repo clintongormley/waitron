@@ -37,7 +37,7 @@ registerCatalogue({
       "Stop adding readers for this provider. Saved credentials stay available for earlier payments and refunds.",
     "modules.on_explanation":
       "Allow readers to be added for this provider. Configure its credentials separately if needed.",
-    "modules.remove_readers": "Remove or unpair these readers before turning the provider off:",
+    "modules.remove_readers": "These card readers are still switched on:",
     "modules.open_readers": "Open Card readers",
     "modules.restart_pending": "Waiting for restart",
     "modules.bookings_explanation":
@@ -79,8 +79,7 @@ registerCatalogue({
       "Deja de añadir lectores de este proveedor. Las credenciales guardadas siguen disponibles para pagos anteriores y reembolsos.",
     "modules.on_explanation":
       "Permite añadir lectores de este proveedor. Configura sus credenciales por separado si hace falta.",
-    "modules.remove_readers":
-      "Elimina o desvincula estos lectores antes de desactivar el proveedor:",
+    "modules.remove_readers": "Estos lectores de tarjetas siguen activados:",
     "modules.open_readers": "Abrir Lectores de tarjetas",
     "modules.restart_pending": "Pendiente de reinicio",
     "modules.bookings_explanation":

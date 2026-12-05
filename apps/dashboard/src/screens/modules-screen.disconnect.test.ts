@@ -161,7 +161,9 @@ it("keeps a refusal and an armed confirmation through background refreshes", asy
   const el = await mount(api);
   await press(el);
   await press(el);
-  await vi.waitFor(() => expect(notice(el)?.textContent).toContain("Delete or unpair"));
+  await vi.waitFor(() =>
+    expect(notice(el)?.textContent).toContain("still has card readers switched on"),
+  );
   expect(notice(el)?.textContent).not.toContain("payment.provider_in_use");
   const reads = vi.mocked(api.listPaymentProviders).mock.calls.length;
   api.liveData.refresh();

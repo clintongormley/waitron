@@ -331,7 +331,7 @@ it("keeps the Payments provider prerequisite refusal beside the confirmation", a
   el.shadowRoot!.querySelector<HTMLElement>("[data-test=confirm-provider-state]")!.click();
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("wt-form-actions")!.getAttribute("error")).toContain(
-      "card providers",
+      "a card provider is on",
     ),
   );
   expect(el.shadowRoot!.querySelector("wt-dialog")).not.toBeNull();
