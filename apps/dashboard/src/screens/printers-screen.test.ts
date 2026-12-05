@@ -14035,12 +14035,14 @@ describe("one table for every printer", () => {
 
   it("keeps a phone row compact when only its off-screen assignment is long", async () => {
     const before = [innerWidth, innerHeight] as const;
+    const locale = currentLocale();
+    setLocale("en");
     await page.viewport(390, 844);
     try {
       const { el } = await mountTable({
         listPrinters: vi.fn().mockResolvedValue([
-          { ...printers[0], name: "Deli" },
-          { ...printers[0], id: "bar", name: "Bar" },
+          { ...printers[0], name: "Deli", pendingJobs: 3 },
+          { ...printers[0], id: "bar", name: "Bar", pendingJobs: 3 },
         ]),
         listPagePrinters: vi.fn().mockResolvedValue([]),
         listPrinterProfiles: vi
@@ -14052,11 +14054,13 @@ describe("one table for every printer", () => {
       el.style.marginInline = "var(--wt-space-4)";
       const assignment = cellOf(el, "p1", "prints")!.firstElementChild!;
       expect.soft(textLines(assignment)).toHaveLength(1);
+      expect.soft(cellOf(el, "p1", "printerStatus")!.textContent).toContain("3\u00a0waiting");
       expect(rowOf(el, "p1").getBoundingClientRect().height).toBeCloseTo(
         rowOf(el, "bar").getBoundingClientRect().height,
         0,
       );
     } finally {
+      setLocale(locale);
       await page.viewport(...before);
     }
   });
@@ -14081,7 +14085,10 @@ describe("one table for every printer", () => {
           .mockResolvedValue([{ ...discovered[1], transport: "bluetooth", agentName: "Servidor" }]),
         listPagePrinters: vi.fn().mockResolvedValue([pageRow()]),
         listPrinterProfiles: vi.fn().mockResolvedValue([
-          { ...printerProfiles[0], profileName: "Caja de charcutería" },
+          {
+            ...printerProfiles[0],
+            profileName: "Caja principal de charcutería y mostrador exterior de recogida",
+          },
           { ...printerProfiles[1], printerId: null, pagePrinterId: "pp1", roles: ["invoice"] },
           {
             ...printerProfiles[2],
@@ -14096,11 +14103,13 @@ describe("one table for every printer", () => {
       const heading = root.querySelector('[part="column-heading-lastPrint"]')!;
       const agent = cellOf(el, "p3", "reachedThrough")!;
       const detail = rowOf(el, "p1").querySelector('[part~="printer-status-detail"]')!;
+      const assignment = cellOf(el, "p1", "prints")!.firstElementChild!;
       const divider = rowOf(el, "p1").getBoundingClientRect().bottom;
       expect.soft(textLines(heading)).toHaveLength(1);
       const lastHeadingLine = textLines(heading)[0]!;
       const pinnedMenu = root.querySelector('[part="column-actions"]')!;
       expect.soft(lastHeadingLine.right).toBeLessThan(pinnedMenu.getBoundingClientRect().left);
+      expect.soft(textLines(assignment).length).toBeGreaterThan(1);
       expect.soft(agent.textContent).toContain("Servidor (Bluetooth)");
       expect.soft(new Set(textLines(agent).map((rect) => rect.y)).size).toBe(1);
       expect.soft(detail.textContent).toContain("3\u00a0en\u00a0espera");

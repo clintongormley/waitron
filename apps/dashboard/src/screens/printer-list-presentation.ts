@@ -42,7 +42,6 @@ export const printerListStyles = css`
   #printers-table::part(column-agent),
   #printers-table::part(column-paper),
   #printers-table::part(column-pending),
-  #printers-table::part(printer-prints),
   #printers-table::part(printer-reached-through) {
     white-space: nowrap;
   }
@@ -91,8 +90,11 @@ export const printerListStyles = css`
   .printer-attention strong {
     color: var(--wt-color-text);
   }
-  #printers-table::part(printer-status-detail) {
+  #printers-table::part(printer-meta) {
     max-inline-size: calc(var(--wt-space-6) * 7);
+    white-space: normal;
+  }
+  #printers-table::part(printer-status-detail) {
     margin-block-start: calc(var(--wt-space-1) / 2);
     font-size: calc((var(--wt-font-size-sm) + var(--wt-font-size-md)) / 2);
   }
@@ -106,14 +108,12 @@ export const printerListStyles = css`
   .printer-list {
     container-type: inline-size;
   }
-  @container (inline-size >= 440px) {
-    #printers-table::part(printer-list-cell) {
-      padding-block: var(--wt-space-2);
-    }
-  }
   @container (inline-size >= 1000px) {
     #printers-table {
       --wt-table-cell-padding-inline: var(--wt-space-2);
+    }
+    #printers-table::part(printer-list-cell) {
+      padding-block: var(--wt-space-2);
     }
     #printers-table::part(column-printerStatus) {
       min-inline-size: calc(var(--wt-space-6) * 10 - var(--wt-space-2));
@@ -144,8 +144,11 @@ export const printerListStyles = css`
     #printers-table::part(column-paper) {
       min-inline-size: calc(var(--wt-space-6) * 3);
     }
+    #printers-table::part(printer-prints) {
+      white-space: nowrap;
+    }
     #printers-table::part(printer-name),
-    #printers-table::part(printer-status-detail),
+    #printers-table::part(printer-meta),
     #printers-table::part(printer-list-status) {
       white-space: normal;
       overflow-wrap: anywhere;
