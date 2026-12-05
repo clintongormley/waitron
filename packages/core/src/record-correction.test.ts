@@ -37,7 +37,7 @@ import { recordCustomerCorrection } from "./record-customer-correction.js";
 import type { RecordCorrectionInput } from "./record-correction.js";
 import { recordSale } from "./record-sale.js";
 import { recordReplacement } from "./record-replacement.js";
-import type { RecordSaleInput } from "./record-sale.js";
+import type { RecordSaleInput, RecordSaleLine } from "./record-sale.js";
 import { recordVoid } from "./record-void.js";
 import { seedBareSale, seedCorrectiveSeries, seedTaxpayer } from "../test/fixtures.js";
 import { seedDevice, withInvoiceNumberCollision } from "@waitron/db/testing/seed.js";
@@ -2939,27 +2939,95 @@ describe("recordCorrection — a restatement, chosen when the receipt stays abov
     expect(backend.requests).toHaveLength(0);
   });
 
-  it("refuses with sale.correction_breakdown_invalid when rounding would leave a rate's VAT below zero above a positive base", async () => {
+  it("files by differences a change whose restatement would leave a rate's VAT below zero above a positive base", async () => {
     const backend = new KeepsRequestsBackend(suite.db);
     const { saleId: receiptId } = await sell(backend);
     // Each takes 0.95 and 0.10 at 10%, leaving 0.20 and 0.01 there after both.
+    let latest: SaleId = receiptId;
     for (let i = 0; i < 2; i++) {
-      await correct(backend, receiptId, {
+      ({ saleId: latest } = await correct(backend, receiptId, {
         ...credit("0.95", "-1.05", "10.00"),
-      });
+      }));
     }
-    const salesBefore = await countRows("sales");
-    const nextBefore = await rectSeriesNext();
 
-    // 0.15 and 0.02 would leave 0.05 and -0.01.
-    const refusal = await refusalOf(backend, receiptId, {
+    // 0.15 and 0.02 would leave 0.05 and -0.01, which no record may state.
+    const { saleId } = await correct(backend, receiptId, {
       ...credit("0.15", "-0.17", "10.00"),
     });
 
-    expect(refusal).toMatchObject({ code: "sale.correction_breakdown_invalid" });
-    expect(await rectSeriesNext()).toBe(nextBefore);
-    expect(await countRows("sales")).toBe(salesBefore);
-    expect(backend.requests).toHaveLength(2);
+    expect(await stored(saleId)).toMatchObject({
+      total: -17,
+      vatBreakdown: [{ rate: "10.00", base: "-0.15", tax: "-0.02" }],
+      restatesSaleId: null,
+      restatedTotal: null,
+      restatedVatBreakdown: null,
+    });
+    expect(backend.requests).toHaveLength(3);
+    expect(backend.requests[2]).toEqual({
+      correctsSaleId: receiptId,
+      reason: "article_80",
+      rectifiesSaleId: latest,
+    });
+  });
+
+  it("files by differences a change whose restatement would state VAT on no base", async () => {
+    const backend = new KeepsRequestsBackend(suite.db);
+    // Ten coffees at 1.20, each 0.99 and 0.21 at 21%: 9.90 and 2.10.
+    const coffee = (lineNo: number): RecordSaleLine => ({
+      lineNo,
+      name: "Coffee",
+      descriptions: { "es-ES": "Coffee" },
+      quantity: "1",
+      unitPrice: "0.99",
+      vatRate: "21.00",
+      lineTotal: "0.99",
+      lineGross: "1.20",
+    });
+    const { saleId: receiptId } = await sell(
+      backend,
+      nineEuroReceipt({
+        total: "12.00",
+        lines: Array.from({ length: 10 }, (_, index) => coffee(index + 1)),
+        vatBreakdown: [{ rate: decimal("21.00"), base: decimal("9.90"), tax: decimal("2.10") }],
+        settlement: {
+          kind: "immediate",
+          tenders: [{ method: "card", amount: "12.00", tipAmount: "0.00", settledAt: BASE }],
+        },
+      }),
+    );
+    const lineIds = (
+      await suite.db
+        .select({ id: saleLines.id })
+        .from(saleLines)
+        .where(eq(saleLines.saleId, receiptId))
+        .orderBy(saleLines.lineNo)
+    ).map((row) => row.id);
+
+    // 9.90 and 2.08 off would leave 0.00 and 0.02, which no record may state.
+    const { saleId } = await correct(backend, receiptId, {
+      total: "-11.98",
+      lines: lineIds.map((id, index) => ({
+        ...coffee(index + 1),
+        quantity: "-1",
+        lineTotal: "-0.99",
+        lineGross: index < 8 ? "-1.20" : "-1.19",
+        correctsLineId: id,
+      })),
+      partialVatBreakdown: [
+        { rate: decimal("21.00"), base: decimal("-9.90"), tax: decimal("-2.08") },
+      ],
+    });
+
+    expect(await stored(saleId)).toMatchObject({
+      total: -1198,
+      vatBreakdown: [{ rate: "21.00", base: "-9.90", tax: "-2.08" }],
+      restatesSaleId: null,
+      restatedTotal: null,
+      restatedVatBreakdown: null,
+    });
+    expect(backend.requests).toEqual([
+      { correctsSaleId: receiptId, reason: "article_80", rectifiesSaleId: receiptId },
+    ]);
   });
 
   it("refuses when the receipt's corrections do not add up to its latest version's figures", async () => {

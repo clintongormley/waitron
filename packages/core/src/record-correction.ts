@@ -155,8 +155,9 @@ export interface RecordCorrectionInput {
  * It files a restatement of that latest version, the record stating the invoice's figures after
  * the change while `total`, `lines` and the stored breakdown stay the change, when the invoice
  * names nobody (no `fullInvoice`), every earlier correction is a restatement correcting the
- * target itself, and the invoice stays above zero after it (a `wholeInvoice` credit never does);
- * otherwise it files by differences.
+ * target itself, the invoice stays above zero after it (a `wholeInvoice` credit never does), and
+ * no restated rate would state VAT on no base or a base and VAT of opposite signs, which the
+ * record check refuses; otherwise it files by differences.
  *
  * A credit as the sale to correct is refused (`sale.correction_not_admitted`, `credit`), then
  * a `reason` present but neither "article_80" nor "other", `fullInvoice` beside `wholeInvoice` with no
@@ -186,7 +187,8 @@ export interface RecordCorrectionInput {
  * (`sale.correction_history_unusable` when the versions before it already do); then one whose
  * invoice's corrections do not add up to its latest version's figures is refused with
  * `sale.correction_history_unusable`, before the number; then a restatement whose split would not
- * add up to its restated total, or would leave a rate's base or VAT below zero, with
+ * add up to its restated total, or would leave a rate with neither its base nor its VAT above zero
+ * and one of them below, with
  * `sale.correction_breakdown_invalid`, also before the number. A failed integrity check records an incident and the correction proceeds
  * anyway.
  */
@@ -416,10 +418,10 @@ export async function recordCorrection(
     );
   }
   const restatement = restating
-    ? await restatementFigures(tx, rectifiesSaleId, original, earlier.corrections, {
+    ? ((await restatementFigures(tx, rectifiesSaleId, original, earlier.corrections, {
         total: correction,
         vatBreakdown,
-      })
+      })) ?? undefined)
     : undefined;
 
   const verification = await backend.checkIntegrity(tx, input.nodeId);
@@ -537,7 +539,9 @@ export async function recordCorrection(
  * Refused with `sale.correction_history_unusable` unless the replaced figures are the invoice's
  * own plus every correction of it, total and rate by rate, and with
  * `sale.correction_breakdown_invalid` when its split does not add up to the restated total or a
- * rate's base or VAT is below zero; a plain `Error` when the restated total is not above zero.
+ * rate is left with neither its base nor its VAT above zero and one of them below; a plain `Error`
+ * when the restated total is not above zero. Null when a restated rate would state VAT on no base,
+ * or a base and VAT of opposite signs.
  */
 async function restatementFigures(
   tx: Transaction,
@@ -545,7 +549,7 @@ async function restatementFigures(
   invoice: { total: number; vatBreakdown: StoredSplit },
   corrections: EarlierCorrections["corrections"],
   change: Figures,
-): Promise<{ replaced: Figures; restated: Figures }> {
+): Promise<{ replaced: Figures; restated: Figures } | null> {
   const replaced = await latestVersionFigures(tx, latest, invoice, corrections);
   const restated = restate(replaced, change);
   const restatedCents = decimalToCents(restated.total);
@@ -559,12 +563,17 @@ async function restatementFigures(
   if (splitCents !== restatedCents) {
     throw new AppError("sale.correction_breakdown_invalid", {});
   }
-  if (
-    restated.vatBreakdown.some(
-      (group) => decimalToCents(group.base) < 0 || decimalToCents(group.tax) < 0,
-    )
-  ) {
+  const cents = restated.vatBreakdown.map((group) => ({
+    base: decimalToCents(group.base),
+    tax: decimalToCents(group.tax),
+  }));
+  if (cents.some(({ base, tax }) => base <= 0 && tax <= 0 && (base < 0 || tax < 0))) {
     throw new AppError("sale.correction_breakdown_invalid", {});
+  }
+  // The record check (`S1_CUOTA_REPERCUTIDA_SIGN`) refuses a restated rate stating VAT on no base,
+  // or a base and VAT of opposite signs; such a change files by differences instead.
+  if (cents.some(({ base, tax }) => tax !== 0 && (base === 0 || base < 0 !== tax < 0))) {
+    return null;
   }
   return { replaced, restated };
 }
