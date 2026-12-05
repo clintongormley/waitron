@@ -6,7 +6,8 @@ import { sql, type SQL } from "drizzle-orm";
  * (`replacementOrSelf` in `@waitron/core`), and answers the restatement correcting that
  * sale which no sale restates, else that sale. So an invoice answers its newest version, and a
  * correction other than a replacement, which core never corrects again (`refuseCorrectiveTarget`),
- * answers itself.
+ * answers itself: an earlier restatement too, which core's `latestVersionOf` follows on to the
+ * newest.
  */
 export function latestVersionIdSql(invoiceId: SQL): SQL {
   const replacement = sql`(select replacement.id from sales replacement
