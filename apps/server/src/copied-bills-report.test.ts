@@ -252,6 +252,14 @@ it("a bill treated as normal and paid here, then the old box's receipt arrives, 
     oldInvoice: { source: "returned", paid: true },
     twoInvoices: { vatOld: "4.55" },
   });
+
+  // A newer unpaid invoice for the bill does not hide the paid one.
+  await returned(billId, { settled: false });
+
+  expect(await rowOf(billId)).toMatchObject({
+    oldInvoice: { source: "returned", paid: true },
+    twoInvoices: { vatOld: "4.55" },
+  });
 });
 
 it("a printed bill paid in part through Pay for items lists the reopened and split-off invoices of this box", async () => {
@@ -264,6 +272,14 @@ it("a printed bill paid in part through Pay for items lists the reopened and spl
   const paid = await send(venue.app, venue.cookie, "POST", path, { ...body, tendered: "18.00" });
   expect(paid.status, JSON.stringify(paid.json)).toBe(200);
   const splitOff = saleOf(paid.json.billId as string).invoice;
+  // Read as a box that issued neither invoice, the receipt is the old box's invoice.
+  const otherBox = randomUUID();
+  expect(await rowOf(billId, otherBox)).toMatchObject({
+    invoices: [],
+    oldInvoice: { number: receipt, source: "printed", paid: true },
+    twoInvoices: null,
+  });
+
   await returned(billId, { vatBreakdown: [{ rate: "10.00", base: "48.18", tax: "4.82" }] });
 
   const row = await rowOf(billId);
@@ -273,9 +289,11 @@ it("a printed bill paid in part through Pay for items lists the reopened and spl
   ]);
   expect(row.twoInvoices).toEqual({ vatOld: "4.82" });
 
-  // Read as another box: the split-off invoice is that box's, not this one's.
-  const elsewhere = await rowOf(billId, randomUUID());
-  expect(elsewhere.invoices.map(({ number }) => number)).toEqual([receipt]);
+  expect(await rowOf(billId, otherBox)).toMatchObject({
+    invoices: [],
+    oldInvoice: { number: `OLD-${billId}/1`, source: "returned", paid: true },
+    twoInvoices: null,
+  });
 });
 
 it("a bill marked twice", async () => {
