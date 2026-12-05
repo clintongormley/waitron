@@ -1,20 +1,21 @@
-import { html, nothing, render } from "lit";
+import { html, render } from "lit";
 import { afterEach, expect, it } from "vitest";
 import { page } from "vitest/browser";
 import { tickList, tickListStyles } from "./index.js";
 
 const rows = [
   { id: "ginger", label: "Fresh Ginger" },
-  { id: "tonic", label: "Gin & Tónic" },
+  { id: "tonic", label: "Gin & Tónic", mark: "On the menu" },
   { id: "pink", label: "Pink Gin" },
   { id: "barrel", label: "Barrel Gin", disabled: true },
   { id: "dry", label: "Dry Gin", disabled: true },
+  { id: "seasonal", label: "Seasonal Gin", hidden: true },
 ];
 let host: HTMLDivElement;
 
 afterEach(() => host?.remove());
 
-function mount(initial: string[] = [], items = rows) {
+function mount(initial: string[] = [], items = rows, disabled = false) {
   host = document.createElement("div");
   document.body.append(host);
   let selected: ReadonlySet<string> = new Set(initial);
@@ -22,6 +23,7 @@ function mount(initial: string[] = [], items = rows) {
   function update() {
     const list = tickList({
       rows: items,
+      disabled,
       getSelected: () => selected,
       name: "drink",
       label: "Drinks",
@@ -34,13 +36,13 @@ function mount(initial: string[] = [], items = rows) {
           update();
         },
       },
-      empty: nothing,
+      empty: html`<p>No drinks offered</p>`,
       noMatches: "No drinks found",
       selectListed: { label: "Select listed", accessibleLabel: "Select all listed drinks" },
       countLabel: (count: number) => `${count} selected`,
       change(value: ReadonlySet<string>) {
         selected = value;
-        update();
+        queueMicrotask(update);
       },
     });
     render(
@@ -56,12 +58,12 @@ function mount(initial: string[] = [], items = rows) {
     shown: () => [...host.querySelectorAll<HTMLInputElement>('input[name="drink"]')],
     picked: () => [...selected].sort(),
     count: () => host.querySelector(".tick-list-count")!.textContent!.trim(),
-    search: (value: string) => page.elementLocator(host).getByRole("searchbox").fill(value),
+    search: (value: string) => page.getByRole("searchbox").fill(value),
   };
 }
 
 it("selects and clears eligible results while preserving hidden or disabled picks", async () => {
-  const list = mount(["ginger", "pink", "barrel"]);
+  const list = mount(["ginger", "pink", "barrel", "seasonal"]);
   await list.search("gin ");
   expect(
     list
@@ -72,16 +74,18 @@ it("selects and clears eligible results while preserving hidden or disabled pick
   expect(list.bulk().indeterminate).toBe(true);
   expect(list.bulk().getAttribute("aria-label")).toBe("Select all listed drinks");
   expect(list.bulk().closest("label")!.textContent!.trim()).toBe("Select listed");
-  expect(list.count()).toBe("3 selected");
-  list.bulk().click();
-  expect(list.picked()).toEqual(["barrel", "ginger", "pink", "tonic"]);
-  expect(list.bulk().checked).toBe(true);
-  expect(list.bulk().indeterminate).toBe(false);
   expect(list.count()).toBe("4 selected");
   list.bulk().click();
-  expect(list.picked()).toEqual(["barrel", "ginger"]);
+  await Promise.resolve();
+  expect(list.picked()).toEqual(["barrel", "ginger", "pink", "seasonal", "tonic"]);
+  expect(list.bulk().checked).toBe(true);
+  expect(list.bulk().indeterminate).toBe(false);
+  expect(list.count()).toBe("5 selected");
+  list.bulk().click();
+  await Promise.resolve();
+  expect(list.picked()).toEqual(["barrel", "ginger", "seasonal"]);
   expect(list.bulk().checked).toBe(false);
-  expect(list.count()).toBe("2 selected");
+  expect(list.count()).toBe("3 selected");
 });
 
 it("searches words in any order and disables bulk selection when no result can be ticked", async () => {
@@ -89,6 +93,7 @@ it("searches words in any order and disables bulk selection when no result can b
   await list.search("tonic gin");
   expect(list.shown().map((row) => row.value)).toEqual(["tonic"]);
   expect(list.bulk().checked).toBe(false);
+  expect(list.shown()[0]!.closest("label")!.textContent).toContain("On the menu");
   list.shown()[0]!.click();
   expect(list.picked()).toEqual(["barrel", "tonic"]);
   await list.search("barrel");
@@ -116,4 +121,26 @@ it("uses the search ranking and lets a second tick clear a row", async () => {
   list.shown()[0]!.click();
   list.shown()[0]!.click();
   expect(list.picked()).toEqual([]);
+});
+
+it("keeps both choices made before the list redraws", () => {
+  const list = mount();
+  const [first, second] = list.shown();
+  first!.click();
+  second!.click();
+  expect(list.picked()).toEqual(["ginger", "tonic"]);
+});
+
+it("leaves selection controls disabled while the caller is busy", () => {
+  const list = mount(["ginger"], rows, true);
+  expect(list.bulk().disabled).toBe(true);
+  expect(list.shown().every((box) => box.disabled)).toBe(true);
+  list.bulk().click();
+  expect(list.picked()).toEqual(["ginger"]);
+});
+
+it("shows the supplied message without a bulk control when there are no rows", () => {
+  const list = mount([], []);
+  expect(list.bulk()).toBeNull();
+  expect(host.querySelector("fieldset")!.textContent).toContain("No drinks offered");
 });

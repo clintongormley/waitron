@@ -3595,13 +3595,11 @@ it("adds products to a section, leaving out the section's own and marking this m
     "p-lemonade",
   ]);
   await picker.updateComplete;
+  const offeredInput = (id: string) =>
+    picker.shadowRoot!.querySelector(`input[name="product"][value="${id}"]`);
   const marks = (id: string) =>
-    [...picker.shadowRoot!.querySelectorAll(`li[data-product="${id}"] .mark`)].map((mark) =>
-      text(mark),
-    );
-  // What the section already holds is not offered at all.
-  for (const held of ["p-lager", "p-lemonade"])
-    expect(picker.shadowRoot!.querySelector(`li[data-product="${held}"]`)).toBeNull();
+    [...offeredInput(id)!.closest("label")!.querySelectorAll(".mark")].map((mark) => text(mark));
+  for (const held of ["p-lager", "p-lemonade"]) expect(offeredInput(held)).toBeNull();
   expect(marks("p-burger")).toEqual([t("add_products.on_menu")]);
   expect(marks("p-chips")).toEqual([]);
 

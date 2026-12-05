@@ -86,7 +86,7 @@ export const tickListStyles = css`
   }
   .tick-list li,
   .tick-list li input[type="checkbox"] {
-    scroll-margin-block-end: calc(var(--bottom-height, 0px) + var(--wt-space-2));
+    scroll-margin-block-end: calc(var(--tick-list-footer-height, 0px) + var(--wt-space-2));
   }
   .tick-list .name {
     flex: 1;

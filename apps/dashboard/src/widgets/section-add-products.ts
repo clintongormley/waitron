@@ -128,7 +128,7 @@ export class SectionAddProducts extends LitElement {
     const growth = bottom.height - this.#bottomHeight;
     const measured = this.#bottomHeight > 0;
     this.#bottomHeight = bottom.height;
-    this.style.setProperty("--bottom-height", `${bottom.height}px`);
+    this.style.setProperty("--tick-list-footer-height", `${bottom.height}px`);
     const last = this.renderRoot.querySelector<HTMLElement>("li:last-child");
     if (measured && growth > 0 && last) {
       const edge = last.getBoundingClientRect().bottom;
