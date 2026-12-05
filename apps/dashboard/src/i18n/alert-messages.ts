@@ -10,7 +10,11 @@ const MORE_ES =
 const NOT_FIXED_EN = " Marking it handled does not fix it.";
 const NOT_FIXED_ES = " Marcarla como resuelta no lo soluciona.";
 
-type Words = { readonly en: string; readonly es: string };
+type Words = {
+  readonly en: string;
+  readonly es: string;
+  readonly "ca-ES"?: string;
+};
 
 const COPY_DIAGNOSTICS: Words = { en: "Open Diagnostics.", es: "Abre Diagnóstico." };
 const COPY_NEWER_CLAIM: Words = {
@@ -664,6 +668,7 @@ export const ALERT_MESSAGES: Readonly<
   "device.battery_low": {
     en: "Device “{device}” battery is low ({percent}%). Charge it.",
     es: "La batería del dispositivo «{device}» está baja ({percent} %). Cárgalo.",
+    "ca-ES": "Queda poca bateria al dispositiu «{device}» ({percent}\u00a0%). Carrega’l.",
   },
   "reader.battery_low": {
     en: "Card reader “{reader}” battery is low ({percent}%). Charge it to avoid interruptions at the till.",

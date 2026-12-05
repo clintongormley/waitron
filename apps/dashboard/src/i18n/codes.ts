@@ -968,18 +968,27 @@ export const CODE_MESSAGES: Readonly<
   "device_profile.not_found": {
     en: "That device profile no longer exists",
     es: "Ese perfil de dispositivo ya no existe",
+    "ca-ES": "Aquest perfil de dispositiu ja no existeix",
+    "ca-ES-valencia": "Este perfil de dispositiu ja no existix",
   },
   "device_profile.name_taken": {
     en: "A device profile with that name already exists",
     es: "Ya existe un perfil de dispositivo con ese nombre",
+    "ca-ES": "Ja hi ha un perfil de dispositiu amb aquest nom",
+    "ca-ES-valencia": "Ja hi ha un perfil de dispositiu amb este nom",
   },
   "device_profile.in_use": {
     en: "This profile is still assigned to a device — give the device another profile first.",
     es: "Este perfil todavía está asignado a un dispositivo. Asigna otro perfil al dispositivo primero.",
+    "ca-ES":
+      "Aquest perfil encara està assignat a un dispositiu. Assigna-li primer un altre perfil.",
+    "ca-ES-valencia":
+      "Este perfil encara està assignat a un dispositiu. Assigna-li primer un altre perfil.",
   },
   "device_profile.invalid": {
     en: "The device profile isn't valid",
     es: "El perfil de dispositivo no es válido",
+    "ca-ES": "El perfil de dispositiu no és vàlid",
   },
   // Client-side pseudo-codes live here, not in `t()`, so one editor banner resolves them and the
   // server's codes through the same `codeMessage` call.
@@ -1135,81 +1144,139 @@ export const CODE_MESSAGES: Readonly<
   "device.not_found": {
     en: "That device no longer exists",
     es: "Ese dispositivo ya no existe",
+    "ca-ES": "Aquest dispositiu ja no existeix",
+    "ca-ES-valencia": "Este dispositiu ja no existix",
   },
   // `device.join_mismatch` is terminal: the server has already deleted the request, so the copy
   // sends the operator back to the device rather than inviting a second tap.
   "device.join_mismatch": {
     en: "That number did not match, so the request was refused — the device has to ask again",
     es: "Ese número no coincide, así que se rechazó la solicitud. El dispositivo debe solicitarlo de nuevo",
+    "ca-ES":
+      "El número no coincideix i s’ha rebutjat la sol·licitud. El dispositiu ho ha de tornar a demanar",
+    "ca-ES-valencia":
+      "El número no coincidix i s’ha rebutjat la sol·licitud. El dispositiu ho ha de tornar a demanar",
   },
   "join_request.not_found": {
     en: "That request is no longer waiting",
     es: "Esa solicitud ya no está esperando",
+    "ca-ES": "Aquesta sol·licitud ja no està pendent",
+    "ca-ES-valencia": "Esta sol·licitud ja no està pendent",
   },
   "device.pairing_hold_lapsed": {
     en: "Devices can no longer ask to join from this dialog, and any that were waiting may have to ask again. Start again to keep accepting them",
     es: "Este diálogo ya no acepta dispositivos, y los que esperaban pueden tener que solicitarlo de nuevo. Vuelve a empezar para seguir aceptándolos",
+    "ca-ES":
+      "Aquest diàleg ja no admet sol·licituds. Pot ser que els dispositius en espera ho hagin de tornar a demanar. Torna a començar per continuar acceptant-ne",
+    "ca-ES-valencia":
+      "Este diàleg ja no admet sol·licituds. Pot ser que els dispositius en espera ho hagen de tornar a demanar. Torna a començar per a continuar acceptant-ne",
   },
   "join_request.claimed": {
     en: "Another manager is pairing this device",
     es: "Otro responsable está emparejando este dispositivo",
+    "ca-ES": "Un altre responsable està aparellant aquest dispositiu",
+    "ca-ES-valencia": "Un altre responsable està aparellant este dispositiu",
   },
   // Also the answer for an id that is gone or already approved, such as a repeated submit after success.
   "join_request.unclaimed": {
     en: "This request is no longer waiting for your approval. If the device is not in the list, ask it to try again",
     es: "Esta solicitud ya no espera tu aprobación. Si el dispositivo no está en la lista, pídele que lo vuelva a intentar",
+    "ca-ES":
+      "Aquesta sol·licitud ja no espera que l’aprovis. Si el dispositiu no surt a la llista, torna a demanar l’alta des del dispositiu",
+    "ca-ES-valencia":
+      "Esta sol·licitud ja no espera que l’aproves. Si el dispositiu no ix en la llista, torna a demanar l’alta des del dispositiu",
   },
   "kitchen_screen.not_allowed": {
     en: "This device's profile does not offer that screen. Choose one it offers",
     es: "El perfil de este dispositivo no ofrece esa pantalla. Elige una de las que ofrece",
+    "ca-ES":
+      "El perfil d’aquest dispositiu no inclou aquesta pantalla. Tria’n una de les que inclou",
+    "ca-ES-valencia":
+      "El perfil d’este dispositiu no inclou esta pantalla. Tria’n una de les que inclou",
   },
   "kitchen_screen.zone_not_allowed": {
     en: "This device's profile does not list that zone. Choose one it lists",
     es: "El perfil de este dispositivo no incluye esa zona. Elige una de las que incluye",
+    "ca-ES": "El perfil d’aquest dispositiu no inclou aquesta zona. Tria’n una de les que inclou",
+    "ca-ES-valencia":
+      "El perfil d’este dispositiu no inclou esta zona. Tria’n una de les que inclou",
   },
   "kitchen_screen.invalid": {
     en: "Something this device's station screens name is no longer available. Check them and save again",
     es: "Algo que nombran las pantallas de estación de este dispositivo ya no está disponible. Revísalas y vuelve a guardar",
+    "ca-ES":
+      "Alguna opció de les pantalles d’estació d’aquest dispositiu ja no està disponible. Revisa-les i torna a desar",
+    "ca-ES-valencia":
+      "Alguna opció de les pantalles d’estació d’este dispositiu ja no està disponible. Revisa-les i torna a guardar",
   },
   "device.name_taken": {
     en: "An active device here already has that name — choose another",
     es: "Ya hay un dispositivo activo con ese nombre aquí. Elige otro",
+    "ca-ES": "Ja hi ha un dispositiu actiu amb aquest nom. Tria’n un altre",
+    "ca-ES-valencia": "Ja hi ha un dispositiu actiu amb este nom. Tria’n un altre",
   },
   "device.payment_in_progress": {
     en: "A payment on this device is still in progress. Try again once it finishes or is cancelled",
     es: "Hay un pago en curso en este dispositivo. Vuelve a intentarlo cuando termine o se cancele",
+    "ca-ES":
+      "Hi ha un pagament en curs en aquest dispositiu. Torna-ho a provar quan acabi o es cancel·li",
+    "ca-ES-valencia":
+      "Hi ha un pagament en curs en este dispositiu. Torna-ho a provar quan acabe o es cancel·le",
   },
   "device_profile.incompatible": {
     en: "That profile is for another kind of device. Untick it",
     es: "Ese perfil es para otro tipo de dispositivo. Desmárcalo",
+    "ca-ES": "Aquest perfil és per a un altre tipus de dispositiu. Desmarca’l",
+    "ca-ES-valencia": "Este perfil és per a un altre tipus de dispositiu. Desmarca’l",
   },
   "station.not_allowed": {
     en: "This device's profile does not list that station. Choose one it lists",
     es: "El perfil de este dispositivo no incluye esa estación. Elige una de las que incluye",
+    "ca-ES":
+      "El perfil d’aquest dispositiu no inclou aquesta estació. Tria’n una de les que inclou",
+    "ca-ES-valencia":
+      "El perfil d’este dispositiu no inclou esta estació. Tria’n una de les que inclou",
   },
   "device_profile.access_invalid": {
     en: "Something this profile names is no longer available. Check its choices and save again",
     es: "Algo que nombra este perfil ya no está disponible. Revisa sus opciones y vuelve a guardar",
+    "ca-ES": "Alguna opció d’aquest perfil ja no està disponible. Revisa-les i torna a desar",
+    "ca-ES-valencia":
+      "Alguna opció d’este perfil ja no està disponible. Revisa-les i torna a guardar",
   },
   "device_profile.admission_invalid": {
     en: "Check who can sign in on this profile and save again",
     es: "Revisa quién puede iniciar sesión con este perfil y vuelve a guardar",
+    "ca-ES": "Revisa qui pot iniciar sessió amb aquest perfil i torna a desar",
+    "ca-ES-valencia": "Revisa qui pot iniciar sessió amb este perfil i torna a guardar",
   },
   "device.equipment_held": {
     en: "Another device has that equipment now. Choose another",
     es: "Otro dispositivo tiene ahora ese equipo. Elige otro",
+    "ca-ES": "Un altre dispositiu està fent servir aquest equip. Tria’n un altre",
+    "ca-ES-valencia": "Un altre dispositiu està usant este equip. Tria’n un altre",
   },
   "reader.payment_in_progress": {
     en: "A payment is in progress on that card reader. Try again when it finishes",
     es: "Hay un cobro en curso en ese lector de tarjetas. Vuelve a intentarlo cuando termine",
+    "ca-ES": "Hi ha un pagament en curs en aquest lector de targetes. Torna-ho a provar quan acabi",
+    "ca-ES-valencia":
+      "Hi ha un pagament en curs en este lector de targetes. Torna-ho a provar quan acabe",
   },
   "reader.not_held": {
     en: "This device does not have that card reader. Choose it on the device first",
     es: "Este dispositivo no tiene ese lector de tarjetas. Elígelo primero en el dispositivo",
+    "ca-ES": "Aquest dispositiu no té aquest lector de targetes. Tria’l primer al dispositiu",
+    "ca-ES-valencia":
+      "Este dispositiu no té este lector de targetes. Tria’l primer en el dispositiu",
   },
   "device.binding_invalid": {
     en: "This profile cannot use that printer or card reader, or it has been disabled. Choose another",
     es: "Este perfil no puede usar esa impresora o lector de tarjetas, o se ha deshabilitado. Elige otro",
+    "ca-ES":
+      "Aquest perfil no pot fer servir la impressora o el lector de targetes triat, o bé s’ha desactivat. Fes una altra tria",
+    "ca-ES-valencia":
+      "Este perfil no pot usar la impressora o el lector de targetes triat, o bé s’ha desactivat. Fes una altra tria",
   },
   "shared.invalid_id": {
     en: "That identifier isn't valid",
@@ -1234,6 +1301,10 @@ export const CODE_MESSAGES: Readonly<
   "device.forbidden_action": {
     en: "This device's profile does not allow that. Ask a manager",
     es: "El perfil de este dispositivo no lo permite. Avisa a un responsable",
+    "ca-ES":
+      "El perfil d’aquest dispositiu no permet aquesta acció. Activa-la a «Perfils de dispositiu» o fes-la des d’un dispositiu amb un perfil que la permeti.",
+    "ca-ES-valencia":
+      "El perfil d’este dispositiu no permet esta acció. Activa-la a «Perfils de dispositiu» o fes-la des d’un dispositiu amb un perfil que la permeta.",
   },
   "invoice_delivery.active": {
     en: "This invoice is already waiting for delivery. Check its status before trying again.",

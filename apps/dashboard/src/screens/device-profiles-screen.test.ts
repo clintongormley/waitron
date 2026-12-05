@@ -175,6 +175,18 @@ async function mount(api = stubApi()) {
   return el;
 }
 
+it.each([
+  ["ca-ES", "Afegeix un perfil"],
+  ["ca-ES-valencia", "Afig un perfil"],
+] as const)("shows the Device profiles heading and add action in %s", async (locale, add) => {
+  const previous = currentLocale();
+  onTestFinished(() => setLocale(previous));
+  setLocale(locale);
+  const el = await mount();
+  expect(el.shadowRoot!.querySelector("h1")?.textContent?.trim()).toBe("Perfils de dispositiu");
+  expect(el.shadowRoot!.querySelector('[data-test="create"]')?.textContent?.trim()).toBe(add);
+});
+
 function change(el: DeviceProfilesScreen, testId: string, value: string) {
   el.shadowRoot!.querySelector(`[data-test=${testId}]`)!.dispatchEvent(
     new CustomEvent("wt-change", { detail: { value }, bubbles: true, composed: true }),

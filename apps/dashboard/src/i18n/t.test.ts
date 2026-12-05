@@ -40,6 +40,44 @@ it("keeps the Valencian wording for a handover after settings changed", () => {
   );
 });
 
+it.each([
+  ["devices.returning_hint_profile_deleted", "per a tornar-lo a afegir"],
+  ["devices.delete_join_request", "per a tornar-hi"],
+  ["devices.err_equipment_held", "{device} l’està usant"],
+  ["device_profiles.capability.close-deferred", "per a cobrar-los més avant"],
+] as const)("keeps the Valencian wording for %s", (key, wording) => {
+  expect(t(key, "ca-ES-valencia")).toContain(wording);
+});
+
+it.each([
+  ["ca-ES", "per desactivar-les", "aquest punt de venda"],
+  ["ca-ES-valencia", "per a desactivar-les", "este punt de venda"],
+] as const)(
+  "keeps the saved profile's kitchen and opening guidance in %s",
+  (locale, pass, opening) => {
+    expect.soft(t("device_profiles.till.stored_pass_actions", locale)).toContain(pass);
+    expect(t("device_profiles.till.stored_opening", locale)).toContain(opening);
+  },
+);
+
+it.each(["ca-ES", "ca-ES-valencia"])(
+  "explains that a refused pairing needs a new request in %s",
+  (locale) => {
+    expect(codeMessage("device.join_mismatch", locale)).toContain(
+      "El dispositiu ho ha de tornar a demanar",
+    );
+  },
+);
+
+it.each(["ca-ES", "ca-ES-valencia"])(
+  "names Device profiles when the current profile does not allow an action in %s",
+  (locale) => {
+    expect(codeMessage("device.forbidden_action", locale)).toContain(
+      t("nav.device_profiles", locale),
+    );
+  },
+);
+
 it.each(["ca-ES", "ca-ES-valencia"])(
   "names the server's own Dashboard when a request comes from another page in %s",
   (locale) => {
