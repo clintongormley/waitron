@@ -279,6 +279,48 @@ describe("the calm card edge, a colour no theme writes", () => {
   );
 });
 
+describe("the grey badge's ground, a colour no theme writes", () => {
+  const BADGE = "#4a5160";
+
+  test.each([
+    ["bg", "#2e323c", "1.61", "#252932"],
+    ["surface", "#2e323c", "1.61", "#252932"],
+    ["surface-raised", "#3a3e48", "1.34", "#252932"],
+  ] as const)(
+    "a dark %s set by hand to %s (%s:1 from the badge) warns, and its fix clears it",
+    (key, colour, before, fix) => {
+      expect(WAITRON_DEFAULTS.dark[P("badge-neutral-tint")]).toBe(BADGE);
+      expect(ratio(colour, BADGE)).toBe(before);
+      expect(derive(withHand(WAITRON_CHOICES, "dark", { [key]: colour })).warnings).toEqual([
+        {
+          field: `handSet.dark.${key}`,
+          mode: "dark",
+          against: ["badge-neutral-tint"],
+          fix,
+          blockedBy: [],
+        },
+      ]);
+      expect(derive(withHand(WAITRON_CHOICES, "dark", { [key]: fix })).warnings).toEqual([]);
+      expect(contrastRatio(fix, BADGE)).toBeGreaterThanOrEqual(1.8);
+    },
+  );
+
+  test.each(["bg", "surface", "surface-raised"] as const)(
+    "a worked-out dark %s close to the badge's grey moves until it stands apart",
+    (key) => {
+      const settled = "#252933";
+      const contrived: WaitronDefaults = {
+        ...WAITRON_DEFAULTS,
+        dark: { ...WAITRON_DEFAULTS.dark, [P(key)]: "#2e323c" },
+      };
+      const theme = derive(WAITRON_CHOICES, contrived);
+      expect(theme.warnings).toEqual([]);
+      expect(theme.dark[P(key)]).toBe(settled);
+      expect(contrastRatio(settled, BADGE)).toBeGreaterThanOrEqual(1.8);
+    },
+  );
+});
+
 describe("the raised cards, the text on them and the number stepper's fill", () => {
   test("Main buttons (#888888) on light raised cards set by hand to #dddddd (2.61:1) warn on the cards, and the fix clears it", () => {
     const grey: ThemeChoices = { ...WAITRON_CHOICES, brandColor: "#888888" };
@@ -301,8 +343,14 @@ describe("the raised cards, the text on them and the number stepper's fill", () 
       {
         field: "handSet.dark.surface-raised",
         mode: "dark",
-        against: ["primary-disabled", "danger-disabled", "google-button-line", "primary"],
-        fix: "#454545",
+        against: [
+          "primary-disabled",
+          "danger-disabled",
+          "google-button-line",
+          "badge-neutral-tint",
+          "primary",
+        ],
+        fix: "#292929",
         blockedBy: [],
       },
     ]);

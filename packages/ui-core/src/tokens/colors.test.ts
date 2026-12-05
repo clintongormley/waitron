@@ -658,11 +658,7 @@ describe.each(["light", "dark"] as const)("status badge colours (%s)", (theme) =
 });
 
 test("in dark, the grey badge's ground stands 1.8:1 or more from the page, the surface and a card", () => {
-  const read = resolve(mount("dark"));
-  const ground = read("--wt-color-badge-neutral-tint");
-  for (const behind of ["--wt-color-bg", "--wt-color-surface", "--wt-color-surface-raised"]) {
-    expect(contrastRatio(ground, read(behind)), behind).toBeGreaterThanOrEqual(1.8);
-  }
+  expect(failures("neutral-badge-ground", "dark", mount("dark"))).toEqual([]);
 });
 
 describe.each(["light", "dark"] as const)("station colours (%s)", (theme) => {
