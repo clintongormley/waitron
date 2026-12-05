@@ -2067,7 +2067,7 @@ jobs:
   # it buys with certainty is that a second wedged browser can never take the other packages'
   # test-light results down with it.
   #
-  # See docs/developers/ci-and-gates.md#the-tills-nine-ci-groups.
+  # See docs/developers/ci-and-gates.md#till-ci-group-count.
   test-till:
     timeout-minutes: 10
     needs: changes

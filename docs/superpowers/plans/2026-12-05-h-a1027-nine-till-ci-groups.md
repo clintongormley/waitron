@@ -2,7 +2,7 @@
 
 ## Goal
 
-CI runs all Till browser tests in nine groups and combines all nine coverage reports. The owner chose “9-group split, close (Recommended)” in Lane H’s 4 December 13:02 watcher note. The watcher cleared the plan on 5 December at 14:42 CET. Close A1027 after the full run measures jobs 2–9 at or below 270 seconds. Group 1 will probably miss: it holds `src/till-app.test.ts` (200.9 seconds median, 271.4 seconds in one passing job). On run `47488081094` its test step took 266 seconds and the job took 296. The sequencer keeps each file whole. The watcher will give that limit to Lane F’s A1870 step 3, which splits the long file. Splitting it here would duplicate that work (Claude finding 2).
+CI runs all Till browser tests in nine groups and combines all nine coverage reports. The owner chose “9-group split, close (Recommended)” in Lane H’s 4 December 13:02 watcher note. The watcher cleared the plan on 5 December at 14:42 CET. Close A1027 after the full run measures jobs 2–9 at or below 270 seconds. Group 1 will probably miss: it holds `src/till-app.test.ts` (200.9 seconds median, 271.4 seconds in one passing job). On run `47488081094` its test step took 266 seconds and the job took 296. The sequencer keeps each file whole. The watcher will carry the group 1 target to Lane F’s A1870 step 3 through its queue. A1870’s current written plan uses the existing deadline as its split trigger. The watcher owns the follow-up on the separate timing target (Claude finding 2).
 
 ## Runner release
 
@@ -12,7 +12,7 @@ Cloud D700 changed the key limits in `scripts/disposable-tests/ci-identity.mjs:4
 
 1. Update the two existing Till count pins in `scripts/ci-workflow.test.mjs` and observe both fail against the seven-group workflow. In `.github/workflows/ci.yml`, set the routing count, matrix, shard denominator and both coverage downloads to nine. Keep tracing, deadlines and worker settings. Update the guide pointer and the wide-file tracing comment.
 2. Reuse A1870’s recent coverage-on duration table. The sequencer repacks the current inventory when the shard count changes. Refresh `apps/till/test-durations.json` only if a newer qualified run supplies useful measurements. `pnpm exec vitest run scripts/ci-workflow.test.mjs scripts/ci-server-first.test.mjs scripts/vitest-duration-sequencer.test.mjs` checks routing, both coverage downloads and that each discovered project/file pair is assigned once. Run the lane’s unedited fiscal and published-sale checks.
-3. Update current counts and the tracing decision in `docs/developers/ci-and-gates.md`. Remove the A1027 entry and recurrence row from `docs/backlog/ci.md` when qualified, and update the nearby A1870 reference. Keep links to the old run receipts in the guide, where the tracing instructions are already kept (Claude finding 7). The owner asked to reopen the investigation on recurrence.
+3. Update current counts and the tracing decision in `docs/developers/ci-and-gates.md`. Include the A1027 entry and recurrence-row removal from `docs/backlog/ci.md` in the candidate so the full run tests the exact head that would land. Update the nearby archiver reference. Require qualification before merging the candidate. Keep links to the old run receipts in the guide, where the tracing instructions are already kept (Claude finding 7). The watcher’s 4 December note says to reopen the investigation on recurrence.
 
 ## Finish line
 

@@ -1829,7 +1829,7 @@ read 81.54% and 86.63% statements alone; `PLAYWRIGHT_BROWSERS_PATH=<empty folder
 "@waitron/till" test:merge` exited 0 with 223 files, 6,328 tests and 98.03 / 95.46 / 98.97 / 99.38
 (statements / branches / functions / lines), the same as an unsharded `test:coverage`. The control,
 one till test file run under the same empty folder, failed with "Executable doesn't exist".
-(See [the Till’s nine CI groups](#the-tills-nine-ci-groups) below.)
+(See [the Till’s nine CI groups](#till-ci-group-count) below.)
 
 The three browser packages' `test:merge` names a coverage provider of its own,
 `scripts/vitest-shard-coverage-merge.mjs`: v8's, with only the merge changed. On Vitest 4.1.11 a
@@ -1898,8 +1898,9 @@ start/end lines still feed the outer deadline's unfinished-file report.
 The dashboard shard selects A1230's three unfinished files and sets `DEBUG=pw:api`
 for Playwright's API log. The Till job traces both parties files, line detail, wide order screen
 and the unsaved refund dialog and enables the same browser-call log. The GitHub-hosted group
-containing the wide order-screen file also logs Vitest viewport requests and replies. The owner
-kept tracing on when choosing the nine-group split on 4 December 2026. If a stall recurs, retain
+containing the wide order-screen file also logs Vitest viewport requests and replies. The
+watcher kept tracing on when relaying the owner’s nine-group choice on 4 December 2026.
+If a stall recurs, retain
 the failed step log and the unfinished-file and process reports. The earlier cases and run links
 are in the [A1027 investigation record](https://github.com/clintongormley/waitron/blob/21c18907856acbd8f153f3d6050198b5e42578c0/docs/backlog/ci.md#the-till-shards-blocked-operation-is-unknown-a1027).
 Read the last event for each file alongside the last browser call before
@@ -3130,13 +3131,14 @@ measured width. Locally, without coverage, the file's tests took 27.6-28.8 s bef
 after, with two cases added; its CI time after the change was not measured here.)
 
 <a id="the-tills-shards-seven-because-the-work-outgrew-two"></a>
+<a id="till-ci-group-count"></a>
 
 ### The Till’s nine CI groups
 
 A1027 uses nine groups with the existing duration table and merges all nine coverage reports.
-The sequencer assigns whole files, so the group containing `src/till-app.test.ts` still depends on
-that file’s run time. A1870 covers splitting the file. The following measurements record the
-earlier move from two groups to seven.
+The sequencer assigns whole files, so splitting the suite into more groups leaves
+`src/till-app.test.ts` in one group. The following measurements record the earlier move from
+two groups to seven.
 
 A929 (2026-10-20). On four runs (39392294060, 39394031377, 39397847779, 39398967206), timed from the
 first to the last line of each job's log, `test-till (2)` took 7.7 to 9.1 minutes and `test-till
