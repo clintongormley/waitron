@@ -194,8 +194,10 @@ export const catalanDevices = {
     "Mostra els plats de totes les estacions de les seves zones per donar-los sortida i servir-los.",
   "device_profiles.till.kitchen_hint.pass_monitor":
     "Mostra el passaplats sense les accions de donar sortida ni de marcar com a preparat.",
-  "device_profiles.till.stored_pass_actions": "Les accions del passaplats continuen activades.",
-  "device_profiles.till.stored_opening": "La pantalla inicial desada no està disponible.",
+  "device_profiles.till.stored_pass_actions":
+    "Les accions del passaplats continuen activades. Torna a seleccionar l’opció de cuina actual per desactivar-les.",
+  "device_profiles.till.stored_opening":
+    "La pantalla inicial desada no està disponible. Tria on s’ha d’obrir aquest punt de venda.",
   "device_profiles.starting_screen": "Pantalla inicial",
   "device_profiles.starting_screen_first_tab": "La primera pestanya del disseny",
   "device_profiles.screen.show-schedule": "El meu horari",
@@ -325,7 +327,10 @@ export const valencianDevices = {
     "Mostra els plats de totes les estacions de les seues zones per a donar-los eixida i servir-los.",
   "device_profiles.till.kitchen_hint.pass_monitor":
     "Mostra el passaplats sense les accions de donar eixida ni de marcar com a preparat.",
-  "device_profiles.till.stored_opening": "La pantalla inicial guardada no està disponible.",
+  "device_profiles.till.stored_pass_actions":
+    "Les accions del passaplats continuen activades. Torna a seleccionar l’opció de cuina actual per a desactivar-les.",
+  "device_profiles.till.stored_opening":
+    "La pantalla inicial guardada no està disponible. Tria on s’ha d’obrir este punt de venda.",
   "device_profiles.kitchen_screens_hint":
     "Tots els dispositius amb este perfil usen esta pantalla.",
   "device_profiles.err_department_required":

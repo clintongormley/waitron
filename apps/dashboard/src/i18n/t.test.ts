@@ -49,6 +49,17 @@ it.each([
   expect(t(key, "ca-ES-valencia")).toContain(wording);
 });
 
+it.each([
+  ["ca-ES", "per desactivar-les", "aquest punt de venda"],
+  ["ca-ES-valencia", "per a desactivar-les", "este punt de venda"],
+] as const)(
+  "keeps the saved profile's kitchen and opening guidance in %s",
+  (locale, pass, opening) => {
+    expect.soft(t("device_profiles.till.stored_pass_actions", locale)).toContain(pass);
+    expect(t("device_profiles.till.stored_opening", locale)).toContain(opening);
+  },
+);
+
 it.each(["ca-ES", "ca-ES-valencia"])(
   "explains that a refused pairing needs a new request in %s",
   (locale) => {
