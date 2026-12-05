@@ -7397,12 +7397,9 @@ from Find a bill. On a handheld, the camera also adds this step from Cash confir
 Pay panel beside a Counter order.
 Back, Escape and the camera’s Back button return to the screen beneath it with its choices intact.
 A scan removes the camera’s step before sending the equipment pick.
-At a table and in separate Counter Pay, **View acknowledgment** adds `/payment/refund-acknowledgment`
-from a Pay form or guest's share with its own address once the box has sent the acknowledgment.
-Cash and Other card machine confirmations with their own address add the same step, including
-confirmations you open from dish review at a table. **View acknowledgment** on dish review adds
-the step in table and Counter Pay, including when Pay sits beside the Counter order. The full-form
-confirmation in separate Counter Pay adds it from
+**View acknowledgment** adds `/payment/refund-acknowledgment` from Pay, a guest's share, dish
+review, or a Cash or Other card machine confirmation with its own address, once the box has
+sent the acknowledgment. The full-form confirmation in separate Counter Pay adds it from
 `/payment/pay`.
 When the acknowledgment adds a step, browser Back, Escape and the acknowledgment's **Back**
 return you to the screen beneath it with your choices intact and focus on **View acknowledgment**.

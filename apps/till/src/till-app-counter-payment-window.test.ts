@@ -2279,6 +2279,147 @@ async function dockedCounterPay(
   return { el, api, form, payPath, push };
 }
 
+const counterRefundLink = '[data-payment-refund-ack="refund-1"]';
+
+async function counterPayWithRefund(layout: string, overrides: Record<string, unknown> = {}) {
+  const { el, api, payPath, push } = await counterPayLayout(layout, {
+    ...completedBillRefund({
+      workingOrderId: "placed-order",
+      status: "placed",
+      total: "35.00",
+      outstanding: "35.00",
+    }),
+    previewBillPayment: vi.fn().mockResolvedValue({ ...cash("35.00", "0.00"), charged: "35.00" }),
+    ...overrides,
+  });
+  const acknowledgment = () => el.shadowRoot!.querySelector("till-refund-acknowledgment");
+  const open = async () => {
+    push.mockClear();
+    await press(el, counterRefundLink);
+    await expect.poll(acknowledgment).not.toBeNull();
+    expect(push).toHaveBeenCalledOnce();
+    expect(location.pathname).toBe(payPath.replace(/pay$/, "refund-acknowledgment"));
+  };
+  const expectLinkFocused = async () => {
+    await expect
+      .poll(() => dialog(el)?.shadowRoot?.activeElement?.getAttribute("data-payment-refund-ack"))
+      .toBe("refund-1");
+  };
+  return { el, api, payPath, acknowledgment, open, expectLinkFocused };
+}
+
+it.each(["docked", "docked handheld"])(
+  "%s Counter Back from a refund acknowledgment returns to Pay",
+  async (layout) => {
+    const { el, payPath, acknowledgment, open, expectLinkFocused } =
+      await counterPayWithRefund(layout);
+    await open();
+    history.back();
+    await expect.poll(acknowledgment).toBeNull();
+    expect(location.pathname).toBe(payPath);
+    expect(text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("35.00"));
+    expect(inDialog(el, '[data-quiet-pay-way="items"]')).not.toBeNull();
+    await expectLinkFocused();
+  },
+);
+
+async function counterCashConfirmationWithRefund(layout: string) {
+  if (layout === "separate") {
+    const { innerWidth, innerHeight } = window;
+    onTestFinished(() => page.viewport(innerWidth, innerHeight));
+    await page.viewport(390, 844);
+  }
+  let cashQuoteUnavailable = false;
+  const { el, api, payPath, acknowledgment, open, expectLinkFocused } = await counterPayWithRefund(
+    layout,
+    {
+      previewItemPayment: vi.fn(async (_id: string, ask: { tendered?: string }) => {
+        if (cashQuoteUnavailable && Number(ask.tendered) === 50) throw { code: "server.internal" };
+        return { total: "30.00", applied: "30.00", tip: "0.00", change: "20.00" };
+      }),
+    },
+  );
+  await choosePayWay(el, "items");
+  await pressPayDish(el, 1);
+  await reviewItems(el);
+  await expect.poll(() => inDialog(el, "[data-quiet-pay-cash]")?.disabled).toBe(false);
+  // Continue can recheck the cash while the refused read's balance refresh is still pending.
+  const balance = dialog(el)!.balance!;
+  const refresh = deferred<BillBalance>();
+  onTestFinished(() => refresh.resolve(balance));
+  vi.mocked(api.getBillBalance).mockReturnValueOnce(refresh.promise);
+  cashQuoteUnavailable = true;
+  await enterCash(el, "50");
+  await expect.poll(() => inDialog(el, "[data-pay-continue]")?.disabled).toBe(false);
+  await expect.poll(() => text(inDialog(el, "[data-pay-continue]"))).toBe(t("bill_pay.continue"));
+  cashQuoteUnavailable = false;
+  await press(el, "[data-pay-continue]");
+  await expect.poll(() => inDialog(el, "[data-pay-confirm]")).not.toBeNull();
+  const confirmPath = payPath.replace(/pay$/, "confirm");
+  expect(location.pathname).toBe(confirmPath);
+  refresh.resolve(balance);
+  if (layout === "separate") expect(dialog(el)!.panelInset).toBe(0);
+  return { el, payPath, confirmPath, acknowledgment, open, expectLinkFocused };
+}
+
+it.each(["docked", "docked handheld"])(
+  "%s Counter Escape from a refund acknowledgment returns to Cash confirmation from dish review",
+  async (layout) => {
+    const { el, confirmPath, acknowledgment, open, expectLinkFocused } =
+      await counterCashConfirmationWithRefund(layout);
+    await open();
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(acknowledgment).toBeNull();
+    expect(location.pathname).toBe(confirmPath);
+    expect(inDialog(el, "[data-pay-confirm]")).not.toBeNull();
+    expect(text(inDialog(el, "[data-pay-applied] dd"))).toBe(money("30.00"));
+    await expectLinkFocused();
+  },
+);
+
+it.each([
+  ["docked", true],
+  ["docked", false],
+  ["separate", true],
+  ["separate", false],
+] as const)(
+  "%s Counter Back keeps the picked dishes when Cash is withdrawn (acknowledgment open: %s)",
+  async (layout, acknowledgmentOpen) => {
+    const { el, payPath, acknowledgment, open } = await counterCashConfirmationWithRefund(layout);
+    if (acknowledgmentOpen) await open();
+    dialog(el)!.takesCash = false;
+    await expect.poll(acknowledgment).toBeNull();
+    await expect.poll(() => inDialog(el, "[data-items-review]")).not.toBeNull();
+    expect(location.pathname).toBe(payPath.replace(/pay$/, "items-review"));
+    history.back();
+    await expect.poll(() => location.pathname).toBe(payPath.replace(/pay$/, "items"));
+    await expect.poll(() => payDishCheckbox(dialog(el)!, 1).checked).toBe(true);
+    history.back();
+    await expect.poll(() => location.pathname).toBe(payPath);
+    expect(el.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
+  },
+);
+
+it("docked Counter acknowledgment Back returns to Other card machine confirmation", async () => {
+  const { el, payPath, acknowledgment, open, expectLinkFocused } =
+    await counterPayWithRefund("docked");
+  await expect.poll(() => inDialog(el, "[data-quiet-pay-manual]")?.disabled).toBe(false);
+  await press(el, "[data-quiet-pay-manual]");
+  await type(el, "externalRef", "OP-17");
+  await press(el, "[data-pay-continue]");
+  await expect.poll(() => inDialog(el, "[data-pay-confirm]")).not.toBeNull();
+  const confirmPath = payPath.replace(/pay$/, "confirm");
+  expect(location.pathname).toBe(confirmPath);
+
+  await open();
+  await userEvent.click(acknowledgment()!.shadowRoot!.querySelector("[data-back-to-find-bill]")!);
+  await expect.poll(acknowledgment).toBeNull();
+  expect(location.pathname).toBe(confirmPath);
+  expect(inDialog(el, "[data-pay-confirm]")).not.toBeNull();
+  expect(text(inDialog(el, "[data-pay-applied] dd"))).toBe(money("35.00"));
+  await expectLinkFocused();
+});
+
 const pendingCounterBalance = () =>
   vi.fn().mockResolvedValue(
     balanceOf({

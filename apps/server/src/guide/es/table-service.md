@@ -455,13 +455,11 @@ Si el proveedor de pagos aún no puede hacer la devolución, este intento no ha 
 Puedes cerrar la ventana e iniciar una nueva devolución más tarde.
 
 Cuando termine la devolución, elige **Ver justificante** junto a ella en los pagos de la cuenta.
-En una mesa, usa **Atrás**, el botón Atrás del navegador o Esc para volver al formulario donde
-elegiste qué pagar, a la parte de un comensal o a la confirmación de **Efectivo** u **Otro datáfono**
-que abriste desde uno de esos formularios o al revisar los platos.
-Los mismos controles te devuelven a los platos que estabas revisando en una mesa o en una
-ventana aparte de **Cobrar** en el mostrador.
-Si **Cobrar** se abre en una ventana aparte para una cuenta del mostrador que abriste en
-**Buscar cuenta**, usa los mismos controles para volver al importe de la confirmación del pago.
+Si abriste el justificante desde el formulario de **Cobrar** donde elegiste qué pagar, desde la
+parte de un comensal, al revisar los platos o desde una confirmación de **Efectivo** u **Otro
+datáfono**, usa **Atrás**, el botón Atrás del navegador o Esc para volver a esa pantalla con tus
+elecciones intactas. En **Buscar cuenta**, los mismos controles te devuelven a la confirmación
+del pago de una cuenta del mostrador si abriste el justificante desde esa confirmación.
 Después de facturar, puedes abrir la devolución en **Buscar cuenta**.
 Elige **Imprimir** para la primera copia. Puedes reimprimirla desde la **Cola de impresión** del panel durante siete días.
 
