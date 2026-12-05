@@ -7,3 +7,5 @@ Lane F’s A1870 item and the watcher's 05:51 note on 5 December ask why Till sh
 - [ ] **Split only if the hosted run still runs out of time on that long file.** The current local trace has 97 cases in three existing equipment and profile groups taking 101.6 seconds of the 453.41-second solo file. That shows a possible split point without explaining why the hosted per-case time varies. If the refreshed hosted run still reaches the deadline, take its evidence and that proposed cut back to the watcher before moving tests. If the repair lands, read all seven Till jobs in the next 02:00 coverage-on nightly before closing A1870.
 
 The first change is one generated table of about 800 rows and brief timing receipts in two developer documents. It leaves the seven-shard matrix, sequencer and coverage settings in use today. No product or test source changes are needed for this step.
+
+The watcher recorded “plan CLEARED by the watcher with four changes” in Lane F’s `questions.md` at 06:54 on 5 December. Record the longest test file’s end and the shard step time beside the limit in both the branch run and the closing nightly.

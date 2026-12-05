@@ -1051,8 +1051,10 @@ exit. The file passed all 1,313 cases in a focused local run on the PR head.
 **Recurrence, 4 December 2026 (Lane F, PR #5169 at `d86721c266`).** Till shard 7 reached its
 360-second process deadline (exit 124) after 34 completed file reports. The stale table had no
 measurements for 33 assigned files, including offline navigation. Playwright logged successful
-clicks and navigation in the final second. The three unfinished files passed all 524 cases in a
-focused local Chromium run on the same head.
+clicks and navigation in the final second. The unfinished files were
+`src/till-app-split-table.test.ts`, `src/till-app-adjustments.test.ts` and
+`src/screens/till-table-order-screen.sent.a11y.test.ts`. They passed all 524 cases in a focused
+local Chromium run on the same head.
 [Failed job](https://github.com/clintongormley/waitron/actions/runs/47352773919/job/145110323728),
 [Lane F’s evidence](https://github.com/clintongormley/waitron/pull/5169#issuecomment-7414514867).
 
