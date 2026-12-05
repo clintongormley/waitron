@@ -82,6 +82,7 @@ function balanceOf(
 ): BillBalance {
   return {
     workingOrderId: "unused",
+    revision: 0,
     status: over.status ?? "open",
     total: billGross(lines),
     received: over.received ?? "0.00",

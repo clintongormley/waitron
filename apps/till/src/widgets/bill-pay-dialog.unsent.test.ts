@@ -35,6 +35,7 @@ describe.each([
           way: "contribution",
           balance: {
             workingOrderId: "bill-2",
+            revision: 0,
             status: "open",
             total: "40.00",
             received: "0.00",

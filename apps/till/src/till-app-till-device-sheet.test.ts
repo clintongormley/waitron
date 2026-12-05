@@ -35,6 +35,7 @@ import {
   lock,
   openDeviceSheet,
   openTable,
+  skipGuestBill,
   press,
   readyBillCharge,
   resetBillPayDrafts,
@@ -102,6 +103,7 @@ async function openTablePay(el: TillApp): Promise<void> {
   await flush(el);
   await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
   await flush(el);
+  await skipGuestBill(el);
 }
 
 const field = (el: TillApp, name: string) =>
@@ -140,6 +142,7 @@ describe("till-app: Pay's device sheet on a till at 1280 × 800", () => {
     await flush(el);
     await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
     await flush(el);
+    await skipGuestBill(el);
 
     expect(dialog(el)!.handheld).toBe(false);
     expect(overrides.getDeviceEquipment).toHaveBeenCalledTimes(readsBefore + 1);
@@ -422,6 +425,7 @@ describe("till-app: Pay's device sheet on a till at 1280 × 800", () => {
     await flush(el);
     await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
     await flush(el);
+    await skipGuestBill(el);
 
     expect(dialog(el)!.equipment).toBeNull();
     expect(getDeviceEquipment).toHaveBeenCalledTimes(readsBefore + 1);
@@ -494,6 +498,7 @@ describe("till-app: Pay's device sheet on a till at 1280 × 800", () => {
     );
     order.shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!.click();
     await flush(el);
+    await skipGuestBill(el);
     await vi.waitFor(() => expect(typeof answer).toBe("function"));
     await choosePayWay(el, "contribution");
     await type(el, "amount", "40");
@@ -553,6 +558,7 @@ describe("till-app: Pay's device sheet on a till at 1280 × 800", () => {
     );
     order.shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!.click();
     await flush(el);
+    await skipGuestBill(el);
     await vi.waitFor(() => expect(typeof answer).toBe("function"));
     await choosePayWay(el, "contribution");
     await type(el, "amount", "40");
@@ -652,6 +658,7 @@ describe("till-app: Pay's device sheet on a till at 1280 × 800", () => {
     order.shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!.click();
     await flush(el);
     await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
+    await skipGuestBill(el);
     expect(opening).toHaveLength(1);
 
     await takeCash(el, { tendered: "120" });
@@ -695,6 +702,7 @@ describe("till-app: Pay's device sheet on a till at 1280 × 800", () => {
     );
     order.shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!.click();
     await flush(el);
+    await skipGuestBill(el);
     await vi.waitFor(() => expect(typeof answer).toBe("function"));
     await choosePayWay(el, "contribution");
     await type(el, "amount", "40");

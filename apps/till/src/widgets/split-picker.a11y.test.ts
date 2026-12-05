@@ -59,6 +59,7 @@ function source(
 ): SplitSource {
   const balance: BillBalance = {
     workingOrderId: "b1",
+    revision: 0,
     status: over.status ?? "open",
     total: billGross(DISHES),
     received: over.received ?? "0.00",

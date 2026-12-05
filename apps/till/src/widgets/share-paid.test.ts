@@ -29,6 +29,7 @@ afterEach(() => {
 const money = (amount: string) => formatMoney(amount, currentLocale());
 const balance: BillBalance = {
   workingOrderId: "wo-4",
+  revision: 0,
   status: "open",
   total: "73.30",
   received: "24.44",

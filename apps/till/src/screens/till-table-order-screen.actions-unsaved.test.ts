@@ -237,6 +237,7 @@ it("Split a table's panel protects its ticks and counts, and Split submits with 
       lines,
       balance: {
         workingOrderId,
+        revision: 0,
         status: "open",
         total: "6.00",
         received: "0.00",

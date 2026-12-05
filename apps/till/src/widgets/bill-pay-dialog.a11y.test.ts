@@ -24,6 +24,7 @@ beforeEach(() => setLocale("es-ES"));
 
 const balance: BillBalance = {
   workingOrderId: "wo-4",
+  revision: 0,
   status: "open",
   total: "120.00",
   received: "50.00",

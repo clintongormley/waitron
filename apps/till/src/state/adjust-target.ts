@@ -51,7 +51,7 @@ export function moreThanOneWholeUnit(line: TabLine): boolean {
 }
 
 export function tabLineGross(line: TabLine): Decimal {
-  return grossOf(line.unitPriceGross, line.quantity);
+  return grossOf(line.unitPriceGross, line.quantity, line.priceQuantity);
 }
 
 /** The bill's total at its prices now. */
@@ -65,8 +65,7 @@ export function billGross(
 /** The line's total before a give-away or a discount changed its price; its total now when none
  * has. */
 export function listedGross(line: TabLine): Decimal {
-  const listed = line.listUnitPriceGross;
-  return listed === undefined ? tabLineGross(line) : grossOf(listed, line.quantity);
+  return grossOf(line.listUnitPriceGross ?? line.unitPriceGross, line.quantity, line.priceQuantity);
 }
 
 /** A dish with its extras (`lines` holds the order's rows, the dish's children among them), or an

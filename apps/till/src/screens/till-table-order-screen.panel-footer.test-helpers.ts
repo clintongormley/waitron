@@ -47,6 +47,7 @@ export const footerBill: PartyBill = {
 
 export const footerBalance: BillBalance = {
   workingOrderId: "wo-4",
+  revision: 0,
   status: "open",
   total: "10.00",
   received: "2.00",

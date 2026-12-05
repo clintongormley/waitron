@@ -4,8 +4,7 @@ import {
   centsToDecimal,
   decimal,
   multiplyDecimal,
-  divideDecimal,
-  MONEY_SCALE,
+  grossOf,
   perDishExtraPicks,
 } from "@waitron/shared";
 
@@ -55,9 +54,5 @@ export function grossLineTotal(
   quantity: string,
   priceQuantity: string = "1",
 ): Decimal {
-  return divideDecimal(
-    multiplyDecimal(decimal(grossUnit), decimal(quantity)),
-    decimal(priceQuantity),
-    MONEY_SCALE,
-  );
+  return grossOf(grossUnit, quantity, priceQuantity);
 }

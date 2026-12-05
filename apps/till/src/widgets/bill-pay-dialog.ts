@@ -57,6 +57,9 @@ import {
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { pressIfEnabled } from "../state/pad-keys.js";
+import { guestBillLabelsFor } from "@waitron/country-packs";
+import { guestLanguage, type GuestBillView } from "../state/guest-bill.js";
+import "./guest-bill.js";
 import { payInput, type PayAmountName } from "./bill-pay-input.js";
 import { payScope } from "./bill-pay-scope.js";
 import { payEquipmentRow, payNotice, payScanView, type SheetView } from "./pay-equipment.js";
@@ -168,6 +171,7 @@ export class TillBillPayDialog extends LitElement {
   @property({ attribute: false }) refusal: PayRefusal | null = null;
   /** Set after each payment taken: the dialog says so and starts its form again. */
   @property({ attribute: false }) taken: PayTaken | null = null;
+  @property({ attribute: false }) guestBill: GuestBillView | null = null;
   @property({ attribute: false }) refunded: RefundNotice | null = null;
   @property({ type: Boolean }) showsRefundAcknowledgment = false;
   @property({ type: Boolean }) busy = false;
@@ -280,6 +284,7 @@ export class TillBillPayDialog extends LitElement {
   }
   @state() private askingSecondCard = false;
   @state() private rowOpen = false;
+  @state() private guestPick: string | null = null;
   @state() private quietEntry = false;
   @state() private quietTip = false;
   @state() private amountStep: "amount" | "amount-review" | null = null;
@@ -465,6 +470,7 @@ export class TillBillPayDialog extends LitElement {
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
+    if (changed.has("guestBill") && changed.get("guestBill") == null) this.guestPick = null;
     if (this.#cash && !this.busy && !this.confirmationLocked && !this.takesCash) {
       if (this.preview !== null) this.leavePayChild("confirm");
       this.#retireTender();
@@ -584,7 +590,9 @@ export class TillBillPayDialog extends LitElement {
     if (changed.has("balance") && shareGivenBack(this.balance, this.#run)) this.#shareLost();
     if (changed.has("balance") && !this.#owing()) this.nextOffered = false;
     const wanted = this.#rowWantsOpen();
-    if (wanted && !this.#rowWanted) this.openEquipmentRow();
+    // The sheet asked for under the guest's bill was not drawn: it opens as Pay shows.
+    const guestLeft = changed.get("guestBill") != null && this.guestBill === null;
+    if ((wanted && !this.#rowWanted) || (guestLeft && this.rowOpen)) this.openEquipmentRow();
     this.#rowWanted = wanted;
     if (changed.has("busy") && !this.busy) [this.#sent, this.#cashPressed] = [null, false];
     if (changed.has("readerPaymentInFlight") && this.readerPaymentInFlight && this.#sent !== null)
@@ -1101,7 +1109,9 @@ export class TillBillPayDialog extends LitElement {
   }
 
   override render() {
-    const panel = this.#splitScreen() ?? this.#paidScreen() ?? this.#cardWaiting();
+    const moving = this.#splitScreen() ?? this.#paidScreen() ?? this.#cardWaiting();
+    const guest = moving === null && this.guestBill !== null ? this.guestBill : null;
+    const panel = moving ?? (guest === null ? null : this.#guestBill(guest));
     const opening = this.#opening || panel !== null || (this.#cashPressed && this.busy);
     const view = opening
       ? undefined
@@ -1122,7 +1132,7 @@ export class TillBillPayDialog extends LitElement {
       .open=${this.#active}
       .fullScreen=${opening}
       .heading=${opening ? "" : this.#heading()}
-      .ariaLabel=${opening ? t("action.pay") : ""}
+      .ariaLabel=${opening ? (guest === null ? t("action.pay") : guestBillLabelsFor(guestLanguage(guest, this.guestPick)).heading) : ""}
       .dismissible=${!this.busy}
       .beforeClose=${this.#entry ? this.#beforeClose : undefined}
       @wt-close=${(event: Event) => this.#close(event)}
@@ -1138,6 +1148,20 @@ export class TillBillPayDialog extends LitElement {
               ${view.actions}`)
       }
     </wt-dialog>`;
+  }
+
+  #guestBill(view: GuestBillView): TemplateResult {
+    return html`<till-guest-bill
+      .view=${view}
+      .picked=${this.guestPick}
+      @guest-bill-language=${(event: CustomEvent<{ code: string }>) => {
+        this.guestPick = event.detail.code;
+      }}
+      @guest-bill-done=${(event: Event) => {
+        event.stopPropagation();
+        this.#emit("bill-pay-guest-done");
+      }}
+    ></till-guest-bill>`;
   }
 
   #quietPay(): TemplateResult {
