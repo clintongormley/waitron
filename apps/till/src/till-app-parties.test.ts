@@ -7724,6 +7724,26 @@ describe("till-app: the order's groups", () => {
       ]);
     });
 
+    it("keeps a late Reorder refusal off the next table's order", async () => {
+      const { call: reorderGroups, answer } = held();
+      const { el } = await mountApp({ ...editServer(), reorderGroups });
+      const order = await openGroups(el);
+      await reorderFromSent(el, "g4", "earlier");
+      expect(reorderGroups).toHaveBeenCalledExactlyOnceWith("v1", ["g2", "g4", "g3"], command(3));
+
+      emit(order, "back-to-floor");
+      await waitForTableExit(el);
+      openTestTable(el, "t7");
+      await expect.poll(() => tableOrder(el)?.party?.id).toBe("v7");
+      expect(tableOrder(el)!.groupCommandBusy).toBe(true);
+
+      answer.refuse({ code: "group.not_held" });
+      await expect.poll(() => tableOrder(el)?.groupCommandBusy).toBe(false);
+
+      expect(tableOrder(el)!.party?.id).toBe("v7");
+      expect(banner(el)?.textContent).toBeUndefined();
+    });
+
     it("two retained split commands in one turn split the line once, and show no message", async () => {
       const server = editServer("3.000");
       const { el } = await mountApp(server);
