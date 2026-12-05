@@ -702,7 +702,7 @@ test("the picked names give a field its width when it sits between other control
 
 test("the larger boxed text fits without cutting the last visible name", async () => {
   const { el } = await mountCombobox(
-    '<wt-combobox multiple variant="boxed" style="width: 190px"></wt-combobox>',
+    '<wt-combobox multiple variant="boxed" style="width: 240px; --wt-font-size-lg: var(--wt-font-size-xl)"></wt-combobox>',
   );
   el.options = [
     { value: "alpha", label: "Alpha" },
