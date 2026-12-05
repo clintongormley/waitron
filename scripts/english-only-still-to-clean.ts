@@ -542,7 +542,6 @@ export const STILL_TO_CLEAN: readonly string[] = [
   "apps/till/src/api/client.test.ts",
   "apps/till/src/screens/keep-open-order-screens.a11y.test.ts",
   "apps/till/src/screens/service-periods.a11y.test.ts",
-  "apps/till/src/screens/till-attendance-questions.test.ts",
   "apps/till/src/screens/till-counter-screen.a11y.test.ts",
   "apps/till/src/screens/till-counter-screen.fixed.test.ts",
   "apps/till/src/screens/till-counter-screen.help-clip.test.ts",
@@ -854,5 +853,6 @@ export const STILL_TO_CLEAN: readonly string[] = [
   "packages/ui/src/nutrition-icons.a11y.test.ts",
   "packages/ui/src/theme-choices.test.ts",
   "packages/ui/src/url-state.test.ts",
+  "packages/workforce/src/hours-ui/attendance-questions.test.ts",
   "packages/workforce/test/fixtures.ts",
 ];
