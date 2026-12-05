@@ -146,20 +146,18 @@ export const en = {
   "refund_ack.payment": "Payment reference",
   "refund_ack.open": "View acknowledgment",
   "refund_ack.print": "Print",
-  "refund_ack.print_failed": "Could not print the acknowledgment. Try again.",
-  "refund_ack.load_failed": "The refund acknowledgment could not be opened. Try again.",
+  "refund_ack.print_failed": "Could not print the acknowledgment.",
+  "refund_ack.load_failed": "The refund acknowledgment could not be opened.",
   "find_page.refund": "Refund",
 
   "tender_refund.refresh_failed":
-    "The refund was recorded, but the payment balances could not be refreshed. Reopen the receipt to check them.",
-  "tender_refund.read_failed":
-    "The refundable payments could not be loaded. Reopen the receipt to try again.",
+    "The refund was recorded, but the payment balances could not be refreshed.",
+  "tender_refund.read_failed": "The refundable payments could not be loaded.",
   "tender_refund.choose": "Original payment",
-  "tender_refund.pending": "The refund is awaiting confirmation. Check or retry this same attempt.",
+  "tender_refund.pending": "The refund is awaiting confirmation.",
   "tender_refund.completed": "The money was returned. The original invoice is unchanged.",
   "tender_refund.failed": "The refund failed. No money was returned by this attempt.",
-  "refund.provider_balance_unavailable":
-    "The card provider cannot refund this yet. You can start a new refund later.",
+  "refund.provider_balance_unavailable": "The card provider cannot refund this yet.",
   "give_back.approval_title": "Supervisor approval required",
   "give_back.approval_prompt": "Refunds need a supervisor or manager. Hand them the phone.",
   "give_back.title": "Refund",
@@ -186,8 +184,7 @@ export const en = {
   "give_back.amount": "Refund",
   "give_back.why": "Why",
   "give_back.up_to": "Refund up to {amount}.",
-  "give_back.dish_limit":
-    "Refund up to {amount} for these dishes. Choose An amount to refund more.",
+  "give_back.dish_limit": "The maximum refund for these dishes is {amount}.",
   "give_back.amount_invalid": "Enter an amount above zero and up to {amount}.",
   "give_back.extra_amount": "Extra to refund",
   "give_back.extra_too": "Refund the extra paid on top too ({amount})",
@@ -202,7 +199,7 @@ export const en = {
   "give_back.method_card": "Card",
   "give_back.method_terminal": "Separate card terminal",
   "give_back.method_limit": "up to {amount}",
-  "give_back.change_amount": "Choose another method or go back to change the amount.",
+  "give_back.change_amount": "This amount cannot be refunded this way.",
   "give_back.corrective_printed_a4": "Corrective invoice: printed on A4 · {printer}",
   "give_back.corrective_printed_receipt": "Corrective invoice: printed on the receipt printer",
   "give_back.corrective_printed_receipt_on":
@@ -213,18 +210,15 @@ export const en = {
   "give_back.corrective_change": "Change",
   "give_back.corrective_heading": "Corrective invoice",
   "give_back.corrective_receipt_on": "Receipt printer {printer}",
-  "give_back.corrective_printer_invalid": "That printer is no longer available. Choose another.",
-  "give_back.corrective_email_unavailable": "Email cannot be sent now. Choose a printer.",
-  "give_back.corrective_invalid":
-    "This way cannot be used for the corrective invoice. Choose another.",
+  "give_back.corrective_printer_invalid": "That printer is no longer available.",
+  "give_back.corrective_email_unavailable": "Email cannot be sent now.",
+  "give_back.corrective_invalid": "The corrective invoice cannot be sent this way.",
   "give_back.submit": "Refund {amount}",
   "give_back.submit_any": "Refund",
   "give_back.preview_failed":
-    "The box could not be reached to check this refund. Nothing has been refunded. Press Refund to try again.",
-  "give_back.way_not_here":
-    "This device's profile does not refund this way. To refund this way, open Refund on a device whose profile does.",
-  "give_back.changed_while_checking":
-    "The refund changed while it was being checked. Check what is shown and press Refund again.",
+    "The box could not be reached to check this refund. Nothing has been refunded.",
+  "give_back.way_not_here": "This device's profile does not refund this way.",
+  "give_back.changed_while_checking": "The refund changed while it was being checked.",
   "give_back.terminal_heading": "Refund it on the separate card terminal",
   "give_back.terminal_explain":
     "This card was keyed on a separate card terminal, so Waitron cannot refund it itself. Refund {amount} on that terminal now, then confirm it here.",
@@ -235,17 +229,17 @@ export const en = {
   "give_back.terminal_record": "Record the refund",
   "give_back.sending": "Refunding…",
   "give_back.approvers_failed":
-    "The people who can approve this could not be read. Nothing has been refunded. Press Refund to try again.",
+    "The people who can approve this could not be read. Nothing has been refunded.",
   "give_back.nothing_given": "Nothing has been refunded.",
   "give_back.storage":
-    "This device could not save the refund before sending it. Nothing has been refunded. Close this window and, on another device that takes payments, open Refund on the receipt.",
+    "This device could not save the refund before sending it. Nothing has been refunded.",
   "give_back.lost":
-    "The box did not answer, so it is not known whether the refund went through. Send again asks the box: it sends the same refund, which is never made twice.",
+    "The box did not answer, so it is not known whether the refund went through. The same refund is never made twice.",
   "give_back.busy":
-    "A refund on this receipt is still waiting for the box's answer, so nothing more has been sent. Try again in a moment.",
+    "A refund on this receipt is still waiting for the box's answer, so nothing more has been sent.",
   "give_back.send_again": "Send again",
   "give_back.uw_card_refused":
-    "A card refund on this receipt was refused, so nothing was refunded. Send again sends it again, asking for approval if needed.",
+    "A card refund on this receipt was refused, so nothing was refunded.",
   "give_back.done_cash": "{amount} refunded in cash. Give it to the customer.",
   "give_back.done_card_any": "{amount} is refunded to the card.",
   "give_back.done_card": "{amount} is refunded to card {card}.",
@@ -270,13 +264,13 @@ export const en = {
   "give_back.pending": "{amount} is waiting for the card company's answer.",
   "give_back.rest": "{amount} is not refunded yet: it follows when the card company answers.",
   "give_back.check_again": "Check again",
-  "give_back.pending_unanswered": "The card company has not answered yet. Check again later.",
-  "give_back.rest_ready": "{amount} is not refunded yet. Press Refund the rest to send it now.",
+  "give_back.pending_unanswered": "The card company has not answered yet.",
+  "give_back.rest_ready": "{amount} is not refunded yet.",
   "give_back.send_rest": "Refund the rest",
   "give_back.still_waiting":
-    "The card company has not answered yet. Check again later: the rest stays waiting on this till.",
+    "The card company has not answered yet. The rest is still waiting on this till.",
   "give_back.rest_failed":
-    "The card company did not make the first refund, so the rest was not sent. Nothing more has been refunded. Open Refund again to try again or to choose another way.",
+    "The card company did not make the first refund, so the rest was not sent. Nothing more has been refunded.",
   "give_back.under_way": "Refund under way",
   "give_back.done": "Done",
   "give_back.refunded": "Refunded",
@@ -290,23 +284,22 @@ export const en = {
   "give_back.uw_cash": "Refund {amount} in cash",
   "give_back.uw_cash_hint": "The cash drawer opens.",
   "give_back.uw_cash_given": "Give the customer {amount} in cash.",
-  "give_back.uw_no_cash": "This till cannot refund cash. Refund the cash from a till that can.",
+  "give_back.uw_no_cash": "This till cannot refund cash.",
   "give_back.uw_card": "Refund {amount} to card {card}",
   "give_back.uw_card_any": "Refund {amount} to the card",
   "give_back.uw_card_hint": "It is refunded by the card reader.",
   "give_back.uw_terminal_hint":
     "You refund it on the separate card terminal, then a supervisor or manager approves recording it with their PIN.",
-  "give_back.uw_card_unread":
-    "The card's payment could not be read, so nothing was sent. Press the card's button again.",
+  "give_back.uw_card_unread": "The card's payment could not be read, so nothing was sent.",
   "give_back.uw_card_changed":
-    "This card's payment has changed since it was shown, so nothing was sent. Check what is left to refund and press again.",
+    "This card's payment has changed since it was shown, so nothing was sent.",
   "give_back.uw_card_failed":
-    "The card company did not make the refund, so that money was not refunded. Press the card's button to try again, or refund it another way.",
+    "The card company did not make the refund, so that money was not refunded.",
   "give_back.uw_approvers_failed":
-    "The people who can approve this could not be read. Nothing has changed. Press the same button again to try again.",
+    "The people who can approve this could not be read. Nothing has changed.",
   "give_back.uw_close": "Close",
   "give_back.uw_card_waiting":
-    "An earlier card refund on this receipt is still waiting for an answer, so nothing was sent. Press Check again before refunding more to a card.",
+    "An earlier card refund on this receipt is still waiting for an answer, so nothing was sent.",
   "give_back.uw_finish": "Finish",
   "give_back.uw_finish_hint": "Records the {amount} refunded.",
   "give_back.uw_stop": "Stop here",
@@ -316,12 +309,11 @@ export const en = {
   "give_back.uw_finished": "The {amount} refunded is recorded.",
   "give_back.uw_cancelled": "This refund is cancelled. Nothing was refunded.",
   "give_back.uw_closed": "This refund is finished. The {amount} refunded stays refunded.",
-  "give_back.uw_finish_unrecorded":
-    "Press Finish to end this refund. The money already refunded stays refunded.",
+  "give_back.uw_finish_unrecorded": "The money already refunded stays refunded.",
   "give_back.uw_unknown":
-    "The box's answer did not arrive. Press again: the same request is sent, so nothing happens twice.",
+    "The box did not answer, so it is not known whether the request went through. The same request never refunds money twice.",
   "give_back.uw_unknown_end":
-    "The box's answer did not arrive. Press Check again to see whether it was done before pressing anything else.",
+    "The box did not answer, so it is not known whether this refund ended.",
   "full_invoice.make": "Make it a full invoice",
   "full_invoice.make_hint": "for a company",
   "full_invoice.show": "Open the full invoice",
@@ -2706,9 +2698,8 @@ export const en = {
   "bill_refund.terminal_no_pin":
     "This card was keyed on a separate card terminal, so Waitron cannot refund it itself. Refund {amount} on that terminal first, then confirm it here.",
   "bill_refund.terminal_done": "Refunded on the terminal",
-  "bill_refund.approvers_failed": "Could not read who can approve this. Try again.",
-  "bill_refund.unconfirmed":
-    "The refund got no answer, so it may have been made. Check this bill's payments before trying again.",
+  "bill_refund.approvers_failed": "Could not read who can approve this.",
+  "bill_refund.unconfirmed": "The refund got no answer, so it may have been made.",
   // Record unpaid departure
   "departure.record": "Record unpaid departure",
   "departure.title": "Record unpaid departure",
@@ -2798,8 +2789,7 @@ export const en = {
     "Receipt cancelled and the bill reopened. Move each guest's dishes to their own bill, then print each one.",
   "split.credited_elsewhere": "This bill's receipt was already cancelled on another device.",
   "split.credited_elsewhere_full": "This bill's invoice was already cancelled on another device.",
-  "refund_payout.no_drawer":
-    "This till has no cash drawer assigned. Use a till with a cash drawer.",
+  "refund_payout.no_drawer": "This till has no cash drawer assigned.",
   "bill_pay.choose_refund_payment":
     "Ask the guests who gets it. One payment at a time: anything left over still shows on the bill.",
   "refund_payout.cash_drawer": "The cash drawer opens.",
@@ -3207,20 +3197,18 @@ export const es: Record<StringKey, string> = {
   "refund_ack.payment": "Referencia del pago",
   "refund_ack.open": "Ver justificante",
   "refund_ack.print": "Imprimir",
-  "refund_ack.print_failed": "No se pudo imprimir el justificante. Inténtalo de nuevo.",
-  "refund_ack.load_failed": "No se pudo abrir el justificante de devolución. Inténtalo de nuevo.",
+  "refund_ack.print_failed": "No se pudo imprimir el justificante.",
+  "refund_ack.load_failed": "No se pudo abrir el justificante de devolución.",
   "find_page.refund": "Devolución",
   "tender_refund.refresh_failed":
-    "La devolución se ha registrado, pero no se han podido actualizar los saldos. Vuelve a abrir el ticket para consultarlos.",
-  "tender_refund.read_failed":
-    "No se pudieron cargar los pagos que se pueden devolver. Vuelve a abrir el ticket para intentarlo de nuevo.",
+    "La devolución se ha registrado, pero no se han podido actualizar los saldos.",
+  "tender_refund.read_failed": "No se pudieron cargar los pagos que se pueden devolver.",
   "tender_refund.choose": "Pago original",
-  "tender_refund.pending":
-    "La devolución está pendiente de confirmación. Consulta o reintenta este mismo intento.",
+  "tender_refund.pending": "La devolución está pendiente de confirmación.",
   "tender_refund.completed": "Se ha devuelto el dinero. La factura original no cambia.",
   "tender_refund.failed": "La devolución ha fallado. Este intento no ha devuelto dinero.",
   "refund.provider_balance_unavailable":
-    "El proveedor de pagos aún no puede hacer esta devolución. Puedes iniciar una nueva devolución más tarde.",
+    "El proveedor de pagos aún no puede hacer esta devolución.",
   "give_back.approval_title": "Hace falta la aprobación de un responsable",
   "give_back.approval_prompt":
     "Un responsable o encargado debe aprobar la devolución. Pásale el teléfono.",
@@ -3248,8 +3236,7 @@ export const es: Record<StringKey, string> = {
   "give_back.amount": "A devolver",
   "give_back.why": "Por qué",
   "give_back.up_to": "Se pueden devolver hasta {amount}.",
-  "give_back.dish_limit":
-    "Devuelve hasta {amount} por estos platos. Para devolver más, elige Un importe.",
+  "give_back.dish_limit": "La devolución máxima para estos platos es de {amount}.",
   "give_back.amount_invalid": "Escribe un importe mayor que cero y de hasta {amount}.",
   "give_back.extra_amount": "Pagado de más a devolver",
   "give_back.extra_too": "Devolver también lo pagado de más ({amount})",
@@ -3264,7 +3251,7 @@ export const es: Record<StringKey, string> = {
   "give_back.method_card": "Tarjeta",
   "give_back.method_terminal": "Datáfono aparte",
   "give_back.method_limit": "hasta {amount}",
-  "give_back.change_amount": "Elige otra forma de devolución o vuelve para cambiar el importe.",
+  "give_back.change_amount": "Este importe no se puede devolver de esta forma.",
   "give_back.corrective_printed_a4": "Factura rectificativa: se imprime en A4 · {printer}",
   "give_back.corrective_printed_receipt":
     "Factura rectificativa: se imprime en la impresora de tickets",
@@ -3276,19 +3263,15 @@ export const es: Record<StringKey, string> = {
   "give_back.corrective_change": "Cambiar",
   "give_back.corrective_heading": "Factura rectificativa",
   "give_back.corrective_receipt_on": "Impresora de tickets {printer}",
-  "give_back.corrective_printer_invalid": "Esa impresora ya no está disponible. Elige otra.",
-  "give_back.corrective_email_unavailable":
-    "Ahora no se puede enviar por correo. Elige una impresora.",
-  "give_back.corrective_invalid":
-    "No se puede usar esta forma para la factura rectificativa. Elige otra.",
+  "give_back.corrective_printer_invalid": "Esa impresora ya no está disponible.",
+  "give_back.corrective_email_unavailable": "Ahora no se puede enviar por correo.",
+  "give_back.corrective_invalid": "La factura rectificativa no se puede enviar de esta forma.",
   "give_back.submit": "Devolver {amount}",
   "give_back.submit_any": "Devolver",
   "give_back.preview_failed":
-    "No se pudo contactar con el servidor para comprobar esta devolución. No se ha devuelto nada. Pulsa Devolver para intentarlo de nuevo.",
-  "give_back.way_not_here":
-    "El perfil de este dispositivo no permite devolver dinero así. Para devolverlo así, abre Devolución en un dispositivo cuyo perfil lo permita.",
-  "give_back.changed_while_checking":
-    "La devolución cambió mientras se comprobaba. Revisa lo que se muestra y vuelve a pulsar Devolver.",
+    "No se pudo contactar con el servidor para comprobar esta devolución. No se ha devuelto nada.",
+  "give_back.way_not_here": "El perfil de este dispositivo no permite devolver dinero así.",
+  "give_back.changed_while_checking": "La devolución cambió mientras se comprobaba.",
   "give_back.terminal_heading": "Devuélvelo en el datáfono aparte",
   "give_back.terminal_explain":
     "Esta tarjeta se cobró en un datáfono aparte, así que Waitron no puede devolverla por sí mismo. Devuelve ahora {amount} en ese datáfono y luego confírmalo aquí.",
@@ -3298,17 +3281,17 @@ export const es: Record<StringKey, string> = {
   "give_back.terminal_record": "Registrar la devolución",
   "give_back.sending": "Devolviendo el dinero…",
   "give_back.approvers_failed":
-    "No se pudo cargar la lista de personas que pueden aprobarlo. No se ha devuelto nada. Pulsa Devolver para intentarlo de nuevo.",
+    "No se pudo cargar la lista de personas que pueden aprobarlo. No se ha devuelto nada.",
   "give_back.nothing_given": "No se ha devuelto nada.",
   "give_back.storage":
-    "Este dispositivo no pudo guardar la devolución antes de enviarla. No se ha devuelto nada. Cierra esta ventana y, en otro dispositivo que cobre, abre Devolución en el ticket.",
+    "Este dispositivo no pudo guardar la devolución antes de enviarla. No se ha devuelto nada.",
   "give_back.lost":
-    "El servidor no respondió, así que no se sabe si el dinero se devolvió. Enviar de nuevo se lo pregunta al servidor: envía la misma devolución, que nunca se devuelve dos veces.",
+    "El servidor no respondió, así que no se sabe si el dinero se devolvió. Una misma devolución nunca se hace dos veces.",
   "give_back.busy":
-    "Una devolución de este ticket aún espera la respuesta del servidor, así que no se ha enviado nada más. Inténtalo de nuevo en un momento.",
+    "Una devolución de este ticket aún espera la respuesta del servidor, así que no se ha enviado nada más.",
   "give_back.send_again": "Enviar de nuevo",
   "give_back.uw_card_refused":
-    "Se rechazó una devolución a tarjeta de este ticket, así que no se devolvió dinero. Enviar de nuevo la envía otra vez y pide la aprobación si hace falta.",
+    "Se rechazó una devolución a tarjeta de este ticket, así que no se devolvió nada.",
   "give_back.done_cash": "Se han devuelto {amount} en efectivo. Dáselo al cliente.",
   "give_back.done_card_any": "Se han devuelto {amount} a la tarjeta.",
   "give_back.done_card": "Se han devuelto {amount} a la tarjeta {card}.",
@@ -3335,15 +3318,13 @@ export const es: Record<StringKey, string> = {
   "give_back.rest":
     "{amount} aún no se han devuelto: se devuelven cuando responda la compañía de la tarjeta.",
   "give_back.check_again": "Comprobar de nuevo",
-  "give_back.pending_unanswered":
-    "La compañía de la tarjeta aún no ha respondido. Vuelve a comprobarlo más tarde.",
-  "give_back.rest_ready":
-    "{amount} aún no se han devuelto. Pulsa Devolver el resto para devolverlos ahora.",
+  "give_back.pending_unanswered": "La compañía de la tarjeta aún no ha respondido.",
+  "give_back.rest_ready": "{amount} aún no se han devuelto.",
   "give_back.send_rest": "Devolver el resto",
   "give_back.still_waiting":
-    "La compañía de la tarjeta aún no ha respondido. Vuelve a comprobarlo más tarde: el resto sigue esperando en esta caja.",
+    "La compañía de la tarjeta aún no ha respondido. El resto sigue pendiente en esta caja.",
   "give_back.rest_failed":
-    "La compañía de la tarjeta no hizo la primera devolución, así que el resto no se envió. No se ha devuelto nada más. Vuelve a abrir Devolución para intentarlo de nuevo o elegir otra forma.",
+    "La compañía de la tarjeta no hizo la primera devolución, así que el resto no se envió. No se ha devuelto nada más.",
   "give_back.under_way": "Devolución en curso",
   "give_back.done": "Listo",
   "give_back.refunded": "Devuelto",
@@ -3357,24 +3338,23 @@ export const es: Record<StringKey, string> = {
   "give_back.uw_cash": "Devolver {amount} en efectivo",
   "give_back.uw_cash_hint": "Se abre el cajón.",
   "give_back.uw_cash_given": "Da al cliente {amount} en efectivo.",
-  "give_back.uw_no_cash":
-    "Esta caja no puede devolver efectivo. Devuelve el efectivo desde una caja que pueda.",
+  "give_back.uw_no_cash": "Esta caja no puede devolver en efectivo.",
   "give_back.uw_card": "Devolver {amount} a la tarjeta {card}",
   "give_back.uw_card_any": "Devolver {amount} a la tarjeta",
   "give_back.uw_card_hint": "Se devuelve con el lector de tarjetas.",
   "give_back.uw_terminal_hint":
     "Lo devuelves en el datáfono aparte y luego un responsable o encargado aprueba registrarlo con su PIN.",
   "give_back.uw_card_unread":
-    "No se pudo cargar el pago con tarjeta, así que no se ha enviado nada. Vuelve a pulsar el botón de la tarjeta.",
+    "No se pudo cargar el pago con tarjeta, así que no se ha enviado nada.",
   "give_back.uw_card_changed":
-    "El pago con tarjeta ha cambiado desde que se mostró, así que no se ha enviado nada. Revisa lo que queda por devolver y vuelve a pulsar.",
+    "El pago con tarjeta ha cambiado desde que se mostró, así que no se ha enviado nada.",
   "give_back.uw_card_failed":
-    "La compañía de la tarjeta no hizo la devolución, así que ese dinero no se ha devuelto. Pulsa el botón de la tarjeta para intentarlo de nuevo o devuélvelo de otra forma.",
+    "La compañía de la tarjeta no hizo la devolución, así que ese dinero no se ha devuelto.",
   "give_back.uw_approvers_failed":
-    "No se pudo cargar la lista de personas que pueden aprobarlo. No ha cambiado nada. Vuelve a pulsar el mismo botón para intentarlo de nuevo.",
+    "No se pudo cargar la lista de personas que pueden aprobarlo. No ha cambiado nada.",
   "give_back.uw_close": "Cerrar",
   "give_back.uw_card_waiting":
-    "Una devolución anterior a tarjeta en este ticket sigue esperando respuesta, así que no se ha enviado nada. Pulsa Comprobar de nuevo antes de devolver más a una tarjeta.",
+    "Una devolución anterior a tarjeta en este ticket sigue esperando respuesta, así que no se ha enviado nada.",
   "give_back.uw_finish": "Terminar",
   "give_back.uw_finish_hint": "Registra los {amount} devueltos.",
   "give_back.uw_stop": "Parar aquí",
@@ -3384,12 +3364,11 @@ export const es: Record<StringKey, string> = {
   "give_back.uw_finished": "Los {amount} devueltos quedan registrados.",
   "give_back.uw_cancelled": "Esta devolución está anulada. No se devolvió nada.",
   "give_back.uw_closed": "Esta devolución ha terminado. Los {amount} devueltos quedan devueltos.",
-  "give_back.uw_finish_unrecorded":
-    "Pulsa Terminar para acabar esta devolución. El dinero ya devuelto queda devuelto.",
+  "give_back.uw_finish_unrecorded": "El dinero ya devuelto queda devuelto.",
   "give_back.uw_unknown":
-    "No ha llegado la respuesta del servidor. Vuelve a pulsar: se envía la misma petición, así que nada ocurre dos veces.",
+    "El servidor no respondió, así que no se sabe si la solicitud se completó. Una misma petición nunca devuelve el dinero dos veces.",
   "give_back.uw_unknown_end":
-    "No ha llegado la respuesta del servidor. Pulsa Comprobar de nuevo para ver si se hizo antes de pulsar nada más.",
+    "El servidor no respondió, así que no se sabe si esta devolución terminó.",
   "full_invoice.make": "Pasar a factura completa",
   "full_invoice.make_hint": "para una empresa",
   "full_invoice.show": "Abrir la factura completa",
@@ -5762,10 +5741,8 @@ export const es: Record<StringKey, string> = {
   "bill_refund.terminal_no_pin":
     "Esta tarjeta se cobró en un datáfono aparte, así que Waitron no puede devolverla por sí mismo. Devuelve primero {amount} en ese datáfono y luego confírmalo aquí.",
   "bill_refund.terminal_done": "Devuelto en el datáfono",
-  "bill_refund.approvers_failed":
-    "No se pudo cargar la lista de personas que pueden aprobarlo. Inténtalo de nuevo.",
-  "bill_refund.unconfirmed":
-    "La devolución no obtuvo respuesta, así que puede que se haya hecho. Revisa los pagos de esta cuenta antes de volver a intentarlo.",
+  "bill_refund.approvers_failed": "No se pudo cargar la lista de personas que pueden aprobarlo.",
+  "bill_refund.unconfirmed": "La devolución no obtuvo respuesta, así que puede que se haya hecho.",
   "departure.record": "Registrar salida sin pagar",
   "departure.title": "Registrar salida sin pagar",
   "departure.left_unpaid": "Sin pagar",
@@ -5856,7 +5833,7 @@ export const es: Record<StringKey, string> = {
     "Ticket anulado y cuenta reabierta. Pasa los platos de cada cliente a su propia cuenta y después imprime cada una.",
   "split.credited_elsewhere": "El ticket de esta cuenta ya se anuló en otro dispositivo.",
   "split.credited_elsewhere_full": "La factura de esta cuenta ya se anuló en otro dispositivo.",
-  "refund_payout.no_drawer": "Esta caja no tiene un cajón asignado. Usa una caja con cajón.",
+  "refund_payout.no_drawer": "Esta caja no tiene un cajón asignado.",
   "bill_pay.choose_refund_payment":
     "Pregunta a los clientes quién recibe la devolución. Devuelve un pago cada vez. Si sobra algo, seguirá apareciendo en la cuenta.",
   "refund_payout.cash_drawer": "Se abre el cajón.",

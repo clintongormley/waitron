@@ -61,28 +61,28 @@ it("words a bill paid more than it comes to without promising Keep as tip where 
 
 it("words a refund that now has to be recorded on the receipt, in both languages", () => {
   expect(codeMessage("tender.refund_needs_correction", "en")).toBe(
-    "This money now has to be recorded on the receipt or invoice as it is refunded. Close this window and open Refund again to carry on.",
+    "This money now has to be recorded on the receipt or invoice as it is refunded.",
   );
   expect(codeMessage("tender.refund_needs_correction", "es")).toBe(
-    "Este dinero ahora tiene que registrarse en el ticket o la factura al devolverse. Cierra esta ventana y vuelve a abrir Devolución para continuar.",
+    "Este dinero ahora tiene que registrarse en el ticket o la factura al devolverse.",
   );
 });
 
 it("words a card refund still waiting on a payment like one waiting on the bill", () => {
   expect(codeMessage("tender.refund_in_progress", "en")).toBe(
-    "A card refund of this payment is still waiting for the card company's answer. Try again once it has answered.",
+    "A card refund of this payment is still waiting for the card company's answer.",
   );
   expect(codeMessage("tender.refund_in_progress", "es")).toBe(
-    "Una devolución a tarjeta de este pago aún espera la respuesta de la compañía de la tarjeta. Vuelve a intentarlo cuando haya respondido.",
+    "Una devolución a tarjeta de este pago aún espera la respuesta de la compañía de la tarjeta.",
   );
 });
 
-it("tells staff money back that can still be recorded ends with Finish or Stop here", () => {
+it("says a refund has been made and its recording is still available", () => {
   expect(codeMessage("invoice_correction.still_correctable", "en")).toBe(
-    "A refund was made and can still be recorded. Press Finish or Stop here.",
+    "A refund was made and can still be recorded.",
   );
   expect(codeMessage("invoice_correction.still_correctable", "es")).toBe(
-    "Ya se ha devuelto dinero y aún se puede registrar. Pulsa Terminar o Parar aquí.",
+    "Ya se ha devuelto dinero y aún se puede registrar.",
   );
 });
 
@@ -1093,21 +1093,18 @@ it("names the invoice the old main box issued, and its day, in the till's Englis
 
 it("says a dish list that no longer matches the invoice is out of date, in English and Spanish", () => {
   expect(codeMessage("sale.correction_scope_invalid", "en")).toBe(
-    "The dishes chosen are not on this receipt. Close this window and open Refund again.",
+    "The dishes chosen are not on this receipt.",
   );
   expect(codeMessage("sale.correction_scope_invalid", "es")).toBe(
-    "Los platos elegidos no están en este ticket. Cierra esta ventana y vuelve a abrir Devolución.",
+    "Los platos elegidos no están en este ticket.",
   );
 });
 
 it.each([
-  [
-    "en",
-    "A card refund of this bill is still waiting for the card company's answer. Try again once it has answered.",
-  ],
+  ["en", "A card refund of this bill is still waiting for the card company's answer."],
   [
     "es",
-    "Una devolución a tarjeta de esta cuenta aún espera la respuesta de la compañía de la tarjeta. Vuelve a intentarlo cuando haya respondido.",
+    "Una devolución a tarjeta de esta cuenta aún espera la respuesta de la compañía de la tarjeta.",
   ],
 ] as const)("in %s, tells staff a card refund still waits for its answer", (locale, sentence) => {
   const message = codeMessage("invoice_correction.refund_pending", locale);
@@ -1136,10 +1133,10 @@ it.each([
 
 it("words sale.correction_unsupported for every flow that meets it, the whole-order cancel included", () => {
   expect(codeMessage("sale.correction_unsupported", "en")).toBe(
-    "The till cannot cancel or credit this invoice this way. If it has been paid, use Refund.",
+    "The till cannot cancel or credit this invoice this way.",
   );
   expect(codeMessage("sale.correction_unsupported", "es")).toBe(
-    "La caja no puede anular ni abonar esta factura de esta forma. Si ya se ha pagado, usa Devolución.",
+    "La caja no puede anular ni abonar esta factura de esta forma.",
   );
 });
 
@@ -1189,8 +1186,8 @@ it("names a full invoice, not a receipt, in Money back under way's refusals", ()
     ],
     [
       "missing",
-      "The refund cannot be recorded on this full invoice now, so Finish is not offered. Press Check again to see whether that has changed.",
-      "El dinero devuelto no se puede registrar ahora en esta factura completa, así que no se ofrece Terminar. Pulsa Comprobar de nuevo para ver si ha cambiado.",
+      "The refund cannot be recorded on this full invoice now, so Finish is not offered.",
+      "El dinero devuelto no se puede registrar ahora en esta factura completa, así que no se ofrece Terminar.",
     ],
   ];
   for (const [reason, en, es] of pins) {
@@ -1212,16 +1209,16 @@ it("words Money back under way's refusal for a reason no correction is refused f
         ).toBe(giveBackFilingMessage("sale.correction_not_admitted", locale, { fullInvoice }));
 });
 
-it("says in Money back under way that the business's registered address is missing, and where to add it", () => {
+it("says a missing registered address prevents recording a refund on a full invoice", () => {
   expect(
     giveBackFilingMessage("fiscal.taxpayer_domicile_missing", "en", { fullInvoice: true }),
   ).toBe(
-    "The business's registered address is missing, so the refund cannot be recorded on this full invoice yet. Add it on the dashboard, under Venue settings › Business. Then press Check again.",
+    "The business's registered address is missing, so the refund cannot be recorded on this full invoice yet.",
   );
   expect(
     giveBackFilingMessage("fiscal.taxpayer_domicile_missing", "es", { fullInvoice: true }),
   ).toBe(
-    "Falta el domicilio fiscal del negocio, así que el dinero devuelto aún no se puede registrar en esta factura completa. Añádelo en el panel, en Ajustes del local › Negocio. Después pulsa Comprobar de nuevo.",
+    "Falta el domicilio fiscal del negocio, así que el dinero devuelto aún no se puede registrar en esta factura completa.",
   );
 });
 
@@ -1229,18 +1226,18 @@ it("says in Money back under way that the box's records need checking, so the re
   expect(
     giveBackFilingMessage("invoice_correction.chain_unsound", "en", { fullInvoice: true }),
   ).toBe(
-    "The box's receipt and invoice records need checking, so no more can be refunded on this full invoice and the refund cannot be recorded on it yet. Money already refunded stays refunded. Press Check again once they have been checked.",
+    "The box's receipt and invoice records need checking, so no more can be refunded on this full invoice and the refund cannot be recorded on it yet. Money already refunded stays refunded.",
   );
   expect(
     giveBackFilingMessage("invoice_correction.chain_unsound", "es", { fullInvoice: true }),
   ).toBe(
-    "Hay que revisar los registros de tickets y facturas del servidor, así que aún no se puede devolver más en esta factura completa ni registrar en ella el dinero devuelto. El dinero ya devuelto queda devuelto. Pulsa Comprobar de nuevo cuando se hayan revisado.",
+    "Hay que revisar los registros de tickets y facturas del servidor, así que aún no se puede devolver más en esta factura completa ni registrar en ella el dinero devuelto. El dinero ya devuelto queda devuelto.",
   );
   expect(giveBackFilingMessage("invoice_correction.chain_unsound", "en", {})).toBe(
-    "The box's receipt and invoice records need checking, so the refund cannot be recorded on this receipt yet. Money already refunded stays refunded. Try again once they have been checked.",
+    "The box's receipt and invoice records need checking, so the refund cannot be recorded on this receipt yet. Money already refunded stays refunded.",
   );
   expect(giveBackFilingMessage("invoice_correction.chain_unsound", "es", {})).toBe(
-    "Hay que revisar los registros de tickets y facturas del servidor, así que aún no se puede registrar en este ticket el dinero devuelto. El dinero ya devuelto queda devuelto. Vuelve a intentarlo cuando se hayan revisado.",
+    "Hay que revisar los registros de tickets y facturas del servidor, así que aún no se puede registrar en este ticket el dinero devuelto. El dinero ya devuelto queda devuelto.",
   );
 });
 
@@ -1342,10 +1339,10 @@ it("says what can still go back from a payment on account's own ticket, naming i
     "Este ticket A/12 es un pago a cuenta, así que ahora no se puede devolver desde él dinero de platos o por cortesía. Lo pagado de más, si lo hay, sí se puede devolver.",
   );
   expect(codeMessage("bill.refund_of_advance", "en", ticket)).toBe(
-    "This payment was taken on account and has its own ticket A/12, so it is not refunded from the bill. While the table's bill is still open, refund it from that ticket: that refunds the money and takes it off the bill.",
+    "This payment was taken on account and has its own ticket A/12, so it is not refunded from the bill.",
   );
   expect(codeMessage("bill.refund_of_advance", "es", ticket)).toBe(
-    "Este pago se cobró a cuenta y tiene su propio ticket A/12, así que no se devuelve desde la cuenta. Mientras la cuenta de la mesa siga abierta, devuélvelo con Devolución en ese ticket: así se devuelve el dinero y se quita de la cuenta.",
+    "Este pago se cobró a cuenta y tiene su propio ticket A/12, así que no se devuelve desde la cuenta.",
   );
   expect(codeMessage("bill.refund_of_advance", "en")).toMatch(
     /^This payment was taken on account and has its own ticket, so /,
@@ -1434,16 +1431,16 @@ it.each([
 it.each([
   [
     "en",
-    "Nothing paid on this bill is left to refund. To refund, choose Refund on the ticket of the payment on account A/12: it refunds money from that payment.",
-    "Nothing paid on this bill is left to refund. To refund, choose Refund on the tickets of the payments on account A/12 and A/13: it refunds money from those payments.",
+    "Nothing paid on this bill is left to refund. The separate payment on account is on ticket A/12.",
+    "Nothing paid on this bill is left to refund. The separate payments on account are on tickets A/12 and A/13.",
   ],
   [
     "es",
-    "No queda nada pagado en esta cuenta por devolver. Para devolver dinero, elige Devolución en el ticket del pago a cuenta A/12: devuelve dinero de ese pago.",
-    "No queda nada pagado en esta cuenta por devolver. Para devolver dinero, elige Devolución en los tickets de los pagos a cuenta A/12 y A/13: devuelve dinero de esos pagos.",
+    "No queda nada pagado en esta cuenta por devolver. El pago a cuenta por separado figura en el ticket A/12.",
+    "No queda nada pagado en esta cuenta por devolver. Los pagos a cuenta por separado figuran en los tickets A/12 y A/13.",
   ],
 ])(
-  "points a money back with nothing left to give back straight to Give money back on the payments on account, in %s",
+  "says nothing is left to refund and names the separate advance tickets, in %s",
   (locale, one, two) => {
     expect(
       codeMessage("invoice_correction.money_short", locale, {
@@ -1460,24 +1457,24 @@ it.each([
   },
 );
 
-it("points a money back short of money to Give money back on the payments on account the receipt took off", () => {
+it("says the bill holds less than the requested refund and names the separate advance tickets", () => {
   const one = { advanceInvoiceNumbers: ["A/12"] };
   const two = { advanceInvoiceNumbers: ["A/12", "A/13"] };
   expect(codeMessage("invoice_correction.money_short", "en", one)).toBe(
-    "That is more than is left to refund from this bill's payments. Enter a smaller amount. For the rest, once this refund is done, choose Refund on the ticket of the payment on account A/12: it refunds money from that payment.",
+    "That is more than is left to refund from this bill's payments. The separate payment on account is on ticket A/12.",
   );
   expect(codeMessage("invoice_correction.money_short", "es", one)).toBe(
-    "Es más de lo que queda por devolver de los pagos de esta cuenta. Escribe un importe menor. Para lo que falte, cuando termine esta devolución, elige Devolución en el ticket del pago a cuenta A/12: devuelve dinero de ese pago.",
+    "Es más de lo que queda por devolver de los pagos de esta cuenta. El pago a cuenta por separado figura en el ticket A/12.",
   );
   expect(codeMessage("invoice_correction.money_short", "en", two)).toBe(
-    "That is more than is left to refund from this bill's payments. Enter a smaller amount. For the rest, once this refund is done, choose Refund on the tickets of the payments on account A/12 and A/13: it refunds money from those payments.",
+    "That is more than is left to refund from this bill's payments. The separate payments on account are on tickets A/12 and A/13.",
   );
   expect(codeMessage("invoice_correction.money_short", "es", two)).toBe(
-    "Es más de lo que queda por devolver de los pagos de esta cuenta. Escribe un importe menor. Para lo que falte, cuando termine esta devolución, elige Devolución en los tickets de los pagos a cuenta A/12 y A/13: devuelve dinero de esos pagos.",
+    "Es más de lo que queda por devolver de los pagos de esta cuenta. Los pagos a cuenta por separado figuran en los tickets A/12 y A/13.",
   );
   for (const params of [undefined, { advanceInvoiceNumbers: [] }])
     expect(codeMessage("invoice_correction.money_short", "en", params)).toBe(
-      "That is more than is left to refund from this bill's payments. Enter a smaller amount.",
+      "That is more than is left to refund from this bill's payments.",
     );
 });
 
@@ -1499,13 +1496,10 @@ it("reads a money parameter that is not an amount as money left, never as nothin
 });
 
 it.each([
-  ["en", "That is more than is left to refund from this bill's payments. Enter a smaller amount."],
-  [
-    "es",
-    "Es más de lo que queda por devolver de los pagos de esta cuenta. Escribe un importe menor.",
-  ],
+  ["en", "That is more than is left to refund from this bill's payments."],
+  ["es", "Es más de lo que queda por devolver de los pagos de esta cuenta."],
 ])(
-  "leaves Refund a payment out of a correction short of money when no payment on account has money left (%s)",
+  "says there is too little left to refund when no advance tickets were given (%s)",
   (locale, plain) => {
     for (const params of [
       undefined,
@@ -1517,16 +1511,16 @@ it.each([
   },
 );
 
-it("tells staff the receipt waits for the advance's open money back, naming the advance, to finish, stop or cancel it", () => {
+it("says a receipt cannot be issued while a refund of the named advance is under way", () => {
   const advance = { invoiceNumber: "A/12" };
   expect(codeMessage("advance.correction_open", "en", advance)).toBe(
-    "The receipt cannot be issued while a refund on the payment on account A/12 is under way. In Refund on that ticket, finish, stop or cancel the refund; if it offers none of these, follow what it says. Then try again.",
+    "The receipt cannot be issued while a refund on the payment on account A/12 is under way.",
   );
   expect(codeMessage("advance.correction_open", "es", advance)).toBe(
-    "El ticket no se puede emitir mientras siga en curso una devolución del pago a cuenta A/12. En Devolución de ese ticket, termina, para o anula la devolución; si no ofrece nada de esto, sigue lo que indica. Después vuelve a intentarlo.",
+    "El ticket no se puede emitir mientras siga en curso una devolución del pago a cuenta A/12.",
   );
   expect(codeMessage("advance.correction_open", "en")).toMatch(
-    /while a refund on the payment on account is under way\. /,
+    /while a refund on the payment on account is under way\.$/,
   );
 });
 
@@ -1543,12 +1537,12 @@ it("tells staff only Charge waits for the advance's open money back when Cash ta
   );
 });
 
-it("tells staff an open money back carries on when Give money back opens again", () => {
+it("says a refund is already under way on the receipt", () => {
   expect(codeMessage("invoice_correction.already_open", "en")).toBe(
-    "A refund on this receipt is already under way. Close this window and open Refund again to carry on.",
+    "A refund on this receipt is already under way.",
   );
   expect(codeMessage("invoice_correction.already_open", "es")).toBe(
-    "Ya hay una devolución en curso en este ticket. Cierra esta ventana y vuelve a abrir Devolución para continuar.",
+    "Ya hay una devolución en curso en este ticket.",
   );
 });
 
@@ -1826,21 +1820,21 @@ it("words bill.below_advances met seating a Counter order with what to give back
   }
 });
 
-it("words Give money back's refusals in both languages, saying nothing went back or what to do", () => {
+it("words known and unknown refund failures in both languages", () => {
   expect(codeMessage("give_back.changed", "en")).toBe(
-    "What can be refunded on this receipt changed since it was checked. Nothing has been refunded. Check the new amounts and press Refund again.",
+    "What can be refunded on this receipt changed since it was checked. Nothing has been refunded.",
   );
   expect(codeMessage("give_back.changed", "es")).toBe(
-    "Lo que se puede devolver de este ticket cambió desde que se comprobó. No se ha devuelto nada. Revisa los nuevos importes y vuelve a pulsar Devolver.",
+    "Lo que se puede devolver de este ticket cambió desde que se comprobó. No se ha devuelto nada.",
   );
   expect(codeMessage("give_back.refund_failed", "en")).toBe(
-    "The card company did not make the refund, so that money was not refunded. Open Refund again to try again or to choose another way.",
+    "The card company did not make the refund, so that money was not refunded.",
   );
   expect(codeMessage("give_back.refund_failed", "es")).toBe(
-    "La compañía de la tarjeta no hizo la devolución, así que ese dinero no se ha devuelto. Vuelve a abrir Devolución para intentarlo de nuevo o elegir otra forma.",
+    "La compañía de la tarjeta no hizo la devolución, así que ese dinero no se ha devuelto.",
   );
   for (const locale of ["en", "es"]) {
-    expect(codeMessage("give_back.failed", locale)).not.toBe(codeMessage("unknown", locale));
+    expect(codeMessage("give_back.failed", locale)).toBe(codeMessage("unknown", locale));
     expect(codeMessage("give_back.failed", locale)).not.toContain("give_back.failed");
   }
 });
@@ -1901,13 +1895,13 @@ it.each([
   ],
   [
     "correction_open",
-    "A refund on this receipt is under way. Finish it in Refund, then try again.",
-    "Hay una devolución en curso en este ticket. Termínala en Devolución y después inténtalo de nuevo.",
+    "A refund on this receipt is under way.",
+    "Hay una devolución en curso en este ticket.",
   ],
   [
     "refund_pending",
-    "A card refund on this receipt is still waiting for the card company. Try again once it has finished.",
-    "Una devolución con tarjeta de este ticket aún espera a la compañía de la tarjeta. Inténtalo de nuevo cuando termine.",
+    "A card refund on this receipt is still waiting for the card company.",
+    "Una devolución con tarjeta de este ticket aún espera a la compañía de la tarjeta.",
   ],
   [
     "advance_taken_off",
@@ -1973,10 +1967,10 @@ it("does not send staff to somebody else from a full invoice refusal", () => {
 
 it("words the whole-invoice correction refusals for cancelling and reopening too", () => {
   expect(codeMessage("sale.correction_not_whole", "en")).toBe(
-    "This invoice was corrected while you were working. Open the bill again to see what is left, then try again.",
+    "This invoice was corrected while you were working.",
   );
   expect(codeMessage("sale.correction_not_whole", "es")).toBe(
-    "Esta factura se ha rectificado mientras trabajabas. Vuelve a abrir la cuenta para ver lo que queda e inténtalo de nuevo.",
+    "Esta factura se ha rectificado mientras trabajabas.",
   );
   expect(codeMessage("sale.correction_history_unusable", "en")).toBe(
     "The earlier corrections to this receipt or invoice cannot be read, so what you asked for cannot be done.",

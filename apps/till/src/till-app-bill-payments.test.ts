@@ -8700,7 +8700,7 @@ describe("till-app: giving back a bill payment", () => {
     const el = await askRefund({ refundBillPayment }, readerCard);
     expect(refundDialog(el)).toBeNull();
     expect(text(inDialog(el, "[data-pay-refunded]"))).toBe(
-      `${t("bill_refund.failed").replace("{amount}", money("50.00"))} The card provider cannot refund this yet. You can start a new refund later.`,
+      `${t("bill_refund.failed").replace("{amount}", money("50.00"))} The card provider cannot refund this yet.`,
     );
   });
 
@@ -8771,9 +8771,7 @@ describe("till-app: giving back a bill payment", () => {
     expect(inRefund(el, "[data-refund-terminal]")).toBeNull();
     expect(refunds()).toEqual([]);
     await pinPad(el, "1234");
-    expect(inRefund(el, "wt-form-actions")!.error).toBe(
-      "This till has no cash drawer assigned. Use a till with a cash drawer.",
-    );
+    expect(inRefund(el, "wt-form-actions")!.error).toBe("This till has no cash drawer assigned.");
     expect(refunds()[0]).toEqual({
       billId: "wo-4",
       paymentId: "pay-1",

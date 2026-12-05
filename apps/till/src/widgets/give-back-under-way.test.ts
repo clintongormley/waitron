@@ -310,7 +310,7 @@ describe("ending it", () => {
     );
 
     expect(text(root(el).querySelector("[data-file-refusal]"))).toBe(
-      "The refund cannot be recorded on this receipt now, so Finish is not offered. Press Check again to see whether that has changed.",
+      "The refund cannot be recorded on this receipt now, so Finish is not offered.",
     );
     expect(shown(el, "finish")).toBe(false);
     expect(shown(el, "stop")).toBe(false);
@@ -319,7 +319,7 @@ describe("ending it", () => {
     await vi.waitFor(() => expect(shown(el, "finish")).toBe(true));
     const said = text(root(el).querySelector("[data-file-refusal]"));
     expect(said).toBe(
-      "This receipt was cancelled, so the refund cannot be recorded on it. Press Finish to end this refund. The money already refunded stays refunded.",
+      "This receipt was cancelled, so the refund cannot be recorded on it. The money already refunded stays refunded.",
     );
     expect(said).not.toContain("Refund a payment");
     expect(said).not.toMatch(/correct/i);
@@ -479,9 +479,7 @@ describe("ending it", () => {
     press(el, "cancel");
     await vi.waitFor(() => expect(shown(el, "stop")).toBe(true));
     expect(shown(el, "cancel")).toBe(false);
-    expect(bottom(el)).toBe(
-      "A refund was made and can still be recorded. Press Finish or Stop here.",
-    );
+    expect(bottom(el)).toBe("A refund was made and can still be recorded.");
   });
 
   it("reads the correction again when Stop here is refused because nothing went back, drawing Cancel this money back", async () => {
@@ -529,7 +527,7 @@ describe("ending it", () => {
   });
 
   const RECORDS_NEED_CHECKING =
-    "The box's receipt and invoice records need checking, so no more can be refunded on this full invoice and the refund cannot be recorded on it yet. Money already refunded stays refunded. Press Check again once they have been checked.";
+    "The box's receipt and invoice records need checking, so no more can be refunded on this full invoice and the refund cannot be recorded on it yet. Money already refunded stays refunded.";
   const button = (el: TillGiveBackUnderWay, name: string) =>
     root(el).querySelector<HTMLElementTagNameMap["wt-button"]>(`[data-choice=${name}]`)!;
 
@@ -601,7 +599,7 @@ describe("ending it", () => {
     press(el, "stop");
     await vi.waitFor(() =>
       expect(bottom(el)).toBe(
-        "The box's receipt and invoice records need checking, so the refund cannot be recorded on this receipt yet. Money already refunded stays refunded. Try again once they have been checked.",
+        "The box's receipt and invoice records need checking, so the refund cannot be recorded on this receipt yet. Money already refunded stays refunded.",
       ),
     );
     await vi.waitFor(() => expect(idle(el)).toBe(true));
