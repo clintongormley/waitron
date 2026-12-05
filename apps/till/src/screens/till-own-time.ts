@@ -38,7 +38,7 @@ import "../widgets/attendance-correction-dialog.js";
 import "../widgets/till-attendance-day-dialog.js";
 import { attendanceConnectionRefusal } from "../widgets/server-connection-notice.js";
 import { renderClockOutSheet } from "../widgets/till-clock-out-sheet.js";
-import "./till-attendance-questions.js";
+import "@waitron/workforce/attendance-questions";
 import { renderClockInScreen } from "./till-clock-in-screen.js";
 import "./till-hours-screen.js";
 
@@ -781,7 +781,9 @@ export class TillOwnTime {
   }
 
   renderQuestions(attendanceMessage: string) {
-    return html`<till-attendance-questions
+    return html`<workforce-attendance-questions
+      .locale=${currentLocale()}
+      .canRetryRead=${Boolean(attendanceMessage)}
       .inbox=${this.attendanceSnapshot?.inbox ?? null}
       .busy=${this.attendanceSnapshot?.busy ?? false}
       .blocked=${this.attendanceSnapshot?.uncertainCommandId != null || this.attendanceSnapshot?.retryCommand != null}
@@ -827,7 +829,7 @@ export class TillOwnTime {
         event.stopPropagation();
         void this.#retryAttendance();
       }}
-    ></till-attendance-questions>`;
+    ></workforce-attendance-questions>`;
   }
 
   renderHours(backLabel: string) {

@@ -142,6 +142,10 @@ and requests from the supplied day snapshot. The till uses its full-screen frame
 uses the standard dialog. Both offer **Fix my hours** from the chosen day when a manager isn't
 already considering a request.
 
+[Check your times](../../packages/workforce/src/hours-ui/attendance-questions.ts) renders the same
+question cards in both apps. The till opens it before work and offers **Answer later**. The dashboard
+opens it from the question strip in **My hours**. Each app sends answers through its own attendance API.
+
 Use [the shared attendance correction dialog](../../packages/workforce/src/hours-ui/attendance-correction-dialog.ts)
 for a worker's correction. Pass the day as it was when the editor opened. Keep the draft and
 block sending if a newer revision arrives. The till supplies its dialog tracking and uses the same

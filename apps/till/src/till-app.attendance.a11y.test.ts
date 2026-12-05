@@ -55,10 +55,10 @@ describe.each(["light", "dark"] as const)("real attendance flow accessibility in
       await signIn(f.el);
       await vi.waitFor(() =>
         expect(
-          f.el.shadowRoot!.querySelector("till-attendance-questions")?.inbox?.prompts.length,
+          f.el.shadowRoot!.querySelector("workforce-attendance-questions")?.inbox?.prompts.length,
         ).toBe(3),
       );
-      const questions = f.el.shadowRoot!.querySelector("till-attendance-questions")!;
+      const questions = f.el.shadowRoot!.querySelector("workforce-attendance-questions")!;
       expect(innerWidth).toBe(width);
       expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
       await expectNoA11yViolations(f.host);

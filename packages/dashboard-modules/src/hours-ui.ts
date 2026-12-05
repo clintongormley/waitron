@@ -9,3 +9,5 @@ export {
   timeDraft,
   type TimeDraft,
 } from "@waitron/workforce/hours-time";
+export { AttendanceQuestions } from "@waitron/workforce/attendance-questions";
+export { hoursText } from "@waitron/workforce/hours-strings";

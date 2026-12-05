@@ -1,7 +1,7 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { QueryController, type DashboardRequest, type LiveData } from "@waitron/dashboard-kit";
-import { subscribeLocalDay } from "@waitron/shared";
+import { calendarDateFormatter, subscribeLocalDay } from "@waitron/shared";
 import type {
   AttendanceExportOptions,
   AttendanceChange,
@@ -13,7 +13,8 @@ import type {
   PersonHours,
 } from "@waitron/dashboard-modules";
 import { baseStyles, ChangeObserver, pageTitleStyles } from "@waitron/ui";
-import "@waitron/dashboard-modules/hours-ui";
+import { hoursText } from "@waitron/dashboard-modules/hours-ui";
+import "@waitron/ui/src/components/wt-dialog.js";
 import { StaffApi, type MyShift } from "../api/staff-api.js";
 import { dashboardQuery } from "../api/live-queries.js";
 import { AttendanceExportApi } from "../api/attendance-export.js";
@@ -23,7 +24,6 @@ import { OwnAttendanceApi } from "../api/own-attendance.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
-import { attendanceHistory } from "./attendance-history.js";
 import "@waitron/ui/src/components/wt-button.js";
 @customElement("dashboard-my-hours-panel")
 export class MyHoursPanel extends LitElement {
@@ -40,9 +40,7 @@ export class MyHoursPanel extends LitElement {
         display: block;
         color: var(--wt-color-text);
       }
-      .content,
-      section,
-      article {
+      .content {
         display: grid;
         gap: var(--wt-space-3);
         min-width: 0;
@@ -51,34 +49,27 @@ export class MyHoursPanel extends LitElement {
         max-inline-size: 760px;
       }
       .heading,
-      .actions {
+      .questions-strip {
         display: flex;
         flex-wrap: wrap;
         gap: var(--wt-space-2);
         align-items: center;
       }
-      .heading {
+      .heading,
+      .questions-strip {
         justify-content: space-between;
       }
       p,
-      h1,
-      h2,
-      h3,
-      ul {
+      h1 {
         margin: 0;
         overflow-wrap: anywhere;
       }
-      section,
-      article {
-        padding: var(--wt-space-3);
+      .questions-strip {
+        padding: var(--wt-space-3) var(--wt-space-4);
         border: 1px solid var(--wt-color-border);
+        border-inline-start: var(--wt-space-1) solid var(--wt-color-warning);
         border-radius: var(--wt-radius-md);
-      }
-      h2 {
-        font-size: var(--wt-font-size-lg);
-      }
-      h3 {
-        font-size: var(--wt-font-size-md);
+        background: var(--wt-color-surface);
       }
       .error {
         color: var(--wt-color-danger);
@@ -105,6 +96,7 @@ export class MyHoursPanel extends LitElement {
   @state() private busy = false;
   @state() private uncertain = false;
   @state() private retry = false;
+  @state() private questionsOpen = false;
   @state() private editorOpen = false;
   @state() private editorChanges: AttendanceChange[] = [];
   @state() private editorDay?: AttendanceDayView;
@@ -236,6 +228,7 @@ export class MyHoursPanel extends LitElement {
     this.dayReadError = "";
     this.selection = { kind: "week" };
     this.reading = false;
+    this.questionsOpen = false;
     this.editorOpen = false;
     this.editorChanges = [];
     this.editorDay = undefined;
@@ -266,6 +259,7 @@ export class MyHoursPanel extends LitElement {
         if (value.personId !== this.personId)
           throw new TypeError("Attendance inbox owner mismatch");
         this.inbox = value;
+        if (!value.prompts.length && !this.#pending) this.questionsOpen = false;
       });
       if (generation === this.#generation) await this.#watchHours();
     } catch {
@@ -381,7 +375,14 @@ export class MyHoursPanel extends LitElement {
     this.editorOpen = true;
   }
   async #prompt(promptId: string, action: "confirm" | "edit" | "accept" | "disagree") {
-    if (this.#blocked || this.editorOpen || this.reading || !this.isConnected || !this.active)
+    if (
+      this.#blocked ||
+      !this.questionsOpen ||
+      this.editorOpen ||
+      this.reading ||
+      !this.isConnected ||
+      !this.active
+    )
       return;
     const prompt = this.inbox?.prompts.find((p) => p.id === promptId);
     if (!prompt) return;
@@ -395,7 +396,11 @@ export class MyHoursPanel extends LitElement {
       return;
     }
     const item = this.inbox?.items.find((i) => i.id === prompt.itemId);
-    if (action === "accept" && prompt.kind === "proposal" && item?.readyToApply) {
+    const pendingProposal =
+      prompt.kind === "proposal" &&
+      item?.direction === "manager_proposal" &&
+      item.status === "waiting-worker";
+    if (action === "accept" && pendingProposal && item.readyToApply) {
       void this.#send({
         action: "accept",
         itemId: item.id,
@@ -410,12 +415,13 @@ export class MyHoursPanel extends LitElement {
     await this.#readDay(prompt.businessDay);
     if (
       generation !== this.#generation ||
+      !this.questionsOpen ||
       this.inbox !== inbox ||
       !this.day ||
       this.day.date !== prompt.businessDay
     )
       return;
-    if (action === "disagree" && prompt.kind === "proposal" && item) this.#edit([], null, item.id);
+    if (action === "disagree" && pendingProposal) this.#edit([], null, item.id);
     else if (action === "edit" && prompt.kind !== "proposal") {
       const automatic = prompt.history.find((e) => e.entryId === prompt.automaticEntryId);
       this.#edit(
@@ -553,25 +559,103 @@ export class MyHoursPanel extends LitElement {
   #retryCommand() {
     if (this.retry && this.#pending) void this.#send(this.#pending, true);
   }
-  #promptRow(prompt: AttendancePrompt) {
-    const item = this.inbox?.items.find((i) => i.id === prompt.itemId);
-    const button = (action: "confirm" | "edit" | "accept" | "disagree", label: string) =>
-      html`<wt-button
-        data-prompt-action=${action}
-        variant="primary"
-        .disabled=${this.#blocked || this.editorOpen || this.reading || (action === "accept" && !item?.readyToApply)}
-        @click=${() => void this.#prompt(prompt.id, action)}
-        >${label}</wt-button
-      >`;
-    return html`<article>
-      ${prompt.businessDay ? html`<h3>${prompt.businessDay}</h3>` : nothing}
-      <ul>
-        ${prompt.history.map((entry) => attendanceHistory(entry))}
-      </ul>
-      <div class="actions">
-        ${prompt.kind === "automatic-out" ? button("confirm", t("attendance.confirm")) : nothing}${prompt.kind === "proposal" ? html`${button("accept", t("attendance.accept"))}${button("disagree", t("attendance.disagree"))}` : button("edit", t("attendance.fix_hours"))}
-      </div>
-    </article>`;
+  #questionStrip(prompts: AttendanceInbox["prompts"], disabled: boolean) {
+    const locale = currentLocale();
+    const first = prompts[0];
+    const automatic = prompts.length === 1 && first?.kind === "automatic-out" && first.businessDay;
+    const date = automatic
+      ? calendarDateFormatter(locale, { weekday: "short", day: "numeric" }).format(
+          new Date(automatic),
+        )
+      : "";
+    return html`<div class="questions-strip">
+      <p>
+        <strong
+          >${hoursText(locale, prompts.length === 1 ? "attendance.question_count_one" : "attendance.question_count_many", { count: String(prompts.length) })}</strong
+        >
+        ${date ? html` · ${hoursText(locale, "attendance.question_automatic_out", { date })}` : nothing}
+      </p>
+      <wt-button
+        variant="secondary"
+        .disabled=${disabled}
+        @click=${() => {
+          this.questionsOpen = true;
+        }}
+        >${hoursText(locale, "attendance.questions")}</wt-button
+      >
+    </div>`;
+  }
+  #questionDialog() {
+    const locale = currentLocale();
+    return html`<wt-dialog
+      data-questions-dialog
+      .heading=${hoursText(locale, "attendance.questions")}
+      .open=${this.questionsOpen}
+      .dismissible=${!this.busy}
+      @wt-close=${(event: Event) => {
+        event.stopPropagation();
+        this.questionsOpen = false;
+        if (!this.dayDate) {
+          this.day = null;
+          this.#release("day");
+        }
+        if (!this.inbox?.prompts.length) this.renderRoot.querySelector("h1")?.focus();
+      }}
+    >
+      ${
+        this.questionsOpen
+          ? html`<workforce-attendance-questions
+              in-dialog
+              .locale=${locale}
+              .inbox=${this.inbox}
+              .reading=${this.reading}
+              .busy=${this.busy || this.editorOpen}
+              .blocked=${this.#pending !== null}
+              .error=${this.actionError || (this.uncertain ? t("attendance.uncertain") : this.retry ? t("attendance.retry_response_message") : this.#readErrors.get("inbox") || this.dayReadError)}
+              .canRetry=${this.retry}
+              .canRetryRead=${this.uncertain || this.#readErrors.has("inbox")}
+              @attendance-confirm=${(event: CustomEvent<{ questionId: string }>) => {
+                event.stopPropagation();
+                const prompt = this.inbox?.prompts.find(
+                  (p) => p.questionId === event.detail.questionId,
+                );
+                if (prompt) void this.#prompt(prompt.id, "confirm");
+              }}
+              @attendance-edit=${(event: CustomEvent<{ prompt: { id: string } }>) => {
+                event.stopPropagation();
+                void this.#prompt(event.detail.prompt.id, "edit");
+              }}
+              @attendance-decide=${(
+                event: CustomEvent<{ itemId: string; action: "accept" | "disagree" }>,
+              ) => {
+                event.stopPropagation();
+                const prompt = this.inbox?.prompts.find((p) => p.itemId === event.detail.itemId);
+                if (prompt) void this.#prompt(prompt.id, event.detail.action);
+              }}
+              @retry-attendance=${(event: Event) => {
+                event.stopPropagation();
+                void this.#retryRead();
+              }}
+              @retry-attendance-command=${(event: Event) => {
+                event.stopPropagation();
+                this.#retryCommand();
+              }}
+            ></workforce-attendance-questions>`
+          : nothing
+      }
+      <wt-button
+        slot="footer"
+        variant="secondary"
+        .disabled=${this.busy}
+        @click=${(event: Event) => {
+          event.stopPropagation();
+          void this.renderRoot
+            .querySelector<HTMLElementTagNameMap["wt-dialog"]>("[data-questions-dialog]")
+            ?.requestClose("cancel");
+        }}
+        >${hoursText(locale, "hours.day_close")}</wt-button
+      >
+    </wt-dialog>`;
   }
   #dayDialog(disabled: boolean) {
     return html`<workforce-hours-day-dialog
@@ -599,7 +683,7 @@ export class MyHoursPanel extends LitElement {
     const workerDay = this.editorChanges.length || this.#editorItem ? undefined : this.editorDay;
     return html`<div class="content">
       <div class="heading">
-        <h1>${t("hours.mine")}</h1>
+        <h1 tabindex="-1">${t("hours.mine")}</h1>
         ${
           this.exportOptions?.available
             ? html`<wt-button
@@ -621,14 +705,7 @@ export class MyHoursPanel extends LitElement {
             : nothing
         }
       </div>
-      ${
-        this.inbox?.prompts.length
-          ? html`<section>
-              <h2>${t("hours.pending")}</h2>
-              ${this.inbox.prompts.map((p) => this.#promptRow(p))}
-            </section>`
-          : nothing
-      }
+      ${this.inbox?.prompts.length ? this.#questionStrip(this.inbox.prompts, disabled) : nothing}
       ${this.reading ? html`<p role="status">${t("attendance.loading")}</p>` : nothing}
       ${
         this.readError
@@ -653,7 +730,7 @@ export class MyHoursPanel extends LitElement {
         @hours-select=${this.#select}
         @hours-day=${this.#openDay}
       ></workforce-hours-view>
-      ${this.dayDate ? this.#dayDialog(disabled) : nothing}
+      ${this.dayDate ? this.#dayDialog(disabled) : nothing} ${this.#questionDialog()}
       ${this.actionError ? html`<p class="error" role="alert" data-action-error>${this.actionError}</p>` : nothing}
       ${
         this.uncertain
@@ -717,5 +794,3 @@ declare global {
     "dashboard-my-hours-panel": MyHoursPanel;
   }
 }
-
-type AttendancePrompt = AttendanceInbox["prompts"][number];

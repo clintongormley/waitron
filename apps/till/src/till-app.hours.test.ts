@@ -34,7 +34,7 @@ it("offers My hours only in the name menu and opens the server's current week wi
     { signal: expect.any(AbortSignal) },
   );
   expect(location.pathname).toContain("/view/hours");
-  expect(f.el.shadowRoot!.querySelector("till-attendance-questions")).toBeNull();
+  expect(f.el.shadowRoot!.querySelector("workforce-attendance-questions")).toBeNull();
   expect(f.el.shadowRoot!.querySelector("till-clock-in-screen")).toBeNull();
   await userEvent.click(
     screen(f.el)!.shadowRoot!.querySelector("wt-top-bar")!.shadowRoot!.querySelector("wt-button")!,
@@ -157,9 +157,9 @@ it("Hours reads the week after a failed initial clock read", async () => {
   f.api.getClockState.mockRejectedValueOnce(new TypeError("initial clock offline"));
   await signIn(f.el);
   await vi.waitFor(() =>
-    expect(f.el.shadowRoot!.querySelector("till-attendance-questions")).not.toBeNull(),
+    expect(f.el.shadowRoot!.querySelector("workforce-attendance-questions")).not.toBeNull(),
   );
-  const questions = f.el.shadowRoot!.querySelector("till-attendance-questions")!;
+  const questions = f.el.shadowRoot!.querySelector("workforce-attendance-questions")!;
   await questions.updateComplete;
   await userEvent.click(questions.shadowRoot!.querySelector<HTMLElement>("[data-cancel]")!);
   await working(f.el);
@@ -179,9 +179,9 @@ it("Hours shows a failed clock read's message", async () => {
     .mockRejectedValueOnce(new TypeError("still offline"));
   await signIn(f.el);
   await vi.waitFor(() =>
-    expect(f.el.shadowRoot!.querySelector("till-attendance-questions")).not.toBeNull(),
+    expect(f.el.shadowRoot!.querySelector("workforce-attendance-questions")).not.toBeNull(),
   );
-  const questions = f.el.shadowRoot!.querySelector("till-attendance-questions")!;
+  const questions = f.el.shadowRoot!.querySelector("workforce-attendance-questions")!;
   await questions.updateComplete;
   await userEvent.click(questions.shadowRoot!.querySelector<HTMLElement>("[data-cancel]")!);
   await working(f.el);

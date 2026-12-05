@@ -3,22 +3,13 @@ import { customElement, property } from "lit/decorators.js";
 import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
-import type { AttendanceInbox, AttendancePrompt } from "../api/client.js";
-import { t } from "../i18n/t.js";
-import {
-  attendanceDateInWords,
-  questionAttendanceHistory,
-  questionAttendanceProposal,
-} from "../widgets/attendance-history.js";
-import { LocaleChangeController } from "../state/locale-controller.js";
+import type { AttendanceInbox, AttendancePrompt } from "../attendance-contract.js";
+import { attendanceDateInWords } from "./time.js";
+import { questionAttendanceHistory, questionAttendanceProposal } from "./question-history.js";
+import { hoursText } from "./strings.js";
 
-@customElement("till-attendance-questions")
-export class TillAttendanceQuestions extends LitElement {
-  constructor() {
-    super();
-    new LocaleChangeController(this);
-  }
-
+@customElement("workforce-attendance-questions")
+export class AttendanceQuestions extends LitElement {
   static override styles = [
     baseStyles,
     css`
@@ -32,6 +23,9 @@ export class TillAttendanceQuestions extends LitElement {
         flex: 1;
         overflow: auto;
         padding: calc(var(--wt-space-4) + var(--wt-space-1) / 2) var(--wt-space-4) var(--wt-space-5);
+      }
+      :host([in-dialog]) {
+        display: block;
       }
       .content {
         max-inline-size: var(--wt-form-max-width);
@@ -102,12 +96,19 @@ export class TillAttendanceQuestions extends LitElement {
     `,
   ];
 
+  @property() locale = "en-GB";
+  @property({ type: Boolean, reflect: true, attribute: "in-dialog" }) inDialog = false;
+  @property({ type: Boolean }) canRetryRead = false;
   @property({ attribute: false }) inbox: AttendanceInbox | null = null;
   @property({ type: Boolean }) busy = false;
   @property({ type: Boolean }) blocked = false;
   @property({ type: Boolean }) canRetry = false;
   @property({ type: Boolean }) reading = false;
   @property() error = "";
+
+  #t(key: Parameters<typeof hoursText>[1]): string {
+    return hoursText(this.locale, key);
+  }
 
   #emit(event: Event, type: string, detail: unknown = null): void {
     event.stopPropagation();
@@ -132,12 +133,12 @@ export class TillAttendanceQuestions extends LitElement {
     const history = prompt.history.filter((entry) => !pendingProposalEntries.has(entry.entryId));
     const lines =
       proposal && item
-        ? questionAttendanceProposal(item, prompt.timeZone)
-        : questionAttendanceHistory({ ...prompt, history }, this.inbox?.items ?? []);
+        ? questionAttendanceProposal(this.locale, item, prompt.timeZone)
+        : questionAttendanceHistory(this.locale, { ...prompt, history }, this.inbox?.items ?? []);
     return html`<article data-prompt=${prompt.id}>
-      ${prompt.businessDay ? html`<h2>${attendanceDateInWords(prompt.businessDay)}</h2>` : nothing}
-      ${proposal && !item ? html`<p>${t("attendance.proposal")}</p>` : nothing}
-      ${prompt.kind === "missing-times" ? html`<p class="muted">${t(history.length ? "attendance.some_times_missing" : "attendance.no_times_recorded")}</p>` : nothing}
+      ${prompt.businessDay ? html`<h2>${attendanceDateInWords(this.locale, prompt.businessDay)}</h2>` : nothing}
+      ${proposal && !item ? html`<p>${this.#t("attendance.proposal")}</p>` : nothing}
+      ${prompt.kind === "missing-times" ? html`<p class="muted">${this.#t(history.length ? "attendance.some_times_missing" : "attendance.no_times_recorded")}</p>` : nothing}
       ${
         lines.length
           ? html`<ul role="list">
@@ -145,11 +146,11 @@ export class TillAttendanceQuestions extends LitElement {
             </ul>`
           : nothing
       }
-      ${proposal && !pending ? html`<p>${t("attendance.overtaken")}</p>` : nothing}
-      ${proposal && pending && !item.readyToApply ? html`<p>${t("attendance.sequence_blocked")}</p>` : nothing}
+      ${proposal && !pending ? html`<p>${this.#t("attendance.question_overtaken")}</p>` : nothing}
+      ${proposal && pending && !item.readyToApply ? html`<p>${this.#t("attendance.sequence_blocked")}</p>` : nothing}
       <div class="actions">
-        ${prompt.kind === "automatic-out" ? html`<wt-button data-confirm variant=${disabled ? "secondary" : "primary"} .disabled=${disabled} @click=${(event: Event) => this.#emit(event, "attendance-confirm", { questionId: prompt.questionId })}>${t("attendance.confirm")}</wt-button>` : nothing}
-        ${!proposal ? html`<wt-button data-edit variant="secondary" .disabled=${disabled} @click=${(event: Event) => this.#emit(event, "attendance-edit", { prompt })}>${t(prompt.kind === "automatic-out" ? "attendance.different" : "attendance.add_missing_times")}</wt-button>` : nothing}
+        ${prompt.kind === "automatic-out" ? html`<wt-button data-confirm variant=${disabled ? "secondary" : "primary"} .disabled=${disabled} @click=${(event: Event) => this.#emit(event, "attendance-confirm", { questionId: prompt.questionId })}>${this.#t("attendance.confirm")}</wt-button>` : nothing}
+        ${!proposal ? html`<wt-button data-edit variant="secondary" .disabled=${disabled} @click=${(event: Event) => this.#emit(event, "attendance-edit", { prompt })}>${this.#t(prompt.kind === "automatic-out" ? "attendance.different" : "attendance.add_missing_times")}</wt-button>` : nothing}
         ${
           pending
             ? html`
@@ -158,14 +159,14 @@ export class TillAttendanceQuestions extends LitElement {
                   variant=${disabled || !item.readyToApply ? "secondary" : "primary"}
                   .disabled=${disabled || !item.readyToApply}
                   @click=${(event: Event) => this.#emit(event, "attendance-decide", { itemId: item.id, action: "accept" })}
-                  >${t("attendance.accept")}</wt-button
+                  >${this.#t("attendance.accept")}</wt-button
                 >
                 <wt-button
                   data-disagree
                   variant="secondary"
                   .disabled=${disabled}
                   @click=${(event: Event) => this.#emit(event, "attendance-decide", { itemId: item.id, action: "disagree" })}
-                  >${t("attendance.disagree")}</wt-button
+                  >${this.#t("attendance.disagree")}</wt-button
                 >
               `
             : nothing
@@ -180,35 +181,46 @@ export class TillAttendanceQuestions extends LitElement {
         item.status === "waiting-worker" ? item.requestEntryIds : [],
       ),
     );
+    const content = html`<div class="content">
+      ${
+        this.inDialog
+          ? nothing
+          : html`<header>
+              <h1>${this.#t("attendance.questions")}</h1>
+              ${this.inbox?.prompts.length ? html`<p class="muted">${this.#t("attendance.questions_intro")}</p>` : nothing}
+            </header>`
+      }
+      ${this.error ? html`<p role="status">${this.error}</p>` : this.reading ? html`<p role="status">${this.#t("attendance.reading")}</p>` : nothing}
+      ${this.inbox?.prompts.map((prompt) => this.#prompt(prompt, pendingProposalEntries))}
+    </div>`;
     return html`
-      <main>
-        <div class="content">
-          <header>
-            <h1>${t("attendance.questions")}</h1>
-            ${this.inbox?.prompts.length ? html`<p class="muted">${t("attendance.questions_intro")}</p>` : nothing}
-          </header>
-          ${this.error ? html`<p role="status">${this.error}</p>` : this.reading ? html`<p role="status">${t("attendance.reading")}</p>` : nothing}
-          ${this.inbox?.prompts.map((prompt) => this.#prompt(prompt, pendingProposalEntries))}
-        </div>
-      </main>
-      <wt-foot-button-bar>
-        ${this.canRetry ? html`<wt-button data-retry-command variant="primary" .disabled=${this.busy || this.reading} @click=${(event: Event) => this.#emit(event, "retry-attendance-command")}>${t("attendance.retry_response")}</wt-button>` : nothing}
-        ${this.error ? html`<wt-button data-retry variant="secondary" .disabled=${this.busy || this.reading} @click=${(event: Event) => this.#emit(event, "retry-attendance")}>${t("attendance.retry_read")}</wt-button>` : nothing}
-        <wt-button
-          data-cancel
-          slot="link"
-          variant="ghost"
-          .disabled=${this.busy}
-          @click=${(event: Event) => this.#emit(event, "cancel-attendance")}
-          >${t("attendance.answer_later")}</wt-button
-        >
-      </wt-foot-button-bar>
+      ${this.inDialog ? content : html`<main>${content}</main>`}
+      ${
+        this.inDialog && !this.canRetry && !this.canRetryRead
+          ? nothing
+          : html`<wt-foot-button-bar>
+              ${this.canRetry ? html`<wt-button data-retry-command variant="primary" .disabled=${this.busy || this.reading} @click=${(event: Event) => this.#emit(event, "retry-attendance-command")}>${this.#t("attendance.retry_response")}</wt-button>` : nothing}
+              ${this.canRetryRead ? html`<wt-button data-retry variant="secondary" .disabled=${this.busy || this.reading} @click=${(event: Event) => this.#emit(event, "retry-attendance")}>${this.#t("attendance.retry_read")}</wt-button>` : nothing}
+              ${
+                this.inDialog
+                  ? nothing
+                  : html`<wt-button
+                      data-cancel
+                      slot="link"
+                      variant="ghost"
+                      .disabled=${this.busy}
+                      @click=${(event: Event) => this.#emit(event, "cancel-attendance")}
+                      >${this.#t("attendance.answer_later")}</wt-button
+                    >`
+              }
+            </wt-foot-button-bar>`
+      }
     `;
   }
 }
 
 declare global {
   interface HTMLElementTagNameMap {
-    "till-attendance-questions": TillAttendanceQuestions;
+    "workforce-attendance-questions": AttendanceQuestions;
   }
 }

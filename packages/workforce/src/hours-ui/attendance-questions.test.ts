@@ -1,24 +1,26 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
-import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
-import { currentLocale, setLocale } from "../i18n/t.js";
+import { cleanup, host, mount as mountHost } from "@waitron/ui/src/test-helpers.js";
 import {
   attendanceEntry,
   attendanceInbox,
   attendanceMissingTimesPrompts,
   attendanceItem,
   attendancePrompt,
-} from "../../test/attendance-fixtures.js";
-import type { TillAttendanceQuestions } from "./till-attendance-questions.js";
-import "./till-attendance-questions.js";
+} from "../../test/attendance-questions.js";
+import type { AttendanceQuestions } from "./attendance-questions.js";
+import "./attendance-questions.js";
 
-afterEach(cleanupWidgets);
-const mount = (props: Partial<TillAttendanceQuestions> = {}) =>
-  mountWidget<TillAttendanceQuestions>("till-attendance-questions", {
-    inbox: attendanceInbox(),
-    ...props,
-  });
-const button = (el: TillAttendanceQuestions, selector: string) =>
+afterEach(cleanup);
+async function mount(props: Partial<AttendanceQuestions> = {}) {
+  const el = (await mountHost(
+    "<workforce-attendance-questions></workforce-attendance-questions>",
+  )) as AttendanceQuestions;
+  Object.assign(el, { inbox: attendanceInbox(), ...props });
+  await el.updateComplete;
+  return { el, host };
+}
+const button = (el: AttendanceQuestions, selector: string) =>
   el.shadowRoot!.querySelector<HTMLElement>(selector)!;
 const words = (node: Node) => node.textContent!.replace(/\s+/g, " ").trim();
 
@@ -45,16 +47,10 @@ describe("attendance questions before work", () => {
   });
 
   it("uses the singular Spanish hour article for a recorded automatic clock-out at one", async () => {
-    const locale = currentLocale();
-    setLocale("es-ES");
-    try {
-      const { el } = await mount();
-      const time = el.shadowRoot!.querySelector("time")!;
-      expect(time.textContent).toBe("01:30");
-      expect(words(time.closest("li")!).split("01:30", 1)[0]).toMatch(/\bla\s*$/u);
-    } finally {
-      setLocale(locale);
-    }
+    const { el } = await mount({ locale: "es-ES" });
+    const time = el.shadowRoot!.querySelector("time")!;
+    expect(time.textContent).toBe("01:30");
+    expect(words(time.closest("li")!).split("01:30", 1)[0]).toMatch(/\bla\s*$/u);
   });
 
   it("heads a question card by its work day and a proposal card by nothing", async () => {
@@ -119,44 +115,38 @@ describe("attendance questions before work", () => {
   });
 
   it("shows the work dates, missing times and stored attendance in plain words", async () => {
-    const locale = currentLocale();
-    setLocale("en-GB");
-    try {
-      const { el } = await mount({ inbox: attendanceInbox(attendanceMissingTimesPrompts()) });
-      const [monday, tuesday] = el.shadowRoot!.querySelectorAll("article");
-      const lines = (card: Element) => Array.from(card.querySelectorAll("li"), words);
-      expect(monday!.querySelector("h2")!.textContent).toBe("Monday 23 November");
-      expect(monday!.querySelector("p")!.textContent).toBe("Some times are missing.");
-      expect(lines(monday!)).toEqual([
-        "Clocked in 19:10",
-        "Clocked out 19:35 · added automatically",
-        "You answered 19:35",
-      ]);
-      expect(Array.from(monday!.querySelectorAll("time"), (time) => time.dateTime)).toEqual([
-        "2026-11-23T18:10:00.000Z",
-        "2026-11-23T18:35:00.000Z",
-        "2026-11-23T18:35:00.000Z",
-      ]);
-      expect(tuesday!.querySelector("h2")!.textContent).toBe("Tuesday 24 November");
-      expect(tuesday!.querySelector("p")!.textContent).toBe("No times recorded.");
-      for (const card of [monday!, tuesday!]) {
-        expect(
-          Array.from(card.querySelectorAll("wt-button"), (action) => action.textContent),
-        ).toEqual(["Add missing times"]);
-      }
-      setLocale("es-ES");
-      await el.updateComplete;
-      expect(monday!.querySelector("h2")!.textContent).toBe("lunes, 23 de noviembre");
-      expect(lines(monday!)).toEqual([
-        "Fichaste la entrada 19:10",
-        "Fichaste la salida 19:35 · añadida automáticamente",
-        "Respondiste 19:35",
-      ]);
-      expect(tuesday!.querySelector("p")!.textContent).toBe("No hay fichajes.");
-      expect(tuesday!.querySelector("[data-edit]")!.textContent).toBe("Añadir fichajes que faltan");
-    } finally {
-      setLocale(locale);
+    const { el } = await mount({ inbox: attendanceInbox(attendanceMissingTimesPrompts()) });
+    const [monday, tuesday] = el.shadowRoot!.querySelectorAll("article");
+    const lines = (card: Element) => Array.from(card.querySelectorAll("li"), words);
+    expect(monday!.querySelector("h2")!.textContent).toBe("Monday 23 November");
+    expect(monday!.querySelector("p")!.textContent).toBe("Some times are missing.");
+    expect(lines(monday!)).toEqual([
+      "Clocked in 19:10",
+      "Clocked out 19:35 · added automatically",
+      "You answered 19:35",
+    ]);
+    expect(Array.from(monday!.querySelectorAll("time"), (time) => time.dateTime)).toEqual([
+      "2026-11-23T18:10:00.000Z",
+      "2026-11-23T18:35:00.000Z",
+      "2026-11-23T18:35:00.000Z",
+    ]);
+    expect(tuesday!.querySelector("h2")!.textContent).toBe("Tuesday 24 November");
+    expect(tuesday!.querySelector("p")!.textContent).toBe("No times recorded.");
+    for (const card of [monday!, tuesday!]) {
+      expect(
+        Array.from(card.querySelectorAll("wt-button"), (action) => action.textContent),
+      ).toEqual(["Add missing times"]);
     }
+    el.locale = "es-ES";
+    await el.updateComplete;
+    expect(monday!.querySelector("h2")!.textContent).toBe("lunes, 23 de noviembre");
+    expect(lines(monday!)).toEqual([
+      "Fichaste la entrada 19:10",
+      "Fichaste la salida 19:35 · añadida automáticamente",
+      "Respondiste 19:35",
+    ]);
+    expect(tuesday!.querySelector("p")!.textContent).toBe("No hay fichajes.");
+    expect(tuesday!.querySelector("[data-edit]")!.textContent).toBe("Añadir fichajes que faltan");
   });
 
   it.each([
@@ -302,35 +292,28 @@ describe("attendance questions before work", () => {
         requestedByPersonId: "worker",
         history,
       });
-      const locale = currentLocale();
-      try {
-        const { el } = await mount({ inbox: attendanceInbox([prompt], [item]) });
-        const lines = () => Array.from(el.shadowRoot!.querySelectorAll("li"), words);
-        expect(lines()).toEqual(
-          scenario === "pair"
-            ? [
-                "You asked to add a clock-in at 09:00 · declined by a manager",
-                "You asked to add a clock-out at 17:00: The till was offline · declined by a manager",
-              ]
-            : [
-                "You asked to add a clock-in at 09:00: The till was offline · declined by a manager",
-              ],
-        );
-        setLocale("es-ES");
-        await el.updateComplete;
-        expect(lines()).toEqual(
-          scenario === "pair"
-            ? [
-                "Pediste añadir una entrada a las 09:00 · rechazada por un responsable",
-                "Pediste añadir una salida a las 17:00: The till was offline · rechazada por un responsable",
-              ]
-            : [
-                "Pediste añadir una entrada a las 09:00: The till was offline · rechazada por un responsable",
-              ],
-        );
-      } finally {
-        setLocale(locale);
-      }
+      const { el } = await mount({ inbox: attendanceInbox([prompt], [item]) });
+      const lines = () => Array.from(el.shadowRoot!.querySelectorAll("li"), words);
+      expect(lines()).toEqual(
+        scenario === "pair"
+          ? [
+              "You asked to add a clock-in at 09:00 · declined by a manager",
+              "You asked to add a clock-out at 17:00: The till was offline · declined by a manager",
+            ]
+          : ["You asked to add a clock-in at 09:00: The till was offline · declined by a manager"],
+      );
+      el.locale = "es-ES";
+      await el.updateComplete;
+      expect(lines()).toEqual(
+        scenario === "pair"
+          ? [
+              "Pediste añadir una entrada a las 09:00 · rechazada por un responsable",
+              "Pediste añadir una salida a las 17:00: The till was offline · rechazada por un responsable",
+            ]
+          : [
+              "Pediste añadir una entrada a las 09:00: The till was offline · rechazada por un responsable",
+            ],
+      );
     },
   );
 
@@ -368,21 +351,16 @@ describe("attendance questions before work", () => {
         timeZone: "Europe/Madrid",
         history: item.history,
       });
-      const locale = currentLocale();
-      try {
-        const { el } = await mount({ inbox: attendanceInbox([prompt], [item]) });
-        const card = el.shadowRoot!.querySelector("article")!;
-        expect(words(card)).toBe(
-          `Wednesday 25 November. A manager proposed ${english}: The till was offline Accept Disagree`,
-        );
-        setLocale("es-ES");
-        await el.updateComplete;
-        expect(words(card)).toBe(
-          `miércoles, 25 de noviembre. Un responsable propuso ${spanish}: The till was offline Aceptar No estoy de acuerdo`,
-        );
-      } finally {
-        setLocale(locale);
-      }
+      const { el } = await mount({ inbox: attendanceInbox([prompt], [item]) });
+      const card = el.shadowRoot!.querySelector("article")!;
+      expect(words(card)).toBe(
+        `Wednesday 25 November. A manager proposed ${english}: The till was offline Accept Disagree`,
+      );
+      el.locale = "es-ES";
+      await el.updateComplete;
+      expect(words(card)).toBe(
+        `miércoles, 25 de noviembre. Un responsable propuso ${spanish}: The till was offline Aceptar No estoy de acuerdo`,
+      );
     },
   );
 
@@ -477,6 +455,7 @@ describe("attendance questions before work", () => {
     await userEvent.click(button(el, "[data-cancel]"));
     el.reading = false;
     el.error = "Hours could not be read";
+    el.canRetryRead = true;
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector("[role=status]")!.textContent).toBe(
       "Hours could not be read",
@@ -504,6 +483,41 @@ describe("attendance questions before work", () => {
     expect(button(el, "[data-edit]").hasAttribute("disabled")).toBe(false);
   });
 
+  it("keeps answers blocked in the dashboard while the worker retries the recorded response", async () => {
+    const { el } = await mount({ inDialog: true, blocked: true, canRetry: true });
+    const confirms = watch(el, "attendance-confirm");
+    const retries = watch(el, "retry-attendance-command");
+    expect(el.shadowRoot!.querySelector("[data-cancel]")).toBeNull();
+    const answer = button(el, "[data-confirm]");
+    const retry = button(el, "[data-retry-command]");
+    expect(answer.hasAttribute("disabled")).toBe(true);
+    expect(retry.hasAttribute("disabled")).toBe(false);
+    answer.click();
+    await userEvent.click(retry);
+    expect(confirms).toEqual([]);
+    expect(retries).toHaveLength(1);
+    el.reading = true;
+    await el.updateComplete;
+    retry.click();
+    expect(retry.hasAttribute("disabled")).toBe(true);
+    expect(retries).toHaveLength(1);
+  });
+
+  it("keeps a failed inbox read visible with the retry offered inside the dashboard", async () => {
+    const { el } = await mount({
+      inDialog: true,
+      error: "Hours could not be read",
+      canRetryRead: true,
+    });
+    const reads = watch(el, "retry-attendance");
+    await userEvent.click(button(el, "[data-retry]"));
+    expect(reads).toHaveLength(1);
+    el.error = "";
+    el.canRetryRead = false;
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("wt-foot-button-bar")).toBeNull();
+  });
+
   it("retained detached controls cannot answer or cancel for a departed operator", async () => {
     const { el } = await mount();
     const confirms = watch(el, "attendance-confirm");
@@ -518,19 +532,13 @@ describe("attendance questions before work", () => {
   });
 
   it("switches all question actions to Spanish without introducing an optional hours step", async () => {
-    const locale = currentLocale();
-    setLocale("en-GB");
-    try {
-      const { el } = await mount();
-      expect(button(el, "[data-confirm]").textContent!.trim()).toBe("That's right");
-      setLocale("es-ES");
-      await el.updateComplete;
-      expect(button(el, "[data-confirm]").textContent!.trim()).toBe("Es correcto");
-      expect(button(el, "[data-edit]").textContent!.trim()).toBe("No, salí a las…");
-      expect(button(el, "[data-cancel]").textContent!.trim()).toBe("Responder más tarde");
-      expect(el.shadowRoot!.textContent).not.toMatch(/My hours|Mis horas|Clock in/);
-    } finally {
-      setLocale(locale);
-    }
+    const { el } = await mount();
+    expect(button(el, "[data-confirm]").textContent!.trim()).toBe("That's right");
+    el.locale = "es-ES";
+    await el.updateComplete;
+    expect(button(el, "[data-confirm]").textContent!.trim()).toBe("Es correcto");
+    expect(button(el, "[data-edit]").textContent!.trim()).toBe("No, salí a las…");
+    expect(button(el, "[data-cancel]").textContent!.trim()).toBe("Responder más tarde");
+    expect(el.shadowRoot!.textContent).not.toMatch(/My hours|Mis horas|Clock in/);
   });
 });

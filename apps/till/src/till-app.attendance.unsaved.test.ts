@@ -23,11 +23,11 @@ async function edit(options: Parameters<typeof clockApp>[0] = {}) {
   await vi.waitFor(() =>
     expect(
       f.el
-        .shadowRoot!.querySelector("till-attendance-questions")
+        .shadowRoot!.querySelector("workforce-attendance-questions")
         ?.shadowRoot!.querySelector("[data-edit]") ?? null,
     ).not.toBeNull(),
   );
-  const questions = f.el.shadowRoot!.querySelector("till-attendance-questions")!;
+  const questions = f.el.shadowRoot!.querySelector("workforce-attendance-questions")!;
   await userEvent.click(questions.shadowRoot!.querySelector<HTMLElement>("[data-edit]")!);
   const editor = f.el.shadowRoot!.querySelector("till-attendance-correction-dialog")!;
   await editor.updateComplete;
@@ -64,7 +64,7 @@ it("native Escape in the real sign-in editor protects the response until Keep or
   await vi.waitFor(() =>
     expect(f.el.shadowRoot!.querySelector("till-attendance-correction-dialog")).toBeNull(),
   );
-  expect(f.el.shadowRoot!.querySelector("till-attendance-questions")).not.toBeNull();
+  expect(f.el.shadowRoot!.querySelector("workforce-attendance-questions")).not.toBeNull();
   expect(f.api.sendAttendanceCommand).not.toHaveBeenCalled();
 });
 

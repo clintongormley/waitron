@@ -1,11 +1,7 @@
-import { afterEach, expect, it } from "vitest";
+import { expect, it } from "vitest";
 import { render } from "lit";
-import { attendanceEntry, attendancePrompt } from "../../test/attendance-fixtures.js";
-import { currentLocale, setLocale } from "../i18n/t.js";
-import { questionAttendanceHistory } from "./attendance-history.js";
-
-const locale = currentLocale();
-afterEach(() => setLocale(locale));
+import { attendanceEntry, attendancePrompt } from "../../test/attendance-questions.js";
+import { questionAttendanceHistory } from "./question-history.js";
 
 const extension = {
   authorKind: "worker" as const,
@@ -16,9 +12,8 @@ const extension = {
 };
 
 function lines(...history: ReturnType<typeof attendanceEntry>[]) {
-  setLocale("en-GB");
   const host = document.createElement("ul");
-  render(questionAttendanceHistory(attendancePrompt({ history }), []), host);
+  render(questionAttendanceHistory("en-GB", attendancePrompt({ history }), []), host);
   return [...host.querySelectorAll("li")].map((li) => li.textContent!.replace(/\s+/g, " ").trim());
 }
 
@@ -87,10 +82,10 @@ it("keeps a declined request to add a break as a declined correction, not an ask
 });
 
 it("shows the short time when the day's time zone cannot be read", () => {
-  setLocale("en-GB");
   const host = document.createElement("ul");
   render(
     questionAttendanceHistory(
+      "en-GB",
       attendancePrompt({
         timeZone: "Not/A_Zone",
         history: [attendanceEntry({ eventAt: "2026-10-13T10:00:00.000Z", extension })],

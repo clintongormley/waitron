@@ -8375,6 +8375,13 @@ Cases: `apps/till/src/widgets/main-server-strip.test.ts`, its `main-server-strip
 "main-server strip" in `apps/till/src/till-app.test.ts`, `apps/till/src/screens/till-lock-screen.test.ts`
 and its `till-lock-screen.a11y.test.ts`.
 
+### Check your times
+
+Each question card shows the work date when it has one, the recorded or proposed times, and the
+available answers. On the dashboard, the strip above **My hours** shows the question count and opens
+these cards in a dialog. On the till, the cards fill the sign-in screen and **Answer later** stays in
+the bottom bar.
+
 ### Box status page (dashboard)
 
 `dashboard-box-status-screen` (`apps/dashboard/src/screens/box-status-screen.ts`, rows worked out

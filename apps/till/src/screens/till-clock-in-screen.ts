@@ -15,7 +15,7 @@ import { storedAttendanceTime, withHourArticle } from "../widgets/attendance-his
 import { localIsoDate, scheduleWindow } from "./till-schedule-screen.js";
 
 export const signInClockLayout = css`
-  .app:has(> :is(till-clock-in-screen, till-attendance-questions)) {
+  .app:has(> :is(till-clock-in-screen, workforce-attendance-questions)) {
     --wt-foot-padding-bottom: calc(var(--wt-space-1) + env(safe-area-inset-bottom, 0px));
     height: calc(100% + 2 * var(--wt-page-padding, 0px));
     margin: calc(-1 * var(--wt-page-padding, 0px));
