@@ -154,9 +154,9 @@ export interface RecordCorrectionInput {
  *
  * It files a restatement of that latest version, the record stating the invoice's figures after
  * the change while `total`, `lines` and the stored breakdown stay the change, when the invoice
- * names nobody (no `fullInvoice`), it is not `wholeInvoice`, every earlier correction is a
- * restatement correcting the target itself, and the invoice stays above zero after it; otherwise
- * it files by differences.
+ * names nobody (no `fullInvoice`), every earlier correction is a restatement correcting the
+ * target itself, and the invoice stays above zero after it (a `wholeInvoice` credit never does);
+ * otherwise it files by differences.
  *
  * A credit as the sale to correct is refused (`sale.correction_not_admitted`, `credit`), then
  * a `reason` present but neither "article_80" nor "other", `fullInvoice` beside `wholeInvoice` with no
@@ -388,7 +388,6 @@ export async function recordCorrection(
   // files the receipt's first figures: a correction of the replacement then files by differences.
   const restating =
     !fullInvoice &&
-    input.wholeInvoice !== true &&
     earlier.corrections.every(
       (row) => row.restatesSaleId !== null && row.correctsSaleId === correctsSaleId,
     ) &&
