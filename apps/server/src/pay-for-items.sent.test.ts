@@ -557,7 +557,13 @@ describe("Pay for items on a sent Counter order", () => {
     const queue = (await inTx(v, (tx) => listStationQueues(tx, [stationId]))).get(stationId)!;
     expect(queue.map((group) => group.orderId)).not.toContain(orderId);
     expect(queue.map((group) => group.orderId)).not.toContain(paid.billId);
-    expect((await billOf(paid.billId)).collectedAt).toBe((await billOf(orderId)).collectedAt);
+    const collectedAt = (await billOf(orderId)).collectedAt;
+    expect(collectedAt).toBeTruthy();
+    expect((await billOf(paid.billId)).collectedAt).toBe(collectedAt);
+    expect(await getBillBalance(deps(), paid.billId)).toMatchObject({
+      workingOrderId: paid.billId,
+      collectedAt,
+    });
   });
 
   it("a part-paid original left exactly paid issues its invoice", async () => {

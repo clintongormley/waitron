@@ -97,6 +97,8 @@ export interface BillPaymentView extends OutsideCardDetails {
 export interface BillBalance {
   captureWarning?: import("@waitron/payments").CaptureMismatch;
   workingOrderId: string;
+  /** Hand-over at Counter or the end of service at a table. */
+  collectedAt?: string;
   /** The sale the bill issued; absent while it has none. */
   saleId?: SaleId;
   /** That sale was made a full invoice. */
@@ -241,7 +243,11 @@ export async function readBillBalance(
   total?: Decimal,
 ): Promise<BillBalance> {
   const [order] = await tx
-    .select({ status: workingOrders.status, partyId: workingOrders.partyId })
+    .select({
+      status: workingOrders.status,
+      partyId: workingOrders.partyId,
+      collectedAt: workingOrders.collectedAt,
+    })
     .from(workingOrders)
     .where(eq(workingOrders.id, workingOrderId));
   if (order === undefined) {
@@ -284,6 +290,7 @@ export async function readBillBalance(
     ...(captureWarning === undefined ? {} : { captureWarning }),
     ...(beingPaidOn === undefined ? {} : { beingPaidOn }),
     workingOrderId,
+    ...(order.collectedAt === null ? {} : { collectedAt: order.collectedAt }),
     ...(issued === undefined ? {} : { saleId: issued.saleId }),
     ...(reissue === undefined ? {} : { reissued: true as const }),
     status: order.status,

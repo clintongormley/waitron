@@ -1038,7 +1038,17 @@ describe("GET /api/orders/counter-waiting", () => {
 
   it("leaves out a handed-over paid order, an open order, a table bill, an abandoned order and a paid order with nothing fired", async () => {
     const collected = await paidPrepay();
+    const balance = () =>
+      send(venue.app, venue.cookie, "GET", `/api/working-orders/${collected}/payments`);
+    const before = await balance();
+    expect(before.status).toBe(200);
+    expect(before.json).not.toHaveProperty("collectedAt");
     await markCollected({ db: venue.db }, venue.cfg, collected);
+    const collectedAt = (await orderRow(collected)).collectedAt;
+    expect(collectedAt).toBeTruthy();
+    const after = await balance();
+    expect(after.status).toBe(200);
+    expect(after.json).toMatchObject({ workingOrderId: collected, collectedAt });
     const open = await parked("ticket_then_pay", "Tarta");
     const tableBill = await tabWith(venue, "Seafood rice");
     await placeOrder(

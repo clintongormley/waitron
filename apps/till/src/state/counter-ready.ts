@@ -3,6 +3,8 @@ import type { CounterWaitingOrder } from "../api/orders-api.js";
 import { countText } from "../i18n/t.js";
 import { liveGate } from "./live-gate.js";
 
+export const COUNTER_REFRESH_INTERVAL_MS = 15_000;
+
 export function readyToHandOver({ status, canHandOver, counts }: CounterWaitingOrder): boolean {
   return (
     status === "settled" &&
@@ -55,7 +57,7 @@ export function watchCounterOrders(live: TillLiveConnection | undefined, run: ()
       "order_draft_lines",
       "bill_payments",
     ],
-    intervalMs: 15_000,
+    intervalMs: COUNTER_REFRESH_INTERVAL_MS,
     quietWhileConnected: true,
     run,
   });
