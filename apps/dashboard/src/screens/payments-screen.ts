@@ -429,7 +429,6 @@ export class PaymentsScreen extends LitElement {
   }
 
   async #editFromList(reader: ReaderRow, opener?: HTMLElement): Promise<void> {
-    if (this.busy) return;
     if (this.#url.read("dashboard") !== "payments" || this.#addressReader === reader.id) {
       this.#linkedReader = null;
       this.#openEditor(reader, "edit", opener);
@@ -2625,7 +2624,9 @@ export class PaymentsScreen extends LitElement {
                   return `${list}/reader/${encodePathSegment(reader.id)}`;
                 }}
                 .rowLinkDraggable=${false}
-                .rowClick=${(reader: ReaderRow, opener: HTMLElement) => void this.#editFromList(reader, opener)}
+                .rowClick=${(reader: ReaderRow, opener: HTMLElement) => {
+                  if (!this.busy) void this.#editFromList(reader, opener);
+                }}
                 .rowClickLabel=${(reader: ReaderRow) => `${t("action.edit")}: ${reader.name}`}
                 .emptyMessage=${this.readers?.length ? tableNoMatches() : t("payments.readers_empty")}
               ></wt-data-table>`

@@ -269,6 +269,7 @@ function dashboardDevices(strings: Strings): Strings {
     "members.reorder",
     "pairing.hold_lapsed",
     "pairing.hold_restart",
+    "payments.linked_reader_missing",
     "payments.reader_unavailable",
     "payments.reader_unpaired",
     "printers.list_title",
