@@ -5,7 +5,7 @@ import type { BillBalance } from "../api/payments-api.js";
 import { fill, t } from "../i18n/t.js";
 import type { CounterPaidCard } from "../widgets/items-paid.js";
 import type { HandOverRefusal } from "./counter-hand-over.js";
-import { watchCounterOrders } from "./counter-ready.js";
+import { COUNTER_REFRESH_INTERVAL_MS, watchCounterOrders } from "./counter-ready.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "./draft-request.js";
 import type { PaidDishes, PaidItems, readItemsSource } from "./items-paid.js";
 import type { SettlementDocument } from "./till-app-types.js";
@@ -41,6 +41,8 @@ interface Visit {
   read: number;
   remaining?: Remaining;
   paidRead?: AbortController;
+  paidListed?: boolean;
+  paidRetryAt?: number;
 }
 
 export class CounterPaidSettlement implements ReactiveController {
@@ -48,6 +50,7 @@ export class CounterPaidSettlement implements ReactiveController {
   #live?: TillLiveConnection;
   #watch?: { stop(): void };
   #source?: { id: string; visit: number; number: number; dishes: PaidDishes };
+  #paidRetry?: ReturnType<typeof setTimeout>;
 
   constructor(
     private readonly host: LitElement,
@@ -65,7 +68,7 @@ export class CounterPaidSettlement implements ReactiveController {
   }
 
   open(document: SettlementDocument, id: string, number: number, visit: number): void {
-    this.#visit?.paidRead?.abort();
+    this.#stopPaidCheck();
     const source = this.actions.waiting().find((row) => row.id === (document.returnTo ?? id));
     if (document.returnTo !== undefined && document.items !== undefined)
       this.#source = { id: document.returnTo, visit, number, dishes: document.items.dishes };
@@ -94,7 +97,7 @@ export class CounterPaidSettlement implements ReactiveController {
   hostDisconnected(): void {
     this.#watch?.stop();
     this.#watch = undefined;
-    this.#visit?.paidRead?.abort();
+    this.#stopPaidCheck();
     this.#visit = undefined;
   }
 
@@ -113,9 +116,31 @@ export class CounterPaidSettlement implements ReactiveController {
     const paid = waiting.find((row) => row.id === visit.id);
     visit.collected ||= paid?.collectedAt != null;
     this.host.requestUpdate();
+    const disappeared = visit.paidListed === true && paid === undefined;
+    visit.paidListed = paid !== undefined;
     // Waiting omits settled orders already collected or without a kitchen ticket.
-    if (paid === undefined && !visit.collected && visit.paidRead === undefined)
-      void this.#checkPaidHandOver(visit);
+    this.#checkIfMissing(visit, disappeared);
+  }
+
+  #stopPaidCheck(): void {
+    clearTimeout(this.#paidRetry);
+    this.#paidRetry = undefined;
+    this.#visit?.paidRead?.abort();
+  }
+
+  #checkIfMissing(visit: Visit, immediate = false): void {
+    if (visit.paidListed || visit.collected || visit.paidRead !== undefined) return;
+    const delay = (visit.paidRetryAt ?? 0) - performance.now();
+    if (!immediate && delay > 0) {
+      this.#paidRetry ??= setTimeout(() => {
+        this.#paidRetry = undefined;
+        if (visit === this.#visit && visit.document === this.actions.document())
+          this.#checkIfMissing(visit);
+      }, delay);
+      return;
+    }
+    this.#stopPaidCheck();
+    void this.#checkPaidHandOver(visit);
   }
 
   async #checkPaidHandOver(visit: Visit): Promise<void> {
@@ -128,10 +153,13 @@ export class CounterPaidSettlement implements ReactiveController {
         limit.signal.aborted ||
         visit !== this.#visit ||
         visit.document !== this.actions.document() ||
-        balance.workingOrderId !== visit.id ||
-        !balance.collectedAt
+        balance.workingOrderId !== visit.id
       )
         return;
+      if (!balance.collectedAt) {
+        visit.paidRetryAt = performance.now() + COUNTER_REFRESH_INTERVAL_MS;
+        return;
+      }
       visit.collected = true;
       this.host.requestUpdate();
     } catch {

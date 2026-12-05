@@ -1651,7 +1651,7 @@ it.each(["cash", "late card", "find a bill", "schedule", "floor", "no kitchen ti
     let paidReads = 0;
     let closingSignal: AbortSignal | undefined;
     if (noTicket || remote) {
-      vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+      vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "performance"] });
       onTestFinished(() => {
         vi.useRealTimers();
       });
