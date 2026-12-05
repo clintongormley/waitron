@@ -98,9 +98,6 @@ export class ThemeAdvanced extends LitElement {
         gap: var(--wt-space-1);
         min-width: 0;
       }
-      .value.hand wt-input::part(field) {
-        font-weight: var(--wt-font-weight-bold);
-      }
       .mode-label {
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
@@ -268,8 +265,9 @@ export class ThemeAdvanced extends LitElement {
       name: themeColourName(key),
       screens: t(`appearance.saved_fix_${mode}`),
     });
+    const status = this.#status(mode, key);
     const workedOut = () => this.#send({ kind: "worked-out", mode, key });
-    return html`<div class="value ${hand ? "hand" : ""}">
+    return html`<div class="value">
       <span class="mode-label">${t(`theme.${mode}`)}</span>${colourValueField({
         colour,
         code: handCodes[mode][key] ?? choices.handSet[mode][key] ?? "",
@@ -282,7 +280,7 @@ export class ThemeAdvanced extends LitElement {
         }),
         compact: true,
         defaultHint: fill("appearance.calculated_colour_value", {
-          source: this.#status(mode, key),
+          source: status,
           colour: worked,
         }),
         clearLabel: fill("appearance.hand_action", {
@@ -303,9 +301,9 @@ export class ThemeAdvanced extends LitElement {
           ? html`<wt-lozenge class="status" tone="current" data-test="hand-status-${mode}-${key}"
               >${t("appearance.set_by_hand")}</wt-lozenge
             >`
-          : html`<span class="status" data-test="hand-status-${mode}-${key}"
-              >${this.#status(mode, key)}</span
-            >`
+          : key === "primary"
+            ? html`<span class="status" data-test="hand-status-${mode}-${key}">${status}</span>`
+            : nothing
       }
     </div>`;
   }

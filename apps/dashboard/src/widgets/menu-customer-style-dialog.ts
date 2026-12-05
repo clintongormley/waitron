@@ -827,7 +827,7 @@ export class MenuCustomerStyleDialog extends LitElement {
     const errors = Object.fromEntries(
       colors.flatMap((key) =>
         this.#feedback.attempted && this.#invalid(key)
-          ? [[key, t("customer_menu.style.hex")]]
+          ? [[key, t("form.invalid_colour_code")]]
           : key === colorRefusal && this.#feedback.shows(key)
             ? [[key, codeMessage(codeOf(this.refusal))]]
             : [],

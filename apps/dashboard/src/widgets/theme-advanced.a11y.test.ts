@@ -110,7 +110,7 @@ const states: Record<
     draft: HALF_TYPED,
     open: true,
     sections: [],
-    extra: () => ({ errors: { "handSet.light.bg": t("appearance.bad_code") } }),
+    extra: () => ({ errors: { "handSet.light.bg": t("form.invalid_colour_code") } }),
     check: (el) => {
       expect(section(el, "surfaces").open).toBe(true);
       const input = q<HTMLElementTagNameMap["wt-input"]>(el, 'wt-input[name="handSet.light.bg"]')!;

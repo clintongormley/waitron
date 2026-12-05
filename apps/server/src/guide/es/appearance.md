@@ -238,9 +238,9 @@ cerradas.
 En las cuatro secciones de colores, una fila por cada color de la sección da su valor en las
 pantallas claras y en las oscuras, bajo los títulos **Pantallas claras** y **Pantallas oscuras**
 arriba de la sección en una tarjeta ancha, o con la etiqueta
-**Claro** u **Oscuro** en cada valor en una estrecha. Debajo del código ves cómo se ha fijado el color.
-Un color calculado dice **Calculado**. Botones principales dice **Color de marca** o **Corregido**
-si elegiste un tono legible. Elige un color o escribe un código para fijarlo a mano. Pulsa ✕ o borra
+**Claro** u **Oscuro** en cada valor en una estrecha. La casilla vacía indica el color **Calculado**.
+Botones principales también indica **Color de marca** o **Corregido** debajo de la casilla.
+Elige un color o escribe un código y verás **Fijado a mano** debajo de la casilla. Pulsa ✕ o borra
 el código para volver al valor que calcula Waitron. **Volver a calcularlos todos**, al
 final de Avanzado, después de las secciones, devuelve todos los valores a calculados, también los
 del texto; aparece desactivado mientras no hay nada fijado a mano. La sección **Texto** tiene las

@@ -222,7 +222,7 @@ describe("the Look card's Advanced section", () => {
     expect(saveTheme).not.toHaveBeenCalled();
     await expect.poll(() => disclosure(el).open).toBe(true);
     expect(disclosure(el).hasAttribute("has-error")).toBe(true);
-    expect(handCode(el, "light", "bg").error).toBe(t("appearance.bad_code"));
+    expect(handCode(el, "light", "bg").error).toBe("This colour code is invalid.");
     expect(handCode(el, "dark", "bg").error).toBe("");
     expect(await bottom(el)).toBe(t("form.fix_fields"));
     const inner = handCode(el, "light", "bg").shadowRoot!.querySelector("input");
@@ -240,7 +240,7 @@ describe("the Look card's Advanced section", () => {
     const { el } = await mountEditing();
     await typeHand(el, "light", "bg", "#12");
     await userEvent.click(button(el, "save"));
-    await expect.poll(() => handCode(el, "light", "bg").error).toBe(t("appearance.bad_code"));
+    await expect.poll(() => handCode(el, "light", "bg").error).toBe(t("form.invalid_colour_code"));
     await typeHand(el, "light", "bg", "#123456");
     expect(handCode(el, "light", "bg").error).toBe("");
     expect(await bottom(el)).toBe("");
@@ -256,7 +256,7 @@ describe("the Look card's Advanced section", () => {
     });
     await closeAdvanced(el);
     await userEvent.click(button(el, "save"));
-    await expect.poll(() => handCode(el, "light", "bg").error).toBe(t("appearance.bad_code"));
+    await expect.poll(() => handCode(el, "light", "bg").error).toBe(t("form.invalid_colour_code"));
     expect(disclosure(el).open).toBe(true);
     expect(await bottom(el)).toBe(t("form.fix_fields"));
     expect(button(el, "save").disabled).toBe(false);
@@ -371,7 +371,7 @@ describe("the Look card's Advanced section", () => {
     const { el } = await mountEditing();
     await typeHand(el, "light", "bg", "#12");
     await userEvent.click(button(el, "save"));
-    await expect.poll(() => handCode(el, "light", "bg").error).toBe(t("appearance.bad_code"));
+    await expect.poll(() => handCode(el, "light", "bg").error).toBe(t("form.invalid_colour_code"));
     const errors = advanced(el).errors;
     const corners = q(
       el,
@@ -644,7 +644,7 @@ describe("fixes and Undo in Advanced", () => {
       );
     await expect.poll(() => dialog.shadowRoot!.querySelector("wt-dialog")!.open).toBe(true);
     await userEvent.click(anyway()!);
-    await expect.poll(() => handCode(el, "light", "bg").error).toBe(t("appearance.bad_code"));
+    await expect.poll(() => handCode(el, "light", "bg").error).toBe(t("form.invalid_colour_code"));
     await press(el, "fix-all");
     expect(handCode(el, "light", "bg").error).toBe("");
     expect(await bottom(el)).toBe("");
@@ -739,12 +739,12 @@ describe("putting every colour back", () => {
       params: { field: "handSet.light.bg", reason: "bad_value" },
     });
     await userEvent.click(button(el, "save"));
-    await expect.poll(() => handCode(el, "light", "bg").error).toBe(t("appearance.bad_code"));
+    await expect.poll(() => handCode(el, "light", "bg").error).toBe(t("form.invalid_colour_code"));
     await pickBrandColour(el, "#b12525");
     await settle(el);
     expect(q(el, "[data-test=kept-note]")).not.toBeNull();
     expect(inAdvanced(el, "hand-fixed-light-text-muted")).not.toBeNull();
-    expect(handCode(el, "light", "bg").error).toBe(t("appearance.bad_code"));
+    expect(handCode(el, "light", "bg").error).toBe(t("form.invalid_colour_code"));
 
     await userEvent.click(button(el, "use-waitron"));
     await settle(el);

@@ -160,33 +160,29 @@ describe("opened", () => {
       }
   });
 
-  it("says how each value is set, bold when set by hand", async () => {
+  it("names a worked-out colour only in its empty box and keeps the other statuses", async () => {
     const el = await mount(CREAM);
     await open(el);
-    const bold = getComputedStyle(el).getPropertyValue("--wt-font-weight-bold").trim();
+    const normal = getComputedStyle(el).getPropertyValue("--wt-font-weight-normal").trim();
     const inner = (mode: string, key: string) =>
       codeField(el, mode, key).shadowRoot!.querySelector("input")!;
-    expect(getComputedStyle(inner("light", "bg")).fontWeight).toBe(bold);
-    expect(getComputedStyle(inner("dark", "bg")).fontWeight).not.toBe(bold);
+    expect(getComputedStyle(inner("dark", "bg")).fontWeight).toBe(normal);
     el.errors = { "handSet.light.bg": "x" };
     await el.updateComplete;
     await codeField(el, "light", "bg").updateComplete;
     const message = codeField(el, "light", "bg").shadowRoot!.querySelector("[data-error]")!;
-    expect(getComputedStyle(message).fontWeight).toBe(
-      getComputedStyle(el).getPropertyValue("--wt-font-weight-normal").trim(),
-    );
-    expect(getComputedStyle(inner("light", "bg")).fontWeight).toBe(bold);
+    expect(getComputedStyle(message).fontWeight).toBe(normal);
     expect(status(el, "light", "bg")).toBe("Set by hand");
     expect(workedOut(el, "light", "bg")).not.toBeNull();
     expect(codeField(el, "dark", "bg").value).toBe("");
     expect(codeField(el, "dark", "bg").hint).toBe("Worked out · #0b110d");
-    expect(status(el, "dark", "bg")).toBe("Worked out");
+    expect(el.shadowRoot!.querySelector("[data-test=hand-status-dark-bg]")).toBeNull();
     expect(workedOut(el, "dark", "bg")).toBeNull();
     expect(status(el, "light", "primary")).toBe("Brand colour");
     expect(status(el, "dark", "primary")).toBe("Fixed");
     const tag = q(el, "[data-test=hand-status-light-bg]") as HTMLElement & { tone?: string };
     expect([tag.localName, tag.tone]).toEqual(["wt-lozenge", "current"]);
-    expect(q(el, "[data-test=hand-status-dark-bg]").localName).toBe("span");
+    expect(q(el, "[data-test=hand-status-dark-primary]").localName).toBe("span");
     expect(codeField(el, "light", "primary").hint).toBe("Brand colour · #1e5b3a");
     expect(codeField(el, "dark", "primary").hint).toBe("Fixed · #4a8562");
 
@@ -195,6 +191,7 @@ describe("opened", () => {
     el.derived = deriveTheme(own.choices);
     await el.updateComplete;
     expect(status(el, "dark", "primary")).toBe("Set by hand");
+    expect(getComputedStyle(inner("light", "bg")).fontWeight).toBe(normal);
   });
 
   it("shows typed text over the colour, and the picker the colour set by hand or worked out", async () => {
@@ -485,7 +482,7 @@ describe("layout", () => {
     await el.updateComplete;
     const input = codeField(el, "light", "primary").shadowRoot!.querySelector("input")!;
     const tag = q(el, "[data-test=hand-status-light-primary]");
-    el.errors = { "handSet.light.primary": t("appearance.bad_code") };
+    el.errors = { "handSet.light.primary": t("form.invalid_colour_code") };
     await el.updateComplete;
     await codeField(el, "light", "primary").updateComplete;
     expect(codeField(el, "light", "primary").error).not.toBe("");
@@ -562,13 +559,13 @@ describe("layout", () => {
           const input = field.shadowRoot!.querySelector("input")!;
           const code = box(field.shadowRoot!.querySelector('[part="field"]')!);
           const chip = box(square(el, mode, "bg"));
-          const said = box(q(el, `[data-test=hand-status-${mode}-bg]`));
           expect(chip.height, mode).toBeCloseTo(code.height);
           expect(chip.width, mode).toBeCloseTo(code.height);
           expect(input.scrollWidth, mode).toBeLessThanOrEqual(input.clientWidth);
-          expect(said.top, mode).toBeGreaterThanOrEqual(code.bottom);
           const clear = workedOut(el, mode, "bg");
           if (mode === "light") {
+            const badge = box(q(el, "[data-test=hand-status-light-bg]"));
+            expect(badge.top).toBeGreaterThanOrEqual(code.bottom);
             expect(box(clear!).right).toBeLessThanOrEqual(code.right);
             expect(box(clear!).width).toBeGreaterThanOrEqual(44);
           } else {

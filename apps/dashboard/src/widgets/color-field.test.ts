@@ -202,15 +202,21 @@ describe("colourValueField", () => {
       expect(line.right).toBeLessThanOrEqual(box.right + 1);
   });
 
-  it("sets the code in the fixed-width font, and its error in the ordinary one", async () => {
+  it("uses the ordinary field font for the code and error", async () => {
     const { el } = await mountValue(options({ code: "#F8F1E", error: "Bad code" }));
     const field = codeField(el);
-    const mono = getComputedStyle(el).getPropertyValue("--wt-font-family-mono").trim();
     const input = field.shadowRoot!.querySelector("input")!;
-    expect(getComputedStyle(input).fontFamily).toBe(mono);
     const message = field.shadowRoot!.querySelector("[data-error]")!;
-    expect(getComputedStyle(message).fontFamily).not.toBe(mono);
-    expect(getComputedStyle(message).fontFamily).toBe(getComputedStyle(el).fontFamily);
+    expect(getComputedStyle(input).fontFamily).toBe(getComputedStyle(message).fontFamily);
+    expect(getComputedStyle(input).fontWeight).toBe(getComputedStyle(message).fontWeight);
+  });
+
+  it("rounds the colour square with the 8 px radius token", async () => {
+    const { el } = await mountValue(options());
+    const square = el.shadowRoot!.querySelector(".colour-square")!;
+    expect(getComputedStyle(square).borderRadius).toBe(
+      getComputedStyle(el).getPropertyValue("--wt-radius-md").trim(),
+    );
   });
 
   it("disables both while busy", async () => {

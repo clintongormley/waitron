@@ -718,9 +718,9 @@ export class LookCard extends LitElement {
   #errorsFor(draft: LookDraft): HandErrors {
     const errors: Partial<Record<HandField, string>> = {};
     if (this.submitted) {
-      for (const field of invalidHandCodes(draft)) errors[field] = t("appearance.bad_code");
+      for (const field of invalidHandCodes(draft)) errors[field] = t("form.invalid_colour_code");
     }
-    if (this.refusedHand) errors[this.refusedHand] = t("appearance.bad_code");
+    if (this.refusedHand) errors[this.refusedHand] = t("form.invalid_colour_code");
     if (!sameErrors(errors, this.#handErrors)) this.#handErrors = errors;
     return this.#handErrors;
   }
@@ -945,7 +945,7 @@ export class LookCard extends LitElement {
         };
         await this.#focusInvalid();
       } else if (code === "theme.invalid" && field === "brandColor") {
-        this.refusedCode = t("appearance.bad_brand_code");
+        this.refusedCode = t("form.invalid_colour_code");
         await this.#focusInvalid();
       } else if (code === "theme.invalid" && isHandField(field)) {
         this.refusedHand = field;
@@ -1026,7 +1026,7 @@ export class LookCard extends LitElement {
       this.submitted &&
       (invalidBrand || invalidHandCodes(draft).length > 0 || invalidTextCodes(draft).length > 0);
     const codeError =
-      this.submitted && invalidBrand ? t("appearance.bad_brand_code") : this.refusedCode;
+      this.submitted && invalidBrand ? t("form.invalid_colour_code") : this.refusedCode;
     const heldNote = invalidBrand
       ? fill("appearance.preview_held", {
           colour: draft.choices.brandColor ?? t("appearance.preview_waitron_colour"),

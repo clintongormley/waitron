@@ -536,7 +536,7 @@ it("refuses a colour code that is not #rrggbb beside its field, and saves once i
   expect(picker.value).toBe(defaultPage);
   await saveButton().click();
   await expect.element(colourField("Page colour")).toHaveAttribute("aria-invalid", "true");
-  await expect.element(page.getByText("Enter a colour code like #a12b3c.")).toBeVisible();
+  await expect.element(page.getByText("This colour code is invalid.")).toBeVisible();
   expect(await dialogMessageOf(modalOf(el))).toBe("Correct the highlighted fields to continue.");
   const field = colourField("Page colour").element();
   expect((field.getRootNode() as ShadowRoot).activeElement).toBe(field);

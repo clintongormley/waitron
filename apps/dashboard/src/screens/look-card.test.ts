@@ -671,9 +671,7 @@ describe("editing the Look card in place", () => {
     await userEvent.click(button(el, "save"));
     await el.updateComplete;
     expect(saveTheme).not.toHaveBeenCalled();
-    expect(codeField(el).error).toBe(
-      "A colour code is # and six characters from 0–9 and a–f, like #b12525.",
-    );
+    expect(codeField(el).error).toBe("This colour code is invalid.");
     expect(await bottom(el)).toBe(t("form.fix_fields"));
     expect(button(el, "save").disabled).toBe(true);
     await expect.poll(() => el.shadowRoot!.activeElement).toBe(codeField(el));
@@ -692,9 +690,7 @@ describe("editing the Look card in place", () => {
       params: { field: "brandColor", reason: "bad_value" },
     });
     await userEvent.click(button(el, "save"));
-    await expect
-      .poll(() => codeField(el).error)
-      .toBe("A colour code is # and six characters from 0–9 and a–f, like #b12525.");
+    await expect.poll(() => codeField(el).error).toBe("This colour code is invalid.");
     expect(await bottom(el)).toBe(t("form.fix_fields"));
     expect(button(el, "save").disabled).toBe(false);
     await expect.poll(() => el.shadowRoot!.activeElement).toBe(codeField(el));

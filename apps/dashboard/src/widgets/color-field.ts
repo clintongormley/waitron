@@ -17,7 +17,6 @@ export const colourValueStyles = css`
     min-width: 0;
   }
   .colour-value > wt-input[data-has-code]::part(native) {
-    font-family: var(--wt-font-family-mono);
   }
   .colour-value > wt-input::part(native)::placeholder {
     font-size: var(--wt-font-size-sm);
@@ -32,7 +31,7 @@ export const colourValueStyles = css`
     block-size: var(--wt-field-height);
     padding: 0;
     border: 1px solid var(--wt-color-border);
-    border-radius: var(--wt-radius-sm);
+    border-radius: var(--wt-radius-md);
     cursor: pointer;
     forced-color-adjust: none;
   }
