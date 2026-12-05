@@ -120,6 +120,27 @@ test("keeps a native totals row under sorted report rows and follows column choi
   expect(root.querySelector("tfoot tr")?.textContent).toContain("€24.00");
 });
 
+test("keeps a tree report total below sorted branches and exposes their row headings", async () => {
+  const el = await table({
+    report: true,
+    rowParent: (row) => row.parent,
+    rowCollapsible: () => false,
+    columns: [
+      { ...nameColumn, rowHeader: true, sortValue: (row) => row.name },
+      { key: "amount", label: "Amount", cell: () => 4, numeric: true },
+    ],
+    totalsRows: [{ label: "Total", cells: { amount: html`<span>12</span>` } }],
+  });
+  const root = el.shadowRoot!;
+  expect(root.querySelector("tfoot span")?.textContent).toBe("12");
+  await userEvent.click(page.elementLocator(root.querySelector('[data-sort="name"]')!));
+  expect(
+    [...root.querySelectorAll("tbody th[role=rowheader]")].map((cell) => cell.textContent!.trim()),
+  ).toEqual(["Drinks", "Food", "Eggs"]);
+  expect(root.querySelector("table")?.lastElementChild?.localName).toBe("tfoot");
+  expect(root.querySelector("tfoot th")?.textContent?.trim()).toBe("Total");
+});
+
 test.each(["selection", "row controls"])(
   "leaves totals out of a table with %s",
   async (control) => {

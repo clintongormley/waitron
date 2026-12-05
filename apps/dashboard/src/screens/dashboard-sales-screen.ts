@@ -26,7 +26,6 @@ import type {
   CashUpDto,
   CategoryReportMode,
   CategorySalesDto,
-  CategoryTotalDto,
   ClosureSummaryDto,
   DailyCloseDto,
   ReportPrinter,
@@ -36,25 +35,11 @@ import type {
   VatSummaryDto,
 } from "../api/reporting-api.js";
 import { today } from "../date-utils.js";
-import { PATH_SEPARATOR } from "../widgets/category-form.js";
+import { categorySalesStyles, renderCategorySales } from "../widgets/category-sales-table.js";
 
 const money = (value: string): string => formatMoney(value, currentLocale());
 
 type TenderRow = TenderMethodRow & { key: string; device: string };
-
-interface CategoryRow {
-  kind: CategoryTotalDto["kind"] | "direct";
-  label: string;
-  /** The ancestors' names, before the row's own. */
-  path: string[];
-  /** A category's ancestors are its path and are shown; Not recorded is no category, so under it
-   * they are only read out. */
-  pathShown: boolean;
-  depth: number;
-  gross: string;
-  net: string;
-  parent: boolean;
-}
 
 /**
  * A single day (`from === to`) shows the full daily close; a range shows a period roll-up of VAT and
@@ -74,6 +59,7 @@ export class SalesScreen extends LitElement {
     pageTitleStyles,
     metricStyles,
     topSellersStyles,
+    categorySalesStyles,
     css`
       :host {
         display: block;
@@ -162,25 +148,6 @@ export class SalesScreen extends LitElement {
       .choice input {
         margin: 0;
         accent-color: var(--wt-color-primary);
-      }
-      th.cat-name {
-        padding-inline-start: calc(var(--wt-space-2) + var(--depth, 0) * var(--wt-space-4));
-        overflow-wrap: anywhere;
-      }
-      /* The name column takes the spare width, so the amounts sit together at the right. */
-      th.name-col {
-        width: 100%;
-      }
-      tr.direct th,
-      tr.leaf th {
-        font-weight: var(--wt-font-weight-normal);
-      }
-      tr.direct th {
-        color: var(--wt-color-text-muted);
-      }
-      .path {
-        color: var(--wt-color-text-muted);
-        font-weight: var(--wt-font-weight-normal);
       }
       .warning {
         margin: var(--wt-space-2) 0;
@@ -547,124 +514,9 @@ export class SalesScreen extends LitElement {
               </p>`
             : nothing
         }
-        ${this.categories ? this.#renderCategoryReport(this.categories) : nothing}
-        ${this.#renderPrint()}
+        ${this.categories ? renderCategorySales(this.categories) : nothing} ${this.#renderPrint()}
       </section>
     `;
-  }
-
-  #renderCategoryReport(report: CategorySalesDto): TemplateResult {
-    if (report.tree.length === 0) {
-      return html`<p class="muted" data-test="categories-empty">${t("sales.empty_sellers")}</p>`;
-    }
-    const rows = report.tree.flatMap((node) => this.#categoryRows(node, []));
-    return html`
-      ${
-        report.grossComplete
-          ? nothing
-          : html`<p class="warning" id="gross-incomplete" data-test="gross-incomplete">
-              ${
-                report.linesWithoutGross === 1
-                  ? t("sales.gross_incomplete_one")
-                  : fill("sales.gross_incomplete", { count: String(report.linesWithoutGross) })
-              }
-            </p>`
-      }
-      <table data-test="category-table">
-        <thead>
-          <tr>
-            <th scope="col" class="name-col">${t("sales.category")}</th>
-            <th scope="col" class="num">${t("sales.gross")}</th>
-            <th scope="col" class="num">${t("sales.net")}</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${rows.map(
-            (row) =>
-              html`<tr
-                data-test="category-row"
-                data-depth=${row.depth}
-                data-kind=${row.kind}
-                class=${row.kind === "direct" ? "direct" : row.parent ? "parent" : "leaf"}
-              >
-                <th scope="row" class="cat-name" style="--depth: ${row.depth}">
-                  ${
-                    row.path.length === 0
-                      ? nothing
-                      : row.pathShown
-                        ? html`<span class="path" data-test="category-path"
-                            >${row.path.join(PATH_SEPARATOR)}${PATH_SEPARATOR}</span
-                          >`
-                        : html`<span class="visually-hidden"
-                            >${row.path.join(PATH_SEPARATOR)}${PATH_SEPARATOR}</span
-                          >`
-                  }<span data-test="category-label">${row.label}</span>
-                </th>
-                <td class="num" data-test="category-gross">${money(row.gross)}</td>
-                <td class="num" data-test="category-net">${money(row.net)}</td>
-              </tr>`,
-          )}
-        </tbody>
-        <tfoot>
-          <tr>
-            <th scope="row">${t("sales.total")}</th>
-            <td
-              class="num"
-              data-test="category-total-gross"
-              aria-describedby=${report.grossComplete ? nothing : "gross-incomplete"}
-            >
-              ${money(report.gross)}
-            </td>
-            <td class="num" data-test="category-total-net">${money(report.net)}</td>
-          </tr>
-        </tfoot>
-      </table>
-    `;
-  }
-
-  #categoryName(node: CategoryTotalDto): string {
-    if (node.kind === "uncategorised") return t("sales.uncategorised");
-    if (node.kind === "not_recorded") return t("sales.not_recorded");
-    if (node.kind === "payments_on_account") return t("sales.payments_on_account");
-    if (node.kind === "set_menus") return t("sales.set_menus");
-    if (node.kind === "custom_items") return t("sales.custom_items");
-    return node.name;
-  }
-
-  /** Depth first; before a parent's children, the part of it no child accounts for, when it has one. */
-  #categoryRows(node: CategoryTotalDto, path: string[]): CategoryRow[] {
-    const name = this.#categoryName(node);
-    const parent = node.children.length > 0;
-    const rows: CategoryRow[] = [
-      {
-        kind: node.kind,
-        label: name,
-        path,
-        pathShown: node.kind === "category",
-        depth: node.depth,
-        gross: node.gross,
-        net: node.net,
-        parent,
-      },
-    ];
-    const inside = [...path, name];
-    if (parent && node.direct.lines > 0) {
-      const category = node.kind !== "not_recorded";
-      rows.push({
-        kind: "direct",
-        label: category
-          ? fill("sales.directly_in", { name: inside.join(PATH_SEPARATOR) })
-          : t("sales.no_category_recorded"),
-        path: category ? [] : inside,
-        pathShown: false,
-        depth: node.depth + 1,
-        gross: node.direct.gross,
-        net: node.direct.net,
-        parent: false,
-      });
-    }
-    for (const child of node.children) rows.push(...this.#categoryRows(child, inside));
-    return rows;
   }
 
   #renderReportPrinter(): TemplateResult {
@@ -901,7 +753,8 @@ export class SalesScreen extends LitElement {
       quantity: t("sales.quantity"),
       total: t("sales.total"),
       empty: t("sales.empty_sellers"),
-      emptyTest: "empty",
+      heading: t("sales.top_sellers_title"),
+      viewKey: "waitron.sales.top-sellers",
     };
   }
 }

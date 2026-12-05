@@ -75,13 +75,12 @@ async function rowLabels(): Promise<[string, string, string][]> {
   const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api: stubApi() });
   await new Promise((r) => setTimeout(r, 0));
   await el.updateComplete;
-  return [...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-test=category-row]")].map(
-    (row) => [
-      row.querySelector("[data-test=category-label]")!.textContent!.trim(),
-      row.dataset.kind!,
-      String(row.querySelector("[data-test=category-path]")),
-    ],
-  );
+  const table = el.shadowRoot!.querySelector("[data-test=category-table]")!;
+  return [...table.shadowRoot!.querySelectorAll<HTMLElement>("tbody [data-row-key]")].map((row) => [
+    row.querySelector("[data-test=category-label]")!.textContent!.trim(),
+    row.querySelector<HTMLElement>("[data-test=category-label]")!.dataset.kind!,
+    String(row.querySelector('[part="category-path"]')),
+  ]);
 }
 
 afterEach(() => {

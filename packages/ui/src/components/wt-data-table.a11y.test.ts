@@ -49,6 +49,33 @@ describe.each(["light", "dark"] as const)("report totals a11y (%s)", (theme) => 
   });
 });
 
+test.each(["light", "dark"] as const)(
+  "tree report keeps its name and total roles (%s)",
+  async (theme) => {
+    const el = (await mountThemed(
+      '<wt-data-table report aria-label="Sales"></wt-data-table>',
+      theme,
+    )) as WtDataTable<string>;
+    el.columns = [
+      { key: "name", label: "Name", rowHeader: true, cell: (row) => row },
+      { key: "amount", label: "Amount", numeric: true, cell: () => "4" },
+    ];
+    el.rows = ["Drinks", "Wine"];
+    el.rowKey = (row) => row;
+    el.rowParent = (row) => (row === "Wine" ? "Drinks" : null);
+    el.rowCollapsible = () => false;
+    el.totalsRows = [{ label: "Total", cells: { amount: "8" } }];
+    await el.updateComplete;
+    const root = el.shadowRoot!;
+    expect(root.querySelector("[role=treegrid]")?.getAttribute("aria-label")).toBe("Sales");
+    expect(
+      root.querySelector("tfoot[role=rowgroup] tr[role=row] [role=rowheader]")?.textContent?.trim(),
+    ).toBe("Total");
+    expect(root.querySelector("tfoot [role=gridcell]")?.textContent?.trim()).toBe("8");
+    await expectNoA11yViolations(host);
+  },
+);
+
 describe.each(["light", "dark"] as const)("server-paged table a11y (%s)", (theme) => {
   test.each(["page", "loading", "empty", "error", "read error", "dates"])("%s", async (state) => {
     const el = (await mountThemed(

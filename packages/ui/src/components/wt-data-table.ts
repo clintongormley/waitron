@@ -48,7 +48,7 @@ import { revealFocusedTableControl } from "./wt-data-table-focus.js";
 import { tableFilterStyles } from "./wt-data-table-filter-styles.js";
 import { mergeColumnOrder } from "./wt-data-table-column-order.js";
 import {
-  renderFlatTableCell,
+  renderTableCell,
   renderTableTotals,
   tableReportStyles,
   type DataTableTotalsRow,
@@ -105,7 +105,7 @@ export interface DataTableColumn<Row> {
   align?: "start" | "end";
   /** Aligns the heading and values to the end and gives digits equal width. */
   numeric?: boolean;
-  /** A native row heading for flat reports without a row click action. */
+  /** A native row heading for reports without a row click action. */
   rowHeader?: boolean;
   /** Offers the column in the column chooser, shown or hidden until the person chooses. Absent, the
    * column is always shown. A hidden column still filters and is still searched, but does not sort. */
@@ -3206,7 +3206,10 @@ export class WtDataTable<Row = unknown> extends LitElement {
     const { visible, ranks: searchRanks, filterMatches, hasFilters } = this.#searched();
     const isTree = this.rowParent !== undefined;
     const showTotals =
-      this.totalsRows.length > 0 && !isTree && !this.selectable && this.rowControls === undefined;
+      this.totalsRows.length > 0 &&
+      !this.selectable &&
+      this.rowControls === undefined &&
+      (!isTree || (this.report && !this.rowRepeatsHeadings));
     if (this.rows.length === 0 && !showTotals) {
       const empty = this.readError ? nothing : tableMessage(this.emptyMessage, "empty-action");
       return this.keepToolbarWhenEmpty ||
@@ -3271,7 +3274,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
                   <tr data-row-key=${key} class=${classMap({ clickable: clicks })}>
                     ${this.#renderSelectCell(key, row, false)}
                     ${shown.map((column, ci) =>
-                      renderFlatTableCell(
+                      renderTableCell(
                         column,
                         cellParts,
                         html`
@@ -3328,6 +3331,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
       html`<div class="scroll" tabindex="0" role="region" aria-label=${label ?? nothing}>
         <table
           role="treegrid"
+          aria-label=${this.report ? (label ?? nothing) : nothing}
           ?data-selectable=${this.selectable}
           ?data-center-controls=${this.rowControls !== undefined && this.rowControlsAlign === "center"}
           data-locked-columns=${widths ? "" : nothing}
@@ -3386,88 +3390,82 @@ export class WtDataTable<Row = unknown> extends LitElement {
                     rowColumns,
                     (column) => column.key,
                     (column, ci) =>
-                      html`<td
-                        role="gridcell"
-                        colspan=${ci === 0 && span > 1 ? span : nothing}
-                        part=${cellParts || nothing}
-                        data-align=${column.numeric ? "end" : (column.align ?? "start")}
-                        ?data-numeric=${column.numeric}
-                        data-pinned=${column.pinned ?? nothing}
-                        data-actions=${column.key === "actions" ? "" : nothing}
-                        data-row-activate=${column.activatesRow === false ? "false" : nothing}
-                        @click=${
-                          column.pinned && column.activatesRow !== false && activate !== undefined
-                            ? (event: Event) => {
-                                if (event.target === event.currentTarget) activate(event);
-                              }
-                            : nothing
-                        }
-                      >
-                        ${
-                          column === shown[activatorColumn]
-                            ? html`${
-                                toggles
-                                  ? html`<button
-                                      class="row-activate"
-                                      aria-label=${toggleLabel}
-                                      aria-expanded=${String(expanded)}
-                                      @click=${(event: Event) => {
-                                        event.stopPropagation();
-                                        this.#toggle(key);
-                                      }}
-                                    ></button>`
-                                  : clicks
+                      renderTableCell(
+                        column,
+                        cellParts,
+                        html`
+                          ${
+                            column === shown[activatorColumn]
+                              ? html`${
+                                  toggles
                                     ? html`<button
                                         class="row-activate"
-                                        aria-label=${this.rowClickLabel(row)}
-                                        @click=${(event: Event) =>
-                                          this.rowClick!(row, event.currentTarget as HTMLElement)}
+                                        aria-label=${toggleLabel}
+                                        aria-expanded=${String(expanded)}
+                                        @click=${(event: Event) => {
+                                          event.stopPropagation();
+                                          this.#toggle(key);
+                                        }}
                                       ></button>`
-                                    : nothing
-                              }`
-                            : nothing
-                        }
-                        ${
-                          ci === 0
-                            ? html`<span
-                                class="tree-cell"
-                                part="tree-cell"
-                                style=${`--tree-depth: ${joined ? depth - 1 : depth}`}
-                              >
-                                ${
-                                  !branch
-                                    ? this.hideTreeSpacer
-                                      ? nothing
-                                      : html`<span class="tree-spacer" part="tree-indent"></span>`
-                                    : toggles
-                                      ? html`<span
-                                          class="tree-arrow"
-                                          part="tree-indent"
-                                          aria-hidden="true"
-                                          ><wt-icon name="chevron-down" size="sm"></wt-icon
-                                        ></span>`
-                                      : html`<button
-                                          class="tree-toggle"
-                                          part=${`tree-toggle ${this.rowToggleParts?.(row) ?? ""}`.trim()}
-                                          aria-label=${toggleLabel}
-                                          aria-expanded=${String(expanded)}
-                                          @click=${(event: Event) => {
-                                            event.stopPropagation();
-                                            this.#toggle(key);
-                                          }}
-                                        >
-                                          <wt-icon
-                                            name="chevron-down"
-                                            size="sm"
+                                    : clicks
+                                      ? html`<button
+                                          class="row-activate"
+                                          aria-label=${this.rowClickLabel(row)}
+                                          @click=${(event: Event) =>
+                                            this.rowClick!(row, event.currentTarget as HTMLElement)}
+                                        ></button>`
+                                      : nothing
+                                }`
+                              : nothing
+                          }
+                          ${
+                            ci === 0
+                              ? html`<span
+                                  class="tree-cell"
+                                  part="tree-cell"
+                                  style=${`--tree-depth: ${joined ? depth - 1 : depth}`}
+                                >
+                                  ${
+                                    !branch
+                                      ? this.hideTreeSpacer
+                                        ? nothing
+                                        : html`<span class="tree-spacer" part="tree-indent"></span>`
+                                      : toggles
+                                        ? html`<span
+                                            class="tree-arrow"
+                                            part="tree-indent"
                                             aria-hidden="true"
-                                          ></wt-icon>
-                                        </button>`
-                                }
-                                ${column.cell(row, cellContext)}
-                              </span>`
-                            : column.cell(row, cellContext)
-                        }
-                      </td>`,
+                                            ><wt-icon name="chevron-down" size="sm"></wt-icon
+                                          ></span>`
+                                        : html`<button
+                                            class="tree-toggle"
+                                            part=${`tree-toggle ${this.rowToggleParts?.(row) ?? ""}`.trim()}
+                                            aria-label=${toggleLabel}
+                                            aria-expanded=${String(expanded)}
+                                            @click=${(event: Event) => {
+                                              event.stopPropagation();
+                                              this.#toggle(key);
+                                            }}
+                                          >
+                                            <wt-icon
+                                              name="chevron-down"
+                                              size="sm"
+                                              aria-hidden="true"
+                                            ></wt-icon>
+                                          </button>`
+                                  }
+                                  ${column.cell(row, cellContext)}
+                                </span>`
+                              : column.cell(row, cellContext)
+                          }
+                        `,
+                        column.pinned && column.activatesRow !== false && activate !== undefined
+                          ? (event: Event) => {
+                              if (event.target === event.currentTarget) activate(event);
+                            }
+                          : undefined,
+                        ci === 0 ? span : 1,
+                      ),
                   )}
                 </tr>`;
                 return this.rowRepeatsHeadings?.(row)
@@ -3476,6 +3474,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
               },
             )}
           </tbody>
+          ${showTotals && shown.length > 0 ? renderTableTotals(this.totalsRows, shown, true) : nothing}
         </table>
       </div>`,
     );

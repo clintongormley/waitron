@@ -2759,11 +2759,14 @@ and tables with fewer than two movable columns. Browser tests check each added c
 Set `report` for one-line report rows at `--wt-tap-min` height. Mark numeric columns with
 `numeric: true` to align the headings and values to the right and give digits equal width.
 Sort on the raw number, even when the displayed value contains a currency sign or thousands
-separator. In a flat report without a row click action, use `rowHeader: true` for the column
-that names each row. Give the same report a separate `viewKey` on each screen that shows it.
+separator. Use `rowHeader: true` for the column that names each row in a report without a row click
+action. For an always-open report tree, give the table a name, set `rowCollapsible` to return false,
+and use `hide-tree-spacer`. Give the same report a separate `viewKey` on each screen that shows it.
 
-Give a flat report without row selection or row controls `totalsRows` to show the report's supplied
-totals below the detail. Each row has a `label` for the first column and `cells` keyed by column.
+Give a report without row selection or row controls `totalsRows` to show the report’s supplied
+totals below the detail. Use a single heading row in a tree report with totals. Each total row has a
+`label` for the first column and `cells` keyed by column. A total cell accepts text, numbers or Lit
+markup, as when Sales by category includes its incomplete gross warning with the gross amount.
 The totals stay under their headings as staff sort the details or customise the columns. Headings
 and totals also show when the report has no detail rows. Make columns with totals required when
 staff always need to see those figures.
