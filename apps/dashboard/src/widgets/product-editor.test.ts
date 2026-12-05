@@ -325,7 +325,7 @@ it("Details shows one summary row per group that has something set", async () =>
   const rows = folded(el, "details").summaryRows;
   expect(rows.map(({ fields }) => fields.map(({ label }) => label))).toEqual([
     [t("editor.kitchen_name")],
-    [t("editor.customer_name"), t("editor.description")],
+    [`${t("editor.customer_name")} · English`, `${t("editor.description")} · English`],
     [t("modifiers.allergens")],
     [t("editor.takeaway_vat")],
   ]);
@@ -436,6 +436,12 @@ const DETAILS_PART_LABELS = {
 /** The named values one group contributes to the Details line, in the line's order. */
 function detailsPart(el: ProductEditor, part: keyof typeof DETAILS_PART_LABELS) {
   const labels = DETAILS_PART_LABELS[part]();
+  if (part === "descriptors") {
+    const row = folded(el, "details").summaryRows.find(({ fields }) =>
+      fields.some(({ label }) => labels.some((field) => label.startsWith(`${field} · `))),
+    );
+    return row?.fields ?? [];
+  }
   return summaryOf(el, "details").filter(({ label }) => labels.includes(label));
 }
 async function openSection(el: ProductEditor, name: string) {
@@ -3649,8 +3655,9 @@ it("summarises Details' groups from their filled-in values", async () => {
   ]);
   // The image is not on the line: the photo sits beside Name.
   expect(detailsPart(el, "descriptors")).toEqual([
-    { label: t("editor.customer_name"), value: "Inglés: House coffee · Español: Café de la casa" },
-    { label: t("editor.description"), value: "Inglés: Freshly roasted" },
+    { label: `${t("editor.customer_name")} · Inglés`, value: "House coffee" },
+    { label: "Español", value: "Café de la casa" },
+    { label: `${t("editor.description")} · Inglés`, value: "Freshly roasted" },
   ]);
   // The dashboard's shipped locale is Spanish, so these summaries are the Spanish strings.
   expect(detailsPart(el, "nutrition")).toEqual([
@@ -6444,21 +6451,19 @@ it("rows each language's customer-facing name and description in the languages' 
     description: { es: " ", en: "Seared" },
   });
   expect(detailsPart(el, "descriptors")).toEqual([
-    {
-      label: t("editor.customer_name"),
-      value: "Español: Solomillo de ternera · Inglés: Beef tenderloin",
-    },
-    { label: t("editor.description"), value: "Inglés: Seared" },
+    { label: `${t("editor.customer_name")} · Español`, value: "Solomillo de ternera" },
+    { label: "Inglés", value: "Beef tenderloin" },
+    { label: `${t("editor.description")} · Inglés`, value: "Seared" },
   ]);
   el = await mountWith({ customerName: { es: " " }, description: { es: "Sellado" } });
   expect(detailsPart(el, "descriptors")).toEqual([
-    { label: t("editor.description"), value: "Español: Sellado" },
+    { label: `${t("editor.description")} · Español`, value: "Sellado" },
   ]);
   el = await mountWith({ customerName: null, description: null });
   expect(detailsPart(el, "descriptors")).toEqual([]);
 });
 
-it("draws the On the menu row as named values, only the field names marked as names", async () => {
+it("names a field once and identifies each translation in the folded summary", async () => {
   inLocale("es-ES");
   const long = (word: string) => Array.from({ length: 60 }, () => word).join(" ");
   const { el } = await mountWidget<ProductEditor>("dashboard-product-editor", {
@@ -6478,10 +6483,14 @@ it("draws the On the menu row as named values, only the field names marked as na
   expect(rows.length).toBeGreaterThan(1);
   const summary = rows[1]!;
   expect([...summary.querySelectorAll(".summary-label")].map((label) => label.textContent)).toEqual(
-    [`${t("editor.customer_name")}:`, `${t("editor.description")}:`],
+    [
+      `${t("editor.customer_name")} · Inglés:`,
+      "Español:",
+      `${t("editor.description")} · Inglés:`,
+      "Español:",
+    ],
   );
-  // The language names are plain text: only the field names are marked.
-  expect(summary.textContent).toContain("Inglés: ");
+  expect(summary.textContent).toContain(`Inglés: ${long("tenderloin")}`);
 });
 
 it("starts another product with the image library closed", async () => {
@@ -6558,7 +6567,7 @@ it("Details names only the languages that have text", async () => {
     units: [unit],
   });
   expect(detailsPart(el, "descriptors")).toEqual([
-    { label: t("editor.customer_name"), value: "Inglés: Battered hake" },
+    { label: `${t("editor.customer_name")} · Inglés`, value: "Battered hake" },
   ]);
 });
 
@@ -6730,7 +6739,7 @@ it("shows folded what a variant will use where its parent has nothing set either
   });
   expect(detailsPart(el, "kitchen")).toEqual([{ label: t("editor.kitchen_name"), value: "GLS" }]);
   expect(detailsPart(el, "descriptors")).toEqual([
-    { label: t("editor.customer_name"), value: "Inglés: A glass" },
+    { label: `${t("editor.customer_name")} · Inglés`, value: "A glass" },
   ]);
   expect(detailsPart(el, "nutrition")).toEqual([
     {
@@ -6749,7 +6758,7 @@ it("shows folded what a variant will use where its parent has nothing set either
   });
   expect(detailsPart(el, "kitchen")).toEqual([{ label: t("editor.kitchen_name"), value: "GLS" }]);
   expect(detailsPart(el, "descriptors")).toEqual([
-    { label: t("editor.customer_name"), value: "Inglés: A glass" },
+    { label: `${t("editor.customer_name")} · Inglés`, value: "A glass" },
   ]);
 });
 
@@ -6757,7 +6766,7 @@ it("shows no parent description folded for a variant described only in a languag
   inLocale("es-ES");
   const el = await mountVariant({ ...glass, description: { fr: "Glacé" } });
   expect(detailsPart(el, "descriptors")).toEqual([
-    { label: t("editor.customer_name"), value: "Inglés: A glass" },
+    { label: `${t("editor.customer_name")} · Inglés`, value: "A glass" },
   ]);
 });
 
@@ -6775,8 +6784,8 @@ it("shows a variant's own values folded as its own, never as placeholders", asyn
     { label: t("editor.summary_course"), value: "Desserts" },
   ]);
   expect(detailsPart(el, "descriptors")).toEqual([
-    { label: t("editor.customer_name"), value: "Inglés: A glass" },
-    { label: t("editor.description"), value: "Inglés: Iced" },
+    { label: `${t("editor.customer_name")} · Inglés`, value: "A glass" },
+    { label: `${t("editor.description")} · Inglés`, value: "Iced" },
   ]);
   expect(detailsPart(el, "nutrition")).toEqual([
     { label: t("modifiers.allergens"), value: allergenName("eggs") },

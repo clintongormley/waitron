@@ -1134,13 +1134,6 @@ export class ProductEditor extends LitElement {
     >`;
   }
 
-  /** Each language that has text, in the languages' order; `""` when none has. */
-  private languagesLine(value: LocalizedText | null): string {
-    return namesLine(this.locales, value ?? {})
-      .map(({ label, value }) => `${label}: ${value}`)
-      .join(SUMMARY_SEPARATOR);
-  }
-
   private renderName(fields: FieldContext) {
     const name = textField(
       fields,
@@ -1215,12 +1208,17 @@ export class ProductEditor extends LitElement {
   }
 
   private descriptorsSummary(): SummaryField[] {
-    const customerName = this.languagesLine(this.draft.customerName);
-    const description = this.languagesLine(this.draft.description);
     return [
-      ...(customerName ? [{ label: t("editor.customer_name"), value: customerName }] : []),
-      ...(description ? [{ label: t("editor.description"), value: description }] : []),
+      ...this.translatedSummary(t("editor.customer_name"), this.draft.customerName),
+      ...this.translatedSummary(t("editor.description"), this.draft.description),
     ];
+  }
+
+  private translatedSummary(field: string, text: LocalizedText | null): SummaryField[] {
+    return namesLine(this.locales, text ?? {}).map(({ label: language, value }, index) => ({
+      label: index === 0 ? `${field} · ${language}` : language,
+      value,
+    }));
   }
 
   private renderDescriptors() {

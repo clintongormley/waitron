@@ -217,7 +217,7 @@ export function changeLines(
         .map((language) =>
           fill("menu_patch.change_line", {
             item,
-            field: `${label} (${formLanguageName(language)})`,
+            field: `${label} · ${formLanguageName(language)}:`,
             from: words(field, before[language] ?? null, false),
             to: words(field, after[language] ?? "", true),
           }),
