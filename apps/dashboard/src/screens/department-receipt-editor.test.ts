@@ -464,7 +464,7 @@ it.each(["success", "refusal"] as const)(
     } else {
       await expect
         .poll(() => receiptRoot(el).querySelector("wt-form-actions")!.error)
-        .toBe("Something went wrong, try again");
+        .toBe("Request unsuccessful, please try again.");
       expect(native.checked).toBe(false);
       expect(receiptSave(el).disabled).toBe(false);
     }

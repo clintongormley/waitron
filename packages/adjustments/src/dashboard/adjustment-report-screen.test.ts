@@ -641,7 +641,7 @@ describe("the range", () => {
     const alert = part(el, "load-error")!;
     expect(alert.getAttribute("role")).toBe("alert");
     expect(text(alert)).toBe(
-      "The adjustment report could not be loaded: Something went wrong, try again",
+      "The adjustment report could not be loaded: Request unsuccessful, please try again.",
     );
     expect(part(el, "people")).toBeNull();
     expect(part(el, "summary")).toBeNull();
@@ -848,7 +848,7 @@ describe("the drill-down", () => {
     await open(el, ALEX);
     const table = part(el, "entries") as HTMLElement & { errorMessage: string };
     expect(table.errorMessage).toBe(
-      "These adjustments could not be loaded: Something went wrong, try again",
+      "These adjustments could not be loaded: Request unsuccessful, please try again.",
     );
   });
 
@@ -940,7 +940,7 @@ describe("more of a long list", () => {
     const alert = part(el, "more-error")!;
     expect(alert.getAttribute("role")).toBe("alert");
     expect(text(alert)).toBe(
-      "More adjustments could not be loaded: Something went wrong, try again",
+      "More adjustments could not be loaded: Request unsuccessful, please try again.",
     );
     expect(keys(el)).toEqual(["e3", "e2", "e1"]);
     expect(part(el, "show-more")!.hasAttribute("loading")).toBe(false);

@@ -22,13 +22,25 @@ it("resolves a registered code to its English copy", () => {
 
 it("degrades an unregistered code to GENERIC, never the raw code", () => {
   const message = codeMessage("totally.made.up", "en");
-  expect(message).toBe("Something went wrong, try again");
+  expect(message).toBe("Request unsuccessful, please try again.");
   expect(message).not.toBe("totally.made.up");
+});
+
+it("words GENERIC in every language the dashboard offers", () => {
+  expect(codeMessage("totally.made.up", "es")).toBe(
+    "No se pudo completar la solicitud. Inténtalo de nuevo.",
+  );
+  expect(codeMessage("totally.made.up", "ca-ES")).toBe(
+    "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
+  );
+  expect(codeMessage("totally.made.up", "ca-ES-valencia")).toBe(
+    "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
+  );
 });
 
 it("degrades a prototype-chain code (toString/constructor) to GENERIC, never undefined", () => {
   for (const code of ["toString", "constructor", "valueOf", "hasOwnProperty"]) {
-    expect(codeMessage(code, "en")).toBe("Something went wrong, try again");
+    expect(codeMessage(code, "en")).toBe("Request unsuccessful, please try again.");
   }
 });
 

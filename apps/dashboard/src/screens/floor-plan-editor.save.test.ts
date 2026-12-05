@@ -341,7 +341,7 @@ it("a failed re-read after a save shows as a read's failure, and the next Save s
   const el = await open(stubApi({ saveFloorPlan, getFloorPlan }));
   await fromCanvas(el, "floor-plan-change", { draft: withT5() });
   await press(el, "save");
-  expect(message(el)).toBe("Something went wrong, try again");
+  expect(message(el)).toBe("Request unsuccessful, please try again.");
   expectSave(el, "quiet");
   await move(el, "m5", 22);
   expect(message(el)).toBe("");
@@ -527,11 +527,11 @@ it("a read's failure does not replace an action's message", async () => {
   await press(el, "save");
   await move(el, "m1", 6);
   await press(el, "save");
-  expect(message(el)).toBe("Something went wrong, try again");
+  expect(message(el)).toBe("Request unsuccessful, please try again.");
   reread.reject({ code: "connection.failed" });
   await flush(el);
   expect(getFloorPlan).toHaveBeenCalledTimes(2);
-  expect(message(el)).toBe("Something went wrong, try again");
+  expect(message(el)).toBe("Request unsuccessful, please try again.");
   expect(placed(el, "m1").x).toBe(6);
 });
 
@@ -794,7 +794,7 @@ it("a successful Reload clears every message", async () => {
   await move(el, "m1", 5);
   await press(el, "save");
   await press(el, "save");
-  expect(message(el)).toBe("Something went wrong, try again");
+  expect(message(el)).toBe("Request unsuccessful, please try again.");
   await press(el, "load-newer");
   expect(message(el)).toBe("");
   expect(button(el, "load-newer")).toBeNull();

@@ -198,8 +198,8 @@ for (const discovery of [false, true]) {
       finish();
     }
     await expect
-      .poll(() => q(screen, "[role=alert]")?.textContent)
-      .toBe(codeMessage("connection.failed"));
+      .poll(() => q(screen, "[data-first-read-failed] [role=alert]")?.textContent?.trim())
+      .toBe("Couldn't load your card readers. The box didn't answer.");
     expect(unload()).toBe(false);
   });
 }

@@ -14,7 +14,7 @@ afterEach(() => {
   setLocale("en-GB");
 });
 
-const OFFLINE = "This browser could not connect to Waitron. Check your connection and try again.";
+const OFFLINE = "This browser could not connect to Waitron.";
 const RECIPIENTS = [
   { id: "staff-1", name: "Alex" },
   { id: "staff-2", name: "Sam" },

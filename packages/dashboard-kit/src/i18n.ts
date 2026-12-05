@@ -50,12 +50,22 @@ function languageOf(l: string): string {
   return dash === -1 ? l : l.slice(0, dash);
 }
 
-export function t(key: string, l: string = locale): string {
-  const read = (tag: string) => {
+function catalogueReader(key: string): (tag: string) => string | undefined {
+  return (tag) => {
     const strings = Object.hasOwn(catalogues, tag) ? catalogues[tag] : undefined;
     return strings && Object.hasOwn(strings, key) ? strings[key] : undefined;
   };
+}
+
+export function t(key: string, l: string = locale): string {
+  const read = catalogueReader(key);
   return staffCatalogueText(l, read) ?? read(languageOf(l)) ?? read("en") ?? key;
+}
+
+/** The locale whose words `t(key, l)` shows: `l` itself, or `"en"` where `l` has none for `key`. */
+export function wordsLocale(key: string, l: string = locale): string {
+  const read = catalogueReader(key);
+  return (staffCatalogueText(l, read) ?? read(languageOf(l))) === undefined ? "en" : l;
 }
 
 /** A typed t() bound to a caller's own key union — the app narrows this to its StringKey. */

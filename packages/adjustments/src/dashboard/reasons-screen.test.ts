@@ -1985,13 +1985,13 @@ describe("the editor's messages", () => {
     await press(el, "edit-c");
     await type(el, "name", "Edited complaint");
     await press(el, "save-editor");
-    expect(await bottom(el)).toBe("Something went wrong, try again");
+    expect(await bottom(el)).toBe("Request unsuccessful, please try again.");
     expect(button(el, "save-editor").disabled).toBe(false);
     for (const key of ["name", "actions", "maxPercent", "maxAmount"]) {
       expect(besideField(el, key), key).toBe("");
     }
     await type(el, "name", "");
-    expect(await bottom(el)).toBe(`Something went wrong, try again ${FIX_FIELDS}`);
+    expect(await bottom(el)).toBe(`Request unsuccessful, please try again. ${FIX_FIELDS}`);
     await press(el, "save-editor");
     expect(await bottom(el)).toBe(FIX_FIELDS);
     await type(el, "name", "Complaint corrected");
@@ -2016,7 +2016,7 @@ describe("the editor's messages", () => {
     await press(el, "edit-c");
     await type(el, "name", "Edited complaint");
     await press(el, "save-editor");
-    expect(await bottom(el)).toBe("Something went wrong, try again");
+    expect(await bottom(el)).toBe("Request unsuccessful, please try again.");
     await press(el, "cancel-editor");
     await press(el, "edit-c");
     expect(await bottom(el)).toBe("");
@@ -2601,7 +2601,7 @@ describe("the bill comp limit", () => {
     const el = await mount(api);
     await type(el, "maxBillComp", "20");
     await press(el, "save-limit");
-    expect(limitBottom(el)).toBe("Something went wrong, try again");
+    expect(limitBottom(el)).toBe("Request unsuccessful, please try again.");
     expect(besideField(el, "maxBillComp")).toBe("");
     expect(button(el, "save-limit").disabled).toBe(false);
     await press(el, "save-limit");

@@ -40,22 +40,6 @@ export const productAvailabilityFeedbackStyles = css`
     color: var(--wt-color-danger);
     overflow-wrap: anywhere;
   }
-  .batch-availability-notice {
-    position: fixed;
-    z-index: 10;
-    inset: auto var(--wt-space-3) calc(var(--wt-space-3) + env(safe-area-inset-bottom));
-    max-inline-size: calc(var(--wt-tap-min) * 11);
-    inline-size: auto;
-    margin: 0 auto;
-    padding: 0;
-    border: 0;
-    color: inherit;
-    background: transparent;
-    overflow-wrap: anywhere;
-  }
-  .batch-availability-notice:not([open]) {
-    display: none;
-  }
 `;
 
 function availabilityRefusalText({ batch, name, error }: ProductAvailabilityRefusal): string {
@@ -98,7 +82,7 @@ export function productBatchNotice(
               notice.count,
             );
   return html`<wt-toast
-    class="batch-availability-notice"
+    class="page-toast"
     data-test="batch-availability-notice"
     popover="manual"
     tone=${result ? "info" : "error"}
@@ -110,29 +94,6 @@ export function productBatchNotice(
     @wt-close=${dismiss}
     >${action}</wt-toast
   >`;
-}
-
-const releasing = new WeakSet<Element>();
-
-/** Opens or closes the notice's popover. A notice is held while its popover opens, so its live
- * region exists before its words arrive; one already showing is never held again, or a refusal
- * turning back into a result would hide it and the button just pressed. */
-export function syncBatchNotice(notice: HTMLElementTagNameMap["wt-toast"] | null): void {
-  if (!notice?.isConnected || !notice.showPopover) return;
-  if (notice.open === notice.matches(":popover-open")) {
-    if (notice.open && notice.held && !releasing.has(notice)) notice.held = false;
-    return;
-  }
-  if (!notice.open) return notice.hidePopover();
-  notice.showPopover();
-  if (!notice.held) return;
-  releasing.add(notice);
-  requestAnimationFrame(() =>
-    requestAnimationFrame(() => {
-      releasing.delete(notice);
-      notice.held = false;
-    }),
-  );
 }
 
 export function clearProductSearch(clear: () => void, slot?: string) {

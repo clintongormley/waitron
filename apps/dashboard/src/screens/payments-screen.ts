@@ -39,6 +39,7 @@ import {
   type CardProviderPanel,
   type DashboardRequest,
   t as tRaw,
+  wordsLocale,
 } from "@waitron/dashboard-kit";
 import type { DashboardApi } from "../api/client.js";
 import type {
@@ -73,6 +74,8 @@ import "./payments-settings-panel.js";
 import { holderText } from "../i18n/equipment.js";
 import { HardwareDeleteDialog } from "../widgets/hardware-delete-dialog.js";
 import { readerDeleteCopy } from "../widgets/reader-delete-copy.js";
+import { readerDeletedNotice } from "../widgets/reader-deleted-notice.js";
+import { pageToastStyles, syncPageToast } from "../widgets/page-toast.js";
 import "../widgets/equipment-profile-picker.js";
 import type { EquipmentProfileAssignment } from "../widgets/equipment-profile-picker.js";
 
@@ -136,6 +139,16 @@ function readerStatusLabel(key: ReaderStatusKey): string {
   }
 }
 type HeldField = "outcome" | "note" | "pin";
+
+function readersLoadMessage(code: string): string {
+  // Every part takes the first sentence's language, so a locale this screen has no words for never
+  // mixes them.
+  const locale = wordsLocale("payments.readers_load_failed");
+  const cause = ["connection.failed", "connection.timed_out"].includes(code)
+    ? t("payments.readers_no_answer", locale)
+    : codeMessage(code, locale);
+  return `${t("payments.readers_load_failed", locale)} ${cause}`;
+}
 
 function billAmount(target: BillTarget): string {
   const [applied, tip] =
@@ -237,6 +250,7 @@ export class PaymentsScreen extends LitElement {
   static override styles = [
     baseStyles,
     pageTitleStyles,
+    pageToastStyles,
     css`
       :host {
         display: block;
@@ -400,7 +414,7 @@ export class PaymentsScreen extends LitElement {
   @state() private editAttempted = false;
   @state() private dialogError: string | null = null;
   @state() private busy = false;
-  @state() private refreshing = false;
+  @state() private readersLoadError: string | null = null;
   #linkedReader: string | null = null;
   #addressReader: string | null = null;
   #requestedEdit?: { reader: ReaderRow; opener?: HTMLElement };
@@ -450,7 +464,7 @@ export class PaymentsScreen extends LitElement {
       id === null ||
       this.readers === undefined ||
       this.busy ||
-      this.#listQueries.failing("listReaders")
+      this.readersLoadError !== null
     )
       return;
     this.#linkedReader = null;
@@ -464,6 +478,7 @@ export class PaymentsScreen extends LitElement {
 
   override updated(): void {
     this.#openLinkedReader();
+    syncPageToast(this.renderRoot.querySelector("wt-toast.page-toast"));
   }
 
   #opener?: HTMLElement;
@@ -512,14 +527,19 @@ export class PaymentsScreen extends LitElement {
   @state() private heldPin = "";
   readonly #heldFeedback = new FormFeedback(this);
   @state() private heldRefusal: { text: string; field: HeldField | null } | null = null;
+  @state() private deletedReader: string | null = null;
   readonly #deleteDialog = new HardwareDeleteDialog(this, () => this.api, {
     notFound: ["reader.not_found"],
     // The impact does not follow the provider connection live, so read it again before retrying.
     retryCode: "reader.provider_disconnected",
-    send: (id, impact) =>
-      impact?.ends.some(({ key }) => key === "provider_registration_kept")
+    // The notice is set here because a live list can drop the row, and close the dialog, first.
+    send: async (id, impact) => {
+      const name = impact?.target.name ?? null;
+      await (impact?.ends.some(({ key }) => key === "provider_registration_kept")
         ? this.api.deleteReader(id, { acceptRegistrationKept: true })
-        : this.api.deleteReader(id),
+        : this.api.deleteReader(id));
+      this.deletedReader = name;
+    },
     onGone: (id, source) => {
       this.#readerGone(id, true);
       if (source === "send") return this.#load();
@@ -537,6 +557,16 @@ export class PaymentsScreen extends LitElement {
     },
     () => {
       if (this.#readErrorShown) this.#showError(null);
+    },
+  );
+  readonly #readerQueries = new DashboardQueries(
+    this,
+    () => this.api,
+    (error) => {
+      this.readersLoadError = codeOf(error);
+    },
+    () => {
+      this.readersLoadError = null;
     },
   );
   readonly #billPaymentQuery = new DashboardQueries(
@@ -756,6 +786,11 @@ export class PaymentsScreen extends LitElement {
     return key ? tRaw(key) : providerId;
   }
 
+  readonly #retryReaders = () => {
+    this.readersLoadError = null;
+    void this.#load();
+  };
+
   async #load(): Promise<void> {
     if (this.#readErrorShown) this.#showError(null);
     this.#statusesDue = true;
@@ -768,7 +803,7 @@ export class PaymentsScreen extends LitElement {
       this.#listQueries.watch("listReaderHolders", [], (rows) => {
         this.holders = new Map(rows.map((row) => [row.readerId, row]));
       }),
-      this.#listQueries
+      this.#readerQueries
         .watch("listReaders", [], (readers) => {
           const listed = new Set(readers.map(({ id }) => id));
           const gone = (this.readers ?? []).filter(({ id }) => !listed.has(id));
@@ -824,7 +859,6 @@ export class PaymentsScreen extends LitElement {
     const client = background ? (this.api.background ?? this.api) : this.api;
     const version = ++this.#statusVersion;
     this.#statusPasses++;
-    this.refreshing = true;
     await Promise.all(
       readers
         .filter((r) => r.active)
@@ -847,7 +881,7 @@ export class PaymentsScreen extends LitElement {
         }),
     );
     this.#statusCompletedAt = Date.now();
-    if (--this.#statusPasses === 0) this.refreshing = false;
+    this.#statusPasses--;
   }
 
   async #onAddReader(providerId: string): Promise<void> {
@@ -1079,6 +1113,17 @@ export class PaymentsScreen extends LitElement {
 
   // ── Delete ───────────────────────────────────────────────────────────────────────────────────────
 
+  #readerDeleteCopy() {
+    const reader = this.readers?.find(({ id }) => id === this.#deleteDialog.target);
+    return readerDeleteCopy(
+      {
+        name: this.#deleteDialog.targetName ?? reader?.name ?? "",
+        provider: reader?.provider ?? "",
+      },
+      (id) => this.#providerName(id),
+    );
+  }
+
   #openDelete(reader: ReaderRow, event: Event): void {
     this.#deleteDialog.open(reader.id, rowMenuTrigger(event) ?? null, "getReaderDeleteImpact");
   }
@@ -1093,7 +1138,6 @@ export class PaymentsScreen extends LitElement {
     let open = false;
     if (this.#deleteDialog.target === id) {
       open = true;
-      // Refresh can be disabled while status reads are pending.
       this.#deleteDialog.close(this.renderRoot.querySelector<HTMLElement>("h1"));
     }
     if (this.editor?.reader.id === id) {
@@ -2235,11 +2279,6 @@ export class PaymentsScreen extends LitElement {
               @click=${(event: Event) => void this.#editFromList(reader, rowMenuTrigger(event))}
               >${t("action.edit_dialog")}</wt-button
             >
-            ${equipmentLabelItems(reader.id, (window, opener) => {
-              this.#labelWindow = window;
-              this.#labelOpener = opener;
-              this.labelReader = reader;
-            })}
             <wt-button
               icon="menu-details"
               data-test=${`details-${reader.id}`}
@@ -2247,12 +2286,16 @@ export class PaymentsScreen extends LitElement {
               @click=${(event: Event) => this.#openEditor(reader, "details", rowMenuTrigger(event))}
               >${t("payments.details")}</wt-button
             >
+            ${equipmentLabelItems(reader.id, (window, opener) => {
+              this.#labelWindow = window;
+              this.#labelOpener = opener;
+              this.labelReader = reader;
+            })}
             ${rowActionTail(true, [
               reader.canEnable &&
               this.providers?.find((p) => p.providerId === reader.provider)?.canUnpair
                 ? html`<wt-button
                     icon="menu-disconnect"
-                    variant="danger"
                     data-test=${`unpair-${reader.id}`}
                     ?disabled=${this.busy}
                     @click=${(event: Event) => this.#openEditor(reader, "unpair", rowMenuTrigger(event))}
@@ -2575,58 +2618,51 @@ export class PaymentsScreen extends LitElement {
       }
       ${errorText ? html`<p class="error" role="alert">${errorText}</p>` : nothing}
       <section data-test="readers-section">
-        <div class="reader-tools">
-          ${this.#renderAddReader()}
-          <wt-button
-            variant="secondary"
-            data-test="refresh-readers"
-            ?disabled=${this.refreshing || this.busy}
-            @click=${() => void this.#loadStatuses(this.readers ?? [])}
-            >${t("payments.refresh")}</wt-button
-          >
-        </div>
-        ${
-          this.readers === undefined
-            ? nothing
-            : html`<wt-data-table
-                noMatchesMessage=${tableNoMatches()}
-                filterSearchPlaceholder=${t("categories.combobox_search")}
-                filterNoResultsLabel=${t("categories.combobox_no_results")}
-                filtersLabel=${t("table.filters")}
-                filteredColumnLabel=${t("table.filtered_column")}
-                filtersClearAllLabel=${t("table.filters_clear_all")}
-                filtersCloseLabel=${t("table.filters_close")}
-                aria-label=${t("nav.payments")}
-                searchable
-                searchLabel=${t("payments.readers_search")}
-                viewKey="waitron.payments.readers.table"
-                customiseColumnsLabel=${t("table.customise_columns")}
-                customiseLabel=${t("table.customise")}
-                restoreColumnsLabel=${t("table.restore_columns")}
-                doneLabel=${t("table.done")}
-                moveColumnLabel=${t("table.move_column")}
-                showColumnLabel=${t("table.show_column")}
-                hideColumnLabel=${t("table.hide_column")}
-                alwaysShownColumnLabel=${t("table.column_always_shown")}
-                lastShownColumnLabel=${t("table.column_last_shown")}
-                columnPositionLabel=${t("table.column_position")}
-                .rows=${this.readers ?? []}
-                .columns=${this.#readerColumns()}
-                .rowKey=${(reader: ReaderRow) => reader.id}
-                .rowHref=${(reader: ReaderRow) => {
-                  const view = this.#url.read("view");
-                  const list =
-                    view === null ? "/payments" : `/payments/view/${encodePathSegment(view)}`;
-                  return `${list}/reader/${encodePathSegment(reader.id)}`;
-                }}
-                .rowLinkDraggable=${false}
-                .rowClick=${(reader: ReaderRow, opener: HTMLElement) => {
-                  if (!this.busy) void this.#editFromList(reader, opener);
-                }}
-                .rowClickLabel=${(reader: ReaderRow) => `${t("action.edit")}: ${reader.name}`}
-                .emptyMessage=${this.readers?.length ? tableNoMatches() : t("payments.readers_empty")}
-              ></wt-data-table>`
-        }
+        <div class="reader-tools">${this.#renderAddReader()}</div>
+        <wt-data-table
+          noMatchesMessage=${tableNoMatches()}
+          filterSearchPlaceholder=${t("categories.combobox_search")}
+          filterNoResultsLabel=${t("categories.combobox_no_results")}
+          filtersLabel=${t("table.filters")}
+          filteredColumnLabel=${t("table.filtered_column")}
+          filtersClearAllLabel=${t("table.filters_clear_all")}
+          filtersCloseLabel=${t("table.filters_close")}
+          aria-label=${t("nav.payments")}
+          searchable
+          searchLabel=${t("payments.readers_search")}
+          viewKey="waitron.payments.readers.table"
+          customiseColumnsLabel=${t("table.customise_columns")}
+          customiseLabel=${t("table.customise")}
+          restoreColumnsLabel=${t("table.restore_columns")}
+          doneLabel=${t("table.done")}
+          moveColumnLabel=${t("table.move_column")}
+          showColumnLabel=${t("table.show_column")}
+          hideColumnLabel=${t("table.hide_column")}
+          alwaysShownColumnLabel=${t("table.column_always_shown")}
+          lastShownColumnLabel=${t("table.column_last_shown")}
+          columnPositionLabel=${t("table.column_position")}
+          .rows=${this.readers ?? []}
+          .columns=${this.#readerColumns()}
+          .rowKey=${(reader: ReaderRow) => reader.id}
+          .rowHref=${(reader: ReaderRow) => {
+            const view = this.#url.read("view");
+            const list = view === null ? "/payments" : `/payments/view/${encodePathSegment(view)}`;
+            return `${list}/reader/${encodePathSegment(reader.id)}`;
+          }}
+          .rowLinkDraggable=${false}
+          .rowClick=${(reader: ReaderRow, opener: HTMLElement) => {
+            if (!this.busy) void this.#editFromList(reader, opener);
+          }}
+          .rowClickLabel=${(reader: ReaderRow) => `${t("action.edit")}: ${reader.name}`}
+          .emptyMessage=${this.readers?.length ? tableNoMatches() : t("payments.readers_empty")}
+          .loading=${this.readers === undefined && this.readersLoadError === null}
+          .loadingMessage=${t("payments.readers_loading")}
+          .readError=${
+            this.readersLoadError === null
+              ? undefined
+              : { message: readersLoadMessage(this.readersLoadError), retry: this.#retryReaders }
+          }
+        ></wt-data-table>
       </section>
       <dashboard-payments-settings
         .api=${this.api}
@@ -2656,10 +2692,10 @@ export class PaymentsScreen extends LitElement {
             )
       }
       ${keyed(this.editor, this.#renderEditor())}
-      ${this.#deleteDialog.render(
-        "delete-reader-dialog",
-        readerDeleteCopy((id) => this.#providerName(id)),
-      )}
+      ${this.#deleteDialog.render("delete-reader-dialog", this.#readerDeleteCopy())}
+      ${readerDeletedNotice(this.deletedReader, () => {
+        this.deletedReader = null;
+      })}
       ${
         this.labelReader === null
           ? nothing

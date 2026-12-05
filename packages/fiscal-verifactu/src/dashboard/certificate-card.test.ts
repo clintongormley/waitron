@@ -322,7 +322,7 @@ describe("dashboard-aeat-certificate-card", () => {
     const failure = card.shadowRoot!.querySelector("[data-test=certificate-load-error]");
     expect(failure?.getAttribute("role")).toBe("alert");
     expect(text(card, "[data-test=certificate-load-error]")).toBe(
-      "Something went wrong, try again",
+      "Request unsuccessful, please try again.",
     );
     expect(card.shadowRoot!.querySelector("dl")).toBeNull();
     expect(card.shadowRoot!.querySelector("[data-test=certificate-message]")).toBeNull();

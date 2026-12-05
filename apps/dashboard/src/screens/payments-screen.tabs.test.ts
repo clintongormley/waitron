@@ -64,7 +64,13 @@ describe("Card readers tools", () => {
         api: api(readers, { listPaymentProviders: vi.fn().mockResolvedValue(providers) }),
         panels: [],
       });
-      await vi.waitFor(() => expect(el.shadowRoot!.querySelector("wt-data-table")).not.toBeNull());
+      await vi.waitFor(() =>
+        expect(
+          el
+            .shadowRoot!.querySelector("wt-data-table")
+            ?.shadowRoot?.querySelector(".table-loading"),
+        ).toBeNull(),
+      );
       expect(el.shadowRoot!.querySelector("wt-tabs")).toBeNull();
       const settings = el.shadowRoot!.querySelector("dashboard-payments-settings");
       expect(settings).not.toBeNull();
@@ -74,7 +80,7 @@ describe("Card readers tools", () => {
       );
       expect(section.nextElementSibling).toBe(settings);
       expect(el.shadowRoot!.querySelector("h2")).toBeNull();
-      expect(el.shadowRoot!.querySelector("[data-test=refresh-readers]")).not.toBeNull();
+      expect(el.shadowRoot!.querySelector("[data-test=refresh-readers]")).toBeNull();
       expect(
         el.shadowRoot!.querySelector("[data-test=configure-providers]")?.getAttribute("href"),
       ).toBe("/modules/view/card-providers/state/all/return-to/card-readers");

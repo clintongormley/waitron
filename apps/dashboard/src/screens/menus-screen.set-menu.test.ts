@@ -219,7 +219,7 @@ it("retries the set menu removal check before deleting it from the list", async 
   const dialog = page.getByRole("dialog", { name: "Delete Daily menu" });
   const confirm = page.getByRole("button", { name: "Delete", exact: true });
   await openDelete();
-  await expect.element(dialog.getByText("Something went wrong, try again")).toBeVisible();
+  await expect.element(dialog.getByText("Request unsuccessful, please try again.")).toBeVisible();
   await expect.element(confirm).toBeDisabled();
   expect(client.deleteMenu).not.toHaveBeenCalled();
   await page.getByRole("button", { name: "Try again", exact: true }).click();

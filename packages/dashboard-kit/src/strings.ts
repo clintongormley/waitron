@@ -1,6 +1,7 @@
 export const GENERIC_ERROR = {
-  en: "Something went wrong, try again",
-  es: "Algo salió mal, inténtalo de nuevo",
+  en: "Request unsuccessful, please try again.",
+  es: "No se pudo completar la solicitud. Inténtalo de nuevo.",
+  "ca-ES": "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
 };
 
 export const GENERIC_ALERT = {

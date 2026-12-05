@@ -276,16 +276,15 @@ export const CODE_MESSAGES: Readonly<
     es: "Revisa primero los horarios incompatibles.",
   },
   "connection.failed": {
-    en: "This browser could not connect to Waitron. Check your connection and try again.",
-    es: "Este navegador no pudo conectar con Waitron. Comprueba tu conexión e inténtalo de nuevo.",
-    "ca-ES":
-      "El navegador no s’ha pogut connectar a Waitron. Comprova la connexió i torna-ho a provar.",
+    en: "This browser could not connect to Waitron.",
+    es: "Este navegador no pudo conectar con Waitron.",
+    "ca-ES": "El navegador no s’ha pogut connectar a Waitron.",
   },
   "connection.timed_out": {
-    en: "Waitron is taking too long to answer. Try again in a moment.",
-    es: "Waitron está tardando demasiado en responder. Inténtalo de nuevo en un momento.",
-    "ca-ES": "Waitron triga massa a respondre. Torna-ho a provar d’aquí a un moment.",
-    "ca-ES-valencia": "Waitron tarda massa a respondre. Torna-ho a provar d’ací a un moment.",
+    en: "Waitron is taking too long to answer.",
+    es: "Waitron está tardando demasiado en responder.",
+    "ca-ES": "Waitron triga massa a respondre.",
+    "ca-ES-valencia": "Waitron tarda massa a respondre.",
   },
   "category.not_found": {
     en: "This category no longer exists. Refresh the list.",
@@ -1257,11 +1256,10 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES-valencia": "Un altre dispositiu està usant este equip. Tria’n un altre",
   },
   "reader.payment_in_progress": {
-    en: "A payment is in progress on that card reader. Try again when it finishes",
-    es: "Hay un cobro en curso en ese lector de tarjetas. Vuelve a intentarlo cuando termine",
-    "ca-ES": "Hi ha un pagament en curs en aquest lector de targetes. Torna-ho a provar quan acabi",
-    "ca-ES-valencia":
-      "Hi ha un pagament en curs en este lector de targetes. Torna-ho a provar quan acabe",
+    en: "A payment is in progress on that card reader.",
+    es: "Hay un cobro en curso en ese lector de tarjetas.",
+    "ca-ES": "Hi ha un pagament en curs en aquest lector de targetes.",
+    "ca-ES-valencia": "Hi ha un pagament en curs en este lector de targetes.",
   },
   "reader.not_held": {
     en: "This device does not have that card reader. Choose it on the device first",
@@ -1847,8 +1845,8 @@ export const CODE_MESSAGES: Readonly<
     es: "El proveedor de pagos no tiene ningún lector con este ID",
   },
   "reader.provider_disconnected": {
-    en: "Connect this payment provider first",
-    es: "Conecta primero este proveedor de pagos",
+    en: "This payment provider isn't connected.",
+    es: "Este proveedor de pagos no está conectado.",
   },
   "reader.unpair_failed": {
     en: "The provider did not confirm the unpairing. The reader is unavailable; try again.",
@@ -2683,9 +2681,9 @@ export const CODE_MESSAGES: Readonly<
     es: "Este tema ya no existe.",
   },
   "server.internal": {
-    en: "Something went wrong, try again",
-    es: "Algo salió mal, inténtalo de nuevo",
-    "ca-ES": "Hi ha hagut un problema. Torna-ho a provar.",
+    en: "Request unsuccessful, please try again.",
+    es: "No se pudo completar la solicitud. Inténtalo de nuevo.",
+    "ca-ES": "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
   },
 };
 

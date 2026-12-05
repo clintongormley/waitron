@@ -1,4 +1,4 @@
-import type { DeleteImpactItem, DeleteImpactRefusal } from "@waitron/shared";
+import type { DeleteImpact, DeleteImpactItem, DeleteImpactRefusal } from "@waitron/shared";
 import type { DeleteDialogCopy } from "@waitron/ui";
 import { codeMessage } from "../i18n/codes.js";
 import { fill, t } from "../i18n/t.js";
@@ -18,7 +18,10 @@ const COUNTED: Readonly<Record<string, Counted>> = {
 };
 
 /** The card reader delete dialog's words, in the language the screen shows now. */
-export function readerDeleteCopy(providerName: (providerId: string) => string): DeleteDialogCopy {
+export function readerDeleteCopy(
+  reader: { name: string; provider: string },
+  providerName: (providerId: string) => string,
+): DeleteDialogCopy {
   function itemLine(item: DeleteImpactItem): string {
     const { key } = item;
     if (key === "provider_pairing")
@@ -53,10 +56,26 @@ export function readerDeleteCopy(providerName: (providerId: string) => string): 
     return named ? `${message.replace(/\.$/, "")}: ${named}` : message;
   }
 
+  /** Only a payment alone gets its own state: beside another refusal, the list shows both. */
+  function refused(impact: DeleteImpact) {
+    const [only, ...others] = impact.refusals;
+    if (only?.code !== "reader.payment_in_progress" || others.length > 0) return undefined;
+    const device = deleteTargetNames(only.targets);
+    return {
+      heading: fill("payments.delete_paying_heading", { name: impact.target.name }),
+      lines: [
+        device
+          ? fill("payments.delete_paying_on", { device })
+          : t("payments.delete_paying_on_unnamed"),
+      ],
+    };
+  }
+
   return {
-    heading: t("payments.delete_heading"),
+    heading: fill("payments.delete_heading", { name: reader.name }),
+    nameInHeading: true,
     refusals: t("payments.delete_refusals"),
-    ends: t("payments.delete_ends"),
+    ends: fill("payments.delete_ends", { provider: providerName(reader.provider) }),
     removes: t("payments.delete_removes"),
     irreversible: t("payments.delete_irreversible"),
     cancel: t("action.cancel"),
@@ -65,5 +84,6 @@ export function readerDeleteCopy(providerName: (providerId: string) => string): 
     loading: t("payments.delete_loading"),
     item: itemLine,
     refusal: refusalLine,
+    refused,
   };
 }

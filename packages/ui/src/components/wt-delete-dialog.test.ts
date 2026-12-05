@@ -831,3 +831,118 @@ test.each([false, true])(
     expect(el.open).toBe(false);
   },
 );
+
+test("draws the kept-history line in the body's weight, not bold", async () => {
+  const el = await openDialog();
+  const root = el.shadowRoot!;
+  const kept = getComputedStyle(root.querySelector("[data-irreversible]")!).fontWeight;
+  expect(kept).toBe(getComputedStyle(root.querySelector('[data-group="ends"] li')!).fontWeight);
+  expect(kept).not.toBe(getComputedStyle(root.querySelector('[data-group="ends"] h3')!).fontWeight);
+});
+
+test("a copy that names the target in its heading draws no separate name line", async () => {
+  const el = await openDialog();
+  el.copy = { ...copy, heading: "Delete Printer P?", nameInHeading: true };
+  await settle(el);
+  const root = el.shadowRoot!;
+  expect(modalOf(el).heading).toBe("Delete Printer P?");
+  expect(root.querySelector("[data-target], .target")).toBeNull();
+  expect(
+    [...root.querySelectorAll("[data-group]")].map((g) => g.getAttribute("data-group")),
+  ).toEqual(["ends", "removes"]);
+  expect(root.querySelector("[data-irreversible]")!.textContent!.trim()).toBe(copy.irreversible);
+});
+
+const refusedCopy: DeleteDialogCopy = {
+  ...copy,
+  refused: (impact) =>
+    impact.refusals.some((each) => each.code === "reader.payment_in_progress")
+      ? {
+          heading: `${impact.target.name} is taking a payment`,
+          lines: ["It's in the middle of a payment.", "It can't be deleted yet."],
+        }
+      : undefined,
+};
+
+test("a refused copy shows its own heading and lines, with Cancel and a primary Try again", async () => {
+  const el = await openDialog({ impact: refusedImpact() });
+  el.copy = refusedCopy;
+  await settle(el);
+  const root = el.shadowRoot!;
+  expect(modalOf(el).heading).toBe("Printer P is taking a payment");
+  expect(
+    [...root.querySelectorAll("[data-refused-line]")].map((p) => p.textContent!.trim()),
+  ).toEqual(["It's in the middle of a payment.", "It can't be deleted yet."]);
+  expect(root.querySelector("[data-group], [data-target], [data-irreversible]")).toBeNull();
+  expect(button(el, "confirm")).toBeNull();
+  expect(button(el, "cancel").slot).toBe("cancel");
+  expect(button(el, "retry").variant).toBe("primary");
+  expect(button(el, "retry").textContent!.trim()).toBe("Try again");
+  expect(inner(el, "retry").disabled).toBe(false);
+
+  const retries: CustomEvent[] = [];
+  const listener = (event: Event) => retries.push(event as CustomEvent);
+  document.addEventListener("wt-delete-retry", listener);
+  const clicks = record(el, "click");
+  try {
+    await userEvent.click(inner(el, "retry"));
+  } finally {
+    document.removeEventListener("wt-delete-retry", listener);
+  }
+  expect(retries).toHaveLength(1);
+  expect(retries[0]!.detail).toEqual({});
+  expect(retries[0]!.bubbles && retries[0]!.composed).toBe(true);
+  expect(clicks).toEqual([]);
+
+  el.impact = readyImpact();
+  await settle(el);
+  expect(modalOf(el).heading).toBe(copy.heading);
+  expect(root.querySelector("[data-refused-line]")).toBeNull();
+  expect(button(el, "confirm").variant).toBe("danger");
+  expect(inner(el, "confirm").disabled).toBe(false);
+});
+
+test("a refused copy that does not answer keeps the refusal list and a disabled Delete", async () => {
+  const el = await openDialog({
+    impact: {
+      ...refusedImpact(),
+      refusals: [{ code: "printer.in_use", params: {}, targets: [] }],
+    },
+  });
+  el.copy = refusedCopy;
+  await settle(el);
+  const root = el.shadowRoot!;
+  expect(modalOf(el).heading).toBe(copy.heading);
+  expect(root.querySelector("[data-refused-line]")).toBeNull();
+  expect(root.querySelector('[data-group="refusals"] li')!.textContent).toBe("printer.in_use: ");
+  expect(button(el, "confirm").variant).toBe("secondary");
+  expect(inner(el, "confirm").disabled).toBe(true);
+  expect(button(el, "retry")).toBeNull();
+});
+
+test("focus on Try again moves to Cancel, not Delete, when the impact stops being refused", async () => {
+  const el = await openDialog({ impact: refusedImpact() });
+  el.copy = refusedCopy;
+  await settle(el);
+  inner(el, "retry").focus();
+  expect(deepActiveElement()).toBe(inner(el, "retry"));
+
+  el.impact = readyImpact();
+  await settle(el);
+  expect(button(el, "retry")).toBeNull();
+  expect(inner(el, "confirm").disabled).toBe(false);
+  await vi.waitFor(() => expect(deepActiveElement()).toBe(inner(el, "cancel")));
+});
+
+test("focus on Delete moves to Cancel when the impact becomes refused", async () => {
+  const el = await openDialog({ impact: readyImpact() });
+  el.copy = refusedCopy;
+  await settle(el);
+  inner(el, "confirm").focus();
+  expect(deepActiveElement()).toBe(inner(el, "confirm"));
+
+  el.impact = refusedImpact();
+  await settle(el);
+  expect(button(el, "confirm")).toBeNull();
+  await vi.waitFor(() => expect(deepActiveElement()).toBe(inner(el, "cancel")));
+});

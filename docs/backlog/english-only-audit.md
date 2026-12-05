@@ -167,6 +167,8 @@ test "flags bare Spanish prose in a line comment"). It should be fixed whatever 
 
 _2026-10-22 (A969): the fallback error, fallback alert and empty-table pairs moved to
 `packages/dashboard-kit/src/strings.ts`; the audit row above records their earlier location._
+_2026-12-05 (A1854): the fallback error's Spanish now reads «No se pudo completar la solicitud.
+Inténtalo de nuevo.», the same as the dashboard's `server.internal`._
 
 ## Bucket D — starter and demo content written into a database
 

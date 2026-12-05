@@ -813,7 +813,7 @@ it("a failure with no field shows the server's sentence and leaves Save enabled"
   const el = await open(refusing({ code: "server.internal" }));
   await change(el, changePlacement(opened(), "m1", { x: 5, y: 4 }));
   await press(el, "save");
-  expect(message(el)).toBe("Something went wrong, try again");
+  expect(message(el)).toBe("Request unsuccessful, please try again.");
   expect(el.fieldError).toBeNull();
   expect(canvas(el).selected).toBeNull();
   expect(button(el, "save").disabled).toBe(false);

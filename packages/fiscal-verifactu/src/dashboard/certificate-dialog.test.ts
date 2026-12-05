@@ -14,8 +14,7 @@ import type { AeatCertificateCard } from "./certificate-card.js";
 import type { AeatCertificateDialog } from "./certificate-dialog.js";
 
 // The dashboard host registers this code's sentence; a module's suite stands in for it.
-const CONNECTION_FAILED =
-  "This browser could not connect to Waitron. Check your connection and try again.";
+const CONNECTION_FAILED = "This browser could not connect to Waitron.";
 registerCodeMessages({ "connection.failed": { en: CONNECTION_FAILED, es: CONNECTION_FAILED } });
 
 const FIX = "Correct the highlighted fields to continue.";

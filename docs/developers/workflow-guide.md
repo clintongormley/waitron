@@ -367,7 +367,7 @@ column no existing row can fill stops the boot dead inside `applyMigrations`. Vi
 while its calls fail — vite logs each one as `http proxy error … ECONNREFUSED`. On screen it shows
 nothing: `#probeSession` (`apps/dashboard/src/dashboard-app.ts`) catches the rejection and drops to
 the login screen without a banner. The failure only becomes words at sign-in, where no code comes
-back and the dashboard falls back to `server.internal` — "Something went wrong, try again"
+back and the dashboard falls back to `server.internal` — "Request unsuccessful, please try again."
 (`apps/dashboard/src/screens/login-screen.ts`, `apps/dashboard/src/i18n/codes.ts`; the fallback is
 carried both by the request primitive and by `codeOf`). `wa-wt reset demo <name>` rebuilds the
 owner's shared database; Claude rebuilds its own with `wa-wt reset own demo <name>`.

@@ -224,6 +224,36 @@ describe.each(["light", "dark"] as const)("payments-screen a11y (%s theme)", (th
     await expectNoA11yViolations(host);
   });
 
+  it.each(["loading", "failed"] as const)(
+    "renders the readers list %s accessibly",
+    async (state) => {
+      const { el, host } = await mountWidget<PaymentsScreen>(
+        "dashboard-payments-screen",
+        {
+          api: stubApi({
+            listReaders:
+              state === "loading"
+                ? vi.fn(() => new Promise(() => {}))
+                : vi.fn().mockRejectedValue({ code: "connection.failed" }),
+          }),
+          request: vi.fn() as unknown as PaymentsScreen["request"],
+          panels: PANELS,
+        },
+        theme,
+      );
+      await flush(el);
+      const table = el.shadowRoot!.querySelector("[data-test=readers-section] wt-data-table")!;
+      await vi.waitFor(() =>
+        expect(
+          table.shadowRoot!.querySelector(
+            state === "loading" ? ".table-loading wt-placeholder" : "[data-first-read-failed]",
+          ),
+        ).not.toBeNull(),
+      );
+      await expectNoA11yViolations(host);
+    },
+  );
+
   it.each(["provider choice", "discovery", "edit", "details", "unpair"])(
     "renders the %s dialog accessibly",
     async (mode) => {
