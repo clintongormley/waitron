@@ -3301,6 +3301,10 @@ On a narrow table, the count and Cancel go on the first line. The first ordinary
 destructive actions stay visible below, with the remaining actions under More actions. A busy
 action in that menu shows a spinner both on its row and on the menu trigger while it runs. The menu
 trigger is disabled when every action inside it is unavailable and none is running.
+"Narrow" is the bar's own width inside its side padding, 640 px or less. The bar measures it when it
+opens, or when it takes the dashboard layout while open, so it is drawn in the right layout from its
+first frame; a later width change takes effect a frame after it. Guard: the opening cases in
+`packages/ui/src/components/wt-selecting-header.test.ts`.
 
 Guard: `scripts/dashboard-selection-bar.test.ts`, weaker than its name. It looks for a literal
 table selection binding, a live count and a button with a known action word in the same source
