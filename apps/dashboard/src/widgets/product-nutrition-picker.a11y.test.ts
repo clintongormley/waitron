@@ -64,15 +64,15 @@ describe.each(["light", "dark"] as const)("product nutrition (%s)", (theme) => {
     await expectNoA11yViolations(host);
   });
   it("paints selected and implied chips from the theme tokens", async () => {
-    const { el } = await mountWidget<ProductNutritionPicker>(
+    const { el, host } = await mountWidget<ProductNutritionPicker>(
       "dashboard-product-nutrition-picker",
       { value: { allergens: { milk: {} }, dietaryDeclarations: ["vegan"] } },
       theme,
     );
-    el.style.setProperty("--wt-color-text", "rgb(12, 34, 56)");
-    el.style.setProperty("--wt-color-surface", "rgb(240, 241, 242)");
-    el.style.setProperty("--wt-color-text-muted", "rgb(67, 89, 101)");
-    el.style.setProperty("--wt-radius-full", "17px");
+    host.style.setProperty("--wt-color-text", "rgb(12, 34, 56)");
+    host.style.setProperty("--wt-color-surface", "rgb(240, 241, 242)");
+    host.style.setProperty("--wt-color-text-muted", "rgb(67, 89, 101)");
+    host.style.setProperty("--wt-radius-full", "17px");
     const chosen = el.shadowRoot!.querySelector<HTMLElement>('[data-choice="allergen-milk"]')!;
     const implied = el.shadowRoot!.querySelector<HTMLElement>('[data-choice="diet-vegetarian"]')!;
     expect(getComputedStyle(chosen).backgroundColor).toBe("rgb(12, 34, 56)");

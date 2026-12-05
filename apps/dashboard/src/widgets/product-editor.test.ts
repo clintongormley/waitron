@@ -4887,8 +4887,9 @@ it("draws inherited nutritional values as pale chips with read-only allergens", 
   await openSection(el, "details");
   const picker = el.shadowRoot!.querySelector("dashboard-product-nutrition-picker")!;
   await picker.updateComplete;
-  el.style.setProperty("--wt-color-surface", "rgb(247, 248, 249)");
-  el.style.setProperty("--wt-color-text", "rgb(10, 11, 12)");
+  const themeRoot = el.parentElement!;
+  themeRoot.style.setProperty("--wt-color-surface", "rgb(247, 248, 249)");
+  themeRoot.style.setProperty("--wt-color-text", "rgb(10, 11, 12)");
   const probe = document.createElement("span");
   probe.style.background = "color-mix(in srgb, var(--wt-color-text) 8%, var(--wt-color-surface))";
   picker.shadowRoot!.append(probe);

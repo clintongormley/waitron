@@ -1119,11 +1119,12 @@ so the caller keeps its field name, error id, disabled state and focus. A pill i
 tall and fully rounded, with a 1px `--wt-color-border` line on `--wt-color-surface`. An on pill
 takes the pick-one bar's chosen colours: filled with `--wt-color-text`, words in
 `--wt-color-surface`, bold, with a check before the optional icon and the name. A pill that
-another choice or a parent switched on (`derived`) is a pale blend of 8% `--wt-color-text` into
-`--wt-color-surface` with no visible edge, the check and the name in `--wt-color-text`, and an
-optional `hint` such as "· from Vegan" in `--wt-color-text-muted`; it stays readable when
-disabled, while any other disabled pill is dimmed. `dashed` draws a dashed line for a "none of
-these" choice. Use `wt-segmented-control` instead when exactly one choice can be on.
+another choice or a parent switched on (`derived`) is filled with `--wt-color-pill-derived` (8%
+`--wt-color-text` blended into `--wt-color-surface`) with no visible edge, the check and the name in
+`--wt-color-text`, and an optional `hint` such as "· from Vegan" in `--wt-color-text-muted`; it
+stays readable when disabled, while any other disabled pill is dimmed. A pill's icons take the
+colour of its words. `dashed` draws a dashed line for a "none of these" choice. Use
+`wt-segmented-control` instead when exactly one choice can be on.
 
 The till's keypad, `till-numeric-pad`, takes `compact` for the look the till redesign's frames
 draw: keys 46px tall (`calc(var(--wt-tap-min) + var(--wt-space-1) / 2)`), 6px apart

@@ -39,7 +39,7 @@ export const togglePillStyles = css`
   }
   .toggle-pill.derived[aria-pressed="true"] {
     border-color: transparent;
-    background: color-mix(in srgb, var(--wt-color-text) 8%, var(--wt-color-surface));
+    background: var(--wt-color-pill-derived);
     color: var(--wt-color-text);
     font-weight: var(--wt-font-weight-normal);
   }

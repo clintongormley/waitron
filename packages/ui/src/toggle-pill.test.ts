@@ -116,11 +116,7 @@ it.each(["light", "dark"] as const)(
     const text = resolved(root, "color", "var(--wt-color-text)");
     const surface = resolved(root, "backgroundColor", "var(--wt-color-surface)");
     const border = resolved(root, "color", "var(--wt-color-border)");
-    const pale = resolved(
-      root,
-      "backgroundColor",
-      "color-mix(in srgb, var(--wt-color-text) 8%, var(--wt-color-surface))",
-    );
+    const pale = resolved(root, "backgroundColor", "var(--wt-color-pill-derived)");
     const radius = getComputedStyle(root.host).getPropertyValue("--wt-radius-full").trim();
     const bold = getComputedStyle(root.host).getPropertyValue("--wt-font-weight-bold").trim();
 

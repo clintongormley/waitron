@@ -53,8 +53,9 @@ function chip(el: ProductNutritionPicker, choice: string) {
 }
 /** A pick made elsewhere: the pale text-on-surface blend, no edge, the name in the text colour. */
 function expectDerived(el: ProductNutritionPicker, button: HTMLButtonElement) {
-  el.style.setProperty("--wt-color-text", "rgb(7, 8, 9)");
-  el.style.setProperty("--wt-color-surface", "rgb(250, 251, 252)");
+  const themeRoot = el.parentElement!;
+  themeRoot.style.setProperty("--wt-color-text", "rgb(7, 8, 9)");
+  themeRoot.style.setProperty("--wt-color-surface", "rgb(250, 251, 252)");
   const probe = document.createElement("span");
   probe.style.background = "color-mix(in srgb, var(--wt-color-text) 8%, var(--wt-color-surface))";
   el.shadowRoot!.append(probe);
@@ -66,8 +67,8 @@ function expectDerived(el: ProductNutritionPicker, button: HTMLButtonElement) {
   expect(style.borderTopColor).toBe("rgba(0, 0, 0, 0)");
   expect(button.querySelector('wt-icon[name="check"]')).not.toBeNull();
   probe.remove();
-  el.style.removeProperty("--wt-color-text");
-  el.style.removeProperty("--wt-color-surface");
+  themeRoot.style.removeProperty("--wt-color-text");
+  themeRoot.style.removeProperty("--wt-color-surface");
 }
 async function click(el: ProductNutritionPicker, choice: string) {
   await userEvent.click(chip(el, choice));
