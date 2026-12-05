@@ -1,7 +1,6 @@
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import { baseStyles } from "@waitron/ui";
-import "@waitron/ui/src/components/wt-icon.js";
+import { baseStyles, togglePill, togglePillStyles } from "@waitron/ui";
 import {
   ALLERGEN_CODES,
   CEREAL_KINDS,
@@ -23,6 +22,7 @@ import {
 export class ProductNutritionPicker extends LitElement {
   static override styles = [
     baseStyles,
+    togglePillStyles,
     css`
       :host {
         display: grid;
@@ -37,52 +37,6 @@ export class ProductNutritionPicker extends LitElement {
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
         font-weight: var(--wt-font-weight-normal);
-      }
-      .choices {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: var(--wt-space-2);
-      }
-      .chip {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: var(--wt-space-1);
-        min-height: var(--wt-tap-min);
-        max-width: 100%;
-        padding: var(--wt-space-1) var(--wt-space-3);
-        border: 1px solid var(--wt-color-border);
-        border-radius: var(--wt-radius-full);
-        background: var(--wt-color-surface);
-        color: var(--wt-color-text);
-        font: inherit;
-        font-size: var(--wt-font-size-sm);
-        cursor: pointer;
-        overflow-wrap: anywhere;
-      }
-      .chip[aria-pressed="true"] {
-        background: var(--wt-color-primary);
-        color: var(--wt-color-on-primary);
-        border-color: var(--wt-color-primary);
-      }
-      .chip.none {
-        border-style: dashed;
-      }
-      .chip.quiet[aria-pressed="true"] {
-        background: var(--wt-color-surface-lifted);
-        color: var(--wt-color-text);
-        border-color: var(--wt-color-border);
-      }
-      .chip:disabled {
-        cursor: default;
-      }
-      .chip.inherited[aria-pressed="true"] {
-        color: var(--wt-color-text-muted);
-      }
-      .busy {
-        opacity: var(--wt-opacity-disabled);
-        cursor: default;
       }
       .kinds {
         flex: 1 0 calc(100% - var(--wt-space-3));
@@ -102,9 +56,6 @@ export class ProductNutritionPicker extends LitElement {
       }
       .status.unreviewed {
         color: var(--wt-color-warning);
-      }
-      wt-icon {
-        flex: none;
       }
     `,
   ];
@@ -133,29 +84,27 @@ export class ProductNutritionPicker extends LitElement {
     label: string,
     selected: boolean,
     handler: (event: Event) => void,
-    { icon = "", readonly = false, inherited = false, dashed = false, field = "" } = {},
+    { icon = "", hint = "", readonly = false, inherited = false, dashed = false, field = "" } = {},
   ) {
-    return html`<button
-      type="button"
-      name=${field || choice}
-      data-choice=${choice}
-      class=${`chip ${readonly || inherited ? "quiet" : ""} ${inherited ? "inherited" : ""} ${dashed ? "none" : ""} ${this.busy ? "busy" : ""}`}
-      aria-pressed=${String(selected)}
-      ?disabled=${this.busy || readonly}
-      aria-invalid=${this.errors[field] ? "true" : nothing}
-      aria-describedby=${this.errors[field] ? `${field}-error` : nothing}
-      @click=${(event: Event) => {
+    return togglePill({
+      label,
+      hint,
+      icon,
+      pressed: selected,
+      derived: readonly || inherited,
+      dashed,
+      disabled: this.busy || readonly,
+      name: field || choice,
+      errorId: this.errors[field] ? `${field}-error` : undefined,
+      data: { choice },
+      onClick: (event: Event) => {
         if (readonly) {
           event.stopPropagation();
           return;
         }
         handler(event);
-      }}
-    >
-      ${selected ? html`<span aria-hidden="true">✓</span>` : nothing}${icon ? html`<wt-icon name=${icon}></wt-icon>` : nothing}<span
-        >${label}</span
-      >
-    </button>`;
+      },
+    });
   }
 
   #allergen(code: string, event: Event): void {
@@ -211,7 +160,7 @@ export class ProductNutritionPicker extends LitElement {
       role="group"
       aria-label=${allergenName(code)}
     >
-      <div class="choices">
+      <div class="choices toggle-pills">
         ${(code === "gluten" ? CEREAL_KINDS : NUT_KINDS).map((kind) =>
           this.#chip(
             `kind-${code}-${kind}`,
@@ -236,7 +185,8 @@ export class ProductNutritionPicker extends LitElement {
     );
     return html`<div class="group" role="group" aria-label=${t("modifiers.allergens")}>
         <span class="heading">${t("modifiers.allergens")}</span>
-        <div class="choices">
+        ${inheriting && (effective === null || Object.keys(effective).length === 0) ? html`<span data-test="inherited-status" class=${`status inherited ${effective === null ? "unreviewed" : ""}`}>${t(effective === null ? "editor.allergens_unreviewed" : "editor.nutrition.allergens_none")}</span>` : nothing}
+        <div class="choices toggle-pills">
           ${
             this.inherited
               ? this.#chip("inherit", t("inherit.label"), inheriting, (event) =>
@@ -251,9 +201,6 @@ export class ProductNutritionPicker extends LitElement {
             (event) => this.#emit(event, { field: "allergens", value: none ? null : {} }),
             { dashed: true, field: "allergens" },
           )}
-        </div>
-        ${inheriting && (effective === null || Object.keys(effective).length === 0) ? html`<span data-test="inherited-status" class=${`status inherited ${effective === null ? "unreviewed" : ""}`}>${t(effective === null ? "editor.allergens_unreviewed" : "editor.nutrition.allergens_none")}</span>` : nothing}
-        <div class="choices">
           ${ALLERGEN_CODES.map((code) => {
             const selected = effective !== null && Object.hasOwn(effective, code);
             return html`${this.#chip(
@@ -273,20 +220,21 @@ export class ProductNutritionPicker extends LitElement {
       </div>
       <div class="group" role="group" aria-label=${t("editor.nutrition.dietary")}>
         <span class="heading">${t("editor.nutrition.dietary")}</span>
-        <div class="choices">
+        <div class="choices toggle-pills">
           ${DIETARY_LABELS.map((label) => {
             const implied = dietary.implied.find((entry) => entry.label === label);
             const selected = dietary.chosen.includes(label) || implied !== undefined;
-            const suffix = implied
-              ? ` ${fill("editor.nutrition.from", { label: t(`editor.diet.${implied.from}`) })}`
+            const hint = implied
+              ? fill("editor.nutrition.from", { label: t(`editor.diet.${implied.from}`) })
               : "";
             return this.#chip(
               `diet-${label}`,
-              `${t(`editor.diet.${label}`)}${suffix}`,
+              t(`editor.diet.${label}`),
               selected,
               (event) => this.#diet(label, event),
               {
                 icon: `diet-${label}`,
+                hint,
                 readonly: !dietary.inherited && implied !== undefined,
                 inherited: dietary.inherited && selected,
               },

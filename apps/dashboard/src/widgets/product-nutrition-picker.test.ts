@@ -51,6 +51,25 @@ function chip(el: ProductNutritionPicker, choice: string) {
   expect(button, choice).not.toBeNull();
   return button!;
 }
+/** A pick made elsewhere: the pale text-on-surface blend, no edge, the name in the text colour. */
+function expectDerived(el: ProductNutritionPicker, button: HTMLButtonElement) {
+  const themeRoot = el.parentElement!;
+  themeRoot.style.setProperty("--wt-color-text", "rgb(7, 8, 9)");
+  themeRoot.style.setProperty("--wt-color-surface", "rgb(250, 251, 252)");
+  const probe = document.createElement("span");
+  probe.style.background = "color-mix(in srgb, var(--wt-color-text) 8%, var(--wt-color-surface))";
+  el.shadowRoot!.append(probe);
+  const style = getComputedStyle(button);
+  expect(button.getAttribute("aria-pressed")).toBe("true");
+  expect(style.color).toBe("rgb(7, 8, 9)");
+  expect(style.backgroundColor).toBe(getComputedStyle(probe).backgroundColor);
+  expect(style.backgroundColor).not.toBe("rgb(250, 251, 252)");
+  expect(style.borderTopColor).toBe("rgba(0, 0, 0, 0)");
+  expect(button.querySelector(".toggle-pill-tick")).not.toBeNull();
+  probe.remove();
+  themeRoot.style.removeProperty("--wt-color-text");
+  themeRoot.style.removeProperty("--wt-color-surface");
+}
 async function click(el: ProductNutritionPicker, choice: string) {
   await userEvent.click(chip(el, choice));
   await el.updateComplete;
@@ -146,8 +165,7 @@ it("previews inherited kinds read-only and replaces the parent's entire set on a
   );
   expect(chip(el, "inherit").getAttribute("aria-pressed")).toBe("true");
   expect(chip(el, "allergen-gluten").disabled).toBe(true);
-  el.style.setProperty("--wt-color-text-muted", "rgb(7, 8, 9)");
-  expect(getComputedStyle(chip(el, "allergen-gluten")).color).toBe("rgb(7, 8, 9)");
+  expectDerived(el, chip(el, "allergen-gluten"));
   expect(chip(el, "kind-gluten-barley").getAttribute("aria-pressed")).toBe("true");
   expect(chip(el, "kind-gluten-barley").disabled).toBe(true);
   chip(el, "allergen-gluten").dispatchEvent(new MouseEvent("click", { bubbles: true }));
@@ -207,8 +225,7 @@ it("retains an explicit vegetarian declaration when Vegan is removed", async () 
 
 it("authors an own diet independently and restores dietary inheritance when its last choice is removed", async () => {
   const { el } = await mount({ allergens: null, dietaryDeclarations: null }, { inherited });
-  el.style.setProperty("--wt-color-text-muted", "rgb(7, 8, 9)");
-  expect(getComputedStyle(chip(el, "diet-vegan")).color).toBe("rgb(7, 8, 9)");
+  expectDerived(el, chip(el, "diet-vegan"));
   await click(el, "diet-halal");
   expect(el.value).toEqual({ allergens: null, dietaryDeclarations: ["halal"] });
   await click(el, "diet-halal");
@@ -364,3 +381,23 @@ it("paints the Allergens and Dietary headings from the field-label tokens, not u
     expect(style.textTransform).toBe("none");
   }
 });
+
+it.each([
+  ["a product", {}, ["none", "allergen-gluten"]],
+  ["a variant", { inherited }, ["inherit", "none", "allergen-gluten"]],
+] as const)(
+  "on %s, starts the allergen row with its whole-list choices, all in one wrapping row",
+  async (_, props, leading) => {
+    const { el } = await mount({ allergens: null, dietaryDeclarations: [] }, props);
+    el.style.width = "1400px";
+    await el.updateComplete;
+    const pills = leading.map((choice) => chip(el, choice));
+    const row = pills[0]!.parentElement!;
+    expect(row.classList.contains("toggle-pills")).toBe(true);
+    for (const pill of pills) expect(pill.parentElement, pill.dataset.choice).toBe(row);
+    expect(row.querySelectorAll('[data-choice^="allergen-"]')).toHaveLength(14);
+    const top = pills[0]!.getBoundingClientRect().top;
+    for (const pill of pills)
+      expect(pill.getBoundingClientRect().top, pill.dataset.choice).toBe(top);
+  },
+);

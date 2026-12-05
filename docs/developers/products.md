@@ -1001,9 +1001,9 @@ implied by a chosen one follow the chosen labels.
 
 In Allergens and diet you choose “Contains none of the 14” to record a reviewed empty allergen set.
 A variant's **Inherit** choice keeps its allergens inherited and shows its parent's choices as
-muted, read-only chips; an own set replaces them. Gluten and Nuts ask for their specific kinds.
+pale, ticked, read-only chips; an own set replaces them. Gluten and Nuts ask for their specific kinds.
 Selecting a diet label starts the variant's own diet, replacing the inherited preview. Labels
-implied by another own choice are shown as quiet, read-only ticked chips without adding them to
+implied by another own choice are shown as pale, read-only ticked chips without adding them to
 your saved declarations. A label already stored explicitly stays there when you remove its
 implying label.
 Changing a diet label preserves the allergen review state, and changing allergens preserves the diet.

@@ -32,3 +32,24 @@ test("Help ON fills its button while keyboard focus remains outside it", async (
   const b = button.getBoundingClientRect();
   expect(at(b.left + b.width / 2, b.top - 3)).not.toEqual(at(b.left - 8, b.top - 3));
 });
+
+test("a keyboard-focused Help that is on is ringed in the theme's highlight colour", async () => {
+  const swatch = await mount(
+    '<div style="width: 20px; height: 20px; forced-color-adjust: none; background: Highlight"></div>',
+  );
+  const s = swatch.getBoundingClientRect();
+  const highlight = (await elementPixels(swatch))(s.left + 10, s.top + 10);
+  const wrapper = await mount(
+    '<div style="padding: 20px"><button>Before</button><wt-help-switch></wt-help-switch></div>',
+  );
+  const el = wrapper.querySelector<WtHelpSwitch>("wt-help-switch")!;
+  setHelpMode(true);
+  await el.updateComplete;
+  const button = el.shadowRoot!.querySelector("button")!;
+  wrapper.querySelector("button")!.focus();
+  await userEvent.tab();
+  expect(button.matches(":focus-visible")).toBe(true);
+  const b = button.getBoundingClientRect();
+  const at = await elementPixels(wrapper);
+  expect(at(b.left + b.width / 2, b.top - 3)).toEqual(highlight);
+});

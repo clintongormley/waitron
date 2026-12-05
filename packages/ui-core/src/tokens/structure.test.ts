@@ -1,4 +1,5 @@
 import { expect, test, afterEach } from "vitest";
+import { contrastRatio } from "../theme/colour.js";
 import { mountTokenRoot, token } from "./token-test-helpers.js";
 
 const rootStyle = document.documentElement.getAttribute("style");
@@ -341,3 +342,33 @@ test("deployment rules override the token layer's defaults even when data-theme 
   el.setAttribute("data-theme", "dark");
   expect(token(el, "--wt-color-primary")).toBe("purple");
 });
+
+test.each(["light", "dark"] as const)(
+  "a pill switched on by another choice is the text colour at 8 percent over the surface, and the text colour stays readable on it (%s)",
+  (theme) => {
+    const el = mount();
+    el.setAttribute("data-theme", theme);
+    const probe = document.createElement("span");
+    el.append(probe);
+    const painted = (value: string) => {
+      probe.style.backgroundColor = value;
+      return getComputedStyle(probe).backgroundColor;
+    };
+    const pale = painted("var(--wt-color-pill-derived)");
+    expect(pale).toBe(
+      painted("color-mix(in srgb, var(--wt-color-text) 8%, var(--wt-color-surface))"),
+    );
+    expect(pale).not.toBe(painted("var(--wt-color-surface)"));
+    const channels = pale.match(/^color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)\)$/);
+    expect(channels, pale).not.toBeNull();
+    const hex = `#${channels!
+      .slice(1)
+      .map((part) =>
+        Math.round(Number(part) * 255)
+          .toString(16)
+          .padStart(2, "0"),
+      )
+      .join("")}`;
+    expect(contrastRatio(token(el, "--wt-color-text"), hex)).toBeGreaterThanOrEqual(4.5);
+  },
+);

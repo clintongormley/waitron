@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { registerIcons } from "@waitron/ui";
+import { registerIcons, type WtIcon } from "@waitron/ui";
 import { DASHBOARD_ICONS } from "../icons.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
 import { ProductNutritionPicker } from "./product-nutrition-picker.js";
@@ -64,22 +64,43 @@ describe.each(["light", "dark"] as const)("product nutrition (%s)", (theme) => {
     await expectNoA11yViolations(host);
   });
   it("paints selected and implied chips from the theme tokens", async () => {
-    const { el } = await mountWidget<ProductNutritionPicker>(
+    const { el, host } = await mountWidget<ProductNutritionPicker>(
       "dashboard-product-nutrition-picker",
       { value: { allergens: { milk: {} }, dietaryDeclarations: ["vegan"] } },
       theme,
     );
-    el.style.setProperty("--wt-color-primary", "rgb(12, 34, 56)");
-    el.style.setProperty("--wt-color-surface-lifted", "rgb(67, 89, 101)");
-    el.style.setProperty("--wt-radius-full", "17px");
+    host.style.setProperty("--wt-color-text", "rgb(12, 34, 56)");
+    host.style.setProperty("--wt-color-surface", "rgb(240, 241, 242)");
+    host.style.setProperty("--wt-color-text-muted", "rgb(67, 89, 101)");
+    host.style.setProperty("--wt-radius-full", "17px");
     const chosen = el.shadowRoot!.querySelector<HTMLElement>('[data-choice="allergen-milk"]')!;
     const implied = el.shadowRoot!.querySelector<HTMLElement>('[data-choice="diet-vegetarian"]')!;
     expect(getComputedStyle(chosen).backgroundColor).toBe("rgb(12, 34, 56)");
+    expect(getComputedStyle(chosen).color).toBe("rgb(240, 241, 242)");
     expect(getComputedStyle(chosen).borderRadius).toBe("17px");
-    expect(getComputedStyle(implied).backgroundColor).toBe("rgb(67, 89, 101)");
-    const icon = chosen.querySelector("wt-icon")!;
-    await icon.updateComplete;
-    expect(icon.shadowRoot!.querySelector("path")!.getAttribute("d")!.length).toBeGreaterThan(10);
+    const probe = document.createElement("span");
+    probe.style.background = "color-mix(in srgb, var(--wt-color-text) 8%, var(--wt-color-surface))";
+    el.shadowRoot!.append(probe);
+    expect(getComputedStyle(implied).backgroundColor).toBe(getComputedStyle(probe).backgroundColor);
+    expect(getComputedStyle(implied).color).toBe("rgb(12, 34, 56)");
+    expect(getComputedStyle(implied.querySelector(".toggle-pill-hint")!).color).toBe(
+      "rgb(67, 89, 101)",
+    );
+    probe.remove();
+    const icon = chosen.querySelector<WtIcon>('wt-icon[name="allergen-milk"]');
+    expect(icon).not.toBeNull();
+    await icon!.updateComplete;
+    expect(icon!.shadowRoot!.querySelector("path")!.getAttribute("d")!.length).toBeGreaterThan(10);
+    const tick = chosen.querySelector<SVGSVGElement>(".toggle-pill-tick");
+    expect(tick).not.toBeNull();
+    expect(tick!.getAttribute("aria-hidden")).toBe("true");
+    expect(tick!.compareDocumentPosition(icon!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(getComputedStyle(tick!.querySelector("path")!).stroke, "tick").toBe(
+      "rgb(240, 241, 242)",
+    );
+    expect(getComputedStyle(icon!.shadowRoot!.querySelector("path")!).fill, "icon").toBe(
+      "rgb(240, 241, 242)",
+    );
   });
 });
 

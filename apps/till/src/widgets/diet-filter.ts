@@ -1,6 +1,12 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, iconButtonStyles, trackIconTooltip } from "@waitron/ui";
+import {
+  baseStyles,
+  iconButtonStyles,
+  togglePill,
+  togglePillStyles,
+  trackIconTooltip,
+} from "@waitron/ui";
 import {
   ALLERGEN_CODES,
   CEREAL_KINDS,
@@ -35,11 +41,12 @@ export class TillDietFilter extends LitElement {
   static override styles = [
     baseStyles,
     iconButtonStyles,
+    togglePillStyles,
     css`
       :host {
         display: block;
       }
-      wt-dialog button {
+      [data-filter-back] {
         min-height: var(--wt-tap-min);
         padding: var(--wt-space-2) var(--wt-space-3);
         border: 1px solid var(--wt-color-border);
@@ -51,25 +58,13 @@ export class TillDietFilter extends LitElement {
         cursor: pointer;
         overflow-wrap: anywhere;
       }
-      wt-dialog button[aria-pressed="true"] {
-        background: var(--wt-color-primary);
-        color: var(--wt-color-on-primary);
-      }
-      wt-dialog button:focus-visible {
+      [data-filter-back]:focus-visible {
         outline: var(--wt-focus-ring);
         outline-offset: var(--wt-focus-offset);
       }
       h3 {
         font-size: var(--wt-font-size-md);
         margin: var(--wt-space-4) 0 var(--wt-space-2);
-      }
-      .options {
-        display: grid;
-        grid-template-columns: repeat(
-          auto-fit,
-          minmax(min(100%, calc(var(--wt-tap-min) * 3)), 1fr)
-        );
-        gap: var(--wt-space-2);
       }
       .icon-tooltip {
         inset-inline: auto 0;
@@ -113,20 +108,17 @@ export class TillDietFilter extends LitElement {
   }
   #allergens() {
     return html`<h3>${t("menu.filter.exclude")}</h3>
-      <div class="options" role="group" aria-label=${t("menu.filter.exclude")}>
-        ${ALLERGEN_CODES.map(
-          (code) =>
-            html`<button
-              type="button"
-              data-allergen=${code}
-              aria-pressed=${this.selected.exclude[code] !== undefined}
-              @click=${() => {
-                if (code === "nuts" || code === "gluten") this.kindStep = code;
-                else this.#exclude(code, this.selected.exclude[code] ? undefined : "all");
-              }}
-            >
-              ${allergenName(code, currentLocale())}
-            </button>`,
+      <div class="toggle-pills" role="group" aria-label=${t("menu.filter.exclude")}>
+        ${ALLERGEN_CODES.map((code) =>
+          togglePill({
+            label: allergenName(code, currentLocale()),
+            pressed: this.selected.exclude[code] !== undefined,
+            data: { allergen: code },
+            onClick: () => {
+              if (code === "nuts" || code === "gluten") this.kindStep = code;
+              else this.#exclude(code, this.selected.exclude[code] ? undefined : "all");
+            },
+          }),
         )}
       </div>`;
   }
@@ -145,27 +137,22 @@ export class TillDietFilter extends LitElement {
         ${t("action.back")}
       </button>
       <h3>${allergenName(code, currentLocale())}</h3>
-      <div class="options" role="group" aria-label=${allergenName(code, currentLocale())}>
-        <button
-          type="button"
-          data-test="kind-all"
-          aria-pressed=${selected === "all"}
-          @click=${() => this.#exclude(code, selected === "all" ? undefined : "all")}
-        >
-          ${t("menu.filter.all")}
-        </button>
-        ${kinds.map(
-          (kind) =>
-            html`<button
-              type="button"
-              data-test=${`kind-${kind}`}
-              aria-pressed=${selected !== "all" && selected?.includes(kind) === true}
-              @click=${() => this.#kind(kind)}
-            >
-              ${allergenLabel(code, { kinds: [kind] }, currentLocale())
-                .replace(/^.*\(/, "")
-                .replace(/\)$/, "")}
-            </button>`,
+      <div class="toggle-pills" role="group" aria-label=${allergenName(code, currentLocale())}>
+        ${togglePill({
+          label: t("menu.filter.all"),
+          pressed: selected === "all",
+          data: { test: "kind-all" },
+          onClick: () => this.#exclude(code, selected === "all" ? undefined : "all"),
+        })}
+        ${kinds.map((kind) =>
+          togglePill({
+            label: allergenLabel(code, { kinds: [kind] }, currentLocale())
+              .replace(/^.*\(/, "")
+              .replace(/\)$/, ""),
+            pressed: selected !== "all" && selected?.includes(kind) === true,
+            data: { test: `kind-${kind}` },
+            onClick: () => this.#kind(kind),
+          }),
         )}
       </div>
     </section>`;
@@ -205,8 +192,15 @@ export class TillDietFilter extends LitElement {
           this.kindStep
             ? this.#kinds()
             : html`<h3>${t("menu.filter.include")}</h3>
-                <div class="options" role="group" aria-label=${t("menu.filter.include")}>
-                  ${OPTIONS.map((opt) => html`<button type="button" data-test=${`diet-filter-${opt.predicate}`} aria-pressed=${this.selected.diets.includes(opt.predicate)} @click=${() => this.#diet(opt.predicate)}>${t(opt.key)}</button>`)}
+                <div class="toggle-pills" role="group" aria-label=${t("menu.filter.include")}>
+                  ${OPTIONS.map((opt) =>
+                    togglePill({
+                      label: t(opt.key),
+                      pressed: this.selected.diets.includes(opt.predicate),
+                      data: { test: `diet-filter-${opt.predicate}` },
+                      onClick: () => this.#diet(opt.predicate),
+                    }),
+                  )}
                 </div>
                 ${this.#allergens()}`
         }

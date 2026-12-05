@@ -1,5 +1,6 @@
 import { css, html, nothing, type LitElement, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
+import { togglePillTick } from "@waitron/ui";
 import { HOURS_RANGE_MAX_DAYS, type LocalDate } from "../hours-types.js";
 import { addDays } from "../hours-rules.js";
 import { format, formatWeekTitleParts } from "./hours-view.js";
@@ -38,14 +39,32 @@ export const calendarSelectModeStyles = css`
     border-radius: var(--wt-radius-md);
     background: var(--wt-color-surface);
     color: var(--wt-color-text);
+    --wt-action-native-icon-color: currentColor;
     font: inherit;
     font-weight: var(--wt-font-weight-bold);
     cursor: pointer;
   }
   .select-days[aria-pressed="true"] {
-    background: var(--wt-color-row-selected);
-    color: var(--wt-color-primary-text);
-    border-color: var(--wt-color-primary);
+    display: inline-flex;
+    align-items: center;
+    gap: var(--wt-space-1);
+    background: var(--wt-color-text);
+    color: var(--wt-color-surface);
+    border-color: var(--wt-color-text);
+  }
+  .select-days > .toggle-pill-tick {
+    flex: none;
+  }
+  @media (forced-colors: active) {
+    .select-days[aria-pressed="true"] {
+      forced-color-adjust: none;
+      background: Highlight;
+      color: HighlightText;
+      border-color: Highlight;
+    }
+    .select-days:focus-visible {
+      outline-color: Highlight;
+    }
   }
   .selection-hint {
     margin: var(--wt-space-2) 0 0;
@@ -134,7 +153,9 @@ export class CalendarSelectMode {
         this.#set(this.ticks ? undefined : []);
       }}
     >
-      ${t(this.ticks ? "calendar.selecting_days" : "calendar.select_days")}
+      ${this.ticks ? togglePillTick() : nothing}${t(
+        this.ticks ? "calendar.selecting_days" : "calendar.select_days",
+      )}
     </button>`;
   }
 

@@ -538,6 +538,52 @@ describe("Select days", () => {
     await userEvent.click(spanOption(el, name));
   }
 
+  it("fills Select days in the text colour with a decorative tick while it is on", async () => {
+    const { el } = await mount("/opening-hours/view/year");
+    el.style.setProperty("--wt-color-text", "rgb(4, 5, 6)");
+    el.style.setProperty("--wt-color-surface", "rgb(247, 248, 249)");
+    expect(toggle(el).getAttribute("aria-pressed")).toBe("false");
+    expect(toggle(el).querySelector(".toggle-pill-tick")).toBeNull();
+    expect(getComputedStyle(toggle(el)).backgroundColor).toBe("rgb(247, 248, 249)");
+    await userEvent.click(toggle(el));
+    const on = getComputedStyle(toggle(el));
+    expect(toggle(el).getAttribute("aria-pressed")).toBe("true");
+    expect(on.backgroundColor).toBe("rgb(4, 5, 6)");
+    expect(on.borderTopColor).toBe("rgb(4, 5, 6)");
+    expect(on.color).toBe("rgb(247, 248, 249)");
+    const tick = toggle(el).querySelector(".toggle-pill-tick")!;
+    expect(tick.getAttribute("aria-hidden")).toBe("true");
+    expect(toggle(el).textContent!.trim()).toBe("Selecting days");
+  });
+
+  it.each(["light", "dark"] as const)(
+    "draws the Select days tick in the button's word colour in the %s theme",
+    async (theme) => {
+      const { el } = await mount("/opening-hours/view/year");
+      el.setAttribute("data-theme", theme);
+      await userEvent.click(toggle(el));
+      const on = getComputedStyle(toggle(el));
+      expect(on.color).not.toBe(on.backgroundColor);
+      const tick = toggle(el).querySelector<SVGSVGElement>(".toggle-pill-tick")!;
+      const stroke = getComputedStyle(tick.querySelector("path")!).stroke;
+      expect(stroke).toBe(on.color);
+      expect(stroke).not.toBe(on.backgroundColor);
+    },
+  );
+
+  it("draws the Select days tick about as heavy as its bold words", async () => {
+    const { el } = await mount("/opening-hours/view/year");
+    await userEvent.click(toggle(el));
+    const tick = toggle(el).querySelector<SVGSVGElement>("svg.toggle-pill-tick")!;
+    expect(tick).not.toBeNull();
+    const box = tick.getBoundingClientRect();
+    expect(box.width).toBeGreaterThanOrEqual(14);
+    expect(box.height).toBeGreaterThanOrEqual(14);
+    const line = getComputedStyle(tick.querySelector("path")!);
+    expect(Number.parseFloat(line.strokeWidth)).toBeGreaterThanOrEqual(2);
+    expect(line.fill).toBe("none");
+  });
+
   it("keeps a run and separate ticks across views and years and opens those exact dates", async () => {
     const viewport = [innerWidth, innerHeight] as const;
     onTestFinished(() => page.viewport(...viewport));
