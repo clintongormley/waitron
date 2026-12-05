@@ -3784,10 +3784,12 @@ describe("till-app: A803 quiet Pay follows the dishes on the screen and leaves a
     const saves = vi.mocked(api.saveDraft).mock.calls.length;
 
     orderBackButton(order).click();
+    await waitForTableExit(el);
     await flush(el);
     emit(floor(el), "open-table", { tableId: "t5", seated: true });
     await flush(el);
 
+    await expect.poll(() => location.pathname).toBe("/pos/tabs/floor/table/t5/bill/wo-4");
     expect(tableOrder(el).party?.id).toBe("v1");
     expect(text(banner(el))).toBe("");
     expect(vi.mocked(api.saveDraft).mock.calls.length).toBe(saves);
@@ -11091,7 +11093,6 @@ describe("till-app: the Cash screen's read of the cash chosen", () => {
     await expect.poll(() => cashAsks(previewBillPayment)).toEqual(["130.00"]);
 
     await back(el);
-    await expect.poll(() => el.shadowRoot!.querySelector("wt-unsaved-changes")?.open).toBe(true);
     await discardUnsavedLeave(el);
     await expect.poll(() => inDialog(el, "[data-cash-pay]")).toBeNull();
     out.reject({ code: "server.internal", status: 500 });

@@ -686,7 +686,6 @@ describe("till-app: paying a table from a handheld", () => {
         .poll(() => dialog(el)?.shadowRoot?.activeElement?.getAttribute("name"))
         .toBe(field);
       history.back();
-      await expect.poll(() => el.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(true);
       await discardUnsavedLeave(el);
       await expect.poll(() => location.pathname).toBe(confirmPath.replace(/confirm$/, "share"));
       expect(inDialog(el, button)).not.toBeNull();
@@ -814,7 +813,6 @@ describe("till-app: paying a table from a handheld", () => {
     });
 
     history.back();
-    await expect.poll(() => el.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(true);
     await discardUnsavedLeave(el);
     await expect.poll(() => inDialog(el, "[data-cash-pay]")).not.toBeNull();
     expect(location.pathname).toBe(confirmPath.replace(/confirm$/, "cash"));

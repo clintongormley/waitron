@@ -169,24 +169,6 @@ times. The job log, the screenshot and the local shard log are kept in
 1-second default and would fail with an assertion, so the stall is most likely in a plain `await`;
 finding which one is the next step.
 
-**Fix the repeated failure in the till's "opens the party's other table from another person's
-draft with no take-over said and nothing saved" case** (`apps/till/src/till-app-bill-payments.test.ts`).
-On PR #5001, run
-[46990815702](https://github.com/clintongormley/waitron/actions/runs/46990815702), `test-till (4)`,
-job `143863342027`: `TypeError: Cannot read properties of null (reading 'party')` at line 3694
-(`tableOrder(el).party?.id`), so the table's order screen was not showing yet. That branch changes
-two refusal strings the file never reads; a rerun of the failed job passed. Locally the file passed
-19 of 20 runs on the branch and 20 of 20 on its base on main; the one failure was the first run,
-beside finish-branch's server tests on the same machine, and its test name was not captured. The
-job log is kept in `~/waitron-campaign-b/receipts/a1660-till-bill-payments-flake-20261203/`.
-The same case failed on 5 December on PR #5137, run
-[47460777067](https://github.com/clintongormley/waitron/actions/runs/47460777067), `test-till (4)`,
-job `145485703481`, head `d3555a8b5b`. The same assertion at line 3780 read `party` while
-`tableOrder(el)` was null. The other 3,737 cases in the shard passed. The log is in
-`~/waitron-campaign-i/receipts/a1801-date-time-20261202/pr4/ci-47460777067/till-shard-4.log`.
-Find what delays the transition to the other table and keep the existing party, banner and
-draft-save assertions in the test.
-
 **The stream supervisor's "stops its own leftover configured with an absolute path" case has failed
 once on CI (2026-12-04): `packages/stream/src/supervisor.test.ts`.** On PR #4961, run
 [47401139147](https://github.com/clintongormley/waitron/actions/runs/47401139147) attempt 1,
