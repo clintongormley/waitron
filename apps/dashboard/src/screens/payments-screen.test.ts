@@ -866,7 +866,7 @@ describe("reader discovery and status", () => {
     expect(qCell(el, "[data-test=reader-battery-r-1]")!.textContent).toBe("0%");
   });
 
-  it("leaves unreported battery blank and refreshes only active reader statuses", async () => {
+  it("leaves unreported battery blank and asks only active readers for their status", async () => {
     const { el, api } = await mount(
       stubApi({
         listReaders: vi
@@ -875,9 +875,6 @@ describe("reader discovery and status", () => {
       }),
     );
     expect(qCell(el, "[data-test=reader-battery-r-1]")!.textContent).toBe("");
-    vi.mocked(api.readerStatus).mockClear();
-    q(el, "[data-test=refresh-readers]")!.click();
-    await flush(el);
     expect(api.readerStatus).toHaveBeenCalledExactlyOnceWith("r-1");
   });
 
@@ -1044,7 +1041,7 @@ describe("reader discovery and status", () => {
     const unpair = t("payments.unpair").split("{provider}").join("Pay $&");
     const action = qCell(el, "[data-test=unpair-r-1]")!;
     expect(action.textContent!.trim()).toBe(`${unpair}…`);
-    expect(action.getAttribute("variant")).toBe("danger");
+    expect(action.getAttribute("variant")).toBe("secondary");
     expect(action.previousElementSibling?.localName).toBe("hr");
     expect(action.nextElementSibling?.getAttribute("data-test")).toBe("delete-r-1");
     expect(action.nextElementSibling?.nextElementSibling).toBeNull();
@@ -1431,29 +1428,6 @@ describe("payments-screen remaining edges", () => {
     expect(q(el, "[data-test=name-v-1]")).not.toBeNull();
     expect(q(el, "[data-test=reader-discovery]")!.textContent).not.toContain("Could not check");
   });
-
-  it("refreshes no statuses when Refresh is pressed before the readers have loaded", async () => {
-    let release!: (readers: ReaderRow[]) => void;
-    const readers = new Promise<ReaderRow[]>((resolve) => {
-      release = resolve;
-    });
-    const api = stubApi({ listReaders: vi.fn().mockReturnValue(readers) });
-    const { el } = await mountWidget<PaymentsScreen>("dashboard-payments-screen", {
-      api,
-      request: vi.fn() as unknown as PaymentsScreen["request"],
-      panels: PANELS,
-    });
-
-    q(el, "[data-test=refresh-readers]")!.click();
-    await el.updateComplete;
-    expect(api.readerStatus).not.toHaveBeenCalled();
-
-    release(READERS);
-    await vi.waitFor(() =>
-      expect(qCell(el, "[data-test=reader-status-r-1]")?.textContent).toBe("Online"),
-    );
-    expect(api.readerStatus).toHaveBeenCalledTimes(1);
-  });
 });
 
 describe("the readers table at phone width", () => {
@@ -1627,7 +1601,7 @@ describe("the providers and readers once the server answers again", () => {
       listReaders: vi.fn().mockRejectedValueOnce(down).mockResolvedValue(READERS),
     } as Partial<DashboardApi>);
     const { el } = await mount(api);
-    expect(q(el, "[role=alert]")?.textContent).toBe(codeMessage("connection.failed"));
+    expect(q(el, "[data-test=readers-load-failed]")).not.toBeNull();
 
     api.liveData.refresh();
     await vi.waitFor(() =>
@@ -1776,7 +1750,8 @@ describe("the readers' status reads", () => {
       held.answer("r-3");
       await vi.waitFor(async () => {
         await el.updateComplete;
-        expect(q(el, "[data-test=refresh-readers]")?.hasAttribute("disabled")).toBe(false);
+        for (const id of ["r-1", "r-2", "r-3"])
+          expect(qCell(el, `[data-test=reader-status-${id}]`)?.textContent).toBe("Online");
       });
     } finally {
       if (original) Object.defineProperty(navigator, "locks", original);
@@ -2036,14 +2011,14 @@ describe("who carries each card reader, its QR label and its NFC sticker", () =>
     vi.stubGlobal("NDEFReader", undefined);
     try {
       let { el } = await mount(stubApi({ listReaders: vi.fn().mockResolvedValue([carried]) }));
-      expect(readerMenu(el, READER_ID).slice(0, 3)).toEqual(["edit", "qr-label", "details"]);
+      expect(readerMenu(el, READER_ID).slice(0, 3)).toEqual(["edit", "details", "qr-label"]);
       vi.stubGlobal("NDEFReader", class {});
       ({ el } = await mount(stubApi({ listReaders: vi.fn().mockResolvedValue([carried]) })));
       expect(readerMenu(el, READER_ID).slice(0, 4)).toEqual([
         "edit",
+        "details",
         "qr-label",
         "nfc-sticker",
-        "details",
       ]);
     } finally {
       vi.unstubAllGlobals();
@@ -2370,5 +2345,112 @@ describe("the readers table's row click", () => {
     await vi.waitFor(() => expect(q(el, "[data-test=reader-editor]")).toBeNull());
     await flush(el);
     expect(table.shadowRoot!.activeElement).toBe(button);
+  });
+});
+
+describe("the readers list while it loads and when it cannot load", () => {
+  const loadBox = (el: PaymentsScreen) => q(el, "[data-test=readers-loading]");
+  const failBox = (el: PaymentsScreen) => q(el, "[data-test=readers-load-failed]");
+  const pageAlert = (el: PaymentsScreen) => q(el, "p.error[role=alert]");
+  const text = (node: Element | null) => node?.textContent?.replace(/\s+/g, " ").trim();
+
+  it("shows a box with a spinner and Checking card readers… until the list arrives", async () => {
+    let answer!: (rows: ReaderRow[]) => void;
+    const listReaders = vi.fn(
+      () =>
+        new Promise<ReaderRow[]>((resolve) => {
+          answer = resolve;
+        }),
+    );
+    const { el } = await mount(stubApi({ listReaders }));
+    expect(text(loadBox(el))).toBe("Checking card readers…");
+    expect(loadBox(el)!.querySelector("wt-spinner")).not.toBeNull();
+    expect(q(el, "[data-test=readers-section] wt-data-table")).toBeNull();
+
+    answer(READERS);
+    await vi.waitFor(() =>
+      expect(q(el, "[data-test=readers-section] wt-data-table")).not.toBeNull(),
+    );
+    expect(loadBox(el)).toBeNull();
+    expect(failBox(el)).toBeNull();
+  });
+
+  it.each([
+    ["connection.failed", "The box didn't answer."],
+    ["connection.timed_out", "The box didn't answer."],
+    ["server.internal", "Request unsuccessful, please try again."],
+  ])("names a failed list in its own box, with no page alert (%s)", async (code, cause) => {
+    const { el } = await mount(stubApi({ listReaders: vi.fn().mockRejectedValue({ code }) }));
+    await vi.waitFor(() => expect(failBox(el)).not.toBeNull());
+    expect(text(failBox(el)!.querySelector("[data-test=readers-load-failed-title]"))).toBe(
+      "Couldn't load your card readers.",
+    );
+    expect(text(failBox(el)!.querySelector("[data-test=readers-load-failed-cause]"))).toBe(cause);
+    expect(failBox(el)!.getAttribute("role")).toBe("alert");
+    const retry = failBox(el)!.querySelector("[data-test=readers-retry]")!;
+    expect(retry.getAttribute("variant")).toBe("secondary");
+    expect(text(retry)).toBe("Try again");
+    expect(pageAlert(el)).toBeNull();
+    expect(loadBox(el)).toBeNull();
+    expect(q(el, "[data-test=readers-section] wt-data-table")).toBeNull();
+  });
+
+  it("keeps another list's failure in the page alert while the readers' failure stays in its box", async () => {
+    const { el } = await mount(
+      stubApi({
+        listReaders: vi.fn().mockRejectedValue({ code: "connection.failed" }),
+        listReaderHolders: vi.fn().mockRejectedValue({ code: "server.internal" }),
+      }),
+    );
+    await vi.waitFor(() => expect(failBox(el)).not.toBeNull());
+    expect(text(pageAlert(el))).toBe(codeMessage("server.internal"));
+  });
+
+  it("Try again reads the list again and shows the table", async () => {
+    const api = liveApi({
+      listReaders: vi
+        .fn()
+        .mockRejectedValueOnce({ code: "connection.failed" })
+        .mockResolvedValue(READERS),
+    });
+    const { el } = await mount(api);
+    await vi.waitFor(() => expect(failBox(el)).not.toBeNull());
+
+    failBox(el)!.querySelector<HTMLElement>("[data-test=readers-retry]")!.click();
+    await vi.waitFor(() =>
+      expect(qCell(el, "[data-test=reader-status-r-1]")?.textContent).toBe("Online"),
+    );
+    expect(api.listReaders).toHaveBeenCalledTimes(2);
+    expect(failBox(el)).toBeNull();
+    expect(pageAlert(el)).toBeNull();
+  });
+
+  it("has no Refresh button", async () => {
+    const { el } = await mount();
+    await vi.waitFor(() =>
+      expect(q(el, "[data-test=readers-section] wt-data-table")).not.toBeNull(),
+    );
+    expect(q(el, "[data-test=refresh-readers]")).toBeNull();
+  });
+
+  it("lists the row menu as Edit, Details, QR label, then Unpair and Delete, with only Delete red", async () => {
+    const { el } = await mount();
+    await vi.waitFor(() => expect(qCell(el, "[data-test=edit-r-1]")).not.toBeNull());
+    const menu = qCell(el, "[data-test=edit-r-1]")!.closest("wt-row-actions")!;
+    const order = [...menu.children].map((child) =>
+      child.localName === "hr" ? "divider" : (child.getAttribute("data-test") ?? child.localName),
+    );
+    expect(order).toEqual([
+      "edit-r-1",
+      "details-r-1",
+      "qr-label-r-1",
+      "divider",
+      "unpair-r-1",
+      "delete-r-1",
+    ]);
+    const red = [...menu.querySelectorAll("wt-button")]
+      .filter((button) => button.getAttribute("variant") === "danger")
+      .map((button) => button.getAttribute("data-test"));
+    expect(red).toEqual(["delete-r-1"]);
   });
 });

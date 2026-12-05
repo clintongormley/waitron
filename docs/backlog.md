@@ -674,7 +674,9 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
   unpaired reader can be paired again; the list follows the Devices list (button in the title row,
   status dots, "↳" for profile use, Last seen, one row per reader on a phone); a first visit says to
   connect the card provider; pairing ends on a "paired" step; tips move to Venue settings → Venue.
-  Lane D; [spec](superpowers/specs/2026-12-04-a1854-card-readers-design.md).
+  Lane D; [spec](superpowers/specs/2026-12-04-a1854-card-readers-design.md). Part 1's first pull
+  request is built: the list's loading and failed states with Try again (Refresh removed), the
+  delete dialog's wording and refused state, and the row menu's order.
 
 - **A742 — the guest types what they pay, and a tip (owner, 2026-10-15; on the backlog, NOT to be
   queued yet).** A flow where staff hand the device to the customer, who enters how much they want

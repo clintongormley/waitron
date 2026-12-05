@@ -78,6 +78,11 @@ import {
   readerDeletedNoticeStyles,
   syncReaderDeletedNotice,
 } from "../widgets/reader-deleted-notice.js";
+import {
+  readerListStateStyles,
+  readersLoadFailed,
+  readersLoading,
+} from "../widgets/reader-list-state.js";
 import "../widgets/equipment-profile-picker.js";
 import type { EquipmentProfileAssignment } from "../widgets/equipment-profile-picker.js";
 
@@ -243,6 +248,7 @@ export class PaymentsScreen extends LitElement {
     baseStyles,
     pageTitleStyles,
     readerDeletedNoticeStyles,
+    readerListStateStyles,
     css`
       :host {
         display: block;
@@ -406,7 +412,7 @@ export class PaymentsScreen extends LitElement {
   @state() private editAttempted = false;
   @state() private dialogError: string | null = null;
   @state() private busy = false;
-  @state() private refreshing = false;
+  @state() private readersLoadError: string | null = null;
   #linkedReader: string | null = null;
   #addressReader: string | null = null;
   #requestedEdit?: { reader: ReaderRow; opener?: HTMLElement };
@@ -456,7 +462,7 @@ export class PaymentsScreen extends LitElement {
       id === null ||
       this.readers === undefined ||
       this.busy ||
-      this.#listQueries.failing("listReaders")
+      this.readersLoadError !== null
     )
       return;
     this.#linkedReader = null;
@@ -546,6 +552,16 @@ export class PaymentsScreen extends LitElement {
     },
     () => {
       if (this.#readErrorShown) this.#showError(null);
+    },
+  );
+  readonly #readerQueries = new DashboardQueries(
+    this,
+    () => this.api,
+    (error) => {
+      this.readersLoadError = codeOf(error);
+    },
+    () => {
+      this.readersLoadError = null;
     },
   );
   readonly #billPaymentQuery = new DashboardQueries(
@@ -777,7 +793,7 @@ export class PaymentsScreen extends LitElement {
       this.#listQueries.watch("listReaderHolders", [], (rows) => {
         this.holders = new Map(rows.map((row) => [row.readerId, row]));
       }),
-      this.#listQueries
+      this.#readerQueries
         .watch("listReaders", [], (readers) => {
           const listed = new Set(readers.map(({ id }) => id));
           const gone = (this.readers ?? []).filter(({ id }) => !listed.has(id));
@@ -833,7 +849,6 @@ export class PaymentsScreen extends LitElement {
     const client = background ? (this.api.background ?? this.api) : this.api;
     const version = ++this.#statusVersion;
     this.#statusPasses++;
-    this.refreshing = true;
     await Promise.all(
       readers
         .filter((r) => r.active)
@@ -856,7 +871,7 @@ export class PaymentsScreen extends LitElement {
         }),
     );
     this.#statusCompletedAt = Date.now();
-    if (--this.#statusPasses === 0) this.refreshing = false;
+    this.#statusPasses--;
   }
 
   async #onAddReader(providerId: string): Promise<void> {
@@ -2255,11 +2270,6 @@ export class PaymentsScreen extends LitElement {
               @click=${(event: Event) => void this.#editFromList(reader, rowMenuTrigger(event))}
               >${t("action.edit_dialog")}</wt-button
             >
-            ${equipmentLabelItems(reader.id, (window, opener) => {
-              this.#labelWindow = window;
-              this.#labelOpener = opener;
-              this.labelReader = reader;
-            })}
             <wt-button
               icon="menu-details"
               data-test=${`details-${reader.id}`}
@@ -2267,12 +2277,16 @@ export class PaymentsScreen extends LitElement {
               @click=${(event: Event) => this.#openEditor(reader, "details", rowMenuTrigger(event))}
               >${t("payments.details")}</wt-button
             >
+            ${equipmentLabelItems(reader.id, (window, opener) => {
+              this.#labelWindow = window;
+              this.#labelOpener = opener;
+              this.labelReader = reader;
+            })}
             ${rowActionTail(true, [
               reader.canEnable &&
               this.providers?.find((p) => p.providerId === reader.provider)?.canUnpair
                 ? html`<wt-button
                     icon="menu-disconnect"
-                    variant="danger"
                     data-test=${`unpair-${reader.id}`}
                     ?disabled=${this.busy}
                     @click=${(event: Event) => this.#openEditor(reader, "unpair", rowMenuTrigger(event))}
@@ -2595,19 +2609,20 @@ export class PaymentsScreen extends LitElement {
       }
       ${errorText ? html`<p class="error" role="alert">${errorText}</p>` : nothing}
       <section data-test="readers-section">
-        <div class="reader-tools">
-          ${this.#renderAddReader()}
-          <wt-button
-            variant="secondary"
-            data-test="refresh-readers"
-            ?disabled=${this.refreshing || this.busy}
-            @click=${() => void this.#loadStatuses(this.readers ?? [])}
-            >${t("payments.refresh")}</wt-button
-          >
-        </div>
+        <div class="reader-tools">${this.#renderAddReader()}</div>
+        ${
+          this.readersLoadError === null
+            ? nothing
+            : readersLoadFailed(this.readersLoadError, () => {
+                this.readersLoadError = null;
+                void this.#load();
+              })
+        }
         ${
           this.readers === undefined
-            ? nothing
+            ? this.readersLoadError === null
+              ? readersLoading()
+              : nothing
             : html`<wt-data-table
                 noMatchesMessage=${tableNoMatches()}
                 filterSearchPlaceholder=${t("categories.combobox_search")}

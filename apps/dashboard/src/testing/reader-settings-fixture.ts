@@ -1,5 +1,6 @@
 import { expect } from "vitest";
 import type { ReaderRow } from "../api/payments-api.js";
+import { t } from "../i18n/t.js";
 import { deep, mountReceiptApp } from "./department-receipt-app-fixture.js";
 export const reader: ReaderRow = {
   id: "r1",
@@ -51,11 +52,15 @@ export const readerScreen = (app: Awaited<ReturnType<typeof mountReaderApp>>["ap
 export async function readyReaderEditor(app: Awaited<ReturnType<typeof mountReaderApp>>["app"]) {
   const screen = readerScreen(app);
   await expect.poll(() => screen.shadowRoot!.querySelector("[name=reader-name]")).toBeTruthy();
+  const loading = t("payments.reader_status_loading");
+  const statuses = () => [
+    ...(screen
+      .shadowRoot!.querySelector("wt-data-table")
+      ?.shadowRoot?.querySelectorAll("[data-test^=reader-status-]") ?? []),
+  ];
   await expect
-    .poll(() =>
-      screen.shadowRoot!.querySelector("[data-test=refresh-readers]")?.hasAttribute("disabled"),
-    )
-    .toBe(false);
+    .poll(() => statuses().length > 0 && statuses().every((cell) => cell.textContent !== loading))
+    .toBe(true);
   return screen.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-dialog"]>(
     "[data-test=reader-editor]",
   )!;

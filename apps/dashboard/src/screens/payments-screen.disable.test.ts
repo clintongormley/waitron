@@ -101,7 +101,9 @@ describe("direct provider Unpair", () => {
     await vi.waitFor(() => expect(q(el, "[data-test=reader-editor]")).toBeNull());
     expect(api.unpairReader).toHaveBeenCalledExactlyOnceWith("counter");
     await vi.waitFor(() =>
-      expect(q(el, "[role=alert]")?.textContent).toContain(codeMessage("server.internal")),
+      expect(q(el, "[data-test=readers-load-failed-cause]")?.textContent).toBe(
+        "Request unsuccessful, please try again.",
+      ),
     );
   });
 

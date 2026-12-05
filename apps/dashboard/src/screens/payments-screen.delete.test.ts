@@ -6,7 +6,7 @@ import type { DashboardApi } from "../api/client.js";
 import type { ReaderRow } from "../api/payments-api.js";
 import { cleanupWidgets, dialogClosed, mountWidget } from "../widgets/test-helpers.js";
 import { codeMessage } from "../i18n/codes.js";
-import { setLocale } from "../i18n/t.js";
+import { setLocale, t } from "../i18n/t.js";
 import type { PaymentsScreen } from "./payments-screen.js";
 import "./payments-screen.js";
 
@@ -762,11 +762,11 @@ describe("Deleting a card reader", () => {
     confirmOf(el).click();
     await expect.poll(() => dialogOf(el)!.open).toBe(false);
     await flush(el);
-    const refresh = q(el, "[data-test=refresh-readers]")!;
-    expect(refresh.hasAttribute("disabled")).toBe(true);
+    const status = () => cell(el, "[data-test=reader-status-other]")?.textContent;
+    expect(status()).toBe(t("payments.reader_status_loading"));
     await expect.poll(() => headingFocused(el)).toBe(true);
     statuses.resolve({ printsOwnSlipAutomatically: false, online: true });
-    await expect.poll(() => refresh.hasAttribute("disabled")).toBe(false);
+    await expect.poll(status).toBe(t("payments.reader_status_online"));
     expect(headingFocused(el)).toBe(true);
   });
 
@@ -783,8 +783,8 @@ describe("Deleting a card reader", () => {
     reread.resolve([other, terrace, unpaired]);
     await vi.waitFor(() => expect(cell(el, "[data-test=details-other]")).not.toBeNull());
     await expect
-      .poll(() => q(el, "[data-test=refresh-readers]")!.hasAttribute("disabled"))
-      .toBe(false);
+      .poll(() => cell(el, "[data-test=reader-status-other]")?.textContent)
+      .not.toBe(t("payments.reader_status_loading"));
     await flush(el);
     expect(headingFocused(el), String(focused()?.outerHTML.slice(0, 60))).toBe(true);
   });
@@ -813,8 +813,8 @@ describe("Deleting a card reader", () => {
     reread.resolve([other, terrace, unpaired]);
     await vi.waitFor(() => expect(cell(el, "[data-test=details-other]")).not.toBeNull());
     await expect
-      .poll(() => q(el, "[data-test=refresh-readers]")!.hasAttribute("disabled"))
-      .toBe(false);
+      .poll(() => cell(el, "[data-test=reader-status-other]")?.textContent)
+      .not.toBe(t("payments.reader_status_loading"));
     await flush(el);
     expect(headingFocused(el), String(focused()?.outerHTML.slice(0, 60))).toBe(true);
   });
@@ -828,7 +828,8 @@ describe("Deleting a card reader", () => {
     await flush(el);
 
     expect(dialogOf(el)?.open ?? false).toBe(false);
-    await vi.waitFor(() => expect(alertOf(el)).toBe(codeMessage("connection.failed")));
+    await vi.waitFor(() => expect(q(el, "[data-test=readers-load-failed]")).not.toBeNull());
+    expect(alertOf(el)).toBeUndefined();
     expect(cell(el, "[data-test=delete-counter]")).toBeNull();
     expect(api.deleteReader).toHaveBeenCalledTimes(1);
   });

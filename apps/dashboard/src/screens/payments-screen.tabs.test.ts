@@ -74,7 +74,7 @@ describe("Card readers tools", () => {
       );
       expect(section.nextElementSibling).toBe(settings);
       expect(el.shadowRoot!.querySelector("h2")).toBeNull();
-      expect(el.shadowRoot!.querySelector("[data-test=refresh-readers]")).not.toBeNull();
+      expect(el.shadowRoot!.querySelector("[data-test=refresh-readers]")).toBeNull();
       expect(
         el.shadowRoot!.querySelector("[data-test=configure-providers]")?.getAttribute("href"),
       ).toBe("/modules/view/card-providers/state/all/return-to/card-readers");
