@@ -827,7 +827,7 @@ The owner accepts the [quiet-box backup read limits](backlog/box.md#quiet-box-ba
 - **A1612. Redesign the restore page's review step ("Recovery allocation") so a person can understand it** (owner, 2026-11-26: "that screen is terrible, very hard to understand"). Needs a design session with the owner, pictures first. [Detail](backlog/box.md#a1612-redesign-the-restore-pages-review-step-recovery-allocation-so-a-person-can-understand-it)
 - **A1323. One master key for the venue (owner, 2026-11-04).**
   Build it beside A1187 and A1188, which change the same restore steps. It changes the fiscal authority check, so the owner lands it.
-  The security-chip enrolment trial and physical-box release checks remain open.
+  The physical-box release checks include chip enrolment after startup. The installer slot stays pending a separate decision.
   [Detail](backlog/box.md#a1323-one-master-key-for-the-venue)
 
 
