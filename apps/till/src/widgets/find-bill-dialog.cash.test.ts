@@ -133,13 +133,16 @@ describe("Find a bill: the Cash screen", () => {
     await pressCollect(el);
     await chooseCash(el, "90");
     await pressCashFoot(el);
-    el.busy = true;
+    Object.assign(el, {
+      busy: true,
+      unconfirmed: true,
+      confirmationTender: { method: "cash", amount: "90.00" },
+    });
     await el.updateComplete;
     expect(cashScreen(el)).not.toBeNull();
     expect(cashFoot(el).loading).toBe(true);
     await pressCashFoot(el);
-    el.busy = false;
-    el.error = "sale.error";
+    Object.assign(el, { busy: false, unconfirmed: false, error: "sale.error" });
     await el.updateComplete;
     expect(cashScreen(el)).not.toBeNull();
     expect(cashActionsError(el)).toBe(t("sale.error"));
@@ -164,8 +167,10 @@ describe("Find a bill: the Cash screen", () => {
     expect(text(root(el).querySelector("[data-pay-tendered] dd"))).toBe(money("90"));
     expect(text(root(el).querySelector("[data-pay-change] dd"))).toBe(money("9.48"));
     root(el).querySelector<HTMLElement>("[data-collect]")!.click();
+    el.busy = true;
     await el.updateComplete;
     expect(cashScreen(el)).toBeNull();
+    expect(text(root(el).querySelector("[data-pay-tendered] dd"))).toBe(money("90"));
     expect(paid).toEqual([cash("90"), cash("90")]);
   });
 

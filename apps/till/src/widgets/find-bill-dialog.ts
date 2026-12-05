@@ -148,7 +148,7 @@ export class TillFindBillDialog extends LitElement {
   readonly #cash = new CashPayHost(this);
   readonly #beforeClose = async (reason: LeaveReason): Promise<boolean> => {
     if (this.busy || this.unconfirmed) return false;
-    if (reason === "escape" && this.#cashShown()) {
+    if (reason === "escape" && this.#cash.shown) {
       this.#backFromCash();
       return false;
     }
@@ -185,6 +185,7 @@ export class TillFindBillDialog extends LitElement {
     const offered = this.#methods();
     if (offered.length > 0 && !offered.includes(this.method)) this.method = offered[0]!;
     if (this.#cash.shown && !this.busy && this.method !== "cash") this.#cash.close();
+    this.#cash.afterSend(this.busy, this.unconfirmed);
     if (changed.has("busy") && this.busy) {
       if (this.#baseline) this.#scope?.commit(this.#baseline);
       this.#cash.sending();
@@ -312,10 +313,6 @@ export class TillFindBillDialog extends LitElement {
     return compareDecimal(decimal(bill.stillOwed), decimal("0")) > 0;
   }
 
-  #cashShown(): boolean {
-    return this.#cash.shown && !this.unconfirmed;
-  }
-
   #openCash(): void {
     this.#leave ??= leaveCoordinatorFor(this);
     this.#cash.open(this.#leave);
@@ -388,7 +385,7 @@ export class TillFindBillDialog extends LitElement {
     const methods = this.#methods();
     const saleId = bill.receiptSaleId;
     const deferred = bill.deferred !== undefined && !this.unconfirmed;
-    const cash = this.#cashShown() ? this.#cashScreen(bill) : null;
+    const cash = this.#cash.shown ? this.#cashScreen(bill) : null;
     return html`<wt-dialog
       ${trackDialog()}
       .open=${this.active}

@@ -244,7 +244,7 @@ export class TillPresentedPayDialog extends LitElement {
   }
 
   #cashShown(): boolean {
-    return this.#cash.shown && this.confirmation === undefined && !this.scanning;
+    return this.#cash.shown && !this.scanning;
   }
 
   #openCash(): void {
@@ -272,6 +272,7 @@ export class TillPresentedPayDialog extends LitElement {
     if (offered.length > 0 && !offered.includes(this.method)) this.method = offered[0]!;
     if (this.#cash.shown && !this.busy && (!this.takesCash || this.method !== "cash"))
       this.#cash.close();
+    this.#cash.afterSend(this.busy, this.confirmation !== undefined);
     if (changed.has("refusal")) this.shownRefusal = this.refusal;
     const wanted =
       this.open && !this.autoPicking && payRowWantsOpen(this.equipment, this.fixedReader);
