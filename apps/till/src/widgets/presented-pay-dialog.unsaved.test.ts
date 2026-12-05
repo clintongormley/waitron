@@ -6,6 +6,7 @@ import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
 import "./presented-pay-dialog.js";
 import type { PresentedPayDetail, TillPresentedPayDialog } from "./presented-pay-dialog.js";
+import { cashBackButton, cashKeypad, deepActive } from "../../test/cash-pay.js";
 
 class PresentedPayLeaveApp extends LitElement {
   readonly leave = new LeaveController(this);
@@ -103,6 +104,24 @@ for (const route of ["Back", "Escape"] as const) {
   });
 }
 
+for (const [opener, route] of [
+  ['input[name="method"][value="cash"]', "Escape"],
+  ["[data-presented-pay-take]", "Back"],
+] as const) {
+  it(`Cash opened from ${opener} takes focus to its keypad, and ${route} hands it back`, async () => {
+    const { form } = await mount();
+    await userEvent.click(form.shadowRoot!.querySelector<HTMLElement>(opener)!);
+    await form.updateComplete;
+    expect(onCash(form)).toBe(true);
+    await expect.poll(deepActive).toBe(cashKeypad(form));
+    if (route === "Back") await userEvent.click(cashBackButton(form)!);
+    else await userEvent.keyboard("{Escape}");
+    await form.updateComplete;
+    expect(onCash(form)).toBe(false);
+    const control = form.shadowRoot!.querySelector<HTMLElement>(opener)!;
+    await expect.poll(deepActive).toBe(control.shadowRoot?.querySelector("button") ?? control);
+  });
+}
 it("a navigation away with typed cash asks first, and closes only on Discard", async () => {
   const { app, form } = await mount();
   await openCash(form);

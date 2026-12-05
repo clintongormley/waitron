@@ -40,7 +40,7 @@ export function billPayConfirmation(
   const body = html`${outsideCardSummary(asked.card?.entry === "manual" ? asked.card : {})}
     <p class="scope" data-pay-scope>${view.scope}</p>
     ${view.warning}
-    <dl class="allocation">
+    <dl class="figure-rows">
       <div class=${cash === null ? "headline" : ""} data-pay-applied>
         <dt>${t("bill_pay.applied")}</dt>
         ${amount(preview.applied)}

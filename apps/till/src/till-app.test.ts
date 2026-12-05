@@ -25,6 +25,17 @@ import {
   listPage,
   resolvedDates,
 } from "../test/find-bill-fixtures.js";
+import {
+  backFromCash,
+  chooseCash,
+  collectFindBillCashExact,
+  cashFoot,
+  cashScreen,
+  pressCollect,
+  pressCashFoot,
+  pressCashKeys,
+  typeCash,
+} from "../test/cash-pay.js";
 import { leaveCoordinatorFor } from "@waitron/ui";
 import { commands, page, userEvent } from "vitest/browser";
 import { type WtInput, type WtCombobox, applyTokens, currentContentLanguages } from "@waitron/ui";
@@ -14307,9 +14318,7 @@ describe("till-app", () => {
     it("A773 Find a bill carries the selected bill's released edit version into collection", async () => {
       const { el } = await mountApp({ getFindBill: vi.fn().mockResolvedValue(debtSelection()) });
       const form = await openCollection(el);
-      await userEvent.click(
-        page.elementLocator(form.shadowRoot!.querySelector<HTMLElement>("[data-collect]")!),
-      );
+      await collectFindBillCashExact(form);
       await flush(el);
       expect(currentApi.collectOrder).toHaveBeenCalledExactlyOnceWith(
         "wo-debt",
@@ -14462,7 +14471,7 @@ describe("till-app", () => {
         printPaymentSlip,
       });
       const form = await openCollection(el);
-      form.shadowRoot!.querySelector<HTMLElement>("[data-collect]")!.click();
+      await collectFindBillCashExact(form);
       await flush(el);
       expect(printPaymentSlip).not.toHaveBeenCalled();
       const documents = el.shadowRoot!.querySelector("till-settlement-document-dialog")!;
@@ -14793,7 +14802,7 @@ describe("till-app", () => {
       await flush(el);
       expect(form.bill!.stillOwed).toBe("30.00");
       expect(form.bill!.invoiceNumber).toBe("A/12");
-      expect(form.shadowRoot!.querySelector("[name=cash-received]")).toBeNull();
+      expect(form.shadowRoot!.querySelector("[data-pay-tendered]")).toBeNull();
       const reference = form.shadowRoot!.querySelector<WtInput>("[name=terminal-reference]")!;
       expect(reference.value).toBe("original");
       await userEvent.click(
@@ -14953,7 +14962,9 @@ describe("till-app", () => {
         await el.updateComplete;
         const dialog = await selectDebt(el);
         expect(lookup).toHaveBeenCalledWith("wo-debt", { signal: expect.any(AbortSignal) });
-        dialog.shadowRoot!.querySelector<HTMLElement>("[data-collect]")!.click();
+        await pressCollect(dialog);
+        await chooseCash(dialog, t("bill_pay.cash_exact"));
+        await pressCashFoot(dialog);
         await flush(el);
         expect(currentApi.collectOrder).toHaveBeenCalledWith(
           "wo-debt",
@@ -14968,6 +14979,86 @@ describe("till-app", () => {
         expect(ticket(el)!.originalReceiptAvailable).toBe(!invoiced);
       },
     );
+
+    it.each([
+      ["the €90 tile", "90.00"],
+      ["typing 9 and 0", "90"],
+    ])("Find a bill's Cash sends %s for €80.52 owed as the cash handed over", async (how, sent) => {
+      const { el } = await mountApp({
+        getFindBill: vi.fn().mockResolvedValue(
+          billRow({
+            workingOrderId: "wo-debt",
+            invoiceNumber: "A/12",
+            collectionStatus: "waiting_for_payment",
+            stillOwed: "80.52",
+          }),
+        ),
+        zonePolicy: {},
+        getTill: vi.fn().mockResolvedValue({ ...till }),
+      });
+      await toCounter(el);
+      await openFindBillFromMore(el);
+      await el.updateComplete;
+      const dialog = await selectDebt(el);
+      await pressCollect(dialog);
+      if (how === "the €90 tile") await chooseCash(dialog, "90");
+      else await pressCashKeys(dialog, ["9", "0"]);
+      await pressCashFoot(dialog);
+      await flush(el);
+      expect(vi.mocked(currentApi.collectOrder).mock.calls).toStrictEqual([
+        ["wo-debt", { method: "cash", amount: sent }, undefined, null, null],
+      ]);
+    });
+
+    it("Find a bill's Cash stays up while its payment is sent, and a lost answer's retry stays on the sent cash", async () => {
+      const replies: { reject: (error: unknown) => void }[] = [];
+      const { el } = await mountApp({
+        getFindBill: vi.fn().mockResolvedValue(
+          billRow({
+            workingOrderId: "wo-debt",
+            invoiceNumber: "A/12",
+            collectionStatus: "waiting_for_payment",
+            stillOwed: "80.52",
+          }),
+        ),
+        collectOrder: vi.fn(
+          () => new Promise<TillSaleResult>((_resolve, reject) => replies.push({ reject })),
+        ),
+      });
+      await toCounter(el);
+      await openFindBillFromMore(el);
+      await el.updateComplete;
+      const dialog = await selectDebt(el);
+      await pressCollect(dialog);
+      await chooseCash(dialog, "90");
+      await pressCashFoot(dialog);
+      await flush(el);
+      expect(replies).toHaveLength(1);
+      expect(dialog.busy).toBe(true);
+      expect(dialog.unconfirmed).toBe(true);
+      expect(cashScreen(dialog), "Cash screen while the payment reply is pending").not.toBeNull();
+      expect(cashFoot(dialog).loading).toBe(true);
+
+      replies[0]!.reject(new TypeError("Failed to fetch"));
+      await flush(el);
+      expect(dialog.busy).toBe(false);
+      expect(dialog.unconfirmed).toBe(true);
+      expect(cashScreen(dialog)).toBeNull();
+      expect(dialog.shadowRoot!.querySelector("[data-pay-tendered] dd")!.textContent).toBe(
+        formatMoney("90.00", currentLocale()),
+      );
+
+      await pressCollect(dialog);
+      await flush(el);
+      expect(replies).toHaveLength(2);
+      expect(dialog.busy).toBe(true);
+      expect(cashScreen(dialog), "Cash screen while the retry is pending").toBeNull();
+      expect(dialog.shadowRoot!.querySelector("[data-pay-tendered]")).not.toBeNull();
+      expect(vi.mocked(currentApi.collectOrder).mock.calls.map((call) => call[1])).toStrictEqual([
+        { method: "cash", amount: "90.00" },
+        { method: "cash", amount: "90.00" },
+      ]);
+    });
 
     it("commits collection before a failed following refresh while retaining the exact tender", async () => {
       let answer!: (result: TillSaleResult) => void;
@@ -14997,21 +15088,15 @@ describe("till-app", () => {
       await el.updateComplete;
       const form = await selectDebt(el);
       await form.updateComplete;
-      const fill = async (name: string, value: string) => {
-        const field = form.shadowRoot!.querySelector<WtInput>(`[name=${name}]`)!;
-        await field.updateComplete;
-        const input = field.shadowRoot!.querySelector<HTMLInputElement>("input")!;
-        await userEvent.fill(page.elementLocator(input), value);
-        await form.updateComplete;
-      };
-      await fill("cash-received", "40.00");
+      await pressCollect(form);
+      await typeCash(form, "40.00");
       const unload = () => {
         const event = new Event("beforeunload", { cancelable: true });
         window.dispatchEvent(event);
         return event.defaultPrevented;
       };
       expect(unload()).toBe(true);
-      form.shadowRoot!.querySelector<HTMLElement>("[data-collect]")!.click();
+      await pressCashFoot(form);
       await el.updateComplete;
       expect(currentApi.collectOrder).toHaveBeenCalledWith(
         "wo-debt",
@@ -15232,8 +15317,9 @@ describe("till-app", () => {
           await actions.updateComplete;
           return actions.shadowRoot!.querySelector("[data-error]")?.textContent?.trim() ?? "";
         };
-        dialog.shadowRoot!.querySelector<HTMLElement>("[data-collect]")!.click();
+        await collectFindBillCashExact(dialog);
         expect(await shownError()).toContain("3010,00");
+        await backFromCash(dialog);
         dialog.shadowRoot!.querySelector<HTMLElement>("[slot=cancel]")!.click();
         await expect.poll(() => el.shadowRoot!.querySelector("till-find-bill-dialog")).toBeNull();
         return { search, selectFound, shownError };
@@ -27910,12 +27996,14 @@ describe("A737 Find a bill page", () => {
     );
     const collector = el.shadowRoot!.querySelector("till-find-bill-dialog")!;
     await collector.updateComplete;
-    expect(collector.shadowRoot!.querySelector<WtInput>("[name=cash-received]")!.value).toBe(
-      "17.25",
-    );
+    expect(cashScreen(collector)).toBeNull();
     expect(collector.shadowRoot!.querySelector("[name=bill-search]")).toBeNull();
     expect(collector.shadowRoot!.textContent).toContain("F/99");
     expect(counter.store.lines).toHaveLength(1);
+    await pressCollect(collector);
+    expect(collector.shadowRoot!.querySelector("[data-quiet-pay-amount]")!.textContent).toBe(
+      formatMoney("17.25", currentLocale()),
+    );
   });
   it("a refused fresh bill read keeps the basket and page without collecting", async () => {
     const collectOrder = vi.fn();
