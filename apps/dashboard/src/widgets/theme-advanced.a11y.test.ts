@@ -87,7 +87,7 @@ const states: Record<
     draft: CREAM,
     open: true,
     sections: ["surfaces"],
-    check: (el) => visible(q(el, "[data-test=hand-worked-out-light-bg]")),
+    check: (el) => visible(q(el, 'wt-input[name="handSet.light.bg"] > wt-button[slot="end"]')),
   },
   "open, a warning and its fix": {
     draft: TWO_FIXES,

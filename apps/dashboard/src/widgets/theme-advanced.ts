@@ -281,8 +281,11 @@ export class ThemeAdvanced extends LitElement {
           screens: t(`appearance.saved_fix_${mode}`),
         }),
         compact: true,
-        defaultHint: fill("appearance.default_colour", { value: worked }),
-        clearLabel: fill("appearance.clear_colour", { value }),
+        defaultHint: `${this.#status(mode, key)} · ${worked}`,
+        clearLabel: fill("appearance.hand_action", {
+          action: t("appearance.use_worked_out"),
+          value,
+        }),
         error: this.errors[`handSet.${mode}.${key}`] ?? "",
         busy: this.busy,
         clear: workedOut,

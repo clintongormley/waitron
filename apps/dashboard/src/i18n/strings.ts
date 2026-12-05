@@ -4808,6 +4808,7 @@ export const en = {
   "appearance.px": "px",
   "appearance.text_at_step": "at {step}: {size} px",
   "appearance.use_worked_out_size": "Use worked-out size",
+  "appearance.use_worked_out": "Use worked-out colour",
   "appearance.use_worked_out_typeface": "Use worked-out typeface",
   "appearance.use_worked_out_weight": "Use worked-out weight",
   "appearance.text_larger":
@@ -10175,8 +10176,8 @@ export const es: Record<StringKey, string> = {
   "appearance.brand": "Color de marca",
   "appearance.brand_waitron": "De Waitron",
   "appearance.default_brand_colour": "Por defecto · Waitron {colour}",
-  "appearance.default_colour": "Predeterminado · {value}",
-  "appearance.clear_colour": "Usar el color predeterminado: {value}",
+  "appearance.default_colour": "Por defecto · {value}",
+  "appearance.clear_colour": "Restaurar color por defecto: {value}",
   "appearance.pick_colour": "Elegir color: {value}",
   "appearance.saved_fix_light": "pantallas claras",
   "appearance.saved_fix_dark": "pantallas oscuras",
@@ -10210,6 +10211,7 @@ export const es: Record<StringKey, string> = {
   "appearance.px": "px",
   "appearance.text_at_step": "al {step}: {size} px",
   "appearance.use_worked_out_size": "Usar el tamaño calculado",
+  "appearance.use_worked_out": "Usar el color calculado",
   "appearance.use_worked_out_typeface": "Usar el tipo de letra calculado",
   "appearance.use_worked_out_weight": "Usar el grosor calculado",
   "appearance.text_larger":

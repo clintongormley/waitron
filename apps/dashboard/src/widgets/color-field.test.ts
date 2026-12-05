@@ -68,6 +68,15 @@ describe("colourValueField", () => {
     expect(input.tabIndex).toBe(-1);
   });
 
+  it("clicks the native input when showPicker is unavailable", async () => {
+    const { el } = await mountValue(options());
+    const input = picker(el);
+    Object.defineProperty(input, "showPicker", { value: undefined });
+    const open = vi.spyOn(input, "click").mockImplementation(() => undefined);
+    await page.getByRole("button", { name: "Page, light screens" }).click();
+    expect(open).toHaveBeenCalledOnce();
+  });
+
   it("clears a filled code once, returns focus to the code, and names its default when blank", async () => {
     const clear = vi.fn();
     const { el } = await mountValue(options({ clear }));
@@ -124,6 +133,21 @@ describe("colourValueField", () => {
     const field = codeField(el);
     await field.updateComplete;
     expect(field.shadowRoot!.querySelector("input")!.placeholder).toBe("Default · #007392");
+  });
+
+  it("keeps the default visible when only spaces are entered in a blank code box", async () => {
+    const { el } = await mountValue(options({ code: "" }));
+    el.options = {
+      ...el.options,
+      type: (text) => {
+        el.options = { ...el.options, code: text.trim() === "" ? "" : text };
+      },
+    };
+    await el.updateComplete;
+    const input = codeField(el).shadowRoot!.querySelector("input")!;
+    await page.elementLocator(input).fill("  ");
+    expect(input.value).toBe("");
+    expect(input.matches(":placeholder-shown")).toBe(true);
   });
 
   it("fits the whole default brand name and code in the phone field", async () => {

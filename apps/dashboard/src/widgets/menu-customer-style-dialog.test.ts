@@ -559,20 +559,27 @@ it("refuses a colour code that is not #rrggbb beside its field, and saves once i
   expect(saved).toHaveBeenCalledOnce();
 });
 
-it("saves a cleared colour as no colour, so the default applies", async () => {
-  const { saveCustomerStyle } = await mount();
-  await openEditor();
-  const clear = page.getByRole("button", { name: "Restore default: Text colour" });
-  await expect.element(clear, { timeout: 1_500 }).toBeVisible();
-  await clear.click();
-  await expect.element(colourField("Text colour")).not.toHaveAttribute("aria-invalid", "true");
-  await saveButton().click();
-  await expect.element(dialog()).not.toBeInTheDocument();
-  expect(saveCustomerStyle).toHaveBeenCalledOnce();
-  const sent = saveCustomerStyle.mock.calls[0]![2];
-  expect(sent).toEqual({ pageColor: "#fbf7ef" });
-  expect(sent.textColor).toBeUndefined();
-});
+it.each(["use the clear button", "erase the code"])(
+  "saves the default when you %s",
+  async (action) => {
+    const { saveCustomerStyle } = await mount();
+    await openEditor();
+    if (action === "use the clear button") {
+      const clear = page.getByRole("button", { name: "Restore default: Text colour" });
+      await expect.element(clear, { timeout: 1_500 }).toBeVisible();
+      await clear.click();
+    } else {
+      await colourField("Text colour").fill("");
+    }
+    await expect.element(colourField("Text colour")).not.toHaveAttribute("aria-invalid", "true");
+    await saveButton().click();
+    await expect.element(dialog()).not.toBeInTheDocument();
+    expect(saveCustomerStyle).toHaveBeenCalledOnce();
+    const sent = saveCustomerStyle.mock.calls[0]![2];
+    expect(sent).toEqual({ pageColor: "#fbf7ef" });
+    expect(sent.textColor).toBeUndefined();
+  },
+);
 
 it("shows a colour refusal beside its field and clears it once the colour is edited", async () => {
   const refusal = { code: "management.request_invalid", params: { field: "headingColor" } };

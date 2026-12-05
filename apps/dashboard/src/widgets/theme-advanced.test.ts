@@ -179,7 +179,7 @@ describe("opened", () => {
     expect(status(el, "light", "bg")).toBe("Set by hand");
     expect(workedOut(el, "light", "bg")).not.toBeNull();
     expect(codeField(el, "dark", "bg").value).toBe("");
-    expect(codeField(el, "dark", "bg").hint).toBe("Default · #0b110d");
+    expect(codeField(el, "dark", "bg").hint).toBe("Worked out · #0b110d");
     expect(status(el, "dark", "bg")).toBe("Worked out");
     expect(workedOut(el, "dark", "bg")).toBeNull();
     expect(status(el, "light", "primary")).toBe("Brand colour");
@@ -228,7 +228,7 @@ describe("events", () => {
 
     const link = workedOut(el, "light", "bg")!;
     expect(link.shadowRoot!.querySelector("button")!.getAttribute("aria-label")).toBe(
-      "Restore default: Page, light screens",
+      "Use worked-out colour: Page, light screens",
     );
     await openFoldsAround(link);
     await userEvent.click(link);
@@ -252,7 +252,10 @@ describe("events", () => {
       name: es["appearance.colour.bg"],
       screens: es["appearance.saved_fix_light"],
     });
-    const label = fill("appearance.clear_colour", { value });
+    const label = fill("appearance.hand_action", {
+      action: es["appearance.use_worked_out"],
+      value,
+    });
     expect(
       workedOut(el, "light", "bg")!.shadowRoot!.querySelector("button")!.getAttribute("aria-label"),
     ).toBe(label);

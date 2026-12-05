@@ -1,4 +1,5 @@
 import { css, html, nothing, type TemplateResult } from "lit";
+import { live } from "lit/directives/live.js";
 import { styleMap } from "lit/directives/style-map.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-button.js";
@@ -101,13 +102,14 @@ export function colourValueField(options: ColourValueOptions): TemplateResult {
       label=${options.codeLabel}
       ?hide-label=${options.compact ?? false}
       ?data-has-code=${options.code !== ""}
-      .value=${options.code}
+      .value=${live(options.code)}
       .hint=${options.code === "" ? options.defaultHint : ""}
       .error=${options.error}
       .disabled=${options.busy}
       @wt-change=${(event: CustomEvent<{ value: string }>) => {
         event.stopPropagation();
-        options.type(event.detail.value);
+        const { value } = event.detail;
+        options.type(value.trim() === "" ? "" : value);
       }}
       >${
         options.code !== ""
