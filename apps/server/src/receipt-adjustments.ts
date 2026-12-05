@@ -1,7 +1,7 @@
 import { readBillAdjustments } from "@waitron/adjustments";
 import type { Transaction } from "@waitron/db";
 import { invoiceSeries, saleReissues, sales, saleLines } from "@waitron/db";
-import { formatInvoiceNumber } from "@waitron/core";
+import { formatInvoiceNumber, receiptGrosses } from "@waitron/core";
 import { eq } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import {
@@ -9,6 +9,7 @@ import {
   basisPointsToDecimal,
   centsToDecimal,
   compareDecimal,
+  type Decimal,
   decimal,
   isZeroDecimal,
   localCalendarDate,
@@ -92,9 +93,21 @@ export async function receiptLines(
   const advances = filed?.filter((row) => row.advance !== null) ?? [];
   if (advances.length === 0) return dishes;
   const fullInvoice = filed![0]!.counterpartyTaxId !== null;
+  const grosses = receiptGrosses(
+    filed!.map((row) => ({
+      id: row.id,
+      lineTotal: row.base,
+      lineGross: row.gross,
+      vatRate: row.rate,
+    })),
+    filed![0]!.vatBreakdown,
+  );
   return {
     ...dishes,
-    lines: [...dishes.lines, ...advances.map((row) => advanceLine(row, fullInvoice))],
+    lines: [
+      ...dishes.lines,
+      ...advances.map((row) => advanceLine(row, grosses.get(row.id)!, fullInvoice)),
+    ],
   };
 }
 
@@ -110,6 +123,7 @@ const advanceInvoiceSeries = alias(invoiceSeries, "advance_invoice_series");
 async function readFiledLines(tx: Transaction, saleId: string) {
   const rows = await tx
     .select({
+      id: saleLines.id,
       lineNo: saleLines.lineNo,
       descriptions: saleLines.descriptions,
       quantity: saleLines.quantity,
@@ -123,6 +137,7 @@ async function readFiledLines(tx: Transaction, saleId: string) {
       setMenuPart: saleLines.setMenuPart,
       setMenuRole: saleLines.setMenuRole,
       counterpartyTaxId: sales.counterpartyTaxId,
+      vatBreakdown: sales.vatBreakdown,
       reissued: saleReissues.invoiceSaleId,
       advanceRole: saleLines.advanceRole,
       advanceTicket: {
@@ -169,9 +184,8 @@ async function readFiledLines(tx: Transaction, saleId: string) {
 type FiledLine = Awaited<ReturnType<typeof readFiledLines>>[number];
 
 /** A line taking an advance off: never merged with another, and nothing printed beneath it. */
-function advanceLine(row: FiledLine, fullInvoice: boolean): TillSaleLine {
+function advanceLine(row: FiledLine, gross: Decimal, fullInvoice: boolean): TillSaleLine {
   const rate = basisPointsToDecimal(row.rate);
-  const gross = centsToDecimal(row.gross!);
   return {
     descriptions: row.descriptions,
     quantity: trimQuantityForDisplay(thousandthsToDecimal(row.quantity)),

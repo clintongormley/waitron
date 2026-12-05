@@ -7,14 +7,13 @@ import {
   sales,
   type Transaction,
 } from "@waitron/db";
-import { formatInvoiceNumber, receiptGrosses } from "@waitron/core";
+import { formatInvoiceNumber, soldGrosses } from "@waitron/core";
 import type { FiscalBackend } from "@waitron/fiscal";
 import {
   AppError,
   type Decimal,
   compareDecimal,
   decimal,
-  subtractDecimal,
   centsToDecimal,
   saleId as brandSaleId,
   shareByWeight,
@@ -111,16 +110,7 @@ async function printedLines(tx: Transaction, sale: typeof sales.$inferSelect) {
       .orderBy(saleLines.lineNo),
   );
   const byId = new Map(rows.map((row) => [row.id, row.lineNo]));
-  const filedGrosses = receiptGrosses(rows, sale.vatBreakdown);
-  // What each row was sold at: a divided set menu's part is the set menu's price, not the row's.
-  const grosses = new Map(
-    rows.map((row) => [
-      row.id,
-      row.setMenuPart === null
-        ? filedGrosses.get(row.id)!
-        : subtractDecimal(filedGrosses.get(row.id)!, centsToDecimal(row.setMenuPart)),
-    ]),
-  );
+  const grosses = soldGrosses(rows, sale.vatBreakdown);
   // `receiptLines` adds the lines that take an advance off, naming each advance.
   const dishes = rows.filter((row) => row.advanceRole !== "deduction");
   const bill = await billLinesFiled(tx, sale.workingOrderId, dishes, grosses);
