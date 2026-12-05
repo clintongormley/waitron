@@ -4,11 +4,12 @@ import { beforeEach, expect, it, vi } from "vitest";
 import {
   decimal,
   deviceOrigin,
+  negateDecimal,
   saleId as brandSaleId,
   seriesId as brandSeriesId,
   workingOrderId as brandWorkingOrderId,
 } from "@waitron/shared";
-import type { DeviceId, NodeId, SaleId, SeriesId } from "@waitron/shared";
+import type { Decimal, DeviceId, NodeId, SaleId, SeriesId } from "@waitron/shared";
 import { FakeFiscalBackend } from "@waitron/fiscal/src/testing/fake-backend.js";
 import type { SaleForFiscalRecord, TrustedClock } from "@waitron/fiscal";
 import {
@@ -36,6 +37,8 @@ import { previewReissue, recordReissue } from "./record-reissue.js";
 import { readReceiptStanding } from "./receipt-standing.js";
 import { standingCredit } from "./standing-credit.js";
 import type { ReissueRefusal, RecordReissueInput } from "./record-reissue.js";
+import { previewCorrectionAmounts } from "./correction-history.js";
+import { recordCorrection, type RecordCorrectionInput } from "./record-correction.js";
 import { recordSale } from "./record-sale.js";
 import { settleSale } from "./settle-sale.js";
 import type { RecordSaleInput, RecordSaleLine } from "./record-sale.js";
@@ -1387,6 +1390,159 @@ it("keeps a divided set menu's dishes given back whole at 0.00 with their 0.00 s
   expect(filings(files).map(([, sale]) => sale.vatBreakdown)).toEqual([
     [{ rate: "10.00", base: "-2.73", tax: "-0.27" }],
     [{ rate: "10.00", base: "2.73", tax: "0.27" }],
+  ]);
+});
+
+/** A full invoice's corrective series, with every correction admitted as a full invoice's, as
+ * Veri*Factu admits a correction of the full invoice a swap issues. */
+async function admitFullInvoiceCorrections(): Promise<SeriesId> {
+  backend.setCorrectionAdmission({
+    eligible: true,
+    original: { number: "F-1", issuedAt: "2026-10-02" },
+    fullInvoice: true,
+  });
+  const [row] = await suite.db
+    .insert(invoiceSeries)
+    .values({ nodeId, code: "FR", purpose: "full_corrective" })
+    .returning({ id: invoiceSeries.id });
+  return brandSeriesId(row!.id);
+}
+
+function fullCorrection(
+  seriesId: SeriesId,
+  saleId: SaleId,
+  found: { total: Decimal; lines: RecordSaleLine[] },
+  extra: Partial<RecordCorrectionInput> = {},
+): RecordCorrectionInput {
+  return {
+    operationDescription: "Sale on premises",
+    origin: deviceOrigin(deviceId),
+    nodeId,
+    seriesId,
+    correctsSaleId: saleId,
+    fullInvoice: true,
+    total: found.total,
+    lines: found.lines,
+    authz: { sessionId },
+    clock: refundClock,
+    ...extra,
+  };
+}
+
+/** Gives `gross` back from the lines `lineIds` of the full invoice `saleId`. */
+function giveBackFromFull(seriesId: SeriesId, saleId: SaleId, gross: string, lineIds: string[]) {
+  return withTransaction(suite.db, async (tx) => {
+    const preview = await previewCorrectionAmounts(
+      tx,
+      backend,
+      saleId,
+      nodeId,
+      { gross: decimal(gross), lineIds },
+      { fullInvoice: true },
+    );
+    await recordCorrection(
+      tx,
+      backend,
+      fullCorrection(
+        seriesId,
+        saleId,
+        { total: negateDecimal(preview.gross), lines: preview.lines },
+        {
+          partialVatBreakdown: preview.vatBreakdown.map(({ rate, base, tax }) => ({
+            rate,
+            base: negateDecimal(base),
+            tax: negateDecimal(tax),
+          })),
+        },
+      ),
+    );
+  });
+}
+
+/** Credits the whole of the full invoice `saleId` at what {@link standingCredit} reads, as Cancel
+ * and credit does. */
+function creditWhole(seriesId: SeriesId, saleId: SaleId) {
+  return withTransaction(suite.db, async (tx) => {
+    const found = await standingCredit(tx, saleId);
+    await recordCorrection(
+      tx,
+      backend,
+      fullCorrection(seriesId, saleId, found, { wholeInvoice: true, reason: "other" }),
+    );
+    return found;
+  });
+}
+
+it("credits the whole of a full invoice with no 0.00 group at a rate only a dish given back before the swap still stands at", async () => {
+  const priced = (lineNo: number, name: string, rate: string, base: string, gross: string) => ({
+    lineNo,
+    name,
+    descriptions: { "es-ES": name },
+    quantity: "1",
+    unitPrice: base,
+    vatRate: rate,
+    lineTotal: base,
+    lineGross: gross,
+  });
+  const receipt = await sell({
+    total: "14.00",
+    lines: [
+      priced(1, "Beer", "21.00", "2.48", "3.00"),
+      priced(2, "Wine", "21.00", "4.13", "5.00"),
+      priced(3, "Chips", "10.00", "5.45", "6.00"),
+    ],
+  });
+  const [beer] = await lineIdsOf(receipt);
+  await giveBack(seat, receipt, "3.00", [beer!]);
+  const { invoiceSaleId } = await swap(receipt);
+  const fullRect = await admitFullInvoiceCorrections();
+  const [, wine] = await lineIdsOf(invoiceSaleId);
+  await giveBackFromFull(fullRect, invoiceSaleId, "5.00", [wine!]);
+  const files = vi.spyOn(backend, "recordCorrection");
+
+  const credit = await creditWhole(fullRect, invoiceSaleId);
+
+  expect(credit.lines.map((line) => [line.name, line.vatRate, line.lineGross])).toEqual([
+    ["Beer", "21.00", "0.00"],
+    ["Chips", "10.00", "-6.00"],
+  ]);
+  expect(credit.vatBreakdown).toEqual([{ rate: "10.00", base: "-5.45", tax: "-0.55" }]);
+  expect(filings(files).map(([, sale]) => sale.vatBreakdown)).toEqual([
+    [{ rate: "10.00", base: "-5.45", tax: "-0.55" }],
+  ]);
+});
+
+it("credits the whole of a full invoice keeping a divided set menu given back before the swap with its dishes", async () => {
+  const [beer] = beerAndChips();
+  const receipt = await sell({
+    total: "17.00",
+    lines: [...dividedSetMenu(), { ...beer!, lineNo: 4 }],
+    vatBreakdown: [
+      { rate: decimal("10.00"), base: decimal("5.98"), tax: decimal("0.60") },
+      { rate: decimal("21.00"), base: decimal("8.61"), tax: decimal("1.81") },
+    ],
+  });
+  const [, soup, burger] = await lineIdsOf(receipt);
+  await giveBack(seat, receipt, "14.00", [soup!, burger!]);
+  const { invoiceSaleId } = await swap(receipt);
+  const fullRect = await admitFullInvoiceCorrections();
+  const [, , , fullBeer] = await lineIdsOf(invoiceSaleId);
+  // Cancel and credit reads `standingCredit` only for an invoice something has corrected.
+  await giveBackFromFull(fullRect, invoiceSaleId, "1.00", [fullBeer!]);
+  const files = vi.spyOn(backend, "recordCorrection");
+
+  const credit = await creditWhole(fullRect, invoiceSaleId);
+
+  expect(
+    credit.lines.map((line) => [line.lineNo, line.name, line.lineGross, line.setMenuPart]),
+  ).toEqual([
+    [1, "Takeaway menu", "0.00", "0.00"],
+    [2, "Soup", "0.00", "0.00"],
+    [3, "Burger", "0.00", "0.00"],
+    [4, "Beer", "-2.00", null],
+  ]);
+  expect(filings(files).map(([, sale]) => sale.vatBreakdown)).toEqual([
+    [{ rate: "10.00", base: "-1.82", tax: "-0.18" }],
   ]);
 });
 

@@ -43,14 +43,15 @@ export interface ReceiptStanding {
   /** What `standsAs` and every corrective of it (`correctivesOf`) total. */
   total: Decimal;
   /** At each rate, what the same sales' stored splits sum to; a rate netting to nothing drops
-   * unless a line refunds did not take to nothing still stands at it. */
+   * unless a line with something left or a line taking an advance off stands at it, or a line at
+   * 0.00 does where `standsAs` filed a 0.00 group. */
   vatBreakdown: VatBreakdownLine[];
   /** The lines with what is left of each, at their own line numbers. With `keepDeductions` a line
    * taking an advance off is kept as filed and the lines sum to `vatBreakdown` at each rate;
    * without it that line is left out and the lines need not sum to it. A line refunds took to
-   * nothing (a priced line, or a divided set menu's row with none of its price left on its dishes)
-   * stays at 0.00 under its list price with `keepGivenBack` and drops without it; any other line
-   * filed at 0.00 stays. A line whose parent dropped stands on its own. */
+   * nothing (a priced line, or a divided set menu's row whose dishes' shares of its price were all
+   * given back) stays at 0.00 under its list price with `keepGivenBack` and drops without it; any
+   * other line filed at 0.00 stays. A line whose parent dropped stands on its own. */
   lines: RecordSaleLine[];
 }
 
@@ -139,7 +140,11 @@ export async function receiptStandingAndLines(
     const row = rowById.get(line.id)!;
     if (row.lineGross! > 0) return compareDecimal(line.gross, ZERO) === 0;
     return (
-      row.setMenuRole === "set_menu" && row.setMenuPart !== null && partLeft.get(row.id)! === 0
+      row.setMenuRole === "set_menu" &&
+      // A row this invoice filed with a 0.00 part put no price on its dishes to give back.
+      row.setMenuPart !== null &&
+      row.setMenuPart < 0 &&
+      partLeft.get(row.id)! === 0
     );
   };
   const kept = keepGivenBack ? remaining : remaining.filter((line) => !givenBackWhole(line));
@@ -184,10 +189,25 @@ export async function receiptStandingAndLines(
         )
     : [];
   const lines = [...meal, ...deductions];
-  // A line refunds took to nothing holds no rate: a 0.00 group kept for it would be filed.
+  // A line at 0.00 holds its rate only where this invoice's own split filed a 0.00 group there.
+  const filedAtNothing = new Set(
+    figures[0]!.vatBreakdown
+      .filter(
+        (group) =>
+          compareDecimal(decimal(group.base), ZERO) === 0 &&
+          compareDecimal(decimal(group.tax), ZERO) === 0,
+      )
+      .map((group) => decimalToBasisPoints(decimal(group.rate))),
+  );
   const ratesHeld = new Set(
     [
-      ...kept.filter((line) => !givenBackWhole(line)).map((line) => line.rate),
+      ...kept
+        .filter(
+          (line) =>
+            compareDecimal(line.gross, ZERO) > 0 ||
+            (!givenBackWhole(line) && filedAtNothing.has(decimalToBasisPoints(line.rate))),
+        )
+        .map((line) => line.rate),
       ...deductions.map((line) => decimal(line.vatRate)),
     ].map(decimalToBasisPoints),
   );

@@ -128,7 +128,7 @@ function expectLinesMatchBreakdown(
 ) {
   const byRate = linesByRate(lines);
   const filed = new Set(breakdown.map((group) => group.rate));
-  // A rate with no group holds only lines given back whole, which file no 0.00 group.
+  // A rate with no group holds only lines at 0.00, which file no 0.00 group.
   for (const [rate, group] of byRate) {
     if (!filed.has(rate as Decimal)) expect(group).toEqual({ base: "0.00", gross: "0.00" });
   }
@@ -399,7 +399,7 @@ it("sums exactly after a partial refund of a divided set menu, its parts still n
   await sellAndGiveBackWhole(found);
 });
 
-it("keeps a 0.00 rate in the split while the set menu's row still stands at it", async () => {
+it("files no 0.00 group at a rate only the set menu's row and a dish given back whole stand at", async () => {
   const { saleId, ids } = await sell(dividedSetMenu(), "14.00", dividedSetMenuSplit);
   await giveBack(seat, saleId, "10.42", [ids[2]!]);
 
@@ -410,10 +410,7 @@ it("keeps a 0.00 rate in the split while the set menu's row still stands at it",
     [2, "10.00", "3.58"],
     [3, "21.00", "0.00"],
   ]);
-  expect(found.vatBreakdown).toEqual([
-    { rate: "10.00", base: "3.25", tax: "0.33" },
-    { rate: "21.00", base: "0.00", tax: "0.00" },
-  ]);
+  expect(found.vatBreakdown).toEqual([{ rate: "10.00", base: "3.25", tax: "0.33" }]);
   expectLinesMatchBreakdown(found.lines, found.vatBreakdown);
   await sellAndGiveBackWhole(found);
 });
