@@ -64,13 +64,11 @@ async function soldBills(
   );
 }
 
-/** The ids of the table bills the old box sold: {@link closeBillsSoldOnOldBox}'s candidates. */
+/**
+ * The ids of the table bills the old box sold that nothing here holds open ({@link heldHere}):
+ * {@link closeBillsSoldOnOldBox}'s candidates, so a batch that can close nothing opens no write.
+ */
 export async function billsSoldOnOldBox(db: Database | Transaction): Promise<string[]> {
-  return (await soldBills(db)).map(({ billId }) => billId);
-}
-
-/** {@link billsSoldOnOldBox} less the bills something here still holds open ({@link heldHere}). */
-export async function billsToCloseAfterReturn(db: Database): Promise<string[]> {
   const closable: string[] = [];
   for (const { billId, status } of await soldBills(db))
     if (!(await heldHere(db, billId, status))) closable.push(billId);
@@ -112,14 +110,10 @@ export async function closeBillsSoldOnOldBox(
         const [sold] = await soldBills(part, billId);
         if (sold === undefined) return false;
         const [order] = await part
-          .select({
-            status: workingOrders.status,
-            revision: workingOrders.revision,
-            partyId: workingOrders.partyId,
-          })
+          .select({ revision: workingOrders.revision, partyId: workingOrders.partyId })
           .from(workingOrders)
           .where(eq(workingOrders.id, billId));
-        if (await heldHere(part, billId, order!.status)) return false;
+        if (await heldHere(part, billId, sold.status)) return false;
         await recordSoldOnOldBox(part, billId, order!.revision, sold.saleId);
         await endCopiedBillAsPaid(part, cfg, billId, order!.partyId);
         return true;

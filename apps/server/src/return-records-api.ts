@@ -15,7 +15,7 @@ import {
 } from "@waitron/db";
 import { canonicalize, type CanonicalValue } from "@waitron/membership";
 import { createErrorBoundary, readJsonBody, type Logger } from "@waitron/server-kit";
-import { billsToCloseAfterReturn, closeBillsSoldOnOldBox } from "./copied-bill-return.js";
+import { billsSoldOnOldBox, closeBillsSoldOnOldBox } from "./copied-bill-return.js";
 import { signAsThisBox } from "./handover-signing.js";
 import { returnDigest, type ReturnRecordsDeps } from "./return-records.js";
 import {
@@ -166,7 +166,7 @@ async function closeSoldBills(
   log: Logger,
 ): Promise<void> {
   try {
-    const billIds = await billsToCloseAfterReturn(deps.db);
+    const billIds = await billsSoldOnOldBox(deps.db);
     if (billIds.length === 0) return;
     const cfg = { ...deps.trading, origin: jobOrigin("handover_return") };
     await withTransaction(deps.db, async (tx) => {

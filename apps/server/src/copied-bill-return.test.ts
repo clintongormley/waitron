@@ -348,8 +348,7 @@ describe("closeBillsSoldOnOldBox", () => {
       );
       await soldOnOldBox(billId);
 
-      expect(await found()).toContain(billId);
-      await stillAsks(billId);
+      await leftAsking(billId);
     });
 
     it("a bill split before the switch and finished on the old box", async () => {
@@ -375,8 +374,7 @@ describe("closeBillsSoldOnOldBox", () => {
       });
       await soldOnOldBox(billId);
 
-      expect(await found()).toContain(billId);
-      await stillAsks(billId);
+      await leftAsking(billId);
     });
 
     it("a card payment waiting for a manager", async () => {
@@ -384,8 +382,7 @@ describe("closeBillsSoldOnOldBox", () => {
       await strandedPending(venue, billId, 500);
       await soldOnOldBox(billId);
 
-      expect(await found()).toContain(billId);
-      await stillAsks(billId);
+      await leftAsking(billId);
     });
 
     it("a card payment the old box was taking when the copy was made", async () => {
@@ -410,8 +407,7 @@ describe("closeBillsSoldOnOldBox", () => {
         await tx.insert(saleSettlements).values({ saleId: s1!.id, settledAt: s1!.issuedAt });
       });
 
-      expect(await found()).toContain(billId);
-      await stillAsks(billId);
+      await leftAsking(billId);
     });
 
     it("a bill staff answered Not paid", async () => {
