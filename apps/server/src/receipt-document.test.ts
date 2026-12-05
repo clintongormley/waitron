@@ -27,6 +27,7 @@ import {
 } from "./receipt-dates.js";
 import { formatAmount, formatMoney } from "./receipt-money.js";
 import { ticketLinesFrom } from "./receipt-lines.js";
+import { RESTATEMENTS } from "../scripts/receipt-look-restatements.js";
 
 describe("format-neutral invoice content", () => {
   it.each([false, true])(
@@ -2297,5 +2298,44 @@ describe("the corrective invoice (R5)", () => {
     const { duplicate } = receiptLabelsFor("es-ES");
     expect(texts(false)).not.toContain(duplicate);
     expect(texts(true)).toContain(duplicate);
+  });
+});
+
+describe("restated receipt amounts on narrow paper", () => {
+  const restated = (name: string, paperWidth: "58mm" | "80mm"): string[] => {
+    const sample = RESTATEMENTS[name]!;
+    return printedLines(
+      formatReceipt({
+        result: { ...sample, qr: "" },
+        issuer: sample.issuer!,
+        receipt: sample.receiptTrim,
+        venueAddress: [],
+        venueAddressLine: sample.venueAddressLine,
+        invoiceLocale: "en-GB",
+        namesLocale: "en-GB",
+        printer: { paperWidth, resolution: "203dpi" },
+      }),
+    );
+  };
+
+  it.each(["58mm", "80mm"] as const)(
+    "ends a percent-marked amount in the same column as a lettered one on %s",
+    (paperWidth) => {
+      const lines = restated("rate-given-back", paperWidth);
+      const marked = lines.filter((line) => / -?\d+\.\d{2} +(?:[A-Z]|\d+%) *$/u.test(line));
+      expect(marked.some((line) => / 21% *$/u.test(line))).toBe(true);
+      expect(marked.some((line) => / A *$/u.test(line))).toBe(true);
+      const lastDigit = (line: string): number => line.search(/\d\.\d{2}(?!.*\d\.\d{2})/u) + 3;
+      expect(new Set(marked.map(lastDigit)).size).toBe(1);
+    },
+  );
+
+  it("prints a restated receipt marked with letters only as before", () => {
+    expect(restated("two-rates", "58mm").filter((line) => / [AB]$/u.test(line))).toEqual([
+      "1  Meal                10.00 A",
+      "1  Takeaway drink       3.63 B",
+      "Reduction              -2.00 A",
+      "Reduction              -1.21 B",
+    ]);
   });
 });
