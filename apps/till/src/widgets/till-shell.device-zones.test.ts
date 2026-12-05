@@ -847,22 +847,69 @@ it("shows the active language in the joined floor menu choice and gives Log out 
       const style = getComputedStyle(choice);
       expect(style.fontWeight).toBe(style.getPropertyValue("--wt-font-weight-bold").trim());
     }
+    const chooser = more().querySelector("wt-language-chooser")!;
+    const language = page.getByRole("radiogroup", { name: "Language", exact: true });
+    await expect.element(language, { timeout: 1_000 }).toBeVisible();
+    await vi.waitFor(() => expect(language.getByRole("radio").elements()).toHaveLength(2));
+    const [spanish, english] = language.getByRole("radio").elements();
+    expect(spanish!.getAttribute("aria-checked")).toBe("false");
+    expect(english!.getAttribute("aria-checked")).toBe("true");
+    expect(chooser.shadowRoot!.querySelector("[aria-pressed]")).toBeNull();
+    expect(spanish!.getBoundingClientRect().right).toBe(english!.getBoundingClientRect().left);
+    expect(getComputedStyle(chooser.shadowRoot!.querySelector(".group-label")!).fontSize).toBe(
+      "16px",
+    );
     const themeSelected = vi.fn();
     el.addEventListener("wt-theme-selected", themeSelected);
     await theme.getByRole("radio", { name: "Dark", exact: true }).click();
     expect(themeSelected).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ detail: { choice: "dark" } }),
     );
-    const chooser = more().querySelector("wt-language-chooser")!;
-    const choices = () => [...chooser.shadowRoot!.querySelectorAll(".choice")];
-    await vi.waitFor(() => expect(choices()).toHaveLength(2));
-    const [spanish, english] = choices();
-    expect(spanish!.getAttribute("aria-pressed")).toBe("false");
-    expect(english!.getAttribute("aria-pressed")).toBe("true");
-    expect(spanish!.getBoundingClientRect().right).toBe(english!.getBoundingClientRect().left);
-    expect(getComputedStyle(chooser.shadowRoot!.querySelector(".group-label")!).fontSize).toBe(
-      "16px",
+  } finally {
+    await page.viewport(1280, 900);
+  }
+});
+
+it("picks a language in the Floor More sheet from the keyboard once, then closes it onto ☰", async () => {
+  setLocale("en-GB");
+  await page.viewport(390, 844);
+  try {
+    const { el } = await mountWidget<TillShell>("till-shell", {
+      formFactor: "phone-portrait",
+      operatorName: "Ana",
+      activeScreen: "floor",
+      loadLocales: async () => [...SUPPORTED_LOCALES],
+    });
+    el.append(document.createElement("till-floor-screen"));
+    const more = () => el.shadowRoot!.querySelector<HTMLElement>(".floor-menu")!;
+    await vi.waitFor(() => expect(more()).not.toBeNull());
+    const trigger = more().shadowRoot!.querySelector("button")!;
+    const open = () => more().shadowRoot!.querySelector("[popover]")!.matches(":popover-open");
+    await userEvent.click(trigger);
+    await page.getByRole("button", { name: /^This phone/ }).click();
+    const language = page.getByRole("radiogroup", { name: "Language", exact: true });
+    await vi.waitFor(() => expect(language.getByRole("radio").elements()).toHaveLength(2));
+    const picked = vi.fn();
+    el.addEventListener("wt-locale-selected", picked);
+    language
+      .getByRole("radio", { name: /^English/ })
+      .element()
+      .focus();
+    await userEvent.keyboard("{ArrowLeft}");
+    expect(
+      language
+        .getByRole("radio", { name: /^Español/ })
+        .element()
+        .matches(":focus"),
+    ).toBe(true);
+    expect(picked).not.toHaveBeenCalled();
+    expect(open()).toBe(true);
+    await userEvent.keyboard("{Enter}");
+    expect(picked).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ detail: { code: "es-ES" } }),
     );
+    await vi.waitFor(() => expect(open()).toBe(false));
+    expect(trigger.matches(":focus")).toBe(true);
   } finally {
     await page.viewport(1280, 900);
   }

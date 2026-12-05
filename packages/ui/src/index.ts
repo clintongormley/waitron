@@ -212,7 +212,7 @@ export {
   setHelpMode,
   subscribeHelpMode,
 } from "./help-mode.js";
-export { themeChoices, themeChoicesStyles, themeLabelsPerLocale } from "./theme-choices.js";
+export { themeChoices, themeLabelsPerLocale } from "./theme-choices.js";
 export {
   togglePill,
   togglePillStyles,

@@ -1217,9 +1217,6 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   The till’s shared keypad has 1 2 3 on top and follows the selected amount on Pay. Adjustments,
   refunds and the other typed-amount screens still need the keypad. Lane E;
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-8--number-money-percentage-and-time-of-day-entry-a1807).
-- **A1811. One of each, round 10: tabs, switches and top bars** (owner, 2026-12-02). Move the
-  remaining language and theme switches to the joined bar. Lane item;
-  [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-10--tabs-switches-and-top-bars-a1811).
 - **A1812. One of each, round 11: delete questions, date filters and printer choosers**
   (owner, 2026-12-02). Move the remaining saved-item confirmations to the shared delete dialog.
   Give unsaved removals on the till Undo. Find a bill and Invoices share the date range chip.

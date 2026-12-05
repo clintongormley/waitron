@@ -13,7 +13,6 @@ import {
   popupIndex,
   reportVenueLogoFailure,
   reportVenueLogoLoaded,
-  themeChoicesStyles,
   type VenueLogoState,
   type WtRowActions,
 } from "@waitron/ui";
@@ -113,6 +112,10 @@ function logoKey(state: VenueLogoState): string {
     : state.kind;
 }
 
+function closeMenuOf(from: Element): void {
+  from.closest<WtRowActions>("wt-row-actions")?.hide({ restoreFocus: true });
+}
+
 /**
  * Presentational: `till-app` owns data, active screen state and the drill-in stack; the shell only emits
  * intent; the one read it makes itself is About Waitron's `/legal/about`, from the page's own server.
@@ -210,7 +213,6 @@ export class TillShell extends LitElement {
     baseStyles,
     actionChoiceStyles,
     chooserStyles,
-    themeChoicesStyles,
     edgeFadeStyles,
     floorBarStyles,
     floorClockStyles,
@@ -819,6 +821,7 @@ export class TillShell extends LitElement {
           label=${t("shell.language")}
           active=${currentLocale()}
           .loadLocales=${this.loadLocales}
+          @wt-locale-selected=${layout === "menu" ? nothing : (event: Event) => closeMenuOf(event.currentTarget as Element)}
         ></wt-language-chooser>`
       : nothing;
   }
@@ -1040,8 +1043,12 @@ export class TillShell extends LitElement {
     `;
   }
 
-  #themeChoices(joined = false): TemplateResult {
-    return html`${menuThemeChoices((choice) => this.#emit(THEME_SELECTED_EVENT, { choice }), joined)}${this.#pressBuzzSwitch()}`;
+  /** The Floor More sheet stays open on a Theme pick; the other menus close. */
+  #themeChoices(closesMenu = true): TemplateResult {
+    return html`${menuThemeChoices((choice, from) => {
+      this.#emit(THEME_SELECTED_EVENT, { choice });
+      if (closesMenu) closeMenuOf(from);
+    })}${this.#pressBuzzSwitch()}`;
   }
 
   #pressBuzzSwitch(): TemplateResult | typeof nothing {
@@ -1124,7 +1131,7 @@ export class TillShell extends LitElement {
         transfer: (hasOtherActions) =>
           floorTransferRow(this, () => this.#emit("open-transfers"), hasOtherActions),
         time: [this.#operatorHours(true), items.schedule],
-        settings: html`${this.#chooser("segmented")}${this.#themeChoices(true)}${items.equipment}${items.profile}`,
+        settings: html`${this.#chooser("segmented")}${this.#themeChoices(false)}${items.equipment}${items.profile}`,
         information: html`${this.#reportOption(true)}${this.#aboutOption(true)}`,
         help: helpInBar ? nothing : this.#helpSwitch(),
         logout: floorMoreRow(t("shell.logout"), () => this.#emit("logout"), {
