@@ -931,7 +931,11 @@ it.each([
         const gutter = getComputedStyle(footer, "::after");
         expect(footer.getBoundingClientRect().bottom + parseFloat(gutter.height)).toBe(height);
         expect(gutter.backgroundColor).toBe(getComputedStyle(footer).backgroundColor);
+        expect(getComputedStyle(footer).boxShadow).not.toBe("none");
       } else {
+        const divider = getComputedStyle(footer, "::after");
+        expect(divider.boxShadow).not.toBe("none");
+        expect([divider.insetInlineStart, divider.insetInlineEnd]).toEqual(["-8px", "-8px"]);
         expect(getComputedStyle(popup).overflow).toBe("hidden");
         expect(paint.boxShadow).not.toBe("none");
         expect(sheet.getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
@@ -1118,6 +1122,9 @@ it("joins the Counter sheets to the bar with Log out in reach at 1024 × 640", a
     await userEvent.click(zones.shadowRoot!.querySelector("button")!);
     await expectJoin(zones);
     await userEvent.keyboard("{Escape}");
+    await expect
+      .poll(() => zones.shadowRoot!.querySelector("[popover]")!.matches(":popover-open"))
+      .toBe(false);
 
     await userEvent.click(menu.shadowRoot!.querySelector("button")!);
     const sheet = actionSheetPart(menu.shadowRoot!, "sheet");

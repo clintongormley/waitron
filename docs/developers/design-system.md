@@ -1305,7 +1305,8 @@ The bar supplies the space below the rows, so the sheet ends at its last divider
 the panel lines up with its trigger and scrolls inside the space above the bar.
 At window heights up to 680 px it tightens vertical spacing so shorter windows can show
 more of the panel when it opens. The edges of its rows fade where more content is out of view.
-The sheet leaves `--wt-space-5` under its last row, plus the phone's bottom safe area.
+A sheet that reaches the bottom of the screen leaves `--wt-space-5` under its last row,
+plus the phone's bottom safe area.
 A sheet taller than the room scrolls only its rows: the grab handle and heading stay at its top
 (`wt-row-actions.test.ts`, "a long menu sheet scrolls only its rows"). That space under the last
 row belongs to the scrolling rows, so a long list runs to the sheet's edge until it reaches its

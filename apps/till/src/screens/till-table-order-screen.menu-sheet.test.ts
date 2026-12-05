@@ -398,6 +398,11 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
     const heading = el.shadowRoot!.querySelector<HTMLElement>("#draft-title")!;
     expect(el.shadowRoot!.activeElement).toBe(heading);
 
+    await showView(el, "menu");
+    expect(el.shadowRoot!.activeElement).toBe(sheet(el));
+    await showView(el, "order");
+    expect(el.shadowRoot!.activeElement).toBe(heading);
+
     await userEvent.tab();
     const menuButton = el.shadowRoot!.querySelector('[data-order-foot-bar] [data-foot="menu"]')!;
     menuButton.shadowRoot!.querySelector("button")!.focus();
