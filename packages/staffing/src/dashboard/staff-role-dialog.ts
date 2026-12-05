@@ -274,9 +274,12 @@ export class StaffRoleDialog extends LitElement {
       return {
         field: "worksIn",
         message: missing.length
-          ? tf("staffing.role.untick_unavailable_places", {
-              places: conjunctionList(missing, currentLocale()),
-            })
+          ? tf(
+              missing.length === 1
+                ? "staffing.role.places_unavailable_one"
+                : "staffing.role.places_unavailable_other",
+              { places: conjunctionList(missing, currentLocale()) },
+            )
           : t("staffing.role.areas_invalid"),
       };
     }

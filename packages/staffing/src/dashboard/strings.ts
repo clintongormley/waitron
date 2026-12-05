@@ -173,7 +173,8 @@ const en = {
   "staffing.role.unavailable_department": "Unavailable department",
   "staffing.role.unavailable_station": "Unavailable prep station",
   "staffing.role.unavailable_place_reference": "“{name}”",
-  "staffing.role.untick_unavailable_places": "Untick {places} before saving.",
+  "staffing.role.places_unavailable_one": "{places} is no longer available.",
+  "staffing.role.places_unavailable_other": "{places} are no longer available.",
   "staffing.role.place_department": "{name} (department)",
   "staffing.role.place_station": "{name} (prep station)",
   "staffing.role.areas_in_use":
@@ -446,7 +447,8 @@ const es: Record<keyof typeof en, string> = {
   "staffing.role.unavailable_department": "Departamento no disponible",
   "staffing.role.unavailable_station": "Puesto de preparación no disponible",
   "staffing.role.unavailable_place_reference": "«{name}»",
-  "staffing.role.untick_unavailable_places": "Desmarca {places} antes de guardar.",
+  "staffing.role.places_unavailable_one": "{places} ya no está disponible.",
+  "staffing.role.places_unavailable_other": "{places} ya no están disponibles.",
   "staffing.role.place_department": "{name} (departamento)",
   "staffing.role.place_station": "{name} (estación de preparación)",
   "staffing.role.areas_in_use":

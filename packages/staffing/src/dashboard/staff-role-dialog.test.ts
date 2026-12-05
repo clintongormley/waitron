@@ -151,7 +151,7 @@ describe("staff-role dialog", () => {
     );
     await press();
     await vi.waitFor(() =>
-      expect(places.error).toBe("Untick “Unavailable prep station” before saving."),
+      expect(places.error).toBe("“Unavailable prep station” is no longer available."),
     );
     await userEvent.click(trigger);
     await page
@@ -166,6 +166,35 @@ describe("staff-role dialog", () => {
       expect(api.updateStaffRole).toHaveBeenLastCalledWith(
         waiter.id,
         expect.objectContaining({ worksIn: [terrace] }),
+      ),
+    );
+  });
+
+  it("names every unavailable place in the save refusal", async () => {
+    const api = fakeApi();
+    api.updateStaffRole.mockRejectedValueOnce({
+      code: "staffing.invalid",
+      params: { field: "worksIn" },
+    });
+    await mount(
+      {
+        ...waiter,
+        worksIn: [
+          { kind: "department", id: "removed" },
+          { kind: "station", id: "removed" },
+        ],
+      },
+      api,
+    );
+    const places = field("wt-combobox", "places");
+    await vi.waitFor(() => expect(places.disabled).toBe(false));
+    await userEvent.click(places.shadowRoot!.querySelector<HTMLButtonElement>(".trigger")!);
+    await page.getByRole("option", { name: "Dining room", exact: true }).click();
+    await userEvent.keyboard("{Escape}");
+    await press();
+    await vi.waitFor(() =>
+      expect(places.error).toBe(
+        "“Unavailable department” and “Unavailable prep station” are no longer available.",
       ),
     );
   });
