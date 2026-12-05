@@ -1402,11 +1402,11 @@ describe("putting a case right", () => {
     expect(key).toBeDefined();
     setLocale("en");
     expect(t(key)).toBe(
-      "The corrective invoice's VAT, rate by rate, does not add up to its total, or leaves a rate below zero, so nothing was sent.",
+      "The corrective invoice's VAT, rate by rate, does not add up to its total, so nothing was sent.",
     );
     setLocale("es");
     expect(t(key)).toBe(
-      "El IVA de la factura rectificativa, tipo por tipo, no suma su total o deja un tipo por debajo de cero, así que no se ha enviado nada.",
+      "El IVA de la factura rectificativa, tipo por tipo, no suma su total, así que no se ha enviado nada.",
     );
   });
 
