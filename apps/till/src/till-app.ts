@@ -13816,9 +13816,9 @@ export class TillApp extends LitElement {
   /** The bill this sign-in's Print the bill request is out for: that bill takes no other action
    * meanwhile, and this sign-in can print no other. A request left by someone who has signed out
    * holds nobody back; the server refuses a second ticket for a bill. */
-  readonly #tableServiceActions = TillApp.#createTableServiceActions(this);
+  readonly #tableServiceActions = this.#createTableServiceActions(this);
 
-  static #createTableServiceActions(app: TillApp): TableServiceActions {
+  #createTableServiceActions(app: TillApp): TableServiceActions {
     return new TableServiceActions({
       get api() {
         return app.api;
@@ -13886,9 +13886,9 @@ export class TillApp extends LitElement {
     });
   }
 
-  readonly #itemCancellation = TillApp.#createItemCancellation(this);
+  readonly #itemCancellation = this.#createItemCancellation(this);
 
-  static #createItemCancellation(app: TillApp): ItemCancellation {
+  #createItemCancellation(app: TillApp): ItemCancellation {
     return new ItemCancellation({
       get api() {
         return app.api;
