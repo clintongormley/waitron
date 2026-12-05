@@ -23,7 +23,7 @@ see [Primitives](design-system.md#primitives).
 - `wt-answer-row` offers an answer with optional detail and amount. See **Started**, **Kitchen** and **Not made** below **2 Croquettes**.
 - `wt-help-switch` toggles help mode for the screen. See the Help switch in **Team**.
 - `wt-help-tooltip` adds a short explanation and guide link. Turn on Help in **Team** and open the bubble beside **Selling unit**.
-- `wt-language-chooser` offers the available interface languages. See the language selector beside the theme selector near the bottom.
+- `wt-language-chooser` offers the available interface languages; `look="pill"` draws its button as a rounded, outlined pill. See the language selector beside the theme selector near the bottom.
 - `wt-theme-chooser` offers the display themes. See the theme selector beside the language selector near the bottom.
 
 ## Fields and forms

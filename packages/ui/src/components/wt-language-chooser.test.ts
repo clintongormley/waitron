@@ -1227,3 +1227,70 @@ describe('wt-language-chooser layout="group"', () => {
     },
   );
 });
+
+describe('wt-language-chooser look="pill"', () => {
+  async function mountPill(): Promise<WtLanguageChooser> {
+    const el = (await mount(
+      '<wt-language-chooser active="es-ES" look="pill"></wt-language-chooser>',
+    )) as WtLanguageChooser;
+    await triggerOf(el).updateComplete;
+    return el;
+  }
+
+  /** The computed style a span gets from the given declarations, to compare against tokens. */
+  function probe(declarations: Record<string, string>): CSSStyleDeclaration {
+    const span = document.createElement("span");
+    for (const [name, value] of Object.entries(declarations)) span.style.setProperty(name, value);
+    host.append(span);
+    return getComputedStyle(span);
+  }
+
+  it("reflects look as an attribute and defaults to the plain trigger", async () => {
+    const el = await mountChooser();
+    expect(el.look).toBeUndefined();
+    expect(el.hasAttribute("look")).toBe(false);
+    el.look = "pill";
+    await el.updateComplete;
+    expect(el.getAttribute("look")).toBe("pill");
+  });
+
+  it("draws a fully rounded trigger with a one-pixel line border and medium bold text", async () => {
+    const el = await mountPill();
+    const button = getComputedStyle(innerTriggerOf(el));
+    const want = probe({
+      "border-radius": "var(--wt-radius-full)",
+      "border-color": "var(--wt-color-border)",
+      "font-size": "var(--wt-font-size-md)",
+      "font-weight": "var(--wt-font-weight-bold)",
+      "padding-inline": "var(--wt-space-3)",
+    });
+    expect(button.borderTopLeftRadius).toBe(want.borderTopLeftRadius);
+    expect(button.borderBottomRightRadius).toBe(want.borderBottomRightRadius);
+    expect(button.borderTopWidth).toBe("1px");
+    expect(button.borderTopStyle).toBe("solid");
+    expect(button.borderTopColor).toBe(want.borderTopColor);
+    expect(button.fontSize).toBe(want.fontSize);
+    expect(button.fontWeight).toBe(want.fontWeight);
+    expect(button.paddingInlineStart).toBe(want.paddingInlineStart);
+    expect(button.paddingInlineEnd).toBe(want.paddingInlineEnd);
+  });
+
+  it("puts a 16 px chevron after the name", async () => {
+    const el = await mountPill();
+    const icon = triggerOf(el).querySelector("wt-icon")!;
+    expect(icon.getAttribute("name")).toBe("chevron-down");
+    const want = probe({ width: "var(--wt-space-4)" });
+    expect(`${icon.getBoundingClientRect().width}px`).toBe(want.width);
+    expect(`${icon.getBoundingClientRect().height}px`).toBe(want.width);
+    expect(icon.getBoundingClientRect().left).toBeGreaterThan(
+      namePartOf(el).getBoundingClientRect().right,
+    );
+  });
+
+  it("keeps the trigger's tap box at least a tap target tall", async () => {
+    const el = await mountPill();
+    const tapMin = parseFloat(probe({ height: "var(--wt-tap-min)" }).height);
+    expect(tapMin).toBeGreaterThan(0);
+    expect(innerTriggerOf(el).getBoundingClientRect().height).toBeGreaterThanOrEqual(tapMin);
+  });
+});

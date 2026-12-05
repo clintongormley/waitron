@@ -31,6 +31,9 @@ export interface WtLocaleOption {
  * holds it; it loads them as soon as it joins the page, and shows only the active language until
  * they arrive. The arrow keys only move focus there, and a pick of the active language is sent
  * too, so the menu's owner, which closes it on `wt-locale-selected`, closes it once on every pick.
+ *
+ * `look="pill"` draws the menu trigger as a fully rounded outlined pill; the tap box stays at least
+ * `--wt-tap-min` tall.
  */
 @customElement("wt-language-chooser")
 export class WtLanguageChooser extends LitElement {
@@ -53,6 +56,16 @@ export class WtLanguageChooser extends LitElement {
 
       .visually-hidden {
         ${visuallyHiddenStyles}
+      }
+
+      :host([look="pill"]) [data-test="lang-trigger"] {
+        --wt-action-radius: var(--wt-radius-full);
+        --wt-button-padding-inline: var(--wt-space-3);
+      }
+
+      :host([look="pill"]) [data-test="lang-trigger"] wt-icon {
+        width: var(--wt-space-4);
+        height: var(--wt-space-4);
       }
 
       :host([layout="group"]) {
@@ -86,6 +99,9 @@ export class WtLanguageChooser extends LitElement {
 
   /** Menu opens a pop-up. Group and segmented show the choices in a row. */
   @property({ reflect: true }) layout: "menu" | "group" | "segmented" = "menu";
+
+  /** How the menu trigger is drawn; the group layouts ignore it. */
+  @property({ reflect: true }) look: "pill" | undefined = undefined;
 
   @property({ type: Boolean, attribute: "below-only" }) belowOnly = false;
 
