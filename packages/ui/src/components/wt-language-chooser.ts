@@ -64,6 +64,7 @@ export class WtLanguageChooser extends LitElement {
       }
 
       :host([layout="segmented"]) .choice-group {
+        gap: var(--wt-space-1);
         min-block-size: calc(var(--wt-tap-min) + var(--wt-space-2));
         padding-inline: var(--wt-menu-row-padding-start) var(--wt-space-4);
         border-block-end: 1px solid var(--wt-color-border);

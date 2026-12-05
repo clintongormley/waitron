@@ -1032,6 +1032,18 @@ describe('wt-language-chooser layout="group"', () => {
     ]);
   });
 
+  it.each([
+    ["group", "11px"],
+    ["segmented", "5px"],
+  ] as const)("in %s layout, keeps %s between its label and its bar", async (layout, gap) => {
+    const el = await mountGroup({ active: "es-ES", loadLocales: twoLocales });
+    host.style.setProperty("--wt-space-1", "5px");
+    host.style.setProperty("--wt-space-2", "11px");
+    el.layout = layout;
+    await el.updateComplete;
+    expect(getComputedStyle(labelOf(el).parentElement!).columnGap).toBe(gap);
+  });
+
   it("checks the active language alone, and follows its parent when it changes", async () => {
     const el = await mountGroup({ active: "es-ES", loadLocales: twoLocales });
     expect(checkedOf(el)).toEqual(["true", "false"]);

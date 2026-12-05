@@ -11,8 +11,9 @@ import "./components/wt-segmented-control.js";
  * its menu on a pick closes it once, on Enter, Space or a press. With `reselect`, a pick of the
  * checked choice reaches `onPick` too, so such a menu closes on it.
  *
- * `layout` takes `wt-language-chooser`'s name for the Language row in the same menu, so the two
- * rows match; `group` needs the host to adopt `choiceGroupStyles`.
+ * `layout` uses `wt-language-chooser`'s layout names: `group` draws the label muted and small beside
+ * the bar, as that chooser's `group` layout does, and needs the host to adopt `choiceGroupStyles`;
+ * `segmented` is a `wt-menu-row` with its line under it.
  */
 export function themeChoices(options: {
   active: ThemeChoice;
