@@ -7143,9 +7143,10 @@ while the reason is the venue's last Void reason, or its last one asking for a n
 
 **A confirmed Delete asks with `wt-delete-dialog`.** The screen supplies the record's
 `DeleteImpact` and its wording. With `DeleteDialogCopy`, the dialog shows the impact's name in
-bold and lists work that ends and settings removed. With `DeleteDialogSummaryCopy`, the screen
+bold and lists work that ends and settings removed; with `nameInHeading` set it leaves that name
+line out, for a heading that already names the record. With `DeleteDialogSummaryCopy`, the screen
 names the item in the heading and supplies summary text. Both forms show refusals, guidance and the
-optional `irreversible` sentence. Put screen-owned choices in the default body slot. Set
+optional `irreversible` sentence, in normal weight. Put screen-owned choices in the default body slot. Set
 `beforeClose` when Cancel and Escape must ask before discarding a staged choice. The Products
 dialog sets `dismissible` to false while it reads the contents of a mixed selection. The shared
 delete card uses `--wt-space-6` at each edge when the compact width would leave less room.
@@ -7165,7 +7166,11 @@ leave the slot empty.
 When a known refusal prevents deletion, keep Delete visible and disabled. Put the reason in the
 impact, or set `confirmDisabled` and use the body for the reason and links. An existing Close-only
 dialog can set `closeOnly` and put its explanation in `blocked-detail`. When it switches to that
-state, focus moves to Close as soon as the button is available.
+state, focus moves to Close as soon as the button is available. The optional `copy.refused(impact)`
+is asked while the impact has refusals; when it returns `{ heading, lines }`, the dialog shows that
+heading and the lines as paragraphs instead of the refusal list, and its buttons are Cancel and a
+`primary` button labelled `copy.retry` that sends `wt-delete-retry`, with no Delete. When it returns
+nothing, the refusal list and the disabled Delete stay.
 
 Delete is `secondary` and disabled with a null `impact`, during `loading`, with a set `readError`,
 with any refusal in the impact or when the screen sets `confirmDisabled`. Otherwise it is `danger` and enabled. While its own delete is sent (`submitting`) it stays `danger`, disabled and busy, and

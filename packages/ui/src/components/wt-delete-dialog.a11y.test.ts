@@ -60,6 +60,19 @@ const states: [string, State][] = [
   ["with Delete disabled", { impact: ready, confirmDisabled: true }],
   ["open and refused", { impact: refused }],
   [
+    "refused with its own words",
+    {
+      impact: refused,
+      copy: {
+        ...copy,
+        refused: () => ({
+          heading: "Printer P is taking a payment",
+          lines: ["It's in the middle of a payment, so it can't be deleted yet."],
+        }),
+      },
+    },
+  ],
+  [
     "refused with a secondary action",
     { impact: refused, copy: { ...copy, secondary: "Show products" } },
   ],
@@ -105,6 +118,10 @@ describe.each(["light", "dark"] as const)("delete dialog a11y (%s)", (theme) => 
       expect(el.shadowRoot!.querySelector('[slot="secondary"]')?.textContent?.trim()).toBe(
         "Show products",
       );
+    }
+    if (state.copy && "refused" in state.copy) {
+      expect(el.shadowRoot!.querySelector("[data-refused-line]")).not.toBeNull();
+      expect(el.shadowRoot!.querySelector('[data-test="delete-retry"]')).not.toBeNull();
     }
     await expectNoA11yViolations(host);
   });
