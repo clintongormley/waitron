@@ -792,13 +792,18 @@ describe("the table's invoice that took an advance off made a full invoice", () 
     const credit = await readTicket(creditSaleId);
     expect(credit.total).toBe("-90.00");
     const creditLines = printed(credit);
-    expect(creditLines).toContain("-1 Tasting menu (customer) -120,00");
-    expect(creditLines).toContain(`-1 ${words} 30,00`);
-    expect(creditLines).toContain("TOTAL -90,00 €");
+    // The credit prints one line for the meal and keeps the advance's line.
+    const meal = creditLines.indexOf(`${spanish.restaurantService} -120,00`);
+    expect(meal, JSON.stringify(creditLines)).not.toBe(-1);
+    expect(creditLines.slice(meal, meal + 3)).toEqual([
+      `${spanish.restaurantService} -120,00`,
+      `-1 ${words} 30,00`,
+      "TOTAL -90,00 €",
+    ]);
+    expect(creditLines.join("\n")).not.toContain("Tasting menu");
     expect(await a4Row(creditSaleId, words)).toEqual([words, "-1", "30,00 €"]);
-    expect(await a4Row(creditSaleId, "Tasting menu (customer)")).toEqual([
-      "Tasting menu (customer)",
-      "-1",
+    expect(await a4Row(creditSaleId, spanish.restaurantService)).toEqual([
+      spanish.restaurantService,
       "-120,00 €",
     ]);
   });

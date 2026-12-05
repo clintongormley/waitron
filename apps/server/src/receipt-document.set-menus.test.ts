@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import { expect, it } from "vitest";
+import { receiptLabelsFor } from "@waitron/country-packs";
 import { printers, printJobs, sales } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -375,7 +376,7 @@ it("a comped set-menu dish keeps its row, at its a la carte price, on both recei
   expect(adjusted[0]).not.toHaveProperty("setMenuRole");
 });
 
-it("a credit of a comped set-menu dish keeps its row, at 0.00, with no comp", async () => {
+it("a credit of a bill with a comped set-menu dish prints one restaurant-service line for the whole bill, with no comp", async () => {
   const bill = await compedSurchargeBill();
   await printSpecBill(spec, bill.partyId, bill.tabId);
   const creditId = await inTx(venue, async (tx) =>
@@ -394,7 +395,8 @@ it("a credit of a comped set-menu dish keeps its row, at 0.00, with no comp", as
     readTransactionReceipt(venue.backend, tx, venue.cfg, creditId),
   );
   const rows = items(credit);
-  expect(rows).toContainEqual(["-1  Sirloin", "0,00"]);
+  expect(credit.total).toBe("-59.00");
+  expect(rows).toEqual([[receiptLabelsFor("es-ES").restaurantService, "-59,00"]]);
   expect(rows.filter(([, amount]) => amount.startsWith("--"))).toEqual([]);
   expect(credit.lines.filter((line) => line.adjustments !== undefined)).toEqual([]);
 });

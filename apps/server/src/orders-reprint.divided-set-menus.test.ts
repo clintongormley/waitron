@@ -1,5 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
+import { receiptLabelsFor } from "@waitron/country-packs";
 import { kitchenCourses, printers, printJobs, products, sales } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -269,7 +270,8 @@ describe("a takeaway set menu divided between 10% and 21%", () => {
     expect(itemsAndVat(bySaleId)).toEqual(itemsAndVat(before.original));
   });
 
-  it("prints its credit note the same, negated", async () => {
+  it("prints its credit note as one takeaway line per rate, matching its VAT rows", async () => {
+    const { takeawayGoods: takeaway } = receiptLabelsFor("es-ES");
     const bill = await lunchBill(spec, lunch);
     await printSpecBill(spec, bill.partyId, bill.tabId);
     const creditId = await inTx(venue, async (tx) =>
@@ -289,10 +291,8 @@ describe("a takeaway set menu divided between 10% and 21%", () => {
       creditId,
     );
     expect(itemsAndVat(credit)).toEqual([
-      "-1 Soup A",
-      "-1 Hake A",
-      "-1 Lemonade B",
-      "-1 Lunch menu -14,00",
+      `${takeaway} -11,72 A`,
+      `${takeaway} -2,28 B`,
       "A 10% -10,65 -1,07 -11,72",
       "B 21% -1,88 -0,40 -2,28",
     ]);
@@ -361,23 +361,6 @@ describe("a takeaway set menu divided between 10% and 21%", () => {
     ]);
     expect(itemsAndVat(settled)).toEqual(itemsAndVat(original));
     expect(itemsAndVat(bySaleId)).toEqual(itemsAndVat(original));
-    const creditId = await inTx(venue, async (tx) =>
-      creditWholeInvoice(
-        tx,
-        specDeps(spec),
-        venue.cfg,
-        (await readOrderInvoice(tx, bill.tabId))!,
-        {
-          sessionId: venue.operator.sessionId,
-        },
-        { reason: "article_80", personId: venue.operator.personId },
-      ),
-    );
-    const credit = await printed(
-      await inTx(venue, (tx) => readTransactionReceipt(venue.backend, tx, venue.cfg, creditId)),
-      creditId,
-    );
-    expect(itemsAndVat(credit)).toContain("-1 Bread roll B");
   });
 
   it("prints a set menu whose dishes share one rate as today (control)", async () => {

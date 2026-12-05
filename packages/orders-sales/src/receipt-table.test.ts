@@ -309,3 +309,46 @@ describe("figures too wide for one line together", () => {
       }
   });
 });
+
+describe("a row marked to keep its words whole", () => {
+  // On 30 columns the item column is 11 wide, narrower than «restauración».
+  const service = (wholeWords: boolean): ReceiptTable => ({
+    header: HEADER,
+    withRate: false,
+    rows: [
+      {
+        units: "-1",
+        item: "Servicio de restauración",
+        price: "54,55",
+        amount: "-54,55",
+        ...(wholeWords ? { wholeWords } : {}),
+      },
+    ],
+  });
+
+  it("prints its item on a line of its own, its figures beneath, rather than break a word", () => {
+    expect(
+      tableLines(service(true), 30)
+        .map((l) => l.text)
+        .slice(1),
+    ).toEqual([" -1 Servicio de restauración", "                 54,55  -54,55"]);
+  });
+
+  it("leaves an unmarked row breaking the word inside the column", () => {
+    expect(
+      tableLines(service(false), 30)
+        .map((l) => l.text)
+        .slice(1),
+    ).toEqual([" -1 Servicio de  54,55  -54,55", "    restauració", "    n"]);
+  });
+
+  it("stays on one line a row, wrapping between words, when every word fits the column", () => {
+    const fits = service(true);
+    const [row] = fits.rows;
+    expect(
+      tableLines({ ...fits, rows: [{ ...row!, item: "Restaurant service" }] }, 30)
+        .map((l) => l.text)
+        .slice(1),
+    ).toEqual([" -1 Restaurant   54,55  -54,55", "    service"]);
+  });
+});

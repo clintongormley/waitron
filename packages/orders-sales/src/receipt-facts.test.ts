@@ -777,7 +777,7 @@ describe("a simplified ticket of a divided set menu", () => {
     ]);
   });
 
-  it("prints its credit note the same, negated", () => {
+  it("prints a corrective with no one-line mark dish by dish, negated", () => {
     const negate = (amount: string) => (amount.startsWith("-") ? amount.slice(1) : `-${amount}`);
     const lines = workedExample().map((line) => ({
       ...line,
