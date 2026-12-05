@@ -477,6 +477,14 @@ export class TillBillPayDialog extends LitElement {
       !this.busy
     )
       this.payHistory?.enterPayChild("confirm");
+    if (
+      !this.busy &&
+      !this.confirmationLocked &&
+      this.method === "card" &&
+      changed.get("takesReaderCard") === true &&
+      !this.takesReaderCard
+    )
+      this.#retireSecondCard();
     if (changed.has("way") || changed.has("handheld")) this.chosenWay = this.way ?? "whole";
     if (this.handheld) {
       const offered = this.#methods();

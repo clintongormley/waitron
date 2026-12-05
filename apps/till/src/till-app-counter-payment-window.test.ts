@@ -2914,6 +2914,46 @@ it("docked Counter Back returns from the second-card question and confirmation t
   expect(api.takeBillPayment).not.toHaveBeenCalled();
 });
 
+it("separate Counter acknowledgment Back returns to the second-card question", async () => {
+  const { innerWidth, innerHeight } = window;
+  onTestFinished(() => page.viewport(innerWidth, innerHeight));
+  await page.viewport(390, 844);
+  const pending = await pendingCounterBalance()();
+  const { payments } = await completedBillRefund().getBillBalance("placed-order");
+  const { el, api, payPath, acknowledgment, open, expectLinkFocused } = await counterPayWithRefund(
+    "separate",
+    {
+      getBillBalance: vi.fn().mockResolvedValue({
+        ...pending,
+        payments: [
+          ...payments,
+          { ...pending.payments[0]!, id: "pay-pending", submissionId: "sub-pending" },
+        ],
+      }),
+    },
+  );
+  expect(dialog(el)?.panelInset).toBe(0);
+  await expect.poll(() => inDialog(el, "[data-quiet-pay-manual]")?.disabled).toBe(false);
+  await press(el, "[data-quiet-pay-manual]");
+  await type(el, "externalRef", "OP-17");
+  await press(el, "[data-pay-continue]");
+  const question = () => inDialog(el, "[data-pay-card-ask]");
+  await expect.poll(question).not.toBeNull();
+  await open();
+
+  await userEvent.click(acknowledgment()!.shadowRoot!.querySelector("[data-back-to-find-bill]")!);
+  await expect.poll(acknowledgment).toBeNull();
+  expect(location.pathname).toBe(payPath.replace(/pay$/, "second-card"));
+  expect(question()).not.toBeNull();
+  await expectLinkFocused();
+
+  await press(el, "[data-pay-card-ask-back]");
+  await expect.poll(question).toBeNull();
+  expect(location.pathname).toBe(payPath.replace(/pay$/, "other-card"));
+  expect(inDialog(el, 'wt-input[name="externalRef"]')).toHaveProperty("value", "OP-17");
+  expect(api.takeBillPayment).not.toHaveBeenCalled();
+});
+
 it("docked Counter Back skips a reader's retired second-card question", async () => {
   const { el, api, payPath, push } = await dockedCounterPay({
     getBillBalance: pendingCounterBalance(),

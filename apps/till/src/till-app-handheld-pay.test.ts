@@ -50,6 +50,7 @@ import {
   cash,
   dialog,
   closeBillPay,
+  completedBillRefund,
   discardUnsavedLeave,
   drafts,
   floor,
@@ -4575,10 +4576,12 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
   async function pendingShare(
     getBillBalance = vi.fn(async () => ownIs("pending")),
     timeouts = false,
+    overrides: Partial<Pick<TillApi, "getTenderRefundAcknowledgment">> = {},
   ) {
     getBillBalance.mockImplementation(async () => balanceOf());
     const { el } = await mountApp(
       onPhone({
+        ...overrides,
         getBillBalance,
         previewBillPayment: vi.fn().mockResolvedValue(share),
         takeBillPayment: vi.fn().mockResolvedValue({
@@ -4719,6 +4722,102 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
     });
     expect(sent()).toHaveLength(1);
   });
+
+  async function secondCardWithAcknowledgment(method: "reader" | "manual") {
+    const { getBillBalance: refundBalance, getTenderRefundAcknowledgment } = completedBillRefund();
+    const getBillBalance = vi.fn<() => Promise<BillBalance>>();
+    const { el } = await pendingShare(getBillBalance, false, { getTenderRefundAcknowledgment });
+    const pending = ownIs("pending");
+    const { payments } = await refundBalance("wo-4");
+    getBillBalance.mockResolvedValue({ ...pending, payments: [...pending.payments, ...payments] });
+    await tick(el);
+    await press(el, "[data-pay-next]");
+    const charge = await readyBillCharge(el);
+    const sharePath = location.pathname;
+    if (method === "reader") await userEvent.click(charge);
+    else {
+      await type(el, "externalRef", "OP-17");
+      await press(el, "[data-pay-continue]");
+    }
+    const question = () => inDialog(el, "[data-pay-card-ask]");
+    await expect.poll(question).not.toBeNull();
+    const acknowledgment = () => el.shadowRoot!.querySelector("till-refund-acknowledgment");
+    const push = vi.spyOn(history, "pushState");
+    onTestFinished(() => push.mockRestore());
+    const open = async () => {
+      push.mockClear();
+      await press(el, '[data-payment-refund-ack="refund-1"]');
+      await expect.poll(acknowledgment).not.toBeNull();
+      expect(push).toHaveBeenCalledOnce();
+      expect(location.pathname).toBe(sharePath.replace(/share$/, "refund-acknowledgment"));
+    };
+    return { el, sharePath, question, acknowledgment, open };
+  }
+
+  it("Escape and browser Back close only the acknowledgment above the second-card question", async () => {
+    const { el, sharePath, question, acknowledgment, open } =
+      await secondCardWithAcknowledgment("reader");
+    for (const close of [() => userEvent.keyboard("{Escape}"), () => history.back()]) {
+      await open();
+      await close();
+      await expect.poll(acknowledgment).toBeNull();
+      expect(location.pathname).toBe(sharePath.replace(/share$/, "second-card"));
+      expect(question()).not.toBeNull();
+    }
+    history.back();
+    await expect.poll(question).toBeNull();
+    expect(location.pathname).toBe(sharePath);
+    expect(text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("40.00"));
+    expect(sent()).toHaveLength(1);
+  });
+
+  it.each(["manual", "reader"] as const)(
+    "withdrawing %s closes the second-card question and acknowledgment",
+    async (method) => {
+      const { el, sharePath, question, acknowledgment, open } =
+        await secondCardWithAcknowledgment(method);
+      await open();
+      if (method === "manual") dialog(el)!.takesManualCard = false;
+      else dialog(el)!.takesReaderCard = false;
+
+      await expect.poll(() => location.pathname).toBe(sharePath);
+      await expect.poll(acknowledgment).toBeNull();
+      expect(question()).toBeNull();
+      history.back();
+      await expect.poll(() => location.pathname).toBe(sharePath.replace(/share$/, "split"));
+      expect(inDialog(el, "till-split-equally")).not.toBeNull();
+      expect(sent()).toHaveLength(1);
+    },
+  );
+
+  it.each(["locked reader", "Other card machine"] as const)(
+    "losing the reader keeps the acknowledgment above the %s question",
+    async (payment) => {
+      const reader = payment === "locked reader";
+      const { el, sharePath, question, acknowledgment, open } = await secondCardWithAcknowledgment(
+        reader ? "reader" : "manual",
+      );
+      await open();
+      const replace = vi.spyOn(history, "replaceState");
+      onTestFinished(() => replace.mockRestore());
+      const form = dialog(el)!;
+      if (reader) form.confirmationLocked = true;
+      form.takesReaderCard = false;
+      await flush(el);
+
+      expect(location.pathname).toBe(sharePath.replace(/share$/, "refund-acknowledgment"));
+      expect(acknowledgment()).not.toBeNull();
+      expect(replace).not.toHaveBeenCalled();
+      expect(sent()).toHaveLength(1);
+
+      if (!reader) {
+        await userEvent.keyboard("{Escape}");
+        await expect.poll(acknowledgment).toBeNull();
+        expect(location.pathname).toBe(sharePath.replace(/share$/, "second-card"));
+        expect(question()).not.toBeNull();
+      }
+    },
+  );
 
   it("closes QR when the second-card question loses Other card machine", async () => {
     const { el } = await pendingShare();
