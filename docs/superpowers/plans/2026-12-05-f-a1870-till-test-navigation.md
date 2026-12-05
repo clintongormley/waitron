@@ -1,5 +1,10 @@
 # A1870: wait for Back in Till payment tests
 
+**2026-12-05 (O7c, #5196):** Back from Cash no longer asks (owner, 2026-12-04: "neither should
+ask"), so the device case, the bill-payments case that discards the in-flight Cash read and the
+handheld case that goes Back after a reader scan no longer wait for a discard question at all, and
+the handheld refund-acknowledgment case waits for one only on its Other card machine arm.
+
 The three cases should still check the same staff actions when Chromium takes longer to go Back. Lane F's A1870 queue item and the watcher's 05:25 note on 5 December assign them here. The watcher cleared this plan at 06:20 on 5 December in Lane F’s `questions.md`. The second pull request handles both shard deadlines. A1870 stays open until it lands.
 
 - [ ] **Cash Continue while equipment changes.** Compare `git show 4072dfd0fd:apps/till/src/till-app-till-device-sheet.test.ts` with #5188. The failed head did not wait for the discard question. Holding `history.go` for 300 ms with the wait removed failed in `discardUnsavedLeave` with `expected false to be true`. The hold passed with the wait from #5188. Move that wait to `discardUnsavedLeave` in `apps/till/test/bill-pay-app.ts`, where it can replace the immediate open assertion for every caller. Read the question with `?.open`. Remove the repeated waits in the device case, the bill-payments case that discards the in-flight Cash read, and the two handheld cases that go Back after a refund acknowledgment or a reader scan. Keep the 300 ms hold and verify that the test reaches both Continue assertions.

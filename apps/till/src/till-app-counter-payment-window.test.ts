@@ -1990,8 +1990,10 @@ async function retireMissingCounterDish(layout: string) {
 
 it.each([
   ["separate", "review"],
+  ["separate", "Cash"],
   ["separate", "Other card machine confirmation"],
   ["docked", "review"],
+  ["docked", "Cash"],
   ["docked", "Other card machine confirmation"],
 ])(
   "%s Counter Pay returns directly to Pay when Items becomes unavailable under %s",
@@ -2015,6 +2017,9 @@ it.each([
       await press(el, "[data-pay-continue]");
       await expect.poll(() => inDialog(el, "[data-pay-confirm]")).not.toBeNull();
       expect(location.pathname).toBe(payPath.replace(/pay$/, "confirm"));
+    } else if (screen === "Cash") {
+      await enterCash(el, "50");
+      expect(location.pathname).toBe(payPath.replace(/pay$/, "cash"));
     } else await reviewItems(el);
     dialog(el)!.itemsBarred = "bill_pay.items_barred_counter_receipt";
     await expect.poll(() => inDialog(el, "[data-pay-items-reason]")).not.toBeNull();
