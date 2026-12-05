@@ -438,16 +438,16 @@ export function itemsPayLines(
   if (setMenus === undefined) return payLines(lines, name, undefined);
   const menus = new Set(setMenus.setMenus.map(({ lineId }) => lineId));
   const menuByDish = new Map<string, NonNullable<PayLine["setMenu"]>>();
-  for (const line of lines) {
-    if (!menus.has(line.id)) continue;
-    const dishIds = setMenus.dishes
-      .filter(({ setMenuLineId }) => setMenuLineId === line.id)
-      .map(({ lineId }) => lineId);
-    const menu = { name: name(line) };
-    for (const id of dishIds) menuByDish.set(id, menu);
-  }
   const keyOf = apartInSetMenus(setMenus, (line) => tabLinePortionKey(line, lines));
-  return payLines(lines, name, undefined, keyOf)
+  const rows = payLines(lines, name, undefined, keyOf);
+  for (const { lineId, name, total, quantity } of rows) {
+    if (!menus.has(lineId)) continue;
+    const menu = { lineId, name, total, quantity };
+    for (const dish of setMenus.dishes) {
+      if (dish.setMenuLineId === lineId) menuByDish.set(dish.lineId, menu);
+    }
+  }
+  return rows
     .filter(({ lineId }) => !menus.has(lineId))
     .map((row) => {
       const setMenu = menuByDish.get(row.lineId);

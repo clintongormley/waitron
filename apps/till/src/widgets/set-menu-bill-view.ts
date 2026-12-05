@@ -186,24 +186,30 @@ export class TillSetMenuBillView extends LitElement {
 
   #menu(menu: BillMenu, actionName: string) {
     const comp = t("comp.title");
+    const heading = html`<span class="name">${menu.name}</span>
+      <span class="amount">${money(menu.amount)}</span>`;
+    const places = menu.places.map(({ term, dishes }) => {
+      const course = setMenuCourseName(term.courseIds, this.courseNames);
+      return html`${dishes.map((dish) => this.#dish(dish, course))}
+      ${Array.from(
+        { length: Math.max(0, term.count - dishes.length) },
+        () => html`
+          <div class="row plate free">
+            <span class="name"
+              >${course}<span class="more">${t("set_menu.still_to_order")}</span></span
+            >
+          </div>
+        `,
+      )}`;
+    });
+    if (this.review)
+      return html`<section data-bill-menu>
+        <div class="row"><span class="quantity">1</span>${heading}</div>
+        ${places}
+      </section>`;
     return html`<wt-disclosure data-bill-menu open>
-      <span slot="heading">
-        <span class="name">${menu.name}</span><span class="amount">${money(menu.amount)}</span>
-      </span>
-      ${menu.places.map(({ term, dishes }) => {
-        const course = setMenuCourseName(term.courseIds, this.courseNames);
-        return html`${dishes.map((dish) => this.#dish(dish, course))}
-        ${Array.from(
-          { length: this.review ? 0 : Math.max(0, term.count - dishes.length) },
-          () => html`
-            <div class="row plate free">
-              <span class="name"
-                >${course}<span class="more">${t("set_menu.still_to_order")}</span></span
-              >
-            </div>
-          `,
-        )}`;
-      })}
+      <span slot="heading">${heading}</span>
+      ${places}
       ${
         menu.saved && this.compMenu !== undefined
           ? html`<div class="comp">
@@ -263,7 +269,7 @@ export class TillSetMenuBillView extends LitElement {
       groups,
       ([kind]) => kind,
       ([, rows]) =>
-        bill.menus.length <= 6
+        this.review || bill.menus.length <= 6
           ? renderMenus(rows, false)
           : html` <wt-disclosure data-bill-menu-kind>
                 <span slot="heading">

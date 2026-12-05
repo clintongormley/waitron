@@ -531,7 +531,7 @@ describe("set menus in Move dishes", () => {
     );
   });
 
-  it("shows what to do when the server refuses a move after the preview", async () => {
+  it("says what failed when the server refuses a move after the preview", async () => {
     const move = await openSetMenuMove({
       moveDishes: vi.fn().mockRejectedValue({
         code: "set_menu.moves_with_set_menu",
@@ -547,9 +547,7 @@ describe("set menus in Move dishes", () => {
     await move.confirm();
 
     await vi.waitFor(() =>
-      expect(bannerText(move.el)).toContain(
-        "Sirloin can only move together with its set menu. Move the set menu as well, or leave it on this bill.",
-      ),
+      expect(bannerText(move.el)).toBe("Sirloin can only move together with its set menu."),
     );
   });
 });

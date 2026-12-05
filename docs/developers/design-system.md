@@ -8553,12 +8553,13 @@ and tip shown separately. Whole bill starts selected. Split equally, Items and A
 stacked choices with a hint each and a help-mode badge linked to the payment guide. Items opens
 its own panel. Its top bar goes back to Pay and names the bill with its outstanding amount. Tap a
 dish row to pick all its portions. Items, Review and the remaining dishes on Paid show the saved
-options and extras in muted text under the dish name. The `wt-dish-pick-row` shows the selected portion amount beside a
-`wt-stepper` when more than one portion can be picked. While the box prices a new selection, the
+options and extras in muted text under the dish name. Each set menu shows its price on a row of its own. Its dish
+rows show amounts for supplements and paid extras. `wt-dish-pick-row` shows a selected portion
+amount beside a `wt-stepper` when more than one portion can be picked. While the box prices a new selection, the
 disabled footer action keeps the previous price and the portion amount is muted. The checked
 price enables **Pay for …**. Under **Paying for**, the review shows the checked rows of the new
-bill. Each set menu carries its price. Covered dishes show an amount only for a supplement or paid
-extra. Discount rows show the deduction. While prices are unavailable, the review shows the chosen
+bill. The set-menu row shows quantity and price, with its ordered dishes and empty places below it.
+Covered dishes show an amount only for a supplement or paid extra. Discount rows show the deduction. While prices are unavailable, the review shows the chosen
 dishes without amounts. Back returns to Items. Charge is a
 large, filled action for a reader. Card takes its place, with the same icon, when a separate
 machine is the device’s only card option. Otherwise Other card machine is a text action when

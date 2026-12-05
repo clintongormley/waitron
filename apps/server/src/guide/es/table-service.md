@@ -1466,9 +1466,9 @@ Si paga con tarjeta y quiere dejar propina, elige **Añadir propina**.
 
 En **Artículos**, fíjate en las opciones y los extras bajo el nombre del plato para elegir
 los platos correctos. Pulsa una fila para elegir todas sus raciones. Usa **−** y **+** debajo para
-cambiar la cantidad. Un plato vendido al peso se cobra entero. Cada plato de un menú muestra el
-nombre del menú y su precio en esta cuenta, incluidos los extras de pago. Elige todos los platos
-del menú para cobrarlo junto. Pulsa **Pagar …** cuando muestre el importe de los platos elegidos.
+cambiar la cantidad. Un plato vendido al peso se cobra entero. El menú muestra su precio en una
+fila propia. Los suplementos y los extras de pago aparecen junto a sus platos. Elige todos los
+platos del menú para cobrarlo junto. Pulsa **Pagar …** cuando muestre el importe de los platos elegidos.
 En **Platos que paga**, comprueba cómo se agrupan y cuánto cuestan en su nueva cuenta. El precio del
 menú aparece una sola vez. Los suplementos y los extras de pago aparecen junto a sus platos.
 Pulsa **Atrás** para cambiar la selección en

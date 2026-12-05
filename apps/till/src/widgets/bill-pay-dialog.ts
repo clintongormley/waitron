@@ -225,6 +225,7 @@ export class TillBillPayDialog extends LitElement {
   @property({ type: Boolean }) takesManualCard = false;
   @property() tableName = "";
   @property({ attribute: false }) openingBack = "";
+  @property({ attribute: false }) courseNames: Readonly<Record<string, string>> = {};
   @property({ attribute: false }) counterZoneName = "";
   @property({ attribute: false }) zeroClose?: () => Promise<void>;
   @property({ type: Boolean }) quiet = false;
@@ -1167,7 +1168,9 @@ export class TillBillPayDialog extends LitElement {
         : null;
     const shownCard = checked ?? previous?.preview;
     const shownCash = cashChecked ?? previous?.cash;
-    const base = shownCard?.applied ?? shownCash?.applied ?? this.#quietAmount();
+    const entryQuote = this.quietEntry && partItems ? this.#quoteForChoice() : null;
+    const base =
+      shownCard?.applied ?? shownCash?.applied ?? entryQuote?.applied ?? this.#quietAmount();
     const card = this.handheld ? this.takesReaderCard : this.cardReader !== "none";
     const acceptsTip = this.quietEntry || card;
     const tip =
@@ -1189,7 +1192,7 @@ export class TillBillPayDialog extends LitElement {
     const errors = this.#fieldErrors(own);
     const manual = this.#canKeyCard;
     const sharePay = this.#sharePay;
-    const priced = this.quietEntry ? this.#quoteForChoice() : (checked ?? cashChecked);
+    const priced = this.quietEntry ? entryQuote : (checked ?? cashChecked);
     const reviewQuote = partItems ? (priced ?? undefined) : undefined;
     const reviewUnpriced = partItems && reviewQuote?.itemsBill === undefined;
     const pickedCount = pickedDishCount(this.picks);
@@ -2126,6 +2129,7 @@ export class TillBillPayDialog extends LitElement {
           wholeFirst: this.#itemsOnScreen,
           review,
           quote,
+          courseNames: this.courseNames,
           change: (picks) => {
             if (!this.isConnected || !this.#active || this.busy) return;
             this.picks = picks;

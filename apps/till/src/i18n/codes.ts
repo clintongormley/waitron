@@ -29,8 +29,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Esta cuenta tiene menús, que solo son para una mesa ocupada o un pedido para llevar o a domicilio. Déjala como está, o cancela o mueve antes los platos de sus menús.",
   },
   "set_menu.moves_with_set_menu": {
-    en: "{dishName} can only move together with its set menu. Move the set menu as well, or leave it on this bill.",
-    es: "{dishName} solo puede moverse junto con su menú. Mueve también el menú o deja el plato en esta cuenta.",
+    en: "{dishName} can only move together with its set menu.",
+    es: "{dishName} solo puede moverse junto con su menú.",
   },
   "set_menu.dish_sold_by_measure": {
     en: "A dish sold by weight or measure cannot go in a set menu. Order it à la carte.",
