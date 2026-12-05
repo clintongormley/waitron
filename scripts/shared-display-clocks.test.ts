@@ -50,7 +50,7 @@ it("keeps new Dashboard timers in the shared helpers", () => {
     ["apps/dashboard/src/widgets/order-detail-dialog.ts", 1],
     ["packages/fiscal-verifactu/src/dashboard/conflict-recovery.ts", 1],
     ["packages/payments-sumup/src/dashboard/sumup-add-reader.ts", 1],
-    ["packages/venue-service/src/dashboard/model-watch.ts", 1],
+    ["packages/venue-service/src/dashboard/model-watch.ts", 1], // Fallback for callers without LiveData. Dashboard hosts pass the instance from apps/dashboard/src/api/client.ts.
   ]);
   const copies = [...sourceFilesIn(ROOT, "apps/dashboard/src"), ...sourceFilesIn(ROOT, "packages")]
     .filter((file) => /^(apps\/dashboard\/src|packages\/[^/]+\/src\/dashboard)\/.+\.ts$/.test(file))
