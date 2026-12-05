@@ -330,7 +330,7 @@ export class TillBillPayDialog extends LitElement {
   #sent: SentCard | null = null;
   readonly #beforeClose = async (reason: LeaveReason): Promise<boolean> => {
     if (!this.isConnected || !this.#active || this.busy) return false;
-    if (reason === "escape" && this.#separatePay && this.scanning === "qr") {
+    if (reason === "escape" && this.scanning === "qr") {
       this.#backFromChild("qr");
       return false;
     }
@@ -1584,7 +1584,7 @@ export class TillBillPayDialog extends LitElement {
   }
 
   #syncPaidStep(): void {
-    const history = this.#separatePay && this.#separatePayHistory;
+    const history = this.#separatePayHistory;
     if (!history || this.busy) return;
     if (this.nextOffered || this.#paidContribution !== undefined) {
       this.#paidStep ||= history.enterPayChild("paid");
@@ -2263,9 +2263,7 @@ export class TillBillPayDialog extends LitElement {
       cardRequired,
       this.rowOpen,
       (open) => (this.rowOpen = open),
-      () =>
-        (this.scanning =
-          this.#separatePay && this.#separatePayHistory?.enterPayChild("qr") ? "qr" : "untracked"),
+      () => (this.scanning = this.#separatePayHistory?.enterPayChild("qr") ? "qr" : "untracked"),
     )}`;
   }
 
