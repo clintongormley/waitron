@@ -1,6 +1,6 @@
 # A1883 — the table's ticket and full invoice print an advance's own base and VAT under its line
 
-Status: plan for the watcher (lane L, 2026-12-05). Fiscal printing: the owner lands the one pull
+Status: CLEARED by the watcher 2026-12-05 17:10 with three changes, folded in below (lane L). Fiscal printing: the owner lands the one pull
 request. Nothing filed with AEAT changes: no record, hash, chain, number or stored line is touched.
 
 ## What a person gets
@@ -44,32 +44,20 @@ line.
   AEAT's sign rule refuses, so the rest's record files 0.04 + 0.01 and the deduction line stores base
   −27.28, a cent off A/12's own 27.27 (`advance-deduction.ts:111-120`).
 
-**Decision 1, for the watcher — which figures in that one case:**
+**Decision 1 — which figures in that one case: (a), A/12's own figures, read from A/12 (watcher
+17:10).** Prints Base 27,27 · IVA 10 % 2,73: what A/12 filed, which is what the adviser asked to
+see. The corrective-summing loop of `readBillAdvances` moves into a shared helper and printing reads
+the advances' breakdowns once ("Sale-path read changed: yes, slightly"); on a full invoice the row's
+base column reads −27,28 above a sub-line of 27,27. The adviser email asks about this case.
 
-- **(a) A/12's own figures, read from A/12 (the watcher's recommendation; recommended).** Prints
-  Base 27,27 · IVA 10 % 2,73: what A/12 filed, which is what the adviser asked to see. Cost: the
-  corrective-summing loop of `readBillAdvances` moves into a shared helper and printing reads the
-  advances' breakdowns once ("Sale-path read changed: yes, slightly"); on a full invoice the row's
-  base column reads −27,28 above a sub-line of 27,27; and the sub-line follows A/12 if A/12 is
-  corrected after it was taken off (the two gaps below).
-- **(b) The deduction line's own stored figures, negated.** No new read and no refactor; the
-  sub-line can never differ from the row above it. In example 6 it prints 27,28 and 2,72, figures
-  A/12 never filed. Every other case prints the same as (a).
-
-The adviser email asks about this case either way.
-- **Why, under (a), "as it stands" is the figure that was taken off:** once an invoice has taken an advance off,
-  every correction of the advance is refused (`refuseTakenOffAdvance`,
-  `apps/server/src/advance-taken-off.ts:205-209`); a plain refund of it is refused while the rest
-  still holds money (`:218-229`). One gap, accepted as rare: after **Reopen bill** credits the rest,
-  the advance can be corrected before the reopened bill is printed again; a reprint of the OLD rest
-  would then show the advance's newer figures. A1885 (queued, builds after #5261) adds a corrective
-  of the advance after it was taken off; its plan must keep this reprint right (it restates the
-  rest without the deposit line, so the new version prints no advance; the old version's reprint is
-  the same gap). The gap also covers a reprint of Reopen bill's own credit. A second way exists but
-  is switched off: the tax-office case remedy that issues a corrective invoice
-  (`packages/fiscal-verifactu/src/record-remedy-corrective.ts:49-67`) never calls
-  `refuseTakenOffAdvance`, and `ENABLED_REMEDIES` (`record-remedy-routes.ts:34-38`) leaves
-  `"corrective-invoice"` out. Under (b) neither gap exists.
+- **Only corrections issued no later than the printed document count (watcher 17:10).** The shared
+  helper adds up only the advance's corrections whose issue time is at or before the issue time of
+  the document being printed: one extra condition on the corrections query
+  (`apps/server/src/bill-advances.ts:329-331`; each row already carries its issue time). A reprint
+  then always matches the original paper, including a reprint of the old rest after **Reopen bill**
+  credited it and the advance was then corrected, and a reprint of Reopen bill's own credit.
+  `readBillAdvances`, which runs before the rest's invoice is issued, keeps counting every
+  correction, as today.
 - **Sign:** the sub-line describes the advance, so its figures are always the advance's own,
   positive, whatever the sign of the row above it (a whole credit's row taking the advance back
   reads +30,00 above Base 27,27 · IVA 10 % 2,73).
@@ -118,11 +106,11 @@ amounts print in the receipt's number format, the rate as the VAT table prints i
 - `receipt-facts` unit cases: a ticket and a full invoice each print the sub-line under the advance
   line, with the figures given; two advances print one each, never merged (ruling L6 still holds).
 - Server cases through the real issue path (existing advance fixtures in
-  `apps/server/src/testing/advance-bills.ts`): example 1 (sub-line 27,27 / 2,73 equals the stored
-  line's figures negated), example 6 (stored base −27,28; sub-line 27,27 / 2,73 under (a), 27,28 /
-  2,72 under (b)), an advance given back in part before the meal (sub-line shows what was left of
-  it, matching the amount taken off), a full invoice made later from the rest's receipt, a whole
-  credit of the rest (+30,00 row, positive sub-line) and a restatement printing an advance row.
+  `apps/server/src/testing/advance-bills.ts`), only those whose answer differs from example 1
+  (watcher 17:10): example 6 (stored base −27,28; sub-line 27,27 / 2,73), an advance given back in
+  part before the meal (sub-line shows what was left of it, matching the amount taken off), a whole
+  credit of the rest (+30,00 row, positive sub-line), and the reprint after Reopen bill (Reopen
+  bill, correct the advance, reprint the old bill: the line under the advance stays the same).
 - **Changed test checks** (they pin the old rule, ruling L1's "nothing under it", which the owner's
   "y" reverses; each is changed to assert the sub-line, at least as strictly, and listed in the PR).
   A probe that printed a placeholder sub-line under every advance line failed exactly these:
@@ -132,7 +120,8 @@ amounts print in the receipt's number format, the rate as the VAT table prints i
   (`:421`); `apps/server/src/invoice-document.test.ts` "prints a full invoice's advance taken off
   at its total with VAT …"; and `packages/orders-sales/src/receipt-facts.test.ts:1427` once its
   data carries the figures.
-- A4/emailed copy and PDF: one case each that the sub-line is in the rendered output.
+- No new A4 or PDF case: the changed "example 1 on A4" check and `invoice-layout.test.ts` /
+  `ticket-pdf.test.ts` already cover them (watcher 17:10).
 - Golden huella and `inmutabilidad` pass unedited; nothing filed changes, so no AEAT test-service
   run.
 - Pictures, looked at: the ticket (58 and 80 mm), the full invoice (paper and A4), the till's
