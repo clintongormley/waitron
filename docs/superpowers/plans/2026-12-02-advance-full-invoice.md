@@ -197,6 +197,9 @@ task adds net lines to it. (PR B added 9.)
 - 2026-12-05 00:02: "Fix it in PR B. … "accept as rare" is withdrawn (it was my clearance, not the
   owner's). When the completing card payment carries an own receipt, issue its advance first, then
   the bill's invoice net of advances" (decision 4).
+- 2026-12-05 09:25, after the rebase onto main's #5188 (on a table's **An amount** a switch takes
+  the question's place; with it on, Pay after the keypad shows the payer's line alone): "Use
+  "Their own receipt or invoice for €X" / "Su propio ticket o factura por X €"" for the switch.
 
 - **B1a. Store the choice.** Columns and triggers above; `bill-payment-types.ts:72-73`; parse an
   `invoice` in `bill-payments-api.ts:162-165` as `parseItemsInvoice` does, refused unless
