@@ -1168,7 +1168,7 @@ describe("GET /api/working-orders/:id/placed", () => {
   const read = (id: string, cookie = venue.cookie) =>
     send(venue.app, cookie, "GET", `/api/working-orders/${id}/placed`);
 
-  it("answers a counter order sent without payment as the open-order read answered it before it was sent", async () => {
+  it("adds the round permission to the same basket read after a Counter order is sent", async () => {
     const id = await parked("ticket_then_pay", "Tarta", "Small beer");
     const open = await send(venue.app, venue.cookie, "GET", `/api/working-orders/${id}`);
     expect(open.status).toBe(200);
@@ -1182,7 +1182,12 @@ describe("GET /api/working-orders/:id/placed", () => {
     const answer = await read(id);
 
     expect(answer.status).toBe(200);
-    expect(answer.json).toEqual({ ...open.json, revision: (await orderRow(id)).revision });
+    expect(open.json).not.toHaveProperty("canAddRound");
+    expect(answer.json).toEqual({
+      ...open.json,
+      revision: (await orderRow(id)).revision,
+      canAddRound: true,
+    });
     expect((answer.json.lines as unknown[]).length).toBe(2);
   });
 
