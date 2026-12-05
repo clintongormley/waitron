@@ -661,7 +661,7 @@ fiscal, money (5b), permissions. Full path, two Codex reviews each.
   `customer_change.give_back_open`, `customer_change.unpaid_unsupported`), the pending-card refusals
   Give money back makes, `checkCorrectiveDelivery` on `correctiveDelivery`, then `recordCustomerCorrection` when
   `sameCustomer`, else Task 14; then `sendFiledCorrective(…, chosen)`. The same `submissionId` answers as
-  the first; another body under it refuses `submission.id_reused`. Until 5b, a different tax number
+  the first; another body under it refuses `submission.id_reused`. Until 5b, a different customer
   refuses `sale.customer_different`, and a target holding a correction by differences refuses
   `sale.customer_fix_after_difference`; from 5b both reissue.
   _2026-12-05: as built, PR 5a never uses `customer_change.unpaid_unsupported`: it refuses every bill
@@ -771,7 +771,7 @@ section (`table-service.md:195` onward and the Spanish twin).
 | --- | --- | --- |
 | `customer_change.title` | Change customer | Cambiar cliente |
 | `customer_change.same` | The customer gets a corrective invoice with these details. The amounts stay the same. | El cliente recibe una factura rectificativa con estos datos. Los importes no cambian. |
-| `customer_change.other` | Another tax number: the invoice to {old} is cancelled with a corrective invoice, and a new invoice is issued to this customer. | Otro número fiscal: la factura a {old} se anula con una factura rectificativa y se emite una factura nueva a este cliente. |
+| `customer_change.other` | Another customer: the invoice to {old} is cancelled with a corrective invoice, and a new invoice is issued to this customer. | Otro cliente: la factura a {old} se anula con una factura rectificativa y se emite una factura nueva a este cliente. |
 | `customer_change.confirm_same` | Issue corrective invoice | Emitir factura rectificativa |
 | `customer_change.confirm_other` | Issue new invoice | Emitir factura nueva |
 | `customer_change.done_same` | Corrective invoice {number} for {customer} {sent}. | Factura rectificativa {number} para {customer}: {sent}. |
@@ -780,7 +780,7 @@ section (`table-service.md:195` onward and the Spanish twin).
 | `customer_change.give_back_open` | Money is still being given back on this invoice. Finish it in Money back under way, then change the customer. | Aún se está devolviendo dinero de esta factura. Termínalo en Devolución en curso y luego cambia el cliente. |
 | `customer_change.unpaid_unsupported` | This invoice is not fully paid or took an advance off, so it cannot go to another customer yet. You can still correct this customer's details. | Esta factura no está pagada del todo o descontó un anticipo, así que aún no puede pasar a otro cliente. Sí puedes corregir los datos de este cliente. |
 | `sale.customer_unchanged` | These details are the same as on the invoice, so nothing was issued. Change a detail to correct it, or leave the invoice as it is. | Estos datos son los mismos que los de la factura, así que no se ha emitido nada. Cambia algún dato para corregirla o deja la factura como está. |
-| `sale.customer_different` | This is another customer (another tax number, document type or issuing country), and an invoice cannot go to another customer yet, so nothing was issued. You can still correct this customer's details under the same tax number and document. | Es otro cliente (otro número fiscal, tipo de documento o país de expedición) y aún no se puede pasar una factura a otro cliente, así que no se ha emitido nada. Sí puedes corregir los datos de este cliente con el mismo número fiscal y documento. |
+| `sale.customer_different` | This is another customer (another tax number, document type or issuing country), and an invoice cannot go to another customer yet, so nothing was issued. You can still correct this customer's details under the same tax number, document type and issuing country. | Es otro cliente (otro número fiscal, tipo de documento o país de expedición) y aún no se puede pasar una factura a otro cliente, así que no se ha emitido nada. Sí puedes corregir los datos de este cliente con el mismo número fiscal, tipo de documento y país de expedición. |
 | `sale.customer_fix_after_difference` | This invoice already has a corrective invoice that took money off it, so its customer details cannot be corrected yet. Nothing was issued, and the invoice keeps its details. | Esta factura ya tiene una factura rectificativa que le descontó dinero, así que aún no se pueden corregir los datos del cliente. No se ha emitido nada y la factura conserva sus datos. |
 
 _2026-12-05: the last three rows are proposed wording for PR 6, added after A1643 PR 5a. The route

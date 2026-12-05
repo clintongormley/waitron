@@ -57,7 +57,7 @@ export interface CustomerChangeView {
   /** Whether the sale is a paid full invoice whose history admits a change of its customer. */
   offered: boolean;
   /** A reason the write would refuse a paid invoice: with `offered`, money moving on the invoice
-   * now; without, the invoice's history, until a reissue is filed instead (5b). */
+   * now; without, the invoice's history. */
   refusal?: { code: string };
   delivery: CorrectiveChoice;
 }
@@ -94,8 +94,8 @@ async function isPaid(tx: Transaction, ids: CustomerChangeIds): Promise<boolean>
   return settled !== undefined;
 }
 
-/** Core's `requireCustomerCorrectable` answer for `saleId` when it is a paid full invoice, not a
- * corrective other than a replacement, else null; and what that check refuses a change with. */
+/** Core's `requireCustomerCorrectable` answer for `target`, or the refusal it throws; neither for a
+ * corrective other than a replacement or a bill not paid yet. */
 async function offersChange(
   tx: Transaction,
   ids: CustomerChangeIds,
