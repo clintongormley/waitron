@@ -345,7 +345,13 @@ describe("A1515 pay for items: cash and hand-keyed card", () => {
         v.operator,
         null,
       ),
-    ).toEqual({ total: "17.50", applied: "17.50", tip: "0.00", change: "2.50" });
+    ).toEqual({
+      total: "17.50",
+      applied: "17.50",
+      tip: "0.00",
+      change: "2.50",
+      bill: expect.any(Object),
+    });
     expect(await billsNaming(billId)).toEqual([]);
     expect(await lineTotals(billId)).toEqual(["7.50", "15.00", "6.00"]);
   });

@@ -112,12 +112,12 @@ function hold(row: Partial<NewPendingDiscount>) {
   );
 }
 
-async function preview(
+function quote(
   bill: Bill,
   picks: ItemPick[],
   pay: Omit<PayForItemsAsk, "picks"> = { method: "cash", tendered: "100.00" },
-): Promise<string> {
-  const { total } = await previewPayForItems(
+) {
+  return previewPayForItems(
     specDeps(spec),
     venue.cfg,
     bill.tabId,
@@ -125,7 +125,10 @@ async function preview(
     venue.operator,
     null,
   );
-  return total;
+}
+
+async function preview(bill: Bill, picks: ItemPick[], pay?: Omit<PayForItemsAsk, "picks">) {
+  return (await quote(bill, picks, pay)).total;
 }
 
 /** Pays `applied` for the items in cash and answers the bill they were paid on. */
@@ -230,7 +233,14 @@ describe("Pay for items' preview takes the chosen dishes' share of the bill's di
     expect(await totalOf(bill.tabId)).toBe("40.00");
     const picks = [{ lineId: await specLineId(spec, bill.tabId, "Tarta") }];
 
-    expect(await preview(bill, picks)).toBe("12.00");
+    expect(await quote(bill, picks)).toMatchObject({
+      total: "12.00",
+      bill: {
+        discounts: [
+          { action: "discount_amount", takes: "3.00", reasonName: COMP_BILL_REASON.name },
+        ],
+      },
+    });
     const newBill = await pay(bill, picks, "12.00");
 
     expect(await totalOf(newBill)).toBe("12.00");
@@ -245,7 +255,14 @@ describe("Pay for items' preview takes the chosen dishes' share of the bill's di
     await holdOffBill(bill);
     const picks = [{ lineId: await specLineId(spec, bill.tabId, "Tarta") }];
 
-    expect(await preview(bill, picks)).toBe("13.50");
+    expect(await quote(bill, picks)).toMatchObject({
+      total: "13.50",
+      bill: {
+        discounts: [
+          { action: "discount_percent", takes: "1.50", reasonName: COMP_BILL_REASON.name },
+        ],
+      },
+    });
     const newBill = await pay(bill, picks, "13.50");
 
     expect(await totalOf(newBill)).toBe("13.50");

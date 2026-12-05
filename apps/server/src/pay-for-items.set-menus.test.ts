@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { sales, workingOrderLines, workingOrders } from "@waitron/db";
+import { saleLines, sales, workingOrderLines, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { decimal, negateDecimal } from "@waitron/shared";
 import {
   createDepartment,
   createServiceZone,
@@ -124,8 +125,8 @@ async function soupsWithBread(
   return bill;
 }
 
-async function preview(bill: Bill, picks: ItemPick[]): Promise<string> {
-  const { total } = await previewPayForItems(
+function quote(bill: Bill, picks: ItemPick[]) {
+  return previewPayForItems(
     specDeps(spec),
     venue.cfg,
     bill.tabId,
@@ -133,7 +134,10 @@ async function preview(bill: Bill, picks: ItemPick[]): Promise<string> {
     venue.operator,
     null,
   );
-  return total;
+}
+
+async function preview(bill: Bill, picks: ItemPick[]): Promise<string> {
+  return (await quote(bill, picks)).total;
 }
 
 /** Pays for the items in cash and answers the bill they were paid on. */
@@ -196,7 +200,10 @@ describe("Pay for items prices chosen items as their own bill groups them", () =
     expect(await totalOf(bill.tabId)).toBe("14.00");
     const picks = [{ lineId: await specLineId(spec, bill.tabId, "Hake") }];
 
-    expect(await preview(bill, picks)).toBe("14.00");
+    expect(await quote(bill, picks)).toMatchObject({
+      total: "14.00",
+      bill: { lines: [{ name: "Hake", unitPriceGross: "0.00" }, { name: "Daily menu" }] },
+    });
     const newBill = await pay(bill, picks, "14.00");
 
     expect(await totalOf(newBill)).toBe("14.00");
@@ -207,7 +214,14 @@ describe("Pay for items prices chosen items as their own bill groups them", () =
     const bill = await seatedBill("Soup", "Hake");
     const picks = [{ lineId: await specLineId(spec, bill.tabId, "Soup") }];
 
-    expect(await preview(bill, picks)).toBe("6.00");
+    const before = await specRows(spec, bill.tabId);
+    const shown = await quote(bill, picks);
+    expect(shown).toMatchObject({
+      total: "6.00",
+      bill: { lines: [{ name: "Soup", unitPriceGross: "6.00" }], setMenus: { dishes: [] } },
+    });
+    expect(await specRows(spec, bill.tabId)).toEqual(before);
+    expect(await billsPaidFrom(bill.tabId)).toEqual([]);
     const newBill = await pay(bill, picks, "6.00");
 
     expect(await totalOf(newBill)).toBe("6.00");
@@ -375,7 +389,27 @@ describe("Pay for items prices chosen items as their own bill groups them", () =
     await sendWater(bill);
     const picks = [{ lineId: await specLineId(spec, bill.tabId, "Daily menu") }];
 
-    expect(await preview(bill, picks)).toBe("15.50");
+    const shown = await quote(bill, picks);
+    expect(shown).toMatchObject({
+      total: "15.50",
+      bill: {
+        lines: expect.arrayContaining([
+          expect.objectContaining({ name: "Soup", unitPriceGross: "0.00" }),
+          expect.objectContaining({ name: "Hake", unitPriceGross: "0.00" }),
+          expect.objectContaining({ name: "Bread", unitPriceGross: "1.50" }),
+          expect.objectContaining({ name: "Daily menu", unitPriceGross: "14.00" }),
+        ]),
+      },
+    });
+    const lines = shown.bill.lines;
+    const menu = lines.find(({ name }) => name === "Daily menu")!;
+    const soup = lines.find(({ name }) => name === "Soup")!;
+    const hake = lines.find(({ name }) => name === "Hake")!;
+    expect(lines.find(({ name }) => name === "Bread")?.parentLineNo).toBe(soup.lineNo);
+    expect(shown.bill.setMenus.dishes).toMatchObject([
+      { lineId: soup.id, setMenuLineId: menu.id },
+      { lineId: hake.id, setMenuLineId: menu.id },
+    ]);
     const newBill = await pay(bill, picks, "15.50");
 
     expect(await totalOf(newBill)).toBe("15.50");
@@ -723,14 +757,31 @@ describe("Pay for items of set menus on a printed bill, whose dishes the payment
     const original = await printSpecBill(spec, bill.partyId, bill.tabId);
     const picks = [{ lineId: soup }];
     expect(await preview(bill, picks)).toBe("6.00");
-    expect(await totalOf(await pay(bill, picks, "6.00"))).toBe("6.00");
+    const paid = await pay(bill, picks, "6.00");
+    expect(await totalOf(paid)).toBe("6.00");
+    const paidLines = await venue.db
+      .select({ name: saleLines.name, gross: saleLines.lineGross })
+      .from(saleLines)
+      .innerJoin(sales, eq(sales.id, saleLines.saleId))
+      .where(eq(sales.workingOrderId, paid));
+    expect(paidLines).toEqual([{ name: "Soup", gross: 600 }]);
     const [reopened] = await reopenedFrom(bill.tabId);
     expect(await totalOf(reopened!)).toBe("14.00");
+    const [issued] = await venue.db.select().from(sales).where(eq(sales.id, original.saleId));
     const credits = await venue.db
-      .select({ total: sales.total })
+      .select({ total: sales.total, vat: sales.vatBreakdown })
       .from(sales)
       .where(eq(sales.correctsSaleId, original.saleId));
-    expect(credits).toEqual([{ total: -1400 }]);
+    expect(credits).toEqual([
+      {
+        total: -1400,
+        vat: issued!.vatBreakdown.map(({ rate, base, tax }) => ({
+          rate,
+          base: negateDecimal(decimal(base)),
+          tax: negateDecimal(decimal(tax)),
+        })),
+      },
+    ]);
   });
 
   it("refuses every dish chosen one by one, and reopens nothing", async () => {

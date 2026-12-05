@@ -102,7 +102,6 @@ function paidDishNames(dishes: PaidDishes): string {
 }
 
 function paidCard(label: string, { amount, dishes, tip }: PaidItems, handOver?: TemplateResult) {
-  const menus = new Set(dishes.flatMap(({ setMenu }) => (setMenu ? [setMenu.name] : [])));
   return html`<section
     class="items-paid-card"
     data-items-paid-bill
@@ -110,7 +109,7 @@ function paidCard(label: string, { amount, dishes, tip }: PaidItems, handOver?: 
   >
     <div><span>${label}</span><span>${money(amount)}</span></div>
     <p>
-      ${menus.size === 0 ? nothing : `${fill(t("paid.items_from_menus"), { menus: [...menus].join(", ") })} · `}${paidDishNames(dishes)}${tip === "0.00" ? nothing : ` · ${fill(t("paid.items_tip"), { amount: money(tip) })}`}
+      ${paidDishNames(dishes)}${tip === "0.00" ? nothing : ` · ${fill(t("paid.items_tip"), { amount: money(tip) })}`}
     </p>
     ${handOver}
   </section>`;

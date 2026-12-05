@@ -23,6 +23,7 @@ export interface BillDiscountsView {
   /** The discount whose Remove is out, if any. */
   removing: string | null;
   counter: boolean;
+  readOnly?: boolean;
 }
 
 export const NO_DISCOUNTS: readonly PendingDiscountView[] = Object.freeze([]);
@@ -106,6 +107,7 @@ export function discountFoot(
           .label=${discountLabel(discount, view.nameOf)}
           .removing=${view.removing}
           .counter=${view.counter}
+          .readOnly=${view.readOnly === true}
         ></till-bill-discount-row>`,
     )}
   </div>`;
@@ -171,6 +173,7 @@ export function discountsUnder(
       .dishName=${name ?? ""}
       .removing=${view.removing}
       .counter=${view.counter}
+      .readOnly=${view.readOnly === true}
     ></till-bill-discount-row>`;
   })}`;
 }
@@ -195,6 +198,7 @@ export function setMenuDiscountsUnder(
         .dishName=${menuName}
         .removing=${view.removing}
         .counter=${view.counter}
+        .readOnly=${view.readOnly === true}
       ></till-bill-discount-row>`,
   )}`;
 }
@@ -278,6 +282,7 @@ export class TillBillDiscountRow extends LitElement {
   @property() dishName = "";
   @property({ attribute: false }) removing: string | null = null;
   @property({ type: Boolean }) counter = false;
+  @property({ type: Boolean }) readOnly = false;
 
   protected override willUpdate(): void {
     this.toggleAttribute("marked", this.discount.holds !== "yes");
@@ -320,19 +325,23 @@ export class TillBillDiscountRow extends LitElement {
         >${mark === undefined ? nothing : html`<span class="mark" data-discount-mark>${mark}</span>`}</span
       >
       <span class="amount" data-discount-amount ?data-none=${none}>${none ? off : `−${off}`}</span>
-      <wt-button
-        variant="secondary"
-        data-discount-remove=${this.discount.id}
-        aria-label=${
-          this.form === "dish"
-            ? fill(t("bill_discount.remove_dish"), { dish: this.dishName })
-            : fill(t("bill_discount.remove_named"), { name: this.label })
-        }
-        ?loading=${this.removing === this.discount.id}
-        ?disabled=${this.removing !== null}
-        @click=${() => this.#remove()}
-        >${t("action.remove")}</wt-button
-      >`;
+      ${
+        this.readOnly
+          ? nothing
+          : html`<wt-button
+              variant="secondary"
+              data-discount-remove=${this.discount.id}
+              aria-label=${
+                this.form === "dish"
+                  ? fill(t("bill_discount.remove_dish"), { dish: this.dishName })
+                  : fill(t("bill_discount.remove_named"), { name: this.label })
+              }
+              ?loading=${this.removing === this.discount.id}
+              ?disabled=${this.removing !== null}
+              @click=${() => this.#remove()}
+              >${t("action.remove")}</wt-button
+            >`
+      }`;
   }
 }
 

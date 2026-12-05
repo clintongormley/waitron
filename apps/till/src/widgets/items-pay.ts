@@ -1,7 +1,6 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import {
   MONEY_SCALE,
-  compareDecimal,
   decimal,
   formatMoney,
   multiplyDecimal,
@@ -16,6 +15,9 @@ import { currentLocale, fill, t } from "../i18n/t.js";
 import { payPortionGroups } from "../state/items-paid.js";
 import type { AllocationPreview, BillBalance } from "../api/payments-api.js";
 import { paysOnNewBill } from "../state/pay-for-items.js";
+import { tableSetMenuBill } from "../state/table-set-menu-bill.js";
+import { billDiscountsViews } from "./bill-discount-row.js";
+import "./set-menu-bill-view.js";
 
 export interface PayLine {
   lineNo: number;
@@ -29,8 +31,6 @@ export interface PayLine {
   portionKey?: string;
   setMenu?: {
     name: string;
-    total: string;
-    dishCount: number;
   };
 }
 
@@ -56,7 +56,7 @@ export const itemsPayStyles = css`
     color: var(--wt-color-text-muted);
   }
 
-  [data-items-review] ~ :is([data-pay-items-receipt], [data-pay-own-bill]) {
+  [data-items-review] ~ [data-pay-own-bill] {
     padding-inline: var(--wt-space-1);
   }
 
@@ -135,42 +135,6 @@ function pickAmount(line: PayLine, units: number): Decimal {
     : toScale(multiplyDecimal(decimal(line.unitTotal), decimal(String(units))), MONEY_SCALE);
 }
 
-export function itemsPriceBreakdown(
-  picked: readonly PayLine[],
-  picks: ReadonlyMap<number, number>,
-  quote: string | null,
-  billName: string,
-): string | undefined {
-  if (quote === null || !picked.some((line) => line.setMenu !== undefined)) return;
-  const dishes = sumDecimals(picked.map((line) => pickAmount(line, picks.get(line.lineNo)!)));
-  const pickedWhole = new Map<NonNullable<PayLine["setMenu"]>, number>();
-  for (const line of picked) {
-    const menu = line.setMenu;
-    if (menu !== undefined && picks.get(line.lineNo) === pickableUnits(line))
-      pickedWhole.set(menu, (pickedWhole.get(menu) ?? 0) + 1);
-  }
-  const menus = [...pickedWhole].flatMap(([menu, count]) =>
-    count === menu.dishCount ? [menu] : [],
-  );
-  const original = sumDecimals([dishes, ...menus.map(({ total }) => decimal(total))]);
-  if (menus.length > 0 && compareDecimal(original, decimal(quote)) === 0) {
-    return fill(t("bill_pay.items_menu_price"), {
-      menus: menus.map(({ name, total }) => `${name} ${money(total)}`).join(" + "),
-      dishes: money(dishes),
-    });
-  }
-  const menu = picked[0]?.setMenu;
-  if (menu !== undefined && pickedDishCount(picks) === 1) {
-    return fill(t("bill_pay.items_repriced_one"), {
-      amount: money(original),
-      bill: billName || t("bill_pay.items_original_bill"),
-      menu: menu.name,
-      quote: money(quote),
-    });
-  }
-  return fill(t("bill_pay.items_repriced"), { amount: money(original) });
-}
-
 export function shownPickQuantity(line: PayLine, units: number): string {
   return line.unitTotal === null
     ? formatDecimalInput(line.quantity, currentLocale())
@@ -205,13 +169,17 @@ interface ItemsField {
   unpriced?: boolean;
   wholeFirst: boolean;
   review?: boolean;
+  quote?: AllocationPreview | undefined;
   change: (picks: Map<number, number>) => void;
 }
 
+const discountViews = billDiscountsViews();
+
 export function itemsField(field: ItemsField): TemplateResult {
-  const { error, unpriced, busy, lines, review } = field;
+  const { error, unpriced, busy, lines, review, quote } = field;
   if (lines.length === 0)
     return html`<p class="muted" data-items-none>${t("bill_pay.items_none")}</p>`;
+  const bill = review ? quote?.itemsBill : undefined;
   return html`<fieldset
     class="choice"
     data-pay-lines
@@ -226,7 +194,15 @@ export function itemsField(field: ItemsField): TemplateResult {
     <legend class=${field.wholeFirst && !review ? "quiet-pay-ways-label" : nothing}>
       ${t(review ? "bill_pay.items_review" : "bill_pay.items")}
     </legend>
-    ${payPortionGroups(lines).map((group) => lineRow(group, field))}
+    ${
+      bill === undefined || quote?.total === undefined
+        ? payPortionGroups(lines).map((group) => lineRow(group, field))
+        : html`<till-set-menu-bill-view
+            review
+            .bill=${tableSetMenuBill({ total: quote.total, setMenus: bill.setMenus }, bill.lines, [], undefined, [], (line) => line.name ?? "")}
+            .discounts=${{ ...discountViews(bill.discounts, bill.lines, null), readOnly: true }}
+          ></till-set-menu-bill-view>`
+    }
     ${
       error === undefined
         ? nothing
@@ -277,7 +253,7 @@ function lineRow(group: PayLine[], field: ItemsField): TemplateResult | typeof n
     .label=${line.name}
     .description=${line.description ?? ""}
     .quantity=${quantity}
-    .amount=${money(total)}
+    .amount=${review && field.unpriced ? "" : money(total)}
     .checked=${units > 0}
     .indeterminate=${units > 0 && units < remaining}
     .disabled=${busy}
@@ -288,7 +264,7 @@ function lineRow(group: PayLine[], field: ItemsField): TemplateResult | typeof n
       setCount(units === 0 ? (field.wholeFirst ? remaining : 1) : 0);
     }}
   >
-    ${line.setMenu === undefined ? nothing : html`<span slot="details">${line.setMenu.name}</span>`}
+    ${review || line.setMenu === undefined ? nothing : html`<span slot="details">${line.setMenu.name}</span>`}
     ${
       stepping
         ? html`<wt-stepper

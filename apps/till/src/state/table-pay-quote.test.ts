@@ -1,4 +1,5 @@
 import { expect, it, vi } from "vitest";
+import { ungroupedItemsBill } from "../../test/bill-pay-fixtures.js";
 import { billRow } from "../../test/find-bill-fixtures.js";
 import { TillApi } from "../api/client.js";
 import {
@@ -75,7 +76,13 @@ it("looks up the Counter Items bill edit once even when Cash needs its own previ
   const read = vi
     .spyOn(api, "previewItemPayment")
     .mockRejectedValueOnce({ code: "bill.tip_not_allowed" })
-    .mockResolvedValue({ total: "12.00", applied: "12.00", tip: "0.00", change: null });
+    .mockResolvedValue({
+      total: "12.00",
+      applied: "12.00",
+      tip: "0.00",
+      change: null,
+      bill: ungroupedItemsBill,
+    });
   const rememberedTable = { partyId: "table-party", expectedPartyRevision: 3 };
   const quote = await readTablePayQuote(api, billId, items, null, rememberedTable, "counter");
 
@@ -110,7 +117,13 @@ const edit = {
   draftId: null,
   draftRevision: null,
 };
-const priced = { total: "8.00", applied: "8.00", tip: "0.00", change: null };
+const priced = {
+  total: "8.00",
+  applied: "8.00",
+  tip: "0.00",
+  change: null,
+  bill: ungroupedItemsBill,
+};
 
 it("keeps Cash quoted for Items when only the card reader's payment is refused", async () => {
   const api = new TillApi();

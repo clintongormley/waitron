@@ -730,6 +730,11 @@ shows which dishes were paid for and what remains at a table or on a sent Counte
 A dish whose kitchen work was stopped stays payable with the same Items choices as other dishes.
 [Plan](../superpowers/plans/2026-11-27-a1515-4-till-set-menus.md).
 
+**Split table preview.** Price dishes going to a new table as their new bill will group them. The
+Split summary still adds their source-bill prices. The owner said on 5 December, “price the items
+being moved to a new bill as if they were already their own bill.” The [Items change](../superpowers/plans/2026-12-05-e-a1515-4-new-bill-prices.md)
+uses its payment quote. Split needs a price read for the table move itself.
+
 The old set-lunch build has been removed. The owner replaced it on 17 November 2026 with
 [set menus](../superpowers/specs/2026-11-17-set-menus-design.md): ordinary dishes were ordered,
 the waiter added set menus by type, and each dish was placed in a set menu on the bill that listed

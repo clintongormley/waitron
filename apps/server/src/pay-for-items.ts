@@ -16,6 +16,8 @@ import {
   hasCode,
   isAppError,
   thousandthsToDecimal,
+  type BillSetMenuState,
+  type PendingDiscountView,
 } from "@waitron/shared";
 import {
   guardBillParty,
@@ -36,6 +38,7 @@ import {
   takeBillPaymentIn,
 } from "./bill-payments.js";
 import { namedAsHeld } from "./bill-discounts-crystallise.js";
+import { discountViewsOf } from "./bill-discounts-list.js";
 import { readHeldBillDiscounts } from "./bill-discounts-read.js";
 import { fundsOf } from "./bill-payment-rows.js";
 import {
@@ -61,8 +64,10 @@ import { fingerprint, partyRevision } from "./parties.js";
 import { lastReopenedBill } from "./reopened-bills.js";
 import { sentCounterOrderWithoutReceipt, withSentOrderOpen } from "./sent-order-open.js";
 import { renamingByOrigin, setMenusHeldWhole } from "./bill-discounts-moves.js";
+import { readBillSetMenus } from "./set-menu-bill.js";
 import { refuseMovingDiscountedDishes } from "./set-menu-moves.js";
 import { reopenToSplitIn } from "./split-after-print.js";
+import { readTabLines, type TabLine } from "./stored-order-lines.js";
 import type { TillSaleResult } from "./till-sale.js";
 import { requireEconomicWrite, type TradingAdmission } from "./trading-admission.js";
 import type { DeviceRequestConfig, OriginConfig } from "./trading-context.js";
@@ -666,6 +671,11 @@ export interface ItemsPreview {
   applied: string;
   tip: string;
   change: string | null;
+  bill: {
+    lines: TabLine[];
+    setMenus: BillSetMenuState;
+    discounts: PendingDiscountView[];
+  };
 }
 
 /** Ends a preview's transaction so the database undoes all of it. Only {@link previewPayForItems}
@@ -753,7 +763,7 @@ async function previewIn(
     { choice: ask.invoice, emailAvailable },
     bill,
   );
-  const { meal, preview } = await namingDiscountsAsBefore(tx, sourceId, fromBillId, async () => {
+  return namingDiscountsAsBefore(tx, sourceId, fromBillId, async () => {
     const { billId } = await move();
     const reading = deps.clock.now();
     await checkTradingFor(tx, deps, cfg, reading);
@@ -793,12 +803,18 @@ async function previewIn(
     );
     if (coversBill(payable, funds, allocated.applied))
       await checkCoveringPayment(tx, billId, advances, figures);
-    return { meal: total, preview: allocated };
+    const discounts = figures.discounts;
+    return {
+      total: money(total),
+      applied: money(allocated.applied),
+      tip: money(allocated.tip),
+      change: allocated.change === null ? null : money(allocated.change),
+      bill: {
+        lines: await readTabLines(tx, billId),
+        setMenus: await readBillSetMenus(tx, billId),
+        discounts:
+          discounts?.bill === undefined ? [] : discountViewsOf(discounts.bill, discounts.worked),
+      },
+    };
   });
-  return {
-    total: money(meal),
-    applied: money(preview.applied),
-    tip: money(preview.tip),
-    change: preview.change === null ? null : money(preview.change),
-  };
 }

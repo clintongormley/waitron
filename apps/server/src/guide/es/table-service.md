@@ -1468,8 +1468,10 @@ En **Artículos**, fíjate en las opciones y los extras bajo el nombre del plato
 los platos correctos. Pulsa una fila para elegir todas sus raciones. Usa **−** y **+** debajo para
 cambiar la cantidad. Un plato vendido al peso se cobra entero. Cada plato de un menú muestra el
 nombre del menú y su precio en esta cuenta, incluidos los extras de pago. Elige todos los platos
-del menú para cobrarlo junto. Pulsa **Pagar …** cuando muestre el importe de los platos elegidos
-en su propia cuenta y compruébalos antes de cobrar. Pulsa **Atrás** para cambiar la selección en
+del menú para cobrarlo junto. Pulsa **Pagar …** cuando muestre el importe de los platos elegidos.
+En **Platos que paga**, comprueba cómo se agrupan y cuánto cuestan en su nueva cuenta. El precio del
+menú aparece una sola vez. Los suplementos y los extras de pago aparecen junto a sus platos.
+Pulsa **Atrás** para cambiar la selección en
 **Artículos**. Vuelve a pulsarlo para ver todas las opciones de cobro. Si vuelves a **Artículos**,
 los platos que elegiste siguen seleccionados. Si eliges todos los platos, se cobra toda
 la cuenta. Cuando se confirma un cobro por artículos en una mesa, **Pagado** muestra

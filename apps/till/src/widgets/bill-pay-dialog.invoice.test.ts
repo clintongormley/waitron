@@ -120,16 +120,9 @@ describe.each(surfaces)("Pay's invoice choice %s", (_, surface) => {
     expect(choice(el)!.hidden).toBe(true);
   });
 
-  it.each([
-    {
-      picks: [1],
-      notice: "This dish moves to a bill of its own with its own receipt.",
-    },
-    {
-      picks: [1, 2],
-      notice: "These dishes move to a bill of their own with its own receipt.",
-    },
-  ])("describes the separate receipt for picks $picks", async ({ picks, notice }) => {
+  it.each([{ picks: [1] }, { picks: [1, 2] }])(
+    "hides the source bill's invoice choice when the picked items $picks get their own receipt",
+    async ({ picks }) => {
     const el = await mount({
       ...surface,
       invoiceChoiceOffered: true,
@@ -140,15 +133,11 @@ describe.each(surfaces)("Pay's invoice choice %s", (_, surface) => {
     });
     await review(el, ...picks);
     expect(choice(el)).toBeNull();
-    expect(
-      el
-        .shadowRoot!.querySelector("[data-pay-items-receipt]")
-        ?.textContent?.replace(/\s+/g, " ")
-        .trim(),
-    ).toBe(`${notice} The rest stays on Bill 1.`);
-  });
+    expect(el.shadowRoot!.querySelector("[data-pay-items-receipt]")).toBeNull();
+    },
+  );
 
-  it("keeps the receipt language under the items' own-receipt line, as the new bill prints in it", async () => {
+  it("offers the receipt language for the items' own receipt", async () => {
     for (const invoiceChoiceOffered of [true, false]) {
       const el = await mount({
         ...surface,
@@ -163,10 +152,7 @@ describe.each(surfaces)("Pay's invoice choice %s", (_, surface) => {
       const language = line.shadowRoot!.querySelector<HTMLElement>("[data-pay-receipt-language]")!;
       expect(language.innerText.replace(/\s+/g, " ").trim()).toBe("Receipt in Catalan · Change");
       expect(line.shadowRoot!.querySelector("[data-full-invoice-instead]")).toBeNull();
-      const ownReceipt = el.shadowRoot!.querySelector("[data-pay-items-receipt]");
-      expect(line.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-        ownReceipt!.getBoundingClientRect().bottom,
-      );
+      expect(el.shadowRoot!.querySelector("[data-pay-items-receipt]")).toBeNull();
       const asked = vi.fn();
       el.addEventListener("pay-choose-receipt-language", asked);
       await userEvent.click(language.querySelector<HTMLElement>("[data-change-receipt-language]")!);
@@ -341,9 +327,9 @@ describe("Pay for items on a printed full invoice", () => {
     expect(asked.choice).toEqual({ kind: "whole" });
   });
 
-  it("keeps today's own-receipt line on any other bill", async () => {
+  it("offers no invoice choice on a bill whose items default to a receipt", async () => {
     const { el } = await mountItems({ invoiceChoiceOffered: true, invoice: office }, 1);
-    expect(el.shadowRoot!.querySelector("[data-pay-items-receipt]")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-pay-items-receipt]")).toBeNull();
     expect(choice(el)!.invoice).toBeNull();
   });
 });

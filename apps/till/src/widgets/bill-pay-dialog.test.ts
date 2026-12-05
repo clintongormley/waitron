@@ -16,7 +16,7 @@ import { es } from "../i18n/strings.js";
 import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import "./bill-pay-dialog.js";
-import { pendingCard } from "../../test/bill-pay-fixtures.js";
+import { pendingCard, ungroupedItemsBill } from "../../test/bill-pay-fixtures.js";
 import {
   guestsStillToPay,
   payDishCheckbox,
@@ -515,7 +515,7 @@ async function quotedWithReaderRefused(refused: { code: string; invoiceNumber?: 
   vi.spyOn(api, "previewItemPayment").mockImplementation(async (_, ask) =>
     ask.entry === "reader"
       ? Promise.reject(refused)
-      : { total: "8.00", applied: "8.00", tip: "0.00", change: null },
+      : { total: "8.00", applied: "8.00", tip: "0.00", change: null, bill: ungroupedItemsBill },
   );
   const edit = {
     billId: "wo-4",
@@ -920,14 +920,7 @@ describe("till-bill-pay-dialog: paying for items", () => {
     expect(
       quantity.getBoundingClientRect().left - reviewedRow.getBoundingClientRect().left,
     ).toBeLessThan(24);
-    const textStart = (selector: string) => {
-      const range = document.createRange();
-      range.selectNodeContents(root(el).querySelector(selector)!);
-      return range.getBoundingClientRect().left;
-    };
-    expect(textStart("[data-pay-items-receipt]")).toBeCloseTo(
-      textStart("[data-items-review] legend"),
-    );
+    expect(root(el).querySelector("[data-pay-items-receipt]")).toBeNull();
 
     top().dispatchEvent(new CustomEvent("wt-back"));
     await el.updateComplete;

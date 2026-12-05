@@ -443,11 +443,7 @@ export function itemsPayLines(
     const dishIds = setMenus.dishes
       .filter(({ setMenuLineId }) => setMenuLineId === line.id)
       .map(({ lineId }) => lineId);
-    const menu = {
-      name: name(line),
-      total: tabLineGross(line),
-      dishCount: dishIds.length,
-    };
+    const menu = { name: name(line) };
     for (const id of dishIds) menuByDish.set(id, menu);
   }
   const keyOf = apartInSetMenus(setMenus, (line) => tabLinePortionKey(line, lines));

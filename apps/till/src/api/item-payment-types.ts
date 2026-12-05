@@ -1,3 +1,4 @@
+import type { BillSetMenuState, PendingDiscountView } from "@waitron/shared";
 import type {
   BillBalance,
   BillPaymentRequest,
@@ -7,6 +8,7 @@ import type {
 import type { BillEditExpected } from "./order-types.js";
 import type { InvoiceDeliveryChoice } from "./invoice-delivery-api.js";
 import type { OrdersApi } from "./orders-api.js";
+import type { TabLine } from "./kitchen-api.js";
 
 /** The invoice the items paid for get when it is not the bill's own choice; the box takes it only
  * on a bill marked `itemsStartAsFullInvoice`. */
@@ -45,6 +47,13 @@ export interface ItemPaymentPreview {
   applied: string;
   tip: string;
   change: string | null;
+  bill: ItemPaymentBill;
+}
+
+export interface ItemPaymentBill {
+  lines: TabLine[];
+  setMenus: BillSetMenuState;
+  discounts: PendingDiscountView[];
 }
 
 /** A payment for the chosen items on a bill of their own → `POST /api/working-orders/:id/item-payments`.

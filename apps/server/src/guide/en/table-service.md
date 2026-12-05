@@ -1374,8 +1374,9 @@ In **Items**, check the options and extras under the dish name so you can pick t
 dishes. Tap a row to choose all its portions. Use **−** and **+** below it to change the
 count. A dish sold by weight is paid whole. A covered dish shows its set menu and its price on
 this bill, including paid extras. Choose every dish in that set menu to pay for the menu together.
-Tap **Pay for …** when it shows the price for the selected dishes on their own bill, then check
-the dishes before taking payment. Use **Back** from the review to change your picks in **Items**.
+Tap **Pay for …** when it shows the price of the selected dishes. Under **Paying for**, check how
+their new bill groups and prices them. A set menu shows its price once, with any supplements or paid
+extras beside the dishes. Use **Back** from the review to change your picks in **Items**.
 Use it again to see all the payment choices. Your picks stay selected if you return to **Items**.
 Choosing every dish pays the whole bill. After an Items payment at a table confirms,
 **Paid** shows the guest's dishes and what remains. Choose **Next guest: choose dishes** to pick

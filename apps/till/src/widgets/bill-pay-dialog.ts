@@ -6,7 +6,6 @@ import {
   itemsField,
   itemsReceiptWarning,
   itemsContinue,
-  itemsPriceBreakdown,
   itemsTitle,
   pickedDishCount,
   reconcileItemPicks,
@@ -1146,13 +1145,19 @@ export class TillBillPayDialog extends LitElement {
     const checked = quote?.preview;
     const cashChecked = quote?.cash;
     const items = this.chosenWay === "items";
+    const emptyItems = items && this.picks.size === 0;
+    const reviewItems = this.#itemsOnScreen && this.itemsReview && !emptyItems;
+    const partItems = reviewItems && this.#choice().kind === "items";
     const itemsUnpriced = items && checked == null && cashChecked == null;
     const receipt = this.#receiptQuote();
     const ownReceipt = receipt !== null && this.#ownReceiptAsked(receipt);
     const receiptIncomplete = ownReceipt && this.ownReceipt === null;
     // A previous price is display only. Charge and Cash still need the current quote.
     const previous =
-      itemsUnpriced && request !== null && this.#lastItemsQuote?.request.context === request.context
+      !partItems &&
+      itemsUnpriced &&
+      request !== null &&
+      this.#lastItemsQuote?.request.context === request.context
         ? this.#lastItemsQuote
         : null;
     const shownCard = checked ?? previous?.preview;
@@ -1168,7 +1173,6 @@ export class TillBillPayDialog extends LitElement {
         : null;
     const includingTip = (value: string) =>
       this.#money(tip === null ? value : moneyPlus(value, tip));
-    const emptyItems = items && this.picks.size === 0;
     const amount =
       shownCard?.charged != null
         ? this.#money(shownCard.charged)
@@ -1180,8 +1184,8 @@ export class TillBillPayDialog extends LitElement {
     const errors = this.#fieldErrors(own);
     const manual = this.#canKeyCard;
     const sharePay = this.#sharePay;
-    const reviewItems = this.#itemsOnScreen && this.itemsReview && !emptyItems;
-    const partItems = reviewItems && this.#choice().kind === "items";
+    const reviewQuote = partItems ? (checked ?? cashChecked ?? undefined) : undefined;
+    const reviewUnpriced = partItems && reviewQuote?.itemsBill === undefined;
     const pickedCount = pickedDishCount(this.picks);
     const removeItemsTip = partItems && tip !== null;
     const quoted = checked != null || cashChecked != null;
@@ -1250,15 +1254,6 @@ export class TillBillPayDialog extends LitElement {
       amount: emptyItems ? this.#money("0.00") : amount,
       amountMuted: emptyItems || previous !== null,
       breakdown: quietTipBreakdown({
-        price:
-          partItems && quoted
-            ? itemsPriceBreakdown(
-                this.lines.filter(({ lineNo }) => this.picks.has(lineNo)),
-                this.picks,
-                base,
-                this.billName,
-              )
-            : undefined,
         showTip: !this.quietEntry && this.tipsEnabled && card && (base !== null || items),
         amount: base === null ? "" : this.#money(base),
         wording: partItems
@@ -1294,7 +1289,7 @@ export class TillBillPayDialog extends LitElement {
       )}
       ${
         this.quietEntry
-          ? html`${reviewingAmount ? nothing : this.#wayFields(errors, false, reviewItems)}
+          ? html`${reviewingAmount ? nothing : this.#wayFields(errors, reviewUnpriced, reviewItems, reviewQuote)}
             ${this.#entryFields(errors)}`
           : html` ${
               this.quietTip
@@ -1325,8 +1320,8 @@ export class TillBillPayDialog extends LitElement {
                     },
                   )
             }
-            ${reviewItems ? this.#wayFields(errors, itemsUnpriced, true) : nothing}
-            ${sharePay || (ownReceipt && this.ownReceipt && this.ownInvoice) ? nothing : this.#invoiceLine(partItems ? receipt : null, pickedCount)}
+            ${reviewItems ? this.#wayFields(errors, reviewUnpriced, true, reviewQuote) : nothing}
+            ${sharePay || (ownReceipt && this.ownReceipt && this.ownInvoice) ? nothing : this.#invoiceLine(partItems ? receipt : null)}
             ${reviewItems || reviewingAmount ? nothing : this.#wayFields(errors, itemsUnpriced)}
             ${receipt === null || partItems ? nothing : itemsReceiptWarning(receipt, this)}
             ${ownReceipt ? this.#ownReceiptChoice(receipt.applied, this.receiptLanguage) : nothing}
@@ -2110,6 +2105,7 @@ export class TillBillPayDialog extends LitElement {
     errors: ReadonlyMap<Field, string>,
     itemsUnpriced = false,
     review = false,
+    quote?: AllocationPreview,
   ): TemplateResult | typeof nothing {
     switch (this.chosenWay) {
       case "whole":
@@ -2123,6 +2119,7 @@ export class TillBillPayDialog extends LitElement {
           unpriced: itemsUnpriced,
           wholeFirst: this.#itemsOnScreen,
           review,
+          quote,
           change: (picks) => {
             if (!this.isConnected || !this.#active || this.busy) return;
             this.picks = picks;
@@ -2358,10 +2355,10 @@ export class TillBillPayDialog extends LitElement {
     );
   }
 
-  #invoiceLine(receipt: AllocationPreview | null, pickedCount: number) {
+  #invoiceLine(receipt: AllocationPreview | null) {
     const items = this.chosenWay === "items" && this.#choice().kind !== "whole";
     const warning = receipt === null ? nothing : itemsReceiptWarning(receipt, this);
-    return renderPayInvoiceChoice(items, this, pickedCount, warning, (name) => this.#emit(name));
+    return renderPayInvoiceChoice(items, this, warning, (name) => this.#emit(name));
   }
 
   #confirmStep(asked: PayRequest, preview: AllocationPreview): SheetView {

@@ -1,3 +1,4 @@
+import { ungroupedItemsBill } from "../../test/bill-pay-fixtures.js";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { TillApi } from "../api/client.js";
 import type { AllocationPreview, BillBalance, BillPaymentResult } from "../api/payments-api.js";
@@ -179,7 +180,10 @@ describe("itemsChoiceOf", () => {
 describe("itemsAllocated", () => {
   it("a card preview is allocated with its charge and the items' own total", () => {
     expect(
-      itemsAllocated({ total: "17.50", applied: "17.50", tip: "2.50", change: null }, "card"),
+      itemsAllocated(
+        { total: "17.50", applied: "17.50", tip: "2.50", change: null, bill: ungroupedItemsBill },
+        "card",
+      ),
     ).toEqual({
       kind: "allocated",
       applied: "17.50",
@@ -187,12 +191,16 @@ describe("itemsAllocated", () => {
       change: null,
       charged: "20.00",
       total: "17.50",
+      itemsBill: ungroupedItemsBill,
     });
   });
 
   it("a cash preview keeps its change and charges no card", () => {
     expect(
-      itemsAllocated({ total: "17.50", applied: "17.50", tip: "0.00", change: "2.50" }, "cash"),
+      itemsAllocated(
+        { total: "17.50", applied: "17.50", tip: "0.00", change: "2.50", bill: ungroupedItemsBill },
+        "cash",
+      ),
     ).toEqual({
       kind: "allocated",
       applied: "17.50",
@@ -200,6 +208,7 @@ describe("itemsAllocated", () => {
       change: "2.50",
       charged: null,
       total: "17.50",
+      itemsBill: ungroupedItemsBill,
     });
   });
 

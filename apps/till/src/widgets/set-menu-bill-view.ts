@@ -148,6 +148,7 @@ export class TillSetMenuBillView extends LitElement {
   @property({ attribute: false }) courseNames: Readonly<Record<string, string>> = {};
   @property({ attribute: false }) compMenu?: (lineId: string, name: string) => void;
   @property({ type: Boolean }) busy = false;
+  @property({ type: Boolean }) review = false;
   /** The bill's pending discounts: a set menu's and its dishes' under it, a dish's outside a set
    * menu under that dish, the rest above Total. */
   @property({ attribute: false }) discounts: BillDiscountsView | null = null;
@@ -159,7 +160,7 @@ export class TillSetMenuBillView extends LitElement {
 
   #dish(dish: BillDish, course?: string) {
     const more = [
-      ...(course === undefined ? [] : [course]),
+      ...(course === undefined || this.review ? [] : [course]),
       ...dish.options,
       ...(dish.unsent ? [t("set_menu.unsent")] : []),
       ...(dish.cancelled ? [t("table.cancelled_charged")] : []),
@@ -193,7 +194,7 @@ export class TillSetMenuBillView extends LitElement {
         const course = setMenuCourseName(term.courseIds, this.courseNames);
         return html`${dishes.map((dish) => this.#dish(dish, course))}
         ${Array.from(
-          { length: Math.max(0, term.count - dishes.length) },
+          { length: this.review ? 0 : Math.max(0, term.count - dishes.length) },
           () => html`
             <div class="row plate free">
               <span class="name"
@@ -288,10 +289,14 @@ export class TillSetMenuBillView extends LitElement {
               new Set(savedIds([...bill.menus.flatMap(menuDishes), ...bill.other])),
             )
       }
-      <div class="row total">
-        <span class="name">${t("label.total")}</span
-        ><span class="amount">${money(bill.total)}</span>
-      </div>
+      ${
+        this.review
+          ? nothing
+          : html`<div class="row total">
+              <span class="name">${t("label.total")}</span
+              ><span class="amount">${money(bill.total)}</span>
+            </div>`
+      }
     </section>`;
   }
 }

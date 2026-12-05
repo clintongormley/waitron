@@ -17,9 +17,10 @@ select. Two of three billed courses leave that saved set incomplete. The existin
 and `resolveMoveLines` rules determine what travels. The new bill's own grouping gives the prices
 shown. Dishes from different saved sets can form a set together.
 
-Use ordinary grouping as the recommendation for one or two selected courses. Tarta costs €6
-alone. Hake alone already qualifies for a €14 Daily with an empty place and costs €16 à la carte.
-Confirm that this is what “on their own bill” means where those prices differ.
+Use ordinary grouping for one or two selected courses. Tarta costs €6 alone. Hake alone qualifies
+for a €14 Daily with an empty place and costs €16 à la carte. The watcher cleared this rule at
+11:35 CET on 5 December. The owner sees both Hake prices and the bill rising from €16 to €22
+when a €14 Daily and €2 Water become €14 Hake on its own bill and €6 Soup with the €2 Water.
 [Grouping rule](../specs/2026-11-24-set-menus-automatic-grouping-design.md#4-the-calculation)
 
 ## Build and check
@@ -28,8 +29,8 @@ Confirm that this is what “on their own bill” means where those prices diffe
   set-menu and held-discount views from the moved bill. Reuse `readTabLines`, `readBillSetMenus`
   and `discountViewsOf` with the discounts already worked out by `readBillFigures`. Carry
   that quote through `apps/till/src/api/{item-payment-types,payments-api}.ts` and
-  `state/pay-for-items.ts`. Start red in `pay-for-items.set-menus.test.ts` for one, two and
-  all of a three-course set, asserting quotes against saved sale prices and checking rollback.
+  `state/pay-for-items.ts`. Start red in `pay-for-items.set-menus.test.ts` for a single dish and a
+  complete set with an extra. Check the returned rows and that the quote leaves the source alone.
   Extend existing fixed and percentage discount cases in `pay-for-items.preview-discounts.test.ts`
   to check the displayed deduction and keep the extra-price case.
 - Use `tableSetMenuBill` and `till-set-menu-bill-view` in Items review and Pay's Paying for.
@@ -39,17 +40,15 @@ Confirm that this is what “on their own bill” means where those prices diffe
   strings, the redundant receipt sentences in `widgets/pay-items-invoice-line.ts` and the source
   menu caption in `widgets/items-paid.ts`. Keep the printed-source warning and the whole-bill
   route. In `till-app-pay-for-items.test.ts`, check Tarta, a complete menu and a stale quote.
-- Move's quantity picker shows names and counts. Verify the destination Bill's priced rows in
-  `till-app-move-dishes.test.ts`. Recommend keeping the before-confirmation Move quote under
-  D23 and keeping Split table's price summary outside this slice. Show Paid's remaining amount
-  in the pictures when breaking a menu raises the table's total. Update the design system,
-  both table-service guides and the backlog.
+- Move's quantity picker shows names and counts. Show Move and the destination Bill in the
+  pictures. D23 holds the Move quote. Split table needs its own price read for the table move,
+  recorded in the menu backlog. Show Paid's remaining amount when breaking a menu raises the
+  table total. Update the design system, both table-service guides and the backlog.
 - Leave receipt rendering and filing on their existing paths. The new sale prints its own
   priced rows, with the receipt's existing covered-dish and VAT rules. `creditWholeInvoice` in
   `split-after-print.ts` reverses the entire original invoice, with its amounts and VAT. Extend
   the existing printed-source case to check the new €6 receipt and the credit against its
   original. Run the existing mixed-rate receipt and fiscal cases.
 
-Estimate against `4ec9168fdc` is product +165/−80 and tests +110/−30, about 385 changed lines
-on top of the current 1,278. Clear scope and size before coding. Send the pictures through
-Lane P and the watcher. The owner lands the fiscal PR.
+The watcher cleared the amended scope and about 1,660 changed product and test lines at 11:35
+CET on 5 December. Send the pictures through Lane P and the watcher. The owner lands the fiscal PR.

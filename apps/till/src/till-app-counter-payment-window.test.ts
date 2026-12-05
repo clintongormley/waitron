@@ -2230,9 +2230,7 @@ it.each(counterItemsPaidScenarios)(
       await expect.poll(() => paidScreen()?.subtitle).toBe("No. 7 · all paid");
       expect(api.takeBillPayment).toHaveBeenCalledOnce();
       if (method === "set menu")
-        expect(text(paidScreen()?.querySelector("[data-items-paid-bill] p"))).toContain(
-          "From Daily menu · 1 Beer",
-        );
+        expect(text(paidScreen()?.querySelector("[data-items-paid-bill] p"))).toBe("1 Beer");
       expect(paidScreen()?.next).toBe("Back to Counter");
       await userEvent.click(
         paidScreen()!.shadowRoot!.querySelector<HTMLElement>("[data-pay-next]")!,

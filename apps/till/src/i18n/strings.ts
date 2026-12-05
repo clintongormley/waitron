@@ -2491,12 +2491,6 @@ export const en = {
   "bill_pay.items_many": "Pay for {count} dishes",
   "bill_pay.items_review": "Paying for",
   "bill_pay.items_breakdown": "Dishes {amount} + tip {tip}",
-  "bill_pay.items_menu_price": "{menus} + dishes and extras {dishes}",
-  "bill_pay.items_repriced":
-    "{amount} on the original bill. The box priced these dishes again on their own bill.",
-  "bill_pay.items_repriced_one":
-    "{amount} on {bill} as part of {menu}. On its own it costs {quote}.",
-  "bill_pay.items_original_bill": "the original bill",
   "bill_pay.items_none": "Nothing to choose on this bill.",
   "bill_pay.items_barred_moved_to_table":
     "A Counter order sent to the kitchen and then moved to a table is paid with An amount, Split equally or Whole bill.",
@@ -2597,7 +2591,6 @@ export const en = {
   "paid.not_handed_over": "Not handed over",
   "paid.cash_took": "Took {amount}",
   "paid.items_tip": "tip {amount}",
-  "paid.items_from_menus": "From {menus}",
   "paid.items_next_guest": "Next guest: choose dishes",
   "paid.by_card": "{amount} by card",
   "paid.in_cash": "{amount} in cash",
@@ -2655,9 +2648,6 @@ export const en = {
   "bill_pay.items_own_bill_printed": "This cancels the existing receipt and reopens the bill.",
   "bill_pay.items_own_bill_printed_full":
     "This cancels the invoice to {customer} with a corrective invoice and reopens the bill.",
-  "bill_pay.items_own_receipt": "These dishes move to a bill of their own with its own receipt.",
-  "bill_pay.items_own_receipt_one": "This dish moves to a bill of its own with its own receipt.",
-  "bill_pay.items_rest_stays": "The rest stays on {bill}.",
   "bill_pay.items_invoice_save": "Use for this payment",
   "bill_pay.items_recipient_invalid": "The customer's details for this full invoice are invalid.",
   "bill_pay.card_declined": "The card was declined.",
@@ -5545,12 +5535,6 @@ export const es: Record<StringKey, string> = {
   "bill_pay.items_many": "Pagar {count} platos",
   "bill_pay.items_review": "Platos que paga",
   "bill_pay.items_breakdown": "Platos {amount} + propina {tip}",
-  "bill_pay.items_menu_price": "{menus} + platos y extras {dishes}",
-  "bill_pay.items_repriced":
-    "{amount} en la cuenta original. El servidor ha vuelto a calcular el precio de estos platos para la nueva cuenta.",
-  "bill_pay.items_repriced_one":
-    "{amount} en {bill} como parte de {menu}. Por separado cuesta {quote}.",
-  "bill_pay.items_original_bill": "la cuenta original",
   "bill_pay.items_none": "No hay nada que elegir en esta cuenta.",
   "bill_pay.items_barred_moved_to_table":
     "Un pedido de mostrador enviado a cocina y pasado después a una mesa se paga con Una cantidad, Dividir a partes iguales o Toda la cuenta.",
@@ -5651,7 +5635,6 @@ export const es: Record<StringKey, string> = {
   "paid.not_handed_over": "Sin entregar",
   "paid.cash_took": "Recibido {amount}",
   "paid.items_tip": "propina\u00a0{amount}",
-  "paid.items_from_menus": "De {menus}",
   "paid.items_next_guest": "Siguiente comensal: elegir platos",
   "paid.by_card": "{amount} con tarjeta",
   "paid.in_cash": "{amount} en efectivo",
@@ -5712,9 +5695,6 @@ export const es: Record<StringKey, string> = {
   "bill_pay.items_own_bill_printed": "Esto anula el ticket y reabre la cuenta.",
   "bill_pay.items_own_bill_printed_full":
     "Esto anula la factura a {customer} con una factura rectificativa y reabre la cuenta.",
-  "bill_pay.items_own_receipt": "Estos platos pasan a una cuenta aparte, con su propio ticket.",
-  "bill_pay.items_own_receipt_one": "Este plato pasa a una cuenta aparte, con su propio ticket.",
-  "bill_pay.items_rest_stays": "El resto se queda en {bill}.",
   "bill_pay.items_invoice_save": "Usar en este cobro",
   "bill_pay.items_recipient_invalid":
     "Los datos del cliente para esta factura completa no son válidos.",

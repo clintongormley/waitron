@@ -6398,7 +6398,13 @@ describe("A1515 pay for items over HTTP", () => {
     });
     expect(preview).toEqual({
       status: 200,
-      json: { total: "12.00", applied: "12.00", tip: "0.00", change: "8.00" },
+      json: {
+        total: "12.00",
+        applied: "12.00",
+        tip: "0.00",
+        change: "8.00",
+        bill: expect.any(Object),
+      },
     });
 
     const paid = await request("POST", `/api/working-orders/${billId}/item-payments`, {

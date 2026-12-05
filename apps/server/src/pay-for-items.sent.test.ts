@@ -625,7 +625,13 @@ describe("Pay for items on a sent Counter order", () => {
         v.operator,
         null,
       ),
-    ).toEqual({ total: "12.00", applied: "12.00", tip: "0.00", change: "8.00" });
+    ).toEqual({
+      total: "12.00",
+      applied: "12.00",
+      tip: "0.00",
+      change: "8.00",
+      bill: expect.any(Object),
+    });
     expect(await rowsOf(orderId)).toEqual(before);
     expect(await billsNaming(orderId)).toEqual([]);
   });
