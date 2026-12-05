@@ -25,7 +25,6 @@ export const tableMenuSheetStyles = [
       max-inline-size: none;
       gap: 0;
       block-size: auto;
-      background: var(--wt-color-surface);
       --menu-grid-end-room: 0px;
     }
 
@@ -63,9 +62,16 @@ export const tableMenuSheetStyles = [
       display: none;
     }
 
+    .browsing {
+      background: var(--wt-color-surface);
+    }
+
+    .menu-sheet:focus {
+      outline: none;
+    }
+
     .browsing:not(.menu-sheet) {
       block-size: auto;
-      background: none;
     }
 
     .browsing:not(.menu-sheet)::part(body) {

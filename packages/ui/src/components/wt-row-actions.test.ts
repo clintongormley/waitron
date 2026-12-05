@@ -788,6 +788,7 @@ test("a wide sheet docked to the bar scrolls growing rows without leaving the ba
     await expect.poll(() => box().bottom).toBeCloseTo(barTop, 0);
     expect(barTop).toBe(420);
     expect(box().top).toBeGreaterThan(inset);
+    expect(getComputedStyle(rows).paddingBlockEnd).toBe("0px");
     const paint = getComputedStyle(panel);
     expect(parseFloat(paint.borderTopLeftRadius)).toBeGreaterThan(0);
     expect(paint.borderTopRightRadius).toBe(paint.borderTopLeftRadius);

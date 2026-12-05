@@ -911,6 +911,10 @@ it.each([
       expect(parseFloat(paint.borderTopLeftRadius)).toBeGreaterThan(0);
       expect(paint.borderTopRightRadius).toBe(paint.borderTopLeftRadius);
       expect([paint.borderBottomLeftRadius, paint.borderBottomRightRadius]).toEqual(["0px", "0px"]);
+      expect(paint.borderBlockEndWidth).toBe("0px");
+      expect(getComputedStyle(footer).borderBlockStartColor).toBe("rgba(0, 0, 0, 0)");
+      expect(getComputedStyle(popup, "::after").content).toBe("none");
+      expect(getComputedStyle(actionSheetPart(popup, "rows")).paddingBottom).toBe("0px");
       expect(getComputedStyle(popup).boxShadow).toBe("none");
       if (width === 390) {
         const lastRow = menu.querySelector<HTMLElement>(
@@ -921,19 +925,16 @@ it.each([
         expect(lastRow.getBoundingClientRect().width).toBe(sheet.getBoundingClientRect().width);
         expect([
           selector,
-          getComputedStyle(sheet).borderBlockEndWidth,
           getComputedStyle(lastRow).borderBlockEndWidth,
           getComputedStyle(footer).borderBlockStartWidth,
-        ]).toEqual([selector, "0px", "1px", "1px"]);
+        ]).toEqual([selector, "1px", "1px"]);
         const gutter = getComputedStyle(footer, "::after");
         expect(footer.getBoundingClientRect().bottom + parseFloat(gutter.height)).toBe(height);
         expect(gutter.backgroundColor).toBe(getComputedStyle(footer).backgroundColor);
       } else {
         expect(getComputedStyle(popup).overflow).toBe("hidden");
-        expect(getComputedStyle(popup, "::after").content).toBe("none");
         expect(paint.boxShadow).not.toBe("none");
         expect(sheet.getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
-        expect(getComputedStyle(actionSheetPart(popup, "rows")).paddingBottom).not.toBe("0px");
         if (selector === ".floor-menu") {
           expect(sheet.getBoundingClientRect().right).toBeCloseTo(
             trigger.getBoundingClientRect().right,
@@ -958,6 +959,9 @@ it.each([
       await expectNoA11yViolations(host);
       await userEvent.click(footer.querySelector<HTMLElement>("[data-view-toggle]")!);
       expect(popup.matches(":popover-open")).toBe(false);
+      await vi.waitFor(() =>
+        expect(getComputedStyle(footer).borderBlockStartColor).not.toBe("rgba(0, 0, 0, 0)"),
+      );
       await page.viewport(width, height);
     }
   } finally {
@@ -1098,18 +1102,29 @@ async function mountShortCounterMore() {
   return { el, menu, rows: actionSheetPart(menu.shadowRoot!, "rows") };
 }
 
-it("opens Counter More with space above it and the Log out card whole at 1024 × 640", async () => {
+it("joins the Counter sheets to the bar with Log out in reach at 1024 × 640", async () => {
   const { innerWidth: width, innerHeight: height } = window;
   const font = await loadPhoneFont();
   try {
     await page.viewport(1024, 640);
     const { el, menu, rows } = await mountShortCounterMore();
     el.style.setProperty("--wt-font-family", PHONE_FONT);
+    const bar = el.shadowRoot!.querySelector("[data-floor-bar]")!;
+    const zones = bar.querySelector("[data-floor-zone-chooser]")!;
+    const expectJoin = (control: Element) =>
+      expect
+        .poll(() => actionSheetPart(control.shadowRoot!).getBoundingClientRect().bottom)
+        .toBeCloseTo(bar.getBoundingClientRect().top, 0);
+    await userEvent.click(zones.shadowRoot!.querySelector("button")!);
+    await expectJoin(zones);
+    await userEvent.keyboard("{Escape}");
+
     await userEvent.click(menu.shadowRoot!.querySelector("button")!);
     const sheet = actionSheetPart(menu.shadowRoot!, "sheet");
+    await expectJoin(menu);
     const logout = menu.querySelector<HTMLElement>(".logout")!;
     expect.soft(sheet.getBoundingClientRect().top).toBeGreaterThanOrEqual(8);
-    expect(logout.parentElement!.getBoundingClientRect().bottom + 4).toBeLessThanOrEqual(
+    expect(logout.parentElement!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
       rows.getBoundingClientRect().bottom,
     );
     const loggedOut = vi.fn();

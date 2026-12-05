@@ -1301,7 +1301,8 @@ Run the rows to both edges of the sheet. Each menu choice and answer has a 1 px
 section in small muted capitals. The wide panel leaves `--wt-space-4` above its first row. In a
 panel without `sheet-heading`, the gap scrolls with the rows so they reach the rounded top edge.
 A sheet opened from the Floor or Counter bottom bar joins its top edge with square bottom corners.
-On a wide display, the panel lines up with its trigger and scrolls inside the space above the bar.
+The bar supplies the space below the rows, so the sheet ends at its last divider. On a wide display,
+the panel lines up with its trigger and scrolls inside the space above the bar.
 At window heights up to 680 px it tightens vertical spacing so shorter windows can show
 more of the panel when it opens. The edges of its rows fade where more content is out of view.
 The sheet leaves `--wt-space-5` under its last row, plus the phone's bottom safe area.
@@ -1771,7 +1772,7 @@ side by side, and its `view` state says whether Menu or Order is shown. On Menu,
 sheet over the order (`[data-menu-sheet]`, a rising `wt-full-screen-panel` from
 `apps/till/src/screens/table-menu-sheet.ts`), below the till's top bar; on Order the sheet is
 hidden, never removed. Side by side the same element is laid out as a plain column, so the menu
-inside keeps its state when the width crosses. The sheet reaches the screen's left, right and
+inside keeps its state when the width crosses. Both use the sheet surface. The sheet reaches the screen's left, right and
 bottom edges: the shell's drill box extends over the page's padding (`--wt-page-padding`) and pads
 its content back, and an embedded screen's sheet reaches past the region by that padding. The
 menu uses the shared sheet radius, upward shadow and handle, with `--wt-color-surface` as its ground.

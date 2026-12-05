@@ -165,6 +165,9 @@ export class WtStepSheet extends LitElement {
       .rows {
         ${menuSheetRowsStyles}
       }
+      :host([dock-to-bar]) .rows {
+        padding-block-end: 0;
+      }
       :host([action-sheet]) ::slotted([data-sheet-heading]) {
         ${menuSheetHeadingStyles}
         padding-block-start: var(--wt-space-4);

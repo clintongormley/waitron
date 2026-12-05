@@ -219,18 +219,13 @@ export const floorBarStyles = css`
       border-block-start: inherit;
     }
   }
-  .floor-bar wt-row-actions:not([data-sheet-panel])::part(popup) {
-    overflow: visible;
-    box-shadow: none;
+  .floor-bar:has(> wt-row-actions[data-bar-sheet-open]) {
+    /* Paint behind the sheet so the part of the divider outside it stays visible. */
+    border-block-start-color: transparent;
+    box-shadow: 0 calc(-1 * var(--wt-field-line-width)) 0 var(--wt-color-border);
   }
-  .floor-bar wt-row-actions:not([data-sheet-panel])::part(popup)::after {
-    content: "";
-    position: absolute;
-    inset-inline: var(--wt-row-actions-sheet-inline-inset);
-    inset-block-start: calc(100% + var(--wt-field-line-width));
-    block-size: calc(var(--wt-space-3) + var(--wt-space-1) / 2);
-    background: linear-gradient(var(--wt-color-menu-sheet-edge-shadow), transparent);
-    pointer-events: none;
+  .floor-bar wt-row-actions:not([data-sheet-panel])::part(popup) {
+    box-shadow: none;
   }
   .floor-bar wt-row-actions:not([data-sheet-panel])::part(sheet) {
     box-shadow: none;
@@ -286,7 +281,7 @@ export const floorBarStyles = css`
   .floor-zone-trigger [aria-hidden] {
     font-size: var(--wt-font-size-md);
   }
-  [data-floor-zone-chooser][data-zone-open] .floor-zone-trigger [aria-hidden] {
+  [data-floor-zone-chooser][data-bar-sheet-open] .floor-zone-trigger [aria-hidden] {
     rotate: 180deg;
   }
   .floor-bar .floor-menu::part(trigger) {
@@ -400,6 +395,11 @@ export function transferMoreBadge(count: number | undefined): TemplateResult | t
     : nothing;
 }
 
+function markBarSheetOpen(event: CustomEvent<{ open: boolean }>): void {
+  if (event.target === event.currentTarget)
+    (event.currentTarget as HTMLElement).toggleAttribute("data-bar-sheet-open", event.detail.open);
+}
+
 export function floorMoreSheet(
   count: number | undefined,
   onBreak: boolean,
@@ -414,6 +414,7 @@ export function floorMoreSheet(
     bottom-sheet
     dock-to-bar
     focus-sheet
+    @wt-row-actions-toggle=${markBarSheetOpen}
     label=${transferMoreLabel(count)}
   >
     <wt-icon slot="trigger" aria-hidden="true" name="hamburger"></wt-icon>
@@ -736,10 +737,7 @@ export function floorZoneControls(
       dock-to-bar
       label=${name}
       sheet-label=${t("floor.zones")}
-      @wt-row-actions-toggle=${(event: CustomEvent<{ open: boolean }>) => {
-        const chooser = event.currentTarget as HTMLElement;
-        if (event.target === chooser) chooser.toggleAttribute("data-zone-open", event.detail.open);
-      }}
+      @wt-row-actions-toggle=${markBarSheetOpen}
     >
       <span slot="trigger" class="floor-zone-trigger"
         ><span>${name}</span><span aria-hidden="true">⌃</span></span
