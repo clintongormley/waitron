@@ -231,6 +231,62 @@ describe("Pay for items prices chosen items as their own bill groups them", () =
     expect(await totalOf(bill.tabId)).toBe("14.00");
   });
 
+  it.each([
+    {
+      moved: "Hake",
+      hakeCents: 1200,
+      quoteTotal: "12.00",
+      left: [{ what: "Soup", price: 600, in: null }],
+    },
+    {
+      moved: "Soup",
+      hakeCents: 1200,
+      quoteTotal: "6.00",
+      left: [{ what: "Hake", price: 1200, in: null }],
+    },
+    {
+      moved: "Hake",
+      hakeCents: 1400,
+      quoteTotal: "14.00",
+      left: [{ what: "Soup", price: 600, in: null }],
+    },
+    {
+      moved: "Soup",
+      hakeCents: 1400,
+      quoteTotal: "6.00",
+      left: [
+        { what: "Hake", price: 0, in: "Daily menu 1" },
+        { what: "Daily menu 1", price: 1400 },
+      ],
+    },
+  ])(
+    "prices $moved on its own bill when Hake costs $hakeCents cents à la carte",
+    async ({ moved, hakeCents, quoteTotal, left }) => {
+      const bill = await seatedBill("Soup", "Hake");
+      const hake = await specLineId(spec, bill.tabId, "Hake");
+      await inTx(venue, (tx) =>
+        tx
+          .update(workingOrderLines)
+          .set({ aLaCarteUnitPrice: hakeCents })
+          .where(eq(workingOrderLines.id, hake)),
+      );
+      expect(await totalOf(bill.tabId)).toBe("14.00");
+      const picks = [{ lineId: await specLineId(spec, bill.tabId, moved) }];
+
+      expect(await quote(bill, picks)).toMatchObject({
+        total: quoteTotal,
+        bill: {
+          lines: [{ name: moved, unitPriceGross: quoteTotal }],
+          setMenus: { dishes: [], setMenus: [] },
+        },
+      });
+      const newBill = await pay(bill, picks, quoteTotal);
+
+      expect(await totalOf(newBill)).toBe(quoteTotal);
+      expect((await specGrouping(spec, bill.tabId)).rows).toEqual(left);
+    },
+  );
+
   it("prices Soup and Hake from two different Dailies as one Daily", async () => {
     const bill = await seatedBill("Soup", "Hake", "Soup", "Hake");
     expect(await totalOf(bill.tabId)).toBe("28.00");
