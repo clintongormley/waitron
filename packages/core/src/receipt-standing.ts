@@ -135,7 +135,6 @@ export async function receiptStandingAndLines(
 
   const rowById = new Map(invoiceLines.map((row) => [row.id, row]));
   const partLeft = setMenuPartsLeft(invoiceLines, partsTaken);
-  // `setMenuPartsLeft` refuses a divided set menu's part left above nothing.
   const givenBackWhole = (line: CorrectionAmountLine) => {
     const row = rowById.get(line.id)!;
     if (row.lineGross! > 0) return compareDecimal(line.gross, ZERO) === 0;
