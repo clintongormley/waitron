@@ -12,6 +12,7 @@ import { formatInvoiceNumber } from "@waitron/core";
 import { centsToDecimal, decimal, sumDecimals, toScale, type Decimal } from "@waitron/shared";
 import { numeric, type WorkbookSheet } from "./xlsx-workbook.js";
 import { DEFERRED_PAYMENT_EXPORT_WORDS } from "./i18n/deferred-payment-export.js";
+import { latestVersionIdSql } from "./latest-version-sql.js";
 
 export interface DeferredPaymentInvoice {
   invoiceNumber: string;
@@ -43,6 +44,8 @@ export async function listDeferredPaymentInvoices(
   range: { from: string; to: string },
 ): Promise<DeferredPaymentInvoice[]> {
   const inRange = between(deferredClosures.businessDay, range.from, range.to);
+  // The customer as the invoice's newest version names them, after any Change customer.
+  const latest = alias(sales, "latest");
   const rows = await tx
     .select({
       saleId: sales.id,
@@ -51,13 +54,14 @@ export async function listDeferredPaymentInvoices(
       issuedAt: sales.issuedAt,
       offset: sales.issuedOffsetMinutes,
       closedOn: deferredClosures.businessDay,
-      recipientName: sales.counterpartyLegalName,
-      recipientTaxId: sales.counterpartyTaxId,
+      recipientName: latest.counterpartyLegalName,
+      recipientTaxId: latest.counterpartyTaxId,
       vatBreakdown: sales.vatBreakdown,
       total: sales.total,
     })
     .from(deferredClosures)
     .innerJoin(sales, eq(sales.id, deferredClosures.saleId))
+    .innerJoin(latest, eq(latest.id, latestVersionIdSql(sql`${sales.id}`)))
     .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
     .where(inRange)
     .orderBy(
