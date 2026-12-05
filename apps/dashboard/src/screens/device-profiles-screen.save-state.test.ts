@@ -196,6 +196,7 @@ function stubApi(overrides: Partial<DashboardApi> = {}): DashboardApi {
         station("s-off", "Oven", false),
       ]),
     listProfileKitchenScreens: vi.fn().mockResolvedValue([
+      { profileId: "p1", screens: { station: { stationIds: null, zoneIds: null } } },
       {
         profileId: "p2",
         screens: {
@@ -350,7 +351,7 @@ describe("the device profile editor's Save", () => {
     expect(value(el, "profile-starting-zone")).toBe("z2");
     expect(checked(el, "profile-role-job-waiter")).toBe(true);
     expect(checked(el, "profile-role-job-chef")).toBe(false);
-    expect(checked(el, "cap-show-station")).toBe(true);
+    expect(checked(el, "profile-kitchen-choice-station")).toBe(true);
     expect(value(el, "profile-starting-screen")).toBe("show-station");
     expect(checked(el, "payment-slip-printers-pr-old")).toBe(true);
     expect(value(el, "receipt-printers-default")).toBe("pr1");
@@ -540,9 +541,9 @@ describe("the device profile editor's Save", () => {
       (el) => change(el, "cap-take-cash", false),
     ],
     [
-      "a screen",
-      (el) => change(el, "cap-show-expo", true),
-      (el) => change(el, "cap-show-expo", false),
+      "the schedule",
+      (el) => change(el, "cap-show-schedule", true),
+      (el) => change(el, "cap-show-schedule", false),
     ],
     [
       "the starting screen",
@@ -662,12 +663,18 @@ describe("the device profile editor's Save", () => {
   });
 
   it("on a till, wakes on a pass monitor and goes quiet when it is switched off", async () => {
-    const { el } = await openEdit();
-    await change(el, "cap-show-expo", true);
-    await change(el, "profile-kitchen-screens", "pass_monitor");
+    const { el } = await openEdit(
+      "p1",
+      stubApi({
+        getDeviceProfile: vi
+          .fn()
+          .mockResolvedValue({ ...till, capabilities: ["take-orders"], startingScreen: null }),
+        listProfileKitchenScreens: vi.fn().mockResolvedValue([]),
+      }),
+    );
+    await click(el, "profile-kitchen-choice-pass_monitor");
     expect(await state(el)).toEqual(ready);
-    await change(el, "profile-kitchen-screens", "");
-    await change(el, "cap-show-expo", false);
+    await click(el, "profile-kitchen-choice-none");
     expect(await state(el)).toEqual(quiet);
   });
 

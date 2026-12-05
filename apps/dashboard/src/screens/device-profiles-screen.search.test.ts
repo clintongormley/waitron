@@ -73,9 +73,11 @@ it.each(["en-GB", "es-ES"])(
             heading &&
             name !== "capabilities" &&
             name !== "showNonPassStations" &&
-            !(name === "kitchenScreens" && formFactor !== "kds")
+            name !== "kitchenScreens"
               ? form.querySelector(`[id="${heading}"]`)?.textContent?.trim()
-              : field.label;
+              : field.matches('input[type="radio"]')
+                ? field.closest("fieldset")?.querySelector("legend")?.textContent?.trim()
+                : field.label;
           actual.add(JSON.stringify([name, label, tab]));
           if (field.getAttribute("data-test")?.includes("-every-"))
             actual.add(JSON.stringify([name, field.label, tab]));

@@ -3623,15 +3623,36 @@ export const en = {
   "device_profiles.roles": "Job roles that can sign in",
   "device_profiles.admitted_nobody": "Nobody can sign in on devices with this profile.",
   "device_profiles.actions": "What it can do",
-  "device_profiles.actions_hint":
-    "A device on this profile can do only what is switched on here. A new profile starts with nothing switched on.",
   "device_profiles.shared_display_actions_hint":
     "A prep station display has nobody signed in, so it can only prepare orders, take and hand them over from a pass view, and move dishes between stations.",
   "device_profiles.screens": "Screens it shows",
+  "device_profiles.till.orders_and_payment": "Orders and payment",
+  "device_profiles.till.staff": "Staff",
+  "device_profiles.till.kitchen": "Kitchen",
+  "device_profiles.till.on_every_screen": "On every screen",
+  "device_profiles.till.connected_card": "Takes cards on a connected card reader",
+  "device_profiles.till.pay_later": "Can leave a bill to be paid later",
+  "device_profiles.till.prints_receipts": "Prints receipts and payment slips",
+  "device_profiles.till.opens_drawer": "Opens the cash drawer",
+  "device_profiles.till.lets_clock_in": "Lets staff clock in",
+  "device_profiles.till.shows_schedule": "Shows staff their schedule",
+  "device_profiles.till.marks_ready": "Marks dishes ready",
+  "device_profiles.till.pass_actions": "Can fire and mark orders ready",
+  "device_profiles.till.pass_requires_ready": "Also needs Marks dishes ready.",
+  "device_profiles.till.kitchen_question": "Which kitchen screen can this till open?",
+  "device_profiles.till.kitchen_none": "None",
+  "device_profiles.till.kitchen_hint.none": "This till has no kitchen screen.",
+  "device_profiles.till.kitchen_hint.station":
+    "Shows dishes for its stations. In service, it opens on a handheld.",
+  "device_profiles.till.kitchen_hint.pass":
+    "Shows dishes from every station for its zones, to fire and send out.",
+  "device_profiles.till.kitchen_hint.pass_monitor": "Shows the pass without Fire or Ready.",
+  "device_profiles.till.stored_pass_actions":
+    "Pass actions are still switched on. Select the current kitchen choice again to turn them off.",
+  "device_profiles.till.stored_opening":
+    "The saved opening screen is unavailable. Choose where this till should open.",
   "device_profiles.starting_screen": "Opens on",
   "device_profiles.starting_screen_first_tab": "The layout's first tab",
-  "device_profiles.screen.show-station": "Stations",
-  "device_profiles.screen.show-expo": "Pass",
   "device_profiles.screen.show-schedule": "My schedule",
   "device_profiles.department_disabled_mark": "Deleted",
   "device_profiles.department_help_label": "Help with the department",
@@ -8992,15 +9013,38 @@ export const es: Record<StringKey, string> = {
   "device_profiles.admitted_nobody":
     "Nadie puede iniciar sesión en los dispositivos con este perfil.",
   "device_profiles.actions": "Qué puede hacer",
-  "device_profiles.actions_hint":
-    "Un dispositivo con este perfil solo puede hacer lo que esté activado aquí. Un perfil nuevo empieza sin nada activado.",
   "device_profiles.shared_display_actions_hint":
     "En una pantalla de estación no inicia sesión nadie, así que solo puede preparar pedidos, tomarlos y entregarlos desde una vista de pase, y cambiar platos de estación.",
   "device_profiles.screens": "Pantallas que muestra",
+  "device_profiles.till.orders_and_payment": "Pedidos y cobros",
+  "device_profiles.till.staff": "Personal",
+  "device_profiles.till.kitchen": "Cocina",
+  "device_profiles.till.on_every_screen": "En todas las pantallas",
+  "device_profiles.till.connected_card": "Cobra con tarjeta en un lector conectado",
+  "device_profiles.till.pay_later": "Permite dejar una cuenta pendiente de pago",
+  "device_profiles.till.prints_receipts": "Imprime tiques y justificantes de pago",
+  "device_profiles.till.opens_drawer": "Abre el cajón de efectivo",
+  "device_profiles.till.lets_clock_in": "Permite al personal fichar",
+  "device_profiles.till.shows_schedule": "Muestra al personal su horario",
+  "device_profiles.till.marks_ready": "Marca platos como listos",
+  "device_profiles.till.pass_actions": "Permite dar salida y marcar pedidos como listos",
+  "device_profiles.till.pass_requires_ready": "También requiere Marca platos como listos.",
+  "device_profiles.till.kitchen_question":
+    "¿Qué pantalla de cocina puede abrir este punto de venta?",
+  "device_profiles.till.kitchen_none": "Ninguna",
+  "device_profiles.till.kitchen_hint.none": "Este punto de venta no tiene pantalla de cocina.",
+  "device_profiles.till.kitchen_hint.station":
+    "Muestra los platos de sus estaciones. Durante el servicio, se abre en un dispositivo de mano.",
+  "device_profiles.till.kitchen_hint.pass":
+    "Muestra los platos de todas las estaciones para sus zonas, para darles salida y servirlos.",
+  "device_profiles.till.kitchen_hint.pass_monitor":
+    "Muestra el pase sin las acciones de dar salida o marcar como listo.",
+  "device_profiles.till.stored_pass_actions":
+    "Las acciones del pase siguen activadas. Vuelve a seleccionar la opción de cocina actual para desactivarlas.",
+  "device_profiles.till.stored_opening":
+    "La pantalla de inicio guardada no está disponible. Elige dónde se abre este punto de venta.",
   "device_profiles.starting_screen": "Se abre en",
   "device_profiles.starting_screen_first_tab": "La primera pestaña del diseño",
-  "device_profiles.screen.show-station": "Estaciones",
-  "device_profiles.screen.show-expo": "Pase",
   "device_profiles.screen.show-schedule": "Mi horario",
   "device_profiles.department_disabled_mark": "Eliminado",
   "device_profiles.department_help_label": "Ayuda sobre el departamento",

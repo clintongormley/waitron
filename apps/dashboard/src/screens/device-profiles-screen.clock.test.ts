@@ -80,10 +80,10 @@ async function editor(api: DashboardApi) {
 
 describe("clock-in profile action", () => {
   it.each([
-    ["en-GB", "Clock in"],
-    ["es-ES", "Fichar"],
+    ["en-GB", "Lets staff clock in"],
+    ["es-ES", "Permite al personal fichar"],
   ])(
-    "offers Clock in only in Actions, saves its native switch and clears the draft (%s)",
+    "offers clock-in under Staff, saves its native switch and clears the draft (%s)",
     async (locale, label) => {
       setLocale(locale!);
       const f = fixture();
@@ -91,10 +91,7 @@ describe("clock-in profile action", () => {
       await selectProfileTab(el, "capabilities");
       const clock = el.shadowRoot!.querySelector<HTMLElement>("[data-test=cap-clock-in]");
       expect(clock).not.toBeNull();
-      expect(clock!.closest("[data-test=profile-actions]")).not.toBeNull();
-      expect(
-        el.shadowRoot!.querySelector("[data-test=profile-screens] [data-test=cap-clock-in]"),
-      ).toBeNull();
+      expect(clock!.closest("[data-test=profile-staff]")).not.toBeNull();
       expect(clock!.getAttribute("label")).toBe(label);
       const input = clock!.shadowRoot!.querySelector<HTMLInputElement>("input")!;
       expect(input.checked).toBe(false);

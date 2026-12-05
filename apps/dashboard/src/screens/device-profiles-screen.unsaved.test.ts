@@ -197,7 +197,7 @@ for (const [id, initial, edited] of [
   ["profile-inactivity", "5", "6"],
   ["profile-form-factor", "pos", "kds"],
   ["profile-starting-zone", "z1", "z2"],
-  ["profile-starting-screen", "show-station", "show-expo"],
+  ["profile-starting-screen", "show-station", ""],
   ["profile-role-job-waiter", true, false],
   ["cap-take-orders", false, true],
   ["payment-slip-printers-r1", false, true],
@@ -263,13 +263,16 @@ it("a wait and a role changed while a kitchen profile was briefly a till leave n
 });
 
 it("A366 a till's pass monitor is protected, and leaving with it asks", async () => {
-  const { app, screen } = await mount();
-  change(screen, "profile-kitchen-screens", "pass_monitor");
+  const { app, screen } = await mount(
+    {},
+    { ...profile, capabilities: ["show-station"], startingScreen: null },
+  );
+  q(screen, "profile-kitchen-choice-pass_monitor")!.click();
   expect(unload()).toBe(true);
   void app.leave.coordinator.request({ scopes: "all", reason: "navigation", proceed() {} });
   await choose(app, "keep");
   expect(q(screen, "editor-form")).not.toBeNull();
-  change(screen, "profile-kitchen-screens", "station");
+  q(screen, "profile-kitchen-choice-station")!.click();
   expect(unload()).toBe(false);
 });
 
