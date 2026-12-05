@@ -142,7 +142,9 @@ async function diningOf(tx: Transaction, invoiceId: string): Promise<string | nu
     const [invoice] = await tx
       .select({
         dining: workingOrders.dining,
-        replaced: sql<string | null>`case when ${sales.replacesOriginal} then ${sales.correctsSaleId} end`,
+        replaced: sql<
+          string | null
+        >`case when ${sales.replacesOriginal} then ${sales.correctsSaleId} end`,
         reissuedFrom: saleReissues.originalSaleId,
       })
       .from(sales)

@@ -269,7 +269,7 @@ describe("a takeaway set menu divided between 10% and 21%", () => {
     expect(itemsAndVat(bySaleId)).toEqual(itemsAndVat(before.original));
   });
 
-  it("prints its credit note the same, negated", async () => {
+  it("prints its credit note as one takeaway line per rate, matching its VAT rows", async () => {
     const bill = await lunchBill(spec, lunch);
     await printSpecBill(spec, bill.partyId, bill.tabId);
     const creditId = await inTx(venue, async (tx) =>
@@ -289,10 +289,8 @@ describe("a takeaway set menu divided between 10% and 21%", () => {
       creditId,
     );
     expect(itemsAndVat(credit)).toEqual([
-      "-1 Soup A",
-      "-1 Hake A",
-      "-1 Lemonade B",
-      "-1 Lunch menu -14,00",
+      "Comida y bebida para llevar -11,72 A",
+      "Comida y bebida para llevar -2,28 B",
       "A 10% -10,65 -1,07 -11,72",
       "B 21% -1,88 -0,40 -2,28",
     ]);
@@ -377,7 +375,13 @@ describe("a takeaway set menu divided between 10% and 21%", () => {
       await inTx(venue, (tx) => readTransactionReceipt(venue.backend, tx, venue.cfg, creditId)),
       creditId,
     );
-    expect(itemsAndVat(credit)).toContain("-1 Bread roll B");
+    // The credit takes the bill to zero, so it prints one takeaway line per rate, not its dishes.
+    expect(itemsAndVat(credit)).toEqual([
+      "Comida y bebida para llevar -25,72 A",
+      "Comida y bebida para llevar -2,28 B",
+      "A 10% -23,38 -2,34 -25,72",
+      "B 21% -1,88 -0,40 -2,28",
+    ]);
   });
 
   it("prints a set menu whose dishes share one rate as today (control)", async () => {
