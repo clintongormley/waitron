@@ -157,9 +157,8 @@ export interface RecordCorrectionInput {
  * the change while `total`, `lines` and the stored breakdown stay the change, when the invoice
  * names nobody (no `fullInvoice`), every earlier correction is a restatement correcting the
  * target itself, the invoice stays above zero after it (a `wholeInvoice` credit never does), and
- * no restated rate would state VAT on no base, a base and VAT of opposite signs, or no VAT on a
- * base whose VAT rounds to a cent or more, which the record check refuses; otherwise it files by
- * differences.
+ * no restated rate would be below zero, state VAT on no base, or state no VAT on a base whose VAT
+ * rounds to a cent or more, which the record check refuses; otherwise it files by differences.
  *
  * A credit as the sale to correct is refused (`sale.correction_not_admitted`, `credit`), then
  * a `reason` present but neither "article_80" nor "other", `fullInvoice` beside `wholeInvoice` with no
@@ -189,9 +188,7 @@ export interface RecordCorrectionInput {
  * (`sale.correction_history_unusable` when the versions before it already do); then one whose
  * invoice's corrections do not add up to its latest version's figures is refused with
  * `sale.correction_history_unusable`, before the number; then a restatement whose split would not
- * add up to its restated total, or would leave a rate with neither its base nor its VAT above zero
- * and one of them below, with
- * `sale.correction_breakdown_invalid`, also before the number. A failed integrity check records an incident and the correction proceeds
+ * add up to its restated total with `sale.correction_breakdown_invalid`, also before the number. A failed integrity check records an incident and the correction proceeds
  * anyway.
  */
 export async function recordCorrection(
@@ -540,10 +537,9 @@ export async function recordCorrection(
  * The figures a restatement replaces, those of the invoice's latest version, and those it files.
  * Refused with `sale.correction_history_unusable` unless the replaced figures are the invoice's
  * own plus every correction of it, total and rate by rate, and with
- * `sale.correction_breakdown_invalid` when its split does not add up to the restated total or a
- * rate is left with neither its base nor its VAT above zero and one of them below; a plain `Error`
- * when the restated total is not above zero. Null when a restated rate would state VAT on no base,
- * a base and VAT of opposite signs, or no VAT on a base whose VAT rounds to a cent or more.
+ * `sale.correction_breakdown_invalid` when its split does not add up to the restated total; a
+ * plain `Error` when the restated total is not above zero. Null when a restated rate would be
+ * below zero, state VAT on no base, or state no VAT on a base whose VAT rounds to a cent or more.
  */
 async function restatementFigures(
   tx: Transaction,
@@ -570,15 +566,13 @@ async function restatementFigures(
     tax: decimalToCents(group.tax),
     rate: decimalToBasisPoints(group.rate),
   }));
-  if (cents.some(({ base, tax }) => base <= 0 && tax <= 0 && (base < 0 || tax < 0))) {
-    throw new AppError("sale.correction_breakdown_invalid", {});
-  }
-  // The record check (`S1_CUOTA_REPERCUTIDA_SIGN`) refuses a restated rate stating VAT on no base,
-  // a base and VAT of opposite signs, or no VAT on a base whose VAT rounds to a cent or more; such
-  // a change files by differences instead.
+  // The record check (`S1_CUOTA_REPERCUTIDA_SIGN`) refuses a restated rate below zero, stating VAT
+  // on no base, a base and VAT of opposite signs, or no VAT on a base whose VAT rounds to a cent or
+  // more; such a change files by differences instead.
   if (
-    cents.some(({ base, tax, rate }) =>
-      tax === 0 ? Math.abs(base * rate) >= 5_000 : base === 0 || base < 0 !== tax < 0,
+    cents.some(
+      ({ base, tax, rate }) =>
+        base < 0 || tax < 0 || (tax === 0 ? Math.abs(base * rate) >= 5_000 : base === 0),
     )
   ) {
     return null;
