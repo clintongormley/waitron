@@ -18,7 +18,7 @@ it("marks only the day of a pending retime while the recorded total still counts
   const { el } = await mount({ view });
   const root = el.shadowRoot!;
   expect(root.querySelector("[data-total]")!.textContent).toContain("8 h 00 min");
-  expect(root.querySelector('[data-day="2026-01-05"]')!.textContent).not.toContain("You asked");
+  expect(root.querySelector('[data-day="2026-01-05"]')!.textContent).not.toContain("Pending");
   expect(root.querySelector('[data-day="2026-01-06"]')!.textContent).toContain("Pending");
   expect(root.querySelector("[data-prompt-action]")).toBeNull();
   expect(root.querySelector("[data-refresh]")).toBeNull();

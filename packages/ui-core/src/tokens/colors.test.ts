@@ -642,6 +642,19 @@ describe.each(["light", "dark"] as const)("status badge colours (%s)", (theme) =
   test("each badge's words read at 4.5:1 on its ground", () => {
     expect(failures("status-badges", theme, mount(theme))).toEqual([]);
   });
+
+  test.each(["--wt-color-badge-neutral-tint", "--wt-color-badge-success-text"])(
+    "the OS preference gives %s the same value as the explicit theme",
+    async (name) => {
+      await commands.emulateColorScheme(theme === "light" ? "dark" : "light");
+      const explicit = mount(theme);
+      const fromTheme = token(explicit, name);
+      expect(fromTheme).not.toBe("");
+      explicit.remove();
+      await commands.emulateColorScheme(theme);
+      expect(token(mount(), name)).toBe(fromTheme);
+    },
+  );
 });
 
 test("in dark, the grey badge's ground stands 1.8:1 or more from the page, the surface and a card", () => {
