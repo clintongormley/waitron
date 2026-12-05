@@ -307,15 +307,17 @@ export function receiptFigures({
       .replace("{number}", () => invoiceNumber)
       .replace("{date}", () => receiptDayNumeric(issuedOn, locale));
   };
-  const answers = (dish: TillSaleLine): string[] =>
-    dish.advance === undefined
+  const answers = (dish: TillSaleLine): string[] => {
+    const advance = dish.advance;
+    return advance?.base === undefined
       ? customerOptionSnapshotLabels(dish.optionSnapshots ?? [], namesLocale)
       : [
           label.advanceOwnFigures
-            .replace("{base}", () => formatAmount(dish.advance!.base, locale))
+            .replace("{base}", () => formatAmount(advance.base!, locale))
             .replace("{rate}", () => formatVatRate(dish.vatRate!, locale))
-            .replace("{tax}", () => formatAmount(dish.advance!.tax, locale)),
+            .replace("{tax}", () => formatAmount(advance.tax!, locale)),
         ];
+  };
 
   const anyFiled = !simplified && filedRates(result.lines).length > 0;
   const billAdjustments = result.billAdjustments ?? [];

@@ -16,6 +16,10 @@ which changes what is filed by a few cents in four to seven bills in ten ("Chang
 sent to AEAT"). One new point for the owner has a recommended default ("Questions for you"). Every
 piece is fiscal: the owner lands it.
 
+**2026-12-05 (A1883, the owner's "y"):** every statement below that nothing, or no base and VAT,
+prints under an advance line is reversed: the advance's own base and VAT now print beneath it; see
+[the A1883 plan](2026-12-05-a1883-advance-own-figures.md).
+
 **Goal:** A payment towards a meal whose payer wants their own receipt gets an invoice of its own,
 «Pago a cuenta — consumo en mesa 7», at the eat-in rate, a ticket or a full invoice as the payer
 wants. When the meal ends, the bill's own invoice lists the dishes at their prices, takes the

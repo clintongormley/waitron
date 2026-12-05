@@ -77,9 +77,9 @@ export interface TillSaleLine {
   optionSnapshots?: OptionSnapshot[];
   /** On a line taking an advance off this invoice: the advance as its own ticket names it, read
    *  through the line's `deducts_sale_id`. `issuedOn` is its issue day in the venue's zone.
-   *  `base` and `tax` are the advance's own filed figures at the line's rate, positive, with only
-   *  the corrections issued by the time this invoice was. */
-  advance?: { invoiceNumber: string; issuedOn: string; base: string; tax: string };
+   *  `base` and `tax`, both or neither, are the advance's own filed figures at the line's rate,
+   *  positive, with only the corrections written before this invoice was. */
+  advance?: { invoiceNumber: string; issuedOn: string; base?: string; tax?: string };
   /** The filed line's set-menu role; absent on a line with none. */
   setMenuRole?: "set_menu" | "dish";
   /**

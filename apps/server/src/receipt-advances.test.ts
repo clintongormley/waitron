@@ -172,6 +172,37 @@ describe("the rest's ticket prints each advance it takes off", () => {
     expect(lines[at + 1]).toBe(ownFigures("27,27", "10%", "2,73"));
   });
 
+  it("a line taking the advance off at a rate the advance never had prints with nothing beneath it, and the receipt still reads", async () => {
+    const billId = await seated("Tasting menu");
+    const advanceId = await advance(billId, "30.00");
+    await payRest(billId, "90.00");
+    const rest = await restId(billId);
+    await inTx(advanceVenue.venue, async (tx) => {
+      const [deduction] = await tx
+        .select()
+        .from(saleLines)
+        .where(and(eq(saleLines.saleId, rest), eq(saleLines.advanceRole, "deduction")));
+      await tx
+        .insert(saleLines)
+        .values({ ...deduction!, id: randomUUID(), lineNo: 999, vatRate: 2100 });
+    });
+
+    const ticket = await readTicket(rest);
+
+    expect(ticket.lines.slice(-2).map(({ vatRate, advance }) => [vatRate, advance])).toEqual([
+      ["10.00", { ...(await advanceFacts(advanceId)), base: "27.27", tax: "2.73" }],
+      ["21.00", await advanceFacts(advanceId)],
+    ]);
+    const lines = printed(ticket);
+    const words = await caption(advanceId);
+    const first = lines.findIndex((line) => line.includes(words));
+    const second = lines.findIndex((line, i) => i > first && line.includes(words));
+    expect(first).toBeGreaterThanOrEqual(0);
+    expect(second).toBeGreaterThan(first);
+    expect(lines[first + 1]).toBe(ownFigures("27,27", "10%", "2,73"));
+    expect(lines[second + 1]).not.toMatch(/^Base /);
+  });
+
   it("two advances of the same amount print two lines and never merge", async () => {
     const billId = await seated("Tasting menu");
     const first = await advance(billId, "30.00");

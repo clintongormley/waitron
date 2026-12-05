@@ -56,6 +56,12 @@ const fixtureName = (index: number): string =>
 const sum = (amounts: readonly Decimal[]): Decimal =>
   amounts.reduce((total, amount) => addDecimal(total, amount), decimal("0.00"));
 
+const ownFigures = (base: string, rate: string, tax: string): string =>
+  receiptLabelsFor("es-ES")
+    .advanceOwnFigures.replace("{base}", base)
+    .replace("{rate}", rate)
+    .replace("{tax}", tax);
+
 describe("receiptFigures", () => {
   it("charges the fixture's rows 12,10, −1,21 and 8,80, which come to TOTAL", () => {
     const figures = receiptFigures(FULL_INVOICE_DOCUMENT_FIXTURE);
@@ -1448,12 +1454,6 @@ describe("a restatement's reductions", () => {
   });
 });
 
-const ownFigures = (base: string, rate: string, tax: string): string =>
-  receiptLabelsFor("es-ES")
-    .advanceOwnFigures.replace("{base}", base)
-    .replace("{rate}", rate)
-    .replace("{tax}", tax);
-
 describe("the advance's own base and VAT, beneath the line taking it off", () => {
   const advanceGroups = (figures: ReceiptFigures) =>
     figures.sections.flatMap((section) =>
@@ -1495,5 +1495,14 @@ describe("the advance's own base and VAT, beneath the line taking it off", () =>
       [decimal("-30.00"), [ownFigures("27,27", "10%", "2,73")]],
       [decimal("-10.00"), [ownFigures("9,09", "10%", "0,91")]],
     ]);
+  });
+
+  it("prints nothing beneath an advance whose own figures at the line's rate were not read", () => {
+    const input = simplifiedAdvanceTakenOff();
+    const line = input.result.lines[1]!;
+    line.advance = { invoiceNumber: line.advance!.invoiceNumber, issuedOn: line.advance!.issuedOn };
+
+    const groups = advanceGroups(receiptFigures(input));
+    expect(groups.map((group) => [group.amount, group.answers])).toEqual([[decimal("-30.00"), []]]);
   });
 });

@@ -316,7 +316,10 @@ export async function readBillAdvances(
     .where(inArray(billPayments.workingOrderId, [...workingOrderIds]))
     .orderBy(sales.issuedAt, sales.invoiceNumber);
   if (advances.length === 0) return { credits, payments };
-  const own = await advanceOwnGroups(tx, advances);
+  const own = await advanceOwnGroups(
+    tx,
+    advances.map((advance) => advance.saleId),
+  );
   const refundsBack = await tx
     .select({
       billPaymentId: tenders.billPaymentId,

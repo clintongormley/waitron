@@ -82,7 +82,7 @@ the advance to be issued from
 takes each advance off (`apps/server/src/advance-deduction.ts`). Its printed ticket lists the
 dishes, then «Pago a cuenta n.º A/12, 19/11/2026 −30,00» for each advance, then the total less the
 advances, with the advance's own filed base and VAT at the line's rate printed under the advance
-line, counting only the corrections of the advance issued by the time the printed invoice was
+line, counting only the corrections of the advance written before the printed invoice was
 (`apps/server/src/receipt-advances.test.ts`, "the advance's own base and VAT, and no price each, is
 printed under an advance line"; `apps/server/src/reopen-with-advance.test.ts`, "a reprint of the
 old receipt and of its credit, …"), and the ticket's VAT

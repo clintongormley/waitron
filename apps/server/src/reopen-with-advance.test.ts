@@ -1427,4 +1427,65 @@ describe("the line beneath an advance taken off: the advance's own base and VAT"
       ownFigures("18,18", "10%", "1,82"),
     ]);
   });
+
+  /** Runs `act` with the venue's clock reading `instant`, as after a step of the box's clock. */
+  async function clockAt<T>(instant: Date, act: () => Promise<T>): Promise<T> {
+    const reading = venue().clock.now();
+    const clock = vi.spyOn(venue().clock, "now").mockReturnValue({ ...reading, instant });
+    try {
+      return await act();
+    } finally {
+      clock.mockRestore();
+    }
+  }
+
+  async function issuedAt(saleId: string): Promise<number> {
+    const [sale] = await inTx(venue(), (tx) =>
+      tx.select({ issuedAt: sales.issuedAt }).from(sales).where(eq(sales.id, saleId)),
+    );
+    return Date.parse(sale!.issuedAt);
+  }
+
+  it.each([
+    ["a second before", -1000],
+    ["at the same moment as", 0],
+  ])(
+    "a reprint of the old receipt keeps the line beneath the advance as printed when the clock, stepped back, dates the advance's later correction %s the receipt",
+    async (_when, offset) => {
+      const x = await seated("Tasting menu");
+      const advanceId = await advance(x, "30.00");
+      const xReceipt = await print(x);
+      const before = await advanceAndBeneath(xReceipt, advanceId);
+      await reopen(x);
+
+      const correction = await clockAt(new Date((await issuedAt(xReceipt)) + offset), () =>
+        givenBack(advanceId, "10.00"),
+      );
+
+      expect((await issuedAt(correction)) - (await issuedAt(xReceipt))).toBe(offset);
+      expect(before).toEqual([
+        `1 ${await caption(advanceId)} -30,00`,
+        ownFigures("27,27", "10%", "2,73"),
+      ]);
+      expect(await advanceAndBeneath(xReceipt, advanceId)).toEqual(before);
+    },
+  );
+
+  it("a receipt issued after a correction of the advance counts it beneath the advance, though the clock, stepped back, dates the receipt before it", async () => {
+    const x = await seated("Tasting menu");
+    const advanceId = await advance(x, "30.00");
+    await print(x);
+    const y = await reopen(x);
+    const correction = await givenBack(advanceId, "10.00");
+
+    const final = await clockAt(new Date((await issuedAt(correction)) - 1000), () =>
+      payRestOf(y.billId, "100.00"),
+    );
+
+    expect(await issuedAt(final)).toBeLessThan(await issuedAt(correction));
+    expect(await advanceAndBeneath(final, advanceId)).toEqual([
+      `1 ${await caption(advanceId)} -20,00`,
+      ownFigures("18,18", "10%", "1,82"),
+    ]);
+  });
 });
