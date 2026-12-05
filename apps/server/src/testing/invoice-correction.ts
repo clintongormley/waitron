@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { listAdjustmentReasons } from "@waitron/adjustments";
 import { previewCorrectionAmounts } from "@waitron/core";
-import { seedCorrectionByDifferences } from "@waitron/core/test/seeded-corrections.js";
+import { seedInvoiceCorrectionByDifferences } from "@waitron/core/test/seeded-corrections.js";
 import { invoiceSeries, withTransaction } from "@waitron/db";
 import {
   createPinThrottle,
@@ -235,7 +235,7 @@ export async function seedFullInvoiceCorrectionByDifferences(
           eq(invoiceSeries.purpose, "full_corrective"),
         ),
       );
-    await seedCorrectionByDifferences(tx, venue.backend, {
+    await seedInvoiceCorrectionByDifferences(tx, venue.backend, {
       operationDescription: "Restaurant service",
       origin: venue.cfg.origin,
       nodeId: venue.cfg.nodeId,

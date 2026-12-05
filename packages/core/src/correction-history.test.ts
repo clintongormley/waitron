@@ -39,7 +39,7 @@ import { recordReplacement } from "./record-replacement.js";
 import { recordSale } from "./record-sale.js";
 import type { RecordSaleLine } from "./record-sale.js";
 import { seedCorrectiveSeries, seedTaxpayer } from "../test/fixtures.js";
-import { seedCorrectionByDifferences } from "../test/seeded-corrections.js";
+import { seedInvoiceCorrectionByDifferences } from "../test/seeded-corrections.js";
 
 const suite = useVenueDb({
   migrations: [CORE_MIGRATIONS],
@@ -992,7 +992,7 @@ it.each<
   const corrective = await withTransaction(suite.db, (tx) =>
     whose === "restatement"
       ? recordCorrection(tx, backend, input)
-      : seedCorrectionByDifferences(tx, backend, input),
+      : seedInvoiceCorrectionByDifferences(tx, backend, input),
   );
   backend.setFiledFigures(whose === "invoice" ? saleId : corrective.saleId, figures);
 

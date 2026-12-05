@@ -27,7 +27,7 @@ import {
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { recordCorrection, recordSale } from "@waitron/core";
-import { seedCorrectionByDifferences } from "@waitron/core/test/seeded-corrections.js";
+import { seedInvoiceCorrectionByDifferences } from "@waitron/core/test/seeded-corrections.js";
 import { loginWithPin } from "@waitron/identity";
 import { prepareIssueClock, type FiscalBackend, type TrustedClock } from "@waitron/fiscal";
 import { provisionBillVenue, type BillVenue } from "./testing/bill-venue.js";
@@ -438,7 +438,7 @@ describe("the version a correction filed through recordCorrection names", () => 
         personId: v.adminId,
         pin: "1234",
       });
-      const file = byDifferences ? seedCorrectionByDifferences : recordCorrection;
+      const file = byDifferences ? seedInvoiceCorrectionByDifferences : recordCorrection;
       const { saleId } = await file(tx, v.backend, {
         operationDescription: "Restaurant service",
         origin: v.cfg.origin,

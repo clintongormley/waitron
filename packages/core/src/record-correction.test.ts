@@ -40,7 +40,7 @@ import { recordReplacement } from "./record-replacement.js";
 import type { RecordSaleInput, RecordSaleLine } from "./record-sale.js";
 import { recordVoid } from "./record-void.js";
 import { seedBareSale, seedCorrectiveSeries, seedTaxpayer } from "../test/fixtures.js";
-import { seedCorrectionByDifferences } from "../test/seeded-corrections.js";
+import { seedInvoiceCorrectionByDifferences } from "../test/seeded-corrections.js";
 import { seedDevice, withInvoiceNumberCollision } from "@waitron/db/testing/seed.js";
 
 let deviceId: DeviceId;
@@ -2246,7 +2246,7 @@ describe("recordCorrection — a full invoice's corrective, asked for with fullI
       const backend = new FakeFiscalBackend(suite.db);
       const { saleId: originalId } = await sellFull(backend);
       await withTransaction(suite.db, (tx) =>
-        seedCorrectionByDifferences(
+        seedInvoiceCorrectionByDifferences(
           tx,
           backend,
           correctionInput(originalId, full(credit("0.83", "-1.00"))),

@@ -11,7 +11,7 @@ type SaleRow = typeof sales.$inferInsert;
  * recordCorrection, while its corrective's row is stored restating nothing and `backend` is told
  * no restatement, so a later correction of the invoice files by differences too.
  */
-export function seedCorrectionByDifferences(
+export function seedInvoiceCorrectionByDifferences(
   tx: Transaction,
   backend: FiscalBackend,
   input: RecordCorrectionInput,
