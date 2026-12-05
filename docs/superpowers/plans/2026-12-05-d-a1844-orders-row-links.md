@@ -7,6 +7,13 @@ detail route and read permissions. The other tables and invoice links follow the
 [Decision on #5094](https://github.com/clintongormley/waitron/pull/5094#issuecomment-7407542884) ·
 [Rollout plan](2026-12-04-d-a1844-dashboard-item-links.md)
 
+Orders ships on its own because it already has a detail address and needs its own filter and
+printing checks. Card readers, Devices, Device profiles and Printers follow in later batches.
+
+The watcher cleared this plan on 5 December at 07:47. The shared helper checks refused or redirected
+writes, a reset history session and the history-state fallback. Orders keeps the screen-level
+Back and Forward check.
+
 ## Build and test
 
 - [ ] Start with failing Chromium checks in `orders-screen.test.ts`. Check one named link to

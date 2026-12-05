@@ -340,6 +340,10 @@ including other pages. Use **Previous page** and **Next page** to move through 5
 Click **Opened**, **Invoice** or **Total** to sort; click the same heading again to reverse it.
 A word search puts the closest matches first. Clear **Search** to put the column order first.
 
+Click a row to view the order and use your browser's **Back** button to return to the list.
+To keep the list open in its own tab, Ctrl-click the row (Cmd-click on a Mac), middle-click it, or
+right-click and choose **Open link in new tab**.
+
 For a document later, open **Orders** in the dashboard and choose **Print / Reprint** on the bill.
 For a full invoice, choose **Receipt** for receipt paper or **Invoice** for the mixed printer list;
 both keep the recorded invoice and customer. A simplified invoice opens its receipt printers directly.

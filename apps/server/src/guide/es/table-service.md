@@ -365,6 +365,10 @@ abarca todas las cuentas que coincidan, incluidas las de otras páginas. Usa **P
 pulsa de nuevo el mismo encabezado para invertir el orden. La búsqueda por palabras muestra primero las
 coincidencias más cercanas. Vacía **Buscar** para ordenar solo por la columna.
 
+Pulsa una fila para ver el pedido y usa **Atrás** en el navegador para volver a la lista.
+Para mantener la lista abierta en su propia pestaña, pulsa la fila con Ctrl (Cmd en Mac) o con el
+botón central del ratón, o haz clic derecho y elige **Abrir enlace en una pestaña nueva**.
+
 Para obtener un documento más tarde, abre **Pedidos** en el panel y elige **Imprimir / Reimprimir**
 en la cuenta. Para una factura completa, elige **Ticket** para papel de tickets o **Factura** para
 la lista mixta de impresoras; ambos conservan la factura y el cliente registrados. Una factura

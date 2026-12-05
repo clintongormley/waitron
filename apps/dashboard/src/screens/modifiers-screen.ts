@@ -5,6 +5,7 @@ import { ifDefined } from "lit/directives/if-defined.js";
 import {
   rowActionTail,
   UrlStateController,
+  encodePathSegment,
   navigationGuardFor,
   baseStyles,
   pageTitleStyles,
@@ -44,7 +45,7 @@ import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { extraProductChoices, type ExtraProductChoice } from "../widgets/extra-product-choices.js";
 import { MenuStructureProductEditor } from "../widgets/menu-structure-product-editor.js";
-import { ModifiersEditorHistory, modifierListPath } from "./modifiers-editor-history.js";
+import { DialogEntryHistory } from "./dialog-entry-history.js";
 
 type Kind = "extras" | "options";
 
@@ -67,6 +68,11 @@ type Target = { kind: Kind; id: string; name: string; active: boolean };
 
 /** The extras form picks its rows from products but never loads them: this screen reads them and
  * hands them over. */
+function modifierListPath(kind: "extras" | "options", id?: string): string {
+  const base = `${dashboardPath.basePath}/${kind}`;
+  return id === undefined ? base : `${base}/list/${encodePathSegment(id)}`;
+}
+
 @customElement("dashboard-modifiers-screen")
 export class ModifiersScreen extends LitElement {
   static override styles = [
@@ -127,7 +133,7 @@ export class ModifiersScreen extends LitElement {
   @property() kind: Kind = "extras";
   @property({ type: Boolean }) canReadCourses = true;
   readonly #url = new UrlStateController(this, () => this.#restore(), dashboardPath);
-  readonly #editorHistory = new ModifiersEditorHistory(this.#url);
+  readonly #editorHistory = new DialogEntryHistory(this.#url, "list");
   @state() private unavailableList = false;
   @state() private extraLists: ExtraListRow[] = [];
   @state() private optionLists: OptionListRow[] = [];
@@ -280,12 +286,12 @@ export class ModifiersScreen extends LitElement {
     else {
       this.#dismissEditor();
       this.unavailableList = true;
-      this.#editorHistory.replaceWithList(this.kind);
+      this.#replaceWithList();
     }
   }
   #openList(id: string): void {
     if (this.#url.read("dashboard") !== this.kind) return;
-    this.#editorHistory.push(id);
+    void this.#editorHistory.push(id);
     if (!navigationGuardFor(window)) this.#restore();
   }
   #closeEditor(): void {
@@ -298,8 +304,17 @@ export class ModifiersScreen extends LitElement {
       this.#dismissEditor();
       return;
     }
-    this.#editorHistory.close(this.kind, id);
+    if (this.#editorHistory.owns(id)) history.back();
+    else this.#replaceWithList();
     if (!navigationGuardFor(window)) this.#restore();
+  }
+  #replaceWithList(): void {
+    const guard = navigationGuardFor(window);
+    if (guard) {
+      const address = new URL(guard.href);
+      address.pathname = modifierListPath(this.kind);
+      guard.rewrite(address);
+    } else this.#url.write({ list: null }, true);
   }
   #dismissEditor(): void {
     this.#resetProductEditor();

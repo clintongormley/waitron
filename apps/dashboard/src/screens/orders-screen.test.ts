@@ -656,6 +656,163 @@ describe("dashboard Orders", () => {
     expect(el.shadowRoot!.querySelector("dashboard-order-detail-dialog")?.orderId).toBe(ROW.id);
   });
 
+  it("A1844 opens one named link per row and keeps Back and Forward after slight pointer movement", async () => {
+    const list = "/orders/status/paid/q/gin%20";
+    const address = `/orders/order/${ROW.id}/status/paid/q/gin%20`;
+    history.replaceState(null, "", list);
+    const guard = new NavigationGuard(window, {
+      isDirty: () => false,
+      request: async (proceed) => {
+        await proceed();
+        return "proceeded";
+      },
+    });
+    onTestFinished(() => guard.dispose());
+    const { el } = await loaded();
+    const table = el.shadowRoot!.querySelector("wt-data-table")!;
+    await table.updateComplete;
+    const links = [
+      ...table.shadowRoot!.querySelectorAll<HTMLAnchorElement>(
+        'tbody a[href]:not([aria-hidden="true"])',
+      ),
+    ];
+    expect(links.map((link) => [link.pathname, link.getAttribute("aria-label")])).toEqual([
+      [address, "View details: A/12"],
+    ]);
+    const link = links[0]!;
+    await userEvent.dragAndDrop(link, link, {
+      sourcePosition: { x: 8, y: 12 },
+      targetPosition: { x: 20, y: 12 },
+    });
+    const detail = el.shadowRoot!.querySelector("dashboard-order-detail-dialog")!;
+    const modal = () =>
+      detail.shadowRoot!.querySelector("wt-dialog")!.shadowRoot!.querySelector("dialog")!;
+    await expect.poll(() => modal().open).toBe(true);
+    expect(location.pathname).toBe(address);
+    expect(guard.position.index).toBe(1);
+
+    history.back();
+    await expect.poll(() => modal().open).toBe(false);
+    expect(location.pathname).toBe(list);
+    await expect.poll(() => table.shadowRoot!.activeElement).toBe(link);
+
+    history.forward();
+    await expect.poll(() => modal().open).toBe(true);
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => location.pathname).toBe(list);
+    expect(guard.position.index).toBe(0);
+  });
+
+  it("A1844 closes a direct entry in place and focuses the Orders heading", async () => {
+    history.replaceState(null, "", `/orders/order/${ROW.id}/status/paid/q/gin%20`);
+    const { el } = await loaded();
+    const detail = el.shadowRoot!.querySelector("dashboard-order-detail-dialog")!;
+    const modal = detail
+      .shadowRoot!.querySelector("wt-dialog")!
+      .shadowRoot!.querySelector("dialog")!;
+    await expect.poll(() => modal.open).toBe(true);
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => location.pathname).toBe("/orders/status/paid/q/gin%20");
+    await expect.poll(() => el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector("h1"));
+  });
+
+  it("A1844 commits a pending Table filter before opening and keeps an unfinished date", async () => {
+    const { el } = await loaded();
+    const pick = (name: string, value: string) =>
+      el
+        .shadowRoot!.querySelector(`[name=${name}]`)!
+        .dispatchEvent(new CustomEvent("wt-change", { detail: { value } }));
+    const table = el.shadowRoot!.querySelector("wt-data-table")!;
+    await table.updateComplete;
+    const to =
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input[name=to]")!;
+    pick("to", "2026-10-12");
+    pick("table", "Terrace 4");
+    table.shadowRoot!.querySelector<HTMLElement>("tbody .row-activate")!.click();
+    expect(location.pathname).toBe(`/orders/order/${ROW.id}/table/Terrace%204`);
+    await expect.poll(() => to.value).toBe("2026-10-12");
+
+    history.back();
+    await expect.poll(() => location.pathname).toBe("/orders/table/Terrace%204");
+    await expect
+      .poll(() => el.shadowRoot!.querySelector("dashboard-order-detail-dialog")!.orderId)
+      .toBeNull();
+    expect(to.value).toBe("2026-10-12");
+  });
+
+  it("A1844 Back closes the detail and its printer picker, while closing only the picker keeps the order", async () => {
+    const { el } = await loaded();
+    const table = el.shadowRoot!.querySelector("wt-data-table")!;
+    await table.updateComplete;
+    const row = table.shadowRoot!.querySelector<HTMLElement>("tbody .row-activate")!;
+    row.focus();
+    row.click();
+    const address = `/orders/order/${ROW.id}`;
+    expect(location.pathname).toBe(address);
+    const detail = el.shadowRoot!.querySelector("dashboard-order-detail-dialog")!;
+    await expect.poll(() => detail.shadowRoot!.querySelector("wt-button")).not.toBeNull();
+    const open = () => detail.shadowRoot!.querySelector<HTMLElement>("wt-button")!.click();
+    const picker = el.shadowRoot!.querySelector("dashboard-order-reprint-dialog")!;
+    const native = (host: HTMLElement) =>
+      host.shadowRoot!.querySelector("wt-dialog")!.shadowRoot!.querySelector("dialog")!;
+    open();
+    await expect.poll(() => native(picker).open).toBe(true);
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => native(picker).open).toBe(false);
+    expect(native(detail).open).toBe(true);
+    expect(location.pathname).toBe(address);
+
+    open();
+    await expect.poll(() => native(picker).open).toBe(true);
+    history.back();
+    await expect.poll(() => [native(detail).open, native(picker).open]).toEqual([false, false]);
+    expect(location.pathname).toBe("/orders");
+    await expect.poll(() => table.shadowRoot!.activeElement).toBe(row);
+  });
+
+  it("A1844 keeps the order open when email is dismissed with Escape", async () => {
+    const address = `/orders/order/${ROW.id}/status/paid`;
+    history.replaceState(null, "", address);
+    const { el } = await mountWidget<OrdersScreen>("dashboard-orders-screen", {
+      api: stubApi(),
+      canExport: true,
+    });
+    const detail = el.shadowRoot!.querySelector("dashboard-order-detail-dialog")!;
+    await detail.updateComplete;
+    const email = detail.shadowRoot!.querySelector("dashboard-invoice-email-dialog")!;
+    await email.updateComplete;
+    const form = email.shadowRoot!.querySelector("wt-invoice-email-dialog")!;
+    email.show(ROW.id);
+    await expect.poll(() => form.open).toBe(true);
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => form.open).toBe(false);
+    expect(location.pathname).toBe(address);
+    expect(detail.orderId).toBe(ROW.id);
+  });
+
+  it("A1844 shows a list notice for a missing order and clears only the order address", async () => {
+    history.replaceState(null, "", "/orders/order/missing/status/paid/q/gin%20");
+    const api = stubApi({
+      getOrder: vi.fn().mockRejectedValue({ code: "working_order.not_found" }),
+    });
+    const { el } = await loaded(api);
+    await expect.poll(() => location.pathname).toBe("/orders/status/paid/q/gin%20");
+    const detail = el.shadowRoot!.querySelector("dashboard-order-detail-dialog")!;
+    expect(detail.orderId).toBeNull();
+    expect(el.shadowRoot!.querySelector("wt-notice")?.textContent).toContain(
+      "This order is not available",
+    );
+    expect(vi.mocked(api.listOrdersPage).mock.lastCall?.[0]).toMatchObject({
+      status: "paid",
+      q: "gin ",
+    });
+    const table = el.shadowRoot!.querySelector("wt-data-table")!;
+    await table.updateComplete;
+    table.shadowRoot!.querySelector<HTMLElement>("tbody .row-activate")!.click();
+    await expect.poll(() => detail.orderId).toBe(ROW.id);
+    expect(el.shadowRoot!.querySelector("wt-notice")).toBeNull();
+  });
+
   it.each([false, true])(
     "tells the bill's detail whether the session may download its PDF (%s)",
     async (canExport) => {
