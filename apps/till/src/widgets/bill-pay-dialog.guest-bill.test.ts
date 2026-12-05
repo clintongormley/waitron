@@ -21,6 +21,7 @@ afterEach(() => {
 
 const balanceOf = (over: Partial<BillBalance> = {}): BillBalance => ({
   workingOrderId: "wo-4",
+  revision: 0,
   status: "open",
   total: "73.30",
   received: "0.00",

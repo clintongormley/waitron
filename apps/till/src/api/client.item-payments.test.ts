@@ -18,6 +18,7 @@ function jsonResponse(body: unknown, status = 200): Response {
 
 const balance: BillBalance = {
   workingOrderId: "wo-9",
+  revision: 0,
   status: "settled",
   total: "17.50",
   received: "17.50",

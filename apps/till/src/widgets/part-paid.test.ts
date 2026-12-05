@@ -32,6 +32,7 @@ it("shows the original payment and change above the bill’s net payments, pendi
   setLocale("en");
   const balance: BillBalance = {
     workingOrderId: "wo-4",
+    revision: 0,
     status: "open",
     total: "65.50",
     received: "20.00",

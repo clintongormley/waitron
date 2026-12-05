@@ -6451,6 +6451,7 @@ describe("TillApi: a bill's payments", () => {
   };
   const balance: BillBalance = {
     workingOrderId: "wo-1",
+    revision: 0,
     status: "open",
     total: "30.00",
     received: "10.00",

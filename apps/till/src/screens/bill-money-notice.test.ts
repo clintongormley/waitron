@@ -12,6 +12,7 @@ const text = (node: Element | null) => (node?.textContent ?? "").replace(/\s+/g,
 function balance(over: Partial<BillBalance> = {}): BillBalance {
   return {
     workingOrderId: "wo-4",
+    revision: 0,
     status: "open",
     total: "10.00",
     received: "15.00",

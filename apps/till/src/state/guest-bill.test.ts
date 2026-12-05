@@ -18,6 +18,7 @@ import {
 
 const balance = (over: Partial<BillBalance> = {}): BillBalance => ({
   workingOrderId: "wo-1",
+  revision: 4,
   status: "open",
   total: "20.00",
   received: "0.00",
@@ -590,8 +591,30 @@ describe("guestBills", () => {
     expect(view?.total).toBeNull();
   });
 
-  // Two bound portions, each with 0.333 kg of Olives at 1.01 a kilo: the bill list sums each
-  // row's stored 0.34, while Pay's balance prices the portions together, 0.666 kg at 0.67.
+  it("shows no total beside rows read at another revision than Pay's balance", () => {
+    const newer = bill({ revision: 5, total: "43.50" });
+    const three = facts({ lines: [line("b1", 1), line("b2", 2), line("b3", 3)], revision: 5 });
+    const open = paying({
+      balance: balance({ revision: 4, total: "29.00", outstanding: "29.00" }),
+    });
+    const view = at("2026-11-26T20:00:00.000Z")(open, true, newer, three);
+
+    expect(summary(view!)).toEqual([["3", "Beef burger", "43.50", []]]);
+    expect(view?.total).toBeNull();
+  });
+
+  it("shows Pay's total once its balance is read at the rows' revision", () => {
+    const newer = bill({ revision: 5, total: "43.50" });
+    const three = facts({ lines: [line("b1", 1), line("b2", 2), line("b3", 3)], revision: 5 });
+    const open = paying({
+      balance: balance({ revision: 5, total: "43.50", outstanding: "43.50" }),
+    });
+    const view = at("2026-11-26T20:00:00.000Z")(open, true, newer, three);
+
+    expect(summary(view!)).toEqual([["3", "Beef burger", "43.50", []]]);
+    expect(view?.total).toBe("43.50");
+  });
+
   it("shows what Pay charges where the bill list's total differs from it by a rounding", () => {
     const shows = at("2026-11-26T20:00:00.000Z");
     const open = paying({ balance: balance({ total: "2.67", outstanding: "2.67" }) });

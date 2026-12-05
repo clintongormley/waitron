@@ -88,6 +88,7 @@ const tiramisu = line({ lineNo: 3, name: "Tiramisu", unitPriceGross: "6.00", gro
 function balance(over: Partial<BillBalance> = {}): BillBalance {
   return {
     workingOrderId: "wo-4",
+    revision: 0,
     status: "open",
     total: "45.00",
     received: "6.00",

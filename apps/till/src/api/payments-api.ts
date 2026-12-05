@@ -415,6 +415,8 @@ export interface CaptureWarning {
 export interface BillBalance {
   captureWarning?: CaptureWarning;
   workingOrderId: string;
+  /** The bill's revision, read with these figures: the one its lines are read at. */
+  revision: number;
   /** Hand-over at Counter or the end of service at a table. */
   collectedAt?: string;
   /** The sale the bill issued; absent while it has none. */

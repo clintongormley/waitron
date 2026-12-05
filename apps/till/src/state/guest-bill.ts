@@ -85,7 +85,6 @@ export interface GuestBillSource {
   shownAt: string;
   languages: readonly string[];
   language: string;
-  /** The box's total, read with these lines and discounts; null where it was not. */
   total: string | null;
   /** The bill's lines could not be read. */
   failed?: boolean;
@@ -99,7 +98,7 @@ export interface GuestBillView {
   language: string;
   rows: GuestBillRow[];
   billDiscounts: GuestBillDiscount[];
-  /** Null until Pay's balance is read and the rows are the lines read with the party bill. */
+  /** Null until Pay's balance and the party bill are read at the rows' revision. */
   total: string | null;
   failed: boolean;
 }
@@ -237,10 +236,11 @@ export type GuestBillParty = Pick<
 >;
 
 /** The guest's bill for an open Pay, or null where it does not show. The rows are the open bill's
- * lines; the discounts and the total show only while the party bill's revision is the lines'. The
- * total is Pay's balance, what Pay charges, not the party bill's: that one sums each row's stored
- * total, and a dish's bound portions with weighed extras can round a cent apart. The time is taken
- * when a Pay first shows the guest's bill, and the view is kept while its inputs are. */
+ * lines; the discounts show only while the party bill was read at the lines' revision, and the total
+ * only while Pay's balance was too. The total is Pay's balance, what Pay charges, not the party
+ * bill's: that one sums each row's stored total, and a dish's bound portions with weighed extras can
+ * round a cent apart. The time is taken when a Pay first shows the guest's bill, and the view is
+ * kept while its inputs are. */
 export function guestBills(
   now: () => string = () => new Date().toISOString(),
 ): (
@@ -281,7 +281,7 @@ export function guestBills(
       shownAt: shown.at,
       languages: facts.languages,
       language: facts.language,
-      total: paired && open.balance !== null ? open.balance.total : null,
+      total: paired && open.balance?.revision === facts.revision ? open.balance.total : null,
       failed: read?.failed === true,
     });
     last = { inputs, view };

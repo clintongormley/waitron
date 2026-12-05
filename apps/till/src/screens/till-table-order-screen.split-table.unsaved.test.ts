@@ -70,6 +70,7 @@ const tables = ["t7", "t8"].map(
 );
 const balance = (workingOrderId: string, total: string) => ({
   workingOrderId,
+  revision: 0,
   status: "open" as const,
   total,
   received: "0.00",

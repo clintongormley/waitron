@@ -41,6 +41,7 @@ beforeEach(() => setLocale("en"));
 function balanceOf(over: Partial<BillBalance> = {}): BillBalance {
   return {
     workingOrderId: "wo-4",
+    revision: 0,
     status: "open",
     total: "120.00",
     received: "0.00",
@@ -3854,6 +3855,7 @@ it.each(
           handheld: width === 390,
           balance: {
             workingOrderId: "bill",
+            revision: 0,
             status: "open",
             total: "120.00",
             received: "50.00",
