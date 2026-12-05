@@ -4,6 +4,7 @@ import {
   compareDecimal,
   decimal,
   divideDecimal,
+  optionAnswersKey,
   sumDecimals,
   toScale,
   type BillSetMenuState,
@@ -98,7 +99,7 @@ export interface GuestBillView {
   language: string;
   rows: GuestBillRow[];
   billDiscounts: GuestBillDiscount[];
-  /** Null until the box's total is read with the lines the rows show. */
+  /** Null until Pay's balance is read and the rows are the lines read with the party bill. */
   total: string | null;
   failed: boolean;
 }
@@ -119,20 +120,6 @@ function worded(discount: PendingDiscountView): GuestBillDiscount {
         ? { kind: "discount" }
         : { kind: "discount", percentBp: discount.percentBp };
   return { id: discount.id, adjustment, takes: discount.takes };
-}
-
-/** A dish's answers by value, as the receipt compares them: neither their order nor any key order
- * tells two dishes apart. */
-function answersKey(answers: readonly unknown[] | undefined): string {
-  const sorted = (value: unknown): unknown =>
-    value === null || typeof value !== "object"
-      ? value
-      : Object.fromEntries(
-          Object.entries(value)
-            .sort(([x], [y]) => (x < y ? -1 : 1))
-            .map(([key, inner]) => [key, sorted(inner)]),
-        );
-  return JSON.stringify((answers ?? []).map((answer) => JSON.stringify(sorted(answer))).sort());
 }
 
 export function guestBillView(source: GuestBillSource): GuestBillView {
@@ -177,7 +164,7 @@ export function guestBillView(source: GuestBillSource): GuestBillView {
     return JSON.stringify([
       roleOf(dish),
       dish.customerName,
-      answersKey(dish.optionSnapshots),
+      optionAnswersKey(dish.optionSnapshots),
       price(dish),
       extras.map((extra) => [
         extra.customerName,
@@ -250,9 +237,10 @@ export type GuestBillParty = Pick<
 >;
 
 /** The guest's bill for an open Pay, or null where it does not show. The rows are the open bill's
- * lines; the discounts and the total show only beside the lines they were read with: the party
- * bill's revision is the lines', and the box's balance, once read, agrees with its total. The time
- * is taken when a Pay first shows the guest's bill, and the view is kept while its inputs are. */
+ * lines; the discounts and the total show only while the party bill's revision is the lines'. The
+ * total is Pay's balance, what Pay charges, not the party bill's: that one sums each row's stored
+ * total, and a dish's bound portions with weighed extras can round a cent apart. The time is taken
+ * when a Pay first shows the guest's bill, and the view is kept while its inputs are. */
 export function guestBills(
   now: () => string = () => new Date().toISOString(),
 ): (
@@ -282,12 +270,7 @@ export function guestBills(
     if (last?.inputs.every((input, at) => input === inputs[at])) return last.view;
     const read = facts.read?.billId === open.billId ? facts.read : null;
     const lines = read === null || read.failed === true ? [] : facts.lines;
-    const paired =
-      lines.length > 0 &&
-      bill !== undefined &&
-      bill.revision === facts.revision &&
-      (open.balance === null ||
-        compareDecimal(decimal(open.balance.total), decimal(bill.total)) === 0);
+    const paired = lines.length > 0 && bill !== undefined && bill.revision === facts.revision;
     const view = guestBillView({
       lines,
       discounts: paired ? bill.discounts : [],
@@ -298,7 +281,7 @@ export function guestBills(
       shownAt: shown.at,
       languages: facts.languages,
       language: facts.language,
-      total: paired ? bill.total : null,
+      total: paired && open.balance !== null ? open.balance.total : null,
       failed: read?.failed === true,
     });
     last = { inputs, view };

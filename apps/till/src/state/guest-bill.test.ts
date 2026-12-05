@@ -570,8 +570,9 @@ describe("guestBills", () => {
     expect(shows(paying(), false, bill(), facts())).toBeNull();
   });
 
-  it("shows the lines with the party bill's discounts and total read with them", () => {
-    const view = at("2026-11-26T20:00:00.000Z")(paying(), true, bill(), facts());
+  it("shows the lines with the party bill's discounts and Pay's total beside them", () => {
+    const open = paying({ balance: balance({ total: "29.00", outstanding: "29.00" }) });
+    const view = at("2026-11-26T20:00:00.000Z")(open, true, bill(), facts());
 
     expect(summary(view!)).toEqual([["2", "Beef burger", "29.00", []]]);
     expect(view?.billDiscounts.map(({ id }) => id)).toEqual(["d-bill"]);
@@ -581,19 +582,31 @@ describe("guestBills", () => {
 
   it("shows no total or discounts beside lines read at another revision", () => {
     const newer = bill({ revision: 5, total: "43.50" });
-    const view = at("2026-11-26T20:00:00.000Z")(paying(), true, newer, facts());
+    const open = paying({ balance: balance({ total: "43.50", outstanding: "43.50" }) });
+    const view = at("2026-11-26T20:00:00.000Z")(open, true, newer, facts());
 
     expect(summary(view!)).toEqual([["2", "Beef burger", "29.00", []]]);
     expect(view?.billDiscounts).toEqual([]);
     expect(view?.total).toBeNull();
   });
 
-  it("shows no total while the box's balance reads another total than the lines'", () => {
+  // Two bound portions, each with 0.333 kg of Olives at 1.01 a kilo: the bill list sums each
+  // row's stored 0.34, while Pay's balance prices the portions together, 0.666 kg at 0.67.
+  it("shows what Pay charges where the bill list's total differs from it by a rounding", () => {
     const shows = at("2026-11-26T20:00:00.000Z");
-    const open = paying({ balance: balance({ total: "43.50", outstanding: "43.50" }) });
-    expect(shows(open, true, bill(), facts())?.total).toBeNull();
-    const agreeing = paying({ balance: balance({ total: "29.00", outstanding: "29.00" }) });
-    expect(shows(agreeing, true, bill(), facts())?.total).toBe("29.00");
+    const open = paying({ balance: balance({ total: "2.67", outstanding: "2.67" }) });
+    const view = shows(open, true, bill({ total: "2.68" }), facts());
+
+    expect(view?.total).toBe("2.67");
+    expect(view?.billDiscounts.map(({ id }) => id)).toEqual(["d-bill"]);
+  });
+
+  it("shows no total until Pay's balance is read", () => {
+    const view = at("2026-11-26T20:00:00.000Z")(paying(), true, bill(), facts());
+
+    expect(summary(view!)).toEqual([["2", "Beef burger", "29.00", []]]);
+    expect(view?.billDiscounts.map(({ id }) => id)).toEqual(["d-bill"]);
+    expect(view?.total).toBeNull();
   });
 
   it("shows the lines with no total while the party bill is not read", () => {

@@ -3,6 +3,7 @@ import {
   decimal,
   compareDecimal,
   divideDecimal,
+  grossOf,
   isZeroDecimal,
   multiplyDecimal,
   percentOf,
@@ -203,14 +204,13 @@ function grossRows(rows: readonly PricingRow[]): GrossLines {
     ...(row.setMenuRole == null ? {} : { setMenuRole: row.setMenuRole }),
     vatRates: row.vatRates,
     grossUnitPrice: toScale(row.grossUnit, MONEY_SCALE),
-    lineGross:
+    lineGross: grossOf(
+      row.grossUnit,
+      row.quantity,
       row.priceQuantity === undefined
-        ? toScale(multiplyDecimal(row.grossUnit, decimal(row.quantity)), MONEY_SCALE)
-        : divideDecimal(
-            multiplyDecimal(row.grossUnit, decimal(row.quantity)),
-            decimal(assertQuantityPrecision(row.priceQuantity, 3, { positive: true })),
-            MONEY_SCALE,
-          ),
+        ? undefined
+        : assertQuantityPrecision(row.priceQuantity, 3, { positive: true }),
+    ),
   }));
   return { lines, total: sumDecimals(lines.map((line) => line.lineGross)) };
 }

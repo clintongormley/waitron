@@ -3,12 +3,11 @@ import {
   addDecimal,
   compareDecimal,
   decimal,
-  divideDecimal,
   grossOf,
   isZeroDecimal,
   joinCustomerPresentationText,
   multiplyDecimal,
-  MONEY_SCALE,
+  optionAnswersKey,
   subtractDecimal,
   type Decimal,
   type OptionSnapshot,
@@ -213,14 +212,7 @@ export function listGrossOf(
   listUnit: Decimal | null,
 ): { listGross?: string } {
   if (listUnit === null) return {};
-  const listGross =
-    line.priceQuantity === undefined
-      ? grossOf(listUnit, line.quantity)
-      : divideDecimal(
-          multiplyDecimal(listUnit, decimal(line.quantity)),
-          decimal(line.priceQuantity),
-          MONEY_SCALE,
-        );
+  const listGross = grossOf(listUnit, line.quantity, line.priceQuantity);
   return compareDecimal(listGross, line.lineGross) === 0 ? {} : { listGross };
 }
 
@@ -393,19 +385,6 @@ function samePrinting(a: LineGroup, b: LineGroup, oneRate: boolean): boolean {
 
 function answersKey(dish: TillSaleLine): string {
   return optionAnswersKey(dish.optionSnapshots);
-}
-
-/** A dish's answers by value: neither their order nor any key order tells two dishes apart. */
-export function optionAnswersKey(answers: readonly unknown[] | null | undefined): string {
-  const sorted = (value: unknown): unknown =>
-    value === null || typeof value !== "object"
-      ? value
-      : Object.fromEntries(
-          Object.entries(value)
-            .sort(([x], [y]) => (x < y ? -1 : 1))
-            .map(([key, inner]) => [key, sorted(inner)]),
-        );
-  return JSON.stringify((answers ?? []).map((answer) => JSON.stringify(sorted(answer))).sort());
 }
 
 function groupable(line: TillSaleLine): boolean {

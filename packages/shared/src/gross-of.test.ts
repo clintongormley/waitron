@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { grossOf } from "./money.js";
+import { MONEY_SCALE, decimal, divideDecimal, grossOf, multiplyDecimal, toScale } from "./money.js";
 
 describe("grossOf", () => {
   it("multiplies a unit price by an integer-valued quantity to money scale", () => {
@@ -33,5 +33,44 @@ describe("grossOf", () => {
 
   it("validates each operand through `decimal`, rejecting a non-decimal string", () => {
     expect(() => grossOf("abc", "1")).toThrow();
+  });
+
+  describe("per the quantity a price buys", () => {
+    const perPriceQuantity = (unitPrice: string, quantity: string, priceQuantity: string) =>
+      divideDecimal(
+        multiplyDecimal(decimal(unitPrice), decimal(quantity)),
+        decimal(priceQuantity),
+        MONEY_SCALE,
+      );
+
+    it.each([
+      ["1.20", "0.500", "0.100", "6.00"],
+      ["1.20", "0.333", "0.100", "4.00"],
+      ["1.20", "50.000", "50.000", "1.20"],
+      ["0.99", "0.125", "0.250", "0.50"],
+      ["-0.99", "0.125", "0.250", "-0.50"],
+    ])("prices %s for %s at a price per %s as the box's line total", (unit, qty, per, gross) => {
+      expect(grossOf(unit, qty, per)).toBe(gross);
+      expect(grossOf(unit, qty, per)).toBe(perPriceQuantity(unit, qty, per));
+    });
+
+    it.each([
+      ["2.005", "1"],
+      ["-2.005", "1"],
+      ["2.004", "1"],
+      ["6.60", "0.010"],
+      ["0.10", "3"],
+      ["5", "3"],
+    ])("gives %s × %s the same with no quantity named or a price per 1", (unit, qty) => {
+      const before = toScale(multiplyDecimal(decimal(unit), decimal(qty)), MONEY_SCALE);
+      expect(grossOf(unit, qty)).toBe(before);
+      expect(grossOf(unit, qty, "1")).toBe(before);
+      expect(grossOf(unit, qty, "1.000")).toBe(before);
+      expect(perPriceQuantity(unit, qty, "1")).toBe(before);
+    });
+
+    it("refuses a price quantity of zero", () => {
+      expect(() => grossOf("1.20", "1", "0")).toThrow();
+    });
   });
 });
