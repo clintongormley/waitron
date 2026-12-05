@@ -30,6 +30,8 @@ export const servicePeriodStyles = css`
   }
 `;
 
+export const tableServicePeriodStyles = [servicePeriodStyles, receiptStatusStyles];
+
 export function servicePeriod(
   service: MenuState["service"] | null,
   departmentName: string,
