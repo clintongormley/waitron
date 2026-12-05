@@ -131,15 +131,17 @@ it("each row opens its own editor and department menus offer Edit, Add a zone an
     table.shadowRoot!.querySelector('[data-row-key="zone:z1"]'),
     "the editable zone row is shown",
   ).not.toBeNull();
-  await userEvent.click(
-    table.shadowRoot!.querySelector('[data-row-key="department:d1"] .row-activate')!,
-  );
-  await userEvent.click(table.shadowRoot!.querySelector('[data-row-key="zone:z1"] .row-activate')!);
+  const departmentLink = table.shadowRoot!.querySelector(
+    'tr[data-row-key="department:d1"] a.row-activate',
+  )!;
+  const zoneLink = table.shadowRoot!.querySelector('tr[data-row-key="zone:z1"] a.row-activate')!;
+  await userEvent.click(departmentLink);
+  await userEvent.click(zoneLink);
   expect(opened.mock.calls.map(([event]) => (event as CustomEvent).detail)).toEqual([
-    { departmentId: "d1" },
+    { departmentId: "d1", opener: departmentLink },
   ]);
   expect(zone.mock.calls.map(([event]) => (event as CustomEvent).detail)).toEqual([
-    { zoneId: "z1" },
+    { zoneId: "z1", opener: zoneLink },
   ]);
   const menu = table.shadowRoot!.querySelector('[data-row-key="department:d1"] wt-row-actions')!;
   expect(
