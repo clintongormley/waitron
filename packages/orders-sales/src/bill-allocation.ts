@@ -27,8 +27,8 @@ export interface BillFunds {
 }
 
 /**
- * `addedTip` is what the payer adds on top of what the payment's own rule makes a tip: for cash,
- * the part of the change the operator marks as a tip; for a card, the amount charged above `due`.
+ * `addedTip` is what the payer adds on top of what the payment's own rule makes a tip: for a card,
+ * the amount charged above `due`. The box accepts one with cash, though no till screen sends it.
  */
 export type AllocationPayment =
   { method: "cash"; tendered: Decimal; addedTip: Decimal } | { method: "card"; addedTip: Decimal };

@@ -138,7 +138,7 @@ it("manual card references compare trimmed values and keep invalid money disting
   expect(app.requests).toHaveLength(1);
   expect(unload()).toBe(true);
 });
-it("Escape from cash confirmation asks only for the staged tip and retains payment entry", async () => {
+it("Escape from cash confirmation returns to Cash at once, keeping the cash typed", async () => {
   const { app, form } = await mount({ quiet: true });
   await openCash(form);
   const pad = form.shadowRoot!.querySelector("till-numeric-pad")!;
@@ -159,19 +159,9 @@ it("Escape from cash confirmation asks only for the staged tip and retains payme
     charged: null,
   };
   await form.updateComplete;
-  click(form, "input[name=leaveTip][value=part]");
-  await form.updateComplete;
-  await fill(form, "tipAmount", "2.00");
   await userEvent.keyboard("{Escape}");
-  expect((await question(app)).open).toBe(true);
-  expect(app.edits).toBe(0);
-  await answer(app, "keep");
-  expect(
-    form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=tipAmount]")!.value,
-  ).toBe("2.00");
-  await userEvent.keyboard("{Escape}");
-  await answer(app, "discard");
   await expect.poll(() => app.edits).toBe(1);
+  expect((await question(app)).open).toBe(false);
   form.asked = null;
   form.preview = null;
   await form.updateComplete;
@@ -474,30 +464,38 @@ function cashBack(form: TillBillPayDialog): void {
     .dispatchEvent(new CustomEvent("wt-back", { bubbles: true, composed: true }));
 }
 
-for (const handheld of [false, true])
-  it(`on the Cash screen${handheld ? " of a handheld" : ""}, Discard clears chosen cash`, async () => {
-    const { app, form } = await mount({ quiet: true, handheld });
-    expect(unload()).toBe(false);
-    await openCash(form);
+for (const route of ["Back", "Escape"] as const)
+  for (const handheld of [false, true])
+    it(`${route} from the Cash screen${handheld ? " of a handheld" : ""} leaves at once, forgetting chosen cash and taking nothing`, async () => {
+      const { app, form } = await mount({ quiet: true, handheld });
+      expect(unload()).toBe(false);
+      await openCash(form);
 
-    const tile = [
-      ...form.shadowRoot!.querySelectorAll<HTMLElementTagNameMap["wt-choice-tile"]>(
-        "[data-cash-tile]",
-      ),
-    ].find((tile) => tile.label === "€15")!;
-    tile.click();
-    await form.updateComplete;
-    expect(unload()).toBe(true);
-    cashBack(form);
-    await expect.poll(async () => (await question(app)).open).toBe(true);
-    await answer(app, "keep");
-    expect(tile.selected).toBe(true);
-    cashBack(form);
-    await answer(app, "discard");
+      const tiles = () => [
+        ...form.shadowRoot!.querySelectorAll<HTMLElementTagNameMap["wt-choice-tile"]>(
+          "[data-cash-tile]",
+        ),
+      ];
+      tiles()
+        .find((tile) => tile.label === "€15")!
+        .click();
+      await form.updateComplete;
+      expect(unload()).toBe(true);
+      if (route === "Back") cashBack(form);
+      else await userEvent.keyboard("{Escape}");
 
-    await expect.poll(() => form.shadowRoot!.querySelector("[data-cash-pay]")).toBeNull();
-    expect(unload()).toBe(false);
-  });
+      await expect.poll(() => form.shadowRoot!.querySelector("[data-cash-pay]")).toBeNull();
+      expect((await question(app)).open).toBe(false);
+      expect(app.closes).toBe(0);
+      expect(unload()).toBe(false);
+      expect(app.requests).toEqual([]);
+      expect(app.confirms).toBe(0);
+
+      click(form, "[data-quiet-pay-cash]");
+      await form.updateComplete;
+      expect(tiles().length).toBeGreaterThan(0);
+      expect(tiles().some((tile) => tile.selected)).toBe(false);
+    });
 
 it.each(["untouched", "typed"])(
   "Back from %s Cash preserves the edited Pay amount",
@@ -512,7 +510,6 @@ it.each(["untouched", "typed"])(
       await form.updateComplete;
     }
     cashBack(form);
-    if (cash === "typed") await answer(app, "discard");
 
     await expect.poll(() => form.shadowRoot!.querySelector("[data-cash-pay]")).toBeNull();
     expect((await question(app)).open).toBe(false);
@@ -555,4 +552,36 @@ it("Escape closes an unanswered payment window whose ordinary form is clean", as
   await userEvent.keyboard("{Escape}");
   await expect.poll(() => app.closes).toBe(1);
   expect(app.confirms).toBe(0);
+});
+
+it("browser Back from Cash while the payment is being sent keeps Cash and leaves nothing", async () => {
+  const { app, form } = await mount({ quiet: true });
+  await openCash(form);
+  form.busy = true;
+  await form.updateComplete;
+  let left = 0;
+
+  expect(await form.requestPayChildBack("cash", () => void left++)).toBe("kept");
+  expect([left, app.edits]).toEqual([0, 0]);
+});
+
+it("browser Back from Cash under an open confirmation goes back to the confirmation's own edit", async () => {
+  const { app, form } = await mount({ quiet: true });
+  await openCash(form);
+  form.asked = {
+    choice: { kind: "contribution", amount: "10.00" },
+    pay: { method: "cash", tendered: "20.00" },
+  };
+  form.preview = {
+    kind: "allocated",
+    applied: "10.00",
+    tip: "0.00",
+    change: "10.00",
+    charged: null,
+  };
+  await form.updateComplete;
+  let left = 0;
+
+  expect(await form.requestPayChildBack("cash", () => void left++)).toBe("kept");
+  expect([left, app.edits]).toEqual([0, 1]);
 });

@@ -165,6 +165,12 @@ describe("itemsChoiceOf", () => {
       itemsAsk({ choice, pay: { method: "card" }, card: { entry: "manual", externalRef: "7" } }),
     ).toEqual({ picks, method: "card" });
   });
+
+  it("refuses to ask for items without an items choice", () => {
+    expect(() => itemsAsk({ choice: { kind: "whole" }, pay: { method: "card" } })).toThrow(
+      "Pay for items needs an items choice",
+    );
+  });
 });
 
 describe("itemsAllocated", () => {
@@ -329,10 +335,10 @@ describe("itemsRequestOf", () => {
     });
   });
 
-  it("a cash request carries what was handed over and the tip left", () => {
+  it("a cash request carries what was handed over", () => {
     const cash: PayRequest = {
       choice: itemsAsked.choice,
-      pay: { method: "cash", tendered: "10", addedTip: "1.00" },
+      pay: { method: "cash", tendered: "10" },
     };
 
     expect(
@@ -351,8 +357,20 @@ describe("itemsRequestOf", () => {
       applied: "3.00",
       tip: "0.00",
       tendered: "10",
-      addedTip: "1.00",
     });
+  });
+
+  it("a card request carries the tip added on Pay", () => {
+    const tipped: PayRequest = { ...itemsAsked, pay: { method: "card", addedTip: "1.00" } };
+
+    expect(
+      itemsRequestOf({
+        ...itemsConfirmation(tipped),
+        submissionId: "sub-1",
+        items,
+        shownInvoice: null,
+      }).addedTip,
+    ).toBe("1.00");
   });
 
   it("a reader request names the reader and the practice outcome", () => {
@@ -599,27 +617,11 @@ describe("counterItemsEditFor", () => {
         .fn()
         .mockResolvedValue({ workingOrderId: "wo-4", partyId: null, edit: stored }),
     }) as unknown as TillApi & { getFindBill: ReturnType<typeof vi.fn> };
-  const preview = { kind: "allocated" } as AllocationPreview;
 
-  it("sends again the edit state a confirmation's preview was asked with, reading nothing", async () => {
+  it("reads the bill's edit state", async () => {
     const api = reading();
 
-    await expect(
-      counterItemsEditFor(api, { billId: "wo-4", preview, expectedEdit: edit }),
-    ).resolves.toBe(edit);
-    expect(api.getFindBill).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    ["before a preview", { billId: "wo-4", preview: null, expectedEdit: edit }],
-    [
-      "when the held one is another bill's",
-      { billId: "wo-4", preview, expectedEdit: { ...edit, billId: "wo-2" } },
-    ],
-  ])("reads the bill's edit state %s", async (_, open) => {
-    const api = reading();
-
-    await expect(counterItemsEditFor(api, open)).resolves.toEqual({ ...edit, editorVersion: 5 });
+    await expect(counterItemsEditFor(api, "wo-4")).resolves.toEqual({ ...edit, editorVersion: 5 });
     expect(api.getFindBill).toHaveBeenCalledOnce();
   });
 
@@ -635,7 +637,7 @@ describe("counterItemsEditFor", () => {
         ),
     } as unknown as TillApi;
     const settled = vi.fn();
-    const read = counterItemsEditFor(api, { billId: "wo-4", preview: null, expectedEdit: null });
+    const read = counterItemsEditFor(api, "wo-4");
     read.catch(settled);
 
     await vi.advanceTimersByTimeAsync(TABLE_REQUEST_LIMIT_MS - 1);
@@ -709,6 +711,8 @@ describe("Pay for items on a printed full invoice", () => {
       unmarked,
       // Set for a full invoice, but the box gives its items a receipt: never printed, or moved.
       reopened,
+      // The box says the items start as a full invoice, but the bill names no recipient for one.
+      { ...reopenedFromFull, invoiceType: "F2" as const, recipient: null },
     ];
     for (const bill of cases) expect(payItemsInvoiceOf(bill, undefined, null)).toBeNull();
   });

@@ -186,7 +186,6 @@ const lineText = (el: TillApp) =>
 async function payCash(el: TillApp) {
   await type(el, "tendered", "50");
   await press(el, "[data-pay-continue]");
-  await press(el, "[data-pay-confirm]");
 }
 
 describe("till-app: Pay for items on a printed full invoice", () => {
@@ -340,6 +339,7 @@ describe("till-app: Pay for items on a printed full invoice", () => {
 
     await pressPayDish(el, 3);
     await payCash(el);
+    await press(el, "[data-pay-confirm]");
     expect(vi.mocked(api.previewItemPayment).mock.calls.at(-1)![1]).not.toHaveProperty("invoice");
     expect(vi.mocked(api.payForItems).mock.calls[1]![1]).not.toHaveProperty("invoice");
   });
@@ -531,7 +531,7 @@ describe("till-app: Pay for items on a printed full invoice", () => {
   });
 
   it.each(["en", "es"] as const)(
-    "the Items review, Cash and its confirmation say in %s that a corrective invoice cancels the printed full invoice",
+    "the Items review and Cash say in %s that a corrective invoice cancels the printed full invoice",
     async (locale) => {
       const { el } = await payForTarta();
       await vi.waitFor(() => expect(payInvoiceLine(el)?.invoice).toBeTruthy());
@@ -548,8 +548,6 @@ describe("till-app: Pay for items on a printed full invoice", () => {
       expect(text(inDialog(el, "[data-pay-own-bill]"))).toBe(warning);
       await choosePayMethod(el, "cash");
       await type(el, "tendered", "50");
-      expect(text(inDialog(el, "[data-pay-own-bill]"))).toBe(warning);
-      await press(el, "[data-pay-continue]");
       expect(text(inDialog(el, "[data-pay-own-bill]"))).toBe(warning);
     },
   );

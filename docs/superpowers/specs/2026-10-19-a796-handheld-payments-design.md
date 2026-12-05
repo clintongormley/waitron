@@ -422,7 +422,7 @@ phone last chose Lector 2 and the Barra receipt printer.
    **2026-11-20:** The profile-save behavior has changed. See the dated note under question 18.
 
 5. **Tip.** Unchanged: where tips are on, the card form has "Propina con tarjeta (opcional)" and
-   cash offers "Dejar de propina". Everything else about tips is A793's design (not approved; back
+   cash offers "Dejar de propina" (2026-12-04: no longer: Cash asks no tip question; owner: "drop it. tips in waitron attract tax. tips in cash that nobody knows about don't"). Everything else about tips is A793's design (not approved; back
    to brainstorm, [2026-10-18-a793-tips-design.md](2026-10-18-a793-tips-design.md)). This design
    keeps only the seam: the till asks for the tip before the card is charged.
 6. **Today's confirmation step** (picture 2, right): the amounts and the charge button. There is

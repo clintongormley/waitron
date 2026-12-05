@@ -165,9 +165,7 @@ function quoteReader(
 ): (asked: PayDialog.PayRequest) => Promise<QuoteRead> {
   const editForQuote = async () => {
     const { expectedEdit, readCounterEdit } = previewEdit(edit, { surface }, request.asked.choice);
-    return readCounterEdit
-      ? counterItemsEditFor(api, { billId, preview: null, expectedEdit })
-      : expectedEdit;
+    return readCounterEdit ? counterItemsEditFor(api, billId) : expectedEdit;
   };
   let checkedEdit: Promise<BillEditExpected | null> | undefined;
   return async (asked) => {

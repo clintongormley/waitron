@@ -1406,132 +1406,6 @@ describe("till-bill-pay-dialog: confirming cash", () => {
     expect(scope(el)).toContain("Paella");
   });
 
-  it("asks again with all the change left as a tip", async () => {
-    const el = await mount();
-    const first = await toConfirm(el, cashPreview("35.00", "15.00"));
-    const asked = capture<PayRequest>(el, "bill-pay-preview");
-
-    await pick(el, "leaveTip", "all");
-
-    expect(asked).toEqual([
-      { ...first, pay: { method: "cash", tendered: "50", addedTip: "15.00" } },
-    ]);
-  });
-
-  it("asks again with part of the change left as a tip, then gives it all back as change", async () => {
-    const el = await mount();
-    const first = await toConfirm(el, cashPreview("35.00", "15.00"));
-    const asked = capture<PayRequest>(el, "bill-pay-preview");
-
-    await pick(el, "leaveTip", "part");
-    await type(el, "tipAmount", "5");
-    await click(el, "[data-pay-confirm]");
-    el.asked = asked[0]!;
-    el.preview = cashPreview("35.00", "10.00", "5.00");
-    await el.updateComplete;
-    await pick(el, "leaveTip", "none");
-
-    expect(asked).toEqual([
-      { ...first, pay: { method: "cash", tendered: "50", addedTip: "5" } },
-      first,
-    ]);
-    expect(text(root(el).querySelector("[data-pay-tip]"))).toContain(money("5.00"));
-  });
-
-  it("keeps the existing cash-change entry on the keyboard", async () => {
-    const el = await mount();
-    const first = await toConfirm(el, cashPreview("35.00", "15.00"));
-    const asked = capture<PayRequest>(el, "bill-pay-preview");
-    await pick(el, "leaveTip", "part");
-    expect(root(el).querySelector("till-numeric-pad")).toBeNull();
-    field(el, "tipAmount")!.shadowRoot!.querySelector("input")!.focus();
-    await userEvent.keyboard("5{Enter}");
-    expect(asked).toEqual([{ ...first, pay: { method: "cash", tendered: "50", addedTip: "5" } }]);
-  });
-
-  it("refuses a tip larger than the change beside the tip, and holds the payment until it is fixed", async () => {
-    const el = await mount();
-    await toConfirm(el, cashPreview("35.00", "15.00"));
-    const confirmed = capture(el, "bill-pay-confirm");
-
-    await pick(el, "leaveTip", "part");
-    await type(el, "tipAmount", "20");
-    await click(el, "[data-pay-confirm]");
-
-    expect(field(el, "tipAmount")!.error).toBe(
-      t("bill_pay.tip_amount_invalid").replace("{amount}", money("15.00")),
-    );
-    expect(actions(el).error).toBe(t("form.fix_fields"));
-    expect(button(el, "[data-pay-confirm]").disabled).toBe(true);
-    expect(confirmed).toEqual([]);
-    await type(el, "tipAmount", "15");
-    expect(button(el, "[data-pay-confirm]").disabled).toBe(false);
-  });
-
-  async function contributed() {
-    const el = await mount({ way: "contribution", amount: "35.00" });
-    await type(el, "tendered", "50");
-    const first = await previewed(el, cashPreview("35.00", "15.00"));
-    return { el, first };
-  }
-
-  /** 10.00 of change, with 5.00 of it already shown as the tip. */
-  async function tipShown() {
-    const { el, first } = await contributed();
-    const asked = capture<PayRequest>(el, "bill-pay-preview");
-    await pick(el, "leaveTip", "part");
-    await type(el, "tipAmount", "5");
-    await click(el, "[data-pay-confirm]");
-    el.asked = asked[0]!;
-    el.preview = cashPreview("35.00", "10.00", "5.00");
-    await el.updateComplete;
-    asked.length = 0;
-    return { el, first, asked };
-  }
-
-  it("refuses a tip of nothing beside the tip, and holds the payment", async () => {
-    const { el } = await contributed();
-    const asked = capture(el, "bill-pay-preview");
-    const confirmed = capture(el, "bill-pay-confirm");
-
-    await pick(el, "leaveTip", "part");
-    await type(el, "tipAmount", "0");
-    await click(el, "[data-pay-confirm]");
-
-    expect(field(el, "tipAmount")!.error).toBe(
-      t("bill_pay.tip_amount_invalid").replace("{amount}", money("15.00")),
-    );
-    expect(button(el, "[data-pay-confirm]").disabled).toBe(true);
-    expect(asked).toEqual([]);
-    expect(confirmed).toEqual([]);
-  });
-
-  it("with a tip already shown, part takes up to the change and that tip together", async () => {
-    const { el, first, asked } = await tipShown();
-
-    await type(el, "tipAmount", "15");
-    await click(el, "[data-pay-confirm]");
-    expect(asked).toEqual([{ ...first, pay: { method: "cash", tendered: "50", addedTip: "15" } }]);
-
-    await type(el, "tipAmount", "15.01");
-    expect(field(el, "tipAmount")!.error).toBe(
-      t("bill_pay.tip_amount_invalid").replace("{amount}", money("15.00")),
-    );
-    expect(button(el, "[data-pay-confirm]").disabled).toBe(true);
-    await click(el, "[data-pay-confirm]");
-    expect(asked).toHaveLength(1);
-  });
-
-  it("with a tip already shown, all of the change asks for the change and that tip together", async () => {
-    const { el, first, asked } = await tipShown();
-
-    await pick(el, "leaveTip", "all");
-
-    expect(asked).toEqual([
-      { ...first, pay: { method: "cash", tendered: "50", addedTip: "15.00" } },
-    ]);
-  });
-
   it("takes the payment it showed", async () => {
     const el = await mount();
     await toConfirm(el, cashPreview("35.00", "15.00"));
@@ -1574,56 +1448,10 @@ describe("till-bill-pay-dialog: confirming a card", () => {
     expect(text(root(el).querySelector("[data-pay-tip]"))).toContain(money("10.00"));
     expect(text(root(el).querySelector("[data-pay-charged]"))).toContain(money("50.00"));
     expect(root(el).querySelector("[data-pay-change]")).toBeNull();
-    expect(root(el).querySelector('input[name="leaveTip"]')).toBeNull();
   });
 });
 
 describe("till-bill-pay-dialog: moving between steps", () => {
-  it("takes a card straight away after going back from cash with part of the change marked as a tip", async () => {
-    const el = await mount({ way: "contribution" });
-    await type(el, "amount", "40");
-    await type(el, "tendered", "50");
-    await previewed(el, cashPreview("40.00", "10.00"));
-    await pick(el, "leaveTip", "part");
-    await click(el, "[data-pay-back]");
-    el.asked = null;
-    el.preview = null;
-    await el.updateComplete;
-    await pick(el, "method", "card");
-    await type(el, "cardTip", "5");
-    await previewed(el, {
-      kind: "allocated",
-      applied: "40.00",
-      tip: "5.00",
-      change: null,
-      charged: "45.00",
-    });
-    const confirmed = capture(el, "bill-pay-confirm");
-
-    await click(el, "[data-pay-confirm]");
-
-    expect(confirmed).toHaveLength(1);
-  });
-
-  it("takes the payment when the tip typed is the tip already shown", async () => {
-    const el = await mount({ way: "contribution" });
-    await type(el, "amount", "40");
-    await type(el, "tendered", "50");
-    const first = await previewed(el, cashPreview("40.00", "10.00"));
-    await pick(el, "leaveTip", "part");
-    await type(el, "tipAmount", "4");
-    el.asked = { ...first, pay: { method: "cash", tendered: "50", addedTip: "4" } };
-    el.preview = cashPreview("40.00", "6.00", "4.00");
-    await el.updateComplete;
-    const asked = capture(el, "bill-pay-preview");
-    const confirmed = capture(el, "bill-pay-confirm");
-
-    await click(el, "[data-pay-confirm]");
-
-    expect(asked).toEqual([]);
-    expect(confirmed).toHaveLength(1);
-  });
-
   it("drops an item it was paying for when it is unticked, and steps its units back up", async () => {
     const el = await mount();
     await pick(el, "line", "1");
@@ -1738,7 +1566,7 @@ describe("till-bill-pay-dialog: refusals and answers", () => {
   it.each([
     ["a field the form does not show", { field: "lines" }, "cash"],
     ["the cash handed over, on a card", { field: "tendered" }, "card"],
-    ["a tip left from cash change", { field: "addedTip" }, "cash"],
+    ["a card tip, with cash chosen", { field: "addedTip" }, "cash"],
   ] as const)("puts a refusal naming %s above the action", async (_case, named, method) => {
     const el = await mount({ way: "contribution" });
     if (method === "card") await pick(el, "method", "card");
@@ -1823,16 +1651,6 @@ describe("till-bill-pay-dialog: a venue that takes no tips", () => {
     await pick(el, "method", "card");
 
     expect(field(el, "cardTip")).toBeNull();
-  });
-
-  it("offers no tip from cash change", async () => {
-    const el = await mount({ tipsEnabled: false });
-    await pick(el, "line", "1");
-    await type(el, "tendered", "50");
-    await previewed(el, cashPreview("35.00", "15.00"));
-
-    expect(text(root(el).querySelector("[data-pay-change]"))).toContain(money("15.00"));
-    expect(root(el).querySelector("[data-leave-tip]")).toBeNull();
   });
 
   it("confirms a card by what the bill takes and what the card is charged, with no tip", async () => {
@@ -4060,6 +3878,21 @@ describe("till-bill-pay-dialog: the payer's own receipt", () => {
       ).toBe("secondary");
     },
   );
+
+  it("asks only for the receipt about cash with change, with tips on: no tip from the change, no Tip row", async () => {
+    const el = await confirming({ kind: "contribution", amount: "30.00" }, "30.00", {
+      tipsEnabled: true,
+      asked: {
+        choice: { kind: "contribution", amount: "30.00" },
+        pay: { method: "cash", tendered: "50.00" },
+      },
+      preview: cashPreview("30.00", "20.00"),
+    });
+
+    expect(question(el)).not.toBeNull();
+    expect(text(root(el).querySelector("[data-pay-change]"))).toContain(money("20.00"));
+    expect(root(el).querySelector("[data-pay-tip]")).toBeNull();
+  });
 
   it("Yes sends ownReceipt, No sends without it", async () => {
     const el = await confirming({ kind: "contribution", amount: "30.00" });

@@ -83,10 +83,9 @@ export function moneyPlus(a: string, b: string): Decimal {
   return toScale(addDecimal(decimal(a), decimal(b)), MONEY_SCALE);
 }
 
-/** How it is paid. `addedTip` is, for cash, the part of the change left as a tip and, for a card,
- * what is charged above what is due. */
+/** How it is paid. `addedTip` is what a card is charged above what is due; cash carries no tip. */
 export type PayMethod =
-  { method: "cash"; tendered: string; addedTip?: string } | { method: "card"; addedTip?: string };
+  { method: "cash"; tendered: string } | { method: "card"; addedTip?: string };
 
 /** The ask for a payment; chosen items are asked for as the whole of the bill they are paid on. */
 export function paymentAsk(
@@ -104,7 +103,7 @@ export function paymentAsk(
           expectedEdit,
         };
   if (pay.method === "cash") ask.tendered = pay.tendered;
-  if (pay.addedTip !== undefined) ask.addedTip = pay.addedTip;
+  else if (pay.addedTip !== undefined) ask.addedTip = pay.addedTip;
   return ask;
 }
 
@@ -231,8 +230,6 @@ export function unansweredAfter<S extends { unconfirmed?: boolean }>(
 
 function billPaymentUnconfirmed(error: unknown, earlierUnanswered: boolean): boolean {
   const code = (error as { code?: unknown } | null)?.code;
-  if ((typeof code === "string" && FRESH_ID_AFTER.has(code)) || paymentNotRecorded(error))
-    return false;
   if (refusedBeforeRoute(error)) return earlierUnanswered;
   // Raised only after the route's submission lookup found no payment, inside a transaction it
   // undoes: nothing is recorded under this id.
@@ -266,12 +263,9 @@ export interface DialogRefusal {
 /** The longest reason a refund or an unpaid departure is sent with. */
 export const REASON_MAX = 500;
 
-/** The box found the cash handed over, or the tip left from it, too little for the payment. */
+/** The box found the cash handed over too little for the payment. */
 export function cashShort(refusal: PayRefusal | null | undefined): boolean {
-  return (
-    refusal?.code === "management.request_invalid" &&
-    (refusal.field === "tendered" || refusal.field === "addedTip")
-  );
+  return refusal?.code === "management.request_invalid" && refusal.field === "tendered";
 }
 
 /**

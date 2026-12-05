@@ -7,7 +7,8 @@ import {
 import type { OutsideCardDetails } from "../api/payments-api.js";
 import { choiceRowStyles } from "./choice-styles.js";
 import { recoveryLink } from "./recovery-refusal.js";
-import { cashDraft, cashPay, cashPayStyles } from "./cash-pay.js";
+import { cashDraft, cashPay, cashPayStyles, type CashScreen } from "./cash-pay.js";
+import { CashFit, compactKeys } from "./compact-keys.js";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { compareDecimal, decimal, formatMoney, subtractDecimal } from "@waitron/shared";
@@ -191,6 +192,8 @@ export class TillPresentedPayDialog extends LitElement {
   #leave?: LeaveCoordinator;
   #entry?: DraftScope<EntryDraft>;
   #cash?: DraftScope<string>;
+  readonly #compactKeys = compactKeys(this);
+  readonly #cashFit = new CashFit(this, this.#compactKeys);
   #methodBeforeCash: Method = "card";
   readonly #baseline: EntryDraft = { externalRef: "", outside: {} };
   readonly #beforeClose = async (reason: LeaveReason): Promise<boolean> => {
@@ -482,6 +485,13 @@ export class TillPresentedPayDialog extends LitElement {
       this.#cash?.changed();
       this.#changed("tendered");
     };
+    const shown: Pick<CashScreen, "refusal" | "notices"> = {
+      refusal:
+        this.shownRefusal === null || this.#refusalField() === "tendered"
+          ? ""
+          : refusalText(this.shownRefusal, { checkTime: this.checkTimeOffered }),
+      notices: [payNotice(this.notice)],
+    };
     return cashPay({
       billName: this.billName,
       due: typedAmount(this.amount) === null ? null : this.amount,
@@ -489,9 +499,10 @@ export class TillPresentedPayDialog extends LitElement {
       typed: this.cashTyped,
       change,
       error: errors.get("tendered") ?? "",
-      bottom: this.#bottomMessage(errors),
+      ...shown,
+      compactKeys: this.#cashFit.compactKeys,
+      crowded: this.#cashFit.crowded,
       recovery: recoveryLink(this.shownRefusal),
-      notices: html`${payNotice(this.notice)}`,
       busy: this.busy,
       ready,
       back: () => this.#backFromCash(),

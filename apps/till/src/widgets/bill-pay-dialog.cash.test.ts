@@ -1,8 +1,23 @@
-import { afterEach, beforeEach, expect, it, onTestFinished } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+} from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { LitElement, html, nothing } from "lit";
+import { LitElement, nothing } from "lit";
 import { formatMoney } from "@waitron/shared";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import {
+  cleanupWidgets,
+  loadPhoneFont,
+  mountWidget,
+  PHONE_FONT,
+  textRects,
+} from "./test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import "./bill-pay-dialog.js";
 import { cashPay, cashPayStyles } from "./cash-pay.js";
@@ -10,6 +25,7 @@ import type { TillBillPayDialog } from "./bill-pay-dialog.js";
 import type { TablePayQuoteRequest } from "../state/table-pay-quote.js";
 import type { AllocationPreview } from "../api/payments-api.js";
 import type { PayRequest } from "./bill-pay-dialog.js";
+import { refusalText } from "./pay-refusal.js";
 
 beforeEach(() => setLocale("en"));
 afterEach(cleanupWidgets);
@@ -347,7 +363,7 @@ it("types an amount in place of the chosen one and reads it once", async () => {
   expect(cashField(el).value).toBe("");
 });
 
-it("says the cash is short beside it once, asks above the foot to correct it, and keeps the foot disabled", async () => {
+it("says the cash is short once, under the field, with nothing above the foot, and keeps the foot disabled", async () => {
   const el = await mount();
   const seen = reads(el);
   await openCash(el, seen);
@@ -360,9 +376,39 @@ it("says the cash is short beside it once, asks above the foot to correct it, an
 
   expect(cashField(el).error).toBe(t("bill_pay.tendered_short"));
   expect(find<HTMLElement & { error: string }>(el, "[data-cash-pay] wt-form-actions")!.error).toBe(
-    t("form.fix_fields"),
+    "",
   );
   expect(foot(el).disabled).toBe(true);
+});
+
+it("says above the foot that the bill changed, in Cash's own words", async () => {
+  const el = await mount();
+  const seen = reads(el);
+  await openCash(el, seen);
+  await pressKeys(el, ["9", "0"]);
+  await expect.poll(() => seen.at(-1)?.asked.pay).toEqual({ method: "cash", tendered: "90" });
+  await answer(el, seen.at(-1)!, { preview: cashFigure("80.52", "9.48") });
+  el.refusal = { code: "bill.allocation_changed" };
+  await el.updateComplete;
+
+  expect(find<HTMLElement & { error: string }>(el, "[data-cash-pay] wt-form-actions")!.error).toBe(
+    t("bill_pay.cash_bill_changed"),
+  );
+  expect(cashField(el).error).toBe("");
+});
+
+it("says above the foot, in its own words, a refusal about a field Cash does not show", async () => {
+  const el = await mount({ way: "contribution", amount: "40" });
+  const seen = reads(el);
+  await openCash(el, seen);
+  await pressKeys(el, ["5", "0"]);
+  const refusal = { code: "management.request_invalid", field: "amount" } as const;
+  el.refusal = refusal;
+  await el.updateComplete;
+
+  expect(find<HTMLElement & { error: string }>(el, "[data-cash-pay] wt-form-actions")!.error).toBe(
+    refusalText(refusal, { checkTime: false, billPayment: true }),
+  );
 });
 
 it("paints the message above the foot button the foot's own colour in the dark", async () => {
@@ -371,12 +417,11 @@ it("paints the message above the foot button the foot's own colour in the dark",
   const el = await mount({}, "dark");
   const seen = reads(el);
   await openCash(el, seen);
-  await pressKeys(el, ["5", "0"]);
-  await expect.poll(() => seen.at(-1)?.asked.pay).toEqual({ method: "cash", tendered: "50" });
-  await answer(el, seen.at(-1)!, {
-    cash: cardFigure("80.52"),
-    refusal: { code: "management.request_invalid", field: "tendered" },
-  });
+  el.refusal = { code: "bill.allocation_changed" };
+  await el.updateComplete;
+  expect(
+    find<HTMLElement & { error: string }>(el, "[data-cash-pay] wt-form-actions")!.error,
+  ).not.toBe("");
 
   const footer = find(el, "[data-cash-pay] [slot=footer]")!;
   const painted = getComputedStyle(find(el, "[data-cash-pay] wt-form-actions")!).backgroundColor;
@@ -401,12 +446,6 @@ it("keeps every key whole above the foot on a till while the cash is short", asy
   const keys = [...find(el, "till-numeric-pad")!.shadowRoot!.querySelectorAll("[data-key]")];
   const lowest = Math.max(...keys.map((key) => key.getBoundingClientRect().bottom));
   expect(lowest).toBeLessThanOrEqual(footTop);
-  const message = find(el, "[data-cash-pay] wt-form-actions")!.shadowRoot!.querySelector(
-    "[data-error]",
-  )!;
-  expect(message.getBoundingClientRect().left).toBe(
-    find(el, "[data-cash-tile]")!.getBoundingClientRect().left,
-  );
 });
 
 it("keeps the change whole above the foot on a phone on its side", async () => {
@@ -575,6 +614,419 @@ it("puts the keypad beside the figures on a phone on its side", async () => {
   expect(box("[data-cash-pay] [slot=footer]").width).toBe(844);
 });
 
+it.each([
+  [844, 390],
+  [740, 360],
+])(
+  "draws To pay at frame D's 34 px and the change panel 4 px above and below its words at %i×%i",
+  async (width, height) => {
+    await page.viewport(width, height);
+    onTestFinished(() => page.viewport(414, 896));
+    const el = await mount();
+    const seen = reads(el);
+    await openCash(el, seen);
+    const amount = find(el, "[data-cash-pay] wt-amount-block")!.shadowRoot!.querySelector(
+      "[part~=amount]",
+    )!;
+    const change = getComputedStyle(find(el, "[data-cash-change]")!);
+
+    expect(getComputedStyle(amount).fontSize).toBe("34px");
+    expect([change.paddingTop, change.paddingBottom]).toEqual(["4px", "4px"]);
+  },
+);
+
+const keyBoxes = (el: TillBillPayDialog) =>
+  [...find(el, "till-numeric-pad")!.shadowRoot!.querySelectorAll("[data-key]")].map((key) =>
+    key.getBoundingClientRect(),
+  );
+const footTop = (el: TillBillPayDialog) =>
+  find(el, "[data-cash-pay] [slot=footer]")!.getBoundingClientRect().top;
+const lowestKey = (el: TillBillPayDialog) => Math.max(...keyBoxes(el).map((key) => key.bottom));
+
+/** Cash with €100 typed, or €50 the box finds short. */
+async function typeCash(el: TillBillPayDialog, short: boolean) {
+  const seen = reads(el);
+  await openCash(el, seen);
+  await pressKeys(el, short ? ["5", "0"] : ["1", "0", "0"]);
+  await expect
+    .poll(() => seen.at(-1)?.asked.pay)
+    .toEqual({ method: "cash", tendered: short ? "50" : "100" });
+  await answer(
+    el,
+    seen.at(-1)!,
+    short
+      ? {
+          cash: cardFigure("80.52"),
+          refusal: { code: "management.request_invalid", field: "tendered" },
+        }
+      : { preview: cashFigure("80.52", "19.48") },
+  );
+  if (short) expect(cashField(el).error).toBe(t("bill_pay.tendered_short"));
+}
+
+it("puts Cash handed over beside the keypad, level with its top, and every key above the foot, on a phone on its side", async () => {
+  await page.viewport(844, 390);
+  onTestFinished(() => page.viewport(414, 896));
+  const el = await mount({ tipsEnabled: false });
+  await typeCash(el, false);
+
+  const field = cashField(el).getBoundingClientRect();
+  const keys = keyBoxes(el);
+  expect(field.right).toBeLessThanOrEqual(Math.min(...keys.map((key) => key.left)));
+  expect(Math.abs(field.top - Math.min(...keys.map((key) => key.top)))).toBeLessThanOrEqual(4);
+  expect(lowestKey(el)).toBeLessThanOrEqual(footTop(el));
+});
+
+it.each([
+  [390, 844],
+  [1024, 768],
+])("draws full-size keys at %i×%i", async (width, height) => {
+  await page.viewport(width, height);
+  onTestFinished(() => page.viewport(414, 896));
+  const el = await mount();
+  await typeCash(el, false);
+
+  expect(Math.min(...keyBoxes(el).map((key) => key.height))).toBeGreaterThanOrEqual(62);
+});
+
+it("draws compact keys on a phone on its side", async () => {
+  await page.viewport(844, 390);
+  onTestFinished(() => page.viewport(414, 896));
+  const el = await mount();
+  await typeCash(el, false);
+
+  expect(keyBoxes(el).map((key) => key.height)).toEqual(Array(12).fill(46));
+});
+
+it.each([
+  [1024, 768, false],
+  [1024, 768, true],
+  [768, 1024, false],
+  [768, 1024, true],
+  [390, 844, false],
+  [390, 844, true],
+  [844, 390, false],
+  [844, 390, true],
+  [390, 667, false],
+  [390, 667, true],
+  [375, 667, false],
+  [375, 667, true],
+  [667, 375, false],
+  [667, 375, true],
+])("keeps every key above the foot at %i×%i (short cash: %s)", async (width, height, short) => {
+  await page.viewport(width, height);
+  onTestFinished(() => page.viewport(414, 896));
+  const el = await mount();
+  await typeCash(el, short);
+
+  expect(lowestKey(el)).toBeLessThanOrEqual(footTop(el));
+});
+
+it.each([false, true])(
+  "keeps every key above the foot at 390×844 in Spanish under a card in progress and money held for it (short cash: %s)",
+  async (short) => {
+    setLocale("es-ES");
+    await page.viewport(390, 844);
+    onTestFinished(() => page.viewport(414, 896));
+    const el = await mount({
+      handheld: true,
+      takesReaderCard: true,
+      takesCash: true,
+      cardReader: "stripe_terminal",
+    });
+    el.taken = { change: null, paymentId: "p1", pending: "20.00" };
+    el.balance = { ...el.balance!, reserved: "20.00", outstanding: "60.52" };
+    await el.updateComplete;
+    find(el, "[data-pay-next]")!.click();
+    await el.updateComplete;
+    await typeCash(el, short);
+
+    expect(find(el, "[data-cash-pay] [data-pay-uncertain]")).not.toBeNull();
+    expect(find(el, "[data-cash-pay] [data-pay-reserved]")).not.toBeNull();
+    await settled(el);
+    expect(lowestKey(el)).toBeLessThanOrEqual(footTop(el));
+  },
+);
+
+/** Lets Cash fit its keys above the foot, a step a frame, until two frames change nothing. */
+async function settled(el: TillBillPayDialog) {
+  const layout = () =>
+    JSON.stringify([
+      find(el, "till-numeric-pad") === null ? null : keyBoxes(el),
+      find(el, ".cash-pay")?.hasAttribute("data-crowded"),
+    ]);
+  let last = "";
+  for (let round = 0; round < 12; round += 1) {
+    await el.updateComplete;
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    if (layout() === last) return;
+    last = layout();
+  }
+}
+
+/** Counts the times `compact-keys.ts` reads an element's scroll height: Cash measuring its fit. */
+function fitMeasurements() {
+  const own = Object.getOwnPropertyDescriptor(Element.prototype, "scrollHeight")!;
+  const seen = { count: 0 };
+  Object.defineProperty(Element.prototype, "scrollHeight", {
+    ...own,
+    get(this: Element) {
+      if (new Error().stack?.includes("compact-keys")) seen.count += 1;
+      return own.get!.call(this);
+    },
+  });
+  onTestFinished(() => {
+    Object.defineProperty(Element.prototype, "scrollHeight", own);
+  });
+  return seen;
+}
+
+it("measures Cash against the foot when a notice shows, never on a key press", async () => {
+  const el = await mount();
+  await typeCash(el, false);
+  await settled(el);
+  const measured = fitMeasurements();
+
+  await pressKeys(el, ["5", "0"]);
+  await settled(el);
+  expect(cashField(el).value).toBe("10050");
+  expect(measured.count).toBe(0);
+
+  el.balance = { ...el.balance!, reserved: "20.00", outstanding: "60.52" };
+  await settled(el);
+  expect(find(el, "[data-cash-pay] [data-pay-reserved]")).not.toBeNull();
+  expect(measured.count).toBeGreaterThan(0);
+});
+
+it("measures nothing once the dialog leaves the page with Cash showing", async () => {
+  const el = await mount();
+  await typeCash(el, false);
+  await settled(el);
+  const measured = fitMeasurements();
+
+  el.remove();
+  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  await new Promise((resolve) => requestAnimationFrame(resolve));
+
+  expect(measured.count).toBe(0);
+});
+
+it.each([
+  [
+    "the box refuses the payment",
+    414,
+    896,
+    async (el: TillBillPayDialog) => {
+      el.refusal = { code: "clock.unconfirmed" };
+    },
+  ],
+  [
+    "the screen widens, which takes the steps again from full-size keys",
+    390,
+    760,
+    async () => {
+      await page.viewport(400, 760);
+    },
+  ],
+] as const)(
+  "measures nothing, and reports no error, when Cash closes between noticing that %s and measuring it",
+  async (_change, width, height, change) => {
+    setLocale("es-ES");
+    await page.viewport(width, height);
+    onTestFinished(() => page.viewport(414, 896));
+    const el = await mount({ handheld: true });
+    el.balance = { ...el.balance!, reserved: "20.00", outstanding: "60.52" };
+    await el.updateComplete;
+    await typeCash(el, true);
+    await settled(el);
+    const errors: string[] = [];
+    const record = (event: ErrorEvent) => errors.push(event.message);
+    addEventListener("error", record);
+    onTestFinished(() => removeEventListener("error", record));
+    const measured = fitMeasurements();
+
+    // Cash's own observer watches this body too, so it hears of the new size in the same frame.
+    const panel = find(el, "[data-cash-pay]")!;
+    let deliveries = 0;
+    const watch = new ResizeObserver(() => (deliveries += 1));
+    watch.observe(panel.shadowRoot!.querySelector("[part=body]")!);
+    onTestFinished(() => watch.disconnect());
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    expect(deliveries).toBe(1);
+    // A task is not sure to run between two frames, so Cash closes in a frame callback instead: one
+    // asked for each frame, during the frame callbacks that come before that frame's resize
+    // observations, so it runs ahead of the one Cash asks for when it hears of the new size.
+    const closed = new Promise<void>((resolve) => {
+      const tick = () => {
+        if (deliveries < 2) {
+          requestAnimationFrame(tick);
+          return;
+        }
+        watch.disconnect();
+        find(el, "[data-cash-pay] wt-top-bar")!.dispatchEvent(
+          new CustomEvent("wt-back", { bubbles: true, composed: true }),
+        );
+        resolve();
+      };
+      requestAnimationFrame(tick);
+    });
+    await change(el);
+    await closed;
+    await el.updateComplete;
+    expect(find(el, "[data-cash-pay]")).toBeNull();
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+    expect(measured.count).toBe(0);
+    expect(errors).toEqual([]);
+  },
+);
+
+/** Each key's height, and its top measured from the first key's: the pad's own shape. */
+const padShape = (el: TillBillPayDialog) => {
+  const keys = keyBoxes(el);
+  return keys.map(({ top, height }) => ({ top: top - keys[0]!.top, height }));
+};
+
+it("keeps Cash's full-size keys at 390×844 in Spanish while money held for a card shows and when it clears", async () => {
+  setLocale("es-ES");
+  await page.viewport(390, 844);
+  onTestFinished(() => page.viewport(414, 896));
+  const el = await mount({ handheld: true });
+  el.balance = { ...el.balance!, reserved: "20.00", outstanding: "60.52" };
+  await el.updateComplete;
+  await typeCash(el, false);
+  expect(find(el, "[data-cash-pay] [data-pay-reserved]")).not.toBeNull();
+  await settled(el);
+  const held = padShape(el);
+  expect(Math.min(...held.map(({ height }) => height))).toBeGreaterThanOrEqual(62);
+  expect(lowestKey(el)).toBeLessThanOrEqual(footTop(el));
+
+  el.balance = { ...el.balance!, reserved: "0.00", outstanding: "80.52" };
+  await settled(el);
+
+  expect(find(el, "[data-cash-pay] [data-pay-reserved]")).toBeNull();
+  expect(padShape(el)).toEqual(held);
+});
+
+it.each([
+  [390, 844],
+  [768, 1024],
+  [1024, 768],
+])(
+  "keeps full-size keys, every one above the foot, at %i×%i when the box says the bill changed",
+  async (width, height) => {
+    await page.viewport(width, height);
+    onTestFinished(() => page.viewport(414, 896));
+    const el = await mount();
+    await typeCash(el, false);
+    const full = padShape(el);
+    expect(Math.min(...full.map(({ height }) => height))).toBeGreaterThanOrEqual(62);
+
+    el.refusal = { code: "bill.allocation_changed" };
+    await settled(el);
+
+    expect(
+      find<HTMLElement & { error: string }>(el, "[data-cash-pay] wt-form-actions")!.error,
+    ).toBe(t("bill_pay.cash_bill_changed"));
+    expect(padShape(el)).toEqual(full);
+    expect(lowestKey(el)).toBeLessThanOrEqual(footTop(el));
+  },
+);
+
+const topBarBottom = (el: TillBillPayDialog) =>
+  find(el, "[data-cash-pay] wt-top-bar")!.getBoundingClientRect().bottom;
+
+/** Scrolls each key into view in turn: it shows whole between the top bar and a foot that stays put. */
+async function expectEveryKeyReachable(el: TillBillPayDialog) {
+  const keys = [...find(el, "till-numeric-pad")!.shadowRoot!.querySelectorAll("[data-key]")];
+  const footBox = () => find(el, "[data-cash-pay] [slot=footer]")!.getBoundingClientRect();
+  const footAt = footBox();
+  expect(footAt.bottom).toBeLessThanOrEqual(window.innerHeight);
+  for (const key of keys) {
+    key.scrollIntoView({ block: "nearest" });
+    // A scroll position is a whole pixel, so a key can end a fraction of one past the foot's top.
+    await expect
+      .poll(() => key.getBoundingClientRect().bottom)
+      .toBeLessThanOrEqual(footTop(el) + 0.5);
+    expect(key.getBoundingClientRect().top).toBeGreaterThanOrEqual(topBarBottom(el) - 0.5);
+    expect(footBox().top).toBe(footAt.top);
+  }
+}
+
+/** Cash with a box refusal above the foot that names no field: one line, or three. */
+async function refuseCash(el: TillBillPayDialog, short: boolean, code: string, lines: number) {
+  await typeCash(el, short);
+  el.refusal = { code };
+  await el.updateComplete;
+  const message = find(el, "[data-cash-pay] wt-form-actions")!.shadowRoot!.querySelector(
+    "[data-error]",
+  )!;
+  expect(text(message)).toBe(refusalText({ code }, { billPayment: true }));
+  const range = document.createRange();
+  range.selectNodeContents(message);
+  expect(new Set([...range.getClientRects()].map((line) => Math.round(line.top))).size).toBe(lines);
+  if (short) expect(cashField(el).error).toBe(t("bill_pay.tendered_short"));
+}
+
+const refusals = [
+  ["one line", "bill.nothing_outstanding", 1],
+  ["three lines", "clock.unconfirmed", 3],
+] as const;
+const refusalCases = (sizes: [number, number][]) =>
+  sizes.flatMap(([width, height]) =>
+    refusals.flatMap(([words, code, lines]) =>
+      [false, true].map((short) => [width, height, words, short, code, lines] as const),
+    ),
+  );
+
+it.each(
+  refusalCases([
+    [1024, 768],
+    [1024, 760],
+    [390, 844],
+  ]),
+)(
+  "keeps every key above the foot at %i×%i under a refusal of %s (short cash: %s)",
+  async (width, height, _words, short, code, lines) => {
+    await page.viewport(width, height);
+    onTestFinished(() => page.viewport(414, 896));
+    const el = await mount();
+    await refuseCash(el, short, code, lines);
+    await settled(el);
+
+    expect(lowestKey(el)).toBeLessThanOrEqual(footTop(el));
+  },
+);
+
+it.each(
+  refusalCases([
+    [390, 667],
+    [375, 667],
+  ]),
+)(
+  "scrolls every key into view above a foot that stays put at %i×%i under a refusal of %s (short cash: %s)",
+  async (width, height, _words, short, code, lines) => {
+    await page.viewport(width, height);
+    onTestFinished(() => page.viewport(414, 896));
+    const el = await mount();
+    await refuseCash(el, short, code, lines);
+
+    await expectEveryKeyReachable(el);
+  },
+);
+
+it.each([false, true])(
+  "scrolls every key into view above a foot that stays put at 568×320 (short cash: %s)",
+  async (short) => {
+    await page.viewport(568, 320);
+    onTestFinished(() => page.viewport(414, 896));
+    const el = await mount();
+    await typeCash(el, short);
+
+    await expectEveryKeyReachable(el);
+  },
+);
+
 it("shows the cash chosen as typed once no tile offers it, and a key then starts afresh", async () => {
   const el = await mount();
   const seen = reads(el);
@@ -670,6 +1122,55 @@ it("warns on a handheld, as Pay does, of the card still in progress", async () =
   expect(find(el, "[data-cash-pay] [data-pay-uncertain]")).not.toBeNull();
 });
 
+it("marks Cash handed over, never the keypad, while the keys type into it, and nothing once a tile is chosen", async () => {
+  const el = await mount();
+  const seen = reads(el);
+  await openCash(el, seen);
+  const field = cashField(el);
+  const fieldBox = field.shadowRoot!.querySelector<HTMLElement>("[part=field]")!;
+  const label = field.shadowRoot!.querySelector<HTMLElement>(".field-label")!;
+  const focusColour = getComputedStyle(fieldBox).getPropertyValue("--wt-color-field-label-focus");
+  const marked = () => ({
+    active: field.active,
+    outline: getComputedStyle(fieldBox).outlineStyle,
+    label: getComputedStyle(label).color,
+  });
+  const teal = { active: true, outline: "solid", label: rgb(focusColour) };
+  expect(marked()).toEqual(teal);
+
+  tile(el, "€90")!.click();
+  await el.updateComplete;
+  expect(marked()).toMatchObject({ active: false, outline: "none" });
+  expect(marked().label).not.toBe(teal.label);
+
+  // A till's keyboard puts focus on the keypad itself.
+  await userEvent.keyboard("100");
+  await el.updateComplete;
+  expect(marked()).toEqual(teal);
+  const pad = find(el, "till-numeric-pad")!.shadowRoot!.querySelector<HTMLElement>("[part=pad]")!;
+  expect(pad.matches(":focus-visible")).toBe(true);
+  expect(getComputedStyle(pad).outlineStyle).toBe("none");
+
+  // While the payment is sent the field is disabled, and a disabled field is not marked.
+  el.busy = true;
+  await el.updateComplete;
+  expect(field.disabled).toBe(true);
+  expect(marked()).toMatchObject({ active: false, outline: "none" });
+  el.busy = false;
+  await el.updateComplete;
+  expect(marked()).toEqual(teal);
+});
+
+/** A colour token's value as the browser computes a colour. */
+function rgb(colour: string): string {
+  const probe = document.createElement("span");
+  probe.style.color = colour;
+  document.body.append(probe);
+  const computed = getComputedStyle(probe).color;
+  probe.remove();
+  return computed;
+}
+
 it("ties what it says about the cash to the amount typed, or to the tiles", async () => {
   const el = await mount();
   const seen = reads(el);
@@ -730,9 +1231,11 @@ class CashPayAlone extends LitElement {
       typed: false,
       change: null,
       error: "",
-      bottom: "Something went wrong",
+      refusal: "Something went wrong",
+      compactKeys: true,
+      crowded: false,
       recovery: nothing,
-      notices: html``,
+      notices: [],
       busy: false,
       ready: false,
       back: none,
@@ -989,23 +1492,21 @@ it("asks a newly needed own-receipt question in the window and takes nothing unt
   expect(taken).toEqual([]);
 });
 
-it("opens the window for a tip from the change, with tips on and change left", async () => {
+it("takes cash with change on one press with tips on, asking about no tip", async () => {
   const el = await mount();
   const seen = reads(el);
   const taken = confirms(el);
   const checks = previews(el);
   await openCash(el, seen);
   await chooseCash(el, seen, "€90", cashFigure("80.52", "9.48"));
+  const quote = el.checkedQuote;
+  expect(quote!.request.asked.pay).toEqual({ method: "cash", tendered: "90.00" });
 
   foot(el).click();
   await el.updateComplete;
-  expect(taken).toEqual([]);
-  expect(checks.map((each) => each.pay)).toEqual([{ method: "cash", tendered: "90.00" }]);
-  el.asked = checks[0]!;
-  el.preview = cashFigure("80.52", "9.48");
-  await el.updateComplete;
-  expect(find(el, "[data-cash-pay]")).toBeNull();
-  expect(find(el, "[data-leave-tip]")).not.toBeNull();
+  expect(taken).toEqual([{ quote }]);
+  expect(checks).toEqual([]);
+  expect(find(el, "[data-pay-confirm]")).toBeNull();
 });
 
 it("takes exact cash on one press with tips on, there being no change to leave", async () => {
@@ -1018,4 +1519,372 @@ it("takes exact cash on one press with tips on, there being no change to leave",
   foot(el).click();
   await el.updateComplete;
   expect(taken).toEqual([{ quote: el.checkedQuote }]);
+});
+
+describe("in a phone's font", () => {
+  let phoneFont: FontFace;
+  beforeAll(async () => {
+    phoneFont = await loadPhoneFont();
+  });
+  afterAll(() => {
+    document.fonts.delete(phoneFont);
+  });
+
+  it("turns Cash's keys compact when full-size ones would end under the foot, and keeps them so when the notice clears, until Cash closes", async () => {
+    setLocale("es-ES");
+    await page.viewport(390, 760);
+    onTestFinished(() => page.viewport(414, 896));
+    const el = await mount({ handheld: true });
+    el.parentElement!.style.setProperty("--wt-font-family", PHONE_FONT);
+    el.balance = { ...el.balance!, reserved: "20.00", outstanding: "60.52" };
+    await el.updateComplete;
+    await typeCash(el, true);
+    expect(find(el, "[data-cash-pay] [data-pay-reserved]")).not.toBeNull();
+    await expect.poll(() => padShape(el).map(({ height }) => height)).toEqual(Array(12).fill(46));
+    await settled(el);
+    expect(lowestKey(el)).toBeLessThanOrEqual(footTop(el));
+    expect(find(el, ".cash-pay")!.hasAttribute("data-crowded")).toBe(false);
+    const compact = padShape(el);
+
+    el.balance = { ...el.balance!, reserved: "0.00", outstanding: "80.52" };
+    await settled(el);
+    expect(find(el, "[data-cash-pay] [data-pay-reserved]")).toBeNull();
+    expect(padShape(el)).toEqual(compact);
+
+    find(el, "[data-cash-pay] wt-top-bar")!.dispatchEvent(
+      new CustomEvent("wt-back", { bubbles: true, composed: true }),
+    );
+    await el.updateComplete;
+    expect(find(el, "[data-cash-pay]")).toBeNull();
+    find(el, "[data-quiet-pay-cash]")!.click();
+    await settled(el);
+
+    expect(Math.min(...keyBoxes(el).map(({ height }) => height))).toBeGreaterThanOrEqual(62);
+  });
+
+  it.each([
+    [390, 667, false],
+    [390, 667, true],
+    [375, 667, false],
+    [375, 667, true],
+  ])(
+    "keeps every key above the foot at %i×%i under money held for a card payment in progress (short cash: %s)",
+    async (width, height, short) => {
+      await page.viewport(width, height);
+      onTestFinished(() => page.viewport(414, 896));
+      const el = await mount({ handheld: true });
+      el.parentElement!.style.setProperty("--wt-font-family", PHONE_FONT);
+      el.parentElement!.style.setProperty("--wt-font-family", PHONE_FONT);
+      el.balance = { ...el.balance!, reserved: "20.00", outstanding: "60.52" };
+      await el.updateComplete;
+      await typeCash(el, short);
+      expect(find(el, "[data-cash-pay] [data-pay-reserved]")).not.toBeNull();
+
+      await settled(el);
+      expect(lowestKey(el)).toBeLessThanOrEqual(footTop(el));
+    },
+  );
+
+  const sideways360 = [740, 640].flatMap((width) =>
+    (["en", "es-ES"] as const).map((locale) => [width, locale] as const),
+  );
+
+  it.each(sideways360)(
+    "shows the short-cash message and every key above the foot at %i×360 (%s)",
+    async (width, locale) => {
+      setLocale(locale);
+      await page.viewport(width, 360);
+      onTestFinished(() => page.viewport(414, 896));
+      const el = await mount();
+      el.parentElement!.style.setProperty("--wt-font-family", PHONE_FONT);
+      await typeCash(el, true);
+      await settled(el);
+
+      const message = cashField(el).shadowRoot!.querySelector("[data-error]")!;
+      expect(text(message)).toBe(t("bill_pay.tendered_short"));
+      expect(message.getBoundingClientRect().bottom).toBeLessThanOrEqual(footTop(el));
+      expect(lowestKey(el)).toBeLessThanOrEqual(footTop(el));
+    },
+  );
+
+  it.each(sideways360)(
+    "keeps every key above the foot at %i×360 when the box says the bill changed (%s)",
+    async (width, locale) => {
+      setLocale(locale);
+      await page.viewport(width, 360);
+      onTestFinished(() => page.viewport(414, 896));
+      const el = await mount();
+      el.parentElement!.style.setProperty("--wt-font-family", PHONE_FONT);
+      await typeCash(el, false);
+      el.refusal = { code: "bill.allocation_changed" };
+      await settled(el);
+
+      expect(
+        find<HTMLElement & { error: string }>(el, "[data-cash-pay] wt-form-actions")!.error,
+      ).toBe(t("bill_pay.cash_bill_changed"));
+      expect(lowestKey(el)).toBeLessThanOrEqual(footTop(el));
+      expect(find(el, "[data-cash-change]")!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        footTop(el),
+      );
+    },
+  );
+
+  it.each(
+    sideways360.flatMap(([width, locale]) =>
+      [false, true].map((short) => [width, locale, short] as const),
+    ),
+  )(
+    "shows the clock's long refusal whole at %i×360, and scrolls every key into view above a foot that stays put (%s, short cash: %s)",
+    async (width, locale, short) => {
+      setLocale(locale);
+      await page.viewport(width, 360);
+      onTestFinished(() => page.viewport(414, 896));
+      const el = await mount();
+      el.parentElement!.style.setProperty("--wt-font-family", PHONE_FONT);
+      await typeCash(el, short);
+      el.refusal = { code: "clock.unconfirmed" };
+      await settled(el);
+
+      const message = find(el, "[data-cash-pay] wt-form-actions")!.shadowRoot!.querySelector(
+        "[data-error]",
+      )!;
+      expect(text(message)).toBe(refusalText({ code: "clock.unconfirmed" }, { billPayment: true }));
+      const range = document.createRange();
+      range.selectNodeContents(message);
+      expect(new Set([...range.getClientRects()].map((line) => Math.round(line.top))).size).toBe(2);
+      expect(message.getBoundingClientRect().top).toBeGreaterThanOrEqual(footTop(el));
+      expect(message.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight);
+      // Over one line it leaves less room than four rows of 44 px keys need, so the lowest row
+      // scrolls into view.
+      expect(lowestKey(el)).toBeGreaterThan(footTop(el));
+      await expectEveryKeyReachable(el);
+      if (short) {
+        const shortMessage = cashField(el).shadowRoot!.querySelector("[data-error]")!;
+        shortMessage.scrollIntoView({ block: "nearest" });
+        await expect
+          .poll(() => shortMessage.getBoundingClientRect().bottom)
+          .toBeLessThanOrEqual(footTop(el) + 0.5);
+      }
+    },
+  );
+
+  it.each(sideways360)(
+    "keeps every key above the foot at %i×360 under money held for a card, and scrolls the short-cash message into view above a foot that stays put (%s)",
+    async (width, locale) => {
+      setLocale(locale);
+      await page.viewport(width, 360);
+      onTestFinished(() => page.viewport(414, 896));
+      const el = await mount({ handheld: true });
+      el.parentElement!.style.setProperty("--wt-font-family", PHONE_FONT);
+      el.balance = { ...el.balance!, reserved: "20.00", outstanding: "60.52" };
+      await el.updateComplete;
+      await typeCash(el, true);
+      await settled(el);
+
+      expect(find(el, "[data-cash-pay] [data-pay-reserved]")).not.toBeNull();
+      expect(lowestKey(el)).toBeLessThanOrEqual(footTop(el));
+      const message = cashField(el).shadowRoot!.querySelector("[data-error]")!;
+      expect(text(message)).toBe(t("bill_pay.tendered_short"));
+      // The notice pushes the field down, so the message starts under the foot.
+      expect(message.getBoundingClientRect().bottom).toBeGreaterThan(footTop(el));
+      const footAt = footTop(el);
+      message.scrollIntoView({ block: "nearest" });
+      await expect
+        .poll(() => message.getBoundingClientRect().bottom)
+        .toBeLessThanOrEqual(footTop(el) + 0.5);
+      expect(footTop(el)).toBe(footAt);
+    },
+  );
+
+  it.each([
+    [760, 360],
+    [800, 360],
+  ])(
+    "fits Cash again when a phone at %i×%i turns upright, every key above the foot, in Spanish under money held, short cash and the clock's long refusal",
+    async (width, height) => {
+      setLocale("es-ES");
+      await page.viewport(width, height);
+      onTestFinished(() => page.viewport(414, 896));
+      const el = await mount({ handheld: true });
+      el.parentElement!.style.setProperty("--wt-font-family", PHONE_FONT);
+      el.balance = { ...el.balance!, reserved: "20.00", outstanding: "60.52" };
+      await el.updateComplete;
+      await typeCash(el, true);
+      el.refusal = { code: "clock.unconfirmed" };
+      await settled(el);
+      expect(find(el, ".cash-pay")!.hasAttribute("data-crowded")).toBe(true);
+
+      await page.viewport(height, width);
+      await settled(el);
+
+      expect(lowestKey(el)).toBeLessThanOrEqual(footTop(el));
+    },
+  );
+
+  it("reports no ResizeObserver loop while Cash fits itself to a phone turning and a till", async () => {
+    setLocale("es-ES");
+    await page.viewport(414, 896);
+    onTestFinished(() => page.viewport(414, 896));
+    const el = await mount({ handheld: true });
+    el.parentElement!.style.setProperty("--wt-font-family", PHONE_FONT);
+    el.balance = { ...el.balance!, reserved: "20.00", outstanding: "60.52" };
+    await el.updateComplete;
+    await typeCash(el, true);
+    el.refusal = { code: "clock.unconfirmed" };
+    const errors: string[] = [];
+    const record = (event: ErrorEvent) => errors.push(event.message);
+    addEventListener("error", record);
+    onTestFinished(() => removeEventListener("error", record));
+    for (const [width, height] of [
+      [390, 760],
+      [760, 360],
+      [360, 760],
+      [640, 360],
+      [390, 667],
+      [768, 1024],
+      [800, 360],
+    ] as const) {
+      await page.viewport(width, height);
+      await settled(el);
+      expect(errors, `${width}×${height}`).toEqual([]);
+    }
+  });
+
+  it("goes back to full-size keys when the screen grows to fit them", async () => {
+    setLocale("es-ES");
+    await page.viewport(390, 760);
+    onTestFinished(() => page.viewport(414, 896));
+    const el = await mount({ handheld: true });
+    el.parentElement!.style.setProperty("--wt-font-family", PHONE_FONT);
+    el.balance = { ...el.balance!, reserved: "20.00", outstanding: "60.52" };
+    await el.updateComplete;
+    await typeCash(el, true);
+    await settled(el);
+    expect(keyBoxes(el).map(({ height }) => height)).toEqual(Array(12).fill(46));
+
+    await page.viewport(768, 1024);
+    await settled(el);
+
+    expect(Math.min(...keyBoxes(el).map(({ height }) => height))).toBeGreaterThanOrEqual(62);
+    expect(lowestKey(el)).toBeLessThanOrEqual(footTop(el));
+  });
+
+  it("takes one step at a time when the screen resizes as Cash redraws: compact keys where they fit, never the tighter figures", async () => {
+    setLocale("es-ES");
+    await page.viewport(390, 761);
+    onTestFinished(() => page.viewport(414, 896));
+    const el = await mount({ handheld: true });
+    el.parentElement!.style.setProperty("--wt-font-family", PHONE_FONT);
+    await typeCash(el, true);
+    await settled(el);
+    expect(Math.min(...keyBoxes(el).map(({ height }) => height))).toBeGreaterThanOrEqual(62);
+
+    el.balance = { ...el.balance!, reserved: "20.00", outstanding: "60.52" };
+    window.dispatchEvent(new Event("resize"));
+    await page.viewport(390, 760);
+    await settled(el);
+
+    expect(find(el, "[data-cash-pay] [data-pay-reserved]")).not.toBeNull();
+    expect(keyBoxes(el).map(({ height }) => height)).toEqual(Array(12).fill(46));
+    expect(find(el, ".cash-pay")!.hasAttribute("data-crowded")).toBe(false);
+    expect(lowestKey(el)).toBeLessThanOrEqual(footTop(el));
+  });
+
+  it.each([["80.52"], ["1234.56"]])(
+    "fits each Spanish tile's words on one line, four across at 375 px wide, for a bill of %s",
+    async (total) => {
+      setLocale("es-ES");
+      await page.viewport(375, 667);
+      onTestFinished(() => page.viewport(414, 896));
+      const el = await mount({
+        balance: {
+          workingOrderId: "wo-4",
+          status: "open",
+          total,
+          received: "0.00",
+          reserved: "0.00",
+          outstanding: total,
+          tips: "0.00",
+          payments: [],
+        },
+      });
+      el.parentElement!.style.setProperty("--wt-font-family", PHONE_FONT);
+      const seen = reads(el);
+      await expect.poll(() => seen.length).toBeGreaterThan(0);
+      await answer(el, seen.at(-1)!, { preview: cardFigure(total, "0.00") });
+      find(el, "[data-quiet-pay-cash]")!.click();
+      await el.updateComplete;
+      const tiles = [...root(el).querySelectorAll<HTMLElement>("[data-cash-tile]")];
+
+      expect(tiles).toHaveLength(4);
+      expect(new Set(tiles.map((tile) => tile.getBoundingClientRect().top)).size).toBe(1);
+      for (const tile of tiles) {
+        const label = tile.shadowRoot!.querySelector<HTMLElement>('[part~="label"]')!;
+        expect(getComputedStyle(label).fontFamily).toBe(PHONE_FONT);
+        const words = document.createRange();
+        words.selectNodeContents(label);
+        expect([label.textContent, words.getClientRects().length]).toEqual([label.textContent, 1]);
+      }
+    },
+  );
+
+  /** The change panel, and the lines its label takes, as drawn without scrolling. */
+  const changeShown = (el: TillBillPayDialog) => {
+    const change = find(el, "[data-cash-change]")!;
+    const label = change.querySelector("span")!;
+    return {
+      top: change.getBoundingClientRect().top,
+      bottom: change.getBoundingClientRect().bottom,
+      labelLines: new Set(textRects(label).map((line) => Math.round(line.top))).size,
+    };
+  };
+  const bodyScrolled = (el: TillBillPayDialog) =>
+    find(el, "[data-cash-pay]")!.shadowRoot!.querySelector(".body")!.scrollTop;
+
+  it.each(
+    (
+      [
+        [667, 375],
+        [640, 360],
+        [568, 320],
+      ] as const
+    ).flatMap(([width, height]) =>
+      ["en", "es-ES"].flatMap((locale) =>
+        [false, true].map((changed) => [width, height, locale, changed] as const),
+      ),
+    ),
+  )(
+    "shows the whole change, its label on one line, above the foot at %i×%i in %s without scrolling (bill changed: %s)",
+    async (width, height, locale, changed) => {
+      setLocale(locale);
+      await page.viewport(width, height);
+      onTestFinished(() => page.viewport(414, 896));
+      const el = await mount();
+      el.parentElement!.style.setProperty("--wt-font-family", PHONE_FONT);
+      await typeCash(el, false);
+      if (changed) {
+        const figure = cashFigure("85.52", "14.48");
+        el.checkedQuote = { ...el.checkedQuote!, preview: figure, cash: figure };
+        el.refusal = { code: "bill.allocation_changed" };
+        await el.updateComplete;
+        expect(
+          find<HTMLElement & { error: string }>(el, "[data-cash-pay] wt-form-actions")!.error,
+        ).toBe(t("bill_pay.cash_bill_changed"));
+      }
+      expect(giveBack(el)).toBe(
+        `${t("bill_pay.change")} ${money(changed ? "14.48" : "19.48")}`.replace(/\s+/g, " "),
+      );
+      const label = find(el, "[data-cash-change] span")!;
+      expect(getComputedStyle(label).fontFamily).toBe(PHONE_FONT);
+
+      expect(bodyScrolled(el)).toBe(0);
+      const change = changeShown(el);
+      expect(change.top).toBeGreaterThanOrEqual(topBarBottom(el));
+      expect(change.bottom).toBeLessThanOrEqual(footTop(el));
+      expect(change.labelLines).toBe(1);
+      // 568×320 is too short for the keys; at 640×360 a message above the foot takes their room.
+      if (width === 667 || (width === 640 && !changed))
+        expect(lowestKey(el)).toBeLessThanOrEqual(footTop(el));
+    },
+  );
 });

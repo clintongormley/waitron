@@ -3,7 +3,7 @@ import type { PayRefusal } from "./pay-refusal.js";
 
 /** `manual` is a card keyed on a terminal the till does not drive; it is sent as a card. */
 export type Method = "cash" | "card" | "manual";
-export type Field = "lines" | "amount" | "people" | "tendered" | "cardTip" | "tipAmount";
+export type Field = "lines" | "amount" | "people" | "tendered" | "cardTip";
 
 /** The field a refusal is about, or null when it names none the dialog shows. A tip the venue does
  * not take can only come from a card contribution larger than is left, so it is the amount's. */
@@ -24,7 +24,7 @@ export function refusalField(
       return "people";
     case "tendered":
       return method === "cash" ? "tendered" : null;
-    // A refused cash tip comes back to the form, which does not show the tip it was left from.
+    // A refusal stays on screen when the method changes, and cash draws no card tip field.
     case "addedTip":
       return method !== "cash" ? "cardTip" : null;
     default:

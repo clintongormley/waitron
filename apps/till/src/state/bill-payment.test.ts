@@ -15,6 +15,7 @@ import {
   submissionFor,
   unansweredAfter,
   type Confirmation,
+  type PayMethod,
   type Submission,
 } from "./bill-payment.js";
 
@@ -80,18 +81,27 @@ describe("paymentAsk", () => {
     });
   });
 
-  it("carries a tip the payer adds, on cash and on a card", () => {
-    expect(
-      paymentAsk(
-        { kind: "contribution", amount: "40.00" },
-        { method: "cash", tendered: "50.00", addedTip: "10.00" },
-      ),
-    ).toEqual({
+  it("takes no tip on cash", () => {
+    // @ts-expect-error Cash carries no tip: the guest's tip goes in the tip jar, outside Waitron.
+    const pay: PayMethod = { method: "cash", tendered: "50.00", addedTip: "10.00" };
+
+    expect(paymentAsk({ kind: "contribution", amount: "40.00" }, pay)).toEqual({
       expectedEdit: null,
       kind: "contribution",
       amount: "40.00",
       method: "cash",
       tendered: "50.00",
+    });
+  });
+
+  it("carries a tip the payer adds on a card", () => {
+    expect(
+      paymentAsk({ kind: "contribution", amount: "40.00" }, { method: "card", addedTip: "10.00" }),
+    ).toEqual({
+      expectedEdit: null,
+      kind: "contribution",
+      amount: "40.00",
+      method: "card",
       addedTip: "10.00",
     });
     expect(

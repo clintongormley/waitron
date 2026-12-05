@@ -631,7 +631,10 @@ export class TillNavigation {
         if (isPayChild(pay.phase)) this.#livePay = { ...pay, index: to.index };
       } else if (
         pay.phase === "items" ||
-        (pay.phase === "share" && this.#steps.get(toIndex)?.payment === "split")
+        (pay.phase === "share" && this.#steps.get(toIndex)?.payment === "split") ||
+        (pay.phase === "cash" &&
+          this.host.renderRoot.querySelector("till-bill-pay-dialog")?.payChildNeedsLeave("cash") ===
+            false)
       ) {
         this.#approvedPayTraversal = "retired";
       }

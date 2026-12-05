@@ -138,39 +138,6 @@ describe.each(["en", "es"] as const)("leading-zero amounts in %s", (locale) => {
     },
   );
 
-  it("keeps a leading-zero cash tip above the available change beside its field", async () => {
-    setLocale(locale);
-    const { el } = await mountWidget<TillBillPayDialog>("till-bill-pay-dialog", {
-      balance,
-      lines: [],
-      way: "contribution",
-      asked: {
-        choice: { kind: "contribution", amount: "35.00" },
-        pay: { method: "cash", tendered: "50.00" },
-      },
-      preview: {
-        kind: "allocated",
-        applied: "35.00",
-        tip: "0.00",
-        change: "15.00",
-        charged: null,
-      },
-    });
-    const confirmed = capture(el, "bill-pay-confirm");
-    await click(el, 'input[name="leaveTip"][value="part"]');
-    await type(el, "tipAmount", "015,01");
-    await click(el, "[data-pay-confirm]");
-    expect(confirmed).toEqual([]);
-    expect(
-      el.shadowRoot!.querySelector<HTMLElement & { error: string }>('wt-input[name="tipAmount"]')!
-        .error,
-    ).toBe(t("bill_pay.tip_amount_invalid").replace("{amount}", formatMoney("15.00", locale)));
-    expect(
-      el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>("[data-pay-confirm]")!
-        .disabled,
-    ).toBe(true);
-  });
-
   it.each(["05,50", "05.50"])(
     "previews payment %s with canonical contribution and cash amounts",
     async (amount) => {

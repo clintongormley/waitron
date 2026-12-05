@@ -63,10 +63,10 @@ export class TillNumericPad extends LitElement implements PadKeyTarget {
     css`
       :host {
         display: block;
+        --wt-action-weight: var(--wt-font-weight-normal);
       }
 
       :host([compact]) {
-        --wt-action-weight: var(--wt-font-weight-normal);
         --wt-till-keypad-row-height: calc(var(--wt-tap-min) + var(--wt-space-1) / 2);
         --wt-till-keypad-font-size: var(--wt-font-size-lg);
         --wt-till-keypad-gap: calc(var(--wt-space-2) - var(--wt-space-1) / 2);

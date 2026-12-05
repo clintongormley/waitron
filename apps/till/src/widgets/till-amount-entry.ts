@@ -18,6 +18,8 @@ interface AmountEntryOptions {
   disabled?: boolean;
   compact?: boolean;
   centered?: boolean;
+  /** Draws the field focused while the keypad types into it. */
+  active?: boolean;
   change: (event: CustomEvent<{ value: string }>) => void;
   keydown?: (event: KeyboardEvent) => void;
   enter?: () => void;
@@ -100,6 +102,7 @@ export function amountEntry(options: AmountEntryOptions) {
       .error=${options.error ?? ""}
       ?required=${options.required}
       ?disabled=${options.disabled}
+      ?active=${options.active}
       @wt-change=${options.change}
       @keydown=${options.keydown}
       @focusin=${editFromField}

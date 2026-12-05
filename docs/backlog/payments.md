@@ -205,11 +205,12 @@ A first design is kept as input ([design](../superpowers/specs/2026-10-18-a793-t
 [compliance/research/2026-10-18-a793-tips.md](../compliance/research/2026-10-18-a793-tips.md)); not
 built. A shared pot per business day split by hours clocked (kitchen included) or each person
 keeping their own, chosen on a proposed Tips tab in Venue settings. Staff can already offer tips using
-the switch in Card payments → Settings. The proposal would also cover cash tips handed out at the day's close (once a close counts the drawer,
-A239, and the asesor's L6(g) allows it) and card tips paid with wages; a Tips page under Team by day
+the switch in Card payments → Settings. The proposal would also cover card tips paid with wages; a Tips page under Team by day
 and by pay period, frozen when a pay period closes (once the product has a step that closes one).
-The first design had six build slices (its §7). Replaces the old "Tip-collection UI" entry: cash and
-typed-card tips already arrived with bill payments (#956).
+The first design had six build slices (its §7). Replaces the old "Tip-collection UI" entry: card tips
+already arrive with bill payments (#956). 2026-12-04: cash tips stay outside Waitron, in the tip jar
+(owner: "drop it. tips in waitron attract tax. tips in cash that nobody knows about don't"; on a
+guest-picked tip paid in cash: "Cash: tip jar too").
 
 ## Loose ends left by W102 (NFC and equipment labels)
 

@@ -149,7 +149,7 @@ function picksOf(choice: ItemsChoice): ItemPick[] {
 export function itemsAsk(asked: PayRequest): ItemPaymentAsk {
   const ask: ItemPaymentAsk = { picks: picksOf(itemsOf(asked)), method: asked.pay.method };
   if (asked.pay.method === "cash") ask.tendered = asked.pay.tendered;
-  if (asked.pay.addedTip !== undefined) ask.addedTip = asked.pay.addedTip;
+  else if (asked.pay.addedTip !== undefined) ask.addedTip = asked.pay.addedTip;
   if (asked.pay.method === "card" && asked.card?.entry === "reader") ask.entry = "reader";
   const { invoice } = itemsOf(asked);
   if (invoice !== undefined) ask.invoice = invoice;
@@ -335,20 +335,12 @@ export function previewEdit(
   return { expectedEdit, readCounterEdit };
 }
 
-/** The edit state Pay for items sends from Counter window `open`: on its confirmation, the one
- * that confirmation's preview was asked with; otherwise the bill's, read within the time limit. */
-export async function counterItemsEditFor(
-  api: TillApi,
-  open: {
-    billId: string;
-    preview: AllocationPreview | null;
-    expectedEdit: BillEditExpected | null;
-  },
-): Promise<BillEditExpected> {
-  if (open.preview !== null && open.expectedEdit?.billId === open.billId) return open.expectedEdit;
+/** The edit state Pay for items sends for Counter order `billId`: the bill's, read within the time
+ * limit. */
+export async function counterItemsEditFor(api: TillApi, billId: string): Promise<BillEditExpected> {
   const limit = limited(TABLE_REQUEST_LIMIT_MS);
   try {
-    return await counterItemsEdit(api, open.billId, { signal: limit.signal });
+    return await counterItemsEdit(api, billId, { signal: limit.signal });
   } finally {
     limit.done();
   }

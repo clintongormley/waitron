@@ -81,7 +81,7 @@ export const fieldStyles = css`
   .field-label .required {
     flex: none;
   }
-  .field[data-label="rest"]:not(:focus-within):not(:has(:autofill)) .field-label {
+  .field[data-label="rest"]:not(:focus-within, [data-active]):not(:has(:autofill)) .field-label {
     top: 50%;
     transform: translateY(-50%);
     font-size: inherit;
@@ -137,10 +137,10 @@ export const fieldStyles = css`
     background-clip: text;
     -webkit-text-fill-color: var(--wt-color-field-value);
   }
-  .field:focus-within {
+  .field:is(:focus-within, [data-active]) {
     box-shadow: inset 0 calc(-1 * var(--wt-field-line-width-active)) 0 var(--wt-color-primary);
   }
-  .field:focus-within .field-label {
+  .field:is(:focus-within, [data-active]) .field-label {
     color: var(--wt-color-field-label-focus);
   }
   .field[data-invalid],
@@ -229,12 +229,12 @@ export const fieldStyles = css`
     .field[data-invalid]::after {
       border-bottom-width: var(--wt-field-line-width-active);
     }
-    .field:focus-within {
+    .field:is(:focus-within, [data-active]) {
       outline: var(--wt-field-line-width-active) solid Highlight;
       outline-offset: calc(-1 * var(--wt-field-line-width-active));
     }
     /* Lifted above the focus outline's bottom band, which would otherwise cover it. */
-    .field[data-invalid]:focus-within::after {
+    .field[data-invalid]:is(:focus-within, [data-active])::after {
       bottom: var(--wt-field-line-width-active);
     }
     .field[data-disabled]::after {
@@ -269,7 +269,7 @@ export const boxedFieldStyles = css`
   .field[data-boxed][data-invalid] {
     --wt-field-box-line: var(--wt-field-box-line-invalid);
   }
-  .field[data-boxed]:focus-within {
+  .field[data-boxed]:is(:focus-within, [data-active]) {
     --wt-field-box-line: var(--wt-field-line-width-active);
     border-color: var(--wt-color-primary);
   }

@@ -457,6 +457,70 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
     await expectNoA11yViolations(host);
   });
 
+  it("announces short cash politely on the Cash screen, typed or from a tile, with no message above the foot", async () => {
+    const { el, host } = await mount({
+      quiet: true,
+      way: "whole",
+      cardReader: "simulator",
+      quoteContext: "table bill",
+    });
+    const reads: TablePayQuoteRequest[] = [];
+    el.addEventListener("bill-pay-quote", (event) =>
+      reads.push((event as CustomEvent<TablePayQuoteRequest>).detail),
+    );
+    const answer = async (over: Partial<NonNullable<TillBillPayDialog["checkedQuote"]>>) => {
+      el.checkedQuote = {
+        request: reads.at(-1)!,
+        preview: null,
+        cash: null,
+        refusal: null,
+        revisions: {},
+        ...over,
+      };
+      await el.updateComplete;
+    };
+    const short = { code: "management.request_invalid", field: "tendered" } as const;
+    await expect.poll(() => reads.length).toBeGreaterThan(0);
+    await answer({ preview: shareOf3, cash: shareOf3 });
+    await pressed(el, "[data-quiet-pay-cash]");
+    const status = el.shadowRoot!.querySelector("[data-cash-pay] [data-cash-status]")!;
+    expect(status.getAttribute("role")).toBe("status");
+    expect(status.textContent!.trim()).toBe("");
+    expect(status.getBoundingClientRect().width).toBeLessThanOrEqual(1);
+
+    const pad = el.shadowRoot!.querySelector("till-numeric-pad")!.shadowRoot!;
+    for (const key of ["2", "0"]) {
+      pad.querySelector<HTMLElement>(`[data-key="${key}"]`)!.click();
+      await el.updateComplete;
+    }
+    await expect.poll(() => reads.at(-1)?.asked.pay).toEqual({ method: "cash", tendered: "20" });
+    await answer({ cash: shareOf3, refusal: short });
+    expect(el.shadowRoot!.querySelector("[data-cash-pay] [data-cash-status]")).toBe(status);
+    expect(status.textContent!.trim()).toBe(t("bill_pay.tendered_short"));
+    expect(
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-form-actions"]>(
+        "[data-cash-pay] wt-form-actions",
+      )!.error,
+    ).toBe("");
+    await expectNoA11yViolations(host);
+
+    el.shadowRoot!.querySelectorAll<HTMLElement>("[data-cash-tile]")[0]!.click();
+    await expect.poll(() => reads.at(-1)?.asked.pay).toEqual({ method: "cash", tendered: "20.80" });
+    await answer({ cash: shareOf3, refusal: short });
+    expect(el.shadowRoot!.querySelector("#cash-error")!.textContent!.trim()).toBe(
+      t("bill_pay.tendered_short"),
+    );
+    expect(status.textContent!.trim()).toBe(t("bill_pay.tendered_short"));
+    await expectNoA11yViolations(host);
+
+    el.shadowRoot!.querySelectorAll<HTMLElement>("[data-cash-tile]")[3]!.click();
+    await expect
+      .poll(() => reads.at(-1)?.asked.pay)
+      .not.toEqual({ method: "cash", tendered: "20.80" });
+    await answer({ preview: { ...shareOf3, change: "10.00" } });
+    expect(status.textContent!.trim()).toBe("");
+  });
+
   it("has no violations with every field marked after an empty submission", async () => {
     const { el, host } = await mount();
     await pressed(el, "[data-pay-continue]");
@@ -482,24 +546,6 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
       lines: [lines[2]!],
       taken: { change: "10.00" },
     });
-    await expectNoA11yViolations(host);
-  });
-
-  it("has no violations confirming cash, leaving part of the change as a tip that is too much", async () => {
-    const { el, host } = await mount();
-    payDishCheckbox(el, 1).click();
-    await el.updateComplete;
-    await typed(el, "tendered", "50");
-    await previewed(el, {
-      kind: "allocated",
-      applied: "35.00",
-      tip: "0.00",
-      change: "15.00",
-      charged: null,
-    });
-    await pressed(el, 'input[name="leaveTip"][value="part"]');
-    await typed(el, "tipAmount", "20");
-    await pressed(el, "[data-pay-confirm]");
     await expectNoA11yViolations(host);
   });
 

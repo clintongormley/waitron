@@ -43,8 +43,9 @@ export function payCreditNotice(credit: string | null): TemplateResult | typeof 
 export function payHeldNotices(
   balance: BillBalance | null,
   pending: string | undefined,
-): TemplateResult {
+): TemplateResult | typeof nothing {
   const reserved = reservedOf(balance);
+  if (pending === undefined && reserved === null) return nothing;
   return html`${pending !== undefined ? uncertainPayment(pending) : nothing}
   ${
     reserved === null

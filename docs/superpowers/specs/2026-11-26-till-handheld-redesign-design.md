@@ -294,9 +294,12 @@ invoice" returns to Pay.
 
 The amount, large; one-tap buttons for Exact and the next notes up (drawn: €75, €80, €100); a
 keypad for anything else; the change to give back in large type; and a button saying what happened:
-"Took €80.00 · give €6.80". A device opens the drawer only when its profile allows it, a phone included (owner, 2026-11-26 17:20, choosing "follow the device profile"). (pass 2) A tip chosen on the guest's
-screen stays in the amount when the guest pays cash: €90 handed over for €73.20 + €7.32 gives back
-€9.48.
+"Took €80.00 · give €6.80". A device opens the drawer only when its profile allows it, a phone included (owner, 2026-11-26 17:20, choosing "follow the device profile"). (2026-12-04) Cash asks for the bill only
+and never asks about a tip: the waiter gives back all the change, and a tip the guest leaves, or
+chose on their own screen and pays in cash, goes in the tip jar, outside Waitron and outside the
+drawer (owner, 2026-12-04: "drop it. tips in waitron attract tax. tips in cash that nobody knows
+about don't"; on a chosen tip paid in cash: "Cash: tip jar too"). This replaces pass 2's tip kept
+in the cash amount.
 
 ### 7.6 At the reader
 
@@ -558,11 +561,19 @@ half filled in the text colour with its words in the surface colour. Under it, w
 (the shared field primitive) takes the dropdown's place. The foot holds "Use full invoice" (filled) alone.
 
 **Cash** (`ah` 3). App bar: "‹ Pay", "Cash" over "Bill 1", no device button. The amount block as on
-Pay, without Remove tip. Then the quick amounts in a 2-by-2 grid, 8px apart, 12px in from each side:
-"Exact" and the next notes up, each 56px high, 10px corners, line border, plain, bold 18px; the one
+Pay, without Remove tip. Then the quick amounts in a 2-by-2 grid (2026-12-04: built as one row of four, as frame D
+draws them; frame D is the Cash layout the owner picked that day, drawings kept outside the
+repository), 8px apart, 12px in from each side:
+"Exact" and the next notes up, each 56px high (2026-12-05: 44px on a phone held sideways under
+380px tall, as frame D draws them), 10px corners, line border, plain, bold 18px; the one
 chosen has a 2px primary border and a lifted background. Under them a lifted panel with 10px
 corners: "Give back" (16px) at the left and the change at the right end in 26px bold. Then the
-keypad: three columns, 6px apart, 46px keys with 8px corners, line borders, plain, 18px figures; 1
+keypad: three columns, 6px apart, 46px keys with 8px corners (2026-12-04: full-size keys, compact
+46px ones on a phone held sideways (owner: "Full; compact sideways"), on any screen under 760px
+tall (watcher, 2026-12-04 14:09: "compact keys on short upright phones (390×667) are cleared, as
+long as every key stays visible"), and where full-size keys would end under the foot, measured whenever
+Cash changes size (watcher, 2026-12-05 00:52: "full-size keys stay through a refusal wherever they fit")),
+line borders, plain, 18px figures; 1
 to 9, then the decimal mark bottom left, 0, and the backspace icon bottom right. The foot holds one
 filled button saying what happened: "Took €90.00 · give €9.48". An amount typed on the keypad shows
 in a field above the quick amounts, drawn as An amount's field (§7.10), and clears the quick choice
@@ -1282,7 +1293,8 @@ screens' boards and the dashboard's floor-plan editor.
 2. **The tip percentages.** Drawn as 5%, 10% and 15%; whether a venue sets its own belongs to the
    tips design.
 3. **(pass 2) A tip paid in cash** stays in the amount on the Cash screen (§7.5). How a cash tip is
-   recorded and shared out stays with the tips design.
+   recorded and shared out stays with the tips design. (2026-12-04) Settled: Cash asks for the bill
+   only and a cash tip goes in the tip jar, never into Waitron (owner, 2026-12-04, quoted in §7.5).
 4. **The guest's tip choices are drawn two ways** (`o` frame 2 a column, `ba` frame 2 a row of
    three). Settled by the owner, 2026-11-26, shown both frames side by side and asked "column,
    row, or each its own?": "A" (the column), on both screens, so the guest's two tip screens match.
@@ -1467,6 +1479,9 @@ How to read it:
 - `i` 1: one tab per bill; built as `j` frame B's dropdown (§4).
 - `q` 1 and 2, `k` 1: the ways to pay as four joined buttons; built as `ah` 2's column (§7). `q` 3
   was turned down; the device sheet is `r`.
+- `ah` 3's caption "The tip stays in the amount" is replaced: Cash asks for the bill only, and a
+  tip paid in cash goes in the tip jar (owner, 2026-12-04: "drop it. tips in waitron attract tax.
+  tips in cash that nobody knows about don't"; §7.5).
 - `m`: the tabs across the top are gone; a till's bar is `ai`'s, at the bottom (§9.10).
 - `ak` 3 draws a Map button on "All zones"; a phone shows none there (§9.3). The tick meant to sit
   above "Nothing needs doing" did not draw, and the owner approved the frame without it: there is
@@ -1500,7 +1515,8 @@ How to read it:
 - **Choice tile** (`f` 1, `ah` 2 and 3, `o` 2, `u`): outlined, 8 to 10 radius, 56 tall. Chosen: a
   2px teal border and light blue, with a teal `check` at the right on an option and at the left on a
   way to pay. A hint, muted, at the right ("between guests", "+€1.50").
-- **Keypad** (`ah` 3, `o` 3, `bc` 1): three across, outlined keys 46 tall, 18 regular. Bottom row:
+- **Keypad** (`ah` 3, `o` 3, `bc` 1): three across, outlined keys 46 tall, 18 regular (2026-12-04: on Cash, full-size
+  keys except on a phone held sideways or a short screen, §7.11). Bottom row:
   the decimal separator, 0, and ⌫ (new: a tag shape with an ×). The pictures draw "," (`ah`, `o`)
   and "." (`bc`); the key shows the language's own separator. (A call made in this write-up.)
 - **Stepper** (`d`, `f`, `g`, `h` 3): one outlined box 44 tall: `minus`, the number 16, `plus` in
@@ -1634,7 +1650,8 @@ How to read it:
   "Receipt in Catalan ·" with "Change" as a teal link. At the top right, the reader and printer button (new: a
   phone with waves). The foot: teal "Charge €80.52" with a card (new) before the words, outlined
   "Cash", and "Other card machine" as a teal link.
-- **Cash** (`ah` 3): the quick amounts as choice tiles two across (18 semibold); "Give back" in a
+- **Cash** (`ah` 3): the quick amounts as choice tiles two across (2026-12-04:
+  built four across, frame D) (18 semibold); "Give back" in a
   light blue box, its amount 26 bold at the right; the keypad; the teal foot "Took €90.00 · give
   €9.48".
 - **The device sheet** (`r`): the camera, dark, with white corner marks and a white caption; a muted
