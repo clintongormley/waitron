@@ -187,6 +187,8 @@ describe("opened", () => {
     const tag = q(el, "[data-test=hand-status-light-bg]") as HTMLElement & { tone?: string };
     expect([tag.localName, tag.tone]).toEqual(["wt-lozenge", "current"]);
     expect(q(el, "[data-test=hand-status-dark-bg]").localName).toBe("span");
+    expect(codeField(el, "light", "primary").hint).toBe("Brand colour · #1e5b3a");
+    expect(codeField(el, "dark", "primary").hint).toBe("Fixed · #4a8562");
 
     const own = setHand(CREAM, "dark", "primary", "#5fa77a");
     el.draft = own;

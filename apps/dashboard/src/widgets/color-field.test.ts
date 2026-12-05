@@ -140,7 +140,7 @@ describe("colourValueField", () => {
     el.options = {
       ...el.options,
       type: (text) => {
-        el.options = { ...el.options, code: text.trim() === "" ? "" : text };
+        el.options = { ...el.options, code: text };
       },
     };
     await el.updateComplete;

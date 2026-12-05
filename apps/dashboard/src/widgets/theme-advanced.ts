@@ -281,7 +281,10 @@ export class ThemeAdvanced extends LitElement {
           screens: t(`appearance.saved_fix_${mode}`),
         }),
         compact: true,
-        defaultHint: `${this.#status(mode, key)} · ${worked}`,
+        defaultHint: fill("appearance.calculated_colour_value", {
+          source: this.#status(mode, key),
+          colour: worked,
+        }),
         clearLabel: fill("appearance.hand_action", {
           action: t("appearance.use_worked_out"),
           value,
@@ -291,7 +294,7 @@ export class ThemeAdvanced extends LitElement {
         clear: workedOut,
         pick: (picked) => this.#pick(mode, key, picked),
         type: (text) => {
-          if (text.trim() === "") workedOut();
+          if (text === "") workedOut();
           else this.#send({ kind: "type", mode, key, text });
         },
       })}
