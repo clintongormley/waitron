@@ -508,7 +508,7 @@ its own:
 
 | Token                           | Use                                         | Light     | Dark      |
 | ------------------------------- | ------------------------------------------- | --------- | --------- |
-| `--wt-color-badge-neutral-tint` | the neutral badge's ground                  | `#e8eaef` | `#2f343e` |
+| `--wt-color-badge-neutral-tint` | the neutral badge's ground                  | `#e8eaef` | `#4a5160` |
 | `--wt-color-badge-success-text` | the success badge's words on the ready tint | `#146b4b` | `#4ac08d` |
 
 The other tones reuse existing colours: current is `--wt-color-primary-text` on
