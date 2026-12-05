@@ -1,9 +1,16 @@
 import { describe, expect, it } from "vitest";
 import type { PendingDiscountView } from "@waitron/shared";
+import type { PartyBill } from "../api/floor-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import type { BillBalance } from "../api/payments-api.js";
 import type { BillPaying } from "./table-pay-quote.js";
-import { guestBillOf, guestBillView, showsGuestBill, type GuestBillSource } from "./guest-bill.js";
+import {
+  guestBillOf,
+  guestBillView,
+  pastGuestBill,
+  showsGuestBill,
+  type GuestBillSource,
+} from "./guest-bill.js";
 
 const balance = (over: Partial<BillBalance> = {}): BillBalance => ({
   workingOrderId: "wo-1",
@@ -74,6 +81,38 @@ describe("showsGuestBill", () => {
     expect(
       showsGuestBill(paying({ balance: balance() }), true, { ...unpaid, hasPayments: true }),
     ).toBe(true);
+  });
+});
+
+describe("pastGuestBill", () => {
+  const partyBill = (over: { hasPayments?: boolean; total?: string } = {}) =>
+    ({ workingOrderId: "bill-1", ...unpaid, ...over }) as unknown as PartyBill;
+
+  it("leaves the open Pay as it is while the guest's bill shows", () => {
+    const open = paying({ balance: balance() });
+    expect(pastGuestBill(open, true, [partyBill()])).toBe(open);
+  });
+
+  it("leaves it as it is while neither the balance nor the party bill is known", () => {
+    const open = paying();
+    expect(pastGuestBill(open, true, [])).toBe(open);
+  });
+
+  it.each<[string, Partial<BillPaying>, { hasPayments?: boolean }]>([
+    ["money received", { balance: balance({ received: "5.00" }) }, {}],
+    ["a refusal", { refusal: {} as NonNullable<BillPaying["refusal"]> }, {}],
+    ["a payment taken", { taken: {} as NonNullable<BillPaying["taken"]> }, {}],
+    ["the party bill's payments before the balance is read", {}, { hasPayments: true }],
+  ])("marks it handed back once Pay shows %s", (_, over, bill) => {
+    const past = pastGuestBill(paying(over), true, [partyBill(bill)]);
+    expect(past.guestHandedBack).toBe(true);
+    const later = { ...past, balance: balance(), refusal: null, taken: null };
+    expect(showsGuestBill(later, true, partyBill())).toBe(false);
+  });
+
+  it("reads only the open bill's own party bill", () => {
+    const other = { ...partyBill({ hasPayments: true }), workingOrderId: "bill-2" } as PartyBill;
+    expect(pastGuestBill(paying(), true, [other]).guestHandedBack).toBeUndefined();
   });
 });
 
