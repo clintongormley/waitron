@@ -172,6 +172,30 @@ describe("Find a bill", () => {
     expect(el.shadowRoot!.querySelector("[data-close-deferred]")).toBeNull();
   });
 
+  it("starts the words of Full invoice instead and Close as deferred payment at the summary's left edge, on a full-height tap area", async () => {
+    const deferred = {
+      bill: { workingOrderId: "wo-1", revision: 8, total: "30.00" },
+      expectedEdit: null,
+    } as BillLookupRow["deferred"];
+    const el = await mount({ ...debt, receiptSaleId: "sale-1", deferred });
+    const summaryLeft = el.shadowRoot!.querySelector(".summary")!.getBoundingClientRect().left;
+    const tapMin = parseFloat(getComputedStyle(el).getPropertyValue("--wt-tap-min"));
+    expect(tapMin).toBeGreaterThanOrEqual(44);
+    for (const selector of ["[data-full-invoice-instead]", "[data-close-deferred]"]) {
+      const action = el.shadowRoot!.querySelector<
+        HTMLElement & { updateComplete: Promise<unknown> }
+      >(selector)!;
+      await action.updateComplete;
+      const words = document.createRange();
+      words.selectNodeContents(action);
+      expect(Math.abs(words.getBoundingClientRect().left - summaryLeft), selector).toBeLessThan(1);
+      expect(
+        action.shadowRoot!.querySelector("button")!.getBoundingClientRect().height,
+        selector,
+      ).toBeGreaterThanOrEqual(tapMin);
+    }
+  });
+
   it.each([
     [
       "en",

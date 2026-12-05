@@ -61,6 +61,11 @@ export class TillFindBillDialog extends LitElement {
         flex-direction: column;
         gap: var(--wt-space-1);
       }
+      [data-full-invoice-instead],
+      [data-close-deferred] {
+        --wt-button-padding-inline: 0;
+        --wt-action-border: 0 solid transparent;
+      }
       .methods {
         display: flex;
         gap: var(--wt-space-2);
