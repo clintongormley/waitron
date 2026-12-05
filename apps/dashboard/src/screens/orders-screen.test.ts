@@ -1376,12 +1376,18 @@ describe("dashboard Orders", () => {
 
   it("redraws an open order list at midnight without another query", async () => {
     vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
-    vi.setSystemTime(new Date("2026-09-30T23:59:59Z"));
+    vi.setSystemTime(new Date(2026, 8, 30, 23, 59, 59));
     onTestFinished(() => {
       cleanupWidgets();
       vi.useRealTimers();
     });
-    const paid = { ...ROW, status: "paid" as const, stillOwed: null };
+    const paid = {
+      ...ROW,
+      at: new Date(2026, 8, 30, 12).toISOString(),
+      departedAt: new Date(2026, 8, 30, 13).toISOString(),
+      status: "paid" as const,
+      stillOwed: null,
+    };
     const { el, api } = await loaded(
       stubApi({ listOrdersPage: vi.fn().mockResolvedValue({ ...PAGE, rows: [paid] }) }),
     );

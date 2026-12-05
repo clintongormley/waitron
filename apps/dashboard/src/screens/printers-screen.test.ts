@@ -1714,12 +1714,12 @@ describe("printers-screen", () => {
   it("refreshes the three printer tables at midnight without losing saved columns or reading again", async () => {
     setLocale("en-GB");
     vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
-    vi.setSystemTime(new Date("2026-12-05T23:59:59Z"));
+    vi.setSystemTime(new Date(2026, 11, 5, 23, 59, 59));
     onTestFinished(() => {
       cleanupWidgets();
       vi.useRealTimers();
     });
-    const at = "2026-12-05T23:59:00Z";
+    const at = new Date(2026, 11, 5, 23, 59).toISOString();
     const savedColumns = "waitron.printers.jobs.table:columns";
     localStorage.setItem(savedColumns, JSON.stringify({ attempts: false }));
     const api = stubApi({

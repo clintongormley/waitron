@@ -2724,13 +2724,13 @@ export class PrintersScreen extends LitElement {
     </wt-dialog>`;
   }
 
-  #agentColumnKey = "";
+  #agentColumnLocale = "";
   #agentColumnList: DataTableColumn<PrintAgentRow>[] = [];
 
   #agentColumns(): DataTableColumn<PrintAgentRow>[] {
-    const key = JSON.stringify([currentLocale(), new Date().toDateString()]);
-    if (key !== this.#agentColumnKey) {
-      this.#agentColumnKey = key;
+    const locale = currentLocale();
+    if (locale !== this.#agentColumnLocale) {
+      this.#agentColumnLocale = locale;
       this.#agentColumnList = this.#buildAgentColumns();
     }
     return this.#agentColumnList;
@@ -4032,7 +4032,7 @@ export class PrintersScreen extends LitElement {
 
   #printerColumns(rows: PrinterTableRow[]): DataTableColumn<PrinterTableRow>[] {
     const agentOptions = this.#printerAgentOptions(rows);
-    const key = JSON.stringify([currentLocale(), new Date().toDateString(), agentOptions]);
+    const key = JSON.stringify([currentLocale(), agentOptions]);
     if (key !== this.#printerColumnKey) {
       this.#printerColumnKey = key;
       this.#printerColumnList = this.#buildPrinterColumns(agentOptions);
@@ -4342,7 +4342,7 @@ export class PrintersScreen extends LitElement {
   #jobColumns(): DataTableColumn<PrintJobRow>[] {
     const jobPrinters = new Map(this.jobs.map((j) => [j.printerId, this.#jobPrinterName(j)]));
     const printerOptions = [...jobPrinters].map(([value, label]) => ({ value, label }));
-    const key = JSON.stringify([currentLocale(), new Date().toDateString(), printerOptions]);
+    const key = JSON.stringify([currentLocale(), printerOptions]);
     if (key !== this.#jobColumnKey) {
       this.#jobColumnKey = key;
       this.#jobColumnList = this.#buildJobColumns(printerOptions);

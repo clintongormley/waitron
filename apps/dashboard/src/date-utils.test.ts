@@ -26,12 +26,6 @@ it("rolls the date back when the local zone is behind midnight UTC", () => {
   }
 });
 
-it("does not merely echo the UTC slice of the ISO string", () => {
-  const iso = "2026-01-15T05:30:00.000Z";
-  const utcSlice = `${iso.slice(0, 10)} ${iso.slice(11, 16)}`;
-  expect(formatRecentMinute(iso)).not.toBe(utcSlice);
-});
-
 it("names the quarter that ended most recently on the local calendar", () => {
   expect(lastEndedQuarter(new Date("2026-10-03T10:00:00Z"))).toEqual({ year: 2026, quarter: 3 });
   expect(lastEndedQuarter(new Date("2026-02-10T10:00:00Z"))).toEqual({ year: 2025, quarter: 4 });

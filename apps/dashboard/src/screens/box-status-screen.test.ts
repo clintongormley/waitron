@@ -791,7 +791,9 @@ describe("dashboard-box-status-screen", () => {
 
   it("never breaks the Updated line's time across two lines", async () => {
     vi.setSystemTime(new Date("2026-10-22T20:00:00Z"));
-    onTestFinished(() => vi.useRealTimers());
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     const { el } = await mount(stubApi());
     const legend = q(el, "[data-test=legend]") as HTMLElement;
     expect(legend.textContent).toContain("Updated Today\u00a019:45");
@@ -805,6 +807,33 @@ describe("dashboard-box-status-screen", () => {
     }
     expect(checked).toBe(221);
     expect(broken).toEqual([]);
+  });
+
+  it("refreshes the last sale and Updated at browser midnight without another health read", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+    vi.setSystemTime(new Date(2026, 9, 22, 23, 59, 59));
+    onTestFinished(() => {
+      cleanupWidgets();
+      vi.useRealTimers();
+    });
+    const answer = health({
+      at: new Date(2026, 9, 22, 19, 45).toISOString(),
+      sales: { lastAt: new Date(2026, 9, 22, 19, 43).toISOString() },
+    });
+    const api = stubApi({}, answer);
+    const { el } = await mountWidget<BoxStatusScreen>("dashboard-box-status-screen", { api });
+    await vi.advanceTimersByTimeAsync(0);
+    await el.updateComplete;
+    const sale = () => text(q(el, "[data-test=row-sales] .detail"));
+    const updated = () => text(q(el, "[data-test=legend]"));
+    expect(sale()).toBe("Last sale · Today 19:43");
+    expect(updated()).toContain("Updated Today 19:45");
+
+    await vi.advanceTimersByTimeAsync(1000);
+    await el.updateComplete;
+    expect(sale()).toBe("Last sale · Yesterday 19:43");
+    expect(updated()).toContain("Updated Yesterday 19:45");
+    expect(api.getBoxHealth).toHaveBeenCalledTimes(1);
   });
 
   it("paints each state's dot in its own colour and says the state in words", async () => {
