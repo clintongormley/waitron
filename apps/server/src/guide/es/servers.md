@@ -408,14 +408,10 @@ restauración**, más abajo.
 **Cuentas de antes de un traspaso o una restauración** muestra cada cuenta que estaba abierta o
 impresa en la copia con la que arrancó este servidor, y cómo terminó. **Sin responder** indica que
 la caja aún pregunta [**¿Ha pagado esta mesa?**](table-service.md#copied-bill) para ella:
-respóndela en su mesa. **Según la respuesta del personal; ninguna factura devuelta está vinculada a
-esta cuenta**, **Recibida, sin cobro** e **Impresa en el servidor anterior, sin cobro** describen
-lo que el servidor anterior ha devuelto hasta ahora: cuando la fila del traspaso, arriba, muestre
-**Recepción del inventario confirmada**, no llegará nada más, así que pasa esas cuentas a tu
-gestor. **Dos facturas** indica que los dos servidores cobraron la cuenta: si los clientes pagaron
-dos veces, devuelve el pago de este servidor ([cómo](table-service.md#give-money-back)); si bajo la
-factura de este servidor aparece un número de corrección, ya está hecho. Con permiso para descargar
-informes, **Descargar hoja de cálculo** guarda la misma lista para tu gestor.
+respóndela en su mesa. **Dos facturas** indica que el servidor anterior cobró la cuenta y que este
+servidor también emitió una factura por ella. Si este servidor también cobró, los clientes pagaron
+dos veces: devuelve el pago de este servidor ([cómo](table-service.md#give-money-back)). Si puedes
+exportar informes, **Descargar hoja de cálculo** guarda la misma lista para tu gestor.
 
 El aviso de los informes también indica si hay facturas devueltas registradas, independientemente
 de las fechas que selecciones. Sigue el enlace **Comprobar los intervalos del traspaso** del aviso;

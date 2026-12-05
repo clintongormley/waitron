@@ -296,7 +296,8 @@ Abre **Ventas e impuestos → Remisión a la AEAT** y mira
 traspaso** aparece la restauración con la última factura que tiene la copia, si tiene alguna. El
 servidor antiguo puede haber emitido facturas posteriores que la copia no tiene. En la caja, una
 cuenta que estaba abierta en la copia pregunta [**¿Ha pagado esta mesa?**](table-service.md#copied-bill)
-antes de cobrarla.
+antes de cobrarla. Estas cuentas aparecen en [**Cuentas de antes de un traspaso o una
+restauración**](servers.md#reconciliation), en **Intervalos del traspaso**.
 
 Cuando el servidor tenga conexión, comprobará los registros de la AEAT. Las facturas que la AEAT
 tiene con las series antiguas y que este servidor no emitió aparecerán entonces en **Facturas que la
