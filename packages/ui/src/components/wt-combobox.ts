@@ -10,6 +10,7 @@ import { ChangeObserver } from "../change-observer.js";
 import { subscribePageLanguage } from "../page-language.js";
 import { delegatesFocusShadowRootOptions, dispatchWtChange, uniqueId } from "../interactive.js";
 import { CHEVRON_DOWN_PATH, CHECK_ICON_PATH } from "./wt-icon.js";
+import { PickedValues, pickedValuesStyles } from "./wt-combobox-picked-values.js";
 import {
   cutThroughRow,
   dismissPickerPopup,
@@ -81,6 +82,7 @@ interface TriggerParts {
   describedBy: string[];
   selectedText: string;
   shownText: string;
+  names: string[];
   muted: boolean;
 }
 
@@ -124,6 +126,7 @@ export class WtCombobox extends LitElement {
   static override styles = [
     baseStyles,
     fieldStyles,
+    pickedValuesStyles,
     css`
       /* min-width: 0 lets a grid or flex parent narrow the field below its unwrapped text, which
          the value then cuts with an ellipsis. */
@@ -461,16 +464,12 @@ export class WtCombobox extends LitElement {
   /** Treat an offered empty-string option as a selection, while its value remains empty. In a
    * multiple choice it is the chosen row while `values` is empty, and choosing it empties them. */
   @property({ type: Boolean, attribute: "show-empty-option" }) showEmptyOption = false;
-  /** Reserve the width of each option's closed-trigger text (`valueLabel`, else `label`), and in a
-   * multiple choice every count text too: `countLabel(k)` for every k from 2 to the number of
-   * choosable options (not an action, not disabled, not the empty value). */
+  /** Reserve each option's closed text so the field's width stays independent of the choice. */
   @property({ type: Boolean, reflect: true, attribute: "stable-width" }) stableWidth = false;
   @property({ attribute: false }) values: string[] = [];
   @property() placeholder = "";
   @property({ attribute: "inherited-suffix" }) inheritedSuffix = "";
   @property({ type: Boolean, attribute: "in-table" }) inTable = false;
-  @property({ attribute: false }) countLabel: (count: number) => string = (count) =>
-    `${count} selected`;
   @property({ type: Boolean, reflect: true, attribute: "allow-add" }) allowAdd = false;
   @property({ attribute: false }) addLabel: (text: string) => string = (text) => `Add '${text}'`;
   /** Whether the open list has a search box: always, only above `SEARCH_THRESHOLD` options, or
@@ -514,6 +513,7 @@ export class WtCombobox extends LitElement {
   private readonly errorId = uniqueId("wt-combobox-error");
   private readonly hintId = uniqueId("wt-combobox-hint");
   private readonly inheritedId = uniqueId("wt-combobox-inherited");
+  private readonly pickedValues = new PickedValues(this);
   constructor() {
     super();
     new ChangeObserver(this, subscribePageLanguage);
@@ -647,25 +647,18 @@ export class WtCombobox extends LitElement {
     return options.findIndex((option) => this.isSelected(option));
   }
 
-  /** The one option the closed trigger names, if it names one rather than a count or nothing. */
   private get chosenOption(): ComboboxOption | undefined {
     const find = (value: string) => this.options.find((o) => !o.action && o.value === value);
     if (this.multiple) {
-      if (this.values.length === 0) return this.showEmptyOption ? find("") : undefined;
-      return this.values.length === 1 ? find(this.values[0]!) : undefined;
+      const [value, second] = this.values.filter(Boolean);
+      if (value === undefined) return this.showEmptyOption ? find("") : undefined;
+      return second === undefined ? find(value) : undefined;
     }
     if (this.value === "") {
       const inherited = this.options.find((option) => this.isInheritedOption(option));
       return inherited ?? (this.showEmptyOption ? find("") : undefined);
     }
     return find(this.value);
-  }
-
-  /** The closed-state trigger text: the chosen option's `valueLabel`, else its `label`, or a count
-   * once more than one is chosen. */
-  private selectedText(chosen: ComboboxOption | undefined): string {
-    if (this.multiple && this.values.length > 1) return this.countLabel(this.values.length);
-    return chosen ? closedText(chosen) : "";
   }
 
   // Refused while disabled because closing the panel on disable is not enough: a keystroke pressed
@@ -1033,14 +1026,13 @@ export class WtCombobox extends LitElement {
 
   private reservedTexts: string[] = [];
 
+  private widthTexts(): string[] {
+    return this.options.filter((option) => !option.action).map(closedText);
+  }
+
   override willUpdate(changed: PropertyValues<this>): void {
     this.keepingPanelFocus = Boolean(this.popup?.contains(this.shadowRoot!.activeElement));
-    if (
-      changed.has("stableWidth") ||
-      changed.has("options") ||
-      changed.has("multiple") ||
-      changed.has("countLabel")
-    ) {
+    if (changed.has("stableWidth") || changed.has("options")) {
       this.reservedTexts = this.stableWidth ? this.widthTexts() : [];
     }
     const previousOrder = this.order?.rows;
@@ -1219,17 +1211,6 @@ export class WtCombobox extends LitElement {
     return rows;
   }
 
-  /** Every count's text is reserved, not only the largest count's, because a smaller count's text
-   * can be the wider one. */
-  private widthTexts(): string[] {
-    const options = this.options.filter((option) => !option.action);
-    const texts = options.map(closedText);
-    if (!this.multiple) return texts;
-    const choosable = options.filter((option) => !option.disabled && option.value !== "").length;
-    for (let count = 2; count <= choosable; count += 1) texts.push(this.countLabel(count));
-    return texts;
-  }
-
   private renderLabel(triggerId: string, above: boolean) {
     return html`<label
       class=${above ? "field-label above" : "field-label"}
@@ -1249,11 +1230,13 @@ export class WtCombobox extends LitElement {
   }
 
   private renderField(
-    { id: triggerId, invalid, describedBy, selectedText, shownText, muted }: TriggerParts,
+    { id: triggerId, invalid, describedBy, selectedText, shownText, muted, names }: TriggerParts,
     above: boolean,
   ) {
     const showLabel = this.label !== "" && !this.hideLabel;
     const triggerName = this.hideLabel && this.label ? this.label : !this.label && this.ariaLabel;
+    const namesId = `${this.valueId}-names`;
+    const picked = names.length > 1 ? this.pickedValues.render(names, namesId) : undefined;
     return html`
       <div
         class="field"
@@ -1285,6 +1268,7 @@ export class WtCombobox extends LitElement {
           aria-required=${this.required ? "true" : nothing}
           aria-labelledby=${this.triggerLabelledBy(
             showLabel ? this.labelId : triggerName ? `${this.labelId}-name` : "",
+            picked ? namesId : this.valueId,
           )}
           aria-invalid=${invalid}
           aria-describedby=${describedBy.length ? describedBy.join(" ") : nothing}
@@ -1303,8 +1287,9 @@ export class WtCombobox extends LitElement {
             id=${this.valueId}
             part="value"
             class=${classMap({ value: true, placeholder: !selectedText, muted })}
-            ><slot name="value-prefix"></slot>${shownText}</span
+            ><slot name="value-prefix"></slot>${picked?.shown ?? shownText}</span
           >
+          ${picked?.widths ?? nothing}
           ${guard([this.reservedTexts], () =>
             this.reservedTexts.map(
               (text) => html`<span class="width-option" aria-hidden="true">${text}</span>`,
@@ -1318,7 +1303,7 @@ export class WtCombobox extends LitElement {
   }
 
   /** A combobox takes no name from its content; its labelled parts follow the visual order. */
-  private triggerLabelledBy(labelId: string): string {
+  private triggerLabelledBy(labelId: string, valueId: string): string {
     const iconId =
       !this.isInheritedOption(this.chosenOption) &&
       this.chosenOption?.icon &&
@@ -1327,9 +1312,7 @@ export class WtCombobox extends LitElement {
         : "";
     return [
       labelId,
-      ...(this.chosenOption?.iconPosition === "end"
-        ? [this.valueId, iconId]
-        : [iconId, this.valueId]),
+      ...(this.chosenOption?.iconPosition === "end" ? [valueId, iconId] : [iconId, valueId]),
     ]
       .filter(Boolean)
       .join(" ");
@@ -1362,7 +1345,13 @@ export class WtCombobox extends LitElement {
     const hasError = this.error !== "";
     const hasHint = this.hint !== "";
     const chosen = this.chosenOption;
-    const selectedText = this.selectedText(chosen);
+    const names =
+      this.multiple && !chosen
+        ? this.orderedOptions
+            .filter((option) => option.value !== "" && this.isSelected(option))
+            .map(closedText)
+        : [];
+    const selectedText = chosen ? closedText(chosen) : (names[0] ?? "");
     const describeInheritance = this.isInheritedOption(chosen) && this.inheritedSuffix !== "";
     const trigger: TriggerParts = {
       id: this.name || this.generatedTriggerId,
@@ -1375,6 +1364,7 @@ export class WtCombobox extends LitElement {
       selectedText,
       shownText: selectedText || this.placeholder || this.hint,
       muted: Boolean(chosen?.muted) || this.isInheritedOption(chosen),
+      names,
     };
     const above =
       Boolean(this.label) && !this.hideLabel && this.variant === "boxed" && this.labelAbove;

@@ -146,8 +146,6 @@ export class AllergenDietaryPicker extends LitElement {
               ?disabled=${this.busy}
               .options=${this.#allergenOptions()}
               .values=${this.value.allergens}
-              .countLabel=${(count: number) =>
-                t("modifiers.allergens_selected_count").replace("{count}", String(count))}
               @wt-change=${(e: CustomEvent<{ values: string[] }>) => this.#onAllergens(e)}
               @keydown=${(e: KeyboardEvent) => this.#onEditorKeydown("allergens", e)}
               @focusout=${() => this.#finishEditing("allergens")}
@@ -168,8 +166,6 @@ export class AllergenDietaryPicker extends LitElement {
               ?disabled=${this.busy}
               .options=${this.#dietaryOptions()}
               .values=${this.value.dietary}
-              .countLabel=${(count: number) =>
-                t("modifiers.dietary_selected_count").replace("{count}", String(count))}
               @wt-change=${(e: CustomEvent<{ values: string[] }>) => this.#onDietary(e)}
               @keydown=${(e: KeyboardEvent) => this.#onEditorKeydown("dietary", e)}
               @focusout=${() => this.#finishEditing("dietary")}

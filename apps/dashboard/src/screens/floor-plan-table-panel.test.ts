@@ -507,7 +507,6 @@ type MadeOf = HTMLElement & {
   label: string;
   required: boolean;
   multiple: boolean;
-  countLabel: (count: number) => string;
 };
 
 const madeOf = (el: FloorPlanTablePanel) =>
@@ -528,7 +527,9 @@ it("a joined table's form shows Made of with its parts chosen, and the free tabl
     { value: "c5", label: "Counter 5", description: "4 seats" },
     { value: "c6", label: "Counter 6", description: "1 seat" },
   ]);
-  expect(box.countLabel(3)).toBe("3 tables");
+  await expect
+    .element(box.shadowRoot!.querySelector<HTMLButtonElement>(".trigger")!, { timeout: 1000 })
+    .toHaveAccessibleName("Made of Counter 3, Counter 4, Counter 5");
   const named = [
     ...el.shadowRoot!.querySelectorAll(".fields [name]:not(wt-icon), .fields [role=group]"),
   ];

@@ -36,7 +36,6 @@ import {
   seatCount,
   sendChange,
   tableName,
-  tablesChosen,
   type FloorPlanDraft,
 } from "./floor-plan-draft.js";
 
@@ -321,7 +320,6 @@ export class FloorPlanAddJoinedTable extends LitElement {
                 search="never"
                 label=${t("floor_plan_editor.made_of")}
                 placeholder=${options.length === 0 ? t("floor_plan_editor.no_free_tables") : ""}
-                .countLabel=${tablesChosen}
                 .options=${options}
                 .values=${form.parts}
                 .error=${shown?.parts ?? ""}

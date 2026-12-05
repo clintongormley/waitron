@@ -55,7 +55,7 @@ test("chooseOption resolves only once the element's update has completed", async
   expect(done).toBe(true);
 });
 
-test("chooseOptions sets the values and sends the composed wt-change a row click sends; the trigger shows the count", async () => {
+test("chooseOptions sets the values and sends the composed wt-change a row click sends; the trigger names the picks", async () => {
   const el = (await mountInShadowRoot(
     '<wt-combobox label="Courses" multiple search="never"></wt-combobox>',
   )) as WtCombobox;
@@ -64,7 +64,6 @@ test("chooseOptions sets the values and sends the composed wt-change a row click
     { value: "main", label: "Main course" },
     { value: "dessert", label: "Dessert" },
   ];
-  el.countLabel = (count) => `${count} courses`;
   await el.updateComplete;
   const heard: unknown[] = [];
   const listener = (event: Event) => heard.push((event as CustomEvent).detail);
@@ -76,7 +75,9 @@ test("chooseOptions sets the values and sends the composed wt-change a row click
   }
   expect(heard).toEqual([{ values: ["main", "dessert"] }]);
   expect(el.values).toEqual(["main", "dessert"]);
-  expect(el.shadowRoot!.querySelector(".trigger .value")!.textContent).toBe("2 courses");
+  await expect
+    .element(el.shadowRoot!.querySelector<HTMLButtonElement>(".trigger")!, { timeout: 1000 })
+    .toHaveAccessibleName("Courses Dessert, Main course");
 });
 
 test("chooseOptions resolves only once the element's update has completed", async () => {

@@ -91,10 +91,7 @@ test("Clear all over a filter with an initial choice reports the all choice once
 
 test("Clear all over a multi-select filter with an initial choice reports the all choice once, and nothing when pressed again", async () => {
   const el = await peopleTable({
-    columns: [
-      name,
-      statusColumn({ initial: "active", multiple: { countLabel: (count) => `${count} statuses` } }),
-    ],
+    columns: [name, statusColumn({ initial: "active", multiple: true })],
   });
   const changes = filterChanges(el);
   await chooseOptions(statusSelect(el), ["off", "paused"]);
@@ -148,7 +145,7 @@ test("a stored multi-select choice holding a value that is not text is ignored w
   sessionStorage.setItem("people.mixed", JSON.stringify({ filters: { status: [1, "off"] } }));
   const el = await peopleTable({
     viewKey: "people.mixed",
-    columns: [name, statusColumn({ multiple: { countLabel: (count) => `${count} statuses` } })],
+    columns: [name, statusColumn({ multiple: true })],
   });
   expect(shownKeys(el)).toEqual(["1", "2", "3"]);
   expect(statusSelect(el).values).toEqual([]);
@@ -275,7 +272,7 @@ test("a stored multi-select choice drops a value its column no longer offers and
   sessionStorage.setItem("people.gone", JSON.stringify({ filters: { status: ["off", "gone"] } }));
   const el = await peopleTable({
     viewKey: "people.gone",
-    columns: [name, statusColumn({ multiple: { countLabel: (count) => `${count} statuses` } })],
+    columns: [name, statusColumn({ multiple: true })],
   });
   expect(shownKeys(el)).toEqual(["2"]);
   expect(statusSelect(el).values).toEqual(["off"]);
@@ -310,7 +307,7 @@ test("Clear all clears a choice in one column while another column's multi-selec
           options: people.map((person) => ({ value: person.name, label: person.name })),
         },
       },
-      statusColumn({ initial: "off", multiple: { countLabel: (count) => `${count} statuses` } }),
+      statusColumn({ initial: "off", multiple: true }),
     ],
   });
   const changes = filterChanges(el);

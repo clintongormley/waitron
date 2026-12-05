@@ -2141,9 +2141,7 @@ export class PaymentsScreen extends LitElement {
         filter: {
           label: t("payments.reader_col_provider"),
           allLabel: t("payments.filter_provider_all"),
-          multiple: {
-            countLabel: (count) => fill("payments.filter_provider_count", { count: String(count) }),
-          },
+          multiple: true,
           value: (reader) => reader.provider,
           options: [...new Set((this.readers ?? []).map((reader) => reader.provider))].map(
             (provider) => ({ value: provider, label: this.#providerName(provider) }),
@@ -2161,9 +2159,7 @@ export class PaymentsScreen extends LitElement {
           preserveOrder: true,
           label: t("payments.reader_col_status"),
           allLabel: t("payments.filter_status_all"),
-          multiple: {
-            countLabel: (count) => fill("payments.filter_status_count", { count: String(count) }),
-          },
+          multiple: true,
           value: (reader) => this.#statusKey(reader),
           options: READER_STATUS_FILTER.map((key) => ({
             value: key,

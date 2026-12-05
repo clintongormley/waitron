@@ -54,7 +54,6 @@ filters|Allergies and diets|Alergias y dietas|Al·lèrgies i dietes|Alerxias e d
 excludeAllergens|Exclude allergens|Excluir alérgenos|Exclou al·lèrgens|Excluír alérxenos
 chooseDiet|Diet|Dieta|Dieta|Dieta
 anyDiet|Any diet|Cualquier dieta|Qualsevol dieta|Calquera dieta
-selectedCount|{count} selected|{count} seleccionados|{count} seleccionats|{count} seleccionados
 clearFilters|Clear filters|Quitar filtros|Treure els filtres|Quitar os filtros
 closeFilters|Close|Cerrar|Tanca|Pechar
 noFilteredDishes|No dishes match these filters.|Ningún plato coincide con estos filtros.|Cap plat coincideix amb aquests filtres.|Ningún prato coincide con estes filtros.

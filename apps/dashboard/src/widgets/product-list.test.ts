@@ -953,7 +953,7 @@ describe("product-list", () => {
     expect(rowKeys(root)).toEqual(["dish"]);
   });
 
-  it("lets Ordering hold several choices and keeps Modifiers a single one, naming two orderings by their count", async () => {
+  it("names several Ordering choices and keeps Modifiers a single choice", async () => {
     const { el } = await mountWidget<ProductList>("dashboard-product-list", {
       products: orderings(),
     });
@@ -963,7 +963,7 @@ describe("product-list", () => {
     expect([select("ordering").multiple, select("modifiers").multiple]).toEqual([true, false]);
     await choose(el, "ordering", ["public", "staff_only"]);
     expect(select("ordering").shadowRoot!.querySelector(".value")!.textContent!.trim()).toBe(
-      "2 opciones de pedido",
+      "Cualquiera, Solo el personal",
     );
   });
 
@@ -6780,7 +6780,7 @@ describe("product-list filters (A463)", () => {
       expect(rowKeys(root)).toEqual(["d-cake", "a-soup", "b-salad", "c-bread"]);
     });
 
-    it("offers the courses in firing order, then No course, and counts two choices", async () => {
+    it("offers the courses in firing order, then No course, and names the picked courses", async () => {
       const { el, root } = await mountCourses();
       expect(filterOptions(root, "course")).toEqual([
         ["", "Any course"],
@@ -6792,9 +6792,11 @@ describe("product-list filters (A463)", () => {
       await clickCourse(el, "Mains");
       const filter = root.querySelector<WtCombobox>('wt-combobox[data-filter="course"]')!;
       expect(filter.values).toEqual(["starters", "mains"]);
-      expect(filter.shadowRoot!.querySelector(".trigger .value")!.textContent!.trim()).toBe(
-        "2 courses",
-      );
+      await expect
+        .element(filter.shadowRoot!.querySelector<HTMLButtonElement>(".trigger")!, {
+          timeout: 1000,
+        })
+        .toHaveAccessibleName(/Starters, Mains$/);
     });
 
     it("keeps the products with no course when No course is clicked, and those fired as Starters when Starters is", async () => {

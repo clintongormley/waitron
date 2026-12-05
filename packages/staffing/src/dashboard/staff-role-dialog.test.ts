@@ -196,7 +196,6 @@ describe("staff-role dialog", () => {
       ["p-ana", "Ana"],
       ["p-marc", "Marc"],
     ]);
-    expect(people.countLabel(2)).toBe("2 people");
     expect(save().disabled).toBe(true);
     expect(save().variant).toBe("secondary");
   });
@@ -248,7 +247,11 @@ describe("staff-role dialog", () => {
     const saved = vi.fn();
     el.addEventListener("staff-role-saved", (event) => saved((event as CustomEvent).detail));
     await typeName("  Runner ");
-    await chooseOptions(field("wt-combobox", "people"), ["p-marc", "p-ana"]);
+    const people = field("wt-combobox", "people");
+    await chooseOptions(people, ["p-marc", "p-ana"]);
+    await expect
+      .element(people.shadowRoot!.querySelector<HTMLButtonElement>(".trigger")!, { timeout: 1000 })
+      .toHaveAccessibleName("People Ana, Marc");
     const close = closed();
     await press();
     await close;

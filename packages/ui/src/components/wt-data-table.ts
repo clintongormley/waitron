@@ -98,9 +98,8 @@ export interface DataTableColumn<Row> {
      * options include it. Choosing the all option is then remembered as a choice of its own, so on
      * a table with a `viewKey` it outlives a reload. */
     initial?: string;
-    /** Present, several options can be chosen at once and a row passes when it matches any of them.
-     * `countLabel` is the closed dropdown's text once two or more are chosen. */
-    multiple?: { countLabel: (count: number) => string };
+    /** A row passes when it matches any of the chosen options. */
+    multiple?: boolean;
   };
   align?: "start" | "end";
   /** Aligns the heading and values to the end and gives digits equal width. */
@@ -407,7 +406,6 @@ export class WtDataTable<Row = unknown> extends LitElement {
         margin: 0;
         color: var(--wt-color-text-muted);
       }
-
       .error {
         color: var(--wt-color-danger);
       }
@@ -3016,7 +3014,6 @@ export class WtDataTable<Row = unknown> extends LitElement {
                   noResultsLabel=${this.filterNoResultsLabel}
                   ?multiple=${Boolean(multiple)}
                   ?preserve-order=${column.filter.preserveOrder}
-                  .countLabel=${multiple?.countLabel ?? String}
                   .options=${this.#filterOptionList(column.filter)}
                   .value=${multiple ? "" : (active[0] ?? "")}
                   .values=${multiple ? [...active] : []}

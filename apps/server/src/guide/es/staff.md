@@ -37,11 +37,11 @@ vínculo con Google. Al volver a habilitarla se envía una nueva
 invitación. Waitron no permite restablecer el acceso ni volver a habilitar a una persona sin correo
 electrónico hasta que lo añadas con **Editar…**. Solo puedes cambiar el acceso de otra persona si tienes todos sus permisos.
 
-En **Roles de acceso — lo que puede hacer**, elige los roles necesarios y pulsa **Guardar roles de
-acceso**. Solo puedes dar o quitar un rol si tienes todos sus permisos; los roles bloqueados siguen
-visibles. Una persona **Sin rol de acceso** puede entrar y usar sus páginas personales. Cambiar
-los roles no cancela sus invitaciones ni enlaces para restablecer la contraseña. Guarda los nombres
-y datos de contacto por separado.
+Abre **Roles de acceso — lo que puede hacer**, marca los roles necesarios y desmarca los que
+quieras quitar. Pulsa **Guardar roles de acceso**. Los roles bloqueados siguen marcados. Solo
+puedes dar o quitar un rol si tienes todos sus permisos. Una persona **Sin rol de acceso** puede
+entrar y usar sus páginas personales. Cambiar los roles no cancela sus invitaciones ni enlaces para
+restablecer la contraseña. Guarda los nombres y datos de contacto por separado.
 
 Para configurar el envío de estos enlaces, abre [Configuración del correo](email.md#set-up). Si una invitación no llega en unos minutos, revisa el correo no deseado del destinatario y Correo antes de reenviarla: solo funciona el enlace más reciente. Si un reintento indica que no ha cambiado nada, espera un minuto.
 

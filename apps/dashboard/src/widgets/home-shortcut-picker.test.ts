@@ -93,7 +93,7 @@ it("does not send a chosen id that is no longer offered", async () => {
   expect(add.mock.calls[0]![0].detail.values).toEqual(["p-burger", "p-lemonade"]);
 });
 
-it("counts only the chosen ids still offered", async () => {
+it("keeps only the chosen ids still offered", async () => {
   const { el } = await mount();
   await choose(el, ["p-burger", "p-lager", "p-lemonade"]);
   el.options = products.filter(({ value }) => value !== "p-lager");
@@ -143,18 +143,18 @@ it("puts a host's own Cancel beside Add", async () => {
   expect(slot.closest("wt-form-actions")).not.toBeNull();
 });
 
-it("counts what is chosen in English", async () => {
+it("names the picked shortcuts in English", async () => {
   setLocale("en-GB");
   const { el } = await mount();
   await choose(el, ["p-lager", "p-burger"]);
   await combobox(el).updateComplete;
-  expect(trigger(el).querySelector(".value")!.textContent!.trim()).toBe("2 selected");
+  expect(trigger(el).querySelector(".value")!.textContent!.trim()).toBe("Burger, Lager");
 });
 
-it("counts what is chosen in Spanish", async () => {
+it("names the picked shortcuts in Spanish", async () => {
   setLocale("es-ES");
   const { el } = await mount();
   await choose(el, ["p-lager", "p-burger", "p-lemonade"]);
   await combobox(el).updateComplete;
-  expect(trigger(el).querySelector(".value")!.textContent!.trim()).toBe("Selección: 3");
+  expect(trigger(el).querySelector(".value")!.textContent!.trim()).toBe("Burger, Lager, Lemonade");
 });

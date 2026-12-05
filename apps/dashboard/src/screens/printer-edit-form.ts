@@ -86,7 +86,6 @@ export function printerPickupRolesField(
     show-empty-option
     ?disabled=${disabled}
     .values=${values}
-    .countLabel=${() => t("printers.pickup_both")}
     .options=${[
       { value: "", label: t("printers.pickup_none") },
       { value: "receipt", label: t("devices.receipt_printer_now") },

@@ -595,7 +595,6 @@ export class StationEditor extends LitElement {
       .values=${this.draft.printerIds}
       .options=${stationPrinterOptions(this.printers, this.draft.printerIds)}
       .error=${error}
-      .countLabel=${() => this.printerNames(this.draft.printerIds)}
       .searchPlaceholder=${t("prep.printers")}
       .noResultsLabel=${t("venue.combobox_no_results")}
       @wt-change=${(event: CustomEvent<{ values: string[] }>) => {

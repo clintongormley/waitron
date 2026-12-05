@@ -3163,8 +3163,8 @@ it.each([
     const combo = await openPrinters(el);
     await pickPrinters(el, ["old", "next"]);
     await combo.updateComplete;
-    expect(combo.shadowRoot!.querySelector(".trigger")!.textContent).toContain(
-      "Old printer, Next printer",
+    expect(combo.shadowRoot!.querySelector('.trigger [part="value"]')!.textContent?.trim()).toBe(
+      "Next printer, Old printer",
     );
     combo.shadowRoot!.querySelector<HTMLButtonElement>(".trigger")!.click();
     await combo.updateComplete;
@@ -5485,7 +5485,7 @@ describe("a printer deleted elsewhere while a form holds it", () => {
     const combo = printersOf(el)!;
     expect(offered(combo)).not.toContain("next");
     expect(combo.values).toEqual(["old"]);
-    expect(combo.countLabel(2)).not.toContain("next");
+    expect(combo.shadowRoot!.querySelector(".value")!.textContent?.trim()).toBe("Old printer");
     expect(combo.error).toBe("");
     expect(editorMessage(el)).toBe(DROPPED);
     await pickPrinters(el, []);
@@ -5548,7 +5548,7 @@ describe("a printer deleted elsewhere while a form holds it", () => {
     const combo = q(el, "wt-combobox[name=printerIds]") as WtCombobox;
     expect(offered(combo)).not.toContain("next");
     expect(combo.values).toEqual(["old"]);
-    expect(combo.countLabel(2)).not.toContain("next");
+    expect(combo.shadowRoot!.querySelector(".value")!.textContent?.trim()).toBe("Old printer");
     expect(combo.error).toBe("");
     expect(addActions(el).error).toBe(DROPPED);
     expect(q(el, '[data-test="save-station-edit"]')!.hasAttribute("disabled")).toBe(false);

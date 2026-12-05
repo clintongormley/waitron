@@ -2483,7 +2483,7 @@ function filteredDrinkColumns(value: (row: Drink) => string): DataTableColumn<Dr
       filter: {
         label: "Category",
         allLabel: "Any category",
-        multiple: { countLabel: (count) => `${count} categories` },
+        multiple: true,
         value,
         options: ["Cocktails", "Mixers", "Mocktails", "Spirits"].map((name) => ({
           value: name,
@@ -8829,7 +8829,7 @@ const multiStatusFilter = {
     { value: "off", label: "Inactive" },
     { value: "paused", label: "Paused" },
   ],
-  multiple: { countLabel: (count: number) => `${count} statuses` },
+  multiple: true,
 };
 const multiStatus: DataTableColumn<RowS>[] = [
   {
@@ -8896,7 +8896,7 @@ test("a list-valued multi-select filter keeps a row whose list holds any chosen 
           allLabel: "Any tag",
           value: (r: Tagged) => r.tags,
           options: ["a", "b", "c"].map((value) => ({ value, label: value })),
-          multiple: { countLabel: (count: number) => `${count} tags` },
+          multiple: true,
         },
       },
     ],
@@ -8909,21 +8909,16 @@ test("a list-valued multi-select filter keeps a row whose list holds any chosen 
   ).toEqual(["1", "2"]);
 });
 
-test("a multi-select filter does not ask for its count texts again when a choice re-renders the table", async () => {
-  const countLabel = vi.fn((count: number) => `${count} statuses`);
-  const el = await multiTable({
-    columns: [
-      multiStatus[0]!,
-      { ...multiStatus[1]!, filter: { ...multiStatusFilter, multiple: { countLabel } } },
-    ],
-  });
-  expect(countLabel.mock.calls).toEqual([[2], [3]]);
-  countLabel.mockClear();
-  await chooseOptions(statusSelect(el), ["active"]);
+test("a table filter keeps its reserved dropdown options through a choice", async () => {
+  const el = await multiTable();
+  const choice = statusSelect(el);
+  const reserved = choice.shadowRoot!.querySelector(".width-option");
+  expect(reserved).not.toBeNull();
+  await chooseOptions(choice, ["active"]);
   await el.updateComplete;
-  await statusSelect(el).updateComplete;
+  await choice.updateComplete;
   expect(rowKeysS(el)).toEqual(["1"]);
-  expect(countLabel).not.toHaveBeenCalled();
+  expect(choice.shadowRoot!.querySelector(".width-option")).toBe(reserved);
 });
 
 test("a multi-select filter and a second filter still narrow together", async () => {
@@ -8972,7 +8967,7 @@ test("unticking every value of a multi-select filter with an initial choice reme
   expect(rowKeysS(el)).toEqual(["1", "2", "3", "4"]);
 });
 
-test("a multi-select filter's closed dropdown shows the one value's label, or the count for two", async () => {
+test("a multi-select filter shows picked labels and its empty choice", async () => {
   const el = await multiTable();
   expect(closedText(statusSelect(el))).toBe("Any status");
   await chooseOptions(statusSelect(el), ["off"]);
@@ -8980,7 +8975,7 @@ test("a multi-select filter's closed dropdown shows the one value's label, or th
   expect(closedText(statusSelect(el))).toBe("Inactive");
   await chooseOptions(statusSelect(el), ["off", "paused"]);
   await el.updateComplete;
-  expect(closedText(statusSelect(el))).toBe("2 statuses");
+  expect(closedText(statusSelect(el))).toBe("Inactive, Paused");
 });
 
 test("a multi-select filter's list keeps its all row first, and choosing it shows every row", async () => {
@@ -9013,7 +9008,7 @@ test("a stored list restores a multi-select filter and its dropdown shows those 
   const el = await multiTable({ viewKey: "test.multi-restore" });
   expect(rowKeysS(el)).toEqual(["2", "3", "4"]);
   expect(statusSelect(el).values).toEqual(["off", "paused"]);
-  expect(closedText(statusSelect(el))).toBe("2 statuses");
+  expect(closedText(statusSelect(el))).toBe("Inactive, Paused");
 });
 
 test("a stored filter whose shape does not match its column's mode is dropped", async () => {

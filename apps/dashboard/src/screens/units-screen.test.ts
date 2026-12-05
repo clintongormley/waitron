@@ -412,7 +412,7 @@ describe("units-screen", () => {
     expect(listedKeys(el)).toEqual(["u2"]);
   });
 
-  it("narrows the list to the units of any precision chosen, naming two by their count", async () => {
+  it("narrows the list to the units of any chosen precision and shows both values", async () => {
     const box: Unit = {
       staffName: "Staff unit",
       staffAbbreviation: "su",
@@ -431,7 +431,7 @@ describe("units-screen", () => {
     await chooseOptions(filter, ["0", "3"]);
     await table.updateComplete;
     expect(listedKeys(el)).toEqual(["u2", "u1"]);
-    expect(filter.shadowRoot!.querySelector(".value")!.textContent!.trim()).toBe("2 seleccionados");
+    expect(filter.shadowRoot!.querySelector(".value")!.textContent!.trim()).toBe("0, 3");
   });
 
   it("names the Filters panel and its always visible precision choice in Spanish", async () => {

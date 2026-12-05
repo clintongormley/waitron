@@ -260,7 +260,6 @@ export class TillSplitJoinedDialog extends LitElement {
                   description: countText(seats, "floor.seats", "floor.seats_one"),
                 };
           })}
-          .countLabel=${(count: number) => t("floor.split_count").replace("{count}", String(count))}
           .values=${this.#chosen()}
           .disabled=${this.busy}
           .error=${partsMessage}

@@ -183,15 +183,14 @@ describe("allergen-dietary-picker", () => {
         multiple: boolean;
         name: string;
         values: string[];
-        countLabel: (count: number) => string;
       }
     >('[data-test="allergens"]')!;
     expect(line(el, "allergens")).toBeNull();
     expect(allergens.multiple).toBe(true);
     expect(allergens.name).toBe("allergens");
     expect(allergens.values).toEqual(["milk"]);
-    expect(allergens.countLabel(2)).toBe(
-      t("modifiers.allergens_selected_count").replace("{count}", "2"),
+    expect(allergens.shadowRoot!.querySelector(".value")!.textContent?.trim()).toBe(
+      allergenName("milk"),
     );
     expect(el.shadowRoot!.activeElement).toBe(allergens);
 
@@ -202,14 +201,13 @@ describe("allergen-dietary-picker", () => {
         multiple: boolean;
         name: string;
         values: string[];
-        countLabel: (count: number) => string;
       }
     >('[data-test="dietary"]')!;
     expect(dietary.multiple).toBe(true);
     expect(dietary.name).toBe("dietary-preferences");
     expect(dietary.values).toEqual(["vegan"]);
-    expect(dietary.countLabel(2)).toBe(
-      t("modifiers.dietary_selected_count").replace("{count}", "2"),
+    expect(dietary.shadowRoot!.querySelector(".value")!.textContent?.trim()).toBe(
+      t("editor.diet.vegan"),
     );
   });
 

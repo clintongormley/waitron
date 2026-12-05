@@ -591,7 +591,6 @@ export class StaffScreen extends LitElement {
           search="auto"
           multiple
           placeholder=${t("staff.filter_all_roles")}
-          .countLabel=${(count: number) => fill("person.access_roles_selected", { count: String(count) })}
           .options=${[...this.accessRoles].sort((a, b) => accessRoleName(a).localeCompare(accessRoleName(b), currentLocale())).map((role) => ({ value: role.id, label: accessRoleName(role) }))}
           .values=${this.roleFilter}
           @wt-change=${(event: CustomEvent<{ values: string[] }>) => {

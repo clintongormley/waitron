@@ -145,7 +145,10 @@ it("lists the parts still joined in the order given, each with its seats", async
     { value: "c3", label: "Counter 3", description: "1 seat" },
     { value: "c4", label: "Counter 4" },
   ]);
-  expect(pick(el).countLabel(2)).toBe("2 tables");
+  await choose(el, ["c5", "c3"]);
+  await expect
+    .element(pick(el).shadowRoot!.querySelector<HTMLButtonElement>(".trigger")!, { timeout: 1000 })
+    .toHaveAccessibleName("Tables to split off Counter 3, Counter 5");
 });
 
 it("opens with nothing chosen and Split quiet and disabled", async () => {
@@ -333,7 +336,6 @@ it("speaks Spanish", async () => {
   const el = await mount({ joined: longTable({ party, condition: "held", state: "open-tab" }) });
   expect(el.shadowRoot!.querySelector("wt-dialog")!.heading).toBe("Separar Long table");
   expect(pick(el).label).toBe("Mesas que se separan");
-  expect(pick(el).countLabel(2)).toBe("2 mesas");
   expect(pick(el).options[0]).toEqual({ value: "c3", label: "Counter 3", description: "2 plazas" });
   expect(action(el).textContent!.trim()).toBe("Separar");
   expect(seatsField(el)!.label).toBe("Plazas para lo que queda");

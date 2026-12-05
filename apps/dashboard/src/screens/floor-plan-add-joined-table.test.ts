@@ -84,7 +84,6 @@ const madeOf = (el: FloorPlanAddJoinedTable) =>
       error: string;
       label: string;
       placeholder: string;
-      countLabel: (count: number) => string;
     }
   >("[name=made-of]")!;
 const addButton = (el: FloorPlanAddJoinedTable) =>
@@ -126,7 +125,12 @@ it("offers the tables off the plan and in no joined table, in number order, each
     { value: "c5", label: "Counter 5", description: "4 seats" },
     { value: "s2", label: "Stool 2", description: "1 seat" },
   ]);
-  expect(madeOf(el).countLabel(3)).toBe("3 tables");
+  await choose(el, ["c4", "c3"]);
+  await expect
+    .element(madeOf(el).shadowRoot!.querySelector<HTMLButtonElement>(".trigger")!, {
+      timeout: 1000,
+    })
+    .toHaveAccessibleName("Made of Counter 3, Counter 4");
 });
 
 it("opens a standard-width modal at the medium height", async () => {
@@ -340,10 +344,15 @@ it("speaks Spanish", async () => {
     "4 plazas",
     "1 plaza",
   ]);
-  expect(madeOf(el).countLabel(3)).toBe("3 mesas");
   await set(el, "table-name", "Long table");
   await pressAdd(el);
   expect(errors(el)).toEqual(["", "Escribe de 1 a 999.", "Elige al menos 2 mesas."]);
+  await choose(el, ["c4", "c3"]);
+  await expect
+    .element(madeOf(el).shadowRoot!.querySelector<HTMLButtonElement>(".trigger")!, {
+      timeout: 1000,
+    })
+    .toHaveAccessibleName("Formada por Counter 3, Counter 4");
   const none = await openAdd({ draft: { tables: [] } });
   expect(madeOf(none).placeholder).toBe("No hay mesas fuera del plano.");
 });

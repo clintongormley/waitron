@@ -403,9 +403,6 @@ export class StaffRoleDialog extends LitElement {
     const { worksIn } = this.draft;
     const restricted = worksIn !== null;
     const values = worksIn?.map(areaKey) ?? [];
-    const selectedNames = (this.areas ?? [])
-      .filter(({ area }) => values.includes(areaKey(area)))
-      .map(({ name }) => name);
     return html`<wt-segmented-control
         name="worksIn"
         equal-width
@@ -432,12 +429,12 @@ export class StaffRoleDialog extends LitElement {
                 label=${t("staffing.role.places")}
                 multiple
                 preserve-order
-                placeholder=${t("staffing.role.places_placeholder")}
+                placeholder=${
+                  this.areas === undefined && values.length > 0
+                    ? tf("staffing.role.places_selected", { count: String(values.length) })
+                    : t("staffing.role.places_placeholder")
+                }
                 .values=${values}
-                .countLabel=${(count: number) =>
-                  selectedNames.length === count
-                    ? selectedNames.join(", ")
-                    : tf("staffing.role.places_selected", { count: String(count) })}
                 .options=${(this.areas ?? []).map(({ area, name }) => ({
                   value: areaKey(area),
                   label: name,
@@ -506,7 +503,6 @@ export class StaffRoleDialog extends LitElement {
           placeholder=${t("staffing.role.people_placeholder")}
           searchPlaceholder=${t("staffing.role.search")}
           noResultsLabel=${t("staffing.role.no_results")}
-          .countLabel=${(count: number) => tf("staffing.role.holders_other", { count: String(count) })}
           .values=${this.draft.holderIds}
           .options=${this.peopleOptions()}
           .error=${this.fieldError("people")}
