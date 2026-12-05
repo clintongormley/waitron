@@ -235,24 +235,28 @@ describe("Pay for items prices chosen items as their own bill groups them", () =
     {
       moved: "Hake",
       hakeCents: 1200,
+      choice: "the cheaper price",
       quoteTotal: "12.00",
       left: [{ what: "Soup", price: 600, in: null }],
     },
     {
       moved: "Soup",
       hakeCents: 1200,
+      choice: "the cheaper price",
       quoteTotal: "6.00",
       left: [{ what: "Hake", price: 1200, in: null }],
     },
     {
       moved: "Hake",
       hakeCents: 1400,
+      choice: "the existing tie rule",
       quoteTotal: "14.00",
       left: [{ what: "Soup", price: 600, in: null }],
     },
     {
       moved: "Soup",
       hakeCents: 1400,
+      choice: "the existing tie rule",
       quoteTotal: "6.00",
       left: [
         { what: "Hake", price: 0, in: "Daily menu 1" },
@@ -260,7 +264,7 @@ describe("Pay for items prices chosen items as their own bill groups them", () =
       ],
     },
   ])(
-    "prices $moved on its own bill when Hake costs $hakeCents cents à la carte",
+    "uses $choice when moving $moved with Hake at $hakeCents cents à la carte",
     async ({ moved, hakeCents, quoteTotal, left }) => {
       const bill = await seatedBill("Soup", "Hake");
       const hake = await specLineId(spec, bill.tabId, "Hake");
@@ -282,7 +286,11 @@ describe("Pay for items prices chosen items as their own bill groups them", () =
       });
       const newBill = await pay(bill, picks, quoteTotal);
 
-      expect(await totalOf(newBill)).toBe(quoteTotal);
+      const expectedCents = Number(quoteTotal) * 100;
+      expect(await specGrouping(spec, newBill)).toEqual({
+        rows: [{ what: moved, price: expectedCents, in: null }],
+        total: expectedCents,
+      });
       expect((await specGrouping(spec, bill.tabId)).rows).toEqual(left);
     },
   );
