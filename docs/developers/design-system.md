@@ -8687,8 +8687,8 @@ its own language, hidden with one language) and a quiet
 your bill" (also the dialog's accessible name and the scrolling area's), the table with the date and time that Pay first
 showed it, each dish under its customer-facing name, the discounts placed as the receipt places them,
 and the total, with one filled foot button. The discounts and the total show only with the lines
-they were read with (`guestBills`), and the total is what Pay charges, Pay's own balance: until both
-are read the total is a placeholder, and when the bill's lines
+they were read with (`guestBills`), and the total is what Pay charges, Pay's own balance: until Pay's
+balance and the bill list are read at the revision of the lines shown, the total is a placeholder, and when the bill's lines
 cannot be read the screen says "Request unsuccessful, please try again." in place of the total.
 The guest's language pick changes only this screen, its time of day and the dialog's name included;
 Pay holds it until the guest's bill goes away. A screen about money
