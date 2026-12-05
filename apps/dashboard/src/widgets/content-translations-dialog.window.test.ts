@@ -85,7 +85,7 @@ function deferred<T>() {
 registerIcons(DASHBOARD_ICONS);
 async function mount(
   overrides: Record<string, unknown> = {},
-  settings = config,
+  settings: typeof config | null = config,
   language = "es",
   theme?: "light" | "dark",
 ) {
@@ -274,6 +274,42 @@ describe("bounded multilingual translation editor", () => {
       expect(windowFor(el).width).toBe(width === 390 ? "phone" : "desktop");
     },
   );
+  it("keeps an edited translation when the window narrows and widens", async () => {
+    await page.viewport(1280, 900);
+    const settings = { defaultLanguage: "en", languages: ["en", "es", "fr", "it", "pt"] };
+    const { el } = await mount(
+      {
+        getContentTranslationTargets: vi.fn(async (query: TranslationQuery) => ({
+          ...result([row("001", [...query.languages])]),
+          config: settings,
+        })),
+      },
+      settings,
+    );
+    await edit(el, "Soup");
+    await vi.waitFor(() => expect(input(el, "001", "pt")).toBeTruthy());
+
+    await page.viewport(390, 900);
+    await vi.waitFor(() => expect(input(el, "001", "pt")).toBeNull());
+    expect(input(el)?.value).toBe("Soup");
+
+    await page.viewport(1280, 900);
+    await vi.waitFor(() => expect(input(el, "001", "pt")).toBeTruthy());
+    expect(input(el)?.value).toBe("Soup");
+  });
+
+  it("retries loading the venue languages when the first read fails", async () => {
+    const languages = vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValue(config);
+    const { el } = await mount({ getContentLanguages: languages }, null);
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.querySelector("[data-test=read-error]")).toBeTruthy(),
+    );
+
+    await userEvent.click(button(el, "retry"));
+    await vi.waitFor(() => expect(input(el)).toBeTruthy());
+    expect(el.shadowRoot!.querySelector("[data-test=read-error]")).toBeNull();
+  });
+
   it("opens one final-contract page and suggestion page without draining either cursor", async () => {
     const items = vi.fn(async () => result([row("001")], cursor("001")));
     const { el, api } = await mount({ getContentTranslationTargets: items });

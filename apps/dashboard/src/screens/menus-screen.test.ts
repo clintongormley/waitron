@@ -3682,6 +3682,22 @@ it("closes an open window without a message when the person goes to another menu
   expect(q(el, '[data-test="member-error"]')).toBeNull();
 });
 
+it("cancels a section deletion and lets staff reopen the same confirmation", async () => {
+  const client = api();
+  const el = await mountLunch(client);
+  await rowAction(el, "m-drinks", "delete");
+  const dialog = modal(el, "delete-section");
+  const closed = dialogClosed(dialog);
+  await userEvent.click(inModal(el, "delete-section", '[data-test="delete-cancel"]'));
+  await closed;
+  await settleStructure(el);
+  expect(topLevelKeys(el)).toEqual(["m-burger", "m-drinks", "m-fav"]);
+  expect(writeCalls(client)).toEqual([]);
+
+  await rowAction(el, "m-drinks", "delete");
+  await vi.waitFor(() => expect(dialog.open).toBe(true));
+});
+
 it("closes a row's Remove section confirmation when another menu is opened", async () => {
   const client = api();
   const el = await mountLunch(client);
@@ -4491,6 +4507,26 @@ describe("the Structure tree", () => {
         expect(client.deleteSections).not.toHaveBeenCalled();
       },
     );
+
+    it("cancels bulk removal without losing the selected rows", async () => {
+      const client = api();
+      const el = await mountLunch(client);
+      await pressSelect(el);
+      await tick(el, "m-burger");
+      await tick(el, "m-drinks");
+      await openRemove(el);
+      const dialog = modal(el, "remove-selected");
+      const closed = dialogClosed(dialog);
+      await userEvent.click(inModal(el, "remove-selected", '[data-test="delete-cancel"]'));
+      await closed;
+      await settleStructure(el);
+      expect(topLevelKeys(el)).toEqual(["m-burger", "m-drinks", "m-fav"]);
+      expect(text(q(el, '[data-test="selected-count"]'))).toBe("2 selected");
+      expect(writeCalls(client)).toEqual([]);
+
+      await openRemove(el);
+      expect(dialog.heading).toBe("Remove 2 items?");
+    });
 
     it("counts one owned section once in Remove when both placements are ticked", async () => {
       const client = api();
@@ -6252,6 +6288,35 @@ describe("an include's Edit dialog", () => {
     );
     expect(includeField(el, "names-en").value).toBe("Our wines");
     expect(includeField(el, "names-es").value).toBe("Carta de vinos");
+  });
+
+  it("names other folders using each colour while editing an included menu", async () => {
+    const wine = {
+      ...includedWineNode,
+      folder: { showAsFolder: true, overrides: { color: "blue" as const } },
+    };
+    const cider = {
+      ...includedWineNode,
+      memberId: "included-cider",
+      internalName: "Cider menu",
+      ref: { kind: "section" as const, sectionId: "cider-root" },
+      includedMenuId: "cider",
+      ownerMenuId: "cider",
+      folder: { showAsFolder: true, overrides: { color: "green" as const } },
+    };
+    const structure = lunchWith([wine, cider]);
+    const client = api({
+      getMenuStructure: vi.fn(async () => ({
+        ...structure,
+        root: { ...structure.root!, color: "teal" as const },
+      })),
+    });
+    const el = await mountLunch(client);
+    await openWines(el);
+    const picker = includeForm(el).shadowRoot!.querySelector("wt-colour-chooser")!;
+    expect(picker.choices.find(({ value }) => value === "green")?.usedBy).toEqual(["Cider menu"]);
+    expect(picker.choices.find(({ value }) => value === "teal")?.usedBy).toEqual(["Lunch Menu"]);
+    expect(picker.choices.find(({ value }) => value === "blue")?.usedBy).toEqual([]);
   });
 
   it("stages the switch and the changed fields on the include's row", async () => {
@@ -10406,46 +10471,82 @@ it.each(
   },
 );
 
-it("marks Delete as destructive and removes the chosen menu after confirmation", async () => {
-  const listMenus = vi.fn().mockResolvedValue(menus);
+it("keeps the menu and lets staff reopen its Delete dialog after cancelling", async () => {
   const client = api({
-    listMenus,
+    deleteMenu: vi.fn(),
     getMenuDeleteImpact: vi.fn().mockResolvedValue({
       periods: [],
-      dependants: [{ id: "menu-dinner", name: "Dinner" }],
+      dependants: [],
       defaultChoices: null,
       productCount: 0,
     }),
-    deleteMenu: vi.fn(async () => {
-      listMenus.mockResolvedValue(menus.filter(({ id }) => id !== "menu-lunch"));
-    }),
   });
   const el = await mount(client);
-  await table(el).updateComplete;
-  const deleteAction = table(el).shadowRoot.querySelector<HTMLElementTagNameMap["wt-button"]>(
-    '[data-test="delete-menu-lunch"]',
-  )!;
-  expect(deleteAction.variant).toBe("danger");
-  expect(deleteAction.previousElementSibling?.tagName).toBe("HR");
   await inTable(el, "delete-menu-lunch");
   const dialog = el.shadowRoot!.querySelector("dashboard-menu-delete-dialog")!;
-  expect(dialog.menu.id).toBe("menu-lunch");
-  await vi.waitFor(() => expect(client.getMenuDeleteImpact).toHaveBeenCalledWith("menu-lunch"));
   const question = dialog.shadowRoot!.querySelector("wt-delete-dialog")!;
   await question.updateComplete;
-  const confirm = question.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
-    '[data-test="delete-confirm"]',
-  )!;
-  await vi.waitFor(() => expect(confirm.disabled).toBe(false));
-  const changes = question.shadowRoot!.querySelector('[data-group="ends"]');
-  expect(changes?.querySelector("h3")?.textContent).toBe(t("action.delete_changes"));
-  expect(changes?.querySelector("li")?.textContent).toContain("Dinner");
-  await userEvent.click(page.elementLocator(confirm.shadowRoot!.querySelector("button")!));
+  const cancel = question.shadowRoot!.querySelector<HTMLElement>('[data-test="delete-cancel"]')!;
+  await userEvent.click(cancel);
   await vi.waitFor(() =>
-    expect(table(el).shadowRoot.querySelector('tr[data-row-key="menu-lunch"]')).toBeNull(),
+    expect(el.shadowRoot!.querySelector("dashboard-menu-delete-dialog")).toBeNull(),
   );
-  expect(client.deleteMenu).toHaveBeenCalledWith("menu-lunch", { replacements: {} });
+  expect(client.deleteMenu).not.toHaveBeenCalled();
+  expect(table(el).shadowRoot.querySelector('tr[data-row-key="menu-lunch"]')).not.toBeNull();
+
+  await inTable(el, "delete-menu-lunch");
+  expect(el.shadowRoot!.querySelector("dashboard-menu-delete-dialog")?.menu.id).toBe("menu-lunch");
 });
+
+it.each(["available", "offline"])(
+  "removes a confirmed menu after refreshing the list (%s on the first refresh)",
+  async (refresh) => {
+    const listMenus = vi.fn().mockResolvedValue(menus);
+    const client = api({
+      listMenus,
+      getMenuDeleteImpact: vi.fn().mockResolvedValue({
+        periods: [],
+        dependants: [{ id: "menu-dinner", name: "Dinner" }],
+        defaultChoices: null,
+        productCount: 0,
+      }),
+      deleteMenu: vi.fn(async () => {
+        listMenus.mockResolvedValue(menus.filter(({ id }) => id !== "menu-lunch"));
+        if (refresh === "offline") listMenus.mockRejectedValueOnce(new Error("offline"));
+      }),
+    });
+    const el = await mount(client);
+    await table(el).updateComplete;
+    const deleteAction = table(el).shadowRoot.querySelector<HTMLElementTagNameMap["wt-button"]>(
+      '[data-test="delete-menu-lunch"]',
+    )!;
+    expect(deleteAction.variant).toBe("danger");
+    expect(deleteAction.previousElementSibling?.tagName).toBe("HR");
+    await inTable(el, "delete-menu-lunch");
+    const dialog = el.shadowRoot!.querySelector("dashboard-menu-delete-dialog")!;
+    expect(dialog.menu.id).toBe("menu-lunch");
+    await vi.waitFor(() => expect(client.getMenuDeleteImpact).toHaveBeenCalledWith("menu-lunch"));
+    const question = dialog.shadowRoot!.querySelector("wt-delete-dialog")!;
+    await question.updateComplete;
+    const confirm = question.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+      '[data-test="delete-confirm"]',
+    )!;
+    await vi.waitFor(() => expect(confirm.disabled).toBe(false));
+    const changes = question.shadowRoot!.querySelector('[data-group="ends"]');
+    expect(changes?.querySelector("h3")?.textContent).toBe(t("action.delete_changes"));
+    expect(changes?.querySelector("li")?.textContent).toContain("Dinner");
+    await userEvent.click(page.elementLocator(confirm.shadowRoot!.querySelector("button")!));
+    if (refresh === "offline") {
+      await vi.waitFor(() => expect(q(el, '[data-test="load-error"]')).not.toBeNull());
+      expect(el.shadowRoot!.querySelector("dashboard-menu-delete-dialog")).toBeNull();
+      await click(el, "retry");
+    }
+    await vi.waitFor(() =>
+      expect(table(el).shadowRoot.querySelector('tr[data-row-key="menu-lunch"]')).toBeNull(),
+    );
+    expect(client.deleteMenu).toHaveBeenCalledExactlyOnceWith("menu-lunch", { replacements: {} });
+  },
+);
 
 it("shows status checking while the Published filter is waiting for statuses", async () => {
   const el = await mount(api({ getMenuStatuses: vi.fn(() => new Promise(() => {})) }));
