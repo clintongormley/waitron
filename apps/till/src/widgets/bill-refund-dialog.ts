@@ -122,6 +122,9 @@ export class TillBillRefundDialog extends LitElement {
 
   @state() private howMuch: "whole" | "part" = "whole";
   @state() private typedAmountValue = "";
+  /** Until the first key, the keypad replaces the amount filled in, and a stray Enter refunds
+   * nothing. */
+  #amountTyped = false;
   @state() private reasonId = "";
   @state() private note = "";
   @state() private cashInstead = false;
@@ -208,6 +211,7 @@ export class TillBillRefundDialog extends LitElement {
       this.#paymentId = this.payment.id;
       this.howMuch = "whole";
       this.typedAmountValue = "";
+      this.#amountTyped = false;
       this.reasonId = "";
       this.note = "";
       this.cashInstead = false;
@@ -218,6 +222,7 @@ export class TillBillRefundDialog extends LitElement {
     if (changed.has("suggested") && this.suggested !== null && this.#canGivePart(this.suggested)) {
       this.howMuch = "part";
       this.typedAmountValue = this.suggested;
+      this.#amountTyped = false;
       this.#scope?.changed();
     }
     if (!this.isConnected || !this.active || this.#scope) return;
@@ -231,6 +236,7 @@ export class TillBillRefundDialog extends LitElement {
       restore: (value) => {
         this.howMuch = value.howMuch;
         this.typedAmountValue = value.amount;
+        this.#amountTyped = false;
         this.reasonId = value.reasonId;
         this.note = value.note;
         this.cashInstead = value.cashInstead;
@@ -573,15 +579,20 @@ export class TillBillRefundDialog extends LitElement {
       label: t("bill_refund.amount"),
       required: true,
       value: this.typedAmountValue,
+      padValue: this.#amountTyped ? this.typedAmountValue : "",
       error: error ?? "",
       disabled: this.busy,
       change: (event) => {
         event.stopPropagation();
         if (!this.isConnected || !this.active || this.busy) return;
         this.typedAmountValue = event.detail.value;
+        this.#amountTyped = true;
         this.#changed("amount");
       },
-      enter: () => pressIfEnabled(this.shadowRoot!.querySelector("[data-refund-continue]")),
+      enter: () => {
+        if (this.#amountTyped)
+          pressIfEnabled(this.shadowRoot!.querySelector("[data-refund-continue]"));
+      },
     });
     return html`${entry.field}${entry.pad}`;
   }

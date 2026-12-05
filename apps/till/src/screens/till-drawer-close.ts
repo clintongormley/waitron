@@ -219,6 +219,8 @@ export class TillDrawerClose extends LitElement {
   #firstAttempt?: ReturnType<typeof startFirstRead<DrawerCloseRead>>;
   #clockOutAfterClose = false;
   #focusAmountLeft = false;
+  /** Until the first key, the keypad replaces the last close's amount, and the keypad's Enter
+   * finishes nothing. */
   #typed = false;
 
   override connectedCallback(): void {
@@ -420,7 +422,9 @@ export class TillDrawerClose extends LitElement {
       compact: true,
       disabled: this.busy,
       change: (event) => this.#changeAmount(event.detail.value),
-      enter: () => void this.#save(),
+      enter: () => {
+        if (this.#typed) void this.#save();
+      },
     });
   }
 

@@ -193,6 +193,7 @@ export class TillGiveBackDialog extends LitElement {
       equal: (a, b) => JSON.stringify(comparable(a)) === JSON.stringify(comparable(b)),
       restore: (value) => {
         this.draft = copyDraft(value);
+        this.amountTyped = false;
       },
     });
     this.#scope = scope;
@@ -723,6 +724,7 @@ export class TillGiveBackDialog extends LitElement {
         purpose,
         view,
         draft: this.draft,
+        amountTyped: this.amountTyped,
         namesLocale: this.namesLocale,
         allocation: this.#answer()?.parts.find((part) => part.kind === "correction")?.allocation,
         limit: this.#money(this.#limit(true).amount),

@@ -646,3 +646,38 @@ it("types the amount left on the till keypad, replacing the last close's amount,
     amountLeft: "2.50",
   });
 });
+
+it("finishes nothing on a page Enter while the amount left is the last close's, untouched", async () => {
+  const requests = api();
+  requests.readDrawerClose.mockResolvedValue(pending);
+  const { el } = await mountWidget<TillDrawerClose>("till-drawer-close", {
+    api: requests,
+    printerId: "bar",
+  });
+  await vi.waitFor(() => expect(action(el, "finish")).toBeTruthy());
+  expect(el.shadowRoot!.querySelector<HTMLInputElement>('[name="amountLeft"]')!.value).toBe(
+    "5.00",
+  );
+  await userEvent.keyboard("{Enter}");
+  await el.updateComplete;
+  expect(requests.finishDrawerClose).not.toHaveBeenCalled();
+});
+
+it("finishes on a page Enter once the amount left was typed on the keypad", async () => {
+  const requests = api();
+  requests.readDrawerClose.mockResolvedValue(pending);
+  const { el } = await mountWidget<TillDrawerClose>("till-drawer-close", {
+    api: requests,
+    printerId: "bar",
+  });
+  await vi.waitFor(() => expect(action(el, "finish")).toBeTruthy());
+  const pad = el.shadowRoot!.querySelector("till-numeric-pad")!;
+  await userEvent.click(page.elementLocator(pad.shadowRoot!.querySelector('[data-key="4"]')!));
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() =>
+    expect(requests.finishDrawerClose).toHaveBeenCalledExactlyOnceWith("first", {
+      confirmSequence: 8,
+      amountLeft: "4.00",
+    }),
+  );
+});

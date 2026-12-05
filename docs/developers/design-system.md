@@ -3953,11 +3953,14 @@ changed dish's new amount off, Find a bill's cash received, the Counter's card t
 row's amount in the dish options and Close drawer's amount left use it, with the keypad under the
 field. A weighed row's keypad is the compact one, in the sheet's scrolling body, so the foot with
 Save stays drawn. Where the field opens holding an amount (Find a bill's debt, a weighed row's
-amount, the last close's amount left), the first key replaces it. On these screens an amount the
-screen cannot use shows its error as soon as it is typed, and the screen's main action stays
-disabled until it is fixed. On all of them but a changed dish and the Counter's payment choices,
-the keypad's Enter presses that action: the till sends a hardware Enter pressed while nothing has
-focus to the keypad on screen, and on the payment choices that would start a card charge.
+amount, the last close's amount left, Give back's picked-dishes total or extra left, and a part
+refund's overpaid excess), the first key replaces it. On these screens an amount the screen cannot
+use shows its error as soon as it is typed, and the screen's main action stays disabled until it is
+fixed. On all of them but a changed dish and the Counter's payment choices, the keypad's Enter
+presses that action: the till sends a hardware Enter pressed while nothing has focus to the keypad
+on screen, and on the payment choices that would start a card charge. On Find a bill, a part refund
+and Close drawer's amount left, it presses the action only once the amount has been typed on since
+it was filled in, so a stray Enter does not move money with an amount nobody entered.
 
 Server code that prints a quantity imports `formatDecimalInput` from `@waitron/ui-core/decimal-input`,
 which loads no component.

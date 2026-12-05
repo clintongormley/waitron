@@ -3936,6 +3936,23 @@ describe("till-give-back-dialog: the amount on the till keypad", () => {
     expect(root(el).querySelector("[data-how]")).toBeNull();
   });
 
+  it("replaces the picked dishes' total with the first key", async () => {
+    const { el } = await mount();
+    await choose(el, "dishes");
+    await tick(el, "croquetas");
+    expect(amountField(el).value).toBe("8.00");
+    await pressPad(el, "5.5");
+    expect(amountField(el).value).toBe("5.5");
+  });
+
+  it("replaces the extra left with the first key", async () => {
+    const { el } = await mount();
+    await choose(el, "extra");
+    expect(amountField(el).value).toBe("3.00");
+    await pressPad(el, "2");
+    expect(amountField(el).value).toBe("2");
+  });
+
   it("goes on to the way back on the keypad's Enter", async () => {
     const { el } = await mount();
     await choose(el, "goodwill");

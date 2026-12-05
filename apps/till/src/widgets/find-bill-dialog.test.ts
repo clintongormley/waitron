@@ -632,6 +632,20 @@ describe("Find a bill: cash received on the till keypad", () => {
     expect(paid).toEqual([]);
   });
 
+  it("collects nothing on a page Enter while the cash is the debt it opened with, untouched", async () => {
+    const el = await mount();
+    const paid: unknown[] = [];
+    el.addEventListener("find-bill-pay", (event) => paid.push((event as CustomEvent).detail));
+    expect(input(el, "cash-received").value).toBe("30.00");
+    await userEvent.keyboard("{Enter}");
+    await el.updateComplete;
+    expect(paid).toEqual([]);
+    await click(el, "[data-collect]");
+    expect(paid).toEqual([
+      { workingOrderId: "wo-1", tender: { method: "cash", amount: "30.00" }, invoiced: true },
+    ]);
+  });
+
   it("collects on the keypad's Enter", async () => {
     const el = await mount();
     const paid: unknown[] = [];

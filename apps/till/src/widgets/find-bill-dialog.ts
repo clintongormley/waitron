@@ -121,7 +121,8 @@ export class TillFindBillDialog extends LitElement {
   @state() private method: "cash" | "card" = "cash";
   @state() private cash = "";
   @state() private cashError = false;
-  /** Until the first key, the keypad replaces the debt it was opened with. */
+  /** Until the first key, the keypad replaces the debt it was opened with, and a stray Enter
+   * collects nothing. */
   private cashTyped = false;
   @state() private externalRef = "";
   @state() private outside: OutsideCardDetails = {};
@@ -486,7 +487,9 @@ export class TillFindBillDialog extends LitElement {
         this.cashError = false;
         this.#scope?.changed();
       },
-      enter: () => pressIfEnabled(this.shadowRoot!.querySelector("[data-collect]")),
+      enter: () => {
+        if (this.cashTyped) pressIfEnabled(this.shadowRoot!.querySelector("[data-collect]"));
+      },
     });
     return html`${entry.field}${entry.pad}`;
   }

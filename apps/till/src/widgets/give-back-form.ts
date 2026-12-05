@@ -60,6 +60,8 @@ export function refundDetails(
     purpose: GiveBackPurpose;
     view: GiveBackView;
     draft: Draft;
+    /** Whether the amount was typed on since it was filled in: until then the first key replaces it. */
+    amountTyped: boolean;
     limit: string;
     errors: ReadonlyMap<Field, string>;
     onAmount: (amount: string) => void;
@@ -76,6 +78,7 @@ export function refundDetails(
     required: true,
     compact: true,
     value: draft.amount,
+    padValue: options.amountTyped ? draft.amount : "",
     error: errors.get("amount") ?? "",
     change: (event) => {
       event.stopPropagation();

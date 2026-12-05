@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import { formatMoney } from "@waitron/shared";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { blurAll, cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { es } from "../i18n/strings.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -677,6 +677,32 @@ describe("till-bill-refund-dialog: the part amount on the till keypad", () => {
     await userEvent.keyboard("{Enter}");
     await el.updateComplete;
     expect(asked).toEqual([]);
+  });
+
+  it("replaces the overpaid excess it opened on with the first key", async () => {
+    const el = await mount({ suggested: "10.00", pinFreeUpTo: "10.00" });
+    expect(field(el, "amount")!.value).toBe("10.00");
+    await pressPad(el, "5");
+    expect(field(el, "amount")!.value).toBe("5");
+    await pressPad(el, "0");
+    expect(field(el, "amount")!.value).toBe("50");
+  });
+
+  it("refunds nothing on a page Enter while the excess it opened on is untouched", async () => {
+    const el = await mount({ suggested: "10.00", pinFreeUpTo: "10.00" });
+    const asked = capture<RefundAsk>(el, "bill-refund-continue");
+    await choose(el, "much");
+    expect(button(el, "[data-refund-continue]").disabled).toBe(false);
+    await blurAll();
+    await userEvent.keyboard("{Enter}");
+    await el.updateComplete;
+    expect(asked).toEqual([]);
+    await pressPad(el, "4");
+    await userEvent.keyboard("{Enter}");
+    await el.updateComplete;
+    expect(asked).toEqual([
+      { appliedAmount: "4.00", tipAmount: "0.00", reason: "Charged too much" },
+    ]);
   });
 
   it("refunds on the keypad's Enter", async () => {
