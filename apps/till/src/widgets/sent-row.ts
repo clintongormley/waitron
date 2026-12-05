@@ -6,7 +6,7 @@ import { elapsedAgo, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { SentRow, SentRowState, SentSectionTitle } from "../state/sent-sections.js";
 import { type BillDiscountsView, discountsUnder } from "./bill-discount-row.js";
-import { quantityText } from "./dish-format.js";
+import { countedExtraText, quantityText } from "./dish-format.js";
 import { GRIP_WIDTH, rowMore, rowNote, rowTextStyles } from "./row-text.js";
 import "./fired-ago.js";
 
@@ -86,10 +86,7 @@ export function sentRowStateWords(
 }
 
 function extraWords(dish: CurrentOrderRow) {
-  return dish.extras.map((extra) => {
-    const amount = quantityText(extra.quantity);
-    return amount === quantityText("1") ? extra.name : `${extra.name} ×${amount}`;
-  });
+  return dish.extras.map(({ name, quantity }) => countedExtraText(name, quantity));
 }
 
 /** The quantity and text cells both kinds of sent row draw. */

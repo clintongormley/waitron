@@ -418,7 +418,7 @@ describe("till-app: Pay for items on a bill of their own", () => {
   });
 
   it("names saved choices and reviews one of three matching burger portions", async () => {
-    const lines = [1, 2, 3, 4].flatMap((portion) => {
+    const lines = [1, 2, 3, 4, 5].flatMap((portion) => {
       const lineNo = portion * 2 - 1;
       return [
         line({
@@ -444,7 +444,7 @@ describe("till-app: Pay for items on a bill of their own", () => {
           parentLineNo: lineNo,
           name: "Cheese",
           productId: "cheese",
-          quantity: portion === 4 ? "2.000" : "1.000",
+          quantity: portion === 5 ? "2.000" : "1.000",
           unitPriceGross: "1.00",
         }),
       ];
@@ -456,7 +456,7 @@ describe("till-app: Pay for items on a bill of their own", () => {
     const { el } = await mountApp({
       getBillBalance: vi
         .fn()
-        .mockResolvedValue(balanceOf({ total: "53.00", outstanding: "53.00" })),
+        .mockResolvedValue(balanceOf({ total: "66.00", outstanding: "66.00" })),
       getTabLines: vi.fn().mockResolvedValue({ lines, revision: 1 }),
       previewItemPayment,
     });
@@ -464,12 +464,17 @@ describe("till-app: Pay for items on a bill of their own", () => {
     const payment = dialog(el)!;
     const medium = payDishRow(payment, 1)!;
     const wellDone = payDishRow(payment, 7)!;
+    const doubleCheese = payDishRow(payment, 9)!;
     expect(text(medium.shadowRoot!.querySelector('[part="description"]'))).toBe("Medium · Cheese");
     expect(text(wellDone.shadowRoot!.querySelector('[part="description"]'))).toBe(
-      "Well done · Cheese ×2",
+      "Well done · Cheese",
     );
     expect(medium.amount).toBe(money("39.00"));
-    expect(wellDone.amount).toBe(money("14.00"));
+    expect(wellDone.amount).toBe(money("13.00"));
+    expect(text(doubleCheese.shadowRoot!.querySelector('[part="description"]'))).toBe(
+      "Medium · Cheese ×2",
+    );
+    expect(doubleCheese.amount).toBe(money("14.00"));
 
     const stepper = payDishStepper(payment, 1);
     const decrease = stepper.shadowRoot!.querySelector<HTMLButtonElement>('[data-step="-1"]')!;

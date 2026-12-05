@@ -29,7 +29,7 @@ import type { ItemsInvoice } from "../api/item-payment-types.js";
 import { NO_BOX_ANSWERING } from "../api/server-router.js";
 import type { StringKey } from "../i18n/strings.js";
 import { moreThanOneWholeUnit, tabLineGross } from "./adjust-target.js";
-import { quantityText, trimQuantity } from "../widgets/dish-format.js";
+import { countedExtraText, trimQuantity } from "../widgets/dish-format.js";
 import { savedDishChoices } from "../widgets/option-snapshot.js";
 import type { PayLine, PayRefusal } from "../widgets/bill-pay-dialog.js";
 import type { ItemsPart } from "./pay-for-items.js";
@@ -414,9 +414,7 @@ export function payLines(
       const portionKey = tabLinePortionKey(line, lines);
       const extraNames = extras.flatMap((extra) => {
         const label = name(extra);
-        if (label === "") return [];
-        const quantity = quantityText(extra.quantity);
-        return quantity === "1" ? label : `${label} ×${quantity}`;
+        return label === "" ? [] : countedExtraText(label, extra.quantity);
       });
       const description = savedDishChoices(line.optionSnapshots, extraNames).join(" · ");
       return {
