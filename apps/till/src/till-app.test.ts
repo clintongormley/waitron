@@ -7053,7 +7053,7 @@ describe("till-app", () => {
   });
 
   it.each([
-    ["drawer.no_printer", "No se pudo abrir el cajón, inténtalo de nuevo"],
+    ["drawer.no_printer", "No se pudo abrir el cajón."],
     ["drawer.not_attached", "Esta impresora no tiene un cajón conectado"],
     [
       "storage.disk_full",
@@ -7344,7 +7344,7 @@ describe("till-app", () => {
   });
 
   it.each([
-    ["drawer.no_printer", "No se pudo abrir el cajón, inténtalo de nuevo"],
+    ["drawer.no_printer", "No se pudo abrir el cajón."],
     ["drawer.not_attached", "Esta impresora no tiene un cajón conectado"],
     [
       "storage.disk_full",

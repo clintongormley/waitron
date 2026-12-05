@@ -809,7 +809,7 @@ describe("till-app: an adjustment someone must approve", () => {
     expect(
       (await formMessageOf(approval(el)!.shadowRoot!.querySelector("wt-form-actions")!))!
         .textContent,
-    ).toBe("Too many wrong PINs. Try again in 5s");
+    ).toBe("Too many wrong PINs. PIN entry is locked for 5 s.");
     expect(dialog(el)).not.toBeNull();
   });
 

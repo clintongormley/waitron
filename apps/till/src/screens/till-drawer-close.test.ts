@@ -251,7 +251,7 @@ it("saves the count before showing the difference, allows a recount and saves th
     confirmSequence: 9,
     amountLeft: "6.00",
   });
-  await vi.waitFor(() => expect(words(el)).toContain("reprint the slip in Sales"));
+  await vi.waitFor(() => expect(words(el)).toContain("The drawer slip is unavailable here."));
   expect(words(el)).toMatch(/Counted\s*€45\.00\s*Over by\s*€5\.00/);
 });
 
@@ -263,7 +263,8 @@ it("offers Recount again when later cash makes the latest count stale", async ()
     api: requests,
     printerId: "bar",
   });
-  await vi.waitFor(() => expect(words(el)).toContain("Recount the drawer to finish"));
+  await vi.waitFor(() => expect(words(el)).toContain("Cash moved after the count."));
+  expect(words(el)).not.toContain("Recount the drawer to finish");
   expect(action(el, "finish")).toBeNull();
   await press(el, "recount");
   await fill(el, "counted", "3.00");
@@ -290,7 +291,11 @@ it.each(["read", "finish"] as const)(
       printerId: "bar",
     });
     if (stage === "finish") await press(el, "finish");
-    await vi.waitFor(() => expect(footerError(el)).toContain("Open cash drawers"));
+    await vi.waitFor(() =>
+      expect(footerError(el)).toBe(
+        "Closing this drawer requires the Open cash drawers permission.",
+      ),
+    );
     const signingOut = vi.fn();
     el.addEventListener("logout", signingOut);
     expect(action(el, "sign-in")?.textContent?.trim()).toBe("Log out");
@@ -401,7 +406,7 @@ it("retries a silent first drawer read before opening the drawer", async ({ onTe
   expect(retry()).toBeNull();
 });
 
-it("asks to reopen when the read answers for another drawer", async () => {
+it("says the drawer changed when the read answers for another drawer", async () => {
   setLocale("en-GB");
   const requests = api();
   requests.readDrawerClose.mockResolvedValue({ ...pending, printerId: "kitchen" });
@@ -409,7 +414,7 @@ it("asks to reopen when the read answers for another drawer", async () => {
     api: requests,
     printerId: "bar",
   });
-  await vi.waitFor(() => expect(footerError(el)).toContain("Open Close drawer again to continue"));
+  await vi.waitFor(() => expect(footerError(el)).toBe("The drawer or its count changed."));
   expect(action(el, "finish")).toBeNull();
   expect(el.shadowRoot?.querySelector("[name=amountLeft]")).toBeNull();
 });
@@ -481,7 +486,7 @@ it("refuses an amount with more than two decimal places without saving", async (
       )?.error,
     ).toBe("Enter a cash amount with up to two decimal places."),
   );
-  expect(footerError(el)).toBe("Check the cash amount above.");
+  expect(footerError(el)).toBe("The cash amount was not accepted.");
   expect((action(el, "count") as HTMLElementTagNameMap["wt-button"]).disabled).toBe(true);
   expect(requests.saveDrawerCount).not.toHaveBeenCalled();
 });
@@ -550,7 +555,7 @@ it.each(["drawer.close_changed", "drawer.recount_unavailable", "drawer.close_not
   },
 );
 
-it("asks to reopen when the reload after a refused finish shows another count", async () => {
+it("says the count changed when the reload after a refused finish shows another count", async () => {
   setLocale("en-GB");
   const requests = api();
   requests.readDrawerClose
@@ -562,12 +567,12 @@ it("asks to reopen when the reload after a refused finish shows another count", 
     printerId: "bar",
   });
   await press(el, "finish");
-  await vi.waitFor(() => expect(footerError(el)).toContain("Open Close drawer again to continue"));
+  await vi.waitFor(() => expect(footerError(el)).toBe("The drawer or its count changed."));
   expect(action(el, "finish")).toBeNull();
 });
 
 it.each(["drawer.close_changed", "drawer.no_printer"])(
-  "asks to reopen when the first count is refused with %s",
+  "says the drawer or count changed when the first count is refused with %s",
   async (code) => {
     setLocale("en-GB");
     const requests = api();
@@ -579,15 +584,13 @@ it.each(["drawer.close_changed", "drawer.no_printer"])(
     await vi.waitFor(() => expect(action(el, "count")).toBeTruthy());
     await fill(el, "counted", "42");
     await press(el, "count");
-    await vi.waitFor(() =>
-      expect(footerError(el)).toContain("Open Close drawer again to continue"),
-    );
+    await vi.waitFor(() => expect(footerError(el)).toBe("The drawer or its count changed."));
     expect(action(el, "count")).toBeNull();
     expect(requests.readDrawerClose).toHaveBeenCalledOnce();
   },
 );
 
-it("keeps the count open with a retry message when saving fails for another reason", async () => {
+it("keeps the count open and says the save failed when refused for another reason", async () => {
   setLocale("en-GB");
   const requests = api();
   requests.saveDrawerCount.mockRejectedValue({ code: "server.unavailable" });
@@ -598,8 +601,6 @@ it("keeps the count open with a retry message when saving fails for another reas
   await vi.waitFor(() => expect(action(el, "count")).toBeTruthy());
   await fill(el, "counted", "42");
   await press(el, "count");
-  await vi.waitFor(() =>
-    expect(footerError(el)).toBe("Could not save the drawer close. Try again."),
-  );
+  await vi.waitFor(() => expect(footerError(el)).toBe("Could not save the drawer close."));
   expect(action(el, "count")).toBeTruthy();
 });

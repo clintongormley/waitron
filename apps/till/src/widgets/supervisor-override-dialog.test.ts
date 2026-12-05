@@ -449,7 +449,7 @@ describe("a throttled approval PIN counts down like sign-in", () => {
     try {
       const el = await throttledFor(3);
       expect((await shownError(el))!.textContent!.trim()).toBe(
-        "Too many wrong PINs. Try again in 3s",
+        "Too many wrong PINs. PIN entry is locked for 3 s.",
       );
       expect(authorize(el).disabled).toBe(true);
 

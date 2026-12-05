@@ -77,8 +77,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Elige las zonas que muestra este dispositivo y una zona inicial de esa lista.",
   },
   "device_zones.changed": {
-    en: "These zone choices changed. Read them again before saving.",
-    es: "Estas selecciones de zonas han cambiado. Vuelve a cargarlas antes de guardar.",
+    en: "These zone choices changed.",
+    es: "Estas selecciones de zonas han cambiado.",
   },
   "tab.portions_too_many": {
     en: `At most ${PORTIONS_AT_ONCE} of one dish can be added at a time. Lower it to ${PORTIONS_AT_ONCE}, then add the rest.`,
@@ -97,52 +97,52 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Usa un máximo de 2000 caracteres.",
   },
   "kitchen_note.out_of_date": {
-    en: "This note changed on another device. Read it again before editing.",
-    es: "Esta nota ha cambiado en otro dispositivo. Vuelve a leerla antes de editarla.",
+    en: "This note changed on another device.",
+    es: "Esta nota ha cambiado en otro dispositivo.",
   },
   "attendance.read_failed": {
-    en: "Your hours could not be read. Retry read.",
-    es: "No se pudieron cargar tus horas. Inténtalo de nuevo.",
+    en: "Your hours could not be read.",
+    es: "No se pudieron cargar tus horas.",
   },
   "attendance.write_failed": {
-    en: "Your response could not be recorded. Try again.",
-    es: "No se ha podido registrar tu respuesta. Inténtalo de nuevo.",
+    en: "Your response could not be recorded.",
+    es: "No se ha podido registrar tu respuesta.",
   },
   "attendance.not_pending": {
-    en: "This question no longer needs an answer. Read your hours again.",
-    es: "Esta pregunta ya no necesita respuesta. Vuelve a cargar tus horas.",
+    en: "This question no longer needs an answer.",
+    es: "Esta pregunta ya no necesita respuesta.",
   },
   "correction.not_pending": {
-    en: "This request has changed. Read its latest history before responding.",
-    es: "Esta solicitud ha cambiado. Consulta el historial actual antes de responder.",
+    en: "This request has changed.",
+    es: "Esta solicitud ha cambiado.",
   },
   "correction.not_permitted": {
-    en: "You cannot authorise this change. Choose another eligible manager.",
-    es: "No puedes autorizar este cambio. Elige a otro responsable autorizado.",
+    en: "You cannot authorise this change.",
+    es: "No puedes autorizar este cambio.",
   },
   "correction.target_not_found": {
-    en: "This time entry could not be found. Read your hours again.",
-    es: "No se ha encontrado este fichaje. Vuelve a cargar tus horas.",
+    en: "This time entry could not be found.",
+    es: "No se ha encontrado este fichaje.",
   },
   "attendance.state_changed": {
-    en: "Your clock changed. Check its latest state and try again.",
-    es: "Tu fichaje ha cambiado. Consulta el estado actual e inténtalo de nuevo.",
+    en: "Your clock changed.",
+    es: "Tu fichaje ha cambiado.",
   },
   "attendance.not_permitted": {
     en: "You cannot change your clock from this device.",
     es: "No puedes cambiar tu fichaje desde este dispositivo.",
   },
   "attendance.already_open": {
-    en: "Your shift or break is already open. Check your clock.",
-    es: "Tu turno o descanso ya está abierto. Consulta tu fichaje.",
+    en: "Your shift or break is already open.",
+    es: "Tu turno o descanso ya está abierto.",
   },
   "attendance.no_open_entry": {
-    en: "There is no matching open shift or break. Check your clock.",
-    es: "No hay un turno o descanso abierto que corresponda. Consulta tu fichaje.",
+    en: "There is no matching open shift or break.",
+    es: "No hay un turno o descanso abierto que corresponda.",
   },
   "attendance.invalid": {
-    en: "This clock request could not be accepted. Check your clock.",
-    es: "No se ha podido aceptar este fichaje. Consulta tu estado.",
+    en: "This clock request could not be accepted.",
+    es: "No se ha podido aceptar este fichaje.",
   },
 
   "extras.unsupported_product": {
@@ -710,16 +710,16 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Ese pago ya no está en esta cuenta.",
   },
   "waiter_float.changed": {
-    en: "Your float changed. Go back to More and open it again.",
-    es: "Tu fondo de cambio ha cambiado. Vuelve a Más y ábrelo de nuevo.",
+    en: "Your float changed.",
+    es: "Tu fondo de cambio ha cambiado.",
   },
   "waiter_float.count_started": {
-    en: "You saved a count for this float. Go back to More and choose Settle to finish.",
-    es: "Ya guardaste el recuento de este fondo. Vuelve a Más y elige Liquidar para terminar.",
+    en: "You already saved a count for this float.",
+    es: "Ya guardaste el recuento de este fondo.",
   },
   "waiter_float.settle_at_original_drawer": {
-    en: "Finish this float at the drawer where you saved the count{printer}.",
-    es: "Termina de liquidar este fondo en el cajón donde guardaste el recuento{printer}.",
+    en: "This float can only be settled at the drawer where you saved the count{printer}.",
+    es: "Este fondo solo se puede liquidar en el cajón donde guardaste el recuento{printer}.",
   },
   "waiter_float.refund_at_till": {
     en: "This till cannot give this cash refund because it has no cash drawer.",
@@ -963,8 +963,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Solo puedes ofrecer tus propios turnos y aceptar los cambios que te ofrezcan",
   },
   "swap.return_shift_not_owned": {
-    en: "The shift offered in return is not that colleague's. Choose one of their shifts",
-    es: "El turno ofrecido a cambio no es de ese compañero. Elige uno de sus turnos",
+    en: "The shift offered in return is not that colleague's.",
+    es: "El turno ofrecido a cambio no es de ese compañero.",
   },
   "swap.not_acceptable": {
     en: "That swap can no longer be accepted",
@@ -1067,20 +1067,20 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Este departamento no puede vender hasta que tenga una descripción de la operación.",
   },
   "device.cash_not_allowed": {
-    en: "This device does not take cash. Take cash at a till.",
-    es: "Este dispositivo no cobra en efectivo. Cobra en efectivo en una caja.",
+    en: "This device does not take cash.",
+    es: "Este dispositivo no cobra en efectivo.",
   },
   "device.name_taken": {
     en: "An active device here already has that name.",
     es: "Ya hay un dispositivo activo con ese nombre aquí.",
   },
   "session.required": {
-    en: "Your shift session has ended — please log in again",
-    es: "Tu sesión ha terminado. Vuelve a iniciar sesión",
+    en: "Your shift session has ended.",
+    es: "Tu sesión ha terminado.",
   },
   "management.request_invalid": {
-    en: "Check the form and try again",
-    es: "Revisa el formulario e inténtalo de nuevo",
+    en: "The form could not be accepted.",
+    es: "No se pudo aceptar el formulario.",
   },
   "shared.invalid_id": {
     en: "That request isn't valid",

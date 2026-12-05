@@ -245,7 +245,9 @@ it("names the drawer when the settlement is refused at another till", async () =
   });
   await expect
     .element(
-      page.getByText("Finish this float at the drawer where you saved the count (Counter drawer)."),
+      page.getByText(
+        "This float can only be settled at the drawer where you saved the count (Counter drawer).",
+      ),
       { timeout: 2500 },
     )
     .toBeVisible();
@@ -370,7 +372,7 @@ it("locks the amount while a withdrawal is sent and resends the same submission 
   expect(el.shadowRoot!.querySelector("till-numeric-pad")!.disabled).toBe(true);
   refuse(new Error("offline"));
   await expect
-    .element(page.getByText("Could not read or save your float. Try again."))
+    .element(page.getByText("Could not read or save your float.", { exact: true }))
     .toBeVisible();
   expect(tiles().some((tile) => tile.disabled)).toBe(false);
 
@@ -398,9 +400,7 @@ it("says the drawer is opening while the count starts, and offers Retry when it 
   await mountFloat(api, "settle");
   await expect.element(page.getByRole("status")).toHaveTextContent("Opening the drawer…");
   fail({ code: "drawer.assignment_changed", status: 409 });
-  await expect
-    .element(page.getByText("The drawer changed. Go back to More and reopen the float."))
-    .toBeVisible();
+  await expect.element(page.getByText("The drawer changed.", { exact: true })).toBeVisible();
   await expect.element(page.getByRole("status")).not.toBeInTheDocument();
   await userEvent.click(page.getByRole("button", { name: "Retry read" }));
   await expect
