@@ -916,8 +916,7 @@ payment with **Pay**, or record an unpaid departure. A bill with dishes held or 
 open. A bill with a refund under way on a payment that has its own receipt or invoice stays
 open until that refund is finished or cancelled. A bill this box found open after an emergency switch or a restore
 stays open until you [answer **Has this table paid?**](table-service.md#copied-bill) for it. After an
-emergency switch, a table bill unchanged since the switch can instead close by itself, once the old
-box hands back a payment for the bill's whole total.
+emergency switch, it can also close by itself when the old box returns.
 
 To find a bill issued when the business day ended, choose the day it opened in **Sales & takings**.
 For tax reporting, use [VAT return (modelo 303)](invoices.md#vat-return). The dates recorded on invoices can place a
