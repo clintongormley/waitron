@@ -466,7 +466,8 @@ async function missingGrosses(
     })
     .from(saleLines)
     .innerJoin(sales, eq(sales.id, saleLines.saleId))
-    .where(inIds(saleLines.saleId, saleIds));
+    .where(inIds(saleLines.saleId, saleIds))
+    .orderBy(saleLines.saleId, saleLines.lineNo);
   const bySale = new Map<string, typeof rows>();
   for (const row of rows) {
     const saleRows = bySale.get(row.saleId);
