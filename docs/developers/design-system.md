@@ -206,8 +206,7 @@ Most of the contrast rules the palette is held to are listed once, in
 `packages/ui-core/src/theme/contrast-rules.ts`: `packages/ui-core/src/tokens/colors.test.ts` runs all of them against the browser's
 resolved tokens, and the theme derivation runs the ones that read a colour a theme writes against a
 venue's colours. A rule written in `colors.test.ts` alone, such as the CIEDE2000 and CIELAB lightness
-checks of the calm card edge and the pulse dim colours, or the dark grey badge's 1.8:1 below, is not
-run by the derivation.
+checks of the calm card edge and the pulse dim colours, is not run by the derivation.
 
 `--wt-color-bg`, `--wt-color-surface`, `--wt-color-surface-raised`, `--wt-color-surface-lifted`,
 `--wt-color-surface-sunken`, `--wt-color-track`, `--wt-color-text`, `--wt-color-text-muted`, `--wt-color-primary`,
@@ -517,11 +516,11 @@ The other tones reuse existing colours: current is `--wt-color-primary-text` on
 danger `--wt-color-danger` on `--wt-color-notice-danger-tint`. The "status badge colours" cases in
 `colors.test.ts` hold, in both themes, that each badge's text is 4.5:1 or more on its ground (the
 current badge's pair through the primary-text group), and that the `prefers-color-scheme` blocks give
-both badge colours the same values as the explicit themes. A dark-only case holds the neutral ground
-at 1.8:1 or more from the page, the surface and a card (`--wt-color-bg`, `--wt-color-surface` and
-`--wt-color-surface-raised`). That case is not in `contrast-rules.ts`, so the theme derivation never
-checks it: a venue whose dark page, surface or card colour, set by hand or tinted toward its brand,
-makes the grey badge hard to see gets no warning.
+both badge colours the same values as the explicit themes. In dark, the `neutral-badge-ground` group
+in `contrast-rules.ts` holds the neutral ground at 1.8:1 or more from the page, the surface and a card
+(`--wt-color-bg`, `--wt-color-surface` and `--wt-color-surface-raised`). The theme derivation runs
+it, so a dark page, surface or card colour set by hand that comes closer warns, offering a fix when
+one exists.
 
 `--wt-color-table-calm-edge` is the soft left edge of a calm list card: `#8fb7f5` light, `#4d6aa6`
 dark. `--wt-color-danger-pulse-dim` and `--wt-color-warning-pulse-dim` are the colours a pulsing

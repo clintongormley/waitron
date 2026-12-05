@@ -27,6 +27,7 @@ export type ContrastGroupId =
   | "ready-text"
   | "tab-tints"
   | "status-badges"
+  | "neutral-badge-ground"
   | "station-text"
   | "station-dots"
   | "station-focus"
@@ -258,6 +259,11 @@ export const CONTRAST_GROUPS: readonly ContrastGroup[] = [
       ["danger", "notice-danger-tint"],
     ],
   ]),
+  group(
+    "neutral-badge-ground",
+    ["dark"],
+    ["at-least", 1.8, each(["badge-neutral-tint"], ["bg", "surface", "surface-raised"])],
+  ),
   group("station-text", MODES, [
     "at-least",
     4.5,

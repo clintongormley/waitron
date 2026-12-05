@@ -2466,7 +2466,7 @@
           "primary",
           "focus"
         ],
-        "fix": "#023a41",
+        "fix": "#032f34",
         "blockedBy": []
       },
       {
@@ -3196,7 +3196,7 @@
         "field": "brandColor",
         "mode": "dark",
         "against": ["field-fill", "bg", "surface", "surface-raised", "stepper-button"],
-        "fix": "#777777",
+        "fix": "#747474",
         "blockedBy": []
       },
       {
@@ -3217,7 +3217,7 @@
         "field": "handSet.dark.primary-text",
         "mode": "dark",
         "against": ["surface-lifted"],
-        "fix": "#35a1fa",
+        "fix": "#2d9af3",
         "blockedBy": []
       }
     ],
@@ -3313,14 +3313,14 @@
           "station-sky-dot",
           "station-brown-dot"
         ],
-        "fix": "#2e2e2e",
+        "fix": "#292929",
         "blockedBy": []
       },
       {
         "field": "handSet.dark.surface-raised",
         "mode": "dark",
         "against": ["text", "text-muted", "primary-text", "primary-disabled", "danger-disabled"],
-        "fix": "#2e2e2e",
+        "fix": "#292929",
         "blockedBy": []
       }
     ],
@@ -3427,7 +3427,7 @@
           "primary",
           "focus"
         ],
-        "fix": "#01343d",
+        "fix": "#032f36",
         "blockedBy": []
       },
       {
@@ -3444,7 +3444,7 @@
           "google-button-line",
           "primary"
         ],
-        "fix": "#01343d",
+        "fix": "#032f36",
         "blockedBy": []
       }
     ],

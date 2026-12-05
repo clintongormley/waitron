@@ -38,6 +38,7 @@ const SIZES: Record<ContrastGroupId, readonly [light: number, dark: number]> = {
   "ready-text": [1, 1],
   "tab-tints": [10, 10],
   "status-badges": [4, 4],
+  "neutral-badge-ground": [0, 3],
   "station-text": [60, 60],
   "station-dots": [240, 240],
   "station-focus": [16, 16],
@@ -74,15 +75,16 @@ describe("the rule groups", () => {
 
   test("all the rules, in table order", () => {
     expect(allRules("light")).toHaveLength(415);
-    expect(allRules("dark")).toHaveLength(421);
+    expect(allRules("dark")).toHaveLength(424);
     expect(allRules("dark")).toEqual(CONTRAST_GROUPS.flatMap((group) => rulesIn(group.id, "dark")));
   });
 
-  test("the disabled groups are dark only", () => {
-    const disabled = CONTRAST_GROUPS.filter((group) => group.modes.length === 1);
-    expect(disabled.map((group) => [group.id, group.modes])).toEqual([
+  test("the disabled groups and the grey badge's ground are dark only", () => {
+    const darkOnly = CONTRAST_GROUPS.filter((group) => group.modes.length === 1);
+    expect(darkOnly.map((group) => [group.id, group.modes])).toEqual([
       ["disabled-fill", ["dark"]],
       ["disabled-text", ["dark"]],
+      ["neutral-badge-ground", ["dark"]],
     ]);
   });
 
@@ -115,6 +117,15 @@ describe("the rule groups", () => {
       kind: "at-least",
       need: 4.5,
     });
+    expect(rulesIn("neutral-badge-ground", "dark")).toEqual(
+      ["bg", "surface", "surface-raised"].map((b) => ({
+        group: "neutral-badge-ground",
+        a: "--wt-color-badge-neutral-tint",
+        b: `--wt-color-${b}`,
+        kind: "at-least",
+        need: 1.8,
+      })),
+    );
   });
 
   test("every rule names tokens Waitron declares in each mode it applies to", () => {
@@ -163,7 +174,7 @@ describe("the rules naming a colour the theme writes", () => {
   const themeTokens = new Set<string>(THEME_COLOURS.map(colourToken));
   test.each([
     ["light", 120],
-    ["dark", 125],
+    ["dark", 128],
   ] as const)("%s", (mode, count) => {
     expect(THEME_RULES[mode]).toEqual(
       allRules(mode).filter((rule) => themeTokens.has(rule.a) || themeTokens.has(rule.b)),
