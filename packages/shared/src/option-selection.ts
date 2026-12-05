@@ -21,3 +21,16 @@ export function optionSnapshotNames(snapshot: OptionSnapshot): Omit<OptionSnapsh
   delete names.listId;
   return names;
 }
+
+/** A dish's answers by value: neither their order nor any key order tells two dishes apart. */
+export function optionAnswersKey(answers: readonly unknown[] | null | undefined): string {
+  const sorted = (value: unknown): unknown =>
+    value === null || typeof value !== "object"
+      ? value
+      : Object.fromEntries(
+          Object.entries(value)
+            .sort(([x], [y]) => (x < y ? -1 : 1))
+            .map(([key, inner]) => [key, sorted(inner)]),
+        );
+  return JSON.stringify((answers ?? []).map((answer) => JSON.stringify(sorted(answer))).sort());
+}

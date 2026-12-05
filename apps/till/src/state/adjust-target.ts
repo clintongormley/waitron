@@ -4,7 +4,7 @@ import {
   compareDecimal,
   decimal,
   divideDecimal,
-  multiplyDecimal,
+  grossOf,
   sumDecimals,
   toScale,
 } from "@waitron/shared";
@@ -50,17 +50,8 @@ export function moreThanOneWholeUnit(line: TabLine): boolean {
   return line.unitPrecision === 0 && compareDecimal(decimal(line.quantity), decimal("1")) > 0;
 }
 
-/** As the box prices a stored line: the unit price buys `priceQuantity`, rounded to the cent. */
-function lineGrossAt(unitPrice: string, line: TabLine): Decimal {
-  return divideDecimal(
-    multiplyDecimal(decimal(unitPrice), decimal(line.quantity)),
-    decimal(line.priceQuantity ?? "1"),
-    MONEY_SCALE,
-  );
-}
-
 export function tabLineGross(line: TabLine): Decimal {
-  return lineGrossAt(line.unitPriceGross, line);
+  return grossOf(line.unitPriceGross, line.quantity, line.priceQuantity);
 }
 
 /** The bill's total at its prices now. */
@@ -74,8 +65,7 @@ export function billGross(
 /** The line's total before a give-away or a discount changed its price; its total now when none
  * has. */
 export function listedGross(line: TabLine): Decimal {
-  const listed = line.listUnitPriceGross;
-  return lineGrossAt(listed ?? line.unitPriceGross, line);
+  return grossOf(line.listUnitPriceGross ?? line.unitPriceGross, line.quantity, line.priceQuantity);
 }
 
 /** A dish with its extras (`lines` holds the order's rows, the dish's children among them), or an
