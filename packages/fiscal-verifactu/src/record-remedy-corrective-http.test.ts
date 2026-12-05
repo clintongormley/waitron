@@ -442,6 +442,16 @@ it("refuses with 400, writing nothing, a correction whose VAT split does not add
   correction.total = "-5.00";
   await refuses(body, "sale.correction_breakdown_invalid", 400);
 });
+it("refuses with 400, writing nothing, a correction at a rate the receipt does not carry", async () => {
+  correction.total = "-1.10";
+  correction.lines[0] = {
+    ...correction.lines[0]!,
+    unitPrice: "1.00",
+    vatRate: "10.00",
+    lineTotal: "-1.00",
+  };
+  await refuses(body, "sale.correction_breakdown_invalid", 400);
+});
 it("keeps the core original-line guard", async () => {
   correction.lines[0]!.correctsLineId = "another-invoice-line";
   await refuses(body, "sale.correction_line_not_on_invoice");
