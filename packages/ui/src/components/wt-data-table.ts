@@ -1020,22 +1020,17 @@ export class WtDataTable<Row = unknown> extends LitElement {
   private readonly seededBranches = new Set<string>();
   #restored = false;
   /** A CSS condition cannot read a token, so the width is compared here and the host carries the
-   * answer as `narrow`. Setting it inside the callback would let rules keyed on `narrow` resize
-   * the box this observer watches, which Chromium reports as a ResizeObserver loop. A hidden box's
-   * 0 is no width to lay out for. It reads the same width as `measureWidth()`: the entry's
-   * fractional `contentRect` (440.25) can fall on the other side of the line from the whole-pixel
-   * `clientWidth` (440), which would undo the first frame's layout a frame later. */
-  readonly #scrollObserver = new ResizeObserver((entries) => {
-    const width = (entries.at(-1)!.target as HTMLElement).clientWidth;
-    if (width === 0) return;
-    this.#scrollWidth = width;
+   * answer as `narrow`. Setting it inside the callback would let rules keyed on it resize the box
+   * this observer watches, which Chromium reports as a ResizeObserver loop. The frame reads the
+   * width as the first draw does, never the entry's fractional width, which can fall on the other
+   * side of 440. */
+  readonly #scrollObserver = new ResizeObserver(() => {
     if (this.#narrowFrame !== null) return;
     this.#narrowFrame = requestAnimationFrame(() => {
       this.#narrowFrame = null;
-      this.toggleAttribute("narrow", this.#scrollWidth <= NARROW_TABLE_WIDTH);
+      this.measureWidth();
     });
   });
-  #scrollWidth = 0;
   #narrowFrame: number | null = null;
   /** Watched while column widths are held, a column has a filter or the table is searchable. Its
    * effects wait a frame: run inside the callback, they make Chromium report "ResizeObserver loop
@@ -1067,7 +1062,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
   });
   #hostWidth = 0;
   #widthsReleased = false;
-  #observedScroll: HTMLElement | null = null;
+  #observedScroll: Element | null = null;
   /** Keeps a revealed or focused row clear of the headings held over the top of the box. */
   readonly #headObserver = new ResizeObserver(() => this.#padScroll());
   #observedHead: Element | null = null;
@@ -1110,9 +1105,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
   /** Indent and density respond to the scrolling box's own width. */
   #observeScroll(): void {
     const scroll =
-      this.rowParent || this.denseRows
-        ? this.renderRoot.querySelector<HTMLElement>(".scroll")
-        : null;
+      this.rowParent || this.denseRows ? this.renderRoot.querySelector(".scroll") : null;
     if (!scroll) {
       this.#cancelNarrowFrame();
       this.removeAttribute("narrow");
@@ -1120,20 +1113,16 @@ export class WtDataTable<Row = unknown> extends LitElement {
     if (!this.isConnected || scroll === this.#observedScroll) return;
     if (this.#observedScroll) this.#scrollObserver.unobserve(this.#observedScroll);
     this.#observedScroll = scroll;
-    if (scroll) {
-      this.measureWidth();
-      this.#scrollObserver.observe(scroll);
-    }
+    if (!scroll) return;
+    this.measureWidth();
+    this.#scrollObserver.observe(scroll);
   }
 
-  /** Takes the phone layout or not from the scrolling box's width now. A screen that shows a table
-   * it drew hidden calls this before the next frame, or the layout follows a frame later. */
+  /** Takes the phone layout or not from the scrolling box's whole-pixel width now; a hidden box's 0
+   * changes nothing. A screen showing a table it drew hidden calls this, or it follows a frame later. */
   measureWidth(): void {
-    // The same whole-pixel width the observer reads; `.scroll` has no padding.
     const width = this.#observedScroll?.clientWidth ?? 0;
-    if (width === 0) return;
-    this.#scrollWidth = width;
-    this.toggleAttribute("narrow", width <= NARROW_TABLE_WIDTH);
+    if (width > 0) this.toggleAttribute("narrow", width <= NARROW_TABLE_WIDTH);
   }
 
   #cancelNarrowFrame(): void {
