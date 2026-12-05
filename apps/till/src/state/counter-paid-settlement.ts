@@ -153,19 +153,17 @@ export class CounterPaidSettlement implements ReactiveController {
         limit.signal.aborted ||
         visit !== this.#visit ||
         visit.document !== this.actions.document() ||
-        balance.workingOrderId !== visit.id
+        balance.workingOrderId !== visit.id ||
+        !balance.collectedAt
       )
         return;
-      if (!balance.collectedAt) {
-        visit.paidRetryAt = performance.now() + COUNTER_REFRESH_INTERVAL_MS;
-        return;
-      }
       visit.collected = true;
       this.host.requestUpdate();
     } catch {
       // The next Counter refresh can check again while Paid stays usable.
     } finally {
       limit.done();
+      visit.paidRetryAt = performance.now() + COUNTER_REFRESH_INTERVAL_MS;
       visit.paidRead = undefined;
     }
   }
