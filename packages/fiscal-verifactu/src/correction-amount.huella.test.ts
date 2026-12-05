@@ -10,6 +10,7 @@ import { hashPin, loginWithPin } from "@waitron/identity";
 import { centsToDecimal, seriesId as brandSeriesId, deviceOrigin } from "@waitron/shared";
 import type { NodeId, SaleId, SeriesId, DeviceId } from "@waitron/shared";
 import { seedCorrectionByDifferences } from "@waitron/core/test/fixtures.js";
+import { seedReceiptCorrectionByDifferences } from "@waitron/core/test/seeded-corrections.js";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
 import { seedTaxpayerWithSif } from "../test/fixtures.js";
 import { saleInput, steadyClock } from "../test/write-path-fixtures.js";
@@ -68,9 +69,14 @@ async function sell(): Promise<SaleId> {
   return saleId;
 }
 
-/** `saleId`, holding a correction by differences, so the next correction of it files by differences. */
+/**
+ * `saleId`, holding a filed 0.01 correction by differences, so the next correction of it files by
+ * differences.
+ */
 async function holdingCorrectionByDifferences(saleId: SaleId): Promise<SaleId> {
-  await seedCorrectionByDifferences(suite.db, { deviceId, nodeId, seriesId }, saleId);
+  await withTransaction(suite.db, (tx) =>
+    seedReceiptCorrectionByDifferences(tx, backend, correctionInput(saleId, "-0.01", ["-0.01"])),
+  );
   return saleId;
 }
 
@@ -81,7 +87,18 @@ async function correct(
   lineTotals: string[],
   vatRate = "21.00",
 ): Promise<SaleId> {
-  const input: RecordCorrectionInput = {
+  const input = correctionInput(correctsSaleId, total, lineTotals, vatRate);
+  const { saleId } = await withTransaction(suite.db, (tx) => recordCorrection(tx, backend, input));
+  return saleId;
+}
+
+function correctionInput(
+  correctsSaleId: SaleId,
+  total: string,
+  lineTotals: string[],
+  vatRate = "21.00",
+): RecordCorrectionInput {
+  return {
     operationDescription: "Venta en establecimiento",
     origin: deviceOrigin(deviceId),
     nodeId,
@@ -100,8 +117,6 @@ async function correct(
     authz: { sessionId: rectifySessionId },
     clock: steadyClock,
   };
-  const { saleId } = await withTransaction(suite.db, (tx) => recordCorrection(tx, backend, input));
-  return saleId;
 }
 
 async function rawRegistro(saleId: string): Promise<RegistroRow> {
@@ -192,9 +207,10 @@ describe("a correction is filed at the cent amounts its rows store", () => {
   });
 
   it("files a two-decimal correction with its pinned amounts and huella", async () => {
-    const s = await observe(
-      await correct(await holdingCorrectionByDifferences(await sell()), "-1.00", ["-0.83"]),
-    );
+    // A bare stored correction files no record, so the pinned huella chains from the receipt's.
+    const receipt = await sell();
+    await seedCorrectionByDifferences(suite.db, { deviceId, nodeId, seriesId }, receipt);
+    const s = await observe(await correct(receipt, "-1.00", ["-0.83"]));
 
     expect(s.importeTotal).toBe("-1.00");
     expect(s.cuotaTotal).toBe("-0.17");
