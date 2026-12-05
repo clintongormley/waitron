@@ -58,7 +58,7 @@ export interface OrderListFilter {
   collectable?: boolean;
   /** A further condition on a bill's order id; an invoice with no bill never passes it. */
   orderIn?: (orderId: SQL) => SQL;
-  /** Keeps an abandoned bill with nothing sent, which the list otherwise leaves out. */
+  /** Keeps an empty abandoned bill that was never sent, which the list otherwise leaves out. */
   includeEmptyBills?: true;
   scope: "all" | { today: { from: string; to: string } & BusinessDayClock };
 }

@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import { decimal } from "@waitron/shared";
 import type { CopiedBillRow } from "./copied-bills-report.js";
 import { renderCopiedBillsWorkbook } from "./copied-bills-workbook.js";
+import { COPIED_BILLS_REPORT_WORDS } from "./i18n/copied-bills-report.js";
 import { row, worksheetRows, worksheetText } from "./testing/xlsx-rows.js";
 
 const base: CopiedBillRow = {
@@ -21,7 +22,7 @@ const base: CopiedBillRow = {
 };
 const at = "2026-11-30T21:15:00.000Z";
 
-/** One row per ending of Decision 3 and per old-invoice wording of Decision 4. */
+/** One row per ending and per old-invoice wording. */
 const cases: CopiedBillRow[] = [
   base,
   {
@@ -57,8 +58,8 @@ const cases: CopiedBillRow[] = [
     counter: true,
     answer: { kind: "normal", by: "Anna", at, typedNumber: null },
     invoices: [
-      { number: "A-1", correctives: ["R-1", "R-2"] },
-      { number: "A-2", correctives: [] },
+      { number: "A-1", correctives: ["R-1"] },
+      { number: "A-2", correctives: ["R-2"] },
     ],
     oldInvoice: { number: "OLD-2", source: "returned", paid: false },
   },
@@ -76,17 +77,17 @@ it("writes each ending and the old invoice in English", async () => {
     "Marked by",
     "Bill",
     "Table or counter",
-    "Total",
+    "Total (EUR)",
     "How it ended",
     "Answered by",
     "Answered at",
     "Invoice",
-    "Corrections",
+    "Correctives",
     "Old box&apos;s invoice",
     "Old box&apos;s invoice status",
     "Number typed by staff",
     "Two invoices",
-    "VAT on the old box&apos;s invoice",
+    "VAT on the old box&apos;s invoice (EUR)",
   ]);
   expect(rows[1]).toEqual([
     "2026-11-30 20:03",
@@ -105,50 +106,41 @@ it("writes each ending and the old invoice in English", async () => {
   // Number typed by staff.
   const told = rows.slice(2).map((cells) => cells.slice(5, 13).join(" | "));
   expect(told).toEqual([
-    "Closed by itself: paid on the old box |  | 2026-11-30 21:15 |  |  | OLD-1 | received, paid",
-    "Closed as paid on the old box | Anna | 2026-11-30 21:15 |  |  | T1-415 | typed by staff, not among the returned invoices | T1-415",
-    "Closed as paid on the old box | Anna | 2026-11-30 21:15 |  |  | Not known | typed by staff, not among the returned invoices",
-    "Closed as paid on the old box | Anna | 2026-11-30 21:15 |  |  | R-7 | printed on the old box, no payment",
-    "Paid | Anna | 2026-11-30 21:15 | A-1, A-2 | R-1, R-2 | OLD-2 | received, no payment",
-    "Cancelled |  |  |  |  | R-8 | printed on the old box, paid",
+    "Closed by itself: paid on the old box |  | 2026-11-30 21:15 |  |  | OLD-1 | Received, paid",
+    "Closed as paid on the old box | Anna | 2026-11-30 21:15 |  |  | T1-415 | From staff&apos;s answer; no returned invoice is linked to this bill | T1-415",
+    "Closed as paid on the old box | Anna | 2026-11-30 21:15 |  |  | Not known | From staff&apos;s answer; no returned invoice is linked to this bill",
+    "Closed as paid on the old box | Anna | 2026-11-30 21:15 |  |  | R-7 | Printed on the old box, no payment",
+    "Paid | Anna | 2026-11-30 21:15 | A-1, A-2 | R-1 (A-1), R-2 (A-2) | OLD-2 | Received, no payment",
+    "Cancelled |  |  |  |  | R-8 | Printed on the old box, paid",
   ]);
   expect(rows[6]!.slice(2, 4)).toEqual(["Garden party", "Counter"]);
 });
 
 it("writes them in Spanish", async () => {
+  const es = COPIED_BILLS_REPORT_WORDS.es;
   const rows = worksheetRows(
     await sheet([{ ...cases[1]!, markedBy: "restore" }, cases[5]!, cases[3]!], "es"),
   );
-  expect(rows[0]!.slice(0, 6)).toEqual([
-    "Apertura",
-    "Marcada por",
-    "Cuenta",
-    "Mesa o mostrador",
-    "Total",
-    "Cómo terminó",
-  ]);
+  expect(rows[0]).toEqual([...es.columns]);
   expect(rows[1]!.slice(1, 12)).toEqual([
-    "Restauración",
-    "N.º 12",
+    es.markedBy.restore,
+    es.orderNumber(12),
     "T4",
     "53.00",
-    "Cerrada sola: pagada en el servidor anterior",
+    es.endings.sold_on_old_box,
     "",
     "2026-11-30 21:15",
     "",
     "",
     "OLD-1",
-    "recibida, cobrada",
+    es.oldInvoice.returned.paid,
   ]);
   expect([rows[2]![3], rows[2]![5], rows[2]![11]]).toEqual([
-    "Mostrador",
-    "Pagada",
-    "recibida, sin cobro",
+    es.counter,
+    es.endings.paid,
+    es.oldInvoice.returned.unpaid,
   ]);
-  expect(rows[3]!.slice(10, 12)).toEqual([
-    "No se sabe",
-    "escrita por el personal, no está entre las facturas devueltas",
-  ]);
+  expect(rows[3]!.slice(10, 12)).toEqual([es.oldInvoice.notKnown, es.oldInvoice.typed]);
 });
 
 it("amounts are number cells", async () => {

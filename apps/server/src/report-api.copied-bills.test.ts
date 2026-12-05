@@ -99,7 +99,7 @@ it("a manager downloads the same bills as the list", async () => {
   const res = await app.request(`${path}/download`, { headers: { cookie: cookies.manager } });
   expect(res.status).toBe(200);
   expect(res.headers.get("content-disposition")).toMatch(
-    /^attachment; filename="bills-before-switch-\d{4}-\d{2}-\d{2}\.xlsx"$/,
+    /^attachment; filename="copied-bills-\d{4}-\d{2}-\d{2}\.xlsx"$/,
   );
   const bytes = new Uint8Array(await res.arrayBuffer());
   const rows = worksheetRows(worksheetText(bytes));

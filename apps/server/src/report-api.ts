@@ -308,9 +308,7 @@ export function mountReportApi(app: Hono, deps: ReportApiDeps, log: Logger): voi
       return c.body(
         await renderCopiedBillsWorkbook(rows, toLanguage(deps.venueLocale), timeZone),
         200,
-        workbookDownloadHeaders(
-          `bills-before-switch-${calendarDateKey(new Date(), timeZone)}.xlsx`,
-        ),
+        workbookDownloadHeaders(`copied-bills-${calendarDateKey(new Date(), timeZone)}.xlsx`),
       );
     }),
   );
