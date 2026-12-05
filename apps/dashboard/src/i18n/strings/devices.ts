@@ -167,15 +167,37 @@ export const catalanDevices = {
   "device_profiles.admitted_nobody":
     "Ningú no pot iniciar sessió als dispositius amb aquest perfil.",
   "device_profiles.actions": "Què pot fer",
-  "device_profiles.actions_hint":
-    "Els dispositius d’aquest perfil només poden fer el que hi ha activat aquí. Els perfils nous comencen amb tot desactivat.",
   "device_profiles.shared_display_actions_hint":
     "En una pantalla d’estació no hi ha ningú amb la sessió iniciada. Només s’hi poden preparar comandes, recollir-les i lliurar-les des del passaplats, i moure plats entre estacions.",
   "device_profiles.screens": "Pantalles que mostra",
+  "device_profiles.till.orders_and_payment": "Comandes i cobraments",
+  "device_profiles.till.staff": "Personal",
+  "device_profiles.till.kitchen": "Cuina",
+  "device_profiles.till.on_every_screen": "A totes les pantalles",
+  "device_profiles.till.connected_card": "Cobra amb targeta en un lector connectat",
+  "device_profiles.till.pay_later": "Permet deixar un compte per cobrar-lo més endavant",
+  "device_profiles.till.prints_receipts": "Imprimeix tiquets i comprovants de pagament",
+  "device_profiles.till.opens_drawer": "Obre el calaix de caixa",
+  "device_profiles.till.lets_clock_in": "Permet al personal fitxar",
+  "device_profiles.till.shows_schedule": "Mostra al personal el seu horari",
+  "device_profiles.till.marks_ready": "Marca els plats com a preparats",
+  "device_profiles.till.pass_actions":
+    "Permet donar sortida a les comandes i marcar-les com a preparades",
+  "device_profiles.till.pass_requires_ready": "També cal «Marca els plats com a preparats».",
+  "device_profiles.till.kitchen_question":
+    "Quina pantalla de cuina pot obrir aquest punt de venda?",
+  "device_profiles.till.kitchen_none": "Cap",
+  "device_profiles.till.kitchen_hint.none": "Aquest punt de venda no té cap pantalla de cuina.",
+  "device_profiles.till.kitchen_hint.station":
+    "Mostra els plats de les seves estacions. Durant el servei, s’obre en un dispositiu de mà.",
+  "device_profiles.till.kitchen_hint.pass":
+    "Mostra els plats de totes les estacions de les seves zones per donar-los sortida i servir-los.",
+  "device_profiles.till.kitchen_hint.pass_monitor":
+    "Mostra el passaplats sense les accions de donar sortida ni de marcar com a preparat.",
+  "device_profiles.till.stored_pass_actions": "Les accions del passaplats continuen activades.",
+  "device_profiles.till.stored_opening": "La pantalla inicial desada no està disponible.",
   "device_profiles.starting_screen": "Pantalla inicial",
   "device_profiles.starting_screen_first_tab": "La primera pestanya del disseny",
-  "device_profiles.screen.show-station": "Estacions",
-  "device_profiles.screen.show-expo": "Passaplats",
   "device_profiles.screen.show-schedule": "El meu horari",
   "device_profiles.department_disabled_mark": "Eliminat",
   "device_profiles.department_help_label": "Ajuda sobre el departament",
@@ -288,10 +310,22 @@ export const valencianDevices = {
   "device_profiles.starting_zone_hint":
     "Zona que s’obri a cada persona quan inicia sessió en el dispositiu",
   "device_profiles.admitted_nobody": "Ningú pot iniciar sessió en els dispositius amb este perfil.",
-  "device_profiles.actions_hint":
-    "Els dispositius d’este perfil només poden fer el que hi ha activat ací. Els perfils nous comencen amb tot desactivat.",
   "device_profiles.shared_display_actions_hint":
     "En una pantalla d’estació no hi ha ningú amb la sessió iniciada. Només s’hi poden preparar comandes, arreplegar-les i entregar-les des del passaplats, i moure plats entre estacions.",
+  "device_profiles.till.pay_later": "Permet deixar un compte per a cobrar-lo més avant",
+  "device_profiles.till.prints_receipts": "Imprimix tiquets i comprovants de pagament",
+  "device_profiles.till.opens_drawer": "Obri el calaix de caixa",
+  "device_profiles.till.pass_actions":
+    "Permet donar eixida a les comandes i marcar-les com a preparades",
+  "device_profiles.till.kitchen_question": "Quina pantalla de cuina pot obrir este punt de venda?",
+  "device_profiles.till.kitchen_hint.none": "Este punt de venda no té cap pantalla de cuina.",
+  "device_profiles.till.kitchen_hint.station":
+    "Mostra els plats de les seues estacions. Durant el servici, s’obri en un dispositiu de mà.",
+  "device_profiles.till.kitchen_hint.pass":
+    "Mostra els plats de totes les estacions de les seues zones per a donar-los eixida i servir-los.",
+  "device_profiles.till.kitchen_hint.pass_monitor":
+    "Mostra el passaplats sense les accions de donar eixida ni de marcar com a preparat.",
+  "device_profiles.till.stored_opening": "La pantalla inicial guardada no està disponible.",
   "device_profiles.kitchen_screens_hint":
     "Tots els dispositius amb este perfil usen esta pantalla.",
   "device_profiles.err_department_required":
