@@ -538,7 +538,9 @@ describe("till-app: giving away a dish", () => {
     const reason = inDialog(el, 'wt-choice-tile[data-reason="r-complaint"]');
     expect(reason?.getBoundingClientRect().height ?? 0).toBeGreaterThanOrEqual(56);
     await userEvent.click(reason);
-    const input = inDialog(el, 'wt-input[name="percent"]').shadowRoot!.querySelector("input")!;
+    const input = inDialog(el, 'wt-price-input[name="percent"]').shadowRoot!.querySelector(
+      "input",
+    )!;
     input.value = "10";
     input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
     await flush(el);
@@ -565,7 +567,7 @@ describe("till-app: giving away a dish", () => {
     await expect.element(previewBack).toHaveAccessibleName("Back");
     await userEvent.click(previewBack);
     await expect
-      .poll(() => dialog(el)?.shadowRoot?.querySelector('wt-input[name="percent"]'))
+      .poll(() => dialog(el)?.shadowRoot?.querySelector('wt-price-input[name="percent"]'))
       .not.toBeNull();
 
     await press(el, inDialog(el, "[data-adjust-continue]"));
@@ -603,7 +605,7 @@ describe("till-app: giving away a dish", () => {
     percent!.focus();
     await userEvent.keyboard("{ArrowLeft}");
     await flush(el);
-    expect(dialog(el)!.shadowRoot!.querySelector("wt-input[name=percent]")).toBeNull();
+    expect(dialog(el)!.shadowRoot!.querySelector("wt-price-input[name=percent]")).toBeNull();
     expect(dialog(el)!.shadowRoot!.querySelector('[data-reason="r-regular"]')).toBeNull();
     await userEvent.click(inDialog(el, 'wt-choice-tile[data-reason="r-complaint"]'));
     await flush(el);
@@ -933,7 +935,9 @@ describe("till-app: a bill changed on another device", () => {
       order.shadowRoot!.querySelector<HTMLElement>("[data-table-menu] [data-discount-bill]")!,
     );
     await userEvent.click(inDialog(el, 'wt-choice-tile[data-reason="r-complaint"]'));
-    const input = inDialog(el, 'wt-input[name="percent"]').shadowRoot!.querySelector("input")!;
+    const input = inDialog(el, 'wt-price-input[name="percent"]').shadowRoot!.querySelector(
+      "input",
+    )!;
     input.value = "10";
     input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
     await flush(el);
@@ -1022,7 +1026,9 @@ describe("till-app: a refused adjustment", () => {
     await chooseReason(el, "Complaint");
     await press(el, inDialog(el, 'input[name="discountKind"][value="percent"]'));
     const typePercent = async (value: string) => {
-      const input = inDialog(el, 'wt-input[name="percent"]').shadowRoot!.querySelector("input")!;
+      const input = inDialog(el, 'wt-price-input[name="percent"]').shadowRoot!.querySelector(
+        "input",
+      )!;
       input.value = value;
       input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
       await flush(el);
