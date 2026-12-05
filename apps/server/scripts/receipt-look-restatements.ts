@@ -1,6 +1,4 @@
-// What `readTransactionReceipt` returned for the matching cases in
-// `apps/server/src/restated-invoice.test.ts`, less the QR, which `receipt-look.ts` adds; nothing
-// regenerates them.
+// Receipt data for `receipt-look.ts`, less the QR, which it adds; nothing regenerates them.
 import type { TillSaleResult } from "../src/till-sale.js";
 
 export const RESTATEMENTS: Record<string, Omit<TillSaleResult, "qr" | "qrText">> = {

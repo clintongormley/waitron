@@ -16,8 +16,7 @@ import {
 type SaleRow = typeof sales.$inferInsert;
 
 /**
- * Seeds a restatement of a full invoice, which recordCorrection files by differences until A1642
- * PR 4: `input`, a partial correction with `fullInvoice`, goes through recordCorrection, while
+ * Seeds a restatement of a full invoice, which recordCorrection files by differences: `input`, a partial correction with `fullInvoice`, goes through recordCorrection, while
  * its corrective's row is stored, as a receipt's restatement is, naming the invoice's latest
  * version with the restated figures (and the invoice's day of operation when that is an earlier
  * day), and `backend` is told the restatement.

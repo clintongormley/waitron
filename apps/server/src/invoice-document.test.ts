@@ -2176,12 +2176,13 @@ describe("a correction's receipts", () => {
     );
     expect(shown(document.result.lines)).toEqual(RESTATED);
     expect(document.result.total).toBe("8.00");
+    const discount = receiptLabelsFor("es-ES").discount;
     expect(itemRows(document)).toEqual([
       ["House salad", "1", "", "10,00"],
-      ["Descuento 10%", "", "", "-1,00"],
-      ["Descuento", "", "", "-2,50"],
+      [`${discount} 10%`, "", "", "-1,00"],
+      [discount, "", "", "-2,50"],
       ["Mineral water", "1", "", "2,00"],
-      ["Descuento", "", "", "-0,50"],
+      [discount, "", "", "-0,50"],
     ]);
   });
 
