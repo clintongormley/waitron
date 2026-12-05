@@ -34,7 +34,6 @@ import {
   fitScale,
   joinOverlapArea,
   nearestClearStep,
-  rotatedRect,
   showsCue,
   sameRect,
   showsName,
@@ -554,16 +553,17 @@ export class WtFloorMap extends LitElement {
   }
 
   #overlapTarget(members: FloorMapTable[], dx: number, dy: number): string | null {
-    const boxes = members.map(({ placement }) =>
-      rotatedRect({ ...placement, x: placement.x + dx, y: placement.y + dy }),
-    );
+    const moved = members.map(({ placement }) => ({
+      ...placement,
+      x: placement.x + dx,
+      y: placement.y + dy,
+    }));
     let target: string | null = null;
     let greatest = 0;
     for (const table of this.tables) {
       if (members.includes(table)) continue;
-      const other = rotatedRect(table.placement);
-      for (const box of boxes) {
-        const area = joinOverlapArea(box, other);
+      for (const placement of moved) {
+        const area = joinOverlapArea(placement, table.placement);
         if (area <= greatest) continue;
         greatest = area;
         target = this.#groupOf.get(table.id)!.members[0]!.id;

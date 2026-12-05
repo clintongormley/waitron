@@ -82,8 +82,26 @@ describe("floor plan geometry", () => {
     [16, 0],
     [16.25, 0],
   ] as const)("measures the overlap with a turned table at x %s", (x, area) => {
-    const target = rotatedRect(table(10, 10, 8, 4, 90));
-    expect(joinOverlapArea({ x, y: 8, width: 4, height: 8 }, target)).toBe(area);
+    const target = table(10, 10, 8, 4, 90);
+    expect(joinOverlapArea(table(x, 8, 4, 8), target)).toBe(area);
+  });
+
+  it("measures the visible overlap of round tables, including a narrow lens", () => {
+    const round: PlanPlacement = { ...table(10, 10, 8, 8), shape: "round" };
+    expect(joinOverlapArea(round, { ...round, x: 17, y: 17 })).toBe(0);
+    expect(joinOverlapArea(round, { ...round, x: 18 })).toBe(0);
+    const sliver = joinOverlapArea(round, { ...round, x: 17, y: 13 });
+    expect(sliver).toBeGreaterThan(0);
+    expect(sliver).toBeLessThan(joinOverlapArea(round, { ...round, x: 17 }));
+  });
+
+  it("uses the angle of rectangular and oval tables", () => {
+    const rectangle = table(10, 10, 8, 2, 45);
+    expect(joinOverlapArea(rectangle, table(10, 13, 2, 2))).toBe(0);
+    expect(joinOverlapArea(rectangle, table(12, 9, 2, 2))).toBeGreaterThan(0);
+    const oval: PlanPlacement = { ...table(10, 10, 12, 4, 90), shape: "round" };
+    expect(joinOverlapArea(oval, table(18, 11, 2, 2))).toBe(0);
+    expect(joinOverlapArea(oval, table(16, 16, 2, 2))).toBeGreaterThan(0);
   });
 
   it("settles just outside another table while keeping the whole group on the grid", () => {

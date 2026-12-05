@@ -366,6 +366,26 @@ it.each([
   },
 );
 
+it.each([
+  { offset: 7, marked: [], targetId: null },
+  { offset: 5, marked: ["t2"], targetId: "t2" },
+])("highlights and drops round tables at a diagonal offset of $offset", async (example) => {
+  const { offset, marked, targetId } = example;
+  const round = t("t1", "T1", { x: 10, y: 5, width: 8, height: 8, shape: "round" });
+  const target = t("t2", "T2", { ...round.placement, x: 20 });
+  const el = await map([round, target]);
+  const box = await boxIn(el, button(el, "t1"));
+  const square = box.width / round.placement.width;
+  const x = box.left + box.width / 2;
+  const y = box.top + box.height / 2;
+  hold(el, x, y);
+  move(el, x + (10 + offset) * square, y + offset * square);
+  await el.updateComplete;
+  expect(targets(el)).toEqual(marked);
+  up(el, x + (10 + offset) * square, y + offset * square);
+  expect(drops).toEqual([{ tableId: "t1", x: 20 + offset, y: 5 + offset, targetId }]);
+});
+
 it("a fixed table stays put while its copy follows the finger", async () => {
   const el = await zoomedDragMap([fixedT1]);
   hold(el, 300, 150);
