@@ -686,6 +686,25 @@ describe("Deleting a card reader", () => {
     await expect.poll(() => noticeOf(el)!.matches(":popover-open")).toBe(true);
   });
 
+  it("a delete whose row a live list drops before the delete answers still names it in the notice", async () => {
+    const sent = deferred<DeleteImpact>();
+    const api = client({ deleteReader: vi.fn(() => sent.promise) });
+    const el = await mount(api);
+    await openDelete(el, "counter");
+    confirmOf(el).click();
+    await flush(el);
+    vi.mocked(api.listReaders).mockResolvedValue([terrace, unpaired]);
+    api.liveData!.invalidate([{ type: "card_readers", id: "counter" }]);
+    await expect.poll(() => dialogOf(el)!.open).toBe(false);
+    await flush(el);
+    expect(noticeOf(el)?.open ?? false).toBe(false);
+
+    sent.resolve(impactOf("counter", ""));
+    await expect.poll(() => noticeOf(el)?.open ?? false).toBe(true);
+    expect(noticeOf(el)!.message).toBe("Counter deleted");
+    expect(alertOf(el)).toBeUndefined();
+  });
+
   it("a delete refused by the box shows no notice", async () => {
     const el = await mount(
       client({ deleteReader: vi.fn().mockRejectedValue(coded("connection.failed")) }),
@@ -828,7 +847,7 @@ describe("Deleting a card reader", () => {
     await flush(el);
 
     expect(dialogOf(el)?.open ?? false).toBe(false);
-    await vi.waitFor(() => expect(q(el, "[data-test=readers-load-failed]")).not.toBeNull());
+    await vi.waitFor(() => expect(cell(el, "[data-first-read-failed]")).not.toBeNull());
     expect(alertOf(el)).toBeUndefined();
     expect(cell(el, "[data-test=delete-counter]")).toBeNull();
     expect(api.deleteReader).toHaveBeenCalledTimes(1);

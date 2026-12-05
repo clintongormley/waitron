@@ -64,7 +64,13 @@ describe("Card readers tools", () => {
         api: api(readers, { listPaymentProviders: vi.fn().mockResolvedValue(providers) }),
         panels: [],
       });
-      await vi.waitFor(() => expect(el.shadowRoot!.querySelector("wt-data-table")).not.toBeNull());
+      await vi.waitFor(() =>
+        expect(
+          el
+            .shadowRoot!.querySelector("wt-data-table")
+            ?.shadowRoot?.querySelector(".table-loading"),
+        ).toBeNull(),
+      );
       expect(el.shadowRoot!.querySelector("wt-tabs")).toBeNull();
       const settings = el.shadowRoot!.querySelector("dashboard-payments-settings");
       expect(settings).not.toBeNull();

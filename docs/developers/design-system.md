@@ -7172,7 +7172,9 @@ state, focus moves to Close as soon as the button is available. The optional `co
 is asked while the impact has refusals; when it returns `{ heading, lines }`, the dialog shows that
 heading and the lines as paragraphs instead of the refusal list, and its buttons are Cancel and a
 `primary` button labelled `copy.retry` that sends `wt-delete-retry`, with no Delete. When it returns
-nothing, the refusal list and the disabled Delete stay.
+nothing, the refusal list and the disabled Delete stay. When a change to the impact removes the
+button that has focus, such as Try again or Delete, focus moves to Cancel while the dialog can be
+dismissed.
 
 Delete is `secondary` and disabled with a null `impact`, during `loading`, with a set `readError`,
 with any refusal in the impact or when the screen sets `confirmDisabled`. Otherwise it is `danger` and enabled. While its own delete is sent (`submitting`) it stays `danger`, disabled and busy, and

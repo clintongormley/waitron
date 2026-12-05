@@ -104,7 +104,13 @@ it("opens a displayed reader when Forward is waiting for its failed list read", 
   await expect.poll(() => location.pathname).toBe("/payments");
   failing = true;
   api.liveData.invalidate([{ type: "card_readers", id: "r1" }]);
-  await expect.poll(() => screen.shadowRoot!.querySelector("[role=alert]")).toBeTruthy();
+  await expect
+    .poll(() =>
+      screen
+        .shadowRoot!.querySelector("wt-data-table")
+        ?.shadowRoot?.querySelector("[data-first-read-failed] [role=alert]"),
+    )
+    .toBeTruthy();
   history.forward();
   await expect.poll(() => location.pathname).toBe("/payments/reader/r1");
   expect(screen.shadowRoot!.querySelector("[data-test=reader-editor]")).toBeNull();

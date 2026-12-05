@@ -594,9 +594,7 @@ describe("payments-screen", () => {
       await vi.advanceTimersByTimeAsync(0);
       await el.updateComplete;
 
-      expect(q(el, "[role=alert]")?.textContent).toBe(
-        "Waitron is taking too long to answer. Try again in a moment.",
-      );
+      expect(q(el, "[role=alert]")?.textContent).toBe("Waitron is taking too long to answer.");
     } finally {
       vi.useRealTimers();
     }
@@ -614,9 +612,7 @@ describe("payments-screen", () => {
       }),
     );
 
-    expect(q(el, "[role=alert]")?.textContent).toBe(
-      "This browser could not connect to Waitron. Check your connection and try again.",
-    );
+    expect(q(el, "[role=alert]")?.textContent).toBe("This browser could not connect to Waitron.");
   });
 });
 
@@ -832,7 +828,9 @@ describe("reader discovery and status", () => {
     await flush(el);
     expect(api.adoptReader).toHaveBeenCalledTimes(1);
     expect(q(el, "[data-test=reader-discovery]")).toBeNull();
-    expect(q(el, "[role=alert]")).not.toBeNull();
+    expect(qCell(el, "[data-first-read-failed] [role=alert]")?.textContent).toContain(
+      "Couldn't load your card readers.",
+    );
   });
 
   it("retains adoption drafts on a failed save", async () => {
@@ -1396,13 +1394,13 @@ describe("payments-screen remaining edges", () => {
     );
     await vi.waitFor(() =>
       expect(qCell(el, "[data-test=reader-status-r-1]")?.textContent).toBe(
-        "Waitron is taking too long to answer. Try again in a moment.",
+        "Waitron is taking too long to answer.",
       ),
     );
     qCell(el, "[data-test=details-r-1]")!.click();
     await el.updateComplete;
     expect(q(el, "[data-test=reader-editor]")?.textContent).toContain(
-      "Waitron is taking too long to answer. Try again in a moment.",
+      "Waitron is taking too long to answer.",
     );
   });
 
@@ -1478,7 +1476,7 @@ describe("the providers and readers once the server answers again", () => {
     const { el } = await mount(api);
     expect(q(el, "[role=alert]")?.textContent).toBe(codeMessage("connection.failed"));
 
-    expect(q(el, "[data-test=readers-section] wt-data-table")).toBeNull();
+    expect(qCell(el, "tbody tr")).toBeNull();
     api.liveData.refresh();
     await vi.waitFor(() =>
       expect(qCell(el, "[data-test=reader-status-r-1]")?.textContent).toBe("Online"),
@@ -1601,7 +1599,7 @@ describe("the providers and readers once the server answers again", () => {
       listReaders: vi.fn().mockRejectedValueOnce(down).mockResolvedValue(READERS),
     } as Partial<DashboardApi>);
     const { el } = await mount(api);
-    expect(q(el, "[data-test=readers-load-failed]")).not.toBeNull();
+    expect(qCell(el, "[data-first-read-failed]")).not.toBeNull();
 
     api.liveData.refresh();
     await vi.waitFor(() =>
@@ -2084,12 +2082,11 @@ it("keeps readers unknown while pending, then shows a successful empty list", as
     api,
     panels: PANELS,
   });
-  expect(q(el, "[data-test=readers-section] wt-data-table")).toBeNull();
+  const table = () => q(el, "[data-test=readers-section] wt-data-table")!.shadowRoot!;
+  expect(table().textContent).not.toContain(t("payments.readers_empty"));
   answer([]);
-  await vi.waitFor(() => expect(q(el, "[data-test=readers-section] wt-data-table")).not.toBeNull());
-  expect(q(el, "[data-test=readers-section] wt-data-table")!.shadowRoot!.textContent).toContain(
-    t("payments.readers_empty"),
-  );
+  await vi.waitFor(() => expect(table().textContent).toContain(t("payments.readers_empty")));
+  expect(table().querySelector(".table-loading")).toBeNull();
 });
 
 const receivedLocale = currentLocale();
@@ -2349,12 +2346,17 @@ describe("the readers table's row click", () => {
 });
 
 describe("the readers list while it loads and when it cannot load", () => {
-  const loadBox = (el: PaymentsScreen) => q(el, "[data-test=readers-loading]");
-  const failBox = (el: PaymentsScreen) => q(el, "[data-test=readers-load-failed]");
+  const readerTable = (el: PaymentsScreen) => q(el, "[data-test=readers-section] wt-data-table");
+  const inTable = (el: PaymentsScreen, selector: string) =>
+    readerTable(el)?.shadowRoot?.querySelector<HTMLElement>(selector) ?? null;
+  const loadBox = (el: PaymentsScreen) => inTable(el, ".table-loading");
+  const failBox = (el: PaymentsScreen) => inTable(el, "[data-first-read-failed]");
+  const readerRows = (el: PaymentsScreen) =>
+    readerTable(el)?.shadowRoot?.querySelectorAll("tbody tr").length ?? 0;
   const pageAlert = (el: PaymentsScreen) => q(el, "p.error[role=alert]");
   const text = (node: Element | null) => node?.textContent?.replace(/\s+/g, " ").trim();
 
-  it("shows a box with a spinner and Checking card readers… until the list arrives", async () => {
+  it("shows grey shapes and Checking card readers… until the list arrives", async () => {
     let answer!: (rows: ReaderRow[]) => void;
     const listReaders = vi.fn(
       () =>
@@ -2363,14 +2365,12 @@ describe("the readers list while it loads and when it cannot load", () => {
         }),
     );
     const { el } = await mount(stubApi({ listReaders }));
-    expect(text(loadBox(el))).toBe("Checking card readers…");
-    expect(loadBox(el)!.querySelector("wt-spinner")).not.toBeNull();
-    expect(q(el, "[data-test=readers-section] wt-data-table")).toBeNull();
+    expect(text(loadBox(el)!.querySelector("[role=status]"))).toBe("Checking card readers…");
+    await vi.waitFor(() => expect(loadBox(el)!.querySelector("wt-placeholder")).not.toBeNull());
+    expect(readerRows(el)).toBe(0);
 
     answer(READERS);
-    await vi.waitFor(() =>
-      expect(q(el, "[data-test=readers-section] wt-data-table")).not.toBeNull(),
-    );
+    await vi.waitFor(() => expect(readerRows(el)).toBe(READERS.length));
     expect(loadBox(el)).toBeNull();
     expect(failBox(el)).toBeNull();
   });
@@ -2379,23 +2379,38 @@ describe("the readers list while it loads and when it cannot load", () => {
     ["connection.failed", "The box didn't answer."],
     ["connection.timed_out", "The box didn't answer."],
     ["server.internal", "Request unsuccessful, please try again."],
-  ])("names a failed list in its own box, with no page alert (%s)", async (code, cause) => {
+  ])("names a failed list in its own notice, with no page alert (%s)", async (code, cause) => {
     const { el } = await mount(stubApi({ listReaders: vi.fn().mockRejectedValue({ code }) }));
     await vi.waitFor(() => expect(failBox(el)).not.toBeNull());
-    expect(text(failBox(el)!.querySelector("[data-test=readers-load-failed-title]"))).toBe(
-      "Couldn't load your card readers.",
+    expect(text(failBox(el)!.querySelector("[role=alert]"))).toBe(
+      `Couldn't load your card readers. ${cause}`,
     );
-    expect(text(failBox(el)!.querySelector("[data-test=readers-load-failed-cause]"))).toBe(cause);
-    expect(failBox(el)!.getAttribute("role")).toBe("alert");
-    const retry = failBox(el)!.querySelector("[data-test=readers-retry]")!;
+    const retry = failBox(el)!.querySelector("[data-first-read-retry]")!;
     expect(retry.getAttribute("variant")).toBe("secondary");
     expect(text(retry)).toBe("Try again");
     expect(pageAlert(el)).toBeNull();
     expect(loadBox(el)).toBeNull();
-    expect(q(el, "[data-test=readers-section] wt-data-table")).toBeNull();
+    expect(readerRows(el)).toBe(0);
   });
 
-  it("keeps another list's failure in the page alert while the readers' failure stays in its box", async () => {
+  it("keeps the rows usable under the notice when a later read of the list fails", async () => {
+    const api = liveApi();
+    const { el } = await mount(api);
+    await vi.waitFor(() => expect(readerRows(el)).toBe(READERS.length));
+    vi.mocked(api.listReaders).mockRejectedValue({ code: "connection.failed" });
+    api.liveData.refresh();
+    await vi.waitFor(() => expect(failBox(el)).not.toBeNull());
+    expect(readerRows(el)).toBe(READERS.length);
+    const notice = failBox(el)!;
+    const firstRow = inTable(el, "tbody tr")!;
+    expect(
+      notice.compareDocumentPosition(firstRow) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(inTable(el, "[data-test=edit-r-1]")).not.toBeNull();
+    expect(pageAlert(el)).toBeNull();
+  });
+
+  it("keeps another list's failure in the page alert while the readers' failure stays in its notice", async () => {
     const { el } = await mount(
       stubApi({
         listReaders: vi.fn().mockRejectedValue({ code: "connection.failed" }),
@@ -2416,7 +2431,7 @@ describe("the readers list while it loads and when it cannot load", () => {
     const { el } = await mount(api);
     await vi.waitFor(() => expect(failBox(el)).not.toBeNull());
 
-    failBox(el)!.querySelector<HTMLElement>("[data-test=readers-retry]")!.click();
+    failBox(el)!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
     await vi.waitFor(() =>
       expect(qCell(el, "[data-test=reader-status-r-1]")?.textContent).toBe("Online"),
     );

@@ -101,8 +101,8 @@ describe("direct provider Unpair", () => {
     await vi.waitFor(() => expect(q(el, "[data-test=reader-editor]")).toBeNull());
     expect(api.unpairReader).toHaveBeenCalledExactlyOnceWith("counter");
     await vi.waitFor(() =>
-      expect(q(el, "[data-test=readers-load-failed-cause]")?.textContent).toBe(
-        "Request unsuccessful, please try again.",
+      expect(cell(el, "[data-first-read-failed] [role=alert]")?.textContent?.trim()).toBe(
+        "Couldn't load your card readers. Request unsuccessful, please try again.",
       ),
     );
   });

@@ -242,11 +242,14 @@ describe.each(["light", "dark"] as const)("payments-screen a11y (%s theme)", (th
         theme,
       );
       await flush(el);
-      expect(
-        el.shadowRoot!.querySelector(
-          state === "loading" ? "[data-test=readers-loading]" : "[data-test=readers-load-failed]",
-        ),
-      ).not.toBeNull();
+      const table = el.shadowRoot!.querySelector("[data-test=readers-section] wt-data-table")!;
+      await vi.waitFor(() =>
+        expect(
+          table.shadowRoot!.querySelector(
+            state === "loading" ? ".table-loading wt-placeholder" : "[data-first-read-failed]",
+          ),
+        ).not.toBeNull(),
+      );
       await expectNoA11yViolations(host);
     },
   );
