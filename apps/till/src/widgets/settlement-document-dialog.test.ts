@@ -616,7 +616,7 @@ const closingLines = {
     es: es["settlement.closing_switched_off"].replace("{printer}", "Bar"),
   },
   "no-printer": {
-    en: "This device has no receipt printer. The receipt will print if it gets one within a day.",
+    en: "This device has no receipt printer. The receipt will print if it gets one within a day. Email is unavailable for this receipt.",
     es: es["settlement.closing_no_printer_no_email"],
   },
   "not-allowed": {
@@ -995,8 +995,8 @@ describe("one line about the receipt printer while the original is unsent", () =
     ].map((line) => line.textContent!.trim());
   const notSaid = {
     en: [
-      "no ticket will print",
-      "Print from another device",
+      en["document.printer_off_choose_other"].replace("{item}", "Bar"),
+      en["document.printer_off_no_other"].replace("{item}", "Bar"),
       en["document.no_receipt_printer_assigned"],
     ],
     es: [

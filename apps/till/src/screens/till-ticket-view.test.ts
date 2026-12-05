@@ -2612,7 +2612,7 @@ describe("A790 recorded document then printer", () => {
     await press(el, "document-print-toggle");
     expect(part(el, "reprint")!.hasAttribute("disabled")).toBe(true);
     expect(noPrinter(el)).toBeUndefined();
-    expect(printerOff(el)).toBe("Bar is switched off. The ticket is not printing.");
+    expect(printerOff(el)).toBe("Bar is switched off. No ticket will print.");
     expect(printerOff(el)).toBe(
       uiText("document.printer_off_choose_other").replace("{item}", "Bar"),
     );

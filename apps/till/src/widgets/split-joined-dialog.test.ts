@@ -179,7 +179,7 @@ it("explains a Split with every part chosen, beside the field and at the foot, a
   await choose(el, ["c3", "c4", "c5"]);
   await press(el);
   expect(seen.confirmed).toEqual([]);
-  expect(pick(el).error).toBe("Leave at least 1 table joined.");
+  expect(pick(el).error).toBe("All tables are selected. At least one must stay joined.");
   expect(foot(el).error).toBe("Correct the highlighted fields to continue.");
   expect(action(el).disabled).toBe(true);
   await choose(el, ["c4", "c5"]);

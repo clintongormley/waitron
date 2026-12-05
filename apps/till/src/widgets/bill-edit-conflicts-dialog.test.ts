@@ -81,7 +81,7 @@ it("keeps a refused takeover's message in the confirmation", async () => {
 });
 
 it.each([
-  ["en", "Close", "The action did not go through."],
+  ["en", "Close", "The change did not go through."],
   ["es-ES", "Cerrar", "No se pudo completar el cambio."],
 ])(
   "after resolving a whole-table conflict, says the action did not go through in %s",

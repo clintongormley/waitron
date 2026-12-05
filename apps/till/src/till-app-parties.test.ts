@@ -5442,7 +5442,7 @@ describe("till-app: paying a bill by its state", () => {
     expect(banner(el)?.textContent?.trim()).toBe("This order has no items.");
   });
 
-  it("says to take the rest as a bill payment when the single payment is refused for money already on the bill", async () => {
+  it("says the bill already holds a payment when the single payment is refused", async () => {
     const { el } = await mountApp({
       recordSale: vi.fn().mockRejectedValue({ code: "bill.payments_received" }),
     });

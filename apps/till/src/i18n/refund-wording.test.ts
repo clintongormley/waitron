@@ -182,7 +182,7 @@ describe("Devolución names the receipt's action in Spanish", () => {
     expect(es[key]).toBe(wording);
   });
 
-  it("names a served free dish as the reason the refund cannot go ahead", () => {
+  it("says in Spanish why a served free dish prevents the refund", () => {
     const tables = CODE_TABLES as Record<string, Record<string, { es: string }>>;
     expect(tables.FREE_ITEM_WITH_DISH!.served!.es).toBe(
       "Un plato por invitación que iba con este ya se ha servido, así que no puede volver con él.",

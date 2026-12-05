@@ -21558,7 +21558,7 @@ describe("the counter's held orders: moving one to a table, and paying a moved b
     );
   });
 
-  it("shows what a partly paid bill still owes and to take the rest as a bill payment, and takes no single payment", async () => {
+  it("shows what a partly paid bill still owes and takes no single payment", async () => {
     const partly: HeldOrderSummary = { ...heldSummary, outstanding: "1.00", hasPayments: true };
     const { el, c } = await counterWith({ listWorkingOrders: vi.fn().mockResolvedValue([partly]) });
 
@@ -21600,7 +21600,7 @@ describe("the counter's held orders: moving one to a table, and paying a moved b
     expect(alert(el)!.textContent).toContain(t("bill.pay_with_bill_payments"));
   });
 
-  it("says to take the rest as a bill payment when the single payment is refused for money on the bill", async () => {
+  it("says the bill already holds a payment when the single payment is refused", async () => {
     const { el, c } = await counterWith({
       recordSale: vi.fn().mockRejectedValue({ code: "bill.payments_received" }),
     });

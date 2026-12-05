@@ -5,13 +5,17 @@ import { helpEs } from "./help-strings.js";
 import { catalogues, en, es, type StringKey } from "./strings.js";
 
 it.each([
-  ["en-GB", "Check card payments / sign in", "Card readers"],
-  ["es-ES", "Comprobar pagos con tarjeta / acceder", "Lectores de tarjetas"],
+  ["en-GB", "Check card payments / sign in", "This device has no card reader it can use."],
+  [
+    "es-ES",
+    "Comprobar pagos con tarjeta / acceder",
+    "Este dispositivo no tiene un lector de tarjetas que pueda usar.",
+  ],
 ])(
-  "names the card recovery link and card reader settings in %s",
-  (locale, recoveryLabel, readers) => {
+  "names the card recovery link and the missing reader in %s",
+  (locale, recoveryLabel, refusal) => {
     expect(catalogues[locale]?.["bill_pay.card_recovery_open"]).toBe(recoveryLabel);
-    expect(codeMessage("reader.not_found", locale)).toContain(readers);
+    expect(codeMessage("reader.not_found", locale)).toBe(refusal);
   },
 );
 
@@ -26,12 +30,12 @@ describe("the permanent-refusal messages", () => {
     [
       "en-GB",
       "The invoice record could not be saved for the tax agency. No sale was recorded. The same request would be refused again. Any charge made on the card terminal still stands.",
-      "The till could not complete this order because its invoice record could not be saved for the tax agency. No invoice was recorded.",
+      "The till could not complete this order because its invoice record could not be saved for the tax agency. No invoice was recorded. The same request would be refused again.",
     ],
     [
       "es-ES",
       "No se ha podido guardar el registro de facturación para Hacienda. No se ha registrado la venta. Se volvería a rechazar la misma solicitud. Si ya se hizo un cobro en el datáfono, no se ha anulado.",
-      "La caja no ha podido completar este pedido porque no se ha podido guardar su registro de facturación para Hacienda. No se ha registrado ninguna factura.",
+      "La caja no ha podido completar este pedido porque no se ha podido guardar su registro de facturación para Hacienda. No se ha registrado ninguna factura. Se volvería a rechazar la misma solicitud.",
     ],
   ])("describes the permanent sale and order refusals in %s", (locale, sale, place) => {
     const catalogue = catalogues[locale];
@@ -537,8 +541,8 @@ it("says what closing the documents window does with the receipt, in both langua
       "Este dispositivo no tiene impresora de tickets. El ticket se imprimirá si este dispositivo pasa a tener una en el plazo de un día.",
     ],
     [
-      "This device has no receipt printer. The receipt will print if it gets one within a day.",
-      "Este dispositivo no tiene impresora de tickets. El ticket se imprimirá si este dispositivo pasa a tener una en el plazo de un día.",
+      "This device has no receipt printer. The receipt will print if it gets one within a day. Email is unavailable for this receipt.",
+      "Este dispositivo no tiene impresora de tickets. El ticket se imprimirá si este dispositivo pasa a tener una en el plazo de un día. Este ticket no se puede enviar por correo.",
     ],
     [
       "This device may not print or email receipts.",
@@ -557,8 +561,8 @@ it("says what happens to the ticket when the receipt printer is switched off, in
       "{item} está desactivada. El ticket se imprimirá cuando vuelva a activarse.",
     ],
     [
-      "{item} is switched off. The ticket is not printing.",
-      "{item} está desactivada. El ticket no se está imprimiendo.",
+      "{item} is switched off. No ticket will print.",
+      "{item} está desactivada. No se imprimirá el ticket.",
     ],
   ]);
 });
@@ -615,11 +619,11 @@ describe("Print the bill's refused wording", () => {
   it.each([
     [
       "en-GB",
-      "This bill's ticket cannot be filed with the tax agency as it stands, so no ticket was issued and nothing was printed.",
+      "This bill's ticket cannot be filed with the tax agency as it stands, so no ticket was issued and nothing was printed. The same request would be refused again.",
     ],
     [
       "es-ES",
-      "El ticket de esta cuenta no se puede presentar a Hacienda tal como está, así que no se ha emitido ningún ticket ni se ha impreso nada.",
+      "El ticket de esta cuenta no se puede registrar en Hacienda tal como está, así que no se ha emitido ningún ticket y no se ha impreso nada. Se volvería a rechazar la misma solicitud.",
     ],
   ])("says in %s that a bill's ticket cannot be filed", (locale, message) => {
     expect(catalogues[locale]?.["meal_end.cannot_file"]).toBe(message);

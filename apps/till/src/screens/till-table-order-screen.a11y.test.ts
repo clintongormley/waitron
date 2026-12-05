@@ -692,7 +692,7 @@ describe.each(["light", "dark"] as const)("till-table-order-screen a11y (%s them
     });
   });
 
-  it("has no violations with a partly paid bill on screen, saying to take the rest as a bill payment", async () => {
+  it("has no violations with a partly paid bill on screen and Take the rest available", async () => {
     const { el, host } = await mountWidget<TillTableOrderScreen>(
       "till-table-order-screen",
       {

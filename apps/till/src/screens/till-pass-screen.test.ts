@@ -1186,16 +1186,16 @@ describe("A773 pass screen", () => {
     it.each([
       [
         "en-GB",
-        "Set this device's screen, stations and zones in the dashboard, under Device profiles.",
-        "This device's profile can offer it again in the dashboard, under Device profiles.",
+        "This device has no stations or zones to show here.",
+        "This device's profile no longer offers this screen.",
       ],
       [
         "es-ES",
-        "Configura la pantalla, las estaciones y las zonas de este dispositivo en el panel, en Perfiles de dispositivo.",
-        "El perfil de este dispositivo puede volver a ofrecerla en el panel, en Perfiles de dispositivo.",
+        "Este dispositivo no tiene estaciones ni zonas que mostrar aquí.",
+        "El perfil de este dispositivo ya no ofrece esta pantalla.",
       ],
     ])(
-      "at a till left with nothing to show, says what to do (%s)",
+      "at a till left with nothing to show, names the missing screen or zones (%s)",
       async (locale, choose, offer) => {
         const guidance = (el: TillPassScreen) =>
           el.shadowRoot!.querySelector("[data-choose-again]")?.textContent?.trim() ?? null;

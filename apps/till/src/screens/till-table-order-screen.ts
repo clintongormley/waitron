@@ -4416,7 +4416,7 @@ export class TillTableOrderScreen extends LitElement {
                   this.#payPart("contribution", partlyPaid.outstanding);
               }}
             >
-              ${t("bill.pay_with_bill_payments")}
+              ${t("bill.take_rest")}
             </wt-button>`
       }
       ${unsent}
