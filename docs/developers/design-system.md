@@ -7666,7 +7666,7 @@ The menu sheets follow the [Menu sheets](#menu-sheets) rules. In landscape, the 
 sits beside the map area when part of the plan is off-screen.
 
 When a zone has nothing to draw, a sentence stands in for the tables: "This zone has no tables", "No table in this zone is in today's plan", or,
-after a failed tables or zones read, "The tables could not be read. Try again." with Retry; while a
+after a failed tables or zones read, "The tables could not be read." with Retry; while a
 read is still out it draws as before. A till with no permitted zones shows an explanation, Settings
 and Retry, and a handheld the same without Settings; a till whose zones read failed says the zones
 could not be read instead. A

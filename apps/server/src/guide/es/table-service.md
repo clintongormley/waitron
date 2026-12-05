@@ -957,8 +957,8 @@ cuenta ya espera en su mesa. En un terminal de camarero, si se cobra una cuenta 
 Waitron no cobra una cuenta con platos sin enviar. Mientras la cuenta en pantalla tiene tus platos
 nuevos, o se muestran platos sin enviar de otra persona para ella con su botón
 **Tomar el pedido**, un toque en **Cobrar** o en cualquier otro botón que empieza un cobro no
-empieza ningún cobro y explica por qué, por ejemplo **Cuenta 1. Envía o quita los platos sin
-enviar antes de cobrar.** Envía o quita tus propios platos. Para quitarlos, mantén pulsado uno de tus platos
+empieza ningún cobro y explica por qué, por ejemplo **Cuenta 1. Esta cuenta no se puede cobrar
+mientras tenga platos sin enviar.** Envía o quita tus propios platos. Para quitarlos, mantén pulsado uno de tus platos
 nuevos, toca los demás y luego la papelera. Para los de otra persona, toca primero
 **Tomar el pedido** y después envíalos o quítalos. Los platos sin enviar de otra cuenta de la mesa
 no frenan esta. Si se envió un cobro de esta cuenta y su resultado no se ha confirmado, **Cobrar**
@@ -966,7 +966,7 @@ sigue abriéndolo, para que puedas saber si se
 completó; esa ventana no acepta un cobro nuevo mientras haya platos sin enviar.
 
 Si eliges **Cerrar mesa** con una cuenta aún sin pagar, la caja indica **Hay una cuenta de esta mesa
-sin pagar. Cóbrala antes de cerrar la mesa** encima del pie. **Cobrar esta cuenta** pone en pantalla
+sin pagar.** encima del pie. **Cobrar esta cuenta** pone en pantalla
 una cuenta sin pagar para que la cobres. **Imprimir la cuenta**, cuando aparece, pone esa cuenta
 en pantalla y la imprime, o muestra los platos aún sin servir. Una cuenta pagada por encima de lo que
 suma también impide **Cerrar mesa**: la caja indica qué cuenta es y cuánto sobra, e **Ir a la**

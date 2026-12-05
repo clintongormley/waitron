@@ -29614,7 +29614,7 @@ it("A773 Find a bill retains the debt and approved refusal when unsent dishes bl
   await flush(el);
   expect(el.shadowRoot!.querySelector("till-find-bill-dialog")).toBe(collector);
   const actions = collector.shadowRoot!.querySelector("wt-form-actions")!;
-  expect(actions.error).toBe("Lucía. Send or remove the unsent dishes before paying.");
+  expect(actions.error).toBe("Lucía. This bill cannot be paid while it has unsent dishes.");
   expect(ticket(el)).toBeNull();
   expect(currentApi.collectOrder).toHaveBeenCalledOnce();
 });

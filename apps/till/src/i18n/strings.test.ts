@@ -168,9 +168,9 @@ describe("the Finish table refusal for a bill that owes nothing but holds money"
 
 describe("the discard refusal for a held order that still holds money", () => {
   it.each([
-    ["en-GB", "This order still holds money from a payment. Refund it before discarding the order"],
-    ["es-ES", "Este pedido aún tiene dinero de un pago. Devuélvelo antes de descartar el pedido"],
-  ])("says what to do in %s", (locale, message) => {
+    ["en-GB", "This order still holds money from a payment."],
+    ["es-ES", "Este pedido aún tiene dinero de un pago."],
+  ])("says why the order is held in %s", (locale, message) => {
     expect(catalogues[locale]?.["held.discard_holds_money"]).toBe(message);
   });
 });
@@ -476,6 +476,22 @@ it("says the only receipt printer is switched off, and to print elsewhere, in bo
 describe("till messages name the problem or the available control", () => {
   const sendsElsewhere = /manager|whoever|encargado|responsable/i;
   it.each([
+    [
+      "copied_bill.refused_payment_in_flight",
+      "A card payment on this bill has no outcome yet.",
+      "Un pago con tarjeta de esta cuenta aún no tiene resultado.",
+    ],
+    [
+      "copied_bill.refused_refund_in_progress",
+      "A card refund on this bill is still waiting for the card provider.",
+      "Una devolución con tarjeta de esta cuenta sigue esperando al proveedor de pagos.",
+    ],
+  ] as const)("%s states the payment or refund status", (key, english, spanish) => {
+    expect(catalogues["en-GB"]?.[key]).toBe(english);
+    expect(catalogues["es-ES"]?.[key]).toBe(spanish);
+  });
+
+  it.each([
     ["venue.time_zone_confirm", "dashboard", "panel"],
     ["station.printer_down", "the dashboard, under Printers.", "el panel, en Impresoras."],
     [
@@ -488,16 +504,6 @@ describe("till messages name the problem or the available control", () => {
     ["bill_pay.card_pending", "{amount} is held", "en esta cuenta hasta que termine"],
     ["bill_pay.pending_where", "under Check card payments", "en Comprobar pagos con tarjeta"],
     ["bill_refund.pending", "under Check card payments", "en Comprobar pagos con tarjeta"],
-    [
-      "copied_bill.refused_payment_in_flight",
-      "under Check card payments",
-      "en Comprobar pagos con tarjeta",
-    ],
-    [
-      "copied_bill.refused_refund_in_progress",
-      "under Check card payments",
-      "en Comprobar pagos con tarjeta",
-    ],
     ["staff_notice.see_box_status", "Box status", "Estado del servidor"],
   ] as const)(
     "%s names the expected detail and sends nobody elsewhere",

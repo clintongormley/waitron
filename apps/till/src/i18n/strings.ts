@@ -59,7 +59,7 @@ export const en = {
   "service.printer_none": "No receipt printer",
   "service.printer_unavailable": "Receipt printer unavailable: {name}",
 
-  "allergy.invalid": "Check the allergy details and dish assignments.",
+  "allergy.invalid": "The allergy details or dish assignments could not be accepted.",
   "allergy.title": "Allergies",
   "allergy.banner": "Allergy",
   "allergy.change": "Change",
@@ -89,7 +89,7 @@ export const en = {
   "allergy.note_invalid": "Use up to 2000 characters for the station note.",
   "allergy.empty": "No allergic guests recorded.",
   "allergy.unanswered": "Record an allergy answer before sending dishes.",
-  "allergy.stale": "The table changed. Review the latest allergy information before trying again.",
+  "allergy.stale": "The table changed.",
 
   "finish_table.unserved": "{n} dishes not served",
   "finish_table.preparation_known": "Preparation started: {answer}",
@@ -827,8 +827,7 @@ export const en = {
   "modifier.remove_extras_question": "These extras do not match the allergen filter. Remove them?",
   "modifier.remove_extras_continue": "Remove extras and continue",
   "modifier.remove_extras_dont_add": "Don't add {dish}",
-  "modifier.selection_changed":
-    "A selected extra is no longer available. Close this and open the dish again to choose again.",
+  "modifier.selection_changed": "A selected extra is no longer available.",
   "modifier.unavailable_choices": "No available choices. This product cannot be added.",
   // A group's rule, at the end of its heading on the dish options screen.
   "modifier.rule_one": "Choose one",
@@ -1057,7 +1056,7 @@ export const en = {
     "Printer {name} has printed nothing since something sent to it at {time} got stuck. Tickets are still shown here. What is stuck can be reprinted on another printer in the dashboard, under Printers.",
   "station.table_changed_named": "{table} changed.",
   "station.table_changed_unnamed": "A table changed.",
-  "station.table_changed": "The screen has been refreshed: check it and press again.",
+  "station.table_changed": "The action did not go through. The screen has been refreshed.",
   "station.state.queued": "Waiting",
   "station.state.preparing": "Preparing",
   "station.state.ready": "Ready",
@@ -1080,7 +1079,7 @@ export const en = {
   // `{extra}` is substituted at the call site.
   "station.notice.cancelled_extra": "Cancel: {extra}",
   "station.notice.acknowledge": "Got it",
-  "station.acknowledge_error": "Could not clear the notice, try again",
+  "station.acknowledge_error": "Could not clear the notice.",
   // `{time}` and `{ago}` are substituted at the call site, `{n}` by `countText`; `t()` does not
   // interpolate.
   "station.stale": "No updates since {time}, {ago}",
@@ -1485,7 +1484,7 @@ export const en = {
   "floor.no_spares": "No spare tables",
   "floor.no_tables": "This zone has no tables",
   "floor.no_tables_today": "No table in this zone is in today's plan",
-  "floor.read_failed": "The tables could not be read. Try again.",
+  "floor.read_failed": "The tables could not be read.",
   "floor.taken_off": "Taken off today",
   "floor.taken_off_service": "Taken off",
   "floor.return_to_plan": "Back to the {set} plan",
@@ -1591,14 +1590,14 @@ export const en = {
   "table.at_the_pass": "At the pass",
   "table.group_fired_ago": "Fired\u00a0{ago}",
   "counter.round_sent_ago": "Sent\u00a0{ago}",
-  "counter.round_reread_failed": "The round was sent. Reopen this order from Waiting to check it.",
+  "counter.round_reread_failed": "The round was sent, but the order could not be read again.",
   "table.group_ready": "Ready",
   "table.group_sent": "Sent {time} by {name}",
   "table.group_sent_unnamed": "Sent {time}",
   "table.group_held_since": "Held {time} by {name}",
   "table.group_held_since_unnamed": "Held {time}",
   "table.current_orders_unread":
-    "Current orders could not be read, so nothing can be marked served. Open the table again to retry.",
+    "Current orders could not be read, so nothing can be marked served.",
   "table.row_served": "Served",
   "table.row_preparing": "Preparing",
   "table.row_served_of": "{served} of {quantity} served",
@@ -1642,16 +1641,13 @@ export const en = {
   "table.change_dish_started_named":
     "{name} has already started {dish}, so it can no longer be changed.",
   // The banner's words when the dish's Sent window cannot say it.
-  "table.change_dish_started_void":
-    "{dish} is already being made and can no longer be changed. Use Cancel… to take it off the bill.",
+  "table.change_dish_started_void": "{dish} is already being made and can no longer be changed.",
   "table.change_dish_started_void_named":
-    "{name} has already started {dish}, so it can no longer be changed. Use Cancel… to take it off the bill.",
-  "table.change_dish_fired_void":
-    "{dish} has already been sent and can no longer be changed. Use Cancel… to take it off the bill.",
+    "{name} has already started {dish}, so it can no longer be changed.",
+  "table.change_dish_fired_void": "{dish} has already been sent and can no longer be changed.",
   "table.change_dish_fired_void_named":
-    "{dish} has already been sent to {name} and can no longer be changed. Use Cancel… to take it off the bill.",
-  "table.change_dish_served_void":
-    "{dish} has already been served and can no longer be changed. Use Cancel… to take it off the bill.",
+    "{dish} has already been sent to {name} and can no longer be changed.",
+  "table.change_dish_served_void": "{dish} has already been served and can no longer be changed.",
   "table.void_line": "Cancel…",
   "table.change_sent": "Change…",
   "table.change_ask": "Has the kitchen started it?",
@@ -1736,15 +1732,14 @@ export const en = {
   "copied_bill.unknown": "Not known",
   "copied_bill.refused_payments":
     "This bill already holds a payment, so it cannot be closed as paid on the old box. Answer Not paid to “Has this table paid?” instead. If the guests paid the rest on the old box, record it in Pay by hand: cash as Cash, a card as Other card machine, or as Card on a device with no card reader. Taking it again charges them twice.",
-  "copied_bill.refused_payment_in_flight":
-    "A card payment on this bill has no outcome yet. Check it in the dashboard, under Check card payments, then answer again.",
+  "copied_bill.refused_payment_in_flight": "A card payment on this bill has no outcome yet.",
   "copied_bill.refused_refund_in_progress":
-    "A card refund on this bill is still waiting for the card provider. Check it in the dashboard, under Check card payments, then answer again.",
+    "A card refund on this bill is still waiting for the card provider.",
   "copied_bill.refused_unsent":
-    "This bill has dishes not yet sent, so it cannot be closed as paid on the old box. Go back to the bill, send or remove them, then answer again.",
+    "This bill has dishes not yet sent, so it cannot be closed as paid on the old box.",
   "copied_bill.number_too_long": "Use at most {max} characters",
   "copied_bill.answered_elsewhere":
-    "“Has this table paid?” no longer needs answering for this bill: it was answered on another device, or the bill has closed. Check the bill before trying again.",
+    "“Has this table paid?” no longer needs answering for this bill: it was answered on another device, or the bill has closed.",
   "discount_check.heading": "Check the discount",
   "discount_check.heading_many": "Check {n} discounts",
   "discount_check.remove": "Remove it",
@@ -1879,12 +1874,12 @@ export const en = {
   "table.change_not_saved": "Your change to {line} on table {table} was not saved. {reason}",
   "table.change_not_saved_named": "Your change to {line} on {table} was not saved. {reason}",
   "table.change_unconfirmed":
-    "The box did not answer your change to {line} on table {table}. Open that table and check whether it was saved.",
+    "The box did not answer your change to {line} on table {table}. It may have been saved.",
   "table.change_unconfirmed_named":
-    "The box did not answer your change to {line} on {table}. Open that table and check whether it was saved.",
+    "The box did not answer your change to {line} on {table}. It may have been saved.",
   "table.change_not_saved_no_table": "Your change to {line} was not saved. {reason}",
   "table.change_unconfirmed_no_table":
-    "The box did not answer your change to {line}. Open its table and check whether it was saved.",
+    "The box did not answer your change to {line}. It may have been saved.",
   // Table actions
   "table.actions_title": "Table actions",
   "table.bill_actions": "Bill actions",
@@ -1925,24 +1920,22 @@ export const en = {
   "table.split_anyway": "Split anyway",
   "table.split_anyway_note": "Split anyway leaves {kept} with an empty bill.",
   "table.split_anyway_note_paid": "Split anyway leaves {kept} with nothing to pay.",
-  "table.split_read_failed": "This table's bills could not be read. Choose Back and try again.",
+  "table.split_read_failed": "This table's bills could not be read.",
   "table.split_bill_part_paid": "{amount} paid",
   "table.split_take_over_first": "Take over the draft to tick this bill.",
   "table.split_taken": "Take over unsent items from {who} before splitting.",
   "table.split_taken_unnamed": "Take over the unsent items before splitting.",
-  "table.split_bill_gone":
-    "{bill} has left this table or been paid. Check what is ticked, then choose Split again.",
-  "table.split_changed":
-    "{bill} changed while you were choosing. Check its row, then choose Split again.",
+  "table.split_bill_gone": "{bill} has left this table or been paid.",
+  "table.split_changed": "{bill} changed while you were choosing.",
   "table.split_presented": "Presented: this bill goes whole or stays.",
   "table.split_own_unsent": "Your unsent dishes go only with the whole bill.",
   "table.name_title": "Name the party at {tables}",
   "table.name_panel_title": "Name the party",
   "table.bill_name_title": "Name this bill: {bill}",
   "table.bill_name_taken_over":
-    "{name} has dishes on this bill that are not sent yet, so the bill's name was not saved. Choose Take over draft to name it now, or name it once those dishes are sent.",
+    "{name} has dishes on this bill that are not sent yet, so the bill's name was not saved.",
   "table.bill_name_taken_over_unnamed":
-    "Someone else has dishes on this bill that are not sent yet, so the bill's name was not saved. Choose Take over draft to name it now, or name it once those dishes are sent.",
+    "Someone else has dishes on this bill that are not sent yet, so the bill's name was not saved.",
   "table.bill_name_not_open": "That bill is no longer open, so its name was not saved.",
   "table.name_label": "Name",
   "table.name_too_long": "Use at most 40 characters",
@@ -1972,8 +1965,7 @@ export const en = {
     "{into} is invoiced to {intoName} and {from} to {fromName}. The dishes can be invoiced to only one.",
   "table.move_invoice_action": "Move and invoice {name}",
   "table.move_invoice_cancel": "Do not move",
-  "table.move_invoice_changed":
-    "The bills' invoice details have changed. Check them and move the dishes again.",
+  "table.move_invoice_changed": "The bills' invoice details have changed.",
   "table.split_quantity": "Quantity",
   "line.quantity_invalid": "Enter a positive quantity that fits this dish’s unit.",
   "line.amount": "Amount",
@@ -2036,19 +2028,14 @@ export const en = {
   "table.flash_close": "Close",
   "make_now.title": "Make now",
   "make_now.dismiss": "Done",
-  "table.round_unconfirmed":
-    "The box did not answer, so the items may have been added. Check the tab before sending them again.",
+  "table.round_unconfirmed": "The box did not answer, so the items may have been added.",
   "table.draft_changed_elsewhere": "Your order on this table was changed on another device.",
-  "table.draft_replaced_groups":
-    "{groups} changed. The affected dishes have been re-arranged. Check your new dishes and press Send again.",
-  "table.draft_recovery_failed":
-    "Could not refresh the order. Your dishes are unchanged. Try again.",
-  "table.draft_recount": "The order on this table changed. Check it and send again.",
-  "table.draft_save_failed":
-    "Your last change to an order was not saved. Open its table to check it.",
-  "table.draft_read_failed": "The order on this table could not be read. Open the table again.",
-  "table.reread_failed":
-    "The order was updated, but the table could not be read again. Open the table again to check its amounts.",
+  "table.draft_replaced_groups": "{groups} changed. The affected dishes have been re-arranged.",
+  "table.draft_recovery_failed": "Could not refresh the order. Your dishes are unchanged.",
+  "table.draft_recount": "The order on this table changed.",
+  "table.draft_save_failed": "Your last change to an order was not saved.",
+  "table.draft_read_failed": "The order on this table could not be read.",
+  "table.reread_failed": "The order was updated, but the table could not be read again.",
   "table.split_updated_elsewhere": "The table was updated by somebody else. Try to Split again.",
   "dining.eat_in": "Eat here",
   "dining.takeaway": "Take away",
@@ -2074,13 +2061,11 @@ export const en = {
   "table.draft_taken_by": "Taken over by {name}",
   "table.draft_taken_by_unnamed": "Taken over by someone else",
   "table.edit_conflicts_title": "Unsent orders",
-  "table.edit_conflicts":
-    "Unsent orders are holding up this change. Choose Take over draft on each bill below, then try again.",
-  "table.move_dish_conflicts":
-    "The dishes haven't moved. Take over the orders below, then review the move.",
+  "table.edit_conflicts": "Unsent orders are holding up this change.",
+  "table.move_dish_conflicts": "The dishes haven't moved.",
   "table.review_after_take_over": "Review",
   "table.try_action_again": "Close this message, then try the action again.",
-  "table.conflict_review_bill": "Review this bill before trying again.",
+  "table.conflict_review_bill": "This bill cannot be taken over.",
   "table.take_over": "Take over draft",
   "table.take_over_title": "Take over {name}'s order?",
   "table.take_over_title_unnamed": "Take over this order?",
@@ -2089,8 +2074,7 @@ export const en = {
   "table.take_over_body_unnamed":
     "It becomes yours to change and send; the person who had it can no longer change or send it.",
   "table.take_over_confirm": "Take over",
-  "table.take_over_changed":
-    "This order changed before you could take it over. Check it and try again.",
+  "table.take_over_changed": "This order changed before you could take it over.",
   "table.draft_taken_over_unsaved":
     "{name} has taken over this order. Your last change was not saved.",
   "table.draft_taken_over_unsaved_unnamed":
@@ -2280,39 +2264,35 @@ export const en = {
   "drawer.error": "Could not open the cash drawer, try again",
   "staff_notice.print_job.drawer_expired": "Drawer didn’t open",
   "drawer.not_attached": "No cash drawer is attached to this printer",
-  "held.park_error": "Could not park the order, try again",
+  "held.park_error": "Request unsuccessful, please try again.",
   "held.product_gone": "A product is no longer available and was dropped from the order",
   "held.extra_not_offered":
     "An extra on this order is no longer offered. It stays on the order as saved until you save a change in that item's own window, which takes it off; until then + cannot raise that item's count. If it can no longer be sold and has not gone to the station, paying is refused until it is removed.",
   "held.extra_blocks_raise":
     "This item's count cannot be raised here: it has an extra that is no longer offered. To add more without that extra, open the item and change the count there. To keep this line as it is, add the dish from the menu: it goes on a line of its own.",
-  "held.options_changed": "An item has a new choice to make — open the line and choose",
+  "held.options_changed": "An item has a new choice to make.",
   "held.stale": "That order is no longer available",
-  "held.open_failed": "The order could not be opened. Try again.",
-  "held.discard_editing": "Someone else is editing this bill. Open it from Floor to review it.",
-  "held.discard_unsent":
-    "Open the table's bill and send or remove its unsent dishes before discarding it.",
-  "held.discard_holds_money":
-    "This order still holds money from a payment. Refund it before discarding the order",
-  "held.reread_failed":
-    "The order could not be read again. Park it, then retrieve it, to check it.",
-  "held.changed_elsewhere":
-    "This order was changed on another device. It has been reloaded: check it and make your change again",
+  "held.open_failed": "The order could not be opened.",
+  "held.discard_editing": "Someone else is editing this bill.",
+  "held.discard_unsent": "This order cannot be discarded while its bill has unsent dishes.",
+  "held.discard_holds_money": "This order still holds money from a payment.",
+  "held.reread_failed": "The order could not be read again.",
+  "held.changed_elsewhere": "This order was changed on another device. It has been reloaded.",
   "held.sent_dish_served":
-    "An item on this order has already been served and can no longer be changed. The order has been reloaded: use Cancel on that item to take it off the bill, then make your other changes again",
+    "An item on this order has already been served and can no longer be changed. The order has been reloaded.",
   "held.sent_dish_started":
-    "An item on this order has already been started and can no longer be changed. The order has been reloaded: use Cancel on that item to take it off the bill, then make your other changes again",
+    "An item on this order has already been started and can no longer be changed. The order has been reloaded.",
   "held.sent_dish_started_named":
-    "{name} has already started an item on this order and it can no longer be changed. The order has been reloaded: use Cancel on that item to take it off the bill, then make your other changes again",
+    "{name} has already started an item on this order and it can no longer be changed. The order has been reloaded.",
   "held.sent_dish_fired":
-    "An item on this order has already been sent and can no longer be changed. The order has been reloaded: use Cancel on that item to take it off the bill, then make your other changes again",
+    "An item on this order has already been sent and can no longer be changed. The order has been reloaded.",
   "held.sent_dish_fired_named":
-    "An item on this order has already been sent to {name} and can no longer be changed. The order has been reloaded: use Cancel on that item to take it off the bill, then make your other changes again",
+    "An item on this order has already been sent to {name} and can no longer be changed. The order has been reloaded.",
   "held.sent_dish_sent":
-    "An item on this order has already been sent and can no longer be changed. The order has been reloaded: use Cancel on that item to take it off the bill, then make your other changes again",
+    "An item on this order has already been sent and can no longer be changed. The order has been reloaded.",
   "station.no_default_named":
     "No prep station can make {dishes}. Fix this in the dashboard, on the Prep stations page.",
-  "place.error": "Could not send the order, try again",
+  "place.error": "Request unsuccessful, please try again.",
   "place.unconfirmed":
     "The box did not answer. Send again: the station will not get the order twice.",
   // Placing takes no tender, so unlike `sale.refused` this says nothing about charges or refunds.
@@ -2374,8 +2354,7 @@ export const en = {
     "A bill on this table owes nothing but still holds money. Refund it before finishing the table",
   "table.action_move_bill": "Move this bill",
   "table.move_bill_heading": "Move {bill} to:",
-  "table.move_bill_destination_unreadable":
-    "Could not read the destination's bills. Choose a destination to try again.",
+  "table.move_bill_destination_unreadable": "Could not read the destination's bills.",
   "table.to_counter": "The counter",
   "held.move_to_table": "Move to table",
   "held.no_tables": "The floor lists no tables to move it to",
@@ -2384,8 +2363,7 @@ export const en = {
     "Moved to {table}. It has been paid {amount} more than it now comes to: refund the extra, or keep it as a tip, on its bill there.",
   "counter.moved_to_table_overpaid_give_back":
     "Moved to {table}. It has been paid {amount} more than it now comes to: refund the extra on its bill there.",
-  "counter.held_move_draft_conflict":
-    "Someone else has unsent dishes on this parked order. Choose a table with no unsent orders, or leave the order where it is.",
+  "counter.held_move_draft_conflict": "Someone else has unsent dishes on this parked order.",
   "bill.pay_with_bill_payments":
     "Part of this bill is already paid: take the rest as a bill payment",
   "bill.received_exceeds_total_excess":
@@ -2450,7 +2428,7 @@ export const en = {
   "deferred_close.already_closed":
     "This bill is already closed as a deferred payment. The bill on screen shows it.",
   // The bill payment dialog: paying for items, contributing an amount, or an equal share.
-  "bill_pay.unsent": "Send or remove the unsent dishes before paying.",
+  "bill_pay.unsent": "This bill cannot be paid while it has unsent dishes.",
   "bill_pay.title": "Pay",
   "bill_pay.title_table": "Pay · {table}",
   "bill_pay.balance": "This bill",
@@ -3116,7 +3094,7 @@ export const es: Record<StringKey, string> = {
   "service.printer_none": "Sin impresora de tickets",
   "service.printer_unavailable": "Impresora de tickets no disponible: {name}",
 
-  "allergy.invalid": "Revisa los datos de las alergias y los platos asignados.",
+  "allergy.invalid": "No se pudieron aceptar los datos de las alergias o los platos asignados.",
   "allergy.title": "Alergias",
   "allergy.banner": "Alergia",
   "allergy.change": "Cambiar",
@@ -3146,7 +3124,7 @@ export const es: Record<StringKey, string> = {
   "allergy.note_invalid": "Usa un máximo de 2000 caracteres para la nota de estación.",
   "allergy.empty": "No hay personas con alergias registradas.",
   "allergy.unanswered": "Indica si hay alergias antes de enviar los platos.",
-  "allergy.stale": "La mesa ha cambiado. Revisa la información de alergias antes de reintentar.",
+  "allergy.stale": "La mesa ha cambiado.",
 
   "finish_table.unserved": "{n} platos sin servir",
   "finish_table.preparation_known": "En preparación: {answer}",
@@ -3903,8 +3881,7 @@ export const es: Record<StringKey, string> = {
     "Estos extras no cumplen el filtro de alérgenos. ¿Quieres quitarlos?",
   "modifier.remove_extras_continue": "Quitar extras y continuar",
   "modifier.remove_extras_dont_add": "No añadir {dish}",
-  "modifier.selection_changed":
-    "Un extra seleccionado ya no está disponible. Ciérralo y vuelve a abrir el plato para elegir de nuevo.",
+  "modifier.selection_changed": "Un extra seleccionado ya no está disponible.",
   "modifier.unavailable_choices": "No hay opciones disponibles. No se puede añadir este producto.",
   "modifier.rule_one": "Elige uno",
   "modifier.rule_optional": "Opcional",
@@ -4123,7 +4100,7 @@ export const es: Record<StringKey, string> = {
     "La impresora {name} no ha impreso nada desde que se atascó algo que se le envió a las {time}. Las comandas siguen apareciendo aquí. Lo atascado se puede reimprimir en otra impresora en el panel, en Impresoras.",
   "station.table_changed_named": "{table} ha cambiado.",
   "station.table_changed_unnamed": "Una mesa ha cambiado.",
-  "station.table_changed": "La pantalla se ha actualizado: revísala y vuelve a pulsar.",
+  "station.table_changed": "No se pudo completar la acción. La pantalla se ha actualizado.",
   "station.state.queued": "Esperando",
   "station.state.preparing": "Preparando",
   "station.state.ready": "Listo",
@@ -4144,7 +4121,7 @@ export const es: Record<StringKey, string> = {
   "station.notice.rerouted_to": "Pasado a {station}",
   "station.notice.cancelled_extra": "Quitar: {extra}",
   "station.notice.acknowledge": "Entendido",
-  "station.acknowledge_error": "No se pudo quitar el aviso, inténtalo de nuevo",
+  "station.acknowledge_error": "No se ha podido quitar el aviso.",
   "station.stale": "Sin actualizaciones desde las {time}, {ago}",
   "device.join_name_title": "Configurar este dispositivo",
   "device.join_name_hint":
@@ -4538,7 +4515,7 @@ export const es: Record<StringKey, string> = {
   "floor.no_spares": "No hay mesas de reserva",
   "floor.no_tables": "Esta zona no tiene mesas",
   "floor.no_tables_today": "Ninguna mesa de esta zona está en el plano de hoy",
-  "floor.read_failed": "No se pudieron cargar las mesas. Inténtalo de nuevo.",
+  "floor.read_failed": "No se pudieron cargar las mesas.",
   "floor.taken_off": "Quitadas hoy",
   "floor.taken_off_service": "Quitadas",
   "floor.return_to_plan": "Volver al plano {set}",
@@ -4643,14 +4620,14 @@ export const es: Record<StringKey, string> = {
   "table.group_fired_ago": "Marchado\u00a0{ago}",
   "counter.round_sent_ago": "Enviado\u00a0{ago}",
   "counter.round_reread_failed":
-    "La ronda se ha enviado. Vuelve a abrir el pedido desde En espera para comprobarlo.",
+    "La ronda se ha enviado, pero no se pudo volver a cargar el pedido.",
   "table.group_ready": "Listo",
   "table.group_sent": "Enviado a las {time} por {name}",
   "table.group_sent_unnamed": "Enviado a las {time}",
   "table.group_held_since": "En espera desde las {time}, por {name}",
   "table.group_held_since_unnamed": "En espera desde las {time}",
   "table.current_orders_unread":
-    "No se pudieron cargar los pedidos en curso, así que no se puede marcar nada como servido. Vuelve a abrir la mesa para reintentarlo.",
+    "No se pudieron cargar los pedidos en curso, así que no se puede marcar nada como servido.",
   "table.row_served": "Servido",
   "table.row_preparing": "En preparación",
   "table.row_served_of": "{served} de {quantity} servidos",
@@ -4691,16 +4668,12 @@ export const es: Record<StringKey, string> = {
   "table.change_dish_lower": "Para quitar uno, usa Cancelar…",
   "table.change_dish_started": "{dish} ya se está preparando y no se puede cambiar.",
   "table.change_dish_started_named": "{name} ya ha empezado {dish}, así que no se puede cambiar.",
-  "table.change_dish_started_void":
-    "{dish} ya se está preparando y no se puede cambiar. Usa Cancelar… para quitarlo de la cuenta.",
+  "table.change_dish_started_void": "{dish} ya se está preparando y no se puede cambiar.",
   "table.change_dish_started_void_named":
-    "{name} ya ha empezado {dish}, así que no se puede cambiar. Usa Cancelar… para quitarlo de la cuenta.",
-  "table.change_dish_fired_void":
-    "{dish} ya se ha enviado y no se puede cambiar. Usa Cancelar… para quitarlo de la cuenta.",
-  "table.change_dish_fired_void_named":
-    "{dish} ya se ha enviado a {name} y no se puede cambiar. Usa Cancelar… para quitarlo de la cuenta.",
-  "table.change_dish_served_void":
-    "{dish} ya se ha servido y no se puede cambiar. Usa Cancelar… para quitarlo de la cuenta.",
+    "{name} ya ha empezado {dish}, así que no se puede cambiar.",
+  "table.change_dish_fired_void": "{dish} ya se ha enviado y no se puede cambiar.",
+  "table.change_dish_fired_void_named": "{dish} ya se ha enviado a {name} y no se puede cambiar.",
+  "table.change_dish_served_void": "{dish} ya se ha servido y no se puede cambiar.",
   "table.void_line": "Cancelar…",
   "table.change_sent": "Cambiar…",
   "table.change_ask": "¿La cocina ya lo ha empezado?",
@@ -4788,14 +4761,14 @@ export const es: Record<StringKey, string> = {
   "copied_bill.refused_payments":
     "Esta cuenta ya tiene un pago, así que no se puede cerrar como pagada en el servidor anterior. Responde No ha pagado a «¿Ha pagado esta mesa?». Si los clientes pagaron el resto en el servidor anterior, regístralo a mano en Cobrar: el efectivo como Efectivo y la tarjeta como Otro datáfono, o como Tarjeta en un dispositivo sin lector de tarjetas. Si lo cobras otra vez, pagarán dos veces.",
   "copied_bill.refused_payment_in_flight":
-    "Un pago con tarjeta de esta cuenta aún no tiene resultado. Revísalo en el panel, en Comprobar pagos con tarjeta, y vuelve a responder.",
+    "Un pago con tarjeta de esta cuenta aún no tiene resultado.",
   "copied_bill.refused_refund_in_progress":
-    "Una devolución con tarjeta de esta cuenta sigue esperando al proveedor de pagos. Revísala en el panel, en Comprobar pagos con tarjeta, y vuelve a responder.",
+    "Una devolución con tarjeta de esta cuenta sigue esperando al proveedor de pagos.",
   "copied_bill.refused_unsent":
-    "Esta cuenta tiene platos sin enviar, así que no se puede cerrar como pagada en el servidor anterior. Vuelve a la cuenta, envía o quita esos platos y vuelve a responder.",
+    "Esta cuenta tiene platos sin enviar, así que no se puede cerrar como pagada en el servidor anterior.",
   "copied_bill.number_too_long": "Usa como máximo {max} caracteres",
   "copied_bill.answered_elsewhere":
-    "Esta cuenta ya no necesita respuesta a «¿Ha pagado esta mesa?»: se respondió en otro dispositivo o la cuenta se ha cerrado. Revisa la cuenta antes de volver a intentarlo.",
+    "Esta cuenta ya no necesita respuesta a «¿Ha pagado esta mesa?»: se respondió en otro dispositivo o la cuenta se ha cerrado.",
   "discount_check.heading": "Revisa el descuento",
   "discount_check.heading_many": "Revisa {n} descuentos",
   "discount_check.remove": "Quitarlo",
@@ -4933,12 +4906,12 @@ export const es: Record<StringKey, string> = {
   "table.change_not_saved": "Tu cambio en {line} de la mesa {table} no se ha guardado. {reason}",
   "table.change_not_saved_named": "Tu cambio en {line} de {table} no se ha guardado. {reason}",
   "table.change_unconfirmed":
-    "El servidor no ha respondido a tu cambio en {line} de la mesa {table}. Abre esa mesa y comprueba si se ha guardado.",
+    "El servidor no ha respondido a tu cambio en {line} de la mesa {table}. Puede que se haya guardado.",
   "table.change_unconfirmed_named":
-    "El servidor no ha respondido a tu cambio en {line} de {table}. Abre esa mesa y comprueba si se ha guardado.",
+    "El servidor no ha respondido a tu cambio en {line} de {table}. Puede que se haya guardado.",
   "table.change_not_saved_no_table": "Tu cambio en {line} no se ha guardado. {reason}",
   "table.change_unconfirmed_no_table":
-    "El servidor no ha respondido a tu cambio en {line}. Abre su mesa y comprueba si se ha guardado.",
+    "El servidor no ha respondido a tu cambio en {line}. Puede que se haya guardado.",
   "table.actions_title": "Acciones de mesa",
   "table.bill_actions": "Acciones de cuenta",
   "table.action_move_to_table": "Mover a otra mesa",
@@ -4978,25 +4951,22 @@ export const es: Record<StringKey, string> = {
   "table.split_anyway": "Separar igualmente",
   "table.split_anyway_note": "Separar igualmente deja {kept} con una cuenta vacía.",
   "table.split_anyway_note_paid": "Separar igualmente deja {kept} sin nada que pagar.",
-  "table.split_read_failed":
-    "No se pudieron cargar las cuentas de esta mesa. Elige Atrás e inténtalo de nuevo.",
+  "table.split_read_failed": "No se pudieron cargar las cuentas de esta mesa.",
   "table.split_bill_part_paid": "{amount} pagados",
   "table.split_take_over_first": "Toma el pedido para marcar esta cuenta.",
   "table.split_taken": "Toma los platos sin enviar de {who} antes de separar.",
   "table.split_taken_unnamed": "Toma los platos sin enviar antes de separar.",
-  "table.split_bill_gone":
-    "{bill} ya no está en esta mesa o ya se ha pagado. Revisa lo marcado y elige Separar de nuevo.",
-  "table.split_changed":
-    "{bill} ha cambiado mientras elegías. Revisa su fila y elige Separar de nuevo.",
+  "table.split_bill_gone": "{bill} ya no está en esta mesa o ya se ha pagado.",
+  "table.split_changed": "{bill} ha cambiado mientras elegías.",
   "table.split_presented": "Presentada: esta cuenta se va entera o se queda.",
   "table.split_own_unsent": "Tus platos sin enviar solo se van con la cuenta entera.",
   "table.name_title": "Poner nombre a los clientes de {tables}",
   "table.name_panel_title": "Poner nombre",
   "table.bill_name_title": "Poner nombre a esta cuenta: {bill}",
   "table.bill_name_taken_over":
-    "{name} tiene platos sin enviar en esta cuenta, así que no se ha guardado el nombre de la cuenta. Elige Tomar el pedido para ponérselo ahora, o pónselo cuando se envíen esos platos.",
+    "{name} tiene platos sin enviar en esta cuenta, así que no se ha guardado el nombre de la cuenta.",
   "table.bill_name_taken_over_unnamed":
-    "Otra persona tiene platos sin enviar en esta cuenta, así que no se ha guardado el nombre de la cuenta. Elige Tomar el pedido para ponérselo ahora, o pónselo cuando se envíen esos platos.",
+    "Otra persona tiene platos sin enviar en esta cuenta, así que no se ha guardado el nombre de la cuenta.",
   "table.bill_name_not_open": "Esa cuenta ya no está abierta, así que no se ha guardado el nombre.",
   "table.name_label": "Nombre",
   "table.name_too_long": "Usa como máximo 40 caracteres",
@@ -5026,8 +4996,7 @@ export const es: Record<StringKey, string> = {
     "La {intoInText} se factura a {intoName} y la {fromInText} a {fromName}. Los platos solo se pueden facturar a uno de los dos.",
   "table.move_invoice_action": "Mover y facturar a {name}",
   "table.move_invoice_cancel": "No mover",
-  "table.move_invoice_changed":
-    "Los datos de factura de las cuentas han cambiado. Revísalos y vuelve a mover los platos.",
+  "table.move_invoice_changed": "Los datos de factura de las cuentas han cambiado.",
   "table.split_quantity": "Cantidad",
   "line.quantity_invalid": "Introduce una cantidad positiva válida para la unidad de este plato.",
   "line.amount": "Cantidad",
@@ -5092,18 +5061,14 @@ export const es: Record<StringKey, string> = {
   "make_now.title": "Preparar ahora",
   "make_now.dismiss": "Hecho",
   "table.round_unconfirmed":
-    "El servidor no respondió, así que los artículos pueden haberse añadido. Revisa la cuenta antes de volver a enviarlos.",
+    "El servidor no respondió, así que los artículos pueden haberse añadido.",
   "table.draft_changed_elsewhere": "Tu pedido de esta mesa se ha cambiado en otro dispositivo.",
-  "table.draft_replaced_groups":
-    "{groups}: los platos afectados se han reorganizado. Revisa tus platos nuevos y vuelve a enviar.",
-  "table.draft_recovery_failed":
-    "No se ha podido actualizar el pedido. Tus platos siguen igual. Inténtalo de nuevo.",
-  "table.draft_recount": "El pedido de esta mesa ha cambiado. Revísalo y vuelve a enviarlo.",
-  "table.draft_save_failed":
-    "Tu último cambio en un pedido no se ha guardado. Abre su mesa para revisarlo.",
-  "table.draft_read_failed": "No se pudo cargar el pedido de esta mesa. Vuelve a abrir la mesa.",
-  "table.reread_failed":
-    "El pedido se actualizó, pero no se pudo volver a cargar la mesa. Vuelve a abrir la mesa para comprobar sus importes.",
+  "table.draft_replaced_groups": "Cambios en {groups}. Se han reorganizado los platos afectados.",
+  "table.draft_recovery_failed": "No se ha podido actualizar el pedido. Tus platos siguen igual.",
+  "table.draft_recount": "El pedido de esta mesa ha cambiado.",
+  "table.draft_save_failed": "Tu último cambio en un pedido no se ha guardado.",
+  "table.draft_read_failed": "No se pudo cargar el pedido de esta mesa.",
+  "table.reread_failed": "El pedido se actualizó, pero no se pudo volver a cargar la mesa.",
   "table.split_updated_elsewhere": "Otra persona ha actualizado la mesa. Intenta Separar de nuevo.",
   "dining.eat_in": "Para tomar aquí",
   "dining.takeaway": "Para llevar",
@@ -5130,13 +5095,11 @@ export const es: Record<StringKey, string> = {
   "table.draft_taken_by": "Tomado por {name}",
   "table.draft_taken_by_unnamed": "Tomado por otra persona",
   "table.edit_conflicts_title": "Pedidos sin enviar",
-  "table.edit_conflicts":
-    "Hay pedidos sin enviar que impiden el cambio. Elige Tomar el pedido en cada cuenta de abajo y vuelve a intentarlo.",
-  "table.move_dish_conflicts":
-    "Los platos siguen en su cuenta. Toma los pedidos de abajo y luego revisa el traslado.",
+  "table.edit_conflicts": "Hay pedidos sin enviar que impiden el cambio.",
+  "table.move_dish_conflicts": "Los platos siguen en su cuenta.",
   "table.review_after_take_over": "Revisar",
   "table.try_action_again": "Cierra este aviso y vuelve a intentarlo.",
-  "table.conflict_review_bill": "Revisa esta cuenta antes de volver a intentarlo.",
+  "table.conflict_review_bill": "No se puede tomar el pedido de esta cuenta.",
   "table.take_over": "Tomar el pedido",
   "table.take_over_title": "¿Tomar el pedido de {name}?",
   "table.take_over_title_unnamed": "¿Tomar este pedido?",
@@ -5145,8 +5108,7 @@ export const es: Record<StringKey, string> = {
   "table.take_over_body_unnamed":
     "Pasa a ser tuyo para cambiarlo y enviarlo; quien lo tenía ya no podrá cambiarlo ni enviarlo.",
   "table.take_over_confirm": "Tomar",
-  "table.take_over_changed":
-    "Este pedido cambió antes de que pudieras tomarlo. Revísalo e inténtalo de nuevo.",
+  "table.take_over_changed": "Este pedido cambió antes de que pudieras tomarlo.",
   "table.draft_taken_over_unsaved":
     "{name} ha tomado este pedido. Tu último cambio no se ha guardado.",
   "table.draft_taken_over_unsaved_unnamed":
@@ -5334,40 +5296,37 @@ export const es: Record<StringKey, string> = {
   "drawer.error": "No se pudo abrir el cajón, inténtalo de nuevo",
   "staff_notice.print_job.drawer_expired": "El cajón no se abrió",
   "drawer.not_attached": "Esta impresora no tiene un cajón conectado",
-  "held.park_error": "No se pudo aparcar el pedido, inténtalo de nuevo",
+  "held.park_error": "No se pudo completar la solicitud. Inténtalo de nuevo.",
   "held.product_gone": "Un producto ya no está disponible y se quitó del pedido",
   "held.extra_not_offered":
     "Un extra de este pedido ya no se ofrece. Sigue en el pedido tal como se guardó hasta que guardes un cambio en la ventana de ese producto, lo que lo quita; mientras tanto, + no puede aumentar su cantidad. Si ya no se puede vender y no se ha enviado a la estación, no se podrá cobrar hasta que se quite.",
   "held.extra_blocks_raise":
     "Aquí no se puede aumentar la cantidad de este producto: lleva un extra que ya no se ofrece. Para añadir más sin ese extra, abre el producto y cambia ahí la cantidad. Para dejar esta línea como está, añade el plato desde la carta: va en una línea aparte.",
-  "held.options_changed": "Un producto necesita una elección nueva: abre la línea y elige",
+  "held.options_changed": "Un artículo tiene una nueva opción pendiente de elegir.",
   "held.stale": "Ese pedido ya no está disponible",
-  "held.open_failed": "No se pudo abrir el pedido. Inténtalo de nuevo.",
-  "held.discard_editing":
-    "Otra persona está editando esta cuenta. Ábrela desde Sala para revisarla.",
+  "held.open_failed": "No se pudo abrir el pedido.",
+  "held.discard_editing": "Otra persona está editando esta cuenta.",
   "held.discard_unsent":
-    "Abre la cuenta de la mesa y envía o quita los platos sin enviar antes de descartarla.",
-  "held.discard_holds_money":
-    "Este pedido aún tiene dinero de un pago. Devuélvelo antes de descartar el pedido",
-  "held.reread_failed":
-    "No se pudo volver a cargar el pedido. Apárcalo y recupéralo para comprobarlo.",
+    "Este pedido no se puede descartar mientras su cuenta tenga platos sin enviar.",
+  "held.discard_holds_money": "Este pedido aún tiene dinero de un pago.",
+  "held.reread_failed": "No se pudo volver a cargar el pedido.",
   "held.changed_elsewhere":
-    "Este pedido se ha cambiado en otro dispositivo. Se ha vuelto a cargar: revísalo y repite tu cambio",
+    "Este pedido se ha cambiado en otro dispositivo y se ha vuelto a cargar.",
   "held.sent_dish_served":
-    "Un artículo de este pedido ya se ha servido y no se puede cambiar. Se ha vuelto a cargar el pedido: usa Cancelar en ese artículo para quitarlo de la cuenta y repite tus otros cambios",
+    "Un artículo de este pedido ya se ha servido y no se puede cambiar. Se ha vuelto a cargar el pedido.",
   "held.sent_dish_started":
-    "Ya se ha empezado a preparar un artículo de este pedido y no se puede cambiar. Se ha vuelto a cargar el pedido: usa Cancelar en ese artículo para quitarlo de la cuenta y repite tus otros cambios",
+    "Ya se ha empezado a preparar un artículo de este pedido y no se puede cambiar. Se ha vuelto a cargar el pedido.",
   "held.sent_dish_started_named":
-    "{name} ya ha empezado un artículo de este pedido y no se puede cambiar. Se ha vuelto a cargar el pedido: usa Cancelar en ese artículo para quitarlo de la cuenta y repite tus otros cambios",
+    "{name} ya ha empezado un artículo de este pedido y no se puede cambiar. Se ha vuelto a cargar el pedido.",
   "held.sent_dish_fired":
-    "Un artículo de este pedido ya se ha enviado y no se puede cambiar. Se ha vuelto a cargar el pedido: usa Cancelar en ese artículo para quitarlo de la cuenta y repite tus otros cambios",
+    "Un artículo de este pedido ya se ha enviado y no se puede cambiar. Se ha vuelto a cargar el pedido.",
   "held.sent_dish_fired_named":
-    "Un artículo de este pedido ya se ha enviado a {name} y no se puede cambiar. Se ha vuelto a cargar el pedido: usa Cancelar en ese artículo para quitarlo de la cuenta y repite tus otros cambios",
+    "Un artículo de este pedido ya se ha enviado a {name} y no se puede cambiar. Se ha vuelto a cargar el pedido.",
   "held.sent_dish_sent":
-    "Un artículo de este pedido ya se ha enviado y no se puede cambiar. Se ha vuelto a cargar el pedido: usa Cancelar en ese artículo para quitarlo de la cuenta y repite tus otros cambios",
+    "Un artículo de este pedido ya se ha enviado y no se puede cambiar. Se ha vuelto a cargar el pedido.",
   "station.no_default_named":
     "Ninguna estación de preparación puede preparar {dishes}. Corrígelo en el panel, en la página Estaciones de preparación.",
-  "place.error": "No se pudo enviar el pedido, inténtalo de nuevo",
+  "place.error": "No se pudo completar la solicitud. Inténtalo de nuevo.",
   "place.unconfirmed":
     "El servidor no respondió. Vuelve a enviarlo: la estación no recibirá el pedido dos veces.",
   "place.refused":
@@ -5424,7 +5383,7 @@ export const es: Record<StringKey, string> = {
   "table.action_move_bill": "Mover esta cuenta",
   "table.move_bill_heading": "Mover {bill} a:",
   "table.move_bill_destination_unreadable":
-    "No se pudieron cargar las cuentas de la mesa de destino. Elige un destino para volver a intentarlo.",
+    "No se pudieron cargar las cuentas de la mesa de destino.",
   "table.to_counter": "El mostrador",
   "held.move_to_table": "Pasar a mesa",
   "held.no_tables": "El plano no tiene mesas a las que pasarlo",
@@ -5434,7 +5393,7 @@ export const es: Record<StringKey, string> = {
   "counter.moved_to_table_overpaid_give_back":
     "Pasado a {table}. Se han pagado {amount} de más: devuelve lo que sobra en su cuenta.",
   "counter.held_move_draft_conflict":
-    "Otra persona tiene platos sin enviar en este pedido aparcado. Elige una mesa sin pedidos pendientes o deja el pedido donde está.",
+    "Otra persona tiene platos sin enviar en este pedido aparcado.",
   "bill.pay_with_bill_payments":
     "Parte de esta cuenta ya está pagada: cobra el resto como pago de cuenta",
   "bill.received_exceeds_total_excess":
@@ -5498,7 +5457,7 @@ export const es: Record<StringKey, string> = {
     "Cuenta cerrada como pago aplazado. No se pudo cargar el ticket. Puedes seguir atendiendo.",
   "deferred_close.already_closed":
     "Esta cuenta ya está cerrada como pago aplazado. La cuenta en pantalla lo muestra.",
-  "bill_pay.unsent": "Envía o quita los platos sin enviar antes de cobrar.",
+  "bill_pay.unsent": "Esta cuenta no se puede cobrar mientras tenga platos sin enviar.",
   "bill_pay.title": "Cobrar",
   "bill_pay.title_table": "Cobrar · {table}",
   "bill_pay.balance": "Esta cuenta",

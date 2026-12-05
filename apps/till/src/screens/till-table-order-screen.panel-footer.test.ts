@@ -602,7 +602,7 @@ describe("A803 pay scope", () => {
   });
 
   describe("quiet Pay while this bill has unsent dishes", () => {
-    const sentence = "Bill 1. Send or remove the unsent dishes before paying.";
+    const sentence = "Bill 1. This bill cannot be paid while it has unsent dishes.";
     const othersDraft = (lines = withUnsent().lines) => ({
       id: "d-ana",
       revision: 1,
@@ -869,7 +869,7 @@ describe("A803 pay scope", () => {
         await expectQuiet(
           el,
           await payButtons(el),
-          "Cuenta 1. Envía o quita los platos sin enviar antes de cobrar.",
+          "Cuenta 1. Esta cuenta no se puede cobrar mientras tenga platos sin enviar.",
         );
       } finally {
         setLocale("en");

@@ -106,7 +106,7 @@ describe("till-deferred-close-dialog", () => {
     const confirms = count(el, "deferred-close-confirm");
     el.addEventListener("deferred-close-confirm", (event) => {
       event.preventDefault();
-      el.refusal = "Send or remove the unsent dishes first.";
+      el.refusal = "This bill still has unsent dishes.";
     });
     confirmButton(el).click();
     await el.updateComplete;

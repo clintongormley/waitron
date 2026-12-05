@@ -1027,7 +1027,7 @@ describe("A803 move dishes app:", () => {
       await flush(el, 6);
 
       expect(bannerText(el)).toBe(`Cuenta 2: ${codeMessage("order.payment_in_flight")}`);
-      expect(bannerText(el)).toContain("Se está cobrando");
+      expect(bannerText(el)).toContain("Este pedido ya tiene un cobro con tarjeta en curso.");
     });
 
     it.each(["order.payment_in_flight", "bill.refund_in_progress", "bill.presented", "bill.paid"])(

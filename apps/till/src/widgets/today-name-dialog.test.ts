@@ -218,7 +218,7 @@ describe("till-today-name-dialog", () => {
     const el = await mountDialog({ value: "Ana", refusal: { code: "table.taken_off" } });
 
     expect(field(el).error).toBe("");
-    expect(bottom(el).error).toBe("That table is off today's plan. Put it back first");
+    expect(bottom(el).error).toBe("That table is off today's plan.");
   });
 
   it("saves with Enter from the field", async () => {

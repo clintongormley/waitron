@@ -2372,7 +2372,9 @@ describe("till-app: sending the draft", () => {
         expect(tableOrder(el)!.orderId).toBe("wo-4");
         expect(tableOrder(el)!.party!.revision).toBe(4);
         expect(banner(el)?.textContent).toContain("Group 7");
-        expect(banner(el)?.textContent).toContain("Send again");
+        expect(banner(el)?.textContent?.trim()).toMatch(
+          /The affected dishes have been re-arranged\.$/,
+        );
         await flush(el, 6);
         expect(api.submitDraft).toHaveBeenCalledTimes(when === "save" ? 0 : 1);
       },
@@ -2612,7 +2614,7 @@ describe("till-app: sending the draft", () => {
         expect(store.lines.map((line) => line.place)).toEqual(places);
         expect(store.lines.every((line, index) => line === before[index])).toBe(true);
         expect(banner(el)?.textContent).toContain(
-          "Could not refresh the order. Your dishes are unchanged. Try again.",
+          "Could not refresh the order. Your dishes are unchanged.",
         );
       },
     );
@@ -7454,7 +7456,7 @@ describe("A773 Pay saves the bill's New order before payment", () => {
       expect(tableOrder(el)!.orderId).toBe("wo-4");
       expect(el.shadowRoot!.querySelector("till-ticket-screen")).toBeNull();
       expect(banner(el)!.textContent?.trim()).toBe(
-        "4 · Bill 1. Send or remove the unsent dishes before paying.",
+        "4 · Bill 1. This bill cannot be paid while it has unsent dishes.",
       );
       expect(api.submitDraft).not.toHaveBeenCalled();
     },
@@ -7635,7 +7637,9 @@ describe("A773 Pay saves the bill's New order before payment", () => {
     const order = await openTable(el);
     emit(order, "pay-tab", { method: "cash", tendered: "3.00" });
     await flush(el, 6);
-    expect(banner(el)!.textContent).toContain("Send or remove the unsent dishes before paying.");
+    expect(banner(el)!.textContent).toContain(
+      "This bill cannot be paid while it has unsent dishes.",
+    );
     expect(tableOrder(el)!.orderId).toBe("wo-4");
   });
 

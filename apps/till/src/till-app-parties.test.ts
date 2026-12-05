@@ -10803,9 +10803,7 @@ describe("till-app: Current orders", () => {
     emit(order, "snooze-group", { groupId: "g2", minutes: 5 });
     await flush(el);
 
-    expect(banner(el)!.textContent).toContain(
-      "Only the next group to fire can be snoozed. Check the table before trying again",
-    );
+    expect(banner(el)!.textContent).toContain("Only the next group to fire can be snoozed.");
     expect(api.readCurrentOrders).toHaveBeenCalledTimes(reads + 1);
   });
 });
@@ -12408,9 +12406,7 @@ describe("till-app: table relocation editing observations", () => {
     const panel = order.shadowRoot!.querySelector("[data-action-panel]")!;
     await expect
       .element(page.elementLocator(panel).getByRole("alert"))
-      .toHaveTextContent(
-        "Could not read the destination's bills. Choose a destination to try again.",
-      );
+      .toHaveTextContent("Could not read the destination's bills.");
     const message = panel.querySelector('[role="alert"]')!;
     const frame = message.closest("wt-full-screen-panel")!;
     expect(frame.getBoundingClientRect().bottom - message.getBoundingClientRect().bottom).toBe(16);
@@ -13118,9 +13114,7 @@ describe("till-app: merging a bill set for a full invoice", () => {
     await press(el, '[data-merge-keep="from"]');
 
     expect(question(el)).toBeNull();
-    expect(banner(el)!.textContent).toContain(
-      "The bills' invoice details have changed. Check them and merge again.",
-    );
+    expect(banner(el)!.textContent).toContain("The bills' invoice details have changed.");
     expect(api.mergeBills).toHaveBeenCalledOnce();
   });
 });
@@ -13361,9 +13355,7 @@ describe("till-app: moving every dish off a bill set for a full invoice", () => 
     await press(el, '[data-merge-keep="from"]');
 
     expect(question(el)).toBeNull();
-    expect(banner(el)!.textContent).toContain(
-      "The bills' invoice details have changed. Check them and move the dishes again.",
-    );
+    expect(banner(el)!.textContent).toContain("The bills' invoice details have changed.");
     expect(api.moveDishes).toHaveBeenCalledOnce();
   });
 
@@ -13380,9 +13372,7 @@ describe("till-app: moving every dish off a bill set for a full invoice", () => 
     await press(el, '[data-merge-keep="from"]');
 
     expect(question(el)).toBeNull();
-    expect(banner(el)!.textContent).toContain(
-      "The bills' invoice details have changed. Check them and move the dishes again.",
-    );
+    expect(banner(el)!.textContent).toContain("The bills' invoice details have changed.");
     expect(api.moveDishes).toHaveBeenCalledOnce();
   });
 });

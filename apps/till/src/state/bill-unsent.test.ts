@@ -62,12 +62,13 @@ describe("unsent-dish refusal details", () => {
     {
       locale: "en",
       label: "Terrace · Bill 2",
-      expected: "Terrace · Bill 2. Send or remove the unsent dishes before paying.",
+      expected: "Terrace · Bill 2. This bill cannot be paid while it has unsent dishes.",
     },
     {
       locale: "es",
       label: "Terraza · Cuenta 2",
-      expected: "Terraza · Cuenta 2. Envía o quita los platos sin enviar antes de cobrar.",
+      expected:
+        "Terraza · Cuenta 2. Esta cuenta no se puede cobrar mientras tenga platos sin enviar.",
     },
   ])("shows the approved simple refusal and the bill in $locale", ({ locale, label, expected }) => {
     setLocale(locale);
@@ -75,14 +76,14 @@ describe("unsent-dish refusal details", () => {
   });
 
   it("has the approved actionable fallback for a code-only refusal", () => {
-    expect(codeMessage("bill.unsent_dishes", "en")).toBe("Send or remove the unsent dishes first.");
+    expect(codeMessage("bill.unsent_dishes", "en")).toBe("This bill still has unsent dishes.");
     expect(codeMessage("bill.unsent_dishes", "es")).toBe(
-      "Envía o quita primero los platos sin enviar.",
+      "Esta cuenta todavía tiene platos sin enviar.",
     );
   });
 });
 
 it("shows the approved refusal without a bill heading", () => {
   setLocale("en");
-  expect(billUnsentText()).toBe("Send or remove the unsent dishes before paying.");
+  expect(billUnsentText()).toBe("This bill cannot be paid while it has unsent dishes.");
 });

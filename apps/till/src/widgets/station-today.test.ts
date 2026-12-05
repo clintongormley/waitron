@@ -148,7 +148,7 @@ it.each(["closed", "inactive"])(
     await d.updateComplete;
     expect(d.shadowRoot!.querySelector("wt-combobox")!.value).toBe("pass");
     expect(d.shadowRoot!.querySelector("wt-combobox")!.error).toBe(
-      "That station cannot take the work now. Choose another.",
+      "That station cannot take the work now.",
     );
     confirm(d);
     await expect.poll(() => calls.filter((c) => c.method === "PUT").length).toBe(2);

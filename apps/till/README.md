@@ -50,8 +50,8 @@ colleague can edit different bills at the same table. On the same bill, a collea
 are read-only until you confirm **Take over**. That transfers the saved arrangement in place;
 it does not send the dishes. Groups belong to the table and can contain dishes from several bills.
 
-A new payment is refused while its bill has unsent dishes: **Send or remove the unsent dishes
-before paying.** Another bill's unsent dishes do not block this payment.
+A new payment is refused while its bill has unsent dishes. The till says **This bill cannot be paid
+while it has unsent dishes.** Another bill's unsent dishes do not block this payment.
 
 On a saved Counter bill, × removes an unsent dish locally and opens **Cancel item** for a sent
 dish. The row's Cancel action opens the same window. Discard opens a held order whose sent dishes

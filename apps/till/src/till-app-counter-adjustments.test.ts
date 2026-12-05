@@ -1029,7 +1029,7 @@ describe("till-app: discarding a parked table bill", () => {
     {
       code: "draft.taken_over",
       locale: "en",
-      message: "Someone else is editing this bill. Open it from Floor to review it.",
+      message: "Someone else is editing this bill.",
     },
     {
       code: "draft.taken_over",
@@ -1039,7 +1039,7 @@ describe("till-app: discarding a parked table bill", () => {
     {
       code: "draft.out_of_date",
       locale: "en",
-      message: "This order has changed since you opened it. Reload it and make your change again",
+      message: "This order has changed since you opened it.",
     },
     {
       code: "draft.out_of_date",
@@ -1049,7 +1049,7 @@ describe("till-app: discarding a parked table bill", () => {
     {
       code: "bill.unsent_dishes",
       locale: "en",
-      message: "Open the table's bill and send or remove its unsent dishes before discarding it.",
+      message: "This order cannot be discarded while its bill has unsent dishes.",
     },
     {
       code: "bill.unsent_dishes",
@@ -1121,26 +1121,10 @@ describe("till-app: discarding a parked table bill", () => {
 
 describe("till-app: comping a stored counter order", () => {
   it.each([
-    [
-      "rename",
-      "draft.taken_over",
-      "This order belongs to someone else. Reload the table to see it",
-    ],
-    [
-      "rename",
-      "draft.out_of_date",
-      "This order has changed since you opened it. Reload it and make your change again",
-    ],
-    [
-      "language",
-      "draft.taken_over",
-      "This order belongs to someone else. Reload the table to see it",
-    ],
-    [
-      "language",
-      "draft.out_of_date",
-      "This order has changed since you opened it. Reload it and make your change again",
-    ],
+    ["rename", "draft.taken_over", "This order belongs to someone else."],
+    ["rename", "draft.out_of_date", "This order has changed since you opened it."],
+    ["language", "draft.taken_over", "This order belongs to someone else."],
+    ["language", "draft.out_of_date", "This order has changed since you opened it."],
   ])("explains %s refused by %s on the retrieved table bill", async (action, code, message) => {
     const refused = vi.fn().mockRejectedValue({ code, status: 409 });
     const el = await retrieved({
@@ -2874,7 +2858,7 @@ describe("till-app: a counter save refused for a dish already sent", () => {
       (["en", "es"] as const).map((language) => [language, code] as [typeof language, typeof code]),
     ),
   )(
-    "in %s, a Park refused %s loads the order again, says what happened and that Cancel takes the dish off",
+    "in %s, a Park refused %s loads the order again, says what happened and offers Cancel",
     async (language, code) => {
       const stationName =
         code === "ticket.already_started" && language === "en" ? "Grill" : undefined;
@@ -2951,7 +2935,7 @@ describe("till-app: a counter save refused for a dish already sent", () => {
     },
   );
 
-  it("says the order could not be read again, not to use Cancel, when the order's lines cannot be read", async () => {
+  it("says the order could not be read again and offers no Cancel when its lines cannot be read", async () => {
     const el = await retrieved({
       ...sentMeanwhile(),
       getTabLines: vi

@@ -57,12 +57,12 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
   "allergy.invalid": { en: en["allergy.invalid"], es: es["allergy.invalid"] },
 
   "bill.unsent_dishes": {
-    en: "Send or remove the unsent dishes first.",
-    es: "Envía o quita primero los platos sin enviar.",
+    en: "This bill still has unsent dishes.",
+    es: "Esta cuenta todavía tiene platos sin enviar.",
   },
   "tab.cancel_context_changed": {
-    en: "The dish changed. Check its current station state and choose again.",
-    es: "El plato ha cambiado. Revisa su estado actual en la estación y vuelve a elegir.",
+    en: "The dish changed before it could be cancelled.",
+    es: "El plato ha cambiado antes de que se pudiera cancelar.",
   },
   "tab.free_item_with_dish": {
     en: "A dish given free is refunded only together with the last paid dish on the bill. Check the dishes and choose again.",
@@ -154,8 +154,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Los extras no se pueden pasar por separado",
   },
   "station.destination_invalid": {
-    en: "That station cannot take the work now. Choose another.",
-    es: "Esa estación no puede recibir el trabajo ahora. Elige otra.",
+    en: "That station cannot take the work now.",
+    es: "Esa estación no puede recibir el trabajo ahora.",
   },
   "station.always_open": {
     en: "The default station is always open.",
@@ -171,48 +171,48 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Esa carta no está disponible en el periodo actual.",
   },
   "menu_period.last_orders": {
-    en: "Last orders have passed for this item. Keep the original quantity or add it as a new item",
-    es: "Ya ha pasado la hora del último pedido de este artículo. Mantén la cantidad original o añádelo como otro artículo",
+    en: "Last orders have passed for this item.",
+    es: "Ya ha pasado la hora del último pedido de este artículo.",
   },
   "menu_period.ended": {
-    en: "A dish's period has ended. Review the order and remove dishes from ended periods before sending again.",
-    es: "Ha terminado el periodo de un plato. Revisa el pedido y quita los platos de periodos terminados antes de volver a enviarlo.",
+    en: "A dish's period has ended.",
+    es: "Ha terminado el periodo de un plato.",
   },
   "department_transfer.desk_unavailable": {
     en: "That department has no usable receiving desk. It can be chosen in the dashboard, under Departments and zones, in the department's Transfers.",
     es: "Ese departamento no tiene un mostrador receptor disponible. Se puede elegir en el panel, en Departamentos y zonas, en los Traslados del departamento.",
   },
   "copied_bill.unanswered": {
-    en: "This bill came from the copy this box started from. Answer “Has this table paid?” on it, then try again.",
-    es: "Esta cuenta viene de la copia con la que arrancó este servidor. Responde a «¿Ha pagado esta mesa?» en ella y vuelve a intentarlo.",
+    en: "This bill came from the copy this box started from, and “Has this table paid?” has not been answered yet.",
+    es: "Esta cuenta viene de la copia con la que arrancó este servidor y todavía no tiene respuesta a «¿Ha pagado esta mesa?».",
   },
   "copied_bill.not_marked": {
-    en: "This bill no longer needs that answer: another till has answered it, or it is closed. Go back to the bill.",
-    es: "Esta cuenta ya no necesita esa respuesta: otra caja la ha respondido o está cerrada. Vuelve a la cuenta.",
+    en: "This bill no longer needs that answer: another till has answered it, or it is closed.",
+    es: "Esta cuenta ya no necesita esa respuesta: otra caja la ha respondido o está cerrada.",
   },
   "working_order.out_of_date": {
-    en: "Someone else changed this order. Reload it and make your change again",
-    es: "Otra persona ha cambiado este pedido. Vuelve a cargarlo y repite el cambio",
+    en: "Someone else changed this order.",
+    es: "Otra persona ha cambiado este pedido.",
   },
   "party.out_of_date": {
-    en: "Someone else changed this table. Reload it and try again",
-    es: "Otra persona ha cambiado esta mesa. Vuelve a cargarla e inténtalo de nuevo",
+    en: "Someone else changed this table.",
+    es: "Otra persona ha cambiado esta mesa.",
   },
   "party.not_open": {
-    en: "This table has changed since you opened it. Reload the floor and try again",
-    es: "Esta mesa ha cambiado desde que la abriste. Vuelve a cargar el plano e inténtalo de nuevo",
+    en: "This table has changed since you opened it.",
+    es: "Esta mesa ha cambiado desde que la abriste.",
   },
   "party.bill_outstanding": {
-    en: "A bill for this table is still unpaid. Take payment before finishing the table",
-    es: "Hay una cuenta de esta mesa sin pagar. Cóbrala antes de cerrar la mesa",
+    en: "A bill for this table is still unpaid.",
+    es: "Hay una cuenta de esta mesa sin pagar.",
   },
   "unpaid_departure.unfired_dishes": {
-    en: "This bill holds items the station is not making: not sent, on hold, or waiting for the pass and not fully served. Cancel them first, then record the departure again",
-    es: "Esta cuenta tiene artículos que la estación no está preparando: sin enviar, en espera, o esperando al pase y sin servir del todo. Cancélalos primero y vuelve a registrar la salida",
+    en: "This bill holds items the station is not making: not sent, on hold, or waiting for the pass and not fully served.",
+    es: "Esta cuenta tiene artículos que la estación no está preparando: sin enviar, en espera, o esperando al pase y sin servir del todo.",
   },
   "unpaid_departure.nothing_outstanding": {
-    en: "There is nothing to record as unpaid for this bill. Check that you chose the right bill",
-    es: "No hay nada que registrar sin pagar en esta cuenta. Comprueba que has elegido la cuenta correcta",
+    en: "There is nothing to record as unpaid for this bill.",
+    es: "No hay nada que registrar sin pagar en esta cuenta.",
   },
   "tab.already_open": {
     en: "Another party is already seated at this table",
@@ -228,32 +228,32 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
   },
 
   "table.booked": {
-    en: "That table has a booking. Move or cancel it first",
-    es: "Esa mesa tiene una reserva. Muévela o cancélala primero",
+    en: "That table has a booking.",
+    es: "Esa mesa tiene una reserva.",
   },
   "table.fixed": {
     en: "That table is fixed in place",
     es: "Esa mesa está fija",
   },
   "table.merged": {
-    en: "That table is joined to another. Split it first",
-    es: "Esa mesa está unida a otra. Sepárala primero",
+    en: "That table is joined to another.",
+    es: "Esa mesa está unida a otra.",
   },
   "table.label_taken": {
     en: "Another table already has that name",
     es: "Otra mesa ya tiene ese nombre",
   },
   "table.taken_off": {
-    en: "That table is off today's plan. Put it back first",
-    es: "Esa mesa está quitada hoy. Vuelve a ponerla primero",
+    en: "That table is off today's plan.",
+    es: "Esa mesa está quitada hoy.",
   },
   "floor_today.out_of_date": {
-    en: "The floor has changed. Check and try again",
-    es: "La sala ha cambiado. Revísala y vuelve a intentarlo",
+    en: "The floor has changed.",
+    es: "La sala ha cambiado.",
   },
   "floor_today.layout_changed": {
-    en: "The layout has changed. Check the floor and try again",
-    es: "El plano ha cambiado. Revisa la sala e inténtalo de nuevo",
+    en: "The layout has changed.",
+    es: "El plano ha cambiado.",
   },
 
   "merge.seats_required": {
@@ -281,20 +281,20 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Hay comida en camino a esa mesa",
   },
   "table.open_delivery_order": {
-    en: "Finish the open order in this group first",
-    es: "Termina primero el pedido abierto de este grupo",
+    en: "This group already has an open order.",
+    es: "Este grupo ya tiene un pedido abierto.",
   },
   "table.not_found": {
     en: "That table no longer exists",
     es: "Esa mesa ya no existe",
   },
   "table.inactive": {
-    en: "That table is no longer in use. Choose another table",
-    es: "Esa mesa ya no está en uso. Elige otra mesa",
+    en: "That table is no longer in use.",
+    es: "Esa mesa ya no está en uso.",
   },
   "table.already_in_party": {
-    en: "Those guests already have that table. Choose another table",
-    es: "Esa mesa ya es de estos clientes. Elige otra mesa",
+    en: "Those guests already have that table.",
+    es: "Esa mesa ya es de estos clientes.",
   },
   "tab.line_not_found": {
     en: "This item is no longer on this bill",
@@ -309,40 +309,40 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Esa zona está cerrada ahora, así que no se puede pedir nada nuevo. Las cuentas se pueden cobrar o mover.",
   },
   "service_zone.not_allowed": {
-    en: "This device's profile does not work in that area. Choose one of its own areas",
-    es: "El perfil de este dispositivo no trabaja en esa zona. Elige una de sus zonas",
+    en: "This device's profile does not work in that area.",
+    es: "El perfil de este dispositivo no trabaja en esa zona.",
   },
   "device_profile.no_service_zone": {
     en: "This device's profile has no area it can take orders in. It can be changed in the dashboard, under Hardware › Device profiles",
     es: "El perfil de este dispositivo no tiene ninguna zona en la que tomar pedidos. Se puede cambiar en el panel, en Hardware › Perfiles de dispositivo",
   },
   "service_zone.mode_incompatible": {
-    en: "That table is in an area that does not seat guests. Choose another table",
-    es: "Esa mesa está en una zona sin servicio de mesa. Elige otra mesa",
+    en: "That table is in an area that does not seat guests.",
+    es: "Esa mesa está en una zona sin servicio de mesa.",
   },
   "table.not_shared": {
     en: "This is the only table these guests have, so it cannot be split off",
     es: "Es la única mesa de estos clientes, así que no se puede separar",
   },
   "table.not_joined": {
-    en: "That table is not one of these guests' tables. Reload the table and try again",
-    es: "Esa mesa no es de estos clientes. Vuelve a cargar la mesa e inténtalo de nuevo",
+    en: "That table is not one of these guests' tables.",
+    es: "Esa mesa no es de estos clientes.",
   },
   "group.not_held": {
-    en: "Those items have already gone to the station. Check the table before trying again",
-    es: "Esos artículos ya se han enviado a la estación. Revisa la mesa antes de volver a intentarlo",
+    en: "Those items have already gone to the station.",
+    es: "Esos artículos ya se han enviado a la estación.",
   },
   "group.line_cancelled": {
-    en: "That item has been cancelled, so there is nothing to send. Check the table before trying again",
-    es: "Ese artículo se ha cancelado, así que no hay nada que enviar. Revisa la mesa antes de volver a intentarlo",
+    en: "That item has been cancelled, so there is nothing to send.",
+    es: "Ese artículo se ha cancelado, así que no hay nada que enviar.",
   },
   "group.not_waiting": {
-    en: "Only the next group to fire can be snoozed. Check the table before trying again",
-    es: "Solo se puede posponer el siguiente grupo por marchar. Revisa la mesa antes de volver a intentarlo",
+    en: "Only the next group to fire can be snoozed.",
+    es: "Solo se puede posponer el siguiente grupo por marchar.",
   },
   "group.not_found": {
-    en: "Those items are no longer on this table. Check the table before trying again",
-    es: "Esos artículos ya no están en esta mesa. Revisa la mesa antes de volver a intentarlo",
+    en: "Those items are no longer on this table.",
+    es: "Esos artículos ya no están en esta mesa.",
   },
   "group.held_leaves_party": {
     en: "Items still on hold cannot move to the counter until their group is fired. They can move to another table.",
@@ -365,36 +365,36 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Esta petición no coincide con la que se envió antes. Vuelve a cargar e inténtalo de nuevo",
   },
   "draft.taken_over": {
-    en: "This order belongs to someone else. Reload the table to see it",
-    es: "Este pedido es de otra persona. Vuelve a cargar la mesa para verlo",
+    en: "This order belongs to someone else.",
+    es: "Este pedido es de otra persona.",
   },
   "draft.already_submitted": {
-    en: "This order has already been sent. Reload the table to see it",
-    es: "Este pedido ya se ha enviado. Vuelve a cargar la mesa para verlo",
+    en: "This order has already been sent.",
+    es: "Este pedido ya se ha enviado.",
   },
   "draft.out_of_date": {
-    en: "This order has changed since you opened it. Reload it and make your change again",
-    es: "Este pedido ha cambiado desde que lo abriste. Vuelve a cargarlo y repite el cambio",
+    en: "This order has changed since you opened it.",
+    es: "Este pedido ha cambiado desde que lo abriste.",
   },
   "draft.not_found": {
-    en: "This unsent order is no longer on this table. Reload the table and try again",
-    es: "Este pedido sin enviar ya no está en esta mesa. Vuelve a cargar la mesa e inténtalo de nuevo",
+    en: "This unsent order is no longer on this table.",
+    es: "Este pedido sin enviar ya no está en esta mesa.",
   },
   "bill.payments_received": {
     en: "This bill has taken payments, so it cannot be merged into another bill.",
     es: "Esta cuenta ya ha recibido pagos, por lo que no se puede añadir a otra cuenta.",
   },
   "bill.not_empty": {
-    en: "Dishes were added to this bill. Close it once they are moved or cancelled.",
-    es: "Se han añadido platos a esta cuenta. Ciérrala cuando los hayas movido o cancelado.",
+    en: "Dishes were added to this bill, so it cannot be closed as empty.",
+    es: "Se han añadido platos a esta cuenta, así que no se puede cerrar como vacía.",
   },
   "bill.last_bill": {
     en: "This is now the table's only bill, so it stays open. Choose Finish table when the guests leave.",
     es: "Ahora es la única cuenta de la mesa, así que sigue abierta. Elige Cerrar mesa cuando se vayan los clientes.",
   },
   "bill.merge_invoice_choice_required": {
-    en: "The bills' invoice details have changed. Check them and merge again.",
-    es: "Los datos de factura de las cuentas han cambiado. Revísalos y vuelve a juntarlas.",
+    en: "The bills' invoice details have changed.",
+    es: "Los datos de factura de las cuentas han cambiado.",
   },
   "working_order.not_placed": {
     en: "This bill is no longer waiting for payment",
@@ -601,8 +601,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Nada de este pedido ha ido a la estación, así que no hay nada que entregar",
   },
   "tab.not_open": {
-    en: "That bill is no longer open. Choose another bill and send again",
-    es: "Esa cuenta ya no está abierta. Elige otra cuenta y vuelve a enviar el pedido",
+    en: "That bill is no longer open.",
+    es: "Esa cuenta ya no está abierta.",
   },
   "bill.paid": {
     en: "This bill is closed",
@@ -649,12 +649,12 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Esta cuenta se registró como no pagada: los clientes se han ido",
   },
   "bill.pay_before_send": {
-    en: "This zone sends dishes after payment. Use Pay and send to take payment for the order.",
-    es: "En esta zona, los platos se envían después del cobro. Usa Cobrar y enviar para cobrar el pedido.",
+    en: "This order cannot be sent before payment in this area.",
+    es: "En esta zona, este pedido no se puede enviar antes del cobro.",
   },
   "bill.pay_or_remove_before_move": {
-    en: "These dishes wait for payment before the kitchen gets them. Pay to send them to the kitchen, or remove them, then move the bill.",
-    es: "Estos platos no llegan a la cocina hasta que se cobran. Cóbralos para enviarlos a cocina, o retíralos, y luego mueve la cuenta.",
+    en: "This bill cannot be moved while it has dishes waiting for payment.",
+    es: "Esta cuenta no se puede mover mientras tenga platos pendientes de cobro.",
   },
   "bill.not_at_table": {
     en: "This bill is not at a table",
@@ -665,8 +665,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Esta cuenta aún no tiene ticket",
   },
   "bill.unserved_dishes": {
-    en: "Some dishes on this bill are not marked served. If the guests have had them, mark them served",
-    es: "Algunos platos de esta cuenta no están marcados como servidos. Si los clientes ya los han tomado, márcalos como servidos",
+    en: "Some dishes on this bill are not marked served.",
+    es: "Algunos platos de esta cuenta no están marcados como servidos.",
   },
   "bill.served_dishes": { en: en["cancel_credit.served"], es: es["cancel_credit.served"] },
   "fiscal.original_unanswered": {
@@ -806,8 +806,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "El proveedor de pagos del lector no está conectado. Cobra en efectivo; el proveedor se puede conectar en el panel, en Módulos",
   },
   "order.payment_in_flight": {
-    en: "A card payment for this order is in progress. Wait for it to finish before changing the order",
-    es: "Se está cobrando este pedido con tarjeta. Espera a que termine antes de cambiarlo",
+    en: "This order already has a card payment in progress.",
+    es: "Este pedido ya tiene un cobro con tarjeta en curso.",
   },
   "order.dining_fixed": {
     en: "This department sells every order one way, so eat here or take away cannot be chosen for this order",
@@ -818,12 +818,12 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Este pedido ya ha ido a cocina o ya tiene un cobro, así que ya no se puede cambiar entre para tomar aquí y para llevar. La pantalla muestra ahora cómo se vende",
   },
   "order.dining_differs": {
-    en: "One of these bills is to eat here and the other to take away, so dishes cannot move between them. Switch one bill to match the other first, if it has not gone to the kitchen",
-    es: "Una de estas cuentas es para tomar aquí y la otra para llevar, así que los platos no pueden pasar de una a otra. Cambia primero una de ellas para que coincidan, si aún no ha ido a cocina",
+    en: "One of these bills is to eat here and the other to take away, so dishes cannot move between them.",
+    es: "Una de estas cuentas es para tomar aquí y la otra para llevar, así que los platos no pueden pasar de una a otra.",
   },
   "order.custom_item_rate_required": {
-    en: "Choose the takeaway VAT for each custom item on this order, then switch again",
-    es: "Elige el IVA para llevar de cada artículo libre de este pedido y vuelve a cambiarlo",
+    en: "This order cannot switch to takeaway while any custom item has no takeaway VAT rate.",
+    es: "Este pedido no se puede cambiar a «Para llevar» mientras haya artículos libres sin un tipo de IVA para llevar.",
   },
 
   "station.no_default": {
@@ -831,24 +831,24 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Ninguna estación de preparación puede preparar uno de estos platos. Corrígelo en el panel, en la página Estaciones de preparación.",
   },
   "ticket.already_started": {
-    en: "This item has already been started, so it can no longer be changed. You can cancel it",
-    es: "Este artículo ya se ha empezado, así que ya no se puede cambiar. Puedes cancelarlo",
+    en: "This item has already been started, so it can no longer be changed.",
+    es: "Este artículo ya se ha empezado, así que ya no se puede cambiar.",
   },
   "ticket.not_sent": {
-    en: "This item has not been sent yet. Choose where it is made before sending it",
-    es: "Este artículo aún no se ha enviado. Elige dónde se prepara antes de enviarlo",
+    en: "This item has not been sent yet.",
+    es: "Este artículo aún no se ha enviado.",
   },
   "ticket.made_here": {
     en: "This item is made here at the till, so it cannot be moved to a station",
     es: "Este artículo se prepara aquí en la caja, así que no se puede pasar a una estación",
   },
   "route.station_inactive": {
-    en: "That station has been disabled. Choose another",
-    es: "Esa estación se ha deshabilitado. Elige otra",
+    en: "That station has been disabled.",
+    es: "Esa estación se ha deshabilitado.",
   },
   "station.not_found": {
-    en: "That station no longer exists. Choose another",
-    es: "Esa estación ya no existe. Elige otra",
+    en: "That station no longer exists.",
+    es: "Esa estación ya no existe.",
   },
   "line_recall.discounted": {
     en: "This dish has a discount, so it can't go back to New order.",
@@ -867,20 +867,20 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Parte de este plato está cancelada.",
   },
   "ticket.already_fired": {
-    en: "This item has already been sent and cannot be changed. You can cancel it",
-    es: "Este artículo ya se ha enviado y no se puede cambiar. Puedes cancelarlo",
+    en: "This item has already been sent and cannot be changed.",
+    es: "Este artículo ya se ha enviado y no se puede cambiar.",
   },
   "ticket.already_served": {
-    en: "This item has already been served and cannot be changed. You can cancel it",
-    es: "Este artículo ya se ha servido y no se puede cambiar. Puedes cancelarlo",
+    en: "This item has already been served and cannot be changed.",
+    es: "Este artículo ya se ha servido y no se puede cambiar.",
   },
   "ticket.already_sent": {
-    en: "This item has already been sent and cannot be changed. You can cancel it",
-    es: "Este artículo ya se ha enviado y no se puede cambiar. Puedes cancelarlo",
+    en: "This item has already been sent and cannot be changed.",
+    es: "Este artículo ya se ha enviado y no se puede cambiar.",
   },
   "tab.serve_quantity_invalid": {
-    en: "That quantity cannot be marked on this line. Check how many are left to serve, or how many were served",
-    es: "No se puede marcar esa cantidad en esta línea. Comprueba cuántos quedan por servir o cuántos se han servido",
+    en: "That quantity cannot be marked on this line.",
+    es: "No se puede marcar esa cantidad en esta línea.",
   },
   "adjustment.action_not_allowed": {
     en: "That reason cannot be used for this. Choose another reason",
@@ -927,36 +927,36 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Ese motivo ya no existe. Vuelve a cargar y elige otro",
   },
   "product.deleted": {
-    en: "This dish or size has been deleted. Close this window and choose another dish or size.",
-    es: "Este plato o tamaño se ha eliminado. Cierra esta ventana y elige otro plato o tamaño.",
+    en: "This dish or size has been deleted.",
+    es: "Este plato o tamaño se ha eliminado.",
   },
   "options.not_found": {
-    en: "This choice is no longer offered here. Close this window and choose another dish.",
-    es: "Esta opción ya no se ofrece aquí. Cierra esta ventana y elige otro plato.",
+    en: "This choice is no longer offered here.",
+    es: "Esta opción ya no se ofrece aquí.",
   },
   "product.not_found": {
-    en: "This dish or size is no longer offered here. Close this window and choose another dish or size.",
-    es: "Este plato o tamaño ya no se ofrece aquí. Cierra esta ventana y elige otro plato o tamaño.",
+    en: "This dish or size is no longer offered here.",
+    es: "Este plato o tamaño ya no se ofrece aquí.",
   },
   "product.unavailable": {
-    en: "An item on this order is no longer available. Remove it and try again",
-    es: "Un artículo de este pedido ya no está disponible. Quítalo e inténtalo de nuevo",
+    en: "An item on this order is no longer available.",
+    es: "Un artículo de este pedido ya no está disponible.",
   },
   "product.variant_unavailable": {
-    en: "A variant on this order is no longer available. Change or remove that item and try again",
-    es: "Una variante de este pedido ya no está disponible. Cambia o quita ese artículo e inténtalo de nuevo",
+    en: "A variant on this order is no longer available.",
+    es: "Una variante de este pedido ya no está disponible.",
   },
   "product.not_sold_separately": {
-    en: "An item on this order can only be added as an extra to another dish. Remove it and try again",
-    es: "Un artículo de este pedido solo se puede añadir como extra de otro plato. Quítalo e inténtalo de nuevo",
+    en: "An item on this order can only be added as an extra to another dish.",
+    es: "Un artículo de este pedido solo se puede añadir como extra de otro plato.",
   },
   "menu.reset_required": {
-    en: "This venue has a menu in an unsupported format. Reset the venue before using menus.",
-    es: "Este local tiene una carta en un formato no compatible. Restablece el local antes de usar las cartas.",
+    en: "This venue has a menu in an unsupported format.",
+    es: "Este local tiene una carta en un formato no compatible.",
   },
   "menu.version_changed": {
-    en: "The menu has changed since this order was started. Check the order and try again",
-    es: "La carta ha cambiado desde que se empezó este pedido. Revisa el pedido e inténtalo de nuevo",
+    en: "The menu has changed since this order was started.",
+    es: "La carta ha cambiado desde que se empezó este pedido.",
   },
   "swap.not_permitted": {
     en: "You can only offer your own shifts and accept swaps offered to you",
@@ -1369,12 +1369,12 @@ const SEATED_BELOW_ADVANCES_UNPRICED = {
 
 const NAMED_STATION_MESSAGES = {
   "ticket.already_started": {
-    en: "{name} has already started this item, so it can no longer be changed. You can cancel it",
-    es: "{name} ya ha empezado este artículo, así que ya no se puede cambiar. Puedes cancelarlo",
+    en: "{name} has already started this item, so it can no longer be changed.",
+    es: "{name} ya ha empezado este artículo, así que ya no se puede cambiar.",
   },
   "ticket.already_fired": {
-    en: "This item has already been sent to {name} and cannot be changed. You can cancel it",
-    es: "Este artículo ya se ha enviado a {name} y no se puede cambiar. Puedes cancelarlo",
+    en: "This item has already been sent to {name} and cannot be changed.",
+    es: "Este artículo ya se ha enviado a {name} y no se puede cambiar.",
   },
 };
 
