@@ -358,6 +358,30 @@ test.each(
   },
 );
 
+test.each(
+  ["442.25", "442.5", "442.75"].flatMap((width) => [
+    ["tree", width, { rowParent: (item: Item) => item.parent }],
+    ["dense-row", width, { denseRows: true }],
+  ]) as [string, string, Partial<WtDataTable<Item>>][],
+)(
+  "a %s table first put in a %s px place keeps the phone layout or not it drew on its first frame",
+  async (_, width, props) => {
+    const place = await mount(`<div style="width: ${width}px"></div>`);
+    const el = document.createElement("wt-data-table") as WtDataTable<Item>;
+    Object.assign(
+      el,
+      { rows: items, columns: [nameColumn], rowKey: (item: Item) => item.id },
+      props,
+    );
+    el.setAttribute("aria-label", "Items");
+    place.append(el);
+    await el.updateComplete;
+    const first = el.hasAttribute("narrow");
+    await frames();
+    expect(el.hasAttribute("narrow")).toBe(first);
+  },
+);
+
 test.each([
   ["tree", 390, true, { rowParent: (item: Item) => item.parent }],
   ["tree", 1280, false, { rowParent: (item: Item) => item.parent }],

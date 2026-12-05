@@ -1022,9 +1022,11 @@ export class WtDataTable<Row = unknown> extends LitElement {
   /** A CSS condition cannot read a token, so the width is compared here and the host carries the
    * answer as `narrow`. Setting it inside the callback would let rules keyed on `narrow` resize
    * the box this observer watches, which Chromium reports as a ResizeObserver loop. A hidden box's
-   * 0 is no width to lay out for. */
+   * 0 is no width to lay out for. It reads the same width as `measureWidth()`: the entry's
+   * fractional `contentRect` (440.25) can fall on the other side of the line from the whole-pixel
+   * `clientWidth` (440), which would undo the first frame's layout a frame later. */
   readonly #scrollObserver = new ResizeObserver((entries) => {
-    const width = entries.at(-1)!.contentRect.width;
+    const width = (entries.at(-1)!.target as HTMLElement).clientWidth;
     if (width === 0) return;
     this.#scrollWidth = width;
     if (this.#narrowFrame !== null) return;
@@ -1127,7 +1129,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
   /** Takes the phone layout or not from the scrolling box's width now. A screen that shows a table
    * it drew hidden calls this before the next frame, or the layout follows a frame later. */
   measureWidth(): void {
-    // `.scroll` has no padding: its clientWidth is the observer's contentRect width, to the pixel.
+    // The same whole-pixel width the observer reads; `.scroll` has no padding.
     const width = this.#observedScroll?.clientWidth ?? 0;
     if (width === 0) return;
     this.#scrollWidth = width;
