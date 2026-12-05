@@ -29,6 +29,7 @@ import {
   resolveVenueClock,
 } from "@waitron/reporting";
 import { addDecimal, centsToDecimal, decimal, nodeId as brandNodeId } from "@waitron/shared";
+import { filedInvoiceOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import {
   correctiveRecordsOf,
   filedInvoicesOf,
@@ -166,18 +167,14 @@ function recordOf(saleId: string): { total: string; breakdown: string[][] } {
 function sumOfRecords(saleIds: readonly string[]): string[][] {
   const counted = new Map<string, string[][]>();
   for (const saleId of saleIds) {
-    const [filed] = venue().db.all<{ by: string | null; restates: string | null }>(
-      sql`select r.tipo_rectificativa as by, s.restates_sale_id as restates
-          from sales s join verifactu_records r on r.sale_id = s.id where s.id = ${saleId}`,
-    );
-    if (filed!.by === "S") {
-      expect(
-        counted.has(filed!.restates!),
-        `${saleId} restates a version not listed before it`,
-      ).toBe(true);
-      counted.delete(filed!.restates!);
+    const restates = restatesOf(saleId);
+    if (filedInvoiceOf(venue().db, saleId).correctionKind === "S") {
+      expect(counted.has(restates!), `${saleId} restates a version not listed before it`).toBe(
+        true,
+      );
+      counted.delete(restates!);
     } else {
-      expect(filed!.restates).toBeNull();
+      expect(restates).toBeNull();
     }
     counted.set(saleId, recordOf(saleId).breakdown);
   }
@@ -194,11 +191,17 @@ function sumOfRecords(saleIds: readonly string[]): string[][] {
 
 /** A corrective's stored change, in cents, and the version its record restates ("S"), if any. */
 function changeOf(saleId: string): { change: number; restates: string | null; by: string | null } {
-  const [row] = venue().db.all<{ change: number; restates: string | null; by: string | null }>(
-    sql`select s.total as change, s.restates_sale_id as restates, r.tipo_rectificativa as by
-        from sales s join verifactu_records r on r.sale_id = s.id where s.id = ${saleId}`,
+  const [row] = venue().db.all<{ change: number; restates: string | null }>(
+    sql`select total as change, restates_sale_id as restates from sales where id = ${saleId}`,
   );
-  return row!;
+  return { ...row!, by: filedInvoiceOf(venue().db, saleId).correctionKind ?? null };
+}
+
+function restatesOf(saleId: string): string | null {
+  const [row] = venue().db.all<{ restates: string | null }>(
+    sql`select restates_sale_id as restates from sales where id = ${saleId}`,
+  );
+  return row!.restates;
 }
 
 function tendersOf(saleId: string) {

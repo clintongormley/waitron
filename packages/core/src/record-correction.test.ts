@@ -2029,7 +2029,7 @@ describe("recordCorrection — a full invoice's corrective, asked for with fullI
       counterpartyAddress: CORRECTED_ADDRESS,
     };
 
-    it("a give-back's restatement copies and files the customer as corrected, naming the fix", async () => {
+    it("a give-back's correction copies and files the customer as corrected, naming the fix", async () => {
       const backend = new FakeFiscalBackend(suite.db);
       const { originalId, fixId } = await fixedInvoice(backend);
       const filing = vi.spyOn(backend, "recordCorrection");

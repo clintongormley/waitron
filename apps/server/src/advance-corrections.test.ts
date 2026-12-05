@@ -406,7 +406,7 @@ describe("Correct invoice on the rest's invoice", () => {
     expect(answer.lines).toHaveLength(2);
   });
 
-  it("example 8: one €1.05 dish files −0.95/−0.10, and five dishes, more than the rest's €4.35, are refused", async () => {
+  it("example 8: one €1.05 dish restates the 4.35 rest as 3.30, and five dishes, more than the rest's €4.35, are refused", async () => {
     const rest = await restOf(Array<string>(7).fill("Bread roll"), ["3.00"], "4.35");
 
     const one = await correct(

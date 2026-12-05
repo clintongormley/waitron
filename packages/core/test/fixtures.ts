@@ -138,7 +138,7 @@ export async function seedBareSale(
  * Stores a correction by differences of 0.01 at `rate` against `correctsSaleId`, numbered 900 in
  * `seed.seriesId`, so recordCorrection files the next correction of it by differences too. It
  * files no record, names no line and takes no number from a series counter, so the next
- * correction files the record, and the huella, it would file as the first.
+ * correction files the record, and the fingerprint, it would file as the first.
  */
 export function seedCorrectionByDifferences(
   db: Database,
