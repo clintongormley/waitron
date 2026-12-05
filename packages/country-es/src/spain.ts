@@ -353,8 +353,18 @@ export const SPAIN: CountryPack = {
   defaultTimeZone: "Europe/Madrid",
   timeZones: ["Europe/Madrid", "Atlantic/Canary"],
   timeZoneNames: {
-    "Europe/Madrid": { "en-GB": "Mainland Spain", "es-ES": "España peninsular" },
-    "Atlantic/Canary": { "en-GB": "Canary Islands", "es-ES": "Islas Canarias" },
+    "Europe/Madrid": {
+      "en-GB": "Mainland Spain",
+      "es-ES": "España peninsular",
+      "ca-ES": "Espanya peninsular",
+      "ca-ES-valencia": "Espanya peninsular",
+    },
+    "Atlantic/Canary": {
+      "en-GB": "Canary Islands",
+      "es-ES": "Islas Canarias",
+      "ca-ES": "Illes Canàries",
+      "ca-ES-valencia": "Illes Canàries",
+    },
   },
   invoiceLocales: ["es-ES", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"],
   receiptLabels: SPAIN_RECEIPT_LABELS,

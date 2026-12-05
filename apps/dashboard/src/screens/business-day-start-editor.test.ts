@@ -272,7 +272,7 @@ it("shows the new draft's preview refusal after a failed Save of the previous dr
   const footer = q<WtFormActions>(el, "wt-form-actions")!;
   expect(footer.error).toContain("This browser could not connect to Waitron.");
   await change(el, "dayCutover", "04:00");
-  expect(q<WtInput>(el, "[name=dayCutover]")!.error).toBe("Check the start time.");
+  expect(q<WtInput>(el, "[name=dayCutover]")!.error).toBe("The start time is not valid.");
   expect(footer.error).toBe(fixFields);
 });
 it("shows schedule conflicts and keeps Save disabled", async () => {
@@ -453,7 +453,7 @@ it.each(["connection.failed", "venue.business_day_locked"])(
   },
 );
 
-it("shows the reopen instruction once when Save already reported that the clock changed", async () => {
+it("shows the refusal once when Save already reported that the clock changed", async () => {
   setLocale("en-GB");
   const previews = vi.fn(async () => preview());
   const { el } = await rig({
@@ -466,13 +466,13 @@ it("shows the reopen instruction once when Save already reported that the clock 
   await click(el, "save");
   await change(el, "dayCutover", "04:00");
   expect(q<WtFormActions>(el, "wt-form-actions")!.error).toBe(
-    "The business-day clock changed. Reopen the editor.",
+    "The business-day start has changed.",
   );
   expect(previews).toHaveBeenCalledTimes(1);
   el.model = { ...clockModel(), revision: 5 };
   await flush(el);
   expect(q<WtFormActions>(el, "wt-form-actions")!.error).toBe(
-    "The business-day clock changed. Reopen the editor.",
+    "The business-day start has changed.",
   );
   expect(text(q(el, "[role=status]")) ?? "").toBe("");
   expect(save(el).disabled).toBe(true);
@@ -936,8 +936,8 @@ it("saves for the changeover a ready 05:00 → 03:00 preview showed, with no ack
   ]);
 });
 it.each([
-  ["en-GB", "Change these opening hours first, then save."],
-  ["es-ES", "Cambia primero estos horarios y luego guarda."],
+  ["en-GB", "The opening hours do not fit the new business-day start."],
+  ["es-ES", "Los horarios de apertura no son compatibles con el nuevo inicio del día de trabajo."],
 ])(
   "explains in %s why Save is disabled while the preview lists clashes",
   async (locale, message) => {

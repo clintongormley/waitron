@@ -261,19 +261,27 @@ export const CODE_MESSAGES: Readonly<
   "business_day.clock_invalid": {
     en: "The venue’s business-day clock cannot be read.",
     es: "No se puede leer el reloj del día del local.",
+    "ca-ES": "No s’ha pogut llegir el rellotge que marca l’inici de la jornada.",
   },
   "venue.business_day_invalid": {
-    en: "Check the start time.",
-    es: "Revisa la hora de inicio.",
+    en: "The start time is not valid.",
+    es: "La hora de inicio no es válida.",
+    "ca-ES": "L’hora d’inici no és vàlida.",
   },
   "venue.business_day_changed": {
-    en: "The business-day clock changed. Reopen the editor.",
-    es: "El inicio del día ha cambiado. Vuelve a abrir el editor.",
+    en: "The business-day start has changed.",
+    es: "El inicio del día de trabajo ha cambiado.",
+    "ca-ES": "L’hora d’inici de la jornada ha canviat.",
   },
-  "venue.business_day_locked": { en: "This change is locked.", es: "Este cambio está bloqueado." },
+  "venue.business_day_locked": {
+    en: "This change is locked.",
+    es: "Este cambio está bloqueado.",
+    "ca-ES": "L’inici de la jornada està bloquejat.",
+  },
   "venue.business_day_hours_conflict": {
-    en: "Review conflicting opening hours first.",
-    es: "Revisa primero los horarios incompatibles.",
+    en: "The opening hours do not fit the new business-day start.",
+    es: "Los horarios de apertura no son compatibles con el nuevo inicio del día de trabajo.",
+    "ca-ES": "Els horaris d’obertura no són compatibles amb el nou inici de jornada.",
   },
   "connection.failed": {
     en: "This browser could not connect to Waitron.",
