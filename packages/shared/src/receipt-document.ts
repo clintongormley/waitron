@@ -6,7 +6,10 @@ export interface ReceiptTableRow {
   rate?: string;
   /** Spaces before the item text. */
   itemIndent?: number;
-  /** The item prints across the table's whole width, with no figures. */
+  /**
+   * On the paper roll, the item prints across the table's whole width, its indent counted from the
+   * paper's edge. Its other cells must be empty.
+   */
   wide?: true;
 }
 

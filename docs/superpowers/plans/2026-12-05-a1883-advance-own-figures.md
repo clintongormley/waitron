@@ -88,8 +88,12 @@ amounts print in the receipt's number format, the rate as the VAT table prints i
    one formatted sub-line. Both shapes already print answers beneath their line: the ticket's
    with-VAT group (`receipt-document.ts:246`, `invoice-layout.ts:437`) and the full invoice's table
    (`receipt-facts.ts:390`, drawn muted at `invoice-layout.ts:422`, text at `receipt-document.ts:210`).
-   So the paper ticket, the paper full invoice, the A4/emailed copy and the PDF all print it from the
-   one change.
+   So the paper ticket, the A4/emailed copy and the PDF all print it from the one change. The paper
+   full invoice needed one more (as built, 5 Dec): `tableRow` in `apps/server/src/receipt-document.ts`
+   marks the sub-line's table row `wide` (declared in `packages/shared/src/receipt-document.ts`, drawn
+   by `tableLines` in `packages/orders-sales/src/receipt-table.ts`), so it prints on one line across
+   the paper instead of wrapping inside the item column. The till's receipt preview still draws it in
+   the item column.
 3. **Every document carrying a deduction line prints it**, because each goes through the same
    read: a reprint; a full invoice made later from the rest's receipt (#4954's reissue, its deduction
    lines copied at `packages/core/src/receipt-standing.ts:154-170`); the credit of that receipt,

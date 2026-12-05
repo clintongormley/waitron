@@ -289,7 +289,7 @@ describe("the rest's full invoice prints each advance it takes off", () => {
     "example 1 on %s paper: the advance's own base and VAT print as one line across the paper, under the advance's row",
     async (paperWidth) => {
       const billId = await seated("Tasting menu");
-      await advance(billId, "30.00");
+      const advanceId = await advance(billId, "30.00");
       await setFullInvoice(billId);
 
       const invoice = await payRest(billId, "90.00");
@@ -307,7 +307,16 @@ describe("the rest's full invoice prints each advance it takes off", () => {
         ),
       );
       const own = lines.indexOf(`  ${ownFigures("27,27", "10%", "2,73")}`);
-      expect(own).toBeGreaterThan(lines.findIndex((line) => line.includes("-27,27")));
+      const deduction = lines.findIndex((line) => line.includes("-27,27"));
+      expect(deduction).toBeGreaterThanOrEqual(0);
+      expect(own).toBeGreaterThan(deduction);
+      expect(
+        lines
+          .slice(deduction, own)
+          .map((line) => line.replaceAll("-27,27", "").trim())
+          .join(" ")
+          .replace(/^1 /, ""),
+      ).toBe(await caption(advanceId));
       expect(lines[own + 1]!.trim()).toBe(spanish.pricesExcludeVat);
     },
   );
