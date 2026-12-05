@@ -178,16 +178,20 @@ async function mount(api = stubApi()) {
 }
 
 it.each([
-  ["ca-ES", "Afegeix un perfil"],
-  ["ca-ES-valencia", "Afig un perfil"],
-] as const)("shows the Device profiles heading and add action in %s", async (locale, add) => {
-  const previous = currentLocale();
-  onTestFinished(() => setLocale(previous));
-  setLocale(locale);
-  const el = await mount();
-  expect(el.shadowRoot!.querySelector("h1")?.textContent?.trim()).toBe("Perfils de dispositiu");
-  expect(el.shadowRoot!.querySelector('[data-test="create"]')?.textContent?.trim()).toBe(add);
-});
+  ["es-ES", "Perfiles de dispositivo", "Añadir perfil"],
+  ["ca-ES", "Perfils de dispositiu", "Afegeix un perfil"],
+  ["ca-ES-valencia", "Perfils de dispositiu", "Afig un perfil"],
+] as const)(
+  "shows the Device profiles heading and add action in %s",
+  async (locale, heading, add) => {
+    const previous = currentLocale();
+    onTestFinished(() => setLocale(previous));
+    setLocale(locale);
+    const el = await mount();
+    expect(el.shadowRoot!.querySelector("h1")?.textContent?.trim()).toBe(heading);
+    expect(el.shadowRoot!.querySelector('[data-test="create"]')?.textContent?.trim()).toBe(add);
+  },
+);
 
 function change(el: DeviceProfilesScreen, testId: string, value: string) {
   el.shadowRoot!.querySelector(`[data-test=${testId}]`)!.dispatchEvent(
@@ -661,7 +665,7 @@ describe("device-profiles-screen list mode", () => {
 });
 
 describe("device-profiles-screen editor form", () => {
-  it("opens the Add chooser from its address again after reopening the page", async () => {
+  it("opens the Add chooser from its address again when the screen reconnects", async () => {
     history.replaceState(null, "", "/device-profiles/editor/new");
     const api = stubApi();
     const el = await mount(api);
@@ -777,9 +781,6 @@ describe("device-profiles-screen editor form", () => {
   it("creates a named profile without an existing id", async () => {
     const api = stubApi();
     const el = await mount(api);
-    expect(el.shadowRoot!.querySelector("[data-test=create]")?.textContent?.trim()).toBe(
-      "Añadir perfil",
-    );
     await openNewProfile(el);
     await el.updateComplete;
     const form = el.shadowRoot!.querySelector("[data-test=editor-form]")!;
@@ -2030,7 +2031,10 @@ describe("device-profiles-screen kitchen screens", () => {
     toggle(el, "profile-station-screen-station-s3", false);
     await flush(el);
     await save(el);
-    expect(vi.mocked(api.createDeviceProfile).mock.calls[0]![5]).toEqual({
+    const [, flags, kind, timeout, , extras] = vi.mocked(api.createDeviceProfile).mock.calls[0]!;
+    expect(flags).toEqual(["act-as-kds", "take-orders", "prepare-orders", "hand-over-orders"]);
+    expect([kind, timeout]).toEqual(["kds", null]);
+    expect(extras).toEqual({
       kitchenScreens: { station: { stationIds: ["s1"], zoneIds: null } },
     });
   });

@@ -57,7 +57,6 @@ import { codeMessage, codeOf } from "../i18n/codes.js";
 import { leftToBrowser } from "../navigation.js";
 import { a4Choices, printerLabel } from "../i18n/domain.js";
 import type { StringKey } from "../i18n/strings.js";
-// A local mirror keeps the layouts barrel's database imports out of the browser bundle.
 import {
   CAPABILITY_FLAGS,
   PURPOSE_CAPABILITIES,
