@@ -609,7 +609,7 @@ describe("the shell's notice for the tax office's month file", () => {
     expect(background).toHaveBeenCalledTimes(2);
   });
 
-  it("keeps the slow pace when the first invoice-file read fails", async () => {
+  it("makes no quick reads when the first invoice-file read fails", async () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     const background = vi.fn().mockRejectedValue({ code: "connection.failed" });
     const { api } = shellApi(background);
