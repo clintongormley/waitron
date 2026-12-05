@@ -123,18 +123,18 @@ function table(el: PeriodsList) {
 const periodRow = (el: PeriodsList, id: string) =>
   table(el)!.rows.find((row) => row.kind === "period" && row.id === id) as
     (PeriodRow & { kind: "period" }) | undefined;
-function editButton(el: PeriodsList, id = "p1") {
+function editRow(el: PeriodsList, id = "p1") {
   const grid = table(el)!;
-  const button = grid.shadowRoot!.querySelector<HTMLButtonElement>(
-    `tr[data-row-key="period:${id}"] button.row-activate`,
+  const opener = grid.shadowRoot!.querySelector<HTMLElement>(
+    `tr[data-row-key="period:${id}"] a.row-activate`,
   );
-  expect(button, `Edit on ${id}`).not.toBeNull();
-  return button!;
+  expect(opener, `Edit on ${id}`).not.toBeNull();
+  return opener!;
 }
 const dialogOf = (el: PeriodsList) => el.shadowRoot!.querySelector<PeriodDialog>("period-dialog");
 async function edit(el: PeriodsList, existing?: string) {
   await table(el)!.updateComplete;
-  if (existing) editButton(el, existing).click();
+  if (existing) editRow(el, existing).click();
   else el.shadowRoot!.querySelector<HTMLElement>("[data-test=add-period]")!.click();
   await el.updateComplete;
   await expect.poll(() => dialogOf(el)).not.toBeNull();
@@ -432,7 +432,7 @@ it("does not let a departed dialog's close event dismiss the new dialog", async 
   const el = await mount();
   const old = await edit(el, "p1");
   old.dispatchEvent(new CustomEvent("period-close", { bubbles: true, composed: true }));
-  await el.updateComplete;
+  await expect.poll(() => location.pathname).toBe("/periods");
   const current = await edit(el);
   old.dispatchEvent(new CustomEvent("period-close", { bubbles: true, composed: true }));
   await el.updateComplete;
@@ -936,8 +936,11 @@ it.each(["department", "inactive department", "period"])(
             ),
           },
     );
-    expect(dialogOf(screen)).toBeNull();
+    await expect.poll(() => dialogOf(screen)).toBeNull();
     await expect.poll(() => location.pathname).toBe("/periods");
+    expect(screen.shadowRoot!.querySelector('[role="status"]')?.textContent?.trim()).toBe(
+      "This period no longer exists.",
+    );
     expect(dialog.isConnected).toBe(false);
     expect(app.leave.coordinator.isDirty()).toBe(false);
     emit(dialog, "period-save", { periodId: "p1", input: { name: "Stale" } });
@@ -1054,6 +1057,9 @@ it.each(["new", "p1", "missing"])(
     if (id === "missing") {
       await expect.poll(() => location.pathname).toBe("/periods");
       expect(dialogOf(el)).toBeNull();
+      expect(el.shadowRoot!.querySelector('[role="status"]')?.textContent?.trim()).toBe(
+        "This period no longer exists.",
+      );
     } else {
       await expect.poll(() => dialogOf(el)).not.toBeNull();
       expect(dialogOf(el)!.period?.id ?? "new").toBe(id);
@@ -1061,11 +1067,14 @@ it.each(["new", "p1", "missing"])(
     expect(location.search).toBe("?keep=yes");
   },
 );
-it("a viewer's direct period edit address returns to the list", async () => {
-  history.replaceState({}, "", "/periods/period/p1");
+it.each(["/periods/period/p1", "/periods/view/new"])("a viewer cannot open %s", async (path) => {
+  history.replaceState({}, "", path);
   const el = await mount(undefined, true);
   await expect.poll(() => location.pathname).toBe("/periods");
   expect(dialogOf(el)).toBeNull();
+  expect(el.shadowRoot!.querySelector('[role="status"]')?.textContent?.trim()).toBe(
+    path.endsWith("/p1") ? "You do not have permission to edit this period." : "",
+  );
 });
 
 it("returns an open period page to its list when access becomes view-only", async () => {
@@ -1077,22 +1086,31 @@ it("returns an open period page to its list when access becomes view-only", asyn
   expect(dialogOf(el)).toBeNull();
   expect(el.shadowRoot!.querySelector("a.parent")).toBeNull();
   expect(table(el)!.closest("[hidden]")).toBeNull();
+  expect(el.shadowRoot!.querySelector('[role="status"]')?.textContent?.trim()).toBe(
+    "You do not have permission to edit this period.",
+  );
 });
-it.each(["Save", "Cancel"])(
-  "%s replaces the editor address instead of making Back reopen it",
+it.each(["Save", "Cancel", "Back"])(
+  "%s returns to the preceding list entry and focuses the period link",
   async (action) => {
+    history.replaceState({ listEntry: true }, "", "/periods");
     const el = await mount();
+    const opener = editRow(el);
     const editor = await edit(el, "p1");
+    history.replaceState({ ...history.state, listEntry: false }, "");
     const replace = vi.spyOn(history, "replaceState");
     const push = vi.spyOn(history, "pushState");
     try {
       if (action === "Save") {
         await change(editor, "name", "Late lunch");
         submit(editor);
-      } else await editor.requestClose();
-      await expect.poll(() => dialogOf(el)).toBeNull();
-      expect(location.pathname).toBe("/periods");
-      expect(replace).toHaveBeenCalledTimes(1);
+      } else if (action === "Cancel") await editor.requestClose();
+      else history.back();
+      await expect.poll(() => location.pathname).toBe("/periods");
+      expect(dialogOf(el)).toBeNull();
+      expect(history.state.listEntry).toBe(true);
+      expect(replace).not.toHaveBeenCalled();
+      await expect.poll(() => table(el)!.shadowRoot!.activeElement).toBe(opener);
       expect(push).not.toHaveBeenCalled();
     } finally {
       replace.mockRestore();
@@ -1100,6 +1118,21 @@ it.each(["Save", "Cancel"])(
     }
   },
 );
+
+it.each(["Save", "Cancel"])("%s clears a copied period address in place", async (action) => {
+  history.replaceState({}, "", "/periods/period/p1?keep=yes");
+  const el = await mount();
+  const editor = dialogOf(el)!;
+  const replace = vi.spyOn(history, "replaceState");
+  onTestFinished(() => replace.mockRestore());
+  if (action === "Save") {
+    await change(editor, "name", "Late lunch");
+    submit(editor);
+  } else await editor.requestClose();
+  await expect.poll(() => dialogOf(el)).toBeNull();
+  expect(location.pathname + location.search).toBe("/periods?keep=yes");
+  expect(replace).toHaveBeenCalledTimes(1);
+});
 
 it("wraps a long single-word period heading within a phone's page", async () => {
   const old = [window.innerWidth, window.innerHeight] as const;
