@@ -1,7 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { adjustmentLabel, guestBillLabelsFor, receiptLabelsFor } from "@waitron/country-packs";
-import { formatAbsoluteDate, formatClockTime, formatMoney } from "@waitron/shared";
+import {
+  SUPPORTED_LOCALES,
+  formatAbsoluteDate,
+  formatClockTime,
+  formatMoney,
+} from "@waitron/shared";
 import type { WtLanguageChooser } from "@waitron/ui";
+import { stagedLocaleLabels } from "@waitron/ui/src/i18n/language-chooser.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { guestBillView, type GuestBillSource, type GuestBillView } from "../state/guest-bill.js";
@@ -10,6 +16,9 @@ import "./guest-bill.js";
 import type { TillGuestBill } from "./guest-bill.js";
 
 const originalLocale = currentLocale();
+const ownName = (code: string) =>
+  SUPPORTED_LOCALES.find((locale) => locale.code === code)?.label ??
+  stagedLocaleLabels.get(code)!.name;
 const OPENED = "2026-11-26T20:58:00.000Z";
 const when = (locale: string) =>
   `${formatAbsoluteDate(OPENED, locale)}, ${formatClockTime(OPENED)}`;
@@ -134,13 +143,74 @@ describe("till-guest-bill", () => {
     const el = await mount();
     expect(chooser(el)!.look).toBe("pill");
     expect(chooser(el)!.active).toBe("en-GB");
-    expect(await chooser(el)!.loadLocales()).toEqual([
+    expect(chooser(el)!.options).toEqual([
       { code: "en-GB", label: "English" },
-      { code: "es-ES", label: "Español" },
-      { code: "ca-ES", label: "Català" },
+      { code: "es-ES", label: ownName("es-ES") },
+      { code: "ca-ES", label: ownName("ca-ES") },
     ]);
     const one = await mount(view({ languages: ["es-ES"], language: "es-ES" }));
     expect(chooser(one)).toBeNull();
+  });
+
+  it("names every Spanish receipt language in its own language", async () => {
+    const el = await mount(
+      view({
+        languages: ["es-ES", "en-GB", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"],
+        language: "es-ES",
+      }),
+    );
+    expect(chooser(el)!.options!.map(({ label }) => label)).toEqual([
+      ownName("es-ES"),
+      "English",
+      ownName("ca-ES"),
+      ownName("ca-ES-valencia"),
+      "Galego",
+      "Euskara",
+    ]);
+  });
+
+  it("names Galician and Basque on the closed pill in their own language", async () => {
+    const el = await mount(view({ languages: ["gl-ES", "eu-ES"], language: "gl-ES" }));
+    const pill = () =>
+      chooser(el)!
+        .shadowRoot!.querySelector('[data-test="lang-trigger"] [part="name"]')!
+        .textContent!.trim();
+    expect(pill()).toBe("Galego");
+    await pick(el, "eu-ES");
+    await chooser(el)!.updateComplete;
+    expect(pill()).toBe("Euskara");
+  });
+
+  it("prints a set menu dish costing more with a plus", async () => {
+    const menu = { ...burger, id: "m1", customerName: "Daily menu", unitPriceGross: "14.00" };
+    const el = await mount(
+      view({
+        lines: [menu, { ...burger, id: "b1", lineNo: 2, unitPriceGross: "2.00" }],
+        discounts: [],
+        setMenus: {
+          copies: [],
+          recorded: {},
+          setMenus: [{ lineId: "m1", copyId: "copy-1", lineNo: 1 }],
+          dishes: [
+            {
+              lineId: "b1",
+              setMenuLineId: "m1",
+              place: 0,
+              productId: "burger",
+              variantId: null,
+              priceCents: 0,
+              countsAsCourseId: "mains",
+              movable: true,
+            },
+          ],
+          exact: true,
+        },
+      }),
+    );
+    const rows = [...root(el).querySelectorAll("[data-guest-row]")].map((row) =>
+      [...row.children].map((cell) => cell.textContent!.trim()).join(" "),
+    );
+    expect(rows).toEqual(["1 Daily menu €14.00", "1 Beef burger +€2.00"]);
   });
 
   it("redraws the guest's words and money in the language picked, keeping Skip in the staff's", async () => {

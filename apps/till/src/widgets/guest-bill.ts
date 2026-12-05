@@ -146,7 +146,7 @@ export class TillGuestBill extends LitElement {
                     look="pill"
                     below-only
                     .active=${language}
-                    .loadLocales=${async () => this.#options()}
+                    .options=${this.#options()}
                     @wt-locale-selected=${this.#onLocale}
                   ></wt-language-chooser>
                 </div>`
@@ -171,7 +171,7 @@ export class TillGuestBill extends LitElement {
           (row) =>
             html`<div class="row" data-guest-row>
                 <span>${row.quantity}</span><span>${row.name}</span
-                ><span>${formatMoney(row.price, language)}</span>
+                ><span>${row.surcharge ? "+" : ""}${formatMoney(row.price, language)}</span>
               </div>
               ${row.discounts.map((discount) => this.#discount(discount, language))}`,
         )}

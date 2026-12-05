@@ -3,6 +3,7 @@ import {
   MONEY_SCALE,
   compareDecimal,
   decimal,
+  divideDecimal,
   sumDecimals,
   toScale,
   type BillSetMenuState,
@@ -14,7 +15,7 @@ import type { BillBalance } from "../api/payments-api.js";
 import { dishAndExtraLineIds } from "../widgets/bill-discount-row.js";
 import { trimQuantity } from "../widgets/dish-format.js";
 import { tabLineGross } from "./adjust-target.js";
-import { apartInSetMenus, portionGroups, tabLinePortionKey } from "./portion-groups.js";
+import { portionGroups } from "./portion-groups.js";
 import type { BillPaying } from "./table-pay-quote.js";
 
 const ZERO = decimal("0.00");
@@ -52,6 +53,8 @@ export interface GuestBillRow {
   quantity: string;
   name: string;
   price: string;
+  /** A set menu's dish costing more than the set menu covers, whose price prints with a plus. */
+  surcharge: boolean;
   discounts: GuestBillDiscount[];
 }
 
@@ -103,24 +106,57 @@ export function guestBillView(source: GuestBillSource): GuestBillView {
         (target.kind === "set_menu" && target.lineId === dish.id),
     );
   };
-  const guestKey = apartInSetMenus(setMenus, (dish) => {
-    if (extrasOf(dish).length > 0 || discountsOn(dish).length > 0) return null;
-    const key = tabLinePortionKey(dish, lines);
-    return key === null ? null : JSON.stringify((JSON.parse(key) as unknown[])[0]);
-  });
+  const roleOf = (dish: TabLine) =>
+    setMenus?.setMenus.some(({ lineId }) => lineId === dish.id)
+      ? "set_menu"
+      : setMenus?.dishes.some(({ lineId }) => lineId === dish.id)
+        ? "dish"
+        : null;
+  const counted = (line: TabLine) =>
+    line.unitPrecision === 0 &&
+    /^[1-9]\d*$/.test(trimQuantity(line.quantity)) &&
+    line.listUnitPriceGross === undefined;
+  const price = (line: TabLine) => toScale(decimal(line.unitPriceGross), MONEY_SCALE);
+  const receiptKey = (dish: TabLine) => {
+    const extras = extrasOf(dish);
+    if (discountsOn(dish).length > 0 || ![dish, ...extras].every(counted)) return null;
+    return JSON.stringify([
+      roleOf(dish),
+      dish.customerName,
+      (dish.optionSnapshots ?? []).map((answer) => JSON.stringify(answer)).sort(),
+      price(dish),
+      extras.map((extra) => [
+        extra.customerName,
+        divideDecimal(decimal(extra.quantity), decimal(dish.quantity), 3),
+        price(extra),
+      ]),
+    ]);
+  };
   const placed = new Set<string>();
-  const rows = portionGroups(dishes, guestKey, (dish) => dish.lineNo).map((group) => {
+  const rows = portionGroups(dishes, receiptKey, (dish) => dish.lineNo).flatMap((group) => {
     const first = group[0]!;
     const discounts = group.flatMap(discountsOn);
-    for (const { id } of discounts) placed.add(id);
     const priced = group.flatMap((dish) => [dish, ...extrasOf(dish)]);
-    return {
-      id: first.id,
-      quantity: trimQuantity(sumDecimals(group.map((dish) => decimal(dish.quantity)))),
-      name: first.customerName,
-      price: toScale(sumDecimals(priced.map(tabLineGross)), MONEY_SCALE),
-      discounts: discounts.map(worded),
-    };
+    const total = toScale(sumDecimals(priced.map(tabLineGross)), MONEY_SCALE);
+    const inSetMenu = roleOf(first) === "dish";
+    if (
+      inSetMenu &&
+      !above(total) &&
+      first.listUnitPriceGross === undefined &&
+      discounts.length === 0
+    )
+      return [];
+    for (const { id } of discounts) placed.add(id);
+    return [
+      {
+        id: first.id,
+        quantity: trimQuantity(sumDecimals(group.map((dish) => decimal(dish.quantity)))),
+        name: first.customerName,
+        price: total,
+        surcharge: inSetMenu && above(tabLineGross(first)),
+        discounts: discounts.map(worded),
+      },
+    ];
   });
   return {
     venueName: source.receiptTradingName ?? source.legalName,
