@@ -438,6 +438,56 @@ describe("A part payer's own receipt", () => {
     expect(ownLine(el)).toBeNull();
   });
 
+  /** A table's Pay after An amount's keypad: 30.00 typed, the payer's own-receipt switch on, then
+   * Continue, its quote answered. */
+  async function switchedOn(over: Partial<TillBillPayDialog> = {}) {
+    const el = await mount({
+      tableName: "Table 4",
+      ownReceiptOffered: true,
+      invoiceChoiceOffered: true,
+      invoice: office,
+      savedInvoice: office,
+      ownInvoice: { line: acme, invoice: acmeInvoice },
+      ...over,
+    });
+    const quoted = { kind: "allocated" as const, applied: "30.00", tip: "0.00", change: null };
+    el.addEventListener("bill-pay-quote", (event) => {
+      el.checkedQuote = {
+        request: (event as CustomEvent<TablePayQuoteRequest>).detail,
+        preview: { ...quoted, charged: "30.00" },
+        cash: { ...quoted, change: "0.00", charged: null },
+        refusal: null,
+        revisions: {},
+      };
+    });
+    el.quoteContext = "table bill";
+    el.shadowRoot!.querySelector<HTMLElement>('[data-quiet-pay-way="contribution"]')!.click();
+    await el.updateComplete;
+    const amount = el
+      .shadowRoot!.querySelector('wt-price-input[name="amount"]')!
+      .shadowRoot!.querySelector("input")!;
+    amount.value = "30.00";
+    amount.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    await el.updateComplete;
+    const receipt = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-switch"]>(
+      "[data-amount-receipt] wt-switch",
+    )!;
+    await receipt.updateComplete;
+    receipt.shadowRoot!.querySelector("input")!.click();
+    await el.updateComplete;
+    expect(receipt.checked).toBe(true);
+    el.shadowRoot!.querySelector<HTMLElement>("[data-amount-continue]")!.click();
+    await expect.poll(() => ownLine(el)).not.toBeNull();
+    return el;
+  }
+
+  it("after An amount's switch, Pay draws the payer's line in place of the bill's, with no question", async () => {
+    const el = await switchedOn();
+    expect(onlyLine(el)).toBe(ownLine(el));
+    expect(ownLine(el)!.invoice).toEqual(acme);
+    expect(el.shadowRoot!.querySelector("[data-pay-own-receipt]")).toBeNull();
+  });
+
   it("with no payer's line, as on a device that takes no orders, Yes keeps the bill's line and sends no invoice", async () => {
     const usual = await paying({ ownInvoice: null });
     await answer(usual, "yes");

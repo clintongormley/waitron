@@ -366,6 +366,64 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
           await page.viewport(1280, 900);
         }
       });
+
+      it(`has no violations on Pay after An amount's switch, the payer's line in place of the bill's, in ${locale} at ${width}px`, async () => {
+        setLocale(locale);
+        await page.viewport(width, 900);
+        try {
+          const customer = {
+            name: "Example Trading SL",
+            delivery: { by: "print" as const, printer: "Office" },
+            receiptAllowed: true,
+          };
+          const { el, host } = await mount({
+            quiet: true,
+            way: "whole",
+            tableName: "Table 4",
+            cardReader: "simulator",
+            ownReceiptOffered: true,
+            invoiceChoiceOffered: true,
+            invoice: customer,
+            savedInvoice: customer,
+            ownInvoice: { line: customer },
+          });
+          const quoted = { kind: "allocated" as const, applied: "20.00", tip: "0.00" };
+          el.addEventListener("bill-pay-quote", (event) => {
+            el.checkedQuote = {
+              request: (event as CustomEvent<TablePayQuoteRequest>).detail,
+              preview: { ...quoted, change: null, charged: "20.00" },
+              cash: { ...quoted, change: "0.00", charged: null },
+              refusal: null,
+              revisions: {},
+            };
+          });
+          el.quoteContext = "table bill";
+          await pressed(el, '[data-quiet-pay-way="contribution"]');
+          await typed(el, "amount", "20.00");
+          const receipt = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-switch"]>(
+            "[data-amount-receipt] wt-switch",
+          )!;
+          await receipt.updateComplete;
+          receipt.shadowRoot!.querySelector("input")!.click();
+          await el.updateComplete;
+          await pressed(el, "[data-amount-continue]");
+          const own = () =>
+            el.shadowRoot!.querySelector<LitElement>(
+              "[data-pay-own-invoice] till-pay-invoice-line",
+            );
+          await expect.poll(own).not.toBeNull();
+          await own()!.updateComplete;
+          expect(el.shadowRoot!.querySelectorAll("till-pay-invoice-line")).toHaveLength(1);
+          expect(own()!.shadowRoot!.querySelector("[data-receipt-instead]")).not.toBeNull();
+          await expectNoA11yViolations(host);
+          await page.screenshot({
+            path: `__screenshots__/own-receipt-switched-${locale}-${theme}-${width}.png`,
+          });
+        } finally {
+          setLocale("es-ES");
+          await page.viewport(1280, 900);
+        }
+      });
     }
   }
 
