@@ -425,7 +425,7 @@ describe("a fresh leg on an open give-back, whatever AEAT has said about the ori
       ...before.filter((row) => row.applied >= 500),
     ]);
     expect(correctivesOf(saleId)).toEqual([
-      { type: "R5", by: "differences", purpose: "corrective", customer: null, total: -2500 },
+      { type: "R5", by: "replacement", purpose: "corrective", customer: null, total: -2500 },
     ]);
   });
 

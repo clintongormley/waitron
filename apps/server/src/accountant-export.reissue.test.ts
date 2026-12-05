@@ -52,7 +52,7 @@ describe("accountant workbook after a receipt is made a full invoice", () => {
       originalInvoiceNumber: null,
     });
     expect(link(correction.saleId)).toEqual({
-      invoiceType: "corrective",
+      invoiceType: "restatement",
       correctsSaleId: swap.receipt.saleId,
       originalInvoiceNumber: swap.receipt.number,
     });
