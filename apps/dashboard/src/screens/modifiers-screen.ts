@@ -5,6 +5,7 @@ import { ifDefined } from "lit/directives/if-defined.js";
 import {
   rowActionTail,
   UrlStateController,
+  navigationGuardFor,
   baseStyles,
   pageTitleStyles,
   setContentLanguages,
@@ -20,6 +21,7 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-spinner.js";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
+import "@waitron/ui/src/components/wt-notice.js";
 import "../widgets/option-list-form.js";
 import "../widgets/extra-list-form.js";
 import type {
@@ -42,6 +44,7 @@ import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { extraProductChoices, type ExtraProductChoice } from "../widgets/extra-product-choices.js";
 import { MenuStructureProductEditor } from "../widgets/menu-structure-product-editor.js";
+import { ModifiersEditorHistory, modifierListPath } from "./modifiers-editor-history.js";
 
 type Kind = "extras" | "options";
 
@@ -123,16 +126,9 @@ export class ModifiersScreen extends LitElement {
   @property({ attribute: false }) api!: DashboardApi;
   @property() kind: Kind = "extras";
   @property({ type: Boolean }) canReadCourses = true;
-  readonly #url = new UrlStateController(
-    this,
-    () => {
-      if (this.#url.read("dashboard") !== this.kind) return;
-      this.#linkedList = this.#url.read("list");
-      if (!this.loading && !this.loadError) this.#openLinkedList();
-    },
-    dashboardPath,
-  );
-  #linkedList: string | null = null;
+  readonly #url = new UrlStateController(this, () => this.#restore(), dashboardPath);
+  readonly #editorHistory = new ModifiersEditorHistory(this.#url);
+  @state() private unavailableList = false;
   @state() private extraLists: ExtraListRow[] = [];
   @state() private optionLists: OptionListRow[] = [];
   @state() private products: Product[] = [];
@@ -263,35 +259,58 @@ export class ModifiersScreen extends LitElement {
           setContentLanguages(value);
         }),
       ]);
-      this.#openLinkedList();
     } catch {
       this.#loadFailed = true;
       this.loadError = true;
     } finally {
       this.loading = false;
     }
+    this.#restore();
   }
-  /** A link to a list absent from this page returns to the page's base address. */
-  #openLinkedList(): void {
-    const id = this.#linkedList;
-    if (id === null) return;
-    this.#linkedList = null;
-    if (this.editing?.kind === this.kind && this.editing.value?.id === id) return;
+  #restore(): void {
+    if (this.#url.read("dashboard") !== this.kind) return;
+    const id = this.#url.read("list");
+    if (id === null) {
+      if (this.editing?.value) this.#dismissEditor();
+      return;
+    }
+    if (this.loading || this.loadError || this.editing?.value?.id === id) return;
     const list = this.#lists(this.kind).find((each) => each.id === id);
     if (list) this.#edit(this.kind, list);
-    else this.#url.write({ list: null }, true);
+    else {
+      this.#dismissEditor();
+      this.unavailableList = true;
+      this.#editorHistory.replaceWithList(this.kind);
+    }
   }
-  /** Replaces, so closing an editor a link opened adds no stop to Back. */
+  #openList(id: string): void {
+    if (this.#url.read("dashboard") !== this.kind) return;
+    this.#editorHistory.push(id);
+    if (!navigationGuardFor(window)) this.#restore();
+  }
   #closeEditor(): void {
+    const id = this.editing?.value?.id;
+    if (
+      id === undefined ||
+      this.#url.read("dashboard") !== this.kind ||
+      this.#url.read("list") !== id
+    ) {
+      this.#dismissEditor();
+      return;
+    }
+    this.#editorHistory.close(this.kind, id);
+    if (!navigationGuardFor(window)) this.#restore();
+  }
+  #dismissEditor(): void {
     this.#resetProductEditor();
     this.editing = null;
-    if (this.#url.read("list") !== null) this.#url.write({ list: null }, true);
   }
   #lists(kind: Kind): ModifierList[] {
     return kind === "extras" ? this.extraLists : this.optionLists;
   }
   #edit(kind: Kind, value: ModifierList | null): void {
     this.#resetProductEditor();
+    this.unavailableList = false;
     this.fieldErrors = {};
     this.editing = { kind, value };
   }
@@ -565,7 +584,7 @@ export class ModifiersScreen extends LitElement {
             ><wt-button
               icon="menu-edit"
               data-test=${`edit-${row}-${list.id}`}
-              @click=${() => this.#edit(kind, list)}
+              @click=${() => this.#openList(list.id)}
               >${t("action.edit_dialog")}</wt-button
             >${rowActionTail(true, [
               html`<wt-button
@@ -713,7 +732,9 @@ export class ModifiersScreen extends LitElement {
       .rows=${this.#lists(kind)}
       .columns=${this.#columns(kind)}
       .rowKey=${(list: ModifierList) => list.id}
-      .rowClick=${(list: ModifierList) => this.#edit(kind, list)}
+      .rowHref=${(list: ModifierList) => modifierListPath(kind, list.id)}
+      .rowLinkDraggable=${false}
+      .rowClick=${(list: ModifierList) => this.#openList(list.id)}
       .rowClickLabel=${(list: ModifierList) => `${t("action.edit")}: ${list.name}`}
       .emptyMessage=${t(`${kind}.empty`)}
       >${this.#lists(kind).length === 0 ? this.#renderAdd(kind, "empty-action") : nothing}</wt-data-table
@@ -740,6 +761,7 @@ export class ModifiersScreen extends LitElement {
       <p class="description">
         ${t(`${kind}.description`)} <a href=${`/${other}`}>${t(`${other}.title`)}</a>.
       </p>
+      ${this.unavailableList ? html`<wt-notice duration="0">${t("modifiers.list_unavailable")}</wt-notice>` : nothing}
       ${this.loading ? html`<p role="status">${t(`${kind}.loading`)}</p>` : nothing}
       ${
         this.loadError
@@ -826,7 +848,7 @@ export class ModifiersScreen extends LitElement {
     if (!viewing) return;
     const list = this.#lists(viewing.kind).find((each) => each.id === viewing.id);
     this.#closeModal("view");
-    if (list) this.#edit(viewing.kind, list);
+    if (list) this.#openList(list.id);
   }
 }
 declare global {

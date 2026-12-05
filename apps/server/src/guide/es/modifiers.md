@@ -3,6 +3,10 @@
 Cuando varios platos ofrecen los mismos añadidos, o la misma forma de prepararlos, crea la lista una
 vez en **Extras** u **Opciones**, en **Productos y cartas**, y asígnala a cada producto.
 
+Selecciona la fila de una lista guardada para editarla. Para mantener tu sitio en la biblioteca,
+haz clic en la fila con Ctrl (Comando en Mac) para abrir el editor en otra pestaña. Atrás cierra
+el editor que abriste desde la lista.
+
 ## Elige entre extras y opciones {#kinds}
 
 Abre **Extras** y pulsa **Añadir lista de extras** para ofrecer productos que quieres cobrar por

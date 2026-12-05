@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { LitElement, html } from "lit";
 import { LiveData, tableNoMatches } from "@waitron/dashboard-kit";
 import {
   cleanupWidgets,
@@ -16,7 +17,7 @@ import {
   formMessageOf,
   tableSearchInput,
 } from "@waitron/ui/src/test-helpers.js";
-import { setHelpMode, WtCombobox } from "@waitron/ui";
+import { LeaveController, NavigationGuard, setHelpMode, WtCombobox } from "@waitron/ui";
 import { ModifiersScreen } from "./modifiers-screen.js";
 import type {
   DashboardApi,
@@ -178,6 +179,7 @@ async function mount(
   client = api(),
   kind: "extras" | "options" = location.pathname.split("/")[1] === "options" ? "options" : "extras",
 ) {
+  if (location.pathname.split("/")[1] !== kind) history.replaceState(null, "", `/${kind}`);
   const { el } = await mountWidget<ModifiersScreen>("dashboard-modifiers-screen", {
     api: client,
     kind,
@@ -330,6 +332,7 @@ describe("a path naming one list", () => {
   });
 
   it("opens nothing for a list it does not hold, and drops it from the path without a history entry", async () => {
+    setLocale("en-GB");
     history.replaceState(null, "", "/options/list/gone");
     const push = vi.spyOn(history, "pushState");
     onTestFinished(() => push.mockRestore());
@@ -337,6 +340,10 @@ describe("a path naming one list", () => {
     await vi.waitFor(() => expect(location.pathname).toBe("/options"));
     expect(optionForm(el).open).toBe(false);
     expect(push).not.toHaveBeenCalled();
+    const notice = page.getByText("This list is no longer available.", { exact: true });
+    expect(notice.query()?.checkVisibility()).toBe(true);
+    await page.getByRole("button", { name: "Add options list", exact: true }).click();
+    expect(notice.query()).toBeNull();
   });
 
   it("drops the list from the path, without a history entry, when its editor closes", async () => {
@@ -367,7 +374,7 @@ describe("a path naming one list", () => {
     expect(location.pathname).toBe("/extras");
   });
 
-  it("leaves the path alone when a row opens an editor", async () => {
+  it("opens the editor in one history step, closes on Back and reopens on Forward", async () => {
     history.replaceState(null, "", "/options");
     const push = vi.spyOn(history, "pushState");
     onTestFinished(() => push.mockRestore());
@@ -380,8 +387,14 @@ describe("a path naming one list", () => {
     });
     await el.updateComplete;
     expect(optionForm(el).open).toBe(true);
+    expect(location.pathname).toBe("/options/list/o1");
+    expect(push).toHaveBeenCalledOnce();
+    history.back();
+    await vi.waitFor(() => expect(optionForm(el).open).toBe(false));
     expect(location.pathname).toBe("/options");
-    expect(push).not.toHaveBeenCalled();
+    history.forward();
+    await vi.waitFor(() => expect(optionForm(el).open).toBe(true));
+    expect(location.pathname).toBe("/options/list/o1");
   });
 
   it("keeps the editor and its shown refusal when the address comes back naming the same list", async () => {
@@ -841,7 +854,8 @@ it("opens an options editor from its row and Used by's blank space, while its co
   expect(optionForm(el).open).toBe(true);
   expect(optionForm(el).value).toEqual(optionList);
   optionForm(el).dispatchEvent(new CustomEvent("wt-cancel", { bubbles: true, composed: true }));
-  await el.updateComplete;
+  await vi.waitFor(() => expect(optionForm(el).open).toBe(false));
+  await afterDialogCloses(el);
 
   const usedBy = row.querySelector<HTMLElement>("td:nth-child(3)")!;
   const opens = countRowOpens(options);
@@ -852,7 +866,8 @@ it("opens an options editor from its row and Used by's blank space, while its co
   expect(optionForm(el).value).toEqual(optionList);
   expect(detailModal(el).open).toBe(false);
   optionForm(el).dispatchEvent(new CustomEvent("wt-cancel", { bubbles: true, composed: true }));
-  await el.updateComplete;
+  await vi.waitFor(() => expect(optionForm(el).open).toBe(false));
+  await afterDialogCloses(el);
 
   const count = countRowOpens(options);
   await userEvent.click(usedBy.querySelector<HTMLElement>('[data-test="used-by-option-o1"]')!);
@@ -895,7 +910,8 @@ it("opens an extras editor from its row and Used by's blank space, while its cou
   expect(extraForm(el).open).toBe(true);
   expect(extraForm(el).value).toEqual(extraList);
   extraForm(el).dispatchEvent(new CustomEvent("wt-cancel", { bubbles: true, composed: true }));
-  await el.updateComplete;
+  await vi.waitFor(() => expect(extraForm(el).open).toBe(false));
+  await afterDialogCloses(el);
 
   // A real pointer press at the items cell's middle; `force` skips Playwright's check that the cell
   // itself is topmost, so the browser's own hit test decides what the press reaches.
@@ -904,7 +920,8 @@ it("opens an extras editor from its row and Used by's blank space, while its cou
   expect(extraForm(el).open).toBe(true);
   expect(extraForm(el).value).toEqual(extraList);
   extraForm(el).dispatchEvent(new CustomEvent("wt-cancel", { bubbles: true, composed: true }));
-  await el.updateComplete;
+  await vi.waitFor(() => expect(extraForm(el).open).toBe(false));
+  await afterDialogCloses(el);
 
   const usedBy = row.querySelector<HTMLElement>("td:nth-child(3)")!;
   const opens = countRowOpens(extras);
@@ -915,7 +932,8 @@ it("opens an extras editor from its row and Used by's blank space, while its cou
   expect(extraForm(el).value).toEqual(extraList);
   expect(detailModal(el).open).toBe(false);
   extraForm(el).dispatchEvent(new CustomEvent("wt-cancel", { bubbles: true, composed: true }));
-  await el.updateComplete;
+  await vi.waitFor(() => expect(extraForm(el).open).toBe(false));
+  await afterDialogCloses(el);
 
   const count = countRowOpens(extras);
   await userEvent.click(usedBy.querySelector<HTMLElement>('[data-test="used-by-extra-e1"]')!);
@@ -958,13 +976,17 @@ describe.each([
     };
   }
 
-  it.each(["{Enter}", " "])("opens its editor from the keyboard (%s)", async (key) => {
+  it("offers one named link and opens its own editor after slight pointer movement", async () => {
     const el = await mount(api(), tab);
     const { row: tr } = await rowOf(el);
-    const activator = tr.querySelector<HTMLElement>(".row-activate")!;
-    expect(activator.getAttribute("aria-label")).toBe(`${t("action.edit")}: ${list.name}`);
-    activator.focus();
-    await userEvent.keyboard(key);
+    const links = [...tr.querySelectorAll<HTMLAnchorElement>('a[href]:not([aria-hidden="true"])')];
+    expect(links.map((link) => [link.pathname, link.getAttribute("aria-label")])).toEqual([
+      [`/${tab}/list/${id}`, `${t("action.edit")}: ${list.name}`],
+    ]);
+    await userEvent.dragAndDrop(links[0]!, links[0]!, {
+      sourcePosition: { x: 8, y: 12 },
+      targetPosition: { x: 20, y: 12 },
+    });
     await el.updateComplete;
     expect(formOf(el).open).toBe(true);
     expect(formOf(el).value).toEqual(list);
@@ -981,6 +1003,7 @@ describe.each([
     expect(form.open).toBe(true);
     form.dispatchEvent(new CustomEvent("wt-cancel", { detail: {}, bubbles: true, composed: true }));
     await vi.waitFor(() => expect(form.open).toBe(false));
+    await vi.waitFor(() => expect(location.pathname).toBe(`/${tab}`));
     await afterDialogCloses(el);
     expect(found.shadowRoot.activeElement).toBe(activator);
   });
@@ -1014,6 +1037,7 @@ describe.each([
     expect(formOf(el).open).toBe(true);
     expect(formOf(el).value).toEqual(list);
     expect(deleteDialog(el).open).toBe(false);
+    expect(location.pathname).toBe(`/${tab}/list/${id}`);
   });
 });
 
@@ -1156,6 +1180,76 @@ function extraProductApi(overrides: Partial<DashboardApi> = {}) {
     ...overrides,
   });
 }
+
+class ModifiersLeaveApp extends LitElement {
+  readonly leave = new LeaveController(this);
+  api!: DashboardApi;
+
+  override render() {
+    return html`<dashboard-modifiers-screen .api=${this.api}></dashboard-modifiers-screen>
+      ${this.leave.render({
+        heading: t("unsaved.heading"),
+        message: t("unsaved.message"),
+        keepLabel: t("unsaved.keep"),
+        discardLabel: t("unsaved.discard"),
+      })}`;
+  }
+}
+customElements.define("modifiers-leave-app", ModifiersLeaveApp);
+
+async function mountGuardedExtras() {
+  setLocale("en-GB");
+  const { el: app } = await mountWidget<ModifiersLeaveApp>("modifiers-leave-app", {
+    api: extraProductApi(),
+  });
+  const guard = new NavigationGuard(window, {
+    isDirty: () => app.leave.coordinator.isDirty(),
+    request: (proceed, signal) =>
+      app.leave.coordinator.request({ scopes: "all", reason: "navigation", proceed, signal }),
+  });
+  onTestFinished(() => guard.dispose());
+  const el = app.shadowRoot!.querySelector("dashboard-modifiers-screen")!;
+  await vi.waitFor(() => expect(table(el, "extra-lists")).not.toBeNull());
+  await clickInTable(el, "extra-lists", "edit-extra-e1");
+  await fillExtraDraftField(extraForm(el), "name", "Draft list name");
+  return el;
+}
+
+it("keeps dirty Extras drafts on Stay and closes both editors when Back is accepted", async () => {
+  const el = await mountGuardedExtras();
+  expect(location.pathname).toBe("/extras/list/e1");
+  const product = await openExtraProductEditor(el);
+  await fillExtraDraftField(product, "name", "Draft product name");
+  const prompt = page.getByRole("dialog", { name: t("unsaved.heading") });
+
+  history.back();
+  await expect.element(prompt).toBeVisible();
+  await page.getByRole("button", { name: t("unsaved.keep"), exact: true }).click();
+  await expect.element(prompt).not.toBeInTheDocument();
+  expect(location.pathname).toBe("/extras/list/e1");
+  expect(extraForm(el).open).toBe(true);
+  expect(product.open).toBe(true);
+
+  history.back();
+  await expect.element(prompt).toBeVisible();
+  await page.getByRole("button", { name: t("unsaved.discard"), exact: true }).click();
+  await vi.waitFor(() => expect(extraForm(el).open).toBe(false));
+  expect(location.pathname).toBe("/extras");
+  expect(product.isConnected).toBe(false);
+});
+
+it("discards a dirty Extras draft and returns to the list on explicit Cancel", async () => {
+  const el = await mountGuardedExtras();
+  expect(location.pathname).toBe("/extras/list/e1");
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await vi.waitFor(() => expect(location.pathname).toBe("/extras"));
+  expect(extraForm(el).open).toBe(false);
+  expect(page.getByRole("dialog", { name: t("unsaved.heading") }).query()).toBeNull();
+  history.forward();
+  await vi.waitFor(() => expect(extraForm(el).open).toBe(true));
+  expect(location.pathname).toBe("/extras/list/e1");
+  expect(extraForm(el).value?.name).toBe("Breads");
+});
 
 it("adds a newly saved measured product to the existing draft after retrying its read", async () => {
   setLocale("en-GB");
@@ -1366,6 +1460,7 @@ it("updates the options list with its save body and commits the full draft", asy
   const client = api();
   const el = await mount(client, "options");
   await clickInTable(el, "option-lists", "edit-option-o1");
+  expect(location.pathname).toBe("/options/list/o1");
   const form = optionForm(el);
   const closeSaved = vi.spyOn(form, "closeSaved");
   const value = { ...optionList, name: "Doneness" };
@@ -1389,6 +1484,7 @@ it("updates the options list with its save body and commits the full draft", asy
   expect(client.updateOptionList).toHaveBeenCalledWith("o1", body);
   expect(closeSaved).toHaveBeenCalledWith(value);
   expect(client.createOptionList).not.toHaveBeenCalled();
+  await vi.waitFor(() => expect(location.pathname).toBe("/options"));
 });
 
 it("keeps a refused save in the form and puts the refusal beside the field it names", async () => {
@@ -1488,7 +1584,9 @@ it("shows a field-less refusal in the options form's bottom message and keeps it
   expect(form.open).toBe(true);
 });
 
-it("closes an editor the form cancels", async () => {
+it("opens and cancels Add without making a history entry", async () => {
+  const push = vi.spyOn(history, "pushState");
+  onTestFinished(() => push.mockRestore());
   const el = await mount();
   el.shadowRoot!.querySelector<HTMLElement>('[data-test="add-extra-list"]')!.click();
   await el.updateComplete;
@@ -1497,6 +1595,7 @@ it("closes an editor the form cancels", async () => {
   form.dispatchEvent(new CustomEvent("wt-cancel", { detail: {}, bubbles: true, composed: true }));
   await el.updateComplete;
   expect(form.open).toBe(false);
+  expect(push).not.toHaveBeenCalled();
 });
 
 // ---------------------------------------------------------------------------
