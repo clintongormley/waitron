@@ -510,9 +510,9 @@ export type CashHostScreen = Omit<
 /** The full-screen Cash a dialog shows in place of its sheet: the cash chosen, its leave-guard draft
  * and the keypad fitted to the screen. Back leaves it without asking. */
 export class CashPayHost {
-  shown = false;
-  tendered = "";
-  typed = false;
+  #shown = false;
+  #tendered = "";
+  #typed = false;
   readonly #host: LitElement;
   readonly #fit: CashFit;
   #draft?: DraftScope<string>;
@@ -522,15 +522,24 @@ export class CashPayHost {
     this.#fit = new CashFit(host, compactKeys(host));
   }
 
+  get shown(): boolean {
+    return this.#shown;
+  }
+
+  /** The cash chosen, as the tile or the keypad gave it. */
+  get tendered(): string {
+    return this.#tendered;
+  }
+
   open(leave: LeaveCoordinator | undefined): void {
-    this.shown = true;
+    this.#shown = true;
     this.#draft ??= cashDraft(
       leave,
       this.#host,
-      () => this.tendered,
+      () => this.#tendered,
       (value) => {
-        this.tendered = value;
-        this.typed = false;
+        this.#tendered = value;
+        this.#typed = false;
         this.#host.requestUpdate();
       },
     );
@@ -540,9 +549,9 @@ export class CashPayHost {
   /** Leaves Cash and drops its cash, asking nothing. */
   close(): void {
     this.release();
-    this.tendered = "";
-    this.typed = false;
-    this.shown = false;
+    this.#tendered = "";
+    this.#typed = false;
+    this.#shown = false;
     this.#host.requestUpdate();
   }
 
@@ -561,16 +570,16 @@ export class CashPayHost {
     const { edited, ...shown } = screen;
     const read = (value: string, typed: boolean) => {
       if (screen.busy) return;
-      this.tendered = value;
-      this.typed = typed;
+      this.#tendered = value;
+      this.#typed = typed;
       this.#draft?.changed();
       edited?.();
       this.#host.requestUpdate();
     };
     return cashPay({
       ...shown,
-      tendered: this.tendered,
-      typed: this.typed,
+      tendered: this.#tendered,
+      typed: this.#typed,
       compactKeys: this.#fit.compactKeys,
       crowded: this.#fit.crowded,
       choose: (amount) => read(amount, false),

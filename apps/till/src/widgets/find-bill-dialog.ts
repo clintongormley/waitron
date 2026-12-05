@@ -161,9 +161,7 @@ export class TillFindBillDialog extends LitElement {
   }
 
   override disconnectedCallback(): void {
-    this.#scope?.dispose();
-    this.#scope = undefined;
-    this.#cash.release();
+    this.#dropDrafts();
     this.#leave = undefined;
     this.#generation++;
     super.disconnectedCallback();
@@ -178,10 +176,8 @@ export class TillFindBillDialog extends LitElement {
       (changed.has("confirmationTender") || changed.has("unconfirmed"))
     ) {
       const tender = this.confirmationTender;
-      if (tender.method === "cash") {
-        this.method = "cash";
-      } else if (tender.method === "card") {
-        this.method = "card";
+      this.method = tender.method;
+      if (tender.method === "card") {
         this.externalRef = tender.externalRef ?? "";
         this.outside = outsideCardValues(tender);
       }
@@ -209,6 +205,12 @@ export class TillFindBillDialog extends LitElement {
     });
     this.#scope?.commit(this.#baseline);
     if (this.#cash.shown) this.#cash.open(this.#leave);
+  }
+
+  #dropDrafts(): void {
+    this.#scope?.dispose();
+    this.#scope = undefined;
+    this.#cash.release();
   }
 
   /** A payment awaiting its answer keeps its own method, so its retry can be sent as it was. */
@@ -243,16 +245,12 @@ export class TillFindBillDialog extends LitElement {
     if (event && event.target !== event.currentTarget) return;
     if (!this.isConnected || !this.active || this.busy || this.unconfirmed) return;
     this.active = false;
-    this.#scope?.dispose();
-    this.#scope = undefined;
-    this.#cash.release();
+    this.#dropDrafts();
     this.#emit("find-bill-close", this.#closingTo);
   }
 
   closeSaved(): void {
-    this.#scope?.dispose();
-    this.#scope = undefined;
-    this.#cash.release();
+    this.#dropDrafts();
     this.active = false;
     this.shadowRoot!.querySelector<WtDialog>("wt-dialog")!.closeAfter("saved");
   }
@@ -315,7 +313,7 @@ export class TillFindBillDialog extends LitElement {
   }
 
   #cashShown(): boolean {
-    return this.#cash.shown && !this.unconfirmed && this.selected !== null;
+    return this.#cash.shown && !this.unconfirmed;
   }
 
   #openCash(): void {
@@ -328,15 +326,11 @@ export class TillFindBillDialog extends LitElement {
     this.#cash.close();
   }
 
-  /** The cash to send, checked at the press; null when there is none to send yet. */
+  /** The cash to send, checked at the press; null when there is none to send. */
   #cashToSend(bill: BillLookupRow): string | null {
     if (this.unconfirmed)
       return this.confirmationTender?.method === "cash" ? this.confirmationTender.amount : null;
     if (!this.#owes(bill)) return bill.stillOwed;
-    if (!this.#cash.shown) {
-      this.#openCash();
-      return null;
-    }
     const { valid, short } = cashCheck(this.#cash.tendered, bill.stillOwed);
     return valid && !short ? typedAmount(this.#cash.tendered) : null;
   }
@@ -345,6 +339,10 @@ export class TillFindBillDialog extends LitElement {
     const bill = this.selected;
     if (!this.isConnected || !this.active || bill === null || this.busy) return;
     if (!this.#methods().includes(this.method)) return;
+    if (this.method === "cash" && !this.unconfirmed && this.#owes(bill) && !this.#cash.shown) {
+      this.#openCash();
+      return;
+    }
     const cash = this.method === "cash" ? this.#cashToSend(bill) : null;
     if (this.method === "cash" && cash === null) return;
     this.#emit("find-bill-pay", {
