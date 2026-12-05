@@ -3509,6 +3509,24 @@ The retained measurement inputs showed no relevant overlapping incident or downl
 the accepted jobs' slowest checkouts were at most 10 seconds. This exception supplies initial
 weights, not a measured speed improvement.
 
+**5 December 2026, A1870.** The Till table uses 42 passing, coverage-on jobs from
+[nightly 45099556798](https://github.com/clintongormley/waitron/actions/runs/45099556798),
+[45311390022](https://github.com/clintongormley/waitron/actions/runs/45311390022),
+[45532039292](https://github.com/clintongormley/waitron/actions/runs/45532039292),
+[46215159722](https://github.com/clintongormley/waitron/actions/runs/46215159722),
+[46560812014](https://github.com/clintongormley/waitron/actions/runs/46560812014) and
+[46794740946](https://github.com/clintongormley/waitron/actions/runs/46794740946).
+The sampled checkouts took at most ten seconds, the job logs showed no download HTTP 5xx,
+and the GitHub incident history showed no overlapping incident for the services named in the
+qualification rule. Vitest discovered 800 distinct Till test files. The old table covered 569.
+The refresh covers 773, leaving three to four estimated files per shard in the local packing.
+The old table weighed `src/till-app.test.ts` at 119.8 s. Vitest listed 1,131 cases at
+`b36fabffd0` and 1,315 at `8bfb00275b`. The file took 271.4 s in a passing
+[5 December coverage job](https://github.com/clintongormley/waitron/actions/runs/47478999585/job/145545396915).
+The median across the six qualified samples is 200.9 s. The wide order and offline navigation
+files get measured weights of 73.9 s and 49.4 s. The hosted coverage run measures the finished
+packing with the existing 360-second deadline.
+
 An absent-file warning means a discovered path has no timing row. It still runs, estimated at the
 table's mean and started before known files in its shard. New tests since the sampled nightlies
 can therefore warn immediately. Retained rows for retired files do not create test specifications;
