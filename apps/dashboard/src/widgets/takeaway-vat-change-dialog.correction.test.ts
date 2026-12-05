@@ -152,14 +152,19 @@ it("refuses a day before the earliest as before when the host gives no today", a
   expect(from().error).toBe("The earliest day for a scheduled change is 30 Nov 2026.");
 });
 
-it("words a server refusal of a correction's day as today's day being refused", async () => {
-  const { el, rate, from, save } = await fixture();
+it("says a correction's day is no longer before today when the server refuses it", async () => {
+  const { el, saved, rate, from, save } = await fixture();
   await chooseOption(rate(), "21");
   await setFrom(el, from(), "2026-11-28");
   await userEvent.click(save());
+  expect(saved).toHaveBeenCalledExactlyOnceWith({
+    rate: "21",
+    from: "2026-11-28",
+    correction: true,
+  });
   el.refusal = { code: "product.invalid", params: { field: "takeawayVatFrom" } };
   await el.updateComplete;
-  expect(from().error).toBe(TODAY_REFUSED);
+  expect(from().error).toBe("That day is no longer before today.");
 });
 
 const DAY_MOVED = "Today's date changed while this window was open.";
