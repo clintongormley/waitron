@@ -1,6 +1,11 @@
 import { and, eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { previewCorrectionAmounts, recordCorrection, recordSale } from "@waitron/core";
+import {
+  previewCorrectionAmounts,
+  recordCorrection,
+  recordReplacement,
+  recordSale,
+} from "@waitron/core";
 import {
   seedFullInvoiceRestatement,
   seedReceiptCorrectionByDifferences,
@@ -31,6 +36,7 @@ import {
   seriesId as brandSeriesId,
   type SaleId,
 } from "@waitron/shared";
+import { refusedByAeat } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
 import { AS_ADMITTED } from "./invoice-correction-legs.js";
 import { readRestatedInvoice } from "./restated-invoice.js";
 import { receiptFigures } from "./receipt-facts.js";
@@ -525,6 +531,42 @@ describe("readRestatedInvoice", () => {
         { lineGross: 600, discount: "1.33" },
       ],
       reductions: [],
+      total: "7.00",
+    });
+  });
+
+  it("puts in a reduction a give-back that named no dish, opened on a receipt and filed against its replacement", async () => {
+    const receipt = await issue(BEER_AND_CHIPS, "9.00");
+    const replacement = await withTransaction(v.db, async (tx) => {
+      const session = await signedIn(tx);
+      await refusedByAeat(tx, receipt);
+      return (
+        await recordReplacement(tx, v.backend, {
+          origin: v.cfg.origin,
+          operationDescription: "Restaurant service",
+          nodeId: v.cfg.nodeId,
+          seriesId: await correctiveSeries(tx),
+          correctsSaleId: receipt,
+          authz: { sessionId: session.id },
+          clock: v.clock,
+        })
+      ).saleId;
+    });
+    const ids = (await linesOf(replacement)).map((row) => row.id);
+    const goodwill = await giveBack(receipt, "2.00", ids);
+    await givenBackAs(receipt, goodwill, 200, null);
+
+    const [filed] = await v.db
+      .select({ correctsSaleId: sales.correctsSaleId, restatesSaleId: sales.restatesSaleId })
+      .from(sales)
+      .where(eq(sales.id, goodwill));
+    expect(filed).toEqual({ correctsSaleId: replacement, restatesSaleId: replacement });
+    expect(discountsAndReductions(await read(goodwill))).toEqual({
+      rows: [
+        { lineGross: 300, discount: "0.00" },
+        { lineGross: 600, discount: "0.00" },
+      ],
+      reductions: [{ rate: "10.00", gross: "2.00", base: "1.82", tax: "0.18" }],
       total: "7.00",
     });
   });
