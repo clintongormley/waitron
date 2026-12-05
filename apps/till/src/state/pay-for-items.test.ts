@@ -226,9 +226,7 @@ describe("itemsRefusal", () => {
     setLocale("es");
     expect(
       refusalText(itemsRefusal({ code: "set_menu.moves_with_set_menu", dishName: "Flan" })),
-    ).toBe(
-      "Flan solo se puede pagar junto con su menú. Elige todos los platos del menú o deja Flan en esta cuenta.",
-    );
+    ).toBe(t("bill_pay.items_set_menu_dish", "es").replaceAll("{dishName}", "Flan"));
   });
 
   it("names invalid customer details for the invoice when paying for items", () => {
