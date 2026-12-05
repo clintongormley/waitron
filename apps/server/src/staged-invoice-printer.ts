@@ -1,11 +1,9 @@
 import "./errors.js";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import {
-  billAdvances,
   isReceiptPrinter,
   printers,
   sales,
-  workingOrders,
   type StagedInvoiceDelivery,
   type Transaction,
 } from "@waitron/db";
@@ -14,6 +12,8 @@ import { readInvoicePrinterChoices } from "./document-printer-offers.js";
 import {
   printerLookup,
   resolveInvoicePrinter,
+  joinSaleDelivery,
+  SALE_DELIVERY,
   type DevicePrinter,
   type InvoiceFallback,
   type PrinterLookup,
@@ -112,28 +112,24 @@ export function savedElsewhere(saved: StagedInvoiceDelivery, deviceId: string): 
   return saved.medium !== "email" && saved.deviceId !== deviceId;
 }
 
-/** The bill of a sale read with `bill_advances` joined on its advance sale: its own working order,
- * else the bill an advance was paid on. */
-export const saleBill = sql`coalesce(${sales.workingOrderId}, ${billAdvances.workingOrderId})`;
-
 /** Sale `saleId`'s staged full invoice as the sale's device issues it, an advance's being its
- * bill's; null for a simplified invoice or no saved choice. */
+ * payment's; null for a simplified invoice or no saved choice. */
 export async function usedSaleInvoiceDelivery(
   tx: Transaction,
   saleId: string,
 ): Promise<{ used: UsedInvoiceDelivery; operatorId: string | null } | null> {
-  const [sale] = await tx
-    .select({
-      recipient: sales.counterpartyTaxId,
-      operatorId: sales.operatorId,
-      deviceId: sales.deviceId,
-      delivery: workingOrders.invoiceDelivery,
-    })
-    .from(sales)
-    .leftJoin(billAdvances, eq(billAdvances.advanceSaleId, sales.id))
-    .leftJoin(workingOrders, eq(workingOrders.id, saleBill))
-    .where(eq(sales.id, saleId));
-  if (sale?.recipient == null || sale.delivery == null) return null;
+  const [sale] = await joinSaleDelivery(
+    tx
+      .select({
+        recipient: sales.counterpartyTaxId,
+        operatorId: sales.operatorId,
+        deviceId: sales.deviceId,
+        delivery: SALE_DELIVERY,
+      })
+      .from(sales)
+      .$dynamic(),
+  ).where(eq(sales.id, saleId));
+  if (sale?.recipient == null || sale.delivery === null) return null;
   return {
     used: await usedInvoiceDelivery(tx, sale.delivery, sale.deviceId),
     operatorId: sale.operatorId,

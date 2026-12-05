@@ -27,7 +27,6 @@ import {
   saleVoids,
   unpaidDepartures,
   withTransaction,
-  workingOrders,
 } from "@waitron/db";
 import type { Database, Transaction } from "@waitron/db";
 import {
@@ -46,11 +45,12 @@ import {
   enqueueOriginalReceipt,
   printerLookup,
   resolveInvoicePrinter,
+  joinSaleDelivery,
+  SALE_DELIVERY,
 } from "./receipt-print.js";
 import type { LayOutSaleReceipt } from "./receipt-print.js";
 import type { FiscalBackend } from "@waitron/fiscal";
 import {
-  saleBill,
   saleReceiptLookup,
   savedElsewhere,
   usedInvoiceDelivery,
@@ -245,7 +245,7 @@ function hasOriginalJob(q: Transaction, saleId: SQLiteColumn): SQL {
  * for an advance.
  */
 export function owedSales(q: Transaction, nodeId: string, now: Date, saleId?: string) {
-  return (
+  return joinSaleDelivery(
     q
       .select({
         saleId: sql<string>`${sales.id}`,
@@ -253,23 +253,21 @@ export function owedSales(q: Transaction, nodeId: string, now: Date, saleId?: st
         workingOrderId: sql<string | null>`${sales.workingOrderId}`,
         issuedAt: sql<string>`${sales.issuedAt}`,
         recipient: sql<string | null>`${sales.counterpartyTaxId}`,
-        delivery: workingOrders.invoiceDelivery,
+        delivery: SALE_DELIVERY,
       })
       // A one-sale read goes by its id; the day's read names its index as `givenUpOriginals` does.
       .from(saleId === undefined ? sql`${sales} indexed by sales_issued_idx` : sales)
-      .leftJoin(billAdvances, eq(billAdvances.advanceSaleId, sales.id))
-      .leftJoin(workingOrders, eq(workingOrders.id, saleBill))
-      .where(
-        and(
-          gte(sales.issuedAt, new Date(now.getTime() - OWED_FOR_MS).toISOString()),
-          saleId === undefined ? undefined : eq(sales.id, saleId),
-          eq(sales.source, "device"),
-          or(isNotNull(sales.workingOrderId), isNotNull(billAdvances.advanceSaleId)),
-          thisInstallation(nodeId),
-          not(hasOriginalJob(q, sales.id)),
-          stillOwed(q, sales.id),
-        ),
-      )
+      .$dynamic(),
+  ).where(
+    and(
+      gte(sales.issuedAt, new Date(now.getTime() - OWED_FOR_MS).toISOString()),
+      saleId === undefined ? undefined : eq(sales.id, saleId),
+      eq(sales.source, "device"),
+      or(isNotNull(sales.workingOrderId), isNotNull(billAdvances.advanceSaleId)),
+      thisInstallation(nodeId),
+      not(hasOriginalJob(q, sales.id)),
+      stillOwed(q, sales.id),
+    ),
   );
 }
 

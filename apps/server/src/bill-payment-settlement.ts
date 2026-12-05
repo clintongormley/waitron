@@ -16,7 +16,7 @@ import {
   isAppError,
   diskFullIn,
 } from "@waitron/shared";
-import { inArray, eq, and } from "drizzle-orm";
+import { inArray, eq, and, sql } from "drizzle-orm";
 import type { AdvanceCredit } from "./advance-deduction.js";
 import { issueAdvance, advanceWithOpenCorrection } from "./bill-advances.js";
 import { ZERO, money } from "./bill-allocation.js";
@@ -121,12 +121,13 @@ async function latestAcceptance(
 }
 /**
  * Issue `payment`'s advance when it is one: its payer wants their own receipt, the bill has no
- * invoice (neither before it nor from it), and the meal less the bill's advances less the received
- * money of its payments with no advance, this one's included, still leaves something owed. A flagged
- * payment that pays the bill off is part of the rest's invoice, even while that cannot be issued.
- * `figures` are the bill's as they stand, when the caller has read them; it calls this only when
- * no invoice of the bill was issued or settled since. Runs in the payment's transaction, so a
- * refused advance takes the payment back with it.
+ * invoice (neither before it nor from it), and the meal less the received money of this payment
+ * and of the payments received by the time its row was written (each advance by what is left of
+ * it) still leaves something owed. Which payments were received by then is read from the order the
+ * database wrote them in, never from a clock ({@link receivedBefore}). A flagged payment that paid
+ * the bill off is part of the rest's invoice. `figures` are the bill's as they stand, when the
+ * caller has read them; it calls this only when no invoice of the bill was issued or settled
+ * since. Runs in the payment's transaction, so a refused advance takes the payment back with it.
  */
 export async function issueAdvanceIfOwed(
   tx: Transaction,
@@ -142,11 +143,34 @@ export async function issueAdvanceIfOwed(
   const { held, advances } = await readHeld(tx, [workingOrderId], figures?.advances);
   const bill = figures ?? (await readBillFigures(tx, workingOrderId, advances));
   if (bill.issued !== undefined || advances.payments.has(payment.id)) return;
-  // Each advance counts by what is left of it, and every other received payment by its money.
-  const { received } = fundsOf(workingOrderId, ZERO, held);
+  const receivedByThen = await receivedBefore(tx, payment);
+  const { received } = fundsOf(
+    workingOrderId,
+    ZERO,
+    held.filter(({ row }) => row.id === payment.id || receivedByThen(row)),
+  );
   const left = subtractDecimal(bill.meal, received);
   if (compareDecimal(left, ZERO) <= 0) return;
   await issueAdvance(tx, deps, cfg, payment, printers);
+}
+/**
+ * A test of whether a received payment of `payment`'s bill was received before `payment`'s row was
+ * written. A row's `rowid` is the order the database wrote it in: `bill_payments` rows are never
+ * deleted. A payment received as its row was written was received by then when its `rowid` is
+ * lower; a reader card, received later in {@link completeBillPayment}, when the highest `rowid` at
+ * its receipt, its `received_after_row`, is lower.
+ */
+async function receivedBefore(
+  tx: Transaction,
+  payment: PaymentRow,
+): Promise<(row: PaymentRow) => boolean> {
+  const rows = await tx
+    .select({ id: billPayments.id, written: sql<number>`${billPayments}.rowid` })
+    .from(billPayments)
+    .where(eq(billPayments.workingOrderId, payment.workingOrderId));
+  const written = new Map(rows.map(({ id, written }) => [id, written]));
+  const own = written.get(payment.id)!;
+  return (row) => row.state === "received" && (row.receivedAfterRow ?? written.get(row.id)!) < own;
 }
 type IssueOptions = {
   moneyMoved?: boolean;
@@ -645,6 +669,7 @@ export async function completeBillPayment(
       tip: actual === undefined ? undefined : actual - applied!,
       state: "received",
       receivedAt: receivedAt.toISOString(),
+      receivedAfterRow: sql<number>`(select max(rowid) from ${billPayments})`,
       ...attestationColumns(attestation),
     })
     .where(eq(billPayments.id, billPaymentId))
@@ -653,6 +678,9 @@ export async function completeBillPayment(
   const takenAt = { ...cfg, origin: storedDeviceOrigin(payment!) };
   const printers = printerLookup(tx, takenAt.origin);
   await recordBillDrawerPayment(tx, takenAt, payment!, printers);
+  // Before the bill's invoice: money received while this card waited may have paid the rest, and
+  // that invoice then takes this card's advance off instead of filing its money.
+  await issueAdvanceIfOwed(tx, deps, takenAt, payment!, printers, undefined);
   const issued = await issueWhenFullyPaid(
     tx,
     deps,
@@ -661,9 +689,6 @@ export async function completeBillPayment(
     payment!.requestedBy,
     { moneyMoved: true, paymentUnderWay: true, guestCount, datedByLatestAcceptance, printers },
   );
-  // An invoice issued or settled is answered, so with none `figures` still stand.
-  if (issued.invoice === null)
-    await issueAdvanceIfOwed(tx, deps, takenAt, payment!, printers, issued.figures);
   const items = await itemsPaymentSource(tx, payment!);
   if (items !== null) await issueHeldSource(tx, deps, takenAt, payment!, items.sourceId);
   return { payment: payment!, invoice: issued.invoice, meal: issued.figures?.meal };

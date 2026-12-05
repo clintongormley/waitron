@@ -48,6 +48,7 @@ import {
 import type { TillSaleResult } from "./till-sale.js";
 import { billPaymentFingerprint } from "./bill-payment-fingerprint.js";
 import { parseSetMenuWireLines } from "./set-menu-wire-lines.js";
+import { paymentInvoiceColumns } from "./bill-payment-invoice.js";
 import { refuseUnavailableFullInvoice } from "./working-order-invoice.js";
 import { saveHeldOrderIn } from "./working-order-held-write.js";
 import { refusePaymentInFlight, refuseRefundInProgress } from "./working-order-edit-state.js";
@@ -562,6 +563,7 @@ export async function beginBillPayment(
   if (earlier.refund !== undefined) {
     throw new AppError("submission.id_reused", { submissionId: req.submissionId });
   }
+  if (req.invoiceEmailUnreadable !== undefined) throw req.invoiceEmailUnreadable.error;
   let counterStatus: typeof workingOrders.$inferSelect.status | undefined;
   if (basket !== undefined) {
     const [order] = await tx
@@ -657,6 +659,19 @@ export async function beginBillPayment(
   const covers = coversBill(payable, funds, allocation.applied);
   // Refused before any card is charged: the payment would issue the bill's invoice.
   if (covers) await checkCoveringPayment(tx, workingOrderId, advances, figures);
+  // Checked even when it covers the bill: money pending on another reader may yet be declined.
+  const ownInvoice =
+    req.ownReceipt === true
+      ? await paymentInvoiceColumns(
+          tx,
+          deps.backend,
+          cfg,
+          workingOrderId,
+          req,
+          operator.personId,
+          allocation.applied,
+        )
+      : {};
   // A reserved card may finish on recovery, so save the language once the bill is covered.
   if (req.receiptLanguage !== undefined && covers)
     await storeSentReceiptLanguage(tx, workingOrderId, payable, req.receiptLanguage);
@@ -679,6 +694,7 @@ export async function beginBillPayment(
       tip: decimalToCents(allocation.tip),
       tendered: req.method === "cash" ? decimalToCents(decimal(req.tendered!)) : null,
       ownReceipt: req.ownReceipt === true,
+      ...ownInvoice,
       state,
       requestedBy: operator.personId,
       waiterFloatId: float?.id,

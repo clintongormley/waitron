@@ -9,6 +9,7 @@ import {
   withTransaction,
   workingOrders,
   type Database,
+  type StagedInvoiceDelivery,
 } from "@waitron/db";
 import { formatInvoiceNumber } from "@waitron/core";
 import { filedInvoicesOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
@@ -136,6 +137,13 @@ export function advanceBills(current: () => AdvanceVenue) {
     return rows.at(-1)!.advanceSaleId;
   }
 
+  /** Stages `invoiceDelivery` on the bill, as a choice made earlier would have. */
+  function stage(billId: string, invoiceDelivery: StagedInvoiceDelivery) {
+    return inTx(venue(), (tx) =>
+      tx.update(workingOrders).set({ invoiceDelivery }).where(eq(workingOrders.id, billId)),
+    );
+  }
+
   /** Pays `amount`, the rest of the bill, and answers the rest's invoice as the route printed it. */
   async function payRest(billId: string, amount: string): Promise<TillSaleResult> {
     const paid: Answer = await cash(billId, amount);
@@ -200,6 +208,7 @@ export function advanceBills(current: () => AdvanceVenue) {
     caption,
     readTicket,
     recordBreakdown,
+    stage,
   };
 }
 

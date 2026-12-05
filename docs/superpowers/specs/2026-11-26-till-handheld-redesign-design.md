@@ -380,6 +380,9 @@ row folds again (§4).
    rule).
 2. **"Their own receipt for €20.00"** is a switch on the same screen, off by default ("Otherwise it
    goes on the bill's receipt at the end"). Today the till asks a question after the amount.
+   (2026-12-05: #5208 names this switch "Their own receipt or invoice for €20.00" where it can
+   lead to either document; watcher, 2026-12-05 09:25. Later that day the owner replaced it with a
+   two-option control, "Part payment" | "Separate receipt", starting on Part payment.)
 3. **No tip screen is turned to the guest.** The amount goes towards the bill. The owner: "it feels a
    bit obvious to hand over just an amount and 'WANNA TIP???'". A small "Add a tip" link is there for
    the waiter, for a guest who says "€30, and €5 for you" (a call made in the write-up).
@@ -457,7 +460,7 @@ at the right end, and a muted line naming the dishes and the tip.
 **An amount** (`bc` 1): a muted question; the amount in a field 40px bold, centred, with a 2px
 primary border while it is being typed into; under it "Still to pay after this" on the left and the
 figure in bold at the right end; then a card with a line border holding "Their own receipt for
-€20.00" with a muted explanation under it and a switch at the right end (off: grey track); then
+€20.00" with a muted explanation under it and a switch at the right end (off: grey track) (2026-12-05: the owner replaced this switch with a "Part payment" | "Separate receipt" choice, starting on Part payment; #5208.); then
 the keypad of §7.5 (three columns, 46px keys with line borders, the decimal point bottom left and
 backspace bottom right).
 
@@ -1685,7 +1688,7 @@ How to read it:
   as a teal link.
 - **An amount** (`bc`): "How much is this guest paying?" muted; the amount in a box with a 2px teal
   border, 40 bold, centred; "Still to pay after this" with the figure bold at the right; a white
-  card holding the switch "Their own receipt for €20.00" with a muted second line; the keypad; the
+  card holding the switch "Their own receipt for €20.00" with a muted second line (2026-12-05: the owner replaced this switch with a "Part payment" | "Separate receipt" choice, starting on Part payment; #5208.); the keypad; the
   teal foot. After paying (`bc` 2): a white card listing the bill, each payment muted and negative,
   a line, then "Still to pay" bold.
 - **Other card machine** (`bd`): the amount as on Pay; three numbered steps in a light blue box;

@@ -9122,7 +9122,7 @@ describe("till-app: giving back a bill payment", () => {
 
     expect(refundBillPayment).toHaveBeenCalledOnce();
     expect(inRefund(el, "wt-form-actions")!.error).toBe(
-      "This payment on account was already taken off the table's bill A/45, so dishes or goodwill cannot be refunded from this ticket yet. First open Refund on A/45: it refunds money paid on A/45. Once nothing paid on A/45 is left, Refund on this ticket refunds the rest.",
+      "This payment on account was already taken off the table's bill A/45, so dishes or goodwill cannot be refunded from this ticket or invoice yet. First open Refund on A/45: it refunds money paid on A/45. Once nothing paid on A/45 is left, Refund on this ticket or invoice refunds the rest.",
     );
     expect(el.shadowRoot!.querySelector("till-give-back-dialog")).toBeNull();
     expect(api.getTransactionReceipt).not.toHaveBeenCalledWith("advance-sale", expect.anything());
@@ -10686,7 +10686,8 @@ describe("till-app: a part payer's own receipt", () => {
     await openTable(el);
     await openDialog(el, "contribution");
     await type(el, "amount", "30");
-    if (answer === undefined) expect(inDialog(el, "[data-amount-receipt] wt-switch")).toBeNull();
+    if (answer === undefined)
+      expect(inDialog(el, "[data-amount-receipt] wt-segmented-control")).toBeNull();
     else await answerOwnReceipt(el, answer);
     await takeCash(el, { tendered: "30" });
   }
@@ -10728,13 +10729,13 @@ describe("till-app: a part payer's own receipt", () => {
     await openTable(el);
     await openDialog(el, "contribution");
     await type(el, "amount", "30");
-    const invoiceSwitch = inDialog(el, "[data-amount-receipt] wt-switch");
-    expect(invoiceSwitch).toHaveProperty("label", "Their own invoice for €30.00");
-    expect(invoiceSwitch).toHaveProperty(
-      "description",
-      "Otherwise it goes on the bill's invoice at the end",
+    const invoiceChoice = inDialog(el, "[data-amount-receipt] wt-segmented-control");
+    expect(invoiceChoice).toHaveProperty(
+      "label",
+      "Does this payer want their own receipt or invoice for this amount?",
     );
-    expect(invoiceSwitch).toHaveProperty("checked", false);
+    expect(invoiceChoice).toHaveProperty("value", "part");
+    expect(inDialog(el, "[data-amount-receipt]")!.textContent!.trim()).toBe("");
     await answerOwnReceipt(el, "yes");
     await takeCash(el, { tendered: "30" });
 

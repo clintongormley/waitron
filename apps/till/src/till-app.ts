@@ -335,7 +335,7 @@ import {
   renderInvoiceDetails,
 } from "./screens/invoice-details-view.js";
 import { FullInvoiceReissueFlow } from "./full-invoice-reissue-flow.js";
-import { PayItemsInvoiceFlow } from "./screens/pay-items-invoice.js";
+import { payInvoiceFlows } from "./screens/pay-invoice.js";
 import "./widgets/make-now.js";
 import "./widgets/dead-ends-dialog.js";
 import type { DeadEndsDecision } from "./widgets/dead-ends-dialog.js";
@@ -417,6 +417,7 @@ import {
   takePayment,
   withItems,
   withoutItemsInvoice,
+  withoutPayInvoices,
 } from "./state/pay-for-items.js";
 import {
   counterZeroPay,
@@ -746,20 +747,24 @@ export class TillApp extends LitElement {
     }),
   });
 
-  readonly #payItems = new PayItemsInvoiceFlow({
+  readonly #payInvoices = payInvoiceFlows({
     host: this,
     paying: () => this.billPaying,
     setPaying: (open) => (this.billPaying = open),
     bills: () => this.partyBills,
     equipment: () => this.deviceEquipment,
     printsReceipts: () => this.#mayPrintReceipt,
-    readOptions: (orderId) => readInvoiceDeliveryOptions(this.api, orderId),
+    api: () => this.api,
     lookupAddress: this.#lookupInvoiceAddress,
     handheld: () => this.handheldMode,
     deviceId: () => this.deviceId,
     panelInset: (open) => this.#payOrderPanePlacement(open).start,
+    counterName: () => this.#counterBillName() ?? this.#store.label ?? "",
     focusPay: () => this.#focusPay(),
+    payerStart: (open) => payInvoice.payHeldInvoice(open, this.#payInvoiceFacts()),
   });
+  readonly #payItems = this.#payInvoices.items;
+  readonly #payOwn = this.#payInvoices.own;
 
   @property({ attribute: false }) router?: ServerRouter;
 
@@ -7397,10 +7402,6 @@ export class TillApp extends LitElement {
     const open = this.billPaying;
     if (open === null) return nothing;
     const quiet = quietPayOf(open);
-    const bill =
-      open.surface === "table"
-        ? this.partyBills.find((row) => row.workingOrderId === open.billId)
-        : undefined;
     const zones = this.deviceZoneSelection?.zones ?? this.profileServiceZones;
     const counterZone = zones.find((zone) => zone.id === this.counterServiceZoneId)?.name;
     const send = this.#paymentsOut.get(open.billId);
@@ -7413,7 +7414,7 @@ export class TillApp extends LitElement {
         .counterPay=${open.surface === "counter"}
         .panelInset=${this.#payOrderPanePlacement(open).start}
         .quiet=${quiet}
-        .billName=${open.counterPayPanel ? (this.#counterBillName() ?? this.#store.label ?? "") : bill === undefined ? "" : billLabel(bill)}
+        .billName=${this.#payItems.billName(open) ?? ""}
         .openingBack=${open.counterPayPanel ? [t("tab.counter"), counterZone].filter(Boolean).join(" · ") : ""}
         .counterZoneName=${counterZone ?? ""}
         .sumUpConnected=${this.sumUpConnected}
@@ -7463,6 +7464,12 @@ export class TillApp extends LitElement {
         .printedCustomer=${this.#payItems.printedCustomer(open)}
         @pay-items-choose-invoice=${() => void this.#payItems.change(open)}
         @pay-items-receipt-instead=${() => this.#payItems.receiptInstead(open)}
+        .ownInvoice=${this.capabilities.includes("take-orders") ? this.#payOwn.lineFor(open) : null}
+        .simplifiedLimit=${this.#simplifiedInvoiceLimit}
+        @pay-own-choose-invoice=${(event: CustomEvent<{ receiptAllowed: boolean }>) => void this.#payOwn.change(open, event.detail.receiptAllowed)}
+        @pay-own-receipt-instead=${() => this.#payOwn.receiptInstead(open)}
+        @pay-own-receipt-cleared=${() => this.#payOwn.forget()}
+        @pay-own-review-left=${() => this.#payOwn.cancelRead()}
         .itemsBarred=${this.#itemsBarredFor(open)}
         .sentWithoutReceipt=${open.surface === "counter" && open.printed !== true}
         .counter=${open.surface === "counter"}
@@ -13390,6 +13397,7 @@ export class TillApp extends LitElement {
     this.historicalReceipt = null;
     this.#fullInvoice.close();
     this.#payItems.close();
+    this.#payOwn.close();
     this.findingBill = false;
     this.equipmentOpen = false;
     this.equipmentTaken = null;
@@ -14769,6 +14777,7 @@ export class TillApp extends LitElement {
     if (previous?.unconfirmed !== true && this.#refusedUnsent(open)) return;
     this.#paymentsStarted++;
     this.#payItems.close();
+    this.#payOwn.close();
     const turn = (this.#paymentSends.get(key) ?? 0) + 1;
     this.#paymentSends.set(key, turn);
     this.billPaying = { ...open, refusal: null, taken: null, refunded: null, busy: true };
@@ -14969,7 +14978,7 @@ export class TillApp extends LitElement {
     if (result.invoice !== undefined && result.paidOn !== undefined)
       void this.#printOwedReceipt(result.paidOn);
     this.billPaying = {
-      ...withoutItemsInvoice(now),
+      ...withoutPayInvoices(now),
       ...shown,
       asked: null,
       preview: null,
@@ -17062,6 +17071,7 @@ export class TillApp extends LitElement {
         ${this.#renderEditDeadEnds()} ${this.#renderDifferentPeopleConfirmation()}
         ${this.#rates.render()} ${this.#renderMergeInvoiceQuestion()}
         ${this.#renderInvoiceDetails()} ${this.#fullInvoice.render()} ${this.#payItems.render()}
+        ${this.#payOwn.render()}
         ${
           this.deadEndsQuestion === null
             ? nothing

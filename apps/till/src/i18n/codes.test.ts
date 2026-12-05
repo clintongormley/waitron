@@ -1333,35 +1333,35 @@ it.each([
 it("says what can still go back from a payment on account's own ticket, naming it, and sends a bill refund to that ticket", () => {
   const ticket = { invoiceNumber: "A/12" };
   expect(codeMessage("tender.refund_of_advance", "en", ticket)).toBe(
-    "This ticket A/12 is a payment on account, so dishes or goodwill cannot be refunded from it now. Any extra paid on top can still be refunded.",
+    "This ticket or invoice A/12 is a payment on account, so dishes or goodwill cannot be refunded from it now. Any extra paid on top can still be refunded.",
   );
   expect(codeMessage("tender.refund_of_advance", "es", ticket)).toBe(
-    "Este ticket A/12 es un pago a cuenta, así que ahora no se puede devolver desde él dinero de platos o por cortesía. Lo pagado de más, si lo hay, sí se puede devolver.",
+    "Este ticket o factura A/12 es un pago a cuenta, así que ahora no se puede devolver desde él dinero de platos o por cortesía. Lo pagado de más, si lo hay, sí se puede devolver.",
   );
   expect(codeMessage("bill.refund_of_advance", "en", ticket)).toBe(
-    "This payment was taken on account and has its own ticket A/12, so it is not refunded from the bill.",
+    "This payment was taken on account and has its own ticket or invoice A/12, so it is not refunded from the bill.",
   );
   expect(codeMessage("bill.refund_of_advance", "es", ticket)).toBe(
-    "Este pago se cobró a cuenta y tiene su propio ticket A/12, así que no se devuelve desde la cuenta.",
+    "Este pago se cobró a cuenta y tiene su propio ticket o factura A/12, así que no se devuelve desde la cuenta.",
   );
   expect(codeMessage("bill.refund_of_advance", "en")).toMatch(
-    /^This payment was taken on account and has its own ticket, so /,
+    /^This payment was taken on account and has its own ticket or invoice, so /,
   );
   expect(codeMessage("tender.refund_of_advance", "en")).toMatch(
-    /^This ticket is a payment on account, so /,
+    /^This ticket or invoice is a payment on account, so /,
   );
 });
 
 it("sends staff to Give money back on the table's bill while it holds money, then on this ticket for the rest, naming it", () => {
   const holding = { invoiceNumber: "A/45", finalMoneyLeft: "20.00" };
   expect(codeMessage("advance.taken_off_final_invoice", "en", holding)).toBe(
-    "This payment on account was already taken off the table's bill A/45, so dishes or goodwill cannot be refunded from this ticket yet. First open Refund on A/45: it refunds money paid on A/45. Once nothing paid on A/45 is left, Refund on this ticket refunds the rest.",
+    "This payment on account was already taken off the table's bill A/45, so dishes or goodwill cannot be refunded from this ticket or invoice yet. First open Refund on A/45: it refunds money paid on A/45. Once nothing paid on A/45 is left, Refund on this ticket or invoice refunds the rest.",
   );
   expect(codeMessage("advance.taken_off_final_invoice", "es", holding)).toBe(
-    "Este pago a cuenta ya se descontó en la cuenta de la mesa A/45, así que aún no se puede devolver desde este ticket dinero de platos o por cortesía. Primero devuelve dinero con Devolución en A/45: devuelve dinero pagado en A/45. Cuando no quede nada pagado en A/45, Devolución en este ticket devuelve el resto.",
+    "Este pago a cuenta ya se descontó en la cuenta de la mesa A/45, así que aún no se puede devolver desde este ticket o factura dinero de platos o por cortesía. Primero devuelve dinero con Devolución en A/45: devuelve dinero pagado en A/45. Cuando no quede nada pagado en A/45, Devolución en este ticket o factura devuelve el resto.",
   );
   expect(codeMessage("advance.taken_off_final_invoice", "en")).toMatch(
-    /^This payment on account was already taken off the table's bill, so dishes or goodwill cannot be refunded from this ticket yet\. First open Refund on that bill: it refunds money paid on it\. /,
+    /^This payment on account was already taken off the table's bill, so dishes or goodwill cannot be refunded from this ticket or invoice yet\. First open Refund on that bill: it refunds money paid on it\. /,
   );
   expect(codeMessage("advance.taken_off_final_invoice", "es")).toMatch(
     /^Este pago a cuenta ya se descontó en la cuenta de la mesa, así que .* Devolución en esa cuenta: devuelve dinero pagado en ella\. /,
@@ -1371,11 +1371,11 @@ it("sends staff to Give money back on the table's bill while it holds money, the
 it.each([
   [
     "en",
-    "This payment on account was already taken off the table's bill A/45, and nothing paid on A/45 is left to refund. Refund on this ticket still refunds money from this payment.",
+    "This payment on account was already taken off the table's bill A/45, and nothing paid on A/45 is left to refund. Refund on this ticket or invoice still refunds money from this payment.",
   ],
   [
     "es",
-    "Este pago a cuenta ya se descontó en la cuenta de la mesa A/45 y no queda nada pagado en A/45 por devolver. Devolución en este ticket sigue devolviendo dinero de este pago.",
+    "Este pago a cuenta ya se descontó en la cuenta de la mesa A/45 y no queda nada pagado en A/45 por devolver. Devolución en este ticket o factura sigue devolviendo dinero de este pago.",
   ],
 ])(
   "sends staff straight to Give money back on this ticket once the table's bill has nothing left to give back, in %s",
@@ -1392,13 +1392,13 @@ it.each([
 it.each([
   [
     "en",
-    "This payment on account was already taken off the table's bill A/45, which is not fully paid yet, so dishes or goodwill cannot be refunded from this ticket yet. Once A/45 is fully paid, first open Refund on A/45: it refunds money paid on A/45. Once nothing paid on A/45 is left, Refund on this ticket refunds the rest.",
-    "This payment on account was already taken off the table's bill, which is not fully paid yet, so dishes or goodwill cannot be refunded from this ticket yet. Once that bill is fully paid, first open Refund on it: it refunds money paid on it. Once nothing paid on it is left, Refund on this ticket refunds the rest.",
+    "This payment on account was already taken off the table's bill A/45, which is not fully paid yet, so dishes or goodwill cannot be refunded from this ticket or invoice yet. Once A/45 is fully paid, first open Refund on A/45: it refunds money paid on A/45. Once nothing paid on A/45 is left, Refund on this ticket or invoice refunds the rest.",
+    "This payment on account was already taken off the table's bill, which is not fully paid yet, so dishes or goodwill cannot be refunded from this ticket or invoice yet. Once that bill is fully paid, first open Refund on it: it refunds money paid on it. Once nothing paid on it is left, Refund on this ticket or invoice refunds the rest.",
   ],
   [
     "es",
-    "Este pago a cuenta ya se descontó en la cuenta de la mesa A/45, que aún no está pagada del todo, así que aún no se puede devolver desde este ticket dinero de platos o por cortesía. Cuando A/45 se haya pagado del todo, devuelve primero dinero con Devolución en A/45: devuelve dinero pagado en A/45. Cuando no quede nada pagado en A/45, Devolución en este ticket devuelve el resto.",
-    "Este pago a cuenta ya se descontó en la cuenta de la mesa, que aún no está pagada del todo, así que aún no se puede devolver desde este ticket dinero de platos o por cortesía. Cuando esa cuenta se haya pagado del todo, devuelve primero dinero con Devolución en ella: devuelve dinero pagado en ella. Cuando no quede nada pagado en ella, Devolución en este ticket devuelve el resto.",
+    "Este pago a cuenta ya se descontó en la cuenta de la mesa A/45, que aún no está pagada del todo, así que aún no se puede devolver desde este ticket o factura dinero de platos o por cortesía. Cuando A/45 se haya pagado del todo, devuelve primero dinero con Devolución en A/45: devuelve dinero pagado en A/45. Cuando no quede nada pagado en A/45, Devolución en este ticket o factura devuelve el resto.",
+    "Este pago a cuenta ya se descontó en la cuenta de la mesa, que aún no está pagada del todo, así que aún no se puede devolver desde este ticket o factura dinero de platos o por cortesía. Cuando esa cuenta se haya pagado del todo, devuelve primero dinero con Devolución en ella: devuelve dinero pagado en ella. Cuando no quede nada pagado en ella, Devolución en este ticket o factura devuelve el resto.",
   ],
 ])(
   "sends staff to Give money back on the table's bill only once it is fully paid, while it is still being paid, in %s",
@@ -1431,13 +1431,13 @@ it.each([
 it.each([
   [
     "en",
-    "Nothing paid on this bill is left to refund. The separate payment on account is on ticket A/12.",
-    "Nothing paid on this bill is left to refund. The separate payments on account are on tickets A/12 and A/13.",
+    "Nothing paid on this bill is left to refund. The separate payment on account is on ticket or invoice A/12.",
+    "Nothing paid on this bill is left to refund. The separate payments on account are on tickets or invoices A/12 and A/13.",
   ],
   [
     "es",
-    "No queda nada pagado en esta cuenta por devolver. El pago a cuenta por separado figura en el ticket A/12.",
-    "No queda nada pagado en esta cuenta por devolver. Los pagos a cuenta por separado figuran en los tickets A/12 y A/13.",
+    "No queda nada pagado en esta cuenta por devolver. El pago a cuenta por separado figura en el ticket o la factura A/12.",
+    "No queda nada pagado en esta cuenta por devolver. Los pagos a cuenta por separado figuran en los tickets o las facturas A/12 y A/13.",
   ],
 ])(
   "says nothing is left to refund and names the separate advance tickets, in %s",
@@ -1461,16 +1461,16 @@ it("says the bill holds less than the requested refund and names the separate ad
   const one = { advanceInvoiceNumbers: ["A/12"] };
   const two = { advanceInvoiceNumbers: ["A/12", "A/13"] };
   expect(codeMessage("invoice_correction.money_short", "en", one)).toBe(
-    "That is more than is left to refund from this bill's payments. The separate payment on account is on ticket A/12.",
+    "That is more than is left to refund from this bill's payments. The separate payment on account is on ticket or invoice A/12.",
   );
   expect(codeMessage("invoice_correction.money_short", "es", one)).toBe(
-    "Es más de lo que queda por devolver de los pagos de esta cuenta. El pago a cuenta por separado figura en el ticket A/12.",
+    "Es más de lo que queda por devolver de los pagos de esta cuenta. El pago a cuenta por separado figura en el ticket o la factura A/12.",
   );
   expect(codeMessage("invoice_correction.money_short", "en", two)).toBe(
-    "That is more than is left to refund from this bill's payments. The separate payments on account are on tickets A/12 and A/13.",
+    "That is more than is left to refund from this bill's payments. The separate payments on account are on tickets or invoices A/12 and A/13.",
   );
   expect(codeMessage("invoice_correction.money_short", "es", two)).toBe(
-    "Es más de lo que queda por devolver de los pagos de esta cuenta. Los pagos a cuenta por separado figuran en los tickets A/12 y A/13.",
+    "Es más de lo que queda por devolver de los pagos de esta cuenta. Los pagos a cuenta por separado figuran en los tickets o las facturas A/12 y A/13.",
   );
   for (const params of [undefined, { advanceInvoiceNumbers: [] }])
     expect(codeMessage("invoice_correction.money_short", "en", params)).toBe(
@@ -1787,23 +1787,23 @@ it("words Finish table's tab.free_item_with_dish with an unknown reason as the g
 
 it("words bill.below_advances with the advances' amount, and without it when none came", () => {
   expect(codeMessage("bill.below_advances", "en", { advances: "15.00" })).toBe(
-    `Part of this bill was paid with its own receipt (${formatMoney("15.00", "en")}), so it cannot come to less than that.`,
+    `Part of this bill was paid with its own receipt or invoice (${formatMoney("15.00", "en")}), so it cannot come to less than that.`,
   );
   expect(codeMessage("bill.below_advances", "es", { advances: "15.00" })).toContain(
     `(${formatMoney("15.00", "es")})`,
   );
   expect(codeMessage("bill.below_advances", "en")).toBe(
-    "Part of this bill was paid with its own receipt, so it cannot come to less than that.",
+    "Part of this bill was paid with its own receipt or invoice, so it cannot come to less than that.",
   );
 });
 
 it("words bill.below_advances met seating a Counter order with what to give back, and without it", () => {
   const seating = { reason: "seating", advances: "20.00", excess: "6.00" };
   expect(codeMessage("bill.below_advances", "en", seating)).toBe(
-    `${formatMoney("20.00", "en")} of this order was paid with its own receipt, and at the table its set menus would bring it below that. First refund ${formatMoney("6.00", "en")} from that receipt, or keep the order at the Counter.`,
+    `${formatMoney("20.00", "en")} of this order was paid with its own receipt or invoice, and at the table its set menus would bring it below that. First refund ${formatMoney("6.00", "en")} from that receipt or invoice, or keep the order at the Counter.`,
   );
   expect(codeMessage("bill.below_advances", "es", seating)).toBe(
-    `${formatMoney("20.00", "es")} de este pedido se pagaron con su propio ticket, y en la mesa sus menús lo dejarían por debajo. Devuelve antes ${formatMoney("6.00", "es")} de ese ticket con Devolución, o deja el pedido en el mostrador.`,
+    `${formatMoney("20.00", "es")} de este pedido se pagaron con su propio ticket o factura, y en la mesa sus menús lo dejarían por debajo. Devuelve antes ${formatMoney("6.00", "es")} de ese ticket o factura con Devolución, o deja el pedido en el mostrador.`,
   );
   for (const params of [
     { reason: "seating" },
@@ -1812,10 +1812,10 @@ it("words bill.below_advances met seating a Counter order with what to give back
     { reason: "seating", advances: 20, excess: 6 },
   ]) {
     expect(codeMessage("bill.below_advances", "en", params)).toBe(
-      "Part of this order was paid with its own receipt, and at the table its set menus would bring it below that. First refund money from that receipt, or keep the order at the Counter.",
+      "Part of this order was paid with its own receipt or invoice, and at the table its set menus would bring it below that. First refund money from that receipt or invoice, or keep the order at the Counter.",
     );
     expect(codeMessage("bill.below_advances", "es", params)).toBe(
-      "Parte de este pedido se pagó con su propio ticket, y en la mesa sus menús lo dejarían por debajo. Devuelve antes dinero de ese ticket con Devolución, o deja el pedido en el mostrador.",
+      "Parte de este pedido se pagó con su propio ticket o factura, y en la mesa sus menús lo dejarían por debajo. Devuelve antes dinero de ese ticket o factura con Devolución, o deja el pedido en el mostrador.",
     );
   }
 });

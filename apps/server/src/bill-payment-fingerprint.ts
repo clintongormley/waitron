@@ -16,6 +16,8 @@ export function retryShapeOf(req: BillPaymentRequest): Record<string, unknown> {
     guestCount: undefined,
     receiptLanguage: undefined,
     printCardSlip: undefined,
+    invoiceEmailAvailable: undefined,
+    invoiceEmailUnreadable: undefined,
     amount: scaled(req.amount),
     tendered: scaled(req.tendered),
     addedTip: scaled(req.addedTip ?? "0"),

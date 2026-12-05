@@ -22,6 +22,9 @@ import {
   itemsInvoiceChosen,
   itemsRequestOf,
   payItemsInvoiceOf,
+  payerInvoiceChosen,
+  payerInvoiceOf,
+  withoutPayInvoices,
   previewEdit,
   previewPayment,
   takePayment,
@@ -765,6 +768,44 @@ describe("Pay for items on a printed full invoice", () => {
     });
     expect(itemsInvoiceChosen(printed, other)).toBe(other);
     expect(itemsInvoiceChosen(printed, { invoiceType: "F2" })).toEqual({ invoiceType: "F2" });
+  });
+
+  it("a payer's choice is kept only when it differs from the bill's, a receipt on a receipt bill included", () => {
+    const held = {
+      recipient,
+      delivery: { medium: "email" as const, recipient: "accounts@example.com" },
+    };
+    const same: ItemsInvoice = { invoiceType: "F1", ...held };
+    expect(payerInvoiceChosen(held, same)).toBeUndefined();
+    expect(payerInvoiceChosen(held, other)).toBe(other);
+    expect(payerInvoiceChosen(held, { invoiceType: "F2" })).toEqual({ invoiceType: "F2" });
+    expect(payerInvoiceChosen(null, { invoiceType: "F2" })).toBeUndefined();
+    expect(payerInvoiceChosen(null, other)).toBe(other);
+  });
+
+  it("a payer's line shows their choice, else the bill's, and is drawn on a receipt bill too", () => {
+    const held = {
+      recipient,
+      delivery: { medium: "email" as const, recipient: "accounts@example.com" },
+    };
+    expect(payerInvoiceOf(held, undefined, null)).toEqual({
+      line: { name: "Example Trading SL", delivery: emailed, receiptAllowed: true },
+    });
+    expect(payerInvoiceOf(null, undefined, null)).toEqual({ line: null });
+    expect(payerInvoiceOf(null, other, null)).toEqual({
+      line: { name: "Other Trading SL", delivery: null, receiptAllowed: true },
+      invoice: other,
+    });
+    expect(payerInvoiceOf(held, { invoiceType: "F2" }, null)).toEqual({
+      line: null,
+      invoice: { invoiceType: "F2" },
+    });
+  });
+
+  it("withoutPayInvoices drops both the items' and the payer's choice", () => {
+    const open = { id: 1, itemsInvoice: other, ownInvoice: other };
+    expect(withoutPayInvoices(open)).toEqual({ id: 1 });
+    expect(open).toEqual({ id: 1, itemsInvoice: other, ownInvoice: other });
   });
 
   const chosen: PayRequest = {

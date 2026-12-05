@@ -14,7 +14,6 @@ import type { PayTaken } from "./payment-taken.js";
 interface PartPaid extends PaidContinuation {
   readonly payment: BillPaymentView;
   readonly printer?: PayPrinter;
-  /** The bill's saved full invoice when the payment was received; unset for a receipt. */
   readonly invoice?: PayInvoice;
   readonly reader?: string;
   readonly another: () => void;

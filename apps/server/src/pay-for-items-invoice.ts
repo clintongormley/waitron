@@ -102,10 +102,22 @@ export async function checkItemsInvoice(
 ): Promise<InvoiceChoiceColumns> {
   const facts = await readItemsBillFacts(tx, fromBillId);
   if (!(await itemsStartAsFullInvoice(tx, facts)).has(fromBillId)) throw invalid("invoice");
+  return itemsInvoiceColumns(tx, backend, cfg, fromBillId, choice, context);
+}
+
+/** {@link InvoiceChoiceColumns} for `choice` on `billId`, its recipient and delivery checked. */
+export function itemsInvoiceColumns(
+  tx: Transaction,
+  backend: Pick<FiscalBackend, "recipientNameMaxLength">,
+  cfg: DeviceRequestConfig,
+  billId: string,
+  choice: ItemsInvoiceChoice,
+  context: InvoiceChoiceDeliveryContext,
+): Promise<InvoiceChoiceColumns> {
   return invoiceChoiceColumns(
     tx,
     cfg,
-    fromBillId,
+    billId,
     choice.invoiceType === "F1"
       ? {
           invoiceType: "F1",

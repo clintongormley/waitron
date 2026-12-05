@@ -4,7 +4,7 @@ import type { BillEditExpected } from "../api/order-types.js";
 import type { ItemsInvoice } from "../api/item-payment-types.js";
 import { fill, t } from "../i18n/t.js";
 import { billLabel } from "./bill-state.js";
-import { withoutItemsInvoice } from "./pay-for-items.js";
+import { withoutPayInvoices } from "./pay-for-items.js";
 
 /** Pay for items reopened the printed bill `from` as `to`; `customer` when it was a full
  * invoice. */
@@ -86,7 +86,7 @@ export function movedToBill<
   },
 >(open: T, balance: BillBalance): T {
   return {
-    ...withoutItemsInvoice(open),
+    ...withoutPayInvoices(open),
     billId: balance.workingOrderId,
     printed: false,
     balance,

@@ -3,6 +3,8 @@ import { eq, inArray } from "drizzle-orm";
 import { workingOrders, type Transaction } from "@waitron/db";
 import { AppError } from "@waitron/shared";
 import { refusePendingItemsPayment } from "./working-order-edit-state.js";
+import { ORDER_INVOICE_CHOICE } from "./invoice-selection.js";
+import type { InvoiceChoiceColumns } from "./working-order-invoice.js";
 
 /** A full-invoice customer as the till names one: legal name and address are not compared. */
 export interface InvoiceIdentity {
@@ -22,16 +24,9 @@ export interface MergeInvoiceChoice {
 
 const INVOICE_COLUMNS = {
   id: workingOrders.id,
-  invoiceType: workingOrders.invoiceType,
-  recipientTaxId: workingOrders.recipientTaxId,
-  recipientLegalName: workingOrders.recipientLegalName,
-  recipientAddress: workingOrders.recipientAddress,
-  recipientCountryCode: workingOrders.recipientCountryCode,
-  recipientIdentifierType: workingOrders.recipientIdentifierType,
-  recipientIdentifierCountryCode: workingOrders.recipientIdentifierCountryCode,
+  ...ORDER_INVOICE_CHOICE,
   invoiceDelivery: workingOrders.invoiceDelivery,
-  receiptLocale: workingOrders.receiptLocale,
-};
+} satisfies Record<keyof InvoiceChoiceColumns | "id" | "receiptLocale", unknown>;
 
 type BillInvoice = {
   [K in keyof typeof INVOICE_COLUMNS]: (typeof workingOrders.$inferSelect)[K];

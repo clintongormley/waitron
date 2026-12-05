@@ -8574,6 +8574,17 @@ never saved to the bill: a payment taken, a card answer that charged nothing, or
 another bill drops it; a payment the till must send again unchanged keeps it. The Counter ticket
 and table bill menus also open Full invoice. Back uses the payment draft's leave check.
 
+After **Yes** to the own receipt question, on a device that takes orders where the box issues full
+invoices, the question holds the
+payer's own invoice line (`apps/till/src/widgets/pay-own-invoice.ts`), the same shared line,
+starting from the bill's choice. Its events are `pay-own-choose-invoice` and
+`pay-own-receipt-instead`; Receipt instead is not offered while the payment is over the
+simplified-invoice limit. The choice is dropped when the answer leaves Yes or the payment is
+taken, and kept for Try again after a card that charged nothing. Elsewhere Yes uses the
+bill's choice and no line is shown. On a table's An amount, the **Part payment** | **Separate
+receipt** choice takes the question's place: with Separate receipt chosen, Pay after the keypad
+shows that line alone, in place of the bill's.
+
 On a table, Split equally opens its own full-screen panel (`till-split-equally`): a top bar whose
 back says Pay, the muted question, a round `wt-stepper` for the guests, a `wt-share-list` of every
 guest's share with the guests already paid ticked, the cent note when the shares still to pay
@@ -8611,8 +8622,8 @@ of the tick and of what was taken), what the bill's record of the payment took (
 tip), and where the receipt went (on the bill's receipt or full invoice at the end, whichever
 the bill is set for now, or the guest's own receipt sent to the receipt printer the device had when
 the payment was received, not printed because that printer was switched off (naming it) or the
-device had none assigned, or waiting for the card; on a bill set for a full invoice, the guest's
-own invoice going the way the bill's invoice was saved to go when the payment was received: "Own
+device had none assigned, or waiting for the card; or, when the guest's own receipt was a full
+invoice, that invoice going the way it was chosen in Pay for that payment: "Own
 invoice sent to" the device's receipt printer when it was switched on, not printed as an own
 receipt is when it was not, "Own invoice goes to" another printer the till can name or "goes to the A4 printer",
 or "Own invoice is being emailed to" its address), over any warnings and notices, 12 px in from
@@ -8623,8 +8634,11 @@ till whose share card is left at the reader ends the split and shows Pay's form.
 keep their window or form.
 
 **An amount** on a table bill opens the shared full-screen panel with the centred 40 px amount
-field and compact keypad from `amountEntry`. The remainder updates while you type. The separate
-receipt switch starts off, and its card keeps its space when the amount covers the balance.
+field and compact keypad from `amountEntry`. The remainder updates while you type. Below it, the
+shared `wt-segmented-control` offers **Part payment** | **Separate receipt**, starting on Part
+payment, with no line of help under it; it is shown only while the payment can have its own
+receipt (`offersOwnReceipt`). With Separate receipt chosen, on a device that takes orders where the
+box issues full invoices, Pay shows the payer's own invoice line.
 **Pay** opens the tender screen for the amount you entered. **Add a tip** is on the card path.
 
 After a confirmed **An amount** payment on a table bill with money still due, **Paid** shows what

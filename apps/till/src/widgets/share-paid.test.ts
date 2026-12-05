@@ -55,7 +55,7 @@ interface Share {
   taken?: ShareTaken;
   /** The device's equipment when the payment was answered. */
   equipment?: DeviceEquipment | null;
-  /** The bill's saved full invoice when the payment was answered. */
+  /** The invoice line sent with the payment's own receipt. */
   invoice?: PayInvoice;
 }
 
@@ -75,13 +75,10 @@ function recorded(share: Share = {}): ShareRun {
     share.method ?? "card",
     share.tip ?? "0.00",
     share.ownReceipt ?? false,
-  );
-  const equipment = share.equipment === undefined ? printers(true) : share.equipment;
-  run.taken(
-    share.taken ?? {},
-    equipment === null ? null : payPrinterOf(equipment),
     share.invoice ?? null,
   );
+  const equipment = share.equipment === undefined ? printers(true) : share.equipment;
+  run.taken(share.taken ?? {}, equipment === null ? null : payPrinterOf(equipment));
   return run;
 }
 
@@ -261,23 +258,21 @@ describe("sharePaidScreen", () => {
     expect(drawn(run).receiptLine).toBe("Own receipt sent to Kitchen");
   });
 
-  it("on a full-invoice bill, names the delivery saved when the guest's card goes through", () => {
+  it("a full invoice to Acme emailed says Own invoice is being emailed to acme@example.com", () => {
     const taken: ShareTaken = { pending: "24.44" };
-    const first = invoicedBy({ by: "email", address: "first@example.es" });
-    const run = recorded({ ownReceipt: true, taken, invoice: first });
-    const second = invoicedBy({ by: "email", address: "second@example.es" });
-    run.received(taken, payPrinterOf(printers(true)), second);
+    const invoice = invoicedBy({ by: "email", address: "acme@example.com" });
+    const run = recorded({ ownReceipt: true, taken, invoice });
+    run.received(taken, payPrinterOf(printers(true)));
 
-    expect(drawn(run).receiptLine).toBe("Own invoice is being emailed to second@example.es");
+    expect(drawn(run).receiptLine).toBe("Own invoice is being emailed to acme@example.com");
   });
 
-  it("names an own receipt once the bill's full invoice is gone when the guest's card goes through", () => {
+  it("an own receipt the run recorded with no invoice says Own receipt sent to Bar, even on a bill now set for a full invoice", () => {
     const taken: ShareTaken = { pending: "24.44" };
-    const invoice = invoicedBy({ by: "email", address: "first@example.es" });
-    const run = recorded({ ownReceipt: true, taken, invoice });
-    run.received(taken, payPrinterOf(printers(true)), null);
+    const run = recorded({ ownReceipt: true, taken });
+    run.received(taken, payPrinterOf(printers(true)));
 
-    expect(drawn(run).receiptLine).toBe("Own receipt sent to Bar");
+    expect(drawn(run, { fullInvoice: true }).receiptLine).toBe("Own receipt sent to Bar");
   });
 
   it("says nothing of where the receipt went when the equipment was not read as the card went through", () => {

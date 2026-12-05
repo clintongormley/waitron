@@ -4037,6 +4037,43 @@ describe("till-bill-pay-dialog: the payer's own receipt", () => {
       }
     },
   );
+
+  it.each([
+    [
+      "en",
+      "Does this payer want their own receipt or invoice for this amount?",
+      [
+        "Yes, their own receipt or invoice. The final receipt deducts this payment.",
+        "No, include it on the final receipt",
+      ],
+    ],
+    [
+      "es",
+      "¿Quiere quien paga su propio ticket o factura por este importe?",
+      [
+        "Sí, su propio ticket o factura. El ticket final descuenta este pago.",
+        "No, inclúyelo en el ticket final",
+      ],
+    ],
+  ] as const)(
+    "on a bill set for a receipt where Full invoice is offered, asks for a receipt or invoice in %s, its No keeping the final receipt",
+    async (locale, legend, labels) => {
+      setLocale(locale);
+      try {
+        const el = await confirming({ kind: "contribution", amount: "30.00" }, "30.00", {
+          invoiceChoiceOffered: true,
+          ownInvoice: { line: null },
+        });
+
+        expect(text(question(el)!.querySelector("legend"))).toBe(`${legend}\u2060*`);
+        expect([...question(el)!.querySelectorAll("label")].map((label) => text(label))).toEqual(
+          labels,
+        );
+      } finally {
+        setLocale("en");
+      }
+    },
+  );
 });
 
 describe("till-bill-pay-dialog: a payment that has its own ticket", () => {

@@ -29,4 +29,28 @@ describe("billPaymentFingerprint", () => {
     };
     expect(billPaymentFingerprint(request, attached)).toBe(billPaymentFingerprint(request, basket));
   });
+
+  it("an own receipt's invoice choice changes the fingerprint, and whether invoice email was available does not", () => {
+    const ticket: BillPaymentRequest = {
+      ...request,
+      ownReceipt: true,
+      invoice: { invoiceType: "F2" },
+    };
+    const full: BillPaymentRequest = {
+      ...ticket,
+      invoice: {
+        invoiceType: "F1",
+        recipient: {
+          taxId: "12345678Z",
+          legalName: "Acme Travel SL",
+          address: "2 Main Street, 08001 Barcelona, Barcelona",
+          countryCode: "ES",
+        },
+      },
+    };
+    expect(billPaymentFingerprint(full)).not.toBe(billPaymentFingerprint(ticket));
+    expect(billPaymentFingerprint({ ...full, invoiceEmailAvailable: true })).toBe(
+      billPaymentFingerprint({ ...full, invoiceEmailAvailable: false }),
+    );
+  });
 });

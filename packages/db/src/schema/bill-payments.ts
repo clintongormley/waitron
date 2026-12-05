@@ -1,11 +1,13 @@
 import { sql } from "drizzle-orm";
 import { check, foreignKey, unique } from "drizzle-orm/sqlite-core";
 import {
+  bigCount,
   count,
   enumCheck,
   enumType,
   flag,
   id,
+  json,
   label,
   money,
   newId,
@@ -15,7 +17,7 @@ import {
 } from "./columns.js";
 import { devices } from "./devices.js";
 import { persons } from "./identity/persons.js";
-import { workingOrders } from "./orders.js";
+import { type StagedInvoiceDelivery, workingOrders } from "./orders.js";
 import { originChecks, saleSourceColumn } from "./origin.js";
 import { waiterFloats } from "./waiter-floats.js";
 
@@ -71,6 +73,23 @@ export const billPayments = table(
     slipWanted: flag("slip_wanted").notNull().default(false),
     /** The payer asked for their own receipt for this payment. */
     ownReceipt: flag("own_receipt").notNull().default(false),
+    /** The payer's own invoice choice, as `working_orders` stages one. Set only with `own_receipt`,
+     * which requires the type: `F1` with the whole customer, `F2` with none. Never changed
+     * (`bill_payments_invoice_choice_insert` and the guard trigger). */
+    invoiceType: label("invoice_type").$type<"F1" | "F2">(),
+    recipientTaxId: label("recipient_tax_id"),
+    recipientLegalName: label("recipient_legal_name"),
+    recipientAddress: label("recipient_address"),
+    recipientCountryCode: label("recipient_country_code"),
+    recipientIdentifierType: label("recipient_identifier_type"),
+    recipientIdentifierCountryCode: label("recipient_identifier_country_code"),
+    invoiceDelivery: json<StagedInvoiceDelivery>("invoice_delivery"),
+    /** The highest `rowid` of this table when a pending payment moved to received, written by
+     * `completeBillPayment` in that move; `bill_payments_guard_update` refuses any other change to
+     * it. Rows are never deleted, so a payment whose row was written later has a higher `rowid`:
+     * this one was received before that row was written exactly when this value is lower. Null for
+     * a payment received as its row was written. */
+    receivedAfterRow: bigCount("received_after_row"),
   },
   (t) => [
     foreignKey({

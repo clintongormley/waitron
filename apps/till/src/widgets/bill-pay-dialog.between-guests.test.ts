@@ -208,6 +208,55 @@ async function enterAmount(el: TillBillPayDialog): Promise<void> {
   await settle(el);
 }
 
+const acmeEmail = { by: "email", address: "acme@example.com" } as const;
+const acmeChoice = { medium: "email", recipient: "acme@example.com" } as const;
+const acmeRecipient = {
+  taxId: "12345678Z",
+  legalName: "Acme SL",
+  address: "2 Main Street, 08001 Barcelona, Barcelona",
+  countryCode: "ES",
+} as const;
+/** The full invoice the bill is set for, emailed to Harbour Foods. */
+const billInvoice = {
+  name: "Harbour Foods",
+  delivery: { by: "email", address: "harbour@example.com" },
+  receiptAllowed: true,
+} as const;
+
+/** An amount of €20.00 taken with Separate receipt chosen; the app then shows the
+ * bill's choice again, as it does once a payment is taken. */
+async function paidOwn(el: TillBillPayDialog, quotes: TablePayQuoteRequest[]): Promise<void> {
+  await choose(el, "contribution");
+  const input = root(el)
+    .querySelector('wt-price-input[name="amount"]')!
+    .shadowRoot!.querySelector("input")!;
+  input.value = "20.00";
+  input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+  await settle(el);
+  const receipt = root(el).querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
+    "[data-amount-receipt] wt-segmented-control",
+  )!;
+  await receipt.updateComplete;
+  receipt.shadowRoot!.querySelector<HTMLElement>('button[value="separate"]')!.click();
+  await settle(el);
+  expect(receipt.value).toBe("separate");
+  root(el).querySelector<HTMLElement>("[data-amount-continue]")!.click();
+  await settle(el);
+  await pay(
+    el,
+    quotes,
+    "20.00",
+    {
+      received: "20.00",
+      outstanding: "53.30",
+      payments: [payment("p1", "20.00", { kind: "contribution", shareOf: null, hasTicket: true })],
+    },
+    { change: null, paymentId: "p1" },
+  );
+  el.ownInvoice = { line: billInvoice };
+  await settle(el);
+}
+
 describe("till-bill-pay-dialog: Paid after An amount", () => {
   it("starts another amount blank on the same bill after taking a part payment", async () => {
     const { el, quotes } = await started(true);
@@ -309,6 +358,29 @@ describe("till-bill-pay-dialog: Paid after An amount", () => {
 
     expect(paid(el)?.receiptLine).toBe("Own invoice is being emailed to first@example.es");
   });
+
+  it.each([
+    [{ line: null, invoice: { invoiceType: "F2" } }, "Own receipt sent to Bar"],
+    [
+      {
+        line: { name: "Acme SL", delivery: acmeEmail, receiptAllowed: true },
+        invoice: { invoiceType: "F1", recipient: acmeRecipient, delivery: acmeChoice },
+      },
+      "Own invoice is being emailed to acme@example.com",
+    ],
+  ] as const)(
+    "on a full-invoice bill, says what was sent for the payer's own receipt, not the bill's (%o)",
+    async (ownInvoice, line) => {
+      const { el, quotes } = await started(false, {
+        equipment: { roles: [roleOf("receipt", equipmentItem("printer-1", "Bar"), [])] },
+        ownReceiptOffered: true,
+        savedInvoice: billInvoice,
+        ownInvoice,
+      });
+      await paidOwn(el, quotes);
+      expect(paid(el)?.receiptLine).toBe(line);
+    },
+  );
 
   it("follows the bill's invoice choice for a payment without its own receipt", async () => {
     const { el, quotes } = await started(false);
@@ -532,6 +604,40 @@ describe("till-bill-pay-dialog: between guests of Split equally", () => {
     expect(paid(el)!.receiptLine).toBe("Own invoice is being emailed to first@example.es");
   });
 
+  it.each([
+    [{ line: null, invoice: { invoiceType: "F2" } }, "Own receipt sent to Bar"],
+    [
+      {
+        line: { name: "Acme SL", delivery: acmeEmail, receiptAllowed: true },
+        invoice: { invoiceType: "F1", recipient: acmeRecipient, delivery: acmeChoice },
+      },
+      "Own invoice is being emailed to acme@example.com",
+    ],
+  ] as const)(
+    "on a full-invoice bill, says what was sent for Guest 1's own receipt, not the bill's (%o)",
+    async (ownInvoice, line) => {
+      const { el, quotes } = await started(false, {
+        equipment: { roles: [roleOf("receipt", equipmentItem("printer-1", "Bar"), [])] },
+        ownReceiptOffered: true,
+        savedInvoice: billInvoice,
+        ownInvoice,
+      });
+      await choose(el, "share");
+      await splitAmong(el, 3);
+      await pay(
+        el,
+        quotes,
+        "24.44",
+        { received: "24.44", outstanding: "48.86", payments: [payment("p1", "24.44")] },
+        { change: null, paymentId: "p1" },
+        'input[name="ownReceipt"][value="yes"]',
+      );
+      el.ownInvoice = { line: billInvoice };
+      await settle(el);
+      expect(paid(el)!.receiptLine).toBe(line);
+    },
+  );
+
   it("follows the bill's invoice choice for Guest 1's share without its own receipt", async () => {
     const { el, quotes } = await started(false);
     await firstPaid(el, quotes);
@@ -685,64 +791,75 @@ describe("till-bill-pay-dialog: between guests of Split equally", () => {
     expect(paid(el)!.receiptLine).toBe("Own receipt not printed: Bar is switched off");
   });
 
-  it("Check again keeps the guest's own receipt, which the request sent again still asks for", async () => {
-    const { el, quotes } = await started(false, {
-      ownReceiptOffered: true,
-      equipment: { roles: [roleOf("receipt", equipmentItem("p1", "Bar"), [])] },
-    });
-    await choose(el, "share");
-    await splitAmong(el, 3);
-    await expect.poll(() => quotes.length).toBeGreaterThan(0);
-    const preview = {
-      kind: "allocated",
-      applied: "24.44",
-      tip: "0.00",
-      change: null,
-      charged: "24.44",
-    } as const;
-    el.checkedQuote = {
-      request: quotes.at(-1)!,
-      preview,
-      cash: null,
-      refusal: null,
-      revisions: {},
-    };
-    await settle(el);
-    root(el).querySelector<HTMLElement>('input[name="ownReceipt"][value="yes"]')!.click();
-    const confirms = capture(el, "bill-pay-confirm");
-    root(el).querySelector<HTMLElement>("[data-quiet-pay-card]")!.click();
-    await settle(el);
-    el.busy = true;
-    await settle(el);
-    // As the app holds a request left unanswered: its confirmation, locked, offering Check again.
-    el.busy = false;
-    el.asked = quotes.at(-1)!.asked;
-    el.preview = preview;
-    el.confirmationLocked = true;
-    el.refusal = { code: "network" };
-    await settle(el);
+  it.each([
+    [null, "Own receipt sent to Bar"],
+    [
+      { line: { name: "Acme SL", delivery: acmeEmail, receiptAllowed: true } },
+      "Own invoice is being emailed to acme@example.com",
+    ],
+  ] as const)(
+    "Check again keeps the guest's own receipt and the invoice it first named, which the request sent again still asks for (%o)",
+    async (ownInvoice, line) => {
+      const { el, quotes } = await started(false, {
+        ownReceiptOffered: true,
+        equipment: { roles: [roleOf("receipt", equipmentItem("p1", "Bar"), [])] },
+        ownInvoice,
+      });
+      await choose(el, "share");
+      await splitAmong(el, 3);
+      await expect.poll(() => quotes.length).toBeGreaterThan(0);
+      const preview = {
+        kind: "allocated",
+        applied: "24.44",
+        tip: "0.00",
+        change: null,
+        charged: "24.44",
+      } as const;
+      el.checkedQuote = {
+        request: quotes.at(-1)!,
+        preview,
+        cash: null,
+        refusal: null,
+        revisions: {},
+      };
+      await settle(el);
+      root(el).querySelector<HTMLElement>('input[name="ownReceipt"][value="yes"]')!.click();
+      const confirms = capture(el, "bill-pay-confirm");
+      root(el).querySelector<HTMLElement>("[data-quiet-pay-card]")!.click();
+      await settle(el);
+      el.busy = true;
+      await settle(el);
+      // As the app holds a request left unanswered: its confirmation, locked, offering Check again.
+      el.busy = false;
+      el.asked = quotes.at(-1)!.asked;
+      el.preview = preview;
+      el.confirmationLocked = true;
+      el.refusal = { code: "network" };
+      el.ownInvoice = { line: billInvoice };
+      await settle(el);
 
-    expect(text(root(el).querySelector("[data-pay-confirm]"))).toBe(t("bill_pay.recheck"));
-    root(el).querySelector<HTMLElement>("[data-pay-confirm]")!.click();
-    await settle(el);
-    expect(confirms).toHaveLength(2);
-    el.busy = true;
-    await settle(el);
-    el.busy = false;
-    el.confirmationLocked = false;
-    el.refusal = null;
-    el.asked = null;
-    el.preview = null;
-    el.balance = balanceOf({
-      received: "24.44",
-      outstanding: "48.86",
-      payments: [payment("p1", "24.44")],
-    });
-    el.taken = { change: null, paymentId: "p1" };
-    await settle(el);
+      expect(text(root(el).querySelector("[data-pay-confirm]"))).toBe(t("bill_pay.recheck"));
+      root(el).querySelector<HTMLElement>("[data-pay-confirm]")!.click();
+      await settle(el);
+      expect(confirms).toHaveLength(2);
+      el.busy = true;
+      await settle(el);
+      el.busy = false;
+      el.confirmationLocked = false;
+      el.refusal = null;
+      el.asked = null;
+      el.preview = null;
+      el.balance = balanceOf({
+        received: "24.44",
+        outstanding: "48.86",
+        payments: [payment("p1", "24.44")],
+      });
+      el.taken = { change: null, paymentId: "p1" };
+      await settle(el);
 
-    expect(paid(el)!.receiptLine).toBe("Own receipt sent to Bar");
-  });
+      expect(paid(el)!.receiptLine).toBe(line);
+    },
+  );
 
   it("keeps Paid's next and back inside Pay", async () => {
     for (const control of ["[data-pay-next]", "[data-pay-close]"]) {

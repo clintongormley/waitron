@@ -823,19 +823,43 @@ export async function openDeviceSheet(el: TillApp): Promise<TillDeviceSheet> {
   return sheet!;
 }
 
+/** A part payment of 30.00 in cash on `bill`, which the box takes, leaving 90.00 owed. */
+export function partPaymentApi(bill: Partial<PartyBill> = {}): Record<string, unknown> {
+  return {
+    previewBillPayment: vi.fn().mockResolvedValue(cash("30.00", "0.00")),
+    takeBillPayment: vi
+      .fn()
+      .mockResolvedValue(
+        takenOf(
+          { applied: "30.00", tendered: "30.00" },
+          { received: "30.00", outstanding: "90.00" },
+        ),
+      ),
+    getPartyBills: vi.fn(async () => [billOf(bill)]),
+  };
+}
+
+/** Opens Pay on table 4 and types a part payment of `amount` on An amount's keypad. */
+export async function toTake(el: TillApp, amount = "30"): Promise<void> {
+  await openTable(el);
+  await openDialog(el, "contribution");
+  await type(el, "amount", amount);
+}
+
 /** Answers the Pay window's own-receipt question. */
 export async function answerOwnReceipt(
   el: TillApp,
   answer: "yes" | "no",
   options: { ifUnanswered?: boolean } = {},
 ): Promise<void> {
-  const receipt = dialog(el)?.shadowRoot?.querySelector<HTMLElementTagNameMap["wt-switch"]>(
-    "[data-amount-receipt] wt-switch",
-  );
+  const receipt = dialog(el)?.shadowRoot?.querySelector<
+    HTMLElementTagNameMap["wt-segmented-control"]
+  >("[data-amount-receipt] wt-segmented-control");
   if (receipt) {
     await receipt.updateComplete;
-    if (!options.ifUnanswered && (answer === "yes") !== receipt.checked) {
-      receipt.shadowRoot!.querySelector("input")!.click();
+    const wanted = answer === "yes" ? "separate" : "part";
+    if (!options.ifUnanswered && receipt.value !== wanted) {
+      receipt.shadowRoot!.querySelector<HTMLElement>(`button[value="${wanted}"]`)!.click();
       await flush(el);
     }
     return;

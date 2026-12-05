@@ -506,10 +506,20 @@ export async function payForItems(
   if (req.method === "cash" ? req.tendered === undefined : req.tendered !== undefined)
     throw invalid("tendered");
   // Read before the payment's transaction, and not for a resend, which answers as the first did.
-  const emailAvailable =
+  // A failed read is thrown only once the payment is to be written: a resend that overlapped the
+  // first send answers as the first did.
+  let emailAvailable = false;
+  let emailUnreadable: { error: unknown } | undefined;
+  if (
     isEmailDelivery(itemsInvoiceDelivery(req.invoice)) &&
-    (await earlierItemsBill(deps.db, fromBillId, req.submissionId)) === undefined &&
-    (await invoiceEmailAvailable?.(deps.db)) === true;
+    (await earlierItemsBill(deps.db, fromBillId, req.submissionId)) === undefined
+  ) {
+    try {
+      emailAvailable = (await invoiceEmailAvailable?.(deps.db)) === true;
+    } catch (error) {
+      emailUnreadable = { error };
+    }
+  }
   const print = retryPrintOf(req);
   const payment = (expectedEdit: BillEditExpected | null): BillPaymentRequest => ({
     submissionId: req.submissionId,
@@ -533,6 +543,7 @@ export async function payForItems(
   const billFor = async (tx: Transaction, holdSourceInvoice: boolean) => {
     const earlier = await earlierItemsBill(tx, fromBillId, req.submissionId);
     if (earlier !== undefined) return { ...earlier, request: payment(null) };
+    if (emailUnreadable !== undefined) throw emailUnreadable.error;
     await refuseChangedInvoice(tx, fromBillId, req.shownInvoice);
     const { sourceId, move } = await itemsMove(
       tx,

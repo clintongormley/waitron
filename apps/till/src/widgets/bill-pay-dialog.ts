@@ -1,7 +1,7 @@
 import { billPayDialogStyleSheets } from "./bill-pay-dialog-styles.js";
 import { amountPay, amountPayStyles } from "./amount-pay.js";
 import { billPayConfirmation } from "./bill-pay-confirmation.js";
-import { offersOwnReceipt, ownReceiptQuestion } from "./pay-own-receipt.js";
+import { offersOwnReceipt } from "./pay-own-receipt.js";
 import {
   itemsField,
   itemsReceiptWarning,
@@ -40,6 +40,7 @@ import { helpBadge } from "./help-badge.js";
 import { recoveryLink } from "./recovery-refusal.js";
 import type { PayInvoice } from "./pay-invoice-line.js";
 import { renderPayInvoiceChoice } from "./pay-items-invoice-line.js";
+import { ownInvoiceAt, renderOwnReceiptChoice } from "./pay-own-invoice.js";
 import { LitElement, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { compareDecimal, decimal, equalShare, formatMoney, type Decimal } from "@waitron/shared";
@@ -102,6 +103,7 @@ import type { DeferredOffer } from "../state/deferred-close.js";
 import { overpaidOf } from "../state/bill-state.js";
 import { ShareRun } from "../state/share-run.js";
 import { itemsChoiceOf, paysOnNewBill, type PayItemsInvoice } from "../state/pay-for-items.js";
+import type { ItemsInvoice } from "../api/item-payment-types.js";
 import {
   heldForEquipment,
   payPrinterOf,
@@ -135,6 +137,7 @@ export interface PayRequest {
 export type BillPayConfirmDetail = {
   readerId?: string;
   ownReceipt?: true;
+  invoice?: ItemsInvoice;
   quote?: TablePayQuote;
 };
 
@@ -182,6 +185,9 @@ export class TillBillPayDialog extends LitElement {
   @property({ attribute: false }) savedInvoice: PayInvoice | null = null;
   /** Pay for items' choice where the box says the items start as a full invoice; null elsewhere. */
   @property({ attribute: false }) itemsInvoice: PayItemsInvoice | null = null;
+  /** A part payer's own receipt, the bill's until they choose otherwise; null leaves it the bill's. */
+  @property({ attribute: false }) ownInvoice: PayItemsInvoice | null = null;
+  @property({ attribute: false }) simplifiedLimit: string | null = null;
   /** The customer a printed bill's full invoice names; null for a receipt or a bill not printed. */
   @property({ attribute: false }) printedCustomer: string | null = null;
   /** The language the bill prints in, while the venue offers more than one. */
@@ -303,6 +309,8 @@ export class TillBillPayDialog extends LitElement {
   #paidStep = false;
   #receiptPrinterForTaken?: PayPrinter;
   #invoiceForTaken?: PayInvoice;
+  /** The full invoice sent with the last own receipt, null for a receipt; unset when none was sent. */
+  #sentOwnInvoice?: PayInvoice | null;
 
   #leave?: LeaveCoordinator;
   #entry?: DraftScope<PaymentDraft>;
@@ -554,12 +562,13 @@ export class TillBillPayDialog extends LitElement {
         this.#endRun();
     }
     if (changed.has("taken") && this.taken?.settled === true)
-      this.#run.received(changed.get("taken") as PayTaken, this.#printer(), this.savedInvoice);
+      this.#run.received(changed.get("taken") as PayTaken, this.#printer());
     if (changed.has("taken") && this.taken !== null) {
       const asked = (changed.has("asked") ? changed.get("asked") : this.asked) as PayRequest | null;
       this.#takenForItems = asked?.choice.kind === "items";
       this.#receiptPrinterForTaken = this.#printer() ?? undefined;
-      this.#invoiceForTaken = this.savedInvoice ?? undefined;
+      const sent = this.#sentOwnInvoice;
+      this.#invoiceForTaken = (sent === undefined ? this.savedInvoice : sent) ?? undefined;
       this.#accept(this.taken);
     }
     if (changed.has("preview") && this.preview === null) {
@@ -582,6 +591,10 @@ export class TillBillPayDialog extends LitElement {
     if (changed.has("busy") && this.busy) {
       if (this.#entryBaseline) this.#entry?.commit(this.#entryBaseline);
     }
+    const before = changed as Map<PropertyKey, unknown>;
+    if (before.get("ownReceipt") === true && !this.ownReceipt)
+      this.#emit("pay-own-receipt-cleared");
+    if (before.get("amountStep") === "amount-review") this.#emit("pay-own-review-left");
     this.#syncDrafts();
     this.#syncPaidStep();
   }
@@ -614,7 +627,7 @@ export class TillBillPayDialog extends LitElement {
   cardEnded(taken: PayTaken, charged: boolean): void {
     if (!this.#run.counts(taken)) return;
     this.requestUpdate();
-    if (charged) return this.#run.received(taken, this.#printer(), this.savedInvoice);
+    if (charged) return this.#run.received(taken, this.#printer());
     this.#shareLost();
   }
 
@@ -659,7 +672,7 @@ export class TillBillPayDialog extends LitElement {
    * holds one fewer, and the next guest is offered while money is owing (on a till, only while the
    * split has guests left). A card in progress that is then received was counted already. */
   #offerNext(taken: PayTaken): void {
-    this.#run.taken(taken, this.#printer(), this.savedInvoice);
+    this.#run.taken(taken, this.#printer());
     if (!this.handheld && !(this.#owing() && this.#run.left > 0)) return this.#run.end();
     const left = this.#sharesLeft();
     if (left > 0) this.people = String(left);
@@ -1305,10 +1318,10 @@ export class TillBillPayDialog extends LitElement {
                   )
             }
             ${reviewItems ? this.#wayFields(errors, itemsUnpriced, true) : nothing}
-            ${sharePay ? nothing : this.#invoiceLine(partItems ? receipt : null)}
+            ${sharePay || (ownReceipt && this.ownReceipt && this.ownInvoice) ? nothing : this.#invoiceLine(partItems ? receipt : null)}
             ${reviewItems || reviewingAmount ? nothing : this.#wayFields(errors, itemsUnpriced)}
             ${receipt === null || partItems ? nothing : itemsReceiptWarning(receipt, this)}
-            ${ownReceipt && !reviewingAmount ? this.#ownReceiptChoice() : nothing}
+            ${ownReceipt ? this.#ownReceiptChoice(receipt.applied, this.receiptLanguage) : nothing}
             ${this.#deferred()}
             ${sharePay && !holdsOtherPayments(this.balance, this.#run) ? nothing : this.#payments()}
             ${!this.takesCash && (card || manual) ? html`<p class="muted cash-at-till">${t("tender.cash_at_till")}</p>` : nothing}
@@ -1398,7 +1411,6 @@ export class TillBillPayDialog extends LitElement {
     return amountPay(this, {
       value: this.typedAmountValue,
       ownReceipt: this.ownReceipt,
-      fullInvoice: this.savedInvoice !== null,
       notices: this.#notices(
         payHeldNotices(this.balance, this.handheld ? this.taken?.pending : undefined),
       ),
@@ -2301,17 +2313,22 @@ export class TillBillPayDialog extends LitElement {
       this.#namesShownReader && onReader && !this.confirmationLocked ? this.#readyReader() : null;
     this.#sent = reader === null ? null : sentCard(reader, preview.charged!);
     const ownReceipt = this.#ownReceiptAsked(preview) && this.ownReceipt === true;
+    const own = ownInvoiceAt(this, preview.applied);
+    const ownLine = own === null ? this.savedInvoice : own.line;
+    if (!this.confirmationLocked) this.#sentOwnInvoice = ownReceipt ? ownLine : undefined;
     this.#run.sending(
       asked.choice.kind === "share" ? asked.choice.shareOf : null,
       preview.applied,
       asked.pay.method,
       preview.tip,
       this.confirmationLocked ? null : ownReceipt,
+      this.#sentOwnInvoice ?? null,
     );
     this.#emit("bill-pay-confirm", {
       ...(quote === undefined ? {} : { quote }),
       ...(reader?.id === undefined ? {} : { readerId: reader.id }),
       ...(ownReceipt ? { ownReceipt: true as const } : {}),
+      ...(ownReceipt && own?.invoice ? { invoice: own.invoice } : {}),
     } satisfies BillPayConfirmDetail);
   }
 
@@ -2323,12 +2340,13 @@ export class TillBillPayDialog extends LitElement {
     );
   }
 
-  #ownReceiptChoice(): TemplateResult {
-    const key = this.savedInvoice === null ? "bill_pay.own_receipt" : "bill_pay.own_invoice";
-    return ownReceiptQuestion(key, this.busy, (value, label, answer) =>
-      this.#radio("ownReceipt", value, label, this.ownReceipt === answer, () => {
-        this.ownReceipt = answer;
-      }),
+  #ownReceiptChoice(applied: string, receiptLanguage: string | null) {
+    return renderOwnReceiptChoice(
+      this,
+      { answer: this.ownReceipt, applied, receiptLanguage, switched: this.amountStep !== null },
+      (...args) => this.#radio(...args),
+      (yes) => (this.ownReceipt = yes),
+      (name, receiptAllowed) => this.#emit(name, { receiptAllowed }),
     );
   }
 
@@ -2351,7 +2369,7 @@ export class TillBillPayDialog extends LitElement {
       scope: this.#scope(),
       warning: itemsReceiptWarning(preview, this),
       equipment: this.#equipmentRow(onReader),
-      receipt: ownReceiptAsked && this.amountStep === null ? this.#ownReceiptChoice() : nothing,
+      receipt: ownReceiptAsked ? this.#ownReceiptChoice(preview.applied, null) : nothing,
       recovery: recoveryLink(this.#shownRefusal),
       bottom,
       readerName: reader?.name,

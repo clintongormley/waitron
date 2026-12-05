@@ -69,9 +69,10 @@ import {
  * **Reading `sqlite_master` is not enough, and most of this file is the other half.** A trigger
  * SQLite RECORDS is not a trigger SQLite ENFORCES: a `WHEN` clause that is never true, a body
  * whose condition is inverted, or a set comparison that only works in one direction all leave the
- * name in the menu. So every refusing trigger has a real offending write with its message
- * asserted, and each has an ACCEPTING control in the other direction — without the control, a
- * trigger that refused EVERY write would pass the refusal cases.
+ * name in the menu. So every refusing trigger with cases here has a real offending write with its
+ * message asserted, and each has an ACCEPTING control in the other direction — without the
+ * control, a trigger that refused EVERY write would pass the refusal cases.
+ * `bill_payments_invoice_choice_insert`'s cases are in `packages/db/src/schema/bill-payments.test.ts`.
  *
  * WHAT IT DOES NOT COVER. `INSERT … ON CONFLICT DO UPDATE` is not tried against any of these
  * triggers, though a `BEFORE INSERT` trigger fires on it and a `BEFORE UPDATE` one on its conflict
@@ -123,6 +124,7 @@ const EXPECTED_TRIGGERS = [
   "party_allergy_guests_need_answer_update",
   "day_cutover_changes_no_update",
   "bill_payments_guard_update",
+  "bill_payments_invoice_choice_insert",
   "bill_payments_no_delete",
   "waiter_floats_guard_update",
   "waiter_floats_no_delete",

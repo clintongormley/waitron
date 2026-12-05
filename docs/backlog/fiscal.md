@@ -68,12 +68,17 @@ the adviser is still to confirm the details:
   wants their own receipt.
 
 Built: on a part payment that leaves something owed on a bill with no invoice yet, the till offers
-an own receipt or invoice. In **An amount** on a table bill, the switch starts off
-(`apps/till/src/widgets/amount-pay.ts`). The other eligible payment paths ask **Yes** or **No**
-(`apps/till/src/widgets/pay-own-receipt.ts`). Turning on the switch or answering **Yes** issues the
-payer a ticket of one line (a full invoice on a bill set for one, below),
+an own receipt or invoice. In **An amount** on a table bill, a two-option choice starts on **Part payment**,
+with **Separate receipt** beside it (`apps/till/src/widgets/amount-pay.ts`). The other eligible payment paths ask **Yes** or **No**
+(`renderOwnReceiptChoice` in `apps/till/src/widgets/pay-own-invoice.ts`). Choosing **Separate receipt** or
+answering **Yes** issues the payer a ticket of one line, or a full invoice as they choose in Pay
+(below),
 «Pago a cuenta — consumo en mesa 7», at the dine-in rate of the day it was paid
-(`issueAdvance` in `apps/server/src/bill-advances.ts`). The bill's own invoice, however it is issued,
+(`issueAdvance` in `apps/server/src/bill-advances.ts`). After **Separate receipt** or **Yes**, on a device
+that takes orders where the box issues full invoices, Pay shows that payer's own invoice line, starting from the bill's choice, and the payment
+row keeps the ticket or full invoice to any customer they choose, sent the way they choose, for
+the advance to be issued from
+([piece 1b plan](../superpowers/plans/2026-12-02-advance-full-invoice.md)). The bill's own invoice, however it is issued,
 takes each advance off (`apps/server/src/advance-deduction.ts`). Its printed ticket lists the
 dishes, then «Pago a cuenta n.º A/12, 19/11/2026 −30,00» for each advance, then the total less the
 advances, with no base or VAT printed under the advance line (`apps/server/src/receipt-advances.test.ts`,
@@ -83,7 +88,7 @@ advance, that row reads `10% −27,27 −2,73` (the same file, "example 2: … t
 is negative"); whether that is enough is
 asked in question 12 of the 19 November sheet (the advances plan's Q4). Its record takes off the advance's own filed base and VAT
 (`apps/server/src/advance-deduction.test.ts`, "example 8 subtracts the advance's own base and
-VAT"). Leaving the switch off or answering **No** keeps a plain part payment, which issues no invoice
+VAT"). Leaving **Part payment** chosen or answering **No** keeps a plain part payment, which issues no invoice
 (`apps/server/src/bill-payments-api.test.ts`, "leaves €70.00 outstanding on a €120.00 bill,
 changes no line's price, and issues no invoice"). Printing the bill issues the ticket before
 payment; a payment after that is not an advance (question 2). Once the table's invoice has taken an
@@ -120,11 +125,7 @@ so can a receipt still unpaid or closed as a deferred payment: what is owed stay
 a later payment settles the receipt, and the accountant's deferred sheet names the full invoice
 beside the receipt.
 
-On a bill set for a full invoice, a payer who wants their own receipt gets a full invoice to the bill's
-customer, sent the way the bill's invoice is set to go (`issueAdvance`, `apps/server/src/bill-advances.ts`).
-
-To build: a ticket, or a full invoice to another customer, for one payer when paying
-([piece 1b plan](../superpowers/plans/2026-12-02-advance-full-invoice.md), PR B), and an advance paid before the
+To build: an advance paid before the
 day, such as a company's €1,000 for its staff dinner, where staff record the transfer against the
 booking, or the booking takes the payment, and Waitron issues the company a full invoice for the
 advance and deducts it on the night (piece 4). Where the company can pay afterwards instead, the dinner can
@@ -132,7 +133,7 @@ be closed as a deferred payment (`POST /api/working-orders/:id/close-deferred`,
 `apps/server/src/deferred-close-api.ts`), which issues the invoice on the night, so no advance
 arises (owner, 2026-11-18). A walkout's ticket is for the full amount, with everything still owed.
 
-Owner, 2026-11-19 (decision D1 and the 20:30 answers): a part payment during the meal is an advance, with its own invoice and VAT, only when its payer wants their own receipt, and the final ticket takes it off; the adviser is still to confirm the details. The till's advance ticket is built, and since TILL-REDESIGN-FISCAL PR 7b its ticket can be made a full invoice in Find a bill until the table's bill takes it off; left are an advance issued as a full invoice when it is paid and an advance paid before the day. Fiscal: the owner lands it.
+Owner, 2026-11-19 (decision D1 and the 20:30 answers): a part payment during the meal is an advance, with its own invoice and VAT, only when its payer wants their own receipt, and the final ticket takes it off; the adviser is still to confirm the details. The till's advance ticket is built, and since TILL-REDESIGN-FISCAL PR 7b its ticket can be made a full invoice in Find a bill until the table's bill takes it off; left is an advance paid before the day. Fiscal: the owner lands it.
 
 ## Adviser confirmation: supplier invoice numbers by issue year
 

@@ -1151,7 +1151,7 @@ describe("till-app: paying a table from a handheld", () => {
     expect(inDialog(el, "[data-pay-confirm]")).toBeNull();
   });
 
-  it("keeps the own-receipt switch on while staff change the contribution", async () => {
+  it("keeps Separate receipt chosen while staff change the contribution", async () => {
     const previewBillPayment = vi.fn(async (_id, ask: BillPaymentAsk) => {
       if (ask.kind === "share") return wholeCard;
       const applied = ask.amount === "30" ? "30.00" : "40.00";
@@ -1164,7 +1164,10 @@ describe("till-app: paying a table from a handheld", () => {
     await answerOwnReceipt(el, "yes");
 
     await type(el, "amount", "40");
-    expect(inDialog(el, "[data-amount-receipt] wt-switch")).toHaveProperty("checked", true);
+    expect(inDialog(el, "[data-amount-receipt] wt-segmented-control")).toHaveProperty(
+      "value",
+      "separate",
+    );
     await reviewAmount(el);
     const charge = () => inDialog(el, "[data-quiet-pay-card]");
     await expect.poll(() => text(charge())).toBe(`Charge ${money("40.00")}`);
@@ -9670,7 +9673,7 @@ describe("a parked counter bill from Find a bill", () => {
     }
   });
 
-  it("on a till, asks a part payer of a bill saved as a full invoice for a receipt or invoice, and and Yes takes it", async () => {
+  it("on a till, asks a part payer of a bill saved as a full invoice for a receipt or invoice, and Yes takes it", async () => {
     const el = await openRow(
       partPaid,
       noCounterTill,

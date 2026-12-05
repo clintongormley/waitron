@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
+import type { LitElement } from "lit";
 import { formatMoney } from "@waitron/shared";
 import {
   cleanupWidgets,
@@ -291,13 +292,21 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
 
   for (const locale of ["en", "es"]) {
     for (const width of [390, 1280]) {
-      it(`has no violations asking for the payer's own receipt, then answered, in ${locale} at ${width}px`, async () => {
+      it(`has no violations asking for the payer's own receipt, then answered, then Full invoice chosen with the payer's line, in ${locale} at ${width}px`, async () => {
         setLocale(locale);
         await page.viewport(width, 900);
         try {
+          const customer = {
+            name: "Example Trading SL",
+            delivery: { by: "print" as const, printer: "Office" },
+            receiptAllowed: true,
+          };
           const { el, host } = await mount({
             way: "contribution",
             ownReceiptOffered: true,
+            invoiceChoiceOffered: true,
+            savedInvoice: customer,
+            ownInvoice: { line: customer },
             asked: {
               choice: { kind: "contribution", amount: "20.00" },
               pay: { method: "cash", tendered: "20.00" },
@@ -317,9 +326,103 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
             path: `__screenshots__/own-receipt-${locale}-${theme}-${width}.png`,
           });
           await pressed(el, 'input[name="ownReceipt"][value="yes"]');
+          const line = el.shadowRoot!.querySelector("[data-pay-own-invoice] till-pay-invoice-line");
+          if (!line?.shadowRoot?.querySelector("[data-receipt-instead]"))
+            throw new Error("no payer's invoice line");
           await expectNoA11yViolations(host);
           await page.screenshot({
             path: `__screenshots__/own-receipt-yes-${locale}-${theme}-${width}.png`,
+          });
+          el.ownInvoice = {
+            line: {
+              name: "Acme SL",
+              delivery: { by: "email", address: "acme@example.com" },
+              receiptAllowed: true,
+            },
+            invoice: {
+              invoiceType: "F1",
+              recipient: {
+                taxId: "12345678Z",
+                legalName: "Acme SL",
+                address: "2 Main Street, 08001 Barcelona, Barcelona",
+                countryCode: "ES",
+              },
+              delivery: { medium: "email", recipient: "acme@example.com" },
+            },
+          };
+          await el.updateComplete;
+          const chosen = el.shadowRoot!.querySelector(
+            "[data-pay-own-invoice] till-pay-invoice-line",
+          );
+          await (chosen as LitElement | null)?.updateComplete;
+          if (!chosen?.shadowRoot?.textContent?.includes("acme@example.com"))
+            throw new Error("the payer's line does not show the chosen full invoice");
+          await expectNoA11yViolations(host);
+          await page.screenshot({
+            path: `__screenshots__/own-receipt-full-${locale}-${theme}-${width}.png`,
+          });
+        } finally {
+          setLocale("es-ES");
+          await page.viewport(1280, 900);
+        }
+      });
+
+      it(`has no violations on An amount's keypad, then on Pay after Separate receipt with the payer's line in place of the bill's, in ${locale} at ${width}px`, async () => {
+        setLocale(locale);
+        await page.viewport(width, 900);
+        try {
+          const customer = {
+            name: "Example Trading SL",
+            delivery: { by: "print" as const, printer: "Office" },
+            receiptAllowed: true,
+          };
+          const { el, host } = await mount({
+            quiet: true,
+            way: "whole",
+            tableName: "Table 4",
+            cardReader: "simulator",
+            ownReceiptOffered: true,
+            invoiceChoiceOffered: true,
+            invoice: customer,
+            savedInvoice: customer,
+            ownInvoice: { line: customer },
+          });
+          const quoted = { kind: "allocated" as const, applied: "20.00", tip: "0.00" };
+          el.addEventListener("bill-pay-quote", (event) => {
+            el.checkedQuote = {
+              request: (event as CustomEvent<TablePayQuoteRequest>).detail,
+              preview: { ...quoted, change: null, charged: "20.00" },
+              cash: { ...quoted, change: "0.00", charged: null },
+              refusal: null,
+              revisions: {},
+            };
+          });
+          el.quoteContext = "table bill";
+          await pressed(el, '[data-quiet-pay-way="contribution"]');
+          await typed(el, "amount", "20.00");
+          const receipt = el.shadowRoot!.querySelector<
+            HTMLElementTagNameMap["wt-segmented-control"]
+          >("[data-amount-receipt] wt-segmented-control")!;
+          await receipt.updateComplete;
+          expect(receipt.value).toBe("part");
+          await expectNoA11yViolations(host);
+          receipt.shadowRoot!.querySelector<HTMLElement>('button[value="part"]')!.focus();
+          await userEvent.keyboard("{ArrowRight}");
+          await el.updateComplete;
+          expect(receipt.value).toBe("separate");
+          await expectNoA11yViolations(host);
+          await pressed(el, "[data-amount-continue]");
+          const own = () =>
+            el.shadowRoot!.querySelector<LitElement>(
+              "[data-pay-own-invoice] till-pay-invoice-line",
+            );
+          await expect.poll(own).not.toBeNull();
+          await own()!.updateComplete;
+          expect(el.shadowRoot!.querySelectorAll("till-pay-invoice-line")).toHaveLength(1);
+          expect(own()!.shadowRoot!.querySelector("[data-receipt-instead]")).not.toBeNull();
+          await expectNoA11yViolations(host);
+          await page.screenshot({
+            path: `__screenshots__/own-receipt-switched-${locale}-${theme}-${width}.png`,
           });
         } finally {
           setLocale("es-ES");

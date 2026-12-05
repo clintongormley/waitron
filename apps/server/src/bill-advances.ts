@@ -44,6 +44,7 @@ import { optionalDocument } from "./optional-document.js";
 import { readSaleOperationDescription } from "./sale-operation-description.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 import { reserveStagedInvoiceDelivery } from "./invoice-choice-delivery.js";
+import { paymentInvoiceChoice } from "./bill-payment-invoice.js";
 import { selectOrderInvoice } from "./invoice-selection.js";
 import { saleReceiptLookup } from "./staged-invoice-printer.js";
 import { saleLanguageFor } from "./venue-locale.js";
@@ -86,10 +87,10 @@ function advanceOperationDescription(
 
 /**
  * The advance invoice of a received bill payment whose payer wants their own receipt: one line of
- * its applied money at the area's dine-in rate on the payment's local day, of the bill's invoice
- * kind and customer, settled by one tender carrying the payment's money and tip, linked to its bill
- * in `bill_advances`, and sent as the bill's staged full invoice would be, else queued on the
- * receipt printer `printers` resolves.
+ * its applied money at the area's dine-in rate on the payment's local day, of the invoice kind and
+ * customer stored on the payment, settled by one tender carrying the payment's money and tip, linked
+ * to its bill in `bill_advances`, and sent as the payment chose, else queued on the receipt printer
+ * `printers` resolves.
  */
 export async function issueAdvance(
   tx: Transaction,
@@ -172,7 +173,16 @@ export async function issueAdvance(
     receipt: await saleReceiptFacts(tx, workingOrderId, null, null),
     origin: cfg.origin,
     nodeId: cfg.nodeId,
-    ...(await selectOrderInvoice(tx, deps.backend, cfg, workingOrderId, applied)).sale,
+    ...(
+      await selectOrderInvoice(
+        tx,
+        deps.backend,
+        cfg,
+        workingOrderId,
+        applied,
+        paymentInvoiceChoice(payment, order!.receiptLocale),
+      )
+    ).sale,
     // Read for its refusals too: an advance is refused where the table's invoice would be.
     operationDescription: advanceOperationDescription(
       await readSaleOperationDescription(tx, cfg, { kind: "order", orderId: workingOrderId }),
@@ -227,12 +237,12 @@ export async function issueAdvance(
 
 /**
  * True for a `bill_payments` row of the query that paid no advance, whose money is on its bill
- * rather than on an advance's own ticket. `${billPayments}.id` renders table-qualified, so the
+ * rather than on an advance's own ticket or invoice. `${billPayments}.id` renders table-qualified, so the
  * subquery's own table cannot capture a bare `"id"`.
  */
 export const paidNoAdvance = sql`not exists (select 1 from ${billAdvances} where ${billAdvances.billPaymentId} = ${billPayments}.id)`;
 
-/** An advance's own ticket, as printed: its number, local issue day, total and VAT breakdown. */
+/** An advance's own ticket or invoice, as printed: its number, local issue day, total and VAT breakdown. */
 export interface AdvanceTicket {
   invoiceNumber: string;
   issuedOn: string;

@@ -1417,6 +1417,15 @@ CREATE TABLE `bill_payments` (
 	`attestation_note` text,
 	`slip_wanted` integer DEFAULT false NOT NULL,
 	`own_receipt` integer DEFAULT false NOT NULL,
+	`invoice_type` text,
+	`recipient_tax_id` text,
+	`recipient_legal_name` text,
+	`recipient_address` text,
+	`recipient_country_code` text,
+	`recipient_identifier_type` text,
+	`recipient_identifier_country_code` text,
+	`invoice_delivery` text,
+	`received_after_row` integer,
 	FOREIGN KEY (`waiter_float_id`) REFERENCES `waiter_floats`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`device_id`) REFERENCES `devices`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`working_order_id`) REFERENCES `working_orders`(`id`) ON UPDATE no action ON DELETE restrict,
@@ -3149,6 +3158,8 @@ BEGIN
           IN ('open', 'placed')))
     AND (new.remaining_after IS old.remaining_after
       OR (old.state = 'pending' AND new.state = 'received' AND old.method = 'card'))
+    AND (new.received_after_row IS old.received_after_row
+      OR (old.state = 'pending' AND new.state = 'received'))
     AND new.tendered IS old.tendered
     AND new.requested_by IS old.requested_by
     AND new.waiter_float_id IS old.waiter_float_id
@@ -3157,6 +3168,14 @@ BEGIN
     AND new.created_at IS old.created_at
     AND new.slip_wanted IS old.slip_wanted
     AND new.own_receipt IS old.own_receipt
+    AND new.recipient_tax_id IS old.recipient_tax_id
+    AND new.recipient_legal_name IS old.recipient_legal_name
+    AND new.recipient_address IS old.recipient_address
+    AND new.recipient_country_code IS old.recipient_country_code
+    AND new.recipient_identifier_type IS old.recipient_identifier_type
+    AND new.recipient_identifier_country_code IS old.recipient_identifier_country_code
+    AND new.invoice_delivery IS old.invoice_delivery
+    AND new.invoice_type IS old.invoice_type
     AND (
       (new.state IS old.state
         AND new.received_at IS old.received_at
@@ -3171,6 +3190,38 @@ BEGIN
         AND NOT exists (SELECT 1 FROM tenders WHERE bill_payment_id = old.id))
     )
   );
+END;
+--> statement-breakpoint
+CREATE TRIGGER bill_payments_invoice_choice_insert
+BEFORE INSERT ON bill_payments
+FOR EACH ROW
+BEGIN
+  SELECT raise(abort, 'a payer''s invoice customer is incomplete')
+  WHERE NOT (
+    (new.recipient_tax_id IS NULL AND new.recipient_legal_name IS NULL
+      AND new.recipient_address IS NULL AND new.recipient_country_code IS NULL
+      AND new.recipient_identifier_type IS NULL AND new.recipient_identifier_country_code IS NULL)
+    OR (new.recipient_tax_id IS NOT NULL AND new.recipient_legal_name IS NOT NULL
+      AND new.recipient_address IS NOT NULL AND new.recipient_country_code IS NOT NULL
+      AND length(trim(new.recipient_tax_id, char(9, 10, 11, 12, 13, 32))) > 0
+      AND ((new.recipient_identifier_type IS NULL AND new.recipient_identifier_country_code IS NULL)
+        OR (new.recipient_identifier_type IS NOT NULL
+          AND new.recipient_identifier_country_code IS NOT NULL
+          AND new.recipient_identifier_type IN ('vat-number', 'passport', 'residence-country-id', 'residence-certificate', 'other-document')
+          AND new.recipient_identifier_country_code GLOB '[A-Z][A-Z]')))
+  );
+  SELECT raise(abort, 'a payer''s invoice choice needs their own receipt')
+  WHERE new.own_receipt = 0
+    AND (new.recipient_tax_id IS NOT NULL OR new.invoice_delivery IS NOT NULL
+      OR new.invoice_type IS NOT NULL);
+  SELECT raise(abort, 'a payer''s delivery with no customer is only their plain receipt')
+  WHERE new.recipient_tax_id IS NULL AND new.invoice_delivery IS NOT NULL
+    AND (json_extract(new.invoice_delivery, '$.medium') IS NOT 'receipt'
+      OR json_type(new.invoice_delivery, '$.printerId') IS NOT NULL);
+  SELECT raise(abort, 'a payer''s own receipt needs the invoice type its customer gives')
+  WHERE new.own_receipt = 1
+    AND NOT ((new.invoice_type IS 'F1' AND new.recipient_tax_id IS NOT NULL)
+      OR (new.invoice_type IS 'F2' AND new.recipient_tax_id IS NULL));
 END;
 --> statement-breakpoint
 CREATE TRIGGER bill_payments_no_delete

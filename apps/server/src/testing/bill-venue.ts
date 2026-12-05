@@ -42,6 +42,7 @@ import { planVenue } from "@waitron/provisioning";
 import {
   AppError,
   centsToDecimal,
+  decimal,
   nodeId as brandNodeId,
   seriesId as brandSeriesId,
   workingOrderId as brandWorkingOrderId,
@@ -551,6 +552,21 @@ export function paymentRows(venue: BillVenue, billId: string) {
       .where(eq(billPayments.workingOrderId, billId))
       .orderBy(billPayments.createdAt),
   );
+}
+
+/** `venue`'s routes with a simplified-invoice limit of `limit`. */
+export async function withSimplifiedInvoiceLimit<T>(
+  venue: BillVenue,
+  limit: string,
+  run: (app: Hono) => Promise<T>,
+): Promise<T> {
+  const before = venue.cfg.simplifiedInvoiceLimit;
+  venue.cfg.simplifiedInvoiceLimit = decimal(limit);
+  try {
+    return await run(venue.appWith({}));
+  } finally {
+    venue.cfg.simplifiedInvoiceLimit = before;
+  }
 }
 
 export async function statusOf(venue: BillVenue, billId: string): Promise<string> {

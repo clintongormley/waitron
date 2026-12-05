@@ -142,7 +142,13 @@ by the answers):
   **2026-11-14, A1532:** eligible print payloads are emptied after one week; their rows remain.
   Switching a bill back to a
   simplified invoice clears the staged customer (`setOrderInvoiceChoice`,
-  `apps/server/src/working-order-invoice.ts`). The README says the
+  `apps/server/src/working-order-invoice.ts`). A part payer's own customer
+  (`bill_payments.recipient_tax_id`, `recipient_legal_name`, `recipient_address`,
+  `recipient_country_code`, `recipient_identifier_type` and `recipient_identifier_country_code`) and
+  how their invoice is sent, which can hold an email address (`bill_payments.invoice_delivery`), are
+  kept for good on their payment row: `bill_payments_guard_update` keeps them unchanged and
+  `bill_payments_no_delete` stops the row being deleted, so they stay even on a payment that failed
+  or was declined and issued no invoice. The README says the
   box keeps such details and to ask the venue for them. Waits for the owner's answer below.
   Separately, Receipt Email keeps the destination in `invoice_deliveries.recipient` for a simplified
   receipt, and a give-back keeps the address its corrective full invoice was to go to in

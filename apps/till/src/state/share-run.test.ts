@@ -182,6 +182,21 @@ describe("ShareRun", () => {
     expect(run.paid[0]?.ownReceipt).toBe(true);
   });
 
+  it("keeps the own invoice the payment was sent with for the Paid line", () => {
+    const acme = {
+      name: "Acme SL",
+      delivery: { by: "email", address: "acme@example.com" },
+      receiptAllowed: true,
+    } as const;
+    const run = new ShareRun();
+    run.sending(3, "24.44", "card", "0.00", true, acme);
+    const taken = card();
+    run.taken(taken, { kind: "ready", id: "p1", name: "Bar" });
+    run.received(taken, { kind: "ready", id: "p1", name: "Bar" });
+
+    expect(run.paid[0]?.invoice).toEqual(acme);
+  });
+
   it("keeps the receipt printer the device had when each guest's payment was answered", () => {
     const run = new ShareRun();
     run.sending(3, "24.44", "card", "0.00", true);
