@@ -1986,17 +1986,17 @@ it("words the whole-invoice correction refusals for cancelling and reopening too
   );
 });
 
-it("words each refused recall with what to do instead, in English and Spanish", () => {
+it("words each refused recall by what failed, in English and Spanish", () => {
   expect(codeMessage("line_recall.discounted", "en")).toBe(
-    "This dish has a discount, so it can't go back to New order. Use Cancel… and order it again",
+    "This dish has a discount, so it can't go back to New order.",
   );
   expect(codeMessage("line_recall.custom_item", "es")).toBe(
-    "Este plato tiene su propio precio, así que no puede volver a Nuevo pedido. Usa Cancelar… y pídelo de nuevo",
+    "Este plato tiene su propio precio, así que no puede volver a Nuevo pedido.",
   );
   expect(codeMessage("line_recall.set_menu_dish", "en")).toBe(
-    "This dish is part of a set menu, so it can't go back to New order. Use Cancel… and order it again",
+    "This dish is part of a set menu, so it can't go back to New order.",
   );
   expect(codeMessage("line_recall.cancelled_part", "es")).toBe(
-    "Parte de este plato está cancelada. Usa Cancelar… para el resto",
+    "Parte de este plato está cancelada.",
   );
 });
