@@ -71,7 +71,8 @@ import {
 import "../widgets/backup-audit.js";
 import "./other-card-machines-panel.js";
 import "./payments-settings-panel.js";
-import { holderText } from "../i18n/equipment.js";
+import { type ReaderStatusKey, readerStatusLabel } from "../widgets/reader-status.js";
+import "../widgets/reader-details-dialog.js";
 import { HardwareDeleteDialog } from "../widgets/hardware-delete-dialog.js";
 import { readerDeleteCopy } from "../widgets/reader-delete-copy.js";
 import { readerDeletedNotice } from "../widgets/reader-deleted-notice.js";
@@ -98,16 +99,6 @@ type BillTarget =
 
 type BillDraft = { outcome: string; note: string; pin: string };
 
-type ReaderStatusKey =
-  | "online"
-  | "offline"
-  | "processing"
-  | "unknown"
-  | "timed_out"
-  | "loading"
-  | "unavailable"
-  | "unpaired";
-
 const READER_STATUS_FILTER: readonly ReaderStatusKey[] = [
   "online",
   "offline",
@@ -118,26 +109,6 @@ const READER_STATUS_FILTER: readonly ReaderStatusKey[] = [
   "unpaired",
 ];
 
-function readerStatusLabel(key: ReaderStatusKey): string {
-  switch (key) {
-    case "online":
-      return t("payments.reader_status_online");
-    case "offline":
-      return t("payments.reader_status_offline");
-    case "processing":
-      return t("payments.reader_pairing_processing");
-    case "unknown":
-      return t("payments.reader_status_unknown");
-    case "timed_out":
-      return codeMessage("connection.timed_out");
-    case "loading":
-      return t("payments.reader_status_loading");
-    case "unavailable":
-      return t("payments.reader_unavailable");
-    case "unpaired":
-      return t("payments.reader_unpaired");
-  }
-}
 type HeldField = "outcome" | "note" | "pin";
 
 function readersLoadMessage(code: string): string {
@@ -297,11 +268,6 @@ export class PaymentsScreen extends LitElement {
       .added {
         color: var(--wt-color-text-muted);
       }
-      .reader-details {
-        display: grid;
-        grid-template-columns: auto 1fr;
-        gap: var(--wt-space-2) var(--wt-space-4);
-      }
       dd {
         margin: 0;
         overflow-wrap: anywhere;
@@ -405,10 +371,10 @@ export class PaymentsScreen extends LitElement {
   @state() private drafts: Record<string, string> = {};
   /** Discovered readers whose Add has been pressed; their names are checked from then on. */
   @state() private attemptedNames = new Set<string>();
-  @state() private editor: {
-    reader: ReaderRow;
-    mode: "edit" | "details";
-  } | null = null;
+  @state() private editor: { reader: ReaderRow } | null = null;
+  @state() private detailsReader: ReaderRow | null = null;
+  #detailsOpener?: HTMLElement;
+  #detailsCheck?: object;
   @state() private editName = "";
   @state() private editOwnSlip = false;
   @state() private editAttempted = false;
@@ -430,7 +396,7 @@ export class PaymentsScreen extends LitElement {
     const requested = this.#requestedEdit;
     if (requested && requested.reader.id === id) {
       this.#linkedReader = null;
-      this.#openEditor(requested.reader, "edit", requested.opener);
+      this.#openEditor(requested.reader, requested.opener);
     } else if (id === null) {
       if (previous !== null) void this.#closeEditor(false);
     } else this.#openLinkedReader();
@@ -445,7 +411,7 @@ export class PaymentsScreen extends LitElement {
   async #editFromList(reader: ReaderRow, opener?: HTMLElement): Promise<void> {
     if (this.#url.read("dashboard") !== "payments" || this.#addressReader === reader.id) {
       this.#linkedReader = null;
-      this.#openEditor(reader, "edit", opener);
+      this.#openEditor(reader, opener);
       return;
     }
     const requested = { reader, opener };
@@ -472,8 +438,7 @@ export class PaymentsScreen extends LitElement {
     if (!reader) {
       this.#showError("payments.linked_reader_missing");
       this.#clearReaderAddress();
-    } else if (this.editor?.reader.id !== id || this.editor.mode !== "edit")
-      this.#openEditor(reader, "edit");
+    } else if (this.editor?.reader.id !== id) this.#openEditor(reader);
   }
 
   override updated(): void {
@@ -772,6 +737,8 @@ export class PaymentsScreen extends LitElement {
     this.#disposeDiscoveryDrafts();
     this.#discoveryVersion++;
     this.editor = null;
+    this.detailsReader = null;
+    this.#detailsOpener = this.#detailsCheck = undefined;
     this.discoveringId = this.addingId = null;
     this.#pairedReaders = [];
     this.profileAssignment = null;
@@ -1021,30 +988,28 @@ export class PaymentsScreen extends LitElement {
     }
   }
 
-  #openEditor(reader: ReaderRow, mode: "edit" | "details", opener?: HTMLElement): void {
+  #openEditor(reader: ReaderRow, opener?: HTMLElement): void {
     this.#opener = opener ?? this.renderRoot.querySelector<HTMLElement>("h1") ?? undefined;
     this.#editScope?.dispose();
     this.#editScope = undefined;
     this.#readerOperation = undefined;
     this.busy = false;
-    this.editor = { reader, mode };
+    this.editor = { reader };
     this.editName = reader.name;
     this.editOwnSlip = reader.printsOwnSlipAutomatically;
-    if (mode === "edit") {
-      const { coordinator, scope } = draftScopeFor(this, {
-        id: {},
-        current: () => ({
-          name: this.editName.trim(),
-          printsOwnSlipAutomatically: this.editOwnSlip,
-        }),
-        snapshot: (value) => ({ ...value }),
-        equal: (a, b) =>
-          a.name === b.name && a.printsOwnSlipAutomatically === b.printsOwnSlipAutomatically,
-        restore: () => {},
-      });
-      this.#readerLeave = coordinator;
-      this.#editScope = scope;
-    } else this.#readerLeave = leaveCoordinatorFor(this);
+    const { coordinator, scope } = draftScopeFor(this, {
+      id: {},
+      current: () => ({
+        name: this.editName.trim(),
+        printsOwnSlipAutomatically: this.editOwnSlip,
+      }),
+      snapshot: (value) => ({ ...value }),
+      equal: (a, b) =>
+        a.name === b.name && a.printsOwnSlipAutomatically === b.printsOwnSlipAutomatically,
+      restore: () => {},
+    });
+    this.#readerLeave = coordinator;
+    this.#editScope = scope;
     this.editAttempted = false;
     this.dialogError = null;
   }
@@ -1054,7 +1019,7 @@ export class PaymentsScreen extends LitElement {
     if (
       await this.renderRoot
         .querySelector<WtDialog>("[data-test=reader-editor]")
-        ?.requestClose(editor?.mode === "details" ? "navigation" : "cancel")
+        ?.requestClose("cancel")
     ) {
       if (this.editor === editor) await this.#closeEditor();
     }
@@ -1070,6 +1035,60 @@ export class PaymentsScreen extends LitElement {
     await this.updateComplete;
     if (this.isConnected && this.editor === null)
       (opener?.isConnected ? opener : this.renderRoot.querySelector<HTMLElement>("h1"))?.focus();
+  }
+
+  #openDetails(reader: ReaderRow, opener?: HTMLElement): void {
+    this.#detailsOpener = opener;
+    this.#detailsCheck = undefined;
+    this.detailsReader = reader;
+  }
+
+  async #closeDetails(): Promise<void> {
+    const opener = this.#detailsOpener;
+    this.#detailsOpener = this.#detailsCheck = undefined;
+    this.detailsReader = null;
+    await this.updateComplete;
+    if (this.isConnected && this.detailsReader === null)
+      (opener?.isConnected ? opener : this.renderRoot.querySelector<HTMLElement>("h1"))?.focus();
+  }
+
+  async #checkDetails(reader: ReaderRow): Promise<void> {
+    if (this.#detailsCheck !== undefined) return;
+    const check = {};
+    this.#detailsCheck = check;
+    const statuses = new Map(this.statuses);
+    statuses.delete(reader.id);
+    this.statuses = statuses;
+    let status: ReaderStatusView | "connection.timed_out" | "error";
+    try {
+      status = await this.api.readerStatus(reader.id);
+    } catch (error) {
+      status = codeOf(error) === "connection.timed_out" ? "connection.timed_out" : "error";
+    }
+    if (this.#detailsCheck === check) this.#detailsCheck = undefined;
+    // A whole-list read that answered meanwhile is as fresh, and the screen may have closed.
+    if (!this.isConnected || this.statuses.has(reader.id)) return;
+    this.statuses = new Map(this.statuses).set(reader.id, status);
+  }
+
+  #renderDetails(): TemplateResult | typeof nothing {
+    const reader = this.detailsReader;
+    if (reader === null) return nothing;
+    const status = this.statuses.get(reader.id);
+    return html`<dashboard-reader-details-dialog
+      data-test="reader-details"
+      .open=${true}
+      .opener=${this.#detailsOpener ?? null}
+      .name=${reader.name}
+      .provider=${this.#providerName(reader.provider)}
+      .statusKey=${this.#statusKey(reader)}
+      .status=${typeof status === "object" ? status : null}
+      .holder=${this.holders.get(reader.id)?.holder ?? null}
+      @reader-details-close=${() => {
+        if (this.detailsReader === reader) void this.#closeDetails();
+      }}
+      @reader-details-check=${() => void this.#checkDetails(reader)}
+    ></dashboard-reader-details-dialog>`;
   }
 
   async #saveEditor(): Promise<void> {
@@ -1142,6 +1161,10 @@ export class PaymentsScreen extends LitElement {
       this.#readerOperation = undefined;
       this.busy = false;
       void this.#closeEditor(false);
+    }
+    if (this.detailsReader?.id === id) {
+      open = true;
+      void this.#closeDetails();
     }
     if (this.labelReader?.id === id) {
       open = true;
@@ -2280,7 +2303,7 @@ export class PaymentsScreen extends LitElement {
               icon="menu-details"
               data-test=${`details-${reader.id}`}
               ?disabled=${this.busy}
-              @click=${(event: Event) => this.#openEditor(reader, "details", rowMenuTrigger(event))}
+              @click=${(event: Event) => this.#openDetails(reader, rowMenuTrigger(event))}
               >${t("payments.details")}</wt-button
             >
             ${equipmentLabelItems(reader.id, (window, opener) => {
@@ -2407,21 +2430,8 @@ export class PaymentsScreen extends LitElement {
   #renderEditor(): TemplateResult | typeof nothing {
     if (this.editor === null) return nothing;
     const editor = this.editor;
-    const { reader, mode } = editor;
-    const heading = mode === "edit" ? t("payments.edit_reader") : t("payments.details");
-    const status = this.statuses.get(reader.id);
-    const details =
-      status && status !== "error" && status !== "connection.timed_out"
-        ? [
-            [t("payments.connection"), status.connection],
-            [t("payments.activity"), status.activity],
-            [t("payments.firmware"), status.firmwareVersion],
-            [t("payments.last_seen"), status.lastSeenAt],
-            [t("payments.model"), status.model],
-            [t("payments.serial"), status.serial],
-          ].filter(([, value]) => value !== undefined)
-        : [];
-    const invalid = mode === "edit" && this.editAttempted && !this.editName.trim();
+    const { reader } = editor;
+    const invalid = this.editAttempted && !this.editName.trim();
     const save = saveActionState(this.#editScope);
     const dialogMessage = this.dialogError && codeMessage(this.dialogError);
     const bottom = [
@@ -2431,90 +2441,67 @@ export class PaymentsScreen extends LitElement {
     return html`<wt-dialog
       data-test="reader-editor"
       .open=${true}
-      .dismissible=${mode !== "edit" || !this.busy}
-      .beforeClose=${mode === "edit" && this.#readerLeave ? this.#beforeEditorClose : undefined}
-      heading=${`${heading}: ${reader.name}`}
+      .dismissible=${!this.busy}
+      .beforeClose=${this.#readerLeave ? this.#beforeEditorClose : undefined}
+      heading=${`${t("payments.edit_reader")}: ${reader.name}`}
       @wt-close=${(event: Event) => {
         event.stopPropagation();
         if (this.editor === editor) void this.#closeEditor();
       }}
     >
-      ${
-        mode === "edit"
-          ? html`<wt-input
-                name="reader-name"
-                required
-                data-test="edit-reader-name"
-                label=${t("payments.reader_col_name")}
-                .value=${this.editName}
-                .error=${invalid ? t("payments.name_required") : ""}
-                ?disabled=${this.busy}
-                @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.renderRoot.querySelector("[data-test=save-reader]"))}
-                @wt-change=${(event: CustomEvent<{ value: string }>) => {
-                  if (
-                    !this.isConnected ||
-                    !(event.currentTarget as HTMLElement).isConnected ||
-                    this.editor !== editor
-                  )
-                    return;
-                  this.editName = event.detail.value;
-                  this.#editScope?.changed();
-                }}
-              ></wt-input>
-              <wt-switch
-                name="prints-own-slip-automatically"
-                data-test="reader-own-slip"
-                label=${t("payments.prints_own_slip_automatically")}
-                .checked=${this.editOwnSlip}
-                ?disabled=${this.busy}
-                @wt-change=${(event: CustomEvent<{ checked: boolean }>) => {
-                  if (
-                    !this.isConnected ||
-                    !(event.currentTarget as HTMLElement).isConnected ||
-                    this.editor !== editor
-                  )
-                    return;
-                  this.editOwnSlip = event.detail.checked;
-                  this.#editScope?.changed();
-                }}
-              ></wt-switch>`
-          : html`<p>${this.#statusText(reader)}</p>
-              <p data-test="reader-holder">
-                ${t("payments.reader_holder")}:
-                ${holderText(this.holders.get(reader.id)?.holder ?? null)}
-              </p>
-              ${
-                details.length
-                  ? html`<dl class="reader-details">
-                      ${details.map(
-                        ([label, value]) =>
-                          html`<dt>${label}</dt>
-                            <dd>${value}</dd>`,
-                      )}
-                    </dl>`
-                  : html`<p>${t("payments.details_empty")}</p>`
-              }`
-      }
+      <wt-input
+        name="reader-name"
+        required
+        data-test="edit-reader-name"
+        label=${t("payments.reader_col_name")}
+        .value=${this.editName}
+        .error=${invalid ? t("payments.name_required") : ""}
+        ?disabled=${this.busy}
+        @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.renderRoot.querySelector("[data-test=save-reader]"))}
+        @wt-change=${(event: CustomEvent<{ value: string }>) => {
+          if (
+            !this.isConnected ||
+            !(event.currentTarget as HTMLElement).isConnected ||
+            this.editor !== editor
+          )
+            return;
+          this.editName = event.detail.value;
+          this.#editScope?.changed();
+        }}
+      ></wt-input>
+      <wt-switch
+        name="prints-own-slip-automatically"
+        data-test="reader-own-slip"
+        label=${t("payments.prints_own_slip_automatically")}
+        .checked=${this.editOwnSlip}
+        ?disabled=${this.busy}
+        @wt-change=${(event: CustomEvent<{ checked: boolean }>) => {
+          if (
+            !this.isConnected ||
+            !(event.currentTarget as HTMLElement).isConnected ||
+            this.editor !== editor
+          )
+            return;
+          this.editOwnSlip = event.detail.checked;
+          this.#editScope?.changed();
+        }}
+      ></wt-switch>
       <wt-form-actions slot="footer" .error=${bottom}>
         <wt-button
           slot="cancel"
           variant="secondary"
           data-test="close-reader-editor"
-          ?disabled=${mode === "edit" && this.busy}
+          ?disabled=${this.busy}
           @click=${() => void this.#requestEditorClose()}
-          >${t(mode === "details" ? "action.close" : "action.cancel")}</wt-button
+          >${t("action.cancel")}</wt-button
         >
-        ${
-          mode === "details"
-            ? nothing
-            : html`<wt-button
-                data-test="save-reader"
-                variant=${save.variant}
-                ?disabled=${this.busy || invalid || save.unchanged}
-                @click=${() => void this.#saveEditor()}
-                >${t("action.save")}</wt-button
-              >`
-        }
+        <wt-button
+          data-test="save-reader"
+          variant=${save.variant}
+          ?disabled=${this.busy || invalid || save.unchanged}
+          @click=${() => void this.#saveEditor()}
+          >${t("action.save")}</wt-button
+        >
       </wt-form-actions>
     </wt-dialog>`;
   }
@@ -2664,6 +2651,7 @@ export class PaymentsScreen extends LitElement {
             )
       }
       ${keyed(this.editor, this.#renderEditor())}
+      ${keyed(this.detailsReader, this.#renderDetails())}
       ${this.#deleteDialog.render("delete-reader-dialog", this.#readerDeleteCopy())}
       ${readerDeletedNotice(this.deletedReader, () => {
         this.deletedReader = null;

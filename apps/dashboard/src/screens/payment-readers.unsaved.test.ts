@@ -334,10 +334,12 @@ it("details remain exempt", async () => {
   q(screen, "[data-test=close-reader-editor]")!.click();
   await expect.poll(() => dialog(screen, "reader-editor")).toBeNull();
   await screen.updateComplete;
-  await open(screen, "r1", "details");
+  q(screen, "[data-test=details-r1]")!.click();
+  await screen.updateComplete;
+  await expect.poll(() => dialog(screen, "reader-details")).not.toBeNull();
   expect(unload()).toBe(false);
   await userEvent.keyboard("{Escape}");
-  await expect.poll(() => dialog(screen, "reader-editor")).toBeNull();
+  await expect.poll(() => dialog(screen, "reader-details")).toBeNull();
   expect(app.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
 });
 for (const action of ["replace", "disconnect"] as const) {
