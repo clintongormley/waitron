@@ -459,6 +459,25 @@ describe("till-presented-pay-dialog: in cash and on another machine", () => {
     await pick(el, "manual");
     expect(charge(el).disabled).toBe(false);
   });
+
+  it.each([
+    ["en-GB", "80.52", /^It went through · €80\.52$/],
+    ["es-ES", "62.40", / · 62,40 €$/],
+  ] as const)(
+    "shows the amount being recorded on the other-machine button in %s",
+    async (locale, amount, label) => {
+      const previous = currentLocale();
+      setLocale(locale);
+      try {
+        const el = await mount({ amount });
+        await pick(el, "manual");
+
+        expect(text(charge(el))).toMatch(label);
+      } finally {
+        setLocale(previous);
+      }
+    },
+  );
 });
 
 describe("till-presented-pay-dialog: refusals, busy and closing", () => {

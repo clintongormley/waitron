@@ -1412,7 +1412,7 @@ card machine** to record a payment you already took on a separate machine. If th
 a payment method, select it, choose **Continue** and check the amount on the confirmation.
 
 To record a presented bill’s payment from another machine, choose **Other card machine**, enter the
-available details and choose **Take payment**.
+available details and choose **It went through**. The button shows the amount you’re recording.
 
 **A bill paid more than it comes to.** A bill can take more than it comes to, for example a
 contribution followed by dishes paid on a bill of their own. It then says how much more and

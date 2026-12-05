@@ -556,7 +556,7 @@ export class TillPresentedPayDialog extends LitElement {
                   .loading=${this.busy}
                   .disabled=${this.busy || !this.takesManualCard || this.#held("manual")}
                   @click=${() => this.#take("manual")}
-                  >${t("bill_pay.take")}</wt-button
+                  >${t("presented_pay.manual_accepted").replace("{amount}", () => amount)}</wt-button
                 >
               </wt-foot-button-bar>`
             : quietTenderActions(amount, this.busy, this.#landscape.matches, {
