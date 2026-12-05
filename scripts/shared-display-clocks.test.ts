@@ -20,8 +20,8 @@ it("keeps direct display intervals in the shared clock", () => {
 });
 
 // Weaker than its name: counts literal setInterval calls in Till production TypeScript.
-// It can match comments and misses aliases, indirect calls and calls outside Till.
-// The timeout check covers direct setTimeout and AbortSignal.timeout calls in the three named screens.
+// The timeout check covers direct setTimeout and AbortSignal.timeout calls in the three named files.
+// Both checks can match comments and strings, and miss aliases and indirect calls.
 // Remove a file from the allow-list when its last direct interval goes away.
 it("keeps new Till timers in the shared helpers", () => {
   const allowed = new Set([
