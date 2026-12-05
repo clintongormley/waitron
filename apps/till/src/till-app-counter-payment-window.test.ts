@@ -2316,16 +2316,14 @@ it("docked handheld Back from Take the next returns to the remaining Counter bal
     outstanding: "33.00",
     payments: [payment],
   });
-  const getBillBalance = vi
-    .fn()
-    .mockResolvedValue(
-      balanceOf({
-        workingOrderId: "placed-order",
-        status: "placed",
-        total: "35.00",
-        outstanding: "35.00",
-      }),
-    );
+  const getBillBalance = vi.fn().mockResolvedValue(
+    balanceOf({
+      workingOrderId: "placed-order",
+      status: "placed",
+      total: "35.00",
+      outstanding: "35.00",
+    }),
+  );
   const { el, payPath, push } = await counterPayLayout("docked handheld", {
     getBillBalance,
     previewBillPayment: vi.fn().mockResolvedValue(cash("2.00", "0.00")),
