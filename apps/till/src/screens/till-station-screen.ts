@@ -1,5 +1,6 @@
 import { TILL_LIVE_TYPES, type TillLiveConnection } from "../api/live-connection.js";
 import { queuedLiveRefresh } from "../state/live-gate.js";
+import { limited } from "../state/draft-request.js";
 import { LitElement, type PropertyValues, type TemplateResult, html, nothing } from "lit";
 import { kitchenScreenLayout } from "./kitchen-screen-layout.js";
 import { kitchenHelpStyles } from "../widgets/help-badge.js";
@@ -19,7 +20,7 @@ import "../widgets/station-queue.js";
 import "../widgets/station-today.js";
 import "../widgets/station-choice-dialog.js";
 import "../widgets/kitchen-columns-dialog.js";
-import { TABLE_REQUEST_LIMIT_MS, limited, resendUnanswered } from "../state/draft-sync.js";
+import { TABLE_REQUEST_LIMIT_MS, resendUnanswered } from "../state/draft-sync.js";
 import { stationColumnNames } from "../widgets/station-queue.js";
 import {
   type ColumnKey,
@@ -164,7 +165,7 @@ export class TillStationScreen extends LitElement {
   #initialConsumed = false;
   @property({ attribute: false }) live?: TillLiveConnection;
   #liveRefresh?: { stop(): void };
-  readonly #refreshReads = new Set<AbortController>();
+  #refreshLifetime!: AbortController;
   /**
    * Notices this screen has acknowledged, filtered out of every answer until one arrives without them:
    * a read that set out before the acknowledgement landed still lists the notice.
@@ -300,6 +301,7 @@ export class TillStationScreen extends LitElement {
   }
 
   override connectedCallback(): void {
+    this.#refreshLifetime = new AbortController();
     super.connectedCallback();
     if (this.deviceMode) {
       void this.#loadDevice();
@@ -320,8 +322,7 @@ export class TillStationScreen extends LitElement {
     this.moving = null;
     this.#collecting.clear();
     this.#liveRefresh?.stop();
-    for (const read of this.#refreshReads) read.abort();
-    this.#refreshReads.clear();
+    this.#refreshLifetime.abort();
   }
 
   /**
@@ -330,15 +331,12 @@ export class TillStationScreen extends LitElement {
    * counts as a failed refresh.
    */
   async #refresh(): Promise<void> {
-    const read = new AbortController();
-    const limit = setTimeout(() => read.abort(), READ_LIMIT_MS);
-    this.#refreshReads.add(read);
+    const limit = limited(READ_LIMIT_MS, this.#refreshLifetime.signal);
     try {
-      if (this.deviceMode) await this.#loadDevice(read.signal);
-      else await this.#load(read.signal);
+      if (this.deviceMode) await this.#loadDevice(limit.signal);
+      else await this.#load(limit.signal);
     } finally {
-      clearTimeout(limit);
-      this.#refreshReads.delete(read);
+      limit.done();
     }
   }
 
