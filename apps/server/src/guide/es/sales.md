@@ -12,7 +12,8 @@ por categorías. En el **Resumen**, puedes ordenar **Por departamento**, **Pedid
 demasiado** y **Más vendidos** del mismo modo.
 
 Usa **Personalizar columnas** donde aparezca para elegir qué detalles mostrar y cambiar su orden.
-Para volver a ver los productos más vendidos por cantidad, ordena **Cant.** de mayor a menor.
+
+En **Más vendidos**, ordena **Cant.** de mayor a menor para clasificar los productos por cantidad.
 
 ## Consulta y reimprime un cierre de caja {#drawer-close-history}
 
