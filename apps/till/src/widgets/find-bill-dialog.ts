@@ -184,7 +184,8 @@ export class TillFindBillDialog extends LitElement {
     }
     const offered = this.#methods();
     if (offered.length > 0 && !offered.includes(this.method)) this.method = offered[0]!;
-    if (this.#cash.shown && !this.busy && this.method !== "cash") this.#cash.close();
+    if (this.#cash.shown && !this.busy && (!offered.includes("cash") || this.method !== "cash"))
+      this.#cash.close();
     this.#cash.afterSend(this.busy, this.unconfirmed);
     if (changed.has("busy") && this.busy) {
       if (this.#baseline) this.#scope?.commit(this.#baseline);

@@ -174,6 +174,43 @@ describe("Find a bill: the Cash screen", () => {
     expect(paid).toEqual([cash("90"), cash("90")]);
   });
 
+  describe("when the profile stops taking cash, its only method", () => {
+    const deferred = { bill: {}, expectedEdit: null } as unknown as BillLookupRow["deferred"];
+    async function cashOnly() {
+      const { el, paid } = await mount({ ...owed, deferred });
+      el.takesManualCard = false;
+      await el.updateComplete;
+      await pressCollect(el);
+      expect(cashScreen(el)).not.toBeNull();
+      return { el, paid };
+    }
+
+    it("Cash closes, leaving Close as deferred payment", async () => {
+      const { el } = await cashOnly();
+      el.takesCash = false;
+      await el.updateComplete;
+      expect(cashScreen(el)).toBeNull();
+      expect(root(el).querySelector("[data-close-deferred]")).not.toBeNull();
+      expect(root(el).querySelector("[data-collect]")).toBeNull();
+    });
+
+    it("a payment being sent keeps Cash until its answer", async () => {
+      const { el, paid } = await cashOnly();
+      await chooseCash(el, "90");
+      await pressCashFoot(el);
+      el.busy = true;
+      await el.updateComplete;
+      el.takesCash = false;
+      await el.updateComplete;
+      expect(cashScreen(el)).not.toBeNull();
+      expect(cashFoot(el).loading).toBe(true);
+      Object.assign(el, { busy: false, error: "sale.error" });
+      await el.updateComplete;
+      expect(cashScreen(el)).toBeNull();
+      expect(paid).toEqual([cash("90.00")]);
+    });
+  });
+
   it("at €0.00 there is no Cash screen: Collect takes it at once", async () => {
     const { el, paid } = await mount({ ...owed, stillOwed: "0.00" });
     root(el).querySelector<HTMLElement>("[data-cash]")!.click();
