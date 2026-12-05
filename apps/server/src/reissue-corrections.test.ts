@@ -5,6 +5,7 @@ import { createAdjustmentReason, listAdjustmentReasons } from "@waitron/adjustme
 import { recordReplacement, recordSale, standingCredit } from "@waitron/core";
 import { readLiveSeriesIdTx, taxpayer } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { filedInvoiceOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { refusedByAeat } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
 import { loginWithPin } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -719,22 +720,8 @@ describe("a dish given back in full before the swap", () => {
       from sale_lines where sale_id = ${saleId} order by line_no`);
 
   /** The breakdown filed with AEAT for `saleId`: rate, base and tax as the record holds them. */
-  function filedBreakdown(saleId: string) {
-    const [row] = venue.db.all<{ desglose: string }>(
-      sql`select desglose from verifactu_records where sale_id = ${saleId} and tipo_registro = 'alta'`,
-    );
-    return (
-      JSON.parse(row!.desglose) as {
-        TipoImpositivo: string;
-        BaseImponibleOimporteNoSujeto: string;
-        CuotaRepercutida: string;
-      }[]
-    ).map((group) => [
-      group.TipoImpositivo,
-      group.BaseImponibleOimporteNoSujeto,
-      group.CuotaRepercutida,
-    ]);
-  }
+  const filedBreakdown = (saleId: string) =>
+    filedInvoiceOf(venue.db, saleId).breakdown.map(({ rate, base, vat }) => [rate, base, vat]);
 
   it("prints the beer on the full invoice at its price, less a 100% discount, on paper and A4", async () => {
     const saleId = await twoRateReceipt();
