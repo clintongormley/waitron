@@ -895,7 +895,7 @@ export class TillTableOrderScreen extends LitElement {
       setMenuDishes: () => this.#menuDishes(),
       focus: (...selectors) => this.#focusOpenSentRow(...selectors),
       openWindow: (pending) => this.#openSentWindow(pending),
-      cancelStarted: (pending) => this.#actOnSentLine(pending, "void-started"),
+      cancelStarted: (pending) => this.#actOnSentLine(pending, "void-kitchen-started"),
       dispatch: (detail) => this.#dispatch("recall-line", detail),
       sheetOpen: (lineId) =>
         this.renderRoot
@@ -3202,7 +3202,7 @@ export class TillTableOrderScreen extends LitElement {
 
   #actOnSentLine(
     pending: typeof this.sentLinePending,
-    action: SentLineAction | "void-started",
+    action: SentLineAction | "void-kitchen-started",
     asked = false,
   ): void {
     if (
@@ -3219,7 +3219,7 @@ export class TillTableOrderScreen extends LitElement {
       return;
     }
     const apart = action === "void-served" || action === "comp-served";
-    const started = action === "void-started";
+    const started = action === "void-kitchen-started";
     const own = this.#sentLineMembers();
     const members = apart ? this.#sentServedApart(own, this.#sentTakeBack(own)) : own;
     const slice = members?.[0];
@@ -3478,7 +3478,7 @@ export class TillTableOrderScreen extends LitElement {
                   variant="secondary"
                   data-sent-change-void
                   ?disabled=${disabled}
-                  @click=${() => this.#actOnSentLine(pending, "void-started")}
+                  @click=${() => this.#actOnSentLine(pending, "void-kitchen-started")}
                   >${t("table.void_line")}</wt-button
                 ></till-modifier-picker
               >`,
@@ -3509,7 +3509,7 @@ export class TillTableOrderScreen extends LitElement {
           >${t("table.submitted_close")}</wt-button
         >
         ${seed === undefined ? nothing : html`<wt-button data-sent-change variant=${changeReady ? "primary" : "secondary"} ?disabled=${!changeReady} @click=${() => this.renderRoot.querySelector<TillModifierPicker>("[data-sent-change-fields]")?.confirm()}>${t("table.change_dish")}</wt-button>`}
-        ${refusedVoid ? html`<wt-button variant="secondary" data-sent-change-refused-void ?disabled=${disabled} @click=${() => this.#actOnSentLine(pending, "void-started")}>${t("table.void_line")}</wt-button>` : nothing}
+        ${refusedVoid ? html`<wt-button variant="secondary" data-sent-change-refused-void ?disabled=${disabled} @click=${() => this.#actOnSentLine(pending, "void-kitchen-started")}>${t("table.void_line")}</wt-button>` : nothing}
         ${refusedComp ? html`<wt-button variant="secondary" data-sent-change-refused-comp ?disabled=${disabled} @click=${() => this.#actOnSentLine(pending, "comp")}>${t("comp.title")}</wt-button>` : nothing}
       </wt-form-actions>
     </wt-dialog>`;

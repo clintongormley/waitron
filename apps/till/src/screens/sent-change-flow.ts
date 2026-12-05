@@ -120,8 +120,8 @@ export class SentChangeFlow<Pending> {
   }
 
   /** Whether the dish could still be changed in its window. The one rule for choosing and drawing
-   * the kitchen step; it does not read the bill's payments, so a payment drops only The kitchen can
-   * change it. */
+   * the kitchen step; it does not read what hides Change… (money held on the bill, a discount on
+   * the dish, a part cancelled), so those drop only The kitchen can change it. */
   #changeable(pending: Pending): boolean {
     const members = pending === this.screen.pending() ? this.screen.members() : undefined;
     return members !== undefined && this.screen.lines(members) !== undefined;

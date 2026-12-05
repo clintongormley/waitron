@@ -404,6 +404,27 @@ it("goes back from the started step to the dish's actions, the sheet staying ope
   expect(inSheet(panel, "[data-sent-more]")?.hasAttribute("data-open")).toBe(true);
 });
 
+it("takes the started step away when the dish can no longer be changed while it is open", async () => {
+  const { el, panel, recalls } = await openFlan(firedFlan("preparing"));
+  await tap(el, panel, "[data-sent-line-change]");
+  expectKitchenStep(el, panel, recalls);
+  // A live update: the dish's station now takes no change once a dish is fired.
+  Object.assign(el, {
+    ...firedFlan("preparing"),
+    lines: [
+      flanLine({ sentAt: fired, firedAt: fired, state: "preparing", changesAfterSending: "held" }),
+    ],
+  });
+  await el.updateComplete;
+  await panel.updateComplete;
+  expect(inSheet(panel, "[data-sent-change-kitchen-started]")).toBeNull();
+  expect(inSheet(panel, "[data-sent-change-kitchen]")).toBeNull();
+  expect(inSheet(panel, "[data-sent-more]")?.hasAttribute("data-open")).toBe(true);
+  expect(inSheet(panel, "[data-sent-action]")).not.toBeNull();
+  expect(inSheet(panel, "[data-sent-line-change]")).toBeNull();
+  expect(inSheet(panel, "[data-sent-line-void]:not([disabled])")).not.toBeNull();
+});
+
 it("offers no Change… on a bill holding money", async () => {
   const { panel } = await openFlan({ bills: [{ ...bill, hasPayments: true, holdsMoney: true }] });
   expect(inSheet(panel, "[data-sent-action]")).not.toBeNull();

@@ -7922,9 +7922,10 @@ started yet and Started as `wt-answer-row`s under a Back named Change… (`sentC
 says the kitchen started it during the recall, the same place says the kitchen has started the
 dish, as the sheet's question line, then offers The kitchen can change it while Change… is still
 offered and, where Cancel… is offered, Cancel it instead… in the danger tone, as `wt-answer-row`s
-under a Back named Change… (`sentChangeKitchen`); a payment on the bill drops only The kitchen can
-change it. The kitchen can change it opens a window holding only the dish's Change
-dish fields. The dish's words, the question, a refusal and the answers share
+under a Back named Change… (`sentChangeKitchen`); anything that hides Change… (money held on the
+bill, a discount on the dish, a part cancelled) drops only The kitchen can change it. The kitchen
+can change it opens a window holding only the dish's Change dish fields.
+The dish's words, the question, a refusal and the answers share
 the rows' `--wt-menu-row-padding-start` edge. A refusal is the sheet's danger message line under
 the dish's words, and a question under it starts `--wt-space-4` below it, about where a row's label
 would; once the box says the dish cannot go back, Cancel… takes the answers' place and Change… is no
