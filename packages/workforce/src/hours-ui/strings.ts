@@ -94,7 +94,7 @@ export const hoursViewEnglish = {
   "hours.now": "now",
   "hours.payroll_closed_before": "Up to {date} is with the payroll and cannot change here.",
   "hours.previous": "Previous",
-  "hours.request_waiting": "You asked to change it · waiting",
+  "hours.request_waiting": "Pending",
   "hours.rota_total": "Shifts on the rota: {time}",
   "hours.week": "Week",
   "hours.window": "Period",
@@ -201,7 +201,7 @@ export const hoursViewSpanish: Record<keyof typeof hoursViewEnglish, string> = {
   "hours.payroll_closed_before":
     "Hasta el {date} está incluido en la nómina y no se puede cambiar aquí.",
   "hours.previous": "Anterior",
-  "hours.request_waiting": "Has pedido un cambio · pendiente",
+  "hours.request_waiting": "Pendiente",
   "hours.rota_total": "Turnos del cuadrante: {time}",
   "hours.week": "Semana",
   "hours.window": "Período",

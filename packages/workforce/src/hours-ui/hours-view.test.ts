@@ -19,9 +19,7 @@ it("marks only the day of a pending retime while the recorded total still counts
   const root = el.shadowRoot!;
   expect(root.querySelector("[data-total]")!.textContent).toContain("8 h 00 min");
   expect(root.querySelector('[data-day="2026-01-05"]')!.textContent).not.toContain("You asked");
-  expect(root.querySelector('[data-day="2026-01-06"]')!.textContent).toContain(
-    "You asked to change it · waiting",
-  );
+  expect(root.querySelector('[data-day="2026-01-06"]')!.textContent).toContain("Pending");
   expect(root.querySelector("[data-prompt-action]")).toBeNull();
   expect(root.querySelector("[data-refresh]")).toBeNull();
 });
@@ -277,7 +275,7 @@ it("draws each status as a badge in its tone, each on its own line", async () =>
     ["Working now", "success"],
     ["Clocked out automatically", "warning"],
     ["Not approved yet", "neutral"],
-    ["You asked to change it · waiting", "neutral"],
+    ["Pending", "neutral"],
   ]);
   const start = day.querySelector("[data-open-shift]")!.getBoundingClientRect().left;
   const boxes = badges.map((badge) => badge.getBoundingClientRect());
@@ -299,7 +297,7 @@ it("shows each status in full on a phone, still one badge per line", async () =>
   expect(badges.map((badge) => badge.textContent?.trim())).toEqual([
     "Clocked out automatically",
     "Not approved yet",
-    "You asked to change it · waiting",
+    "Pending",
   ]);
   const start = day.querySelector(".line")!.getBoundingClientRect().left;
   const boxes = badges.map((badge) => badge.getBoundingClientRect());
@@ -309,7 +307,7 @@ it("shows each status in full on a phone, still one badge per line", async () =>
     expect(boxes[index]!.left).toBeCloseTo(start, 0);
     if (index) expect(boxes[index]!.top).toBeGreaterThanOrEqual(boxes[index - 1]!.bottom);
   }
-  expect(textLineCount(badges[2]!)).toBeGreaterThan(1);
+  expect(textLineCount(badges[0]!)).toBeGreaterThan(1);
 });
 
 it.each([

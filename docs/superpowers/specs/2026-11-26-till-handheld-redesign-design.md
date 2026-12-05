@@ -761,7 +761,7 @@ hours appear only where the venue records working time and the profile allows cl
   period ("Shifts on the rota: 26 h 30 min").
 - One row per day: the weekday and date, the times, breaks, hours, and whether a manager has approved
   the day. A pill marks what is unusual: "Working now", "Clocked out automatically", "Not approved
-  yet", "You asked to change it · waiting". A period gone to the payroll cannot change, as today.
+  yet", "You asked to change it · waiting" (owner, 2026-12-05: now "Pending"). A period gone to the payroll cannot change, as today.
 - A day: each time as recorded, with who added it when it was not the person ("Added by Waitron:
   your last use of a till"), the rota's shift, and **Fix my hours** at the foot.
 - **Fix my hours**: which time, the right time and why (both required), and what the day would come
@@ -877,7 +877,7 @@ tabular, the rota's total muted 13. The days are plain rows with a line above, a
 the weekday bold 15 over the date muted 12 (a 58 column); the times 15 tabular over the breaks and
 "approved" muted 12, and the pill under them; the hours bold and tabular; the chevron muted. Pills are
 bold 12, 10 corners: "Clocked out automatically" in the warning tint, "Working now" in
-`--wt-color-success` with its text colour, "Not approved yet" and "You asked to change it · waiting"
+`--wt-color-success` with its text colour, "Not approved yet" and "You asked to change it · waiting" (owner, 2026-12-05: now "Pending")
 on `--wt-color-surface-sunken`. The closed period's note is muted 13 after a 16 lock icon (**new**:
 a padlock).
 
