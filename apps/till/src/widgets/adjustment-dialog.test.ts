@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { userEvent } from "vitest/browser";
 import { formatMoney } from "@waitron/shared";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
@@ -174,7 +175,7 @@ describe("till-adjustment-dialog: the reasons it offers", () => {
     const el = await mount({ kind: "discount", target: wholeBill, reasons: [staffMeal] });
     expect(root(el).querySelector('input[name="discountKind"]')).toBeNull();
     expect(field(el, "amount")).not.toBeNull();
-    expect(root(el).querySelector('wt-input[name="percent"]')).toBeNull();
+    expect(root(el).querySelector('wt-price-input[name="percent"]')).toBeNull();
   });
 
   it("says a manager must add a reason in the dashboard when none allows the action, and offers only Close", async () => {
@@ -1155,12 +1156,18 @@ for (const locale of ["en", "es"]) {
     ]);
   });
 
-  it(`keeps the percentage a plain field without a currency sign in ${locale}`, async () => {
+  it(`keeps the percentage a field without a currency sign in ${locale}`, async () => {
     setLocale(locale);
     const el = await mount({ kind: "discount", target: wholeBill, reasons: [regular] });
     await choose(el, "discountKind", "percent");
-    expect(root(el).querySelector('wt-input[name="percent"]')).not.toBeNull();
-    expect(root(el).querySelector("wt-price-input")).toBeNull();
+    const percent = root(el).querySelector<HTMLElement & { updateComplete: Promise<unknown> }>(
+      'wt-price-input[name="percent"]',
+    );
+    expect(percent).not.toBeNull();
+    await percent!.updateComplete;
+    expect(percent!.shadowRoot!.querySelector('[part="currency"]')).toBeNull();
+    expect(percent!.shadowRoot!.querySelector('[part="unit"]')?.textContent?.trim()).toBe("%");
+    expect(root(el).querySelector('[name="amount"]')).toBeNull();
   });
 }
 
@@ -1199,7 +1206,7 @@ describe("till-adjustment-dialog: comping the whole bill", () => {
   it("sends Free as a 100% percentage, asking no value, under the reasons that allow Free and a percentage", async () => {
     const el = await mountBill();
     await choose(el, "discountKind", "free");
-    expect(root(el).querySelector('wt-input[name="percent"]')).toBeNull();
+    expect(root(el).querySelector('wt-price-input[name="percent"]')).toBeNull();
     expect(root(el).querySelector('[name="amount"]')).toBeNull();
     expect(reasonNames(el)).toEqual(["Complaint"]);
     await chooseReason(el, "Complaint");
@@ -1257,5 +1264,92 @@ describe("till-adjustment-dialog: comping the whole bill", () => {
         ...root(el).querySelectorAll<HTMLElement & { error: string }>("wt-input, wt-price-input"),
       ].map((input) => input.error),
     ).not.toContain(message);
+  });
+});
+
+describe("till-adjustment-dialog: amounts on the till keypad", () => {
+  const padKey = (el: TillAdjustmentDialog, key: string) =>
+    root(el)
+      .querySelector("till-numeric-pad")!
+      .shadowRoot!.querySelector<HTMLElement>(`[data-key="${key}"]`)!;
+  async function pressPad(el: TillAdjustmentDialog, keys: string): Promise<void> {
+    for (const key of keys) {
+      padKey(el, key).click();
+      await el.updateComplete;
+    }
+  }
+  const native = (el: TillAdjustmentDialog, name: string) =>
+    field(el, name).shadowRoot!.querySelector("input")!;
+
+  it("types a discount amount on the keypad under the field, with the device keyboard shut", async () => {
+    const el = await mount({ kind: "discount", target: wholeBill, reasons: [staffMeal] });
+    const asked = capture<AdjustmentChoice>(el, "adjust-preview");
+    await chooseReason(el, "Staff meal");
+    await field(el, "amount").updateComplete;
+    expect(native(el, "amount").inputMode).toBe("none");
+    const pad = root(el).querySelector("till-numeric-pad")!;
+    expect(field(el, "amount").compareDocumentPosition(pad)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    await pressPad(el, "2.5");
+    expect((field(el, "amount") as HTMLElement & { value: string }).value).toBe("2.5");
+    await press(continueButton(el), el);
+    expect(asked).toEqual([
+      { action: "discount_amount", reasonId: "Staff meal", note: null, amount: "2.5" },
+    ]);
+  });
+
+  it("types a percentage on the keypad, shown with a % unit and no currency", async () => {
+    const el = await mount({ kind: "discount", target: wholeBill, reasons: [regular] });
+    const asked = capture<AdjustmentChoice>(el, "adjust-preview");
+    await choose(el, "discountKind", "percent");
+    await chooseReason(el, "Regular");
+    const percent = root(el).querySelector<HTMLElement & { unit: string; updateComplete: Promise<unknown> }>(
+      'wt-price-input[name="percent"]',
+    )!;
+    await percent.updateComplete;
+    expect(percent.unit).toBe("%");
+    expect(percent.shadowRoot!.textContent).not.toContain("€");
+    expect(native(el, "percent").inputMode).toBe("none");
+    await pressPad(el, "12.5");
+    await press(continueButton(el), el);
+    expect(asked).toEqual([
+      { action: "discount_percent", reasonId: "Regular", note: null, percentBp: 1250 },
+    ]);
+  });
+
+  it("marks an out-of-range amount as it is typed, keeps Continue disabled and asks nothing", async () => {
+    const el = await mount({ kind: "discount", target: wholeBill, reasons: [regular] });
+    const asked = capture<AdjustmentChoice>(el, "adjust-preview");
+    await choose(el, "discountKind", "percent");
+    await chooseReason(el, "Regular");
+    await pressPad(el, "101");
+    expect(field(el, "percent").error).toBe(t("adjust.percent_invalid"));
+    expect(continueButton(el).disabled).toBe(true);
+    await userEvent.keyboard("{Enter}");
+    await el.updateComplete;
+
+    await choose(el, "discountKind", "amount");
+    await chooseReason(el, "Regular");
+    await pressPad(el, "50.01");
+    expect(field(el, "amount").error).toBe(
+      t("adjust.amount_too_large").replace("{total}", money("50.00")),
+    );
+    expect(continueButton(el).disabled).toBe(true);
+    await userEvent.keyboard("{Enter}");
+    await el.updateComplete;
+    expect(asked).toEqual([]);
+  });
+
+  it("presses Continue on the keypad's Enter", async () => {
+    const el = await mount({ kind: "discount", target: wholeBill, reasons: [staffMeal] });
+    const asked = capture<AdjustmentChoice>(el, "adjust-preview");
+    await chooseReason(el, "Staff meal");
+    await pressPad(el, "4");
+    await userEvent.keyboard("{Enter}");
+    await el.updateComplete;
+    expect(asked).toEqual([
+      { action: "discount_amount", reasonId: "Staff meal", note: null, amount: "4" },
+    ]);
   });
 });

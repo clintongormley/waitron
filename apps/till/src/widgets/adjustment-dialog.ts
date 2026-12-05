@@ -10,7 +10,6 @@ import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-segmented-control.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
 import "@waitron/ui/src/components/wt-input.js";
-import "@waitron/ui/src/components/wt-price-input.js";
 import "@waitron/ui/src/components/wt-number-stepper.js";
 import {
   compareDecimal,
@@ -22,6 +21,8 @@ import {
 } from "@waitron/shared";
 import { choiceRowStyles } from "./choice-styles.js";
 import { trackDialog } from "./track-dialog.js";
+import { amountEntry } from "./till-amount-entry.js";
+import { pressIfEnabled } from "../state/pad-keys.js";
 import { formatDecimalInput, parseDecimalInput } from "@waitron/ui";
 import { currentLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -501,6 +502,16 @@ export class TillAdjustmentDialog extends LitElement {
     return errors;
   }
 
+  /** Every check once Continue was pressed; before that, only a typed amount's own. */
+  #shownOwnErrors(): Map<Field, string> {
+    const own = this.#ownErrors();
+    if (this.attempted) return own;
+    const value = own.get("value");
+    return value === undefined || this.value.trim() === ""
+      ? new Map()
+      : new Map([["value", value]]);
+  }
+
   #refusalField(): Field | null {
     return this.shownRefusal === null
       ? null
@@ -728,7 +739,7 @@ export class TillAdjustmentDialog extends LitElement {
   }
 
   #compForm(target: AdjustTarget): TemplateResult {
-    const own = this.attempted ? this.#ownErrors() : new Map<Field, string>();
+    const own = this.#shownOwnErrors();
     const errors = this.#fieldErrors(own);
     const kinds = this.#compKinds();
     const reason = this.#reason();
@@ -896,7 +907,7 @@ export class TillAdjustmentDialog extends LitElement {
   }
 
   #form(target: AdjustTarget) {
-    const own = this.attempted ? this.#ownErrors() : new Map<Field, string>();
+    const own = this.#shownOwnErrors();
     const errors = this.#fieldErrors(own);
     const bottom = this.#bottomMessage(errors);
     const reason = this.#reason();
@@ -1050,32 +1061,20 @@ export class TillAdjustmentDialog extends LitElement {
       this.value = event.detail.value;
       this.#changed("value");
     };
-    const enter = (event: KeyboardEvent) => this.#enter(event);
-    if ((this.kind === "comp" ? this.compKind : this.discountKind) === "percent")
-      return html`<wt-input
-        name="percent"
-        decimal-locale=${currentLocale()}
-        autocomplete="off"
-        .disabled=${this.busy}
-        required
-        .label=${t("adjust.percent")}
-        .value=${live(this.value)}
-        .error=${error ?? ""}
-        @wt-change=${change}
-        @keydown=${enter}
-      ></wt-input>`;
-    return html`<wt-price-input
-      name="amount"
-      fixed-unit
-      required
-      .label=${t("adjust.amount")}
-      .locale=${currentLocale()}
-      .disabled=${this.busy}
-      .value=${live(this.value)}
-      .error=${error ?? ""}
-      @wt-change=${change}
-      @keydown=${enter}
-    ></wt-price-input>`;
+    const percent = (this.kind === "comp" ? this.compKind : this.discountKind) === "percent";
+    const entry = amountEntry({
+      name: percent ? "percent" : "amount",
+      label: t(percent ? "adjust.percent" : "adjust.amount"),
+      ...(percent ? { unit: "%" } : {}),
+      required: true,
+      value: this.value,
+      error: error ?? "",
+      disabled: this.busy,
+      change,
+      keydown: (event) => this.#enter(event),
+      enter: () => pressIfEnabled(this.shadowRoot!.querySelector("[data-adjust-continue]")),
+    });
+    return html`${entry.field}${entry.pad}`;
   }
 
   #reasonChoice(error: string | undefined): TemplateResult {
