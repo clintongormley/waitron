@@ -315,7 +315,7 @@ Open: which records need ten years.
 
   > **2026-11-28:** two things here change under the owner's decisions of 28 November, once they are built (question 15). Money given back that leaves the ticket above zero will be filed by substitution: in the first example above, the corrective carries what is left, €5.00 at 10% and €2.00 at 21%, and states the figures it replaces, instead of −€5.00 and −€2.00. How the money is shared between the items does not change. And no ticket will be replaced by a full invoice through an F3: a receipt made into a full invoice is credited with a negative ticket record (F2) and an ordinary full invoice (F1) is issued, and money given back after that goes through a corrective of the full invoice.
 
-  > **2026-12-05:** receipts are now corrected by substitution when something is left to pay, except in the cases listed under question 15's "Added on 5 December" (A1642 PR 3); full invoices still by differences until PR 4.
+  > **2026-12-05:** receipts are now corrected by substitution when something is left to pay, except in the cases listed under question 15's "Added on 5 December" (A1642 PR 3), and full invoices too, as an R1, since A1642 PR 4.
 
   > **2026-12-06 (A1885 Task B1):** for a part payment, only where question 13's note says.
 
@@ -325,7 +325,7 @@ Today Waitron corrects an issued invoice by differences: the corrective invoice 
 
 > **2026-12-01:** a full invoice the tax agency refused as dated in the future is now replaced too, by an R4 by substitution (question 17).
 
-> **2026-12-05:** receipts are now corrected by substitution when something is left to pay, except in the cases listed under question 15's "Added on 5 December" (A1642 PR 3); full invoices still by differences until PR 4.
+> **2026-12-05:** receipts are now corrected by substitution when something is left to pay, except in the cases listed under question 15's "Added on 5 December" (A1642 PR 3), and full invoices too, as an R1, since A1642 PR 4.
 
 Unless an example names the document it starts from, it starts from one ticket, S/101 of 20 March: 1 beer at €3.00 and 2 portions of chips at €6.00, €9.00 at 10% (base €8.18, VAT €0.82). Where a full invoice is involved, the customer is Acme SL (NIF B12345674). Documents are numbered in the default series: S for tickets, F for full invoices, SR for ticket correctives and FR for full-invoice correctives. Each example lists the documents Waitron issues, in order, one line each: number, type, issue date, total with base and VAT, the document it names and, for a substitution, the figures it states as replaced. A date of operation is shown only where it differs from the issue date.
 
