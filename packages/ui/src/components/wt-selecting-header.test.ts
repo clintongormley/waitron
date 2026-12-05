@@ -212,6 +212,8 @@ const compactChanges = (el: Element): (() => boolean[]) => {
   });
   watch.observe(el, { attributeFilter: ["data-compact"] });
   return () => {
+    for (const record of watch.takeRecords())
+      seen.push((record.target as Element).hasAttribute("data-compact"));
     watch.disconnect();
     return seen;
   };
@@ -228,10 +230,14 @@ const openInlinePadding = (el: Element): number => {
 };
 
 it.each([
-  ["630 px, where only the padding keeps it under the cutoff,", 630, true],
-  ["exactly 640 px", 640, true],
-  ["641 px", 641, false],
-])("opens with %s of room for its contents in its final layout", async (_, content, compact) => {
+  [
+    "630 px of room for its contents, under the cutoff only once its padding is taken off",
+    630,
+    true,
+  ],
+  ["exactly 640 px of room for its contents", 640, true],
+  ["641 px of room for its contents", 641, false],
+])("opens in its final layout with %s", async (_, content, compact) => {
   const el = await dashboardBar();
   el.parentElement!.style.inlineSize = `${content + openInlinePadding(el)}px`;
   el.open = true;
@@ -257,9 +263,38 @@ it("takes its two-row layout as soon as an open till bar in a narrow pane become
     '<wt-selecting-header open label="2 selected" cancel-label="Cancel" more-label="More actions">',
   )) as WtSelectingHeader;
   el.parentElement!.style.inlineSize = "378px";
-  await frames(1);
   el.layout = "dashboard";
   await el.updateComplete;
+  expect(el.hasAttribute("data-compact")).toBe(true);
+  await pastObserversLook();
+  expect(el.hasAttribute("data-compact")).toBe(true);
+});
+
+it("opened while its pane is hidden, draws one row throughout once shown in a wide pane", async () => {
+  const el = await dashboardBar();
+  el.parentElement!.style.cssText = "inline-size: 900px; display: none";
+  el.open = true;
+  await el.updateComplete;
+  await pastObserversLook();
+  const changes = compactChanges(el);
+  el.parentElement!.style.display = "";
+  await pastObserversLook();
+  expect(changes()).toEqual([]);
+  expect(el.hasAttribute("data-compact")).toBe(false);
+});
+
+it("open in a narrow pane that is hidden and shown again, keeps its two rows throughout", async () => {
+  const el = await dashboardBar();
+  el.parentElement!.style.inlineSize = "378px";
+  el.open = true;
+  await el.updateComplete;
+  await pastObserversLook();
+  const changes = compactChanges(el);
+  el.parentElement!.style.display = "none";
+  await pastObserversLook();
+  el.parentElement!.style.display = "";
+  await pastObserversLook();
+  expect(changes()).toEqual([]);
   expect(el.hasAttribute("data-compact")).toBe(true);
 });
 

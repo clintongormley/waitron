@@ -198,8 +198,11 @@ export class WtSelectingHeader extends LitElement {
   });
 
   // Opening and the observer's frame both measure here, so a frame queued earlier cannot disagree.
-  // clientWidth, like the observer's content box, ignores ancestor transforms.
+  // clientWidth, like the observer's content box, ignores ancestor transforms; it is rounded to a
+  // whole pixel. A hidden bar measures 0 wide, which says nothing about the pane it will be shown
+  // in, so it keeps the layout it last had.
   #fitsCompact(): boolean {
+    if (this.clientWidth === 0) return this.compact;
     const style = getComputedStyle(this);
     return isCompact(
       this.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
@@ -212,7 +215,7 @@ export class WtSelectingHeader extends LitElement {
       this.open &&
       this.layout === "dashboard"
     ) {
-      // Reflect [open] now, before this update would, so the measured content box has its padding.
+      // Reflect [open] now, before this update would, so the bar has its open padding when it is measured.
       this.toggleAttribute("open", true);
       this.compact = this.#fitsCompact();
     }
