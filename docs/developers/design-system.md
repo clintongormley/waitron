@@ -8681,9 +8681,9 @@ action while sending. The server queues one original for the payment. Use Print 
 At a venue with tips on, Pay on a table's whole bill with nothing received, held or printed opens
 first on the guest's bill (`till-guest-bill`, `apps/till/src/widgets/guest-bill.ts`; when it shows:
 `showsGuestBill`, `apps/till/src/state/guest-bill.ts`), turned to the guest: no app bar, the
-receipt-language chip (`choiceChip()`, each language named in its own language, hidden with one
-language) and a quiet
-**Skip ›** in the staff language on the top row, the venue's name as the receipt heads it, "Here is
+guest's language chip (`choiceChip()`, opening on the receipt's language, each language named in
+its own language, hidden with one language) and a quiet
+**Skip ›** in the staff language (as is the failure line) on the top row, the venue's name as the receipt heads it, "Here is
 your bill" (also the dialog's accessible name and the scrolling area's), the table with the date and time that Pay first
 showed it, each dish under its customer-facing name, the discounts placed as the receipt places them,
 and the total, with one filled foot button. The discounts and the total show only with the lines
