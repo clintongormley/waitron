@@ -74,7 +74,6 @@ export const printerListStyles = css`
     padding-block: var(--wt-space-1);
   }
   .printer-attention::part(action) {
-    --wt-tap-min: var(--wt-space-6);
     --wt-action-padding: 0px;
   }
   .printer-attention strong {

@@ -13798,7 +13798,11 @@ describe("one table for every printer", () => {
     const banner = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
       "[data-test=printer-attention]",
     )!;
-    await userEvent.click(banner.shadowRoot!.querySelector("wt-button")!);
+    const showOnly = banner.shadowRoot!.querySelector("wt-button")!;
+    const target = showOnly.shadowRoot!.querySelector("button")!.getBoundingClientRect();
+    expect(target.width).toBeGreaterThanOrEqual(44);
+    expect(target.height).toBeGreaterThanOrEqual(44);
+    await userEvent.click(showOnly);
     await expect.poll(() => shown().sort()).toEqual(["Aardvark", "Zulu"]);
     await expect.poll(() => banner.shadowRoot!.querySelector("wt-button")).toBeNull();
   });
