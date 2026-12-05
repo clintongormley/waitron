@@ -1,7 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { formatBytes } from "@waitron/dashboard-kit";
 import type { AlertView, BoxHealth } from "../api/servers-api.js";
-import { formatIsoMinute } from "../date-utils.js";
 import { alertMessage } from "../i18n/alerts.js";
 import { es } from "../i18n/strings.js";
 import { fill, setLocale, t } from "../i18n/t.js";
@@ -13,8 +12,14 @@ import {
   type PartRow,
 } from "./box-status-rows.js";
 
-beforeEach(() => setLocale("en"));
-afterEach(() => setLocale("en"));
+beforeEach(() => {
+  setLocale("en");
+  vi.setSystemTime(new Date("2026-10-22T20:00:00Z"));
+});
+afterEach(() => {
+  setLocale("en");
+  vi.useRealTimers();
+});
 
 const LAST_SALE = "2026-10-22T19:43:00.000Z";
 const MEASURED = "2026-10-22T12:03:00.000Z";
@@ -139,7 +144,7 @@ describe("boxStatusRows", () => {
     expect(checksUnavailable).toBe(false);
     expect(row(rows, "sales")).toMatchObject({
       line: t("box_status.sales.ok"),
-      details: [fill("box_status.sales.last", { time: formatIsoMinute(LAST_SALE) })],
+      details: ["Last sale · Today\u00a019:43"],
       alerts: [],
       screen: null,
     });
@@ -150,7 +155,7 @@ describe("boxStatusRows", () => {
     });
     expect(row(rows, "bucket")).toMatchObject({
       line: t("box_status.bucket.ok"),
-      details: [fill("box_status.bucket.last", { time: formatIsoMinute(UPLOADED) })],
+      details: ["Last confirmed upload · Today\u00a019:44"],
       screen: "backup",
     });
     expect(row(rows, "printers")).toMatchObject({
@@ -166,7 +171,10 @@ describe("boxStatusRows", () => {
     expect(row(rows, "clock")).toMatchObject({
       line: t("box_status.clock.ok"),
       details: [
-        fill("box_status.clock.compared", { time: formatIsoMinute(MEASURED), seconds: "2" }),
+        fill("box_status.clock.compared", {
+          time: "22\u00a0Oct\u00a02026\u00a012:03",
+          seconds: "2",
+        }),
       ],
       screen: null,
     });
@@ -509,7 +517,7 @@ describe("boxStatusRows", () => {
     const quiet = boxStatusRows(quietHealth(), []).rows;
     expect(row(quiet, "sales")).toMatchObject({
       line: t("box_status.sales.ok"),
-      details: [fill("box_status.sales.last", { time: formatIsoMinute(LAST_SALE) })],
+      details: ["Última venta · Hoy\u00a019:43"],
     });
     expect(row(quiet, "sales").line).toBe(es["box_status.sales.ok"]);
     expect(row(quiet, "tax").line).toBe(t("box_status.tax.ok"));
@@ -570,7 +578,7 @@ describe("boxStatusRows", () => {
       line: alertMessage("fiscal.clock_drift", { seconds: 3600 }, "en"),
       details: [
         fill("box_status.clock.compared_behind", {
-          time: formatIsoMinute(MEASURED),
+          time: "22\u00a0Oct\u00a02026\u00a012:03",
           seconds: "3600",
         }),
       ],
@@ -611,7 +619,7 @@ describe("the Clock row's comparison with the tax agency", () => {
 
   const compared = () =>
     fill("box_status.clock.compared", {
-      time: formatIsoMinute(MEASURED),
+      time: "22\u00a0Oct\u00a02026\u00a012:03",
       seconds: "2",
     });
 
@@ -623,7 +631,7 @@ describe("the Clock row's comparison with the tax agency", () => {
           sync: { synced: false, source: "unavailable", warn: false },
         },
       }).details[0];
-    const time = formatIsoMinute(MEASURED);
+    const time = "22\u00a0Oct\u00a02026\u00a012:03";
     expect(detail(90)).toBe(fill("box_status.clock.compared_ahead", { time, seconds: "90" }));
     expect(detail(-90)).toBe(fill("box_status.clock.compared_behind", { time, seconds: "90" }));
     expect(detail(61)).toBe(fill("box_status.clock.compared_ahead", { time, seconds: "61" }));
@@ -660,7 +668,7 @@ describe("spare copy row", () => {
     const copy = row(result.rows, "spare");
     expect(result.rows.some((r) => r.id === "bucket")).toBe(false);
     expect(copy.line).toBe("3 s behind");
-    expect(copy.details).toContain(`Last copy received ${formatIsoMinute(UPLOADED)}`);
+    expect(copy.details).toContain("Last copy received · Today\u00a019:44");
     expect(copy.details).toContain("A switch first brings this spare's copy up to date.");
     expect(copy.screen).toBe("servers");
   });
@@ -739,14 +747,14 @@ describe("the Clock row while the start waits for its time", () => {
     const { rows, other } = boxStatusRows(waitingHealth(true), [UNCONFIRMED]);
     expect(row(rows, "clock")).toMatchObject({
       state: "stopped",
-      line: `Waiting for devices to connect and agree with the box's time (1 of 2 so far): no payments are taken. The box's clock says ${formatIsoMinute(BOX_AT)}.`,
+      line: `Waiting for devices to connect and agree with the box's time (1 of 2 so far): no payments are taken. The box's clock says 22\u00a0Oct\u00a02026\u00a019:45.`,
       alerts: [],
     });
     expect(other).toBe(0);
   });
 
   it("says the clock jumped when that is why it waits, with its own silent-host sentence", () => {
-    const line = `The box's clock jumped and it cannot check the time over the internet. Waiting for devices to connect and agree with the box's time (1 of 2 so far): no payments are taken. The box's clock says ${formatIsoMinute(BOX_AT)}.`;
+    const line = `The box's clock jumped and it cannot check the time over the internet. Waiting for devices to connect and agree with the box's time (1 of 2 so far): no payments are taken. The box's clock says 22\u00a0Oct\u00a02026\u00a019:45.`;
     expect(row(boxStatusRows(waitingHealth(true, "clock_jumped"), []).rows, "clock")).toMatchObject(
       { state: "stopped", line },
     );
@@ -759,7 +767,7 @@ describe("the Clock row while the start waits for its time", () => {
   });
 
   it("says the tax agency refused a sale dated in the future, with no device count or every-start sentence", () => {
-    const line = `The tax agency refused a sale as dated in the future: no payments are taken until the time is checked. The box's clock says ${formatIsoMinute(BOX_AT)}.`;
+    const line = `The tax agency refused a sale as dated in the future: no payments are taken until the time is checked. The box's clock says 22\u00a0Oct\u00a02026\u00a019:45.`;
     expect(
       row(boxStatusRows(waitingHealth(true, "future_date_refused"), []).rows, "clock"),
     ).toMatchObject({ state: "stopped", line });
@@ -776,19 +784,22 @@ describe("the Clock row while the start waits for its time", () => {
     expect(
       row(boxStatusRows(waitingHealth(false, "future_date_refused"), []).rows, "clock").line,
     ).toBe(
-      `${es["box_status.clock.waiting_future_date"].replace("{boxAt}", formatIsoMinute(BOX_AT))} ${es["box_status.clock.waiting_host_silent_jumped"]}`,
+      `${es["box_status.clock.waiting_future_date"].replace("{boxAt}", "22\u00a0oct\u00a02026\u00a019:45")} ${es["box_status.clock.waiting_host_silent_jumped"]}`,
     );
   });
 
   it.each([
     [
       "en",
-      `The new software producer needs a new fiscal installation, which opens once the box's time is confirmed: no payments are taken until then. The box's clock says ${formatIsoMinute(BOX_AT)}.`,
+      `The new software producer needs a new fiscal installation, which opens once the box's time is confirmed: no payments are taken until then. The box's clock says 22\u00a0Oct\u00a02026\u00a019:45.`,
       "It cannot see its internet time, because the part of the box that reads it is not answering, and its clock cannot be corrected from Waitron until that part answers.",
     ],
     [
       "es",
-      es["box_status.clock.waiting_identity_change"].replace("{boxAt}", formatIsoMinute(BOX_AT)),
+      es["box_status.clock.waiting_identity_change"].replace(
+        "{boxAt}",
+        "22\u00a0oct\u00a02026\u00a019:45",
+      ),
       es["box_status.clock.waiting_host_silent_jumped"],
     ],
   ])(

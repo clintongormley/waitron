@@ -1677,7 +1677,7 @@ describe("printers-screen", () => {
     expect(
       row.querySelector('[data-column="pending"]')?.textContent?.trim() ?? row.textContent,
     ).toContain("7");
-    expect(row.textContent).toContain("2026");
+    expect(row.textContent).toContain(formatRecentMinute("2026-09-11T12:34:00.000Z"));
     await selectTab(el, "queue");
     expect(q(el, "[data-test=job-row-j1]")).toBeNull();
   });
@@ -1705,8 +1705,56 @@ describe("printers-screen", () => {
     await flush(el);
 
     expect(text(el, "[data-test=agent-name-a1]")).toBe("Kitchen agent");
-    expect(text(el, "[data-test=agent-last-seen-a1]")).toBe("2026-08-25 14:30");
+    expect(text(el, "[data-test=agent-last-seen-a1]")).toBe(
+      formatRecentMinute(agents[0]!.lastSeenAt!),
+    );
     expect(text(el, "[data-test=agent-last-seen-a2]")).toBe(t("printers.last_seen_never", "es-ES"));
+  });
+
+  it("refreshes the three printer tables at midnight without losing saved columns or reading again", async () => {
+    setLocale("en-GB");
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+    vi.setSystemTime(new Date("2026-12-05T23:59:59Z"));
+    onTestFinished(() => {
+      cleanupWidgets();
+      vi.useRealTimers();
+    });
+    const at = "2026-12-05T23:59:00Z";
+    const savedColumns = "waitron.printers.jobs.table:columns";
+    localStorage.setItem(savedColumns, JSON.stringify({ attempts: false }));
+    const api = stubApi({
+      listAgents: vi.fn().mockResolvedValue([{ ...agents[0]!, lastSeenAt: at }]),
+      listPrinters: vi.fn().mockResolvedValue([{ ...printers[0]!, lastPrintAt: at }]),
+      listRecentJobs: vi.fn().mockResolvedValue([{ ...jobs[1]!, createdAt: at, deliveredAt: at }]),
+    });
+    const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+    await vi.advanceTimersByTimeAsync(0);
+    await settleTree(el.shadowRoot!);
+
+    const body = (table: string) =>
+      q(el, `[data-test=${table}]`)!.shadowRoot!.querySelector("tbody")!;
+    const times = () =>
+      ["agents-table", "printers-table", "jobs-table"].map((table) =>
+        [...body(table).querySelectorAll("td")]
+          .map((cell) => cell.textContent!.trim())
+          .filter((text) => text.endsWith("23:59")),
+      );
+    expect(times()).toEqual([["Today 23:59"], ["Today 23:59"], ["Today 23:59", "Today 23:59"]]);
+    await vi.advanceTimersByTimeAsync(1000);
+    await settleTree(el.shadowRoot!);
+    expect(times()).toEqual([
+      ["Yesterday 23:59"],
+      ["Yesterday 23:59"],
+      ["Yesterday 23:59", "Yesterday 23:59"],
+    ]);
+    const jobsRoot = q(el, "[data-test=jobs-table]")!.shadowRoot!;
+    expect(jobsRoot.querySelector<HTMLInputElement>("input[data-column=attempts]")?.checked).toBe(
+      false,
+    );
+    expect(localStorage.getItem(savedColumns)).toBe(JSON.stringify({ attempts: false }));
+    expect(api.listAgents).toHaveBeenCalledTimes(1);
+    expect(api.listPrinters).toHaveBeenCalledTimes(1);
+    expect(api.listRecentJobs).toHaveBeenCalledTimes(1);
   });
 
   it.each([
@@ -1974,7 +2022,7 @@ describe("printers-screen", () => {
     await flush(el);
 
     expect(text(el, "[data-test=join-label-j1]")).toBe("kitchen-pi");
-    expect(text(el, "[data-test=join-asked-j1]")).toBe("2026-09-08 10:02");
+    expect(text(el, "[data-test=join-asked-j1]")).toBe(formatRecentMinute("2026-09-08T10:02:00Z"));
     expect(text(el, "[data-test=join-origin]")).toBe(window.location.origin);
   });
 
@@ -3338,7 +3386,7 @@ describe("printers-screen", () => {
     expect(text(el, "[data-test=printer-last-seen-p3]")).toBe(
       t("printers.seen_at")
         .replace("{agent}", "Kitchen agent")
-        .replace("{time}", "2023-11-14 22:13"),
+        .replace("{time}", formatRecentMinute("2023-11-14T22:13:20Z")),
     );
     expect(q(el, "[data-test='register-a1:SN-1']")).toBeTruthy();
     expect(q(el, "[data-test=discovered-registered-SN-1]")).toBeNull();
@@ -4575,7 +4623,9 @@ it("hides a scan result that is already registered and shows when it was seen ag
   const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
   await flush(el);
   expect(text(el, "[data-test=printer-last-seen-p1]")).toBe(
-    t("printers.seen_at").replace("{agent}", "Kitchen agent").replace("{time}", "2023-11-14 22:13"),
+    t("printers.seen_at")
+      .replace("{agent}", "Kitchen agent")
+      .replace("{time}", formatRecentMinute("2023-11-14T22:13:20Z")),
   );
   expect(q(el, "[data-test=printer-last-seen-p2]")).toBeNull();
 
@@ -5852,7 +5902,9 @@ it("shows the newest observing agent even when discovery entries arrive out of o
   });
   await flush(el);
   expect(text(el, "[data-test=printer-agent-p3]")).toBe("Bar agent");
-  expect(text(el, "[data-test=printer-last-seen-p3]")).toContain("2026-09-26 13:00");
+  expect(text(el, "[data-test=printer-last-seen-p3]")).toContain(
+    formatRecentMinute("2026-09-26T13:00:00Z"),
+  );
 });
 
 it("labels Reprint and separates it visibly from View printout", async () => {
@@ -7430,7 +7482,7 @@ describe("printers-screen tabs, tables and refresh edges", () => {
     expect(text(el, "[data-test=printer-last-seen-p1]")).toBe(
       t("printers.seen_at")
         .replace("{agent}", "Kitchen agent")
-        .replace("{time}", "2023-11-14 22:13"),
+        .replace("{time}", formatRecentMinute("2023-11-14T22:13:20Z")),
     );
   });
 
@@ -14711,7 +14763,7 @@ describe("literal translated printer labels", () => {
         const el = await mounted();
         await selectTab(el, "printers");
         expect(text(el, "[data-test=printer-last-seen-p3]")).toBe(
-          `${seen} ${name} · 2023-11-14 22:13`,
+          `${seen} ${name} · ${formatRecentMinute("2023-11-14T22:13:20Z")}`,
         );
       });
       it("keeps the discovered agent name literal", async () => {
@@ -15561,7 +15613,9 @@ it("starts one stream with discovery before the printer lists arrive", async () 
     expect(decodeURIComponent(streams[0]!.url)).toContain('"type":"printer_discovery"');
     finish(printers);
     await vi.waitFor(() =>
-      expect(text(el, "[data-test=printer-last-seen-p1]")).toContain("2023-11-14 22:13"),
+      expect(text(el, "[data-test=printer-last-seen-p1]")).toContain(
+        formatRecentMinute("2023-11-14T22:13:20Z"),
+      ),
     );
     expect(streams).toHaveLength(1);
     expect(streams[0]!.close).not.toHaveBeenCalled();
@@ -15678,7 +15732,9 @@ describe("stable printer column inputs", () => {
           .find((column) => column.key === "agent")!
           .filter!.options.map(({ value }) => value);
       expect(agentChoices()).toEqual(["a1", "unknown", "cloud"]);
-      expect(text(el, "[data-test=printer-last-seen-p1]")).toContain("2026-09-26 13:00");
+      expect(text(el, "[data-test=printer-last-seen-p1]")).toContain(
+        formatRecentMinute("2026-09-26T13:00:00Z"),
+      );
       const columns = found.columns;
 
       vi.mocked(api.listPrinters).mockResolvedValue([
@@ -15687,7 +15743,9 @@ describe("stable printer column inputs", () => {
       ]);
       liveData.refresh();
       await vi.waitFor(() =>
-        expect(text(el, "[data-test=printer-last-seen-p1]")).toContain("2026-09-26 15:00"),
+        expect(text(el, "[data-test=printer-last-seen-p1]")).toContain(
+          formatRecentMinute("2026-09-26T15:00:00Z"),
+        ),
       );
       expect(found.columns).toBe(columns);
 

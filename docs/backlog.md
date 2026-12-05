@@ -1198,11 +1198,11 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
 - **A1801. One of each, round 3: how dates and times read** (owner, 2026-12-02). "Today 13:09",
   "Yesterday 23:59", "3 Nov 13:09" on every app; "Fired 12 min ago", "1 h 15 min ago" past an hour;
   24-hour clock always. Overview, Backups, Cloud services, Orders and Diagnostics now use the
-  shared formatting. Remaining Dashboard dates include Printers, Box status and period labels.
+  shared formatting. Printers and Box status use it too, and browser-local labels refresh at midnight.
   Fiscal filing, Adjustments, Image library and the Calendar and Staffing formatters now share
   the date module. Till and Setup now use the same date wording, and adjustment, Cloud, tax office
-  and theme percentages share one formatter. Other Dashboard date labels still need the midnight
-  redraw. Full elapsed labels now use the same wording and count in hours and minutes past an hour.
+  and theme percentages share one formatter. Remaining Dashboard work covers the midnight redraw
+  on pages that show dates in a saved time zone and two Tax office labels.
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-3--how-dates-and-times-read-a1801),
   [earlier plan](superpowers/plans/2026-12-02-a1801-date-time.md),
   [Dashboard dates plan](superpowers/plans/2026-12-05-a1801-dashboard-dates.md).

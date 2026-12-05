@@ -18,7 +18,6 @@ import type {
   ShutdownDecision,
   ShutdownStaffMember,
 } from "../api/servers-api.js";
-import { formatIsoMinute } from "../date-utils.js";
 import { alertMessage } from "../i18n/alerts.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
@@ -36,6 +35,8 @@ import { renderShutdownPauseActions } from "./box-shutdown-actions.js";
 import { renderShutdownStatus } from "./box-shutdown-status.js";
 import { wifiRequestError } from "./box-wifi-dialog.js";
 import {
+  boxStatusAbsoluteTime,
+  boxStatusRecentTime,
   boxStatusRows,
   identityChangeBlocked,
   ssidName,
@@ -641,16 +642,16 @@ export class BoxStatusScreen extends LitElement {
               ? html`<p data-test="clock-set-question">
                   ${wholeTimes(
                     fill("box_status.clock.admin.set.question", {
-                      box: atSeconds(reading.boxAt),
-                      device: atSeconds(reading.deviceAt),
+                      box: boxStatusAbsoluteTime(reading.boxAt, true),
+                      device: boxStatusAbsoluteTime(reading.deviceAt, true),
                     }),
                   )}
                 </p>`
               : html`<p data-test="clock-check-times">
                     ${wholeTimes(
                       fill("box_status.clock.admin.times", {
-                        box: atSeconds(reading.boxAt),
-                        device: atSeconds(reading.deviceAt),
+                        box: boxStatusAbsoluteTime(reading.boxAt, true),
+                        device: boxStatusAbsoluteTime(reading.deviceAt, true),
                       }),
                     )}
                   </p>
@@ -924,7 +925,7 @@ export class BoxStatusScreen extends LitElement {
     const { rows, other, checksUnavailable } = boxStatusRows(health, alerts ?? []);
     return html`
       <p class="legend" data-test="legend">
-        ${wholeTimes(fill("box_status.legend", { time: formatIsoMinute(health.at) }))}
+        ${wholeTimes(fill("box_status.legend", { time: boxStatusRecentTime(health.at) }))}
       </p>
       ${
         this.freedBytes === null
@@ -1435,12 +1436,6 @@ export class BoxStatusScreen extends LitElement {
       ></dashboard-box-wifi-dialog>
     `;
   }
-}
-
-/** A time to the second, written so `wholeTimes` keeps its date and minute on one line. */
-function atSeconds(ms: number): string {
-  const at = new Date(ms);
-  return `${formatIsoMinute(at.toISOString())}:${String(at.getSeconds()).padStart(2, "0")}`;
 }
 
 function clockDoneWords(done: "set" | "set-sign-in" | "confirmed"): string {

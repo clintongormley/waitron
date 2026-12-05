@@ -9,8 +9,9 @@ import {
   RECIPIENT_IDENTIFIER_POLICY,
   type RecipientIdentifierType,
 } from "@waitron/country-packs";
-import { formatMoney, formatRecentDate } from "@waitron/shared";
+import { subscribeLocalDay, formatMoney, formatRecentDate } from "@waitron/shared";
 import {
+  ChangeObserver,
   saveFile,
   baseStyles,
   bottomMessage,
@@ -47,6 +48,7 @@ type Refusal = { code: string; action: "find" | "download" };
 export class InvoiceCustomerDialog extends LitElement {
   constructor() {
     super();
+    new ChangeObserver(this, subscribeLocalDay);
     new LocaleChangeController(this, () => this.requestUpdate());
   }
   static override styles = [

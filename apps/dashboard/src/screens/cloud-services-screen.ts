@@ -1,12 +1,18 @@
 import { LitElement, html, css, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, pageTitleStyles } from "@waitron/ui";
+import { ChangeObserver, baseStyles, pageTitleStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import { QueryController } from "@waitron/dashboard-kit";
-import { centsToDecimal, formatMoney, formatPercent, formatRecentMinute } from "@waitron/shared";
+import {
+  subscribeLocalDay,
+  centsToDecimal,
+  formatMoney,
+  formatPercent,
+  formatRecentMinute,
+} from "@waitron/shared";
 import type { DashboardApi } from "../api/client.js";
 import type {
   CloudOwnerRecoveryRequest,
@@ -33,6 +39,11 @@ const readsBilling = (s: CloudConnectionStatus | undefined) =>
   s?.state === "complete" && s.isPrimary && s.installation?.state !== "revoked";
 @customElement("dashboard-cloud-services-screen")
 export class CloudServicesScreen extends LitElement {
+  constructor() {
+    super();
+    new ChangeObserver(this, subscribeLocalDay);
+  }
+
   static override styles = [
     baseStyles,
     pageTitleStyles,

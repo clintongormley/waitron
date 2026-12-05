@@ -1,8 +1,9 @@
 import { BUCKET_FIELDS, missingBucketField, renderBucketField } from "./backup-bucket-fields.js";
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { isPlainWebAddress, formatRecentMinute } from "@waitron/shared";
+import { subscribeLocalDay, isPlainWebAddress, formatRecentMinute } from "@waitron/shared";
 import {
+  ChangeObserver,
   baseStyles,
   draftScopeFor,
   FormFeedback,
@@ -96,6 +97,11 @@ function failureOf(error: unknown): Failure {
 /** The bucket copy on the Backups screen: the bucket settings, Test, and how current the copy is. */
 @customElement("dashboard-stream-settings")
 export class StreamSettingsPanel extends LitElement {
+  constructor() {
+    super();
+    new ChangeObserver(this, subscribeLocalDay);
+  }
+
   static override styles = [
     baseStyles,
     css`

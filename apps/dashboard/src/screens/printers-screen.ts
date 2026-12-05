@@ -1,8 +1,10 @@
+import { subscribeLocalDay } from "@waitron/shared";
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { tableNoMatches } from "@waitron/dashboard-kit";
 import { ifDefined } from "lit/directives/if-defined.js";
 import {
+  ChangeObserver,
   rowActionTail,
   focusFirstInvalid,
   FormFeedback,
@@ -83,7 +85,7 @@ import {
   jobStatus,
   jobWaitMessage,
 } from "../widgets/printer-job-status.js";
-import { formatIsoMinute, formatRecentMinute } from "../date-utils.js";
+import { formatRecentMinute } from "../date-utils.js";
 import { printoutColumn, renderQueueJobStatus } from "./printer-queue-view.js";
 import { settingsCardStyles, settingsRows, type SettingsRow } from "../widgets/settings-card.js";
 import {
@@ -356,6 +358,11 @@ export const DISCOVERY_RENEW_MS = 60_000;
 
 @customElement("dashboard-printers-screen")
 export class PrintersScreen extends LitElement {
+  constructor() {
+    super();
+    new ChangeObserver(this, subscribeLocalDay);
+  }
+
   static override styles = [
     baseStyles,
     pageTitleStyles,
@@ -2586,7 +2593,7 @@ export class PrintersScreen extends LitElement {
 
   #timestamp(iso: string | null): string {
     if (iso === null) return t("printers.last_seen_never");
-    return formatIsoMinute(iso);
+    return formatRecentMinute(iso);
   }
 
   // ── Renderers ────────────────────────────────────────────────────────────────────────────────────
@@ -2641,7 +2648,7 @@ export class PrintersScreen extends LitElement {
             <span class="label" data-test="join-label-${request.id}">${request.label}</span>
             <span class="meta">
               <span data-test="join-asked-${request.id}"
-                >${formatIsoMinute(request.createdAt)}</span
+                >${formatRecentMinute(request.createdAt)}</span
               >
               ${
                 request.previouslyDenied
@@ -2717,13 +2724,13 @@ export class PrintersScreen extends LitElement {
     </wt-dialog>`;
   }
 
-  #agentColumnLocale = "";
+  #agentColumnKey = "";
   #agentColumnList: DataTableColumn<PrintAgentRow>[] = [];
 
   #agentColumns(): DataTableColumn<PrintAgentRow>[] {
-    const locale = currentLocale();
-    if (locale !== this.#agentColumnLocale) {
-      this.#agentColumnLocale = locale;
+    const key = JSON.stringify([currentLocale(), new Date().toDateString()]);
+    if (key !== this.#agentColumnKey) {
+      this.#agentColumnKey = key;
       this.#agentColumnList = this.#buildAgentColumns();
     }
     return this.#agentColumnList;
@@ -3972,7 +3979,7 @@ export class PrintersScreen extends LitElement {
   ): TemplateResult | typeof nothing {
     if (device === undefined || device.agentName === null) return nothing;
     return html`<div data-test=${`printer-last-seen-${printerId}`} part="printer-meta">
-      ${fill("printers.seen_at", { agent: device.agentName, time: formatIsoMinute(device.lastSeenAt) })}
+      ${fill("printers.seen_at", { agent: device.agentName, time: formatRecentMinute(device.lastSeenAt) })}
     </div>`;
   }
 
@@ -4025,7 +4032,7 @@ export class PrintersScreen extends LitElement {
 
   #printerColumns(rows: PrinterTableRow[]): DataTableColumn<PrinterTableRow>[] {
     const agentOptions = this.#printerAgentOptions(rows);
-    const key = JSON.stringify([currentLocale(), agentOptions]);
+    const key = JSON.stringify([currentLocale(), new Date().toDateString(), agentOptions]);
     if (key !== this.#printerColumnKey) {
       this.#printerColumnKey = key;
       this.#printerColumnList = this.#buildPrinterColumns(agentOptions);
@@ -4335,7 +4342,7 @@ export class PrintersScreen extends LitElement {
   #jobColumns(): DataTableColumn<PrintJobRow>[] {
     const jobPrinters = new Map(this.jobs.map((j) => [j.printerId, this.#jobPrinterName(j)]));
     const printerOptions = [...jobPrinters].map(([value, label]) => ({ value, label }));
-    const key = JSON.stringify([currentLocale(), printerOptions]);
+    const key = JSON.stringify([currentLocale(), new Date().toDateString(), printerOptions]);
     if (key !== this.#jobColumnKey) {
       this.#jobColumnKey = key;
       this.#jobColumnList = this.#buildJobColumns(printerOptions);

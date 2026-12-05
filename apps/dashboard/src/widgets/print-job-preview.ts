@@ -1,6 +1,7 @@
+import { subscribeLocalDay } from "@waitron/shared";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import { baseStyles, registerIcons } from "@waitron/ui";
+import { ChangeObserver, baseStyles, registerIcons } from "@waitron/ui";
 import { columnsFor } from "@waitron/printing/src/layout.js";
 import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-button.js";
@@ -22,6 +23,11 @@ registerIcons({
 
 @customElement("dashboard-print-job-preview")
 export class PrintJobPreviewDialog extends LitElement {
+  constructor() {
+    super();
+    new ChangeObserver(this, subscribeLocalDay);
+  }
+
   static override styles = [
     baseStyles,
     paperStyles,

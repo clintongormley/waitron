@@ -108,7 +108,7 @@ or A4 printer. If printing failed or the queue says **May have printed**, check 
 
 If an A4 job says **Held** because the printer is out of paper, add paper and let the job finish.
 Check **Pending jobs** and **Last print time** in the **Printers** tab to see what is waiting and
-when the printer last finished a job.
+when the printer last finished a job. Compare **Today** and **Yesterday** with the date on your device when you check a job around midnight.
 
 Drawer commands cannot be resent. If the till shows **Drawer didn’t open**, check the printer’s
 power and connection, then use **Open drawer** if you still need it open. If no result was

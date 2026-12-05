@@ -1,3 +1,4 @@
+import { subscribeLocalDay } from "@waitron/shared";
 import { DashboardQueries } from "../api/query-controller.js";
 import { dashboardPath } from "../navigation.js";
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
@@ -5,6 +6,7 @@ import { live } from "lit/directives/live.js";
 import { customElement, property, state } from "lit/decorators.js";
 import { qrPngDataUrl } from "@waitron/shared/src/qr.js";
 import {
+  ChangeObserver,
   rowActionTail,
   baseStyles,
   UrlStateController,
@@ -301,6 +303,11 @@ function batteryStaleAfter(reportedAt: string): number {
 
 @customElement("dashboard-devices-screen")
 export class DevicesScreen extends LitElement {
+  constructor() {
+    super();
+    new ChangeObserver(this, subscribeLocalDay);
+  }
+
   static override styles = [
     baseStyles,
     pageTitleStyles,

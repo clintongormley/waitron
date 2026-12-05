@@ -1,7 +1,7 @@
-import { formatRecentMinute } from "@waitron/shared";
+import { subscribeLocalDay, formatRecentMinute } from "@waitron/shared";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, type WtDialog } from "@waitron/ui";
+import { ChangeObserver, baseStyles, type WtDialog } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
@@ -102,6 +102,7 @@ function cause(
 export class BackupSettingsEvidenceDialog extends LitElement {
   constructor() {
     super();
+    new ChangeObserver(this, subscribeLocalDay);
     new LocaleChangeController(this, () => this.requestUpdate());
   }
   static override styles = [
