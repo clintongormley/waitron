@@ -305,7 +305,8 @@ it("links to the guide page on showing invoices to the tax office", async () => 
   expect(link.textContent).toBe(en["tax_office.guide"]);
 });
 
-it("dates an invoice on the venue's calendar, not the browser's", async () => {
+it("shows the issue time on the venue's calendar", async () => {
+  vi.setSystemTime(new Date("2026-11-05T03:00:00Z"));
   const el = await mount({
     listTaxOfficeInvoices: vi.fn().mockResolvedValue({
       rows: [invoice({ issuedAt: "2026-11-05T02:30:00.000Z", issueDate: "2026-11-04" })],
@@ -316,9 +317,7 @@ it("dates an invoice on the venue's calendar, not the browser's", async () => {
   await vi.waitFor(() => expect(table(el).rows).toHaveLength(1));
 
   const text = await tableText(el);
-  expect(text).toContain("4 Nov 2026");
-  expect(text).toContain("21:30");
-  expect(text).not.toContain("5 Nov 2026");
+  expect(text).toContain("Today 21:30");
 });
 
 it("defaults the issue range to the current month", async () => {
@@ -1158,16 +1157,17 @@ it("clears an earlier download refusal when the month is asked for again", async
 });
 
 it("marks a cancelled invoice Cancelled, with its date on the next line", async () => {
+  vi.setSystemTime(new Date("2026-11-06T00:30:00Z"));
   const el = await mount({
     listTaxOfficeInvoices: vi
       .fn()
-      .mockResolvedValue(page([invoice({ cancelledAt: "2026-11-06T09:00:00.000Z" })])),
+      .mockResolvedValue(page([invoice({ cancelledAt: "2026-11-05T23:30:00.000Z" })])),
   });
   await vi.waitFor(() => expect(table(el).rows).toHaveLength(1));
 
   const cancelled = table(el).shadowRoot!.querySelector('[part~="cancelled"]')!;
   expect(cancelled.textContent!.trim()).toBe(en["tax_office.cancelled"]);
-  expect(cancelled.nextElementSibling!.textContent!.trim()).toBe("6 Nov 2026");
+  expect(cancelled.nextElementSibling!.textContent!.trim()).toBe("Today");
 });
 
 it("names the invoice a corrective corrects, and an operation date that differs", async () => {

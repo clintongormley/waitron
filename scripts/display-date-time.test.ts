@@ -26,7 +26,6 @@ const dateOptions = new Set([
 
 // Each migration removes its callers. Only machine formats and named output exceptions stay.
 const remaining: Record<string, number> = {
-  "apps/dashboard/src/screens/tax-office-screen.ts": 3,
   "apps/dashboard/src/widgets/about-dialog.ts": 1,
   "apps/dashboard/src/widgets/recovery-pack-dialog.ts": 1,
   "apps/dashboard/src/widgets/recovery-pack-words.ts": 1,

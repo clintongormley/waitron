@@ -1,10 +1,11 @@
-import { formatCalendarDay, formatRecentMinute } from "@waitron/shared";
+import { formatCalendarDay, formatRecentMinute, subscribeLocalDay } from "@waitron/shared";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { tableNoMatches } from "@waitron/dashboard-kit";
 import {
   baseStyles,
   bottomMessage,
+  ChangeObserver,
   FormFeedback,
   draftScopeFor,
   focusFirstInvalid,
@@ -308,6 +309,7 @@ export class MenuPublicationsPanel extends LitElement {
 
   constructor() {
     super();
+    new ChangeObserver(this, subscribeLocalDay);
     new LocaleChangeController(this);
   }
 

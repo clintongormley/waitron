@@ -1,6 +1,7 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { QueryController, type DashboardRequest, type LiveData } from "@waitron/dashboard-kit";
+import { subscribeLocalDay } from "@waitron/shared";
 import type {
   AttendanceExportOptions,
   AttendanceChange,
@@ -11,7 +12,7 @@ import type {
   AttendanceCommandResult,
   PersonHours,
 } from "@waitron/dashboard-modules";
-import { baseStyles, pageTitleStyles } from "@waitron/ui";
+import { baseStyles, ChangeObserver, pageTitleStyles } from "@waitron/ui";
 import "@waitron/dashboard-modules/hours-ui";
 import { StaffApi, type MyShift } from "../api/staff-api.js";
 import { dashboardQuery } from "../api/live-queries.js";
@@ -28,6 +29,7 @@ import "@waitron/ui/src/components/wt-button.js";
 export class MyHoursPanel extends LitElement {
   constructor() {
     super();
+    new ChangeObserver(this, subscribeLocalDay);
     new LocaleChangeController(this);
   }
   static override styles = [

@@ -1,11 +1,17 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, type DataTableColumn } from "@waitron/ui";
+import { baseStyles, ChangeObserver, type DataTableColumn } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-data-table.js";
-import { decimal, formatMoney, formatClockTime, formatRecentMinute } from "@waitron/shared";
+import {
+  decimal,
+  formatMoney,
+  formatClockTime,
+  formatRecentMinute,
+  subscribeLocalDay,
+} from "@waitron/shared";
 import type { DashboardApi } from "../api/client.js";
 import type { BackupAuditView } from "../api/backup-api.js";
 import { DashboardQueries } from "../api/query-controller.js";
@@ -17,6 +23,11 @@ const statusFilters = ["problem", "matched", "resolved", "all"] as const;
 
 @customElement("dashboard-backup-audit")
 export class BackupAudit extends LitElement {
+  constructor() {
+    super();
+    new ChangeObserver(this, subscribeLocalDay);
+  }
+
   static override styles = [
     baseStyles,
     css`

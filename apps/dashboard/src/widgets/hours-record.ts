@@ -1,7 +1,7 @@
-import { formatRecentMinute } from "@waitron/shared";
+import { formatRecentMinute, subscribeLocalDay } from "@waitron/shared";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import { baseStyles } from "@waitron/ui";
+import { baseStyles, ChangeObserver } from "@waitron/ui";
 import type { PersonHours } from "@waitron/dashboard-modules";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
@@ -16,6 +16,7 @@ function duration(minutes: number): string {
 export class HoursRecord extends LitElement {
   constructor() {
     super();
+    new ChangeObserver(this, subscribeLocalDay);
     new LocaleChangeController(this);
   }
   static override styles = [
