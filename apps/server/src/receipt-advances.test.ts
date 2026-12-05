@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
+import { and, eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { saleLines } from "@waitron/db";
 import { decimal, sumDecimals } from "@waitron/shared";
 import { readInvoiceDocument } from "./invoice-document.js";
 import { buildReceiptDocument, type ReceiptDocumentInput } from "./receipt-document.js";
@@ -17,6 +19,7 @@ import { FULL_INVOICE_DOCUMENT_FIXTURE } from "./testing/full-invoice-fixture.js
 import {
   advanceBills,
   entries,
+  ownFigures,
   printed,
   provisionAdvanceVenue,
   spanish,
@@ -80,7 +83,7 @@ async function a4Of(saleId: string): Promise<ReturnType<typeof buildReceiptDocum
 }
 
 describe("the rest's ticket prints each advance it takes off", () => {
-  it("example 1: the dish, the advance line −30.00 with nothing under it, TOTAL 90.00 and VAT 81.82 / 8.18", async () => {
+  it("example 1: the dish, the advance line −30.00 with its own base 27.27 and VAT 2.73 under it, TOTAL 90.00 and VAT 81.82 / 8.18", async () => {
     const billId = await seated("Tasting menu");
     const advanceId = await advance(billId, "30.00");
 
@@ -90,13 +93,14 @@ describe("the rest's ticket prints each advance it takes off", () => {
     const words = await caption(advanceId);
     expect(invoice.lines.at(-1)).toMatchObject({
       gross: "-30.00",
-      advance: await advanceFacts(advanceId),
+      advance: { ...(await advanceFacts(advanceId)), base: "27.27", tax: "2.73" },
     });
     const lines = printed(invoice);
     const at = lines.findIndex((line) => line.includes(words));
     expect(lines[at]).toBe(`1 ${words} -30,00`);
     expect(lines[at - 1]).toBe("1 Tasting menu (customer) 120,00");
-    expect(lines[at + 1]).toMatch(new RegExp(`^${spanish.total} 90,00`));
+    expect(lines[at + 1]).toBe(ownFigures("27,27", "10%", "2,73"));
+    expect(lines[at + 2]).toMatch(new RegExp(`^${spanish.total} 90,00`));
     expect(lines).toContain("10% 81,82 8,18 90,00");
     expectBalanced(invoice, recordBreakdown(rest));
   });
@@ -148,6 +152,26 @@ describe("the rest's ticket prints each advance it takes off", () => {
     expectBalanced(invoice, recordBreakdown(rest));
   });
 
+  it("example 6: the line under the advance shows its own 27.27 / 2.73, though the deduction line stores base −27.28", async () => {
+    const billId = await seated("Seafood platter");
+    const advanceId = await advance(billId, "30.00");
+
+    const invoice = await payRest(billId, "0.05");
+
+    const rest = await restId(billId);
+    const [deduction] = await inTx(advanceVenue.venue, (tx) =>
+      tx
+        .select({ base: saleLines.lineTotal, gross: saleLines.lineGross })
+        .from(saleLines)
+        .where(and(eq(saleLines.saleId, rest), eq(saleLines.advanceRole, "deduction"))),
+    );
+    expect(deduction).toEqual({ base: -2728, gross: -3000 });
+    expect(invoice.lines.at(-1)!.advance).toMatchObject({ base: "27.27", tax: "2.73" });
+    const lines = printed(invoice);
+    const at = lines.indexOf(`1 ${await caption(advanceId)} -30,00`);
+    expect(lines[at + 1]).toBe(ownFigures("27,27", "10%", "2,73"));
+  });
+
   it("two advances of the same amount print two lines and never merge", async () => {
     const billId = await seated("Tasting menu");
     const first = await advance(billId, "30.00");
@@ -173,7 +197,10 @@ describe("the rest's ticket prints each advance it takes off", () => {
     const found = await readTicket(rest);
 
     const original = printed(invoice);
-    const advanceLine = { gross: "-30.00", advance: await advanceFacts(advanceId) };
+    const advanceLine = {
+      gross: "-30.00",
+      advance: { ...(await advanceFacts(advanceId)), base: "27.27", tax: "2.73" },
+    };
     for (const copy of [settled, found]) {
       expect(copy.lines.at(-1)).toEqual(expect.objectContaining(advanceLine));
       const copied = printed(copy, true);
@@ -213,7 +240,13 @@ describe("the rest's full invoice prints each advance it takes off", () => {
       price: "-27,27",
       amount: "-27,27",
     });
-    expect(rows.at(-1)!.item).toBe(words);
+    expect(rows.at(-2)!.item).toBe(words);
+    expect(rows.at(-1)).toMatchObject({
+      item: ownFigures("27,27", "10%", "2,73"),
+      units: "",
+      price: "",
+      amount: "",
+    });
     const amounts = document.elements.flatMap((e) => (e.kind === "amount" ? [e] : []));
     expect(amounts.find((row) => row.caption.startsWith(spanish.taxableBase))?.amount).toMatch(
       /^81,82/,
@@ -279,7 +312,7 @@ const advanceLine = (gross: string, advance: TillSaleLine["advance"]): TillSaleL
 
 describe("the advance line as the ticket draws it", () => {
   it("two lines with the same words and amount never merge, even with the same advance", () => {
-    const same = { invoiceNumber: "A/12", issuedOn: "2026-11-19" };
+    const same = { invoiceNumber: "A/12", issuedOn: "2026-11-19", base: "27.27", tax: "2.73" };
     const printed = ticketWith(
       [advanceLine("-30.00", same), advanceLine("-30.00", same)],
       "740.00",
@@ -289,19 +322,32 @@ describe("the advance line as the ticket draws it", () => {
     expect(printed.some((line) => line.startsWith("2 "))).toBe(false);
   });
 
-  it("no base or VAT, and no price each, is printed under an advance line", () => {
+  it("the advance's own base and VAT, and no price each, is printed under an advance line", () => {
     const printed = ticketWith(
-      [advanceLine("-30.00", { invoiceNumber: "A/12", issuedOn: "2026-11-19" })],
+      [
+        advanceLine("-30.00", {
+          invoiceNumber: "A/12",
+          issuedOn: "2026-11-19",
+          base: "27.27",
+          tax: "2.73",
+        }),
+      ],
       "770.00",
     );
 
     const at = printed.findIndex((line) => line.endsWith(" -30,00"));
-    expect(printed[at + 1]).toMatch(new RegExp(`^${spanish.total} `));
+    expect(printed[at + 1]).toBe(ownFigures("27,27", "10%", "2,73"));
+    expect(printed[at + 2]).toMatch(new RegExp(`^${spanish.total} `));
   });
 });
 
 describe("a bill with a whole-bill discount and an advance", () => {
-  const advanceTaken = { invoiceNumber: "A/12", issuedOn: "2026-11-19" };
+  const advanceTaken = {
+    invoiceNumber: "A/12",
+    issuedOn: "2026-11-19",
+    base: "27.27",
+    tax: "2.73",
+  };
   const words = spanish.advanceTakenOff
     .replace("{paymentOnAccount}", spanish.paymentOnAccount)
     .replace("{number}", "A/12")
@@ -347,6 +393,8 @@ describe("a bill with a whole-bill discount and an advance", () => {
     expect(dish).toBeLessThan(discount);
     expect(discount).toBeLessThan(advance);
     expect(advance).toBeLessThan(total);
+    expect(lines[advance + 1]).toBe(ownFigures("27,27", "10%", "2,73"));
+    expect(advance + 2).toBe(total);
 
     const a4 = structuredClone(FULL_INVOICE_DOCUMENT_FIXTURE);
     a4.result.lines = [
@@ -385,6 +433,7 @@ describe("a bill with a whole-bill discount and an advance", () => {
       "Pan de pueblo",
       `${spanish.discount} 10%`,
       words,
+      ownFigures("27,27", "10%", "2,73"),
     ]);
   });
 
@@ -418,10 +467,11 @@ describe("a bill with a whole-bill discount and an advance", () => {
 
     const lines = printed(invoice);
     const dish = lines.indexOf("1 Tasting menu (customer) 120,00");
-    expect(lines.slice(dish, dish + 4)).toEqual([
+    expect(lines.slice(dish, dish + 5)).toEqual([
       "1 Tasting menu (customer) 120,00",
       `${spanish.discount} 10% -12,00`,
       `1 ${await caption(advanceId)} -30,00`,
+      ownFigures("27,27", "10%", "2,73"),
       `${spanish.total} 78,00 €`,
     ]);
     const record = recordBreakdown(await restId(billId));

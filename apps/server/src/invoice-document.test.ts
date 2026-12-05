@@ -611,7 +611,15 @@ describe("stored invoice document projection", () => {
       ["12.10", "2.10"],
       ["-6.05", "-1.05"],
     ]);
-    expect(pageRows(document).map((cells) => cells.at(-1))).toEqual(["12,10 €", "-6,05 €"]);
+    // The advance's own figures at the line's 21%, not its 10% group's.
+    expect(document.result.lines[1]!.advance).toMatchObject({ base: "5.00", tax: "1.05" });
+    expect(pageRows(document).map((cells) => cells.at(-1))).toEqual(["12,10 €", "-6,05 €", ""]);
+    expect(pageRows(document)[2]![0]).toBe(
+      receiptLabelsFor("es-ES")
+        .advanceOwnFigures.replace("{base}", "5,00")
+        .replace("{rate}", "21%")
+        .replace("{tax}", "1,05"),
+    );
     expect(receipt.lines.map((line) => line.gross)).toEqual(["12.10", "-6.05"]);
   });
 

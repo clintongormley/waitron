@@ -136,7 +136,7 @@ the owner can overrule any of them.
 
 | | Ruling | Where it lands |
 | --- | --- | --- |
-| L1 | The printed rest's invoice shows each advance as the owner asked at 21:00, its number, date and amount taken off, with no base and VAT printed under it (the read's option a). The rest's record subtracts each advance's own filed base and VAT from the meal's, rate by rate (option c), so the bases filed across the advance and the rest add up to the meal's; at a rate where that would break AEAT's sign rule, what is left there is worked out from its gross as before. The printed VAT table is the rest's own record. Q3 goes to the adviser (sheet question 12). Lane L ruling, 2026-11-19 | "Changes to what is sent to AEAT", Tasks 1.2, 1.4a, 1.5, 1.6a, example 8 |
+| L1 | The printed rest's invoice shows each advance as the owner asked at 21:00, its number, date and amount taken off, with no base and VAT printed under it (the read's option a). The rest's record subtracts each advance's own filed base and VAT from the meal's, rate by rate (option c), so the bases filed across the advance and the rest add up to the meal's; at a rate where that would break AEAT's sign rule, what is left there is worked out from its gross as before. The printed VAT table is the rest's own record. Q3 goes to the adviser (sheet question 12). Lane L ruling, 2026-11-19. Its printing half was reversed on 2026-12-05 by [A1883](2026-12-05-a1883-advance-own-figures.md): the advance's own base and VAT now print beneath its line | "Changes to what is sent to AEAT", Tasks 1.2, 1.4a, 1.5, 1.6a, example 8 |
 | L2 | An advance ticket belongs to its bill's table and zone in **Find a bill**: a device limited to other zones does not see it, and a search by table finds it. Lane L ruling, 2026-11-19 | Task 1.3 |
 | L3 | Task 1.6 splits into 1.6a (correction history and the refund refusal) and 1.6b (reports); Task 4.1b splits into 4.1b (issue and seat a booking advance) and 4.1c (correct an advance, with `advance_outcomes`). Lane L ruling, 2026-11-19 | Pieces 1 and 4 |
 | L4 | The till's wording for `advance.exceeds_bill` and its route test move to piece 4, which is the first piece that can reach it; piece 1 keeps the check in `deductAdvances` with a unit test. Lane L ruling, 2026-11-19 | Tasks 1.2, 4.3 |
@@ -453,6 +453,8 @@ bill is set, like any bill).
   date and amount are enough. Under the agreed price (piece 4) the line names the advance's full
   amount and takes off only the meal's part: «Pago a cuenta n.º F/3, 05/12/2026 (1000,00 €)»
   −800.00.
+  **Overruled 2026-12-05 (A1883, the owner's "y"):** the line now has the advance's own base and
+  VAT printed beneath it; see [the A1883 plan](2026-12-05-a1883-advance-own-figures.md).
 - The till's question reads **Does this payer want their own receipt for this amount?**, with
   **Yes — a ticket of its own; the table's receipt takes it off** and **No — it is listed on the
   table's receipt** (Spanish twins in Task 1.7). It never says "slip"; a payment slip is #3752's

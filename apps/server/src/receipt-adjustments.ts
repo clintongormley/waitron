@@ -25,6 +25,8 @@ import {
   type ReceiptSource,
 } from "./receipt-lines.js";
 import { VENUE_SERVICE } from "./modules.js";
+import type { AdvanceGroup } from "./advance-deduction.js";
+import { advanceOwnGroups } from "./advance-own-groups.js";
 import { withPrintedParts } from "./printed-set-menu-parts.js";
 import type { ReceiptAdjustment, TillSaleLine, TillSaleResult } from "./till-sale.js";
 import {
@@ -93,6 +95,15 @@ export async function receiptLines(
   const advances = filed?.filter((row) => row.advance !== null) ?? [];
   if (advances.length === 0) return dishes;
   const fullInvoice = filed![0]!.counterpartyTaxId !== null;
+  const own = await advanceOwnGroups(
+    tx,
+    advances.map((row) => ({
+      saleId: row.deductsSaleId!,
+      total: row.advanceOwn!.total!,
+      vatBreakdown: row.advanceOwn!.vatBreakdown!,
+    })),
+    filed![0]!.issuedAt,
+  );
   const grosses = receiptGrosses(
     filed!.map((row) => ({
       id: row.id,
@@ -106,7 +117,9 @@ export async function receiptLines(
     ...dishes,
     lines: [
       ...dishes.lines,
-      ...advances.map((row) => advanceLine(row, grosses.get(row.id)!, fullInvoice)),
+      ...advances.map((row) =>
+        advanceLine(row, grosses.get(row.id)!, fullInvoice, own.get(row.deductsSaleId!)!.groups),
+      ),
     ],
   };
 }
@@ -138,8 +151,11 @@ async function readFiledLines(tx: Transaction, saleId: string) {
       setMenuRole: saleLines.setMenuRole,
       counterpartyTaxId: sales.counterpartyTaxId,
       vatBreakdown: sales.vatBreakdown,
+      issuedAt: sales.issuedAt,
       reissued: saleReissues.invoiceSaleId,
       advanceRole: saleLines.advanceRole,
+      deductsSaleId: saleLines.deductsSaleId,
+      advanceOwn: { total: advanceSales.total, vatBreakdown: advanceSales.vatBreakdown },
       advanceTicket: {
         code: advanceSeries.code,
         number: advanceSales.invoiceNumber,
@@ -190,16 +206,23 @@ async function readFiledLines(tx: Transaction, saleId: string) {
 
 type FiledLine = Awaited<ReturnType<typeof readFiledLines>>[number];
 
-/** A line taking an advance off: never merged with another, and nothing printed beneath it. */
-function advanceLine(row: FiledLine, gross: Decimal, fullInvoice: boolean): TillSaleLine {
+/** A line taking an advance off, never merged with another; beneath it, the advance's own figures
+ * at the line's rate, which can differ by a cent from the line's own base (`advance-deduction.ts`). */
+function advanceLine(
+  row: FiledLine,
+  gross: Decimal,
+  fullInvoice: boolean,
+  groups: readonly AdvanceGroup[],
+): TillSaleLine {
   const rate = basisPointsToDecimal(row.rate);
+  const own = groups.find((group) => compareDecimal(group.rate, rate) === 0)!;
   return {
     descriptions: row.descriptions,
     quantity: trimQuantityForDisplay(thousandthsToDecimal(row.quantity)),
     gross,
     vatRate: rate,
     parentLineNo: null,
-    advance: row.advance!,
+    advance: { ...row.advance!, base: own.base, tax: own.tax },
     ...(fullInvoice
       ? {
           net: {

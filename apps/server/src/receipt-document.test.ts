@@ -1972,7 +1972,7 @@ describe("the corrective invoice (R5)", () => {
             quantity: "1",
             vatRate: "10.00",
             gross: "-2.00",
-            advance: { invoiceNumber: "A/12", issuedOn: "2026-11-09" },
+            advance: { invoiceNumber: "A/12", issuedOn: "2026-11-09", base: "1.82", tax: "0.18" },
           },
         ],
       },

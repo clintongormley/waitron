@@ -217,7 +217,12 @@ export const simplifiedDishDiscountOverExtraAtAnotherRate = (): ReceiptDocumentI
   return input;
 };
 
-const advanceTaken = { invoiceNumber: "A/12", issuedOn: "2026-11-19" };
+const advanceTaken = {
+  invoiceNumber: "A/12",
+  issuedOn: "2026-11-19",
+  base: "27.27",
+  tax: "2.73",
+};
 
 const advanceLine = (gross: string): TillSaleLine => ({
   descriptions: { "es-ES": "Payment on account" },

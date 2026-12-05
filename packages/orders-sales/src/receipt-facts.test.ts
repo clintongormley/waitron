@@ -1437,7 +1437,63 @@ describe("a restatement's reductions", () => {
     delete input.result.lines[0]!.net;
     input.result.reductions = [{ rate: "10.00", gross: "1.10", base: "1.00", tax: "0.10" }];
     const tables = filedTables(receiptFigures(input));
-    expect(tables.flat().map((row) => row.kind)).toEqual(["discount", "advance"]);
+    expect(tables.flat().map((row) => row.kind)).toEqual(["discount", "advance", "answer"]);
     expect(tables.flat()[0]).toEqual(reductionRow("10.00", "1.00", "1.10"));
+    expect(tables.flat()[2]).toEqual({
+      kind: "answer",
+      units: "",
+      item: ownFigures("27,27", "10%", "2,73"),
+      indent: 2,
+    });
+  });
+});
+
+const ownFigures = (base: string, rate: string, tax: string): string =>
+  receiptLabelsFor("es-ES")
+    .advanceOwnFigures.replace("{base}", base)
+    .replace("{rate}", rate)
+    .replace("{tax}", tax);
+
+describe("the advance's own base and VAT, beneath the line taking it off", () => {
+  const advanceGroups = (figures: ReceiptFigures) =>
+    figures.sections.flatMap((section) =>
+      section.kind === "withVat" && section.group.amount?.startsWith("-") === true
+        ? [section.group]
+        : [],
+    );
+
+  it("prints on the ticket as the one line beneath the advance", () => {
+    const groups = advanceGroups(receiptFigures(simplifiedAdvanceTakenOff()));
+    expect(groups).toHaveLength(1);
+    expect(groups[0]!.answers).toEqual([ownFigures("27,27", "10%", "2,73")]);
+  });
+
+  it("prints on the full invoice as the one row beneath the advance's row", () => {
+    const rows = receiptFigures(advanceTakenOff()).sections.flatMap((section) =>
+      section.kind === "filed" ? section.rows : [],
+    );
+    const at = rows.findIndex((row) => row.kind === "advance");
+    expect(rows.slice(at + 1)).toEqual([
+      { kind: "answer", units: "", item: ownFigures("27,27", "10%", "2,73"), indent: 2 },
+    ]);
+    expect(rows[at]).toMatchObject({ amountExVat: decimal("-27.27") });
+  });
+
+  it("prints each advance's own figures under its own line, never merged", () => {
+    const input = simplifiedAdvanceTakenOff();
+    const first = input.result.lines[1]!;
+    input.result.lines.push({
+      ...first,
+      gross: "-10.00",
+      advance: { invoiceNumber: "A/13", issuedOn: "2026-11-20", base: "9.09", tax: "0.91" },
+    });
+    input.result.total = "68.00";
+    input.result.vatBreakdown = [{ rate: "10.00", base: "61.82", tax: "6.18" }];
+
+    const groups = advanceGroups(receiptFigures(input));
+    expect(groups.map((group) => [group.amount, group.answers])).toEqual([
+      [decimal("-30.00"), [ownFigures("27,27", "10%", "2,73")]],
+      [decimal("-10.00"), [ownFigures("9,09", "10%", "0,91")]],
+    ]);
   });
 });

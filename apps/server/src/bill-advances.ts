@@ -4,7 +4,6 @@ import { alias } from "drizzle-orm/sqlite-core";
 import {
   billAdvances,
   billPayments,
-  correctivesOf,
   invoiceCorrectionRefunds,
   invoiceCorrections,
   invoiceSeries,
@@ -28,13 +27,13 @@ import {
   compareDecimal,
   decimal,
   localCalendarDate,
-  rawCentsToDecimal,
   subtractDecimal,
   sumDecimals,
   timeZoneOffsetMinutes,
   type Decimal,
 } from "@waitron/shared";
-import type { AdvanceCredit, AdvanceGroup } from "./advance-deduction.js";
+import type { AdvanceCredit } from "./advance-deduction.js";
+import { advanceOwnGroups } from "./advance-own-groups.js";
 import { money } from "./bill-allocation.js";
 import { pinnedAt, type IssueAdvances } from "./issue-moment.js";
 import { saleReceiptFacts } from "./receipt-guests.js";
@@ -317,17 +316,7 @@ export async function readBillAdvances(
     .where(inArray(billPayments.workingOrderId, [...workingOrderIds]))
     .orderBy(sales.issuedAt, sales.invoiceNumber);
   if (advances.length === 0) return { credits, payments };
-  const saleIds = sql.join(
-    advances.map((advance) => sql`${advance.saleId}`),
-    sql`, `,
-  );
-  const { rows: correctives } = await tx.execute<{
-    advance_id: string;
-    total: string;
-    vat_breakdown: string;
-  }>(sql`select a.id as advance_id, cast(c.total as text) as total, c.vat_breakdown
-    from sales a join sales c on ${correctivesOf(sql`c`, sql`a.id`)}
-    where a.id in (${saleIds})`);
+  const own = await advanceOwnGroups(tx, advances);
   const refundsBack = await tx
     .select({
       billPaymentId: tenders.billPaymentId,
@@ -353,27 +342,7 @@ export async function readBillAdvances(
     .groupBy(tenders.billPaymentId);
 
   for (const advance of advances) {
-    const own = correctives.filter((row) => row.advance_id === advance.saleId);
-    const groups = new Map<string, AdvanceGroup>();
-    const breakdowns = [
-      advance.vatBreakdown,
-      ...own.map((row) => JSON.parse(row.vat_breakdown) as typeof advance.vatBreakdown),
-    ];
-    for (const breakdown of breakdowns)
-      for (const line of breakdown) {
-        const rate = decimal(line.rate);
-        const key = money(rate);
-        const seen = groups.get(key);
-        groups.set(key, {
-          rate,
-          base: addDecimal(seen?.base ?? ZERO, decimal(line.base)),
-          tax: addDecimal(seen?.tax ?? ZERO, decimal(line.tax)),
-        });
-      }
-    const gross = own.reduce<Decimal>(
-      (sum, row) => addDecimal(sum, rawCentsToDecimal(row.total)),
-      centsToDecimal(advance.total),
-    );
+    const { groups, gross } = own.get(advance.saleId)!;
     // Once the advance's receipt is made a full invoice, the payer holds that invoice: it names
     // the ticket, while the money stays keyed on the receipt.
     const paper =
@@ -386,7 +355,7 @@ export async function readBillAdvances(
       saleId: advance.saleId,
       invoiceNumber,
       issuedAt: paper.issuedAt,
-      groups: [...groups.values()],
+      groups,
       gross,
     });
     credits.set(advance.workingOrderId, list);
