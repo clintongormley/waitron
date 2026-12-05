@@ -8224,31 +8224,6 @@ describe("till-app: a reader refused at Take payment, and a printer that has gon
         presented(el)!.shadowRoot!.querySelector<HTMLElement>("[data-quiet-pay-card]")!.click();
         await settled(el);
 
-<<<<<<< HEAD
-      expect(pay).toHaveBeenCalledOnce();
-      expect(getDeviceEquipment).toHaveBeenCalledTimes(readsBefore + 1);
-      expect(getDeviceEquipment.mock.calls.at(-1)).toEqual([{ signal: expect.any(AbortSignal) }]);
-      expect(inPresented(el, "till-device-sheet")).not.toBeNull();
-      expect(devicesOpen(el)).toBe(true);
-      expect(field(el, "cardReaderId").value).toBe("");
-      expect(field(el, "cardReaderId").error).toBe(t("bill_pay.reader_not_held"));
-      expect(bottom(el)).toBe("");
-      expect(
-        shownText(presented(el)!.shadowRoot!).split(t("bill_pay.reader_not_held")),
-      ).toHaveLength(2);
-    });
-||||||| parent of 5a84c915e5 (Keep presented Pay available while equipment needs attention)
-      expect(pay).toHaveBeenCalledOnce();
-      expect(getDeviceEquipment).toHaveBeenCalledTimes(readsBefore + 1);
-      expect(getDeviceEquipment.mock.calls.at(-1)).toEqual([{ signal: expect.any(AbortSignal) }]);
-      expect(inPresented(el, "till-device-sheet")).not.toBeNull();
-      expect(devicesOpen(el)).toBe(true);
-      expect(field(el, "cardReaderId").value).toBe("");
-      expect(field(el, "cardReaderId").error).toBe(t("bill_pay.reader_not_held"));
-      expect(bottom(el)).toBe("");
-      expect(shownText(presented(el)!.shadowRoot!)).not.toContain(codeMessage("reader.not_held"));
-    });
-=======
         expect(pay).toHaveBeenCalledOnce();
         expect(getDeviceEquipment).toHaveBeenCalledTimes(readsBefore + 1);
         expect(getDeviceEquipment.mock.calls.at(-1)).toEqual([{ signal: expect.any(AbortSignal) }]);
@@ -8257,10 +8232,11 @@ describe("till-app: a reader refused at Take payment, and a printer that has gon
         expect(field(el, "cardReaderId").value).toBe("");
         expect(field(el, "cardReaderId").error).toBe(t("bill_pay.reader_not_held"));
         expect(bottom(el)).toBe("");
-        expect(shownText(presented(el)!.shadowRoot!)).not.toContain(codeMessage("reader.not_held"));
+        expect(
+          shownText(presented(el)!.shadowRoot!).split(t("bill_pay.reader_not_held")),
+        ).toHaveLength(2);
       },
     );
->>>>>>> 5a84c915e5 (Keep presented Pay available while equipment needs attention)
 
     const rereads = [
       ["fails with no answer", () => Promise.reject(new TypeError("Failed to fetch"))],
