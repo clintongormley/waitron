@@ -569,6 +569,19 @@ describe("staff-role dialog", () => {
     );
   });
 
+  it("adds a full stop between messages when the first has none", async () => {
+    expect(codeMessage("staffing.invalid")).not.toMatch(/[.!?]$/);
+    const api = await mount(undefined, fakeApi(Promise.reject({ code: "staffing.invalid" })));
+    api.createStaffRole.mockRejectedValueOnce({ code: "staff_role.not_found" });
+    await typeName("Runner");
+    await press();
+    await vi.waitFor(async () =>
+      expect(await bottom()).toBe(
+        "Could not load the venue's people: Some of the details are not valid. That staff role could not be found. It may have been deleted.",
+      ),
+    );
+  });
+
   it("says in Spanish that the people were not saved, with the reason last", async () => {
     setLocale("es");
     const api = await mount();
