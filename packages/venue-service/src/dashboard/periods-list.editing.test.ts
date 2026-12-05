@@ -949,6 +949,55 @@ it.each(["department", "inactive department", "period"])(
   },
 );
 
+it.each(["removed", "removed while leaving", "view-only"])(
+  "a dirty copied period returns to its list when it becomes %s",
+  async (changeTo) => {
+    history.replaceState({}, "", "/periods/period/p1");
+    const { app, screen, replace } = await live();
+    const leave = app.leave.coordinator;
+    const guard = new NavigationGuard(window, {
+      isDirty: () => leave.isDirty(),
+      request: (proceed, signal) =>
+        leave.request({ scopes: "all", reason: "navigation", proceed, signal }),
+    });
+    onTestFinished(() => guard.dispose());
+    await change(dialogOf(screen)!, "name", "Staged lunch");
+    expect(leave.isDirty()).toBe(true);
+    const leaving = changeTo === "removed while leaving" ? guard.write("/menus") : undefined;
+    if (leaving) {
+      const question = app.shadowRoot!.querySelector("wt-unsaved-changes")!;
+      await expect.poll(() => question.open).toBe(true);
+    }
+    if (changeTo === "view-only") screen.readOnly = true;
+    else {
+      const data = liveFixture();
+      await replace({ ...data, departments: data.departments.slice(1) });
+    }
+    const status = () => screen.shadowRoot!.querySelector('[role="status"]')?.textContent?.trim();
+    await expect
+      .poll(status)
+      .toBe(
+        changeTo === "view-only"
+          ? "You do not have permission to edit this period."
+          : "This period no longer exists.",
+      );
+    expect(table(screen)!.closest("[hidden]")).toBeNull();
+    expect(dialogOf(screen)).toBeNull();
+    expect(leave.isDirty()).toBe(false);
+    if (leaving) {
+      expect(await leaving).toBe("stale");
+      screen.api.rereadWatches();
+    }
+    await expect.poll(() => location.pathname).toBe("/periods");
+    if (changeTo === "view-only") {
+      screen.readOnly = false;
+      await screen.updateComplete;
+      expect(status()).toBe("");
+      expect(editRow(screen).getAttribute("href")).toBe("/periods/period/p1");
+    }
+  },
+);
+
 it("a live change to another department preserves the retained dirty period dialog", async () => {
   const { app, screen, replace, staged } = await live();
   const dialog = await staged();

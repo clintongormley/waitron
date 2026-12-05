@@ -135,6 +135,7 @@ export class PeriodsList extends LitElement {
     const period = department?.periods.find((p) => p.id === id);
     if (id !== null && (this.readOnly || (id !== "new" && !period))) {
       this.periods.dismiss();
+      this.showList();
       if (id === "new") this.navigate(null, true);
       else {
         this.periodNotice = this.readOnly ? "period.edit_not_allowed" : "menu.period_gone";
@@ -144,22 +145,30 @@ export class PeriodsList extends LitElement {
     }
     if (id === this.address && (id === null || this.periods.editing)) return;
     this.periods.dismiss();
-    this.address = id;
-    if (id === null) {
-      const opener = this.editOpener;
-      this.editOpener = undefined;
-      if (opener) void this.focusEditOpener(opener);
-    } else {
+    if (id === null) this.showList();
+    else {
+      this.address = id;
       this.periodNotice = undefined;
       this.periods.open(department ?? null, period);
     }
+  }
+  private showList() {
+    this.address = null;
+    const opener = this.editOpener;
+    this.editOpener = undefined;
+    if (opener) void this.focusEditOpener(opener);
   }
   private async closeSavedPeriod(id: string) {
     if (this.closingPeriod === id) return;
     this.closingPeriod = id;
     // Let the removed editor unregister its draft before the guarded history move.
     await this.updateComplete;
-    await this.editHistory.close(id, ["view"]);
+    const outcome = await this.editHistory.close(id, ["view"]);
+    if (outcome && outcome !== "proceeded" && this.closingPeriod === id) {
+      this.closingPeriod = undefined;
+      this.showList();
+      return;
+    }
     this.restoreAddress();
   }
   private async focusEditOpener(opener: HTMLElement) {
@@ -171,7 +180,9 @@ export class PeriodsList extends LitElement {
   private paintedDetach?: () => void;
 
   protected override willUpdate(changed: PropertyValues<this>) {
-    if (changed.has("readOnly") && this.readOnly) this.restoreAddress();
+    if (!changed.has("readOnly")) return;
+    if (this.readOnly) this.restoreAddress();
+    else if (this.periodNotice === "period.edit_not_allowed") this.periodNotice = undefined;
   }
   override connectedCallback() {
     super.connectedCallback();
