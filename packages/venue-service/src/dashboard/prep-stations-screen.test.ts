@@ -2196,6 +2196,7 @@ it("the row note clears when the next background read no longer carries the clos
       { today: null, nextTransition: { weekday: 6, timeOfDay: "01:00", daysAhead: 1 } },
     );
     const { el } = await mountToday(closed, {
+      liveData: new LiveData(),
       background: { load: vi.fn().mockResolvedValue(nextDay) } as unknown as PrepStationsApi,
     });
     const cell = () =>
@@ -2592,48 +2593,40 @@ it.each([
   },
 );
 
-it.each([false, true])(
-  "row notes refresh a closure and reopening without a database event (live=%s)",
-  async (live) => {
-    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
-    try {
-      setLocale("en");
-      const before = withUpstairs(
-        { open: false, why: "closed_by_hand" },
-        {
-          hours: [{ weekday: 5, opensAt: "12:00", closesAt: "01:00" }],
-          nextTransition: { weekday: 5, timeOfDay: "12:00", daysAhead: 0 },
-        },
-      );
-      const after = withUpstairs(
-        { open: true, why: "open" },
-        {
-          hours: [{ weekday: 5, opensAt: "12:00", closesAt: "01:00" }],
-          nextTransition: { weekday: 6, timeOfDay: "01:00", daysAhead: 1 },
-        },
-      );
-      const backgroundLoad = vi.fn().mockResolvedValue(after);
-      const { el } = await mountToday(before, {
-        ...(live ? { liveData: new LiveData() } : {}),
-        background: { load: backgroundLoad } as unknown as PrepStationsApi,
-      });
-      expect(stationTable(el)!.querySelector('[data-test="open-today-upstairs"]')).toBeNull();
-      expect(stationTable(el)!.textContent).toContain("Closed for today → Bar");
-      await vi.advanceTimersByTimeAsync(60_000);
-      await settle(el);
-      const cell = stationTable(el)!.querySelectorAll("tbody tr")[1]!.querySelectorAll("td")[0]!;
-      expect(cell.querySelector('[part="station-status"]')).toBeNull();
-      expect(cell.querySelector('[data-test="close-today-upstairs"]')).toBeNull();
-      expect(cell.querySelector('[data-test="open-today-upstairs"]')).toBeNull();
-      el.remove();
-      const count = backgroundLoad.mock.calls.length;
-      await vi.advanceTimersByTimeAsync(60_000);
-      expect(backgroundLoad).toHaveBeenCalledTimes(count);
-    } finally {
-      vi.useRealTimers();
-    }
-  },
-);
+it("row notes refresh a closure and reopening without a database event", async () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  try {
+    setLocale("en");
+    const before = withUpstairs(
+      { open: false, why: "closed_by_hand" },
+      {
+        hours: [{ weekday: 5, opensAt: "12:00", closesAt: "01:00" }],
+        nextTransition: { weekday: 5, timeOfDay: "12:00", daysAhead: 0 },
+      },
+    );
+    const after = withUpstairs(
+      { open: true, why: "open" },
+      {
+        hours: [{ weekday: 5, opensAt: "12:00", closesAt: "01:00" }],
+        nextTransition: { weekday: 6, timeOfDay: "01:00", daysAhead: 1 },
+      },
+    );
+    const { el } = await mountToday(before, {
+      liveData: new LiveData(),
+      background: { load: vi.fn().mockResolvedValue(after) } as unknown as PrepStationsApi,
+    });
+    expect(stationTable(el)!.querySelector('[data-test="open-today-upstairs"]')).toBeNull();
+    expect(stationTable(el)!.textContent).toContain("Closed for today → Bar");
+    await vi.advanceTimersByTimeAsync(60_000);
+    await settle(el);
+    const cell = stationTable(el)!.querySelectorAll("tbody tr")[1]!.querySelectorAll("td")[0]!;
+    expect(cell.querySelector('[part="station-status"]')).toBeNull();
+    expect(cell.querySelector('[data-test="close-today-upstairs"]')).toBeNull();
+    expect(cell.querySelector('[data-test="open-today-upstairs"]')).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
 
 it.each([
   ["en", "Edit", "Delete"],
@@ -4920,15 +4913,6 @@ describe("Routing grid", () => {
       expect(liveData.interests).toEqual([]);
       await vi.advanceTimersByTimeAsync(180_000);
       expect(background.load).toHaveBeenCalledTimes(1);
-
-      const timed = api({ load: vi.fn().mockResolvedValue(gridView()) });
-      const unwatched = await mount(timed);
-      expect(timed.load).toHaveBeenCalledTimes(1);
-      await vi.advanceTimersByTimeAsync(60_000);
-      expect(timed.load).toHaveBeenCalledTimes(2);
-      unwatched.remove();
-      await vi.advanceTimersByTimeAsync(180_000);
-      expect(timed.load).toHaveBeenCalledTimes(2);
     } finally {
       vi.useRealTimers();
     }
@@ -6297,10 +6281,10 @@ describe("A773 station policy: the pass coverage warning", () => {
     await vi.waitFor(() => expect(passCoverageCalls(a)).toBe(before + 1));
   });
 
-  it("A773 station policy: without live data, the minute reload reads the coverage again", async () => {
+  it("refreshes pass coverage after a minute with no live connection", async () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     try {
-      const a = api();
+      const a = api({ liveData: new LiveData() });
       const el = await mount(a);
       await settle(el);
       const before = passCoverageCalls(a);

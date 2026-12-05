@@ -39,3 +39,29 @@ it("keeps new Till timers in the shared helpers", () => {
     .sort();
   expect(copies, "Use TickingClock or liveGate for a new Till timer.").toEqual([]);
 });
+
+// Weaker than its name: counts literal setInterval calls in Dashboard app and module views.
+// It can match comments and misses aliases and recurring timeouts.
+it("keeps new Dashboard timers in the shared helpers", () => {
+  const allowed = new Map([
+    ["apps/dashboard/src/api/pairing-hold.ts", 1],
+    ["apps/dashboard/src/dashboard-app.ts", 1],
+    ["apps/dashboard/src/screens/printers-screen.ts", 4],
+    ["apps/dashboard/src/screens/servers-screen.ts", 1],
+    ["apps/dashboard/src/widgets/order-detail-dialog.ts", 1],
+    ["packages/fiscal-verifactu/src/dashboard/conflict-recovery.ts", 1],
+    ["packages/payments-sumup/src/dashboard/sumup-add-reader.ts", 1],
+    ["packages/venue-service/src/dashboard/model-watch.ts", 1],
+  ]);
+  const copies = [...sourceFilesIn(ROOT, "apps/dashboard/src"), ...sourceFilesIn(ROOT, "packages")]
+    .filter((file) => /^(apps\/dashboard\/src|packages\/[^/]+\/src\/dashboard)\/.+\.ts$/.test(file))
+    .filter((file) => !nonProduct.test(file))
+    .flatMap((file) => {
+      const count = [...readFileSync(join(ROOT, file), "utf8").matchAll(/\bsetInterval\s*\(/g)]
+        .length;
+      return count === 0 ? [] : [[file, count] as const];
+    });
+  expect(new Map(copies), "Use TickingClock or LiveData for a new Dashboard timer.").toEqual(
+    allowed,
+  );
+});

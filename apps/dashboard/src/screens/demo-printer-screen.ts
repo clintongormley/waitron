@@ -1,7 +1,7 @@
 import { formatRecentMinute } from "@waitron/shared";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, pageTitleStyles } from "@waitron/ui";
+import { baseStyles, pageTitleStyles, TickingClock } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import type { DashboardApi } from "../api/client.js";
 import type { DemoPrinterJob } from "../api/printing-api.js";
@@ -53,18 +53,16 @@ export class DemoPrinterScreen extends LitElement {
   @state() private jobs: DemoPrinterJob[] = [];
   @state() private errorKey: string | null = null;
   readonly #papers = new Map<string, PrintPaper>();
-  #timer?: ReturnType<typeof setInterval>;
   #loading = false;
+
+  constructor() {
+    super();
+    new TickingClock(this, 2_000, undefined, { onTick: () => void this.#load() });
+  }
 
   override connectedCallback(): void {
     super.connectedCallback();
     void this.#load();
-    this.#timer = setInterval(() => void this.#load(), 2_000);
-  }
-
-  override disconnectedCallback(): void {
-    if (this.#timer !== undefined) clearInterval(this.#timer);
-    super.disconnectedCallback();
   }
 
   async #load(): Promise<void> {

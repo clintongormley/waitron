@@ -177,7 +177,6 @@ export class PrepStationsScreen extends LitElement {
   };
   @state() private stationEditBusy = false;
   @state() private stationEditRefusal?: StationRefusal;
-  #routingTimer?: ReturnType<typeof setInterval>;
   readonly #url = new UrlStateController(
     this,
     () => {
@@ -397,9 +396,6 @@ export class PrepStationsScreen extends LitElement {
     super.connectedCallback();
     this.requestUpdate();
     void this.#load({ coverage: true });
-    if (!this.api.liveData) {
-      this.#routingTimer = setInterval(() => void this.#load({ coverage: true }), 60_000);
-    }
   }
   override disconnectedCallback() {
     this.#cellRun++;
@@ -415,7 +411,6 @@ export class PrepStationsScreen extends LitElement {
     this.#cellRefreshing = undefined;
     this.#releaseCellScope();
     this.#leave = undefined;
-    if (this.#routingTimer) clearInterval(this.#routingTimer);
     super.disconnectedCallback();
   }
   async #loadPassCoverage() {

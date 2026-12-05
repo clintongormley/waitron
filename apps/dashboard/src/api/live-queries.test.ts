@@ -33,6 +33,12 @@ it("reads the person's tax-office month file on its own event, and every minute 
   expect(query.refreshMs).toBe(60_000);
 });
 
+it("refreshes overdue orders every 30 seconds and the sales overview every 60", () => {
+  const api = new DashboardApi();
+  expect(dashboardQuery(api, "getOverdueOrders", []).refreshMs).toBe(30_000);
+  expect(dashboardQuery(api, "getSalesOverview", []).refreshMs).toBe(60_000);
+});
+
 it.each(["listPrinters", "getMenuStructures"] as const)(
   "counts the initial %s read as activity and subsequent refreshes as passive",
   async (name) => {
