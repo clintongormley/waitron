@@ -2459,8 +2459,8 @@ it("docked Counter Back skips a reader's retired second-card question", async ()
 });
 
 it("docked Counter Cash steps back from its confirmation, leaves on Back without asking, and returns to Pay if Cash is withdrawn", async () => {
-  // Pay's figure covers the whole balance and asks nothing; the cash pays less, so its
-  // confirmation opens to ask about the payer's own receipt.
+  // Pay's figure covers the whole balance and asks nothing. The stub's figure for €50 applies only
+  // €20 of the €35, so the payer's own-receipt question is newly needed and the confirmation opens.
   const { el, api, form, payPath, push } = await dockedCounterPay({
     previewBillPayment: vi.fn(async (_id: string, ask: { tendered?: string }) =>
       ask.tendered === "50"

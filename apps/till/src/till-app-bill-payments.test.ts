@@ -1258,9 +1258,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
     const previewBillPayment = vi.fn(async () => cash("120.00", "30.00"));
     const taken = deferred<unknown>();
     const takeBillPayment = vi.fn(() => taken.promise);
-    // Tips off: change left offers no tip, so nothing needs the confirmation window.
     const { el } = await mountApp({
-      getTill: vi.fn().mockResolvedValue({ ...till, tipsEnabled: false }),
       previewBillPayment,
       takeBillPayment,
     });
@@ -1315,7 +1313,6 @@ describe("till-app: the three ways to pay part of a bill", () => {
       billOf(paid ? { status: "settled", outstanding: "0.00", hasPayments: true } : {}),
     ]);
     const { el } = await mountApp({
-      getTill: vi.fn().mockResolvedValue({ ...till, tipsEnabled: false }),
       previewBillPayment: vi.fn(async () => cash("120.00", "30.00")),
       takeBillPayment: vi.fn(async () => {
         paid = true;
@@ -1640,7 +1637,6 @@ describe("till-app: the three ways to pay part of a bill", () => {
     // The cash pays one guest's share, so its confirmation opens to ask about the payer's own receipt.
     await expect.poll(() => inDialog(el, "[data-pay-confirm]")).not.toBeNull();
     expect(text(inDialog(el, "[data-pay-change] dd"))).toBe(money("10.00"));
-    expect(inDialog(el, "[data-leave-tip]")).toBeNull();
     expect(inDialog(el, "[data-pay-tip]")).toBeNull();
     expect(sent()).toEqual([]);
     await answerOwnReceipt(el, "no");
@@ -2359,7 +2355,6 @@ describe("till-app: a bill payment's refusals and retries", () => {
     expect(inDialog(el, "[data-pay-back]")!.shadowRoot!.querySelector("button")!.disabled).toBe(
       true,
     );
-    expect(inDialog(el, "[data-leave-tip]")).toBeNull();
     await press(el, "[data-pay-back]");
     emit(dialog(el)!, "bill-pay-edit");
     await flush(el);
@@ -2783,7 +2778,6 @@ describe("till-app: a bill payment's refusals and retries", () => {
     );
     const takeBillPayment = vi.fn();
     const { el } = await mountApp({
-      getTill: vi.fn().mockResolvedValue({ ...till, tipsEnabled: false }),
       previewBillPayment,
       takeBillPayment,
     });
@@ -2825,7 +2819,6 @@ describe("till-app: a bill payment's refusals and retries", () => {
         ),
       );
     const { el } = await mountApp({
-      getTill: vi.fn().mockResolvedValue({ ...till, tipsEnabled: false }),
       previewBillPayment,
       takeBillPayment,
     });

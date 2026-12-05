@@ -198,7 +198,6 @@ it.each([false, true])(
     foot(el).click();
     await el.updateComplete;
     expect(taken).toEqual([{ quote: el.checkedQuote, ...(own ? { ownReceipt: true } : {}) }]);
-    expect(find(el, "[data-leave-tip]")).toBeNull();
   },
 );
 

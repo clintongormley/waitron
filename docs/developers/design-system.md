@@ -1110,7 +1110,7 @@ The till's keypad, `till-numeric-pad`, takes `compact` for the look the till red
 draw: keys 46px tall (`calc(var(--wt-tap-min) + var(--wt-space-1) / 2)`), 6px apart
 (`calc(var(--wt-space-2) - var(--wt-space-1) / 2)`), with figures `--wt-font-size-lg`. Its figures are in the regular weight at
 either size, as the frames draw them. It is never wider than three of the frames' 118px keys and their gaps (366px), and
-sits centred in a wider column. A screen that wants that look sets `compact`. Table Pay's keypad and both Cash screens (`widgets/bill-pay-dialog.ts`,
+sits centred in a wider column. A screen that wants that look sets `compact`. Pay's keypad at a table or the Counter (outside **An amount**) and both Cash screens (`widgets/bill-pay-dialog.ts`,
 `widgets/presented-pay-dialog.ts`) set it by `widgets/compact-keys.ts`: on any screen under 760px
 tall, which covers a phone held sideways, and full-size keys otherwise. Cash measures itself
 whenever its screen, its body or what the body holds changes size (`CashFit` in
@@ -1120,8 +1120,8 @@ below, one step a frame. Neither step goes back while the screen keeps its size,
 clearing never resizes the keys, and a notice or refusal turns the keys compact only where
 full-size ones would not fit; a new screen size, such as a phone turning, takes the steps again
 from the start. Cash sets `--wt-till-keypad-gap` itself so its full-size
-keys keep the compact gap. The waiter float, drawer cash count and drawer close
-keypads set `compact` on every screen.
+keys keep the compact gap. Table Pay's **An amount** keypad (`widgets/amount-pay.ts`), the waiter
+float, drawer cash count and drawer close keypads set `compact` on every screen.
 
 Use `wt-tabs` to switch between different parts of a screen, such as Open and Handled alerts.
 Use `wt-segmented-control` to show the same information another way, such as Week and Month,
@@ -7343,7 +7343,7 @@ the share returns to Split equally, then to Pay and the bill. Leaving Pay with a
 asks whether to keep editing. The Counter Pay panel opens from the Counter screen and sits beside
 the order on a wide till. Separate Counter Pay opens on its own, including on a phone and from
 Find a bill.
-In table Pay and in the Counter Pay panel, Cash and Other card machine add `/payment/cash` and `/payment/other-card`. Confirmation over either method adds
+In table Pay, separate Counter Pay and the Counter Pay panel, Cash and Other card machine add `/payment/cash` and `/payment/other-card`. Confirmation over either method adds
 `/payment/confirm`.
 Back and Escape return from confirmation to the method.
 Back and Escape from the method return to the screen you opened it from. From Cash they return at

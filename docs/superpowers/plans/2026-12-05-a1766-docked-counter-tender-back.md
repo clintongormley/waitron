@@ -1,5 +1,10 @@
 # A1766 slice 3n. Back through payment methods at the wide Counter
 
+**2026-12-05 (O7c, #5196):** Back from Cash leaves at once and asks nothing (owner, 2026-12-04:
+"neither should ask"), so the Keep editing / Discard changes question below now applies to Other card
+machine only, and step 2's "Keep editing at the next Back holds Cash and its address" no longer
+describes the till.
+
 When Pay opens beside the Counter order, browser Back, Escape and the on-screen Back return
 from the second-card question to the same payment form, from confirmation to Cash or Other
 card machine, and from the method to Pay. Keep the amount and operation number on the form
