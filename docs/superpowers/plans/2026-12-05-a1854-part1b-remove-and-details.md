@@ -1,17 +1,25 @@
 # A1854 Part 1b — Card readers: one Remove action, and Details (plan)
 
-Status: draft for the watcher's approval; a fresh read (CHANGE, no Critical) is folded in. Spec:
+Status: CLEARED by the watcher (lane A questions.md, 2026-12-05 15:56) with four changes, folded in
+below: a refused removal leaves the reader switched off as today (no undo, no Q1); the owner's
+recorded words are quoted; three provider-failure route cases are deleted, not moved; Details (Task
+4) is its own PR, 1c, with a shared status dot. **This branch (1b) builds Tasks 1–3 and 5.** Spec:
 [2026-12-04-a1854-card-readers-design.md](../specs/2026-12-04-a1854-card-readers-design.md), Part 1
 (frames r4, r5, r8 in `~/waitron-campaign-shared/mockups/2026-12-04-a1854-card-readers/`). Part 1's
 first plan, [2026-12-05-a1854-part1-card-readers-fixes.md](2026-12-05-a1854-part1-card-readers-fixes.md),
 landed as PR 1a (#5270); its Tasks 4–5 are replaced by this plan. Not fiscal; no migration.
 
-**The owner's decision this plan builds (watcher, lane A questions.md, 2026-12-05 15:27):** "Unpair
-and Delete become one action, Remove": "One action: Remove (Recommended)". Remove takes the reader
-out of the SumUp account and off Waitron's list together; frame r8's "Pair again…" is dropped; to
-use the reader again a manager uses Add a card reader. Where the provider cannot unpair, Remove only
-takes it off the list. If SumUp refuses the removal, nothing changes in Waitron and the refusal says
-what failed. CLAUDE.md §3's card-reader sentences and the staff guide change in the same PR.
+**The owner's decision this plan builds (watcher, lane A questions.md, 2026-12-05 15:27; record
+`desk/done/20261205-1328-a-pair-again.md`).** The owner's own words: "although i'm not sure why we
+would unpair but not delete it", then the choice "One action: Remove (Recommended)". The rest is the
+watcher's account of that choice: Remove takes the reader out of the SumUp account and off
+Waitron's list together; frame r8's "Pair again…" is dropped; to use the reader again a manager
+uses Add a card reader; where the provider cannot unpair, Remove only takes it off the list;
+CLAUDE.md §3's card-reader sentences and the staff guide change in the same PR. **A refused
+removal (watcher, 15:56):** the reader stays switched off, as the owner's 10 Oct decision records
+(`docs/backlog/payments.md:441-450`), and the refusal says what failed. The refusal's wording,
+"SumUp didn't confirm the removal, so {name} is switched off.", is the watcher's, not the owner's.
+Disconnect, then Remove, stays the way out for a rejected key.
 
 **What a manager can do when this lands:** remove a card reader in one step, from its row menu,
 which takes it out of SumUp and off the list; see, if SumUp refuses, that nothing changed; read a
@@ -28,30 +36,13 @@ disconnected, Delete only takes it off the list (`provider_registration_stays` /
 `provider_registration_kept`). So **Remove is today's Delete under the owner's name**; the server
 work is the refusal and retiring Unpair:
 
-1. **A refused removal changes nothing.** Today Delete switches the reader off
-   (`disabledAt`) in its first transaction, before the provider call, so no payment picks it during
-   the call (`card-reader-delete.ts:202-219`), and leaves it switched off when the call fails. The
-   test `payments-api.test.ts:2503` pins that ("the switch-off before it committed and the reader
-   not deleted"). After this PR, a failed provider call switches the reader back on in a transaction
-   of its own, then rethrows the same error. The switch-off before the call stays. The undo:
-   - is guarded by `unpairedAt` and `deletedAt` both null and `disabledAt` still the time this
-     delete wrote (nothing else writes `disabledAt` while the reader is held: the delete,
-     `markCardReaderUnpaired` and the adopt route, which the hold refuses);
-   - switches it back on only while the provider is still connected and turned on. Disconnect and
-     the provider's Turn off refuse only while a reader is ACTIVE
-     (`payments-provider-settings-routes.ts:240`, `:268-271`) and do not see the hold, so a
-     Disconnect during the call is accepted (`payments-api.test.ts:2678`); switching back on then
-     would leave an active reader on a disconnected provider. That case stays switched off and
-     answers `reader.provider_disconnected` as today; `:2678` is unchanged;
-   - runs on the venue database without the session check (`gated`), because it undoes this
-     request's own write: a session ending during the SumUp call must not leave the reader off. If
-     the undo itself fails, it is logged and the provider's error is still the answer;
-   - for a rejected SumUp key: **Q1**.
-   A provider answer that never arrived (`unreachable`) is treated like a refusal: SumUp may already
-   have removed it, so payments on that reader may fail at SumUp until a second Remove, which then
-   finishes because SumUp answers 404 for a reader it no longer knows and the client counts that as
-   removed (`packages/payments-sumup/src/sumup-client.ts:455`). Hence the refusal says "nothing
-   changed in Waitron", not "nothing changed".
+1. **A refused removal leaves the reader switched off, as today** (watcher, 15:56). Delete switches
+   the reader off (`disabledAt`) in its first transaction, before the provider call, so no payment
+   picks it during the call (`card-reader-delete.ts:202-219`), and leaves it switched off when the
+   call fails; `payments-api.test.ts:2503` pins that and stays. No undo step is added. Only the
+   refusal's words change (Words, below). A provider answer that never arrived (`unreachable`) is
+   answered the same way; a second Remove finishes because SumUp answers 404 for a reader it no
+   longer knows and the client counts that as removed (`packages/payments-sumup/src/sumup-client.ts:455`).
 2. **The Unpair route goes.** `POST /management-api/payments/readers/:id/unpair`
    (`payments-readers-routes.ts:217-238`) is deleted. Its one other caller is the SumUp pairing
    dialog's clean-up of a row whose pairing never completed
@@ -82,7 +73,7 @@ cross-package contract, so Tasks 1–2 take a per-task reviewer and the branch t
 | Confirm button | "Delete" | "Remove" |
 | Toast | "{name} deleted" | "{name} removed" |
 | Refused, payment line | "…so it can't be deleted yet." | "…so it can't be removed yet." |
-| `reader.unpair_failed` | "The provider did not confirm the unpairing. The reader is unavailable; try again." | "{provider} didn't confirm the removal. Nothing changed in Waitron." where the dashboard can name the provider, otherwise "The card provider didn't confirm the removal. Nothing changed in Waitron." |
+| `reader.unpair_failed` | "The provider did not confirm the unpairing. The reader is unavailable; try again." | "{provider} didn't confirm the removal, so {name} is switched off." in the Remove dialog, which knows both names (the watcher's wording, 15:56); the dashboard-wide code message, which knows neither, "The card provider didn't confirm the removal, so the card reader is switched off." |
 | `reader.unpair_in_progress` | "That card reader is being unpaired or deleted. Try again when that finishes." | "That card reader is already being removed." |
 | `reader.removed_while_adding` | "…while it was being added. Check the list and try again." | "That card reader was being removed while it was being added." (a failed removal also cancels an Add, `payments-api.ts:244-247`) |
 
@@ -101,32 +92,26 @@ Each: failing test first, focused tests per task, one implementer each
 2,750-line cap (`scripts/product-file-size-limits.json`); the cap is never raised, and Tasks 3–4
 shrink it.
 
-1. **Server: a refused removal changes nothing; Unpair route gone.** `card-reader-delete.ts` gains
-   `undoCardReaderSwitchOff(tx, id, at)` (the guarded update above); the DELETE route calls it in
-   its own `gated` transaction when `removeAtProvider` throws, then rethrows. Delete the unpair
-   route and `reader.unpair_unsupported`. Tests (`payments-api.test.ts`):
-   - change `:2503` to expect the reader exactly as before (`active: true`, `disabledAt` null) with
-     the same 502 body, and the "passes a provider's own refusal through unwrapped" case (`:2529`)
-     to check the reader is still active (Changed test checks, with the owner's 15:27 decision).
-     `:2678` (Disconnect during the call) stays as it is and now also proves the undo's provider
-     check: with the check deleted it fails.
-   - new: a Remove refused by the provider, then a second Remove that succeeds, calls the provider
-     twice and deletes the reader; a Remove whose session ends during the provider call still
-     switches the reader back on.
-   - `:2831`'s "a failed unpair leaves it switched off" becomes "a failed removal switches it back
-     on", keeping its in-progress refusals.
-   - Unpair-route cases, each moved or mapped (the PR lists every pair):
-     `:1162` (idempotent vendor removal) → the new retry case; `:1251` (provider disconnected
-     during Unpair) → `:2678`; `:1269` (`logReason: "unknown"`), `:1359` (401, 403, 503, 429),
-     `:1371`, `:1383` → flipped to `unpairLogReason`'s existing `"delete"` route (`:1390` alone
-     checks only a JSON 401); `:1291` (provider's own refusal) → `:2529`; `:1773` (rename is local)
-     → keep its rename half; `:1814` (Add refused after unpair until the provider lists it again) →
-     `:1749`, `:1535`, `:1706`, checked to pin it, else moved; `:1894`
-     (`reader.unpair_unsupported`) goes with the code; `:2067`, `:2120` (route lists) lose the
-     route; `:2719` and `:2794` build their unpaired-not-deleted row with `markCardReaderUnpaired`
-     directly instead of the route; `:2899` → `:2831`; `:2933`'s Unpair round of the
-     removed-while-adding loop goes (its Delete round stays); `:3015` drops unpair from its list.
-   - the rejected-key path end to end, per Q1's answer.
+1. **Server: Unpair route gone.** Delete the unpair route and `reader.unpair_unsupported`; the
+   server's English text for `reader.unpair_failed`, `reader.unpair_in_progress` and
+   `reader.removed_while_adding` follows the Words table. No undo step: a refused removal leaves the
+   reader switched off. Tests (`payments-api.test.ts`):
+   - `:2503`, `:2529`, `:2678` and `:2831` keep what they check (switched off after a refusal);
+     only wording they pin changes.
+   - Unpair-route cases, each deleted or mapped (the PR lists every pair):
+     `:1162` (idempotent vendor removal) → a Delete case: a Remove refused by the provider, then a
+     second Remove that succeeds, calls the provider twice and deletes the reader; `:1251`
+     (provider disconnected during Unpair) → `:2678`; `:1269` (`logReason: "unknown"`) → flipped
+     to `unpairLogReason`'s existing `"delete"` route; **`:1359` (401, 403, 503, 429), `:1371` and
+     `:1383` are deleted, not moved** (watcher, 15:56: `sumup-client.test.ts:529-607` already covers
+     each failure); `:1390` stays at the route (on `"delete"` if it called unpair); `:1291`
+     (provider's own refusal) → `:2529`; `:1773` (rename is local) → keep its rename half; `:1814`
+     (Add refused after unpair until the provider lists it again) → `:1749`, `:1535`, `:1706`,
+     checked to pin it, else moved; `:1894` (`reader.unpair_unsupported`) goes with the code;
+     `:2067`, `:2120` (route lists) lose the route; `:2719` and `:2794` build their
+     unpaired-not-deleted row with `markCardReaderUnpaired` directly instead of the route; `:2899`
+     → `:2831`; `:2933`'s Unpair round of the removed-while-adding loop goes (its Delete round
+     stays); `:3015` drops unpair from its list.
    Guards: `scripts/errors-reachable.test.ts`, `scripts/alert-codes.test.ts`,
    `card-reader-delete.db.test.ts`.
 2. **SumUp pairing clean-up uses Delete.** `packages/payments-sumup/src/dashboard/client.ts`:
@@ -182,9 +167,8 @@ shrink it.
    - Guide `apps/server/src/guide/en/modules.md:27, 33, 56` and `es/modules.md:30, 35, 59` ("remove
      or unpair its readers", "desvincular").
    - `docs/backlog/payments.md:441-450`, the owner's 2026-10-10 decision on deleting a reader still
-     paired at SumUp: its "leaves the reader switched off … Disconnect needs every SumUp reader
-     switched off first" recovery is rewritten for Q1's answer (the 10 Oct decision itself, delete
-     in Waitron only while the account is not connected, stays).
+     paired at SumUp: unchanged in substance (the watcher's 15:56 answer rests on it); only
+     "Delete"/"unpair" wording becomes "Remove" where it names the action.
    - `docs/developers/testing-guide.md:3098-3108`: a dated pointer that the Unpair cases it names
      are gone (historical text is not rewritten).
    - Comments naming Unpair: `payments-reader-adoption-routes.ts:202-206`, `payments-api.ts:207`,
@@ -199,25 +183,14 @@ Estimated from the files above, not measured: product about +250/−230 (Details
 −110, server +25/−45, sumup client ±10, strings and codes ±60); tests about +350/−500; docs ±60.
 Over a small item. **Q2** proposes two PRs.
 
-## Questions
+## Questions (answered by the watcher, 15:56)
 
-- **Q1 — a rejected SumUp key.** Today a Remove (Delete) refused because SumUp rejects Waitron's
-  key leaves the reader switched off, and the recorded way out (`docs/backlog/payments.md:441-450`,
-  owner 2026-10-10) is: Disconnect SumUp (allowed only once every SumUp reader is switched off),
-  then Remove takes it off the list alone. If every refusal switches the reader back on, Disconnect
-  is refused while it is on, and a venue whose SumUp account is closed or whose key no longer works
-  cannot remove the reader at all, only enter a working key over the top. The SumUp client already
-  tells a rejected key apart (`reader.unpair_failed` with reason `credential_rejected`,
-  `sumup-client.ts:457-463`). Options:
-  - (a) switch back on for every refusal (the owner's words to the letter); a venue with no working
-    key is stuck with the reader listed;
-  - (b) **recommended:** switch back on for every refusal except a rejected key, which leaves it
-    switched off as today and says "{provider} refused Waitron's key, so {name} is switched off.";
-    then Disconnect works and Remove takes it off the list. A reader whose key is rejected cannot
-    take payments anyway, so switching it off changes nothing a guest or staff member sees.
-- **Q2 — one PR or two.** Recommended: two. **1b** = Tasks 1–3 and 5 (Remove: server, SumUp
-  clean-up, dashboard, docs; full review path); **1c** = Task 4 (Details; light path), built on
-  1b. Each lands alone; 1b is about +90/−170 product, 1c about +180/−80.
+- **Q1 — a rejected SumUp key:** dropped with the undo step. A refused removal leaves the reader
+  switched off; Disconnect, then Remove, stays the way out.
+- **Q2 — one PR or two:** two. **1b** = Tasks 1–3 and 5 (Remove; full review path); **1c** = Task 4
+  (Details; light path), whose status dot is one shared piece listed in
+  `docs/developers/shared-pieces.md`, with `print-job-preview.ts:74-80`'s dot moved onto it in the
+  same PR.
 
 ## Checks
 
