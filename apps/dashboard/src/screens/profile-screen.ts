@@ -2,6 +2,7 @@ import { DashboardQueries } from "../api/query-controller.js";
 import { LitElement, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
+  ChangeObserver,
   saveFile,
   baseStyles,
   draftScopeFor,
@@ -14,7 +15,12 @@ import {
 } from "@waitron/ui";
 import { sameValue } from "../widgets/product-editor-model.js";
 import { isValidVenueTelephone } from "@waitron/country-packs";
-import { deriveDisplayName, formatRecentDate, isValidEmail } from "@waitron/shared";
+import {
+  subscribeLocalDay,
+  deriveDisplayName,
+  formatRecentDate,
+  isValidEmail,
+} from "@waitron/shared";
 import { formatRecentMinute } from "../date-utils.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-input.js";
@@ -85,6 +91,11 @@ const passkeyName = (key: OwnProfile["passkeys"][number], index: number): string
 
 @customElement("dashboard-profile-screen")
 export class ProfileScreen extends LitElement {
+  constructor() {
+    super();
+    new ChangeObserver(this, subscribeLocalDay);
+  }
+
   static override styles = [baseStyles, profileScreenStyles];
   @property({ attribute: false }) api!: DashboardApi;
   @property({ attribute: false }) venueCountry?: string;

@@ -66,11 +66,11 @@ se cuentan bajo las filas, junto a **Ver todos los avisos**.
 
 Cuando no pasa nada, cada fila dice:
 
-- **Ventas**: **Se registran con normalidad**, y cuándo fue la última venta.
+- **Ventas**: **Se registran con normalidad**, con la hora en **Última venta**.
 - **Hacienda**: **Se envían con normalidad**, y cuándo aceptó Hacienda registros del servidor por
   última vez (la hora, según el reloj del servidor, en que el servidor empezó esa ronda de envío). Un
   servidor que no envía registros a Hacienda lo dice.
-- **Copia continua**: **Al día**, y cuándo se confirmó el último envío. Dice **No
+- **Copia continua**: **Al día**, con la hora en **Último envío confirmado**. Dice **No
   configurada** cuando no hay ninguna copia configurada, y cuántos minutos de retraso lleva
   cuando se retrasa.
   Si se detiene la copia, lee aquí el motivo y abre [Copias de seguridad](backups.md#bucket-copy) para ver qué puedes hacer.

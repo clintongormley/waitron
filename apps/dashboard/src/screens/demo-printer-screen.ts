@@ -1,7 +1,7 @@
-import { formatRecentMinute } from "@waitron/shared";
+import { subscribeLocalDay, formatRecentMinute } from "@waitron/shared";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, pageTitleStyles, TickingClock } from "@waitron/ui";
+import { ChangeObserver, baseStyles, pageTitleStyles, TickingClock } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import type { DashboardApi } from "../api/client.js";
 import type { DemoPrinterJob } from "../api/printing-api.js";
@@ -57,6 +57,7 @@ export class DemoPrinterScreen extends LitElement {
 
   constructor() {
     super();
+    new ChangeObserver(this, subscribeLocalDay);
     new TickingClock(this, 2_000, undefined, { onTick: () => void this.#load() });
   }
 

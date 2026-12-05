@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { LiveData, formatBytes } from "@waitron/dashboard-kit";
 import type { DashboardApi } from "../api/client.js";
 import type { AlertView, AlertsResponse, BoxHealth, FreedSpaceView } from "../api/servers-api.js";
-import { formatIsoMinute } from "../date-utils.js";
+import { formatAbsoluteTime } from "@waitron/shared";
+import { formatRecentMinute } from "../date-utils.js";
 import { alertMessage } from "../i18n/alerts.js";
 import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
@@ -657,7 +658,7 @@ describe("dashboard-box-status-screen", () => {
     const row = q(el, "[data-test=row-upgrade]");
     expect(text(row?.querySelector(".name") ?? null)).toBe(label);
     expect(text(row?.querySelector(".line") ?? null)).toBe(line);
-    expect(text(row?.querySelector(".detail") ?? null)).toBe(formatIsoMinute(finishedAt));
+    expect(text(row?.querySelector(".detail") ?? null)).toBe(formatRecentMinute(finishedAt));
     expect(row?.querySelector(".dot")).toBeNull();
   });
 
@@ -789,8 +790,13 @@ describe("dashboard-box-status-screen", () => {
   });
 
   it("never breaks the Updated line's time across two lines", async () => {
+    vi.setSystemTime(new Date("2026-10-22T20:00:00Z"));
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     const { el } = await mount(stubApi());
     const legend = q(el, "[data-test=legend]") as HTMLElement;
+    expect(legend.textContent).toContain("Updated Today\u00a019:45");
     const broken: string[] = [];
     let checked = 0;
     for (let width = 260; width >= 40; width -= 1) {
@@ -801,6 +807,33 @@ describe("dashboard-box-status-screen", () => {
     }
     expect(checked).toBe(221);
     expect(broken).toEqual([]);
+  });
+
+  it("refreshes the last sale and Updated at browser midnight without another health read", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+    vi.setSystemTime(new Date(2026, 9, 22, 23, 59, 59));
+    onTestFinished(() => {
+      cleanupWidgets();
+      vi.useRealTimers();
+    });
+    const answer = health({
+      at: new Date(2026, 9, 22, 19, 45).toISOString(),
+      sales: { lastAt: new Date(2026, 9, 22, 19, 43).toISOString() },
+    });
+    const api = stubApi({}, answer);
+    const { el } = await mountWidget<BoxStatusScreen>("dashboard-box-status-screen", { api });
+    await vi.advanceTimersByTimeAsync(0);
+    await el.updateComplete;
+    const sale = () => text(q(el, "[data-test=row-sales] .detail"));
+    const updated = () => text(q(el, "[data-test=legend]"));
+    expect(sale()).toBe("Last sale · Today 19:43");
+    expect(updated()).toContain("Updated Today 19:45");
+
+    await vi.advanceTimersByTimeAsync(1000);
+    await el.updateComplete;
+    expect(sale()).toBe("Last sale · Yesterday 19:43");
+    expect(updated()).toContain("Updated Yesterday 19:45");
+    expect(api.getBoxHealth).toHaveBeenCalledTimes(1);
   });
 
   it("paints each state's dot in its own colour and says the state in words", async () => {
@@ -1219,7 +1252,8 @@ describe("dashboard-box-status-screen's check of the box's clock with this devic
     owner: "fiscal-verifactu",
   };
   const REFUSED = (reason: string) => ({ code: "clock.set_refused", params: { reason } });
-  const atSeconds = (iso: string) => `${formatIsoMinute(iso)}:${iso.slice(17, 19)}`;
+  const atSeconds = (iso: string) =>
+    `${formatAbsoluteTime(iso, currentLocale())}:${iso.slice(17, 19)}`;
 
   function deviceNow(iso: string): void {
     const spy = vi.spyOn(Date, "now").mockReturnValue(Date.parse(iso));
@@ -2105,7 +2139,7 @@ describe("dashboard-box-status-screen's check of the box's clock with this devic
       expect(text(openButton(el))).toBe("Check with this device's time");
       expect(text(confirmButton(el))).toBe(t("box_status.clock.confirm"));
       expect(text(q(el, "[data-test=row-clock] .line"))).toBe(
-        `${fill("box_status.clock.waiting", { agreed: "0", boxAt: formatIsoMinute(BOX_AT) })} It cannot see its internet time, because the part of the box that reads it is not answering, so it waits like this at every start.`,
+        `${fill("box_status.clock.waiting", { agreed: "0", boxAt: "22 Oct 2026 18:10" })} It cannot see its internet time, because the part of the box that reads it is not answering, so it waits like this at every start.`,
       );
       expect(text(q(el, "[data-test=row-clock] [data-test=clock-confirm-help]"))).toBe(
         "Press this only if the date and time above match a clock you trust, or use “Check with this device's time” to compare them. If they do not match, the box cannot correct its clock while the part that reads its internet time is not answering, so payments keep waiting.",

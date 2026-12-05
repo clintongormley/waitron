@@ -1,8 +1,8 @@
 import { DashboardQueries } from "../api/query-controller.js";
 import { LitElement, type TemplateResult, type PropertyValues, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, FormFeedback, pageTitleStyles } from "@waitron/ui";
-import { formatAbsoluteTime, isValidEmail } from "@waitron/shared";
+import { ChangeObserver, baseStyles, FormFeedback, pageTitleStyles } from "@waitron/ui";
+import { subscribeLocalDay, formatAbsoluteTime, isValidEmail } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
@@ -161,6 +161,7 @@ export class EmailScreen extends LitElement {
 
   constructor() {
     super();
+    new ChangeObserver(this, subscribeLocalDay);
     new LocaleChangeController(this);
   }
 

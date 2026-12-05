@@ -36,8 +36,6 @@ export function instantAt(day: string, time: string, offsetMinutes: number): str
   return `${instant.toISOString().slice(0, 19)}Z`;
 }
 
-export { formatIsoMinute } from "@waitron/dashboard-kit";
-
 export function formatRecentMinute(iso: string, now?: Date): string {
   return sharedRecentMinute(iso, currentLocale(), { now });
 }

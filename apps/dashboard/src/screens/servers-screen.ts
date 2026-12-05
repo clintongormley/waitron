@@ -3,8 +3,9 @@ import { DashboardQueries } from "../api/query-controller.js";
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { tableNoMatches } from "@waitron/dashboard-kit";
-import { groupedJoinCode } from "@waitron/shared";
+import { subscribeLocalDay, groupedJoinCode } from "@waitron/shared";
 import {
+  ChangeObserver,
   saveFile,
   rowActionTail,
   baseStyles,
@@ -109,6 +110,11 @@ const ACTION_KEYS: Record<
  * `judgeClearance`), never re-derived here. */
 @customElement("dashboard-servers-screen")
 export class ServersScreen extends LitElement {
+  constructor() {
+    super();
+    new ChangeObserver(this, subscribeLocalDay);
+  }
+
   static override styles = [
     baseStyles,
     pageTitleStyles,

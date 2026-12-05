@@ -1,3 +1,4 @@
+import { calendarDateFormatter, formatClockTime } from "@waitron/shared";
 import { saveFileUrl } from "@waitron/ui";
 import type { DashboardApi } from "./api/client.js";
 import { currentLocale } from "./i18n/t.js";
@@ -11,19 +12,16 @@ export function startBrowserDownload(url: string): void {
 
 /** `YYYY-MM` as the Invoices screen names it, such as "March 2026". */
 export function monthName(month: string): string {
-  return new Intl.DateTimeFormat(currentLocale(), {
+  return calendarDateFormatter(currentLocale(), {
     month: "long",
     year: "numeric",
-    timeZone: "UTC",
   }).format(new Date(`${month}-01T00:00:00Z`));
 }
 
 /** Hours and minutes in the browser's own time zone. The shell reads no venue time zone, so this is
  * the venue's time only when the browser is set to the venue's zone. */
 export function clockTime(iso: string): string {
-  return new Intl.DateTimeFormat(currentLocale(), { hour: "2-digit", minute: "2-digit" }).format(
-    new Date(iso),
-  );
+  return formatClockTime(iso, undefined, currentLocale());
 }
 
 /** Starts the browser's download of the person's file for `month`, once the server still holds it

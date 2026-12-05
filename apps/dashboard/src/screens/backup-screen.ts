@@ -9,8 +9,9 @@ import { dashboardQuery } from "../api/live-queries.js";
 import { QueryController, hasCodeMessage } from "@waitron/dashboard-kit";
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { formatRecentMinute, isPlainWebAddress } from "@waitron/shared";
+import { subscribeLocalDay, formatRecentMinute, isPlainWebAddress } from "@waitron/shared";
 import {
+  ChangeObserver,
   saveFile,
   baseStyles,
   bottomMessage,
@@ -136,6 +137,11 @@ const WEEKDAYS: { n: number; labelKey: Parameters<typeof t>[0] }[] = [
 
 @customElement("dashboard-backup-screen")
 export class BackupScreen extends LitElement {
+  constructor() {
+    super();
+    new ChangeObserver(this, subscribeLocalDay);
+  }
+
   static override styles = [
     baseStyles,
     pageTitleStyles,

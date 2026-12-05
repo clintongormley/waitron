@@ -1,5 +1,6 @@
 import { countryNameFor, recipientIdentifierLabel } from "@waitron/country-packs";
 import {
+  subscribeLocalDay,
   staffPresentationName,
   compareDecimal,
   decimal,
@@ -12,7 +13,7 @@ import {
 } from "@waitron/shared";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { saveFile, baseStyles } from "@waitron/ui";
+import { ChangeObserver, saveFile, baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
@@ -172,6 +173,11 @@ function without(ids: ReadonlySet<string>, id: string): ReadonlySet<string> {
 
 @customElement("dashboard-order-detail-dialog")
 export class OrderDetailDialog extends LitElement {
+  constructor() {
+    super();
+    new ChangeObserver(this, subscribeLocalDay);
+  }
+
   static override styles = [
     baseStyles,
     css`

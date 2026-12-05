@@ -1,7 +1,7 @@
 import "../widgets/handover-report-warning.js";
 import { LitElement, css, html } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { capitaliseFirst } from "@waitron/shared";
+import { calendarDateFormatter, capitaliseFirst } from "@waitron/shared";
 import {
   saveFile,
   baseStyles,
@@ -40,7 +40,7 @@ function periodOptions(): ComboboxOption[] {
     group: t("vat_return.quarters"),
   }));
   const locale = currentLocale();
-  const monthName = new Intl.DateTimeFormat(locale, { month: "long", timeZone: "UTC" });
+  const monthName = calendarDateFormatter(locale, { month: "long" });
   const months = Array.from({ length: 12 }, (_, index) => {
     const token = String(index + 1).padStart(2, "0");
     const name = capitaliseFirst(monthName.format(Date.UTC(2000, index, 1)), locale);

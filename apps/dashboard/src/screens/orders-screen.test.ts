@@ -1374,6 +1374,38 @@ describe("dashboard Orders", () => {
     expect(table.shadowRoot!.textContent).toContain("Left without paying (Today)");
   });
 
+  it("redraws an open order list at midnight without another query", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+    vi.setSystemTime(new Date(2026, 8, 30, 23, 59, 59));
+    onTestFinished(() => {
+      cleanupWidgets();
+      vi.useRealTimers();
+    });
+    const paid = {
+      ...ROW,
+      at: new Date(2026, 8, 30, 12).toISOString(),
+      departedAt: new Date(2026, 8, 30, 13).toISOString(),
+      status: "paid" as const,
+      stillOwed: null,
+    };
+    const { el, api } = await loaded(
+      stubApi({ listOrdersPage: vi.fn().mockResolvedValue({ ...PAGE, rows: [paid] }) }),
+    );
+    const table = el.shadowRoot!.querySelector("wt-data-table")!;
+    await table.updateComplete;
+    expect(table.shadowRoot!.textContent).toContain("Today 12:00");
+    expect(table.shadowRoot!.textContent).toContain("Left without paying (Today)");
+    const before = vi.mocked(api.listOrdersPage).mock.calls.length;
+
+    await vi.advanceTimersByTimeAsync(1000);
+    await el.updateComplete;
+    await table.updateComplete;
+    expect(table.shadowRoot!.textContent).toContain("Yesterday 12:00");
+    expect(table.shadowRoot!.textContent).toContain("Left without paying (Yesterday)");
+    expect(api.listOrdersPage).toHaveBeenCalledTimes(before);
+    expect(api.background.listOrdersPage).not.toHaveBeenCalled();
+  });
+
   it("names a bill closed as a deferred payment and keeps its earlier departure visible", async () => {
     const closed = { ...ROW, status: "deferred_payment" as const, stillOwed: null };
     const api = stubApi({ listOrdersPage: vi.fn().mockResolvedValue({ ...PAGE, rows: [closed] }) });

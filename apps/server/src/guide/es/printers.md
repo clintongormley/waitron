@@ -118,8 +118,8 @@ cualquier impresora de tickets o A4 activa. Si la impresión falló o la cola in
 impreso**, revisa la impresora y usa **Pedidos** para volver a enviar la factura.
 
 Si un trabajo en A4 está **En espera** porque falta papel, añade papel y deja que termine.
-Consulta **Trabajos pendientes** y **Última impresión** en la pestaña **Impresoras** para ver qué
-queda por imprimir y cuándo terminó el último trabajo.
+En **Impresoras**, consulta **Trabajos pendientes** para ver qué queda por imprimir. Mira
+**Última impresión** para saber si la impresora ha terminado algún trabajo hoy.
 
 Las órdenes del cajón no se pueden reenviar. Si la caja muestra **El cajón no se abrió**, comprueba
 la alimentación y la conexión de la impresora y pulsa **Abrir cajón** si aún necesitas abrirlo. Si no se recibió

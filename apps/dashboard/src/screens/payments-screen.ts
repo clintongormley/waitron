@@ -3,6 +3,7 @@ import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 import { customElement, property, state } from "lit/decorators.js";
 import {
+  ChangeObserver,
   rowActionTail,
   UrlStateController,
   baseStyles,
@@ -29,7 +30,7 @@ import "@waitron/ui/src/components/wt-switch.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import { CARD_PROVIDER_PANELS } from "@waitron/dashboard-modules";
-import { formatMoney, rawCentsToDecimal, stringToCents } from "@waitron/shared";
+import { subscribeLocalDay, formatMoney, rawCentsToDecimal, stringToCents } from "@waitron/shared";
 import {
   registerCatalogue,
   QueryController,
@@ -226,6 +227,11 @@ async function takeStatusSlot(): Promise<() => void> {
 /** Provider forms come through CARD_PROVIDER_PANELS; this screen never imports a provider package. */
 @customElement("dashboard-payments-screen")
 export class PaymentsScreen extends LitElement {
+  constructor() {
+    super();
+    new ChangeObserver(this, subscribeLocalDay);
+  }
+
   static override styles = [
     baseStyles,
     pageTitleStyles,

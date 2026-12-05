@@ -1,12 +1,17 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BoxHealth } from "../api/servers-api.js";
-import { formatIsoMinute } from "../date-utils.js";
 import { es } from "../i18n/strings.js";
 import { fill, setLocale, t } from "../i18n/t.js";
 import { boxStatusRows, type PartRow } from "./box-status-rows.js";
 
-beforeEach(() => setLocale("en"));
-afterEach(() => setLocale("en"));
+beforeEach(() => {
+  setLocale("en");
+  vi.setSystemTime(new Date("2026-10-22T20:00:00Z"));
+});
+afterEach(() => {
+  setLocale("en");
+  vi.useRealTimers();
+});
 
 const ACCEPTED = "2026-10-22T17:29:00.000Z";
 
@@ -57,10 +62,7 @@ function taxRow(input: BoxHealth): PartRow {
 
 describe("the Tax agency row's detail", () => {
   it("says when the box last saved an acceptance", () => {
-    expect(taxRow(health()).details).toEqual([
-      fill("box_status.tax.last_accepted", { time: formatIsoMinute(ACCEPTED) }),
-    ]);
-    expect(taxRow(health()).details).toEqual([`Last accepted ${formatIsoMinute(ACCEPTED)}`]);
+    expect(taxRow(health()).details).toEqual(["Last accepted · Today\u00a017:29"]);
   });
 
   it("says none has been accepted yet when the outbox has no acceptance", () => {
@@ -73,7 +75,7 @@ describe("the Tax agency row's detail", () => {
   it("is worded in Spanish", () => {
     setLocale("es");
     expect(taxRow(health()).details).toEqual([
-      es["box_status.tax.last_accepted"].replace("{time}", formatIsoMinute(ACCEPTED)),
+      es["box_status.tax.last_accepted"].replace("{time}", "Hoy\u00a017:29"),
     ]);
   });
 
@@ -97,19 +99,19 @@ describe("the Tax agency row's detail", () => {
     const since = "2026-10-22T17:31:00.000Z";
     const notices = [{ ...UNSENT, params: { count: 12, held: 0, since } }];
     expect(taxRow(health({ notices })).details).toEqual([
-      `Last accepted ${formatIsoMinute(ACCEPTED)}`,
-      `Unsent since ${formatIsoMinute(since)}`,
+      "Last accepted · Today\u00a017:29",
+      "Unsent since · Today\u00a017:31",
     ]);
     setLocale("es");
     expect(taxRow(health({ notices })).details).toEqual([
-      es["box_status.tax.last_accepted"].replace("{time}", formatIsoMinute(ACCEPTED)),
-      es["box_status.tax.unsent_since"].replace("{time}", formatIsoMinute(since)),
+      es["box_status.tax.last_accepted"].replace("{time}", "Hoy\u00a017:29"),
+      es["box_status.tax.unsent_since"].replace("{time}", "Hoy\u00a017:31"),
     ]);
   });
 
   it("says nothing about since when the notice does not carry it", () => {
     expect(taxRow(health({ notices: [UNSENT] })).details).toEqual([
-      `Last accepted ${formatIsoMinute(ACCEPTED)}`,
+      "Last accepted · Today\u00a017:29",
     ]);
   });
 

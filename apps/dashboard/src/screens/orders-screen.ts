@@ -2,6 +2,7 @@ import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { tableNoMatches } from "@waitron/dashboard-kit";
 import {
+  ChangeObserver,
   UrlStateController,
   TableRequestController,
   baseStyles,
@@ -11,7 +12,12 @@ import {
   pageTitleStyles,
   type DataTableColumn,
 } from "@waitron/ui";
-import { formatMoney, formatRecentDate, formatRecentMinute } from "@waitron/shared";
+import {
+  subscribeLocalDay,
+  formatMoney,
+  formatRecentDate,
+  formatRecentMinute,
+} from "@waitron/shared";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-data-table.js";
@@ -66,6 +72,11 @@ const addressOf = (filter: OrdersFilter) => JSON.stringify(writeOrdersFilter(fil
 
 @customElement("dashboard-orders-screen")
 export class OrdersScreen extends LitElement {
+  constructor() {
+    super();
+    new ChangeObserver(this, subscribeLocalDay);
+  }
+
   static override styles = [
     baseStyles,
     pageTitleStyles,

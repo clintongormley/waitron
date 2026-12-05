@@ -1,10 +1,19 @@
 import { formatBytes } from "@waitron/dashboard-kit";
+import { formatAbsoluteTime } from "@waitron/shared";
 import type { AlertView, BoxHealth, BoxNetwork, SpareFollowView } from "../api/servers-api.js";
-import { formatIsoMinute } from "../date-utils.js";
+import { formatRecentMinute } from "../date-utils.js";
 import { alertMessage } from "../i18n/alerts.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { streamFailureMessage } from "./stream-status-guidance.js";
+
+export function boxStatusRecentTime(iso: string): string {
+  return formatRecentMinute(iso).replaceAll(" ", "\u00a0");
+}
+
+export function boxStatusAbsoluteTime(at: string | number, seconds = false): string {
+  return formatAbsoluteTime(at, currentLocale(), { seconds }).replaceAll(" ", "\u00a0");
+}
 
 export function ssidName(hex: string): string {
   return new TextDecoder().decode(
@@ -251,7 +260,7 @@ function lineOf(
     const key = WAITING_LINES[waiting.cause ?? "start"] ?? "box_status.clock.waiting";
     const line = fill(key, {
       agreed: String(waiting.agreed),
-      boxAt: formatIsoMinute(waiting.boxAt),
+      boxAt: boxStatusAbsoluteTime(waiting.boxAt),
     });
     if (waiting.hostAnswers) return line;
     // Only the start's wait happens at every start.
@@ -355,7 +364,7 @@ function detailsOf(id: PartId, health: BoxHealth, notices: readonly Notice[]): s
       return [
         health.sales.lastAt === null
           ? t("box_status.sales.none")
-          : fill("box_status.sales.last", { time: formatIsoMinute(health.sales.lastAt) }),
+          : fill("box_status.sales.last", { time: boxStatusRecentTime(health.sales.lastAt) }),
       ];
     case "tax": {
       if (health.outbox === null) return [];
@@ -364,10 +373,10 @@ function detailsOf(id: PartId, health: BoxHealth, notices: readonly Notice[]): s
         health.outbox.lastAcceptedAt === null
           ? t("box_status.tax.none_accepted")
           : fill("box_status.tax.last_accepted", {
-              time: formatIsoMinute(health.outbox.lastAcceptedAt),
+              time: boxStatusRecentTime(health.outbox.lastAcceptedAt),
             }),
         ...(typeof since === "string"
-          ? [fill("box_status.tax.unsent_since", { time: formatIsoMinute(since) })]
+          ? [fill("box_status.tax.unsent_since", { time: boxStatusRecentTime(since) })]
           : []),
       ];
     }
@@ -376,7 +385,9 @@ function detailsOf(id: PartId, health: BoxHealth, notices: readonly Notice[]): s
     case "bucket": {
       const last =
         "lastConfirmedUploadAt" in health.stream ? health.stream.lastConfirmedUploadAt : null;
-      return last === null ? [] : [fill("box_status.bucket.last", { time: formatIsoMinute(last) })];
+      return last === null
+        ? []
+        : [fill("box_status.bucket.last", { time: boxStatusRecentTime(last) })];
     }
     case "printers":
       return names(health.printers);
@@ -387,7 +398,7 @@ function detailsOf(id: PartId, health: BoxHealth, notices: readonly Notice[]): s
     case "disk":
       return diskDetails(health.disk);
     case "upgrade":
-      return [formatIsoMinute(health.lastOfferedUpgrade!.finishedAt)];
+      return [boxStatusRecentTime(health.lastOfferedUpgrade!.finishedAt)];
     default:
       return [];
   }
@@ -410,7 +421,7 @@ function clockDetails(clock: BoxHealth["clock"]): string[] {
           : "box_status.clock.compared";
     details.push(
       fill(key, {
-        time: formatIsoMinute(clock.authority.measuredAt),
+        time: boxStatusAbsoluteTime(clock.authority.measuredAt),
         seconds: String(Math.abs(drift)),
       }),
     );
@@ -453,6 +464,6 @@ export function spareDetails(spare: SpareFollowView): string[] {
     t("box_status.spare.switch_copy"),
     ...(spare.lastAppliedAt === null
       ? []
-      : [fill("box_status.spare.last", { time: formatIsoMinute(spare.lastAppliedAt) })]),
+      : [fill("box_status.spare.last", { time: boxStatusRecentTime(spare.lastAppliedAt) })]),
   ];
 }
