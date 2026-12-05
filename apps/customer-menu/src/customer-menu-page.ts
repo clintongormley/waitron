@@ -527,6 +527,7 @@ export class CustomerMenuPage extends LitElement {
           name="exclude-allergens"
           label=${text.excludeAllergens!}
           multiple
+          stable-width
           search="never"
           .values=${this.excluded}
           .options=${ALLERGEN_CODES.map((value) => ({ value, label: text[value]! }))}

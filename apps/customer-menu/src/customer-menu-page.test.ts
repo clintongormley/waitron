@@ -59,6 +59,20 @@ describe("Customer menu page", () => {
       .toHaveAccessibleName("Exclude allergens Eggs, Fish");
   });
 
+  it("keeps the filter dialog the same width as allergens are picked", async () => {
+    await page.viewport(390, 680);
+    await openMenu(published().menu);
+    await page.getByRole("button", { name: "Allergies and diets" }).click();
+    const dialog = page.getByRole("dialog", { name: "Allergies and diets" }).element();
+    const width = dialog.getBoundingClientRect().width;
+    await page.getByRole("combobox", { name: "Exclude allergens" }).click();
+    for (const name of ["Eggs", "Fish", "Molluscs", "Peanuts", "Sesame seeds"]) {
+      await page.getByRole("option", { name, exact: true }).click();
+    }
+    await userEvent.keyboard("{Escape}");
+    expect(dialog.getBoundingClientRect().width).toBe(width);
+  });
+
   it("applies optional capitals to dish names without changing their text", async () => {
     const { customer } = await openMenu(published().menu);
     const name = customer.shadowRoot!.querySelector(".dish .entry-name")!;
