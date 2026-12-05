@@ -1,8 +1,9 @@
-import { sql, type SQL } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { formatInvoiceNumber } from "@waitron/core";
-import { correctivesOf, type Transaction } from "@waitron/db";
+import { type Transaction } from "@waitron/db";
 import { decimal, sumDecimals, toScale, type Decimal } from "@waitron/shared";
 import { readPendingOff } from "./bill-discounts-off-sql.js";
+import { oldBoxPaid } from "./old-box-paid-sql.js";
 import { listOrders, readCorrectiveNumbers, type OrderStatus } from "./orders-list.js";
 
 export type CopiedBillEnding = "not_answered" | "sold_on_old_box" | "paid_on_old_box" | OrderStatus;
@@ -72,14 +73,6 @@ type OldInvoice = Omit<NonNullable<CopiedBillRow["oldInvoice"]>, "correctives"> 
   saleId: string | null;
 };
 
-/** Settled, its total plus its correctives' totals above zero, and with no deferred-payment tender
- * (Waitron records no money arriving for one later). */
-const PAID = (saleId: SQL) =>
-  sql`(exists (select 1 from sale_settlements st where st.sale_id = ${saleId})
-    and (select own.total from sales own where own.id = ${saleId})
-      + coalesce((select sum(c.total) from sales c where ${correctivesOf(sql`c`, saleId)}), 0) > 0
-    and not exists (select 1 from tenders t where t.sale_id = ${saleId} and t.method = 'deferred'))`;
-
 /** Every bill an emergency switch or a restore left for staff: those still marked, and those
  * answered, which clears the mark only for "Not paid". Newest opened first. */
 export async function readCopiedBills(tx: Transaction, nodeId: string): Promise<CopiedBillRow[]> {
@@ -107,11 +100,11 @@ export async function readCopiedBills(tx: Transaction, nodeId: string): Promise<
     select wo.id as id, wo.status as status, wo.before_restore as marked, wo.copied_fingerprint is not null as switched,
            a.answer as answer, p.display_name as by, a.answered_at as answered_at,
            a.old_invoice_number as typed,
-           os.id as own_id, os.node_id as own_node, ${PAID(sql`os.id`)} as own_paid,
+           os.id as own_id, os.node_id as own_node, ${oldBoxPaid(sql`os.id`)} as own_paid,
            ps.id as printed_id, psr.code as printed_code, ps.invoice_number as printed_number,
-           case when ps.id is null then null else ${PAID(sql`ps.id`)} end as printed_paid,
+           case when ps.id is null then null else ${oldBoxPaid(sql`ps.id`)} end as printed_paid,
            rs.id as returned_id, rsr.code as returned_code, rs.invoice_number as returned_number,
-           case when rs.id is null then null else ${PAID(sql`rs.id`)} end as returned_paid,
+           case when rs.id is null then null else ${oldBoxPaid(sql`rs.id`)} end as returned_paid,
            rs.vat_breakdown as returned_vat
     from working_orders wo
     left join copied_bill_answers a on a.working_order_id = wo.id and a.bill_revision =
@@ -123,7 +116,7 @@ export async function readCopiedBills(tx: Transaction, nodeId: string): Promise<
     left join sales rs on rs.id = (select l.sale_id from returned_sale_bills l
       join sales o on o.id = l.sale_id
       where l.working_order_id = wo.id and o.corrects_sale_id is null and o.credits_sale_id is null
-      order by ${PAID(sql`o.id`)} desc, o.issued_at desc, o.rowid desc limit 1)
+      order by ${oldBoxPaid(sql`o.id`)} desc, o.issued_at desc, o.rowid desc limit 1)
     left join invoice_series rsr on rsr.id = rs.series_id
     where wo.id in (select value from json_each(${ids}))`);
   // Each link through its own index, stopping at a bill that has its own row.

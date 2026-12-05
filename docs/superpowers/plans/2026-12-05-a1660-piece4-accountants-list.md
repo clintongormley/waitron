@@ -159,8 +159,8 @@ the owner's decisions, not a cleared design).
    words the accountant already meets on Orders (`orders-list.ts:106-114`).
 
 4. **The old box's invoice, linked by the bill, never by the typed text** (C4; piece 3's
-   Decision 6), and whether the old box was paid for it. "Paid" (`PAID` in
-   `copied-bills-report.ts`) means the sale has a `sale_settlements` row, its total plus its
+   Decision 6), and whether the old box was paid for it. "Paid" (`oldBoxPaid` in
+   `old-box-paid-sql.ts`) means the sale has a `sale_settlements` row, its total plus its
    correctives' totals (`correctivesOf`) is above zero, and it has no tender of method `deferred`.
    A sale credited in full or comped to zero settles with nothing to collect; a bill closed as a
    deferred payment settles with a `deferred` tender, and Waitron records no money arriving for it
