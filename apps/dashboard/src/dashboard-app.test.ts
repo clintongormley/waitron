@@ -1561,7 +1561,7 @@ describe("dashboard-app", () => {
     expect(name()?.value).toBe("Back counter");
   });
 
-  it("closing Your profile, reached by Forward after Back, keeps the device profile editor opened between", async () => {
+  it("closing Your profile reopened from the shell keeps the device profile editor beneath it", async () => {
     history.replaceState(null, "", "/device-profiles");
     const { el, screen, name } = await mountOnDeviceProfiles();
     el.shadowRoot!.querySelector<HTMLElement>('[data-test="profile"]')!.click();
@@ -1577,7 +1577,7 @@ describe("dashboard-app", () => {
     await expect.poll(() => name()?.value).toBe("Front counter");
     expect(location.pathname).toBe("/device-profiles/profile/dp1");
 
-    await travel(() => history.forward());
+    el.shadowRoot!.querySelector<HTMLElement>('[data-test="profile"]')!.click();
     await flush(el);
     expect(location.pathname).toBe("/profile");
     closeProfileButton(el);

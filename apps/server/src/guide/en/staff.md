@@ -195,8 +195,9 @@ roles before choosing again.
 ## Find a device profile {#device-profiles}
 
 In **Hardware**, open **Device profiles**. Search for the profile you need, then select its row to
-edit. Use its **⋮** menu to duplicate or delete it. If the confirmation says a device still uses
-this profile, give that device another profile before trying again.
+edit. To open another profile in a new tab, Ctrl-click its row (Cmd-click on a Mac). Use its **⋮**
+menu to duplicate or delete it. If the confirmation says a device still uses this profile, give that
+device another profile before trying again.
 
 Choose **Add profile**, pick what the devices will be used for, then choose **Next**. The choice
 fills in the usual settings, which you can adjust before saving. To change between a till and

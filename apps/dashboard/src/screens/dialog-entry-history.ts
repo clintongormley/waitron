@@ -13,18 +13,24 @@ export class DialogEntryHistory {
     private readonly key: string,
   ) {}
 
-  async push(id: string): Promise<void> {
-    if (this.url.read(this.key) === id) return;
+  #changes(id: string | null, clear: readonly string[]): Record<string, string | null> {
+    return { ...Object.fromEntries(clear.map((key) => [key, null])), [this.key]: id };
+  }
+
+  async push(id: string, clear: readonly string[] = [], replaceOwned = false): Promise<void> {
+    const current = this.url.read(this.key);
+    if (current === id) return;
+    const replace = replaceOwned && current !== null && this.owns(current);
     const guard = navigationGuardFor(window);
     const before = guard?.position;
-    const move = this.url.write({ [this.key]: id });
+    const move = this.url.write(this.#changes(id, clear), replace);
     if (guard && before) {
       const outcome = await move;
       const { epoch, index } = guard.position;
       if (
         outcome !== "proceeded" ||
         epoch !== before.epoch ||
-        index !== before.index + 1 ||
+        index !== before.index + (replace ? 0 : 1) ||
         this.url.read(this.key) !== id
       )
         return;
@@ -37,10 +43,10 @@ export class DialogEntryHistory {
     }
   }
 
-  close(id: string): void {
+  close(id: string, clear: readonly string[] = []) {
     if (this.url.read(this.key) !== id) return;
     if (this.owns(id)) history.back();
-    else void this.url.write({ [this.key]: null }, true);
+    else return this.url.write(this.#changes(null, clear), true);
   }
 
   owns(id: string): boolean {

@@ -652,34 +652,40 @@ it("W69 a create accepted with newer input uses Update on its next save", async 
   expect(unload()).toBe(false);
 });
 
-it("Back from a dirty new profile asks before closing the editor", async () => {
-  history.replaceState(null, "", "/device-profiles");
-  const { app, screen } = await mount();
-  const coordinator = app.leave.coordinator;
-  const guard = new NavigationGuard(window, {
-    isDirty: () => coordinator.isDirty(),
-    request: (proceed, signal) =>
-      coordinator.request({ scopes: "all", reason: "navigation", proceed, signal }),
-  });
-  onTestFinished(() => guard.dispose());
-  q(screen, "profile-cancel")!.click();
-  await expect.poll(() => q(screen, "create")).not.toBeNull();
-  q(screen, "create")!.click();
-  await expect.poll(() => location.pathname).toBe("/device-profiles/editor/new");
-  q(screen, "profile-purpose-next")!.click();
-  await expect.poll(() => q(screen, "profile-name")).not.toBeNull();
-  change(screen, "profile-name", "Unsaved counter");
-  history.back();
-  await choose(app, "keep");
-  expect(location.pathname).toBe("/device-profiles/editor/new");
-  expect((q(screen, "profile-name") as HTMLElementTagNameMap["wt-input"]).value).toBe(
-    "Unsaved counter",
-  );
-  history.back();
-  await choose(app, "discard");
-  await expect.poll(() => location.pathname).toBe("/device-profiles");
-  await expect.poll(() => q(screen, "editor-form")).toBeNull();
-});
+it.each(["new", "saved"] as const)(
+  "Back from a dirty %s profile asks before closing the editor",
+  async (kind) => {
+    history.replaceState(null, "", "/device-profiles");
+    const { app, screen } = await mount();
+    const coordinator = app.leave.coordinator;
+    const guard = new NavigationGuard(window, {
+      isDirty: () => coordinator.isDirty(),
+      request: (proceed, signal) =>
+        coordinator.request({ scopes: "all", reason: "navigation", proceed, signal }),
+    });
+    onTestFinished(() => guard.dispose());
+    q(screen, "profile-cancel")!.click();
+    await expect.poll(() => location.pathname).toBe("/device-profiles");
+    const address = kind === "new" ? "/device-profiles/editor/new" : "/device-profiles/profile/p1";
+    if (kind === "new") {
+      q(screen, "create")!.click();
+      await expect.poll(() => location.pathname).toBe(address);
+      q(screen, "profile-purpose-next")!.click();
+    } else await profileAction(screen, "edit-p1");
+    await expect.poll(() => q(screen, "profile-name")).not.toBeNull();
+    change(screen, "profile-name", "Unsaved counter");
+    history.back();
+    await choose(app, "keep");
+    expect(location.pathname).toBe(address);
+    expect((q(screen, "profile-name") as HTMLElementTagNameMap["wt-input"]).value).toBe(
+      "Unsaved counter",
+    );
+    history.back();
+    await choose(app, "discard");
+    await expect.poll(() => location.pathname).toBe("/device-profiles");
+    await expect.poll(() => q(screen, "editor-form")).toBeNull();
+  },
+);
 
 it("W69 a create kept open for newer input names the new profile in the address without asking", async () => {
   history.replaceState(null, "", "/device-profiles");
@@ -700,7 +706,7 @@ it("W69 a create kept open for newer input names the new profile in the address 
   });
   onTestFinished(() => guard.dispose());
   q(screen, "profile-cancel")!.click();
-  await expect.poll(() => q(screen, "create")).not.toBeNull();
+  await expect.poll(() => location.pathname).toBe("/device-profiles");
   await openNewProfile(screen);
   await expect.poll(() => q(screen, "profile-name")).not.toBeNull();
   change(screen, "profile-name", "Submitted phone");
@@ -730,7 +736,7 @@ it("W69 a create kept open while another page's address showed stays open when t
     },
   });
   q(screen, "profile-cancel")!.click();
-  await expect.poll(() => q(screen, "create")).not.toBeNull();
+  await expect.poll(() => location.pathname).toBe("/device-profiles");
   await openNewProfile(screen);
   await expect.poll(() => q(screen, "profile-name")).not.toBeNull();
   change(screen, "profile-name", "Submitted phone");

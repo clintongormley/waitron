@@ -6,8 +6,8 @@ import { DialogEntryHistory } from "./dialog-entry-history.js";
 
 customElements.define("dialog-history-test-host", class extends ReactiveElement {});
 
-function setup(dirty = false, redirects = false) {
-  history.replaceState(null, "", "/orders");
+function setup(dirty = false, redirects = false, path = "/orders") {
+  history.replaceState(null, "", path);
   const guard = new NavigationGuard(window, {
     isDirty: () => dirty,
     request: async (proceed) => {
@@ -98,4 +98,26 @@ it("drops a direct address in place and preserves the rest of the address", asyn
   await expect.poll(() => location.pathname).toBe("/orders/status/paid");
   expect(location.search + location.hash).toBe("?demo=1#keep");
   expect(guard.position.index).toBe(0);
+});
+
+it("clears sibling address words while opening and closing an item", async () => {
+  const { entries, guard } = setup(false, false, "/orders/status/paid");
+  await entries.push("first", ["status"]);
+  expect(location.pathname).toBe("/orders/order/first");
+  await guard.write("/orders/order/another/status/paid?keep=1", true);
+  entries.close("another", ["status"]);
+  expect(location.pathname + location.search).toBe("/orders?keep=1");
+  expect(guard.position.index).toBe(1);
+});
+
+it("retargets an owned entry while keeping Back pointed at the list", async () => {
+  const { entries, guard } = setup();
+  await entries.push("first");
+  await entries.push("second", [], true);
+  expect(location.pathname).toBe("/orders/order/second");
+  expect(guard.position.index).toBe(1);
+  expect(entries.owns("second")).toBe(true);
+  expect(entries.owns("first")).toBe(false);
+  entries.close("second");
+  await expect.poll(() => location.pathname).toBe("/orders");
 });

@@ -10,9 +10,12 @@ interface ProfileAddressEditor {
   closeEditor(): void;
 }
 
+const editWords = ["editor", "view"];
+
 export class DeviceProfilesAddress {
   readonly #url: UrlStateController;
   readonly #addHistory: DialogEntryHistory;
+  readonly #editHistory: DialogEntryHistory;
   #linkedProfile: string | null = null;
   #addressProfile: string | null = null;
   #addressNew = false;
@@ -23,6 +26,7 @@ export class DeviceProfilesAddress {
   ) {
     this.#url = new UrlStateController(host, () => this.#restore(), dashboardPath);
     this.#addHistory = new DialogEntryHistory(this.#url, "editor");
+    this.#editHistory = new DialogEntryHistory(this.#url, "profile");
   }
 
   get profile(): string | null {
@@ -71,9 +75,13 @@ export class DeviceProfilesAddress {
     this.#restore();
   }
 
-  writeProfile(profile: string | null, view = this.view): void {
-    void this.#url.write({ profile, editor: null, view: profile === null ? null : view }, true);
-    if (this.#url.read("dashboard") === "device-profiles") this.#addressProfile = this.profile;
+  async openEdit(id: string, pending: boolean): Promise<void> {
+    await this.#editHistory.push(id, editWords, pending);
+    this.#restore();
+  }
+
+  get onList(): boolean {
+    return this.#url.read("dashboard") === "device-profiles";
   }
 
   changeTab(id: string, tab: string): void {
@@ -91,14 +99,19 @@ export class DeviceProfilesAddress {
   nameKeptProfile(id: string): void {
     if (this.#url.read("dashboard") !== "device-profiles" || this.profile === id) return;
     const guard = navigationGuardFor(window);
-    if (guard === undefined) return this.writeProfile(id);
+    if (guard === undefined) {
+      this.#url.write({ profile: id, editor: null, view: this.view }, true);
+      this.#addressProfile = this.profile;
+      return;
+    }
     const url = new URL(guard.href);
     url.pathname = `${dashboardPath.basePath}/device-profiles/profile/${encodePathSegment(id)}`;
     guard.rewrite(url);
   }
 
   close(): void {
-    if (this.profile !== null) this.writeProfile(null);
+    const id = this.profile;
+    if (id !== null) this.#editHistory.close(id, editWords);
     else this.#addHistory.close("new");
   }
 }

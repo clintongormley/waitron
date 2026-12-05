@@ -58,7 +58,8 @@ impresora** en los detalles de la impresora la repite.
 ## Detalles de la impresora {#printer-details}
 
 Elige la fila de una impresora en la pestaña **Impresoras**, o su nombre en la **Cola de impresión**,
-para abrir sus detalles. En una impresora de recibos, elige **Editar** para cambiar el nombre,
+para abrir sus detalles. Para abrir otra impresora en una pestaña aparte, haz Ctrl-clic en su fila
+(Cmd-clic en Mac). En una impresora de recibos, elige **Editar** para cambiar el nombre,
 el ancho del papel, la resolución de impresión, el cajón o la portabilidad. Si es de red,
 también puedes cambiar la dirección y escribir el número de puerto. Activa **Impresora portátil** para elegir
 qué imprime **Al recogerla**. Elige **Calibrar impresora** para medir el papel o probar el cajón.

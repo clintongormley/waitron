@@ -2277,7 +2277,9 @@ Orders also turns off native link dragging. Its row address carries the list fil
 the details and any printer picker opened from them. Card readers and Devices also turn off link
 dragging. The row and its menu’s Edit action both open Edit over the list and add the item address
 to the browser’s history. Back closes Edit and returns focus to the opening control. Closing Edit opened from a copied address returns
-to the list in that tab.
+to the list in that tab. Device profiles and Printers also use one named row link and turn off link
+dragging. A plain click adds one step for the profile editor or printer details. Back or Close
+returns to the list, where a missing item’s address leaves a notice.
 
 The product editor's **Extras and options** table and its variant table are plain tables, not
 `wt-data-table`s, and their rows open too, through the shared row button below: a click on an

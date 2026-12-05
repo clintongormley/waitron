@@ -280,7 +280,7 @@ it.each(["list", "search"])("guards Calibrate printer from %s Edit", async (entr
   const details = "/printers/view/printers/printer/p1";
   if (entry === "list") {
     await app.url.write({ printer: null });
-    const row = () => deep(screen.shadowRoot!, "[data-test=printer-row-p1]");
+    const row = () => deep(screen.shadowRoot!, 'tr[data-row-key="receipt:p1"] .row-activate');
     await expect.poll(row).toBeTruthy();
     (row() as HTMLElement).click();
     await expect.poll(() => q(screen, "[data-test=edit-printer-details]")).toBeTruthy();
@@ -432,7 +432,13 @@ for (const owner of ["name", "host"] as const) {
     it(`a ${owner} edit: leaving by ${route} keeps the window and draft on Keep, leaves once on Discard`, async () => {
       const { app, screen } = await mount();
       await app.url.write({ printer: null });
-      await app.url.write({ printer: "p1" });
+      if (route === "close") {
+        const table = q(screen, "[data-test=printers-table]")!;
+        const row = table.shadowRoot!.querySelector<HTMLElement>(
+          'tr[data-row-key="receipt:p1"] .row-activate',
+        );
+        row!.click();
+      } else await app.url.write({ printer: "p1" });
       await expect.poll(() => q(screen, "[data-test=edit-printer-details]")).not.toBeNull();
       await open(screen);
       const edited = owner === "name" ? "Edited" : "10.0.0.88";
