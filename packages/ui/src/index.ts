@@ -74,6 +74,7 @@ export {
   type DeleteDialogSummaryCopy,
 } from "./components/wt-delete-dialog.js";
 export { WtReportDialog, type ReportDialogCopy } from "./components/wt-report-dialog.js";
+export { WtTextPreview } from "./components/wt-text-preview.js";
 export { WtDateRangeFilter, type DateRangeField } from "./components/wt-date-range-filter.js";
 export { WtSwitch } from "./components/wt-switch.js";
 export { WtSlider } from "./components/wt-slider.js";

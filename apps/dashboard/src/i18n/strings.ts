@@ -777,7 +777,7 @@ export const en = {
   "cloud.error_reports_help":
     "Help fix Waitron by sending error codes, sources, the Waitron version, times and counts. Reports are linked to this box’s Cloud registration.",
   "cloud.error_reports_example": "Example report",
-  "cloud.error_reports_no_release": "This build is not a release, so it sends no reports.",
+  "cloud.error_reports_no_example": "There is no example report for this version of Waitron.",
   "cloud.error_reports_on": "Reporting is on",
   "cloud.error_reports_off": "Reporting is off",
   "cloud.error_reports_turn_on": "Turn on error reports",
@@ -6078,8 +6078,8 @@ export const es: Record<StringKey, string> = {
   "cloud.error_reports_help":
     "Ayuda a corregir Waitron enviando códigos de error, orígenes, la versión de Waitron, fechas y recuentos. Los informes se vinculan al registro de este servidor en Cloud.",
   "cloud.error_reports_example": "Ejemplo de informe",
-  "cloud.error_reports_no_release":
-    "Esta compilación no es una versión publicada, así que no envía informes.",
+  "cloud.error_reports_no_example":
+    "No hay ningún ejemplo de informe para esta versión de Waitron.",
   "cloud.error_reports_on": "Envío activado",
   "cloud.error_reports_off": "Envío desactivado",
   "cloud.error_reports_turn_on": "Activar los informes de errores",

@@ -34,24 +34,26 @@ device kind it came from, the release that recorded it, the latest time in milli
    `CloudConnectionStatus` type gains the field, and the card's status merge at
    `cloud-services-screen.ts:492` keeps it as it keeps `errorReportsEnabled`. The card shows,
    below the help text, "Example report" and the body pretty-printed
-   (`JSON.stringify(JSON.parse(body), null, 2)`) in a `<pre role="region" tabindex="0"
-   aria-label=…>`, as `wt-report-dialog` shows its preview, wrapping at phone width. Shown whether
-   reporting is on or off. With no example: one line, "This build is not a release, so it sends no
-   reports."
+   (`JSON.stringify(JSON.parse(body), null, 2)`) in a `wt-text-preview`, as `wt-report-dialog`
+   shows its preview, wrapping at phone width. Shown whether reporting is on or off. With no
+   example: one line, "There is no example report for this version of Waitron."
 3. **Setup.** Both answerers of `GET /setup-api/status` (`setup-api.ts:154`,
    `first-setup-entry.ts:251`) add `errorReportExample` when there is one; `SetupStatus` gains it,
    `setup-app.ts` keeps it where it reads the status (both reads) and passes it to the review
-   screen, which shows the same label and block (or the same one-line note) under the checkbox's
-   detail, only where the checkbox shows (prepare and live). Whole-shape `toEqual` checks of the
+   screen, which shows the same label, as a help line rather than a heading because the group has
+   no heading of its own, and block (or the same one-line note) under the checkbox's detail, only
+   where the checkbox shows (prepare and live). Whole-shape `toEqual` checks of the
    status (`setup-api.test.ts`, `boot.test.ts`, the first-setup tests) gain the key with
    `expect.any(String)` or none where the run has no release; no existing value changes.
-4. **Words.** Two new strings per app ("Example report", the no-release note) in every language
+4. **Words.** Two new strings per app ("Example report", the no-example note) in every language
    that app has (dashboard English and Spanish; setup English, Spanish and Catalan).
 5. **Guides.** `apps/server/src/guide/{en,es}/servers.md` and `data-protection.md` describe what is
    sent; add one sentence that Cloud services and Setup show an example, and check the wording they
    already give still matches the body.
-6. **No shared primitive for the block:** two plain `<pre>` blocks in apps with their own styles,
-   as `wt-report-dialog`, `diagnostics-screen` and `email-screen` do; record this in the PR.
+6. **One shared block (review fix):** `wt-text-preview` in `@waitron/ui` draws the labelled,
+   focusable, wrapping block; `wt-report-dialog`'s two previews, the dashboard card and Setup's
+   review use it, and `scripts/shared-ui-users.test.ts` refuses a new literal `<pre` with
+   `role="region"` elsewhere.
 
 ## Not in scope
 

@@ -153,6 +153,8 @@ const uses = new Map<string, Set<string>>();
 const helperFiles: string[] = [];
 const reportCopies: string[] = [];
 const passkeyCopies: string[] = [];
+const previewCopies: string[] = [];
+const TEXT_PREVIEW = `${UI}/src/components/wt-text-preview.ts`;
 const helperNames = Object.keys(HELPERS);
 
 for (const file of ["apps", "packages"].flatMap((dir) => sourceFilesIn(join(ROOT, dir)))) {
@@ -201,6 +203,10 @@ for (const file of ["apps", "packages"].flatMap((dir) => sourceFilesIn(join(ROOT
         passkeyCopies.push(name);
     }
   }
+  // This reads a literal opening tag as text. A role set by a property binding, a script, or a
+  // tag built from pieces escapes it.
+  if (name !== TEXT_PREVIEW && /<pre\b[^>]*\brole\s*=\s*["']?region\b/.test(source))
+    previewCopies.push(name);
   if (!file.endsWith(".html")) {
     if (
       pkg !== UI &&
@@ -284,6 +290,10 @@ test("only the shared problem report builds and renders the report dialog", () =
     file !== shared && tags.has("wt-report-dialog") ? [file] : [],
   );
   expect([...new Set([...dialogs, ...reportCopies])].sort()).toEqual([]);
+});
+
+test("only the shared text preview draws a preformatted region", () => {
+  expect(previewCopies.sort()).toEqual([]);
 });
 
 test("only the shared passkey routine imports the assertion, autofill and cancellation APIs", () => {

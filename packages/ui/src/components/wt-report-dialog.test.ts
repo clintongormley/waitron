@@ -5,6 +5,7 @@ import type { WtTextarea } from "./wt-textarea.js";
 import type { WtButton } from "./wt-button.js";
 import type { WtFormActions } from "./wt-form-actions.js";
 import type { WtModal } from "./wt-modal.js";
+import type { WtTextPreview } from "./wt-text-preview.js";
 import type {
   WtReportDialog as ReportDialog,
   ReportDialogCloud,
@@ -31,10 +32,15 @@ async function opened() {
 }
 async function settle(el: ReportDialog) {
   await el.updateComplete;
-  for (const child of el.shadowRoot?.querySelectorAll<WtTextarea | WtButton | WtModal>(
-    "wt-textarea, wt-button, wt-modal",
-  ) ?? [])
+  for (const child of el.shadowRoot?.querySelectorAll<
+    WtTextarea | WtButton | WtModal | WtTextPreview
+  >("wt-textarea, wt-button, wt-modal, wt-text-preview") ?? [])
     await child.updateComplete;
+}
+function reportPreview(el: ReportDialog) {
+  return el
+    .shadowRoot!.querySelector<WtTextPreview>("wt-text-preview:not([data-cloud-preview])")!
+    .shadowRoot!.querySelector<HTMLElement>('[aria-label="Report preview"]')!;
 }
 function download(el: ReportDialog) {
   return el.shadowRoot?.querySelector<WtButton>("[data-download]");
@@ -45,7 +51,7 @@ test("shows the scope, warning and exact named read-only preview", async () => {
   expect(el.shadowRoot).not.toBeNull();
   expect(el.shadowRoot!.textContent).toContain(copy.scope);
   expect(el.shadowRoot?.textContent).toContain(copy.warning);
-  const preview = el.shadowRoot!.querySelector<HTMLElement>('[aria-label="Report preview"]')!;
+  const preview = reportPreview(el);
   expect(preview.textContent).toBe("```json\n{}\n```");
   expect(preview.matches("input,textarea,[contenteditable=true]")).toBe(false);
   expect(preview.tabIndex).toBe(0);
@@ -120,7 +126,12 @@ test("paints its read-only preview from tokens", async () => {
   el.style.setProperty("--wt-space-3", "13px");
   el.style.setProperty("--wt-color-surface-sunken", "rgb(1, 2, 3)");
   el.style.setProperty("--wt-color-text", "rgb(4, 5, 6)");
-  const preview = getComputedStyle(el.shadowRoot!.querySelector("pre")!);
+  const block = el.shadowRoot!.querySelector<WtTextPreview>("wt-text-preview")!;
+  await block.updateComplete;
+  const pre = block.shadowRoot!.querySelector("pre")!;
+  expect(pre.getAttribute("aria-label")).toBe(copy.preview);
+  expect(pre.textContent).toBe("```json\n{}\n```");
+  const preview = getComputedStyle(pre);
   expect(preview.whiteSpace).toBe("pre-wrap");
   expect(preview.paddingTop).toBe("13px");
   expect(preview.backgroundColor).toBe("rgb(1, 2, 3)");
@@ -215,7 +226,7 @@ test("starts closed and empty, with no message and Download disabled", async () 
   await settle(el);
   expect(el.shadowRoot!.querySelector<WtTextarea>("wt-textarea")!.value).toBe("");
   expect(el.shadowRoot!.querySelector<WtTextarea>("wt-textarea")!.error).toBe("");
-  expect(el.shadowRoot!.querySelector('[aria-label="Report preview"]')!.textContent).toBe("");
+  expect(reportPreview(el).textContent).toBe("");
   expect(await messageText(el)).toBeFalsy();
   expect(download(el)!.disabled).toBe(true);
   const downloads: Event[] = [];
@@ -269,7 +280,9 @@ test("loads the Cloud preview once on opening and shows the Cloud copy around it
     words.descriptionReview,
     copy.preview,
   ]);
-  const pre = el.shadowRoot!.querySelector<HTMLElement>("[data-cloud-preview]")!;
+  const block = el.shadowRoot!.querySelector<WtTextPreview>("wt-text-preview[data-cloud-preview]")!;
+  await block.updateComplete;
+  const pre = block.shadowRoot!.querySelector("pre")!;
   expect(pre.getAttribute("aria-label")).toBe(words.preview);
   expect(pre.textContent!.trim()).toBe("box log: 3 lines");
   expect(sendButton(el)!.textContent!.trim()).toBe(words.send);

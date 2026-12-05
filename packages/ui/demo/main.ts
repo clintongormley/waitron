@@ -16,6 +16,7 @@ import "../src/components/wt-disclosure.js";
 import "../src/components/wt-dialog.js";
 import "../src/components/wt-invoice-email-dialog.js";
 import "../src/components/wt-report-dialog.js";
+import "../src/components/wt-text-preview.js";
 import "../src/components/wt-modal.js";
 import "../src/components/wt-form-actions.js";
 import "../src/components/wt-form-error-summary.js";
@@ -397,6 +398,14 @@ const panel = (theme: "light" | "dark") => `
       <wt-button class="open-invoice-email">Open invoice email</wt-button>
     </div>
     <wt-report-dialog></wt-report-dialog>
+    <wt-text-preview label="Example report" text='{
+  "code": "route.dish_not_sent",
+  "source": "device",
+  "version": "1.3.0",
+  "time": 1764936000000,
+  "count": 2,
+  "logs": []
+}'></wt-text-preview>
     <wt-invoice-email-dialog></wt-invoice-email-dialog>
     <wt-disclosure heading="Invoice identifier">
       <div class="invoice-identifier"></div>

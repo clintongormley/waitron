@@ -4,6 +4,7 @@ import { baseStyles, pageTitleStyles } from "@waitron/ui";
 import { resolveInstalledStarterLanguages } from "@waitron/country-packs";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
+import "@waitron/ui/src/components/wt-text-preview.js";
 import { errorStyles } from "../form-styles.js";
 import { modePill, modePillStyles } from "../mode-pill.js";
 import { dispatchProvisionRequested, dispatchSetupGoto, dispatchSetupPatch } from "../events.js";
@@ -73,20 +74,8 @@ export class SetupReviewScreen extends LitElement {
       .report-choice input {
         accent-color: var(--wt-color-primary);
       }
-      h3 {
-        margin: var(--wt-space-3) 0 0;
-        font-size: var(--wt-font-size-sm);
-      }
-      pre {
-        white-space: pre-wrap;
-        overflow-wrap: anywhere;
+      wt-text-preview {
         margin: var(--wt-space-2) 0 0;
-        padding: var(--wt-space-3);
-        border-radius: var(--wt-radius-md);
-        background: var(--wt-color-surface-sunken);
-        color: var(--wt-color-text);
-        font-family: var(--wt-font-family-mono);
-        font-size: var(--wt-font-size-sm);
       }
       .group-header wt-button {
         margin-inline-start: auto;
@@ -272,14 +261,12 @@ export class SetupReviewScreen extends LitElement {
               </p>
               ${
                 this.errorReportExample === undefined
-                  ? html`<p class="group-help">${t("review.error_reports_no_release")}</p>`
-                  : html`<h3>${t("review.error_reports_example")}</h3>
-                      <pre
-                        role="region"
-                        tabindex="0"
-                        aria-label=${t("review.error_reports_example")}
-                      >
-${JSON.stringify(JSON.parse(this.errorReportExample), null, 2)}</pre>`
+                  ? html`<p class="group-help">${t("review.error_reports_no_example")}</p>`
+                  : html`<p class="group-help">${t("review.error_reports_example")}</p>
+                      <wt-text-preview
+                        .label=${t("review.error_reports_example")}
+                        .text=${JSON.stringify(JSON.parse(this.errorReportExample), null, 2)}
+                      ></wt-text-preview>`
               }
             </div>`
           : nothing

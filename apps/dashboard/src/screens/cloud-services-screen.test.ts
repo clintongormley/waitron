@@ -100,10 +100,12 @@ it("shows an example report while reporting is on or off, and keeps it after a c
     });
   });
   const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", { api });
-  const example = () => el.shadowRoot!.querySelector<HTMLElement>("pre[role=region]");
-  await expect.poll(() => example()).not.toBeNull();
+  const example = () =>
+    el
+      .shadowRoot!.querySelector("wt-text-preview")
+      ?.shadowRoot?.querySelector<HTMLElement>("pre[role=region]");
+  await expect.poll(() => example()?.textContent).toBe(JSON.stringify(JSON.parse(body), null, 2));
   expect(example()!.getAttribute("aria-label")).toBe("Example report");
-  expect(example()!.textContent).toBe(JSON.stringify(JSON.parse(body), null, 2));
   expect(getComputedStyle(example()!).whiteSpace).toBe("pre-wrap");
   await expectNoA11yViolations(el);
   click(el, "error-reports-toggle");
@@ -116,7 +118,7 @@ it("shows an example report while reporting is on or off, and keeps it after a c
   expect(example()?.textContent).toBe(JSON.stringify(JSON.parse(body), null, 2));
 });
 
-it("says a build that is not a release sends no reports", async () => {
+it("says there is no example report when the status carries none", async () => {
   const api = new DashboardApi("", async () =>
     Response.json({
       state: "not_connected",
@@ -128,8 +130,8 @@ it("says a build that is not a release sends no reports", async () => {
   const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", { api });
   await expect
     .poll(() => el.shadowRoot!.textContent)
-    .toContain("This build is not a release, so it sends no reports.");
-  expect(el.shadowRoot!.querySelector("pre[role=region]")).toBeNull();
+    .toContain("There is no example report for this version of Waitron.");
+  expect(el.shadowRoot!.querySelector("wt-text-preview")).toBeNull();
 });
 
 it("uses fresh local confirmation for Cloud sign-in and keeps the tab across that retry", async () => {

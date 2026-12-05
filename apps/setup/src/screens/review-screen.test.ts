@@ -83,19 +83,23 @@ it("shows the example report beside the choice, wrapping, and nothing in demo", 
   await expect.element(example).toBeVisible();
   expect(example.element().textContent).toBe(JSON.stringify(JSON.parse(body), null, 2));
   expect(getComputedStyle(example.element()).whiteSpace).toBe("pre-wrap");
+  const label = q(el, "wt-text-preview")!.previousElementSibling!;
+  expect(label.matches("p.group-help")).toBe(true);
+  expect(label.textContent!.trim()).toBe("Example report");
+  expect(el.shadowRoot!.querySelectorAll("h3")).toHaveLength(0);
   el.draft = { ...fullDraft(), mode: "demo" };
   await el.updateComplete;
-  expect(q(el, "pre")).toBeNull();
+  expect(q(el, "wt-text-preview")).toBeNull();
 });
 
-it("says a build that is not a release sends no reports", async () => {
+it("says there is no example report when the status carries none", async () => {
   const { el } = await mountWidget<SetupReviewScreen>("setup-review-screen", {
     draft: { ...fullDraft(), mode: "live" },
   });
   expect(el.shadowRoot!.textContent).toContain(
-    "This build is not a release, so it sends no reports.",
+    "There is no example report for this version of Waitron.",
   );
-  expect(q(el, "pre")).toBeNull();
+  expect(q(el, "wt-text-preview")).toBeNull();
 });
 
 it.each([
