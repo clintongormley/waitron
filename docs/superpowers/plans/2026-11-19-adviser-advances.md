@@ -1475,6 +1475,8 @@ guide's `#pay-window`; tests beside each.
 
 ## Piece 4 (PR 4): an advance paid before the day, on the booking
 
+_2026-12-05: superseded by [the piece 4 plan](2026-12-05-adviser-advances-piece4.md), written against today's code._
+
 **First line of the PR:** "Resets test venues: adds the sale origin 'dashboard' (starting
 migrations rebuilt)."
 
