@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
 import { adjustmentLabel, guestBillLabelsFor, receiptLabelsFor } from "@waitron/country-packs";
 import {
   SUPPORTED_LOCALES,
@@ -6,7 +7,6 @@ import {
   formatClockTime,
   formatMoney,
 } from "@waitron/shared";
-import type { WtLanguageChooser } from "@waitron/ui";
 import { stagedLocaleLabels } from "@waitron/ui/src/i18n/language-chooser.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
@@ -21,7 +21,7 @@ const ownName = (code: string) =>
   stagedLocaleLabels.get(code)!.name;
 const OPENED = "2026-11-26T20:58:00.000Z";
 const when = (locale: string) =>
-  `${formatAbsoluteDate(OPENED, locale)}, ${formatClockTime(OPENED)}`;
+  `${formatAbsoluteDate(OPENED, locale)}, ${formatClockTime(OPENED, undefined, locale)}`;
 
 beforeEach(() => setLocale("en"));
 afterEach(() => {
@@ -82,8 +82,12 @@ const view = (over: Partial<GuestBillSource> = {}): GuestBillView =>
     ...over,
   });
 
+/** Mounts the guest's bill with a host that holds the guest's pick, as Pay does. */
 async function mount(guestBill: GuestBillView = view()) {
   const { el } = await mountWidget<TillGuestBill>("till-guest-bill", { view: guestBill });
+  el.addEventListener("guest-bill-language", (event) => {
+    el.picked = (event as CustomEvent<{ code: string }>).detail.code;
+  });
   return el;
 }
 
@@ -92,13 +96,24 @@ const text = (el: TillGuestBill, selector: string) =>
   root(el).querySelector(selector)?.textContent?.replace(/\s+/g, " ").trim();
 const cells = (el: TillGuestBill, selector: string) =>
   [...root(el).querySelector(selector)!.children].map((cell) => cell.textContent!.trim()).join(" ");
-const chooser = (el: TillGuestBill) =>
-  root(el).querySelector<WtLanguageChooser>("wt-language-chooser");
+type Chip = HTMLElement & { updateComplete: Promise<unknown> };
+const chip = (el: TillGuestBill) =>
+  root(el).querySelector<Chip>('wt-row-actions[data-sheet="guest-language"]');
+const chipText = (el: TillGuestBill) =>
+  chip(el)!.querySelector('[slot="trigger"]')!.textContent!.trim();
+const choices = (el: TillGuestBill) =>
+  [...chip(el)!.querySelectorAll<HTMLElement>("[data-choice]")].map((choice) => ({
+    code: choice.dataset.choice,
+    label: choice.textContent!.trim(),
+  }));
+const menuOpen = (el: TillGuestBill) =>
+  chip(el)!.shadowRoot!.querySelector("[popover]")!.matches(":popover-open");
 
 async function pick(el: TillGuestBill, code: string) {
-  chooser(el)!.dispatchEvent(
-    new CustomEvent("wt-locale-selected", { detail: { code }, bubbles: true, composed: true }),
-  );
+  await chip(el)!.updateComplete;
+  await userEvent.click(chip(el)!.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!);
+  await vi.waitFor(() => expect(menuOpen(el)).toBe(true));
+  await userEvent.click(chip(el)!.querySelector<HTMLElement>(`[data-choice="${code}"]`)!);
   await el.updateComplete;
 }
 
@@ -141,15 +156,17 @@ describe("till-guest-bill", () => {
 
   it("offers each offered language by its own name, and no pill with one language", async () => {
     const el = await mount();
-    expect(chooser(el)!.look).toBe("pill");
-    expect(chooser(el)!.active).toBe("en-GB");
-    expect(chooser(el)!.options).toEqual([
+    expect(chipText(el)).toBe("English");
+    expect(choices(el)).toEqual([
       { code: "en-GB", label: "English" },
       { code: "es-ES", label: ownName("es-ES") },
       { code: "ca-ES", label: ownName("ca-ES") },
     ]);
+    expect(chip(el)!.querySelector('[aria-checked="true"]')!.getAttribute("data-choice")).toBe(
+      "en-GB",
+    );
     const one = await mount(view({ languages: ["es-ES"], language: "es-ES" }));
-    expect(chooser(one)).toBeNull();
+    expect(chip(one)).toBeNull();
   });
 
   it("names every Spanish receipt language in its own language", async () => {
@@ -159,7 +176,7 @@ describe("till-guest-bill", () => {
         language: "es-ES",
       }),
     );
-    expect(chooser(el)!.options!.map(({ label }) => label)).toEqual([
+    expect(choices(el).map(({ label }) => label)).toEqual([
       ownName("es-ES"),
       "English",
       ownName("ca-ES"),
@@ -171,14 +188,9 @@ describe("till-guest-bill", () => {
 
   it("names Galician and Basque on the closed pill in their own language", async () => {
     const el = await mount(view({ languages: ["gl-ES", "eu-ES"], language: "gl-ES" }));
-    const pill = () =>
-      chooser(el)!
-        .shadowRoot!.querySelector('[data-test="lang-trigger"] [part="name"]')!
-        .textContent!.trim();
-    expect(pill()).toBe("Galego");
+    expect(chipText(el)).toBe("Galego");
     await pick(el, "eu-ES");
-    await chooser(el)!.updateComplete;
-    expect(pill()).toBe("Euskara");
+    expect(chipText(el)).toBe("Euskara");
   });
 
   it("prints a set menu dish costing more with a plus", async () => {
@@ -218,7 +230,8 @@ describe("till-guest-bill", () => {
     const el = await mount();
     await pick(el, "ca-ES");
     const labels = guestBillLabelsFor("ca-ES");
-    expect(chooser(el)!.active).toBe("ca-ES");
+    expect(menuOpen(el)).toBe(false);
+    expect(chipText(el)).toBe(ownName("ca-ES"));
     expect(text(el, "h2")).toBe(labels.heading);
     expect(text(el, "[data-guest-when]")).toBe(`Taula 4 · ${when("ca-ES")}`);
     expect(cells(el, "[data-guest-row]")).toBe(`3 Beef burger ${formatMoney("43.50", "ca-ES")}`);
@@ -236,17 +249,48 @@ describe("till-guest-bill", () => {
     expect(text(el, "[data-guest-skip]")).toBe(t("guest_bill.skip", "es"));
   });
 
-  it("keeps the language pick inside itself", async () => {
+  it("reports the guest's pick to its host and leaves the staff language alone", async () => {
     const el = await mount();
-    const outside = vi.fn();
-    document.addEventListener("wt-locale-selected", outside);
-    try {
-      await pick(el, "es-ES");
-    } finally {
-      document.removeEventListener("wt-locale-selected", outside);
-    }
-    expect(outside).not.toHaveBeenCalled();
+    const picks: string[] = [];
+    el.addEventListener("guest-bill-language", (event) =>
+      picks.push((event as CustomEvent<{ code: string }>).detail.code),
+    );
+    await pick(el, "es-ES");
+    expect(picks).toEqual(["es-ES"]);
     expect(currentLocale()).toBe("en");
+  });
+
+  it("writes the time of day in the guest's language", async () => {
+    const el = await mount(view({ languages: ["en-GB", "fi-FI"] }));
+    await pick(el, "fi-FI");
+    const time = formatClockTime(OPENED, undefined, "fi-FI");
+    expect(time).not.toBe(formatClockTime(OPENED));
+    expect(text(el, "[data-guest-when]")).toContain(`, ${time}`);
+  });
+
+  it("names its scrolling area by the guest's heading", async () => {
+    const el = await mount();
+    await pick(el, "ca-ES");
+    const panel = root(el).querySelector<HTMLElement & { bodyLabel: string }>(
+      "wt-full-screen-panel",
+    )!;
+    expect(panel.bodyLabel).toBe(guestBillLabelsFor("ca-ES").heading);
+  });
+
+  it("keeps a long dish's price on a phone's screen", async () => {
+    await page.viewport(390, 844);
+    try {
+      const long = {
+        ...burger,
+        customerName: "Slowroastedmountainbeefburgerwithbluecheeseandcaramelisedonions",
+      };
+      const el = await mount(view({ lines: [long], discounts: [] }));
+      const price = root(el).querySelector("[data-guest-row]")!.lastElementChild!;
+      expect(price.textContent!.trim()).toBe("€14.50");
+      expect(price.getBoundingClientRect().right).toBeLessThanOrEqual(390);
+    } finally {
+      await page.viewport(1280, 900);
+    }
   });
 
   it.each(["[data-guest-skip]", "[data-guest-done]"])(

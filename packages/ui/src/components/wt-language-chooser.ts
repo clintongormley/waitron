@@ -27,9 +27,6 @@ export interface WtLocaleOption {
  * `layout="group"` draws the languages as a labelled row of pressed-state buttons instead, for a
  * menu that already holds it; it loads them as soon as it joins the page, and shows only the
  * active language until they arrive.
- *
- * `look="pill"` draws the menu trigger as a fully rounded outlined pill; the tap box stays at least
- * `--wt-tap-min` tall.
  */
 @customElement("wt-language-chooser")
 export class WtLanguageChooser extends LitElement {
@@ -51,16 +48,6 @@ export class WtLanguageChooser extends LitElement {
 
       .visually-hidden {
         ${visuallyHiddenStyles}
-      }
-
-      :host([look="pill"]) [data-test="lang-trigger"] {
-        --wt-action-radius: var(--wt-radius-full);
-        --wt-button-padding-inline: var(--wt-space-3);
-      }
-
-      :host([look="pill"]) [data-test="lang-trigger"] wt-icon {
-        width: var(--wt-space-4);
-        height: var(--wt-space-4);
       }
 
       :host([layout="group"]) {
@@ -162,9 +149,6 @@ export class WtLanguageChooser extends LitElement {
   /** Menu opens a pop-up. Group and segmented show the choices in a row. */
   @property({ reflect: true }) layout: "menu" | "group" | "segmented" = "menu";
 
-  /** How the menu trigger is drawn; the group layouts ignore it. */
-  @property({ reflect: true }) look: "pill" | undefined = undefined;
-
   @property({ type: Boolean, attribute: "below-only" }) belowOnly = false;
 
   /** The group's visible name, in `group` layout. */
@@ -173,10 +157,6 @@ export class WtLanguageChooser extends LitElement {
   @property({ attribute: false }) loadLocales: () => Promise<WtLocaleOption[]> = async () => [
     ...SUPPORTED_LOCALES,
   ];
-
-  /** The languages offered, named by the caller; given, they name the closed trigger and replace
-   * `loadLocales`. */
-  @property({ attribute: false }) options: readonly WtLocaleOption[] | undefined = undefined;
 
   @state() private open = false;
 
@@ -253,7 +233,7 @@ export class WtLanguageChooser extends LitElement {
 
   async #load(): Promise<void> {
     try {
-      this.locales = this.options === undefined ? await this.loadLocales() : [...this.options];
+      this.locales = await this.loadLocales();
     } catch {
       // Leaving `locales` unset makes the next open fetch again.
     }
@@ -313,7 +293,6 @@ export class WtLanguageChooser extends LitElement {
 
   #label(code: string): string {
     return (
-      this.options?.find((l) => l.code === code)?.label ??
       this.locales?.find((l) => l.code === code)?.label ??
       SUPPORTED_LOCALES.find((l) => l.code === code)?.label ??
       stagedLocaleLabels.get(code)?.name ??

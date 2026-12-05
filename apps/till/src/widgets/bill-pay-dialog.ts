@@ -57,7 +57,7 @@ import {
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { pressIfEnabled } from "../state/pad-keys.js";
 import { guestBillLabelsFor } from "@waitron/country-packs";
-import type { GuestBillView } from "../state/guest-bill.js";
+import { guestLanguage, type GuestBillView } from "../state/guest-bill.js";
 import "./guest-bill.js";
 import { payInput, type PayAmountName } from "./bill-pay-input.js";
 import { payScope } from "./bill-pay-scope.js";
@@ -277,6 +277,7 @@ export class TillBillPayDialog extends LitElement {
   }
   @state() private askingSecondCard = false;
   @state() private rowOpen = false;
+  @state() private guestPick: string | null = null;
   @state() private quietEntry = false;
   @state() private quietTip = false;
   @state() private amountStep: "amount" | "amount-review" | null = null;
@@ -460,6 +461,7 @@ export class TillBillPayDialog extends LitElement {
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
+    if (changed.has("guestBill") && changed.get("guestBill") == null) this.guestPick = null;
     if (this.#cash && !this.busy && !this.confirmationLocked && !this.takesCash) {
       if (this.preview !== null) this.leavePayChild("confirm");
       this.#retireTender();
@@ -1103,7 +1105,7 @@ export class TillBillPayDialog extends LitElement {
       .open=${this.#active}
       .fullScreen=${opening}
       .heading=${opening ? "" : this.#heading()}
-      .ariaLabel=${opening ? (guest === null ? t("action.pay") : guestBillLabelsFor(guest.language).heading) : ""}
+      .ariaLabel=${opening ? (guest === null ? t("action.pay") : guestBillLabelsFor(guestLanguage(guest, this.guestPick)).heading) : ""}
       .dismissible=${!this.busy}
       .beforeClose=${this.#entry ? this.#beforeClose : undefined}
       @wt-close=${(event: Event) => this.#close(event)}
@@ -1124,6 +1126,10 @@ export class TillBillPayDialog extends LitElement {
   #guestBill(view: GuestBillView): TemplateResult {
     return html`<till-guest-bill
       .view=${view}
+      .picked=${this.guestPick}
+      @guest-bill-language=${(event: CustomEvent<{ code: string }>) => {
+        this.guestPick = event.detail.code;
+      }}
       @guest-bill-done=${(event: Event) => {
         event.stopPropagation();
         this.#emit("bill-pay-guest-done");

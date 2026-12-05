@@ -1,5 +1,5 @@
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators.js";
+import { customElement, property } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import {
   adjustmentLabel,
@@ -13,19 +13,20 @@ import {
   formatMoney,
   languageDisplayName,
 } from "@waitron/shared";
-import { baseStyles, type WtLocaleOption } from "@waitron/ui";
+import { baseStyles } from "@waitron/ui";
+import { choiceChip, choiceChipStyles } from "@waitron/ui/src/components/choice-chip.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
-import "@waitron/ui/src/components/wt-language-chooser.js";
 import "@waitron/ui/src/components/wt-placeholder.js";
 import { fill, t } from "../i18n/t.js";
-import type { GuestBillDiscount, GuestBillView } from "../state/guest-bill.js";
+import { guestLanguage, type GuestBillDiscount, type GuestBillView } from "../state/guest-bill.js";
 
 @customElement("till-guest-bill")
 export class TillGuestBill extends LitElement {
   static override styles = [
     baseStyles,
+    choiceChipStyles,
     css`
       :host {
         display: block;
@@ -69,12 +70,16 @@ export class TillGuestBill extends LitElement {
       .row,
       .discount {
         display: grid;
-        grid-template-columns: calc(var(--wt-space-6) - var(--wt-space-1)) 1fr auto;
+        grid-template-columns: calc(var(--wt-space-6) - var(--wt-space-1)) minmax(0, 1fr) auto;
         gap: var(--wt-space-2);
         padding: calc(var(--wt-space-2) + 1px) var(--wt-space-4);
         border-bottom: 1px solid var(--wt-color-border);
         background: var(--wt-color-surface);
         font-variant-numeric: tabular-nums;
+      }
+      .row > :nth-child(2),
+      .discount .label {
+        overflow-wrap: anywhere;
       }
       .discount {
         color: var(--wt-color-text-muted);
@@ -106,26 +111,31 @@ export class TillGuestBill extends LitElement {
   ];
 
   @property({ attribute: false }) view!: GuestBillView;
-  @state() private picked: string | undefined;
+  /** The guest's language pick, held by the host so that its own words can follow it. */
+  @property({ attribute: false }) picked: string | null = null;
 
-  #language(): string {
-    return this.picked ?? this.view.language;
-  }
-
-  #onLocale(event: CustomEvent<{ code: string }>): void {
-    event.stopPropagation();
-    this.picked = event.detail.code;
+  #pick(code: string): void {
+    this.dispatchEvent(new CustomEvent("guest-bill-language", { detail: { code } }));
   }
 
   #done(): void {
     this.dispatchEvent(new CustomEvent("guest-bill-done", { bubbles: true, composed: true }));
   }
 
-  #options(): WtLocaleOption[] {
-    return this.view.languages.map((code) => ({
-      code,
+  #languageChip(language: string) {
+    const choices = this.view.languages.map((code) => ({
+      key: code,
       label: languageDisplayName(code, code, true, installedContentLanguagePresentation()),
     }));
+    const shown = choices.find((choice) => choice.key === language)?.label ?? "";
+    return choiceChip({
+      name: "guest-language",
+      label: fill(t("guest_bill.language_chip"), { language: shown }),
+      heading: t("guest_bill.language"),
+      chosen: language,
+      choices,
+      choose: (code) => this.#pick(code),
+    });
   }
 
   #discount(discount: GuestBillDiscount, language: string) {
@@ -137,25 +147,13 @@ export class TillGuestBill extends LitElement {
 
   override render() {
     const { view } = this;
-    const language = this.#language();
+    const language = guestLanguage(view, this.picked);
     const labels = guestBillLabelsFor(language);
-    const opened = `${formatAbsoluteDate(view.shownAt, language)}, ${formatClockTime(view.shownAt)}`;
-    return html`<wt-full-screen-panel>
+    const opened = `${formatAbsoluteDate(view.shownAt, language)}, ${formatClockTime(view.shownAt, undefined, language)}`;
+    return html`<wt-full-screen-panel .bodyLabel=${labels.heading}>
       <header slot="header">
         <div class="top">
-          ${
-            view.languages.length > 1
-              ? html`<div role="group" aria-label=${t("guest_bill.language")}>
-                  <wt-language-chooser
-                    look="pill"
-                    below-only
-                    .active=${language}
-                    .options=${this.#options()}
-                    @wt-locale-selected=${this.#onLocale}
-                  ></wt-language-chooser>
-                </div>`
-              : nothing
-          }
+          ${view.languages.length > 1 ? this.#languageChip(language) : nothing}
           <wt-button class="skip" variant="ghost" data-guest-skip @click=${this.#done}
             >${t("guest_bill.skip")}</wt-button
           >

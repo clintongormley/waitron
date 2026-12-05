@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { WtLanguageChooser } from "@waitron/ui";
+import { page } from "vitest/browser";
+import { guestBillLabelsFor } from "@waitron/country-packs";
+import type { TabLine } from "../api/kitchen-api.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
-import { guestBillView } from "../state/guest-bill.js";
+import { guestBillView, type GuestBillSource } from "../state/guest-bill.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
 import "./guest-bill.js";
 import type { TillGuestBill } from "./guest-bill.js";
@@ -14,34 +16,34 @@ afterEach(() => {
   setLocale(originalLocale);
 });
 
-const view = guestBillView({
-  lines: [
-    {
-      customerName: "Beef burger",
-      name: "Burg. beef",
-      id: "b1",
-      lineNo: 1,
-      stationId: null,
-      changesAfterSending: null,
-      movable: true,
-      productId: "burger",
-      parentProductId: null,
-      parentLineNo: null,
-      quantity: "1.000",
-      unitPrecision: 0,
-      unitPriceGross: "14.50",
-      servedAt: null,
-      courseId: null,
-      sentAt: null,
-      firedAt: null,
-      state: null,
-      groupId: null,
-      note: null,
-      listId: null,
-      menuItemId: null,
-      portion: true,
-    },
-  ],
+const burger: TabLine = {
+  customerName: "Beef burger",
+  name: "Burg. beef",
+  id: "b1",
+  lineNo: 1,
+  stationId: null,
+  changesAfterSending: null,
+  movable: true,
+  productId: "burger",
+  parentProductId: null,
+  parentLineNo: null,
+  quantity: "1.000",
+  unitPrecision: 0,
+  unitPriceGross: "14.50",
+  servedAt: null,
+  courseId: null,
+  sentAt: null,
+  firedAt: null,
+  state: null,
+  groupId: null,
+  note: null,
+  listId: null,
+  menuItemId: null,
+  portion: true,
+};
+
+const source: GuestBillSource = {
+  lines: [burger],
   discounts: [
     {
       id: "d1",
@@ -62,9 +64,44 @@ const view = guestBillView({
   languages: ["es-ES", "en-GB"],
   language: "es-ES",
   total: null,
+};
+const view = guestBillView(source);
+/** Enough dishes to make the bill scroll on a phone. */
+const long = guestBillView({
+  ...source,
+  lines: Array.from({ length: 30 }, (_, i) => ({
+    ...burger,
+    id: `b${i}`,
+    lineNo: i + 1,
+    productId: `dish-${i}`,
+    customerName: `Dish ${i + 1}`,
+  })),
 });
 
 describe.each(["light", "dark"] as const)("till-guest-bill a11y (%s theme)", (theme) => {
+  it("has no violations on a bill that scrolls on a phone", async () => {
+    await page.viewport(390, 844);
+    try {
+      const { el, host } = await mountWidget<TillGuestBill>(
+        "till-guest-bill",
+        { view: long },
+        theme,
+      );
+      host.style.blockSize = "844px";
+      await el.updateComplete;
+      const body = el
+        .shadowRoot!.querySelector("wt-full-screen-panel")!
+        .shadowRoot!.querySelector<HTMLElement>(".body")!;
+      await expect.poll(() => body.scrollHeight > body.clientHeight).toBe(true);
+      await expect
+        .poll(() => body.getAttribute("aria-label"))
+        .toBe(guestBillLabelsFor("es-ES").heading);
+      await expectNoA11yViolations(host);
+    } finally {
+      await page.viewport(1280, 900);
+    }
+  });
+
   it("has no violations, and marks the guest's part with the guest's language", async () => {
     const { el, host } = await mountWidget<TillGuestBill>("till-guest-bill", { view }, theme);
     await expectNoA11yViolations(host);
@@ -78,12 +115,14 @@ describe.each(["light", "dark"] as const)("till-guest-bill a11y (%s theme)", (th
 
 it("gives the pill and Skip tap boxes at least 44 px tall", async () => {
   const { el } = await mountWidget<TillGuestBill>("till-guest-bill", { view });
-  const chooser = el.shadowRoot!.querySelector<WtLanguageChooser>("wt-language-chooser")!;
-  await chooser.updateComplete;
-  const pill = chooser.shadowRoot!.querySelector<HTMLElement>('[data-test="lang-trigger"]')!;
-  const skip = el.shadowRoot!.querySelector<HTMLElement>("[data-guest-skip]")!;
-  for (const target of [pill, skip]) {
-    const button = target.shadowRoot!.querySelector("button")!;
+  const chip = el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>(
+    'wt-row-actions[data-sheet="guest-language"]',
+  )!;
+  await chip.updateComplete;
+  const pill = chip.shadowRoot!.querySelector<HTMLElement>('button[part="trigger"]')!;
+  const skip = el
+    .shadowRoot!.querySelector<HTMLElement>("[data-guest-skip]")!
+    .shadowRoot!.querySelector("button")!;
+  for (const button of [pill, skip])
     expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
-  }
 });

@@ -103,6 +103,14 @@ export interface GuestBillView {
   failed: boolean;
 }
 
+/** The language the guest's bill is shown in: the guest's pick while it is one the bill offers. */
+export function guestLanguage(
+  view: Pick<GuestBillView, "languages" | "language">,
+  picked: string | null,
+): string {
+  return picked !== null && view.languages.includes(picked) ? picked : view.language;
+}
+
 function worded(discount: PendingDiscountView): GuestBillDiscount {
   const adjustment: WordedAdjustment =
     discount.action === "comp"

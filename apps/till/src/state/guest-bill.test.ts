@@ -8,6 +8,7 @@ import type { BillPaying } from "./table-pay-quote.js";
 import {
   guestBills,
   guestBillView,
+  guestLanguage,
   pastGuestBill,
   showsGuestBill,
   type GuestBillFacts,
@@ -193,6 +194,19 @@ const source = (over: Partial<GuestBillSource> = {}): GuestBillSource => ({
 
 const summary = (view: ReturnType<typeof guestBillView>) =>
   view.rows.map((row) => [row.quantity, row.name, row.price, row.discounts.map(({ id }) => id)]);
+
+describe("guestLanguage", () => {
+  const view = { languages: ["es-ES", "ca-ES"], language: "es-ES" };
+
+  it("follows the guest's pick among the bill's languages", () => {
+    expect(guestLanguage(view, "ca-ES")).toBe("ca-ES");
+  });
+
+  it("keeps the bill's language with no pick, or a pick the bill no longer offers", () => {
+    expect(guestLanguage(view, null)).toBe("es-ES");
+    expect(guestLanguage(view, "gl-ES")).toBe("es-ES");
+  });
+});
 
 describe("guestBillView", () => {
   it("folds identical one-portion dishes at one price, served or not", () => {
