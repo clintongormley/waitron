@@ -208,9 +208,9 @@ export const catalanDevices = {
   "device_profiles.cash_drawer_default": "Calaix de caixa predeterminat",
   "device_profiles.invoice_default": "Impressora de factures predeterminada",
   "device_profiles.a4_choice": "{name} · A4",
-  "device_profiles.default_none": "Cap de predeterminat",
+  "device_profiles.default_none": "Sense predeterminat",
   "device_profiles.no_drawer_attached": "sense calaix connectat",
-  "device_profiles.err_default_not_listed": "Tria un element de la llista o «Cap de predeterminat»",
+  "device_profiles.err_default_not_listed": "Tria un element de la llista o «Sense predeterminat»",
   "device_profiles.err_no_cash_drawer":
     "Una impressora que has afegit no té cap calaix de caixa connectat. Indica primer a «Impressores» que en té un",
   "device_profiles.card_readers": "Lectors de targetes",

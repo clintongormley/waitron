@@ -668,7 +668,7 @@ export const ALERT_MESSAGES: Readonly<
   "device.battery_low": {
     en: "Device “{device}” battery is low ({percent}%). Charge it.",
     es: "La batería del dispositivo «{device}» está baja ({percent} %). Cárgalo.",
-    "ca-ES": "Queda poca bateria al dispositiu «{device}» ({percent} %). Carrega’l.",
+    "ca-ES": "Queda poca bateria al dispositiu «{device}» ({percent}\u00a0%). Carrega’l.",
   },
   "reader.battery_low": {
     en: "Card reader “{reader}” battery is low ({percent}%). Charge it to avoid interruptions at the till.",
