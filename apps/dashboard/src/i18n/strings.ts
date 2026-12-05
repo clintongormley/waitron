@@ -4618,7 +4618,7 @@ export const en = {
   "menu_patch.put_live": "Put live now",
   "menu_patch.reload": "Reload",
   "menu_patch.base_changed_live":
-    "Version {liveNumber} went live while you were patching. Changes that still fit are kept.",
+    "Version {liveNumber} went live while you were patching. Changes that still fit can be kept.",
   "menu_patch.dropped_one": "1 change no longer fits the live version and was dropped.",
   "menu_patch.dropped_many": "{count} changes no longer fit the live version and were dropped.",
   "menu_patch.trimmed_one": "1 change lost what was typed in a language that was removed.",
@@ -8034,7 +8034,7 @@ export const es: Record<StringKey, string> = {
   "printers.delete_bluetooth_warning_named":
     "{printer} se eliminó de Waitron, pero puede seguir vinculada a {agent}.",
   "printers.delete_bluetooth_warning":
-    "{printer} se eliminó de Waitron, pero puede seguir vinculada a una caja.",
+    "{printer} se eliminó de Waitron, pero puede seguir vinculada a un servidor.",
   "printers.bluetooth_reason.wrong_pin": "el PIN no es correcto",
   "printers.bluetooth_reason.pin_needed": "esta impresora necesita un PIN",
   "printers.bluetooth_reason.pin_too_slow": "la impresora dejó de esperar el PIN",
@@ -10057,7 +10057,7 @@ export const es: Record<StringKey, string> = {
   "menu_patch.put_live": "Publicar la corrección",
   "menu_patch.reload": "Volver a cargar",
   "menu_patch.base_changed_live":
-    "La versión {liveNumber} se ha publicado mientras corregías la carta. Se conservan las correcciones que todavía encajan.",
+    "La versión {liveNumber} se ha publicado mientras corregías la carta. Las correcciones que todavía encajan se pueden conservar.",
   "menu_patch.dropped_one": "1 corrección ya no encaja en la versión publicada y se ha descartado.",
   "menu_patch.dropped_many":
     "{count} correcciones ya no encajan en la versión publicada y se han descartado.",

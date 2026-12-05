@@ -493,7 +493,7 @@ it("has English and Spanish copy for a publish refused because the menu changed"
 it("has English and Spanish copy for each refusal of a live menu patch", () => {
   const english: Record<string, string> = {
     "menu_patch.base_changed":
-      "Another version went live while you were patching. Changes that still fit are kept.",
+      "Another version went live while you were patching. Changes that still fit can be kept.",
     "menu_patch.declarations_changed":
       "Allergens, diets or scheduled versions changed while you were reviewing. Nothing was put live.",
     "menu_patch.unchanged": "These values are already live. Nothing was saved.",
@@ -503,7 +503,7 @@ it("has English and Spanish copy for each refusal of a live menu patch", () => {
   };
   const spanish: Record<string, string> = {
     "menu_patch.base_changed":
-      "Otra versión se ha publicado mientras corregías la carta. Se conservan las correcciones que todavía encajan.",
+      "Otra versión se ha publicado mientras corregías la carta. Las correcciones que todavía encajan se pueden conservar.",
     "menu_patch.declarations_changed":
       "Los alérgenos, las dietas o las versiones programadas han cambiado mientras revisabas. No se ha publicado nada.",
     "menu_patch.unchanged": "Estos valores ya están publicados. No se ha guardado nada.",

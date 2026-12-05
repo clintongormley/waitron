@@ -351,8 +351,8 @@ export const CODE_MESSAGES: Readonly<
     es: "Esta carta ha cambiado después de mostrar la vista previa, así que no se ha publicado.",
   },
   "menu_patch.base_changed": {
-    en: "Another version went live while you were patching. Changes that still fit are kept.",
-    es: "Otra versión se ha publicado mientras corregías la carta. Se conservan las correcciones que todavía encajan.",
+    en: "Another version went live while you were patching. Changes that still fit can be kept.",
+    es: "Otra versión se ha publicado mientras corregías la carta. Las correcciones que todavía encajan se pueden conservar.",
   },
   "menu_patch.declarations_changed": {
     en: "Allergens, diets or scheduled versions changed while you were reviewing. Nothing was put live.",
