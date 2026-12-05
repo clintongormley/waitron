@@ -10,8 +10,14 @@ export { recordVoid } from "./record-void.js";
 export { recordCorrection } from "./record-correction.js";
 export type { RecordCorrectionInput } from "./record-correction.js";
 export { recordReplacement } from "./record-replacement.js";
-export { recordCustomerCorrection } from "./record-customer-correction.js";
-export type { RecordCustomerCorrectionInput } from "./record-customer-correction.js";
+export {
+  recordCustomerCorrection,
+  requireCustomerCorrectable,
+} from "./record-customer-correction.js";
+export type {
+  CustomerCorrectable,
+  RecordCustomerCorrectionInput,
+} from "./record-customer-correction.js";
 export { sameCustomer } from "./same-customer.js";
 export {
   correctionTargetFor,

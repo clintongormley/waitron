@@ -19,7 +19,7 @@ import {
 } from "./correction-eligibility.js";
 import { readCorrectionAdmission } from "./correction-history.js";
 import { correctionTargetFor, earlierCorrectionsOf, latestVersionOf } from "./correction-target.js";
-import { latestVersionFigures } from "./restatement-figures.js";
+import { latestVersionFigures, type Figures } from "./restatement-figures.js";
 import {
   checkedCounterparty,
   requireRecipientAddress,
@@ -118,45 +118,11 @@ export async function recordCustomerCorrection(
   requireFullInvoiceCorrection(target.counterpartyTaxId, targetId);
   refuseCorrectiveTarget(target);
 
-  const latestId = await latestVersionOf(tx, targetId);
-  const earlier = await earlierCorrectionsOf(tx, targetId);
-  const figures = await latestVersionFigures(tx, latestId, target, earlier.corrections);
-  if (decimalToCents(figures.total) <= 0) {
-    throw new AppError("sale.correction_unsupported", { saleId: targetId });
-  }
-  const [latest] = await tx
-    .select({
-      counterpartyTaxId: sales.counterpartyTaxId,
-      counterpartyLegalName: sales.counterpartyLegalName,
-      counterpartyCountryCode: sales.counterpartyCountryCode,
-      counterpartyIdentifierType: sales.counterpartyIdentifierType,
-      counterpartyIdentifierCountryCode: sales.counterpartyIdentifierCountryCode,
-      counterpartyAddress: sales.counterpartyAddress,
-    })
-    .from(sales)
-    .where(eq(sales.id, latestId));
-  const latestCustomer = storedCounterparty(latest!);
-  if (latestCustomer === null || !sameCustomer(latestCustomer, input.counterparty)) {
-    throw new AppError("sale.customer_different", { saleId: targetId });
-  }
-  const [byDifferences] = await tx
-    .select({ id: sales.id })
-    .from(sales)
-    .where(
-      and(
-        // A replacement's own correctives and those of the invoice it replaced.
-        correctivesOf(
-          sql`${sales}`,
-          sql`${target.replacesOriginal ? target.correctsSaleId : targetId}`,
-        ),
-        eq(sales.replacesOriginal, false),
-        isNull(sales.restatesSaleId),
-      ),
-    )
-    .limit(1);
-  if (byDifferences !== undefined) {
-    throw new AppError("sale.customer_fix_after_difference", { saleId: targetId });
-  }
+  const { latestId, figures, latest } = await requireCustomerCorrectable(
+    tx,
+    targetId,
+    input.counterparty,
+  );
 
   const counterparty = checkedCounterparty(backend, input.counterparty);
   requireRecipientAddress(input.recipientAddress);
@@ -171,7 +137,7 @@ export async function recordCustomerCorrection(
   // Compared as the insert below stores them, so a fix that changes nothing takes no number.
   if (
     (Object.keys(customer) as (keyof typeof customer)[]).every(
-      (key) => customer[key] === latest![key],
+      (key) => customer[key] === latest[key],
     )
   ) {
     throw new AppError("sale.customer_unchanged", { saleId: targetId });
@@ -266,4 +232,76 @@ export async function recordCustomerCorrection(
   );
 
   return { saleId, fiscal };
+}
+
+const customerColumns = {
+  counterpartyTaxId: sales.counterpartyTaxId,
+  counterpartyLegalName: sales.counterpartyLegalName,
+  counterpartyCountryCode: sales.counterpartyCountryCode,
+  counterpartyIdentifierType: sales.counterpartyIdentifierType,
+  counterpartyIdentifierCountryCode: sales.counterpartyIdentifierCountryCode,
+  counterpartyAddress: sales.counterpartyAddress,
+};
+
+/** What a customer correction restates: the latest version, its figures and the customer it names. */
+export interface CustomerCorrectable {
+  latestId: SaleId;
+  figures: Figures;
+  latest: { [K in keyof typeof customerColumns]: (typeof sales.$inferSelect)[K] };
+}
+
+/**
+ * The refusals of {@link recordCustomerCorrection} that its invoice's history decides, in its order,
+ * for the full invoice `targetId` (`correctionTargetFor`'s answer, existing): corrections that do
+ * not add up to the latest version's figures (`sale.correction_history_unusable`); one standing at
+ * zero (`sale.correction_unsupported`); with `counterparty`, another customer
+ * (`sale.customer_different`); one holding a correction by differences
+ * (`sale.customer_fix_after_difference`).
+ */
+export async function requireCustomerCorrectable(
+  tx: Transaction,
+  targetId: SaleId,
+  counterparty?: Counterparty,
+): Promise<CustomerCorrectable> {
+  const [target] = await tx
+    .select({
+      total: sales.total,
+      vatBreakdown: sales.vatBreakdown,
+      correctsSaleId: sales.correctsSaleId,
+      replacesOriginal: sales.replacesOriginal,
+    })
+    .from(sales)
+    .where(eq(sales.id, targetId));
+  const latestId = await latestVersionOf(tx, targetId);
+  const earlier = await earlierCorrectionsOf(tx, targetId);
+  const figures = await latestVersionFigures(tx, latestId, target!, earlier.corrections);
+  if (decimalToCents(figures.total) <= 0) {
+    throw new AppError("sale.correction_unsupported", { saleId: targetId });
+  }
+  const [latest] = await tx.select(customerColumns).from(sales).where(eq(sales.id, latestId));
+  if (counterparty !== undefined) {
+    const latestCustomer = storedCounterparty(latest!);
+    if (latestCustomer === null || !sameCustomer(latestCustomer, counterparty)) {
+      throw new AppError("sale.customer_different", { saleId: targetId });
+    }
+  }
+  const [byDifferences] = await tx
+    .select({ id: sales.id })
+    .from(sales)
+    .where(
+      and(
+        // A replacement's own correctives and those of the invoice it replaced.
+        correctivesOf(
+          sql`${sales}`,
+          sql`${target!.replacesOriginal ? target!.correctsSaleId : targetId}`,
+        ),
+        eq(sales.replacesOriginal, false),
+        isNull(sales.restatesSaleId),
+      ),
+    )
+    .limit(1);
+  if (byDifferences !== undefined) {
+    throw new AppError("sale.customer_fix_after_difference", { saleId: targetId });
+  }
+  return { latestId, figures, latest: latest! };
 }

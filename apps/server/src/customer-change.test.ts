@@ -269,7 +269,33 @@ describe("GET /api/transactions/:saleId/customer-change", () => {
 
     const zero = await fixture.fullInvoice(venue, { cash: "37.00" });
     await goodwillBack(zero.saleId, "37.00");
-    expect((await read(zero.saleId)).json).toMatchObject({ customer: HARBOUR, offered: false });
+    // Credited to zero by differences: the write refuses it as a correction by differences.
+    expect((await read(zero.saleId)).json).toMatchObject({
+      customer: HARBOUR,
+      offered: false,
+      refusal: { code: "sale.customer_fix_after_difference" },
+    });
+    expect(await change(zero.saleId, renamed("Harbour Foods Ltd"))).toMatchObject({
+      status: 409,
+      json: { code: "sale.customer_fix_after_difference" },
+    });
+  });
+
+  it("does not offer a change once a correction by differences is filed, naming the write's refusal", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    await goodwillBack(saleId, "1.10");
+
+    const shown = await read(saleId);
+    expect(shown.status, JSON.stringify(shown.json)).toBe(200);
+    expect(shown.json).toMatchObject({
+      customer: HARBOUR,
+      offered: false,
+      refusal: { code: "sale.customer_fix_after_difference" },
+    });
+    expect(await change(saleId, renamed("Harbour Foods Ltd"))).toMatchObject({
+      status: 409,
+      json: { code: "sale.customer_fix_after_difference" },
+    });
   });
 
   it("offers a paid full invoice's change from its replacement's row, as from the invoice's", async () => {
