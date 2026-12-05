@@ -19,24 +19,32 @@ type InvoiceRow = Pick<typeof saleLines.$inferSelect, "id" | "setMenuRole" | "se
 type Sale = typeof sales.$inferSelect;
 
 /**
- * The lines `sale` prints, as `linesOf` builds a sale's own: a restatement prints its invoice's
- * lines with what its versions gave back taken off them, and `restated` holds its corrected bill;
- * any other sale prints its own, with `restated` null.
+ * The total, VAT split and lines `sale` prints, its lines as `linesOf` builds a sale's own: a
+ * restatement prints its corrected bill's total and split, and its invoice's lines with what its
+ * versions gave back taken off them; any other sale prints its own.
  */
 export async function readVersionLines<Lines extends { lines: TillSaleLine[] }>(
   tx: Transaction,
   sale: Sale,
   linesOf: (sale: Sale) => Promise<{ dishes: readonly InvoiceRow[]; lines: Lines }>,
 ): Promise<{
-  restated: RestatedInvoice | null;
+  total: Decimal;
+  vatBreakdown: RestatedInvoice["vatBreakdown"] | Sale["vatBreakdown"];
   lines: Lines & { reductions?: RestatedInvoice["reductions"] };
 }> {
   const restated = await readRestatedInvoice(tx, sale);
-  if (restated === null) return { restated, lines: (await linesOf(sale)).lines };
+  if (restated === null) {
+    return {
+      total: centsToDecimal(sale.total),
+      vatBreakdown: sale.vatBreakdown,
+      lines: (await linesOf(sale)).lines,
+    };
+  }
   const [invoice] = await tx.select().from(sales).where(eq(sales.id, sale.correctsSaleId!));
   const printed = await linesOf(invoice!);
   return {
-    restated,
+    total: restated.total,
+    vatBreakdown: restated.vatBreakdown,
     lines: {
       ...printed.lines,
       lines: withRestatedDiscounts(printed.lines.lines, printed.dishes, restated),
@@ -53,7 +61,7 @@ export async function readVersionLines<Lines extends { lines: TillSaleLine[] }>(
  * core's `setMenuPartsLeft`. A full
  * invoice's lines state filed figures instead (`filedAfter`).
  */
-export function withRestatedDiscounts(
+function withRestatedDiscounts(
   lines: readonly TillSaleLine[],
   dishes: readonly InvoiceRow[],
   restated: RestatedInvoice,

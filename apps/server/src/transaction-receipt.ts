@@ -191,7 +191,7 @@ export async function readTransactionReceipt(
     .where(eq(sales.id, saleId));
   if (issued === undefined) throw new AppError("sale.not_found", { saleId });
   const { sale } = issued;
-  const { restated, lines } = await readVersionLines(tx, sale, (printed) =>
+  const { total, vatBreakdown, lines } = await readVersionLines(tx, sale, (printed) =>
     printedLines(tx, printed),
   );
   const filed = await backend.filedReceiptFor(tx, brandSaleId(saleId));
@@ -222,8 +222,8 @@ export async function readTransactionReceipt(
     namesLocale: sale.invoiceLocales[0]!,
     invoiceNumber: formatInvoiceNumber(issued.code, sale.invoiceNumber),
     issuedAt: new Date(sale.issuedAt).toISOString(),
-    total: restated?.total ?? centsToDecimal(sale.total),
-    vatBreakdown: restated?.vatBreakdown ?? sale.vatBreakdown,
+    total,
+    vatBreakdown,
     ...lines,
     ...(await readSalePayments(tx, sale, issued.settlementId !== null)),
     ...receiptQr(backend, filed?.verificationUrl),

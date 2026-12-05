@@ -73,7 +73,7 @@ async function readDocument(
   if (issued === undefined) throw new AppError("invoice_delivery.not_found", {});
   const { sale } = issued;
   if (!admits(sale)) throw new AppError("invoice_delivery.full_invoice_required", {});
-  const { restated, lines } = await readVersionLines(tx, sale, (printed) =>
+  const { total, vatBreakdown, lines } = await readVersionLines(tx, sale, (printed) =>
     documentLines(tx, printed),
   );
   const filed = await backend.filedReceiptFor(tx, brandSaleId(saleId));
@@ -134,8 +134,8 @@ async function readDocument(
       invoiceNumber: formatInvoiceNumber(issued.code, sale.invoiceNumber),
       issuedAt: new Date(sale.issuedAt).toISOString(),
       issuedOffsetMinutes: sale.issuedOffsetMinutes,
-      total: restated?.total ?? centsToDecimal(sale.total),
-      vatBreakdown: restated?.vatBreakdown ?? sale.vatBreakdown,
+      total,
+      vatBreakdown,
       ...lines,
       ...(await readSalePayments(tx, sale, issued.settlementId !== null)),
       ...receiptQr(backend, filed?.verificationUrl),
