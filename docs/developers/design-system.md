@@ -7313,32 +7313,34 @@ button returns to the screen that opened it. After a reload or direct link, that
 the current entry.
 At a table, Pay, Split equally and the guest's share add steps under `/payment/`. Back from
 the share returns to Split equally, then to Pay and the bill. Leaving Pay with an edited amount
-asks whether to keep editing. Cash adds `/payment/cash` to the table or separate Counter Pay
-address. At a table and in separate Counter Pay, Other card machine and the confirmation over
-either method add `/payment/other-card` and `/payment/confirm`. Back and Escape from confirmation
-return to the method, with a discard question for an edited tip. Back and Escape from the method
-return to Pay, the same guest's share or the dish review you opened the method from. Items and
-its review add `/payment/items` and `/payment/items-review` at a table and in separate Counter Pay.
-Back and Escape take you from review to Items and then Pay, keeping your picks. The discard
-question on an edited payment method keeps the choices on the screen beneath it. In those same
-Pay windows, the second-card question adds `/payment/second-card`. Back and Escape return
-to the same form with its choices intact. **Take another** removes the question’s step before
-continuing the payment. QR adds `/payment/qr` from the full Pay form and its confirmation,
-including the part-paid form opened from Find a bill. The camera adds the same step from the
-second-card question or from a confirmation with its own step. Back, Escape and the camera’s
-Back button return to the screen beneath it with its choices intact. A scan removes the
-camera’s step before sending the equipment pick.
-From a Pay form or guest's share with its own address, **View acknowledgment** adds
-`/payment/refund-acknowledgment` once the box has sent the completed refund's acknowledgment.
+asks whether to keep editing. The Counter Pay panel opens from the Counter screen and sits beside
+the order on a wide till. Separate Counter Pay opens on its own, including on a phone and from
+Find a bill.
+In table Pay and in the Counter Pay panel, Cash and Other card machine add `/payment/cash` and `/payment/other-card`. Confirmation over either method adds
+`/payment/confirm`.
+Back and Escape return from confirmation to the method, with a discard question for an edited tip.
+Back and Escape from the method return to the screen you opened it from. If you choose Keep editing,
+your choices stay on the method’s screen. In table Pay and in the Counter Pay panel, the
+second-card question adds `/payment/second-card`. Back and Escape return to the same form with
+its choices intact. **Take another** removes the question’s step before continuing the payment.
+Items and its review add `/payment/items` and `/payment/items-review` at a table and in separate
+Counter Pay. Back and Escape take you from review to Items and then Pay, keeping your picks.
+On a handheld, the camera adds `/payment/qr` from `/payment/pay`, `/payment/confirm` or
+`/payment/second-card` at a table or in separate Counter Pay, including the part-paid form
+opened from Find a bill. Back, Escape and the camera’s Back button return to the screen beneath
+it with its choices intact. A scan removes the camera’s step before sending the equipment pick.
+At a table and in separate Counter Pay, **View acknowledgment** adds `/payment/refund-acknowledgment`
+from a Pay form or guest's share with its own address once the box has sent the acknowledgment.
 Cash and Other card machine confirmations with their own address add the same step, including
 confirmations you open from dish review at a table. Dish review also adds the step at a table
-and in separate Counter Pay. The full-form confirmation in separate Counter Pay adds it from `/payment/pay`.
+and in separate Counter Pay. The full-form confirmation in separate Counter Pay adds it from
+`/payment/pay`.
 When the acknowledgment adds a step, browser Back, Escape and the acknowledgment's **Back**
 return you to the screen beneath it with your choices intact and focus on **View acknowledgment**.
 While confirmation is locked on **Check again**, the acknowledgment’s **Back** closes it in place.
-After a part payment in Pay with its own address, **Paid** and **Take the next** add
-`/payment/paid`. Browser Back, Escape and the **Pay** button in Paid's top bar return to Pay
-for what is still due. After an equal share, the next guest's share opens. **Next** and
+After a part payment at a table or in separate Counter Pay with its own address, **Paid** and
+**Take the next** add `/payment/paid`. Browser Back, Escape and the **Pay** button in Paid's top
+bar return to Pay for what is still due. After an equal share, the next guest's share opens. **Next** and
 **Pay the rest** remove the Paid step as they open the next form. **Back to Table** and
 **Close** leave Pay.
 After the final payment, the receipt takes the current payment entry and Back

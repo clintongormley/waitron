@@ -344,11 +344,10 @@ export class TillBillPayDialog extends LitElement {
     )
       return false;
     if (reason === "escape" && this.#paidStep && this.#backFromChild("paid")) return false;
-    const child =
-      this.#separatePay && this.askingSecondCard
-        ? "second-card"
-        : (this.#tenderChild() ??
-          (this.#opening && this.#separatePay ? this.#itemsChild() : undefined));
+    const child = this.askingSecondCard
+      ? "second-card"
+      : (this.#tenderChild() ??
+        (this.#opening && this.#separatePay ? this.#itemsChild() : undefined));
     if (reason === "escape" && child) {
       this.#backFromChild(this.preview === null ? child : "confirm");
       return false;
@@ -496,7 +495,7 @@ export class TillBillPayDialog extends LitElement {
 
   override willUpdate(changed: PropertyValues<this>): void {
     if (this.#cash && !this.busy && !this.confirmationLocked && !this.takesCash) {
-      if (this.#separatePay && this.preview !== null) this.leavePayChild("confirm");
+      if (this.preview !== null) this.leavePayChild("confirm");
       this.#retireTender();
       if (this.#entryBaseline?.method === "cash") {
         this.#entryBaseline = { ...this.#entryBaseline, method: this.#methods()[0] ?? "card" };
@@ -513,8 +512,7 @@ export class TillBillPayDialog extends LitElement {
       changed.get("preview") == null &&
       this.#tenderChild() &&
       !this.confirmationLocked &&
-      !this.busy &&
-      this.#separatePay
+      !this.busy
     )
       this.payHistory?.enterPayChild("confirm");
     if (changed.has("way") || changed.has("handheld")) this.chosenWay = this.way ?? "whole";
@@ -963,7 +961,7 @@ export class TillBillPayDialog extends LitElement {
     }
     if (this.method !== "cash" && !this.confirmationLocked && this.#cardInProgress()) {
       this.askingSecondCard = true;
-      if (this.#separatePay) this.payHistory?.enterPayChild("second-card");
+      this.payHistory?.enterPayChild("second-card");
       await this.#focusButton("[data-pay-card-ask-take]");
       return;
     }
@@ -1551,8 +1549,7 @@ export class TillBillPayDialog extends LitElement {
     } else this.#beforeManual = this.#draft();
     this.method = method;
     this.quietEntry = true;
-    if (method === "cash") this.payHistory?.enterPayChild("cash");
-    else if (this.#separatePay) this.payHistory?.enterPayChild("other-card");
+    this.payHistory?.enterPayChild(method === "cash" ? "cash" : "other-card");
     this.#changedDraft();
   }
 
