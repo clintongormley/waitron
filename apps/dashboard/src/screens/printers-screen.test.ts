@@ -426,6 +426,12 @@ function deepQuery(root: ShadowRoot | HTMLElement, sel: string): HTMLElement | n
   return null;
 }
 const q = (el: PrintersScreen, sel: string) => deepQuery(el.shadowRoot!, sel);
+function printerRowLink(el: PrintersScreen, id: string): HTMLElement {
+  return q(el, `[data-test="printer-row-${id}"]`)!
+    .closest("tr")!
+    .querySelector<HTMLElement>(".row-activate")!;
+}
+
 /** Closes the details window as a person would: its Close, or Escape while the form shows no
  * Close. Either may ask first; it does not wait for the window. */
 function pressCloseDetails(el: PrintersScreen): void {
@@ -484,7 +490,7 @@ async function openPrinterDetails(el: PrintersScreen, id = "p1"): Promise<void> 
       await flush(el);
     }
     await selectTab(el, "printers");
-    q(el, `[data-test="printer-row-${id}"]`)!.click();
+    printerRowLink(el, id).click();
     await flush(el);
   }
 }
@@ -495,7 +501,7 @@ async function openPrinter(el: PrintersScreen, id = "p1"): Promise<void> {
 }
 async function openCalibration(el: PrintersScreen, id = "p1"): Promise<void> {
   await selectTab(el, "printers");
-  q(el, `[data-test="printer-row-${id}"]`)!.click();
+  printerRowLink(el, id).click();
   await flush(el);
   q(el, "[data-test=calibrate-printer-details]")!.click();
   await flush(el);
@@ -579,7 +585,7 @@ describe("guided printer calibration", () => {
     const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
     await flush(el);
     await selectTab(el, "printers");
-    q(el, `[data-test="printer-row-${id}"]`)!.click();
+    printerRowLink(el, id).click();
     await flush(el);
     q(el, "[data-test=calibrate-printer-details]")!.click();
     await flush(el);
@@ -1049,7 +1055,7 @@ describe("guided printer calibration", () => {
     });
     await flush(el);
     await selectTab(el, "printers");
-    q(el, "[data-test=printer-row-p1]")!.click();
+    printerRowLink(el, "p1").click();
     await flush(el);
     openDetailsEdit(el);
     await flush(el);
@@ -1088,7 +1094,7 @@ describe("guided printer calibration", () => {
     const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
     await flush(el);
     await selectTab(el, "printers");
-    q(el, "[data-test=printer-row-p1]")!.click();
+    printerRowLink(el, "p1").click();
     await flush(el);
     openDetailsEdit(el);
     await flush(el);
@@ -1690,7 +1696,7 @@ describe("printers-screen", () => {
     const api = Object.assign(stubApi(), { liveData });
     const { el } = await mountSharedPrinter(api);
     await flush(el);
-    q(el, "[data-test=printer-row-p1]")!.click();
+    printerRowLink(el, "p1").click();
     await flush(el);
     openDetailsEdit(el);
     await flush(el);
@@ -1880,7 +1886,7 @@ describe("printers-screen", () => {
 
     expect(text(el, "[data-test=printer-agent-p1]")).toBe("Sin observaciones recientes");
     expect(text(el, "[data-test=printer-agent-p2]")).toBe("—");
-    q(el, "[data-test=printer-row-p1]")!.click();
+    printerRowLink(el, "p1").click();
     await flush(el);
     expect(text(el, "[data-test=printer-transport-p1]")).toBe(
       transportName("network_tcp", "es-ES"),
@@ -1888,13 +1894,13 @@ describe("printers-screen", () => {
     expect(text(el, "[data-test=printer-connection-p1]")).toBe("Cualquier agente del local");
     pressCloseDetails(el);
     await flush(el);
-    q(el, "[data-test=printer-row-p2]")!.click();
+    printerRowLink(el, "p2").click();
     await flush(el);
     expect(text(el, "[data-test=printer-transport-p2]")).toBe(transportName("cloud_poll", "es-ES"));
     expect(text(el, "[data-test=printer-connection-p2]")).toBe("Directa (sin agente)");
     pressCloseDetails(el);
     await flush(el);
-    q(el, "[data-test=printer-row-p3]")!.click();
+    printerRowLink(el, "p3").click();
     await flush(el);
     expect(text(el, "[data-test=printer-detail-connected-through]")).toBe("Kitchen agent");
   });
@@ -3952,7 +3958,7 @@ describe("printers-screen", () => {
     const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
     await flush(el);
     await selectTab(el, "printers");
-    q(el, "[data-test=printer-row-p1]")!.click();
+    printerRowLink(el, "p1").click();
     await flush(el);
     openDetailsEdit(el);
     await flush(el);
@@ -4039,7 +4045,7 @@ describe("printers-screen", () => {
     const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
     await flush(el);
     await selectTab(el, "printers");
-    q(el, "[data-test=printer-row-p3]")!.click();
+    printerRowLink(el, "p3").click();
     await flush(el);
 
     expect(text(el, "[data-test=printer-section-connection]")).toContain("SN-1");
@@ -4060,7 +4066,7 @@ describe("printers-screen", () => {
     const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
     await flush(el);
     await selectTab(el, "printers");
-    q(el, "[data-test=printer-row-p2]")!.click();
+    printerRowLink(el, "p2").click();
     await flush(el);
 
     // p2 is cloud_poll + inactive: host/port/localKey are empty, pollId is "poll-1".
@@ -4086,7 +4092,7 @@ describe("printers-screen", () => {
     const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
     await flush(el);
     await selectTab(el, "printers");
-    q(el, "[data-test=printer-row-p2]")!.click();
+    printerRowLink(el, "p2").click();
     await flush(el);
 
     expect(text(el, "[data-test=printer-section-connection]")).toContain("poll-1");
@@ -4182,14 +4188,17 @@ it("Enter guards a pending details save and allows retry after rejection", async
 });
 
 describe("printer settings table layout", () => {
-  it("draws a printer's name in the brand's text colour, not the button colour", async () => {
+  it("draws a printer's name as ordinary table text and the queue link in the brand colour", async () => {
     const api = stubApi({ listPrinters: vi.fn().mockResolvedValue(printers) });
     const { el, host } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
     await flush(el);
     await selectTab(el, "printers");
     host.style.setProperty("--wt-color-primary", "rgb(1, 2, 3)");
     host.style.setProperty("--wt-color-primary-text", "rgb(4, 5, 6)");
-    const button = q(el, "[data-test=printer-row-p1]")!.shadowRoot!.querySelector("button")!;
+    host.style.setProperty("--wt-color-text", "rgb(7, 8, 9)");
+    expect(getComputedStyle(q(el, "[data-test=printer-row-p1]")!).color).toBe("rgb(7, 8, 9)");
+    await selectTab(el, "queue");
+    const button = q(el, "[data-test=job-printer-j1]")!.shadowRoot!.querySelector("button")!;
     expect(getComputedStyle(button).color).toBe("rgb(4, 5, 6)");
   });
 
@@ -4875,22 +4884,34 @@ function selectedTab(el: PrintersScreen): string {
   return (q(el, "wt-tabs") as HTMLElement & { value: string }).value;
 }
 
-it("opens a printer's details in a window over the Printers tab, and closing returns to the tab", async () => {
-  history.replaceState(null, "", "/printers/view/printers");
+it("opens a printer row link after slight pointer movement and Close returns to its tab", async () => {
+  history.replaceState(null, "", "/devices");
+  history.pushState(null, "", "/printers/view/printers");
   const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
     api: stubApi(),
   });
   await flush(el);
-  q(el, "[data-test=printer-row-p1]")!.click();
-  await flush(el);
-  expect(detailsOpen(el)).toBe(true);
-  expect(q(el, "wt-tabs")).not.toBeNull();
+  const row = q(el, "[data-test=printer-row-p1]")!.closest("tr")!;
+  const links = [...row.querySelectorAll<HTMLAnchorElement>('a[href]:not([aria-hidden="true"])')];
+  expect(links.map((link) => [link.pathname, link.getAttribute("aria-label")])).toEqual([
+    ["/printers/view/printers/printer/p1", `${t("printers.open")}: Kitchen`],
+  ]);
+  const link = links[0]!;
+  const push = vi.spyOn(history, "pushState");
+  await userEvent.dragAndDrop(link, link, {
+    sourcePosition: { x: 8, y: 12 },
+    targetPosition: { x: 20, y: 12 },
+  });
+  await expect.poll(() => detailsOpen(el)).toBe(true);
   expect(selectedTab(el)).toBe("printers");
-  expect(location.pathname).toBe("/printers/view/printers/printer/p1");
+  expect(location.pathname).toBe(link.pathname);
+  expect(push).toHaveBeenCalledTimes(1);
   await closeDetails(el);
-  expect(location.pathname).toBe("/printers/view/printers");
+  await expect.poll(() => location.pathname).toBe("/printers/view/printers");
   expect(detailsOpen(el)).toBe(false);
-  expect(q(el, "[data-test=printer-row-p1]")!.matches(":focus-within")).toBe(true);
+  await expect.poll(() => link.matches(":focus")).toBe(true);
+  history.back();
+  await expect.poll(() => location.pathname).toBe("/devices");
 });
 
 it("opens the details from the print queue and closes back to the queue", async () => {
@@ -4921,7 +4942,7 @@ it("opens the details from an address naming the printer", async () => {
   expect(q(el, "wt-tabs")).not.toBeNull();
 });
 
-it("says a printer named in the address does not exist, in the window", async () => {
+it("says a printer named in the address does not exist, once both lists are read", async () => {
   history.replaceState(null, "", "/printers/view/printers/printer/nope");
   let release: (rows: Printer[]) => void = () => {};
   const listing = new Promise<Printer[]>((resolve) => {
@@ -4935,9 +4956,9 @@ it("says a printer named in the address does not exist, in the window", async ()
   expect(text(el, "[data-test=printer-details-modal]")).toContain(t("printers.table_loading"));
   release(printers);
   await flush(el);
-  expect(detailsOpen(el)).toBe(true);
-  const body = q(el, "[data-test=printer-details-body]")!;
-  expect(body.textContent!.replace(/\s+/g, " ").trim()).toBe(codeMessage("printer.not_found"));
+  expect(detailsOpen(el)).toBe(false);
+  expect(location.pathname).toBe("/printers/view/printers");
+  expect(text(el, "p.error")).toBe(codeMessage("printer.not_found"));
 });
 
 it("closes the details of a printer deleted from another tab and says so", async () => {
@@ -5589,7 +5610,7 @@ it("shows the saved drawer independently of the profiles offering it, and the de
   await flush(el);
   await selectTab(el, "printers");
   expect(text(el, "[data-test=printer-agent-p1]")).toBe("Kitchen agent");
-  q(el, "[data-test=printer-row-p1]")!.click();
+  printerRowLink(el, "p1").click();
   await flush(el);
   expect(text(el, "[data-test=printer-drawer]")).toBe(t("printers.yes"));
   expect(text(el, "[data-test=printer-used-by-nothing]")).toBe(t("printers.used_by_nothing"));
@@ -5604,7 +5625,7 @@ it("lists the profiles that offer a printer, following their changes but not a d
   const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
   await flush(el);
   await selectTab(el, "printers");
-  q(el, "[data-test=printer-row-p1]")!.click();
+  printerRowLink(el, "p1").click();
   await flush(el);
   const receipts = t("printers.use_receipt");
   const profilesField = q(el, "[data-test=printer-used-by-profiles]")!;
@@ -5687,7 +5708,7 @@ async function openUsedBy(
   const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api, canOpen });
   await flush(el);
   await selectTab(el, "printers");
-  q(el, "[data-test=printer-row-p1]")!.click();
+  printerRowLink(el, "p1").click();
   await flush(el);
   return el;
 }
@@ -5881,7 +5902,7 @@ it("reopens printer status from its URL and reflects a saved drawer choice", asy
   expect(location.pathname).toBe("/printers/view/printers");
   expect(location.search).toBe("?keep=yes");
   expect(q(el, "[data-test=printers-table]")!.checkVisibility()).toBe(true);
-  q(el, "[data-test=printer-row-p1]")!.click();
+  printerRowLink(el, "p1").click();
   await flush(el);
   expect(location.pathname).toBe("/printers/view/printers/printer/p1");
   history.replaceState(null, "", "/printers/view/printers");
@@ -6713,7 +6734,7 @@ describe("printer layout settings", () => {
     const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
     await flush(el);
     await selectTab(el, "printers");
-    q(el, "[data-test=printer-row-p1]")!.click();
+    printerRowLink(el, "p1").click();
     await flush(el);
     q(el, "[data-test=calibrate-printer-details]")!.click();
     await flush(el);
@@ -6823,7 +6844,7 @@ describe("printer setup refinements", () => {
     const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
     await flush(el);
     await selectTab(el, "printers");
-    q(el, "[data-test=printer-row-p1]")!.click();
+    printerRowLink(el, "p1").click();
     await flush(el);
     q(el, "[data-test=calibrate-printer-details]")!.click();
     await flush(el);
@@ -7550,7 +7571,7 @@ describe("printers-screen tabs, tables and refresh edges", () => {
     await flush(el);
     await selectTab(el, "printers");
 
-    q(el, "[data-test=printer-row-p1]")!.click();
+    printerRowLink(el, "p1").click();
     await flush(el);
     const cells = Array.from(q(el, "[data-test=printer-status]")!.querySelectorAll("dd")).map(
       (cell) => cell.textContent!.trim(),
@@ -10759,7 +10780,7 @@ describe("Bluetooth calibration transport outcomes", () => {
   it("does not say on Bluetooth printer details or during calibration that printing is unavailable", async () => {
     const { el } = await mountWith();
     await selectTab(el, "printers");
-    q(el, '[data-test="printer-row-p5"]')!.click();
+    printerRowLink(el, "p5").click();
     await flush(el);
     expect(q(el, "[data-test=printer-section-calibration]")).not.toBeNull();
     expect(q(el, "[data-test=bluetooth-printing-unavailable]")).toBeNull();
@@ -13960,7 +13981,11 @@ describe("one table for every printer", () => {
 
   it("opens the same details window from an A4 row and a receipt row", async () => {
     const { el } = await mountTable();
-    q(el, "[data-test=printer-row-pp2]")!.click();
+    expect(printerRowLink(el, "pp2")).toHaveAttribute(
+      "href",
+      "/printers/view/printers/printer/pp2",
+    );
+    printerRowLink(el, "pp2").click();
     await flush(el);
     expect(location.pathname).toMatch(/\/printer\/pp2$/);
     expect(detailsHeading(el)).toBe("Back office");
@@ -13969,7 +13994,7 @@ describe("one table for every printer", () => {
     );
     pressCloseDetails(el);
     await flush(el);
-    q(el, "[data-test=printer-row-p1]")!.click();
+    printerRowLink(el, "p1").click();
     await flush(el);
     expect(detailsHeading(el)).toBe("Kitchen");
     expect(q(el, "[data-test=printer-details-modal]")).toBe(modal(el));
@@ -14099,7 +14124,7 @@ describe("one table for every printer", () => {
     const { el } = await mountTable({}, false);
     for (const id of ["pp1", "pp2", "pp3"]) expect(menuIn(el, id), id).toBeNull();
     expect(table(el).columns.map(({ key }) => key)).toContain("actions");
-    q(el, "[data-test=printer-row-pp1]")!.click();
+    printerRowLink(el, "pp1").click();
     await flush(el);
     expect(inDetails(el, "[data-test=edit-page-printer-details]")).toBeNull();
   });
@@ -14244,14 +14269,14 @@ describe("one table for every printer", () => {
           pageRow({ id: "pp2", resourcePath: "/printers/reception" }),
         ]),
     });
-    q(el, "[data-test=printer-row-pp1]")!.click();
+    printerRowLink(el, "pp1").click();
     await flush(el);
     expect(inDetails(el, "[data-test=page-printer-detail-address]")?.textContent?.trim()).toBe(
       "10.0.0.56:631/printers/kitchen",
     );
     pressCloseDetails(el);
     await flush(el);
-    q(el, "[data-test=printer-row-pp2]")!.click();
+    printerRowLink(el, "pp2").click();
     await flush(el);
     expect(inDetails(el, "[data-test=page-printer-detail-address]")?.textContent?.trim()).toBe(
       "10.0.0.56:631/printers/reception",

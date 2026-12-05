@@ -208,7 +208,7 @@ ver sus puestos actuales antes de elegir de nuevo.
 ## Buscar un perfil de dispositivo {#device-profiles}
 
 En **Hardware**, abre **Perfiles de dispositivo**. Busca el perfil que necesitas y selecciona su
-fila para editarlo. Usa su menú **⋮** para duplicarlo o eliminarlo. Si la confirmación indica
+fila para editarlo. Para abrir otro en una pestaña aparte, haz Ctrl-clic en su fila (Cmd-clic en Mac). Usa su menú **⋮** para duplicarlo o eliminarlo. Si la confirmación indica
 que un dispositivo aún usa ese perfil, asígnale otro perfil antes de volver a intentarlo.
 
 Pulsa **Añadir perfil**, elige para qué se usarán los dispositivos y pulsa **Siguiente**. La

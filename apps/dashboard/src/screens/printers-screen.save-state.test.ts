@@ -786,7 +786,7 @@ describe("the calibration wizard's Save, when an add opened it", () => {
     q(el, "[data-test=cancel-edit-printer]")!.click();
     await closed;
     await vi.waitFor(() => expect(q(el, "[data-test=edit-printer-modal]")).toBeNull());
-    q(el, "[data-test=printer-row-p1]")!.click();
+    q(el, 'tr[data-row-key="receipt:p1"] .row-activate')!.click();
     await vi.waitFor(() => expect(q(el, "[data-test=printer-section-calibration]")).not.toBeNull());
     q(el, "[data-test=calibrate-printer-details]")!.click();
     await vi.waitFor(() => expect(q(el, "[data-test=calibration-step-1]")).not.toBeNull());

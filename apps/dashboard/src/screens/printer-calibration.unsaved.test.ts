@@ -97,13 +97,14 @@ async function mount(overrides: Partial<DashboardApi> = {}) {
   return { app, screen };
 }
 async function open(screen: PrintersScreen, id: string) {
-  const row = q(screen, `[data-test=printer-row-${id}]`);
+  const link = () => q(screen, `tr[data-row-key="receipt:${id}"] .row-activate`);
+  const row = link();
   if (row) row.click();
   else {
     q(screen, "[data-test=printer-details-close]")!.click();
     await screen.updateComplete;
-    await expect.poll(() => q(screen, `[data-test=printer-row-${id}]`)).not.toBeNull();
-    q(screen, `[data-test=printer-row-${id}]`)!.click();
+    await expect.poll(link).not.toBeNull();
+    link()!.click();
   }
   await screen.updateComplete;
   q(screen, "[data-test=calibrate-printer-details]")!.click();

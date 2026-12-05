@@ -21,7 +21,9 @@ import {
   type DraftScope,
   type LeaveCoordinator,
   type LeaveReason,
+  encodePathSegment,
 } from "@waitron/ui";
+import { DialogEntryHistory } from "./dialog-entry-history.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-input.js";
@@ -783,6 +785,7 @@ export class PrintersScreen extends LitElement {
     dashboardPath,
   );
 
+  readonly #printerHistory = new DialogEntryHistory(this.#url, "printer");
   #printersReady = false;
   #pagePrintersReady = false;
   #restoredPrinterTarget: string | null = null;
@@ -790,6 +793,12 @@ export class PrintersScreen extends LitElement {
 
   #restorePrinterTarget(): void {
     const id = this.selectedPrinterId;
+    const printer = this.printers.find((row) => row.id === id);
+    const page = this.pagePrinters.find((row) => row.id === id);
+    if (id !== null && !printer && !page && this.#printersReady && this.#pagePrintersReady) {
+      this.#printerGone(id, true);
+      return;
+    }
     const editor = this.#url.read("editor");
     const step = this.#url.read("step");
     const target =
@@ -804,11 +813,8 @@ export class PrintersScreen extends LitElement {
     this.#restoredPrinterTarget = null;
     this.settingUnavailable = false;
     if (target === null) return;
-    const printer = this.printers.find((row) => row.id === id);
-    const page = this.pagePrinters.find((row) => row.id === id);
-    if (!printer && !page && (!this.#printersReady || !this.#pagePrintersReady)) return;
-    this.#restoredPrinterTarget = target;
     if (!printer && !page) return;
+    this.#restoredPrinterTarget = target;
     if (editor === "edit" && step === null && (printer || this.canManage)) {
       this.#openDetailEdit(
         id!,
@@ -3275,7 +3281,9 @@ export class PrintersScreen extends LitElement {
     if (id !== this.selectedPrinterId) this.#resetPrinterSections();
     this.#detailsOpener = opener;
     this.selectedPrinterId = id;
-    this.#url.write({ dashboard: "printers", view: this.view, printer: id });
+    if (this.#url.read("dashboard") === "printers")
+      void this.#printerHistory.push(id, ["editor", "step"]);
+    else this.#url.write({ dashboard: "printers", view: this.view, printer: id });
   }
 
   #resetPrinterSections(): void {
@@ -3453,16 +3461,23 @@ export class PrintersScreen extends LitElement {
     await this.#afterDetailSave(scope, values, () => this.#refreshPagePrinters());
   }
 
-  /** Closing the details asks first when a detail draft is dirty, through the address change. */
   readonly #beforeDetailsClose = async (): Promise<boolean> => {
-    if (this.detailEdit?.saving) return false;
-    const leaving = this.#url.write({ printer: null, editor: null, step: null });
-    if (!leaving) {
-      this.#resetPrinterSections();
-      this.selectedPrinterId = null;
-      return true;
+    const id = this.selectedPrinterId;
+    if (id === null || this.detailEdit?.saving) return false;
+    const coordinator = leaveCoordinatorFor(this);
+    if (this.#printerHistory.owns(id) && coordinator?.isDirty()) {
+      const decision = await coordinator.request({
+        scopes: "all",
+        reason: "navigation",
+        proceed() {},
+      });
+      if (decision !== "proceeded" || this.selectedPrinterId !== id) return false;
     }
-    return (await leaving) === "proceeded";
+    const leaving = this.#printerHistory.close(id, ["editor", "step"]);
+    if (leaving && (await leaving) !== "proceeded") return false;
+    this.#resetPrinterSections();
+    this.selectedPrinterId = null;
+    return true;
   };
 
   #renderPrinterDetails(): TemplateResult {
@@ -3518,7 +3533,7 @@ export class PrintersScreen extends LitElement {
                     ? this.#renderDetailEditForm(a4.id, false, a4Errors)
                     : this.#renderPagePrinterDetails(a4)
                   : html`<p role="status">
-                      ${this.loading ? t("printers.table_loading") : codeMessage("printer.not_found")}
+                      ${this.loading ? t("printers.table_loading") : nothing}
                     </p>`
         }
       </div>
@@ -4058,13 +4073,7 @@ export class PrintersScreen extends LitElement {
         sortValue: nameOf,
         searchValue: nameOf,
         cell: (r) =>
-          html`<wt-button
-              variant="ghost"
-              part="printer-name"
-              data-test=${`printer-row-${idOf(r)}`}
-              @click=${(event: Event) =>
-                this.#showPrinterStatus(idOf(r), event.currentTarget as HTMLElement)}
-              >${nameOf(r)}</wt-button
+          html`<span data-test=${`printer-row-${idOf(r)}`}>${nameOf(r)}</span
             >${r.kind === "a4" ? this.#testPages.noteFor(r.row) : r.printer.active ? nothing : html`<div part="printer-meta printer-add-again" data-test=${`printer-add-again-${r.printer.id}`}>${t("printers.add_again_hint")}</div>`}`,
       },
       {
@@ -4202,6 +4211,9 @@ export class PrintersScreen extends LitElement {
             .rows=${rows}
             .columns=${this.#printerColumns(rows)}
             .rowKey=${(r: PrinterTableRow) => `${r.kind}:${printerRowId(r)}`}
+            .rowHref=${(r: PrinterTableRow) =>
+              `/printers/view/printers/printer/${encodePathSegment(printerRowId(r))}`}
+            .rowLinkDraggable=${false}
             .rowClick=${(r: PrinterTableRow, opener: HTMLElement) =>
               this.#showPrinterStatus(printerRowId(r), opener)}
             .rowClickLabel=${(r: PrinterTableRow) =>

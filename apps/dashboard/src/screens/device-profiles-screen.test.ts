@@ -4505,23 +4505,53 @@ describe("a device profile's address", () => {
     await vi.waitFor(() => expect(location.pathname).toBe("/device-profiles"));
   });
 
-  it("names the profile while its editor is open, so a reload opens it again", async () => {
+  it("opens a profile row link after slight pointer movement and Back restores row focus", async () => {
     history.replaceState(null, "", "/device-profiles");
-    const api = stubApi();
+    const el = await mount();
+    const row = profileListRoot(el).querySelector('[data-row-key="p1"]')!;
+    const links = [...row.querySelectorAll<HTMLAnchorElement>('a[href]:not([aria-hidden="true"])')];
+    expect(links.map((link) => [link.pathname, link.getAttribute("aria-label")])).toEqual([
+      ["/device-profiles/profile/p1", `${t("action.edit")}: Front counter`],
+    ]);
+    const link = links[0]!;
+    const push = vi.spyOn(history, "pushState");
+    await userEvent.dragAndDrop(link, link, {
+      sourcePosition: { x: 8, y: 12 },
+      targetPosition: { x: 20, y: 12 },
+    });
+    await expect.poll(() => editingId(el)).toBe("p1");
+    expect(location.pathname).toBe(link.pathname);
+    expect(push).toHaveBeenCalledTimes(1);
+
+    history.back();
+    await expect.poll(() => editingId(el)).toBeNull();
+    await expect
+      .poll(() => profileListRoot(el).activeElement?.getAttribute("href"))
+      .toBe("/device-profiles/profile/p1");
+    expect(location.pathname).toBe("/device-profiles");
+  });
+
+  it("opens only the newer row when two profiles are clicked during a pending read", async () => {
+    history.replaceState(null, "", "/device-profiles");
+    let finish!: (value: DeviceProfile) => void;
+    const pending = new Promise<DeviceProfile>((resolve) => {
+      finish = resolve;
+    });
+    const api = stubApi({
+      getDeviceProfile: vi.fn((id) => (id === "p1" ? pending : Promise.resolve(profiles[1]!))),
+    });
     const el = await mount(api);
-    const replace = vi.spyOn(history, "replaceState");
     const push = vi.spyOn(history, "pushState");
     await profileAction(el, "edit-p1");
-    await vi.waitFor(() => expect(editingId(el)).toBe("p1"));
-    expect(location.pathname).toBe("/device-profiles/profile/p1");
-    expect(replace).toHaveBeenCalled();
-    expect(push).not.toHaveBeenCalled();
-    const address = location.href;
-    cleanupWidgets();
-    history.replaceState(null, "", address);
-    const reloaded = await mount(stubApi());
-    await vi.waitFor(() => expect(editingId(reloaded)).toBe("p1"));
-    expect(location.pathname).toBe("/device-profiles/profile/p1");
+    await profileAction(el, "edit-p2");
+    await expect.poll(() => editingId(el)).toBe("p2");
+    finish(profiles[0]!);
+    await flush(el);
+    expect(editingId(el)).toBe("p2");
+    expect(push).toHaveBeenCalledTimes(1);
+    history.back();
+    await expect.poll(() => location.pathname).toBe("/device-profiles");
+    expect(editingId(el)).toBeNull();
   });
 
   it("leaves the profile's name out of the address when Cancel closes its editor", async () => {
@@ -4638,6 +4668,9 @@ describe("a device profile's address", () => {
     expect(el.shadowRoot!.querySelector("[data-test=editor-form]")).toBeNull();
     expect(profileListRoot(el).querySelector('[data-row-key="p1"]')).toBeTruthy();
     expect(push).not.toHaveBeenCalled();
+    expect(inScreenOrRow(el, "[role=alert]")?.textContent ?? "").toContain(
+      codeMessage("device_profile.not_found"),
+    );
   });
 });
 

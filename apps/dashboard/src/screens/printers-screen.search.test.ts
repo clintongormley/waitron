@@ -267,8 +267,10 @@ it("a missing saved printer keeps the not-found refusal", async () => {
   const { app } = await mountPrinterApp({ path: path("missing") });
   const root = printerScreen(app).shadowRoot!;
   await expect
-    .poll(() => root.querySelector("[data-test=printer-details-body]")?.textContent)
+    .poll(() => root.querySelector("[role=alert]")?.textContent)
     .toContain(codeMessage("printer.not_found"));
+  expect(location.pathname).toBe("/printers/view/printers");
+  expect(root.querySelector("[data-test=printer-details-modal]")).toHaveProperty("open", false);
   expect(root.querySelector("[data-test=printer-setting-unavailable]")).toBeNull();
 });
 

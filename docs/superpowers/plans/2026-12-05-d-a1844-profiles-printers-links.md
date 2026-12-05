@@ -26,22 +26,26 @@ list. [Owner’s design and answers](../specs/2026-12-04-items-open-as-links-des
   Use the existing details window. Make the name plain text, drop its link styling and keep the
   hints and menu actions. Track the existing details history step with `DialogEntryHistory` so
   guarded Close returns to the originating tab and Back cannot immediately reopen the printer.
-  Clearing a copied address removes `printer`, `editor` and `step` in place. Keep the draft guard
+  Clearing a copied address removes `printer`, `editor` and `step` in place. Receipt and A4 rows
+  keep the existing shared `printer` address and receipt-first lookup. Keep the draft guard
   before either move. After both printer lists have been read successfully, correct a missing item’s
   address and show `printer.not_found` on the list. A failed list read shows the read refusal.
   Replace the existing missing-printer expectation. In the Close case, seed an earlier app page
   and check that Back after Close goes to that page.
 - Run the changed screen suites, their accessibility, search and save-state cases, the printer
-  detail and calibration draft suites, `dialog-entry-history.test.ts` if the helper changes, and
+  detail and calibration draft suites, `dialog-entry-history.test.ts` for ownership, clearing
+  sibling words and replacing a pending target, and
   `dashboard-app.search-profile-settings.test.ts` and `dashboard-app.search-printer-settings.test.ts`.
   Keep the existing setting search paths. Print Queue’s printer names and Print agents are later
   A1844 slices. The phone layout belongs to A1882 and the profile settings to A1849.
 - Update the relevant sections of `apps/server/src/guide/{en,es}/{staff,printers}.md`,
-  `docs/developers/design-system.md` and the A1844 backlog entry. Capture the lists and opened items
-  at 1440 and 390 px in English and Spanish, light and dark. Try Cmd/Ctrl-click, middle-click,
+  `docs/developers/design-system.md` and the A1844 backlog entry. Capture the Printers list, both
+  lists’ missing-item notice and one new-tab open for each screen in English and Spanish, light
+  and dark. Try Cmd/Ctrl-click, middle-click,
   Copy link and a phone hold. Show the captures in the PR and follow Lane D’s picture rule before
   landing. Run `finish-branch` and land after the required reviews and current-head checks.
 
 Expect about 150–220 production and 170–250 test lines added, including selector updates. Keep
-the screen files within their 2,750 and 5,750 line caps by using the existing helpers and removing
-the duplicate printer name control.
+net growth below 40 lines in each screen file, 35 in `device-profiles-address.ts` and 15 in
+`dialog-entry-history.ts`. Keep the 2,750 and 5,750 line caps. Claude reviewed the plan, and the
+watcher cleared it with these changes at 16:22 on 5 December 2026 in Lane D’s questions file.

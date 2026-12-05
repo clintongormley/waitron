@@ -16,6 +16,7 @@ import {
   type DraftScope,
   type LeaveCoordinator,
   type WtButton,
+  encodePathSegment,
 } from "@waitron/ui";
 import { renderSwitchGroup } from "../widgets/device-profile-switch-group.js";
 import { renderDeviceProfileWhere } from "../widgets/device-profile-where.js";
@@ -806,6 +807,13 @@ export class DeviceProfilesScreen extends LitElement {
   #profilesRead = false;
   /** The profile whose editor is being read, until the read lands. */
   #openingId: string | null = null;
+  #editOpenerId: string | null = null;
+
+  #editFromList(id: string): void {
+    this.#editOpenerId = id;
+    if (this.#address.onList) void this.#address.openEdit(id, this.#openingId !== null);
+    else void this.#openEditor(id);
+  }
 
   /** An id naming no profile opens nothing, and leaves the path rather than sitting in it. */
   #openLinkedProfile(): void {
@@ -818,7 +826,10 @@ export class DeviceProfilesScreen extends LitElement {
     }
     if (this.profiles.some((profile) => profile.id === id))
       void this.#openEditor(id, this.#address.view);
-    else this.#address.writeProfile(null);
+    else {
+      this.#address.close();
+      this.#showError("device_profile.not_found");
+    }
   }
 
   #changeEditorTab(tab: EditorTab): void {
@@ -836,6 +847,19 @@ export class DeviceProfilesScreen extends LitElement {
     this.#clearDraft();
     this.mode = "list";
     if (writeUrl) this.#address.close();
+    const id = this.#editOpenerId;
+    this.#editOpenerId = null;
+    if (id !== null) void this.#focusEditRow(id);
+  }
+
+  async #focusEditRow(id: string): Promise<void> {
+    await this.updateComplete;
+    const table =
+      this.renderRoot.querySelector<HTMLElementTagNameMap["wt-data-table"]>("wt-data-table");
+    await table?.updateComplete;
+    table?.shadowRoot
+      ?.querySelector<HTMLElement>(`[data-row-key="${CSS.escape(id)}"] .row-activate`)
+      ?.focus({ preventScroll: true });
   }
 
   @state() private profiles: DeviceProfile[] = [];
@@ -1531,12 +1555,10 @@ export class DeviceProfilesScreen extends LitElement {
       this.mode = "editor";
       this.#registerDraft();
       this.#selectTargetTab(view);
-      this.#address.writeProfile(id, view);
       void this.#loadReaders(id, this.#opened);
     } catch (error) {
       if (opened === this.#opened) {
-        this.#openingId = null;
-        if (this.#address.profile === id) this.#address.writeProfile(null);
+        this.#closeEditor();
         this.#showReadError(error);
       }
     }
@@ -2229,7 +2251,7 @@ export class DeviceProfilesScreen extends LitElement {
             <wt-button
               icon="menu-edit"
               data-test=${`edit-${profile.id}`}
-              @click=${() => void this.#openEditor(profile.id)}
+              @click=${() => this.#editFromList(profile.id)}
               >${t("action.edit")}</wt-button
             >
             <wt-button
@@ -2326,7 +2348,9 @@ export class DeviceProfilesScreen extends LitElement {
         .rows=${this.profiles}
         .columns=${this.#columns()}
         .rowKey=${(profile: DeviceProfile) => profile.id}
-        .rowClick=${(profile: DeviceProfile) => void this.#openEditor(profile.id)}
+        .rowHref=${(profile: DeviceProfile) => `/device-profiles/profile/${encodePathSegment(profile.id)}`}
+        .rowLinkDraggable=${false}
+        .rowClick=${(profile: DeviceProfile) => this.#editFromList(profile.id)}
         .rowClickLabel=${(profile: DeviceProfile) => `${t("action.edit")}: ${profile.name}`}
         .loading=${!this.#profilesRead}
       ></wt-data-table>

@@ -277,12 +277,18 @@ function deepQuery(root: ShadowRoot | HTMLElement, sel: string): HTMLElement | n
   return null;
 }
 const q = (el: PrintersScreen, sel: string) => deepQuery(el.shadowRoot!, sel);
+function printerRowLink(el: PrintersScreen, id: string): HTMLElement {
+  return q(el, `[data-test="printer-row-${id}"]`)!
+    .closest("tr")!
+    .querySelector<HTMLElement>(".row-activate")!;
+}
+
 async function chooseOption(el: PrintersScreen, name: string, value: string): Promise<void> {
   await pickOption(q(el, `wt-combobox[name="${name}"]`)!, value);
   await flush(el);
 }
 async function openPrinter(el: PrintersScreen, id = "p1"): Promise<void> {
-  q(el, `[data-test="printer-row-${id}"]`)!.click();
+  printerRowLink(el, id).click();
   await flush(el);
 }
 async function openCalibration(el: PrintersScreen): Promise<void> {
@@ -410,7 +416,7 @@ describe.each(["light", "dark"] as const)("printers-screen a11y (%s theme)", (th
       .shadowRoot!.querySelector<HTMLButtonElement>('[data-key="printers"]')!
       .click();
     await flush(el);
-    q(el, "[data-test=printer-row-p1]")!.click();
+    printerRowLink(el, "p1").click();
     await flush(el);
     expect(q(el, "[data-test=printer-status]")!.checkVisibility()).toBe(true);
     expect(el.scrollWidth).toBeLessThanOrEqual(width);
@@ -1528,7 +1534,7 @@ describe.each(["light", "dark"] as const)("A4 printers in the printers table (%s
       await flush(el);
     }
     if (state.startsWith("rename") || state.startsWith("test page")) {
-      q(el, "[data-test=printer-row-pp2]")!.click();
+      printerRowLink(el, "pp2").click();
       await flush(el);
     }
     if (state.startsWith("rename")) {
