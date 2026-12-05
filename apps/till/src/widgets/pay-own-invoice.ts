@@ -38,6 +38,14 @@ export function ownInvoiceAt(view: OwnReceiptView, applied: string): PayItemsInv
   return own?.overLimit === undefined || receiptAllowed(view, applied) ? own : own.overLimit;
 }
 
+/** Whether a payer's own receipt can lead to a full invoice for a payment of `applied`. */
+export function ownMayBeInvoice(view: OwnReceiptView, applied: string): boolean {
+  const own = ownInvoiceAt(view, applied);
+  return (
+    view.savedInvoice !== null || (own !== null && (view.invoiceChoiceOffered || own.line !== null))
+  );
+}
+
 /** Whether a part payer wants their own receipt; after Yes, inside the question, the till's invoice
  * line for that receipt alone (only that line after An amount's switch). */
 export function renderOwnReceiptChoice(
@@ -68,8 +76,9 @@ export function renderOwnReceiptChoice(
       : nothing;
   if (asked.switched) return ownLine;
   // Yes may lead to either; both answers name the final document the bill is set for.
-  const asks =
-    offered || view.savedInvoice !== null ? "bill_pay.own_invoice" : "bill_pay.own_receipt";
+  const asks = ownMayBeInvoice(view, asked.applied)
+    ? "bill_pay.own_invoice"
+    : "bill_pay.own_receipt";
   const final = view.savedInvoice === null ? "bill_pay.own_receipt" : "bill_pay.own_invoice";
   const answers = [
     {

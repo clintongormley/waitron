@@ -150,7 +150,14 @@ const guestInvoice = {
 
 describe("till-app: a part payer's own full invoice", () => {
   it("on a ticket bill, Yes then Full invoice opens the customer screen; saving sends the payer's invoice and writes nothing to the bill", async () => {
-    const el = await askedYes();
+    const el = await mountApp(partPaymentApi());
+    await toTake(el);
+    expect(inDialog(el, "[data-amount-receipt] wt-switch")).toHaveProperty(
+      "label",
+      "Their own receipt or invoice for €30.00",
+    );
+    await answerOwnReceipt(el, "yes");
+    await reviewAmount(el);
     const form = await openScreen(el, "[data-full-invoice-instead]");
     expect(form.shadowRoot!.querySelector("wt-top-bar")!.backLabel).toBe(t("bill_pay.title"));
     await fill(form, SPANISH_CUSTOMER);
@@ -234,8 +241,10 @@ describe("till-app: a part payer's own full invoice", () => {
       getTill: vi.fn().mockResolvedValue({ ...till, fullInvoices: true }),
     });
     await toTake(el);
+    const receiptSwitch = inDialog(el, "[data-amount-receipt] wt-switch");
+    expect(receiptSwitch).toHaveProperty("label", "Their own receipt for €30.00");
     await answerOwnReceipt(el, "yes");
-    expect(inDialog(el, "[data-amount-receipt] wt-switch")).toHaveProperty("checked", true);
+    expect(receiptSwitch).toHaveProperty("checked", true);
     await reviewAmount(el);
     expect(ownLine(el)).toBeNull();
     await takeIt(el);

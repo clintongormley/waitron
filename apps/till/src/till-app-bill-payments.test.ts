@@ -10729,7 +10729,7 @@ describe("till-app: a part payer's own receipt", () => {
     await openDialog(el, "contribution");
     await type(el, "amount", "30");
     const invoiceSwitch = inDialog(el, "[data-amount-receipt] wt-switch");
-    expect(invoiceSwitch).toHaveProperty("label", "Their own invoice for €30.00");
+    expect(invoiceSwitch).toHaveProperty("label", "Their own receipt or invoice for €30.00");
     expect(invoiceSwitch).toHaveProperty(
       "description",
       "Otherwise it goes on the bill's invoice at the end",

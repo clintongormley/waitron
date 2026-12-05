@@ -6,6 +6,7 @@ import type { BillBalance } from "../api/payments-api.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { typedMoney } from "../state/bill-payment.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
+import { ownMayBeInvoice, type OwnReceiptView } from "./pay-own-invoice.js";
 import { offersOwnReceipt } from "./pay-own-receipt.js";
 import { amountEntry, centeredAmountEntryStyles } from "./till-amount-entry.js";
 
@@ -88,12 +89,11 @@ export const amountPayStyles = css`
   }
 `;
 
-interface AmountPaySource {
+interface AmountPaySource extends OwnReceiptView {
   balance: BillBalance | null;
   billName: string;
   ownReceiptOffered: boolean;
   confirmationLocked: boolean;
-  busy: boolean;
 }
 
 interface AmountPay {
@@ -129,10 +129,11 @@ export function amountPay(source: AmountPaySource, screen: AmountPay): TemplateR
   const question = t("bill_pay.amount_question");
   const receipt = offersOwnReceipt(source, amount ?? "0");
   const documentKind = screen.fullInvoice ? "invoice" : "receipt";
+  const own = ownMayBeInvoice(source, amount ?? "0") ? "either" : "receipt";
   const receiptLabel =
     amount === null
-      ? t(`bill_pay.amount_own_${documentKind}`)
-      : fill(t(`bill_pay.amount_own_${documentKind}_for`), { amount: money(amount) });
+      ? t(`bill_pay.amount_own_${own}`)
+      : fill(t(`bill_pay.amount_own_${own}_for`), { amount: money(amount) });
   const receiptHint = t(`bill_pay.amount_${documentKind}_hint`);
   const entry = amountEntry({
     name: "amount",
