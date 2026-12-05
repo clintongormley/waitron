@@ -50,7 +50,8 @@ export function tableLines(table: ReceiptTable, columns: number): TableLine[] {
     });
   const oneLineItemWidth = columns - unitsWidth - 1 - 1 - figuresWidth;
   const twoLines = oneLineItemWidth < MIN_ITEM_WIDTH;
-  const itemWidth = twoLines ? columns - unitsWidth - 1 : oneLineItemWidth;
+  const wideItemWidth = columns - unitsWidth - 1;
+  const itemWidth = twoLines ? wideItemWidth : oneLineItemWidth;
   const itemColumn = " ".repeat(unitsWidth + 1);
 
   const rowLines = (row: ReceiptTableRow): string[] => {
@@ -59,11 +60,15 @@ export function tableLines(table: ReceiptTable, columns: number): TableLine[] {
     const indent = row.itemIndent ?? 0;
     const item = " ".repeat(indent) + row.item;
     if (row.wide) return wrapText(item, columns, indent);
-    const [first = "", ...rest] = wrapText(item, itemWidth, indent);
+    const ownLine =
+      twoLines ||
+      (row.wholeWords === true &&
+        row.item.split(" ").some((word) => word.length > itemWidth - indent));
+    const [first = "", ...rest] = wrapText(item, ownLine ? wideItemWidth : itemWidth, indent);
     const lead = row.units.padStart(unitsWidth) + " ";
     const itemAndPriceWidth = itemWidth + 1 + priceWidth;
     if (
-      !twoLines &&
+      !ownLine &&
       table.withRate &&
       indent > 0 &&
       row.price === "" &&
@@ -82,7 +87,7 @@ export function tableLines(table: ReceiptTable, columns: number): TableLine[] {
       ];
     }
     const continuation = rest.map((line) => itemColumn + line);
-    if (!twoLines) {
+    if (!ownLine) {
       return [(lead + first.padEnd(itemWidth) + " " + figures(row)).trimEnd(), ...continuation];
     }
     return [lead + first, ...continuation, ...figureLines(row)];

@@ -203,7 +203,7 @@ export function buildReceiptDocument(input: ReceiptDocumentInput): ReceiptDocume
           : label.correctsInvoiceInFull,
     );
     dated(corrects);
-    // Invoicing regulation art. 15.5: a correction in full states the rectification's amount.
+    // Invoicing regulation art. 15.5: a correction marked `inFull` states the rectification's amount.
     if (corrects.inFull) {
       row(label.rectificationAmount, formatMoney(corrects.rectificationAmount ?? "0.00", locale));
     }
@@ -229,6 +229,8 @@ export function buildReceiptDocument(input: ReceiptDocumentInput): ReceiptDocume
     section.kind === "filed" ? section.rows.flatMap((row) => row.rate ?? []) : [],
   );
   const withRate = printedRates.some((rate) => compareDecimal(rate, printedRates[0]!) !== 0);
+  // A one-line document's only `line` rows are its rate lines; its advance is an `advance` row.
+  const oneLine = (input.result.corrects?.oneLine ?? input.result.credits?.oneLine) !== undefined;
   const tableRow = (
     figure: FiledFigureRow,
     at: number,
@@ -252,6 +254,7 @@ export function buildReceiptDocument(input: ReceiptDocumentInput): ReceiptDocume
       price: figure.unitPrice === undefined ? "" : formatAmount(figure.unitPrice, locale),
       amount: figure.amountExVat === undefined ? "" : formatAmount(figure.amountExVat, locale),
       ...rate,
+      ...(oneLine && figure.kind === "line" ? { wholeWords: true } : {}),
     };
   };
   const withVatGroup = (group: WithVatFigures): void => {

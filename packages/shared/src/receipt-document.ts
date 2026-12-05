@@ -11,6 +11,8 @@ export interface ReceiptTableRow {
    * paper's edge. Its other cells must be empty.
    */
   wide?: true;
+  /** On paper too narrow for a word of the item beside the figures, the figures go on the next line. */
+  wholeWords?: boolean;
 }
 
 export interface ReceiptTable {
