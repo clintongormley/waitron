@@ -97,6 +97,7 @@ export interface BillPaymentView extends OutsideCardDetails {
 export interface BillBalance {
   captureWarning?: import("@waitron/payments").CaptureMismatch;
   workingOrderId: string;
+  /** Hand-over at Counter or the end of service at a table. */
   collectedAt?: string;
   /** The sale the bill issued; absent while it has none. */
   saleId?: SaleId;

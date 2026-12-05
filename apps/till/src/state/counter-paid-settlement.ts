@@ -113,7 +113,7 @@ export class CounterPaidSettlement implements ReactiveController {
     const paid = waiting.find((row) => row.id === visit.id);
     visit.collected ||= paid?.collectedAt != null;
     this.host.requestUpdate();
-    // Waiting omits both collected orders and orders without a kitchen ticket.
+    // Waiting omits settled orders already collected or without a kitchen ticket.
     if (paid === undefined && !visit.collected && visit.paidRead === undefined)
       void this.#checkPaidHandOver(visit);
   }

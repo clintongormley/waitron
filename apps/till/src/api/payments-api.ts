@@ -402,6 +402,7 @@ export interface CaptureWarning {
 export interface BillBalance {
   captureWarning?: CaptureWarning;
   workingOrderId: string;
+  /** Hand-over at Counter or the end of service at a table. */
   collectedAt?: string;
   /** The sale the bill issued; absent while it has none. */
   saleId?: string;

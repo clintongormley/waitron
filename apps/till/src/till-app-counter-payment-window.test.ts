@@ -1668,6 +1668,7 @@ it.each(["cash", "late card", "find a bill", "schedule", "floor", "no kitchen ti
         if (paidReads === 1) return stalled.promise;
         if (paidReads === 2)
           return { ...paidBalance, workingOrderId: left.workingOrderId, collectedAt };
+        if (paidReads === 3) return paidBalance;
         closingSignal = options?.signal;
         closingSignal?.addEventListener("abort", () => stalledClose.reject(closingSignal?.reason), {
           once: true,
@@ -1757,6 +1758,11 @@ it.each(["cash", "late card", "find a bill", "schedule", "floor", "no kitchen ti
 
       await vi.advanceTimersByTimeAsync(15_000);
       await expect.poll(() => paidReads).toBe(3);
+      await flush(el);
+      expect(paidScreen()?.querySelector("[data-paid-hand-over]")).toBeNull();
+
+      await vi.advanceTimersByTimeAsync(15_000);
+      await expect.poll(() => paidReads).toBe(4);
       expect(closingSignal?.aborted).toBe(false);
       emit(shell(el), "screen-select", { screen: "floor" });
       await expect.poll(paidScreen).toBeUndefined();
