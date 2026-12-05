@@ -21,6 +21,7 @@ import {
   stringToThousandths,
   compareDecimal,
   addDecimal,
+  perDishExtraPicks,
 } from "@waitron/shared";
 import { and, eq, or, inArray, sql } from "drizzle-orm";
 import type { AttendanceRecorder } from "./attendance-capture.js";
@@ -49,7 +50,6 @@ import {
   type KeptExtra,
   extraQuantityFor,
   grossLineTotal,
-  perDishExtraPicks,
 } from "./order-line-quantities.js";
 import { cancelPortions, refuseTooManyPortions } from "./order-portions.js";
 import { partyOfOrder, bumpPartyRevision, canonicalJson } from "./parties.js";

@@ -3318,4 +3318,15 @@ describe("DraftSync: a request refused because it names someone not signed in", 
     expect(server.listDrafts.mock.calls.length).toBe(reads + 1);
     expect(draft.store.editsLocked).toBe(false);
   });
+
+  it("a command's refusal keeps the field it names", async () => {
+    const draft = sync();
+    await draft.load();
+
+    const outcome = await draft.runCommand(async () => {
+      throw { code: "management.request_invalid", field: "line.options", status: 400 };
+    });
+
+    expect(outcome).toEqual({ refused: "management.request_invalid", field: "line.options" });
+  });
 });

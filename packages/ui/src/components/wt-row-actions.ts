@@ -85,9 +85,20 @@ export const actionChoiceStyles = css`
   [data-row-choice]:not([aria-disabled="true"]):is(:hover, :active) {
     background: var(--wt-color-field-fill);
   }
-  [data-row-choice][aria-disabled="true"] {
+  [data-row-choice][aria-disabled="true"]:not([aria-busy="true"]) {
     color: var(--wt-color-text-muted);
     cursor: not-allowed;
+  }
+  /* Its content fades, not the line under it. A busy choice keeps full strength, as a loading
+     button keeps its label. */
+  [data-row-choice]:is(:disabled, [aria-disabled="true"]) {
+    opacity: 1;
+  }
+  [data-row-choice]:is(:disabled, [aria-disabled="true"]):not([aria-busy="true"]) > * {
+    opacity: var(--wt-opacity-disabled);
+  }
+  [data-row-choice][aria-busy="true"] {
+    cursor: progress;
   }
   [data-row-choice] wt-icon {
     flex: none;

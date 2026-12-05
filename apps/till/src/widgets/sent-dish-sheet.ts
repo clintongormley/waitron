@@ -5,11 +5,18 @@ import { allergenLabel } from "../i18n/allergen-names.js";
 import type { StringKey } from "../i18n/strings.js";
 import { clockTime, currentLocale, named, t } from "../i18n/t.js";
 import { nutritionDietLabels } from "../diet-labels.js";
+import type { RecallStep } from "../state/recall-offer.js";
 import type { SentSlice } from "../state/sent-panel.js";
 import { type SentWindowCount, sentWindowShare } from "../state/sent-window.js";
 import { quantityText } from "./dish-format.js";
 import { dietLabel } from "./nutrition-icons.js";
 import { optionAnswers } from "./option-snapshot.js";
+import {
+  type SentChangeStep,
+  sentChangeAsk,
+  sentStepBack,
+  sentChangeRefusal,
+} from "./sent-change-step.js";
 import { mergeAllergenMaps } from "@waitron/menu/src/derivation.js";
 import "@waitron/ui/src/components/wt-answer-row.js";
 import "@waitron/ui/src/components/wt-dish-facts.js";
@@ -67,6 +74,7 @@ export interface SentDishSheetView {
   asking?: boolean;
   choices: readonly SentSheetChoice[];
   part?: SentPartStep;
+  change?: SentChangeStep;
 }
 
 const CHOICES: Record<SentSheetAction, { icon: string; words: StringKey }> = {
@@ -151,6 +159,9 @@ function choice(view: SentDishSheetView, { action, act, keepOpen }: SentSheetCho
   const { icon, words } = CHOICES[action];
   // `action` is one of CHOICES' keys, never outside text.
   const marker = unsafeStatic(`data-sent-line-${action}`);
+  const busy =
+    (action === "station" && view.asking === true) ||
+    (action === "change" && view.change?.busy === true);
   return staticHtml`<button
     type="button"
     data-row-choice
@@ -158,13 +169,18 @@ function choice(view: SentDishSheetView, { action, act, keepOpen }: SentSheetCho
     ${marker}
     data-tone=${action === "void" ? "danger" : nothing}
     ?data-keep-open=${keepOpen === true}
-    aria-busy=${action === "station" && view.asking === true ? "true" : nothing}
+    aria-busy=${busy ? "true" : nothing}
+    aria-disabled=${busy ? "true" : nothing}
     aria-label=${action === "unserve" ? `${t(words)} · ${view.row.name}` : nothing}
-    ?disabled=${view.disabled}
-    @click=${act}
+    ?disabled=${view.disabled && !busy}
+    @click=${busy ? undefined : act}
   >
     <wt-icon name=${icon} size="lg" aria-hidden="true"></wt-icon>
-    <wt-menu-row label=${t(words)} ?chevron=${t(words).endsWith("…")}></wt-menu-row>
+    <wt-menu-row
+      label=${t(words)}
+      ?chevron=${t(words).endsWith("…")}
+      ?busy=${busy}
+    ></wt-menu-row>
   </button>`;
 }
 
@@ -186,38 +202,36 @@ function parts(view: SentDishSheetView, part: SentPartStep): TemplateResult {
     ></wt-answer-row>`;
 }
 
-/** The which-part step's Back, named for the action the step belongs to. */
-function partBack(part: SentPartStep): TemplateResult {
-  return html`<button
-    type="button"
-    class="sent-part-back"
-    data-sent-part-back
-    data-keep-open
-    @click=${part.back}
-  >
-    <wt-icon name="chevron-left" size="sm" aria-hidden="true"></wt-icon
-    ><span>${t(CHOICES[part.action].words)}</span>
-  </button>`;
-}
-
 /** An opened sent row's More sheet: the dish's facts, then the actions the screen offers for it in
  * order, with Cancel… last; or, where Cancel… or Discount… may take either part
- * of a partly served row and is tapped, which part it takes. */
+ * of a partly served row and is tapped, which part it takes; or, after Change… on a fired dish not
+ * started, whether the kitchen has started it. */
 export function sentDishSheet(view: SentDishSheetView): TemplateResult {
-  if (view.part !== undefined)
-    return html`${partBack(view.part)}${facts(view)}${parts(view, view.part)}`;
-  const ordinary = ORDER.flatMap((action) =>
+  const { part, change } = view;
+  if (part !== undefined) {
+    const back = sentStepBack("data-sent-part-back", t(CHOICES[part.action].words), part.back);
+    return html`${back}${facts(view)}${parts(view, part)}`;
+  }
+  const cancelChoice = view.choices.find((each) => each.action === "void");
+  const cancel = cancelChoice === undefined ? nothing : choice(view, cancelChoice);
+  if (change?.ask === true) {
+    const label = change.cancelOnly === true ? view.row.name : t("table.change_sent");
+    const back = sentStepBack("data-sent-change-back", label, change.back);
+    return html`${back}${facts(view)}${sentChangeAsk(change, view.disabled, cancel)}`;
+  }
+  const offered = ORDER.filter((action) => action !== "change" || change?.cancelOnly !== true);
+  const ordinary = offered.flatMap((action) =>
     view.choices.filter((each) => each.action === action).map((each) => choice(view, each)),
   );
-  const cancel = view.choices.find((each) => each.action === "void");
-  return html`${facts(view)}${ordinary}${cancel === undefined ? nothing : choice(view, cancel)}`;
+  return html`${facts(view)}${sentChangeRefusal(change)}${ordinary}${cancel}`;
 }
 
-/** What the sheet may offer for its dish; `*Served` takes the served part of a partly served row. */
+/** What the sheet may offer for its dish; `*Served` takes the served part of a partly served row.
+ * `change` is the step Change… opens. */
 export interface SentOffers {
   fire: boolean;
   unserve: boolean;
-  change: boolean;
+  change: RecallStep | false;
   station: boolean;
   comp: boolean;
   compServed: boolean;
@@ -243,7 +257,11 @@ export function sentChoices(
   };
   const plain = (["fire", "unserve", "change", "station"] as const)
     .filter((action) => offers[action])
-    .map((action) => ({ action, act: () => act(action), keepOpen: action === "station" }));
+    .map((action) => ({
+      action,
+      act: () => act(action),
+      keepOpen: action === "station" || (action === "change" && offers.change !== "started"),
+    }));
   return [...plain, ...split("comp"), ...split("void")];
 }
 

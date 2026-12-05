@@ -669,6 +669,52 @@ describe("a panel taller than the room on either side of its trigger", () => {
   });
 });
 
+describe("a wide panel whose rows grow after it opened", () => {
+  afterEach(() => page.viewport(1280, 900));
+
+  /** A panel opened below its ⋮ on a 1280 × 800 till, then the ⋮ moved down so the room under it
+   * is exactly the panel's height, as a panel that has grown to fill its side is. */
+  async function filledBelow() {
+    await page.viewport(1280, 800);
+    const actions = Array.from(
+      { length: 5 },
+      (_, index) => `<button style="height: 52px">Action ${index + 1}</button>`,
+    ).join("");
+    const { el, popup, trigger } = await menuSheet(
+      actions,
+      'opens-below align="end" style="position: fixed; top: 100px; right: 30px"',
+    );
+    const panel = actionSheetPart(popup, "sheet");
+    const rows = actionSheetPart(popup, "rows");
+    await expect.poll(() => panel.getBoundingClientRect().width).toBe(420);
+    await frames(2);
+    const { height } = panel.getBoundingClientRect();
+    const tall = trigger.getBoundingClientRect().height;
+    el.style.top = `${792 - height - 8 - tall}px`;
+    (el as WtRowActions).reposition();
+    expect(panel.getBoundingClientRect().top).toBeCloseTo(
+      trigger.getBoundingClientRect().bottom + 8,
+      0,
+    );
+    expect(panel.getBoundingClientRect().bottom).toBeCloseTo(792, 0);
+    return { el, panel, rows };
+  }
+
+  test("a line added above the rows shrinks none of them, and the panel is placed again whole", async () => {
+    const { el, panel, rows } = await filledBelow();
+    el.insertAdjacentHTML("afterbegin", '<p style="margin: 0; height: 46px">Refused.</p>');
+    await frames(4);
+    const heights = [...el.querySelectorAll("button")].map(
+      (button) => button.getBoundingClientRect().height,
+    );
+    expect(heights).toEqual([52, 52, 52, 52, 52]);
+    expect(rows.scrollHeight).toBeLessThanOrEqual(rows.clientHeight + 1);
+    const box = panel.getBoundingClientRect();
+    expect(box.bottom).toBeLessThanOrEqual(792.5);
+    expect(box.top).toBeGreaterThanOrEqual(7.5);
+  });
+});
+
 test.each(["display", "visibility"])(
   "a hidden opener (%s) centres the panel in its pane",
   async (hiddenBy) => {
@@ -897,6 +943,52 @@ test("a plain row's slotted control precedes its help button in the sheet's Tab 
   } finally {
     setHelpMode(false);
   }
+});
+
+describe("a row choice that takes no tap", () => {
+  async function choices() {
+    const { el } = await menuSheet(`<style>${actionChoiceStyles.cssText}</style>
+      <button type="button" data-row-choice><wt-menu-row label="Fire now"></wt-menu-row></button>
+      <button type="button" data-row-choice disabled><wt-menu-row label="Discount…" chevron></wt-menu-row></button>
+      <button type="button" data-row-choice aria-disabled="true"><wt-menu-row label="Move…" chevron></wt-menu-row></button>
+      <button type="button" data-row-choice aria-disabled="true" aria-busy="true"><wt-menu-row label="Change…" busy></wt-menu-row></button>`);
+    const probe = document.createElement("span");
+    probe.style.opacity = "var(--wt-opacity-disabled)";
+    host.append(probe);
+    const look = (choice: Element) => {
+      const row = getComputedStyle(choice);
+      return {
+        opacity: row.opacity,
+        line: row.borderBottomColor,
+        lineWidth: row.borderBottomWidth,
+        content: getComputedStyle(choice.querySelector("wt-menu-row")!).opacity,
+        text: row.color,
+      };
+    };
+    const [enabled, disabled, waiting, busy] = [...el.querySelectorAll("button")].map(look);
+    return {
+      enabled: enabled!,
+      disabled: disabled!,
+      waiting: waiting!,
+      busy: busy!,
+      faded: getComputedStyle(probe).opacity,
+    };
+  }
+
+  test("fades its content, not the line under it", async () => {
+    const { enabled, disabled, waiting, faded } = await choices();
+    expect(faded).not.toBe("1");
+    for (const row of [disabled, waiting]) {
+      expect(row.opacity).toBe("1");
+      expect([row.line, row.lineWidth]).toEqual([enabled.line, enabled.lineWidth]);
+      expect(row.content).toBe(faded);
+    }
+  });
+
+  test("busy, keeps its label and icon at full strength", async () => {
+    const { enabled, busy } = await choices();
+    expect(busy).toEqual(enabled);
+  });
 });
 
 test("a native bill choice uses the shared row layout and keeps checked focus and activation", async () => {

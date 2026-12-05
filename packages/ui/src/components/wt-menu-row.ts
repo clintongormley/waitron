@@ -3,6 +3,7 @@ import { customElement, property } from "lit/decorators.js";
 import { baseStyles, disabledStyles } from "../base-styles.js";
 import "./wt-help-tooltip.js";
 import "./wt-icon.js";
+import "./wt-spinner.js";
 
 @customElement("wt-menu-row")
 export class WtMenuRow extends LitElement {
@@ -107,6 +108,8 @@ export class WtMenuRow extends LitElement {
   @property() value: string | number = "";
   @property({ type: Boolean }) chevron = false;
   @property({ type: Boolean }) check = false;
+  /** Draws a spinner in place of the chevron and check; an `action` row's button is `aria-busy`. */
+  @property({ type: Boolean }) busy = false;
   @property({ type: Boolean }) disabled = false;
   @property({ type: Boolean, reflect: true }) divider = false;
 
@@ -127,16 +130,23 @@ export class WtMenuRow extends LitElement {
 
   private renderRow() {
     const label = html`<span class="label">${this.label}</span>`;
+    const marks = this.busy
+      ? html`<wt-spinner part="spinner" decorative></wt-spinner>`
+      : html`${this.chevron ? html`<wt-icon part="chevron" name="chevron-right" size="lg"></wt-icon>` : nothing}
+        ${this.check ? html`<wt-icon part="check" name="check" size="lg"></wt-icon>` : nothing}`;
     const trailing =
-      this.value !== "" || this.chevron || this.check
+      this.value !== "" || this.chevron || this.check || this.busy
         ? html`<span class="trailing" part="trailing">
-            ${this.value === "" ? nothing : html`<span class="value">${this.value}</span>`}
-            ${this.chevron ? html`<wt-icon part="chevron" name="chevron-right" size="lg"></wt-icon>` : nothing}
-            ${this.check ? html`<wt-icon part="check" name="check" size="lg"></wt-icon>` : nothing}
+            ${this.value === "" ? nothing : html`<span class="value">${this.value}</span>`} ${marks}
           </span>`
         : nothing;
     if (this.action)
-      return html`<button type="button" class="row" ?disabled=${this.disabled}>
+      return html`<button
+        type="button"
+        class="row"
+        ?disabled=${this.disabled}
+        aria-busy=${this.busy ? "true" : nothing}
+      >
         ${label}${trailing}
       </button>`;
     return this.label

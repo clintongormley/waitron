@@ -179,6 +179,9 @@ export class OpenSentRow {
 export interface SentOpenView {
   row: SentRow;
   busy: boolean;
+  /** The row holds the dish whose Change… step is open: More's sheet stays open while busy, its
+   * own actions saying they wait. */
+  holdOpen?: boolean;
   /** A pointer going down on a Serve button, before its click. */
   press: (serve: SentServe, event: PointerEvent) => void;
   serve: (serve: SentServe, event: Event) => void;
@@ -229,7 +232,7 @@ export function sentOpenControls(view: SentOpenView): TemplateResult {
       bottom-sheet
       label=${t("table.sent_more").replace("{name}", name)}
       sheet-label=${`${quantityText(row.quantity)} ${name}`}
-      ?disabled=${view.busy}
+      ?disabled=${view.busy && view.holdOpen !== true}
       @wt-row-actions-toggle=${(event: CustomEvent<{ open: boolean }>) => {
         (event.currentTarget as HTMLElement).toggleAttribute("data-open", event.detail.open);
         view.toggle(event.detail.open, event);
@@ -255,6 +258,7 @@ export interface SentRowControls {
   /** {@link sentRowDrawn} of the row as drawn. */
   drawn: string;
   busy: boolean;
+  holdOpen?: boolean;
   /** The Serve buttons pointers went down on, by pointer, with what each offered then. */
   presses: Map<number, { target: EventTarget; shown: string }>;
   serve: (serve: SentServe, shown: string, event: Event) => void;
@@ -265,12 +269,13 @@ export interface SentRowControls {
 /** {@link sentOpenControls} for a list's open row, remembering which Serve each pointer went down
  * on and what it offered then. */
 export function sentRowControls(controls: SentRowControls): TemplateResult {
-  const { row, state, groupId, drawn, busy, presses } = controls;
+  const { row, state, groupId, drawn, busy, holdOpen, presses } = controls;
   const shown = (serve: SentServe) => JSON.stringify([serve, drawn, groupId]);
   return sentOpenControls({
     row,
     state,
     busy,
+    holdOpen,
     press: (serve, event) => {
       if (event.button !== 0) return;
       for (const [id, press] of presses)
@@ -422,8 +427,9 @@ export const sentOpenStyles = css`
   .sent-part-back > wt-icon {
     ${menuSheetBackIconStyles}
   }
-  [data-sent-facts] {
-    padding-inline: var(--wt-space-3);
+  /* A question under a refusal starts about as far below it as a row's label would. */
+  [data-sheet-message] + [data-sheet-question] {
+    padding-block-start: var(--wt-space-4);
   }
   /* This tree's own strong rule would otherwise win over the facts' slotted weight. */
   [data-sent-facts] strong {

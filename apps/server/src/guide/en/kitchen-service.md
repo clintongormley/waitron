@@ -161,7 +161,7 @@ print in advance and when a sent dish can be changed. The fields are
 **While held or waiting**. Use **Held at the pass** to choose whether its dishes wait for the pass
 to fire them. See [Make a station wait for the pass](kitchen-service.md#station-waits).
 **Close for today** starts with the station chosen under **When closed for the day, send its dishes to**.
-A dish the station has started cannot be changed. A dish that went to no station, with no extra
+A dish that went to no station, with no extra
 that went to a station of its own, can be changed whatever the stations allow.
 
 If you’re a supervisor, [choose a station in the Calendar](opening-hours.md#station-hours) to

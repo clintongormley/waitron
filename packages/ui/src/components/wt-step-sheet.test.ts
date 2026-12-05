@@ -320,6 +320,89 @@ describe("message", () => {
     await el.updateComplete;
     expect(page.getByRole("alert").query()).toBeNull();
   });
+
+  it("draws a refusal in the danger colour with message-tone, the text colour without", async () => {
+    const el = await openSheet('message="The kitchen did not answer."');
+    const probe = document.createElement("span");
+    host.append(probe);
+    const read = (token: string) => {
+      probe.style.color = `var(${token})`;
+      return getComputedStyle(probe).color;
+    };
+    const message = () => sheet(el).querySelector('[part="message"]')!;
+    expect(getComputedStyle(message()).color).toBe(read("--wt-color-text"));
+    el.setAttribute("message-tone", "danger");
+    await el.updateComplete;
+    expect(getComputedStyle(message()).color).toBe(read("--wt-color-danger"));
+    expect(read("--wt-color-danger")).not.toBe(read("--wt-color-text"));
+  });
+
+  it("draws a data-sheet-question line as the step's question: at the row label's size, regular, with a row's line under it", async () => {
+    const el = await openSheet(
+      "",
+      '<p data-sheet-question>Has the kitchen started it?</p><wt-answer-row label="Not started yet"></wt-answer-row>',
+    );
+    const question = getComputedStyle(el.querySelector("p")!);
+    const answer = el.querySelector("wt-answer-row")!;
+    await answer.updateComplete;
+    const label = getComputedStyle(answer.shadowRoot!.querySelector('[part~="label"]')!);
+    const answerLine = getComputedStyle(answer.shadowRoot!.querySelector("button")!);
+    const probe = document.createElement("span");
+    host.append(probe);
+    probe.style.fontWeight = "var(--wt-font-weight-normal)";
+    expect([question.fontSize, question.fontWeight]).toEqual([
+      label.fontSize,
+      getComputedStyle(probe).fontWeight,
+    ]);
+    expect([
+      question.borderBottomWidth,
+      question.borderBottomStyle,
+      question.borderBottomColor,
+    ]).toEqual([
+      answerLine.borderBottomWidth,
+      answerLine.borderBottomStyle,
+      answerLine.borderBottomColor,
+    ]);
+    const own = (await openSheet('message="Try again."')).shadowRoot!.querySelector(
+      '[part="message"]',
+    )!;
+    expect(question.paddingLeft).toBe(getComputedStyle(own).paddingLeft);
+  });
+
+  it("draws a data-sheet-message line among a menu sheet's rows as its own message, toned by data-tone", async () => {
+    const menu = (await mount(
+      `<wt-row-actions label="Dish" bottom-sheet>
+        <p data-sheet-message role="alert">Choose again.</p>
+        <p data-sheet-message data-tone="danger" role="alert">The box refused.</p>
+        <button>Edit</button>
+      </wt-row-actions>`,
+    )) as WtRowActions;
+    await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+    const own = (
+      await openSheet('message="Try again." message-tone="danger"')
+    ).shadowRoot!.querySelector('[part="message"]')!;
+    const [plain, refusal] = [...menu.querySelectorAll("p")];
+    const look = (line: Element) => {
+      const drawn = getComputedStyle(line);
+      return [
+        drawn.marginTop,
+        drawn.marginBottom,
+        drawn.paddingTop,
+        drawn.paddingBottom,
+        drawn.paddingLeft,
+        drawn.paddingRight,
+        drawn.fontSize,
+        drawn.fontWeight,
+        drawn.color,
+      ];
+    };
+    expect(look(refusal!)).toEqual(look(own));
+    const probe = document.createElement("span");
+    host.append(probe);
+    probe.style.color = "var(--wt-color-text)";
+    expect(getComputedStyle(plain!).color).toBe(getComputedStyle(probe).color);
+    expect(look(plain!).slice(0, 8)).toEqual(look(own).slice(0, 8));
+  });
 });
 
 test("takes the order screen's placement: the inline inset and the bottom bar's offset", async () => {
@@ -421,6 +504,60 @@ describe("continuing a menu sheet from its anchor", () => {
     await expect.poll(() => sheet(el).getBoundingClientRect().bottom).toBeCloseTo(792, 0);
     expect(rows.scrollHeight).toBeLessThanOrEqual(rows.clientHeight + 1);
     expect(sheet(el).getBoundingClientRect().top).toBeLessThan(opener.top);
+  });
+
+  it("is placed again, whole, when a message arrives once it fills the room beside its anchor", async () => {
+    await page.viewport(1280, 800);
+    const { el } = await anchoredSheet("right: 30px; top: 100px", 'align="end"');
+    const opener = el.anchor as HTMLElement;
+    await frames(2);
+    const { height } = sheet(el).getBoundingClientRect();
+    opener.style.top = `${792 - height - 8 - 44}px`;
+    el.reposition();
+    expect(sheet(el).getBoundingClientRect().bottom).toBeCloseTo(792, 0);
+    el.message = "The kitchen did not answer, so the dish stays where it was.";
+    await el.updateComplete;
+    await frames(4);
+    const rows = sheet(el).querySelector<HTMLElement>('[part="rows"]')!;
+    expect(rows.scrollHeight).toBeLessThanOrEqual(rows.clientHeight + 1);
+    const box = sheet(el).getBoundingClientRect();
+    expect(box.height).toBeGreaterThan(height);
+    expect(box.bottom).toBeLessThanOrEqual(792.5);
+  });
+
+  it("is placed again, whole, when a row grows once it fills the room beside its anchor", async () => {
+    await page.viewport(1280, 800);
+    const { el } = await anchoredSheet("right: 30px; top: 100px", 'align="end"');
+    const opener = el.anchor as HTMLElement;
+    await frames(2);
+    const { height } = sheet(el).getBoundingClientRect();
+    opener.style.top = `${792 - height - 8 - 44}px`;
+    el.reposition();
+    expect(sheet(el).getBoundingClientRect().bottom).toBeCloseTo(792, 0);
+    await frames(2);
+    const row = el.querySelector<HTMLElement>("button:last-of-type")!;
+    const rowHeight = row.getBoundingClientRect().height;
+    row.style.blockSize = `${rowHeight + 120}px`;
+    await frames(4);
+    const rows = sheet(el).querySelector<HTMLElement>('[part="rows"]')!;
+    expect(rows.scrollHeight).toBeLessThanOrEqual(rows.clientHeight + 1);
+    const box = sheet(el).getBoundingClientRect();
+    expect(box.height).toBeGreaterThan(height + 100);
+    expect(box.bottom).toBeLessThanOrEqual(792.5);
+  });
+
+  it("stops watching a row once it leaves the sheet", async () => {
+    await page.viewport(1280, 900);
+    const { el, opener } = await anchoredSheet("right: 30px; top: 600px", 'align="end"');
+    const row = el.querySelector<HTMLElement>("button:last-of-type")!;
+    host.append(row);
+    await frames(4);
+    const { bottom } = sheet(el).getBoundingClientRect();
+    expect(bottom).toBeCloseTo(opener.top - 8, 0);
+    (el.anchor as HTMLElement).style.top = "500px";
+    row.style.blockSize = "300px";
+    await frames(4);
+    expect(sheet(el).getBoundingClientRect().bottom).toBeCloseTo(bottom, 0);
   });
 
   const answers = (count: number) =>

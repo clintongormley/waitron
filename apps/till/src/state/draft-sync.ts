@@ -65,6 +65,12 @@ export type DraftSaveOutcome = "saved" | "failed" | DraftRefused;
 export interface DraftRefused {
   refused: string;
   ownerName?: string;
+  /** The request field a refusal names. */
+  field?: string;
+  /** The kitchen station a refusal names. */
+  stationName?: string;
+  /** The box's reason, where its code is worded by it. */
+  reason?: string;
 }
 
 export type TakeOverOutcome = "taken" | "failed" | "unsaved" | DraftRefused;
@@ -110,11 +116,24 @@ export interface DraftSyncOptions {
   candidates?: Map<string, RetainedDraftCandidate>;
 }
 
-/** A coded refusal, with the new owner's name when it carries one; undefined for no answer. */
+/** A coded refusal, with the new owner's name, the field, the station and the reason it names
+ * when it carries them; undefined for no answer. */
 export function asRefusal(error: unknown): DraftRefused | undefined {
-  const { code, ownerName } = (error ?? {}) as { code?: unknown; ownerName?: unknown };
+  const { code, ownerName, field, stationName, reason } = (error ?? {}) as {
+    code?: unknown;
+    ownerName?: unknown;
+    field?: unknown;
+    stationName?: unknown;
+    reason?: unknown;
+  };
   if (typeof code !== "string") return undefined;
-  return typeof ownerName === "string" ? { refused: code, ownerName } : { refused: code };
+  return {
+    refused: code,
+    ...(typeof ownerName === "string" ? { ownerName } : {}),
+    ...(typeof field === "string" ? { field } : {}),
+    ...(typeof stationName === "string" ? { stationName } : {}),
+    ...(typeof reason === "string" ? { reason } : {}),
+  };
 }
 
 export class DraftSync {

@@ -681,7 +681,9 @@ los sirve todos. Una fila de dos o más platos, marcada con una flecha después 
 [**Mover platos**](table-service.md#move-dishes) te deja
 elegir cuántos platos de una fila pasan a otra cuenta, cada uno con sus extras. **Descuento** y
 **Cancelar** actúan sobre la fila y te dejan elegir cuántos de sus platos. **Cambiar…**, en
-**Más** (⋮), cambia todos los platos de la fila y permite aumentar la cantidad.
+**Más** (⋮), devuelve una fila en espera o aún no empezada a **Nuevo pedido** para cambiarla y
+enviarla de nuevo; en una fila que la estación ya ha empezado, o si respondes **Empezado**, abre **Cambiar plato**, que cambia todos sus platos y permite
+aumentar la cantidad. Cuando la estación ya ha empezado la fila, solo se acepta una cantidad mayor.
 Para reducirla, usa **Cancelar…**. Elige **Marchar ya** en **Más** (⋮) de una fila en
 espera para enviar todos sus platos con sus extras.
 

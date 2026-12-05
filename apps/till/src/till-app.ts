@@ -380,6 +380,8 @@ import { expectedEditOf, foundBillEdit } from "./state/bill-edit.js";
 import "./widgets/bill-edit-conflicts-dialog.js";
 import type { BillEditConflictsPrompt } from "./widgets/bill-edit-conflicts-dialog.js";
 import { trackDialog } from "./widgets/track-dialog.js";
+import { renderEditDeadEnds } from "./widgets/edit-dead-ends-dialog.js";
+import { recallResultOf, recallSentLine, type RecallLineDetail } from "./state/recall-command.js";
 import {
   cancelCreditApprovers,
   cancelCreditRefusalOf,
@@ -10291,6 +10293,38 @@ export class TillApp extends LitElement {
     }
   }
 
+  async #onRecallLine(detail: RecallLineDetail): Promise<void> {
+    const [sync, party, session] = [this.#draftSync, this.orderParty, this.#operatorSession];
+    if (sync === undefined || party?.id !== sync.partyId || this.groupCommandBusy)
+      return detail.settled(undefined);
+    this.groupCommandBusy = true;
+    try {
+      const outcome = await recallSentLine(
+        {
+          sync,
+          api: this.api,
+          billRevision: () => this.tabRevision,
+          partyRevision: () => this.orderParty?.revision ?? party.revision,
+          live: () => sync === this.#draftSync && session === this.#operatorSession,
+          noteRevisions: ({ revision, partyRevision }) => {
+            if (this.activeTabId === sync.billId && revision > this.tabRevision)
+              this.tabRevision = revision;
+            this.#notePartyRevision(sync.partyId, partyRevision);
+          },
+          reread: () => this.#loadLinesAndBills(),
+        },
+        detail,
+      );
+      detail.settled(
+        outcome === undefined
+          ? undefined
+          : recallResultOf(outcome, detail.dish, detail.goneChoices),
+      );
+    } finally {
+      this.groupCommandBusy = false;
+    }
+  }
+
   #releaseEditDeadEnds(): void {
     this.#editDeadEndsScope?.dispose();
     this.#editDeadEndsScope = undefined;
@@ -10365,62 +10399,19 @@ export class TillApp extends LitElement {
   #renderEditDeadEnds(): TemplateResult | typeof nothing {
     const pending = this.editDeadEnds;
     if (pending === null || !this.#editDeadEndsCurrent(pending)) return nothing;
-    return html`${keyed(
-      pending.change,
-      html`<wt-dialog
-        ${trackDialog()}
-        data-edit-dead-ends
-        .open=${true}
-        .heading=${t("table.preview_title")}
-        .beforeClose=${this.#editDeadEndsClose}
-        @wt-close=${(event: Event) => {
-          if (event.target !== event.currentTarget || !this.#editDeadEndsCurrent(pending)) return;
-          this.#releaseEditDeadEnds();
-          this.editDeadEnds = null;
-        }}
-      >
-        <till-dead-ends-section
-          .answer=${pending.answer}
-          .choices=${new Map(pending.stationId === undefined ? [] : [["0", pending.stationId]])}
-          .allowRemove=${false}
-          @make-at=${(event: CustomEvent<{ key: string; stationId: string }>) => {
-            if (
-              !this.#editDeadEndsCurrent(pending) ||
-              !(event.currentTarget as HTMLElement).isConnected
-            )
-              return;
-            this.editDeadEnds = { ...pending, stationId: event.detail.stationId || undefined };
-            this.#editDeadEndsScope?.changed();
-          }}
-        ></till-dead-ends-section>
-        <div slot="footer" class="edit-dead-ends-actions">
-          <wt-button
-            variant="secondary"
-            data-edit-dead-ends-cancel
-            @click=${(event: Event) => {
-              if (
-                !this.#editDeadEndsCurrent(pending) ||
-                !(event.currentTarget as HTMLElement).isConnected
-              )
-                return;
-              void (event.currentTarget as HTMLElement)
-                .closest<WtDialog>("wt-dialog")!
-                .requestClose("cancel");
-            }}
-            >${t("action.cancel")}</wt-button
-          >
-          <wt-button
-            variant=${pending.stationId === undefined ? "secondary" : "primary"}
-            data-edit-dead-ends-retry
-            ?disabled=${pending.stationId === undefined}
-            @click=${(event: Event) => {
-              if ((event.currentTarget as HTMLElement).isConnected) this.#retryEditDeadEnd(pending);
-            }}
-            >${t("table.preview_confirm")}</wt-button
-          >
-        </div>
-      </wt-dialog>`,
-    )}`;
+    return renderEditDeadEnds(pending, {
+      current: () => this.#editDeadEndsCurrent(pending),
+      beforeClose: this.#editDeadEndsClose,
+      closed: () => {
+        this.#releaseEditDeadEnds();
+        this.editDeadEnds = null;
+      },
+      pickStation: (stationId) => {
+        this.editDeadEnds = { ...pending, stationId };
+        this.#editDeadEndsScope?.changed();
+      },
+      retry: () => this.#retryEditDeadEnd(pending),
+    });
   }
 
   #renderDifferentPeopleConfirmation(): TemplateResult | typeof nothing {
@@ -17341,6 +17332,7 @@ export class TillApp extends LitElement {
         @adjust=${(event: Event) => void this.#tillAdjustments.onAdjust(event)}
         @cancel-item=${(event: CustomEvent<{ lineId: string; lineIds?: string[] }>) => void this.#itemCancellation.onCancelItem(event)}
         @change-line=${(event: Event) => void this.#tableSentLineChange.onChangeLine(event)}
+        @recall-line=${(event: CustomEvent<RecallLineDetail>) => void this.#onRecallLine(event.detail)}
         @change-refusal-taken=${(event: CustomEvent<{ refusal: unknown; shown: boolean }>) => {
           event.stopPropagation();
           const refusal = this.changeRefusal;

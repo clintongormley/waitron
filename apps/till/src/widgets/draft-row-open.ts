@@ -54,13 +54,28 @@ export class OpenDraftRow implements ReactiveController {
 
   readonly #tap = (event: Event): void => {
     const { store, line } = (event as CustomEvent<DraftRowTap>).detail;
-    this.#opened =
-      this.line(store) === line || this.#blocked(store)
-        ? undefined
-        : { store, line, generation: store.loadGeneration };
-    this.#host.requestUpdate();
-    if (this.#opened !== undefined) void this.reveal();
+    if (this.line(store) === line) this.close();
+    else this.open(store, line);
   };
+
+  /** Opens `line`'s row, unless `store` is sending, locked or has an order in flight; once drawn,
+   * its row button takes focus if `takeFocus` then says so. */
+  open(store: WorkingOrderStore, line: OrderLine, takeFocus?: () => boolean): void {
+    this.#opened = this.#blocked(store)
+      ? undefined
+      : { store, line, generation: store.loadGeneration };
+    this.#host.requestUpdate();
+    if (this.#opened === undefined) return;
+    void this.reveal().then(() => {
+      if (takeFocus === undefined || this.line(store) !== line || !takeFocus()) return;
+      const at = store.lines.indexOf(line);
+      this.#host.shadowRoot
+        ?.querySelector(`[data-draft-open="${at}"]`)
+        ?.closest<TillBasket>("till-basket")
+        ?.renderRoot.querySelector<HTMLElement>(`[data-draft-row="${at}"]`)
+        ?.focus({ preventScroll: true });
+    });
+  }
 
   /** Brings the open row's box's foot above the bar at the scroll area's foot, which the row's
    * `scroll-margin-block-end` measures, once drawn. Where the box is taller than the area, its foot

@@ -84,17 +84,20 @@ export function sentFacts(panel: LitElement): HTMLElement {
   return facts!;
 }
 
-/** Opens `lineId`'s ⋮ sheet and taps its Change…, which opens the Change dish window. */
+/** Opens `lineId`'s ⋮ sheet, a fired dish the kitchen has not started, and taps its Change… and
+ * then Started, which opens the Change dish window. */
 export async function openSentChange(
   panel: LitElement,
   lineId: string,
   kind?: SentRowKind,
 ): Promise<void> {
   await openSentDetails(panel, lineId, kind);
-  const change = panel.shadowRoot!.querySelector<HTMLElement>("[data-sent-line-change]");
-  expect(change, `Change… for ${lineId} is offered`).not.toBeNull();
-  await userEvent.click(change!);
-  await panel.updateComplete;
+  for (const selector of ["[data-sent-line-change]", '[data-sent-change-answer="started"]']) {
+    const tap = panel.shadowRoot!.querySelector<HTMLElement>(`li[data-open] ${selector}`);
+    expect(tap, `${selector} for ${lineId} is offered`).not.toBeNull();
+    await userEvent.click(tap!);
+    await panel.updateComplete;
+  }
 }
 
 /** The open row's Serve button of `serve`'s kind, after opening `lineId`'s row. */

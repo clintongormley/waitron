@@ -36,6 +36,7 @@ export function moveStationSheet(view: MoveStationSheetView): TemplateResult {
     back-label=${open.name}
     ?busy=${open.busy}
     message=${open.refusal === null ? "" : moveRefusalText(open.refusal, false, open.stationName ?? "")}
+    message-tone="danger"
     @wt-step-sheet-back=${view.back}
     @wt-step-sheet-dismiss=${view.dismiss}
     ><div>

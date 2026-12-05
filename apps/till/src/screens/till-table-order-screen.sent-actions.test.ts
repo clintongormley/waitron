@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
-import type { WtDishFacts, WtRowActions } from "@waitron/ui";
+import type { WtDishFacts, WtMenuRow, WtRowActions } from "@waitron/ui";
 import type { PartyBill } from "../api/floor-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import { DraftStore } from "../state/draft-sync.js";
@@ -287,15 +287,20 @@ it("station move from More carries the sent row's original bill, dish and statio
   expect(q(el, "[data-sent-line-dialog]").hasAttribute("open")).toBe(false);
   expect(sheetIsOpen(el)).toBe(true);
   const station = () => s(el, "li[data-open] [data-sent-line-station]") as HTMLButtonElement;
-  expect(station().disabled).toBe(true);
+  // Busy, it takes no press but keeps focus: aria-disabled rather than disabled.
+  expect(station().disabled).toBe(false);
+  expect(station().getAttribute("aria-disabled")).toBe("true");
   expect(station().getAttribute("aria-busy")).toBe("true");
+  expect(station().querySelector<WtMenuRow>("wt-menu-row")!.busy).toBe(true);
   const detail = events[0]!.detail as { asked: () => boolean; settled: (opened: boolean) => void };
   expect(detail.asked()).toBe(true);
   detail.settled(false);
   await el.updateComplete;
   expect(sheetIsOpen(el)).toBe(true);
   expect(station().disabled).toBe(false);
+  expect(station().hasAttribute("aria-disabled")).toBe(false);
   expect(station().hasAttribute("aria-busy")).toBe(false);
+  expect(station().querySelector<WtMenuRow>("wt-menu-row")!.busy).toBe(false);
   await closeSheet(el);
   expect(detail.asked()).toBe(false);
 });

@@ -406,3 +406,34 @@ for (const [attribute, value] of [
     expect(box.querySelector("a")).toBeNull();
   });
 }
+
+test("draws a busy row's muted spinner, hidden from screen readers, in place of its chevron and check", async () => {
+  const row = (await mount(
+    '<wt-menu-row label="Change…" value="2" chevron check busy></wt-menu-row>',
+  )) as WtMenuRow;
+  host.style.setProperty("--wt-color-text-muted", "rgb(4, 5, 6)");
+  const trailing = row.shadowRoot!.querySelector('[part~="trailing"]')!;
+  const spinner = trailing.querySelector<HTMLElement>('wt-spinner[part~="spinner"]');
+  expect(spinner?.hasAttribute("decorative")).toBe(true);
+  expect(getComputedStyle(spinner!).color).toBe("rgb(4, 5, 6)");
+  expect(trailing.querySelector(".value")?.textContent).toBe("2");
+  expect(trailing.querySelector("wt-icon")).toBeNull();
+  row.busy = false;
+  await row.updateComplete;
+  expect(row.shadowRoot!.querySelector("wt-spinner")).toBeNull();
+  expect(
+    [...row.shadowRoot!.querySelectorAll("wt-icon")].map((icon) => icon.getAttribute("name")),
+  ).toEqual(["chevron-right", "check"]);
+});
+
+test("draws a busy label alone with its spinner, and marks a busy action's button busy", async () => {
+  const row = (await mount('<wt-menu-row action label="Change…" busy></wt-menu-row>')) as WtMenuRow;
+  const button = row.shadowRoot!.querySelector("button")!;
+  expect(button.getAttribute("aria-busy")).toBe("true");
+  expect(button.querySelector('[part~="trailing"] wt-spinner')).not.toBeNull();
+  await expect.element(page.getByRole("button", { name: "Change…" })).toBeVisible();
+  row.busy = false;
+  await row.updateComplete;
+  expect(button.hasAttribute("aria-busy")).toBe(false);
+  expect(button.querySelector('[part~="trailing"]')).toBeNull();
+});

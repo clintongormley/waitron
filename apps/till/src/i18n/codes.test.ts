@@ -1985,3 +1985,18 @@ it("words the whole-invoice correction refusals for cancelling and reopening too
     "No se pueden leer las rectificaciones anteriores de este ticket o factura, así que no se puede hacer lo que has pedido.",
   );
 });
+
+it("words each refused recall by what failed, in English and Spanish", () => {
+  expect(codeMessage("line_recall.discounted", "en")).toBe(
+    "This dish has a discount, so it can't go back to New order.",
+  );
+  expect(codeMessage("line_recall.custom_item", "es")).toBe(
+    "Este plato tiene su propio precio, así que no puede volver a Nuevo pedido.",
+  );
+  expect(codeMessage("line_recall.set_menu_dish", "en")).toBe(
+    "This dish is part of a set menu, so it can't go back to New order.",
+  );
+  expect(codeMessage("line_recall.cancelled_part", "es")).toBe(
+    "Parte de este plato está cancelada.",
+  );
+});

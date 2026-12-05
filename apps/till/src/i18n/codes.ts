@@ -850,6 +850,22 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     en: "That station no longer exists. Choose another",
     es: "Esa estación ya no existe. Elige otra",
   },
+  "line_recall.discounted": {
+    en: "This dish has a discount, so it can't go back to New order.",
+    es: "Este plato tiene un descuento, así que no puede volver a Nuevo pedido.",
+  },
+  "line_recall.custom_item": {
+    en: "This dish has its own price, so it can't go back to New order.",
+    es: "Este plato tiene su propio precio, así que no puede volver a Nuevo pedido.",
+  },
+  "line_recall.set_menu_dish": {
+    en: "This dish is part of a set menu, so it can't go back to New order.",
+    es: "Este plato es parte de un menú, así que no puede volver a Nuevo pedido.",
+  },
+  "line_recall.cancelled_part": {
+    en: "Part of this dish is cancelled.",
+    es: "Parte de este plato está cancelada.",
+  },
   "ticket.already_fired": {
     en: "This item has already been sent and cannot be changed. You can cancel it",
     es: "Este artículo ya se ha enviado y no se puede cambiar. Puedes cancelarlo",
@@ -1361,6 +1377,13 @@ const NAMED_STATION_MESSAGES = {
     es: "Este artículo ya se ha enviado a {name} y no se puede cambiar. Puedes cancelarlo",
   },
 };
+
+/** Whether {@link codeMessage} has words of its own for `code`, rather than the sentence for a
+ * failure whose cause is unknown. */
+export function codeHasWords(code: string): boolean {
+  if (code === "server.internal") return false;
+  return code === "venue.time_zone_not_ready" || Object.hasOwn(CODE_MESSAGES, code);
+}
 
 /** Always a readable sentence, never the raw code. `locale` may be a full BCP-47 tag ("es-ES"). */
 export function codeMessage(

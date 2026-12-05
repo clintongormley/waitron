@@ -19,6 +19,7 @@ import {
   menuSheetForcedEdgeStyles,
   menuSheetHandleStyles,
   menuSheetHeadingStyles,
+  menuSheetMessageStyles,
   menuSheetRowsStyles,
   sheetEnterStyles,
   sheetLayerOpenStyles,
@@ -156,17 +157,28 @@ export class WtStepSheet extends LitElement {
         outline: var(--wt-focus-ring);
         outline-offset: var(--wt-focus-offset);
       }
-      .message {
-        margin: 0;
-        padding: var(--wt-space-1) var(--wt-menu-row-padding-start) var(--wt-space-2);
-        color: var(--wt-color-text);
-        font-size: var(--wt-font-size-md);
+      .message,
+      .rows ::slotted(:is([data-sheet-message], [data-sheet-question])) {
+        ${menuSheetMessageStyles}
+      }
+      .rows ::slotted([data-sheet-question]) {
+        padding-block-end: var(--wt-space-3);
+        border-block-end: var(--wt-field-line-width) solid var(--wt-color-border);
+        font-size: var(--wt-menu-row-label-size);
+      }
+      :host([message-tone="danger"]) .message,
+      .rows ::slotted([data-sheet-message][data-tone="danger"]) {
+        color: var(--wt-color-danger);
       }
       .rows {
         ${menuSheetRowsStyles}
       }
       :host([dock-to-bar]) .rows {
         padding-block-end: 0;
+      }
+      /* Rows that no longer fit scroll; a row with a minimum height would otherwise shrink to it. */
+      .rows ::slotted(*) {
+        flex-shrink: 0;
       }
       :host([action-sheet]) ::slotted([data-sheet-heading]) {
         ${menuSheetHeadingStyles}
@@ -202,6 +214,8 @@ export class WtStepSheet extends LitElement {
   /** While set, no row takes a tap or a key. */
   @property({ type: Boolean, reflect: true }) busy = false;
   @property() message = "";
+  /** `danger` draws `message` in the danger colour, as a refusal. */
+  @property({ attribute: "message-tone", reflect: true }) messageTone: "" | "danger" = "";
   /** The control whose menu sheet this step continues. Above the menu panel breakpoint the step is
    * then drawn as that menu's panel, beside it or centred if it is not drawn, placed when the step
    * opens and when the window resizes; without one the step rises from the bottom at every width.
@@ -226,12 +240,14 @@ export class WtStepSheet extends LitElement {
   // The anchor's menu, open as this step opened, which shows until the step is seen.
   #menu: HTMLElement | null = null;
   // Rows added after opening can outgrow the panel's side. Placing it from this callback would
-  // resize the observed sheet inside it, which the browser reports as a loop.
+  // resize the observed sheet inside it, which the browser reports as a loop. The rows are watched
+  // as well as the sheet: a sheet already as tall as its side's room grows no further.
   readonly #sheetResize = new ResizeObserver(() =>
     requestAnimationFrame(() => {
       if (this.#isShown() && this.hasAttribute("data-sheet-panel")) this.#place();
     }),
   );
+  #watchedRows = new Set<Element>();
   // A step replaces its rows while `open` stays true; the removed row took focus with it.
   readonly #rowsWatch = new MutationObserver(() => {
     if (this.#isShown() && !this.#holdsFocus()) this.#focusStart(true);
@@ -250,7 +266,7 @@ export class WtStepSheet extends LitElement {
     this.#swipe?.disconnect();
     this.#swipe = undefined;
     this.#rowsWatch.disconnect();
-    this.#sheetResize.disconnect();
+    this.#stopWatching();
     window.removeEventListener("resize", this.#place);
   }
 
@@ -340,12 +356,26 @@ export class WtStepSheet extends LitElement {
       requestAnimationFrame(() => this.#settle());
     } else this.#takeOver();
     this.#sheetResize.observe(this.sheet);
+    this.#watchRows();
     if (!actions) {
       window.addEventListener("resize", this.#place);
       this.#focusStart();
     } else if (actions.focus !== "menu") {
       this.#focusFirst();
     }
+  }
+
+  #watchRows(): void {
+    if (!this.#isShown()) return;
+    const rows = new Set(slottedElements(this.rows));
+    for (const row of this.#watchedRows) if (!rows.has(row)) this.#sheetResize.unobserve(row);
+    for (const row of rows) if (!this.#watchedRows.has(row)) this.#sheetResize.observe(row);
+    this.#watchedRows = rows;
+  }
+
+  #stopWatching(): void {
+    this.#sheetResize.disconnect();
+    this.#watchedRows.clear();
   }
 
   #settle(): void {
@@ -423,7 +453,7 @@ export class WtStepSheet extends LitElement {
     this.removeAttribute("data-over-menu");
     this.#menu = null;
     window.removeEventListener("resize", this.#place);
-    this.#sheetResize.disconnect();
+    this.#stopWatching();
     const focusInside = this.#holdsFocus();
     if (this.layer?.matches(":popover-open")) this.layer.hidePopover();
     if (focusInside && this.#opener?.isConnected) this.#opener.focus();
@@ -527,7 +557,9 @@ export class WtStepSheet extends LitElement {
             ? html`<p class="message" part="message" role="alert">${this.message}</p>`
             : nothing
         }
-        <div class="rows" part="rows" @click=${this.holdWhileBusy}><slot></slot></div>
+        <div class="rows" part="rows" @click=${this.holdWhileBusy}>
+          <slot @slotchange=${this.#watchRows}></slot>
+        </div>
       </div>
     `;
     if (this.actionSheet) return contents;

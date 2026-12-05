@@ -1,3 +1,5 @@
+import { decimal, divideDecimal, multiplyDecimal } from "./money.js";
+
 /** The most portions of one dish a send or a raise on a table's bill adds at once. */
 export const PORTIONS_AT_ONCE = 99;
 
@@ -9,4 +11,19 @@ export function perDishOptionQuantity(combinedChildQuantity: string, dishQuantit
   const perDish = Math.round(Number(combinedChildQuantity) / Number(dishQuantity));
   // A non-numeric string or a zero dish quantity gives 1, the no-badge value, never NaN or Infinity.
   return Number.isFinite(perDish) && perDish >= 1 ? perDish : 1;
+}
+
+/** How many of an extra go with one dish, from the stored quantities: the box's own count. */
+export function perDishExtraPicks(
+  childQuantity: string,
+  dishQuantity: string,
+  priceQuantity: string,
+): number {
+  return Number(
+    divideDecimal(
+      decimal(childQuantity),
+      multiplyDecimal(decimal(dishQuantity), decimal(priceQuantity)),
+      0,
+    ),
+  );
 }

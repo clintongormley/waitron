@@ -37,7 +37,10 @@ New order separates **Fire now**, new held groups and dishes that will join an e
 second bill choice. To fire only some dishes, select them and press **Fire**. Fresh dishes that
 cannot currently be sold stay in New order.
 
-Use **Change…** under a sent dish's **More** (⋮) to change its details or increase the count.
+Use **Change…** under a sent dish's **More** (⋮) to take a held or not-started dish back to **New
+order** to change and send again; for a started dish it opens **Change dish**, where the box takes
+only a higher count. It is hidden while the bill holds a payment, and on a served, discounted,
+set-menu, own-price or partly cancelled dish.
 Use **Cancel item** to remove sent dishes. At the counter, × on a sent dish opens the same
 cancellation window. Unsent dishes stay in **New order**, where you can edit or remove them
 before sending.

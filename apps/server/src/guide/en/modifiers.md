@@ -111,11 +111,16 @@ is off the menu and asks for a new choice, answer it and save first. Reopen the 
 change to remove the extra.
 
 To change a dish already sent at a table, tap it among the sent dishes at the top of the
-order, press **More** (⋮) at the end of its row, choose **Change…**, change it and press
-**Change dish**. Only that dish is saved, and the station gets the change. A row of identical dishes
-changes together. To take one or more sent dishes off the bill, use **Cancel…**, which opens
-**Cancel item**. Once the station has started a dish, or any of it has been served, it can no longer be changed.
-The dish keeps the price it was sold at.
+order, press **More** (⋮) at the end of its row and choose **Change…**. A held dish goes back to
+**New order**: change it as you would a new dish and send it again. It is charged at its price when
+it is sent again. For a fired dish the station has not started, the till asks **Has the kitchen started
+it?**, and **Not started yet** takes it back to **New order** the same way. **Started**, or a dish
+the station already shows as started, opens **Change dish** instead, where
+the dish keeps the price it was sold at: change it and press **Change dish**, and the station gets
+the change. Once the station has started the dish, the box takes only more of it there and refuses
+any other change. A row of identical dishes changes together. To
+take one or more sent dishes off the bill, use **Cancel…**, which opens **Cancel item**; order the
+dish again to change it.
 
 Choose **Disable** in the confirmation window to switch off the list and keep its product links.
 To use the list again, turn **Active** on in its editor and save. Fix any errors the editor shows
@@ -155,8 +160,9 @@ To change a dish not yet sent, open its row and choose **Options**, or **Note** 
 note. At the Counter, tap **ⓘ** beside the dish. The same screen opens with the dish's choices made, and **Save** shows what the dish now comes
 to, such as **Save · €23.50**. On a dish that counts in a set menu, the top shows what it adds to
 the bill and **Save** shows no amount. **Save** stays greyed until you change something. Near the foot,
-**Contains** lists the dish's allergens together with those of the extras picked. While a sent dish can
-still be changed, **Change…** under its **More** (⋮) shows its lists with the same buttons.
+**Contains** lists the dish's allergens together with those of the extras picked. A sent dish taken
+back to **New order** with **Change…** is changed there the same way, and **Change dish** shows a
+started dish's lists with the same buttons.
 
 The operator reads the staff name throughout. The till is a staff screen: the diner's wording is
 what the receipt prints, and the station's is what the ticket prints.
