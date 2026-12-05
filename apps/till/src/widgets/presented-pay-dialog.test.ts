@@ -713,8 +713,8 @@ describe("till-presented-pay-dialog: locked on a payment with no answer", () => 
     expect(radios(el).map((radio) => [radio.value, radio.checked])).toEqual([["cash", true]]);
     expect(root(el).querySelector<HTMLFieldSetElement>("[data-pay-method]")!.disabled).toBe(true);
     expect(text(root(el).querySelector("[data-presented-pay-balance] dd"))).toBe(money("62.40"));
-    expect(text(root(el).querySelector("[data-presented-pay-tendered]"))).toBe(money("70.00"));
-    expect(text(root(el).querySelector("[data-presented-pay-change]"))).toBe(money("7.60"));
+    expect(text(root(el).querySelector("[data-pay-tendered] dd"))).toBe(money("70.00"));
+    expect(text(root(el).querySelector("[data-pay-change] dd"))).toBe(money("7.60"));
     expect(field(el, "tendered")).toBeNull();
     expect(field(el, "externalRef")).toBeNull();
   });
@@ -728,7 +728,7 @@ describe("till-presented-pay-dialog: locked on a payment with no answer", () => 
     )!;
     expect(ref.value).toBe("operation-17");
     expect(ref.disabled).toBe(true);
-    expect(root(el).querySelector("[data-presented-pay-tendered]")).toBeNull();
+    expect(root(el).querySelector("[data-pay-tendered]")).toBeNull();
   });
 
   it("names the original method even when the profile no longer offers it", async () => {

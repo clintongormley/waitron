@@ -25,7 +25,7 @@ import { clockUnusableText, currentLocale, overLimitText, t } from "../i18n/t.js
 import type { StringKey } from "../i18n/strings.js";
 import { codeMessage } from "../i18n/codes.js";
 import { trackDialog } from "./track-dialog.js";
-import { CashPayHost, cashCheck, cashPayStyles, cashRows } from "./cash-pay.js";
+import { CashPayHost, cashCheck, cashPayStyles, cashRows, figureRowsStyles } from "./cash-pay.js";
 
 /** What the collection window closed to: a receipt to make a full invoice, or the pay-later window. */
 export type FindBillCloseDetail = { saleId: string } | { deferred: true };
@@ -49,6 +49,7 @@ export class TillFindBillDialog extends LitElement {
     baseStyles,
     outsideCardStyles,
     cashPayStyles,
+    figureRowsStyles,
     css`
       .body {
         display: flex;
@@ -99,24 +100,6 @@ export class TillFindBillDialog extends LitElement {
       }
       p {
         margin: 0;
-      }
-      .cash-rows {
-        display: flex;
-        flex-direction: column;
-        gap: var(--wt-space-1);
-        margin: 0;
-      }
-      .cash-rows div {
-        display: flex;
-        justify-content: space-between;
-        gap: var(--wt-space-4);
-      }
-      .cash-rows dd {
-        margin: 0;
-        font-weight: var(--wt-font-weight-bold);
-      }
-      .cash-rows .headline {
-        font-size: var(--wt-font-size-lg);
       }
     `,
   ];
@@ -546,7 +529,7 @@ export class TillFindBillDialog extends LitElement {
     const { change } = cashCheck(tender.amount, bill.stillOwed);
     return change === null
       ? nothing
-      : html`<dl class="cash-rows">${cashRows(tender.amount, change)}</dl>`;
+      : html`<dl class="figure-rows">${cashRows(tender.amount, change)}</dl>`;
   }
 
   #errorText(bill: BillLookupRow): string {

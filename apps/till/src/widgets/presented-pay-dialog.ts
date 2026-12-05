@@ -7,10 +7,17 @@ import {
 import type { OutsideCardDetails } from "../api/payments-api.js";
 import { choiceRowStyles } from "./choice-styles.js";
 import { recoveryLink } from "./recovery-refusal.js";
-import { CashPayHost, cashCheck, cashPayStyles, type CashScreen } from "./cash-pay.js";
+import {
+  CashPayHost,
+  cashCheck,
+  cashPayStyles,
+  cashRows,
+  figureRowsStyles,
+  type CashScreen,
+} from "./cash-pay.js";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { decimal, formatMoney, subtractDecimal } from "@waitron/shared";
+import { formatMoney } from "@waitron/shared";
 import {
   baseStyles,
   leaveCoordinatorFor,
@@ -82,6 +89,7 @@ export class TillPresentedPayDialog extends LitElement {
     payNoticeStyles,
     cardWaitingStyles,
     cashPayStyles,
+    figureRowsStyles,
     css`
       .body {
         display: flex;
@@ -560,17 +568,7 @@ export class TillPresentedPayDialog extends LitElement {
       </fieldset>
       ${
         tender.method === "cash"
-          ? html`<dl class="balance">
-              <dt>${t("label.tendered")}</dt>
-              <dd data-presented-pay-tendered>${this.#money(tender.amount)}</dd>
-              <dt>${t("label.change")}</dt>
-              <dd data-presented-pay-change>
-                ${formatMoney(
-                  subtractDecimal(decimal(tender.amount), decimal(outstanding)),
-                  currentLocale(),
-                )}
-              </dd>
-            </dl>`
+          ? this.#sentCash(tender.amount, outstanding)
           : html`<wt-input
               name="externalRef"
               autocomplete="off"
@@ -606,6 +604,13 @@ export class TillPresentedPayDialog extends LitElement {
       </wt-button>
     </wt-form-actions>`;
     return { body, actions };
+  }
+
+  #sentCash(tendered: string, outstanding: string): TemplateResult | typeof nothing {
+    const { change } = cashCheck(tendered, outstanding);
+    return change === null
+      ? nothing
+      : html`<dl class="figure-rows">${cashRows(tendered, change)}</dl>`;
   }
 
   #methodRadio(method: Method, checked = this.method === method): TemplateResult {

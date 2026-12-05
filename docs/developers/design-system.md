@@ -8736,7 +8736,11 @@ box.
 Find a bill's Cash, for a bill still owed, opens the same screen at what the bill still owes, with
 "‹ Find a bill" as its Back, and works out the change and refuses short cash the same way; at €0.00
 there is no Cash screen and Collect takes it at once. Both share the screen's host,
-`CashPayHost` in `widgets/cash-pay.ts`, and the check made at the press, `cashCheck`.
+`CashPayHost` in `widgets/cash-pay.ts`, and the check made at the press, `cashCheck`. The host
+focuses the screen's Back when Cash opens and, when it closes, the control that opened it; Cash
+stays up, disabled, while its payment is sent, and gives way to the sheet once a send ends with no
+answer. Both sheets then show the cash sent with `cashRows`, in a `<dl class="figure-rows">` styled by
+`figureRowsStyles`, which Pay's confirmation also uses.
 The Counter’s open €0.00 set menu with no payments uses **Confirm payment** in Pay.
 Other zero-total Counter orders use the whole-order controls. Retained whole-payment confirmations
 use their existing windows.

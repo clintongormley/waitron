@@ -2,7 +2,7 @@ import { css } from "lit";
 import { baseStyles } from "@waitron/ui";
 import { dockedPayPanelStyles } from "../screens/table-action-panel-placement.js";
 import { cardWaitingStyles } from "./card-waiting.js";
-import { cashPayStyles } from "./cash-pay.js";
+import { cashPayStyles, figureRowsStyles } from "./cash-pay.js";
 import { choiceRowStyles } from "./choice-styles.js";
 import { helpAnchorStyles } from "./help-badge.js";
 import { itemsPayStyles } from "./items-pay.js";
@@ -140,27 +140,7 @@ export const billPayDialogStyles = css`
     color: var(--wt-color-text-muted);
   }
 
-  .allocation {
-    display: flex;
-    flex-direction: column;
-    gap: var(--wt-space-1);
-    margin: 0;
-  }
-
-  .allocation div {
-    display: flex;
-    justify-content: space-between;
-    gap: var(--wt-space-4);
-  }
-
-  .allocation dd {
-    margin: 0;
-    font-weight: var(--wt-font-weight-bold);
-  }
-
-  .allocation .headline {
-    font-size: var(--wt-font-size-lg);
-  }
+  ${figureRowsStyles}
 
   [data-pay-tip] dt {
     display: flex;
