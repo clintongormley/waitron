@@ -6,6 +6,8 @@ The watcher asked on 5 December at 18:41 CET for one follow-up to [#5278](https:
 
 At 14:42 CET the watcher exempted Group 1 from the split’s timing target and sent the long file to A1870. At 18:41 the watcher wrote “as long as no group passes 330 s.” The source run measured Group 1 at 386 seconds, including 339.8 seconds in `src/till-app.test.ts` alone. Its test step took 356 seconds against the existing 360-second deadline. The sequencer keeps that file whole. Recommend keeping Group 1’s earlier exemption from the 330-second job-time limit and testing all nine groups against the existing deadlines. Wait for the watcher to settle whether 330 seconds applies to Group 1 before spending the one qualification run.
 
+On 6 December at 00:26 CET, the watcher cleared this plan with the 330-second job-time limit applying to Groups 2–9. Group 1 still has to pass with the existing deadline.
+
 ## Refresh the weights
 
 - [ ] Use the nine retained, coverage-on Till logs from [run 47547077115](https://github.com/clintongormley/waitron/actions/runs/47547077115). The [timing receipt](https://github.com/clintongormley/waitron/pull/5278#issuecomment-7442364310) records the source health checks and `bill-pay-dialog.cash.test.ts` at 40.5 seconds against its 6.5-second estimate. Use fresh rows from this run as a single-run exception to the usual six-run median, subject to watcher clearance. This keeps the newer timings for files that may have grown since the older samples.
