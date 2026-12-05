@@ -23,7 +23,7 @@ import type { DeviceBinding } from "./device-session.js";
 import type { InvoiceDeliveryAttempt } from "./invoice-delivery-status.js";
 import type { InvoiceCorrectionDeps } from "./invoice-corrections.js";
 import { openCorrectionOf } from "./invoice-correction-legs.js";
-import { storedRecipientIdentifier, type InvoiceRecipient } from "./invoice-selection.js";
+import { storedInvoiceRecipient, type InvoiceRecipient } from "./invoice-selection.js";
 import { filedOrCurrentOperationDescription } from "./sale-operation-description.js";
 import { readInvoiceNumber } from "./stored-order-lines.js";
 import { readRefundableTenders } from "./tender-refund-balance.js";
@@ -79,26 +79,6 @@ const customerColumns = {
   counterpartyIdentifierCountryCode: sales.counterpartyIdentifierCountryCode,
   counterpartyAddress: sales.counterpartyAddress,
 };
-
-function customerOf(row: {
-  counterpartyTaxId: string | null;
-  counterpartyLegalName: string | null;
-  counterpartyCountryCode: string | null;
-  counterpartyIdentifierType: string | null;
-  counterpartyIdentifierCountryCode: string | null;
-  counterpartyAddress: string | null;
-}): InvoiceRecipient {
-  return {
-    taxId: row.counterpartyTaxId!,
-    legalName: row.counterpartyLegalName!,
-    address: row.counterpartyAddress!,
-    countryCode: row.counterpartyCountryCode!,
-    ...storedRecipientIdentifier(
-      row.counterpartyIdentifierType,
-      row.counterpartyIdentifierCountryCode,
-    ),
-  };
-}
 
 /** The refusal a change of `ids`' customer meets now while money is moving on it: an open
  * give-back, then a pending card refund; null when none. */
@@ -182,7 +162,7 @@ export async function readCustomerChange(
   const { offered } = checked;
   const refusal = offered ? await movingMoneyRefusal(tx, ids) : checked.refusal;
   return {
-    customer: customerOf(latestRow!),
+    customer: storedInvoiceRecipient(latestRow!),
     latestNumber: await readInvoiceNumber(tx, latest),
     offered,
     ...(refusal !== null && { refusal: { code: refusal.code } }),

@@ -29,6 +29,36 @@ export function storedRecipientIdentifier(
     : { identifierType: type as RecipientIdentifierType, identifierCountryCode: country! };
 }
 
+/** The customer a stored sale names, null for one naming none. */
+export function storedInvoiceRecipient(
+  sale: Pick<
+    typeof sales.$inferSelect,
+    | "counterpartyTaxId"
+    | "counterpartyLegalName"
+    | "counterpartyCountryCode"
+    | "counterpartyIdentifierType"
+    | "counterpartyIdentifierCountryCode"
+    | "counterpartyAddress"
+  >,
+): InvoiceRecipient | null {
+  const { counterpartyTaxId: taxId, counterpartyLegalName: legalName } = sale;
+  const { counterpartyCountryCode: countryCode, counterpartyAddress: address } = sale;
+  if (taxId === null) return null;
+  if (legalName === null || countryCode === null || address === null) {
+    throw new Error("A sale names a customer's tax number without their name, country or address");
+  }
+  return {
+    taxId,
+    ...storedRecipientIdentifier(
+      sale.counterpartyIdentifierType,
+      sale.counterpartyIdentifierCountryCode,
+    ),
+    legalName,
+    countryCode,
+    address,
+  };
+}
+
 /**
  * Whether a stored sale is delivered as a full invoice: it names a customer, so a full invoice, a
  * corrective of one, or the replacement of one.
