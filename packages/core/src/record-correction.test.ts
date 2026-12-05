@@ -3055,6 +3055,44 @@ describe("recordCorrection — a restatement, chosen when the receipt stays abov
     ]);
   });
 
+  it("files by differences a change whose restatement would state no VAT on a base whose VAT rounds to a cent", async () => {
+    const backend = new KeepsRequestsBackend(suite.db);
+    // Three beers at 3.00, each 2.73 and 0.27 at 10%: 8.19 and 0.81.
+    const beer = (lineNo: number): RecordSaleLine => ({
+      lineNo,
+      name: "Beer",
+      descriptions: { "es-ES": "Beer" },
+      quantity: "1",
+      unitPrice: "2.73",
+      vatRate: "10.00",
+      lineTotal: "2.73",
+      lineGross: "3.00",
+    });
+    const { saleId: receiptId } = await sell(
+      backend,
+      nineEuroReceipt({
+        lines: [beer(1), beer(2), beer(3)],
+        vatBreakdown: [{ rate: decimal("10.00"), base: decimal("8.19"), tax: decimal("0.81") }],
+      }),
+    );
+
+    // 8.14 and 0.81 off would leave 0.05 and 0.00, though 10% of 0.05 rounds to a cent.
+    const { saleId } = await correct(backend, receiptId, {
+      ...credit("8.14", "-8.95", "10.00"),
+    });
+
+    expect(await stored(saleId)).toMatchObject({
+      total: -895,
+      vatBreakdown: [{ rate: "10.00", base: "-8.14", tax: "-0.81" }],
+      restatesSaleId: null,
+      restatedTotal: null,
+      restatedVatBreakdown: null,
+    });
+    expect(backend.requests).toEqual([
+      { correctsSaleId: receiptId, reason: "article_80", rectifiesSaleId: receiptId },
+    ]);
+  });
+
   it("refuses when the receipt's corrections do not add up to its latest version's figures", async () => {
     const backend = new KeepsRequestsBackend(suite.db);
     const { saleId: receiptId } = await sell(backend, nineEuroReceipt());
