@@ -11,6 +11,7 @@ import {
   readLiveSeriesIdTx,
   saleLines,
   sales,
+  taxpayer,
   workingOrders,
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -36,6 +37,7 @@ import { readTransactionReceipt } from "./transaction-receipt.js";
 import { crystallised } from "./testing/bill-discounts.js";
 import { decodeTicket } from "./testing/decode-ticket.js";
 import { previewInvoiceCorrection } from "./invoice-corrections.js";
+import { BAR_SOL, fullInvoice } from "./testing/bill-invoice-fixture.js";
 import { giveBackCash } from "./testing/invoice-correction.js";
 import { splitAfterPrint } from "./split-after-print.js";
 import { readOrderRevision } from "./working-order-context.js";
@@ -74,6 +76,10 @@ useVenueDb({
   setup: async (db) => {
     spec = await setupSetMenuSpecVenue(db);
     venue = spec.venue;
+    // A full invoice names the venue's address.
+    await inTx(venue, (tx) =>
+      tx.update(taxpayer).set({ taxpayerDomicile: "Calle Fiscal 8, Madrid" }),
+    );
   },
 });
 
@@ -231,6 +237,50 @@ describe("money given back on a set menu", () => {
       "A 10% 10,65 1,07 11,72",
       "B 21% 0,23 0,05 0,28",
     ]);
+    const emailed = await inTx(venue, (tx) =>
+      readReceiptEmailDocument(venue.backend, tx, venue.cfg, correctiveId),
+    );
+    // The emailed copy prints the same restated bill: the dishes at their shares, the set menu at
+    // its 14.00 with the 2.00 given back under it.
+    expect(emailed.result.lines).toMatchObject([
+      { gross: "3.58", setMenuRole: "dish", setMenuPart: "3.58" },
+      { gross: "8.14", setMenuRole: "dish", setMenuPart: "8.14" },
+      { gross: "2.28", setMenuRole: "dish", setMenuPart: "2.28" },
+      {
+        gross: "-2.00",
+        listGross: "14.00",
+        setMenuRole: "set_menu",
+        setMenuPart: "-14.00",
+        adjustments: [{ kind: "discount", amount: "2.00" }],
+      },
+    ]);
+    expect(emailed.result.total).toBe("12.00");
+    expect(emailed.result.vatBreakdown).toEqual([
+      { rate: "10.00", base: "10.65", tax: "1.07" },
+      { rate: "21.00", base: "0.23", tax: "0.05" },
+    ]);
+  });
+
+  it("on the lemonade row of a full invoice comes off at 21%, off its part, and its emailed copy prints the dish's amount", async () => {
+    const bill = await lunchBill(spec, lunch);
+    await fullInvoice(venue, bill.tabId, BAR_SOL);
+    await cashContribution(venue, bill.tabId, "14.00");
+    const lines = await specSaleLines(spec, bill.tabId);
+    const lemonade = lines.find(({ name }) => name === "Lemonade")!;
+    const correctiveId = await giveBack(brandSaleId(lines[0]!.saleId), "2.00", [lemonade.id]);
+    expect(await figuresOf(correctiveId)).toEqual({
+      total: -200,
+      vatBreakdown: [{ rate: "21.00", base: "-1.65", tax: "-0.35" }],
+    });
+    expect(await rowsOf(correctiveId)).toEqual([
+      { name: "Lemonade", lineGross: -200, setMenuPart: -200, vatRate: 2100 },
+    ]);
+    const [corrective] = await venue.db
+      .select({ restatesSaleId: sales.restatesSaleId })
+      .from(sales)
+      .where(eq(sales.id, correctiveId));
+    expect(corrective!.restatesSaleId).toBeNull();
+    // Its set menu's own row is not on the corrective, so the line prints its amount.
     const emailed = await inTx(venue, (tx) =>
       readReceiptEmailDocument(venue.backend, tx, venue.cfg, correctiveId),
     );
