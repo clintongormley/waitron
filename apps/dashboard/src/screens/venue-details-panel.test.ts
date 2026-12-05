@@ -140,7 +140,9 @@ it("draws semantic shared fields and explicit unset text for a locked province",
   ).toEqual(["venueName", "addressLine1", "addressLine2", "city"]);
   expect(q(el, "[data-test=locked-province]")?.textContent).toContain("Not set");
   expect(q(el, "[data-test=locked-postalCode]")?.textContent).toContain("28001");
-  expect(q(el, "[data-test=reason-postalCode]")?.textContent?.split("setup")).toHaveLength(2);
+  expect(q(el, "[data-test=reason-postalCode]")?.textContent?.trim()).toBe(
+    "This geography cannot be changed here.",
+  );
   expect(field(el, "venueName").required).toBe(true);
 });
 
@@ -190,6 +192,16 @@ it("shows the off-list saved zone as a disabled choice and keeps Save quiet", as
     .toBeVisible();
   expect(save(el).disabled).toBe(true);
   expect(r.api.getVenueClockPreview).not.toHaveBeenCalled();
+});
+
+it.each(["ca-ES", "ca-ES-valencia"])("names both Spanish time zones in %s", async (locale) => {
+  setLocale(locale);
+  const el = await editing(rig().api);
+  const picker = q<HTMLElementTagNameMap["wt-combobox"]>(el, "[name=timeZone]")!;
+  expect(picker.options.map(({ label }) => label)).toEqual([
+    "Espanya peninsular (Europe/Madrid)",
+    "Illes Canàries (Atlantic/Canary)",
+  ]);
 });
 
 it("undoes a proposed replacement of an off-list zone and saves only the address edit", async () => {
@@ -276,6 +288,18 @@ it("marks every bad changed field, focuses the first and disables only until fix
   await click(el, "[data-test=save]");
   expect(api.patchVenueDetails).toHaveBeenCalledOnce();
 });
+it.each([
+  ["ca-ES", "Aquest camp és obligatori."],
+  ["ca-ES-valencia", "Este camp és obligatori."],
+])("shows the required venue name beside its field in %s", async (locale, message) => {
+  setLocale(locale);
+  const el = await editing(rig().api);
+  change(el, "venueName", " ");
+  await flush(el);
+  await click(el, "[data-test=save]");
+  expect(field(el, "venueName").error).toBe(message);
+});
+
 it("maps a server name refusal to venueName with a retryable Save", async () => {
   setLocale("en-GB");
   const { api } = rig();
@@ -777,9 +801,7 @@ it("explains an unavailable country beside the changed city and leaves retry ava
   change(el, "city", "New town");
   await flush(el);
   await click(el, "[data-test=save]");
-  expect(field(el, "city").error).toBe(
-    "This geography cannot be changed here. A different fiscal or language context requires separate setup or a venue reset.",
-  );
+  expect(field(el, "city").error).toBe("This geography cannot be changed here.");
   expect(save(el).disabled).toBe(false);
 });
 

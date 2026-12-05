@@ -275,7 +275,9 @@ function dashboardVenueSettings(strings: Strings): Strings {
   const sections = /^(business_day|venue_details|venue_privacy|venue_settings)\./;
   const defaults = /^menu_settings\.(default_takeaway_vat|takeaway_invalid)$/;
   return Object.fromEntries(
-    Object.entries(strings).filter(([key]) => sections.test(key) || defaults.test(key)),
+    Object.entries(strings).filter(
+      ([key]) => sections.test(key) || defaults.test(key) || key === "editor.rate_percent",
+    ),
   );
 }
 

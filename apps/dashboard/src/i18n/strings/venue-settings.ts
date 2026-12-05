@@ -29,6 +29,7 @@ export const catalanVenueSettings = {
   "business_day.clock_transition":
     "Hi ha un canvi d’hora el {date}. El nou inici es pot desar a partir de {when}.",
   "business_day.change": "Canvia l’inici",
+  "editor.rate_percent": "{rate} %",
   "menu_settings.default_takeaway_vat": "IVA per emportar",
   "menu_settings.takeaway_invalid":
     "El tipus d’IVA per emportar per als productes nous no és vàlid.",
@@ -117,14 +118,13 @@ export const catalanVenueSettings = {
   "venue_details.cutover_mapping":
     "Si l’inici de la jornada cau en un canvi d’hora, aquella nit la jornada pot començar a una hora diferent. Consulta les hores de més amunt.",
   "venue_details.archive_deadline": "Còpia d’arxiu programada",
-  "venue_details.cloud_deadline": "Còpia de Cloud programada",
+  "venue_details.cloud_deadline": "Còpia programada a Waitron Cloud",
   "venue_details.no_deadline": "Sense programar",
   "venue_details.preview_loading": "S’està carregant la previsualització del rellotge…",
   "venue_details.retry_preview": "Torna a previsualitzar el rellotge",
   "venue_details.clock_warning":
     "Els horaris d’obertura, les dates especials, les reserves i els horaris excepcionals conserven les seves dates i hores. Els informes anteriors i les hores de treball registrades no canvien. La pròxima còpia de seguretat conserva l’hora. Les còpies posteriors i els correus dels comptes segueixen el nou rellotge.",
-  "venue_details.geography_context":
-    "La ubicació no es pot canviar aquí. Un context fiscal o lingüístic diferent requereix una configuració independent o restablir el local.",
+  "venue_details.geography_context": "La ubicació no es pot canviar aquí.",
   "venue_details.sales": "Bloquejat perquè el local ha registrat vendes.",
   "venue_details.orders": "Bloquejat perquè el local té un historial de comandes.",
   "venue_details.business_day_history":
@@ -178,6 +178,8 @@ export const valencianVenueSettings = {
   "venue_details.address_lookup.unavailable": "No s’ha pogut omplir l’adreça.",
   "venue_details.address_lookup.other_province":
     "L’adreça és en una altra província i la província no es pot canviar ací.",
+  "venue_details.legal_name_note":
+    "Registra el nou nom en l’Agència Tributària abans de canviar-lo. Els registres fiscals ja emesos conserven el nom anterior.",
   "venue_details.legal_name_unchanged": "El nom o la raó social ja és este.",
   "venue_details.registered_same_hint":
     "En guardar, es copia l’adreça del local. Els canvis posteriors a l’adreça del local no modifiquen el domicili fiscal.",
@@ -197,15 +199,16 @@ export const valencianVenueSettings = {
   "venue_details.proposed_clock": "Després de guardar",
   "venue_details.transitions": "Pròxims canvis d’hora (en els pròxims 400 dies)",
   "venue_details.no_transitions": "No hi ha cap canvi d’hora en els pròxims 400 dies.",
+  "venue_details.cloud_deadline": "Còpia programada en Waitron Cloud",
   "venue_details.clock_warning":
     "Els horaris d’obertura, les dates especials, les reserves i els horaris excepcionals conserven les seues dates i hores. Els informes anteriors i les hores de treball registrades no canvien. La pròxima còpia de seguretat conserva l’hora. Les còpies posteriors i els correus dels comptes seguixen el nou rellotge.",
-  "venue_details.geography_context":
-    "La ubicació no es pot canviar ací. Un context fiscal o lingüístic diferent requerix una configuració independent o restablir el local.",
+  "venue_details.geography_context": "La ubicació no es pot canviar ací.",
   "venue_details.changed": "Este valor ha canviat en una altra sessió.",
   "venue_details.read_only": "Este valor és només de lectura.",
   "venue_details.business_intro": "Estes dades consten en les factures i en els registres fiscals.",
   "venue_details.business_help":
     "Canvia el nom o la raó social només després de registrar el nou nom en l’Agència Tributària. Les factures ja emeses conserven les seues dades.",
+  "venue_details.business_guide": "Dades del negoci en les factures",
   "venue_privacy.notice_url_help_label": "Per a què servix esta pàgina",
   "venue_settings.takeaway_vat_note": "Este és el tipus inicial de cada producte nou.",
 } satisfies Partial<Record<keyof typeof catalanVenueSettings, string>>;
