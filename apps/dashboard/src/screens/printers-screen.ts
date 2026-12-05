@@ -1276,7 +1276,7 @@ export class PrintersScreen extends LitElement {
       if (this.selectedPrinterId !== id) return;
       this.#resetPrinterSections();
       this.selectedPrinterId = null;
-      void this.#url.write({ printer: null, editor: null, step: null }, true);
+      void this.#printerHistory.close(id, ["editor", "step"]);
       return this.updateComplete;
     },
     onDeleted: (id) => {

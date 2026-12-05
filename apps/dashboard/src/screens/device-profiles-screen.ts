@@ -858,12 +858,9 @@ export class DeviceProfilesScreen extends LitElement {
       this.renderRoot.querySelector<HTMLElementTagNameMap["wt-data-table"]>("wt-data-table");
     await table?.updateComplete;
     const row = table?.shadowRoot?.querySelector(`[data-row-key="${CSS.escape(id)}"]`);
-    const menuButton = fromMenu
-      ? row?.querySelector("wt-row-actions")?.shadowRoot?.querySelector("button")
-      : null;
-    (menuButton ?? row?.querySelector<HTMLElement>(".row-activate"))?.focus({
-      preventScroll: true,
-    });
+    const menu = fromMenu ? row?.querySelector("wt-row-actions") : null;
+    await menu?.updateComplete;
+    (menu ?? row?.querySelector<HTMLElement>(".row-activate"))?.focus({ preventScroll: true });
   }
 
   @state() private profiles: DeviceProfile[] = [];

@@ -12183,6 +12183,8 @@ describe("Deleting a printer", () => {
   it.each(["row", "page"] as const)(
     "after a delete from the %s, focus lands on the list's Add printer, which still exists",
     async (from) => {
+      history.replaceState(null, "", "/devices");
+      history.pushState(null, "", "/printers/view/printers");
       const { api, el } = await mounted();
       vi.mocked(api.listPrinters).mockResolvedValue(printers.filter((p) => p.id !== "p1"));
       if (from === "page") {
@@ -12198,6 +12200,9 @@ describe("Deleting a printer", () => {
       )!;
       await expect.poll(focused).toBe(add.shadowRoot!.querySelector("button"));
       expect(add.isConnected).toBe(true);
+      await expect.poll(() => location.pathname).toBe("/printers/view/printers");
+      history.back();
+      await expect.poll(() => location.pathname).toBe("/devices");
     },
   );
 
