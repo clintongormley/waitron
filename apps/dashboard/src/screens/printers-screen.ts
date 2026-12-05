@@ -4092,7 +4092,7 @@ export class PrintersScreen extends LitElement {
         choosable: "shown",
         label: t("printers.list_reached_through"),
         searchValue: reachedThrough,
-        cell: reachedThrough,
+        cell: (r) => html`<span part="printer-reached-through">${reachedThrough(r)}</span>`,
       },
       {
         key: "paper",
@@ -4262,6 +4262,7 @@ export class PrintersScreen extends LitElement {
             .rowHref=${(r: PrinterTableRow) =>
               `/printers/view/printers/printer/${encodePathSegment(printerRowId(r))}`}
             .rowLinkDraggable=${false}
+            .rowCellParts=${() => "printer-list-cell"}
             .rowClick=${(r: PrinterTableRow, opener: HTMLElement) =>
               this.#showPrinterStatus(printerRowId(r), opener)}
             .rowClickLabel=${(r: PrinterTableRow) =>

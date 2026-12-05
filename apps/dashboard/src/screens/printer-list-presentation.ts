@@ -36,6 +36,16 @@ export const printerListStyles = css`
   #printers-table::part(column-printerStatus) {
     min-inline-size: calc(var(--wt-space-6) * 6);
   }
+  #printers-table::part(column-prints),
+  #printers-table::part(column-reachedThrough),
+  #printers-table::part(column-lastPrint),
+  #printers-table::part(column-agent),
+  #printers-table::part(column-paper),
+  #printers-table::part(column-pending),
+  #printers-table::part(printer-prints),
+  #printers-table::part(printer-reached-through) {
+    white-space: nowrap;
+  }
   .page-heading,
   .agent-actions {
     display: flex;
@@ -81,11 +91,8 @@ export const printerListStyles = css`
   .printer-attention strong {
     color: var(--wt-color-text);
   }
-  #printers-table::part(printer-meta) {
-    max-inline-size: calc(var(--wt-space-6) * 7);
-    white-space: normal;
-  }
   #printers-table::part(printer-status-detail) {
+    max-inline-size: calc(var(--wt-space-6) * 7);
     margin-block-start: calc(var(--wt-space-1) / 2);
     font-size: calc((var(--wt-font-size-sm) + var(--wt-font-size-md)) / 2);
   }
@@ -98,6 +105,22 @@ export const printerListStyles = css`
   }
   .printer-list {
     container-type: inline-size;
+  }
+  @container (inline-size >= 440px) {
+    #printers-table::part(printer-list-cell) {
+      padding-block: var(--wt-space-2);
+    }
+  }
+  @container (inline-size >= 1000px) {
+    #printers-table {
+      --wt-table-cell-padding-inline: var(--wt-space-2);
+    }
+    #printers-table::part(column-printerStatus) {
+      min-inline-size: calc(var(--wt-space-6) * 10 - var(--wt-space-2));
+    }
+    #printers-table::part(printer-status-detail) {
+      max-inline-size: calc(var(--wt-space-6) * 10);
+    }
   }
   @container (inline-size < 440px) {
     #printers-table {
@@ -122,7 +145,7 @@ export const printerListStyles = css`
       min-inline-size: calc(var(--wt-space-6) * 3);
     }
     #printers-table::part(printer-name),
-    #printers-table::part(printer-meta),
+    #printers-table::part(printer-status-detail),
     #printers-table::part(printer-list-status) {
       white-space: normal;
       overflow-wrap: anywhere;
@@ -347,7 +370,7 @@ export function printerUses(
   }
   const lines = uses.filter(([, names]) => names.length > 0);
   if (lines.length > 0) {
-    return html`${lines.map(([label, names]) => html`<div>${fill("printers.used_by_profile", { profile: t(label), uses: names.join(", ") })}</div>`)}`;
+    return html`${lines.map(([label, names]) => html`<div part="printer-prints">${fill("printers.used_by_profile", { profile: t(label), uses: names.join(", ") })}</div>`)}`;
   }
   return usageRead.has("profiles") && (row.kind === "a4" || usageRead.has("stations"))
     ? html`<span part="printer-meta">${t("printers.list_prints_nothing")}</span>`
