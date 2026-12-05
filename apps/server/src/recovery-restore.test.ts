@@ -9,6 +9,7 @@ import { copyMigrationsRoot } from "./testing/boot-harness.js";
 import { retainHttpListener } from "./testing/retained-http-listener.js";
 import { adoptRetainedListeners } from "./testing/retained-http-adoption.mjs";
 import { Agent } from "undici";
+import { Hono } from "hono";
 import { Socket } from "node:net";
 import { TLSSocket } from "node:tls";
 import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
@@ -19,6 +20,16 @@ import { recoveryApp } from "./recovery-surface.js";
 import { FRESH, readRecoveryState, writeRecoveryState } from "./recovery-state.js";
 import { publishRestoreFlow } from "./restore-flow.js";
 import { RESTORE_DISCARD_WORDS } from "./i18n/recovery-page.js";
+import { mountRestoreDiscard } from "./recovery-restore.js";
+import type { AdministratorView } from "./recovery-administrator.js";
+import type { Logger } from "./logger.js";
+
+const files = vi.hoisted(() => ({ lstat: vi.fn() }));
+vi.mock("node:fs/promises", async (original) => {
+  const real = await original<typeof import("node:fs/promises")>();
+  files.lstat.mockImplementation(real.lstat);
+  return { ...real, lstat: files.lstat };
+});
 
 const password = "the backup administrator password";
 const hashes = [hashPassword(password)];
@@ -27,7 +38,7 @@ afterEach(async () => {
   vi.restoreAllMocks();
   await Promise.all(dirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
 });
-async function fixture(phase: "staged" | "placing" | "first-start" | "unreadable") {
+async function fixture(phase: "staged" | "placing" | "first-start" | "unreadable", log?: Logger) {
   const stateDir = await mkdtemp(join(tmpdir(), "restore-discard-"));
   dirs.push(stateDir);
   const venueDir = join(stateDir, "venue");
@@ -56,15 +67,22 @@ async function fixture(phase: "staged" | "placing" | "first-start" | "unreadable
     state,
     logDir: stateDir,
     onRetry: async () => {},
+    ...(log === undefined ? {} : { log }),
     restore: {
       roots: { stateDir, venueDir },
       onFinished: async () => {},
     },
   });
-  const request = async (path: string, body?: string, locale = "en-GB", secure = true) => {
+  const request = async (
+    path: string,
+    body?: string,
+    locale = "en-GB",
+    secure = true,
+    target: Hono = app,
+  ) => {
     const socket = secure ? new TLSSocket(new Socket()) : new Socket();
     try {
-      return await app.request(
+      return await target.request(
         `https://box.test${path}`,
         {
           headers: { Origin: "https://box.test", "Accept-Language": locale },
@@ -126,6 +144,73 @@ it("preserves destination data before copying, puts its identity back and ends t
   expect(await readFile(join(f.venueDir, "venue.db"), "utf8")).toBe("destination database");
   expect(await readFile(join(f.stateDir, "trading.env"), "utf8")).toBe("destination identity");
   expect(await readFile(join(f.stateDir, "secrets.env"), "utf8")).toBe("destination secrets");
+  await expect(stat(join(f.stateDir, "flows/restore"))).rejects.toMatchObject({ code: "ENOENT" });
+});
+it("keeps the restore waiting when the identity check fails for a reason other than a missing file", async () => {
+  const log = vi.fn();
+  const f = await fixture("staged", log);
+  const identity = join(f.stateDir, "trading.env");
+  await rm(identity);
+  await writeFile(join(f.stateDir, "trading.env.replaced"), "destination identity");
+  const real = files.lstat.getMockImplementation()!;
+  files.lstat.mockImplementation(async (...args: unknown[]) => {
+    if (args[0] === identity)
+      throw Object.assign(new Error("permission denied"), { code: "EACCES" });
+    return real(...args);
+  });
+  let answer: Response;
+  try {
+    answer = await f.discard();
+  } finally {
+    files.lstat.mockImplementation(real);
+  }
+  expect(answer.status).toBe(409);
+  expect(await answer.text()).toContain(RESTORE_DISCARD_WORDS["en-GB"].notFinished);
+  expect(log).toHaveBeenCalledWith("warn", "recovery.restore_discard_move_failed", {
+    errorCode: null,
+    errno: "EACCES",
+    reason: null,
+  });
+  expect(await readFile(join(f.stateDir, "trading.env.replaced"), "utf8")).toBe(
+    "destination identity",
+  );
+  expect(await readFile(join(f.stateDir, "flows/restore/admin-verifiers"), "utf8")).toBe(
+    JSON.stringify(hashes),
+  );
+  expect((await f.discard()).status).toBe(200);
+  expect(await readFile(identity, "utf8")).toBe("destination identity");
+});
+it("answers the discard's own page in the person's language when its answer fails to draw", async () => {
+  const f = await fixture("placing");
+  const log = vi.fn();
+  const onFinished = vi.fn(() => Promise.resolve());
+  const render = vi.fn(async (view: AdministratorView) => {
+    if (view.message?.kind === "moved") throw new Error("render failed");
+    return "<main></main>";
+  });
+  const app = new Hono();
+  mountRestoreDiscard(
+    app,
+    { roots: { stateDir: f.stateDir, venueDir: f.venueDir }, onFinished },
+    render,
+    log,
+  );
+  const answer = await f.request(
+    "/recovery-api/restore/discard",
+    new URLSearchParams({ choice: "move", password }).toString(),
+    "es-ES",
+    true,
+    app,
+  );
+  expect(answer.status).toBe(200);
+  const body = await answer.text();
+  const words = RESTORE_DISCARD_WORDS["es-ES"];
+  expect(body).toContain('<html lang="es-ES">');
+  expect(body).toContain(`<title>${words.move}`);
+  expect(body).toContain(`<p>${words.done}</p>`);
+  expect(render).toHaveBeenCalledOnce();
+  expect(onFinished).toHaveBeenCalledOnce();
+  expect(log).toHaveBeenCalledWith("warn", "recovery.restore_discard_draw_failed", {});
   await expect(stat(join(f.stateDir, "flows/restore"))).rejects.toMatchObject({ code: "ENOENT" });
 });
 it.each(["placing", "first-start", "unreadable"] as const)(
