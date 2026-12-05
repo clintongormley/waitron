@@ -164,7 +164,7 @@ import { changedDishQuestion } from "./widgets/changed-dish-dialog.js";
 import { ChangedDishQuestion, type ChangedDishRequest } from "./state/changed-dish-question.js";
 import { checkWording, type CheckWording } from "./state/discount-check-words.js";
 import { cancelBelowPaidView, paidOn } from "./state/cancel-below-paid.js";
-import { confirmsTicket, fallbackOf, isPermanentSaleRefusal } from "./state/meal-end-refusals.js";
+import { isPermanentSaleRefusal } from "./state/meal-end-refusals.js";
 import type {
   Adjusting,
   BillComposition,
@@ -177,7 +177,6 @@ import type {
 } from "./state/bill-windows.js";
 import {
   isReaderRefusal,
-  mealEndError,
   profileRefusalOf,
   saleRefusalOf,
   seatingError,
@@ -230,7 +229,6 @@ import {
   READER_REFUSED_BEFORE_LOOKUP,
   NOT_CHARGED_OUTCOMES,
   TYPED_FIELDS,
-  CANCEL_MAY_HAVE_LANDED,
   type ReadBills,
   takeOverRemoteConflict,
   basketPayload,
@@ -276,7 +274,6 @@ import { transferLocalCopy, type TransferEntry } from "./widgets/department-tran
 import type {
   ChangeLineDetail,
   OtherDraft,
-  ServeLinesDetail,
   TakeOverDraftDetail,
 } from "./screens/till-table-order-screen.js";
 import "@waitron/ui/src/components/wt-toast.js";
@@ -297,6 +294,9 @@ import "./widgets/adjustment-dialog.js";
 import type { CancelItemChoice } from "./widgets/cancel-item-dialog.js";
 import "./widgets/finish-table-dialog.js";
 import { FinishTable } from "./screens/finish-table.js";
+import { CancelCredit, type CancelCreditHost } from "./screens/cancel-credit.js";
+import { PrintBill, type PrintBillHost } from "./screens/print-bill.js";
+import { UnpaidDeparture, type UnpaidDepartureHost } from "./screens/unpaid-departure.js";
 import { type TillAdjustmentDialog, type AdjustTarget } from "./widgets/adjustment-dialog.js";
 import "./widgets/bill-pay-dialog.js";
 import "./widgets/deferred-close-dialog.js";
@@ -361,7 +361,6 @@ import {
   TenderRefundSession,
   type TenderRefundScope,
 } from "./state/tender-refund.js";
-import "./widgets/unpaid-departure-dialog.js";
 import "./widgets/cancel-credit-dialog.js";
 import "./widgets/dead-ends-section.js";
 import {
@@ -375,15 +374,6 @@ import type { BillEditConflictsPrompt } from "./widgets/bill-edit-conflicts-dial
 import { trackDialog } from "./widgets/track-dialog.js";
 import { renderEditDeadEnds } from "./widgets/edit-dead-ends-dialog.js";
 import { recallResultOf, recallSentLine, type RecallLineDetail } from "./state/recall-command.js";
-import {
-  cancelCreditApprovers,
-  cancelCreditRefusalOf,
-  creditedElsewhere,
-  type CancelCreditContinue,
-  type CancelCreditDone,
-  type CancelCreditMode,
-  type TillCancelCreditDialog,
-} from "./widgets/cancel-credit-dialog.js";
 import {
   confirmationOf,
   isBillMoneyRefusal,
@@ -441,7 +431,6 @@ import {
   billNoticeText,
   creditedNotice,
   keptOnOwnBill,
-  latestCorrectiveOf,
   movedToBill,
   noticeAfterGone,
   reopenOf,
@@ -495,7 +484,6 @@ import { movesEveryDish, writeDishMove } from "./widgets/move-dishes-request.js"
 import type {
   BillPayDetail,
   MealEndDeclinedDetail,
-  MealEndShown,
   MoveBillDetail,
   MoveDishesDetail,
   TableRelocationOpenDetail,
@@ -519,13 +507,10 @@ import {
   overpaidOf,
   owing,
   paidInPart,
-  printBillOffered,
   shownBills,
-  stillOwed,
   stillToPay,
   storedInvoiceOf,
   counterPaymentWindow,
-  unservedAfterServe,
 } from "./state/bill-state.js";
 import { foldRetrievedPortions, portionWireLines } from "./state/counter-portion-rows.js";
 import { describePartyChange, partyOf, tableLabels } from "./state/party-change.js";
@@ -549,8 +534,6 @@ import type {
   OrderFlow,
 } from "./api/orders-api.js";
 import type {
-  EndMealRequest,
-  MealEndUnservedDish,
   FloorZone,
   TableState,
   TableParty,
@@ -575,7 +558,6 @@ import type {
   BillPaymentResult,
   BillPaymentView,
   BillRefundResult,
-  UnpaidDepartureRequest,
   PayOutcome,
   ShownInvoice,
   TillSaleResult,
@@ -666,14 +648,11 @@ import type {
   DeferredSend,
   Drill,
   MealEndAnswer,
-  MealEndPress,
-  MealEndSaid,
   OpenedDraft,
   OwnBillsHold,
   PendingBillPayment,
   PendingReread,
   PresentedPaying,
-  PressedBill,
   RefreshList,
   Reread,
   Screen,
@@ -681,7 +660,6 @@ import type {
   PaidTicketContext,
   SettlementDocument,
   TableRelocation,
-  UnansweredPrint,
   WholePayment,
 } from "./state/till-app-types.js";
 export { SUBMIT_RETRY_PAUSE_MS } from "./state/draft-sync.js";
@@ -2760,22 +2738,14 @@ export class TillApp extends LitElement {
     return out !== undefined && out.dialogId !== dialogId;
   }
   @state() private departing: Departing | null = null;
-  /** Each bill's latest answer to a press of Print the bill; see {@link #mealEndOnScreen}. */
+  /** Each bill's latest answer to a press of Print the bill; see {@link PrintBill.answerOnScreen}. */
   @state() private mealEndAnswers: ReadonlyMap<string, MealEndAnswer> = new Map();
-  /** The Print the bill request out, and the sign-in that pressed it; see {@link #billPrinting}. */
+  /** The Print the bill request out, and the sign-in that pressed it; see {@link PrintBill.billPrinting}. */
   @state() private mealEndPrinting: { billId: string; session: number } | null = null;
-  /** Bills with a send that got no confirmed answer, so a ticket may exist. Kept across visits and
-   * sign-ins, since what the bill may hold does not change with who is looking at it. */
-  #mealEndUnanswered = new Map<string, UnansweredPrint[]>();
-  #mealEndPresses = 0;
-  /** Each bill's latest press sent, for {@link #laterMealEndPressSent}; only this visit's are kept. */
-  #mealEndLastSent = new Map<string, MealEndPress>();
-  #departings = 0;
   /** The people who can approve the departure being recorded; set, their PIN prompt is open. */
   @state() private departureApprovers?: StaffMember[];
   @state() private departureApproverError: ApproverRefusal | null = null;
   @state() private cancelCrediting: CancelCrediting | null = null;
-  #cancelCreditings = 0;
   /** The people who may approve the cancel being sent; set, their PIN prompt is open. */
   @state() private cancelCreditApprovers?: StaffMember[];
   @state() private cancelCreditApproverError: ApproverRefusal | null = null;
@@ -3252,7 +3222,7 @@ export class TillApp extends LitElement {
     if (changed.has("activeTabKey") || changed.has("drill") || changed.has("api"))
       this.#kitchenEntryCounts.close();
     if (this.billEditConflicts?.current() === false) this.billEditConflicts = null;
-    const answered = this.#mealEndOnScreen();
+    const answered = this.#printBill.answerOnScreen();
     if (answered !== undefined) answered.seen = true;
     this.#tableSplit.resetReadIfPartyChanged();
     const paying = this.billPaying;
@@ -10130,27 +10100,9 @@ export class TillApp extends LitElement {
     if (answer === undefined || !current()) return;
     this.#notePartyRevision(partyId, answer.revision);
     if (answer.items !== null)
-      this.#takeServedFromMealEnd(partyId, answer.items, answer.sent, answer.revision);
+      this.#printBill.takeServed(partyId, answer.items, answer.sent, answer.revision);
     await Promise.all([read, showing() ? this.#loadTabLines() : undefined]);
   };
-
-  #takeServedFromMealEnd(
-    partyId: string,
-    items: { lineId: string; quantity: string }[],
-    sentRevision: number,
-    answerRevision: number,
-  ): void {
-    for (const [billId, answer] of this.mealEndAnswers) {
-      const { press, said } = answer;
-      if (press.partyId !== partyId || !("shown" in said) || !("unserved" in said.shown)) continue;
-      const unserved = unservedAfterServe(said.shown.unserved, items, said.revision, sentRevision);
-      const updated = {
-        ...answer,
-        said: { shown: { ...said.shown, unserved }, revision: answerRevision },
-      };
-      this.#setMealEndAnswer(billId, unserved.length === 0 ? undefined : updated);
-    }
-  }
 
   async #openCounterCancellation(target: AdjustTarget): Promise<void> {
     const billId = this.#store.id;
@@ -11448,596 +11400,141 @@ export class TillApp extends LitElement {
     await this.#refreshFloor();
   }
 
-  #onRecordUnpaidDeparture(event: Event): void {
-    const { workingOrderId } = (event as CustomEvent<{ workingOrderId: string }>).detail;
-    const party = this.orderParty;
-    const bill = this.partyBills.find((row) => row.workingOrderId === workingOrderId);
-    if (
-      party === null ||
-      this.departing !== null ||
-      bill === undefined ||
-      bill.leftUnpaid ||
-      !owing(bill) ||
-      compareDecimal(decimal(stillOwed(bill)), decimal("0")) <= 0 ||
-      this.activeTabId !== workingOrderId
-    )
-      return;
-    const held = this.#holdRefusal(workingOrderId);
-    if (held !== null) {
-      this.errorKey = held;
-      return;
-    }
-    const composition = this.#billComposition(this.partyBills.map((row) => row.workingOrderId));
-    if (composition === null || !this.#billCompositionUnchanged(composition)) return;
-    this.departing = {
-      composition,
-      bill: {
-        workingOrderId,
-        name: billName(
-          this.renderRoot.querySelector("till-table-order-screen")?.billPanelPartyName ??
-            party.displayName,
-          bill,
-        ),
-        outstanding: stillOwed(bill),
-      },
-      id: ++this.#departings,
-      partyId: party.id,
-      reason: "",
-      refusal: null,
-      busy: false,
-    };
-  }
+  readonly #billActionHost = this.#createBillActionHost(this);
+  readonly #unpaidDeparture = new UnpaidDeparture(this.#billActionHost);
+  readonly #cancelCredit = new CancelCredit(this.#billActionHost);
+  readonly #printBill = new PrintBill(this.#billActionHost);
 
-  #departingNow(id: number): Departing | null {
-    return this.departing?.id === id ? this.departing : null;
-  }
-
-  #closeDeparting(): void {
-    this.departing = null;
-    this.#closeDepartureApprovers();
-  }
-
-  #closeDepartureApprovers(): void {
-    this.departureApprovers = undefined;
-    this.departureApproverError = null;
-  }
-
-  /** The reason confirmed: sent in the operator's own name first, as a refund is. */
-  async #onDepartureContinue(event: Event): Promise<void> {
-    const { reason } = (event as CustomEvent<{ reason: string }>).detail;
-    // The dialog's events come only while it is open. A press while a request is out is dropped.
-    const open = this.departing;
-    if (open === null || open.busy) return;
-    await this.#sendDeparture({ ...open, reason });
-  }
-
-  /** The approver's PIN leaves in the request and is never kept. */
-  async #onDepartureApproverConfirm(event: Event): Promise<void> {
-    event.stopPropagation();
-    const override = (event as CustomEvent<{ personId: string; pin: string }>).detail;
-    // The PIN prompt is drawn only over an open departure dialog.
-    const open = this.departing;
-    if (open === null || open.busy) return;
-    this.departureApproverError = null;
-    await this.#sendDeparture(open, { personId: override.personId, pin: override.pin });
-  }
-
-  async #sendDeparture(
-    open: Departing,
-    override?: { personId: string; pin: string },
-  ): Promise<void> {
-    const party = this.orderParty;
-    if (party?.id !== open.partyId) {
-      this.#closeDeparting();
-      return;
-    }
-    const asked = open.composition;
-    if (!this.#billCompositionCurrent(asked) || this.#orderVisit !== asked.visit) return;
-    const selectedEdit = asked.expectedEdits.find(
-      (edit) => edit.billId === open.bill.workingOrderId,
-    )!;
-    if (!this.#billChoiceCurrent(selectedEdit)) {
-      this.errorKey = { code: "draft.out_of_date" };
-      return;
-    }
-    const live = () => this.api === asked.api && this.#operatorSession === asked.session;
-    const sending: Departing = { ...open, refusal: null, busy: true };
-    this.departing = sending;
-    const request: UnpaidDepartureRequest = {
-      billId: open.bill.workingOrderId,
-      expectedPartyRevision: asked.revisions.expectedPartyRevision!,
-      expectedEdits: asked.expectedEdits,
-      reason: open.reason,
-      ...(override === undefined ? {} : { override }),
-      shownInvoice: payInvoice.shownInvoiceFor(this.#payInvoiceFacts(), open.bill.workingOrderId),
-    };
-    const visit = this.#orderVisit;
-    const sent = this.#sentNow();
-    const limit = limited(TABLE_REQUEST_LIMIT_MS);
-    let sends = 0;
-    let state: "open" | "closed";
-    try {
-      const result = await this.#resend(
-        (signal) => {
-          sends++;
-          return asked.api.recordUnpaidDeparture(party.id, request, { signal });
-        },
-        limit.signal,
-        live,
-      );
-      state = result.state;
-    } catch (error) {
-      if (!live()) return;
-      if (sends > 1) {
-        try {
-          const bills = await asked.api.getPartyBills(party.id);
-          if (!live()) return;
-          if (
-            bills.some(
-              (bill) => bill.workingOrderId === open.bill.workingOrderId && bill.leftUnpaid,
-            )
-          ) {
-            const tables = await asked.api.getTablesState();
-            if (!live()) return;
-            state = tables.some((table) => table.party?.id === party.id) ? "open" : "closed";
-            await this.#onDepartureRecorded(open.id, party.id, visit, sent, state);
-            return;
-          }
-        } catch {
-          /* Keep the uncertain request available for confirmation. */
-        }
-        await this.#onDepartureRefused(
-          sending,
-          new TypeError("Unconfirmed departure"),
-          false,
-          sent,
-        );
-        return;
-      }
-      if (this.#copiedBills.refused(error, open.bill.workingOrderId)) return this.#closeDeparting();
-      await this.#onDepartureRefused(
-        sending,
-        error,
-        override === undefined,
-        sent,
-        override?.personId,
-      );
-      return;
-    } finally {
-      limit.done();
-    }
-    if (live()) await this.#onDepartureRecorded(open.id, party.id, visit, sent, state);
-  }
-
-  async #onDepartureRecorded(
-    id: number,
-    partyId: string,
-    visit: number,
-    sent: Sent,
-    state: "open" | "closed",
-  ): Promise<void> {
-    if (this.#departingNow(id) !== null) this.#closeDeparting();
-    if (state === "closed") await this.#onTableClosed(partyId, visit, sent);
-    else if (!this.#hasLeftParty(partyId, sent)) {
-      this.finishRefused = false;
-      const billId = this.activeTabId;
-      if (billId !== undefined) await this.#rereadAmounts(billId, visit);
-    }
-  }
-
-  async #askDepartureApprover(id: number): Promise<void> {
-    const open = this.#departingNow(id);
-    if (open === null) return;
-    const current = () =>
-      this.#departingNow(id) !== null && this.#billCompositionCurrent(open.composition);
-    const limit = limited(TABLE_REQUEST_LIMIT_MS);
-    try {
-      const approvers = await open.composition.api.listUnpaidDepartureAuthorizers({
-        signal: limit.signal,
-      });
-      const now = this.#departingNow(id);
-      if (now === null || !current()) return;
-      this.departing = { ...now, busy: false };
-      this.departureApproverError = null;
-      this.departureApprovers = approvers;
-    } catch {
-      const now = this.#departingNow(id);
-      if (now !== null && current())
-        this.departing = { ...now, refusal: { code: "approvers" }, busy: false };
-    } finally {
-      limit.done();
-    }
-  }
-
-  /**
-   * Not permitted opens the approvers' PIN prompt; a refusal of the PIN shows there. A changed or
-   * closed party closes the dialog and is said as Finish says it, reloading the table (D19). Any
-   * other refusal stays in the dialog, and the party's bills are read again.
-   */
-  async #onDepartureRefused(
-    open: Departing,
-    error: unknown,
-    unapproved: boolean,
-    sent: Sent,
-    approverId?: string,
-  ): Promise<void> {
-    const now = this.#departingNow(open.id);
-    if (now === null) return;
-    const refusal = refusalOf(error);
-    if (unapproved && refusal.code === "authorization.not_permitted") {
-      await this.#askDepartureApprover(open.id);
-      return;
-    }
-    if (approverId !== undefined && APPROVER_REFUSALS.has(refusal.code)) {
-      this.departureApproverError = approverRefusal(error, approverId);
-      this.departing = { ...now, busy: false };
-      return;
-    }
-    if (isPartyOutOfDate(error) || refusal.code === "party.not_open") {
-      this.#closeDeparting();
-      if (!this.#hasLeftParty(open.partyId, sent)) await this.#onTableRefusal(error);
-      return;
-    }
-    this.#closeDepartureApprovers();
-    const close = () => this.#closeDeparting();
-    if (!this.#billDiscounts.ask(error, { counter: false, close }))
-      this.departing = { ...now, refusal, busy: false };
-    if (!this.#hasLeftParty(open.partyId, sent)) {
-      await this.#loadPartyBills();
-      if (this.#billCompositionCurrent(open.composition)) await this.#refreshBillDraft();
-    }
-  }
-
-  /**
-   * Print the bill: issues the bill's receipt, so a press is sent only for a bill on this party that
-   * still owes and has none, while the screen is as the press saw it. A press has a new submission
-   * id unless it repeats one left unanswered; see {@link UnansweredPrint}.
-   */
-  async #onEndMeal(event: Event): Promise<void> {
-    const { workingOrderId, printAnyway, showFirst } = (
-      event as CustomEvent<{ workingOrderId: string; printAnyway?: boolean; showFirst?: boolean }>
-    ).detail;
-    const number = ++this.#mealEndPresses;
-    if (
-      showFirst === true &&
-      this.#billPrinting() === null &&
-      this.activeTabId !== workingOrderId
-    ) {
-      const { api, orderParty: pressed } = this;
-      const session = this.#operatorSession;
-      const visit = this.#orderVisit;
-      const press =
-        pressed === null ? null : this.#mealEndPressOf(pressed.id, workingOrderId, number);
-      if (!(await this.#switchToBill(workingOrderId))) return;
-      await Promise.all([this.#loadTabLines(), this.#loadBillBalance()]);
-      const sameTable = () =>
-        api === this.api &&
-        session === this.#operatorSession &&
-        visit === this.#orderVisit &&
-        pressed?.id === this.orderParty?.id;
-      if (!sameTable()) return;
-      // Issuing a ticket cannot be undone: a table that moved on is not the one the press saw, and
-      // the revision read now would pass the server's stale check.
-      if (pressed?.revision !== this.orderParty?.revision) {
-        // This press was never sent, so it must not replace what an earlier one was told.
-        const standing = this.mealEndAnswers.get(workingOrderId);
-        if (press !== null && (standing === undefined || !this.#mealEndLive(standing.press)))
-          this.#sayMealEnd(press, {
-            error: this.#mealEndUnanswered.has(workingOrderId)
-              ? "meal_end.unconfirmed"
-              : "meal_end.table_moved",
-          });
-        return;
-      }
-    }
-    if (this.#laterMealEndPressSent(workingOrderId, number)) return;
-    const party = this.orderParty;
-    const bill = this.partyBills.find((row) => row.workingOrderId === workingOrderId);
-    const warned = this.#mealEndShown();
-    if (
-      party === null ||
-      this.#billPrinting() !== null ||
-      this.activeTabId !== workingOrderId ||
-      bill === undefined
-    )
-      return;
-    const held = this.#holdRefusal(workingOrderId);
-    if (
-      !printBillOffered(bill, this.deviceEquipment, {
-        dishes: this.tabLines.length,
-        paymentUnanswered: this.#unansweredWholePayments.has(workingOrderId) || held !== null,
-        printsReceipts: this.#mayPrintReceipt,
-        takesPayment: this.permissions.includes("payment.take"),
-      })
-    ) {
-      // Finish table offers this press without knowing another bill's held payment.
-      if (held !== null) this.errorKey = held;
-      return;
-    }
-    const listed =
-      warned !== null && "unserved" in warned ? this.#mealEndListRevision() : undefined;
-    if (printAnyway === true && listed === undefined) return;
-    this.errorKey = undefined;
-    const composition = this.#billComposition(this.partyBills.map((row) => row.workingOrderId));
-    if (
-      composition === null ||
-      !this.#billCompositionCurrent(composition) ||
-      this.#orderVisit !== composition.visit
-    )
-      return;
-    if (!composition.expectedEdits.every((edit) => this.#billChoiceCurrent(edit))) {
-      this.errorKey = { code: "draft.out_of_date" };
-      return;
-    }
-    const asked: PressedBill = { ...composition, number };
-    this.#setMealEndAnswer(workingOrderId, undefined);
-    this.#noteMealEndSent(asked);
-    const personId = this.#sessionPersonId;
-    const earlier = this.#mealEndUnanswered
-      .get(workingOrderId)
-      ?.find(
-        (send) =>
-          send.submissionId !== null &&
-          send.personId === personId &&
-          send.printAnyway === (printAnyway === true),
-      );
-    const submissionId = earlier?.submissionId ?? crypto.randomUUID();
-    const send: UnansweredPrint = earlier ?? {
-      submissionId,
-      personId,
-      printAnyway: printAnyway === true,
-    };
-    const request: EndMealRequest = {
-      billId: workingOrderId,
-      expectedPartyRevision:
-        printAnyway === true ? listed! : asked.revisions.expectedPartyRevision!,
-      expectedEdits: asked.expectedEdits,
-      submissionId,
-      ...(printAnyway === true ? { printAnyway: true } : {}),
-      shownInvoice: payInvoice.shownInvoiceFor(this.#payInvoiceFacts(), workingOrderId),
-    };
-    const live = () => this.api === asked.api && this.#operatorSession === asked.session;
-    const limit = limited(TABLE_REQUEST_LIMIT_MS);
-    const printing = { billId: workingOrderId, session: asked.session };
-    this.mealEndPrinting = printing;
-    let sentBefore = earlier !== undefined;
-    let outcome: { answer: unknown } | { error: unknown };
-    try {
-      outcome = {
-        answer: await this.#resend(
-          (signal) => asked.api.endMeal(party.id, request, { signal }),
-          limit.signal,
-          live,
-          () => {
-            sentBefore = true;
-          },
-        ),
-      };
-    } catch (error) {
-      outcome = { error };
-    } finally {
-      limit.done();
-      if (this.mealEndPrinting === printing) this.mealEndPrinting = null;
-    }
-    if ("error" in outcome) {
-      // An invoice number on the bill proves nothing here: another till's payment may have issued it.
-      if (isNetworkFailure(outcome.error)) this.#onMealEndUnconfirmed(asked, send);
-      else await this.#onMealEndRefused(asked, request, send, outcome.error, sentBefore);
-    } else if (!confirmsTicket(outcome.answer, workingOrderId))
-      this.#onMealEndUnconfirmed(asked, send);
-    else {
-      this.#mealEndUnanswered.delete(workingOrderId);
-      if (live()) await this.#onMealEnded(asked, fallbackOf(outcome.answer));
-    }
-  }
-
-  async #onMealEnded(asked: PressedBill, fell: ReturnType<typeof fallbackOf>): Promise<void> {
-    if (this.#hasLeftParty(asked.partyId, asked.sent)) return;
-    if (this.#mealEndLive(asked) && this.activeTabId === asked.billId) this.finishRefused = false;
-    this.#sayMealEnd(asked, { shown: { workingOrderId: asked.billId, printed: true, ...fell } });
-    const billId = this.activeTabId;
-    if (billId !== undefined) await this.#rereadAmounts(billId, asked.visit);
-  }
-
-  #mealEndPartyCurrent(asked: BillComposition): boolean {
-    return (
-      this.api === asked.api &&
-      this.#operatorSession === asked.session &&
-      !this.#hasLeftParty(asked.partyId, asked.sent)
-    );
-  }
-
-  #mealEndPressOf(partyId: string, billId: string, number: number): MealEndPress {
+  #createBillActionHost(app: TillApp): UnpaidDepartureHost & CancelCreditHost & PrintBillHost {
     return {
-      api: this.api,
-      session: this.#operatorSession,
-      sent: this.#sentNow(),
-      partyId,
-      billId,
-      number,
+      get api() {
+        return app.api;
+      },
+      get activeTabId() {
+        return app.activeTabId;
+      },
+      get orderParty() {
+        return app.orderParty;
+      },
+      get partyBills() {
+        return app.partyBills;
+      },
+      get renderRoot() {
+        return app.renderRoot;
+      },
+      get shadowRoot() {
+        return app.shadowRoot;
+      },
+      get capabilities() {
+        return app.capabilities;
+      },
+      get permissions() {
+        return app.permissions;
+      },
+      get tabLines() {
+        return app.tabLines;
+      },
+      get deviceEquipment() {
+        return app.deviceEquipment;
+      },
+      get departing() {
+        return app.departing;
+      },
+      get departureApprovers() {
+        return app.departureApprovers;
+      },
+      get departureApproverError() {
+        return app.departureApproverError;
+      },
+      get cancelCrediting() {
+        return app.cancelCrediting;
+      },
+      get cancelCreditApprovers() {
+        return app.cancelCreditApprovers;
+      },
+      get cancelCreditApproverError() {
+        return app.cancelCreditApproverError;
+      },
+      get mealEndAnswers() {
+        return app.mealEndAnswers;
+      },
+      get mealEndPrinting() {
+        return app.mealEndPrinting;
+      },
+      get operatorSession() {
+        return app.#operatorSession;
+      },
+      get orderVisit() {
+        return app.#orderVisit;
+      },
+      get sessionPersonId() {
+        return app.#sessionPersonId;
+      },
+      get mayPrintReceipt() {
+        return app.#mayPrintReceipt;
+      },
+      get billDiscounts() {
+        return app.#billDiscounts;
+      },
+      get copiedBills() {
+        return app.#copiedBills;
+      },
+      get tableOfferRequest() {
+        return app.#tableOpener.tableOfferRequest;
+      },
+      set departing(value) {
+        app.departing = value;
+      },
+      set departureApprovers(value) {
+        app.departureApprovers = value;
+      },
+      set departureApproverError(value) {
+        app.departureApproverError = value;
+      },
+      set cancelCrediting(value) {
+        app.cancelCrediting = value;
+      },
+      set cancelCreditApprovers(value) {
+        app.cancelCreditApprovers = value;
+      },
+      set cancelCreditApproverError(value) {
+        app.cancelCreditApproverError = value;
+      },
+      set mealEndAnswers(value) {
+        app.mealEndAnswers = value;
+      },
+      set mealEndPrinting(value) {
+        app.mealEndPrinting = value;
+      },
+      set errorKey(value: CounterError | undefined) {
+        app.errorKey = value;
+      },
+      set finishRefused(value: boolean) {
+        app.finishRefused = value;
+      },
+      billChoiceCurrent: (...args) => app.#billChoiceCurrent(...args),
+      billComposition: (...args) => app.#billComposition(...args),
+      billCompositionCurrent: (...args) => app.#billCompositionCurrent(...args),
+      billCompositionUnchanged: (...args) => app.#billCompositionUnchanged(...args),
+      hasLeftParty: (...args) => app.#hasLeftParty(...args),
+      holdRefusal: (...args) => app.#holdRefusal(...args),
+      loadBillBalance: (...args) => app.#loadBillBalance(...args),
+      loadPartyBills: app.#loadPartyBills.bind(app),
+      loadTabLines: (...args) => app.#loadTabLines(...args),
+      onPartyOutOfDate: (...args) => app.#onPartyOutOfDate(...args),
+      onTableClosed: (...args) => app.#onTableClosed(...args),
+      onTableRefusal: (...args) => app.#onTableRefusal(...args),
+      partyRequest: (...args) => app.#partyRequest(...args),
+      payInvoiceFacts: (...args) => app.#payInvoiceFacts(...args),
+      refreshBillDraft: (...args) => app.#refreshBillDraft(...args),
+      rereadAmounts: (...args) => app.#rereadAmounts(...args),
+      resend: app.#resend.bind(app),
+      retakePartyFromFloor: (...args) => app.#retakePartyFromFloor(...args),
+      sentNow: (...args) => app.#sentNow(...args),
+      switchToBill: (...args) => app.#switchToBill(...args),
+      tableMenuActive: (...args) => app.#tableMenuActive(...args),
+      wholePaymentUnanswered: (billId) => app.#unansweredWholePayments.has(billId),
     };
-  }
-
-  #noteMealEndSent(press: MealEndPress): void {
-    for (const [billId, { sent }] of this.#mealEndLastSent)
-      if (sent.opens !== this.#tableOpener.tableOfferRequest) this.#mealEndLastSent.delete(billId);
-    this.#mealEndLastSent.set(press.billId, press);
-  }
-
-  /** Presses are ordered by when they were made, but only a sent one outranks another: a press that
-   * never sends, because staff moved on while it opened its bill, leaves every answer alone. */
-  #laterMealEndPressSent(billId: string, number: number): boolean {
-    return (this.#mealEndLastSent.get(billId)?.number ?? 0) > number;
-  }
-
-  /** Still the visit the press was made in: the same sign-in, server and party, with no table opened
-   * since. Going to another screen and coming back is the same visit. */
-  #mealEndLive(press: MealEndPress): boolean {
-    return (
-      press.api === this.api &&
-      press.session === this.#operatorSession &&
-      press.partyId === this.orderParty?.id &&
-      press.sent.opens === this.#tableOpener.tableOfferRequest
-    );
-  }
-
-  #setMealEndAnswer(billId: string, answer: MealEndAnswer | undefined): void {
-    if (answer === undefined && !this.mealEndAnswers.has(billId)) return;
-    const answers = new Map(this.mealEndAnswers);
-    if (answer === undefined) answers.delete(billId);
-    else answers.set(billId, answer);
-    this.mealEndAnswers = answers;
-  }
-
-  /** Every answer to a press belongs to the pressed bill and the visit it was pressed in. It waits
-   * here until that bill is on screen, replacing only that bill's earlier answer, and is dropped
-   * with the visit. It is dropped once a later press of the bill has been sent: Print is released
-   * while a changed table reloads, so that press can already have been answered. */
-  #sayMealEnd(press: MealEndPress, said: MealEndSaid): void {
-    const answers = new Map(
-      [...this.mealEndAnswers].filter(([, answer]) => this.#mealEndLive(answer.press)),
-    );
-    if (this.#mealEndLive(press) && !this.#laterMealEndPressSent(press.billId, press.number))
-      answers.set(press.billId, { press, said, seen: false });
-    this.mealEndAnswers = answers;
-  }
-
-  /** The answer for the bill on screen. It is read at each render, so it can never show under another
-   * bill, even while that bill is still loading. It goes when staff leave the bill after seeing it
-   * ({@link #chooseBill}), or at the bill's next press. */
-  #mealEndOnScreen(): MealEndAnswer | undefined {
-    const billId = this.activeTabId;
-    if (billId === undefined || !this.#tableMenuActive()) return undefined;
-    const answer = this.mealEndAnswers.get(billId);
-    return answer !== undefined && this.#mealEndLive(answer.press) ? answer : undefined;
-  }
-
-  #mealEndErrorShown(): CounterError | undefined {
-    const said = this.#mealEndOnScreen()?.said;
-    return said !== undefined && "error" in said ? said.error : undefined;
-  }
-
-  /** The not-served list took the place of any warning, so cancelling it brings the warning back
-   * while the bill is uncertain. */
-  #onMealEndDeclined({ workingOrderId: billId, pressNumber }: MealEndDeclinedDetail): void {
-    const answer = this.#mealEndOnScreen();
-    if (
-      answer?.press.billId !== billId ||
-      answer.press.number !== pressNumber ||
-      !("shown" in answer.said) ||
-      !("unserved" in answer.said.shown)
-    )
-      return;
-    this.#setMealEndAnswer(
-      billId,
-      this.#mealEndUnanswered.has(billId)
-        ? { ...answer, said: { error: "meal_end.unconfirmed" } }
-        : undefined,
-    );
-  }
-
-  #rememberUnanswered(billId: string, send: UnansweredPrint): void {
-    const sends = this.#mealEndUnanswered.get(billId) ?? [];
-    if (!sends.includes(send)) this.#mealEndUnanswered.set(billId, [...sends, send]);
-  }
-
-  /** The warning and the released controls come first: the read after them may never answer. */
-  #onMealEndUnconfirmed(asked: PressedBill, send: UnansweredPrint): void {
-    this.#rememberUnanswered(asked.billId, send);
-    if (!this.#mealEndPartyCurrent(asked)) return;
-    this.#sayMealEnd(asked, { error: "meal_end.unconfirmed" });
-    void this.#rereadBillsAfterPrint();
-  }
-
-  /** The bills are read again, and kept if the read fails, since a print that got no answer often
-   * means the box cannot be reached. */
-  async #rereadBillsAfterPrint(): Promise<ReadBills> {
-    return this.#loadPartyBills(undefined, true, false, false, true);
-  }
-
-  /** A bill read with an invoice number has its ticket, whichever request issued it, and can get no
-   * other. So it is no longer in doubt, and the refusal, which may tell staff to print it, gives way
-   * if it is still this press's answer. */
-  #onTicketFoundAfterRefusal(asked: PressedBill, bills: readonly PartyBill[] | null): void {
-    const bill = bills?.find((row) => row.workingOrderId === asked.billId);
-    if (bill?.invoiceNumber === undefined) return;
-    this.#mealEndUnanswered.delete(asked.billId);
-    const answer = this.mealEndAnswers.get(asked.billId);
-    if (answer?.press === asked)
-      this.#setMealEndAnswer(asked.billId, {
-        ...answer,
-        // A bill another till has since settled must not be offered payment again.
-        said: {
-          error: owing(bill) ? { code: "meal_end.already_issued" } : "meal_end.ticket_found",
-        },
-      });
-  }
-
-  /** What a refusal says of the sends this bill has out: `sentBefore`, this send may already have
-   * reached the server under its id. A refusal describes only the request it answers, and an earlier
-   * one still on its way can issue the ticket afterwards, so of the refusals only
-   * `meal_end.already_issued` ends the uncertainty; {@link #onTicketFoundAfterRefusal} ends it when
-   * the bills read after one shows the ticket. Returns what staff are told. */
-  #settleMealEndSends(
-    billId: string,
-    send: UnansweredPrint,
-    error: unknown,
-    sentBefore: boolean,
-  ): CounterError {
-    const code = (error as { code?: unknown } | undefined)?.code;
-    if (code === "meal_end.already_issued") this.#mealEndUnanswered.delete(billId);
-    else if (sentBefore && code === "submission.id_reused") {
-      send.submissionId = null;
-      this.#rememberUnanswered(billId, send);
-      return "meal_end.unconfirmed";
-    } else if (sentBefore || mealEndError(error, false) === "meal_end.unconfirmed")
-      this.#rememberUnanswered(billId, send);
-    return mealEndError(error, this.#mealEndUnanswered.has(billId));
-  }
-
-  /** Not served lists the dishes; a changed party reloads the table and a closed one is said, as
-   * Finish does; any other refusal is said, and the party's bills and unsent orders are read again.
-   * While the bill is uncertain a changed party's reload keeps the warning up instead. */
-  async #onMealEndRefused(
-    asked: PressedBill,
-    request: EndMealRequest,
-    send: UnansweredPrint,
-    error: unknown,
-    sentBefore: boolean,
-  ): Promise<void> {
-    const refusal = error as { code?: unknown; dishes?: unknown } | undefined;
-    const said = this.#settleMealEndSends(request.billId, send, error, sentBefore);
-    if (!this.#mealEndPartyCurrent(asked)) return;
-    const sayError = (message: CounterError) => this.#sayMealEnd(asked, { error: message });
-    if (refusal?.code === "meal_end.unserved_dishes" && Array.isArray(refusal.dishes)) {
-      this.#sayMealEnd(asked, {
-        shown: {
-          workingOrderId: request.billId,
-          unserved: refusal.dishes as MealEndUnservedDish[],
-          pressNumber: asked.number,
-        },
-        revision: request.expectedPartyRevision,
-      });
-      return;
-    }
-    if (isPartyOutOfDate(error)) {
-      if (said === "meal_end.unconfirmed") {
-        sayError(said);
-        await this.#onPartyOutOfDate(error, undefined, () => {});
-      } else await this.#onPartyOutOfDate(error, undefined, sayError);
-      this.#onTicketFoundAfterRefusal(asked, this.partyBills);
-      return;
-    }
-    if (refusal?.code === "party.not_open") {
-      sayError(tableWriteError(error));
-      return;
-    }
-    if (this.#copiedBills.refused(error, request.billId)) return;
-    if (said === "meal_end.unconfirmed" || !this.#billDiscounts.ask(error, { counter: false }))
-      sayError(said);
-    const { bills } = await this.#rereadBillsAfterPrint();
-    this.#onTicketFoundAfterRefusal(asked, bills);
-    if (this.#billCompositionCurrent(asked)) await this.#refreshBillDraft();
   }
 
   readonly #tableOrderActionHost = this.#createTableOrderActionHost(this);
@@ -12251,7 +11748,7 @@ export class TillApp extends LitElement {
       billChoiceEdit: (billId) => app.#billChoiceEdit(billId),
       orderScreenShown: () => app.#orderScreenShown(),
       takeServedFromMealEnd: (partyId, items, sent, answer) =>
-        app.#takeServedFromMealEnd(partyId, items, sent, answer),
+        app.#printBill.takeServed(partyId, items, sent, answer),
       partyRequest: (party, revision, request, current) =>
         app.#partyRequest(party, revision, request, current),
     });
@@ -12539,308 +12036,6 @@ export class TillApp extends LitElement {
     });
   }
 
-  /** The bill this sign-in's Print the bill request is out for: that bill takes no other action
-   * meanwhile, and this sign-in can print no other. A request left by someone who has signed out
-   * holds nobody back; the server refuses a second ticket for a bill. */
-  #billPrinting(): string | null {
-    const printing = this.mealEndPrinting;
-    return printing?.session === this.#operatorSession ? printing.billId : null;
-  }
-
-  /** The bill panel's part of the answer on screen; a not-served list only while the party has not
-   * moved past the revision it describes. */
-  #mealEndShown(): MealEndShown | null {
-    const said = this.#mealEndOnScreen()?.said;
-    if (said === undefined || !("shown" in said)) return null;
-    return "unserved" in said.shown && this.orderParty!.revision > said.revision!
-      ? null
-      : said.shown;
-  }
-
-  #mealEndListRevision(): number | undefined {
-    const said = this.#mealEndOnScreen()?.said;
-    return said !== undefined && "shown" in said ? said.revision : undefined;
-  }
-
-  /** Nothing was served, or Reopen bill, chosen on an invoiced bill: its dialog opens. */
-  #onCancelCreditBill(event: Event, mode: CancelCreditMode): void {
-    const { workingOrderId } = (event as CustomEvent<{ workingOrderId: string }>).detail;
-    const party = this.orderParty;
-    const bill = this.partyBills.find((row) => row.workingOrderId === workingOrderId);
-    if (party === null || bill === undefined || this.cancelCrediting !== null) return;
-    this.cancelCrediting = {
-      id: ++this.#cancelCreditings,
-      mode,
-      partyId: party.id,
-      workingOrderId,
-      invoiceNumber: bill.invoiceNumber ?? null,
-      customer: bill.recipient?.legalName ?? bill.reissuedTo ?? null,
-      reason: "",
-      refusal: null,
-      busy: false,
-      done: null,
-    };
-  }
-
-  #cancelCreditingNow(id: number): CancelCrediting | null {
-    return this.cancelCrediting?.id === id ? this.cancelCrediting : null;
-  }
-
-  #closeCancelCrediting(): void {
-    this.cancelCrediting = null;
-    this.#closeCancelCreditApprovers();
-  }
-
-  #closeCancelCreditApprovers(): void {
-    this.cancelCreditApprovers = undefined;
-    this.cancelCreditApproverError = null;
-  }
-
-  /** The reason confirmed: sent in the operator's own name first, as a departure is. */
-  async #onCancelCreditContinue(event: Event): Promise<void> {
-    const { reason, stopUnserved } = (event as CustomEvent<CancelCreditContinue>).detail;
-    // The dialog's events come only while it is open. A press while a request is out is dropped.
-    const open = this.cancelCrediting!;
-    if (open.busy) return;
-    await this.#sendCancelCredit({ ...open, reason }, undefined, stopUnserved);
-  }
-
-  /** The approver's PIN leaves in the request and is never kept. */
-  async #onCancelCreditApproverConfirm(event: Event): Promise<void> {
-    event.stopPropagation();
-    const override = (event as CustomEvent<{ personId: string; pin: string }>).detail;
-    // The PIN prompt is drawn only over an open cancel dialog.
-    const open = this.cancelCrediting!;
-    if (open.busy) return;
-    this.cancelCreditApproverError = null;
-    await this.#sendCancelCredit(open, { personId: override.personId, pin: override.pin });
-  }
-
-  async #sendCancelCredit(
-    open: CancelCrediting,
-    override?: { personId: string; pin: string },
-    stopUnserved?: true,
-  ): Promise<void> {
-    if (this.orderParty?.id !== open.partyId) {
-      this.#closeCancelCrediting();
-      return;
-    }
-    const sending: CancelCrediting = { ...open, refusal: null, busy: true };
-    this.cancelCrediting = sending;
-    const sent = this.#sentNow();
-    const limit = limited(TABLE_REQUEST_LIMIT_MS);
-    let answer: { billId: string; correctiveNumber: string } | { filed: CancelCreditDone["filed"] };
-    try {
-      if (open.mode === "split")
-        answer = await this.api.splitAfterPrint(open.workingOrderId, {
-          signal: limit.signal,
-          stopUnserved,
-        });
-      else
-        answer = await this.api.cancelOrder(open.workingOrderId, open.reason, override, {
-          signal: limit.signal,
-        });
-    } catch (error) {
-      if (this.#copiedBills.refused(error, open.workingOrderId))
-        return this.#closeCancelCrediting();
-      await this.#onCancelCreditRefused(
-        sending,
-        error,
-        override === undefined,
-        sent,
-        override?.personId,
-      );
-      return;
-    } finally {
-      limit.done();
-    }
-    if (this.#cancelCreditingNow(open.id) === null) return;
-    this.#closeCancelCreditApprovers();
-    if ("filed" in answer) await this.#onCancelCredited(open.id, sent, answer.filed);
-    else await this.#onSplitAfterPrint(open.id, sent, answer);
-  }
-
-  async #onSplitAfterPrint(
-    id: number,
-    sent: Sent,
-    { billId, correctiveNumber }: { billId: string; correctiveNumber: string },
-  ): Promise<void> {
-    const open = this.#cancelCreditingNow(id);
-    if (open === null) return;
-    this.#showCancelCredited(id, { filed: "corrective", corrective: correctiveNumber });
-    if (this.#hasLeftParty(open.partyId, sent)) return;
-    const shown = this.activeTabId === open.workingOrderId && (await this.#switchToBill(billId));
-    await this.#retakePartyFromFloor();
-    if (this.#hasLeftParty(open.partyId, sent)) return;
-    await this.#loadPartyBills();
-    if (shown && !this.#hasLeftParty(open.partyId, sent))
-      await Promise.all([this.#loadTabLines(), this.#loadBillBalance()]);
-  }
-
-  /** Mark served in a split's not-served list: the dishes are served, then the split is sent
-   * again in the operator's own name. */
-  async #onSplitMarkServed(event: Event): Promise<void> {
-    const { items } = (event as CustomEvent<ServeLinesDetail>).detail;
-    const open = this.cancelCrediting;
-    const party = this.orderParty;
-    if (open === null || open.busy || party === null || party.id !== open.partyId) return;
-    this.cancelCrediting = { ...open, busy: true };
-    const sent = this.#sentNow();
-    try {
-      await this.#partyRequest(party, party.revision, (command) =>
-        this.api.markServed(party.id, items, command),
-      );
-    } catch (error) {
-      const now = this.#cancelCreditingNow(open.id);
-      if (now !== null) this.cancelCrediting = { ...now, refusal: refusalOf(error), busy: false };
-      return;
-    }
-    const now = this.#cancelCreditingNow(open.id);
-    if (now === null || this.#hasLeftParty(open.partyId, sent)) return;
-    await this.#sendCancelCredit({ ...now, busy: false });
-  }
-
-  /** A corrective's number is read from the bills after the result is shown. A read without a
-   * time limit must not hold the dialog busy, and an old read must not replace a later result. */
-  async #onCancelCredited(id: number, sent: Sent, filed: CancelCreditDone["filed"]): Promise<void> {
-    const open = this.#cancelCreditingNow(id);
-    if (open === null) return;
-    this.#showCancelCredited(id, { filed, corrective: null });
-    const shown = this.cancelCrediting;
-    if (this.#hasLeftParty(open.partyId, sent)) return;
-    await this.#retakePartyFromFloor();
-    if (this.#hasLeftParty(open.partyId, sent)) return;
-    const { bills } = await this.#loadPartyBills();
-    if (this.cancelCrediting === shown && !this.#hasLeftParty(open.partyId, sent)) {
-      const corrective = latestCorrectiveOf(bills, open.workingOrderId);
-      this.#showCancelCredited(id, { filed, corrective });
-    }
-  }
-
-  #showCancelCredited(id: number, done: CancelCreditDone): void {
-    const now = this.#cancelCreditingNow(id);
-    if (now === null) return;
-    this.shadowRoot
-      ?.querySelector<TillCancelCreditDialog>("till-cancel-credit-dialog")
-      ?.showResult(done);
-    this.cancelCrediting = { ...now, refusal: null, busy: false, done };
-  }
-
-  /** Those holding `permission`, which the cancel in dialog `id` was refused for, are read. */
-  async #askCancelCreditApprover(id: number, permission?: string): Promise<void> {
-    const limit = limited(TABLE_REQUEST_LIMIT_MS);
-    try {
-      const approvers = await cancelCreditApprovers(this.api, permission, limit.signal);
-      const now = this.#cancelCreditingNow(id);
-      if (now === null) return;
-      this.cancelCrediting = { ...now, busy: false };
-      this.cancelCreditApproverError = null;
-      this.cancelCreditApprovers = approvers;
-    } catch {
-      const now = this.#cancelCreditingNow(id);
-      if (now !== null)
-        this.cancelCrediting = { ...now, refusal: { code: "approvers" }, busy: false };
-    } finally {
-      limit.done();
-    }
-  }
-
-  async #onCancelCreditRefused(
-    open: CancelCrediting,
-    error: unknown,
-    unapproved: boolean,
-    sent: Sent,
-    approverId?: string,
-  ): Promise<void> {
-    if (this.#cancelCreditingNow(open.id) === null) return;
-    const refusal = refusalOf(error);
-    if (unapproved && open.mode === "cancel" && refusal.code === "authorization.not_permitted") {
-      await this.#askCancelCreditApprover(open.id, refusal.permission);
-      return;
-    }
-    if (approverId !== undefined && APPROVER_REFUSALS.has(refusal.code)) {
-      this.cancelCreditApproverError = approverRefusal(error, approverId);
-      this.cancelCrediting = { ...open, busy: false };
-      return;
-    }
-    this.#closeCancelCreditApprovers();
-    this.cancelCrediting = { ...open, refusal: cancelCreditRefusalOf(error, refusal), busy: false };
-    const shown = this.cancelCrediting;
-    if (this.#hasLeftParty(open.partyId, sent)) return;
-    const { bills } = await this.#loadPartyBills();
-    if (this.cancelCrediting !== shown || this.#hasLeftParty(open.partyId, sent)) return;
-    const bill = bills?.find((row) => row.workingOrderId === open.workingOrderId);
-    if (!CANCEL_MAY_HAVE_LANDED.has(refusal.code) || bill?.status !== "abandoned") return;
-    const corrective = latestCorrectiveOf(bills, open.workingOrderId);
-    this.#showCancelCredited(open.id, {
-      filed: corrective === null ? "cancellation" : "corrective",
-      corrective,
-      creditedElsewhere: creditedElsewhere(open, bills!),
-    });
-  }
-
-  /** The cancel dialog and, over it, its approver's PIN prompt, whose events stop here so the
-   * drawer's override handlers on the wrapper never see them. */
-  #renderCancelCrediting(): TemplateResult | typeof nothing {
-    const open = this.cancelCrediting;
-    if (open === null) return nothing;
-    return html`<till-cancel-credit-dialog
-        .mode=${open.mode}
-        .canMarkServed=${this.capabilities.includes("hand-over-orders")}
-        .invoiceNumber=${open.invoiceNumber}
-        .customer=${open.customer}
-        .refusal=${open.refusal}
-        .busy=${open.busy}
-        .done=${open.done}
-        @cancel-credit-continue=${(event: Event) => void this.#onCancelCreditContinue(event)}
-        @cancel-credit-close=${() => this.#closeCancelCrediting()}
-        @split-mark-served=${(event: Event) => void this.#onSplitMarkServed(event)}
-      ></till-cancel-credit-dialog>
-      ${
-        this.cancelCreditApprovers === undefined
-          ? nothing
-          : html`<till-supervisor-override-dialog
-              data-cancel-credit-approval
-              .authorizers=${this.cancelCreditApprovers}
-              .error=${this.cancelCreditApproverError}
-              @override-confirm=${(event: Event) => void this.#onCancelCreditApproverConfirm(event)}
-              @override-cancel=${(event: Event) => {
-                event.stopPropagation();
-                this.#closeCancelCreditApprovers();
-              }}
-            ></till-supervisor-override-dialog>`
-      }`;
-  }
-
-  /** The departure dialog and, over it, its approver's PIN prompt, whose events stop here so the
-   * drawer's override handlers on the wrapper never see them. */
-  #renderDeparting(): TemplateResult | typeof nothing {
-    const open = this.departing;
-    if (open === null) return nothing;
-    return html`<till-unpaid-departure-dialog
-        .panelInset=${this.renderRoot.querySelector("till-table-order-screen")?.orderPaneInset ?? 0}
-        .bill=${open.bill}
-        .refusal=${open.refusal}
-        .busy=${open.busy}
-        @unpaid-departure-continue=${(event: Event) => void this.#onDepartureContinue(event)}
-        @unpaid-departure-close=${() => this.#closeDeparting()}
-      ></till-unpaid-departure-dialog>
-      ${
-        this.departureApprovers === undefined
-          ? nothing
-          : html`<till-supervisor-override-dialog
-              data-departure-approval
-              .authorizers=${this.departureApprovers}
-              .error=${this.departureApproverError}
-              @override-confirm=${(event: Event) => void this.#onDepartureApproverConfirm(event)}
-              @override-cancel=${(event: Event) => {
-                event.stopPropagation();
-                this.#closeDepartureApprovers();
-              }}
-            ></till-supervisor-override-dialog>`
-      }`;
-  }
-
   #leaveTable(): void {
     this.#forgetParty();
     this.#returnToFloor();
@@ -12948,9 +12143,7 @@ export class TillApp extends LitElement {
    * is unknown to every bills read sent so far. */
   #chooseBill(billId: string): void {
     this.#billAfterSplit = undefined;
-    const left = this.activeTabId;
-    if (left !== undefined && left !== billId && this.mealEndAnswers.get(left)?.seen === true)
-      this.#setMealEndAnswer(left, undefined);
+    this.#printBill.forgetSeenAnswer(billId);
     this.activeTabId = billId;
     this.#billChosenRead = this.partyBills.some((bill) => bill.workingOrderId === billId)
       ? 0
@@ -13392,8 +12585,8 @@ export class TillApp extends LitElement {
     this.#closeBillPaying();
     this.deferredClosing = null;
     this.#closePresented();
-    this.#closeDeparting();
-    this.#closeCancelCrediting();
+    this.#unpaidDeparture.close();
+    this.#cancelCredit.close();
     this.#copiedBills.close();
     this.#cancelFindBillRead();
     this.historicalReceipt = null;
@@ -14554,7 +13747,7 @@ export class TillApp extends LitElement {
   #unsentSaid?: PayRefusal;
 
   #saidInDialog(): PayRefusal | null {
-    const error = this.errorKey ?? this.#mealEndErrorShown();
+    const error = this.errorKey ?? this.#printBill.errorShown();
     if (error === undefined) return null;
     const said = errorText(error, this.tableMenus, this.tables);
     return typeof said === "string" ? { code: "draft_unsaved", text: said } : null;
@@ -16096,7 +15289,7 @@ export class TillApp extends LitElement {
       .paymentConfirmation=${this.activeTabId === undefined ? undefined : this.#unansweredWholePayments.get(this.activeTabId)}
       .billPaymentHeld=${this.activeTabId !== undefined && this.#billPaymentHeld(this.activeTabId)}
       .finishRefused=${this.finishRefused}
-      .mealEnd=${this.#mealEndShown()}
+      .mealEnd=${this.#printBill.shown()}
       .mealEndRefusal=${this.#saidInDialog()?.text ?? null}
       .mealEndServedToast=${this.#tableServiceActions.renderServedToast(this.#tableServiceActions.currentServedCommand(), true)}
       .canMarkServed=${this.capabilities.includes("hand-over-orders")}
@@ -16112,8 +15305,8 @@ export class TillApp extends LitElement {
       .splitRead=${this.splitRead}
       .partyDrafts=${this.#draftSync?.partyDrafts ?? NO_PARTY_DRAFTS}
       .personId=${this.#draftSync?.personId ?? this.#sessionPersonId}
-      .busy=${this.submitting || this.invoiceRecipientReading || this.#billPrinting() === this.activeTabId}
-      .billPrintPending=${this.#billPrinting() !== null}
+      .busy=${this.submitting || this.invoiceRecipientReading || this.#printBill.billPrinting() === this.activeTabId}
+      .billPrintPending=${this.#printBill.billPrinting() !== null}
       .sendingTender=${this.sendingTender}
       .groupCommandBusy=${this.groupCommandBusy}
       .handheld=${this.handheldMode}
@@ -16322,7 +15515,7 @@ export class TillApp extends LitElement {
           .paymentConfirmation=${this.activeTabId === undefined ? undefined : this.#unansweredWholePayments.get(this.activeTabId)}
           .billPaymentHeld=${this.activeTabId !== undefined && this.#billPaymentHeld(this.activeTabId)}
           .finishRefused=${this.finishRefused}
-          .mealEnd=${this.#mealEndShown()}
+          .mealEnd=${this.#printBill.shown()}
           .mealEndRefusal=${this.#saidInDialog()?.text ?? null}
           .mealEndServedToast=${this.#tableServiceActions.renderServedToast(this.#tableServiceActions.currentServedCommand(), true)}
           .canMarkServed=${this.capabilities.includes("hand-over-orders")}
@@ -16338,8 +15531,8 @@ export class TillApp extends LitElement {
           .splitRead=${this.splitRead}
           .partyDrafts=${this.#draftSync?.partyDrafts ?? NO_PARTY_DRAFTS}
           .personId=${this.#draftSync?.personId ?? this.#sessionPersonId}
-          .busy=${this.submitting || this.invoiceRecipientReading || this.#billPrinting() === this.activeTabId}
-          .billPrintPending=${this.#billPrinting() !== null}
+          .busy=${this.submitting || this.invoiceRecipientReading || this.#printBill.billPrinting() === this.activeTabId}
+          .billPrintPending=${this.#printBill.billPrinting() !== null}
           .groupCommandBusy=${this.groupCommandBusy}
           .handheld=${this.handheldMode}
           .takesCash=${this.#takesCash()}
@@ -16597,7 +15790,7 @@ export class TillApp extends LitElement {
     };
     const conflicts = this.billEditConflicts;
     const transferCopy = this.transferLocalCopies[0];
-    const mealEndError = this.#mealEndErrorShown();
+    const mealEndError = this.#printBill.errorShown();
     return html`
       ${this.leaveConfirmation()}
       ${
@@ -16827,11 +16020,11 @@ export class TillApp extends LitElement {
         @move-dishes=${(event: Event) => void this.#ownBillsChange(() => this.#onMoveDishes(event))}
         @finish-table=${() => void this.#finishTable.onFinishTable()}
         @close-bill=${(event: Event) => void this.#onCloseBill(event)}
-        @record-unpaid-departure=${(event: Event) => this.#onRecordUnpaidDeparture(event)}
-        @end-meal=${(event: Event) => void this.#onEndMeal(event)}
-        @meal-end-declined=${(event: CustomEvent<MealEndDeclinedDetail>) => this.#onMealEndDeclined(event.detail)}
-        @cancel-credit-bill=${(event: Event) => this.#onCancelCreditBill(event, "cancel")}
-        @split-after-print-bill=${(event: Event) => this.#onCancelCreditBill(event, "split")}
+        @record-unpaid-departure=${(event: Event) => this.#unpaidDeparture.open(event)}
+        @end-meal=${(event: Event) => void this.#printBill.onEndMeal(event)}
+        @meal-end-declined=${(event: CustomEvent<MealEndDeclinedDetail>) => this.#printBill.onDeclined(event.detail)}
+        @cancel-credit-bill=${(event: Event) => this.#cancelCredit.open(event, "cancel")}
+        @split-after-print-bill=${(event: Event) => this.#cancelCredit.open(event, "split")}
         @request-bill=${(event: Event) => void this.#onRequestBill(event)}
         @take-payment=${(event: Event) => void this.#onSwitchBill(event)}
         @switch-bill=${(event: Event) => void this.#onSwitchBill(event)}
@@ -17070,8 +16263,8 @@ export class TillApp extends LitElement {
         ${discountsCheck(this.adjusting === null ? this.#billDiscounts.check : null)}
         ${changedDishQuestion(this.#changedDish.view)} ${discountApproval(this.#billDiscounts)}
         ${this.#renderBillPaying()} ${this.#renderDeferredClosing()}
-        ${this.#renderPresentedPaying()} ${this.#renderDeparting()} ${this.#renderGiveBack()}
-        ${this.#renderCancelCrediting()}
+        ${this.#renderPresentedPaying()} ${this.#unpaidDeparture.render()} ${this.#renderGiveBack()}
+        ${this.#cancelCredit.render()}
         ${this.#counterPaid.view() === undefined ? this.#renderSettlementDocument() : nothing}
         ${this.#stationChoices.renderMoveStation()} ${this.#stationChoices.renderMakeAt()}
         ${this.#renderEditDeadEnds()} ${this.#renderDifferentPeopleConfirmation()}
