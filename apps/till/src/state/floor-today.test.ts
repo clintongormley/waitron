@@ -233,18 +233,44 @@ describe("dropAction", () => {
     });
   });
 
-  it("a merge dropped on a table does nothing but say so", () => {
-    const m1 = table("m1", "1", { today: today({ joinId: "j" }) });
-    const m2 = table("m2", "2", { today: today({ joinId: "j", placement: place(4, 0) }) });
-    const loose = table("l", "3", { today: today({ placement: place(20, 0) }) });
-    expect(dropAction([m1, m2, loose], { tableId: "m1", x: 16, y: 0, targetId: "l" })).toEqual({
-      kind: "say",
-      message: "Drag the other table onto it",
+  it("uses the nearest moving member to join and preview both moving tables", () => {
+    const m1 = table("m1", "1", {
+      today: today({ joinId: "j", joinName: "Long table", placement: place(0, 10) }),
     });
-    setLocale("es");
-    expect(dropAction([m1, m2, loose], { tableId: "m1", x: 16, y: 0, targetId: "l" })).toEqual({
-      kind: "say",
-      message: "Arrastra la otra mesa encima",
+    const m2 = table("m2", "2", {
+      today: today({
+        joinId: "j",
+        joinName: "Long table",
+        placement: place(4, 10, { rotation: 90 }),
+      }),
+    });
+    const loose = table("l", "3", { today: today({ placement: place(20, 10) }) });
+    const tables = [m1, m2, loose];
+    const action = dropAction(tables, { tableId: "m1", x: 14, y: 10, targetId: "l" });
+    expect(action).toEqual({
+      kind: "merge",
+      tableId: "m2",
+      targetId: "l",
+      side: "left",
+      heading: "Long table",
+    });
+    expect([...pendingPlaces(tables, action)]).toEqual([
+      ["m1", place(12, 10)],
+      ["m2", place(16, 10, { rotation: 90 })],
+    ]);
+  });
+
+  it("adds every member to a seat join when a member is fixed", () => {
+    const m1 = table("m1", "1", { today: today({ joinId: "j" }) });
+    const m2 = table("m2", "2", {
+      today: today({ joinId: "j", placement: place(4, 0), fixed: true }),
+    });
+    const loose = table("l", "3", { today: today({ placement: place(20, 0) }) });
+    expect(dropAction([m1, m2, loose], { tableId: "m1", x: 14, y: 0, targetId: "l" })).toEqual({
+      kind: "seat",
+      tableId: "m1",
+      withTableIds: ["m2", "l"],
+      heading: "1+2+3",
     });
   });
 

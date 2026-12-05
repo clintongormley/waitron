@@ -32,6 +32,9 @@ import {
   NEW_TABLE_SIZE,
   cropToTables,
   fitScale,
+  joinOverlapArea,
+  nearestClearStep,
+  rotatedRect,
   showsCue,
   sameRect,
   showsName,
@@ -385,6 +388,7 @@ export class WtFloorMap extends LitElement {
     super.connectedCallback();
     this.#observer.observe(this);
     this.#gestures = new Gestures(this, {
+      canDrag: (at) => this.canDrag && idOf(at.target) !== null,
       tap: this.#onTap,
       doubleTap: this.#onDoubleTap,
       holdStart: (at) => {
@@ -433,12 +437,14 @@ export class WtFloorMap extends LitElement {
   }
 
   readonly #onTap = (at: GesturePoint): void => {
+    this.#clearHeld();
     const id = idOf(at.target);
     this.#lastTapId = id;
     if (id !== null) this.#send("wt-table-tap", id);
   };
 
   readonly #onDoubleTap = (at: GesturePoint): void => {
+    this.#clearHeld();
     const id = idOf(at.target);
     if (id === null && this.#lastTapId === null) {
       // At once, so a pan or the wheel before the next render moves the fitted view.
@@ -487,7 +493,7 @@ export class WtFloorMap extends LitElement {
     );
     const x = first.placement.x + movedX;
     const y = first.placement.y + movedY;
-    const targetId = this.#targetAt(at, first.id);
+    const targetId = this.#overlapTarget(members!, movedX, movedY);
     const drag = this.#drag;
     if (
       drag?.tableId === first.id &&
@@ -547,12 +553,23 @@ export class WtFloorMap extends LitElement {
     };
   }
 
-  #targetAt(at: GesturePoint, tableId: string): string | null {
-    return (
-      this.shadowRoot!.elementsFromPoint(at.x, at.y)
-        .map(idOf)
-        .find((id) => id !== tableId) ?? null
+  #overlapTarget(members: FloorMapTable[], dx: number, dy: number): string | null {
+    const boxes = members.map(({ placement }) =>
+      rotatedRect({ ...placement, x: placement.x + dx, y: placement.y + dy }),
     );
+    let target: string | null = null;
+    let greatest = 0;
+    for (const table of this.tables) {
+      if (members.includes(table)) continue;
+      const other = rotatedRect(table.placement);
+      for (const box of boxes) {
+        const area = joinOverlapArea(box, other);
+        if (area <= greatest) continue;
+        greatest = area;
+        target = this.#groupOf.get(table.id)!.members[0]!.id;
+      }
+    }
+    return target;
   }
 
   /** The drag's target while it still heads a group: the table `data-drop-target` marks, the drag
@@ -567,13 +584,27 @@ export class WtFloorMap extends LitElement {
   /** Sends the table `data-drop-target` marks, not the one under the pointer at release: a refit
    * since the last move can make the two differ. */
   #sendDrop(drag: Drag): void {
+    const targetId = this.#markedTarget(drag)?.members[0]!.id ?? null;
+    const group = this.#groupOf.get(drag.tableId)!;
+    const place = group.members[0]!.placement;
+    const step =
+      targetId !== null || group.fixed
+        ? drag
+        : nearestClearStep(
+            group.members.map((table) => table.placement),
+            this.tables
+              .filter((table) => !group.members.includes(table))
+              .map((table) => table.placement),
+            drag,
+          );
+    if (step === null) return;
     this.dispatchEvent(
       new CustomEvent<FloorMapDrop>("wt-table-drag-end", {
         detail: {
           tableId: drag.tableId,
-          x: drag.x,
-          y: drag.y,
-          targetId: this.#markedTarget(drag)?.members[0]!.id ?? null,
+          x: place.x + step.dx,
+          y: place.y + step.dy,
+          targetId,
         },
         bubbles: true,
         composed: true,

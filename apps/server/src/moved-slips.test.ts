@@ -113,7 +113,7 @@ describe("withMovedSlips", () => {
     ]);
   });
 
-  describe("targetGroupOf", () => {
+  describe("groupsOf", () => {
     /** A party at Counter 6 with a Burger sent, then free Table 9 pushed onto Counter 6. */
     async function groupWithParty() {
       const { table } = await plannedZone(v, [
@@ -143,13 +143,40 @@ describe("withMovedSlips", () => {
       const name = suffixed("Fiesta");
 
       await inTx(v, (tx) =>
-        withMovedSlips(tx, v.cfg, { tables: [table.t9!], targetGroupOf: table.t9! }, () =>
+        withMovedSlips(tx, v.cfg, { tables: [table.t9!], groupsOf: [table.t9!] }, () =>
           nameGroup(tx, merge.joinId, name),
         ),
       );
 
       expect(await noticesOn([tabId])).toEqual([
         { workingOrderId: tabId, kind: "moved", movedTo: name },
+      ]);
+    });
+
+    it("reaches the parties in both groups through members without guests", async () => {
+      const a = await groupWithParty();
+      const b = await groupWithParty();
+      const first = suffixed("First party");
+      const second = suffixed("Second party");
+      await inTx(v, (tx) =>
+        withMovedSlips(
+          tx,
+          v.cfg,
+          {
+            tables: [a.table.t9!, b.table.t9!],
+            groupsOf: [a.table.t9!, b.table.t9!],
+          },
+          async () => {
+            await nameGroup(tx, a.merge.joinId, first);
+            await nameGroup(tx, b.merge.joinId, second);
+          },
+        ),
+      );
+      expect(await noticesOn([a.tabId])).toEqual([
+        { workingOrderId: a.tabId, kind: "moved", movedTo: first },
+      ]);
+      expect(await noticesOn([b.tabId])).toEqual([
+        { workingOrderId: b.tabId, kind: "moved", movedTo: second },
       ]);
     });
 

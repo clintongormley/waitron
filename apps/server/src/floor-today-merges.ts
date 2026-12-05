@@ -5,6 +5,7 @@ import {
   AppError,
   compareLabels,
   freeSide,
+  groupJoinStep,
   touchingPlace,
   type JoinPlace,
   type JoinSide,
@@ -150,11 +151,22 @@ export async function writeMerge(
   const moving = await todayOf(tx, args.movingId);
   const target = await todayOf(tx, args.targetId);
   const { zoneId } = target;
-  refuseUnmovable(moving, target);
-  if (moving.merge !== null) throw new AppError("table.merged", { tableId: moving.tableId });
+  const movingRows = moving.merge?.members ?? [moving.row];
+  const targetRows = target.merge?.members ?? [target.row];
+  refuseUnmovable(
+    moving,
+    target,
+    ...[...movingRows, ...targetRows].map((row) => ({ row, tableId: row.tableId })),
+  );
+  if (moving.merge !== null && moving.merge.joinId === target.merge?.joinId) {
+    throw new AppError("table.merged", { tableId: moving.tableId });
+  }
   if (args.free) {
-    await refuseUnfree(tx, [moving.tableId, target.tableId]);
-    await refuseNeedsMoving(tx, [moving.tableId, target.tableId]);
+    const ids = [
+      ...new Set([moving.tableId, target.tableId, ...movingRows.map((row) => row.tableId)]),
+    ];
+    await refuseUnfree(tx, ids);
+    await refuseNeedsMoving(tx, ids);
   }
   if (zoneId !== moving.zoneId) {
     throw new AppError("service_zone.join_mismatch", {
@@ -166,31 +178,49 @@ export async function writeMerge(
   if (args.seats === null) throw new AppError("merge.seats_required", {});
   const { seats } = args;
 
-  let joinId = target.merge?.joinId;
+  const goes = placeOf(moving.row);
+  const against = placeOf(target.row);
+  const targets = targetRows.map(placeOf);
+  const step =
+    moving.merge === null
+      ? null
+      : groupJoinStep(against, goes, movingRows.map(placeOf), targets, args.side);
+  if (moving.merge !== null && step === null) {
+    throw new AppError("management.request_invalid", { field: "targetId" });
+  }
+  let joinId = target.merge?.joinId ?? moving.merge?.joinId;
   if (joinId === undefined) {
     const [join] = await tx
       .insert(tableMerges)
       .values({ zoneId, seats })
       .returning({ id: tableMerges.id });
     joinId = join!.id;
+  } else {
+    await tx.update(tableMerges).set({ seats }).where(eq(tableMerges.id, joinId));
+  }
+  if (target.merge === null) {
     await tx
       .update(diningTables)
       .set(beforeRow(joinId, target))
       .where(eq(diningTables.id, target.tableId));
-  } else {
-    await tx.update(tableMerges).set({ seats }).where(eq(tableMerges.id, joinId));
   }
-  const goes = { width: moving.row.width!, height: moving.row.height! };
-  const against = placeOf(target.row);
-  const members = (target.merge?.members ?? [target.row]).filter((m) => m.x !== null).map(placeOf);
-  const side = freeSide(against, goes, members, args.side);
-  const at = touchingPlace(against, goes, side);
-
-  await tx
-    .update(diningTables)
-    .set(beforeRow(joinId, moving))
-    .where(eq(diningTables.id, moving.tableId));
-  await tx.update(diningTables).set(todaySet(at)).where(eq(diningTables.id, moving.row.tableId));
+  if (step === null) {
+    const side = freeSide(against, goes, targets, args.side);
+    await tx
+      .update(diningTables)
+      .set({ ...beforeRow(joinId, moving), ...todaySet(touchingPlace(against, goes, side)) })
+      .where(eq(diningTables.id, moving.tableId));
+    return;
+  }
+  for (const row of movingRows) {
+    await tx
+      .update(diningTables)
+      .set({ mergeId: joinId, ...todaySet({ x: row.x! + step.dx, y: row.y! + step.dy }) })
+      .where(eq(diningTables.id, row.tableId));
+  }
+  if (moving.merge!.joinId !== joinId) {
+    await tx.delete(tableMerges).where(eq(tableMerges.id, moving.merge!.joinId));
+  }
 }
 
 function placeOf(row: Today["row"]): JoinPlace {

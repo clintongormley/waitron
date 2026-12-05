@@ -740,6 +740,43 @@ describe("a party change that changes a room answers its revision", () => {
     expect(await holders(a, b, c)).toEqual([p, p, null]);
   });
 
+  it("joins two parties at groups through the touching members and keeps both bills", async () => {
+    const { a, b, c, d } = await tables(
+      { key: "a", x: 0 },
+      { key: "b", x: 20 },
+      { key: "c", x: 40 },
+      { key: "d", x: 60 },
+    );
+    await freeMerge(b!, a!);
+    await freeMerge(d!, c!);
+    const moving = await seat(a!);
+    const target = await seat(c!);
+    const billIds = [await onlyBill(moving), await onlyBill(target)];
+    const { zoneId } = (await tableRow(v, a!))!;
+    const read = (await zoneRevisionOf(v, zoneId))!;
+    const body = {
+      tableId: b,
+      expectedPartyRevision: await revision(target),
+      otherPartyId: moving,
+      expectedOtherPartyRevision: await revision(moving),
+      merge: { moving: b, target: c, side: "left", seats: 16 },
+    };
+    const before = await everything();
+    expect(await refusal(join(target, { ...body, zoneRevision: read - 1 }))).toMatchObject({
+      status: 409,
+      body: { error: { code: "floor_today.out_of_date" } },
+    });
+    expect(await everything()).toEqual(before);
+
+    const result = (await ok(join(target, { ...body, zoneRevision: read }))) as {
+      partyId: string;
+      billIds: string[];
+    };
+    expect(result.partyId).toBe(target);
+    expect(result.billIds.sort()).toEqual(billIds.sort());
+    expect(await holders(a!, b!, c!, d!)).toEqual([target, target, target, target]);
+  });
+
   it("a join with a merge refuses a table needing clearing without changing the floor", async () => {
     const { zoneId, a, b, c } = await room();
     const p = await seat(a);

@@ -13,7 +13,9 @@ import {
   type GestureHandlers,
 } from "./gestures.js";
 
-type Handlers = { [K in keyof Required<GestureHandlers>]: Mock<NonNullable<GestureHandlers[K]>> };
+type Handlers = {
+  [K in keyof Required<Omit<GestureHandlers, "canDrag">>]: Mock<NonNullable<GestureHandlers[K]>>;
+};
 
 let hostEl: HTMLElement;
 let b: HTMLButtonElement;
@@ -58,12 +60,18 @@ const tapAt = (x: number, y: number, id = 1) => {
   up(id, x, y);
 };
 
-function pointerAt(type: string, timeStamp: number, clientX = 10, pointerId = 1): void {
+function pointerAt(
+  type: string,
+  timeStamp: number,
+  clientX = 10,
+  pointerId = 1,
+  pointerType = "mouse",
+): void {
   const event = new PointerEvent(type, {
     bubbles: true,
     composed: true,
     pointerId,
-    pointerType: "mouse",
+    pointerType,
     button: 0,
     clientX,
     clientY: 10,
@@ -232,6 +240,54 @@ describe("Gestures", () => {
     expect(handlers.tap).toHaveBeenCalledWith({ target: b, x: 12, y: 13, pointerType: "touch" });
     expect(called(["tap"])).toEqual([]);
     expect(gestures.active).toBe(false);
+  });
+
+  describe("draggable presses", () => {
+    beforeEach(() => {
+      gestures.disconnect();
+      gestures = new Gestures(hostEl, { ...handlers, canDrag: (at) => at.target === b });
+    });
+
+    it("lifts on touch but a stationary 300 ms release still taps", () => {
+      pointerAt("pointerdown", 1000, 10, 1, "touch");
+      expect(handlers.holdStart).toHaveBeenCalledOnce();
+      pointerAt("pointerup", 1300, 10, 1, "touch");
+      expect(handlers.tap).toHaveBeenCalledOnce();
+      expect(handlers.longPress).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["mouse", 5],
+      ["touch", 250],
+    ] as const)("drags on slop with %s after %d ms", (pointerType, duration) => {
+      pointerAt("pointerdown", 1000, 10, 1, pointerType);
+      pointerAt("pointermove", 1000 + duration, 17, 1, pointerType);
+      expect(handlers.holdDrag).not.toHaveBeenCalled();
+      pointerAt("pointermove", 1000 + duration, 18, 1, pointerType);
+      pointerAt("pointerup", 1001 + duration, 18, 1, pointerType);
+      expect(handlers.holdStart).toHaveBeenCalledOnce();
+      expect(handlers.holdDrag).toHaveBeenCalledWith({
+        target: b,
+        x: 18,
+        y: 10,
+        pointerType,
+        dx: 8,
+        dy: 0,
+      });
+      expect(handlers.holdDrop).toHaveBeenCalledOnce();
+      expect(called(["holdStart", "holdDrag", "holdDrop"])).toEqual([]);
+    });
+
+    it("lowers a lifted table and pans when touch crosses slop early", () => {
+      pointerAt("pointerdown", 1000, 10, 1, "touch");
+      pointerAt("pointermove", 1249, 18, 1, "touch");
+      pointerAt("pointermove", 1300, 20, 1, "touch");
+      pointerAt("pointerup", 1301, 20, 1, "touch");
+      expect(handlers.cancel).toHaveBeenCalledOnce();
+      expect(handlers.pan).toHaveBeenCalledTimes(2);
+      expect(handlers.panEnd).toHaveBeenCalledOnce();
+      expect(handlers.holdDrag).not.toHaveBeenCalled();
+    });
   });
 
   it("a second tap within 300 ms and 24 px is a double tap, not a tap", () => {

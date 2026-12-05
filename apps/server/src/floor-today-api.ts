@@ -209,7 +209,7 @@ export function mountFloorTodayApi(app: Hono, deps: TillApiDeps, log: Logger, ru
         withMovedSlips(
           tx,
           deps.cfg,
-          { tables: [movingId, targetId], targetGroupOf: targetId },
+          { tables: [movingId, targetId], groupsOf: [movingId, targetId] },
           () => writeMerge(tx, { movingId, targetId, side, seats, free: true }),
         ),
       others: [targetId],

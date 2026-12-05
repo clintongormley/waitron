@@ -2,6 +2,7 @@ import {
   type JoinSide,
   NEW_TABLE_SIZE,
   freeSide,
+  groupJoinStep,
   groupStep,
   joinSide,
   touchingPlace,
@@ -192,31 +193,49 @@ export function dropAction(zoneTables: readonly TableState[], drop: FloorMapDrop
   ) {
     return { kind: "none" };
   }
-  if (draggedGroup.members.length > 1) return { kind: "say", message: t("floor.drop_merge") };
 
   const both = [...draggedGroup.members, ...targetGroup.members];
-  const heading = targetGroup.members[0]!.today?.joinName ?? mergeLabel(both.map(shownName));
-  const dropped: TodayPlacement = { ...from, x: drop.x, y: drop.y };
-  const nearest = nearestMember(targetGroup.members, centre(dropped));
+  const surviving = targetGroup.members.length > 1 ? targetGroup : draggedGroup;
+  const heading = surviving.members[0]!.today?.joinName ?? mergeLabel(both.map(shownName));
+  const dx = drop.x - from.x;
+  const dy = drop.y - from.y;
+  const {
+    moving,
+    target: nearest,
+    dropped,
+  } = nearestPair(draggedGroup.members, targetGroup.members, dx, dy);
   const fixedSide = draggedGroup.fixed || targetGroup.fixed;
   const side = joinSide(nearest.today!.placement!, dropped);
+  if (
+    !fixedSide &&
+    draggedGroup.members.length > 1 &&
+    mergeStep(
+      draggedGroup.members,
+      targetGroup.members,
+      moving.today!.placement!,
+      nearest.today!.placement!,
+      side,
+    ) === null
+  ) {
+    return { kind: "none" };
+  }
 
   if (draggedGroup.party === null && targetGroup.party === null) {
     return fixedSide
       ? {
           kind: "seat",
           tableId: dragged.id,
-          withTableIds: targetGroup.members.map((table) => table.id),
+          withTableIds: both.filter((table) => table !== dragged).map((table) => table.id),
           heading,
         }
-      : { kind: "merge", tableId: dragged.id, targetId: nearest.id, side, heading };
+      : { kind: "merge", tableId: moving.id, targetId: nearest.id, side, heading };
   }
-  const merge = fixedSide ? null : { moving: dragged.id, target: nearest.id, side };
+  const merge = fixedSide ? null : { moving: moving.id, target: nearest.id, side };
   if (targetGroup.party !== null) {
     return {
       kind: "join",
       party: targetGroup.party,
-      tableId: dragged.id,
+      tableId: moving.id,
       other: draggedGroup.party,
       merge,
       heading,
@@ -266,21 +285,41 @@ export function dropSeatingRefusal(
     : tableSentence(moving, "floor.needs_moving_first", "floor.needs_moving_first_named");
 }
 
-/** The placed member whose centre is nearest `point`; the first on a tie. */
-function nearestMember(
-  members: readonly TableState[],
-  point: { x: number; y: number },
-): TableState {
-  let best = members[0]!;
-  for (const member of members) {
-    if (
-      distance(centre(member.today!.placement!), point) <
-      distance(centre(best.today!.placement!), point)
-    ) {
-      best = member;
+function nearestPair(
+  movingMembers: readonly TableState[],
+  targets: readonly TableState[],
+  dx: number,
+  dy: number,
+): { moving: TableState; target: TableState; dropped: TodayPlacement } {
+  let nearest: { moving: TableState; target: TableState; dropped: TodayPlacement } | undefined;
+  let best = Infinity;
+  for (const moving of movingMembers) {
+    const from = moving.today!.placement!;
+    const dropped = { ...from, x: from.x + dx, y: from.y + dy };
+    for (const target of targets) {
+      const gap = distance(centre(dropped), centre(target.today!.placement!));
+      if (gap >= best) continue;
+      best = gap;
+      nearest = { moving, target, dropped };
     }
   }
-  return best;
+  return nearest!;
+}
+
+function mergeStep(
+  group: readonly TableState[],
+  targets: readonly TableState[],
+  moving: TodayPlacement,
+  target: TodayPlacement,
+  side: JoinSide,
+): { dx: number; dy: number } | null {
+  return groupJoinStep(
+    target,
+    moving,
+    group.map((table) => table.today!.placement!),
+    targets.map((table) => table.today!.placement!),
+    side,
+  );
 }
 
 /** Positions previewed for a moved group or a table dropped against another. */
@@ -310,12 +349,25 @@ export function pendingPlaces(
         ? action.merge
         : null;
   if (joined === null) return places;
-  const moving = placed(joined.moving)!;
+  const picked = zoneTables.find((each) => each.id === joined.moving)!;
+  const moving = picked.today!.placement!;
   const target = zoneTables.find((each) => each.id === joined.target)!;
   const against = target.today!.placement!;
-  const members = mergeMembersOf(zoneTables, target).flatMap((each) =>
-    each.today?.placement == null ? [] : [each.today.placement],
+  const targets = mergeMembersOf(zoneTables, target).filter(
+    (each) => each.today?.placement != null,
   );
+  const group = mergeMembersOf(zoneTables, picked);
+  if (group.length > 1) {
+    const step = mergeStep(group, targets, moving, against, joined.side);
+    if (step !== null) {
+      for (const member of group) {
+        const from = member.today!.placement!;
+        places.set(member.id, { ...from, x: from.x + step.dx, y: from.y + step.dy });
+      }
+    }
+    return places;
+  }
+  const members = targets.map((each) => each.today!.placement!);
   const side = freeSide(against, moving, members, joined.side);
   places.set(joined.moving, { ...moving, ...touchingPlace(against, moving, side) });
   return places;

@@ -1,4 +1,4 @@
-import { NEW_TABLE_SIZE } from "@waitron/shared";
+import { groupStep, NEW_TABLE_SIZE } from "@waitron/shared";
 
 export { NEW_TABLE_SIZE };
 export const GRID_SQUARE_PX = 12;
@@ -284,6 +284,56 @@ function overlaps(a: PlanRect, b: PlanRect): boolean {
     a.y < b.y + b.height - EPSILON &&
     b.y < a.y + a.height - EPSILON
   );
+}
+
+export function joinOverlapArea(moving: PlanRect, target: PlanRect): number {
+  const width =
+    Math.min(moving.x + moving.width, target.x + target.width) - Math.max(moving.x, target.x);
+  const height =
+    Math.min(moving.y + moving.height, target.y + target.height) - Math.max(moving.y, target.y);
+  const area = Math.max(0, width) * Math.max(0, height);
+  return area > (target.width * target.height) / 4 + EPSILON ? area : 0;
+}
+
+/** A nearest clear whole-square offset is either unchanged on an axis or just outside
+ * a collision's edge on that axis. Edge contact counts as clear. */
+export function nearestClearStep(
+  members: readonly PlanPlacement[],
+  others: readonly PlanPlacement[],
+  requested: { dx: number; dy: number },
+): { dx: number; dy: number } | null {
+  const moving = members.map(rotatedRect);
+  const fixed = others.map(rotatedRect);
+  const clear = (dx: number, dy: number) =>
+    moving.every((box) =>
+      fixed.every((other) => !overlaps({ ...box, x: box.x + dx, y: box.y + dy }, other)),
+    );
+  if (clear(requested.dx, requested.dy)) return requested;
+  const low = groupStep(members, { x: -GRID_MAX, y: -GRID_MAX });
+  const high = groupStep(members, { x: GRID_MAX, y: GRID_MAX });
+  const xs = new Set([requested.dx]);
+  const ys = new Set([requested.dy]);
+  for (const box of moving) {
+    for (const other of fixed) {
+      xs.add(Math.floor(other.x - box.x - box.width + EPSILON));
+      xs.add(Math.ceil(other.x + other.width - box.x - EPSILON));
+      ys.add(Math.floor(other.y - box.y - box.height + EPSILON));
+      ys.add(Math.ceil(other.y + other.height - box.y - EPSILON));
+    }
+  }
+  let nearest: { dx: number; dy: number } | null = null;
+  let best = Infinity;
+  for (const dx of xs) {
+    if (dx < low.dx || dx > high.dx) continue;
+    for (const dy of ys) {
+      if (dy < low.dy || dy > high.dy) continue;
+      const distance = (dx - requested.dx) ** 2 + (dy - requested.dy) ** 2;
+      if (distance >= best || !clear(dx, dy)) continue;
+      best = distance;
+      nearest = { dx, dy };
+    }
+  }
+  return nearest;
 }
 
 /**

@@ -49,7 +49,7 @@ export async function zoneOfTable(tx: Transaction, tableId: string): Promise<str
 }
 
 /** The refusals a move, a turn or a merge shares, in the order the routes answer them; each is checked across every table before the next. */
-export function refuseUnmovable(...tables: readonly Today[]): void {
+export function refuseUnmovable(...tables: readonly Pick<Today, "tableId" | "row">[]): void {
   for (const { tableId, row } of tables) {
     if (row.x === null) throw new AppError("table.not_on_today_plan", { tableId });
   }

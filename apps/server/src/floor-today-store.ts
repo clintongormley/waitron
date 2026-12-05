@@ -784,21 +784,7 @@ async function catchUpPass(
     if (takenOff !== undefined) continue;
     if (joined.x !== null) {
       await leaveMergesRestoring(tx, memberIds);
-      const [merge] = await tx
-        .insert(tableMerges)
-        .values({ zoneId, name: joined.label, seats: joined.seats! })
-        .returning({ id: tableMerges.id });
-      for (const row of parts) {
-        await tx
-          .update(diningTables)
-          .set({
-            mergeId: merge!.id,
-            mergeBeforeX: row.x!,
-            mergeBeforeY: row.y!,
-            mergeBeforeRotation: row.rotation!,
-          })
-          .where(eq(diningTables.id, row.tableId!));
-      }
+      await writeSavedJoin(tx, joined, parts);
     }
     await tx
       .update(floorResetTables)
@@ -807,6 +793,30 @@ async function catchUpPass(
     changed = true;
   }
   return changed;
+}
+
+type ResetRow = typeof floorResetTables.$inferSelect;
+
+export async function writeSavedJoin(
+  tx: Transaction,
+  joined: ResetRow,
+  parts: readonly ResetRow[],
+): Promise<void> {
+  const [merge] = await tx
+    .insert(tableMerges)
+    .values({ zoneId: joined.zoneId, name: joined.label, seats: joined.seats! })
+    .returning({ id: tableMerges.id });
+  for (const row of parts) {
+    await tx
+      .update(diningTables)
+      .set({
+        mergeId: merge!.id,
+        mergeBeforeX: row.x!,
+        mergeBeforeY: row.y!,
+        mergeBeforeRotation: row.rotation!,
+      })
+      .where(eq(diningTables.id, row.tableId!));
+  }
 }
 
 function todayValues(target: Target, takenOff: boolean) {

@@ -7,11 +7,16 @@ import {
 } from "@waitron/db";
 import type { TableRemoval } from "@waitron/module";
 import { groupStep, AppError, NEW_TABLE_SIZE } from "@waitron/shared";
-import { eq } from "drizzle-orm";
+import { eq, inArray, or } from "drizzle-orm";
 import { tableNeedsMoving, markMoved } from "./floor-today-mark-moved.js";
 import { leaveMerges } from "./floor-today-merges.js";
-import { refuseDeliveryPending, placementOf, placementColumns } from "./floor-today-store.js";
-import { todayOf, refuseUnmovable, refuseUnfree } from "./floor-today-table.js";
+import {
+  refuseDeliveryPending,
+  placementOf,
+  placementColumns,
+  writeSavedJoin,
+} from "./floor-today-store.js";
+import { todayOf, refuseUnmovable, refuseUnfree, refuseNeedsMoving } from "./floor-today-table.js";
 import { withMovedSlips } from "./moved-slips.js";
 import type { TradingContext } from "./trading-context.js";
 import "./errors.js";
@@ -103,12 +108,7 @@ export async function seatsToday(tx: Transaction, tableId: string, seats: number
     .set(todaySet({ seats }))
     .where(eq(diningTables.id, today.row.tableId));
 }
-/**
- * Sets the table's today's row from what the last reset copied for it, after it leaves any merge.
- * Its label and its today's name are left alone. The kitchen is told of each bill of a party at the
- * table's group, and each counter order with food on its way to one of its tables, when
- * `kitchenToBeTold` (kitchen-ticket-moves.ts) says so. On a table that needs moving it is Mark moved.
- */
+/** Back restores the entire current join from the last reset. */
 export async function backToSaved(
   tx: Transaction,
   cfg: TradingContext,
@@ -116,29 +116,72 @@ export async function backToSaved(
   tableId: string,
   now: Date,
 ): Promise<void> {
-  const { row, merge } = await todayOf(tx, tableId);
+  const { merge } = await todayOf(tx, tableId);
   if (await tableNeedsMoving(tx, tableId)) return markMoved(tx, removals, tableId, now);
-  const [saved] = await tx
+  const members = merge?.members.map((member) => member.tableId) ?? [tableId];
+  if (merge !== null)
+    await refuseNeedsMoving(
+      tx,
+      members.filter((id) => id !== tableId),
+    );
+  const rows = await tx
     .select()
     .from(floorResetTables)
-    .where(eq(floorResetTables.tableId, tableId));
-  if (saved === undefined || saved.remove) {
-    throw new AppError("table.not_on_today_plan", { tableId });
-  }
-  const members = merge?.members.map((member) => member.tableId) ?? [];
-  const place = placementOf(saved);
-  await withMovedSlips(tx, cfg, members.length === 0 ? null : { tables: members }, async () => {
-    await leaveMerges(tx, [tableId]);
-    await tx
-      .update(diningTables)
-      .set(
-        todaySet({
-          seats: saved.seats,
-          fixed: saved.fixed,
-          ...placementColumns(place),
-          takenOff: false,
-        }),
-      )
-      .where(eq(diningTables.id, row.tableId));
+    .where(inArray(floorResetTables.tableId, members));
+  const byTable = new Map(rows.map((row) => [row.tableId, row]));
+  const saved = members.map((id) => {
+    const row = byTable.get(id);
+    if (row === undefined || row.remove)
+      throw new AppError("table.not_on_today_plan", { tableId: id });
+    return row;
   });
+  if (merge !== null) {
+    const spares = saved.filter((row) => row.x === null).map((row) => row.tableId!);
+    await refuseUnfree(tx, spares);
+    for (const id of spares) await refuseDeliveryPending(tx, id);
+  }
+  await withMovedSlips(tx, cfg, merge === null ? null : { tables: members }, async () => {
+    await leaveMerges(tx, members);
+    for (const row of saved) {
+      await tx
+        .update(diningTables)
+        .set(
+          todaySet({
+            seats: row.seats,
+            fixed: row.fixed,
+            ...placementColumns(placementOf(row)),
+            takenOff: false,
+          }),
+        )
+        .where(eq(diningTables.id, row.tableId!));
+    }
+    if (merge !== null) await restoreSavedJoins(tx, saved);
+  });
+}
+
+async function restoreSavedJoins(
+  tx: Transaction,
+  restored: readonly (typeof floorResetTables.$inferSelect)[],
+): Promise<void> {
+  const parents = [
+    ...new Set(
+      restored.flatMap((row) => (row.partOfResetTableId === null ? [] : [row.partOfResetTableId])),
+    ),
+  ];
+  if (parents.length === 0) return;
+  const rows = await tx
+    .select()
+    .from(floorResetTables)
+    .where(
+      or(
+        inArray(floorResetTables.id, parents),
+        inArray(floorResetTables.partOfResetTableId, parents),
+      ),
+    );
+  const restoredIds = new Set(restored.map((row) => row.id));
+  for (const joined of rows) {
+    if (!parents.includes(joined.id) || joined.x === null || joined.remove) continue;
+    const parts = rows.filter((row) => row.partOfResetTableId === joined.id);
+    if (parts.every((row) => restoredIds.has(row.id))) await writeSavedJoin(tx, joined, parts);
+  }
 }

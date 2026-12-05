@@ -539,6 +539,33 @@ describe("today's routes", () => {
     });
   });
 
+  it("Back restores a group with one room revision and refuses a stale Back", async () => {
+    const {
+      zoneId,
+      table: { a, b, c },
+    } = await plannedZone(
+      v,
+      [
+        { key: "a", place: { x: 0, y: 0 } },
+        { key: "b", place: { x: 20, y: 0 } },
+        { key: "c", place: { x: 40, y: 0 } },
+      ],
+      NOW,
+    );
+    await expectRevision(v, today(b!, "merge", { targetId: a, side: "right", seats: 8 }));
+    await expectRevision(v, today(c!, "merge", { targetId: b, side: "right", seats: 12 }));
+    const revision = (await zoneRevisionOf(v, zoneId))!;
+    const joined = await mergeOf(v, a!);
+    const stale = await send("POST", `/api/tables/${a}/today/back`, { zoneRevision: revision - 1 });
+    expect(stale.status).toBe(409);
+    expect(await stale.json()).toMatchObject({ error: { code: "floor_today.out_of_date" } });
+    expect(await mergeOf(v, a!)).toEqual(joined);
+    expect(await zoneRevisionOf(v, zoneId)).toBe(revision);
+
+    await expectRevision(v, today(a!, "back"), zoneId, revision + 1);
+    expect(await mergeOf(v, a!)).toBeNull();
+  });
+
   it("resets a zone to the layout", async () => {
     const { zoneId, table } = await plannedZone(
       v,

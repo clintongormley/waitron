@@ -101,6 +101,7 @@ export {
   JOIN_SIDES,
   NEW_TABLE_SIZE,
   freeSide,
+  groupJoinStep,
   groupStep,
   heldStep,
   joinSide,

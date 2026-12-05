@@ -249,7 +249,10 @@ it("draws a compact stool's copy and link using its visible target", async () =>
   expect(a.width).toBe(44);
   expect(part(el, "cue")).toBeNull();
   hold(el, a.left + 22, a.top + 22);
-  move(el, c.left + 22, c.top + 22);
+  // The enlarged tap targets are pushed away from the screen edges. Drag by the
+  // stools’ 72-square separation in the 78-square fitted crop.
+  const x = a.left + 22 + (72 * el.clientWidth) / 78;
+  move(el, x, a.top + 22);
   await el.updateComplete;
   expect((await boxIn(el, part(el, "ghost")!)).width).toBe(44);
   for (const name of ["links", "drag-link"]) {
@@ -260,7 +263,8 @@ it("draws a compact stool's copy and link using its visible target", async () =>
   expect(Number(part(el, "drag-link")!.querySelector("line")!.getAttribute("x2"))).toBeCloseTo(
     c.left + 22,
   );
-  up(el, c.left + 22, c.top + 22);
+  up(el, x, a.top + 22);
+  expect(drops).toEqual([{ tableId: "b0", x: 89, y: 59, targetId: "b2" }]);
 });
 
 it("marks the table under a dragged table as the drop target, and clears it on release", async () => {
@@ -315,24 +319,19 @@ it("a cancelled drag clears the drop target", async () => {
   expect(targets(el)).toEqual([]);
 });
 
-it("a drag that stays in one square still marks a target it comes over", async () => {
-  // t2 4 × 4 at x 10, below t1, 37.5 px a square: from 6 px above t1's bottom edge, 10 px up passes the
-  // 8 px slop and 11 px down is over t2, both in the press's own square.
+it("marks and sends the overlapped table while the finger stays inside the dragged table", async () => {
   const below = t("t2", "T2", { x: 10, y: 9, width: 4, height: 4 });
   const el = await zoomedDragMap([t1, below]);
   const t1Box = await boxIn(el, button(el, "t1"));
-  const bottom = t1Box.top + t1Box.height;
-  hold(el, t1Box.left + 10, bottom - 6);
-  move(el, t1Box.left + 10, bottom - 16);
-  await el.updateComplete;
-  expect(button(el, "t1").hasAttribute("data-held")).toBe(true);
-  expect(targets(el)).toEqual([]);
-  move(el, t1Box.left + 10, bottom + 5);
+  const x = t1Box.left + 10;
+  const y = t1Box.top + 10;
+  hold(el, x, y);
+  move(el, x, y + 75);
   await el.updateComplete;
   expect(targets(el)).toEqual(["t2"]);
-  expect((await boxIn(el, button(el, "t1"))).top).toBe(t1Box.top);
-  up(el, t1Box.left + 10, bottom + 5);
-  expect(drops).toEqual([{ tableId: "t1", x: 10, y: 5, targetId: "t2" }]);
+  expect((await boxIn(el, button(el, "t1"))).top).toBe(t1Box.top + 75);
+  up(el, x, y + 75);
+  expect(drops).toEqual([{ tableId: "t1", x: 10, y: 7, targetId: "t2" }]);
 });
 
 it("a fixed table stays put while its copy follows the finger", async () => {

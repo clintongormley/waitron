@@ -206,11 +206,12 @@ it("a real mouse click opens a table once", async () => {
   expect(taps).toEqual([{ tableId: "t1" }]);
 });
 
-it("a hold on a table marks it, and its release asks for details", async () => {
+it("touch lifts a table immediately and a stationary hold still opens details", async () => {
   const el = await map([t1]);
   down(el, 300, 150);
+  expect(button(el, "t1").hasAttribute("data-held")).toBe(true);
   vi.advanceTimersByTime(499);
-  expect(button(el, "t1").hasAttribute("data-held")).toBe(false);
+  expect(details).toEqual([]);
   vi.advanceTimersByTime(1);
   expect(button(el, "t1").getAttribute("data-held")).toBe("");
   expect(details).toEqual([]);

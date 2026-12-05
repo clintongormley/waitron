@@ -620,7 +620,7 @@ describe.each(["light", "dark"] as const)("till-floor-screen a11y (%s theme)", (
   });
 
   it("has no violations with a refusal said on the floor", async () => {
-    const merged = { ...todayRow(2), joinId: "j1" };
+    const merged = { ...todayRow(2), joinId: "j1", fixed: true };
     const { el, host } = await mountWidget<TillFloorScreen>(
       "till-floor-screen",
       {
@@ -635,14 +635,14 @@ describe.each(["light", "dark"] as const)("till-floor-screen a11y (%s theme)", (
     );
     el.shadowRoot!.querySelector("wt-floor-map")!.dispatchEvent(
       new CustomEvent("wt-table-drag-end", {
-        detail: { tableId: "t1", x: 9, y: 3, targetId: "t4" },
+        detail: { tableId: "t1", x: 9, y: 3, targetId: null },
         bubbles: true,
         composed: true,
       }),
     );
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector("[data-floor-refusal]")?.textContent).toContain(
-      "Drag the other table onto it",
+      "That table is fixed in place",
     );
     await expectNoA11yViolations(host);
   });

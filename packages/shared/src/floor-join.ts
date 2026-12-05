@@ -66,18 +66,24 @@ export function touchingPlace(
   moving: Pick<JoinPlace, "width" | "height">,
   side: JoinSide,
 ): { x: number; y: number; rotation: number } {
-  const reachX = (target.width + moving.width) / 2;
-  const reachY = (target.height + moving.height) / 2;
+  const at = touchingCorner(target, moving, side, moving);
+  return { x: held(at.x), y: held(at.y), rotation: target.rotation };
+}
+
+function touchingCorner(
+  target: JoinPlace,
+  moving: Pick<JoinPlace, "width" | "height">,
+  side: JoinSide,
+  turned: Pick<JoinPlace, "width" | "height">,
+): { x: number; y: number } {
+  const reachX = (target.width + turned.width) / 2;
+  const reachY = (target.height + turned.height) / 2;
   const across = side === "right" ? reachX : side === "left" ? -reachX : 0;
   const down = side === "bottom" ? reachY : side === "top" ? -reachY : 0;
   const turn = radians(target.rotation);
   const centreX = target.x + target.width / 2 + across * Math.cos(turn) - down * Math.sin(turn);
   const centreY = target.y + target.height / 2 + across * Math.sin(turn) + down * Math.cos(turn);
-  return {
-    x: held(centreX - moving.width / 2),
-    y: held(centreY - moving.height / 2),
-    rotation: target.rotation,
-  };
+  return { x: centreX - moving.width / 2, y: centreY - moving.height / 2 };
 }
 
 const SIDE_ORDER: Record<JoinSide, readonly JoinSide[]> = {
@@ -108,6 +114,15 @@ function spans(box: JoinPlace, turn: number): { across: Span; down: Span } {
 
 const depth = (a: Span, b: Span): number => Math.min(a[1], b[1]) - Math.max(a[0], b[0]);
 
+function clearOf(
+  box: ReturnType<typeof spans>,
+  others: readonly ReturnType<typeof spans>[],
+): boolean {
+  return others.every(
+    (other) => depth(box.across, other.across) < 1 || depth(box.down, other.down) < 1,
+  );
+}
+
 /**
  * The side `moving` joins `target` on: the first in `SIDE_ORDER[preferred]` whose `touchingPlace`
  * covers none of `members` (the target's merge, the target included) by a square or more both
@@ -125,9 +140,37 @@ export function freeSide(
   const others = members.map((member) => spans(member, turn));
   const free = SIDE_ORDER[preferred].find((side) => {
     const box = spans({ ...moving, ...touchingPlace(target, moving, side) }, turn);
-    return others.every(
-      (other) => depth(box.across, other.across) < 1 || depth(box.down, other.down) < 1,
-    );
+    return clearOf(box, others);
   });
   return free ?? preferred;
+}
+
+/** Moves the entire group by the same step, keeping rotations and trying the same sides as freeSide. */
+export function groupJoinStep(
+  target: JoinPlace,
+  moving: JoinPlace,
+  group: readonly JoinPlace[],
+  targets: readonly JoinPlace[],
+  preferred: JoinSide,
+): { dx: number; dy: number } | null {
+  const turn = radians(target.rotation);
+  const contact = spans(moving, turn);
+  const turned = {
+    width: contact.across[1] - contact.across[0],
+    height: contact.down[1] - contact.down[0],
+  };
+  const others = targets.map((member) => spans(member, turn));
+  for (const side of SIDE_ORDER[preferred]) {
+    const at = touchingCorner(target, moving, side, turned);
+    const step = { x: Math.round(at.x - moving.x), y: Math.round(at.y - moving.y) };
+    const { dx, dy } = groupStep(group, step);
+    if (dx !== step.x || dy !== step.y) continue;
+    if (
+      group.every((member) =>
+        clearOf(spans({ ...member, x: member.x + dx, y: member.y + dy }, turn), others),
+      )
+    )
+      return { dx, dy };
+  }
+  return null;
 }

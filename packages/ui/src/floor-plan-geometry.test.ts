@@ -11,6 +11,8 @@ import {
   firstFreeSpot,
   fitScale,
   gridExtent,
+  joinOverlapArea,
+  nearestClearStep,
   resizeCursor,
   outward,
   resizeFrom,
@@ -71,6 +73,23 @@ describe("floor plan geometry", () => {
     expect(box.height).toBeCloseTo(side, 4);
     expect(box.x + box.width / 2).toBeCloseTo(4, 9);
     expect(box.y + box.height / 2).toBeCloseTo(2, 9);
+  });
+
+  it.each([
+    [14, 16],
+    [15, 0],
+    [15.25, 0],
+    [16, 0],
+  ] as const)("uses a strict quarter of the turned target at x %i", (x, area) => {
+    const target = rotatedRect(table(10, 10, 8, 4, 90));
+    expect(joinOverlapArea({ x, y: 8, width: 4, height: 8 }, target)).toBe(area);
+  });
+
+  it("settles just outside another table while keeping the whole group on the grid", () => {
+    const group = [table(1, 0, 4, 4), table(5, 0, 4, 4)];
+    const tables = [table(8, 0, 4, 4), table(10, 4, 4, 4)];
+    expect(nearestClearStep(group, tables, { dx: 0, dy: 0 })).toEqual({ dx: -1, dy: 0 });
+    expect(nearestClearStep(group, tables, { dx: -1, dy: 0 })).toEqual({ dx: -1, dy: 0 });
   });
 
   it("bounds nothing as null and several tables as their union", () => {

@@ -484,7 +484,7 @@ export function mountTillTableRoutes(
               acted = await withMovedSlips(
                 tx,
                 sendCfg,
-                { tables: [merge.moving, merge.target], targetGroupOf: merge.target },
+                { tables: [merge.moving, merge.target], groupsOf: [merge.moving, merge.target] },
                 actAndMerge,
               );
             }

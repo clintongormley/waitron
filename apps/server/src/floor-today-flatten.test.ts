@@ -12,12 +12,12 @@ import {
   workingOrders,
   todayColumns,
 } from "@waitron/db";
-import type { AppError, JoinSide } from "@waitron/shared";
+import type { JoinSide } from "@waitron/shared";
 import { foodOnItsWay } from "./delivery-release.js";
 import { writeMerge } from "./floor-today-merges.js";
 import { splitOff } from "./floor-today-split-group.js";
 import { catchUpZone, resetZone, updateLayout, todayBusinessDay } from "./floor-today-store.js";
-import { takeOffToday, putBackToday } from "./floor-today-edits.js";
+import { backToSaved, moveToday, takeOffToday, putBackToday } from "./floor-today-edits.js";
 import { readLayout, saveLayout } from "./floor-plan.js";
 import { defaultLayout } from "./testing/floor-sets.js";
 import { ALL_MODULES, enabledTableRemovals } from "./modules.js";
@@ -115,13 +115,6 @@ async function LONG_WINDOW_STOOL() {
 
 const push = (movingId: string, targetId: string, side: JoinSide, seats = 12) =>
   inTx(v, (tx) => writeMerge(tx, { movingId, targetId, side, seats, free: true }));
-
-async function refusalOf(work: Promise<unknown>): Promise<AppError | null> {
-  return (await work.then(
-    () => null,
-    (thrown: unknown) => thrown,
-  )) as AppError | null;
-}
 
 async function everything() {
   return inTx(v, async (tx) => ({
@@ -224,18 +217,27 @@ describe("a free push of or onto a joined table stores its real tables", () => {
 });
 
 describe("refusals of a free push with a joined table", () => {
-  it("a group dragged onto Long table is still refused table.merged", async () => {
+  it("joins Bar and Stool onto Long table while keeping Long table in place", async () => {
     const { table } = await LONG_WINDOW_STOOL();
-    await push(table.stool!, table.bar!, "right", 5);
-    const before = await everything();
+    await push(table.bar!, table.stool!, "left", 5);
+    const movingJoin = (await mergeOf(v, table.bar!))!;
+    const targetJoin = (await mergeOf(v, table.c3!))!;
 
-    const error = await refusalOf(push(table.bar!, table.c3!, "left"));
+    await push(table.stool!, table.c3!, "left");
 
-    expect({ code: error?.code, params: error?.params }).toEqual({
-      code: "table.merged",
-      params: { tableId: table.bar! },
-    });
-    expect(await everything()).toEqual(before);
+    expect(await mergeOf(v, table.c3!)).toMatchObject({ joinId: targetJoin.joinId, seats: 12 });
+    expect(await membersOf(table.bar!)).toEqual(
+      sorted([table.bar!, table.stool!, table.c3!, table.c4!, table.c5!]),
+    );
+    expect(await placeOf(table.c3!)).toEqual({ x: 10, y: 20 });
+    expect(await placeOf(table.stool!)).toEqual({ x: 8, y: 20 });
+    expect(await placeOf(table.bar!)).toEqual({ x: 6, y: 20 });
+    expect(await beforeOf(table.bar!)).toEqual({ x: 40, y: 0, rotation: 0 });
+    expect(
+      await inTx(v, (tx) =>
+        tx.select().from(tableMerges).where(eq(tableMerges.id, movingJoin.joinId)),
+      ),
+    ).toEqual([]);
   });
 
   it("Bar can join a saved group while another member needs clearing", async () => {
@@ -293,6 +295,37 @@ describe("Split a table and the floor-wide reset on a flattened group", () => {
     expect(await placeOf(table.c5!)).toEqual({ x: 14, y: 20 });
     expect(await placeOf(table.c4!)).toEqual({ x: 12, y: 20 });
   });
+
+  it.each([false, true])(
+    "Back restores Long table at its saved seats and positions (Bar added: %s)",
+    async (addBar) => {
+      const { table, master } = await LONG_TABLE();
+      if (addBar) await push(table.bar!, table.c3!, "left");
+      await inTx(v, (tx) => moveToday(tx, table.c3!, { x: 30, y: 30 }));
+
+      await inTx(v, (tx) => backToSaved(tx, v.cfg, REMOVALS, table.c3!, NOW));
+
+      const restored = await mergeOf(v, table.c3!);
+      expect(restored?.seats).toBe(10);
+      const [savedName] = await inTx(v, (tx) =>
+        tx
+          .select({ label: floorResetTables.label })
+          .from(floorResetTables)
+          .where(eq(floorResetTables.planTableId, master.long!)),
+      );
+      const [todayName] = await inTx(v, (tx) =>
+        tx
+          .select({ name: tableMerges.name })
+          .from(tableMerges)
+          .where(eq(tableMerges.id, restored!.joinId)),
+      );
+      expect(todayName?.name).toBe(savedName!.label);
+      expect(await membersOf(table.c3!)).toEqual(sorted([table.c3!, table.c4!, table.c5!]));
+      for (const [id, x] of counters(table)) expect(await placeOf(id)).toEqual({ x, y: 20 });
+      expect(await placeOf(table.bar!)).toEqual({ x: 40, y: 0 });
+      expect(await mergeOf(v, table.bar!)).toBeNull();
+    },
+  );
 
   it("a reset dissolves a free group whose members all belong to that reset", async () => {
     const { table, zoneId } = await LONG_TABLE();
