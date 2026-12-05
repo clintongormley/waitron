@@ -51,7 +51,7 @@ import {
 import { readBillsSetMenus } from "./set-menu-bill.js";
 import { soldProduct } from "./stored-order-lines.js";
 import { readBillSignals } from "./table-signals.js";
-import type { WorkingOrderDeps } from "./working-order-context.js";
+import { paysAfterSending, type WorkingOrderDeps } from "./working-order-context.js";
 import { optional } from "./working-order-station-queue.js";
 import { heldTotalCents, readPendingOff } from "./bill-discounts-off-sql.js";
 
@@ -110,6 +110,7 @@ export interface HeldOrder {
   invoiceDelivery?: BillInvoiceDelivery;
   /** Only on a placed order whose invoice is issued. */
   invoiced?: true;
+  canAddRound?: true;
   /** Only on an open or placed order copied from the old box (an emergency switch or a restore)
    * that can still be answered "Has this table paid?". */
   fromCopy?: true;
@@ -307,6 +308,7 @@ async function readBasketOrder(deps: WorkingOrderDeps, id: string, which: SQL): 
         countryCode: workingOrders.recipientCountryCode,
         partyId: workingOrders.partyId,
         beforeRestore: workingOrders.beforeRestore,
+        collectedAt: workingOrders.collectedAt,
         hasSetMenus: exists(
           tx
             .select({ id: billSetMenuCopies.workingOrderId })
@@ -520,6 +522,14 @@ async function readBasketOrder(deps: WorkingOrderDeps, id: string, which: SQL): 
     const kitchenNote = (await readOrderKitchenNotes(tx, [order.id])).get(order.id)!;
     const edit = order.partyId === null ? null : await readBillEditState(tx, order.id);
     const zoneId = (await VENUE_SERVICE.findOrderZones(tx, [order.id])).get(order.id) ?? null;
+    const fromCopy = isUnansweredCopy(order);
+    const canAddRound =
+      order.status === "placed" &&
+      order.partyId === null &&
+      order.collectedAt === null &&
+      !order.invoiced &&
+      !fromCopy &&
+      paysAfterSending(order.serviceMode ?? undefined);
     return {
       id: order.id,
       serviceMode: order.serviceMode,
@@ -548,7 +558,8 @@ async function readBasketOrder(deps: WorkingOrderDeps, id: string, which: SQL): 
         ? {}
         : { invoiceDelivery: billInvoiceDelivery(order.invoiceDelivery) }),
       ...(order.invoiced ? { invoiced: true as const } : {}),
-      ...(isUnansweredCopy(order) ? { fromCopy: true as const } : {}),
+      ...(fromCopy ? { fromCopy: true as const } : {}),
+      ...(canAddRound ? { canAddRound: true as const } : {}),
       ...(await readOrderDinings(tx, [order.id])).get(order.id)!,
       ...(order.hasSetMenus ? (await readBillsSetMenus(tx, [id], "published")).get(id)! : {}),
       discounts: off.discountsOf(id),

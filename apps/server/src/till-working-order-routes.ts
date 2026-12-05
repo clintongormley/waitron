@@ -9,6 +9,8 @@ import {
 import type { ExtraSelection, OptionSelection } from "@waitron/shared";
 import { eq } from "drizzle-orm";
 import type { Hono } from "hono";
+import { AppError } from "@waitron/shared";
+import { submissionIdOf } from "./bill-payments-api.js";
 import { parseChangedDishDiscounts } from "./bill-discounts-rewrite.js";
 import { checkChangedDishApprover, parseDiscountApprover } from "./changed-dish-approver.js";
 import {
@@ -40,7 +42,7 @@ import {
 import { runBodyCourse, run } from "./till-api-errors.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import { requireSession } from "./till-session.js";
-import { placeOrder } from "./working-order-counter.js";
+import { placeOrder, sendCounterRound } from "./working-order-counter.js";
 import { listHeldOrders, getHeldOrder, getPlacedCounterOrder } from "./working-order-held-read.js";
 import {
   updateHeldOrder,
@@ -54,6 +56,7 @@ import {
 } from "./working-order-invoice.js";
 import { parkOrder } from "./working-order-open.js";
 import { parseParkInvoiceChoice } from "./park-invoice-choice.js";
+import type { RequestedLine } from "./working-order-edit-state.js";
 import type { LineExtras } from "./working-order-pricing.js";
 import { gateZones, visibleOrders, checkZones } from "./zone-access.js";
 import type { TillSaleDeps } from "./working-order-context.js";
@@ -446,6 +449,72 @@ export function mountTillWorkingOrderRoutes(
           : { recorder: deps.attendance, clock: deps.clock, personId: session.personId },
       );
       return c.body(null, 200);
+    }),
+  );
+
+  app.post("/api/working-orders/:id/rounds", (c) =>
+    runBodyCourse(c, log, async () => {
+      const session = await requireSession(deps, c, { action: "take-orders" });
+      const id = requireUuidId(c.req.param("id"), "working_order.not_found");
+      const subjects = [{ orderId: id }];
+      await gateZones(deps, session, subjects);
+      const body = await readJsonBody<{
+        submissionId?: unknown;
+        lines: ((RequestedLine | CustomOrderLine) & SetMenuWireFields)[];
+        revision?: unknown;
+        expectedEdit: BillEditExpected | null;
+        closedZoneId?: unknown;
+        lateSend?: unknown;
+        customItemApproval?: unknown;
+      }>(c);
+      const submissionId = submissionIdOf(body);
+      const revision = requireRevision(body.revision);
+      if (!Array.isArray(body.lines))
+        throw new AppError("management.request_invalid", { field: "lines" });
+      if (body.lines.length === 0) throw new AppError("sale.empty_basket", {});
+      const lines = parseSetMenuWireLines(body.lines);
+      if (lines.some((line) => Object.hasOwn(line, "workingOrderLineId")))
+        throw new AppError("management.request_invalid", { field: "lines" });
+      const approval = parseCustomItemApproval(body.customItemApproval);
+      const late = parseLateSend(body.lateSend);
+      const zoneConfirmation = parseClosedZoneConfirmation(body.closedZoneId, session.personId);
+      const cfg = sendingCfg(requestCfg(deps.cfg, session), c, session.device);
+      const customItemConfirmation = await checkCustomItemApproval(
+        deps.db,
+        session,
+        pinThrottle,
+        approval,
+      );
+      const result = await withLateSendCheck(deps.db, session, pinThrottle, late, (lateSend) =>
+        withTransaction(deps.db, async (tx) => {
+          await checkZones(tx, session, subjects);
+          return sendCounterRound(
+            tx,
+            deps,
+            cfg,
+            id,
+            {
+              submissionId,
+              revision,
+              lines,
+              expectedEdit: body.expectedEdit,
+              operatorId: session.personId,
+              zoneConfirmation,
+              lateSend,
+              customItemConfirmation,
+            },
+            {
+              lines: body.lines,
+              lateSend: late && { menuIds: late.menuIds, approver: late.override?.personId },
+              customItemApprover: approval?.override.personId,
+            },
+            deps.attendance === undefined
+              ? undefined
+              : { recorder: deps.attendance, clock: deps.clock },
+          );
+        }),
+      );
+      return c.json(result);
     }),
   );
 

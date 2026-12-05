@@ -1,12 +1,7 @@
 /**
- * The two places a placed order goes back to `open`: Pay for items' move ({@link withSentOrderOpen})
- * and writing a placed order's held discounts at its invoice, or working its set menus out again when
- * a dish's held discount is removed or replaced ({@link withPlacedOrderOpenForDiscounts}).
- * The database allows each by a status-only update (`working_orders_enforce_transition`'s two
- * placed-to-open branches), and then allows anything an open order allows; outside this file,
- * `scripts/sent-order-open.test.ts` finds no product write of a literal open status. A caller that
- * catches a refusal from the wrapped work must do so outside a savepoint wrapping the call, or the
- * order is left open.
+ * The database permits status-only reopen updates, then allows anything an open order allows.
+ * Keep the wrapped work and the return to `placed` in the same transaction. Catch a refusal
+ * outside that transaction or a savepoint wrapping the call, so the order cannot stay open.
  */
 import { and, eq, exists, or } from "drizzle-orm";
 import {
@@ -49,19 +44,19 @@ export async function hasInvoice(tx: Transaction, workingOrderId: string): Promi
 }
 
 /**
- * Runs `move` with a sent Counter order with no receipt ({@link sentCounterOrderWithoutReceipt})
- * back at `open`, and sets it `placed` again if `move` left it open; any other bill, `move` alone.
+ * Runs `write` with a sent Counter order with no receipt ({@link sentCounterOrderWithoutReceipt})
+ * back at `open`, and sets it `placed` again if `write` left it open; any other bill, `write` alone.
  * `sent` is that answer when the caller read it earlier in this transaction.
  */
 export async function withSentOrderOpen<T>(
   tx: Transaction,
   orderId: string,
-  move: () => Promise<T>,
+  write: () => Promise<T>,
   sent?: boolean,
 ): Promise<T> {
-  if (!(sent ?? (await readSent(tx, orderId)))) return move();
+  if (!(sent ?? (await readSent(tx, orderId)))) return write();
   await tx.update(workingOrders).set({ status: "open" }).where(eq(workingOrders.id, orderId));
-  const result = await move();
+  const result = await write();
   await tx
     .update(workingOrders)
     .set({ status: "placed" })

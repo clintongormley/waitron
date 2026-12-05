@@ -477,6 +477,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
 - **Till and handheld redesign, passes 1 and 2: the floor, the order, the menu and payment
   (TILL-REDESIGN-1).** Selecting one unit of a dish with options in **Items** and a dedicated
   **Another amount** action are still open.
+  The till still needs its menu and Send controls for another round on a sent Counter order.
   The booking card and seating a booking from the till in §9.7 remain open.
   [Spec](superpowers/specs/2026-11-26-till-handheld-redesign-design.md) · [Detail](backlog/till.md#till-and-handheld-redesign-passes-1-and-2-the-floor-the-order-the-menu-and-payment-till-redesign-1)
 
