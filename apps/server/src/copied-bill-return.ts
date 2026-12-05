@@ -1,5 +1,11 @@
-import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
-import { withRecoverableWrite, workingOrders, type Database, type Transaction } from "@waitron/db";
+import { and, eq, inArray, isNotNull, max, sql } from "drizzle-orm";
+import {
+  handoverActivations,
+  withRecoverableWrite,
+  workingOrders,
+  type Database,
+  type Transaction,
+} from "@waitron/db";
 import { codeOf } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
 import { readPendingOff } from "./bill-discounts-off-sql.js";
@@ -26,7 +32,9 @@ type SoldBill = {
  * settled ordinary sale for what it comes to here, and that sale: the latest issued, when more than
  * one qualifies. A sale counts as the bill's when it names the bill itself or its returned link
  * does. A bill any of whose sales has a refund still pending is left out; it closes by itself only
- * if a returned batch arrives after the refund's outcome.
+ * if a returned batch arrives after the refund's outcome. So is a bill whose dishes may have
+ * changed here since the emergency switch: the old box's sale of the same total may then be for
+ * other dishes.
  */
 async function soldBills(
   db: Database | Transaction,
@@ -44,6 +52,14 @@ async function soldBills(
       ),
     );
   if (marked.length === 0) return [];
+  // When the bills were marked: an emergency takeover marks them in the transaction that records it
+  // (`handover-activation.ts`). A restore's mark records no time, and dating it by an earlier
+  // takeover only counts more dishes as changed; with no takeover, nothing closes.
+  const [{ switchedAt } = { switchedAt: null }] = await db
+    .select({ switchedAt: max(handoverActivations.activatedAt) })
+    .from(handoverActivations)
+    .where(eq(handoverActivations.scenario, "emergency"));
+  if (switchedAt === null) return [];
   const bills = marked.map(({ id }) => id);
   const ids = sql`(select value from json_each(${JSON.stringify(bills)}))`;
   const off = await readPendingOff(db, { bills });
@@ -74,8 +90,14 @@ async function soldBills(
       ) bill
       where not exists (select 1 from bill_sales b cross join refunds rf on rf.sale_id = b.sale_id
                         where b.bill_id = bill.id and rf.state = 'pending')
+        -- A dish sent here since the switch, or not yet sent: a held dish's quantity can be raised
+        -- here leaving no time on any line.
+        and not exists (select 1 from working_order_lines l where l.working_order_id = bill.id
+                        and (l.sent_at is null or l.sent_at >= ${switchedAt}))
     )
     where saleId is not null
+      and billId not in (select from_order_id from order_events
+                         where kind = 'dish.cancelled' and at >= ${switchedAt})
     order by billId`);
   return rows;
 }

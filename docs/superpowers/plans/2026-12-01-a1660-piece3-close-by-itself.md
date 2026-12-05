@@ -181,6 +181,14 @@ and the existing "bill gone" line above the table's bill names the reason.
    asking. The cost: a bill the old box changed in its last seconds before taking payment also
    keeps asking. A test with a percentage discount over several lines (3b.1) guards against the two
    figures never matching through rounding; this was read, not run, until that test runs.
+   **Narrowed by the watcher's ruling of 2026-12-05 02:29:** a matching total is not enough when
+   this box may have changed the bill's dishes since the emergency switch, since a review closed a
+   €35 seafood rice bill with an old-box sale of €35 of steak and croquettes. The bill keeps
+   asking if it holds a dish sent here at or after the latest emergency takeover's recorded time
+   (`handover_activations.activated_at`, written in the transaction that marks the bills), or a
+   dish not yet sent (a held dish's quantity can be raised here leaving no time on any line), or if
+   a dish was cancelled off it since then (`order_events`, `dish.cancelled`). With no emergency
+   takeover recorded, nothing closes. No schema change.
 
 4. **The link table: one row per returned sale, naming the bill it was sold on, when that bill is
    held here.** New core table `returned_sale_bills` (`sale_id` primary key, `working_order_id`),
@@ -430,6 +438,9 @@ bill whose check throws is logged and skipped by the read as well as the close; 
 sales has a refund still pending keeps asking (Decision 1 (e)); the close reads its candidates once
 inside its write; failures log `errorCode`; the route's dependency is `tradingContext`; and both
 answers share `refuseEndingCopiedBill`.
+After the watcher's ruling (2026-12-05 02:29): a bill whose dishes were sent, raised or cancelled
+here since the switch, or that still holds a dish not sent, keeps asking whatever the totals
+(Decision 3).
 
 ### Task 3b.1: Finding and closing the bills the old box sold
 

@@ -2429,8 +2429,10 @@ it("refuses a batch whose part is neither absent nor others", async () => {
   expect(received).toEqual([]);
 });
 
-/** A table bill of one 10.00 dish still asking "Has this table paid?" after the switch. */
-async function askingTableBill() {
+/** A table bill of one 10.00 dish, sent to the kitchen before the switch, still asking "Has this
+ * table paid?" after it; the switch is recorded unless `switched` is false. */
+async function askingTableBill(switched = true) {
+  if (switched) await pastActivation("receiver-switch", "2026-11-12T10:00:00.000Z");
   const zone = await seedZone(suite.db, { name: "Terrace" });
   const [table] = await suite.db
     .insert(database.diningTables)
@@ -2455,6 +2457,7 @@ async function askingTableBill() {
     quantity: 1000,
     unitPriceGross: 1000,
     lineTotal: 1000,
+    sentAt: "2026-11-12T09:00:00.000Z",
   });
   return bill.id;
 }
@@ -2512,6 +2515,15 @@ it("closes a bill the old box sold once its batch is stored", async () => {
     marked: true,
     answers: [{ answer: "sold_on_old_box", saleId: sold() }],
   });
+});
+
+it("leaves a sold bill asking when no emergency switch is recorded", async () => {
+  const billId = await askingTableBill(false);
+  const sold = await oldBoxSells(billId);
+  const app = destination();
+  expect(await send(async (url, init) => app.request(String(url), init))).toBe("confirmed");
+  expect(sold()).toBeDefined();
+  expect(await billState(billId)).toEqual({ status: "open", marked: true, answers: [] });
 });
 
 it("opens no write when no bill qualifies", async () => {
