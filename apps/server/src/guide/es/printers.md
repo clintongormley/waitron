@@ -1,8 +1,9 @@
 # Impresoras
 
 Si falla una impresora, abre **Impresoras** y elige **Mostrar solo estas** para ver las que
-necesitan atención. Consulta **Estado** para ver qué ha pasado y **Trabajos pendientes** para ver
-cuántos trabajos hay en espera.
+necesitan atención. **Estado** muestra qué ha pasado y cuántos trabajos hay en espera. **Imprime**
+muestra los puntos de venta y las estaciones de preparación que usan la impresora. **Conexión a
+través de** indica el agente de impresión.
 
 ## Añadir una impresora {#add-printer}
 
@@ -123,8 +124,8 @@ cualquier impresora de tickets o A4 activa. Si la impresión falló o la cola in
 impreso**, revisa la impresora y usa **Pedidos** para volver a enviar la factura.
 
 Si un trabajo en A4 está **En espera** porque falta papel, añade papel y deja que termine.
-Consulta **Trabajos pendientes** y **Última impresión** en la pestaña **Impresoras** para ver qué queda por
-imprimir y cuándo terminó el último trabajo.
+Consulta **Última impresión** en la pestaña **Impresoras** para ver cuándo terminó el último trabajo.
+Abre **Personalizar columnas** y añade **Trabajos pendientes** para ver cuántos quedan por imprimir.
 
 Las órdenes del cajón no se pueden reenviar. Si la caja muestra **El cajón no se abrió**, comprueba
 la alimentación y la conexión de la impresora y pulsa **Abrir cajón** si aún necesitas abrirlo. Si no se recibió

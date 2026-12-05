@@ -97,9 +97,11 @@ import {
   printerLastPrinted,
   printerListName,
   printerListRows,
+  printerReach,
   renderPrinterAttention,
   printerListStyles,
   printerStatusColumn,
+  printerUses,
   type PrinterTableRow,
 } from "./printer-list-presentation.js";
 import { printoutColumn, renderQueueJobStatus } from "./printer-queue-view.js";
@@ -3822,7 +3824,7 @@ export class PrintersScreen extends LitElement {
         });
       connection.push({
         label: t("printers.last_seen_by"),
-        value: seen?.agentName ?? t("printers.agent_unknown"),
+        value: seen?.agentName ?? "—",
         dataTest: "printer-detail-last-seen-by",
       });
     } else if (p.transport === "cloud_poll") {
@@ -3840,7 +3842,7 @@ export class PrintersScreen extends LitElement {
     } else {
       connection.push({
         label: t("printers.connected_through"),
-        value: seen?.agentName ?? t("printers.agent_unknown"),
+        value: seen?.agentName ?? "—",
         dataTest: "printer-detail-connected-through",
       });
     }
@@ -4018,7 +4020,7 @@ export class PrintersScreen extends LitElement {
     const observed = this.#seenPrinters.get(r.printer.id);
     return observed !== undefined && observed.agentName !== null
       ? { id: observed.agentId, name: observed.agentName }
-      : { id: "unknown", name: t("printers.agent_unknown") };
+      : { id: "unknown", name: "—" };
   }
 
   #printerAgentOptions(rows: PrinterTableRow[]): PrinterFilterOptions {
@@ -4042,7 +4044,12 @@ export class PrintersScreen extends LitElement {
       ...agentLabels.map(([value, name]) => ({ value, label: agentLabel(value, name) })),
       ...agentFallbacks
         .filter((id) => agentChoices.has(id))
-        .map((value) => ({ value, fixed: true, label: agentChoices.get(value)! })),
+        .map((value) => ({
+          value,
+          fixed: true,
+          label:
+            value === "unknown" ? t("printers.filter_agent_unknown") : agentChoices.get(value)!,
+        })),
     ];
   }
 
@@ -4061,6 +4068,7 @@ export class PrintersScreen extends LitElement {
     const paperOf = (r: PrinterTableRow) =>
       r.kind === "receipt" ? r.printer.paperWidth : r.row.media;
     const agentNameOf = (r: PrinterTableRow) => this.#printerAgentOf(r).name;
+    const reachedThrough = (r: PrinterTableRow) => printerReach(r, this.agents, this.discovered);
     return [
       {
         key: "name",
@@ -4074,8 +4082,21 @@ export class PrintersScreen extends LitElement {
       },
       printerStatusColumn(),
       {
-        key: "paper",
+        key: "prints",
         choosable: "shown",
+        label: t("printers.list_prints"),
+        cell: (r) => printerUses(r, this.printerProfiles, this.printerStations, this.usageRead),
+      },
+      {
+        key: "reachedThrough",
+        choosable: "shown",
+        label: t("printers.list_reached_through"),
+        searchValue: reachedThrough,
+        cell: reachedThrough,
+      },
+      {
+        key: "paper",
+        choosable: "hidden",
         label: t("printers.invoice_printer_paper"),
         filter: {
           preserveOrder: true,
@@ -4107,7 +4128,7 @@ export class PrintersScreen extends LitElement {
       },
       {
         key: "agent",
-        choosable: "shown",
+        choosable: "hidden",
         label: t("printers.last_seen_by"),
         searchValue: agentNameOf,
         filter: {
@@ -4129,7 +4150,7 @@ export class PrintersScreen extends LitElement {
       },
       {
         key: "pending",
-        choosable: "shown",
+        choosable: "hidden",
         label: t("printers.pending_jobs"),
         sortValue: (r) =>
           r.kind === "receipt"

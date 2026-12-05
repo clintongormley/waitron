@@ -104,6 +104,13 @@ function pinPrinterDay(): void {
   });
 }
 
+function showOptionalPrinterColumns(...columns: ("agent" | "paper" | "pending")[]): void {
+  localStorage.setItem(
+    "waitron.printers.table:columns",
+    JSON.stringify(Object.fromEntries(columns.map((column) => [column, true]))),
+  );
+}
+
 beforeEach(() => {
   localStorage.removeItem("waitron.printers.agents.table:columns");
   localStorage.removeItem("waitron.printers.table:columns");
@@ -1831,9 +1838,9 @@ describe("printers-screen", () => {
       tab: "printers",
       table: "printers-table",
       viewKey: "waitron.printers.table",
-      choices: ["paper", "agent", "pending", "lastPrint"],
-      hide: "pending",
-      label: () => t("printers.pending_jobs"),
+      choices: ["prints", "reachedThrough", "paper", "agent", "pending", "lastPrint"],
+      hide: "lastPrint",
+      label: () => t("printers.list_last_printed"),
     },
     {
       tab: "queue",
@@ -1863,7 +1870,7 @@ describe("printers-screen", () => {
           box.dataset.column,
           box.checked,
         ]),
-      ).toEqual(choices.map((key) => [key, true]));
+      ).toEqual(choices.map((key) => [key, !["paper", "agent", "pending"].includes(key)]));
       const headerLabels = () =>
         [...root.querySelectorAll("thead th")].map((th) =>
           th.textContent!.replace(/[▲▼]/g, "").trim(),
@@ -1880,11 +1887,12 @@ describe("printers-screen", () => {
   );
 
   it("renders each printer's transport and derived connection mode", async () => {
+    showOptionalPrinterColumns("agent");
     const api = stubApi({ listDiscoveredPrinters: vi.fn().mockResolvedValue(discovered) });
     const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
     await flush(el);
 
-    expect(text(el, "[data-test=printer-agent-p1]")).toBe("Sin observaciones recientes");
+    expect(text(el, "[data-test=printer-agent-p1]")).toBe("—");
     expect(text(el, "[data-test=printer-agent-p2]")).toBe("—");
     printerRowLink(el, "p1").click();
     await flush(el);
@@ -3428,6 +3436,7 @@ describe("printers-screen", () => {
   });
 
   it("hides active registered USB devices and shows their seen-status on the printer", async () => {
+    showOptionalPrinterColumns("agent");
     const api = stubApi({
       listPrinters: vi
         .fn()
@@ -4678,6 +4687,7 @@ it.each([
 );
 
 it("hides a scan result that is already registered and shows when it was seen against that printer", async () => {
+  showOptionalPrinterColumns("agent");
   const api = stubApi({
     listDiscoveredPrinters: vi.fn().mockResolvedValue(discoveredRegisteredNetwork),
   });
@@ -4698,6 +4708,7 @@ it("hides a scan result that is already registered and shows when it was seen ag
 });
 
 it("shows no seen-status when the reporting agent's row is gone", async () => {
+  showOptionalPrinterColumns("agent");
   const api = stubApi({
     listDiscoveredPrinters: vi
       .fn()
@@ -5089,9 +5100,7 @@ it.each(["en", "es-ES"] as const)(
       history.replaceState(null, "", "/printers/view/printers/printer/p3");
       const again = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
       await flush(again.el);
-      expect(text(again.el, "[data-test=printer-detail-connected-through]")).toBe(
-        t("printers.agent_unknown"),
-      );
+      expect(text(again.el, "[data-test=printer-detail-connected-through]")).toBe("—");
     } finally {
       setLocale(before);
     }
@@ -5620,6 +5629,7 @@ it("asks before leaving a printer with a changed network connection", async () =
 });
 
 it("shows the saved drawer independently of the profiles offering it, and the delivering agent without discovery", async () => {
+  showOptionalPrinterColumns("agent");
   const api = stubApi({
     listPrinters: vi.fn().mockResolvedValue([
       {
@@ -5991,6 +6001,7 @@ it("clears unknown printer settings from the address and keeps unrelated query v
 });
 
 it("shows the newest observing agent even when discovery entries arrive out of order", async () => {
+  showOptionalPrinterColumns("agent");
   pinPrinterDay();
   const device = discovered[1]!;
   const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
@@ -7569,6 +7580,7 @@ describe("printers-screen tabs, tables and refresh edges", () => {
   });
 
   it("shows discovery last-seen details after a failed printer-list read recovers", async () => {
+    showOptionalPrinterColumns("agent");
     const api = Object.assign(
       stubApi({
         listPrinters: vi.fn().mockRejectedValue({ code: "connection.failed" }),
@@ -7612,6 +7624,7 @@ describe("printers-screen tabs, tables and refresh edges", () => {
   });
 
   it("sorts the printers by name, pending jobs and last print", async () => {
+    showOptionalPrinterColumns("pending");
     const rows: Printer[] = [
       {
         ...printers[0]!,
@@ -13757,6 +13770,12 @@ describe("one table for every printer", () => {
     q(el, sel)?.textContent?.replace(/\s+/g, " ").trim();
   const rowOf = (el: PrintersScreen, id: string) =>
     q(el, `[data-test=printer-row-${id}]`)!.closest("tr")!;
+  const cellOf = (el: PrintersScreen, id: string, key: string) => {
+    const heading = table(el).shadowRoot!.querySelector<HTMLTableCellElement>(
+      `th[part="column-${key}"]`,
+    );
+    return heading ? rowOf(el, id).cells[heading.cellIndex] : undefined;
+  };
   const menuIn = (el: PrintersScreen, id: string) =>
     rowOf(el, id).querySelector("dashboard-row-actions") as
       (HTMLElement & { label: string }) | null;
@@ -13764,6 +13783,67 @@ describe("one table for every printer", () => {
     [...menuIn(el, id)!.querySelectorAll("wt-button")].map((b) => b.textContent!.trim());
   const modal = (el: PrintersScreen) => q(el, "[data-test=printer-details-modal]")!;
   const inDetails = (el: PrintersScreen, sel: string) => deepQuery(modal(el), sel);
+
+  it("opens with the frame's columns and describes what each printer prints", async () => {
+    const before = currentLocale();
+    setLocale("en");
+    try {
+      const { el } = await mountTable({
+        listPrinterProfiles: vi.fn().mockResolvedValue([
+          { ...printerProfiles[0], roles: ["receipt", "payment_slip", "cash_drawer"] },
+          { ...printerProfiles[1], printerId: null, pagePrinterId: "pp1", roles: ["invoice"] },
+        ]),
+        listPrinterStationNames: vi.fn().mockResolvedValue(usedByStations),
+      });
+      expect(headers(el)).toEqual([
+        "Name",
+        "Status",
+        "Prints",
+        "Reached through",
+        "Last printed",
+        "Actions",
+      ]);
+      const uses = (id: string) => cellOf(el, id, "prints")?.textContent?.trim();
+      expect([...cellOf(el, "p1", "prints")!.children].map((line) => line.textContent)).toEqual([
+        "Receipts, payment slips: Waitstaff",
+        "Kitchen tickets: Bar",
+      ]);
+      expect(uses("pp1")).toBe("Full invoices (A4): Waitstaff");
+      expect(uses("p3")).toBe("Nothing yet");
+    } finally {
+      setLocale(before);
+    }
+  });
+
+  it("shows the last delivering network agent, reporting local agents and the registered office agent", async () => {
+    const { el } = await mountTable({
+      listPrinters: vi
+        .fn()
+        .mockResolvedValue([
+          { ...printers[0], lastPrintAgentId: "a1", lastPrintAt: "2026-11-25T18:00:00Z" },
+          { ...printers[1] },
+          { ...printers[2] },
+          { ...printers[2], id: "belt", name: "Belt", transport: "bluetooth", localKey: "belt" },
+        ]),
+      listDiscoveredPrinters: vi.fn().mockResolvedValue([
+        {
+          ...discoveredRegisteredNetwork[0],
+          agentId: "a2",
+          agentName: "Scanner",
+          lastSeenAt: "2026-11-25T18:01:00Z",
+        },
+        discovered[1],
+        { ...discovered[1], printerId: "belt", transport: "bluetooth", localKey: "belt" },
+      ]),
+    });
+    const via = (id: string) => cellOf(el, id, "reachedThrough")?.textContent?.trim();
+    expect(via("p1")).toBe("Kitchen agent");
+    expect(via("p3")).toBe("Kitchen agent (USB)");
+    expect(via("belt")).toBe("Kitchen agent (Bluetooth)");
+    expect(via("pp1")).toBe("Kitchen agent");
+    expect(via("pp3")).toBe("—");
+    expect(via("p2")).toBe("—");
+  });
 
   it("puts printers needing attention first and can show only those rows", async () => {
     const { el } = await mountTable({
@@ -13910,12 +13990,12 @@ describe("one table for every printer", () => {
       const name = row.querySelector('[part="printer-name"]')!;
       const status = row.querySelector('[part~="job-status"]')!;
       const detail = status.nextElementSibling!;
-      const paper = row.querySelector('[data-test="printer-paper-p1"]')!.closest("td")!;
+      const prints = cellOf(el, "p1", "prints")!;
       const tableRoot = table(el).shadowRoot!;
       const filter = tableRoot.querySelector(".filters-trigger")!.getBoundingClientRect();
       const search = tableRoot.querySelector('wt-input[name="search"]')!.getBoundingClientRect();
       expect(search.top).toBeLessThan(filter.bottom);
-      expect(paper.getBoundingClientRect().left).toBeGreaterThanOrEqual(
+      expect(prints.getBoundingClientRect().left).toBeGreaterThanOrEqual(
         menu.getBoundingClientRect().left - 1,
       );
       expect(status.textContent).toBe(t("printers.list_failed"));
@@ -13931,8 +14011,14 @@ describe("one table for every printer", () => {
     }
   });
 
-  it("lists receipt and A4 printers in one table told apart by Paper", async () => {
+  it("lists receipt and A4 printers together and shows their chosen optional columns", async () => {
     const { el } = await mountTable();
+    const root = table(el).shadowRoot!;
+    await userEvent.click(root.querySelector<HTMLElement>(".columns-trigger")!);
+    for (const key of ["paper", "agent", "pending"]) {
+      const box = root.querySelector<HTMLInputElement>(`input[data-column="${key}"]`)!;
+      await userEvent.click(box);
+    }
     expect(q(el, "[data-test=page-printers-table]")).toBeNull();
     expect(table(el).closest("[slot=printers]")).not.toBeNull();
     for (const id of ["p1", "p2", "p3", "p5", "pp1", "pp2", "pp3"])
@@ -13944,7 +14030,6 @@ describe("one table for every printer", () => {
     expect(textOf(el, "[data-test=page-printer-paper-pp3]")).toBe(
       t("printers.invoice_printer_letter"),
     );
-    // Paper is the only thing that tells them apart; no heading or row names the kind.
     const cells = table(el).shadowRoot!.textContent!;
     for (const marker of ["Invoice printer (A4)", "Impresora de facturas (A4)"])
       expect(cells).not.toContain(marker);
@@ -14037,6 +14122,7 @@ describe("one table for every printer", () => {
   });
 
   it("refreshes the office printer totals after a job changes without re-reading its record", async () => {
+    showOptionalPrinterColumns("pending");
     const liveData = new LiveData();
     const lastPrintAt = new Date(2026, 10, 25, 18, 15, 24).toISOString();
     const listPagePrinterSummaries = vi.fn().mockResolvedValue([
@@ -14082,6 +14168,7 @@ describe("one table for every printer", () => {
   ] as const)(
     "sorts office printers by %s when some totals are still missing",
     async (column, first, second) => {
+      showOptionalPrinterColumns("pending");
       const { el } = await mountTable({
         listPagePrinterSummaries: vi.fn().mockResolvedValue([
           {
@@ -14139,7 +14226,7 @@ describe("one table for every printer", () => {
   });
 
   it("draws a saved column view that holds the old column keys", async () => {
-    localStorage.setItem("waitron.printers.table:columns", JSON.stringify({ pending: false }));
+    showOptionalPrinterColumns("paper", "agent");
     localStorage.setItem(
       "waitron.printers.table:column-order",
       JSON.stringify(["lastPrint", "status", "pending", "agent"]),
@@ -14148,6 +14235,8 @@ describe("one table for every printer", () => {
     expect(headers(el)).toEqual([
       t("printers.name"),
       t("printers.status"),
+      t("printers.list_prints"),
+      t("printers.list_reached_through"),
       t("printers.invoice_printer_paper"),
       t("printers.list_last_printed"),
       t("printers.last_seen_by"),
@@ -14896,6 +14985,7 @@ describe("literal translated printer labels", () => {
         expect(text(el, "[data-test=print-test-page-notice]")).toBe(`${sent} ${name}`);
       });
       it("keeps the agent's placeholder text separate from the observed time", async () => {
+        showOptionalPrinterColumns("agent");
         const el = await mounted();
         await selectTab(el, "printers");
         expect(text(el, "[data-test=printer-last-seen-p3]")).toBe(
@@ -15447,7 +15537,7 @@ describe("searching and filtering the printer tables", () => {
       const el = await mountTables();
       type AgentFilter = HTMLElement & { options: { value: string; label: string }[] };
       const unseen = (filterOf(el, "printers-table", "agent") as AgentFilter).options.find(
-        (o) => o.label === "No recent observation",
+        (o) => o.label === "No agent recorded",
       )!;
       await chooseOptions(filterOf(el, "printers-table", "agent"), [unseen.value]);
       await flush(el);
@@ -15464,7 +15554,7 @@ describe("searching and filtering the printer tables", () => {
         (filterOf(el, "printers-table", "agent") as AgentFilter).options.find(
           (o) => o.value === unseen.value,
         )?.label,
-      ).toBe("Sin observaciones recientes");
+      ).toBe("Sin agente registrado");
     } finally {
       setLocale(before);
     }
@@ -15661,6 +15751,7 @@ describe("searching and filtering the printer tables", () => {
   });
 
   it("finds a printer by its agent's new name when only the agents are read again", async () => {
+    showOptionalPrinterColumns("agent");
     const el = await mountTables({
       listPrinters: vi
         .fn()
@@ -15728,6 +15819,7 @@ describe("searching and filtering the printer tables", () => {
 });
 
 it("starts one stream with discovery before the printer lists arrive", async () => {
+  showOptionalPrinterColumns("agent");
   let finish!: (value: Printer[]) => void;
   const liveData = new LiveData();
   const { streams, liveUpdates } = streamsOver(liveData);
@@ -15846,6 +15938,7 @@ describe("stable printer column inputs", () => {
   });
 
   it("shows current printer data and agent choices, and translates, from kept columns", async () => {
+    showOptionalPrinterColumns("agent");
     pinPrinterDay();
     const before = currentLocale();
     const liveData = new LiveData();

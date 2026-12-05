@@ -1,7 +1,8 @@
 # Printers
 
 When a printer stops, open **Printers** and choose **Show only these** to see the printers that
-need attention. Check **Status** for the printer’s condition and **Pending jobs** for the count.
+need attention. **Status** shows what happened and how many jobs are waiting. **Prints** lists the
+tills and prep stations that use the printer. **Reached through** names the print agent.
 
 ## Add a printer {#add-printer}
 
@@ -110,8 +111,8 @@ or A4 printer. If printing failed or the queue says **May have printed**, check 
 **Orders** to send the invoice again.
 
 If an A4 job says **Held** because the printer is out of paper, add paper and let the job finish.
-Check **Pending jobs** and **Last printed** in the **Printers** tab to see what is waiting and when
-the printer last finished a job.
+Check **Last printed** in the **Printers** tab to see when a printer last finished a job. Open
+**Customise columns** to add **Pending jobs** and see how many jobs are waiting.
 
 Drawer commands cannot be resent. If the till shows **Drawer didn’t open**, check the printer’s
 power and connection, then use **Open drawer** if you still need it open. If no result was

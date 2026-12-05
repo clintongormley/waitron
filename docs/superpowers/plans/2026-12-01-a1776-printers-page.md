@@ -245,7 +245,9 @@ at 12:11 and 12:14. See the spec’s decision 7.
 - In `printers-screen.ts` reuse `wt-tabs`, `wt-data-table`, the queue's dot shape, and the
   profile and station reads. Add decision 5's lead and move Add beside the title on all tabs.
   Keep direct URLs, the no-active-agent default and still-applicable table preferences. Show
-  Name, Status, Prints, Reached through, Last printed and the row menu. Put attention first with
+  Name, Status, Prints, Reached through, Last printed and the row menu by default. Keep Paper,
+  Last seen by and Pending jobs in the column chooser, per the owner's 5 December decision in
+  the spec. Put attention first with
   `rowGroup` and use `chooseFilter` for Show only these. Extend `wt-banner` with icon and
   message slots and a link-style or secondary action, including a demo example. The queue cut
   will reuse it. Cover drawing, sorting and filtering in the screen suites.

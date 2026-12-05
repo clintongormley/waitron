@@ -83,6 +83,10 @@ The printers, tickets and agents in the frames are invented to show every state.
      count moves into the Status cell.
    - "Last seen by" is gone. Today it names the agent that delivered the last job
      (`lastPrintAgentId`), which is what **Reached through** now says.
+
+   **5 December, owner decision relayed by the watcher at 12:27.** The five frame columns are
+   the default. Paper, Last seen by and Pending jobs stay available in the column chooser. Where
+   an observation is missing, its cell shows a dash.
 7. **Status is a word with a coloured dot, and a short second line when there is something to say.**
    - The dot uses the job list's shape. The printer list takes its amber (`#c98a00`) and green
      (`#2d934b`) from frame `p1` in light mode. In dark mode amber is `#f2b24c` and green is `#4ac08d`.

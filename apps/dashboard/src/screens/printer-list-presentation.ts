@@ -1,11 +1,14 @@
 import type { DataTableColumn } from "@waitron/ui";
 import { formatClockTime } from "@waitron/shared";
-import { css, html, nothing } from "lit";
+import { css, html, nothing, type TemplateResult } from "lit";
 import type {
   DiscoveredPrinter,
   PagePrinterJobSummary,
   PagePrinterRow,
+  PrintAgentRow,
   Printer,
+  PrinterProfileOffer,
+  PrinterStationName,
 } from "../api/printing-api.js";
 import type { StringKey } from "../i18n/strings.js";
 import { fill, t } from "../i18n/t.js";
@@ -18,7 +21,6 @@ export const printerListStyles = css`
   }
   wt-data-table::part(printer-name) {
     --wt-action-text-align: start;
-    --wt-button-justify: start;
     --wt-button-padding-inline: 0px;
     --wt-color-text: var(--wt-color-primary-text);
   }
@@ -271,6 +273,77 @@ export function printerListName(row: PrinterTableRow): string {
 
 export function printerLastPrinted(at: string | null): string {
   return at === null ? t("printers.last_seen_never") : formatRecentMinute(at);
+}
+
+export function printerReach(
+  row: PrinterTableRow,
+  agents: PrintAgentRow[],
+  discovered: DiscoveredPrinter[],
+): string {
+  if (row.kind === "a4") return row.row.agentName ?? "—";
+  const printer = row.printer;
+  if (printer.transport === "cloud_poll") return "—";
+  if (printer.transport === "network_tcp") {
+    return agents.find((agent) => agent.id === printer.lastPrintAgentId)?.name ?? "—";
+  }
+  let report: DiscoveredPrinter | undefined;
+  for (const device of discovered) {
+    if (device.printerId === printer.id && (!report || device.lastSeenAt > report.lastSeenAt)) {
+      report = device;
+    }
+  }
+  return report?.agentName
+    ? fill("printers.list_reached_through_transport", {
+        agent: report.agentName,
+        transport: printer.transport === "usb" ? "USB" : "Bluetooth",
+      })
+    : "—";
+}
+
+export function printerUses(
+  row: PrinterTableRow,
+  profiles: PrinterProfileOffer[],
+  stations: PrinterStationName[],
+  usageRead: ReadonlySet<"profiles" | "stations">,
+): TemplateResult | string {
+  const assigned =
+    row.kind === "a4"
+      ? profiles.filter((offer) => offer.pagePrinterId === row.row.id)
+      : profiles.filter((offer) => offer.printerId === row.printer.id);
+  const profileNames = (role: PrinterProfileOffer["roles"][number]) =>
+    [
+      ...new Set(
+        assigned.filter((offer) => offer.roles.includes(role)).map((offer) => offer.profileName),
+      ),
+    ].sort((a, b) => a.localeCompare(b));
+  const uses: [StringKey, string[]][] = [];
+  if (row.kind === "a4") {
+    uses.push(["printers.list_full_invoices", profileNames("invoice")]);
+  } else {
+    const id = row.printer.id;
+    const receipts = profileNames("receipt");
+    const slips = profileNames("payment_slip");
+    if (
+      receipts.length > 0 &&
+      receipts.length === slips.length &&
+      receipts.every((name, i) => name === slips[i])
+    ) {
+      uses.push(["printers.list_receipts_and_slips", receipts]);
+    } else {
+      uses.push(["printers.use_receipt", receipts], ["printers.use_payment_slip", slips]);
+    }
+    uses.push([
+      "printers.list_kitchen_tickets",
+      stations.filter(({ printerId }) => printerId === id).map(({ stationName }) => stationName),
+    ]);
+  }
+  const lines = uses.filter(([, names]) => names.length > 0);
+  if (lines.length > 0) {
+    return html`${lines.map(([label, names]) => html`<div>${fill("printers.used_by_profile", { profile: t(label), uses: names.join(", ") })}</div>`)}`;
+  }
+  return usageRead.has("profiles") && (row.kind === "a4" || usageRead.has("stations"))
+    ? html`<span part="printer-meta">${t("printers.list_prints_nothing")}</span>`
+    : "—";
 }
 
 export function printerListRows(
