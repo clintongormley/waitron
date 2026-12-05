@@ -5,19 +5,33 @@ This file holds the evidence behind the UI-facing conventions in the repo root `
 recovery page: the regressions, measurements and pointers that paid for each rule. `CLAUDE.md` or its
 `.claude/rules/` files keep the one-line version of each rule and point here for the rest.
 
-## Refusals name a self-service next step
+## Refusals say what failed; the screen shows the choices left
 
-Owner decision, 2026-10-25, sharpened at 14:02 CET: “Never send the user to talk to somebody else.
-Explain the situation, ask for an admin login (if appropriate) and let the user make the choice.”
-The owner also asked: “what if the person running setup is the previous person who installed
-waitron? What are they supposed to do?”
+<a id="refusals-name-a-self-service-next-step"></a>
 
-A refusal explains what happened and what each available choice does. If a choice needs more
-rights, offer administrator or owner sign-in there. Let the person choose, including a safe Stop
-before anything destructive. “Contact support”, “ask your administrator” and “ask whoever
-installed” do not provide a self-service remedy. The only exception is a state only a product bug
-can cause: establish that at its site and identify it as a fault in Waitron. No guard enforces this
-rule.
+A refusal names what failed, in the person's terms. It does not tell them what to do instead: no
+“Use Cancel… and order it again”, no “Check the floor plan before trying again”. The screen keeps
+the choices left visible as controls: an administrator or owner sign-in in place where a choice
+needs more rights, and a safe Stop before anything destructive. A failure with no known cause says
+only “Request unsuccessful, please try again.” Never send the person to somebody else: “Contact
+support”, “ask your administrator” and “ask whoever installed” are refusals of that kind. The only
+exception is a state only a product bug can cause: establish that at its site and identify it as a
+fault in Waitron. No guard enforces this rule.
+
+Owner decision, 2026-12-05, after reviewing #5044's “Use Cancel… and order it again”: “I said to
+you that we should always give somebody a route they can take to solve the problem. And you've
+taken that to say I must always tell somebody what's going to happen or what they can do. And
+that's not necessarily correct, because you can't guess what their intentions are necessarily. So
+instead what should happen is you give a clear error message, this thing failed, and the UI should
+make it obvious what choices are left, rather than you going, oh, so you can do this instead.”
+Earlier the same morning, of the message for a failure with no known cause: “for the generic
+message, let's avoid too many details and just say something like request unsuccessful, please try
+again.” This replaced the 2026-10-25 reading that a refusal explains what each choice does.
+
+Owner decision, 2026-10-25, sharpened at 14:02 CET, which still holds where it says who is asked
+and who chooses: “Never send the user to talk to somebody else. Explain the situation, ask for an
+admin login (if appropriate) and let the user make the choice.” The owner also asked: “what if the
+person running setup is the previous person who installed waitron? What are they supposed to do?”
 
 A second exception, the owner's of 2026-10-28 (A1127 Q4): the till and handheld full-disk warning
 keeps «Tell a manager». A waiter at a stopped till has no step of their own to take, and the
@@ -43,6 +57,10 @@ nowhere to go because its printer is disabled, the dialog says only that
 `apps/dashboard/src/i18n/strings.ts`). The owner's words: “i don't think we need to tell them how
 to reenable an inactive printer. presumably it has been disabled for a reason. just say the
 printer is disabled”.
+
+Since 2026-12-05 the third and fourth exceptions are the general rule: no refusal names a next
+step. The second still stands as an exception, because «Tell a manager» sends the person to
+somebody else.
 
 The dashboard's full-screen warning opens the manager sign-in in place when the current person
 cannot open Box status (`#diskStopScreen` in `apps/dashboard/src/dashboard-app.ts`).

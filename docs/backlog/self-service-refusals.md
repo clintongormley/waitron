@@ -15,6 +15,11 @@ No row establishes that a product bug is the only possible cause. No bug-only ex
 
 ## Owner correction, 2026-10-25
 
+_2026-12-05, A1878: the owner corrected the rule again. A refusal says what failed and never what
+to do instead; the screen keeps the choices left visible as controls. Where an entry below asks for
+a message that names or explains a next step, read it under the
+[current rule](../developers/conventions-ui.md#refusals-say-what-failed-the-screen-shows-the-choices-left)._
+
 At 14:02 CET the owner clarified: “Never send the user to talk to somebody else. Explain the
 situation, ask for an admin login (if appropriate) and let the user make the choice.”
 The [house rule](../developers/conventions-ui.md#refusals-name-a-self-service-next-step) now
