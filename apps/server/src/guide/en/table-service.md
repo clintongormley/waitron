@@ -1370,8 +1370,8 @@ after this**. If the guest wants a separate document, choose **Separate receipt*
 **Part payment**. Press **Pay** with the amount shown, then choose Cash or card. For a card tip on this
 payment, choose **Add a tip**.
 
-In **Items**, tap a row to choose all its portions. Use **−** and **+** below it to change the
-count. A dish sold by weight is paid whole. Tap **Pay for …** when it shows the price, then check
+In **Items**, check the options and extras under the dish name so you can pick the right
+dishes. Tap a row to choose all its portions, then use **−** and **+** to change the count. A dish sold by weight is paid whole. Tap **Pay for …** when it shows the price, then check
 the dishes before taking payment. Use **Back** from the review to change your picks in **Items**.
 Use it again to see all the payment choices. Your picks stay selected if you return to **Items**.
 Choosing every dish pays the whole bill. After an Items payment at a table confirms,

@@ -472,7 +472,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   [spec](superpowers/specs/2026-12-04-a1851-devices-and-pairing-design.md).
 
 - **Till and handheld redesign, passes 1 and 2: the floor, the order, the menu and payment
-  (TILL-REDESIGN-1).** Selecting one unit of a dish with options in **Items** is still open.
+  (TILL-REDESIGN-1).**
   The booking card and seating a booking from the till in §9.7 remain open.
   On the floor, rotating and taking off joined tables and the new seats and Split questions remain open.
   [Spec](superpowers/specs/2026-11-26-till-handheld-redesign-design.md) · [Detail](backlog/till.md#till-and-handheld-redesign-passes-1-and-2-the-floor-the-order-the-menu-and-payment-till-redesign-1)

@@ -23,12 +23,15 @@ import {
   choosePayMethod,
   choosePayWay,
   invoiceOf,
+  line,
   lock,
   money,
   openDialog,
   openTable,
   paella,
   payDishCheckbox,
+  payDishRow,
+  payDishStepper,
   paymentOf,
   press,
   takeBillPaymentFromDialog,
@@ -414,6 +417,78 @@ describe("till-app: Pay for items on a bill of their own", () => {
     expect(inDialog(el, '[data-quiet-pay-way="items"]')).not.toBeNull();
   });
 
+  it("names saved choices and reviews one of three matching burger portions", async () => {
+    const lines = [1, 2, 3, 4].flatMap((portion) => {
+      const lineNo = portion * 2 - 1;
+      return [
+        line({
+          lineNo,
+          name: "Burger",
+          productId: "burger",
+          portion: true,
+          unitPriceGross: "12.00",
+          optionSnapshots: [
+            {
+              listName: { en: "Doneness" },
+              listCustomerName: null,
+              listKitchenName: null,
+              labelName: { en: portion === 4 ? "Well done" : "Medium" },
+              labelCustomerName: { en: "Guest wording" },
+              labelKitchenName: "Kitchen wording",
+            },
+          ],
+          note: "Kitchen note",
+        }),
+        line({
+          lineNo: lineNo + 1,
+          parentLineNo: lineNo,
+          name: "Cheese",
+          productId: "cheese",
+          unitPriceGross: "1.00",
+        }),
+      ];
+    });
+    const previewItemPayment = vi.fn(async (_id: string, { picks }: ItemPaymentRequest) => {
+      const amount = ["0.00", "13.00", "26.00", "39.00"][picks.length]!;
+      return itemsPreview({ total: amount, applied: amount });
+    });
+    const { el } = await mountApp({
+      getBillBalance: vi
+        .fn()
+        .mockResolvedValue(balanceOf({ total: "52.00", outstanding: "52.00" })),
+      getTabLines: vi.fn().mockResolvedValue({ lines, revision: 1 }),
+      previewItemPayment,
+    });
+    await chooseItems(el, [1]);
+    const payment = dialog(el)!;
+    const medium = payDishRow(payment, 1)!;
+    const wellDone = payDishRow(payment, 7)!;
+    expect(text(medium.shadowRoot!.querySelector('[part="description"]'))).toBe("Medium · Cheese");
+    expect(text(wellDone.shadowRoot!.querySelector('[part="description"]'))).toBe(
+      "Well done · Cheese",
+    );
+    expect(medium.amount).toBe(money("39.00"));
+    expect(wellDone.amount).toBe(money("13.00"));
+
+    const stepper = payDishStepper(payment, 1);
+    const decrease = stepper.shadowRoot!.querySelector<HTMLButtonElement>('[data-step="-1"]')!;
+    expect(decrease.getAttribute("aria-label")).toContain("Burger · Medium · Cheese");
+    for (const remaining of [2, 1]) {
+      await expect.poll(() => decrease.disabled).toBe(false);
+      await userEvent.click(decrease);
+      await expect.poll(() => stepper.value).toBe(remaining);
+    }
+    await reviewItems(el);
+
+    const row = dialog(el)!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-dish-pick-row"]>(
+      "[data-items-review] wt-dish-pick-row",
+    )!;
+    expect(row.quantity).toBe("1");
+    expect(row.description).toBe("Medium · Cheese");
+    expect(text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("13.00"));
+    expect(previewItemPayment.mock.lastCall?.[1].picks).toEqual([{ lineId: "line-1" }]);
+  });
+
   it("pays for two dishes in cash on a bill of their own, shows its receipt, then the table's bill", async () => {
     const owing = billOf({ workingOrderId: "wo-5", billNumber: 2, outstanding: "20.00" });
     let paid = false;
@@ -447,7 +522,23 @@ describe("till-app: Pay for items on a bill of their own", () => {
         paid ? balanceOf({ total: "90.00", outstanding: "90.00" }) : balanceOf(),
       ),
       getTabLines: vi.fn(async () => ({
-        lines: paid ? bill120.slice(0, 3) : bill120,
+        lines: (paid ? bill120.slice(0, 3) : bill120).map((dish) =>
+          dish === chuleton
+            ? {
+                ...dish,
+                optionSnapshots: [
+                  {
+                    listName: { en: "Doneness" },
+                    listCustomerName: null,
+                    listKitchenName: null,
+                    labelName: { en: "Rare" },
+                    labelCustomerName: null,
+                    labelKitchenName: null,
+                  },
+                ],
+              }
+            : dish,
+        ),
         revision: 1,
       })),
     });
@@ -505,6 +596,9 @@ describe("till-app: Pay for items on a bill of their own", () => {
       chuleton.name,
       ensalada.name,
     ]);
+    const steak = remainingDishes[1]!;
+    await steak.updateComplete;
+    expect(text(steak.shadowRoot!.querySelector('[part="description"]'))).toBe("Rare");
     const firstDish = remainingDishes[0]!;
     await firstDish.updateComplete;
     const row = firstDish.shadowRoot!.querySelector<HTMLElement>('[part="row"]')!;

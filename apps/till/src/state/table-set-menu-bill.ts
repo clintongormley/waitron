@@ -11,7 +11,7 @@ import type { DraftPreview, DraftPreviewLine } from "../api/drafts-api.js";
 import type { PartyBill } from "../api/floor-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import type { TillZoneMenu } from "../api/menu-api.js";
-import { optionNames } from "../widgets/option-snapshot.js";
+import { optionNames, savedDishChoices } from "../widgets/option-snapshot.js";
 import { lineProductName } from "../widgets/product-name.js";
 import { tabLineGross } from "./adjust-target.js";
 import { draftLinePrice, panelTotal } from "./draft-layout.js";
@@ -177,7 +177,7 @@ export function tableSetMenuBill(
       place,
       unsent: false,
       cancelled: Number(cancelled) > 0 && Number(active) === 0,
-      options: [...optionNames(line.optionSnapshots), ...children.map(nameOf)],
+      options: savedDishChoices(line.optionSnapshots, children.map(nameOf)),
       lineIds: [line.id],
       extraIds: children.map(({ id }) => id),
     };

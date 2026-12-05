@@ -123,12 +123,13 @@ function remainingDishes(
   return html`<section class="items-paid-remaining">
     <h2>${label}</h2>
     ${payPortionGroups(lines).map((group) => {
-      const { name, quantity, total } = group[0]!;
+      const { name, description, quantity, total } = group[0]!;
       const grouped = group.length > 1;
       return html`<wt-dish-pick-row
         .displayOnly=${true}
         ?highlighted=${group.some(({ lineId }) => addedLines?.has(lineId) === true)}
         .label=${name}
+        .description=${description ?? ""}
         .quantity=${formatDecimalInput(grouped ? String(group.length) : quantity, currentLocale())}
         .amount=${money(grouped ? sumDecimals(group.map((line) => decimal(line.total))) : total)}
       ></wt-dish-pick-row>`;

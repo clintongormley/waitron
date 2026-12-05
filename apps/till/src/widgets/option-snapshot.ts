@@ -35,3 +35,10 @@ export function optionAnswers(
 export function optionNames(snapshots: readonly OptionSnapshot[] = []): string[] {
   return snapshots.map(({ labelName }) => Object.values(labelName)[0] ?? "").filter(Boolean);
 }
+
+export function savedDishChoices(
+  snapshots: readonly OptionSnapshot[] | undefined,
+  extraNames: readonly string[],
+): string[] {
+  return [...optionNames(snapshots), ...extraNames];
+}
