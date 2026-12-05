@@ -158,7 +158,7 @@ async function printedItems(saleId: string): Promise<string[]> {
   const first = rules.at(-2)! + 1;
   return [
     ...lines.slice(first, total + 1).filter((line) => line !== "" && !/^-+$/u.test(line)),
-    ...lines.slice(total + 1).filter((line) => /^\d+ ?% /u.test(line)),
+    ...lines.slice(total + 1).filter((line) => /^(?:[A-Z] )?\d+ ?% /u.test(line)),
   ];
 }
 
@@ -219,11 +219,17 @@ describe("money given back on a set menu", () => {
     expect(await rowsOf(correctiveId)).toEqual([
       { name: "Lemonade", lineGross: -200, setMenuPart: -200, vatRate: 2100 },
     ]);
-    // Its set menu's own row is not on the corrective, so the line prints its amount.
+    // The 14.00 receipt is restated as 12.00: the roll prints the set menu as sold with the share
+    // given back under it, and the 21% rate less the lemonade's 2.00.
     expect(await printedItems(correctiveId)).toEqual([
-      "Descuento · Lemonade -2,00",
-      "TOTAL -2,00 €",
-      "21% -1,65 -0,35 -2,00",
+      "1 Soup A",
+      "1 Hake A",
+      "1 Lemonade B",
+      "1 Lunch menu 14,00",
+      "Descuento -2,00",
+      "TOTAL 12,00 €",
+      "A 10% 10,65 1,07 11,72",
+      "B 21% 0,23 0,05 0,28",
     ]);
     const emailed = await inTx(venue, (tx) =>
       readReceiptEmailDocument(venue.backend, tx, venue.cfg, correctiveId),
