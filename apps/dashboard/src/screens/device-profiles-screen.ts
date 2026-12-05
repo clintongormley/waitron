@@ -488,7 +488,7 @@ export const profileSettingFields: readonly ProfileSetting[] = [
         orderingProfile(p) &&
         (flag !== "run-the-pass" || tillKitchenKind(screens, p.capabilities) === "pass"),
     ),
-    key: `tillCapability.${flag}`,
+    key: `${sharedDisplayMay(flag) ? "tillCapability" : "capability"}.${flag}`,
   })),
   ...(["kitchen", "capabilities"] as const).flatMap((tab): ProfileSetting[] => [
     profileField(

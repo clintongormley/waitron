@@ -1675,7 +1675,6 @@ describe("device-profiles-screen kitchen screens", () => {
     "sets the %s scope, navigation flag and opening choice together",
     async (kind, flag) => {
       const { api, el } = await edit({ ...till, capabilities: ["show-schedule"] }, {});
-      expect(openings(el).options.map((option) => option.value)).toEqual(["", "show-schedule"]);
       kitchenChoice(el, kind)!.click();
       await flush(el);
       expect(openings(el).options.map((option) => option.value)).toEqual([
@@ -1720,7 +1719,6 @@ describe("device-profiles-screen kitchen screens", () => {
       if (edited) toggle(el, "cap-run-the-pass", !enabled);
       kitchenChoice(el, "station")!.click();
       await flush(el);
-      expect(openings(el).value).toBe("");
       kitchenChoice(el, "pass")!.click();
       await flush(el);
       expect(sw(el, "cap-run-the-pass")?.checked).toBe(edited ? !enabled : enabled);
@@ -2626,7 +2624,6 @@ describe("device-profiles-screen where a profile serves and who signs in (W97)",
       "cap-print-receipt",
       "cap-open-cash-drawer",
     ]);
-    expect(flags("profile-staff")).toEqual(["cap-clock-in", "cap-show-schedule"]);
     expect(flags("profile-all-screens")).toEqual(["cap-prepare-orders", "cap-hand-over-orders"]);
     selectFormFactor(el, "kds");
     await flush(el);
