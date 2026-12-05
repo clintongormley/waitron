@@ -1,6 +1,6 @@
 # A1854 Part 2 — Card readers: the list, matched to Devices (plan)
 
-Status: written for the watcher's approval; freshly read (CHANGE, no Critical; all five Important and four Minor findings folded in). Spec:
+Status: cleared by the watcher 2026-12-06 00:54 for 2a and 2b's Other card machines box (Q1 (c), Q2 yes; Q3 with the owner, so 2b's phone rows wait for that answer); the watcher's plan read's four changes (`~/waitron-campaign/receipts/watcher-plan-reads/2026-12-06-a2.md`) are folded in below. Spec:
 [2026-12-04-a1854-card-readers-design.md](../specs/2026-12-04-a1854-card-readers-design.md), Part 2
 (frames `r1.png`, `r1-dark.png`, `r2.png` in
 `~/waitron-campaign-shared/mockups/2026-12-04-a1854-card-readers/`; the owner's answer to frame
@@ -28,7 +28,15 @@ does not change the Devices page. Lane D's A1851 entry gets one line naming the 
   server, Last seen.
 - **2b — phone rows and Other card machines** (Tasks 5–6).
 
-Each leaves `main` working on its own. 2b starts after 2a lands.
+Each leaves `main` working on its own. 2b starts after 2a lands; its phone rows (Task 5) wait
+for the owner's answer to Q3, its Other card machines box (Task 6) does not.
+
+**Sizes (estimates, lines added):**
+
+| PR | Production | Tests | Test support | Docs |
+| -- | ---------- | ----- | ------------ | ---- |
+| 2a | ~330 (≈150 of it moved out of `payments-screen.ts`, so ≈180 net): title-row style 30, `table-tools.ts` 15, `inherited-mark.ts` 45, day-only mode in `wt-relative-time` 40, `reader-list-columns.ts` 170, server 20, strings and API type 15 | ~330: `wt-relative-time` 110, `table-tools` 25, `inherited-mark` 40, card readers 120, server 35 | ~40 changed lines (the `deviceNames`/`deviceCount` fixtures renamed to `usedBy`) | ~25 (`shared-pieces.md`, lane D's A1851 line) |
+| 2b | ~110: `phone-row.ts` 50, card readers phone columns 40, Other card machines box 20 | ~110 | none | ~10 |
 
 ## What stays until Part 5
 
@@ -65,9 +73,11 @@ each column's `filter` and `choosable`, and `viewKey` only when it is true. With
 `#orderedColumns`, lines 1449–1455) with no control to change them; saved filters already do
 nothing once a column offers no choices (`#offered`, 1841–1843).
 
-Tests: 8 readers, no search field, no filter button, no column chooser; 9 readers, all three; a
-saved column order (Battery first) with 3 readers draws the default order (fails if `viewKey` is
-still passed); a live update from 9 readers to 8 drops the tools and draws the default order.
+Tests: the 8-versus-9 cut-off is tested ONCE, in `table-tools.test.ts` (8 false, 9 true). Card
+readers tests only that it uses it: with 9 readers the search field, filter button and column
+chooser are there, with 3 none is; a saved column order (Battery first) with 3 readers draws the
+default order (fails if `viewKey` is still passed); a live update from 9 readers to 3 drops the
+tools and draws the default order.
 
 ## Task 3 — columns (2a)
 
@@ -87,6 +97,7 @@ Order: Name · Provider · Status · Battery · Used by · Last seen · ⋮.
   profile device as a muted "↳ {name}", comma-separated, wrapping, every name shown (no "+1", no
   `title` tooltip). A muted "None" when nothing uses it. Sorted by how many use it, as today.
   Under the table, muted, only when a "↳" is shown: "↳ the device takes it from its profile."
+  The mark and the note are one shared piece (see below), not drawn by Card readers itself.
 - **Last seen:** from the status's `lastSeenAt` (SumUp's `last_activity`,
   `packages/payments-sumup/src/sumup-client.ts:442`; Stripe's, `packages/payments-stripe/src/card-provider.ts:254-256`),
   in the words Q1 settles; a muted "—" when there is none. Sortable by the timestamp. Two frame
@@ -95,16 +106,38 @@ Order: Name · Provider · Status · Battery · Used by · Last seen · ⋮.
   shows "3 Nov"), and an Unknown reader shows "—" (SumUp did not answer, so there is no
   `lastSeenAt`; the frame shows "Yesterday").
 
-"In use by" becomes "Used by" (`payments.reader_col_in_use_by`, EN and ES). The muted "—"/"None"
-and the "↳" mark reuse the style Devices' edit dialog draws for an inherited value (the
-implementer finds it; if none is shareable, the new `reader-list-columns.ts` holds it).
+"In use by" becomes "Used by" (`payments.reader_col_in_use_by`, EN and ES).
 
-Tests (`payments-screen.test.ts` or a new `reader-list-columns.test.ts`): each status word with its
-dot tone; 14% shows the warning dot and 82% none; no battery shows "—"; Used by with one chosen and
-one profile device draws "Waiter 2, ↳ Deli till" with the second muted and the note under the
-table; no profile device, no note; nothing uses it, "None"; three devices all shown; Provider
-column absent with one connected provider and present with two; Last seen absent shows "—";
-an unpaired reader shows "—".
+**The shared "↳" piece.** The dashboard has no "↳" style today (the watcher's read searched and
+found none). New `apps/dashboard/src/widgets/inherited-mark.ts` exports `inheritedMark(name)`
+(the muted "↳ {name}"), `inheritedNote(sentence)` (the muted note under a table, its sentence
+passed in, because Devices' wording differs: "comes from the device's profile.") and the styles
+both need. Card readers uses both; Devices takes them in A1851 Part 4. The muted "—" and "None"
+use the dashboard's existing muted text colour token.
+
+**The day-only Last seen words (Q1 (c)).** Built once in the shared `wt-relative-time`
+(`packages/ui/src/components/wt-relative-time.ts`) as an opt-in boolean, `day-only`, with
+`relativeTime(…, { dayOnly: true })` in `apps/dashboard/src/widgets/relative-time.ts`: "Now" under
+a minute, "N min ago" and "N h ago" within the same calendar day (in the selected zone), then the
+day alone from the previous calendar day ("Yesterday", "3 Nov", from `formatRecentDate`,
+`packages/shared/src/date-time.ts:107`). No other screen changes; Devices' m1 takes the same mode in
+A1851. Its "Now" and "N h ago" words come from `Intl.RelativeTimeFormat` where the runtime has them,
+so no language's words are hard-coded beside the existing ones.
+
+**Which layer tests what.**
+- `wt-relative-time.test.ts` (once): the day-only words — under a minute "Now", minutes, hours,
+  the midnight boundary (23:59 yesterday reads "Yesterday", not "N min ago"), "Yesterday", an
+  older day ("3 Nov"), Spanish, and that the words change when the clock crosses midnight.
+- `table-tools.test.ts` (once): the 8-versus-9 cut-off.
+- `inherited-mark.test.ts` (once): the mark is muted and starts "↳", the note prints the sentence
+  it is given.
+- Card readers (`payments-screen.test.ts` or a new `reader-list-columns.test.ts`) tests only that
+  it uses those pieces, plus its own cases: each status word with its dot tone; 14% shows the
+  warning dot and 82% none; no battery shows "—"; Used by with one chosen and one profile device
+  draws "Waiter 2" then an inherited mark for "Deli till" and the note under the table; no profile
+  device, no note; nothing uses it, "None"; three devices all shown; Provider column absent with
+  one connected provider and present with two; Last seen passes `day-only` to `wt-relative-time`;
+  no `lastSeenAt` shows "—"; an unpaired reader shows "—".
 
 ## Task 4 — the server splits Used by (2a)
 
@@ -178,6 +211,9 @@ Each PR shows its screens beside r1, r1-dark and r2 (1280 and 390, light and dar
 differences listed. Focused tests: the changed dashboard test files, `payments-api.test.ts`'s list
 cases, `scripts/english-only.test.ts` (new strings), `apps/dashboard/src/i18n/box-word.test.ts`.
 Backlog: the A1854 entry's Part 2 line goes when 2b lands.
+
+**`docs/developers/shared-pieces.md`** gains, in the PR that builds each: the title-row style,
+`table-tools`, the "↳" mark and note, and `wt-relative-time`'s day-only mode (2a); `phone-row` (2b).
 
 ## Questions for the watcher
 
