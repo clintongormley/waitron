@@ -293,6 +293,7 @@ export class SetMenusScreen extends LitElement {
       slot=${ifDefined(slot)}
       variant="primary"
       @click=${() => {
+        this.unavailableMenu = false;
         this.creating = true;
       }}
       >${t("menus.add_set_menu")}</wt-button
@@ -345,6 +346,7 @@ export class SetMenusScreen extends LitElement {
                 .columns=${this.#columns[this.layout]}
                 .rowKey=${(menu: DashboardMenuSummary) => menu.id}
                 .rowHref=${(menu: DashboardMenuSummary) => setMenuAddress(menu.id)}
+                .rowLinkDraggable=${false}
                 .rowClick=${(menu: DashboardMenuSummary) => this.#open(menu.id)}
                 .rowClickLabel=${(menu: DashboardMenuSummary) => `${t("menus.open")}: ${menu.name}`}
                 >${this.rows.length ? nothing : this.#add("empty-action")}</wt-data-table

@@ -49,7 +49,9 @@ are relative to this file.
 
 ## From §3: Screens, forms and the dashboard
 
-- **A dashboard item a person opens is a real link to an address that opens it.**
+- **A dashboard item a person opens is a real link to an address that opens it** (owner, 2026-12-04, A1844).
+  The [spec](../../docs/superpowers/specs/2026-12-04-items-open-as-links-design.md) and
+  [backlog](../../docs/backlog.md) describe the rollout. Nothing guards it.
 
 - **New or changed forms use [design-system.md](../../docs/developers/design-system.md) → Forms.**
   Required fields are marked; invalid fields get inline errors and one localized bottom message on its

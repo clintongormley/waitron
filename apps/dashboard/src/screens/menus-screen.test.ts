@@ -1101,11 +1101,21 @@ it("replaces an address naming an unknown menu or tab rather than adding a histo
   const el = await mount(api(), "/menus/menu/menu-gone/view/structure");
   await vi.waitFor(() => expect(location.pathname).toBe("/menus"));
   expect(table(el)).not.toBeNull();
-  expect(text(q(el, '[role="alert"]'))).toBe("Esta carta ya no está disponible.");
+  expect(text(q(el, '[role="alert"]'))).toBe(
+    "Este enlace no corresponde a ninguna carta de esta lista.",
+  );
   cleanupWidgets();
   await mount(api(), "/menus/menu/menu-lunch/view/bogus");
   await vi.waitFor(() => expect(location.pathname).toBe(LUNCH_PATH));
   expect(push).not.toHaveBeenCalled();
+});
+
+it("clears the invalid menu link notice when adding a menu", async () => {
+  const el = await mount(api(), "/menus/menu/menu-gone/view/structure");
+  await vi.waitFor(() => expect(q(el, '[role="alert"]')).not.toBeNull());
+  await chooseOrdinaryMenu(el, headerAdd(el));
+  expect(modal(el, "menu-form").open).toBe(true);
+  expect(q(el, '[role="alert"]')).toBeNull();
 });
 
 it("puts Add menu under the empty menu table's sentence, opening the same form", async () => {
@@ -1333,6 +1343,7 @@ describe("a menus list row", () => {
     const lunch = row(el, "menu-lunch");
     const activator = lunch.querySelector<HTMLAnchorElement>("a.row-activate");
     expect(activator?.getAttribute("href")).toBe(LUNCH_PATH);
+    expect(activator!.draggable).toBe(false);
     expect(activator!.getAttribute("aria-label")).toBe(`${t("menus.open")}: Lunch Menu`);
     expect(lunch.querySelector('[part="name"]')?.tagName).toBe("SPAN");
     activator!.focus();

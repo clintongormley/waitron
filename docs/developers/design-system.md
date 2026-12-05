@@ -2220,7 +2220,8 @@ a click on it reaches that control. A flat table can give each row a `rowHref`. 
 activator one named link. Enter and a plain click call `rowClick` with that link as the opener. The
 browser handles modified clicks, middle-click and the link menu. Blank space in a pinned cell uses
 the same address and gives focus to the named link on a plain click. A row without an address keeps
-its button. Menus and Set menus use the editor address and show their names as text.
+its button. Menus and Set menus use the editor address and show their names as text. Both turn
+off native link dragging with `rowLinkDraggable` so a slight pointer movement still opens the row.
 
 The product editor's **Extras and options** table and its variant table are plain tables, not
 `wt-data-table`s, and their rows open too, through the shared row button below: a click on an
@@ -2372,7 +2373,7 @@ A picture beside the text goes inline with `vertical-align: middle`.
 
 A table given `topAligned` (the `top-aligned` attribute) starts every body cell's content at the
 cell's top instead, the pinned cell included; its headings keep the baseline. Menus and Set menus
-set it. There the name and the row menu are a `--wt-tap-min` tall
+set it. In Menus the name and the row menu are a `--wt-tap-min` tall
 with their text centred, so the state's first line is pushed down by half of `--wt-tap-min` less one
 line: on a list wider than a phone the name, the state and the row menu start on one line, whatever
 lines follow the state's first. Guards: the `topAligned` case in

@@ -1246,7 +1246,8 @@ test("opens a flat row through its named link and keeps a button for a row witho
   const root = el.shadowRoot!;
   const link = page.getByRole("link", { name: "Open Food" });
   await expect.element(link).toHaveAttribute("href", "/items/food");
-  const anchor = link.element();
+  const anchor = link.element() as HTMLAnchorElement;
+  expect(anchor.draggable).toBe(true);
   await userEvent.click(link);
   expect(open.mock.calls).toEqual([[rows[0], anchor]]);
   expect(root.activeElement).toBe(anchor);
@@ -1290,11 +1291,15 @@ test("a pinned cell keeps its own controls and offers its row's link in the visi
   const primary = page.getByRole("link", { name: "Open Food" }).element();
   const cell = row.querySelector('td[data-pinned="end"]')!;
   const button = cell.querySelector("button")!;
+  root.querySelector(".scroll")!.scrollLeft = 80;
   const { left, top } = box(cell);
-  const hit = root.elementFromPoint(left + 3, top + 3);
-  expect(
-    row.querySelector("a[href='/another-item']")!.getBoundingClientRect().right,
-  ).toBeGreaterThan(left + 3);
+  const other = box(row.querySelector("a[href='/another-item']")!);
+  const x = left + 3;
+  const y = other.top + other.height / 2;
+  const position = { x: x - left, y: y - top };
+  expect(x).toBeGreaterThan(other.left);
+  expect(x).toBeLessThan(other.right);
+  const hit = root.elementFromPoint(x, y);
   expect(hit).toBeInstanceOf(HTMLAnchorElement);
   expect(hit).not.toBe(primary);
   expect(hit?.getAttribute("href")).toBe("/items/food");
@@ -1303,7 +1308,26 @@ test("a pinned cell keeps its own controls and offers its row's link in the visi
   await userEvent.click(button);
   expect(action).toHaveBeenCalledOnce();
   expect(open).not.toHaveBeenCalled();
-  await userEvent.click(cell, { position: { x: 3, y: 3 }, force: true });
+  el.addEventListener("auxclick", (event) => event.preventDefault(), { once: true });
+  await userEvent.click(cell, { position, button: "middle", force: true });
+  expect(root.activeElement).not.toBe(hit);
+  expect(open).not.toHaveBeenCalled();
+  await userEvent.click(cell, { position, force: true });
   expect(open.mock.calls).toEqual([[rows[0], primary]]);
   expect(root.activeElement).toBe(primary);
+});
+
+test("opens a linked row when the pointer moves slightly during a click", async () => {
+  const open = vi.fn();
+  const el = await table({
+    rowClick: open,
+    rowLinkDraggable: false,
+    rowHref: (row: Row) => `/items/${row.id}`,
+  });
+  const anchor = el.shadowRoot!.querySelector('tr[data-row-key="food"] a.row-activate')!;
+  await userEvent.dragAndDrop(anchor, anchor, {
+    sourcePosition: { x: 8, y: 12 },
+    targetPosition: { x: 20, y: 12 },
+  });
+  expect(open.mock.calls).toEqual([[rows[0], anchor]]);
 });

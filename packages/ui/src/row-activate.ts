@@ -15,6 +15,7 @@ export interface RowActivateOptions {
 interface RowLinkOptions {
   label: string;
   href: string;
+  draggable?: boolean;
   onClick: (opener: HTMLElement) => void;
   test?: string;
 }
@@ -109,6 +110,7 @@ export function rowActivate(options: RowActivateOptions | RowLinkOptions): Templ
       aria-label=${label}
       data-test=${test ?? nothing}
       href=${options.href}
+      draggable=${options.draggable ?? nothing}
       data-own-click
       @click=${(event: MouseEvent) =>
         followRowLink(event, () => options.onClick(event.currentTarget as HTMLElement))}

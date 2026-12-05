@@ -161,6 +161,7 @@ it("opens the set menu at list heading height with Back beside its name", async 
   const listHeight = root.querySelector("h1")!.parentElement!.getBoundingClientRect().height;
   const link = table.shadowRoot!.querySelector<HTMLAnchorElement>("a.row-activate");
   expect(link?.getAttribute("href")).toBe("/set-menus/menu/daily");
+  expect(link!.draggable).toBe(false);
   expect(link!.getAttribute("aria-label")).toBe("Open: Daily menu");
   expect(link!.closest("tr")!.querySelector('[part="name"]')?.tagName).toBe("SPAN");
   const push = vi.spyOn(history, "pushState");

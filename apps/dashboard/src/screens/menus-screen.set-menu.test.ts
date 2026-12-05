@@ -249,10 +249,20 @@ it.each([
   expect(location.pathname).toBe(list);
   expect(page.getByRole("alert").element().textContent?.trim()).toBe(
     heading === "Menus"
-      ? "This menu is no longer available."
-      : "This set menu is no longer available.",
+      ? "This link does not point to a menu in this list."
+      : "This link does not point to a set menu in this list.",
   );
   expect(client.readSetMenu).not.toHaveBeenCalled();
+});
+
+it("clears the invalid set menu link notice when adding a set menu", async () => {
+  await mount("/set-menus/menu/unknown");
+  const notice = page.getByRole("alert");
+  await expect.element(notice).toBeVisible();
+  await page.getByRole("button", { name: "Add set menu", exact: true }).click();
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect.element(notice).not.toBeInTheDocument();
+  expect(location.pathname).toBe("/set-menus");
 });
 
 it("opens the set menu editor at its own address", async () => {

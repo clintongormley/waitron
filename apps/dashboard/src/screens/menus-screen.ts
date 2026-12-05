@@ -2073,6 +2073,7 @@ export class MenusScreen extends LitElement {
       slot=${ifDefined(slot)}
       variant="primary"
       @click=${(event: Event) => {
+        this.unavailableMenu = false;
         this.#addOpener = event.currentTarget as HTMLElement;
         void this.#openMenuForm(null);
       }}
@@ -2150,6 +2151,7 @@ export class MenusScreen extends LitElement {
                 )}
                 .rowKey=${(menu: MenuRow) => menu.id}
                 .rowHref=${(menu: MenuRow) => tabAddress(menu.id, "structure")}
+                .rowLinkDraggable=${false}
                 .rowClick=${(menu: MenuRow) => this.#open(menu.id)}
                 .rowClickLabel=${(menu: MenuRow) => `${t("menus.open")}: ${menu.name}`}
                 .emptyMessage=${emptyMessage}
