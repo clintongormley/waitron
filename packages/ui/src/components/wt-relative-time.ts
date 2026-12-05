@@ -3,6 +3,7 @@ import {
   formatAbsoluteTime,
   formatClockTime,
   formatElapsedAgo,
+  formatRecentDate,
   formatRecentMinute,
 } from "@waitron/shared";
 import { LitElement, css, html, nothing } from "lit";
@@ -36,24 +37,29 @@ function readCountdown(ahead: number): {
   return { value: Math.floor(ahead / size), unit, changesIn: ahead % size || 1 };
 }
 
+const MINUTE = 60_000;
+const HOUR = 3_600_000;
 const DAY = 86_400_000;
 /** The longest wait `setTimeout` keeps; a longer one fires at once. */
 const LONGEST_WAIT = 2 ** 31 - 1;
 
+function untilNextDay(now: number, timeZone: string | undefined): number {
+  const today = calendarDateKey(now, timeZone);
+  let lastToday = now;
+  // The local day can last more than 24 hours when the clock goes back.
+  let firstLaterDate = now + 2 * DAY;
+  while (firstLaterDate - lastToday > 1) {
+    const middle = lastToday + Math.floor((firstLaterDate - lastToday) / 2);
+    if (calendarDateKey(middle, timeZone) === today) lastToday = middle;
+    else firstLaterDate = middle;
+  }
+  return firstLaterDate - now;
+}
+
 function calendarChange(at: number, now: number, timeZone: string | undefined): number | null {
   const day = calendarDateKey(at, timeZone);
   const today = calendarDateKey(now, timeZone);
-  if (Date.parse(today) - Date.parse(day) <= DAY) {
-    let lastToday = now;
-    // The local day can last more than 24 hours when the clock goes back.
-    let firstLaterDate = now + 2 * DAY;
-    while (firstLaterDate - lastToday > 1) {
-      const middle = lastToday + Math.floor((firstLaterDate - lastToday) / 2);
-      if (calendarDateKey(middle, timeZone) === today) lastToday = middle;
-      else firstLaterDate = middle;
-    }
-    return firstLaterDate - now;
-  }
+  if (Date.parse(today) - Date.parse(day) <= DAY) return untilNextDay(now, timeZone);
   const year = today.slice(0, 4);
   if (!day.startsWith(year)) return null;
   const newYear = Date.UTC(Number(year) + 1, 0, 1);
@@ -61,6 +67,35 @@ function calendarChange(at: number, now: number, timeZone: string | undefined): 
   const localTime = formatClockTime(newYear, timeZone);
   const offset = Date.parse(`${localDay}T${localTime}:00Z`) - newYear;
   return Math.min(newYear - offset - now, LONGEST_WAIT);
+}
+
+/** "Now" under a minute, then whole minutes or whole hours within the day, then the day alone. */
+function readDayOnly(
+  at: number,
+  now: number,
+  locale: string,
+  timeZone: string | undefined,
+): Omit<Reading, "exact"> {
+  const elapsed = now - at;
+  if (elapsed < MINUTE) {
+    const word = new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(0, "second");
+    return {
+      words: word.charAt(0).toLocaleUpperCase(locale) + word.slice(1),
+      changesIn: MINUTE - elapsed,
+    };
+  }
+  if (calendarDateKey(at, timeZone) !== calendarDateKey(now, timeZone)) {
+    return {
+      words: formatRecentDate(at, locale, { now: new Date(now), timeZone }),
+      changesIn: calendarChange(at, now, timeZone),
+    };
+  }
+  const unit = elapsed < HOUR ? MINUTE : HOUR;
+  const counted = elapsed - (elapsed % unit);
+  return {
+    words: formatElapsedAgo(now - counted, now, locale),
+    changesIn: Math.min(unit - (elapsed % unit), untilNextDay(now, timeZone)),
+  };
 }
 
 @customElement("wt-relative-time")
@@ -109,6 +144,9 @@ export class WtRelativeTime extends LitElement {
   @property({ type: Boolean }) future = false;
   /** From a day ago, show its date and time in the selected zone. */
   @property({ type: Boolean }) calendar = false;
+  /** For a last-seen time: minutes and hours only within the same day in the selected zone, then
+   * the day alone. Takes the place of `future` and `calendar`. */
+  @property({ type: Boolean, attribute: "day-only" }) dayOnly = false;
   /** Replaced by a test, or by a screen whose own clock is replaced. */
   @property({ attribute: false }) now = (): Date => new Date();
 
@@ -161,6 +199,10 @@ export class WtRelativeTime extends LitElement {
     const clock = this.now();
     const now = clock.getTime();
     const exact = formatAbsoluteTime(at, locale, { timeZone });
+    if (this.dayOnly) {
+      this.#reading = { ...readDayOnly(at, now, locale, timeZone), exact };
+      return;
+    }
     if (this.calendar && !this.future && now - at >= DAY) {
       this.#reading = {
         words: formatRecentMinute(at, locale, { now: clock, timeZone }),
