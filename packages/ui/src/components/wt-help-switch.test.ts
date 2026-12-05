@@ -93,6 +93,22 @@ test("paints from the tokens", async () => {
   expect(buttonOf(el).querySelector("wt-icon")!.getAttribute("name")).toBe("help");
 });
 
+test.each(["light", "dark"] as const)(
+  "draws the pressed icon in the button's word colour in the %s theme",
+  async (theme) => {
+    const el = (await mount("<wt-help-switch></wt-help-switch>")) as WtHelpSwitch;
+    host.setAttribute("data-theme", theme);
+    setHelpMode(true);
+    await el.updateComplete;
+    const icon = iconOf(el) as HTMLElement & { updateComplete: Promise<unknown> };
+    await icon.updateComplete;
+    const button = getComputedStyle(buttonOf(el));
+    const fill = getComputedStyle(icon.shadowRoot!.querySelector("path")!).fill;
+    expect(fill).toBe(button.color);
+    expect(fill).not.toBe(button.backgroundColor);
+  },
+);
+
 test("takes the app's word for Help", async () => {
   const el = (await mount('<wt-help-switch label="Ayuda"></wt-help-switch>')) as WtHelpSwitch;
   expect(buttonOf(el).getAttribute("aria-label")).toBe("Ayuda");

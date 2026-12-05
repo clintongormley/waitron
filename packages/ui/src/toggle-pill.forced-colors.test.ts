@@ -39,3 +39,23 @@ test("a keyboard-focused pill that is on is ringed in the theme's highlight colo
   const at = await elementPixels(wrapper);
   expect(at(box.left + box.width / 2, box.top - 3)).toEqual(highlight);
 });
+
+test("an on pill still looks different from an off one", async () => {
+  const wrapper = await mount("<div></div>");
+  const root = wrapper.attachShadow({ mode: "open" });
+  root.adoptedStyleSheets = [togglePillStyles.styleSheet!];
+  render(
+    html`<div class="toggle-pills" role="group" aria-label="Dietary">
+      ${togglePill({ label: "Halal", pressed: false, onClick: () => {} })}
+      ${togglePill({ label: "Vegan", pressed: true, onClick: () => {} })}
+    </div>`,
+    root,
+  );
+  const [off, on] = [...root.querySelectorAll<HTMLButtonElement>("button")];
+  const at = await elementPixels(wrapper);
+  const inside = (b: HTMLButtonElement) => {
+    const box = b.getBoundingClientRect();
+    return at(box.left + box.width / 2, box.top + 3);
+  };
+  expect(inside(on!)).not.toEqual(inside(off!));
+});
