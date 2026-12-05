@@ -389,7 +389,10 @@ describe("till-floor-screen: dragging on today's plan", () => {
       .mockRejectedValueOnce({ code: "merge.seats_required", status: 400 })
       .mockRejectedValueOnce({ code: "floor_plan.invalid", status: 400, field: "side" });
     const el = await mount([planned("t1", 2), planned("t2", 20)], api);
-    for (const words of ["Enter the seats for this merge", "Something went wrong, try again"]) {
+    for (const words of [
+      "Enter the seats for this merge",
+      "Request unsuccessful, please try again.",
+    ]) {
       await drop(el, { tableId: "t2", x: 5, y: 3, targetId: "t1" });
       await settle(el);
       el.shadowRoot!.querySelector("till-today-seats-dialog")!.dispatchEvent(
@@ -416,7 +419,7 @@ describe("till-floor-screen: dragging on today's plan", () => {
     for (let attempt = 0; attempt < 2; attempt++) {
       await drop(el, { tableId: "t1", x: 12, y: 5, targetId: null });
       await settle(el);
-      expect(refusal(el)).toBe("Something went wrong, try again");
+      expect(refusal(el)).toBe("Request unsuccessful, please try again.");
       expect(drawnAt(el, "t1")).toBe(2);
     }
     expect(api.moveToday).toHaveBeenCalledTimes(2);

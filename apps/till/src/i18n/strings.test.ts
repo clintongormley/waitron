@@ -5,12 +5,15 @@ import { helpEs } from "./help-strings.js";
 import { catalogues, en, es, type StringKey } from "./strings.js";
 
 it.each([
-  ["en-GB", "Sales and tax", "Card readers"],
-  ["es-ES", "Ventas e impuestos", "Lectores de tarjetas"],
-])("points staff to the renamed dashboard pages in %s", (locale, reportSection, readers) => {
-  expect(catalogues[locale]?.["bill_pay.card_recovery"]).toContain(reportSection);
-  expect(codeMessage("reader.not_found", locale)).toContain(readers);
-});
+  ["en-GB", "Check card payments / sign in", "Card readers"],
+  ["es-ES", "Comprobar pagos con tarjeta / acceder", "Lectores de tarjetas"],
+])(
+  "names the card recovery link and card reader settings in %s",
+  (locale, recoveryLabel, readers) => {
+    expect(catalogues[locale]?.["bill_pay.card_recovery_open"]).toBe(recoveryLabel);
+    expect(codeMessage("reader.not_found", locale)).toContain(readers);
+  },
+);
 
 /**
  * The permanent-refusal messages, checked as prose in every language the till ships. `sale.refused`
@@ -22,29 +25,19 @@ describe("the permanent-refusal messages", () => {
   it.each([
     [
       "en-GB",
-      "No sale was recorded. Trying again without changes will not help.",
-      "No invoice was recorded. Trying again without changes will not help.",
-      "for the tax agency",
-      "If it has a full invoice, check its customer's details; if they are right, this is a fault in Waitron.",
+      "The invoice record could not be saved for the tax agency. No sale was recorded. Any charge made on the card terminal still stands.",
+      "The till could not complete this order because its invoice record could not be saved for the tax agency. No invoice was recorded. Trying again without changes will not help. If it has a full invoice, check its customer's details; if they are right, this is a fault in Waitron.",
     ],
     [
       "es-ES",
-      "No se ha registrado la venta. Volver a intentarlo sin hacer cambios no servirá de nada.",
-      "No se ha registrado ninguna factura. Volver a intentarlo sin hacer cambios no servirá de nada.",
-      "para Hacienda",
-      "Si lleva factura completa, revisa los datos del cliente; si son correctos, es un fallo de Waitron.",
+      "No se ha podido guardar el registro de facturación para Hacienda. No se ha registrado la venta. Si ya se hizo un cobro en el datáfono, no se ha anulado.",
+      "La caja no ha podido completar este pedido porque no se ha podido guardar su registro de facturación para Hacienda. No se ha registrado ninguna factura. Volver a intentarlo sin hacer cambios no servirá de nada. Si lleva factura completa, revisa los datos del cliente; si son correctos, es un fallo de Waitron.",
     ],
-  ])(
-    "explains why retrying a permanent refusal in %s will not help",
-    (locale, saleOutcome, placeOutcome, filing, nextStep) => {
-      const catalogue = catalogues[locale];
-      expect(catalogue?.["sale.refused"]).toContain(saleOutcome);
-      expect(catalogue?.["place.refused"]).toContain(placeOutcome);
-      expect(catalogue?.["place.refused"]).toContain(filing);
-      expect(catalogue?.["sale.refused"]).toContain(nextStep);
-      expect(catalogue?.["place.refused"]).toContain(nextStep);
-    },
-  );
+  ])("describes the permanent sale and order refusals in %s", (locale, sale, place) => {
+    const catalogue = catalogues[locale];
+    expect(catalogue?.["sale.refused"]).toBe(sale);
+    expect(catalogue?.["place.refused"]).toBe(place);
+  });
 
   it.each([
     ["en-GB", /terminal/i, /nothing was charged/i],
@@ -271,33 +264,15 @@ describe("the words for an order's item counts", () => {
   });
 });
 
-describe("the advice for a whole payment refused while an unanswered bill payment holds the bill", () => {
-  it.each(["en-GB", "es-ES"])(
-    "bill_pay.unconfirmed_elsewhere (%s) names the button that reopens that payment, then Check again",
-    (locale) => {
-      const strings = catalogues[locale]!;
-      const message = strings["bill_pay.unconfirmed_elsewhere"]!;
-      expect(message).toContain(strings["action.pay"]!);
-      expect(message.toLowerCase()).not.toContain(strings["bill_pay.way_items"]!.toLowerCase());
-      expect(message).toContain(strings["bill_pay.recheck"]!);
-      expect(message.indexOf(strings["action.pay"]!)).toBeLessThan(
-        message.indexOf(strings["bill_pay.recheck"]!),
-      );
-    },
-  );
-
-  it.each(["en-GB", "es-ES"])(
-    "bill_pay.unconfirmed_elsewhere_handheld (%s) names a handheld's Pay button, then Check again",
-    (locale) => {
-      const strings = catalogues[locale]!;
-      const message = strings["bill_pay.unconfirmed_elsewhere_handheld"]!;
-      expect(message).toContain(strings["action.pay"]!);
-      expect(message).not.toContain(strings["bill_pay.way_items"]!);
-      expect(message.indexOf(strings["action.pay"]!)).toBeLessThan(
-        message.indexOf(strings["bill_pay.recheck"]!),
-      );
-    },
-  );
+describe("the refusal for a whole payment while another payment is unconfirmed", () => {
+  it.each([
+    ["en-GB", "A payment on this bill could not be confirmed."],
+    ["es-ES", "Un pago de esta cuenta no se ha podido confirmar."],
+  ])("describes the unconfirmed payment on a till and handheld in %s", (locale, wording) => {
+    const strings = catalogues[locale]!;
+    expect(strings["bill_pay.unconfirmed_elsewhere"]).toBe(wording);
+    expect(strings["bill_pay.unconfirmed_elsewhere_handheld"]).toBe(wording);
+  });
 
   it.each(["bill_pay.unconfirmed_elsewhere", "bill_pay.unconfirmed_elsewhere_handheld"] as const)(
     "%s calls it a payment in Spanish, as bill_pay.unconfirmed does",
@@ -392,11 +367,6 @@ describe("the “Check the time” button", () => {
     expect(en["staff_notice.check_time"]).toBe("Check the time");
     expect(es["staff_notice.check_time"]).toBe("Comprobar la hora");
   });
-
-  it.each(["sale.clock_unusable_check"] as const)("%s names the button by its label", (key) => {
-    expect(en[key]).toContain(`“${en["staff_notice.check_time"]}”`);
-    expect(es[key]).toContain(`«${es["staff_notice.check_time"]}»`);
-  });
 });
 
 describe("the no-prep-station refusal that names its dishes", () => {
@@ -420,13 +390,10 @@ describe("clock-stopped payment guidance", () => {
   it("keeps the whole-order unusable-clock reason on the retry path", () => {
     const key = "sale.charged_clock_unusable";
     expect(es[key]).toContain("Cobrado con tarjeta, pero el pago no se ha registrado:");
-    expect(es[key]).toContain("No vuelvas a cobrar");
-    expect(es[key]).toContain("vuelve a intentar este pago");
-    expect(es[key]).toContain("sin cobrar otra vez");
+    expect(es[key]).toContain("Registrar este pago no vuelve a cobrar la tarjeta.");
   });
   it.each(["bill_pay.charged_clock_unusable"] as const)("keeps %s on automatic recovery", (key) => {
     expect(es[key]).toContain("Cobrado con tarjeta, pero el pago no se ha registrado:");
-    expect(es[key]).toContain("No vuelvas a cobrar");
     expect(es[key]).toContain("registra automáticamente");
     expect(es[key]).not.toContain("vuelve a intentar");
   });
@@ -506,7 +473,7 @@ it("says the only receipt printer is switched off, and to print elsewhere, in bo
   ]);
 });
 
-describe("till texts say where a problem is put right", () => {
+describe("till messages name the problem or the available control", () => {
   const sendsElsewhere = /manager|whoever|encargado|responsable/i;
   it.each([
     ["venue.time_zone_confirm", "dashboard", "panel"],
@@ -518,8 +485,7 @@ describe("till texts say where a problem is put right", () => {
     ],
     ["card.pending_check", "under Check card payments", "en Comprobar pagos con tarjeta"],
     ["adjust.no_reasons", "under Cancellations and discounts", "en Cancelaciones y descuentos"],
-    ["sale.clock_unusable", "under Box status", "en Estado del servidor"],
-    ["bill_pay.card_pending", "under Check card payments", "en Comprobar pagos con tarjeta"],
+    ["bill_pay.card_pending", "{amount} is held", "en esta cuenta hasta que termine"],
     ["bill_pay.pending_where", "under Check card payments", "en Comprobar pagos con tarjeta"],
     ["bill_refund.pending", "under Check card payments", "en Comprobar pagos con tarjeta"],
     [
@@ -534,7 +500,7 @@ describe("till texts say where a problem is put right", () => {
     ],
     ["staff_notice.see_box_status", "Box status", "Estado del servidor"],
   ] as const)(
-    "%s says where it is put right and sends nobody elsewhere",
+    "%s names the expected detail and sends nobody elsewhere",
     (key, enPlace, esPlace) => {
       const english = catalogues["en-GB"]?.[key as StringKey];
       const spanish = catalogues["es-ES"]?.[key as StringKey];

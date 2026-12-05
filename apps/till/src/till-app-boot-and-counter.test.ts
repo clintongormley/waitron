@@ -2623,9 +2623,7 @@ describe("till-app simplified-invoice limit", () => {
     c.store.addProduct(c.products[0]!, "1");
     emit(c, "confirm-payment", { method: "cash", amount: "5" });
     await flush(el);
-    expect(said(el)).toBe(
-      "El pedido pasaría de 3010,00 €, el límite de una factura simplificada. Elige Factura completa para añadir los datos del cliente o quita artículos.",
-    );
+    expect(said(el)).toBe("El pedido pasaría de 3010,00 €, el límite de una factura simplificada.");
     expect(c.store.lines).toHaveLength(1);
   });
 
@@ -2647,11 +2645,11 @@ describe("till-app simplified-invoice limit", () => {
   it.each([
     [
       "en-GB",
-      "This payment cannot issue a full invoice. An order with nothing to pay cannot have one. Otherwise, open the order on the Counter and pay it with Pay to issue the invoice.",
+      "This payment cannot issue a full invoice. An order with nothing to pay cannot have one.",
     ],
     [
       "es-ES",
-      "Este cobro no puede emitir una factura completa. Un pedido sin nada que cobrar no puede tenerla. Si no es el caso, abre el pedido en el Mostrador y cóbralo con Cobrar para emitir la factura.",
+      "Este cobro no puede emitir una factura completa. Un pedido sin nada que cobrar no puede tenerla.",
     ],
   ])("explains the counter F1 refusal in %s and keeps its basket", async (locale, message) => {
     try {

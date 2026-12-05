@@ -144,8 +144,8 @@ texto, quizá de una versión más reciente del servidor.
 Si una acción dice **No se ha guardado: el servidor no tiene espacio en disco. Avisa al encargado.**,
 avisa al encargado y espera a que se libere espacio antes de reintentarlo. Que se rechace la
 impresión de un ticket o justificante, o la apertura del cajón, no anula un pago; no lo cobres otra
-vez. Si el mensaje dice que se ha cobrado la tarjeta, sigue sus instrucciones de recuperación en
-lugar de volver a cobrar.
+vez. Si el mensaje dice que se ha cobrado la tarjeta, no vuelvas a cobrar.
+Si aparece **Comprobar pagos con tarjeta / acceder**, abre la revisión de pagos del panel.
 
 ## Cuando se detiene la facturación por un conflicto de identidad {#invoice-conflict}
 

@@ -55,7 +55,7 @@ for (const locale of ["en", "es"] as const) {
     const actions = el.shadowRoot!.querySelector<HTMLElement & { error: string }>(
       "wt-form-actions",
     )!;
-    expect(actions.error).toBe(`${t(key)} ${t("bill_pay.card_recovery")}`);
+    expect(actions.error).toBe(t(key));
     const link = el.shadowRoot!.querySelector<HTMLAnchorElement>("a[data-recovery]")!;
     expect(link.getAttribute("href")).toBe("/check-card-payments");
     expect(link.textContent).toBe(t("bill_pay.card_recovery_open"));

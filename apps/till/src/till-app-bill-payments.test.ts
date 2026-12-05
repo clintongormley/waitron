@@ -2874,7 +2874,7 @@ describe("till-app: a bill payment's refusals and retries", () => {
     expect(dialog(el)!.shadowRoot!.querySelector('[data-pay-line="1"]')).toBeNull();
   });
 
-  it("a cash contribution refused for a full disk says not to take payment", async () => {
+  it("a cash contribution refused for a full disk says the sale was not recorded", async () => {
     const takeBillPayment = vi.fn().mockRejectedValue({ code: "storage.disk_full", status: 507 });
     const { el } = await mountApp({ takeBillPayment });
     await openTable(el);
@@ -2885,7 +2885,7 @@ describe("till-app: a bill payment's refusals and retries", () => {
     expect(inDialog(el, "wt-form-actions")!.error).toBe(t("sale.disk_full"));
   });
 
-  it("points a cash contribution's clock refusal at Check the time while the box offers it", async () => {
+  it("names the clock date when a cash contribution is refused and Check the time is available", async () => {
     setLocale("en-GB");
     const takeBillPayment = vi.fn().mockRejectedValue({
       code: "clock.unusable",
@@ -6750,9 +6750,7 @@ describe("till-app: a bill payment on the card reader", () => {
         onReader("received", "received", { received: "40.00", outstanding: "80.00" }),
       );
     const el = await takeOnReader(takeBillPayment);
-    expect(inDialog(el, "wt-form-actions")!.error).toBe(
-      `${t("sale.charged_disk_full")} ${t("bill_pay.card_recovery")}`,
-    );
+    expect(inDialog(el, "wt-form-actions")!.error).toBe(t("sale.charged_disk_full"));
     expect(dialog(el)!.confirmationLocked).toBe(true);
     expect(sent()).toHaveLength(1);
     expect(inDialog(el, "a[data-recovery]")?.getAttribute("href")).toBe("/check-card-payments");
@@ -6800,16 +6798,12 @@ describe("till-app: a bill payment on the card reader", () => {
     });
     const el = await takeOnReader(takeBillPayment, { getBillBalance });
 
-    expect(inDialog(el, "wt-form-actions")!.error).toBe(
-      `${t("sale.charged_disk_full")} ${t("bill_pay.card_recovery")}`,
-    );
+    expect(inDialog(el, "wt-form-actions")!.error).toBe(t("sale.charged_disk_full"));
     expect(dialog(el)!.confirmationLocked).toBe(true);
     await press(el, "[data-pay-confirm]");
     expect(sent()[1]).toEqual(sent()[0]);
     expect(dialog(el)!.confirmationLocked).toBe(true);
-    expect(inDialog(el, "wt-form-actions")!.error).toBe(
-      `${t("sale.charged_disk_full")} ${t("bill_pay.card_recovery")}`,
-    );
+    expect(inDialog(el, "wt-form-actions")!.error).toBe(t("sale.charged_disk_full"));
     await press(el, "[data-pay-confirm]");
     expect(sent()[2]).toEqual(sent()[0]);
     expect(dialog(el)!.confirmationLocked).toBe(false);
@@ -6889,17 +6883,13 @@ describe("till-app: a bill payment on the card reader", () => {
       status: 507,
     });
     const el = await takeOnReader(takeBillPayment);
-    expect(inDialog(el, "wt-form-actions")!.error).toBe(
-      `${t("sale.charged_disk_full")} ${t("bill_pay.card_recovery")}`,
-    );
+    expect(inDialog(el, "wt-form-actions")!.error).toBe(t("sale.charged_disk_full"));
 
     await closeBillPay(el);
     expect(dialog(el)).toBeNull();
     await openDialog(el, "share");
 
-    expect(inDialog(el, "wt-form-actions")!.error).toBe(
-      `${t("sale.charged_disk_full")} ${t("bill_pay.card_recovery")}`,
-    );
+    expect(inDialog(el, "wt-form-actions")!.error).toBe(t("sale.charged_disk_full"));
     expect(sent()).toHaveLength(1);
   });
 
@@ -6919,9 +6909,7 @@ describe("till-app: a bill payment on the card reader", () => {
     await press(el, "[data-pay-confirm]");
     expect(sent()[1]).toEqual(sent()[0]);
     expect(dialog(el)!.confirmationLocked).toBe(true);
-    expect(inDialog(el, "wt-form-actions")!.error).toBe(
-      `${t("sale.charged_disk_full")} ${t("bill_pay.card_recovery")}`,
-    );
+    expect(inDialog(el, "wt-form-actions")!.error).toBe(t("sale.charged_disk_full"));
   });
 
   it.each([
@@ -6935,7 +6923,7 @@ describe("till-app: a bill payment on the card reader", () => {
         .mockRejectedValueOnce({ code: "sale.charged_not_recorded", reason, status: 409 })
         .mockRejectedValueOnce({ code: "server.internal", status: 500 });
       const el = await takeOnReader(takeBillPayment);
-      const expected = `${t(key)} ${t("bill_pay.card_recovery")}`;
+      const expected = t(key);
       expect(inDialog(el, "wt-form-actions")!.error).toBe(expected);
       await press(el, "[data-pay-confirm]");
       expect(sent()[1]).toEqual(sent()[0]);
@@ -6982,9 +6970,7 @@ describe("till-app: a bill payment on the card reader", () => {
       });
       const el = await takeOnReader(takeBillPayment, { getBillBalance });
       await press(el, "[data-pay-confirm]");
-      expect(inDialog(el, "wt-form-actions")!.error).toBe(
-        `${t("sale.charged_disk_full")} ${t("bill_pay.card_recovery")}`,
-      );
+      expect(inDialog(el, "wt-form-actions")!.error).toBe(t("sale.charged_disk_full"));
       expect(dialog(el)!.confirmationLocked).toBe(true);
       expect(sent()[1]).toEqual(sent()[0]);
       await press(el, "[data-pay-confirm]");
@@ -7389,7 +7375,7 @@ describe("till-app: a bill payment on the card reader", () => {
         } else if (stopError !== undefined || stopOutcome === "unknown") {
           expect(status).toContain(t("bill_pay.stop_unknown"));
         } else if (stopOutcome === "unavailable") {
-          expect(status).toContain("You can try cancelling on the reader.");
+          expect(status?.trim()).toBe("The reader is not ready to cancel.");
         } else {
           expect(status).toContain(
             stopOutcome === "requested" ? "Stop requested" : "Could not stop the reader",

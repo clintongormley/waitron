@@ -79,8 +79,8 @@ const cases = [
   ...["lost_card", "stolen_card", "pickup_card"].map((failureReason) => ({
     outcome: "declined" as const,
     failureReason,
-    en: "Card declined: the bank asks you to keep this card. Do not retry.",
-    es: "Tarjeta rechazada: el banco pide que retengas la tarjeta. No reintentes el pago.",
+    en: "Card declined: the bank asks you to keep this card.",
+    es: "Tarjeta rechazada: el banco pide que retengas la tarjeta.",
     retry: false,
   })),
   {
@@ -202,8 +202,8 @@ const moreReasons = [
   },
   {
     codes: ["offline_pin_required", "online_or_offline_pin_required"],
-    en: "Card declined: insert the card and enter its PIN",
-    es: "Tarjeta rechazada: inserta la tarjeta e introduce el PIN",
+    en: "Card declined: this payment requires the card’s PIN.",
+    es: "Tarjeta rechazada: este pago requiere el PIN de la tarjeta.",
   },
   {
     codes: ["pin_try_exceeded"],

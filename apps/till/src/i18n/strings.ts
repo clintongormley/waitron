@@ -34,11 +34,9 @@ export const en = {
     "Could not send the report. Clear the description to try sending just the diagnostics, or download a copy.",
 
   "recovery.open": "Open recovery",
-  "recovery.issuance_stopped":
-    "New invoices are stopped. Open recovery with the current master key.",
-  "recovery.charged": "Card charged. Do not charge again.",
-  "recovery.manual_card":
-    "If you already charged a card on a separate terminal, refund it there before trying this sale again.",
+  "recovery.issuance_stopped": "New invoices are stopped.",
+  "recovery.charged": "Card charged.",
+  "recovery.manual_card": "Any charge made on the card terminal still stands.",
   "offline.title": "Can't reach the box.",
   "first_read.floor_failed": "The tables could not be loaded.",
   "first_read.drawer_failed": "The drawer could not be loaded.",
@@ -644,14 +642,14 @@ export const en = {
   "override.sheet_authorise": "Authorise",
   // Tenders
   "tender.cash": "Cash",
-  "tender.cash_at_till": "This device does not take cash. Take cash at a till.",
-  "tender.owed_read_failed": "Could not check what is still owed. Nothing was taken. Try again.",
+  "tender.cash_at_till": "This device does not take cash.",
+  "tender.owed_read_failed": "Could not check what is still owed. Nothing was taken.",
   "tender.nothing_owed":
     "This order is not waiting to be paid here: it may have been paid or changed on another device. Nothing was taken.",
   "tender.owed_changed":
-    "Payment not recorded: what is still owed on this order changed before it was sent. Press Cash again to see the new amount.",
+    "Payment not recorded: what is still owed on this order changed before it was sent.",
   "tender.owed_changed_manual_card":
-    "Payment not recorded: what is still owed on this order changed before it was sent. If you already charged a card on the terminal, refund it there. Press Card again (Other card machine, on a till with a card reader) to see the new amount.",
+    "Payment not recorded: what is still owed on this order changed before it was sent. Any charge made on the card terminal still stands.",
   "tender.card": "Card",
   "invoice.full": "Full invoice",
   "invoice.retry_original": "Retry original",
@@ -1158,8 +1156,7 @@ export const en = {
   // Integrated card terminal
   "card.collecting": "Tap or insert card…",
   "card.cancel": "Cancel",
-  "card.capture_warning":
-    "The reader was asked for {requested} and took {actual}. Check the bill balance before taking another payment.",
+  "card.capture_warning": "The reader was asked for {requested} and took {actual}.",
   "card.declined": "Card declined",
   "card.no_answer": "The card reader did not answer",
   "card.pending_check":
@@ -1167,7 +1164,7 @@ export const en = {
   "card.insufficient_funds": "Card declined: not enough funds",
   "card.expired": "Card declined: card expired",
   "card.wrong_pin": "Card declined: wrong PIN",
-  "card.keep_card": "Card declined: the bank asks you to keep this card. Do not retry.",
+  "card.keep_card": "Card declined: the bank asks you to keep this card.",
   "card.authentication": "Card declined: authentication required",
   "card.limit": "Card declined: card limit reached",
   "card.unsupported_purchase": "Card declined: this purchase is not supported",
@@ -1180,7 +1177,7 @@ export const en = {
   "card.invalid_amount": "Card declined: amount not allowed",
   "card.wrong_expiry": "Card declined: wrong expiry date",
   "card.bank_no_answer": "Card declined: the bank did not answer",
-  "card.pin_required": "Card declined: insert the card and enter its PIN",
+  "card.pin_required": "Card declined: this payment requires the card’s PIN.",
   "card.pin_limit": "Card declined: too many PIN attempts",
   "card.processing_error": "Card declined: the payment could not be processed",
   "card.not_permitted": "Card declined: this payment is not permitted",
@@ -1198,8 +1195,7 @@ export const en = {
   "profile.title": "This device's profile",
   "profile.label": "Device profile",
   "profile.switch": "Switch",
-  "tender.tip_not_recorded":
-    "This tip cannot be recorded on this bill. If you already charged it, refund the extra on the other card machine, clear Tip and record the rest. If nothing was owed, refund the whole charge. If you did not take a tip, clear Tip and record the payment. Do not charge the card again.",
+  "tender.tip_not_recorded": "The card was charged, but the tip cannot be recorded on this bill.",
   "profile.payment_recovery":
     "Use Check card payments / sign in to see its outcome, then try Switch again. Cancel keeps the current profile.",
   "profile.order_open": "Park or clear the order in progress before switching profile.",
@@ -2119,40 +2115,38 @@ export const en = {
   // Errors
   "pin.invalid": "Wrong PIN, try again",
   "pin.throttled": "Too many wrong PINs. Wait a moment, then try again",
-  "sale.error": "Could not complete the sale, try again",
-  "sale.payment_in_flight": "A card payment for this order is in progress. Wait for it to finish.",
-  "sale.email_unavailable_print":
-    "To finish this sale now, open Full invoice and, under Send the invoice, choose Print it if shown, then Receipt printer.",
+  "sale.error": "Request unsuccessful, please try again.",
+  "sale.payment_in_flight": "A card payment for this order is in progress.",
+  "sale.email_unavailable_print": "This invoice cannot be sent by email.",
   // A PERMANENT refusal, unlike `sale.error`: retrying cannot work. It must never say nothing was
   // charged, because a settle path can reach it after a card was already charged on a terminal.
   "sale.refused":
-    "The invoice record could not be saved for the tax agency. No sale was recorded. Trying again without changes will not help. If it has a full invoice, check its customer's details; if they are right, this is a fault in Waitron. If you already charged a card on the terminal, refund it there.",
+    "The invoice record could not be saved for the tax agency. No sale was recorded. Any charge made on the card terminal still stands.",
   // Their "tell a manager" is the owner's stated exception to never sending the person elsewhere: a
   // waiter at a stopped till has no step of their own (2026-11-06, A1384).
-  "sale.disk_full":
-    "Sale not recorded: the box is out of disk space. Don't take payment until it is fixed; tell a manager.",
+  "sale.disk_full": "Sale not recorded: the box is out of disk space. Tell a manager.",
   "sale.disk_full_manual_card":
-    "Sale not recorded: the box is out of disk space. Don't take payment until it is fixed; tell a manager. If you already charged a card on the terminal, refund it there.",
+    "Sale not recorded: the box is out of disk space. Tell a manager. Any charge made on the card terminal still stands.",
   "sale.charged_disk_full":
-    "Card charged, but the sale is not recorded: the box is out of space. Do not charge again; tell a manager.",
+    "Card charged, but the sale is not recorded: the box is out of disk space. Tell a manager.",
   "sale.chain_handed_over_manual_card":
-    "This box is no longer the main box, so it cannot record this payment. If you already charged a card on the terminal, refund it there. Wait for the till to move to the main box, then try again.",
+    "This box is no longer the main box, so it cannot record this payment. Any charge made on the card terminal still stands.",
   "sale.invoice_changed_manual_card":
-    "This bill's invoice has changed, so this card payment was not recorded. Check its invoice, then record the payment again. Do not charge the card again.",
+    "The card was charged, but the payment was not recorded because this bill's invoice changed.",
   "sale.clock_unusable":
-    "Payment not recorded: the box's clock is wrong (it reads {date}). It can be checked in the dashboard, under Box status. If you already charged a card on the terminal, refund it there.",
+    "Payment not recorded: the box's clock is wrong (it reads {date}). Any charge made on the card terminal still stands.",
   "sale.clock_unusable_check":
-    "Payment not recorded: the box's clock is wrong (it reads {date}). Use “Check the time” at the top of the screen. If you already charged a card on the terminal, refund it there.",
+    "Payment not recorded: the box's clock is wrong (it reads {date}). Any charge made on the card terminal still stands.",
   "sale.charged_clock_unusable":
-    "Card charged, but the payment is not recorded: the box's clock is wrong. Don't charge again. Once it is fixed, try this payment again: it is recorded without charging again.",
+    "Card charged, but the payment is not recorded: the box's clock is wrong. Recording this payment does not charge the card again.",
   "sale.clock_unconfirmed":
-    "Payment not recorded: the box is waiting for its time to be confirmed. The order stays open. Use “Check the time” at the top of the screen.",
+    "Payment not recorded: the box is waiting for its time to be confirmed. The order stays open.",
   "sale.charged_clock_unconfirmed":
-    "Card charged, but the payment is not recorded: the box is waiting for its time to be confirmed. Don't charge again. Once it is confirmed, try this payment again: it is recorded without charging again.",
+    "Card charged, but the payment is not recorded: the box is waiting for its time to be confirmed. Recording this payment does not charge the card again.",
   "bill_pay.charged_clock_unconfirmed":
-    "Card charged, but the payment is not recorded: the box is waiting for its time to be confirmed. Don't charge again. Once it is confirmed, the payment is recorded automatically.",
+    "Card charged, but the payment is not recorded: the box is waiting for its time to be confirmed. Once it is confirmed, the payment is recorded automatically.",
   "bill_pay.charged_clock_unusable":
-    "Card charged, but the payment is not recorded: the box's clock is wrong. Don't charge again. Once it is fixed, the payment is recorded automatically.",
+    "Card charged, but the payment is not recorded: the box's clock is wrong. Once it is fixed, the payment is recorded automatically.",
   "take_payment.not_permitted": "You do not have permission to take payments",
   "reprint.error": "Could not reprint the receipt, try again",
   "reprint_language.title": "Reprint receipt",
@@ -2380,9 +2374,9 @@ export const en = {
   "bill.refund_excess_bill_gone":
     "{bill} has left this table or been paid, so there is nothing to refund here.",
   "sale.over_simplified_limit":
-    "This would take the order over {amount}, the limit for a simplified invoice. Choose Full invoice to add the customer's details, or remove items.",
+    "This would take the order over {amount}, the limit for a simplified invoice.",
   "sale.order_over_simplified_limit":
-    "This order is over {amount}, the limit for a simplified invoice. Choose Full invoice to add the customer's details, or remove items.",
+    "This order is over {amount}, the limit for a simplified invoice.",
   "bill.take_rest": "Take the rest",
   "bill.print": "Print the bill",
   "bill.issued": "Bill issued",
@@ -2495,11 +2489,11 @@ export const en = {
   "bill_pay.no_method": "This device's profile takes no payments.",
   "bill_pay.tendered": "Cash handed over",
   "bill_pay.tendered_invalid": "Enter the cash handed over, such as 50 or 50.00",
-  "bill_pay.tendered_short": "That is less than this payment. Enter the cash handed over",
+  "bill_pay.tendered_short": "That is less than this payment.",
   "bill_pay.cash_exact": "Exact",
   "bill_pay.cash_took": "Took {tendered} · give {change}",
   "bill_pay.cash_took_exact": "Took {tendered} · no change",
-  "bill_pay.cash_bill_changed": "The bill changed. Check the new amounts",
+  "bill_pay.cash_bill_changed": "The bill changed.",
   "bill_pay.card_tip": "Tip on the card (optional)",
   "bill_pay.tip_invalid": "Enter a tip such as 2 or 2.50, or leave it empty",
   "bill_pay.scope_items": "Paying for {items}: {amount}",
@@ -2600,67 +2594,56 @@ export const en = {
     "Own invoice not printed: no receipt printer is assigned to this device",
   "paid.own_invoice_printer_off": "Own invoice not printed: {printer} is switched off",
   "bill_pay.unconfirmed":
-    "This payment could not be confirmed. Check again continues this same payment: if it was not recorded, it may charge the card or record the cash payment.",
-  "bill_pay.unconfirmed_elsewhere":
-    "A payment on this bill could not be confirmed. On the bill, press Pay, then Check again to continue that same payment.",
-  "bill_pay.unconfirmed_elsewhere_handheld":
-    "A payment on this bill could not be confirmed. On the bill, press Pay, then Check again to continue that same payment.",
+    "This payment could not be confirmed. Checking the same payment may complete the card charge or record the cash payment if it did not go through.",
+  "bill_pay.unconfirmed_elsewhere": "A payment on this bill could not be confirmed.",
+  "bill_pay.unconfirmed_elsewhere_handheld": "A payment on this bill could not be confirmed.",
   "bill_pay.unanswered_title": "Payment not confirmed",
   "bill_pay.recheck": "Check again",
   "bill_pay.sending_title": "Waiting for the box",
-  "bill_pay.sending":
-    "A payment on this bill is still waiting for the box. Wait for its answer before taking anything else on this bill.",
-  "bill_pay.reader_not_held":
-    "This device no longer has that card reader. Choose the reader you are using. No card was charged.",
+  "bill_pay.sending": "A payment on this bill is still waiting for the box.",
+  "bill_pay.reader_not_held": "This device no longer has that card reader. No card was charged.",
   "bill_pay.reader_not_held_unknown":
-    "This device no longer has that card reader. Choose the reader you are using. The first payment may have gone through: look at the bill’s payments before taking it again.",
-  "bill_pay.reader_not_shown":
-    "This device shows no card reader ready. Choose the reader you are using. No card was charged.",
+    "This device no longer has that card reader. The first payment may have gone through.",
+  "bill_pay.reader_not_shown": "This device shows no card reader ready. No card was charged.",
   "bill_pay.reader_not_shown_unknown":
-    "This device shows no card reader ready. Choose the reader you are using. The first payment may have gone through: look at the bill’s payments before taking it again.",
+    "This device shows no card reader ready. The first payment may have gone through.",
   "bill_pay.not_checked":
-    "The box could not check this payment. The first payment may have gone through: look at the bill's payments before taking it again.",
-  "bill_pay.ticket_unread":
-    "Payment recorded. The receipt could not be loaded. You can continue serving.",
-  "bill_pay.card_recovery":
-    "Open Check card payments in Sales and tax and sign in to finish recording this payment. Do not take it again.",
+    "The box could not check this payment. The first payment may have gone through.",
+  "bill_pay.ticket_unread": "Payment recorded. The receipt could not be loaded.",
   "bill_pay.card_recovery_open": "Check card payments / sign in",
-  "bill_pay.payment_failed": "This payment is recorded as not taken. You can take it again.",
+  "bill_pay.payment_failed": "This payment is recorded as not taken.",
   "bill_pay.cancel_reader": "Cancel payment",
   "bill_pay.stop_requested": "Stop requested. Checking the payment…",
-  "bill_pay.stop_unavailable": "The reader is not ready to cancel. Check the reader and try again.",
-  "bill_pay.stop_unavailable_at_reader":
-    "The reader is not ready to cancel. You can try cancelling on the reader.",
-  "bill_pay.stop_refused": "Could not stop the reader. You can try cancelling on the reader.",
-  "bill_pay.stop_unknown":
-    "The reader may still be waiting. Check it while the till checks the payment.",
+  "bill_pay.stop_unavailable": "The reader is not ready to cancel.",
+  "bill_pay.stop_unavailable_at_reader": "The reader is not ready to cancel.",
+  "bill_pay.stop_refused": "Could not stop the reader.",
+  "bill_pay.stop_unknown": "The reader may still be waiting.",
   "bill_pay.no_payment_taken": "No payment was taken.",
   "bill_pay.chargeable": "This venue does not take tips, so charge at most {amount} to this card",
   "bill_pay.items_set_menu_dish":
-    "{dishName} was cancelled but is still charged, so it can only be paid for with its set menu. Choose the set menu too, or leave {dishName} on this bill.",
+    "{dishName} was cancelled but is still charged, so it can only be paid for with its set menu.",
   "bill_pay.items_own_bill_printed": "This cancels the existing receipt and reopens the bill.",
   "bill_pay.items_own_bill_printed_full":
     "This cancels the invoice to {customer} with a corrective invoice and reopens the bill.",
   "bill_pay.items_own_receipt": "These dishes move to a bill of their own with its own receipt.",
   "bill_pay.items_rest_stays": "The rest stays on {bill}.",
   "bill_pay.items_invoice_save": "Use for this payment",
-  "bill_pay.items_recipient_invalid":
-    "Check the customer's details for this full invoice: press Change to correct them, then try again.",
+  "bill_pay.items_recipient_invalid": "The customer's details for this full invoice are invalid.",
   "bill_pay.card_declined": "The card was declined.",
   "bill_pay.card_unreachable":
-    "The card reader could not reach the card network, so nothing was taken. Try again, or go back and take cash.",
+    "The card reader could not reach the card network, so nothing was taken.",
   "bill_pay.card_pending":
-    "The card payment is still in progress, so {amount} is held on this bill until it finishes. If it does not finish, it can be cleared in the dashboard, under Check card payments.",
+    "The card payment is still in progress, so {amount} is held on this bill until it finishes.",
   "bill_pay.card_pending_items":
-    "The card payment is still in progress, so {amount} is held, with the items it pays for, on a bill of their own until it finishes. If it does not finish, it can be cleared in the dashboard, under Check card payments.",
+    "The card payment is still in progress, so {amount} is held, with the items it pays for, on a bill of their own until it finishes.",
   "bill_pay.uncertain_title": "We don’t know yet whether it was charged",
   "bill_pay.uncertain":
-    "The reader has not answered. Do not take this guest’s money another way yet: {amount} stays held on the bill and this screen updates itself.",
+    "The reader has not answered. {amount} stays held on the bill and this screen updates itself.",
   "bill_pay.late_received": "The earlier card of {amount} was charged.",
   "bill_pay.late_not_charged": "The earlier card of {amount} was not charged: it is still owed.",
-  "bill_pay.read_failed": "The bill's payments could not be read again. Close and reopen this.",
+  "bill_pay.read_failed": "The bill's payments could not be read again.",
   "bill_pay.invoice_unanswered":
-    "The box did not answer. Check the invoice line before you take payment.",
+    "The box did not answer, so the invoice change could not be confirmed.",
   "bill_pay.paid": "Paid",
   "bill_pay.paid_part": "{paid} of {quantity} paid",
   "bill_pay.payments": "Payments on this bill",
@@ -2926,8 +2909,7 @@ export const en = {
     "The main box is still answering. To move to the spare, hand over from the Servers page on the dashboard.",
   "update.message": "Waitron was updated.",
   "update.reload": "Reload",
-  "sale.unconfirmed":
-    "The box did not answer. Check whether the sale went through before trying again.",
+  "sale.unconfirmed": "The box did not answer. The sale may have gone through.",
   "disk_stop.heading": "Disk full",
   "disk_stop.description": "Waitron cannot operate.",
   "staff_notice.storage.disk_full": "Nothing can be saved: the box is out of space",
@@ -3085,11 +3067,9 @@ export const es: Record<StringKey, string> = {
     "No se ha podido enviar el informe. Borra la descripción para intentar enviar solo los datos de diagnóstico o descarga una copia.",
 
   "recovery.open": "Abrir recuperación",
-  "recovery.issuance_stopped":
-    "La emisión de facturas está detenida. Abre la recuperación con la clave maestra actual.",
-  "recovery.charged": "La tarjeta ya se ha cobrado. No vuelvas a cobrar.",
-  "recovery.manual_card":
-    "Si ya has cobrado con tarjeta en un datáfono independiente, devuelve el importe allí antes de intentar registrar esta venta otra vez.",
+  "recovery.issuance_stopped": "La emisión de facturas está detenida.",
+  "recovery.charged": "La tarjeta ya se ha cobrado.",
+  "recovery.manual_card": "Si ya se hizo un cobro en el datáfono, no se ha anulado.",
   "offline.title": "No se puede conectar con el servidor.",
   "first_read.floor_failed": "No se pudieron cargar las mesas.",
   "first_read.drawer_failed": "No se pudo cargar el cajón.",
@@ -3711,15 +3691,14 @@ export const es: Record<StringKey, string> = {
   "action.authorize": "Autorizar",
   "override.sheet_authorise": "Autorizar",
   "tender.cash": "Efectivo",
-  "tender.cash_at_till": "Este dispositivo no cobra en efectivo. Cobra en efectivo en una caja.",
-  "tender.owed_read_failed":
-    "No se pudo comprobar el importe pendiente. No se ha cobrado nada. Inténtalo de nuevo.",
+  "tender.cash_at_till": "Este dispositivo no cobra en efectivo.",
+  "tender.owed_read_failed": "No se pudo comprobar el importe pendiente. No se ha cobrado nada.",
   "tender.nothing_owed":
     "Este pedido no está pendiente de cobro aquí: puede que se haya cobrado o cambiado en otro dispositivo. No se ha cobrado nada.",
   "tender.owed_changed":
-    "Pago no registrado: lo que queda por pagar de este pedido cambió antes de enviarlo. Pulsa Efectivo otra vez para ver el nuevo importe.",
+    "Pago no registrado: lo que queda por pagar de este pedido cambió antes de enviarlo.",
   "tender.owed_changed_manual_card":
-    "Pago no registrado: lo que queda por pagar de este pedido cambió antes de enviarlo. Si ya has cobrado con tarjeta en el datáfono, devuelve el importe ahí. Pulsa Tarjeta otra vez (Otro datáfono, en una caja con lector de tarjetas) para ver el nuevo importe.",
+    "Pago no registrado: lo que queda por pagar de este pedido cambió antes de enviarlo. Si ya se hizo un cobro en el datáfono, no se ha anulado.",
   "tender.card": "Tarjeta",
   "invoice.full": "Factura completa",
   "invoice.retry_original": "Reintentar original",
@@ -4216,8 +4195,7 @@ export const es: Record<StringKey, string> = {
   "cancel.reason_prompt": "Motivo de la cancelación",
   "card.collecting": "Acerca o inserta la tarjeta…",
   "card.cancel": "Cancelar",
-  "card.capture_warning":
-    "Se pidieron {requested} al lector y cobró {actual}. Comprueba el saldo de la cuenta antes de aceptar otro pago.",
+  "card.capture_warning": "Se solicitaron {requested} al lector y cobró {actual}.",
   "card.declined": "Tarjeta rechazada",
   "card.no_answer": "El lector de tarjetas no ha respondido",
   "card.pending_check":
@@ -4225,8 +4203,7 @@ export const es: Record<StringKey, string> = {
   "card.insufficient_funds": "Tarjeta rechazada: fondos insuficientes",
   "card.expired": "Tarjeta rechazada: tarjeta caducada",
   "card.wrong_pin": "Tarjeta rechazada: PIN incorrecto",
-  "card.keep_card":
-    "Tarjeta rechazada: el banco pide que retengas la tarjeta. No reintentes el pago.",
+  "card.keep_card": "Tarjeta rechazada: el banco pide que retengas la tarjeta.",
   "card.authentication": "Tarjeta rechazada: autenticación necesaria",
   "card.limit": "Tarjeta rechazada: límite de la tarjeta alcanzado",
   "card.unsupported_purchase": "Tarjeta rechazada: esta compra no está permitida",
@@ -4239,7 +4216,7 @@ export const es: Record<StringKey, string> = {
   "card.invalid_amount": "Tarjeta rechazada: importe no permitido",
   "card.wrong_expiry": "Tarjeta rechazada: fecha de caducidad incorrecta",
   "card.bank_no_answer": "Tarjeta rechazada: el banco no ha respondido",
-  "card.pin_required": "Tarjeta rechazada: inserta la tarjeta e introduce el PIN",
+  "card.pin_required": "Tarjeta rechazada: este pago requiere el PIN de la tarjeta.",
   "card.pin_limit": "Tarjeta rechazada: demasiados intentos de PIN",
   "card.processing_error": "Tarjeta rechazada: no se ha podido procesar el pago",
   "card.not_permitted": "Tarjeta rechazada: este pago no está permitido",
@@ -4257,7 +4234,7 @@ export const es: Record<StringKey, string> = {
   "profile.label": "Perfil de dispositivo",
   "profile.switch": "Cambiar",
   "tender.tip_not_recorded":
-    "Esta propina no se puede registrar en esta cuenta. Si ya la has cobrado, devuelve el importe de más en el otro datáfono, borra Propina y registra el resto. Si no se debía nada, devuelve todo el cobro. Si no has cobrado propina, borra Propina y registra el pago. No vuelvas a cobrar la tarjeta.",
+    "Se ha cobrado con tarjeta, pero la propina no se puede registrar en esta cuenta.",
   "profile.payment_recovery":
     "Usa Comprobar pagos con tarjeta / acceder para consultar el resultado y vuelve a pulsar Cambiar. Cancelar mantiene el perfil actual.",
   "profile.order_open": "Aparca o vacía el pedido en curso antes de cambiar de perfil.",
@@ -5171,36 +5148,35 @@ export const es: Record<StringKey, string> = {
   "table.move_dishes_cancelled": "Mueve {dish} con su menú para conservar el cargo.",
   "pin.invalid": "PIN incorrecto, inténtalo de nuevo",
   "pin.throttled": "Demasiados PIN incorrectos. Espera un momento y vuelve a intentarlo",
-  "sale.error": "No se pudo completar la venta, inténtalo de nuevo",
-  "sale.payment_in_flight": "Se está cobrando este pedido con tarjeta. Espera a que termine.",
-  "sale.email_unavailable_print":
-    "Para terminar esta venta ahora, abre Factura completa y, en Enviar la factura, elige Imprimirla si aparece y después Impresora de tickets.",
+  "sale.error": "No se pudo completar la solicitud. Inténtalo de nuevo.",
+  "sale.payment_in_flight": "Se está cobrando este pedido con tarjeta.",
+  "sale.email_unavailable_print": "Esta factura no se puede enviar por correo electrónico.",
   "sale.refused":
-    "No se ha podido guardar el registro de facturación para Hacienda. No se ha registrado la venta. Volver a intentarlo sin hacer cambios no servirá de nada. Si lleva factura completa, revisa los datos del cliente; si son correctos, es un fallo de Waitron. Si ya has cobrado con tarjeta en el datáfono, devuelve el importe ahí.",
+    "No se ha podido guardar el registro de facturación para Hacienda. No se ha registrado la venta. Si ya se hizo un cobro en el datáfono, no se ha anulado.",
   "sale.disk_full":
-    "Venta no registrada: el servidor no tiene espacio en disco. No cobres hasta que se resuelva; avisa al encargado.",
+    "Venta no registrada: el servidor no tiene espacio en disco. Avisa al encargado.",
   "sale.disk_full_manual_card":
-    "Venta no registrada: el servidor no tiene espacio en disco. No cobres hasta que se resuelva; avisa al encargado. Si ya has cobrado con tarjeta en el datáfono, devuelve el importe ahí.",
+    "Venta no registrada: el servidor no tiene espacio en disco. Avisa al encargado. Si ya se hizo un cobro en el datáfono, no se ha anulado.",
   "sale.charged_disk_full":
-    "Cobrado con tarjeta, pero la venta no se ha registrado: el servidor no tiene espacio. No vuelvas a cobrar; avisa al encargado.",
+    "Cobrado con tarjeta, pero la venta no se ha registrado: el servidor no tiene espacio en disco. Avisa al encargado.",
   "sale.chain_handed_over_manual_card":
-    "Este servidor ya no es el servidor principal, así que no puede registrar este pago. Si ya has cobrado con tarjeta en el datáfono, devuelve el importe ahí. Espera a que la caja pase al servidor principal y vuelve a intentarlo.",
+    "Este servidor ya no es el servidor principal, así que no puede registrar este pago. Si ya se hizo un cobro en el datáfono, no se ha anulado.",
   "sale.invoice_changed_manual_card":
-    "La factura de esta cuenta ha cambiado, así que este pago con tarjeta no se ha registrado. Revisa su factura y vuelve a registrar el pago. No vuelvas a cobrar la tarjeta.",
+    "Se ha cobrado con tarjeta, pero el pago no se ha registrado porque cambió la factura de esta cuenta.",
   "sale.clock_unusable":
-    "Pago no registrado: la hora del servidor es incorrecta (marca {date}). Se puede comprobar en el panel, en Estado del servidor. Si ya has cobrado con tarjeta en el datáfono, devuelve el importe ahí.",
+    "Pago no registrado: la hora del servidor es incorrecta (marca {date}). Si ya se hizo un cobro en el datáfono, no se ha anulado.",
   "sale.clock_unusable_check":
-    "Pago no registrado: la hora del servidor es incorrecta (marca {date}). Usa «Comprobar la hora» arriba. Si ya has cobrado con tarjeta en el datáfono, devuelve el importe ahí.",
+    "Pago no registrado: la hora del servidor es incorrecta (marca {date}). Si ya se hizo un cobro en el datáfono, no se ha anulado.",
   "sale.charged_clock_unusable":
-    "Cobrado con tarjeta, pero el pago no se ha registrado: la hora del servidor es incorrecta. No vuelvas a cobrar. Cuando se arregle, vuelve a intentar este pago: se registra sin cobrar otra vez.",
+    "Cobrado con tarjeta, pero el pago no se ha registrado: la hora del servidor es incorrecta. Registrar este pago no vuelve a cobrar la tarjeta.",
   "sale.clock_unconfirmed":
-    "Cobro no registrado: el servidor espera a que se confirme su hora. El pedido sigue abierto. Usa «Comprobar la hora» en la parte superior de la pantalla.",
+    "Cobro no registrado: el servidor espera a que se confirme su hora. El pedido sigue abierto.",
   "sale.charged_clock_unconfirmed":
-    "Tarjeta cobrada, pero el cobro no está registrado: el servidor espera a que se confirme su hora. No cobres otra vez. Cuando esté confirmada, vuelve a intentar este cobro: se registra sin cobrar otra vez.",
+    "Tarjeta cobrada, pero el cobro no está registrado: el servidor espera a que se confirme su hora. Registrar este pago no vuelve a cobrar la tarjeta.",
   "bill_pay.charged_clock_unconfirmed":
-    "Cobrado con tarjeta, pero el pago no se ha registrado: el servidor espera a que se confirme su hora. No vuelvas a cobrar. Cuando esté confirmada, el pago se registra automáticamente.",
+    "Cobrado con tarjeta, pero el pago no se ha registrado: el servidor espera a que se confirme su hora. Cuando esté confirmada, el pago se registra automáticamente.",
   "bill_pay.charged_clock_unusable":
-    "Cobrado con tarjeta, pero el pago no se ha registrado: la hora del servidor es incorrecta. No vuelvas a cobrar. Cuando se arregle, el pago se registra automáticamente.",
+    "Cobrado con tarjeta, pero el pago no se ha registrado: la hora del servidor es incorrecta. Cuando se arregle, el pago se registra automáticamente.",
   "take_payment.not_permitted": "No tienes permiso para cobrar",
   "reprint.error": "No se pudo reimprimir el ticket, inténtalo de nuevo",
   "reprint_language.title": "Reimprimir ticket",
@@ -5426,9 +5402,9 @@ export const es: Record<StringKey, string> = {
   "bill.refund_excess_bill_gone":
     "{bill} ya no está en esta mesa o ya se ha pagado, así que aquí no hay nada que devolver.",
   "sale.over_simplified_limit":
-    "El pedido pasaría de {amount}, el límite de una factura simplificada. Elige Factura completa para añadir los datos del cliente o quita artículos.",
+    "El pedido pasaría de {amount}, el límite de una factura simplificada.",
   "sale.order_over_simplified_limit":
-    "Este pedido supera {amount}, el límite de una factura simplificada. Elige Factura completa para añadir los datos del cliente o quita artículos.",
+    "Este pedido supera {amount}, el límite de una factura simplificada.",
   "bill.take_rest": "Cobrar el resto",
   "bill.print": "Imprimir la cuenta",
   "bill.issued": "Cuenta emitida",
@@ -5540,11 +5516,11 @@ export const es: Record<StringKey, string> = {
   "bill_pay.no_method": "El perfil de este dispositivo no cobra.",
   "bill_pay.tendered": "Efectivo entregado",
   "bill_pay.tendered_invalid": "Introduce el efectivo entregado, como 50 o 50,00",
-  "bill_pay.tendered_short": "Es menos que este pago. Introduce el efectivo entregado",
+  "bill_pay.tendered_short": "Es menos que este pago.",
   "bill_pay.cash_exact": "Exacto",
   "bill_pay.cash_took": "Recibido {tendered} · cambio {change}",
   "bill_pay.cash_took_exact": "Recibido {tendered} · sin cambio",
-  "bill_pay.cash_bill_changed": "La cuenta ha cambiado. Revisa los nuevos importes",
+  "bill_pay.cash_bill_changed": "La cuenta ha cambiado.",
   "bill_pay.card_tip": "Propina con tarjeta (opcional)",
   "bill_pay.tip_invalid": "Introduce una propina como 2 o 2,50, o déjala vacía",
   "bill_pay.scope_items": "Se paga {items}: {amount}",
@@ -5645,46 +5621,37 @@ export const es: Record<StringKey, string> = {
     "Factura propia sin imprimir: este dispositivo no tiene ninguna impresora de tickets asignada",
   "paid.own_invoice_printer_off": "Factura propia sin imprimir: {printer} está desactivada",
   "bill_pay.unconfirmed":
-    "No se ha podido confirmar este cobro. Comprobar de nuevo continúa ese mismo cobro: si no estaba registrado, puede cobrar la tarjeta o registrar el efectivo.",
-  "bill_pay.unconfirmed_elsewhere":
-    "Un pago de esta cuenta no se ha podido confirmar. En la cuenta, pulsa Cobrar y luego Comprobar de nuevo para continuar ese mismo pago.",
-  "bill_pay.unconfirmed_elsewhere_handheld":
-    "Un pago de esta cuenta no se ha podido confirmar. En la cuenta, pulsa Cobrar y luego Comprobar de nuevo para continuar ese mismo pago.",
+    "No se pudo confirmar este pago. Al comprobar el mismo pago, se puede completar el cobro con tarjeta o registrar el pago en efectivo si aún no se hizo.",
+  "bill_pay.unconfirmed_elsewhere": "Un pago de esta cuenta no se ha podido confirmar.",
+  "bill_pay.unconfirmed_elsewhere_handheld": "Un pago de esta cuenta no se ha podido confirmar.",
   "bill_pay.unanswered_title": "Cobro sin confirmar",
   "bill_pay.recheck": "Comprobar de nuevo",
   "bill_pay.sending_title": "Esperando al servidor",
-  "bill_pay.sending":
-    "Un cobro de esta cuenta sigue esperando al servidor. Espera su respuesta antes de cobrar nada más en esta cuenta.",
+  "bill_pay.sending": "Un cobro de esta cuenta sigue esperando al servidor.",
   "bill_pay.reader_not_held":
-    "Este dispositivo ya no tiene ese lector de tarjetas. Elige el lector que vas a usar. No se ha cobrado ninguna tarjeta.",
+    "Este dispositivo ya no tiene ese lector de tarjetas. No se ha cobrado ninguna tarjeta.",
   "bill_pay.reader_not_held_unknown":
-    "Este dispositivo ya no tiene ese lector de tarjetas. Elige el lector que vas a usar. El primer cobro puede haberse realizado: mira los pagos de la cuenta antes de volver a cobrarlo.",
+    "Este dispositivo ya no tiene ese lector de tarjetas. Es posible que el primer pago se haya completado.",
   "bill_pay.reader_not_shown":
-    "Este dispositivo no muestra ningún lector de tarjetas listo. Elige el lector que vas a usar. No se ha cobrado ninguna tarjeta.",
+    "Este dispositivo no muestra ningún lector de tarjetas listo. No se ha cobrado ninguna tarjeta.",
   "bill_pay.reader_not_shown_unknown":
-    "Este dispositivo no muestra ningún lector de tarjetas listo. Elige el lector que vas a usar. El primer cobro puede haberse realizado: mira los pagos de la cuenta antes de volver a cobrarlo.",
+    "Este dispositivo no muestra ningún lector de tarjetas listo. Es posible que el primer pago se haya completado.",
   "bill_pay.not_checked":
-    "El servidor no ha podido comprobar este cobro. El primer cobro puede haberse realizado: mira los pagos de la cuenta antes de volver a cobrarlo.",
-  "bill_pay.ticket_unread":
-    "Pago registrado. No se pudo cargar el ticket. Puedes seguir atendiendo.",
-  "bill_pay.card_recovery":
-    "Abre Comprobar pagos con tarjeta en Ventas e impuestos e inicia sesión para terminar de registrar este pago. No vuelvas a cobrarlo.",
+    "El servidor no pudo comprobar este pago. Es posible que el primer pago se haya completado.",
+  "bill_pay.ticket_unread": "Pago registrado. No se pudo cargar el ticket.",
   "bill_pay.card_recovery_open": "Comprobar pagos con tarjeta / acceder",
-  "bill_pay.payment_failed": "Este cobro consta como no cobrado. Puedes volver a cobrarlo.",
+  "bill_pay.payment_failed": "Este cobro consta como no cobrado.",
   "bill_pay.cancel_reader": "Cancelar cobro",
   "bill_pay.stop_requested": "Cancelación solicitada. Comprobando el cobro…",
-  "bill_pay.stop_unavailable":
-    "El lector aún no permite cancelar. Compruébalo y vuelve a intentarlo.",
-  "bill_pay.stop_unavailable_at_reader":
-    "El lector de tarjetas aún no permite cancelar. Puedes intentar cancelar en el lector de tarjetas.",
-  "bill_pay.stop_refused": "No se pudo detener el lector. Puedes intentar cancelar en el lector.",
-  "bill_pay.stop_unknown":
-    "El lector puede seguir esperando. Revísalo mientras la caja comprueba el cobro.",
+  "bill_pay.stop_unavailable": "El lector aún no permite cancelar.",
+  "bill_pay.stop_unavailable_at_reader": "El lector de tarjetas aún no permite cancelar.",
+  "bill_pay.stop_refused": "No se pudo detener el lector.",
+  "bill_pay.stop_unknown": "El lector puede seguir esperando.",
   "bill_pay.no_payment_taken": "No se ha cobrado nada.",
   "bill_pay.chargeable":
     "Este local no acepta propinas, así que cobra como mucho {amount} en esta tarjeta",
   "bill_pay.items_set_menu_dish":
-    "{dishName} se canceló pero se sigue cobrando, así que solo se puede pagar junto con su menú. Elige también el menú o deja {dishName} en esta cuenta.",
+    "{dishName} se canceló pero se sigue cobrando, así que solo se puede pagar junto con su menú.",
   "bill_pay.items_own_bill_printed": "Esto anula el ticket y reabre la cuenta.",
   "bill_pay.items_own_bill_printed_full":
     "Esto anula la factura a {customer} con una factura rectificativa y reabre la cuenta.",
@@ -5692,23 +5659,22 @@ export const es: Record<StringKey, string> = {
   "bill_pay.items_rest_stays": "El resto se queda en {bill}.",
   "bill_pay.items_invoice_save": "Usar en este cobro",
   "bill_pay.items_recipient_invalid":
-    "Revisa los datos del cliente para esta factura completa: pulsa Cambiar para corregirlos e inténtalo de nuevo.",
+    "Los datos del cliente para esta factura completa no son válidos.",
   "bill_pay.card_declined": "La tarjeta se ha rechazado.",
   "bill_pay.card_unreachable":
-    "El lector no ha podido conectar con la red de pagos, así que no se ha cobrado nada. Vuelve a intentarlo, o vuelve atrás y cobra en efectivo.",
+    "El lector no ha podido conectar con la red de pagos, así que no se ha cobrado nada.",
   "bill_pay.card_pending":
-    "El pago con tarjeta sigue en curso, así que se reservan {amount} en esta cuenta hasta que termine. Si no termina, se puede anular en el panel, en Comprobar pagos con tarjeta.",
+    "El pago con tarjeta sigue en curso, así que se reservan {amount} en esta cuenta hasta que termine.",
   "bill_pay.card_pending_items":
-    "El pago con tarjeta sigue en curso, así que se reservan {amount}, con los platos que paga, en una cuenta aparte hasta que termine. Si no termina, se puede anular en el panel, en Comprobar pagos con tarjeta.",
+    "El pago con tarjeta sigue en curso, así que se reservan {amount}, con los platos que paga, en una cuenta aparte hasta que termine.",
   "bill_pay.uncertain_title": "Aún no sabemos si se ha cobrado",
   "bill_pay.uncertain":
-    "El lector no ha contestado. No cobres a este cliente de otra forma todavía: {amount} quedan reservados en la cuenta y esta pantalla se actualiza sola.",
+    "El lector aún no ha respondido. Quedan {amount} reservados en la cuenta y esta pantalla se actualiza sola.",
   "bill_pay.late_received": "La tarjeta anterior de {amount} se ha cobrado.",
   "bill_pay.late_not_charged": "La tarjeta anterior de {amount} no se ha cobrado: sigue por pagar.",
-  "bill_pay.read_failed":
-    "No se pudieron volver a cargar los pagos de la cuenta. Cierra y vuelve a abrir.",
+  "bill_pay.read_failed": "No se pudieron volver a cargar los pagos de la cuenta.",
   "bill_pay.invoice_unanswered":
-    "El servidor no respondió. Comprueba la línea de factura antes de cobrar.",
+    "El servidor no respondió, así que no se pudo confirmar el cambio de factura.",
   "bill_pay.paid": "Pagado",
   "bill_pay.paid_part": "{paid} de {quantity} pagados",
   "bill_pay.payments": "Pagos de esta cuenta",
@@ -5972,8 +5938,7 @@ export const es: Record<StringKey, string> = {
     "El servidor principal todavía responde. Para pasar al de reserva, haz el traspaso desde Servidores en el panel.",
   "update.message": "Waitron se ha actualizado.",
   "update.reload": "Recargar",
-  "sale.unconfirmed":
-    "El servidor no respondió. Comprueba si la venta se registró antes de reintentar.",
+  "sale.unconfirmed": "El servidor no respondió. Es posible que la venta se haya completado.",
   "disk_stop.heading": "Disco lleno",
   "disk_stop.description": "Waitron no puede funcionar.",
   "staff_notice.storage.disk_full": "No se puede guardar nada: el servidor no tiene espacio",

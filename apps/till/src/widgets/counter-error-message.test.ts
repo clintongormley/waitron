@@ -3,7 +3,7 @@ import { render } from "lit";
 import { applyTokens } from "@waitron/ui";
 import { errorText } from "./counter-error-message.js";
 import { formatMoney } from "@waitron/shared";
-import { setLocale, t } from "../i18n/t.js";
+import { setLocale } from "../i18n/t.js";
 import type { CounterError } from "../state/counter-error.js";
 import "@waitron/ui/src/components/wt-button.js";
 
@@ -36,19 +36,19 @@ it.each([
   expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(tapMin());
 });
 
-it("the over-limit refusal says what Full invoice does", () => {
+it("the over-limit refusal names the limit for a simplified invoice", () => {
   expect(errorText({ orderOverLimit: "20.00" }, [], [])).toBe(
-    "This order is over €20.00, the limit for a simplified invoice. Choose Full invoice to add the customer's details, or remove items.",
+    "This order is over €20.00, the limit for a simplified invoice.",
   );
 });
 
-it("in Spanish, the over-limit refusal names the limit and the Spanish Full invoice", () => {
+it("in Spanish, the over-limit refusal names the limit for a simplified invoice", () => {
   setLocale("es-ES");
   try {
     const words = errorText({ orderOverLimit: "20.00" }, [], []) as string;
-    expect(words).toContain(formatMoney("20.00", "es-ES"));
-    expect(words).toContain(t("invoice.full"));
-    expect(t("invoice.full")).not.toBe("Full invoice");
+    expect(words).toBe(
+      `Este pedido supera ${formatMoney("20.00", "es-ES")}, el límite de una factura simplificada.`,
+    );
   } finally {
     setLocale("en");
   }

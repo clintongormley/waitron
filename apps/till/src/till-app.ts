@@ -4294,9 +4294,6 @@ export class TillApp extends LitElement {
       if (result.slipPrintFailed) this.errorKey = "payment_slip.capture_failed";
       paid = true;
     } catch (error) {
-      // The basket stays intact. `sale.refused` is permanent, and its message covers refunding a manual
-      // terminal charge; `sale.unconfirmed` means the fiscal call was reached, so the sale may have
-      // filed.
       const unknown = reachedFiscal && this.#saleSendEnded(id, error);
       if (session !== this.#operatorSession || basketVisit !== this.#store.loadGeneration) return;
       if (this.#askChangedDish(error, "pay", () => retry(lateSend))) return;
@@ -4578,8 +4575,6 @@ export class TillApp extends LitElement {
         else if (this.#store.persisted) await this.#readCustomLineIds(id, session);
       }
     } catch (error) {
-      // The terminal may already have captured before the fiscal record was refused (`finalizeCapture`,
-      // `apps/server/src/till-sale.ts`), which is what `sale.refused`'s refund sentence is for.
       const unknown = reachedFiscal && this.#saleSendEnded(id, error);
       if (session !== this.#operatorSession || basketVisit !== this.#store.loadGeneration) return;
       if (this.#askChangedDish(error, "pay", () => retry(lateSend))) return;

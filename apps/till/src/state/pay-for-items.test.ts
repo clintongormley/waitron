@@ -231,7 +231,7 @@ describe("itemsRefusal", () => {
     const refusal = refusalOf({ code: "invoice.recipient_invalid" });
 
     expect(refusalText(itemsRefusal(refusal, items))).toBe(
-      "Check the customer's details for this full invoice: press Change to correct them, then try again.",
+      "The customer's details for this full invoice are invalid.",
     );
     setLocale("es");
     expect(refusalText(itemsRefusal(refusal, items))).toBe(t("bill_pay.items_recipient_invalid"));

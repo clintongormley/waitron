@@ -41,16 +41,16 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Este es un menú que la cuenta calcula sola. Cancela o mueve sus platos.",
   },
   "sale.empty_basket": {
-    en: "This order has no items. Add an item before continuing.",
-    es: "Este pedido no tiene artículos. Añade uno antes de continuar.",
+    en: "This order has no items.",
+    es: "Este pedido no tiene artículos.",
   },
   "fiscal.fingerprint_mismatch": {
     en: "A check failed and the new invoice record was not saved. This is a fault in Waitron.",
     es: "Una comprobación ha fallado y no se ha guardado el nuevo registro de facturación. Es un fallo de Waitron.",
   },
   "fiscal.chain_handed_over": {
-    en: "This box is no longer the main box, so it cannot record this. Wait for the till to move to the main box, then try again.",
-    es: "Este servidor ya no es el servidor principal, así que no puede registrar esto. Espera a que la caja pase al servidor principal y vuelve a intentarlo.",
+    en: "This box is no longer the main box, so it cannot record this.",
+    es: "Este servidor ya no es el servidor principal, así que no puede registrar esto.",
   },
   "allergy.unanswered": { en: en["allergy.unanswered"], es: es["allergy.unanswered"] },
   "allergy.out_of_date": { en: en["allergy.stale"], es: es["allergy.stale"] },
@@ -409,12 +409,12 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Este servidor no tiene una serie para rectificar facturas simplificadas. No se ha registrado la rectificación. Es un fallo de Waitron.",
   },
   "sale.total_exceeds_simplified_limit": {
-    en: "This order is over the limit for a simplified invoice. Choose Full invoice to add the customer's details, or remove items.",
-    es: "Este pedido supera el límite de una factura simplificada. Elige Factura completa para añadir los datos del cliente o quita artículos.",
+    en: "This order is over the limit for a simplified invoice.",
+    es: "Este pedido supera el límite de una factura simplificada.",
   },
   "sale.full_invoice_unavailable": {
-    en: "This payment cannot issue a full invoice. An order with nothing to pay cannot have one. Otherwise, open the order on the Counter and pay it with Pay to issue the invoice.",
-    es: "Este cobro no puede emitir una factura completa. Un pedido sin nada que cobrar no puede tenerla. Si no es el caso, abre el pedido en el Mostrador y cóbralo con Cobrar para emitir la factura.",
+    en: "This payment cannot issue a full invoice. An order with nothing to pay cannot have one.",
+    es: "Este cobro no puede emitir una factura completa. Un pedido sin nada que cobrar no puede tenerla.",
   },
   "receipt.not_printed": {
     en: "The original has not finished printing. Check its status before confirming handover",
@@ -429,8 +429,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Falta el domicilio fiscal del negocio. Añádelo en el panel, en Ajustes del local › Negocio, antes de emitir o rectificar una factura completa",
   },
   "invoice.recipient_invalid": {
-    en: "Check the customer's invoice details and try again",
-    es: "Revisa los datos de facturación del cliente e inténtalo de nuevo",
+    en: "The customer's invoice details are invalid.",
+    es: "Los datos de facturación del cliente no son válidos.",
   },
   "invoice_delivery.active": {
     en: "This invoice is already waiting for delivery. Check its status before trying again.",
@@ -477,8 +477,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "El tipo de factura de esta cuenta ya no se puede cambiar: ya se emitió su ticket, o tiene factura completa y ya se ha cobrado un pago. Para pasar un ticket ya emitido a factura completa, elige Factura completa en su lugar en Cobrar, o Pasar a factura completa en Buscar cuenta.",
   },
   "invoice.choice_changed": {
-    en: "This bill's invoice has changed, so nothing was taken or printed. Check its invoice and try again.",
-    es: "La factura de esta cuenta ha cambiado, así que no se ha cobrado ni impreso nada. Revisa su factura y vuelve a intentarlo.",
+    en: "This bill's invoice has changed, so nothing was taken or printed.",
+    es: "La factura de esta cuenta ha cambiado, así que no se ha cobrado ni impreso nada.",
   },
   "invoice_correction.not_settled": {
     en: "This bill is not fully paid yet, so dishes or goodwill cannot be refunded from its receipt.",
@@ -613,36 +613,36 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Esa cuenta es de otros clientes",
   },
   "bill.received_exceeds_total": {
-    en: "The bill would owe less than has already been paid on it. Take less off the bill, or refund the difference first",
-    es: "La cuenta quedaría por debajo de lo que ya se ha pagado. Quita menos de la cuenta o devuelve antes la diferencia",
+    en: "The bill would owe less than has already been paid on it.",
+    es: "La cuenta quedaría por debajo de lo que ya se ha pagado.",
   },
   "bill.below_advances": {
-    en: "Part of this bill was paid with its own receipt ({advances}), so it cannot come to less than that. Choose fewer items, or pay by amount.",
-    es: "Parte de esta cuenta se pagó con su propio ticket ({advances}), así que no puede quedar por menos de eso. Elige menos artículos o paga una cantidad.",
+    en: "Part of this bill was paid with its own receipt ({advances}), so it cannot come to less than that.",
+    es: "Parte de esta cuenta se pagó con su propio ticket ({advances}), así que no puede quedar por menos de eso.",
   },
   "bill.all_items_chosen": {
-    en: "These are all the items on this bill. Pay the whole bill instead.",
-    es: "Son todos los artículos de esta cuenta. Cobra toda la cuenta.",
+    en: "These are all the items on this bill.",
+    es: "Son todos los artículos de esta cuenta.",
   },
   "bill.not_overpaid": {
     en: "This bill has nothing paid over what it comes to.",
     es: "Esta cuenta no tiene nada pagado de más.",
   },
   "bill.overpaid_changed": {
-    en: "What this bill was paid over its total has changed. Check the new amount and choose again.",
-    es: "Lo pagado de más en esta cuenta ha cambiado. Revisa el nuevo importe y vuelve a elegir.",
+    en: "What this bill was paid over its total has changed.",
+    es: "Lo pagado de más en esta cuenta ha cambiado.",
   },
   "bill.overpaid": {
-    en: "This bill has been paid more than it comes to. First refund the extra on the bill, or keep it as a tip where the bill offers that.",
-    es: "Esta cuenta se ha pagado de más. Primero devuelve en la cuenta lo que sobra, o guárdalo como propina si la cuenta lo ofrece.",
+    en: "This bill has been paid more than it comes to.",
+    es: "Esta cuenta se ha pagado de más.",
   },
   "bill.tip_needs_a_sale": {
-    en: "This bill comes to nothing, so there is no sale to tip on. Refund the money instead.",
-    es: "Esta cuenta no suma nada, así que no hay venta en la que dejar propina. Devuelve el dinero.",
+    en: "This bill comes to nothing, so there is no sale to tip on.",
+    es: "Esta cuenta no suma nada, así que no hay venta en la que dejar propina.",
   },
   "bill.tip_not_allowed_on_excess": {
-    en: "This venue does not take tips. Refund the money instead.",
-    es: "Este local no acepta propinas. Devuelve el dinero.",
+    en: "This venue does not take tips.",
+    es: "Este local no acepta propinas.",
   },
   "bill.left_unpaid": {
     en: "This bill was recorded as left unpaid: its guests have gone",
@@ -698,16 +698,16 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "No queda nada por pagar en esta cuenta",
   },
   "bill.tip_not_allowed": {
-    en: "This venue does not take tips. Charge only what the bill owes",
-    es: "Este local no acepta propinas. Cobra solo lo que se debe de la cuenta",
+    en: "This venue does not take tips.",
+    es: "Este local no acepta propinas.",
   },
   "bill.allocation_changed": {
-    en: "The bill changed while you were paying. Check the new amounts and confirm again",
-    es: "La cuenta ha cambiado mientras cobrabas. Revisa los nuevos importes y vuelve a confirmar",
+    en: "The bill changed while you were paying.",
+    es: "La cuenta ha cambiado mientras cobrabas.",
   },
   "bill.payment_not_found": {
-    en: "That payment is no longer on this bill. Reload the bill and try again",
-    es: "Ese pago ya no está en esta cuenta. Vuelve a cargar la cuenta e inténtalo de nuevo",
+    en: "That payment is no longer on this bill.",
+    es: "Ese pago ya no está en esta cuenta.",
   },
   "waiter_float.changed": {
     en: "Your float changed. Go back to More and open it again.",
@@ -1016,8 +1016,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Otro dispositivo tiene ahora ese equipo. Vuelve a elegir",
   },
   "reader.not_held": {
-    en: "This device no longer has that card reader. Choose a reader in Equipment and try again. No card was charged.",
-    es: "Este dispositivo ya no tiene ese lector de tarjetas. Elige un lector en Equipo e inténtalo de nuevo. No se ha cobrado ninguna tarjeta.",
+    en: "This device no longer has that card reader. No card was charged.",
+    es: "Este dispositivo ya no tiene ese lector de tarjetas. No se ha cobrado ninguna tarjeta.",
   },
   "reader.payment_in_progress": {
     en: "Another device is taking a card payment on that reader. Try again when it finishes. A stuck payment can be resolved in the dashboard, under Check card payments.",
@@ -1047,8 +1047,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "No se ha encontrado un departamento para esta venta. Es un fallo de Waitron; ningún ajuste lo cambia.",
   },
   "department.operation_description_required": {
-    en: "This department cannot sell until it has an invoice operation description. In the dashboard, open Departments and zones and enter it for this department.",
-    es: "Este departamento no puede vender hasta que tenga una descripción de la operación. Abre Departamentos y zonas en el panel e introdúcela en este departamento.",
+    en: "This department cannot sell until it has an invoice operation description.",
+    es: "Este departamento no puede vender hasta que tenga una descripción de la operación.",
   },
   "device.cash_not_allowed": {
     en: "This device does not take cash. Take cash at a till.",
@@ -1077,28 +1077,28 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "No se ha guardado: el servidor no tiene espacio en disco. Avisa al encargado.",
   },
   "sale.charged_not_recorded": {
-    en: "Card charged, but the sale is not recorded. Do not charge again. Sign in to the dashboard and open Check card payments to check this payment.",
-    es: "Cobrado con tarjeta, pero la venta no se ha registrado. No vuelvas a cobrar. Accede al panel y abre Comprobar pagos con tarjeta para revisar este cobro.",
+    en: "Card charged, but the sale is not recorded.",
+    es: "Cobrado con tarjeta, pero la venta no se ha registrado.",
   },
   "clock.unusable": {
-    en: "Can't be recorded: the box's clock is wrong. It can be set in the dashboard, under Box status.",
-    es: "No se puede registrar: la hora del servidor es incorrecta. Se puede poner en hora en el panel, en Estado del servidor.",
+    en: "Can't be recorded: the box's clock is wrong.",
+    es: "No se puede registrar: la hora del servidor es incorrecta.",
   },
   "clock.unconfirmed": {
-    en: "Can't be recorded: the box is waiting for its time to be confirmed. Use “Check the time” at the top of the screen.",
-    es: "No se puede registrar: el servidor espera a que se confirme su hora. Usa «Comprobar la hora» en la parte superior de la pantalla.",
+    en: "Can't be recorded: the box is waiting for its time to be confirmed.",
+    es: "No se puede registrar: el servidor espera a que se confirme su hora.",
   },
   "clock.set_refused": {
-    en: "The box's clock was not set. Use “Check the time” to see why.",
-    es: "No se ha puesto en hora el reloj del servidor. Usa «Comprobar la hora» para ver por qué.",
+    en: "The box's clock was not set.",
+    es: "No se ha puesto en hora el reloj del servidor.",
   },
   "clock.set_failed": {
     en: "The box could not set its clock. Nothing was changed.",
     es: "El servidor no ha podido poner su reloj en hora. No se ha cambiado nada.",
   },
   "clock.check_expired": {
-    en: "The time check took too long. Check again.",
-    es: "La comprobación de la hora ha tardado demasiado. Vuelve a comprobarla.",
+    en: "The time check took too long.",
+    es: "La comprobación de la hora ha tardado demasiado.",
   },
   "box.shutdown_in_progress": {
     en: "This box is paused for shutdown. Keep this screen open until selling resumes.",
@@ -1110,16 +1110,16 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
   },
   "server.waiting_sales": { en: en["server.waiting_sales"], es: es["server.waiting_sales"] },
   "server.internal": {
-    en: "Something went wrong, try again",
-    es: "Algo salió mal, inténtalo de nuevo",
+    en: "Request unsuccessful, please try again.",
+    es: "No se pudo completar la solicitud. Inténtalo de nuevo.",
   },
 };
 
 /** A code's words when only the card reader's payment is refused and Cash takes the same payment. */
 const CASH_TAKES: Record<string, { en: string; es: string }> = {
   "advance.correction_open": {
-    en: "Charge is not available while a refund on the payment on account{invoiceNumber} is under way. Take cash, or in Refund on that ticket finish, stop or cancel the refund; if it offers none of these, follow what it says. Then try again.",
-    es: "No se puede usar Cobrar mientras siga en curso una devolución del pago a cuenta{invoiceNumber}. Cobra en efectivo, o en Devolución de ese ticket termina, para o anula la devolución; si no ofrece nada de esto, sigue lo que indica. Después vuelve a intentarlo.",
+    en: "Charge is not available while a refund on the payment on account{invoiceNumber} is under way.",
+    es: "No se puede usar Cobrar mientras siga en curso una devolución del pago a cuenta{invoiceNumber}.",
   },
 };
 
@@ -1132,16 +1132,16 @@ const DEFERRED_TAKEN = {
   es: "Alguien ya ha cobrado un pago de esta cuenta, la ha cerrado o la ha anulado. La cuenta en pantalla ya muestra lo que ha pasado.",
 };
 const DEFERRED_CORRECTED = {
-  en: "This bill's invoice has been corrected, so it can't be closed as a deferred payment. Take payment with Pay instead.",
-  es: "La factura de esta cuenta se ha rectificado, así que no se puede cerrar como pago aplazado. Cobra la cuenta con Cobrar.",
+  en: "This bill's invoice has been corrected, so it can't be closed as a deferred payment.",
+  es: "La factura de esta cuenta se ha rectificado, así que no se puede cerrar como pago aplazado.",
 };
 
 /** `deferred_close.ineligible`'s words by the server's `reason` (apps/server/src/deferred-close.ts). */
 const DEFERRED_INELIGIBLE: Record<string, { en: string; es: string }> = {
   prior_payment: DEFERRED_TAKEN,
   sold_by_old_box: {
-    en: "The old main box already invoiced a card payment for this bill{invoice} before it returned its records here. Check that invoice in Find a bill before you charge this bill.",
-    es: "El servidor principal anterior ya facturó un pago con tarjeta de esta cuenta{invoice} antes de devolver aquí sus registros. Revisa esa factura en Buscar cuenta antes de cobrar esta cuenta.",
+    en: "The old main box already invoiced a card payment for this bill{invoice} before it returned its records here.",
+    es: "El servidor principal anterior ya facturó un pago con tarjeta de esta cuenta{invoice} antes de devolver aquí sus registros.",
   },
   prior_tender: DEFERRED_TAKEN,
   final_without_deferral: DEFERRED_TAKEN,

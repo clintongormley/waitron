@@ -29,7 +29,7 @@ export function recoveryRefusalText(refusal: RecoveryRefusal): string | null {
   if (path === null) return null;
   if (path === "/check-card-payments") {
     if (refusal.code !== "sale.charged_not_recorded") return null;
-    const charged = t(
+    return t(
       refusal.reason === "disk_full"
         ? "sale.charged_disk_full"
         : refusal.reason === "clock_unusable"
@@ -38,7 +38,6 @@ export function recoveryRefusalText(refusal: RecoveryRefusal): string | null {
             ? "bill_pay.charged_clock_unconfirmed"
             : "recovery.charged",
     );
-    return `${charged} ${t("bill_pay.card_recovery")}`;
   }
   const next = t("recovery.issuance_stopped");
   if (refusal.manualCard === true) return `${t("recovery.manual_card")} ${next}`;

@@ -5526,7 +5526,7 @@ describe("till-station-screen moves a dish to another station (A439)", () => {
       await expect.poll(() => moveError(el)).not.toBeNull();
       expect(dialog(el)).toBeUndefined();
       expect(moveError(el)!.getAttribute("role")).toBe("alert");
-      expect(moveError(el)!.textContent!.trim()).toBe("Something went wrong, try again");
+      expect(moveError(el)!.textContent!.trim()).toBe("Request unsuccessful, please try again.");
       await open(el);
       expect(deviceStations).toHaveBeenCalledTimes(2);
       expect(moveError(el)).toBeNull();
@@ -5569,7 +5569,7 @@ describe("till-station-screen moves a dish to another station (A439)", () => {
     );
     await expect.poll(() => vi.mocked(api.getDeviceStationScreen).mock.calls.length).toBe(2);
     await flush(el);
-    expect(moveError(el)!.textContent!.trim()).toBe("Something went wrong, try again");
+    expect(moveError(el)!.textContent!.trim()).toBe("Request unsuccessful, please try again.");
   });
 });
 

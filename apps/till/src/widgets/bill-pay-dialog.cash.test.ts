@@ -1432,7 +1432,7 @@ it("shows the box's new figures on the Cash screen when the bill changed, and ta
   expect(giveBack(el)).toBe(`${t("bill_pay.change")} ${money("5.00")}`);
   // There is no confirmation to give again: the next step is the foot.
   expect(find<HTMLElement & { error: string }>(el, "[data-cash-pay] wt-form-actions")!.error).toBe(
-    "The bill changed. Check the new amounts",
+    "The bill changed.",
   );
   expect(text(foot(el))).toBe(`Took ${money("90.00")} · give ${money("5.00")}`);
   foot(el).click();
