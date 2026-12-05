@@ -65,8 +65,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "El plato ha cambiado antes de que se pudiera cancelar.",
   },
   "tab.free_item_with_dish": {
-    en: "A dish given free is refunded only together with the last paid dish on the bill. Check the dishes and choose again.",
-    es: "Un plato por invitación solo devuelve dinero junto con el último plato pagado de la cuenta. Revisa los platos y vuelve a elegir.",
+    en: "A dish given free is refunded only together with the last paid dish on the bill.",
+    es: "Un plato por invitación solo devuelve dinero junto con el último plato pagado de la cuenta.",
   },
   "ticket.pass_context_changed": {
     en: en["station.table_changed"],
@@ -357,12 +357,12 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Esta cuenta no se puede cerrar como pago aplazado: ya se ha pagado, modificado o anulado, o su total es cero",
   },
   "deferred_close.conflict": {
-    en: "This bill's total or invoice changed since you opened this window. Check the new details and confirm again.",
-    es: "El total o la factura de esta cuenta han cambiado desde que abriste esta ventana. Revisa los datos nuevos y vuelve a confirmar.",
+    en: "This bill's total or invoice changed since you opened this window.",
+    es: "El total o la factura de esta cuenta han cambiado desde que abriste esta ventana.",
   },
   "submission.id_reused": {
-    en: "This request could not be matched to what was sent before. Reload and try again",
-    es: "Esta petición no coincide con la que se envió antes. Vuelve a cargar e inténtalo de nuevo",
+    en: "This request could not be matched to what was sent before.",
+    es: "Esta petición no coincide con la que se envió antes.",
   },
   "draft.taken_over": {
     en: "This order belongs to someone else.",
@@ -417,12 +417,12 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Este cobro no puede emitir una factura completa.",
   },
   "receipt.not_printed": {
-    en: "The original has not finished printing. Check its status before confirming handover",
-    es: "El original aún no ha terminado de imprimirse. Comprueba su estado antes de confirmar la entrega",
+    en: "The original has not finished printing.",
+    es: "El original aún no ha terminado de imprimirse.",
   },
   "receipt.no_printer": {
-    en: "No receipt printer is assigned and switched on for this device. Choose one in Equipment, or print the copy from another device.",
-    es: "Este dispositivo no tiene ninguna impresora de tickets asignada y activada. Elige una en Equipo o imprime la copia desde otro dispositivo.",
+    en: "This device has no receipt printer assigned and switched on to print a copy.",
+    es: "Este dispositivo no tiene ninguna impresora de tickets asignada y activada para imprimir la copia.",
   },
   "fiscal.taxpayer_domicile_missing": {
     en: "The business's registered address is missing. Add it in the dashboard, under Venue settings › Business, before issuing or correcting a full invoice",
@@ -433,20 +433,20 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Los datos de facturación del cliente no son válidos.",
   },
   "invoice_delivery.active": {
-    en: "This invoice is already waiting for delivery. Check its status before trying again.",
-    es: "Esta factura ya está pendiente de entrega. Comprueba su estado antes de intentarlo de nuevo.",
+    en: "This invoice is already waiting for delivery.",
+    es: "Esta factura ya está pendiente de entrega.",
   },
   "invoice_delivery.receipt_invalid": {
-    en: "That original receipt cannot be printed. Check the invoice's delivery status.",
-    es: "No se puede imprimir ese ticket original. Comprueba el estado de entrega de la factura.",
+    en: "That original receipt cannot be printed.",
+    es: "No se puede imprimir ese ticket original.",
   },
   "invoice_delivery.printer_invalid": {
-    en: "That invoice printer is unavailable. Choose another printer.",
-    es: "Esa impresora de facturas no está disponible. Elige otra.",
+    en: "That invoice printer is unavailable.",
+    es: "Esa impresora de facturas no está disponible.",
   },
   "invoice_delivery.not_found": {
-    en: "That delivery is no longer on this invoice. Check its status again.",
-    es: "Esa entrega ya no figura en esta factura. Vuelve a comprobar su estado.",
+    en: "That delivery is no longer on this invoice.",
+    es: "Esa entrega ya no figura en esta factura.",
   },
   "invoice_delivery.full_invoice_required": {
     en: "Only a full invoice can be sent this way.",
@@ -457,24 +457,24 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Buscar cuenta no puede enviar esta factura por correo.",
   },
   "invoice_delivery.receipt_unavailable": {
-    en: "No receipt printer is assigned and switched on for this device to print the invoice on. Choose one in Equipment, then try again.",
-    es: "Este dispositivo no tiene ninguna impresora de tickets asignada y activada para imprimir la factura. Elige una en Equipo e inténtalo de nuevo.",
+    en: "No receipt printer is assigned and switched on for this device to print the invoice on.",
+    es: "Este dispositivo no tiene ninguna impresora de tickets asignada y activada para imprimir la factura.",
   },
   "print_job.sale_payload_expired": {
     en: "Saved print data is removed after a week. Reprint this receipt or invoice from Orders in the dashboard.",
     es: "Los datos de impresión guardados se eliminan al cabo de una semana. Vuelve a imprimir este ticket o factura desde Pedidos en el panel.",
   },
   "print_job.not_resendable": {
-    en: "The original receipt cannot be printed again now. Check its status",
-    es: "Ahora no se puede volver a imprimir el ticket original. Comprueba su estado",
+    en: "The original receipt cannot be printed again now.",
+    es: "Ahora no se puede volver a imprimir el ticket original.",
   },
   "invoice_delivery.email_unavailable": {
-    en: "This invoice can't be emailed from this box. In the dashboard, check the mail server in System → Email and the Email field on the department's Receipts tab in Departments and zones.",
-    es: "Esta factura no se puede enviar por correo desde este servidor. En el panel, revisa el servidor de correo en Sistema → Correo y el campo Correo electrónico de la pestaña Recibos del departamento en Departamentos y zonas.",
+    en: "This invoice can't be emailed from this box.",
+    es: "Esta factura no se puede enviar por correo desde este servidor.",
   },
   "invoice.choice_locked": {
-    en: "This bill's invoice type can no longer change: its receipt has been issued, or it is set to a full invoice and has already taken a payment. To make an issued receipt a full invoice, choose Full invoice instead on Pay, or Make it a full invoice in Find a bill.",
-    es: "El tipo de factura de esta cuenta ya no se puede cambiar: ya se emitió su ticket, o tiene factura completa y ya se ha cobrado un pago. Para pasar un ticket ya emitido a factura completa, elige Factura completa en su lugar en Cobrar, o Pasar a factura completa en Buscar cuenta.",
+    en: "This bill's invoice type can no longer change: its receipt has been issued, or it is set to a full invoice and has already taken a payment.",
+    es: "El tipo de factura de esta cuenta ya no se puede cambiar: ya se emitió su ticket, o tiene factura completa y ya se ha cobrado un pago.",
   },
   "invoice.choice_changed": {
     en: "This bill's invoice has changed, so nothing was taken or printed.",
@@ -686,12 +686,12 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Esta cuenta ya tiene su ticket. Cóbrala o imprime una copia del ticket.",
   },
   "meal_end.no_printer": {
-    en: "This device has no receipt printer. Choose one in Equipment, then print the bill.",
-    es: "Este dispositivo no tiene impresora de tickets. Elige una en Equipo y luego imprime la cuenta.",
+    en: "This device has no receipt printer.",
+    es: "Este dispositivo no tiene impresora de tickets.",
   },
   "meal_end.delivery_unavailable": {
-    en: "This full invoice cannot go where it was chosen to go. Choose another printer or email, then print the bill.",
-    es: "Esta factura completa no puede ir adonde se eligió. Elige otra impresora u otro correo y luego imprime la cuenta.",
+    en: "This full invoice cannot go where it was chosen to go.",
+    es: "Esta factura completa no puede ir adonde se eligió.",
   },
   "bill.nothing_outstanding": {
     en: "Nothing is left to pay on this bill",
@@ -790,8 +790,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Es más de lo que queda por devolver de este pago con tarjeta.",
   },
   "authorization.not_permitted": {
-    en: "The person who approved this may not do it. Choose someone who can",
-    es: "La persona que lo ha aprobado no tiene permiso para hacerlo. Elige a alguien que pueda",
+    en: "The person who approved this may not do it.",
+    es: "La persona que lo ha aprobado no tiene permiso para hacerlo.",
   },
   "bill.refund_in_progress": {
     en: "A card refund on this bill is still waiting for the card provider. Until it finishes, this bill cannot take payments or refunds, and what it charges cannot be changed",
@@ -883,48 +883,48 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "No se puede marcar esa cantidad en esta línea.",
   },
   "adjustment.action_not_allowed": {
-    en: "That reason cannot be used for this. Choose another reason",
-    es: "Ese motivo no sirve para esto. Elige otro motivo",
+    en: "That reason cannot be used for this.",
+    es: "Ese motivo no sirve para esto.",
   },
   "adjustment.note_required": {
-    en: "This reason needs a note. Add one and try again",
-    es: "Este motivo necesita una nota. Añádela e inténtalo de nuevo",
+    en: "This reason needs a note.",
+    es: "Este motivo necesita una nota.",
   },
   "adjustment.exceeds_amount": {
-    en: "That discount is more than the amount it applies to. Enter a smaller amount",
-    es: "Ese descuento es mayor que el importe al que se aplica. Introduce un importe menor",
+    en: "That discount is more than the amount it applies to.",
+    es: "Ese descuento es mayor que el importe al que se aplica.",
   },
   "adjustment.approval_required": {
     en: "Someone who can approve this must enter their PIN",
     es: "Alguien que pueda autorizarlo debe introducir su PIN",
   },
   "adjustment.free_not_allowed": {
-    en: "This reason can't take everything off. Take less off, choose a reason that allows Free, or Close to change nothing.",
-    es: "Este motivo no puede quitarlo todo. Quita menos, elige un motivo que permita dejarlo gratis o pulsa Cerrar para no cambiar nada.",
+    en: "This reason can't take everything off.",
+    es: "Este motivo no puede quitarlo todo.",
   },
   "adjustment.weighed_partial": {
-    en: "Part of an item sold by weight or measure can't be discounted. Discount the whole line instead",
-    es: "Parte de un artículo que se vende al peso o por medida no se puede descontar. Haz un descuento sobre la línea entera",
+    en: "Part of an item sold by weight or measure can't be discounted.",
+    es: "Parte de un artículo que se vende al peso o por medida no se puede descontar.",
   },
   "adjustment.quantity_invalid": {
-    en: "That quantity cannot be used on this line. Check how many are on it; an extra is done whole",
-    es: "No se puede usar esa cantidad en esta línea. Comprueba cuántos hay; un extra va entero",
+    en: "That quantity cannot be used on this line. Extras can only be adjusted whole.",
+    es: "No se puede usar esa cantidad en esta línea. Los extras solo se pueden ajustar enteros.",
   },
   "adjustment.no_reduction": {
-    en: "That takes nothing off. Check whether it is already free, or enter a larger discount",
-    es: "Así no se descuenta nada. Comprueba si ya es gratis o introduce un descuento mayor",
+    en: "That takes nothing off.",
+    es: "Así no se descuenta nada.",
   },
   "adjustment.amount_on_changed_dish": {
-    en: "A dish with an amount off now costs something else. Choose whether to keep, edit or remove the amount off, then save again",
-    es: "Ha cambiado el precio de un plato con un importe descontado. Elige si mantienes, cambias o quitas el descuento y vuelve a guardar",
+    en: "This change would alter the price of a dish with a fixed-amount discount.",
+    es: "Este cambio modificaría el precio de un plato con un descuento de importe fijo.",
   },
   "adjustment.no_longer_applies": {
-    en: "A discount on this bill no longer applies. Remove it or give a different discount on the bill, then try again",
-    es: "Un descuento de esta cuenta ya no se aplica. Quítalo o da otro descuento en la cuenta e inténtalo de nuevo",
+    en: "A discount on this bill no longer applies.",
+    es: "Un descuento de esta cuenta ya no se aplica.",
   },
   "adjustment_reason.not_found": {
-    en: "That reason no longer exists. Reload and choose another",
-    es: "Ese motivo ya no existe. Vuelve a cargar y elige otro",
+    en: "That reason no longer exists.",
+    es: "Ese motivo ya no existe.",
   },
   "product.deleted": {
     en: "This dish or size has been deleted.",
@@ -985,8 +985,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
   // The two card reader paths (the counter's card collect and the bill pay dialog) show
   // `card_reader.not_set_up` for the reader's own `device.forbidden_action` (action `pay`).
   "device.forbidden_station": {
-    en: "This device cannot use that station: the dish may have moved to another station, or this device's stations have changed. Reload to see what it can use now; which stations it shows can be changed in the dashboard, under Device profiles.",
-    es: "Este dispositivo no puede usar esa estación: puede que el plato haya pasado a otra estación o que hayan cambiado las estaciones de este dispositivo. Vuelve a cargar para ver lo que puede usar ahora; las estaciones que muestra se pueden cambiar en el panel, en Perfiles de dispositivo.",
+    en: "This device cannot use that station: the dish may have moved to another station, or this device's stations have changed.",
+    es: "Este dispositivo no puede usar esa estación: puede que el plato haya pasado a otra estación o que hayan cambiado las estaciones de este dispositivo.",
   },
   "device.forbidden_action": {
     en: "This device's profile doesn't allow that. It can be changed in the dashboard, under Device profiles.",
@@ -997,63 +997,63 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Este pedido es de una zona que esta vista de pase no muestra.",
   },
   "kitchen_screen.not_allowed": {
-    en: "This device no longer shows that screen. Choose its profile's screen in the dashboard, under Device profiles.",
-    es: "Este dispositivo ya no muestra esa pantalla. Elige la pantalla de su perfil en el panel, en Perfiles de dispositivo.",
+    en: "This device no longer shows that screen.",
+    es: "Este dispositivo ya no muestra esa pantalla.",
   },
   "device.pairing_closed": {
-    en: "New devices aren't being accepted right now. Open “Add a device” in the dashboard, under Devices, then try again.",
-    es: "Ahora mismo no se aceptan dispositivos nuevos. Abre «Añadir un dispositivo» en el panel, en Dispositivos, y vuelve a intentarlo.",
+    en: "New devices aren't being accepted right now.",
+    es: "Ahora mismo no se aceptan dispositivos nuevos.",
   },
   "device.join_rate_limited": JOIN_RETRY,
   "device.join_full": JOIN_RETRY,
   "device.join_stale": JOIN_RETRY,
   "till.origin_refused": {
-    en: "This page cannot change the till. Open the till from the venue's address and try again.",
-    es: "Esta página no puede hacer cambios en la caja. Abre la caja desde la dirección del local e inténtalo de nuevo.",
+    en: "This page cannot change the till.",
+    es: "Esta página no puede hacer cambios en la caja.",
   },
   "device.unauthorized": {
-    en: "This device could not be verified for this action. Reload or reopen Waitron on this device, then try again.",
-    es: "No se ha podido verificar este dispositivo para esta acción. Recarga o vuelve a abrir Waitron en este dispositivo y vuelve a intentarlo.",
+    en: "This device could not be verified for this action.",
+    es: "No se ha podido verificar este dispositivo para esta acción.",
   },
   "device.binding_invalid": {
-    en: "That printer or card reader is not available to this device. Choose another",
-    es: "Esa impresora o lector de tarjetas no está disponible para este dispositivo. Elige otro",
+    en: "That printer or card reader is not available to this device.",
+    es: "Esa impresora o lector de tarjetas no está disponible para este dispositivo.",
   },
   "printer.not_found": {
-    en: "That printer no longer exists. Choose another",
-    es: "Esa impresora ya no existe. Elige otra",
+    en: "That printer no longer exists.",
+    es: "Esa impresora ya no existe.",
   },
   "printer.deleted": {
     en: "The printer was deleted, so this job will not be retried.",
     es: "La impresora se eliminó, así que este trabajo no se volverá a intentar.",
   },
   "device.equipment_held": {
-    en: "Another device has that equipment now. Choose again",
-    es: "Otro dispositivo tiene ahora ese equipo. Vuelve a elegir",
+    en: "Another device has that equipment now.",
+    es: "Otro dispositivo tiene ahora ese equipo.",
   },
   "reader.not_held": {
     en: "This device no longer has that card reader. No card was charged.",
     es: "Este dispositivo ya no tiene ese lector de tarjetas. No se ha cobrado ninguna tarjeta.",
   },
   "reader.payment_in_progress": {
-    en: "Another device is taking a card payment on that reader. Try again when it finishes. A stuck payment can be resolved in the dashboard, under Check card payments.",
-    es: "Otro dispositivo está cobrando con tarjeta en ese lector. Vuelve a intentarlo cuando termine. Un cobro atascado se puede resolver en el panel, en Comprobar pagos con tarjeta.",
+    en: "Another device is taking a card payment on that reader.",
+    es: "Otro dispositivo está cobrando con tarjeta en ese lector.",
   },
   "device_profile.not_approved": {
-    en: "This device can no longer switch to that profile. Choose another",
-    es: "Este dispositivo ya no puede cambiar a ese perfil. Elige otro",
+    en: "This device can no longer switch to that profile.",
+    es: "Este dispositivo ya no puede cambiar a ese perfil.",
   },
   "device_profile.not_admitted": {
-    en: "You can't sign in on that profile. Choose another",
-    es: "No puedes iniciar sesión con ese perfil. Elige otro",
+    en: "You can't sign in on that profile.",
+    es: "No puedes iniciar sesión con ese perfil.",
   },
   "device.payment_in_progress": {
-    en: "A card payment on this device is still in progress. Wait for its outcome before changing this device.",
-    es: "Hay un pago con tarjeta en curso en este dispositivo. Espera a conocer el resultado antes de cambiar este dispositivo.",
+    en: "A card payment on this device is still in progress.",
+    es: "Hay un pago con tarjeta en curso en este dispositivo.",
   },
   "device.profile_changed": {
-    en: "This device switched to another profile while the payment was starting. No card was charged. Try again.",
-    es: "Este dispositivo ha cambiado a otro perfil mientras se iniciaba el pago. No se ha cobrado ninguna tarjeta. Inténtalo de nuevo.",
+    en: "This device switched to another profile while the payment was starting. No card was charged.",
+    es: "Este dispositivo cambió de perfil mientras se iniciaba el cobro. No se ha cobrado nada en la tarjeta.",
   },
   // A fault in Waitron: thrown only when an order has no service record, or a sale has no receipt
   // header naming a department; a zone without a live department is refused as
@@ -1071,8 +1071,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Este dispositivo no cobra en efectivo. Cobra en efectivo en una caja.",
   },
   "device.name_taken": {
-    en: "An active device here already has that name. Choose another name and ask again",
-    es: "Ya hay un dispositivo activo con ese nombre aquí. Elige otro nombre y solicítalo de nuevo",
+    en: "An active device here already has that name.",
+    es: "Ya hay un dispositivo activo con ese nombre aquí.",
   },
   "session.required": {
     en: "Your shift session has ended — please log in again",

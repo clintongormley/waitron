@@ -131,9 +131,7 @@ describe("NFC throughout the till", () => {
       const { el } = await mountEquipmentApp({ setDeviceEquipment });
       await signIn(el);
       (await reader()).read(`waitron-equipment:printer:${PRINTER_ID}`);
-      await vi.waitFor(() =>
-        expect(notice(el)?.message).toBe("No printer role selected. Choose a role in Equipment."),
-      );
+      await vi.waitFor(() => expect(notice(el)?.message).toBe("No printer role selected."));
       expect(notice(el)?.tone).toBe("info");
       expect(setDeviceEquipment.mock.calls[0]![0]).toEqual({
         kind: "printer",
@@ -674,9 +672,9 @@ describe("NFC throughout the till", () => {
     },
   );
   it.each([
-    ["en-GB", "That sticker could not be read as Waitron equipment. Hold it still and try again."],
+    ["en-GB", "That sticker could not be read as Waitron equipment."],
     ["es-ES", es["equipment.nfc_not_ours"]],
-  ] as const)("says how to retry a sticker it does not recognise (%s)", async (locale, words) => {
+  ] as const)("says it did not recognise a sticker (%s)", async (locale, words) => {
     const { el } = await mountEquipmentApp();
     await signIn(el, locale);
     const nfc = await reader();

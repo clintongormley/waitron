@@ -110,7 +110,7 @@ diálogo abierto, y internet ha confirmado la hora del servidor, un empleado ya 
 ofrece **Acceso de administrador**. Elige a alguien con **Gestionar servidores** y pídele que
 introduzca su PIN para ajustar la hora desde esa caja.
 
-**La hora de este dispositivo es incorrecta · Corrígela en los ajustes del dispositivo** es ámbar: el
+**La hora de este dispositivo es incorrecta** es ámbar: el
 servidor mantiene su hora por internet, y el reloj de este dispositivo se aleja de ella más de un minuto.
 
 **Queda poco espacio en el servidor · Consulta Estado del servidor en el panel** es ámbar. El trabajo se sigue guardando,
@@ -129,7 +129,7 @@ impresora aparece en los dispositivos TPV que imprimen en ella sus tickets, sus 
 o sus facturas completas. Revisa el papel, la corriente y el cable de la
 impresora. El aviso desaparece cuando la impresora imprime algo que se le envió después de ese
 trabajo. Si el servidor dejó de intentar enviar algún trabajo, esos dispositivos muestran
-**Impresora «Cocina» no pudo imprimir un ticket · Vuelve a imprimirlo** en ámbar hasta que se
+**Impresora «Cocina» no pudo imprimir un ticket** en ámbar hasta que se
 imprima una reimpresión (una comanda desde la mesa, un ticket desde su venta) o un reenvío desde
 **Impresoras**. Un ticket original que no se imprimió también se vuelve a intentar por sí solo cada
 10 minutos aproximadamente durante un día después de la venta, así que para imprimirlo ya, abre su

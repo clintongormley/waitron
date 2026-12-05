@@ -3801,9 +3801,9 @@ describe("till-bill-pay-dialog: Close as deferred payment", () => {
     const pressed = capture<unknown>(el, "bill-pay-deferred");
 
     expect(deferred(el)!.disabled).toBe(true);
-    expect(reason(el)).toBe("Mark every dish served or cancel it first");
+    expect(reason(el)).toBe("Some dishes on this bill are not marked served.");
     expect(deferred(el)!.getAttribute("aria-description")).toBe(
-      "Mark every dish served or cancel it first",
+      "Some dishes on this bill are not marked served.",
     );
     deferred(el)!.click();
     await el.updateComplete;

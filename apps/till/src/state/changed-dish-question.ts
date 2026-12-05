@@ -193,12 +193,6 @@ function whyRefused(refusal: Refusal): string {
         : pastLimitWords(refusal.past, refusal.held, PAST_WORDING);
 }
 
-function refusalWords(refusal: Refusal): string {
-  const next =
-    "exceeds" in refusal ? "discount_check.keep_or_back" : "discount_check.approve_or_keep";
-  return `${whyRefused(refusal)} ${t(next)}`;
-}
-
 /** A typed new total as the box takes it, or null while it is not one above zero and no more
  * than `amount`. */
 function editAmount(typed: string, amount: string): string | null {
@@ -405,7 +399,7 @@ export class ChangedDishQuestion implements ReactiveController {
           ? null
           : asked.approval === "unread"
             ? `${whyRefused(asked.refusal)} ${t("discount_check.approvers_failed")}`
-            : refusalWords(asked.refusal),
+            : whyRefused(asked.refusal),
       approve:
         asked.refusal === null || "exceeds" in asked.refusal
           ? null

@@ -357,7 +357,7 @@ it.each([null, bar])("uses the invoice's A4 printer with equipment %j", async (s
     "Full invoice may not have been delivered",
   );
   expect(part(el, "delivery-status")!.textContent).toBe(
-    "Office stopped answering. Check whether it printed.",
+    "Office stopped answering. It may already have printed.",
   );
   expect(part(el, "refresh-receipt")).toBeNull();
   const print = part(el, "print-invoice")!;

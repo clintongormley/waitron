@@ -3229,7 +3229,7 @@ describe("a handheld's zones", () => {
       );
       expect(api.listDefaultZoneOffers).toHaveBeenCalled();
       expect(await floorZoneIds(el)).toEqual(orderedFloorZones.map((zone) => zone.id));
-      expect(notice(el)).toContain("The zones could not be read. Try again.");
+      expect(notice(el)).toContain("The zones could not be read.");
       await vi.waitFor(() =>
         expect(el.shadowRoot!.querySelector("till-department-transfers")).not.toBeNull(),
       );
@@ -3237,7 +3237,7 @@ describe("a handheld's zones", () => {
       expect(el.shadowRoot!.querySelector("[role=alert]")).toBeNull();
       await tick(el);
       await vi.waitFor(() => expect(floor(el).zones.map((zone) => zone.id)).toEqual(["garden"]));
-      expect(notice(el)).not.toContain("The zones could not be read. Try again.");
+      expect(notice(el)).not.toContain("The zones could not be read.");
       expect(acceptZones(el)).toEqual(["bar", "shop", "room", "garden"]);
     });
 

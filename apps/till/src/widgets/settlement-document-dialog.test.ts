@@ -292,7 +292,7 @@ it.each(["F1", "F2"] as const)(
     ).toBe("A delivery attempt succeeded after all.");
     expect(
       el.shadowRoot!.querySelector("[data-test=delivery-late-check]")?.textContent?.trim(),
-    ).toBe("Check before trying again: it may already have been delivered.");
+    ).toBe("It may already have been delivered.");
   },
 );
 
@@ -922,12 +922,12 @@ describe("an original emailed or sent on A4 that may have arrived", () => {
       [
         "sent on A4",
         [attempt("a4-1", "a4", "unknown")],
-        invoiceType === "F1" ? "Check whether it printed." : "May not have been delivered.",
+        invoiceType === "F1" ? "It may already have printed." : "May not have been delivered.",
       ],
       [
         "held at the office printer",
         [attempt("a4-1", "a4", "unknown", "printer.offline")],
-        "May still print: check the printer first.",
+        "It may still print.",
       ],
       [
         "sent on A4 before a later email failed",

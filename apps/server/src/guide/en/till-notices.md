@@ -102,7 +102,7 @@ If the box's [start-up](box-status.md#clock-at-start) ends while the dialog is o
 the dialog offers **Administrator sign-in**. Choose someone with **Manage boxes** and ask them to
 enter their PIN to set the clock from that till.
 
-**This device's time is wrong · Correct it in this device's settings** is amber: the box keeps its
+**This device's time is wrong** is amber: the box keeps its
 time over the internet, and this till's clock is more than a minute away from it.
 
 **The box is nearly out of space · See Box status in the dashboard** is amber. Work is still saved, but space is
@@ -120,7 +120,7 @@ station printer's notice shows on every POS device. For any other printer, the n
 POS devices that print their receipts, payment slips or full invoices to it. Check the printer's
 paper, power and cable. The notice goes once the printer prints anything sent to it after that
 ticket. If the box stopped trying to send a ticket, those devices show **Printer “Kitchen”
-could not print a ticket · Reprint it** in amber until a reprint of it (a station ticket from the
+could not print a ticket** in amber until a reprint of it (a station ticket from the
 table, a receipt from its sale) or a resend from **Printers** has printed. An original receipt that did
 not print is also tried again by itself about every 10 minutes for a day after the sale, so to print
 it now, open its sale and press **Retry original** rather than printing a copy.

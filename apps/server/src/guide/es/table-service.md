@@ -186,8 +186,8 @@ ventana. Si aún la necesitas, pulsa **Volver a imprimir**. Para enviarla a otra
 
 Cuando se ofrece **Enviar por correo electrónico**, puedes enviar un ticket o una factura completa en PDF.
 Introduce el correo del cliente y pulsa **Enviar** al pie de la ventana. Imprimir y enviar por correo son acciones
-independientes. Si la caja dice **Compruébalo antes de intentarlo de nuevo**, puede que el documento
-ya se haya entregado: pregunta al cliente o mira la impresora antes. Si falla el envío, o el cliente
+independientes. Si la caja dice **Puede que ya se haya entregado**, pregunta al cliente o mira la
+impresora antes de volver a enviarlo. Si falla el envío, o el cliente
 no lo tiene, pulsa **Volver a enviar el correo** para repetirlo a la misma dirección o elige otra
 dirección.
 

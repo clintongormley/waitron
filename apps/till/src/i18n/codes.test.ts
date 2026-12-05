@@ -98,8 +98,8 @@ it("words a refund above its cancelled dishes", () => {
 it.each([
   [
     "till.origin_refused",
-    "This page cannot change the till. Open the till from the venue's address and try again.",
-    "Esta página no puede hacer cambios en la caja. Abre la caja desde la dirección del local e inténtalo de nuevo.",
+    "This page cannot change the till.",
+    "Esta página no puede hacer cambios en la caja.",
   ],
   [
     "server.waiting_sales",
@@ -179,16 +179,16 @@ it("defaults to the module locale when none is passed (shipped default en-GB)", 
 
 it("resolves a shut pairing window to its own actionable copy, in both locales", () => {
   expect(codeMessage("device.pairing_closed", "en")).toBe(
-    "New devices aren't being accepted right now. Open “Add a device” in the dashboard, under Devices, then try again.",
+    "New devices aren't being accepted right now.",
   );
   expect(codeMessage("device.pairing_closed", "es")).toBe(
-    "Ahora mismo no se aceptan dispositivos nuevos. Abre «Añadir un dispositivo» en el panel, en Dispositivos, y vuelve a intentarlo.",
+    "Ahora mismo no se aceptan dispositivos nuevos.",
   );
   expect(codeMessage("device.unauthorized", "en")).toBe(
-    "This device could not be verified for this action. Reload or reopen Waitron on this device, then try again.",
+    "This device could not be verified for this action.",
   );
   expect(codeMessage("device.unauthorized", "es")).toBe(
-    "No se ha podido verificar este dispositivo para esta acción. Recarga o vuelve a abrir Waitron en este dispositivo y vuelve a intentarlo.",
+    "No se ha podido verificar este dispositivo para esta acción.",
   );
 });
 
@@ -351,10 +351,10 @@ it("words the bill-would-owe-less refusal so it fits a comp or discount as well 
 
 it("words a refusal because a discount on the bill no longer applies, in both languages", () => {
   expect(codeMessage("adjustment.no_longer_applies", "en")).toBe(
-    "A discount on this bill no longer applies. Remove it or give a different discount on the bill, then try again",
+    "A discount on this bill no longer applies.",
   );
   expect(codeMessage("adjustment.no_longer_applies", "es")).toBe(
-    "Un descuento de esta cuenta ya no se aplica. Quítalo o da otro descuento en la cuenta e inténtalo de nuevo",
+    "Un descuento de esta cuenta ya no se aplica.",
   );
 });
 
@@ -514,24 +514,20 @@ it("explains each refusal a cancel, comp or discount can give, in both languages
   expect(codeMessage("adjustment.over_limit", "en")).toBe(codeMessage("server.internal", "en"));
   expect
     .soft(codeMessage("adjustment.exceeds_amount", "en"))
-    .toBe("That discount is more than the amount it applies to. Enter a smaller amount");
-  expect(codeMessage("adjustment.no_reduction", "en")).toBe(
-    "That takes nothing off. Check whether it is already free, or enter a larger discount",
-  );
-  expect(codeMessage("adjustment.no_reduction", "es")).toBe(
-    "Así no se descuenta nada. Comprueba si ya es gratis o introduce un descuento mayor",
-  );
+    .toBe("That discount is more than the amount it applies to.");
+  expect(codeMessage("adjustment.no_reduction", "en")).toBe("That takes nothing off.");
+  expect(codeMessage("adjustment.no_reduction", "es")).toBe("Así no se descuenta nada.");
   expect(codeMessage("adjustment.weighed_partial", "en")).toBe(
-    "Part of an item sold by weight or measure can't be discounted. Discount the whole line instead",
+    "Part of an item sold by weight or measure can't be discounted.",
   );
   expect(codeMessage("adjustment.weighed_partial", "es")).toBe(
-    "Parte de un artículo que se vende al peso o por medida no se puede descontar. Haz un descuento sobre la línea entera",
+    "Parte de un artículo que se vende al peso o por medida no se puede descontar.",
   );
   expect(codeMessage("adjustment.quantity_invalid", "en")).toBe(
-    "That quantity cannot be used on this line. Check how many are on it; an extra is done whole",
+    "That quantity cannot be used on this line. Extras can only be adjusted whole.",
   );
   expect(codeMessage("adjustment.quantity_invalid", "es")).toBe(
-    "No se puede usar esa cantidad en esta línea. Comprueba cuántos hay; un extra va entero",
+    "No se puede usar esa cantidad en esta línea. Los extras solo se pueden ajustar enteros.",
   );
 });
 
@@ -608,10 +604,10 @@ it("explains that a correction with no invoice series was not recorded, in both 
 
 it("words Nothing was served's refusals of served dishes and of a receipt AEAT has not answered, holds or refused, in both languages", () => {
   expect(codeMessage("bill.served_dishes", "en")).toBe(
-    "These dishes were served or charged, so the receipt can't be cancelled. Take payment, or use Reopen bill where it is offered.",
+    "These dishes were served or charged, so the receipt can't be cancelled.",
   );
   expect(codeMessage("bill.served_dishes", "es")).toBe(
-    "Estos platos se sirvieron o se cobran, así que el ticket no se puede anular. Cobra la cuenta o, si se ofrece, usa Reabrir cuenta.",
+    "Estos platos se sirvieron o se cobran, así que el ticket no se puede anular.",
   );
   expect(codeMessage("fiscal.original_unanswered", "en")).toBe(
     "This receipt is waiting for the tax agency's answer, or sending it to the agency is on hold. Fiscal filing, on the dashboard, shows which and what to do. Then try again.",
@@ -691,34 +687,34 @@ it("says a zone the device's profile does not work in, and a profile left with n
 
 it("tells staff a card payment refused by a profile switch charged nothing, in both languages", () => {
   expect(codeMessage("device.profile_changed", "en")).toBe(
-    "This device switched to another profile while the payment was starting. No card was charged. Try again.",
+    "This device switched to another profile while the payment was starting. No card was charged.",
   );
   expect(codeMessage("device.profile_changed", "es")).toBe(
-    "Este dispositivo ha cambiado a otro perfil mientras se iniciaba el pago. No se ha cobrado ninguna tarjeta. Inténtalo de nuevo.",
+    "Este dispositivo cambió de perfil mientras se iniciaba el cobro. No se ha cobrado nada en la tarjeta.",
   );
 });
 
 it("explains a pending invoice delivery and a refused original instead of the generic error", () => {
   expect(codeMessage("invoice_delivery.active", "en")).toBe(
-    "This invoice is already waiting for delivery. Check its status before trying again.",
+    "This invoice is already waiting for delivery.",
   );
   expect(codeMessage("invoice_delivery.active", "es")).toBe(
-    "Esta factura ya está pendiente de entrega. Comprueba su estado antes de intentarlo de nuevo.",
+    "Esta factura ya está pendiente de entrega.",
   );
   expect(codeMessage("invoice_delivery.receipt_invalid", "en")).toBe(
-    "That original receipt cannot be printed. Check the invoice's delivery status.",
+    "That original receipt cannot be printed.",
   );
   expect(codeMessage("invoice_delivery.receipt_invalid", "es")).toBe(
-    "No se puede imprimir ese ticket original. Comprueba el estado de entrega de la factura.",
+    "No se puede imprimir ese ticket original.",
   );
 });
 
 it("says invoice email is unavailable and names no paper choice, which the email form lacks, in both languages", () => {
   expect(codeMessage("invoice_delivery.email_unavailable", "en")).toBe(
-    "This invoice can't be emailed from this box. In the dashboard, check the mail server in System → Email and the Email field on the department's Receipts tab in Departments and zones.",
+    "This invoice can't be emailed from this box.",
   );
   expect(codeMessage("invoice_delivery.email_unavailable", "es")).toBe(
-    "Esta factura no se puede enviar por correo desde este servidor. En el panel, revisa el servidor de correo en Sistema → Correo y el campo Correo electrónico de la pestaña Recibos del departamento en Departamentos y zonas.",
+    "Esta factura no se puede enviar por correo desde este servidor.",
   );
 });
 
@@ -762,10 +758,10 @@ it("tells a kitchen display why its pass lever was refused, in both languages", 
     "Este pedido es de una zona que esta vista de pase no muestra.",
   );
   expect(codeMessage("kitchen_screen.not_allowed", "en")).toBe(
-    "This device no longer shows that screen. Choose its profile's screen in the dashboard, under Device profiles.",
+    "This device no longer shows that screen.",
   );
   expect(codeMessage("kitchen_screen.not_allowed", "es")).toBe(
-    "Este dispositivo ya no muestra esa pantalla. Elige la pantalla de su perfil en el panel, en Perfiles de dispositivo.",
+    "Este dispositivo ya no muestra esa pantalla.",
   );
 });
 
@@ -776,24 +772,22 @@ it("says a printer was deleted, or no longer exists, in both languages", () => {
   expect(codeMessage("printer.deleted", "es")).toBe(
     "La impresora se eliminó, así que este trabajo no se volverá a intentar.",
   );
-  expect(codeMessage("printer.not_found", "en")).toBe(
-    "That printer no longer exists. Choose another",
-  );
-  expect(codeMessage("printer.not_found", "es")).toBe("Esa impresora ya no existe. Elige otra");
+  expect(codeMessage("printer.not_found", "en")).toBe("That printer no longer exists.");
+  expect(codeMessage("printer.not_found", "es")).toBe("Esa impresora ya no existe.");
 });
 
-it("says a receipt copy has no printer on this device, and what to do, in both languages", () => {
+it("says a receipt copy has no printer on this device in both languages", () => {
   expect(codeMessage("receipt.no_printer", "en")).toBe(
-    "No receipt printer is assigned and switched on for this device. Choose one in Equipment, or print the copy from another device.",
+    "This device has no receipt printer assigned and switched on to print a copy.",
   );
   expect(codeMessage("receipt.no_printer", "es")).toBe(
-    "Este dispositivo no tiene ninguna impresora de tickets asignada y activada. Elige una en Equipo o imprime la copia desde otro dispositivo.",
+    "Este dispositivo no tiene ninguna impresora de tickets asignada y activada para imprimir la copia.",
   );
   expect(codeMessage("invoice_delivery.receipt_unavailable", "en")).toBe(
-    "No receipt printer is assigned and switched on for this device to print the invoice on. Choose one in Equipment, then try again.",
+    "No receipt printer is assigned and switched on for this device to print the invoice on.",
   );
   expect(codeMessage("invoice_delivery.receipt_unavailable", "es")).toBe(
-    "Este dispositivo no tiene ninguna impresora de tickets asignada y activada para imprimir la factura. Elige una en Equipo e inténtalo de nuevo.",
+    "Este dispositivo no tiene ninguna impresora de tickets asignada y activada para imprimir la factura.",
   );
 });
 
@@ -984,8 +978,8 @@ it.each([
   ],
   [
     "deferred_close.conflict",
-    "This bill's total or invoice changed since you opened this window. Check the new details and confirm again.",
-    "El total o la factura de esta cuenta han cambiado desde que abriste esta ventana. Revisa los datos nuevos y vuelve a confirmar.",
+    "This bill's total or invoice changed since you opened this window.",
+    "El total o la factura de esta cuenta han cambiado desde que abriste esta ventana.",
   ],
 ])("explains close-deferred refusal %s in English and Spanish", (code, english, spanish) => {
   expect(codeMessage(code, "en")).toBe(english);
@@ -1638,17 +1632,15 @@ it("words Print the bill's other refusals, in both languages", () => {
   expect(codeMessage("meal_end.already_issued", "es")).toBe(
     "Esta cuenta ya tiene su ticket. Cóbrala o imprime una copia del ticket.",
   );
-  expect(codeMessage("meal_end.no_printer", "en")).toBe(
-    "This device has no receipt printer. Choose one in Equipment, then print the bill.",
-  );
+  expect(codeMessage("meal_end.no_printer", "en")).toBe("This device has no receipt printer.");
   expect(codeMessage("meal_end.no_printer", "es")).toBe(
-    "Este dispositivo no tiene impresora de tickets. Elige una en Equipo y luego imprime la cuenta.",
+    "Este dispositivo no tiene impresora de tickets.",
   );
   expect(codeMessage("meal_end.delivery_unavailable", "en")).toBe(
-    "This full invoice cannot go where it was chosen to go. Choose another printer or email, then print the bill.",
+    "This full invoice cannot go where it was chosen to go.",
   );
   expect(codeMessage("meal_end.delivery_unavailable", "es")).toBe(
-    "Esta factura completa no puede ir adonde se eligió. Elige otra impresora u otro correo y luego imprime la cuenta.",
+    "Esta factura completa no puede ir adonde se eligió.",
   );
 });
 
@@ -1676,13 +1668,13 @@ it("words the table refusals Print the bill shows in their own words, in both la
     ],
     [
       "till.origin_refused",
-      "This page cannot change the till. Open the till from the venue's address and try again.",
-      "Esta página no puede hacer cambios en la caja. Abre la caja desde la dirección del local e inténtalo de nuevo.",
+      "This page cannot change the till.",
+      "Esta página no puede hacer cambios en la caja.",
     ],
     [
       "submission.id_reused",
-      "This request could not be matched to what was sent before. Reload and try again",
-      "Esta petición no coincide con la que se envió antes. Vuelve a cargar e inténtalo de nuevo",
+      "This request could not be matched to what was sent before.",
+      "Esta petición no coincide con la que se envió antes.",
     ],
     [
       "clock.unusable",
@@ -1809,10 +1801,10 @@ it("words known and unknown refund failures in both languages", () => {
 
 it("asks whether to keep, edit or remove an amount off a dish whose price a save changed, in both languages", () => {
   expect(codeMessage("adjustment.amount_on_changed_dish", "en")).toBe(
-    "A dish with an amount off now costs something else. Choose whether to keep, edit or remove the amount off, then save again",
+    "This change would alter the price of a dish with a fixed-amount discount.",
   );
   expect(codeMessage("adjustment.amount_on_changed_dish", "es")).toBe(
-    "Ha cambiado el precio de un plato con un importe descontado. Elige si mantienes, cambias o quitas el descuento y vuelve a guardar",
+    "Este cambio modificaría el precio de un plato con un descuento de importe fijo.",
   );
 });
 

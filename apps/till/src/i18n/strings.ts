@@ -127,8 +127,8 @@ export const en = {
   "device_zones.adjusted": "Some saved zones are unavailable. Check the choices for this device.",
   "device_zones.save": "Save",
   "device_zones.settings": "Settings",
-  "device_zones.read_failed": "The zones could not be read. Try again.",
-  "device_zones.write_failed": "The zones could not be saved. Try again.",
+  "device_zones.read_failed": "The zones could not be read.",
+  "device_zones.write_failed": "The zones could not be saved.",
   "device_zones.order_in_zone": "Park, send or cancel this order before hiding its zone.",
   "device_zones.table_order_in_zone": "Send or remove the unsent dishes before hiding their zone.",
   "device_zones.table_order_pending": "Send or remove this table's unsent dishes to hide its zone.",
@@ -323,7 +323,7 @@ export const en = {
   "full_invoice.made":
     "Full invoice {number} for {name} has been made. Print or email it from here.",
   "full_invoice.no_answer":
-    "The box did not answer. Press Make it a full invoice again: if it was made, the till opens it.",
+    "The box did not answer. The full invoice may already have been issued.",
   "invoice_correction.split": "VAT {rate}%: base {base}, VAT {tax}",
 
   "kitchen_note.changed": "Station note changed",
@@ -577,21 +577,19 @@ export const en = {
   "document.invoice": "Invoice",
   "document.taken_off_by": "Taken off by {number}",
   "document.printer_read_failed": "Could not read the receipt printers.",
-  "document.no_printers": "No receipt printers are available. Refresh after changing Equipment.",
-  "document.no_receipt_printer":
-    "No receipt printer is assigned and switched on for this device. Choose one in Equipment, then try again.",
+  "document.no_printers": "No receipt printers are available.",
+  "document.no_receipt_printer": "No receipt printer is assigned and switched on for this device.",
   "document.no_printers_note":
     "No receipt printer is available to this device. Print the receipt from another device.",
   "document.printer_off_no_other":
     "{item} is switched off, and this device has no other receipt printer. Print from another device.",
   "document.printer_off_choose_other":
     "{item} is switched off: unless you choose another, no ticket will print.",
-  "document.no_receipt_printer_assigned":
-    "No receipt printer is assigned to this device. Choose one in Equipment, then try again.",
+  "document.no_receipt_printer_assigned": "No receipt printer is assigned to this device.",
   "document.no_receipt_printer_assigned_copy":
-    "No receipt printer is assigned to this device. Choose one in Equipment, or print the copy from another device.",
+    "This device has no receipt printer assigned to print the copy.",
   "document.no_receipt_printer_assigned_invoice":
-    "No receipt printer is assigned to this device to print the invoice on. Choose one in Equipment, then try again.",
+    "No receipt printer is assigned to this device to print the invoice on.",
   "action.reprint": "Reprint",
   "action.print_receipt": "Print receipt",
   "action.open_drawer": "Open drawer",
@@ -650,12 +648,12 @@ export const en = {
   "invoice.print_original": "Print original",
   "invoice.check_print": "Check print status",
   "invoice.print_done": "Printing completed. Hand the original to the customer.",
-  "invoice.print_failed": "Printing failed. Retry the original.",
+  "invoice.print_failed": "Printing failed.",
   "invoice.print_failed_deleted":
     "The printer was deleted. Waitron won't retry the original there.",
   "invoice.print_failed_deleted_choose":
-    "The printer was deleted. Waitron won't retry the original there. Open “Print/Reprint” to see the available print options.",
-  "invoice.print_failed_check": "Printing failed. Check before printing again.",
+    "The printer was deleted. Waitron won't retry the original there.",
+  "invoice.print_failed_check": "Printing failed, but the invoice may already have been delivered.",
   "invoice.printer_fallback": "{chosen} was not available, so the invoice went to {printer}.",
   "invoice.print_failed_withdrawn":
     "Printing failed on a printer this device does not print invoices on.",
@@ -664,7 +662,7 @@ export const en = {
   "invoice.print_queued": "The original is waiting to print.",
   "invoice.print_not_queued": "The original has not been sent to a printer.",
   "invoice.print_checking": "Checking the original print status…",
-  "invoice.print_status_failed": "Could not check the original print status. Check again.",
+  "invoice.print_status_failed": "Could not check the original print status.",
   "invoice.not_delivered": "Full invoice not delivered",
   "invoice.may_not_be_delivered": "Full invoice may not have been delivered",
   "invoice.delivered": "Full invoice delivered",
@@ -674,7 +672,7 @@ export const en = {
   "invoice.confirm_handover": "I handed the original to the customer",
   "invoice.handover_confirmed": "Customer handover confirmed",
   "invoice.print_completed": "Printing completed.",
-  "invoice.handover_failed": "Could not confirm customer handover. Try again.",
+  "invoice.handover_failed": "Could not confirm customer handover.",
   "invoice.delivery_waiting_office": "Waiting for the office printer.",
   "invoice.delivery_sending": "Sending the invoice.",
   "invoice.delivery_sent_a4": "Printed on A4.",
@@ -682,19 +680,17 @@ export const en = {
   "invoice.delivery_email_address": "Last email address: {address}",
   "invoice.delivery_failed": "Not delivered.",
   "invoice.delivery_unknown": "May not have been delivered.",
-  "invoice.delivery_unknown_held": "May still print: check the printer first.",
+  "invoice.delivery_unknown_held": "It may still print.",
   "invoice.delivery_late_success": "A delivery attempt succeeded after all.",
-  "invoice.delivery_late_check": "Check before trying again: it may already have been delivered.",
+  "invoice.delivery_late_check": "It may already have been delivered.",
   "invoice.delivery_held": "Waiting at the office printer: {reason}.",
   "invoice.delivery_held_no_reason": "Waiting at the office printer.",
   "invoice.delivery_hold_paper_out": "out of paper",
   "invoice.office_paper_out": "{printer} is out of paper. Add paper and it will print.",
   "staff_notice.invoice_delivery.office_print": "An invoice is waiting to print at {printer}.",
   "staff_notice.invoice_delivery.office_held": "A full invoice is waiting to print.",
-  "staff_notice.invoice_delivery.office_failed":
-    "An invoice failed to print at {printer}. Check the printer before trying again.",
-  "staff_notice.invoice_delivery.office_uncertain":
-    "An invoice may have printed at {printer}. Check the printer before trying again.",
+  "staff_notice.invoice_delivery.office_failed": "An invoice failed to print at {printer}.",
+  "staff_notice.invoice_delivery.office_uncertain": "An invoice may have printed at {printer}.",
   "invoice.office_hold":
     "Waiting at {printer} ({reason}). Check the printer. It will print when ready.",
   "invoice.delivery_hold_paper_jam": "paper jam",
@@ -704,18 +700,18 @@ export const en = {
   "invoice.delivery_hold_output_full": "the output tray is full",
   "invoice.delivery_hold_paused": "paused",
   "invoice.delivery_hold_stopped": "stopped",
-  "invoice.delivery_read_failed": "Could not check the invoice's delivery. Check again.",
-  "invoice.delivery_error": "Could not send the invoice, try again",
+  "invoice.delivery_read_failed": "Could not check the invoice's delivery.",
+  "invoice.delivery_error": "Could not send the invoice.",
   "invoice.print_it_again": "Print it again",
-  "invoice.a4_stopped_answering": "{printer} stopped answering. Check whether it printed.",
-  "invoice.a4_check_paper": "Check whether it printed.",
+  "invoice.a4_stopped_answering": "{printer} stopped answering. It may already have printed.",
+  "invoice.a4_check_paper": "It may already have printed.",
   "invoice.delivery_rechecking": "Could not check the invoice's delivery. Trying again…",
   "invoice.print_rechecking": "Could not check the original print status. Trying again…",
   "invoice.print_on": "Print on {printer}",
   "invoice.send_on_again": "Send to {printer} again",
   "invoice.printer_read_failed": "Could not read the invoice printers.",
   "invoice.receipt_paper": "receipt paper",
-  "invoice.no_printers": "No invoice printers are available. Refresh after changing Equipment.",
+  "invoice.no_printers": "No invoice printers are available.",
   "invoice.print_on_copy": "Print a copy on {printer}",
   "invoice.receipt_instead": "Print on the receipt printer instead",
   "invoice.email_send": "Send by email",
@@ -743,9 +739,8 @@ export const en = {
   "invoice.tax_id_invalid": "Enter a valid Spanish tax ID.",
   "invoice.legal_name": "Customer legal name",
   "invoice.name_required": "Enter the customer's complete legal name.",
-  "invoice.address_lookup.unavailable": "Could not fill that address. Enter it by hand.",
-  "invoice.address_lookup.other_country":
-    "That address is not in {country}. Choose another or edit the street address.",
+  "invoice.address_lookup.unavailable": "Could not fill that address.",
+  "invoice.address_lookup.other_country": "That address is not in {country}.",
   "invoice.street_address": "Customer street and number",
   "invoice.street_address_required": "Enter the customer's street and number.",
   "invoice.postal_code": "Customer postcode",
@@ -786,13 +781,11 @@ export const en = {
   "invoice.delivery_saved_receipt": "Saved choice: receipt printer",
   "invoice.delivery_email": "Email",
   "invoice.email_needs_receipt_contact":
-    "Email isn't offered: this bill's receipt has no contact email. Add one on the department's Receipts tab in Departments and zones, in the dashboard.",
+    "Email isn't offered: this bill's receipt has no contact email.",
   "invoice.email": "Customer email",
   "invoice.email_invalid": "Enter an email address such as name@example.com.",
-  "invoice.delivery_printer_changed":
-    "This device can no longer print invoices on that printer. Choose another, then Use full invoice again.",
-  "invoice.printer_gone":
-    "This device can no longer print invoices on that printer. Choose another.",
+  "invoice.delivery_printer_changed": "This device can no longer print invoices on that printer.",
+  "invoice.printer_gone": "This device can no longer print invoices on that printer.",
   "tender.card_ref": "Operation number (optional)",
   "tender.operation_number": "Operation number",
   "tender.outside_source": "Card taken on (optional)",
@@ -900,13 +893,13 @@ export const en = {
   "find_bill.invoice_search": "Invoice number or customer name",
   "find_bill.invoice_query_required": "Type an invoice number or a customer name",
   "find_bill.invoice_none": "No full invoice matches",
-  "find_bill.invoice_load_failed": "The invoice could not be opened. Try again.",
+  "find_bill.invoice_load_failed": "The invoice could not be opened.",
   "find_bill.title": "Find a bill",
   "find_bill.search": "Invoice number, name or table",
   "find_bill.search_action": "Search",
   "find_bill.query_required": "Type an invoice number, a name or a table",
   "find_bill.none": "No unpaid bill matches",
-  "find_bill.search_failed": "The search failed. Try again.",
+  "find_bill.search_failed": "The search failed.",
   "find_bill.owes": "{amount} owed",
   "find_bill.left_on": "Left without paying on {date}",
   "find_bill.left": "Left without paying",
@@ -962,7 +955,7 @@ export const en = {
   "find_page.from": "From",
   "find_page.to": "To",
   "find_page.invalid_dates": "Choose valid dates, with From on or before To.",
-  "find_page.load_failed": "The list could not be loaded. Try again.",
+  "find_page.load_failed": "The list could not be loaded.",
   "find_page.loading": "Loading",
   "find_page.none": "No results",
   "find_page.transaction_search": "Number, table, name, card digits or amount",
@@ -1217,21 +1210,18 @@ export const en = {
   "equipment.scan_qr": "Scan QR code",
   "equipment.nfc_allow": "Allow NFC",
   "equipment.nfc_hint": "Tap the equipment’s NFC sticker with your phone.",
-  "equipment.nfc_read_error": "That sticker could not be read. Hold it still and try again.",
-  "equipment.nfc_not_ours":
-    "That sticker could not be read as Waitron equipment. Hold it still and try again.",
-  "equipment.nfc_blocked":
-    "NFC is blocked for Waitron. Allow it in this app’s or browser’s permissions. Meanwhile, scan the QR code or choose from the list.",
-  "equipment.nfc_unavailable": "NFC is not available. Scan the QR code or choose from the list.",
+  "equipment.nfc_read_error": "That sticker could not be read.",
+  "equipment.nfc_not_ours": "That sticker could not be read as Waitron equipment.",
+  "equipment.nfc_blocked": "NFC is blocked for Waitron.",
+  "equipment.nfc_unavailable": "NFC is not available.",
   "equipment.scan_back": "Back to the list",
   "equipment.scan_hint": "Point the camera at the equipment's label.",
   "equipment.scan_not_ours": "That is not a Waitron equipment label",
-  "equipment.scan_not_available":
-    "That equipment is not available to this device. Choose from the list.",
+  "equipment.scan_not_available": "That equipment is not available to this device.",
   "equipment.show_list": "Show the list",
   "equipment.scan_not_printer": "That label is not for a printer",
   "equipment.scan_not_reader": "That label is not for a card reader",
-  "equipment.camera_unavailable": "The camera is not available. Choose from the list.",
+  "equipment.camera_unavailable": "The camera is not available.",
   "equipment.camera_label": "Camera",
   "equipment.take_title": "Take it from another device?",
   "equipment.take_question": "Take {item} from {device}?",
@@ -1243,8 +1233,8 @@ export const en = {
   "equipment.picked_up": "Picked up {item}",
   "equipment.picked_up_receipt_only": "Picked up {item} for receipts",
   "equipment.picked_up_slip_only": "Picked up {item} for payment slips",
-  "equipment.no_printer_role": "No printer role selected. Choose a role in Equipment.",
-  "equipment.no_pickup_role": "This printer has no pick-up role. Choose one above.",
+  "equipment.no_printer_role": "No printer role selected.",
+  "equipment.no_pickup_role": "This printer has no pick-up role.",
   "device_sheet.label": "Equipment",
   "device_sheet.label_problem": "Equipment: a printer needs attention",
   "device_sheet.caption": "Point at a device’s QR sticker · scan as many as you need",
@@ -1718,8 +1708,7 @@ export const en = {
   "bill_discount.approval_over":
     "Removing this makes {reason} discounts take {takes}, {over} over its limit.",
   "bill_discount.approval_past": "Removing this takes {reason} discounts past its limit.",
-  "bill_discount.approval_changed":
-    "The bill changed, so the PIN was not used. Check what removing this does now.",
+  "bill_discount.approval_changed": "The bill changed, so the PIN was not used.",
   "bill_discount.giving_over":
     "With this discount, {reason} discounts take {takes}, {over} over its limit.",
   "bill_discount.giving_past": "With this discount, {reason} discounts go past its limit.",
@@ -1781,7 +1770,7 @@ export const en = {
   "discount_check.tip_not_kept": "Tip not kept: check the discount",
   "discount_check.tip_not_kept_many": "Tip not kept: check {n} discounts",
   "discount_check.placed_remove_only":
-    "A different discount cannot be given once the order is sent. Remove it, then try again.",
+    "A different discount cannot be given once the order is sent.",
   "discount_check.not_saved": "Not saved: check the discount",
   "discount_check.not_saved_many": "Not saved: check {n} discounts",
   "discount_check.not_paid": "Not paid: check the discount",
@@ -1808,15 +1797,11 @@ export const en = {
   "discount_check.past_reason": "Removing or changing it takes {reason} discounts past its limit.",
   "discount_check.past_bill_limit":
     "Removing or changing it takes the bill's discounts past their {limit} limit.",
-  "discount_check.keep_or_back": "Keep it to carry on, or go back.",
-  "discount_check.approve_or_keep":
-    "Ask someone who can approve it, keep it to carry on, or go back.",
   "discount_check.ask_approval": "Ask for approval",
-  "discount_check.approvers_failed": "Could not read who can approve this. Try again.",
+  "discount_check.approvers_failed": "Could not read who can approve this.",
   "discount_check.approver_refused":
-    "That PIN was not accepted, or this person may not approve discounts. Try the PIN again or choose someone who can.",
-  "discount_check.new_amount_too_large":
-    "A new amount is more than its discount now takes: enter a smaller one.",
+    "That PIN was not accepted, or this person may not approve discounts.",
+  "discount_check.new_amount_too_large": "The new amount is more than the discount now takes off.",
   "cancel_below_paid.paid": "Cancelling this leaves the bill below the {amount} already paid.",
   "cancel_below_paid.unknown": "Cancelling this leaves the bill below what has already been paid.",
   "cancel_below_paid.remove_percent": "Remove the {value} off",
@@ -1838,9 +1823,9 @@ export const en = {
   "adjust.amount_invalid": "Enter an amount, such as 2.50",
   "adjust.amount_too_large": "Enter no more than {total}",
   "adjust.over_simplified_limit":
-    "This would raise the bill above the limit for a simplified invoice. Take more off, or Close, choose Full invoice on the bill, and try again.",
+    "This would raise the bill above the limit for a simplified invoice.",
   "adjust.over_simplified_limit_free":
-    "This would raise the bill above the limit for a simplified invoice. Close, choose Full invoice on the bill, and try again.",
+    "This would raise the bill above the limit for a simplified invoice.",
   "adjust.no_reasons":
     "No reason allows this yet. One can be added in the dashboard, under Cancellations and discounts.",
   "adjust.takes_off": "Takes {amount} off the bill",
@@ -1861,16 +1846,13 @@ export const en = {
   "adjust.ask_approval": "Ask for approval",
   "adjust.do_discount": "Apply the discount",
   "adjust.do_cancel": "Cancel it",
-  "adjust.reasons_error": "Could not load the reasons, try again",
+  "adjust.reasons_error": "Could not load the discount reasons.",
   "adjust.unconfirmed":
-    "No answer from the box. The bill has been read again: check whether the change was made before trying again.",
-  "adjust.unconfirmed_unread":
-    "No answer from the box: the change may already have been made. Park the order, then retrieve it, and check whether the change was made before trying again.",
+    "The box did not answer, so the change may have been saved. The bill has been read again.",
+  "adjust.unconfirmed_unread": "The box did not answer, so the change may have been saved.",
   "adjust.basket_changed": "The order changed while this was open, so nothing was sent.",
-  "adjust.changed_bill":
-    "This bill was changed on another device. It has been read again: check it and try again.",
-  "adjust.changed_line":
-    "{line} was changed on another device. The bill has been read again: check it and try again.",
+  "adjust.changed_bill": "This bill was changed on another device. It has been read again.",
+  "adjust.changed_line": "{line} was changed on another device. The bill has been read again.",
   "adjust.changed_line_gone":
     "{line} is no longer on this bill: it was changed on another device. The bill has been read again.",
   // `{line}`, `{table}` and `{reason}` are substituted at the call site; `t()` does not interpolate.
@@ -2165,14 +2147,14 @@ export const en = {
   "reprint_language.legend": "Receipt language",
   "receipt_language.title": "Receipt language",
   "receipt_language.button": "Receipt: {language}",
-  "receipt_language.save_error": "Could not save the receipt language, try again",
+  "receipt_language.save_error": "Could not save the receipt language.",
   "receipt_language.held_unsaved": "Parked without its receipt language: open it and choose again",
   "invoice.held_unsaved":
     "Parked without its full invoice details: open it and choose Full invoice again",
   "invoice.held_unsaved_with_receipt_language":
     "Parked without its full invoice details or receipt language: open it and choose both again",
   "action.choose": "Choose",
-  "receipt.error": "Could not print the receipt, try again",
+  "receipt.error": "Could not print the receipt.",
   "payment_slip.request": "Print payment slip",
   "payment_slip.queued": "Payment slip sent to the printer.",
   "payment_slip.capture_failed": "Payment received, but the payment slip could not print.",
@@ -2396,13 +2378,11 @@ export const en = {
     "This device's profile no longer lets you work on it, so it cannot print the bill for you. Log in on a device whose profile allows it.",
   "meal_end.unserved_no_mark":
     "Choose Back to take off dishes the guests will not have. If a dish never arrives, refund its price from the receipt after payment.",
-  "meal_end.unconfirmed":
-    "Print the bill got no answer, so the bill may have been printed. Check this bill before trying again.",
+  "meal_end.unconfirmed": "Print the bill got no answer, so the bill may have been printed.",
   "meal_end.refused":
     "The bill was not printed and no ticket was issued. Nothing on the bill has changed.",
   "meal_end.ticket_found": "This bill already has its receipt.",
-  "meal_end.table_moved":
-    "This table changed while the bill was opening, so nothing was printed. Check the bill, then choose Print the bill again.",
+  "meal_end.table_moved": "This table changed while the bill was opening, so nothing was printed.",
   "meal_end.cannot_file":
     "This bill's ticket cannot be filed with the tax agency as it stands, so no ticket was issued and nothing was printed. Trying again will not help. If this bill has a full invoice, check its customer's details.",
   "meal_end.unserved_full_invoice":
@@ -2417,13 +2397,13 @@ export const en = {
     "The customer will pay later. This closes the bill now, and Waitron will not record the payment when it arrives.",
   "deferred_close.issue_and_close": "Issue invoice and close",
   "deferred_close.close": "Close bill",
-  "deferred_close.unserved": "Mark every dish served or cancel it first",
+  "deferred_close.unserved": "Some dishes on this bill are not marked served.",
   "deferred_close.orders_unread":
-    "Current orders could not be read, so the till cannot check every dish is served. Open the table again to retry.",
+    "Current orders could not be read, so the till cannot check every dish is served.",
   "deferred_close.counter_full_invoice":
-    "At the Counter only a simplified invoice can be closed as a deferred payment. Take payment here instead.",
+    "At the Counter only a simplified invoice can be closed as a deferred payment.",
   "deferred_close.payment_unconfirmed":
-    "A payment on this bill could not be confirmed and may have gone through. Look at the bill's payments, then take what is still owed here instead.",
+    "A payment on this bill could not be confirmed and may have gone through.",
   "deferred_close.unanswered": "The box did not answer. Confirm again to try once more.",
   "deferred_close.ticket_unread":
     "Bill closed as a deferred payment. The receipt could not be loaded. You can continue serving.",
@@ -2700,9 +2680,8 @@ export const en = {
   "departure.approval_next":
     "If you cannot record this yourself, a supervisor or manager approves it with their PIN next.",
   "departure.confirm": "Record {amount} unpaid",
-  "departure.approvers_failed": "Could not read who can approve this. Try again.",
-  "departure.unconfirmed":
-    "The departure got no answer, so it may have been recorded. Check this bill before trying again.",
+  "departure.approvers_failed": "Could not read who can approve this.",
+  "departure.unconfirmed": "The departure got no answer, so it may have been recorded.",
   "cancel_credit.action": "Nothing was served",
   "cancel_credit.title": "Nothing was served",
   "cancel_credit.scope":
@@ -2714,17 +2693,13 @@ export const en = {
     "If you cannot void sales yourself, someone who can approves it with their PIN next.",
   "cancel_credit.confirm": "Nothing was served",
   "cancel_credit.keep": "Keep the bill",
-  "cancel_credit.approvers_failed": "Could not read who can approve this. Try again.",
-  "cancel_credit.unconfirmed":
-    "The cancel got no answer, so it may have been made. Check the table's bills before trying again.",
+  "cancel_credit.approvers_failed": "Could not read who can approve this.",
+  "cancel_credit.unconfirmed": "The cancel got no answer, so it may have been made.",
   "cancel_credit.refused_payments":
     "This bill holds a payment, so its receipt cannot be cancelled.",
-  "cancel_credit.refused_payment_in_flight":
-    "A card payment on this bill is pending. Wait for the reader, then choose Pay to check it before cancelling.",
-  "cancel_credit.refused_not_permitted":
-    "The person who approved this cannot do it. Choose someone who can.",
-  "cancel_credit.served":
-    "These dishes were served or charged, so the receipt can't be cancelled. Take payment, or use Reopen bill where it is offered.",
+  "cancel_credit.refused_payment_in_flight": "A card payment on this bill is pending.",
+  "cancel_credit.refused_not_permitted": "The person who approved this cannot do it.",
+  "cancel_credit.served": "These dishes were served or charged, so the receipt can't be cancelled.",
   "cancel_credit.done": "Corrective receipt {number} issued. The bill is cancelled.",
   "cancel_credit.done_unnumbered": "A corrective receipt was issued and the bill is cancelled.",
   "cancel_credit.voided": "Receipt {number} cancelled.",
@@ -2741,7 +2716,7 @@ export const en = {
   "cancel_credit.refused_payments_full":
     "This bill holds a payment, so its invoice cannot be cancelled.",
   "cancel_credit.served_full":
-    "These dishes were served or charged, so the invoice can't be cancelled. Take payment, or use Reopen bill where it is offered.",
+    "These dishes were served or charged, so the invoice can't be cancelled.",
   "split.action": "Reopen bill",
   "split.title": "Reopen bill",
   "split.scope": "This cancels the existing receipt and reopens the bill.",
@@ -2751,26 +2726,23 @@ export const en = {
   "split.done_full_unnumbered":
     "A corrective invoice for {customer} was issued. The bill is reopened.",
   "split.confirm": "Reopen bill",
-  "split.unserved":
-    "Some dishes on this bill are not marked served, so it cannot be reopened yet. If the guests have had them, choose Mark served to reopen it.",
+  "split.unserved": "Some dishes on this bill are not marked served, so it cannot be reopened yet.",
   "split.unserved_held":
-    "Some dishes on this bill are not marked served, so it cannot be reopened yet. Choose Fire on each held group first, then mark its dishes served and choose Reopen bill again.",
+    "Some dishes on this bill are still on hold, so the bill cannot be reopened yet.",
   "split.unserved_no_mark":
-    "Some dishes on this bill are not marked served, so it cannot be reopened yet. This device cannot mark dishes served: mark them served on a device that can, then choose Reopen bill again.",
+    "Some dishes on this bill are not marked served, so it cannot be reopened yet. This device cannot mark dishes served.",
   "split.unserved_stop":
     "If they never came, choose Stop these dishes and reopen. A dish the kitchen started or finished stays on the bill, charged.",
   "split.stop_unserved": "Stop these dishes and reopen",
-  "split.unserved_dish_held": "{dish} — held: choose Fire on its group first",
-  "split.unconfirmed":
-    "Reopen bill got no answer, so it may have been done. Check the table's bills before trying again.",
+  "split.unserved_dish_held": "{dish} — held",
+  "split.unconfirmed": "Reopen bill got no answer, so it may have been done.",
   "split.refused_left_unpaid": "This bill was recorded as left unpaid, so its guests have gone.",
   "split.refused_payments": "This bill holds a payment, so it cannot be cancelled and credited.",
   "split.refused_not_permitted":
-    "The person who approved this cannot issue corrective receipts and invoices. Choose someone who can.",
+    "The person who approved this cannot issue corrective receipts and invoices.",
   "split.refused_not_at_table": "Only a table's bill can be reopened.",
   "split.refused_not_issued": "This bill has no receipt yet.",
-  "split.refused_payment_in_flight":
-    "A card payment on this bill is pending. Wait for the reader, then choose Pay to check it. If it was not taken, choose Reopen bill again.",
+  "split.refused_payment_in_flight": "A card payment on this bill is pending.",
   "split.done":
     "Receipt cancelled and the bill reopened. Move each guest's dishes to their own bill, then print each one.",
   "split.credited_elsewhere": "This bill's receipt was already cancelled on another device.",
@@ -2803,7 +2775,6 @@ export const en = {
   "party.changed_other": "Its items or bills were changed.",
   "party.changed_bill_requested": "It has asked for the bill.",
   "party.changed_bill_request_cancelled": "Its bill request was cancelled.",
-  "party.try_again": "Check it and try again.",
   "boot.error": "Could not load the till, reload to try again",
   // Menu and service-zone names are server data, not keys here.
   "menu.period_not_running": "{menu} is not available in the current period.",
@@ -2929,15 +2900,12 @@ export const en = {
   "staff_notice.fiscal.records_unsent_one": "1 sale not yet sent to the tax agency",
   "staff_notice.printer.jobs_waiting": "Printer “{printer}” not printing",
   "staff_notice.printer.ticket_failed": "Printer “{printer}” could not print a ticket",
-  "staff_notice.reprint": "Reprint it",
   "staff_notice.since": "since {time}",
   "staff_notice.unknown": "The box needs attention",
   "staff_notice.tell_manager": "Tell a manager",
-  "staff_notice.check_fiscal_filing":
-    "Check the records set aside under Fiscal filing in the dashboard",
+  "staff_notice.check_fiscal_filing": "Some records may be held for review",
   "staff_notice.see_box_status": "See Box status in the dashboard",
   "staff_notice.check_time": "Check the time",
-  "staff_notice.correct_device_time": "Correct it in this device's settings",
   "payments_paused.title": "Payments are paused",
   "payments_paused.order_open": "The order stays open.",
   "payments_paused.close": "Close",
@@ -3162,8 +3130,8 @@ export const es: Record<StringKey, string> = {
     "Algunas zonas guardadas no están disponibles. Revisa las opciones de este dispositivo.",
   "device_zones.save": "Guardar",
   "device_zones.settings": "Ajustes",
-  "device_zones.read_failed": "No se pudieron cargar las zonas. Inténtalo de nuevo.",
-  "device_zones.write_failed": "No se han podido guardar las zonas. Inténtalo de nuevo.",
+  "device_zones.read_failed": "No se pudieron cargar las zonas.",
+  "device_zones.write_failed": "No se han podido guardar las zonas.",
   "device_zones.order_in_zone": "Aparca, envía o cancela este pedido antes de ocultar su zona.",
   "device_zones.table_order_in_zone":
     "Envía o quita los platos sin enviar antes de ocultar su zona.",
@@ -3365,7 +3333,7 @@ export const es: Record<StringKey, string> = {
   "full_invoice.made":
     "La factura completa {number} para {name} se ha emitido. Imprímela o envíala por correo desde aquí.",
   "full_invoice.no_answer":
-    "El servidor no ha respondido. Vuelve a pulsar Pasar a factura completa: si ya se hizo, la caja la abre.",
+    "El servidor no ha respondido. Puede que la factura completa ya se haya emitido.",
   "invoice_correction.split": "IVA {rate} %: base {base}, IVA {tax}",
 
   "kitchen_note.changed": "Nota para la estación cambiada",
@@ -3622,10 +3590,9 @@ export const es: Record<StringKey, string> = {
   "document.invoice": "Factura",
   "document.taken_off_by": "Descontado en {number}",
   "document.printer_read_failed": "No se pudieron cargar las impresoras de tickets.",
-  "document.no_printers":
-    "No hay impresoras de tickets disponibles. Actualiza después de cambiar el equipo.",
+  "document.no_printers": "No hay impresoras de tickets disponibles.",
   "document.no_receipt_printer":
-    "Este dispositivo no tiene ninguna impresora de tickets asignada y activada. Elige una en Equipo e inténtalo de nuevo.",
+    "Este dispositivo no tiene ninguna impresora de tickets asignada y activada.",
   "document.no_printers_note":
     "Este dispositivo no tiene ninguna impresora de tickets disponible. Imprime el ticket desde otro dispositivo.",
   "document.printer_off_no_other":
@@ -3633,11 +3600,11 @@ export const es: Record<StringKey, string> = {
   "document.printer_off_choose_other":
     "{item} está desactivada: si no eliges otra, no se imprimirá el ticket.",
   "document.no_receipt_printer_assigned":
-    "Este dispositivo no tiene ninguna impresora de tickets asignada. Elige una en Equipo e inténtalo de nuevo.",
+    "Este dispositivo no tiene ninguna impresora de tickets asignada.",
   "document.no_receipt_printer_assigned_copy":
-    "Este dispositivo no tiene ninguna impresora de tickets asignada. Elige una en Equipo o imprime la copia desde otro dispositivo.",
+    "Este dispositivo no tiene ninguna impresora de tickets asignada para imprimir la copia.",
   "document.no_receipt_printer_assigned_invoice":
-    "Este dispositivo no tiene ninguna impresora de tickets asignada para imprimir la factura. Elige una en Equipo e inténtalo de nuevo.",
+    "Este dispositivo no tiene ninguna impresora de tickets asignada para imprimir la factura.",
   "action.reprint": "Reimprimir",
   "action.print_receipt": "Imprimir ticket",
   "action.open_drawer": "Abrir cajón",
@@ -3696,12 +3663,13 @@ export const es: Record<StringKey, string> = {
   "invoice.print_original": "Imprimir original",
   "invoice.check_print": "Comprobar impresión",
   "invoice.print_done": "Impresión completada. Entrega el original al cliente.",
-  "invoice.print_failed": "La impresión falló. Reintenta el original.",
+  "invoice.print_failed": "La impresión falló.",
   "invoice.print_failed_deleted":
     "Se eliminó la impresora. Waitron no reintentará el original en ella.",
   "invoice.print_failed_deleted_choose":
-    "Se eliminó la impresora. Waitron no reintentará el original en ella. Abre «Imprimir/Reimprimir» para ver las opciones de impresión.",
-  "invoice.print_failed_check": "La impresión falló. Compruébalo antes de volver a imprimir.",
+    "Se ha eliminado la impresora. Waitron no volverá a intentar imprimir allí el original.",
+  "invoice.print_failed_check":
+    "La impresión falló, pero puede que la factura ya se haya entregado.",
   "invoice.printer_fallback":
     "{chosen} no estaba disponible, así que la factura se envió a {printer}.",
   "invoice.print_failed_withdrawn":
@@ -3711,8 +3679,7 @@ export const es: Record<StringKey, string> = {
   "invoice.print_queued": "El original está esperando para imprimirse.",
   "invoice.print_not_queued": "El original no se ha enviado a una impresora.",
   "invoice.print_checking": "Consultando la impresión del original…",
-  "invoice.print_status_failed":
-    "No se pudo comprobar la impresión del original. Vuelve a comprobarla.",
+  "invoice.print_status_failed": "No se pudo comprobar la impresión del original.",
   "invoice.not_delivered": "Factura completa no entregada",
   "invoice.may_not_be_delivered": "Puede que la factura completa no se haya entregado",
   "invoice.delivered": "Factura completa entregada",
@@ -3723,7 +3690,7 @@ export const es: Record<StringKey, string> = {
   "invoice.confirm_handover": "He entregado el original al cliente",
   "invoice.handover_confirmed": "Entrega al cliente confirmada",
   "invoice.print_completed": "Impresión completada.",
-  "invoice.handover_failed": "No se pudo confirmar la entrega al cliente. Inténtalo de nuevo.",
+  "invoice.handover_failed": "No se pudo confirmar la entrega al cliente.",
   "invoice.delivery_waiting_office": "Esperando a la impresora de oficina.",
   "invoice.delivery_sending": "Enviando la factura.",
   "invoice.delivery_sent_a4": "Impresa en A4.",
@@ -3731,10 +3698,9 @@ export const es: Record<StringKey, string> = {
   "invoice.delivery_email_address": "Última dirección de correo: {address}",
   "invoice.delivery_failed": "No entregada.",
   "invoice.delivery_unknown": "Puede que no se haya entregado.",
-  "invoice.delivery_unknown_held": "Puede que aún se imprima: comprueba primero la impresora.",
+  "invoice.delivery_unknown_held": "Puede que aún se imprima.",
   "invoice.delivery_late_success": "Un intento de entrega se completó al final.",
-  "invoice.delivery_late_check":
-    "Compruébalo antes de intentarlo de nuevo: puede que ya se haya entregado.",
+  "invoice.delivery_late_check": "Puede que ya se haya entregado.",
   "invoice.delivery_held": "Esperando en la impresora de oficina: {reason}.",
   "invoice.delivery_held_no_reason": "Esperando en la impresora de oficina.",
   "invoice.delivery_hold_paper_out": "sin papel",
@@ -3743,9 +3709,9 @@ export const es: Record<StringKey, string> = {
     "Hay una factura pendiente de imprimir en {printer}.",
   "staff_notice.invoice_delivery.office_held": "Hay una factura completa pendiente de imprimir.",
   "staff_notice.invoice_delivery.office_failed":
-    "No se ha podido imprimir una factura en {printer}. Revisa la impresora antes de volver a intentarlo.",
+    "No se ha podido imprimir una factura en {printer}.",
   "staff_notice.invoice_delivery.office_uncertain":
-    "Puede que se haya impreso una factura en {printer}. Revisa la impresora antes de volver a intentarlo.",
+    "Puede que se haya impreso una factura en {printer}.",
   "invoice.office_hold":
     "En espera en {printer} ({reason}). Revisa la impresora. Se imprimirá cuando esté lista.",
   "invoice.delivery_hold_paper_jam": "atasco de papel",
@@ -3755,12 +3721,11 @@ export const es: Record<StringKey, string> = {
   "invoice.delivery_hold_output_full": "la bandeja de salida está llena",
   "invoice.delivery_hold_paused": "en pausa",
   "invoice.delivery_hold_stopped": "detenida",
-  "invoice.delivery_read_failed":
-    "No se ha podido comprobar la entrega de la factura. Vuelve a comprobarla.",
-  "invoice.delivery_error": "No se pudo enviar la factura, inténtalo de nuevo",
+  "invoice.delivery_read_failed": "No se ha podido comprobar la entrega de la factura.",
+  "invoice.delivery_error": "No se ha podido enviar la factura.",
   "invoice.print_it_again": "Volver a imprimir",
-  "invoice.a4_stopped_answering": "{printer} dejó de responder. Comprueba si se imprimió.",
-  "invoice.a4_check_paper": "Comprueba si se imprimió.",
+  "invoice.a4_stopped_answering": "{printer} dejó de responder. Puede que ya se haya impreso.",
+  "invoice.a4_check_paper": "Puede que ya se haya impreso.",
   "invoice.delivery_rechecking":
     "No se ha podido comprobar la entrega de la factura. Volviendo a intentarlo…",
   "invoice.print_rechecking":
@@ -3769,8 +3734,7 @@ export const es: Record<StringKey, string> = {
   "invoice.send_on_again": "Volver a enviar a {printer}",
   "invoice.printer_read_failed": "No se pudieron cargar las impresoras de facturas.",
   "invoice.receipt_paper": "papel de ticket",
-  "invoice.no_printers":
-    "No hay impresoras de facturas disponibles. Actualiza después de cambiar Equipo.",
+  "invoice.no_printers": "No hay impresoras de facturas disponibles.",
   "invoice.print_on_copy": "Imprimir una copia en {printer}",
   "invoice.receipt_instead": "Imprimir en la impresora de tickets en su lugar",
   "invoice.email_send": "Enviar por correo electrónico",
@@ -3798,9 +3762,8 @@ export const es: Record<StringKey, string> = {
   "invoice.tax_id_invalid": "Introduce un identificador fiscal español válido.",
   "invoice.legal_name": "Nombre o razón social del cliente",
   "invoice.name_required": "Introduce el nombre o razón social completos del cliente.",
-  "invoice.address_lookup.unavailable": "No se pudo rellenar esa dirección. Escríbela a mano.",
-  "invoice.address_lookup.other_country":
-    "Esa dirección no está en {country}. Elige otra o edita la calle.",
+  "invoice.address_lookup.unavailable": "No se pudo rellenar esa dirección.",
+  "invoice.address_lookup.other_country": "Esa dirección no está en {country}.",
   "invoice.street_address": "Calle y número del cliente",
   "invoice.street_address_required": "Introduce la calle y el número del cliente.",
   "invoice.postal_code": "Código postal del cliente",
@@ -3841,13 +3804,12 @@ export const es: Record<StringKey, string> = {
   "invoice.delivery_saved_receipt": "Opción guardada: impresora de tickets",
   "invoice.delivery_email": "Correo electrónico",
   "invoice.email_needs_receipt_contact":
-    "No se ofrece el correo: el ticket de esta cuenta no tiene correo de contacto. Añádelo en la pestaña Recibos del departamento en Departamentos y zonas, en el panel.",
+    "No se ofrece el correo: el ticket de esta cuenta no tiene correo de contacto.",
   "invoice.email": "Correo electrónico del cliente",
   "invoice.email_invalid": "Introduce un correo electrónico como nombre@ejemplo.com.",
   "invoice.delivery_printer_changed":
-    "Este dispositivo ya no puede imprimir facturas en esa impresora. Elige otra y pulsa de nuevo Usar factura completa.",
-  "invoice.printer_gone":
-    "Este dispositivo ya no puede imprimir facturas en esa impresora. Elige otra.",
+    "Este dispositivo ya no puede imprimir facturas en esa impresora.",
+  "invoice.printer_gone": "Este dispositivo ya no puede imprimir facturas en esa impresora.",
   "tender.card_ref": "Número de operación (opcional)",
   "tender.operation_number": "Número de operación",
   "tender.outside_source": "Tarjeta cobrada en (opcional)",
@@ -3945,13 +3907,13 @@ export const es: Record<StringKey, string> = {
   "find_bill.invoice_search": "Número de factura o nombre del cliente",
   "find_bill.invoice_query_required": "Escribe un número de factura o un nombre de cliente",
   "find_bill.invoice_none": "Ninguna factura completa coincide",
-  "find_bill.invoice_load_failed": "No se pudo abrir la factura. Inténtalo de nuevo.",
+  "find_bill.invoice_load_failed": "No se pudo abrir la factura.",
   "find_bill.title": "Buscar cuenta",
   "find_bill.search": "Número de factura, nombre o mesa",
   "find_bill.search_action": "Buscar",
   "find_bill.query_required": "Escribe un número de factura, un nombre o una mesa",
   "find_bill.none": "Ninguna cuenta sin pagar coincide",
-  "find_bill.search_failed": "La búsqueda falló. Inténtalo de nuevo.",
+  "find_bill.search_failed": "La búsqueda falló.",
   "find_bill.owes": "Debe {amount}",
   "find_bill.left_on": "Se fueron sin pagar el {date}",
   "find_bill.left": "Se fueron sin pagar",
@@ -4007,7 +3969,7 @@ export const es: Record<StringKey, string> = {
   "find_page.from": "Desde",
   "find_page.to": "Hasta",
   "find_page.invalid_dates": "Elige fechas válidas, con Desde anterior o igual a Hasta.",
-  "find_page.load_failed": "No se pudo cargar la lista. Inténtalo de nuevo.",
+  "find_page.load_failed": "No se pudo cargar la lista.",
   "find_page.loading": "Cargando",
   "find_page.none": "Sin resultados",
   "find_page.transaction_search": "Número, mesa, nombre, dígitos de tarjeta o importe",
@@ -4252,22 +4214,18 @@ export const es: Record<StringKey, string> = {
   "equipment.scan_qr": "Escanear código QR",
   "equipment.nfc_allow": "Permitir NFC",
   "equipment.nfc_hint": "Acerca el teléfono a la pegatina NFC del equipo.",
-  "equipment.nfc_read_error":
-    "No se ha podido leer la pegatina. Mantenla quieta e inténtalo de nuevo.",
-  "equipment.nfc_not_ours":
-    "No se ha reconocido como equipo de Waitron. Mantén la pegatina quieta e inténtalo de nuevo.",
-  "equipment.nfc_blocked":
-    "NFC está bloqueado para Waitron. Permítelo en los permisos de esta aplicación o del navegador. Mientras tanto, escanea el código QR o elige de la lista.",
-  "equipment.nfc_unavailable": "NFC no está disponible. Escanea el código QR o elige de la lista.",
+  "equipment.nfc_read_error": "No se ha podido leer la pegatina.",
+  "equipment.nfc_not_ours": "No se ha reconocido como equipo de Waitron.",
+  "equipment.nfc_blocked": "NFC está bloqueado para Waitron.",
+  "equipment.nfc_unavailable": "NFC no está disponible.",
   "equipment.scan_back": "Volver a la lista",
   "equipment.scan_hint": "Apunta la cámara a la etiqueta del equipo.",
   "equipment.scan_not_ours": "Esa no es una etiqueta de equipo de Waitron",
-  "equipment.scan_not_available":
-    "Ese equipo no está disponible para este dispositivo. Elige de la lista.",
+  "equipment.scan_not_available": "Este dispositivo no puede usar ese equipo.",
   "equipment.show_list": "Ver la lista",
   "equipment.scan_not_printer": "Esa etiqueta no es de una impresora",
   "equipment.scan_not_reader": "Esa etiqueta no es de un lector de tarjetas",
-  "equipment.camera_unavailable": "La cámara no está disponible. Elige de la lista.",
+  "equipment.camera_unavailable": "La cámara no está disponible.",
   "equipment.camera_label": "Cámara",
   "equipment.take_title": "¿Quitárselo a otro dispositivo?",
   "equipment.take_question": "¿Quitar {item} a {device}?",
@@ -4279,10 +4237,8 @@ export const es: Record<StringKey, string> = {
   "equipment.picked_up": "Ahora usas {item}",
   "equipment.picked_up_receipt_only": "Ahora usas {item} para tickets",
   "equipment.picked_up_slip_only": "Ahora usas {item} para justificantes de pago",
-  "equipment.no_printer_role":
-    "No se ha seleccionado ninguna función de impresora. Elige una en Equipo.",
-  "equipment.no_pickup_role":
-    "Esta impresora no tiene ninguna función al recogerla. Elige una arriba.",
+  "equipment.no_printer_role": "No se ha seleccionado ninguna función de impresora.",
+  "equipment.no_pickup_role": "Esta impresora no tiene ninguna función al recogerla.",
   "device_sheet.label": "Equipo",
   "device_sheet.label_problem": "Equipo: una impresora necesita atención",
   "device_sheet.caption": "Apunta al QR de un equipo · escanea los que necesites",
@@ -4744,8 +4700,7 @@ export const es: Record<StringKey, string> = {
   "bill_discount.approval_over":
     "Si lo quitas, los descuentos «{reason}» suman {takes}, {over} más de su límite.",
   "bill_discount.approval_past": "Si lo quitas, los descuentos «{reason}» pasan de su límite.",
-  "bill_discount.approval_changed":
-    "La cuenta ha cambiado y no se ha usado el PIN. Revisa lo que supone quitarlo ahora.",
+  "bill_discount.approval_changed": "La cuenta ha cambiado y no se ha usado el PIN.",
   "bill_discount.giving_over":
     "Con este descuento, los descuentos «{reason}» suman {takes}, {over} más de su límite.",
   "bill_discount.giving_past": "Con este descuento, los descuentos «{reason}» pasan de su límite.",
@@ -4808,8 +4763,7 @@ export const es: Record<StringKey, string> = {
   "discount_check.not_split_many": "No se ha separado: revisa {n} descuentos",
   "discount_check.tip_not_kept": "No se ha dejado la propina: revisa el descuento",
   "discount_check.tip_not_kept_many": "No se ha dejado la propina: revisa {n} descuentos",
-  "discount_check.placed_remove_only":
-    "Con el pedido ya enviado no se puede dar otro descuento. Quítalo y vuelve a intentarlo.",
+  "discount_check.placed_remove_only": "Con el pedido ya enviado no se puede dar otro descuento.",
   "discount_check.not_saved": "No se ha guardado: revisa el descuento",
   "discount_check.not_saved_many": "No se ha guardado: revisa {n} descuentos",
   "discount_check.not_paid": "No se ha cobrado: revisa el descuento",
@@ -4837,16 +4791,11 @@ export const es: Record<StringKey, string> = {
     "Si lo quitas o lo cambias, los descuentos «{reason}» pasan de su límite.",
   "discount_check.past_bill_limit":
     "Si lo quitas o lo cambias, los descuentos de la cuenta pasan de su límite de {limit}.",
-  "discount_check.keep_or_back": "Mantenlo para seguir o vuelve atrás.",
-  "discount_check.approve_or_keep":
-    "Pide a alguien que pueda aprobarlo, mantenlo para seguir o vuelve atrás.",
   "discount_check.ask_approval": "Pedir aprobación",
-  "discount_check.approvers_failed":
-    "No se pudo cargar la lista de personas que pueden aprobarlo. Inténtalo de nuevo.",
+  "discount_check.approvers_failed": "No se pudo cargar la lista de personas que pueden aprobarlo.",
   "discount_check.approver_refused":
-    "No se ha aceptado ese PIN o esta persona no puede aprobar descuentos. Vuelve a escribir el PIN o elige a alguien que pueda.",
-  "discount_check.new_amount_too_large":
-    "Un importe nuevo es mayor que lo que ahora descuenta: escribe uno menor.",
+    "No se ha aceptado ese PIN o esta persona no puede aprobar descuentos.",
+  "discount_check.new_amount_too_large": "El importe nuevo supera lo que se descuenta ahora.",
   "cancel_below_paid.paid":
     "Si cancelas esto, la cuenta queda por debajo de los {amount} ya pagados.",
   "cancel_below_paid.unknown": "Si cancelas esto, la cuenta queda por debajo de lo ya pagado.",
@@ -4869,9 +4818,9 @@ export const es: Record<StringKey, string> = {
   "adjust.amount_invalid": "Introduce un importe, por ejemplo 2,50",
   "adjust.amount_too_large": "Introduce como máximo {total}",
   "adjust.over_simplified_limit":
-    "Esto subiría la cuenta por encima del límite de una factura simplificada. Quita más, o pulsa Cerrar, elige Factura completa en la cuenta y vuelve a intentarlo.",
+    "Esto subiría la cuenta por encima del límite de una factura simplificada.",
   "adjust.over_simplified_limit_free":
-    "Esto subiría la cuenta por encima del límite de una factura simplificada. Pulsa Cerrar, elige Factura completa en la cuenta y vuelve a intentarlo.",
+    "Esto subiría la cuenta por encima del límite de una factura simplificada.",
   "adjust.no_reasons":
     "Todavía no hay ningún motivo que lo permita. Se puede añadir uno en el panel, en Cancelaciones y descuentos.",
   "adjust.takes_off": "Quita {amount} de la cuenta",
@@ -4892,17 +4841,16 @@ export const es: Record<StringKey, string> = {
   "adjust.ask_approval": "Pedir aprobación",
   "adjust.do_discount": "Aplicar el descuento",
   "adjust.do_cancel": "Cancelarlo",
-  "adjust.reasons_error": "No se pudieron cargar los motivos, inténtalo de nuevo",
+  "adjust.reasons_error": "No se pudieron cargar los motivos de descuento.",
   "adjust.unconfirmed":
-    "El servidor no ha respondido. Se ha vuelto a leer la cuenta: comprueba si se hizo el cambio antes de volver a intentarlo.",
+    "El servidor no ha respondido, así que puede que el cambio se haya guardado. Se ha vuelto a leer la cuenta.",
   "adjust.unconfirmed_unread":
-    "El servidor no ha respondido: puede que el cambio ya se haya hecho. Aparca el pedido, recupéralo y comprueba si se hizo el cambio antes de volver a intentarlo.",
+    "El servidor no ha respondido, así que puede que el cambio se haya guardado.",
   "adjust.basket_changed":
     "El pedido cambió mientras esto estaba abierto, así que no se envió nada.",
-  "adjust.changed_bill":
-    "Esta cuenta se ha cambiado en otro dispositivo. Se ha vuelto a leer: revísala e inténtalo de nuevo.",
+  "adjust.changed_bill": "Esta cuenta se ha cambiado en otro dispositivo. Se ha vuelto a leer.",
   "adjust.changed_line":
-    "{line} se ha cambiado en otro dispositivo. Se ha vuelto a leer la cuenta: revísala e inténtalo de nuevo.",
+    "{line} se ha cambiado en otro dispositivo. Se ha vuelto a leer la cuenta.",
   "adjust.changed_line_gone":
     "{line} ya no está en esta cuenta: se ha cambiado en otro dispositivo. Se ha vuelto a leer la cuenta.",
   "table.change_not_saved": "Tu cambio en {line} de la mesa {table} no se ha guardado. {reason}",
@@ -5193,14 +5141,14 @@ export const es: Record<StringKey, string> = {
   "reprint_language.legend": "Idioma del ticket",
   "receipt_language.title": "Idioma del ticket",
   "receipt_language.button": "Ticket: {language}",
-  "receipt_language.save_error": "No se pudo guardar el idioma del ticket, inténtalo de nuevo",
+  "receipt_language.save_error": "No se ha podido guardar el idioma del ticket.",
   "receipt_language.held_unsaved": "Aparcado sin su idioma del ticket: ábrelo y vuelve a elegir",
   "invoice.held_unsaved":
     "Aparcado sin los datos de su factura completa: ábrelo y vuelve a elegir Factura completa",
   "invoice.held_unsaved_with_receipt_language":
     "Aparcado sin los datos de su factura completa ni su idioma del ticket: ábrelo y vuelve a elegir ambos",
   "action.choose": "Elegir",
-  "receipt.error": "No se pudo imprimir el ticket, inténtalo de nuevo",
+  "receipt.error": "No se ha podido imprimir el ticket.",
   "payment_slip.request": "Imprimir justificante de pago",
   "payment_slip.queued": "Justificante de pago enviado a la impresora.",
   "payment_slip.capture_failed": "Pago recibido, pero no se pudo imprimir el justificante de pago.",
@@ -5426,12 +5374,12 @@ export const es: Record<StringKey, string> = {
   "meal_end.unserved_no_mark":
     "Elige Atrás para quitar los platos que los clientes no vayan a tomar. Si un plato no llega, devuelve su importe desde el ticket después del cobro.",
   "meal_end.unconfirmed":
-    "Imprimir la cuenta no obtuvo respuesta, así que puede que se haya impreso. Revisa esta cuenta antes de volver a intentarlo.",
+    "Imprimir la cuenta no obtuvo respuesta, así que puede que se haya impreso.",
   "meal_end.refused":
     "La cuenta no se ha impreso y no se ha emitido ningún ticket. La cuenta no ha cambiado.",
   "meal_end.ticket_found": "Esta cuenta ya tiene su ticket.",
   "meal_end.table_moved":
-    "Esta mesa ha cambiado mientras se abría la cuenta, así que no se ha impreso nada. Revisa la cuenta y vuelve a elegir Imprimir la cuenta.",
+    "Esta mesa ha cambiado mientras se abría la cuenta, así que no se ha impreso nada.",
   "meal_end.cannot_file":
     "El ticket de esta cuenta no se puede registrar en Hacienda tal como está, así que no se ha emitido ningún ticket y no se ha impreso nada. Reintentar no servirá de nada. Si esta cuenta lleva factura completa, revisa los datos del cliente.",
   "meal_end.unserved_full_invoice":
@@ -5445,13 +5393,13 @@ export const es: Record<StringKey, string> = {
     "El cliente pagará más tarde. Esto cierra la cuenta ahora y Waitron no registrará el pago cuando llegue.",
   "deferred_close.issue_and_close": "Emitir factura y cerrar",
   "deferred_close.close": "Cerrar cuenta",
-  "deferred_close.unserved": "Marca todos los platos como servidos o cancélalos primero",
+  "deferred_close.unserved": "Algunos platos de esta cuenta no están marcados como servidos.",
   "deferred_close.orders_unread":
-    "No se pudieron cargar los pedidos en curso, así que la caja no puede comprobar que todos los platos estén servidos. Vuelve a abrir la mesa para reintentarlo.",
+    "No se pudieron cargar los pedidos en curso, así que la caja no puede comprobar que todos los platos estén servidos.",
   "deferred_close.counter_full_invoice":
-    "En el mostrador solo se puede cerrar como pago aplazado con factura simplificada. Cobra aquí en su lugar.",
+    "En el mostrador solo se puede cerrar como pago aplazado con factura simplificada.",
   "deferred_close.payment_unconfirmed":
-    "Un pago de esta cuenta no se ha podido confirmar y puede que se haya cobrado. Mira los pagos de la cuenta y cobra aquí lo que quede pendiente.",
+    "Un pago de esta cuenta no se ha podido confirmar y puede que se haya cobrado.",
   "deferred_close.unanswered":
     "El servidor no ha respondido. Vuelve a confirmar para intentarlo de nuevo.",
   "deferred_close.ticket_unread":
@@ -5731,10 +5679,8 @@ export const es: Record<StringKey, string> = {
   "departure.approval_next":
     "Si tú no puedes registrarlo, a continuación lo aprueba un responsable o encargado con su PIN.",
   "departure.confirm": "Registrar {amount} sin pagar",
-  "departure.approvers_failed":
-    "No se pudo cargar la lista de personas que pueden aprobarlo. Inténtalo de nuevo.",
-  "departure.unconfirmed":
-    "La salida no obtuvo respuesta, así que puede que se haya registrado. Revisa esta cuenta antes de volver a intentarlo.",
+  "departure.approvers_failed": "No se pudo cargar la lista de personas que pueden aprobarlo.",
+  "departure.unconfirmed": "La salida no obtuvo respuesta, así que puede que se haya registrado.",
   "cancel_credit.action": "No se sirvió nada",
   "cancel_credit.title": "No se sirvió nada",
   "cancel_credit.scope": "Solo si no se sirvió nada. Si el ticket se ha impreso, recupéralo.",
@@ -5745,18 +5691,15 @@ export const es: Record<StringKey, string> = {
     "Si tú no puedes anular ventas, a continuación lo aprueba alguien que pueda con su PIN.",
   "cancel_credit.confirm": "No se sirvió nada",
   "cancel_credit.keep": "Mantener la cuenta",
-  "cancel_credit.approvers_failed":
-    "No se pudo cargar la lista de personas que pueden aprobarlo. Inténtalo de nuevo.",
+  "cancel_credit.approvers_failed": "No se pudo cargar la lista de personas que pueden aprobarlo.",
   "cancel_credit.unconfirmed":
-    "La cancelación no obtuvo respuesta, así que puede que se haya hecho. Revisa las cuentas de la mesa antes de volver a intentarlo.",
+    "La cancelación no obtuvo respuesta, así que puede que se haya hecho.",
   "cancel_credit.refused_payments":
     "Esta cuenta tiene un pago, así que no se puede anular su ticket.",
-  "cancel_credit.refused_payment_in_flight":
-    "Hay un pago con tarjeta pendiente en esta cuenta. Espera al datáfono y después pulsa Cobrar para comprobarlo antes de cancelar.",
-  "cancel_credit.refused_not_permitted":
-    "La persona que lo ha aprobado no puede hacerlo. Elige a alguien que pueda.",
+  "cancel_credit.refused_payment_in_flight": "Hay un pago con tarjeta pendiente en esta cuenta.",
+  "cancel_credit.refused_not_permitted": "La persona que lo ha aprobado no puede hacerlo.",
   "cancel_credit.served":
-    "Estos platos se sirvieron o se cobran, así que el ticket no se puede anular. Cobra la cuenta o, si se ofrece, usa Reabrir cuenta.",
+    "Estos platos se sirvieron o se cobran, así que el ticket no se puede anular.",
   "cancel_credit.done": "Ticket rectificativo {number} emitido. La cuenta queda cancelada.",
   "cancel_credit.done_unnumbered": "Se emitió el ticket rectificativo y la cuenta queda cancelada.",
   "cancel_credit.voided": "Ticket {number} anulado.",
@@ -5773,7 +5716,7 @@ export const es: Record<StringKey, string> = {
   "cancel_credit.refused_payments_full":
     "Esta cuenta tiene un pago, así que no se puede anular su factura.",
   "cancel_credit.served_full":
-    "Estos platos se sirvieron o se cobran, así que la factura no se puede anular. Cobra la cuenta o, si se ofrece, usa Reabrir cuenta.",
+    "Estos platos se sirvieron o se cobran, así que la factura no se puede anular.",
   "split.action": "Reabrir cuenta",
   "split.title": "Reabrir cuenta",
   "split.scope": "Esto anula el ticket y reabre la cuenta.",
@@ -5785,25 +5728,23 @@ export const es: Record<StringKey, string> = {
     "Se emitió una factura rectificativa para {customer}. La cuenta está reabierta.",
   "split.confirm": "Reabrir cuenta",
   "split.unserved":
-    "Algunos platos de esta cuenta no están marcados como servidos, así que aún no se puede reabrir. Si los clientes ya los han tomado, pulsa Marcar como servidos para reabrirla.",
+    "Algunos platos de esta cuenta no están marcados como servidos, así que aún no se puede reabrir.",
   "split.unserved_held":
-    "Algunos platos de esta cuenta no están marcados como servidos, así que aún no se puede reabrir. Pulsa antes Marchar en cada grupo en espera, marca sus platos como servidos y vuelve a elegir Reabrir cuenta.",
+    "Algunos platos de esta cuenta siguen en espera, así que aún no se puede reabrir.",
   "split.unserved_no_mark":
-    "Algunos platos de esta cuenta no están marcados como servidos, así que aún no se puede reabrir. Este dispositivo no puede marcar platos como servidos: márcalos en un dispositivo que pueda y vuelve a elegir Reabrir cuenta.",
+    "Algunos platos de esta cuenta no están marcados como servidos, así que aún no se puede reabrir. Este dispositivo no puede marcar platos como servidos.",
   "split.unserved_stop":
     "Si no llegaron, pulsa Parar estos platos y reabrir. Un plato que la cocina empezó o terminó se queda en la cuenta y se cobra.",
   "split.stop_unserved": "Parar estos platos y reabrir",
-  "split.unserved_dish_held": "{dish} — en espera: pulsa antes Marchar en su grupo",
-  "split.unconfirmed":
-    "Reabrir cuenta no obtuvo respuesta, así que puede que se haya hecho. Revisa las cuentas de la mesa antes de volver a intentarlo.",
+  "split.unserved_dish_held": "{dish} — en espera",
+  "split.unconfirmed": "Reabrir cuenta no obtuvo respuesta, así que puede que se haya hecho.",
   "split.refused_left_unpaid": "Esta cuenta se registró como no pagada: los clientes se han ido.",
   "split.refused_payments": "Esta cuenta tiene un pago, así que no se puede cancelar ni abonar.",
   "split.refused_not_permitted":
-    "La persona que lo ha aprobado no puede emitir tickets y facturas rectificativos. Elige a alguien que pueda.",
+    "La persona que lo ha aprobado no puede emitir tickets y facturas rectificativos.",
   "split.refused_not_at_table": "Solo se puede reabrir la cuenta de una mesa.",
   "split.refused_not_issued": "Esta cuenta aún no tiene ticket.",
-  "split.refused_payment_in_flight":
-    "Hay un pago con tarjeta pendiente en esta cuenta. Espera al datáfono y después pulsa Cobrar para comprobarlo. Si no se cobró, vuelve a elegir Reabrir cuenta.",
+  "split.refused_payment_in_flight": "Hay un pago con tarjeta pendiente en esta cuenta.",
   "split.done":
     "Ticket anulado y cuenta reabierta. Pasa los platos de cada cliente a su propia cuenta y después imprime cada una.",
   "split.credited_elsewhere": "El ticket de esta cuenta ya se anuló en otro dispositivo.",
@@ -5836,7 +5777,6 @@ export const es: Record<StringKey, string> = {
   "party.changed_other": "Se han cambiado sus artículos o cuentas.",
   "party.changed_bill_requested": "Han pedido la cuenta.",
   "party.changed_bill_request_cancelled": "Se ha anulado su petición de cuenta.",
-  "party.try_again": "Revísala e inténtalo de nuevo.",
   "boot.error": "No se pudo cargar la caja, recarga para reintentar",
   "menu.period_not_running": "{menu} no está disponible en el periodo actual.",
   "menu.last_orders_ended": "Ya no se admiten pedidos",
@@ -5960,15 +5900,12 @@ export const es: Record<StringKey, string> = {
   "staff_notice.fiscal.records_unsent_one": "1 venta sin enviar a Hacienda",
   "staff_notice.printer.jobs_waiting": "Impresora «{printer}» no imprime",
   "staff_notice.printer.ticket_failed": "Impresora «{printer}» no pudo imprimir un ticket",
-  "staff_notice.reprint": "Vuelve a imprimirlo",
   "staff_notice.since": "desde {time}",
   "staff_notice.unknown": "El servidor necesita atención",
   "staff_notice.tell_manager": "Avisa al encargado",
-  "staff_notice.check_fiscal_filing":
-    "Revisa los registros apartados en Remisión a la AEAT en el panel",
+  "staff_notice.check_fiscal_filing": "Puede que haya registros apartados para revisión",
   "staff_notice.see_box_status": "Consulta Estado del servidor en el panel",
   "staff_notice.check_time": "Comprobar la hora",
-  "staff_notice.correct_device_time": "Corrígela en los ajustes del dispositivo",
   "payments_paused.title": "Los cobros están en pausa",
   "payments_paused.order_open": "El pedido sigue abierto.",
   "payments_paused.close": "Cerrar",

@@ -459,14 +459,8 @@ describe("till-invoice-details-screen email delivery", () => {
   });
 
   it.each([
-    [
-      "en",
-      "Email isn't offered: this bill's receipt has no contact email. Add one on the department's Receipts tab in Departments and zones, in the dashboard.",
-    ],
-    [
-      "es-ES",
-      "No se ofrece el correo: el ticket de esta cuenta no tiene correo de contacto. Añádelo en la pestaña Recibos del departamento en Departamentos y zonas, en el panel.",
-    ],
+    ["en", "Email isn't offered: this bill's receipt has no contact email."],
+    ["es-ES", "No se ofrece el correo: el ticket de esta cuenta no tiene correo de contacto."],
   ])(
     "says why Email is missing when mail is set up but the receipt has no contact email, with or without an invoice printer (%s)",
     async (locale, words) => {

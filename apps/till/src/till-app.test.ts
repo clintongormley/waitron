@@ -5472,9 +5472,7 @@ describe("till-app", () => {
 
       expect(languageButton(el)!.textContent!.trim()).toBe("Ticket: Catalán");
       expect(c.store.revision).toBe(3);
-      expect(alert(el)!.textContent).toContain(
-        "No se pudo guardar el idioma del ticket, inténtalo de nuevo",
-      );
+      expect(alert(el)!.textContent).toContain("No se ha podido guardar el idioma del ticket.");
     });
   });
 
@@ -6355,7 +6353,7 @@ describe("till-app", () => {
       emit(ticket(el)!, "print-invoice");
       await flush(el);
       expect(part(el, "delivery-refused")?.textContent?.trim()).toBe(
-        "No se pudo enviar la factura, inténtalo de nuevo",
+        "No se ha podido enviar la factura.",
       );
       expect(ticket(el)).not.toBeNull();
     });

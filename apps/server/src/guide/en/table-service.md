@@ -175,8 +175,8 @@ The window shows the latest print or email status as it changes.
 
 When **Send by email** is offered, you can send a receipt or full invoice as a PDF. Enter the customer's
 email address and press **Send** at the bottom of the window. Printing and email are separate actions. If the till says
-**Check before trying again**, the document may already have been delivered: ask the customer or
-look at the printer first. If sending fails, or the customer does not have it, use **Send the email
+**It may already have been delivered**, ask the customer or look at the printer before sending
+it again. If sending fails, or the customer does not have it, use **Send the email
 again** to retry the same address, or choose another address.
 
 Go back, pay the next bill or start a new sale from **Paid**. If the **Customer document**

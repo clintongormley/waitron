@@ -74,7 +74,7 @@ export function staffNoticeText(
   if (notice.code === "clock.device_wrong") {
     return {
       main: t("staff_notice.clock.device_wrong"),
-      hint: t("staff_notice.correct_device_time"),
+      hint: "",
     };
   }
   if (notice.code === "storage.disk_full") {
@@ -112,7 +112,7 @@ export function staffNoticeText(
     if (typeof printer !== "string" || printer === "") return unknownText();
     return {
       main: t("staff_notice.printer.ticket_failed").replace("{printer}", () => printer),
-      hint: t("staff_notice.reprint"),
+      hint: "",
     };
   }
   if (notice.code === "fiscal.records_unsent") {

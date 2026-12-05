@@ -250,7 +250,7 @@ describe("the counter's save, refused because it changes the price of a dish hol
     await choose(el, "remove");
 
     expect(inSheet(el, "[data-check-refusal]").map((node) => node.textContent!.trim())).toEqual([
-      "You may not change or remove discounts. Ask someone who can approve it, keep it to carry on, or go back.",
+      "You may not change or remove discounts.",
     ]);
     await choose(el, "keep");
 
@@ -318,8 +318,7 @@ describe("the counter's save, refused because it changes the price of a dish hol
     expect(step?.error).toEqual({
       code: "authorization.not_permitted",
       personId: "p-m",
-      message:
-        "That PIN was not accepted, or this person may not approve discounts. Try the PIN again or choose someone who can.",
+      message: "That PIN was not accepted, or this person may not approve discounts.",
     });
     await flush(el, 6);
     expect(updateWorkingOrder).toHaveBeenCalledTimes(3);
@@ -355,13 +354,13 @@ describe("the counter's save, refused because it changes the price of a dish hol
       "another discount's reason",
       "en",
       { discounts: [{ discountId: "d-half", reasonId: "r-small", takes: "7.00", over: "1.00" }] },
-      "Removing or changing it makes Small treat discounts take €7.00, €1.00 over its limit. Ask someone who can approve it, keep it to carry on, or go back.",
+      "Removing or changing it makes Small treat discounts take €7.00, €1.00 over its limit.",
     ],
     [
       "the bill",
       "en",
       { billLimit: "6.00" },
-      "Removing or changing it takes the bill's discounts past their €6.00 limit. Ask someone who can approve it, keep it to carry on, or go back.",
+      "Removing or changing it takes the bill's discounts past their €6.00 limit.",
     ],
   ] as const)(
     "keeps asking, saying why, when the box refuses Remove as taking %s past its limit, and saves Keep (%s)",
@@ -551,7 +550,7 @@ describe("the counter's payment, refused because it changes the price of a dish 
     await flush(el, 6);
 
     expect(inSheet(el, "[data-check-refusal]").map((node) => node.textContent!.trim())).toEqual([
-      "A new amount is more than its discount now takes: enter a smaller one. Keep it to carry on, or go back.",
+      "The new amount is more than the discount now takes off.",
     ]);
     expect(
       (inSheet(el, "wt-price-input")[0] as HTMLElementTagNameMap["wt-price-input"]).error,
