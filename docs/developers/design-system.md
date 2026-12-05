@@ -8920,6 +8920,10 @@ readable; a missing name falls back to the runtime. The picker caches only base-
 then adds the installed packs’ variants and labels for each call. Region-only and script-only
 versions stay grouped with their main language. A variant can be a main language on its own.
 
+Give each editable translation field a label that names its language, such as
+“Customer-facing name · English”. Use the dashboard’s `optionalTextFields` for names and product
+descriptions. Keep language codes for compact summaries.
+
 ### My hours
 
 My hours uses the same worked and rota totals and the same day rows on the till and in the dashboard.

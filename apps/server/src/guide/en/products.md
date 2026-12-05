@@ -557,7 +557,8 @@ change:
 - An options list's choice, and the name of an extras list or an options list: its three names.
 - A section: its internal name, customer-facing name and image.
 
-Customer-facing names and descriptions show a field for each language. Leave a field
+Customer-facing names and descriptions show a field for each language. Look for its name in the
+label, such as **Customer-facing name · English**. Leave a field
 blank to use the text beside the arrow or type the text you want to fix in the live menu. Choose
 or remove an image as you would in the product editor. A dish with variants is charged at each variant's own
 price, so correct the price on its variants, which its form lists with their price; correcting the dish

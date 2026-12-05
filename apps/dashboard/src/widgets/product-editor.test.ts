@@ -5357,6 +5357,7 @@ it("offers Edit courses… on a variant's page too", async () => {
 });
 
 it("describes the product in a shared text area per language, the language in its label", async () => {
+  inLocale("en-GB");
   const { el } = await mountWidget<ProductEditor>("dashboard-product-editor", {
     open: true,
     value: product,
@@ -5367,8 +5368,8 @@ it("describes the product in a shared text area per language, the language in it
   const english = sharedField(el, "wt-textarea", "description-en");
   const spanish = sharedField(el, "wt-textarea", "description-es");
   expect(english).not.toBeNull();
-  expect(english.label).toBe(`${t("editor.description")} (en)`);
-  expect(spanish.label).toBe(`${t("editor.description")} (es)`);
+  expect(english.label).toBe(`${t("editor.description")} · English`);
+  expect(spanish.label).toBe(`${t("editor.description")} · Spanish`);
   expect(english.value).toBe("Freshly roasted");
   expect(spanish.value).toBe("");
   spanish.dispatchEvent(

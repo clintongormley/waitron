@@ -88,7 +88,7 @@ it("shows an inherited customer name during creation and accepts it as an explic
     { api: { createMenu } as unknown as DashboardApi, creating: true, languages },
   );
   await page.getByRole("textbox", { name: "Name", exact: true }).fill("Lunch");
-  const customer = page.getByRole("textbox", { name: /^Customer-facing name \(en\)/ });
+  const customer = page.getByRole("textbox", { name: "Customer-facing name · English" });
   await expect.element(customer).toHaveAttribute("placeholder", "Lunch");
   await expect.element(customer).toHaveValue("");
   const root = customer.element().getRootNode() as ShadowRoot;
@@ -177,7 +177,7 @@ it("refuses a blank name beside the name and sends nothing", async () => {
 
 it("saves a customer-facing name typed for one language", async () => {
   const { root, updateMenuDetails } = await mount();
-  await page.getByRole("textbox", { name: /^Customer-facing name \(es\)/ }).fill("Set lunch");
+  await page.getByRole("textbox", { name: "Customer-facing name · Spanish" }).fill("Set lunch");
   await vi.waitFor(() => expect(save(root).disabled).toBe(false));
   save(root).click();
   await vi.waitFor(() =>

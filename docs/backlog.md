@@ -1237,7 +1237,7 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
 - **A1812. One of each, round 11: delete questions, date filters, a field per language, printers**
   (owner, 2026-12-02). Move the remaining saved-item confirmations to the shared delete dialog.
   Give unsaved removals on the till Undo. Find a bill and Invoices share the date range chip.
-  Bring Sales and takings, Orders and Adjustments onto it. Language fields name the language.
+  Bring Sales and takings, Orders and Adjustments onto it.
   Every printer line shows name, paper size and state. Lane item;
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-11--delete-questions-date-filters-a-field-per-language-printer-choosers-a1812).
 - **A1815. One of each, round 12: report tables** (owner, 2026-12-02). Every report table is the

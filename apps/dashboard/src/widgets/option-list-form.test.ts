@@ -532,9 +532,9 @@ it("shows the customer-facing names in their own fields, separate from the kitch
 });
 
 it.each([
-  ["en", ["Customer-facing name (en)", "Customer-facing name (es)"]],
-  ["es", ["Nombre para el cliente (en)", "Nombre para el cliente (es)"]],
-])("labels each customer-facing field with its language code (%s)", async (locale, labels) => {
+  ["en", ["Customer-facing name · English", "Customer-facing name · Spanish"]],
+  ["es", ["Nombre para el cliente · Inglés", "Nombre para el cliente · Español"]],
+])("labels each customer-facing field with its language name (%s)", async (locale, labels) => {
   const previous = currentLocale();
   setLocale(locale);
   try {
@@ -554,7 +554,7 @@ function namesShown(el: OptionListForm) {
   for (const input of inputs) expect(input.checkVisibility(), input.name).toBe(true);
   return {
     line: inputs.flatMap((input) => {
-      const label = /\(([^)]+)\)$/.exec(input.label)![1]!.toUpperCase();
+      const label = input.name.slice("customer-name-".length).toUpperCase();
       return input.value
         ? [{ label, value: input.value }]
         : input.inherited?.value
