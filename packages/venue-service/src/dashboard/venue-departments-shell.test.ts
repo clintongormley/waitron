@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { applyTokens } from "@waitron/ui";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
+import { applyTokens, NavigationGuard, navigationGuardFor } from "@waitron/ui";
 import { setLocale } from "@waitron/dashboard-kit";
 import type { VenueServiceApi, VenueServiceView } from "./client.js";
 import "./venue-departments-shell.js";
@@ -41,8 +41,18 @@ afterEach(() => {
   history.replaceState(null, "", initialUrl);
   setLocale("en");
 });
-async function mount(path = "/venue-operations", view = model()) {
+async function mount(path = "/venue-operations", view = model(), guarded = false) {
   history.replaceState(null, "", `${path}?dev=1&source=saved`);
+  if (guarded) {
+    const guard = new NavigationGuard(window, {
+      isDirty: () => false,
+      request: async (proceed) => {
+        await proceed();
+        return "proceeded";
+      },
+    });
+    onTestFinished(() => guard.dispose());
+  }
   const shell = document.createElement("venue-departments-shell");
   applyTokens(shell);
   shell.model = view;
@@ -137,7 +147,7 @@ it.each(["departments", "zones", "status", "missing", "menus", "kitchen"])(
   },
 );
 it.each(["en", "es"] as const)(
-  "unknown department keeps its address and explains itself in %s",
+  "unknown department clears its address and explains itself in %s",
   async (locale) => {
     setLocale(locale);
     const shell = await mount("/venue-operations/department/gone");
@@ -146,7 +156,7 @@ it.each(["en", "es"] as const)(
       locale === "en" ? "This department no longer exists." : "Este departamento ya no existe.",
     );
     expect(shell.shadowRoot!.querySelector("departments-list")).not.toBeNull();
-    expect(location.pathname).toBe("/venue-operations/department/gone");
+    expect(location.pathname).toBe("/venue-operations");
   },
 );
 it("accepted history changes return to the list and do not write another entry", async () => {
@@ -166,5 +176,48 @@ it("a zone outside this department keeps the list visible without opening an unr
   const shell = await mount("/venue-operations/department/d1/view/zones/zone/elsewhere");
   expect(shell.shadowRoot!.querySelector("zone-edit-dialog")).toBeNull();
   expect(shell.shadowRoot!.querySelector("departments-list")).not.toBeNull();
-  expect(location.pathname).toBe("/venue-operations/department/d1/view/zones/zone/elsewhere");
+  expect(location.pathname).toBe("/venue-operations");
+  expect(shell.shadowRoot!.textContent).toContain("This zone is no longer in this department.");
+});
+
+it.each(["Back", "Close"] as const)("returns to the row link after %s", async (action) => {
+  const shell = await mount(undefined, undefined, true);
+  const list = shell.shadowRoot!.querySelector("departments-list")!;
+  await list.updateComplete;
+  const table = list.shadowRoot!.querySelector("wt-data-table")!;
+  await table.updateComplete;
+  const row = table.shadowRoot!.querySelector<HTMLElement>(
+    'tr[data-row-key="department:d1"] .row-activate',
+  )!;
+  row.click();
+  await expect.poll(() => shell.shadowRoot!.querySelector("department-edit-dialog")).not.toBeNull();
+  expect(location.pathname).toBe("/venue-operations/department/d1");
+  if (action === "Back") history.back();
+  else
+    emit(shell.shadowRoot!.querySelector("department-edit-dialog")!, "closed", {
+      departmentId: "d1",
+    });
+  await expect.poll(() => table.shadowRoot!.activeElement).toBe(row);
+  expect(location.pathname).toBe("/venue-operations");
+});
+
+it("Close from a zone reached through a department tab returns to the list entry", async () => {
+  const shell = await mount(undefined, undefined, true);
+  const list = shell.shadowRoot!.querySelector("departments-list")!;
+  emit(list, "open-department", { departmentId: "d1" });
+  await expect.poll(() => shell.shadowRoot!.querySelector("department-edit-dialog")).not.toBeNull();
+  const editor = shell.shadowRoot!.querySelector("department-edit-dialog")!;
+  await editor.updateComplete;
+  const settings = editor.shadowRoot!.querySelector("department-settings")!;
+  emit(settings, "department-tab-change", { tab: "service", replace: false });
+  await expect.poll(() => location.pathname).toBe("/venue-operations/department/d1/view/service");
+  emit(settings, "zone-change", { zoneId: "z2" });
+  await expect.poll(() => shell.shadowRoot!.querySelector("zone-edit-dialog")?.zoneId).toBe("z2");
+  const accepted = new Promise<void>((resolve) =>
+    window.addEventListener("wt-route-accepted", () => resolve(), { once: true }),
+  );
+  emit(shell.shadowRoot!.querySelector("zone-edit-dialog")!, "closed", { zoneId: "z2" });
+  await accepted;
+  expect(location.pathname).toBe("/venue-operations");
+  expect(navigationGuardFor(window)!.position.index).toBe(0);
 });

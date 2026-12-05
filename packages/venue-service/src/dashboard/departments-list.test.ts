@@ -102,9 +102,9 @@ it.each([
   { shiftKey: true },
   { altKey: true },
   { button: 1 },
-])("leaves a modified department name link to the browser: %j", async (options) => {
+])("leaves a modified department row link to the browser: %j", async (options) => {
   const el = await setup();
-  const link = find(el, '[data-test="open-department-name-d1"]')!;
+  const link = find(el, 'tr[data-row-key="department:d1"] a.row-activate')!;
   const opened = vi.fn();
   el.addEventListener("open-department", opened);
   const event = new MouseEvent("click", {
@@ -292,7 +292,7 @@ describe("department list", () => {
         if (locale === "es") host.style.setProperty("--wt-font-family", 'Verdana, "DejaVu Sans"');
         await vi.waitFor(() => expect(table(el).hasAttribute("narrow")).toBe(true));
         const row = find(el, '[data-row-key="zone:z2"]')!;
-        const name = row.querySelector('[data-test="open-zone-name-z2"]')!.getBoundingClientRect();
+        const name = row.querySelector('[part~="name-link"]')!.getBoundingClientRect();
         const notes = [...row.querySelectorAll('[part="setup-issue"]')];
         expect(notes).toHaveLength(2);
         const menuLeft = row.querySelector('td[data-pinned="end"]')!.getBoundingClientRect().left;
@@ -459,7 +459,6 @@ describe("department list", () => {
   it.each([
     ["add-department", "add-department", null],
     ["open-department-d1", "open-department", { departmentId: "d1" }],
-    ["open-department-name-d2", "open-department", { departmentId: "d2" }],
     ["add-zone-d1", "add-zone", { departmentId: "d1" }],
     ["edit-zone-z1", "edit-zone", { zoneId: "z1" }],
     ["move-to-department-z1", "move-to-department", { zoneId: "z1" }],
@@ -484,6 +483,18 @@ describe("department list", () => {
     } finally {
       document.removeEventListener(eventName, listener);
     }
+  });
+  it("a row opens the addressed department through a parent shadow root", async () => {
+    const el = await setup(model, true);
+    const opener = find(el, 'tr[data-row-key="department:d2"] a.row-activate')!;
+    expect(opener.getAttribute("href")).toBe("/venue-operations/department/d2");
+    const opened = new Promise<CustomEvent>((resolve) =>
+      document.addEventListener("open-department", (event) => resolve(event as CustomEvent), {
+        once: true,
+      }),
+    );
+    await userEvent.click(opener);
+    expect((await opened).detail).toEqual({ departmentId: "d2", opener });
   });
   it("deleted departments have no row or Enable action", async () => {
     const el = await setup({
@@ -574,9 +585,7 @@ it("the Spanish empty department list says why it has no rows", async () => {
 it("retains alphabetical department sorting without changing the supplied display order", async () => {
   const el = await setup();
   const names = () =>
-    rows(el).map((row) =>
-      row.querySelector("[data-test^=open-department-name]")!.textContent!.trim(),
-    );
+    rows(el).map((row) => row.querySelector("[part~=department-name]")!.textContent!.trim());
   expect(names()).toEqual(["Restaurant and bar", "Deli"]);
   const sort = table(el).shadowRoot!.querySelector<HTMLButtonElement>('[data-sort="name"]')!;
   expect(sort).not.toBeNull();

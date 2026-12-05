@@ -17,7 +17,7 @@ import { repeat } from "lit/directives/repeat.js";
 import { baseStyles, visuallyHiddenStyles } from "../base-styles.js";
 import { iconButtonStyles, trackIconTooltip } from "../icon-button.js";
 import { holdPageCursor, offsetY, releasePageCursor, scrollAncestors } from "../reorder-table.js";
-import { pinnedRowLink, rowActivate, rowActivateButtonStyles } from "../row-activate.js";
+import { rowActivateButtonStyles, rowOpener, tableRowActivator } from "../row-activate.js";
 import { createDragCopy, dragCopyStyles, dragGapStyles, placeDragCopy } from "./wt-drag-copy.js";
 import { registerIcons } from "./wt-icon.js";
 import "./wt-combobox.js";
@@ -124,15 +124,6 @@ type SortDirection = "ascending" | "descending";
 
 /** Tree indentation and dense row padding share the scroll box's width cutoff, in px. */
 const NARROW_TABLE_WIDTH = 440;
-
-/** The row's activator, for a click on a pinned cell's empty space. Only a cell's own child is read,
- * so markup nested in a cell's content is not taken for it. A tree row spanning its unpinned
- * columns can lack one; then the clicked cell stands in. */
-function rowOpener(event: Event): HTMLElement {
-  const target = event.currentTarget as HTMLElement;
-  const row = target.closest("tr");
-  return row?.querySelector<HTMLElement>(":scope > :is(td, th) > .row-activate") ?? target;
-}
 
 /** A key function for `repeat`, which needs keys unique where `rowKey` may repeat one: rows that
  * share a key are told apart by which occurrence they are. */
@@ -824,9 +815,9 @@ export class WtDataTable<Row = unknown> extends LitElement {
    * second argument is the row's activator, whether the activator or a pinned cell's empty space
    * was clicked, for a dialog the call opens to return focus to. */
   @property({ attribute: false }) rowClick?: (row: Row, opener: HTMLElement) => void;
-  /** The address of a clickable flat row. A null address keeps its button. */
+  /** The address of a clickable row. A null address keeps its button. */
   @property({ attribute: false }) rowHref?: (row: Row) => string | null;
-  /** Set false when a flat row link needs to suppress native mouse dragging. */
+  /** Set false when a row link needs to suppress native mouse dragging. */
   @property({ attribute: false }) rowLinkDraggable?: boolean;
   @property({ attribute: false }) rowClickLabel: (row: Row) => string = () => "Open row";
   /** What a row's activator does: "click" calls `rowClick`, "none" draws no activator and leaves the
@@ -3285,27 +3276,16 @@ export class WtDataTable<Row = unknown> extends LitElement {
                         cellParts,
                         html`
                           ${
-                            ci === activatorColumn && clicks
-                              ? href == null
-                                ? html`<button
-                                    class="row-activate"
-                                    aria-label=${this.rowClickLabel(row)}
-                                    @click=${(event: Event) =>
-                                      this.rowClick!(row, event.currentTarget as HTMLElement)}
-                                  ></button>`
-                                : rowActivate({
-                                    href,
-                                    draggable: this.rowLinkDraggable,
-                                    label: this.rowClickLabel(row),
-                                    onClick: (opener) => this.rowClick!(row, opener),
-                                  })
-                              : href != null && column.pinned && column.activatesRow !== false
-                                ? pinnedRowLink(href, (event) => {
-                                    const opener = rowOpener(event);
-                                    opener.focus({ preventScroll: true });
-                                    this.rowClick!(row, opener);
-                                  })
-                                : nothing
+                            clicks
+                              ? tableRowActivator(
+                                  ci === activatorColumn,
+                                  !!column.pinned && column.activatesRow !== false,
+                                  href,
+                                  this.rowLinkDraggable,
+                                  () => this.rowClickLabel(row),
+                                  (opener) => this.rowClick!(row, opener),
+                                )
+                              : nothing
                           }${column.cell(row, { ancestorOnly: false })}
                         `,
                         column.pinned && column.activatesRow !== false && clicks && href == null
@@ -3369,6 +3349,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
                 const mode = this.rowActivation?.(row) ?? "click";
                 const toggles = mode === "toggle" && branch;
                 const clicks = mode === "click" && this.rowClick !== undefined;
+                const href = clicks ? this.rowHref?.(row) : null;
                 const toggleLabel = this.rowToggleLabel
                   ? this.rowToggleLabel(row, expanded)
                   : expanded
@@ -3401,28 +3382,26 @@ export class WtDataTable<Row = unknown> extends LitElement {
                         cellParts,
                         html`
                           ${
-                            column === shown[activatorColumn]
-                              ? html`${
-                                  toggles
-                                    ? html`<button
-                                        class="row-activate"
-                                        aria-label=${toggleLabel}
-                                        aria-expanded=${String(expanded)}
-                                        @click=${(event: Event) => {
-                                          event.stopPropagation();
-                                          this.#toggle(key);
-                                        }}
-                                      ></button>`
-                                    : clicks
-                                      ? html`<button
-                                          class="row-activate"
-                                          aria-label=${this.rowClickLabel(row)}
-                                          @click=${(event: Event) =>
-                                            this.rowClick!(row, event.currentTarget as HTMLElement)}
-                                        ></button>`
-                                      : nothing
-                                }`
-                              : nothing
+                            toggles && column === shown[activatorColumn]
+                              ? html`<button
+                                  class="row-activate"
+                                  aria-label=${toggleLabel}
+                                  aria-expanded=${String(expanded)}
+                                  @click=${(event: Event) => {
+                                    event.stopPropagation();
+                                    this.#toggle(key);
+                                  }}
+                                ></button>`
+                              : clicks
+                                ? tableRowActivator(
+                                    column === shown[activatorColumn],
+                                    !!column.pinned && column.activatesRow !== false,
+                                    href,
+                                    this.rowLinkDraggable,
+                                    () => this.rowClickLabel(row),
+                                    (opener) => this.rowClick!(row, opener),
+                                  )
+                                : nothing
                           }
                           ${
                             ci === 0
@@ -3465,7 +3444,10 @@ export class WtDataTable<Row = unknown> extends LitElement {
                               : column.cell(row, cellContext)
                           }
                         `,
-                        column.pinned && column.activatesRow !== false && activate !== undefined
+                        href == null &&
+                          column.pinned &&
+                          column.activatesRow !== false &&
+                          activate !== undefined
                           ? (event: Event) => {
                               if (event.target === event.currentTarget) activate(event);
                             }

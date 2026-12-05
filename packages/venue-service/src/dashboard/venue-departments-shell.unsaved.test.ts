@@ -200,6 +200,7 @@ it("an accepted external department route recreates the form and its baseline", 
   expect(shell.shadowRoot!.querySelector("[role=status]")!.textContent).toContain(
     "This department no longer exists.",
   );
+  await expect.poll(() => location.pathname).toBe("/venue-operations");
   expect(app.leave.coordinator.isDirty()).toBe(false);
 });
 

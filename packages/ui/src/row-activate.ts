@@ -143,6 +143,39 @@ export function pinnedRowLink(href: string, open: (event: MouseEvent) => void): 
   ></a>`;
 }
 
+export function rowOpener(event: Event): HTMLElement {
+  const target = event.currentTarget as HTMLElement;
+  return (
+    target.closest("tr")?.querySelector<HTMLElement>(":scope > :is(td, th) > .row-activate") ??
+    target
+  );
+}
+
+export function tableRowActivator(
+  primary: boolean,
+  pinned: boolean,
+  href: string | null | undefined,
+  draggable: boolean | undefined,
+  label: () => string,
+  open: (opener: HTMLElement) => void,
+): TemplateResult | typeof nothing {
+  if (primary) {
+    return href == null
+      ? html`<button
+          class="row-activate"
+          aria-label=${label()}
+          @click=${(event: Event) => open(event.currentTarget as HTMLElement)}
+        ></button>`
+      : rowActivate({ href, draggable, label: label(), onClick: open });
+  }
+  if (href == null || !pinned) return nothing;
+  return pinnedRowLink(href, (event) => {
+    const opener = rowOpener(event);
+    opener.focus({ preventScroll: true });
+    open(opener);
+  });
+}
+
 /**
  * A cell layered above the row's button, such as a sticky one with its own background, catches a
  * click on its blank space; give it `@click=${clickRowFromCell}` so that space opens the row too.

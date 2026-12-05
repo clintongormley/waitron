@@ -1,12 +1,6 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import {
-  rowActionTail,
-  baseStyles,
-  encodePathSegment,
-  leftToBrowser,
-  type DataTableColumn,
-} from "@waitron/ui";
+import { rowActionTail, baseStyles, encodePathSegment, type DataTableColumn } from "@waitron/ui";
 import { tableNoMatches } from "@waitron/dashboard-kit";
 import {
   dragCopyStyles,
@@ -272,7 +266,12 @@ export class DepartmentsList extends LitElement {
   @property({ attribute: false }) model?: VenueServiceView;
   @property({ attribute: false }) receiptAvailable?: (department: Department) => boolean;
 
-  #emit(name: string, detail?: { departmentId: string } | { zoneId: string; focus?: boolean }) {
+  #emit(
+    name: string,
+    detail?: { opener?: HTMLElement } & (
+      { departmentId: string } | { zoneId: string; focus?: boolean }
+    ),
+  ) {
     this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
   }
 
@@ -321,11 +320,11 @@ export class DepartmentsList extends LitElement {
     return nothing;
   }
 
-  #open(row: DepartmentZoneRow) {
+  #open(row: DepartmentZoneRow, opener: HTMLElement) {
     if (row.kind === "zone" && this.moving.has(row.id)) return;
     this.#emit(
       row.kind === "department" ? "open-department" : "edit-zone",
-      row.kind === "department" ? { departmentId: row.id } : { zoneId: row.id },
+      row.kind === "department" ? { departmentId: row.id, opener } : { zoneId: row.id, opener },
     );
   }
   #zoneOverride(zoneId: string, field: PolicyField) {
@@ -478,17 +477,8 @@ export class DepartmentsList extends LitElement {
                   </button>`
                 : nothing
             }<span part="name-notes"
-              ><a
-                part=${row.kind === "department" ? "link name-link department-name" : "link name-link"}
-                data-own-click
-                data-test=${`open-${row.kind}-name-${row.id}`}
-                href=${row.kind === "department" ? `/venue-operations/department/${encodeURIComponent(row.id)}` : `/venue-operations/department/${encodeURIComponent(row.departmentId)}/view/zones/zone/${encodeURIComponent(row.id)}`}
-                @click=${(event: MouseEvent) => {
-                  if (leftToBrowser(event)) return;
-                  event.preventDefault();
-                  this.#open(row);
-                }}
-                >${row.name}</a
+              ><span part=${row.kind === "department" ? "name-link department-name" : "name-link"}
+                >${row.name}</span
               >${model.readiness.map((issue) => this.#setup(row, issue))}</span
             ></span
           >`,
@@ -534,6 +524,7 @@ export class DepartmentsList extends LitElement {
       )}
       ${model.departments.length > 0 && model.readiness.some((issue) => issue.code === "venue.department_missing") ? html`<p class="issue" data-test="no-enabled-department">${t("venue.no_enabled_department")}</p>` : nothing}
       ${this.moveFailure ? html`<p role="alert">${this.moveFailure}</p>` : nothing}
+      <slot name="item-notice"></slot>
       <span class="visually-hidden" role="status">${this.moveAnnouncement}</span>
       <wt-data-table
         viewKey="waitron.venue.departments-zones"
@@ -547,7 +538,12 @@ export class DepartmentsList extends LitElement {
         .rowCollapsible=${() => false}
         .rowKeepsChildOrder=${() => true}
         .rowCellParts=${(row: DepartmentZoneRow) => (row.kind === "department" ? "department-cell" : "")}
-        .rowClick=${(row: DepartmentZoneRow) => this.#open(row)}
+        .rowClick=${(row: DepartmentZoneRow, opener: HTMLElement) => this.#open(row, opener)}
+        .rowHref=${(row: DepartmentZoneRow) =>
+          row.kind === "department"
+            ? `/venue-operations/department/${encodePathSegment(row.id)}`
+            : `/venue-operations/department/${encodePathSegment(row.departmentId)}/view/zones/zone/${encodePathSegment(row.id)}`}
+        .rowLinkDraggable=${false}
         .rowClickLabel=${(row: DepartmentZoneRow) => `${t("venue.edit")}: ${row.name}`}
         .emptyMessage=${t("venue.no_departments")}
         .noMatchesMessage=${tableNoMatches()}

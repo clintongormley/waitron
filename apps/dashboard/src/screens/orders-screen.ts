@@ -2,6 +2,7 @@ import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { tableNoMatches } from "@waitron/dashboard-kit";
 import {
+  DialogEntryHistory,
   ChangeObserver,
   UrlStateController,
   TableRequestController,
@@ -39,7 +40,6 @@ import { codeMessage, codeOf } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { dashboardPath } from "../navigation.js";
-import { DialogEntryHistory } from "./dialog-entry-history.js";
 import {
   DEFAULT_ORDERS_FILTER,
   readOrdersFilter,
