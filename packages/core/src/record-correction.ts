@@ -55,7 +55,7 @@ import {
   type StoredSplit,
 } from "./restatement-figures.js";
 import { refuseMovedFigures, type StoredHistory } from "./correction-history.js";
-import { refuseRestatementPastLines } from "./restatement-lines.js";
+import { restatesWithinLines } from "./restatement-lines.js";
 import {
   checkPartialCorrectionBreakdown,
   checkPartialCorrectionHistory,
@@ -156,9 +156,11 @@ export interface RecordCorrectionInput {
  * It files a restatement of that latest version, the record stating the invoice's figures after
  * the change while `total`, `lines` and the stored breakdown stay the change, when the invoice
  * names nobody (no `fullInvoice`), every earlier correction is a restatement correcting the
- * target itself, the invoice stays above zero after it (a `wholeInvoice` credit never does), and
- * no restated rate would be below zero, state VAT on no base, or state no VAT on a base whose VAT
- * rounds to a cent or more, which the record check refuses; otherwise it files by differences.
+ * target itself, the invoice stays above zero after it (a `wholeInvoice` credit never does), its
+ * lines with the versions before it take off each invoice line between nothing and its price
+ * (`restatesWithinLines`), which is all the restated bill can print, and no restated rate would be
+ * below zero, state VAT on no base, or state no VAT on a base whose VAT rounds to a cent or more,
+ * which the record check refuses; otherwise it files by differences.
  *
  * A credit as the sale to correct is refused (`sale.correction_not_admitted`, `credit`), then
  * a `reason` present but neither "article_80" nor "other", `fullInvoice` beside `wholeInvoice` with no
@@ -182,10 +184,9 @@ export interface RecordCorrectionInput {
  * recorded against it, or with `sale.correction_history_unusable` when what is stored about them
  * cannot be checked (`checkPartialCorrectionHistory`). Without `partialVatBreakdown`, a partial
  * correction's lines may name a line or not, and may name the same one; with it, each names a
- * different invoice line. A restatement whose lines, with the versions before it, take more off
- * an invoice line than it has (`refuseRestatementPastLines`) is refused with
- * `sale.correction_amount_invalid` after all of those and before the number
- * (`sale.correction_history_unusable` when the versions before it already do); then one whose
+ * different invoice line. A restatement whose earlier versions already take an invoice line past
+ * its price is refused with `sale.correction_history_unusable` after all of those and before the
+ * number; then one whose
  * invoice's corrections do not add up to its latest version's figures is refused with
  * `sale.correction_history_unusable`, before the number; then a restatement whose split would not
  * add up to its restated total with `sale.correction_breakdown_invalid`, also before the number. A failed integrity check records an incident and the correction proceeds
@@ -392,9 +393,8 @@ export async function recordCorrection(
     earlier.corrections.every(
       (row) => row.restatesSaleId !== null && row.correctsSaleId === correctsSaleId,
     ) &&
-    standsAt + totalCents > 0;
-  if (restating) {
-    refuseRestatementPastLines(
+    standsAt + totalCents > 0 &&
+    restatesWithinLines(
       {
         rows: await tx
           .select()
@@ -415,7 +415,6 @@ export async function recordCorrection(
         vatBreakdown,
       },
     );
-  }
   const restatement = restating
     ? ((await restatementFigures(tx, rectifiesSaleId, original, earlier.corrections, {
         total: correction,

@@ -164,8 +164,8 @@ export async function readRestatedInvoice(
     const gross = decimalToCents(grossOf.get(line.id)!);
     const share = Math.max(line.setMenuPart ?? 0, 0);
     const { sold, part, base } = taken.get(line.id) ?? { sold: 0, part: 0, base: 0 };
-    // Core refuses a restatement past these bounds (`refuseRestatementPastLines`); the clamps cover
-    // rows stored outside `recordCorrection`.
+    // Core files by differences a change past these bounds (`restatesWithinLines`); the clamps
+    // cover rows stored outside `recordCorrection`.
     const discount = clamp(sold, Math.max(gross - share, 0));
     const setMenuPartTaken = clamp(part, share);
     remaining += gross - discount - setMenuPartTaken;

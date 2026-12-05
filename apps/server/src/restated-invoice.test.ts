@@ -714,21 +714,21 @@ describe("readRestatedInvoice", () => {
     });
   });
 
-  it("refuses 4.00 off a 3.00 beer, writing nothing, then files and reads back 3.00 off it", async () => {
-    const invoice = await issue(BEER_AND_CHIPS, "9.00");
-    const [beer] = await linesOf(invoice);
-    const offBeer = (base: string, gross: string) =>
-      goodwill(invoice, `-${gross}`, [
+  it("files 4.00 off a 3.00 beer by differences, and restates and reads back 3.00 off it", async () => {
+    const offBeer = async (invoice: SaleId, base: string, gross: string) => {
+      const [beer] = await linesOf(invoice);
+      return goodwill(invoice, `-${gross}`, [
         line(1, "Beer", "-1", base, "10.00", `-${base}`, `-${gross}`, {
           correctsLineId: beer!.id,
         }),
       ]);
-    await expect(offBeer("3.64", "4.00")).rejects.toMatchObject({
-      code: "sale.correction_amount_invalid",
-    });
-    const correctives = await v.db.select().from(sales).where(eq(sales.correctsSaleId, invoice));
-    expect(correctives).toEqual([]);
-    const restated = await offBeer("2.73", "3.00");
+    };
+    const past = await offBeer(await issue(BEER_AND_CHIPS, "9.00"), "3.64", "4.00");
+    const [pastRow] = await v.db.select().from(sales).where(eq(sales.id, past));
+    expect(pastRow).toMatchObject({ total: -400, restatesSaleId: null, restatedTotal: null });
+    expect(await read(past)).toBeNull();
+
+    const restated = await offBeer(await issue(BEER_AND_CHIPS, "9.00"), "2.73", "3.00");
     expect(shown(await read(restated)).rows.map((row) => row.discount)).toEqual(["3.00", "0.00"]);
   });
 

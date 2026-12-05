@@ -3119,27 +3119,48 @@ describe("recordCorrection — a restatement, chosen when the receipt stays abov
     return rows.map((row) => row.id);
   }
 
-  it("refuses, writing nothing and taking no number, a restatement taking more off a line than the versions left of it", async () => {
+  it("files by differences a change taking more off a line than the versions left of it", async () => {
     const backend = new KeepsRequestsBackend(suite.db);
     const { saleId: receiptId } = await sell(backend, beerAndChips());
     const [beer] = await lineIdsOf(receiptId);
-    const salesBefore = await countRows("sales");
 
     // 3.63 off the 3.00 beer, though the receipt's 9.00 would leave 5.37.
-    expect(await refusalOf(backend, receiptId, off(beer!, "3.00", "3.63"))).toMatchObject({
-      code: "sale.correction_amount_invalid",
-    });
-    expect(await rectSeriesNext()).toBe(1);
-    expect(await countRows("sales")).toBe(salesBefore);
-    expect(backend.requests).toHaveLength(0);
+    const { saleId: first } = await correct(backend, receiptId, off(beer!, "3.00", "3.63"));
 
-    await correct(backend, receiptId, off(beer!, "0.83", "1.00"));
-    // 2.01 off what is left of the beer, 2.00.
-    expect(await refusalOf(backend, receiptId, off(beer!, "1.66", "2.01"))).toMatchObject({
-      code: "sale.correction_amount_invalid",
+    expect(await stored(first)).toMatchObject({
+      total: -363,
+      correctsSaleId: receiptId,
+      restatesSaleId: null,
+      restatedTotal: null,
+      restatedVatBreakdown: null,
     });
-    expect(await rectSeriesNext()).toBe(2);
-    expect(backend.requests).toHaveLength(1);
+    expect(backend.requests).toEqual([
+      { correctsSaleId: receiptId, reason: "article_80", rectifiesSaleId: receiptId },
+    ]);
+
+    const { saleId: otherId } = await sell(backend, beerAndChips());
+    const [otherBeer] = await lineIdsOf(otherId);
+    const { saleId: restatement } = await correct(
+      backend,
+      otherId,
+      off(otherBeer!, "0.83", "1.00"),
+    );
+    // 2.01 off what is left of the beer, 2.00.
+    const { saleId: second } = await correct(backend, otherId, off(otherBeer!, "1.66", "2.01"));
+
+    expect(await stored(restatement)).toMatchObject({ restatesSaleId: otherId });
+    expect(await stored(second)).toMatchObject({
+      total: -201,
+      correctsSaleId: otherId,
+      restatesSaleId: null,
+      restatedTotal: null,
+      restatedVatBreakdown: null,
+    });
+    expect(backend.requests.at(-1)).toEqual({
+      correctsSaleId: otherId,
+      reason: "article_80",
+      rectifiesSaleId: restatement,
+    });
   });
 
   it("refuses as unusable history, before the number, a stored version that already took more off a line than it has", async () => {
@@ -3180,7 +3201,7 @@ describe("recordCorrection — a restatement, chosen when the receipt stays abov
     expect(backend.requests).toHaveLength(0);
   });
 
-  it("counts the restatement's own rows with no stored gross in line order, as the corrected bill does", async () => {
+  it("counts a change's own rows with no stored gross in line order, as the corrected bill does, filing by differences one past a line", async () => {
     const backend = new KeepsRequestsBackend(suite.db);
     const item = (lineNo: number, base: string, gross: string) => ({
       lineNo,
@@ -3218,13 +3239,18 @@ describe("recordCorrection — a restatement, chosen when the receipt stays abov
 
     // Two 1.03 rows with no gross, given line 2 first: 1.25 each on its own, the band 2.49, so the
     // row last in line order is worth 1.24 and line 1's, 1.25, is more than its 1.24.
-    expect(
-      await refusalOf(backend, receiptId, {
-        total: "-2.49",
-        lines: [back(2, second!), back(1, first!)],
-      }),
-    ).toMatchObject({ code: "sale.correction_amount_invalid" });
-    expect(await rectSeriesNext()).toBe(nextBefore);
+    const { saleId } = await correct(backend, receiptId, {
+      total: "-2.49",
+      lines: [back(2, second!), back(1, first!)],
+    });
+
+    expect(await stored(saleId)).toMatchObject({
+      total: -249,
+      restatesSaleId: null,
+      restatedTotal: null,
+      restatedVatBreakdown: null,
+    });
+    expect(await rectSeriesNext()).toBe(nextBefore! + 1);
   });
 
   it("files a restatement taking exactly what the versions left of a line", async () => {
@@ -3242,7 +3268,7 @@ describe("recordCorrection — a restatement, chosen when the receipt stays abov
     });
   });
 
-  it("refuses a restatement taking more off a set menu's dish's own price than it has, though its share is left", async () => {
+  it("files by differences a change taking more off a set menu's dish's own price than it has, though its share is left", async () => {
     const backend = new KeepsRequestsBackend(suite.db);
     // A set menu divided over one dish: 8.00 of its 9.00 is the set menu's share.
     const { saleId: receiptId } = await sell(
@@ -3280,11 +3306,18 @@ describe("recordCorrection — a restatement, chosen when the receipt stays abov
     const nextBefore = await rectSeriesNext();
 
     // 2.00 off the burger's own 1.00, naming none of its share.
-    expect(await refusalOf(backend, receiptId, off(burger!, "1.65", "2.00"))).toMatchObject({
-      code: "sale.correction_amount_invalid",
+    const { saleId } = await correct(backend, receiptId, off(burger!, "1.65", "2.00"));
+
+    expect(await stored(saleId)).toMatchObject({
+      total: -200,
+      restatesSaleId: null,
+      restatedTotal: null,
+      restatedVatBreakdown: null,
     });
-    expect(await rectSeriesNext()).toBe(nextBefore);
-    expect(backend.requests).toHaveLength(0);
+    expect(await rectSeriesNext()).toBe(nextBefore! + 1);
+    expect(backend.requests).toEqual([
+      { correctsSaleId: receiptId, reason: "article_80", rectifiesSaleId: receiptId },
+    ]);
   });
 
   it("refuses when the corrections' split disagrees with the latest version's, though the totals agree", async () => {

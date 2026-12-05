@@ -16,20 +16,20 @@ export interface SaleRows {
 }
 
 /**
- * Refuses a restatement whose rows `change`, counted with the rows of every version before it
- * (`earlier`), take off an invoice line more than its own price (its gross less any divided set
- * menu's share it carries) or than that share, or less than nothing off either: the corrected bill
- * a restatement prints (`readRestatedInvoice`, apps/server) shows a line's discount only between
- * nothing and that price. Earlier versions already past a limit are refused with
- * `sale.correction_history_unusable`; `change` taking a line past one, with
- * `sale.correction_amount_invalid`. A row's gross taken off a share is its `setMenuPart`; a row
- * naming a line not on the invoice is left to `sale.correction_line_not_on_invoice`.
+ * Whether a restatement whose rows `change`, counted with the rows of every version before it
+ * (`earlier`), takes off each invoice line no more than its own price (its gross less any divided
+ * set menu's share it carries) and no more than that share, and no less than nothing off either:
+ * the corrected bill a restatement prints (`readRestatedInvoice`, apps/server) shows a line's
+ * discount only between nothing and that price. False when `change` takes a line past one; earlier
+ * versions already past a limit are refused with `sale.correction_history_unusable`. A row's gross
+ * taken off a share is its `setMenuPart`; a row naming a line not on the invoice is left to
+ * `sale.correction_line_not_on_invoice`.
  */
-export function refuseRestatementPastLines(
+export function restatesWithinLines(
   invoice: { rows: readonly (Row & { id: string })[]; vatBreakdown: StoredSplit },
   earlier: readonly SaleRows[],
   change: SaleRows,
-): void {
+): boolean {
   const invoiceGrosses = receiptGrosses(invoice.rows, invoice.vatBreakdown);
   const taken = new Map<string, { sold: number; part: number }>();
   const count = (version: SaleRows) => {
@@ -55,5 +55,5 @@ export function refuseRestatementPastLines(
   for (const version of earlier) count(version);
   if (pastALimit()) throw new AppError("sale.correction_history_unusable", {});
   count(change);
-  if (pastALimit()) throw new AppError("sale.correction_amount_invalid", {});
+  return !pastALimit();
 }
