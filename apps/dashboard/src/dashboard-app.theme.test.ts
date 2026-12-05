@@ -480,8 +480,14 @@ function drawnText(root: Node, text: string): Text | undefined {
   return undefined;
 }
 
+function languageArrow(el: DashboardApp): Element {
+  return q(el, "[data-test=language-chooser]")!
+    .shadowRoot!.querySelector("[data-test=lang-trigger]")!
+    .querySelector("wt-icon")!;
+}
+
 it.each([1280, 390])(
-  "at %ipx, the account menu's Theme row looks like its Language row and adds no line under it",
+  "at %ipx, the account menu's Theme row looks like its Language row, its language arrow ends where the Theme bar ends, and adds no line under it",
   async (width) => {
     const { el, host } = await mountApp(signedInApi("en-GB"));
     await atViewport(host, width, async () => {
@@ -504,7 +510,13 @@ it.each([1280, 390])(
       const language = q(el, "[data-test=language-row]")!;
       expect(
         look(theme, "Theme", themeBar(el).shadowRoot!.querySelector('[role="radiogroup"]')!),
-      ).toEqual(look(language, "Language", q(el, "[data-test=language-chooser]")!));
+      ).toEqual(look(language, "Language", languageArrow(el)));
+      const pressable = q(el, "[data-test=language-chooser]")!
+        .shadowRoot!.querySelector("[data-test=lang-trigger]")!
+        .shadowRoot!.querySelector("button")!;
+      const beyondArrow =
+        pressable.getBoundingClientRect().right - languageArrow(el).getBoundingClientRect().right;
+      expect(Math.round(beyondArrow), "the button still reaches past its arrow").toBe(16);
       expect(getComputedStyle(theme).borderBlockEndWidth).toBe("0px");
     });
   },

@@ -65,6 +65,12 @@ export const accountMenuStyles = css`
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-sm);
   }
+
+  /* The menu gives its buttons --wt-space-4 of end padding; pulling the button out by that much
+     ends its arrow where the Theme bar ends and keeps the whole button pressable. */
+  [data-test="language-row"] wt-language-chooser {
+    margin-inline-end: calc(-1 * var(--wt-space-4));
+  }
 `;
 
 export function accountMenu(options: {

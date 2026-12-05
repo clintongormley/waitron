@@ -191,6 +191,10 @@ export const tillShellStyles = css`
     gap: var(--wt-space-1);
   }
 
+  .settings-group > wt-language-chooser + .choice-group {
+    margin-block-start: var(--wt-space-1);
+  }
+
   .press-buzz-switch {
     padding-inline-start: var(--wt-space-4);
   }

@@ -841,6 +841,10 @@ it("shows the active language in the joined floor menu choice and gives Log out 
         timeout: 1_000,
       })
       .toBeVisible();
+    const back = more().querySelector("[data-floor-layer-back]")!;
+    expect(getComputedStyle(back).borderBlockEndWidth, "no line under the back arrow alone").toBe(
+      "0px",
+    );
     const theme = page.getByRole("radiogroup", { name: "Theme", exact: true });
     await expect.element(theme, { timeout: 1_000 }).toBeVisible();
     for (const choice of theme.getByRole("radio").elements()) {
@@ -856,6 +860,17 @@ it("shows the active language in the joined floor menu choice and gives Log out 
     expect(english!.getAttribute("aria-checked")).toBe("true");
     expect(chooser.shadowRoot!.querySelector("[aria-pressed]")).toBeNull();
     expect(spanish!.getBoundingClientRect().right).toBe(english!.getBoundingClientRect().left);
+    const words = (radio: Element) => {
+      const style = getComputedStyle(radio);
+      return [style.fontSize, style.fontWeight];
+    };
+    const themeWords = words(theme.getByRole("radio").elements()[0]!);
+    const probe = document.createElement("span");
+    probe.style.fontSize = "var(--wt-font-size-md)";
+    el.shadowRoot!.append(probe);
+    expect(themeWords[0]).toBe(getComputedStyle(probe).fontSize);
+    probe.remove();
+    for (const radio of [spanish!, english!]) expect(words(radio)).toEqual(themeWords);
     expect(
       getComputedStyle(chooser.shadowRoot!.querySelector(".choice-group-label")!).fontSize,
     ).toBe("16px");

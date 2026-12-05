@@ -59,6 +59,7 @@ export const floorMenuLayerStyles = css`
     inline-size: var(--wt-tap-min);
     justify-content: center;
     padding: 0;
+    border-block-end-width: 0;
   }
   [data-floor-waiting] wt-menu-row::part(trailing) {
     order: 1;

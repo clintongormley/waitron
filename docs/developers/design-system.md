@@ -5347,8 +5347,13 @@ the owner closes its menu. Its `layout` uses `wt-language-chooser`'s layout name
 `group` (the account menu and the till's More and
 name menus) draws the label muted and small at the start and the bar at the end, at least `--wt-space-2`
 apart, with no line of its own, from `choiceGroupStyles`, which the host adopts and the language chooser's `group` layout uses
-too; `segmented` (the till's Floor More sheet) is a `wt-menu-row` with its line under it. The account
-menu pads both rows `--wt-space-2` by `--wt-space-3`, as its other rows. Pinned by
+too. That row is padded `--wt-space-4` at both ends, and by as much below when it is a menu's last
+row. When the bar does not fit beside its label, it goes on the next line, `--wt-space-2` under the
+label and starting at its left edge. `segmented` (the till's Floor More sheet) is a `wt-menu-row` with its line under it;
+there the Language bar's words are `--wt-font-size-md`, as Theme's. In a handheld's More menu the
+Language and Theme bars are `--wt-space-2` apart. The account
+menu pads both rows `--wt-space-2` by `--wt-space-3`, as its other rows, and pulls the language button
+out by its `--wt-space-4` end padding, so its arrow ends where the Theme bar ends. Pinned by
 `apps/till/src/widgets/till-shell.theme-row.test.ts`, the account-menu Theme-row cases in
 `apps/dashboard/src/dashboard-app.theme.test.ts` and the layout cases in
 `packages/ui/src/theme-choices.test.ts`: label size, colour and start, the bar's end edge and no

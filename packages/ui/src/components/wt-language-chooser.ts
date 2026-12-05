@@ -74,6 +74,10 @@ export class WtLanguageChooser extends LitElement {
         color: var(--wt-color-text);
         font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
       }
+
+      :host([layout="segmented"]) wt-segmented-control::part(button) {
+        font-size: var(--wt-font-size-md);
+      }
     `,
   ];
 

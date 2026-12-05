@@ -139,6 +139,44 @@ it("in group layout, names the bar muted and small and ends it where the languag
   expect(getComputedStyle(row).borderBlockEndWidth).toBe("0px");
 });
 
+/** The row, its label's box, the label's words and the bar's drawn box, in whole pixels. */
+async function groupBoxes(width: number) {
+  const { root, bar } = mountChoices("device");
+  (root.host as HTMLElement).style.width = `${width}px`;
+  await bar.updateComplete;
+  const box = (rect: DOMRect) => ({
+    left: Math.round(rect.left),
+    right: Math.round(rect.right),
+    top: Math.round(rect.top),
+    bottom: Math.round(rect.bottom),
+  });
+  const row = root.querySelector("[data-test=theme-row]")!;
+  const label = row.querySelector(".choice-group-label")!;
+  const words = document.createRange();
+  words.selectNodeContents(label);
+  return {
+    row: box(row.getBoundingClientRect()),
+    label: box(label.getBoundingClientRect()),
+    wordsWidth: Math.ceil(words.getBoundingClientRect().width),
+    bar: box(bar.shadowRoot!.querySelector('[role="radiogroup"]')!.getBoundingClientRect()),
+  };
+}
+
+it("in group layout, ends the bar as far inside the row as the label starts", async () => {
+  const { row, label, bar } = await groupBoxes(320);
+  expect(label.left - row.left).toBe(16);
+  expect(row.right - bar.right).toBe(label.left - row.left);
+});
+
+it("in group layout, puts the bar under its label, 8px below it and at its left edge, when the two do not fit side by side", async () => {
+  const wide = await groupBoxes(400);
+  const barWidth = wide.bar.right - wide.bar.left;
+  const { label, bar } = await groupBoxes(32 + barWidth + wide.wordsWidth);
+  expect(bar.top - label.bottom).toBe(8);
+  expect(bar.left).toBe(label.left);
+  expect(bar.right - bar.left).toBe(barWidth);
+});
+
 it("in segmented layout, is a menu row labelled Theme with its line under it", async () => {
   const { root, bar } = mountChoices("device", undefined, undefined, "segmented");
   await bar.updateComplete;

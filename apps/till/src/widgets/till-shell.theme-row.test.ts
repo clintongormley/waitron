@@ -87,8 +87,13 @@ it.each([390, 1024])(
       .toBe(2);
     const theme = menu.querySelector("[data-test=theme-row]")!;
     const popup = popupOf(menu);
-    expect(rowLook(theme, "Theme", popup)).toEqual(rowLook(language, "Language", popup));
+    const themeLook = rowLook(theme, "Theme", popup);
+    expect(themeLook).toEqual(rowLook(language, "Language", popup));
+    expect(themeLook.barEndInset).toBe(themeLook.labelInset);
     expect(getComputedStyle(theme).borderBlockEndWidth).toBe("0px");
+    const languageBar = barBox(language.shadowRoot!.querySelector("wt-segmented-control")!);
+    const themeBar = barBox(theme.querySelector("wt-segmented-control")!);
+    expect(Math.round(themeBar.top - languageBar.bottom)).toBe(8);
     const gap =
       barBox(theme.querySelector("wt-segmented-control")!).left -
       textBox(drawnText(theme, "Theme")!).right;
@@ -96,7 +101,8 @@ it.each([390, 1024])(
   },
 );
 
-it("the name menu's Theme row looks like More's Language row and draws no line of its own", async () => {
+it("the name menu's Theme row looks like More's Language row, draws no line of its own and leaves the same room below the bar as beside it", async () => {
+  forgetTouchScreen();
   await page.viewport(1024, 768);
   const { el } = await mountWidget<TillShell>("till-shell", {
     formFactor: "till",
@@ -120,6 +126,13 @@ it("the name menu's Theme row looks like More's Language row and draws no line o
   await name.updateComplete;
   await userEvent.click(name.shadowRoot!.querySelector("button")!);
   const theme = name.querySelector("[data-test=theme-row]")!;
-  expect(rowLook(theme, "Theme", popupOf(name))).toEqual(languageLook);
+  expect(theme.nextElementSibling, "Theme is the menu's last row").toBeNull();
+  const themeLook = rowLook(theme, "Theme", popupOf(name));
+  expect(themeLook).toEqual(languageLook);
+  expect(themeLook.barEndInset).toBe(themeLook.labelInset);
+  const below =
+    popupOf(name).getBoundingClientRect().bottom -
+    barBox(theme.querySelector("wt-segmented-control")!).bottom;
+  expect(Math.round(below)).toBe(themeLook.barEndInset);
   expect(getComputedStyle(theme).borderBlockEndWidth).toBe("0px");
 });

@@ -12,7 +12,11 @@ export const choiceGroupStyles = css`
     flex-wrap: wrap;
     align-items: center;
     gap: var(--wt-space-2);
-    padding-inline-start: var(--wt-space-4);
+    padding-inline: var(--wt-space-4);
+  }
+
+  wt-row-actions > .choice-group:last-child {
+    padding-block-end: var(--wt-space-4);
   }
 
   .choice-group-label {
