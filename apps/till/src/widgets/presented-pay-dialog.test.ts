@@ -758,7 +758,9 @@ describe("till-presented-pay-dialog: locked on a payment with no answer", () => 
   });
 
   it("while busy, the action is loading, asks nothing, and the status line steps aside", async () => {
-    const el = await mount({ confirmation: cash, busy: true });
+    const el = await mount({ confirmation: cash });
+    el.busy = true;
+    await el.updateComplete;
     const again = capture(el, "presented-pay-resend");
 
     expect(resend(el)!.loading).toBe(true);
@@ -776,6 +778,29 @@ describe("till-presented-pay-dialog: locked on a payment with no answer", () => 
     });
     expect(actions(el).error).toBe(codeMessage("order.payment_in_flight"));
     expect(resend(el)!.disabled).toBe(false);
+  });
+
+  it("another machine's form stays up while its payment is sent; with no answer it locks", async () => {
+    const el = await mount();
+    await pick(el, "manual");
+    await type(el, "externalRef", "operation-17");
+    await take(el);
+    Object.assign(el, { busy: true, confirmation: manual });
+    await el.updateComplete;
+    expect(resend(el), "locked sheet while the payment reply is pending").toBeNull();
+    expect(charge(el).loading).toBe(true);
+    expect(field(el, "externalRef")!.value).toBe("operation-17");
+    expect(root(el).querySelector<HTMLFieldSetElement>("[data-pay-method]")!.disabled).toBe(true);
+
+    el.busy = false;
+    await el.updateComplete;
+    expect(charge(el)).toBeNull();
+    expect(resend(el)!.disabled).toBe(false);
+
+    el.busy = true;
+    await el.updateComplete;
+    expect(charge(el)).toBeNull();
+    expect(resend(el)!.loading).toBe(true);
   });
 
   it("unlocks on the first method offered, with nothing typed, once the payment is let go", async () => {

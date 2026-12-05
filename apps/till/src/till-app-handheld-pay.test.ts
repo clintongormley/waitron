@@ -1889,6 +1889,29 @@ describe("a presented bill on a handheld", () => {
     expect(cashFoot(sheet).loading).toBe(true);
   });
 
+  it("another card machine's form stays up while its payment is sent", async () => {
+    const { el } = await openPresented({
+      collectOrder: vi.fn(() => new Promise<TillSaleResult>(() => {})),
+    });
+    await userEvent.click(inPresented(el, 'input[name="method"][value="manual"]')!);
+    await payFromSheet(el, { method: "manual", externalRef: "OP-7" });
+    // Anything else the till draws while it waits hands the sheet the payment it is sending.
+    el.requestUpdate();
+    await flush(el);
+
+    expect(vi.mocked(api.collectOrder)).toHaveBeenCalledOnce();
+    const sheet = presented(el)!;
+    expect(sheet.busy).toBe(true);
+    expect(sheet.confirmation).not.toBeUndefined();
+    expect(
+      inPresented(el, "[data-presented-pay-resend]"),
+      "locked sheet while the payment reply is pending",
+    ).toBeNull();
+    expect(
+      (inPresented(el, "[data-presented-pay-take]") as HTMLElement & { loading: boolean }).loading,
+    ).toBe(true);
+  });
+
   it("a till, not a phone, opens the same Cash screen at the bill's amount", async () => {
     const { el } = await openPresented({ smallScreen: false });
     expect((el as unknown as { handheldMode: boolean }).handheldMode).toBe(false);

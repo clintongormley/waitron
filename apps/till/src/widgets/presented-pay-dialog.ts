@@ -46,6 +46,7 @@ import {
 import type { PayNotice } from "./pay-equipment.js";
 import type { RetainedTender } from "./tender-pay.js";
 import { trackDialog } from "./track-dialog.js";
+import { UnansweredSend } from "./unanswered-send.js";
 import { refusalText, type PayRefusal } from "./pay-refusal.js";
 import { currentLocale, t } from "../i18n/t.js";
 import type { DeviceEquipment, EquipmentRole } from "../api/device-session-api.js";
@@ -192,6 +193,7 @@ export class TillPresentedPayDialog extends LitElement {
   @property({ attribute: false }) readerStop?: ReaderStopControl;
   /** The card payment out on a reader. */
   #sent: SentCard | null = null;
+  readonly #unanswered = new UnansweredSend();
   #leave?: LeaveCoordinator;
   #entry?: DraftScope<EntryDraft>;
   /** Cash shows the shared Cash screen in place of the sheet. */
@@ -280,6 +282,7 @@ export class TillPresentedPayDialog extends LitElement {
     if (offered.length > 0 && !offered.includes(this.method)) this.method = offered[0]!;
     if (this.#cash.shown && !this.busy && (!this.takesCash || this.method !== "cash"))
       this.#cash.close();
+    this.#unanswered.update(this.busy, this.confirmation !== undefined);
     this.#cash.afterSend(this.busy, this.confirmation !== undefined);
     if (changed.has("refusal")) this.shownRefusal = this.refusal;
     const wanted =
@@ -428,7 +431,8 @@ export class TillPresentedPayDialog extends LitElement {
   }
 
   #view(): SheetView {
-    if (this.confirmation !== undefined) return this.#locked(this.confirmation);
+    if (this.confirmation !== undefined && this.#unanswered.shown)
+      return this.#locked(this.confirmation);
     if (this.scanning) return payScanView(this, () => (this.scanning = false), this.notice);
     return this.#form();
   }
