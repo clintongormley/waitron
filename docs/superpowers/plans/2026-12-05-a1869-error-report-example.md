@@ -25,8 +25,9 @@ device kind it came from, the release that recorded it, the latest time in milli
    — code `route.dish_not_sent` (a real error incident, `apps/server/src/dish-not-sent-alert.ts`),
    source `device`, count `2`, time `now`, and the version the box stamps on its incidents
    (export `incidentRelease` from `packages/core/src/incidents.ts` and call it, so a beta build is
-   treated as the sender treats it). With no such version the sender never sends a report (it skips
-   incidents with no release), so the example is `undefined`. Test-first: one incident fed through
+   treated as the sender treats it). With no such version there is no example (`undefined`). The
+   sender skips incidents recorded without a release, but can still send a report it saved earlier
+   or an incident stamped with an earlier release. Test-first: one incident fed through
    the sender and the example parse to the same keys with the same value types; the example's time
    is the `now` given; no release gives no example.
 2. **Dashboard.** `GET /management-api/cloud/status` returns `errorReportExample` beside

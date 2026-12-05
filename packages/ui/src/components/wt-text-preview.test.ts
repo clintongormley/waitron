@@ -1,6 +1,5 @@
 import { afterEach, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
-import { mountThemed } from "../a11y-helpers.js";
 import { cleanup, host, mount } from "../test-helpers.js";
 import type { WtTextPreview } from "./wt-text-preview.js";
 import "../index.js";
@@ -40,30 +39,34 @@ it("takes keyboard focus so a long preview can be scrolled", async () => {
   expect(el.shadowRoot!.activeElement).toBe(block(el));
 });
 
-it.each(["light", "dark"] as const)("paints the sunken block from tokens in %s", async (theme) => {
-  const el = (await mountThemed(
-    '<wt-text-preview label="Preview" text="x"></wt-text-preview>',
-    theme,
-  )) as WtTextPreview;
-  const reference = document.createElement("div");
-  Object.assign(reference.style, {
-    padding: "var(--wt-space-3)",
-    borderRadius: "var(--wt-radius-md)",
-    backgroundColor: "var(--wt-color-surface-sunken)",
-    color: "var(--wt-color-text)",
-    fontFamily: "var(--wt-font-family-mono)",
-    fontSize: "var(--wt-font-size-sm)",
-  });
-  host.append(reference);
+it("paints the sunken block from its tokens", async () => {
+  const el = await preview("Preview", "x");
+  const tokens = {
+    "--wt-space-3": "13px",
+    "--wt-radius-md": "7px",
+    "--wt-font-size-sm": "11px",
+    "--wt-font-family-mono": '"Waitron test mono", monospace',
+    "--wt-color-surface-sunken": "rgb(1, 2, 3)",
+    "--wt-color-text": "rgb(4, 5, 6)",
+  };
+  for (const [name, value] of Object.entries(tokens)) el.style.setProperty(name, value);
 
   const style = getComputedStyle(block(el));
-  const tokens = getComputedStyle(reference);
-  expect(style.paddingTop).toBe(tokens.paddingTop);
-  expect(style.borderRadius).toBe(tokens.borderRadius);
-  expect(style.backgroundColor).toBe(tokens.backgroundColor);
-  expect(style.color).toBe(tokens.color);
-  expect(style.fontFamily).toBe(tokens.fontFamily);
-  expect(style.fontSize).toBe(tokens.fontSize);
+  expect({
+    padding: style.padding,
+    radius: style.borderRadius,
+    size: style.fontSize,
+    family: style.fontFamily,
+    background: style.backgroundColor,
+    color: style.color,
+  }).toEqual({
+    padding: "13px",
+    radius: "7px",
+    size: "11px",
+    family: '"Waitron test mono", monospace',
+    background: "rgb(1, 2, 3)",
+    color: "rgb(4, 5, 6)",
+  });
 });
 
 it("wraps a long unbroken line inside a 320 px column", async () => {

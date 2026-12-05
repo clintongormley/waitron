@@ -462,8 +462,8 @@ You can opt in on **Review and provision** during setup or in **System → Cloud
 services**. Choose **Turn on error reports** to help Waitron identify errors in a
 release. Your choice takes effect on this box. A new or replacement box
 starts with reporting off. Beside the choice, both pages show an example report,
-or say that this version has none. Its `logs` list is always empty: the box
-sends no log lines.
+or say that this version has none. The example's `logs` list is always empty:
+automatic error reports carry no log lines.
 
 Once the box is connected to Waitron Cloud, it sends error codes, their
 sources, the Waitron version, times and incident counts under this box’s Cloud
