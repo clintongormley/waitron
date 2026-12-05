@@ -8455,6 +8455,12 @@ never saved to the bill: a payment taken, a card answer that charged nothing, or
 another bill drops it; a payment the till must send again unchanged keeps it. The Counter ticket
 and table bill menus also open Full invoice. Back uses the payment draft's leave check.
 
+A presented bill opens the same full-screen Pay panel for its outstanding amount. The top bar
+names the bill under Pay and goes back to the table. Equipment, Charge, Cash and Other card
+machine use the same controls. Pay in parts and Close as deferred payment sit below the amount
+when available. Other card machine opens the operation and machine fields with Back to Pay.
+A payment sent with no answer opens Confirm payment with the original tender locked for resend.
+
 On a table, Split equally opens its own full-screen panel (`till-split-equally`): a top bar whose
 back says Pay, the muted question, a round `wt-stepper` for the guests, a `wt-share-list` of every
 guest's share with the guests already paid ticked, the cent note when the shares still to pay

@@ -8,6 +8,12 @@ import type { OutsideCardDetails } from "../api/payments-api.js";
 import { choiceRowStyles } from "./choice-styles.js";
 import { recoveryLink } from "./recovery-refusal.js";
 import { cashDraft, cashPay, cashPayStyles } from "./cash-pay.js";
+import { quietPay, quietPayStyles, quietTenderActions } from "./quiet-pay.js";
+import { payDeviceSheet, showPayDeviceSheet } from "./pay-device-sheet.js";
+import { LANDSCAPE_PHONE } from "./chooser-styles.js";
+import { MediaQueryController } from "../state/media-query-controller.js";
+import { dockedPayPanelStyles } from "../screens/table-action-panel-placement.js";
+import type { CapabilityFlag } from "../layout.js";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { compareDecimal, decimal, formatMoney, subtractDecimal } from "@waitron/shared";
@@ -22,13 +28,7 @@ import {
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-input.js";
-import {
-  payNotice,
-  payNoticeStyles,
-  payScanView,
-  readerButtonLabel,
-  type SheetView,
-} from "./pay-equipment.js";
+import { payNotice, payNoticeStyles, type SheetView } from "./pay-equipment.js";
 import {
   cardWaitingStyles,
   cardWaitingView,
@@ -69,9 +69,7 @@ interface EntryDraft {
 }
 
 /**
- * A presented bill's pay sheet on a handheld: the whole amount, in one payment, by card on the
- * reader the row names, in cash, or on another card machine. It only asks: `presented-pay` carries
- * what to take, and the app answers with {@link busy} and {@link refusal}.
+ * Pay for the whole outstanding amount. The app takes the payment and owns its outcome.
  */
 @customElement("till-presented-pay-dialog")
 export class TillPresentedPayDialog extends LitElement {
@@ -81,7 +79,9 @@ export class TillPresentedPayDialog extends LitElement {
     outsideCardStyles,
     payNoticeStyles,
     cardWaitingStyles,
+    quietPayStyles,
     cashPayStyles,
+    dockedPayPanelStyles,
     css`
       .body {
         display: flex;
@@ -116,18 +116,13 @@ export class TillPresentedPayDialog extends LitElement {
         overflow-wrap: anywhere;
       }
 
-      .muted {
-        color: var(--wt-color-text-muted);
-      }
-
-      .deferred {
+      .whole-actions {
         display: flex;
-        flex-wrap: wrap;
-        align-items: center;
+        flex-direction: column;
         gap: var(--wt-space-2);
       }
 
-      .deferred p {
+      [data-pay-deferred-reason] {
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
       }
@@ -146,19 +141,24 @@ export class TillPresentedPayDialog extends LitElement {
   @property() tableName = "";
   @property() billName = "";
   @property({ type: Boolean }) takesCash = false;
-  @property({ type: Boolean }) takesManualCard = false;
-  /** The profile takes a card on a reader the till drives. */
-  @property({ type: Boolean }) takesReaderCard = false;
+  @property({ attribute: false }) capabilities: readonly CapabilityFlag[] = [];
+  get takesManualCard(): boolean {
+    return this.capabilities.includes("hand-keyed-card-payment");
+  }
+  get takesReaderCard(): boolean {
+    return this.capabilities.includes("integrated-card-payment");
+  }
   @property({ attribute: false }) equipment: DeviceEquipment | null = null;
   @property({ attribute: false }) equipmentSaving: { role: EquipmentRole; id: string } | null =
     null;
   @property({ attribute: false }) equipmentErrors: Partial<Record<EquipmentRole, string>> = {};
   @property({ attribute: false }) readerReason: string | null = null;
   @property({ attribute: false }) readerHint: string | null = null;
-  @property({ type: Boolean }) canScan = false;
   /** What a sticker's tap or scan did while the sheet is open. */
   @property({ attribute: false }) notice: PayNotice | null = null;
-  @property({ type: Boolean }) askNfc = false;
+  @property({ attribute: false }) nfcPermission: PermissionState | null = null;
+  @property({ type: Boolean }) nfcUnavailable = false;
+  readonly invoicePrinter = null;
   /** An equipment change is out: nothing is taken until it is answered. */
   @property({ type: Boolean }) equipmentBusy = false;
   @property({ attribute: false }) fixedReader: FixedReader | null = null;
@@ -172,31 +172,30 @@ export class TillPresentedPayDialog extends LitElement {
   @property({ type: Boolean }) canPayInParts = false;
   @property({ attribute: false }) deferredOffered: DeferredOffer = { state: "hidden" };
 
-  @state() private method: Method = "card";
+  @state() private step: "cash" | "manual" | null = null;
   @state() private tendered = "";
-  /** Cash shows the shared Cash screen in place of the sheet. */
-  @state() private cashOpen = false;
   @state() private cashTyped = false;
   @state() private externalRef = "";
   @state() private outside: OutsideCardDetails = {};
   /** The refusal still shown: it goes when the field it names changes, or at the next request. */
   @state() private shownRefusal: PayRefusal | null = null;
-  @state() private rowOpen = false;
-  /** The row's QR has put the camera in place of the form. */
-  @state() private scanning = false;
   #rowWanted = false;
+  readonly #landscape = new MediaQueryController(this, LANDSCAPE_PHONE);
   @property({ attribute: false }) readerStop?: ReaderStopControl;
   /** The card payment out on a reader. */
   #sent: SentCard | null = null;
   #leave?: LeaveCoordinator;
   #entry?: DraftScope<EntryDraft>;
   #cash?: DraftScope<string>;
-  #methodBeforeCash: Method = "card";
   readonly #baseline: EntryDraft = { externalRef: "", outside: {} };
   readonly #beforeClose = async (reason: LeaveReason): Promise<boolean> => {
     if (!this.isConnected || this.busy) return false;
     if (reason === "escape" && this.#cashShown()) {
       this.#backFromCash();
+      return false;
+    }
+    if (reason === "escape" && this.step === "manual" && this.confirmation === undefined) {
+      await this.#backFromManual();
       return false;
     }
     return (await this.#leave!.request({ scopes: [this], reason, proceed() {} })) === "proceeded";
@@ -247,11 +246,12 @@ export class TillPresentedPayDialog extends LitElement {
   }
 
   #cashShown(): boolean {
-    return this.cashOpen && this.confirmation === undefined && !this.scanning;
+    return this.step === "cash" && this.confirmation === undefined;
   }
 
   #openCash(): void {
-    this.cashOpen = true;
+    if (!this.open || this.busy || !this.takesCash) return;
+    this.step = "cash";
     this.#leave ??= leaveCoordinatorFor(this);
     this.#cash ??= cashDraft(
       this.#leave,
@@ -269,35 +269,49 @@ export class TillPresentedPayDialog extends LitElement {
     this.#cash = undefined;
     this.tendered = "";
     this.cashTyped = false;
-    this.cashOpen = false;
+    this.step = null;
   }
 
   #backFromCash(): void {
     if (this.busy) return;
     this.#leaveCash();
-    this.method = this.#methodBeforeCash;
+  }
+
+  async #backFromManual(): Promise<void> {
+    if (this.busy) return;
+    const proceed = () => this.#leaveManual();
+    if (this.#leave === undefined) proceed();
+    else await this.#leave.request({ scopes: [this], reason: "navigation", proceed });
+  }
+
+  #leaveManual(): void {
+    this.externalRef = "";
+    this.outside = {};
+    this.#entry?.commit(this.#baseline);
+    if (this.#refusalField() === "externalRef") this.shownRefusal = null;
+    this.step = null;
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("open") && this.open) {
       this.#dropDraft();
-      this.method = this.#methods()[0] ?? "card";
       this.tendered = "";
-      this.cashOpen = false;
+      this.step = null;
       this.cashTyped = false;
       this.externalRef = "";
       this.outside = {};
-      this.rowOpen = false;
       this.#rowWanted = false;
     }
-    const offered = this.#methods();
-    if (offered.length > 0 && !offered.includes(this.method)) this.method = offered[0]!;
-    if (this.cashOpen && !this.busy && (!this.takesCash || this.method !== "cash"))
-      this.#leaveCash();
+    if (this.step === "cash" && !this.busy && !this.takesCash) this.#leaveCash();
+    if (this.step === "manual" && !this.busy && !this.takesManualCard) this.#leaveManual();
     if (changed.has("refusal")) this.shownRefusal = this.refusal;
     const wanted =
-      this.open && !this.autoPicking && payRowWantsOpen(this.equipment, this.fixedReader);
-    if (wanted && !this.#rowWanted) this.rowOpen = true;
+      this.open &&
+      !this.busy &&
+      this.confirmation === undefined &&
+      !this.autoPicking &&
+      payRowWantsOpen(this.equipment, this.fixedReader);
+    if (wanted && !this.#rowWanted && this.step === null) this.openEquipmentRow();
     this.#rowWanted = wanted;
     // A send under way drops any question already asked about leaving.
     if (changed.has("busy") && this.busy) {
@@ -308,25 +322,12 @@ export class TillPresentedPayDialog extends LitElement {
     this.#syncDraft();
   }
 
-  /** The app has put a refusal under one of the row's fields: the row opens so it shows. */
   openEquipmentRow(): void {
-    this.rowOpen = true;
+    void this.updateComplete.then(() => showPayDeviceSheet(this.renderRoot));
   }
 
-  #methods(): Method[] {
-    return [
-      ...(this.takesReaderCard ? (["card"] as const) : []),
-      ...(this.takesCash ? (["cash"] as const) : []),
-      ...(this.takesManualCard ? (["manual"] as const) : []),
-    ];
-  }
-
-  #offered(): boolean {
-    return this.#methods().length > 0;
-  }
-
-  #held(): boolean {
-    return heldForEquipment(this.method === "card", this);
+  #held(method: Method): boolean {
+    return heldForEquipment(method === "card", this);
   }
 
   #money(amount: string): string {
@@ -336,8 +337,8 @@ export class TillPresentedPayDialog extends LitElement {
   /** The shown field a refusal names, or null when it names none shown. */
   #refusalField(): Field | null {
     const named = this.shownRefusal?.field;
-    if (named === "tendered" && this.method === "cash" && this.#cashShown()) return "tendered";
-    if (named === "externalRef" && this.method === "manual") return "externalRef";
+    if (named === "tendered" && this.#cashShown()) return "tendered";
+    if (named === "externalRef" && this.step === "manual") return "externalRef";
     return null;
   }
 
@@ -382,18 +383,14 @@ export class TillPresentedPayDialog extends LitElement {
     this.#emit("presented-pay-resend");
   }
 
-  #take(): void {
-    if (!this.open || this.busy || !this.#offered() || this.#held()) return;
-    if (this.method === "cash" && !this.cashOpen) {
-      this.#methodBeforeCash = "cash";
-      this.#openCash();
-      return;
-    }
-    if (this.method === "cash" && !this.#cashCheck().ready) return;
+  #take(method: Method): void {
+    if (!this.open || this.busy || this.confirmation !== undefined || this.#held(method)) return;
+    if (method === "card" && !this.takesReaderCard) return;
+    if (method === "manual" && !this.takesManualCard) return;
+    if (method === "cash" && !this.#cashCheck().ready) return;
     this.shownRefusal = null;
     const ref = this.externalRef.trim();
-    const reader =
-      this.method === "card" ? readyPayReader(this.equipment, this.fixedReader)! : null;
+    const reader = method === "card" ? readyPayReader(this.equipment, this.fixedReader)! : null;
     this.#sent = reader === null ? null : sentCard(reader, this.amount);
     const detail: PresentedPayDetail =
       reader !== null
@@ -401,7 +398,7 @@ export class TillPresentedPayDialog extends LitElement {
             method: "card",
             ...(reader.id === undefined ? {} : { readerId: reader.id }),
           }
-        : this.method === "cash"
+        : method === "cash"
           ? { method: "cash", tendered: typedAmount(this.tendered)! }
           : {
               method: "manual",
@@ -412,43 +409,30 @@ export class TillPresentedPayDialog extends LitElement {
   }
 
   override render() {
-    const waiting = this.#cardWaiting() ?? (this.#cashShown() ? this.#cashScreen() : null);
-    const view = waiting === null ? this.#view() : null;
+    const locked = this.confirmation === undefined ? null : this.#locked(this.confirmation);
+    const panel =
+      locked === null
+        ? (this.#cardWaiting() ?? (this.#cashShown() ? this.#cashScreen() : this.#pay()))
+        : html`<div class="body">${locked.body}</div>
+            ${locked.actions}`;
     return html`<wt-dialog
       ${trackDialog()}
       .panelInset=${this.panelInset}
+      ?data-pay-docked=${this.panelInset > 0}
       .open=${this.open}
-      .fullScreen=${waiting !== null}
-      .ariaLabel=${waiting === null ? "" : t("action.pay")}
-      .heading=${
-        waiting !== null
-          ? ""
-          : this.tableName === ""
-            ? t("action.pay")
-            : t("bill_pay.title_table").replace("{table}", () => this.tableName)
-      }
+      .fullScreen=${locked === null}
+      .ariaLabel=${locked === null ? t("action.pay") : ""}
+      .heading=${locked === null ? "" : t("action.confirm_payment")}
       .dismissible=${!this.busy}
       .beforeClose=${this.#entry ? this.#beforeClose : undefined}
       @wt-close=${(event: Event) => this.#close(event)}
     >
-      ${
-        view === null
-          ? waiting
-          : html`<div class="body">${view.body}</div>
-              ${view.actions}`
-      }
+      ${panel}
     </wt-dialog>`;
   }
 
-  #view(): SheetView {
-    if (this.confirmation !== undefined) return this.#locked(this.confirmation);
-    if (this.scanning) return payScanView(this, () => (this.scanning = false), this.notice);
-    return this.#form();
-  }
-
   #cardWaiting(): TemplateResult | null {
-    if (!this.busy || this.#sent === null || this.confirmation !== undefined || this.scanning)
-      return null;
+    if (!this.busy || this.#sent === null) return null;
     return cardWaitingView(this.#sent, {
       heading: t("bill_pay.way_whole"),
       subtitle: this.billName,
@@ -463,7 +447,7 @@ export class TillPresentedPayDialog extends LitElement {
     const valid = tendered !== null && compareDecimal(decimal(tendered), decimal("0")) > 0;
     const due = typedAmount(this.amount) === null ? null : decimal(this.amount);
     const short = valid && due !== null && compareDecimal(decimal(tendered), due) < 0;
-    const ready = valid && !short && this.#offered() && !this.#held();
+    const ready = valid && !short && this.takesCash && !this.#held("cash");
     const change =
       ready && tendered !== null && due !== null ? subtractDecimal(decimal(tendered), due) : null;
     return { short, ready, change };
@@ -497,70 +481,108 @@ export class TillPresentedPayDialog extends LitElement {
       back: () => this.#backFromCash(),
       choose: (amount) => read(amount, false),
       type: (value) => read(value, true),
-      proceed: () => this.#take(),
+      proceed: () => this.#take("cash"),
     });
   }
 
-  #form(): SheetView {
+  #pay(): TemplateResult {
     const errors = this.#fieldErrors(new Map());
-    const reader = this.method === "card" ? readyPayReader(this.equipment, this.fixedReader) : null;
-    const body = html`<dl class="balance" data-presented-pay-balance>
-        <dt>${t("presented_pay.balance")}</dt>
-        <dd>${this.#money(this.amount)}</dd>
-      </dl>
-      ${
-        this.canPayInParts
-          ? html`<div class="deferred">
-              <wt-button
-                variant="secondary"
-                data-presented-pay-parts
-                .disabled=${this.busy}
-                @click=${async () => {
-                  if (await this.#beforeClose("navigation")) this.#emit("presented-pay-parts");
-                }}
-                >${t("presented_pay.parts")}</wt-button
-              >
-            </div>`
-          : html`<p class="whole" data-presented-pay-whole>${t("presented_pay.whole_only")}</p>`
-      }
-      ${this.#deferred()} ${this.#methodFields(errors)}
-      ${this.#methods().length === 0 ? payNotice(this.notice) : nothing}`;
-    const actions = html`<wt-form-actions slot="footer" .error=${this.#bottomMessage(errors)}
-      >${recoveryLink(this.shownRefusal)}
-      <wt-button
-        slot="cancel"
-        variant="secondary"
-        data-presented-pay-close
-        .disabled=${this.busy}
-        @click=${() => this.#requestClose()}
-      >
-        ${t("bill_pay.close")}
-      </wt-button>
-      <wt-button
-        variant="primary"
-        data-presented-pay-take
-        .loading=${this.busy}
-        .disabled=${this.busy || !this.#offered() || this.#held()}
-        @click=${() => this.#take()}
-      >
+    const manual = this.step === "manual";
+    const amount = this.#money(this.amount);
+    const offered = this.takesReaderCard || this.takesCash || this.takesManualCard;
+    return quietPay({
+      title: t(manual ? "bill_pay.method_other_terminal" : "action.pay"),
+      subtitle: this.billName,
+      back: manual ? t("action.pay") : this.tableName || t("action.back"),
+      wrapBack: false,
+      close: () => (manual ? void this.#backFromManual() : this.#requestClose()),
+      equipment: manual || !this.open ? undefined : payDeviceSheet(this, this.busy),
+      amount,
+      body: manual
+        ? html`<div class="body">
+            ${payNotice(this.notice)}${this.#input(
+              "externalRef",
+              t("tender.card_ref"),
+              this.externalRef,
+              {
+                error: errors.get("externalRef"),
+              },
+            )}${outsideCardFields(
+              this.outside,
+              (value) => {
+                this.outside = value;
+                this.#entry?.changed();
+              },
+              this.sumUpConnected,
+              this.busy,
+            )}
+          </div>`
+        : html`${payNotice(this.notice, () => this.openEquipmentRow())}
+            <div class="whole-actions">
+              ${
+                this.canPayInParts
+                  ? html`<wt-button
+                      variant="secondary"
+                      data-presented-pay-parts
+                      .disabled=${this.busy}
+                      @click=${async () => {
+                        if (await this.#beforeClose("navigation"))
+                          this.#emit("presented-pay-parts");
+                      }}
+                      >${t("presented_pay.parts")}</wt-button
+                    >`
+                  : nothing
+              }
+              ${this.#deferred()}
+            </div>
+            ${offered ? nothing : html`<p data-pay-no-method>${t("bill_pay.no_method")}</p>`}`,
+      actions: html`<wt-form-actions .error=${this.#bottomMessage(errors)}
+          >${recoveryLink(this.shownRefusal)}</wt-form-actions
+        >
         ${
-          reader === null
-            ? t("bill_pay.take")
-            : this.shownRefusal?.code === "declined"
-              ? t("bill_pay.retry")
-              : readerButtonLabel(reader.name, this.#money(this.amount))
-        }
-      </wt-button>
-    </wt-form-actions>`;
-    return { body, actions };
+          manual
+            ? html`<wt-foot-button-bar>
+                <wt-button
+                  variant="primary"
+                  data-presented-pay-take
+                  .loading=${this.busy}
+                  .disabled=${this.busy || !this.takesManualCard || this.#held("manual")}
+                  @click=${() => this.#take("manual")}
+                  >${t("bill_pay.take")}</wt-button
+                >
+              </wt-foot-button-bar>`
+            : quietTenderActions(amount, this.busy, this.#landscape.matches, {
+                card: this.takesReaderCard
+                  ? {
+                      retry: this.shownRefusal?.code === "declined",
+                      disabled: this.#held("card"),
+                      run: () => this.#take("card"),
+                    }
+                  : undefined,
+                cash: this.takesCash
+                  ? {
+                      primary: !this.takesReaderCard && !this.takesManualCard,
+                      run: () => this.#openCash(),
+                    }
+                  : undefined,
+                manual: this.takesManualCard
+                  ? {
+                      primary: !this.takesReaderCard,
+                      run: () => {
+                        if (this.open && !this.busy && this.takesManualCard) this.step = "manual";
+                      },
+                    }
+                  : undefined,
+              })
+        }`,
+    });
   }
 
   #deferred(): TemplateResult | typeof nothing {
     const offer = this.deferredOffered;
     if (offer.state === "hidden") return nothing;
     const reason = offer.state === "off" ? t(offer.reason) : null;
-    return html`<div class="deferred">
-      <wt-button
+    return html`<wt-button
         variant="secondary"
         data-pay-deferred
         aria-description=${reason ?? nothing}
@@ -571,8 +593,7 @@ export class TillPresentedPayDialog extends LitElement {
       >
         ${t("deferred_close.title")}
       </wt-button>
-      ${reason === null ? nothing : html`<p data-pay-deferred-reason>${reason}</p>`}
-    </div>`;
+      ${reason === null ? nothing : html`<p data-pay-deferred-reason>${reason}</p>`}`;
   }
 
   /** The payment sent with no answer, as it was sent; nothing in it can change. */
@@ -586,7 +607,7 @@ export class TillPresentedPayDialog extends LitElement {
       <fieldset class="choice" data-pay-method disabled>
         <legend>${t("bill_pay.method")}</legend>
         <div class="options">
-          ${this.#methodRadio(tender.method === "cash" ? "cash" : "manual", true)}
+          ${this.#lockedMethod(tender.method === "cash" ? "cash" : "manual")}
         </div>
       </fieldset>
       ${
@@ -639,68 +660,11 @@ export class TillPresentedPayDialog extends LitElement {
     return { body, actions };
   }
 
-  #methodRadio(method: Method, checked = this.method === method): TemplateResult {
-    const label = {
-      card: "tender.card",
-      cash: "tender.cash",
-      manual: "bill_pay.method_other_terminal",
-    } as const;
-    return html`<label
-      class="option"
-      @click=${(event: MouseEvent) => {
-        // An arrow key's click on the radio counts no press, and so does WebKit's click forwarded
-        // from a tap on the label, so a click that counts a press is what opens Cash.
-        if (method !== "cash" || event.detail === 0 || this.cashOpen) return;
-        if (this.busy || this.confirmation !== undefined) return;
-        this.#methodBeforeCash = this.method;
-        this.method = method;
-        this.#openCash();
-      }}
-    >
-      <input
-        type="radio"
-        name="method"
-        .value=${method}
-        .checked=${checked}
-        @change=${(event: Event) => {
-          event.stopPropagation();
-          this.method = method;
-        }}
-      />
-      <span>${t(label[method])}</span>
+  #lockedMethod(method: "cash" | "manual"): TemplateResult {
+    return html`<label class="option">
+      <input type="radio" name="method" .value=${method} .checked=${true} />
+      <span>${t(method === "cash" ? "tender.cash" : "bill_pay.method_other_terminal")}</span>
     </label>`;
-  }
-
-  #methodFields(errors: ReadonlyMap<Field, string>): TemplateResult {
-    const methods = this.#methods();
-    return html`<fieldset class="choice" data-pay-method ?disabled=${this.busy}>
-        <legend>${t("bill_pay.method")}</legend>
-        ${
-          methods.length === 0
-            ? html`<p class="muted" data-pay-no-method>${t("bill_pay.no_method")}</p>`
-            : html`<div class="options">${methods.map((method) => this.#methodRadio(method))}</div>`
-        }
-      </fieldset>
-      ${
-        methods.length === 0
-          ? nothing
-          : html`${
-              this.method === "manual"
-                ? html`${this.#input("externalRef", t("tender.card_ref"), this.externalRef, {
-                    error: errors.get("externalRef"),
-                  })}${outsideCardFields(
-                    this.outside,
-                    (value) => {
-                      this.outside = value;
-                      this.#entry?.changed();
-                    },
-                    this.sumUpConnected,
-                    this.busy,
-                  )}`
-                : nothing
-            }
-            ${this.#equipmentRow()}`
-      }`;
   }
 
   #input(
@@ -728,26 +692,6 @@ export class TillPresentedPayDialog extends LitElement {
           this.shadowRoot!.querySelector<HTMLElement>("[data-presented-pay-take]"),
         )}
     ></wt-input>`;
-  }
-
-  /** The reader and printer row; its events bubble out to the app unchanged. */
-  #equipmentRow(): TemplateResult {
-    return html`${payNotice(this.notice)}<till-pay-equipment
-        .equipment=${this.equipment}
-        .cardRequired=${this.method === "card"}
-        .open=${this.rowOpen}
-        .saving=${this.equipmentSaving}
-        .fieldErrors=${this.equipmentErrors}
-        .readerReason=${this.readerReason}
-        .readerHint=${this.readerHint}
-        .canScan=${this.canScan}
-        .askNfc=${this.askNfc}
-        .disabled=${this.busy}
-        .fixedReader=${this.fixedReader}
-        @pay-equipment-toggle=${(event: CustomEvent<{ open: boolean }>) =>
-          (this.rowOpen = event.detail.open)}
-        @pay-equipment-qr=${() => (this.scanning = true)}
-      ></till-pay-equipment>`;
   }
 }
 

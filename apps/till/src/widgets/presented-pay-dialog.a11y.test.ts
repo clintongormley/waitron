@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
@@ -41,37 +41,6 @@ const pressed = async (el: TillPresentedPayDialog, selector: string) => {
 
 const backgrounds = new Map<string, string>();
 
-/** A camera filming a plain grey frame, so the scanner shows its video. */
-function blankCamera(): () => void {
-  const canvas = document.createElement("canvas");
-  canvas.width = 640;
-  canvas.height = 480;
-  const context = canvas.getContext("2d")!;
-  const draw = () => {
-    context.fillStyle = "#888";
-    context.fillRect(0, 0, 640, 480);
-  };
-  draw();
-  const redraw = setInterval(draw, 50);
-  const spy = vi
-    .spyOn(navigator.mediaDevices, "getUserMedia")
-    .mockResolvedValue(canvas.captureStream(20));
-  return () => {
-    clearInterval(redraw);
-    spy.mockRestore();
-  };
-}
-
-async function pressQr(el: HTMLElement & { updateComplete: Promise<unknown> }): Promise<void> {
-  const row = el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>(
-    "till-pay-equipment",
-  )!;
-  await row.updateComplete;
-  row.shadowRoot!.querySelector<HTMLElement>("[data-pay-qr]")!.click();
-  await el.updateComplete;
-}
-
-const scanBackgrounds = new Map<string, string>();
 const footBackgrounds = new Map<string, string>();
 const noticeBackgrounds = new Map<string, string>();
 const tableBackgrounds = new Map<string, string>();
@@ -84,10 +53,8 @@ describe.each(["light", "dark"] as const)("till-presented-pay-dialog a11y (%s th
         open: true,
         amount: "62.40",
         tableName: "Table 4",
-        takesReaderCard: true,
         takesCash: true,
-        takesManualCard: true,
-        canScan: true,
+        capabilities: ["integrated-card-payment", "hand-keyed-card-payment", "print-receipt"],
         equipment,
         ...over,
       },
@@ -101,7 +68,7 @@ describe.each(["light", "dark"] as const)("till-presented-pay-dialog a11y (%s th
 
   it("has no violations on the Cash screen with a short amount marked", async () => {
     const { el, host } = await mount();
-    await userEvent.click(el.shadowRoot!.querySelector('input[name="method"][value="cash"]')!);
+    await userEvent.click(el.shadowRoot!.querySelector("[data-quiet-pay-cash]")!);
     await el.updateComplete;
     const pad = el.shadowRoot!.querySelector("[data-cash-pay] till-numeric-pad")!;
     for (const key of ["5", "0"]) {
@@ -116,10 +83,15 @@ describe.each(["light", "dark"] as const)("till-presented-pay-dialog a11y (%s th
 
   it("has no violations with no reader and the row opened", async () => {
     const { el, host } = await mount({ equipment: { roles: [role("receipt", BAR_PRINTER)] } });
-    const row = el.shadowRoot!.querySelector<HTMLElement & { open: boolean }>(
-      "till-pay-equipment",
-    )!;
-    expect(row.open).toBe(true);
+    const row = el.shadowRoot!.querySelector("till-device-sheet")!;
+    await expect
+      .poll(() =>
+        row.shadowRoot
+          ?.querySelector("wt-row-actions")
+          ?.shadowRoot?.querySelector('[part="trigger"]')
+          ?.getAttribute("aria-expanded"),
+      )
+      .toBe("true");
     await expectNoA11yViolations(host);
   });
 
@@ -127,7 +99,7 @@ describe.each(["light", "dark"] as const)("till-presented-pay-dialog a11y (%s th
     const { el, host } = await mount({
       refusal: { code: "order.payment_in_flight" },
     });
-    await pressed(el, 'input[name="method"][value="manual"]');
+    await pressed(el, "[data-quiet-pay-manual]");
     await expectNoA11yViolations(host);
   });
 
@@ -142,9 +114,8 @@ describe.each(["light", "dark"] as const)("till-presented-pay-dialog a11y (%s th
 
   it("has no violations with no method offered", async () => {
     const { host } = await mount({
-      takesReaderCard: false,
       takesCash: false,
-      takesManualCard: false,
+      capabilities: [],
     });
     await expectNoA11yViolations(host);
   });
@@ -284,70 +255,12 @@ describe.each(["light", "dark"] as const)("till-presented-pay-dialog a11y (%s th
     }
   });
 
-  it("has no violations scanning a sticker in place of the form", async () => {
-    const stop = blankCamera();
-    try {
-      const { host, el } = await mount({ canScan: true });
-      await pressQr(el);
-      await expectNoA11yViolations(host);
-    } finally {
-      stop();
-    }
-  });
-
-  it.each([390, 1280])("looks right scanning a sticker at %i px", async (width) => {
-    const viewport = { width: window.innerWidth, height: window.innerHeight };
-    await page.viewport(width, 900);
-    const stop = blankCamera();
-    try {
-      expect(window.innerWidth).toBe(width);
-      const { el } = await mount({ canScan: true });
-      await pressQr(el);
-      const scanner = el.shadowRoot!.querySelector<HTMLElement>("till-equipment-scanner")!;
-      await expect
-        .poll(() => scanner.shadowRoot!.querySelector("video")?.videoWidth ?? 0)
-        .toBeGreaterThan(0);
-      const panel = el
-        .shadowRoot!.querySelector("wt-dialog")!
-        .shadowRoot!.querySelector<HTMLElement>("dialog")!;
-      const background = getComputedStyle(panel).backgroundColor;
-      scanBackgrounds.set(`${theme}-${width}`, background);
-      if (theme === "dark") {
-        const light = scanBackgrounds.get(`light-${width}`);
-        expect(light, "run the light case first").toBeDefined();
-        expect(background).not.toBe(light);
-      }
-      const shot = `__screenshots__/look/a796-scan-presented-${theme}-${width}`;
-      await page.screenshot({
-        element: panel,
-        path: `__screenshots__/look/a796-scan-presented-${theme}-${width}.png`,
-      });
-      const box = panel.getBoundingClientRect();
-      const back = el.shadowRoot!.querySelector<HTMLElement>("[data-pay-scan-back]")!;
-      const shown = back.getBoundingClientRect();
-      await commands.writeFile(
-        `src/widgets/${shot}.json`,
-        JSON.stringify({
-          innerWidth: window.innerWidth,
-          panelWidth: box.width,
-          backRight: box.right - shown.right,
-          backBottom: window.innerHeight - shown.bottom,
-          backText: back.textContent!.replace(/\s+/g, " ").trim(),
-          background,
-        }),
-      );
-    } finally {
-      stop();
-      await page.viewport(viewport.width, viewport.height);
-    }
-  });
-
   /** Take payment pressed on Reader 2 and the card out at the reader; declined, the reader
    * answered. */
   async function atTheTable(state: "waiting" | "declined") {
     const mounted = await mount();
     const { el } = mounted;
-    await pressed(el, "[data-presented-pay-take]");
+    await pressed(el, "[data-quiet-pay-card]");
     el.busy = true;
     await el.updateComplete;
     if (state === "declined") {
@@ -397,7 +310,7 @@ describe.each(["light", "dark"] as const)("till-presented-pay-dialog a11y (%s th
       const shown = (
         state === "waiting"
           ? el.shadowRoot!.querySelector<HTMLElement>("till-card-waiting")!
-          : el.shadowRoot!.querySelector<HTMLElement>("[data-presented-pay-take]")!
+          : el.shadowRoot!.querySelector<HTMLElement>("[data-quiet-pay-card]")!
       ).getBoundingClientRect();
       await commands.writeFile(
         `src/widgets/${shot}.json`,
@@ -437,7 +350,7 @@ describe.each(["light", "dark"] as const)("till-presented-pay-dialog a11y (%s th
         path: `__screenshots__/look/a796-presented-${theme}-${width}.png`,
       });
       const box = panel.getBoundingClientRect();
-      const action = el.shadowRoot!.querySelector<HTMLElement>("[data-presented-pay-take]")!;
+      const action = el.shadowRoot!.querySelector<HTMLElement>("[data-quiet-pay-card]")!;
       const pressedBox = action.getBoundingClientRect();
       await commands.writeFile(
         `src/widgets/${shot}.json`,
@@ -469,20 +382,6 @@ describe.each(["light", "dark"] as const)("till-presented-pay-dialog a11y (%s th
       tall?: true;
     }
   > = {
-    "form-reader-unknown": {
-      setup: async () => {
-        const mounted = await mount(tall());
-        const row = mounted.el.shadowRoot!.querySelector<
-          HTMLElement & { updateComplete: Promise<unknown> }
-        >("till-pay-equipment")!;
-        await row.updateComplete;
-        row.shadowRoot!.querySelector<HTMLElement>("[data-pay-equipment-change]")!.click();
-        await mounted.el.updateComplete;
-        return mounted;
-      },
-      button: "[data-presented-pay-take]",
-      tall: true,
-    },
     locked: {
       setup: () =>
         mount({
@@ -499,21 +398,13 @@ describe.each(["light", "dark"] as const)("till-presented-pay-dialog a11y (%s th
     "card-waiting": {
       setup: async () => {
         const mounted = await mount();
-        await pressed(mounted.el, "[data-presented-pay-take]");
+        await pressed(mounted.el, "[data-quiet-pay-card]");
         mounted.el.busy = true;
         await mounted.el.updateComplete;
         expect(mounted.el.shadowRoot!.querySelector("till-card-waiting")).not.toBeNull();
         return mounted;
       },
       button: null,
-    },
-    scan: {
-      setup: async () => {
-        const mounted = await mount();
-        await pressQr(mounted.el);
-        return mounted;
-      },
-      button: "[data-pay-scan-back]",
     },
   };
 
@@ -523,7 +414,6 @@ describe.each(["light", "dark"] as const)("till-presented-pay-dialog a11y (%s th
       const viewport = { width: window.innerWidth, height: window.innerHeight };
       const tallView = footViews[view]!.tall === true;
       await page.viewport(390, tallView ? 600 : 900);
-      const stop = blankCamera();
       try {
         expect(window.innerWidth).toBe(390);
         const { el } = await footViews[view]!.setup();
@@ -572,7 +462,6 @@ describe.each(["light", "dark"] as const)("till-presented-pay-dialog a11y (%s th
           expect(button!.bottom).toBeLessThanOrEqual(box.bottom);
         }
       } finally {
-        stop();
         await page.viewport(viewport.width, viewport.height);
       }
     },
