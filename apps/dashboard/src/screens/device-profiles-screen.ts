@@ -13,9 +13,6 @@ import {
   FormFeedback,
   draftScopeFor,
   saveActionState,
-  UrlStateController,
-  encodePathSegment,
-  navigationGuardFor,
   type DraftScope,
   type LeaveCoordinator,
   type WtButton,
@@ -28,7 +25,7 @@ import {
   renderProfileKind,
   renderProfilePurpose,
 } from "../widgets/device-profile-purpose.js";
-import { DialogEntryHistory } from "./dialog-entry-history.js";
+import { DeviceProfilesAddress } from "./device-profiles-address.js";
 import {
   renderDeviceProfileKitchenScreens,
   renderTillKitchenChoice,
@@ -57,7 +54,7 @@ import "@waitron/ui/src/components/wt-delete-dialog.js";
 import "@waitron/ui/src/components/wt-spinner.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
-import { dashboardPath, leftToBrowser } from "../navigation.js";
+import { leftToBrowser } from "../navigation.js";
 import { a4Choices, printerLabel } from "../i18n/domain.js";
 import type { StringKey } from "../i18n/strings.js";
 // A local mirror keeps the layouts barrel's database imports out of the browser bundle.
@@ -793,83 +790,44 @@ export class DeviceProfilesScreen extends LitElement {
   @state() private purpose: ProfilePurpose = "counter";
   @state() private editorTab: EditorTab = "general";
   @state() private targetUnavailable = false;
-  readonly #url = new UrlStateController(this, () => this.#restoreAddress(), dashboardPath);
-  readonly #addHistory = new DialogEntryHistory(this.#url, "editor");
-  #linkedProfile: string | null = null;
-  #addressProfile: string | null = null;
-  #addressNew = false;
-
-  #restoreAddress(): void {
-    if (this.#url.read("dashboard") !== "device-profiles") return;
-    const before = this.#addressProfile;
-    const wasNew = this.#addressNew;
-    this.#linkedProfile = this.#addressProfile = this.#url.read("profile");
-    this.#addressNew = this.#addressProfile === null && this.#url.read("editor") === "new";
-    if (this.#addressNew) {
-      if (wasNew && this.editingId !== null) this.#nameKeptProfile(this.editingId);
-      else if (!wasNew) this.#choosePurpose();
-    } else if (this.#linkedProfile !== null) {
+  readonly #address = new DeviceProfilesAddress(this, {
+    editedId: () => (this.mode === "editor" ? this.editingId : null),
+    showPurpose: () => {
+      this.#clearDraft();
+      this.purpose = "counter";
+      this.mode = "purpose";
+    },
+    openLinkedProfile: () => {
       if (this.#profilesRead) this.#openLinkedProfile();
-    } else if (before !== null || (wasNew && this.editingId === null)) {
+    },
+    closeEditor: () => {
       if (this.mode !== "list" || this.#openingId !== null) this.#closeEditor(false);
-    } else if (this.mode === "editor" && this.editingId !== null) {
-      this.#nameKeptProfile(this.editingId);
-    }
-  }
-
-  #choosePurpose(): void {
-    this.#clearDraft();
-    this.purpose = "counter";
-    this.mode = "purpose";
-  }
-
-  async #openAdd(): Promise<void> {
-    if (this.#url.read("dashboard") !== "device-profiles") {
-      this.#choosePurpose();
-      return;
-    }
-    await this.#addHistory.push("new");
-    this.#restoreAddress();
-  }
-
-  #writeProfileWord(profile: string | null, view = this.#url.read("view")): void {
-    void this.#url.write({ profile, editor: null, view: profile === null ? null : view }, true);
-    if (this.#url.read("dashboard") === "device-profiles")
-      this.#addressProfile = this.#url.read("profile");
-  }
+    },
+  });
   #profilesRead = false;
   /** The profile whose editor is being read, until the read lands. */
   #openingId: string | null = null;
 
   /** An id naming no profile opens nothing, and leaves the path rather than sitting in it. */
   #openLinkedProfile(): void {
-    const id = this.#linkedProfile;
+    const id = this.#address.takeLinkedProfile();
     if (id === null) return;
-    this.#linkedProfile = null;
     if (id === this.#openingId) return;
     if (this.mode === "editor" && id === this.editingId) {
       this.#selectTargetTab();
       return;
     }
     if (this.profiles.some((profile) => profile.id === id))
-      void this.#openEditor(id, this.#url.read("view"));
-    else this.#writeProfileWord(null);
+      void this.#openEditor(id, this.#address.view);
+    else this.#address.writeProfile(null);
   }
 
   #changeEditorTab(tab: EditorTab): void {
     this.editorTab = tab;
-    if (this.editingId === null) return;
-    const guard = navigationGuardFor(window);
-    if (!guard) {
-      void this.#url.write({ view: tab }, true);
-      return;
-    }
-    const url = new URL(guard.href);
-    url.pathname = `${dashboardPath.basePath}/device-profiles/profile/${encodePathSegment(this.editingId)}/view/${tab}`;
-    guard.rewrite(url);
+    if (this.editingId !== null) this.#address.changeTab(this.editingId, tab);
   }
 
-  #selectTargetTab(view = this.#url.read("view")): void {
+  #selectTargetTab(view = this.#address.view): void {
     const target = view ?? "general";
     this.targetUnavailable = !this.#editorTabs({}).some((tab) => tab.key === target);
     if (!this.targetUnavailable) this.editorTab = target as EditorTab;
@@ -878,9 +836,7 @@ export class DeviceProfilesScreen extends LitElement {
   #closeEditor(writeUrl = true): void {
     this.#clearDraft();
     this.mode = "list";
-    if (!writeUrl) return;
-    if (this.#url.read("profile") !== null) this.#writeProfileWord(null);
-    else this.#addHistory.close("new");
+    if (writeUrl) this.#address.close();
   }
 
   @state() private profiles: DeviceProfile[] = [];
@@ -1030,7 +986,8 @@ export class DeviceProfilesScreen extends LitElement {
   override disconnectedCallback(): void {
     this.#clearDraft();
     this.mode = "list";
-    this.#profilesRead = this.#addressNew = false;
+    this.#profilesRead = false;
+    this.#address.reset();
     super.disconnectedCallback();
   }
 
@@ -1575,12 +1532,12 @@ export class DeviceProfilesScreen extends LitElement {
       this.mode = "editor";
       this.#registerDraft();
       this.#selectTargetTab(view);
-      this.#writeProfileWord(id, view);
+      this.#address.writeProfile(id, view);
       void this.#loadReaders(id, this.#opened);
     } catch (error) {
       if (opened === this.#opened) {
         this.#openingId = null;
-        if (this.#url.read("profile") === id) this.#writeProfileWord(null);
+        if (this.#address.profile === id) this.#address.writeProfile(null);
         this.#showReadError(error);
       }
     }
@@ -1971,18 +1928,7 @@ export class DeviceProfilesScreen extends LitElement {
     this.#loaded = saved;
     this.#loadedKitchenScreens = structuredClone(submitted.kitchenScreens);
     this.#loadedEquipment = equipmentOf(submitted.printerLists);
-    this.#nameKeptProfile(saved.id);
-  }
-
-  /** A guarded write would ask the leave question whenever unsaved input is held. */
-  #nameKeptProfile(id: string): void {
-    if (this.#url.read("dashboard") !== "device-profiles" || this.#url.read("profile") === id)
-      return;
-    const guard = navigationGuardFor(window);
-    if (guard === undefined) return this.#writeProfileWord(id);
-    const url = new URL(guard.href);
-    url.pathname = `${dashboardPath.basePath}/device-profiles/profile/${encodePathSegment(id)}`;
-    guard.rewrite(url);
+    this.#address.nameKeptProfile(saved.id);
   }
 
   /**
@@ -2350,7 +2296,7 @@ export class DeviceProfilesScreen extends LitElement {
     return html`
       <div class="list-heading">
         <h1 class="title">${t("device_profiles.title")}</h1>
-        <wt-button variant="primary" data-test="create" @click=${() => void this.#openAdd()}
+        <wt-button variant="primary" data-test="create" @click=${() => void this.#address.openAdd()}
           >${t("device_profiles.create")}</wt-button
         >
       </div>
