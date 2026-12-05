@@ -237,7 +237,8 @@ export class PayInvoiceFlow {
     if (open === null || paying === null) return nothing;
     const chosen = this.#chosen(paying);
     const full = chosen?.invoiceType === "F1" ? chosen : (this.#mode.start(paying) ?? undefined);
-    const receipt = chosen?.invoiceType === "F2";
+    // Over the limit a held receipt gives way to the bill's choice, as the payer's line shows.
+    const receipt = chosen?.invoiceType === "F2" && open.receiptAllowed;
     return renderInvoiceDetails({
       backLabel: t("bill_pay.title"),
       billName: open.billName,

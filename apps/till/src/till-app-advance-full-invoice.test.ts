@@ -524,7 +524,10 @@ describe("till-app: a part payer's own full invoice", () => {
     }
   });
 
-  it("Receipt instead chosen for 30.00 no longer holds once the amount goes over the limit: the line and the payment are the bill's full invoice", async () => {
+  /** Pay for 3,500.00 on a bill of 5,000.00 set for a full invoice, over a simplified-invoice
+   * limit of 3,000.00, its payer's switch turned on at 30.00 and Receipt instead chosen there
+   * first when `heldReceipt`. */
+  async function overTheLimit(heldReceipt = true): Promise<TillApp> {
     let quoted = "30.00";
     const el = await switchedOn(fullInvoiceBill, {
       getTill: vi.fn().mockResolvedValue({ ...ordering, simplifiedInvoiceLimit: "3000.00" }),
@@ -536,13 +539,20 @@ describe("till-app: a part payer's own full invoice", () => {
         .mockResolvedValue(balanceOf({ total: "5000.00", outstanding: "5000.00" })),
       previewBillPayment: vi.fn(async () => cash(quoted, "0.00")),
     });
-    await pressOnLine(el, "[data-receipt-instead]");
-    await vi.waitFor(() => expect(ownLine(el)?.invoice).toBeNull());
+    if (heldReceipt) {
+      await pressOnLine(el, "[data-receipt-instead]");
+      await vi.waitFor(() => expect(ownLine(el)?.invoice).toBeNull());
+    }
     await backToAmount(el);
     quoted = "3500.00";
     await type(el, "amount", "3500");
     await reviewAmount(el);
     await vi.waitFor(() => expect(ownLine(el)?.invoice).toBeTruthy());
+    return el;
+  }
+
+  it("Receipt instead chosen for 30.00 no longer holds once the amount goes over the limit: the line and the payment are the bill's full invoice", async () => {
+    const el = await overTheLimit();
     expect(lineText(el)).toMatch(/^Full invoice · Example Trading SL/);
     expect(ownLine(el)!.shadowRoot!.querySelector("[data-receipt-instead]")).toBeNull();
     await takeCash(el, { tendered: "3500" });
@@ -550,6 +560,22 @@ describe("till-app: a part payer's own full invoice", () => {
     expect(sent()[0]).toMatchObject({ ownReceipt: true });
     expect(sent()[0]).not.toHaveProperty("invoice");
   });
+
+  it.each([false, true])(
+    "over the limit, Change opens the bill's full invoice unchanged (Receipt instead held first: %s): Use full invoice waits for an edit, and Back leaves without asking",
+    async (heldReceipt) => {
+      const el = await overTheLimit(heldReceipt);
+      const form = await openScreen(el, "[data-change-invoice]");
+      expect(form.shadowRoot!.querySelector("[data-invoice-save]")).toHaveProperty(
+        "disabled",
+        true,
+      );
+      invoiceBack(form).click();
+      await flush(el);
+      await vi.waitFor(() => expect(invoiceScreen(el)).toBeNull());
+      expect(el.shadowRoot!.querySelector("wt-unsaved-changes")).toHaveProperty("open", false);
+    },
+  );
 
   /** Pay open on a Counter bill of 30.00 whose saved order adds `order`, at its own-receipt
    * question for a part payment of 10.00. */
