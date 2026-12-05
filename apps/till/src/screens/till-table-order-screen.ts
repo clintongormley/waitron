@@ -47,7 +47,7 @@ import type { DiningChoice, ZoneDining } from "../api/menu-api.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import "../widgets/order-kitchen-note.js";
 import type { SaveKitchenNoteDetail } from "../widgets/order-kitchen-note.js";
-import { servicePeriod, servicePeriodStyles, zoneClosed } from "../widgets/service-period.js";
+import { servicePeriod, tableServicePeriodStyles, zoneClosed } from "../widgets/service-period.js";
 import type { MenuState, TillApi } from "../api/client.js";
 import type { EndedMeal, MealEndUnservedDish } from "../api/floor-api.js";
 import { invoiceFallbackNote } from "../widgets/invoice-fallback-note.js";
@@ -718,7 +718,7 @@ export class TillTableOrderScreen extends LitElement {
     baseStyles,
     nutritionIconStyles,
     allergyMarkStyles,
-    servicePeriodStyles,
+    tableServicePeriodStyles,
     tableMenuSheetStyles,
     tableTargetStyles,
     tableOrderScreenStyles,

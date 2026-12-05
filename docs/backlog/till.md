@@ -2078,8 +2078,8 @@ device's kitchen boards. Counter shows the zone’s ready, sent and parked order
 **New order**. On a till that starts on the Floor, **New sale** on Paid returns to that Counter's
 overview. A handheld keeps the shared zone chooser and urgent cue on Counter.
 Counter orders use the table ticket's dish rows and action bar. Their ⋮ offers **Full invoice**,
-also available from **Pay**. The Counter shows receipt-printer status when it is unknown,
-unconfigured or unavailable.
+also available from **Pay**. Counter and wide Table orders show receipt-printer status when it is
+unknown, unconfigured or unavailable.
 Demo bar seats have their own table zone and the dashboard offers floor plans for table zones.
 In a table zone set to pay first, **Pay and send** saves the round and sends it to the kitchen
 when it is paid. **+ New bill** starts another round at the same seat.

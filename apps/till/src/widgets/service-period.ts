@@ -3,6 +3,12 @@ import type { MenuState } from "../api/client.js";
 import type { RoleEquipment } from "../api/device-session-api.js";
 import { t } from "../i18n/t.js";
 
+export const receiptStatusStyles = css`
+  [data-receipt-status] {
+    color: var(--wt-color-warning);
+  }
+`;
+
 export const servicePeriodStyles = css`
   .service-period {
     display: flex;
@@ -23,6 +29,8 @@ export const servicePeriodStyles = css`
     margin-block: 0;
   }
 `;
+
+export const tableServicePeriodStyles = [servicePeriodStyles, receiptStatusStyles];
 
 export function servicePeriod(
   service: MenuState["service"] | null,
@@ -59,8 +67,9 @@ export function serviceStatus(
 }
 
 export function receiptStatus(receiptEquipment?: RoleEquipment["resolved"]) {
+  if (receiptEquipment?.available) return nothing;
   return html`<span data-receipt-status role="status"
-    >${receiptEquipment === undefined ? t("service.printer_unknown") : receiptEquipment === null ? t("service.printer_none") : t(receiptEquipment.available ? "service.printer_available" : "service.printer_unavailable").replace("{name}", () => receiptEquipment.name)}</span
+    >${receiptEquipment === undefined ? t("service.printer_unknown") : receiptEquipment === null ? t("service.printer_none") : t("service.printer_unavailable").replace("{name}", () => receiptEquipment.name)}</span
   >`;
 }
 

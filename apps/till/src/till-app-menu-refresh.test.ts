@@ -2895,9 +2895,8 @@ it.each(["counter", "table"] as const)(
     const before = read.mock.calls.length;
     available = true;
     await poll(el);
-    await expect
-      .poll(status)
-      .toBe(kind === "counter" ? undefined : "Receipt printer available: Front printer");
+    await expect.poll(status).toBeUndefined();
+    expect(screen().shadowRoot!.querySelector("[data-service-open]")).not.toBeNull();
     expect(read.mock.calls.length).toBe(before + 1);
   },
 );

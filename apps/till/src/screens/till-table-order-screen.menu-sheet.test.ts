@@ -788,7 +788,11 @@ describe("till-table-order-screen: the menu sheet's Order foot", () => {
 
 describe("till-table-order-screen: the menu sheet's header", () => {
   const service = { periodName: "Lunch", periodOccurrenceKey: null, closedZoneName: null };
-  const lines = ["[data-service-open]", "[data-service-zone]", "[data-receipt-status]"];
+  const lineColours = {
+    "[data-service-open]": "rgb(1, 2, 3)",
+    "[data-service-zone]": "rgb(1, 2, 3)",
+    "[data-receipt-status]": "rgb(4, 5, 6)",
+  };
   const found = (el: TillTableOrderScreen, selector: string) =>
     el.shadowRoot!.querySelector<HTMLElement>(selector);
 
@@ -800,7 +804,7 @@ describe("till-table-order-screen: the menu sheet's header", () => {
       keepOpen: { periodId: "lunch", periodName: "Lunch", endsAt: "05:00", running: true },
     };
     const { el, host } = await phone({ service: open, zoneName: "Dining room" });
-    for (const line of lines) expect(found(el, line), line).toBeNull();
+    for (const line of Object.keys(lineColours)) expect(found(el, line), line).toBeNull();
 
     el.service = { ...open, open: false, keepOpen: null };
     el.departmentName = "Restaurant";
@@ -820,6 +824,7 @@ describe("till-table-order-screen: the menu sheet's header", () => {
     expect(closed.textContent!.trim()).toBe("Dining room is closed.");
     host.style.setProperty("--wt-font-size-sm", "13px");
     host.style.setProperty("--wt-color-text-muted", "rgb(1, 2, 3)");
+    host.style.setProperty("--wt-color-warning", "rgb(4, 5, 6)");
     const style = getComputedStyle(closed);
     expect([style.fontSize, style.color]).toEqual(["13px", "rgb(1, 2, 3)"]);
 
@@ -827,11 +832,11 @@ describe("till-table-order-screen: the menu sheet's header", () => {
     el.menus = [...el.menus, { ...el.menus[0]!, id: "menu-late", name: "Late", isDefault: false }];
     host.style.width = "800px";
     await resized(el);
-    for (const line of lines) {
+    for (const [line, colour] of Object.entries(lineColours)) {
       const status = found(el, line);
       expect(shown(status), line).toBe(true);
       const style = getComputedStyle(status!);
-      expect([style.fontSize, style.color], line).toEqual(["13px", "rgb(1, 2, 3)"]);
+      expect([style.fontSize, style.color], line).toEqual(["13px", colour]);
     }
     // Side by side, the lines keep the usual gap above the menu picker.
     const picker = browser(el).querySelector("till-menu-switcher")!.getBoundingClientRect();
@@ -856,7 +861,7 @@ describe("till-table-order-screen: the period line above the menu box", () => {
         keepOpen: null,
       },
       zoneName: "Dining room",
-      receiptEquipment: { id: "p1", name: "Bar receipt printer by the door", available: true },
+      receiptEquipment: { id: "p1", name: "Bar receipt printer by the door", available: false },
     });
     host.style.width = `${width}px`;
     await resized(el);
