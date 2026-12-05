@@ -91,15 +91,16 @@ describe.each(["light", "dark"] as const)("product nutrition (%s)", (theme) => {
     expect(icon).not.toBeNull();
     await icon!.updateComplete;
     expect(icon!.shadowRoot!.querySelector("path")!.getAttribute("d")!.length).toBeGreaterThan(10);
-    const tick = chosen.querySelector<WtIcon>('wt-icon[name="check"]');
+    const tick = chosen.querySelector<SVGSVGElement>(".toggle-pill-tick");
     expect(tick).not.toBeNull();
     expect(tick!.getAttribute("aria-hidden")).toBe("true");
     expect(tick!.compareDocumentPosition(icon!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    await tick!.updateComplete;
-    for (const drawn of [tick!, icon!]) {
-      const fill = getComputedStyle(drawn.shadowRoot!.querySelector("path")!).fill;
-      expect(fill, drawn.getAttribute("name")!).toBe("rgb(240, 241, 242)");
-    }
+    expect(getComputedStyle(tick!.querySelector("path")!).stroke, "tick").toBe(
+      "rgb(240, 241, 242)",
+    );
+    expect(getComputedStyle(icon!.shadowRoot!.querySelector("path")!).fill, "icon").toBe(
+      "rgb(240, 241, 242)",
+    );
   });
 });
 

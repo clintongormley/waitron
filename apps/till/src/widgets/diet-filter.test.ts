@@ -97,9 +97,9 @@ describe("till-diet-filter", () => {
     expect(getComputedStyle(vegan).backgroundColor).toBe(ink.color);
     expect(getComputedStyle(vegan).color).toBe(ink.backgroundColor);
     expect(getComputedStyle(vegan).borderTopLeftRadius).toBe(ink.borderTopLeftRadius);
-    expect(vegan.querySelector('wt-icon[name="check"]')).not.toBeNull();
+    expect(vegan.querySelector(".toggle-pill-tick")).not.toBeNull();
     expect(getComputedStyle(vegetarian).backgroundColor).toBe(ink.backgroundColor);
-    expect(vegetarian.querySelector('wt-icon[name="check"]')).toBeNull();
+    expect(vegetarian.querySelector(".toggle-pill-tick")).toBeNull();
     const nuts = root.querySelector<HTMLElement>('[data-allergen="nuts"]')!;
     expect(getComputedStyle(nuts).backgroundColor).toBe(ink.color);
     await userEvent.click(nuts);

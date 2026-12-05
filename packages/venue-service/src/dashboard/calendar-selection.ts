@@ -1,6 +1,6 @@
 import { css, html, nothing, type LitElement, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
-import "@waitron/ui/src/components/wt-icon.js";
+import { togglePillTick } from "@waitron/ui";
 import { HOURS_RANGE_MAX_DAYS, type LocalDate } from "../hours-types.js";
 import { addDays } from "../hours-rules.js";
 import { format, formatWeekTitleParts } from "./hours-view.js";
@@ -52,7 +52,7 @@ export const calendarSelectModeStyles = css`
     color: var(--wt-color-surface);
     border-color: var(--wt-color-text);
   }
-  .select-days > wt-icon {
+  .select-days > .toggle-pill-tick {
     flex: none;
   }
   @media (forced-colors: active) {
@@ -153,7 +153,7 @@ export class CalendarSelectMode {
         this.#set(this.ticks ? undefined : []);
       }}
     >
-      ${this.ticks ? html`<wt-icon name="check" aria-hidden="true"></wt-icon>` : nothing}${t(
+      ${this.ticks ? togglePillTick() : nothing}${t(
         this.ticks ? "calendar.selecting_days" : "calendar.select_days",
       )}
     </button>`;

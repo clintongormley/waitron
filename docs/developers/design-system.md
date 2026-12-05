@@ -1119,7 +1119,10 @@ wrap `--wt-space-2` apart. Each pill is a native `aria-pressed` button in the ca
 so the caller keeps its field name, error id, disabled state and focus. A pill is `--wt-tap-min`
 tall and fully rounded, with a 1px `--wt-color-border` line on `--wt-color-surface`. An on pill
 takes the pick-one bar's chosen colours: filled with `--wt-color-text`, words in
-`--wt-color-surface`, bold, with a check before the optional icon and the name. A pill that
+`--wt-color-surface`, bold, with a tick before the optional icon and the name. The tick is
+`togglePillTick`, a 16px line 2.25px wide in the words' colour, about as heavy as the bold words;
+the shared `check` icon is a thinner filled glyph. The calendar's Select days draws the same tick
+while it is on. A pill that
 another choice or a parent switched on (`derived`) is filled with `--wt-color-pill-derived` (8%
 `--wt-color-text` blended into `--wt-color-surface`) with no visible edge, the check and the name in
 `--wt-color-text`, and an optional `hint` such as "· from Vegan" in `--wt-color-text-muted`; it

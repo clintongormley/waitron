@@ -52,7 +52,8 @@ export const togglePillStyles = css`
   .toggle-pill:disabled:not(.derived) {
     opacity: var(--wt-opacity-disabled);
   }
-  .toggle-pill > wt-icon {
+  .toggle-pill > wt-icon,
+  .toggle-pill > .toggle-pill-tick {
     flex: none;
   }
   .toggle-pill-hint {
@@ -76,6 +77,28 @@ export const togglePillStyles = css`
     }
   }
 `;
+
+/**
+ * The "on" tick, stroked so it is drawn about as heavily as the bold words beside it; the shared
+ * `check` icon is a thin filled glyph used elsewhere.
+ */
+export function togglePillTick(): TemplateResult {
+  return html`<svg
+    class="toggle-pill-tick"
+    viewBox="0 0 16 16"
+    width="16"
+    height="16"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2.25"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    aria-hidden="true"
+    focusable="false"
+  >
+    <path d="M2.5 8.5L6 12L13.5 4"></path>
+  </svg>`;
+}
 
 export interface TogglePillOptions {
   label: string;
@@ -115,7 +138,7 @@ export function togglePill(options: TogglePillOptions): TemplateResult {
     })}
     @click=${onClick}
   >
-    ${pressed ? html`<wt-icon name="check" aria-hidden="true"></wt-icon>` : nothing}${
+    ${pressed ? togglePillTick() : nothing}${
       icon ? html`<wt-icon name=${icon}></wt-icon>` : nothing
     }<span>${label}</span>${hint ? html` <span class="toggle-pill-hint">${hint}</span>` : nothing}
   </button>`;

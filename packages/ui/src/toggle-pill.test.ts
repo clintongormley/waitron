@@ -56,14 +56,43 @@ it("draws a native toggle button with its icon and name, and a tick only when on
   expect(off!.type).toBe("button");
   expect(off!.getAttribute("aria-pressed")).toBe("false");
   expect(on!.getAttribute("aria-pressed")).toBe("true");
-  expect(off!.querySelector('wt-icon[name="check"]')).toBeNull();
-  expect([...on!.querySelectorAll("wt-icon")].map((i) => i.getAttribute("name"))).toEqual([
-    "check",
-    "allergen-eggs",
-  ]);
-  expect(on!.querySelector('wt-icon[name="check"]')!.getAttribute("aria-hidden")).toBe("true");
+  expect(off!.querySelector(".toggle-pill-tick")).toBeNull();
+  expect(
+    [...on!.querySelectorAll(".toggle-pill-tick, wt-icon")].map(
+      (i) => i.getAttribute("name") ?? i.getAttribute("class"),
+    ),
+  ).toEqual(["toggle-pill-tick", "allergen-eggs"]);
+  expect(on!.querySelector(".toggle-pill-tick")!.getAttribute("aria-hidden")).toBe("true");
   expect(on!.textContent!.trim()).toBe("Eggs");
 });
+
+it.each(["light", "dark"] as const)(
+  "draws the tick about as heavy as bold words, in the word colour, on on and derived pills (%s)",
+  (theme) => {
+    const { buttons } = mountPills(
+      [
+        pill({ label: "Eggs", pressed: true, icon: "allergen-eggs" }),
+        pill({ label: "Vegetarian", pressed: true, derived: true, hint: "· from Vegan" }),
+      ],
+      theme,
+    );
+    for (const button of buttons) {
+      const tick = button.querySelector<SVGSVGElement>("svg.toggle-pill-tick");
+      expect(tick, button.textContent!).not.toBeNull();
+      expect(tick!.getAttribute("aria-hidden")).toBe("true");
+      expect(button.firstElementChild).toBe(tick);
+      const box = tick!.getBoundingClientRect();
+      expect(box.width).toBeGreaterThanOrEqual(14);
+      expect(box.width).toBeLessThanOrEqual(16);
+      expect(box.height).toBeGreaterThanOrEqual(14);
+      const line = getComputedStyle(tick!.querySelector("path")!);
+      expect(Number.parseFloat(line.strokeWidth)).toBeGreaterThanOrEqual(2);
+      expect(Number.parseFloat(line.strokeWidth)).toBeLessThanOrEqual(2.5);
+      expect(line.fill).toBe("none");
+      expect(line.stroke).toBe(getComputedStyle(button).color);
+    }
+  },
+);
 
 it("names a derived pick with its hint, muted beside the name", async () => {
   const { root, buttons } = mountPills([
@@ -222,5 +251,5 @@ it("updates a pill in place when it is drawn again", () => {
   expect(again).toBe(buttons[0]);
   expect(again.getAttribute("aria-pressed")).toBe("true");
   expect(again.dataset.test).toBe("milk");
-  expect(again.querySelector('wt-icon[name="check"]')).not.toBeNull();
+  expect(again.querySelector(".toggle-pill-tick")).not.toBeNull();
 });

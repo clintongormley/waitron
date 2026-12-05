@@ -65,7 +65,7 @@ function expectDerived(el: ProductNutritionPicker, button: HTMLButtonElement) {
   expect(style.backgroundColor).toBe(getComputedStyle(probe).backgroundColor);
   expect(style.backgroundColor).not.toBe("rgb(250, 251, 252)");
   expect(style.borderTopColor).toBe("rgba(0, 0, 0, 0)");
-  expect(button.querySelector('wt-icon[name="check"]')).not.toBeNull();
+  expect(button.querySelector(".toggle-pill-tick")).not.toBeNull();
   probe.remove();
   themeRoot.style.removeProperty("--wt-color-text");
   themeRoot.style.removeProperty("--wt-color-surface");
@@ -381,3 +381,23 @@ it("paints the Allergens and Dietary headings from the field-label tokens, not u
     expect(style.textTransform).toBe("none");
   }
 });
+
+it.each([
+  ["a product", {}, ["none", "allergen-gluten"]],
+  ["a variant", { inherited }, ["inherit", "none", "allergen-gluten"]],
+] as const)(
+  "on %s, starts the allergen row with its whole-list choices, all in one wrapping row",
+  async (_, props, leading) => {
+    const { el } = await mount({ allergens: null, dietaryDeclarations: [] }, props);
+    el.style.width = "1400px";
+    await el.updateComplete;
+    const pills = leading.map((choice) => chip(el, choice));
+    const row = pills[0]!.parentElement!;
+    expect(row.classList.contains("toggle-pills")).toBe(true);
+    for (const pill of pills) expect(pill.parentElement, pill.dataset.choice).toBe(row);
+    expect(row.querySelectorAll('[data-choice^="allergen-"]')).toHaveLength(14);
+    const top = pills[0]!.getBoundingClientRect().top;
+    for (const pill of pills)
+      expect(pill.getBoundingClientRect().top, pill.dataset.choice).toBe(top);
+  },
+);

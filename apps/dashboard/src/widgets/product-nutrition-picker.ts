@@ -185,6 +185,7 @@ export class ProductNutritionPicker extends LitElement {
     );
     return html`<div class="group" role="group" aria-label=${t("modifiers.allergens")}>
         <span class="heading">${t("modifiers.allergens")}</span>
+        ${inheriting && (effective === null || Object.keys(effective).length === 0) ? html`<span data-test="inherited-status" class=${`status inherited ${effective === null ? "unreviewed" : ""}`}>${t(effective === null ? "editor.allergens_unreviewed" : "editor.nutrition.allergens_none")}</span>` : nothing}
         <div class="choices toggle-pills">
           ${
             this.inherited
@@ -200,9 +201,6 @@ export class ProductNutritionPicker extends LitElement {
             (event) => this.#emit(event, { field: "allergens", value: none ? null : {} }),
             { dashed: true, field: "allergens" },
           )}
-        </div>
-        ${inheriting && (effective === null || Object.keys(effective).length === 0) ? html`<span data-test="inherited-status" class=${`status inherited ${effective === null ? "unreviewed" : ""}`}>${t(effective === null ? "editor.allergens_unreviewed" : "editor.nutrition.allergens_none")}</span>` : nothing}
-        <div class="choices toggle-pills">
           ${ALLERGEN_CODES.map((code) => {
             const selected = effective !== null && Object.hasOwn(effective, code);
             return html`${this.#chip(
