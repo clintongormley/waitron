@@ -295,7 +295,7 @@ this box last ran the venue, and the authenticator code if the account uses one,
 **Download**. Or choose **Sign in with a passkey** and use a passkey that account had then; the file
 then downloads straight away. Google sign-in does not work here. The file's **Invoices** tab lists the invoice
 records; its first line says whether they are only those the main box did not have or every one this
-box holds. After an [emergency handover](servers.md#emergency), the file also has **Orders**,
+box holds. After an [emergency switch](servers.md#emergency), the file also has **Orders**,
 **Payments and cash**, **Working hours** and **Activity** tabs. Each tab's first line says what it
 lists, normally from shortly before the last sale or order in the copy
 the new main box started from.
