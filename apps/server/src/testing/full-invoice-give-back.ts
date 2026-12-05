@@ -219,6 +219,10 @@ export const r1 = (total: number) => ({
   total,
 });
 
+/** A corrective full invoice by substitution naming Harbour Foods, as `correctiveRecordsOf` reads
+ * it, of `total` cents. */
+export const restatedR1 = (total: number) => ({ ...r1(total), by: "replacement" });
+
 /** The administrator's still-charge cancel, with Refund ticked, of the bill's line `lineNo`, for
  * `reasonId`; its id. */
 export async function refundableCancelFor(

@@ -26,6 +26,7 @@ import {
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { previewCorrectionAmounts, recordCorrection, recordSale, settleSale } from "@waitron/core";
+import { seedReceiptCorrectionByDifferences } from "@waitron/core/test/seeded-corrections.js";
 import { loginWithPin } from "@waitron/identity";
 import { enabledModules, fiscalSlot, parseModuleConfig } from "@waitron/module";
 import {
@@ -2104,7 +2105,8 @@ describe("a correction's receipts", () => {
         personId: venue.managerId,
         pin: PINS.manager,
       });
-      const { saleId } = await recordCorrection(tx, venue.backend, {
+      const file = fullInvoice ? seedReceiptCorrectionByDifferences : recordCorrection;
+      const { saleId } = await file(tx, venue.backend, {
         operationDescription: "Restaurante",
         origin: venue.cfg.origin,
         nodeId: venue.cfg.nodeId,

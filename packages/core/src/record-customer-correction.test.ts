@@ -33,6 +33,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedDevice } from "@waitron/db/testing/seed.js";
 import { hashPin, loginWithPin, startManagementSession } from "@waitron/identity";
 import { recordCorrection } from "./record-correction.js";
+import { seedReceiptCorrectionByDifferences } from "../test/seeded-corrections.js";
 import {
   recordCustomerCorrection,
   requireCustomerCorrectable,
@@ -43,7 +44,6 @@ import { recordReplacement } from "./record-replacement.js";
 import { recordSale, type RecordSaleInput } from "./record-sale.js";
 import { recordVoid } from "./record-void.js";
 import { seedCorrectiveSeries, seedTaxpayer } from "../test/fixtures.js";
-import { seedFullInvoiceRestatement } from "../test/seeded-corrections.js";
 
 /** Keeps what each correction tells the backend beside the corrective itself. */
 class KeepsRequestsBackend extends FakeFiscalBackend {
@@ -203,11 +203,10 @@ function fix(correctsSaleId: SaleId, overrides: Partial<RecordCustomerCorrection
   );
 }
 
-/** 3.00 off the F1's 21% rate, as plan 1's R1 "S" files it, seeded: recordCorrection files a
- * full invoice's corrections by differences. */
+/** 3.00 off the F1's 21% rate, filed as an R1 "S". */
 function restateThreeOff(invoiceId: SaleId) {
   return withTransaction(suite.db, (tx) =>
-    seedFullInvoiceRestatement(tx, backend, {
+    recordCorrection(tx, backend, {
       origin: deviceOrigin(deviceId),
       operationDescription: "Sale on premises",
       nodeId,
@@ -247,10 +246,13 @@ function replace(invoiceId: SaleId) {
   );
 }
 
-/** A correction by differences of 1.21 off the F1's 21% rate. */
-function takeOffByDifferences(invoiceId: SaleId) {
+/** A correction of 1.21 off the F1's 21% rate, filed by `file`. */
+function takeOff(
+  invoiceId: SaleId,
+  file: typeof recordCorrection = recordCorrection,
+): ReturnType<typeof recordCorrection> {
   return withTransaction(suite.db, (tx) =>
-    recordCorrection(tx, backend, {
+    file(tx, backend, {
       origin: deviceOrigin(deviceId),
       operationDescription: "Sale on premises",
       nodeId,
@@ -273,6 +275,11 @@ function takeOffByDifferences(invoiceId: SaleId) {
       clock: clockAt(SOLD),
     }),
   );
+}
+
+/** `takeOff`, seeded by differences, which recordCorrection would file as a restatement. */
+function takeOffByDifferences(invoiceId: SaleId) {
+  return takeOff(invoiceId, seedReceiptCorrectionByDifferences);
 }
 
 async function stored(saleId: SaleId) {
@@ -447,7 +454,7 @@ describe("recordCustomerCorrection", () => {
       });
 
       backend.requests.length = 0;
-      const { saleId: laterId } = await takeOffByDifferences(invoiceId);
+      const { saleId: laterId } = await takeOff(invoiceId);
 
       expect(await stored(laterId)).toMatchObject({
         correctsSaleId: replacementId,

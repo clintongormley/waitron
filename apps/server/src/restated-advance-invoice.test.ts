@@ -1,7 +1,6 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { previewCorrectionAmounts, recordCorrection, type RecordSaleLine } from "@waitron/core";
-import { seedFullInvoiceRestatement } from "@waitron/core/test/seeded-corrections.js";
 import { readLiveSeriesIdTx, saleLines, sales, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { loginWithPin } from "@waitron/identity";
@@ -61,8 +60,7 @@ async function linesOf(saleId: SaleId) {
     .orderBy(saleLines.lineNo);
 }
 
-/** Files, through core's writer, a restatement of `saleId` with `change`'s total and lines,
- * seeded: core files a full invoice's corrections by differences. */
+/** Files, through core's writer, a restatement of `saleId` with `change`'s total and lines. */
 function restate(
   saleId: SaleId,
   change: Pick<Parameters<typeof recordCorrection>[2], "total" | "lines" | "partialVatBreakdown">,
@@ -73,7 +71,7 @@ function restate(
       personId: venue().adminId,
       pin: "1234",
     });
-    const { saleId: corrective } = await seedFullInvoiceRestatement(tx, venue().backend, {
+    const { saleId: corrective } = await recordCorrection(tx, venue().backend, {
       operationDescription: "Restaurant service",
       origin: venue().cfg.origin,
       nodeId: venue().cfg.nodeId,

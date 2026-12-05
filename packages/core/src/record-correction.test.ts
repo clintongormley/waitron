@@ -40,6 +40,7 @@ import { recordReplacement } from "./record-replacement.js";
 import type { RecordSaleInput, RecordSaleLine } from "./record-sale.js";
 import { recordVoid } from "./record-void.js";
 import { seedBareSale, seedCorrectiveSeries, seedTaxpayer } from "../test/fixtures.js";
+import { seedReceiptCorrectionByDifferences } from "../test/seeded-corrections.js";
 import { seedDevice, withInvoiceNumberCollision } from "@waitron/db/testing/seed.js";
 
 let deviceId: DeviceId;
@@ -2068,7 +2069,7 @@ describe("recordCorrection — a full invoice's corrective, asked for with fullI
     });
   });
 
-  it("files a partial correction of a full invoice by differences", async () => {
+  it("files a partial correction of a full invoice as a restatement naming it", async () => {
     const backend = new FakeFiscalBackend(suite.db);
     const { saleId: originalId } = await sellFull(backend);
     const filing = vi.spyOn(backend, "recordCorrection");
@@ -2079,8 +2080,196 @@ describe("recordCorrection — a full invoice's corrective, asked for with fullI
       .select({ restatesSaleId: sales.restatesSaleId, restatedTotal: sales.restatedTotal })
       .from(sales)
       .where(eq(sales.id, saleId));
-    expect(row).toEqual({ restatesSaleId: null, restatedTotal: null });
-    expect(filing.mock.calls[0]![2].restatement).toBeUndefined();
+    expect(row).toEqual({ restatesSaleId: originalId, restatedTotal: 1141 });
+    expect(filing.mock.calls[0]![2]).toEqual({
+      correctsSaleId: originalId,
+      reason: "article_80",
+      rectifiesSaleId: originalId,
+      restatement: {
+        replaced: {
+          total: "14.41",
+          vatBreakdown: [
+            { rate: "21.00", base: "10.00", tax: "2.10" },
+            { rate: "10.00", base: "2.10", tax: "0.21" },
+          ],
+        },
+        restated: {
+          total: "11.41",
+          vatBreakdown: [
+            { rate: "21.00", base: "7.52", tax: "1.58" },
+            { rate: "10.00", base: "2.10", tax: "0.21" },
+          ],
+        },
+      },
+    });
+  });
+
+  describe("a full invoice restated, then restated again, then taken to zero", () => {
+    async function stored(saleId: SaleId) {
+      const [row] = await suite.db
+        .select({
+          total: sales.total,
+          seriesId: sales.seriesId,
+          counterpartyTaxId: sales.counterpartyTaxId,
+          counterpartyLegalName: sales.counterpartyLegalName,
+          restatesSaleId: sales.restatesSaleId,
+          restatedTotal: sales.restatedTotal,
+          supplyDay: sales.supplyDay,
+        })
+        .from(sales)
+        .where(eq(sales.id, saleId));
+      return row!;
+    }
+
+    it("names the F1, then the first restatement, then files the rest by differences naming the second, each in the full-invoice corrective series with the stored customer", async () => {
+      const backend = new FakeFiscalBackend(suite.db);
+      const { saleId: originalId } = await sellFull(backend);
+      const filing = vi.spyOn(backend, "recordCorrection");
+
+      const { saleId: firstId } = await correct(backend, originalId, full(credit("2.48", "-3.00")));
+      const { saleId: secondId } = await correct(
+        backend,
+        originalId,
+        full(credit("2.48", "-3.00")),
+      );
+      const rest = credit("5.04", "-8.41");
+      const { saleId: restId } = await correct(
+        backend,
+        originalId,
+        full({
+          ...rest,
+          lines: [
+            ...rest.lines!,
+            {
+              lineNo: 2,
+              name: "Discount",
+              descriptions: { "es-ES": "Descuento" },
+              quantity: "-1",
+              unitPrice: "2.10",
+              vatRate: "10.00",
+              lineTotal: "-2.10",
+            },
+          ],
+        }),
+      );
+
+      const customer = {
+        seriesId: fullRectSeriesId,
+        counterpartyTaxId: SPANISH.taxId,
+        counterpartyLegalName: SPANISH.legalName,
+        supplyDay: null,
+      };
+      expect(await stored(firstId)).toEqual({
+        ...customer,
+        total: -300,
+        restatesSaleId: originalId,
+        restatedTotal: 1141,
+      });
+      expect(await stored(secondId)).toEqual({
+        ...customer,
+        total: -300,
+        restatesSaleId: firstId,
+        restatedTotal: 841,
+      });
+      expect(await stored(restId)).toEqual({
+        ...customer,
+        total: -841,
+        restatesSaleId: null,
+        restatedTotal: null,
+      });
+      expect(filing.mock.calls.map((call) => call[1].counterparty)).toEqual([
+        SPANISH,
+        SPANISH,
+        SPANISH,
+      ]);
+      expect(filing.mock.calls[1]![2]).toEqual({
+        correctsSaleId: originalId,
+        reason: "article_80",
+        rectifiesSaleId: firstId,
+        restatement: {
+          replaced: {
+            total: "11.41",
+            vatBreakdown: [
+              { rate: "21.00", base: "7.52", tax: "1.58" },
+              { rate: "10.00", base: "2.10", tax: "0.21" },
+            ],
+          },
+          restated: {
+            total: "8.41",
+            vatBreakdown: [
+              { rate: "21.00", base: "5.04", tax: "1.06" },
+              { rate: "10.00", base: "2.10", tax: "0.21" },
+            ],
+          },
+        },
+      });
+      expect(filing.mock.calls[2]![2]).toEqual({
+        correctsSaleId: originalId,
+        reason: "article_80",
+        rectifiesSaleId: secondId,
+      });
+    });
+
+    it("stores and files the F1's day as the day of operation when it was issued on an earlier day", async () => {
+      const backend = new FakeFiscalBackend(suite.db);
+      const yesterday = new Date(BASE.getTime() - 24 * 60 * 60 * 1000);
+      const [fullSeries] = await suite.db
+        .insert(invoiceSeries)
+        .values({ nodeId, code: "F", purpose: "full" })
+        .returning({ id: invoiceSeries.id });
+      await suite.db.update(taxpayer).set({ taxpayerDomicile: "8 Tax Street, 28001 Madrid" });
+      const { saleId: originalId } = await sell(backend, {
+        seriesId: brandSeriesId(fullSeries!.id),
+        counterparty: SPANISH,
+        recipientAddress: "2 Main Street, 28013 Madrid, Spain",
+        clock: fixedClock(() => ({
+          instant: yesterday,
+          offsetMinutes: 60,
+          confident: true,
+          confidence: "anchored",
+          anchorAgeSeconds: 0,
+        })),
+      });
+      const filing = vi.spyOn(backend, "recordCorrection");
+
+      const { saleId } = await correct(backend, originalId, full(credit("2.48", "-3.00")));
+
+      expect((await stored(saleId)).supplyDay).toBe("2026-02-28");
+      expect(filing.mock.calls[0]![2]).toMatchObject({
+        rectifiesSaleId: originalId,
+        operationDate: "2026-02-28",
+      });
+      expect(filing.mock.calls[0]![2].restatement).toBeDefined();
+    });
+
+    it("files by differences when the F1 already holds a correction by differences", async () => {
+      const backend = new FakeFiscalBackend(suite.db);
+      const { saleId: originalId } = await sellFull(backend);
+      await withTransaction(suite.db, (tx) =>
+        seedReceiptCorrectionByDifferences(
+          tx,
+          backend,
+          correctionInput(originalId, full(credit("0.83", "-1.00"))),
+        ),
+      );
+      const filing = vi.spyOn(backend, "recordCorrection");
+
+      const { saleId } = await correct(backend, originalId, full(credit("2.48", "-3.00")));
+
+      expect(await stored(saleId)).toMatchObject({
+        total: -300,
+        seriesId: fullRectSeriesId,
+        counterpartyTaxId: SPANISH.taxId,
+        restatesSaleId: null,
+        restatedTotal: null,
+        supplyDay: null,
+      });
+      expect(filing.mock.calls[0]![2]).toEqual({
+        correctsSaleId: originalId,
+        reason: "article_80",
+        rectifiesSaleId: originalId,
+      });
+    });
   });
 
   it("refuses reason other on a partial credit of a full invoice", async () => {
