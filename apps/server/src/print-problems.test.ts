@@ -4,6 +4,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import {
   kitchenPrintJobLines,
   kitchenPrintJobs,
+  kitchenStations,
   orderGroups,
   printJobs,
   parties,
@@ -61,7 +62,7 @@ import { moveDishesToStation } from "./testing/order-writer-fixture.js";
 import type { TradingContext } from "./trading-context.js";
 
 // Review Focus 6: a kitchen ticket that failed or is stuck shows as a printing problem on the table
-// and on its station's card, never refuses the next order, and clears once a reprint has printed,
+// and, unless a printer fewer stations share printed it there, on its station's card, never refuses the next order, and clears once a reprint has printed,
 // once a Reprint would print nothing on that printer for that station, once a resend of it from
 // the Printers screen has printed, or once a resend of a failed Reprint has printed.
 
@@ -2193,7 +2194,103 @@ describe("a printing problem on a printer two stations share (A366)", () => {
     expect(await stationSees(v.barStationId, table4.tabId)).toBe(false);
   });
 
-  it("a pass printer's printed reprint does not clear a station printer's failed ticket", async () => {
+  it("keeps a failed combined ticket off the cards of stations whose own printers printed, and on the waiter's table", async () => {
+    const v = await setupVenue();
+    const pass = await sharedPrinter(v);
+    const table4 = await firedTable(v, "Table 4", ["burger", "beer"]);
+    const [combined] = await jobsAt(pass);
+    await setJob(combined!.id, exhausted);
+    await setJob(await jobFor(table4.tabId, v.kitchenPrinterId), { status: "done" });
+    await setJob(await jobFor(table4.tabId, v.barPrinterId), { status: "done" });
+
+    expect(await stationSees(v.kitchenStationId, table4.tabId)).toBe(false);
+    expect(await stationSees(v.barStationId, table4.tabId)).toBe(false);
+    expect((await problemsOf(table4.partyId)).map((p) => p.stationId).sort()).toEqual(
+      [v.barStationId, v.kitchenStationId].sort(),
+    );
+  });
+
+  it("keeps a failed combined ticket on the card of a station whose own printer did not print", async () => {
+    const v = await setupVenue();
+    const pass = await sharedPrinter(v);
+    const table4 = await firedTable(v, "Table 4", ["burger", "beer"]);
+    const [combined] = await jobsAt(pass);
+    await setJob(combined!.id, exhausted);
+    await setJob(await jobFor(table4.tabId, v.kitchenPrinterId), { status: "done" });
+    await setJob(await jobFor(table4.tabId, v.barPrinterId), exhausted);
+
+    expect(await stationSees(v.kitchenStationId, table4.tabId)).toBe(false);
+    expect(await stationSees(v.barStationId, table4.tabId)).toBe(true);
+  });
+
+  it("keeps a failed combined ticket on a station's card when only another pass printer printed", async () => {
+    const v = await setupVenue();
+    const pass = await sharedPrinter(v);
+    const secondPass = await sharedPrinter(v);
+    const table4 = await firedTable(v, "Table 4");
+    await setJob(await jobFor(table4.tabId, pass), exhausted);
+    await setJob(await jobFor(table4.tabId, secondPass), { status: "done" });
+
+    expect(await stationSees(v.kitchenStationId, table4.tabId)).toBe(true);
+  });
+
+  it("keeps a failed FIRE ticket on the pass on the card while the station has only its HOLD paper", async () => {
+    const v = await holdingVenue();
+    const pass = await sharedPrinter(v);
+    const table4 = await seated(v, "Table 4");
+    const { groups } = await submit(v, table4.partyId, [
+      { release: "hold", lines: [line(v, "burger")] },
+    ]);
+    const before = new Date(Date.now() - 60_000).toISOString();
+    for (const printer of [pass, v.kitchenPrinterId])
+      await setJob((await jobsAt(printer))[0]!.id, { status: "done", createdAt: before });
+    await inTx(async (tx) =>
+      fireGroup(tx, v.cfg, table4.partyId, groups[0]!.id, await command(table4.partyId)),
+    );
+    await setJob((await jobsAt(pass))[1]!.id, exhausted);
+
+    expect(await stationSees(v.kitchenStationId, table4.tabId)).toBe(true);
+    await setJob((await jobsAt(v.kitchenPrinterId))[1]!.id, { status: "done" });
+    expect(await stationSees(v.kitchenStationId, table4.tabId)).toBe(false);
+  });
+
+  it("keeps a failed combined ticket on the card when the station's ticket was resent to the pass printer", async () => {
+    const v = await setupVenue();
+    const pass = await sharedPrinter(v);
+    const table4 = await firedTable(v, "Table 4", ["burger", "beer"]);
+    const [combined] = await jobsAt(pass);
+    await setJob(combined!.id, exhausted);
+    const own = await jobFor(table4.tabId, v.kitchenPrinterId);
+    await setJob(own, exhausted);
+    const to = { printerId: pass, payload: Uint8Array.from([0x01]) };
+    const resend = await inTx((tx) => resendPrintJob(tx, own, to));
+    await setJob(resend.jobId, { status: "done" });
+
+    expect(await stationSees(v.kitchenStationId, table4.tabId)).toBe(true);
+  });
+
+  it("keeps a failed combined ticket off the card of a dish the station printed, once it is split onto another check", async () => {
+    const v = await setupVenue();
+    const pass = await sharedPrinter(v);
+    const table4 = await firedTable(v, "Table 4", ["burger", "beer"]);
+    const [combined] = await jobsAt(pass);
+    await setJob(combined!.id, exhausted);
+    await setJob(await jobFor(table4.tabId, v.kitchenPrinterId), { status: "done" });
+    const lineNo = await lineNoOf(table4.tabId, "burger");
+    const { billId: checkId } = await inTx(async (tx) =>
+      splitBill(tx, v.cfg, table4.tabId, [{ lineNo }], {
+        expectedPartyRevision: (await command(table4.partyId)).expectedPartyRevision,
+        operatorId: ALEX,
+      }),
+    );
+
+    expect(await problemsOf(table4.partyId)).toContainEqual(
+      expect.objectContaining({ workingOrderId: checkId, stationId: v.kitchenStationId }),
+    );
+    expect(await stationSees(v.kitchenStationId, checkId)).toBe(false);
+  });
+
+  it("a pass printer's printed ticket and reprint do not clear a station printer's failed ticket", async () => {
     const v = await setupVenue();
     const pass = await sharedPrinter(v);
     const table4 = await firedTable(v, "Table 4");
@@ -2212,7 +2309,44 @@ describe("a printing problem on a printer two stations share (A366)", () => {
     expect(await problemsOf(table4.partyId)).toMatchObject([
       { workingOrderId: table4.tabId, stationId: v.kitchenStationId },
     ]);
+    expect(await stationSees(v.kitchenStationId, table4.tabId)).toBe(true);
     expect(await waitingAt(v.kitchenPrinterId)).toBe(1);
+  });
+
+  it("keeps a station printer's failed ticket on the card when the pass printed, though switched-off stations also list that printer", async () => {
+    const v = await setupVenue();
+    const pass = await sharedPrinter(v);
+    await inTx(async (tx) => {
+      for (const name of ["Grill", "Pastry"]) {
+        const { id } = await createStation(tx, { name });
+        await attachPrinterToStation(tx, { stationId: id, printerId: v.kitchenPrinterId });
+        await tx.update(kitchenStations).set({ active: false }).where(eq(kitchenStations.id, id));
+      }
+    });
+    const table4 = await firedTable(v, "Table 4");
+    await setJob(await jobFor(table4.tabId, v.kitchenPrinterId), exhausted);
+    await setJob(await jobFor(table4.tabId, pass), { status: "done" });
+
+    expect(await problemsOf(table4.partyId)).toMatchObject([
+      { workingOrderId: table4.tabId, stationId: v.kitchenStationId },
+    ]);
+    expect(await stationSees(v.kitchenStationId, table4.tabId)).toBe(true);
+  });
+
+  it("keeps a station printer's failed ticket on the card after the pass printer that printed is detached from every station", async () => {
+    const v = await setupVenue();
+    const pass = await sharedPrinter(v);
+    const table4 = await firedTable(v, "Table 4");
+    await setJob(await jobFor(table4.tabId, v.kitchenPrinterId), exhausted);
+    await setJob(await jobFor(table4.tabId, pass), { status: "done" });
+    expect(await stationSees(v.kitchenStationId, table4.tabId)).toBe(true);
+
+    await inTx(async (tx) => {
+      for (const stationId of [v.kitchenStationId, v.barStationId])
+        await detachPrinterFromStation(tx, { stationId, printerId: pass });
+    });
+
+    expect(await stationSees(v.kitchenStationId, table4.tabId)).toBe(true);
   });
 });
 
