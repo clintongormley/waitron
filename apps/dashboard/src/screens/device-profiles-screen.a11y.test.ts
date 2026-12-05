@@ -2,7 +2,6 @@ import { selectProfileTab, profileAction } from "../testing/profile-table.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { setHelpMode } from "@waitron/ui";
-import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
 import "./device-profiles-screen.js";
@@ -529,13 +528,23 @@ describe.each(["light", "dark"] as const)("device-profiles-screen a11y (%s theme
       await flush(el);
       await profileAction(el, "edit-p1");
       await flush(el);
+      await selectProfileTab(el, "capabilities");
       expect(
         el.shadowRoot!.querySelector("[data-test=profile-pass-monitor-zone-z1]"),
       ).not.toBeNull();
       expect(el.scrollWidth).toBeLessThanOrEqual(width);
       await expectNoA11yViolations(host);
-      await chooseOption(el.shadowRoot!.querySelector("[data-test=profile-kitchen-screens]")!, "");
-      await el.updateComplete;
+      const monitor = el.shadowRoot!.querySelector<HTMLInputElement>(
+        "[data-test=profile-kitchen-choice-pass_monitor]",
+      )!;
+      const none = el.shadowRoot!.querySelector<HTMLInputElement>(
+        "[data-test=profile-kitchen-choice-none]",
+      )!;
+      monitor.focus();
+      await userEvent.keyboard("{ArrowDown}");
+      await expect.poll(() => el.shadowRoot!.activeElement).toBe(none);
+      expect(none.checked).toBe(true);
+      expect(el.shadowRoot!.querySelector("[data-test=profile-pass-monitor-zone-z1]")).toBeNull();
       el.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-save]")!.click();
       await flush(el);
       await flush(el);

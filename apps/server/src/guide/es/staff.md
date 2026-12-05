@@ -213,8 +213,11 @@ Al añadir un perfil, elige **Dispositivo TPV** para una caja, un teléfono o un
 **Pantalla de estación** para una pantalla de cocina. Usa **Mostrador** para un puesto fijo o
 **Camarero** para el personal que trabaja en todo el local.
 
-Elige **Qué puede hacer** para las acciones y pantallas. Elige una pantalla de cocina y sus estaciones y zonas; todos los dispositivos que usan el perfil la heredan. Abre una pestaña marcada para corregir su campo
-y pulsa **Guardar**.
+En un perfil de TPV, abre **Qué puede hacer**. Elige la pantalla de cocina y las estaciones o
+zonas que abarca. Después, usa **Se abre en** para elegir la primera pantalla. Para dar salida y
+marcar pedidos como listos desde el pase, activa **Permite dar salida y marcar pedidos como
+listos** y **Marca platos como listos**. En un perfil de pantalla de estación, elige la pantalla
+en **Pantallas de estación**. Abre una pestaña marcada para corregir su campo y pulsa **Guardar**.
 
 En **Impresoras y lectores de tarjetas**, activa los equipos que puede usar este perfil. Para
 cambiar el orden de las impresoras seleccionadas en la lista, pulsa **Subir** o **Bajar** junto

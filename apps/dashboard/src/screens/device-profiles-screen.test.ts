@@ -219,7 +219,7 @@ describe("device profile editor tabs", () => {
           .shadowRoot!.querySelector("[data-test=profile-actions]")!
           .getBoundingClientRect();
         const screens = el
-          .shadowRoot!.querySelector("[data-test=profile-screens]")!
+          .shadowRoot!.querySelector("[data-test=profile-kitchen]")!
           .getBoundingClientRect();
         if (width === 390) {
           expect(screens.left).toBe(actions.left);
@@ -261,7 +261,7 @@ describe("device profile editor tabs", () => {
       const placements =
         formFactor === "pos"
           ? [
-              ["profile-starting-screen", "general"],
+              ["profile-starting-screen", "capabilities"],
               ["profile-department", "where"],
               ["profile-roles", "who"],
               ["profile-actions", "capabilities"],
@@ -700,14 +700,14 @@ describe("device-profiles-screen editor form", () => {
     await el.updateComplete;
     selectFormFactor(el, "pos");
     await el.updateComplete;
-    toggle(el, "cap-act-as-kds", true);
+    toggle(el, "cap-take-orders", true);
     await el.updateComplete;
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-save]")!.click();
     await flush(el);
     expect(api.createDeviceProfile).toHaveBeenCalledWith(
       "Kitchen tablet",
 
-      ["act-as-kds"],
+      ["take-orders"],
       "pos",
       null,
       NO_PRINTERS,
@@ -740,7 +740,7 @@ describe("device-profiles-screen editor form", () => {
     );
   });
 
-  it("draws a My schedule button switch whose save sends show-schedule", async () => {
+  it("draws a staff schedule switch whose save sends show-schedule", async () => {
     const api = stubApi();
     const el = await mount(api);
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=create]")!.click();
@@ -750,7 +750,7 @@ describe("device-profiles-screen editor form", () => {
     await el.updateComplete;
     const scheduleSwitch = el.shadowRoot!.querySelector("[data-test=cap-show-schedule]")!;
     // Shipped locale is es-ES.
-    expect(scheduleSwitch.getAttribute("label")).toBe("Botón Mi horario");
+    expect(scheduleSwitch.getAttribute("label")).toBe("Muestra al personal su horario");
     toggle(el, "cap-show-schedule", true);
     await el.updateComplete;
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-save]")!.click();
@@ -865,7 +865,7 @@ describe("device-profiles-screen editor form", () => {
     const kdsSwitch = el.shadowRoot!.querySelector<HTMLElement & { checked: boolean }>(
       "[data-test=cap-act-as-kds]",
     )!;
-    expect(kdsSwitch.checked).toBe(false);
+    expect(kdsSwitch).toBeNull();
     // The form-factor picker pre-selects the loaded profile's form factor (p1 is a till).
     const formFactor = el.shadowRoot!.querySelector<Combobox>("[data-test=profile-form-factor]")!;
     expect(formFactor.value).toBe("pos");
@@ -1660,15 +1660,112 @@ describe("device-profiles-screen kitchen screens", () => {
     await flush(el);
   }
 
+  const openings = (el: DeviceProfilesScreen) =>
+    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
+      "[data-test=profile-starting-screen]",
+    )!;
+  const kitchenChoice = (el: DeviceProfilesScreen, kind: string) =>
+    el.shadowRoot!.querySelector<HTMLInputElement>(`input[name=kitchenScreens][value="${kind}"]`);
+
+  it.each([
+    ["station", "show-station"],
+    ["pass", "show-expo"],
+    ["pass_monitor", "show-expo"],
+  ] as const)(
+    "sets the %s scope, navigation flag and opening choice together",
+    async (kind, flag) => {
+      const { api, el } = await edit({ ...till, capabilities: ["show-schedule"] }, {});
+      expect(openings(el).options.map((option) => option.value)).toEqual(["", "show-schedule"]);
+      const choice = kitchenChoice(el, kind);
+      expect(choice).toBeInstanceOf(HTMLInputElement);
+      choice!.click();
+      await flush(el);
+      expect(openings(el).options.map((option) => option.value)).toEqual([
+        "",
+        flag,
+        "show-schedule",
+      ]);
+      expect(openings(el).options.find((option) => option.value === flag)?.label).toBe(
+        t(`device_profiles.kitchen_screen.${kind}`),
+      );
+      await chooseOption(openings(el), flag);
+      await flush(el);
+      await save(el);
+      expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![2]).toEqual([flag, "show-schedule"]);
+      expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![6]).toEqual({
+        kitchenScreens: { [kind]: { stationIds: null, zoneIds: null } },
+        startingScreen: flag,
+      });
+    },
+  );
+
+  it.each([false, true])(
+    "preserves saved Pass actions (%s) and clears the opening on None",
+    async (enabled) => {
+      const { api, el } = await edit(
+        {
+          ...till,
+          capabilities: enabled ? ["show-expo", "run-the-pass"] : ["show-expo"],
+          startingScreen: "show-expo",
+        },
+        {
+          pass: { stationIds: null, zoneIds: null },
+        },
+      );
+      expect(sw(el, "cap-run-the-pass")?.checked).toBe(enabled);
+      kitchenChoice(el, "station")!.click();
+      await flush(el);
+      expect(openings(el).value).toBe("");
+      kitchenChoice(el, "pass")!.click();
+      await flush(el);
+      expect(sw(el, "cap-run-the-pass")?.checked).toBe(enabled);
+      kitchenChoice(el, "")!.click();
+      await flush(el);
+      expect(openings(el).options.map((option) => option.value)).toEqual([""]);
+      await save(el);
+      expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![2]).toEqual([]);
+      expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![6]).toEqual({
+        kitchenScreens: {},
+        startingScreen: null,
+      });
+    },
+  );
+
+  it.each([false, true])(
+    "treats a till with flags and no scope as None and only clears them on an explicit choice (%s)",
+    async (activateNone) => {
+      const { api, el } = await edit(
+        { ...till, capabilities: ["show-station", "show-expo", "run-the-pass", "act-as-kds"] },
+        {},
+      );
+      expect(openings(el).options.map((option) => option.value)).toEqual([""]);
+      expect(kitchenChoice(el, "")?.checked).toBe(true);
+      expect(sw(el, "cap-act-as-kds")).toBeNull();
+      if (activateNone) kitchenChoice(el, "")!.click();
+      else rename(el);
+      await flush(el);
+      await save(el);
+      const call = vi.mocked(api.updateDeviceProfile).mock.calls[0]!;
+      expect(call[2]).toEqual(
+        activateNone ? ["act-as-kds"] : ["act-as-kds", "show-station", "show-expo", "run-the-pass"],
+      );
+      expect(call).toHaveLength(6);
+    },
+  );
+
   it.each([kitchen, till])(
     "selects one screen on a $formFactor profile and replaces the previous kind",
     async (profile) => {
       const { api, el } = await edit(profile, {
         station: { stationIds: ["s1"], zoneIds: null },
       });
-      const choice = el.shadowRoot!.querySelector("[data-test=profile-kitchen-screens]");
-      expect(choice?.tagName).toBe("WT-COMBOBOX");
-      await chooseOption(choice!, "pass");
+      if (profile.formFactor === "kds") {
+        const choice = el.shadowRoot!.querySelector("[data-test=profile-kitchen-screens]");
+        expect(choice?.tagName).toBe("WT-COMBOBOX");
+        await chooseOption(choice!, "pass");
+      } else {
+        kitchenChoice(el, "pass")!.click();
+      }
       await flush(el);
       expect(sw(el, "profile-station-screen-every-station")).toBeNull();
       expect(sw(el, "profile-pass-screen-every-station")!.checked).toBe(true);
@@ -1792,16 +1889,16 @@ describe("device-profiles-screen kitchen screens", () => {
 
   it("keeps an unconfigured screen empty when another capability changes", async () => {
     const { el } = await edit({ ...till, capabilities: [] }, {});
-    toggle(el, "cap-show-expo", true);
+    toggle(el, "cap-take-orders", true);
     await flush(el);
     expect(sw(el, "profile-station-screen-every-station")).toBeNull();
     expect(sw(el, "profile-pass-screen-every-station")).toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-test=profile-kitchen-screens]")).not.toBeNull();
+    expect(kitchenChoice(el, "")?.checked).toBe(true);
   });
 
   it("saves a till's pass monitor on one zone", async () => {
     const { api, el } = await edit(till, {});
-    change(el, "profile-kitchen-screens", "pass_monitor");
+    kitchenChoice(el, "pass_monitor")!.click();
     await flush(el);
     expect(shown(el, "profile-pass-monitor-zones")).toEqual([
       [t("device_profiles.every_zone_venue"), true],
@@ -1896,17 +1993,15 @@ describe("device-profiles-screen kitchen screens", () => {
     await flush(el);
     selectFormFactor(el, "pos");
     await flush(el);
-    expect(sw(el, "profile-pass-monitor")).toBeNull();
-    toggle(el, "cap-show-expo", true);
+    expect(kitchenChoice(el, "")?.checked).toBe(true);
+    selectFormFactor(el, "kds");
     await flush(el);
     expect(
-      (
-        el.shadowRoot!.querySelector(
-          "[data-test=profile-kitchen-screens]",
-        ) as HTMLElementTagNameMap["wt-combobox"]
-      ).value,
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
+        "[data-test=profile-kitchen-screens]",
+      )?.value,
     ).toBe("pass_monitor");
-    toggle(el, "cap-show-expo", false);
+    selectFormFactor(el, "pos");
     await flush(el);
     await save(el);
     expect(vi.mocked(api.createDeviceProfile).mock.calls[0]![5]).toEqual({
@@ -1951,8 +2046,17 @@ describe("device-profiles-screen kitchen screens", () => {
       await save(el);
       const tab = formFactor === "pos" ? "capabilities" : "kitchen";
       await vi.waitFor(() => expect(el.shadowRoot!.querySelector("wt-tabs")!.value).toBe(tab));
-      const group = el.shadowRoot!.querySelector("[data-test=profile-kitchen-screens]")!;
-      expect(el.shadowRoot!.activeElement).toBe(group);
+      const control =
+        formFactor === "pos"
+          ? kitchenChoice(el, "station")
+          : el.shadowRoot!.querySelector("[data-test=profile-kitchen-screens]");
+      expect(el.shadowRoot!.activeElement).toBe(control);
+      if (formFactor === "pos") {
+        expect(control?.getAttribute("aria-describedby")).toContain("profile-kitchen-choice-error");
+        expect(text(el, "profile-kitchen-choice-error")).toBe(
+          codeMessage("device_profile.access_invalid"),
+        );
+      }
     },
   );
 
@@ -2505,21 +2609,12 @@ describe("device-profiles-screen where a profile serves and who signs in (W97)",
       "cap-take-cash",
       "cap-integrated-card-payment",
       "cap-hand-keyed-card-payment",
-      "cap-prepare-orders",
-      "cap-hand-over-orders",
+      "cap-close-deferred",
       "cap-print-receipt",
       "cap-open-cash-drawer",
-      "cap-clock-in",
-      "cap-close-deferred",
     ]);
-    expect(flags("profile-screens")).toEqual([
-      "cap-act-as-kds",
-      "cap-show-station",
-      "cap-show-expo",
-      "cap-show-schedule",
-      "cap-run-the-pass",
-    ]);
-    expect(text(el, "actions-hint")).toBe(t("device_profiles.actions_hint"));
+    expect(flags("profile-staff")).toEqual(["cap-clock-in", "cap-show-schedule"]);
+    expect(flags("profile-all-screens")).toEqual(["cap-prepare-orders", "cap-hand-over-orders"]);
     selectFormFactor(el, "kds");
     await flush(el);
     expect(flags("profile-actions")).toEqual([
@@ -2544,10 +2639,7 @@ describe("device-profiles-screen where a profile serves and who signs in (W97)",
     const { api, el } = await openEdit({ ...profiles[0]!, capabilities: ["take-orders"] });
     const sw = q(el, "cap-close-deferred") as Field;
     expect(q(el, "profile-actions")!.contains(sw)).toBe(true);
-    expect(sw.getAttribute("label")).toBe(t("device_profiles.capability.close-deferred"));
-    expect(t("device_profiles.capability.close-deferred")).not.toBe(
-      "device_profiles.capability.close-deferred",
-    );
+    expect(sw.getAttribute("label")).toBe(t("device_profiles.till.pay_later"));
     expect(sw.checked).toBe(false);
     toggle(el, "cap-close-deferred", true);
     await flush(el);
@@ -2558,31 +2650,14 @@ describe("device-profiles-screen where a profile serves and who signs in (W97)",
     ]);
   });
 
-  it("labels the Runs the pass switch", async () => {
-    const { el } = await openEdit({ ...profiles[0]!, capabilities: ["run-the-pass"] });
-    const sw = q(el, "cap-run-the-pass") as Field;
-    expect(sw.getAttribute("label")).toBe(t("device_profiles.capability.run-the-pass"));
-    expect(t("device_profiles.capability.run-the-pass")).not.toBe(
-      "device_profiles.capability.run-the-pass",
-    );
-  });
-
-  it("starts on a ticked screen or the first tab, and clears a starting screen whose switch goes off", async () => {
+  it("clears a schedule opening when the schedule is switched off", async () => {
     const { api, el } = await openEdit({
       ...profiles[0]!,
-      capabilities: ["show-schedule", "show-station"],
+      capabilities: ["show-schedule"],
       startingScreen: "show-schedule",
     });
     expect(q(el, "profile-starting-screen")!.value).toBe("show-schedule");
-    expect(options(el, "profile-starting-screen")).toEqual(["", "show-station", "show-schedule"]);
-    toggle(el, "cap-show-expo", true);
-    await flush(el);
-    expect(options(el, "profile-starting-screen")).toEqual([
-      "",
-      "show-station",
-      "show-expo",
-      "show-schedule",
-    ]);
+    expect(options(el, "profile-starting-screen")).toEqual(["", "show-schedule"]);
     toggle(el, "cap-show-schedule", false);
     await flush(el);
     expect(q(el, "profile-starting-screen")!.value).toBe("");

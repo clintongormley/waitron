@@ -1,8 +1,8 @@
-import { type TemplateResult, html, nothing } from "lit";
+import { type TemplateResult, css, html, nothing } from "lit";
 import type { KitchenScreenKind, ProfileKitchenScreen } from "../api/devices-api.js";
 import { KITCHEN_SCREEN_KINDS } from "../api/devices-api.js";
 import { t } from "../i18n/t.js";
-import { renderSwitchGroup } from "./device-profile-switch-group.js";
+import { renderGroupError, renderSwitchGroup } from "./device-profile-switch-group.js";
 
 type ListKey = "stationIds" | "zoneIds";
 
@@ -49,21 +49,24 @@ function listChoices(
 }
 
 /** "Every station", or a switch per station; for a pass screen or monitor the same for zones. */
-function renderKindLists({
-  kind,
-  slug,
-  stationsField,
-  zonesField,
-  scope,
-  stations,
-  zones,
-  stationsError,
-  zonesError,
-  onEveryStation,
-  onEveryZone,
-  onListed,
-  onShowOtherStations,
-}: KitchenListsProps): TemplateResult {
+function renderKindLists(
+  {
+    kind,
+    slug,
+    stationsField,
+    zonesField,
+    scope,
+    stations,
+    zones,
+    stationsError,
+    zonesError,
+    onEveryStation,
+    onEveryZone,
+    onListed,
+    onShowOtherStations,
+  }: KitchenListsProps,
+  extra: TemplateResult | typeof nothing = nothing,
+): TemplateResult {
   const list = (
     key: ListKey,
     field: string,
@@ -144,6 +147,7 @@ function renderKindLists({
             t("device_profiles.kitchen_zones"),
           )
     }
+    ${extra}
     ${
       kind === "station"
         ? nothing
@@ -187,4 +191,71 @@ export function renderDeviceProfileKitchenScreens({
       @wt-change=${onKind}
     ></wt-combobox>
     ${lists === undefined ? nothing : renderKindLists(lists)}`;
+}
+
+export const tillKitchenChoiceStyles = css`
+  .till-kitchen-choices {
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .till-kitchen-choice {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--wt-space-2);
+    min-block-size: var(--wt-tap-min);
+    color: var(--wt-color-text);
+    font-size: var(--wt-font-size-md);
+  }
+  .till-kitchen-choice input {
+    flex-shrink: 0;
+    inline-size: calc(var(--wt-space-3) + var(--wt-space-2));
+    block-size: calc(var(--wt-space-3) + var(--wt-space-2));
+    margin: 0;
+    accent-color: var(--wt-color-primary);
+  }
+  .till-kitchen-choice .hint {
+    display: block;
+  }
+`;
+
+export function renderTillKitchenChoice({
+  selected,
+  error,
+  lists,
+  onKind,
+  passActions,
+}: Omit<KitchenScreensProps, "onKind"> & {
+  onKind: (kind: KitchenScreenKind | undefined) => void;
+  passActions: TemplateResult;
+}): TemplateResult {
+  return html`<fieldset class="till-kitchen-choices" data-test="profile-kitchen-choice">
+    <legend class="hint">${t("device_profiles.till.kitchen_question")}</legend>
+    ${[undefined, ...KITCHEN_SCREEN_KINDS].map((kind) => {
+      const checked = kind === selected;
+      const id = `till-kitchen-${kind ?? "none"}`;
+      return html`<label class="till-kitchen-choice">
+          <input
+            type="radio"
+            name="kitchenScreens"
+            data-test="profile-kitchen-choice-${kind ?? "none"}"
+            value=${kind ?? ""}
+            .checked=${checked}
+            aria-invalid=${checked && error ? "true" : nothing}
+            aria-describedby="${id}-hint${checked && error ? " profile-kitchen-choice-error" : ""}"
+            @click=${checked ? () => onKind(kind) : nothing}
+            @change=${checked ? nothing : () => onKind(kind)}
+          />
+          <span>
+            ${kind === undefined ? t("device_profiles.till.kitchen_none") : t(`device_profiles.kitchen_screen.${kind}`)}
+            <span class="hint" id="${id}-hint"
+              >${t(`device_profiles.till.kitchen_hint.${kind ?? "none"}`)}</span
+            >
+          </span>
+        </label>
+        ${checked && lists !== undefined ? renderKindLists(lists, kind === "pass" ? passActions : nothing) : nothing}`;
+    })}
+    ${renderGroupError("profile-kitchen-choice", error)}
+  </fieldset>`;
 }
