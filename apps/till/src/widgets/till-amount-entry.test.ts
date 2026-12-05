@@ -87,3 +87,20 @@ it("hides the field's own label where the screen draws it beside the field", asy
   expect(shown!.hasAttribute("hide-label")).toBe(false);
   expect(hidden!.label).toBe("Refund");
 });
+
+it("gives the field the class a screen finds it by, and none otherwise", async () => {
+  const { el } = await mountWidget("div", {});
+  const entry = (className?: string) =>
+    amountEntry({
+      name: className ?? "plain",
+      label: "Tip",
+      value: "",
+      className,
+      change: () => {},
+    });
+  render(html`${entry("tip-input").field}${entry().field}`, el);
+  const [named, plain] =
+    el.querySelectorAll<HTMLElementTagNameMap["wt-price-input"]>("wt-price-input");
+  expect(named!.className).toBe("tip-input");
+  expect(plain!.hasAttribute("class")).toBe(false);
+});

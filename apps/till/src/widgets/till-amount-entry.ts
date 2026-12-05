@@ -20,6 +20,7 @@ interface AmountEntryOptions {
   centered?: boolean;
   /** For a screen that draws the label itself beside the field. */
   hideLabel?: boolean;
+  className?: string;
   /** Draws the field focused while the keypad types into it. */
   active?: boolean;
   change: (event: CustomEvent<{ value: string }>) => void;
@@ -88,6 +89,7 @@ export function amountEntry(options: AmountEntryOptions) {
   return {
     field: html`<wt-price-input
       ${ref(field)}
+      class=${options.className ?? nothing}
       fixed-unit
       ?align-amount-end=${!options.centered}
       ?data-centered-amount=${options.centered}

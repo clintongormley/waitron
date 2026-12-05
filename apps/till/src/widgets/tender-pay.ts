@@ -45,6 +45,7 @@ import { currentLocale, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { receiptLanguageLabel } from "./receipt-language.js";
 import { amountEntry } from "./till-amount-entry.js";
+import { tipEntry } from "./tender-pay-tip.js";
 import { padInputFor, pressIfEnabled } from "../state/pad-keys.js";
 import "./reader-picker.js";
 import "./modifier-picker.js";
@@ -1137,7 +1138,7 @@ export class TillTenderPay extends LitElement {
         variant=${this.#tenderVariant("card")}
         .loading=${(this.busy && this.sendingTender === "card") || (this.#reading === "card" && this.cardProvider === "none")}
         size="md"
-        ?disabled=${disabled || (this.#tipFeedback.attempted && this.#tipInvalid())}
+        ?disabled=${disabled || this.#tipInvalid()}
         @click=${() => {
           if (!this.#quietTap()) this.#onCardTap();
         }}
@@ -1151,7 +1152,7 @@ export class TillTenderPay extends LitElement {
               variant="secondary"
               size="md"
               .loading=${this.#reading === "card"}
-              ?disabled=${disabled || (this.#tipFeedback.attempted && this.#tipInvalid())}
+              ?disabled=${disabled || this.#tipInvalid()}
               @click=${() => {
                 if (!this.#quietTap()) this.#onOtherCardTap();
               }}
@@ -1380,18 +1381,10 @@ export class TillTenderPay extends LitElement {
   }
 
   #renderTip(action: string) {
-    return !this.tipsEnabled
-      ? nothing
-      : html`<wt-input
-          @keydown=${(e: KeyboardEvent) => submitOnEnter(e, this.shadowRoot!.querySelector<HTMLElement>(action))}
-          name="tip"
-          class="tip-input"
-          decimal-locale=${currentLocale()}
-          .error=${this.#tipFeedback.attempted && this.#tipInvalid() ? t("bill_pay.tip_invalid") : ""}
-          .value=${live(this.tipEntry)}
-          .label=${t("card.tip")}
-          @wt-change=${(event: Event) => this.#onTipChange(event)}
-        ></wt-input>`;
+    if (!this.tipsEnabled) return nothing;
+    return tipEntry(this.shadowRoot!, this.tipEntry, this.#tipInvalid(), action, (event) =>
+      this.#onTipChange(event),
+    );
   }
 
   #cardTotal(amount: string, addedTip?: string): Decimal {
@@ -1620,7 +1613,7 @@ export class TillTenderPay extends LitElement {
           class="confirm"
           variant=${this.payQuiet ? "secondary" : "primary"}
           size="lg"
-          ?disabled=${this.busy || (this.#tipFeedback.attempted && this.#tipInvalid())}
+          ?disabled=${this.busy || this.#tipInvalid()}
           @click=${() => {
             if (!this.#quietTap()) this.#confirmCard();
           }}

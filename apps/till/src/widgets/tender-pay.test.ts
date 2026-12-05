@@ -2714,3 +2714,76 @@ describe("typing cash and weights with a keyboard", () => {
     expect(inputs[0]).toMatchObject({ name: "quantity", readOnly: false });
   });
 });
+
+describe("Counter card tip on the till keypad", () => {
+  async function mountTip(cardProvider: "stripe_on_device" | "none") {
+    setLocale("en");
+    const store = new WorkingOrderStore();
+    store.addProduct(coffee, "1");
+    const { el } = await mountWidget<TillTenderPay>("till-tender-pay", {
+      store,
+      cardProvider,
+      takesManualCard: true,
+      tipsEnabled: true,
+    });
+    return el;
+  }
+
+  it("types the tip on the keypad under the field, with the device keyboard shut", async () => {
+    const el = await mountTip("stripe_on_device");
+    const sent: unknown[] = [];
+    el.addEventListener("collect-card", (event) => sent.push((event as CustomEvent).detail));
+    const tip = query(el, ".tip-input") as HTMLElement & {
+      value: string;
+      updateComplete: Promise<unknown>;
+    };
+    await tip.updateComplete;
+    expect(tip.shadowRoot!.querySelector("input")!.inputMode).toBe("none");
+    const pad = query(el, "till-numeric-pad")!;
+    expect(tip.compareDocumentPosition(pad)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    await type(el, "2.5");
+    expect(tip.value).toBe("2.5");
+    click(el, ".pay-card");
+    expect(sent).toEqual([{ tip: "2.5" }]);
+  });
+
+  it("marks a tip it cannot use as it is typed, with Card disabled and nothing collected", async () => {
+    const el = await mountTip("stripe_on_device");
+    const sent: unknown[] = [];
+    el.addEventListener("collect-card", (event) => sent.push((event as CustomEvent).detail));
+    await type(el, "1.234");
+    expect((query(el, ".tip-input") as HTMLElement & { error: string }).error).toBe(
+      t("bill_pay.tip_invalid"),
+    );
+    expect((query(el, ".pay-card") as HTMLElement & { disabled: boolean }).disabled).toBe(true);
+    await userEvent.keyboard("{Enter}");
+    await el.updateComplete;
+    expect(sent).toEqual([]);
+  });
+
+  it("starts the card collection on the keypad's Enter", async () => {
+    const el = await mountTip("stripe_on_device");
+    const sent: unknown[] = [];
+    el.addEventListener("collect-card", (event) => sent.push((event as CustomEvent).detail));
+    await type(el, "1");
+    await userEvent.keyboard("{Enter}");
+    await el.updateComplete;
+    expect(sent).toEqual([{ tip: "1" }]);
+  });
+
+  it("types the tip on the keypad on the card terminal's confirmation and sends it", async () => {
+    const el = await mountTip("none");
+    const sent: unknown[] = [];
+    el.addEventListener("confirm-payment", (event) => sent.push((event as CustomEvent).detail));
+    click(el, ".pay-card");
+    await el.updateComplete;
+    const pads = el.shadowRoot!.querySelectorAll("till-numeric-pad");
+    expect(pads).toHaveLength(1);
+    await type(el, "0.5");
+    expect(query(el, ".total")?.textContent).toBe("€2.00");
+    await typeRef(el, "OP-1");
+    click(el, ".confirm");
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ addedTip: "0.5" });
+  });
+});
