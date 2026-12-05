@@ -684,7 +684,9 @@ it("names a period another offered period shares a name with by its department, 
     ],
   });
   const [first, second] = linePeriods(el);
-  expect(first!.countLabel(2)).toBe("Breakfast, Lunch (Dining)");
+  await expect
+    .element(first!.shadowRoot!.querySelector<HTMLButtonElement>(".trigger")!, { timeout: 1000 })
+    .toHaveAccessibleName(/Breakfast, Lunch \(Dining\)$/);
   expect(second!.options.find((option) => option.value === "bar-lunch")!.valueLabel).toBe(
     "Lunch (Bar)",
   );

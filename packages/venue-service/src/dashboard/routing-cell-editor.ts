@@ -631,7 +631,6 @@ export class RoutingCellEditor extends LitElement {
                   required
                   .values=${line.periodIds}
                   .options=${this.periodOptions(line, repeated)}
-                  .countLabel=${() => this.periodNames(line, repeated)}
                   .error=${
                     own.lines.get(line.id)?.periods ??
                     (refused?.id === line.id ? refused.message : "")

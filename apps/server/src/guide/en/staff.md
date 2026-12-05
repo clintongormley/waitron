@@ -34,10 +34,11 @@ email is set up; for when Waitron refuses it, see
 PIN, password, passkeys, two-factor settings, recovery codes and Google link. Re-enabling it sends a new invitation. Waitron refuses to reset the login of, or re-enable, a person with no email address until you add one with **Edit…**. You can change another person's sign-in only when you
 hold every permission they hold.
 
-In **Access roles — what they may do**, choose the roles a person needs and press **Save access
-roles**. You can give or remove a role only when you hold all its permissions; locked roles stay
-visible. A person with **No access role** can still sign in and use their own pages. Role changes
-leave invitation and password-reset links usable. Save names and contact details separately.
+Open **Access roles — what they may do**, tick the roles the person needs and untick any you want
+to remove. Press **Save access roles**. Locked roles stay ticked. You can change a role only when
+you hold all its permissions. A person with **No access role** can still sign in and use their own
+pages. Role changes leave invitation and password-reset links usable. Save names and contact
+details separately.
 
 To configure delivery of these links, open [Email settings](email.md#set-up). If an invitation does not arrive within a few minutes, check the recipient’s junk mail and Email settings before resending: only the newest link works. If a retry says nothing changed, wait a minute before trying again.
 
@@ -175,6 +176,8 @@ In Calendar, those are the places where you can paint staffing for it.
 
 To take a place off a role, first remove that role's paint from the place in the season or special
 day where you painted it. Then return to **Staff roles** and save the shorter list.
+
+If the list shows an unavailable department or prep station, untick it before saving.
 
 ## Delete a staff role {#delete-staff-role}
 

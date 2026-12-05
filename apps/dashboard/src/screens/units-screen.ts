@@ -659,9 +659,7 @@ export class UnitsScreen extends LitElement {
           preserveOrder: true, // Increasing decimal precision.
           label: t("units.precision"),
           allLabel: t("units.filter_precision_all"),
-          multiple: {
-            countLabel: (count) => t("units.selected_count").replace("{count}", String(count)),
-          },
+          multiple: true,
           value: (unit) => String(unit.precision),
           options,
         },

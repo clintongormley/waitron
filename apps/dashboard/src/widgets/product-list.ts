@@ -951,10 +951,7 @@ export class ProductList extends LitElement {
                 preserveOrder: true, // Configured course order, then No course.
                 label: t("product.course"),
                 allLabel: t("product.filter_course_all"),
-                multiple: {
-                  countLabel: (count: number) =>
-                    t("product.filter_course_count").replace("{count}", String(count)),
-                },
+                multiple: true,
                 value: ({ product, variant }: ProductRow) =>
                   (variant ? variant.effective.courseId : product.courseId) ?? NO_COURSE,
                 options: [
@@ -1029,10 +1026,7 @@ export class ProductList extends LitElement {
         filter: {
           label: t("editor.ordered_on_own"),
           allLabel: t("product.filter_ordering_all"),
-          multiple: {
-            countLabel: (count) =>
-              t("product.filter_ordering_count").replace("{count}", String(count)),
-          },
+          multiple: true,
           value: ({ product }) => product.ordering,
           options: PRODUCT_ORDERINGS.map((ordering) => ({
             value: ordering,

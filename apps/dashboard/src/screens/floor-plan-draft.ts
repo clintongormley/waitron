@@ -60,9 +60,6 @@ export const seatCount = (seats: number) =>
     ? t("floor_plan_editor.seat_count_one")
     : fill("floor_plan_editor.seat_count", { count: String(seats) });
 
-export const tablesChosen = (count: number) =>
-  fill("floor_plan_editor.tables_chosen", { count: String(count) });
-
 type TablePatch = Partial<
   Pick<DraftTable, "label" | "shortName" | "seats" | "fixed" | "placement">
 >;

@@ -37,12 +37,42 @@ async function openMenu(
 }
 
 const viewport = [innerWidth, innerHeight] as const;
+const pageLanguage = document.documentElement.lang;
 afterEach(async () => {
   document.getElementById("renderer-test")?.remove();
+  document.documentElement.lang = pageLanguage;
   if (innerWidth !== viewport[0] || innerHeight !== viewport[1]) await page.viewport(...viewport);
 });
 
 describe("Customer menu page", () => {
+  it("joins picked allergens in the filter dialog's language", async () => {
+    document.documentElement.lang = "ja";
+    await openMenu(published().menu);
+    await page.getByRole("button", { name: "Allergies and diets" }).click();
+    const allergens = page.getByRole("combobox", { name: "Exclude allergens" });
+    await allergens.click();
+    await page.getByRole("option", { name: "Fish", exact: true }).click();
+    await page.getByRole("option", { name: "Eggs", exact: true }).click();
+    await userEvent.keyboard("{Escape}");
+    await expect
+      .element(allergens, { timeout: 1000 })
+      .toHaveAccessibleName("Exclude allergens Eggs, Fish");
+  });
+
+  it("keeps the filter dialog the same width as allergens are picked", async () => {
+    await page.viewport(390, 680);
+    await openMenu(published().menu);
+    await page.getByRole("button", { name: "Allergies and diets" }).click();
+    const dialog = page.getByRole("dialog", { name: "Allergies and diets" }).element();
+    const width = dialog.getBoundingClientRect().width;
+    await page.getByRole("combobox", { name: "Exclude allergens" }).click();
+    for (const name of ["Eggs", "Fish", "Molluscs", "Peanuts", "Sesame seeds"]) {
+      await page.getByRole("option", { name, exact: true }).click();
+    }
+    await userEvent.keyboard("{Escape}");
+    expect(dialog.getBoundingClientRect().width).toBe(width);
+  });
+
   it("applies optional capitals to dish names without changing their text", async () => {
     const { customer } = await openMenu(published().menu);
     const name = customer.shadowRoot!.querySelector(".dish .entry-name")!;

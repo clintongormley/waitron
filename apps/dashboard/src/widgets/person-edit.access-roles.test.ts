@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
 import { SUPPORTED_LOCALES } from "@waitron/shared";
 import { chooseOptions } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
@@ -6,6 +7,7 @@ import { DashboardApi } from "../api/client.js";
 import { type AccessRole, type PersonSummary } from "../api/staff-api.js";
 import { PersonEdit } from "./person-edit.js";
 import { useLocale } from "../testing/locale-setup.js";
+import { setLocale, t } from "../i18n/t.js";
 useLocale("en-GB");
 
 const roles: AccessRole[] = [
@@ -68,7 +70,7 @@ async function mount(held = ["manager"], viewerAdmin = true, stale = false) {
   await expect.poll(() => field()?.disabled).toBe(false);
   return { el, field, calls };
 }
-it("saves two access-role tags with the membership baseline independently of details", async () => {
+it("saves the picked access roles with the membership baseline independently of details", async () => {
   const { el, field, calls } = await mount();
   const firstNames = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
     "[data-test=edit-first-names]",
@@ -76,7 +78,17 @@ it("saves two access-role tags with the membership baseline independently of det
   firstNames.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "Alex" } }));
   await chooseOptions(field(), ["manager", "waiter"]);
   await el.updateComplete;
-  expect(el.shadowRoot!.querySelectorAll("[data-access-role]")).toHaveLength(2);
+  expect(field().values).toEqual(["manager", "waiter"]);
+  expect(el.shadowRoot!.querySelectorAll("[data-access-role]")).toHaveLength(0);
+  const status = el.shadowRoot!.querySelector<HTMLElement>('wt-combobox[name="status"]')!;
+  const firstNameGap =
+    el
+      .shadowRoot!.querySelector<HTMLElement>("[data-test=edit-last-names]")!
+      .getBoundingClientRect().top - firstNames.getBoundingClientRect().bottom;
+  expect(firstNameGap).toBeGreaterThan(0);
+  expect(field().getBoundingClientRect().top - status.getBoundingClientRect().bottom).toBeCloseTo(
+    firstNameGap,
+  );
   const details = vi.fn();
   el.addEventListener("save-person", details);
   el.shadowRoot!.querySelector<HTMLElement>('[data-test="save-access-roles"]')!.click();
@@ -95,20 +107,51 @@ it("saves two access-role tags with the membership baseline independently of det
     el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=save]")!.disabled,
   ).toBe(false);
 });
-it("holds forbidden roles as locked tags and omits them from offered choices", async () => {
-  const { el, field, calls } = await mount(["admin", "cash", "manager"], false);
-  expect(field().options.map((r) => r.value)).toEqual(["manager", "waiter"]);
-  for (const id of ["admin", "cash"]) {
-    const tag = el.shadowRoot!.querySelector(`[data-access-role="${id}"]`)!;
-    expect(tag.textContent).not.toBe("");
-    expect(tag.querySelector("wt-button")).toBeNull();
-  }
-  await chooseOptions(field(), ["waiter"]);
+it("keeps locked and unknown roles picked when a changeable role is removed", async () => {
+  const { el, field, calls } = await mount(["admin", "cash", "manager", "legacy"], false);
+  expect(field().values).toEqual(["admin", "cash", "legacy", "manager"]);
+  expect(field().options.filter((role) => role.disabled)).toMatchObject([
+    { value: "admin", label: "Admin" },
+    { value: "cash", label: "Cash" },
+    { value: "legacy", label: "legacy" },
+  ]);
+  await userEvent.click(field().shadowRoot!.querySelector(".trigger")!);
+  const checkColour = (name: string) => {
+    const row = Array.from(field().shadowRoot!.querySelectorAll('[role="option"]')).find(
+      (option) => option.textContent?.trim() === name,
+    )!;
+    return getComputedStyle(row.querySelector(".check")!).backgroundColor;
+  };
+  expect(checkColour("Admin")).not.toBe(checkColour("Manager"));
+  await page.getByRole("option", { name: "Manager", exact: true, selected: true }).click();
+  await userEvent.keyboard("{Escape}");
   await el.updateComplete;
   el.shadowRoot!.querySelector<HTMLElement>('[data-test="save-access-roles"]')!.click();
   await expect
     .poll(() => calls)
-    .toEqual([["p1", ["admin", "cash", "waiter"], ["admin", "cash", "manager"]]]);
+    .toEqual([["p1", ["admin", "cash", "legacy"], ["admin", "cash", "legacy", "manager"]]]);
+});
+it("uses the Dashboard language in Access roles search", async () => {
+  setLocale("es-ES");
+  const { field } = await mount();
+  await userEvent.click(field().shadowRoot!.querySelector(".trigger")!);
+  const search = field().shadowRoot!.querySelector<HTMLInputElement>(".search")!;
+  expect(search.placeholder).toBe(t("categories.combobox_search"));
+  await userEvent.type(search, "zzz");
+  expect(field().shadowRoot!.querySelector(".empty")?.textContent?.trim()).toBe(
+    t("categories.combobox_no_results"),
+  );
+});
+it("aligns the access role field with its save button in a wide dialog", async () => {
+  const viewport: [number, number] = [innerWidth, innerHeight];
+  await page.viewport(1280, 800);
+  try {
+    const { el, field } = await mount();
+    const button = el.shadowRoot!.querySelector('[data-test="save-access-roles"]')!;
+    expect(field().getBoundingClientRect().right).toBeCloseTo(button.getBoundingClientRect().right);
+  } finally {
+    await page.viewport(...viewport);
+  }
 });
 it("keeps a stale draft until explicit reload reads the new membership", async () => {
   const { el, field, calls } = await mount(["manager"], true, true);

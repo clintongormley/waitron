@@ -294,9 +294,7 @@ export class StaffRolesScreen extends LitElement {
           label: t("staffing.role.works_in"),
           allLabel: t("staffing.role.any_place"),
           preserveOrder: true,
-          multiple: {
-            countLabel: (count) => tf("staffing.role.places_selected", { count: String(count) }),
-          },
+          multiple: true,
           value: (role) => role.worksIn?.map(areaKey) ?? allPlaces,
           options,
         },

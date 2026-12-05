@@ -180,9 +180,15 @@ describe.each(["light", "dark"] as const)("wt-combobox a11y (%s theme)", (theme)
       theme,
     )) as WtCombobox;
     el.options = TAGS;
-    el.values = ["vegan"];
+    el.style.width = "125px";
+    el.values = ["vegan", "vegetarian", "gluten-free"];
     await el.updateComplete;
-    await userEvent.click(el.shadowRoot!.querySelector(".trigger")!);
+    const trigger = el.shadowRoot!.querySelector<HTMLButtonElement>(".trigger")!;
+    await expect
+      .element(trigger, { timeout: 1000 })
+      .toHaveAccessibleName("Dietary tags Gluten-free, Vegan, Vegetarian");
+    await expectNoA11yViolations(host);
+    await userEvent.click(trigger);
     await expectNoA11yViolations(host);
   });
 

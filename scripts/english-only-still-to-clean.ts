@@ -105,7 +105,6 @@ export const STILL_TO_CLEAN: readonly string[] = [
   "apps/dashboard/src/widgets/form-fields.test.ts",
   "apps/dashboard/src/widgets/fresh-sign-in.a11y.test.ts",
   "apps/dashboard/src/widgets/fresh-sign-in.test.ts",
-  "apps/dashboard/src/widgets/home-shortcut-picker.test.ts",
   "apps/dashboard/src/widgets/image-upload.test.ts",
   "apps/dashboard/src/widgets/invoice-email-dialog.test.ts",
   "apps/dashboard/src/widgets/menu-document-tree.test.ts",

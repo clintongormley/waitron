@@ -527,10 +527,10 @@ export class CustomerMenuPage extends LitElement {
           name="exclude-allergens"
           label=${text.excludeAllergens!}
           multiple
+          stable-width
           search="never"
           .values=${this.excluded}
           .options=${ALLERGEN_CODES.map((value) => ({ value, label: text[value]! }))}
-          .countLabel=${(count: number) => text.selectedCount!.replace("{count}", new Intl.NumberFormat(language).format(count))}
           @wt-change=${(event: CustomEvent<{ values: string[] }>) => {
             event.stopPropagation();
             this.excluded = event.detail.values;

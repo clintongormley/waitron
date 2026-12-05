@@ -215,9 +215,7 @@ export class AlertsScreen extends LitElement {
       filter: {
         label: t("alerts.col_area"),
         allLabel: t("alerts.filter_area_all"),
-        multiple: {
-          countLabel: (count) => fill("alerts.filter_area_count", { count: String(count) }),
-        },
+        multiple: true,
         value: (a) => a.area,
         options: [...new Set(alerts.map((a) => a.area))].map((area) => ({
           value: area,

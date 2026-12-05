@@ -653,16 +653,95 @@ test("the multi-select indicator is decorative, not a nested interactive control
   expect(mark.hasAttribute("tabindex")).toBe(false);
 });
 
-test("multi-select shows the single label for one selection and countLabel for more than one", async () => {
-  const { el } = await mountCombobox('<wt-combobox label="Dietary tags" multiple></wt-combobox>');
+test("fits whole picked names in list order and restores them as the field gets wider", async () => {
+  document.documentElement.lang = "en-GB";
+  const { el } = await mountCombobox(
+    '<wt-combobox label="Roles" multiple show-empty-option></wt-combobox>',
+  );
+  const { value } = fieldParts(el);
+  el.style.width = "190px";
+  el.options = [
+    { value: "", label: "Everyone" },
+    { value: "supervisor", label: "Supervisor for all dining rooms" },
+    { value: "staff", label: "Staff", disabled: true },
+    { value: "manager", label: "Floor manager", valueLabel: "Manager" },
+  ];
+  el.values = ["supervisor", "", "staff", "manager"];
+  await el.updateComplete;
+  await expect.poll(() => value.textContent?.trim()).toBe("Manager, Staff +1");
+  expect(value.scrollWidth).toBe(value.clientWidth);
+
+  el.style.width = "440px";
+  await expect
+    .poll(() => value.textContent?.trim())
+    .toBe("Manager, Staff, Supervisor for all dining rooms");
+
+  el.values = ["staff"];
+  await el.updateComplete;
+  expect(value.textContent?.trim()).toBe("Staff");
+
+  el.values = [];
+  await el.updateComplete;
+  expect(value.textContent?.trim()).toBe("Everyone");
+});
+
+test("the picked names give a field its width when it sits between other controls", async () => {
+  const outer = await mount(
+    '<div style="width: 440px"><wt-combobox multiple style="display: inline-block"></wt-combobox></div>',
+  );
+  const el = outer.querySelector<WtCombobox>("wt-combobox")!;
   el.options = TAGS;
-  el.countLabel = (count) => `${count} tags`;
-  el.values = ["vegan"];
+  el.values = ["vegetarian", "vegan", "gluten-free"];
   await el.updateComplete;
-  expect(el.shadowRoot!.querySelector(".value")!.textContent?.trim()).toBe("Vegan");
-  el.values = ["vegan", "vegetarian"];
+  const { value } = fieldParts(el);
+  expect(value.textContent?.trim()).toBe("Gluten-free, Vegan, Vegetarian");
+  outer.style.width = "180px";
+  expect(el.getBoundingClientRect().width).toBeLessThanOrEqual(180);
+  await expect.poll(() => value.textContent?.trim()).toBe("Gluten-free +2");
+});
+
+test("the larger boxed text fits without cutting the last visible name", async () => {
+  const { el } = await mountCombobox(
+    '<wt-combobox multiple variant="boxed" style="width: 240px; --wt-font-size-lg: var(--wt-font-size-xl)"></wt-combobox>',
+  );
+  el.options = [
+    { value: "alpha", label: "Alpha" },
+    { value: "bravo", label: "Bravo" },
+    { value: "charlie", label: "Charlie" },
+  ];
+  el.values = ["alpha", "bravo", "charlie"];
   await el.updateComplete;
-  expect(el.shadowRoot!.querySelector(".value")!.textContent?.trim()).toBe("2 tags");
+  const { value } = fieldParts(el);
+  expect(value.textContent?.trim()).toBe("Alpha, Bravo +1");
+  expect(value.scrollWidth).toBe(value.clientWidth);
+});
+
+test("searching the open list leaves unchanged picked names alone", async () => {
+  const { el, trigger } = await mountCombobox(
+    '<wt-combobox multiple style="width: 150px"></wt-combobox>',
+  );
+  el.options = TAGS;
+  el.values = ["vegetarian", "vegan", "gluten-free"];
+  await el.updateComplete;
+  await userEvent.click(trigger);
+  await new Promise<void>((done) =>
+    requestAnimationFrame(() => requestAnimationFrame(() => done())),
+  );
+  const measure = el.shadowRoot!.querySelector(".picked-measure")!;
+  const writes = vi.fn();
+  const observer = new MutationObserver(writes);
+  observer.observe(measure, { childList: true });
+  try {
+    const search = el.shadowRoot!.querySelector<HTMLInputElement>(".search")!;
+    search.value = "vegetarian";
+    search.dispatchEvent(new Event("input"));
+    await el.updateComplete;
+    expect(optionRows(el).map((row) => row.textContent?.trim())).toEqual(["Vegetarian"]);
+    expect(writes).not.toHaveBeenCalled();
+    expect(observer.takeRecords()).toEqual([]);
+  } finally {
+    observer.disconnect();
+  }
 });
 
 test("wt-change bubbles and crosses shadow boundaries", async () => {
@@ -1103,12 +1182,12 @@ describe("the closed trigger's accessible name is its label, then its own text",
     await expect.element(trigger).toHaveAccessibleName("Dietary tags Vegan");
   });
 
-  test("a multiple choice names the label and its count", async () => {
+  test("a multiple choice includes picked names in the trigger name", async () => {
     const trigger = await triggerNamed(
       '<wt-combobox label="Dietary tags" multiple></wt-combobox>',
       ["gluten-free", "vegan"],
     );
-    await expect.element(trigger).toHaveAccessibleName("Dietary tags 2 selected");
+    await expect.element(trigger).toHaveAccessibleName("Dietary tags Gluten-free, Vegan");
   });
 });
 
@@ -1143,12 +1222,12 @@ describe("the closed trigger is a select-only combobox", () => {
   });
 });
 
-test("counts a multiple selection with its default wording", async () => {
+test("shows the picked labels with no final conjunction", async () => {
   const { el } = await mountCombobox('<wt-combobox label="Dietary tags" multiple></wt-combobox>');
   el.options = TAGS;
   el.values = ["gluten-free", "vegan"];
   await el.updateComplete;
-  expect(el.shadowRoot!.querySelector(".value")!.textContent!.trim()).toBe("2 selected");
+  expect(el.shadowRoot!.querySelector(".value")!.textContent!.trim()).toBe("Gluten-free, Vegan");
 });
 
 test("shows nothing in the trigger when nothing is selected and no placeholder was given", async () => {
@@ -3849,7 +3928,7 @@ test("Enter on the highlighted empty option of a multiple choice clears its valu
   expect(received).toEqual([[]]);
 });
 
-test("stable-width on a multiple choice also reserves the count text of every count from two to the choosable options", async () => {
+test("stable-width reserves named choices including disabled options and excludes actions", async () => {
   const el = await mountWith(
     '<wt-combobox label="Dietary tags" multiple show-empty-option stable-width></wt-combobox>',
     [
@@ -3858,54 +3937,28 @@ test("stable-width on a multiple choice also reserves the count text of every co
       { value: "new", label: "New tag", action: true },
     ],
   );
-  el.countLabel = (count) => `${count} tags`;
   await el.updateComplete;
   const reserved = () =>
     [...el.shadowRoot!.querySelectorAll(".width-option")].map((span) => span.textContent!.trim());
-  expect(reserved()).toEqual([
-    "Any tag",
-    "Gluten-free",
-    "Vegan",
-    "Vegetarian",
-    "Kosher",
-    "2 tags",
-    "3 tags",
-  ]);
+  expect(reserved()).toEqual(["Any tag", "Gluten-free", "Vegan", "Vegetarian", "Kosher"]);
   el.options = [{ value: "", label: "Any tag" }, TAGS[0]!];
   await el.updateComplete;
   expect(reserved()).toEqual(["Any tag", "Gluten-free"]);
 });
 
-test("stable-width on a multiple choice does not ask for its count texts again when only the chosen values change", async () => {
-  const el = await mountWith(
-    '<wt-combobox label="Dietary tags" multiple show-empty-option stable-width></wt-combobox>',
-    ANY_TAG,
-  );
-  const countLabel = vi.fn((count: number) => `${count} tags`);
-  el.countLabel = countLabel;
-  await el.updateComplete;
-  expect(countLabel.mock.calls).toEqual([[2], [3]]);
-  countLabel.mockClear();
-  el.values = ["vegan"];
-  await el.updateComplete;
-  el.values = [];
-  await el.updateComplete;
-  expect(countLabel).not.toHaveBeenCalled();
-});
-
-test("stable-width on a multiple choice keeps the trigger's width when a smaller count's text is the widest", async () => {
+test("the reserved width stays the same when picks change in an intrinsic-width field", async () => {
   const el = await mountWith(
     '<wt-combobox label="Dietary tags" multiple show-empty-option stable-width style="display: inline-block"></wt-combobox>',
-    ANY_TAG,
+    [...ANY_TAG, { value: "kosher", label: "Approved kosher dishes" }],
   );
-  el.countLabel = (count) => (count === 2 ? "two chosen, a much longer label" : `${count} chosen`);
-  await el.updateComplete;
   const { trigger, value } = fieldParts(el);
   const before = trigger.getBoundingClientRect().width;
-  el.values = ["gluten-free", "vegan"];
+  const reservation = trigger.querySelector(".width-option");
+  el.values = ["gluten-free", "vegan", "vegetarian"];
   await el.updateComplete;
-  expect(value.textContent!.trim()).toBe("two chosen, a much longer label");
+  expect(value.textContent?.trim()).toBe("Gluten-free, Vegan +1");
   expect(trigger.getBoundingClientRect().width).toBe(before);
+  expect(trigger.querySelector(".width-option")).toBe(reservation);
 });
 
 test("reinserted after removal while open reports closed and opens normally again", async () => {
@@ -3964,15 +4017,17 @@ function mutedTokenColour(): string {
   return colour;
 }
 
-test("a multi-select's count is not muted when its first choice is", async () => {
+test("the empty option changes neither the names nor their colour when real values are picked", async () => {
   const el = await mountWith(
     '<wt-combobox label="Floor plans" multiple show-empty-option></wt-combobox>',
     [...MUTED_DEFAULT, { value: "garden", label: "Garden" }],
   );
-  el.countLabel = (count) => `${count} plans`;
   el.values = ["", "terrace"];
   await el.updateComplete;
-  expect(fieldParts(el).value.textContent).toBe("2 plans");
+  expect(fieldParts(el).value.textContent).toBe("Terrace");
+  el.values = ["", "terrace", "garden"];
+  await el.updateComplete;
+  expect(fieldParts(el).value.textContent).toBe("Garden, Terrace");
   expect(fieldParts(el).value.classList.contains("muted")).toBe(false);
   expect(getComputedStyle(fieldParts(el).value).color).not.toBe(mutedTokenColour());
 });

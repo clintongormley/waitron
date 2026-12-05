@@ -790,7 +790,7 @@ describe.each(["light", "dark"] as const)("wt-data-table a11y (%s theme)", (them
             { value: "Inactive", label: "Inactive" },
             { value: "Paused", label: "Paused" },
           ],
-          multiple: { countLabel: (count) => `${count} statuses` },
+          multiple: true,
         },
       },
     ];
@@ -809,7 +809,9 @@ describe.each(["light", "dark"] as const)("wt-data-table a11y (%s theme)", (them
     await userEvent.click(filter.shadowRoot!.querySelector<HTMLElement>(".trigger")!);
     await filter.updateComplete;
     expect(filter.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true);
-    expect(filter.shadowRoot!.querySelector(".value")!.textContent!.trim()).toBe("2 statuses");
+    await expect
+      .element(filter.shadowRoot!.querySelector<HTMLButtonElement>(".trigger")!, { timeout: 1000 })
+      .toHaveAccessibleName("Filter by status Active, Paused");
     await expectNoA11yViolations(host);
   });
 

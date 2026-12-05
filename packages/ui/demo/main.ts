@@ -692,7 +692,7 @@ for (const el of app.querySelectorAll<HTMLElement>(".panel")) {
       filter: {
         label: "Category",
         allLabel: "All categories",
-        multiple: { countLabel: (count) => `${count} categories` },
+        multiple: true,
         value: (row) => row.category,
         options: [
           { value: "Drinks", label: "Drinks" },
@@ -769,6 +769,7 @@ for (const el of app.querySelectorAll<HTMLElement>(".panel")) {
 
   const multi = el.querySelector<HTMLElementTagNameMap["wt-combobox"]>(".demo-multi-combobox")!;
   multi.options = DEMO_TAGS;
+  multi.values = ["dairy-free", "gluten-free", "vegan"];
   multi.searchPlaceholder = "Search or add new";
   multi.addEventListener("wt-combobox-add", ((e: CustomEvent<{ text: string }>) => {
     const option = { value: e.detail.text.toLowerCase(), label: e.detail.text };

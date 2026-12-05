@@ -20,7 +20,7 @@ import type { DashboardApi } from "../api/client.js";
 import type { JobRole, PersonEditDetails, AccessRole, PersonSummary } from "../api/staff-api.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { accessRoleName, statusName } from "../i18n/domain.js";
-import { fill, t } from "../i18n/t.js";
+import { t } from "../i18n/t.js";
 import { refusedField } from "./person-form.js";
 import { sameValue } from "./product-editor-model.js";
 
@@ -39,22 +39,15 @@ export class PersonEdit extends LitElement {
   static override styles = [
     baseStyles,
     css`
+      wt-modal {
+        --wt-form-max-width: none;
+      }
       .fields {
         display: grid;
         gap: var(--wt-space-4);
       }
-      .access-tags {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--wt-space-2);
-      }
-      [data-access-role] {
-        display: inline-flex;
-        align-items: center;
-        gap: var(--wt-space-2);
-        padding: var(--wt-space-2);
-        border: 1px solid var(--wt-color-border);
-        border-radius: var(--wt-radius-sm);
+      .access-roles {
+        margin-block-start: var(--wt-space-4);
       }
       .job-roles {
         padding-top: var(--wt-space-4);
@@ -542,50 +535,31 @@ export class PersonEdit extends LitElement {
   #accessRolesEditor() {
     if (!this.canAdminister) return nothing;
     const save = saveActionState(this.#accessScope);
+    const changeable = this.accessRoles.filter((role) => this.#canGrant(role));
+    const locked = this.accessRoleIds.filter((id) => !changeable.some((role) => role.id === id));
     return html`<section
       class="fields access-roles"
       data-test="access-roles"
       @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.shadowRoot!.querySelector<HTMLElement>("[data-test=save-access-roles]"))}
     >
-      <div class="access-tags">
-        ${
-          this.accessRoleIds.length
-            ? this.accessRoleIds.map((id) => {
-                const role = this.accessRoles.find((r) => r.id === id);
-                return html`<span data-access-role=${id}
-                  >${role ? accessRoleName(role) : id}${
-                    role && this.#canGrant(role)
-                      ? html`<wt-button
-                          variant="secondary"
-                          aria-label=${`${t("action.remove")} ${accessRoleName(role)}`}
-                          ?disabled=${this.busy || this.accessRolesBusy}
-                          @click=${(event: Event) => {
-                            event.stopPropagation();
-                            this.accessRoleIds = this.accessRoleIds.filter((value) => value !== id);
-                            this.#accessScope?.changed();
-                          }}
-                          >${t("action.remove")}</wt-button
-                        >`
-                      : nothing
-                  }</span
-                >`;
-              })
-            : html`<span>${t("person.no_access_role")}</span>`
-        }
-      </div>
       <wt-combobox
         multiple
         name="accessRoles"
-        .countLabel=${(count: number) => fill("person.access_roles_selected", { count: String(count) })}
         label=${t("person.access_roles")}
-        .values=${this.accessRoleIds.filter((id) => this.accessRoles.some((r) => r.id === id && this.#canGrant(r)))}
-        .options=${this.accessRoles.filter((r) => this.#canGrant(r)).map((r) => ({ value: r.id, label: accessRoleName(r) }))}
+        placeholder=${t("person.no_access_role")}
+        searchPlaceholder=${t("categories.combobox_search")}
+        noResultsLabel=${t("categories.combobox_no_results")}
+        .values=${this.accessRoleIds}
+        .options=${[
+          ...changeable.map((role) => ({ value: role.id, label: accessRoleName(role) })),
+          ...locked.map((id) => {
+            const role = this.accessRoles.find((entry) => entry.id === id);
+            return { value: id, label: role ? accessRoleName(role) : id, disabled: true };
+          }),
+        ]}
         ?disabled=${!this.accessRolesLoaded || this.busy || this.accessRolesBusy}
         @wt-change=${(event: CustomEvent<{ values: string[] }>) => {
           event.stopPropagation();
-          const locked = this.accessRoleIds.filter(
-            (id) => !this.accessRoles.some((r) => r.id === id && this.#canGrant(r)),
-          );
           this.accessRoleIds = [...new Set([...locked, ...event.detail.values])].sort();
           this.#accessScope?.changed();
         }}

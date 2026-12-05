@@ -4070,9 +4070,7 @@ export class PrintersScreen extends LitElement {
           preserveOrder: true,
           label: t("printers.invoice_printer_paper"),
           allLabel: t("printers.filter_paper_all"),
-          multiple: {
-            countLabel: (count) => fill("printers.filter_paper_count", { count: String(count) }),
-          },
+          multiple: true,
           value: paperOf,
           options: [
             { value: "58mm", label: t("printers.paper_roll_58") },
@@ -4102,9 +4100,7 @@ export class PrintersScreen extends LitElement {
         filter: {
           label: t("printers.last_seen_by"),
           allLabel: t("printers.filter_agent_all"),
-          multiple: {
-            countLabel: (count) => fill("printers.filter_agent_count", { count: String(count) }),
-          },
+          multiple: true,
           value: (r) => this.#printerAgentOf(r).id,
           options: agentOptions,
         },
@@ -4362,9 +4358,7 @@ export class PrintersScreen extends LitElement {
         filter: {
           label: t("printers.job_printer"),
           allLabel: t("printers.filter_printer_all"),
-          multiple: {
-            countLabel: (count) => fill("printers.filter_printer_count", { count: String(count) }),
-          },
+          multiple: true,
           value: (j) => j.printerId,
           options: printerOptions,
         },
@@ -4394,9 +4388,7 @@ export class PrintersScreen extends LitElement {
           preserveOrder: true,
           label: t("printers.status"),
           allLabel: t("printers.filter_status_all"),
-          multiple: {
-            countLabel: (count) => fill("printers.filter_status_count", { count: String(count) }),
-          },
+          multiple: true,
           value: jobStatus,
           options: JOB_STATUSES.map((status) => ({ value: status, label: jobStatusName(status) })),
         },

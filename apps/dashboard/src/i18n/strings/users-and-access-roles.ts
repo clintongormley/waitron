@@ -174,7 +174,6 @@ export const catalanUsersAndAccessRoles = {
   "person.job_roles": "Rols de feina",
   "person.job_roles_hint": "Assignen la persona als torns i als dispositius que admeten la feina",
   "person.save_job_roles": "Desa els rols de feina",
-  "person.access_roles_selected": "{count} seleccionats",
   "person.access_roles": "Rols d’accés: què pot fer",
   "person.no_access_role": "Sense rol d’accés",
   "person.save_access_roles": "Desa els rols d’accés",

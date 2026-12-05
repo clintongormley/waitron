@@ -40,8 +40,6 @@ export class HomeShortcutPicker extends LitElement {
   /** What the scope last committed; kept through a disconnect so a choice made before it counts. */
   #saved: string[] = [];
   #scope?: DraftScope<string[]>;
-  readonly #countLabel = (count: number) =>
-    t("home.selected_count").replace("{count}", String(count));
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -109,7 +107,6 @@ export class HomeShortcutPicker extends LitElement {
         searchPlaceholder=${t("categories.combobox_search")}
         noResultsLabel=${t("categories.combobox_no_results")}
         placeholder=${t("home.choose_shortcuts")}
-        .countLabel=${this.#countLabel}
         .options=${this.options}
         .values=${this.#offered()}
         error=${fieldError}

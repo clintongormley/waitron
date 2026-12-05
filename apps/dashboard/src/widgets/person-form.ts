@@ -22,7 +22,7 @@ import type { DashboardApi } from "../api/client.js";
 import type { AccessRole } from "../api/staff-api.js";
 import { codeMessage } from "../i18n/codes.js";
 import { accessRoleName } from "../i18n/domain.js";
-import { currentLocale, fill, t } from "../i18n/t.js";
+import { currentLocale, t } from "../i18n/t.js";
 
 type PersonInput = Parameters<DashboardApi["createPerson"]>[0];
 
@@ -298,7 +298,6 @@ export class PersonForm extends LitElement {
           label=${t("person.access_roles")}
           multiple
           placeholder=${t("person.no_access_role")}
-          .countLabel=${(count: number) => fill("person.access_roles_selected", { count: String(count) })}
           ?disabled=${this.busy}
           search="auto"
           searchPlaceholder=${t("categories.combobox_search")}
