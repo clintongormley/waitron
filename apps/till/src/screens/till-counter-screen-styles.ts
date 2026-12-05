@@ -6,6 +6,7 @@ import { LANDSCAPE_PHONE } from "../widgets/chooser-styles.js";
 import { customItemTileStyles } from "../widgets/menu-tiles.js";
 import { draftSlotStyles } from "../widgets/draft-row-open.js";
 import { orderColumnShared } from "./order-columns.js";
+import { receiptStatusStyles } from "../widgets/service-period.js";
 
 export const counterScreenStyles = [
   baseStyles,
@@ -15,6 +16,7 @@ export const counterScreenStyles = [
   tableMenuSheetStyles,
   menuTileStyles,
   customItemTileStyles,
+  receiptStatusStyles,
   orderColumnShared(
     ":host([wide]) .sale-grid",
     ":host([wide]) till-tender-pay::part(order-foot)",
@@ -106,10 +108,12 @@ export const counterScreenStyles = [
       white-space: normal;
       overflow-wrap: anywhere;
     }
+    .counter-heading p {
+      color: var(--wt-color-text-muted);
+    }
     .counter-heading p,
     [data-receipt-status] {
       margin: 0;
-      color: var(--wt-color-text-muted);
       font-size: var(--wt-font-size-sm);
       font-weight: var(--wt-font-weight-normal);
     }

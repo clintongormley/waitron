@@ -11,6 +11,7 @@ import {
   mountWidget,
   servedMenus,
   showCounterMenu,
+  tokenColour,
 } from "../widgets/test-helpers.js";
 import "./till-counter-screen.js";
 
@@ -207,9 +208,10 @@ for (const kind of ["counter", "table"] as const) {
     expect(status.textContent!.trim()).toBe("Open · until 02:00");
     expect(el.shadowRoot!.querySelector("till-keep-open")).toBeNull();
     expect(el.shadowRoot!.querySelector("[data-service-zone]")?.textContent).toContain("Garden");
-    expect(el.shadowRoot!.querySelector("[data-receipt-status]")?.textContent).toContain(
-      "Receipt printer status unknown",
-    );
+    const receiptStatus = () => el.shadowRoot!.querySelector("[data-receipt-status]");
+    const warning = tokenColour(host, "--wt-color-warning");
+    expect(receiptStatus()?.textContent).toContain("Receipt printer status unknown");
+    expect(getComputedStyle(receiptStatus()!).color).toBe(warning);
     const screen = el as typeof el & {
       receiptEquipment: { id: string; name: string; available: boolean } | null | undefined;
     };
@@ -222,9 +224,8 @@ for (const kind of ["counter", "table"] as const) {
     ] as const) {
       screen.receiptEquipment = equipment;
       await el.updateComplete;
-      expect(el.shadowRoot!.querySelector("[data-receipt-status]")?.textContent?.trim()).toBe(
-        expected,
-      );
+      expect(receiptStatus()?.textContent?.trim()).toBe(expected);
+      expect(getComputedStyle(receiptStatus()!).color).toBe(warning);
     }
     screen.receiptEquipment = { id: "receipt", name: "Front printer", available: true };
     await el.updateComplete;

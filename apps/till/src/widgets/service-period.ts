@@ -3,7 +3,14 @@ import type { MenuState } from "../api/client.js";
 import type { RoleEquipment } from "../api/device-session-api.js";
 import { t } from "../i18n/t.js";
 
+export const receiptStatusStyles = css`
+  [data-receipt-status] {
+    color: var(--wt-color-warning);
+  }
+`;
+
 export const servicePeriodStyles = css`
+  ${receiptStatusStyles}
   .service-period {
     display: flex;
     flex-wrap: wrap;

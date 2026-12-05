@@ -1766,9 +1766,10 @@ head. The printing problem is one row at every width, on `--wt-color-notice-warn
 again), rounded in the menu sheet's header and elsewhere a band with a bottom border. Its words
 wrap within their own column and **Reprint** stays at the row's end. The side-by-side header shows
 the service and zone, and shows receipt-printer status when it is unknown, unconfigured or
-unavailable. The narrow menu header shows a closed zone (`[data-zone-closed]`), muted at
-`--wt-font-size-sm`, because it stops ordering and the sheet shows it nowhere else. A closed
-department shows as the menu box's "No menu on" and its panel's Now "Closed". The menu box (`till-menu-switcher`) is a `wt-row-actions` with
+unavailable. Of those status lines, the narrow menu header shows only a closed zone
+(`[data-zone-closed]`), muted at `--wt-font-size-sm`, because it stops ordering and the sheet shows
+it nowhere else. A closed department shows as the menu box's "No menu on" and its panel's Now
+"Closed". The menu box (`till-menu-switcher`) is a `wt-row-actions` with
 `opens-below`, `stays-below`, `starts-at-top` and `fit-trigger`, styled as the bill box (`apps/till/src/widgets/dropdown-box-styles.ts`):
 44 px, outlined, on the surface, the menu's name bold and `dropdownBoxChevron` (`wt-icon`'s
 `dropdown-chevron`, 12 wide in a 20 square, which the bill box ends in too), at every width, drawn
@@ -8392,8 +8393,9 @@ Change dish changes its details or increases its count.
 
 On the Counter and the side-by-side table screen, the status row above the menu or selected list
 shows the service and zone. Both screens show receipt-printer status when it is unknown,
-unconfigured or unavailable. The narrow table screen's rising menu shows only a closed zone. A
-closed department shows as its menu box's "No menu on". The existing equipment poll supplies changes.
+unconfigured or unavailable. The printer line uses the warning colour. The narrow table screen's
+rising menu shows only a closed zone. A closed department shows as its menu box's "No menu on".
+The existing equipment poll supplies changes.
 
 Park opens a small dialog for an optional name. Blank sends no label, preserving the existing
 order number and retrieved-name handling; it does not create a timestamp name. Park is available
