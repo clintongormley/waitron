@@ -2017,8 +2017,8 @@ describe("a free item holding its share of the price paid", () => {
 
 describe("a correction's receipts", () => {
   // Salad €10.00 with 10% off and a water €2.00, eaten here and paid €11.00; then €3.00 given back,
-  // corrected as `fileCorrectionIn` files it. A receipt's €3.00 restates it; `fullInvoice` bills
-  // it as a full invoice, whose correction files by differences.
+  // with the lines `fileCorrectionIn` files: restated on a receipt; with `fullInvoice`, a full
+  // invoice whose correction is seeded by differences.
   async function corrected({ fullInvoice }: { fullInvoice: boolean }): Promise<string> {
     const { billId } = await billWith(venue, [{ name: "Salad" }, { name: "Water" }]);
     const saladId = await lineIdOf(venue, billId, 1);

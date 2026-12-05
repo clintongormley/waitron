@@ -209,8 +209,8 @@ export async function giveBackCash(
 }
 
 /** Files a correction by differences of `gross` off the full invoice `saleId` (off its lines
- * `lineIds`, or off the whole sale without them), as one filed before full invoices were restated,
- * so the invoice's later corrections file by differences too. */
+ * `lineIds`, or off the whole sale without them), so the invoice's later corrections file by
+ * differences too. */
 export async function seedFullInvoiceCorrectionByDifferences(
   venue: CorrectingVenue,
   saleId: SaleId,

@@ -325,7 +325,6 @@ export async function recordCorrection(
         })
       : null;
   const lines = standing?.lines ?? input.lines;
-  // The stored `sales.vat_breakdown` and the filed breakdown are this one value.
   const vatBreakdown =
     derived ??
     wholeInvoiceBreakdown(
@@ -386,8 +385,8 @@ export async function recordCorrection(
     });
   }
 
-  // A correction of the receipt a replacement replaced is not a version of the replacement, which
-  // files the receipt's first figures: a correction of the replacement then files by differences.
+  // A correction of the invoice a replacement replaced is not a version of the replacement, which
+  // files the invoice's first figures: a correction of the replacement then files by differences.
   const restating =
     earlier.corrections.every(
       (row) => row.restatesSaleId !== null && row.correctsSaleId === correctsSaleId,

@@ -327,8 +327,8 @@ _2026-11-28 ([design](../superpowers/specs/2026-11-28-corrections-by-substitutio
 zero is a substitution (`TipoRectificativa` "S") naming the latest version, R5 for a ticket and R1 for a
 full invoice; one that takes it to zero stays by differences. Receipts are corrected this way since A1642
 PR 3, and full invoices since A1642 PR 4, with an R1 on `full_corrective` naming the stored customer. A
-correction also files by differences after a correction by differences, after a correction of the receipt a Q37
-replacement replaced, when it would state a rate the receipt was never sold at, when a restated rate
+correction also files by differences after a correction by differences, after a correction of the invoice a
+replacement replaced, when it would state a rate the invoice was never sold at, when a restated rate
 would be one the record check refuses (below zero, VAT on no base, no VAT on a base whose VAT rounds to a
 cent, VAT 10.00 or more from base × rate, where the check refuses more than 10.00; watcher, 5 Dec 08:18 and 11:17), when the restated total
 reaches 100,000,000.00, or when its lines would take a line past its price. The receipt printer's paper,
@@ -360,7 +360,7 @@ series, taxpayer domicile, filed receipt data and replay, original/duplicate pri
 status and retry, staff handover confirmation, invoice lookup, and reporting. Paper and till
 omit the venue address when an F1 shows its filed taxpayer domicile; phone/email and the
 F2/absent-domicile controls remain. Refund on an F1 files an R1 (CORRECT-FULL-INVOICE PR 2a), by
-substitution while it leaves the invoice above zero (A1642 PR 4) and by differences to zero, and a dish's money given back with Cancel and refund goes on that R1 too (PR 2b). Since A1643
+substitution while it leaves the invoice above zero, except in the cases the 2026-11-28 note above lists (A1642 PR 4), and by differences to zero, and a dish's money given back with Cancel and refund goes on that R1 too (PR 2b). Since A1643
 PR 2, **Nothing was served** on a printed F1 files an R1 to zero and **Reopen bill** an R4 to zero,
 the reopened bill starting as a full invoice for the same customer. Since A1643 PR 3, **Pay for
 items** on a printed F1 reopens it the same way, and the person paid out gets a full invoice for the

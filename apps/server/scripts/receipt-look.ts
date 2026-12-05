@@ -601,7 +601,8 @@ const deferred = (
   result: { ...input.result, tender: { method: "deferred" }, owed: input.result.total },
   deferredPayment: { account },
 });
-// An R1 is by differences: it gives back the two waters, and a corrective records no tender.
+// An R1 by differences, as filed after an earlier correction by differences: it gives back the two
+// waters, and a corrective records no tender.
 const correctiveIn = (locale: string): ReceiptDocumentInput => {
   const input = fixture(locale);
   const water = input.result.lines[1]!;

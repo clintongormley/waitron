@@ -175,6 +175,8 @@ Whether covered dishes may also be left off a full invoice: "it can, confirmed" 
 
   > **2026-11-28:** "by differences" here describes what Waitron does today. Under the owner's decision of 28 November, still to be built, money given back that leaves the full invoice above zero will be filed as an R1 by substitution, carrying the corrected figures and the figures it replaces; money given back that takes it to zero stays by differences (question 15). Whether R1 is right for both causes is still the question here.
 
+  > **2026-12-05:** built: money given back that leaves a full invoice above zero is now filed as an R1 by substitution (A1642 PR 4); to zero it stays by differences.
+
 **The owner's answers, 18 November 2026** (quoted as written; the adviser will come back with more details):
 
 - A table given its meal free: "The question is is it for autoconsumo. So you invite an instagrammer to eat for free, or you reward a loyal customer, or you give somebody a free meal because they had a bad experience, and all of that could be considered marketing, not autoconsumo, ie something that helps your business. Feeding your employee is also not autoconsumo. However, inviting somebody in exchange for services would be considered autoconsumo and would attract VAT. Saying that our margin is 30% so our cost is 70% gives you a basis for working out the VAT to invoice. However, if it isn't autoconsumo, then theoretically you shouldn't get the VAT back on the raw ingredients! This is way too complex for us to handle automatically in Waitron, instead this should be part of some report that we make available to the accountant to decide what to do."

@@ -121,7 +121,8 @@ takes it to zero stays by differences (D3). Until that plan lands, PR 2a's R1 by
 runs._
 
 _2026-12-05: built by A1642 PR 4 ([substitution plan](../plans/2026-11-28-substitution-1-correctives.md),
-"PR 4"): a give-back that leaves a full invoice above zero files an R1 "S"._
+"PR 4"): a give-back that leaves a full invoice above zero files an R1 "S", except where `recordCorrection`
+files by differences (the cases `docs/backlog/fiscal.md` lists in its 2026-11-28 note)._
 
 **The customer on it.** AEAT refuses an R1 without a customer block: «1189 = Si TipoFactura es F1 o
 F3 o R1 o R2 o R3 o R4 el bloque Destinatarios tiene que estar cumplimentado.» (AEAT's validations
