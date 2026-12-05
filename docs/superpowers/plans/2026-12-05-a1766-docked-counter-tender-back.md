@@ -19,14 +19,15 @@ refund acknowledgments keep their later slices. The amounts and payment requests
    clear the lock, then check one Back leaves Pay. In a separate docked Cash case, open
    confirmation with a typed tender. Back preserves the tender, and Keep editing at the next
    Back holds Cash and its address. Reopen confirmation, withdraw Cash and check Pay’s
-   address and Back to the order. During the wide recording verify the order pane’s Back
-   if it is available during confirmation. Spy on history writes and check the recorded
+   address and Back to the order. The order pane’s Back is inaccessible during
+   confirmation because Pay opens with `showModal()` (`packages/ui/src/components/wt-dialog.ts:470`). Spy on history writes and check the recorded
    payment calls at each tested exit. Run the new cases first and observe the wrong addresses.
 3. In `apps/till/src/widgets/bill-pay-dialog.ts`, let the existing `payHistory` callbacks track
    these three children in docked Counter too. Remove `#separatePay` from the second-card
    Escape and entry checks, Other card machine entry, confirmation entry and confirmation
    cleanup when Cash is withdrawn. Keep the existing new-preview, tender, busy and lock
-   checks, and the inset guard for the other children. Use the existing leave and retirement
+   checks, and keep the inset guard for QR (336), Items (554 and 572), Paid (1533) and
+   refund acknowledgment (1564) at the reviewed base. Use the existing leave and retirement
    callbacks and `till-navigation.ts`’s existing parent traversal and stale Forward handling.
 4. Run the full Counter payment-window file. In `till-app-handheld-pay.test.ts`, run “browser
    Back from confirmation returns through” and “Other card machine keeps its operation

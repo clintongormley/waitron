@@ -7313,17 +7313,15 @@ button returns to the screen that opened it. After a reload or direct link, that
 the current entry.
 At a table, Pay, Split equally and the guest's share add steps under `/payment/`. Back from
 the share returns to Split equally, then to Pay and the bill. Leaving Pay with an edited amount
-asks whether to keep editing. Cash adds `/payment/cash` to the table or separate Counter Pay
-address. At a table and in separate Counter Pay, Other card machine and the confirmation over
-either method add `/payment/other-card` and `/payment/confirm`. Back and Escape from confirmation
-return to the method, with a discard question for an edited tip. Back and Escape from the method
-return to Pay, the same guest's share or the dish review you opened the method from. Items and
-its review add `/payment/items` and `/payment/items-review` at a table and in separate Counter Pay.
-Back and Escape take you from review to Items and then Pay, keeping your picks. The discard
-question on an edited payment method keeps the choices on the screen beneath it. In those same
-Pay windows, the second-card question adds `/payment/second-card`. Back and Escape return
-to the same form with its choices intact. **Take another** removes the question’s step before
-continuing the payment. QR adds `/payment/qr` from the full Pay form and its confirmation,
+asks whether to keep editing. At a table and at the Counter, Cash and Other card machine add
+`/payment/cash` and `/payment/other-card`. Confirmation over either method adds `/payment/confirm`.
+Back and Escape return from confirmation to the method, with a discard question for an edited tip.
+Back and Escape from the method return to the screen you opened it from. If you choose Keep editing,
+your choices stay on the method’s screen. The second-card question adds `/payment/second-card`.
+Back and Escape return to the same form with its choices intact. **Take another** removes the
+question’s step before continuing the payment. Items and its review add `/payment/items` and
+`/payment/items-review` at a table and in separate Counter Pay. Back and Escape take you from
+review to Items and then Pay, keeping your picks. QR adds `/payment/qr` from the full Pay form and its confirmation,
 including the part-paid form opened from Find a bill. The camera adds the same step from the
 second-card question or from a confirmation with its own step. Back, Escape and the camera’s
 Back button return to the screen beneath it with its choices intact. A scan removes the
