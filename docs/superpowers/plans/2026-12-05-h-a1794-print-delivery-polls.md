@@ -17,22 +17,32 @@ kitchen-board read deadlines and arrow keys have their own slices.
   target, session and visit. On the first tick, take the callback and stop the clock before
   invoking it. The callback keeps `#ticketIsCurrent` and the existing paired reads. Their
   outcomes can schedule the next tick, including a late failure of the receipt-print read.
-  Keep `stopDeliveryReread()` clearing both the clock and the callback.
+  Keep `stopDeliveryReread()` clearing both the clock and the callback. `liveGate` runs on a
+  fixed interval, while this delay restarts after each result that needs another read. Record
+  the one-tick use in the `TickingClock` entry in `docs/developers/shared-pieces.md`.
 - In `docs/backlog.md`, remove both delivery views from the remaining work once they share
   the clock. Estimate about 30 product lines added and 20 removed, and 25 test and guard
-  lines added and 15 removed. Budget three hours to an open PR.
+  lines added and 15 removed, plus about 25 lines for the Dashboard bill-switch case below.
+  Budget three hours to an open PR.
 
 ## Verification
 
 1. Start red with `pnpm exec vitest run scripts/shared-display-clocks.test.ts`. Remove the
    Dashboard dialog's interval exception and extend the Till check to reject literal
    `setTimeout` in `till-document-delivery.ts`. Expect each old call to fail its check.
-   The guard reads source text and misses aliases and indirect calls.
+   The Till timeout check reads that one file. Both checks read source text and miss aliases
+   and indirect calls.
 2. Repeat that guard after the change. Run the existing Dashboard
    `src/widgets/order-detail-dialog.delivery.test.ts` cases for passive reads, live events,
-   errors, terminal status, close and detach. Run Till `src/till-app.invoice-printer-choice.test.ts`,
-   `src/till-app.document-printer-choice.test.ts` and `src/screens/ticket-delivery.test.ts`.
-   Point the two Till suites' five-second timer shims at the interval used by `TickingClock`.
-   Keep their assertions for disconnected retries, late receipt-print failure and live recovery.
-3. Run the queue's unchanged fiscal and published-menu checks. Review the branch and use the
-   normal hook and current-head CI before landing.
+   errors, terminal status and detach. Switch from a queued bill before its first tick and
+   assert the new bill reads only after its own five seconds. Advancing past the old deadline
+   must produce no passive read.
+3. In `src/till-app.test.ts`, add interval and clear-interval to the existing `soldF1` fake
+   timers. Run its `a full invoice's delivery on the sale view` block to check the 4,999 ms and
+   5,000 ms boundary, close, retries and handover. In `src/till-app.invoice-printer-choice.test.ts`
+   and `src/till-app.document-printer-choice.test.ts`, point the existing five-second timer shims
+   at intervals. Run both files and keep their assertions for disconnected retries, late
+   receipt-print failure and live recovery.
+4. Run unchanged `write-path.e2e.test.ts`, `inmutabilidad.test.ts`, `till-api.sell-published.test.ts`
+   and `till-app-menu-refresh.test.ts`. Review the branch and use the normal hook and current-head
+   CI before landing.
