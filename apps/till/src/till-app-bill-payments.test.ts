@@ -10560,7 +10560,7 @@ it("offers whole payment on a presented bill that already has an invoice", async
   order.shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!.click();
   await flush(el);
   const whole = el.shadowRoot!.querySelector("till-presented-pay-dialog")!.shadowRoot!;
-  expect(whole.querySelector("[data-presented-pay-take]")).not.toBeNull();
+  expect(whole.querySelector("[data-quiet-pay-cash]")).not.toBeNull();
   expect(whole.querySelector("[data-presented-pay-parts]")).toBeNull();
 });
 

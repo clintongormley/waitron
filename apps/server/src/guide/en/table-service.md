@@ -1411,6 +1411,9 @@ the connected reader or **Cash** to enter what the guest handed over. Choose **C
 card machine** to record a payment you already took on a separate machine. If the window asks for
 a payment method, select it, choose **Continue** and check the amount on the confirmation.
 
+For a presented bill, open **Pay** and check **To pay**. To record a payment you took on another
+machine, choose **Other card machine**, enter the available details and choose **Take payment**.
+
 **A bill paid more than it comes to.** A bill can take more than it comes to, for example a
 contribution followed by dishes paid on a bill of their own. It then says how much more and
 offers **Refund €5.00**. The refund window opens over the bill with a payment and amount already

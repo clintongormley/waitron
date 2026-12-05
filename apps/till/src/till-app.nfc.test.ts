@@ -17,7 +17,6 @@ import { setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
 import type { BillPaymentRequest, BillPaymentResult } from "./api/payments-api.js";
 import type { DeviceEquipment } from "./api/device-session-api.js";
-import type { TillPayEquipment } from "./widgets/pay-equipment.js";
 import { mountWidget } from "./widgets/test-helpers.js";
 import {
   balanceOf,
@@ -939,15 +938,8 @@ describe("the pay sheet's NFC button", () => {
     el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>(
       "till-bill-pay-dialog, till-presented-pay-dialog",
     )!;
-  /** Allow NFC: in Pay's device sheet on a bill, in the folded row on a presented bill. */
-  async function nfcButton(el: TillApp): Promise<HTMLElement | null> {
-    await sheet(el).updateComplete;
-    if (sheet(el).localName === "till-bill-pay-dialog")
-      return (await openDeviceSheet(el)).shadowRoot!.querySelector<HTMLElement>("[data-pay-nfc]");
-    const row = sheet(el).shadowRoot!.querySelector<TillPayEquipment>("till-pay-equipment")!;
-    await row.updateComplete;
-    return row.shadowRoot!.querySelector<HTMLElement>("[data-pay-nfc]");
-  }
+  const nfcButton = async (el: TillApp) =>
+    (await openDeviceSheet(el)).shadowRoot!.querySelector<HTMLElement>("[data-pay-nfc]");
   /** The sheet's notice: in Pay's device sheet while it is open, else in the pay sheet. */
   const payNotice = (el: TillApp) =>
     deviceSheet(el)?.shadowRoot!.querySelector("[data-pay-notice]") ??
