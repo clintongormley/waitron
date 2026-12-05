@@ -51,7 +51,7 @@ export async function seedReturnedCardSale(
 /**
  * What an old box returning its records brings for a bill it sold: its sale, invoice 1 of a series
  * `OLD-<billId>` of its own, with no `working_order_id`, copying `templateSaleId`'s figures with
- * `total`, `issuedAt` and `issuedOffsetMinutes` in place of the template's when given; the sale's
+ * `total`, `issuedAt`, `issuedOffsetMinutes` and `vatBreakdown` in place of the template's when given; the sale's
  * bill recorded in `returned_sale_bills` unless `linked` is false; and a tender by `method` (cash
  * unless given) and the sale's settlement unless `settled` is false. Returns the sale's id.
  */
@@ -67,6 +67,7 @@ export async function seedReturnedSale(
     settled?: boolean;
     linked?: boolean;
     method?: "cash" | "card" | "deferred";
+    vatBreakdown?: { rate: string; base: string; tax: string }[];
   },
 ): Promise<string> {
   const at = "2026-10-16T12:00:00.000Z";
@@ -87,6 +88,7 @@ export async function seedReturnedSale(
     total,
     issuedAt: args.issuedAt ?? template!.issuedAt,
     issuedOffsetMinutes: args.issuedOffsetMinutes ?? template!.issuedOffsetMinutes,
+    vatBreakdown: args.vatBreakdown ?? template!.vatBreakdown,
   });
   if (args.linked !== false)
     await tx.insert(returnedSaleBills).values({ saleId, workingOrderId: args.billId });
