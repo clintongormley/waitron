@@ -673,7 +673,7 @@ On **Counter**, adding the same dish with the same choices adds to its row. Tap 
 the quantity or open **Options** or **Note**. Tap **×** to return to the order. To give two portions
 different notes, tap the chevron beside the row and open each portion separately. Use **Pay** as soon as the guest is ready
 to pay, or **Send** to start preparation first if your counter offers it. Open the sent order from
-**Waiting** to add another round or to take payment. Use your browser’s Back button to close a separate
+**Waiting** to take payment. Use your browser’s Back button to close a separate
 **Pay** window and return to the order. Go back again to leave the order in **Waiting**. On a narrow
 screen, **Menu** opens the dishes and **Order** brings you back to the ticket.
 
