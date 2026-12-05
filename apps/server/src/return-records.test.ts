@@ -48,6 +48,7 @@ import { signAsThisBox } from "./handover-signing.js";
 import { AppError, nodeId as asNodeId } from "@waitron/shared";
 import { caCertPath } from "./box-secrets.js";
 import { mintBoxAuthority, startBoxServer } from "./testing/box-authority.js";
+import { seedPendingCardPayment } from "./testing/bill-payment-fixture.js";
 import { seedReturnedSale } from "./testing/returned-sale.js";
 
 vi.mock("./return-completion.js", async (importOriginal) => {
@@ -2570,7 +2571,12 @@ it("keeps the receipt and the stored invoices when the close fails", async () =>
 it("a resent batch closes nothing more", async () => {
   const billId = await askingTableBill();
   const sold = await oldBoxSells(billId);
-  const app = destination();
+  const events: string[] = [];
+  const app = destination(
+    () => {},
+    suite,
+    (_level, event) => events.push(event),
+  );
   for (let attempt = 0; attempt < 2; attempt++)
     expect(await send(async (url, init) => app.request(String(url), init))).toBe("confirmed");
   expect(received).toEqual(["first", "second", "first", "second"]);
@@ -2579,4 +2585,45 @@ it("a resent batch closes nothing more", async () => {
     marked: true,
     answers: [{ answer: "sold_on_old_box", saleId: sold() }],
   });
+  expect(events).not.toContain("copied_bill.return_close_failed");
+});
+
+it("closes on a later batch a bill whose close failed", async () => {
+  const billId = await askingTableBill();
+  const sold = await oldBoxSells(billId);
+  let readOnly = true;
+  const app = destination(() => {
+    if (readOnly && received.length === 2) throw new AppError("node.read_only", {});
+  });
+  expect(await send(async (url, init) => app.request(String(url), init))).toBe("confirmed");
+  expect(await billState(billId)).toEqual({ status: "open", marked: true, answers: [] });
+
+  readOnly = false;
+  expect(await send(async (url, init) => app.request(String(url), init))).toBe("confirmed");
+  expect(await billState(billId)).toEqual({
+    status: "abandoned",
+    marked: true,
+    answers: [{ answer: "sold_on_old_box", saleId: sold() }],
+  });
+});
+
+it("opens no write for a sold bill that still holds money here", async () => {
+  const billId = await askingTableBill();
+  await seedPendingCardPayment(suite.db, billId);
+  const sold = await oldBoxSells(billId);
+  let writes = 0;
+  const app = destination(() => {
+    writes++;
+  });
+  let posts = 0;
+  expect(
+    await send(async (url, init) => {
+      posts++;
+      return app.request(String(url), init);
+    }),
+  ).toBe("confirmed");
+  expect(sold()).toBeDefined();
+  expect(posts).toBe(2);
+  expect(writes).toBe(posts);
+  expect(await billState(billId)).toEqual({ status: "open", marked: true, answers: [] });
 });

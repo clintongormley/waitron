@@ -8,6 +8,7 @@ import { endCopiedBillAsPaid, recordSoldOnOldBox } from "./copied-bill-answer.js
 import type { Logger } from "./logger.js";
 import { refuseBillPaymentInFlight } from "./till-sale.js";
 import type { OriginConfig } from "./trading-context.js";
+import type { WorkingOrderStatus } from "./working-order-context.js";
 import "./errors.js";
 
 /**
@@ -18,9 +19,9 @@ import "./errors.js";
 async function soldBills(
   db: Database | Transaction,
   billId?: string,
-): Promise<{ billId: string; saleId: string }[]> {
+): Promise<{ billId: string; saleId: string; status: WorkingOrderStatus }[]> {
   const marked = await db
-    .select({ id: workingOrders.id })
+    .select({ id: workingOrders.id, status: workingOrders.status })
     .from(workingOrders)
     .where(
       and(
@@ -55,12 +56,42 @@ async function soldBills(
       where wo.id in (select value from json_each(${JSON.stringify(bills)}))
     ) bill
     order by bill.id`);
-  return rows.flatMap((row) => (row.saleId === null ? [] : [{ ...row, saleId: row.saleId }]));
+  const statuses = new Map(marked.map(({ id, status }) => [id, status]));
+  return rows.flatMap((row) =>
+    row.saleId === null
+      ? []
+      : [{ billId: row.billId, saleId: row.saleId, status: statuses.get(row.billId)! }],
+  );
 }
 
 /** The ids of the table bills the old box sold: {@link closeBillsSoldOnOldBox}'s candidates. */
 export async function billsSoldOnOldBox(db: Database | Transaction): Promise<string[]> {
   return (await soldBills(db)).map(({ billId }) => billId);
+}
+
+/** {@link billsSoldOnOldBox} less the bills something here still holds open ({@link heldHere}). */
+export async function billsToCloseAfterReturn(db: Database): Promise<string[]> {
+  const closable: string[] = [];
+  for (const { billId, status } of await soldBills(db))
+    if (!(await heldHere(db, billId, status))) closable.push(billId);
+  return closable;
+}
+
+/** Whether a payment under way, money held or unsent dishes keep the bill open here. */
+async function heldHere(
+  reader: Transaction,
+  billId: string,
+  status: WorkingOrderStatus,
+): Promise<boolean> {
+  try {
+    await refuseBillPaymentInFlight(reader, billId, status);
+    await refuseBillHoldingMoney(reader, [billId]);
+    await assertBillHasNoUnsent(reader, billId);
+    return false;
+  } catch (error) {
+    if (error instanceof AppError) return true;
+    throw error;
+  }
 }
 
 /**
@@ -88,14 +119,7 @@ export async function closeBillsSoldOnOldBox(
           })
           .from(workingOrders)
           .where(eq(workingOrders.id, billId));
-        try {
-          await refuseBillPaymentInFlight(part, billId, order!.status);
-          await refuseBillHoldingMoney(part, [billId]);
-          await assertBillHasNoUnsent(part, billId);
-        } catch (error) {
-          if (error instanceof AppError) return false;
-          throw error;
-        }
+        if (await heldHere(part, billId, order!.status)) return false;
         await recordSoldOnOldBox(part, billId, order!.revision, sold.saleId);
         await endCopiedBillAsPaid(part, cfg, billId, order!.partyId);
         return true;
