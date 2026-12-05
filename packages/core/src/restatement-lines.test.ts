@@ -98,13 +98,13 @@ describe("restatesWithinLines", () => {
       vatBreakdown: [{ rate: "21.00", base: "-0.45", tax: "-0.09" }],
     };
     // Nine rows print -0.04 and six -0.03, each within its line's 0.04.
-    expect(() =>
-      refuseRestatementPastLines(
+    expect(
+      restatesWithinLines(
         { rows: lines, vatBreakdown: [{ rate: "21.00", base: "0.45", tax: "0.09" }] },
         [],
         change,
       ),
-    ).not.toThrow();
+    ).toBe(true);
   });
 
   it("leaves a row naming a line not on the invoice to its own refusal", () => {
