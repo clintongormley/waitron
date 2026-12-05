@@ -301,10 +301,10 @@ otherwise, and core refuses the wrong series before a number is taken
 [the answers](../compliance/2026-11-15-adviser-answers.md))._
 _2026-11-26: Give money back files a correction by differences against a full invoice (an R1) on
 `full_corrective` (CORRECT-FULL-INVOICE PR 2a)._
-_2026-11-28: planned, not built ([design](../superpowers/specs/2026-11-28-corrections-by-substitution-design.md), D1 to D3): a correction that leaves an invoice above
+_2026-11-28: built for receipts (A1642 PR 3); full invoices follow ([design](../superpowers/specs/2026-11-28-corrections-by-substitution-design.md), D1 to D3): a correction that leaves an invoice above
 zero becomes a substitution (`TipoRectificativa` "S") naming the latest version, R5 for a ticket
-and R1 for a full invoice; one that takes it to zero stays by differences. Today's code still
-corrects by differences. A1642 PR 1a adds the `sales` columns and database rules for such a
+and R1 for a full invoice; one that takes it to zero stays by differences. A full invoice is still
+corrected by differences until PR 4. A1642 PR 1a adds the `sales` columns and database rules for such a
 restatement and lets the fiscal backend's `recordCorrection` carry one; nothing in the product files one yet.
 A1642 PR 1a2 makes the database and core refuse any corrective of a corrective other than of a
 replacement. A1642 PR 1b lets core's `recordCorrection` store such a restatement and hand it to the fiscal
@@ -315,9 +315,8 @@ the corrected bill. A1642 PR 2b makes the receipt printer's paper print the amou
 correction and a Reduction row for money given back that names no dish. Since 2026-12-05 (A1643 PR 5a)
 the A4 page, which the emailed copy uses and the PDF download uses when it has no ticket drawing, prints a
 restatement's lines and total as the receipt printer's paper does, but it still prints 0.00 as the amount
-of the correction (`apps/server/src/invoice-layout.ts`), so PR 3 files no restatement for a receipt while
-that copy prints that way; no route files a receipt's restatement yet (PR 5a's customer change files
-one for a full invoice)._
+of the correction (`apps/server/src/invoice-layout.ts`). A1642 PR 3 files a receipt's correction by substitution when the receipt stays above zero and
+every earlier correction restated that same receipt (not one a Q37 replacement replaced), and prints the corrected bill on the receipt printer's paper._
 _2026-12-03: A1642 PR 2c makes the **Invoices** page (Sales and tax) and its month download show a restatement as
 filed (its corrected total and VAT split, naming the version it replaces) and name the latest version on a
 correction by differences; the accountant sheet keeps the change and labels it a corrective by substitution._
@@ -983,6 +982,17 @@ Also open, from before A802:
 - **The derived correction path**, which works out VAT by rounding, checks almost nothing against
   the invoice: a −12.00 corrective whose lines came to −12.10 was accepted (from `e56323007c`, #982;
   the runs in the [A802 slice 3 plan](../superpowers/plans/2026-11-10-a802-correction-history.md)).
+- **A share given back from a dish in one of two divided set menus prints spread over both**
+  (watcher, 2026-12-05 04:21, A1642 PR 3 point 4 (b)). On a corrected receipt, 1.00 given back off a
+  Burger in Menu A at 10% prints as 0.65 off Menu A and 0.35 off Menu B at 21%
+  (`withRestatedDiscounts`, `apps/server/src/restated-receipt-lines.ts`, through core's
+  `setMenuPartsLeft`); the VAT table and the filing are right. The fix chosen is (a): at sale, link
+  each filed set-menu dish row to its order line in `sale_line_dishes`, which needs no migration.
+  Today only `linkSaleDishes` (`apps/server/src/order-portions.ts`) writes that table, for dishes
+  bound to a portion, and two places read it: `cancellation-refund-value.ts` (a cancelled dish's
+  refund value) and `setMenuRows` in `wrong-vat-rates.ts`, which already reads set-menu dish rows
+  through it and would see the new links. No other product code under `apps/` or `packages/` names the
+  table (a search for `saleLineDishes` and `sale_line_dishes`, 2026-12-05), so no kitchen count or dish report reads it.
 
 ## "No tax (0%)" is an open fiscal question, and it must be answered before the first live filing
 
