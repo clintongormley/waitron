@@ -71,7 +71,6 @@ import {
   type VoidTarget,
 } from "./working-order-removal.js";
 import { refusePendingPartPayment, refuseRefundInProgress } from "./working-order-edit-state.js";
-import { billTotalOf } from "./adjustment-bill-total.js";
 import {
   discountableRevision,
   giveHeldDiscount,
@@ -190,9 +189,6 @@ export interface Plan {
   changes: Change[];
   /** What is written: `changes`, or on a row, each of its portions' share of them. */
   writes: Change[];
-  /** On a row, every line of each stand-in line the action prices, taken or not: each gets its list
-   * price, as one grouped line does before part of it is carved off (plan D32). */
-  stamped: string[];
   /** The dishes among `writes` read at their a la carte price and written out of their set menus
    * (A1515-3 D31); one the action takes nothing off can be grouped straight back in. */
   released: string[];
@@ -322,6 +318,12 @@ export async function cancelRowMembers(
   return row.membersOf.get(row.dish.id)!.map(({ id }) => id);
 }
 
+/** The bill's total now, from its rows, and once `drop` comes off it. */
+function rowsTotalLess(rows: readonly Row[], drop: Decimal): { before: Decimal; after: Decimal } {
+  const before = centsToDecimal(rows.reduce((sum, { lineTotal }) => sum + lineTotal, 0));
+  return { before, after: subtractDecimal(before, drop) };
+}
+
 /**
  * Everything an adjustment decides before it writes: the refusals of the bill, the
  * line, the amount and the reason's policy, and the rows it would change. A dish is
@@ -363,7 +365,6 @@ export async function planAdjustment(
   let carve: Carve | null = null;
   let changes: Change[] = [];
   let writes: Change[] | null = null;
-  let stamped: string[] = [];
   const rowSplits: AdjustmentSplit[] = [];
   let row: StandIn | null = null;
   let view: readonly Row[] = rows;
@@ -515,7 +516,6 @@ export async function planAdjustment(
             rowSplits.push({ from: standingFor(standIn)[0]!.id, to: takenOf(standIn)[0]!.id });
           }
         }
-        stamped = changes.flatMap((change) => standingFor(change.row).map((one) => one.id));
         writes = changes.flatMap((change) => {
           const portions = handOutRows(
             takenOf(change.row).map((member) => ({
@@ -633,7 +633,6 @@ export async function planAdjustment(
     carve,
     changes,
     writes: written,
-    stamped,
     released: releasedIds,
     rowSplits,
     reduction,
@@ -703,8 +702,7 @@ export async function previewAdjustment(
     swapped ??
     (plan.asked !== null
       ? { before: plan.asked.now, after: plan.asked.after }
-      : (shown ??
-        (await billTotalOf(tx, ask.orderId, plan, ask.action === "cancel" ? reduction : null))));
+      : (shown ?? rowsTotalLess(plan.rows, reduction)));
   await refuseBelowAdvances(tx, ask.orderId, async () => billTotal.after);
   if (ask.action !== "cancel") {
     await refuseOrderOverSimplifiedLimit(tx, cfg, ask.orderId, billTotal.before, billTotal.after);
