@@ -33,7 +33,11 @@ import { deliversAsFullInvoiceSql } from "./invoice-selection.js";
 import { enqueueInvoiceReceipt, type LayOutSaleReceipt } from "./receipt-print.js";
 
 /** Whether an agent can reach `printer` now. */
-export type PrinterSeen = (printer: { transport: string; localKey: string | null }) => boolean;
+export type PrinterSeen = (printer: {
+  id: string;
+  transport: string;
+  localKey: string | null;
+}) => boolean;
 
 /** Queued, or a document whose failed delivery will be tried again. */
 export function isWaiting(job: { kind: string; status: string; attempts: number }): boolean {
@@ -50,6 +54,7 @@ export function isWaiting(job: { kind: string; status: string; attempts: number 
 export function isStuckJob(
   job: { kind: string; status: string; attempts: number },
   printer: {
+    id: string;
     active: boolean;
     deletedAt: string | null;
     transport: string;
@@ -120,6 +125,7 @@ export async function reprintJobOn(
     .select({
       job: printJobs,
       printer: {
+        id: printers.id,
         active: printers.active,
         deletedAt: printers.deletedAt,
         transport: printers.transport,
@@ -177,9 +183,9 @@ export async function reprintJobOn(
       throw new AppError("print_job.printer_unsuitable", { id: jobId, printerId: targetId });
     payload = area.centredOn(printerDots);
   }
-  // The resend below refuses the job unless this ended it.
   if (stuck) {
-    await endMovedPrintJob(tx, jobId);
+    if (!(await endMovedPrintJob(tx, jobId)))
+      throw new AppError("print_job.not_resendable", { id: jobId });
     await endInvoicePrintDeliveries(tx, [jobId], now);
   }
   return resendInvoicePrintJob(tx, layOut, jobId, personId, now, undefined, {

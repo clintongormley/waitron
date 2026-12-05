@@ -1375,20 +1375,23 @@ it("refreshes print queue visibility after fifteen seconds without table changes
   const fetchImpl = vi.fn<(path: string, init: RequestInit) => Promise<Response>>(async () => {
     reads++;
     return new Response(
-      JSON.stringify([
-        {
-          id: "job",
-          printerId: "printer",
-          printerName: "USB",
-          status: "queued",
-          attempts: 0,
-          lastError: null,
-          createdAt: "2026-11-08T12:00:00.000Z",
-          deliveredAt: null,
-          canResend: false,
-          ...(reads === 1 ? {} : { waitReason: "printer.not_visible" }),
-        },
-      ]),
+      JSON.stringify({
+        jobs: [
+          {
+            id: "job",
+            printerId: "printer",
+            printerName: "USB",
+            status: "queued",
+            attempts: 0,
+            lastError: null,
+            createdAt: "2026-11-08T12:00:00.000Z",
+            deliveredAt: null,
+            canResend: false,
+            ...(reads === 1 ? {} : { waitReason: "printer.not_visible" }),
+          },
+        ],
+        moveOffers: [],
+      }),
     );
   });
   const active = vi.fn();
@@ -1415,8 +1418,8 @@ it("refreshes print queue visibility after fifteen seconds without table changes
     await refreshed;
     expect(observed.snapshot.value?.[0]?.waitReason).toBe("printer.not_visible");
     expect(fetchImpl.mock.calls.map((call) => call[0])).toEqual([
-      "/management-api/print-jobs",
-      "/management-api/print-jobs",
+      "/management-api/print-jobs?moveOffers=1",
+      "/management-api/print-jobs?moveOffers=1",
     ]);
     expect(new Headers(fetchImpl.mock.calls[0]![1].headers).has("x-waitron-live")).toBe(false);
     expect(new Headers(fetchImpl.mock.calls[1]![1].headers).get("x-waitron-live")).toBe("1");

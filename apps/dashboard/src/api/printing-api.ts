@@ -319,7 +319,7 @@ export interface PrintJobRow {
   status: PrintJobStatus;
   attempts: number;
   lastError: string | null;
-  waitReason?: "printer.not_visible";
+  waitReason?: "printer.not_visible" | "print_job.could_not_connect";
   kind?: "a4" | "drawer";
   pageDocument?: "invoice" | "receipt" | null;
   printerHold?: string | null;
@@ -329,8 +329,16 @@ export interface PrintJobRow {
   reprintRule: "any" | "wide_enough" | "own";
   /** The other active printers the server would take this printout on. */
   reprintPrinterIds: string[];
-  /** Waiting on a disabled or unseen printer; a reprint elsewhere ends it there. */
+  /** Waiting on an unreachable printer; a reprint elsewhere ends it there. */
   stuck: boolean;
+}
+
+export interface PrintQueueMoveOffer {
+  sourcePrinterId: string;
+  printerName: string;
+  jobIds: string[];
+  targetPrinterIds: string[];
+  ownOnlyCount: number;
 }
 
 export interface StationPrinter {
@@ -469,9 +477,27 @@ export class PrintingApi extends BackupApi {
   listDemoPrinterJobs(): Promise<DemoPrinterJob[]> {
     return this.#request<DemoPrinterJob[]>("/management-api/demo-printer/jobs", "GET");
   }
-  listRecentJobs(completedPage = 0): Promise<PrintJobRow[]> {
-    const query = completedPage === 0 ? "" : `?completedPage=${completedPage}`;
-    return this.#request<PrintJobRow[]>(`/management-api/print-jobs${query}`, "GET");
+  async listRecentJobs(
+    completedPage = 0,
+  ): Promise<PrintJobRow[] & { moveOffers?: PrintQueueMoveOffer[] }> {
+    const query =
+      completedPage === 0 ? "moveOffers=1" : `moveOffers=1&completedPage=${completedPage}`;
+    const { jobs, moveOffers } = await this.#request<{
+      jobs: PrintJobRow[];
+      moveOffers: PrintQueueMoveOffer[];
+    }>(`/management-api/print-jobs?${query}`, "GET");
+    return Object.assign(jobs, { moveOffers });
+  }
+  moveStuckPrintJobs(
+    sourcePrinterId: string,
+    targetPrinterId: string,
+    jobIds: string[],
+  ): Promise<{ moved: number; skipped: number }> {
+    return this.#request("/management-api/print-jobs/move-stuck", "POST", {
+      sourcePrinterId,
+      targetPrinterId,
+      jobIds,
+    });
   }
   printEquipmentLabel(
     printerId: string,

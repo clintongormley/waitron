@@ -119,6 +119,12 @@ Usa las flechas de abajo o las teclas de flecha izquierda y derecha para recorre
 de esa página de la cola. En una pantalla pequeña, desplázate de lado para ver una página ancha.
 Elige **Reimprimir** desde la vista previa o la cola cuando esté disponible.
 
+Si un trabajo está atascado o ha fallado, elige **Imprimir en otra impresora** en su fila
+para ver qué impresoras lo admiten. Si hay varios trabajos atascados en una impresora, el
+botón **Imprimir los … en** encima de la cola muestra las impresoras que admiten todo el
+grupo. El aviso indica cuántos trabajos solo se pueden imprimir en su impresora original.
+Después del envío, la cola indica cuántos trabajos se trasladaron y cuántos se omitieron.
+
 Si la cola indica que se imprimió una factura en A4, **Reimprimir** envía un duplicado a
 cualquier impresora de tickets o A4 activa. Si la impresión falló o la cola indica **Puede haberse
 impreso**, revisa la impresora y usa **Pedidos** para volver a enviar la factura.

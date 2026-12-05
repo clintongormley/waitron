@@ -6024,18 +6024,85 @@ it("shows the newest observing agent even when discovery entries arrive out of o
   );
 });
 
-it("labels Reprint and separates it visibly from View printout", async () => {
-  const { el, host } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
-    api: stubApi(),
+it("keeps View printout and Reprint distinct in the pinned menu", async () => {
+  const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api: stubApi() });
+  await flush(el);
+  await selectTab(el, "queue");
+  const menu = q(el, "[data-test=print-job-actions-j2]")!;
+  expect(menu).not.toBeNull();
+  expect(menu.closest("td")?.dataset.pinned).toBe("end");
+  await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+  const view = q(el, "[data-test=view-job-j2]")!;
+  const reprint = q(el, "[data-test=resend-job-j2]")!;
+  expect(reprint.textContent?.trim()).toBe("Reimprimir");
+  expect(reprint.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    view.getBoundingClientRect().bottom,
+  );
+});
+
+it("moves the whole offered set while filtering the queue and reports the result even if refresh fails", async () => {
+  const waiting = {
+    ...jobs[0]!,
+    status: "queued" as const,
+    stuck: true,
+    canResend: true,
+    reprintPrinterIds: ["p2", "p3"],
+  };
+  const exhausted = {
+    ...waiting,
+    id: "j3",
+    status: "failed" as const,
+    stuck: false,
+    reprintPrinterIds: ["p3"],
+  };
+  const offer = {
+    sourcePrinterId: waiting.printerId,
+    printerName: waiting.printerName,
+    jobIds: [waiting.id, exhausted.id],
+    targetPrinterIds: ["p3"],
+    ownOnlyCount: 1,
+  };
+  const listRecentJobs = vi
+    .fn()
+    .mockResolvedValueOnce(Object.assign([waiting, exhausted, jobs[1]], { moveOffers: [offer] }))
+    .mockRejectedValue({ code: "connection.failed" });
+  const moveStuckPrintJobs = vi.fn().mockResolvedValue({ moved: 1, skipped: 1 });
+  const api = stubApi({
+    listRecentJobs,
+    moveStuckPrintJobs,
+    listPrinters: vi
+      .fn()
+      .mockResolvedValue(printers.map((p) => (p.id === "p3" ? { ...p, active: true } : p))),
+  });
+  const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
+    api,
+    canManage: true,
   });
   await flush(el);
   await selectTab(el, "queue");
-  host.style.setProperty("--wt-space-2", "13px");
+  const action = `[data-test=move-stuck-${waiting.printerId}]`;
+  expect(q(el, action)).not.toBeNull();
+  expect(text(el, "[data-test=move-stuck-summary]")).toContain("1");
+  const table = q(el, "[data-test=jobs-table]")!.shadowRoot!;
+  const search = tableSearchInput(table);
+  search.value = "no matching printout";
+  search.dispatchEvent(new Event("input"));
   await flush(el);
-  const view = q(el, "[data-test=view-job-j2]")!;
-  const reprint = q(el, "[data-test=resend-job-j2]")!;
-  expect.soft(reprint.textContent?.trim()).toBe("Reimprimir");
-  expect(reprint.getBoundingClientRect().left - view.getBoundingClientRect().right).toBeCloseTo(13);
+  expect(table.querySelectorAll("tr[data-row-key]")).toHaveLength(0);
+  q(el, action)!.shadowRoot!.querySelector("wt-button")!.click();
+  await flush(el);
+  const choice = q(el, "wt-combobox[name=printerId]") as WtCombobox;
+  expect(choice.options.map(({ value }) => value)).toEqual(["p3"]);
+  expect(choice.value).toBe("");
+  await pickOption(choice, "p3");
+  q(el, "[data-test=reprint-send]")!.click();
+  await vi.waitFor(() => expect(text(el, "[data-test=move-stuck-result]")).toMatch(/1.*1/u));
+  expect(moveStuckPrintJobs).toHaveBeenCalledExactlyOnceWith(waiting.printerId, "p3", [
+    waiting.id,
+    exhausted.id,
+  ]);
+  expect(q(el, "dashboard-print-job-reprint-dialog")).toBeNull();
+  expect(listRecentJobs).toHaveBeenCalledTimes(2);
 });
 
 it("offers resend for eligible jobs and enqueues the selected document only once while pending", async () => {
