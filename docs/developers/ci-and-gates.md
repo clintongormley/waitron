@@ -3554,15 +3554,15 @@ kept 773, leaving three to four estimated files per shard in the local packing.
 The old table weighed `src/till-app.test.ts` at 119.8 s. Vitest listed 1,131 cases at
 `b36fabffd0` and 1,315 at `8bfb00275b`. The file took 271.4 s in a passing
 [5 December coverage job](https://github.com/clintongormley/waitron/actions/runs/47478999585/job/145545396915).
-The median across the six qualified samples is 200.9 s. The wide order and offline navigation
-files get measured weights of 73.9 s and 49.4 s. The hosted coverage run measures the finished
-packing with the existing 360-second deadline.
+The median across the six qualified samples was 200.9 s. That table gave the wide order and offline
+navigation files weights of 73.9 s and 49.4 s. The Till test step has a 360-second deadline.
 
 **6 December 2026, A1027.** The watcher cleared a one-run refresh using the nine coverage-on
-Till job logs from [run 47547077115](https://github.com/clintongormley/waitron/actions/runs/47547077115).
-Vitest listed 807 distinct files at `3585e08ebed062dad4682a5c69e939a225ef96dc`.
-All 807 had fresh measurements, with zero retained rows or fallback weights. This sample provides
-current weights. Comparing the speed of the two tables would require more runs.
+Till job logs from [run 47547077115](https://github.com/clintongormley/waitron/actions/runs/47547077115),
+which measured commit `a96346f99b65b1f123a7644a1838f74e9ceb2f0f`. Vitest listed 807 distinct files
+at the refresh base `3585e08ebed062dad4682a5c69e939a225ef96dc`. The source run supplied a weight
+for every path, leaving zero retained rows or fallback weights. Comparing the speed of the two
+tables would require more runs.
 [Source timing checks](https://github.com/clintongormley/waitron/pull/5278#issuecomment-7442364310).
 
 To reproduce the table, save the nine Till job logs from that run in `$dir` and use the checkout above.
