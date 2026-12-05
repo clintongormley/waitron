@@ -103,16 +103,19 @@ async function venue(tx: Transaction) {
   /** `target`'s replacement by substitution, as after a 1112 refusal. */
   const replace = (target: Sale): Promise<Sale> =>
     correct(target, target.total, { replacesOriginal: true });
-  /** The credit cancelling `ticket` when it is made a full invoice. */
-  const credit = async (ticket: Sale): Promise<Sale> => {
+  /** `ticket` made a full invoice: the credit cancelling it and the full invoice, which, like the
+   *  real one, has no order of its own. */
+  const reissue = async (ticket: Sale): Promise<{ cancelled: Sale; invoice: Sale }> => {
     const cancelled = await insert({ total: -ticket.total, creditsSaleId: ticket.id });
     const invoice = await insert({ total: ticket.total, ...customer, seriesId: full!.id });
     await tx
       .insert(saleReissues)
       .values({ originalSaleId: ticket.id, creditSaleId: cancelled.id, invoiceSaleId: invoice.id });
-    return cancelled;
+    return { cancelled, invoice };
   };
-  return { bill, correct, replace, credit };
+  /** The credit cancelling `ticket` when it is made a full invoice. */
+  const credit = async (ticket: Sale): Promise<Sale> => (await reissue(ticket)).cancelled;
+  return { bill, correct, replace, credit, reissue };
 }
 
 const oneLineOf = async (tx: Transaction, sale: Sale) => {
@@ -183,8 +186,21 @@ it("starts from the replacement after a 1112 refusal and counts the replaced inv
     expect((await readInvoiceTyping(tx, replacement)).corrects).not.toHaveProperty("oneLine");
     expect((await readInvoiceTyping(tx, before)).corrects).not.toHaveProperty("oneLine");
     expect((await readInvoiceTyping(tx, part)).corrects).not.toHaveProperty("oneLine");
-    // The replacement has no order of its own, so its dining is not read.
-    expect((await oneLineOf(tx, rest)).corrects).toBe("service");
+    // The replacement has no order of its own: the dining is the replaced ticket's.
+    expect((await oneLineOf(tx, rest)).corrects).toBe("takeaway");
+  });
+});
+
+it("reads the takeaway dining of the ticket a full invoice was made from, through a replacement", async () => {
+  await withTransaction(suite.db, async (tx) => {
+    const { bill, correct, replace, reissue } = await venue(tx);
+    const { invoice } = await reissue(await bill(1950, { dining: "takeaway" }));
+    const backedOut = await correct(invoice, -1950, { correctionReason: "article_80" });
+    expect(await oneLineOf(tx, backedOut)).toEqual({ corrects: "takeaway", credits: undefined });
+    const replaced = await replace((await reissue(await bill(1950, { dining: "takeaway" }))).invoice);
+    expect((await oneLineOf(tx, await correct(replaced, -1950))).corrects).toBe("takeaway");
+    const { invoice: eatenIn } = await reissue(await bill(7150));
+    expect((await oneLineOf(tx, await correct(eatenIn, -7150))).corrects).toBe("service");
   });
 });
 

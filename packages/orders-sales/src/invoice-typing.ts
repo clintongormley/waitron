@@ -133,22 +133,41 @@ async function standingAtReissue(
 }
 
 /**
+ * The dining of the order `invoiceId` was issued from. A replacement and a full invoice made from
+ * a ticket have no order of their own, so it is read through the invoice replaced or the ticket.
+ */
+async function diningOf(tx: Transaction, invoiceId: string): Promise<string | null> {
+  let id: string | null = invoiceId;
+  while (id !== null) {
+    const [invoice] = await tx
+      .select({
+        dining: workingOrders.dining,
+        replaced: sql<string | null>`case when ${sales.replacesOriginal} then ${sales.correctsSaleId} end`,
+        reissuedFrom: saleReissues.originalSaleId,
+      })
+      .from(sales)
+      .leftJoin(workingOrders, eq(workingOrders.id, sales.workingOrderId))
+      .leftJoin(saleReissues, eq(saleReissues.invoiceSaleId, sales.id))
+      .where(eq(sales.id, id));
+    if (invoice!.dining !== null) return invoice!.dining;
+    id = invoice!.replaced ?? invoice!.reissuedFrom;
+  }
+  return null;
+}
+
+/**
  * {@link OneLine} for a document taking `invoiceId` to zero, by the dining of the order that
- * invoice was issued from ("service" when it has none). An advance's own document keeps its one
+ * invoice comes from ("service" when there is none). An advance's own document keeps its one
  * payment-on-account line, which names what was paid.
  */
 async function oneLineFor(tx: Transaction, invoiceId: string): Promise<{ oneLine?: OneLine }> {
-  const [invoice] = await tx
-    .select({
-      dining: workingOrders.dining,
-      advance: sql<number>`exists (select 1 from ${saleLines}
-        where ${saleLines.saleId} = ${sales.id} and ${saleLines.advanceRole} = 'payment_on_account')`,
-    })
-    .from(sales)
-    .leftJoin(workingOrders, eq(workingOrders.id, sales.workingOrderId))
-    .where(eq(sales.id, invoiceId));
-  if (invoice!.advance === 1) return {};
-  return { oneLine: invoice!.dining === "takeaway" ? "takeaway" : "service" };
+  const [advance] = await tx
+    .select({ saleId: saleLines.saleId })
+    .from(saleLines)
+    .where(and(eq(saleLines.saleId, invoiceId), eq(saleLines.advanceRole, "payment_on_account")))
+    .limit(1);
+  if (advance !== undefined) return {};
+  return { oneLine: (await diningOf(tx, invoiceId)) === "takeaway" ? "takeaway" : "service" };
 }
 
 /**
