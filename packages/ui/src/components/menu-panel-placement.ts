@@ -27,8 +27,7 @@ export interface MenuPanelFrom {
 
 /** Places a wide menu panel inside its full-window `layer` beside `trigger`: lined up
  * with the trigger's `align` edge, kept inside the layer's padding and a `--wt-space-2` gap, and as
- * tall as `measure()` reads once its width is set. A bar-docked panel fills available room upwards
- * from the layer's padded bottom edge.
+ * tall as `measure()` reads once its width is set.
  *
  * Fresh, it tries its preferred side first, then the other; fitting
  * neither side but the window, over the trigger against the margin on the side with more room, so it
