@@ -53,7 +53,6 @@ it("keeps new Till timers in the shared helpers", () => {
 it("keeps new Dashboard timers in the shared helpers", () => {
   const allowed = new Map([
     ["apps/dashboard/src/api/pairing-hold.ts", 1],
-    ["apps/dashboard/src/dashboard-app.ts", 1],
     ["apps/dashboard/src/screens/printers-screen.ts", 4],
     ["apps/dashboard/src/screens/servers-screen.ts", 1],
     ["packages/fiscal-verifactu/src/dashboard/conflict-recovery.ts", 1],

@@ -609,6 +609,18 @@ describe("the shell's notice for the tax office's month file", () => {
     expect(background).toHaveBeenCalledTimes(2);
   });
 
+  it("makes no quick reads when the first invoice-file read fails", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    const background = vi.fn().mockRejectedValue({ code: "connection.failed" });
+    const { api } = shellApi(background);
+    const { el } = await mount(api);
+    await expect.poll(() => background.mock.calls.length).toBe(1);
+    await flush(el);
+    vi.advanceTimersByTime(30_000);
+    await flush(el);
+    expect(background).toHaveBeenCalledOnce();
+  });
+
   it("leaves a building file to the live stream while it is connected", async () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     const background = vi.fn().mockResolvedValue(building());
