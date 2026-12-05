@@ -615,7 +615,7 @@ describe("till-presented-pay-dialog: refusals, busy and closing", () => {
     expect(actions(el).error).toBe(t("sale.clock_unusable").replace("{date}", "1 ene 2001"));
   });
 
-  it("points a wrong clock at Check the time while the box offers it", async () => {
+  it("shows the box's wrong date while the time check is available", async () => {
     const el = await mount({
       checkTimeOffered: true,
       refusal: { code: "clock.unusable", clockAt: "2001-01-01T11:00:00.000Z", offsetMinutes: 60 },
@@ -639,14 +639,14 @@ describe("till-presented-pay-dialog: refusals, busy and closing", () => {
     ["en-GB", "clock_unusable", "sale.charged_clock_unusable"],
     ["es", "clock_unusable", "sale.charged_clock_unusable"],
   ] as const)(
-    "a charged presented card offers to retry the same payment in %s for %s",
+    "states why a charged payment could not be recorded in %s for %s",
     async (locale, reason, key) => {
       setLocale(locale);
       const el = await mount({ refusal: { code: "sale.charged_not_recorded", reason } });
       expect(actions(el).error).toBe(t(key));
       if (locale === "en-GB") {
-        expect(actions(el).error).toContain("try this payment again");
-        expect(actions(el).error).toContain("without charging again");
+        expect(actions(el).error).toContain("Card charged, but the payment is not recorded");
+        expect(actions(el).error).toContain("does not charge the card again");
         expect(actions(el).error).not.toContain("press Pay");
       }
     },
@@ -942,7 +942,7 @@ describe("till-presented-pay-dialog: the buttons stay in view at the sheet's foo
   }
 
   it("the form's Take payment, under the reader's refusal and a refusal in Spanish", async () => {
-    await page.viewport(390, 900);
+    await page.viewport(390, 760);
     const el = await mount(tall());
     await row(el)!.updateComplete;
     row(el)!.shadowRoot!.querySelector<HTMLElement>("[data-pay-equipment-change]")!.click();
