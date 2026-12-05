@@ -2551,6 +2551,9 @@ export class DeviceProfilesScreen extends LitElement {
               passActions: html`${this.#capabilitySwitch("run-the-pass", "device_profiles.till.pass_actions", passHelp)}
                 <p class="hint" aria-hidden="true">${passHelp}</p>`,
             }),
+            kind !== "pass" && this.draftCapabilities.includes("run-the-pass")
+              ? { test: "stored-pass-actions", text: t("device_profiles.till.stored_pass_actions") }
+              : undefined,
           )}
           ${renderSwitchGroup("profile-all-screens", t("device_profiles.till.on_every_screen"), undefined, switches(TILL_ALL_SCREENS))}
         </div>
@@ -2579,6 +2582,7 @@ export class DeviceProfilesScreen extends LitElement {
       show-empty-option
       .options=${options}
       .value=${value}
+      .hint=${value === "" && this.draftStartingScreen !== null ? t("device_profiles.till.stored_opening") : ""}
       .error=${errors.startingScreen ?? ""}
       .invalid=${Boolean(errors.startingScreen)}
       @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onStartingScreen(e)}

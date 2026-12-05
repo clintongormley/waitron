@@ -1699,9 +1699,13 @@ describe("device-profiles-screen kitchen screens", () => {
     },
   );
 
-  it.each([false, true])(
-    "preserves saved Pass actions (%s) and clears the opening on None",
-    async (enabled) => {
+  it.each([
+    [false, false],
+    [true, false],
+    [false, true],
+  ])(
+    "preserves Pass actions while choosing a screen (saved %s, edited %s) and clears the opening on None",
+    async (enabled, edited) => {
       const { api, el } = await edit(
         {
           ...till,
@@ -1713,12 +1717,13 @@ describe("device-profiles-screen kitchen screens", () => {
         },
       );
       expect(sw(el, "cap-run-the-pass")?.checked).toBe(enabled);
+      if (edited) toggle(el, "cap-run-the-pass", true);
       kitchenChoice(el, "station")!.click();
       await flush(el);
       expect(openings(el).value).toBe("");
       kitchenChoice(el, "pass")!.click();
       await flush(el);
-      expect(sw(el, "cap-run-the-pass")?.checked).toBe(enabled);
+      expect(sw(el, "cap-run-the-pass")?.checked).toBe(enabled || edited);
       kitchenChoice(el, "")!.click();
       await flush(el);
       expect(openings(el).options.map((option) => option.value)).toEqual([""]);
@@ -1735,12 +1740,18 @@ describe("device-profiles-screen kitchen screens", () => {
     "treats a till with flags and no scope as None and only clears them on an explicit choice (%s)",
     async (activateNone) => {
       const { api, el } = await edit(
-        { ...till, capabilities: ["show-station", "show-expo", "run-the-pass", "act-as-kds"] },
+        {
+          ...till,
+          capabilities: ["show-station", "show-expo", "run-the-pass", "act-as-kds"],
+          startingScreen: "show-expo",
+        },
         {},
       );
       expect(openings(el).options.map((option) => option.value)).toEqual([""]);
       expect(kitchenChoice(el, "")?.checked).toBe(true);
       expect(sw(el, "cap-act-as-kds")).toBeNull();
+      expect.soft(text(el, "stored-pass-actions") ?? "").toMatch(/pase|Pass/);
+      expect.soft(openings(el).hint).toMatch(/no está disponible|unavailable/);
       if (activateNone) kitchenChoice(el, "")!.click();
       else rename(el);
       await flush(el);
@@ -1749,7 +1760,8 @@ describe("device-profiles-screen kitchen screens", () => {
       expect(call[2]).toEqual(
         activateNone ? ["act-as-kds"] : ["act-as-kds", "show-station", "show-expo", "run-the-pass"],
       );
-      expect(call).toHaveLength(6);
+      if (activateNone) expect(call[6]).toEqual({ startingScreen: null });
+      else expect(call).toHaveLength(6);
     },
   );
 

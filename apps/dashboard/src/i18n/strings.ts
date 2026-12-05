@@ -3647,6 +3647,10 @@ export const en = {
   "device_profiles.till.kitchen_hint.pass":
     "Shows dishes from every station for its zones, to fire and send out.",
   "device_profiles.till.kitchen_hint.pass_monitor": "Shows the pass without Fire or Ready.",
+  "device_profiles.till.stored_pass_actions":
+    "Pass actions are still switched on. Select the current kitchen choice again to turn them off.",
+  "device_profiles.till.stored_opening":
+    "The saved opening screen is unavailable. Choose where this till should open.",
   "device_profiles.starting_screen": "Opens on",
   "device_profiles.starting_screen_first_tab": "The layout's first tab",
   "device_profiles.screen.show-schedule": "My schedule",
@@ -9035,6 +9039,10 @@ export const es: Record<StringKey, string> = {
     "Muestra los platos de todas las estaciones para sus zonas, para darles salida y servirlos.",
   "device_profiles.till.kitchen_hint.pass_monitor":
     "Muestra el pase sin las acciones de dar salida o marcar como listo.",
+  "device_profiles.till.stored_pass_actions":
+    "Las acciones del pase siguen activadas. Vuelve a seleccionar la opción de cocina actual para desactivarlas.",
+  "device_profiles.till.stored_opening":
+    "La pantalla de inicio guardada no está disponible. Elige dónde se abre este punto de venta.",
   "device_profiles.starting_screen": "Se abre en",
   "device_profiles.starting_screen_first_tab": "La primera pestaña del diseño",
   "device_profiles.screen.show-schedule": "Mi horario",
