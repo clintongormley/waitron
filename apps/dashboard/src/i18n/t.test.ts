@@ -216,6 +216,7 @@ it("says menú in Spanish only for an on-screen menu or a set menu, never a rest
     "sales.set_menus",
     "set_menus.empty",
     "set_menus.search",
+    "set_menus.unavailable",
   ]);
   expect(codeMessage("product.on_live_menu", "es")).not.toMatch(menu);
   expect(es["customer_menu.set_unpublished"]).toContain("carta");
