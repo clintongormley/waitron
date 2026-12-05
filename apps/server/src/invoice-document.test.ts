@@ -519,6 +519,43 @@ describe("stored invoice document projection", () => {
     expect(document.result.vatBreakdown).toEqual([{ rate: "0", base: "1.00", tax: "0.00" }]);
   });
 
+  it("prints a full invoice row's total with VAT when issuance recorded no line gross", async () => {
+    const backend = none();
+    const [series] = await suite.db
+      .select()
+      .from(invoiceSeries)
+      .where(eq(invoiceSeries.purpose, "full"));
+    const sale = await withTransaction(suite.db, (tx) =>
+      recordSale(tx, backend, {
+        operationDescription: "Restaurante",
+        origin: jobOrigin("operator_script"),
+        nodeId: venue.cfg.nodeId,
+        seriesId: seriesId(series!.id),
+        locale: "es-ES",
+        invoiceLocales: ["es-ES"],
+        total: "12.10",
+        vatBreakdown: [{ rate: decimal("21"), base: decimal("10.00"), tax: decimal("2.10") }],
+        clock,
+        lines: [
+          {
+            lineNo: 1,
+            name: "Staff name",
+            descriptions: { "es-ES": "Nombre guardado" },
+            quantity: "1",
+            unitPrice: "10.00",
+            vatRate: "21",
+            lineTotal: "10.00",
+          },
+        ],
+        settlement: { kind: "deferred" },
+        counterparty: { taxId: "B12345674", legalName: "Saved customer", countryCode: "ES" },
+        recipientAddress: "Saved address",
+      }),
+    );
+    const document = await read(backend, sale.saleId);
+    expect(document.result.lines.map((line) => line.gross)).toEqual(["12.10"]);
+  });
+
   it("refuses a simplified invoice and an unknown sale without creating a document", async () => {
     const backend = none();
     const sale = await issue(backend, false);
