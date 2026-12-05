@@ -60,7 +60,7 @@ export const catalanVenueSettings = {
   "venue_details.taxpayer_domicile": "Domicili fiscal",
   "venue_details.change_taxpayer_domicile": "Canvia el domicili fiscal",
   "venue_details.registered_province": "Província (opcional)",
-  "venue_details.registered_same": "Igual que l’adreça del local",
+  "venue_details.registered_same": "Fes servir l’adreça del local",
   "venue_details.registered_same_hint":
     "En desar, es copia l’adreça del local. Els canvis posteriors a l’adreça del local no modifiquen el domicili fiscal.",
   "venue_details.registered_same_unusable":
