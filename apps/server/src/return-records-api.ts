@@ -28,21 +28,15 @@ import {
 import type { TradingContext } from "./trading-context.js";
 import "./errors.js";
 
-type ReturnRouteDeps = ReturnRecordsDeps & {
-  requireWritable(): void;
-  wake(): void;
-  trading: TradingContext;
-};
-
 export function mountReturnRecordsApi(
   app: Hono,
-  given: Omit<ReturnRouteDeps, "nodeId">,
+  deps: ReturnRecordsDeps & {
+    requireWritable(): void;
+    wake(): void;
+    trading: TradingContext;
+  },
   log: Logger,
 ): void {
-  // Read through to `given` on each use, as a spread copy would not: nothing is read at mount.
-  const deps: ReturnRouteDeps = Object.create(given, {
-    nodeId: { get: () => given.trading.nodeId },
-  });
   const run = createErrorBoundary(
     {
       "handover.return_refused": 409,
@@ -167,7 +161,10 @@ export function mountReturnRecordsApi(
   );
 }
 
-async function closeSoldBills(deps: ReturnRouteDeps, log: Logger): Promise<void> {
+async function closeSoldBills(
+  deps: ReturnRecordsDeps & { requireWritable(): void; trading: TradingContext },
+  log: Logger,
+): Promise<void> {
   try {
     const billIds = await billsSoldOnOldBox(deps.db);
     if (billIds.length === 0) return;

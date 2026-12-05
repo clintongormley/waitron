@@ -495,6 +495,7 @@ function returnReceiver(store: OpenStore, nodeId: string, modules: readonly Wait
       db: store.venue,
       node: store.node,
       ring: RING,
+      nodeId,
       modules,
       requireWritable: () => {},
       wake: () => {},

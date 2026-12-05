@@ -3430,6 +3430,7 @@ async function bootServer(
       db,
       node: store.node,
       ring,
+      nodeId: tradingContext.nodeId,
       modules: enabledAtStart,
       requireWritable: () => routeCtx.recordGeneration!.requireWritable(),
       wake: wakeFiscalDrain,
