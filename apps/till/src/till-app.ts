@@ -192,7 +192,6 @@ import { startBatteryReport, type BatteryLike } from "./api/battery-report.js";
 import type { SaveKitchenNoteDetail, TillOrderKitchenNote } from "./widgets/order-kitchen-note.js";
 import { WorkingOrderStore } from "./state/working-order.js";
 import { heldRefusal } from "./state/held-refusal.js";
-import {} from "./state/order-line.js";
 import { basketLinesOf } from "./state/held-order.js";
 import {
   DRAFT_REFUSALS,
@@ -247,6 +246,7 @@ import { CounterHandOver } from "./state/counter-hand-over.js";
 import { CounterPaidSettlement } from "./state/counter-paid-settlement.js";
 import {
   CounterRound,
+  askCounterDeadEnds,
   counterOrderOffers,
   counterSaleLines,
   hasCounterAdditions,
@@ -4704,7 +4704,10 @@ export class TillApp extends LitElement {
    * unanswered card payment. */
   #refuseUnreadBasket(collecting: boolean): boolean {
     if (!this.#store.editsHeld || collecting) return false;
-    this.errorKey = heldRefusal(this.#store);
+    this.errorKey =
+      this.#canAddCounterRound() && this.#store.editsHeldFor === "unread"
+        ? "counter.round_reread_failed"
+        : heldRefusal(this.#store);
     return true;
   }
 
@@ -4737,52 +4740,17 @@ export class TillApp extends LitElement {
     resolve?.(decision);
   }
 
-  async #askCounterDeadEnds(
-    step: "pay" | "place",
+  #askCounterDeadEnds(
+    step: "pay" | "place" | "edit",
     proceedWithoutAnswer = true,
     clearInactiveChoices = false,
-  ): Promise<boolean> {
-    const id = this.#store.id;
-    const question = limited(3_000);
-    let answer: DeadEndAnswer | undefined;
-    try {
-      answer = await Promise.race([
-        this.api.askSaleDeadEnds({
-          step,
-          lines: counterSaleLines(this.#store),
-          dining: this.#store.dining,
-          ...(this.#store.persisted
-            ? { workingOrderId: id }
-            : { zoneId: this.counterServiceZoneId }),
-        }),
-        pause(question.signal).then(() => undefined),
-      ]);
-    } catch {
-      return proceedWithoutAnswer;
-    } finally {
-      question.done();
-    }
-    if (this.#store.id !== id) return false;
-    if (answer === undefined) return proceedWithoutAnswer;
-    if (clearInactiveChoices) {
-      // The question lists only unresolved routes, so an invalid explicit choice can have no row.
-      // A custom line keeps its station: cleared, it would go Nowhere instead of normal routing.
-      const available = new Set(answer.stations.map((station) => station.id));
-      this.#store.lines.forEach((line, index) => {
-        if (line.custom === undefined && line.makeAt !== undefined && !available.has(line.makeAt))
-          this.#store.setLineMakeAt(index, undefined);
-      });
-    }
-    if (!answer.sends || answer.deadEnds.length === 0) return true;
-    const decision = await this.#openDeadEnds(answer, true);
-    if (decision === null || this.#store.id !== id) return false;
-    for (const [key, stationId] of Object.entries(decision.choices)) {
-      const index = Number(key);
-      if (Number.isInteger(index)) this.#store.setLineMakeAt(index, stationId);
-    }
-    for (const index of decision.removed.map(Number).sort((a, b) => b - a))
-      if (Number.isInteger(index)) this.#store.removeLine(index);
-    return this.#store.lineCount > 0;
+  ) {
+    return askCounterDeadEnds(this.api, this.#store, this.counterServiceZoneId, {
+      step,
+      proceedWithoutAnswer,
+      clearInactiveChoices,
+      open: this.#openDeadEnds.bind(this),
+    });
   }
 
   async #askStoredDeadEnds(
@@ -4846,7 +4814,7 @@ export class TillApp extends LitElement {
       this.#canAddCounterRound() &&
       hasCounterAdditions(this.#store);
     if (unsent || this.#paymentsPaused()) {
-      if (unsent) this.errorKey = "bill_pay.unsent";
+      if (unsent && !this.#refuseUnreadBasket(false)) this.errorKey = "bill_pay.unsent";
       event.preventDefault();
       resolve(false);
       return;
@@ -5370,6 +5338,13 @@ export class TillApp extends LitElement {
           invoice,
         };
       }
+      if (
+        round &&
+        !this.#heldPlaceEditLock() &&
+        (!(await this.#askCounterDeadEnds("edit", !refusalRetry, clearInactiveChoices)) ||
+          !current())
+      )
+        return;
       reachedPlace = true;
       if (round) {
         await this.#counterRound.send(api, this.#store, {
@@ -5409,6 +5384,19 @@ export class TillApp extends LitElement {
         else this.#releasePlaceEditLock();
       }
       if (!isNetworkFailure(error)) this.#unconfirmedPlace = undefined;
+      if (round && (error as { code?: string }).code === "working_order.out_of_date") {
+        const read = await readPlacedAfterFirstSend((signal) =>
+          this.#loadPlacedCounterOrder(id, () => !current(), signal, null, true),
+        );
+        if (this.#hasLeftCounterOrder(id, session)) return;
+        if (read) {
+          this.#store.appendLines(
+            basketLines.filter(({ workingOrderLineId }) => workingOrderLineId === undefined),
+          );
+          this.errorKey = "held.changed_elsewhere";
+        } else this.errorKey = { code: "working_order.out_of_date" };
+        return;
+      }
       if (this.#askChangedDish(error, "save", () => retry(lateSend))) return;
       if (askCounterClosedZone(error, this.#presentLateSend, basketLines, retry, current)) return;
       const stored = storedLateSendAsked(error, basketLines);
@@ -5445,8 +5433,13 @@ export class TillApp extends LitElement {
     }
     if (!current()) return;
     if (placed && round) {
+      this.#commitBasket(this.#basketPayload());
       this.#store.holdEditsUntilLoad();
-      await this.#reloadCounterOrder(id, session);
+      if (
+        (await this.#reloadCounterOrder(id, session)) === "unread" &&
+        !this.#hasLeftCounterOrder(id, session)
+      )
+        this.errorKey = "counter.round_reread_failed";
     }
     if (placed)
       void this.#refreshListsAfterWrite(session, [["waiting", "refresh.waiting_after_place"]]);
@@ -6612,6 +6605,7 @@ export class TillApp extends LitElement {
     left: () => boolean,
     signal: AbortSignal,
     stationChoiceOwner: object | null = null,
+    keepAdditions = false,
   ): Promise<boolean | undefined> {
     const api = this.api;
     const { order, listed, offered } = await this.#counterRound.read(
@@ -6621,6 +6615,7 @@ export class TillApp extends LitElement {
       this.#counterOffers(signal),
     );
     if (api !== this.api || left() || signal.aborted) return undefined;
+    if (keepAdditions && (listed === null || !order.canAddRound)) return false;
     this.#loadIntoBasket(order, listed, stationChoiceOwner, offered);
     this.stage = "collect";
     this.collectFlow = "ticket_then_pay";

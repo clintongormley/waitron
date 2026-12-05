@@ -82,6 +82,12 @@ export const itemsPaidStyles = css`
   .items-paid-remaining wt-dish-pick-row::part(mark) {
     display: none;
   }
+  [data-counter-paid] .items-paid-remaining h2 {
+    font-size: var(--wt-font-size-md);
+  }
+  [data-counter-paid] .items-paid-remaining wt-dish-pick-row::part(row) {
+    font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
+  }
 `;
 
 const money = (amount: Parameters<typeof formatMoney>[0]) => formatMoney(amount, currentLocale());

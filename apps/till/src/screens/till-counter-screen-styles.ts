@@ -90,6 +90,9 @@ export const counterScreenStyles = [
     .basket-cell[data-counter-round] .total-cell {
       background: var(--wt-color-bg);
     }
+    .basket-cell[data-counter-round] [data-counter-split-note] {
+      font-size: var(--wt-font-size-md);
+    }
     .round-title {
       font-size: var(--wt-font-size-lg);
     }

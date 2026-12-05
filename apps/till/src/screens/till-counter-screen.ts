@@ -374,10 +374,13 @@ export class TillCounterScreen extends LitElement {
     return this.wide ? this.renderRoot.querySelector(".basket-cell") : null;
   }
 
-  readonly #paneResize = new ResizeObserver(() => {
+  readonly #notifyPaneResize = () => {
+    if (!this.isConnected) return;
     this.#placeOrderPanels();
     this.dispatchEvent(new CustomEvent("order-pane-resized", { bubbles: true, composed: true }));
-  });
+  };
+
+  readonly #paneResize = new ResizeObserver(this.#notifyPaneResize);
 
   readonly #wideProbe = new WideProbe(this, (wide) => this.#measure(wide));
 
@@ -388,9 +391,11 @@ export class TillCounterScreen extends LitElement {
   }
 
   #measure(wide: boolean): void {
+    if (this.wide === wide) return;
     if (wide && !this.wide) this.menuOpen = false;
     const narrowed = this.wide && !wide;
     this.wide = wide;
+    void this.updateComplete.then(this.#notifyPaneResize);
     if (narrowed) void this.#focusShown((this.renderRoot as ShadowRoot).activeElement);
   }
 
@@ -682,7 +687,13 @@ export class TillCounterScreen extends LitElement {
         (roundLabel === undefined && !sentIds.has(line.workingOrderLineId)),
     );
     const draftItems = newOrderItems(draftLines);
-    const sendCount = this.#editsDraft && this.orderFlow === "ticket_then_pay" ? draftItems : null;
+    const sentUnread = roundLabel !== undefined && this.store.editsHeldFor === "unread";
+    const sendCount =
+      this.#editsDraft && this.orderFlow === "ticket_then_pay"
+        ? sentUnread
+          ? 0
+          : draftItems
+        : null;
     const narrow = !this.wide;
     const menuUp = narrow && this.menuOpen && this.#editsDraft;
     const menuAmount =
@@ -843,6 +854,7 @@ export class TillCounterScreen extends LitElement {
             .counterFoot=${{
               amount: hasPayWindow || this.store.lineCount === 0 ? payAmount : null,
               sendCount,
+              round: roundLabel !== undefined,
               busy: this.busy || this.orderInFlight,
               openMenu: narrow && this.#editsDraft ? () => void this.#showMenu(true) : undefined,
             }}

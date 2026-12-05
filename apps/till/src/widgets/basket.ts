@@ -8,8 +8,7 @@ import {
 import "./modifier-picker.js";
 import "./order-kitchen-note.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
-import "@waitron/ui/src/components/wt-course-heading.js";
-import "./fired-ago.js";
+import { counterBasketRows, counterRoundHeading } from "./counter-basket-rows.js";
 import type { SaveKitchenNoteDetail } from "./order-kitchen-note.js";
 import { billNoteMenu } from "./bill-note-menu.js";
 import { quantityText } from "./dish-format.js";
@@ -84,10 +83,6 @@ export interface StoredLines {
   lines: readonly TabLine[];
 }
 
-/**
- * The running order. It holds no basket state of its own, so it can never disagree with the store the
- * pay flow reads.
- */
 @customElement("till-basket")
 export class TillBasket extends LitElement {
   static override styles = basketStyles;
@@ -119,7 +114,7 @@ export class TillBasket extends LitElement {
   /** The screen puts each new row's selection box in its grip's column at rest too. */
   @property({ type: Boolean }) gripBoxes = false;
   @property({ type: Boolean }) readOnly = false;
-  @property({ type: Boolean }) counterRound = false;
+  @property({ type: Boolean, attribute: "counter-round", reflect: true }) counterRound = false;
   @property({ type: Boolean }) allowPickRemoval = false;
   @property({ attribute: false }) draftParent?: object;
   @property({ attribute: false }) courses: readonly TillCourse[] = [];
@@ -629,29 +624,19 @@ export class TillBasket extends LitElement {
         sent,
         counterSent:
           this.counterTicket &&
-          (at !== null || (this.counterRound && line.workingOrderLineId !== undefined)),
+          (at !== null ||
+            (this.counterRound &&
+              (line.workingOrderLineId !== undefined || this.store.editsHeldFor === "unread"))),
         at,
       };
     });
-    const sentRows = rows.filter((row) => row.counterSent);
-    if (this.counterRound) sentRows.sort((a, b) => (a.at ?? "").localeCompare(b.at ?? ""));
-    const ordered =
-      sentRows.length === 0 ? rows : [...sentRows, ...rows.filter((row) => !row.counterSent)];
+    const { ordered, sentRows } = counterBasketRows(rows, this.counterRound);
     return html`
       ${beforeLines} ${this.#pausedNote()}
       <div class="order-lines" ?data-course-prices=${this.coursePrices !== undefined}>
         ${sentRows.length === 0 || this.counterRound ? nothing : html`<h3 class="counter-sent-heading" data-counter-sent>${t("table.sent_title")}</h3>`}
-        ${ordered.map(({ line, index, listed, sent, counterSent, at }, position) => {
-          const previous = ordered[position - 1];
-          const heading =
-            !this.counterRound || (previous?.counterSent === counterSent && previous.at === at)
-              ? nothing
-              : html`<wt-course-heading
-                  mark=${counterSent ? "sent" : nothing}
-                  mark-label=${counterSent ? t("table.sent_title") : nothing}
-                >
-                  ${at !== null ? html`<till-fired-ago .firedAt=${at} sent></till-fired-ago>` : t(counterSent ? "table.sent_title" : "table.draft_not_sent")}
-                </wt-course-heading>`;
+        ${ordered.map(({ line, index, listed, sent, counterSent }, position) => {
+          const heading = this.counterRound ? counterRoundHeading(ordered, position) : nothing;
           const setMenuPrice = line.setMenuId === undefined ? undefined : this.placedPrice?.(line);
           const ended = line.blocked === undefined ? line.endedPeriod : undefined;
           const discountIds = this.#discountLineIds(line);
@@ -1065,7 +1050,6 @@ export class TillBasket extends LitElement {
     return this.store.sending || this.store.editsLocked || this.orderInFlight;
   }
 
-  /** The dish as listed, by the stored line it came from. */
   #listed(line: OrderLine, listing: StoredLines | null): TabLine | undefined {
     const id = line.workingOrderLineId;
     if (id === undefined || listing === null) return undefined;

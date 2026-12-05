@@ -15,6 +15,7 @@ export interface OrderFoot {
   readonly payPrimary?: boolean;
   readonly payLoading?: boolean;
   readonly counter?: boolean;
+  readonly counterRound?: boolean;
   readonly extraAction?: TemplateResult | typeof nothing;
   readonly payAndSend?: boolean;
   /** The dishes Send will send; with none it reads "Send", quiet and disabled; `null` draws no
@@ -110,6 +111,23 @@ export const orderFootStyles = css`
     }
   }
 
+  [data-counter-round-foot] {
+    --wt-foot-action-font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
+    --wt-foot-padding-inline: var(--wt-space-3);
+  }
+  [data-counter-round-foot] wt-button {
+    --wt-action-padding: 0 var(--wt-space-3);
+  }
+  [data-counter-round-foot] [data-foot="menu"] {
+    flex-basis: min(29%, calc(2 * var(--wt-tap-min) + var(--wt-space-4)));
+  }
+  [data-counter-round-foot] [data-foot="pay"] {
+    min-inline-size: min(36%, calc(3 * var(--wt-tap-min) - var(--wt-space-2)));
+  }
+  [data-counter-round-foot] .pay-label {
+    column-gap: var(--wt-space-2);
+  }
+
   .foot-bar .foot-amount-held {
     visibility: hidden;
   }
@@ -132,6 +150,7 @@ export function renderOrderFoot(foot: OrderFoot): TemplateResult {
     part="order-foot"
     data-order-foot-bar
     ?data-counter-order-foot=${foot.counter}
+    ?data-counter-round-foot=${foot.counterRound}
     layout="row"
   >
     ${foot.extraAction ?? nothing}

@@ -1,4 +1,6 @@
 import type { TillApi } from "../api/client.js";
+import type { DeadEndAnswer } from "../api/drafts-api.js";
+import type { DeadEndsDecision } from "../widgets/dead-ends-dialog.js";
 import type { CounterRoundRequest } from "../api/orders-api.js";
 import type { SaleLine } from "../api/order-types.js";
 import type { StoredLines } from "../widgets/basket.js";
@@ -9,7 +11,7 @@ import {
   toWireProductIdentity,
 } from "./order-line.js";
 import type { WorkingOrderStore } from "./working-order.js";
-import { limited, TABLE_REQUEST_LIMIT_MS } from "./draft-request.js";
+import { limited, pause, TABLE_REQUEST_LIMIT_MS } from "./draft-request.js";
 import type { TillMenuOffers } from "./till-menu-offers.js";
 import { ZoneOfferIndex } from "./zone-offer-index.js";
 
@@ -95,7 +97,7 @@ export class CounterRound {
     return { order, listed, offered: await offer(order.zoneId) };
   }
 
-  send(
+  async send(
     api: TillApi,
     store: WorkingOrderStore,
     answers: Omit<CounterRoundRequest, "submissionId" | "revision" | "lines">,
@@ -114,6 +116,87 @@ export class CounterRound {
         ? last.submissionId
         : crypto.randomUUID();
     this.#last = { api, visit, id, fingerprint, submissionId };
-    return api.sendCounterRound(id, { ...request, submissionId });
+    const unlock = store.lockEdits();
+    try {
+      const answer = await api.sendCounterRound(id, { ...request, submissionId });
+      this.#last = undefined;
+      return answer;
+    } finally {
+      unlock();
+    }
   }
+}
+
+export async function askCounterDeadEnds(
+  api: TillApi,
+  store: WorkingOrderStore,
+  zoneId: string,
+  {
+    step,
+    proceedWithoutAnswer,
+    clearInactiveChoices,
+    open,
+  }: {
+    step: "pay" | "place" | "edit";
+    proceedWithoutAnswer: boolean;
+    clearInactiveChoices: boolean;
+    open: (answer: DeadEndAnswer, allowRemove: boolean) => Promise<DeadEndsDecision | null>;
+  },
+): Promise<boolean> {
+  const { id, loadGeneration } = store;
+  const wire = counterSaleLines(store);
+  // The round only routes fresh dishes. The reply numbers them within that request.
+  const round = step === "edit";
+  const indexes = wire.flatMap((line, index) =>
+    round && line.workingOrderLineId !== undefined ? [] : [index],
+  );
+  const question = limited(3_000);
+  let answer: DeadEndAnswer | undefined;
+  try {
+    answer = await Promise.race([
+      round
+        ? api.askSaleDeadEnds(
+            indexes.map((index) => wire[index]!),
+            id,
+          )
+        : api.askSaleDeadEnds({
+            step,
+            lines: wire,
+            dining: store.dining,
+            ...(store.persisted ? { workingOrderId: id } : { zoneId }),
+          }),
+      pause(question.signal).then(() => undefined),
+    ]);
+  } catch {
+    return proceedWithoutAnswer;
+  } finally {
+    question.done();
+  }
+  if (store.id !== id || (round && store.loadGeneration !== loadGeneration)) return false;
+  if (answer === undefined) return proceedWithoutAnswer;
+  if (clearInactiveChoices) {
+    const available = new Set(answer.stations.map((station) => station.id));
+    const rows = store.lines;
+    for (const index of indexes) {
+      const line = rows[index];
+      if (
+        line &&
+        line.custom === undefined &&
+        line.makeAt !== undefined &&
+        !available.has(line.makeAt)
+      )
+        store.setLineMakeAt(index, undefined);
+    }
+  }
+  if (!answer.sends || answer.deadEnds.length === 0) return true;
+  const decision = await open(answer, true);
+  if (decision === null || store.id !== id || (round && store.loadGeneration !== loadGeneration))
+    return false;
+  for (const [key, stationId] of Object.entries(decision.choices)) {
+    const index = indexes[Number(key)];
+    if (index !== undefined) store.setLineMakeAt(index, stationId);
+  }
+  const removed = decision.removed.flatMap((key) => indexes[Number(key)] ?? []);
+  for (const index of removed.sort((a, b) => b - a)) store.removeLine(index);
+  return round ? hasCounterAdditions(store) : store.lineCount > 0;
 }
