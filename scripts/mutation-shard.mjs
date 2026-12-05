@@ -38,7 +38,7 @@ const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const HEAVY_FILES = {
   db: {},
   ui: {
-    "src/components/wt-combobox.ts": 5,
+    "src/components/wt-combobox.ts": 6,
     "src/components/wt-data-table.ts": 14,
     "src/components/wt-dialog.ts": 6,
     "src/components/wt-floor-plan-canvas.ts": 2,
@@ -116,12 +116,15 @@ export function shardFiles(pkg, shard, total, root = REPO_ROOT) {
     .sort()
     .flatMap((path) => {
       const lines = readFileSync(join(packageDir, path), "utf8").split("\n");
-      // Cut before triggerLabelledBy, between methods, so no mutant spans the boundary.
-      const finalRangeStart =
+      // Split between class members to avoid cutting through a mutation's span.
+      const rangeStarts =
         pkg === "ui" && path === "src/components/wt-combobox.ts"
-          ? lines.findIndex((line) => line.startsWith("  private triggerLabelledBy(")) + 1
+          ? new Map([
+              [1, lines.findIndex((line) => line.startsWith("  private get filteredOptions(")) + 1],
+              [3, lines.findIndex((line) => line.startsWith("  private triggerLabelledBy(")) + 1],
+            ])
           : undefined;
-      return splitRanges(path, lines.length, heavy[path], finalRangeStart);
+      return splitRanges(path, lines.length, heavy[path], rangeStarts);
     });
   const costsPath = join(packageDir, "mutation-costs.json");
   const costs = existsSync(costsPath) ? JSON.parse(readFileSync(costsPath, "utf8")) : undefined;
@@ -150,20 +153,19 @@ export function shardFiles(pkg, shard, total, root = REPO_ROOT) {
 }
 
 /** Contiguous ranges covering lines 1..`lineCount` with no gaps or overlaps. */
-export function splitRanges(path, lineCount, parts, finalRangeStart) {
-  const evenParts = finalRangeStart === undefined ? parts : parts - 1;
+export function splitRanges(path, lineCount, parts, rangeStarts = new Map()) {
+  const evenParts = parts - rangeStarts.size;
   const base = Math.floor(lineCount / evenParts);
   const extra = lineCount % evenParts;
   const ranges = [];
   let start = 1;
   for (let i = 0; i < evenParts; i++) {
     const end = start + base + (i < extra ? 1 : 0) - 1;
-    if (i === evenParts - 1 && finalRangeStart !== undefined) {
-      if (finalRangeStart <= start || finalRangeStart > end)
-        throw new Error(
-          `${path}: expected the split before triggerLabelledBy inside lines ${start}-${end}`,
-        );
-      ranges.push(`${path}:${start}-${finalRangeStart - 1}`, `${path}:${finalRangeStart}-${end}`);
+    const cut = rangeStarts.get(i);
+    if (cut !== undefined) {
+      if (cut <= start || cut > end)
+        throw new Error(`${path}: expected line ${cut} to split range ${start}-${end}`);
+      ranges.push(`${path}:${start}-${cut - 1}`, `${path}:${cut}-${end}`);
     } else {
       ranges.push(`${path}:${start}-${end}`);
     }
