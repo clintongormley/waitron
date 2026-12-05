@@ -17,6 +17,7 @@ import "@waitron/ui/src/components/wt-textarea.js";
 
 export interface FieldContext {
   busy: boolean;
+  /** Show a single-line field's fallback with the inherited value cue. */
   fallbackAsInherited?: boolean;
   wrapLabel?: boolean;
   numberFeedback?: FormFeedback;

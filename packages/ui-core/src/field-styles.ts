@@ -139,12 +139,14 @@ export const fieldStyles = css`
     grid-template-rows: auto 1fr;
     padding-block-start: 0;
   }
-  :host([wrap-label]) .field-label {
+  :host([wrap-label]) .field[data-label]:not([data-compact]) .field-label {
     grid-area: 1 / 1;
     position: relative;
     inset: auto;
     z-index: 1;
     margin: var(--wt-space-2) var(--wt-space-3) 0;
+    transform: none;
+    font-size: var(--wt-font-size-sm);
   }
   :host([wrap-label]) .field-label-text {
     text-wrap: wrap;
@@ -165,19 +167,6 @@ export const fieldStyles = css`
     align-self: start;
     justify-self: start;
     margin-inline-start: var(--wt-space-3);
-  }
-  :host([wrap-label]) .field[data-label="rest"]:not(:focus-within, :has(:autofill)) {
-    grid-template-rows: 1fr;
-    .field-label,
-    .field-control {
-      grid-area: 1 / 1;
-    }
-    .field-label {
-      align-self: center;
-      margin-block: 0;
-      inset: auto;
-      transform: none;
-    }
   }
   .field-control:autofill {
     background-clip: text;

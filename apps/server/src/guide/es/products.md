@@ -603,8 +603,8 @@ opciones**. Elige un elemento para ver lo que puedes cambiar:
   nombres.
 - Una sección: su nombre interno, su nombre para el cliente y su imagen.
 
-Los nombres para el cliente y las descripciones muestran un campo por cada idioma. Busca el
-idioma en la etiqueta, como **Nombre para el cliente · Español**.
+Los nombres para el cliente y las descripciones muestran un campo por cada idioma. Elige el
+campo del idioma en el que escribes, como **Nombre para el cliente · Español**.
 Deja el campo vacío para usar el texto que aparece junto a la flecha o escribe el que quieras
 fijar en la carta publicada. Elige o quita una imagen igual que en el editor de productos. Un plato con variantes se cobra al
 precio de cada variante, así que corrige el precio en sus variantes, que su formulario muestra con su precio; corregir el

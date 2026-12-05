@@ -296,23 +296,23 @@ it("words a translated field once per language whose text changed", () => {
       languages,
     ),
   ).toEqual([
-    "Soup: Customer-facing name · English (empty) → Daily soup",
-    "Starters: Customer-facing name · Spanish Starters para clientes → Entrantes",
-    "Soup: Description · English (empty) → Hot",
+    "Soup: Customer-facing name (English) (empty) → Daily soup",
+    "Starters: Customer-facing name (Spanish) Starters para clientes → Entrantes",
+    "Soup: Description (English) (empty) → Hot",
   ]);
 });
 
 it("reads a content language a change holds no text in as blank", () => {
   expect(
     changeLines(lunch(), [{ target: soup, field: "description", value: { en: "Hot" } }], languages),
-  ).toEqual(["Soup: Description · English (empty) → Hot"]);
+  ).toEqual(["Soup: Description (English) (empty) → Hot"]);
   const stored = lunch();
   stored.offers["mi-soup"]!.description = { en: "Old", es: "Vieja" };
   expect(
     changeLines(stored, [{ target: soup, field: "description", value: { en: "Hot" } }], languages),
   ).toEqual([
-    "Soup: Description · English Old → Hot",
-    "Soup: Description · Spanish Vieja → (empty)",
+    "Soup: Description (English) Old → Hot",
+    "Soup: Description (Spanish) Vieja → (empty)",
   ]);
 });
 
@@ -336,7 +336,7 @@ it("never words a change to a name language every copy's folder fixes", () => {
       ],
       languages,
     ),
-  ).toEqual(["Starters: Customer-facing name · Spanish Entrantes → Para empezar"]);
+  ).toEqual(["Starters: Customer-facing name (Spanish) Entrantes → Para empezar"]);
 });
 
 it("words a picture as added, replaced or removed", () => {

@@ -8924,7 +8924,8 @@ Give each editable translation field a label that names its language, such as
 “Customer-facing name · English”. Use the dashboard’s `optionalTextFields` for names and product
 descriptions. The product and Extras summaries and the live menu correction review use the same
 language names as the fields. Regional names use the short form of their region where available.
-Translation inputs and textareas use `wrap-label` so a long region name can fit on a narrow screen.
+Translation inputs and textareas use `wrap-label` to keep the label above the control and let a long
+region name wrap on a narrow screen.
 
 ### My hours
 

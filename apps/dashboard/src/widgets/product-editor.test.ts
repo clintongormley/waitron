@@ -5394,16 +5394,10 @@ it.each(["en-GB", "es-ES"] as const)(
     const size = [window.innerWidth, window.innerHeight] as const;
     onTestFinished(() => page.viewport(...size));
     await page.viewport(390, 844);
-    const { el } = await mountWidget<ProductEditor>("dashboard-product-editor", {
-      open: true,
-      value: product,
-      locales: ["en-US", "es-DO"],
-      units: [unit],
-    });
+    const value = { ...product, description: null };
+    const el = await mountPricing(value, { locales: ["en-US", "es-DO"] });
     await openSection(el, "details");
-    const field = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
-      'wt-input[name="customer-name-es-DO"]',
-    )!;
+    const field = control<HTMLElementTagNameMap["wt-input"]>(el, "customer-name-es-DO");
     await field.updateComplete;
     const label = field.shadowRoot!.querySelector<HTMLElement>(".field-label-text")!;
     const input = field.shadowRoot!.querySelector("input")!;
@@ -5412,6 +5406,10 @@ it.each(["en-GB", "es-ES"] as const)(
     expect(label.getBoundingClientRect().bottom).toBeLessThanOrEqual(
       input.getBoundingClientRect().top + 1,
     );
+    const area = sharedField(el, "wt-textarea", "description-es-DO");
+    const height = area.getBoundingClientRect().height;
+    area.focus();
+    expect(area.getBoundingClientRect().height).toBe(height);
   },
 );
 
