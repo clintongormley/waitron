@@ -165,7 +165,7 @@ Para añadir un lector, abre **Lectores de tarjetas** en **Hardware** y elige **
 Elige el proveedor si se te pide y añade un lector de su lista o vincula uno nuevo.
 Si no hay ningún proveedor conectado, elige **Configurar proveedores de tarjeta** para configurar uno primero.
 Deja marcados los perfiles que deben usar el lector nuevo y elige **Guardar perfiles**, o elige
-**Dejar sin asignar**.
+**Dejar sin asignar**. Puedes marcar los perfiles que tengan activado **Cobra con tarjeta en un lector conectado**.
 
 Haz clic en la fila de un lector para editarlo. También puedes abrir un lector o un dispositivo en otra pestaña desde el menú del enlace del navegador.
 

@@ -152,7 +152,7 @@ To add a reader, open **Card readers** in **Hardware** and choose **Add reader**
 Choose the provider if asked, then add a reader from its list or pair a new one.
 If no provider is connected, choose **Configure card providers** to set one up first.
 Keep the ticks for profiles that should use a new reader and choose **Save profiles**, or choose
-**Leave unassigned**.
+**Leave unassigned**. You can tick profiles with **Takes cards on a connected card reader** switched on.
 
 Click a reader’s row to edit it. You can also open a reader or device in another tab from the browser’s link menu.
 
