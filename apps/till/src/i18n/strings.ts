@@ -2454,7 +2454,7 @@ export const en = {
     "Refunding a dish on a full invoice that names the customer issues a corrective invoice. Choose Back to take off any dish that may not arrive before you print.",
   // The confirmation before closing a whole bill as a deferred payment.
   "deferred_close.title": "Close as deferred payment",
-  "deferred_close.hint": "pay later",
+  "deferred_close.title_hint": "pay later",
   "deferred_close.bill": "Bill",
   "deferred_close.invoice": "Invoice",
   "deferred_close.simplified": "Simplified invoice",
@@ -5526,7 +5526,7 @@ export const es: Record<StringKey, string> = {
   "meal_end.unserved_full_invoice":
     "Devolver el importe de un plato en una factura completa a nombre de un cliente emite una factura rectificativa. Elige Atrás para quitar los platos que puedan no llegar antes de imprimir.",
   "deferred_close.title": "Cerrar como pago aplazado",
-  "deferred_close.hint": "pagar más tarde",
+  "deferred_close.title_hint": "pagar más tarde",
   "deferred_close.bill": "Cuenta",
   "deferred_close.invoice": "Factura",
   "deferred_close.simplified": "Factura simplificada",

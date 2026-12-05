@@ -1,11 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import {
+  cleanupWidgets,
+  loadPhoneFont,
+  mountWidget,
+  pageAt,
+  PHONE_FONT,
+  resetPage,
+  textRects,
+  tokenColour,
+} from "./test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import "./find-bill-dialog.js";
 import type { TillFindBillDialog } from "./find-bill-dialog.js";
 import type { BillLookupRow } from "../api/find-bill-api.js";
+import type { WtDialog } from "@waitron/ui";
 
 const debt: BillLookupRow = {
   workingOrderId: "wo-1",
@@ -177,74 +187,128 @@ describe("Find a bill", () => {
     expect(el.shadowRoot!.querySelector("[data-close-deferred]")).toBeNull();
   });
 
-  it("draws Full invoice instead and Close as deferred payment as outlined action rows with an icon and a hint, lined up with Cash", async () => {
-    const deferred = {
-      bill: { workingOrderId: "wo-1", revision: 8, total: "30.00" },
-      expectedEdit: null,
-    } as BillLookupRow["deferred"];
-    const el = await mount({ ...debt, receiptSaleId: "sale-1", deferred });
-    const cashLeft = el.shadowRoot!.querySelector("[data-cash]")!.getBoundingClientRect().left;
-    const tapMin = parseFloat(getComputedStyle(el).getPropertyValue("--wt-tap-min"));
-    const space3 = parseFloat(getComputedStyle(el).getPropertyValue("--wt-space-3"));
-    const probe = document.createElement("span");
-    probe.style.cssText =
-      "font-size: var(--wt-font-size-md); font-weight: var(--wt-font-weight-bold); color: var(--wt-color-primary-text)";
-    el.shadowRoot!.appendChild(probe);
-    const tokens = getComputedStyle(probe);
-    const [mdSize, boldWeight, primaryText] = [tokens.fontSize, tokens.fontWeight, tokens.color];
-    probe.remove();
-    expect(tapMin).toBeGreaterThanOrEqual(44);
-    for (const [selector, icon, hint] of [
-      ["[data-full-invoice-instead]", "menu-bill", t("full_invoice.make_hint")],
-      ["[data-close-deferred]", "menu-unpaid", t("deferred_close.hint")],
-    ] as const) {
-      const row = el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>(
-        selector,
-      )!;
-      expect(row.tagName, selector).toBe("WT-CHOICE-TILE");
-      expect(row.getAttribute("check-position"), selector).toBe("none");
-      expect(row.querySelector('wt-icon[slot="leading"]')?.getAttribute("name"), selector).toBe(
-        icon,
-      );
-      await row.updateComplete;
-      const button = row.shadowRoot!.querySelector("button")!;
-      expect(button.hasAttribute("aria-pressed"), selector).toBe(false);
-      expect(row.shadowRoot!.querySelector('[part="hint"]')?.textContent, selector).toBe(hint);
-      expect(getComputedStyle(button).borderTopWidth, selector).not.toBe("0px");
-      const label = row.shadowRoot!.querySelector<HTMLElement>('[part="label"]')!;
-      expect(getComputedStyle(label).fontSize, selector).toBe(mdSize);
-      expect(getComputedStyle(label).fontWeight, selector).toBe(boldWeight);
-      expect(getComputedStyle(row.querySelector("wt-icon")!).color, selector).toBe(primaryText);
-      const box = button.getBoundingClientRect();
-      expect(Math.abs(box.left - cashLeft), selector).toBeLessThan(1);
-      expect(box.height, selector).toBeGreaterThanOrEqual(tapMin + space3);
+  it("draws Full invoice instead and Close as deferred payment as 52 px outlined action rows with a brand-coloured icon and a hint, lined up with Cash", async () => {
+    await pageAt(1024, 768);
+    try {
+      const deferred = {
+        bill: { workingOrderId: "wo-1", revision: 8, total: "30.00" },
+        expectedEdit: null,
+      } as BillLookupRow["deferred"];
+      const el = await mount({ ...debt, receiptSaleId: "sale-1", deferred });
+      el.style.setProperty("--wt-color-primary-text", "var(--wt-color-text)");
+      const cashLeft = el.shadowRoot!.querySelector("[data-cash]")!.getBoundingClientRect().left;
+      const tapMin = parseFloat(getComputedStyle(el).getPropertyValue("--wt-tap-min"));
+      const space2 = parseFloat(getComputedStyle(el).getPropertyValue("--wt-space-2"));
+      const probe = document.createElement("span");
+      probe.style.cssText =
+        "font-size: var(--wt-font-size-md); font-weight: var(--wt-font-weight-bold)";
+      el.shadowRoot!.appendChild(probe);
+      const tokens = getComputedStyle(probe);
+      const [mdSize, boldWeight] = [tokens.fontSize, tokens.fontWeight];
+      probe.remove();
+      const primary = tokenColour(el.shadowRoot!, "--wt-color-primary");
+      expect(primary).not.toBe(tokenColour(el.shadowRoot!, "--wt-color-primary-text"));
+      expect(tapMin).toBeGreaterThanOrEqual(44);
+      expect(space2).toBeGreaterThan(0);
+      for (const [selector, icon, hint] of [
+        ["[data-full-invoice-instead]", "menu-bill", t("full_invoice.make_hint")],
+        ["[data-close-deferred]", "menu-unpaid", t("deferred_close.title_hint")],
+      ] as const) {
+        const row = el.shadowRoot!.querySelector<
+          HTMLElement & { updateComplete: Promise<unknown> }
+        >(selector)!;
+        expect(row.tagName, selector).toBe("WT-CHOICE-TILE");
+        expect(row.getAttribute("check-position"), selector).toBe("none");
+        expect(row.querySelector('wt-icon[slot="leading"]')?.getAttribute("name"), selector).toBe(
+          icon,
+        );
+        await row.updateComplete;
+        const button = row.shadowRoot!.querySelector("button")!;
+        expect(button.hasAttribute("aria-pressed"), selector).toBe(false);
+        expect(row.shadowRoot!.querySelector('[part="hint"]')?.textContent, selector).toBe(hint);
+        expect(getComputedStyle(button).borderTopWidth, selector).not.toBe("0px");
+        const label = row.shadowRoot!.querySelector<HTMLElement>('[part="label"]')!;
+        expect(getComputedStyle(label).fontSize, selector).toBe(mdSize);
+        expect(getComputedStyle(label).fontWeight, selector).toBe(boldWeight);
+        expect(textRects(label), selector).toHaveLength(1);
+        expect(getComputedStyle(row.querySelector("wt-icon")!).color, selector).toBe(primary);
+        const box = button.getBoundingClientRect();
+        expect(Math.abs(box.left - cashLeft), selector).toBeLessThan(1);
+        expect(box.height, selector).toBeCloseTo(tapMin + space2, 1);
+      }
+    } finally {
+      await resetPage();
     }
   });
 
-  it.each(["en", "es"] as const)(
-    "keeps each row's hint on one line at a 390 px wide screen (%s)",
-    async (locale) => {
-      const [width, height] = [window.innerWidth, window.innerHeight];
-      await page.viewport(390, 700);
+  it.each([
+    [320, "en"],
+    [320, "es"],
+    [390, "en"],
+    [390, "es"],
+  ] as const)(
+    "at %i px in %s, keeps each row's icon beside its label and its hint on one line at the row's right end, under the label when it has no room beside it",
+    async (width, locale) => {
+      const face = await loadPhoneFont();
       try {
+        await pageAt(width, 844);
         setLocale(locale);
         const deferred = {
           bill: { workingOrderId: "wo-1", revision: 8, total: "30.00" },
           expectedEdit: null,
         } as BillLookupRow["deferred"];
         const el = await mount({ ...debt, receiptSaleId: "sale-1", deferred });
+        el.style.setProperty("--wt-font-family", PHONE_FONT);
+        await document.fonts.ready;
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
         for (const selector of ["[data-full-invoice-instead]", "[data-close-deferred]"]) {
           const row = el.shadowRoot!.querySelector<
             HTMLElement & { updateComplete: Promise<unknown> }
           >(selector)!;
           await row.updateComplete;
+          const button = row.shadowRoot!.querySelector("button")!;
+          const label = row.shadowRoot!.querySelector<HTMLElement>('[part="label"]')!;
           const hint = row.shadowRoot!.querySelector<HTMLElement>('[part="hint"]')!;
-          const fontSize = parseFloat(getComputedStyle(hint).fontSize);
-          expect(fontSize, selector).toBeGreaterThan(0);
-          expect(hint.getBoundingClientRect().height, selector).toBeLessThan(2 * fontSize);
+          expect(getComputedStyle(label).fontFamily, selector).toBe(PHONE_FONT);
+          const style = getComputedStyle(button);
+          const contentRight =
+            button.getBoundingClientRect().right -
+            parseFloat(style.borderRightWidth) -
+            parseFloat(style.paddingRight);
+          const icon = row.querySelector("wt-icon")!.getBoundingClientRect();
+          const labelLines = textRects(label);
+          const hintLines = textRects(hint);
+          expect(labelLines.length, selector).toBeGreaterThan(0);
+          const firstLine = labelLines[0]!;
+          expect(
+            Math.abs((icon.top + icon.bottom) / 2 - (firstLine.top + firstLine.bottom) / 2),
+            `${selector} icon level with the label's first line`,
+          ).toBeLessThan(firstLine.height / 4);
+          expect(hintLines, `${selector} hint on one line`).toHaveLength(1);
+          const hintLine = hintLines[0]!;
+          expect(
+            Math.abs(hintLine.right - contentRight),
+            `${selector} hint at the right end`,
+          ).toBeLessThan(1);
+          for (const line of [...labelLines, hintLine]) {
+            expect(line.right, `${selector} inside the row`).toBeLessThanOrEqual(
+              contentRight + 0.5,
+            );
+          }
+          const labelBottom = Math.max(...labelLines.map((line) => line.bottom));
+          const hintMiddle = (hintLine.top + hintLine.bottom) / 2;
+          const besideLabel = labelLines.some(
+            (line) => hintMiddle > line.top && hintMiddle < line.bottom,
+          );
+          if (!besideLabel) {
+            expect(hintLine.top, `${selector} hint under the label`).toBeGreaterThanOrEqual(
+              labelBottom - 0.5,
+            );
+          }
         }
       } finally {
-        await page.viewport(width, height);
+        document.fonts.delete(face);
+        await resetPage();
       }
     },
   );
@@ -257,14 +321,23 @@ describe("Find a bill", () => {
     const el = await mount({ ...debt, receiptSaleId: "sale-1", deferred });
     const closed: unknown[] = [];
     el.addEventListener("find-bill-close", (event) => closed.push((event as CustomEvent).detail));
+    const closeAsked = vi.spyOn(
+      el.shadowRoot!.querySelector<WtDialog>("wt-dialog")!,
+      "requestClose",
+    );
     el.busy = true;
     await el.updateComplete;
     for (const selector of ["[data-full-invoice-instead]", "[data-close-deferred]"]) {
-      const row = el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(selector)!;
+      const row = el.shadowRoot!.querySelector<
+        HTMLElement & { disabled: boolean; updateComplete: Promise<unknown> }
+      >(selector)!;
+      await row.updateComplete;
       expect(row.disabled, selector).toBe(true);
+      expect(row.shadowRoot!.querySelector("button")!.disabled, selector).toBe(true);
       await click(el, selector);
     }
     await new Promise((done) => setTimeout(done, 50));
+    expect(closeAsked).not.toHaveBeenCalled();
     expect(closed).toEqual([]);
   });
 
