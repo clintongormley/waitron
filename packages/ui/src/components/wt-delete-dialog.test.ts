@@ -919,3 +919,30 @@ test("a refused copy that does not answer keeps the refusal list and a disabled 
   expect(inner(el, "confirm").disabled).toBe(true);
   expect(button(el, "retry")).toBeNull();
 });
+
+test("focus on Try again moves to Cancel, not Delete, when the impact stops being refused", async () => {
+  const el = await openDialog({ impact: refusedImpact() });
+  el.copy = refusedCopy;
+  await settle(el);
+  inner(el, "retry").focus();
+  expect(deepActiveElement()).toBe(inner(el, "retry"));
+
+  el.impact = readyImpact();
+  await settle(el);
+  expect(button(el, "retry")).toBeNull();
+  expect(inner(el, "confirm").disabled).toBe(false);
+  await vi.waitFor(() => expect(deepActiveElement()).toBe(inner(el, "cancel")));
+});
+
+test("focus on Delete moves to Cancel when the impact becomes refused", async () => {
+  const el = await openDialog({ impact: readyImpact() });
+  el.copy = refusedCopy;
+  await settle(el);
+  inner(el, "confirm").focus();
+  expect(deepActiveElement()).toBe(inner(el, "confirm"));
+
+  el.impact = refusedImpact();
+  await settle(el);
+  expect(button(el, "confirm")).toBeNull();
+  await vi.waitFor(() => expect(deepActiveElement()).toBe(inner(el, "cancel")));
+});

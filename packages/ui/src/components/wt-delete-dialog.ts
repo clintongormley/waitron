@@ -171,9 +171,16 @@ export class WtDeleteDialog extends LitElement {
   }
 
   private shown = false;
+  private focusedBeforeUpdate: Element | null = null;
+
+  override willUpdate(): void {
+    this.focusedBeforeUpdate = this.shadowRoot?.activeElement ?? null;
+  }
 
   override updated(changed: PropertyValues<this>): void {
     const shown = this.open && this.copy !== undefined;
+    const focusRemoved = this.focusedBeforeUpdate?.isConnected === false;
+    this.focusedBeforeUpdate = null;
     const closeBecameAvailable =
       !this.busy &&
       this.dismissible &&
@@ -181,7 +188,7 @@ export class WtDeleteDialog extends LitElement {
         (this.closeOnly && changed.has("closeOnly")) ||
         ((this.closeOnly || this.confirmDisabled) &&
           (changed.has("submitting") || changed.has("submittingSecondary"))));
-    if (shown && this.dismissible && (!this.shown || closeBecameAvailable)) {
+    if (shown && this.dismissible && (!this.shown || closeBecameAvailable || focusRemoved)) {
       void this.focusCancel();
     }
     this.shown = shown;
