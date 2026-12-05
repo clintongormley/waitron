@@ -71,6 +71,9 @@ export const togglePillStyles = css`
       background: Highlight;
       color: HighlightText;
     }
+    .toggle-pill:focus-visible {
+      outline-color: Highlight;
+    }
   }
 `;
 

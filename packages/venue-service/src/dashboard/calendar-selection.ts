@@ -62,6 +62,9 @@ export const calendarSelectModeStyles = css`
       color: HighlightText;
       border-color: Highlight;
     }
+    .select-days:focus-visible {
+      outline-color: Highlight;
+    }
   }
   .selection-hint {
     margin: var(--wt-space-2) 0 0;

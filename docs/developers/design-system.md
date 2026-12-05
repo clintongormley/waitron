@@ -3654,6 +3654,7 @@ leave in the brand colour. The shared controls use these marks:
 - `wt-lozenge` draws each badge with a `CanvasText` border at `--wt-field-line-width`, taking that width off its padding so the badge keeps its size; a plain badge draws none;
 - `wt-answer-row` draws its mark the same way; its line under is a border, which forced colours keep;
 - `wt-help-switch` fills its pressed icon in `Highlight` with `HighlightText`;
+- `wt-help-switch`, `togglePill` and the calendar's Select days ring a keyboard-focused button in `Highlight`;
 - `wt-combobox` keeps the field's `Highlight` outline while a non-search list is open,
   and outlines the search box when focused; its boxed look keeps its border on every side and
   has no bottom line, and a highlighted, focused or invalid boxed field's border is drawn at

@@ -49,6 +49,9 @@ export class WtHelpSwitch extends LitElement {
           background: Highlight;
           color: HighlightText;
         }
+        button:focus-visible {
+          outline-color: Highlight;
+        }
       }
     `,
   ];
