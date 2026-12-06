@@ -1002,7 +1002,7 @@ export class AdjustmentReportScreen extends LitElement {
       )}
       ${
         totals.byReason.length === 0
-          ? html`<section>
+          ? html`<section class="wide">
               <h2 id="by-reason-heading" data-test="by-reason-heading">${heading("reason")}</h2>
               <p class="hint" data-test="no-reasons">${t("adjustment_report.no_reasons")}</p>
             </section>`

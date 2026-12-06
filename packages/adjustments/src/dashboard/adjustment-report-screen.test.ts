@@ -447,6 +447,19 @@ describe("the adjustment report", () => {
     });
   });
 
+  it("keeps all the Spanish stage totals visible on a wide window with no reasons", async () => {
+    await atWidth(1440, async () => {
+      setLocale("es-ES");
+      const el = await mount(fakeApi({ getReport: vi.fn().mockResolvedValue(emptyReport()) }));
+      const stage = part(el, "by-stage")!.shadowRoot!;
+      const scroll = stage.querySelector<HTMLElement>('[role="region"]')!;
+      expect(scroll.scrollWidth).toBeLessThanOrEqual(scroll.clientWidth);
+      expect(part(el, "no-reasons")!.getBoundingClientRect().top).toBeGreaterThan(
+        scroll.getBoundingClientRect().bottom,
+      );
+    });
+  });
+
   it.each([1280, 390])(
     "draws the Reason field as wide as its longest choice, uncut in Spanish, within %i pixels",
     async (width) => {
