@@ -304,7 +304,7 @@ describe("payments-screen", () => {
     expect(q(el, "[data-test=provider-state-zeta]")).toBeNull();
     expect(q(el, "[data-test=fake-connect-zeta]")).toBeNull();
     expect(q(el, "[data-test=disconnect-acme]")).toBeNull();
-    expect(q(el, "a[data-test=configure-providers]")).toBeNull();
+    expect(q(el, "[data-test=connect-provider]")).toBeNull();
   });
 
   it("names the provider choices from the registered catalogue", async () => {
@@ -1134,8 +1134,8 @@ describe("payments-screen remaining edges", () => {
   it("offers provider setup when no payment provider is connected", async () => {
     const { el } = await mount(stubApi({ listPaymentProviders: vi.fn().mockResolvedValue([]) }));
 
-    expect(q(el, "a[data-test=configure-providers]")?.getAttribute("href")).toBe(
-      "/modules/view/card-providers/state/all/return-to/card-readers",
+    expect(q(el, "[data-test=connect-provider]")?.textContent?.trim()).toBe(
+      "Connect a card provider",
     );
     expect(q(el, "[data-test=add-reader]")).toBeNull();
     expect(q(el, ".providers")).toBeNull();
