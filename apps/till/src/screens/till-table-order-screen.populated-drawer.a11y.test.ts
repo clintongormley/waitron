@@ -18,6 +18,7 @@ import "./till-table-order-screen.js";
 import {
   closePartyMenu,
   openPartyMenu,
+  partyBill,
 } from "./till-table-order-screen.bill-switcher.test-helpers.js";
 import { openSentDetails, sentDetailsButton, sentFacts } from "../../test/open-sent-row.js";
 
@@ -49,6 +50,7 @@ describe.each(["en", "es"] as const)("table menu with sent dishes in %s", (local
             draftStore: null,
             lines: [dish, extra, storedServed],
             orderId: "wo-4",
+            bills: [partyBill("wo-4", null, "10.00")],
             currentOrders: current({
               groups: [],
               reminder: null,

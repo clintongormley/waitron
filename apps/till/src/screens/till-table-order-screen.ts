@@ -3208,8 +3208,9 @@ export class TillTableOrderScreen extends LitElement {
         lineId: slice.row.lineId,
         ...lineIds,
         ...(started ? { preparationStarted: true } : {}),
-        // Without the bill's summary its discounts and set menus are unknown.
-        ...(bill !== undefined && dishes.every((dish) => dish !== undefined)
+        // Without the bill's summary at the lines' revision, its discounts and set menus are
+        // unknown.
+        ...(bill?.revision === this.revision && dishes.every((dish) => dish !== undefined)
           ? { amounts: cancelAmounts(dishes, this.lines, bill) }
           : {}),
       } satisfies CancelItemDetail);
