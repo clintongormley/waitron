@@ -6,6 +6,7 @@ import {
   invoiceCorrections,
   invoiceSeries,
   dashboardSessions,
+  saleLines,
   sales,
   tillSessions,
   withTransaction,
@@ -194,6 +195,37 @@ it("files an approval opened on a replaced invoice's bill against its replacemen
 it("refuses a correction row of another sale", async () => {
   const correctionId = await openCorrection({ originalSaleId: otherSaleId });
   await expectRefused(correctionId, approvalInvalid(correctionId, "other_sale"));
+});
+/** Gives the other sale a line taking the corrected sale off as an advance, of `gross` cents. */
+async function takeOffOnOtherSale(gross: number) {
+  await suite.db.insert(saleLines).values({
+    saleId: otherSaleId,
+    lineNo: 1,
+    name: "Payment on account",
+    descriptions: { "es-ES": "Payment on account" },
+    quantity: 1000,
+    unitPrice: -Math.round(gross / 1.21),
+    vatRate: 2100,
+    lineTotal: -Math.round(gross / 1.21),
+    lineGross: -gross,
+    advanceRole: "deduction",
+    deductsSaleId: input.correctsSaleId,
+  });
+}
+it("approves crediting an advance the correction's invoice takes off, up to its deduction line", async () => {
+  await takeOffOnOtherSale(605);
+  const correctionId = await openCorrection({ originalSaleId: otherSaleId, gross: 100 });
+
+  const result = await apply(correctionId);
+
+  expect((await suite.db.select().from(sales).where(eq(sales.id, result.saleId)))[0]).toMatchObject(
+    { authorizedBy: approverId, correctsSaleId: input.correctsSaleId, total: -605 },
+  );
+});
+it("refuses crediting an advance the correction's invoice takes off for more than its deduction line", async () => {
+  await takeOffOnOtherSale(604);
+  const correctionId = await openCorrection({ originalSaleId: otherSaleId });
+  await expectRefused(correctionId, approvalInvalid(correctionId, "over_amount"));
 });
 it("refuses an amount over the correction's gross", async () => {
   const correctionId = await openCorrection({ gross: 604 });

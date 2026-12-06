@@ -70,7 +70,7 @@ import { optionalDocument } from "./optional-document.js";
 import { fingerprint } from "./parties.js";
 import { deviceMayPrintReceipts, enqueueOriginalReceipt } from "./receipt-print.js";
 import { filedOrCurrentOperationDescription } from "./sale-operation-description.js";
-import { pendingRefundRefusal, readRefundableTenders } from "./tender-refund-balance.js";
+import { pendingRefundRefusal } from "./tender-refund-balance.js";
 import type { RefundableTender } from "./tender-refund-types.js";
 import { toTenderRefundView, type TenderRefundDeps } from "./tender-refunds.js";
 import type { TenderRefundView } from "./tender-refund-types.js";
@@ -81,7 +81,15 @@ import type { OrderZoneCondition } from "./zone-access.js";
 import { readSalePlaces, saleScopeInZones } from "./find-bill-transactions.js";
 import type { SalePlace } from "./find-bill-types.js";
 import { refuseTakenOffAdvance } from "./advance-taken-off.js";
-import { readCorrectionPayments, withBackOut, type PaymentSale } from "./correction-payments.js";
+import {
+  completedRefundSales,
+  correctionPaymentSales,
+  correctionSelectionFor,
+  creditStandingAdvances,
+  readCorrectionPayments,
+  withBackOut,
+  type PaymentSale,
+} from "./correction-payments.js";
 import { issueHeldBill } from "./bill-payment-settlement.js";
 import "./errors.js";
 
@@ -452,7 +460,13 @@ export async function readInvoiceCorrection(
     fileNow:
       row.state !== "open" || pending > 0 || back === 0
         ? null
-        : await fileNowFor(tx, backend, cfg, row.originalSaleId, correctionSelection(row, back)),
+        : await fileNowFor(
+            tx,
+            backend,
+            cfg,
+            row.originalSaleId,
+            await correctionSelectionFor(tx, row, back, completedRefundSales(view.legs)),
+          ),
   };
 }
 
@@ -591,12 +605,20 @@ export async function fileCorrectionIn(
   const { completed, legs } = await readSettledMoney(tx, correction);
   if (completed === 0) throw new AppError("invoice_correction.nothing_back", { correctionId });
   const saleId = correction.originalSaleId as SaleId;
+  const paying = await correctionPaymentSales(tx, saleId);
+  const selection = await correctionSelectionFor(
+    tx,
+    correction,
+    completed,
+    completedRefundSales(legs),
+    paying,
+  );
   const preview = await previewCorrectionAmounts(
     tx,
     deps.backend,
     saleId,
     cfg.nodeId,
-    correctionSelection(correction, completed),
+    selection,
     AS_ADMITTED,
   );
   const fullInvoice = preview.fullInvoice === true;
@@ -605,6 +627,8 @@ export async function fileCorrectionIn(
   if ((await deps.backend.checkIntegrity(tx, cfg.nodeId)).issues.length > 0)
     throw new AppError("invoice_correction.chain_unsound", { saleId });
 
+  if (selection.backOut)
+    await creditStandingAdvances(tx, deps, cfg, paying, authz, correction.requestedBy);
   const clock = await prepareIssueClock(tx, cfg, deps.clock);
   const seriesId = brandSeriesId(
     await readLiveSeriesIdTx(tx, cfg.nodeId, fullInvoice ? "full_corrective" : "corrective"),
@@ -615,7 +639,7 @@ export async function fileCorrectionIn(
     nodeId: cfg.nodeId,
     seriesId,
     correctsSaleId: saleId,
-    total: negateDecimal(preview.gross),
+    total: preview.total,
     lines: preview.lines,
     partialVatBreakdown: splitOf(preview).map(({ rate, base, tax }) => ({
       rate,
@@ -706,7 +730,7 @@ export async function closeInvoiceCorrection(
       deps.backend,
       cfg,
       correction.originalSaleId,
-      correctionSelection(correction, completed),
+      await correctionSelectionFor(tx, correction, completed, completedRefundSales(legs)),
       (seen) => (fullInvoice = seen),
     );
     if (!("refusal" in filing) || !filing.closable)
@@ -832,8 +856,32 @@ export function appliedRemainingOf(rows: readonly { appliedRemaining: string }[]
   return sumDecimals([ZERO, ...rows.map((row) => decimal(row.appliedRemaining))]);
 }
 
-function splitOf(preview: Pick<CorrectionPreview, "vatBreakdown">) {
-  return preview.vatBreakdown.map(({ rate, base, tax }) => ({ rate, base, tax }));
+/**
+ * The change filing `preview` files, rate by rate, as money off: the dishes' split less each
+ * deduction line it reverses whole (`CorrectionSelection.backOut`): the dishes' rates in their order,
+ * then any rate only a reversed deduction holds.
+ */
+export function splitOf(
+  preview: Pick<CorrectionPreview, "vatBreakdown" | "lines">,
+): { rate: Decimal; base: Decimal; tax: Decimal }[] {
+  const byRate = new Map<number, { rate: Decimal; base: number; tax: number }>();
+  const add = (rate: Decimal, base: number, tax: number) => {
+    const key = decimalToCents(rate);
+    const was = byRate.get(key) ?? { rate, base: 0, tax: 0 };
+    byRate.set(key, { rate: was.rate, base: was.base + base, tax: was.tax + tax });
+  };
+  for (const { rate, base, tax } of preview.vatBreakdown)
+    add(rate, decimalToCents(base), decimalToCents(tax));
+  for (const line of preview.lines) {
+    if (line.advanceRole !== "deduction") continue;
+    const base = decimalToCents(decimal(line.lineTotal));
+    add(decimal(line.vatRate), -base, base - decimalToCents(decimal(line.lineGross!)));
+  }
+  return [...byRate.values()].map(({ rate, base, tax }) => ({
+    rate,
+    base: centsToDecimal(base),
+    tax: centsToDecimal(tax),
+  }));
 }
 
 /**
@@ -853,7 +901,8 @@ async function refuseChangedSplit(
     saleId,
     gross: preview.gross,
     vatBreakdown: split,
-    moneyRefundable: moneyRefundable ?? appliedRemainingOf(await readRefundableTenders(tx, saleId)),
+    moneyRefundable:
+      moneyRefundable ?? appliedRemainingOf((await readCorrectionPayments(tx, saleId)).tenders),
   });
 }
 
@@ -867,10 +916,13 @@ export function uuidOf(value: unknown, field: string): string {
 export function expectedSplitOf(split: unknown): SplitLine[] {
   if (
     !Array.isArray(split) ||
-    split.some((line: Partial<SplitLine> | null) =>
-      [line?.rate, line?.base, line?.tax].some(
-        (value) => typeof value !== "string" || !MONEY.test(value),
-      ),
+    split.some(
+      (line: Partial<SplitLine> | null) =>
+        typeof line?.rate !== "string" ||
+        !MONEY.test(line.rate) ||
+        [line.base, line.tax].some(
+          (value) => typeof value !== "string" || !MONEY.test(value.replace(/^-/, "")),
+        ),
     )
   )
     throw invalid("expectedSplit");

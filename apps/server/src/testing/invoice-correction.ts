@@ -1,6 +1,11 @@
 import { and, eq } from "drizzle-orm";
 import { listAdjustmentReasons } from "@waitron/adjustments";
-import { previewCorrectionAmounts, recordCorrection, type RecordSaleLine } from "@waitron/core";
+import {
+  previewCorrectionAmounts,
+  recordCorrection,
+  type CorrectionPreview,
+  type RecordSaleLine,
+} from "@waitron/core";
 import { seedReceiptCorrectionByDifferences } from "@waitron/core/test/seeded-corrections.js";
 import { invoiceSeries, withTransaction } from "@waitron/db";
 import {
@@ -30,6 +35,7 @@ import {
   moneyOf,
   openInvoiceCorrection,
   previewInvoiceCorrection,
+  splitOf,
   type InvoiceCorrectionAsk,
   type InvoiceCorrectionView,
   type SplitLine,
@@ -98,13 +104,14 @@ export function previewCorrection(
   );
 }
 
-/** The VAT split {@link previewCorrection} answers; throws when it is refused. */
+/** The split Open compares for {@link previewCorrection}'s answer (`splitOf`); throws when it is
+ * refused. */
 export async function previewedSplit(
   ...args: Parameters<typeof previewCorrection>
 ): Promise<SplitLine[]> {
   const { json } = await previewCorrection(...args);
   if (json.vatBreakdown === undefined) throw new Error(`no split: ${JSON.stringify(json)}`);
-  return json.vatBreakdown as SplitLine[];
+  return splitOf(json as unknown as CorrectionPreview);
 }
 
 /** Opens a correction for the person whose till session `cookie` carries: `sale.rectify` is theirs or
@@ -301,11 +308,22 @@ export function splitOfLines(lines: readonly RecordSaleLine[]) {
  * backing-out preview gives; no money moves and no `invoice_corrections` row is written. The
  * corrective's id.
  */
-export async function fileBackOut(
+export function fileBackOut(
   venue: CorrectionVenue,
   saleId: SaleId,
   gross: string,
   sessionId: string,
+): Promise<SaleId> {
+  return fileCorrectiveOf(venue, saleId, gross, sessionId, true);
+}
+
+/** {@link fileBackOut}, backing nothing out unless `backOut`. */
+export async function fileCorrectiveOf(
+  venue: CorrectionVenue,
+  saleId: SaleId,
+  gross: string,
+  sessionId: string,
+  backOut = false,
 ): Promise<SaleId> {
   return withTransaction(venue.db, async (tx) => {
     const preview = await previewCorrectionAmounts(
@@ -313,7 +331,7 @@ export async function fileBackOut(
       venue.backend,
       saleId,
       venue.cfg.nodeId,
-      { gross: decimal(gross), backOut: true },
+      { gross: decimal(gross), ...(backOut && { backOut: true as const }) },
       AS_ADMITTED,
     );
     const [series] = await tx

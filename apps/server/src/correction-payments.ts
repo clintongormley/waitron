@@ -9,12 +9,15 @@ import {
   type InvoiceCorrectionAllocation,
   type Transaction,
 } from "@waitron/db";
+import type { RecordCorrectionInput } from "@waitron/core";
 import { centsToDecimal, decimal, decimalToCents, saleId as brandSaleId } from "@waitron/shared";
 import { advancesTakenOff } from "./advance-taken-off.js";
+import { creditToZero } from "./cancel-credit.js";
 import { correctionOpenedOn } from "./correction-opened-on.js";
 import { correctionSelection } from "./invoice-correction-legs.js";
 import { readInvoiceNumber } from "./stored-order-lines.js";
 import { readRefundableTenders } from "./tender-refund-balance.js";
+import type { DeviceRequestConfig } from "./trading-context.js";
 import type { RefundableTender } from "./tender-refund-types.js";
 
 /** A sale whose payments a correction pays from. `standing`, on an advance the invoice took off,
@@ -207,4 +210,44 @@ export function correctionSelectionFor(
     refundSaleIds,
     paying,
   );
+}
+
+/** The sales of `refunds` that completed, in order. */
+export function completedRefundSales(
+  refunds: readonly { saleId: string | null; state: string }[],
+): string[] {
+  return refunds.flatMap((refund) =>
+    refund.state === "completed" && refund.saleId !== null ? [refund.saleId] : [],
+  );
+}
+
+/**
+ * Credits to zero ({@link creditToZero}) each advance in `paying` not yet backed out, in order,
+ * under `authz`: a back-out reverses every such deduction line at once (DA2), so each advance is
+ * credited before the invoice's corrective is filed. A full invoice made from one is credited with
+ * reason "other", sent the way it was set to go, under `personId`.
+ */
+export async function creditStandingAdvances(
+  tx: Transaction,
+  deps: Parameters<typeof creditToZero>[1],
+  cfg: DeviceRequestConfig,
+  paying: readonly PaymentSale[],
+  authz: RecordCorrectionInput["authz"],
+  personId: string,
+): Promise<void> {
+  for (const sale of paying) {
+    if (sale.advance?.standing !== true) continue;
+    const [advance] = await tx
+      .select({ total: sales.total })
+      .from(sales)
+      .where(eq(sales.id, sale.saleId));
+    await creditToZero(
+      tx,
+      deps,
+      cfg,
+      { id: brandSaleId(sale.saleId), total: advance!.total },
+      authz,
+      { reason: "other", personId },
+    );
+  }
 }

@@ -470,7 +470,7 @@ describe("Correct invoice on the rest's invoice", () => {
       json: { code: "sale.correction_amount_invalid" },
     });
     const meal = openedId(
-      await open(rest.saleId, "120.00", [{ rate: "10.00", base: "109.09", tax: "10.91" }]),
+      await open(rest.saleId, "120.00", [{ rate: "10.00", base: "81.82", tax: "8.18" }]),
     );
     const closed = await send(
       venue().app,
@@ -1010,7 +1010,7 @@ describe("Correct invoice on the rest's invoice for more than its payments hold"
     await keptBack(rest.saleId, "69.99", "70.00");
     await goodwill(rest.saleId, "0.01");
     const correctionId = openedId(
-      await open(rest.saleId, "2.00", [{ rate: "10.00", base: "1.82", tax: "0.18" }]),
+      await open(rest.saleId, "2.00", [{ rate: "10.00", base: "-43.63", tax: "-4.37" }]),
     );
     // As B1's path left it: the first advance corrected on its own ticket while the table's
     // correction is open.

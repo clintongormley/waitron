@@ -18,11 +18,8 @@ import {
   saleId,
   type Decimal,
 } from "@waitron/shared";
-import {
-  correctionSelection,
-  readCorrectionMoney,
-  readCorrectionRow,
-} from "./invoice-correction-legs.js";
+import { completedRefundSales, correctionSelectionFor } from "./correction-payments.js";
+import { readCorrectionLegs, readCorrectionRow } from "./invoice-correction-legs.js";
 import { fileCorrectionIn, previewOrRefusal } from "./invoice-corrections.js";
 import { storedDeviceOrigin } from "./request-config.js";
 import type { TenderRefundDeps } from "./tender-refunds.js";
@@ -180,7 +177,8 @@ export async function fileCorrectionAutomatically(
   correctionId: string,
 ): Promise<void> {
   const row = await readCorrectionRow(deps.db, correctionId);
-  const { completed, pendingRefundId } = await readCorrectionMoney(deps.db, correctionId);
+  const { money, refunds } = await readCorrectionLegs(deps.db, correctionId);
+  const { completed, pendingRefundId } = money;
   if (row.state !== "open" || pendingRefundId !== null || completed !== row.gross) return;
   const cfg = { ...deps.cfg, origin: storedDeviceOrigin(row) };
   let refusal: AppError | null;
@@ -191,7 +189,7 @@ export async function fileCorrectionAutomatically(
       deps.backend,
       cfg,
       row.originalSaleId,
-      correctionSelection(row, completed),
+      await correctionSelectionFor(deps.db, row, completed, completedRefundSales(refunds)),
     );
     refusal = "refusal" in filing && filing.closable ? filing.refusal : null;
     if (refusal === null)
