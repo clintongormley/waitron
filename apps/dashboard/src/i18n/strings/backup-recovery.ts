@@ -14,13 +14,13 @@ export const catalanBackupRecovery = {
     "Descarrega o imprimeix el paquet de recuperació i guarda’l en un lloc segur, lluny d’aquest servidor.",
   "master_key_shown.warning": "La clau mestra només es mostra ara.",
   "master_key_shown.backup_key_unchanged":
-    "El servidor ha adoptat la clau mestra nova, però les còpies encara fan servir la clau de les còpies antiga. Quan acabis aquí, tria «Canvia la clau de les còpies» a la targeta «Paquet de recuperació» i escriu la clau mestra nova.",
+    "El servidor ha adoptat la clau mestra nova, però les còpies encara fan servir la clau de les còpies antiga.",
   "master_key_shown.key_name": "Clau mestra · {name}",
   "master_key_shown.download": "Descarrega",
   "master_key_shown.print": "Imprimeix",
   "master_key_shown.copy": "Copia",
   "master_key_shown.copied": "S’ha copiat.",
-  "master_key_shown.copy_failed": "No s’ha pogut copiar. Tria «Descarrega» o «Imprimeix».",
+  "master_key_shown.copy_failed": "No s’ha pogut copiar.",
   "master_key_shown.print_failed": "El navegador ha blocat la impressió. Tria «Descarrega».",
   "master_key_shown.continue": "Continua",
   "backup_check.heading": "Comprova una còpia de seguretat",
@@ -29,46 +29,37 @@ export const catalanBackupRecovery = {
   "backup_check.submit": "Comprova la còpia",
   "backup_check.working": "S’està comprovant la còpia…",
   "backup_check.success": "La còpia del {date} s’obre amb la clau mestra.",
-  "backup_check.no_archive":
-    "Encara no hi ha cap còpia. Torna-ho a comprovar després de la primera còpia.",
-  "backup_check.older_key":
-    "La còpia més recent necessita la clau mestra amb data {keyName}. Escriu aquesta clau o torna-ho a comprovar després de la pròxima còpia.",
-  "backup_check.secrets":
-    "No s’han pogut obrir les dades secretes de la còpia. Crea una clau mestra nova i torna-ho a comprovar després de la pròxima còpia.",
-  "backup_check.wrong_key":
-    "La còpia no s’ha obert amb aquesta clau mestra. Comprova-la i torna-la a escriure.",
+  "backup_check.no_archive": "Encara no hi ha cap còpia.",
+  "backup_check.older_key": "La còpia més recent necessita la clau mestra amb data {keyName}.",
+  "backup_check.secrets": "No s’han pogut obrir les dades secretes de la còpia.",
+  "backup_check.wrong_key": "La còpia no s’ha obert amb aquesta clau mestra.",
   "backup_check.last": "Última comprovació amb la clau mestra",
   "backup_key_dialog.text":
     "Les còpies noves faran servir la clau número {number}. Els servidors que hagis tret del local no les podran llegir. Les còpies anteriors encara s’obren amb la clau mestra.",
   "backup_key_dialog.done": "Ara les còpies fan servir la clau número {number}.",
   "backup_key_dialog.saved_not_loaded":
-    "S’han desat els canvis, però el servidor no ha pogut carregar els ajustos nous. Torna a carregar la pàgina.",
+    "S’han desat els canvis, però el servidor no ha pogut carregar els ajustos nous.",
   "backup_key_dialog.unconfirmed":
-    "S’ha desat la clau de les còpies número {number}, però el servidor no ha pogut confirmar que les còpies la facin servir. Torna a carregar la pàgina. Si el missatge torna a sortir, deixa de canviar els ajustos de les còpies aquí.",
-  "master_key_refusal.no_master_key":
-    "Clau mestra incorrecta. Aquest local encara no té cap clau mestra. Tria «Crea una clau mestra nova» a la targeta «Paquet de recuperació».",
+    "S’ha desat la clau de les còpies número {number}, però el servidor no ha pogut confirmar que les còpies la facin servir.",
+  "master_key_refusal.no_master_key": "Aquest local encara no té cap clau mestra.",
   "recovery_pack_dialog.heading": "Imprimeix el paquet de recuperació",
   "recovery_pack_dialog.intro":
     "Escriu la clau mestra per imprimir una còpia nova del paquet de recuperació.",
   "recovery_pack_dialog.make": "Imprimeix el paquet de recuperació",
   "recovery_pack_dialog.limited":
-    "Hi ha massa sol·licituds de recuperació en curs o rebudes fa poc. Espera un minut i torna-ho a provar, o tria «Cancel·la».",
+    "Hi ha massa sol·licituds de recuperació en curs o rebudes fa poc.",
   "recovery_pack_dialog.lost_new_key":
     "La clau mestra nova no ha arribat a aquest navegador. El servidor ha conservat la clau actual.",
-  "recovery_pack_dialog.lost_new_key_choices":
-    "«Crea una clau mestra nova» ho torna a provar. «Atura» tanca aquesta finestra.",
   "recovery_pack_dialog.not_kept":
     "El servidor no ha adoptat la clau mestra nova i ha conservat l’actual.",
   "recovery_pack_dialog.disk_host_unavailable":
-    "El servidor no ha pogut preparar el disc per a aquesta clau mestra. Guarda les dues claus. Comprova que el servidor tingui la versió actual de Waitron i tria «Torna-ho a provar».",
+    "El servidor no ha pogut preparar el disc per a aquesta clau mestra perquè el servei del disc no estava disponible. Pot ser que encara calgui qualsevol de les dues claus mestres.",
   "recovery_pack_dialog.disk_host_retry":
-    "El servidor no ha pogut preparar el disc per a aquesta clau mestra. Guarda les dues claus, espera un moment i tria «Torna-ho a provar».",
+    "El servidor no ha pogut preparar el disc per a aquesta clau mestra. Pot ser que encara calgui qualsevol de les dues claus mestres.",
   "recovery_pack_dialog.not_known":
-    "Pot ser que el servidor faci servir aquesta clau mestra nova. Aquest navegador no ho ha pogut confirmar. Guarda aquest paquet i tria «Torna-ho a provar». «Atura» tanca aquesta finestra.",
+    "Pot ser que el servidor faci servir aquesta clau mestra nova. Aquest navegador no ho ha pogut confirmar.",
   "recovery_pack_dialog.lost":
     "Pot ser que el servidor hagi creat el paquet de recuperació, però no ha arribat a aquest navegador.",
-  "recovery_pack_dialog.lost_choices":
-    "«Torna-ho a provar» demana un paquet nou al servidor. «Atura» tanca aquesta finestra sense canviar res.",
   "recovery_pack_dialog.try_again": "Torna-ho a provar",
   "recovery_pack_dialog.stop": "Atura",
   "backup_evidence.heading": "Què ha registrat el servidor",
@@ -165,42 +156,35 @@ export const valencianBackupRecovery = {
   "master_key_shown.lead":
     "Descarrega o imprimix el paquet de recuperació i guarda’l en un lloc segur, lluny d’este servidor.",
   "master_key_shown.backup_key_unchanged":
-    "El servidor ha adoptat la clau mestra nova, però les còpies encara fan servir la clau de les còpies antiga. Quan acabes ací, tria «Canvia la clau de les còpies» en la targeta «Paquet de recuperació» i escriu la clau mestra nova.",
+    "El servidor ha adoptat la clau mestra nova, però les còpies encara fan servir la clau de les còpies antiga.",
   "master_key_shown.print": "Imprimix",
-  "master_key_shown.copy_failed": "No s’ha pogut copiar. Tria «Descarrega» o «Imprimix».",
+  "master_key_shown.copy_failed": "No s’ha pogut copiar.",
   "backup_check.intro":
     "Escriu la clau mestra per a comprovar la còpia més recent. No es restaura res.",
   "backup_check.success": "La còpia del {date} s’obri amb la clau mestra.",
-  "backup_check.older_key":
-    "La còpia més recent necessita la clau mestra amb data {keyName}. Escriu esta clau o torna-ho a comprovar després de la pròxima còpia.",
-  "backup_check.wrong_key":
-    "La còpia no s’ha obert amb esta clau mestra. Comprova-la i torna-la a escriure.",
+  "backup_check.older_key": "La còpia més recent necessita la clau mestra amb data {keyName}.",
+  "backup_check.wrong_key": "La còpia no s’ha obert amb esta clau mestra.",
   "backup_key_dialog.text":
     "Les còpies noves faran servir la clau número {number}. Els servidors que hages tret del local no les podran llegir. Les còpies anteriors encara s’obrin amb la clau mestra.",
   "backup_key_dialog.saved_not_loaded":
-    "S’han guardat els canvis, però el servidor no ha pogut carregar els ajustos nous. Torna a carregar la pàgina.",
+    "S’han guardat els canvis, però el servidor no ha pogut carregar els ajustos nous.",
   "backup_key_dialog.unconfirmed":
-    "S’ha guardat la clau de les còpies número {number}, però el servidor no ha pogut confirmar que les còpies la facen servir. Torna a carregar la pàgina. Si el missatge torna a eixir, deixa de canviar els ajustos de les còpies ací.",
-  "master_key_refusal.no_master_key":
-    "Clau mestra incorrecta. Este local encara no té cap clau mestra. Tria «Crea una clau mestra nova» en la targeta «Paquet de recuperació».",
+    "S’ha guardat la clau de les còpies número {number}, però el servidor no ha pogut confirmar que les còpies la facen servir.",
+  "master_key_refusal.no_master_key": "Este local encara no té cap clau mestra.",
   "recovery_pack_dialog.heading": "Imprimix el paquet de recuperació",
   "recovery_pack_dialog.intro":
     "Escriu la clau mestra per a imprimir una còpia nova del paquet de recuperació.",
   "recovery_pack_dialog.make": "Imprimix el paquet de recuperació",
   "recovery_pack_dialog.lost_new_key":
     "La clau mestra nova no ha arribat a este navegador. El servidor ha conservat la clau actual.",
-  "recovery_pack_dialog.lost_new_key_choices":
-    "«Crea una clau mestra nova» ho torna a provar. «Para» tanca esta finestra.",
   "recovery_pack_dialog.disk_host_unavailable":
-    "El servidor no ha pogut preparar el disc per a esta clau mestra. Guarda les dos claus. Comprova que el servidor tinga la versió actual de Waitron i tria «Torna-ho a provar».",
+    "El servidor no ha pogut preparar el disc per a esta clau mestra perquè el servici del disc no estava disponible. Pot ser que encara calga qualsevol de les dos claus mestres.",
   "recovery_pack_dialog.disk_host_retry":
-    "El servidor no ha pogut preparar el disc per a esta clau mestra. Guarda les dos claus, espera un moment i tria «Torna-ho a provar».",
+    "El servidor no ha pogut preparar el disc per a esta clau mestra. Pot ser que encara calga qualsevol de les dos claus mestres.",
   "recovery_pack_dialog.not_known":
-    "Pot ser que el servidor faça servir esta clau mestra nova. Este navegador no ho ha pogut confirmar. Guarda este paquet i tria «Torna-ho a provar». «Para» tanca esta finestra.",
+    "Pot ser que el servidor faça servir esta clau mestra nova. Este navegador no ho ha pogut confirmar.",
   "recovery_pack_dialog.lost":
     "Pot ser que el servidor haja creat el paquet de recuperació, però no ha arribat a este navegador.",
-  "recovery_pack_dialog.lost_choices":
-    "«Torna-ho a provar» demana un paquet nou al servidor. «Para» tanca esta finestra sense canviar res.",
   "recovery_pack_dialog.stop": "Para",
   "backup_evidence.no_failures":
     "Des de l’última arrancada del servidor, no s’ha registrat cap error en fer servir els ajustos guardats de les còpies.",

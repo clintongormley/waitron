@@ -515,7 +515,6 @@ export class RecoveryPackDialog extends LitElement {
         this.step === "not-kept"
           ? html`<div data-test="not-kept" role="alert" tabindex="-1">
               <p>${t("recovery_pack_dialog.not_kept")}</p>
-              <p>${t("recovery_pack_dialog.lost_new_key_choices")}</p>
             </div>`
           : nothing
       }
@@ -601,11 +600,9 @@ export class RecoveryPackDialog extends LitElement {
     if (!this.lostMasterKey)
       return html`<div data-test="lost" role="alert" tabindex="-1">
         <p>${t("recovery_pack_dialog.lost")}</p>
-        <p>${t("recovery_pack_dialog.lost_choices")}</p>
       </div>`;
     return html`<div data-test="lost" role="alert" tabindex="-1">
       <p>${t("recovery_pack_dialog.lost_new_key")}</p>
-      <p>${t("recovery_pack_dialog.lost_new_key_choices")}</p>
     </div>`;
   }
 

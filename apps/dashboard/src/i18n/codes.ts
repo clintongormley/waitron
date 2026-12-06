@@ -1663,8 +1663,8 @@ export const CODE_MESSAGES: Readonly<
       "Este servidor no pot llegir el número de la clau de les còpies. Canviar-la podria crear una clau que encara té un servidor retirat, de manera que no s’ha canviat res.",
   },
   "promotion.break_glass_invalid": {
-    en: "That is not the current master key. Check the recovery pack and type it again.",
-    es: "Esa no es la clave maestra actual. Revisa el paquete de recuperación y vuelve a escribirla.",
+    en: "That is not the current master key.",
+    es: "Esa no es la clave maestra actual.",
   },
   "backup.destinations_invalid": {
     en: "The backup destination is invalid.",
@@ -1842,20 +1842,20 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES-valencia": "No s’han pogut llegir els ajustos guardats de les còpies programades.",
   },
   "recovery.pack_connection_insecure": {
-    en: "Open the dashboard at its secure address (https://…) to print the recovery pack or make a new master key.",
-    es: "Abre el panel en su dirección segura (https://…) para imprimir el paquete de recuperación o crear una clave maestra nueva.",
+    en: "The box refused the recovery request because the connection was not secure.",
+    es: "El servidor ha rechazado la solicitud de recuperación porque la conexión no era segura.",
     "ca-ES":
-      "Obre el tauler a l’adreça segura (https://…) per imprimir el paquet de recuperació o crear una clau mestra nova.",
+      "El servidor ha rebutjat la sol·licitud de recuperació perquè la connexió no era segura.",
     "ca-ES-valencia":
-      "Obri el tauler en l’adreça segura (https://…) per a imprimir el paquet de recuperació o crear una clau mestra nova.",
+      "El servidor ha rebutjat la sol·licitud de recuperació perquè la connexió no era segura.",
   },
   // A fault in Waitron: `makeRecoveryPack` sends the make route's exact JSON, and no screen shows
   // the received route's answer.
   "recovery.pack_invalid": {
-    en: "The box could not read the request for a recovery pack. This is a fault in Waitron. Reload the page and try again.",
-    es: "El servidor no pudo leer la solicitud de un paquete de recuperación. Es un fallo de Waitron. Recarga la página y vuelve a intentarlo.",
+    en: "The box could not read the request for a recovery pack. This is a fault in Waitron.",
+    es: "El servidor no pudo leer la solicitud de un paquete de recuperación. Es un fallo de Waitron.",
     "ca-ES":
-      "El servidor no ha pogut llegir la sol·licitud d’un paquet de recuperació. És un error de Waitron. Torna a carregar la pàgina i prova-ho de nou.",
+      "El servidor no ha pogut llegir la sol·licitud d’un paquet de recuperació. És un error de Waitron.",
   },
   "management.origin_refused": {
     en: "The box did not make this change because this page's address is not one it trusts. Open the dashboard at the box's own address and make the change again.",
@@ -1866,12 +1866,12 @@ export const CODE_MESSAGES: Readonly<
       "El servidor no ha fet el canvi perquè no confia en l’adreça d’esta pàgina. Obri el tauler en l’adreça pròpia del servidor i torna a fer el canvi.",
   },
   "recovery.pack_origin_refused": {
-    en: "Print the recovery pack or make a new master key from the dashboard's own page, not from another site.",
-    es: "Imprime el paquete de recuperación o crea una clave maestra nueva desde la propia página del panel, no desde otro sitio.",
+    en: "The box refused the recovery request because it did not come from its own dashboard page.",
+    es: "El servidor ha rechazado la solicitud de recuperación porque no venía de su propia página del panel.",
     "ca-ES":
-      "Imprimeix el paquet de recuperació o crea una clau mestra nova des de la pàgina del tauler mateix.",
+      "El servidor ha rebutjat la sol·licitud de recuperació perquè no venia de la pàgina del seu tauler.",
     "ca-ES-valencia":
-      "Imprimix el paquet de recuperació o crea una clau mestra nova des de la pàgina del tauler mateix.",
+      "El servidor ha rebutjat la sol·licitud de recuperació perquè no venia de la pàgina del seu tauler.",
   },
   "backup.stream_settings_unreadable": {
     en: "The saved settings for the continuous copy can't be read.",
@@ -1962,84 +1962,84 @@ export const CODE_MESSAGES: Readonly<
     es: "Alguien ya ha registrado qué se hizo con ese pago.",
   },
   "payment.resolve_unsupported": {
-    en: "Waitron cannot ask this card provider about a stuck payment, so the order stays locked. Check the payment in the provider's dashboard.",
-    es: "Waitron no puede consultar un cobro pendiente con este proveedor de pagos, así que el pedido sigue bloqueado. Revisa el pago en el panel del proveedor.",
+    en: "Waitron cannot ask this card provider about a stuck payment, so the order stays locked.",
+    es: "Waitron no puede consultar un cobro pendiente con este proveedor de pagos, así que el pedido sigue bloqueado.",
   },
   "payment.outcome_unknown": {
-    en: "The card provider could not say what happened to this payment; the order stays locked. Try again in a minute.",
-    es: "El proveedor de pagos no pudo confirmar qué pasó con este cobro; el pedido sigue bloqueado. Vuelve a intentarlo en un minuto.",
+    en: "The card provider could not say what happened to this payment. The order stays locked.",
+    es: "El proveedor de pagos no pudo confirmar qué pasó con este cobro. El pedido sigue bloqueado.",
   },
   "bill.allocation_changed": {
-    en: "The amounts changed. Check the refreshed amounts and confirm again.",
-    es: "Los importes han cambiado. Revisa los importes actualizados y confirma de nuevo.",
+    en: "The amounts changed.",
+    es: "Los importes han cambiado.",
   },
   "bill.tip_not_allowed": {
-    en: "Tips are off. Refund the excess at the card provider, then check the remaining money again.",
-    es: "Las propinas están desactivadas. Devuelve el exceso en el proveedor de tarjetas y vuelve a comprobar el dinero restante.",
+    en: "The extra amount could not be kept as a tip because tips are off.",
+    es: "No se pudo conservar el importe sobrante como propina porque las propinas están desactivadas.",
   },
   "bill.nothing_outstanding": {
-    en: "This bill has nothing left to pay. Refund the remaining money at the card provider, then confirm the full refund.",
-    es: "Esta cuenta no tiene nada pendiente de pago. Devuelve el dinero restante en el proveedor de tarjetas y confirma la devolución completa.",
+    en: "This bill has nothing left to pay.",
+    es: "Esta cuenta no tiene nada pendiente de pago.",
   },
   "order.payment_in_flight": {
-    en: "Another card payment is still unresolved. Check its outcome before trying again.",
-    es: "Otro pago con tarjeta sigue sin resolverse. Comprueba su resultado antes de intentarlo de nuevo.",
+    en: "Another card payment is still unresolved.",
+    es: "Otro pago con tarjeta sigue sin resolverse.",
   },
   "bill.refund_in_progress": {
-    en: "A refund is still unresolved. Check its outcome before trying again.",
-    es: "Una devolución sigue sin resolverse. Comprueba su resultado antes de intentarlo de nuevo.",
+    en: "A refund is still unresolved.",
+    es: "Una devolución sigue sin resolverse.",
   },
   "bill.payment_not_found": {
-    en: "That payment towards a bill no longer exists. Refresh the list.",
-    es: "Ese pago a cuenta de una cuenta ya no existe. Actualiza la lista.",
+    en: "That bill payment no longer exists.",
+    es: "Ese pago de la cuenta ya no existe.",
   },
   "bill.payment_not_stuck": {
-    en: "This card payment is no longer waiting, or it is being handled right now. Refresh the list.",
-    es: "Este pago con tarjeta ya no está pendiente, o se está gestionando ahora mismo. Actualiza la lista.",
+    en: "This card payment is no longer waiting, or it is being handled right now.",
+    es: "Este pago con tarjeta ya no está pendiente, o se está gestionando ahora mismo.",
   },
   "bill.payment_outcome_unconfirmed": {
-    en: "Waitron could not confirm what happened to this card payment, so nothing was recorded and the bill stays locked. Ask the card provider about it again from this list; if it still cannot be confirmed, check the payment in the provider's own dashboard and record the outcome it confirms.",
-    es: "Waitron no ha podido confirmar qué pasó con este pago con tarjeta, así que no se ha registrado nada y la cuenta sigue bloqueada. Vuelve a consultarlo con el proveedor de pagos desde esta lista; si sigue sin confirmarse, comprueba el pago en el panel del proveedor y registra el resultado que confirme.",
+    en: "Waitron could not confirm what happened to this card payment, so nothing was recorded and the bill stays locked.",
+    es: "Waitron no ha podido confirmar qué pasó con este pago con tarjeta, así que no se ha registrado nada y la cuenta sigue bloqueada.",
   },
   "bill.refund_not_found": {
-    en: "That refund no longer exists. Refresh the list.",
-    es: "Esa devolución ya no existe. Actualiza la lista.",
+    en: "That refund no longer exists.",
+    es: "Esa devolución ya no existe.",
   },
   "tender.refund_not_found": {
-    en: "That refund could not be found. Refresh the list.",
-    es: "No se ha encontrado esa devolución. Actualiza la lista.",
+    en: "That refund could not be found.",
+    es: "No se ha encontrado esa devolución.",
   },
   "tender.refund_not_stuck": {
-    en: "This refund is no longer waiting, or it is being checked right now. Refresh the list.",
-    es: "Esta devolución ya no está pendiente, o se está comprobando ahora mismo. Actualiza la lista.",
+    en: "This refund is no longer waiting, or it is being checked right now.",
+    es: "Esta devolución ya no está pendiente, o se está comprobando ahora mismo.",
   },
   "tender.refund_outcome_unconfirmed": {
-    en: "The provider has not confirmed this refund's outcome. It stays pending and the original invoice is unchanged. Record an outcome only after the provider confirms it.",
-    es: "El proveedor no ha confirmado el resultado de esta devolución. Sigue pendiente y la factura original no cambia. Registra un resultado solo cuando el proveedor lo confirme.",
+    en: "The provider has not confirmed this refund's outcome. It stays pending and the original invoice is unchanged.",
+    es: "El proveedor no ha confirmado el resultado de esta devolución. Sigue pendiente y la factura original no cambia.",
   },
   "tender.attestation_contradicted": {
     en: "Waitron's records show this refund was never sent, so it cannot be recorded as completed.",
     es: "Los registros de Waitron muestran que esta devolución nunca se envió, así que no se puede registrar como completada.",
   },
   "bill.refund_not_stuck": {
-    en: "This refund is no longer waiting, or it is being checked right now. Refresh the list.",
-    es: "Esta devolución ya no está pendiente, o se está comprobando ahora mismo. Actualiza la lista.",
+    en: "This refund is no longer waiting, or it is being checked right now.",
+    es: "Esta devolución ya no está pendiente, o se está comprobando ahora mismo.",
   },
   "bill.refund_outcome_unconfirmed": {
-    en: "The card provider does not show what happened to this refund, so nothing was recorded and the bill stays locked. Check the refund in the provider's own dashboard, then record the outcome it confirms.",
-    es: "El proveedor de pagos no muestra qué pasó con esta devolución, así que no se ha registrado nada y la cuenta sigue bloqueada. Comprueba la devolución en el panel del proveedor y registra el resultado que confirme.",
+    en: "The card provider does not show what happened to this refund, so nothing was recorded and the bill stays locked.",
+    es: "El proveedor de pagos no muestra qué pasó con esta devolución, así que no se ha registrado nada y la cuenta sigue bloqueada.",
   },
   "payment.not_refundable": {
-    en: "This card payment can no longer be refunded. Check the refund in the card provider's own dashboard, then refresh the list.",
-    es: "Este pago con tarjeta ya no se puede devolver. Comprueba la devolución en el panel del proveedor de pagos y actualiza la lista.",
+    en: "This card payment can no longer be refunded.",
+    es: "Este pago con tarjeta ya no se puede devolver.",
   },
   "payment.refund_exceeds_capture": {
-    en: "That is more than is left to refund on this card payment. Check the refund in the card provider's own dashboard, then refresh the list.",
-    es: "Es más de lo que queda por devolver de este pago con tarjeta. Comprueba la devolución en el panel del proveedor de pagos y actualiza la lista.",
+    en: "That is more than is left to refund on this card payment.",
+    es: "Es más de lo que queda por devolver de este pago con tarjeta.",
   },
   "bill.attestation_contradicted": {
-    en: "Waitron's own records contradict that outcome, so it was not recorded. Check what the card provider shows again.",
-    es: "Los registros de Waitron contradicen ese resultado, así que no se ha registrado. Vuelve a comprobar lo que muestra el proveedor de pagos.",
+    en: "Waitron's own records contradict that outcome, so it was not recorded.",
+    es: "Los registros de Waitron contradicen ese resultado, así que no se ha registrado.",
   },
   "membership.self_reset_failed": {
     en: "The box couldn’t start the reset. Try again.",

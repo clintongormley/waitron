@@ -1053,11 +1053,8 @@ it.each([
 );
 
 it.each([
-  ["en-GB", "Backups still use a backup key from the old master key. Change the backup key."],
-  [
-    "es-ES",
-    "Las copias siguen usando la clave de las copias hecha con la clave maestra anterior. Cambia la clave de las copias.",
-  ],
+  ["en-GB", "Backups still use a backup key from the old master key."],
+  ["es-ES", "Las copias siguen usando la clave de las copias hecha con la clave maestra anterior."],
 ] as const)(
   "says when backups still use a backup key from the old master key (%s)",
   async (locale, sentence) => {

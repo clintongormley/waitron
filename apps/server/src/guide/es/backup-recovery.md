@@ -14,7 +14,7 @@ Puedes compartir una carpeta de copias entre servidores: cada servidor elimina s
 
 Si la pantalla del servidor indica **Disco bloqueado**, escribe la clave maestra de tu paquete de recuperación con el teclado conectado. Puedes separar los grupos con espacios. La pantalla muestra los caracteres mientras escribes.
 
-Si no se puede crear una clave nueva al preparar el disco, guarda ambas claves y sigue las indicaciones del mensaje antes de elegir **Volver a intentarlo**.
+Si no se puede crear una clave nueva al preparar el disco, guarda ambas claves.
 
 ## Si otro servidor se ha hecho cargo del local {#replaced-box}
 

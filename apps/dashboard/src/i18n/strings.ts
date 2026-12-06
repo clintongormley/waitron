@@ -1886,23 +1886,19 @@ export const en = {
   "recovery_pack_dialog.intro": "Type your master key to print a new copy of the recovery pack.",
   "recovery_pack_dialog.make": "Print the recovery pack",
   "recovery_pack_dialog.limited":
-    "Too many recovery requests are running or have arrived recently. Wait a minute and try again, or choose Cancel.",
+    "Too many recovery requests are running or have arrived recently.",
   "recovery_pack_dialog.lost_new_key":
     "The new master key did not reach this browser, so the box kept the current one.",
-  "recovery_pack_dialog.lost_new_key_choices":
-    "Make a new master key tries again. Stop closes this window.",
   "recovery_pack_dialog.not_kept":
     "The box did not take the new master key, so it kept the current one.",
   "recovery_pack_dialog.disk_host_unavailable":
-    "The box could not prepare the disk for this master key. Keep both keys. Check that the box is running the current Waitron version, then choose Try again.",
+    "The box could not prepare the disk for this master key because its disk service was unavailable. Either master key may still be needed.",
   "recovery_pack_dialog.disk_host_retry":
-    "The box could not prepare the disk for this master key. Keep both keys, wait a moment, then choose Try again.",
+    "The box could not prepare the disk for this master key. Either master key may still be needed.",
   "recovery_pack_dialog.not_known":
-    "The box may be using this new master key: this browser could not confirm it. Keep this pack, then choose Try again. Stop closes this window.",
+    "The box may be using this new master key. This browser could not confirm it.",
   "recovery_pack_dialog.lost":
     "The box may have made the recovery pack, but it did not reach this browser.",
-  "recovery_pack_dialog.lost_choices":
-    "Try again asks the box for a new pack. Stop closes this window and changes nothing.",
   "recovery_pack_dialog.try_again": "Try again",
   "recovery_pack_dialog.stop": "Stop",
   "cloud.emergency_print_pack": "Print the recovery pack",
@@ -1929,36 +1925,31 @@ export const en = {
   "recovery_pack.backup_key_unchanged": "Number {number} · fingerprint {fingerprint}",
   "recovery_pack.backup_key_none": "None yet",
   "recovery_pack.backup_key_old_master_key":
-    "Backups still use a backup key from the old master key. Change the backup key.",
+    "Backups still use a backup key from the old master key.",
   "backup_check.heading": "Check a backup",
   "backup_check.intro": "Type the master key to check the newest backup. Nothing is restored.",
   "backup_check.submit": "Check the backup",
   "backup_check.working": "Checking the backup…",
   "backup_check.success": "The backup made on {date} opens with the master key.",
-  "backup_check.no_archive": "There is no backup yet. Check again after the first backup.",
-  "backup_check.older_key":
-    "The newest backup needs the master key dated {keyName}. Type that key, or check again after the next backup.",
-  "backup_check.secrets":
-    "The backup's secrets did not open. Make a new master key, then check again after the next backup.",
-  "backup_check.wrong_key": "This master key did not open the backup. Check it and type it again.",
+  "backup_check.no_archive": "There is no backup yet.",
+  "backup_check.older_key": "The newest backup needs the master key dated {keyName}.",
+  "backup_check.secrets": "The backup's secrets did not open.",
+  "backup_check.wrong_key": "This master key did not open the backup.",
   "backup_check.last": "Last checked with the master key",
   "recovery_pack.change_backup_key": "Change the backup key",
   "backup_key_dialog.text":
     "New backups will use backup key {number}. A box you removed can't read them. Older backups still open with your master key.",
   "backup_key_dialog.done": "Backups now use backup key {number}.",
-  "master_key_refusal.no_master_key":
-    "Wrong master key. This venue has no master key yet: use “Make a new master key” on the Recovery pack card.",
-  "backup_key_dialog.saved_not_loaded":
-    "Saved, but the box could not load the new settings. Reload the page.",
+  "master_key_refusal.no_master_key": "This venue has no master key yet.",
+  "backup_key_dialog.saved_not_loaded": "Saved, but the box could not load the new settings.",
   "backup_key_dialog.unconfirmed":
-    "Backup key {number} is saved, but the box could not confirm that backups use it. Reload the page. If this comes back, stop changing backup settings here.",
+    "Backup key {number} is saved, but the box could not confirm that backups use it.",
   "recovery_pack.make": "Print the recovery pack",
   "recovery_pack.ready":
     "Recovery pack {number}, made on {date}, is ready. Print it or save it, and keep it locked away, off the box.",
   "recovery_pack.download": "Download PDF",
   "recovery_pack.print": "Open to print",
-  "recovery_pack.load_failed":
-    "The recovery pack's state could not be read. Try again reads it once more.",
+  "recovery_pack.load_failed": "The recovery pack's state could not be read.",
   "recovery_pack.retry": "Try again",
   "recovery_pack.row.master_key": "Master key",
   "recovery_pack.master_key_in": "{name}, in pack {number}",
@@ -1974,13 +1965,13 @@ export const en = {
     "Download or print the recovery pack, then keep it somewhere safe, away from this box.",
   "master_key_shown.warning": "This is the only time the master key is shown.",
   "master_key_shown.backup_key_unchanged":
-    "The box took the new master key, but backups still use the old backup key. When you have finished here, choose Change the backup key on the Recovery pack card and type the new master key.",
+    "The box took the new master key, but backups still use the old backup key.",
   "master_key_shown.key_name": "Master key · {name}",
   "master_key_shown.download": "Download",
   "master_key_shown.print": "Print",
   "master_key_shown.copy": "Copy",
   "master_key_shown.copied": "Copied.",
-  "master_key_shown.copy_failed": "Copy did not work. Use Download or Print.",
+  "master_key_shown.copy_failed": "Copy did not work.",
   "master_key_shown.print_failed": "Your browser blocked printing. Use Download instead.",
   "master_key_shown.continue": "Continue",
   "profile.totp": "Authentication code",
@@ -3868,14 +3859,13 @@ export const en = {
   "payments.stuck.amount": "Amount",
   "payments.stuck.started": "Started",
   "payments.partial.retain_unconfirmed":
-    "The provider could not confirm this allocation. The money stays held. Check its refunds at the provider and try again.",
+    "The provider could not confirm this allocation. The money stays held.",
   "payments.partial.retain": "Retain on this bill",
   "payments.partial.retain_instructions":
     "Apply {applied} to this bill and keep {tip} as a tip. Staff will collect {outstanding} next. Confirming checks the provider once and records this allocation; it sends no charge or refund.",
   "payments.partial.retained":
     "Remaining money recorded on the bill. Collect only what is still due.",
-  "payments.partial.failed_link":
-    "This bill payment has already failed. Refund the rest at the provider, then confirm the full refund here.",
+  "payments.partial.failed_link": "This bill payment has already failed.",
   "payments.partial.amounts": "Charged {captured} · Refunded {refunded} · Still held {remaining}",
   "payments.partial.confirm": "Confirm full refund",
   "payments.partial.instructions":
@@ -3885,11 +3875,9 @@ export const en = {
   "payments.partial.released":
     "Payment fully refunded. You can continue with the order once its other payments are resolved.",
   "payments.partial.unconfirmed":
-    "The provider could not confirm a full refund. The payment stays held. Check its refunds at the provider and try again.",
-  "payments.stuck.provider_disconnected":
-    "This card provider is no longer connected. Connect it again, then check the payment.",
-  "payments.partial.failed":
-    "Waitron could not confirm this action. Check the payment in the provider's dashboard.",
+    "The provider could not confirm a full refund. The payment stays held.",
+  "payments.stuck.provider_disconnected": "This card provider is no longer connected.",
+  "payments.partial.failed": "Waitron could not confirm this action.",
   "payments.tender.heading": "Refunds after invoicing",
   "payments.tender.completed": "Refund completed. The original invoice is unchanged.",
   "payments.tender.failed": "Refund not made. The original invoice is unchanged.",
@@ -3937,28 +3925,24 @@ export const en = {
   "payments.bill.sent_at": "Sent to provider",
   "payments.bill.not_sent": "Not sent",
   "payments.bill.send_count": "Send attempts",
-  "payments.bill.payment_attempting":
-    "The reader is still processing this payment. Wait for it to finish before recording an outcome.",
+  "payments.bill.payment_attempting": "The reader is still processing this payment.",
   "payments.bill.payment_unreachable":
-    "Waitron could not reach the card provider. The bill stays locked; reconnect the provider and try again.",
-  "payments.bill.payment_ambiguous":
-    "The provider's answer does not settle this payment. Check its transaction or ask provider support before recording an outcome.",
+    "Waitron could not reach the card provider. The bill stays locked.",
+  "payments.bill.payment_ambiguous": "The provider's answer does not settle this payment.",
   "payments.bill.payment_copied":
-    "This box has no provider record for this payment, and its bill was carried over from before an emergency switch or a restore, so the card may have been charged. Check the payment in the card provider's own dashboard before recording an outcome.",
+    "This box has no provider record for this payment. The bill came from before an emergency switch or restore, so the card may have been charged.",
   "payments.bill.refund_pending":
-    "The provider has not finished this refund. The bill stays locked; check again after it completes.",
+    "The provider has not finished this refund. The bill stays locked.",
   "payments.bill.refund_not_found":
-    "The provider did not find this refund. That alone does not confirm it failed; check the request with the provider before recording an outcome.",
-  "payments.bill.refund_ambiguous":
-    "The provider shows more than one possible refund. Confirm which request this is before recording an outcome.",
+    "The provider did not find this refund. Its outcome is still uncertain.",
+  "payments.bill.refund_ambiguous": "The provider shows more than one possible refund.",
   "payments.bill.refund_unreachable":
-    "Waitron could not reach the provider about this refund. The bill stays locked; reconnect the provider and try again.",
+    "Waitron could not reach the provider about this refund. The bill stays locked.",
   "payments.bill.check": "Check with provider",
   "payments.bill.check_heading": "Check this bill item with the provider?",
   "payments.bill.check_body":
     "Waitron will ask the card provider about {order} and record an outcome only if it can confirm one. If the outcome is unclear, the bill stays locked.",
-  "payments.bill.check_failed":
-    "Waitron could not read the provider's answer. Refresh the list and try again.",
+  "payments.bill.check_failed": "Waitron could not read the provider's answer.",
   "payments.bill.attest": "Record confirmed outcome",
   "payments.bill.attest_heading": "Record the provider's confirmed outcome",
   "payments.bill.attest_body":
@@ -7232,23 +7216,19 @@ export const es: Record<StringKey, string> = {
     "Escribe tu clave maestra para imprimir una copia nueva del paquete de recuperación.",
   "recovery_pack_dialog.make": "Imprimir el paquete de recuperación",
   "recovery_pack_dialog.limited":
-    "Hay demasiadas solicitudes de recuperación en curso o recientes. Espera un minuto e inténtalo de nuevo, o elige Cancelar.",
+    "Hay demasiadas solicitudes de recuperación en curso o recientes.",
   "recovery_pack_dialog.lost_new_key":
     "La clave maestra nueva no llegó a este navegador, así que el servidor sigue con la actual.",
-  "recovery_pack_dialog.lost_new_key_choices":
-    "Crear una clave maestra nueva lo vuelve a intentar. Parar cierra esta ventana.",
   "recovery_pack_dialog.not_kept":
     "El servidor no aceptó la clave maestra nueva, así que sigue con la actual.",
   "recovery_pack_dialog.disk_host_unavailable":
-    "El servidor no ha podido preparar el disco para esta clave maestra. Guarda ambas claves. Comprueba que el servidor usa la versión actual de Waitron y elige Volver a intentarlo.",
+    "El servidor no ha podido preparar el disco para esta clave maestra porque su servicio de disco no estaba disponible. Puede que aún haga falta cualquiera de las dos claves maestras.",
   "recovery_pack_dialog.disk_host_retry":
-    "El servidor no ha podido preparar el disco para esta clave maestra. Guarda ambas claves, espera un momento y elige Volver a intentarlo.",
+    "El servidor no ha podido preparar el disco para esta clave maestra. Puede que aún haga falta cualquiera de las dos claves maestras.",
   "recovery_pack_dialog.not_known":
-    "Puede que el servidor esté usando esta clave maestra nueva: este navegador no ha podido confirmarlo. Guarda este paquete y elige Volver a intentarlo. Parar cierra esta ventana.",
+    "Puede que el servidor esté usando esta clave maestra nueva. Este navegador no ha podido confirmarlo.",
   "recovery_pack_dialog.lost":
     "Puede que el servidor haya hecho el paquete de recuperación, pero no llegó a este navegador.",
-  "recovery_pack_dialog.lost_choices":
-    "Volver a intentarlo pide al servidor un paquete nuevo. Parar cierra esta ventana y no cambia nada.",
   "recovery_pack_dialog.try_again": "Volver a intentarlo",
   "recovery_pack_dialog.stop": "Parar",
   "cloud.emergency_print_pack": "Imprimir el paquete de recuperación",
@@ -7277,39 +7257,33 @@ export const es: Record<StringKey, string> = {
   "recovery_pack.backup_key_unchanged": "Número {number} · huella {fingerprint}",
   "recovery_pack.backup_key_none": "Ninguna todavía",
   "recovery_pack.backup_key_old_master_key":
-    "Las copias siguen usando la clave de las copias hecha con la clave maestra anterior. Cambia la clave de las copias.",
+    "Las copias siguen usando la clave de las copias hecha con la clave maestra anterior.",
   "backup_check.heading": "Comprobar una copia",
   "backup_check.intro":
     "Escribe la clave maestra para comprobar la copia más reciente. No se restaura nada.",
   "backup_check.submit": "Comprobar la copia",
   "backup_check.working": "Comprobando la copia…",
   "backup_check.success": "La copia del {date} se abre con la clave maestra.",
-  "backup_check.no_archive":
-    "Todavía no hay ninguna copia. Vuelve a comprobarlo después de la primera copia.",
-  "backup_check.older_key":
-    "La copia más reciente necesita la clave maestra del {keyName}. Escribe esa clave o vuelve a comprobarlo después de la próxima copia.",
-  "backup_check.secrets":
-    "Los secretos de la copia no se abrieron. Crea una clave maestra nueva y vuelve a comprobarlo después de la próxima copia.",
-  "backup_check.wrong_key":
-    "Esta clave maestra no abrió la copia. Compruébala y vuelve a escribirla.",
+  "backup_check.no_archive": "Todavía no hay ninguna copia.",
+  "backup_check.older_key": "La copia más reciente necesita la clave maestra del {keyName}.",
+  "backup_check.secrets": "Los secretos de la copia no se abrieron.",
+  "backup_check.wrong_key": "Esta clave maestra no abrió la copia.",
   "backup_check.last": "Última comprobación con la clave maestra",
   "recovery_pack.change_backup_key": "Cambiar la clave de las copias",
   "backup_key_dialog.text":
     "Las copias nuevas usarán la clave de las copias número {number}. Un servidor que hayas quitado no podrá leerlas. Las copias anteriores se siguen abriendo con tu clave maestra.",
   "backup_key_dialog.done": "Las copias usan ahora la clave número {number}.",
-  "master_key_refusal.no_master_key":
-    "Clave maestra incorrecta. Este local aún no tiene clave maestra: usa «Crear una clave maestra nueva» en la tarjeta Paquete de recuperación.",
+  "master_key_refusal.no_master_key": "Este local aún no tiene clave maestra.",
   "backup_key_dialog.saved_not_loaded":
-    "Guardada, pero el servidor no ha podido cargar los ajustes nuevos. Recarga la página.",
+    "El cambio se guardó, pero el servidor no ha podido cargar los ajustes nuevos.",
   "backup_key_dialog.unconfirmed":
-    "La clave de las copias número {number} está guardada, pero el servidor no ha podido confirmar que las copias la usen. Recarga la página. Si vuelve a pasar, no sigas cambiando los ajustes de las copias aquí.",
+    "La clave de las copias número {number} está guardada, pero el servidor no ha podido confirmar que las copias la usen.",
   "recovery_pack.make": "Imprimir el paquete de recuperación",
   "recovery_pack.ready":
     "El paquete de recuperación {number}, hecho el {date}, está listo. Imprímelo o guárdalo, y guárdalo bajo llave, lejos del servidor.",
   "recovery_pack.download": "Descargar PDF",
   "recovery_pack.print": "Abrir para imprimir",
-  "recovery_pack.load_failed":
-    "No se ha podido leer el estado del paquete de recuperación. Volver a intentarlo lo lee otra vez.",
+  "recovery_pack.load_failed": "No se ha podido leer el estado del paquete de recuperación.",
   "recovery_pack.retry": "Volver a intentarlo",
   "recovery_pack.row.master_key": "Clave maestra",
   "recovery_pack.master_key_in": "{name}, en el paquete {number}",
@@ -7325,13 +7299,13 @@ export const es: Record<StringKey, string> = {
     "Descarga o imprime el paquete de recuperación y guárdalo en un lugar seguro, lejos de este servidor.",
   "master_key_shown.warning": "Esta es la única vez que se muestra la clave maestra.",
   "master_key_shown.backup_key_unchanged":
-    "El servidor ya usa la clave maestra nueva, pero las copias siguen usando la clave de las copias anterior. Cuando termines aquí, elige Cambiar la clave de las copias en la tarjeta Paquete de recuperación y escribe la clave maestra nueva.",
+    "El servidor ya usa la clave maestra nueva, pero las copias siguen usando la clave de las copias anterior.",
   "master_key_shown.key_name": "Clave maestra · {name}",
   "master_key_shown.download": "Descargar",
   "master_key_shown.print": "Imprimir",
   "master_key_shown.copy": "Copiar",
   "master_key_shown.copied": "Copiada.",
-  "master_key_shown.copy_failed": "No se ha podido copiar. Usa Descargar o Imprimir.",
+  "master_key_shown.copy_failed": "No se ha podido copiar.",
   "master_key_shown.print_failed": "El navegador ha bloqueado la impresión. Usa Descargar.",
   "master_key_shown.continue": "Continuar",
   "profile.totp": "Código de autenticación",
@@ -9266,14 +9240,13 @@ export const es: Record<StringKey, string> = {
   "payments.stuck.amount": "Importe",
   "payments.stuck.started": "Iniciado",
   "payments.partial.retain_unconfirmed":
-    "El proveedor no ha podido confirmar este reparto. El dinero sigue retenido. Comprueba las devoluciones en el proveedor e inténtalo de nuevo.",
+    "El proveedor no ha podido confirmar este reparto. El dinero sigue retenido.",
   "payments.partial.retain": "Conservar en esta cuenta",
   "payments.partial.retain_instructions":
     "Aplicar {applied} a esta cuenta y conservar {tip} como propina. El personal cobrará {outstanding} después. Al confirmar se consulta al proveedor una vez y se registra este reparto; no se envía ningún cobro ni devolución.",
   "payments.partial.retained":
     "El importe restante se ha registrado en la cuenta. Cobra solo lo que falte.",
-  "payments.partial.failed_link":
-    "Este pago de la cuenta ya ha fallado. Devuelve el resto en el proveedor y confirma aquí la devolución completa.",
+  "payments.partial.failed_link": "Este pago de la cuenta ya ha fallado.",
   "payments.partial.amounts": "Cobrado {captured} · Devuelto {refunded} · Aún retenido {remaining}",
   "payments.partial.confirm": "Confirmar devolución completa",
   "payments.partial.instructions":
@@ -9283,11 +9256,9 @@ export const es: Record<StringKey, string> = {
   "payments.partial.released":
     "Pago devuelto por completo. Puedes continuar con el pedido cuando se hayan resuelto sus demás pagos.",
   "payments.partial.unconfirmed":
-    "El proveedor no ha podido confirmar una devolución completa. El pago sigue retenido. Comprueba sus devoluciones en el proveedor e inténtalo de nuevo.",
-  "payments.stuck.provider_disconnected":
-    "Este proveedor de pagos ya no está conectado. Vuelve a conectarlo y consulta de nuevo el cobro.",
-  "payments.partial.failed":
-    "Waitron no pudo confirmar esta acción. Consulta el cobro en el panel del proveedor.",
+    "El proveedor no ha podido confirmar una devolución completa. El pago sigue retenido.",
+  "payments.stuck.provider_disconnected": "Este proveedor de pagos ya no está conectado.",
+  "payments.partial.failed": "Waitron no pudo confirmar esta acción.",
   "payments.tender.heading": "Devoluciones después de facturar",
   "payments.tender.completed": "Devolución realizada. La factura original no cambia.",
   "payments.tender.failed": "Devolución no realizada. La factura original no cambia.",
@@ -9335,28 +9306,24 @@ export const es: Record<StringKey, string> = {
   "payments.bill.sent_at": "Enviado al proveedor",
   "payments.bill.not_sent": "No enviado",
   "payments.bill.send_count": "Intentos de envío",
-  "payments.bill.payment_attempting":
-    "El lector sigue procesando este pago. Espera a que termine antes de registrar un resultado.",
+  "payments.bill.payment_attempting": "El lector sigue procesando este pago.",
   "payments.bill.payment_unreachable":
-    "Waitron no pudo contactar con el proveedor de tarjetas. La cuenta sigue bloqueada; vuelve a conectar el proveedor e inténtalo de nuevo.",
-  "payments.bill.payment_ambiguous":
-    "La respuesta del proveedor no resuelve este pago. Revisa la operación o consulta con el soporte del proveedor antes de registrar un resultado.",
+    "Waitron no pudo contactar con el proveedor de tarjetas. La cuenta sigue bloqueada.",
+  "payments.bill.payment_ambiguous": "La respuesta del proveedor no resuelve este pago.",
   "payments.bill.payment_copied":
-    "Este servidor no tiene registro del proveedor para este pago, y su cuenta viene de antes de un traspaso de emergencia o una restauración, así que puede que se haya cobrado la tarjeta. Comprueba el pago en el panel del propio proveedor de pagos antes de registrar un resultado.",
+    "Este servidor no tiene registro del proveedor para este pago. La cuenta viene de antes de un traspaso de emergencia o una restauración, así que puede que se haya cobrado la tarjeta.",
   "payments.bill.refund_pending":
-    "El proveedor aún no ha completado esta devolución. La cuenta sigue bloqueada; vuelve a consultarla cuando termine.",
+    "El proveedor aún no ha completado esta devolución. La cuenta sigue bloqueada.",
   "payments.bill.refund_not_found":
-    "El proveedor no encontró esta devolución. Eso por sí solo no confirma que haya fallado; comprueba la solicitud con el proveedor antes de registrar un resultado.",
-  "payments.bill.refund_ambiguous":
-    "El proveedor muestra más de una posible devolución. Confirma cuál es esta solicitud antes de registrar un resultado.",
+    "El proveedor no encontró esta devolución. Su resultado sigue sin confirmarse.",
+  "payments.bill.refund_ambiguous": "El proveedor muestra más de una posible devolución.",
   "payments.bill.refund_unreachable":
-    "Waitron no pudo contactar con el proveedor sobre esta devolución. La cuenta sigue bloqueada; vuelve a conectar el proveedor e inténtalo de nuevo.",
+    "Waitron no pudo contactar con el proveedor sobre esta devolución. La cuenta sigue bloqueada.",
   "payments.bill.check": "Consultar al proveedor",
   "payments.bill.check_heading": "¿Consultar esta operación con el proveedor?",
   "payments.bill.check_body":
     "Waitron consultará al proveedor de tarjetas sobre {order} y solo registrará un resultado si puede confirmarlo. Si la respuesta no es clara, la cuenta seguirá bloqueada.",
-  "payments.bill.check_failed":
-    "Waitron no pudo interpretar la respuesta del proveedor. Actualiza la lista y vuelve a intentarlo.",
+  "payments.bill.check_failed": "Waitron no pudo interpretar la respuesta del proveedor.",
   "payments.bill.attest": "Registrar resultado confirmado",
   "payments.bill.attest_heading": "Registrar el resultado confirmado por el proveedor",
   "payments.bill.attest_body":
