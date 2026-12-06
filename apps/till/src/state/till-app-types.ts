@@ -16,10 +16,10 @@ import type {
 import type { BuiltInScreen } from "../built-in-screens.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { TillDestination } from "../navigation.js";
+import type { ServeLinesDetail } from "../screens/table-service-details.js";
 import type {
   ChangeLineDetail,
   MealEndShown,
-  ServeLinesDetail,
   SplitTableDetail,
 } from "../screens/till-table-order-screen.js";
 import type { PayRefusal, PayRequest, PayTaken } from "../widgets/bill-pay-dialog.js";
