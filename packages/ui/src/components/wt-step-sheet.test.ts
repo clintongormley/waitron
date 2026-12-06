@@ -84,6 +84,30 @@ describe("opening and closing", () => {
     }
   });
 
+  it("passes over a row marked as the start that cannot take focus, to the first enabled control", async () => {
+    for (const marked of [
+      "<button data-sheet-start hidden>Not started yet</button>",
+      '<button data-sheet-start style="display: none">Not started yet</button>',
+      '<button data-sheet-start style="visibility: hidden">Not started yet</button>',
+      "<div hidden><button data-sheet-start>Not started yet</button></div>",
+      "<button data-sheet-start inert>Not started yet</button>",
+    ]) {
+      await openSheet("", `<button>Fewer</button>${marked}<button>Started</button>`);
+      expect(deepActive()?.textContent, marked).toBe("Fewer");
+      cleanup();
+    }
+  });
+
+  it("focuses an answer row marked as the start through the button it delegates to", async () => {
+    await openSheet(
+      "",
+      '<button>Fewer</button><wt-answer-row data-sheet-start label="Not started yet"></wt-answer-row>',
+    );
+    expect(deepActive()?.closest("button")?.getRootNode()).toBe(
+      document.querySelector("wt-answer-row")!.shadowRoot,
+    );
+  });
+
   it("focuses Back when no row takes focus", async () => {
     const el = await openSheet('back-label="Void 1 Croquettes"', "<p>Nothing to choose</p>");
     expect(deepActive()).toBe(back(el));
@@ -544,6 +568,91 @@ describe("continuing a menu sheet from its anchor", () => {
     expect(box.bottom).toBeCloseTo(720 - 8, 0);
     expect(box.top).toBeLessThan(252);
     expect(rows.scrollHeight).toBeLessThanOrEqual(rows.clientHeight + 1);
+  });
+
+  /** A wide step of `count` answers over a fixed `foot` its panel stays above, its anchor at
+   * `openerTop`. */
+  async function flooredSheet(count: number, foot: string, openerTop: number) {
+    await page.viewport(1280, 800);
+    const el = (await mount(
+      `<wt-step-sheet heading="Why?" back-label="Sirloin">${answerRows(count)}</wt-step-sheet>`,
+    )) as WtStepSheet;
+    const opener = document.createElement("button");
+    opener.style.cssText = `position: fixed; width: 44px; height: 44px; right: 30px; top: ${openerTop}px`;
+    const floor = document.createElement("div");
+    floor.style.cssText = `position: fixed; right: 0; width: 400px; ${foot}`;
+    host.append(opener, floor);
+    el.anchor = opener;
+    el.align = "end";
+    el.floor = floor;
+    el.open = true;
+    await el.updateComplete;
+    await frames(2);
+    return { el, floor };
+  }
+  const answerRows = (count: number, from = 1) =>
+    Array.from(
+      { length: count },
+      (_, index) => `<wt-answer-row label="Reason ${from + index}"></wt-answer-row>`,
+    ).join("");
+  async function addAnswers(el: WtStepSheet, count: number, from: number) {
+    el.insertAdjacentHTML("beforeend", answerRows(count, from));
+    await Promise.all(
+      [...el.querySelectorAll<WtStepSheet>("wt-answer-row")].map((row) => row.updateComplete),
+    );
+  }
+
+  it("keeps a wide panel above a floor that is over its anchor, also once rows arrive", async () => {
+    const { el } = await flooredSheet(3, "top: 550px; height: 80px", 680);
+    expect(sheet(el).getBoundingClientRect().bottom).toBeLessThanOrEqual(542.5);
+    await addAnswers(el, 3, 4);
+    await frames(3);
+    const box = sheet(el).getBoundingClientRect();
+    const rows = sheet(el).querySelector<HTMLElement>('[part="rows"]')!;
+    expect(box.bottom).toBeLessThanOrEqual(542.5);
+    expect(box.top).toBeGreaterThanOrEqual(7.5);
+    expect(rows.scrollHeight).toBeLessThanOrEqual(rows.clientHeight + 1);
+  });
+
+  it("never runs past its floor while rows arriving after it opened wait to be placed", async () => {
+    const { el } = await flooredSheet(6, "bottom: 0; height: 80px", 200);
+    expect(sheet(el).getBoundingClientRect().bottom).toBeCloseTo(712, 0);
+    await addAnswers(el, 2, 7);
+    expect(sheet(el).getBoundingClientRect().bottom).toBeLessThanOrEqual(712.5);
+    await frames(3);
+    const box = sheet(el).getBoundingClientRect();
+    const rows = sheet(el).querySelector<HTMLElement>('[part="rows"]')!;
+    expect(box.bottom).toBeLessThanOrEqual(712.5);
+    expect(rows.scrollHeight).toBeLessThanOrEqual(rows.clientHeight + 1);
+  });
+
+  it("follows a floor that grows, or is replaced, while it is open", async () => {
+    const { el, floor } = await flooredSheet(6, "bottom: 0; height: 80px", 200);
+    expect(sheet(el).getBoundingClientRect().bottom).toBeCloseTo(712, 0);
+    // Placements started by opening have finished, so only the floor can move it now.
+    await frames(4);
+    floor.style.height = "145px";
+    await expect.poll(() => sheet(el).getBoundingClientRect().bottom).toBeCloseTo(655 - 8, 0);
+    const taller = document.createElement("div");
+    taller.style.cssText = "position: fixed; right: 0; bottom: 0; width: 400px; height: 500px";
+    host.append(taller);
+    el.floor = taller;
+    await el.updateComplete;
+    const rows = sheet(el).querySelector<HTMLElement>('[part="rows"]')!;
+    await expect.poll(() => sheet(el).getBoundingClientRect().bottom).toBeLessThanOrEqual(292.5);
+    expect(rows.scrollHeight).toBeGreaterThan(rows.clientHeight + 1);
+    el.floor = null;
+    await el.updateComplete;
+    await expect.poll(() => rows.scrollHeight).toBeLessThanOrEqual(rows.clientHeight + 1);
+    expect(sheet(el).getBoundingClientRect().bottom).toBeGreaterThan(300);
+  });
+
+  it("is not held by a floor that is not drawn", async () => {
+    for (const notDrawn of ["visibility: hidden", "width: 0", "display: none"]) {
+      const { el } = await flooredSheet(6, `bottom: 0; height: 80px; ${notDrawn}`, 200);
+      expect(sheet(el).getBoundingClientRect().bottom, notDrawn).toBeGreaterThan(720);
+      cleanup();
+    }
   });
 
   it("is placed again, whole over its anchor, when rows arriving after it opened fit neither side", async () => {

@@ -2699,6 +2699,7 @@ export class TillTableOrderScreen extends LitElement {
         .billLabels=${new Map(bills.map((bill) => [bill.workingOrderId, billLabel(bill)]))}
         .discounts=${this.#discounts()}
         .busy=${this.busy || this.groupCommandBusy || this.currentOrdersUnread}
+        .floor=${this.footBar()}
         .holdOpenLineId=${
           // The app's command ends a render after its answer, which must not close the sheet.
           this.#change.of(this.sentLinePending) ? this.sentLinePending!.info.lineId : undefined
@@ -3202,12 +3203,14 @@ export class TillTableOrderScreen extends LitElement {
       this.#dispatch("adjust", { kind: "comp", target: this.#sentCompTarget(members)! });
     else if (action === "void") {
       const dishes = members.map((member) => this.#sentOrderLine(member));
+      const bill = this.#shownBill;
       this.#dispatch("cancel-item", {
         lineId: slice.row.lineId,
         ...lineIds,
         ...(started ? { preparationStarted: true } : {}),
-        ...(dishes.every((dish) => dish !== undefined)
-          ? { amounts: cancelAmounts(dishes, this.lines, this.#shownBill) }
+        // Without the bill's summary its discounts and set menus are unknown.
+        ...(bill !== undefined && dishes.every((dish) => dish !== undefined)
+          ? { amounts: cancelAmounts(dishes, this.lines, bill) }
           : {}),
       } satisfies CancelItemDetail);
     } else {

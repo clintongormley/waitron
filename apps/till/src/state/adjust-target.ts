@@ -115,12 +115,12 @@ export function cancelPrice(dishes: readonly TabLine[], lines: readonly TabLine[
 export function cancelAmounts(
   dishes: readonly TabLine[],
   lines: readonly TabLine[],
-  bill: Pick<PartyBill, "discounts" | "setMenus"> | undefined,
+  bill: Pick<PartyBill, "discounts" | "setMenus">,
 ): CancelAmounts {
   return {
     price: cancelPrice(dishes, lines),
-    discounts: bill?.discounts ?? [],
-    setMenuDishes: sentMenuDishes(bill?.setMenus),
+    discounts: bill.discounts,
+    setMenuDishes: sentMenuDishes(bill.setMenus),
   };
 }
 

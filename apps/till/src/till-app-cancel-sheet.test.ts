@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import type { WtStepSheet } from "@waitron/ui";
+import type { WtRowActions, WtStepSheet } from "@waitron/ui";
 import {
   banner,
   checkBill,
@@ -178,15 +178,28 @@ describe("a table's sent dish cancels in a step sheet", () => {
     await expect
       .poll(() => cancelSheet(el)!.shadowRoot!.querySelectorAll("[data-reason]").length)
       .toBe(5);
-    await stepSheet(el).updateComplete;
-    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const foot = el
       .shadowRoot!.querySelector("till-table-order-screen")!
       .shadowRoot!.querySelector("[data-order-foot-bar]")!;
     const panel = stepSheet(el).shadowRoot!.querySelector(".sheet")!;
-    expect(panel.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-      foot.getBoundingClientRect().top,
-    );
+    // From the reasons arriving to their placement a frame later, and after it.
+    for (let frame = 0; frame < 4; frame += 1) {
+      expect(panel.getBoundingClientRect().bottom, `frame ${frame}`).toBeLessThanOrEqual(
+        foot.getBoundingClientRect().top,
+      );
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+  });
+
+  it("gives the dish's ⋮ sheet the order's Pay and Send to stay above", async () => {
+    await page.viewport(1280, 800);
+    const el = await tableWithSentWine();
+    const more = (await openSentDetails(panelOf(el), "line-1")) as WtRowActions;
+    const foot = el
+      .shadowRoot!.querySelector("till-table-order-screen")!
+      .shadowRoot!.querySelector("[data-order-foot-bar]");
+    expect(foot).not.toBeNull();
+    expect(more.floor).toBe(foot);
   });
 
   it("closes on Escape, cancelling nothing", async () => {
@@ -266,6 +279,20 @@ describe("a table's sent dish cancels in a step sheet", () => {
     await expect.poll(() => stepSheet(el).message).toBe(codeMessage("tab.cancel_context_changed"));
     await cancelSheet(el)!.updateComplete;
     expect(amount()).toBe("−€24.00");
+  });
+
+  it("shows no amount on opening while the bill's summary is not held", async () => {
+    const el = await tableWithSentWine({
+      getPartyBills: vi.fn(async () => {
+        throw { code: "server.internal" };
+      }),
+    });
+    await openCancelSheet(el);
+    const answer = cancelSheet(el)!.shadowRoot!.querySelector(
+      '[data-answer="cancel.started_no_charge"]',
+    )!;
+    expect(cancelSheet(el)!.amounts).toBeUndefined();
+    expect(answer.getAttribute("amount")).toBe("");
   });
 
   // After the change the cancel reads revision 3; an edit landing between the reads leaves the

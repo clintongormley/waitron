@@ -1576,6 +1576,32 @@ test("show() on a menu just added to the page, before it has rendered, opens not
   }
 });
 
+test("keeps a wide menu panel above its floor, which it would otherwise run over", async () => {
+  await page.viewport(1280, 800);
+  try {
+    const rows = Array.from({ length: 7 }, (_, index) => `<button>Action ${index + 1}</button>`);
+    const floor = document.createElement("div");
+    floor.style.cssText = "position: fixed; inset: auto 0 0 auto; width: 400px; height: 80px";
+    document.body.append(floor);
+    for (const floored of [false, true]) {
+      const el = (await mount(
+        `<wt-row-actions label="Sirloin" bottom-sheet align="end" style="position: fixed; right: 30px; top: 338px">${rows.join("")}</wt-row-actions>`,
+      )) as WtRowActions;
+      if (floored) el.floor = floor;
+      el.show();
+      await afterInitialPlacement();
+      const box = actionSheetPart(el.shadowRoot).getBoundingClientRect();
+      if (floored) expect(box.bottom).toBeLessThanOrEqual(712.5);
+      else expect(box.bottom).toBeGreaterThan(720);
+      el.hide();
+      el.remove();
+    }
+    floor.remove();
+  } finally {
+    await page.viewport(1280, 900);
+  }
+});
+
 async function openMenuAt(position: Record<string, string>) {
   const { el, trigger, popup } = await mountActions();
   for (const [name, value] of Object.entries(position)) el.style.setProperty(name, value);

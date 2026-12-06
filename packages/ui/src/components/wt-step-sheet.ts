@@ -7,6 +7,7 @@ import "./wt-icon.js";
 import "./wt-dialog.js";
 import type { WtDialog } from "./wt-dialog.js";
 import {
+  drawnBox,
   type MenuPanelPlace,
   menuPanelBeside,
   menuPanelWide,
@@ -223,8 +224,9 @@ export class WtStepSheet extends LitElement {
   @property({ attribute: false }) anchor: Element | null = null;
   /** The anchor's edge the wide panel lines up with, as that menu's `align`. */
   @property() align: "start" | "end" = "start";
-  /** While drawn, the wide panel's bottom stays above this element's top, as a page's own buttons
-   * under the anchor. */
+  /** An element such as a page's own buttons. While it is drawn, its top, less a gap, stands for the
+   * window's bottom margin in placing the wide panel where that is higher. The panel is placed
+   * again when it changes size, not when it only moves. */
   @property({ attribute: false }) floor: Element | null = null;
 
   @query("[popover]") private layer!: HTMLElement;
@@ -244,7 +246,8 @@ export class WtStepSheet extends LitElement {
   #menu: HTMLElement | null = null;
   // Rows added after opening can outgrow the panel's side. Placing it from this callback would
   // resize the observed sheet inside it, which the browser reports as a loop. The rows are watched
-  // as well as the sheet: a sheet already as tall as its side's room grows no further.
+  // as well as the sheet: a sheet already as tall as its room grows no further. The floor is
+  // watched too: its top moves as it grows.
   readonly #sheetResize = new ResizeObserver(() =>
     requestAnimationFrame(() => {
       if (this.#isShown() && this.hasAttribute("data-sheet-panel")) this.#place();
@@ -281,6 +284,12 @@ export class WtStepSheet extends LitElement {
   }
 
   override updated(changed: PropertyValues<this>): void {
+    if (changed.has("floor") && this.#isShown()) {
+      const old = changed.get("floor");
+      if (old) this.#sheetResize.unobserve(old);
+      if (this.floor) this.#sheetResize.observe(this.floor);
+      else this.#place();
+    }
     if (this.actionSheet || !changed.has("open")) return;
     if (this.open) this.#show();
     else if (changed.get("open") === true) this.#hide();
@@ -359,6 +368,7 @@ export class WtStepSheet extends LitElement {
       requestAnimationFrame(() => this.#settle());
     } else this.#takeOver();
     this.#sheetResize.observe(this.sheet);
+    if (this.floor) this.#sheetResize.observe(this.floor);
     this.#watchRows();
     if (!actions) {
       window.addEventListener("resize", this.#place);
@@ -426,12 +436,11 @@ export class WtStepSheet extends LitElement {
   };
 
   #floorTop(): number | undefined {
-    const box = this.floor?.getBoundingClientRect();
-    return box === undefined || box.height === 0 ? undefined : box.top;
+    return this.floor ? drawnBox(this.floor)?.top : undefined;
   }
 
-  /** Focuses the first enabled row marked `data-sheet-start`, else the first enabled row control,
-   * else Back, else the sheet, once the slotted elements have drawn: a row not yet drawn holds no
+  /** Focuses the first enabled row marked `data-sheet-start`, or the first Tab stop inside it, when
+   * it can take one, else the first enabled row control, else Back, else the sheet, once the slotted elements have drawn: a row not yet drawn holds no
    * control to find. With `unlessInside`, focus that has come back inside the sheet meanwhile stays
    * where it is. */
   #focusStart(unlessInside = false): void {
@@ -450,14 +459,17 @@ export class WtStepSheet extends LitElement {
       this.sheet.focus();
       return;
     }
+    const enabled = (control: HTMLElement) => control.getAttribute("aria-disabled") !== "true";
     const start = '[data-sheet-start]:not([disabled], [aria-disabled="true"])';
+    const marked = slottedElements(this.rows)
+      .map((row) => (row.matches(start) ? row : row.querySelector(start)))
+      .find((row) => row !== null);
     const first =
-      slottedElements(this.rows)
-        .map((row) => (row.matches(start) ? row : row.querySelector(start)))
-        .find((row): row is HTMLElement => row instanceof HTMLElement) ??
-      [...tabbables(this.rows, undefined, true)].find(
-        (control) => control.getAttribute("aria-disabled") !== "true",
-      );
+      (marked &&
+        [marked, ...tabbables(marked)].find(
+          (each): each is HTMLElement => isTabbable(each) && enabled(each),
+        )) ??
+      [...tabbables(this.rows, undefined, true)].find(enabled);
     (first ?? this.renderRoot.querySelector<HTMLElement>(".back") ?? this.sheet).focus();
   }
 

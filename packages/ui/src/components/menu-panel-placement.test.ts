@@ -17,9 +17,19 @@ async function placement(triggerTop = 140, triggerLeft = 100) {
   return {
     trigger,
     panel,
-    show(height: number, align: "start" | "end" = "start", from?: MenuPanelFrom) {
+    show(height: number, align: "start" | "end" = "start", from?: MenuPanelFrom, floor?: number) {
       panel.style.height = `${height}px`;
-      return placeMenuPanel(layer, panel, trigger, align, () => height, from);
+      return placeMenuPanel(
+        layer,
+        panel,
+        trigger,
+        align,
+        () => height,
+        from,
+        "above",
+        false,
+        floor,
+      );
     },
   };
 }
@@ -50,6 +60,19 @@ test.each([
     expect(panel.getBoundingClientRect().left).toBe(100);
     expect(panel.style.maxHeight).toBe(`${cap}px`);
     expect(panel.style.maxInlineSize).toBe("268px");
+  },
+);
+
+test.each([
+  { y: 140, floor: 120, height: 40, side: "above", top: 72, bottom: 112, cap: 58 },
+  { y: 90, floor: 200, height: 120, side: "bottom", top: 72, bottom: 192, cap: 120 },
+  { y: 90, floor: 200, height: 60, side: "below", top: 118, bottom: 178, cap: 74 },
+] as const)(
+  "keeps a $height px panel $side for an opener at $y above a floor at $floor",
+  async ({ y, floor, height, cap, ...expected }) => {
+    const { panel, show } = await placement(y);
+    expectPlacement(panel, show(height, "start", undefined, floor), expected);
+    expect(panel.style.maxHeight).toBe(`${cap}px`);
   },
 );
 

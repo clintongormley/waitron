@@ -7,6 +7,15 @@ export function menuPanelWide(layer: Element): boolean {
   );
 }
 
+/** `element`'s box in the window while it is drawn: neither its width nor its height is 0, and it
+ * is not `visibility: hidden`. */
+export function drawnBox(element: Element): DOMRect | undefined {
+  const box = element.getBoundingClientRect();
+  return box.width === 0 || box.height === 0 || getComputedStyle(element).visibility === "hidden"
+    ? undefined
+    : box;
+}
+
 /** Above or below the trigger; over it against the window's top or bottom margin; or holding an
  * edge kept from before. */
 export type MenuPanelSide = "above" | "below" | "top" | "bottom" | "kept-top" | "kept-bottom";
@@ -42,8 +51,9 @@ export interface MenuPanelFrom {
  * the trigger, else the other edge, while it fits the window from there. Otherwise it is placed
  * fresh.
  *
- * With a `floor`, a window y, an undocked panel's room ends a gap above it instead of at the
- * window's bottom margin, where that is higher.
+ * With a `floor`, a window y, a gap above it stands for the window's bottom margin where that is
+ * higher, the side above the trigger included. A panel's height is capped at the room from the edge
+ * it is held by to the far margin.
  *
  * A trigger that is not drawn leaves the panel to its stylesheet, and returns nothing. */
 export function placeMenuPanel(
@@ -58,8 +68,8 @@ export function placeMenuPanel(
   floor?: number,
 ): MenuPanelPlace | undefined {
   const { style } = panel;
-  const box = trigger.getBoundingClientRect();
-  if (box.width === 0 || box.height === 0 || getComputedStyle(trigger).visibility === "hidden") {
+  const box = drawnBox(trigger);
+  if (box === undefined) {
     panel.removeAttribute("style");
     return undefined;
   }
@@ -85,13 +95,13 @@ export function placeMenuPanel(
     return { side: "kept-bottom", top: bottom - Math.min(measure(), cap), bottom };
   }
 
-  const top = box.top - frame.top - gap;
-  const bottom = box.bottom - frame.top + gap;
   const height = measure();
   const last = Math.min(
     frame.height - parseFloat(padding.paddingBottom) - gap,
     floor === undefined ? Infinity : floor - frame.top - gap,
   );
+  const top = Math.min(box.top - frame.top - gap, last);
+  const bottom = box.bottom - frame.top + gap;
   const above = Math.max(0, top - first);
   const below = Math.max(0, last - bottom);
   const fits = height <= last - first;
@@ -133,10 +143,6 @@ export function placeMenuPanel(
     }
   }
 
-  // Away from the trigger's sides, capped only by the window: rows that grow past the margin
-  // resize the panel, and its size watcher has it placed again.
-  const cap = side === "above" ? above : side === "below" ? below : last - first;
-  const drawn = Math.min(height, cap);
   // Held by its top wherever it can be, so rows that shrink leave its top edge where it is.
   edge ??=
     side === "above"
@@ -145,7 +151,10 @@ export function placeMenuPanel(
         ? { top: bottom }
         : side === "top"
           ? { top: first }
-          : { top: last - drawn };
+          : { top: last - Math.min(height, last - first) };
+  // Capped at the room from its held edge, so rows that grow scroll until it is placed again.
+  const cap = Math.max(0, "top" in edge ? last - edge.top : edge.bottom - first);
+  const drawn = Math.min(height, cap);
   style.top = "top" in edge ? `${edge.top}px` : "auto";
   style.bottom = "bottom" in edge ? `${frame.height - edge.bottom}px` : "auto";
   style.maxHeight = `${cap}px`;

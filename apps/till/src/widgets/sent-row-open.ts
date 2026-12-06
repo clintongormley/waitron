@@ -179,6 +179,8 @@ export class OpenSentRow {
 export interface SentOpenView {
   row: SentRow;
   busy: boolean;
+  /** What More's sheet stays above on a wide till. */
+  floor?: Element | null;
   /** The row holds the dish whose Change… step is open: More's sheet stays open while busy, its
    * own actions saying they wait. */
   holdOpen?: boolean;
@@ -230,6 +232,7 @@ export function sentOpenControls(view: SentOpenView): TemplateResult {
     )}<wt-row-actions
       data-sent-more
       bottom-sheet
+      .floor=${view.floor ?? null}
       label=${t("table.sent_more").replace("{name}", name)}
       sheet-label=${`${quantityText(row.quantity)} ${name}`}
       ?disabled=${view.busy && view.holdOpen !== true}
@@ -258,6 +261,7 @@ export interface SentRowControls {
   /** {@link sentRowDrawn} of the row as drawn. */
   drawn: string;
   busy: boolean;
+  floor?: Element | null;
   holdOpen?: boolean;
   /** The Serve buttons pointers went down on, by pointer, with what each offered then. */
   presses: Map<number, { target: EventTarget; shown: string }>;
@@ -269,12 +273,13 @@ export interface SentRowControls {
 /** {@link sentOpenControls} for a list's open row, remembering which Serve each pointer went down
  * on and what it offered then. */
 export function sentRowControls(controls: SentRowControls): TemplateResult {
-  const { row, state, groupId, drawn, busy, holdOpen, presses } = controls;
+  const { row, state, groupId, drawn, busy, floor, holdOpen, presses } = controls;
   const shown = (serve: SentServe) => JSON.stringify([serve, drawn, groupId]);
   return sentOpenControls({
     row,
     state,
     busy,
+    floor,
     holdOpen,
     press: (serve, event) => {
       if (event.button !== 0) return;
