@@ -1823,6 +1823,23 @@ describe("A803 LOOK F2: the foot of a bill that is not open", () => {
   });
 });
 
+describe("Pay on the table's order screen needs Take payments", () => {
+  it.each([
+    [["payment.take"], true],
+    [[], false],
+  ] as const)("with permissions %j, offers Pay: %s", async (permissions, offered) => {
+    const { el } = await mountApp({
+      getPartyBills: vi
+        .fn()
+        .mockResolvedValue([billOf({ status: "placed", total: "7.80", outstanding: "7.80" })]),
+    });
+    const order = await openTable(el, [...permissions]);
+    await showBillFooter(order);
+
+    expect(order.shadowRoot!.querySelector("[data-pay-sheet]") !== null).toBe(offered);
+  });
+});
+
 describe("A803 LOOK F7: focus goes back to what opened Full invoice", () => {
   const recipient = {
     taxId: "12345678Z",
