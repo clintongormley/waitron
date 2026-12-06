@@ -31,7 +31,6 @@ import {
   rangeInForce,
   rangeSpan,
   rangeSpanInDay,
-  serviceMinuteInstant,
   serviceMomentAt,
   type AtPosition,
   type ServiceMoment,
@@ -330,14 +329,12 @@ export async function resolveDepartmentService(
         offsets: period.lastOrders,
       };
     }),
-    instantOf: (minute: number) =>
-      serviceMinuteInstant(
-        clock.timeZone,
-        moment.businessDay,
-        context.dayCutover,
-        minute,
-        at,
-      ).toISOString(),
+    clock: {
+      timeZone: clock.timeZone,
+      businessDay: moment.businessDay,
+      dayCutover: context.dayCutover,
+      at: at.toISOString(),
+    },
   };
   return {
     departmentId,

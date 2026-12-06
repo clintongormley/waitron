@@ -11,7 +11,13 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { eq } from "drizzle-orm";
 import { expect, it } from "vitest";
 import { readBusinessDayScheduleRevision } from "./business-day-schedule.js";
-import { dishStopTimes, lastOrderDishes, stopInstant, stopInstants } from "./last-orders.js";
+import {
+  dishStopTimes,
+  lastOrderDishes,
+  lastOrdersInstant,
+  stopInstant,
+  stopInstants,
+} from "./last-orders.js";
 import { replaceMenuWeek, resolveDepartmentService, updateMenuPeriod } from "./menu-timetable.js";
 import type { MenuSlot } from "./menu-timetable-types.js";
 import { menuState, resolveZoneContext } from "./operations.js";
@@ -429,7 +435,7 @@ it.each([
     const decisions = await lastOrderDishes(service, v.zoneId, [main], () => routingAt(tx, at));
     expect(decisions.get("main")).toMatchObject({ stopped: true, route });
     const stops = await dishStopTimes(service, v.zoneId, [main], () => routingAt(tx, at));
-    expect(service.instantOf(stops.get("main")!.stopsAt!)).toBe(stopped);
+    expect(lastOrdersInstant(service, stops.get("main")!.stopsAt!)).toBe(stopped);
     expect(
       (await stopInstants(service, v.zoneId, [main], decisions, () => routingAt(tx, at))).get(
         "main",
@@ -461,7 +467,7 @@ it("dates a stop in the hour the clocks repeat by the pass the server is judging
       const decisions = await lastOrderDishes(service, v.zoneId, [main], () => routingAt(tx, at));
       expect(decisions.get("main")?.stopped ?? false, time).toBe(stopped);
       const stops = await dishStopTimes(service, v.zoneId, [main], () => routingAt(tx, at));
-      const read = service.instantOf(stops.get("main")!.stopsAt!);
+      const read = lastOrdersInstant(service, stops.get("main")!.stopsAt!);
       expect(read, time).toBe(stopsAt);
       expect(Date.parse(read) <= at.getTime(), time).toBe(stopped);
       if (stopped)

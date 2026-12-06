@@ -10,7 +10,7 @@ import {
 } from "@waitron/db";
 import type { LastOrderRun } from "@waitron/module";
 import type { LastOrdersState } from "@waitron/shared";
-import { dishStopTimes, serviceMomentAt } from "@waitron/venue-service";
+import { dishStopTimes, lastOrdersInstant, serviceMomentAt } from "@waitron/venue-service";
 import { and, eq, inArray } from "drizzle-orm";
 import { VENUE_SERVICE } from "./modules.js";
 
@@ -123,7 +123,7 @@ export async function readLastOrders(
       menuId: dish.menuId,
       menuItemId: dish.offer.id,
       ...(dish.menuVersionId === undefined ? {} : { menuVersionId: dish.menuVersionId }),
-      stopsAt: stopsAt === null ? null : service.instantOf(stopsAt),
+      stopsAt: stopsAt === null ? null : lastOrdersInstant(service, stopsAt),
       stationId: route?.kind === "station" ? route.stationId : null,
       ownStop,
       noPreparation: route?.kind === "no_preparation",

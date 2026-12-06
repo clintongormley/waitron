@@ -5,6 +5,7 @@ import type {
   MakerResolver,
   PreparationRoute,
 } from "@waitron/module";
+import { serviceMinuteInstant } from "./service-day.js";
 
 export interface LastOrdersDecision {
   run: LastOrderRun;
@@ -24,13 +25,25 @@ function cutoff(dayEnd: number, run: LastOrderRun, maker: PreparationRoute): num
   );
 }
 
+/** The instant the venue's clock reads `minute` of `service`'s business day, as `minute` counts it. */
+export function lastOrdersInstant(service: LastOrderService, minute: number): string {
+  const { timeZone, businessDay, dayCutover, at } = service.clock;
+  return serviceMinuteInstant(
+    timeZone,
+    businessDay,
+    dayCutover,
+    minute,
+    new Date(at),
+  ).toISOString();
+}
+
 /** The instant `route` stopped taking `run`'s orders; with no route, the run's end. */
 export function stopInstant(
   service: LastOrderService,
   run: LastOrderRun,
   route: PreparationRoute | null,
 ): string {
-  return service.instantOf(route === null ? run.end : cutoff(service.dayEnd, run, route));
+  return lastOrdersInstant(service, route === null ? run.end : cutoff(service.dayEnd, run, route));
 }
 
 export async function lastOrderDishes<Key>(
@@ -281,7 +294,7 @@ export async function stopInstants<Key>(
   return new Map(
     [...stops].map(([key, { stopsAt, ownStop }]) => [
       key,
-      ownStop ? service.instantOf(stopsAt!) : null,
+      ownStop ? lastOrdersInstant(service, stopsAt!) : null,
     ]),
   );
 }
