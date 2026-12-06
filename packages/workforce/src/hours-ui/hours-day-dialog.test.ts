@@ -356,10 +356,11 @@ it.each([
   el.reading = true;
   await el.updateComplete;
   await vi.advanceTimersByTimeAsync(15_000);
+  const role = dashboard ? "alert" : "status";
   expect(
     el
-      .shadowRoot!.querySelector("[data-first-read-status]")!
-      .textContent!.replace(/\s+/g, " ")
+      .shadowRoot!.querySelector(`[role=${role}][data-first-read-status]`)
+      ?.textContent?.replace(/\s+/g, " ")
       .trim(),
   ).toBe(message);
   el.reading = false;

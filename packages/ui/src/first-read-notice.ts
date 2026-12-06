@@ -154,7 +154,7 @@ export function firstReadNotice(
       ${errorMessage}
     </div>
     ${
-      failed && retry !== undefined
+      (waiting || failed) && retry !== undefined
         ? html`<wt-button
             variant="secondary"
             data-floor-retry

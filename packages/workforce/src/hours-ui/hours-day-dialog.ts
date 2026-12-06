@@ -293,7 +293,7 @@ export class HoursDayDialog extends LitElement {
   }
 
   override render() {
-    const readCopy = readStateCopy(this.locale);
+    const stage = !this.dashboard && this.firstRead === "unreachable" ? "waiting" : this.firstRead;
     const view = this.view?.date === this.date && !this.reading ? this.view : null;
     const title = this.date
       ? dateWords(this.locale, this.date, { weekday: "long", day: "numeric", month: "long" })
@@ -327,12 +327,10 @@ export class HoursDayDialog extends LitElement {
             ? html`<div class="first-content-read">
                 <wt-placeholder></wt-placeholder><wt-placeholder></wt-placeholder
                 ><wt-placeholder></wt-placeholder>
-                ${firstReadNotice(this.firstRead, {
-                  ...readCopy,
-                  unreachable: this.dashboard
-                    ? this.#t("first_read.unreachable")
-                    : readCopy.waiting,
+                ${firstReadNotice(stage, {
+                  ...readStateCopy(this.locale),
                   ...(this.dashboard && {
+                    unreachable: this.#t("first_read.unreachable"),
                     connectionHint: this.#t("first_read.dashboard_network"),
                   }),
                 })}

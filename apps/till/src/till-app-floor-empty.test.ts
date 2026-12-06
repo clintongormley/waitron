@@ -169,6 +169,8 @@ const floorOf = (el: TillApp) => el.shadowRoot!.querySelector<TillFloorScreen>("
 const noTables = (el: TillApp) => floorOf(el)?.shadowRoot?.querySelector("[data-floor-no-tables]");
 const readFailed = (el: TillApp) =>
   floorOf(el)?.shadowRoot?.querySelector("[data-floor-read-failed]");
+const readStatus = (el: TillApp) =>
+  floorOf(el)?.shadowRoot?.querySelector("[role=status][data-first-read-status]");
 const drawn = (el: TillApp, id: string) =>
   floorOf(el)?.shadowRoot?.querySelector(`[data-table="${id}"]`);
 
@@ -404,7 +406,7 @@ it("retries a slow Floor with fresh tables and zones, ignoring the old answers",
   expect(listZones).toHaveBeenCalledOnce();
   expect(getTablesState.mock.calls[0]?.[0]?.signal?.aborted).toBe(false);
   expect(listZones.mock.calls[0]?.[0]?.signal?.aborted).toBe(false);
-  expect(readFailed(el)?.textContent?.trim()).toBe("Still waiting for the box…");
+  expect(readStatus(el)?.textContent?.trim()).toBe("Still waiting for the box…");
   expect(noTables(el)).toBeNull();
 
   floorOf(el)!.shadowRoot!.querySelector<HTMLElement>("[data-floor-retry]")!.click();
@@ -440,7 +442,7 @@ it("lets a poll recover the first Floor after its outstanding requests reach the
 
   expect(getTablesState.mock.calls[0]?.[0]?.signal?.aborted).toBe(true);
   expect(listZones.mock.calls[0]?.[0]?.signal?.aborted).toBe(true);
-  expect(readFailed(el)?.textContent?.trim()).toBe("Still waiting for the box…");
+  expect(readStatus(el)?.textContent?.trim()).toBe("Still waiting for the box…");
   expect(floorOf(el)!.shadowRoot!.querySelector("[data-floor-retry]")?.textContent?.trim()).toBe(
     "Try again",
   );
@@ -647,7 +649,7 @@ it("loads the next operator's Floor while its first reply waits", async () => {
   await settle(el);
 
   expect(getTablesState).toHaveBeenCalledTimes(2);
-  expect(readFailed(el)?.textContent?.trim()).toBe("Still waiting for the box…");
+  expect(readStatus(el)?.textContent?.trim()).toBe("Still waiting for the box…");
   expect(drawn(el, "t1")).toBeNull();
 });
 

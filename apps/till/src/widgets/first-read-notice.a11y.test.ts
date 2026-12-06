@@ -28,8 +28,10 @@ it.each(["light", "dark"] as const)(
 
     el.firstRead = "unreachable";
     await el.updateComplete;
-    const message = root.querySelector("[role=alert][data-first-read-status]");
+    const message = root.querySelector("[role=status][data-first-read-status]");
     const retry = root.querySelector("[data-floor-retry]");
+    expect(root.querySelector("[role=alert][data-first-read-status]")).toBeNull();
+    expect(root.querySelector(".first-read-notice wt-spinner")).not.toBeNull();
     expect(message?.textContent?.replace(/\s+/g, " ").trim()).toBe("Still waiting for the box…");
     expect(message?.textContent).not.toContain("Try again");
     expect(retry?.textContent).toContain("Try again");
