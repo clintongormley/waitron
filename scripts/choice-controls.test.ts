@@ -11,8 +11,13 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import ts from "typescript";
-import { expect, it } from "vitest";
-import { sourceFilesIn } from "./no-till-as-issuer.mjs";
+import { expect, it, vi } from "vitest";
+import { decodeEscapes, sourceFilesIn } from "./no-till-as-issuer.mjs";
+
+vi.mock("typescript", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("typescript")>();
+  return { default: { ...actual.default } };
+});
 
 const LISTED: Readonly<Record<string, number>> = {
   "apps/server/src/guide-pages.ts": 1,
@@ -40,6 +45,7 @@ function insideListCallback(node: ts.Node): boolean {
 
 /** Counts the literals that draw a group: two pressed buttons, or one drawn once per item. */
 function pressedGroups(source: string): number {
+  if (!decodeEscapes(source).includes("aria-pressed")) return 0;
   const file = ts.createSourceFile("source.ts", source, ts.ScriptTarget.Latest, true);
   let groups = 0;
   const visit = (node: ts.Node): void => {
@@ -78,6 +84,11 @@ it.each([
     'xs.map((x) => `<button type="button" aria-pressed="${x}">x</button>`)',
     1,
   ],
+  [
+    "an escaped attribute name",
+    "items.map((i) => html`<button aria\\u002dpressed=${i.on}>${i.name}</button>`)",
+    1,
+  ],
   ["one toggle", "html`<button aria-pressed=${this.on}>Help</button>`", 0],
   ["a style rule", 'css`button[aria-pressed="true"] { color: red; }`', 0],
   [
@@ -87,6 +98,19 @@ it.each([
   ],
 ])("%s", (_name, source, groups) => {
   expect(pressedGroups(source)).toBe(groups);
+});
+
+it("skips parsing text without aria-pressed", () => {
+  const parse = vi.spyOn(ts, "createSourceFile");
+  try {
+    expect(pressedGroups("items.map((i) => html`<button aria-checked=${i.on}>x</button>`)")).toBe(
+      0,
+    );
+    expect(pressedGroups(String.raw`const space = "\u00a0";`)).toBe(0);
+    expect(parse).not.toHaveBeenCalled();
+  } finally {
+    parse.mockRestore();
+  }
 });
 
 it("holds each product file to its listed number of groups of pressed buttons", () => {
