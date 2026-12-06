@@ -299,6 +299,13 @@ export class TillLockScreen extends LitElement {
         min-inline-size: 0;
       }
 
+      /* Half a phone row wraps a long "Not {name}?" onto lines that push Log in off the screen. */
+      @media ${unsafeCSS(PHONE_WIDTH)} {
+        .actions .submit {
+          flex: none;
+        }
+      }
+
       .pin-screen .actions wt-button::part(button) {
         block-size: 100%;
       }
