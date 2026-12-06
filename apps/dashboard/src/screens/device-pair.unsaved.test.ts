@@ -196,7 +196,7 @@ for (const route of ["escape", "add-close"] as const) {
     await dismiss();
     await choose(app, "discard");
     await expect.poll(() => modal(screen)).toBeNull();
-    expect(deny).toHaveBeenCalledExactlyOnceWith("j1", { createdAt: request.createdAt });
+    expect(deny).not.toHaveBeenCalled();
     if (route === "add-close") {
       await expect.poll(() => modal(screen, "add")).toBeNull();
       expect(release).toHaveBeenCalledExactlyOnceWith("h1");
@@ -217,7 +217,7 @@ for (const field of ["name", "profile"] as const) {
     expect(unload()).toBe(false);
     q(screen, "[data-test=pair-cancel]")!.click();
     await expect.poll(() => modal(screen)).toBeNull();
-    expect(deny).toHaveBeenCalledTimes(1);
+    expect(deny).not.toHaveBeenCalled();
   });
 }
 it("new-device settings start clean after number proof and retain invalid edits", async () => {
@@ -391,7 +391,7 @@ it("same-request reads do not overwrite edited settings or their baseline", asyn
   change(screen, "name", "Counter");
   expect(unload()).toBe(false);
 });
-it("an unanswered number check has direct cleanup and cannot register settings after departure", async () => {
+it("an unanswered number check blocks Back and Deny and cannot open settings after departure", async () => {
   let resolve!: () => void;
   const checks = vi.fn(
     () =>
@@ -406,10 +406,17 @@ it("an unanswered number check has direct cleanup and cannot register settings a
   q(screen, '[data-choice="47"]')!.click();
   await expect.poll(() => checks.mock.calls.length).toBe(1);
   try {
-    q(screen, "[data-test=pair-cancel]")!.click();
-    await expect.poll(() => modal(screen)).toBeNull();
+    for (const action of ["pair-cancel", "pair-deny"]) {
+      expect(
+        (q(screen, `[data-test=${action}]`) as HTMLElementTagNameMap["wt-button"]).disabled,
+      ).toBe(true);
+    }
+    await userEvent.keyboard("{Escape}");
+    await closeReportsDelivered();
+    expect(modal(screen)!.open).toBe(true);
+    screen.remove();
     expect(app.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
-    expect(deny).toHaveBeenCalledExactlyOnceWith("j1", { createdAt: request.createdAt });
+    expect(deny).not.toHaveBeenCalled();
   } finally {
     resolve();
   }
@@ -443,14 +450,14 @@ it("replacement and disconnect invalidate a pending settings decision and detach
   old.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "Detached" } }));
   expect((q(screen, "[data-test=pair-name]") as HTMLInputElement).value).toBe("Bar");
   expect(unload()).toBe(false);
-  expect(deny).toHaveBeenCalledExactlyOnceWith("j1", { createdAt: request.createdAt });
+  expect(deny).not.toHaveBeenCalled();
   change(screen, "name", "Changed bar");
   await userEvent.keyboard("{Escape}");
   await expect.poll(() => app.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(true);
   screen.remove();
   await expect.poll(() => app.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
   expect(unload()).toBe(false);
-  expect(deny).toHaveBeenCalledTimes(2);
+  expect(deny).not.toHaveBeenCalled();
 });
 it("late native close reports cannot discard a reopened settings owner", async () => {
   const { screen, deny } = await mount();
@@ -462,7 +469,7 @@ it("late native close reports cannot discard a reopened settings owner", async (
   expect(modal(screen)).not.toBeNull();
   expect(modal(screen)!.shadowRoot!.querySelector("dialog")!.open).toBe(true);
   expect((q(screen, "[data-test=pair-name]") as HTMLInputElement).value).toBe("Bar");
-  expect(deny).toHaveBeenCalledExactlyOnceWith("j1", { createdAt: request.createdAt });
+  expect(deny).not.toHaveBeenCalled();
 });
 
 it("#1422 reconnect: a Pair dialog opened after the screen is put back asks before discarding a changed profile", async () => {

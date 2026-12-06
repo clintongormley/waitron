@@ -63,17 +63,20 @@ it("registers as a custom element", () => {
   expect(customElements.get("till-enrol-screen")).toBe(TillEnrolScreen);
 });
 
-it("guides a new device to dashboard Devices during setup and approval", async () => {
+it("shows a plain Devices path before asking and names the device beside the pairing number", async () => {
   const previousLocale = currentLocale();
   setLocale("en-GB");
   try {
     const { el } = await mountWidget<TillEnrolScreen>("till-enrol-screen", { api: stubApi() });
     await flush(el);
     const guidance = () => query(el, "[data-approval-guide]") as HTMLAnchorElement | null;
-    expect(guidance()?.href).toContain("/devices");
-    expect(guidance()?.textContent).toContain("Devices");
+    expect(query(el, "strong")?.textContent).toBe("Hardware → Devices");
+    expect(guidance()).toBeNull();
     await knock(el);
-    expect(query(el, "[data-number]")).not.toBeNull();
+    expect(query(el, ".device-name")?.textContent).toBe("Front counter");
+    expect(query(el, "h1")?.textContent).toBe("Waiting to be paired");
+    expect(query(el, ".hint")?.textContent).toContain("press Pair next to Front counter");
+    expect(query(el, "[data-number]")?.textContent?.trim()).toBe("47");
     expect(guidance()?.href).toContain("/devices");
   } finally {
     setLocale(previousLocale);
@@ -258,7 +261,7 @@ it("keeps waiting through a transient status failure — the admin has not answe
   }
 });
 
-it("shows 'not approved' with a Try again that knocks afresh", async () => {
+it("explains an ended request and gives Try again a new pairing number", async () => {
   vi.useFakeTimers();
   try {
     const join = vi
@@ -279,7 +282,8 @@ it("shows 'not approved' with a Try again that knocks afresh", async () => {
     await flushFake(el);
     await vi.advanceTimersByTimeAsync(2_000);
     await el.updateComplete;
-    expect(el.shadowRoot!.textContent).toContain(t("device.join_refused_title"));
+    expect(query(el, "h1")?.textContent).toBe("This request has ended");
+    expect(query(el, ".hint")?.textContent).toBe("It ran out of time, or a manager stopped it.");
     expect(query(el, "[data-number]")).toBeNull();
     // The refusal stops the poll — the answer is final until the operator knocks again.
     await vi.advanceTimersByTimeAsync(10_000);
