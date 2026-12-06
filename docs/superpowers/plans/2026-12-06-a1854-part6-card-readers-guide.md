@@ -1,13 +1,16 @@
 # A1854 Part 6 — Card readers: a guide page, and two help bubbles (plan)
 
-Status: DRAFT, for the watcher's approval. Spec:
+Status: DRAFT, for the watcher's approval. A fresh read's six points are folded in (the pairing
+paragraph follows what the dialog does after a refused code and after the time runs out; the
+"taking too long" cause and remedy are cut; the Solo's menu path and standalone use are sourced to
+the 2026-09-11 device test, and the "new code" wording is cut; the browser-tab sentence is cut and the
+battery dot is placed beside the percentage; `scripts/help-tooltip-mode.test.ts` joins the checks;
+the Catalan note is corrected). Spec:
 [2026-12-04-a1854-card-readers-design.md](../specs/2026-12-04-a1854-card-readers-design.md), "Part 6
-— help (F29)". Parts 1–5a and the phone rows have landed (#5270, #5273, #5285, #5307, #5311, #5318,
-#5327, #5339, #5350, #5368). Part 5b is PR #5358, open when this was written; **this plan describes
-the guide as it will be once #5358 lands**, and the branch starts from a `main` that holds it. Not
-fiscal; no migration; no permission or server-route change. Receipts below are `file:line` on `main`
-at `bb4b3e8b5d`; #5358 moves `payments-screen.ts` lines by up to about 15, so the
-function names given beside each line are the stable pointer.
+— help (F29)". Parts 1–5b and the phone rows have landed (#5270, #5273, #5285, #5307, #5311, #5318,
+#5327, #5339, #5350, #5358, #5368). Not fiscal; no migration; no permission or server-route change.
+Receipts below are `file:line` on `main` at `9a1c8b76f7` (#5358); the function names given beside
+`payments-screen.ts` lines are the stable pointer.
 
 **What a manager can do when this lands:** open **Card readers** in the guide as its own page and
 find, under its own heading, how to connect SumUp or Stripe, add a reader from the provider's list,
@@ -33,13 +36,13 @@ Other guide sentences about card readers:
 
 - `table-service.md:379` (es `:405`) links `[Card readers](printers.md#card-readers)` "to remove a
   reader or add it again".
-- `modules.md:9` ("check reader status on **Card readers**"), `:29` and `:34` ("remove them on /
-  readers on **Card readers**"), es `:9`, `:31`, `:36`: plain bold names, no link. `modules.md`
-  "Enable tips or a test account" `{#payment-settings}` is rewritten by #5358 (tips on **Venue
-  settings → Venue → Payments**; the test-accounts switch in **Settings** at the top of **Card
-  readers**); this plan only links to it.
+- `modules.md:9` ("check reader status on **Card readers**"), `:30` and `:35` ("remove them on /
+  readers on **Card readers**"), es `:9`, `:32`, `:37`: plain bold names, no link. `modules.md`
+  "Enable tips or a test account" `{#payment-settings}` (`:16`), as #5358 left it, sends tips to
+  **Venue settings → Venue** and the test-accounts switch to **Settings** at the top of **Card
+  readers**; this plan only links to it.
 - `box-status.md:75-78` (the Card readers row), `staff.md:213-216` (profile ticks),
-  `table-service.md:122-140`, `:363-381`, `:1294-1299`, `:1504-1510` (paying, slips, equipment):
+  `table-service.md:122-140`, `:363-381`, `:1294-1299`, `:1503-1509` (paying, slips, equipment):
   about the till or other pages, correct, unchanged.
 - The guide has English and Spanish only (`GUIDE_LANGUAGES`, `apps/server/src/guide-catalogue.ts:5`).
 
@@ -87,27 +90,28 @@ listed names (`apps/server/src/guide-pages.ts:400-408`). No nav lists pages; the
 **What the Card readers screens do now** (each fact the new page states is cited again beside its
 section below):
 
-- Title row: **Card readers** and **Add a card reader** (`payments-screen.ts:2553-2561`
-  `render`, `:2236-2247` `#renderAddReader`); with no provider connected, **Connect a card
-  provider** in its place (`:2239`), and with no provider and no readers the "Connect your card
-  provider first" box in the table's place (`:2226-2234` `#needsCardProvider`, `:2614`;
-  `apps/dashboard/src/screens/card-provider-needed.ts:7-27`). After #5358, a Prepare box also shows
-  the **Settings** box with the test-accounts switch under the simulated banner.
-- Add: one provider goes straight to the list, several ask first (`:2204-2209` `#startAddReader`,
-  `:2249-2285`). The **Add a card reader** dialog (`:2349-2459` `#renderDiscovery`) lists the
+- Title row: **Card readers** and **Add a card reader** (`payments-screen.ts:2539-2547`
+  `render`, `:2235-2246` `#renderAddReader`); with no provider connected, **Connect a card
+  provider** in its place (`:2238`), and with no provider and no readers the "Connect your card
+  provider first" box in the table's place (`:2225-2233` `#needsCardProvider`, `:2610`;
+  `apps/dashboard/src/screens/card-provider-needed.ts:7-27`). A Prepare box also shows the
+  **Settings** box with the test-accounts switch under the simulated banner (`:2594`, `:2600`).
+- Add: one provider goes straight to the list, several ask first (`:2203-2208` `#startAddReader`,
+  `:2248-2284`). The **Add a card reader** dialog (`:2348-2457` `#renderDiscovery`) lists the
   account's readers; Pair a new reader opens the provider's own pairing dialog
-  (`:984-1001` `#pairNew`, `:2294-2314` `#renderPairReader`).
+  (`:983-1000` `#pairNew`, `:2293-2313` `#renderPairReader`).
 - The SumUp pairing dialog is `packages/payments-sumup/src/dashboard/sumup-add-reader.ts`
   (`wt-dialog` at `:338-349`), drawn inside the package's shadow root, so only the package can slot
   a bubble into it.
 - Details is `apps/dashboard/src/widgets/reader-details-dialog.ts`; Remove is the shared delete
   dialog with `apps/dashboard/src/widgets/reader-delete-copy.ts`; Other card machines is
   `apps/dashboard/src/screens/other-card-machines-panel.ts`.
-- `payments-screen.ts` is 2,734 lines of its 2,750 cap (`scripts/product-file-size-limits.json:12`);
-  #5358 takes it to about 2,723.
-- Card readers has no Catalan or Valencian words: no `payments.` section in
-  `scripts/staff-catalogues.test.ts` (Printers' section regex at `:360-363` is the nearest), so this
-  PR adds none, as Part 5 did.
+- `payments-screen.ts` is 2,724 lines of its 2,750 cap (`scripts/product-file-size-limits.json:12`).
+- No guarded Catalan or Valencian section covers `payments.` keys in
+  `scripts/staff-catalogues.test.ts` (Printers' section regex at `:360-363` is the nearest). Two
+  `payments.` keys do have Catalan, for the Devices screen: `payments.reader_unavailable` and
+  `payments.reader_unpaired` (`apps/dashboard/src/i18n/strings/devices.ts:274-276`). The new keys
+  need none, so this PR adds none, as Part 5 did.
 
 ## Task 1 — the Card readers guide page (server)
 
@@ -122,7 +126,7 @@ dropped silently). It fails first on `toContain("card-readers")`.
 
 - `guide-catalogue.ts`: add `"card-readers"` after `"printers"`.
 - `i18n/guide-pages.ts`: `"card-readers": "Card readers"` / `"Lectores de tarjetas"` (the nav's
-  own words, `nav.payments`, `apps/dashboard/src/i18n/strings.ts:1697` and its Spanish twin).
+  own words, `nav.payments`, `apps/dashboard/src/i18n/strings.ts:1701` and its Spanish twin).
 - New `apps/server/src/guide/en/card-readers.md` and `es/card-readers.md` with the text below.
 - `printers.md` (en, es): the `{#card-readers}` section keeps its heading and becomes one line,
   "Card readers have their own page in this guide: [Card readers](card-readers.md)." / "Los
@@ -130,7 +134,7 @@ dropped silently). It fails first on `toContain("card-readers")`.
   [Lectores de tarjetas](card-readers.md)." The Printers test's id list is unchanged.
 - `table-service.md:379` (es `:405`): the link becomes `[Card readers](card-readers.md#remove)` /
   `[Lectores de tarjetas](card-readers.md#remove)`.
-- `modules.md` (en, es), outside #5358's hunk: "check reader status on
+- `modules.md` (en `:9`, `:30`, `:35`; es `:9`, `:32`, `:37`): "check reader status on
   [Card readers](card-readers.md#offline-unknown)", and the two "remove them / readers on Card
   readers" mentions link `card-readers.md#remove`.
 - Run `apps/server`'s guide tests (`guide-content`, `i18n/guide-pages`, `guide-box-word`,
@@ -149,28 +153,29 @@ exist (`modules#set-up`, `modules#payment-settings`, `table-service#pay-window`,
 # Card readers
 
 Open **Card readers** in **Hardware** to see every reader and whether it is working. An amber dot
-beside **Battery** means 20% or less, so charge that reader. If a reader's battery percentage is
-missing, check its charge on the reader itself.
+beside a reader's battery percentage means 20% or less, so charge that reader. If a reader's
+battery percentage is missing, check its charge on the reader itself.
 
 Click a reader's row to edit it: rename it or turn on **Prints its own slip**. **Used by** lists
 the devices where it was chosen on the device and the device profiles that list it; choose
-**Change in Device profiles** to change which profiles use it. You can also open a reader or
-device in another tab from the browser's link menu.
+**Change in Device profiles** to change which profiles use it.
 
 To let staff pick a reader up by scanning it, choose **QR label…** in its menu and stick the label
 on it. In Chrome on an Android phone, **NFC sticker…** writes a sticker they tap instead.
+
 ```
 
-Receipts: battery dot at 20% or less, `apps/dashboard/src/widgets/reader-list-columns.ts:25`,
-`:234-248`; no percentage when SumUp gives none or its last activity is over 10 minutes old,
+Receipts: the amber dot sits before the percentage, at 20% or less,
+`apps/dashboard/src/widgets/reader-list-columns.ts:25`, `:240-246`; no percentage when SumUp gives none or its last activity is over 10 minutes old,
 `packages/payments-sumup/src/sumup-client.ts:428-438`; row click edits and the row is a link,
-`payments-screen.ts:2696-2704`; Edit's switch, #5358's `widgets/reader-own-slip.ts` (label
-`payments.prints_own_slip`, `strings.ts:3868`); Used by and its link,
+`payments-screen.ts:2686-2694`; Edit's switch, `apps/dashboard/src/widgets/reader-own-slip.ts:7-17`
+(label `payments.prints_own_slip`, `strings.ts:3869`); Used by and its link,
 `apps/dashboard/src/widgets/reader-used-by.ts:44-70` (the link only for a session that may change
 profiles; the sentence holds for whoever sees it); QR label and NFC sticker,
 `apps/dashboard/src/widgets/equipment-label-menu.ts:18-34`, the NFC item only where `NDEFReader`
-exists, `widgets/equipment-nfc-sticker.ts:22-24`. The second and third paragraphs move unchanged
-from `printers.md:163-165` and `:171-172`.
+exists, `widgets/equipment-nfc-sticker.ts:22-24`. The second and third paragraphs move from
+`printers.md:163-165` and `:171-172`, less the browser-tab sentence, which does not change what
+staff do.
 
 ```markdown
 ## Connect your card provider {#connect-provider}
@@ -184,15 +189,16 @@ merchant, choose one under **Merchant**. Saving takes you back to **Card readers
 
 On a Prepare box, to take payments through your provider's test account instead of the card
 simulator, see [Enable tips or a test account](modules.md#payment-settings).
+
 ```
 
-Receipts: SumUp or Stripe, `payments.connect_provider_body` (`strings.ts:3804-3805`); the button in
-place of Add, `payments-screen.ts:2236-2240` and the box `card-provider-needed.ts:16-27`; it opens
+Receipts: SumUp or Stripe, `payments.connect_provider_body` (`strings.ts:3805-3806`); the button in
+place of Add, `payments-screen.ts:2235-2239` and the box `card-provider-needed.ts:16-27`; it opens
 the providers list, `modules-screen.ts:41`; row click or Configure opens the provider's form,
 `modules-screen.ts:400`, `:494`; its button is **Save**, `modules-screen.ts:561`; SumUp's fields,
 `packages/payments-sumup/src/dashboard/strings.ts:11`, `:18-22`; back to Card readers after saving,
 `modules-screen.ts:252`, `:258-266`; the test-accounts hint, `payments.test_providers_hint`
-(`strings.ts:3725-3726`), and the section #5358 rewrites.
+(`strings.ts:3726-3727`), and `modules.md:16-25` as #5358 left it.
 
 ```markdown
 ## Add a reader {#add-reader}
@@ -215,23 +221,24 @@ profiles with **Takes cards on a connected card reader** switched on.
 
 To choose a reader for one device, open **Devices** in **Hardware**, click the device's row and
 set its **Card reader**.
+
 ```
 
-Receipts: provider choice, `payments-screen.ts:2204-2209`; the list and its rows,
-`:2349-2439` (`payments.reader_not_in_waitron`, `payments.reader_retained` "Removed or switched
-off…", `strings.ts:3809-3810`, `:3855`); what the server lists and brings back,
+Receipts: provider choice, `payments-screen.ts:2203-2208`; the list and its rows,
+`:2348-2438` (`payments.reader_not_in_waitron`, `payments.reader_retained` "Removed or switched
+off…", `strings.ts:3810-3811`, `:3856`); what the server lists and brings back,
 `apps/server/src/payments-reader-adoption-routes.ts:48-90`, `:130-140`; Stripe's dialog,
 `packages/payments-stripe/src/dashboard/strings.ts` (`add_reader_heading`, `reader_id`,
 `reader_id_hint` "Starts with tmr_") through `packages/payments-stripe/src/dashboard/panel.ts:19-25`;
-the profile step after created or restored only, `payments-screen.ts:1069-1074`, after pairing
-`:2301-2311` and `:1024-1028`; new ticks every eligible profile, brought back ticks none,
+the profile step after created or restored only, `payments-screen.ts:1068-1073`, after pairing
+`:2300-2310` and `:1023-1027`; new ticks every eligible profile, brought back ticks none,
 `apps/dashboard/src/widgets/equipment-profile-picker.ts:93-98` with `selectEligible` from
-`payments-screen.ts:1069-1074`; Done, Add another reader and an empty Done,
-`equipment-profile-picker.ts:131-153`, `:211-241`, `payments-screen.ts:1030-1038`; eligibility is the
+`payments-screen.ts:1068-1073`; Done, Add another reader and an empty Done,
+`equipment-profile-picker.ts:131-153`, `:211-241`, `payments-screen.ts:1029-1037`; eligibility is the
 profile's integrated-card switch, `apps/server/src/payments-reader-profiles.ts:21-24` (label
-`device_profiles.till.connected_card`, `strings.ts:3673`); the device's **Card reader** field,
+`device_profiles.till.connected_card`, `strings.ts:3677`); the device's **Card reader** field,
 `apps/dashboard/src/screens/devices-screen.ts:130-133` (`devices.default_reader`,
-`strings.ts:2310`), and a device without one takes its profile's default,
+`strings.ts:2314`), and a device without one takes its profile's default,
 `payments-readers-routes.ts:76-83`.
 
 ```markdown
@@ -246,19 +253,37 @@ reader**, type a **Name** and the code in **Pairing code**, then choose **Pair**
 to five minutes for the Solo to confirm, then asks which device profiles take card payments on it,
 as in [Add a reader](card-readers.md#add-reader).
 
-If the time runs out or pairing doesn't work, choose **Try again**: the name stays, and you type
-the code the Solo shows then. **Back** returns to the list of readers on your account.
+If the code is refused, the dialog says “Pairing did not work.”: check the code and choose **Pair**
+again. If the time runs out, or the check after **Pair** fails, the dialog shows only **Try
+again**: choose it to go back to the fields, with the name kept and the code cleared. **Back**,
+beside **Pair**, returns to the list of readers on your account.
+
 ```
 
-Receipts: Pair a new reader, `payments-screen.ts:2448-2455`, `:984-1001`; the dialog's title,
+Receipts: Pair a new reader, `payments-screen.ts:2447-2454`, `:983-1000`; the dialog's title,
 fields and button, `sumup-add-reader.ts:338-339`, `:371`, `:385`, `:437`, strings
-`payments-sumup/src/dashboard/strings.ts:26-28`, `:33`; the Solo's steps and standalone use are the
-product's own words, `strings.ts:31-32` (`payments.sumup.pairing_steps`), not checked against
-SumUp's documentation (see "Not verified"); five minutes, `sumup-add-reader.ts:16`
-(`PAIRING_LIFETIME_MS`) and the countdown `:404`; a refused code reads "Pairing did not work.",
-`:206` and `packages/payments-sumup/src/card-provider.ts:198-204`; Try again keeps the name and
-clears the code, `sumup-add-reader.ts:314-322`, `:424`; Back returns to the list,
-`sumup-add-reader.ts:432` and `payments-screen.ts:2307-2311`.
+`payments-sumup/src/dashboard/strings.ts:26-28`, `:33`; the Solo's steps are also the dialog's own
+words, `strings.ts:31-32` (`payments.sumup.pairing_steps`); five minutes is Waitron's own wait,
+`sumup-add-reader.ts:16` (`PAIRING_LIFETIME_MS`), with the countdown at `:404`. A refused code
+(`payment.pairing_refused`, `packages/payments-sumup/src/card-provider.ts:198-204`) puts the dialog
+back on its fields with "Pairing did not work." beside **Pair** and **Back**, the code still typed,
+`sumup-add-reader.ts:203-210`, `:431-442`. Time running out, or a status check failing other than by
+timing out, ends the attempt, `:233-253`, and the footer then holds only **Try again**, no Back,
+`:419-427`; Try again keeps the name and clears the code, `:314-322`. Back returns to the list,
+`sumup-add-reader.ts:432` and `payments-screen.ts:2306-2310`.
+
+Claims about the SumUp Solo itself, and their source (the device test of 2026-09-11,
+`docs/research/2026-09-10-sumup-solo-experiments.md`, which the watcher's note "WATCHER 2026-12-06
+06:41 — A1854 4a" in `~/waitron-campaign/questions.md` named for this wording, and which the A1854
+4a PR #5327's wording table cites for the pairing steps):
+
+| Guide sentence | Source's words |
+| --- | --- |
+| "On the Solo, log out, then open **Connections**, then **Cloud API**, then **Connect**, and it shows a code." | §0.4: "On the reader: **log out** of the merchant account, then open **Connections → API → Connect**. The reader shows an 8–9 character pairing code"; and "The device's own menu reads **Connections → Cloud API**, not `Connections → API` as SumUp's Cloud API page words it (firmware 3.3.42.2, 2026-09-11)." |
+| "Pairing switches off its standalone use: afterwards it only takes payments sent from Waitron." | §1a result: "pairing and standalone use are MUTUALLY EXCLUSIVE on firmware 3.3.42.2"; "The paired home screen shows only the SumUp logo. No amount entry, no charge screen — so the device cannot take a payment of its own while paired". Payments sent through the Cloud API worked on the paired reader in §0.6, the control run. |
+
+The device test does not say whether the Solo shows a new code after one runs out, so the page
+says only that Try again clears the code, and the bubble says only to choose Try again.
 
 ```markdown
 ## Offline or Unknown {#offline-unknown}
@@ -272,23 +297,23 @@ For an **Offline** reader, check that it is switched on, charged and connected, 
 **Details** in its menu and **Check again**. **Details** also shows when the provider last saw the
 reader, how it connects and who carries it.
 
-For an **Unknown** reader, choose **Details**, then **Check again**. If **Status** says “Waitron is
-taking too long to answer.”, the box didn't answer this computer: check this computer's
-connection, then choose **Check again**.
+For an **Unknown** reader, or one whose status says “Waitron is taking too long to answer.”, choose
+**Details**, then **Check again**.
 
 A reader marked **Unavailable** or **Unpaired** is switched off because its removal didn't finish,
 and it takes no payments. Choose **Remove…** again; see [Remove](card-readers.md#remove).
+
 ```
 
 Receipts: status words and dots, `apps/dashboard/src/widgets/reader-status.ts:15-51`, chosen in
-`payments-screen.ts:2317-2325`; Online is SumUp's `ONLINE`, `sumup-client.ts:437`; Unknown is a
+`payments-screen.ts:2316-2324`; Online is SumUp's `ONLINE`, `sumup-client.ts:437`; Unknown is a
 failed provider read, `packages/payments-sumup/src/card-provider.ts:211-218`; every 60 seconds,
-`payments-screen.ts:868`; Details' lines and Check again,
-`reader-details-dialog.ts:95-117`, `:146-153`; the timeout's words,
-`apps/dashboard/src/i18n/codes.ts:297-299`, and Details' "The box didn't answer.",
-`reader-details-dialog.ts:26`; only a removal switches a reader off (every `disabledAt` writer is in
+`payments-screen.ts:867`; Details' lines and Check again,
+`reader-details-dialog.ts:95-117`, `:146-153`; the timeout's status words,
+`apps/dashboard/src/i18n/codes.ts:297-299` through `reader-status.ts:26-27` (the page names no cause
+for it: the wait can be SumUp's as well as the box's, so it says only to check again); only a removal switches a reader off (every `disabledAt` writer is in
 `apps/server/src/card-reader-delete.ts:214`, `:245`, `:277`), and a switched-off reader is kept out
-of payments, `card-reader-delete.ts:201-202`; Unavailable vs Unpaired, `payments-screen.ts:2318`.
+of payments, `card-reader-delete.ts:201-202`; Unavailable vs Unpaired, `payments-screen.ts:2317`.
 
 ```markdown
 ## Remove {#remove}
@@ -309,6 +334,7 @@ To use a removed reader again, choose **Add a card reader**. A reader still on y
 account is listed as **Removed or switched off**: choose **Add**, then tick its profiles again. A
 device that had chosen it needs it chosen again in **Devices**. A SumUp reader taken off your SumUp
 account needs [pairing again](card-readers.md#pair-sumup).
+
 ```
 
 Receipts: the menu item, `reader-list-columns.ts:152-160`; the confirmation's sections and
@@ -322,7 +348,7 @@ the till, `table-service.md:1507` in section `{#pay-window}`; provider doesn't c
 `apps/server/src/payments-api.ts:232-243`, `card-reader-delete.ts:201-218`,
 `reader-delete-copy.ts:88-94`; a removal clears device and profile links,
 `card-reader-delete.ts:269-280`; brought back by Add, `payments-reader-adoption-routes.ts:130-140`,
-with the profile step, `payments-screen.ts:1069-1074`.
+with the profile step, `payments-screen.ts:1068-1073`.
 
 ```markdown
 ## Other card machines {#other-card-machines}
@@ -335,7 +361,7 @@ staff pick the machine as in [Use another card machine](table-service.md#outside
 ```
 
 Receipts: the panel's words and buttons, `other-card-machines-panel.ts:333-383`, `:398-437`
-(strings `strings.ts:3999-4013`); Remove is staged until Save, `:231-238`; the till offers the
+(strings `strings.ts:4000-4014`); Remove is staged until Save, `:231-238`; the till offers the
 list, `apps/till/src/widgets/bill-pay-dialog.ts:2313-2340`.
 
 ### Spanish page (`apps/server/src/guide/es/card-readers.md`)
@@ -348,14 +374,13 @@ catalogue; SumUp and Stripe `es` in their packages' `strings.ts`). "servidor" fo
 # Lectores de tarjetas
 
 Abre **Lectores de tarjetas** en **Hardware** para ver cada lector y si funciona. Un punto ámbar
-junto a **Batería** indica un 20 % o menos: carga ese lector. Si no aparece el porcentaje de
-batería de un lector, comprueba su carga en el propio lector.
+junto al porcentaje de batería de un lector indica un 20 % o menos: carga ese lector. Si no aparece
+el porcentaje de batería de un lector, comprueba su carga en el propio lector.
 
 Haz clic en la fila de un lector para editarlo: cámbiale el nombre o activa **Imprime su propio
 justificante**. **Usado por** muestra los dispositivos en los que se eligió en el propio
 dispositivo y los perfiles de dispositivo que lo incluyen; elige **Cambiar en Perfiles de
-dispositivo** para cambiar qué perfiles lo usan. También puedes abrir un lector o un dispositivo en
-otra pestaña desde el menú del enlace del navegador.
+dispositivo** para cambiar qué perfiles lo usan.
 
 Para que el personal recoja un lector al escanearlo, elige **Etiqueta QR…** en su menú y pega la
 etiqueta en él. En Chrome en un teléfono Android, **Pegatina NFC…** escribe una pegatina a la que
@@ -410,8 +435,10 @@ emparejamiento**, y elige **Emparejar**. Waitron espera hasta cinco minutos a qu
 y después pregunta qué perfiles de dispositivo cobran con tarjeta en él, como en
 [Añadir un lector](card-readers.md#add-reader).
 
-Si se acaba el tiempo o el emparejamiento no funciona, elige **Inténtalo de nuevo**: el nombre se
-mantiene y escribes el código que muestre entonces el Solo. **Volver** regresa a la lista de
+Si el código no se acepta, la ventana indica «El emparejamiento no funcionó.»: revisa el código y
+elige **Emparejar** de nuevo. Si se acaba el tiempo, o falla la comprobación después de
+**Emparejar**, la ventana solo muestra **Inténtalo de nuevo**: elígelo para volver a los campos,
+con el nombre guardado y el código vacío. **Volver**, junto a **Emparejar**, regresa a la lista de
 lectores de tu cuenta.
 
 ## Sin conexión o Desconocido {#offline-unknown}
@@ -425,9 +452,8 @@ Si un lector está **Sin conexión**, comprueba que está encendido, cargado y c
 elige **Detalles** en su menú y **Volver a comprobar**. **Detalles** también muestra cuándo lo vio
 el proveedor por última vez, cómo se conecta y quién lo lleva.
 
-Si un lector está **Desconocido**, elige **Detalles** y después **Volver a comprobar**. Si
-**Estado** dice «Waitron está tardando demasiado en responder.», el servidor no ha respondido a este
-ordenador: comprueba la conexión del ordenador y elige **Volver a comprobar**.
+Si un lector está **Desconocido**, o su estado dice «Waitron está tardando demasiado en
+responder.», elige **Detalles** y después **Volver a comprobar**.
 
 Un lector **No disponible** o **Sin emparejar** está desactivado porque no terminó de eliminarse, y
 no cobra. Elige **Eliminar…** de nuevo; consulta [Eliminar](card-readers.md#remove).
@@ -496,7 +522,7 @@ pages' own: «Configurar un proveedor de tarjeta», «Activar las propinas o una
 **Then** in `#renderDiscovery`, inside the `wt-dialog` before `.discovery-body`, the same
 `wt-help-tooltip` as Printers' (`printers-screen.ts:5390-5397`), and the
 `@waitron/ui/src/components/wt-help-tooltip.js` import (not imported by `payments-screen.ts` today).
-About 10 lines, taking the file to about 2,733 of 2,750 after #5358; if it passes the cap, the
+About 10 lines, taking the file to about 2,734 of 2,750; if it passes the cap, the
 tooltip moves to a small render function in `apps/dashboard/src/widgets/` rather than raising it.
 
 **Words** (`payments.add_reader_help`, English and Spanish only):
@@ -509,7 +535,7 @@ tooltip moves to a small render function in `apps/dashboard/src/widgets/` rather
   aún no está en la cuenta necesita emparejarse: elige Emparejar un lector nuevo."
 
 Receipts: the list is the provider's, `payments-reader-adoption-routes.ts:48-54`; the profile step,
-`payments-screen.ts:1069-1074`; Pair a new reader, `:2448-2455`. The bubble's label reads "Help: Add a
+`payments-screen.ts:1068-1073`; Pair a new reader, `:2447-2454`. The bubble's label reads "Help: Add a
 card reader" / "Ayuda: Añadir un lector de tarjetas".
 
 ## Task 3 — the help bubble on the SumUp pairing step (payments-sumup)
@@ -540,12 +566,15 @@ child with `slot="help"`, in every phase (the dialog is the pairing-code step), 
 - `payments.sumup.guide_link`: "Read more in the guide" / "Más información en la guía" (the
   dashboard's `help.guide_link` words, `strings.ts:1421` and its Spanish twin).
 - `payments.sumup.pair_help`: "Type a name and the code the Solo shows, then choose Pair. Waitron
-  waits up to five minutes for the Solo to confirm. If the time runs out, choose Try again and type
-  the code the Solo shows then." / "Escribe un nombre y el código que muestra el Solo, y elige
-  Emparejar. Waitron espera hasta cinco minutos a que el Solo confirme. Si se acaba el tiempo, elige
-  Inténtalo de nuevo y escribe el código que muestre entonces el Solo."
+  waits up to five minutes for the Solo to confirm. If the time runs out, choose Try again." /
+  "Escribe un nombre y el código que muestra el Solo, y elige Emparejar. Waitron espera hasta cinco
+  minutos a que el Solo confirme. Si se acaba el tiempo, elige Inténtalo de nuevo."
 
-Receipts: as the page's "Pair a new SumUp Solo" (`sumup-add-reader.ts:16`, `:314-322`, `:437`).
+Receipts: as the page's "Pair a new SumUp Solo" (`sumup-add-reader.ts:16`, `:419-427`, `:437`).
+
+**Checks for Tasks 2 and 3:** the focused test files above, root `scripts/guide-links.test.ts`, and
+root `scripts/help-tooltip-mode.test.ts`, which reads every `wt-help-tooltip` under `apps/` and
+`packages/` for `mode="help-mode"` (`scripts/help-tooltip-mode.test.ts:16-17`).
 The Stripe add dialog gets no bubble: it has no pairing code (spec: "on the pairing-code step").
 
 ## Task 4 — docs
@@ -592,7 +621,7 @@ test checks that a guide sentence is true; the receipts above and the look on a 
 
 ## Questions for the watcher
 
-**Q1. Where do Edit, Used by, the labels and the battery line go?** The spec names six sections and
+**Q1. Where do Edit, Used by, the labels and the battery-percentage line go?** The spec names six sections and
 none of them is Edit (Used by was added to Edit in Part 5a, after the spec).
 
 - (a) The page's opening paragraphs, before the first section, as Printers opens with its list
@@ -611,10 +640,9 @@ none of them is Edit (Used by was added to Edit in Part 5a, after the spec).
 
 ## Not verified
 
-- The Solo's menu path ("log out, then open Connections, then Cloud API, then Connect") and "Pairing
-  switches off standalone use" are the product's own words (`payments.sumup.pairing_steps`), copied
-  into the guide; this plan did not check them against SumUp's documentation or a Solo.
+- The Solo's menu path and standalone use rest on the 2026-09-11 device test (firmware 3.3.42.2,
+  quoted above); a later firmware could word its menu differently. Nothing in Waitron checks it.
 - "Unknown" is described from the code (a failed status read at SumUp); what in the world causes one
-  (SumUp down, the box offline, a revoked key) is not stated on the page, deliberately, because it
-  was not measured.
+  is not stated on the page, because it was not measured. The same holds for "Waitron is taking too
+  long to answer.", whose cause is not stated.
 - The pages were rendered by the real renderer but not yet looked at in a browser; Task 1 does that.
