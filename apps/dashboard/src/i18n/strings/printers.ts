@@ -6,7 +6,7 @@ export const catalanPrinters = {
   "printers.agents_when_to_add":
     "El servidor ja en té un, igual que el servidor de reserva. Només cal afegir-ne un si connectes una impressora a un altre ordinador o tauleta.",
   "printers.agents_printer_connections":
-    "Una impressora connectada per USB o vinculada per Bluetooth només imprimeix a través de l’agent d’aquell dispositiu. Les impressores de xarxa poden imprimir a través de qualsevol agent.",
+    "Una impressora connectada per USB o vinculada per Bluetooth només imprimeix a través de l’agent d’aquell dispositiu. Una impressora de tiquets connectada a la xarxa pot imprimir a través de qualsevol agent. Una impressora d’oficina fa servir l’agent amb què es va afegir.",
   "printers.agent_runs_on": "S’executa a",
   "printers.agent_this_box": "Aquest servidor",
   "printers.agent_spare_box": "El servidor de reserva",
@@ -34,7 +34,7 @@ export const catalanPrinters = {
   "printers.list_last_printed": "Última impressió",
   "printers.list_prints": "Imprimeix",
   "printers.list_reached_through": "Connexió a través de",
-  "printers.list_reached_through_transport": "{agent} ({transport})",
+  "printers.name_with_transport": "{name} ({transport})",
   "printers.list_receipts_and_slips": "Tiquets, comprovants de pagament",
   "printers.list_kitchen_tickets": "Tiquets de cuina",
   "printers.list_full_invoices": "Factures completes (A4)",
@@ -523,7 +523,7 @@ export const valencianPrinters = {
   "printers.agents_when_to_add":
     "El servidor ja en té un, igual que el servidor de reserva. Només cal afegir-ne un si connectes una impressora a un altre ordinador o tauleta.",
   "printers.agents_printer_connections":
-    "Una impressora connectada per USB o vinculada per Bluetooth només imprimix a través de l’agent d’eixe dispositiu. Les impressores de xarxa poden imprimir a través de qualsevol agent.",
+    "Una impressora connectada per USB o vinculada per Bluetooth només imprimix a través de l’agent d’eixe dispositiu. Una impressora de tiquets connectada a la xarxa pot imprimir a través de qualsevol agent. Una impressora d’oficina utilitza l’agent amb què es va afegir.",
   "printers.agent_this_box": "Este servidor",
   "printers.bluetooth_unavailable.dbus_unreachable":
     "L’agent no ha pogut accedir al servici del sistema que usa el Bluetooth.",

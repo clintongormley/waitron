@@ -1212,7 +1212,7 @@ export const en = {
   "printers.agents_when_to_add":
     "The box has one built in and so does a spare box, so you will rarely need to add one. Add one when a printer is connected to another computer or tablet.",
   "printers.agents_printer_connections":
-    "A printer plugged in by USB or paired by Bluetooth prints only through the agent on that machine. A network printer can print through any of them.",
+    "A printer plugged in by USB or paired by Bluetooth prints only through the agent on that machine. A network receipt printer can print through any of them. An office printer uses the agent it was added through.",
   "printers.agent_runs_on": "Runs on",
   "printers.agent_this_box": "This box",
   "printers.agent_spare_box": "The spare box",
@@ -2414,7 +2414,7 @@ export const en = {
   "printers.list_last_printed": "Last printed",
   "printers.list_prints": "Prints",
   "printers.list_reached_through": "Reached through",
-  "printers.list_reached_through_transport": "{agent} ({transport})",
+  "printers.name_with_transport": "{name} ({transport})",
   "printers.list_receipts_and_slips": "Receipts, payment slips",
   "printers.list_kitchen_tickets": "Kitchen tickets",
   "printers.list_full_invoices": "Full invoices (A4)",
@@ -6562,7 +6562,7 @@ export const es: Record<StringKey, string> = {
   "printers.agents_when_to_add":
     "El servidor ya tiene uno, al igual que el servidor de reserva. Solo necesitas añadir un agente si conectas una impresora a otro ordenador o tableta.",
   "printers.agents_printer_connections":
-    "Una impresora conectada por USB o vinculada por Bluetooth solo imprime a través del agente de ese dispositivo. Las impresoras de red pueden imprimir a través de cualquiera de ellos.",
+    "Una impresora conectada por USB o vinculada por Bluetooth solo imprime a través del agente de ese dispositivo. Una impresora de tickets conectada a la red puede imprimir a través de cualquiera de ellos. Una impresora de oficina usa el agente con el que se añadió.",
   "printers.agent_runs_on": "Se ejecuta en",
   "printers.agent_this_box": "Este servidor",
   "printers.agent_spare_box": "El servidor de reserva",
@@ -7786,7 +7786,7 @@ export const es: Record<StringKey, string> = {
   "printers.list_last_printed": "Última impresión",
   "printers.list_prints": "Imprime",
   "printers.list_reached_through": "Conexión a través de",
-  "printers.list_reached_through_transport": "{agent} ({transport})",
+  "printers.name_with_transport": "{name} ({transport})",
   "printers.list_receipts_and_slips": "Tickets, justificantes de pago",
   "printers.list_kitchen_tickets": "Comandas de cocina",
   "printers.list_full_invoices": "Facturas completas (A4)",

@@ -316,9 +316,9 @@ export class PrintersScreen extends LitElement {
     settingsCardStyles,
     printerEditStyles,
     printerCalibrationStyles,
+    printAgentsStyles,
     printerListStyles,
     printerQueueStyles,
-    printAgentsStyles,
     css`
       :host {
         display: block;
@@ -2797,7 +2797,7 @@ export class PrintersScreen extends LitElement {
         }}
       ></wt-input>
       <p>${t("printers.agent_host")}: ${agent.host ?? t("printers.not_reported")}</p>
-      <p>${t("printers.last_seen")}: ${this.#timestamp(agent.lastSeenAt)}</p>
+      <p>${t("printers.agent_last_heard_from")}: ${this.#timestamp(agent.lastSeenAt)}</p>
       <wt-form-actions slot="footer" .error=${bottomMessage(this.#bluetoothRefusal(this.errorKey))}>
         <wt-button
           slot="cancel"

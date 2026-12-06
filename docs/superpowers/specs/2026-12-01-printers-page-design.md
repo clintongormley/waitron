@@ -193,7 +193,9 @@ The printers, tickets and agents in the frames are invented to show every state.
       spare box, so you will rarely need to add one. Add one when a printer is connected to another
       computer or tablet."
     - "A printer plugged in by USB or paired by Bluetooth prints only through the agent on that
-      machine. A network printer can print through any of them."
+      machine. A network receipt printer can print through any of them. An office printer uses
+      the agent it was added through." The watcher cleared this factual wording on 6 December at
+      23:59 CET.
 
     The tab stays. Agents in an Android app will be paired with the server later, and USB and
     Bluetooth printers reach only their own agent (owner).

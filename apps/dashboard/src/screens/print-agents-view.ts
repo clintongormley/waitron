@@ -9,7 +9,7 @@ import type {
   Printer,
 } from "../api/printing-api.js";
 import { transportName } from "../i18n/domain.js";
-import { t } from "../i18n/t.js";
+import { fill, t } from "../i18n/t.js";
 import { BLUETOOTH_UNAVAILABLE_TEXT } from "./printer-bluetooth-commands.js";
 import { printerLastPrinted } from "./printer-list-presentation.js";
 
@@ -48,28 +48,6 @@ export const printAgentsStyles = css`
   }
   #agents-table::part(agent-printers) {
     max-inline-size: calc(12 * var(--wt-space-6));
-  }
-  @container (max-width: 440px) {
-    #agents-table {
-      --wt-table-cell-padding-inline: var(--wt-space-2);
-      --agent-text-width: calc(
-        100cqi - var(--wt-tap-min) - 6 * var(--wt-space-2) - 2 * var(--wt-field-line-width)
-      );
-      --agent-name-width: calc(0.42 * var(--agent-text-width));
-      --agent-location-width: calc(var(--agent-text-width) - var(--agent-name-width));
-    }
-    #agents-table::part(column-name) {
-      min-inline-size: calc(var(--agent-name-width) + 2 * var(--wt-space-2));
-    }
-    #agents-table::part(column-host) {
-      min-inline-size: calc(var(--agent-location-width) + 2 * var(--wt-space-2));
-    }
-    #agents-table::part(agent-name) {
-      max-inline-size: var(--agent-name-width);
-    }
-    #agents-table::part(agent-location) {
-      max-inline-size: var(--agent-location-width);
-    }
   }
 `;
 
@@ -110,7 +88,10 @@ export function printAgentRows(
       }
       continue;
     }
-    const name = `${printer.name} (${transportName(printer.transport)})`;
+    const name = fill("printers.name_with_transport", {
+      name: printer.name,
+      transport: transportName(printer.transport),
+    });
     const reportingAgents = new Set(
       discovered
         .filter((report) => report.printerId === printer.id && report.seenNow)

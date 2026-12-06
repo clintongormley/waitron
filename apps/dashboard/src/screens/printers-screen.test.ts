@@ -1929,16 +1929,10 @@ describe("the Agents tab at phone width", () => {
     {
       ...agents[0]!,
       name: "Kitchen print agent for the large kitchen",
-      host: "kitchen-service.local",
-    },
-    ...agents.slice(1).map((agent) => ({ ...agent, active: true })),
-    {
-      ...agents[0]!,
-      id: "a3",
-      name: "Spare box",
       spare: { address: "waitron-spare.local" },
       bluetooth: "no_controller",
     },
+    ...agents.slice(1).map((agent) => ({ ...agent, active: true })),
   ];
   it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia"])(
     "fits the agent location and keeps the menus visible when scrolling (390 px, %s)",
@@ -2081,10 +2075,26 @@ describe("printers-screen", () => {
       cell.textContent?.trim(),
     );
     expect(headings).toContain("Last heard from");
+    await userEvent.click(q(el, 'button[aria-label="Edit: Kitchen agent"]')!);
+    await flush(el);
+    expect(text(el, "[data-test=edit-agent-modal]")).toContain("Last heard from:");
+    await clickAndAwaitClose(el, "edit-agent-modal", "cancel-edit-agent");
     await openPrinterDetails(el, "p3");
 
     expect(q(el, "[data-test=printer-detail-last-seen]")?.previousElementSibling?.textContent).toBe(
       "Last seen",
+    );
+  });
+
+  it("explains which agents can serve network receipt and office printers", async () => {
+    setLocale("en-GB");
+    const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
+      api: stubApi(),
+    });
+    await flush(el);
+    await selectTab(el, "agents");
+    expect(text(el, ".print-agents-intro")).toContain(
+      "A network receipt printer can print through any of them. An office printer uses the agent it was added through.",
     );
   });
 
@@ -2908,8 +2918,8 @@ describe("printers-screen", () => {
           discovered[1],
           { ...discovered[1]!, agentId: "a2", lastSeenAt: "2026-09-11T12:30:00Z", seenNow: false },
           { ...discoveredRegisteredNetwork[0]!, agentId: "a1" },
-          { ...bluetooth, agentId: "a1", lastSeenAt: "2026-09-11T12:30:00Z" },
           { ...bluetooth, agentId: "a2", agentName: "Bar agent" },
+          { ...bluetooth, agentId: "a1", lastSeenAt: "2026-09-11T12:30:00Z" },
           { ...bluetooth, agentId: "a3", lastSeenAt: "2026-09-11T12:30:00Z", seenNow: false },
         ]),
       listPagePrinters: vi.fn().mockResolvedValue([
@@ -2943,8 +2953,8 @@ describe("printers-screen", () => {
       .closest("tr")!
       .querySelector("[part=printer-reached-through]");
     expect(reached?.textContent?.trim()).toBe(
-      fill("printers.list_reached_through_transport", {
-        agent: "Bar agent",
+      fill("printers.name_with_transport", {
+        name: "Bar agent",
         transport: "Bluetooth",
       }),
     );

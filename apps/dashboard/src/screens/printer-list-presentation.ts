@@ -11,6 +11,7 @@ import type {
   PrinterStationName,
 } from "../api/printing-api.js";
 import type { StringKey } from "../i18n/strings.js";
+import { transportName } from "../i18n/domain.js";
 import { fill, t } from "../i18n/t.js";
 import { formatRecentMinute } from "../date-utils.js";
 
@@ -125,20 +126,27 @@ export const printerListStyles = css`
     }
   }
   @container (inline-size < 440px) {
-    #printers-table {
+    :is(#printers-table, #agents-table) {
       --wt-table-cell-padding-inline: var(--wt-space-2);
-      --printer-columns-width: calc(100cqi - var(--wt-tap-min) - 6 * var(--wt-space-2));
-      --printer-name-width: calc(var(--printer-columns-width) * 0.43);
-      --printer-status-width: calc(var(--printer-columns-width) - var(--printer-name-width));
+      --printer-columns-width: calc(
+        100cqi - var(--wt-tap-min) - 6 * var(--wt-space-2) - var(--printer-column-inset, 0px)
+      );
+      --printer-name-width: calc(var(--printer-columns-width) * var(--printer-name-share, 0.43));
+      --printer-second-width: calc(var(--printer-columns-width) - var(--printer-name-width));
+    }
+    #agents-table {
+      --printer-column-inset: calc(2 * var(--wt-field-line-width));
+      --printer-name-share: 0.42;
     }
     #printers-table::part(toolbar-search) {
       flex-basis: 0;
     }
-    #printers-table::part(column-name) {
+    :is(#printers-table, #agents-table)::part(column-name) {
       min-inline-size: calc(var(--printer-name-width) + 2 * var(--wt-space-2));
     }
-    #printers-table::part(column-printerStatus) {
-      min-inline-size: calc(var(--printer-status-width) + 2 * var(--wt-space-2));
+    #printers-table::part(column-printerStatus),
+    #agents-table::part(column-host) {
+      min-inline-size: calc(var(--printer-second-width) + 2 * var(--wt-space-2));
     }
     #printers-table::part(column-agent) {
       min-inline-size: calc(var(--wt-space-6) * 7);
@@ -155,12 +163,14 @@ export const printerListStyles = css`
       white-space: normal;
       overflow-wrap: anywhere;
     }
-    #printers-table::part(printer-name) {
+    #printers-table::part(printer-name),
+    #agents-table::part(agent-name) {
       max-inline-size: var(--printer-name-width);
     }
     #printers-table::part(printer-list-status),
-    #printers-table::part(printer-status-detail) {
-      max-inline-size: var(--printer-status-width);
+    #printers-table::part(printer-status-detail),
+    #agents-table::part(agent-location) {
+      max-inline-size: var(--printer-second-width);
     }
     #printers-table::part(printer-list-status) {
       display: inline-block;
@@ -344,9 +354,9 @@ export function printerReach(
     }
   }
   return report?.agentName
-    ? fill("printers.list_reached_through_transport", {
-        agent: report.agentName,
-        transport: printer.transport === "usb" ? "USB" : "Bluetooth",
+    ? fill("printers.name_with_transport", {
+        name: report.agentName,
+        transport: transportName(printer.transport),
       })
     : "—";
 }
