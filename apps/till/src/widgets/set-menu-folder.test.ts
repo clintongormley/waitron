@@ -111,13 +111,36 @@ it("clocks a choice within ten minutes of its stop and fades a stopped one, whic
     ", Kitchen last orders in 5 min",
     ", Kitchen closed",
   ]);
-  const ink = (button: HTMLElement) =>
-    getComputedStyle(button.shadowRoot!.querySelector("[part~='button']")!).color;
-  const probe = document.createElement("span");
-  probe.style.color = "var(--wt-color-text-muted)";
-  el.shadowRoot!.append(probe);
-  expect(ink(sirloin!)).toBe(getComputedStyle(probe).color);
-  expect(ink(soup!)).not.toBe(getComputedStyle(probe).color);
+  const token = (property: "color" | "backgroundColor", name: string) => {
+    const probe = document.createElement("span");
+    probe.style[property] = `var(--wt-color-${name})`;
+    el.shadowRoot!.append(probe);
+    const value = getComputedStyle(probe)[property];
+    probe.remove();
+    return value;
+  };
+  // A tint on every choice, so only a stopped look that sets its own background shows the surface.
+  el.style.setProperty("--wt-action-background", "var(--wt-color-surface-sunken)");
+  const face = (button: HTMLElement) =>
+    getComputedStyle(button.shadowRoot!.querySelector("[part~='button']")!);
+  const clock = (button: HTMLElement) => button.querySelector<HTMLElement>("wt-icon.last-orders")!;
+  expect(token("backgroundColor", "surface")).not.toBe(token("backgroundColor", "surface-sunken"));
+  expect(token("color", "text")).not.toBe(token("color", "text-muted"));
+  expect([face(sirloin!).color, face(sirloin!).backgroundColor]).toEqual([
+    token("color", "text-muted"),
+    token("backgroundColor", "surface"),
+  ]);
+  expect([face(soup!).color, face(soup!).backgroundColor]).toEqual([
+    token("color", "text"),
+    token("backgroundColor", "surface-sunken"),
+  ]);
+  expect([getComputedStyle(clock(soup!)).color, getComputedStyle(clock(sirloin!)).color]).toEqual([
+    token("color", "text"),
+    token("color", "text-muted"),
+  ]);
+  const box = clock(sirloin!).getBoundingClientRect();
+  expect([box.width, box.height]).toEqual([14, 14]);
+  expect(sirloin!.querySelector(".last-orders-words")!.getBoundingClientRect().width).toBe(1);
   await userEvent.click(sirloin!);
   expect(picked).toEqual([{ setMenuId: "daily", offer: daily.offers[1], versionId: "lunch" }]);
 });

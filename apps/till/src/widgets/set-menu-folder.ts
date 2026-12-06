@@ -1,6 +1,6 @@
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import { baseStyles, menuTileClock, visuallyHiddenStyles } from "@waitron/ui";
+import { baseStyles, lastOrdersStyles, menuTileClock } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import { formatMoney, type ServedSetMenuCopy, type ServedSetMenuOffer } from "@waitron/shared";
 import { currentLocale, t } from "../i18n/t.js";
@@ -43,18 +43,8 @@ export class TillSetMenuFolder extends LitElement {
       .dishes span {
         text-wrap: balance;
       }
-      wt-icon.last-orders {
-        width: var(--wt-font-size-md);
-        height: var(--wt-font-size-md);
-      }
-      /* As a stopped dish's menu tile: faded, and still tappable. */
-      wt-button[data-last-orders="stopped"]::part(button) {
-        color: var(--wt-color-text-muted);
-      }
-      .last-orders-words {
-        ${visuallyHiddenStyles}
-      }
     `,
+    lastOrdersStyles("wt-button"),
   ];
 
   @property({ attribute: false }) copy: ServedSetMenuCopy | null = null;
