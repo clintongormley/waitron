@@ -62,6 +62,14 @@ it("keeps Setup handover and Connect retries in the shared clock", () => {
   expect(copies, "Use TickingClock for these Setup retries.").toEqual([]);
 });
 
+// Weaker than its name: counts literal setTimeout calls in Done, including comments and strings.
+// It misses aliases and other timer APIs.
+it("keeps Done polling waits in the shared clock", () => {
+  const file = "apps/setup/src/screens/done-screen.ts";
+  const timeouts = [...readFileSync(join(ROOT, file), "utf8").matchAll(/\bsetTimeout\s*\(/g)];
+  expect(timeouts.length, "Only the join request deadline uses setTimeout.").toBe(1);
+});
+
 // Weaker than its name: counts literal setInterval calls in Dashboard app and module views.
 // It can match comments and misses aliases and recurring timeouts.
 it("keeps new Dashboard timers in the shared helpers", () => {

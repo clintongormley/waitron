@@ -424,33 +424,9 @@ export class SetupHandoverScreen extends LitElement {
     if (this.#checksMain) this.#startMainCheck();
   };
   #controller?: AbortController;
-  readonly #pollRetry = this.#retryClock();
+  readonly #pollRetry = new TickingClock(this, 2000, undefined, { startOnConnect: false });
   // Signing in again while a copy is being placed can schedule a separate retry.
-  readonly #copyRetry = this.#retryClock();
-
-  #retryClock() {
-    let pending: (() => void) | undefined;
-    const clock = new TickingClock(this, 2000, undefined, {
-      startOnConnect: false,
-      onTick: () => {
-        const run = pending;
-        stop();
-        run?.();
-      },
-    });
-    const stop = () => {
-      clock.stop();
-      pending = undefined;
-    };
-    return {
-      schedule(run: () => void) {
-        stop();
-        pending = run;
-        clock.start();
-      },
-      stop,
-    };
-  }
+  readonly #copyRetry = new TickingClock(this, 2000, undefined, { startOnConnect: false });
   constructor() {
     super();
     new LocaleChangeController(this);

@@ -131,8 +131,10 @@ see [Primitives](design-system.md#primitives).
 - `TickingClock` starts a timer when a view connects and stops it when the view disconnects. It
   redraws the view by default. With `onTick`, each tick runs your callback in place of the redraw.
   The clock uses `shouldUpdate` only for redraws. Use `{ startOnConnect: false }` with `start()`
-  and `stop()` when the view controls when it needs ticks. The Till stops the clock on each
-  delivery tick so that the same timer cannot start another read while its answer is pending.
+  and `stop()` when the view controls when it needs repeating ticks. Use `schedule(run, delayMs)`
+  for one callback, with the clock's interval as the default delay. It replaces the pending timer
+  and stops it before running the callback. Setup Done and the till's delivery reread can then
+  schedule their next check after the current read settles.
   For a fixed interval that also follows live events, use `liveGate`. Use `queuedLiveRefresh`
   when live events must queue behind an in-flight read.
   [TickingClock](../../packages/ui/src/ticking-clock.ts), [live refresh](../../apps/till/src/state/live-gate.ts)
