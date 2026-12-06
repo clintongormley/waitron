@@ -772,13 +772,13 @@ describe("guided printer calibration", () => {
     const line = q(el, "[data-test=ruler-disagrees]")!;
     expect(line.getAttribute("role")).toBe("status");
     expect(line.textContent!.trim()).toBe(
-      t("printers.ruler_disagrees").replace("{ruler}", "576").replace("{setting}", "512"),
+      "La regla muestra 576 puntos, pero este ancho de papel y esta resolución imprimen 512 puntos.",
     );
     await chooseOption(el, "printer-qr-square", "203dpi");
     expect(q(el, "[data-test=ruler-disagrees]")).toBeNull();
     await chooseOption(el, "printer-ruler-number", "512");
     expect(text(el, "[data-test=ruler-disagrees]")).toBe(
-      t("printers.ruler_disagrees").replace("{ruler}", "512").replace("{setting}", "576"),
+      "La regla muestra 512 puntos, pero este ancho de papel y esta resolución imprimen 576 puntos.",
     );
     expect(isDisabled(el, "[data-test=calibration-next]")).toBe(false);
     for (let step = 1; step < 3; step++) {
@@ -974,12 +974,12 @@ describe("guided printer calibration", () => {
     q(el, '[name="printer-drawer-result"][value="closed"]')!.click();
     await flush(el);
     expect(q(el, '[data-test="calibration-step-3"]')!.textContent).toContain(
-      t("printers.drawer_check"),
+      "El cajón no se abrió.",
     );
     q(el, '[name="printer-drawer-result"][value="opened"]')!.click();
     await flush(el);
     expect(q(el, '[data-test="calibration-step-3"]')!.textContent).not.toContain(
-      t("printers.drawer_check"),
+      "El cajón no se abrió.",
     );
     q(el, "[data-test=calibration-back]")!.click();
     await flush(el);

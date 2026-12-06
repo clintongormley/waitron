@@ -1,7 +1,7 @@
 # Printers
 
 When a printer stops, open **Printers** and choose **Show only these** to see the printers that
-need attention. If **Status** says **Print failed**, the time of the failure appears below it when available. **Prints** lists the till profiles and
+need attention. Check **Status** for the printer’s condition. **Prints** lists the till profiles and
 prep stations that use the printer. **Reached through** names the print agent when one applies.
 
 ## Add a printer {#add-printer}

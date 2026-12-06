@@ -1,7 +1,7 @@
 # Impresoras
 
 Si falla una impresora, abre **Impresoras** y elige **Mostrar solo estas** para ver las que
-necesitan atención. Si **Estado** indica **No se pudo imprimir**, debajo aparece la hora del fallo si se conoce. **Imprime** muestra los perfiles de
+necesitan atención. Consulta **Estado** para ver qué ha pasado. **Imprime** muestra los perfiles de
 dispositivo y las estaciones de preparación que usan la impresora. **Conexión a través de** indica
 el agente de impresión cuando corresponde.
 

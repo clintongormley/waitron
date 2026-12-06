@@ -2036,10 +2036,6 @@ export const en = {
   "login.or": "or",
   "login.google_hint": "Use a Google account you have already linked in your profile.",
   "login.passkey_hint": "Use a passkey saved on this device or another nearby device.",
-  "login.passkey_recovery_choices":
-    "Use your password to sign in or request a password reset email.",
-  "login.passkey_email_recovery_choices":
-    "Continue to enter your password or request a password reset email.",
   "login.passkey_unknown": "This passkey is no longer registered with Waitron.",
   "login.passkey_forgotten":
     "This passkey is no longer registered with Waitron, so this browser has been asked to remove it.",
@@ -2509,7 +2505,7 @@ export const en = {
   "printers.every_station_done": "{name} is on every prep station",
   "printers.ruler_last_number": "Last number fully visible on the ruler",
   "printers.ruler_disagrees":
-    "The ruler shows {ruler} dots, but this paper width and resolution print {setting} dots. Check the ruler and the QR code’s square again.",
+    "The ruler shows {ruler} dots, but this paper width and resolution print {setting} dots.",
   "printers.sample_hint":
     "Print a sample receipt with these settings. Check that the text and receipt width look correct.",
   "printers.drawer_attached": "Cash drawer attached",
@@ -2517,7 +2513,7 @@ export const en = {
   "printers.drawer_result": "The opening command was queued. Did the drawer open?",
   "printers.drawer_opened": "Yes, it opened",
   "printers.drawer_closed": "No, it stayed closed",
-  "printers.drawer_check": "Check the drawer’s cable and lock, then try again.",
+  "printers.drawer_check": "The drawer did not open.",
   "printers.sample_receipt": "Print sample receipt",
   "printers.test_answer_choose": "Choose an answer",
   "printers.added": "Added {name}.",
@@ -7401,10 +7397,6 @@ export const es: Record<StringKey, string> = {
   "login.or": "o",
   "login.google_hint": "Usa una cuenta de Google que ya hayas vinculado en tu perfil.",
   "login.passkey_hint": "Usa una passkey guardada en este dispositivo o en otro cercano.",
-  "login.passkey_recovery_choices":
-    "Usa tu contraseña para iniciar sesión o pedir un correo para restablecerla.",
-  "login.passkey_email_recovery_choices":
-    "Continúa para introducir tu contraseña o pedir un correo para restablecerla.",
   "login.passkey_unknown": "Esta passkey ya no está registrada en Waitron.",
   "login.passkey_forgotten":
     "Esta passkey ya no está registrada en Waitron, así que se ha pedido a este navegador que la elimine.",
@@ -7876,7 +7868,7 @@ export const es: Record<StringKey, string> = {
   "printers.every_station_done": "{name} está en todas las estaciones de preparación",
   "printers.ruler_last_number": "Último número que se ve completo",
   "printers.ruler_disagrees":
-    "La regla muestra {ruler} puntos, pero este ancho de papel y esta resolución imprimen {setting} puntos. Vuelve a comprobar la regla y el cuadrado del código QR.",
+    "La regla muestra {ruler} puntos, pero este ancho de papel y esta resolución imprimen {setting} puntos.",
   "printers.sample_hint":
     "Imprime un recibo de muestra con estos ajustes. Comprueba que el texto y el ancho del recibo sean correctos.",
   "printers.drawer_attached": "Cajón portamonedas conectado",
@@ -7884,7 +7876,7 @@ export const es: Record<StringKey, string> = {
   "printers.drawer_result": "Se ha enviado la orden de apertura. ¿Se ha abierto el cajón?",
   "printers.drawer_opened": "Sí, se ha abierto",
   "printers.drawer_closed": "No, sigue cerrado",
-  "printers.drawer_check": "Comprueba el cable y la cerradura del cajón y vuelve a intentarlo.",
+  "printers.drawer_check": "El cajón no se abrió.",
   "printers.sample_receipt": "Imprimir recibo de muestra",
   "printers.test_answer_choose": "Elige una respuesta",
   "printers.added": "Se ha añadido {name}.",

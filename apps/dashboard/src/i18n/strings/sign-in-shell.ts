@@ -57,10 +57,6 @@ export const catalanSignInAndShell = {
   "login.google_hint": "Fes servir un compte de Google que ja hagis vinculat al perfil.",
   "login.passkey_hint":
     "Fes servir una clau d’accés desada en aquest dispositiu o en un altre de proper.",
-  "login.passkey_recovery_choices":
-    "Inicia la sessió amb la contrasenya o demana un correu per restablir-la.",
-  "login.passkey_email_recovery_choices":
-    "Continua per introduir la contrasenya o demana un correu per restablir-la.",
   "login.passkey_unknown": "Aquesta clau d’accés ja no està registrada a Waitron.",
   "login.passkey_forgotten":
     "Aquesta clau d’accés ja no està registrada a Waitron. S’ha demanat al navegador que la suprimeixi.",
@@ -239,10 +235,6 @@ export const valencianSignInAndShell = {
   "login.google_hint": "Fes servir un compte de Google que ja hages vinculat al perfil.",
   "login.passkey_hint":
     "Fes servir una clau d’accés guardada en este dispositiu o en un altre de pròxim.",
-  "login.passkey_recovery_choices":
-    "Inicia la sessió amb la contrasenya o demana un correu per a restablir-la.",
-  "login.passkey_email_recovery_choices":
-    "Continua per a introduir la contrasenya o demana un correu per a restablir-la.",
   "login.passkey_unknown": "Esta clau d’accés ja no està registrada en Waitron.",
   "login.passkey_forgotten":
     "Esta clau d’accés ja no està registrada en Waitron. S’ha demanat al navegador que la suprimisca.",

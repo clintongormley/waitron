@@ -1488,7 +1488,7 @@ describe("login-screen", () => {
     const link = (await bottomMessageOf(el))!.querySelector("a");
     expect(link?.getAttribute("href")).toBe("https://waitron.local");
     expect(link?.textContent).toBe("https://waitron.local");
-    expect(el.shadowRoot!.querySelector("[data-test=passkey-recovery-choices]")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-test=passkey-recovery-choices]")).toBeNull();
   });
 
   it("still says the passkey could not be verified when the browser refuses it at the passkey's own address", async () => {
@@ -4630,7 +4630,7 @@ it.each(["en-GB", "es-ES"])(
 );
 
 it.each(["en-GB", "es-ES"])(
-  "explains password and reset choices after a passkey refusal, then requests the reset (%s)",
+  "keeps password reset available after an explicit passkey refusal (%s)",
   async (locale) => {
     const previousLocale = currentLocale();
     try {
@@ -4648,13 +4648,7 @@ it.each(["en-GB", "es-ES"])(
       await vi.waitFor(async () =>
         expect(await bottomOf(el)).toBe(codeMessage("passkey.verification_failed")),
       );
-      const choices = el.shadowRoot!.querySelector("[data-test=passkey-recovery-choices]");
-      expect(choices).not.toBeNull();
-      if (locale === "en-GB")
-        expect(choices!.textContent!.trim()).toBe(
-          "Use your password to sign in or request a password reset email.",
-        );
-      else expect(choices!.textContent!.trim()).toBe(t("login.passkey_recovery_choices"));
+      expect(el.shadowRoot!.querySelector("[data-test=passkey-recovery-choices]")).toBeNull();
       await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-test=use-password]")!);
       await el.updateComplete;
       expect(el.shadowRoot!.querySelector("[data-test=passkey-recovery-choices]")).toBeNull();
@@ -4712,7 +4706,7 @@ it.each(["en-GB", "es-ES"])(
 );
 
 it.each(["en-GB", "es-ES"])(
-  "explains Continue after an autofilled passkey is refused, then opens password reset (%s)",
+  "keeps password reset available after an autofilled passkey refusal (%s)",
   async (locale) => {
     const previousLocale = currentLocale();
     try {
@@ -4725,13 +4719,7 @@ it.each(["en-GB", "es-ES"])(
       await vi.waitFor(async () =>
         expect(await bottomOf(el)).toBe(codeMessage("passkey.verification_failed")),
       );
-      const choices = el.shadowRoot!.querySelector("[data-test=passkey-recovery-choices]");
-      expect(choices).not.toBeNull();
-      if (locale === "en-GB")
-        expect(choices!.textContent!.trim()).toBe(
-          "Continue to enter your password or request a password reset email.",
-        );
-      else expect(choices!.textContent!.trim()).toBe(t("login.passkey_email_recovery_choices"));
+      expect(el.shadowRoot!.querySelector("[data-test=passkey-recovery-choices]")).toBeNull();
       input(el, "email", "owner@example.test");
       await el.updateComplete;
       await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-test=continue]")!);

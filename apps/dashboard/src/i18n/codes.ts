@@ -602,9 +602,10 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES": "La contrasenya no és correcta.",
   },
   "password.throttled": {
-    en: "Too many incorrect attempts.",
-    es: "Demasiados intentos incorrectos.",
-    "ca-ES": "Hi ha hagut massa intents incorrectes.",
+    en: "Too many incorrect attempts. More attempts are temporarily blocked.",
+    es: "Demasiados intentos incorrectos. Los nuevos intentos están bloqueados temporalmente.",
+    "ca-ES":
+      "Hi ha hagut massa intents incorrectes. Els nous intents estan bloquejats temporalment.",
   },
   "password.reset_complete": {
     en: "Your password has been changed. Log in with it to continue.",
@@ -614,8 +615,8 @@ export const CODE_MESSAGES: Readonly<
       "S’ha canviat la contrasenya. Inicia la sessió amb la nova contrasenya per a continuar.",
   },
   "profile.invalid": {
-    en: "Check your profile details and try again.",
-    es: "Revisa los datos de tu perfil y vuelve a intentarlo.",
+    en: "A required name is missing.",
+    es: "Falta un nombre o apellido obligatorio.",
   },
   "totp.invalid": {
     en: "Incorrect code",
@@ -771,8 +772,8 @@ export const CODE_MESSAGES: Readonly<
     es: "PIN incorrecto",
   },
   "pin.throttled": {
-    en: "Too many incorrect PINs.",
-    es: "Demasiados PIN incorrectos.",
+    en: "Too many incorrect PINs. More attempts are temporarily blocked.",
+    es: "Demasiados PIN incorrectos. Los nuevos intentos están bloqueados temporalmente.",
   },
   "person.email_invalid": {
     en: "That email address isn't valid",
@@ -895,14 +896,14 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES-valencia": "Este idioma no està disponible. Tria’n un altre.",
   },
   "account_action.invalid": {
-    en: "This link is invalid or has expired. Request a new one.",
-    es: "Este enlace no es válido o ha caducado. Solicita uno nuevo.",
-    "ca-ES": "L’enllaç no és vàlid o ha caducat. Demana’n un de nou.",
+    en: "This link is invalid or has expired.",
+    es: "Este enlace no es válido o ha caducado.",
+    "ca-ES": "L’enllaç no és vàlid o ha caducat.",
   },
   "account_action.rate_limited": {
-    en: "Too many attempts. Wait a minute and try again.",
-    es: "Demasiados intentos. Espera un minuto e inténtalo de nuevo.",
-    "ca-ES": "Hi ha hagut massa intents. Espera un minut i torna-ho a provar.",
+    en: "Too many attempts. More attempts are temporarily blocked.",
+    es: "Demasiados intentos. Los nuevos intentos están bloqueados temporalmente.",
+    "ca-ES": "Hi ha hagut massa intents. Els nous intents estan bloquejats temporalment.",
   },
   "email.test_host_not_found": {
     en: "No mail server has this name. Check the spelling.",
@@ -1306,10 +1307,8 @@ export const CODE_MESSAGES: Readonly<
   "device.forbidden_action": {
     en: "This device's profile does not allow that.",
     es: "El perfil de este dispositivo no lo permite.",
-    "ca-ES":
-      "El perfil assignat a aquest dispositiu a «Perfils de dispositiu» no permet aquesta acció.",
-    "ca-ES-valencia":
-      "El perfil assignat a este dispositiu en «Perfils de dispositiu» no permet esta acció.",
+    "ca-ES": "El perfil d’aquest dispositiu no permet aquesta acció.",
+    "ca-ES-valencia": "El perfil d’este dispositiu no permet esta acció.",
   },
   "invoice_delivery.active": {
     en: "This invoice is already waiting for delivery.",
