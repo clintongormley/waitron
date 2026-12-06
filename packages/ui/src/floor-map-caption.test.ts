@@ -154,6 +154,20 @@ describe("renderCaption: which name fits", () => {
     expect(caption.name).toBe("T1");
   });
 
+  it("keeps a long delivery name from shrinking to unreadable type", () => {
+    const view = shown(
+      renderCaption({
+        ...base,
+        label: "Conservatory",
+        cue,
+        metrics: fakeMetrics({ nameSize: 17 }),
+        width: 36,
+      }),
+    );
+    const name = view.querySelector<HTMLElement>('[part="name"] span')!;
+    expect(name.style.fontSize).toBe("10px");
+  });
+
   it("fits the name of a table with a job but no cue in the whole width", () => {
     // jobSpace would be 105 - 2 × 6 = 93, too narrow for the 100px label; space is 105.
     const caption = renderCaption({

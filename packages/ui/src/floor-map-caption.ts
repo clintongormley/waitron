@@ -270,7 +270,7 @@ export function renderCaption({
   const fittedNameWidth = cueWidth - inset / 2;
   const fontSize =
     metrics !== undefined && fittedNameWidth > 0 && nameWidth > fittedNameWidth
-      ? `${Math.max(1, Math.floor((metrics.nameSize * fittedNameWidth) / nameWidth))}px`
+      ? `${Math.max(Math.round(metrics.nameSize * 0.6), Math.floor((metrics.nameSize * fittedNameWidth) / nameWidth))}px`
       : undefined;
   const wrapName =
     compactCue &&
