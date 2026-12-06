@@ -86,29 +86,10 @@ export class TillFindBillDialog extends LitElement {
         flex-direction: column;
         gap: var(--wt-space-2);
       }
-      /* Top-aligned, so the icon stays level with the label's first line when the label wraps. */
-      .actions wt-choice-tile::part(button) {
-        container-type: inline-size;
-        flex-wrap: wrap;
-        align-content: center;
-        align-items: flex-start;
-        row-gap: 0;
-        min-block-size: calc(var(--wt-tap-min) + var(--wt-space-2));
-        font-size: var(--wt-font-size-md);
-      }
-      /* Capped at the line less the lg icon and the tile's gap, so a long label wraps beside the
-         icon instead of pushing it onto a line of its own. */
-      .actions wt-choice-tile::part(label) {
-        inline-size: max-content;
-        max-inline-size: calc(
-          100cqi - var(--wt-font-size-lg) - var(--wt-space-2) - var(--wt-space-1) / 2
-        );
-      }
+      /* One line wherever it sits: the tile's cap of half the space beside the icon would wrap the
+         Spanish "for a company" hint at 320 px. */
       .actions wt-choice-tile::part(hint) {
-        flex: 1 0 auto;
-      }
-      .actions wt-icon {
-        color: var(--wt-color-primary);
+        max-inline-size: none;
       }
       .methods {
         display: flex;
@@ -431,12 +412,13 @@ export class TillFindBillDialog extends LitElement {
                   ? nothing
                   : html`<wt-choice-tile
                       data-full-invoice-instead
+                      size="row"
                       check-position="none"
                       .label=${t("invoice.full_instead")}
                       .hint=${t("full_invoice.make_hint")}
                       .disabled=${this.busy || this.unconfirmed}
                       @click=${() => this.#back({ saleId })}
-                      ><wt-icon slot="leading" size="lg" name="menu-bill"></wt-icon
+                      ><wt-icon slot="leading" name="page"></wt-icon
                     ></wt-choice-tile>`
               }
               ${
@@ -444,12 +426,13 @@ export class TillFindBillDialog extends LitElement {
                   ? nothing
                   : html`<wt-choice-tile
                       data-close-deferred
+                      size="row"
                       check-position="none"
                       .label=${t("deferred_close.title")}
                       .hint=${t("deferred_close.title_hint")}
                       .disabled=${this.busy}
                       @click=${() => this.#back({ deferred: true })}
-                      ><wt-icon slot="leading" size="lg" name="menu-unpaid"></wt-icon
+                      ><wt-icon slot="leading" name="card-clock"></wt-icon
                     ></wt-choice-tile>`
               }
             </div>`

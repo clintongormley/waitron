@@ -211,30 +211,31 @@ describe("Find a bill", () => {
         expectedEdit: null,
       } as BillLookupRow["deferred"];
       const el = await mount({ ...debt, receiptSaleId: "sale-1", deferred });
-      el.style.setProperty("--wt-color-primary-text", "var(--wt-color-text)");
       const cashLeft = el.shadowRoot!.querySelector("[data-cash]")!.getBoundingClientRect().left;
-      const tapMin = parseFloat(getComputedStyle(el).getPropertyValue("--wt-tap-min"));
-      const space2 = parseFloat(getComputedStyle(el).getPropertyValue("--wt-space-2"));
+      const rowHeight = parseFloat(getComputedStyle(el).getPropertyValue("--wt-menu-row-height"));
       const probe = document.createElement("span");
       probe.style.cssText =
-        "font-size: var(--wt-font-size-md); font-weight: var(--wt-font-weight-bold)";
+        "font-size: var(--wt-menu-row-label-size); font-weight: var(--wt-font-weight-bold)";
       el.shadowRoot!.appendChild(probe);
       const tokens = getComputedStyle(probe);
-      const [mdSize, boldWeight] = [tokens.fontSize, tokens.fontWeight];
+      const [rowLabelSize, boldWeight] = [tokens.fontSize, tokens.fontWeight];
       probe.remove();
-      const primary = tokenColour(el.shadowRoot!, "--wt-color-primary");
-      expect(primary).not.toBe(tokenColour(el.shadowRoot!, "--wt-color-primary-text"));
-      expect(tapMin).toBeGreaterThanOrEqual(44);
-      expect(space2).toBeGreaterThan(0);
+      el.style.setProperty("--wt-color-primary-text", "rgb(17, 90, 100)");
+      const primaryText = tokenColour(el.shadowRoot!, "--wt-color-primary-text");
+      expect(primaryText).toBe("rgb(17, 90, 100)");
+      expect(tokenColour(el.shadowRoot!, "--wt-color-primary")).not.toBe(primaryText);
+      expect(tokenColour(el.shadowRoot!, "--wt-color-text")).not.toBe(primaryText);
+      expect(rowHeight).toBeGreaterThanOrEqual(44);
       for (const [selector, icon, hint] of [
-        ["[data-full-invoice-instead]", "menu-bill", t("full_invoice.make_hint")],
-        ["[data-close-deferred]", "menu-unpaid", t("deferred_close.title_hint")],
+        ["[data-full-invoice-instead]", "page", t("full_invoice.make_hint")],
+        ["[data-close-deferred]", "card-clock", t("deferred_close.title_hint")],
       ] as const) {
         const row = el.shadowRoot!.querySelector<
           HTMLElement & { updateComplete: Promise<unknown> }
         >(selector)!;
         expect(row.tagName, selector).toBe("WT-CHOICE-TILE");
         expect(row.getAttribute("check-position"), selector).toBe("none");
+        expect(row.getAttribute("size"), selector).toBe("row");
         expect(row.querySelector('wt-icon[slot="leading"]')?.getAttribute("name"), selector).toBe(
           icon,
         );
@@ -244,13 +245,13 @@ describe("Find a bill", () => {
         expect(row.shadowRoot!.querySelector('[part="hint"]')?.textContent, selector).toBe(hint);
         expect(getComputedStyle(button).borderTopWidth, selector).not.toBe("0px");
         const label = row.shadowRoot!.querySelector<HTMLElement>('[part="label"]')!;
-        expect(getComputedStyle(label).fontSize, selector).toBe(mdSize);
+        expect(getComputedStyle(label).fontSize, selector).toBe(rowLabelSize);
         expect(getComputedStyle(label).fontWeight, selector).toBe(boldWeight);
         expect(textRects(label), selector).toHaveLength(1);
-        expect(getComputedStyle(row.querySelector("wt-icon")!).color, selector).toBe(primary);
+        expect(getComputedStyle(row.querySelector("wt-icon")!).color, selector).toBe(primaryText);
         const box = button.getBoundingClientRect();
         expect(Math.abs(box.left - cashLeft), selector).toBeLessThan(1);
-        expect(box.height, selector).toBeCloseTo(tapMin + space2, 1);
+        expect(box.height, selector).toBeCloseTo(rowHeight, 1);
         const iconBox = row.querySelector("wt-icon")!.getBoundingClientRect();
         expect(
           Math.abs((iconBox.top + iconBox.bottom) / 2 - (box.top + box.bottom) / 2),
@@ -268,7 +269,7 @@ describe("Find a bill", () => {
     [390, "en"],
     [390, "es"],
   ] as const)(
-    "at %i px in %s, keeps each row's icon beside its label and its hint on one line at the row's right end, under the label when it has no room beside it",
+    "at %i px in %s, keeps each row's hint on one line, at the row's right end beside the label or else under the label from its left edge, the icon centred on both lines or, when the label wraps, level with its first line",
     async (width, locale) => {
       const face = await loadPhoneFont();
       try {
@@ -281,7 +282,10 @@ describe("Find a bill", () => {
         const el = await mount({ ...debt, receiptSaleId: "sale-1", deferred });
         el.style.setProperty("--wt-font-family", PHONE_FONT);
         await document.fonts.ready;
-        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+        // Two frames: the tile notices a wrapped label in the first frame's resize check.
+        await new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        );
         for (const selector of ["[data-full-invoice-instead]", "[data-close-deferred]"]) {
           const row = el.shadowRoot!.querySelector<
             HTMLElement & { updateComplete: Promise<unknown> }
@@ -318,30 +322,45 @@ describe("Find a bill", () => {
             ).toBeLessThan(0.5);
           }
           const firstLine = labelLines[0]!;
-          expect(
-            Math.abs((icon.top + icon.bottom) / 2 - (firstLine.top + firstLine.bottom) / 2),
-            `${selector} icon level with the label's first line`,
-          ).toBeLessThan(firstLine.height / 4);
           expect(hintLines, `${selector} hint on one line`).toHaveLength(1);
           const hintLine = hintLines[0]!;
-          expect(
-            Math.abs(hintLine.right - contentRight),
-            `${selector} hint at the right end`,
-          ).toBeLessThan(1);
           for (const line of [...labelLines, hintLine]) {
             expect(line.right, `${selector} inside the row`).toBeLessThanOrEqual(
               contentRight + 0.5,
             );
           }
-          const labelBottom = Math.max(...labelLines.map((line) => line.bottom));
+          const iconMiddle = (icon.top + icon.bottom) / 2;
           const hintMiddle = (hintLine.top + hintLine.bottom) / 2;
           const besideLabel = labelLines.some(
             (line) => hintMiddle > line.top && hintMiddle < line.bottom,
           );
-          if (!besideLabel) {
+          if (besideLabel) {
+            expect(
+              Math.abs(hintLine.right - contentRight),
+              `${selector} hint at the right end`,
+            ).toBeLessThan(1);
+          } else {
+            const labelBottom = Math.max(...labelLines.map((line) => line.bottom));
             expect(hintLine.top, `${selector} hint under the label`).toBeGreaterThanOrEqual(
               labelBottom - 0.5,
             );
+            expect(
+              Math.abs(hintLine.left - firstLine.left),
+              `${selector} hint from the label's left edge`,
+            ).toBeLessThan(0.5);
+          }
+          if (labelLineCount > 1) {
+            expect(
+              Math.abs(iconMiddle - (firstLine.top + firstLine.bottom) / 2),
+              `${selector} icon level with the label's first line`,
+            ).toBeLessThan(1);
+          } else {
+            const wordsTop = Math.min(firstLine.top, hintLine.top);
+            const wordsBottom = Math.max(firstLine.bottom, hintLine.bottom);
+            expect(
+              Math.abs(iconMiddle - (wordsTop + wordsBottom) / 2),
+              `${selector} icon centred on the words`,
+            ).toBeLessThan(1);
           }
         }
       } finally {

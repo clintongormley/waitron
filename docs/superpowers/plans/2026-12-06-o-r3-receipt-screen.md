@@ -40,7 +40,7 @@ the owner.
 | PR | What | Waits for |
 | --- | --- | --- |
 | R3a | Server: a reprint on a printer chosen for that print only | question 1 |
-| R3b | The action-row size of `wt-choice-tile`, `printer` and `page` icons; Find a bill's collection-window rows take it | nothing |
+| R3b | The action-row size of `wt-choice-tile`, `printer`, `page` and `card-clock` icons; Find a bill's collection-window rows take it | nothing |
 | R3c-1 | The receipt screen: top bar, paper card, action rows (Print again runs today's print) | R3b |
 | R3c-2 | Print again's sheet | R3a, R3c-1 |
 | R3d | Waiting card refunds with no open correction in Find a bill's strip | nothing |
@@ -65,12 +65,16 @@ zones still checked; the code passes `scripts/errors-reachable.test.ts`. About 4
 `bf`'s row against `wt-choice-tile` (`packages/ui/src/components/wt-choice-tile.ts`), which already
 has `label` (16 px, `lg`), `hint` at the right end, a `leading` slot and `check-position="none"`:
 it is 56 px and its hint `md`. A `size="row"` gives 52 px (`--wt-menu-row-height`),
-`--wt-radius-md`, the hint muted `sm`, a 20 px leading icon in `--wt-color-primary-text`.
+`--wt-radius-md`, the hint muted 13 px medium, a 20 px leading icon in `--wt-color-primary-text`.
 `wt-icon` registers `printer` and `page` (§14: no `menu-*` icons on these screens). Find a bill's
 collection window's "Full invoice instead" (now `page`) and "Close as deferred payment"
 (`apps/till/src/widgets/find-bill-dialog.ts:355-376`) take it (watcher 02:13). Tests: the tile's
 look and a11y in both themes; the window's rows still open what they open. About 40 production
 lines, 60 of tests. Light path, Codex run-it; pictures beside `bf`'s row.
+
+As built (2026-12-06, watcher 09:41): Close as deferred payment takes a new `card-clock` icon; the
+icon size is `--wt-menu-row-icon-size`; a hint with no room on the label's line drops under it, the
+icon centred on the label and hint.
 
 ## R3c-1: the receipt screen
 

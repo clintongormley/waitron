@@ -1,5 +1,6 @@
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property } from "lit/decorators.js";
+import type { PropertyValues } from "lit";
+import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, disabledStyles } from "../base-styles.js";
 import { delegatesFocusShadowRootOptions } from "../interactive.js";
 import "./wt-icon.js";
@@ -18,9 +19,10 @@ export class WtChoiceTile extends LitElement {
       button {
         --wt-choice-border-width: var(--wt-field-line-width);
         --wt-choice-border: var(--wt-color-border);
+        --wt-choice-gap: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
         display: flex;
         align-items: center;
-        gap: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
+        gap: var(--wt-choice-gap);
         inline-size: 100%;
         min-block-size: calc(var(--wt-tap-min) + var(--wt-space-3));
         /* Padding gives back what a picked tile's thicker border takes, so picking moves nothing. */
@@ -64,6 +66,66 @@ export class WtChoiceTile extends LitElement {
         --wt-choice-border: var(--wt-color-text);
         background: var(--wt-color-text);
         color: var(--wt-color-surface);
+      }
+
+      :host([size="row"]) button {
+        min-block-size: var(--wt-menu-row-height);
+        font-size: var(--wt-menu-row-label-size);
+      }
+
+      .words {
+        display: contents;
+      }
+
+      /* The label grows to fill its line, which pushes a hint that fits there to the row's end; a
+         hint that does not fit starts the next line, at the label's left edge. */
+      :host([size="row"]) .words {
+        display: flex;
+        flex: 1;
+        flex-wrap: wrap;
+        align-items: center;
+        column-gap: var(--wt-choice-gap);
+        min-inline-size: 0;
+      }
+
+      :host([size="row"]) .text {
+        flex: 1 1 auto;
+      }
+
+      /* At most half the space beside the icon, so a long hint, even one with no spaces, wraps
+         beside the label instead of squeezing it or running past the row's edge. */
+      :host([size="row"]) [part="hint"] {
+        max-inline-size: 50%;
+        overflow-wrap: anywhere;
+        font-size: calc((var(--wt-font-size-sm) + var(--wt-font-size-md)) / 2);
+        font-weight: var(--wt-font-weight-medium);
+      }
+
+      :host([size="row"]) button[data-hint-under] [part="hint"] {
+        text-align: start;
+      }
+
+      :host([size="row"]) ::slotted(wt-icon) {
+        flex: none;
+        inline-size: var(--wt-menu-row-icon-size);
+        block-size: var(--wt-menu-row-icon-size);
+        color: var(--wt-color-primary-text);
+      }
+
+      /* The icon is centred on the words, so a hint under a one-line label centres it on the
+         label and hint. A wrapped label instead puts the icon and the words at the top of one flex
+         line, itself centred in the row, so the icon stays level with the label's first line with
+         or without a hint. */
+      :host([size="row"]) button[data-label-wraps] {
+        flex-wrap: wrap;
+        align-content: center;
+      }
+
+      :host([size="row"]) button[data-label-wraps] ::slotted(wt-icon) {
+        align-self: flex-start;
+        margin-block-start: calc((1lh - var(--wt-menu-row-icon-size)) / 2);
+        /* So 1lh is the label's line, not the icon's own smaller font. */
+        font: inherit;
       }
 
       .text {
@@ -134,6 +196,10 @@ export class WtChoiceTile extends LitElement {
   @property({ type: Boolean }) selected = false;
   @property({ type: Boolean }) disabled = false;
   @property({ reflect: true }) variant: "tile" | "pill" = "tile";
+  /** `row` is an action row: the menu row's height, a leading icon at `--wt-menu-row-icon-size`
+   * in the primary text colour, and a smaller medium hint at the end of the label's line or, when
+   * it has no room there, under the label. */
+  @property({ reflect: true }) size: "default" | "row" = "default";
   /** `medium` draws the label in the medium weight until the tile is picked, then bold, keeping
    * the bold name's room in both. */
   @property({ attribute: "label-weight", reflect: true }) labelWeight: "bold" | "medium" = "bold";
@@ -141,6 +207,61 @@ export class WtChoiceTile extends LitElement {
    * keeps the pressed state and draws no tick. */
   @property({ attribute: "check-position", reflect: true }) checkPosition:
     "start" | "end" | "none" | "hidden" = "end";
+
+  /** Whether a row's label takes more than one line, which CSS cannot tell from a hint that
+   * dropped under a one-line label. */
+  @state() private labelWraps = false;
+  /** Whether a row's hint has dropped under the label, which CSS cannot tell either. */
+  @state() private hintUnder = false;
+  /** No frame delay: `data-label-wraps` moves the icon and the row's line, and `data-hint-under`
+   * the hint's lines within its box, never the label's size, so the observer cannot report its
+   * own change as a loop. */
+  readonly #labelResized = new ResizeObserver(() => this.#measureWords());
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    if (this.hasUpdated) this.#watchLabel();
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.#labelResized.disconnect();
+  }
+
+  protected override updated(changed: PropertyValues<this>): void {
+    // Observing again delivers a fresh reading. Each of these can change how many lines the
+    // visible label takes, or whether the hint drops, while the label's box keeps its size, so
+    // the observer would not fire.
+    const remeasure = (["size", "label", "labelWeight", "hint", "selected"] as const).some((key) =>
+      changed.has(key),
+    );
+    if (remeasure && this.isConnected) this.#watchLabel();
+  }
+
+  #label(): HTMLElement {
+    return this.renderRoot.querySelector<HTMLElement>('[part="label"]')!;
+  }
+
+  #watchLabel(): void {
+    this.#labelResized.disconnect();
+    if (this.size === "row") this.#labelResized.observe(this.#label());
+    else this.labelWraps = this.hintUnder = false;
+  }
+
+  #measureWords(): void {
+    const label = this.#label();
+    const range = document.createRange();
+    range.selectNodeContents(
+      this.labelWeight === "medium" ? label.querySelector(":scope > :not(.bold-room)")! : label,
+    );
+    const tops = new Set(Array.from(range.getClientRects(), (line) => Math.round(line.top)));
+    this.labelWraps = tops.size > 1;
+    const hint = this.renderRoot.querySelector('[part="hint"]');
+    this.hintUnder =
+      hint !== null &&
+      hint.getBoundingClientRect().top >=
+        this.renderRoot.querySelector(".text")!.getBoundingClientRect().bottom - 0.5;
+  }
 
   override render() {
     const checkPosition = this.variant === "pill" ? "none" : this.checkPosition;
@@ -151,21 +272,24 @@ export class WtChoiceTile extends LitElement {
       part="button"
       type="button"
       ?disabled=${this.disabled}
+      ?data-label-wraps=${this.labelWraps}
+      ?data-hint-under=${this.hintUnder}
       aria-pressed=${this.variant === "tile" && checkPosition === "none" ? nothing : String(this.selected)}
     >
       ${checkPosition === "start" ? check : nothing}
       <slot name="leading"></slot>
-      <span class="text"
-        ><span part="label"
-          >${
-            this.labelWeight === "medium"
-              ? html`<span>${this.label}</span
-                  ><span class="bold-room" aria-hidden="true">${this.label}</span>`
-              : this.label
-          }</span
-        ><span part="detail"><slot name="detail"></slot></span
-      ></span>
-      ${this.hint === "" ? nothing : html`<span part="hint">${this.hint}</span>`}
+      <span class="words"
+        ><span class="text"
+          ><span part="label"
+            >${
+              this.labelWeight === "medium"
+                ? html`<span>${this.label}</span
+                    ><span class="bold-room" aria-hidden="true">${this.label}</span>`
+                : this.label
+            }</span
+          ><span part="detail"><slot name="detail"></slot></span></span
+        >${this.hint === "" ? nothing : html`<span part="hint">${this.hint}</span>`}</span
+      >
       ${checkPosition === "end" ? check : nothing}
     </button>`;
   }

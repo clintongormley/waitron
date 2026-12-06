@@ -49,6 +49,7 @@
   --wt-dropdown-row-height: 48px;
   --wt-menu-row-height: 52px;
   --wt-menu-row-label-size: 1rem;
+  --wt-menu-row-icon-size: 20px;
   --wt-menu-row-padding-start: 20px;
   --wt-menu-row-gap: var(--wt-space-2);
   --wt-menu-row-value-gap: 6px;

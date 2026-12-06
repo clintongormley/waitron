@@ -1124,7 +1124,7 @@ Use the `footer` part to remove the top border when the buttons share the sheet'
 Paid on a phone held sideways also use it to put the link in a column beside the actions; that rule
 assumes the foot holds only the actions and the link.
 Use `wt-choice-tile` for an individual option that can be picked. Supply `label`, optional `hint` and
-`selected`. Use the `leading` slot for a decorative swatch before the label and mark the swatch
+`selected`. Use the `leading` slot for a decorative swatch or icon before the label and mark a swatch
 `aria-hidden="true"`. Put a second line, such as an extra's allergen marks, in the `detail` slot: it sits
 under the label in small muted text, inside the button and its name. `variant="pill"` draws a fully rounded tile with no check, filled in the text colour while selected; on a selected pill the detail line and the hint take the pill's own text colour. `check-position="start"` keeps a leading check column for ways to pay. The default check
 is at the end. `check-position="hidden"` draws no tick but keeps the pressed state, for a tile
@@ -1134,7 +1134,13 @@ choice or several without changing the tile. `label-weight="medium"` draws the l
 weight until the tile is picked, then bold, and gives the label the room its bold name needs either
 way, so picking never moves it onto another line; the default is bold at every state. A picked
 tile's thicker border never makes it taller or shifts what it holds. A group where several
-choices can be on at once uses `togglePill`, not this tile.
+choices can be on at once uses `togglePill`, not this tile. `size="row"` with `check-position="none"` is an action row, such as Find a bill's
+"Full invoice instead": at least `--wt-menu-row-height` tall, the label at
+`--wt-menu-row-label-size`, a 13px medium muted hint and a `leading` icon at `--wt-menu-row-icon-size` (20px) in
+`--wt-color-primary-text` that never shrinks. The hint sits at the end of the label's line when it fits there, at most
+half the width beside the icon, wrapping there and breaking a word with no spaces where it must. When it does not fit,
+it goes under the label, each of its lines starting at the label's left edge, and the icon is centred on the label and hint. A label that
+wraps keeps the icon level with its first line.
 
 Use `togglePill` and `togglePillStyles` (`packages/ui/src/toggle-pill.ts`) for a group where
 several choices can be on at once, such as allergens, diets and the till's menu filter. Put the
@@ -3376,7 +3382,7 @@ Variant- and state-like properties (`variant`, `size`, `align`, `name`, `raised`
 
 The `inherit` arrow is built in. Importing `@waitron/ui` also registers the shared icons in
 `packages/ui/src/components/wt-icon.ts`: `MENU_ICONS`, `check`, `home`, `chevron-left`,
-`chevron-up`, `chevron-right`, `search`, `card`, `cash`, `undo`, `close`, `pencil`, `choice-check`, `dropdown-chevron`, `padlock`, `column-grip`, `menu-section`, `menu-filter`, `clock` and `backspace`
+`chevron-up`, `chevron-right`, `search`, `card`, `cash`, `undo`, `printer`, `page` (a page with lines, for a full invoice), `card-clock` (a card whose corner holds a clock, for paying later), `close`, `pencil`, `choice-check`, `dropdown-chevron`, `padlock`, `column-grip`, `menu-section`, `menu-filter`, `clock` and `backspace`
 (a tag pointing left with an ×, which every till keypad draws on its backspace key). Register other
 icons in the consuming app using `registerIcons`; a name an app registers again replaces the shared drawing there, as the
 dashboard's `search`, `undo`, `close` and `pencil` do.
