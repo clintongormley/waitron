@@ -577,8 +577,8 @@ cerró, se recargó o el servidor la rechazó, como ocurre al eliminarla, siguen
 **Dispositivos** y después elige **Eliminar** en su fila:
 cierra todas las sesiones del personal en el dispositivo y le impide conectarse. Waitron rechaza
 Eliminar mientras haya un pago en curso en él. Averigua quién lo usó con las copias de los datos de
-cada persona. Un dispositivo eliminado puede pedir volver y aparecer en **Dispositivos que
-solicitan el alta**. Nunca vuelvas a añadir al local un dispositivo que perdiste.
+cada persona. Un dispositivo eliminado puede pedir volver y aparecer en **Solicitudes de
+emparejamiento**. Pulsa **Rechazar** si es un dispositivo que perdiste.
 
 **Un móvil o un portátil robado que se usaba para el panel.** Eliminar un dispositivo solo cierra
 sus sesiones de caja; una sesión del panel pertenece a la persona. Por eso un administrador abre
