@@ -662,6 +662,54 @@ describe("Filing a correction of the table's ticket that gave a deposit's money 
     expect(await integrityIssues()).toEqual([]);
   });
 
+  /** The Pay window's figures for the bill whose ticket is `saleId`, as the till reads them. */
+  async function payWindowOf(saleId: string) {
+    const [sale] = await inTx(venue(), (tx) =>
+      tx.select({ billId: sales.workingOrderId }).from(sales).where(eq(sales.id, saleId)),
+    );
+    const read = await send(
+      venue().app,
+      venue().cookie,
+      "GET",
+      `/api/working-orders/${sale!.billId}/payments`,
+    );
+    expect(read.status, JSON.stringify(read.json)).toBe(200);
+    return read.json as {
+      total: string;
+      received: string;
+      outstanding: string;
+      overpaid: string;
+      payments: { saleId?: string; left?: string; applied: string }[];
+    };
+  }
+
+  it("after §1's back-out, the Pay window reads €16.50 received on S/101, the €16.50 left on S/90's payment counted, and nothing owed", async () => {
+    const { saleId, advanceId } = await exampleTable("card", "cash");
+    await giveBack(saleId, "55.00");
+    await depositCardRefund(saleId, advanceId, "5.50");
+    expect((await correctionsOf(saleId)).map((row) => row.state)).toEqual(["filed"]);
+
+    const shown = await payWindowOf(saleId);
+
+    expect(shown).toMatchObject({ received: "16.50", outstanding: "0.00", overpaid: "0.00" });
+    expect(shown.payments.find((payment) => payment.saleId === advanceId)).toMatchObject({
+      left: "16.50",
+    });
+  });
+
+  it("a give-back S/101's own payments cover leaves the deposit taken off, and the Pay window reads it as before", async () => {
+    const { saleId, advanceId } = await exampleTable("card", "cash");
+    await giveBack(saleId, "10.00");
+    expect((await correctionsOf(saleId)).map((row) => row.state)).toEqual(["filed"]);
+
+    const shown = await payWindowOf(saleId);
+
+    expect(shown).toMatchObject({ received: "61.50", outstanding: "0.00", overpaid: "0.00" });
+    expect(shown.payments.find((payment) => payment.saleId === advanceId)).toMatchObject({
+      left: "22.00",
+    });
+  });
+
   it("refuses filing, with nothing filed, when the deposit no longer stands at its deduction line", async () => {
     const { saleId, advanceId } = await exampleTable("card", "cash");
     expect((await press(saleId, await pressBody(saleId, "60.00"))).status).toBe(200);

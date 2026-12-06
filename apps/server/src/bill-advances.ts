@@ -35,6 +35,7 @@ import {
 import type { AdvanceCredit } from "./advance-deduction.js";
 import { advanceOwnGroups } from "./advance-own-groups.js";
 import { money } from "./bill-allocation.js";
+import { backedOutAdvances } from "./correction-payments.js";
 import { pinnedAt, type IssueAdvances } from "./issue-moment.js";
 import { saleReceiptFacts } from "./receipt-guests.js";
 import { enqueueOriginalReceipt, type PrinterLookup } from "./receipt-print.js";
@@ -257,7 +258,9 @@ export interface AdvancePaymentMoney {
    * shows and Refund opens; the money stays on `saleId`. */
   fullInvoiceSaleId?: string;
   ticket: AdvanceTicket;
-  /** What is left of its advance: the advance's total plus its correctives. */
+  /** What is left of its advance: the advance's total plus its correctives; once the invoice that
+   * took it off backed it out, what its payment took less the refunds Correct invoice gave back
+   * from it. */
   left: Decimal;
   /** The tips, in cents, of the completed `refunds` against its tender on the advance. */
   tipGivenBack: number;
@@ -289,6 +292,7 @@ export async function readBillAdvances(
     .select({
       workingOrderId: billPayments.workingOrderId,
       billPaymentId: billAdvances.billPaymentId,
+      applied: billPayments.applied,
       saleId: sales.id,
       code: invoiceSeries.code,
       number: sales.invoiceNumber,
@@ -324,6 +328,7 @@ export async function readBillAdvances(
     .select({
       billPaymentId: tenders.billPaymentId,
       tips: sql<number>`sum(${refunds.tipAmount})`.mapWith(Number),
+      applied: sql<number>`sum(${refunds.appliedAmount})`.mapWith(Number),
       plain:
         sql<number>`sum(case when ${invoiceCorrectionRefunds.id} is null then ${refunds.appliedAmount} else 0 end)`.mapWith(
           Number,
@@ -343,6 +348,14 @@ export async function readBillAdvances(
       ),
     )
     .groupBy(tenders.billPaymentId);
+  // A backed-out advance stands at zero, yet the money left on its payment pays the invoice that
+  // took it off.
+  const backedOut = await backedOutAdvances(
+    tx,
+    advances
+      .filter((advance) => compareDecimal(own.get(advance.saleId)!.gross, ZERO) === 0)
+      .map((advance) => advance.saleId),
+  );
 
   for (const advance of advances) {
     const { groups, gross } = own.get(advance.saleId)!;
@@ -372,7 +385,9 @@ export async function readBillAdvances(
         total: centsToDecimal(paper.total),
         vatBreakdown: paper.vatBreakdown,
       },
-      left: gross,
+      left: backedOut.has(advance.saleId)
+        ? centsToDecimal(advance.applied - (givenBack?.applied ?? 0) + (givenBack?.plain ?? 0))
+        : gross,
       tipGivenBack: givenBack?.tips ?? 0,
       givenBack: givenBack?.plain ?? 0,
     });
