@@ -63,7 +63,7 @@ it("Add set names the selected department and waits for a name", async () => {
   expect(save(el).variant).toBe("primary");
 });
 
-it("explains an invalid copy source beside the field and at the bottom", async () => {
+it("explains an invalid copy source beside the field", async () => {
   const { el, saves } = await mount((el) => (el.mode = "add"));
   await change(el, "name", "Brunch");
   await change(el, "fromSetId", "");
@@ -72,7 +72,7 @@ it("explains an invalid copy source beside the field and at the bottom", async (
   expect(saves).toEqual([]);
   expect(field(el, "fromSetId")!.error).toBe("Choose a set to start from.");
   expect(field(el, "name")!.error).toBe("");
-  expect(bottom(el)).toBe("Correct the highlighted fields to continue.");
+  expect(bottom(el)).toBe("");
   expect(save(el).disabled).toBe(true);
   const from = field(el, "fromSetId")!;
   await expect
@@ -145,7 +145,7 @@ it("Copy asks a name, starting empty", async () => {
   expect(saves).toEqual([{ mode: "copy", setId: "dinner", name: "Dinner for 40" }]);
 });
 
-it("marks Name and says so at the bottom when another set already has the name", async () => {
+it("marks Name when another set already has the name", async () => {
   const { el } = await mount((el) => {
     el.mode = "copy";
     el.set = { id: "dinner", name: "Dinner" };
@@ -158,7 +158,7 @@ it("marks Name and says so at the bottom when another set already has the name",
   };
   await el.updateComplete;
   expect(field(el, "name")!.error).toBe("Another set of this department already has this name.");
-  expect(bottom(el)).toBe("Correct the highlighted fields to continue.");
+  expect(bottom(el)).toBe("");
   await change(el, "name", "Standard 2");
   expect(field(el, "name")!.error).toBe("");
   expect(bottom(el)).toBe("");

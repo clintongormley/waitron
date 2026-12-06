@@ -292,7 +292,7 @@ it("marks an unfinished line and blocks Save until it is fixed", async () => {
   await expect.poll(() => el.shadowRoot!.activeElement).toBe(linePeriods(el)[0]);
   expect(linePeriods(el)[0]!.error).toBe("Choose at least one period.");
   expect(lineTargets(el)[0]!.error).toBe("Choose a station.");
-  expect(bottom(el)).toBe("Correct the highlighted fields to continue.");
+  expect(bottom(el)).toBe("");
   expect(button(el, "save-cell")!.disabled).toBe(true);
   await pick(el, linePeriods(el)[0]!, { values: ["lunch"] });
   await pick(el, lineTargets(el)[0]!, { value: "station:down" });
@@ -305,7 +305,7 @@ it("a different cell starts without the previous cell's validation marks", async
   const el = await mount();
   await click(el, "add-line");
   await click(el, "save-cell");
-  expect(bottom(el)).toBe("Correct the highlighted fields to continue.");
+  expect(bottom(el)).toBe("");
   el.cell = { address: { row: cocktails, zoneId: "bar" }, label: "Cocktails, Bar", target: null };
   await el.updateComplete;
   expect(one<Combobox>(el, "[name=target]")!.error).toBe("");
@@ -444,7 +444,7 @@ it("puts a not_offered refusal under the line holding its period, until that lin
   expect(brunchLine!.values).toEqual(["brunch"]);
   expect(brunchLine!.error).toBe("Brunch offers none of these products.");
   expect(linePeriods(el)[0]!.error).toBe("");
-  expect(bottom(el)).toBe("Correct the highlighted fields to continue.");
+  expect(bottom(el)).toBe("");
   expect(button(el, "save-cell")!.disabled).toBe(false);
   await pick(el, lineTargets(el)[1]!, { value: "station:down" });
   expect(linePeriods(el)[1]!.error).toBe("");

@@ -171,7 +171,7 @@ export class PeriodDeleteDialog extends LitElement {
   private bottomError(): string {
     const refusal = this.refusal;
     if (!refusal || (this.readError && !this.impact)) return this.readError;
-    if (this.fieldError()) return t("prep.fix_fields");
+    if (this.fieldError()) return this.readError;
     switch (refusal.code) {
       case "hours.clock_changed":
         return t("period.delete_clock_changed");

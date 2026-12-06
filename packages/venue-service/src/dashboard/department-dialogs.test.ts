@@ -290,7 +290,7 @@ it("keeps a refusal usable and puts only a shown field refusal beside it", async
     .poll(() => field(el, "name").error)
     .toBe("This value was not accepted. Change it and save again.");
   expect(save(el).disabled).toBe(false);
-  expect(await bottom(el)).toBe("Correct the highlighted fields to continue.");
+  expect(await bottom(el)).toBe("");
   save(el).click();
   await expect.poll(() => bottom(el)).toBe("The change could not be saved.");
   expect(field(el, "name").error).toBe("");
@@ -351,7 +351,7 @@ it.each([
   save(el).click();
   await expect.poll(() => field(el, "departmentId").error).toBe(message);
   expect(save(el).disabled).toBe(false);
-  expect(await bottom(el)).toBe("Correct the highlighted fields to continue.");
+  expect(await bottom(el)).toBe("");
 });
 it("refuses an invalid move destination and frees Save once it is corrected", async () => {
   const { el, request } = await mount(
@@ -626,7 +626,7 @@ it.each([
   await expect
     .poll(() => destination.error)
     .toBe("This value was not accepted. Change it and save again.");
-  expect(await bottom(el)).toBe("Correct the highlighted fields to continue.");
+  expect(await bottom(el)).toBe("");
   expect(save(el).disabled).toBe(false);
   expect(el.shadowRoot!.querySelector("wt-modal")).not.toBeNull();
   expect(request).toHaveBeenCalledTimes(1);
@@ -653,17 +653,12 @@ it.each(
       await control.updateComplete;
     };
     const required = locale === "es" ? "Este campo es obligatorio." : "This field is required.";
-    const fix =
-      locale === "es"
-        ? "Corrige los campos marcados para continuar."
-        : "Correct the highlighted fields to continue.";
     const adding = dialog.kind === "add-department" || dialog.kind === "add-zone";
     const refusal = adding
       ? locale === "es"
         ? "No se pudo guardar el cambio."
         : "The change could not be saved."
       : "";
-    const invalidBottom = refusal ? `${refusal} ${fix}` : fix;
     expect(control.name).toBe("name");
     expect(control.required).toBe(true);
     expect(native.type).toBe("text");
@@ -690,7 +685,7 @@ it.each(
     await control.updateComplete;
     expect(native.getAttribute("aria-invalid")).toBe("true");
     await expect.poll(() => control.shadowRoot!.activeElement).toBe(native);
-    expect(await bottom(el)).toBe(invalidBottom);
+    expect(await bottom(el)).toBe(refusal);
     expect(save(el).disabled).toBe(true);
     expect(request).toHaveBeenCalledTimes(dialog.kind.startsWith("add-") ? 1 : 0);
     await type("Corrected");
@@ -701,7 +696,7 @@ it.each(
     await type("");
     expect(control.error).toBe(required);
     expect(native.getAttribute("aria-invalid")).toBe("true");
-    expect(await bottom(el)).toBe(invalidBottom);
+    expect(await bottom(el)).toBe(refusal);
     expect(save(el).disabled).toBe(true);
     expect(request).toHaveBeenCalledTimes(adding ? 1 : 0);
     if (adding) {
@@ -745,9 +740,7 @@ it.each(
     await userEvent.fill(page.elementLocator(native), "");
     await el.updateComplete;
     expect(field(el, "name").error).toBe("This field is required.");
-    expect(await bottom(el)).toBe(
-      "The change could not be saved. Correct the highlighted fields to continue.",
-    );
+    expect(await bottom(el)).toBe("The change could not be saved.");
   }
   el.dialog = undefined;
   await el.updateComplete;

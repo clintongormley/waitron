@@ -5,7 +5,6 @@ import {
   baseStyles,
   draftScopeFor,
   FormFeedback,
-  bottomMessage,
   saveActionState,
   submitOnEnter,
   type DraftScope,
@@ -234,7 +233,6 @@ export class FloorPlanSetDialog extends LitElement {
     const adding = this.mode === "add";
     const copyHint = t("floor_plans.start_from_hint");
     const waiting = Boolean(this.unavailable) || (adding && (!this.department || !this.input.name));
-    const marked = this.shownFields.some((field) => this.error(field));
     const bottom =
       this.refusal && this.refusalField() === undefined
         ? this.refusal.code === "floor_plan_set.not_found"
@@ -301,10 +299,7 @@ export class FloorPlanSetDialog extends LitElement {
               : nothing
           }
         </div>
-        <wt-form-actions
-          slot="footer"
-          .error=${this.unavailable || bottomMessage(bottom, marked ? t("menu.fix_fields") : "")}
-        >
+        <wt-form-actions slot="footer" .error=${this.unavailable || bottom}>
           <wt-button
             slot="cancel"
             variant="secondary"

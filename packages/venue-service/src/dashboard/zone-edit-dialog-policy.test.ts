@@ -218,7 +218,7 @@ it("a deleted zone is absent and has no Enable action", async () => {
   expect(el.shadowRoot!.querySelector('[data-zone="z1"]')).toBeNull();
   expect(el.shadowRoot!.querySelector("[data-test=enable-zone]")).toBeNull();
 });
-it("marks a field refusal, keeps retry available and shows a bottom message", async () => {
+it("shows a refusal beside its field and keeps retry available", async () => {
   await mount("z1");
   el.api = settingsApi((async () => {
     throw { code: "management.request_invalid", params: { field: "paidWhen" } };
@@ -228,9 +228,7 @@ it("marks a field refusal, keeps retry available and shows a bottom message", as
   await expect
     .poll(() => fields().errors.paidWhen)
     .toBe("This value was not accepted. Change it and save again.");
-  expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe(
-    "Correct the highlighted fields to continue.",
-  );
+  expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
   expect(button("save-editor").disabled).toBe(false);
   await change({ paidWhen: "prepay" });
   expect(fields().errors.paidWhen).toBeUndefined();
@@ -334,9 +332,7 @@ it.each([
     );
     await el.updateComplete;
     expect(fields().errors[refused]).toBe(message);
-    expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe(
-      "Correct the highlighted fields to continue.",
-    );
+    expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
     expect(button("save-editor").disabled).toBe(false);
     await fields().updateComplete;
     await chooseOption(

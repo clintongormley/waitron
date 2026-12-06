@@ -1072,7 +1072,7 @@ describe("Save", () => {
     });
     await typeName(painter, "Renamed");
     await save(painter, writes);
-    expect(frame(painter).refusal).toBe("Correct the highlighted fields to continue.");
+    expect(frame(painter).refusal).toBe("");
     painter.specialDayId = null;
     painter.date = "2026-12-24";
     await loaded(painter);
@@ -1138,7 +1138,7 @@ describe("Save", () => {
     expect(saveButton(painter).disabled).toBe(true);
   });
 
-  it("a refused name is marked under Name, and beside Save says only the generic sentence", async () => {
+  it("a refused name is marked under Name, with an empty footer", async () => {
     const { painter, writes } = await mount({
       answer: () => ({ code: "special_day.invalid", params: { field: "name" } }),
     });
@@ -1147,21 +1147,21 @@ describe("Save", () => {
     await typeName(painter, "Renamed");
     await save(painter, writes);
     expect(name().error).toBe("Check this field.");
-    expect(frame(painter).refusal).toBe("Correct the highlighted fields to continue.");
+    expect(frame(painter).refusal).toBe("");
     expect(saveButton(painter).disabled).toBe(false);
     await typeName(painter, "Renamed again");
     expect(name().error).toBe("");
     expect(frame(painter).refusal).toBe("");
   });
 
-  it("a date's own refusal is told on its column, and beside Save says only the generic sentence", async () => {
+  it("a date's own refusal is told on its column, with an empty footer", async () => {
     const { painter, writes } = await mount({
       answer: () => ({ code: "special_day.invalid", params: { field: "dates.1.closedAllDay" } }),
     });
     await typeName(painter, "Renamed");
     await save(painter, writes);
     expect([...grid(painter).columnErrors]).toEqual([["2026-12-15", "Check this field."]]);
-    expect(frame(painter).refusal).toBe("Correct the highlighted fields to continue.");
+    expect(frame(painter).refusal).toBe("");
   });
 
   it("maps the other refusals to their messages", async () => {
@@ -1171,10 +1171,7 @@ describe("Save", () => {
         { code: "special_day.invalid", params: { field: "dates.1.date", reason: "overlap" } },
         "Tue, 15 Dec 2026 meets another of these dates.",
       ],
-      [
-        { code: "special_day.invalid", params: { field: "name" } },
-        "Correct the highlighted fields to continue.",
-      ],
+      [{ code: "special_day.invalid", params: { field: "name" } }, ""],
       [{ code: "server.internal" }, "This could not be saved. Try again."],
     ];
     for (const [refusal, message] of cases) {
@@ -1447,32 +1444,32 @@ describe("edges", () => {
   });
 
   it("a date refusal on a date that is not a column marks no column; a refusal naming no date shows beside Save only", async () => {
-    const cases: [unknown, string][] = [
+    const cases: [unknown, string, string[]][] = [
       [
         {
           code: "special_day.date_taken",
           params: { date: "2027-12-15", name: "Staff party", specialDayId: "sd7" },
         },
         "Staff party already holds Wed, 15 Dec 2027.",
+        [],
       ],
       [
         { code: "special_day.invalid", params: { field: "dates.0.closedAllDay" } },
-        "Correct the highlighted fields to continue.",
+        "",
+        ["2026-12-14"],
       ],
       [
         { code: "special_day.invalid", params: { field: "paint.0" } },
         "This could not be saved. Try again.",
+        [],
       ],
     ];
-    for (const [refusal, message] of cases) {
+    for (const [refusal, message, marked] of cases) {
       const { painter, writes } = await mount({ answer: () => refusal });
       await typeName(painter, "Renamed");
       await save(painter, writes);
       expect(frame(painter).refusal).toBe(message);
-      const marked = [...grid(painter).columnErrors.keys()];
-      expect(marked).toEqual(
-        message === "Correct the highlighted fields to continue." ? ["2026-12-14"] : [],
-      );
+      expect([...grid(painter).columnErrors.keys()]).toEqual(marked);
       painter.remove();
     }
   });

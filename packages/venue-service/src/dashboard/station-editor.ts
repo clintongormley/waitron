@@ -614,7 +614,6 @@ export class StationEditor extends LitElement {
     const refusal = this.refusal;
     const refusedField = stationRefusalField(refusal);
     const fieldMessage = refusal && refusedField ? refusalText(refusal) : "";
-    const marked = invalid || refusedField !== undefined;
     const unplaced = refusal && !refusedField ? refusalText(refusal) : "";
     const generation = this.generation;
     // Fields stay editable while a save is sent: a newer edit stays as the draft once it is written.
@@ -894,11 +893,7 @@ export class StationEditor extends LitElement {
         </div>
         <wt-form-actions
           slot="footer"
-          .error=${bottomMessage(
-            unplaced,
-            marked ? t("prep.fix_fields") : "",
-            this.printerDropped ? t("prep.printer_deleted") : "",
-          )}
+          .error=${bottomMessage(unplaced, this.printerDropped ? t("prep.printer_deleted") : "")}
         >
           <wt-button
             slot="cancel"

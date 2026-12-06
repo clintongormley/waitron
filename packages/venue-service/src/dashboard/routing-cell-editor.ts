@@ -6,7 +6,6 @@ import {
   baseStyles,
   draftScopeFor,
   FormFeedback,
-  bottomMessage,
   saveActionState,
   type DraftScope,
   type LeaveCoordinator,
@@ -585,7 +584,6 @@ export class RoutingCellEditor extends LitElement {
     const s = this.saveState;
     const own: OwnErrors = this.feedback.attempted ? this.ownErrors() : { lines: new Map() };
     const refused = this.refusedLine();
-    const marked = own.target !== undefined || own.lines.size > 0 || refused !== undefined;
     const unplaced =
       this.refusal && refused === undefined
         ? (this.refusal.message ??
@@ -752,10 +750,7 @@ export class RoutingCellEditor extends LitElement {
               : nothing
           }
         </div>
-        <wt-form-actions
-          slot="footer"
-          .error=${bottomMessage(unplaced, marked ? t("prep.fix_fields") : "")}
-        >
+        <wt-form-actions slot="footer" .error=${unplaced}>
           <wt-button
             slot="cancel"
             data-test="cancel-cell"

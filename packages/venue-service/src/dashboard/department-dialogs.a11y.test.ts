@@ -99,9 +99,7 @@ describe.each(["light", "dark"] as const)("department dialogs (%s)", (theme) => 
       );
       await el.updateComplete;
       expect(box.error).toBe("This field is required.");
-      expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe(
-        "Correct the highlighted fields to continue.",
-      );
+      expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
       await box.updateComplete;
       expect(box.shadowRoot!.querySelector("input")!.getAttribute("aria-invalid")).toBe("true");
     }

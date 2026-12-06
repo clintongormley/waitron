@@ -7,7 +7,6 @@ import {
   baseStyles,
   draftScopeFor,
   FormFeedback,
-  bottomMessage,
   saveActionState,
   submitOnEnter,
   type DraftScope,
@@ -658,7 +657,6 @@ export class PeriodDialog extends LitElement {
   override render(): unknown {
     if (!this.open) return nothing;
     const s = this.saveState;
-    const marked = fields.some((field) => this.error(field));
     const bottom =
       this.refusal && this.refusalField() === undefined
         ? this.refusal.code === "menu_period.not_found"
@@ -764,10 +762,7 @@ export class PeriodDialog extends LitElement {
         </section>
         ${this.lastOrdersSection(current)}
       </div>
-      <wt-form-actions
-        slot=${this.page ? nothing : "footer"}
-        .error=${bottomMessage(bottom, marked ? t("menu.fix_fields") : "")}
-      >
+      <wt-form-actions slot=${this.page ? nothing : "footer"} .error=${bottom}>
         <wt-button
           slot="cancel"
           variant="secondary"

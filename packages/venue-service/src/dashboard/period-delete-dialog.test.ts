@@ -292,7 +292,7 @@ it("a failed re-read beside a shown impact keeps a refusal's sentence at the bot
 
   el.refusal = { code: "menu_period.invalid", params: { field: "replacementPeriodId" } };
   await el.updateComplete;
-  expect(bottom(el)).toBe("Correct the highlighted fields to continue.");
+  expect(bottom(el)).toBe("What deleting it changes could not be read.");
   expect(picker(el)!.error).toBe("Choose another period.");
   expect(el.shadowRoot!.querySelector("[data-test=retry-delete]")).not.toBeNull();
 });
@@ -310,13 +310,13 @@ it("a Replace-with choice is dropped when a new impact no longer offers the pick
   expect(confirmed).toEqual([{ periodId: "p1", replacementPeriodId: null }]);
 });
 
-it("a replacement refusal marks Replace with and the bottom asks to correct it; Confirm stays enabled", async () => {
+it("a replacement refusal appears under Replace with and keeps Confirm enabled", async () => {
   const el = await mount(impactOf({ seasons: ["Winter"] }));
   await choose(el, "p2");
   el.refusal = { code: "menu_period.invalid", params: { field: "replacementPeriodId" } };
   await el.updateComplete;
   expect(picker(el)!.error).toBe("Choose another period.");
-  expect(bottom(el)).toBe("Correct the highlighted fields to continue.");
+  expect(bottom(el)).toBe("");
   expect(confirm(el).disabled).toBe(false);
 });
 

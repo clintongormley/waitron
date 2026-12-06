@@ -81,7 +81,7 @@ export class FloorPlanSetDeleteDialog extends LitElement {
   private bottomError(): string {
     const refusal = this.refusal;
     if (!refusal) return this.readError;
-    if (this.fieldError()) return t("prep.fix_fields");
+    if (this.fieldError()) return this.readError;
     if (refusal.code === "floor_plan_set.not_found") return t("floor_plans.set_gone");
     if (refusal.code === "floor_plan_set.is_default") return t("floor_plans.is_default");
     return t("menu.save_error");

@@ -157,7 +157,7 @@ it("marks Replace with on an invalid choice, and keeps Delete live after any ref
   el.refusal = { code: "floor_plan_set.invalid", params: { field: "replaceWith" } };
   await el.updateComplete;
   expect(picker(el)!.error).toBe("Choose another set.");
-  expect(bottom(el)).toBe("Correct the highlighted fields to continue.");
+  expect(bottom(el)).toBe("");
   expect(confirm(el).disabled).toBe(false);
   await choose(el, "");
   expect(picker(el)!.error).toBe("");

@@ -4,7 +4,6 @@ import { keyed } from "lit/directives/keyed.js";
 import {
   baseStyles,
   FormFeedback,
-  bottomMessage,
   draftScopeFor,
   focusFirstInvalid,
   saveActionState,
@@ -399,10 +398,7 @@ export class ZoneEditDialog extends LitElement {
               : nothing
           }
         </div>
-        <wt-form-actions
-          slot="footer"
-          .error=${bottomMessage(this.failure, Object.keys(errors).length ? t("venue.fix_fields") : "")}
-        >
+        <wt-form-actions slot="footer" .error=${this.failure}>
           <wt-button
             slot="cancel"
             variant="secondary"

@@ -208,7 +208,7 @@ it("marks a new season's missing name and start and focuses the first invalid fi
   expect(root(el).querySelector("[data-error=startsOn]")!.textContent).toBe(
     "Choose a day and a month.",
   );
-  expect(bottom(el)).toBe("Correct the highlighted fields to continue.");
+  expect(bottom(el)).toBe("");
   expect(save(el).disabled).toBe(true);
   expect(saveSeasons).not.toHaveBeenCalled();
   await expect.poll(() => root(el).activeElement).toBe(field(el, "name"));
@@ -226,7 +226,7 @@ it.each([
       ? field(el, name).error
       : root(el).querySelector("[data-error=startsOn]")!.textContent,
   ).toBe(error);
-  expect(bottom(el)).toBe("Correct the highlighted fields to continue.");
+  expect(bottom(el)).toBe("");
   expect(saveSeasons).not.toHaveBeenCalled();
 });
 it.each([
@@ -249,7 +249,7 @@ it.each([
         ? root(el).querySelector("[data-error=startsOn]")?.textContent
         : field(el, name).error;
     await expect.poll(shown).toBe(message);
-    expect(bottom(el)).toBe("Correct the highlighted fields to continue.");
+    expect(bottom(el)).toBe("");
     expect(save(el).disabled).toBe(false);
     await press(el);
     expect(saveSeasons).toHaveBeenCalledTimes(2);

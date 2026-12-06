@@ -189,7 +189,7 @@ it("saves trimmed name and nullable policies in one request and closes before no
     ],
   ]);
 });
-it("blank name explains the field and bottom summary, disables Save until corrected and never writes", async () => {
+it("a blank name shows an inline error and disables Save until corrected", async () => {
   const { el, modal, writes } = await mountZoneEditor();
   await editZoneName(el, " ");
   zoneSave(el).shadowRoot!.querySelector<HTMLButtonElement>("button")!.focus();
@@ -198,9 +198,7 @@ it("blank name explains the field and bottom summary, disables Save until correc
   expect(
     el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=name]")!.error,
   ).toBe("This field is required.");
-  expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe(
-    "Correct the highlighted fields to continue.",
-  );
+  expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
   const name = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=name]")!;
   await expect
     .poll(() => name.shadowRoot!.activeElement)
@@ -238,16 +236,18 @@ it.each(["zone.name_taken", "management.request_invalid", "server.internal"])(
     await editZoneName(el, "Garden");
     zoneSave(el).click();
     await expect.poll(() => calls).toBe(1);
-    await expect.poll(() => el.shadowRoot!.querySelector("wt-form-actions")!.error).not.toBe("");
     const fields = await zoneFields(el);
-    expect(
-      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=name]")!.error,
-    ).toBe(code === "zone.name_taken" ? "A zone with this name already exists." : "");
-    expect(fields.errors.paidWhen ?? "").toBe(
-      code === "management.request_invalid"
-        ? "This value was not accepted. Change it and save again."
-        : "",
-    );
+    const name = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=name]")!;
+    const actions = el.shadowRoot!.querySelector("wt-form-actions")!;
+    await expect
+      .poll(() => [name.error, fields.errors.paidWhen ?? "", actions.error])
+      .toEqual([
+        code === "zone.name_taken" ? "A zone with this name already exists." : "",
+        code === "management.request_invalid"
+          ? "This value was not accepted. Change it and save again."
+          : "",
+        code === "server.internal" ? "The change could not be saved." : "",
+      ]);
     expect(modal.open).toBe(true);
     expect(zoneSave(el).disabled).toBe(false);
     zoneSave(el).click();
