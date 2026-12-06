@@ -28,8 +28,10 @@ import { DeviceProfilesAddress } from "./device-profiles-address.js";
 import { deviceProfilesListStyles, renderDeviceProfilesTable } from "./device-profiles-list.js";
 import { PhoneRows } from "../widgets/phone-row.js";
 import {
+  KITCHEN_NAVIGATION,
   renderDeviceProfileKitchenScreens,
   renderTillKitchenChoice,
+  tillKitchenKind,
   tillKitchenChoiceStyles,
   type KitchenListsProps,
 } from "../widgets/device-profile-kitchen.js";
@@ -221,17 +223,6 @@ function equipmentOf(from: ProfileEquipmentDefaults): ProfileEquipmentDefaults {
 }
 
 const EVERY: KitchenScreenScope = { stationIds: null, zoneIds: null };
-
-const KITCHEN_NAVIGATION = {
-  station: "show-station",
-  pass: "show-expo",
-  pass_monitor: "show-expo",
-} as const;
-
-function tillKitchenKind(screens: ProfileKitchenScreens, capabilities: readonly string[]) {
-  const kind = KITCHEN_SCREEN_KINDS.find((kind) => screens[kind] !== undefined);
-  return kind !== undefined && capabilities.includes(KITCHEN_NAVIGATION[kind]) ? kind : undefined;
-}
 
 const TILL_ORDERS = [
   "take-orders",
@@ -875,8 +866,10 @@ export class DeviceProfilesScreen extends LitElement {
   @state() private printerReading: ReadonlySet<PrinterRead> = new Set();
 
   @state() private stations: Station[] = [];
+  @state() private stationsRead = false;
 
   @state() private kitchenScreens: { profileId: string; screens: ProfileKitchenScreens }[] = [];
+  @state() private kitchenScreensRead = false;
 
   @state() private scopeChoices: ProfileScopeChoices = { departments: [], zones: [] };
 
@@ -1004,6 +997,8 @@ export class DeviceProfilesScreen extends LitElement {
     this.#clearDraft();
     this.mode = "list";
     this.#profilesRead = false;
+    this.stationsRead = false;
+    this.kitchenScreensRead = false;
     this.#address.reset();
     super.disconnectedCallback();
   }
@@ -1062,9 +1057,11 @@ export class DeviceProfilesScreen extends LitElement {
         ),
         this.#queries.watch("listStations", [], (value) => {
           this.stations = value;
+          this.stationsRead = true;
         }),
         this.#queries.watch("listProfileKitchenScreens", [], (value) => {
           this.kitchenScreens = value;
+          this.kitchenScreensRead = true;
         }),
       ]);
     } catch (error) {
@@ -2216,8 +2213,10 @@ export class DeviceProfilesScreen extends LitElement {
         profiles: this.profiles,
         scopeChoices: this.listScopeChoices,
         scopeUnavailable: this.listScopeError !== null,
-        stations: this.stations,
-        kitchenScreens: this.kitchenScreens,
+        stations: this.stationsRead ? this.stations : null,
+        stationsUnavailable: this.#queries.failing("listStations"),
+        kitchenScreens: this.kitchenScreensRead ? this.kitchenScreens : null,
+        kitchenScreensUnavailable: this.#queries.failing("listProfileKitchenScreens"),
         tillCapabilityOrder: TILL_CAPABILITY_ORDER,
         phone: this.#phone.narrow,
         loading: !this.#profilesRead,

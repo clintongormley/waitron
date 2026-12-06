@@ -20,6 +20,7 @@ class PhoneRowHost extends LitElement {
     return html`<wt-data-table
       aria-label="Readers"
       ?wrap-to-fit=${this.phone.narrow}
+      .rowCellParts=${() => "phone-row-cell"}
       .rows=${[{ id: "r" }]}
       .columns=${[
         {
@@ -69,9 +70,8 @@ it("draws the title bold on the left, the end on the right and the detail muted 
   expect(getComputedStyle(end).fontWeight).toBe("400");
   const cell = title.closest("td")!;
   const box = cell.getBoundingClientRect();
-  expect(Math.round(end.getBoundingClientRect().right)).toBe(
-    Math.round(box.right - parseFloat(getComputedStyle(cell).paddingRight)),
-  );
+  const padding = Number.parseFloat(tokenLength(el, "--wt-space-4"));
+  expect(Math.round(end.getBoundingClientRect().right)).toBe(Math.round(box.right - padding));
   expect(end.getBoundingClientRect().top).toBeLessThan(detail.getBoundingClientRect().top);
   expect(detail.getBoundingClientRect().top).toBeGreaterThanOrEqual(
     title.getBoundingClientRect().bottom,
@@ -80,7 +80,7 @@ it("draws the title bold on the left, the end on the right and the detail muted 
     computedColour(table.shadowRoot!, "var(--wt-color-text-muted)"),
   );
   expect(getComputedStyle(detail).fontSize).toBe(tokenLength(el, "--wt-font-size-sm"));
-  expect(getComputedStyle(cell).paddingLeft).toBe(tokenLength(el, "--wt-space-4"));
+  expect(Math.round(title.getBoundingClientRect().left)).toBe(Math.round(box.left + padding));
   expect(getComputedStyle(cell).paddingTop).toBe(tokenLength(el, "--wt-space-3"));
 });
 

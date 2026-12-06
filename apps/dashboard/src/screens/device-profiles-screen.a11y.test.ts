@@ -180,7 +180,7 @@ describe.each(["light", "dark"] as const)("device-profiles-screen a11y (%s theme
     await expectNoA11yViolations(host);
   });
 
-  it("keeps the profile columns in view beside the desktop navigation", async () => {
+  it("keeps long profile cells on a single line and the menu in view on desktop", async () => {
     await page.viewport(1440, 900);
     onTestFinished(() => page.viewport(1280, 900));
     const names = [
@@ -218,7 +218,14 @@ describe.each(["light", "dark"] as const)("device-profiles-screen a11y (%s theme
       .poll(() => table.shadowRoot!.querySelector("tbody tr")?.textContent)
       .toContain(names[3]);
     const scroll = table.shadowRoot!.querySelector<HTMLElement>(".scroll")!;
-    expect(scroll.scrollWidth).toBeLessThanOrEqual(scroll.clientWidth);
+    const scope = table.shadowRoot!.querySelector('[data-test="profile-scope-p1"]')!;
+    const line = document.createRange();
+    line.selectNodeContents(scope);
+    expect(line.getClientRects()).toHaveLength(1);
+    const actions = table.shadowRoot!.querySelector("wt-row-actions")!;
+    expect(actions.getBoundingClientRect().right).toBeLessThanOrEqual(
+      scroll.getBoundingClientRect().right,
+    );
   });
 
   it("keeps the profile link, its summary and its actions within a phone row", async () => {
@@ -236,11 +243,26 @@ describe.each(["light", "dark"] as const)("device-profiles-screen a11y (%s theme
     const row = table.shadowRoot!.querySelector('tbody tr[data-row-key="p1"]')!;
     const actions = row.querySelector("wt-row-actions")!;
     await actions.updateComplete;
-    expect(row.querySelector('a[href="/device-profiles/profile/p1"]')).not.toBeNull();
+    const link = row.querySelector<HTMLAnchorElement>('a[href="/device-profiles/profile/p1"]')!;
+    expect(link).not.toBeNull();
     expect(row.textContent).toContain(t("device_profiles.kind.pos"));
     expect(actions.getBoundingClientRect().right).toBeLessThanOrEqual(390);
     const scroll = table.shadowRoot!.querySelector<HTMLElement>(".scroll")!;
     expect(scroll.scrollWidth).toBeLessThanOrEqual(scroll.clientWidth);
+    const actionCell = actions.closest("td")!;
+    expect(actionCell.getBoundingClientRect().width).toBe(44);
+    expect(getComputedStyle(actionCell, "::before").borderInlineStartWidth).toBe("0px");
+    link.focus();
+    await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+    const focused = table.shadowRoot!.activeElement!;
+    expect(focused.getBoundingClientRect().left).toBeGreaterThanOrEqual(0);
+    const scope = t("device_profiles.every_zone_venue");
+    expect(row.textContent).not.toContain(scope);
+    const search = table.querySelector("wt-input")!.shadowRoot!.querySelector("input")!;
+    await userEvent.fill(search, scope);
+    await expect.poll(() => row.textContent).toContain(scope);
+    await userEvent.fill(search, "");
+    await expect.poll(() => row.textContent).not.toContain(scope);
     await expectNoA11yViolations(host);
   });
 

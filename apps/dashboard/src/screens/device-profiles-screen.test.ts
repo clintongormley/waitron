@@ -363,6 +363,8 @@ describe("device-profiles-screen list mode", () => {
     ...profiles[0]!,
     capabilities: [
       "clock-in",
+      "run-the-pass",
+      "show-expo",
       "open-cash-drawer",
       "hand-keyed-card-payment",
       "integrated-card-payment",
@@ -376,11 +378,20 @@ describe("device-profiles-screen list mode", () => {
     const before = currentLocale();
     onTestFinished(() => setLocale(before));
     setLocale("en-GB");
-    const terrace = { ...profiles[0]!, id: "p3", name: "Terrace phone", allowedZoneIds: ["z2"] };
+    const terrace = {
+      ...profiles[0]!,
+      id: "p3",
+      name: "Terrace phone",
+      allowedZoneIds: ["z2"],
+      capabilities: ["show-expo"],
+    };
     let finishNames!: (choices: ProfileScopeChoices) => void;
     const el = await mount(
       stubApi({
         listDeviceProfiles: vi.fn().mockResolvedValue([capableProfile, profiles[1], terrace]),
+        listProfileKitchenScreens: async () => [
+          { profileId: terrace.id, screens: { pass: { stationIds: null, zoneIds: null } } },
+        ],
         background: {
           getProfileScopeChoices: () =>
             new Promise<ProfileScopeChoices>((resolve) => {
@@ -411,6 +422,7 @@ describe("device-profiles-screen list mode", () => {
     );
     const summary = root.querySelector('[data-test="profile-caps-p1"]')!.textContent!;
     expect(summary).toBe("Orders · Cash · Cards · Receipts · Cash drawer · +1 more");
+    expect(root.querySelector('[data-test="profile-caps-p3"]')!.textContent).toBe("Pass");
     expect(table!.columns.find(({ key }) => key === "actions")!.pinned).toBe("end");
   });
 
@@ -444,6 +456,9 @@ describe("device-profiles-screen list mode", () => {
     await userEvent.fill(search, "Kitchen screen");
     await flush(el);
     expect(keys()).toEqual(["p2"]);
+    await userEvent.fill(search, "Pass button");
+    await flush(el);
+    expect(keys()).toEqual([]);
   });
 
   it("reads scope names passively and keeps the profile table usable if those names fail", async () => {
@@ -510,32 +525,41 @@ describe("device-profiles-screen list mode", () => {
     const grill: Station = {
       id: "grill",
       name: "Grill",
-      active: true,
+      active: false,
       isDefault: true,
       showsRestOfOrder: false,
       warmAfterMinutes: 5,
       overdueAfterMinutes: 10,
       forgottenAfterMinutes: 15,
     };
+    let finishStations!: (value: Station[]) => void;
+    let finishScreens!: (
+      value: Awaited<ReturnType<DashboardApi["listProfileKitchenScreens"]>>,
+    ) => void;
     const el = await mount(
       stubApi({
         listDeviceProfiles: async () => [kitchen],
-        listStations: async () => [grill],
-        listProfileKitchenScreens: async () => [
-          {
-            profileId: kitchen.id,
-            screens: {
-              station: { stationIds: [grill.id], zoneIds: null },
-              pass: { stationIds: null, zoneIds: null },
-            },
-          },
-        ],
+        listStations: () => new Promise((resolve) => (finishStations = resolve)),
+        listProfileKitchenScreens: () => new Promise((resolve) => (finishScreens = resolve)),
       }),
     );
     const root = profileListRoot(el);
-    expect(root.querySelector('[data-test="profile-scope-p2"]')!.textContent).toBe(
-      "Station: Grill · Pass: every station, every zone",
-    );
+    const scope = () => root.querySelector('[data-test="profile-scope-p2"]')!.textContent;
+    expect(scope()).toBe("Loading…");
+    finishScreens([
+      {
+        profileId: kitchen.id,
+        screens: {
+          station: { stationIds: [grill.id], zoneIds: null },
+          pass: { stationIds: null, zoneIds: null },
+        },
+      },
+    ]);
+    await flush(el);
+    expect(scope()).toBe("Station: loading… · Pass: every station, every zone");
+    finishStations([grill]);
+    await flush(el);
+    expect(scope()).toBe("Station: Grill (Deleted) · Pass: every station, every zone");
     expect(root.querySelector('[data-test="profile-caps-p2"]')!.textContent).toBe(
       "Mark ready · Hand over",
     );

@@ -58,8 +58,18 @@ export const phoneRowStyles = css`
   :host([phone-rows]) wt-data-table[wrap-to-fit] {
     --wt-table-cell-padding-inline: var(--wt-space-4);
   }
-  :host([phone-rows]) wt-data-table[wrap-to-fit]::part(table-head) {
+  :host([phone-rows]) wt-data-table[wrap-to-fit]::part(table-head):not(:focus-within) {
     ${visuallyHiddenStyles}
+  }
+  :host([phone-rows]) wt-data-table[wrap-to-fit]::part(phone-row-cell) {
+    padding-inline: 0;
+  }
+  :host([phone-rows]) wt-data-table[wrap-to-fit]::part(phone-row-cell)::before {
+    border-inline-start: 0;
+  }
+  :host([phone-rows]) wt-data-table[wrap-to-fit]::part(phone-row-top),
+  :host([phone-rows]) wt-data-table[wrap-to-fit]::part(phone-row-detail) {
+    padding-inline: var(--wt-space-4);
   }
   wt-data-table::part(phone-row-top) {
     display: flex;
