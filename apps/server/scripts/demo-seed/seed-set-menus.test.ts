@@ -4,7 +4,7 @@ import { floorZones, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { getCountryPack } from "@waitron/country-packs";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { placeInOrder, setMenuCopyOf } from "@waitron/shared";
+import { groupSetMenus, placeInOrder, setMenuCopyOf, stringToCents } from "@waitron/shared";
 import { listZoneOffers } from "@waitron/venue-service";
 import { listCourses } from "../../src/kitchen.js";
 import { seedDemoRestaurant } from "./seed.js";
@@ -140,11 +140,18 @@ it.each(["en", "es"] as const)("publishes the two lunch set menus in %s", async 
       "solomillo",
       "solomillo",
       "merluza-rebozada",
-    ].map((image, index) => ({
-      id: String(index),
-      productId: dish(special, image).productId,
-      variantId: null,
-    }));
+    ].map((image, index) => {
+      const { productId, countsAsCourseId, aLaCartePrices } = dish(special, image);
+      return {
+        id: String(index),
+        productId,
+        variantId: null,
+        courseId: countsAsCourseId!,
+        aLaCarteCents: stringToCents(aLaCartePrices![holder!.versionId]![productId]!),
+        extrasCents: 0,
+        eligible: true,
+      };
+    });
     const placed = placeInOrder(state, orderedDishes);
     expect(placed.unplaced).toEqual([]);
     expect(
@@ -158,5 +165,19 @@ it.each(["en", "es"] as const)("publishes the two lunch set menus in %s", async 
     const menuPrice = 2 * (day!.priceCents + extra!.priceCents);
     const supplements = placed.placed.reduce((sum, { priceCents }) => sum + priceCents, 0);
     expect(menuPrice + supplements).toBe(8200);
+
+    const grouped = groupSetMenus({
+      offers: copies,
+      dishes: orderedDishes,
+      discounts: [],
+      previous: null,
+    });
+    expect(grouped).toMatchObject({ exact: true, totalCents: 8100 });
+    expect(grouped.setMenus.map(({ offerId }) => offerId).sort()).toEqual(
+      [day!.id, day!.id, day!.id, extra!.id].sort(),
+    );
+    expect(grouped.dishes.map(({ chargeCents }) => chargeCents)).toEqual([
+      0, 0, 0, 0, 0, 800, 800, 0,
+    ]);
   });
 });
