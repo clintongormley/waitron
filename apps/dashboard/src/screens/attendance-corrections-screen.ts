@@ -33,9 +33,8 @@ import {
 } from "./attendance-finished-days.js";
 import {
   attendanceDisputeStyles,
-  dayEditorRows,
   renderDisputeComparison,
-} from "./attendance-day-editor.js";
+} from "./attendance-dispute-comparison.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
@@ -45,7 +44,8 @@ import {
   attendanceStatus as statusLabel,
   managerAttendanceHistory,
 } from "../widgets/attendance-history.js";
-import "../widgets/attendance-proposal-dialog.js";
+import "@waitron/dashboard-modules/hours-ui";
+import type { ManagerDay } from "@waitron/dashboard-modules/hours-ui";
 import "@waitron/ui/src/components/wt-number-stepper.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-input.js";
@@ -162,17 +162,13 @@ export class AttendanceCorrectionsScreen extends LitElement {
   @state() private actionError = "";
   @state() private reasonRefusal = "";
   @state() private editorOpen = false;
-  @state() private editorChanges: AttendanceChange[] = [];
-  @state() private editorRequested: AttendanceChange[] = [];
-  @state() private editorAnswersRequest = false;
+  @state() private editorDay: ManagerDay | null = null;
   @state() private uncertain = false;
   @state() private retry = false;
   #api?: AttendanceApi;
   #generation = 0;
   #initialized = false;
   #actionWait?: AbortController;
-  #editorRevision = "";
-  #editorReplaces?: string;
   #editorReturnFocus?: HTMLElement;
   #pending: AttendanceCommand | null = null;
   readonly #queries = new QueryController(
@@ -566,7 +562,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
     return this.busy || this.#pending !== null;
   }
   get #staleEditor(): boolean {
-    return this.editorOpen && this.#editorRevision !== this.view?.revision;
+    return this.editorOpen && this.editorDay?.view.revision !== this.view?.revision;
   }
   #select(event: CustomEvent<{ value: string }>, field: "personId" | "date"): void {
     event.stopPropagation();
@@ -604,7 +600,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
     this.date = item.date ?? wallClock(change.at, change.offsetMinutes).date;
     void this.#day();
   }
-  #edit(changes: AttendanceChange[], item?: CorrectionItem): void {
+  #edit(item?: CorrectionItem): void {
     if (
       !this.isConnected ||
       this.#blocked ||
@@ -612,29 +608,15 @@ export class AttendanceCorrectionsScreen extends LitElement {
       this.view.personId === this.lookups?.viewer.personId
     )
       return;
-    this.#editorRevision = this.view.revision;
-    this.#editorReplaces = item?.id;
     this.#editorReturnFocus = this.shadowRoot?.activeElement as HTMLElement | undefined;
-    this.editorRequested = item ? structuredClone(changes) : [];
-    this.editorAnswersRequest = item?.direction === "worker_request";
-    this.editorChanges = dayEditorRows(this.view, changes);
+    this.editorDay = {
+      view: structuredClone(this.view),
+      ...(item && { item: structuredClone(item) }),
+      name: this.#person(this.view.personId).split(" ")[0]!,
+    };
     this.actionError = "";
     this.reasonRefusal = "";
     this.editorOpen = true;
-  }
-  #editSelected(item: CorrectionItem): void {
-    this.#edit(
-      item.direction === "worker_request" ? item.changes : (item.workerVersion?.changes ?? []),
-      item,
-    );
-  }
-  #retime(entry: Entry): void {
-    this.#edit([
-      { target: { entryId: entry.entryId }, at: entry.eventAt, offsetMinutes: entry.offsetMinutes },
-    ]);
-  }
-  #missing(kinds: ("in" | "out" | "break_start" | "break_end")[]): void {
-    this.#edit(kinds.map((missingKind) => ({ target: { missingKind }, at: "", offsetMinutes: 0 })));
   }
   #canApprove(item: CorrectionItem): boolean {
     if (item.direction === "manager_proposal")
@@ -680,20 +662,22 @@ export class AttendanceCorrectionsScreen extends LitElement {
     if (
       !this.isConnected ||
       !this.editorOpen ||
+      !this.editorDay ||
       this.#blocked ||
       this.#staleEditor ||
-      !this.view ||
-      this.view.personId === this.lookups?.viewer.personId
+      this.editorDay.view.personId === this.lookups?.viewer.personId
     )
       return;
+    const { view, item } = this.editorDay;
     void this.#send({
       action: "propose",
       commandId: crypto.randomUUID(),
-      expectedRevision: this.#editorRevision,
-      personId: this.view.personId,
-      date: this.view.date,
-      ...(this.#editorReplaces !== undefined && { replaces: this.#editorReplaces }),
-      ...event.detail,
+      expectedRevision: view.revision,
+      personId: view.personId,
+      date: view.date,
+      ...(item && { replaces: item.id }),
+      changes: event.detail.changes,
+      reason: event.detail.reason,
     });
   }
   async #refresh(): Promise<void> {
@@ -928,7 +912,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
               </h2>
               ${this.view.record.entries.length === 0 ? html`<p>${t("attendance.no_times")}</p>` : nothing}
               <ul>
-                ${this.view.record.entries.map((projected) => html`${this.#history(projected.entry)}${projected.effective && projected.author.kind === "automatic" ? html`<li>${t("attendance.automatic_counted")}</li>` : nothing}${projected.confirmedByWorker ? html`<li>${t("attendance.confirmed_by_worker")}</li>` : nothing}${projected.selfApproved ? html`<li>${t("attendance.self_approved")}</li>` : nothing}${projected.effective && !ownDay ? html`<li><wt-button data-retime .disabled=${disabled} variant="primary" @click=${() => this.#retime(projected.entry)}>${t("attendance.propose")}</wt-button></li>` : nothing}`)}
+                ${this.view.record.entries.map((projected) => html`${this.#history(projected.entry)}${projected.effective && projected.author.kind === "automatic" ? html`<li>${t("attendance.automatic_counted")}</li>` : nothing}${projected.confirmedByWorker ? html`<li>${t("attendance.confirmed_by_worker")}</li>` : nothing}${projected.selfApproved ? html`<li>${t("attendance.self_approved")}</li>` : nothing}`)}
               </ul>
               ${this.view.items.map(
                 (item) =>
@@ -941,8 +925,8 @@ export class AttendanceCorrectionsScreen extends LitElement {
                   </article>`,
               )}
               ${selected?.status === "waiting-manager" && !selected.readyToApply ? html`<p>${t("attendance.sequence_blocked")}</p>` : nothing}
-              ${selected ? html`<div class="actions">${this.#canApprove(selected) ? html`<wt-button data-approve variant="primary" .disabled=${disabled} @click=${() => this.#settle("approve")}>${t(selected.status === "disputed" ? "attendance.take_worker_time" : "attendance.approve")}</wt-button>` : nothing}${!ownDay && (selected.status === "waiting-manager" || selected.status === "disputed") ? html`<wt-button data-edit-day variant="secondary" .disabled=${disabled} @click=${() => this.#editSelected(selected)}>${t("action.edit")}</wt-button>` : nothing}${this.#canDecline(selected) ? html`<wt-button data-decline variant="danger" .disabled=${disabled} @click=${() => this.#settle("decline")}>${t("attendance.decline")}</wt-button>` : nothing}</div>` : nothing}
-              ${ownDay ? html`<p><a data-own-hours href="/my-hours">${t("attendance.self_change")}</a></p>` : html`<div class="actions">${(["in", "out", "break_start", "break_end"] as const).map((kind) => html`<wt-button data-add-kind=${kind} variant="primary" .disabled=${disabled} @click=${() => this.#missing([kind])}>${t("attendance.add_missing")} · ${t(`clock.${kind}`)}</wt-button>`)}<wt-button data-add-shift variant="primary" .disabled=${disabled} @click=${() => this.#missing(["in", "out"])}>${t("attendance.add_shift")}</wt-button><wt-button data-add-break variant="primary" .disabled=${disabled} @click=${() => this.#missing(["break_start", "break_end"])}>${t("attendance.add_break")}</wt-button></div>`}
+              ${selected || !ownDay ? html`<div class="actions">${selected && this.#canApprove(selected) ? html`<wt-button data-approve variant="primary" .disabled=${disabled} @click=${() => this.#settle("approve")}>${t(selected.status === "disputed" ? "attendance.take_worker_time" : "attendance.approve")}</wt-button>` : nothing}${ownDay ? nothing : html`<wt-button data-edit-day variant="secondary" .disabled=${disabled} @click=${() => this.#edit(selected?.status === "waiting-manager" || selected?.status === "disputed" ? selected : undefined)}>${t("action.edit")}</wt-button>`}${selected && this.#canDecline(selected) ? html`<wt-button data-decline variant="danger" .disabled=${disabled} @click=${() => this.#settle("decline")}>${t("attendance.decline")}</wt-button>` : nothing}</div>` : nothing}
+              ${ownDay ? html`<p><a data-own-hours href="/my-hours">${t("attendance.self_change")}</a></p>` : nothing}
             </section>`
           : nothing
       }
@@ -967,26 +951,24 @@ export class AttendanceCorrectionsScreen extends LitElement {
       ></dashboard-attendance-export-dialog>
     </div>`;
     return html`${screen}
-      <dashboard-attendance-proposal-dialog
-        .view=${this.view}
+      <workforce-attendance-correction-dialog
+        dashboard
+        .locale=${currentLocale()}
+        .managerDay=${this.editorDay ?? undefined}
         .open=${this.editorOpen}
-        .workerName=${this.view ? this.#person(this.view.personId) : ""}
-        .requestedChanges=${this.editorRequested}
-        .answersRequest=${this.editorAnswersRequest}
-        .initialChanges=${this.editorChanges}
-        .timeZone=${this.view?.timeZone ?? "UTC"}
+        .timeZone=${this.editorDay?.view.timeZone ?? "UTC"}
         .busy=${this.busy}
         .blocked=${this.#pending !== null || this.#staleEditor}
         .recovery=${this.uncertain ? "uncertain" : this.retry ? "retry" : null}
         .reasonRefusal=${this.reasonRefusal}
         .error=${this.actionError || (this.#staleEditor ? t("attendance.stale") : "")}
-        @proposal-save=${this.#propose}
-        @proposal-cancel=${() => {
+        @correction-save=${this.#propose}
+        @correction-cancel=${() => {
           this.editorOpen = false;
         }}
         @retry-attendance=${() => void this.#retryRead()}
         @retry-attendance-command=${() => this.#retryCommand()}
-      ></dashboard-attendance-proposal-dialog>`;
+      ></workforce-attendance-correction-dialog>`;
   }
 }
 declare global {

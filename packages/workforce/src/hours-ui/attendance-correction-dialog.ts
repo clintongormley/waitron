@@ -737,7 +737,7 @@ export class AttendanceCorrectionDialog extends LitElement {
       >${manager ? this.#t("hours.save_to_worker", { name: manager.name }) : this.#t(worker ? "hours.ask_manager" : "attendance.save")}</wt-button
     >`;
     const retryRead =
-      this.recovery && (!fullScreen || worker)
+      this.recovery && (!fullScreen || worker || this.dashboard)
         ? html`<wt-button
             slot=${fullScreen ? nothing : "secondary"}
             data-retry-read

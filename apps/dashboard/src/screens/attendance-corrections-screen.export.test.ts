@@ -76,7 +76,7 @@ it.each([
     await new Promise(requestAnimationFrame);
     expect(m.root.querySelector("[data-export]")).toBeNull();
     await openDay(m.root);
-    expect(m.root.querySelector("[data-add-shift]")).toBeTruthy();
+    expect(m.root.querySelector("[data-edit-day]")).toBeTruthy();
   },
 );
 it("does not offer export on To approve or change its existing queue", async () => {
@@ -118,8 +118,8 @@ it("keeps an existing proposal draft when export is requested behind the modal",
   m.dialog.dispatchEvent(new CustomEvent("export-close"));
   await m.el.updateComplete;
   await openDay(m.root);
-  await click(m.root, "[data-retime]");
-  const editor = m.root.querySelector("dashboard-attendance-proposal-dialog")!;
+  await click(m.root, "[data-edit-day]");
+  const editor = m.root.querySelector("workforce-attendance-correction-dialog")!;
   await editor.updateComplete;
   await change(editor.shadowRoot!, "attendanceReason", "Keep this proposal");
   m.root.querySelector<HTMLElement>("[data-export]")!.click();

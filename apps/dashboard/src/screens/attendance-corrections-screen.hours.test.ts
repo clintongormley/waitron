@@ -42,7 +42,7 @@ it("opens the configured pay period, counted automatic hours and retained worker
   expect(view.shadowRoot!.querySelector("[data-total]")!.textContent).toContain("0 h 00 min");
   await openDay(m.root);
   expect(m.root.querySelector("[data-day]")!.textContent).toContain("Retained worker");
-  expect(m.root.querySelector("[data-add-shift]")).toBeTruthy();
+  expect(m.root.querySelector("[data-edit-day]")).toBeTruthy();
 });
 
 it("shows the monthly close date and saves a changed whole number of working days", async () => {
@@ -189,8 +189,8 @@ it("includes the year when a manager opens a day from another year", async () =>
 it("a worker response refreshes counted and frozen changes without replacing a staged manager proposal", async () => {
   const m = await mountManagerHours({ live: true });
   await openDay(m.root);
-  await click(m.root, "[data-retime]");
-  const editor = m.root.querySelector("dashboard-attendance-proposal-dialog")!;
+  await click(m.root, "[data-edit-day]");
+  const editor = m.root.querySelector("workforce-attendance-correction-dialog")!;
   await editor.updateComplete;
   await change(editor.shadowRoot!, "attendanceReason", "Keep this proposal");
   await editor.updateComplete;
@@ -214,7 +214,7 @@ it("a worker response refreshes counted and frozen changes without replacing a s
   await expect.poll(() => editor.blocked).toBe(true);
   expect(editor.shadowRoot!.querySelector("wt-textarea")!.value).toBe("Keep this proposal");
   editor.dispatchEvent(
-    new CustomEvent("proposal-save", {
+    new CustomEvent("correction-save", {
       detail: {
         changes: m.data.hours.people[0]!.hours.pending.items[0]!.changes,
         reason: "Keep this proposal",
@@ -246,8 +246,8 @@ it("summary recovery clears a read failure while an action refusal survives late
 it("a lost proposal recovers its receipt, closes the editor and reports a following refresh as a read failure", async () => {
   const m = await mountManagerHours();
   await openDay(m.root);
-  await click(m.root, "[data-retime]");
-  const editor = m.root.querySelector("dashboard-attendance-proposal-dialog")!;
+  await click(m.root, "[data-edit-day]");
+  const editor = m.root.querySelector("workforce-attendance-correction-dialog")!;
   await editor.updateComplete;
   await change(editor.shadowRoot!, "attendanceReason", "Closed late");
   await change(editor.shadowRoot!, "attendanceTime0", "19:30");
@@ -317,8 +317,8 @@ it.each(["light", "dark"] as const)(
 it("retries an absent proposal receipt with the original UUID and body", async () => {
   const m = await mountManagerHours();
   await openDay(m.root);
-  await click(m.root, "[data-retime]");
-  const editor = m.root.querySelector("dashboard-attendance-proposal-dialog")!;
+  await click(m.root, "[data-edit-day]");
+  const editor = m.root.querySelector("workforce-attendance-correction-dialog")!;
   await editor.updateComplete;
   await change(editor.shadowRoot!, "attendanceReason", "Finish was later");
   await change(editor.shadowRoot!, "attendanceTime0", "19:30");

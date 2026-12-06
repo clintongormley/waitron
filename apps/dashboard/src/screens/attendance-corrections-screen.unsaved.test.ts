@@ -55,9 +55,9 @@ it("navigation and Escape use the app's leave choice for the manager's edited pr
     .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "2026-10-14" } }));
   await screen.updateComplete;
   await userEvent.click(screen.shadowRoot!.querySelector<HTMLElement>("[data-open-day]")!);
-  await expect.poll(() => screen.shadowRoot!.querySelector("[data-add-shift]")).not.toBeNull();
-  await userEvent.click(screen.shadowRoot!.querySelector<HTMLElement>("[data-add-shift]")!);
-  const form = screen.shadowRoot!.querySelector("dashboard-attendance-proposal-dialog")!;
+  await expect.poll(() => screen.shadowRoot!.querySelector("[data-edit-day]")).not.toBeNull();
+  await userEvent.click(screen.shadowRoot!.querySelector<HTMLElement>("[data-edit-day]")!);
+  const form = screen.shadowRoot!.querySelector("workforce-attendance-correction-dialog")!;
   await form.updateComplete;
   const reason = form.shadowRoot!.querySelector("wt-textarea")!;
   await reason.updateComplete;
@@ -87,12 +87,12 @@ it("navigation and Escape use the app's leave choice for the manager's edited pr
   await choice.updateComplete;
   expect(choice.open).toBe(true);
   const closed = new Promise((resolve) =>
-    form.addEventListener("proposal-cancel", resolve, { once: true }),
+    form.addEventListener("correction-cancel", resolve, { once: true }),
   );
   await userEvent.click(choice.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!);
   await closed;
   expect(form.open).toBe(false);
-  await userEvent.click(screen.shadowRoot!.querySelector<HTMLElement>("[data-add-shift]")!);
+  await userEvent.click(screen.shadowRoot!.querySelector<HTMLElement>("[data-edit-day]")!);
   await form.updateComplete;
   expect(form.open).toBe(true);
   expect(form.shadowRoot!.querySelector("wt-textarea")!.value).toBe("");

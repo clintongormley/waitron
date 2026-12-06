@@ -64,13 +64,22 @@ describe.each(["light", "dark"] as const)("attendance queue in %s", (theme) => {
               await el.updateComplete;
               el.shadowRoot!.querySelector<HTMLElement>("[data-open-day]")!.click();
               await expect
-                .poll(() => el.shadowRoot!.querySelector("[data-add-shift]"))
+                .poll(() => el.shadowRoot!.querySelector("[data-edit-day]"))
                 .not.toBeNull();
-              el.shadowRoot!.querySelector<HTMLElement>("[data-add-shift]")!.click();
+              el.shadowRoot!.querySelector<HTMLElement>("[data-edit-day]")!.click();
               await el.updateComplete;
-              const editor = el.shadowRoot!.querySelector("dashboard-attendance-proposal-dialog")!;
+              const editor = el.shadowRoot!.querySelector(
+                "workforce-attendance-correction-dialog",
+              )!;
               await editor.updateComplete;
-              expect(editor.shadowRoot!.querySelector("h1")).not.toBeNull();
+              expect(editor.shadowRoot!.querySelector("wt-top-bar")?.heading).toBeTruthy();
+              [...editor.shadowRoot!.querySelectorAll<HTMLElement>("wt-button.shift-action")]
+                .at(-1)!
+                .click();
+              await editor.updateComplete;
+              expect(
+                editor.shadowRoot!.querySelectorAll('wt-input[type="time"]').length,
+              ).toBeGreaterThanOrEqual(2);
               expect(editor.open).toBe(true);
             }
             await expectNoA11yViolations(host);

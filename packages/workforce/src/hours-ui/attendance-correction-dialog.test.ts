@@ -247,6 +247,26 @@ it("keeps an amended overnight clock-out on the day after the shift starts", asy
   ]);
 });
 
+it("lets a manager move the clock-out of a recorded overnight shift and sends only that time", async () => {
+  const view = dayWithShifts();
+  const [start, end] = ["2026-01-05T20:00:00.000Z", "2026-01-05T23:30:00.000Z"];
+  view.record.entries[2]!.entry.eventAt = start;
+  view.record.entries[3]!.entry.eventAt = end;
+  view.record.sessions[1] = { ...view.record.sessions[1]!, startedAt: start, endedAt: end };
+  const { el } = await mount({ managerDay: { name: "Javier", view } });
+  const date = field(el, "attendanceDate3") as HTMLElementTagNameMap["wt-input"];
+  expect(date.value).toBe("2026-01-06");
+  expect((field(el, "attendanceTime3") as HTMLElementTagNameMap["wt-input"]).value).toBe("00:30");
+  const sent = watch(el);
+  await fill(el, "attendanceTime3", "01:15");
+  expect(date.value).toBe("2026-01-06");
+  await fill(el, "attendanceReason", "Closed after midnight");
+  await userEvent.click(save(el));
+  expect(sent.map((event) => event.detail.changes)).toEqual([
+    [{ target: { entryId: "time-3" }, at: "2026-01-06T00:15:00.000Z", offsetMinutes: 60 }],
+  ]);
+});
+
 describe("attendance correction time and reason", () => {
   it("recovery keeps the draft blocked while offering reads and only an explicit known-absent retry", async () => {
     const { el } = await mount({ blocked: true, recovery: "uncertain" });
