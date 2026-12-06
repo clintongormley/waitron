@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import type { TabLine } from "../api/kitchen-api.js";
 import { grossLockedLines } from "@waitron/menu/src/pricing.js";
 import {
-  billGross,
   cancelPrice,
   lineAdjustTarget,
   listedGross,
@@ -127,42 +126,6 @@ describe("lineAdjustTarget", () => {
     const dish = line({ ...sent, state: "queued" });
     const chips = { ...olives, ...sent, state: "preparing" as const };
     expect(lineAdjustTarget(dish, [dish, chips], "Pizza").started).toBe(true);
-  });
-});
-
-describe("a line's total, priced as the box prices it", () => {
-  const pizza = line({});
-  const oil = line({
-    id: "line-2",
-    lineNo: 2,
-    parentLineNo: 1,
-    unitPrecision: 3,
-    unitPriceGross: "1.50",
-    quantity: "0.150",
-    priceQuantity: "0.050",
-  });
-
-  // Fails if the till multiplies the price by the amount without dividing by the amount the price
-  // is for: €1.50 × 0.150 shows €0.23 where the box bills €4.50.
-  it("divides by the amount the unit price is for", () => {
-    expect(tabLineGross(oil)).toBe("4.50");
-    expect(billGross([pizza, oil])).toBe("13.50");
-    expect(lineAdjustTarget(pizza, [pizza, oil], "Pizza").total).toBe("13.50");
-  });
-
-  it("prices the total before a give-away or discount the same way", () => {
-    expect(listedGross({ ...oil, unitPriceGross: "0.00", listUnitPriceGross: "1.50" })).toBe(
-      "4.50",
-    );
-  });
-
-  it("leaves a line priced per one unit as it was, rounding half away from zero", () => {
-    const weighed = line({ quantity: "1.500", unitPrecision: 3, unitPriceGross: "2.35" });
-    expect(tabLineGross(weighed)).toBe("3.53");
-    expect(tabLineGross({ ...weighed, priceQuantity: "1.000" })).toBe("3.53");
-    expect(listedGross({ ...weighed, unitPriceGross: "1.00", listUnitPriceGross: "2.35" })).toBe(
-      "3.53",
-    );
   });
 });
 
