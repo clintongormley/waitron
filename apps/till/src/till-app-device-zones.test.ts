@@ -2577,7 +2577,7 @@ describe("a handheld's zones", () => {
       const { el } = await mountHandheld(noZones, "phone-portrait", {
         listDefaultZoneOffers: refusedOffers(),
         findBillOptions: vi.fn().mockResolvedValue(billOptions),
-        listInvoiceCorrections: vi.fn().mockResolvedValue([]),
+        listInvoiceCorrections: vi.fn().mockResolvedValue({ corrections: [], waitingRefunds: [] }),
         listBills: vi.fn().mockResolvedValue(listPage([])),
       });
       await vi.waitFor(() => expect(empty(el)).not.toBeNull());
@@ -4372,7 +4372,9 @@ describe("a handheld's zones", () => {
           saveDraft: drafts.saveDraft,
           submitDraft: drafts.submitDraft,
           findBillOptions: vi.fn().mockResolvedValue(billOptions),
-          listInvoiceCorrections: vi.fn().mockResolvedValue([]),
+          listInvoiceCorrections: vi
+            .fn()
+            .mockResolvedValue({ corrections: [], waitingRefunds: [] }),
           listBills: vi.fn().mockResolvedValue(listPage()),
         });
         el.parentElement!.id = "app";

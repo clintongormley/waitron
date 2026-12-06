@@ -61,10 +61,12 @@ export const resolvedDates = {
 export function findBillApi(
   answer?: (url: URL, signal?: AbortSignal | null) => Promise<Response>,
   corrections: unknown[] = [],
+  waitingRefunds: unknown[] = [],
 ) {
   const fetcher = vi.fn<typeof fetch>(async (url, init) => {
     const parsed = new URL(String(url), location.origin);
-    if (parsed.pathname === "/api/invoice-corrections") return json({ corrections });
+    if (parsed.pathname === "/api/invoice-corrections")
+      return json({ corrections, waitingRefunds });
     if (answer) return answer(parsed, init?.signal);
     return json(
       parsed.pathname.endsWith("options")

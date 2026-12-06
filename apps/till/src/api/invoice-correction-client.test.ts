@@ -53,11 +53,14 @@ it("files a correction with the split shown, and closes one, each with the PIN w
   ]);
 });
 
-it("lists the open corrections, passing the signal", async () => {
-  const corrections = [{ id: "correction-1", saleId: "sale-1", state: "open", left: "4.05" }];
-  const fetcher = vi.fn().mockResolvedValue(response({ corrections }));
+it("lists the open corrections and the card refunds still waiting, passing the signal", async () => {
+  const listed = {
+    corrections: [{ id: "correction-1", saleId: "sale-1", state: "open", left: "4.05" }],
+    waitingRefunds: [{ id: "refund-1", saleId: "sale-2", state: "pending" }],
+  };
+  const fetcher = vi.fn().mockResolvedValue(response(listed));
   const signal = new AbortController().signal;
-  expect(await new TillApi("", fetcher).listInvoiceCorrections({ signal })).toEqual(corrections);
+  expect(await new TillApi("", fetcher).listInvoiceCorrections({ signal })).toEqual(listed);
   expect(fetcher).toHaveBeenCalledExactlyOnceWith("/api/invoice-corrections", {
     method: "GET",
     credentials: "include",

@@ -1,11 +1,15 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles } from "@waitron/ui";
-import { formatAbsoluteDate, formatMoney } from "@waitron/shared";
+import { addDecimal, decimal, formatAbsoluteDate, formatMoney } from "@waitron/shared";
 import { actionChoiceStyles } from "@waitron/ui/src/components/wt-row-actions.js";
 import { choiceChip, choiceChipStyles } from "@waitron/ui/src/components/choice-chip.js";
 import type { TillApi } from "../api/client.js";
-import type { OpenInvoiceCorrection } from "../api/invoice-correction-types.js";
+import type {
+  OpenInvoiceCorrection,
+  RefundsUnderWay,
+  WaitingCardRefund,
+} from "../api/invoice-correction-types.js";
 import type {
   BillRow,
   FindBillDates,
@@ -43,6 +47,8 @@ const presets = [
 ] as const;
 const kinds = ["any", "sale", "full-invoice", "corrective", "refund"] as const;
 const label = (key: string) => t(`find_page.${key}` as StringKey);
+const refundTotal = (refund: WaitingCardRefund) =>
+  addDecimal(decimal(refund.appliedAmount), decimal(refund.tipAmount));
 function validDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(`${value}T00:00:00Z`);
@@ -151,7 +157,7 @@ export class TillFindBillScreen extends LitElement {
   @state() private listError: "list" | "more" | null = null;
   #page = 0;
   #opened?: string;
-  @state() private corrections: OpenInvoiceCorrection[] = [];
+  @state() private underWay: RefundsUnderWay = { corrections: [], waitingRefunds: [] };
   @state() private correctionsError = false;
   #correctionsController?: AbortController;
   @state() private owed: BillRow[] = [];
@@ -182,7 +188,7 @@ export class TillFindBillScreen extends LitElement {
         this.optionsError = "";
         this.owed = [];
         this.owedMore = false;
-        this.corrections = [];
+        this.underWay = { corrections: [], waitingRefunds: [] };
       }
       if (this.active && this.api) {
         if (this.options) void this.#reread();
@@ -339,8 +345,8 @@ export class TillFindBillScreen extends LitElement {
     if (!this.active || !this.api) return;
     const controller = (this.#correctionsController = new AbortController());
     try {
-      const corrections = await this.api.listInvoiceCorrections({ signal: controller.signal });
-      if (controller === this.#correctionsController) this.corrections = corrections;
+      const underWay = await this.api.listInvoiceCorrections({ signal: controller.signal });
+      if (controller === this.#correctionsController) this.underWay = underWay;
     } catch {
       if (controller === this.#correctionsController) this.correctionsError = true;
     }
@@ -352,9 +358,16 @@ export class TillFindBillScreen extends LitElement {
       amount: formatMoney(waiting ? correction.pending : correction.left, currentLocale()),
     });
   }
+  #refundDetail(refund: WaitingCardRefund): string {
+    return fill(label("refund_waiting"), {
+      invoice: refund.invoiceNumber,
+      amount: formatMoney(refundTotal(refund), currentLocale()),
+    });
+  }
   #correctionsList(timeZone: string) {
-    const corrections = this.corrections;
-    if (corrections.length === 0 && !this.correctionsError) return nothing;
+    const { corrections, waitingRefunds } = this.underWay;
+    const count = corrections.length + waitingRefunds.length;
+    if (count === 0 && !this.correctionsError) return nothing;
     return html`<div class="strip-group" data-corrections>
       ${
         this.correctionsError
@@ -371,24 +384,40 @@ export class TillFindBillScreen extends LitElement {
           : nothing
       }
       ${
-        corrections.length === 0
+        count === 0
           ? nothing
           : findBillStrip({
               name: "refunds-strip",
               title: countText(
-                corrections.length,
+                count,
                 "find_page.refunds_under_way",
                 "find_page.refunds_under_way_one",
               ),
-              detail: this.#correctionDetail(corrections[0]!),
+              detail:
+                corrections.length > 0
+                  ? this.#correctionDetail(corrections[0]!)
+                  : this.#refundDetail(waitingRefunds[0]!),
               heading: label("corrections"),
               rows: html`<div role="menu" aria-label=${label("corrections")}>
                 ${corrections.map((correction) =>
                   findBillSheetRow(
                     refundLines(correction, timeZone),
                     this.busy,
-                    () => this.#emit("find-correction-open", { correction }),
+                    () => this.#emit("find-correction-open", { saleId: correction.saleId }),
                     { correction: correction.id },
+                  ),
+                )}
+                ${waitingRefunds.map((refund) =>
+                  findBillSheetRow(
+                    {
+                      label: fill(label("refund_row_card_waiting"), {
+                        invoice: refund.invoiceNumber,
+                      }),
+                      value: formatMoney(refundTotal(refund), currentLocale()),
+                    },
+                    this.busy,
+                    () => this.#emit("find-correction-open", { saleId: refund.saleId }),
+                    { refund: refund.id },
                   ),
                 )}
               </div>`,

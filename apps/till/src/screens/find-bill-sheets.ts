@@ -103,13 +103,14 @@ export function findBillSheetRow(
   row: { label: string; value: string },
   disabled: boolean,
   open: () => void,
-  data: { correction?: string; bill?: string },
+  data: { correction?: string; refund?: string; bill?: string },
 ) {
   return html`<button
     type="button"
     role="menuitem"
     data-row-choice
     data-correction=${ifDefined(data.correction)}
+    data-refund=${ifDefined(data.refund)}
     data-bill=${ifDefined(data.bill)}
     ?disabled=${disabled}
     @click=${open}

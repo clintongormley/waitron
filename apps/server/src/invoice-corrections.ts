@@ -1,4 +1,4 @@
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, notExists, sql } from "drizzle-orm";
 import { findAdjustmentReason } from "@waitron/adjustments";
 import {
   formatInvoiceNumber,
@@ -13,9 +13,11 @@ import {
 import {
   billAdvances,
   billPayments,
+  invoiceCorrectionRefunds,
   invoiceCorrections,
   invoiceSeries,
   readLiveSeriesIdTx,
+  refunds,
   sales,
   saleSettlements,
   type InvoiceCorrectionAllocation,
@@ -483,6 +485,47 @@ export async function listOpenInvoiceCorrections(
   );
   return rows.map(({ row, code, number }) => ({
     ...summaryFrom(row, legs.get(row.id)!).view,
+    invoiceNumber: formatInvoiceNumber(code, number),
+  }));
+}
+
+/** The connected card refunds of an invoice `inZones` admits still waiting on the card company,
+ * sent or not, that no open correction lists as its leg; oldest first. */
+export async function listWaitingCardRefunds(
+  tx: Transaction,
+  inZones?: OrderZoneCondition,
+): Promise<(TenderRefundView & { invoiceNumber: string })[]> {
+  const rows = await tx
+    .select({ row: refunds, code: invoiceSeries.code, number: sales.invoiceNumber })
+    .from(refunds)
+    .innerJoin(sales, eq(sales.id, refunds.saleId))
+    .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
+    .where(
+      and(
+        eq(refunds.state, "pending"),
+        eq(refunds.method, "card"),
+        eq(refunds.manual, false),
+        notExists(
+          tx
+            .select({ one: sql`1` })
+            .from(invoiceCorrectionRefunds)
+            .innerJoin(
+              invoiceCorrections,
+              eq(invoiceCorrections.id, invoiceCorrectionRefunds.invoiceCorrectionId),
+            )
+            .where(
+              and(
+                eq(invoiceCorrectionRefunds.tenderRefundId, refunds.id),
+                eq(invoiceCorrections.state, "open"),
+              ),
+            ),
+        ),
+        inZones === undefined ? sql`1` : saleScopeInZones(sql`${refunds.saleId}`, inZones),
+      ),
+    )
+    .orderBy(asc(refunds.createdAt), asc(refunds.id));
+  return rows.map(({ row, code, number }) => ({
+    ...toTenderRefundView(row),
     invoiceNumber: formatInvoiceNumber(code, number),
   }));
 }

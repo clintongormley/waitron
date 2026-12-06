@@ -44,6 +44,15 @@ export type OpenInvoiceCorrection = Omit<InvoiceCorrectionView, "fileNow"> & {
   invoiceNumber: string;
 };
 
+/** A card refund still waiting on the card company that no open correction lists, as Find bill
+ * lists it. */
+export type WaitingCardRefund = TenderRefundView & { invoiceNumber: string };
+
+export interface RefundsUnderWay {
+  corrections: OpenInvoiceCorrection[];
+  waitingRefunds: WaitingCardRefund[];
+}
+
 export interface InvoiceCorrectionCashGiven {
   correction: InvoiceCorrectionView;
   refunds: TenderRefundView[];

@@ -350,7 +350,7 @@ describe("till-app: Pay's device sheet on a till at 1280 × 800", () => {
       onTill({
         getTablesState: vi.fn().mockResolvedValue([{ ...heldTable(), zonePolicy: {} }]),
         findBillOptions: vi.fn().mockResolvedValue(billOptions),
-        listInvoiceCorrections: vi.fn().mockResolvedValue([]),
+        listInvoiceCorrections: vi.fn().mockResolvedValue({ corrections: [], waitingRefunds: [] }),
         listBills: vi.fn().mockResolvedValue(listPage([found])),
         getFindBill: vi.fn().mockResolvedValue(found),
         getBillBalance: vi

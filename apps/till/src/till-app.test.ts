@@ -523,7 +523,7 @@ function stubApi(overrides: Record<string, unknown> = {}): TillApi {
     })),
     getTill: vi.fn().mockResolvedValue(till),
     findBillOptions: vi.fn().mockResolvedValue(billOptions),
-    listInvoiceCorrections: vi.fn().mockResolvedValue([]),
+    listInvoiceCorrections: vi.fn().mockResolvedValue({ corrections: [], waitingRefunds: [] }),
     listBills: vi.fn().mockResolvedValue(listPage()),
     listTransactions: vi
       .fn()
@@ -27024,7 +27024,7 @@ describe("A737 Find a bill page", () => {
   async function open(overrides: Record<string, unknown> = {}) {
     const { el } = await mountApp({
       findBillOptions: vi.fn().mockResolvedValue(billOptions),
-      listInvoiceCorrections: vi.fn().mockResolvedValue([]),
+      listInvoiceCorrections: vi.fn().mockResolvedValue({ corrections: [], waitingRefunds: [] }),
       listBills: vi.fn().mockResolvedValue(listPage()),
       listTransactions: vi
         .fn()
@@ -27300,7 +27300,7 @@ describe("A737 Find a bill page", () => {
     history.replaceState(null, "", "/pos/tabs/counter/view/find-bill");
     const { el } = await mountApp({
       findBillOptions: vi.fn().mockResolvedValue(billOptions),
-      listInvoiceCorrections: vi.fn().mockResolvedValue([]),
+      listInvoiceCorrections: vi.fn().mockResolvedValue({ corrections: [], waitingRefunds: [] }),
       listBills: vi.fn().mockResolvedValue(listPage()),
     });
     await toCounter(el);
@@ -27411,7 +27411,7 @@ describe("A737 Find a bill page", () => {
       );
       const { el } = await mountApp({
         findBillOptions: vi.fn().mockResolvedValue(billOptions),
-        listInvoiceCorrections: vi.fn().mockResolvedValue([]),
+        listInvoiceCorrections: vi.fn().mockResolvedValue({ corrections: [], waitingRefunds: [] }),
         listBills: vi.fn().mockResolvedValue(listPage([])),
         listTransactions: vi.fn(async (query: { page: number }) => ({
           ...listPage(query.page === 0 ? sales.slice(0, 50) : sales.slice(50), 51, query.page),
@@ -28818,9 +28818,7 @@ describe("A737 post-invoice refund integration", () => {
       await flush(el);
       vi.mocked(currentApi.getTransactionReceipt).mockClear();
 
-      emit(view, "find-correction-open", {
-        correction: { id: "correction-1", saleId: "sale-1" },
-      });
+      emit(view, "find-correction-open", { saleId: "sale-1" });
       await vi.waitFor(() => expect(giveBack(el)).not.toBeNull());
       expect(currentApi.getTransactionReceipt).toHaveBeenCalledWith("sale-1", expect.anything());
       expect(ticket(el)).not.toBeNull();
