@@ -315,6 +315,8 @@ export const en = {
   "full_invoice.make": "Make it a full invoice",
   "full_invoice.make_hint": "for a company",
   "full_invoice.show": "Open the full invoice",
+  "receipt_screen.print_again": "Print again",
+  "receipt_screen.refund_up_to": "up to {amount}",
   "full_invoice.made_printing": "Full invoice {number} for {name} is printing.",
   "full_invoice.made_held": "Full invoice {number} for {name} is waiting at {printer}.",
   "full_invoice.made_emailing": "Full invoice {number} for {name} is being emailed to {address}.",
@@ -3278,6 +3280,8 @@ export const es: Record<StringKey, string> = {
   "full_invoice.make": "Pasar a factura completa",
   "full_invoice.make_hint": "para una empresa",
   "full_invoice.show": "Abrir la factura completa",
+  "receipt_screen.print_again": "Imprimir otra vez",
+  "receipt_screen.refund_up_to": "hasta {amount}",
   "full_invoice.made_printing": "La factura completa {number} para {name} se está imprimiendo.",
   "full_invoice.made_held": "La factura completa {number} para {name} está esperando en {printer}.",
   "full_invoice.made_emailing":

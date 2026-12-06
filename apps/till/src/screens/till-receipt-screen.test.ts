@@ -1,0 +1,362 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { page } from "vitest/browser";
+import { formatMoney } from "@waitron/shared";
+import type { WtTopBar } from "@waitron/ui";
+import { equipmentItem, roleOf } from "../../test/pay-equipment-fixtures.js";
+import { transactionRow } from "../../test/find-bill-fixtures.js";
+import { foundLine } from "./find-bill-row.js";
+import { clockTime, fill, setLocale, t } from "../i18n/t.js";
+import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import type { TillSaleResult } from "../api/payments-api.js";
+import type { RefundableTender } from "../api/tender-refund-types.js";
+import { refundLeft } from "./till-receipt-screen.js";
+import { TillTicketView } from "./till-ticket-view.js";
+
+const result: TillSaleResult = {
+  receiptTrim: {},
+  venueAddress: [],
+  receiptSettings: { printAddress: false },
+  orderLabel: "Table 6",
+  orderNumber: 41,
+  invoiceNumber: "A/1",
+  invoiceType: "F2",
+  issuedAt: "2026-08-05T12:34:56.000Z",
+  total: "9.40",
+  vatBreakdown: [{ rate: "10.00", base: "8.55", tax: "0.85" }],
+  lines: [{ descriptions: { "es-ES": "Café", en: "Coffee" }, quantity: "2", gross: "9.40" }],
+  tender: { method: "cash", change: "0.60" },
+  qr: "https://example.test/qr",
+  receiptPreview: [
+    { kind: "text", text: "Casa Delgado", indent: 0 },
+    { kind: "rule" },
+    { kind: "amount", caption: "2 Café", amount: "9,40", indent: 0 },
+  ],
+};
+
+const tender = (over: Partial<RefundableTender>): RefundableTender => ({
+  tenderId: "t1",
+  method: "cash",
+  last4: null,
+  appliedRemaining: "0.00",
+  tipRemaining: "0.00",
+  pendingRefundId: null,
+  manual: false,
+  ...over,
+});
+
+type Tile = HTMLElement & { label: string; updateComplete: Promise<unknown> };
+
+const mountFound = (over: Partial<TillTicketView> = {}, theme?: "light" | "dark") =>
+  mountWidget<TillTicketView>(
+    "till-ticket-view",
+    { result, historical: true, invoiceLocale: "es-ES", ...over },
+    theme,
+  );
+
+const topBar = (el: TillTicketView) => el.shadowRoot!.querySelector<WtTopBar>("wt-top-bar")!;
+const tile = (el: TillTicketView, selector: string) =>
+  el.shadowRoot!.querySelector<Tile>(`wt-choice-tile${selector}`);
+const hintOf = async (row: Tile) => {
+  await row.updateComplete;
+  return row.shadowRoot!.querySelector('[part="hint"]')?.textContent ?? "";
+};
+const iconOf = (row: Element) =>
+  row.querySelector('wt-icon[slot="leading"]')?.getAttribute("name") ?? null;
+const offer = (el: TillTicketView) => el.shadowRoot!.querySelector("till-receipt-full-invoice");
+const preview = { number: "A/1", total: "9.40", lines: [], operationDay: "2026-08-05" };
+
+afterEach(() => {
+  cleanupWidgets();
+  setLocale("en-GB");
+});
+
+describe("the receipt screen's top bar", () => {
+  it("heads a receipt found in Find a bill with its number over the row's place, time and person, back to Find a bill", async () => {
+    const { el } = await mountFound({ found: "Table 4 · 22:58 · Ana" });
+    const bar = topBar(el);
+    expect(bar.heading).toBe("A/1");
+    expect(bar.subtitle).toBe("Table 4 · 22:58 · Ana");
+    expect(bar.backLabel).toBe(t("find_bill.title"));
+    expect(bar.hasAttribute("data-back-to-find-bill")).toBe(true);
+    await bar.updateComplete;
+    expect(bar.shadowRoot!.querySelector('[part="subtitle"]')!.textContent).toBe(
+      "Table 4 · 22:58 · Ana",
+    );
+  });
+
+  it("has no line under the number when the receipt was opened some other way, and says Back when it goes back there", async () => {
+    const { el } = await mountFound({ backKey: "action.back" });
+    const bar = topBar(el);
+    await bar.updateComplete;
+    expect(bar.heading).toBe("A/1");
+    expect(bar.shadowRoot!.querySelector('[part="subtitle"]')).toBeNull();
+    expect(bar.backLabel).toBe(t("action.back"));
+  });
+
+  it("is worded from the Spanish strings in Spanish", async () => {
+    setLocale("es-ES");
+    const { el } = await mountFound();
+    expect(topBar(el).backLabel).toBe(t("find_bill.title", "es-ES"));
+  });
+
+  it("is not drawn on a new sale's receipt", async () => {
+    const { el } = await mountFound({ historical: false });
+    expect(el.shadowRoot!.querySelector("wt-top-bar")).toBeNull();
+    expect(el.shadowRoot!.querySelector("wt-full-screen-panel")).toBeNull();
+  });
+});
+
+describe("the receipt screen's paper", () => {
+  it.each(["light", "dark"] as const)(
+    "draws the receipt on a card in a monospace face with dashed rules (%s)",
+    async (theme) => {
+      const { el } = await mountFound({}, theme);
+      const paper = el.shadowRoot!.querySelector<HTMLElement>(".ticket")!;
+      const probe = document.createElement("div");
+      probe.style.cssText =
+        "font-family: var(--wt-font-family-mono); font-size: var(--wt-font-size-sm); border-radius: var(--wt-radius-sm); background: var(--wt-color-surface); border-top: 1px solid var(--wt-color-border); box-shadow: var(--wt-shadow-1)";
+      paper.parentElement!.append(probe);
+      const want = getComputedStyle(probe);
+      const got = getComputedStyle(paper);
+      expect(got.fontFamily).toBe(want.fontFamily);
+      expect(got.fontSize).toBe(want.fontSize);
+      expect(got.borderTopLeftRadius).toBe(want.borderTopLeftRadius);
+      expect(got.backgroundColor).toBe(want.backgroundColor);
+      expect(got.borderTopWidth).toBe("1px");
+      expect(got.borderTopColor).toBe(want.borderTopColor);
+      expect(got.boxShadow).toBe(want.boxShadow);
+      probe.remove();
+      const rule = getComputedStyle(paper.querySelector("hr")!);
+      expect(rule.borderTopStyle).toBe("dashed");
+      expect(rule.borderTopWidth).toBe("1px");
+    },
+  );
+
+  it.each(["light", "dark"] as const)(
+    "keeps the paper inside the screen on a phone, with the rows under it reaching a little past its edges (%s)",
+    async (theme) => {
+      const width = window.innerWidth;
+      const height = window.innerHeight;
+      await page.viewport(390, 844);
+      try {
+        const { el } = await mountFound(
+          {
+            refundable: true,
+            fullInvoiceApi: { previewFullInvoice: vi.fn().mockResolvedValue(preview) },
+            saleId: "sale-1",
+          },
+          theme,
+        );
+        await vi.waitFor(() =>
+          expect(offer(el)?.shadowRoot!.querySelector("[data-full-invoice-make]")).not.toBeNull(),
+        );
+        const paper = el.shadowRoot!.querySelector(".ticket")!.getBoundingClientRect();
+        const space = parseFloat(
+          getComputedStyle(el).getPropertyValue("--wt-space-1").trim() || "4",
+        );
+        expect(paper.left).toBeGreaterThan(0);
+        expect(paper.right).toBeLessThan(390);
+        for (const row of [
+          el.shadowRoot!.querySelector("[data-test=reprint]")!,
+          el.shadowRoot!.querySelector("[data-give-back]")!,
+          offer(el)!.shadowRoot!.querySelector("[data-full-invoice-make]")!,
+        ]) {
+          const box = row.getBoundingClientRect();
+          expect(box.left).toBeCloseTo(paper.left - space, 0);
+          expect(box.right).toBeCloseTo(paper.right + space, 0);
+          expect(box.top).toBeGreaterThan(paper.top);
+        }
+        cleanupWidgets();
+        const refused = await mountFound(
+          {
+            fullInvoiceApi: {
+              previewFullInvoice: vi
+                .fn()
+                .mockRejectedValue({ code: "sale.reissue_not_admitted", reason: "nothing_left" }),
+            },
+            saleId: "sale-1",
+          },
+          theme,
+        );
+        await vi.waitFor(() =>
+          expect(
+            offer(refused.el)?.shadowRoot!.querySelector("[data-full-invoice-refused]"),
+          ).not.toBeNull(),
+        );
+        const reprint = refused.el
+          .shadowRoot!.querySelector("[data-test=reprint]")!
+          .getBoundingClientRect();
+        expect(
+          offer(refused.el)!
+            .shadowRoot!.querySelector("[data-full-invoice-refused]")!
+            .getBoundingClientRect().left,
+        ).toBe(reprint.left);
+      } finally {
+        await page.viewport(width, height);
+      }
+    },
+  );
+
+  it("puts the line saying how a full invoice went above the paper, inset as the paper is", async () => {
+    const { el } = await mountFound({
+      result: { ...result, invoiceType: "F1" },
+      fullInvoiceLine: "Full invoice F/1 for Example Guest is printing.",
+    });
+    const line = el.shadowRoot!.querySelector("[data-full-invoice-line]")!.getBoundingClientRect();
+    const paper = el.shadowRoot!.querySelector(".ticket")!.getBoundingClientRect();
+    expect([line.left, line.right]).toEqual([paper.left, paper.right]);
+    expect(line.bottom).toBeLessThan(paper.top);
+  });
+});
+
+describe("the receipt screen's rows", () => {
+  it("offers Print again, Make it a full invoice and Refund, in that order, each an action row with its icon", async () => {
+    const { el } = await mountFound({
+      refundable: true,
+      fullInvoiceApi: { previewFullInvoice: vi.fn().mockResolvedValue(preview) },
+      saleId: "sale-1",
+    });
+    await vi.waitFor(() =>
+      expect(offer(el)?.shadowRoot!.querySelector("[data-full-invoice-make]")).not.toBeNull(),
+    );
+    const print = tile(el, "[data-test=reprint]")!;
+    const refund = tile(el, "[data-give-back]")!;
+    const make = offer(el)!.shadowRoot!.querySelector<Tile>(
+      "wt-choice-tile[data-full-invoice-make]",
+    )!;
+    for (const [row, icon, label] of [
+      [print, "printer", t("receipt_screen.print_again")],
+      [make, "page", t("full_invoice.make")],
+      [refund, "undo", t("give_back.title")],
+    ] as const) {
+      expect(row.getAttribute("size"), label).toBe("row");
+      expect(row.getAttribute("check-position"), label).toBe("none");
+      expect(iconOf(row), label).toBe(icon);
+      expect(row.label).toBe(label);
+    }
+    expect(await hintOf(make)).toBe(t("full_invoice.make_hint"));
+    const tops = [print, make, refund].map((row) => row.getBoundingClientRect().top);
+    expect([...tops].sort((a, b) => a - b)).toEqual(tops);
+  });
+
+  it("draws Open the full invoice as a row with no hint", async () => {
+    const { el } = await mountFound({
+      fullInvoiceApi: { previewFullInvoice: vi.fn().mockResolvedValue(preview) },
+      saleId: "sale-1",
+      fullInvoiceMade: "sale-9",
+    });
+    await vi.waitFor(() =>
+      expect(offer(el)?.shadowRoot!.querySelector("[data-full-invoice-show]")).not.toBeNull(),
+    );
+    const show = offer(el)!.shadowRoot!.querySelector<Tile>(
+      "wt-choice-tile[data-full-invoice-show]",
+    )!;
+    expect(iconOf(show)).toBe("page");
+    expect(show.label).toBe(t("full_invoice.show"));
+    expect(await hintOf(show)).toBe("");
+  });
+
+  it("hints Print again with this device's receipt printer, once it is known", async () => {
+    const { el } = await mountFound();
+    const print = tile(el, "[data-test=reprint]")!;
+    expect(await hintOf(print)).toBe("");
+    const bar = equipmentItem("bar", "Bar");
+    el.receiptEquipment = roleOf("receipt", bar, [bar]);
+    await el.updateComplete;
+    expect(await hintOf(print)).toBe("Bar");
+  });
+
+  it("makes Print again the printer choice on a device that may choose its printer", async () => {
+    const { el } = await mountFound({ invoicePrintersEnabled: true });
+    expect(tile(el, "[data-test=document-print-toggle]")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-test=reprint]")).toBeNull();
+    expect(iconOf(tile(el, "[data-test=document-print-toggle]")!)).toBe("printer");
+  });
+
+  it("offers no Print again to someone who may not print receipts", async () => {
+    const { el } = await mountFound({ canPrintReceipt: false, invoicePrintersEnabled: true });
+    expect(el.shadowRoot!.querySelector("[data-test=reprint]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-test=document-print-toggle]")).toBeNull();
+  });
+
+  it("offers Refund only on a past receipt with money to give back", async () => {
+    const fresh = await mountFound({ historical: false, refundable: true });
+    expect(fresh.el.shadowRoot!.querySelector("[data-give-back]")).toBeNull();
+    const spent = await mountFound();
+    expect(spent.el.shadowRoot!.querySelector("[data-give-back]")).toBeNull();
+  });
+
+  it("is worded from the Spanish strings in Spanish", async () => {
+    setLocale("es-ES");
+    const { el } = await mountFound({
+      refundable: true,
+      refundableTenders: [tender({ appliedRemaining: "9.40" })],
+    });
+    expect(tile(el, "[data-test=reprint]")!.label).toBe(t("receipt_screen.print_again", "es-ES"));
+    const refund = tile(el, "[data-give-back]")!;
+    expect(refund.label).toBe(t("give_back.title", "es-ES"));
+    expect(await hintOf(refund)).toBe(
+      fill(t("receipt_screen.refund_up_to", "es-ES"), {
+        amount: formatMoney("9.40", "es-ES"),
+      }),
+    );
+  });
+});
+
+describe("the Refund row's hint", () => {
+  const upTo = (amount: string) =>
+    fill(t("receipt_screen.refund_up_to"), { amount: formatMoney(amount, "en-GB") });
+
+  it.each([
+    [
+      "cash and card",
+      [
+        tender({ appliedRemaining: "10.00" }),
+        tender({ tenderId: "t2", method: "card", appliedRemaining: "20.00" }),
+      ],
+      "30.00",
+    ],
+    [
+      "a card with a tip",
+      [tender({ method: "card", appliedRemaining: "73.20", tipRemaining: "7.32" })],
+      "80.52",
+    ],
+    [
+      "a tender with a refund pending",
+      [
+        tender({ appliedRemaining: "5.00" }),
+        tender({ tenderId: "t2", method: "card", appliedRemaining: "3.00", pendingRefundId: "r1" }),
+      ],
+      "8.00",
+    ],
+  ] as const)(
+    "adds up what is left over every way it was paid: %s",
+    async (_name, tenders, sum) => {
+      expect(refundLeft(tenders)).toBe(sum);
+      const { el } = await mountFound({ refundable: true, refundableTenders: [...tenders] });
+      expect(await hintOf(tile(el, "[data-give-back]")!)).toBe(upTo(sum));
+    },
+  );
+
+  it("shows no hint until the read of what is left answers, nor when nothing is left", async () => {
+    expect(refundLeft([])).toBeNull();
+    expect(refundLeft([tender({ pendingRefundId: "r1" })])).toBeNull();
+    const { el } = await mountFound({ refundable: true });
+    const refund = tile(el, "[data-give-back]")!;
+    expect(await hintOf(refund)).toBe("");
+    el.refundableTenders = [tender({ appliedRemaining: "4.00" })];
+    await el.updateComplete;
+    expect(await hintOf(refund)).toBe(upTo("4.00"));
+  });
+});
+
+describe("the line under a found receipt's number", () => {
+  it("names the Find a bill row's place, time and person, leaving out what the row does not name", () => {
+    const row = transactionRow({ issuedAt: new Date().toISOString() });
+    const time = clockTime(new Date(row.issuedAt), "Europe/Madrid");
+    expect(foundLine(row, "Europe/Madrid")).toBe(`T3 · ${time} · Alex`);
+    expect(
+      foundLine({ ...row, tableName: null, customerName: null, staff: null }, "Europe/Madrid"),
+    ).toBe(time);
+  });
+});

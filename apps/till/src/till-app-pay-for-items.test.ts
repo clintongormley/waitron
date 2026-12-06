@@ -54,7 +54,12 @@ import { takeCash } from "../test/cash-pay.js";
 import { deferred } from "../test/clock-app.js";
 import { liveReadFixture } from "../test/live-connection.js";
 import { daily } from "../test/set-menu-widgets.js";
-import { cancelReason, cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
+import {
+  cancelReason,
+  cleanupWidgets,
+  mountWidget,
+  panelBackButton,
+} from "./widgets/test-helpers.js";
 import {
   billChoiceText,
   switchToBill,
@@ -4072,7 +4077,11 @@ describe("till-app: a bill paid more than it comes to", () => {
     await expect.poll(ticket).not.toBeNull();
     expect(api.getTransactionReceipt).toHaveBeenCalledWith("advance-sale", expect.anything());
     expect(location.pathname).not.toContain("/payment/");
-    await userEvent.click(ticket()!.shadowRoot!.querySelector("[data-back-to-find-bill]")!);
+    await userEvent.click(
+      panelBackButton(
+        ticket()!.shadowRoot!.querySelector<HTMLElement>("[data-back-to-find-bill]")!,
+      ),
+    );
     await expect.poll(ticket).toBeNull();
     expect(location.pathname).toBe(orderPath);
     expect(dialog(el)).toBeNull();

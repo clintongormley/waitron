@@ -92,6 +92,7 @@ import {
   expectNoA11yViolations,
   mountWidget,
   pageAt,
+  panelBackButton,
   resetPage,
 } from "./widgets/test-helpers.js";
 import { TillApp } from "./till-app.js";
@@ -11018,8 +11019,14 @@ describe("till-app: Refund on a payment that has its own ticket", () => {
     expect(el.shadowRoot!.querySelector("till-bill-refund-dialog")).toBeNull();
     expect(api.refundBillPayment).not.toHaveBeenCalled();
     const ticket = () => el.shadowRoot!.querySelector("till-ticket-view");
-    const back = ticket()!.shadowRoot!.querySelector<HTMLElement>("[data-back-to-find-bill]")!;
-    expect(text(back)).toBe(t("action.back"));
+    const back = panelBackButton(
+      ticket()!.shadowRoot!.querySelector<HTMLElement>("[data-back-to-find-bill]")!,
+    );
+    expect(
+      ticket()!.shadowRoot!.querySelector<HTMLElement & { backLabel: string }>(
+        "[data-back-to-find-bill]",
+      )!.backLabel,
+    ).toBe(t("action.back"));
     back.click();
     await vi.waitFor(() => expect(ticket()).toBeNull());
     expect(el.shadowRoot!.querySelector("till-find-bill-screen:not([hidden])")).toBeNull();

@@ -46,7 +46,13 @@ import {
 } from "../test/invoice-choice-requests-app.js";
 import { invoiceBack, invoiceScreen } from "../test/invoice-screen.js";
 import { billOptions, billRow, listPage } from "../test/find-bill-fixtures.js";
-import { cleanupWidgets, mountWidget, pageAt, resetPage } from "./widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  mountWidget,
+  pageAt,
+  panelBackButton,
+  resetPage,
+} from "./widgets/test-helpers.js";
 import { refusalText } from "./widgets/pay-refusal.js";
 import { TABLE_REQUEST_LIMIT_MS } from "./state/draft-sync.js";
 import { setLocale, t } from "./i18n/t.js";
@@ -405,8 +411,14 @@ describe("Pay's Full invoice instead at a table", () => {
     expect(dialog(el)).toBeNull();
     const ticket = () => el.shadowRoot!.querySelector("till-ticket-view");
     await vi.waitFor(() => expect(ticket()?.saleId).toBe("s-7"));
-    const back = ticket()!.shadowRoot!.querySelector<HTMLElement>("[data-back-to-find-bill]")!;
-    expect(text(back)).toBe(t("action.back"));
+    const back = panelBackButton(
+      ticket()!.shadowRoot!.querySelector<HTMLElement>("[data-back-to-find-bill]")!,
+    );
+    expect(
+      ticket()!.shadowRoot!.querySelector<HTMLElement & { backLabel: string }>(
+        "[data-back-to-find-bill]",
+      )!.backLabel,
+    ).toBe(t("action.back"));
     back.click();
     await vi.waitFor(() => expect(ticket()).toBeNull());
     expect(el.shadowRoot!.querySelector("till-find-bill-screen:not([hidden])")).toBeNull();

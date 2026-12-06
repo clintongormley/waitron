@@ -5,8 +5,7 @@ export const tillTicketViewStyles = css`
     display: block;
   }
   @media (max-width: 480px) {
-    :host([auto-refresh-bill-delivery]),
-    :host([historical]) {
+    :host([auto-refresh-bill-delivery]) {
       padding-inline: max(var(--wt-space-4), (100% - var(--wt-till-ticket-column-width)) / 2);
     }
   }

@@ -2,7 +2,7 @@ import { invoiceScreen } from "../test/invoice-screen.js";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { page } from "vitest/browser";
 import { TillApp } from "./till-app.js";
-import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
+import { cleanupWidgets, mountWidget, panelBackButton } from "./widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
 import { billUnsentText } from "./state/bill-unsent.js";
@@ -216,8 +216,14 @@ it.each([
     expect(documents(el)).toBeNull();
     expect(api.getRefundableTenders).toHaveBeenCalledWith("s-ff", expect.anything());
     expect(el.shadowRoot!.querySelector("till-give-back-dialog")).toBeNull();
-    const back = ticket()!.shadowRoot!.querySelector<HTMLElement>("[data-back-to-find-bill]")!;
-    expect(text(back)).toBe(t("action.back"));
+    const back = panelBackButton(
+      ticket()!.shadowRoot!.querySelector<HTMLElement>("[data-back-to-find-bill]")!,
+    );
+    expect(
+      ticket()!.shadowRoot!.querySelector<HTMLElement & { backLabel: string }>(
+        "[data-back-to-find-bill]",
+      )!.backLabel,
+    ).toBe(t("action.back"));
     back.click();
     await vi.waitFor(() => expect(returned(el)).not.toBeNull());
     expect(el.shadowRoot!.querySelector("till-find-bill-screen:not([hidden])")).toBeNull();

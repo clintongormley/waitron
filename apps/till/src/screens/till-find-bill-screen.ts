@@ -16,7 +16,7 @@ import type {
 import { countText, currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
-import { findBillRow, findBillRowStyles } from "./find-bill-row.js";
+import { findBillRow, findBillRowStyles, foundLine } from "./find-bill-row.js";
 import {
   billLines,
   findBillPageRow,
@@ -681,7 +681,7 @@ export class TillFindBillScreen extends LitElement {
             open: () => {
               if (!this.busy && this.active) {
                 this.#opened = row.transactionId;
-                this.#emit("find-transaction-open", { row });
+                this.#emit("find-transaction-open", { row, found: foundLine(row, timeZone) });
               }
             },
           }),

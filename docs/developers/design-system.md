@@ -1135,7 +1135,7 @@ weight until the tile is picked, then bold, and gives the label the room its bol
 way, so picking never moves it onto another line; the default is bold at every state. A picked
 tile's thicker border never makes it taller or shifts what it holds. A group where several
 choices can be on at once uses `togglePill`, not this tile. `size="row"` with `check-position="none"` is an action row, such as Find a bill's
-"Full invoice instead": at least `--wt-menu-row-height` tall, the label at
+"Full invoice instead" and the found receipt's Print again, Make it a full invoice and Refund: at least `--wt-menu-row-height` tall, the label at
 `--wt-menu-row-label-size`, a 13px medium muted hint and a `leading` icon at `--wt-menu-row-icon-size` (20px) in
 `--wt-color-primary-text` that never shrinks. The hint sits at the end of the label's line when it fits there, at most
 half the width beside the icon, wrapping there and breaking a word with no spaces where it must. When it does not fit,
@@ -7837,6 +7837,21 @@ Find a bill, receipts, My hours, Hours to approve, My schedule and the signed-in
 screens use the same two-layer **More** in their bottom bar. Their page-level Back buttons stay
 with their headings. The screen behind a drill is inert. On handhelds, Find a bill shows
 the operator’s table shortcuts beside More. Back from a table opened there returns to Find a bill.
+
+A finished sale opened from Find a bill, or from another screen, fills the screen as frame `bf` 1
+draws it (`apps/till/src/screens/till-receipt-screen.ts`). Its top bar says **Find a bill** on
+Back (**Back** when it returns to another screen), heads the screen with the receipt number and,
+when a Find a bill row opened it, puts that row's place, time and person under the number. The
+receipt sits on a paper card: `--wt-color-surface`, a 1 px `--wt-color-border` line,
+`--wt-radius-sm` corners, `--wt-shadow-1`, `--wt-font-family-mono` at `--wt-font-size-sm`, and
+dashed rules between its parts. The line saying how a full invoice went sits above the card; the
+other card machine's facts, a full invoice's delivery state and the note naming what took lines
+off the receipt keep their usual look under it. A foot holds action rows reaching `--wt-space-1`
+past the card's edges: **Print again** (`printer`, hinting this device's receipt printer once it
+is read; on a device that may choose printers it opens the printer choices above the rows),
+**Make it a full invoice** (`page`, "for a company") or **Open the full invoice** (`page`), and
+**Refund** (`undo`, hinting "up to" what is left on every way the receipt was paid, tips included,
+once that read answers). The hint is display only: the box still sets the refund's limit.
 
 **Kitchen screens** in the chooser lists the available Pass, Pass display or prep stations when
 the device and profile permit them. When there is work, a green pill shows how many dishes the pass

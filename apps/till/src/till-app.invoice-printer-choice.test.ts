@@ -11,7 +11,7 @@ import type { TillProduct } from "./api/menu-api.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import type { TillTicketView } from "./screens/till-ticket-view.js";
 import { TillApp } from "./till-app.js";
-import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
+import { cleanupWidgets, mountWidget, panelBackButton } from "./widgets/test-helpers.js";
 import { setLocale } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
 import { billOptions, billRow, listPage, transactionRow } from "../test/find-bill-fixtures.js";
@@ -878,7 +878,7 @@ it("Back to Find a bill leaves a pending device save without changing the return
   await flush(el);
   await choose(el, bar.id);
   await userEvent.click(
-    ticket(el).shadowRoot!.querySelector<HTMLElement>("[data-back-to-find-bill]")!,
+    panelBackButton(ticket(el).shadowRoot!.querySelector<HTMLElement>("[data-back-to-find-bill]")!),
   );
   await flush(el);
   expect(el.shadowRoot!.querySelector("till-find-bill-screen")).toBe(view);

@@ -96,6 +96,11 @@ export interface TransactionRow {
   amount: string;
   amountMatch: "amount" | "payment" | null;
 }
+/** A Find a bill row opened, with the line its receipt shows under the number. */
+export interface TransactionOpen {
+  row: TransactionRow;
+  found?: string;
+}
 export type TransactionsPage = FindBillPage<TransactionRow> & { dates: DateWindow };
 
 /** Where an invoice's sale was, as Find a bill's list of sales names it. */

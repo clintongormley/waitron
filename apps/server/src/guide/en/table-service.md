@@ -164,7 +164,7 @@ lists it on the refund day. That path has not yet been tested with SumUp.
 
 After the last payment on the current bill, **Paid** shows what you just took and where the document went.
 Tap the delivery link to check it, try again, choose another printer or email it when available.
-For a copy of a printed receipt, open it in **Find a bill** and choose **Print/Reprint**.
+For a copy of a printed receipt, open it in **Find a bill** and choose **Print again**.
 If another bill still needs payment, press **Pay** with that bill’s name, or go back to the table.
 Choose **Full invoice instead** before paying. For a full invoice after payment, open the receipt in
 **Find a bill**. If an edit settles a bill, its **Customer document** window opens.
@@ -184,7 +184,7 @@ window opens, press **Done**. The box requests any receipt still owed when you l
 not printed by the next day, print it from the sale. If the device has no receipt printer, choose one
 or send the email before closing; otherwise it prints if the device gets one within a day. You close the table separately.
 If the guest already has a receipt, print a copy only if they ask for another one.
-For a document later, open the sale and choose **Print/Reprint**.
+For a document later, open the sale in **Find a bill** and choose **Print again**.
 
 ## Check a card before cancelling {#cancel-pending-card}
 
@@ -297,7 +297,7 @@ table order to return to **Find a bill**.
 ## Choose a document and printer {#invoice-printer}
 
 Open a sale in **Find a bill** to check its receipt in the 80 mm paper layout. The receipt uses
-the language it was issued in. For a paper copy, choose **Print/Reprint**. For a full invoice, choose **Receipt** for the compact
+the language it was issued in. For a paper copy, choose **Print again**. For a full invoice, choose **Receipt** for the compact
 version or **Invoice** for the invoice layout. A simplified invoice goes straight to its receipt
 printers. Both versions of a full invoice keep the recorded customer details.
 

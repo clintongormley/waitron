@@ -35,6 +35,7 @@ import {
   PHONE_FONT,
   textRects,
   pageAt,
+  panelBackButton,
   resetPage,
   servedMenus,
 } from "./widgets/test-helpers.js";
@@ -7723,7 +7724,9 @@ it.each(retirementActionLooks)(
       await page.screenshot({
         path: `../__screenshots__/a182-find/${locale}-${theme}-${width}-receipt.png`,
       });
-      const back = ticket(el)!.shadowRoot!.querySelector<HTMLElement>("[data-back-to-find-bill]")!;
+      const back = panelBackButton(
+        ticket(el)!.shadowRoot!.querySelector<HTMLElement>("[data-back-to-find-bill]")!,
+      );
       expect(back).not.toBeNull();
       await userEvent.click(back);
       await flush(el);
