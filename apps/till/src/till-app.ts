@@ -3174,7 +3174,7 @@ export class TillApp extends LitElement {
 
   override updated(changed: PropertyValues): void {
     this.#navigation.settlePay(
-      this.#paySheetOpen() || this.findingBill,
+      this.#paySheetOpen() || this.findingBill || this.billRefunding?.live !== undefined,
       this.settlementDocument,
       this.ticketWorkingOrderId,
     );
@@ -12401,6 +12401,7 @@ export class TillApp extends LitElement {
         this.refundedOn = undefined;
         if ("error" in direct) this.errorKey = direct.error;
         else {
+          this.#navigation.openPay(direct.billId, direct.surface, "refund");
           this.billRefunding = direct;
           void this.#loadBillRefundReasons(direct.id);
         }
@@ -13851,10 +13852,11 @@ export class TillApp extends LitElement {
   }
 
   #closeBillRefunding(back = false): void {
-    const paymentId = this.billRefunding?.payment.id;
+    const open = this.billRefunding;
     this.billRefunding = null;
     this.#closeRefundApprovers();
-    if (back && paymentId !== undefined) void focusAfterRefundView(this, "refund", paymentId);
+    if (back && open)
+      void focusAfterRefundView(this, "refund", open.payment.id, open.live && open.surface);
   }
 
   #closeRefundApprovers(): void {

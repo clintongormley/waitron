@@ -36,6 +36,7 @@ import {
   press,
   takeBillPaymentFromDialog,
   resetBillPayDrafts,
+  shell,
   reviewItems,
   roleOf,
   SECOND_READER,
@@ -2308,6 +2309,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       overrides: Record<string, unknown>,
       edits: (typeof counterEdit | null)[] = [counterEdit],
       permissions: string[] = [],
+      fromFloor = false,
     ): Promise<TillApp> {
       let reads = 0;
       const { el } = await mountApp({
@@ -2356,6 +2358,12 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       await flush(el);
       emit(lock(el), "logged-in", { personId: "p1", displayName: "Ana", permissions });
       await flush(el);
+      if (fromFloor) {
+        emit(shell(el), "screen-select", { screen: "floor" });
+        await expect.poll(() => location.pathname).toBe("/pos/tabs/floor");
+        emit(shell(el), "screen-select", { screen: "counter" });
+        await expect.poll(() => location.pathname).toBe("/pos/tabs/counter/zone/z1");
+      }
       emit(counter(el), "retrieve-order", { id: "wo-1" });
       await flush(el);
       return el;
@@ -2544,6 +2552,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
     async function leftOverpaid(
       overrides: Record<string, unknown> = {},
       permissions: string[] = [],
+      fromFloor = false,
     ): Promise<TillApp> {
       let paid = false;
       const el = await retrieved(
@@ -2572,6 +2581,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
         },
         [counterEdit],
         permissions,
+        fromFloor,
       );
       await chooseFirst(el);
       await takeBillPaymentFromDialog(el);
@@ -2791,17 +2801,22 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
           outstanding: "0.00",
         }),
       };
-      const el = await leftOverpaid({
-        listAdjustmentReasons: vi.fn().mockResolvedValue([cancelReason]),
-        refundBillPayment: vi.fn(async () => {
-          vi.mocked(api.retrieveWorkingOrder).mockRejectedValue({
-            code: "working_order.not_found",
-            status: 404,
-          });
-          vi.mocked(api.listWorkingOrders).mockResolvedValue([]);
-          return settledByGiveBack;
-        }),
-      });
+      const el = await leftOverpaid(
+        {
+          listAdjustmentReasons: vi.fn().mockResolvedValue([cancelReason]),
+          refundBillPayment: vi.fn(async () => {
+            vi.mocked(api.retrieveWorkingOrder).mockRejectedValue({
+              code: "working_order.not_found",
+              status: 404,
+            });
+            vi.mocked(api.listWorkingOrders).mockResolvedValue([]);
+            return settledByGiveBack;
+          }),
+        },
+        [],
+        true,
+      );
+      const orderPath = location.pathname;
       vi.mocked(api.printReceipt).mockClear();
       counter(el)
         .shadowRoot!.querySelector<HTMLElement>("[data-overpaid] [data-give-back]")!
@@ -2812,6 +2827,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
           "till-bill-refund-dialog",
         )!;
       expect(dialog(el)).toBeNull();
+      expect(location.pathname).toBe(`${orderPath}/payment/refund`);
       refund.shadowRoot!.querySelector<HTMLElement>("[data-refund-continue]")!.click();
       await flush(el, 8);
 
@@ -2826,23 +2842,70 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       expect(counter(el).store.id).not.toBe("wo-1");
       expect(counter(el).shadowRoot!.querySelector("[data-overpaid]")).toBeNull();
       expect(el.shadowRoot!.querySelector(".error")).toBeNull();
+      expect(location.pathname).toBe(orderPath);
+      history.back();
+      await expect.poll(() => location.pathname).toBe("/pos/tabs/floor");
+      expect(counter(el)?.store.id).not.toBe("wo-1");
+      expect(dialog(el)).toBeNull();
     });
 
-    it("keeps the Counter refund open when the box refuses the amount", async () => {
-      const el = await leftOverpaid({
-        refundBillPayment: vi
-          .fn()
-          .mockRejectedValue({ code: "bill.refund_exceeds_payment", applied: "4.00", status: 409 }),
-      });
-      counter(el).shadowRoot!.querySelector<HTMLElement>("[data-give-back]")!.click();
-      await flush(el, 6);
-      const refund = () => el.shadowRoot!.querySelector("till-bill-refund-dialog");
-      refund()!.shadowRoot!.querySelector<HTMLElement>("[data-refund-continue]")!.click();
-      await flush(el, 8);
-      expect(refund()?.refusal).toMatchObject({
-        code: "bill.refund_exceeds_payment",
-        applied: "4.00",
-      });
+    it("Back from Give back keeps the same Counter order and skips its stale step", async () => {
+      const el = await leftOverpaid({}, [], true);
+      const orderPath = location.pathname;
+      await userEvent.click(counter(el).shadowRoot!.querySelector("[data-give-back]")!);
+      await expect.poll(() => billRefundWindow(el)).not.toBeNull();
+      const refundPath = `${orderPath}/payment/refund`;
+      expect(location.pathname).toBe(refundPath);
+
+      history.back();
+      await expect.poll(() => billRefundWindow(el)).toBeNull();
+      expect(location.pathname).toBe(orderPath);
+      const traversed = new Promise((resolve) =>
+        window.addEventListener("popstate", resolve, { once: true }),
+      );
+      history.forward();
+      await traversed;
+      await expect.poll(() => location.pathname).toBe(orderPath);
+      expect(counter(el).store.id).toBe("wo-1");
+      expect(billRefundWindow(el)).toBeNull();
+      expect(dialog(el)).toBeNull();
+      history.back();
+      await expect.poll(() => location.pathname).toBe("/pos/tabs/floor");
+    });
+
+    it("Back waits while the Counter refund records and can close after a refusal", async () => {
+      const sent = deferred<Awaited<ReturnType<TillApi["refundBillPayment"]>>>();
+      const refusal = { code: "bill.refund_exceeds_payment", applied: "4.00", status: 409 };
+      const el = await leftOverpaid({ refundBillPayment: vi.fn(() => sent.promise) });
+      onTestFinished(() => sent.reject(refusal));
+      const orderPath = location.pathname;
+      await userEvent.click(counter(el).shadowRoot!.querySelector("[data-give-back]")!);
+      const refund = () => billRefundWindow(el);
+      await expect.poll(refund).not.toBeNull();
+      const refundPath = `${orderPath}/payment/refund`;
+      expect(location.pathname).toBe(refundPath);
+      await userEvent.click(refund()!.shadowRoot!.querySelector("[data-refund-continue]")!);
+      await expect.poll(() => refund()?.busy).toBe(true);
+      const traversed = new Promise((resolve) =>
+        window.addEventListener("popstate", resolve, { once: true }),
+      );
+      history.back();
+      await traversed;
+      await expect.poll(() => location.pathname).toBe(refundPath);
+      expect(refund()?.busy).toBe(true);
+      sent.reject(refusal);
+      await expect
+        .poll(() => refund()?.refusal)
+        .toMatchObject({
+          code: refusal.code,
+          applied: refusal.applied,
+        });
+      history.back();
+      await expect.poll(refund).toBeNull();
+      expect(location.pathname).toBe(orderPath);
+      expect(counter(el).store.id).toBe("wo-1");
+      expect(dialog(el)).toBeNull();
+      expect(api.refundBillPayment).toHaveBeenCalledOnce();
     });
 
     it("at the Counter Print payment slip names the bill that received the payment", async () => {
@@ -3470,42 +3533,79 @@ describe("till-app: a bill paid more than it comes to", () => {
     expect(text(banner(el))).toContain(codeMessage("bill.tip_needs_a_sale"));
   });
 
-  it("Give back opens Refund on the excess and Cancel closes it without changing history", async () => {
+  it("Back, Cancel and Escape from Give back return to the same table bill", async () => {
     const { el } = await mountApp({
       getPartyBills: vi.fn().mockResolvedValue([overpaidRow]),
       getBillBalance: vi.fn().mockResolvedValue(overpaidBalance),
     });
     const order = await openTable(el);
-    await flush(el);
     const orderPath = location.pathname;
     const push = vi.spyOn(history, "pushState");
-    const replace = vi.spyOn(history, "replaceState");
-    const back = vi.spyOn(history, "back");
-    const go = vi.spyOn(history, "go");
-    onTestFinished(() => {
-      push.mockRestore();
-      replace.mockRestore();
-      back.mockRestore();
-      go.mockRestore();
+    onTestFinished(() => push.mockRestore());
+    const giveBack = order.shadowRoot!.querySelector<HTMLElement>("[data-give-back]")!;
+    const refund = () => billRefundWindow(el);
+    const closeMethods = [
+      () => history.back(),
+      () => userEvent.click(refund()!.shadowRoot!.querySelector("[data-refund-close]")!),
+      () => userEvent.keyboard("{Escape}"),
+    ];
+    for (const close of closeMethods) {
+      push.mockClear();
+      await userEvent.click(giveBack);
+      await expect.poll(refund).not.toBeNull();
+      expect(refund()!.suggested).toBe("5.00");
+      expect(dialog(el)).toBeNull();
+      expect(location.pathname).toBe(`${orderPath}/payment/refund`);
+      expect(push).toHaveBeenCalledOnce();
+      await close();
+      await expect.poll(refund).toBeNull();
+      expect(location.pathname).toBe(orderPath);
+      expect(tableOrder(el).orderId).toBe("wo-4");
+      await expect.poll(() => order.shadowRoot!.activeElement).toBe(giveBack);
+    }
+
+    await userEvent.click(giveBack);
+    await expect.poll(() => location.pathname).toBe(`${orderPath}/payment/refund`);
+    history.go(-2);
+    await expect.poll(refund).toBeNull();
+    expect(location.pathname).toBe("/pos/tabs/floor");
+  });
+
+  it("Back from Give back asks before discarding an edited refund", async () => {
+    const { el } = await mountApp({
+      getPartyBills: vi.fn().mockResolvedValue([overpaidRow]),
+      getBillBalance: vi.fn().mockResolvedValue(overpaidBalance),
+      refundBillPayment: vi.fn(),
     });
+    const order = await openTable(el);
+    const orderPath = location.pathname;
+    const refund = () => billRefundWindow(el);
+    await userEvent.click(order.shadowRoot!.querySelector("[data-give-back]")!);
+    await expect.poll(refund).not.toBeNull();
+    const field = refund()!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-price-input"]>(
+      'wt-price-input[name="amount"]',
+    )!;
+    await field.updateComplete;
+    const input = field.shadowRoot!.querySelector("input")!;
+    await userEvent.fill(page.elementLocator(input), "2.50");
+    expect(input.value).toBe("2.50");
 
-    order.shadowRoot!.querySelector<HTMLElement>("[data-give-back]")!.click();
-    await flush(el, 6);
+    const question = () => el.shadowRoot!.querySelector("wt-unsaved-changes")!;
+    history.back();
+    await expect.poll(() => question()?.open).toBe(true);
+    await userEvent.click(question().shadowRoot!.querySelector("[data-choice=keep]")!);
+    await expect.poll(() => question()?.open ?? false).toBe(false);
+    expect(location.pathname).toBe(`${orderPath}/payment/refund`);
+    expect(refund()).not.toBeNull();
+    expect(input.value).toBe("2.50");
 
-    expect(dialog(el)).toBeNull();
-    const giving =
-      el.shadowRoot!.querySelector<HTMLElementTagNameMap["till-bill-refund-dialog"]>(
-        "till-bill-refund-dialog",
-      )!;
-    expect(giving).not.toBeNull();
-    expect(giving.suggested).toBe("5.00");
-    await userEvent.click(giving.shadowRoot!.querySelector("[data-refund-close]")!);
-    await expect.poll(() => billRefundWindow(el)).toBeNull();
+    history.back();
+    await expect.poll(() => question()?.open).toBe(true);
+    await userEvent.click(question().shadowRoot!.querySelector("[data-choice=discard]")!);
+    await expect.poll(refund).toBeNull();
     expect(location.pathname).toBe(orderPath);
-    expect(push).not.toHaveBeenCalled();
-    expect(replace).not.toHaveBeenCalled();
-    expect(back).not.toHaveBeenCalled();
-    expect(go).not.toHaveBeenCalled();
+    expect(tableOrder(el).orderId).toBe("wo-4");
+    expect(api.refundBillPayment).not.toHaveBeenCalled();
   });
 
   it("Back from a refund acknowledgment returns to View payments without opening Pay", async () => {

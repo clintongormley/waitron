@@ -33,7 +33,7 @@ export type PayChild =
   | "refund-acknowledgment";
 type PayChildStep = PayChild | "refund";
 type PayParent = [index: number, phase: PayPhase];
-type PayRoot = "pay" | "payments";
+type PayRoot = "pay" | "payments" | "refund";
 type PayPhase = PayRoot | "share" | PayChildStep | "split" | "receipt";
 
 function isPayChild(phase: string | null | undefined): phase is PayChildStep {
@@ -473,6 +473,10 @@ export class TillNavigation {
       return [parentIndex, parent.payment];
   }
 
+  #isDirectRefund(pay: PayStep): boolean {
+    return pay.phase === "refund" && this.#steps.get(pay.index)?.parent === pay.parent;
+  }
+
   *#payAncestors(pay: PayStep): IterableIterator<PayParent> {
     for (let parent = this.#childParent(pay); parent; parent = this.#childParent(pay, parent[0]))
       yield parent;
@@ -481,6 +485,10 @@ export class TillNavigation {
   retirePayChild(phase: PayChildStep, next?: "split" | "items" | "pay"): void {
     const pay = this.#currentPay();
     if (!pay || !isPayChild(pay.phase)) return;
+    if (phase === "refund" && this.#isDirectRefund(pay)) {
+      this.#retireDirectRefund(pay.parent);
+      return;
+    }
     let retiring = pay.phase === phase;
     for (const [index, ancestor] of this.#payAncestors(pay)) {
       if (retiring && (next === undefined || ancestor === next)) {
@@ -557,9 +565,9 @@ export class TillNavigation {
     const found = this.host.renderRoot.querySelector("till-find-bill-dialog");
     return !!(
       bill?.busy ||
-      (bill?.paymentsOnly
-        ? this.host.renderRoot.querySelector("till-bill-refund-dialog")?.busy
-        : bill?.confirmationLocked) ||
+      ((this.read("till-payment") === "refund" || bill?.paymentsOnly) &&
+        this.host.renderRoot.querySelector("till-bill-refund-dialog")?.busy) ||
+      (!bill?.paymentsOnly && bill?.confirmationLocked) ||
       presented?.busy ||
       presented?.confirmation ||
       found?.busy ||
@@ -616,23 +624,36 @@ export class TillNavigation {
           ? this.#steps.get(collect.index)?.parent
           : undefined;
       this.#writePay("receipt", parent ?? pay.parent, true, pay.counterBill);
-    } else if (!payOpen) this.#retirePay(pay);
+    } else if (!payOpen) this.#retirePay(pay.parent);
   }
 
   closePayReceipt(next: SettlementNext, done = false): void {
     const pay = this.#currentPay();
     if (pay?.phase === "receipt") {
       if (next === null && !done && this.#backFromPay()) return;
-      this.#retirePay(pay);
+      this.#retirePay(pay.parent);
     }
     this.screen.closePayReceipt(next);
   }
 
-  #retirePay(pay: PayStep): void {
+  #retireDirectRefund(parent: number): void {
+    this.#retirePay(parent);
+    // The Counter tab can be the duplicate parent even when navigation did not record its step.
+    const step = this.#step();
+    const previous = this.#steps.get(parent);
+    if (
+      step &&
+      parent > 0 &&
+      (previous?.epoch !== step.epoch || previous.pathname !== step.pathname)
+    )
+      step.retiredPayParent = parent - 1;
+  }
+
+  #retirePay(parent: number): void {
     this.#livePay = undefined;
     this.#writeStep(noPayment, true, undefined, true);
     const step = this.#step();
-    if (step) step.retiredPayParent = pay.parent;
+    if (step) step.retiredPayParent = parent;
   }
 
   #skipRetiredPay(from: RoutePosition | undefined, to: Position | undefined): boolean {
@@ -689,9 +710,8 @@ export class TillNavigation {
     return navigationGuardFor(window)?.position;
   }
 
-  #route(pane?: TablePane): string {
+  #route(pane?: TablePane, phase = this.read("till-payment")): string {
     const table = this.tableAddress();
-    const phase = this.read("till-payment");
     if (table) return JSON.stringify([table.tableId, table.billId, pane ?? table.pane, phase]);
     const view = this.read("till-view");
     const collect = this.read("till-collect");
@@ -781,6 +801,27 @@ export class TillNavigation {
       return;
     }
     const step = this.#step();
+    if (pay && this.#isDirectRefund(pay) && position?.epoch === pay.epoch) {
+      if (position.index <= pay.parent) {
+        this.screen.closeRefundFromHistory();
+        if (position.index === pay.parent && phase === null) {
+          this.#livePay = undefined;
+          return;
+        }
+      }
+    }
+    // Forward can revisit a closed Refund while the order beneath it is still on screen.
+    if (
+      !pay &&
+      phase === "refund" &&
+      step &&
+      from?.epoch === step.epoch &&
+      from.index === step.parent &&
+      from.route === this.#route(undefined, null)
+    ) {
+      this.#retireDirectRefund(step.parent);
+      return;
+    }
     const betweenPayScreens = phase === "pay" || phase === "split";
     if (dialog && step && pay && position?.epoch === pay.epoch) {
       const leaving: PayChildStep[] = [];
