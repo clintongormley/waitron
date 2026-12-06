@@ -11983,11 +11983,10 @@ describe("till-app", () => {
         await cancelThroughDialog(el, screen, "line-1", () => flush(el));
 
         expect(tableOrder(el)).not.toBeNull();
-        const dialog = el.shadowRoot!.querySelector("till-cancel-item-dialog")!;
-        expect(
-          dialog.shadowRoot!.querySelector<HTMLElement & { error: string }>("wt-form-actions")!
-            .error,
-        ).toBe(codeMessage("tab.line_not_found"));
+        const dialog = el.shadowRoot!.querySelector("till-cancel-sheet")!;
+        expect(dialog.shadowRoot!.querySelector("wt-step-sheet")!.message).toBe(
+          codeMessage("tab.line_not_found"),
+        );
       });
 
       // ── Move / join / merge / transfer table actions ──────────────────────────────────

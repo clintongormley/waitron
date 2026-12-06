@@ -133,6 +133,10 @@ describe("a table's sent dish moves station in a step sheet", () => {
     await openSentDetails(panelOf(el), "line-1");
     await flush(el);
     const more = panelOf(el).shadowRoot!.querySelector("li[data-open] [data-sent-more]")!;
+    // Until it is placed with its rows in, the sheet is unseen where it was first put.
+    await expect
+      .poll(() => more.shadowRoot!.querySelector("wt-step-sheet")!.hasAttribute("data-placing"))
+      .toBe(false);
     const dish = box(actionSheetPart(more.shadowRoot!, "sheet"));
     await userEvent.click(
       panelOf(el).shadowRoot!.querySelector<HTMLElement>("[data-sent-line-station]")!,
@@ -365,6 +369,28 @@ describe("a table's sent dish moves station in a step sheet", () => {
       ["kitchen", "Kitchen", t("table.station_making"), true],
       ["bar", "Upstairs bar", "", false],
     ]);
+  });
+
+  it("keeps off the dish's row, as the Cancel sheet does, on a 1280 × 560 till", async () => {
+    await page.viewport(1280, 560);
+    const { el } = await tableWithSentWine();
+    const sheet = await openStationSheet(el);
+    await frames(3);
+    const box = sheet.shadowRoot!.querySelector("[part='sheet']")!.getBoundingClientRect();
+    const row = panelOf(el).shadowRoot!.querySelector("li[data-open]")!.getBoundingClientRect();
+    const off = box.bottom <= row.top || box.top >= row.bottom || box.right <= row.left;
+    expect(off, JSON.stringify({ box, row })).toBe(true);
+  });
+
+  it("keeps above the order's Pay and Send, as the Cancel sheet does", async () => {
+    const { el } = await tableWithSentWine();
+    const sheet = await openStationSheet(el);
+    expect(sheet.floor).toBe(
+      el
+        .shadowRoot!.querySelector("till-table-order-screen")!
+        .shadowRoot!.querySelector("[data-order-foot-bar]"),
+    );
+    expect(sheet.floor).not.toBeNull();
   });
 
   it("moves the dish with one tap on another station, then closes", async () => {

@@ -457,26 +457,48 @@ the table again.
 Use up to 40 characters if you name an order when you park it. After moving it, look for the same
 name when you reopen it at its new table or counter.
 
+## Cancel a sent dish at a table {#cancel-sent-dish}
+
+Among the table's sent dishes, tap the dish, press **More** (⋮) at the end of its row and choose
+**Cancel…**. **Cancel…** in **Change dish**, and **Cancel it instead…** when the kitchen has
+started a dish you wanted to change, open the same **Cancel** sheet. When more than one of the dish
+is left, choose **How many** first. Then tap one answer:
+
+- **Take it off the bill**, when it has not gone to the station yet;
+- **Not started yet**, **Started, still charge** or **Started, don't charge**, when it has gone to
+  the station and nobody has marked it started;
+- **Started, still charge** or **Started, don't charge**, when the station shows it started.
+
+**Started, still charge** keeps it on the bill, and the station stops making it. The other answers
+take it off the bill. **Take it off the
+bill** and **Not started yet** send the cancel straight away. **Started, don't charge** asks **Why?**
+and needs a reason. **Started, still charge** asks **Why? (optional)**: tap a reason, or **No
+reason** at the end of the list. A reason that needs a note asks you to **Add a few words** and send
+them with the button. Any other reason sends the cancel with one tap. Removing a started dish's
+charge may need a supervisor's PIN.
+
+**Back**, named after the dish, returns to the dish's **More** (⋮) sheet; from **Why?** it returns
+to the answers. Escape or a tap outside the sheet closes it and leaves the dish as it is.
+
 ## Cancel a dish on a paid bill {#cancel-paid-dish}
 
 When a table has paid for a dish that is not coming, cancel it so the station stops making it and
 the guest can have a refund. Among the table's sent dishes, tap the dish, press **More** (⋮) at the end of its row and choose **Cancel…**.
 On a paid bill, it is offered only for what has not been served yet.
 
-The **Cancel item** window says **This bill is closed**. Choose **How many**, up to the number not
-yet served. If the dish has gone to the station but nobody has marked it started, answer **Has
-preparation started?**. Then choose a **Reason**.
+The **Cancel** sheet works as for [an unpaid dish](table-service.md#cancel-sent-dish), with its
+own answers. **How many** goes up to the number not yet served. If the dish has gone to the station
+but nobody has marked it started, answer **Has the kitchen started it?** first. Then tap **Cancel,
+still charge**, which keeps the charge on the bill, or **Cancel and refund** with the amount. Both
+ask **Why? (optional)**: tap a reason, or **No reason**. If you
+cannot give refunds yourself, someone who can enters their PIN.
 
-Tick **Refund** to refund the dish. It starts ticked when preparation has not started,
-and unticked when it has. The main button then reads **Cancel and refund** with the amount. Without
-the tick it reads **Cancel**, and the bill keeps the charge. If you cannot give refunds yourself,
-someone who can enters their PIN.
+A dish given free can come back with the last paid dish on the bill: that dish's **Cancel and
+refund** answer then lists it under **Comes back with it, given free**, and the amount includes it.
+Cancelled on its own, a dish given free refunds nothing.
 
-A dish given free can come back with the last paid dish on the bill: that dish's window then lists
-it, and the amount includes it. Cancelled on its own, a dish given free refunds nothing.
-
-The tick appears only when this device can return the payment. When the guest paid in a way this
-device does not take, the window says **Refund it at a till: choose Refund on the receipt.** After
+**Cancel and refund** appears only when this device can return the payment. When the guest paid in
+a way this device does not take, the sheet says **This device cannot refund this payment.** After
 **Cancel and refund**, the receipt's **Refund** window opens filled in, as described under
 [Refund from a receipt](table-service.md#give-money-back).
 
@@ -497,7 +519,7 @@ all.
 Choose **Cancel and refund** with the ticked dishes' total, or **Cancel** when nothing is ticked.
 **Back** leaves the table open. If you tick **Refund** and cannot give refunds yourself, someone who
 can enters their PIN. When a payment was taken in a way this device does not take, the window says
-**Refund it at a till: choose Refund on the receipt.**
+**This device cannot refund this payment.**
 
 Once the table is finished, a **Refund** window lists each receipt with ticked dishes. Choose one to
 open its **Refund** window, filled in. When there is only one receipt, it opens straight away.
@@ -550,7 +572,7 @@ first. Do so, tick **I have refunded … on the separate card terminal**, then c
 refund**; a supervisor or manager approves recording it with their PIN. See
 [Refund a card payment on a separate terminal](table-service.md#separate-terminal).
 
-After **Cancel and refund**, or **Finish table** with dishes ticked, the window opens on **Dishes**, filled in with the cancelled dishes, their amount and the cancel's reason. On a receipt, the
+After **Cancel and refund**, or **Finish table** with dishes ticked, the window opens on **Dishes**, filled in with the cancelled dishes, their amount and the cancel's reason, if one was given. On a receipt, the
 cancel's approval covers that money, so no new PIN is asked unless you refund more. On a full
 invoice naming a customer, the cancel's approval does not cover money that goes on a corrective
 invoice: unless you have both **Refund payments** and **Issue
@@ -653,7 +675,7 @@ its own extras. **Discount** and **Cancel** work on the row and let you choose h
 **Change…**, under **More** (⋮), takes a held or not-started row back to **New order** to change
 and send again; for a row the station has started, or when you answer **Started**, it says the kitchen has started
 it; check with the kitchen, then **The kitchen can change it** opens **Change dish**, which changes every dish of
-the row and lets you increase its count. To reduce the count, use **Cancel…**, which opens **Cancel item**. Choose **Fire now** under
+the row and lets you increase its count. To reduce the count, use **Cancel…**, which opens the [**Cancel** sheet](table-service.md#cancel-sent-dish). Choose **Fire now** under
 a held row's **More** (⋮) to send every dish in that row, with its extras.
 
 Allergens and diet labels come from the published menu. A sent dish's details on the till keep what

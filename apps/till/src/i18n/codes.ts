@@ -1283,8 +1283,8 @@ const FREE_ITEM_WITH_DISH: Record<string, { en: string; es: string }> = {
     es: "Un plato por invitación que iba con este ya se ha servido, así que no puede volver con él.",
   },
   not_listed: {
-    en: "A dish given free comes back with this one. The window now lists it.",
-    es: "Un plato por invitación vuelve con este. La ventana ya lo muestra.",
+    en: "A dish given free comes back with this one, so the amount has changed.",
+    es: "Un plato por invitación vuelve con este, así que el importe ha cambiado.",
   },
 };
 

@@ -19,7 +19,7 @@ import type {
   SnoozeGroupDetail,
   SplitGroupLineDetail,
   UnsnoozeGroupDetail,
-} from "./till-table-order-screen.js";
+} from "./table-service-details.js";
 
 interface TableServiceHost {
   readonly api: TillApi;

@@ -222,7 +222,8 @@ export async function standInRow(
   rows: readonly Row[],
 ): Promise<StandIn> {
   const ids = ask.lineIds!;
-  // Every refusal here is a fault in Waitron: the till names only the rows it grouped.
+  // The till names only the rows it grouped, so a refusal here is a fault in Waitron or a row
+  // another till has changed since this till read it.
   if (ids.length < 2 || new Set(ids).size !== ids.length || !ids.includes(ask.lineId!)) {
     throw invalid("lineIds");
   }

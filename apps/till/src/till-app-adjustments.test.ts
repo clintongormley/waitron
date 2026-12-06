@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { CancellationRead } from "./api/line-cancel-types.js";
 import type { TillSentOrders } from "./widgets/sent-orders.js";
-import type { TillCancelItemDialog } from "./widgets/cancel-item-dialog.js";
+import type { TillCancelSheet } from "./widgets/cancel-sheet.js";
 import { BUILD_CHANGED_EVENT } from "@waitron/diagnostics";
 import {
   cleanupWidgets,
@@ -1828,7 +1828,7 @@ describe("till-app: service cancellation consent", () => {
     },
   });
   const cancelDialog = (el: TillApp) =>
-    el.shadowRoot!.querySelector<TillCancelItemDialog>("till-cancel-item-dialog");
+    el.shadowRoot!.querySelector<TillCancelSheet>("till-cancel-sheet");
   async function openCancel(el: TillApp) {
     emit(tableOrder(el), "cancel-item", { lineId: "line-1" });
     await flush(el);
@@ -1843,10 +1843,7 @@ describe("till-app: service cancellation consent", () => {
   }
   async function chooseChargedReason(el: TillApp) {
     const widget = cancelDialog(el)!;
-    const field = widget.shadowRoot!.querySelector("wt-combobox");
-    expect(field).not.toBeNull();
-    emit(field!, "wt-change", { value: "r-mistake" });
-    await flush(el);
+    await clickChoice(el, '[data-reason="r-mistake"]');
     const note = widget.shadowRoot!.querySelector('wt-input[name="note"]');
     expect(note).not.toBeNull();
     emit(note!, "wt-change", { value: "Wrong dish" });
@@ -1885,7 +1882,7 @@ describe("till-app: service cancellation consent", () => {
       await submitOffBill(el);
       const editor = cancelDialog(el)!;
       await editor.updateComplete;
-      expect(editor.shadowRoot!.querySelector("wt-form-actions")!.error).toBe(
+      expect(editor.shadowRoot!.querySelector("wt-step-sheet")!.message).toBe(
         codeMessage("fiscal.fingerprint_mismatch"),
       );
       expect(editor.busy).toBe(false);
@@ -2069,20 +2066,20 @@ describe("till-app: service cancellation consent", () => {
     expect(approval(el)).toBeNull();
   });
   it("returning from cancellation approval keeps the inline draft and does not cancel food", async () => {
+    const previewAdjustment = vi.fn().mockResolvedValue(preview({ needsApproval: byRefund }));
     const methods = apiFor(consent(), {
-      previewAdjustment: vi.fn().mockResolvedValue(preview({ needsApproval: byRefund })),
+      previewAdjustment,
       listRefundAuthorizers: vi.fn().mockResolvedValue([{ personId: "m-1", displayName: "Marta" }]),
     });
     const { el } = await mountApp(methods);
     await openTable4(el);
     await openCancel(el);
-    await clickChoice(el, 'input[value="remove_charge"]');
+    await clickChoice(el, '[data-answer="cancel.started_no_charge"]');
     await chooseChargedReason(el);
-    await clickChoice(el, "[data-confirm]");
+    await clickChoice(el, "[data-few-words-confirm]");
     expect(approval(el)).not.toBeNull();
     emit(approval(el)!, "override-cancel");
     await flush(el);
-    expect(cancelDialog(el)!.shadowRoot!.querySelector("wt-combobox")!.value).toBe("r-mistake");
     expect(
       cancelDialog(el)!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
         'wt-input[name="note"]',
@@ -2090,8 +2087,13 @@ describe("till-app: service cancellation consent", () => {
     ).toBe("Wrong dish");
     expect(cancelDialog(el)!.busy).toBe(false);
     expect(methods.cancelItem).not.toHaveBeenCalled();
-    await clickChoice(el, "[data-confirm]");
+    await clickChoice(el, "[data-few-words-confirm]");
     expect(approval(el)).not.toBeNull();
+    expect(previewAdjustment).toHaveBeenCalledTimes(2);
+    expect(previewAdjustment.mock.calls[1]![1]).toMatchObject({
+      reasonId: "r-mistake",
+      note: "Wrong dish",
+    });
   });
 
   it("keeps a failed off-bill preview retryable without claiming an uncertain cancellation", async () => {
@@ -2238,17 +2240,18 @@ describe("till-app: service cancellation consent", () => {
     await openTable4(el);
     await openCancel(el);
     expect(api.listAdjustmentReasons).not.toHaveBeenCalled();
-    await clickChoice(el, 'input[value="keep_charge"]');
+    await clickChoice(el, '[data-answer="cancel.started_charge"]');
     expect(api.listAdjustmentReasons).toHaveBeenCalledOnce();
-    const field = cancelDialog(el)!.shadowRoot!.querySelector("wt-combobox");
-    expect(field).not.toBeNull();
-    expect(field!.options.map((row) => row.value)).toEqual(["r-mistake"]);
+    expect(
+      [...cancelDialog(el)!.shadowRoot!.querySelectorAll("[data-reason]")].map((row) =>
+        row.getAttribute("data-reason"),
+      ),
+    ).toEqual(["r-mistake"]);
     expect(methods.cancelItem).not.toHaveBeenCalled();
-    emit(field!, "wt-change", { value: "r-mistake" });
-    await flush(el);
+    await clickChoice(el, '[data-reason="r-mistake"]');
     const note = cancelDialog(el)!.shadowRoot!.querySelector('wt-input[name="note"]')!;
     emit(note, "wt-change", { value: "Wrong dish" });
-    await clickChoice(el, "[data-confirm]");
+    await clickChoice(el, "[data-few-words-confirm]");
     expect(methods.cancelItem.mock.calls[0]?.[2]).toMatchObject({
       outcome: "keep_charge",
       reasonId: "r-mistake",
@@ -2257,7 +2260,7 @@ describe("till-app: service cancellation consent", () => {
     expect(cancelDialog(el)).toBeNull();
   });
 
-  it("retries a failed inline reason read without sending a cancellation or losing its choice", async () => {
+  it("retries a failed reasons read without sending a cancellation or losing its choice", async () => {
     const methods = apiFor();
     const reasons = vi
       .fn()
@@ -2266,18 +2269,19 @@ describe("till-app: service cancellation consent", () => {
     const { el } = await mountApp({ ...methods, listAdjustmentReasons: reasons });
     await openTable4(el);
     await openCancel(el);
-    await clickChoice(el, 'input[value="keep_charge"]');
+    await clickChoice(el, '[data-answer="cancel.started_charge"]');
     expect(cancelDialog(el)!.refusal).toBe(t("adjust.reasons_error"));
     expect(methods.cancelItem).not.toHaveBeenCalled();
-    expect(
-      cancelDialog(el)!.shadowRoot!.querySelector<HTMLInputElement>('input[value="keep_charge"]')!
-        .checked,
-    ).toBe(true);
-    await clickChoice(el, "[data-retry-reasons]");
+    expect(cancelDialog(el)!.shadowRoot!.querySelector("[data-no-reason]")).not.toBeNull();
+    expect(cancelDialog(el)!.shadowRoot!.querySelector("wt-step-sheet")!.backLabel).toContain(
+      t("cancel.started_charge"),
+    );
+    await clickChoice(el, "[data-reasons-retry]");
     expect(reasons).toHaveBeenCalledTimes(2);
     await chooseChargedReason(el);
-    await clickChoice(el, "[data-confirm]");
+    await clickChoice(el, "[data-few-words-confirm]");
     expect(methods.cancelItem.mock.calls[0]?.[2]).toMatchObject({
+      outcome: "keep_charge",
       reasonId: "r-mistake",
       note: "Wrong dish",
     });
@@ -2295,12 +2299,12 @@ describe("till-app: service cancellation consent", () => {
     await openTable4(el);
     await openCancel(el);
     const original = cancelDialog(el)!;
-    await clickChoice(el, 'input[value="keep_charge"]');
+    await clickChoice(el, '[data-answer="cancel.started_charge"]');
     expect(original.reasonsLoading).toBe(true);
     emit(original, "cancel-item-close");
     await flush(el);
     await openCancel(el);
-    await clickChoice(el, 'input[value="keep_charge"]');
+    await clickChoice(el, '[data-answer="cancel.started_charge"]');
     const current = cancelDialog(el)!;
     expect(current).not.toBe(original);
     expect(current.reasons).toEqual([mistake]);
@@ -2313,24 +2317,24 @@ describe("till-app: service cancellation consent", () => {
     expect(methods.cancelItem).not.toHaveBeenCalled();
   });
 
-  it("places a charged cancellation's server reason refusal on the inline reason field", async () => {
+  it("shows a charged cancellation's server reason refusal on the few-words step it was sent from, its confirm still usable", async () => {
     const methods = apiFor(consent(), {
       cancelItem: vi.fn().mockRejectedValue({ code: "adjustment_reason.not_found" }),
     });
     const { el } = await mountApp(methods);
     await openTable4(el);
     await openCancel(el);
-    await clickChoice(el, 'input[value="keep_charge"]');
+    await clickChoice(el, '[data-answer="cancel.started_charge"]');
     await chooseChargedReason(el);
-    await clickChoice(el, "[data-confirm]");
+    await clickChoice(el, "[data-few-words-confirm]");
     const widget = cancelDialog(el)!;
-    expect(widget.shadowRoot!.querySelector("wt-combobox")!.error).toBe(
+    expect(widget.shadowRoot!.querySelector("wt-step-sheet")!.message).toBe(
       codeMessage("adjustment_reason.not_found"),
     );
-    expect(widget.shadowRoot!.querySelector("wt-form-actions")!.error).toBe(t("form.fix_fields"));
     expect(
-      widget.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-confirm]")!
-        .disabled,
+      widget.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+        "[data-few-words-confirm]",
+      )!.disabled,
     ).toBe(false);
   });
 
@@ -2343,15 +2347,23 @@ describe("till-app: service cancellation consent", () => {
     const { el } = await mountApp({ ...methods, listAdjustmentReasons: reasons });
     await openTable4(el);
     await openCancel(el);
-    await clickChoice(el, 'input[value="keep_charge"]');
+    await clickChoice(el, '[data-answer="cancel.started_charge"]');
     await chooseChargedReason(el);
-    await clickChoice(el, "[data-confirm]");
+    await clickChoice(el, "[data-few-words-confirm]");
     expect(reasons).toHaveBeenCalledTimes(2);
     const widget = cancelDialog(el)!;
     await widget.updateComplete;
-    const field = widget.shadowRoot!.querySelector("wt-combobox")!;
-    expect(field.options.map((row) => row.value)).toEqual(["r-new"]);
-    expect(field.error).toBe(codeMessage("adjustment_reason.not_found"));
+    const sheet = widget.shadowRoot!.querySelector("wt-step-sheet")!;
+    expect(sheet.message).toBe(codeMessage("adjustment_reason.not_found"));
+    await userEvent.click(sheet.shadowRoot!.querySelector<HTMLElement>(".back")!);
+    await flush(el);
+    expect(
+      [
+        ...widget.shadowRoot!.querySelectorAll<HTMLElementTagNameMap["wt-answer-row"]>(
+          "[data-reason]",
+        ),
+      ].map((row) => [row.getAttribute("data-reason"), row.label]),
+    ).toEqual([["r-new", "Replacement"]]);
   });
 
   it("keeps the reasons shown and the refusal when they cannot be read again after a reason refusal", async () => {
@@ -2365,9 +2377,9 @@ describe("till-app: service cancellation consent", () => {
     const { el } = await mountApp({ ...methods, listAdjustmentReasons: reasons });
     await openTable4(el);
     await openCancel(el);
-    await clickChoice(el, 'input[value="keep_charge"]');
+    await clickChoice(el, '[data-answer="cancel.started_charge"]');
     await chooseChargedReason(el);
-    await clickChoice(el, "[data-confirm]");
+    await clickChoice(el, "[data-few-words-confirm]");
     expect(reasons).toHaveBeenCalledTimes(2);
     const widget = cancelDialog(el)!;
     await widget.updateComplete;
@@ -2389,15 +2401,15 @@ describe("till-app: service cancellation consent", () => {
     const { el } = await mountApp({ ...methods, listAdjustmentReasons: reasons });
     await openTable4(el);
     await openCancel(el);
-    await clickChoice(el, 'input[value="keep_charge"]');
+    await clickChoice(el, '[data-answer="cancel.started_charge"]');
     await chooseChargedReason(el);
-    await clickChoice(el, "[data-confirm]");
+    await clickChoice(el, "[data-few-words-confirm]");
     expect(reasons).toHaveBeenCalledTimes(2);
     const refused = cancelDialog(el)!;
     emit(refused, "cancel-item-close");
     await flush(el);
     await openCancel(el);
-    await clickChoice(el, 'input[value="keep_charge"]');
+    await clickChoice(el, '[data-answer="cancel.started_charge"]');
     const current = cancelDialog(el)!;
     expect(current).not.toBe(refused);
     expect(current.reasons).toEqual([mistake]);
@@ -2419,25 +2431,23 @@ describe("till-app: service cancellation consent", () => {
     const { el } = await mountApp(methods);
     await openTable4(el);
     await openCancel(el);
-    await clickChoice(el, 'input[value="keep_charge"]');
-    emit(cancelDialog(el)!.shadowRoot!.querySelector("wt-combobox")!, "wt-change", {
-      value: "r-mistake",
-    });
-    await flush(el);
-    expect(cancelDialog(el)!.shadowRoot!.querySelector('wt-input[name="note"]')).toBeNull();
-    await clickChoice(el, "[data-confirm]");
+    await clickChoice(el, '[data-answer="cancel.started_charge"]');
+    await clickChoice(el, '[data-reason="r-mistake"]');
+    expect(methods.cancelItem).toHaveBeenCalledOnce();
     const widget = cancelDialog(el)!;
     const field =
       widget.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>('wt-input[name="note"]');
     expect(field).not.toBeNull();
     expect(field!.required).toBe(true);
-    expect(field!.error).not.toBe("");
+    expect(field!.error).toBe(codeMessage("adjustment.note_required"));
+    expect(widget.shadowRoot!.querySelector("wt-step-sheet")!.message).toBe("");
     expect(
-      widget.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-confirm]")!
-        .disabled,
+      widget.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+        "[data-few-words-confirm]",
+      )!.disabled,
     ).toBe(true);
     emit(field!, "wt-change", { value: "Dropped before serving" });
-    await clickChoice(el, "[data-confirm]");
+    await clickChoice(el, "[data-few-words-confirm]");
     expect(methods.cancelItem).toHaveBeenCalledTimes(2);
     expect(methods.cancelItem.mock.calls[1]![2]).toMatchObject({
       reasonId: "r-mistake",
@@ -2452,8 +2462,7 @@ describe("till-app: service cancellation consent", () => {
     const { el } = await mountApp(methods);
     await openTable4(el);
     await openCancel(el);
-    await clickChoice(el, 'input[name="preparation"][value="no"]');
-    await clickChoice(el, "[data-confirm]");
+    await clickChoice(el, '[data-answer="table.sent_not_started"]');
     expect(methods.cancelItem).toHaveBeenCalledExactlyOnceWith(
       "v1",
       "line-1",
@@ -2481,8 +2490,7 @@ describe("till-app: service cancellation consent", () => {
     const { el } = await mountApp(methods);
     await openTable4(el);
     await openCancel(el);
-    await clickChoice(el, 'input[name="preparation"][value="yes"]');
-    await clickChoice(el, 'input[value="remove_charge"]');
+    await clickChoice(el, '[data-answer="cancel.started_no_charge"]');
     await removeCharge(el);
     expect(methods.cancelItem.mock.calls[0]?.[2]).toMatchObject({
       outcome: "remove_charge",
@@ -2495,9 +2503,13 @@ describe("till-app: service cancellation consent", () => {
   });
 
   it.each([
-    ["open", "not_started", ["remove_charge"]],
-    ["open", "started", ["keep_charge", "remove_charge"]],
-    ["settled", "started", ["keep_charge"]],
+    [
+      "open",
+      "not_started",
+      ["table.sent_not_started", "cancel.started_charge", "cancel.started_no_charge"],
+    ],
+    ["open", "started", ["cancel.started_charge", "cancel.started_no_charge"]],
+    ["settled", "started", ["cancel.paid_still_charge"]],
   ] as const)(
     "native Sent Cancel reads %s/%s consent before offering a money choice",
     async (status, stage, choices) => {
@@ -2565,24 +2577,15 @@ describe("till-app: service cancellation consent", () => {
         expect.any(Object),
       );
       expect(widget.consent).toEqual(read);
-      if (stage === "not_started") {
-        expect(widget.shadowRoot!.querySelectorAll('input[name="preparation"]')).toHaveLength(2);
-        await userEvent.click(
-          page.elementLocator(
-            widget.shadowRoot!.querySelector<HTMLElement>('input[name="preparation"][value="no"]')!,
-          ),
-        );
-        await flush(el);
-      }
+      expect(widget.shadowRoot!.querySelector("[data-started]")).toBeNull();
       expect(
-        [...widget.shadowRoot!.querySelectorAll<HTMLInputElement>('input[name="outcome"]')].map(
-          (radio) => radio.value,
+        [...widget.shadowRoot!.querySelectorAll("[data-answer]")].map((row) =>
+          row.getAttribute("data-answer"),
         ),
-      ).toEqual(status === "settled" ? [] : choices);
+      ).toEqual(choices);
       expect(sent.shadowRoot!.querySelector("[data-sent-more][data-open]")).toBeNull();
       expect(methods.cancelItem).not.toHaveBeenCalled();
-      if (status === "settled") expect(api.listAdjustmentReasons).toHaveBeenCalledOnce();
-      else expect(api.listAdjustmentReasons).not.toHaveBeenCalled();
+      expect(api.listAdjustmentReasons).not.toHaveBeenCalled();
       expect(api.applyAdjustment).not.toHaveBeenCalled();
     },
   );
@@ -2592,9 +2595,9 @@ describe("till-app: service cancellation consent", () => {
     const { el } = await mountApp(methods);
     await openTable4(el);
     await openCancel(el);
-    await clickChoice(el, 'input[value="keep_charge"]');
+    await clickChoice(el, '[data-answer="cancel.started_charge"]');
     await chooseChargedReason(el);
-    await clickChoice(el, "[data-confirm]");
+    await clickChoice(el, "[data-few-words-confirm]");
     expect(methods.cancelItem.mock.calls[0]![2]).toMatchObject({ expectedEdit: billEdit });
     expect(cancelDialog(el)).toBeNull();
   });
@@ -2654,14 +2657,14 @@ describe("till-app: service cancellation consent", () => {
       const { el } = await mountApp(methods);
       await openTable4(el);
       await openCancel(el);
-      await clickChoice(el, 'input[value="keep_charge"]');
+      await clickChoice(el, '[data-answer="cancel.started_charge"]');
       await chooseChargedReason(el);
       const before = listDrafts.mock.calls.length;
       version = 1;
       window.dispatchEvent(new Event("focus"));
       await expect.poll(() => listDrafts.mock.calls.length).toBeGreaterThan(before);
       await flush(el);
-      await clickChoice(el, "[data-confirm]");
+      await clickChoice(el, "[data-few-words-confirm]");
       if (changedBill === "wo-4") {
         expect(methods.cancelItem).not.toHaveBeenCalled();
         expect(cancelDialog(el)?.refusal).toBe(codeMessage("draft.out_of_date"));
@@ -2681,10 +2684,10 @@ describe("till-app: service cancellation consent", () => {
     const { el } = await mountApp(methods);
     await openTable4(el);
     await openCancel(el);
-    await clickChoice(el, 'input[value="keep_charge"]');
+    await clickChoice(el, '[data-answer="cancel.started_charge"]');
     await chooseChargedReason(el);
     drafts.listDrafts.mockClear();
-    await clickChoice(el, "[data-confirm]");
+    await clickChoice(el, "[data-few-words-confirm]");
     expect(cancelDialog(el)?.refusal).toBe(codeMessage("draft.taken_over"));
     expect(drafts.listDrafts).toHaveBeenCalledWith("v1", expect.any(Object));
     expect(drafts.saveDraft).not.toHaveBeenCalled();
@@ -2786,9 +2789,9 @@ describe("till-app: service cancellation consent", () => {
     const { el } = await mountApp(methods);
     await openTable4(el);
     await openCancel(el);
-    await clickChoice(el, 'input[value="keep_charge"]');
+    await clickChoice(el, '[data-answer="cancel.started_charge"]');
     await chooseChargedReason(el);
-    await clickChoice(el, "[data-confirm]");
+    await clickChoice(el, "[data-few-words-confirm]");
     const calls = listDrafts.mock.calls.length;
     version = 1;
     window.dispatchEvent(new Event("focus"));
@@ -2813,9 +2816,9 @@ describe("till-app: service cancellation consent", () => {
     expect(cancelDialog(el)?.name).toBe("Wine");
     expect(cancelDialog(el)?.consent).toEqual(read);
     expect(methods.cancelItem).not.toHaveBeenCalled();
-    await clickChoice(el, 'input[value="keep_charge"]');
+    await clickChoice(el, '[data-answer="cancel.started_charge"]');
     await chooseChargedReason(el);
-    await clickChoice(el, "[data-confirm]");
+    await clickChoice(el, "[data-few-words-confirm]");
     expect(methods.cancelItem).toHaveBeenCalledWith(
       "v1",
       "line-1",
@@ -2851,24 +2854,17 @@ describe("till-app: service cancellation consent", () => {
     const { el } = await mountApp(methods);
     await openTable4(el);
     await openCancel(el);
-    await clickChoice(el, 'input[value="keep_charge"]');
+    await clickChoice(el, '[data-answer="cancel.started_charge"]');
     await chooseChargedReason(el);
-    await clickChoice(el, "[data-confirm]");
+    await clickChoice(el, "[data-few-words-confirm]");
     expect(cancelDialog(el)?.consent).toEqual(fresh);
     expect(methods.cancelItem).toHaveBeenCalledTimes(1);
     const widget = cancelDialog(el)!;
-    expect(widget.shadowRoot!.querySelector('input[name="outcome"]')).toBeNull();
-    expect(
-      widget.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
-        'wt-combobox[name="reason"]',
-      )!.value,
-    ).toBe("");
-    expect(
-      widget.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-confirm]")!
-        .disabled,
-    ).toBe(true);
+    expect(widget.shadowRoot!.querySelector("[data-few-words-confirm]")).toBeNull();
+    expect(widget.shadowRoot!.querySelector("[data-reason]")).toBeNull();
+    await clickChoice(el, '[data-answer="cancel.paid_still_charge"]');
     await chooseChargedReason(el);
-    await clickChoice(el, "[data-confirm]");
+    await clickChoice(el, "[data-few-words-confirm]");
     expect(methods.cancelItem).toHaveBeenCalledTimes(2);
     expect(methods.cancelItem.mock.calls[1]![2]).toMatchObject({ expectedContext: fresh.context });
   });
@@ -2911,16 +2907,16 @@ describe("till-app: service cancellation consent", () => {
     const { el } = await mountApp(methods);
     await openTable4(el);
     await openCancel(el);
-    await clickChoice(el, 'input[value="keep_charge"]');
+    await clickChoice(el, '[data-answer="cancel.started_charge"]');
     await chooseChargedReason(el);
-    await clickChoice(el, "[data-confirm]");
+    await clickChoice(el, "[data-few-words-confirm]");
     expect(cancelDialog(el)?.refusal).toBe(codeMessage("permission.denied"));
     expect(
       cancelDialog(el)!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
-        "[data-confirm]",
+        "[data-few-words-confirm]",
       )!.disabled,
     ).toBe(false);
-    await clickChoice(el, "[data-confirm]");
+    await clickChoice(el, "[data-few-words-confirm]");
     expect(methods.cancelItem).toHaveBeenCalledTimes(2);
     expect(cancelDialog(el)).toBeNull();
     expect(api.applyAdjustment).not.toHaveBeenCalled();
@@ -2928,17 +2924,10 @@ describe("till-app: service cancellation consent", () => {
 
   async function removeCharge(el: TillApp) {
     const widget = cancelDialog(el)!;
-    const preparation = widget.shadowRoot!.querySelector<HTMLInputElement>(
-      'input[name="preparation"][value="yes"]',
-    );
-    if (preparation !== null && !preparation.checked)
-      await clickChoice(el, 'input[name="preparation"][value="yes"]');
-    const outcome = widget.shadowRoot!.querySelector<HTMLInputElement>(
-      'input[value="remove_charge"]',
-    )!;
-    if (!outcome.checked) await clickChoice(el, 'input[value="remove_charge"]');
+    for (const row of ['[data-started="yes"]', '[data-answer="cancel.started_no_charge"]'])
+      if (widget.shadowRoot!.querySelector(row) !== null) await clickChoice(el, row);
     await chooseChargedReason(el);
-    await clickChoice(el, "[data-confirm]");
+    await clickChoice(el, "[data-few-words-confirm]");
     expect(dialog(el)).toBeNull();
   }
 
@@ -3036,11 +3025,8 @@ describe("till-app: service cancellation consent", () => {
     await removeCharge(el);
     expect(dialog(el)).toBeNull();
     expect(cancelDialog(el)?.consent).toEqual(fresh);
-    expect(
-      cancelDialog(el)!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
-        "[data-confirm]",
-      )!.disabled,
-    ).toBe(true);
+    expect(cancelDialog(el)!.shadowRoot!.querySelector("[data-few-words-confirm]")).toBeNull();
+    expect(cancelDialog(el)!.shadowRoot!.querySelector("[data-answer]")).not.toBeNull();
     expect(methods.cancelItem).toHaveBeenCalledTimes(1);
     expect(api.applyAdjustment).not.toHaveBeenCalled();
   });
@@ -3088,8 +3074,9 @@ describe("till-app: service cancellation consent", () => {
     await openCancel(el);
     expect(cancelDialog(el)?.name).toBe("Recorded wine");
     expect(cancelDialog(el)?.consent?.context.billStatus).toBe("settled");
+    await clickChoice(el, '[data-answer="cancel.paid_still_charge"]');
     await chooseChargedReason(el);
-    await clickChoice(el, "[data-confirm]");
+    await clickChoice(el, "[data-few-words-confirm]");
     expect(cancelDialog(el)).toBeNull();
     expect(methods.cancelItem.mock.calls[0]![2]).toMatchObject({
       outcome: "keep_charge",
@@ -3104,9 +3091,9 @@ describe("till-app: service cancellation consent", () => {
     await openTable4(el);
     await openCancel(el);
     vi.mocked(api.getPartyBills).mockRejectedValue({ code: "server.internal" });
-    await clickChoice(el, 'input[value="keep_charge"]');
+    await clickChoice(el, '[data-answer="cancel.started_charge"]');
     await chooseChargedReason(el);
-    await clickChoice(el, "[data-confirm]");
+    await clickChoice(el, "[data-few-words-confirm]");
     expect(cancelDialog(el)).toBeNull();
     expect(banner(el)?.textContent).toContain(t("table.reread_failed"));
     expect(methods.cancelItem).toHaveBeenCalledOnce();
@@ -3117,7 +3104,7 @@ describe("till-app: service cancellation consent", () => {
     const { el } = await mountApp(methods);
     await openTable4(el);
     await openCancel(el);
-    await clickChoice(el, 'input[value="keep_charge"]');
+    await clickChoice(el, '[data-answer="cancel.started_charge"]');
     await chooseChargedReason(el);
     const parent = el.parentElement!;
     el.remove();
@@ -3161,12 +3148,12 @@ describe("till-app: service cancellation consent", () => {
     const { el } = await mountApp(methods);
     await openTable4(el);
     await openCancel(el);
-    await clickChoice(el, 'input[value="keep_charge"]');
+    await clickChoice(el, '[data-answer="cancel.started_charge"]');
     await chooseChargedReason(el);
-    await clickChoice(el, "[data-confirm]");
+    await clickChoice(el, "[data-few-words-confirm]");
     const widget = cancelDialog(el)!;
     expect(widget.busy).toBe(true);
-    widget.shadowRoot!.querySelector<HTMLElement>("[data-confirm]")!.click();
+    widget.shadowRoot!.querySelector<HTMLElement>("[data-few-words-confirm]")!.click();
     emit(widget, "cancel-item-choice", {
       lineId: "line-1",
       quantity: "1",
@@ -3190,9 +3177,9 @@ describe("till-app: service cancellation consent", () => {
     const { el } = await mountApp(methods);
     await openTable4(el);
     await openCancel(el);
-    await clickChoice(el, 'input[value="keep_charge"]');
+    await clickChoice(el, '[data-answer="cancel.started_charge"]');
     await chooseChargedReason(el);
-    await clickChoice(el, "[data-confirm]");
+    await clickChoice(el, "[data-few-words-confirm]");
     await expect.poll(() => cancelDialog(el), { timeout: 4000 }).toBeNull();
     expect(methods.cancelItem).toHaveBeenCalledTimes(2);
     expect(methods.cancelItem.mock.calls[1]![2]).toEqual(methods.cancelItem.mock.calls[0]![2]);
@@ -3206,9 +3193,9 @@ describe("till-app: service cancellation consent", () => {
     const { el } = await mountApp(methods);
     await openTable4(el);
     await openCancel(el);
-    await clickChoice(el, 'input[value="keep_charge"]');
+    await clickChoice(el, '[data-answer="cancel.started_charge"]');
     await chooseChargedReason(el);
-    await clickChoice(el, "[data-confirm]");
+    await clickChoice(el, "[data-few-words-confirm]");
     await expect
       .poll(() => banner(el)?.textContent, { timeout: 4000 })
       .toBe(t("adjust.unconfirmed"));
@@ -3231,9 +3218,9 @@ describe("till-app: service cancellation consent", () => {
     const { el } = await mountApp(methods);
     await openTable4(el);
     await openCancel(el);
-    await clickChoice(el, 'input[value="keep_charge"]');
+    await clickChoice(el, '[data-answer="cancel.started_charge"]');
     await chooseChargedReason(el);
-    await clickChoice(el, "[data-confirm]");
+    await clickChoice(el, "[data-few-words-confirm]");
     expect(cancelDialog(el)).toBeNull();
     expect(banner(el)?.textContent).toBe("The dish changed before it could be cancelled.");
     expect(methods.cancelItem).toHaveBeenCalledOnce();
@@ -3276,9 +3263,9 @@ describe("till-app: service cancellation consent", () => {
     const { el } = await mountApp(methods);
     await openTable4(el);
     await openCancel(el);
-    await clickChoice(el, 'input[value="keep_charge"]');
+    await clickChoice(el, '[data-answer="cancel.started_charge"]');
     await chooseChargedReason(el);
-    await clickChoice(el, "[data-confirm]");
+    await clickChoice(el, "[data-few-words-confirm]");
     emit(shell(el), "screen-select", { screen: "floor" });
     await flush(el);
     emit(floor(el), "open-table", { tableId: "t4", seated: true });
@@ -3353,9 +3340,12 @@ describe("till-app: service cancellation consent", () => {
     const { el } = await mountApp(methods);
     await openTable4(el);
     await openCancel(el);
-    const quantity = cancelDialog(el)!.shadowRoot!.querySelector("wt-number-stepper")!;
-    await quantity.updateComplete;
-    await userEvent.fill(page.elementLocator(quantity.shadowRoot!.querySelector("input")!), "2");
+    await cancelDialog(el)!.updateComplete;
+    const stepper = cancelDialog(el)!
+      .shadowRoot!.querySelector("wt-count-row")!
+      .shadowRoot!.querySelector("wt-stepper")!;
+    await stepper.updateComplete;
+    await userEvent.click(stepper.shadowRoot!.querySelector<HTMLElement>('[data-step="1"]')!);
     await flush(el);
     await removeCharge(el);
     expect(tableOrder(el).lines).toMatchObject([{ quantity: "3.000", unitPriceGross: "30.00" }]);
@@ -3380,13 +3370,11 @@ describe("till-app: service cancellation consent", () => {
     const { el } = await mountApp(methods);
     await openTable4(el);
     await openCancel(el);
-    await clickChoice(el, 'input[name="preparation"][value="yes"]');
-    await clickChoice(el, 'input[value="remove_charge"]');
-    await clickChoice(el, "[data-confirm]");
+    await clickChoice(el, '[data-answer="cancel.started_no_charge"]');
     expect(cancelDialog(el)?.refusal).toBe(t("adjust.reasons_error"));
     expect(cancelDialog(el)?.busy).toBe(false);
     expect(methods.cancelItem).not.toHaveBeenCalled();
-    await clickChoice(el, "[data-retry-reasons]");
+    await clickChoice(el, "[data-reasons-retry]");
     await removeCharge(el);
     expect(methods.cancelItem).toHaveBeenCalledOnce();
     expect(methods.cancelItem.mock.calls[0]![2]).toMatchObject({
@@ -3413,7 +3401,8 @@ describe("till-app: service cancellation consent", () => {
         'wt-input[name="note"]',
       )!;
     expect(note.getAttribute("name")).toBe("note");
-    expect(note.shadowRoot!.textContent).toContain(codeMessage("adjustment.note_required"));
+    expect(note.error).toBe(codeMessage("adjustment.note_required"));
+    expect(cancelDialog(el)!.shadowRoot!.querySelector("wt-step-sheet")!.message).toBe("");
     expect(api.applyAdjustment).not.toHaveBeenCalled();
   });
 
@@ -3586,9 +3575,9 @@ describe("till-app: service cancellation consent", () => {
       );
     async function chooseRefund(el: TillApp) {
       await openCancel(el);
-      await clickChoice(el, 'input[name="refund"]');
+      await clickChoice(el, '[data-answer="cancel_item.refund"]');
       await chooseChargedReason(el);
-      await clickChoice(el, "[data-confirm]");
+      await clickChoice(el, "[data-few-words-confirm]");
     }
     beforeEach(() => {
       for (const key of Object.keys(localStorage))
@@ -3628,6 +3617,23 @@ describe("till-app: service cancellation consent", () => {
       expect(giving(el)!.fill).toEqual({ cancellationIds: [], reasonId: "r-mistake" });
       for (const storage of [localStorage, sessionStorage])
         for (const key of Object.keys(storage)) expect(storage.getItem(key)).not.toContain("7777");
+    });
+
+    it("opens the refund window with no reason chosen after Cancel and refund with No reason", async () => {
+      const methods = paidMethods();
+      const { el } = await mountApp(methods);
+      await openTable4(el);
+      await openCancel(el);
+      await clickChoice(el, '[data-answer="cancel_item.refund"]');
+      await clickChoice(el, "[data-no-reason]");
+      await expect.poll(() => giving(el)).not.toBeNull();
+      expect(methods.cancelItem).toHaveBeenCalledOnce();
+      expect(methods.cancelItem.mock.calls[0]![2]).not.toHaveProperty("reasonId");
+      expect(giving(el)!.fill).toEqual({ cancellationIds: [], reasonId: "" });
+      await filledForm(el);
+      expect(
+        inForm<HTMLElementTagNameMap["wt-combobox"]>(el, "wt-combobox[name=reason]")!.value,
+      ).toBe("");
     });
 
     it("keeps refund PIN refusals on the main action and permits a new PIN", async () => {
@@ -3678,7 +3684,7 @@ describe("till-app: service cancellation consent", () => {
       await chooseRefund(el);
       expect(cancelDialog(el)?.refusal).toBe(codeMessage("server.internal"));
       expect(approval(el)).toBeNull();
-      await clickChoice(el, "[data-confirm]");
+      await clickChoice(el, "[data-few-words-confirm]");
       expect(approval(el)?.authorizers).toEqual([]);
       expect(api.getTransactionReceipt).not.toHaveBeenCalled();
     });
@@ -3698,12 +3704,14 @@ describe("till-app: service cancellation consent", () => {
       const { el } = await mountApp(methods);
       await openTable4(el);
       await openCancel(el);
-      await clickChoice(el, 'input[name="refund"]');
+      await clickChoice(el, '[data-answer="cancel_item.refund"]');
       await chooseChargedReason(el);
       await cancelDialog(el)!.updateComplete;
       vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
       try {
-        cancelDialog(el)!.shadowRoot!.querySelector<HTMLElement>("[data-confirm]")!.click();
+        cancelDialog(el)!
+          .shadowRoot!.querySelector<HTMLElement>("[data-few-words-confirm]")!
+          .click();
         await vi.advanceTimersByTimeAsync(TABLE_REQUEST_LIMIT_MS - 1);
         await el.updateComplete;
         expect(api.listRefundAuthorizers).toHaveBeenCalledOnce();
@@ -3828,7 +3836,9 @@ describe("till-app: service cancellation consent", () => {
         const { el } = await mountApp(methods);
         await openTable4(el);
         await openCancel(el);
-        expect(cancelDialog(el)!.shadowRoot!.querySelector('input[name="refund"]')).not.toBeNull();
+        expect(
+          cancelDialog(el)!.shadowRoot!.querySelector('[data-answer="cancel_item.refund"]'),
+        ).not.toBeNull();
         expect(api.getRefundableTenders).toHaveBeenCalledExactlyOnceWith(
           "own-sale",
           expect.any(Object),
@@ -3852,14 +3862,8 @@ describe("till-app: service cancellation consent", () => {
         await openTable4(el);
         await openCancel(el);
         const widget = cancelDialog(el)!;
-        expect(widget.shadowRoot!.querySelector('input[name="refund"]')).toBeNull();
-        expect(widget.shadowRoot!.textContent).toContain(
-          "Refund it at a till: choose Refund on the receipt.",
-        );
-        await chooseChargedReason(el);
-        expect(widget.shadowRoot!.querySelector("[data-confirm]")!.textContent!.trim()).toBe(
-          "Cancel",
-        );
+        expect(widget.shadowRoot!.querySelector('[data-answer="cancel_item.refund"]')).toBeNull();
+        expect(widget.shadowRoot!.textContent).toContain("This device cannot refund this payment.");
         emit(widget, "cancel-item-choice", {
           lineId: "line-1",
           quantity: "1",
@@ -3868,7 +3872,9 @@ describe("till-app: service cancellation consent", () => {
         });
         await flush(el);
         expect(methods.cancelItem).not.toHaveBeenCalled();
-        await clickChoice(el, "[data-confirm]");
+        await clickChoice(el, '[data-answer="cancel.paid_still_charge"]');
+        await chooseChargedReason(el);
+        await clickChoice(el, "[data-few-words-confirm]");
         expect(methods.cancelItem).toHaveBeenCalledOnce();
         expect(methods.cancelItem.mock.calls[0]![2]).toMatchObject({ outcome: "keep_charge" });
         expect(api.refundTransaction).not.toHaveBeenCalled();
@@ -3889,8 +3895,10 @@ describe("till-app: service cancellation consent", () => {
         const { el } = await mountApp(methods);
         await openTable4(el);
         await openCancel(el);
-        expect(cancelDialog(el)!.shadowRoot!.querySelector('input[name="refund"]')).toBeNull();
-        expect(cancelDialog(el)!.shadowRoot!.textContent).not.toContain("Refund it at a till");
+        expect(
+          cancelDialog(el)!.shadowRoot!.querySelector('[data-answer="cancel_item.refund"]'),
+        ).toBeNull();
+        expect(cancelDialog(el)!.shadowRoot!.querySelector("[data-refund-at-till]")).toBeNull();
         expect(api.refundTransaction).not.toHaveBeenCalled();
       },
     );
@@ -3908,8 +3916,10 @@ describe("till-app: service cancellation consent", () => {
       const { el } = await mountApp(methods);
       await openTable4(el);
       await openCancel(el);
-      expect(cancelDialog(el)!.shadowRoot!.querySelector('input[name="refund"]')).not.toBeNull();
-      expect(cancelDialog(el)!.shadowRoot!.textContent).not.toContain("Refund it at a till");
+      expect(
+        cancelDialog(el)!.shadowRoot!.querySelector('[data-answer="cancel_item.refund"]'),
+      ).not.toBeNull();
+      expect(cancelDialog(el)!.shadowRoot!.querySelector("[data-refund-at-till]")).toBeNull();
     });
 
     it.each([
@@ -3982,7 +3992,9 @@ describe("till-app: service cancellation consent", () => {
       expect(banner(el)?.textContent).toBe(codeMessage("server.internal"));
       expect(methods.cancelItem).not.toHaveBeenCalled();
       await openCancel(el);
-      expect(cancelDialog(el)!.shadowRoot!.querySelector('input[name="refund"]')).not.toBeNull();
+      expect(
+        cancelDialog(el)!.shadowRoot!.querySelector('[data-answer="cancel_item.refund"]'),
+      ).not.toBeNull();
       expect(banner(el)).toBeNull();
       expect(api.getRefundableTenders).toHaveBeenCalledTimes(2);
     });
@@ -4010,7 +4022,9 @@ describe("till-app: service cancellation consent", () => {
       expect(cancelDialog(el)).toBeNull();
       expect(methods.cancelItem).not.toHaveBeenCalled();
       await openCancel(el);
-      expect(cancelDialog(el)!.shadowRoot!.querySelector('input[name="refund"]')).not.toBeNull();
+      expect(
+        cancelDialog(el)!.shadowRoot!.querySelector('[data-answer="cancel_item.refund"]'),
+      ).not.toBeNull();
     });
 
     it("does not reopen old paid cancellation choices after leaving and returning to the bill", async () => {
@@ -4039,7 +4053,9 @@ describe("till-app: service cancellation consent", () => {
       await flush(el);
       expect(cancelDialog(el)).toBeNull();
       await openCancel(el);
-      expect(cancelDialog(el)!.shadowRoot!.querySelector('input[name="refund"]')).not.toBeNull();
+      expect(
+        cancelDialog(el)!.shadowRoot!.querySelector('[data-answer="cancel_item.refund"]'),
+      ).not.toBeNull();
       expect(methods.cancelItem).not.toHaveBeenCalled();
     });
 
@@ -4056,7 +4072,9 @@ describe("till-app: service cancellation consent", () => {
       await openTable4(el);
       await chooseRefund(el);
       expect(cancelDialog(el)?.consent).toEqual(fresh);
-      expect(cancelDialog(el)!.shadowRoot!.querySelector('input[name="refund"]')).toBeNull();
+      expect(
+        cancelDialog(el)!.shadowRoot!.querySelector('[data-answer="cancel_item.refund"]'),
+      ).toBeNull();
       expect(api.getRefundableTenders).toHaveBeenCalledTimes(2);
       expect(methods.cancelItem).toHaveBeenCalledOnce();
       expect(api.refundTransaction).not.toHaveBeenCalled();
@@ -4372,7 +4390,7 @@ describe("till-app: service cancellation consent", () => {
       await flush(el);
       await expect.poll(() => cancelDialog(el)?.consent?.withFree).toEqual(withWater().withFree);
       expect(cancelDialog(el)!.refusal).toBe(
-        "A dish given free comes back with this one. The window now lists it.",
+        "A dish given free comes back with this one, so the amount has changed.",
       );
       expect(methods.getCancellation).toHaveBeenCalledTimes(2);
       expect(api.refundTransaction).not.toHaveBeenCalled();
@@ -4406,18 +4424,17 @@ describe("till-app: service cancellation consent", () => {
     it("reads the reasons for the filled window and retries a failed read, keeping the cancel's reason", async () => {
       const listAdjustmentReasons = vi
         .fn()
-        .mockResolvedValueOnce([complaint, mistake, unserved])
         .mockRejectedValueOnce(new TypeError("Failed to fetch"))
         .mockResolvedValue([complaint, mistake, unserved]);
       const methods = linkedMethods({ listAdjustmentReasons });
       const { el } = await mountApp(methods);
       await openTable4(el);
       await cancelAndRefundOne(el);
-      await expect.poll(() => listAdjustmentReasons.mock.calls.length).toBe(2);
+      await expect.poll(() => listAdjustmentReasons.mock.calls.length).toBe(1);
       await expect.poll(() => inForm(el, "[data-reasons-retry]")).not.toBeNull();
       await userEvent.click(page.elementLocator(inForm(el, "[data-reasons-retry]")!));
       await flush(el);
-      expect(listAdjustmentReasons).toHaveBeenCalledTimes(3);
+      expect(listAdjustmentReasons).toHaveBeenCalledTimes(2);
       await expect.poll(() => inForm(el, "[data-reasons-retry]")).toBeNull();
       expect(
         inForm<HTMLElementTagNameMap["wt-combobox"]>(el, "wt-combobox[name=reason]")!.value,
@@ -4532,7 +4549,7 @@ describe("till-app: service cancellation consent", () => {
       const { el } = await mountApp(linkedMethods({ listAdjustmentReasons }));
       await openTable4(el);
       await cancelAndRefundOne(el);
-      await expect.poll(() => listAdjustmentReasons.mock.calls.length).toBe(2);
+      await expect.poll(() => listAdjustmentReasons.mock.calls.length).toBe(1);
       emit(giving(el)!, "give-back-close");
       await flush(el);
       expect(giving(el)).toBeNull();
@@ -4542,7 +4559,7 @@ describe("till-app: service cancellation consent", () => {
         ),
       );
       await flush(el);
-      await expect.poll(() => listAdjustmentReasons.mock.calls.length).toBe(3);
+      await expect.poll(() => listAdjustmentReasons.mock.calls.length).toBe(2);
     });
 
     it.each([
@@ -4826,7 +4843,9 @@ describe("till-app: service cancellation consent", () => {
       const { el } = await mountApp(methods);
       await openTable4(el);
       await openCancel(el);
-      expect(cancelDialog(el)!.shadowRoot!.querySelector('input[name="refund"]')).not.toBeNull();
+      expect(
+        cancelDialog(el)!.shadowRoot!.querySelector('[data-answer="cancel_item.refund"]'),
+      ).not.toBeNull();
       expect(methods.cancelItem).not.toHaveBeenCalled();
     });
 
@@ -4943,18 +4962,14 @@ describe("till-app: service cancellation consent", () => {
       await openTable4(el);
       await chooseRefund(el);
       expect(cancelDialog(el)?.consent).toEqual(fresh);
-      expect(
-        cancelDialog(el)!.shadowRoot!.querySelectorAll('input[name="preparation"]:checked'),
-      ).toHaveLength(0);
-      await clickChoice(el, 'input[name="preparation"][value="no"]');
-      expect(
-        cancelDialog(el)!.shadowRoot!.querySelector<HTMLInputElement>('input[name="refund"]')!
-          .checked,
-      ).toBe(true);
+      expect(cancelDialog(el)!.shadowRoot!.querySelectorAll("[data-started]")).toHaveLength(2);
+      expect(cancelDialog(el)!.shadowRoot!.querySelector("[data-answer]")).toBeNull();
+      await clickChoice(el, '[data-started="no"]');
       expect(api.getTransactionReceipt).not.toHaveBeenCalled();
       expect(api.refundTransaction).not.toHaveBeenCalled();
+      await clickChoice(el, '[data-answer="cancel_item.refund"]');
       await chooseChargedReason(el);
-      await clickChoice(el, "[data-confirm]");
+      await clickChoice(el, "[data-few-words-confirm]");
       await expect.poll(() => giving(el)).not.toBeNull();
       expect(methods.cancelItem.mock.calls[1]![2]).toMatchObject({
         expectedContext: fresh.context,
@@ -5212,13 +5227,12 @@ describe("till-app: service cancellation consent", () => {
       const { el } = await mountApp(methods);
       await openTable4(el);
       await openCancel(el);
-      expect(cancelDialog(el)!.shadowRoot!.querySelector('input[name="refund"]')).toBeNull();
-      expect(cancelDialog(el)!.shadowRoot!.querySelector('input[name="outcome"]')).toBeNull();
       expect(
-        cancelDialog(el)!.shadowRoot!.querySelector("[data-confirm]")!.textContent?.trim(),
-      ).toBe("Cancel");
+        cancelDialog(el)!.shadowRoot!.querySelector('[data-answer="cancel_item.refund"]'),
+      ).toBeNull();
+      await clickChoice(el, '[data-answer="cancel.paid_still_charge"]');
       await chooseChargedReason(el);
-      await clickChoice(el, "[data-confirm]");
+      await clickChoice(el, "[data-few-words-confirm]");
       expect(methods.cancelItem).toHaveBeenCalledOnce();
       expect(methods.cancelItem.mock.calls[0]![2]).toMatchObject({ outcome: "keep_charge" });
     });

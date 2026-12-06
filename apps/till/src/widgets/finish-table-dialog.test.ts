@@ -4,7 +4,7 @@ import type { LitElement } from "lit";
 import type { AdjustmentReason } from "../api/payments-api.js";
 import type { UnservedDish } from "../api/finish-table-types.js";
 import { es } from "../i18n/strings.js";
-import { setLocale } from "../i18n/t.js";
+import { setLocale, t } from "../i18n/t.js";
 import { panelBackButton, cleanupWidgets, mountWidget } from "./test-helpers.js";
 import "./finish-table-dialog.js";
 import { dialogOpenUnder } from "./track-dialog.js";
@@ -224,11 +224,11 @@ it("lets staff change each refund tick and sums the selected dish amounts exactl
   await click(el, '[data-dish="croquetas"] input[name=refund]');
   expect(button(el).textContent?.trim()).toBe("Cancel");
 });
-it("hides unavailable refund choices and points to a till without asking for approval", async () => {
+it("hides unavailable refund choices and says this device cannot refund, without asking for approval", async () => {
   const el = await mount({ refunds: {}, refundAtTill: true });
   await reason(el);
   expect(root(el).querySelector("input[name=refund]")).toBeNull();
-  expect(root(el).textContent).toContain("Refund it at a till");
+  expect(root(el).textContent).toContain(t("cancel_item.refund_at_till"));
   expect(button(el).textContent?.trim()).toBe("Cancel");
   const calls = collect(el);
   await click(el, "[data-confirm]");

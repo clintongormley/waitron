@@ -717,7 +717,7 @@ describe("till-app: the party's bills and Finish table", () => {
     const order = await openPartyTable(el);
     emit(order, "cancel-item", { lineId: order.lines[0]!.id });
     await flush(el);
-    const dialog = el.shadowRoot!.querySelector("till-cancel-item-dialog")!;
+    const dialog = el.shadowRoot!.querySelector("till-cancel-sheet")!;
     expect(dialog).not.toBeNull();
     const billReads = vi.mocked(api.getPartyBills).mock.calls.length;
     const floorReads = vi.mocked(api.getTablesState).mock.calls.length;
@@ -731,11 +731,10 @@ describe("till-app: the party's bills and Finish table", () => {
       reasonId: cancelReason.id,
     });
     await flush(el);
-    expect(
-      dialog
-        .shadowRoot!.querySelector("wt-number-stepper")!
-        .shadowRoot!.querySelector("[data-error]")?.textContent,
-    ).toBe(codeMessage("adjustment.quantity_invalid"));
+    await dialog.updateComplete;
+    expect(dialog.shadowRoot!.querySelector("wt-step-sheet")!.message).toBe(
+      codeMessage("adjustment.quantity_invalid"),
+    );
     expect(api.getTabLines).toHaveBeenCalledTimes(lineReads);
     expect(api.getPartyBills).toHaveBeenCalledTimes(billReads);
     expect(api.getTablesState).toHaveBeenCalledTimes(floorReads);

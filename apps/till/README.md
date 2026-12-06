@@ -40,11 +40,11 @@ cannot currently be sold stay in New order.
 Use **Change…** under a sent dish's **More** (⋮) to take a held or not-started dish back to **New
 order** to change and send again; for a started dish it says the kitchen has started it and offers
 **The kitchen can change it**, which opens **Change dish**, or **Cancel it instead…**, which opens
-**Cancel item**. It is hidden while the bill holds a payment, and on a served, discounted,
+the **Cancel** sheet. It is hidden while the bill holds a payment, and on a served, discounted,
 set-menu, own-price or partly cancelled dish.
-Use **Cancel item** to remove sent dishes. At the counter, × on a sent dish opens the same
-cancellation window. Unsent dishes stay in **New order**, where you can edit or remove them
-before sending.
+At a table, **Cancel…** under a sent dish's **More** (⋮) opens the **Cancel** sheet to remove sent
+dishes. At the counter, × on a sent dish opens the **Cancel item** window. Unsent dishes stay in
+**New order**, where you can edit or remove them before sending.
 
 Each bill has one saved New order and one editor while it contains unsent dishes. You and a
 colleague can edit different bills at the same table. On the same bill, a colleague's saved dishes
@@ -59,11 +59,12 @@ dish. The row's Cancel action opens the same window. Discard opens a held order 
 still need cancellation; a kept charge remains on the bill to pay. Whole-basket saves refuse to
 remove or reduce sent dishes and their extras.
 
-On a paid bill, **Cancel item…** offers **Refund** only when this device can return an original
-cash or card payment that still has money available toward the bill. The device profile must allow
-that payment method. If you need a different device, the dialog directs you to **Refund**
-on the receipt at a till. Cancelling the dish stops its kitchen work; returning money remains a
-separate step.
+On a paid bill, the **Cancel** sheet offers **Cancel and refund**, and the **Cancel item** window
+**Refund**, only when this device can return an original cash or card payment that still has money
+available toward the bill. The device profile must allow that payment method. When payments have
+money left but this device's profile allows none of their methods, they say **This device cannot
+refund this payment.** Cancelling the dish stops its kitchen work; returning
+money remains a separate step.
 
 The [courses and groups design](../../docs/superpowers/specs/2026-10-16-a773-courses-and-groups-design.md)
 and [one-editor-per-bill amendment](../../docs/superpowers/specs/2026-10-17-a773-one-editor-design.md)

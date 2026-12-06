@@ -118,8 +118,9 @@ it?**, and **Not started yet** takes it back to **New order** the same way. **St
 the station already shows as started, says the kitchen has started it. Check with the kitchen, then
 choose **The kitchen can change it** to open **Change dish**, where the dish keeps the price it was
 sold at: change it and press **Change dish**, and the station gets the change. Or choose **Cancel it
-instead…** to open **Cancel item**. A row of identical dishes changes together. To
-take one or more sent dishes off the bill, use **Cancel…**, which opens **Cancel item**.
+instead…** to open the [**Cancel** sheet](table-service.md#cancel-sent-dish). A row of identical
+dishes changes together. To take one or more sent dishes off the bill, use **Cancel…**, which opens
+the same sheet.
 
 Choose **Disable** in the confirmation window to switch off the list and keep its product links.
 To use the list again, turn **Active** on in its editor and save. Fix any errors the editor shows

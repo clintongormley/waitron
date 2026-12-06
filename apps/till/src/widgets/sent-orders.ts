@@ -4,7 +4,6 @@ import { allergyMark } from "./party-allergy-mark.js";
 import { LitElement, html, nothing, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
-import { keyed } from "lit/directives/keyed.js";
 import { Gestures, preventTouchContextMenu, type WtRowActions } from "@waitron/ui";
 import { scrollAncestors } from "@waitron/ui/src/reorder-table.js";
 import { decimal, formatMoney, type BillSetMenuState } from "@waitron/shared";
@@ -52,6 +51,7 @@ import { sentPortions, unfolds } from "../state/sent-portions.js";
 import { boxState, portionsBelow, unfoldArrow } from "./sent-row-unfold.js";
 import { revealOpenBox, scrollAreaOf } from "./row-text.js";
 import { sentOrderReminder } from "./sent-order-reminder.js";
+import { type HeldOrder, sentHeldActions } from "./sent-held-actions.js";
 import { HeldHeadingDrag } from "./sent-heading-drag.js";
 import { sentOrdersStyles } from "./sent-orders-styles.js";
 import { sentPortionPrices, sentRowPrice } from "./sent-row-prices.js";
@@ -73,12 +73,6 @@ export interface SentLineInfo {
   lineIds?: string[];
   /** Present when the row joins served portions to what is left: the served ones, by line number. */
   servedLineIds?: string[];
-}
-interface HeldOrder {
-  scope: string;
-  billId: string;
-  revision: number;
-  ids: string[];
 }
 export interface SentReorderDetail {
   expected: HeldOrder;
@@ -124,6 +118,8 @@ export class TillSentOrders extends LitElement {
   /** The bill's pending discounts; one on a dish is drawn under its row. */
   @property({ attribute: false }) discounts: BillDiscountsView | null = null;
   @property({ type: Boolean }) busy = false;
+  /** As `wt-step-sheet`'s. */
+  @property({ attribute: false }) floor: Element | null = null;
   /** The dish whose Change… step is open, whose open row's More sheet stays open while busy. */
   @property({ attribute: false }) holdOpenLineId: string | undefined;
   @property({ type: Boolean }) tablePayFirst = false;
@@ -684,8 +680,7 @@ export class TillSentOrders extends LitElement {
     this.#releasePointer();
     if (this.#open.is(this.#opening, row.id)) void this.revealOpen();
   }
-  /** The open row's More while the open row is `lineId`'s: a step from its sheet opens beside it,
-   * and Back opens its sheet again. */
+  /** The open row's More while the open row is `lineId`'s. */
   openMore(lineId: string): WtRowActions | null {
     return openRowMore(this.renderRoot, lineId);
   }
@@ -739,58 +734,6 @@ export class TillSentOrders extends LitElement {
   #waitingForPayment(section: SentSection): boolean {
     return this.tablePayFirst && section.group === null && section.rows.some(rowAwaitsPayment);
   }
-  #heldActions(section: SentSection, expected: HeldOrder, fireInReminder: boolean): TemplateResult {
-    const group = section.group!;
-    const index = expected.ids.indexOf(group.id);
-    const fireAction = fireInReminder
-      ? nothing
-      : html`<wt-button
-          slot="end"
-          variant="secondary"
-          data-group-fire=${group.id}
-          ?disabled=${this.busy}
-          aria-label=${`${t("table.group_fire")} · ${groupName(group)}`}
-          @click=${() => this.#groupCommand("fire-group", group.id)}
-          >${t("table.group_fire")}</wt-button
-        >`;
-    return html`${
-      expected.ids.length < 2
-        ? nothing
-        : keyed(
-            JSON.stringify(expected),
-            html`<wt-row-actions
-              slot="end"
-              data-group-more=${group.id}
-              label=${`${t("shell.more")} · ${groupName(group)}`}
-              align="end"
-            >
-              ${
-                index > 0
-                  ? html`<wt-button
-                      icon="menu-up"
-                      data-group-earlier
-                      ?disabled=${this.busy}
-                      @click=${() => this.#reorder(expected, group.id, index - 1)}
-                      >${t("table.group_earlier")}</wt-button
-                    >`
-                  : nothing
-              }
-              ${
-                index < expected.ids.length - 1
-                  ? html`<wt-button
-                      icon="menu-down"
-                      data-group-later
-                      ?disabled=${this.busy}
-                      @click=${() => this.#reorder(expected, group.id, index + 1)}
-                      >${t("table.group_later")}</wt-button
-                    >`
-                  : nothing
-              }
-            </wt-row-actions>`,
-          )
-    }
-    ${fireAction}`;
-  }
   #serveAll(section: SentSection, released: readonly SentSlice[]): TemplateResult {
     const off = this.busy || released.length === 0;
     const groupId = section.group?.id ?? null;
@@ -839,7 +782,18 @@ export class TillSentOrders extends LitElement {
               >`
             : html`<span class="section-title" data-section-title>${this.#title(section)}</span>`
         }
-        ${held ? this.#heldActions(section, expected, fireInReminder) : nothing}
+        ${
+          held
+            ? sentHeldActions(
+                section.group!,
+                expected,
+                fireInReminder,
+                this.busy,
+                (groupId) => this.#groupCommand("fire-group", groupId),
+                (order, groupId, to) => this.#reorder(order, groupId, to),
+              )
+            : nothing
+        }
         ${released.length > 0 || (!held && !this.#waitingForPayment(section)) ? this.#serveAll(section, released) : nothing}
       </wt-course-heading>
       <ul
@@ -933,6 +887,7 @@ export class TillSentOrders extends LitElement {
             groupId,
             drawn,
             busy: this.busy,
+            floor: this.floor,
             holdOpen: row.slices.some((slice) => slice.row.lineId === this.holdOpenLineId),
             presses: this.#servePresses,
             serve: (serve, shown, event) =>

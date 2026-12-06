@@ -158,6 +158,7 @@ import { changedDishQuestion } from "./widgets/changed-dish-dialog.js";
 import { ChangedDishQuestion, type ChangedDishRequest } from "./state/changed-dish-question.js";
 import { checkWording, type CheckWording } from "./state/discount-check-words.js";
 import { cancelBelowPaidView, paidOn } from "./state/cancel-below-paid.js";
+import { cancelSheetView } from "./widgets/cancel-sheet-view.js";
 import { isPermanentSaleRefusal } from "./state/meal-end-refusals.js";
 import type {
   Adjusting,
@@ -284,7 +285,6 @@ import {
   type OverrideConfirmDetail,
 } from "./widgets/supervisor-override-dialog.js";
 import "./widgets/adjustment-dialog.js";
-import type { CancelItemChoice } from "./widgets/cancel-item-dialog.js";
 import "./widgets/finish-table-dialog.js";
 import { FinishTable } from "./screens/finish-table.js";
 import { CancelCredit, type CancelCreditHost } from "./screens/cancel-credit.js";
@@ -7192,46 +7192,20 @@ export class TillApp extends LitElement {
   #renderCancelItem(): TemplateResult | typeof nothing {
     const open = this.cancellingItem;
     if (open === null) return nothing;
-    return html`<till-cancel-item-dialog
-        .lineId=${open.lineId}
-        .lineIds=${open.lineIds}
-        .name=${open.name}
-        .unitPrecision=${open.unitPrecision}
-        .consent=${open.consent}
-        .reasons=${open.reasons ?? null}
-        .reasonsLoading=${open.reasonsLoading === true}
-        .refundAvailable=${this.#itemCancellation.cancellationRefundAvailable(open)}
-        .refundAtTill=${!this.#itemCancellation.cancellationRefundAvailable(open) && open.refundableTenders.some((row) => this.#itemCancellation.cancellationPaymentAvailable(row))}
-        .busy=${open.busy || open.approval !== undefined}
-        .refusal=${open.refusal}
-        .refusalField=${open.refusalField ?? null}
-        .belowPaid=${this.#cancelBelowPaid(open)}
-        .counter=${open.counter !== undefined}
-        .preparationStarted=${open.preparationStarted === true}
-        @cancel-item-choice=${(event: CustomEvent<CancelItemChoice>) => void this.#itemCancellation.onCancelItemChoice(event)}
-        @cancel-item-reasons=${(event: Event) => void this.#itemCancellation.loadCancelReasons(event)}
-        @cancel-item-close=${() => this.#itemCancellation.closeCancelItem()}
-        @remove-discount=${(event: CustomEvent<RemoveDiscountDetail>) => void this.#removeBelowPaid(event)}
-      ></till-cancel-item-dialog>
-      ${
-        open.approval === undefined
-          ? nothing
-          : html` <till-supervisor-override-dialog
-              data-cancel-approval
-              .authorizers=${open.approval.authorizers}
-              .error=${open.approval.error}
-              @override-confirm=${(event: CustomEvent<{ personId: string; pin: string }>) => void this.#itemCancellation.onCancelApprover(event, open)}
-              @override-cancel=${(event: Event) => {
-                event.stopPropagation();
-                if (
-                  this.cancellingItem?.id === open.id &&
-                  this.cancellingItem.approval === open.approval &&
-                  !this.cancellingItem.busy
-                )
-                  this.cancellingItem = { ...this.cancellingItem, approval: undefined };
-              }}
-            ></till-supervisor-override-dialog>`
-      }`;
+    return cancelSheetView({
+      root: this.renderRoot,
+      open,
+      cancellation: this.#itemCancellation,
+      belowPaid: this.#cancelBelowPaid(open),
+      removeBelowPaid: (event) => void this.#removeBelowPaid(event),
+      cancelApproval: (event) => {
+        event.stopPropagation();
+        const now = this.cancellingItem;
+        if (now?.id === open.id && now.approval === open.approval && !now.busy)
+          this.cancellingItem = { ...now, approval: undefined };
+      },
+      showing: () => this.cancellingItem?.id === open.id,
+    });
   }
 
   /** After a Remove the cancellation is read again, so its next press sends the bill's and table's
@@ -11261,8 +11235,17 @@ export class TillApp extends LitElement {
       get tabLines() {
         return app.tabLines;
       },
+      get partyBills() {
+        return app.partyBills;
+      },
+      get tabRevision() {
+        return app.tabRevision;
+      },
       get currentOrders() {
         return app.currentOrders;
+      },
+      get currentOrdersUnread() {
+        return app.currentOrdersUnread;
       },
       get adjusting() {
         return app.adjusting;

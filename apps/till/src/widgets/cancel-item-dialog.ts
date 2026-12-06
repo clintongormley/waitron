@@ -1,16 +1,7 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
-import {
-  cancelRefundShare,
-  compareDecimal,
-  decimal,
-  formatMoney,
-  rowCancelRefund,
-  subtractDecimal,
-  sumDecimals,
-  type Decimal,
-} from "@waitron/shared";
+import { formatMoney } from "@waitron/shared";
 import {
   baseStyles,
   draftScopeFor,
@@ -33,8 +24,25 @@ import { currentLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import { quantityText, trimQuantity } from "./dish-format.js";
 import { trackDialog } from "./track-dialog.js";
+import {
+  cancelAsksPreparation,
+  cancelCanRefund,
+  cancelFreeBack,
+  cancelFreeServed,
+  cancelOptions,
+  cancelQuantityValid,
+  cancelQuantityValue as quantityValue,
+  cancelRefundTotal,
+  cancelRemaining,
+  cancelStarted,
+  consentKey,
+  type CancelFacts,
+  type CancelItemChoice,
+  type CancelOutcome as Outcome,
+} from "../state/cancel-answers.js";
 
-type Outcome = "keep_charge" | "remove_charge" | "refund";
+export type { CancelItemChoice };
+
 type Draft = {
   quantity: string;
   outcome: Outcome | null;
@@ -44,67 +52,6 @@ type Draft = {
 };
 /** What the outcomes offered depend on. */
 type Facts = Pick<Draft, "quantity" | "preparationStarted">;
-export interface CancelItemChoice {
-  lineId: string;
-  quantity: string;
-  outcome: Outcome;
-  consent: CancellationRead;
-  /** The free items coming back with the bill's last paid dish, by line id. */
-  withFree?: string[];
-  preparationStarted?: boolean;
-  reasonId?: string;
-  note?: string;
-}
-
-/**
- * What a cancel of `quantity` refunds before any free item, as the server records it: for a row,
- * its first `quantity` portion refunds; for one line, its share of the line's filed value after
- * `cancelled`. None when the read gives no value.
- */
-export function cancelRefundOf(
-  read: CancellationRead,
-  row: boolean,
-  cancelled: Decimal,
-  quantity: string,
-): Decimal | undefined {
-  if (row) return read.rowRefunds && rowCancelRefund(read.rowRefunds, quantity);
-  return read.refundValue && cancelRefundShare(read.refundValue, cancelled, quantity);
-}
-
-function quantityValue(value: string): string {
-  return /^\d+$/.test(value) ? value.replace(/^0+(?=\d)/, "") : value;
-}
-
-function consentKey(read: CancellationRead | null): string {
-  if (read === null) return "";
-  return JSON.stringify([
-    read.billId,
-    read.saleId,
-    read.refundValue,
-    read.rowRefunds,
-    read.withFree,
-    read.givenFree,
-    read.revision,
-    read.billRevision,
-    read.context.billStatus,
-    read.context.stage,
-    [...read.context.components]
-      .sort((a, b) => a.lineId.localeCompare(b.lineId))
-      .map((row) => [
-        row.lineId,
-        row.id,
-        row.state,
-        row.firedAt,
-        row.requestedAt,
-        row.stationId,
-        row.quantity,
-        row.kitchenQuantity,
-        row.servedQuantity,
-        row.cancelledQuantity,
-      ]),
-  ]);
-}
-
 @customElement("till-cancel-item-dialog")
 export class TillCancelItemDialog extends LitElement {
   static override styles = [
@@ -201,56 +148,23 @@ export class TillCancelItemDialog extends LitElement {
   #busy(): boolean {
     return this.busy || this.sending;
   }
-  /** The dish components of the line, or of every portion of the row. */
-  #dishes() {
-    const ids = this.lineIds ?? [this.lineId];
-    return (this.consent?.context.components ?? []).filter((component) =>
-      ids.includes(component.lineId),
-    );
+  #facts(): CancelFacts {
+    return {
+      lineId: this.lineId,
+      lineIds: this.lineIds,
+      unitPrecision: this.unitPrecision,
+      consent: this.consent,
+      refundAvailable: this.refundAvailable,
+    };
   }
   #remaining(): string {
-    const rows = this.#dishes();
-    if (rows.length === 0) return decimal("0");
-    const settled = this.consent!.context.billStatus === "settled";
-    return sumDecimals(
-      rows.map((row) => {
-        const left = subtractDecimal(decimal(row.quantity), decimal(row.cancelledQuantity));
-        return settled ? subtractDecimal(left, decimal(row.servedQuantity)) : left;
-      }),
-    );
+    return cancelRemaining(this.#facts());
   }
   #options(draft: Facts = this.draft): Outcome[] {
-    const context = this.consent?.context;
-    if (
-      !context ||
-      context.billStatus === "abandoned" ||
-      compareDecimal(decimal(this.#remaining()), decimal("0")) <= 0
-    )
-      return [];
-    if (this.#asksPreparation() && draft.preparationStarted === null) return [];
-    if (context.billStatus === "settled")
-      return this.#canRefund() && !this.#freeServed(draft)
-        ? ["keep_charge", "refund"]
-        : ["keep_charge"];
-    return this.#started(draft) ? ["keep_charge", "remove_charge"] : ["remove_charge"];
+    return cancelOptions(this.#facts(), draft);
   }
-  /** A last paid dish whose own share is €0.00 still gives back the free items that come with it. */
   #canRefund(): boolean {
-    const value = this.consent?.refundValue;
-    return (
-      this.refundAvailable &&
-      this.consent?.givenFree !== true &&
-      value !== undefined &&
-      (this.lineIds === undefined || this.consent?.rowRefunds !== undefined) &&
-      compareDecimal(decimal(value.quantity), decimal("0")) > 0 &&
-      compareDecimal(
-        sumDecimals([
-          decimal(value.gross),
-          ...(this.consent?.withFree ?? []).map((item) => decimal(item.refundAmount)),
-        ]),
-        decimal("0"),
-      ) > 0
-    );
+    return cancelCanRefund(this.#facts());
   }
   #defaultOutcome(draft: Facts = this.draft): Outcome | null {
     const options = this.#options(draft);
@@ -259,47 +173,20 @@ export class TillCancelItemDialog extends LitElement {
     return options.length === 1 && options[0] === "remove_charge" ? "remove_charge" : null;
   }
   #refundAmount(): string {
-    if (this.consent === null || !this.#quantityValid()) return "";
-    const own = cancelRefundOf(
-      this.consent,
-      this.lineIds !== undefined,
-      sumDecimals(this.#dishes().map((row) => decimal(row.cancelledQuantity))),
-      quantityValue(this.draft.quantity),
-    );
-    if (own === undefined) return "";
-    return formatMoney(
-      sumDecimals([own, ...this.#freeBack().map((item) => decimal(item.refundAmount))]),
-      currentLocale(),
-    );
+    const total = cancelRefundTotal(this.#facts(), this.draft);
+    return total === undefined ? "" : formatMoney(total, currentLocale());
   }
-  /** Whether the cancel takes every portion the dish has left. */
-  #takesAll(draft: Facts = this.draft): boolean {
-    return (
-      this.#quantityValid(draft) &&
-      compareDecimal(decimal(quantityValue(draft.quantity)), decimal(this.#remaining())) === 0
-    );
-  }
-  /** The free items that come back with this cancel: it refunds every portion the bill's last paid
-   * dish has left. */
   #freeBack(): NonNullable<CancellationRead["withFree"]> {
-    const free = this.consent?.withFree ?? [];
-    return free.length > 0 && this.draft.outcome === "refund" && this.#takesAll() ? free : [];
+    return cancelFreeBack(this.#facts(), this.draft);
   }
-  /** Whether the cancel would have to bring back a free item already served, which cannot come
-   * back, so it gives no money back. */
   #freeServed(draft: Facts = this.draft): boolean {
-    return (
-      (this.consent?.withFree ?? []).some((item) => item.served === true) && this.#takesAll(draft)
-    );
+    return cancelFreeServed(this.#facts(), draft);
   }
   #asksPreparation(): boolean {
-    return (
-      this.consent?.context.stage === "not_started" &&
-      this.consent.context.components.some((component) => component.firedAt !== null)
-    );
+    return cancelAsksPreparation(this.#facts());
   }
   #started(draft: Facts = this.draft): boolean {
-    return this.consent?.context.stage === "started" || draft.preparationStarted === true;
+    return cancelStarted(this.#facts(), draft);
   }
   #currentKey(): string {
     return JSON.stringify([
@@ -376,13 +263,7 @@ export class TillCancelItemDialog extends LitElement {
       this.#requestReasons();
   }
   #quantityValid(draft: Facts = this.draft): boolean {
-    const quantity = quantityValue(draft.quantity);
-    if (this.unitPrecision !== 0) return compareDecimal(decimal(quantity || "0"), decimal("0")) > 0;
-    return (
-      /^\d+$/.test(quantity) &&
-      compareDecimal(decimal(quantity), decimal("0")) > 0 &&
-      compareDecimal(decimal(quantity), decimal(this.#remaining())) <= 0
-    );
+    return cancelQuantityValid(this.#facts(), draft);
   }
   #set(change: Partial<Draft>): void {
     if (!this.isConnected || !this.active || this.#busy()) return;
