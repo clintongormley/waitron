@@ -1,6 +1,7 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import type { FloorMapTable, WtFloorMap } from "@waitron/ui";
+import "@waitron/ui/src/components/wt-banner.js";
 import type { TableState } from "../api/floor-api.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { fireBadgeWords } from "../state/floor-look.js";
@@ -10,6 +11,7 @@ import { floorTableToken } from "./floor-table-indicators.js";
 
 interface FloorMapPanel {
   onMap: FloorMapTable[];
+  refusal: string | null;
   unplaced: TableState[];
   activeKey: string | undefined;
   showMap: boolean;
@@ -31,6 +33,7 @@ interface FloorMapPanel {
 /** `fitKey` and `tables` change in one update, so a new zone is fitted to its own tables. */
 export function floorMapPanel({
   onMap,
+  refusal,
   unplaced,
   activeKey,
   showMap,
@@ -53,28 +56,38 @@ export function floorMapPanel({
       ${transfers}
       ${
         showMap
-          ? html`<wt-floor-map
-              data-floor-map
-              .tables=${onMap}
-              .fitKey=${activeKey ?? ""}
-              .compact=${compact}
-              .fitRoundCaptions=${fitRoundCaptions}
-              .copy=${copy}
-              .reducedMotion=${reducedMotion}
-              .canDrag=${canDrag}
-              .swipeZones=${swipes}
-              @wt-floor-map-page=${onPage}
-              @wt-table-tap=${onTap}
-              @wt-table-details=${onDetails}
-              @wt-table-drag-end=${onDragEnd}
-              @wt-table-bin-drop=${onBinDrop}
-              >${canDrag ? html`<till-drag-bin slot="drag-bin" kind="floor" .label=${t("floor.menu_take_off")}></till-drag-bin>` : nothing}</wt-floor-map
-            >`
+          ? html`<div class="map-card">
+              <wt-floor-map
+                data-floor-map
+                .tables=${onMap}
+                .fitKey=${activeKey ?? ""}
+                .compact=${compact}
+                .fitRoundCaptions=${fitRoundCaptions}
+                .copy=${copy}
+                .reducedMotion=${reducedMotion}
+                .canDrag=${canDrag}
+                .swipeZones=${swipes}
+                @wt-floor-map-page=${onPage}
+                @wt-table-tap=${onTap}
+                @wt-table-details=${onDetails}
+                @wt-table-drag-end=${onDragEnd}
+                @wt-table-bin-drop=${onBinDrop}
+                >${canDrag ? html`<till-drag-bin slot="drag-bin" kind="floor" .label=${t("floor.menu_take_off")}></till-drag-bin>` : nothing}</wt-floor-map
+              >${floorRefusal(refusal)}
+            </div>`
           : nothing
       }
       ${tray(unplaced, drawTrayItem)}
     </div>
   `;
+}
+
+export function floorRefusal(message: string | null): TemplateResult | typeof nothing {
+  return message === null
+    ? nothing
+    : html`<wt-banner data-floor-refusal tone="error"
+        ><span slot="message">${message}</span></wt-banner
+      >`;
 }
 
 function tray(unplaced: TableState[], drawTrayItem: (table: TableState) => TemplateResult) {

@@ -52,13 +52,16 @@ export const tillFloorScreenStyles = css`
 
   [data-floor-refusal] {
     position: absolute;
-    inset-block-start: var(--wt-space-3);
-    inset-inline: var(--wt-space-3);
     z-index: 6;
-    max-inline-size: var(--wt-form-max-width);
-    margin-inline: auto;
     overflow-wrap: anywhere;
     pointer-events: none;
+  }
+
+  .screen > [data-floor-refusal] {
+    inset-block-start: var(--wt-space-3);
+    inset-inline: var(--wt-space-3);
+    max-inline-size: var(--wt-form-max-width);
+    margin-inline: auto;
   }
 
   .screen:has(> [data-floor-columns]) > [data-floor-refusal] {
@@ -98,7 +101,7 @@ export const tillFloorScreenStyles = css`
     padding-bottom: var(--wt-space-4);
   }
 
-  :host([data-wide-floor]) .map:not(:has(> wt-floor-map)) .tray-label {
+  :host([data-wide-floor]) .map:not(:has(> .map-card)) .tray-label {
     align-self: center;
     width: auto;
   }

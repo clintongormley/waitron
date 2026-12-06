@@ -1,8 +1,13 @@
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { partyTablesName } from "@waitron/shared";
-import { baseStyles, floorMapFillStyles, inNumberOrder, type WtDialog } from "@waitron/ui";
+import {
+  baseStyles,
+  floorMapFillStyles,
+  inNumberOrder,
+  mergeLabel,
+  type WtDialog,
+} from "@waitron/ui";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
@@ -16,7 +21,7 @@ import {
   takenOffOf,
   tightName,
 } from "../state/floor-today.js";
-import { seatsFor } from "../state/floor-map.js";
+import { FLOOR_JOIN_SEPARATOR, seatsFor } from "../state/floor-map.js";
 import { trackDialog } from "./track-dialog.js";
 import type { FloorMenuLayer } from "./floor-menu-layers.js";
 
@@ -187,8 +192,8 @@ export class TillFloorZoneMenu extends LitElement {
           return [{ table, name: shownName(table), shortName: table.shortName }];
         if (members[0] !== table) return [];
         const name =
-          table.today?.joinName ?? partyTablesName(inNameOrder([...members]).map(shownName), " + ");
-        return [{ table, name, shortName: tightName(table, joins) }];
+          table.today?.joinName ?? mergeLabel(members.map(shownName), FLOOR_JOIN_SEPARATOR);
+        return [{ table, name, shortName: tightName(table, joins, FLOOR_JOIN_SEPARATOR) }];
       })
       .sort((a, b) => inNumberOrder(a.name, b.name));
   }

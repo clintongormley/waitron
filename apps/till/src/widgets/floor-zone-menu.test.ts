@@ -372,7 +372,7 @@ it("counts a taken-off group once and puts it back from one row", async () => {
     "9",
     "Window pair",
   ]);
-  expect(text(controls[1]!.querySelector(".taken-swatch"))).toBe("2+3");
+  expect(text(controls[1]!.querySelector(".taken-swatch"))).toBe("2 + 3");
   expect(text(controls[1]!.querySelector("[data-seats]"))).toBe("8 seats");
   controls[1]!.querySelector<HTMLElement>("[data-put-back]")!.click();
   expect(seen).toEqual([

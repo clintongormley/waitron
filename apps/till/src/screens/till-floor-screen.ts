@@ -1,5 +1,4 @@
 import type { PlanRect } from "@waitron/ui";
-import "@waitron/ui/src/components/wt-banner.js";
 import "@waitron/ui/src/components/wt-lozenge.js";
 import {
   floorCollectionMark,
@@ -27,7 +26,7 @@ import {
   type FloorSeating,
 } from "./floor-seating.js";
 import type { SeatConfirmDetail } from "../widgets/seat-dialog.js";
-import { floorLayoutBanner, floorMapPanel, floorTrayItem } from "./till-floor-map-panel.js";
+import { floorLayoutBanner, floorMapPanel, floorRefusal, floorTrayItem } from "./till-floor-map-panel.js";
 import { floorMapStyles } from "./floor-map-styles.js";
 import { tillFloorScreenStyles } from "./till-floor-screen-styles.js";
 import {
@@ -104,7 +103,7 @@ import { helpAnchorStyles, helpBadge } from "../widgets/help-badge.js";
 import {
   floorJobList,
   floorJobListStyles,
-  floorRefusal,
+  floorRefusal as floorJobsRefusal,
   floorStationList,
   floorStationSummary,
   transferJobs,
@@ -1140,7 +1139,7 @@ export class TillFloorScreen extends LitElement {
                   ${codeMessage("service_zone.mode_incompatible")}
                 </p>`
         }
-        ${this.refusal === null ? nothing : html`<wt-banner data-floor-refusal tone="error"><span slot="message">${this.refusal}</span></wt-banner>`}
+        ${!showMap || (this.wideFloor && onMap.length === 0) ? floorRefusal(this.refusal) : nothing}
         ${(() => {
           const zone = this.#showAllZones ? undefined : this.zones.find((z) => z.id === activeKey);
           return zone?.closesAt
@@ -1226,7 +1225,7 @@ export class TillFloorScreen extends LitElement {
       tabindex="-1"
       aria-label=${t("floor.title")}
     >
-      ${floorRefusal(this.refusal)} ${content}${this.#dialogs()}
+      ${floorJobsRefusal(this.refusal)} ${content}${this.#dialogs()}
     </section>`;
   }
 
@@ -1256,6 +1255,7 @@ export class TillFloorScreen extends LitElement {
   ): TemplateResult {
     const map = floorMapPanel({
       onMap,
+      refusal: this.refusal,
       unplaced,
       activeKey,
       showMap: !this.wideFloor || onMap.length > 0,

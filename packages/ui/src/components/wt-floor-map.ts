@@ -2,7 +2,7 @@ import { LitElement, type TemplateResult, html, nothing, svg } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import { styleMap } from "lit/directives/style-map.js";
-import { groupStep, partyTablesName } from "@waitron/shared";
+import { groupStep } from "@waitron/shared";
 import { baseStyles } from "../base-styles.js";
 import { type GesturePoint, type PanTravel, Gestures } from "../gestures.js";
 import {
@@ -24,6 +24,7 @@ import { floorRingStyles, renderFloorPulse, renderFloorRing } from "../floor-rin
 import "../floor-chips.js";
 import "./wt-icon.js";
 import { floorMapStyles } from "./floor-map-styles.js";
+import { inNumberOrder, MAP_SEPARATOR, mapLabel, mergeLabel } from "./floor-map-labels.js";
 import { renderFloorPlaceholders } from "./floor-map-placeholders.js";
 import {
   type PlanPlacement,
@@ -39,6 +40,8 @@ import {
   showsName,
   unionRect,
 } from "../floor-plan-geometry.js";
+
+export { inNumberOrder, MAP_SEPARATOR, mapLabel, mergeLabel };
 
 /** A merge's members carry the same `fill`, `outline`, `pulse`, `cue`, `linkId` and `description`. */
 export interface FloorMapTable {
@@ -72,6 +75,7 @@ export interface FloorMapCopy {
   label: string;
   allergy: string;
   pan?: string;
+  joinSeparator?: string;
 }
 
 export interface FloorMapTap {
@@ -156,22 +160,6 @@ interface Group {
 
 const DEFAULT_COPY: FloorMapCopy = { label: "Tables", allergy: "Allergy" };
 
-const collator = new Intl.Collator(undefined, { numeric: true });
-
-/** The order the map names a merge's labels in, and so the order a waiter reads them. */
-export const inNumberOrder = (a: string, b: string): number => collator.compare(a, b);
-
-export const MAP_SEPARATOR = "+";
-
-/** Names the labels in the order given. */
-export const mapLabel = (labels: readonly string[]): string =>
-  partyTablesName(labels, MAP_SEPARATOR);
-
-/** A merge's name when it has none for today: its labels in number order, then `mapLabel`. */
-export const mergeLabel = (labels: readonly string[]): string =>
-  mapLabel([...labels].sort(inNumberOrder));
-
-/** By the top of each box, then its left. */
 const readingOrder = (groups: readonly Group[]): Group[] =>
   [...groups].sort((a, b) => a.box.y - b.box.y || a.box.x - b.box.x);
 
@@ -185,7 +173,7 @@ const intoView = (start: number, end: number, size: number): number => {
   return start < 0 ? -start : end > size ? size - end : 0;
 };
 
-function groupsOf(tables: readonly FloorMapTable[]): Group[] {
+function groupsOf(tables: readonly FloorMapTable[], separator: string): Group[] {
   const byKey = new Map<string, FloorMapTable[]>();
   for (const table of tables) {
     const key = table.joinId === null ? `table:${table.id}` : `join:${table.joinId}`;
@@ -199,24 +187,32 @@ function groupsOf(tables: readonly FloorMapTable[]): Group[] {
       key,
       members,
       box: bounds(members.map((m) => m.placement))!,
-      label: members[0]!.groupName ?? mergeLabel(members.map((m) => m.name ?? m.label)),
-      shortLabel: shortLabelOf(members),
+      label:
+        members[0]!.groupName ??
+        mergeLabel(
+          members.map((m) => m.name ?? m.label),
+          separator,
+        ),
+      shortLabel: shortLabelOf(members, separator),
       drawsName: true,
       fixed: members.some((m) => m.fixed === true),
     };
   });
 }
 
-function shortLabelOf(members: readonly FloorMapTable[]): string | undefined {
+function shortLabelOf(members: readonly FloorMapTable[], separator: string): string | undefined {
   const shortNames = members.map((member) =>
     member.shortName === member.label ? undefined : member.shortName,
   );
   if (shortNames.every((name) => name === undefined)) return undefined;
-  return mapLabel(members.map((member, index) => shortNames[index] ?? member.name ?? member.label));
+  return mapLabel(
+    members.map((member, index) => shortNames[index] ?? member.name ?? member.label),
+    separator,
+  );
 }
 
 /** Names each linked party's groups once, on the first; its groups in their first labels' order. */
-function linksOf(groups: readonly Group[]): Group[][] {
+function linksOf(groups: readonly Group[], separator: string): Group[][] {
   const byLink = new Map<string, Group[]>();
   for (const group of groups) {
     const linkId = group.members[0]!.linkId;
@@ -232,11 +228,20 @@ function linksOf(groups: readonly Group[]): Group[][] {
       g.members.some((m) => m.name !== undefined || m.groupName !== undefined),
     );
     const label = named
-      ? mapLabel(linked.map((g) => g.label))
-      : mergeLabel(linked.flatMap((g) => g.members.map((m) => m.label)));
+      ? mapLabel(
+          linked.map((g) => g.label),
+          separator,
+        )
+      : mergeLabel(
+          linked.flatMap((g) => g.members.map((m) => m.label)),
+          separator,
+        );
     for (const group of linked) {
       group.label = label;
-      group.shortLabel = shortLabelOf(linked.flatMap((g) => g.members));
+      group.shortLabel = shortLabelOf(
+        linked.flatMap((g) => g.members),
+        separator,
+      );
       group.drawsName = group === linked[0];
     }
   }
@@ -714,6 +719,7 @@ export class WtFloorMap extends LitElement {
           ? html`<p>${room.name}</p>`
           : html`<wt-floor-map
               .tables=${room.tables}
+              .copy=${this.copy}
               .compact=${this.compact}
               .reducedMotion=${true}
               exportparts="name,name-probe,job"
@@ -910,9 +916,14 @@ export class WtFloorMap extends LitElement {
       if (!this.#touched && !sameRect(crop, this.#tablesCrop)) this.#needsFit = true;
       this.#tablesCrop = crop;
     }
-    if (changed.has("tables")) {
-      this.#groups = groupsOf(this.tables);
-      this.#links = linksOf(this.#groups);
+    const priorCopy = changed.get("copy") as Partial<FloorMapCopy> | undefined;
+    if (
+      changed.has("tables") ||
+      (changed.has("copy") && priorCopy?.joinSeparator !== this.copy.joinSeparator)
+    ) {
+      const separator = this.copy.joinSeparator ?? MAP_SEPARATOR;
+      this.#groups = groupsOf(this.tables, separator);
+      this.#links = linksOf(this.#groups, separator);
       this.#readingOrder = readingOrder(this.#groups);
       this.#groupOf = new Map(this.#groups.flatMap((g) => g.members.map((m) => [m.id, g])));
       if (this.#held !== null && !this.#groupOf.has(this.#held.dataset["tableId"]!))

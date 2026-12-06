@@ -4,14 +4,24 @@ import { currentLocale, t } from "../i18n/t.js";
 import { mapLook } from "./floor-look.js";
 import { canTakeOff, onTodaysPlan } from "./floor-today.js";
 
-let mapCopy = { locale: "", copy: { label: "", allergy: "", pan: "" } };
+export const FLOOR_JOIN_SEPARATOR = " + ";
+
+let mapCopy: { locale: string; copy: FloorMapCopy } = {
+  locale: "",
+  copy: { label: "", allergy: "", pan: "" },
+};
 
 export function floorMapCopy(): FloorMapCopy {
   const locale = currentLocale();
   if (mapCopy.locale !== locale)
     mapCopy = {
       locale,
-      copy: { label: t("floor.map_label"), allergy: t("floor.allergy"), pan: t("floor.map_pan") },
+      copy: {
+        label: t("floor.map_label"),
+        allergy: t("floor.allergy"),
+        pan: t("floor.map_pan"),
+        joinSeparator: FLOOR_JOIN_SEPARATOR,
+      },
     };
   return mapCopy.copy;
 }

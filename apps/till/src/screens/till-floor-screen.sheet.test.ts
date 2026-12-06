@@ -438,6 +438,16 @@ describe("till-floor-screen: the details sheet's changes for today", () => {
     },
   );
 
+  it("shows joined table numbers with spaces around the plus on the map", async () => {
+    const joined = { joinId: "pair", joinSeats: 8 };
+    const el = await mount([planned("t1", 2, joined), planned("t2", 4, joined)], stubApi());
+    el.style.height = "560px";
+    const map = el.shadowRoot!.querySelector("wt-floor-map")!;
+    await expect
+      .poll(() => map.shadowRoot!.querySelector('[part="name"]')?.textContent)
+      .toBe("1 + 2");
+  });
+
   it("takes off the dragged group once and names the booked table and time on refusal", async () => {
     const api = stubApi();
     api.takeOffToday.mockRejectedValueOnce({ code: "table.booked", tableId: "t2", time: "14:30" });
@@ -477,8 +487,8 @@ describe("till-floor-screen: the details sheet's changes for today", () => {
     expect(refreshes.count).toBe(1);
   });
 
-  it("keeps a booked take-off refusal clear of the wide Floor's jobs", async () => {
-    await pageAt(1280, 900);
+  it.each([390, 1280])("aligns a booked take-off refusal with the map at %i px", async (width) => {
+    await pageAt(width, 900);
     try {
       const api = stubApi();
       api.takeOffToday.mockRejectedValueOnce({
@@ -487,16 +497,31 @@ describe("till-floor-screen: the details sheet's changes for today", () => {
         time: "14:30",
       });
       const el = await mount([planned("t1", 2)], api);
-      el.wideFloor = true;
+      el.wideFloor = width === 1280;
       el.useFloorFooter = true;
       await el.updateComplete;
+      const root = el.shadowRoot!;
+      const map = root.querySelector("[data-floor-map]")!;
+      const before = map.getBoundingClientRect();
       await press(el, "t1", "take-off");
 
-      const root = el.shadowRoot!;
-      const banner = root.querySelector("[data-floor-refusal]")!.getBoundingClientRect();
-      const jobs = root.querySelector(".floor-work")!.getBoundingClientRect();
-      expect(banner.width).toBeGreaterThan(0);
-      expect(banner.right).toBeLessThanOrEqual(jobs.left);
+      const banner = root.querySelector("[data-floor-refusal]")!;
+      const bounds = banner.getBoundingClientRect();
+      expect(map.getBoundingClientRect().toJSON()).toEqual(before.toJSON());
+      for (const inset of [
+        bounds.left - before.left,
+        before.right - bounds.right,
+        bounds.top - before.top,
+      ]) {
+        expect(inset).toBeGreaterThanOrEqual(0);
+        expect(inset).toBeLessThanOrEqual(2);
+      }
+      expect(parseFloat(getComputedStyle(banner).borderTopLeftRadius)).toBeGreaterThan(0);
+      expect(parseFloat(getComputedStyle(banner).borderTopRightRadius)).toBeGreaterThan(0);
+      if (width === 1280) {
+        const jobs = root.querySelector(".floor-work")!.getBoundingClientRect();
+        expect(bounds.right).toBeLessThanOrEqual(jobs.left);
+      }
     } finally {
       await resetPage();
     }

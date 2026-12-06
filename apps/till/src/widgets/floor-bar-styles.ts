@@ -67,9 +67,12 @@ export const floorToastStyles = css`
 `;
 
 export const floorScreenLayoutStyles = css`
+  .screen {
+    --floor-map-radius: var(--wt-radius-md);
+  }
   wt-floor-map,
   .map [data-transfer-job] {
-    border-radius: var(--wt-radius-md);
+    border-radius: var(--floor-map-radius);
     outline: 1px solid var(--wt-color-border);
     outline-offset: -1px;
   }
@@ -105,8 +108,8 @@ export const floorScreenLayoutStyles = css`
   .screen[data-floor-footer] .map > .transfer-jobs {
     padding-block-start: var(--wt-space-1);
   }
-  .screen[data-floor-footer] :is(wt-floor-map, .map [data-transfer-job]) {
-    border-radius: calc((var(--wt-radius-md) + var(--wt-radius-lg)) / 2);
+  .screen[data-floor-footer] {
+    --floor-map-radius: calc((var(--wt-radius-md) + var(--wt-radius-lg)) / 2);
   }
   wt-floor-map {
     --wt-floor-map-name-wrap: wrap;

@@ -112,10 +112,16 @@ export function joinMembersById(tables: readonly TableState[]): Map<string, Tabl
 export function tightName(
   table: TableState,
   joins: ReadonlyMap<string, readonly TableState[]>,
+  separator?: string,
 ): string {
   const joinId = table.today?.joinId;
   const members = joinId == null ? [] : (joins.get(joinId) ?? []);
-  return members.length === 0 ? table.shortName : mergeLabel(members.map((each) => each.shortName));
+  return members.length === 0
+    ? table.shortName
+    : mergeLabel(
+        members.map((each) => each.shortName),
+        separator,
+      );
 }
 
 export function withoutTodaysNames(table: TableState): TableState {
