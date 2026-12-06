@@ -15,7 +15,7 @@ import type { TillSaleResult } from "../api/payments-api.js";
 import type { RefundableTender } from "../api/tender-refund-types.js";
 import { codeMessage } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
-import { cancelAmounts, counterCancelAmounts } from "../state/adjust-target.js";
+import { counterCancelAmounts, listedCancelAmounts } from "../state/adjust-target.js";
 import { isBillMoneyRefusal } from "../state/bill-payment.js";
 import type { BillDiscountsController } from "../state/bill-discounts-controller.js";
 import type { Adjusting, BillComposition, CancellingItem } from "../state/bill-windows.js";
@@ -29,7 +29,7 @@ import type { Reread, Screen, SettlementDocument } from "../state/till-app-types
 import type { WorkingOrderStore } from "../state/working-order.js";
 import { cancelRefundFill, REASON_REFUSALS } from "../till-app-helpers.js";
 import { refusalField } from "../widgets/adjustment-dialog.js";
-import type { CancelAmounts, CancelItemChoice } from "../state/cancel-answers.js";
+import { cancelLeft, type CancelAmounts, type CancelItemChoice } from "../state/cancel-answers.js";
 import type { GiveBackFill } from "../widgets/give-back-draft.js";
 import { approverRefusal } from "../widgets/supervisor-override-dialog.js";
 import { focusedControl, type FocusOpener } from "../widgets/return-focus.js";
@@ -503,16 +503,14 @@ export class ItemCancellation {
     if (this.host.tabRevision !== revision) return undefined;
     const bill = this.host.partyBills.find((one) => one.workingOrderId === billId);
     if (bill?.revision !== revision) return undefined;
-    const lines = this.host.tabLines;
-    const dishes = ids.map((id) => lines.find((line) => line.id === id));
-    if (!dishes.every((dish) => dish !== undefined)) return undefined;
-    return cancelAmounts(dishes, lines, bill);
+    return listedCancelAmounts(this.host.tabLines, ids, bill);
   }
 
-  /** The Counter's Cancel sheet for the sent dish or row `target`. `reopen`, after a refusal for a
-   * changed dish: the refusal to say, and the control that opened the sheet first. */
+  /** The Counter's Cancel sheet for the sent dish or row `target`. `reopen`, after a refusal once the
+   * order is read again: the refusal to say, and the control that opened the sheet first. Reopened
+   * on a dish with nothing left to cancel, it stays closed, saying the dish changed. */
   async openCounter(
-    target: { lineId: string | null; lineIds?: string[]; name: string },
+    target: { lineId: string; lineIds?: string[]; name: string },
     reopen?: { refusal: string; opener: FocusOpener | undefined },
   ): Promise<void> {
     const opener = reopen === undefined ? focusedControl() : reopen.opener;
@@ -539,19 +537,26 @@ export class ItemCancellation {
     try {
       const consent = await opening.api.getCancellation(
         opening.partyId ?? { billId },
-        target.lineId!,
+        target.lineId,
         { signal: opening.controller.signal, ...lineIds },
       );
       if (this.host.cancelItemRead !== opening || !this.cancellationCurrent(opening)) return;
       if (consent.billId !== billId) return;
-      const { read, setMenus } = this.host.counterOrderRead(billId);
+      if (
+        reopen !== undefined &&
+        !cancelLeft({ lineId: target.lineId, lineIds: target.lineIds, consent })
+      ) {
+        this.host.errorKey = { code: "tab.cancel_context_changed" };
+        return;
+      }
       const listing = this.host.counterListing();
-      const ids = target.lineIds ?? [target.lineId!];
-      const amounts = counterCancelAmounts(listing, ids, read, setMenus);
+      const ids = target.lineIds ?? [target.lineId];
+      const order = this.host.counterOrderRead(billId);
+      const amounts = counterCancelAmounts(listing, ids, order, consent.billRevision);
       this.host.cancellingItem = {
         ...opening,
         id: ++this.host.cancelItems,
-        lineId: target.lineId!,
+        lineId: target.lineId,
         ...lineIds,
         ...(amounts === undefined ? {} : { amounts }),
         name: target.name,
@@ -577,19 +582,33 @@ export class ItemCancellation {
     return ids.filter((id) => listing.lines.some((line) => line.id === id));
   }
 
-  /** After a refusal for a changed dish, the Counter's order read again and the sheet opened afresh
-   * on what is left of the row, its amounts worked out again, saying the refusal. */
-  async #reopenCounter(open: CancellingItem, code: string, said: string): Promise<void> {
+  /** After a refusal, the Counter's order read again and the sheet opened afresh on what is left of
+   * the row, its amounts worked out again, saying `refusal`; closed, saying it, when nothing is.
+   * "row", a refusal of the row's lines: as on a table, it counts as the dish having changed only
+   * when the order, read again, lists fewer of the row's dishes. */
+  async #reopenCounter(
+    open: CancellingItem,
+    refusal: { code: string; said?: string } | "row",
+  ): Promise<void> {
     this.host.cancellingItem = { ...open, busy: true, approval: undefined, refusal: "" };
     const read = await this.host.reloadCounterOrder(open.billId, open.session);
     const shown = this.host.cancellingItem;
     if (this.host.cancelItemRead !== undefined || (shown !== null && shown.id !== open.id)) return;
-    const ids =
-      read === "read" ? this.counterListed(open.billId, open.lineIds ?? [open.lineId]) : [];
+    const subject = open.lineIds ?? [open.lineId];
+    const ids = read === "read" ? this.counterListed(open.billId, subject) : [];
+    const code =
+      refusal !== "row"
+        ? refusal.code
+        : ids.length < subject.length
+          ? "tab.cancel_context_changed"
+          : "server.internal";
     if (ids.length > 0)
       await this.openCounter(
         { lineId: ids[0]!, ...(ids.length > 1 ? { lineIds: ids } : {}), name: open.name },
-        { refusal: said, opener: open.opener },
+        {
+          refusal: refusal === "row" ? codeMessage(code) : (refusal.said ?? codeMessage(code)),
+          opener: open.opener,
+        },
       );
     if (this.host.cancellingItem?.id === open.id) this.closeCancelItem();
     if (
@@ -611,10 +630,16 @@ export class ItemCancellation {
     if (!this.itemCancellationShown(open)) return;
     const refused = error as { code?: string; field?: unknown; reason?: unknown } | undefined;
     const rowRefused =
-      open.counter === undefined &&
       open.lineIds !== undefined &&
       refused?.code === "management.request_invalid" &&
       refused.field === "lineIds";
+    // The open sheet's choices name the revision it was read at; once the Counter's order is read
+    // again they would be refused, so the sheet is opened afresh on what that read lists.
+    if (open.counter !== undefined && (rowRefused || refused?.code === "working_order.out_of_date"))
+      return void (await this.#reopenCounter(
+        open,
+        rowRefused ? "row" : { code: "working_order.out_of_date" },
+      ));
     const after = rowRefused ? await this.#membersAfterChange(open) : undefined;
     if (!this.itemCancellationShown(open)) return;
     // The box refuses a row's lines alike for a fault in Waitron and for a row another till has
@@ -644,15 +669,12 @@ export class ItemCancellation {
       code === "tab.cancel_context_changed" ||
       (code === "tab.free_item_with_dish" && reason === "not_listed")
     ) {
-      if (open.counter !== undefined) return void (await this.#reopenCounter(open, code, said));
+      if (open.counter !== undefined) return void (await this.#reopenCounter(open, { code, said }));
       try {
-        const members =
-          open.counter === undefined
-            ? (after ?? (await this.#membersAfterChange(open)))
-            : undefined;
+        const members = after ?? (await this.#membersAfterChange(open));
         if (!this.itemCancellationShown(open)) return;
         const ids =
-          members === undefined || open.lineIds === undefined || !members.read
+          open.lineIds === undefined || !members.read
             ? (open.lineIds ?? [open.lineId])
             : members.ids;
         if (ids.length === 0) {
@@ -675,7 +697,7 @@ export class ItemCancellation {
         this.closeCancelItem();
         if (consent.billId !== open.billId) return;
         const amounts =
-          open.amounts === undefined || members === undefined
+          open.amounts === undefined
             ? undefined
             : this.#amountsAt(open.billId, ids, consent.billRevision);
         const kept: CancellingItem = { ...open };

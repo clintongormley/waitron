@@ -57,7 +57,7 @@ interface TillAdjustmentsHost {
   set result(value: TillSaleResult);
   orderScreen(): TillTableOrderScreen | null;
   basketStoredLines(): StoredLines | null;
-  openCounterCancellation(target: AdjustTarget): Promise<void>;
+  openCounterCancellation(target: AdjustTarget & { lineId: string }): Promise<void>;
   counterStillAdjustable(open: Pick<Adjusting, "orderId" | "revision">): boolean;
   billComposition(billIds: string[]): BillComposition | null;
   billCompositionCurrent(bill: BillComposition): boolean;
@@ -154,7 +154,7 @@ export class TillAdjustments {
         .basketStoredLines()
         ?.lines.some((line) => line.id === target.lineId && line.parentLineNo === null)
     ) {
-      await this.host.openCounterCancellation(target);
+      await this.host.openCounterCancellation({ ...target, lineId: target.lineId });
       return;
     }
     const partyBill = surface === "table" && this.host.orderParty !== null;

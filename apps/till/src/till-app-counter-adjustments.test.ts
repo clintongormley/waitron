@@ -2701,6 +2701,143 @@ describe("till-app: comping a stored counter order", () => {
       expect(cancelSheet(el)!.consent!.billRevision).toBe(5);
       expect(amountOf(cancelSheet(el)!, "cancel.started_no_charge")).toBe("−€5.00");
     });
+
+    it("shows no amount when the cancellation was read at a later revision than the Counter's lines and discounts", async () => {
+      const { sheet } = await opened({
+        getCancellation: vi
+          .fn()
+          .mockResolvedValue({ ...counterCancellationRead(5), billRevision: 5 }),
+      });
+      expect(sheet.consent!.billRevision).toBe(5);
+      expect(amountOf(sheet, "cancel.started_no_charge")).toBe("");
+    });
+
+    it("shows the amount when the lines, the discounts and the cancellation were all read at one revision", async () => {
+      const { sheet } = await opened({
+        retrieveWorkingOrder: vi.fn().mockResolvedValue(heldOrder(5)),
+        getTabLines: vi.fn().mockResolvedValue(listing(5)),
+        getCancellation: vi
+          .fn()
+          .mockResolvedValue({ ...counterCancellationRead(5), billRevision: 5 }),
+      });
+      expect(amountOf(sheet, "cancel.started_no_charge")).toBe("−€6.00");
+    });
+
+    it("shows no amount for a dish in a set menu", async () => {
+      const setMenus = {
+        copies: [
+          {
+            id: "copy-1",
+            setMenuId: "menu-del-dia",
+            versionId: "v1",
+            name: "Menú",
+            priceCents: 1200,
+            dishes: [],
+          },
+        ],
+        recorded: {},
+        setMenus: [{ lineId: "sm-1", copyId: "copy-1", lineNo: 3 }],
+        dishes: [
+          {
+            lineId: "l-1",
+            setMenuLineId: "sm-1",
+            place: 0,
+            productId: "croquetas",
+            variantId: null,
+            priceCents: 600,
+            countsAsCourseId: "starters",
+            movable: false,
+          },
+        ],
+        exact: true,
+      } as unknown as HeldOrder["setMenus"];
+      const { sheet } = await opened({
+        retrieveWorkingOrder: vi.fn().mockResolvedValue({ ...heldOrder(4), setMenus }),
+      });
+      expect(sheet.consent).not.toBeNull();
+      expect(amountOf(sheet, "cancel.started_no_charge")).toBe("");
+    });
+
+    /** Opens the sheet on Croquetas, then has the box refuse the cancel with `refusal` and answer
+     * the reads that follow with `after`. */
+    async function refusedThen(
+      refusal: Record<string, unknown>,
+      after: {
+        consent: ReturnType<typeof counterCancellationRead>;
+        order?: HeldOrder;
+        lines?: TabLines;
+      },
+    ) {
+      const getCancellation = vi
+        .fn()
+        .mockResolvedValueOnce(counterCancellationRead())
+        .mockResolvedValue(after.consent);
+      const opening = await opened({
+        getCancellation,
+        cancelItem: vi.fn().mockRejectedValue(refusal),
+        retrieveWorkingOrder: vi
+          .fn()
+          .mockResolvedValueOnce(heldOrder(4))
+          .mockResolvedValue(after.order ?? heldOrder(5)),
+        getTabLines: vi
+          .fn()
+          .mockResolvedValueOnce(listing(4))
+          .mockResolvedValue(after.lines ?? listing(5)),
+      });
+      emit(opening.sheet, "cancel-item-choice", {
+        lineId: "l-1",
+        quantity: "1",
+        outcome: "remove_charge",
+        consent: opening.sheet.consent,
+      });
+      await flush(opening.el, 8);
+      return { ...opening, getCancellation };
+    }
+
+    it("after a refusal for a changed dish, shows no amount when the cancellation is read at a later revision than the order", async () => {
+      const { el } = await refusedThen(
+        { code: "tab.cancel_context_changed", status: 409 },
+        { consent: { ...counterCancellationRead(6), billRevision: 6 } },
+      );
+      await expect.poll(() => cancelSheet(el)?.consent?.billRevision).toBe(6);
+      await cancelSheet(el)!.updateComplete;
+      expect(amountOf(cancelSheet(el)!, "cancel.started_no_charge")).toBe("");
+    });
+
+    it("closes, saying the dish changed, when the dish read again has nothing left to cancel", async () => {
+      const done = counterCancellationRead(5);
+      done.context.components = done.context.components.map((component) => ({
+        ...component,
+        cancelledQuantity: component.quantity,
+      }));
+      const { el, getCancellation } = await refusedThen(
+        { code: "tab.cancel_context_changed", status: 409 },
+        { consent: { ...done, billRevision: 5 } },
+      );
+      await expect.poll(() => getCancellation.mock.calls.length).toBe(2);
+      await flush(el);
+      expect(cancelSheet(el)).toBeNull();
+      expect(banner(el)?.textContent).toContain(codeMessage("tab.cancel_context_changed"));
+    });
+
+    it("reads the order and the cancellation again when someone else changed the order, keeping the sheet", async () => {
+      const { el, getCancellation } = await refusedThen(
+        { code: "working_order.out_of_date", status: 409 },
+        { consent: { ...counterCancellationRead(5), billRevision: 5 } },
+      );
+      await expect.poll(() => getCancellation.mock.calls.length).toBe(2);
+      await flush(el);
+      const sheet = cancelSheet(el)!;
+      await sheet.updateComplete;
+      expect(counter(el).store.revision).toBe(5);
+      expect(sheet.consent!.billRevision).toBe(5);
+      expect(sheet.shadowRoot!.querySelector<WtStepSheet>("wt-step-sheet")!.message).toBe(
+        codeMessage("working_order.out_of_date"),
+      );
+      expect(
+        sheet.shadowRoot!.querySelector('[data-answer="cancel.started_no_charge"]'),
+      ).not.toBeNull();
+    });
   });
 
   describe("focus once the Counter's Cancel sheet closes", () => {
@@ -4088,6 +4225,97 @@ describe("A1208 actions on a retrieved row of identical portions", () => {
     expect(sheet.amounts?.price).toEqual({
       totals: { "b-1": "2.50", "b-2": "2.50", "b-3": "2.50" },
       quantity: "3",
+    });
+  });
+
+  describe("a refusal of the Counter row's lines", () => {
+    const rowRead = (ids: readonly string[], revision: number) => ({
+      billId: "wo-9",
+      billRevision: revision,
+      revision,
+      context: {
+        billStatus: "open",
+        stage: "not_started",
+        components: ids.map((id) => ({
+          id: `ticket-${id}`,
+          lineId: id,
+          state: "queued",
+          firedAt: "2026-10-29T09:00:00.000Z",
+          requestedAt: null,
+          stationId: "bar",
+          quantity: "1.000",
+          kitchenQuantity: "1.000",
+          servedQuantity: "0.000",
+          cancelledQuantity: "0.000",
+        })),
+      },
+    });
+    /** The row of three opened, then the cancel refused on its lines, after which the box lists
+     * `left` of the cañas. */
+    async function refusedRow(left: readonly string[]) {
+      let refused = false;
+      const now = () => (refused ? left : ["b-1", "b-2", "b-3"]);
+      const getCancellation = vi.fn(
+        async (_bill: unknown, lineId: string, options: { lineIds?: string[] }) =>
+          rowRead(options.lineIds ?? [lineId], refused ? 5 : 4),
+      );
+      const el = await rowOfThree({
+        getCancellation,
+        cancelItem: vi.fn(async () => {
+          refused = true;
+          throw { code: "management.request_invalid", field: "lineIds" };
+        }),
+        retrieveWorkingOrder: vi.fn(async () => ({
+          ...portionsHeld(),
+          revision: refused ? 5 : 4,
+          lines: portionsHeld().lines.filter((line) => now().includes(line.workingOrderLineId!)),
+        })),
+        getTabLines: vi.fn(async () => ({
+          ...portionsListed(),
+          revision: refused ? 5 : 4,
+          lines: portionsListed().lines.filter((line) => now().includes(line.id)),
+        })),
+      });
+      await press(el, inBasket(el, '[data-cancel-line="0"]')!);
+      const sheet = el.shadowRoot!.querySelector<TillCancelSheet>("till-cancel-sheet")!;
+      emit(sheet, "cancel-item-choice", {
+        lineId: "b-1",
+        quantity: "1",
+        outcome: "remove_charge",
+        consent: sheet.consent,
+      });
+      await flush(el, 8);
+      return { el, getCancellation };
+    }
+    const sheetOf = (el: TillApp) =>
+      el.shadowRoot!.querySelector<TillCancelSheet>("till-cancel-sheet");
+    const messageOf = (el: TillApp) =>
+      sheetOf(el)?.shadowRoot!.querySelector<WtStepSheet>("wt-step-sheet")?.message;
+
+    it("opens the sheet afresh on the cañas left when the order now lists fewer of them, saying the dish changed", async () => {
+      const { el, getCancellation } = await refusedRow(["b-2", "b-3"]);
+      await expect.poll(() => messageOf(el)).toBe(codeMessage("tab.cancel_context_changed"));
+      expect(getCancellation).toHaveBeenLastCalledWith({ billId: "wo-9" }, "b-2", {
+        signal: expect.any(AbortSignal),
+        lineIds: ["b-2", "b-3"],
+      });
+      expect(sheetOf(el)!.lineIds).toEqual(["b-2", "b-3"]);
+    });
+
+    it("closes, saying the dish changed, when the order lists none of them", async () => {
+      const { el } = await refusedRow([]);
+      await expect.poll(() => sheetOf(el)).toBeNull();
+      expect(banner(el)?.textContent).toContain(codeMessage("tab.cancel_context_changed"));
+    });
+
+    it("keeps the whole row, saying only that the request failed, when the order still lists every caña", async () => {
+      const { el } = await refusedRow(["b-1", "b-2", "b-3"]);
+      await expect.poll(() => messageOf(el)).toBe(codeMessage("server.internal"));
+      const sheet = sheetOf(el)!;
+      await sheet.updateComplete;
+      expect(sheet.lineIds).toEqual(["b-1", "b-2", "b-3"]);
+      expect(sheet.consent!.billRevision).toBe(5);
+      expect(sheet.shadowRoot!.querySelector<WtStepSheet>("wt-step-sheet")!.busy).toBe(false);
     });
   });
 

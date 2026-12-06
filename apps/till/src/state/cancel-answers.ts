@@ -38,6 +38,9 @@ export interface CancelFacts {
   refundAvailable: boolean;
 }
 
+/** The dish or row a cancel is of, as the box last described it. */
+type CancelSubject = Pick<CancelFacts, "lineId" | "lineIds" | "consent">;
+
 type Started = { preparationStarted: boolean | null };
 type Quantity = { quantity: string };
 type Chosen = Quantity & { outcome: CancelOutcome | null };
@@ -92,7 +95,7 @@ export function consentKey(read: CancellationRead | null): string {
 }
 
 /** The dish components of the line, or of every portion of the row. */
-export function cancelDishes(facts: CancelFacts) {
+export function cancelDishes(facts: CancelSubject) {
   const ids = facts.lineIds ?? [facts.lineId];
   return (facts.consent?.context.components ?? []).filter((component) =>
     ids.includes(component.lineId),
@@ -107,7 +110,7 @@ function remainingOf(
   return settled ? subtractDecimal(left, decimal(row.servedQuantity)) : left;
 }
 
-export function cancelRemaining(facts: CancelFacts): string {
+export function cancelRemaining(facts: CancelSubject): string {
   const rows = cancelDishes(facts);
   if (rows.length === 0) return decimal("0");
   const settled = facts.consent!.context.billStatus === "settled";
@@ -115,13 +118,18 @@ export function cancelRemaining(facts: CancelFacts): string {
 }
 
 /** Whether anything of the dish is left to cancel on a bill that can still change. */
-function cancellable(facts: CancelFacts, remaining: string): boolean {
+function cancellable(facts: CancelSubject, remaining: string): boolean {
   const context = facts.consent?.context;
   return (
     context !== undefined &&
     context.billStatus !== "abandoned" &&
     compareDecimal(decimal(remaining), decimal("0")) > 0
   );
+}
+
+/** Whether anything of the dish or row is left to cancel on a bill that can still change. */
+export function cancelLeft(facts: CancelSubject): boolean {
+  return cancellable(facts, cancelRemaining(facts));
 }
 
 // Each `remaining` parameter is `cancelRemaining(facts)`, passed in by a caller that has it already.
