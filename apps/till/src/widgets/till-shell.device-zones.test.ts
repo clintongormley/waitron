@@ -897,7 +897,7 @@ it("picks a language in the Floor More sheet from the keyboard once, then closes
     const trigger = more().shadowRoot!.querySelector("button")!;
     const open = () => more().shadowRoot!.querySelector("[popover]")!.matches(":popover-open");
     await userEvent.click(trigger);
-    await page.getByRole("button", { name: /^This phone/ }).click();
+    await page.getByRole("button", { name: /^This device/ }).click();
     const language = page.getByRole("radiogroup", { name: "Language", exact: true });
     await vi.waitFor(() => expect(language.getByRole("radio").elements()).toHaveLength(2));
     const picked = vi.fn();
@@ -950,7 +950,7 @@ it.each(["a click", "Enter"] as const)(
         await userEvent.keyboard("{Enter}");
       };
       await userEvent.click(trigger);
-      await page.getByRole("button", { name: /^This phone/ }).click();
+      await page.getByRole("button", { name: /^This device/ }).click();
       const theme = page.getByRole("radiogroup", { name: "Theme", exact: true });
       const language = page.getByRole("radiogroup", { name: "Language", exact: true });
       await vi.waitFor(() => expect(language.getByRole("radio").elements()).toHaveLength(2));
