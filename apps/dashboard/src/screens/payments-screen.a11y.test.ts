@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { page } from "vitest/browser";
 import { html } from "lit";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import type { CardProviderPanel } from "@waitron/dashboard-kit";
@@ -10,6 +11,8 @@ import "./payments-screen.js";
 import { setLocale, t } from "../i18n/t.js";
 import type { PaymentsScreen } from "./payments-screen.js";
 
+// The readers table draws phone rows at 48 rem wide or less; the browser opens narrower than that.
+beforeEach(() => page.viewport(1280, 900));
 afterEach(cleanupWidgets);
 afterEach(() => setLocale("en"));
 
@@ -276,6 +279,28 @@ describe.each(["light", "dark"] as const)("payments-screen a11y (%s theme)", (th
       expect(cells.querySelector("[data-test=reader-use-r-2]")?.textContent).toBe("None");
     });
     expect(el.shadowRoot!.querySelector("[data-test=inherited-note]")).not.toBeNull();
+    await expectNoA11yViolations(host);
+  });
+
+  it("renders the readers as phone rows accessibly", async () => {
+    const { el, host } = await mountWidget<PaymentsScreen>(
+      "dashboard-payments-screen",
+      {
+        api: stubApi(),
+        request: vi.fn() as unknown as PaymentsScreen["request"],
+        panels: PANELS,
+        simulatedCardPayments: true,
+      },
+      theme,
+    );
+    el.style.width = "390px";
+    await flush(el);
+    const cells = el.shadowRoot!.querySelector("wt-data-table")!.shadowRoot!;
+    await vi.waitFor(() => {
+      expect(cells.querySelectorAll('[part~="phone-row-detail"]').length).toBeGreaterThan(0);
+      expect(cells.querySelector("[part~=phone-row-detail] wt-relative-time")).not.toBeNull();
+      expect(cells.querySelector("dashboard-inherited-mark")).not.toBeNull();
+    });
     await expectNoA11yViolations(host);
   });
 

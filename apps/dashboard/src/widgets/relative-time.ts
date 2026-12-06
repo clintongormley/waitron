@@ -13,12 +13,16 @@ export function relativeTime(
     deadline = false,
     calendar = false,
     dayOnly = false,
+    midSentence = false,
+    locale = currentLocale(),
     now = browserNow,
     timeZone = "",
   }: {
     deadline?: boolean;
     calendar?: boolean;
     dayOnly?: boolean;
+    midSentence?: boolean;
+    locale?: string;
     now?: () => Date;
     timeZone?: string;
   } = {},
@@ -26,11 +30,12 @@ export function relativeTime(
   const [before, after] = sentence.split("{time}");
   return html`${before}<wt-relative-time
       datetime=${at}
-      locale=${currentLocale()}
+      locale=${locale}
       time-zone=${timeZone}
       ?future=${deadline}
       ?calendar=${calendar}
       ?day-only=${dayOnly}
+      ?mid-sentence=${midSentence}
       .now=${now}
     ></wt-relative-time
     >${after}`;

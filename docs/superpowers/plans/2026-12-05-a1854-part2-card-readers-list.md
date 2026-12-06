@@ -179,6 +179,10 @@ loading, failed-load and empty states, its row link (`rowHref`) and row click, a
 the row link and the ⋮ sit together exactly as they do on the wide table today. The column header
 row is hidden visually (`::part(table-head)`), kept for assistive technology.
 
+As built (2026-12-06, after review): on a phone the screen keeps the six columns and adds the summary,
+hiding the six by layout (`layoutHiddenColumns`) so search, filters and sort carry across widths,
+and sets `wrap-to-fit` so a long name wraps.
+
 New `apps/dashboard/src/widgets/phone-row.ts` exports the summary cell, for Devices' m7 to reuse:
 given `title`, `end` and `detail`, it draws the title bold on the left, `end` on the right, `detail`
 muted 13 px under them, with the row's 12 × 16 px padding. Card readers fills it: title the name;
@@ -236,3 +240,4 @@ Backlog: the A1854 entry's Part 2 line goes when 2b lands.
   are only in the row menu today (the edit dialog has Name, the slip switch, Cancel and Save), so
   without it a phone user could not remove a reader. **Recommend:** keep the same ⋮ at each phone
   row's end, listed as a difference beside r2; Devices' m7 meets the same question in A1851.
+  Answered by the owner 2026-12-06: "Keep ⋮ (Recommended)"; Task 5 was built with it.

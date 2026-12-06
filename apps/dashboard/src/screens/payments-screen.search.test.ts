@@ -1,5 +1,5 @@
-import { afterEach, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
 import { navigationGuardFor } from "@waitron/ui";
 import { codeMessage } from "../i18n/codes.js";
 import { setLocale, t } from "../i18n/t.js";
@@ -12,6 +12,8 @@ import {
 } from "../testing/reader-settings-fixture.js";
 import { deep } from "../testing/department-receipt-app-fixture.js";
 import * as editor from "./payments-screen.js";
+// The readers table draws phone rows at 48 rem wide or less; the browser opens narrower than that.
+beforeEach(() => page.viewport(1280, 900));
 afterEach(() => {
   cleanupWidgets();
   setLocale("en-GB");

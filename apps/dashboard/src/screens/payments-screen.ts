@@ -75,10 +75,11 @@ import "./payments-settings-panel.js";
 import type { ReaderStatusKey } from "../widgets/reader-status.js";
 import {
   readerListColumns,
+  readerListHidden,
+  readerListNote,
   readerListStyles,
-  usesInheritedMark,
 } from "../widgets/reader-list-columns.js";
-import { inheritedNote } from "../widgets/inherited-mark.js";
+import { PhoneRows } from "../widgets/phone-row.js";
 import { readerUsedBy, readerUsedByStyles } from "../widgets/reader-used-by.js";
 import { readerSlipHint, readerSlipHintStyles } from "../widgets/reader-slip-hint.js";
 import "../widgets/reader-details-dialog.js";
@@ -435,6 +436,7 @@ export class PaymentsScreen extends LitElement {
   #linkedReader: string | null = null;
   #addressReader: string | null = null;
   #requestedEdit?: { reader: ReaderRow; opener?: HTMLElement };
+  readonly #phone = new PhoneRows(this);
   readonly #url = new UrlStateController(this, () => this.#restoreReaderAddress(), dashboardPath);
   readonly #readerHistory = new DialogEntryHistory(this.#url, "reader");
 
@@ -2329,6 +2331,7 @@ export class PaymentsScreen extends LitElement {
   #readerColumns(tools: boolean): DataTableColumn<ReaderRow>[] {
     return readerListColumns({
       tools,
+      phone: this.#phone.narrow,
       readers: this.readers ?? [],
       showProvider:
         (this.providers?.filter((provider) => provider.state === "connected").length ?? 0) > 1,
@@ -2701,6 +2704,8 @@ export class PaymentsScreen extends LitElement {
         columnPositionLabel=${t("table.column_position")}
         .rows=${this.readers ?? []}
         .columns=${this.#readerColumns(tools)}
+        .layoutHiddenColumns=${readerListHidden(this.#phone.narrow)}
+        ?wrap-to-fit=${this.#phone.narrow}
         .rowKey=${(reader: ReaderRow) => reader.id}
         .rowHref=${(reader: ReaderRow) => {
           const view = this.#url.read("view");
@@ -2731,11 +2736,7 @@ export class PaymentsScreen extends LitElement {
             : nothing
         }</wt-data-table
       >
-      ${
-        usesInheritedMark(this.readers ?? [])
-          ? inheritedNote(t("payments.reader_from_profile_note"))
-          : nothing
-      }
+      ${readerListNote(this.readers ?? [])}
     </section>`;
   }
 }

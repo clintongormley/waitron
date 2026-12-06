@@ -8,6 +8,7 @@ import {
   formatElapsedAgo,
   formatRecentDate,
   formatRecentMinute,
+  formatRelativeDay,
 } from "@waitron/shared";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
@@ -98,21 +99,26 @@ function readDayOnly(
   locale: string,
   timeZone: string | undefined,
   untilNextDay: UntilNextDay,
+  midSentence: boolean,
 ): { words: string | null; changesIn: number | null } {
   const elapsed = now - at;
   if (-elapsed > AHEAD_ALLOWED) {
     return { words: null, changesIn: Math.min(-elapsed - AHEAD_ALLOWED, LONGEST_WAIT) };
   }
   if (elapsed > 0 && calendarDateKey(at, timeZone) !== calendarDateKey(now, timeZone)) {
+    const day = formatRecentDate(at, locale, { now: new Date(now), timeZone });
     return {
-      words: formatRecentDate(at, locale, { now: new Date(now), timeZone }),
+      words:
+        midSentence && day === formatRelativeDay(1, locale)
+          ? new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(-1, "day")
+          : day,
       changesIn: calendarChange(at, now, timeZone, untilNextDay),
     };
   }
   if (elapsed < MINUTE) {
     const word = new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(0, "second");
     return {
-      words: capitaliseFirst(word, locale),
+      words: midSentence ? word : capitaliseFirst(word, locale),
       changesIn: Math.min(MINUTE - elapsed, untilNextDay(now, timeZone)),
     };
   }
@@ -174,6 +180,8 @@ export class WtRelativeTime extends LitElement {
   /** For a last-seen time: minutes and hours only within the same day in the selected zone, then
    * the day alone. Takes the place of `future` and `calendar`. */
   @property({ type: Boolean, attribute: "day-only" }) dayOnly = false;
+  /** With `day-only`, after other words in a sentence: "now" and "yesterday" in lower case. */
+  @property({ type: Boolean, attribute: "mid-sentence" }) midSentence = false;
   /** Replaced by a test, or by a screen whose own clock is replaced. */
   @property({ attribute: false }) now = (): Date => new Date();
 
@@ -228,7 +236,10 @@ export class WtRelativeTime extends LitElement {
     const now = clock.getTime();
     const exact = formatAbsoluteTime(at, locale, { timeZone });
     if (this.dayOnly) {
-      this.#reading = { ...readDayOnly(at, now, locale, timeZone, this.#untilNextDay), exact };
+      this.#reading = {
+        ...readDayOnly(at, now, locale, timeZone, this.#untilNextDay, this.midSentence),
+        exact,
+      };
       if (this.#reading.words === null) this.#hide();
       return;
     }
