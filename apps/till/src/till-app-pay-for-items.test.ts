@@ -54,7 +54,12 @@ import { takeCash } from "../test/cash-pay.js";
 import { deferred } from "../test/clock-app.js";
 import { liveReadFixture } from "../test/live-connection.js";
 import { daily } from "../test/set-menu-widgets.js";
-import { cancelReason, cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
+import {
+  cancelReason,
+  cleanupWidgets,
+  mountWidget,
+  panelBackButton,
+} from "./widgets/test-helpers.js";
 import {
   billChoiceText,
   switchToBill,
@@ -3592,7 +3597,7 @@ describe("till-app: a bill paid more than it comes to", () => {
     expect(tableOrder(el).orderId).toBe("wo-4");
   });
 
-  it.each(["browser", "receipt button"])(
+  it.each(["browser", "top bar"])(
     "Give back's only payment receipt returns to the bill using %s Back",
     async (back) => {
       const { el, orderPath, giveBack } = await printedGiveBack([
@@ -3607,8 +3612,18 @@ describe("till-app: a bill paid more than it comes to", () => {
       await expect.poll(ticket).not.toBeNull();
       expect(location.pathname).toBe(`${orderPath}/payment/receipt`);
       expect(api.getTransactionReceipt).toHaveBeenCalledWith("advance-sale", expect.anything());
+      expect(
+        ticket()!.shadowRoot!.querySelector<HTMLElement & { backLabel: string }>(
+          "[data-back-to-find-bill]",
+        )!.backLabel,
+      ).toBe(t("action.back"));
       if (back === "browser") history.back();
-      else await userEvent.click(ticket()!.shadowRoot!.querySelector("[data-back-to-find-bill]")!);
+      else
+        await userEvent.click(
+          panelBackButton(
+            ticket()!.shadowRoot!.querySelector<HTMLElement>("[data-back-to-find-bill]")!,
+          ),
+        );
       await expect.poll(ticket).toBeNull();
       expect(location.pathname).toBe(orderPath);
       expect(dialog(el)).toBeNull();
@@ -4101,7 +4116,11 @@ describe("till-app: a bill paid more than it comes to", () => {
     await expect.poll(ticket).not.toBeNull();
     expect(api.getTransactionReceipt).toHaveBeenCalledWith("advance-sale", expect.anything());
     expect(location.pathname).not.toContain("/payment/");
-    await userEvent.click(ticket()!.shadowRoot!.querySelector("[data-back-to-find-bill]")!);
+    await userEvent.click(
+      panelBackButton(
+        ticket()!.shadowRoot!.querySelector<HTMLElement>("[data-back-to-find-bill]")!,
+      ),
+    );
     await expect.poll(ticket).toBeNull();
     expect(location.pathname).toBe(orderPath);
     expect(dialog(el)).toBeNull();

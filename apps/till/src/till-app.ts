@@ -12,6 +12,7 @@ import {
   TillDocumentDelivery,
   type BillRefundAcknowledgment,
   type HistoricalReceipt,
+  type HistoricalReceiptOpening,
 } from "./screens/till-document-delivery.js";
 import { queuedLiveRefresh } from "./state/live-gate.js";
 import { TillTableOpening } from "./state/till-table-opening.js";
@@ -95,7 +96,7 @@ import { activeReaderOf, readyPayReader, type FixedReader } from "./state/pay-eq
 import type { PayEquipmentPick } from "./widgets/pay-equipment.js";
 import { TillDeviceEquipment } from "./screens/till-device-equipment.js";
 import { LeaveController, type WtDialog, type DraftScope, type LeaveReason } from "@waitron/ui";
-import type { BillRow, TransactionRow } from "./api/find-bill-types.js";
+import type { BillRow, TransactionOpen } from "./api/find-bill-types.js";
 import "./screens/till-find-bill-screen.js";
 import { EMPTY_MENU_FILTERS, type MenuFilters } from "./menu-filter.js";
 import { isTillDestination, type TillDestination } from "./navigation.js";
@@ -5554,7 +5555,7 @@ export class TillApp extends LitElement {
     }
   }
 
-  async #onFindTransactionOpen(event: CustomEvent<{ row: TransactionRow }>): Promise<void> {
+  async #onFindTransactionOpen(event: CustomEvent<TransactionOpen>): Promise<void> {
     if (this.drill?.kind !== "find-bill") return;
     this.#foundDeferred.selected();
     const row = event.detail.row;
@@ -5562,18 +5563,12 @@ export class TillApp extends LitElement {
       saleId: row.saleId,
       workingOrderId: row.workingOrderId,
       refundId: row.type === "refund" ? row.refundId : null,
+      found: event.detail.found,
     });
   }
 
   async #openHistoricalReceipt(
-    row: {
-      saleId: string;
-      workingOrderId: string | null;
-      refundId: string | null;
-      returnTo?: "origin";
-      giveBack?: false;
-      paymentOrder?: PayingOrder;
-    },
+    row: HistoricalReceiptOpening,
     cancellation?: CancellingItem | (() => boolean),
     fill?: GiveBackFill,
   ): Promise<void> {
@@ -5638,6 +5633,7 @@ export class TillApp extends LitElement {
           saleId,
           workingOrderId,
           returnTo: row.returnTo ?? "find-bill",
+          found: row.found,
         });
       }
       this.refundableTenders = [];
@@ -5848,7 +5844,7 @@ export class TillApp extends LitElement {
       @find-bill-open=${(event: CustomEvent<{ row: BillRow }>) =>
         void this.#onFindBillOpen(event.detail.row.workingOrderId)}
       @find-bill-back=${() => this.#requestLeave(() => this.#onBackToCounter(true))}
-      @find-transaction-open=${(event: CustomEvent<{ row: TransactionRow }>) => void this.#onFindTransactionOpen(event)}
+      @find-transaction-open=${(event: CustomEvent<TransactionOpen>) => void this.#onFindTransactionOpen(event)}
       @find-refund-open=${(event: CustomEvent<{ saleId: string }>) => void this.#onFindRefundOpen(event)}
     ></till-find-bill-screen>`;
   }
@@ -14814,6 +14810,8 @@ export class TillApp extends LitElement {
           ></till-refund-acknowledgment>`;
         return html`<till-ticket-view
           .refundable=${this.giveBackOffered}
+          .refundableTenders=${this.refundableTenders}
+          .found=${this.historicalReceipt?.kind === "invoice" ? this.historicalReceipt.found : ""}
           @give-back-open=${() => this.#openGiveBack()}
           .fullInvoiceApi=${this.capabilities.includes("take-orders") ? this.api : undefined}
           .saleId=${this.historicalReceipt?.saleId ?? ""}
@@ -14827,7 +14825,7 @@ export class TillApp extends LitElement {
           .autoRefreshBillDelivery=${this.#documentDelivery.billFullInvoice}
           .useDeviceInvoicePrinter=${delivery.useDeviceInvoicePrinter}
           @back-to-find-bill=${() => this.#requestLeave(() => this.#backToFindBill())}
-          .backKey=${this.historicalReceipt?.returnTo === "origin" ? "action.back" : "find_bill.back"}
+          .backKey=${this.historicalReceipt?.returnTo === "origin" ? "action.back" : "find_bill.title"}
           slot="drill"
           .result=${this.result}
           .invoiceLocale=${this.invoiceLocale}
@@ -14840,6 +14838,7 @@ export class TillApp extends LitElement {
           .invoicePrintersEnabled=${this.deviceId !== undefined && this.#documentDelivery.ticketDeliveryTarget() !== undefined}
           .invoiceEquipment=${delivery.invoiceEquipment}
           .receiptEquipment=${delivery.receiptEquipment}
+          .deviceReceiptPrinter=${this.deviceEquipment?.roles.find((role) => role.role === "receipt")?.resolved?.name}
           .invoicePrinterValue=${delivery.invoicePrinterValue}
           .invoicePrinterLoading=${delivery.invoicePrinterLoading}
           .invoicePrinterReadFailed=${delivery.invoicePrinterReadFailed}

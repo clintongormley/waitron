@@ -1600,7 +1600,8 @@ finished sales only), is:
   Each row shows the time, the table or name, how it was paid (card with its last four digits) and
   who took it, or a full invoice's customer, and the amount over the invoice number. Search reads
   invoice number, name, table and the card's last four digits. Tapping a row opens the receipt
-  with Reprint, print in another language, and Refund. (2026-11-27, R2a of the
+  screen: the receipt under a top bar naming its number and the row's place, time and person, with
+  Print again, Make it a full invoice and Refund. (2026-11-27, R2a of the
   [Find a bill plan](../superpowers/plans/2026-11-27-o-r2-find-a-bill.md): search also reads the
   order number and an amount, and `/api/transactions`'s `type` accepts `corrective`.)
 - **One search box and a Days chip, not a table** (since R2b-2 of that plan; the handheld design

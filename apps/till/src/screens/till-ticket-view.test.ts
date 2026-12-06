@@ -7,7 +7,12 @@ import { es } from "../i18n/strings.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import type { WtCombobox } from "@waitron/ui";
 import { t as uiText, setLocale } from "../i18n/t.js";
-import { cleanupWidgets, mountWidget, shownOptions } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  mountWidget,
+  panelBackButton,
+  shownOptions,
+} from "../widgets/test-helpers.js";
 import { TillTicketView } from "./till-ticket-view.js";
 import type {
   InvoiceDeliveryAttempt,
@@ -289,7 +294,7 @@ describe("till-ticket-view", () => {
     ["R1", "en-GB", deletedPrinterEn, "Automatic retry"],
     ["R1", "es-ES", deletedPrinterEs, es["invoice.print_auto_retry"]],
   ] as const)(
-    "says the printer was deleted and keeps Print/Reprint available for a failed %s original in %s",
+    "says the printer was deleted and keeps its print action available for a failed %s original in %s",
     async (invoiceType, locale, message, autoRetry) => {
       setLocale(locale);
       const { el } = await mountWidget<TillTicketView>("till-ticket-view", {
@@ -306,12 +311,16 @@ describe("till-ticket-view", () => {
         },
         originalReceiptAvailable: invoiceType === "F1",
       });
+      const toggle = el.shadowRoot!.querySelector<HTMLElement & { label?: string }>(
+        "[data-test=document-print-toggle]",
+      )!;
       const status = el.shadowRoot!.querySelector("[data-test=original-delivery]")!;
       expect(status.querySelector("p:not([role])")?.textContent?.trim()).toBe(message);
-      const printLabel = el
-        .shadowRoot!.querySelector("[data-test=document-print-toggle]")!
-        .textContent!.trim();
-      expect(printLabel).toBe(locale === "en-GB" ? "Print/Reprint" : es["document.print"]);
+      if (invoiceType === "F1")
+        expect(toggle.textContent!.trim()).toBe(
+          locale === "en-GB" ? "Print/Reprint" : es["document.print"],
+        );
+      else expect(toggle.label).toBe(uiText("receipt_screen.print_again", locale));
       expect(status.textContent).not.toContain(autoRetry);
       for (const name of ["print-receipt", "retry-receipt"]) {
         expect(el.shadowRoot!.querySelector(`[data-test=${name}]`)).toBeNull();
@@ -422,7 +431,7 @@ describe("till-ticket-view", () => {
     expect(el.shadowRoot!.querySelector("[data-test=refresh-receipt]")).not.toBeNull();
   });
 
-  it("still says a bill found in Find a bill has not been sent to a printer, with a working printer", async () => {
+  it("says a bill found in Find a bill has not been sent to a printer once Print again is pressed, with a working printer", async () => {
     const bar = equipmentItem("bar", "Bar", { kind: "receipt" });
     const { el } = await mountWidget<TillTicketView>("till-ticket-view", {
       result: { ...result, invoiceType: "F2" },
@@ -444,6 +453,10 @@ describe("till-ticket-view", () => {
         },
       },
     });
+    await userEvent.click(
+      el.shadowRoot!.querySelector<HTMLElement>("[data-test=document-print-toggle]")!,
+    );
+    await el.updateComplete;
     expect(el.shadowRoot!.querySelector("[data-test=original-delivery]")?.textContent).toContain(
       "The original has not been sent to a printer.",
     );
@@ -590,6 +603,23 @@ describe("till-ticket-view", () => {
     expect(captured).toBeInstanceOf(CustomEvent);
     expect(captured!.composed).toBe(true);
     expect(captured!.bubbles).toBe(true);
+  });
+
+  it("a found receipt's Print again asks for a reprint, and its top bar's Back asks to go back", async () => {
+    const { el } = await mountWidget<TillTicketView>("till-ticket-view", {
+      result,
+      historical: true,
+    });
+    const seen: string[] = [];
+    for (const type of ["reprint", "back-to-find-bill"])
+      el.addEventListener(type, (event) => {
+        if (event.bubbles && event.composed) seen.push(type);
+      });
+    await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-test=reprint]")!);
+    await userEvent.click(
+      panelBackButton(el.shadowRoot!.querySelector<HTMLElement>("[data-back-to-find-bill]")!),
+    );
+    expect(seen).toEqual(["reprint", "back-to-find-bill"]);
   });
 
   it("offers the original at completion, then emits print-receipt instead of reprint", async () => {
@@ -2741,46 +2771,20 @@ describe("A790 recorded document then printer", () => {
   });
 });
 
-describe("Give money back", () => {
-  const giveBack = (el: TillTicketView) =>
-    el.shadowRoot!.querySelector<HTMLElement>("[data-give-back]");
-  it("a past receipt with money to give back offers one Give money back, full width, which asks to open the window", async () => {
+describe("Refund", () => {
+  it("asks to open the refund window from a past receipt's Refund row", async () => {
     const { el } = await mountWidget<TillTicketView>("till-ticket-view", {
       result,
       historical: true,
       refundable: true,
     });
-    expect(giveBack(el)!.textContent!.trim()).toBe(uiText("give_back.title"));
-    const actions = el.shadowRoot!.querySelector<HTMLElement>(".receipt-actions")!;
-    expect(giveBack(el)!.getBoundingClientRect().width).toBe(actions.getBoundingClientRect().width);
     const opened: Event[] = [];
     el.addEventListener("give-back-open", (event) => opened.push(event));
-    await userEvent.click(page.elementLocator(giveBack(el)!));
+    await userEvent.click(
+      page.elementLocator(el.shadowRoot!.querySelector<HTMLElement>("[data-give-back]")!),
+    );
     expect(opened).toHaveLength(1);
     expect(opened[0]!.bubbles && opened[0]!.composed).toBe(true);
-  });
-
-  it("is worded from the Spanish strings in Spanish", async () => {
-    setLocale("es-ES");
-    const { el } = await mountWidget<TillTicketView>("till-ticket-view", {
-      result,
-      historical: true,
-      refundable: true,
-    });
-    expect(giveBack(el)!.textContent!.trim()).toBe(uiText("give_back.title", "es-ES"));
-  });
-
-  it("is not offered on a new sale's receipt nor on a past one with nothing to give back", async () => {
-    const fresh = await mountWidget<TillTicketView>("till-ticket-view", {
-      result,
-      refundable: true,
-    });
-    expect(giveBack(fresh.el)).toBeNull();
-    const spent = await mountWidget<TillTicketView>("till-ticket-view", {
-      result,
-      historical: true,
-    });
-    expect(giveBack(spent.el)).toBeNull();
   });
 });
 
@@ -2798,125 +2802,15 @@ describe("Make it a full invoice on a past receipt", () => {
     });
     return { mounted, previewFullInvoice };
   };
-  const offer = (el: TillTicketView) =>
-    el.shadowRoot!.querySelector(".receipt-actions till-receipt-full-invoice");
+  const offer = (el: TillTicketView) => el.shadowRoot!.querySelector("till-receipt-full-invoice");
 
-  it("asks for the preview of a past receipt and offers it after Refund", async () => {
+  it("asks for the preview of a past receipt and offers it", async () => {
     const { mounted, previewFullInvoice } = mountPast({ invoiceType: "F2" });
     const { el } = await mounted;
     await vi.waitFor(() =>
       expect(offer(el)?.shadowRoot!.querySelector("[data-full-invoice-make]")).not.toBeNull(),
     );
     expect(previewFullInvoice).toHaveBeenCalledWith("sale-1");
-    const actions = [...el.shadowRoot!.querySelector(".receipt-actions")!.children];
-    expect(actions.indexOf(offer(el)!)).toBe(
-      actions.indexOf(el.shadowRoot!.querySelector("[data-give-back]")!) + 1,
-    );
-  });
-
-  it("lines up with Print/Reprint above it", async () => {
-    const { el } = await mountWidget<TillTicketView>("till-ticket-view", {
-      result: { ...result, invoiceType: "F2" },
-      historical: true,
-      invoicePrintersEnabled: true,
-      fullInvoiceApi: { previewFullInvoice: vi.fn().mockResolvedValue(preview) },
-      saleId: "sale-1",
-    });
-    await vi.waitFor(() =>
-      expect(offer(el)?.shadowRoot!.querySelector("[data-full-invoice-make]")).not.toBeNull(),
-    );
-    const make = offer(el)!.shadowRoot!.querySelector("wt-button")!.getBoundingClientRect();
-    const print = el
-      .shadowRoot!.querySelector("[data-test=document-print-toggle]")!
-      .getBoundingClientRect();
-    expect([make.left, make.right]).toEqual([print.left, print.right]);
-  });
-
-  it.each(["light", "dark"] as const)(
-    "keeps Print/Reprint, Refund, Make it a full invoice and a refusal on the paper's edges on a phone (%s)",
-    async (theme) => {
-      const width = window.innerWidth;
-      const height = window.innerHeight;
-      await page.viewport(390, 844);
-      try {
-        const mountPhone = (fullInvoiceApi: TillTicketView["fullInvoiceApi"]) =>
-          mountWidget<TillTicketView>(
-            "till-ticket-view",
-            {
-              result: {
-                ...result,
-                invoiceType: "F2",
-                receiptPreview: [{ kind: "text", text: "TICKET", indent: 0 }],
-              },
-              historical: true,
-              refundable: true,
-              invoicePrintersEnabled: true,
-              fullInvoiceApi,
-              saleId: "sale-1",
-            },
-            theme,
-          );
-        const { el } = await mountPhone({ previewFullInvoice: vi.fn().mockResolvedValue(preview) });
-        await vi.waitFor(() =>
-          expect(offer(el)?.shadowRoot!.querySelector("[data-full-invoice-make]")).not.toBeNull(),
-        );
-        const paper = el.shadowRoot!.querySelector(".ticket")!.getBoundingClientRect();
-        expect(paper.left).toBeGreaterThan(0);
-        const edges = (target: Element) => {
-          const box = target.getBoundingClientRect();
-          return [box.left, box.right];
-        };
-        expect(edges(el.shadowRoot!.querySelector("[data-test=document-print-toggle]")!)).toEqual([
-          paper.left,
-          paper.right,
-        ]);
-        expect(edges(el.shadowRoot!.querySelector("[data-give-back]")!)).toEqual([
-          paper.left,
-          paper.right,
-        ]);
-        expect(edges(offer(el)!.shadowRoot!.querySelector("wt-button")!)).toEqual([
-          paper.left,
-          paper.right,
-        ]);
-        cleanupWidgets();
-        const refused = await mountPhone({
-          previewFullInvoice: vi
-            .fn()
-            .mockRejectedValue({ code: "sale.reissue_not_admitted", reason: "nothing_left" }),
-        });
-        await vi.waitFor(() =>
-          expect(
-            offer(refused.el)?.shadowRoot!.querySelector("[data-full-invoice-refused]"),
-          ).not.toBeNull(),
-        );
-        const refusedPaper = refused.el
-          .shadowRoot!.querySelector(".ticket")!
-          .getBoundingClientRect();
-        expect(
-          offer(refused.el)!
-            .shadowRoot!.querySelector("[data-full-invoice-refused]")!
-            .getBoundingClientRect().left,
-        ).toBe(refusedPaper.left);
-      } finally {
-        await page.viewport(width, height);
-      }
-    },
-  );
-
-  it("puts the line saying how it went above the paper, inset as the paper is", async () => {
-    const { el } = await mountWidget<TillTicketView>("till-ticket-view", {
-      result: {
-        ...result,
-        invoiceType: "F1",
-        receiptPreview: [{ kind: "text", text: "FACTURA", indent: 0 }],
-      },
-      historical: true,
-      fullInvoiceLine: "Full invoice F/1 for Example Guest is printing.",
-    });
-    const line = el.shadowRoot!.querySelector("[data-full-invoice-line]")!.getBoundingClientRect();
-    const paper = el.shadowRoot!.querySelector(".ticket")!.getBoundingClientRect();
-    expect([line.left, line.right]).toEqual([paper.left, paper.right]);
-    expect(line.bottom).toBeLessThan(paper.top);
   });
 
   it("reads the preview again when the till asks after a refund", async () => {

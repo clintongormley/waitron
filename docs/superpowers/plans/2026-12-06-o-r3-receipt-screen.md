@@ -87,6 +87,9 @@ icon centred on the label and hint.
    "Back" for `returnTo: "origin"`), heading the receipt number, subtitle "{place} · {time} ·
    {person}" from the Find a bill row it was opened from (passed with it). Opened any other way
    (about ten callers of `#openHistoricalReceipt`) there is no subtitle.
+   As built (2026-12-06, watcher 22:23): the band above the top bar is the till frame's page
+   padding, as on Find a bill, which opens this screen; it stays for now, and a follow-up removes it
+   from every screen opened over the till at once.
 3. **Paper card**: `renderReceipt` on `--wt-color-surface`, 1 px border, 4 px corners,
    `--wt-shadow-1`, monospace 12.5 px, dashed rules between its parts, as `bf` 1. The full invoice
    line, outside-card facts, a full invoice's delivery block and the taken-off-by note stay in
@@ -96,6 +99,10 @@ icon centred on the label and hint.
    when a guest disputes that payment, and `bf` draws only a reader card's line ("Card ··4821"),
    so no frame shows where an outside payment's facts go; the taken-off-by note is the record of
    who removed lines from this receipt, which the printed receipt does not carry.
+   As built (2026-12-06, after lane P's design review): a plain receipt's email action and email
+   state also stay there, since emailing it has no other control on the screen; its print status
+   shows once Print again is pressed, or from the start when the print failed or its status could
+   not be read.
 4. **Foot**, R3b's rows, each only when today's condition holds: Print again (`printer`; hint the
    device's receipt printer, `delivery.receiptEquipment.resolved.name`; `canPrintReceipt`; runs
    today's print: the Print toggle's choices on a device that may choose, else today's reprint),

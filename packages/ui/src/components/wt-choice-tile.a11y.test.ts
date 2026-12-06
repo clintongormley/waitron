@@ -42,6 +42,16 @@ describe.each(["light", "dark"] as const)("wt-choice-tile (%s)", (theme) => {
     );
     await expectNoA11yViolations(host);
   });
+  test("a row that opens more choices, closed and open", async () => {
+    await mountThemed(
+      `<div>
+        <wt-choice-tile size="row" check-position="none" label="Print again" hint="Bar" aria-expanded="false"><wt-icon slot="leading" name="printer"></wt-icon></wt-choice-tile>
+        <wt-choice-tile size="row" check-position="none" label="Print again" hint="Bar" aria-expanded="true"><wt-icon slot="leading" name="printer"></wt-icon></wt-choice-tile>
+      </div>`,
+      theme,
+    );
+    await expectNoA11yViolations(host);
+  });
   test("medium-weight labels", async () => {
     await mountThemed(
       `<div>

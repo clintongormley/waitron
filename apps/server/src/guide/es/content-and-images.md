@@ -137,8 +137,9 @@ preferencia aparte. Estos ajustes también ofrecen los idiomas para futuro conte
 no crean un sitio de pedidos en línea.
 
 Pedir de nuevo el ticket original conserva el trabajo de impresión existente. Para imprimir otra
-hoja cuando haya terminado, abre **Imprimir/Reimprimir**, elige una impresora para **Recibo** y pulsa
-**Imprimir una copia en {printer}**. La copia lleva el mismo número de factura y la marca de duplicado.
+hoja cuando haya terminado, abre **Imprimir/Reimprimir** (**Imprimir otra vez** en un ticket abierto
+en **Buscar cuenta**), elige una impresora para **Ticket** y pulsa **Imprimir una copia en
+{printer}**. La copia lleva el mismo número de factura y la marca de duplicado.
 
 Tu idioma principal también determina los encabezados y avisos de las comandas nuevas y
 reimpresas, y el encabezado de los comprobantes del número de recogida. Comprueba el idioma en

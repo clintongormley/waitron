@@ -207,6 +207,7 @@ export class WtChoiceTile extends LitElement {
    * keeps the pressed state and draws no tick. */
   @property({ attribute: "check-position", reflect: true }) checkPosition:
     "start" | "end" | "none" | "hidden" = "end";
+  @property({ attribute: "aria-expanded" }) override ariaExpanded: string | null = null;
 
   /** Whether a row's label takes more than one line, which CSS cannot tell from a hint that
    * dropped under a one-line label. */
@@ -275,6 +276,7 @@ export class WtChoiceTile extends LitElement {
       ?data-label-wraps=${this.labelWraps}
       ?data-hint-under=${this.hintUnder}
       aria-pressed=${this.variant === "tile" && checkPosition === "none" ? nothing : String(this.selected)}
+      aria-expanded=${this.ariaExpanded ?? nothing}
     >
       ${checkPosition === "start" ? check : nothing}
       <slot name="leading"></slot>

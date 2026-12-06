@@ -35,6 +35,13 @@ export function placeName(row: SalePlace): string | null {
   return row.customerName;
 }
 
+/** Where, when and by whom, as the sale's row in the list names them. */
+export function foundLine(row: TransactionRow, timeZone: string): string {
+  return [placeName(row), rowTime(row.issuedAt, timeZone), row.staff?.name]
+    .filter(Boolean)
+    .join(" · ");
+}
+
 function wayIcon(row: TransactionRow): string | null {
   if (row.type === "refund") return "undo";
   const method = row.methods[0]?.method;

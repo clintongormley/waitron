@@ -1,4 +1,3 @@
-import { outsideCardSummary } from "../widgets/outside-card.js";
 import { invoiceFallbackNote } from "../widgets/invoice-fallback-note.js";
 import { inheritEquipmentOption } from "../widgets/equipment-labels.js";
 import { equipmentTakeover } from "../widgets/equipment-dialog.js";
@@ -19,6 +18,16 @@ import { tillTicketViewStyles } from "./till-ticket-view-styles.js";
 import { firstReadNoticeStyles } from "../widgets/first-read-notice.js";
 import { printerReadFailure, receiptPrinterNote } from "./receipt-printer-note.js";
 import { renderReceipt } from "./till-receipt-preview.js";
+import {
+  fullInvoiceLineNote,
+  outsidePaymentFacts,
+  printAgainRow,
+  printStatusShown,
+  receiptScreenStyles,
+  refundRow,
+  renderReceiptScreen,
+  takenOffByNote,
+} from "./till-receipt-screen.js";
 import "./till-receipt-full-invoice.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import {
@@ -31,6 +40,7 @@ import type {
   OriginalReceiptPrint,
 } from "../api/invoice-delivery-api.js";
 import type { TransactionReceipt } from "../api/payments-api.js";
+import type { RefundableTender } from "../api/tender-refund-types.js";
 import type { TillReceiptFullInvoice } from "./till-receipt-full-invoice.js";
 import type { EquipmentItem, RoleEquipment } from "../api/device-session-api.js";
 import { roleChoices } from "../state/printer-order.js";
@@ -47,7 +57,12 @@ export function lineName(descriptions: Record<string, string>, locale: string): 
 /** Invoice facts use the filed locale; only operator actions use the UI locale. */
 @customElement("till-ticket-view")
 export class TillTicketView extends LitElement {
-  static override styles = [baseStyles, tillTicketViewStyles, firstReadNoticeStyles];
+  static override styles = [
+    baseStyles,
+    tillTicketViewStyles,
+    firstReadNoticeStyles,
+    receiptScreenStyles,
+  ];
 
   /** Set before the element connects. */
   @property({ attribute: false }) result!: TransactionReceipt;
@@ -58,7 +73,11 @@ export class TillTicketView extends LitElement {
   @property({ type: Boolean }) simulatedCardPayment = false;
   @property({ type: Boolean, reflect: true }) historical = false;
   @property({ type: Boolean }) historicalDelivery = false;
-  @property({ attribute: false }) backKey: "find_bill.back" | "action.back" = "find_bill.back";
+  @property({ attribute: false }) backKey: "find_bill.title" | "action.back" = "find_bill.title";
+  /** The Find a bill row's place, time and person, when the receipt was opened from one. */
+  @property() found = "";
+  /** What is left to give back on each way this receipt was paid; empty until read. */
+  @property({ attribute: false }) refundableTenders: RefundableTender[] = [];
   @property({ type: Boolean, attribute: "auto-refresh-bill-delivery", reflect: true })
   autoRefreshBillDelivery = false;
   @property({ type: Boolean }) useDeviceInvoicePrinter = false;
@@ -98,7 +117,9 @@ export class TillTicketView extends LitElement {
   @property() invoicePrinterError = "";
   @state() private invoicePrinterOpen = false;
   @property({ attribute: false }) receiptEquipment?: RoleEquipment;
+  @property() deviceReceiptPrinter?: string;
   @state() private documentPrinterOpen = false;
+  @state() private printAgainOn?: string;
   @state() protected printDocument: "receipt" | "invoice" | null = null;
   @state() private takingPrinter: EquipmentItem | null = null;
 
@@ -113,7 +134,7 @@ export class TillTicketView extends LitElement {
   }
 
   /** Where focus goes when Make it a full invoice's details close over this ticket: the line
-   * saying how it went, else the offer, else Back to results. */
+   * saying how it went, else the offer, else the top bar's Back. */
   async focusFullInvoice(): Promise<void> {
     await this.updateComplete;
     const root = this.shadowRoot!;
@@ -122,8 +143,8 @@ export class TillTicketView extends LitElement {
     const offer = root.querySelector("till-receipt-full-invoice");
     await offer?.updateComplete;
     (
-      offer?.shadowRoot!.querySelector<HTMLElement>("wt-button") ??
-      root.querySelector<HTMLElement>("[data-back-to-find-bill]")
+      offer?.shadowRoot!.querySelector<HTMLElement>("wt-choice-tile") ??
+      root.querySelector("wt-top-bar")?.shadowRoot?.querySelector<HTMLElement>("wt-button")
     )?.focus();
   }
 
@@ -185,25 +206,35 @@ export class TillTicketView extends LitElement {
     return false;
   }
 
+  #toggleDocumentPrinter(): void {
+    this.documentPrinterOpen = !this.documentPrinterOpen;
+    if (this.documentPrinterOpen) {
+      this.printDocument = null;
+      if (!deliversAsFullInvoice(this.result)) this.#documentChoice("receipt");
+    } else this.#leaveDocumentChoice();
+  }
+
   #renderDocumentPrinter() {
     if (!this.invoicePrintersEnabled || !this.canPrintReceipt) return nothing;
+    if (this.historical && !this.documentPrinterOpen) return nothing;
     const receipt = this.printDocument === "receipt";
     const designation = this.receiptDesignation();
     const destination = this.receiptEquipment?.resolved;
-    return html`<section class="invoice-printer" aria-label=${t("document.print")}>
-      <wt-button
-        data-test="document-print-toggle"
-        variant="secondary"
-        aria-expanded=${this.documentPrinterOpen}
-        @click=${() => {
-          this.documentPrinterOpen = !this.documentPrinterOpen;
-          if (this.documentPrinterOpen) {
-            this.printDocument = null;
-            if (!deliversAsFullInvoice(this.result)) this.#documentChoice("receipt");
-          } else this.#leaveDocumentChoice();
-        }}
-        >${t("document.print")}</wt-button
-      >
+    return html`<section
+      class="invoice-printer"
+      aria-label=${t(this.historical ? "receipt_screen.print_again" : "document.print")}
+    >
+      ${
+        this.historical
+          ? nothing
+          : html`<wt-button
+              data-test="document-print-toggle"
+              variant="secondary"
+              aria-expanded=${this.documentPrinterOpen}
+              @click=${() => this.#toggleDocumentPrinter()}
+              >${t("document.print")}</wt-button
+            >`
+      }
       ${
         this.documentPrinterOpen
           ? html`
@@ -723,14 +754,7 @@ export class TillTicketView extends LitElement {
     const notQueued = this.originalReceiptPrint?.status === "not_queued";
     const failedReceipt = this.originalReceiptPrint?.status === "failed";
     const failedButDelivered = failedReceipt && this.deliveries?.originalCompleted === true;
-    // The server refuses to resend the receipt original beside any active delivery or once an original
-    // completed; only an A4 or email one replaces the receipt's own failure line.
-    const failedButSuperseded =
-      failedButDelivered ||
-      (failedReceipt &&
-        attempt != null &&
-        attempt.medium !== "receipt" &&
-        (attempt.status === "queued" || attempt.status === "sending"));
+    const failedButSuperseded = this.#failedButSuperseded();
     const retry = includeRetry
       ? this.renderReceiptRetry(failedButSuperseded, retryFirst ? "primary" : "secondary")
       : nothing;
@@ -761,6 +785,7 @@ export class TillTicketView extends LitElement {
       !uncertain &&
       !this.#handoverConfirmed;
     if (closingPrints && !deliversAsFullInvoice(this.result)) return this.renderDelivery();
+    const statusShown = printStatusShown(this, this.printAgainOn, failedButSuperseded);
     return html`
       ${
         (deliversAsFullInvoice(this.result) && (!this.historical || this.historicalDelivery)) ||
@@ -789,6 +814,7 @@ export class TillTicketView extends LitElement {
                 // prints the original says what happens next; "not sent to a printer", or a receipt
                 // failure that no longer matters, would contradict either.
                 closingPrints ||
+                !statusShown ||
                 (!this.originalReceiptReadFailed &&
                   ((notQueued && attempt != null && attempt.medium !== "receipt") ||
                     failedButSuperseded))
@@ -811,7 +837,7 @@ export class TillTicketView extends LitElement {
                   : nothing
               }
               ${
-                closingPrints || this.autoRefreshDelivery
+                closingPrints || this.autoRefreshDelivery || !statusShown
                   ? nothing
                   : html`<wt-button
                       variant="secondary"
@@ -828,157 +854,140 @@ export class TillTicketView extends LitElement {
     `;
   }
 
-  override render() {
+  #receiptPrintActions(failedButSuperseded: boolean, reprint: unknown) {
     const r = this.result;
     const attempt = this.deliveries?.current;
-    const notQueued = this.originalReceiptPrint?.status === "not_queued";
+    if (!this.canPrintReceipt) return nothing;
+    if (this.invoicePrintersEnabled) return this.renderReceiptRetry(failedButSuperseded);
+    if (this.historical && !this.historicalDelivery) return reprint;
+    // The server refuses a receipt original beside an active or completed delivery.
+    const originalLeft = deliversAsFullInvoice(r)
+      ? this.originalReceiptPrint?.status === "not_queued" &&
+        !this.deliveries?.originalCompleted &&
+        attempt?.status !== "queued" &&
+        attempt?.status !== "sending"
+      : this.originalReceiptAvailable;
+    if (originalLeft)
+      return html`<wt-button
+        class="print-receipt"
+        variant="secondary"
+        size="lg"
+        data-test="print-receipt"
+        ?disabled=${this.originalReceiptBusy || this.deliveryBusy}
+        @click=${() => this.#printReceipt()}
+      >
+        ${t(deliversAsFullInvoice(r) ? "invoice.print_original" : "action.print_receipt")}
+      </wt-button>`;
+    if (
+      deliversAsFullInvoice(r) &&
+      this.originalReceiptPrint?.status === "failed" &&
+      this.originalReceiptPrint.canRetry &&
+      !this.originalReceiptPrint.printerWithdrawn &&
+      !failedButSuperseded
+    )
+      return html`<wt-button
+        variant="secondary"
+        size="lg"
+        data-test="retry-receipt"
+        ?disabled=${this.originalReceiptBusy || this.deliveryBusy}
+        @click=${() => this.dispatchEvent(new CustomEvent("retry-receipt", { bubbles: true, composed: true }))}
+        >${t("invoice.retry_original")}</wt-button
+      >`;
+    return !deliversAsFullInvoice(r) || this.originalReceiptPrint?.status === "done"
+      ? reprint
+      : nothing;
+  }
+
+  /** What the receipt carries beyond the paper: outside card facts and its delivery's state. */
+  #receiptNotes(showPrintReprint: boolean) {
+    return html`${outsidePaymentFacts(this.result)}
+    ${
+      this.#showBillA4Printer
+        ? html`<section class="invoice-printer" aria-label=${t("equipment.invoice")}>
+            ${this.renderInvoicePrinter()}
+          </section>`
+        : nothing
+    }
+    ${this.renderOriginalDelivery({ showPrintReprint })} ${renderOpenInvoiceEmailDialog(this)}`;
+  }
+
+  #failedButSuperseded(): boolean {
+    const attempt = this.deliveries?.current;
     const failedReceipt = this.originalReceiptPrint?.status === "failed";
-    const failedButDelivered = failedReceipt && this.deliveries?.originalCompleted === true;
     // The server refuses to resend the receipt original beside any active delivery or once an original
     // completed; only an A4 or email one replaces the receipt's own failure line.
-    const failedButSuperseded =
-      failedButDelivered ||
+    return (
+      (failedReceipt && this.deliveries?.originalCompleted === true) ||
       (failedReceipt &&
         attempt != null &&
         attempt.medium !== "receipt" &&
-        (attempt.status === "queued" || attempt.status === "sending"));
-    const receiptBusy = this.originalReceiptBusy || this.deliveryBusy;
-    const documentPrinter = this.#renderDocumentPrinter();
-    return html`
-      ${this.fullInvoiceLine === "" ? nothing : html`<p class="full-invoice-line" role="status" tabindex="-1" data-full-invoice-line>${this.fullInvoiceLine}</p>`}
-      ${renderReceipt(r, r.locale ?? this.invoiceLocale)}
-      <section data-outside-payment-facts>
-        ${
-          r.payments?.length
-            ? r.payments.map((payment, index) =>
-                payment.method === "card" && (payment.externalProvider || payment.externalMachine)
-                  ? html`<div data-outside-payment-fact>
-                      <p>
-                        ${t("bill_pay.payment")
-                          .replace("{n}", String(index + 1))
-                          .replace("{method}", t("tender.card"))}
-                        ${payment.reference === null ? nothing : html` · ${t("tender.operation_number")} ${payment.reference}`}
-                      </p>
-                      ${outsideCardSummary(payment)}
-                    </div>`
-                  : nothing,
-              )
-            : outsideCardSummary(r.tender.method === "card" ? r.tender : {})
-        }
-      </section>
+        (attempt.status === "queued" || attempt.status === "sending"))
+    );
+  }
 
+  #renderFound() {
+    const r = this.result;
+    const failedButSuperseded = this.#failedButSuperseded();
+    const choosesPrinter = this.invoicePrintersEnabled && this.canPrintReceipt;
+    const open = choosesPrinter ? this.documentPrinterOpen : undefined;
+    const printer = this.receiptEquipment?.resolved?.name ?? this.deviceReceiptPrinter;
+    const printAgain = printAgainRow(open, printer, () => {
+      this.printAgainOn = r.invoiceNumber;
+      return choosesPrinter ? this.#toggleDocumentPrinter() : this.#reprint();
+    });
+    const giveBack = () =>
+      this.dispatchEvent(new CustomEvent("give-back-open", { bubbles: true, composed: true }));
+    return renderReceiptScreen({
+      heading: r.invoiceNumber,
+      found: this.found,
+      backLabel: t(this.backKey),
+      back: () =>
+        this.dispatchEvent(new CustomEvent("back-to-find-bill", { bubbles: true, composed: true })),
+      body: html`${fullInvoiceLineNote(this.fullInvoiceLine)}
+      ${renderReceipt(r, r.locale ?? this.invoiceLocale)} ${this.#receiptNotes(choosesPrinter)}
+      ${takenOffByNote(r)}`,
+      choices: this.#renderDocumentPrinter(),
+      foot: html`${this.#receiptPrintActions(failedButSuperseded, choosesPrinter ? nothing : printAgain)}
+      ${choosesPrinter ? printAgain : nothing}
       ${
-        this.#showBillA4Printer
-          ? html`<section class="invoice-printer" aria-label=${t("equipment.invoice")}>
-              ${this.renderInvoicePrinter()}
-            </section>`
+        r.invoiceType === "F2" && r.credits === undefined
+          ? html`<till-receipt-full-invoice
+              .api=${this.fullInvoiceApi}
+              .saleId=${this.saleId}
+              .made=${this.fullInvoiceMade}
+            ></till-receipt-full-invoice>`
           : nothing
       }
-      ${this.renderOriginalDelivery({ showPrintReprint: documentPrinter !== nothing })}
-      ${renderOpenInvoiceEmailDialog(this)} ${documentPrinter}
-      ${
-        r.takenOffBy === undefined
-          ? nothing
-          : html`<p class="taken-off-by" data-taken-off-by>
-              ${t("document.taken_off_by").replace("{number}", () => r.takenOffBy!.invoiceNumber)}
-            </p>`
-      }
+      ${this.refundable ? refundRow(this.refundableTenders, giveBack) : nothing}`,
+    });
+  }
+
+  override render() {
+    if (this.historical) return this.#renderFound();
+    const r = this.result;
+    const documentPrinter = this.#renderDocumentPrinter();
+    return html`
+      ${fullInvoiceLineNote(this.fullInvoiceLine)}
+      ${renderReceipt(r, r.locale ?? this.invoiceLocale)}
+      ${this.#receiptNotes(documentPrinter !== nothing)} ${documentPrinter} ${takenOffByNote(r)}
       <div class="receipt-actions" ?data-beside-print=${documentPrinter !== nothing}>
-        ${
-          this.historical && this.refundable
-            ? html`<wt-button
-                class="give-back"
-                data-give-back
-                variant="secondary"
-                @click=${() => this.dispatchEvent(new CustomEvent("give-back-open", { bubbles: true, composed: true }))}
-                >${t("give_back.title")}</wt-button
-              >`
-            : nothing
-        }
-        ${
-          this.historical && r.invoiceType === "F2" && r.credits === undefined
-            ? html`<till-receipt-full-invoice
-                .api=${this.fullInvoiceApi}
-                .saleId=${this.saleId}
-                .made=${this.fullInvoiceMade}
-              ></till-receipt-full-invoice>`
-            : nothing
-        }
-        ${
-          this.canPrintReceipt
-            ? this.invoicePrintersEnabled
-              ? this.renderReceiptRetry(failedButSuperseded)
-              : this.historical && !this.historicalDelivery
-                ? html`<wt-button
-                    variant="secondary"
-                    data-test="reprint"
-                    @click=${() => this.#reprint()}
-                    >${t("action.reprint")}</wt-button
-                  >`
-                : (
-                      deliversAsFullInvoice(r)
-                        ? // The server refuses a receipt original beside an active or completed delivery.
-                          notQueued &&
-                          !this.deliveries?.originalCompleted &&
-                          attempt?.status !== "queued" &&
-                          attempt?.status !== "sending"
-                        : this.originalReceiptAvailable
-                    )
-                  ? html`<wt-button
-                      class="print-receipt"
-                      variant="secondary"
-                      size="lg"
-                      data-test="print-receipt"
-                      ?disabled=${receiptBusy}
-                      @click=${() => this.#printReceipt()}
-                    >
-                      ${t(deliversAsFullInvoice(r) ? "invoice.print_original" : "action.print_receipt")}
-                    </wt-button>`
-                  : deliversAsFullInvoice(r) &&
-                      this.originalReceiptPrint?.status === "failed" &&
-                      this.originalReceiptPrint.canRetry &&
-                      !this.originalReceiptPrint.printerWithdrawn &&
-                      !failedButSuperseded
-                    ? html`<wt-button
-                        variant="secondary"
-                        size="lg"
-                        data-test="retry-receipt"
-                        ?disabled=${receiptBusy}
-                        @click=${() => this.dispatchEvent(new CustomEvent("retry-receipt", { bubbles: true, composed: true }))}
-                        >${t("invoice.retry_original")}</wt-button
-                      >`
-                    : !deliversAsFullInvoice(r) || this.originalReceiptPrint?.status === "done"
-                      ? html`<wt-button
-                          class="reprint"
-                          variant="secondary"
-                          size="lg"
-                          data-test="reprint"
-                          @click=${() => this.#reprint()}
-                        >
-                          ${t("action.reprint")}
-                        </wt-button>`
-                      : nothing
-            : nothing
-        }
+        ${this.#receiptPrintActions(
+          this.#failedButSuperseded(),
+          html`<wt-button
+            class="reprint"
+            variant="secondary"
+            size="lg"
+            data-test="reprint"
+            @click=${() => this.#reprint()}
+          >
+            ${t("action.reprint")}
+          </wt-button>`,
+        )}
         ${this.renderDrawer()}
       </div>
-      ${
-        this.historical
-          ? html`<wt-button
-              variant="secondary"
-              data-back-to-find-bill
-              @click=${() => this.dispatchEvent(new CustomEvent("back-to-find-bill", { bubbles: true, composed: true }))}
-              >${t(this.backKey)}</wt-button
-            >`
-          : html`<wt-button
-              class="new-sale"
-              variant="primary"
-              size="lg"
-              @click=${() => this.#newSale()}
-            >
-              ${t("action.new_sale")}
-            </wt-button>`
-      }
+      <wt-button class="new-sale" variant="primary" size="lg" @click=${() => this.#newSale()}>
+        ${t("action.new_sale")}
+      </wt-button>
     `;
   }
 }

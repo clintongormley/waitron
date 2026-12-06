@@ -175,7 +175,7 @@ devolución. Ese caso aún no se ha probado con SumUp.
 Tras el último pago de la cuenta actual, **Pagado** muestra lo que acabas de cobrar y adónde se envió el
 documento. Pulsa el enlace de entrega para comprobarla, reintentar el envío, elegir otra impresora
 o enviarlo por correo si está disponible. Para obtener una copia de un ticket impreso, ábrelo en
-**Buscar cuenta** y elige **Imprimir/Reimprimir**. Si queda otra cuenta pendiente, pulsa **Pagar** con su
+**Buscar cuenta** y elige **Imprimir otra vez**. Si queda otra cuenta pendiente, pulsa **Pagar** con su
 nombre o vuelve a la mesa. Elige **Factura completa** antes de cobrar. Si te la piden después,
 abre el ticket en **Buscar cuenta**. Si un cambio deja la cuenta pagada, se abre **Documento
 para el cliente**.
@@ -198,7 +198,7 @@ imprime por sí solo cuando vuelva a funcionar; si al día siguiente no se ha im
 venta. Si el dispositivo no tiene impresora de tickets, elige una o envía el
 correo antes de cerrar; si no, se imprime si el dispositivo pasa a tener una en el plazo de un día. Cierras la mesa por separado.
 Si el cliente ya tiene el ticket, imprime una copia solo si te la pide.
-Si necesitas un documento más tarde, abre la venta y elige **Imprimir/Reimprimir**.
+Si necesitas un documento más tarde, abre la venta en **Buscar cuenta** y elige **Imprimir otra vez**.
 
 ## Comprobar un pago con tarjeta antes de cancelar {#cancel-pending-card}
 
@@ -318,7 +318,7 @@ la flecha de retroceso en el pedido de la mesa para volver a **Buscar cuenta**.
 ## Elegir un documento y una impresora {#invoice-printer}
 
 Abre una venta en **Buscar cuenta** para revisar su ticket con el formato de papel de 80 mm.
-El ticket se muestra en el idioma en que se emitió. Para una copia en papel, elige **Imprimir/Reimprimir**. Para una factura completa, elige
+El ticket se muestra en el idioma en que se emitió. Para una copia en papel, elige **Imprimir otra vez**. Para una factura completa, elige
 **Ticket** para la versión compacta o **Factura** para el formato de factura. Una factura
 simplificada muestra directamente sus impresoras de tickets. Ambas versiones de una factura
 completa conservan los datos del cliente registrados.

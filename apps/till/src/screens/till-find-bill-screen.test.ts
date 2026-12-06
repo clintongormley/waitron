@@ -527,8 +527,10 @@ it.each([390, 1280])(
       await ready(el);
       const opened: unknown[] = [];
       host.addEventListener("find-transaction-open", (e) => opened.push((e as CustomEvent).detail));
+      const time = row(el).querySelector("[data-time]")!.textContent;
+      const place = row(el).querySelector("[data-place]")!.textContent;
       await userEvent.click(row(el));
-      expect(opened).toEqual([{ row: transactionRow() }]);
+      expect(opened).toEqual([{ row: transactionRow(), found: `${place} · ${time} · Alex` }]);
       const back = vi.fn(() => {
         el.active = false;
       });
@@ -947,7 +949,7 @@ it("keeps a refund row's identity, sign and the sale's number, under a Refund la
   const opened = vi.fn();
   el.addEventListener("find-transaction-open", opened);
   await userEvent.click(drawn);
-  expect(opened.mock.calls[0]![0].detail).toEqual({ row: refund });
+  expect(opened.mock.calls[0]![0].detail.row).toEqual(refund);
   setLocale("es-ES");
   await el.updateComplete;
   expect(words(row(el, "refund:refund-1").querySelector("[data-amount]"))).toBe("−13,75 €");

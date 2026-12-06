@@ -5060,7 +5060,7 @@ describe("till-app: service cancellation consent", () => {
       await flush(el);
       expect(giving(el)).toBeNull();
       const button = ticket(el)!.shadowRoot!.querySelector<HTMLElement>("[data-give-back]")!;
-      expect(button.textContent!.trim()).toBe(t("give_back.title"));
+      expect((button as HTMLElement & { label: string }).label).toBe(t("give_back.title"));
       await userEvent.click(page.elementLocator(button));
       await flush(el);
       expect(giving(el)!.saleId).toBe("own-sale");

@@ -1,7 +1,8 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles } from "@waitron/ui";
-import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-choice-tile.js";
+import "@waitron/ui/src/components/wt-icon.js";
 import { codeMessage } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
 import type { FullInvoiceReissueApi } from "../api/full-invoice-reissue-api.js";
@@ -30,17 +31,10 @@ export class TillReceiptFullInvoice extends LitElement {
     css`
       :host {
         display: block;
-        flex-basis: 100%;
-      }
-      wt-button {
-        inline-size: 100%;
-      }
-      .hint,
-      p {
-        color: var(--wt-color-text-muted);
       }
       p {
         margin: 0;
+        color: var(--wt-color-text-muted);
       }
     `,
   ];
@@ -83,20 +77,24 @@ export class TillReceiptFullInvoice extends LitElement {
     if (offer === null) return nothing;
     switch (offer.kind) {
       case "make":
-        return html`<wt-button
-          variant="secondary"
+        return html`<wt-choice-tile
+          size="row"
+          check-position="none"
           data-full-invoice-make
+          .label=${t("full_invoice.make")}
+          .hint=${t("full_invoice.make_hint")}
           @click=${() => this.#send("full-invoice-open", this.saleId)}
-          >${t("full_invoice.make")}
-          <span class="hint">${t("full_invoice.make_hint")}</span></wt-button
-        >`;
+          ><wt-icon slot="leading" name="page"></wt-icon
+        ></wt-choice-tile>`;
       case "show":
-        return html`<wt-button
-          variant="secondary"
+        return html`<wt-choice-tile
+          size="row"
+          check-position="none"
           data-full-invoice-show
+          .label=${t("full_invoice.show")}
           @click=${() => this.#send("full-invoice-show", offer.invoiceSaleId)}
-          >${t("full_invoice.show")}</wt-button
-        >`;
+          ><wt-icon slot="leading" name="page"></wt-icon
+        ></wt-choice-tile>`;
       case "refused":
         return html`<p data-full-invoice-refused>
           ${codeMessage(offer.code, undefined, { reason: offer.reason })}

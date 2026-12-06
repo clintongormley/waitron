@@ -29,7 +29,15 @@ const settle = async (el: TillReceiptFullInvoice) => {
 };
 
 const root = (el: TillReceiptFullInvoice) => el.shadowRoot!;
-const text = (el: TillReceiptFullInvoice) => root(el).textContent!.replace(/\s+/g, " ").trim();
+/** An offer's label and hint as one line, or the refusal's words. */
+const text = (el: TillReceiptFullInvoice) => {
+  const row = root(el).querySelector<HTMLElement & { label: string; hint: string }>(
+    "wt-choice-tile",
+  );
+  return row === null
+    ? root(el).textContent!.replace(/\s+/g, " ").trim()
+    : [row.label, row.hint].filter(Boolean).join(" ");
+};
 
 afterEach(() => {
   cleanupWidgets();
@@ -42,8 +50,8 @@ describe("till-receipt-full-invoice", () => {
     const { el } = await mount(read);
     await settle(el);
     expect(read).toHaveBeenCalledWith("sale-1");
-    const button = root(el).querySelector("wt-button[data-full-invoice-make]")!;
-    expect(button.getAttribute("variant")).toBe("secondary");
+    const button = root(el).querySelector("wt-choice-tile[data-full-invoice-make]")!;
+    expect(button.getAttribute("size")).toBe("row");
     expect(text(el)).toBe("Make it a full invoice for a company");
     const sent = vi.fn();
     el.addEventListener("full-invoice-open", sent);
@@ -67,7 +75,7 @@ describe("till-receipt-full-invoice", () => {
     const { el } = await mount(() => pending.promise);
     await settle(el);
     expect(text(el)).toBe("");
-    expect(root(el).querySelector("wt-button")).toBeNull();
+    expect(root(el).querySelector("wt-choice-tile")).toBeNull();
   });
 
   it("draws nothing when the read fails without a refusal", async () => {
@@ -88,7 +96,7 @@ describe("till-receipt-full-invoice", () => {
       vi.fn().mockRejectedValue({ saleId: "sale-1", reason, code, status: 409 }),
     );
     await settle(el);
-    expect(root(el).querySelector("wt-button")).toBeNull();
+    expect(root(el).querySelector("wt-choice-tile")).toBeNull();
     const line = root(el).querySelector("[data-full-invoice-refused]")!;
     expect(line.textContent!.trim()).toBe(codeMessage(code, "en-GB", { reason }));
     expect(line.textContent!.trim()).not.toBe(codeMessage(code, "en-GB"));
@@ -106,8 +114,8 @@ describe("till-receipt-full-invoice", () => {
     );
     await settle(el);
     expect(root(el).querySelector("[data-full-invoice-make]")).toBeNull();
-    const button = root(el).querySelector<HTMLElement>("wt-button[data-full-invoice-show]")!;
-    expect(button.getAttribute("variant")).toBe("secondary");
+    const button = root(el).querySelector<HTMLElement>("wt-choice-tile[data-full-invoice-show]")!;
+    expect(button.getAttribute("size")).toBe("row");
     expect(text(el)).toBe("Open the full invoice");
     const shown = vi.fn();
     el.addEventListener("full-invoice-show", shown);
@@ -128,10 +136,10 @@ describe("till-receipt-full-invoice", () => {
     expect(read.mock.calls).toEqual([["sale-1"], ["sale-2"]]);
     first.resolve(preview);
     await settle(el);
-    expect(root(el).querySelector("wt-button")).toBeNull();
+    expect(root(el).querySelector("wt-choice-tile")).toBeNull();
     second.reject({ code: "sale.reissue_not_admitted", reason: "voided", status: 409 });
     await settle(el);
-    expect(root(el).querySelector("wt-button")).toBeNull();
+    expect(root(el).querySelector("wt-choice-tile")).toBeNull();
     expect(root(el).querySelector("[data-full-invoice-refused]")!.textContent!.trim()).toBe(
       codeMessage("sale.reissue_not_admitted", "en-GB", { reason: "voided" }),
     );
@@ -169,7 +177,7 @@ describe("till-receipt-full-invoice", () => {
     expect(root(el).querySelector("[data-full-invoice-make]")).not.toBeNull();
     el.read();
     await el.updateComplete;
-    expect(root(el).querySelector("wt-button")).toBeNull();
+    expect(root(el).querySelector("wt-choice-tile")).toBeNull();
     await settle(el);
     expect(read).toHaveBeenCalledTimes(2);
     expect(root(el).querySelector("[data-full-invoice-refused]")!.textContent!.trim()).toBe(
@@ -188,7 +196,7 @@ describe("till-receipt-full-invoice", () => {
       expect(root(el).querySelector("[data-full-invoice-make]")).toBeNull();
       const shown = vi.fn();
       el.addEventListener("full-invoice-show", shown);
-      root(el).querySelector<HTMLElement>("wt-button[data-full-invoice-show]")!.click();
+      root(el).querySelector<HTMLElement>("wt-choice-tile[data-full-invoice-show]")!.click();
       expect((shown.mock.calls[0]![0] as CustomEvent).detail).toEqual({ saleId: "invoice-9" });
     });
   }

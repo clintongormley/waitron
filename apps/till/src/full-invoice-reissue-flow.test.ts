@@ -129,7 +129,7 @@ describe("Make it a full invoice's details", () => {
     const offer = ticket().shadowRoot!.querySelector("till-receipt-full-invoice")!;
     await vi.waitFor(() =>
       expect(deepActive()).toBe(
-        offer.shadowRoot!.querySelector("wt-button")!.shadowRoot!.querySelector("button"),
+        offer.shadowRoot!.querySelector("wt-choice-tile")!.shadowRoot!.querySelector("button"),
       ),
     );
   });
@@ -447,7 +447,7 @@ describe("Make it a full invoice when the full invoice cannot be opened", () => 
       expect(offer.shadowRoot!.querySelector("[data-full-invoice-make]")).toBeNull();
       await vi.waitFor(() =>
         expect(deepActive()).toBe(
-          offer.shadowRoot!.querySelector("wt-button")!.shadowRoot!.querySelector("button"),
+          offer.shadowRoot!.querySelector("wt-choice-tile")!.shadowRoot!.querySelector("button"),
         ),
       );
       offer.shadowRoot!.querySelector<HTMLElement>("[data-full-invoice-show]")!.click();

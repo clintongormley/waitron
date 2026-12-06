@@ -10,6 +10,7 @@ import { t } from "../i18n/t.js";
 import type { CounterError } from "../state/counter-error.js";
 import { counterError } from "../state/refusal-errors.js";
 import { reprintErrorKey } from "../state/sale-refusals.js";
+import type { PayingOrder } from "../state/table-pay-quote.js";
 import type {
   InvoiceEmailRefusal,
   InvoiceEmailSendDetail,
@@ -36,6 +37,8 @@ export type HistoricalReceipt =
       saleId: string;
       workingOrderId: string | null;
       returnTo: "find-bill" | "origin";
+      /** The Find a bill row's place, time and person, when it was opened from one. */
+      found?: string;
     }
   | {
       kind: "refund";
@@ -44,6 +47,17 @@ export type HistoricalReceipt =
       acknowledgment: TenderRefundAcknowledgment;
       returnTo: "find-bill";
     };
+
+/** A finished sale `till-app` opens on its receipt, or on a refund's acknowledgment. */
+export interface HistoricalReceiptOpening {
+  saleId: string;
+  workingOrderId: string | null;
+  refundId: string | null;
+  returnTo?: "origin";
+  giveBack?: false;
+  paymentOrder?: PayingOrder;
+  found?: string;
+}
 
 export type BillRefundAcknowledgment = Extract<TenderRefundAcknowledgment, { parent: "bill" }>;
 
