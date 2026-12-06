@@ -34,7 +34,7 @@ export const catalanUsersAndAccessRoles = {
     "Activa o desactiva un proveïdor de pagaments amb targeta a Mòduls. Per obrir Mòduls també et cal el permís «Gestiona els dispositius i les impressores», que permet connectar i desconnectar els proveïdors.",
   "permission.payment.take": "Cobra pagaments",
   "permission.payment.take.help":
-    "Accepta pagaments i cobra els comptes a la caixa, o tanca un compte per cobrar-lo més tard. El dispositiu també ha de permetre el mètode de pagament.",
+    "Accepta pagaments i cobra els comptes a la caixa, reobre un compte imprès o tanca un compte per cobrar-lo més tard. El dispositiu també ha de permetre el mètode de pagament.",
   "permission.sale.void": "Anul·la vendes",
   "permission.sale.void.help":
     "Anul·la una venda registrada o el rebut d’un compte imprès si no s’hi ha servit res. També pots autoritzar que es registri que un grup ha marxat sense pagar. Altres membres del personal et poden demanar que ho aprovis amb el PIN.",
@@ -227,7 +227,7 @@ export const valencianUsersAndAccessRoles = {
   "permission.payments.providers.manage.help":
     "Activa o desactiva un proveïdor de pagaments amb targeta en Mòduls. Per a obrir Mòduls també et cal el permís «Gestiona els dispositius i les impressores», que permet connectar i desconnectar els proveïdors.",
   "permission.payment.take.help":
-    "Accepta pagaments i cobra els comptes a la caixa, o tanca un compte per a cobrar-lo més tard. El dispositiu també ha de permetre el mètode de pagament.",
+    "Accepta pagaments i cobra els comptes a la caixa, reobri un compte imprés o tanca un compte per a cobrar-lo més tard. El dispositiu també ha de permetre el mètode de pagament.",
   "permission.sale.void.help":
     "Anul·la una venda registrada o el rebut d’un compte imprés si no s’hi ha servit res. També pots autoritzar que es registre que un grup se n’ha anat sense pagar. Altres membres del personal et poden demanar que ho aproves amb el PIN.",
   "permission.sale.refund.help":

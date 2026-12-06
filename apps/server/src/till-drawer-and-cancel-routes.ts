@@ -143,7 +143,10 @@ export function mountTillDrawerAndCancelRoutes(
 
   app.post("/api/working-orders/:id/split-after-print", (c) =>
     run(c, log, async () => {
-      const session = await requireSession(deps, c, { action: "take-orders" });
+      const session = await requireSession(deps, c, {
+        action: "take-orders",
+        permission: "payment.take",
+      });
       const { personId, sessionId } = session;
       const cfg = requestCfg(deps.cfg, session);
       const id = requireUuidId(c.req.param("id"), "working_order.not_placed");

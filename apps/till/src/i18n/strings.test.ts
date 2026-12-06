@@ -715,11 +715,6 @@ describe("Give money back's words", () => {
 describe("a corrective receipt corrects a receipt, a corrective invoice a full invoice", () => {
   it.each<[StringKey, string, string]>([
     [
-      "split.refused_not_permitted",
-      "The person who approved this cannot issue corrective receipts and invoices.",
-      "La persona que lo ha aprobado no puede emitir tickets y facturas rectificativos.",
-    ],
-    [
       "find_page.replacement",
       "Replacement corrective receipt",
       "Ticket rectificativo por sustitución",

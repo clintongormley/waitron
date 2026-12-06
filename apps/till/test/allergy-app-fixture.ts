@@ -331,7 +331,7 @@ export const draft = (el: TillApp) => tableOrder(el)!.draftStore!;
 export async function signIn(el: TillApp, personId = "p1", displayName = "Ana"): Promise<void> {
   server.personId = personId;
   server.personName = displayName;
-  emit(lock(el), "logged-in", { personId, displayName, permissions: [] });
+  emit(lock(el), "logged-in", { personId, displayName, permissions: ["payment.take"] });
   await flush(el);
 }
 

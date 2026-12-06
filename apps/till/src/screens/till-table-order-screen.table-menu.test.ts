@@ -878,6 +878,14 @@ describe("Table and bill actions", () => {
     expect(item(el, "[data-split-after-print]")).toBeNull();
   });
 
+  it("offers a person who may not take payment no Reopen bill, and still Nothing was served", async () => {
+    const presented = partyBill("wo-2", 2, "54.00", { status: "placed", receiptAvailable: true });
+    const el = await mountScreen({ bills: [presented], takesPayment: false });
+
+    expect(item(el, "[data-cancel-credit]")).not.toBeNull();
+    expect(item(el, "[data-split-after-print]")).toBeNull();
+  });
+
   it("offers Reopen bill on a printed bill with payments, and Nothing was served only without", async () => {
     const part = partyBill("wo-3", 3, "20.00", {
       status: "placed",

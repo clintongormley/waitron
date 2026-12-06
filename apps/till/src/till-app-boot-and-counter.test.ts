@@ -280,9 +280,9 @@ const banner = (el: TillApp) => el.shadowRoot!.querySelector<HTMLElement>(".erro
 const privateState = <T>(el: TillApp, field: string): T =>
   (el as unknown as Record<string, T>)[field]!;
 
-async function toCounter(el: TillApp): Promise<TillCounterScreen> {
+async function toCounter(el: TillApp, permissions: string[] = []): Promise<TillCounterScreen> {
   await flush(el);
-  emit(lock(el)!, "logged-in", { personId: "p1", displayName: "Ana", permissions: [] });
+  emit(lock(el)!, "logged-in", { personId: "p1", displayName: "Ana", permissions });
   await flush(el);
   return counter(el)!;
 }
@@ -7277,7 +7277,7 @@ it.each(["phone-portrait"] as const)(
       },
       { smallScreen: formFactor === "phone-portrait" },
     );
-    await toCounter(el);
+    await toCounter(el, ["payment.take"]);
     const party = {
       id: "v-1",
       revision: 3,
