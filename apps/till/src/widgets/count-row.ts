@@ -1,7 +1,8 @@
 import type { LitElement } from "lit";
 import "@waitron/ui/src/components/wt-count-row.js";
 import type { WtCountRow } from "@waitron/ui/src/components/wt-count-row.js";
-import { t } from "../i18n/t.js";
+import { belongsToComposition } from "@waitron/ui";
+import { fill, t } from "../i18n/t.js";
 
 /** The row's count for a window's text value; a text that is not a number shows as none. */
 export function countOf(text: string): number | null {
@@ -10,27 +11,30 @@ export function countOf(text: string): number | null {
   return trimmed === "" || !Number.isFinite(count) ? null : count;
 }
 
-/** Focus reaches the row's buttons only once the row and its stepper have drawn them. */
+/** Focus on the row's + where it is enabled, otherwise its first enabled button; the buttons
+ * exist only once the row and its stepper have drawn them. */
 export async function focusCountRow(row: WtCountRow): Promise<void> {
   await row.updateComplete;
-  await row.renderRoot.querySelector<LitElement>("wt-stepper")?.updateComplete;
-  row.focus();
+  const stepper = row.renderRoot.querySelector<LitElement>("wt-stepper");
+  await stepper?.updateComplete;
+  const plus = stepper?.renderRoot.querySelector<HTMLButtonElement>('button[data-step="1"]');
+  if (plus && !plus.disabled) plus.focus();
+  else row.focus();
 }
 
 export function textOf(count: number | null): string {
   return count === null ? "" : String(count);
 }
 
-export const decreaseLabel = (label: string) => t("action.decrease").replace("{label}", label);
-export const increaseLabel = (label: string) => t("action.increase").replace("{label}", label);
+export const decreaseLabel = (label: string) => fill(t("action.decrease"), { label });
+export const increaseLabel = (label: string) => fill(t("action.increase"), { label });
 
-/** Enter on the row's buttons presses `button` rather than stepping the count, as Enter in the
- * typed field did. */
+/** Enter on the row's buttons presses `button` rather than stepping the count. */
 export function submitCountOnEnter(event: KeyboardEvent, button: HTMLElement | null): void {
   if (
     event.key !== "Enter" ||
     event.defaultPrevented ||
-    event.isComposing ||
+    belongsToComposition(event) ||
     event.altKey ||
     event.ctrlKey ||
     event.metaKey ||

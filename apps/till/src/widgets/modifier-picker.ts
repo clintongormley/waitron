@@ -904,7 +904,6 @@ export class TillModifierPicker extends LitElement {
     return !soldByTheUnit(this.product) && this.#quantityTyped;
   }
 
-  /** Change dish counts a whole number of a unit dish with − and +. */
   get #countsQuantity(): boolean {
     return this.inline && soldByTheUnit(this.product) && Number.isInteger(Number(this.quantity));
   }

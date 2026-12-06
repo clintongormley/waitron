@@ -199,6 +199,22 @@ describe("blank, clearable, error, required and disabled", () => {
     );
   });
 
+  it("announces required as the group's description until an error describes it", async () => {
+    const { el } = await countRow('label="Seats" value="1" min="1" required');
+    const group = () => page.getByRole("group", { name: "Seats" });
+    await expect.element(group()).toHaveAttribute("aria-description", "Required");
+    el.requiredLabel = "Obligatorio";
+    await el.updateComplete;
+    await expect.element(group()).toHaveAttribute("aria-description", "Obligatorio");
+    el.error = "Enter the seats.";
+    await el.updateComplete;
+    await expect.element(group()).toHaveAttribute("aria-description", "Enter the seats.");
+    el.error = "";
+    el.required = false;
+    await el.updateComplete;
+    await expect.element(group()).not.toHaveAttribute("aria-description");
+  });
+
   it("marks the label with * when required", async () => {
     const { el } = await countRow('label="Seats" value="1" min="1"');
     expect(el.shadowRoot!.querySelector("[data-required]")).toBeNull();

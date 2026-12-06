@@ -33,6 +33,17 @@ describe.each(["light", "dark"] as const)(
         .toBeVisible();
     });
 
+    test("required", async () => {
+      await mountThemed(
+        '<wt-count-row label="Seats" value="1" min="1" required></wt-count-row>',
+        theme,
+      );
+      await expectNoA11yViolations(host);
+      await expect
+        .element(page.getByRole("group", { name: "Seats" }))
+        .toHaveAttribute("aria-description", "Required");
+    });
+
     test("with an error, required", async () => {
       const el = (await mountThemed(
         '<wt-count-row label="Seats" value="1" min="1" required></wt-count-row>',

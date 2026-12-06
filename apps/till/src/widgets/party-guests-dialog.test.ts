@@ -35,7 +35,7 @@ const save = (el: TillPartyGuestsDialog) =>
 const bottom = (el: TillPartyGuestsDialog) =>
   el.shadowRoot!.querySelector('[slot="footer"] [role="alert"]')?.textContent ?? "";
 
-async function type(el: TillPartyGuestsDialog, value: number | null): Promise<void> {
+async function setCount(el: TillPartyGuestsDialog, value: number | null): Promise<void> {
   await stepCountTo(field(el), value);
   await el.updateComplete;
 }
@@ -90,12 +90,12 @@ describe("till-party-guests-dialog", () => {
     expect(t("table.action_guests")).toBe("Comensales");
   });
 
-  it("puts focus on the guests row when it opens", async () => {
+  it("puts focus on the guests row's + when it opens", async () => {
     const el = await mountDialog({ value: "2" });
     await new Promise((resolve) => setTimeout(resolve, 0));
 
     expect(el.shadowRoot!.activeElement).toBe(field(el));
-    expect(countStepper(field(el)).shadowRoot!.activeElement).not.toBeNull();
+    expect(countStepper(field(el)).shadowRoot!.activeElement).toBe(countButton(field(el), 1));
   });
 
   it("starts from the party's count, and sends the new count as a number", async () => {
@@ -103,7 +103,7 @@ describe("till-party-guests-dialog", () => {
     const seen = captured(el);
     expect(countShown(field(el))).toBe("2");
 
-    await type(el, 4);
+    await setCount(el, 4);
     save(el).click();
 
     expect(seen.counted).toEqual([{ guestCount: 4 }]);
@@ -113,7 +113,7 @@ describe("till-party-guests-dialog", () => {
     const el = await mountDialog({ value: "2", savedValue: "2" });
     const seen = captured(el);
 
-    await type(el, null);
+    await setCount(el, null);
     save(el).click();
 
     expect(seen.counted).toEqual([{ guestCount: null }]);
@@ -156,7 +156,7 @@ describe("till-party-guests-dialog", () => {
       expect(save(el).disabled).toBe(true);
 
       // Steps of one from a count that is not whole never land on a whole one.
-      await (Number.isInteger(bad) ? type(el, 999) : offer(el, 999));
+      await (Number.isInteger(bad) ? setCount(el, 999) : offer(el, 999));
 
       expect(field(el).error).toBe("");
       expect(bottom(el)).toBe("");
@@ -188,7 +188,7 @@ describe("till-party-guests-dialog", () => {
     expect(bottom(el)).toBe(t("form.fix_fields"));
     expect(save(el).disabled).toBe(false);
 
-    await type(el, 5);
+    await setCount(el, 5);
 
     expect(field(el).error).toBe("");
     expect(bottom(el)).toBe("");
@@ -197,7 +197,7 @@ describe("till-party-guests-dialog", () => {
   it("saves with Enter from the row's buttons, without stepping", async () => {
     const el = await mountDialog();
     const seen = captured(el);
-    await type(el, 3);
+    await setCount(el, 3);
 
     await pressEnter(el);
 
@@ -214,7 +214,7 @@ describe("till-party-guests-dialog", () => {
     document.addEventListener("party-guests-confirm", listen);
     document.addEventListener("party-guests-cancel", listen);
     try {
-      await type(el, 3);
+      await setCount(el, 3);
       save(el).click();
       const closed = new Promise<void>((resolve) =>
         el.addEventListener("party-guests-cancel", () => resolve(), { once: true }),
