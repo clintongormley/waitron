@@ -31,6 +31,7 @@ const agent: PrintAgentRow = {
   host: "kitchen-pi",
   nodeId: null,
   onThisBox: false,
+  spare: null,
   bluetooth: null,
   lastSeenAt: "2026-08-25T14:30:00.000Z",
   setupUrl: null,

@@ -60,8 +60,8 @@ const FAILURE_REASON_TEXT: Readonly<
 export const BLUETOOTH_UNAVAILABLE_TEXT: Readonly<Record<BluetoothUnavailableReason, StringKey>> = {
   no_controller: "printers.bluetooth_unavailable.no_controller",
   bluez_not_answering: "printers.bluetooth_unavailable.not_enabled",
-  failed: "printers.bluetooth_unavailable.not_enabled",
-  dbus_unreachable: "printers.bluetooth_unavailable.not_enabled",
+  failed: "printers.bluetooth_unavailable.failed",
+  dbus_unreachable: "printers.bluetooth_unavailable.dbus_unreachable",
 };
 
 /** The agent's own error text is English for its log, so a failure is worded from its code alone. */

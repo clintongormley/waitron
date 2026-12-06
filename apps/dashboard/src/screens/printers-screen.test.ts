@@ -131,8 +131,9 @@ const agents: PrintAgentRow[] = [
     name: "Kitchen agent",
     active: true,
     host: null,
-    nodeId: null, // manually enrolled — no provenance marker
+    nodeId: null,
     onThisBox: false,
+    spare: null,
     bluetooth: null,
     lastSeenAt: "2026-08-25T14:30:00.000Z",
     setupUrl: null,
@@ -143,8 +144,9 @@ const agents: PrintAgentRow[] = [
     name: "Bar agent",
     active: false,
     host: null,
-    nodeId: "n1", // self-enrolled on a node, then revoked — marker + allow-again
+    nodeId: "n1",
     onThisBox: true,
+    spare: null,
     bluetooth: null,
     lastSeenAt: null,
     setupUrl: null,
@@ -1244,17 +1246,15 @@ describe("guided printer calibration", () => {
   });
 
   it.each(["https://agent.local:9110/", "http://192.168.10.81:9110/"])(
-    "links the agent host to its reported setup page %s",
+    "shows the agent host as text even with a reported setup page %s",
     async (setupUrl) => {
       const api = stubApi({
         listAgents: vi.fn().mockResolvedValue([{ ...agents[0]!, host: "Kitchen box", setupUrl }]),
       });
       const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
       await flush(el);
-      const link = q(el, 'a[target="_blank"]') as HTMLAnchorElement;
-      expect(link.href).toBe(setupUrl);
-      expect(link.textContent).toBe("Kitchen box");
-      expect(link.rel).toBe("noopener noreferrer");
+      expect(text(el, "[data-test=agent-location-a1]")).toBe("Kitchen box");
+      expect(q(el, 'a[target="_blank"]')).toBeNull();
     },
   );
 
@@ -1541,16 +1541,19 @@ describe("printer configuration tabs", () => {
     const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
     await flush(el);
     await selectTab(el, "agents");
+    expect(el.shadowRoot!.querySelectorAll("[data-test=open-add-agent]")).toHaveLength(1);
     const button = await pressEmptyAction(el, "agents-table");
     q(el, "[data-test=join-review-j1]")!.click();
     await flush(el);
     q(el, `[data-choice="${REAL_NUMBER}"]`)!.click();
     await flush(el);
-    await vi.waitFor(() => expect(button.isConnected).toBe(false));
+    await vi.waitFor(() => expect(button.getAttribute("slot")).toBe("toolbar-end"));
     await clickAndAwaitClose(el, "new-agent-modal", "cancel-new-agent");
     await vi.waitFor(() => expect(q(el, "[data-test=new-agent-modal]")).toBeNull());
     await flush(el);
-    expect(el.shadowRoot!.activeElement).toBe(q(el, '[data-test="open-add-agent"]:not([slot])'));
+    expect(el.shadowRoot!.activeElement).toBe(
+      q(el, '[data-test="open-add-agent"][slot="toolbar-end"]'),
+    );
   });
 
   it("returns focus to the empty agent table's Add agent after Close", async () => {
@@ -1558,6 +1561,7 @@ describe("printer configuration tabs", () => {
     const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
     await flush(el);
     await selectTab(el, "agents");
+    expect(el.shadowRoot!.querySelectorAll("[data-test=open-add-agent]")).toHaveLength(1);
     const button = await pressEmptyAction(el, "agents-table");
     await clickAndAwaitClose(el, "new-agent-modal", "cancel-new-agent");
     await vi.waitFor(() => expect(q(el, "[data-test=new-agent-modal]")).toBeNull());
@@ -1565,13 +1569,16 @@ describe("printer configuration tabs", () => {
     expect(el.shadowRoot!.activeElement).toBe(button);
   });
 
-  it("draws no Add button in the printer or agent table once they have rows", async () => {
+  it("uses a single toolbar Add action for agents once they have rows", async () => {
     const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
       api: stubApi(),
     });
     await flush(el);
     for (const id of ["printers-table", "agents-table"])
       expect(q(el, `[data-test="${id}"]`)!.querySelector("[slot=empty-action]")).toBeNull();
+    const buttons = el.shadowRoot!.querySelectorAll("[data-test=open-add-agent]");
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0]!.getAttribute("slot")).toBe("toolbar-end");
   });
 
   it.each([
@@ -1948,7 +1955,7 @@ describe("the Agents tab at phone width", () => {
         const table = q(el, "[data-test=agents-table]")!;
         const scroll = table.shadowRoot!.querySelector<HTMLElement>(".scroll")!;
         expect.soft(scroll.scrollWidth).toBe(scroll.clientWidth);
-        const boxTag = q(el, "[data-test=agent-provenance-a2]")!;
+        const boxTag = q(el, "[data-test=agent-main-a2]")!;
         expect(boxTag.getClientRects()).toHaveLength(1);
         expectRowMenusOnScreen(table, phoneAgents.length, "dashboard-row-actions", false);
       } finally {
@@ -2096,9 +2103,9 @@ describe("printers-screen", () => {
       tab: "agents",
       table: "agents-table",
       viewKey: "waitron.printers.agents.table",
-      choices: ["host", "lastSeen"],
+      choices: ["host", "printers", "bluetooth", "lastSeen"],
       hide: "host",
-      label: () => t("printers.agent_host"),
+      label: () => t("printers.agent_runs_on"),
     },
     {
       tab: "printers",
@@ -2678,14 +2685,16 @@ describe("printers-screen", () => {
     expect(api.revokeAgent).toHaveBeenCalledExactlyOnceWith("a1");
     await vi.waitFor(() => expect(finishReload).toBeTypeOf("function"));
     try {
-      expect(el.shadowRoot!.activeElement).toBe(q(el, '[data-test="open-add-agent"]:not([slot])'));
+      expect(el.shadowRoot!.activeElement).toBe(
+        q(el, '[data-test="open-add-agent"][slot="toolbar-end"]'),
+      );
     } finally {
       finishReload();
     }
     await vi.waitFor(() => expect(q(el, "[data-test=agent-row-a1]")).toBeNull());
-    await expect
-      .poll(() => el.shadowRoot!.activeElement)
-      .toBe(q(el, '[data-test="open-add-agent"]:not([slot])'));
+    const emptyAdd = q(el, '[data-test="open-add-agent"][slot="empty-action"]');
+    expect(emptyAdd).not.toBeNull();
+    await expect.poll(() => el.shadowRoot!.activeElement).toBe(emptyAdd);
     q(el, "[data-test=open-add-agent]")!.click();
     await flush(el);
     expect(text(el, "[data-test=retained-agent-a1]")).toContain("Kitchen agent");
@@ -2765,89 +2774,121 @@ describe("printers-screen", () => {
     expect(el.shadowRoot!.querySelector('p.error[role="alert"]')).toBeNull();
   });
 
-  it("marks a self-enrolled agent (node id present) and not a manually-enrolled one", async () => {
-    const api = stubApi({
-      listAgents: vi.fn().mockResolvedValue(agents.map((agent) => ({ ...agent, active: true }))),
-    });
-    const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
-    await flush(el);
-
-    // a2 carries a node id → the "on this box" provenance marker shows.
-    expect(q(el, "[data-test=agent-provenance-a2]")).toBeTruthy();
-    expect(text(el, "[data-test=agent-provenance-a2]")).toBe(
-      t("printers.provenance_self", "es-ES"),
-    );
-    // a1 has a null node id (manual enrolment) → no marker.
-    expect(q(el, "[data-test=agent-provenance-a1]")).toBeNull();
-  });
-
-  it("marks an agent another box enrolled for itself as on another box, not this one", async () => {
-    const api = stubApi({
-      listAgents: vi.fn().mockResolvedValue([
-        { ...agents[0]!, onThisBox: false },
-        { ...agents[1]!, active: true, onThisBox: false },
-        { ...agents[1]!, id: "a3", active: false, onThisBox: false },
-      ]),
-    });
-    const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
-    await flush(el);
-
-    expect(q(el, "[data-test=agent-provenance-a2]")).toBeNull();
-    const marker = q(el, "[data-test=agent-provenance-other-a2]")!;
-    expect(marker.textContent?.trim()).toBe(t("printers.provenance_other_box", "es-ES"));
-    expect(marker.getAttribute("part")).toBe("printer-provenance");
-    expect(q(el, "[data-test=agent-provenance-other-a1]")).toBeNull();
-
-    q(el, "[data-test=open-add-agent]")!.click();
-    await flush(el);
-    const retained = text(el, "[data-test=retained-agent-a3]");
-    expect(retained).toContain(t("printers.provenance_other_box", "es-ES"));
-    expect(retained).not.toContain(t("printers.provenance_self", "es-ES"));
-  });
-
-  it("finds an agent by its host cell's provenance words", async () => {
-    const api = stubApi({
-      listAgents: vi.fn().mockResolvedValue([
-        { ...agents[0]!, id: "a1", nodeId: "n2", onThisBox: false },
-        { ...agents[1]!, id: "a2", active: true, onThisBox: true },
-      ]),
-    });
-    const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
-    await flush(el);
-
-    const columns = (
-      q(el, "[data-test=agents-table]") as unknown as {
-        columns: { key: string; searchValue?: (row: PrintAgentRow) => string }[];
-      }
-    ).columns;
-    const host = columns.find((column) => column.key === "host")!;
-    const rows = (await api.listAgents()) as PrintAgentRow[];
-    expect(host.searchValue!(rows[0]!)).toContain(t("printers.provenance_other_box", "es-ES"));
-    expect(host.searchValue!(rows[0]!)).not.toContain(t("printers.provenance_self", "es-ES"));
-    expect(host.searchValue!(rows[1]!)).toContain(t("printers.provenance_self", "es-ES"));
-  });
-
-  it("sizes the provenance marker from the small font token, inside the table's shadow root", async () => {
+  it("shows where agents run and searches by the location shown", async () => {
     const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
       api: stubApi({
-        listAgents: vi
-          .fn()
-          .mockResolvedValue([{ ...agents[1]!, active: true, host: "Kitchen box" }]),
+        listAgents: vi.fn().mockResolvedValue([
+          { ...agents[0]!, host: "kitchen.local" },
+          { ...agents[1]!, active: true },
+          {
+            ...agents[1]!,
+            id: "a3",
+            active: true,
+            onThisBox: false,
+            spare: { address: "spare.local:8443" },
+          },
+          { ...agents[1]!, id: "a4", active: false, onThisBox: false, spare: { address: null } },
+        ]),
       }),
     });
     await flush(el);
+    await selectTab(el, "agents");
 
-    const marker = q(el, "[data-test=agent-provenance-a2]")!;
-    const hostCell = marker.parentElement!;
-    expect(hostCell.textContent).toContain("Kitchen box");
-    const probe = document.createElement("span");
-    probe.style.fontSize = "var(--wt-font-size-sm)";
-    el.shadowRoot!.append(probe);
-    const small = getComputedStyle(probe).fontSize;
-    probe.remove();
-    expect(getComputedStyle(marker).fontSize).toBe(small);
-    // The control: the host text in the marker's own cell is at the body size, so the marker's size is the part rule's doing.
-    expect(getComputedStyle(hostCell).fontSize).not.toBe(small);
+    expect(text(el, "[data-test=agent-location-a1]")).toBe("kitchen.local");
+    expect(q(el, "[data-test=agent-main-a1]")).toBeNull();
+    expect(text(el, "[data-test=agent-location-a2]")).toContain(t("printers.agent_this_box"));
+    expect(q(el, "[data-test=agent-main-a2]")?.getAttribute("tone")).toBe("current");
+    expect(text(el, "[data-test=agent-location-a3]")).toContain(t("printers.agent_spare_box"));
+    expect(text(el, "[data-test=agent-location-a3]")).toContain("spare.local:8443");
+    expect(q(el, "[data-test=agent-main-a3]")).toBeNull();
+
+    const table = q(el, "[data-test=agents-table]") as HTMLElement & {
+      columns: { key: string; searchValue?: (row: PrintAgentRow) => string }[];
+      rows: PrintAgentRow[];
+    };
+    const host = table.columns.find(({ key }) => key === "host")!;
+    expect(host.searchValue!(table.rows[0]!)).toBe("kitchen.local");
+    expect(host.searchValue!(table.rows[1]!)).toBe(t("printers.agent_this_box"));
+    expect(host.searchValue!(table.rows[2]!)).toContain(t("printers.agent_spare_box"));
+    expect(host.searchValue!(table.rows[2]!)).toContain("spare.local:8443");
+
+    q(el, "[data-test=open-add-agent]")!.click();
+    await flush(el);
+    const retained = text(el, "[data-test=retained-agent-a4]");
+    expect(retained).toContain(t("printers.agent_spare_box"));
+    expect(retained).not.toContain(t("printers.agent_this_box"));
+  });
+
+  it("shows the saved printers each agent reaches and its reported Bluetooth status", async () => {
+    const office: PagePrinterRow = {
+      id: "pp1",
+      name: "Accounts",
+      host: "office.local",
+      port: 631,
+      resourcePath: "/ipp/accounts",
+      documentFormat: "application/pdf",
+      supportedFormats: ["application/pdf"],
+      media: "iso_a4_210x297mm",
+      resolutionDpi: 300,
+      active: true,
+      agentId: "a1",
+      agentName: "Kitchen agent",
+    };
+    const bluetooth: DiscoveredPrinter = {
+      ...discovered[1]!,
+      printerId: "p4",
+      localKey: "00:11:22:33:44:55",
+      transport: "bluetooth",
+    };
+    const api = stubApi({
+      listAgents: vi.fn().mockResolvedValue([
+        { ...agents[0]!, bluetooth: "available" },
+        { ...agents[1]!, active: true, bluetooth: "no_controller" },
+        { ...agents[0]!, id: "a3", name: "Third agent" },
+      ]),
+      listPrinters: vi.fn().mockResolvedValue([
+        { ...printers[0]!, lastPrintAgentId: "a2" },
+        { ...printers[2]!, active: true },
+        {
+          ...printers[2]!,
+          id: "p4",
+          name: "Terrace belt",
+          transport: "bluetooth",
+          localKey: bluetooth.localKey!,
+          active: true,
+        },
+      ]),
+      listDiscoveredPrinters: vi
+        .fn()
+        .mockResolvedValue([
+          discovered[1],
+          { ...discovered[1]!, agentId: "a2", lastSeenAt: "2026-09-11T12:30:00Z", seenNow: false },
+          { ...discoveredRegisteredNetwork[0]!, agentId: "a1" },
+          { ...bluetooth, agentId: "a2", agentName: "Bar agent" },
+          { ...bluetooth, agentId: "a3", lastSeenAt: "2026-09-11T12:30:00Z", seenNow: false },
+        ]),
+      listPagePrinters: vi.fn().mockResolvedValue([
+        office,
+        {
+          ...office,
+          id: "pp2",
+          name: "Office labels",
+          resourcePath: "/ipp/labels",
+          agentId: "a2",
+          agentName: "Bar agent",
+        },
+      ]),
+    });
+    const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+    await flush(el);
+    await selectTab(el, "agents");
+
+    expect(text(el, "[data-test=agent-printers-a1]")).toBe("Bar USB, Accounts");
+    expect(text(el, "[data-test=agent-printers-a2]")).toBe("Kitchen, Terrace belt, Office labels");
+    expect(text(el, "[data-test=agent-printers-a3]")).toBe("—");
+    expect(text(el, "[data-test=agent-bluetooth-a1]")).toBe(t("printers.agent_bluetooth_on"));
+    expect(text(el, "[data-test=agent-bluetooth-a2]")).toContain(t("printers.agent_bluetooth_off"));
+    expect(text(el, "[data-test=agent-bluetooth-a3]")).toBe("—");
   });
 
   it("Adds this box's retained agent and closes before its list reload finishes", async () => {
@@ -2862,7 +2903,7 @@ describe("printers-screen", () => {
     await flush(el);
     q(el, "[data-test=open-add-agent]")!.click();
     await flush(el);
-    expect(text(el, "[data-test=retained-agent-a2]")).toContain(t("printers.provenance_self"));
+    expect(text(el, "[data-test=retained-agent-a2]")).toContain(t("printers.agent_this_box"));
     expect(q(el, "[data-test=allow-agent-a1]")).toBeNull();
     try {
       let didClose = false;
@@ -7306,7 +7347,7 @@ describe("printer setup refinements", () => {
     expect(el.shadowRoot!.querySelectorAll("wt-tabs h2").length).toBe(0);
   });
 
-  it("puts the local agent marker in Host and removes row test printing", async () => {
+  it("puts the Main badge in Runs on and removes row test printing", async () => {
     const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
       api: stubApi({
         listAgents: vi.fn().mockResolvedValue(agents.map((agent) => ({ ...agent, active: true }))),
@@ -7314,7 +7355,7 @@ describe("printer setup refinements", () => {
     });
     await flush(el);
 
-    const marker = q(el, '[data-test="agent-provenance-a2"]')!;
+    const marker = q(el, '[data-test="agent-main-a2"]')!;
     const cell = marker.closest("td")!;
     expect(cell.cellIndex).toBe(1);
     expect(q(el, '[data-test="test-print-p1"]')).toBeNull();
@@ -9418,8 +9459,8 @@ describe("printers-screen Bluetooth pairing", () => {
     const reasonKey = {
       no_controller: "printers.bluetooth_unavailable.no_controller",
       bluez_not_answering: "printers.bluetooth_unavailable.not_enabled",
-      failed: "printers.bluetooth_unavailable.not_enabled",
-      dbus_unreachable: "printers.bluetooth_unavailable.not_enabled",
+      failed: "printers.bluetooth_unavailable.failed",
+      dbus_unreachable: "printers.bluetooth_unavailable.dbus_unreachable",
     } as const satisfies Record<string, StringKey>;
     const mountWithAgents = (rows: PrintAgentRow[]) =>
       mountPairing(discovered, { listAgents: vi.fn().mockResolvedValue(rows) });
@@ -9491,7 +9532,7 @@ describe("printers-screen Bluetooth pairing", () => {
           "bluetooth-unavailable-a1",
           fill("printers.bluetooth_unavailable", {
             agent: "Kitchen agent",
-            reason: t("printers.bluetooth_unavailable.not_enabled"),
+            reason: t("printers.bluetooth_unavailable.dbus_unreachable"),
           }),
         ],
         [

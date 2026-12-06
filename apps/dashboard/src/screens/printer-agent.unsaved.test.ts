@@ -18,6 +18,7 @@ const agent: PrintAgentRow = {
   host: "kitchen.local",
   nodeId: null,
   onThisBox: false,
+  spare: null,
   bluetooth: null,
   lastSeenAt: null,
   setupUrl: null,

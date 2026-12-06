@@ -21,6 +21,7 @@ export interface PrintAgentRow {
   active: boolean;
   nodeId: string | null;
   onThisBox: boolean;
+  spare: { address: string | null } | null;
   /** Null when the agent has reported nothing recently. */
   bluetooth: "available" | BluetoothUnavailableReason | null;
   lastSeenAt: string | null;

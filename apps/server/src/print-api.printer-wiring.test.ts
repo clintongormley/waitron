@@ -38,9 +38,11 @@ import { hashPin, startManagementSession } from "@waitron/identity";
 import { enqueuePrintJob, MAX_DELIVERY_ATTEMPTS, PRINTER_DELETED } from "@waitron/printing";
 import { nodeId as brandNodeId } from "@waitron/shared";
 import { mountPrintApi } from "./print-api.js";
+import type { PrintApiDeps } from "./print-api-deps.js";
 import { acceptPrintAgentJoinRequest } from "./join-requests.js";
 import { createPairingMode } from "./pairing-mode.js";
 import { sessionHolding } from "./testing/session-holding.js";
+import { signedMembershipDoc } from "./testing/membership-doc-fixture.js";
 import type { TradingContext } from "./trading-context.js";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import type { Logger } from "./logger.js";
@@ -113,7 +115,11 @@ function cfgOf(): TradingContext {
   };
 }
 
-function mountApp(now?: () => Date, log: Logger = noopLog): Hono {
+function mountApp(
+  now?: () => Date,
+  log: Logger = noopLog,
+  readMembership: PrintApiDeps["readMembership"] = async () => null,
+): Hono {
   const app = new Hono();
   const pairingMode = createPairingMode();
   pairingMode.open();
@@ -123,7 +129,7 @@ function mountApp(now?: () => Date, log: Logger = noopLog): Hono {
       db: suite.db,
       cfg: cfgOf(),
       pairingMode,
-      readMembership: async () => null,
+      readMembership,
       readInvoiceDocument: () => Promise.reject(new Error("No invoice is read here")),
       layOutSaleReceipt: () => Promise.reject(new Error("No receipt is laid out here")),
       venueLocale: "es-ES",
@@ -520,6 +526,57 @@ describe("Print API — the agent lifecycle end to end", () => {
     expect(res.status).toBe(200);
     const rows = (await res.json()) as Array<{ id: string; nodeId: string | null }>;
     expect(rows.find((r) => r.id === id)?.nodeId).toBe(someNode);
+  });
+
+  it("identifies the serving spare agent and keeps its identity when its address is missing", async () => {
+    const spareNode = randomUUID();
+    const evictedNode = randomUUID();
+    const revokedNode = randomUUID();
+    const chart = (address: string) =>
+      signedMembershipDoc(1, {
+        signerNodeId: venueNodeId,
+        nodes: [
+          { nodeId: venueNodeId, contactUrl: "https://main.local", standing: "serving-primary" },
+          { nodeId: spareNode, contactUrl: address, standing: "serving-secondary" },
+          { nodeId: evictedNode, contactUrl: "https://old.local", standing: "evicted" },
+        ],
+        revoked: [revokedNode],
+      });
+    const readMembership = vi.fn(async () => chart(""));
+    readMembership.mockResolvedValueOnce(chart("https://spare.local:8443/path"));
+    const app = mountApp(undefined, noopLog, readMembership);
+    const main = await seedNodeAgent(venueNodeId);
+    const spare = await seedNodeAgent(spareNode);
+    const evicted = await seedNodeAgent(evictedNode);
+    const revoked = await seedNodeAgent(revokedNode);
+    const { agentId: independent } = await joinAndAccept(app, "Independent agent");
+    const path = "/management-api/print-agents";
+
+    expect((await send(app, "GET", path, { cookie: staffCookie })).status).toBe(403);
+    expect(readMembership).not.toHaveBeenCalled();
+    const withAddress = await send(app, "GET", path, { cookie: managerCookie });
+    expect(withAddress.status).toBe(200);
+    expect(await withAddress.json()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: main, onThisBox: true, spare: null }),
+        expect.objectContaining({
+          id: spare,
+          onThisBox: false,
+          spare: { address: "spare.local:8443" },
+        }),
+        expect.objectContaining({ id: evicted, onThisBox: false, spare: null }),
+        expect.objectContaining({ id: revoked, onThisBox: false, spare: null }),
+        expect.objectContaining({ id: independent, onThisBox: false, spare: null }),
+      ]),
+    );
+    expect(readMembership).toHaveBeenCalledTimes(1);
+
+    const withoutAddress = await send(app, "GET", path, { cookie: managerCookie });
+    expect(withoutAddress.status).toBe(200);
+    expect(await withoutAddress.json()).toContainEqual(
+      expect.objectContaining({ id: spare, onThisBox: false, spare: { address: null } }),
+    );
+    expect(readMembership).toHaveBeenCalledTimes(2);
   });
 });
 

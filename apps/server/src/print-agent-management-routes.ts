@@ -1,5 +1,6 @@
 import "./errors.js";
 import { type Transaction, printAgents } from "@waitron/db";
+import { standingOf } from "@waitron/membership";
 import { isBluetoothAddress, isBluetoothPin } from "@waitron/print-agent";
 import {
   type Logger,
@@ -55,14 +56,24 @@ export function mountPrintAgentManagementRoutes(
           .from(printAgents)
           .orderBy(desc(printAgents.enrolledAt)),
       );
+      const membership = await deps.readMembership();
       const address = deps.listIpv4?.()[0];
       const now = steadyNow();
       return c.json(
         rows.map(({ setupPort, ...row }) => {
           const onThisBox = row.nodeId !== null && row.nodeId === deps.cfg.nodeId;
+          const spare =
+            !onThisBox &&
+            row.nodeId !== null &&
+            membership !== null &&
+            standingOf(membership, row.nodeId) === "serving-secondary"
+              ? membership.body.nodes.find((node) => node.nodeId === row.nodeId)
+              : undefined;
           return {
             ...row,
             onThisBox,
+            spare:
+              spare === undefined ? null : { address: URL.parse(spare.contactUrl)?.host || null },
             bluetooth: listedBluetooth(row.id, now),
             setupUrl:
               row.setupUrl ??

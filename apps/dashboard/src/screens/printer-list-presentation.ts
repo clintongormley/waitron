@@ -45,8 +45,7 @@ export const printerListStyles = css`
   #printers-table::part(printer-reached-through) {
     white-space: nowrap;
   }
-  .page-heading,
-  .agent-actions {
+  .page-heading {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -64,9 +63,6 @@ export const printerListStyles = css`
   }
   .page-lead {
     margin-block: var(--wt-space-2) var(--wt-space-4);
-  }
-  .agent-actions {
-    justify-content: end;
   }
   .printer-attention {
     margin-block: var(--wt-space-3);
@@ -183,13 +179,6 @@ export const printerListStyles = css`
       --wt-action-padding: var(--wt-space-2) 0 0;
       --wt-focus-offset: -2px;
     }
-  }
-  wt-data-table::part(printer-provenance) {
-    border: 1px solid var(--wt-color-border);
-    border-radius: var(--wt-radius-sm);
-    padding: 0 var(--wt-space-2);
-    font-size: var(--wt-font-size-sm);
-    white-space: nowrap;
   }
   [data-test="jobs-table"]:not([wrap-to-fit])::part(job-failed) {
     display: inline-block;
@@ -344,22 +333,30 @@ export function printerReach(
   if (printer.transport === "network_tcp") {
     return agents.find((agent) => agent.id === printer.lastPrintAgentId)?.name ?? "—";
   }
-  let report: DiscoveredPrinter | undefined;
-  for (const device of discovered) {
-    if (
-      device.printerId === printer.id &&
-      device.seenNow &&
-      (!report || device.lastSeenAt > report.lastSeenAt)
-    ) {
-      report = device;
-    }
-  }
+  const report = latestVisiblePrinterReport(printer.id, discovered);
   return report?.agentName
     ? fill("printers.list_reached_through_transport", {
         agent: report.agentName,
         transport: printer.transport === "usb" ? "USB" : "Bluetooth",
       })
     : "—";
+}
+
+export function latestVisiblePrinterReport(
+  printerId: string,
+  discovered: DiscoveredPrinter[],
+): DiscoveredPrinter | undefined {
+  let report: DiscoveredPrinter | undefined;
+  for (const device of discovered) {
+    if (
+      device.printerId === printerId &&
+      device.seenNow &&
+      (!report || device.lastSeenAt > report.lastSeenAt)
+    ) {
+      report = device;
+    }
+  }
+  return report;
 }
 
 export function printerUses(

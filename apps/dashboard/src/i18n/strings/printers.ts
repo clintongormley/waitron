@@ -2,6 +2,21 @@ import type { StringKey } from "../strings.js";
 
 export const catalanPrinters = {
   "printers.add_agent": "Afegeix un agent",
+  "printers.agents_intro": "Els agents d’impressió connecten Waitron amb les teves impressores.",
+  "printers.agents_when_to_add":
+    "El servidor ja en té un, igual que el servidor de reserva. Només cal afegir-ne un si connectes una impressora a un altre ordinador o tauleta.",
+  "printers.agents_printer_connections":
+    "Una impressora connectada per USB o vinculada per Bluetooth només imprimeix a través de l’agent d’aquell dispositiu. Les impressores de xarxa poden imprimir a través de qualsevol agent.",
+  "printers.agent_runs_on": "S’executa a",
+  "printers.agent_this_box": "Aquest servidor",
+  "printers.agent_spare_box": "El servidor de reserva",
+  "printers.agent_main": "Principal",
+  "printers.agent_printers": "Impressores a què arriba",
+  "printers.agent_bluetooth_on": "Activat",
+  "printers.agent_bluetooth_off": "Desactivat",
+  "printers.bluetooth_unavailable.failed": "L’agent no ha pogut comprovar el Bluetooth.",
+  "printers.bluetooth_unavailable.dbus_unreachable":
+    "L’agent no ha pogut accedir al servei del sistema que fa servir el Bluetooth.",
   "printers.edit_agent": "Edita l’agent d’impressió",
   "printers.edit_printer": "Edita la impressora",
   "printers.open": "Obre",
@@ -231,8 +246,6 @@ export const catalanPrinters = {
   "printers.join_loading": "Carregant els números…",
   "printers.join_match_prompt": "Toca el número que es mostra a l’agent d’impressió",
   "printers.join_choice_label": "Número {number}",
-  "printers.provenance_self": "En aquest servidor",
-  "printers.provenance_other_box": "En un altre servidor",
   "printers.no_printers": "Encara no hi ha cap impressora.",
   "printers.name": "Nom",
   "printers.transport": "Tipus de connexió",
@@ -248,7 +261,6 @@ export const catalanPrinters = {
   "printers.resolution": "Resolució d’impressió",
   "printers.resolution_180": "180 dpi",
   "printers.resolution_203": "203 dpi",
-  "printers.agent_setup": "Obre l’agent d’impressió",
   "printers.calibrate": "Calibra la impressora",
   "printers.edit_calibrate_hint": "si no tens clars aquests valors.",
   "printers.setting_unavailable": "Aquesta opció no està disponible per a la impressora.",
@@ -506,6 +518,14 @@ export const valencianPrinters = {
   "printers.list_resume_printer": "Reprén la impressió des de la impressora",
   "printers.list_show_attention": "Mostra només estes",
   "printers.add_agent": "Afig un agent",
+  "printers.agents_intro": "Els agents d’impressió connecten Waitron amb les teues impressores.",
+  "printers.agents_when_to_add":
+    "El servidor ja en té un, igual que el servidor de reserva. Només cal afegir-ne un si connectes una impressora a un altre ordinador o tauleta.",
+  "printers.agents_printer_connections":
+    "Una impressora connectada per USB o vinculada per Bluetooth només imprimix a través de l’agent d’eixe dispositiu. Les impressores de xarxa poden imprimir a través de qualsevol agent.",
+  "printers.agent_this_box": "Este servidor",
+  "printers.bluetooth_unavailable.dbus_unreachable":
+    "L’agent no ha pogut accedir al servici del sistema que usa el Bluetooth.",
   "printers.open": "Obri",
   "printers.add_again_hint": "Esta impressora està desactivada a Waitron.",
   "printers.used_by": "On s’usa",
@@ -549,11 +569,9 @@ export const valencianPrinters = {
   "printers.pairing_hint":
     "Els agents d’impressió nous poden demanar l’alta mentre esta finestra està oberta.",
   "printers.join_dialog_title": "Accepta este agent d’impressió",
-  "printers.provenance_self": "En este servidor",
   "printers.paper_width": "Amplària del paper",
   "printers.paper_roll_58": "Rotllo de 58 mm",
   "printers.paper_roll_80": "Rotllo de 80 mm",
-  "printers.agent_setup": "Obri l’agent d’impressió",
   "printers.edit_calibrate_hint": "si no tens clars estos valors.",
   "printers.setting_unavailable": "Esta opció no està disponible per a la impressora.",
   "printers.calibration_job_failed": "No s’ha imprés: {reason}",
