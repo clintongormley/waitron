@@ -1,25 +1,29 @@
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { listAdjustmentReasons } from "@waitron/adjustments";
 import { expect } from "vitest";
 import {
   billAdvances,
+  invoiceCorrections,
   invoiceSeries,
   refunds,
   sales,
   taxpayer,
+  tenders,
   withTransaction,
   workingOrders,
   type Database,
   type StagedInvoiceDelivery,
 } from "@waitron/db";
 import { formatInvoiceNumber } from "@waitron/core";
-import { filedInvoicesOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
+import { filedInvoiceOf, filedInvoicesOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { createCategory, createProduct } from "@waitron/menu";
 import { receiptLabelsFor } from "@waitron/country-packs";
 import { localCalendarDate, type Dining } from "@waitron/shared";
 import type { Hono } from "hono";
 import type { BillPaymentRequest } from "../bill-payment-types.js";
+import type { GiveBackView } from "../give-back-read.js";
+import { sweepInvoiceCorrections } from "../invoice-correction-alerts.js";
 import { receiptDayNumeric } from "../receipt-dates.js";
 import { formatReceipt } from "../receipt-ticket.js";
 import type { TillSaleResult } from "../till-sale.js";
@@ -28,6 +32,7 @@ import { createTable } from "./live-table.js";
 import { fireAll, openPartyTab } from "./serve-line.js";
 import { offerProducts } from "./zone-offers.js";
 import { printedLines, withoutRules } from "./decode-ticket.js";
+import { testTradingAdmission } from "./trading-admission.js";
 import { inTx, provisionBillVenue, send, type Answer, type BillVenue } from "./bill-venue.js";
 
 // Bills that take advances off their invoice (advances plan, worked examples 1, 2, 6 and 8, and a
@@ -309,6 +314,155 @@ export function advanceBills(current: () => AdvanceVenue) {
     return records[0]!.breakdown.map((row) => [...row]).sort();
   }
 
+  /** The press `giveBack` sends for `amount` of `saleId` on `way`, as its preview answers it, to be
+   * sent again as a till does after a timeout. */
+  async function pressBody(
+    saleId: string,
+    amount: string,
+    way = "cash",
+    ask: Record<string, unknown> = {},
+  ) {
+    const request = { purpose: "goodwill", amount, extra: "0.00", way, ...ask };
+    const shown = await previewGiveBack(saleId, request);
+    expect(shown.status, JSON.stringify(shown.json)).toBe(200);
+    const [reason] = await inTx(venue(), (tx) => listAdjustmentReasons(tx));
+    return {
+      ...request,
+      reasonId: reason!.id,
+      note: "Money given back",
+      expected: shown.json.parts,
+      submissionIds: {
+        refund: randomUUID(),
+        extra: randomUUID(),
+        correction: randomUUID(),
+        leg: randomUUID(),
+      },
+      override: { personId: venue().adminId, pin: "1234" },
+    };
+  }
+
+  const press = (saleId: string, body: Record<string, unknown>) =>
+    send(venue().app, venue().cookie, "POST", `/api/transactions/${saleId}/give-back`, body);
+
+  async function viewOf(saleId: string): Promise<GiveBackView> {
+    const read = await send(
+      venue().app,
+      venue().cookie,
+      "GET",
+      `/api/transactions/${saleId}/give-back`,
+    );
+    expect(read.status, JSON.stringify(read.json)).toBe(200);
+    return read.json as unknown as GiveBackView;
+  }
+
+  async function tenderOf(saleId: string): Promise<string> {
+    const [row] = await inTx(venue(), (tx) =>
+      tx.select({ id: tenders.id }).from(tenders).where(eq(tenders.saleId, saleId)),
+    );
+    return row!.id;
+  }
+
+  async function correctionsOf(saleId: string) {
+    return inTx(venue(), (tx) =>
+      tx
+        .select({
+          id: invoiceCorrections.id,
+          state: invoiceCorrections.state,
+          correctiveSaleId: invoiceCorrections.correctiveSaleId,
+        })
+        .from(invoiceCorrections)
+        .where(eq(invoiceCorrections.originalSaleId, saleId))
+        .orderBy(asc(invoiceCorrections.createdAt)),
+    );
+  }
+
+  /** The correctives filed against `saleId`, in number order. */
+  function correctivesAgainst(saleId: string) {
+    return inTx(venue(), (tx) =>
+      tx
+        .select({ id: sales.id, number: sales.invoiceNumber, seriesId: sales.seriesId })
+        .from(sales)
+        .where(eq(sales.correctsSaleId, saleId))
+        .orderBy(asc(sales.invoiceNumber)),
+    );
+  }
+
+  /** The filed record of `saleId` as kind, kind of correction, total and the numbers it names,
+   * once `@waitron/verifactu`'s `validate` finds no error in it. */
+  async function filedAs(saleId: string) {
+    expect(filedInvoicesOf(venue().db, saleId, new Date()).map((record) => record.errors)).toEqual([
+      [],
+    ]);
+    const record = filedInvoiceOf(venue().db, saleId);
+    return {
+      kind: `${record.kind} ${record.correctionKind}`,
+      total: record.total,
+      names: record.corrects.map((invoice) => invoice.number),
+    };
+  }
+
+  /** What the correctives of `saleId` and of each of `advanceIds` file, as {@link filedAs}. */
+  async function backOutFiled(saleId: string, advanceIds: readonly string[]) {
+    const filed = async (id: string) =>
+      Promise.all((await correctivesAgainst(id)).map((corrective) => filedAs(corrective.id)));
+    return {
+      table: await filed(saleId),
+      advances: await Promise.all(advanceIds.map(filed)),
+    };
+  }
+
+  const numberOf = async (saleId: string) => (await advanceFacts(saleId)).invoiceNumber;
+
+  async function integrityIssues() {
+    return (await inTx(venue(), (tx) => venue().backend.checkIntegrity(tx, venue().cfg.nodeId)))
+      .issues;
+  }
+
+  /** The till's refund of `amount` on the deposit `advanceId`'s card toward the open correction of
+   * `saleId`, confirmed as hand-keyed. */
+  async function depositCardRefund(saleId: string, advanceId: string, amount: string) {
+    const answer = await send(
+      venue().app,
+      venue().cookie,
+      "POST",
+      `/api/transactions/${advanceId}/refunds`,
+      {
+        submissionId: randomUUID(),
+        tenderId: await tenderOf(advanceId),
+        appliedAmount: amount,
+        tipAmount: "0.00",
+        reason: "Sent back",
+        manualConfirmed: true,
+        invoiceCorrectionId: (await correctionsOf(saleId)).find((row) => row.state === "open")!.id,
+        override: { personId: venue().adminId, pin: "1234" },
+      },
+    );
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+  }
+
+  /** Runs every automatic filing and alert to its end, as the box's sweep does. */
+  const sweep = () =>
+    sweepInvoiceCorrections(
+      {
+        db: venue().db,
+        backend: venue().backend,
+        clock: venue().clock,
+        admission: testTradingAdmission(),
+        cfg: venue().cfg,
+      },
+      venue().clock.now().instant,
+    );
+
+  const readCorrection = (id: string) =>
+    send(venue().app, venue().cookie, "GET", `/api/invoice-corrections/${id}`);
+
+  /** File now on the correction `id`, confirming `expectedSplit`, under the administrator's PIN. */
+  const fileNow = (id: string, expectedSplit: unknown) =>
+    send(venue().app, venue().cookie, "POST", `/api/invoice-corrections/${id}/file`, {
+      expectedSplit,
+      override: { personId: venue().adminId, pin: "1234" },
+    });
+
   return {
     seated,
     seatedTakeaway,
@@ -327,6 +481,20 @@ export function advanceBills(current: () => AdvanceVenue) {
     readTicket,
     recordBreakdown,
     stage,
+    pressBody,
+    press,
+    viewOf,
+    tenderOf,
+    correctionsOf,
+    correctivesAgainst,
+    filedAs,
+    backOutFiled,
+    numberOf,
+    integrityIssues,
+    depositCardRefund,
+    sweep,
+    readCorrection,
+    fileNow,
   };
 }
 
