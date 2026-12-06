@@ -4968,55 +4968,72 @@ describe("till-app: a change refused on a bill that holds money", () => {
     },
   );
 
-  it("A803 refund wording names the excess of a move to a new bill that would leave the bill owing less than it received, and offers to refund it first", async () => {
-    const moveDishes = vi.fn().mockRejectedValue({
-      code: "bill.received_exceeds_total",
-      status: 409,
-      workingOrderId: "wo-4",
-      excess: "20.00",
-    });
-    const { el, order, reads } = await openHolding({ moveDishes });
+  it.each(["Back", "Cancel", "Escape"] as const)(
+    "%s from Refund after a refused dish move returns to Pay on the same bill",
+    async (close) => {
+      const moveDishes = vi.fn().mockRejectedValue({
+        code: "bill.received_exceeds_total",
+        status: 409,
+        workingOrderId: "wo-4",
+        excess: "20.00",
+      });
+      const { el, order, reads } = await openHolding({ moveDishes });
 
-    emit(order, "move-dishes", { lineIds: ["line-1", "line-2"], toBillId: null });
-    await flush(el);
+      emit(order, "move-dishes", { lineIds: ["line-1", "line-2"], toBillId: null });
+      await flush(el);
 
-    expect(text(banner(el))).toContain(
-      t("bill.received_exceeds_total_excess").replaceAll("{amount}", money("20.00")),
-    );
-    const refund = banner(el)!.querySelector<HTMLElement>("[data-refund-excess]")!;
-    expect(text(refund)).toBe(`Refund ${money("20.00")}`);
-    expect(text(refund)).toBe(t("bill.refund_excess").replace("{amount}", money("20.00")));
-    expectReadAgain({ bills: reads.bills, balance: reads.balance });
-    expect(tableOrder(el).orderId).toBe("wo-4");
+      expect(text(banner(el))).toContain(
+        t("bill.received_exceeds_total_excess").replaceAll("{amount}", money("20.00")),
+      );
+      const refund = banner(el)!.querySelector<HTMLElement>("[data-refund-excess]")!;
+      expect(text(refund)).toBe(`Refund ${money("20.00")}`);
+      expect(text(refund)).toBe(t("bill.refund_excess").replace("{amount}", money("20.00")));
+      expectReadAgain({ bills: reads.bills, balance: reads.balance });
+      expect(tableOrder(el).orderId).toBe("wo-4");
 
-    const orderPath = location.pathname;
-    const push = vi.spyOn(history, "pushState");
-    const replace = vi.spyOn(history, "replaceState");
-    onTestFinished(() => {
-      push.mockRestore();
-      replace.mockRestore();
-    });
-    refund.click();
-    await flush(el);
+      const orderPath = location.pathname;
+      const push = vi.spyOn(history, "pushState");
+      const replace = vi.spyOn(history, "replaceState");
+      onTestFinished(() => {
+        push.mockRestore();
+        replace.mockRestore();
+      });
+      refund.click();
+      await flush(el);
 
-    expect(dialog(el)).not.toBeNull();
-    const giving = el.shadowRoot!.querySelector<TillBillRefundDialog>("till-bill-refund-dialog")!;
-    expect(giving.payment.id).toBe("pay-1");
-    expect(
-      giving.shadowRoot!.querySelector<HTMLInputElement>('input[name="howMuch"][value="part"]')!
-        .checked,
-    ).toBe(true);
-    expect(
-      giving.shadowRoot!.querySelector<HTMLElement & { value: string }>(
-        'wt-price-input[name="amount"]',
-      )!.value,
-    ).toBe("20.00");
-    await userEvent.click(giving.shadowRoot!.querySelector("[data-refund-close]")!);
-    await expect.poll(() => el.shadowRoot!.querySelector("till-bill-refund-dialog")).toBeNull();
-    expect(location.pathname).toBe(orderPath);
-    expect(push).not.toHaveBeenCalled();
-    expect(replace).not.toHaveBeenCalled();
-  });
+      expect(location.pathname).toBe(`${orderPath}/payment/refund`);
+      expect(
+        push.mock.calls.map(([, , url]) => new URL(String(url), location.href).pathname),
+      ).toEqual([`${orderPath}/payment/pay`, `${orderPath}/payment/refund`]);
+      expect(replace).not.toHaveBeenCalled();
+      const pay = dialog(el);
+      expect(pay).not.toBeNull();
+      const giving = el.shadowRoot!.querySelector<TillBillRefundDialog>("till-bill-refund-dialog")!;
+      expect(giving.payment.id).toBe("pay-1");
+      expect(
+        giving.shadowRoot!.querySelector<HTMLInputElement>('input[name="howMuch"][value="part"]')!
+          .checked,
+      ).toBe(true);
+      expect(
+        giving.shadowRoot!.querySelector<HTMLElement & { value: string }>(
+          'wt-price-input[name="amount"]',
+        )!.value,
+      ).toBe("20.00");
+      if (close === "Back") history.back();
+      else if (close === "Cancel")
+        await userEvent.click(giving.shadowRoot!.querySelector("[data-refund-close]")!);
+      else await userEvent.keyboard("{Escape}");
+      await expect.poll(() => el.shadowRoot!.querySelector("till-bill-refund-dialog")).toBeNull();
+      await expect.poll(() => location.pathname).toBe(`${orderPath}/payment/pay`);
+      expect(dialog(el)).toBe(pay);
+
+      history.back();
+      await expect.poll(() => dialog(el)).toBeNull();
+      expect(location.pathname).toBe(orderPath);
+      expect(tableOrder(el).orderId).toBe("wo-4");
+      expect(push).toHaveBeenCalledTimes(2);
+    },
+  );
 
   it("keeps the disk warning above a refund opened after reading another bill", async () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
@@ -5077,6 +5094,8 @@ describe("till-app: a change refused on a bill that holds money", () => {
     emit(order, "move-dishes", { lineIds: ["line-1", "line-2"], toBillId: null });
     await flush(el);
 
+    const push = vi.spyOn(history, "pushState");
+    onTestFinished(() => push.mockRestore());
     banner(el)!.querySelector<HTMLElement>("[data-refund-excess]")!.click();
     await flush(el);
 
@@ -5087,6 +5106,7 @@ describe("till-app: a change refused on a bill that holds money", () => {
     expect(api.readGiveBack).toHaveBeenCalledWith("advance-sale", {});
     expect(el.shadowRoot!.querySelector("till-give-back-dialog")!.saleId).toBe("advance-sale");
     expect(el.shadowRoot!.querySelector("till-bill-refund-dialog")).toBeNull();
+    expect(push.mock.calls.map(([, , url]) => String(url)).join(" ")).not.toContain("/payment/");
   });
 
   it("names the excess of a line change that would leave the bill owing less than it received", async () => {
@@ -5147,10 +5167,15 @@ describe("till-app: a change refused on a bill that holds money", () => {
     emit(order, "move-dishes", { lineIds: ["line-1", "line-2"], toBillId: null });
     await flush(el);
 
+    const orderPath = location.pathname;
+    const payPath = `${orderPath}/payment/pay`;
+    const refundPath = `${orderPath}/payment/refund`;
     banner(el)!.querySelector<HTMLElement>("[data-refund-excess]")!.click();
     await flush(el);
 
-    expect(dialog(el)).not.toBeNull();
+    expect(location.pathname).toBe(payPath);
+    const chooser = dialog(el);
+    expect(chooser).not.toBeNull();
     expect(el.shadowRoot!.querySelector("till-bill-refund-dialog")).toBeNull();
     expect(inDialog(el, '[data-payment-refund="pay-2"]')).not.toBeNull();
     expect(text(inDialog(el, "[data-refund-excess-guidance]"))).toBe(
@@ -5159,12 +5184,32 @@ describe("till-app: a change refused on a bill that holds money", () => {
     expect(text(inDialog(el, '[data-payment="pay-2"] [data-refund-limit]'))).toBe("up to €25.00");
     inDialog(el, '[data-payment-refund="pay-2"]')!.click();
     await flush(el);
-    const refund = el.shadowRoot!.querySelector<TillBillRefundDialog>("till-bill-refund-dialog")!;
-    expect(refund.payment.id).toBe("pay-2");
-    const amount = refund.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-price-input"]>(
-      "wt-price-input[name=amount]",
-    );
-    expect(amount?.value).toBe("20.00");
+    const refund = () => el.shadowRoot!.querySelector("till-bill-refund-dialog");
+    const amount = () =>
+      refund()?.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-price-input"]>(
+        "wt-price-input[name=amount]",
+      )?.value;
+    expect(location.pathname).toBe(refundPath);
+    expect(refund()?.payment.id).toBe("pay-2");
+    expect(amount()).toBe("20.00");
+
+    history.back();
+    await expect.poll(refund).toBeNull();
+    expect(location.pathname).toBe(payPath);
+    expect(dialog(el)).toBe(chooser);
+    expect(inDialog(el, "[data-refund-excess-guidance]")).not.toBeNull();
+    expect(text(inDialog(el, '[data-payment="pay-2"] [data-refund-limit]'))).toBe("up to €25.00");
+    await userEvent.click(inDialog(el, '[data-payment-refund="pay-2"]')!);
+    await expect.poll(amount).toBe("20.00");
+    expect(location.pathname).toBe(refundPath);
+
+    history.back();
+    await expect.poll(refund).toBeNull();
+    expect(location.pathname).toBe(payPath);
+    history.back();
+    await expect.poll(() => dialog(el)).toBeNull();
+    expect(location.pathname).toBe(orderPath);
+    expect(tableOrder(el).orderId).toBe("wo-4");
   });
 });
 

@@ -3184,6 +3184,15 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
         expect(tableOrder(el)!.orderId).toBe("b2");
         expect(refundDialog(el)!.payment.id).toBe("pay-b2");
         expect(amountOf(refundDialog(el)!)).toBe("5.00");
+        const switchedBill = "/pos/tabs/floor/table/t4/bill/b2";
+        expect(location.pathname).toBe(`${switchedBill}/payment/refund`);
+
+        history.back();
+        await expect.poll(() => refundDialog(el)).toBeNull();
+        expect(location.pathname).toBe(`${switchedBill}/payment/pay`);
+        history.back();
+        await expect.poll(() => location.pathname).toBe(switchedBill);
+        expect(tableOrder(el)!.orderId).toBe("b2");
       });
 
       it("Refund, bill not on screen: Keep switches nothing, opens nothing and the ticks stay", async () => {

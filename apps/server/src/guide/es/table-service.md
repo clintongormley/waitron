@@ -1565,6 +1565,8 @@ permiso para hacer devoluciones. Abre **Ver pagos** en la cuenta o en el pedido 
 consultar los justificantes de devoluciones anteriores. Si abres la ventana de devolución de la
 cuenta desde **Ver pagos**, usa el botón o el gesto Atrás del navegador para volver a la lista.
 Usa el botón o el gesto Atrás del navegador para volver de **Devolver** a **Cobrar**.
+Si un cambio rechazado en la cuenta abre **Devolver** sobre **Cobrar**, Atrás, **Cancelar** o Esc
+te devuelve a **Cobrar**. Vuelve atrás otra vez para regresar a la cuenta.
 Mientras **Cobrar** muestra **Comprobar de nuevo**, cierra la devolución con **Cancelar** o Esc.
 Si el local acepta propinas, **Dejar 5,00 € de propina** guarda el exceso como propina.
 
