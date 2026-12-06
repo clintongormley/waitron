@@ -302,29 +302,46 @@ at 12:11 and 12:14. See the spec’s decision 7.
 
 ## PR 4 · Explain Print agents and the printers they reach
 
-**Decisions 18–19. About 140 product lines and 100 test lines.**
+**Decisions 18–19, frame p5.** Staff can see where a print agent runs, which printers it reaches,
+and whether it can look for Bluetooth printers. The cut covers the agent list and its guide.
+Android pairing, Add printer, calibration and the printer window ship in their own work.
 
-- Move the agent tab’s list and explanation into `apps/dashboard/src/screens/print-agents-view.ts`
-  and keep its commands in `printers-screen.ts`. Use `print-agent-management-routes.ts`’s
-  `onThisBox`, `nodeId`, `host` and Bluetooth facts. Use `deps.readMembership` in that route to
-  identify the current spare and its address by `nodeId`. A former box keeps its host text. Render
-  the host as text. Use PR2’s local reporting agent IDs, last delivering agent for raw network
-  printers and registered A4 agent. Preserve distinct office queues sharing a host and do not infer
-  reach from an announced name. Reuse the existing Bluetooth unavailable reasons. Put the secondary
-  Add an agent action beside the shared table search. Use the shared badge for Main when A1802
-  supplies its current/in-use meaning. Keep Main as text until then. PR5 follows the same rule for
-  printer kinds, using the neutral meaning. Put the explanation, headings, labels and next steps
-  in `i18n/strings.ts`.
-- **Red then green.** In `printers-screen.test.ts`, use different current, spare and independent
-  agents, matching local reports, a network printer last delivered by a different agent and two A4
-  queues on the same host. Assert readable names under the right agents, a plain host with no raw
-  link, and distinct Off with a next step and no fresh report. Keep keyboard, pairing, Delete and
-  saved-agent return checks and `printer-agent.unsaved.test.ts`. In server
-  `print-api.printer-wiring.test.ts`, check current, spare and former-box IDs against the held
-  membership.
-- **Finish.** Staff can tell what each agent does, where it runs and whether it is the one they
-  need. Compare p5 and update `print-agents` in both guides. Android pairing stays with its later
-  work. Use the current agent result and enrolment paths.
+1. In `apps/server/src/print-agent-management-routes.ts`, add `spareAddress` to the existing
+   management list response and `PrintAgentRow` in `apps/dashboard/src/api/printing-api.ts`.
+   After the existing permission check, use one `deps.readMembership()` snapshot for the list.
+   Match the agent’s `nodeId` to a serving secondary in the held chart, with this box taking
+   precedence. Pass the matching contact address as text. Use the reported host for independent
+   or former boxes. Reuse the held membership fixture in `print-api.printer-wiring.test.ts`.
+   Add a failing case with this box, a current spare and an evicted former box. Assert the spare
+   address only on the current spare and keep the existing access checks.
+2. In `apps/dashboard/src/screens/print-agents-view.ts`, draw the two approved paragraphs and
+   the five named columns. Compose the existing `wt-data-table` from `printers-screen.ts` and
+   move the secondary Add an agent button into `toolbar-end`, with the existing empty action.
+   Keep the table preference key and the `host` and `lastSeen` column keys. Keep row editing,
+   menu actions, pairing and focus in the screen. Use the shared Main status badge if its
+   current/in-use variant has landed. Render addresses as text, including when a setup URL exists.
+3. Read the printer lists the screen already loads. For USB and Bluetooth, match fresh reports
+   by printer ID and reporting agent ID. For raw network printers, use `lastPrintAgentId`. For
+   office printers, use the registered `agentId` and keep separate queue IDs even on one host.
+   Use `BLUETOOTH_UNAVAILABLE_TEXT` for a fresh Off report, On for available and the existing
+   missing-value treatment for no recent report. The Off line gives a factual reason. The
+   watcher should confirm how the 5 December refusal wording rule applies to p5’s older next
+   step. Put the labels and explanation in `apps/dashboard/src/i18n/strings.ts`.
+4. Start with a failing `printers-screen.test.ts` case that checks the rendered rows. Give the
+   main, spare and independent agents different printer reports, one raw network printer whose
+   last delivery came from a different agent and two office queues on one host. Assert readable
+   names only in the matching rows, plain addresses even with an HTTPS setup URL, distinct On,
+   Off and no recent report, and Add beside search. Preserve the existing phone fit, saved
+   columns, agent editor, pairing, focus and `printer-agent.unsaved.test.ts` checks. Run these
+   suites and the Server wiring suite again after the change, then run `product-file-size`,
+   `dashboard-table-customisation` and the guide guards.
+5. Update `print-agents` in `apps/server/src/guide/{en,es}/printers.md` and the A1776 backlog
+   line as the cut lands. Compare p5 at 390 px and desktop, in English and Spanish, light and
+   dark. Send the comparison to Lane P and then the owner. Use two finish-branch reads for
+   the Server–Dashboard contract and wait for current-head CI and the owner's visual decision.
+
+**Estimate.** About 180 product and 115 test lines, plus the relocated table rendering and guides.
+The screen is 5,737 lines at `c39a055617` against a cap of 5,750, so move the tab rendering in this cut.
 
 ## PR 5 · Choose what the printer prints before adding it
 
