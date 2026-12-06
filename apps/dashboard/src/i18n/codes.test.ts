@@ -1113,10 +1113,10 @@ describe("receipt language refusal while orders are open", () => {
 
   it.each(["ca-ES", "ca-ES-valencia"])("keeps the open order count in %s", (locale) => {
     expect(codeMessage(code, locale, { count: 1 })).toBe(
-      "No es pot canviar la llengua dels tiquets mentre hi ha 1 comanda oberta.",
+      "No es pot canviar l’idioma dels tiquets mentre hi ha 1 comanda oberta.",
     );
     expect(codeMessage(code, locale, { count: 3 })).toBe(
-      "No es pot canviar la llengua dels tiquets mentre hi ha 3 comandes obertes.",
+      "No es pot canviar l’idioma dels tiquets mentre hi ha 3 comandes obertes.",
     );
   });
 

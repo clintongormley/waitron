@@ -52,8 +52,7 @@ export const catalanLanguageSettings = {
   "content_languages.default": "Idioma principal",
   "content_languages.enabled": "Idiomes activats",
   "content_languages.inherits": "Si un nom queda en blanc, es mostra en {language}",
-  "content_languages.remove_versions":
-    "No es pot treure mentre tingui variants actives — {languages}.",
+  "content_languages.remove_versions": "No es pot treure amb {languages} en ús.",
   "content_languages.add": "Afegeix un idioma",
   "content_languages.choose": "Tria un idioma",
   "content_languages.actions": "Accions",
@@ -213,8 +212,7 @@ export const valencianLanguageSettings = {
     "Per defecte, els tiquets s’imprimixen en {receipt}, que no és cap dels teus idiomes. Els noms dels productes s’hi imprimixen en {default}, l’idioma principal.",
   "content_languages.help":
     "Els noms que veuen els clients en cada idioma que oferixes. Si un nom queda en blanc, es mostra en {main}, l’idioma principal.",
-  "content_languages.remove_versions":
-    "No es pot traure mentre tinga variants actives — {languages}.",
+  "content_languages.remove_versions": "No es pot traure amb {languages} en ús.",
   "content_languages.add": "Afig un idioma",
   "content_languages.settings_hint": "Per a oferir un altre idioma o canviar el principal, ves a",
   "content_gaps.area_warning_one":

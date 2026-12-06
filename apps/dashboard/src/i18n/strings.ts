@@ -6425,7 +6425,7 @@ export const es: Record<StringKey, string> = {
   "venue_languages.main_hint":
     "Los nombres en blanco en otros idiomas se muestran en este. Lo usan las comandas de cocina y los nombres de los platos en los tiques.",
   "venue_languages.customers": "Los clientes también pueden elegir",
-  "venue_languages.missing": "Traducciones: faltan {count}",
+  "venue_languages.missing": "Traducciones pendientes ({count})",
   "venue_languages.effects": "Al guardar",
   "venue_languages.kitchen": "Tiques de cocina",
   "venue_languages.kitchen_prints": "se imprimen en {language}.",
@@ -6473,7 +6473,7 @@ export const es: Record<StringKey, string> = {
   "content_gaps.title": "Traducciones que faltan",
   "content_gaps.loading": "Cargando las traducciones que faltan…",
   "content_gaps.load_error": "No se pudieron cargar las traducciones que faltan.",
-  "content_gaps.count": "Faltan {count}",
+  "content_gaps.count": "{count} por traducir",
   "content_gaps.none": "Nada sin traducir",
   "content_gaps.complete": "Todos los nombres tienen una traducción en {language}.",
   "content_gaps.required_warning_one":
