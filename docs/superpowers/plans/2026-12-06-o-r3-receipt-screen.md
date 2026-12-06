@@ -87,6 +87,9 @@ icon centred on the label and hint.
    "Back" for `returnTo: "origin"`), heading the receipt number, subtitle "{place} · {time} ·
    {person}" from the Find a bill row it was opened from (passed with it). Opened any other way
    (about ten callers of `#openHistoricalReceipt`) there is no subtitle.
+   As built (2026-12-06, watcher 22:23): the band above the top bar is the till frame's page
+   padding, as on Find a bill, which opens this screen; it stays for now, and a follow-up removes it
+   from every screen opened over the till at once.
 3. **Paper card**: `renderReceipt` on `--wt-color-surface`, 1 px border, 4 px corners,
    `--wt-shadow-1`, monospace 12.5 px, dashed rules between its parts, as `bf` 1. The full invoice
    line, outside-card facts, a full invoice's delivery block and the taken-off-by note stay in

@@ -70,17 +70,16 @@ export const tillAppStyles = css`
     margin: 0;
   }
 
-  /* Over an open order or a found receipt the shell rises by the page's padding (data-order-edge,
-     shell-edge.ts), so the last notice above it leaves that much more room below itself. */
+  /* The shell over an open order rises by the page's padding (shell-edge.ts), so the last notice
+     above it leaves that much more room below itself. */
   :is(.error, .refresh-notice[data-active]):not(:has(~ .error, ~ .refresh-notice[data-active])):has(
       ~ till-shell[data-order-edge]:not([data-order-edge="counter"])
     ) {
     margin-block-end: calc(var(--wt-space-3) + var(--wt-page-padding, 0px));
   }
 
-  /* Over an open order or a found receipt the shell rises by the page's padding (data-order-edge,
-     shell-edge.ts), so the strip leaves that much room below itself; first on the page, it moves
-     into the padding above instead. */
+  /* The shell over an open order rises by the page's padding (shell-edge.ts), so the strip leaves
+     that much room below itself; first on the page, it moves into the padding above instead. */
   .mode-indicator {
     margin: 0 calc(-1 * var(--wt-page-padding, 0px)) var(--wt-page-padding, 0px);
     padding: var(--wt-space-1) var(--wt-space-3);

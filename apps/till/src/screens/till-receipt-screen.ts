@@ -167,27 +167,8 @@ export function fullInvoiceLineNote(line: string) {
 }
 
 export const receiptScreenStyles = css`
-  /* The shell gives this screen the window's edges (drillEdge); a tablet keeps the page's padding
-     above and beside it. */
   :host([historical]) {
-    box-sizing: border-box;
     block-size: 100%;
-    padding: var(--wt-screen-edge, 0px) var(--wt-screen-edge, 0px) 0;
-  }
-
-  @media ${unsafeCSS(PHONE_WIDTH)}, ${unsafeCSS(LANDSCAPE_PHONE)} {
-    :host([historical]) {
-      padding: 0;
-    }
-  }
-
-  /* While the floor screen, as the shell's direct child, carries its job list (data-floor-job-list),
-     the shell's region reaches past the page's padding (floor-bar-styles.ts), which would carry
-     this screen past the window's sides. */
-  @media (orientation: landscape) {
-    :host([historical]) {
-      margin-inline: calc(-1 * var(--wt-floor-job-list-margin, 0px));
-    }
   }
 
   .receipt-screen {

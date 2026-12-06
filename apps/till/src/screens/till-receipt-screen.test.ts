@@ -3,23 +3,7 @@ import { page, userEvent } from "vitest/browser";
 import { formatMoney } from "@waitron/shared";
 import type { WtTopBar } from "@waitron/ui";
 import { equipmentItem, roleOf } from "../../test/pay-equipment-fixtures.js";
-import {
-  billOptions,
-  listPage,
-  resolvedDates,
-  transactionRow,
-} from "../../test/find-bill-fixtures.js";
-import {
-  emit,
-  flush,
-  lock,
-  resetBillPayDrafts,
-  shell,
-  stubApi,
-  till,
-} from "../../test/bill-pay-app.js";
-import "../till-app.js";
-import type { TillApp } from "../till-app.js";
+import { transactionRow } from "../../test/find-bill-fixtures.js";
 import { foundLine } from "./find-bill-row.js";
 import { clockTime, fill, setLocale, t } from "../i18n/t.js";
 import {
@@ -558,87 +542,9 @@ describe("the receipt screen's rows", () => {
   });
 });
 
-/** The height the till app leaves a drill screen on an 844 × 390 phone: all but its 73 px menu bar
- * below, as measured in the whole app. */
-const SIDEWAYS_ROOM = 390 - 73;
-
-describe("the receipt screen in the till", () => {
-  async function openFound(width: number, height: number) {
-    await pageAt(width, height);
-    resetBillPayDrafts();
-    const row = transactionRow({ type: "sale", invoiceNumber: "A/1", workingOrderId: "wo-1" });
-    const api = stubApi({
-      getTill: vi.fn().mockResolvedValue({ ...till, deviceId: "dev-1" }),
-      findBillOptions: vi.fn().mockResolvedValue(billOptions),
-      listInvoiceCorrections: vi.fn().mockResolvedValue({ corrections: [], waitingRefunds: [] }),
-      listBills: vi.fn().mockResolvedValue(listPage([])),
-      listTransactions: vi.fn().mockResolvedValue({ ...listPage([row], 1), dates: resolvedDates }),
-      getTransactionReceipt: vi.fn(async () => structuredClone(result)),
-      getRefundableTenders: vi.fn().mockResolvedValue([]),
-    });
-    const { el, host } = await mountWidget<TillApp>("till-app", {
-      api,
-      smallScreen: width < 1000,
-    } as never);
-    host.style.height = "100%";
-    await flush(el);
-    emit(lock(el), "logged-in", {
-      personId: "p1",
-      displayName: "Ana",
-      permissions: ["payment.take"],
-    });
-    await flush(el);
-    emit(shell(el), "find-bill");
-    await flush(el);
-    const findBill = () => el.shadowRoot!.querySelector("till-find-bill-screen");
-    await vi.waitFor(() =>
-      expect(findBill()?.shadowRoot?.querySelector("button[data-transaction]")).toBeTruthy(),
-    );
-    await userEvent.click(
-      findBill()!.shadowRoot!.querySelector<HTMLElement>("button[data-transaction]")!,
-    );
-    await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("till-ticket-view[historical]")).not.toBeNull(),
-    );
-    await flush(el);
-    return el.shadowRoot!.querySelector<TillTicketView>("till-ticket-view")!;
-  }
-
-  afterEach(async () => {
-    document.body.style.removeProperty("--wt-page-padding");
-    await resetPage();
-  });
-
-  it("reaches the top and sides of a phone held sideways, which keep the page's padding elsewhere", async () => {
-    const view = await openFound(844, 390);
-    const box = view.getBoundingClientRect();
-    expect(parseFloat(getComputedStyle(document.body).paddingTop)).toBeGreaterThan(0);
-    expect([box.top, box.left, box.width]).toEqual([0, 0, 844]);
-  });
-
-  it("keeps to the window's sides beside a sideways floor that carries its job list", async () => {
-    const view = await openFound(780, 390);
-    const floor = view.parentElement!.querySelector(":scope > till-floor-screen");
-    expect(floor?.hasAttribute("data-floor-job-list")).toBe(true);
-    const box = view.getBoundingClientRect();
-    expect([box.left, box.right]).toEqual([0, 780]);
-  });
-
-  it("reaches the top and sides of a phone held upright", async () => {
-    document.body.style.setProperty("--wt-page-padding", "8px");
-    const view = await openFound(390, 844);
-    const box = view.getBoundingClientRect();
-    expect([box.top, box.left, box.width]).toEqual([0, 0, 390]);
-  });
-
-  it("keeps the page's padding round it on a tablet", async () => {
-    const view = await openFound(1280, 800);
-    const padding = parseFloat(getComputedStyle(document.body).paddingTop);
-    const top = view.shadowRoot!.querySelector("wt-top-bar")!.getBoundingClientRect();
-    expect(padding).toBeGreaterThan(0);
-    expect([top.top, top.left, top.width]).toEqual([padding, padding, 1280 - 2 * padding]);
-  });
-});
+/** The height the till app leaves a drill screen on an 844 × 390 phone: its 24 px band above and
+ * its 73 px menu bar below, as measured in the whole app. */
+const SIDEWAYS_ROOM = 390 - 24 - 73;
 
 describe("the receipt screen on a phone held sideways", () => {
   afterEach(resetPage);
