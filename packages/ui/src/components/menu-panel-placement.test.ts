@@ -295,7 +295,7 @@ test("opens every step of a middle row beside it, so nothing moves between steps
 });
 
 test.each([
-  { rowTop: 400, side: "above", top: 192, bottom: 392 },
+  { rowTop: 230, side: "above", top: 22, bottom: 222 },
   { rowTop: 100, side: "below", top: 208, bottom: 408 },
 ] as const)(
   "puts a panel $side a row at $rowTop with no room beside it where it fits",
@@ -307,7 +307,7 @@ test.each([
   },
 );
 
-test("places it as without the row when there is no room beside it either", async () => {
+test("places it as without the row when there is no room beside, above or below it", async () => {
   const { panel, show } = await rowPlacement(200, 100, 100);
   expectPlacement(panel, show(320), { side: "bottom", top: 232, bottom: 552 });
 });

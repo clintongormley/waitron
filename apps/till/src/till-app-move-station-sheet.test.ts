@@ -371,7 +371,6 @@ describe("a table's sent dish moves station in a step sheet", () => {
     ]);
   });
 
-  // At 560 high the ⋮ sheet has no room below or above the row, so it and the step sit beside it.
   it("keeps off the dish's row, as the Cancel sheet does, on a 1280 × 560 till", async () => {
     await page.viewport(1280, 560);
     const { el } = await tableWithSentWine();

@@ -834,12 +834,12 @@ describe("continuing a menu sheet from its anchor", () => {
   }
 
   it.each([
-    { name: "a first row with room on neither side", rowTop: 290, rowBottom: 400, at: "beside" },
-    { name: "a low row", rowTop: 540, rowBottom: 640, at: "beside" },
-    { name: "a middle row with room below it", rowTop: 100, rowBottom: 160, at: "beside" },
+    { name: "a first row", rowTop: 290, rowBottom: 400 },
+    { name: "a low row", rowTop: 540, rowBottom: 640 },
+    { name: "a middle row with room below it", rowTop: 100, rowBottom: 160 },
   ] as const)(
-    "keeps the menu and every step after it $at $name, clear of the row and above Pay and Send",
-    async ({ rowTop, rowBottom, at }) => {
+    "keeps the menu and every step after it beside $name, clear of the row and above Pay and Send",
+    async ({ rowTop, rowBottom }) => {
       const { row, boxes } = await orderRow(rowTop, rowBottom);
       for (const [step, box] of Object.entries(boxes)) {
         const placed =
@@ -850,13 +850,12 @@ describe("continuing a menu sheet from its anchor", () => {
               : box.top >= row.bottom + 7.5
                 ? "below"
                 : "over";
-        expect(placed, step).toBe(at);
+        expect(placed, step).toBe("beside");
         expect(box.bottom, step).toBeLessThanOrEqual(724.5);
         expect(box.top, step).toBeGreaterThanOrEqual(7.5);
       }
-      if (at === "beside")
-        for (const box of Object.values(boxes))
-          expect(box.top).toBeCloseTo(Math.min(rowTop, 724 - box.height), 0);
+      for (const box of Object.values(boxes))
+        expect(box.top).toBeCloseTo(Math.min(rowTop, 724 - box.height), 0);
     },
   );
 

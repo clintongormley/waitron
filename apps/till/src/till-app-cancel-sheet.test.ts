@@ -193,7 +193,6 @@ describe("a table's sent dish cancels in a step sheet", () => {
     }
   });
 
-  // At 560 high the ⋮ sheet fits neither below nor above the row, so it and every step sit beside it.
   it.each([800, 560])(
     "keeps the dish's ⋮ sheet and every Cancel step off the dish's row at 1280 × %i",
     async (height) => {

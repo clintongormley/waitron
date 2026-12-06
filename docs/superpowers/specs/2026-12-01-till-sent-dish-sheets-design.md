@@ -257,14 +257,15 @@ Note, 2 December 2026: on the wide till (above 480 px) the ⋮ sheet is in fact 
 412 px panel beside the dish's ⋮, from #4905 (A1771-1) on `main`, not from the bottom; Move to
 station and the which-part step follow it. Listed for the owner in A1762 PR 2's differences.
 
-Note, 6 December 2026: the panel, and every step after it, keeps off the dish's row: beside the
-order column to the row's left, level with the row, moved up only as far as it must be to fit; with
-no room beside, above the row where it fits, else below it above Pay and Send; with no room on any of
-those, it is placed as before (A1762 PR 5b1, second read).
-
-Note, 6 December 2026 (owner, middle dishes): on a wide till the ⋮ panel and every step after it
-open to the row's left from the first one, so nothing moves between steps; above or below the row
-only where there is no room beside it.
+Note, 6 December 2026: the panel, and every step after it, keeps off the dish's row. On a wide till
+the ⋮ panel opens beside the order column to the row's left, level with the row, moved up only as
+far as it must be to stay above Pay and Send; each step after it keeps the top of the one before,
+moved up only as far as it must be to fit. Every step is the same width, so all keep the same left
+edge; a taller step may sit higher than the one before it, and the steps after it stay there. With
+no room beside, it opens above the row where it fits, else below it above Pay and Send; with no room
+on any of those, it is placed as without the row. The owner chose the left side for middle dishes;
+the watcher cleared it for every row, to be shown to the owner before #5322 lands (A1762 PR 5b1,
+option (a)).
 
 ## Order of building
 
