@@ -1183,6 +1183,30 @@ it.each(["Save", "Cancel"])("%s clears a copied period address in place", async 
   expect(replace).toHaveBeenCalledTimes(1);
 });
 
+it("Ctrl-click leaves the Periods breadcrumb to the browser and keeps the editor open", async () => {
+  const el = await mount();
+  const editor = await edit(el, "p1");
+  const link = el.shadowRoot!.querySelector<HTMLAnchorElement>("a.parent")!;
+  expect(link.pathname).toBe("/periods");
+  const prevented: boolean[] = [];
+  const record = (event: MouseEvent) => {
+    prevented.push(event.defaultPrevented);
+    event.preventDefault();
+  };
+  window.addEventListener("click", record, { once: true });
+  try {
+    link.dispatchEvent(
+      new MouseEvent("click", { bubbles: true, cancelable: true, composed: true, ctrlKey: true }),
+    );
+    expect(prevented).toEqual([false]);
+    await el.updateComplete;
+    expect(location.pathname).toBe("/periods/period/p1");
+    expect(dialogOf(el)).toBe(editor);
+  } finally {
+    window.removeEventListener("click", record);
+  }
+});
+
 it("wraps a long single-word period heading within a phone's page", async () => {
   const old = [window.innerWidth, window.innerHeight] as const;
   try {
