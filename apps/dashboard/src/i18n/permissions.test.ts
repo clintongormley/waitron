@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { PERMISSION_TEXT } from "./permissions.js";
-import { en, es } from "./strings.js";
+import { catalogues, en, es } from "./strings.js";
 
 it.each(["sales", "reports", "people", "venue"])(
   "explains every %s permission in both interface languages",
@@ -15,9 +15,7 @@ it.each(["sales", "reports", "people", "venue"])(
   },
 );
 
-// Reopen bill on the till names this permission in these words ("issue corrective receipts and
-// invoices"), so the two change together.
-it("names the permission to correct an issued document as the till does", () => {
+it("names the permission to correct an issued document", () => {
   expect(PERMISSION_TEXT["sale.rectify"].label).toBe("permission.sale.rectify");
   expect(en["permission.sale.rectify"]).toBe("Issue corrective receipts and invoices");
   expect(en["permission.sale.rectify.help"]).toContain("a corrective receipt or invoice");
@@ -28,4 +26,14 @@ it("names the till's Refund action as the till does in Spanish", () => {
     expect(es[key], key).toContain("Devolución en el recibo de una caja");
     expect(es[key], key).not.toContain("Devolver dinero");
   }
+});
+
+// The server asks Take payments for the till's Reopen bill.
+it.each([
+  ["en-GB", "reopen a printed bill"],
+  ["es-ES", "reabre una cuenta impresa"],
+  ["ca-ES", "reobre un compte imprès"],
+  ["ca-ES-valencia", "reobri un compte imprés"],
+])("says in %s that Take payments also reopens a printed bill", (locale, words) => {
+  expect(catalogues[locale]!["permission.payment.take.help"]).toContain(words);
 });

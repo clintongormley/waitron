@@ -18,7 +18,7 @@ export const en = {
   "permission.payments.providers.manage.help":
     "Turn a card provider on or off on Modules. To open Modules, you also need Manage devices and printers; that permission covers connecting and disconnecting providers.",
   "permission.payment.take.help":
-    "Take payments and collect bills on the till, or close a bill for later payment. The device must also allow the payment method.",
+    "Take payments and collect bills on the till, reopen a printed bill, or close a bill for later payment. The device must also allow the payment method.",
   "permission.sale.void.help":
     "Void a recorded sale, cancel the receipt of a printed bill nothing was served on, or authorise recording that a party left without paying. Other staff can ask for your PIN approval.",
   "permission.sale.refund.help":
@@ -5330,7 +5330,7 @@ export const es: Record<StringKey, string> = {
   "permission.payments.providers.manage.help":
     "Activa o desactiva un proveedor de tarjetas en Módulos. Para abrir Módulos también necesitas Gestionar dispositivos e impresoras; ese permiso permite conectar y desconectar proveedores.",
   "permission.payment.take.help":
-    "Cobra ventas y cuentas en la caja, o cierra una cuenta para cobrarla más tarde. El dispositivo también debe permitir la forma de pago.",
+    "Cobra ventas y cuentas en la caja, reabre una cuenta impresa o cierra una cuenta para cobrarla más tarde. El dispositivo también debe permitir la forma de pago.",
   "permission.sale.void.help":
     "Anula una venta registrada o el ticket de una cuenta impresa en la que no se sirvió nada, o autoriza registrar que un grupo se ha ido sin pagar. Otros empleados pueden pedir tu autorización con PIN.",
   "permission.sale.refund.help":
