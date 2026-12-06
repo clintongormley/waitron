@@ -399,11 +399,11 @@ it("an unanswered number check blocks Back and Deny and cannot open settings aft
         resolve = yes;
       }),
   );
-  const { app, screen, deny } = await mount({
+  const { app, screen, deny, release } = await mount({
     joinRequests: async () => [{ ...request, returning: null, pairingBy: null }],
     checkDeviceJoinNumber: checks,
   });
-  q(screen, '[data-choice="47"]')!.click();
+  await userEvent.click(q(screen, '[data-choice="47"]')!.shadowRoot!.querySelector("button")!);
   await expect.poll(() => checks.mock.calls.length).toBe(1);
   try {
     for (const action of ["pair-cancel", "pair-deny"]) {
@@ -413,7 +413,9 @@ it("an unanswered number check blocks Back and Deny and cannot open settings aft
     }
     await userEvent.keyboard("{Escape}");
     await closeReportsDelivered();
-    expect(modal(screen)!.open).toBe(true);
+    expect(modal(screen)?.open).toBe(true);
+    expect(modal(screen, "add")?.open).toBe(true);
+    expect(release).not.toHaveBeenCalled();
     screen.remove();
     expect(app.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
     expect(deny).not.toHaveBeenCalled();
