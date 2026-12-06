@@ -298,7 +298,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
   },
   "service_zone.join_mismatch": {
     en: "Those tables are in different zones, so they cannot be joined",
-    es: "Esas mesas están en zonas de servicio distintas, así que no se pueden unir",
+    es: "Esas mesas están en zonas distintas, así que no se pueden unir",
   },
   "service_zone.closed": {
     en: "That area is closed now, so nothing new can be ordered there. Bills there can still be paid or moved.",

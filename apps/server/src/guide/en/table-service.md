@@ -55,7 +55,7 @@ To finish a €0.00 Counter set menu, choose **Pay**, then **Confirm payment**.
 
 Add an item before paying or sending an order.
 
-If **Send** disappears after a change to your service area’s payment settings,
+If **Send** disappears after a change to your zone’s payment settings,
 choose **Pay** to continue.
 
 If cash is refused while you pay an edited parked order, your edits stay in the basket.
