@@ -1,4 +1,11 @@
-import { compareDecimal, decimal } from "@waitron/shared";
+import {
+  compareDecimal,
+  decimal,
+  type BillSetMenuState,
+  type PendingDiscountView,
+} from "@waitron/shared";
+import type { BillEditExpected } from "../api/order-types.js";
+import type { StoredLines } from "../widgets/basket.js";
 import { isNetworkFailure, type TillApi } from "../api/client.js";
 import type { StaffMember } from "../api/device-session-api.js";
 import type { PartyBill, TableParty } from "../api/floor-api.js";
@@ -8,7 +15,7 @@ import type { TillSaleResult } from "../api/payments-api.js";
 import type { RefundableTender } from "../api/tender-refund-types.js";
 import { codeMessage } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
-import { cancelAmounts } from "../state/adjust-target.js";
+import { cancelAmounts, counterCancelAmounts } from "../state/adjust-target.js";
 import { isBillMoneyRefusal } from "../state/bill-payment.js";
 import type { BillDiscountsController } from "../state/bill-discounts-controller.js";
 import type { Adjusting, BillComposition, CancellingItem } from "../state/bill-windows.js";
@@ -25,6 +32,7 @@ import { refusalField } from "../widgets/adjustment-dialog.js";
 import type { CancelAmounts, CancelItemChoice } from "../state/cancel-answers.js";
 import type { GiveBackFill } from "../widgets/give-back-draft.js";
 import { approverRefusal } from "../widgets/supervisor-override-dialog.js";
+import { focusedControl, type FocusOpener } from "../widgets/return-focus.js";
 
 /** What a screen's `cancel-item` event names: the row to cancel, and what staff already said of it. */
 export type CancelItemDetail = Pick<
@@ -45,7 +53,7 @@ interface ItemCancellationHost {
   readonly operatorSession: number;
   readonly orderVisit: number;
   readonly screen: Screen;
-  readonly store: Pick<WorkingOrderStore, "id" | "loadGeneration">;
+  readonly store: Pick<WorkingOrderStore, "id" | "loadGeneration" | "revision">;
   readonly orderParty: TableParty | null;
   readonly activeTabId: string | undefined;
   readonly tabLines: readonly TabLine[];
@@ -79,6 +87,16 @@ interface ItemCancellationHost {
   notePartyRevision(partyId: string, revision: number): void;
   showTicket(billId: string, invoiceIssuedNow: boolean, settlement: SettlementDocument): void;
   reloadCounterOrder(billId: string, session: number): Promise<Reread>;
+  heldOrders(): readonly { id: string; partyId?: string | null }[];
+  counterExpectedEdit(billId: string): BillEditExpected | null;
+  /** The listing the Counter's basket adjusts (`adjustableListing`). */
+  counterListing(): StoredLines | null;
+  /** The Counter order's discounts as last read, with their revision, and its set menus. */
+  counterOrderRead(billId: string): {
+    read: { revision: number; discounts: readonly PendingDiscountView[] } | undefined;
+    setMenus: BillSetMenuState | undefined;
+  };
+  returnCounterFocus(open: CancellingItem): Promise<void>;
   rereadAmounts(billId: string, visit: number): Promise<void>;
   releaseCounterOrder(billId: string): void;
   refreshHeldAfterSale(): Promise<void>;
@@ -425,6 +443,7 @@ export class ItemCancellation {
         this.host.releaseCounterOrder(open.billId);
         await this.host.refreshHeldAfterSale();
       }
+      if (open.counter !== undefined) void this.host.returnCounterFocus(open);
       if (choice.outcome === "refund" && this.cancellationCurrent(open)) {
         await this.host.updateComplete;
         const fill = cancelRefundFill(open, choice, answer.refundLinks ?? []);
@@ -490,6 +509,97 @@ export class ItemCancellation {
     return cancelAmounts(dishes, lines, bill);
   }
 
+  /** The Counter's Cancel sheet for the sent dish or row `target`. `reopen`, after a refusal for a
+   * changed dish: the refusal to say, and the control that opened the sheet first. */
+  async openCounter(
+    target: { lineId: string | null; lineIds?: string[]; name: string },
+    reopen?: { refusal: string; opener: FocusOpener | undefined },
+  ): Promise<void> {
+    const opener = reopen === undefined ? focusedControl() : reopen.opener;
+    const billId = this.host.store.id;
+    const revision = this.host.store.revision;
+    if (!this.host.counterStillAdjustable({ orderId: billId, revision })) return;
+    const opening = {
+      bill: null,
+      partyId: this.host.heldOrders().find((order) => order.id === billId)?.partyId ?? null,
+      billId,
+      session: this.host.operatorSession,
+      visit: this.host.orderVisit,
+      api: this.host.api,
+      counter: {
+        load: this.host.store.loadGeneration,
+        revision: revision!,
+        expectedEdit: this.host.counterExpectedEdit(billId),
+      },
+      controller: new AbortController(),
+    };
+    this.host.cancelItemRead = opening;
+    this.host.errorKey = undefined;
+    const lineIds = target.lineIds === undefined ? {} : { lineIds: target.lineIds };
+    try {
+      const consent = await opening.api.getCancellation(
+        opening.partyId ?? { billId },
+        target.lineId!,
+        { signal: opening.controller.signal, ...lineIds },
+      );
+      if (this.host.cancelItemRead !== opening || !this.cancellationCurrent(opening)) return;
+      if (consent.billId !== billId) return;
+      const { read, setMenus } = this.host.counterOrderRead(billId);
+      const listing = this.host.counterListing();
+      const ids = target.lineIds ?? [target.lineId!];
+      const amounts = counterCancelAmounts(listing, ids, read, setMenus);
+      this.host.cancellingItem = {
+        ...opening,
+        id: ++this.host.cancelItems,
+        lineId: target.lineId!,
+        ...lineIds,
+        ...(amounts === undefined ? {} : { amounts }),
+        name: target.name,
+        unitPrecision: listing?.lines.find((line) => line.id === target.lineId)?.unitPrecision ?? 0,
+        consent,
+        refundableTenders: [],
+        busy: false,
+        refusal: reopen?.refusal ?? "",
+        ...(opener === undefined ? {} : { opener }),
+      };
+    } catch (error) {
+      if (this.host.cancelItemRead === opening && this.cancellationCurrent(opening))
+        this.host.errorKey = { code: (error as { code?: string })?.code ?? "server.internal" };
+    } finally {
+      if (this.host.cancelItemRead === opening) this.host.cancelItemRead = undefined;
+    }
+  }
+
+  /** Of `ids`, the dishes the Counter's basket lists for `billId` and can adjust. */
+  counterListed(billId: string, ids: readonly string[]): string[] {
+    const listing = this.host.counterListing();
+    if (listing?.orderId !== billId) return [];
+    return ids.filter((id) => listing.lines.some((line) => line.id === id));
+  }
+
+  /** After a refusal for a changed dish, the Counter's order read again and the sheet opened afresh
+   * on what is left of the row, its amounts worked out again, saying the refusal. */
+  async #reopenCounter(open: CancellingItem, code: string, said: string): Promise<void> {
+    this.host.cancellingItem = { ...open, busy: true, approval: undefined, refusal: "" };
+    const read = await this.host.reloadCounterOrder(open.billId, open.session);
+    const shown = this.host.cancellingItem;
+    if (this.host.cancelItemRead !== undefined || (shown !== null && shown.id !== open.id)) return;
+    const ids =
+      read === "read" ? this.counterListed(open.billId, open.lineIds ?? [open.lineId]) : [];
+    if (ids.length > 0)
+      await this.openCounter(
+        { lineId: ids[0]!, ...(ids.length > 1 ? { lineIds: ids } : {}), name: open.name },
+        { refusal: said, opener: open.opener },
+      );
+    if (this.host.cancellingItem?.id === open.id) this.closeCancelItem();
+    if (
+      ids.length === 0 &&
+      read === "read" &&
+      !this.host.hasLeftCounterOrder(open.billId, open.session)
+    )
+      this.host.errorKey = { code };
+  }
+
   async #refuseItemCancellation(
     open: CancellingItem,
     choice: CancelItemChoice,
@@ -534,6 +644,7 @@ export class ItemCancellation {
       code === "tab.cancel_context_changed" ||
       (code === "tab.free_item_with_dish" && reason === "not_listed")
     ) {
+      if (open.counter !== undefined) return void (await this.#reopenCounter(open, code, said));
       try {
         const members =
           open.counter === undefined

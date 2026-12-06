@@ -28,6 +28,8 @@ export interface CancelSheetView {
   cancelApproval: (event: Event) => void;
   /** Whether `open` is still the cancellation being shown. */
   showing: () => boolean;
+  /** After the Counter's sheet is dismissed: focus back to what opened it. */
+  dismissed: () => void;
 }
 
 /** Cancel… for a sent dish, as a step sheet with the PIN window over it: a table's where the dish's
@@ -71,7 +73,14 @@ export function cancelSheetView(view: CancelSheetView): TemplateResult {
     .amounts=${open.amounts}
     @cancel-item-choice=${choose}
     @cancel-item-reasons=${reasons}
-    @cancel-item-close=${step?.dismiss ?? close}
+    @cancel-item-close=${
+      step?.dismiss ??
+      (() => {
+        if (!view.showing()) return;
+        close();
+        view.dismissed();
+      })
+    }
     @cancel-item-back=${step?.back}
     @remove-discount=${view.removeBelowPaid}
   ></till-cancel-sheet>`;

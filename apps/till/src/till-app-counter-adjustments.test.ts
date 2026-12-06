@@ -3,6 +3,7 @@ import { deviceZonesFixture } from "../test/device-zones.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { WtStepSheet } from "@waitron/ui";
 import { page, userEvent } from "vitest/browser";
+import { tabbables } from "@waitron/ui/src/tabbable.js";
 import { offer as menuOffer, unit } from "../test/allergy-app-fixture.js";
 import { productUnit } from "./widgets/product-name.js";
 import {
@@ -2664,6 +2665,117 @@ describe("till-app: comping a stored counter order", () => {
         retrieveWorkingOrder: vi.fn().mockResolvedValue({ ...heldOrder(4), discounts: [discount] }),
       });
       expect(amountOf(sheet, "cancel.started_no_charge")).toBe("");
+    });
+
+    it("after a refusal for a changed dish, reads the order again and shows the amount it has now", async () => {
+      const changed = listing(5);
+      changed.lines = changed.lines.map((line) =>
+        line.id === "l-1" ? { ...line, unitPriceGross: "5.00" } : line,
+      );
+      const getCancellation = vi
+        .fn()
+        .mockResolvedValueOnce(counterCancellationRead())
+        .mockResolvedValue({ ...counterCancellationRead(5), billRevision: 5 });
+      const { el, sheet } = await opened({
+        getCancellation,
+        cancelItem: vi.fn().mockRejectedValue({ code: "tab.cancel_context_changed", status: 409 }),
+        retrieveWorkingOrder: vi
+          .fn()
+          .mockResolvedValueOnce(heldOrder(4))
+          .mockResolvedValue(heldOrder(5)),
+        getTabLines: vi.fn().mockResolvedValueOnce(listing(4)).mockResolvedValue(changed),
+      });
+      expect(amountOf(sheet, "cancel.started_no_charge")).toBe("−€6.00");
+      emit(sheet, "cancel-item-choice", {
+        lineId: "l-1",
+        quantity: "1",
+        outcome: "remove_charge",
+        consent: sheet.consent,
+      });
+      await flush(el, 8);
+      const message = () =>
+        cancelSheet(el)?.shadowRoot!.querySelector<WtStepSheet>("wt-step-sheet")?.message;
+      await expect.poll(message).toBe(codeMessage("tab.cancel_context_changed"));
+      await cancelSheet(el)!.updateComplete;
+      expect(getCancellation).toHaveBeenCalledTimes(2);
+      expect(cancelSheet(el)!.consent!.billRevision).toBe(5);
+      expect(amountOf(cancelSheet(el)!, "cancel.started_no_charge")).toBe("−€5.00");
+    });
+  });
+
+  describe("focus once the Counter's Cancel sheet closes", () => {
+    const cancelSheet = (el: TillApp) =>
+      el.shadowRoot!.querySelector<TillCancelSheet>("till-cancel-sheet");
+    async function openedByTap(overrides: Record<string, unknown> = {}) {
+      const el = await retrieved({
+        getCancellation: vi.fn().mockResolvedValue(counterCancellationRead()),
+        cancelItem: vi.fn().mockResolvedValue({ revision: 5 }),
+        ...overrides,
+      });
+      const opener = inBasket(el, '[data-cancel-line="0"]')!;
+      await userEvent.click(page.elementLocator(opener));
+      await flush(el);
+      await expect.poll(() => cancelSheet(el)).not.toBeNull();
+      return { el, opener };
+    }
+    const focused = () => {
+      let at = document.activeElement;
+      while (at?.shadowRoot?.activeElement) at = at.shadowRoot.activeElement;
+      return at;
+    };
+    const holds = (host: Node, node: Node | null) => {
+      for (let at = node; at; at = at.parentNode ?? (at instanceof ShadowRoot ? at.host : null))
+        if (at === host) return true;
+      return false;
+    };
+    const send = (el: TillApp) =>
+      emit(cancelSheet(el)!, "cancel-item-choice", {
+        lineId: "l-1",
+        quantity: "1",
+        outcome: "remove_charge",
+        consent: cancelSheet(el)!.consent,
+      });
+
+    it("goes back to the Cancel that opened it when Escape closes the sheet", async () => {
+      const { el, opener } = await openedByTap();
+      await userEvent.keyboard("{Escape}");
+      await flush(el, 4);
+      expect(cancelSheet(el)).toBeNull();
+      await expect.poll(() => basket(el).shadowRoot!.activeElement).toBe(opener);
+    });
+
+    it("goes back to the Cancel that opened it, drawn again, after a cancel that leaves the dish listed", async () => {
+      const { el, opener } = await openedByTap();
+      send(el);
+      await flush(el, 8);
+      expect(cancelSheet(el)).toBeNull();
+      expect(counter(el).store.revision).toBe(5);
+      const drawnAgain = inBasket(el, '[data-cancel-line="0"]')!;
+      expect(drawnAgain.getAttribute("aria-label")).toBe(opener.getAttribute("aria-label"));
+      await expect.poll(() => basket(el).shadowRoot!.activeElement).toBe(drawnAgain);
+    });
+
+    it("goes, as a closed window's does, to the first control the page offers once the dish is gone", async () => {
+      const gone = listing(5);
+      gone.lines = gone.lines.filter((line) => line.id !== "l-1");
+      const order = heldOrder(5);
+      const { el } = await openedByTap({
+        retrieveWorkingOrder: vi
+          .fn()
+          .mockResolvedValueOnce(heldOrder(4))
+          .mockResolvedValue({
+            ...order,
+            lines: order.lines.filter((line) => line.workingOrderLineId !== "l-1"),
+          }),
+        getTabLines: vi.fn().mockResolvedValueOnce(listing(4)).mockResolvedValue(gone),
+      });
+      send(el);
+      await flush(el, 8);
+      expect(cancelSheet(el)).toBeNull();
+      expect(inBasket(el, '[data-cancel-line="1"]')).toBeNull();
+      const first = [...tabbables(el.shadowRoot!)][0]!;
+      expect(first).toBeDefined();
+      await expect.poll(() => holds(first, focused())).toBe(true);
     });
   });
 
