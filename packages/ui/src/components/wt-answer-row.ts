@@ -70,10 +70,13 @@ export class WtAnswerRow extends LitElement {
       }
       [part~="end"] {
         display: flex;
-        grid-row: 1 / span 2;
+        grid-row: 1;
         grid-column: 2;
         align-items: center;
         gap: var(--wt-space-2);
+      }
+      [part~="description"] ~ [part~="end"] {
+        grid-row: 1 / span 2;
       }
       [part~="amount"] {
         font-size: calc((3 * var(--wt-font-size-md) + var(--wt-font-size-lg)) / 4);

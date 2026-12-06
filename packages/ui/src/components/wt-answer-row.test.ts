@@ -46,6 +46,21 @@ describe("a whole-row button", () => {
     expect(Math.abs(end.right - (el.getBoundingClientRect().right - 20))).toBeLessThan(1);
   });
 
+  const middle = (box: DOMRect) => (box.top + box.bottom) / 2;
+
+  it.each([
+    ['label="Take it off the bill" amount="−€17.50"', "label"],
+    ['label="Take it off the bill" mark="Manager"', "label"],
+    ['label="Started" description="Charge it" amount="€7.80"', "description"],
+  ])("centres the words and the end on the row's middle: %s", async (attributes, last) => {
+    const { el } = await row(attributes);
+    const words = part(el, "label")!.getBoundingClientRect();
+    words.height = part(el, last)!.getBoundingClientRect().bottom - words.top;
+    const rowMiddle = middle(button(el).getBoundingClientRect());
+    expect(Math.abs(middle(words) - rowMiddle)).toBeLessThan(1);
+    expect(Math.abs(middle(part(el, "end")!.getBoundingClientRect()) - rowMiddle)).toBeLessThan(1);
+  });
+
   it("draws no description, amount or mark it was not given", async () => {
     const { el } = await row('label="Entry error"');
     expect(part(el, "description")).toBeNull();
