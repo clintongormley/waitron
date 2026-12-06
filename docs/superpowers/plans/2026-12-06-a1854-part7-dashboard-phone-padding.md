@@ -27,6 +27,10 @@ wraps without leaving one word alone on its last line.
   4ffcd8484c) cut the phone gutter from 40 to 8 px "so tables have more room on a phone". The spec's
   F33 (owner's "All 34") gives back 4 px a side of those 32; the Products picture shows what a table
   loses, and the PR says so.
+- Watcher, 2026-12-07 00:42, (a): at phone width every dashboard data table reaches 4 px past the
+  12 px margin, set once by the shell and read by the shared table style, so tables keep their 374 px
+  at 390 px; #4463's one-line checks stay unchanged. Tables in a dialog do not reach out (the
+  implementer's call: a dialog did not narrow).
 - `docs/developers/design-system.md:6066-6069` ("Spacing rhythm") states the 8 px gutter
   (`--wt-space-2`); rewrite it to `--wt-space-3` (12 px) in the same commit.
 
