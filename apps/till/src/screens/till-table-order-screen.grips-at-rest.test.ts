@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { WtSelectingHeader } from "@waitron/ui";
-import { cleanupWidgets } from "../widgets/test-helpers.js";
+import { cleanupWidgets, resizeTestWindow } from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import { DraftStore } from "../state/draft-sync.js";
 import { current, groups, now } from "./till-table-order-screen.current-orders.test-helpers.js";
@@ -110,6 +110,7 @@ it("a focused box hides only its own row's grip, not an earlier row's in the sam
     },
   ]);
   const { el } = await mount({ draftStore: draft, currentOrders: current(), groups, now });
+  await resizeTestWindow(1280);
   el.style.width = "1280px";
   await resized(el);
   await baskets(el);

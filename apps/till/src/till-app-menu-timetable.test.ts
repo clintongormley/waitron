@@ -8,6 +8,7 @@ import {
   mountWidget,
   openTillMore,
   startCounterBasket,
+  resizeTestWindow,
 } from "./widgets/test-helpers.js";
 import { TillApp } from "./till-app.js";
 import { currentLocale, setLocale } from "./i18n/t.js";
@@ -1685,6 +1686,7 @@ describe("an open table's order", () => {
     // A narrow table's menu sheet draws no open period; side by side draws it.
     expect(opened.shadowRoot!.querySelector("[data-menu-sheet]")).not.toBeNull();
     expect(opened.shadowRoot!.querySelector("[data-service-open]")).toBeNull();
+    await resizeTestWindow(1280);
     host.style.width = "1280px";
     await resized(opened);
     expect(opened.shadowRoot!.querySelector("[data-service-open]")?.textContent?.trim()).toBe(

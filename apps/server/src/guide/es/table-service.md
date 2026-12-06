@@ -762,8 +762,7 @@ Pulsa **Reintentar** cuando aparezca.
 
 ## Tomar un pedido en un móvil {#phone-order}
 
-En un móvil, o en cualquier pantalla de mesa o de Mostrador de menos de 720 px de ancho, toca
-**Carta**, abajo en **Pedido**, para abrir la carta sobre el pedido. Una mesa se abre en **Carta** hasta que se ha
+En una ventana de menos de 800 píxeles de ancho, toca **Carta**, abajo en **Pedido**, para abrir la carta sobre el pedido. Una mesa se abre en **Carta** hasta que se ha
 enviado algo de la cuenta en pantalla, y desde entonces en **Pedido**.
 
 En **Carta**, un número sobre un plato indica cuántos hay de él entre tus platos nuevos. El botón
@@ -828,8 +827,8 @@ pedidos en 8 min». Cuando esa estación ya no admite pedidos, el plato se ve at
 «Cocina: no admite pedidos»: puedes añadir el plato igualmente, y entre tus platos nuevos, o en la
 cesta en el **Mostrador**, queda marcado «Cocina: no admite pedidos».
 
-**Lo último añadido**, abajo, muestra el último plato que has añadido en una pantalla de mesa o de
-Mostrador de menos de 720 px de ancho. En la mayoría de platos puedes cambiar ahí la cantidad o
+**Lo último añadido**, abajo, muestra el último plato que has añadido en una ventana de menos
+de 800 píxeles de ancho. En la mayoría de platos puedes cambiar ahí la cantidad o
 quitarlo; toca su nombre para cambiar sus detalles. En una pantalla más ancha lo muestra el pedido
 junto a la carta.
 

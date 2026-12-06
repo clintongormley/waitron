@@ -261,7 +261,7 @@ describe("Find a bill: where the Cash screen sits", () => {
 
   it.each([
     [1024, 768, 420],
-    [768, 1024, 400],
+    [800, 1024, 400],
   ])("at %i by %i the Cash screen takes the %i px pane on the right", async (w, h, pane) => {
     await pageAt(w, h);
     try {
@@ -278,8 +278,8 @@ describe("Find a bill: where the Cash screen sits", () => {
     }
   });
 
-  it("at 768 by 1024 in Spanish the pane keeps Back on one line beside the short title", async () => {
-    await pageAt(768, 1024);
+  it("at 800 by 1024 in Spanish the pane keeps Back on one line beside the short title", async () => {
+    await pageAt(800, 1024);
     try {
       setLocale("es-ES");
       const { el } = await mount();

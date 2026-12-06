@@ -4,7 +4,7 @@ import type { DeadEndAnswer } from "../api/drafts-api.js";
 import type { OrderGroup } from "../api/kitchen-api.js";
 import { DraftStore } from "../state/draft-sync.js";
 import { setLocale } from "../i18n/t.js";
-import { cleanupWidgets, pressTick } from "../widgets/test-helpers.js";
+import { cleanupWidgets, pressTick, resizeTestWindow } from "../widgets/test-helpers.js";
 import type { SubmitDraftDetail, TillTableOrderScreen } from "./till-table-order-screen.js";
 import {
   beer,
@@ -33,6 +33,7 @@ const action = (el: TillTableOrderScreen, kind: string) =>
   root(el).querySelector<HTMLElementTagNameMap["wt-button"]>(`[data-draft-action="${kind}"]`)!;
 async function arranged() {
   const { el, host } = await mount({ courses: [main] });
+  await resizeTestWindow(1280);
   host.style.width = "1280px";
   await resized(el);
   const draft = store(el);
@@ -172,6 +173,7 @@ it.each(["locked", "sending", "group-command", "permission", "other-store", "dis
 
 it("keeps the same direct actions when an outbox starts after earlier food was sent", async () => {
   const { el, host } = await mount({ groups: [held], courses: [main] });
+  await resizeTestWindow(1280);
   host.style.width = "1280px";
   await resized(el);
   const draft = store(el);
@@ -232,6 +234,7 @@ it.each(["send-all", "fire-selected"])(
   "%s maps the visible within-group order to its live line objects",
   async (kind) => {
     const { el, host } = await mount();
+    await resizeTestWindow(1280);
     host.style.width = "1280px";
     await resized(el);
     const draft = store(el);

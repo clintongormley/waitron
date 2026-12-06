@@ -2466,6 +2466,37 @@ describe("a handheld's zones", () => {
     return { el, screen: screen(), drafts };
   }
 
+  describe.each(["till", "phone-portrait"] as const)("window layout with %s startup", (layout) => {
+    afterEach(resetPage);
+
+    async function widen() {
+      await page.viewport(800, 760);
+      expect(window.innerWidth).toBe(800);
+    }
+
+    it("puts the table menu beside the draft at 800 px", async () => {
+      await pageAt(799, 760);
+      expect(window.innerWidth).toBe(799);
+      const { screen } = await openTable("garden", {}, false, layout);
+      const columns = () => screen.shadowRoot!.querySelector(".ordering.side-by-side");
+      expect(columns()).toBeNull();
+      await widen();
+      await expect.poll(columns).not.toBeNull();
+    });
+
+    it("puts the Counter menu beside the basket at 800 px", async () => {
+      await pageAt(799, 760);
+      expect(window.innerWidth).toBe(799);
+      const { el } = await mountHandheld(selection(["bar"], "bar"), layout);
+      await page.getByRole("button", { name: "New order", exact: true }).click();
+      const menu = () => counter(el)!.shadowRoot!.querySelector(".browsing");
+      await vi.waitFor(() => expect(menu()).not.toBeNull());
+      expect(menu()!.checkVisibility()).toBe(false);
+      await widen();
+      await expect.poll(() => menu()?.checkVisibility()).toBe(true);
+    });
+  });
+
   it.each([
     ["room", false],
     ["garden", true],

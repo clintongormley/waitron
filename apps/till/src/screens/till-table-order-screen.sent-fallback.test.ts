@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it } from "vitest";
 import { setLocale, t } from "../i18n/t.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import type { TillSentOrders } from "../widgets/sent-orders.js";
-import { cleanupWidgets } from "../widgets/test-helpers.js";
+import { cleanupWidgets, resizeTestWindow } from "../widgets/test-helpers.js";
 import { mount, resized } from "./till-table-order-screen.test-helpers.js";
 import {
   current,
@@ -38,6 +38,7 @@ it.each([false, true])(
         },
       ],
     });
+    await resizeTestWindow(1280);
     el.style.width = "1280px";
     await resized(el);
     const fallback = el.shadowRoot!.querySelector<HTMLElement>("[data-sent-fallback]");

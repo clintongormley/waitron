@@ -1,8 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { userEvent } from "vitest/browser";
 import { decimal, formatMoney } from "@waitron/shared";
 import { footPayAmount } from "../state/foot-amounts.js";
-import { cleanupWidgets, loadPhoneFont, PHONE_FONT, pressTick } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  loadPhoneFont,
+  PHONE_FONT,
+  pressTick,
+  resizeTestWindow,
+} from "../widgets/test-helpers.js";
 import type { TillBasket } from "../widgets/basket.js";
 import { setLocale, t } from "../i18n/t.js";
 import { DraftStore } from "../state/draft-sync.js";
@@ -66,6 +72,7 @@ async function inWindow(
     draftStore,
     ...over,
   });
+  await resizeTestWindow(width, height);
   host.style.width = `${width}px`;
   host.style.height = `${height}px`;
   host.style.overflowY = "auto";
@@ -403,7 +410,7 @@ describe("the selection foot shows only with a ticked new dish", () => {
 
     el.draftStore!.addProduct(beer, "1");
     await drawn(el);
-    expect(el.wide).toBe(width >= 768);
+    expect(el.wide).toBe(width >= 800);
     expect(root.querySelector("[data-order-dock] [data-selection-foot]")).toBeNull();
     await tickToSelect(el);
     expect(root.querySelector("[data-order-dock] [data-selection-foot]")).not.toBeNull();
@@ -442,7 +449,7 @@ describe("the dock stays at the window's bottom", () => {
       menus: menuOf([beer]),
       canSettle: false,
     });
-    expect(short.el.wide).toBe(width >= 720);
+    expect(short.el.wide).toBe(width >= 800);
     const shortScroller = orderScroller(short.el, short.host);
     expect(shortScroller.scrollHeight).toBeLessThanOrEqual(shortScroller.clientHeight + 1);
     await expectDockAtBottom(short.el, short.host);
@@ -473,9 +480,8 @@ describe("the dock stays at the window's bottom", () => {
   ])(
     "at %i × %i an opened row scrolls clear of the dock, by the dock alone",
     async (width, height) => {
-      await page.viewport(width, height);
       const { el, host: area } = await inWindow(width, height, long);
-      expect(el.wide).toBe(width >= 720);
+      expect(el.wide).toBe(width >= 800);
       // Side by side the order scrolls in its own pane, whose bottom is the dock's top.
       const host = orderScroller(el, area);
       host.scrollTop = 0;
@@ -503,6 +509,7 @@ describe("Order opens with its order clear of the dock", () => {
   it("on a short phone, scrolls the order below Back when its first row would be under the dock", async () => {
     const { el, host } = await mount({ products: dishes, menus: menuOf(dishes) });
     host.style.width = "390px";
+    await resizeTestWindow(390, 844);
     host.style.height = "245px";
     host.style.overflowY = "auto";
     await resized(el);
@@ -531,6 +538,7 @@ describe("Order opens with its order clear of the dock", () => {
       });
       host.style.setProperty("--wt-font-family", PHONE_FONT);
       host.style.width = "390px";
+      await resizeTestWindow(390, 844);
       host.style.height = "410px";
       host.style.overflowY = "auto";
       await resized(el);

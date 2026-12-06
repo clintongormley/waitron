@@ -12,7 +12,11 @@ import type { CurrentOrderRow, TabLine } from "../api/kitchen-api.js";
 import { es } from "../i18n/strings.js";
 import { setLocale, t } from "../i18n/t.js";
 import type { TillSentOrders } from "../widgets/sent-orders.js";
-import { cleanupWidgets, expectNoA11yViolations } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  expectNoA11yViolations,
+  resizeTestWindow,
+} from "../widgets/test-helpers.js";
 import { mount, resized } from "./till-table-order-screen.test-helpers.js";
 import {
   current,
@@ -137,6 +141,7 @@ async function openGrouped(kind: Kind, over: Partial<TillTableOrderScreen> = {},
     lines: numbers.flatMap((lineNo) => steakLines(`s-${lineNo}`, lineNo, kind)),
     ...over,
   });
+  await resizeTestWindow(1280);
   el.style.width = "1280px";
   await resized(el);
   const panel = el.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
@@ -281,6 +286,7 @@ it("A803 portion grouping: two identical unbound one-unit lines show as two rows
       steakLines(`s-${lineNo}`, lineNo, "fired").map((line) => ({ ...line, portion: false })),
     ),
   });
+  await resizeTestWindow(1280);
   el.style.width = "1280px";
   await resized(el);
   const panel = el.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
@@ -358,7 +364,10 @@ it("A803 portion grouping: a served row whose portions became ready at different
 async function openPartServed(
   over: Partial<TillTableOrderScreen> = {},
   served = 1,
-  place = (el: TillTableOrderScreen) => void (el.style.width = "1280px"),
+  place: (el: TillTableOrderScreen) => void | Promise<void> = async (el) => {
+    await resizeTestWindow(1280);
+    el.style.width = "1280px";
+  },
   note: string | null = null,
 ) {
   const kindOf = (lineNo: number): Kind => (lineNo <= served ? "served" : "fired");
@@ -383,7 +392,7 @@ async function openPartServed(
     lines: numbers.flatMap((lineNo) => steakLines(`s-${lineNo}`, lineNo, kindOf(lineNo))),
     ...over,
   });
-  place(el);
+  await place(el);
   await resized(el);
   const panel = el.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
   await panel.updateComplete;

@@ -8,6 +8,7 @@ import {
   paintedAt,
   resetPage,
   rgb,
+  resizeTestWindow,
 } from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import { DraftStore } from "../state/draft-sync.js";
@@ -70,6 +71,7 @@ async function orderedInWindow(
   { tickFirst = false } = {},
 ) {
   const { el, host } = await mount({ products: dishes, menus: menuOf(dishes), ...over });
+  await resizeTestWindow(width);
   host.style.width = `${width}px`;
   host.style.height = `${height}px`;
   host.style.overflowY = "auto";

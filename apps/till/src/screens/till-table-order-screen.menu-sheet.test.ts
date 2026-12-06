@@ -13,6 +13,7 @@ import {
   PHONE_FONT,
   placeGlyphsFractionally,
   shownLines,
+  resizeTestWindow,
 } from "../widgets/test-helpers.js";
 import "../widgets/till-shell.js";
 import type { PartyBill } from "../api/floor-api.js";
@@ -42,11 +43,7 @@ import {
   parkTouch,
 } from "../widgets/menu-cover.test-helpers.js";
 import { partyBill, switcherParty } from "./till-table-order-screen.bill-switcher.test-helpers.js";
-import {
-  DRAFT_SIDE_BY_SIDE_MIN_WIDTH,
-  type SubmitDraftDetail,
-  type TillTableOrderScreen,
-} from "./till-table-order-screen.js";
+import { type SubmitDraftDetail, type TillTableOrderScreen } from "./till-table-order-screen.js";
 import {
   beer,
   browser,
@@ -561,6 +558,7 @@ describe("till-table-order-screen: the menu sheet's Order foot", () => {
     expect(foot(el)!.querySelector("[data-menu-foot-new]")).toBeNull();
     expect(foot(el)!.getAttribute("icon")).toBe("chevron-down");
 
+    await resizeTestWindow(1280);
     host.style.width = "1280px";
     await resized(el);
     expect(foot(el)).toBeNull();
@@ -849,6 +847,7 @@ describe("till-table-order-screen: the menu sheet's header", () => {
 
     el.service = open;
     el.menus = [...el.menus, { ...el.menus[0]!, id: "menu-late", name: "Late", isDefault: false }];
+    await resizeTestWindow(800);
     host.style.width = "800px";
     await resized(el);
     for (const [line, colour] of Object.entries(lineColours)) {
@@ -882,6 +881,7 @@ describe("till-table-order-screen: the period line above the menu box", () => {
       zoneName: "Dining room",
       receiptEquipment: { id: "p1", name: "Bar receipt printer by the door", available: false },
     });
+    await resizeTestWindow(width);
     host.style.width = `${width}px`;
     await resized(el);
     const box = (selector: string) =>
@@ -947,6 +947,7 @@ describe("till-table-order-screen: the Menu's tile numbers", () => {
 
     await tap(el, "Croquettes");
     expect(number(el, "Croquettes")).toBe("1");
+    await resizeTestWindow(1280);
     host.style.width = "1280px";
     await resized(el);
     expect(store(el).lines).toHaveLength(1);
@@ -978,11 +979,13 @@ describe("till-table-order-screen: the menu across the side-by-side width", () =
     entry(pad)!.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "0.25" } }));
     await pad.updateComplete;
 
-    host.style.width = `${DRAFT_SIDE_BY_SIDE_MIN_WIDTH}px`;
+    host.style.width = "800px";
+    await resizeTestWindow(800);
     await resized(el);
     expect(browser(el)).toBe(before);
     expect(weigh(el)).toBe(pad);
     host.style.width = "390px";
+    await resizeTestWindow(390);
     await resized(el);
     await resized(el);
     expect(browser(el)).toBe(before);
@@ -997,6 +1000,7 @@ describe("till-table-order-screen: the menu across the side-by-side width", () =
   it("side by side draws no Last added and no bar under the menu, even once a dish is added", async () => {
     const { el, host } = await mount({ products: dishes, menus: menuOf(dishes) });
     host.style.width = "1280px";
+    await resizeTestWindow(1280);
     await resized(el);
     const bar = () => el.shadowRoot!.querySelector('[data-browsing] > [slot="footer"]');
     expect(bar()).toBeNull();
@@ -1007,6 +1011,7 @@ describe("till-table-order-screen: the menu across the side-by-side width", () =
     expect(el.shadowRoot!.querySelector("till-last-added")).toBeNull();
 
     host.style.width = "390px";
+    await resizeTestWindow(390);
     await resized(el);
     await resized(el);
     await showView(el, "menu", { ifShown: true });
@@ -1077,6 +1082,7 @@ describe("till-table-order-screen: the menu across the side-by-side width", () =
 
   async function widthTo(el: TillTableOrderScreen, host: HTMLElement, width: number) {
     host.style.width = `${width}px`;
+    await resizeTestWindow(width);
     await resized(el);
     await resized(el);
   }
@@ -1225,8 +1231,8 @@ describe("till-table-order-screen: notices that arrive while the sheet is up", (
     await el.updateComplete;
     expect(sheet(el)!.contains(el.shadowRoot!.querySelector("[data-print-problem]"))).toBe(true);
 
-    await page.viewport(DRAFT_SIDE_BY_SIDE_MIN_WIDTH, 844);
-    host.style.width = `${DRAFT_SIDE_BY_SIDE_MIN_WIDTH}px`;
+    await page.viewport(800, 844);
+    host.style.width = "800px";
     await resized(el);
     await resized(el);
     expect(sheet(el)).toBeNull();

@@ -5,7 +5,7 @@ import { DraftStore } from "../state/draft-sync.js";
 import type { TillBasket } from "../widgets/basket.js";
 import { scrollAreaOf } from "../widgets/row-text.js";
 import type { TillSentOrders } from "../widgets/sent-orders.js";
-import { cleanupWidgets } from "../widgets/test-helpers.js";
+import { cleanupWidgets, resizeTestWindow } from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import {
   baskets,
@@ -136,6 +136,7 @@ it("the only dish of the last new course, dropped on + New course, changes nothi
     { product: flan, quantity: "1", place: { kind: "new", slot: 1 } },
   ]);
   const { el } = await mount({ draftStore: draft });
+  await resizeTestWindow(1280);
   el.style.width = "1280px";
   await resized(el);
   await baskets(el);

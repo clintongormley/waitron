@@ -11,7 +11,12 @@ import { en, es } from "../i18n/strings.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { WorkingOrderStore } from "../state/working-order.js";
 import { setMenuProduct } from "../widgets/product-pick.js";
-import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  expectNoA11yViolations,
+  mountWidget,
+  resizeTestWindow,
+} from "../widgets/test-helpers.js";
 import { partyBill, switcherParty } from "./till-table-order-screen.bill-switcher.test-helpers.js";
 import type { AdjustDetail, TillTableOrderScreen } from "./till-table-order-screen.js";
 import {
@@ -196,6 +201,7 @@ it.each([
     el.addEventListener("order-dock-resized", (event) => {
       reported = (event as CustomEvent<number>).detail;
     });
+    await resizeTestWindow(width);
     host.style.width = `${width}px`;
     await resized(el);
     await showView(el, "order", { ifShown: true });

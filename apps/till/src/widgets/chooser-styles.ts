@@ -3,6 +3,8 @@ import { css, unsafeCSS } from "lit";
 /** The till's phone width. */
 export const PHONE_WIDTH = "(max-width: 40rem)";
 
+export const POS_WIDE = "(min-width: 800px)";
+
 /** A phone on its side. */
 export const LANDSCAPE_PHONE = "(max-height: 480px) and (orientation: landscape)";
 

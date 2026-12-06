@@ -2,12 +2,9 @@ import { storedDish, storedExtra } from "./till-table-order-screen.sent-fallback
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { page } from "vitest/browser";
 import { DraftStore } from "../state/draft-sync.js";
-import { cleanupWidgets } from "../widgets/test-helpers.js";
+import { cleanupWidgets, resizeTestWindow } from "../widgets/test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
-import {
-  DRAFT_SIDE_BY_SIDE_MIN_WIDTH,
-  type TillTableOrderScreen,
-} from "./till-table-order-screen.js";
+import { type TillTableOrderScreen } from "./till-table-order-screen.js";
 import {
   beer,
   browser,
@@ -54,6 +51,7 @@ describe("till-table-order-screen: browsing and the order by the screen's width"
 
   it("below the width, the menu sheet's Order foot and the order foot's Menu switch the views, with no Menu/Order switch on either, the sheet's foot counting the New order", async () => {
     const { el, host } = await mount();
+    await resizeTestWindow(390);
     host.style.width = "390px";
     await resized(el);
     await tap(el, "Beer");
@@ -103,6 +101,7 @@ describe("till-table-order-screen: browsing and the order by the screen's width"
       },
     ]);
     const { el, host } = await mount({ draftStore: draft, lines: [storedDish, storedExtra] });
+    await resizeTestWindow(390);
     host.style.width = "390px";
     await resized(el);
     await showView(el, "menu");
@@ -112,6 +111,7 @@ describe("till-table-order-screen: browsing and the order by the screen's width"
 
   it("an empty New order's menu sheet foot reads Order with no number", async () => {
     const { el, host } = await mount();
+    await resizeTestWindow(390);
     host.style.width = "390px";
     await resized(el);
 
@@ -127,7 +127,8 @@ describe("till-table-order-screen: browsing and the order by the screen's width"
 
   it("draws no Menu/Order switch on Menu or on Order, below the width or at it", async () => {
     const { el, host } = await mount();
-    host.style.width = `${DRAFT_SIDE_BY_SIDE_MIN_WIDTH - 1}px`;
+    await resizeTestWindow(799);
+    host.style.width = "799px";
     await resized(el);
     expect(shownView(el)).toBe("menu");
     expect(viewToggles()).toEqual([]);
@@ -135,7 +136,8 @@ describe("till-table-order-screen: browsing and the order by the screen's width"
     expect(shownView(el)).toBe("order");
     expect(viewToggles()).toEqual([]);
 
-    host.style.width = `${DRAFT_SIDE_BY_SIDE_MIN_WIDTH}px`;
+    await resizeTestWindow(800);
+    host.style.width = "800px";
     await resized(el);
     expect(viewToggles()).toEqual([]);
   });
@@ -146,6 +148,7 @@ describe("till-table-order-screen: browsing and the order by the screen's width"
       expect(t("table.view_menu")).not.toBe("Menu");
       expect(t("table.view_order")).not.toBe("Order");
       const { el, host } = await mount();
+      await resizeTestWindow(390);
       host.style.width = "390px";
       await resized(el);
       await tap(el, "Beer");
@@ -166,6 +169,7 @@ describe("till-table-order-screen: browsing and the order by the screen's width"
 
   it("gives each line's name the Order view's width at 390 px, so it is not broken letter by letter", async () => {
     const { el, host } = await mount();
+    await resizeTestWindow(390);
     host.style.width = "390px";
     await resized(el);
     await tap(el, "Beer");
@@ -192,6 +196,7 @@ describe("till-table-order-screen: browsing and the order by the screen's width"
       products: offered,
       menus: menuOf(offered, (product) => (product.id.startsWith("tapa") ? "Tapas" : undefined)),
     });
+    await resizeTestWindow(390);
     host.style.width = "390px";
     host.style.height = "500px";
     host.style.overflowY = "auto";
@@ -227,6 +232,7 @@ describe("till-table-order-screen: browsing and the order by the screen's width"
       name: `Tapa ${n}`,
     }));
     const { el, host } = await mount({ products: tapas, menus: menuOf(tapas) });
+    await resizeTestWindow(390);
     host.style.width = "390px";
     host.style.height = "500px";
     host.style.overflowY = "auto";
@@ -237,6 +243,7 @@ describe("till-table-order-screen: browsing and the order by the screen's width"
     await showView(el, "order", { scripted: true });
     await resized(el);
 
+    await resizeTestWindow(1280);
     host.style.width = "1280px";
     await resized(el);
     await resized(el);
@@ -250,6 +257,7 @@ describe("till-table-order-screen: browsing and the order by the screen's width"
     expect(shown(browsing(el))).toBe(true);
     expect(shown(draftPane(el))).toBe(true);
 
+    await resizeTestWindow(390);
     host.style.width = "390px";
     await resized(el);
     await resized(el);
@@ -267,13 +275,16 @@ describe("till-table-order-screen: browsing and the order by the screen's width"
 
   it("stays on Menu when it narrows again after widening on Menu", async () => {
     const { el, host } = await mount();
+    await resizeTestWindow(390);
     host.style.width = "390px";
     await resized(el);
     await tap(el, "Beer");
     expect(shownView(el)).toBe("menu");
 
+    await resizeTestWindow(1280);
     host.style.width = "1280px";
     await resized(el);
+    await resizeTestWindow(390);
     host.style.width = "390px";
     await resized(el);
     await resized(el);
@@ -285,7 +296,8 @@ describe("till-table-order-screen: browsing and the order by the screen's width"
 
   it("shows browsing and the draft side by side at the width and above, with no Order", async () => {
     const { el, host } = await mount();
-    host.style.width = `${DRAFT_SIDE_BY_SIDE_MIN_WIDTH}px`;
+    await resizeTestWindow(800);
+    host.style.width = "800px";
     await resized(el);
     await tap(el, "Beer");
 
@@ -299,12 +311,14 @@ describe("till-table-order-screen: browsing and the order by the screen's width"
 
   it("goes back to Order below the width, from side by side", async () => {
     const { el, host } = await mount();
+    await resizeTestWindow(1280);
     host.style.width = "1280px";
     await resized(el);
     await tap(el, "Beer");
     expect(viewToggles()).toEqual([]);
 
-    host.style.width = `${DRAFT_SIDE_BY_SIDE_MIN_WIDTH - 1}px`;
+    await resizeTestWindow(799);
+    host.style.width = "799px";
     await resized(el);
 
     expect(shownView(el)).toBe("menu");
@@ -324,6 +338,7 @@ describe("till-table-order-screen: browsing and the order by the screen's width"
       const cola = { ...beer, id: "cola", menuItemId: "offer-cola", name: "Cola" };
       const offered = [beer, flan, cola];
       const { el, host } = await mount({ lines: sent, products: offered, menus: menuOf(offered) });
+      await resizeTestWindow(390);
       host.style.width = "390px";
       host.style.height = "600px";
       host.style.overflowY = "auto";
@@ -345,6 +360,7 @@ describe("till-table-order-screen: browsing and the order by the screen's width"
 
   it("a screen drawn for a bill with sent lines opens on Order", async () => {
     const { el, host } = await mount({ lines: [storedDish] });
+    await resizeTestWindow(390);
     host.style.width = "390px";
     await resized(el);
 
@@ -355,6 +371,7 @@ describe("till-table-order-screen: browsing and the order by the screen's width"
 
   it("an open that lands with sent lines opens on Order, and with none on Menu", async () => {
     const { el, host } = await mount({ loading: true });
+    await resizeTestWindow(390);
     host.style.width = "390px";
     await resized(el);
     el.lines = [storedDish];
@@ -372,6 +389,7 @@ describe("till-table-order-screen: browsing and the order by the screen's width"
 
   it("a bill switch shows Menu", async () => {
     const { el, host } = await mount({ lines: [storedDish] });
+    await resizeTestWindow(390);
     host.style.width = "390px";
     await resized(el);
     await showView(el, "order");
@@ -391,6 +409,7 @@ describe("till-table-order-screen: browsing and the order by the screen's width"
       expect(shown(browsing(el))).toBe(true);
       expect(shown(draftPane(el))).toBe(true);
 
+      await resizeTestWindow(390);
       host.style.width = "390px";
       await resized(el);
       expect(shownView(el)).toBe("menu");

@@ -2,7 +2,7 @@ import axe from "axe-core";
 import { render } from "lit";
 import type { TillFloorScreen } from "../screens/till-floor-screen.js";
 import { commands, page, userEvent } from "vitest/browser";
-import { beforeEach, expect, vi, type Mock } from "vitest";
+import { beforeEach, expect, onTestFinished, vi, type Mock } from "vitest";
 import { applyTokens, setContentLanguages } from "@waitron/ui";
 import { normaliseDraftLines, DEFAULT_HOME_ORDER } from "@waitron/shared";
 import { SESSION_PERSON_REFUSAL } from "../api/client.js";
@@ -229,6 +229,22 @@ export function declareTouchScreen(points = 1): () => void {
 
 /** Vitest's own default frame, which `resetPage` puts back. */
 const DEFAULT_FRAME = [414, 896] as const;
+
+let restoreWindow = false;
+
+/** Sets the test's viewport without changing theme or page styles. */
+export async function resizeTestWindow(width: number, height = window.innerHeight): Promise<void> {
+  if (width === window.innerWidth && height === window.innerHeight) return;
+  if (!restoreWindow) {
+    const initial = [window.innerWidth, window.innerHeight] as const;
+    restoreWindow = true;
+    onTestFinished(async () => {
+      restoreWindow = false;
+      await page.viewport(...initial);
+    });
+  }
+  await page.viewport(width, height);
+}
 
 let pageStyle: HTMLStyleElement | undefined;
 

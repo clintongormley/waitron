@@ -6,7 +6,12 @@ import type { TableParty } from "../api/floor-api.js";
 import { DraftStore, DraftSync } from "../state/draft-sync.js";
 import type { OrderLine } from "../state/working-order.js";
 import type { TillBasket } from "../widgets/basket.js";
-import { cleanupWidgets, draftServer, pressTick } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  draftServer,
+  pressTick,
+  resizeTestWindow,
+} from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import { UNDO_LIMIT_MS, UNDO_SHOWN_MS } from "./draft-undo.js";
 import {
@@ -53,6 +58,7 @@ async function open(
   width = 1280,
 ) {
   const { el } = await mount({ draftStore, ...over });
+  await resizeTestWindow(width);
   el.style.width = `${width}px`;
   await resized(el);
   await settled(el);

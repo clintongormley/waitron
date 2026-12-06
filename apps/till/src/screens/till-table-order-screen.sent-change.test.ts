@@ -16,6 +16,7 @@ import {
   extraCount,
   extraStepButton,
   mountWidget,
+  resizeTestWindow,
 } from "../widgets/test-helpers.js";
 import {
   burger,
@@ -117,6 +118,7 @@ async function openRow(
     currentOrders: firedGroup3(over.currentOrders ?? current()),
     groups: firedGroups,
   });
+  await resizeTestWindow(1280);
   el.style.width = "1280px";
   await resized(el);
   const panel = el.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
@@ -177,6 +179,7 @@ async function heldOffersChange(lines: TabLine[]): Promise<boolean> {
     bills: [bill("open")],
     lines: lines.map((each) => ({ ...each, sentAt: null, firedAt: null })),
   });
+  await resizeTestWindow(1280);
   el.style.width = "1280px";
   await resized(el);
   const panel = el.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
@@ -472,6 +475,7 @@ async function openInApp(lines?: TabLine[], lineId = "l-flan") {
     lines === undefined ? {} : { lines },
   );
   const el = app.shadowRoot!.querySelector<TillTableOrderScreen>("till-table-order-screen")!;
+  await resizeTestWindow(1280);
   el.style.width = "1280px";
   await resized(el);
   const panel = el.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
@@ -970,13 +974,13 @@ it.each(["en", "es-ES"])(
   async (locale) => {
     setLocale(locale);
     const size = { width: window.innerWidth, height: window.innerHeight };
-    await page.viewport(390, 844);
     try {
       const el = await openRow({
         lines: [burgerLine({ optionSnapshots: [rare], note: null })],
         products: [flan, { ...burger, offeredModifiers: [wordyDoneness, sides] }],
       });
       el.style.width = "390px";
+      await page.viewport(390, 844);
       await resized(el);
       const picker = q<TillModifierPicker>(el, "till-modifier-picker")!;
       await picker.updateComplete;

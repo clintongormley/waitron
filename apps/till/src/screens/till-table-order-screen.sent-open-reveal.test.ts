@@ -234,12 +234,12 @@ describe("on a handheld with room for about one row above the dock", () => {
       const { el, host } = await onOrder(
         width,
         height,
-        width >= 720 ? noted : notedNarrow,
-        width >= 720 ? 0 : narrowInset,
+        width >= 800 ? noted : notedNarrow,
+        width >= 800 ? 0 : narrowInset,
         PHONE_FONT,
       );
       const n = 4;
-      expect(el.wide).toBe(width >= 720);
+      expect(el.wide).toBe(width >= 800);
       await lastShowing(el, host, n);
       if (el.wide) {
         const area = expectPaneHoldsARow(el, n + 1);
@@ -297,11 +297,11 @@ describe("on a handheld with room for about one row above the dock", () => {
         width,
         height,
         withGroup(4),
-        width >= 720 ? 0 : narrowInset,
+        width >= 800 ? 0 : narrowInset,
         PHONE_FONT,
       );
       const n = 4;
-      expect(el.wide).toBe(width >= 720);
+      expect(el.wide).toBe(width >= 800);
       await lastShowing(el, host, n);
       if (el.wide) {
         const area = expectPaneHoldsARow(el, n + 1);
@@ -331,11 +331,11 @@ describe("on a handheld with room for about one row above the dock", () => {
         width,
         height,
         dishes,
-        width >= 720 ? 0 : narrowInset,
+        width >= 800 ? 0 : narrowInset,
         PHONE_FONT,
       );
       const n = 4;
-      expect(el.wide).toBe(width >= 720);
+      expect(el.wide).toBe(width >= 800);
       await lastShowing(el, host, n);
       const before = host.scrollTop;
       if (el.wide) {

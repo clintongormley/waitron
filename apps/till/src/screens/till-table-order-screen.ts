@@ -58,15 +58,12 @@ import {
 import type { TillBasket } from "../widgets/basket.js";
 import type { DraftScope, LeaveCoordinator, LeaveReason, WtDialog } from "@waitron/ui";
 import { LitElement, type PropertyValues, type TemplateResult, html, nothing, render } from "lit";
-import { LANDSCAPE_PHONE } from "../widgets/chooser-styles.js";
+import { LANDSCAPE_PHONE, POS_WIDE } from "../widgets/chooser-styles.js";
+import { MediaQueryController } from "../state/media-query-controller.js";
 import { customElement, property, state } from "lit/decorators.js";
 import { trackDialog } from "../widgets/track-dialog.js";
 import { tableActionPanel, tableActionStep } from "./table-action-panel.js";
-import {
-  DRAFT_SIDE_BY_SIDE_MIN_WIDTH,
-  orderSheetInsets,
-  placeOrderPanels,
-} from "./table-action-panel-placement.js";
+import { orderSheetInsets, placeOrderPanels } from "./table-action-panel-placement.js";
 import { tableBillPrintPanel } from "./table-bill-print-panel.js";
 import { keyed } from "lit/directives/keyed.js";
 import { repeat } from "lit/directives/repeat.js";
@@ -206,7 +203,6 @@ import {
   SelectionFootFocus,
   ShortWindow,
   TickedRowKept,
-  WideProbe,
 } from "./order-columns.js";
 import { DraftUndo, undoBar } from "./draft-undo.js";
 import "../widgets/party-name-dialog.js";
@@ -327,10 +323,6 @@ import {
   draftBillDue,
   retryBillBalance,
 } from "./bill-money-notice.js";
-
-/** The screen's own width, in CSS pixels, from which browsing and the order show side by side.
- * Narrower, one shows at a time. */
-export { DRAFT_SIDE_BY_SIDE_MIN_WIDTH };
 
 /** Group `lineIndexes` refer to `sent`, which may be only part of `store.lines`. */
 export interface SubmitDraftDetail {
@@ -899,7 +891,15 @@ export class TillTableOrderScreen extends LitElement {
   readonly #readOrderSheetInsets = () => this.orderSheetInsets;
   /** Below that width, which of browsing and the order is shown. */
   @state() private view: "menu" | "order" = "menu";
-  readonly #wideProbe = new WideProbe(this, (wide) => this.#measure(wide));
+  readonly #wideWindow = new MediaQueryController(this, POS_WIDE, (wide) => this.#measure(wide));
+  #paneWidth?: number;
+  readonly #paneResize = new ResizeObserver(([entry]) => {
+    const width = entry!.contentRect.width;
+    if (this.#paneWidth === width) return;
+    this.#paneWidth = width;
+    this.#opening.placeWhenDrawn();
+    this.#orderPaneResized();
+  });
   #dockSizing?: ResizeObserver;
   #sizedDock?: HTMLElement;
   #sizedDockHolder?: HTMLElement;
@@ -1390,11 +1390,14 @@ export class TillTableOrderScreen extends LitElement {
     this.#dockHeard = this.parentNode ?? undefined;
     this.requestUpdate();
     this.#watchDraft();
-    this.#wideProbe.measure();
+    this.#measure(this.#wideWindow.matches);
+    this.#paneResize.observe(this);
     if (this.hasUpdated) this.#watchOrderRead();
   }
 
   override disconnectedCallback(): void {
+    this.#paneResize.disconnect();
+    this.#paneWidth = undefined;
     this.#draftPreview.follow();
     this.#stopOrderRead?.();
     this.#stopOrderRead = undefined;
@@ -1435,11 +1438,15 @@ export class TillTableOrderScreen extends LitElement {
     void this.updateComplete.then(() => {
       if (carried !== undefined && this.view === "menu")
         carryBrowsingScroll(this, this.renderRoot, carried);
-      if (this.wide) noteWideMenu(this.renderRoot);
-      this.#placeOrderPanels();
-      this.#dispatch("order-pane-resized", {});
-      void this.#revealOpenRowAgain();
+      this.#orderPaneResized();
     });
+  }
+
+  #orderPaneResized(): void {
+    if (this.wide) noteWideMenu(this.renderRoot);
+    this.#placeOrderPanels();
+    this.#dispatch("order-pane-resized", {});
+    void this.#revealOpenRowAgain();
   }
 
   /** Brings an open row back above the dock after the screen's width changes. The dock was measured
@@ -1789,13 +1796,17 @@ export class TillTableOrderScreen extends LitElement {
     }
     // A bill switch is left on Menu: the app moves `orderId` before it reads the new bill's lines.
     const opened = this.hasUpdated ? changed.get("loading") === true : true;
-    if (opened && !this.loading) this.#opening.opened();
-    if (opened && !this.loading && !this.wide) {
-      this.view =
-        this.lines.length > 0 || (this.embedded && this.activeTableId === undefined)
-          ? "order"
-          : "menu";
-      this.#clearTopDue = this.view === "order";
+    if (opened && !this.loading) {
+      // A table opened in short landscape needs its bill controls in reach first.
+      if (this.activeTableId === undefined || !this.#shortWideHandheld()) this.#opening.opened();
+      if (this.wide) {
+        this.#orderBeforeWide = this.lines.length > 0;
+      } else {
+        const opensOnOrder =
+          this.lines.length > 0 || (this.embedded && this.activeTableId === undefined);
+        this.view = opensOnOrder ? "order" : "menu";
+        this.#clearTopDue = opensOnOrder;
+      }
     }
     // The app re-points this screen at whichever party holds the table, so a window opened for the
     // old party would otherwise save to the new one. A screen drawn afresh counts its first party as
@@ -2323,10 +2334,8 @@ export class TillTableOrderScreen extends LitElement {
     this.dispatchEvent(new CustomEvent("pay-tab", { detail, bubbles: true, composed: true }));
   }
 
-  /** One probe across both views, because {@link WideProbe} watches the element it first finds. */
   override render() {
-    return html`<div class="width-probe"></div>
-      ${this.loading ? this.#loadingScreen() : this.#orderScreen()}`;
+    return this.loading ? this.#loadingScreen() : this.#orderScreen();
   }
 
   #orderScreen(): TemplateResult {
@@ -3728,13 +3737,9 @@ export class TillTableOrderScreen extends LitElement {
 
   #clearTopDue = false;
 
-  /** Before the width observer runs, scrolling to the dishes can hide the bill and allergy controls. */
+  /** In short landscape, scrolling to the dishes can hide the bill and allergy controls. */
   #shortWideHandheld(): boolean {
-    return (
-      this.embedded &&
-      matchMedia(LANDSCAPE_PHONE).matches &&
-      this.getBoundingClientRect().width >= DRAFT_SIDE_BY_SIDE_MIN_WIDTH
-    );
+    return this.embedded && matchMedia(`${POS_WIDE} and ${LANDSCAPE_PHONE}`).matches;
   }
 
   #clearOrderTopOnceDrawn(): Promise<void> {

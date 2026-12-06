@@ -38,7 +38,6 @@ import { currentLocale, differentPeopleText, setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
 import { es } from "./i18n/strings.js";
 import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js";
-import { DRAFT_SIDE_BY_SIDE_MIN_WIDTH } from "./screens/till-table-order-screen.js";
 import type { TillMenuBrowser } from "./widgets/menu-browser.js";
 import type { TillUnpaidDepartureDialog } from "./widgets/unpaid-departure-dialog.js";
 import type { TillSupervisorOverrideDialog } from "./widgets/supervisor-override-dialog.js";
@@ -2634,10 +2633,7 @@ describe("A803 name bill", () => {
           setBillName: vi.fn().mockRejectedValue({ code: "draft.taken_over", ownerName: "Bea" }),
         });
         const order = await openPartyTable(el);
-        // The screen measures its width after it is drawn; refuse only once it has.
-        await expect
-          .poll(() => (order as unknown as { wide: boolean }).wide)
-          .toBe(width >= DRAFT_SIDE_BY_SIDE_MIN_WIDTH);
+        await expect.poll(() => (order as unknown as { wide: boolean }).wide).toBe(width >= 800);
         beaDraftOnTab();
 
         emit(order, "name-bill", { billId: "wo-4", name: "Clint" });

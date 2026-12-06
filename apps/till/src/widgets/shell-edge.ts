@@ -44,18 +44,11 @@ export const shellEdgeStyles = css`
     margin-block-end: calc(-1 * var(--wt-page-padding, 0px));
   }
 
-  /* Upright, a bar under the region has already taken the region to the window's sides
-     (floor-bar.ts), so the Counter's body stays in it and is not padded back. Its width probe
-     leaves the page's padding each side, so it still switches at the same window width. The
-     inset does not wait for the edge mark, which the shell sets only after the Counter has
-     connected and measured. */
+  /* The portrait floor bar already extends the region to the window's sides. */
   @media (orientation: portrait) {
     :host([data-order-edge="counter"]) .shell:has(> .floor-controls) > .region > .body {
       margin-inline: 0;
       --wt-screen-edge: 0px;
-    }
-    .shell:has(> .floor-controls) > .region > .body > slot::slotted(till-counter-screen) {
-      --wt-wide-probe-inset: var(--wt-page-padding, 0px);
     }
   }
 `;

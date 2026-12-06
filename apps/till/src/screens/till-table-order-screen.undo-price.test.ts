@@ -5,7 +5,13 @@ import type { TillApi } from "../api/client.js";
 import type { DraftPreview } from "../api/drafts-api.js";
 import { DraftStore, DraftSync } from "../state/draft-sync.js";
 import type { TillBasket } from "../widgets/basket.js";
-import { cleanupWidgets, draftServer, partyBillOf, pressTick } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  draftServer,
+  partyBillOf,
+  pressTick,
+  resizeTestWindow,
+} from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import { UNDO_SHOWN_MS } from "./draft-undo.js";
 import { switcherParty } from "./till-table-order-screen.bill-switcher.test-helpers.js";
@@ -62,6 +68,7 @@ async function open(store: DraftStore, discounts: PendingDiscountView[]) {
     billEdit: { billId: "wo-4", editorVersion: 0, draftId: "draft-1", draftRevision: 2 },
     routingRevision: 2,
   });
+  await resizeTestWindow(1280);
   el.style.width = "1280px";
   await resized(el);
   await settled(el);

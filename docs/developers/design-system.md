@@ -1696,8 +1696,8 @@ Ticking a new dish replaces those buttons with a bin for the ticked dishes. The 
 bar. The pay-first case in `till-table-order-screen.order-foot.test.ts` checks the narrow foot and
 the whole round passed to Pay.
 
-**The table order side by side (till redesign 12a).** From 720 px of the screen's own width (a
-768 px window, less the page's 24 px padding each side) the table screen is two columns
+**The table order side by side (till redesign 12a).** At a window width of 800 CSS px or more
+(`POS_WIDE`), the table screen has two columns
 (`.screen.columns`, `apps/till/src/screens/order-columns.ts`): the menu, taking the rest, and the
 order column, 420 px wide, or 400 px when the window is upright (`--order-column-width`). The order
 column starts with the 56 px order bar, flush with the top edge. Back returns to Floor or, if the
@@ -1714,7 +1714,7 @@ above a 1 px `--wt-color-border` divider. The allergy's words scroll in their ow
 window because the kitchen may be missing the ticket. The dining choice and bill notice
 (`[data-bill-gone]`) scroll with the dishes. The order shows the allergy line only when someone
 has recorded an allergy. Open **Allergies** from the table name to record an answer or edit it.
-Change can take focus back after the width crosses 768 px.
+Change can take focus back after the window crosses 800 px.
 The menu and order pane scroll independently. The bar and dock stay in place from the first row to
 the last. The wide status notice sits above the dock, at the trailing edge so the dish checkboxes
 stay in reach. On a narrow phone the status notice opens below allergy Change. The order column
@@ -1749,7 +1749,7 @@ recorded allergy are the first part of the order pane and scroll with the rows. 
 are shown in full there. `ShortWindow` reopens a bill menu or restores focus when its controls move
 between the top of the column and the scroll area. `.layout` and
 `.ordering` draw no box of their own, so the menu and the order stay the same elements when the
-width crosses. The Counter (till redesign 12c) switches at the same 768 px window, upright too,
+width crosses. The Counter (till redesign 12c) uses the same 800 px window width
 and shares the order column (`orderColumnShared`): its width, its reach to the window's right edge,
 the 56 px Pay and Send with 16 px words and `KeyboardBand`; it keeps its own cells. Its column ends
 at the top of the bottom bar the shell draws under the Counter, and the venue's logo, when one is
@@ -1760,8 +1760,8 @@ then held under it, as the table order's is. What the app draws above the shell,
 line, is never covered. Its head under `KeyboardBand` is the ticket's bar and the total's own line,
 which scroll with the rows while the keyboard leaves them too little room (guard:
 `till-counter-screen.wide.test.ts`, weaker than the sentence: it mounts the real `till-shell` on a
-till with a counter zone, as the app does, and checks the switch at 767 and 768 px windows both
-ways up, the column's width and right edge and its foot ending at the bar's top with Pay taking a
+till with a counter zone, as the app does, and checks focus through a resize, the menu's room at
+800 px, the column's width and right edge and its foot ending at the bar's top with Pay taking a
 tap at 1280 × 800, 844 × 390 and 800 × 1280; of `KeyboardBand` it checks, at 1280 × 640 with no
 logo and under the logo, Pay and Send above the keyboard and the dish added shown whole; under the
 logo, the grid at the shell's top with a tap on the logo's header missing it at 479 px showing, and
@@ -1771,7 +1771,7 @@ grid, and a notice arriving while the keyboard is up moving the grid under it, t
 once removed, the grid back at the shell's top, with the logo's header not hit). Guards:
 `till-table-order-screen.wide.test.ts`, weaker than the paragraph: it mounts the real
 `till-shell`, and checks the column's width and edges
-at 1280 × 800 and 800 × 1280, the 767 and 768 px windows, the bar staying in place with the
+at 1280 × 800 and 800 × 1280, menu scroll through a resize, the bar staying in place with the
 order scrolled, the bar and bill line at 1280 × 800 in English and Spanish (with the line under them, at most 126 px,
 against frame m's about 122), the printing problem pinned under the bill line across the column and
 the line under the head, what stays and what scrolls with the rows, the gap under an opened last row at 1280 × 800 and 844 × 390 and under an added
@@ -1841,8 +1841,7 @@ after a search, and staying where it was moved when another menu or a section wa
 a set menu was opened.
 
 **Table screen below the width: the rising menu, its Order foot and tile numbers (A797 slice 10).**
-Below `DRAFT_SIDE_BY_SIDE_MIN_WIDTH` (720 px of the screen's own width) the table screen is not
-side by side, and its `view` state says whether Menu or Order is shown. On Menu, browsing rises as a
+Below a window width of 800 CSS px, the table screen's `view` state chooses Menu or Order. On Menu, browsing rises as a
 sheet over the order (`[data-menu-sheet]`, a rising `wt-full-screen-panel` from
 `apps/till/src/screens/table-menu-sheet.ts`), below the till's top bar; on Order the sheet is
 hidden, never removed. Side by side the same element is laid out as a plain column, so the menu
@@ -8926,7 +8925,9 @@ out the change as the cash less that amount, a short amount disables the button 
 box.
 Find a bill's Cash, for a bill still owed, opens the same screen at what the bill still owes, with
 "‹ Find a bill" as its Back, and works out the change and refuses short cash the same way; at €0.00
-there is no Cash screen and Collect takes it at once. Both share the screen's host,
+there is no Cash screen and Collect takes it at once. Cash Pay takes the right column at a
+window width of at least 800 CSS px. It fills the window below that width and in short landscape
+(maximum height 480 CSS px). Both share the screen's host,
 `CashPayHost` in `widgets/cash-pay.ts`, and the check made at the press, `cashCheck`. The host
 focuses the screen's keypad when Cash opens and, when it closes, the control that opened it; Cash
 stays up, disabled, while its payment is sent. On Find a bill, a send that ends with no answer

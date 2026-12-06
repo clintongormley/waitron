@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import type { WtRowActions } from "@waitron/ui";
 import { setLocale } from "../i18n/t.js";
-import { cleanupWidgets } from "../widgets/test-helpers.js";
+import { cleanupWidgets, resizeTestWindow } from "../widgets/test-helpers.js";
 import type { TillSentOrders } from "../widgets/sent-orders.js";
 import { DraftStore } from "../state/draft-sync.js";
 import { current, groups, now } from "./till-table-order-screen.current-orders.test-helpers.js";
@@ -17,6 +17,7 @@ afterEach(() => {
 });
 async function open(over: Partial<TillTableOrderScreen> = {}) {
   const { el } = await mount({ currentOrders: current(), groups, now, ...over });
+  await resizeTestWindow(1280);
   el.style.width = "1280px";
   await resized(el);
   const panel = el.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;

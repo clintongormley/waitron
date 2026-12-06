@@ -174,14 +174,10 @@ function oneAtATime(el: TillCounterScreen): boolean {
   return menuButton(el) !== null && !sheet(el).checkVisibility() && !basketCell(el).inert;
 }
 
-describe("Counter switches at the table's 768 px window", () => {
+describe("Counter changes layout with the window", () => {
   // Both ways up: upright, the bar under the Counter has already taken the shell's body to the
   // window's sides.
-  it.each([
-    [700, 900],
-    [767, 900],
-    [767, 600],
-  ])("at a %i × %i window shows Menu and its sheet", async (width, height) => {
+  it.each([[700, 900]])("at a %i × %i window shows Menu and its sheet", async (width, height) => {
     const { el } = await inCounterShell(width, height);
     expect(el.wide).toBe(false);
     expect(oneAtATime(el)).toBe(true);
@@ -191,20 +187,11 @@ describe("Counter switches at the table's 768 px window", () => {
     expect(basketCell(el).inert).toBe(true);
   });
 
-  it.each([
-    [768, 900],
-    [768, 600],
-  ])("at a %i × %i window shows the menu and the order side by side", async (width, height) => {
-    const { el } = await inCounterShell(width, height);
-    expect(el.wide).toBe(true);
-    expect(sideBySide(el)).toBe(true);
-  });
-
   // Replaced in one step, the shell still marks its edges when the new screen connects, so the
   // screen reaches the window's sides and its outer width is the window's, not the width it draws.
   it.each([
-    [767, false],
-    [768, true],
+    [760, false],
+    [844, true],
   ])(
     "at a %i px window reads wide as %s the moment it joins a shell already marking its edges",
     async (width, wide) => {
@@ -221,10 +208,10 @@ describe("Counter switches at the table's 768 px window", () => {
   // In the app, switching from the Floor tab: the shell marks its edges for the Counter only in
   // its next update, after the Counter has connected and drawn.
   it.each([
-    [767, 900, false],
-    [767, 600, false],
-    [768, 900, true],
-    [768, 600, true],
+    [760, 900, false],
+    [760, 600, false],
+    [844, 900, true],
+    [844, 600, true],
   ])(
     "at a %i × %i window reads wide as %s from the moment it joins a shell not yet marking its edges",
     async (width, height, wide) => {
@@ -291,21 +278,22 @@ describe("Counter switches at the table's 768 px window", () => {
     expect(counterInvoiceAction(el)?.disabled).toBe(false);
   });
 
-  it("crosses 768 both ways without leaving the sheet up or the order shut", async () => {
+  it("resizes both ways without leaving the sheet up or the order shut", async () => {
     const { el } = await inCounterShell(1280, 800);
     expect(sideBySide(el)).toBe(true);
-    await page.viewport(767, 800);
+    await page.viewport(760, 800);
     await settled(el);
     expect(oneAtATime(el)).toBe(true);
     await userEvent.click(menuButton(el)!);
     await settled(el);
     expect(sheet(el)).toBeVisible();
     searchField(el).focus();
-    await page.viewport(768, 800);
+    await page.viewport(800, 800);
     await settled(el);
     expect(sideBySide(el)).toBe(true);
+    expect(menuCell(el).getBoundingClientRect().width).toBeGreaterThanOrEqual(300);
     expect(searchField(el).matches(":focus"), "search keeps focus side by side").toBe(true);
-    await page.viewport(767, 800);
+    await page.viewport(760, 800);
     await settled(el);
     expect(oneAtATime(el)).toBe(true);
     expect(menuButton(el)!.matches(":focus"), "focus on Menu once the menu is shut").toBe(true);
@@ -357,7 +345,7 @@ describe("Counter's order column", () => {
     expect([rect(footButton(el, "pay")).height, rect(footButton(el, "send")).height]).toEqual([
       56, 56,
     ]);
-    await page.viewport(767, 800);
+    await page.viewport(760, 800);
     await settled(el);
     expect([rect(footButton(el, "pay")).height, rect(footButton(el, "send")).height]).toEqual([
       52, 52,

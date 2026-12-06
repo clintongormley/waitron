@@ -714,8 +714,7 @@ Tap **Try again** when it appears.
 
 ## Take an order on a phone {#phone-order}
 
-On a phone, or any table or Counter screen narrower than 720 px, tap **Menu** at the bottom of
-**Order** to bring the menu up over the order. A table opens on **Menu** until something has been sent on the
+In a window narrower than 800 pixels, tap **Menu** at the bottom of **Order** to bring the menu up over the order. A table opens on **Menu** until something has been sent on the
 bill on screen, then on **Order**.
 
 On **Menu**, a number on a dish says how many of it are among your new dishes. The **Order** button
@@ -775,8 +774,8 @@ Once that station has stopped, the dish fades and the line says "Kitchen closed"
 the dish, and among your new dishes, or in the basket at the **Counter**, it is marked "Kitchen
 closed".
 
-**Last added**, at the bottom, shows the dish you added last on a table or Counter screen narrower
-than 720 px. For most dishes you can change the number there, or remove it; tap its name to change
+**Last added**, at the bottom, shows the dish you added last when the window is narrower than
+800 pixels. For most dishes you can change the number there, or remove it; tap its name to change
 its details. On a wider screen the order beside the menu shows it instead.
 
 ## Set menus {#set-menus}

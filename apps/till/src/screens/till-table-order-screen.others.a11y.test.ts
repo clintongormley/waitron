@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, it } from "vitest";
-import { cleanupWidgets, expectNoA11yViolations } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  expectNoA11yViolations,
+  resizeTestWindow,
+} from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import { DraftStore } from "../state/draft-sync.js";
 import type { OtherDraft, TillTableOrderScreen } from "./till-table-order-screen.js";
@@ -64,6 +68,7 @@ describe.each(["light", "dark"] as const)(
         },
         theme,
       );
+      await resizeTestWindow(1280);
       mounted.host.style.width = "1280px";
       await resized(mounted.el);
       await settled(mounted.el);
