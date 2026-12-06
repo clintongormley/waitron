@@ -1,5 +1,15 @@
 import { page, userEvent } from "vitest/browser";
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+  type Mock,
+} from "vitest";
 import { html } from "lit";
 import type { CardProviderPanel } from "@waitron/dashboard-kit";
 import { createRequest, LiveData, registerCatalogue, type FetchLike } from "@waitron/dashboard-kit";
@@ -18,7 +28,7 @@ import {
 } from "@waitron/ui/src/test-helpers.js";
 import "./payments-screen.js";
 import { PaymentsScreen } from "./payments-screen.js";
-import { formatEquipmentCode } from "@waitron/shared";
+import { formatEquipmentCode, formatRecentDate } from "@waitron/shared";
 import type { WtDialog } from "@waitron/ui";
 import { decodeQrImage } from "../testing/decode-qr.js";
 import type { EquipmentQrLabel } from "../widgets/equipment-qr-label.js";
@@ -1839,43 +1849,6 @@ describe("the card readers' load failure", () => {
   });
 });
 
-describe("the readers table at phone width", () => {
-  // A long unbroken reader name widens the name column past a phone's screen.
-  const phoneReaders: ReaderRow[] = [
-    ...READERS,
-    {
-      id: "r-2",
-      provider: "acme",
-      name: "Terminal-at-the-terrace-bar-beside-the-exterior-door",
-      active: true,
-      canEnable: true,
-      printsOwnSlipAutomatically: false,
-      profiles: [],
-      usedBy: [],
-    },
-  ];
-  it.each(["en-GB", "es-ES"])(
-    "keeps every reader row's menu on screen and uncovered at 390 px while the other columns scroll sideways (%s)",
-    async (locale) => {
-      const width = window.innerWidth,
-        height = window.innerHeight;
-      const before = currentLocale();
-      try {
-        setLocale(locale);
-        await page.viewport(390, 844);
-        expect(window.innerWidth).toBe(390);
-        const { el } = await mount(
-          stubApi({ listReaders: vi.fn().mockResolvedValue(phoneReaders) }),
-        );
-        expectRowMenusOnScreen(el.shadowRoot!.querySelector("wt-data-table")!, phoneReaders.length);
-      } finally {
-        setLocale(before);
-        await page.viewport(width, height);
-      }
-    },
-  );
-});
-
 describe("the providers and readers once the server answers again", () => {
   const down = { code: "connection.failed" };
 
@@ -3382,5 +3355,204 @@ describe("the card readers on a phone", () => {
     await flush(el);
     expect(el.shadowRoot!.querySelectorAll("[data-test=reader-details]")).toHaveLength(1);
     expect(q(el, "[data-test=reader-editor]")).toBeNull();
+  });
+
+  it("moves to phone rows when a larger root font size makes 48 rem wider than the screen", async () => {
+    const { el } = await mountAt("390px");
+    el.style.width = "800px";
+    await vi.waitFor(() => expect(headers(el)).toHaveLength(6));
+    for (let frame = 0; frame < 4; frame += 1)
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    onTestFinished(() => {
+      document.documentElement.style.removeProperty("font-size");
+    });
+    document.documentElement.style.fontSize = "20px";
+    await vi.waitFor(() => expect(headers(el)).toHaveLength(2));
+  });
+
+  it("draws its first frame on a phone as phone rows", async () => {
+    await page.viewport(390, 844);
+    const { el } = await mount(stubApi({ listReaders: vi.fn().mockResolvedValue(PHONE_READERS) }));
+    expect(headers(el)).toEqual(["Card reader", "Actions"]);
+  });
+
+  it("writes the whole summary in English, with British dates, where the screen has no words for the language", async () => {
+    setLocale("ca-ES");
+    const fiveDaysAgo = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 5, 12);
+    // The control: US English would write the month first.
+    const day = formatRecentDate(fiveDaysAgo, "en-GB");
+    expect(day).not.toBe(formatRecentDate(fiveDaysAgo, "en"));
+    const readers = [
+      ...PHONE_READERS,
+      { ...READERS[0]!, id: "week", name: "Week Solo", usedBy: [] },
+    ];
+    const statuses: Record<string, ReaderStatusView> = {
+      ...STATUSES,
+      week: {
+        printsOwnSlipAutomatically: false,
+        online: false,
+        lastSeenAt: fiveDaysAgo.toISOString(),
+      },
+    };
+    const { el } = await mount(
+      stubApi({
+        listReaders: vi.fn().mockResolvedValue(readers),
+        readerStatus: vi.fn((id: string) => Promise.resolve(statuses[id])),
+      }),
+    );
+    el.style.width = "390px";
+    await vi.waitFor(() => expect(headers(el)).toHaveLength(2));
+    await vi.waitFor(() =>
+      expect(row(el, "week").querySelector("wt-relative-time")).not.toBeNull(),
+    );
+    await vi.waitFor(() => expect(row(el, "bar").querySelector("wt-relative-time")).not.toBeNull());
+    expect(words(part(el, "week", "detail"))).toBe(`Seen ${day} · not used`);
+    expect(words(part(el, "week", "end"))).toBe("Offline");
+    expect(words(part(el, "bar", "detail"))).toBe("Seen yesterday · Waiter 2, Deli till");
+  });
+
+  it.each(["en-GB", "es-ES"])(
+    "keeps a long name and many devices within the screen at 390 px, every row's status and menu in view (%s)",
+    async (locale) => {
+      setLocale(locale);
+      await page.viewport(390, 844);
+      const readers: ReaderRow[] = [
+        ...READERS,
+        {
+          ...READERS[0]!,
+          id: "r-2",
+          name: "TerminalAtTheTerraceBarBesideTheExteriorDoorByTheGardenGatesOfThePatio12",
+          usedBy: [
+            { name: "KitchenDisplayAndExpediterStationByThePass", fromProfile: false },
+            { name: "Terrace till", fromProfile: true },
+            { name: "Waiter 4", fromProfile: false },
+            { name: "Bar till", fromProfile: false },
+          ],
+        },
+      ];
+      const { el } = await mount(stubApi({ listReaders: vi.fn().mockResolvedValue(readers) }));
+      await vi.waitFor(() => expect(headers(el)).toHaveLength(2));
+      const table = el.shadowRoot!.querySelector("wt-data-table")!;
+      await vi.waitFor(() =>
+        expect(words(part(el, "r-2", "end"))).toBe(t("payments.reader_status_online")),
+      );
+      const scroll = table.shadowRoot!.querySelector<HTMLElement>(".scroll")!;
+      expect(scroll.scrollWidth).toBeLessThanOrEqual(scroll.clientWidth);
+      const box = scroll.getBoundingClientRect();
+      for (const id of ["r-1", "r-2"]) {
+        const end = part(el, id, "end").getBoundingClientRect();
+        expect(end.right, id).toBeLessThanOrEqual(box.right);
+        expect(end.left, id).toBeGreaterThan(box.left);
+      }
+      for (const name of ["title", "detail"]) {
+        const text = part(el, "r-2", name);
+        expect(text.scrollWidth, name).toBeLessThanOrEqual(text.clientWidth);
+      }
+      expect(part(el, "r-2", "title").getBoundingClientRect().right).toBeLessThanOrEqual(
+        part(el, "r-2", "end").getBoundingClientRect().left,
+      );
+      expectRowMenusOnScreen(table, readers.length, undefined, false);
+    },
+  );
+
+  describe("with the table's tools", () => {
+    const TOOLED: ReaderRow[] = NINE_READERS.map((reader, index) => ({
+      ...reader,
+      provider: index === 5 ? "zeta" : "acme",
+      usedBy: index === 1 ? [{ name: "Patio till", fromProfile: false }] : [],
+    }));
+    const OFFLINE = new Set(["r-3", "r-7"]);
+    const ONLINE = ["r-9", "r-8", "r-6", "r-5", "r-4", "r-2", "r-1"];
+
+    async function mountTooled() {
+      const { el } = await mount(
+        stubApi({
+          listPaymentProviders: vi.fn().mockResolvedValue(BOTH_CONNECTED),
+          listReaders: vi.fn().mockResolvedValue(TOOLED),
+          readerStatus: vi.fn((id: string) =>
+            Promise.resolve({ printsOwnSlipAutomatically: false, online: !OFFLINE.has(id) }),
+          ),
+        }),
+      );
+      const table = el.shadowRoot!.querySelector("wt-data-table")!;
+      await vi.waitFor(() =>
+        expect(qCell(el, "[data-test=reader-status-r-9]")?.textContent).toBe("Online"),
+      );
+      return { el, table };
+    }
+    const shown = (el: PaymentsScreen) =>
+      [
+        ...el
+          .shadowRoot!.querySelector("wt-data-table")!
+          .shadowRoot!.querySelectorAll("tbody tr[data-row-key]"),
+      ].map((tr) => tr.getAttribute("data-row-key"));
+    const narrow = async (el: PaymentsScreen) => {
+      el.style.width = "390px";
+      await vi.waitFor(() => expect(headers(el)).toEqual(["Card reader", "Actions"]));
+    };
+    const widen = async (el: PaymentsScreen) => {
+      el.style.width = "";
+      await vi.waitFor(() => expect(headers(el)).toContain("Name"));
+    };
+
+    it.each([
+      ["a device", "Patio till", ["r-2"]],
+      ["a status", "offline", ["r-3", "r-7"]],
+      ["a provider", "Zeta", ["r-6"]],
+    ])("finds a reader by %s at both widths", async (_, text, ids) => {
+      const { el, table } = await mountTooled();
+      const search = tableSearchInput(table.shadowRoot!);
+      search.value = text;
+      search.dispatchEvent(new Event("input"));
+      await table.updateComplete;
+      expect(shown(el)).toEqual(ids);
+      await narrow(el);
+      expect(shown(el)).toEqual(ids);
+      await widen(el);
+      expect(shown(el)).toEqual(ids);
+    });
+
+    it("keeps a status filter and a name sort set at either width as the screen crosses 48 rem", async () => {
+      const { el, table } = await mountTooled();
+      table.chooseFilter("status", ["offline"]);
+      table.sortKey = "name";
+      table.sortDirection = "descending";
+      await table.updateComplete;
+      expect(shown(el)).toEqual(["r-7", "r-3"]);
+      await narrow(el);
+      expect(shown(el)).toEqual(["r-7", "r-3"]);
+      table.chooseFilter("status", ["online"]);
+      await table.updateComplete;
+      expect(shown(el)).toEqual(ONLINE);
+      await widen(el);
+      expect(shown(el)).toEqual(ONLINE);
+    });
+
+    it("offers no column chooser on a phone, and keeps the choices saved on a wider screen", async () => {
+      const saved = "waitron.payments.readers.table:columns";
+      localStorage.setItem(saved, JSON.stringify({ battery: false }));
+      const { el, table } = await mountTooled();
+      const chooser = () => table.shadowRoot!.querySelector(".columns-trigger");
+      expect(chooser()).not.toBeNull();
+      expect(headers(el)).not.toContain("Battery");
+      await narrow(el);
+      expect(chooser()).toBeNull();
+      await widen(el);
+      expect(chooser()).not.toBeNull();
+      expect(headers(el)).not.toContain("Battery");
+      expect(headers(el)).toContain("Status");
+      expect(JSON.parse(localStorage.getItem(saved)!)).toEqual({ battery: false });
+    });
+
+    it("leaves no keyboard stop in the headings a phone hides from sight", async () => {
+      const { el, table } = await mountTooled();
+      table.sortKey = "name";
+      await narrow(el);
+      const head = table.shadowRoot!.querySelector("thead")!;
+      const stops = [...head.querySelectorAll<HTMLElement>("*")].filter(
+        (node) => node.tabIndex >= 0,
+      );
+      expect(stops.map((node) => node.outerHTML)).toEqual([]);
+    });
   });
 });

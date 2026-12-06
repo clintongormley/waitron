@@ -1,5 +1,5 @@
 import { LitElement, html } from "lit";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import "@waitron/ui/src/components/wt-data-table.js";
 import { PhoneRows, phoneRow, phoneRowStyles } from "./phone-row.js";
 import { cleanupWidgets, computedColour, mountWidget } from "./test-helpers.js";
@@ -98,7 +98,8 @@ it("marks the host while it is no wider than the dashboard's narrow width, hidin
   expect(head.getBoundingClientRect().height).toBeGreaterThan(1);
 
   el.style.width = "48rem";
-  await vi.waitFor(() => expect(el.phone.narrow).toBe(true));
+  await framesLater();
+  expect(el.phone.narrow).toBe(true);
 });
 
 it("asks its host to draw again when the width crosses the line, and not otherwise", async () => {
@@ -118,4 +119,35 @@ it("keeps its last answer while its host is hidden and has no width", async () =
   await framesLater();
   expect(el.phone.narrow).toBe(false);
   expect(el.hasAttribute("phone-rows")).toBe(false);
+});
+
+class RecordingHost extends PhoneRowHost {
+  seen: boolean[] = [];
+  override render() {
+    this.seen.push(this.phone.narrow);
+    return super.render();
+  }
+}
+customElements.define("test-phone-row-recording-host", RecordingHost);
+
+it("draws its first frame, and its first frame back on the page, at the width it is shown at", async () => {
+  const box = document.createElement("div");
+  box.style.width = "390px";
+  document.body.append(box);
+  onTestFinished(() => box.remove());
+  const el = document.createElement("test-phone-row-recording-host") as RecordingHost;
+  el.style.display = "block";
+  box.append(el);
+  await el.updateComplete;
+  expect(el.seen).toEqual([true]);
+  expect(el.hasAttribute("phone-rows")).toBe(true);
+
+  box.style.width = "60rem";
+  await vi.waitFor(() => expect(el.phone.narrow).toBe(false));
+  el.remove();
+  box.style.width = "390px";
+  el.seen = [];
+  box.append(el);
+  await el.updateComplete;
+  expect(el.seen).toEqual([true]);
 });

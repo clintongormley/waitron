@@ -8,10 +8,11 @@ import {
 } from "lit";
 import { visuallyHiddenStyles } from "@waitron/ui";
 
-/** The dashboard's narrow width, `DRAWER_BREAKPOINT` in `dashboard-app.ts`. */
+/** Measured against the screen's own width, not the window's: the same number as the dashboard's
+ * narrow width, `DRAWER_BREAKPOINT` in `dashboard-app.ts`. */
 const PHONE_WIDTH_REM = 48;
 
-/** Whether its host is no wider than the dashboard's narrow width. While it is, the host carries
+/** Whether its host, the screen itself, is 48 rem wide or less. While it is, the host carries
  * `phone-rows`, which `phoneRowStyles` reads, and its list draws one `phoneRow` per row. */
 export class PhoneRows implements ReactiveController {
   narrow = false;
@@ -30,6 +31,8 @@ export class PhoneRows implements ReactiveController {
 
   hostConnected(): void {
     this.#resize.observe(this.#host);
+    // Now, so the first frame after it is placed is already drawn for its width.
+    this.#measure();
   }
 
   hostDisconnected(): void {
@@ -49,8 +52,8 @@ export class PhoneRows implements ReactiveController {
   }
 }
 
-/** For a host whose `wt-data-table` draws `phoneRow` cells; the table keeps its headings for
- * screen readers. */
+/** For a host whose `wt-data-table` draws `phoneRow` cells, with `wrap-to-fit` while narrow so a
+ * long word wraps rather than widening the table; the table keeps its headings for screen readers. */
 export const phoneRowStyles = css`
   :host([phone-rows]) wt-data-table {
     --wt-table-cell-padding-inline: var(--wt-space-4);
@@ -65,6 +68,7 @@ export const phoneRowStyles = css`
     gap: var(--wt-space-3);
   }
   wt-data-table::part(phone-row-title) {
+    overflow-wrap: anywhere;
     font-weight: var(--wt-font-weight-bold);
   }
   wt-data-table::part(phone-row-end) {
@@ -73,6 +77,7 @@ export const phoneRowStyles = css`
   wt-data-table::part(phone-row-detail) {
     display: block;
     margin-top: var(--wt-space-1);
+    overflow-wrap: anywhere;
     font-size: var(--wt-font-size-sm);
     color: var(--wt-color-text-muted);
   }

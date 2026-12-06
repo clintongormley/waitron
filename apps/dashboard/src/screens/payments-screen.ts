@@ -74,12 +74,12 @@ import "./other-card-machines-panel.js";
 import "./payments-settings-panel.js";
 import type { ReaderStatusKey } from "../widgets/reader-status.js";
 import {
-  PhoneRows,
   readerListColumns,
+  readerListHidden,
+  readerListNote,
   readerListStyles,
-  usesInheritedMark,
 } from "../widgets/reader-list-columns.js";
-import { inheritedNote } from "../widgets/inherited-mark.js";
+import { PhoneRows } from "../widgets/phone-row.js";
 import { readerUsedBy, readerUsedByStyles } from "../widgets/reader-used-by.js";
 import { readerSlipHint, readerSlipHintStyles } from "../widgets/reader-slip-hint.js";
 import "../widgets/reader-details-dialog.js";
@@ -2704,6 +2704,8 @@ export class PaymentsScreen extends LitElement {
         columnPositionLabel=${t("table.column_position")}
         .rows=${this.readers ?? []}
         .columns=${this.#readerColumns(tools)}
+        .layoutHiddenColumns=${readerListHidden(this.#phone.narrow)}
+        ?wrap-to-fit=${this.#phone.narrow}
         .rowKey=${(reader: ReaderRow) => reader.id}
         .rowHref=${(reader: ReaderRow) => {
           const view = this.#url.read("view");
@@ -2734,11 +2736,7 @@ export class PaymentsScreen extends LitElement {
             : nothing
         }</wt-data-table
       >
-      ${
-        usesInheritedMark(this.readers ?? [])
-          ? inheritedNote(t("payments.reader_from_profile_note"))
-          : nothing
-      }
+      ${readerListNote(this.readers ?? [])}
     </section>`;
   }
 }
