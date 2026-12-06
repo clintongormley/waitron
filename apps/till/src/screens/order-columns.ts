@@ -697,11 +697,8 @@ async function settled(root: ParentNode): Promise<void> {
   await nextFrame();
 }
 
-/** The order column's width, 420 px (400 upright), the frame's 56 px foot buttons with 16 px words, and the keyboard
- * band, for the table order and the Counter alike, so the two cannot drift. `column` names the box
- * whose children read `--order-column-width`; `foot` names the order's `wt-foot-button-bar`; `grid`
- * names {@link KeyboardBand}'s grid, as specific as the grid's own rules. */
-export function orderColumnShared(column: string, foot: string, grid: string) {
+/** `--order-column-width`, 420 px (400 upright), for the boxes `column` names. */
+export function orderColumnWidth(column: string) {
   return css`
     ${unsafeCSS(column)} {
       --order-column-width: 420px;
@@ -712,6 +709,16 @@ export function orderColumnShared(column: string, foot: string, grid: string) {
         --order-column-width: 400px;
       }
     }
+  `;
+}
+
+/** The order column's width, 420 px (400 upright), the frame's 56 px foot buttons with 16 px words, and the keyboard
+ * band, for the table order and the Counter alike, so the two cannot drift. `column` names the box
+ * whose children read `--order-column-width`; `foot` names the order's `wt-foot-button-bar`; `grid`
+ * names {@link KeyboardBand}'s grid, as specific as the grid's own rules. */
+export function orderColumnShared(column: string, foot: string, grid: string) {
+  return css`
+    ${orderColumnWidth(column)}
 
     ${unsafeCSS(foot)} {
       --wt-foot-action-height: var(--wt-field-height);

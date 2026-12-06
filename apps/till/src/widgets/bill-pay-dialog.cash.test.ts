@@ -28,6 +28,7 @@ import type { TablePayQuoteRequest } from "../state/table-pay-quote.js";
 import type { AllocationPreview } from "../api/payments-api.js";
 import type { PayRequest } from "./bill-pay-dialog.js";
 import { refusalText, type PayRefusal } from "./pay-refusal.js";
+import { pressCashKeys } from "../../test/cash-pay.js";
 
 beforeEach(() => setLocale("en"));
 afterEach(cleanupWidgets);
@@ -142,14 +143,6 @@ async function openCash(el: TillBillPayDialog, seen: TablePayQuoteRequest[], tip
   await el.updateComplete;
 }
 
-async function pressKeys(el: TillBillPayDialog, keys: string[]) {
-  const pad = find(el, "till-numeric-pad")!;
-  for (const key of keys) {
-    pad.shadowRoot!.querySelector<HTMLElement>(`[data-key="${key}"]`)!.click();
-    await el.updateComplete;
-  }
-}
-
 async function openAmount(el: TillBillPayDialog) {
   find(el, '[data-quiet-pay-way="contribution"]')!.click();
   await el.updateComplete;
@@ -168,7 +161,7 @@ it.each([false, true])(
       "[data-amount-receipt] wt-segmented-control",
     )!;
     expect(receipt.value).toBe("part");
-    await pressKeys(el, ["2", "0", ".", "2", "5"]);
+    await pressCashKeys(el, ["2", "0", ".", "2", "5"]);
     expect(receipt.label).toBe("Does this payer want their own receipt for this amount?");
     expect(
       segmentedButtons(el.shadowRoot!, "[data-amount-receipt] wt-segmented-control").map(
@@ -207,7 +200,7 @@ it.each([false, true])(
     await answer(el, seen.at(-1)!, { preview: cardFigure("20.25", "5.00") });
     find(el, "[data-quiet-pay-cash]")!.click();
     await el.updateComplete;
-    await pressKeys(el, ["5", "0"]);
+    await pressCashKeys(el, ["5", "0"]);
     await expect.poll(() => seen.at(-1)?.asked.pay).toEqual({ method: "cash", tendered: "50" });
     await answer(el, seen.at(-1)!, { preview: cashFigure("20.25", "29.75") });
     expect(giveBack(el)).toContain(money("29.75"));
@@ -222,7 +215,7 @@ it("puts a Table amount back on the bill's receipt when Part payment is chosen a
   const seen = reads(el);
   const taken = confirms(el);
   await openAmount(el);
-  await pressKeys(el, ["2", "0"]);
+  await pressCashKeys(el, ["2", "0"]);
   const control = "[data-amount-receipt] wt-segmented-control";
   segmentedButton(el.shadowRoot!, control, "separate")!.click();
   await el.updateComplete;
@@ -236,7 +229,7 @@ it("puts a Table amount back on the bill's receipt when Part payment is chosen a
   await answer(el, seen.at(-1)!, { preview: cardFigure("20.00") });
   find(el, "[data-quiet-pay-cash]")!.click();
   await el.updateComplete;
-  await pressKeys(el, ["2", "0"]);
+  await pressCashKeys(el, ["2", "0"]);
   await expect.poll(() => seen.at(-1)?.asked.pay).toEqual({ method: "cash", tendered: "20" });
   await answer(el, seen.at(-1)!, { preview: cashFigure("20.00", "0.00") });
   foot(el).click();
@@ -249,7 +242,7 @@ it("keeps the Table amount above the balance and drops the ineligible receipt wi
   const seen = reads(el);
   const taken = confirms(el);
   await openAmount(el);
-  await pressKeys(el, ["9"]);
+  await pressCashKeys(el, ["9"]);
   const receiptChoice = () =>
     find<HTMLElementTagNameMap["wt-segmented-control"]>(
       el,
@@ -263,7 +256,7 @@ it("keeps the Table amount above the balance and drops the ineligible receipt wi
   await el.updateComplete;
   expect(receiptChoice()!.value).toBe("separate");
   const padTop = find(el, "till-numeric-pad")!.getBoundingClientRect().top;
-  await pressKeys(el, ["0"]);
+  await pressCashKeys(el, ["0"]);
   expect(text(find(el, "[data-amount-remainder]"))).toBe(
     `Still to pay after this ${money("0.00")}`,
   );
@@ -274,7 +267,7 @@ it("keeps the Table amount above the balance and drops the ineligible receipt wi
     .poll(() => seen.at(-1)?.asked.choice)
     .toEqual({ kind: "contribution", amount: "90" });
   await openCash(el, seen, "9.48");
-  await pressKeys(el, ["9", "0"]);
+  await pressCashKeys(el, ["9", "0"]);
   await expect.poll(() => seen.at(-1)?.asked.pay).toEqual({ method: "cash", tendered: "90" });
   await answer(el, seen.at(-1)!, { preview: cashFigure("80.52", "9.48") });
   foot(el).click();
@@ -287,7 +280,7 @@ it("keeps the card from charging a Table amount until the added tip is checked",
   const seen = reads(el);
   const taken = confirms(el);
   await openAmount(el);
-  await pressKeys(el, ["2", "0"]);
+  await pressCashKeys(el, ["2", "0"]);
   find(el, "[data-amount-continue]")!.click();
   await expect
     .poll(() => seen.at(-1)?.asked.choice)
@@ -315,7 +308,7 @@ it("keeps the Table amount fixed on Other card machine until staff go back", asy
   const el = await mount({ handheld: true, takesReaderCard: true, takesManualCard: true });
   const seen = reads(el);
   await openAmount(el);
-  await pressKeys(el, ["2", "0"]);
+  await pressCashKeys(el, ["2", "0"]);
   find(el, "[data-amount-continue]")!.click();
   await expect
     .poll(() => seen.at(-1)?.asked.choice)
@@ -400,7 +393,7 @@ it("types an amount in place of the chosen one and reads it once", async () => {
   await answer(el, seen.at(-1)!, { preview: cashFigure("80.52", "9.48") });
   const before = seen.length;
 
-  await pressKeys(el, ["1", "0", "0"]);
+  await pressCashKeys(el, ["1", "0", "0"]);
   expect(cashField(el).value).toBe("100");
   expect(tile(el, "€90")!.selected).toBe(false);
   await expect.poll(() => seen.length).toBe(before + 1);
@@ -417,7 +410,7 @@ it("says the cash is short once, under the field, with nothing above the foot, a
   const el = await mount();
   const seen = reads(el);
   await openCash(el, seen);
-  await pressKeys(el, ["5", "0"]);
+  await pressCashKeys(el, ["5", "0"]);
   await expect.poll(() => seen.at(-1)?.asked.pay).toEqual({ method: "cash", tendered: "50" });
   await answer(el, seen.at(-1)!, {
     cash: cardFigure("80.52"),
@@ -435,7 +428,7 @@ it("says above the foot that the bill changed, in Cash's own words", async () =>
   const el = await mount();
   const seen = reads(el);
   await openCash(el, seen);
-  await pressKeys(el, ["9", "0"]);
+  await pressCashKeys(el, ["9", "0"]);
   await expect.poll(() => seen.at(-1)?.asked.pay).toEqual({ method: "cash", tendered: "90" });
   await answer(el, seen.at(-1)!, { preview: cashFigure("80.52", "9.48") });
   el.refusal = { code: "bill.allocation_changed" };
@@ -451,7 +444,7 @@ it("says above the foot, in its own words, a refusal about a field Cash does not
   const el = await mount({ way: "contribution", amount: "40" });
   const seen = reads(el);
   await openCash(el, seen);
-  await pressKeys(el, ["5", "0"]);
+  await pressCashKeys(el, ["5", "0"]);
   const refusal = { code: "management.request_invalid", field: "amount" } as const;
   el.refusal = refusal;
   await el.updateComplete;
@@ -484,7 +477,7 @@ it("keeps every key whole above the foot on a till while the cash is short", asy
   const el = await mount();
   const seen = reads(el);
   await openCash(el, seen);
-  await pressKeys(el, ["5", "0"]);
+  await pressCashKeys(el, ["5", "0"]);
   await expect.poll(() => seen.at(-1)?.asked.pay).toEqual({ method: "cash", tendered: "50" });
   await answer(el, seen.at(-1)!, {
     cash: cardFigure("80.52"),
@@ -515,7 +508,7 @@ it("keeps the change whole above the foot on a phone on its side", async () => {
   expect(giveBack(el)).toBe(`${t("bill_pay.change")} ${money("9.48")}`);
   expect(changeAboveFoot()).toBe(true);
 
-  await pressKeys(el, ["1", "0", "0"]);
+  await pressCashKeys(el, ["1", "0", "0"]);
   await expect.poll(() => seen.at(-1)?.asked.pay).toEqual({ method: "cash", tendered: "100" });
   await answer(el, seen.at(-1)!, { preview: cashFigure("80.52", "19.48") });
   expect(cashField(el).value).not.toBe("");
@@ -529,7 +522,7 @@ it("keeps the change whole above the foot on a phone on its side while it says t
   const el = await mount({ tipsEnabled: false });
   const seen = reads(el);
   await openCash(el, seen);
-  await pressKeys(el, ["9", "0"]);
+  await pressCashKeys(el, ["9", "0"]);
   await expect.poll(() => seen.at(-1)?.asked.pay).toEqual({ method: "cash", tendered: "90" });
   await answer(el, seen.at(-1)!, { preview: cashFigure("80.52", "9.48") });
 
@@ -569,7 +562,7 @@ it("reads the chosen cash before the bill's balance has answered", async () => {
   const seen = reads(el);
   find(el, "[data-quiet-pay-cash]")!.click();
   await el.updateComplete;
-  await pressKeys(el, ["5", "0"]);
+  await pressCashKeys(el, ["5", "0"]);
   await expect.poll(() => seen.at(-1)?.asked.pay).toEqual({ method: "cash", tendered: "50" });
   await answer(el, seen.at(-1)!, { preview: cashFigure("40.00", "10.00") });
 
@@ -595,7 +588,7 @@ it("asks nothing of the box for cash once the bill owes nothing", async () => {
   const seen = reads(el);
   find(el, "[data-quiet-pay-cash]")!.click();
   await el.updateComplete;
-  await pressKeys(el, ["5", "0"]);
+  await pressCashKeys(el, ["5", "0"]);
   await new Promise((resolve) => setTimeout(resolve, 300));
 
   expect(seen).toEqual([]);
@@ -606,7 +599,7 @@ it("goes back to Pay with the way to pay kept", async () => {
   const el = await mount();
   const seen = reads(el);
   await openAmount(el);
-  await pressKeys(el, ["4", "0"]);
+  await pressCashKeys(el, ["4", "0"]);
   find(el, "[data-amount-continue]")!.click();
   await el.updateComplete;
   await expect
@@ -697,7 +690,7 @@ const lowestKey = (el: TillBillPayDialog) => Math.max(...keyBoxes(el).map((key) 
 async function typeCash(el: TillBillPayDialog, short: boolean) {
   const seen = reads(el);
   await openCash(el, seen);
-  await pressKeys(el, short ? ["5", "0"] : ["1", "0", "0"]);
+  await pressCashKeys(el, short ? ["5", "0"] : ["1", "0", "0"]);
   await expect
     .poll(() => seen.at(-1)?.asked.pay)
     .toEqual({ method: "cash", tendered: short ? "50" : "100" });
@@ -837,7 +830,7 @@ it("measures Cash against the foot when a notice shows, never on a key press", a
   await settled(el);
   const measured = fitMeasurements();
 
-  await pressKeys(el, ["5", "0"]);
+  await pressCashKeys(el, ["5", "0"]);
   await settled(el);
   expect(cashField(el).value).toBe("10050");
   expect(measured.count).toBe(0);
@@ -1101,7 +1094,7 @@ it("shows the cash chosen as typed once no tile offers it, and a key then starts
   expect(giveBack(el)).toBe(`${t("bill_pay.change")} ${money("5.52")}`);
   expect(foot(el).disabled).toBe(false);
 
-  await pressKeys(el, ["9"]);
+  await pressCashKeys(el, ["9"]);
   expect(cashField(el).value).toBe("9");
   await expect.poll(() => seen.at(-1)?.asked.pay).toEqual({ method: "cash", tendered: "9" });
 });
@@ -1117,7 +1110,7 @@ it("opens Cash with nothing chosen after cash was chosen for another way to pay"
   );
   await el.updateComplete;
   await openAmount(el);
-  await pressKeys(el, ["4", "0"]);
+  await pressCashKeys(el, ["4", "0"]);
   find(el, "[data-amount-continue]")!.click();
   await el.updateComplete;
   await expect
@@ -1234,7 +1227,7 @@ it("ties what it says about the cash to the amount typed, or to the tiles", asyn
   const el = await mount();
   const seen = reads(el);
   await openCash(el, seen);
-  await pressKeys(el, ["5", "0"]);
+  await pressCashKeys(el, ["5", "0"]);
   await expect.poll(() => seen.at(-1)?.asked.pay).toEqual({ method: "cash", tendered: "50" });
   const short = {
     cash: cardFigure("80.52"),
@@ -1320,7 +1313,7 @@ it("draws its foot from its own styles, outside Pay", async () => {
 async function cashColumn(el: TillBillPayDialog) {
   const seen = reads(el);
   await openCash(el, seen);
-  await pressKeys(el, ["1", "0", "0"]);
+  await pressCashKeys(el, ["1", "0", "0"]);
   const box = (node: Element) => node.getBoundingClientRect();
   const tiles = [...root(el).querySelectorAll("[data-cash-tile]")].map(box);
   const keys = [...find(el, "till-numeric-pad")!.shadowRoot!.querySelectorAll("[data-key]")].map(

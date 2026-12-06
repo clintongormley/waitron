@@ -16,6 +16,15 @@ import "./find-bill-dialog.js";
 import type { TillFindBillDialog } from "./find-bill-dialog.js";
 import type { BillLookupRow } from "../api/find-bill-api.js";
 import type { WtDialog } from "@waitron/ui";
+import {
+  backFromCash,
+  chooseCash,
+  cashScreen,
+  cashField,
+  pressCollect,
+  pressCashFoot,
+  typeCash,
+} from "../../test/cash-pay.js";
 
 const debt: BillLookupRow = {
   workingOrderId: "wo-1",
@@ -72,7 +81,9 @@ describe("Find a bill", () => {
     const el = await mount();
     const paid: unknown[] = [];
     el.addEventListener("find-bill-pay", (event) => paid.push((event as CustomEvent).detail));
-    await click(el, "[data-collect]");
+    await pressCollect(el);
+    await chooseCash(el, t("bill_pay.cash_exact"));
+    await pressCashFoot(el);
     expect(paid).toEqual([
       {
         workingOrderId: "wo-1",
@@ -99,10 +110,12 @@ describe("Find a bill", () => {
     await el.updateComplete;
     const paid: unknown[] = [];
     el.addEventListener("find-bill-pay", (event) => paid.push((event as CustomEvent).detail));
-    await type(el, "cash-received", "20.00");
-    await click(el, "[data-collect]");
+    await pressCollect(el);
+    await typeCash(el, "20.00");
+    await pressCashFoot(el);
     expect(paid).toEqual([]);
-    expect(input(el, "cash-received").error).toContain("30.00");
+    expect(cashField(el)!.error).toBe(t("bill_pay.tendered_short"));
+    await backFromCash(el);
     await click(el, "[data-card]");
     await type(el, "terminal-reference", "123456");
     await page
@@ -131,10 +144,13 @@ describe("Find a bill", () => {
     const el = await mount({ ...debt, invoiceNumber: null });
     const paid: unknown[] = [];
     el.addEventListener("find-bill-pay", (event) => paid.push((event as CustomEvent).detail));
-    await click(el, "[data-collect]");
+    await pressCollect(el);
+    await chooseCash(el, t("bill_pay.cash_exact"));
+    await pressCashFoot(el);
     expect(paid).toEqual([
       { workingOrderId: "wo-1", tender: { method: "cash", amount: "30.00" }, invoiced: false },
     ]);
+    await backFromCash(el);
     const closed = vi.fn();
     el.addEventListener("find-bill-close", closed);
     await click(el, "[slot=cancel]");
@@ -398,44 +414,19 @@ it("decimal input cash collection shows Spanish and refuses grouped or over-prec
   const el = await mount();
   const paid: unknown[] = [];
   el.addEventListener("find-bill-pay", (event) => paid.push((event as CustomEvent).detail));
-  const control = input(el, "cash-received");
-  await control.updateComplete;
-  const native = control.shadowRoot!.querySelector("input")!;
-  expect(native.value).toBe("30,00");
+  await pressCollect(el);
   for (const bad of ["40,123", "1,234.56", "1.234,56", "1 234,56"]) {
-    await type(el, "cash-received", bad);
-    await click(el, "[data-collect]");
+    await typeCash(el, bad);
+    await pressCashFoot(el);
     expect(paid).toEqual([]);
-    expect(control.error).not.toBe("");
   }
-  await type(el, "cash-received", "40,80");
-  await click(el, "[data-collect]");
+  await typeCash(el, "40,80");
+  expect(cashField(el)!.shadowRoot!.querySelector("input")!.value).toBe("40,80");
+  await pressCashFoot(el);
   expect(paid).toEqual([
     { workingOrderId: "wo-1", tender: { method: "cash", amount: "40.80" }, invoiced: true },
   ]);
 });
-
-for (const locale of ["en", "es"]) {
-  it(`draws the euro sign inside the cash box on the side ${locale} writes it`, async () => {
-    setLocale(locale);
-    const el = await mount();
-    const paid: unknown[] = [];
-    el.addEventListener("find-bill-pay", (event) => paid.push((event as CustomEvent).detail));
-    const control = input(el, "cash-received");
-    await control.updateComplete;
-    const box = control.shadowRoot!;
-    expect(box.querySelector('[part="currency"]')?.textContent?.trim()).toBe("€");
-    expect(
-      box.querySelector(".amount-box")!.classList.contains(locale === "es" ? "after" : "before"),
-    ).toBe(true);
-    expect(box.querySelector('[part="unit"]')).toBeNull();
-    await type(el, "cash-received", locale === "es" ? "40,50" : "40.50");
-    await click(el, "[data-collect]");
-    expect(paid).toEqual([
-      { workingOrderId: "wo-1", tender: { method: "cash", amount: "40.50" }, invoiced: true },
-    ]);
-  });
-}
 
 it("a selected collector has no search, and clean Back closes to the page", async () => {
   const { el } = await mountWidget<TillFindBillDialog>("till-find-bill-dialog", {
@@ -445,7 +436,7 @@ it("a selected collector has no search, and clean Back closes to the page", asyn
   const closed = vi.fn();
   el.addEventListener("find-bill-close", closed);
   expect(el.shadowRoot!.querySelector("[name=bill-search]")).toBeNull();
-  expect(input(el, "cash-received").value).toBe("30.00");
+  expect(cashScreen(el)).toBeNull();
   await click(el, "[slot=cancel]");
   await vi.waitFor(() => expect(closed).toHaveBeenCalledTimes(1));
   expect(el.shadowRoot!.querySelector("[data-search]")).toBeNull();
@@ -466,14 +457,27 @@ it.each(["cash", "card"] as const)(
     }
     const paid: unknown[] = [];
     el.addEventListener("find-bill-pay", (event) => paid.push((event as CustomEvent).detail));
-    Object.assign(el, { unconfirmed: true, error: "sale.unconfirmed" });
+    Object.assign(el, {
+      unconfirmed: true,
+      error: "sale.unconfirmed",
+      ...(method === "cash" ? { confirmationTender: { method: "cash", amount: "40.00" } } : {}),
+    });
     await el.updateComplete;
-    const field = input(el, method === "cash" ? "cash-received" : "terminal-reference");
-    await field.updateComplete;
-    expect(field.shadowRoot!.querySelector<HTMLInputElement>("input")!.disabled).toBe(true);
+    if (method === "card") {
+      const field = input(el, "terminal-reference");
+      await field.updateComplete;
+      expect(field.shadowRoot!.querySelector<HTMLInputElement>("input")!.disabled).toBe(true);
+    } else {
+      expect(el.shadowRoot!.querySelector("[data-pay-tendered]")).not.toBeNull();
+      expect(el.shadowRoot!.querySelector("[name=tendered]")).toBeNull();
+    }
     expect(el.shadowRoot!.querySelector<HTMLButtonElement>("[slot=cancel]")!.disabled).toBe(true);
     await click(el, method === "cash" ? "[data-card]" : ".methods wt-button");
-    expect(input(el, method === "cash" ? "cash-received" : "terminal-reference")).not.toBeNull();
+    expect(
+      el.shadowRoot!.querySelector(
+        method === "cash" ? "[data-pay-tendered]" : "[name=terminal-reference]",
+      ),
+    ).not.toBeNull();
     await click(el, "[data-collect]");
     expect(paid).toEqual([
       {
@@ -481,7 +485,7 @@ it.each(["cash", "card"] as const)(
         invoiced: true,
         tender:
           method === "cash"
-            ? { method: "cash", amount: "30.00" }
+            ? { method: "cash", amount: "40.00" }
             : { method: "card", amount: "30.00", externalRef: "original" },
       },
     ]);
@@ -495,7 +499,7 @@ it("A773 reopening an unanswered card collection restores its original shown con
     confirmationTender: { method: "card", amount: "30.00", externalRef: "terminal-original" },
   });
   await el.updateComplete;
-  expect(el.shadowRoot!.querySelector("[name=cash-received]")).toBeNull();
+  expect(el.shadowRoot!.querySelector("[data-pay-tendered]")).toBeNull();
   expect(input(el, "terminal-reference").value).toBe("terminal-original");
 });
 
@@ -530,7 +534,7 @@ describe("only the methods the device takes", () => {
     const paid: unknown[] = [];
     el.addEventListener("find-bill-pay", (event) => paid.push((event as CustomEvent).detail));
     expect(shown(el, "[data-cash]")).toBe(false);
-    expect(shown(el, "[name=cash-received]")).toBe(false);
+    expect(shown(el, "[data-cash-pay]")).toBe(false);
     expect(shown(el, "[data-card]")).toBe(true);
     await type(el, "terminal-reference", "777");
     await click(el, "[data-collect]");
@@ -547,7 +551,8 @@ describe("only the methods the device takes", () => {
     const el = await mountTaking({ takesCash: true, takesManualCard: false });
     expect(shown(el, "[data-cash]")).toBe(true);
     expect(shown(el, "[data-card]")).toBe(false);
-    expect(input(el, "cash-received").value).toBe("30.00");
+    await pressCollect(el);
+    expect(shown(el, "[data-cash-pay]")).toBe(true);
   });
 
   it.each(["en", "es"] as const)(
@@ -559,7 +564,7 @@ describe("only the methods the device takes", () => {
       el.addEventListener("find-bill-pay", (event) => paid.push((event as CustomEvent).detail));
       expect(shown(el, "[data-cash]")).toBe(false);
       expect(shown(el, "[data-card]")).toBe(false);
-      expect(shown(el, "[name=cash-received]")).toBe(false);
+      expect(shown(el, "[data-cash-pay]")).toBe(false);
       expect(shown(el, "[name=terminal-reference]")).toBe(false);
       expect(shown(el, "[data-collect]")).toBe(false);
       const actions = el.shadowRoot!.querySelector("wt-form-actions")!;

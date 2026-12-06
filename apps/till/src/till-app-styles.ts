@@ -70,6 +70,14 @@ export const tillAppStyles = css`
     margin: 0;
   }
 
+  /* The shell over an open order rises by the page's padding (shell-edge.ts), so the last notice
+     above it leaves that much more room below itself. */
+  :is(.error, .refresh-notice[data-active]):not(:has(~ .error, ~ .refresh-notice[data-active])):has(
+      ~ till-shell[data-order-edge]:not([data-order-edge="counter"])
+    ) {
+    margin-block-end: calc(var(--wt-space-3) + var(--wt-page-padding, 0px));
+  }
+
   /* The shell over an open order rises by the page's padding (shell-edge.ts), so the strip leaves
      that much room below itself; first on the page, it moves into the padding above instead. */
   .mode-indicator {
