@@ -2224,7 +2224,7 @@ export const CODE_MESSAGES: Readonly<
   },
   "membership.write_contended": {
     en: "This change was not saved because the list of boxes changed at the same time.",
-    es: "El cambio no se guardó porque la lista de servidores cambió al mismo tiempo.",
+    es: "El cambio no se ha guardado porque la lista de servidores ha cambiado al mismo tiempo.",
     "ca-ES": "El canvi no s’ha desat perquè la llista de servidors ha canviat al mateix temps.",
   },
   "handover.request_invalid": {

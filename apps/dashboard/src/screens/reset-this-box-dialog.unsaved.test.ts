@@ -92,7 +92,7 @@ it("offers a manual setup link when the restarted box still has not opened setup
 
 it.each([
   { code: "membership.self_reset_unavailable", params: { reason: "unexpected_reason" } },
-  { code: "membership.self_reset_failed" },
+  { code: "server.internal", status: 500 },
 ])("shows the general failure for a reset refusal with no known cause ($code)", async (refusal) => {
   const send = vi.fn<DashboardApi["resetThisBox"]>().mockRejectedValue(refusal);
   const { root, field, confirm } = await mount(send);

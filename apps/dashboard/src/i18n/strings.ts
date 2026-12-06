@@ -8038,7 +8038,7 @@ export const es: Record<StringKey, string> = {
   "servers.join_approved":
     "Añadido. El servidor nuevo termina de unirse mientras su página de unión está abierta.",
   "servers.join_recovery_key_missing":
-    "Este servidor no tiene clave de las copias de seguridad. El servidor de reserva necesita una.",
+    "Este servidor no tiene clave de las copias. El servidor de reserva necesita una.",
   "servers.join_module_config_invalid":
     "No se han podido leer los ajustes de un módulo en este servidor, así que no se ha preparado la copia del servidor nuevo y no se ha enviado nada.",
   "servers.no_address": "Sin dirección",
