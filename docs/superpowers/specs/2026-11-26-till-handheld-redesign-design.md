@@ -1544,7 +1544,8 @@ How to read it:
   new)); the Map or List button (48 tall, outlined, the word 14 semibold); ☰ (`hamburger`, 48
   square, outlined). On a till (`ai`): the zone button takes about 340 px while opening and on
   the wide Floor (watcher, 2026-12-07), then, pushed right, the person's name (semibold), help (new:
-  ? in a circle) and ☰, each 48 square and outlined.
+  ? in a circle) and ☰, each 48 square and outlined. On a wide Counter, the zone button takes
+  about 260 px.
 - **The other zone's job** (`ag` 1): just above the bar, a box 44 tall, 10 radius, in today's
   warning tint: a dot in the job's colour, "**Terrace** · Collect from Bar 9 min" 15, › at the
   right.

@@ -348,7 +348,7 @@ describe("the POS presentation", () => {
     [844, 390, true],
     [1280, 800, false],
   ] as const)(
-    "shows separate table shapes and keeps the opening zone control still at %i × %i",
+    "shows separate table shapes with the zone control disabled at %i × %i",
     async (width, height, smallScreen) => {
       await pageAt(width, height);
       onTestFinished(resetPage);

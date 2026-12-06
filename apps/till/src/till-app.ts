@@ -15387,9 +15387,7 @@ export class TillApp extends LitElement {
           this.deviceZonesNotice && !this.#unreadFloorWithoutTables()
             ? zoneReadNotice(
                 this.deviceZonesNotice,
-                this.deviceZonesUnread &&
-                  this.drill === undefined &&
-                  ["floor", "counter"].includes(this.#activeTab() ?? "")
+                this.deviceZonesUnread && this.drill === undefined && this.#activeTab() === "floor"
                   ? this.#retryLiveDeviceZones
                   : undefined,
                 this.deviceZoneRecoveryBusy,
