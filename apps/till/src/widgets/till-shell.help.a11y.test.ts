@@ -2,7 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { LitElement } from "lit";
 import { setHelpMode } from "@waitron/ui";
-import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
+import {
+  cleanupWidgets,
+  expectNoA11yViolations,
+  mountWidget,
+  openTillMore,
+} from "./test-helpers.js";
 import "./till-shell.js";
 import type { TillShell } from "./till-shell.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
@@ -84,7 +89,7 @@ describe.each(looks)("till-shell's Help switch a11y (%s theme, %s)", (theme, loc
         );
         await expectNoA11yViolations(host);
         const more = el.shadowRoot!.querySelector<HTMLElement & LitElement>(
-          'header [data-test="more-menu"]',
+          '[data-test="more-menu"]',
         )!;
         await more.updateComplete;
         await userEvent.click(more.shadowRoot!.querySelector("button")!);
@@ -132,18 +137,9 @@ describe.each(looks)(
       inLocale(locale, async () => {
         await page.viewport(320, 844);
         const { el, host } = await mountWidget<TillShell>("till-shell", shells.handheld, theme);
-        const more = () =>
-          el.shadowRoot!.querySelector<HTMLElement & LitElement>('header [data-test="more-menu"]')!;
-        await vi.waitFor(() =>
-          expect(
-            more().querySelector(':scope > .settings-group > wt-language-chooser[layout="group"]'),
-          ).not.toBeNull(),
-        );
+        const more = await openTillMore(el, "phone");
+        expect(more.querySelector('wt-language-chooser[layout="segmented"]')).not.toBeNull();
         expect(el.shadowRoot!.querySelectorAll("wt-language-chooser")).toHaveLength(1);
-        await more().updateComplete;
-        await userEvent.click(more().shadowRoot!.querySelector("button")!);
-        const popup = more().shadowRoot!.querySelector<HTMLElement>("[popover]")!;
-        await vi.waitFor(() => expect(popup.matches(":popover-open")).toBe(true));
         await expectNoA11yViolations(host);
         await userEvent.keyboard("{Escape}");
       }));
@@ -162,10 +158,10 @@ const clockState = {
 
 describe.each(looks)("till-shell's menus with Help on a11y (%s theme, %s)", (theme, locale) => {
   it.each([
-    ["till", 1280, "wt-row-actions.operator-menu", "wt-button[data-my-hours]"],
-    ["till", 1280, 'header [data-test="more-menu"]', "wt-menu-row"],
-    ["handheld", 320, 'header [data-test="more-menu"]', "wt-menu-row"],
-  ] as const)("%s at %ipx with %s open and help on", (form, width, selector, itemSelector) =>
+    ["till", 1280, "time", "[data-my-hours]"],
+    ["till", 1280, undefined, "wt-menu-row"],
+    ["handheld", 320, undefined, "wt-menu-row"],
+  ] as const)("%s at %ipx with %s open and help on", (form, width, layer, itemSelector) =>
     inLocale(locale, async () => {
       await page.viewport(width, 844);
       setHelpMode(true);
@@ -177,9 +173,7 @@ describe.each(looks)("till-shell's menus with Help on a11y (%s theme, %s)", (the
       await frame();
       await frame();
       await el.updateComplete;
-      const menu = el.shadowRoot!.querySelector<HTMLElement & LitElement>(selector)!;
-      await menu.updateComplete;
-      await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+      const menu = await openTillMore(el, layer);
       const popup = menu.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
       await vi.waitFor(() => expect(popup.matches(":popover-open")).toBe(true));
       const items = [...menu.querySelectorAll<HTMLElement & LitElement>(itemSelector)];

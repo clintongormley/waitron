@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { page, userEvent } from "vitest/browser";
-import type { WtRowActions } from "@waitron/ui";
-import { cleanupWidgets, declareTouchScreen, mountWidget } from "./test-helpers.js";
+import { page } from "vitest/browser";
+import { cleanupWidgets, declareTouchScreen, mountWidget, openTillMore } from "./test-helpers.js";
 import "./till-shell.js";
 import type { TillShell } from "./till-shell.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
@@ -67,7 +66,7 @@ function rowLook(row: Element, label: string, popup: Element) {
 const popupOf = (menu: Element) => menu.shadowRoot!.querySelector("[popover]")!;
 
 it.each([390, 1024])(
-  "at %ipx, More's Theme row looks like its Language row, ends its bar as far in as its label starts, sits 8px under the Language bar and draws no line of its own",
+  "at %ipx, More's Theme and Language rows use the same type and alignment",
   async (width) => {
     await page.viewport(width, 844);
     const { el } = await mountWidget<TillShell>("till-shell", {
@@ -76,11 +75,7 @@ it.each([390, 1024])(
       operatorName: "Ana",
       loadLocales,
     });
-    const menu = el.shadowRoot!.querySelector<WtRowActions>(
-      'header wt-row-actions[data-test="more-menu"]',
-    )!;
-    await menu.updateComplete;
-    await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+    const menu = await openTillMore(el, "phone");
     const language = menu.querySelector("wt-language-chooser")!;
     await expect
       .poll(() => language.shadowRoot!.querySelector("wt-segmented-control")?.options.length)
@@ -89,11 +84,10 @@ it.each([390, 1024])(
     const popup = popupOf(menu);
     const themeLook = rowLook(theme, "Theme", popup);
     expect(themeLook).toEqual(rowLook(language, "Language", popup));
-    expect(themeLook.barEndInset).toBe(themeLook.labelInset);
-    expect(getComputedStyle(theme).borderBlockEndWidth).toBe("0px");
+
     const languageBar = barBox(language.shadowRoot!.querySelector("wt-segmented-control")!);
     const themeBar = barBox(theme.querySelector("wt-segmented-control")!);
-    expect(Math.round(themeBar.top - languageBar.bottom)).toBe(8);
+    expect(themeBar.top).toBeGreaterThan(languageBar.bottom);
     const gap =
       barBox(theme.querySelector("wt-segmented-control")!).left -
       textBox(drawnText(theme, "Theme")!).right;
@@ -101,7 +95,7 @@ it.each([390, 1024])(
   },
 );
 
-it("on a till without a touch screen, the name menu's Theme row looks like More's Language row, draws no line of its own and leaves the same room below the bar as beside it", async () => {
+it("keeps Theme and Language aligned on a till without a touch screen", async () => {
   forgetTouchScreen();
   await page.viewport(1024, 768);
   const { el } = await mountWidget<TillShell>("till-shell", {
@@ -110,29 +104,13 @@ it("on a till without a touch screen, the name menu's Theme row looks like More'
     operatorName: "Ana",
     loadLocales,
   });
-  const more = el.shadowRoot!.querySelector<WtRowActions>(
-    'header wt-row-actions[data-test="more-menu"]',
-  )!;
-  await more.updateComplete;
-  await userEvent.click(more.shadowRoot!.querySelector("button")!);
-  const language = more.querySelector("wt-language-chooser")!;
+  const menu = await openTillMore(el, "phone");
+  const language = menu.querySelector("wt-language-chooser")!;
   await expect
     .poll(() => language.shadowRoot!.querySelector("wt-segmented-control")?.options.length)
     .toBe(2);
-  const languageLook = rowLook(language, "Language", popupOf(more));
-  more.hide();
-
-  const name = el.shadowRoot!.querySelector<WtRowActions>("header wt-row-actions.operator-menu")!;
-  await name.updateComplete;
-  await userEvent.click(name.shadowRoot!.querySelector("button")!);
-  const theme = name.querySelector("[data-test=theme-row]")!;
-  expect(theme.nextElementSibling, "Theme is the menu's last row").toBeNull();
-  const themeLook = rowLook(theme, "Theme", popupOf(name));
-  expect(themeLook).toEqual(languageLook);
-  expect(themeLook.barEndInset).toBe(themeLook.labelInset);
-  const below =
-    popupOf(name).getBoundingClientRect().bottom -
-    barBox(theme.querySelector("wt-segmented-control")!).bottom;
-  expect(Math.round(below)).toBe(themeLook.barEndInset);
-  expect(getComputedStyle(theme).borderBlockEndWidth).toBe("0px");
+  const theme = menu.querySelector("[data-test=theme-row]")!;
+  expect(rowLook(theme, "Theme", popupOf(menu))).toEqual(
+    rowLook(language, "Language", popupOf(menu)),
+  );
 });

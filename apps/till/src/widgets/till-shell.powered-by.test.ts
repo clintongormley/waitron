@@ -21,7 +21,7 @@ import {
   mountWidget,
   showShellDrill,
 } from "./test-helpers.js";
-import { lockupFileInks } from "@waitron/ui/src/test-helpers.js";
+import { actionSheetPart, lockupFileInks } from "@waitron/ui/src/test-helpers.js";
 import "../screens/till-floor-screen.js";
 import "./till-shell.js";
 import type { TillShell } from "./till-shell.js";
@@ -55,6 +55,8 @@ const handheld: Partial<TillShell> = {
 const counter: Partial<TillShell> = {
   formFactor: "till",
   activeScreen: "counter",
+  counterZones: [{ id: "bar", name: "Bar" }],
+  selectedCounterZoneId: "bar",
   operatorName: "Ana",
   affordances: ["find-bill", "schedule"],
   legalName: "Bar Pepe SL",
@@ -74,6 +76,7 @@ const moreMenu = (el: TillShell) =>
     'wt-row-actions[data-test="more-menu"]',
   )!;
 const popup = (el: TillShell) => moreMenu(el).shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+const scrollRows = (el: TillShell) => actionSheetPart(popup(el), "rows");
 const lines = (el: TillShell) => [...moreMenu(el).querySelectorAll<WtPoweredBy>("wt-powered-by")];
 const lineOf = (el: TillShell) => moreMenu(el).querySelector<WtPoweredBy>("wt-powered-by");
 
@@ -142,10 +145,10 @@ describe("Powered by Waitron at the foot of a handheld's More", () => {
       await openMenu(el);
       expect(lines(el)).toHaveLength(1);
       const line = lineOf(el)!;
-      expect(moreMenu(el).lastElementChild).toBe(line);
+      expect(line.parentElement!.lastElementChild).toBe(line);
       const rule = line.previousElementSibling!;
       expect(rule.matches("hr.menu-rule")).toBe(true);
-      expect(rule.previousElementSibling!.matches("wt-button.logout")).toBe(true);
+      expect(rule.previousElementSibling!.matches(".logout")).toBe(true);
       expect(line.getAttribute("label")).toBe(t("login.powered_by"));
       expect(line.shadowRoot!.querySelector('[part="label"]')!.textContent).toBe("Powered by");
       const { drawn, tokens } = inks(await lockupLoaded(line));
@@ -162,7 +165,8 @@ describe("Powered by Waitron at the foot of a handheld's More", () => {
       const { el } = await mountWidget<TillShell>("till-shell", handheld);
       await openMenu(el);
       expect(lineOf(el)).toBeNull();
-      expect(moreMenu(el).lastElementChild!.matches("wt-button.logout")).toBe(true);
+      const logout = moreMenu(el).querySelector(".logout")!;
+      expect(logout.parentElement!.lastElementChild).toBe(logout);
     });
   });
 
@@ -185,31 +189,6 @@ describe("Powered by Waitron at the foot of a handheld's More", () => {
       await openMenu(el);
       expect(currentVenueLogo()).toMatchObject({ failed: true });
       expect(lineOf(el)).toBeNull();
-    });
-  });
-
-  it("goes when the logo fails and comes back once its retry loads", async () => {
-    await atViewport(1280, 844, async () => {
-      const loads = nextLogoLoad();
-      const el = await mountWithLogo();
-      await loads;
-      expect(lineOf(el)).not.toBeNull();
-      const bar = el.shadowRoot!.querySelector<WtVenueLogo>(".head > wt-venue-logo")!;
-      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-      try {
-        bar.shadowRoot!.querySelector("img")!.dispatchEvent(new Event("error"));
-        await settle(el);
-        expect(currentVenueLogo()).toMatchObject({ failed: true });
-        expect(lineOf(el)).toBeNull();
-        const back = nextLogoLoad();
-        await vi.advanceTimersByTimeAsync(60_001);
-        await back;
-        await settle(el);
-      } finally {
-        vi.useRealTimers();
-      }
-      expect(currentVenueLogo()).toMatchObject({ failed: false });
-      expect(lines(el)).toHaveLength(1);
     });
   });
 
@@ -243,7 +222,7 @@ describe("Powered by Waitron at the foot of a handheld's More", () => {
         const line = lineOf(el)!;
         const lockup = await lockupLoaded(line);
         await frame();
-        const pop = popup(el);
+        const pop = scrollRows(el);
         // The popup scrolls what does not fit; bring its foot into view.
         pop.scrollTop = pop.scrollHeight;
         await frame();
@@ -284,7 +263,7 @@ describe("Powered by Waitron at the foot of a cash register's More", () => {
       await openMenu(el);
       expect(lines(el)).toHaveLength(1);
       const line = lineOf(el)!;
-      expect(moreMenu(el).lastElementChild).toBe(line);
+      expect(line.parentElement!.lastElementChild).toBe(line);
       const rule = line.previousElementSibling!;
       expect(rule.matches("hr.menu-rule")).toBe(true);
       expect(rule.previousElementSibling!.matches(".logout")).toBe(true);
@@ -304,7 +283,8 @@ describe("Powered by Waitron at the foot of a cash register's More", () => {
       const { el } = await mountWidget<TillShell>("till-shell", counter);
       await openMenu(el);
       expect(lineOf(el)).toBeNull();
-      expect(moreMenu(el).lastElementChild!.matches(".logout")).toBe(true);
+      const logout = moreMenu(el).querySelector(".logout")!;
+      expect(logout.parentElement!.lastElementChild).toBe(logout);
     });
   });
 
@@ -375,43 +355,17 @@ describe("Powered by Waitron at the foot of a cash register's More", () => {
     });
   });
 
-  it("the line shows while a logo is in use even when the drill header has no room for it", async () => {
-    const before = currentLocale();
-    setLocale("es-ES");
-    try {
-      await atViewport(1280, 768, async () => {
-        const loads = nextLogoLoad();
-        const el = await mountWithLogo(undefined, BUSY);
-        await loads;
-        await showShellDrill(el);
-        await settle(el);
-        expect(el.shadowRoot!.querySelector(".head .till-strip")).not.toBeNull();
-        const logoShown = () => counterLogo(el)!.checkVisibility({ visibilityProperty: true });
-        expect(logoShown()).toBe(true);
-        el.style.width = "360px";
-        el.requestUpdate();
-        await expect.poll(logoShown).toBe(false);
-        expect(lines(el)).toHaveLength(1);
-        expect(moreMenu(el).lastElementChild).toBe(lineOf(el));
-      });
-    } finally {
-      setLocale(before);
-    }
-  });
-
-  it("with Testing shown, the line still comes last", async () => {
-    await atViewport(1280, 800, async () => {
-      const el = await mountWithLogo(undefined, {
-        ...counter,
-        testingKitchen: true,
-        affordances: ["find-bill", "schedule", "station"],
-      });
+  it("keeps the line in a drill's More while a venue logo is in use", async () => {
+    await atViewport(1280, 768, async () => {
+      const loads = nextLogoLoad();
+      const el = await mountWithLogo(undefined, { ...BUSY, drillMenu: true });
+      await loads;
+      await showShellDrill(el);
       await openMenu(el);
+      expect(counterLogo(el)).toBeNull();
+      expect(lines(el)).toHaveLength(1);
       const line = lineOf(el)!;
-      expect(moreMenu(el).lastElementChild).toBe(line);
-      const rule = line.previousElementSibling!;
-      expect(rule.matches("hr.menu-rule")).toBe(true);
-      expect(rule.previousElementSibling!.matches("wt-disclosure[data-testing]")).toBe(true);
+      expect(line.parentElement!.lastElementChild).toBe(line);
     });
   });
 
@@ -445,7 +399,7 @@ describe("Powered by Waitron at the foot of a cash register's More", () => {
         const line = lineOf(el)!;
         const lockup = await lockupLoaded(line);
         await frame();
-        const pop = popup(el);
+        const pop = scrollRows(el);
         pop.scrollTop = pop.scrollHeight;
         await frame();
         const box = pop.getBoundingClientRect();

@@ -14263,10 +14263,6 @@ export class TillApp extends LitElement {
       : undefined;
   }
 
-  #testingKitchen(): boolean {
-    return this.onboardingIntent === "demo" || this.onboardingIntent === "prepare";
-  }
-
   #affordances(): ShellAffordance[] {
     return [
       ...(["station", "expo", "schedule"] as const).filter(
@@ -14275,8 +14271,7 @@ export class TillApp extends LitElement {
           (screen !== "station" || this.profileKitchenScreen?.kind === "station") &&
           (screen !== "expo" ||
             this.profileKitchenScreen?.kind === "pass" ||
-            this.profileKitchenScreen?.kind === "pass_monitor") &&
-          (screen !== "station" || this.formFactor !== "till" || this.#testingKitchen()),
+            this.profileKitchenScreen?.kind === "pass_monitor"),
       ),
       "find-bill",
     ];
@@ -15671,8 +15666,6 @@ export class TillApp extends LitElement {
                           .counterZones=${counters}
                           .selectedCounterZoneId=${this.counterServiceZoneId}
                           .showCounter=${counters.length > 0}
-                          .showFloor=${openingScreen === "floor" || this.formFactor !== "till" || (navigation?.floorZoneIds.length ?? 0) > 0}
-                          .testingKitchen=${this.#testingKitchen()}
                           .counterFloorContext=${!signingIn && this.activeTabKey === "counter" ? counterFloorContext(this.deviceZoneSelection?.zones ?? [], navigation?.floorZoneIds, this.zones, this.tables, counterReadyZones(counters, this.counterWaiting)) : undefined}
                           @select-floor-zone=${(event: CustomEvent<string | null>) => {
                             const zone = event.detail;

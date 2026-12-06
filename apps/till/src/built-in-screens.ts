@@ -8,6 +8,7 @@ const SCREENS = {
   kds: ["kitchen"],
 } as const satisfies Record<FormFactor, readonly BuiltInScreen[]>;
 
+// Route destinations depend on the presentation. The zone chooser uses the device profile.
 export function builtInScreensFor(formFactor: FormFactor): readonly BuiltInScreen[] {
   return SCREENS[formFactor];
 }

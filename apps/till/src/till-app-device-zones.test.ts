@@ -1395,6 +1395,27 @@ async function openZones(el: TillApp) {
   await vi.waitFor(() => expect(dialog.loading).toBe(false));
   return dialog;
 }
+it("a wide till can open Choose zones from the bar after its opening read fails", async () => {
+  const chosen = selection(["bar"], "bar");
+  const { el } = await mount(chosen, {
+    getDeviceZones: vi
+      .fn()
+      .mockRejectedValueOnce({ code: "server.internal" })
+      .mockResolvedValue(chosen),
+  });
+  const empty = el.shadowRoot!.querySelector("[data-device-zones-empty]")!;
+  expect(empty.textContent).toContain(t("device_zones.read_failed"));
+  expect(empty.querySelector("[data-retry-device-zones]")).not.toBeNull();
+  const chooser = shell(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
+    "[data-floor-bar] [data-floor-zone-chooser]",
+  );
+  expect(chooser).not.toBeNull();
+  await userEvent.click(chooser!.shadowRoot!.querySelector("button")!);
+  await userEvent.click(chooser!.querySelector<HTMLElement>("[data-open-device-zones]")!);
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector("till-device-zones-dialog")).not.toBeNull(),
+  );
+});
 it("empty-scope Settings reaches zones without a selling screen", async () => {
   const { el, api } = await mount({ ...selection([], null), zones: [] });
   const settings = el.shadowRoot!.querySelector<HTMLElement>("[data-open-device-settings]");

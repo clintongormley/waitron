@@ -3,7 +3,7 @@ import { page, userEvent } from "vitest/browser";
 import { html, render, type LitElement } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 import { currentHelpMode, setHelpMode } from "@waitron/ui";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { cleanupWidgets, mountWidget, openTillMore } from "./test-helpers.js";
 import "./till-shell.js";
 import type { TillShell } from "./till-shell.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
@@ -40,18 +40,6 @@ afterEach(async () => {
 const switchOf = (el: TillShell) =>
   el.shadowRoot!.querySelector<HTMLElement & LitElement>('[data-test="help-switch"]');
 const buttonOf = (el: TillShell) => switchOf(el)!.shadowRoot!.querySelector("button")!;
-const moreOf = (el: TillShell) =>
-  el.shadowRoot!.querySelector<HTMLElement & LitElement>('header [data-test="more-menu"]');
-
-async function openMore(el: TillShell): Promise<void> {
-  const menu = moreOf(el)!;
-  await menu.updateComplete;
-  const trigger = menu.shadowRoot!.querySelector<HTMLButtonElement>("button")!;
-  await userEvent.click(trigger);
-  const popup = menu.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
-  await vi.waitFor(() => expect(popup.matches(":popover-open")).toBe(true));
-}
-
 /** Every `[popover]:popover-open` in the document, inside shadow roots too. */
 function openPopovers(root: Document | ShadowRoot = document): Element[] {
   const found: Element[] = [];
@@ -78,30 +66,20 @@ const till: Partial<TillShell> = {
 
 describe("till-shell's Help switch", () => {
   it.each([
-    ["handheld", 390],
-    ["handheld", 1280],
-    ["till", 320],
-    ["till", 390],
-    ["till", 1280],
-  ] as const)("the Help switch is on the bar at the top right, at %s %ipx", async (form, width) => {
+    [handheld, 390, false],
+    [handheld, 1280, true],
+    [till, 320, false],
+    [till, 1280, true],
+  ] as const)("keeps Help reachable at %j %ipx", async (props, width, onBar) => {
     await page.viewport(width, 844);
-    const { el } = await mountWidget<TillShell>("till-shell", form === "till" ? till : handheld);
+    const { el } = await mountWidget<TillShell>("till-shell", props);
     await settle(el);
-    const help = switchOf(el);
-    expect(help).not.toBeNull();
-    expect(help!.localName).toBe("wt-help-switch");
-    expect(help!.parentElement!.classList.contains("session")).toBe(true);
-    if (form === "till") {
-      expect(help!.previousElementSibling).toBeNull();
-      expect(help!.nextElementSibling!.classList.contains("operator-menu")).toBe(true);
-    } else {
-      expect(help!.previousElementSibling?.classList.contains("operator") ?? false).toBe(
-        width === 1280,
-      );
-      expect(help!.nextElementSibling!.getAttribute("data-test")).toBe("more-menu");
-      expect(help!.nextElementSibling!.nextElementSibling).toBeNull();
-    }
-    await help!.updateComplete;
+    const more = await openTillMore(el);
+    const help = switchOf(el)!;
+    await help.updateComplete;
+    expect(help.closest("wt-row-actions")).toBe(onBar ? null : more);
+    expect(el.shadowRoot!.querySelectorAll("wt-help-switch")).toHaveLength(1);
+    if (onBar) expect(help.nextElementSibling).toBe(more);
     const r = buttonOf(el).getBoundingClientRect();
     expect(r.width).toBeGreaterThanOrEqual(44);
     expect(r.height).toBeGreaterThanOrEqual(44);
@@ -109,44 +87,6 @@ describe("till-shell's Help switch", () => {
     expect(r.top).toBeGreaterThanOrEqual(0);
     expect(r.right).toBeLessThanOrEqual(window.innerWidth);
     expect(r.bottom).toBeLessThanOrEqual(window.innerHeight);
-  });
-
-  it.each<[number, string[]]>([
-    [1280, ["operator", "help", "more"]],
-    [390, ["help", "more"]],
-  ])("a handheld's bar reads name, Help, More at the end, at %ipx", async (width, end) => {
-    await page.viewport(width, 844);
-    const { el } = await mountWidget<TillShell>("till-shell", handheld);
-    await settle(el);
-    const session = [...el.shadowRoot!.querySelector(".session")!.children].map((child) =>
-      child.classList.contains("operator")
-        ? "operator"
-        : child.localName === "wt-help-switch"
-          ? "help"
-          : child.getAttribute("data-test") === "more-menu"
-            ? "more"
-            : child.localName,
-    );
-    expect(session.slice(-end.length)).toEqual(end);
-    expect(session.includes("operator")).toBe(end.includes("operator"));
-  });
-
-  it.each([
-    ["handheld", 390],
-    ["handheld", 1280],
-    ["till", 390],
-    ["till", 1280],
-  ] as const)("the Help switch is never in More, at %s %ipx", async (form, width) => {
-    await page.viewport(width, 844);
-    const { el } = await mountWidget<TillShell>("till-shell", {
-      ...(form === "till" ? till : handheld),
-      affordances: ["find-bill", "schedule"],
-      canSwitchProfile: true,
-    });
-    await settle(el);
-    await openMore(el);
-    expect(moreOf(el)!.querySelector("wt-help-switch")).toBeNull();
-    expect(el.shadowRoot!.querySelectorAll("wt-help-switch")).toHaveLength(1);
   });
 
   it("the switch turns help on and off and reads as pressed", async () => {

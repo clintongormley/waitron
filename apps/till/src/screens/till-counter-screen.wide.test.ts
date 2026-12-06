@@ -89,7 +89,6 @@ async function inCounterShell(
     counterZones: [{ id: "bar", name: "Bar" }],
     selectedCounterZoneId: "bar",
     showCounter: true,
-    showFloor: true,
   });
   Object.assign(host.style, {
     position: "fixed",

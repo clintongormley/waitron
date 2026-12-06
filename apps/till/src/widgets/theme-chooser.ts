@@ -20,17 +20,14 @@ export function themeLabels(): WtThemeLabels {
   return labelsFor(currentLocale());
 }
 
-export function menuThemeChoices(
-  onPick: (choice: ThemeChoice, from: Element) => void,
-  inFloorMenu: boolean,
-) {
+export function menuThemeChoices(onPick: (choice: ThemeChoice, from: Element) => void) {
   return themeChoices({
     active: currentThemeChoice(),
     labels: themeLabels(),
     shortDeviceLabel: t("theme.device_short"),
     onPick,
-    layout: inFloorMenu ? "segmented" : "group",
-    reselect: !inFloorMenu,
+    layout: "segmented",
+    reselect: false,
   });
 }
 

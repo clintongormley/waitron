@@ -318,6 +318,55 @@ afterEach(() => {
 });
 
 describe("the POS presentation", () => {
+  it("keeps the bottom bar and layered More while a wide till reads its opening zones", async () => {
+    let answer!: (zones: ReturnType<typeof deviceZonesFixture>) => void;
+    const getDeviceZones = vi.fn(
+      () => new Promise<ReturnType<typeof deviceZonesFixture>>((resolve) => (answer = resolve)),
+    );
+    const { el } = await mountApp({ getDeviceZones });
+    await toCounter(el);
+    await vi.waitFor(() => expect(getDeviceZones).toHaveBeenCalledOnce());
+    try {
+      const bar = shell(el)!.shadowRoot!.querySelector("[data-floor-bar]");
+      expect(bar).not.toBeNull();
+      const chooser = bar!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
+        "[data-floor-zone-chooser]",
+      );
+      expect(chooser?.disabled).toBe(true);
+      const more =
+        bar!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>('[data-test="more-menu"]')!;
+      expect(more.querySelector('[data-floor-layer-link="phone"]')).not.toBeNull();
+    } finally {
+      answer(deviceZonesFixture());
+    }
+    await vi.waitFor(() => expect(counter(el)).not.toBeNull());
+  });
+
+  it("lists a station allowed by the live till profile in the zone chooser", async () => {
+    const { el } = await mountApp({
+      getDeviceIdentity: vi.fn().mockResolvedValue({
+        deviceId: "till-dev",
+        name: "Till 1",
+        formFactor: "pos",
+        kitchenScreens: [
+          {
+            ...kitchenScreen("station"),
+            stations: [{ id: "grill", name: "Grill", available: true }],
+          },
+        ],
+      }),
+    });
+    await toCounter(el);
+    const chooser = shell(el)!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
+      "[data-floor-zone-chooser]",
+    )!;
+    await chooser.updateComplete;
+    await userEvent.click(chooser.shadowRoot!.querySelector("button")!);
+    expect(
+      chooser.querySelector("[data-floor-kitchen-row] wt-menu-row")?.getAttribute("label"),
+    ).toBe("Grill");
+  });
+
   it.each([
     { width: 844, height: 390, expected: "phone-portrait" },
     { width: 1180, height: 820, expected: "till" },
@@ -7745,25 +7794,20 @@ it.each(retirementActionLooks)(
   },
 );
 
-describe("A738 counter order views", () => {
-  it.each([undefined, "demo", "prepare"] as const)(
-    "A738 gates direct and restored till Kitchen for %s",
-    async (onboardingIntent) => {
+describe("Counter kitchen views", () => {
+  it.each([true, false])(
+    "gates direct and restored till Kitchen on the profile (%s)",
+    async (allowed) => {
       history.replaceState(null, "", "/pos/tabs/counter/view/station");
       const { el } = await mountApp({
         getDeviceIdentity: vi.fn().mockResolvedValue({
           deviceId: "till-dev",
           name: "Till 1",
           formFactor: "pos",
-          kitchenScreens: [kitchenScreen("station")],
+          kitchenScreens: allowed ? [kitchenScreen("station")] : [],
         }),
-        getTill: vi.fn().mockResolvedValue({ ...till, onboardingIntent }),
       });
       const c = await toCounter(el);
-      const allowed = onboardingIntent === "demo" || onboardingIntent === "prepare";
-      const bar =
-        el.shadowRoot!.querySelector<import("./widgets/till-shell.js").TillShell>("till-shell")!;
-      expect(bar.testingKitchen).toBe(allowed);
       expect(el.shadowRoot!.querySelector("till-station-screen") !== null).toBe(allowed);
       emit(c, "show-station");
       await flush(el);

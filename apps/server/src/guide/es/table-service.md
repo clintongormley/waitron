@@ -1423,8 +1423,7 @@ Cuando una mesa indique **Por mover**, muévela y elige **Marcar movida**.
 
 ## Elegir el equipo de este dispositivo {#equipment}
 
-En la barra superior, abre **Más**, **Ajustes** y **Equipo**.
-En la barra inferior, abre **Más**, **Este dispositivo** y **Equipo**. En cada lista disponible,
+Abre **Más**, **Este dispositivo** y **Equipo**. En cada lista disponible,
 elige el equipo que quieres usar en este dispositivo, o **Heredar** para seguir la elección de su perfil.
 
 Si el lector del perfil indica **Disponible para elegir**, selecciona **Heredar**
@@ -1439,8 +1438,8 @@ equipo que lleva otro dispositivo, confirma **Quitárselo**.
 
 ## Cambiar el perfil de este dispositivo {#device-profile}
 
-Cuando este dispositivo está aprobado para otro perfil que tienes permiso para usar, **Más** (☰)
-ofrece **Perfil**. Abre primero **Este dispositivo** si **Más** está en la barra inferior. Elige otro
+Cuando este dispositivo está aprobado para otro perfil que tienes permiso para usar, abre **Más**
+(☰), **Este dispositivo** y **Perfil**. Elige otro
 **Perfil de dispositivo** y toca **Cambiar**.
 
 Antes de cambiar, aparca o vacía el pedido en curso. Si hay un pago con tarjeta en curso,
@@ -1457,7 +1456,6 @@ Para elegir qué zonas muestra este dispositivo, consulta
 Un dispositivo muestra todas las zonas que permite su perfil. Si solo atiendes la terraza, las demás
 zonas estorban, así que puedes elegir cuáles muestra este dispositivo y en cuál se abre.
 En **Sala** o **Mostrador**, toca el nombre de la zona abajo y elige **Elegir zonas para este dispositivo**.
-Si **Más** (☰) ofrece **Ajustes**, también puedes elegir **Zonas en este dispositivo** allí.
 Marca **Mostrar** en cada zona que quieras, elige la que **Abre primero** y toca **Guardar**.
 Tu elección tiene prioridad sobre la zona inicial del perfil. Si no has elegido ninguna y el perfil
 tampoco, entras en **Sala** si hay zonas de mesas o en el primer **Mostrador** si solo hay mostradores.

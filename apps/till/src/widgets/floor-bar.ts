@@ -258,6 +258,7 @@ export function floorControls(
               {
                 active: undefined,
                 activeCounter: shell.selectedCounterZoneId,
+                disabled: shell.starting,
                 view: "list",
                 allZones: false,
                 select,
@@ -266,19 +267,19 @@ export function floorControls(
               actions,
             )
           : floor.footerControls(actions)
-      }${menu}
+      }
+      ${shell.starting && floor === undefined ? html`<wt-button variant="secondary" disabled data-view-toggle>${t("floor.view_list")}</wt-button>` : nothing}
+      ${menu}
     </footer>
   </div>`;
 }
 
-export function floorBarTable(table: BarTable, asTab: boolean, open: () => void): TemplateResult {
+export function floorBarTable(table: BarTable, open: () => void): TemplateResult {
   return html`<button
     type="button"
     class="bar-table"
-    role=${asTab ? "tab" : nothing}
     data-bar-table=${table.tableId}
-    aria-selected=${asTab ? String(table.current) : nothing}
-    tabindex=${asTab ? (table.current ? 0 : -1) : nothing}
+    aria-current=${table.current ? "true" : nothing}
     aria-label=${table.unsent ? t("shell.table_unsent").replace("{table}", () => table.name) : nothing}
     @click=${open}
   >
@@ -292,16 +293,6 @@ export function drillControls(
 ): TemplateResult {
   return html`<div class="floor-controls" data-drill-controls>
     <footer class="floor-bar">${shortcuts}${menu}</footer>
-  </div>`;
-}
-
-export function startingFloorControls(menu: TemplateResult): TemplateResult {
-  return html`<div class="floor-controls">
-    <footer class="floor-bar" role="presentation">
-      <wt-button variant="secondary" disabled>${t("floor.zones")}</wt-button>
-      <wt-button variant="secondary" disabled data-view-toggle>${t("floor.view_list")}</wt-button>
-      ${menu}
-    </footer>
   </div>`;
 }
 
@@ -357,6 +348,7 @@ export function floorZoneControls(
   {
     active,
     activeCounter,
+    disabled = false,
     view,
     allZones,
     select,
@@ -367,6 +359,7 @@ export function floorZoneControls(
   }: {
     active: string | undefined;
     activeCounter?: string;
+    disabled?: boolean;
     view: "map" | "list";
     allZones: boolean;
     select: (key: string) => void;
@@ -386,6 +379,7 @@ export function floorZoneControls(
   const plan = !allZones && layout?.key === active ? layout : undefined;
   return html`<wt-row-actions
       data-floor-zone-chooser
+      ?disabled=${disabled}
       bottom-sheet
       dock-to-bar
       label=${name}

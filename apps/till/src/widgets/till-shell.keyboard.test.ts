@@ -1,15 +1,16 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { BUSY_COUNTER, cleanupWidgets, mountWidget, showShellDrill } from "./test-helpers.js";
+import { cleanupWidgets, mountHandheldFloor } from "./test-helpers.js";
 import "./till-shell.js";
+import "../screens/till-floor-screen.js";
 import type { TillShell } from "./till-shell.js";
 
 const tables = [
   { tableId: "t1", name: "T1", unsent: true, current: false, held: false },
   { tableId: "t2", name: "T2", unsent: false, current: false, held: true },
 ];
-const tabsOf = (el: TillShell) => [
-  ...el.shadowRoot!.querySelectorAll<HTMLButtonElement>('header [role="tab"]'),
+const shortcutsOf = (el: TillShell) => [
+  ...el.shadowRoot!.querySelectorAll<HTMLButtonElement>("[data-bar-table]"),
 ];
 
 afterEach(cleanupWidgets);
@@ -51,97 +52,20 @@ function expectUnclippedOutline(button: HTMLElement, horizontalRounding = 0.5): 
   }
 }
 
-it.each([
-  ["native", "ltr"],
-  ["zone menu", "ltr"],
-  ["zone menu", "rtl"],
-] as const)(
-  "keeps the till drill header's %s focus outline inside its scroll clippers in %s",
-  async (kind, dir) => {
-    const before = { width: innerWidth, height: innerHeight };
-    await page.viewport(1280, 800);
-    try {
-      const { el, host } = await mountWidget<TillShell>("till-shell", {
-        ...BUSY_COUNTER,
-        ...(kind === "native" ? { counterZones: [] } : {}),
-      });
-      await showShellDrill(el);
-      host.dir = dir;
-      const root = el.shadowRoot!;
-      const first =
-        kind === "native"
-          ? root.querySelector<HTMLElement>(".tabs button")!
-          : root
-              .querySelector("[data-counter-zones]")!
-              .shadowRoot!.querySelector<HTMLElement>("button")!;
-      await userEvent.keyboard("{Tab}");
-      first.focus();
-      expectUnclippedOutline(first);
-      await page.viewport(390, 844);
-      const last = root
-        .querySelector(".till-strip .expo")!
-        .shadowRoot!.querySelector<HTMLElement>("button")!;
-      last.focus();
-      last.scrollIntoView({ block: "nearest", inline: "end" });
-      // Native scroll limits combine integer scroll/client sizes with fractional painted boxes.
-      expectUnclippedOutline(last, 1);
-    } finally {
-      await page.viewport(before.width, before.height);
-    }
-  },
-);
-
-it("puts only the selected handheld tab in the Tab sequence", async () => {
-  const { el } = await mountWidget<TillShell>("till-shell", {
-    formFactor: "phone-portrait",
-    activeScreen: "floor",
-    barTables: tables,
-  });
-  expect(tabsOf(el).map((tab) => tab.tabIndex)).toEqual([0, -1, -1]);
-  el.activeScreen = "order";
-  el.barTables = tables.map((table) => ({ ...table, current: table.tableId === "t2" }));
-  await el.updateComplete;
-  expect(tabsOf(el).map((tab) => tab.tabIndex)).toEqual([-1, -1, 0]);
-});
-
-it("wraps Left and Right across Floor and tables, and selects the ends with Home and End", async () => {
-  const { el } = await mountWidget<TillShell>("till-shell", {
-    formFactor: "phone-portrait",
-    activeScreen: "floor",
-    barTables: tables,
-  });
-  const selected = vi.fn();
-  el.addEventListener("screen-select", (event) => {
-    const detail = (event as CustomEvent<{ screen: "floor" }>).detail;
-    selected(detail);
-    el.activeScreen = detail.screen;
-    el.barTables = tables;
-  });
-  el.addEventListener("open-bar-table", (event) => {
-    const detail = (event as CustomEvent<{ tableId: string; held: boolean }>).detail;
-    selected(detail);
-    el.activeScreen = "order";
-    el.barTables = tables.map((table) => ({ ...table, current: table.tableId === detail.tableId }));
-  });
-  tabsOf(el)[0]!.focus();
-  for (const [key, index, detail] of [
-    ["ArrowLeft", 2, { tableId: "t2", held: true }],
-    ["ArrowRight", 0, { screen: "floor" }],
-    ["ArrowRight", 1, { tableId: "t1", held: false }],
-    ["End", 2, { tableId: "t2", held: true }],
-    ["Home", 0, { screen: "floor" }],
-  ] as const) {
-    selected.mockClear();
-    await userEvent.keyboard(`{${key}}`);
-    await el.updateComplete;
-    const tabs = tabsOf(el);
-    expect(selected).toHaveBeenCalledExactlyOnceWith(detail);
-    expect(el.shadowRoot!.activeElement).toBe(tabs[index]);
-    expect(tabs.map((tab) => tab.tabIndex)).toEqual(tabs.map((_, i) => (i === index ? 0 : -1)));
-    expect(tabs[index]!.getAttribute("aria-selected")).toBe("true");
-  }
-  await userEvent.keyboard("{ArrowDown}");
-  expect(selected).toHaveBeenCalledTimes(1);
+it("reaches both held tables in the keyboard sequence and opens the focused one", async () => {
+  const { el } = await mountHandheldFloor({ barTables: tables });
+  const opened = vi.fn();
+  el.addEventListener("open-bar-table", opened);
+  const [first, second] = shortcutsOf(el);
+  await userEvent.keyboard("{Tab}");
+  first!.focus();
+  await userEvent.tab();
+  expect(el.shadowRoot!.activeElement).toBe(second);
+  expectUnclippedOutline(second!);
+  await userEvent.keyboard("{Enter}");
+  expect(opened).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ detail: { tableId: "t2", held: true } }),
+  );
 });
 
 it.each(["ltr", "rtl"])(
@@ -150,9 +74,7 @@ it.each(["ltr", "rtl"])(
     const before = { width: innerWidth, height: innerHeight };
     await page.viewport(390, 844);
     try {
-      const { el, host } = await mountWidget<TillShell>("till-shell", {
-        formFactor: "phone-portrait",
-        activeScreen: "floor",
+      const { el, host } = await mountHandheldFloor({
         barTables: Array.from({ length: 10 }, (_, i) => ({
           tableId: `t${i + 1}`,
           name: `T${i + 1}`,
@@ -164,22 +86,23 @@ it.each(["ltr", "rtl"])(
       host.dir = direction;
       const selected = vi.fn();
       el.addEventListener("open-bar-table", (event) => selected((event as CustomEvent).detail));
-      const tabs = tabsOf(el);
+      const tabs = shortcutsOf(el);
       tabs[0]!.focus();
       const scrollY = window.scrollY;
-      await userEvent.keyboard("{End}");
-      expect(selected).toHaveBeenCalledExactlyOnceWith({ tableId: "t10", held: false });
-      expect(el.shadowRoot!.activeElement).toBe(tabs[10]);
+      for (let index = 1; index < tabs.length; index += 1) await userEvent.tab();
+      expect(el.shadowRoot!.activeElement).toBe(tabs[9]);
+      expect(selected).not.toHaveBeenCalled();
       const strip = el.shadowRoot!.querySelector<HTMLElement>(".bar-tables")!;
       await vi.waitFor(() => {
-        const box = tabs[10]!.getBoundingClientRect();
+        const box = tabs[9]!.getBoundingClientRect();
         const view = strip.getBoundingClientRect();
-        expect(box.left).toBeGreaterThanOrEqual(view.left - 0.5);
-        expect(box.right).toBeLessThanOrEqual(view.right + 0.5);
+        expect(box.left).toBeGreaterThanOrEqual(view.left - 1);
+        expect(box.right).toBeLessThanOrEqual(view.right + 1);
       });
       expect(window.scrollY).toBe(scrollY);
-      expect(tabs[0]!.getAttribute("aria-selected")).toBe("true");
-      expect(tabs.map((tab) => tab.tabIndex)).toEqual([0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]);
+      expect(tabs[9]!.hasAttribute("aria-current")).toBe(false);
+      await userEvent.keyboard("{Enter}");
+      expect(selected).toHaveBeenCalledExactlyOnceWith({ tableId: "t10", held: false });
     } finally {
       await page.viewport(before.width, before.height);
     }

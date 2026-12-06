@@ -161,6 +161,18 @@ export async function shownOptions(box: HTMLElement & { updateComplete: Promise<
   );
 }
 
+export async function mountHandheldFloor(props: Partial<TillShell> = {}, theme?: Theme) {
+  const mounted = await mountWidget<TillShell>(
+    "till-shell",
+    { formFactor: "phone-portrait", activeScreen: "floor", ...props },
+    theme,
+  );
+  const floor = document.createElement("till-floor-screen");
+  mounted.el.append(floor);
+  await vi.waitFor(() => expect(floor.useFloorFooter).toBe(true));
+  return { ...mounted, floor };
+}
+
 export async function showShellDrill(shell: TillShell): Promise<void> {
   const drill = document.createElement("section");
   drill.slot = "drill";
@@ -987,6 +999,8 @@ export function oneLine(inside: HTMLElement = document.body): number {
 export const QUIET_COUNTER: Partial<TillShell> = {
   formFactor: "till",
   activeScreen: "counter",
+  counterZones: [{ id: "bar", name: "Bar" }],
+  selectedCounterZoneId: "bar",
   operatorName: "Ana",
   legalName: "Bar Lucía SL",
 };
@@ -995,7 +1009,6 @@ export const BUSY_COUNTER: Partial<TillShell> = {
   formFactor: "till",
   activeScreen: "counter",
   showCounter: true,
-  showFloor: true,
   counterZones: [
     { id: "a", name: "Bar" },
     { id: "b", name: "Terrace" },

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { LitElement } from "lit";
 import { setHelpMode } from "@waitron/ui";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { cleanupWidgets, mountWidget, openTillMore } from "./test-helpers.js";
 import "./till-shell.js";
 import type { TillShell } from "./till-shell.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
@@ -49,7 +49,6 @@ const till: Partial<TillShell> = {
   operatorName: "Ana",
   affordances: ["find-bill", "schedule", "station", "expo"],
   canSwitchProfile: true,
-  testingKitchen: true,
   loadLocales,
 };
 
@@ -64,33 +63,20 @@ async function mountShell(props: Partial<TillShell>, width: number): Promise<Til
   return el;
 }
 
-const moreOf = (el: TillShell) =>
-  el.shadowRoot!.querySelector<Lit>('header [data-test="more-menu"]')!;
 const popupOf = (menu: Lit) => menu.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
 const isOpen = (popover: HTMLElement) => popover.matches(":popover-open");
 
-async function openMenu(menu: Lit): Promise<void> {
-  await menu.updateComplete;
-  await userEvent.click(menu.shadowRoot!.querySelector("button")!);
-  await vi.waitFor(() => expect(isOpen(popupOf(menu))).toBe(true));
-}
-
-/** The option whose text is `label`, as a wt-button anywhere in the menu's light tree. */
-function option(menu: Lit, label: string): Lit {
-  const found = [...menu.querySelectorAll<Lit>("wt-button")].find(
-    (button) => button.textContent!.trim() === label,
-  );
+/** The option whose label is set by the sheet. */
+function option(menu: Lit, label: string) {
+  const found = [...menu.querySelectorAll("wt-menu-row")].find((row) => row.label === label);
   expect(found, label).toBeDefined();
   return found!;
 }
 
 const inner = (button: Lit) => button.shadowRoot!.querySelector("button")!;
 
-function badgeOf(button: Lit): Lit | null {
-  const row = button.parentElement;
-  return row?.localName === "wt-menu-row"
-    ? row.shadowRoot!.querySelector<Lit>("wt-help-tooltip")
-    : null;
+function badgeOf(row: Lit): Lit | null {
+  return row.shadowRoot!.querySelector<Lit>("wt-help-tooltip");
 }
 
 function badgeButton(button: Lit): HTMLButtonElement {
@@ -103,11 +89,11 @@ function boxOf(button: Lit): HTMLElement {
 
 /** The labels of the options in `menu` drawn with a visible badge. */
 async function badged(menu: Lit): Promise<string[]> {
-  const rows = [...menu.querySelectorAll<Lit>("wt-menu-row")];
+  const rows = [...menu.querySelectorAll("wt-menu-row")];
   await Promise.all(rows.map((row) => row.updateComplete));
   return rows
     .filter((row) => row.shadowRoot!.querySelector("wt-help-tooltip")?.checkVisibility())
-    .map((row) => row.querySelector("wt-button")!.textContent!.trim());
+    .map((row) => row.label);
 }
 
 function deepActiveElement(): Element | null {
@@ -125,57 +111,30 @@ async function settleBadges(menu: Lit): Promise<void> {
 }
 
 describe("till-shell's menu badges", () => {
-  it.each([
-    [
-      "handheld",
-      [
-        "expo.open",
-        "profile.open",
-        "department_transfer.short",
-        "device_zones.title",
-        "equipment.open",
-      ],
-      ["find_bill.open", "schedule.open", "station.open", "shell.logout"],
-    ],
-    [
-      "till",
-      ["profile.open", "device_zones.settings"],
-      ["find_bill.open", "schedule.open", "station.open", "shell.logout"],
-    ],
-  ] as const)(
-    "with help on, More shows a badge beside exactly the options that have help: %s",
-    async (form, keys, plain) => {
+  it.each(["handheld", "till"] as const)(
+    "with help on, the This device layer badges Equipment and Profile: %s",
+    async (form) => {
       const [props, width] = forms[form];
       setHelpMode(true);
       const el = await mountShell(props, width);
-      const more = moreOf(el);
-      await openMenu(more);
+      const more = await openTillMore(el, "phone");
       await settleBadges(more);
-      expect(await badged(more)).toEqual(keys.map((key) => t(key)));
-      for (const key of plain) expect(badgeOf(option(more, t(key))), key).toBeNull();
+      expect(await badged(more)).toEqual([t("equipment.open"), t("profile.open")]);
+      expect(badgeOf(option(more, t("about.title")))).toBeNull();
     },
   );
 
-  it("on the bar an option with help stays a plain button, with no row", async () => {
-    setHelpMode(true);
-    const el = await mountShell(till, 1280);
-    const pass = el.shadowRoot!.querySelector<Lit>(".till-strip wt-button.expo");
-    expect(pass).not.toBeNull();
-    expect(el.shadowRoot!.querySelector(".till-strip wt-menu-row")).toBeNull();
-  });
-
   it.each([
-    ["handheld", 320, moreOf, "profile.open", "open-profile"],
-    ["till", 1280, moreOf, "device_zones.settings", "open-settings"],
+    ["handheld", 320, "profile.open", "open-profile"],
+    ["till", 1280, "equipment.open", "open-equipment"],
   ] as const)(
     "a tap on a badge opens its box, leaves the menu open and does not run the option: %s %s",
-    async (form, width, menuOf, key, event) => {
+    async (form, width, key, event) => {
       setHelpMode(true);
       const el = await mountShell(forms[form][0], width);
       const ran = vi.fn();
       el.addEventListener(event, ran);
-      const menu = menuOf(el);
-      await openMenu(menu);
+      const menu = await openTillMore(el, "phone");
       await settleBadges(menu);
       const choice = option(menu, t(key));
       await userEvent.click(badgeButton(choice));
@@ -188,10 +147,9 @@ describe("till-shell's menu badges", () => {
   it("Escape closes the box first and puts focus on its badge, then closes the menu", async () => {
     setHelpMode(true);
     const el = await mountShell(till, 1280);
-    const more = moreOf(el);
-    await openMenu(more);
+    const more = await openTillMore(el, "phone");
     await settleBadges(more);
-    const settings = option(more, t("device_zones.settings"));
+    const settings = option(more, t("equipment.open"));
     await userEvent.click(badgeButton(settings));
     await vi.waitFor(() => expect(isOpen(boxOf(settings))).toBe(true));
     await userEvent.keyboard("{Escape}");
@@ -205,64 +163,35 @@ describe("till-shell's menu badges", () => {
   it("Tab goes from an option to its badge to the next option", async () => {
     setHelpMode(true);
     const el = await mountShell(till, 1280);
-    const more = moreOf(el);
-    await openMenu(more);
+    const more = await openTillMore(el, "phone");
     await settleBadges(more);
-    const settings = option(more, t("device_zones.settings"));
+    const settings = option(more, t("equipment.open"));
     inner(settings).focus();
     await userEvent.keyboard("{Tab}");
     expect(deepActiveElement()).toBe(badgeButton(settings));
     await userEvent.keyboard("{Tab}");
-    expect(deepActiveElement()).toBe(inner(option(more, t("problem_report.title"))));
-    await userEvent.keyboard("{Tab}");
-    expect(deepActiveElement()).toBe(inner(option(more, t("about.title"))));
+    expect(deepActiveElement()).toBe(inner(option(more, t("profile.open"))));
   });
 
   it("with help off there is no badge and no extra Tab stop", async () => {
     const el = await mountShell(till, 1280);
-    const more = moreOf(el);
-    await openMenu(more);
+    const more = await openTillMore(el, "phone");
     await settleBadges(more);
     expect(await badged(more)).toEqual([]);
-    const settings = option(more, t("device_zones.settings"));
+    const settings = option(more, t("equipment.open"));
     inner(settings).focus();
     await userEvent.keyboard("{Tab}");
-    expect(deepActiveElement()).toBe(inner(option(more, t("problem_report.title"))));
-    await userEvent.keyboard("{Tab}");
-    expect(deepActiveElement()).toBe(inner(option(more, t("about.title"))));
+    expect(deepActiveElement()).toBe(inner(option(more, t("profile.open"))));
   });
 
-  it("turning help on from the bar while More is open shows the badges at once", async () => {
+  it("turns Help on from the narrow sheet and reveals the badges in This device", async () => {
     const el = await mountShell(handheld, 390);
-    const more = moreOf(el);
-    await more.updateComplete;
-    const trigger = more.shadowRoot!.querySelector("button")!;
-    trigger.focus();
-    await userEvent.keyboard("{Enter}");
-    await vi.waitFor(() => expect(isOpen(popupOf(more))).toBe(true));
-    await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
-    const help = el.shadowRoot!.querySelector<Lit>('[data-test="help-switch"]')!;
-    expect(deepActiveElement()).toBe(help.shadowRoot!.querySelector("button"));
-    await userEvent.keyboard("{Enter}");
+    const more = await openTillMore(el);
+    await userEvent.click(inner(more.querySelector<Lit>("wt-help-switch")!));
+    await openTillMore(el, "phone");
     await settleBadges(more);
     expect(isOpen(popupOf(more))).toBe(true);
-    expect(await badged(more)).toEqual([
-      t("expo.open"),
-      t("profile.open"),
-      t("department_transfer.short"),
-      t("device_zones.title"),
-      t("equipment.open"),
-    ]);
-
-    const profile = option(more, t("profile.open"));
-    badgeButton(profile).focus();
-    await userEvent.keyboard("{Enter}");
-    await vi.waitFor(() => expect(isOpen(boxOf(profile))).toBe(true));
-    help.shadowRoot!.querySelector("button")!.focus();
-    await userEvent.keyboard("{Enter}");
-    await vi.waitFor(() => expect(isOpen(boxOf(profile))).toBe(false));
-    await settleBadges(more);
-    expect(await badged(more)).toEqual([]);
+    expect(await badged(more)).toEqual([t("equipment.open"), t("profile.open")]);
   });
 
   it("a tap on the option itself runs it and closes the menu, with help on", async () => {
@@ -270,8 +199,7 @@ describe("till-shell's menu badges", () => {
     const el = await mountShell(handheld, 320);
     const ran = vi.fn();
     el.addEventListener("open-profile", ran);
-    const more = moreOf(el);
-    await openMenu(more);
+    const more = await openTillMore(el, "phone");
     await settleBadges(more);
     await userEvent.click(inner(option(more, t("profile.open"))));
     expect(ran).toHaveBeenCalledOnce();
@@ -287,10 +215,9 @@ describe("till-shell's menu badges", () => {
       setLocale(locale);
       setHelpMode(true);
       const el = await mountShell(till, 1280);
-      const more = moreOf(el);
-      await openMenu(more);
+      const more = await openTillMore(el, "phone");
       await settleBadges(more);
-      for (const key of ["profile.open", "device_zones.settings"] as const) {
+      for (const key of ["profile.open", "equipment.open"] as const) {
         const label = t(key);
         expect(badgeButton(option(more, label)).getAttribute("aria-label")).toBe(
           table["help.badge_label"].replace("{part}", label),
@@ -298,7 +225,7 @@ describe("till-shell's menu badges", () => {
       }
       const help = (row: Lit) => row.closest("wt-menu-row")!.getAttribute("help");
       expect(help(option(more, t("profile.open")))).toBe(table["help.more.profile"]);
-      expect(help(option(more, t("device_zones.settings")))).toBe(table["help.more.settings"]);
+      expect(help(option(more, t("equipment.open")))).toBe(table["help.more.equipment"]);
     },
   );
 });

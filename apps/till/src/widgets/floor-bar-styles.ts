@@ -180,7 +180,7 @@ export const floorBarStyles = css`
     .floor-bar {
       padding-left: max(var(--wt-space-4), env(safe-area-inset-left));
     }
-    [data-wide-floor-controls] .floor-bar wt-help-switch {
+    .floor-bar > wt-help-switch {
       --wt-tap-min: var(--floor-control-size);
       align-self: center;
       border-radius: var(--wt-radius-md);
