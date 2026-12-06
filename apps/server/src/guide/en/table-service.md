@@ -991,9 +991,10 @@ Money already paid counts towards it. Its discounts come back on the reopened bi
 remove them before you print it again. On a full invoice, a corrective invoice cancels it; the
 reopened bill, and each new bill you move its dishes to, starts as a full invoice to the same
 customer. You need **Take payments** to reopen a bill.
-If **Reopen bill** lists dishes not yet served, choose **Mark served** for any that came. Once
-something on the bill has been served and nothing has been paid, **Stop these dishes and reopen**
-stops every dish still listed and leaves it off the reopened bill, except one the kitchen had
+If **Reopen bill** lists dishes not yet served, choose **Mark sent dishes served**, offered only on a
+device whose profile **Hands orders over**, for any that came. Once
+something on the bill has been served and nothing has been paid, **Stop these dishes and reopen**,
+offered only on a device whose profile **Takes orders**, stops every dish still listed and leaves it off the reopened bill, except one the kitchen had
 started or finished, which stays on it, charged. To take that charge off, tap the dish
 among the sent dishes at the top of the order, press **More** (⋮) at the end of its row and choose **Discount…**.
 

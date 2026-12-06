@@ -828,10 +828,16 @@ describe("POST /api/working-orders/:id/split-after-print", () => {
     expect((await serve(party, party.tabId)).status).toBe(200);
     expect((await printBill(party, party.tabId)).status).toBe(200);
     const first = await send(venue.app, venue.cookie, "GET", `/api/sales/${party.tabId}`);
+    const voids = () =>
+      venue.db.all(sql`select id from kitchen_notices
+        where working_order_id = ${party.tabId} and kind = 'void' order by rowid`);
+    const voidsBefore = voids();
 
     const answer = await split(party.tabId);
 
     expect(answer.status).toBe(200);
+    // A reopen that stops no dish tells the kitchen to stop nothing, the extra included.
+    expect(voids()).toEqual(voidsBefore);
     const newBill = answer.json.billId as string;
     const [original, originalExtra] = await dishesOf(party.tabId);
     const [copy, extra] = await dishesOf(newBill);

@@ -696,7 +696,7 @@ every built-in role holds by default. Guard:
 `apps/server/src/take-payment-permission.test.ts`, weaker than its name — it covers only the
 routes it names, so another payment route that does not ask for the permission is seen by nothing;
 and since the test venue's roles all hold the permission, it makes the refusal by wrapping
-`authorize`, so no role lacking it is ever tested.
+`authorize`, so it tests no role lacking it.
 
 Since A238 (owner, 2026-10-03; [2026-10-03-till-is-a-device-design.md](https://github.com/clintongormley/waitron/blob/f2e5e9fb5976f4c5f63cf1143b9befa22fe2cd12/docs/superpowers/specs/2026-10-03-till-is-a-device-design.md) §2
 and §4), whether a device may take cash and open the drawer is set on its device profile, never on the

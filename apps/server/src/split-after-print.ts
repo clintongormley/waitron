@@ -49,6 +49,15 @@ export interface SplitAfterPrint {
   correctiveNumber: string;
 }
 
+/** `stopUnserved`: stop the bill's unserved dishes and leave them off the new bill. `mayStop`: the
+ * device may stop them (`mayStopDishes`); without it the refusal's `canStop` is false. */
+export interface UnservedStop {
+  stopUnserved: boolean;
+  mayStop: boolean;
+}
+
+const KEEP_UNSERVED: UnservedStop = { stopUnserved: false, mayStop: true };
+
 /** A printed bill reopened: its new open bill and its party, the corrective filed, and each dish's
  * copy. */
 export interface ReopenedBill extends SplitAfterPrint {
@@ -68,7 +77,7 @@ export async function splitAfterPrint(
   cfg: DeviceRequestConfig,
   id: string,
   operator: { personId: string; sessionId: string },
-  stopUnserved = false,
+  stop = KEEP_UNSERVED,
 ): Promise<SplitAfterPrint> {
   return withIssuanceTransaction(deps.db, async (tx) => {
     const { billId, correctiveNumber } = await reopenToSplitIn(
@@ -78,7 +87,7 @@ export async function splitAfterPrint(
       id,
       operator,
       undefined,
-      stopUnserved,
+      stop,
     );
     return { billId, correctiveNumber };
   });
@@ -93,12 +102,12 @@ export async function refuseReopen(
   cfg: DeviceRequestConfig,
   id: string,
   read?: BillRead,
-  stopUnserved = false,
+  stop = KEEP_UNSERVED,
 ): Promise<{ partyId: string; invoice: IssuedInvoice; unserved: UnservedBillDish[] }> {
   const placed = await lockPlacedOrder(tx, deps, cfg, id, read);
   const refused = await refuseSplitBill(tx, id, placed.partyId, placed.invoice);
   await refuseSplitMoney(tx, id);
-  return { ...refused, unserved: await refuseUnservedDishes(tx, id, stopUnserved) };
+  return { ...refused, unserved: await refuseUnservedDishes(tx, id, stop) };
 }
 
 /**
@@ -113,9 +122,9 @@ export async function reopenToSplitIn(
   id: string,
   operator: { personId: string; sessionId: string },
   read?: BillRead,
-  stopUnserved = false,
+  stop = KEEP_UNSERVED,
 ): Promise<ReopenedBill> {
-  const { partyId, invoice, unserved } = await refuseReopen(tx, deps, cfg, id, read, stopUnserved);
+  const { partyId, invoice, unserved } = await refuseReopen(tx, deps, cfg, id, read, stop);
   const opened = await openSplitBill(tx, cfg, id, partyId, invoice.id);
   const started = await stopHeldDishes(tx, cfg, id, unserved);
   const correctiveId = await creditWholeInvoice(
@@ -161,12 +170,13 @@ async function refuseSplitBill(
 async function refuseUnservedDishes(
   tx: Transaction,
   id: string,
-  stopUnserved: boolean,
+  { stopUnserved, mayStop }: UnservedStop,
 ): Promise<UnservedBillDish[]> {
   const dishes = await unservedDishes(tx, id);
   if (dishes.length === 0) return dishes;
   // The guest already took the food on a bill that was handed over.
   const canStop =
+    mayStop &&
     (await servedOrCharged(tx, id)).length > 0 &&
     !(await handedOver(tx, id)) &&
     !(await holdsPayment(tx, id));

@@ -1057,9 +1057,9 @@ Lo ya pagado cuenta para ella. Sus descuentos vuelven a la cuenta reabierta, y p
 antes de volver a imprimirla. En una factura completa, una factura rectificativa la anula; la
 cuenta reabierta, y cada cuenta nueva a la que muevas sus platos, empieza como factura completa al
 mismo cliente. Necesitas **Cobrar pagos** para reabrir una cuenta.
-Si **Reabrir cuenta** muestra platos sin servir, elige **Marcar como servidos** para los que
-llegaron. Cuando algo de la cuenta ya se ha servido y no se ha pagado nada, **Parar estos platos y
-reabrir** para cada plato que siga en la lista y lo deja fuera de la cuenta reabierta, salvo uno que
+Si **Reabrir cuenta** muestra platos sin servir, elige **Marcar enviados como servidos**, que solo
+aparece en un dispositivo cuyo perfil **Entrega pedidos**, para los que llegaron. Cuando algo de la cuenta ya se ha servido y no se ha pagado nada, **Parar estos platos y
+reabrir**, que solo aparece en un dispositivo cuyo perfil **Toma pedidos**, para cada plato que siga en la lista y lo deja fuera de la cuenta reabierta, salvo uno que
 la cocina había empezado o terminado, que se queda en ella y se cobra. Para quitar ese cobro, toca
 el plato entre los platos enviados, arriba del pedido, pulsa **Más** (⋮) al final de su fila y elige
 **Descuento…**.

@@ -465,6 +465,11 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
 
 ### The till, devices and table service
 
+- **Every way to pay a printed bill on a till that takes payments but not orders** (left open by
+  A1887, #5325). The server lets such a till reopen a printed bill and pay for chosen dishes on it,
+  but the till's Pay window on a printed bill still offers it only the whole bill
+  (`apps/till/src/widgets/bill-pay-dialog.ts`, `wholeAsPrinted`). Lane E (watcher, 2026-12-06).
+
 - **A1849. Device profiles page redesign** (owner, 2026-12-04, approved over mock-ups). Keep printer
   names visible while you scroll the assignment table on a phone. The list needs "Used by" and a way to resolve an
   in-use delete. The kitchen profile, phone layout, wording and shared style changes
