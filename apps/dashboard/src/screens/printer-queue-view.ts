@@ -31,16 +31,13 @@ export const printerQueueStyles = css`
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-sm);
   }
-  .queue-move-hint {
-    color: var(--wt-color-text-muted);
-  }
   .queue-move-attention::part(action) {
     --wt-action-padding: var(--wt-space-2) var(--wt-space-3);
     margin-block-end: 0;
   }
 `;
 
-const movablePrintouts = [
+const namedMoveKinds = [
   "kitchen_ticket",
   "receipt",
   "full_invoice",
@@ -78,8 +75,7 @@ export function renderQueueMoves(
   const kindById = new Map(jobs.map(({ id, printout }) => [id, printout?.kind]));
   return offers.map((offer) => {
     const kinds = new Set(offer.jobIds.map((id) => kindById.get(id)));
-    const kind =
-      (kinds.size === 1 && movablePrintouts.find((kind) => kinds.has(kind))) || "printout";
+    const kind = (kinds.size === 1 && namedMoveKinds.find((kind) => kinds.has(kind))) || "printout";
     const count = String(offer.jobIds.length);
     const amount = offer.jobIds.length === 1 ? "one" : "many";
     const title = fill(`printers.move_stuck_${amount}`, {
@@ -103,7 +99,7 @@ export function renderQueueMoves(
       <wt-icon slot="icon" name="error" aria-hidden="true"></wt-icon>
       <span slot="message" data-test="move-stuck-summary"
         ><strong>${title}</strong>
-        ${offer.targetPrinterIds.length ? html`<span class="queue-move-hint">${hint}</span>` : nothing}
+        ${offer.targetPrinterIds.length ? hint : nothing}
         ${offer.ownOnlyCount ? fill(offer.ownOnlyCount === 1 ? "printers.move_own_one" : "printers.move_own_many", { count: other }) : nothing}
         ${offer.targetPrinterIds.length === 0 ? t("printers.move_stuck_no_target") : nothing}
       </span>
@@ -137,14 +133,14 @@ function connectionDetails(reason: string | null | undefined, printer: string): 
       return fill("printers.job_connect_details", { printer });
     case "print_job.connection_refused":
       return fill("printers.job_connection_refused_details", { printer });
+    case "print_job.stopped_answering":
+      return fill("printers.job_stopped_answering_details", { printer });
     default:
       return undefined;
   }
 }
 
 function queueWaitMessage(job: PrintJobRow): string | undefined {
-  if (job.waitReason === "print_job.stopped_answering")
-    return fill("printers.job_stopped_answering_details", { printer: job.printerName });
   return connectionDetails(job.waitReason, job.printerName) ?? jobWaitMessage(job);
 }
 

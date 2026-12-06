@@ -6056,11 +6056,11 @@ it.each([
     "Imprímelas en otra impresora mientras la revisas.",
   ],
   [
-    "en-GB",
-    "Kitchen",
+    "es-ES",
+    "Cocina",
     ["kitchen_ticket", "receipt"],
-    "2 printouts are stuck on Kitchen.",
-    "Print them on another printer while you check it.",
+    "Hay 2 impresiones atascadas en Cocina.",
+    "Imprime en otra impresora mientras revisas esta.",
   ],
 ] as const)(
   "names the offered printouts in the queue banner (%s, %j)",
@@ -6100,37 +6100,41 @@ it.each([
   },
 );
 
-it("names the refused printer on both waiting and failed tickets", async () => {
-  const before = currentLocale();
-  setLocale("en-GB");
-  onTestFinished(() => setLocale(before));
-  const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
-    api: stubApi({
-      listRecentJobs: vi.fn().mockResolvedValue([
-        {
-          ...jobs[0],
-          id: "waiting",
-          status: "queued",
-          lastError: null,
-          stuck: true,
-          waitReason: "print_job.connection_refused",
-        },
-        { ...jobs[0], attempts: 3, lastError: "print_job.connection_refused" },
-      ]),
-    }),
-  });
-  await flush(el);
-  await selectTab(el, "queue");
-  const waiting = q(el, "[data-test=job-wait-waiting]")!;
-  const failed = q(el, "[data-test=job-send-attempts-j1]")!;
-  expect.soft(waiting.textContent?.trim()).toBe("Kitchen refused the connection.");
-  expect
-    .soft(failed.textContent?.trim())
-    .toMatch(/^Kitchen refused the connection\.\s+Tried 3 times\.$/u);
-  expect.soft(getComputedStyle(waiting).fontSize).toBe(getComputedStyle(failed).fontSize);
-  expect.soft(getComputedStyle(waiting).color).toBe(getComputedStyle(failed).color);
-  expect(Number(getComputedStyle(q(el, "[data-test=job-status-waiting]")!).fontWeight)).toBe(600);
-});
+it.each([
+  ["print_job.connection_refused", "Kitchen refused the connection."],
+  ["print_job.stopped_answering", "Kitchen stopped answering."],
+] as const)(
+  "names the printer on both waiting and failed tickets (%s)",
+  async (failure, reason) => {
+    const before = currentLocale();
+    setLocale("en-GB");
+    onTestFinished(() => setLocale(before));
+    const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
+      api: stubApi({
+        listRecentJobs: vi.fn().mockResolvedValue([
+          {
+            ...jobs[0],
+            id: "waiting",
+            status: "queued",
+            lastError: null,
+            stuck: true,
+            waitReason: failure,
+          },
+          { ...jobs[0], attempts: 3, lastError: failure },
+        ]),
+      }),
+    });
+    await flush(el);
+    await selectTab(el, "queue");
+    const waiting = q(el, "[data-test=job-wait-waiting]")!;
+    const failed = q(el, "[data-test=job-send-attempts-j1]")!;
+    expect.soft(waiting.textContent?.trim()).toBe(reason);
+    expect.soft(failed.textContent?.trim().replace(/\s+/gu, " ")).toBe(`${reason} Tried 3 times.`);
+    expect.soft(getComputedStyle(waiting).fontSize).toBe(getComputedStyle(failed).fontSize);
+    expect.soft(getComputedStyle(waiting).color).toBe(getComputedStyle(failed).color);
+    expect(Number(getComputedStyle(q(el, "[data-test=job-status-waiting]")!).fontWeight)).toBe(600);
+  },
+);
 
 it.each(["single", "group"])(
   "moves the whole offered set and clears its result when the %s picker reopens",
@@ -6213,6 +6217,9 @@ it.each(["single", "group"])(
     const nextChoice = q(el, "wt-combobox[name=printerId]") as WtCombobox;
     expect(nextChoice.options.map(({ value }) => value)).toEqual(["p3"]);
     expect(nextChoice.value).toBe("");
+    expect(text(el, "[data-test=reprint-send]")).toBe(
+      nextPicker === "single" ? "Reimprimir" : "Imprimir",
+    );
     expect(q(el, "[data-test=move-stuck-result]")).toBeNull();
   },
 );

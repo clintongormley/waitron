@@ -212,7 +212,7 @@ export class PrintJobReprintDialog extends LitElement {
           ?disabled=${!chosen}
           ?loading=${this.sending}
           @click=${() => void this.#send(offers)}
-          >${t(moving ? "printers.move_print" : "printers.resend_job")}</wt-button
+          >${t(this.moveOffer ? "printers.move_print" : "printers.resend_job")}</wt-button
         >
       </wt-form-actions>
     </wt-dialog>`;
