@@ -183,7 +183,7 @@ it("explains a Split with every part chosen beside the field alone, and keeps Sp
   await choose(el, ["c3", "c4", "c5"]);
   await press(el);
   expect(seen.confirmed).toEqual([]);
-  expect(pick(el).error).toBe("This split would leave no tables joined.");
+  expect(pick(el).error).toBe("Every table in the group is selected.");
   expect(foot(el).error).toBe("");
   expect(action(el).disabled).toBe(true);
   await choose(el, ["c4", "c5"]);
@@ -358,7 +358,7 @@ it("speaks Spanish", async () => {
     .toHaveAttribute("aria-description", "Obligatorio");
   await choose(el, ["c3", "c4", "c5"]);
   await press(el);
-  expect(pick(el).error).toBe("Esta separación dejaría todas las mesas sin unir.");
+  expect(pick(el).error).toBe("Están seleccionadas todas las mesas del grupo.");
   await choose(el, ["c3", "c4"]);
   expect(text(el)).toContain("Los clientes pasan a Counter 5");
   await choose(el, []);
