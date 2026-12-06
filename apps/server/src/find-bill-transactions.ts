@@ -76,6 +76,15 @@ export function saleScopeInZones(saleId: SQL, inZones: OrderZoneCondition): SQL 
     select 1 from scope_orders so where not (${inZones(sql`so.order_id`)}))`;
 }
 
+/** For a refund a correction gave from the payment of an advance the corrected ticket took off, that
+ * ticket, where staff gave it; otherwise null. */
+function givenThroughTicket(refund: SQL): SQL {
+  return sql`select ic.original_sale_id from invoice_correction_refunds icr
+    join invoice_corrections ic on ic.id = icr.invoice_correction_id
+    where icr.tender_refund_id = ${refund}.id and exists(select 1 from sale_lines dl
+      where dl.sale_id = ic.original_sale_id and dl.deducts_sale_id = ${refund}.sale_id)`;
+}
+
 export function findTransactionsRelation(inZones?: OrderZoneCondition, saleIds?: SQL): SQL {
   return sql`${scopeRelation(saleIds)}, tender_methods as (
     select distinct t.sale_id, t.method, case when t.method = 'card' then p.card_last4 else null end as last4
@@ -132,7 +141,7 @@ export function findTransactionsRelation(inZones?: OrderZoneCondition, saleIds?:
       and not exists(select 1 from sale_voids v where v.sale_id = s.id)
       ${saleIds === undefined ? sql`` : sql`and s.id in ${saleIds}`}
   ), refund_rows as (
-    select r.*, coalesce(r.sale_id, (
+    select r.*, coalesce((${givenThroughTicket(sql`r`)}), r.sale_id, (
       select i.id from invoices i where i.working_order_id = bp.working_order_id
         and i.type not in ('correction', 'full-correction')
         order by i.issued_at desc, i.id desc limit 1

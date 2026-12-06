@@ -67,9 +67,11 @@ function findBillsRelation(
   const zone = VENUE_SERVICE.orderZoneIdSql(sql`wo.id`);
   const active = sql`l.quantity - coalesce(cancelled.quantity, 0)`;
   // The part payments the bill's own ticket took off: their money was paid on the bill but is not
-  // in the ticket's total, so the meal is that total with them added back.
-  const takenOff = sql`(select coalesce(-sum(dl.line_gross), 0) from sale_lines dl
-       where dl.sale_id = s.id and dl.deducts_sale_id is not null)`;
+  // in the ticket's total, so the meal is that total with them added back, and its corrections
+  // are each corrective's total with the deductions it reverses taken back out.
+  const takenOffBy = (sale: SQL) => sql`(select coalesce(-sum(dl.line_gross), 0) from sale_lines dl
+       where dl.sale_id = ${sale} and dl.deducts_sale_id is not null)`;
+  const takenOff = takenOffBy(sql`s.id`);
   // A payment that paid an advance holds what is left of the advance, as the Pay window counts it
   // (readBillAdvances): a give-back is a corrective of the advance, not a refund of the payment.
   const paymentHolds = sql`case when a.id is null
@@ -96,7 +98,7 @@ function findBillsRelation(
        left join line_service_cancellations cancelled on cancelled.line_id = l.id
        where l.working_order_id = wo.id and l.parent_line_id is null) as item_count,
       coalesce(s.total + ${takenOff}, (select coalesce(sum(l.line_total),0) from working_order_lines l where l.working_order_id = wo.id) - ${off.of(sql`wo.id`)}) as total_cents,
-      coalesce((select sum(c.total) from sales c where ${correctivesOf(sql`c`, sql`s.id`)}),0) as corrections,
+      coalesce((select sum(c.total + ${takenOffBy(sql`c.id`)}) from sales c where ${correctivesOf(sql`c`, sql`s.id`)}),0) as corrections,
       case when exists(select 1 from sale_settlements settled where settled.sale_id = s.id) then
         (select coalesce(sum(t.amount - t.tip_amount),0) from tenders t where t.sale_id = s.id)
         + ${takenOff}
@@ -104,7 +106,8 @@ function findBillsRelation(
           join tenders t on t.id = tr.tender_id
           join invoice_correction_refunds icr on icr.tender_refund_id = tr.id
           join invoice_corrections ic on ic.id = icr.invoice_correction_id
-          where tr.sale_id = s.id and t.sale_id = s.id and tr.state = 'completed' and ic.state = 'filed')
+          where tr.state = 'completed' and ic.state = 'filed' and ((tr.sale_id = s.id and t.sale_id = s.id)
+            or exists(select 1 from sales c where c.id = ic.corrective_sale_id and ${correctivesOf(sql`c`, sql`s.id`)})))
       else (select coalesce(sum(${paymentHolds}),0)
         from bill_payments bp
         left join bill_advances ba on ba.bill_payment_id = bp.id
