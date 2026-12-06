@@ -1480,7 +1480,9 @@ keep the choices you made before choosing the method. On a bill already presente
 the same screen for the whole bill, and its one press takes the payment. **Back** there returns to
 the previous screen at once and takes nothing. In **Find a bill**, **Cash** or **Collect** on a
 bill still owed opens the same screen for what it still owes. **Back** or Escape returns at once and
-takes nothing.
+takes nothing. At the **Counter**, collecting an order whose receipt was already issued, **Cash**
+opens the same screen for what the order still owes. **Back** or Escape returns to the order at once
+and takes nothing.
 
 **Card and reader.** The contactless icon at the top of Pay opens **Equipment**. Scan the Waitron
 labels of the reader and printers you are using with the camera, one after another, or choose them

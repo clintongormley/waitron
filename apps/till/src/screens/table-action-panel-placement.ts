@@ -1,5 +1,5 @@
 import type { WtDialog } from "@waitron/ui";
-import { css, type LitElement } from "lit";
+import { css, type LitElement, type ReactiveControllerHost } from "lit";
 import { MediaQueryController } from "../state/media-query-controller.js";
 import type { DeferredClosing } from "../state/deferred-close.js";
 import type { PayingOrder } from "../state/table-pay-quote.js";
@@ -67,19 +67,31 @@ type PaymentPane =
   | Pick<DeferredClosing, "billId" | "from">
   | { billId: string };
 
-export function payOrderPanePlacement(host: LitElement) {
+/** The order column's insets, as `read` gives them, for a payment screen docked beside it: none on a
+ * phone held sideways. */
+export function payPaneInsets(host: ReactiveControllerHost) {
   const landscapePhone = new MediaQueryController(host, LANDSCAPE_PHONE);
-  return (payment: PaymentPane | null): OrderSheetInsets => {
-    if (payment === null || landscapePhone.matches) return { start: 0, end: 0 };
-    const root = host.renderRoot;
-    if (
-      ("surface" in payment && payment.surface === "counter") ||
-      ("from" in payment && payment.from === "counter")
-    ) {
-      const counter = root.querySelector<TillCounterScreen>("till-counter-screen");
-      return counter?.store.id === payment.billId ? counter.orderSheetInsets : { start: 0, end: 0 };
-    }
-    const table = root.querySelector<TillTableOrderScreen>("till-table-order-screen");
-    return table?.orderId === payment.billId ? table.orderSheetInsets : { start: 0, end: 0 };
-  };
+  return (read: () => OrderSheetInsets): OrderSheetInsets =>
+    landscapePhone.matches ? { start: 0, end: 0 } : read();
+}
+
+export function payOrderPanePlacement(host: LitElement) {
+  const docked = payPaneInsets(host);
+  return (payment: PaymentPane | null): OrderSheetInsets =>
+    payment === null
+      ? { start: 0, end: 0 }
+      : docked(() => {
+          const root = host.renderRoot;
+          if (
+            ("surface" in payment && payment.surface === "counter") ||
+            ("from" in payment && payment.from === "counter")
+          ) {
+            const counter = root.querySelector<TillCounterScreen>("till-counter-screen");
+            return counter?.store.id === payment.billId
+              ? counter.orderSheetInsets
+              : { start: 0, end: 0 };
+          }
+          const table = root.querySelector<TillTableOrderScreen>("till-table-order-screen");
+          return table?.orderId === payment.billId ? table.orderSheetInsets : { start: 0, end: 0 };
+        });
 }

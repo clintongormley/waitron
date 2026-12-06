@@ -1166,7 +1166,7 @@ draw: keys 46px tall (`calc(var(--wt-tap-min) + var(--wt-space-1) / 2)`), 6px ap
 as the Round 8 pictures draw them, on every screen that uses it. It is never wider than three of the frames' 118px keys and their gaps (366px), and
 sits centred in a wider column, except in the discount and part refund windows, where it and the
 amount take the column's width so they line up with the fields above. A screen that wants that look sets `compact`. Pay's keypad at a table or the Counter (outside **An amount**) and the Cash screens (`widgets/bill-pay-dialog.ts`,
-`widgets/presented-pay-dialog.ts`, `widgets/find-bill-dialog.ts`) set it by `widgets/compact-keys.ts`: on any screen under 760px
+`widgets/presented-pay-dialog.ts`, `widgets/find-bill-dialog.ts`, `widgets/tender-cash.ts`) set it by `widgets/compact-keys.ts`: on any screen under 760px
 tall, which covers a phone held sideways, and full-size keys otherwise. The discount and part refund
 windows set it by `DialogKeysFit` in the same file, described with the amount screens. Cash measures itself
 whenever its screen, its body or what the body holds changes size (`CashFit` in
@@ -8927,10 +8927,13 @@ out the change as the cash less that amount, a short amount disables the button 
 box.
 Find a bill's Cash, for a bill still owed, opens the same screen at what the bill still owes, with
 "‹ Find a bill" as its Back, and works out the change and refuses short cash the same way; at €0.00
-there is no Cash screen and Collect takes it at once. Both share the screen's host,
+there is no Cash screen and Collect takes it at once. The Counter's older form, collecting an order
+whose receipt was already issued, opens it at what the box says the order still owes, with
+"‹ Counter" as its Back, and closes it at the press; at €0.00 that form keeps only the amount,
+**Confirm payment** and **Cancel**. All three share the screen's host,
 `CashPayHost` in `widgets/cash-pay.ts`, and the check made at the press, `cashCheck`. The host
-focuses the screen's keypad when Cash opens and, when it closes, the control that opened it; Cash
-stays up, disabled, while its payment is sent. On Find a bill, a send that ends with no answer
+focuses the screen's keypad when Cash opens and, when it closes, the control that opened it. On a
+presented bill and Find a bill, Cash stays up, disabled, while its payment is sent. On Find a bill, a send that ends with no answer
 returns to the sheet, which shows the cash sent; on a presented bill it closes the sheet, and Pay
 opens it again showing the cash sent. Both draw the cash sent with `cashRows`, in a
 `<dl class="figure-rows">` styled by `figureRowsStyles`, which Pay's confirmation also uses.

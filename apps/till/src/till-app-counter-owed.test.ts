@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { decimal, formatMoney, subtractDecimal } from "@waitron/shared";
 import type { BillBalance } from "./api/payments-api.js";
+import type { LitElement } from "lit";
 import { TillApp } from "./till-app.js";
 import { TillApi as TillClient } from "./api/client.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
@@ -18,6 +19,7 @@ import {
   stubApi,
   text,
 } from "../test/bill-pay-app.js";
+import { cashScreen, chooseCash, pressCashFoot, pressCashKeys } from "../test/cash-pay.js";
 
 const id = "moved-table-bill";
 const lunch = {
@@ -50,17 +52,20 @@ const partPaid = (outstanding = "60.52") =>
 const subtract = (total: string, part: string) => subtractDecimal(decimal(total), decimal(part));
 
 /** A box whose bill is `balance` when the payment is sent, refusing an `applied` other than what it
- * owes as the real one does (`confirmAllocation`). */
+ * owes as the real one does (`confirmAllocation`). Its first `lost` payments never reach it. */
 function boxClient(
   balance: BillBalance,
   posted: Record<string, unknown>[],
   read: string[] = [],
+  lost = 0,
 ): TillClient {
   const boxOwes = balance.outstanding;
+  let unreached = lost;
   return new TillClient("", async (input, init) => {
     if (init?.method === "POST") {
       const body = JSON.parse(String(init.body)) as Record<string, unknown>;
       posted.push(body);
+      if (unreached-- > 0) throw new TypeError("Failed to fetch");
       if (body.applied !== boxOwes)
         return Response.json(
           { code: "bill.allocation_changed", workingOrderId: id },
@@ -80,12 +85,13 @@ function boxClient(
   });
 }
 
-/** `tendered` pays cash; `"card"` the hand-keyed card. */
+/** `tendered` pays cash typed on the keypad, `"€90"` the €90 tile, and `"card"` the hand-keyed
+ * card. */
 async function payAtCounter(
   formReads: string,
   client: TillClient,
   tendered: string,
-): Promise<{ el: TillApp; change: string | null }> {
+): Promise<{ el: TillApp; change: string | null; tender: HTMLElement & LitElement }> {
   const api = stubApi({
     getBillBalance: vi.fn(async () => partPaid(formReads)),
     collectOrder: vi.fn((...args: Parameters<TillClient["collectOrder"]>) =>
@@ -151,17 +157,21 @@ async function payAtCounter(
   await tender.updateComplete;
   const inTender = (selector: string) => tender.shadowRoot!.querySelector<HTMLElement>(selector);
 
-  inTender(tendered === "card" ? ".pay-card" : ".pay")!.click();
-  await vi.waitFor(() => expect(inTender(".confirm")).not.toBeNull());
-  for (const key of tendered === "card" ? "" : tendered) {
-    const pad = tender.shadowRoot!.querySelector("till-numeric-pad")!;
-    pad.shadowRoot!.querySelector<HTMLElement>(`[data-key="${key}"]`)!.click();
-    await tender.updateComplete;
+  if (tendered === "card") {
+    inTender(".pay-card")!.click();
+    await vi.waitFor(() => expect(inTender(".confirm")).not.toBeNull());
+    inTender(".confirm")!.click();
+    await flush(el, 6);
+    return { el, change: null, tender };
   }
-  const change = inTender(".row.change .amount")?.textContent ?? null;
-  inTender(".confirm")!.click();
+  inTender(".pay")!.click();
+  await vi.waitFor(() => expect(cashScreen(tender)).not.toBeNull());
+  if (tendered.startsWith("€")) await chooseCash(tender, tendered.slice(1));
+  else await pressCashKeys(tender, [...tendered]);
+  const change = inTender("[data-cash-change] strong")?.textContent ?? null;
+  await pressCashFoot(tender);
   await flush(el, 6);
-  return { el, change };
+  return { el, change, tender };
 }
 
 it("collecting a part-paid, printed bill moved to the Counter gives change from what is still owed", async () => {
@@ -173,6 +183,41 @@ it("collecting a part-paid, printed bill moved to the Counter gives change from 
     expect.objectContaining({ method: "cash", tendered: "90", applied: "60.52" }),
   ]);
   expect(posted[0]).not.toHaveProperty("owed");
+});
+
+it("the €70 tile on a part-paid bill posts 70.00 against what is still owed", async () => {
+  const posted: Record<string, unknown>[] = [];
+  const { change } = await payAtCounter("60.52", boxClient(partPaid("60.52"), posted), "€70");
+
+  expect(change).toBe(formatMoney(decimal("9.48"), currentLocale()));
+  expect(posted).toEqual([
+    expect.objectContaining({ method: "cash", tendered: "70.00", applied: "60.52" }),
+  ]);
+});
+
+it("a lost answer leaves the Counter saying so, and the retry sends one payment with the same body", async () => {
+  const posted: Record<string, unknown>[] = [];
+  const { el, tender } = await payAtCounter(
+    "60.52",
+    boxClient(partPaid("60.52"), posted, [], 1),
+    "€70",
+  );
+
+  expect(posted).toHaveLength(1);
+  expect(text(el.shadowRoot!.querySelector(".error"))).toContain(t("sale.unconfirmed"));
+  expect(cashScreen(tender)).toBeNull();
+
+  tender.shadowRoot!.querySelector<HTMLElement>(".pay")!.click();
+  await vi.waitFor(() => expect(cashScreen(tender)).not.toBeNull());
+  await chooseCash(tender, "70");
+  await pressCashFoot(tender);
+  await flush(el, 6);
+
+  expect(posted).toHaveLength(2);
+  expect(posted[1]).toEqual(posted[0]);
+  expect(posted[1]).toEqual(
+    expect.objectContaining({ method: "cash", tendered: "70.00", applied: "60.52" }),
+  );
 });
 
 it("cash is refused, not recorded against a new amount, when what is owed changed before Confirm", async () => {
