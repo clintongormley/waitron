@@ -2944,8 +2944,7 @@ export class TillApp extends LitElement {
         }
       },
       closeRefundFromHistory: () => this.#closeBillRefunding(true),
-      closePayReceipt: (next) =>
-        this.historicalReceipt ? this.#backToFindBill(true) : this.#settlement.close(next),
+      closePayReceipt: (next) => this.#settlement.close(next),
       counterPaidOpen: () => this.#counterPaid.view() !== undefined,
     },
     {
@@ -5828,9 +5827,9 @@ export class TillApp extends LitElement {
     ></till-give-back-dialog>`;
   }
 
-  #backToFindBill(fromHistory = false): void {
+  #backToFindBill(): void {
     if (this.historicalReceipt === null) return;
-    if (!fromHistory && this.#navigation.read("till-payment") === "receipt")
+    if (this.#navigation.read("till-payment") === "receipt")
       return this.#navigation.closePayReceipt(null);
     const toOrigin = this.historicalReceipt.returnTo === "origin";
     this.#cancelFindBillRead();
@@ -5841,7 +5840,7 @@ export class TillApp extends LitElement {
     this.errorKey = undefined;
     if (!toOrigin) return this.#navigation.pushDrill({ kind: "find-bill" });
     this.#navigation.popDrill();
-    if (!fromHistory) this.#navigation.onHistory();
+    this.#navigation.onHistory();
   }
 
   #findBillBody(): TemplateResult | typeof nothing {

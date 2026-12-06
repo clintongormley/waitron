@@ -816,10 +816,10 @@ export class TillNavigation {
         }
       }
     }
-    // Forward can revisit a closed Refund while the order beneath it is still on screen.
+    // Forward can revisit a closed payment step while its order is still on screen.
     if (
       !pay &&
-      phase === "refund" &&
+      (phase === "refund" || phase === "receipt" || phase === "payments") &&
       step &&
       from?.epoch === step.epoch &&
       from.index === step.parent &&

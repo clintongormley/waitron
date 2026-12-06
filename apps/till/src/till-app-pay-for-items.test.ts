@@ -3501,14 +3501,10 @@ describe("till-app: a bill paid more than it comes to", () => {
       dayClosed: settle ? true : undefined,
       payments,
     };
+    const row = { ...overpaidRow, invoiceNumber: printedWo4.invoiceNumber };
     const { el } = await mountApp({
       getPartyBills: vi.fn(async () => [
-        {
-          ...overpaidRow,
-          status: balance.status,
-          invoiceNumber: printedWo4.invoiceNumber,
-          overpaid: balance.overpaid,
-        },
+        { ...row, status: balance.status, overpaid: balance.overpaid },
       ]),
       getBillBalance: vi.fn(async () => balance),
       refundBillPayment: vi.fn(async (_id: string, paymentId: string) => {
@@ -3575,32 +3571,49 @@ describe("till-app: a bill paid more than it comes to", () => {
     history.back();
     await expect.poll(() => billRefundWindow(el)).toBeNull();
     expect(location.pathname).toBe(`${orderPath}/payment/payments`);
+    await userEvent.click(inDialog(el, '[data-payment-refund="pay-1"]')!);
+    await expect.poll(() => billRefundWindow(el)?.suggested).toBe("5.00");
+    history.back();
+    await expect.poll(() => billRefundWindow(el)).toBeNull();
     history.back();
     await expect.poll(() => dialog(el)).toBeNull();
     expect(location.pathname).toBe(orderPath);
     expect(tableOrder(el).orderId).toBe("wo-4");
   });
 
-  it("Give back opens the only payment's receipt and Back skips the payments list", async () => {
-    const { el, orderPath, giveBack } = await printedGiveBack([
-      paymentOf({
-        applied: "15.00",
-        saleId: "advance-sale",
-        takenOffBy: { saleId: "issued-sale", invoiceNumber: "A-1/405" },
-      }),
-    ]);
-    await userEvent.click(giveBack);
-    const ticket = () => el.shadowRoot!.querySelector("till-ticket-view");
-    await expect.poll(ticket).not.toBeNull();
-    expect(location.pathname).toBe(`${orderPath}/payment/receipt`);
-    expect(api.getTransactionReceipt).toHaveBeenCalledWith("advance-sale", expect.anything());
-    history.back();
-    await expect.poll(ticket).toBeNull();
-    expect(location.pathname).toBe(orderPath);
-    expect(dialog(el)).toBeNull();
-    history.back();
-    await expect.poll(() => location.pathname).toBe("/pos/tabs/floor");
-  });
+  it.each(["browser", "receipt button"])(
+    "Give back's only payment receipt returns to the bill using %s Back",
+    async (back) => {
+      const { el, orderPath, giveBack } = await printedGiveBack([
+        paymentOf({
+          applied: "15.00",
+          saleId: "advance-sale",
+          takenOffBy: { saleId: "issued-sale", invoiceNumber: "A-1/405" },
+        }),
+      ]);
+      await userEvent.click(giveBack);
+      const ticket = () => el.shadowRoot!.querySelector("till-ticket-view");
+      await expect.poll(ticket).not.toBeNull();
+      expect(location.pathname).toBe(`${orderPath}/payment/receipt`);
+      expect(api.getTransactionReceipt).toHaveBeenCalledWith("advance-sale", expect.anything());
+      if (back === "browser") history.back();
+      else await userEvent.click(ticket()!.shadowRoot!.querySelector("[data-back-to-find-bill]")!);
+      await expect.poll(ticket).toBeNull();
+      expect(location.pathname).toBe(orderPath);
+      expect(dialog(el)).toBeNull();
+      if (back === "browser") {
+        const forwarded = new Promise((resolve) =>
+          window.addEventListener("popstate", resolve, { once: true }),
+        );
+        history.forward();
+        await forwarded;
+        await expect.poll(() => location.pathname).toBe(orderPath);
+        expect(ticket()).toBeNull();
+      }
+      history.back();
+      await expect.poll(() => location.pathname).toBe("/pos/tabs/floor");
+    },
+  );
 
   it("Keep as tip sends a fresh submission id and shows the bill paid", async () => {
     let kept = false;

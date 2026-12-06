@@ -1436,13 +1436,13 @@ For a presented order without a receipt, confirm a payment from another card mac
 
 **A bill paid more than it comes to.** A bill can take more than it comes to, for example a
 contribution followed by dishes paid on a bill of their own. It then says how much more and
-offers **Refund €5.00**. If it opens the refund window directly, it chooses a payment and amount
-for you. Use your browser’s Back button or gesture, **Cancel**, or Esc to return to the bill.
+offers **Refund €5.00**. Choose a payment if you see the payments list. When the refund window
+opens, it suggests a refund amount. Your browser’s Back button or gesture, **Cancel**, or Esc returns
+to the bill or the payments list beneath the window. Close the list or go Back again to return to
+the bill or Counter order.
 Choose another payment if the guest asks. When none of those payments can refund any of the
 excess, the till opens **Refund** on a payment’s own receipt or invoice if one is available. If you enter
 more than the excess in the bill’s refund window, choose a reason and confirm with refund approval.
-If **Refund €5.00** opens the payments list, choose the payment there. Browser Back returns from
-its refund window to the list. Close the list or go Back again to return to your bill or Counter order.
 Open **View payments** on the bill or Counter order to see earlier refund acknowledgments.
 After opening the bill’s refund window from **View payments**, use your browser’s Back button or
 gesture to return to the list.
