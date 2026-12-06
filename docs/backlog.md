@@ -786,8 +786,8 @@ Detail: [backlog/dashboard.md](backlog/dashboard.md).
 _Formerly entries spread across the old sections, C125 among them; part of A9._ Detail: [backlog/languages.md](backlog/languages.md).
 
 - **A1879. Refusals say what failed.** Check the remaining Till field refusals, discount checks,
-  refunds and box-status notices. Apply the 6 December form decision to the remaining forms in
-  each surface, including Till payment and table-order forms, other Till dialogs, and box pages.
+  refunds and box-status notices. Apply the [6 December form decision](developers/design-system.md#forms)
+  to the remaining forms, including Till payment and table order, other Till dialogs and box pages.
   Dashboard form summaries belong to A1888. In the Dashboard, check the Alerts message for an
   alert that no longer exists and the Diagnostics message when a report decision fails.
   Update server, setup, print agent and recovery pack.
