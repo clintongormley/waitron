@@ -267,8 +267,7 @@ const readers: ReaderRow[] = [
     name: "Front counter",
     active: true,
     canEnable: true,
-    deviceCount: 1,
-    deviceNames: ["Front till"],
+    usedBy: [{ name: "Front till", fromProfile: false }],
   },
   {
     printsOwnSlipAutomatically: false,
@@ -277,8 +276,7 @@ const readers: ReaderRow[] = [
     name: "Bar",
     active: true,
     canEnable: true,
-    deviceCount: 0,
-    deviceNames: [],
+    usedBy: [],
   },
   // Retired: must be excluded from the picker's options.
   {
@@ -288,8 +286,7 @@ const readers: ReaderRow[] = [
     name: "Old terminal",
     active: false,
     canEnable: true,
-    deviceCount: 0,
-    deviceNames: [],
+    usedBy: [],
   },
 ];
 

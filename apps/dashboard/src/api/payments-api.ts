@@ -42,8 +42,12 @@ export interface ReaderRow {
   name: string;
   active: boolean;
   canEnable: boolean;
-  deviceCount: number;
-  deviceNames: string[];
+  usedBy: ReaderUser[];
+}
+/** A device configured to use a reader; `fromProfile` when it takes its profile's default. */
+export interface ReaderUser {
+  name: string;
+  fromProfile: boolean;
 }
 /** A reader some device holds or has a payment in progress on. */
 export interface ReaderHolderRow {

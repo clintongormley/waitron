@@ -29,8 +29,7 @@ const readers: ReaderRow[] = [
     active: true,
     canEnable: true,
     printsOwnSlipAutomatically: false,
-    deviceCount: 1,
-    deviceNames: ["Front till"],
+    usedBy: [{ name: "Front till", fromProfile: false }],
   },
 ];
 const available: AvailableReader[] = [

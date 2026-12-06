@@ -50,6 +50,7 @@ import {
 import "../widgets/invoice-customer-dialog.js";
 import "../widgets/order-detail-dialog.js";
 import "../widgets/order-reprint-dialog.js";
+import { titleRowStyles } from "../widgets/title-row.js";
 
 const money = (value: string) => formatMoney(value, currentLocale());
 const FIELD_OF: Record<string, { control: string; message: StringKey }> = {
@@ -80,20 +81,10 @@ export class OrdersScreen extends LitElement {
   static override styles = [
     baseStyles,
     pageTitleStyles,
+    titleRowStyles,
     css`
       :host {
         display: block;
-      }
-      .heading {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: var(--wt-space-3);
-        margin-bottom: var(--wt-space-4);
-      }
-      h1 {
-        margin: 0;
       }
       .filters {
         display: flex;

@@ -17,8 +17,7 @@ const reader: ReaderRow = {
   name: "Counter",
   active: true,
   canEnable: true,
-  deviceCount: 0,
-  deviceNames: [],
+  usedBy: [],
 };
 function client(readers: ReaderRow[], overrides: Partial<DashboardApi> = {}) {
   return modulesClient({

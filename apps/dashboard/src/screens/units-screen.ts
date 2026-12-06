@@ -40,6 +40,7 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
+import { titleRowStyles } from "../widgets/title-row.js";
 
 type ReassignmentDraft = { products: string[]; target: string };
 
@@ -63,16 +64,13 @@ export class UnitsScreen extends LitElement {
   static override styles = [
     baseStyles,
     pageTitleStyles,
+    titleRowStyles,
     css`
       :host {
         display: block;
       }
       .heading {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: var(--wt-space-3);
+        margin: 0;
       }
       h1 {
         margin: var(--wt-space-4) 0 var(--wt-space-2);

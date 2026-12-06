@@ -463,10 +463,8 @@ From A334 (#1416, held reorder drags scroll at the list edge):
 
 From A176 (an empty table shows a proper empty box, with the screen's Add button, #1033):
 
-- **The Payments screen's readers table gets no button** (kept as deliberate, owner, 2026-10-17),
-  because "Add reader" sits beside each
-  connected provider (none, one or several), so there is no single Add to put there, and the list
-  is pre-filtered by status.
+- **The Card readers table's empty box gets no button** (kept as deliberate, owner, 2026-10-17).
+  The page's Add a card reader button is in the title row.
 
 ### Save follows changes (A331)
 

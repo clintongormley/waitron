@@ -9,8 +9,7 @@ export const reader: ReaderRow = {
   active: true,
   canEnable: true,
   printsOwnSlipAutomatically: false,
-  deviceCount: 0,
-  deviceNames: [],
+  usedBy: [],
 };
 export function readerResponses(readers: ReaderRow[] = [reader]): Record<string, unknown> {
   return {

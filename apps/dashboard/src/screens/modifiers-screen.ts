@@ -46,6 +46,7 @@ import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { extraProductChoices, type ExtraProductChoice } from "../widgets/extra-product-choices.js";
 import { MenuStructureProductEditor } from "../widgets/menu-structure-product-editor.js";
+import { titleRowStyles } from "../widgets/title-row.js";
 
 type Kind = "extras" | "options";
 
@@ -78,17 +79,14 @@ export class ModifiersScreen extends LitElement {
   static override styles = [
     baseStyles,
     pageTitleStyles,
+    titleRowStyles,
     css`
       :host {
         display: block;
         container-type: inline-size;
       }
       .heading {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: var(--wt-space-3);
+        margin: 0;
       }
       h1 {
         margin: var(--wt-space-4) 0 var(--wt-space-2);

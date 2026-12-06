@@ -12,9 +12,16 @@ export function relativeTime(
   {
     deadline = false,
     calendar = false,
+    dayOnly = false,
     now = browserNow,
     timeZone = "",
-  }: { deadline?: boolean; calendar?: boolean; now?: () => Date; timeZone?: string } = {},
+  }: {
+    deadline?: boolean;
+    calendar?: boolean;
+    dayOnly?: boolean;
+    now?: () => Date;
+    timeZone?: string;
+  } = {},
 ): TemplateResult {
   const [before, after] = sentence.split("{time}");
   return html`${before}<wt-relative-time
@@ -23,6 +30,7 @@ export function relativeTime(
       time-zone=${timeZone}
       ?future=${deadline}
       ?calendar=${calendar}
+      ?day-only=${dayOnly}
       .now=${now}
     ></wt-relative-time
     >${after}`;

@@ -70,8 +70,7 @@ const readers: ReaderRow[] = [
     name: "Counter",
     active: true,
     canEnable: true,
-    deviceCount: 0,
-    deviceNames: [],
+    usedBy: [],
   },
   {
     printsOwnSlipAutomatically: false,
@@ -80,8 +79,7 @@ const readers: ReaderRow[] = [
     name: "Terrace",
     active: true,
     canEnable: true,
-    deviceCount: 0,
-    deviceNames: [],
+    usedBy: [],
   },
   {
     printsOwnSlipAutomatically: false,
@@ -90,8 +88,7 @@ const readers: ReaderRow[] = [
     name: "Old",
     active: false,
     canEnable: true,
-    deviceCount: 0,
-    deviceNames: [],
+    usedBy: [],
   },
 ];
 const storedReaders: ProfileReaderList = { readerIds: ["r-off", "r1"], defaultReaderId: "r1" };

@@ -19,8 +19,7 @@ const counter: ReaderRow = {
   active: true,
   canEnable: true,
   printsOwnSlipAutomatically: false,
-  deviceCount: 0,
-  deviceNames: [],
+  usedBy: [],
 };
 const terrace: ReaderRow = { ...counter, id: "terrace", name: "Terrace", active: false };
 const unpaired: ReaderRow = {

@@ -470,7 +470,9 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   Finish the device's pairing screens and use "pair" across the journey. In the dashboard,
   Back leaves a request waiting, inherited printers show in the list, devices have rows on a
   phone, and fields follow what the profile supports. Update the devices guide and print-agent
-  wording. Lane D;
+  wording. The Devices list reuses what A1854 Part 2 built for Card readers:
+  `apps/dashboard/src/widgets/table-tools.ts` (tools only past eight rows), `inherited-mark.ts`
+  (the inherit mark and note) and `wt-relative-time`'s `day-only` Last seen. Lane D;
   [spec](superpowers/specs/2026-12-04-a1851-devices-and-pairing-design.md).
 
 - **Till and handheld redesign, passes 1 and 2: the floor, the order, the menu and payment
@@ -677,8 +679,9 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
   connect the card provider; pairing ends on a "paired" step; tips move to Venue settings → Venue.
   Lane A; [spec](superpowers/specs/2026-12-04-a1854-card-readers-design.md). Done: 1a (loading and
   failed states, delete dialog wording, row menu order) and 1b (one red Remove action in place of
-  Unpair and Delete, owner, 2026-12-05) and 1c (Details with one shared status dot). Next: Part 2,
-  the Devices list layout.
+  Unpair and Delete, owner, 2026-12-05) and 1c (Details with one shared status dot) and 2a (the
+  list's title row, columns and Used by). Next: Part 2b, phone rows and Other card machines in its
+  own box.
 
 - **A742 — the guest types what they pay, and a tip (owner, 2026-10-15; on the backlog, NOT to be
   queued yet).** A flow where staff hand the device to the customer, who enters how much they want

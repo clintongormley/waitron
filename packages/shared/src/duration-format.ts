@@ -39,7 +39,11 @@ export function formatElapsedAgo(sinceMs: number, nowMs: number, locale: string)
   if (minutes >= 1_440) {
     return new Intl.RelativeTimeFormat(locale).format(-Math.floor(minutes / 1_440), "day");
   }
-  const duration = formatDayLength(minutes) || "0 min";
+  return formatAgo(formatDayLength(minutes) || "0 min", locale);
+}
+
+/** A duration such as "3 h" as how long ago: "3 h ago", "hace 3 h", "fa 3 h". */
+export function formatAgo(duration: string, locale: string): string {
   const language = new Intl.Locale(locale).language;
   if (language === "es") return `hace ${duration}`;
   if (language === "ca") return `fa ${duration}`;

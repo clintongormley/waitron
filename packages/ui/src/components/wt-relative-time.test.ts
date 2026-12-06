@@ -302,6 +302,42 @@ describe("the exact time", () => {
     expect(parts(el).button.getAttribute("aria-expanded")).toBe("false");
   });
 
+  test("day-only, given a moment over a minute ahead while shown, lets the next Escape close an enclosing dialog", async () => {
+    const dialogHost = await mount(
+      `<wt-dialog open heading="Devices"><wt-relative-time datetime="${AT}" locale="en-GB" time-zone="UTC" day-only></wt-relative-time></wt-dialog>`,
+    );
+    await (dialogHost as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
+    const dialog = dialogHost.shadowRoot!.querySelector("dialog")!;
+    const el = dialogHost.querySelector("wt-relative-time") as WtRelativeTime;
+    el.now = () => new Date(Date.parse(AT) + HOUR);
+    await el.updateComplete;
+    await userEvent.click(parts(el).button);
+    await vi.waitFor(() => expect(parts(el).tip.matches(":popover-open")).toBe(true));
+
+    el.datetime = new Date(Date.parse(AT) + HOUR + 2 * MINUTE).toISOString();
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("button")).toBeNull();
+
+    const errors: unknown[] = [];
+    const record = (event: ErrorEvent) => {
+      errors.push(event.error);
+      event.preventDefault();
+    };
+    window.addEventListener("error", record);
+    try {
+      await userEvent.keyboard("{Escape}");
+      await vi.waitFor(() => expect(dialog.matches(":modal")).toBe(false));
+    } finally {
+      window.removeEventListener("error", record);
+    }
+    expect(errors).toEqual([]);
+
+    el.datetime = AT;
+    await el.updateComplete;
+    expect(parts(el).tip.matches(":popover-open")).toBe(false);
+    expect(parts(el).button.getAttribute("aria-expanded")).toBe("false");
+  });
+
   test("a pinned tooltip follows its phrase while visible and closes once the phrase is hidden", async () => {
     const box = await mount(
       `<div style="height: 100px; overflow: auto"><div style="height: 40px"></div><span style="display: contents; overflow: hidden"><wt-relative-time datetime="${AT}" locale="en-GB"></wt-relative-time></span><div style="height: 400px"></div></div>`,

@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import { chooseOption, chooseOptions, cleanup, mount } from "../test-helpers.js";
+import { chooseOption, chooseOptions, cleanup, mount, tableSearchInput } from "../test-helpers.js";
 import type { WtCombobox } from "./wt-combobox.js";
 import type { DataTableColumn, WtDataTable } from "./wt-data-table.js";
 import "./wt-data-table.js";
@@ -384,4 +384,56 @@ test("a filter choice its column stops offering is kept until the columns change
   await el.updateComplete;
   expect(el.filterValues("status")).toEqual([]);
   expect(shownKeys(el)).toEqual(["1", "2", "3"]);
+});
+
+test("a table whose view key goes shows its default columns, and its search and filters stop narrowing it", async () => {
+  const cities: Record<string, string> = { "1": "Bath", "2": "Leeds", "3": "York" };
+  const city: DataTableColumn<Person> = {
+    key: "city",
+    label: "City",
+    choosable: "shown",
+    cell: (person) => cities[person.id]!,
+  };
+  const status: DataTableColumn<Person> = {
+    ...statusColumn({ multiple: true }),
+    choosable: "shown",
+    searchValue: (person) => person.status,
+  };
+  localStorage.setItem("people.tools:column-order", JSON.stringify(["city", "status"]));
+  localStorage.setItem("people.tools:columns", JSON.stringify({ status: false }));
+  const el = await peopleTable({
+    viewKey: "people.tools",
+    searchable: true,
+    columns: [{ ...name, searchValue: (person) => person.name }, status, city],
+  });
+  const headings = () =>
+    [...el.shadowRoot!.querySelectorAll("thead th")].map((th) => th.textContent!.trim());
+  expect(headings()).toEqual(["Name", "City"]);
+  el.chooseFilter("status", ["off", "paused"]);
+  const search = tableSearchInput(el.shadowRoot!);
+  search.value = "c";
+  search.dispatchEvent(new Event("input"));
+  await el.updateComplete;
+  expect(shownKeys(el)).toEqual(["3"]);
+  const kept = el.shadowRoot!.querySelector('tbody tr[data-row-key="3"]');
+
+  el.viewKey = undefined;
+  el.searchable = false;
+  await el.updateComplete;
+  expect(headings()).toEqual(["Name", "Status", "City"]);
+  expect(shownKeys(el)).toEqual(["1", "2", "3"]);
+  expect(el.shadowRoot!.querySelector('tbody tr[data-row-key="3"]')).toBe(kept);
+  expect(JSON.parse(sessionStorage.getItem("people.tools")!).filters).toEqual({
+    status: ["off", "paused"],
+  });
+
+  el.searchable = true;
+  await el.updateComplete;
+  expect(tableSearchInput(el.shadowRoot!).value).toBe("");
+  expect(shownKeys(el)).toEqual(["1", "2", "3"]);
+
+  el.viewKey = "people.tools";
+  await el.updateComplete;
+  expect(headings()).toEqual(["Name", "City"]);
+  expect(shownKeys(el)).toEqual(["2", "3"]);
 });

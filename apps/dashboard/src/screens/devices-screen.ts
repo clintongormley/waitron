@@ -37,6 +37,7 @@ import "@waitron/ui/src/components/wt-spinner.js";
 import "@waitron/ui/src/components/wt-switch.js";
 import { PairingHold, type PairingHoldStatus } from "../api/pairing-hold.js";
 import { bottomMessage, refusal } from "../i18n/form-message.js";
+import { titleRowStyles } from "../widgets/title-row.js";
 import { holdNotice, holdNoticeStyles } from "../widgets/hold-notice.js";
 import { HardwareDeleteDialog } from "../widgets/hardware-delete-dialog.js";
 import { deviceDeleteCopy } from "../widgets/device-delete-copy.js";
@@ -313,22 +314,11 @@ export class DevicesScreen extends LitElement {
   static override styles = [
     baseStyles,
     pageTitleStyles,
+    titleRowStyles,
     holdNoticeStyles,
     css`
       :host {
         display: block;
-      }
-      .heading {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: var(--wt-space-3);
-        margin: 0 0 var(--wt-space-4);
-      }
-      .title {
-        margin: 0;
-        color: var(--wt-color-text);
       }
       .qr {
         display: block;
@@ -2330,7 +2320,7 @@ export class DevicesScreen extends LitElement {
   override render(): TemplateResult {
     return html`
       <div class="heading">
-        <h1 class="title" tabindex="-1">${t("devices.title")}</h1>
+        <h1 tabindex="-1">${t("devices.title")}</h1>
         ${this.#renderAddButton()}
       </div>
 

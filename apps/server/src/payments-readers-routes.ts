@@ -72,21 +72,20 @@ export function mountPaymentsReaderRoutes(
           .where(eq(devices.active, true))
           .orderBy(devices.label, devices.id),
       }));
-      const namesByReader = new Map<string, string[]>();
+      const usersByReader = new Map<string, { name: string; fromProfile: boolean }[]>();
       for (const assignment of assignments) {
         // Configured use is separate from the portable reader's current holder.
         const readerId = assignment.chosenReaderId ?? assignment.defaultReaderId;
         if (readerId === null) continue;
-        const names = namesByReader.get(readerId) ?? [];
-        names.push(assignment.name);
-        namesByReader.set(readerId, names);
+        const users = usersByReader.get(readerId) ?? [];
+        users.push({ name: assignment.name, fromProfile: assignment.chosenReaderId === null });
+        usersByReader.set(readerId, users);
       }
       return c.json(
         readers.map(({ unpairedAt, ...r }) => ({
           ...r,
           canEnable: unpairedAt === null,
-          deviceCount: namesByReader.get(r.id)?.length ?? 0,
-          deviceNames: namesByReader.get(r.id) ?? [],
+          usedBy: usersByReader.get(r.id) ?? [],
         })),
       );
     }),

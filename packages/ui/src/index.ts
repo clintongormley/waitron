@@ -58,7 +58,7 @@ export type { ShareListShare, ShareListState } from "./components/wt-share-list.
 export { WtFormActions, formMessage, formMessageStyles } from "./components/wt-form-actions.js";
 export { WtFormErrorSummary } from "./components/wt-form-error-summary.js";
 export { WtHelpTooltip } from "./components/wt-help-tooltip.js";
-export { WtRelativeTime } from "./components/wt-relative-time.js";
+export { WtRelativeTime, isDayOnlyTime } from "./components/wt-relative-time.js";
 export { WtDialog } from "./components/wt-dialog.js";
 export { WtFullScreenPanel } from "./components/wt-full-screen-panel.js";
 export { WtAmountBlock } from "./components/wt-amount-block.js";

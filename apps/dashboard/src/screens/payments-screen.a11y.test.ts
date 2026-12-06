@@ -4,7 +4,7 @@ import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import type { CardProviderPanel } from "@waitron/dashboard-kit";
 import { registerCatalogue } from "@waitron/dashboard-kit";
 import type { DashboardApi } from "../api/client.js";
-import type { PaymentProviderRow, ReaderRow } from "../api/payments-api.js";
+import type { PaymentProviderRow, ReaderRow, ReaderStatusView } from "../api/payments-api.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
 import "./payments-screen.js";
 import { setLocale, t } from "../i18n/t.js";
@@ -53,8 +53,10 @@ const READERS: ReaderRow[] = [
     active: true,
     canEnable: true,
     printsOwnSlipAutomatically: false,
-    deviceCount: 2,
-    deviceNames: ["Bar till", "Terrace till"],
+    usedBy: [
+      { name: "Bar till", fromProfile: false },
+      { name: "Terrace till", fromProfile: true },
+    ],
   },
   {
     id: "r-2",
@@ -63,10 +65,29 @@ const READERS: ReaderRow[] = [
     active: false,
     canEnable: true,
     printsOwnSlipAutomatically: false,
-    deviceCount: 0,
-    deviceNames: [],
+    usedBy: [],
+  },
+  {
+    id: "r-3",
+    provider: "acme",
+    name: "Patio",
+    active: true,
+    canEnable: true,
+    printsOwnSlipAutomatically: false,
+    usedBy: [{ name: "Patio till", fromProfile: false }],
   },
 ];
+
+// A low battery and a last-seen time, so the check meets the warning dot and a relative time.
+const STATUSES: Record<string, ReaderStatusView> = {
+  "r-1": { printsOwnSlipAutomatically: false, online: true, batteryPercent: 82 },
+  "r-3": {
+    printsOwnSlipAutomatically: false,
+    online: false,
+    batteryPercent: 14,
+    lastSeenAt: "2026-12-01T09:00:00.000Z",
+  },
+};
 
 function stubApi(overrides: Partial<Record<keyof DashboardApi, unknown>> = {}): DashboardApi {
   return {
@@ -78,7 +99,7 @@ function stubApi(overrides: Partial<Record<keyof DashboardApi, unknown>> = {}): 
     listPaymentProviders: vi.fn().mockResolvedValue(PROVIDERS),
     listReaders: vi.fn().mockResolvedValue(READERS),
     listReaderHolders: vi.fn().mockResolvedValue([]),
-    readerStatus: vi.fn().mockResolvedValue({ online: true }),
+    readerStatus: vi.fn((id: string) => Promise.resolve(STATUSES[id] ?? { online: true })),
     disconnectPaymentProvider: vi.fn().mockResolvedValue(undefined),
     availableReaders: vi.fn().mockResolvedValue([
       { providerRef: "v-1", name: "Counter", status: "available", model: "solo", serial: "123" },
@@ -209,7 +230,7 @@ describe.each(["light", "dark"] as const)("payments-screen a11y (%s theme)", (th
     },
   );
 
-  it("renders the readers and Add reader accessibly", async () => {
+  it("renders the readers and Add a card reader accessibly", async () => {
     const { el, host } = await mountWidget<PaymentsScreen>(
       "dashboard-payments-screen",
       {
@@ -221,6 +242,14 @@ describe.each(["light", "dark"] as const)("payments-screen a11y (%s theme)", (th
       theme,
     );
     await flush(el);
+    const cells = el.shadowRoot!.querySelector("wt-data-table")!.shadowRoot!;
+    await vi.waitFor(() => {
+      expect(cells.querySelector("[data-test=reader-battery-r-3]")?.textContent).toBe("14%");
+      expect(cells.querySelector("[data-test=reader-seen-r-3] wt-relative-time")).not.toBeNull();
+      expect(cells.querySelector("dashboard-inherited-mark")).not.toBeNull();
+      expect(cells.querySelector("[data-test=reader-use-r-2]")?.textContent).toBe("None");
+    });
+    expect(el.shadowRoot!.querySelector("[data-test=inherited-note]")).not.toBeNull();
     await expectNoA11yViolations(host);
   });
 
