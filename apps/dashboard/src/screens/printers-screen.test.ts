@@ -1714,12 +1714,15 @@ describe("the Print queue tab at phone width", () => {
         const { el, host } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
           canManage: true,
           api: stubApi({
-            listRecentJobs: vi
-              .fn()
-              .mockResolvedValue([
-                { ...jobs[0]!, lastError: "print_job.could_not_connect" },
-                jobs[1]!,
-              ]),
+            listRecentJobs: vi.fn().mockResolvedValue([
+              {
+                ...jobs[0]!,
+                canResend: true,
+                lastError: "print_job.could_not_connect",
+                reprintPrinterIds: ["p2"],
+              },
+              jobs[1]!,
+            ]),
           }),
         });
         host.style.setProperty("--wt-font-family", PHONE_FONT);
@@ -1749,6 +1752,16 @@ describe("the Print queue tab at phone width", () => {
           .soft(statusContent.getBoundingClientRect().right)
           .toBeLessThanOrEqual(menu.closest("td")!.getBoundingClientRect().left);
         scroll.scrollLeft = scroll.scrollWidth;
+        const moveButton = q(el, "[data-test=move-printout-j1]")!.shadowRoot!.querySelector(
+          "button",
+        )!;
+        const bounds = moveButton.getBoundingClientRect();
+        expect(bounds.left).toBeGreaterThanOrEqual(frame.left);
+        expect(bounds.right).toBeLessThanOrEqual(menu.closest("td")!.getBoundingClientRect().left);
+        await userEvent.click(moveButton);
+        await vi.waitFor(() => expect(q(el, "dashboard-print-job-reprint-dialog")).not.toBeNull());
+        q(el, "[data-test=reprint-cancel]")!.click();
+        await vi.waitFor(() => expect(q(el, "dashboard-print-job-reprint-dialog")).toBeNull());
         await userEvent.click(menu.shadowRoot!.querySelector("button")!);
         for (const action of ["view-job-j2", "resend-job-j2"]) {
           expect(q(el, `[data-test=${action}]`)!.getBoundingClientRect().width).toBeGreaterThan(0);
