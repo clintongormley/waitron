@@ -134,3 +134,13 @@ it.each([
   await new Promise((settled) => setTimeout(settled, 0));
   expect(retryLists).toHaveBeenCalledTimes(reads);
 });
+
+it.each([
+  ["no box answers", true, undefined, "error"],
+  ["no box takes sales", false, undefined, "error"],
+  ["the box checks its backup", false, "bucket", "info"],
+] as const)("colours the notice while %s", async (_case, noBoxAnswering, waitingFor, tone) => {
+  const router = { waiting: true, noBoxAnswering, waitingFor } as unknown as ServerRouter;
+  const { host } = await draw(router, undefined, { fullScreen: true, floorSaysUnreachable: false });
+  expect(host.querySelector<WtBanner>("wt-banner[data-server-notice]")!.tone).toBe(tone);
+});
