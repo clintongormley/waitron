@@ -653,6 +653,10 @@ Changing an authenticated server asks for the user and password again, as today 
 login-required result asks for both username and password. The dashboard alone says to turn on
 **Use authentication**; the historical table below names that dashboard control.
 
+On 6 December 2026, [A1879](../plans/2026-12-05-a1879-refusal-copy.md) removed the
+follow-on instructions from Setup’s mail-test footer refusals. The form still offers
+**Send test message** and **Help with the test result**.
+
 The test sends one short message to the signed-in manager's own address (dashboard,
 `email-settings-api.ts:84-97`) or to the admin address the wizard was given (§7). "Accepted" means the
 mail server took the message; whether it arrived is for the person to check, and the screen says so.

@@ -204,7 +204,7 @@ async function openCloudEmailStep(
   const checkbox = () =>
     emailRoot().querySelector<HTMLInputElement>('input[name="cloud-staff-email"]');
   const status = () =>
-    emailRoot().querySelector("[data-test=cloud-staff-email-status]")?.textContent ?? "";
+    emailRoot().querySelector("[data-test=cloud-staff-email-status]")?.textContent?.trim() ?? "";
   const button = (name: string, step = "email") =>
     screen(step)!
       .shadowRoot!.querySelector(`[data-test=${name}]`)!
@@ -246,7 +246,7 @@ it("shows a pending Cloud email check and retries a failed answer independently 
   await expect.poll(status).toContain("Checking Cloud staff email");
   expect(checkbox()).toBeNull();
   complete(Response.json({}));
-  await expect.poll(status).toContain("could not check Cloud staff email");
+  await expect.poll(status).toBe("The box could not check Cloud staff email.");
   next = Promise.resolve(Response.json({ status: "available" }));
   button("retry-cloud-staff-email").focus();
   await userEvent.keyboard("{Enter}");
@@ -265,20 +265,28 @@ it.each([
   const { screen, status, button } = await openCloudEmailStep(() =>
     Response.json({ error: { code, params: {} } }, { status: statusCode }),
   );
-  await expect.poll(status).toContain("Sign in to Waitron Cloud again");
+  await expect.poll(status).toBe("Your Cloud sign-in is no longer available here.");
   await userEvent.click(button("sign-in-cloud-staff-email"));
   await expect.poll(() => screen("cloud-sign-in")).not.toBeNull();
 });
 
 it.each([
-  { signedIn: false, signInAvailable: true, message: "Sign in to Waitron Cloud to use it" },
-  { signedIn: true, signInAvailable: false, message: "Cloud sign-in is unavailable on this box" },
-  { configurationImport: true, message: "Cloud staff email is unavailable when you import" },
+  {
+    signedIn: false,
+    signInAvailable: true,
+    message:
+      "Sign in to Waitron Cloud to use it for staff email, or set up your mail server below. The Cloud sign-in step takes you back to the venue details.",
+  },
+  { signedIn: true, signInAvailable: false, message: "Cloud sign-in is unavailable on this box." },
+  {
+    configurationImport: true,
+    message: "Cloud staff email is unavailable when you import a configuration.",
+  },
 ])(
   "explains a missing Cloud check before the mail-server fields",
   async ({ message, ...options }) => {
     const { requests, status } = await openCloudEmailStep(undefined, options);
-    await expect.poll(status).toContain(message);
+    await expect.poll(status).toBe(message);
     expect(requests.some(({ path }) => path === staffEmailRoute)).toBe(false);
   },
 );
@@ -288,7 +296,7 @@ it("returns to Cloud sign-in after replacing expired administrator details", asy
     () => Response.json({ status: "expired" }),
     { requireAdmin: true },
   );
-  await expect.poll(status).toContain("Sign in to Waitron Cloud again");
+  await expect.poll(status).toBe("Your Cloud sign-in is no longer available here.");
   await userEvent.click(button("sign-in-cloud-staff-email"));
   await expect.poll(() => screen("cloud-sign-in")).not.toBeNull();
   await userEvent.click(button("sign-in", "cloud-sign-in"));
@@ -311,7 +319,7 @@ it("explains a definite Cloud email refusal and leaves the mail-server fields av
   const { checkbox, status, screen } = await openCloudEmailStep(() =>
     Response.json({ status: "unavailable" }),
   );
-  await expect.poll(status).toContain("Cloud staff email is unavailable for this setup");
+  await expect.poll(status).toBe("Cloud staff email is unavailable for this setup.");
   expect(checkbox()).toBeNull();
   expect(screen("email")!.shadowRoot!.querySelector("[data-test=server]")).not.toBeNull();
 });
@@ -335,7 +343,7 @@ it("does not send previously selected Cloud email after a failed recheck", async
   await expect.poll(() => screen("review")).not.toBeNull();
   available = false;
   dispatchSetupGoto(screen("review")!, "email");
-  await expect.poll(status).toContain("could not check Cloud staff email");
+  await expect.poll(status).toBe("The box could not check Cloud staff email.");
   await userEvent.click(button("test"));
   await expect.poll(() => button("next").disabled).toBe(false);
   await userEvent.click(button("next"));
@@ -346,7 +354,7 @@ it("does not send previously selected Cloud email after a failed recheck", async
   expect(provision()).not.toHaveProperty("cloudStaffEmail");
 });
 
-it("offers both recovery choices when Cloud staff email could not be confirmed", async () => {
+it("links to Email when Cloud staff email could not be confirmed", async () => {
   const { screen, requests, checkbox } = await openCloudEmailStep();
   await expect.poll(checkbox).toBeInstanceOf(HTMLInputElement);
   dispatchSetupPatch(screen("email")!, { cloudStaffEmail: true });
@@ -355,8 +363,9 @@ it("offers both recovery choices when Cloud staff email could not be confirmed",
   dispatchProvisionRequested(screen("review")!);
   const notice = () =>
     screen("done")?.shadowRoot?.querySelector('[data-test="cloud-staff-email-unavailable"]');
-  await expect.poll(() => notice()?.textContent).toContain("Set up mail server");
-  expect(notice()?.textContent).toContain("Enable Cloud staff email, then Check Cloud staff email");
+  await expect
+    .poll(() => notice()?.textContent?.replace(/\s+/g, " ").trim())
+    .toBe("Waitron Cloud staff email could not be confirmed. Open System → Email");
   expect(notice()?.textContent).not.toContain("settings were saved");
   expect(notice()?.querySelector('a[href="/email"]')?.textContent).toContain("System → Email");
   expect(requests.find(({ path }) => path === "/setup-api/provision")?.body).toMatchObject({

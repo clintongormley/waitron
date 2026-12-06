@@ -35,8 +35,7 @@ export const finishEn = {
   "reset.reload": "Reload",
 
   "done.heading": "Setup complete",
-  "done.cloud_staff_email_unavailable":
-    "Waitron Cloud staff email could not be confirmed. Once the box is ready, choose Set up mail server. To try Cloud again, choose Enable Cloud staff email, then Check Cloud staff email.",
+  "done.cloud_staff_email_unavailable": "Waitron Cloud staff email could not be confirmed.",
   "done.cloud_staff_email_link": "Open System → Email",
   "done.heading_rebuilt": "Rebuilt from your backup",
   "done.heading_restored": "Restored from your backup",
@@ -162,7 +161,7 @@ export const finishEs: Record<keyof typeof finishEn, string> = {
 
   "done.heading": "Configuración completada",
   "done.cloud_staff_email_unavailable":
-    "No se ha podido confirmar el correo del personal de Waitron Cloud. Cuando el servidor esté listo, elige Configurar servidor de correo. Para volver a probar Cloud, elige Activar el correo del personal en Cloud y luego Comprobar el correo del personal en Cloud.",
+    "No se ha podido confirmar el correo del personal de Waitron Cloud.",
   "done.cloud_staff_email_link": "Abrir Sistema → Correo",
   "done.heading_rebuilt": "Reconstruido desde tu copia de seguridad",
   "done.heading_restored": "Restaurado desde tu copia de seguridad",
@@ -292,7 +291,7 @@ export const finishCa: Record<keyof typeof finishEn, string> = {
 
   "done.heading": "Configuració completada",
   "done.cloud_staff_email_unavailable":
-    "No s’ha pogut confirmar el correu del personal de Waitron Cloud. Quan el servidor estigui a punt, tria Configura el servidor de correu. Per tornar a provar Cloud, tria Activa el correu del personal de Cloud i després Comprova el correu del personal de Cloud.",
+    "No s’ha pogut confirmar el correu del personal de Waitron Cloud.",
   "done.cloud_staff_email_link": "Obre Sistema → Correu",
   "done.heading_rebuilt": "Reconstruït des de la còpia de seguretat",
   "done.heading_restored": "Restaurat des de la còpia de seguretat",
@@ -409,7 +408,7 @@ export const finishValencia = {
     "En la pàgina Servidors del servidor principal, la fila d’este servidor mostra esta adreça:",
   "reset.submit": "Restablix este servidor",
   "done.cloud_staff_email_unavailable":
-    "No s’ha pogut confirmar el correu del personal de Waitron Cloud. Quan el servidor estiga a punt, tria Configura el servidor de correu. Per a tornar a provar Cloud, tria Activa el correu del personal de Cloud i després Comprova el correu del personal de Cloud.",
+    "No s’ha pogut confirmar el correu del personal de Waitron Cloud.",
   "done.cloud_staff_email_link": "Obri Sistema → Correu",
   "done.restarting":
     "El servidor es reinicia. Esta pàgina ho està comprovant i mostrarà ací Tauler i Punt de venda quan torne a estar disponible. Mantín-la oberta.",
