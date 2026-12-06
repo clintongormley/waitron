@@ -59,9 +59,9 @@ export interface MenuPanelFrom {
  * With a `clear` box, such as the row the trigger acts on, the panel keeps a gap from it: below it
  * where it fits, else above it, else beside it, ending a gap before its left edge with its top level
  * with the box's top, moved up only as far as it must be to fit. Continuing from above or below the
- * box, it stays on that side while it fits, else moves beside it; continuing beside, it keeps its
- * top, moved up only as far as it must be to fit. With no room beside either, it is placed as
- * without the box.
+ * box, it stays on that side while it fits, else moves beside it, else to its other side;
+ * continuing beside, it keeps its top, moved up only as far as it must be to fit. With no room
+ * beside either, it is placed as without the box.
  *
  * A trigger that is not drawn leaves the panel to its stylesheet, and returns nothing. */
 export function placeMenuPanel(
@@ -218,7 +218,7 @@ function placeClear(
           );
   const { style } = panel;
   if (side === "beside") style.left = `${besideEnd - width}px`;
-  const cap = side === "above" ? over - first : last - top;
+  const cap = side === "above" ? over - first : Math.max(0, last - top);
   const drawn = Math.min(height, cap);
   style.top = side === "above" ? "auto" : `${top}px`;
   style.bottom = side === "above" ? `${frame.height - over}px` : "auto";
