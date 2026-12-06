@@ -374,11 +374,8 @@ export class TillLockScreen extends LitElement {
 
   override willUpdate(changed: PropertyValues): void {
     if (changed.has("kitchenLoading")) this.#watchKitchenRead();
-    if (
-      changed.get("salesWait") !== undefined &&
-      this.salesWait === undefined &&
-      this.errorKey === "login.load_failed"
-    ) {
+    const salesResumed = changed.get("salesWait") !== undefined && this.salesWait === undefined;
+    if ((salesResumed || this.#boxAnswersAgain(changed)) && this.errorKey === "login.load_failed") {
       this.staff = undefined;
       this.errorKey = undefined;
       this.#initialStaffRead = this.#loadStaff();
@@ -396,7 +393,13 @@ export class TillLockScreen extends LitElement {
     }
   }
 
+  #boxAnswersAgain(changed: PropertyValues): boolean {
+    return changed.get("noBoxAnswering") === true && !this.noBoxAnswering;
+  }
+
   override updated(changed: PropertyValues): void {
+    if (this.#boxAnswersAgain(changed) && this.bootFailed)
+      this.dispatchEvent(new CustomEvent("box-answers-again", { bubbles: true, composed: true }));
     if (changed.has("live")) {
       this.#staffLive?.stop();
       this.#staffLive = undefined;

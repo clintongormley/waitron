@@ -15813,6 +15813,7 @@ export class TillApp extends LitElement {
                           .clockNotice=${this.pinClockNotice}
                           .notices=${this.pinNotices}
                           @check-again=${() => void this.router?.checkNow()}
+                          @box-answers-again=${this.#onSalesWait}
                         ></till-lock-screen>`,
                       )
         }

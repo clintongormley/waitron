@@ -224,6 +224,40 @@ describe("the sign-in screen while no box answers", () => {
     expect(words).not.toContain(UNREACHABLE);
   });
 
+  it.each([
+    [
+      "Check again",
+      (el: TillApp) =>
+        lock(el).shadowRoot!.querySelector<HTMLElement>("[data-no-box] wt-button")!.click(),
+    ],
+    ["the router's own next check", (_el: TillApp, router: ServerRouter) => void router.probeNow()],
+  ])(
+    "reads the till and its staff again once a box answers after %s",
+    async (_how, recheck: (el: TillApp, router: ServerRouter) => void) => {
+      const answering = { box: false };
+      const getTill = vi.fn().mockRejectedValue(offline);
+      const listStaff = vi.fn().mockRejectedValue(offline);
+      const { el, router } = await signInApp(answering, { getTill, listStaff });
+      expect(router.salesWait).toBeUndefined();
+      const reads = { till: getTill.mock.calls.length, staff: listStaff.mock.calls.length };
+      answering.box = true;
+      getTill.mockResolvedValue(till);
+      listStaff.mockResolvedValue([{ personId: "p1", displayName: "Ana" }]);
+
+      recheck(el, router);
+      await vi.waitFor(() => expect(router.noBoxAnswering).toBe(false));
+      await flush(el);
+      await vi.waitFor(() => expect(deepText(lock(el).shadowRoot!)).toContain("Ana"));
+
+      expect(getTill.mock.calls.length).toBeGreaterThan(reads.till);
+      expect(listStaff.mock.calls.length).toBeGreaterThan(reads.staff);
+      const words = deepText(el.shadowRoot!);
+      expect(words).not.toContain(t("boot.error"));
+      expect(words).not.toContain(t("login.load_failed"));
+      expect(words).not.toContain(UNREACHABLE);
+    },
+  );
+
   it("keeps a loaded roster quiet after one unanswered round", async () => {
     const { el } = await signInApp(
       { box: false },
