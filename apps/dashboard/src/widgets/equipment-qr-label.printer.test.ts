@@ -397,7 +397,7 @@ describe("Copy code", () => {
     expect(q(el, "equipment-label-code").textContent).toBe(`waitron-equipment:reader:${ID}`);
     copy.mockRejectedValue(new DOMException("refused", "NotAllowedError"));
     q<WtButton>(el, "copy-equipment-code").click();
-    await vi.waitFor(() => expect(message(el)).toContain("Select and copy"));
+    await vi.waitFor(() => expect(message(el)).toBe("Could not copy the code."));
     expect(q<WtButton>(el, "copy-equipment-code").disabled).toBe(false);
   });
 
