@@ -1,0 +1,145 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { applyTokens } from "@waitron/ui";
+import type { LitElement } from "lit";
+import type { TillApp } from "./till-app.js";
+import "./till-app.js";
+import { ServerRouter } from "./api/server-router.js";
+import {
+  cleanupWidgets,
+  mountWidget,
+  pageAt,
+  resetPage,
+  servedMenus,
+} from "./widgets/test-helpers.js";
+import { emit, flush, lock, resetBillPayDrafts, stubApi } from "../test/bill-pay-app.js";
+
+const PHONE = 390;
+
+// The page's own padding reads the tokens from the document, where main.ts applies them.
+let rootStyle: string | null = null;
+beforeEach(async () => {
+  resetBillPayDrafts();
+  rootStyle = document.documentElement.getAttribute("style");
+  applyTokens(document.documentElement);
+  await pageAt(PHONE, 844);
+});
+afterEach(async () => {
+  cleanupWidgets();
+  if (rootStyle === null) document.documentElement.removeAttribute("style");
+  else document.documentElement.setAttribute("style", rootStyle);
+  await resetPage();
+});
+
+const zones = [
+  {
+    id: "zone-counter",
+    name: "Bar",
+    departmentId: "department",
+    departmentName: "Restaurant",
+    serviceMode: "prepay" as const,
+  },
+];
+const offers = {
+  service: {
+    open: true,
+    zoneOpen: true,
+    periodName: null,
+    periodOccurrenceKey: null,
+    keepOpen: null,
+    closedZoneName: null,
+  },
+  context: {
+    dining: null,
+    zoneId: "zone-counter",
+    serviceMode: "prepay",
+    departmentId: "department",
+    departmentName: "Restaurant",
+  },
+  zones,
+  defaultMenuId: "menu",
+  menus: servedMenus([{ id: "menu", name: "Drinks", isDefault: true, versionId: "v1" }], []),
+  offers: [],
+};
+const failed = () => vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+
+/** A phone signed in on the Counter of its one counter zone, both order lists failing. */
+async function phoneCounter(boxAnswers: boolean) {
+  const router = new ServerRouter({
+    origin: "https://box.deli.test",
+    fetchImpl: (async () => {
+      if (!boxAnswers) throw new TypeError("Failed to fetch");
+      return Response.json({ acceptingSales: true, term: 1 });
+    }) as unknown as typeof fetch,
+    storage: { getItem: () => null, setItem: () => {} },
+  });
+  const api = stubApi({
+    getDeviceZones: vi.fn().mockResolvedValue({
+      profileId: "profile",
+      snapshot: "scope",
+      zones,
+      selectedZoneIds: ["zone-counter"],
+      startingZoneId: "zone-counter",
+      startingZoneFrom: "device",
+      adjusted: false,
+      saved: true,
+    }),
+    listZones: vi.fn().mockResolvedValue(
+      zones.map((zone) => ({
+        ...zone,
+        displayOrder: 0,
+        active: true,
+        closed: false,
+        closesAt: null,
+        hasPlan: false,
+        layoutSetName: null,
+        layoutDue: null,
+      })),
+    ),
+    listDefaultZoneOffers: vi.fn().mockResolvedValue(offers),
+    listZoneOffers: vi.fn().mockResolvedValue(offers),
+    listWorkingOrders: failed(),
+    listCounterWaiting: failed(),
+  });
+  const { el } = await mountWidget<TillApp>("till-app", { api, router, smallScreen: true });
+  await flush(el);
+  emit(lock(el), "logged-in", { personId: "p1", displayName: "Ana", permissions: [] });
+  await flush(el);
+  await router.probeNow();
+  await flush(el, 6);
+  return el;
+}
+
+function newOrderButton(el: TillApp): DOMRect {
+  const counter = el.shadowRoot!.querySelector("till-counter-screen")!;
+  const floor = counter.shadowRoot!.querySelector("till-counter-floor")!;
+  return floor.shadowRoot!.querySelector(".new-order wt-button")!.getBoundingClientRect();
+}
+
+it("insets the both-lists notice on a 390 px phone Counter like the New order button below it", async () => {
+  const el = await phoneCounter(true);
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector("[data-refresh-notice=both][data-active]")).not.toBeNull(),
+  );
+  const notice = el
+    .shadowRoot!.querySelector("[data-refresh-notice=both][data-active]")!
+    .getBoundingClientRect();
+  const button = newOrderButton(el);
+
+  expect(notice.left).toBeCloseTo(button.left, 0);
+  expect(notice.right).toBeCloseTo(button.right, 0);
+});
+
+it("draws the no-box notice's Try again at least 44 px tall on a 390 px phone Counter", async () => {
+  const el = await phoneCounter(false);
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector("wt-banner[data-no-box]")).not.toBeNull(),
+  );
+  const banner = el.shadowRoot!.querySelector<LitElement>("wt-banner[data-no-box]")!;
+  await banner.updateComplete;
+  const action = banner.shadowRoot!.querySelector<LitElement>("wt-button[part=action]")!;
+  await action.updateComplete;
+
+  expect(
+    action.shadowRoot!.querySelector("[part=button]")!.getBoundingClientRect().height,
+  ).toBeGreaterThanOrEqual(44);
+});

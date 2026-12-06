@@ -40,14 +40,18 @@ it.each(["light", "dark"] as const)(
   },
 );
 
-it("names the unreachable box for a wide device", async () => {
+it("names the unreachable box on the shared no-box notice for a wide device", async () => {
   setLocale("en-GB");
   const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
     firstRead: "box-unreachable",
     handheld: false,
   });
 
-  expect(el.shadowRoot!.querySelector("[data-first-read-status]")?.textContent?.trim()).toBe(
-    "This device could not reach the box.",
+  expect(el.shadowRoot!.querySelector("wt-banner[data-no-box]")?.getAttribute("message")).toBe(
+    "Can't reach the box.",
   );
+  expect(el.shadowRoot!.querySelector("[data-first-read-status]")).toBeNull();
+  const banner = el.shadowRoot!.querySelector<HTMLElement>("wt-banner[data-no-box]")!;
+  const area = el.shadowRoot!.querySelector(".first-floor-read")!.getBoundingClientRect();
+  expect(banner.getBoundingClientRect().width).toBeGreaterThan(area.width - 32);
 });

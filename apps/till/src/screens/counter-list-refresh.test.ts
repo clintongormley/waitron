@@ -107,10 +107,10 @@ describe("the Counter's list refresh notices", () => {
     expect(host.querySelector("[data-active] .refresh-message")!.textContent).toBe(t(expected));
   });
 
-  it("words the merged notices in English", () => {
-    expect(en["refresh.both"]).toBe("The lists of parked and waiting orders could not refresh.");
+  it("words the merged notices in the Counter's own words in English", () => {
+    expect(en["refresh.both"]).toBe("The order lists could not refresh.");
     expect(en["refresh.both_after_sale"]).toBe(
-      "The sale was recorded, but the lists of parked and waiting orders could not refresh.",
+      "The sale was recorded, but the order lists could not refresh.",
     );
   });
 });

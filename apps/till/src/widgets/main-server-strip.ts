@@ -188,7 +188,7 @@ export class TillMainServerStrip extends LitElement {
               data-try-now
               @click=${() =>
                 this.dispatchEvent(new CustomEvent("try-now", { bubbles: true, composed: true }))}
-              >${t("refresh.try_now")}</wt-button
+              >${t("server.try_again")}</wt-button
             >`
           : nothing
       }

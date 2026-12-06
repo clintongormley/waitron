@@ -64,7 +64,7 @@ export function renderShellServerNotice(
     ></till-main-server-strip>`;
   if (!router?.waiting || controls.floorSaysUnreachable) return nothing;
   return serverConnectionNotice(router.noBoxAnswering, router.waitingFor, {
-    label: "refresh.try_now",
+    label: "server.try_again",
     run: () => void tryNow(router, controls.retryLists),
   });
 }

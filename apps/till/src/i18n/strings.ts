@@ -2316,19 +2316,14 @@ export const en = {
     "The order was handed over, but the list of waiting orders could not refresh.",
   "refresh.waiting_after_move":
     "The dishes were moved, but the list of waiting orders could not refresh.",
-  "refresh.both": "The lists of parked and waiting orders could not refresh.",
-  "refresh.both_after_park":
-    "The order was parked, but the lists of parked and waiting orders could not refresh.",
-  "refresh.both_after_sale":
-    "The sale was recorded, but the lists of parked and waiting orders could not refresh.",
-  "refresh.both_after_bill_move":
-    "The bill was moved, but the lists of parked and waiting orders could not refresh.",
-  "refresh.both_after_place":
-    "The order was placed, but the lists of parked and waiting orders could not refresh.",
+  "refresh.both": "The order lists could not refresh.",
+  "refresh.both_after_park": "The order was parked, but the order lists could not refresh.",
+  "refresh.both_after_sale": "The sale was recorded, but the order lists could not refresh.",
+  "refresh.both_after_bill_move": "The bill was moved, but the order lists could not refresh.",
+  "refresh.both_after_place": "The order was placed, but the order lists could not refresh.",
   "refresh.both_after_hand_over":
-    "The order was handed over, but the lists of parked and waiting orders could not refresh.",
-  "refresh.both_after_dishes_move":
-    "The dishes were moved, but the lists of parked and waiting orders could not refresh.",
+    "The order was handed over, but the order lists could not refresh.",
+  "refresh.both_after_dishes_move": "The dishes were moved, but the order lists could not refresh.",
   // `{n}` is substituted at the call site; `t()` does not interpolate.
   "refresh.retry_in": "Trying again in {n} seconds.",
   "refresh.retry_in_one": "Trying again in 1 second.",
@@ -2929,6 +2924,7 @@ export const en = {
   "server.last_contact_ago": "Last contact: {ago}.",
   "server.carries_on": "If the main box answers again, the till carries on by itself.",
   "server.none_answering": "Can't reach the box.",
+  "server.try_again": "Try again",
   "cloud_emergency.start": "Start the venue in the cloud",
   "cloud_emergency.main_answering": "The main box is answering again.",
   "cloud_emergency.master_key": "You will need a copy of the current master key.",
@@ -5362,19 +5358,19 @@ export const es: Record<StringKey, string> = {
     "El pedido se entregó, pero la lista de pedidos pendientes no se pudo actualizar.",
   "refresh.waiting_after_move":
     "Los platos se pasaron, pero la lista de pedidos pendientes no se pudo actualizar.",
-  "refresh.both": "Las listas de pedidos aparcados y pendientes no se pudieron actualizar.",
+  "refresh.both": "Las listas de pedidos no se pudieron actualizar.",
   "refresh.both_after_park":
-    "El pedido se aparcó, pero las listas de pedidos aparcados y pendientes no se pudieron actualizar.",
+    "El pedido se aparcó, pero las listas de pedidos no se pudieron actualizar.",
   "refresh.both_after_sale":
-    "La venta se registró, pero las listas de pedidos aparcados y pendientes no se pudieron actualizar.",
+    "La venta se registró, pero las listas de pedidos no se pudieron actualizar.",
   "refresh.both_after_bill_move":
-    "La cuenta se movió, pero las listas de pedidos aparcados y pendientes no se pudieron actualizar.",
+    "La cuenta se movió, pero las listas de pedidos no se pudieron actualizar.",
   "refresh.both_after_place":
-    "El pedido se envió, pero las listas de pedidos aparcados y pendientes no se pudieron actualizar.",
+    "El pedido se envió, pero las listas de pedidos no se pudieron actualizar.",
   "refresh.both_after_hand_over":
-    "El pedido se entregó, pero las listas de pedidos aparcados y pendientes no se pudieron actualizar.",
+    "El pedido se entregó, pero las listas de pedidos no se pudieron actualizar.",
   "refresh.both_after_dishes_move":
-    "Los platos se pasaron, pero las listas de pedidos aparcados y pendientes no se pudieron actualizar.",
+    "Los platos se pasaron, pero las listas de pedidos no se pudieron actualizar.",
   "refresh.retry_in": "Se reintentará en {n} segundos.",
   "refresh.retry_in_one": "Se reintentará en 1 segundo.",
   "refresh.retrying": "Reintentando…",
@@ -5974,6 +5970,7 @@ export const es: Record<StringKey, string> = {
   "server.last_contact_ago": "Último contacto: {ago}.",
   "server.carries_on": "Si el servidor principal vuelve a responder, la caja continúa sola.",
   "server.none_answering": "No se puede conectar con el servidor.",
+  "server.try_again": "Reintentar",
   "cloud_emergency.start": "Iniciar el local en la nube",
   "cloud_emergency.main_answering": "El servidor principal vuelve a responder.",
   "cloud_emergency.master_key": "Necesitarás una copia de la clave maestra actual.",

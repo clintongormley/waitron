@@ -1,4 +1,5 @@
-import { css } from "lit";
+import { css, unsafeCSS } from "lit";
+import { PHONE_WIDTH } from "./widgets/chooser-styles.js";
 import { tillAppLayoutStyles } from "./till-app-layout-styles.js";
 import { finishOverpaidStyles } from "./widgets/finish-overpaid-sheet.js";
 
@@ -77,6 +78,13 @@ export const tillAppStyles = css`
     border-radius: var(--wt-radius-md);
     background: var(--wt-color-warning);
     color: var(--wt-color-on-warning);
+  }
+
+  /* On a phone the Counter runs to the screen's edges and insets its New order button. */
+  @media ${unsafeCSS(PHONE_WIDTH)} {
+    .refresh-notice[data-active] {
+      margin-inline: calc(var(--wt-space-3) - var(--wt-page-padding, 0px));
+    }
   }
 
   .refresh-notice[data-active] .refresh-message {

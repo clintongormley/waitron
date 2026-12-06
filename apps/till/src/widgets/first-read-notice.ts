@@ -7,6 +7,7 @@ import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { currentLocale, t } from "../i18n/t.js";
 import type { FirstReadView } from "../state/first-read.js";
+import { serverConnectionNotice } from "./server-connection-notice.js";
 
 const tillReadStyles = css`
   .first-floor-read {
@@ -60,6 +61,13 @@ const tillReadStyles = css`
 
   .first-floor-read .first-read-notice {
     inset-inline: var(--wt-space-2);
+  }
+
+  .first-read-banner {
+    position: absolute;
+    inset-block-start: var(--wt-space-3);
+    inset-inline: var(--wt-space-2);
+    z-index: 1;
   }
 
   .first-menu-read {
@@ -207,7 +215,13 @@ export function firstFloorRead(
             ${Array.from({ length: 8 }, () => html`<wt-placeholder></wt-placeholder>`)}
           </div>`)
     }
-    ${firstReadNotice(stage, retry)}
+    ${
+      stage === "box-unreachable"
+        ? html`<div class="first-read-banner">
+            ${serverConnectionNotice(true, undefined, { label: "server.try_again", run: retry })}
+          </div>`
+        : firstReadNotice(stage, retry)
+    }
   </div>`;
 }
 

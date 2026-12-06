@@ -60,6 +60,15 @@ export const counterFloorRowStyles = css`
     padding: var(--wt-space-2) var(--wt-space-4);
   }
 
+  :host([floor]) .order:has(> .summary[aria-expanded="true"]) {
+    background: var(--wt-color-surface-lifted);
+  }
+
+  :host([floor]) .order-preview > ul {
+    padding-inline: var(--wt-space-4);
+    list-style-position: inside;
+  }
+
   :host([ready]) .order {
     border-inline-start: calc(var(--wt-space-3) / 2) solid var(--wt-color-success);
     min-height: calc(var(--wt-space-4) * 4);

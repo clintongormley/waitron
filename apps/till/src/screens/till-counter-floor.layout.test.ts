@@ -92,3 +92,45 @@ it.each(["en-GB", "es-ES"])(
     for (const rect of rects) expect(rect.right).toBeLessThanOrEqual(390);
   },
 );
+
+it("on a 390 px phone, an opened Counter order's items start on its 16 px text column and its highlight covers them", async () => {
+  await pageAt(390, 844);
+  const { el } = await mountWidget<TillCounterScreen>("till-counter-screen", {
+    store: new WorkingOrderStore(),
+    products: [],
+    menus: servedMenus([{ id: "lunch", name: "Lunch", isDefault: true, versionId: "v1" }], []),
+    counterFloor: true,
+    selectedServiceZoneId: "zone-counter",
+    counterWaiting: [
+      paidNotHandedOver,
+      { ...paidNotHandedOver, id: "waiting-437", orderNumber: 437 },
+    ],
+    canEditKitchenNote: true,
+    canMoveStation: true,
+  });
+  const floor = el.shadowRoot!.querySelector<LitElement>("till-counter-floor")!;
+  await floor.updateComplete;
+  const list = floor.shadowRoot!.querySelector<LitElement>("till-counter-waiting")!;
+  await list.updateComplete;
+  const [opened, closed] = [...list.shadowRoot!.querySelectorAll<HTMLElement>(".order")];
+  await userEvent.click(opened!.querySelector<HTMLButtonElement>("button.summary")!);
+  await list.updateComplete;
+  await userEvent.unhover(opened!);
+
+  const item = opened!.querySelector<HTMLElement>(".order-preview li")!;
+  const number = opened!.querySelector<HTMLElement>(".number")!;
+  expect(getComputedStyle(item.parentElement!).listStylePosition).toBe("inside");
+  expect(item.getBoundingClientRect().left).toBeCloseTo(number.getBoundingClientRect().left, 0);
+  expect(number.getBoundingClientRect().left - opened!.getBoundingClientRect().left).toBeCloseTo(
+    16,
+    0,
+  );
+  const lifted = getComputedStyle(opened!).getPropertyValue("--wt-color-surface-lifted").trim();
+  const probe = document.createElement("div");
+  probe.style.background = lifted;
+  document.body.append(probe);
+  const liftedColour = getComputedStyle(probe).backgroundColor;
+  probe.remove();
+  expect(getComputedStyle(opened!).backgroundColor).toBe(liftedColour);
+  expect(getComputedStyle(closed!).backgroundColor).not.toBe(liftedColour);
+});

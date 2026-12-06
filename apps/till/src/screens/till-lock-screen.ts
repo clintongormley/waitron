@@ -1,4 +1,4 @@
-import { LitElement, css, html, nothing, type PropertyValues } from "lit";
+import { LitElement, css, html, nothing, unsafeCSS, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { MIN_PIN_LENGTH } from "@waitron/shared";
 import {
@@ -21,7 +21,7 @@ import { watchFirstRead, type FirstReadView } from "../state/first-read.js";
 import { pressIfEnabled } from "../state/pad-keys.js";
 import type { StringKey } from "../i18n/strings.js";
 import "../widgets/numeric-pad.js";
-import { chooserStyles } from "../widgets/chooser-styles.js";
+import { chooserStyles, PHONE_WIDTH } from "../widgets/chooser-styles.js";
 import { firstReadNotice, firstReadNoticeStyles } from "../widgets/first-read-notice.js";
 import { themeChooser } from "../widgets/theme-chooser.js";
 import "../widgets/about-button.js";
@@ -89,6 +89,15 @@ export class TillLockScreen extends LitElement {
         inline-size: 100%;
         max-width: var(--wt-till-form-column-width);
         margin-inline: auto;
+      }
+
+      /* The page pads a phone less than the till keeps its text from the edge. */
+      @media ${unsafeCSS(PHONE_WIDTH)} {
+        .language-corner,
+        .screen {
+          inline-size: auto;
+          margin-inline: calc(var(--wt-space-4) - var(--wt-page-padding, 0px));
+        }
       }
 
       /* Both full-screen steps fill the window, so the device choice sits in one place on each. */
@@ -565,7 +574,7 @@ export class TillLockScreen extends LitElement {
         ${
           this.#noBoxCausedFailure()
             ? serverConnectionNotice(true, undefined, {
-                label: "server.check_again",
+                label: "server.try_again",
                 run: this.#checkAgain,
               })
             : nothing

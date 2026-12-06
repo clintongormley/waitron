@@ -61,6 +61,18 @@ function deepButtons(root: Node): HTMLElement[] {
   return found;
 }
 
+/** Every no-box `wt-banner` under `root`, open shadow roots included. */
+function deepBanners(root: Node): HTMLElement[] {
+  const found: HTMLElement[] = [];
+  const walk = (node: Node): void => {
+    if (node instanceof HTMLElement && node.matches("wt-banner[data-no-box]")) found.push(node);
+    if (node instanceof Element && node.shadowRoot) walk(node.shadowRoot);
+    for (const child of Array.from(node.childNodes)) walk(child);
+  };
+  walk(root);
+  return found;
+}
+
 /** The no-box notice's one action, found by the notice's hook and the banner's action part. */
 const noBoxAction = (root: ParentNode) =>
   root
@@ -82,7 +94,7 @@ describe("the Counter while no box answers", () => {
     return { el, router, fetchImpl };
   }
 
-  it("shows one Can't reach the box notice with one Try now, and no list refresh notices", async () => {
+  it("shows one Can't reach the box notice with one Try again, and no list refresh notices", async () => {
     const { el, router } = await counterApp(
       { box: false },
       { listWorkingOrders: failed(), listCounterWaiting: failed() },
@@ -99,14 +111,14 @@ describe("the Counter while no box answers", () => {
     expect(words).not.toContain(t("refresh.held"));
     expect(words).not.toContain(t("refresh.waiting"));
     expect(el.shadowRoot!.querySelector("[data-refresh-notice][data-active]")).toBeNull();
-    const tryNow = deepButtons(el.shadowRoot!).filter(
-      (button) => button.textContent!.trim() === t("refresh.try_now"),
+    const tryAgain = deepButtons(el.shadowRoot!).filter(
+      (button) => button.textContent!.trim() === t("server.try_again"),
     );
-    expect(tryNow).toHaveLength(1);
-    expect(tryNow[0]).toBe(noBoxAction(el.shadowRoot!));
+    expect(tryAgain).toHaveLength(1);
+    expect(tryAgain[0]).toBe(noBoxAction(el.shadowRoot!));
   });
 
-  it("Try now asks the boxes again and, once one answers, reads the lists again", async () => {
+  it("Try again asks the boxes again and, once one answers, reads the lists again", async () => {
     const answering = { box: false };
     const listWorkingOrders = failed();
     const listCounterWaiting = failed();
@@ -200,11 +212,11 @@ describe("the sign-in screen while no box answers", () => {
     expect(occurrences(words, UNREACHABLE)).toBe(1);
     expect(words).not.toContain(t("boot.error"));
     expect(words).not.toContain(t("login.load_failed"));
-    expect(noBoxAction(lock(el).shadowRoot!)!.textContent!.trim()).toBe(t("server.check_again"));
-    const checkAgain = deepButtons(el.shadowRoot!).filter(
-      (button) => button.textContent!.trim() === t("server.check_again"),
+    expect(noBoxAction(lock(el).shadowRoot!)!.textContent!.trim()).toBe(t("server.try_again"));
+    const tryAgain = deepButtons(el.shadowRoot!).filter(
+      (button) => button.textContent!.trim() === t("server.try_again"),
     );
-    expect(checkAgain).toEqual([noBoxAction(lock(el).shadowRoot!)]);
+    expect(tryAgain).toEqual([noBoxAction(lock(el).shadowRoot!)]);
   });
 
   it("keeps the load failures when the box answers", async () => {
@@ -223,7 +235,7 @@ describe("the sign-in screen while no box answers", () => {
   });
 
   it.each([
-    ["Check again", (el: TillApp) => noBoxAction(lock(el).shadowRoot!)!.click()],
+    ["Try again", (el: TillApp) => noBoxAction(lock(el).shadowRoot!)!.click()],
     ["the router's own next check", (_el: TillApp, router: ServerRouter) => void router.probeNow()],
   ])(
     "reads the till and its staff again once a box answers after %s",
@@ -268,17 +280,15 @@ describe("the sign-in screen while no box answers", () => {
 });
 
 describe("the Floor while no box answers", () => {
-  it("says once that the box cannot be reached when its first read failed for that cause", async () => {
-    const offline = { code: "server.waiting_sales", status: 503 };
+  const offline = { code: "server.waiting_sales", status: 503 };
+
+  async function floorApp(getTablesState = vi.fn().mockRejectedValue(offline)) {
     const router = new ServerRouter({
       origin: BOX,
       fetchImpl: boxFetch({ box: false }),
       storage: memoryStorage(),
     });
-    const api = stubApi({
-      getTablesState: vi.fn().mockRejectedValue(offline),
-      listZones: vi.fn().mockRejectedValue(offline),
-    });
+    const api = stubApi({ getTablesState, listZones: vi.fn().mockRejectedValue(offline) });
     const { el } = await mountWidget<TillApp>("till-app", { api, router });
     await flush(el);
     emit(lock(el), "logged-in", { personId: "p1", displayName: "Ana", permissions: [] });
@@ -287,10 +297,34 @@ describe("the Floor while no box answers", () => {
     await flush(el);
     emit(el.shadowRoot!.querySelector("till-shell")!, "screen-select", { screen: "floor" });
     await flush(el, 10);
+    return el;
+  }
 
+  it("says once, on the shared notice, that the box cannot be reached when its first read failed for that cause", async () => {
+    const el = await floorApp();
+
+    await vi.waitFor(() => expect(deepText(el.shadowRoot!)).toContain(UNREACHABLE));
     const words = deepText(el.shadowRoot!);
-    expect(words).toContain(t("offline.title"));
     expect(occurrences(words, "reach the box")).toBe(1);
+    expect(words).not.toContain(t("offline.title"));
+    const banners = deepBanners(el.shadowRoot!);
+    expect(banners).toHaveLength(1);
+    expect(banners[0]!.getAttribute("message")).toBe(UNREACHABLE);
+    expect(deepText(el.shadowRoot!)).not.toContain(t("refresh.try_now"));
+  });
+
+  it("reads the Floor again from the notice's one Try again", async () => {
+    const getTablesState = vi.fn().mockRejectedValue(offline);
+    const el = await floorApp(getTablesState);
+    const banner = deepBanners(el.shadowRoot!)[0]!;
+    await (banner as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
+    const action = banner.shadowRoot!.querySelector<HTMLElement>("wt-button[part=action]")!;
+    expect(action.textContent!.trim()).toBe(t("server.try_again"));
+    const reads = getTablesState.mock.calls.length;
+
+    action.click();
+
+    await vi.waitFor(() => expect(getTablesState.mock.calls.length).toBeGreaterThan(reads));
   });
 });
 
@@ -339,9 +373,9 @@ describe("a signed-in till while the main box stays silent", () => {
     return { el, router, fetchImpl };
   }
 
-  const tryNowButtons = (el: TillApp) =>
+  const tryAgainButtons = (el: TillApp) =>
     deepButtons(el.shadowRoot!).filter(
-      (button) => button.textContent!.trim() === t("refresh.try_now"),
+      (button) => button.textContent!.trim() === t("server.try_again"),
     );
 
   it("keeps the switch to the spare on the Floor after its first read found no box", async () => {
@@ -353,26 +387,26 @@ describe("a signed-in till while the main box stays silent", () => {
     expect(strip).not.toBeNull();
     expect(strip!.shadowRoot!.querySelector("[data-switch-to-spare]")).not.toBeNull();
     const words = deepText(el.shadowRoot!);
-    expect(words).toContain(t("offline.title"));
+    expect(occurrences(words, UNREACHABLE)).toBe(1);
     expect(occurrences(words, "reach the box")).toBe(1);
   });
 
-  it("offers one Try now on the Counter while neither box answers, which asks the boxes again", async () => {
+  it("offers one Try again on the Counter while neither box answers, which asks the boxes again", async () => {
     const { el, fetchImpl } = await prolongedOutage(false);
 
-    const tryNow = tryNowButtons(el);
-    expect(tryNow).toHaveLength(1);
+    const tryAgain = tryAgainButtons(el);
+    expect(tryAgain).toHaveLength(1);
     const strip = el.shadowRoot!.querySelector("till-main-server-strip")!;
-    expect(tryNow[0]!.getRootNode()).toBe(strip.shadowRoot);
+    expect(tryAgain[0]!.getRootNode()).toBe(strip.shadowRoot);
     expect(occurrences(deepText(el.shadowRoot!), UNREACHABLE)).toBe(1);
 
     const probes = vi.mocked(fetchImpl).mock.calls.length;
-    tryNow[0]!.click();
+    tryAgain[0]!.click();
     await vi.waitFor(() => expect(vi.mocked(fetchImpl).mock.calls.length).toBeGreaterThan(probes));
   });
 
-  it("offers no Try now in the strip while the spare answers", async () => {
+  it("offers no Try again in the strip while the spare answers", async () => {
     const { el } = await prolongedOutage(true);
-    expect(tryNowButtons(el)).toHaveLength(0);
+    expect(tryAgainButtons(el)).toHaveLength(0);
   });
 });

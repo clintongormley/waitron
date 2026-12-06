@@ -75,7 +75,7 @@ it("says only that it can't reach the box, with no switch, when no server answer
   expect(button(el)).toBeNull();
 });
 
-it("offers Try now, dispatching try-now, only while no box answers and it is asked to", async () => {
+it("offers Try again, dispatching try-now, only while no box answers and it is asked to", async () => {
   const { el } = await mountWidget<TillMainServerStrip>("till-main-server-strip", {
     noBoxAnswering: true,
     showTryNow: false,
@@ -85,7 +85,7 @@ it("offers Try now, dispatching try-now, only while no box answers and it is ask
   expect(tryNow()).toBeNull();
   el.showTryNow = true;
   await el.updateComplete;
-  expect(tryNow()!.textContent!.trim()).toBe(t("refresh.try_now"));
+  expect(tryNow()!.textContent!.trim()).toBe(t("server.try_again"));
   const pressed = vi.fn<(event: Event) => void>();
   document.addEventListener("try-now", pressed);
   try {

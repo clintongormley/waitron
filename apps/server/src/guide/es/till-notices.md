@@ -19,9 +19,7 @@ Si ves **No se puede conectar con el servidor**, comprueba que este dispositivo 
 WiFi del local y que el servidor esté encendido. Si lo está, puede que tengas que
 [volver a instalar su certificado](table-service.md#certificate-trust).
 
-Si ya has iniciado sesión, deja la caja abierta mientras vuelve a comprobar la conexión o pulsa
-**Reintentar ahora** (**Reintentar** en Sala). En la pantalla de inicio de sesión, pulsa
-**Comprobar de nuevo**. En **Comprueba tus horas**, pulsa **Reintentar** si no se pudieron cargar.
+Deja la caja abierta mientras vuelve a comprobar la conexión o pulsa **Reintentar**. En **Comprueba tus horas**, pulsa **Reintentar** si no se pudieron cargar.
 
 ## Lee la línea de avisos {#notice-line}
 
