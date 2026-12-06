@@ -36,6 +36,7 @@ export class TillPartyGuestsDialog extends LitElement {
         display: flex;
         flex-direction: column;
         gap: var(--wt-space-4);
+        --wt-count-row-inset: 0;
         width: var(--wt-form-max-width);
         max-width: calc(100% - 2 * var(--wt-space-4));
       }

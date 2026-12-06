@@ -43,6 +43,34 @@ describe("counting", () => {
     expect(Math.abs(box.right - (el.getBoundingClientRect().right - 20))).toBeLessThan(1);
   });
 
+  it("insets the row and its error by --wt-count-row-inset, from the row's edges to the label and box", async () => {
+    const { el } = await countRow();
+    el.style.setProperty("--wt-count-row-inset", "0px");
+    el.error = "Enter how many.";
+    await el.updateComplete;
+    const edges = el.getBoundingClientRect();
+    const error = el
+      .shadowRoot!.querySelector<HTMLElement>("[data-error]")!
+      .getBoundingClientRect();
+    const errorText = getComputedStyle(el.shadowRoot!.querySelector("[data-error]")!);
+    expect(part(el, "label").getBoundingClientRect().left).toBe(edges.left);
+    expect(stepper(el).getBoundingClientRect().right).toBe(edges.right);
+    expect([error.left, errorText.paddingLeft, errorText.paddingRight]).toEqual([
+      edges.left,
+      "0px",
+      "0px",
+    ]);
+  });
+
+  it("wraps a long error within the width the row sets, in a container sized by its content", async () => {
+    const { el } = await countRow();
+    el.style.width = "fit-content";
+    const atRest = el.getBoundingClientRect().width;
+    el.error = "A refusal much longer than the label and the box beside it put together.";
+    await el.updateComplete;
+    expect(el.getBoundingClientRect().width).toBe(atRest);
+  });
+
   it("passes value, min and max to the stepper and sends wt-count-change, not wt-change, on each step", async () => {
     const { el, events } = await countRow();
     expect([stepper(el).value, stepper(el).min, stepper(el).max]).toEqual([1, 1, 2]);

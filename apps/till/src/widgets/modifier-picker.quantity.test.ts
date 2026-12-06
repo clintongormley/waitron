@@ -359,3 +359,32 @@ describe("a weighed row's amount on the till keypad", () => {
     expect(el.shadowRoot!.querySelector("till-numeric-pad")).toBeNull();
   });
 });
+
+it("starts the below-sent message at the same edge as the slotted action under it", async () => {
+  const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
+    product,
+    quantity: "2",
+    lineDetails: true,
+    inline: true,
+    initialSelections: {},
+    minQuantity: "2",
+    minQuantityMessage: "The quantity cannot go below what was sent.",
+  });
+  const action = document.createElement("button");
+  action.slot = "min-quantity-action";
+  action.textContent = "Cancel…";
+  el.append(action);
+  const row = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-count-row"]>(
+    'wt-count-row[name="quantity"]',
+  )!;
+  await userEvent.click(quantityButton(row.shadowRoot!.querySelector("wt-stepper")!, -1));
+  el.confirm();
+  await el.updateComplete;
+  await row.updateComplete;
+
+  const message = row.shadowRoot!.querySelector("[data-error]")!;
+  expect(message.textContent).toBe("The quantity cannot go below what was sent.");
+  const text = document.createRange();
+  text.selectNodeContents(message);
+  expect(text.getBoundingClientRect().left).toBe(action.getBoundingClientRect().left);
+});

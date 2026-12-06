@@ -54,8 +54,9 @@ export const tableOrderDetailStyles = css`
   }
   .split-counts {
     display: flex;
-    flex-wrap: wrap;
+    flex-direction: column;
     gap: var(--wt-space-3);
+    --wt-count-row-inset: 0;
   }
   .allergy-heading {
     display: flex;

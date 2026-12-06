@@ -38,6 +38,7 @@ export const modifierPickerStyles = css`
   }
   [name="quantity"] {
     display: block;
+    --wt-count-row-inset: 0;
     margin-block-end: var(--wt-space-3);
   }
   .min-quantity-action {
