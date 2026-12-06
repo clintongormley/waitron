@@ -4,6 +4,8 @@ import {
   counterProfileFlags,
   profileAction,
   profileListRoot,
+  profilePrinterControl,
+  profilePrinterTable,
   withProfileListRead,
 } from "../testing/profile-table.js";
 import { page, userEvent } from "vitest/browser";
@@ -200,6 +202,11 @@ function change(el: DeviceProfilesScreen, testId: string, value: string) {
 }
 
 function toggle(el: DeviceProfilesScreen, testId: string, checked: boolean) {
+  const printer = profilePrinterControl<HTMLInputElement>(el, testId);
+  if (printer) {
+    if (printer.checked !== checked) printer.click();
+    return;
+  }
   el.shadowRoot!.querySelector(`[data-test=${testId}]`)!.dispatchEvent(
     new CustomEvent("wt-change", { detail: { checked }, bubbles: true, composed: true }),
   );
@@ -1383,16 +1390,16 @@ describe("device-profiles-screen printer lists", () => {
     return { api, el };
   }
 
-  type Switch = HTMLElement & { checked: boolean; label: string };
-
-  function switches(el: DeviceProfilesScreen, list: string): Switch[] {
+  function ticks(el: DeviceProfilesScreen, list: string): HTMLInputElement[] {
     return [
-      ...el.shadowRoot!.querySelectorAll<Switch>(`[data-test=${list}] wt-switch[data-printer-id]`),
+      ...(profilePrinterTable(el)?.shadowRoot?.querySelectorAll<HTMLInputElement>(
+        `input[data-printer-job=${list}]`,
+      ) ?? []),
     ];
   }
 
   function switchedOn(el: DeviceProfilesScreen, list: string): string[] {
-    return switches(el, list)
+    return ticks(el, list)
       .filter((s) => s.checked)
       .map((s) => s.dataset.printerId!);
   }
@@ -1406,20 +1413,14 @@ describe("device-profiles-screen printer lists", () => {
     return vi.mocked(api.updateDeviceProfile).mock.calls[0]![5];
   }
 
-  it("shows each list's printers switched on, in the profile's order", async () => {
+  it("shows receipt assignments on the venue's printer rows", async () => {
     const { el } = await editListed();
-    expect(switchedOn(el, "receipt-printers")).toEqual(["pr2", "pr1"]);
+    expect(switchedOn(el, "receipt-printers")).toEqual(["pr1", "pr2"]);
     expect(switchedOn(el, "payment-slip-printers")).toEqual(["pr3"]);
-    // The printers a list does not hold are offered, switched off, after the ones it does.
-    expect(switches(el, "receipt-printers").map((s) => s.dataset.printerId)).toEqual([
-      "pr2",
+    expect(ticks(el, "receipt-printers").map((tick) => tick.dataset.printerId)).toEqual([
       "pr1",
+      "pr2",
       "pr3",
-    ]);
-    expect(switches(el, "receipt-printers").map((s) => s.label)).toEqual([
-      "Kitchen",
-      "Bar",
-      "Terrace",
     ]);
   });
 
@@ -1427,7 +1428,7 @@ describe("device-profiles-screen printer lists", () => {
     const { api, el } = await editListed();
     toggle(el, "receipt-printers-pr3", true);
     await el.updateComplete;
-    expect(switchedOn(el, "receipt-printers")).toEqual(["pr2", "pr1", "pr3"]);
+    expect(switchedOn(el, "receipt-printers")).toEqual(["pr1", "pr2", "pr3"]);
     await save(el);
     expect(savedLists(api)).toEqual({
       receiptPrinterIds: ["pr2", "pr1", "pr3"],
@@ -1435,58 +1436,18 @@ describe("device-profiles-screen printer lists", () => {
     });
   });
 
-  it("moves a printer up its list", async () => {
-    const { api, el } = await editListed();
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=receipt-printers-up-pr1]")!.click();
-    await el.updateComplete;
-    expect(switchedOn(el, "receipt-printers")).toEqual(["pr1", "pr2"]);
-    await save(el);
-    expect(savedLists(api)).toEqual({
-      receiptPrinterIds: ["pr1", "pr2"],
-      paymentSlipPrinterIds: ["pr3"],
-    });
-  });
-
-  it("moves a printer down its list, and drops one switched off", async () => {
-    const { api, el } = await editListed();
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=receipt-printers-down-pr2]")!.click();
-    await el.updateComplete;
-    toggle(el, "payment-slip-printers-pr3", false);
-    await el.updateComplete;
-    await save(el);
-    expect(savedLists(api)).toEqual({
-      receiptPrinterIds: ["pr1", "pr2"],
-      paymentSlipPrinterIds: [],
-    });
-  });
-
-  it("offers no move past either end, and none for a printer not on the list", async () => {
-    const { el } = await editListed();
-    const button = (test: string) =>
-      el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(`[data-test=${test}]`);
-    expect(button("receipt-printers-up-pr2")!.disabled).toBe(true);
-    expect(button("receipt-printers-down-pr2")!.disabled).toBe(false);
-    expect(button("receipt-printers-up-pr1")!.disabled).toBe(false);
-    expect(button("receipt-printers-down-pr1")!.disabled).toBe(true);
-    expect(button("receipt-printers-up-pr3")).toBeNull();
-    // Each button names the printer it moves.
-    expect(button("receipt-printers-up-pr1")!.getAttribute("aria-label")).toBe(
-      `${t("device_profiles.move_up")} Bar`,
-    );
-    expect(button("receipt-printers-down-pr2")!.getAttribute("aria-label")).toBe(
-      `${t("device_profiles.move_down")} Kitchen`,
-    );
-  });
-
-  it("keeps a switched-off printer a list still holds, and offers none it does not", async () => {
+  it("keeps an existing switched-off assignment removable and disables its other jobs", async () => {
     const withOld: DeviceProfile = { ...listedProfile, paymentSlipPrinterIds: ["pr4", "pr3"] };
     const { api, el } = await editListed({
       getDeviceProfile: vi.fn().mockResolvedValue(withOld),
     });
-    const slip = switches(el, "payment-slip-printers");
-    expect(slip.map((s) => s.dataset.printerId)).toEqual(["pr4", "pr3", "pr1", "pr2"]);
-    expect(slip[0]!.label).toBe("Old (Deshabilitada)");
-    expect(switches(el, "receipt-printers").map((s) => s.dataset.printerId)).not.toContain("pr4");
+    const oldSlip = profilePrinterControl<HTMLInputElement>(el, "payment-slip-printers-pr4")!;
+    const oldReceipt = profilePrinterControl<HTMLInputElement>(el, "receipt-printers-pr4")!;
+    expect(oldSlip.checked).toBe(true);
+    expect(oldSlip.disabled).toBe(false);
+    expect(oldSlip.getAttribute("aria-label")).toContain("Old (Deshabilitada)");
+    expect(oldReceipt.checked).toBe(false);
+    expect(oldReceipt.disabled).toBe(true);
     await expectSaveQuiet(el);
     rename(el);
     await save(el);
@@ -1501,9 +1462,9 @@ describe("device-profiles-screen printer lists", () => {
     const { api, el } = await editListed({
       getDeviceProfile: vi.fn().mockResolvedValue(withUnknown),
     });
-    expect(switches(el, "receipt-printers").map((s) => s.dataset.printerId)).toEqual([
-      "pr2",
+    expect(ticks(el, "receipt-printers").map((s) => s.dataset.printerId)).toEqual([
       "pr1",
+      "pr2",
       "pr3",
     ]);
     await expectSaveQuiet(el);
@@ -1515,48 +1476,22 @@ describe("device-profiles-screen printer lists", () => {
     });
   });
 
-  it("ends the move buttons at the printers drawn, past an undelivered one", async () => {
-    const button = (el: DeviceProfilesScreen, test: string) =>
-      el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(`[data-test=${test}]`)!;
-    const trailing = await editListed({
-      getDeviceProfile: vi.fn().mockResolvedValue({
-        ...listedProfile,
-        receiptPrinterIds: ["pr2", "pr1", "pr-new"],
-      }),
-    });
-    expect(button(trailing.el, "receipt-printers-down-pr1").disabled).toBe(true);
-    cleanupWidgets();
-    const leading = await editListed({
-      getDeviceProfile: vi.fn().mockResolvedValue({
-        ...listedProfile,
-        receiptPrinterIds: ["pr-new", "pr2", "pr1"],
-      }),
-    });
-    expect(button(leading.el, "receipt-printers-up-pr2").disabled).toBe(true);
-  });
-
-  it("swaps a moved printer past an undelivered one and shows its place when it arrives", async () => {
-    const liveData = new LiveData();
+  it("keeps the saved preference order when a printer is unticked and reticked around an undelivered printer", async () => {
     const { api, el } = await editListed({
-      liveData,
       getDeviceProfile: vi.fn().mockResolvedValue({
         ...listedProfile,
         receiptPrinterIds: ["pr2", "pr-new", "pr1"],
       }),
     });
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=receipt-printers-up-pr1]")!.click();
-    await el.updateComplete;
-    expect(switchedOn(el, "receipt-printers")).toEqual(["pr1", "pr2"]);
-    vi.mocked(api.listPrinters).mockResolvedValue([
-      ...venuePrinters,
-      printer("pr-new", "Restored"),
-    ]);
-    liveData.invalidate([{ type: "printers", id: "pr-new" }]);
-    await expect.poll(() => switchedOn(el, "receipt-printers")).toContain("pr-new");
-    expect(switchedOn(el, "receipt-printers")).toEqual(["pr1", "pr-new", "pr2"]);
+    toggle(el, "receipt-printers-pr2", false);
+    await flush(el);
+    toggle(el, "receipt-printers-pr2", true);
+    await flush(el);
+    await expectSaveQuiet(el);
+    rename(el);
     await save(el);
     expect(savedLists(api)).toEqual({
-      receiptPrinterIds: ["pr1", "pr-new", "pr2"],
+      receiptPrinterIds: ["pr2", "pr-new", "pr1"],
       paymentSlipPrinterIds: ["pr3"],
     });
   });
@@ -1569,8 +1504,7 @@ describe("device-profiles-screen printer lists", () => {
     expect(el.shadowRoot!.querySelector("[data-test=no-printers]")!.textContent!.trim()).toBe(
       t("device_profiles.no_printers"),
     );
-    expect(el.shadowRoot!.querySelector("[data-test=receipt-printers]")).toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-test=payment-slip-printers]")).toBeNull();
+    expect(profilePrinterTable(el)).toBeNull();
   });
 
   it("creates a new profile with the lists chosen in its editor", async () => {
@@ -3095,13 +3029,7 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
         startingScreen: null,
       },
     );
-    for (const key of [
-      "receipt-printers",
-      "payment-slip-printers",
-      "cash-drawer-printers",
-      "invoice-printers",
-    ])
-      expect(el.shadowRoot!.querySelector(`[data-test=${key}]`)).toBeNull();
+    expect(profilePrinterTable(el)).toBeNull();
     rename(el);
     await save(el);
     expect(api.updateDeviceProfile).toHaveBeenCalledTimes(1);
@@ -3120,30 +3048,24 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
       expect(savedExtras(api) ?? {}).not.toHaveProperty(key);
   });
 
-  it("offers each list's own printers as its default, None first, and shows the stored default", async () => {
-    const { el } = await editListed();
-    const receipt = field(el, "receipt-printers-default");
-    expect(receipt.getAttribute("name")).toBe("receiptPrinterDefaultId");
-    expect(receipt.value).toBe("pr1");
-    expect(receipt.options).toEqual([
-      { value: "", label: t("device_profiles.default_none") },
-      { value: "pr2", label: "Kitchen" },
-      { value: "pr1", label: "Counter" },
-    ]);
-    expect(field(el, "payment-slip-printers-default").value).toBe("");
-  });
-
-  it("saves each list's default", async () => {
+  it("changes the receipt default while keeping the saved receipt order", async () => {
     const { api, el } = await editListed();
-    await chooseOption(field(el, "receipt-printers-default"), "pr2");
-    await chooseOption(field(el, "payment-slip-printers-default"), "pr3");
-    await flush(el);
+    await selectProfileTab(el, "equipment");
+    expect(profilePrinterControl(el, "receipt-printers-current-pr1")?.textContent?.trim()).toBe(
+      t("device_profiles.printer_default"),
+    );
+    expect(profilePrinterControl(el, "payment-slip-printers-default-pr3")).toBeNull();
+    expect(profilePrinterControl(el, "receipt-printers-default-pr3")).toBeNull();
+    await userEvent.click(profilePrinterControl(el, "receipt-printers-default-pr2")!);
+    expect(profilePrinterTable(el)?.shadowRoot?.activeElement).toBe(
+      profilePrinterControl(el, "receipt-printers-pr2"),
+    );
     await save(el);
-    expect(savedExtras(api)).toMatchObject({
-      receiptPrinterDefaultId: "pr2",
-      paymentSlipPrinterDefaultId: "pr3",
+    expect(savedExtras(api)).toMatchObject({ receiptPrinterDefaultId: "pr2" });
+    expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![5]).toEqual({
+      receiptPrinterIds: ["pr2", "pr1"],
+      paymentSlipPrinterIds: ["pr3"],
     });
-    expect(savedExtras(api)).not.toHaveProperty("cashDrawerPrinterDefaultId");
   });
 
   it("sends no default or drawer list a save leaves alone", async () => {
@@ -3166,35 +3088,23 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
     const { api, el } = await editListed();
     toggle(el, "receipt-printers-pr1", false);
     await flush(el);
-    expect(field(el, "receipt-printers-default").value).toBe("");
     await save(el);
     expect(savedExtras(api)).toMatchObject({ receiptPrinterDefaultId: null });
   });
 
-  it("the drawer list offers only printers with a drawer and marks a listed one without", async () => {
-    const { el } = await editListed({}, { ...listedProfile, cashDrawerPrinterIds: ["pr2"] });
-    const drawers = [
-      ...el.shadowRoot!.querySelectorAll<HTMLElement & { label: string; checked: boolean }>(
-        "[data-test=cash-drawer-printers] wt-switch[data-printer-id]",
-      ),
-    ];
-    expect(drawers.map((s) => [s.dataset.printerId, s.label, s.checked])).toEqual([
-      ["pr2", `Kitchen (${t("device_profiles.no_drawer_attached")})`, true],
-      ["pr1", "Counter", false],
-    ]);
-  });
-
-  it("saves the drawer list and its default", async () => {
-    const { api, el } = await editListed();
+  it("lets staff remove a saved drawer assignment from a printer without a drawer", async () => {
+    const { api, el } = await editListed({}, { ...listedProfile, cashDrawerPrinterIds: ["pr2"] });
+    const legacy = profilePrinterControl<HTMLInputElement>(el, "cash-drawer-printers-pr2")!;
+    expect(legacy.checked).toBe(true);
+    expect(legacy.getAttribute("aria-label")).toContain(t("device_profiles.no_drawer_attached"));
+    expect(profilePrinterControl(el, "cash-drawer-printers-pr3")).toBeNull();
+    toggle(el, "cash-drawer-printers-pr2", false);
+    await flush(el);
     toggle(el, "cash-drawer-printers-pr1", true);
     await flush(el);
-    await chooseOption(field(el, "cash-drawer-printers-default"), "pr1");
-    await flush(el);
     await save(el);
-    expect(savedExtras(api)).toMatchObject({
-      cashDrawerPrinterIds: ["pr1"],
-      cashDrawerPrinterDefaultId: "pr1",
-    });
+    expect(savedExtras(api)).toMatchObject({ cashDrawerPrinterIds: ["pr1"] });
+    expect(savedExtras(api)).not.toHaveProperty("cashDrawerPrinterDefaultId");
   });
 
   it("a default_not_listed refusal shows under its field", async () => {
@@ -3206,10 +3116,10 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
     });
     rename(el);
     await save(el);
-    expect(field(el, "receipt-printers-default").error).toBe(
-      t("device_profiles.err_default_not_listed"),
+    expect(field(el, "receipt-printers-error").textContent?.trim()).toBe(
+      `${t("device_profiles.printer_job.receipt")} · ${t("device_profiles.err_printer_default_not_listed")}`,
     );
-    expect(field(el, "payment-slip-printers-default").error).toBe("");
+    expect(field(el, "payment-slip-printers-error")).toBeNull();
   });
 
   it("a no_cash_drawer refusal shows under the drawer list", async () => {
@@ -3223,7 +3133,10 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
     await save(el);
     expect(
       el.shadowRoot!.querySelector("[data-test=cash-drawer-printers-error]")?.textContent?.trim(),
-    ).toBe(t("device_profiles.err_no_cash_drawer"));
+    ).toBe(
+      `${t("device_profiles.printer_job.cash_drawer")} · ${t("device_profiles.err_no_cash_drawer")}`,
+    );
+    expect(el.shadowRoot!.activeElement).toBe(field(el, "cash-drawer-printers-error"));
   });
 
   function a4(id: string, name: string, active = true): PagePrinterRow {
@@ -3245,11 +3158,21 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
   const offices = [a4("pg1", "Office"), a4("pg2", "Storeroom", false), a4("pg3", "Reception")];
 
   function equipmentSwitches(el: DeviceProfilesScreen, group: string) {
-    return [...el.shadowRoot!.querySelectorAll<HTMLElement>(`[data-test=${group}] wt-switch`)];
+    return group === "profile-readers"
+      ? [...el.shadowRoot!.querySelectorAll<HTMLElement>(`[data-test=${group}] wt-switch`)]
+      : [
+          ...(profilePrinterTable(el)?.shadowRoot?.querySelectorAll<HTMLInputElement>(
+            `input[data-printer-job=${group}]`,
+          ) ?? []),
+        ];
+  }
+
+  function equipmentInput(row: HTMLElement) {
+    return row instanceof HTMLInputElement ? row : row.shadowRoot!.querySelector("input")!;
   }
 
   function equipmentState(rows: HTMLElement[]) {
-    return rows.map((row) => [row.dataset.test, row.shadowRoot!.querySelector("input")!.checked]);
+    return rows.map((row) => [row.dataset.test, equipmentInput(row).checked]);
   }
 
   it.each([
@@ -3280,18 +3203,21 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
       const prefix = group === "profile-readers" ? "profile-reader" : group;
       const targetId = `${prefix}-${last}`;
       const target = rows.find((row) => row.dataset.test === targetId)!;
-      const control = (row: HTMLElement) => row.shadowRoot!.querySelector("input")!;
+      const control = equipmentInput;
       const before = equipmentState(rows);
       await userEvent.click(control(target));
       await flush(el);
       expect({
         state: equipmentState(equipmentSwitches(el, group)),
-        focused: el.shadowRoot!.activeElement?.getAttribute("data-test"),
+        focused: (group === "profile-readers"
+          ? el.shadowRoot!.activeElement
+          : profilePrinterTable(el)?.shadowRoot?.activeElement
+        )?.getAttribute("data-test"),
       }).toEqual({
         state: before.map(([id]) => [id, id === targetId]),
         focused: targetId,
       });
-      await userEvent.click(target.shadowRoot!.querySelector("label")!);
+      await userEvent.click(target.shadowRoot?.querySelector("label") ?? target.closest("label")!);
       await flush(el);
       expect(equipmentState(equipmentSwitches(el, group))).toEqual(before);
 
@@ -3310,66 +3236,25 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
     },
   );
 
-  it("keeps a moved printer in place when switched off and back on", async () => {
-    const { el, api } = await editListed();
-    await selectProfileTab(el, "equipment");
-    field(el, "receipt-printers-up-pr1").focus();
-    await userEvent.keyboard("{Enter}");
-    await flush(el);
-    const rowOrder = () => equipmentState(equipmentSwitches(el, "receipt-printers"));
-    expect(el.shadowRoot!.activeElement).toBe(field(el, "receipt-printers-down-pr1"));
-    const counter = field(el, "receipt-printers-pr1").shadowRoot!.querySelector("label")!;
-    await userEvent.click(counter);
-    await flush(el);
-    expect(rowOrder()).toEqual([
-      ["receipt-printers-pr1", false],
-      ["receipt-printers-pr2", true],
-      ["receipt-printers-pr3", false],
-    ]);
-    await userEvent.click(counter);
-    await save(el);
-    expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![5].receiptPrinterIds).toEqual([
-      "pr1",
-      "pr2",
-    ]);
-  });
-
-  it("moves printers in the shown order after a live rename", async () => {
+  it("keeps the draft and saved order through a live printer rename", async () => {
     const liveData = new LiveData();
-    const { el, api } = await editListed(
-      { liveData },
-      {
-        ...listedProfile,
-        receiptPrinterIds: [],
-        receiptPrinterDefaultId: null,
-      },
-    );
+    const { el, api } = await editListed({ liveData });
     toggle(el, "receipt-printers-pr3", true);
-    toggle(el, "receipt-printers-pr1", true);
     await flush(el);
-    const shown = () => equipmentState(equipmentSwitches(el, "receipt-printers"));
-    const before = shown();
     vi.mocked(api.listPrinters).mockResolvedValue([
       { ...venuePrinters[2]!, name: "Aardvark" },
       ...venuePrinters.slice(0, 2),
     ]);
     liveData.invalidate([{ type: "printers", id: "pr3" }]);
     await expect
-      .poll(() => field(el, "receipt-printers-pr3").getAttribute("label"))
-      .toBe("Aardvark");
-    expect(shown()).toEqual(before);
-
-    field(el, "receipt-printers-up-pr3").click();
-    await flush(el);
-    expect(
-      shown()
-        .filter(([, checked]) => checked)
-        .map(([id]) => id),
-    ).toEqual(["receipt-printers-pr3", "receipt-printers-pr1"]);
+      .poll(() => profilePrinterControl(el, "receipt-printers-pr3")?.getAttribute("aria-label"))
+      .toContain("Aardvark");
+    expect(profilePrinterControl<HTMLInputElement>(el, "receipt-printers-pr3")!.checked).toBe(true);
     await save(el);
     expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![5].receiptPrinterIds).toEqual([
-      "pr3",
+      "pr2",
       "pr1",
+      "pr3",
     ]);
   });
 
@@ -3408,57 +3293,32 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
       invoicePrinterDefaultId: "pg3",
     };
     const withOffices = { listPagePrinters: vi.fn().mockResolvedValue(offices) };
-    type Switch = HTMLElement & { checked: boolean; label: string };
-    const invoiceSwitches = (el: DeviceProfilesScreen) => [
-      ...el.shadowRoot!.querySelectorAll<Switch>(
-        "[data-test=invoice-printers] wt-switch[data-printer-id]",
-      ),
-    ];
-
-    it("offers the switched-on receipt and A4 printers, the A4 ones marked, the profile's first", async () => {
-      const { el } = await editListed(withOffices, invoiceProfile);
-      expect(
-        invoiceSwitches(el).map((s) => [
-          s.dataset.printerId,
-          s.label,
-          s.checked,
-          s.getAttribute("name"),
-        ]),
-      ).toEqual([
-        ["pg3", "Reception · A4", true, "invoicePrinterIds"],
-        ["pr2", "Kitchen", true, "invoicePrinterIds"],
-        ["pr1", "Counter", false, "invoicePrinterIds"],
-        ["pr3", "Terrace", false, "invoicePrinterIds"],
-        ["pg1", "Office · A4", false, "invoicePrinterIds"],
+    it("assigns printers by ticking a job in each printer's row", async () => {
+      const { api, el } = await editListed(withOffices, invoiceProfile);
+      await selectProfileTab(el, "equipment");
+      const table = el.shadowRoot!.querySelector("wt-data-table[data-test=printer-assignments]");
+      expect(table).not.toBeNull();
+      const root = table!.shadowRoot!;
+      const rows = [...root.querySelectorAll("[data-row-key]")];
+      expect(rows.map((row) => row.getAttribute("data-row-key"))).toEqual([
+        "pr1",
+        "pr2",
+        "pr3",
+        "pg1",
+        "pg3",
       ]);
-      expect(el.shadowRoot!.querySelector("#invoice-printers-heading")?.textContent?.trim()).toBe(
-        t("device_profiles.invoice_printers"),
-      );
-      const fallback = field(el, "invoice-printers-default");
-      expect(fallback.getAttribute("name")).toBe("invoicePrinterDefaultId");
-      expect(fallback.getAttribute("label")).toBe(t("device_profiles.invoice_default"));
-      expect(fallback.value).toBe("pg3");
-      expect(fallback.options).toEqual([
-        { value: "", label: t("device_profiles.default_none") },
-        { value: "pg3", label: "Reception · A4" },
-        { value: "pr2", label: "Kitchen" },
+      const office = rows[3]!;
+      expect([...office.querySelectorAll("input")].map((input) => input.name)).toEqual([
+        "invoicePrinterIds",
       ]);
-    });
-
-    it("saves the invoice list and its default", async () => {
-      const { api, el } = await editListed(withOffices);
-      toggle(el, "invoice-printers-pr3", true);
-      toggle(el, "invoice-printers-pg1", true);
-      await flush(el);
-      await chooseOption(field(el, "invoice-printers-default"), "pg1");
-      await flush(el);
+      await userEvent.click(office.querySelector("input")!);
+      await userEvent.click(root.querySelector("[data-test=invoice-printers-default-pg1]")!);
       await save(el);
       expect(savedExtras(api)).toMatchObject({
-        invoicePrinterIds: ["pr3", "pg1"],
+        invoicePrinterIds: ["pg3", "pr2", "pg1"],
         invoicePrinterDefaultId: "pg1",
       });
     });
-
     it("sends neither the invoice list nor its default when a save leaves them alone", async () => {
       const { api, el } = await editListed(withOffices, invoiceProfile);
       rename(el);
@@ -3479,10 +3339,10 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
       });
       rename(el);
       await save(el);
-      expect(field(el, "invoice-printers-default").error).toBe(
-        t("device_profiles.err_default_not_listed"),
+      expect(field(el, "invoice-printers-error").textContent?.trim()).toBe(
+        `${t("device_profiles.printer_job.invoice")} · ${t("device_profiles.err_printer_default_not_listed")}`,
       );
-      expect(field(el, "receipt-printers-default").error).toBe("");
+      expect(field(el, "receipt-printers-error")).toBeNull();
     });
 
     it("copies the invoice list and its default when the profile is duplicated", async () => {
@@ -3746,6 +3606,17 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
     expect(api.setProfileReaders).not.toHaveBeenCalled();
   });
 
+  it("shows the empty Card readers group after both reader lists answer", async () => {
+    const { el } = await editListed({
+      listReaders: vi.fn().mockResolvedValue([]),
+      getProfileReaders: vi.fn().mockResolvedValue({ readerIds: [], defaultReaderId: null }),
+    });
+    await selectProfileTab(el, "equipment");
+    expect(
+      el.shadowRoot!.querySelector("[data-test=no-profile-readers]")?.textContent ?? "",
+    ).toContain("Todavía no hay lectores de tarjetas configurados.");
+  });
+
   const bottom = (el: DeviceProfilesScreen) =>
     inScreenOrRow(el, ".form-message")?.textContent?.trim() ?? null;
 
@@ -3772,12 +3643,9 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
     rename(el);
     await save(el);
     expect(bottom(el)).toBe(codeMessage("device_profile.invalid"));
-    for (const test of [
-      "receipt-printers-default",
-      "payment-slip-printers-default",
-      "profile-readers-default",
-    ])
-      expect(field(el, test).error).toBe("");
+    expect(field(el, "receipt-printers-error")).toBeNull();
+    expect(field(el, "payment-slip-printers-error")).toBeNull();
+    expect(field(el, "profile-readers-default").error).toBe("");
     expect(el.shadowRoot!.querySelector("[data-test=editor-form]")).not.toBeNull();
   });
 
@@ -4106,9 +3974,7 @@ describe("the printer lists while the venue's printers are not read", () => {
       { id: "pr1", name: "Bar", active: true, hasCashDrawer: false } as Printer,
     ]);
     liveData.refresh();
-    await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("[data-test=receipt-printers]")).not.toBeNull(),
-    );
+    await vi.waitFor(() => expect(profilePrinterTable(el)).not.toBeNull());
     expect(bottom(el)).toBeNull();
     expect(noPrinters(el)).toBeNull();
   });

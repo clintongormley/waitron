@@ -1,5 +1,5 @@
 import { QueryController, tableNoMatches } from "@waitron/dashboard-kit";
-import type { DataTableColumn } from "@waitron/ui/src/components/wt-data-table.js";
+import type { DataTableColumn, WtDataTable } from "@waitron/ui/src/components/wt-data-table.js";
 import { dashboardQuery } from "../api/live-queries.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
@@ -15,7 +15,6 @@ import {
   saveActionState,
   type DraftScope,
   type LeaveCoordinator,
-  type WtButton,
   encodePathSegment,
 } from "@waitron/ui";
 import { renderSwitchGroup } from "../widgets/device-profile-switch-group.js";
@@ -34,9 +33,11 @@ import {
   type KitchenListsProps,
 } from "../widgets/device-profile-kitchen.js";
 import {
+  profileEquipmentStyles,
   renderDeviceProfilePrinterLists,
+  renderEmptyProfileReaders,
   renderDeviceProfileReaders,
-  type PrinterChoice,
+  type PrinterAssignmentRow,
   type PrinterList,
   type PrinterListKey,
 } from "../widgets/device-profile-equipment.js";
@@ -56,7 +57,7 @@ import "@waitron/ui/src/components/wt-spinner.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { leftToBrowser } from "../navigation.js";
-import { a4Choices, printerLabel } from "../i18n/domain.js";
+import { a4Choices } from "../i18n/domain.js";
 import type { StringKey } from "../i18n/strings.js";
 import {
   CAPABILITY_FLAGS,
@@ -94,8 +95,6 @@ import { KITCHEN_SCREEN_KINDS } from "../api/devices-api.js";
  * defaults apart. */
 type PrinterDraft = ProfilePrinterLists & ProfileEquipmentDefaults;
 type PrinterRead = "printers" | "pages";
-/** A receipt printer, or on the invoice list an A4 printer too. */
-type ListablePrinter = Pick<Printer, "id" | "name" | "active">;
 
 function equipmentInOrder<T extends { id: string; active: boolean }>(
   pool: readonly T[],
@@ -151,7 +150,7 @@ const PRINTER_LISTS = [
     defaultKey: "receiptPrinterDefaultId",
     defaultField: "receiptDefault",
     test: "receipt-printers",
-    heading: "device_profiles.receipt_printers",
+    columnLabel: "device_profiles.printer_job.receipt",
     defaultLabel: "device_profiles.receipt_default",
   },
   {
@@ -159,7 +158,7 @@ const PRINTER_LISTS = [
     defaultKey: "paymentSlipPrinterDefaultId",
     defaultField: "slipDefault",
     test: "payment-slip-printers",
-    heading: "device_profiles.payment_slip_printers",
+    columnLabel: "device_profiles.printer_job.payment_slip",
     defaultLabel: "device_profiles.payment_slip_default",
   },
   {
@@ -167,7 +166,7 @@ const PRINTER_LISTS = [
     defaultKey: "cashDrawerPrinterDefaultId",
     defaultField: "drawerDefault",
     test: "cash-drawer-printers",
-    heading: "device_profiles.cash_drawer_printers",
+    columnLabel: "device_profiles.printer_job.cash_drawer",
     defaultLabel: "device_profiles.cash_drawer_default",
   },
   {
@@ -175,7 +174,7 @@ const PRINTER_LISTS = [
     defaultKey: "invoicePrinterDefaultId",
     defaultField: "invoiceDefault",
     test: "invoice-printers",
-    heading: "device_profiles.invoice_printers",
+    columnLabel: "device_profiles.printer_job.invoice",
     defaultLabel: "device_profiles.invoice_default",
   },
 ] as const satisfies readonly (PrinterList & { defaultField: EditorField })[];
@@ -404,13 +403,6 @@ export function profileKindListsShown(
 ): boolean {
   return screens[kind] !== undefined;
 }
-export function profileReadersShown(
-  ready: boolean,
-  readers: readonly ReaderRow[],
-  readerIds: readonly string[],
-): boolean {
-  return ready && (readers.length > 0 || readerIds.length > 0);
-}
 type ProfileSetting = {
   key: string;
   name: string;
@@ -540,7 +532,7 @@ export const profileSettingFields: readonly ProfileSetting[] = [
   ...PRINTER_LISTS.flatMap((list) => [
     profileField(
       list.key,
-      list.heading,
+      list.columnLabel,
       "equipment",
       (p, _s, printers) => orderingProfile(p) && printers,
     ),
@@ -584,11 +576,11 @@ const FIELD_TARGET: Record<EditorField, string> = {
   passScreenZones: "[data-test=profile-pass-screen-zones] wt-switch",
   passMonitorStations: "[data-test=profile-pass-monitor-stations] wt-switch",
   passMonitorZones: "[data-test=profile-pass-monitor-zones] wt-switch",
-  receiptDefault: "[data-test=receipt-printers-default]",
-  slipDefault: "[data-test=payment-slip-printers-default]",
-  drawerList: "[data-test=cash-drawer-printers] wt-switch",
-  drawerDefault: "[data-test=cash-drawer-printers-default]",
-  invoiceDefault: "[data-test=invoice-printers-default]",
+  receiptDefault: "[data-test=receipt-printers-error]",
+  slipDefault: "[data-test=payment-slip-printers-error]",
+  drawerList: "[data-test=cash-drawer-printers-error]",
+  drawerDefault: "[data-test=cash-drawer-printers-error]",
+  invoiceDefault: "[data-test=invoice-printers-error]",
   readerDefault: "[data-test=profile-readers-default]",
 };
 
@@ -622,10 +614,10 @@ const FIELD_SENTENCE: Partial<Record<EditorField, StringKey>> = {
   startingZone: "device_profiles.err_starting_zone",
   roles: "device_profiles.err_roles",
   startingScreen: "device_profiles.err_starting_screen",
-  receiptDefault: "device_profiles.err_default_not_listed",
-  slipDefault: "device_profiles.err_default_not_listed",
-  drawerDefault: "device_profiles.err_default_not_listed",
-  invoiceDefault: "device_profiles.err_default_not_listed",
+  receiptDefault: "device_profiles.err_printer_default_not_listed",
+  slipDefault: "device_profiles.err_printer_default_not_listed",
+  drawerDefault: "device_profiles.err_printer_default_not_listed",
+  invoiceDefault: "device_profiles.err_printer_default_not_listed",
   readerDefault: "device_profiles.err_default_not_listed",
   drawerList: "device_profiles.err_no_cash_drawer",
 };
@@ -644,6 +636,7 @@ export class DeviceProfilesScreen extends LitElement {
     tillKitchenChoiceStyles,
     profilePurposeStyles,
     baseStyles,
+    profileEquipmentStyles,
     pageTitleStyles,
     css`
       :host {
@@ -733,15 +726,6 @@ export class DeviceProfilesScreen extends LitElement {
         gap: var(--wt-space-2);
         align-items: flex-start;
       }
-      .printer-choice,
-      .order {
-        display: flex;
-        gap: var(--wt-space-2);
-        align-items: center;
-      }
-      .printer-choice {
-        flex-wrap: wrap;
-      }
       wt-form-actions {
         margin-top: var(--wt-space-4);
       }
@@ -773,6 +757,7 @@ export class DeviceProfilesScreen extends LitElement {
   ];
 
   @property({ attribute: false }) api!: DashboardApi;
+  @property({ attribute: false }) canOpen: (screen: string) => boolean = () => false;
   readonly #queries = new DashboardQueries(
     this,
     () => this.api,
@@ -1194,7 +1179,7 @@ export class DeviceProfilesScreen extends LitElement {
         )
       )
         return !kds;
-      if (field === "readerDefault") return !kds && this.#readersShown();
+      if (field === "readerDefault") return !kds && this.#readerChoicesShown();
       return true;
     });
   }
@@ -1292,8 +1277,24 @@ export class DeviceProfilesScreen extends LitElement {
     this.#changeEditorTab(this.#fieldTab(field));
     await this.updateComplete;
     await this.renderRoot.querySelector("wt-tabs")?.updateComplete;
-    const target = FIELD_TARGET[field];
-    this.renderRoot.querySelector<HTMLElement>(target)?.focus();
+    const printers = PRINTER_LISTS.find(
+      ({ defaultField, key }) =>
+        defaultField === field || (field === "drawerList" && key === "cashDrawerPrinterIds"),
+    );
+    if (printers) {
+      const table = this.renderRoot.querySelector<WtDataTable>(
+        "wt-data-table[data-test=printer-assignments]",
+      );
+      await table?.updateComplete;
+      const tick = table?.shadowRoot?.querySelector<HTMLInputElement>(
+        `input[data-printer-job=${printers.test}]:checked`,
+      );
+      if (tick) {
+        tick.focus();
+        return;
+      }
+    }
+    this.renderRoot.querySelector<HTMLElement>(FIELD_TARGET[field])?.focus();
   }
 
   // ── Where it serves ──────────────────────────────────────────────────────────────────────────────
@@ -1621,12 +1622,13 @@ export class DeviceProfilesScreen extends LitElement {
     }
   }
 
-  /** Drawn once read, and only where the venue has a reader or the profile still lists one. */
   #readersShown(): boolean {
-    return profileReadersShown(
-      this.readerState === "ready",
-      this.readers,
-      this.draftReaders.readerIds,
+    return this.readerState === "ready";
+  }
+
+  #readerChoicesShown(): boolean {
+    return (
+      this.#readersShown() && (this.readers.length > 0 || this.draftReaders.readerIds.length > 0)
     );
   }
 
@@ -1670,28 +1672,23 @@ export class DeviceProfilesScreen extends LitElement {
     this.#draftScope?.changed();
   }
 
-  #printerOrder(key: PrinterListKey, visible?: readonly string[]): readonly string[] {
+  #printerOrder(key: PrinterListKey, visible: readonly string[]): readonly string[] {
     const order = this.#printerDisplayOrder[key] ?? this.#loaded?.[key] ?? [];
-    return visible === undefined ? order : [...new Set([...order, ...visible])];
+    return [...new Set([...order, ...visible])];
   }
 
   #onPrinterToggle(
-    event: CustomEvent<{ checked: boolean }>,
+    checked: boolean,
     list: (typeof PRINTER_LISTS)[number],
     printerId: string,
     visible: readonly string[],
   ): void {
-    event.stopPropagation();
-    this.#printerDisplayOrder[list.key] = this.#printerOrder(list.key, visible);
-    const unlisted = !event.detail.checked && this.draftPrinterLists[list.defaultKey] === printerId;
+    const order = this.#printerOrder(list.key, visible);
+    this.#printerDisplayOrder[list.key] = order;
+    const unlisted = !checked && this.draftPrinterLists[list.defaultKey] === printerId;
     this.draftPrinterLists = {
       ...this.draftPrinterLists,
-      [list.key]: toggleEquipment(
-        this.draftPrinterLists[list.key],
-        visible,
-        printerId,
-        event.detail.checked,
-      ),
+      [list.key]: toggleEquipment(this.draftPrinterLists[list.key], order, printerId, checked),
       ...(unlisted ? { [list.defaultKey]: null } : {}),
     };
     this.#clearRefusal(
@@ -1701,15 +1698,8 @@ export class DeviceProfilesScreen extends LitElement {
     this.#draftScope?.changed();
   }
 
-  #onPrinterDefault(
-    event: CustomEvent<{ value: string }>,
-    list: (typeof PRINTER_LISTS)[number],
-  ): void {
-    event.stopPropagation();
-    this.draftPrinterLists = {
-      ...this.draftPrinterLists,
-      [list.defaultKey]: event.detail.value === "" ? null : event.detail.value,
-    };
+  #onPrinterDefault(list: (typeof PRINTER_LISTS)[number], printerId: string): void {
+    this.draftPrinterLists = { ...this.draftPrinterLists, [list.defaultKey]: printerId };
     this.#clearRefusal(list.defaultField);
     this.#draftScope?.changed();
   }
@@ -1898,38 +1888,6 @@ export class DeviceProfilesScreen extends LitElement {
         extras.startingScreen = screen;
     }
     return Object.keys(extras).length === 0 ? undefined : extras;
-  }
-
-  /** Swaps with the neighbour on screen, so an id the printer list has not delivered is passed
-   * over rather than swapped with unseen. */
-  async #movePrinter(
-    key: PrinterListKey,
-    drawn: readonly string[],
-    visible: readonly string[],
-    printerId: string,
-    by: -1 | 1,
-    button: WtButton,
-  ): Promise<void> {
-    const focused = this.shadowRoot!.activeElement === button;
-    const neighbour = drawn[drawn.indexOf(printerId) + by]!;
-    const list = [...this.draftPrinterLists[key]];
-    const from = list.indexOf(printerId);
-    const to = list.indexOf(neighbour);
-    [list[from], list[to]] = [neighbour, printerId];
-    this.#printerDisplayOrder[key] = this.#printerOrder(key, visible).map((id) =>
-      id === printerId ? neighbour : id === neighbour ? printerId : id,
-    );
-    this.draftPrinterLists = { ...this.draftPrinterLists, [key]: list };
-    this.#draftScope?.changed();
-    if (!focused) return;
-    await this.updateComplete;
-    const active = this.shadowRoot!.activeElement;
-    if (button.isConnected && (active === null || active === button)) {
-      const target = button.disabled
-        ? button.parentElement?.querySelector<WtButton>("wt-button:not([disabled])")
-        : button;
-      target?.focus();
-    }
   }
 
   async #cancel(reason: "cancel" | "navigation" = "cancel"): Promise<void> {
@@ -2360,52 +2318,38 @@ export class DeviceProfilesScreen extends LitElement {
     `;
   }
 
-  #printerChoices(key: PrinterListKey): PrinterChoice[] {
-    const listed = this.draftPrinterLists[key];
-    const drawers = key === "cashDrawerPrinterIds";
-    const pool: (ListablePrinter & { drawerless?: boolean })[] = [
-      ...this.printers
-        .filter((printer) => !drawers || printer.hasCashDrawer || listed.includes(printer.id))
-        .map((printer) => ({ ...printer, drawerless: drawers && !printer.hasCashDrawer })),
-      ...(key === "invoicePrinterIds" ? a4Choices(this.pagePrinters) : []),
-    ];
-    const label = (printer: (typeof pool)[number]) =>
-      printer.drawerless
-        ? `${printerLabel(printer)} (${t("device_profiles.no_drawer_attached")})`
-        : printerLabel(printer);
-    return equipmentInOrder(pool, this.#printerOrder(key), listed).map((printer) => ({
-      printer,
-      listed: listed.includes(printer.id),
-      label: label(printer),
-    }));
-  }
-
   #renderPrinterLists(errors: FieldErrors): TemplateResult | typeof nothing {
+    const rows: PrinterAssignmentRow[] = [...this.printers, ...a4Choices(this.pagePrinters)];
+    const assigned = PRINTER_LISTS.flatMap(({ key }) => this.draftPrinterLists[key]);
+    const visible = rows.filter(({ id, active }) => active || assigned.includes(id));
     return renderDeviceProfilePrinterLists({
       loading: this.printersState === "loading",
       reading: this.printerReading.size > 0,
       readFailed:
         this.#queries.failing("listPrinters") || this.#queries.failing("listPagePrinters"),
-      lists:
-        this.printersState === "ready"
-          ? PRINTER_LISTS.map((list) => ({
-              list,
-              choices: this.#printerChoices(list.key),
-              listError: list.key === "cashDrawerPrinterIds" ? errors.drawerList : undefined,
-              defaultError: errors[list.defaultField] ?? "",
-              defaultValue: this.draftPrinterLists[list.defaultKey] ?? "",
-            }))
-          : [],
-      onPrinterToggle: (event, list, printerId, visible) =>
-        this.#onPrinterToggle(event, list, printerId, visible),
-      onMovePrinter: (list, drawn, visible, printerId, by, button) =>
-        void this.#movePrinter(list.key, drawn, visible, printerId, by, button),
-      onPrinterDefault: (event, list) => this.#onPrinterDefault(event, list),
+      rows: visible,
+      lists: PRINTER_LISTS.map((list) => ({
+        list,
+        listed: this.draftPrinterLists[list.key],
+        error:
+          errors[list.defaultField] ??
+          (list.key === "cashDrawerPrinterIds" ? errors.drawerList : undefined),
+        defaultValue: this.draftPrinterLists[list.defaultKey] ?? "",
+      })),
+      onPrinterToggle: (checked, list, printerId) =>
+        this.#onPrinterToggle(
+          checked,
+          list,
+          printerId,
+          visible.map(({ id }) => id),
+        ),
+      onPrinterDefault: (list, printerId) => this.#onPrinterDefault(list, printerId),
     });
   }
 
   #renderReaders(errors: FieldErrors): TemplateResult | typeof nothing {
     if (!this.#readersShown()) return nothing;
+    if (!this.#readerChoicesShown()) return renderEmptyProfileReaders(this.canOpen("payments"));
     const listed = this.draftReaders.readerIds;
     const label = (reader: ReaderRow) =>
       reader.active

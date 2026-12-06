@@ -222,9 +222,10 @@ marcar pedidos como listos desde el pase, activa **Permite dar salida y marcar p
 listos** y **Marca platos como listos**. En un perfil de pantalla de cocina, elige la pantalla
 en **Pantallas de estación**. Abre una pestaña marcada para corregir su campo y pulsa **Guardar**.
 
-En **Impresoras y lectores de tarjetas**, activa los equipos que puede usar este perfil. Para
-cambiar el orden de las impresoras seleccionadas en la lista, pulsa **Subir** o **Bajar** junto
-a la impresora.
+En **Impresoras y lectores de tarjetas**, marca las tareas que puede hacer cada impresora para
+este perfil. Si hay varias impresoras marcadas para una tarea, pulsa **Hacer predeterminada**
+junto a la impresora que quieres usar por defecto en el punto de venta. Elige los lectores de
+tarjetas debajo de la tabla de impresoras.
 
 Para imprimir comandas, elige la impresora en **Estaciones de preparación**.
 

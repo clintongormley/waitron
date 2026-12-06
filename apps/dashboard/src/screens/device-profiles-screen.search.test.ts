@@ -6,6 +6,7 @@ import {
   mountProfileApp,
   profileScreen,
 } from "../testing/device-settings-fixture.js";
+import { profilePrinterTable } from "../testing/profile-table.js";
 import * as editor from "./device-profiles-screen.js";
 afterEach(() => {
   cleanupWidgets();
@@ -55,9 +56,7 @@ it.each(["en-GB", "es-ES"])(
           .poll(() => screen.shadowRoot!.querySelector("[data-test=printers-loading]"))
           .toBeNull();
         if (formFactor !== "kds" && equipment !== "empty")
-          await expect
-            .poll(() => screen.shadowRoot!.querySelector("[name=invoicePrinterDefaultId]"))
-            .toBeTruthy();
+          await expect.poll(() => profilePrinterTable(screen)).toBeTruthy();
         if (formFactor !== "kds" && equipment === "full")
           await expect
             .poll(() => screen.shadowRoot!.querySelector("[name=defaultReaderId]"))
@@ -85,22 +84,19 @@ it.each(["en-GB", "es-ES"])(
           if (field.getAttribute("data-test")?.includes("-every-"))
             actual.add(JSON.stringify([name, field.label, tab]));
         }
-        for (const group of form.querySelectorAll("[role=group]")) {
-          if (group.querySelector("[name]")) continue;
-          const next = group.nextElementSibling;
-          const name = next?.getAttribute("name")?.replace("DefaultId", "Ids");
-          const heading = group.getAttribute("aria-labelledby");
-          if (name && heading)
-            actual.add(
-              JSON.stringify([
-                name,
-                form.querySelector(`[id="${heading}"]`)!.textContent!.trim(),
-                "equipment",
-              ]),
-            );
+        const printers = profilePrinterTable(screen);
+        await printers?.updateComplete;
+        for (const heading of printers?.shadowRoot?.querySelectorAll('th[scope="col"]') ?? []) {
+          const name = heading.getAttribute("part")?.replace("column-", "");
+          if (name?.endsWith("PrinterIds"))
+            actual.add(JSON.stringify([name, heading.textContent?.trim(), "equipment"]));
         }
         const declared = editor.profileSettingFields
-          .filter((f) => f.offered(profile, screens, equipment !== "empty", equipment === "full"))
+          .filter(
+            (f) =>
+              !f.name.endsWith("PrinterDefaultId") &&
+              f.offered(profile, screens, equipment !== "empty", equipment === "full"),
+          )
           .map((f) => JSON.stringify([f.name, t(f.labelKey), f.tab]));
         expect(new Set(declared), formFactor).toEqual(actual);
         expect(declared).toHaveLength(new Set(declared).size);
@@ -110,7 +106,9 @@ it.each(["en-GB", "es-ES"])(
     }
     expect(union).toEqual(
       new Set(
-        editor.profileSettingFields.map((f) => JSON.stringify([f.name, t(f.labelKey), f.tab])),
+        editor.profileSettingFields
+          .filter((f) => !f.name.endsWith("PrinterDefaultId"))
+          .map((f) => JSON.stringify([f.name, t(f.labelKey), f.tab])),
       ),
     );
   },

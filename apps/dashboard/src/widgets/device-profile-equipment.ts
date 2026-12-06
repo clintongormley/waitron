@@ -1,7 +1,7 @@
-import { type TemplateResult, html, nothing } from "lit";
+import { type TemplateResult, css, html, nothing } from "lit";
 import { repeat } from "lit/directives/repeat.js";
-import type { WtButton } from "@waitron/ui";
-import type { Printer } from "../api/printing-api.js";
+import type { DataTableColumn } from "@waitron/ui/src/components/wt-data-table.js";
+import { printerLabel } from "../i18n/domain.js";
 import { t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { renderSwitchGroup } from "./device-profile-switch-group.js";
@@ -18,21 +18,21 @@ export interface PrinterList {
   key: PrinterListKey;
   defaultKey: PrinterDefaultKey;
   test: string;
-  heading: StringKey;
   defaultLabel: StringKey;
+  columnLabel: StringKey;
 }
 
-export interface PrinterChoice {
-  printer: Pick<Printer, "id" | "name">;
-  listed: boolean;
-  label: string;
+export interface PrinterAssignmentRow {
+  id: string;
+  name: string;
+  active: boolean;
+  hasCashDrawer?: boolean;
 }
 
 interface PrinterListEntry<L extends PrinterList> {
   list: L;
-  choices: readonly PrinterChoice[];
-  listError: string | undefined;
-  defaultError: string;
+  listed: readonly string[];
+  error: string | undefined;
   defaultValue: string;
 }
 
@@ -40,23 +40,49 @@ interface PrinterListsProps<L extends PrinterList> {
   loading: boolean;
   reading: boolean;
   readFailed: boolean;
+  rows: readonly PrinterAssignmentRow[];
   lists: readonly PrinterListEntry<L>[];
-  onPrinterToggle: (
-    event: CustomEvent<{ checked: boolean }>,
-    list: L,
-    printerId: string,
-    visible: readonly string[],
-  ) => void;
-  onMovePrinter: (
-    list: L,
-    drawn: readonly string[],
-    visible: readonly string[],
-    printerId: string,
-    by: -1 | 1,
-    button: WtButton,
-  ) => void;
-  onPrinterDefault: (event: CustomEvent<{ value: string }>, list: L) => void;
+  onPrinterToggle: (checked: boolean, list: L, printerId: string) => void;
+  onPrinterDefault: (list: L, printerId: string) => void;
 }
+
+export const profileEquipmentStyles = css`
+  wt-data-table[data-test="printer-assignments"]::part(printer-assignment) {
+    display: flex;
+    align-items: center;
+    gap: var(--wt-space-2);
+    min-block-size: var(--wt-tap-min);
+  }
+  wt-data-table[data-test="printer-assignments"]::part(printer-tick) {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--wt-tap-min);
+    min-inline-size: var(--wt-space-5);
+  }
+  wt-data-table[data-test="printer-assignments"]::part(printer-checkbox) {
+    margin: 0;
+    inline-size: var(--wt-space-4);
+    block-size: var(--wt-space-4);
+    accent-color: var(--wt-color-primary);
+  }
+  wt-data-table[data-test="printer-assignments"]::part(printer-note) {
+    color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-sm);
+  }
+  .equipment-heading {
+    margin: var(--wt-space-3) 0 var(--wt-space-2);
+    color: var(--wt-color-text-muted);
+    text-transform: uppercase;
+    font-size: var(--wt-font-size-sm);
+  }
+  [data-test="no-profile-readers"] a {
+    color: var(--wt-color-primary-text);
+  }
+  [data-test="printer-assignments"] {
+    max-inline-size: 760px;
+    margin-block-end: var(--wt-space-5);
+  }
+`;
 
 interface ReaderChoice {
   id: string;
@@ -75,8 +101,6 @@ interface ReadersProps {
   ) => void;
   onReaderDefault: (event: CustomEvent<{ value: string }>) => void;
 }
-
-const printerIdOf = ({ printer }: PrinterChoice) => printer.id;
 
 function renderDefaultPicker(
   test: string,
@@ -104,94 +128,110 @@ function renderDefaultPicker(
   ></wt-combobox>`;
 }
 
-function renderMoveButton(
-  test: string,
-  direction: "up" | "down",
-  printer: PrinterChoice["printer"],
-  disabled: boolean,
-  onClick: (button: WtButton) => void,
-): TemplateResult {
-  const label = t(`device_profiles.move_${direction}`);
-  return html`<wt-button
-    variant="ghost"
-    size="sm"
-    data-test="${test}-${direction}-${printer.id}"
-    aria-label="${label} ${printer.name}"
-    ?disabled=${disabled}
-    @click=${(event: Event) => onClick(event.currentTarget as WtButton)}
-    >${label}</wt-button
-  >`;
-}
-
-function renderPrinterList<L extends PrinterList>(
-  { list, choices, listError, defaultError, defaultValue }: PrinterListEntry<L>,
-  { onPrinterToggle, onMovePrinter, onPrinterDefault }: PrinterListsProps<L>,
-): TemplateResult {
-  const visible = choices.map(printerIdOf);
-  const drawn = choices.filter((choice) => choice.listed).map(printerIdOf);
-  const move = (printerId: string, by: -1 | 1) => (button: WtButton) =>
-    onMovePrinter(list, drawn, visible, printerId, by, button);
-  return html`${renderSwitchGroup(
-    list.test,
-    t(list.heading),
-    listError,
-    html`${repeat(choices, printerIdOf, ({ printer, listed, label }) => {
-      const position = drawn.indexOf(printer.id);
-      return html`<div class="printer-choice">
-        <wt-switch
-          data-test="${list.test}-${printer.id}"
-          data-printer-id=${printer.id}
-          name=${list.key}
-          label=${label}
-          .checked=${listed}
-          @wt-change=${(e: CustomEvent<{ checked: boolean }>) =>
-            onPrinterToggle(e, list, printer.id, visible)}
-        ></wt-switch>
+function printerColumn<L extends PrinterList>(
+  { list, listed, error, defaultValue }: PrinterListEntry<L>,
+  { rows, onPrinterToggle, onPrinterDefault }: PrinterListsProps<L>,
+): DataTableColumn<PrinterAssignmentRow> {
+  const label = t(list.columnLabel);
+  const showDefaults = rows.filter(({ id }) => listed.includes(id)).length > 1;
+  return {
+    key: list.key,
+    label,
+    cell: (printer) => {
+      const checked = listed.includes(printer.id);
+      if (printer.hasCashDrawer === undefined && list.key !== "invoicePrinterIds") return nothing;
+      const drawerless = list.key === "cashDrawerPrinterIds" && !printer.hasCashDrawer;
+      if (drawerless && !checked) return nothing;
+      const unavailable = !printer.active || drawerless;
+      const note = drawerless ? t("device_profiles.no_drawer_attached") : "";
+      return html`<span part="printer-assignment">
+        <label part="printer-tick">
+          <input
+            type="checkbox"
+            part="printer-checkbox"
+            data-test="${list.test}-${printer.id}"
+            data-printer-job=${list.test}
+            data-printer-id=${printer.id}
+            name=${list.key}
+            aria-label="${label}: ${printerLabel(printer)}${note ? ` (${note})` : ""}"
+            aria-invalid=${error ? "true" : nothing}
+            .checked=${checked}
+            ?disabled=${unavailable && !checked}
+            @change=${(event: Event) =>
+              onPrinterToggle((event.currentTarget as HTMLInputElement).checked, list, printer.id)}
+          />
+        </label>
+        ${note ? html`<small part="printer-note">${note}</small>` : nothing}
         ${
-          listed
-            ? html`<span class="order"
-                >${renderMoveButton(list.test, "up", printer, position === 0, move(printer.id, -1))}
-                ${renderMoveButton(
-                  list.test,
-                  "down",
-                  printer,
-                  position === drawn.length - 1,
-                  move(printer.id, 1),
-                )}</span
-              >`
-            : nothing
+          !checked || !showDefaults
+            ? nothing
+            : defaultValue === printer.id
+              ? html`<span part="printer-note" data-test="${list.test}-current-${printer.id}"
+                  >${t("device_profiles.printer_default")}</span
+                >`
+              : html`<wt-button
+                  variant="link"
+                  size="sm"
+                  data-test="${list.test}-default-${printer.id}"
+                  aria-label="${t("device_profiles.printer_make_default")}: ${printerLabel(printer)} · ${label}"
+                  @click=${(event: Event) => {
+                    (event.currentTarget as HTMLElement).parentElement
+                      ?.querySelector("input")
+                      ?.focus();
+                    onPrinterDefault(list, printer.id);
+                  }}
+                  >${t("device_profiles.printer_make_default")}</wt-button
+                >`
         }
-      </div>`;
-    })}`,
-  )}
-  ${renderDefaultPicker(
-    `${list.test}-default`,
-    list.defaultKey,
-    t(list.defaultLabel),
-    choices
-      .filter((choice) => choice.listed)
-      .map(({ printer, label }) => ({ value: printer.id, label })),
-    defaultValue,
-    defaultError,
-    (e) => onPrinterDefault(e, list),
-  )}`;
+      </span>`;
+    },
+  };
 }
 
 export function renderDeviceProfilePrinterLists<L extends PrinterList>(
   props: PrinterListsProps<L>,
 ): TemplateResult | typeof nothing {
-  const { loading, reading, readFailed, lists } = props;
-  const empty = lists.every(({ choices }) => choices.length === 0);
-  const unread = empty && readFailed;
+  const { loading, reading, readFailed, rows, lists } = props;
+  const unread = rows.length === 0 && readFailed;
   // The failed read is the form's bottom message.
   if (unread && !reading) return nothing;
   if (loading || unread)
     return html`<p class="field" role="status" data-test="printers-loading">
       <wt-spinner decorative size="sm"></wt-spinner> ${t("device_profiles.printers_loading")}
     </p>`;
-  if (empty)
-    return html`<p class="field" data-test="no-printers">${t("device_profiles.no_printers")}</p>`;
-  return html`${lists.map((entry) => renderPrinterList(entry, props))}`;
+  const title = t("nav.printers");
+  const columns: DataTableColumn<PrinterAssignmentRow>[] = [
+    { key: "name", label: t("device_profiles.printer_name"), rowHeader: true, cell: printerLabel },
+    ...lists.map((entry) => printerColumn(entry, props)),
+  ];
+  return html`<h2 class="equipment-heading">${title}</h2>
+    ${
+      rows.length === 0
+        ? html`<p class="field" data-test="no-printers">${t("device_profiles.no_printers")}</p>`
+        : html`<p class="hint">${t("device_profiles.printer_jobs_hint")}</p>
+            <wt-data-table
+              data-test="printer-assignments"
+              aria-label=${title}
+              .rowKey=${(printer: PrinterAssignmentRow) => printer.id}
+              .rows=${rows}
+              .columns=${columns}
+            ></wt-data-table>`
+    }
+    ${lists.map(({ list, error }) =>
+      error
+        ? html`<p tabindex="-1" role="alert" class="field-error" data-test="${list.test}-error">
+            ${t(list.columnLabel)} · ${error}
+          </p>`
+        : nothing,
+    )}`;
+}
+
+export function renderEmptyProfileReaders(canOpen: boolean): TemplateResult {
+  return html`<h2 class="equipment-heading">${t("device_profiles.card_readers")}</h2>
+    <p class="hint" data-test="no-profile-readers">
+      ${t("device_profiles.readers_empty")}
+      ${canOpen ? html`<a href="/payments">${t("device_profiles.readers_empty_link")}</a>` : nothing}
+    </p>`;
 }
 
 export function renderDeviceProfileReaders({
