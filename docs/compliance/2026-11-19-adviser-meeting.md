@@ -300,6 +300,8 @@ Open: which records need ten years.
 
 > **2026-12-06 (A1885 Task B1):** the second step changes. Once A/45 is paid, holds no money and has no refund under way, the €10 is given back through a corrective of A/12, filed with AEAT, and a refund of A/12's payment with nothing filed is refused. A refund of a part payment's money, tip aside, with no corrective (question 14) is left only for a table's ticket printed and unpaid that cannot be reopened. Whether A/12 or A/45 carries what the venue kept is still the owner's choice ([docs/superpowers/plans/2026-12-05-a1885-deposit-corrective.md](../superpowers/plans/2026-12-05-a1885-deposit-corrective.md)).
 
+> **2026-12-07 (A1885 Route A, PR 2c):** the two steps become one, and the note above no longer holds. Staff give the €30 back on A/45: €20 from its own payments, then €10 from A/12's payment. Waitron files a corrective taking A/12 to zero and a corrective restating A/45 without A/12, at the dishes' own rates. Once A/45 has taken A/12 off, A/12's own ticket refuses Give money back and a refund of its payment, whatever A/45 still holds; a plain refund of A/12's payment is still left for a table's ticket printed and unpaid that cannot be reopened. A part payment no ticket has taken off is still given back on its own ticket (owner, 2026-12-06). [docs/superpowers/plans/2026-12-06-a1885-route-a.md](../superpowers/plans/2026-12-06-a1885-route-a.md)
+
 **14. Built since your answers: have we done this right?** (added 23 November)
 
 > **2026-11-25:** the till's two buttons for this, Correct invoice and Refund a payment, became one Give money back, PR 2 of [docs/superpowers/plans/2026-11-24-give-money-back.md](../superpowers/plans/2026-11-24-give-money-back.md). The rules below are unchanged.

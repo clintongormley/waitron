@@ -97,34 +97,25 @@ changes no line's price, and issues no invoice"). Printing the bill issues the t
 payment; a payment after that is not an advance (question 2). Once the table's invoice has taken an
 advance off, the till refuses to correct the advance's own ticket (owner, 2026-11-20 14:26: "ok. it would be very weird for the staff to do
 this, but ok"; `advance.taken_off_final_invoice`, `apps/server/src/advance-taken-off.ts`). (2026-11-25: the two buttons became one Give money back, PR 2 of [docs/superpowers/plans/2026-11-24-give-money-back.md](../superpowers/plans/2026-11-24-give-money-back.md).)
-Once the table's invoice is paid, holds no money and has no
-correction or refund of its payments under way, Give money back and Correct invoice open on the advance's own ticket, and what
-goes back there is filed: the advance's ticket restated by substitution when part of it goes back,
-taken to zero by differences when all of it does, or an R1 by differences to the customer when the
-advance was made a full invoice (A1885 Route B, Task B1; `refuseTakenOffAdvance`, the same file;
-`apps/server/src/give-back-api.test.ts`, "once the table's ticket is given back to zero, …";
-`apps/server/src/advance-full-invoice.test.ts`, "… files an R1 by differences to its customer, …").
-From then on a plain refund of the advance's money is refused `tender.refund_of_advance` and a bill
-refund of its payment `bill.refund_of_advance` (`refusePlainRefundOfAdvance` and
-`refuseAdvanceRefund`, the same file). Until then the till
-refuses with `advance.taken_off_final_invoice` and says only what failed: the table's invoice still
-holds money paid on it, is not fully paid yet, its refund is still under way or nothing paid on it
-is left (decision D3 under
-_Decisions and deliberate limits_). Before A1885 the rest went back as a plain refund of the
-advance's payment that filed nothing (owner, 2026-11-21 16:36; the watcher's decision of 16:54).
-The owner chose Route A on 2026-12-06 (the advance taken to zero and the table's invoice restated
-without it, [docs/superpowers/plans/2026-12-06-a1885-route-a.md](../superpowers/plans/2026-12-06-a1885-route-a.md)).
-Before that plan's PR 2a, staff gave back on the table's invoice first and then on
-the advance's ticket (D1 (a)). Since PR 2a, Give money back on the table's invoice can also give back what its advances' payments
-hold, once its own payments' money is in the correction; when any of it comes from an advance, every
-advance it took off is credited to zero and filed with the table's invoice's corrective. Until PR 2c
-the advance's own ticket still opens as above. Until the plan is built, category sales count the
-advance's corrective under payments on account (D2 (a)), [the 5 Dec plan §3.6](../superpowers/plans/2026-12-05-a1885-deposit-corrective.md). A corrective filed on the advance's own ticket files at the advance's own rate, so where the dishes
-given back were at another rate the rates declared differ from those of the dishes kept (the 5 Dec plan's
-2026-12-06 note). A printed table's bill that cannot be reopened and has nothing paid on
-it (its party left unpaid, or a bill away from a table) still gives the advance back by a plain
-refund that files nothing (`apps/server/src/reopen-with-advance.test.ts`, "a printed bill its party
-left unpaid cannot be reopened, …"). While the table's invoice is not paid in full and its bill can
+Since A1885 Route A ([plan](../superpowers/plans/2026-12-06-a1885-route-a.md)), an advance's money
+goes back through Give money back on the table's invoice that took it off: that can give back
+what the advances' payments hold too, once the invoice's own payments' money is in the correction,
+and when any of it comes from an advance, every advance the invoice took off is credited to zero and
+filed with the invoice's corrective, which restates the invoice without them at its own dishes'
+rates. From then on the advance's own ticket refuses Give money back, Correct invoice and a plain
+refund of its money with `advance.taken_off_final_invoice`, however much the table's invoice still
+holds (decision DA6 under _Decisions and deliberate limits_; `refuseTakenOffAdvance` and
+`refusePlainRefundOfAdvance`, the same file; `apps/server/src/advance-taken-off.test.ts`), and a
+bill refund of its payment is refused the same way (`refuseAdvanceRefund`). The till says only what
+failed: the table's invoice took the advance off, or is not fully paid yet (decision D3). A placed
+Counter order whose ticket took an advance off cannot be cancelled while the advance's money is on
+it (`bill.payments_received`, the same test file). Category sales count an advance's own corrective
+under payments on account, not under the dishes (D2 (a),
+[the 5 Dec plan §3.6](../superpowers/plans/2026-12-05-a1885-deposit-corrective.md)). A printed
+table's bill that cannot be reopened and has nothing paid on it (its party left unpaid, or a bill
+away from a table) still gives the advance back by a plain refund that files nothing
+(`apps/server/src/reopen-with-advance.test.ts`, "a printed bill its party left unpaid cannot be
+reopened, …"). While the table's invoice is not paid in full and its bill can
 be reopened, the advance goes back on the reopened bill (`reopenBill`; the owner's choice (c) of
 2026-11-25, in the ADVISER-SPLIT-AFTER-PRINT note). So that a correction opened before the table's
 invoice cannot file a credit note after it, the table's invoice is held back while a correction of
@@ -1754,11 +1745,26 @@ activation writes the spare's dormant setup first.
 - **A deposit's refusal, once the table's ticket took it off, says only what failed (A1885
   decision D3 (a): the plan's recommendation, which the watcher found sound on 2026-12-06).** The
   till's `advance.taken_off_final_invoice` words no longer send staff anywhere: they say the table's
-  bill still holds money paid on it, is not fully paid yet, its refund is still under way or nothing
-  paid on it is left. This
+  bill took the deposit off, or is not fully paid yet. This
   replaces the owner's "Reopen the bill, then refund it." of 2026-11-25 under the owner's newer
   rule that a refusal says what failed and stops there; Reopen bill stays a button.
   [Plan §3.5–3.6](../superpowers/plans/2026-12-05-a1885-deposit-corrective.md)
+- **A1885 Route A: a deposit the table's ticket took off goes back through that ticket (owner and
+  watcher, 2026-12-06).** DA6, the owner (10:36): "we should still be able to give money back on a
+  paid advance as long as it's not applied to a bill. Once it's applied to a bill, let's lock it and
+  then you only use the new functionality." So a deposit no ticket has taken off keeps Give money
+  back and Correct invoice on its own ticket, and one a ticket has taken off is refused there. The
+  watcher cleared the rest (10:18): DA1 (a), a full invoice of the deposit backed out by an R4,
+  reason "other"; DA2 (a), every deposit on the ticket backed out together; DA3 (a), the restated
+  ticket's amount line as the adviser email draws it; DA4, no table of back-outs: a back-out is
+  read from the ticket's own filed correctives; DA5 (a), a 0.00 second press filed; DA7 (a), a
+  deposit's payment used only once the ticket's own payments hold nothing outside the correction,
+  in the order the ticket took them off; DA8 (a), PR 0 (AEAT's test service) beside PR 1. The
+  owner dropped the two-step path (12:15). No "released" reading was built (owner, 12:15: only if
+  a cancel could reach it): besides Reopen bill's credit, which frees the deposit for the reopened
+  bill, the one whole credit of a ticket that took a deposit off, cancelling a placed Counter order,
+  is refused while the deposit's money is on the order.
+  [Plan §3, §5, §11](../superpowers/plans/2026-12-06-a1885-route-a.md)
 - **`packages/fiscal-verifactu` restates rules the validator owns** — Exporting the patterns from the library instead was DEFERRED on purpose (owner, 2026-09-12).
   Revisit when something else needs those patterns.
   [Detail](fiscal.md#packagesfiscal-verifactu-restates-rules-the-validator-owns)

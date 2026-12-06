@@ -293,7 +293,6 @@ export function refusalOf(error: unknown, changes = true): PayRefusal {
     finalMoneyLeft?: unknown;
     finalNotFullyPaid?: unknown;
     reopenBill?: unknown;
-    finalCorrectionOpen?: unknown;
     money?: unknown;
     advances?: unknown;
     dishName?: unknown;
@@ -320,7 +319,6 @@ export function refusalOf(error: unknown, changes = true): PayRefusal {
       : {}),
     ...(refused.finalNotFullyPaid === true ? { finalNotFullyPaid: true as const } : {}),
     ...(refused.reopenBill === true ? { reopenBill: true as const } : {}),
-    ...(refused.finalCorrectionOpen === true ? { finalCorrectionOpen: true as const } : {}),
     ...(typeof refused.money === "string" ? { money: refused.money } : {}),
     ...(typeof refused.advances === "string" ? { advances: refused.advances } : {}),
     ...(typeof refused.dishName === "string" ? { dishName: refused.dishName } : {}),

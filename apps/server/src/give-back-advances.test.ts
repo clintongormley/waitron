@@ -472,7 +472,13 @@ describe("Filing a correction of the table's ticket that gave a deposit's money 
         override: override(),
       },
     );
-    expect(plain).toMatchObject({ status: 409, json: { code: "tender.refund_of_advance" } });
+    expect(plain).toMatchObject({
+      status: 409,
+      json: {
+        code: "advance.taken_off_final_invoice",
+        params: { saleId: advanceId, finalSaleId: saleId },
+      },
+    });
   }
 
   it("§1's example, filed by automatic filing once all the money is back: SR/7 credits S/90 to zero, then SR/8 restates S/101 at €16.50", async () => {
@@ -759,10 +765,11 @@ describe("Filing a correction of the table's ticket that gave a deposit's money 
     expect(await integrityIssues()).toEqual([]);
   });
 
-  it("a deposit given back on its own ticket after the table's ticket took it off is not offered on the table's ticket: its view, preview and press agree", async () => {
+  it("a deposit with a corrective of its own after the table's ticket took it off is not offered on the table's ticket: its view, preview and press agree", async () => {
     const { saleId, advanceId } = await exampleTable("cash");
     await giveBack(saleId, "49.50");
-    await giveBack(advanceId, "5.00");
+    // No route corrects the deposit on its own ticket once the table's ticket took it off.
+    await fileCorrectiveOf(venue(), brandSaleId(advanceId), "5.00", await adminSessionOf(venue()));
 
     const view = await viewOf(saleId);
     expect(view.ways.map((way) => way.moneyLeft)).toEqual(view.ways.map(() => "0.00"));
@@ -785,7 +792,7 @@ describe("Filing a correction of the table's ticket that gave a deposit's money 
     });
     expect(pressed).toEqual(shown);
     expect(await correctionsOf(saleId)).toHaveLength(1);
-    expect(await refundsOf(advanceId)).toEqual([{ appliedAmount: 500, state: "completed" }]);
+    expect(await refundsOf(advanceId)).toEqual([]);
   });
 
   it("mixed rates, one press: €60.00 off the wine case credits the €50.00 advance to zero and restates the takeaway ticket at €40.00", async () => {

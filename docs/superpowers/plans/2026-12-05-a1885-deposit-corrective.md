@@ -3,6 +3,10 @@
 _2026-12-06: the owner chose Route A (09:17); its build plan, which replaces §4, is
 [2026-12-06-a1885-route-a.md](2026-12-06-a1885-route-a.md)._
 
+_2026-12-07: Route A's PR 2c closes Task B1's path: once a table's ticket has taken an advance off,
+the advance's own ticket refuses Give money back, Correct invoice and a refund of its money, emptied
+or not (DA6 of the Route A plan, §3)._
+
 Status: plan for the watcher (lane L, 2026-12-05; revised the same day after a fresh-context
 read). Fiscal: the owner lands it. Two routes are set out for a choice; Route B is recommended.
 Line numbers are main 310da16fc6. "Read" means I read the code at that line; "ran" means the probe

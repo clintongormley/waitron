@@ -15,11 +15,7 @@ import {
   workingOrders,
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import {
-  filedInvoiceOf,
-  filedInvoicesOf,
-  filedRecipientsOf,
-} from "@waitron/fiscal-verifactu/test/invoice-records.js";
+import { filedRecipientsOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { refusedByAeat } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
 import { loginWithPin } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -560,10 +556,26 @@ describe("money back on an advance made a full invoice", () => {
     const given = await giveBackFrom(invoiceSaleId, "10.00");
 
     expect(given.status, JSON.stringify(given.json)).toBe(200);
+    expect(given.json).toMatchObject({
+      parts: [
+        {
+          kind: "correction",
+          state: "completed",
+          corrective: {
+            customerName: "Acme SL",
+            amount: "10.00",
+            delivery: { medium: "receipt", designation: "original" },
+          },
+        },
+      ],
+    });
     const [r1, ...more] = await salesCorrecting(invoiceSaleId);
     expect(more).toEqual([]);
     expect(await salesCorrecting(advanceId)).toEqual([]);
     expect(await storedAndFiledFigures(venue().db, r1!)).toEqual(advanceRestatedAt20);
+    expect(filedRecipientsOf(venue().db, r1!)).toEqual([
+      { name: "Acme SL", taxId: CUSTOMER_TAX_ID },
+    ]);
 
     const invoice = await payRest(billId, "100.00");
 
@@ -698,81 +710,6 @@ describe("money back on an advance made a full invoice", () => {
     ).toEqual([]);
     expect(await salesCorrecting(invoiceSaleId)).toEqual([]);
     expect(await salesCorrecting(advanceId)).toEqual([]);
-  });
-
-  it("once the table's invoice is given back in full, a plain €20.00 refund from the full invoice is refused, writing nothing, and €10.00 given back from it files an R1 restating it to its customer, sent as the full invoice was set to go", async () => {
-    const billId = await seated("Tasting menu");
-    const advanceId = await advanceOn19November(billId);
-    const { invoiceSaleId, invoiceNumber } = await swappedOn25November(advanceId);
-    await payRest(billId, "90.00");
-    const finalSaleId = await restId(billId);
-    const tableGiven = await giveBackFrom(finalSaleId, "90.00");
-    expect(tableGiven.status, JSON.stringify(tableGiven.json)).toBe(200);
-    const [row] = await inTx(venue(), (tx) =>
-      tx.select({ id: tenders.id }).from(tenders).where(eq(tenders.saleId, advanceId)),
-    );
-    const advanceRefunds = () =>
-      inTx(venue(), (tx) =>
-        tx
-          .select({ appliedAmount: refunds.appliedAmount, state: refunds.state })
-          .from(refunds)
-          .where(eq(refunds.saleId, advanceId)),
-      );
-
-    const refunded = await send(
-      venue().app,
-      venue().cookie,
-      "POST",
-      `/api/transactions/${invoiceSaleId}/refunds`,
-      {
-        submissionId: randomUUID(),
-        tenderId: row!.id,
-        appliedAmount: "20.00",
-        tipAmount: "0.00",
-        reason: "Paid too much",
-        override: { personId: venue().adminId, pin: "1234" },
-      },
-    );
-
-    expect(refunded.status, JSON.stringify(refunded.json)).toBe(409);
-    expect(refunded.json).toEqual({
-      code: "tender.refund_of_advance",
-      params: {
-        tenderId: row!.id,
-        saleId: advanceId,
-        invoiceNumber: (await advanceFacts(advanceId)).invoiceNumber,
-      },
-    });
-    expect(await advanceRefunds()).toEqual([]);
-    expect(await salesCorrecting(invoiceSaleId)).toEqual([]);
-    expect(await salesCorrecting(advanceId)).toEqual([]);
-
-    const given = await giveBackFrom(invoiceSaleId, "10.00");
-
-    expect(given.status, JSON.stringify(given.json)).toBe(200);
-    expect(given.json).toMatchObject({
-      parts: [
-        {
-          kind: "correction",
-          state: "completed",
-          corrective: {
-            customerName: "Acme SL",
-            amount: "10.00",
-            delivery: { medium: "receipt", designation: "original" },
-          },
-        },
-      ],
-    });
-    const [r1, ...more] = await salesCorrecting(invoiceSaleId);
-    expect(more).toEqual([]);
-    expect(await salesCorrecting(advanceId)).toEqual([]);
-    expect(await storedAndFiledFigures(venue().db, r1!)).toEqual(advanceRestatedAt20);
-    const filed = filedInvoiceOf(venue().db, r1!);
-    expect(filed.corrects.map((invoice) => invoice.number)).toEqual([invoiceNumber]);
-    expect(filedRecipientsOf(venue().db, r1!)).toEqual([
-      { name: "Acme SL", taxId: CUSTOMER_TAX_ID },
-    ]);
-    expect(await advanceRefunds()).toEqual([{ appliedAmount: 1000, state: "completed" }]);
   });
 });
 
@@ -956,87 +893,6 @@ describe("the table's invoice that took an advance off made a full invoice", () 
     expect(
       await inTx(venue(), (tx) => tx.select().from(refunds).where(eq(refunds.saleId, advanceId))),
     ).toEqual([]);
-  });
-
-  it("once the full invoice's €90.00 is given back, Refund on the advance's own ticket is refused and Give money back on it gives its €30.00 back, filing its R5 to zero", async () => {
-    const billId = await seated("Tasting menu");
-    const advanceId = await advanceOn19November(billId);
-    const finalSaleId = await paidOn19November(billId);
-    const { invoiceSaleId } = await swappedOn25November(finalSaleId);
-    const fullGiven = await giveBackFrom(invoiceSaleId, "90.00");
-    expect(fullGiven.status, JSON.stringify(fullGiven.json)).toBe(200);
-    const [r1, ...more] = await salesCorrecting(invoiceSaleId);
-    expect(more).toEqual([]);
-    expect(filedBreakdown(r1!)).toEqual([["10.00", "-81.82", "-8.18"]]);
-    const refundsOf = (saleId: string) =>
-      inTx(venue(), (tx) =>
-        tx
-          .select({
-            tenderId: refunds.tenderId,
-            appliedAmount: refunds.appliedAmount,
-            state: refunds.state,
-          })
-          .from(refunds)
-          .where(eq(refunds.saleId, saleId)),
-      );
-    const tenderOf = async (saleId: string) => {
-      const [tender] = await inTx(venue(), (tx) =>
-        tx.select({ id: tenders.id }).from(tenders).where(eq(tenders.saleId, saleId)),
-      );
-      return tender!.id;
-    };
-    expect(await refundsOf(finalSaleId)).toEqual([
-      { tenderId: await tenderOf(finalSaleId), appliedAmount: 9000, state: "completed" },
-    ]);
-    const advanceTender = await tenderOf(advanceId);
-
-    const refunded = await send(
-      venue().app,
-      venue().cookie,
-      "POST",
-      `/api/transactions/${advanceId}/refunds`,
-      {
-        submissionId: randomUUID(),
-        tenderId: advanceTender,
-        appliedAmount: "30.00",
-        tipAmount: "0.00",
-        reason: "Paid too much",
-        override: { personId: venue().adminId, pin: "1234" },
-      },
-    );
-
-    expect(refunded).toEqual({
-      status: 409,
-      json: {
-        code: "tender.refund_of_advance",
-        params: {
-          tenderId: advanceTender,
-          saleId: advanceId,
-          invoiceNumber: (await advanceFacts(advanceId)).invoiceNumber,
-        },
-      },
-    });
-    expect(await refundsOf(advanceId)).toEqual([]);
-    expect(await salesCorrecting(advanceId)).toEqual([]);
-
-    const given = await giveBackFrom(advanceId, "30.00");
-
-    expect(given.status, JSON.stringify(given.json)).toBe(200);
-    expect(await refundsOf(advanceId)).toEqual([
-      { tenderId: advanceTender, appliedAmount: 3000, state: "completed" },
-    ]);
-    const [r5, ...others] = await salesCorrecting(advanceId);
-    expect(others).toEqual([]);
-    expect(filedInvoiceOf(venue().db, r5!)).toMatchObject({
-      kind: "R5",
-      correctionKind: "I",
-      total: "-30.00",
-    });
-    const [record] = filedInvoicesOf(venue().db, r5!, new Date());
-    expect(record!.errors).toEqual([]);
-    expect(filedBreakdown(r5!)).toEqual([["10.00", "-27.27", "-2.73"]]);
-    expect(await salesCorrecting(finalSaleId)).toEqual([]);
-    expect(await salesCorrecting(invoiceSaleId)).toEqual([r1]);
   });
 
   it("made a full invoice with the clock set back an hour before the table's invoice, opening the advance still names the full invoice, and Refund on its payment is refused", async () => {

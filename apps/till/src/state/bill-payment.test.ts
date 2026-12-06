@@ -559,20 +559,6 @@ describe("refusalOf", () => {
     expect(
       refusalOf({
         code: "advance.taken_off_final_invoice",
-        finalMoneyLeft: "0.00",
-        finalCorrectionOpen: true,
-      }),
-    ).toEqual({
-      code: "advance.taken_off_final_invoice",
-      finalMoneyLeft: "0.00",
-      finalCorrectionOpen: true,
-    });
-    expect(
-      refusalOf({ code: "advance.taken_off_final_invoice", finalCorrectionOpen: "yes" }),
-    ).toEqual({ code: "advance.taken_off_final_invoice" });
-    expect(
-      refusalOf({
-        code: "advance.taken_off_final_invoice",
         finalNotFullyPaid: "yes",
         moneyLeft: 0,
       }),

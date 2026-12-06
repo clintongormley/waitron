@@ -1386,38 +1386,22 @@ it("says what can still go back from a payment on account's own ticket, naming i
   );
 });
 
-it("says the table's bill still holds money paid on it, naming it and the amount, and with neither when none came", () => {
-  const holding = { invoiceNumber: "A/45", finalMoneyLeft: "20.00" };
-  expect(codeMessage("advance.taken_off_final_invoice", "en", holding)).toBe(
-    `This payment on account was taken off the table's bill A/45, which still holds ${formatMoney("20.00", "en")} paid on it, so dishes or goodwill cannot be refunded from this ticket or invoice yet.`,
-  );
-  expect(codeMessage("advance.taken_off_final_invoice", "es", holding)).toBe(
-    `Este pago a cuenta se descontó en la cuenta de la mesa A/45, en la que aún quedan ${formatMoney("20.00", "es")} pagados, así que aún no se puede devolver desde este ticket o factura dinero de platos o por cortesía.`,
-  );
+it("says the table's bill took the payment on account off, naming the bill when it is known, whatever money that bill still holds", () => {
+  for (const finalMoneyLeft of ["0.00", "20.00"]) {
+    const params = { invoiceNumber: "A/45", finalMoneyLeft };
+    expect(codeMessage("advance.taken_off_final_invoice", "en", params)).toBe(
+      "This payment on account was taken off the table's bill A/45, so dishes or goodwill cannot be refunded from this ticket or invoice.",
+    );
+    expect(codeMessage("advance.taken_off_final_invoice", "es", params)).toBe(
+      "Este pago a cuenta se descontó en la cuenta de la mesa A/45, así que no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
+    );
+  }
   expect(codeMessage("advance.taken_off_final_invoice", "en")).toBe(
-    "This payment on account was taken off the table's bill, so dishes or goodwill cannot be refunded from this ticket or invoice yet.",
+    "This payment on account was taken off the table's bill, so dishes or goodwill cannot be refunded from this ticket or invoice.",
   );
   expect(codeMessage("advance.taken_off_final_invoice", "es")).toBe(
-    "Este pago a cuenta se descontó en la cuenta de la mesa, así que aún no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
+    "Este pago a cuenta se descontó en la cuenta de la mesa, así que no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
   );
-});
-
-it.each([
-  [
-    "en",
-    "This payment on account was taken off the table's bill A/45, and nothing paid on it is left.",
-  ],
-  [
-    "es",
-    "Este pago a cuenta se descontó en la cuenta de la mesa A/45, y no queda nada pagado en ella.",
-  ],
-])("says nothing paid on the table's bill is left, in %s", (locale, words) => {
-  expect(
-    codeMessage("advance.taken_off_final_invoice", locale, {
-      invoiceNumber: "A/45",
-      finalMoneyLeft: "0.00",
-    }),
-  ).toBe(words);
 });
 
 it.each([
@@ -1450,36 +1434,12 @@ it.each([
   },
 );
 
-it.each([
-  [
-    "en",
-    "This payment on account was taken off the table's bill A/45, whose refund is still under way, so dishes or goodwill cannot be refunded from this ticket or invoice yet.",
-  ],
-  [
-    "es",
-    "Este pago a cuenta se descontó en la cuenta de la mesa A/45, cuya devolución aún está en curso, así que aún no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
-  ],
-])(
-  "says the table's bill's refund is still under way, whatever money it still holds, in %s",
-  (locale, words) => {
-    for (const finalMoneyLeft of ["0.00", "12.00"])
-      expect(
-        codeMessage("advance.taken_off_final_invoice", locale, {
-          invoiceNumber: "A/45",
-          finalMoneyLeft,
-          finalCorrectionOpen: true,
-        }),
-      ).toBe(words);
-  },
-);
-
 it("says only what failed, never where to go or what to do next", () => {
   const cases = [
     { finalMoneyLeft: "20.00" },
     { finalMoneyLeft: "0.00" },
     { finalMoneyLeft: "50.00", finalNotFullyPaid: true },
     { finalMoneyLeft: "0.00", reopenBill: true },
-    { finalMoneyLeft: "0.00", finalCorrectionOpen: true },
     undefined,
   ];
   for (const locale of ["en", "es"])

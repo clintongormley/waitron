@@ -33,9 +33,6 @@ export interface PayRefusal {
   /** An `advance.taken_off_final_invoice`'s: the table's bill is still being paid and it is
    * reopened before the money goes back. */
   reopenBill?: true;
-  /** An `advance.taken_off_final_invoice`'s: the table's bill is paid and its refund is still
-   * under way. */
-  finalCorrectionOpen?: true;
   /** An `invoice_correction.own_money_left`'s or `advance_money_left`'s: what the payments the
    * refund waits for still hold. */
   money?: string;
