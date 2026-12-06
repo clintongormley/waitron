@@ -3625,6 +3625,7 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
     expect(
       el.shadowRoot!.querySelector("[data-test=no-profile-readers]")?.textContent?.trim(),
     ).toBe(t("device_profiles.readers_empty"));
+    expect(field(el, "profile-readers-default")).toBeNull();
   });
 
   const bottom = (el: DeviceProfilesScreen) =>

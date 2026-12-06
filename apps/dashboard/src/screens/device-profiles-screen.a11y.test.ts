@@ -195,7 +195,7 @@ describe.each(["light", "dark"] as const)("device-profiles-screen a11y (%s theme
   it("renders the editor form accessibly", async () => {
     const { el, host } = await mountWidget<DeviceProfilesScreen>(
       "dashboard-device-profiles-screen",
-      { api: stubApi() },
+      { api: stubApi(), canOpenReaders: true },
       theme,
     );
     await flush(el);
@@ -208,6 +208,9 @@ describe.each(["light", "dark"] as const)("device-profiles-screen a11y (%s theme
       await selectProfileTab(el, item.key);
       await expectNoA11yViolations(host);
     }
+    expect(
+      el.shadowRoot!.querySelector("[data-test=no-profile-readers] a[href='/payments']"),
+    ).not.toBeNull();
   });
 
   it.each([

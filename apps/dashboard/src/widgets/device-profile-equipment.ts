@@ -84,18 +84,24 @@ export const profileEquipmentStyles = css`
     text-transform: uppercase;
     font-size: var(--wt-font-size-sm);
   }
-  [data-test="printer-jobs-hint"],
   [data-test="profile-readers-default"] {
     max-inline-size: var(--wt-form-max-width);
   }
   [data-test="printer-jobs-hint"] {
+    font-size: var(--wt-font-size-md);
+    max-inline-size: min(var(--wt-form-max-width), 55ch);
     margin-block-end: var(--wt-space-4);
+  }
+  .printer-job-error {
+    margin-block-end: var(--wt-space-5);
   }
   [data-test="no-profile-readers"] a {
     color: var(--wt-color-primary-text);
   }
   [data-test="printer-assignments"] {
-    max-inline-size: 760px;
+    inline-size: max-content;
+    min-inline-size: min(100%, var(--wt-modal-standard-width));
+    max-inline-size: 100%;
     margin-block-end: var(--wt-space-5);
   }
 `;
@@ -250,7 +256,12 @@ export function renderDeviceProfilePrinterLists<L extends PrinterList>(
     }
     ${lists.map(({ list, error }) =>
       error
-        ? html`<p tabindex="-1" role="alert" class="field-error" data-test="${list.test}-error">
+        ? html`<p
+            tabindex="-1"
+            role="alert"
+            class="field-error printer-job-error"
+            data-test="${list.test}-error"
+          >
             ${t(list.columnLabel)} · ${error}
           </p>`
         : nothing,
