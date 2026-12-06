@@ -278,8 +278,17 @@ export class OrdersScreen extends LitElement {
     this.#apply({ ...this.filter, from: undefined, to: undefined, anyDate: key === "any" });
   }
 
+  #dateValue(field: "from" | "to"): string {
+    return this.filter[field] ?? (this.filter.anyDate ? "" : (this.page?.[field] ?? ""));
+  }
+
   #date(field: "from" | "to", value: string): void {
-    const next = { ...this.filter, [field]: value };
+    const next = {
+      ...this.filter,
+      from: this.#dateValue("from"),
+      to: this.#dateValue("to"),
+      [field]: value,
+    };
     if (next.from && next.to) this.#apply({ ...next, anyDate: false });
     else this.filter = next;
   }
@@ -481,7 +490,7 @@ export class OrdersScreen extends LitElement {
     const field = (name: "from" | "to") => ({
       name,
       label: t(name === "from" ? "orders.opened_from" : "orders.opened_to"),
-      value: this.filter[name] ?? (anyDate ? "" : (this.page?.[name] ?? "")),
+      value: this.#dateValue(name),
       required: true,
       error: this.refusal?.field === name ? this.refusal.message : "",
     });

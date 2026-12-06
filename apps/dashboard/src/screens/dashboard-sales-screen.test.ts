@@ -398,6 +398,22 @@ describe("dashboard-sales-screen", () => {
     expect(el.shadowRoot!.querySelector("[data-test=tender-table]")).not.toBeNull();
   });
 
+  it("takes the fresh business day when reset replaces an unfinished Overview read", async () => {
+    setLocale("en-GB");
+    const getSalesOverview = vi
+      .fn()
+      .mockReturnValueOnce(new Promise<SalesOverview>(() => {}))
+      .mockResolvedValue(overview("2026-09-28"));
+    const api = stubApi({ getSalesOverview });
+    const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api });
+    await expect.poll(() => getSalesOverview.mock.calls.length).toBe(1);
+    await openCustomDates(el);
+    await page.getByRole("button", { name: /^Business days:/ }).click({ timeout: 1000 });
+    await page.getByRole("menuitemradio", { name: "This business day" }).click();
+    await expect.poll(() => vi.mocked(api.getDailyClose).mock.lastCall).toEqual(["2026-09-28"]);
+    expect(dateFilter(el).textContent).toContain("28 Sept 2026");
+  });
+
   it("keeps an operator's range if Overview answers after the operator changes it", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-09-27T01:00:00Z"));

@@ -165,37 +165,41 @@ describe("the adjustment report", () => {
     expect(dateRange(el).to?.value).toBe("2026-09-29");
   });
 
-  it("resets a person's open entries to the box's fresh business day", async () => {
-    let businessDay = "2026-09-29";
-    const api = fakeApi({
-      getReport: vi.fn(async (range?: Range) =>
-        range ? fixtureReport(range.from, range.to) : fixtureReport(businessDay),
-      ),
-    });
-    const el = await mount(api);
-    await open(el, ALEX);
-    const choose = async (choice: string) => {
-      await page.getByRole("button", { name: /^Business days:/ }).click({ timeout: 1000 });
-      await page.getByRole("menuitemradio", { name: choice }).click();
-    };
-    await choose("From / To");
-    await pick(el, "from", "2026-09-20");
-    expect(api.getReport).toHaveBeenLastCalledWith({ from: "2026-09-20", to: "2026-09-29" });
-    expect(api.listEntries).toHaveBeenLastCalledWith("2026-09-20", "2026-09-29", {
-      personId: ALEX,
-    });
+  it.each([
+    ["2026-09-20", "2026-10-01", "1 Oct 2026"],
+    ["2026-09-29", "2026-09-29", "29 Sep 2026"],
+  ])(
+    "resets open entries from %s to the box's business day %s",
+    async (customFrom, nextDay, label) => {
+      let businessDay = "2026-09-29";
+      const api = fakeApi({
+        getReport: vi.fn(async (range?: Range) =>
+          range ? fixtureReport(range.from, range.to) : fixtureReport(businessDay),
+        ),
+      });
+      const el = await mount(api);
+      await open(el, ALEX);
+      const choose = async (choice: string) => {
+        await page.getByRole("button", { name: /^Business days:/ }).click({ timeout: 1000 });
+        await page.getByRole("menuitemradio", { name: choice }).click();
+      };
+      await choose("From / To");
+      await pick(el, "from", customFrom);
+      expect(api.getReport).toHaveBeenLastCalledWith({ from: customFrom, to: "2026-09-29" });
+      expect(api.listEntries).toHaveBeenLastCalledWith(customFrom, "2026-09-29", {
+        personId: ALEX,
+      });
+      const entryReadsBeforeReset = api.listEntries.mock.calls.length;
 
-    businessDay = "2026-10-01";
-    await choose("This business day");
-    await settle(el);
-    expect(api.getReport).toHaveBeenLastCalledWith(undefined);
-    expect(api.listEntries).toHaveBeenLastCalledWith("2026-10-01", "2026-10-01", {
-      personId: ALEX,
-    });
-    expect(el.shadowRoot!.querySelector("wt-date-range-filter")!.textContent).toContain(
-      "1 Oct 2026",
-    );
-  });
+      businessDay = nextDay;
+      await choose("This business day");
+      await settle(el);
+      expect(api.getReport).toHaveBeenLastCalledWith(undefined);
+      expect(api.listEntries).toHaveBeenCalledTimes(entryReadsBeforeReset + 1);
+      expect(api.listEntries).toHaveBeenLastCalledWith(nextDay, nextDay, { personId: ALEX });
+      expect(dateRange(el).textContent).toContain(label);
+    },
+  );
 
   it("says which bills are counted and what the rate measures", async () => {
     const el = await mount(fakeApi());
