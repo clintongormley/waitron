@@ -114,9 +114,11 @@ _Decisions and deliberate limits_). Before A1885 the rest went back as a plain r
 advance's payment that filed nothing (owner, 2026-11-21 16:36; the watcher's decision of 16:54).
 The owner chose Route A on 2026-12-06 (the advance taken to zero and the table's invoice restated
 without it, [docs/superpowers/plans/2026-12-06-a1885-route-a.md](../superpowers/plans/2026-12-06-a1885-route-a.md)).
-Until it is built staff give back on the table's invoice first and then on
-the advance's ticket (D1 (a)), and category sales count the advance's corrective under payments on
-account (D2 (a)), [the 5 Dec plan §3.6](../superpowers/plans/2026-12-05-a1885-deposit-corrective.md). That corrective files at the advance's own rate, so where the dishes
+Before that plan's PR 2a, staff gave back on the table's invoice first and then on
+the advance's ticket (D1 (a)). Since PR 2a, Give money back on the table's invoice also pays from the
+payments of the advances it took off and files the advances' corrective with the restated invoice;
+until PR 2c the advance's own ticket still opens as above. Until the plan is built, category sales
+count the advance's corrective under payments on account (D2 (a)), [the 5 Dec plan §3.6](../superpowers/plans/2026-12-05-a1885-deposit-corrective.md). That corrective files at the advance's own rate, so where the dishes
 given back were at another rate the rates declared differ from those of the dishes kept (the 5 Dec plan's
 2026-12-06 note). A printed table's bill that cannot be reopened and has nothing paid on
 it (its party left unpaid, or a bill away from a table) still gives the advance back by a plain
