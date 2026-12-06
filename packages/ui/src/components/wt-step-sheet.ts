@@ -228,6 +228,9 @@ export class WtStepSheet extends LitElement {
    * window's bottom margin in placing the wide panel where that is higher. The panel is placed
    * again when it changes size or is replaced, not when it only moves. */
   @property({ attribute: false }) floor: Element | null = null;
+  /** An element such as the row the step acts on, which the wide panel, placed while it is drawn,
+   * never covers: below it, above it, else beside it to its left. */
+  @property({ attribute: false }) clear: Element | null = null;
 
   @query("[popover]") private layer!: HTMLElement;
   @query(".sheet") private sheet!: HTMLElement;
@@ -432,6 +435,7 @@ export class WtStepSheet extends LitElement {
       actions?.preferBelow ? "below" : "above",
       this.dockToBar,
       this.#floorTop(),
+      this.clear ? drawnBox(this.clear) : undefined,
     );
     if (this.#panelPlace)
       rememberMenuPanel(anchor!, actions?.host ?? this, this.#panelPlace, () => this.#isShown());

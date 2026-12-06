@@ -51,6 +51,7 @@ export function cancelSheetView(view: CancelSheetView): TemplateResult {
       style=${styleMap(step.style)}
       .anchor=${step.anchor}
       .floor=${step.floor}
+      .clear=${step.clear}
       back-label=${open.name}
       .lineId=${open.lineId}
       .lineIds=${open.lineIds}

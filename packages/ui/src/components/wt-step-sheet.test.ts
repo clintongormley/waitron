@@ -791,6 +791,75 @@ describe("continuing a menu sheet from its anchor", () => {
     return { menu, panel, step };
   }
 
+  /** The order column of a 1280 × 800 till: a dish's row from `rowTop` to `rowBottom`, its ⋮ 6 px
+   * above the row's bottom, and Pay and Send from y 732. */
+  async function orderRow(rowTop: number, rowBottom: number) {
+    await page.viewport(1280, 800);
+    const inset = "--wt-row-actions-sheet-inline-inset: 860px 0px";
+    const row = document.createElement("div");
+    row.style.cssText = `position: fixed; left: 873px; width: 395px; top: ${rowTop}px; height: ${rowBottom - rowTop}px`;
+    const foot = document.createElement("div");
+    foot.style.cssText = "position: fixed; left: 860px; right: 0; bottom: 0; height: 68px";
+    const menu = (await mount(
+      `<wt-row-actions label="Dish" bottom-sheet align="end" style="position: fixed; top: ${rowBottom - 50}px; right: 30px; ${inset}">${menuRows(6)}</wt-row-actions>`,
+    )) as WtRowActions;
+    host.append(row, foot);
+    menu.floor = foot;
+    menu.clear = row;
+    const step = document.createElement("wt-step-sheet") as WtStepSheet;
+    step.heading = "Cancel";
+    step.backLabel = "Hake";
+    step.anchor = menu;
+    step.align = "end";
+    step.floor = foot;
+    step.clear = row;
+    step.setAttribute("style", inset);
+    host.append(step);
+    await step.updateComplete;
+    const boxes: Record<string, DOMRect> = {};
+    menu.show();
+    await frames(4);
+    boxes.menu = actionSheetPart(menu.shadowRoot!, "sheet").getBoundingClientRect();
+    menu.hide();
+    step.insertAdjacentHTML("beforeend", answers(4));
+    step.open = true;
+    await step.updateComplete;
+    await frames(4);
+    boxes.answers = sheet(step).getBoundingClientRect();
+    step.insertAdjacentHTML("beforeend", answers(2));
+    await frames(4);
+    boxes.why = sheet(step).getBoundingClientRect();
+    expect(boxes.why.height).toBeGreaterThan(boxes.answers.height + 100);
+    return { row: row.getBoundingClientRect(), boxes };
+  }
+
+  it.each([
+    { name: "a first row with room on neither side", rowTop: 290, rowBottom: 400, at: "beside" },
+    { name: "a low row", rowTop: 540, rowBottom: 640, at: "above" },
+    { name: "a row with room below it", rowTop: 100, rowBottom: 160, at: "below" },
+  ] as const)(
+    "keeps the menu and every step after it $at $name, clear of the row and above Pay and Send",
+    async ({ rowTop, rowBottom, at }) => {
+      const { row, boxes } = await orderRow(rowTop, rowBottom);
+      for (const [step, box] of Object.entries(boxes)) {
+        const placed =
+          box.right <= row.left - 7.5
+            ? "beside"
+            : box.bottom <= row.top - 7.5
+              ? "above"
+              : box.top >= row.bottom + 7.5
+                ? "below"
+                : "over";
+        expect(placed, step).toBe(at);
+        expect(box.bottom, step).toBeLessThanOrEqual(724.5);
+        expect(box.top, step).toBeGreaterThanOrEqual(7.5);
+      }
+      if (at === "beside")
+        for (const box of Object.values(boxes))
+          expect(box.top).toBeCloseTo(Math.min(rowTop, 724 - box.height), 0);
+    },
+  );
+
   it("rows its page adds just after it opens: the panel is first shown where it ends up", async () => {
     await page.viewport(1280, 800);
     const { el } = await anchoredSheet("right: 30px; top: 349px", 'align="end"');

@@ -242,6 +242,8 @@ export class WtRowActions extends LitElement {
   @property({ type: Boolean, attribute: "dock-to-bar" }) dockToBar = false;
   /** With `bottom-sheet`, passed to its `wt-step-sheet` as `floor`. */
   @property({ attribute: false }) floor: Element | null = null;
+  /** With `bottom-sheet`, passed to its `wt-step-sheet` as `clear`. */
+  @property({ attribute: false }) clear: Element | null = null;
   @property({ attribute: "sheet-heading" }) sheetHeading = "";
   @property({ attribute: "sheet-label" }) sheetLabel = "";
   @property({ type: Boolean, attribute: "focus-sheet" }) focusSheet = false;
@@ -730,6 +732,7 @@ export class WtRowActions extends LitElement {
                 .align=${this.align}
                 .dockToBar=${this.dockToBar}
                 .floor=${this.floor}
+                .clear=${this.clear}
                 .heading=${this.sheetHeading}
                 .ariaLabel=${this.sheetLabel || this.label}
                 exportparts="sheet, rows, handle"

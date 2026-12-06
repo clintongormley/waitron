@@ -1,4 +1,5 @@
 import { type TemplateResult, css, html, nothing } from "lit";
+import { ref } from "lit/directives/ref.js";
 import { t } from "../i18n/t.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import { portionLineFacts } from "../state/portion-groups.js";
@@ -233,6 +234,9 @@ export function sentOpenControls(view: SentOpenView): TemplateResult {
       data-sent-more
       bottom-sheet
       .floor=${view.floor ?? null}
+      ${ref((more) => {
+        if (more) (more as WtRowActions).clear = more.closest("li");
+      })}
       label=${t("table.sent_more").replace("{name}", name)}
       sheet-label=${`${quantityText(row.quantity)} ${name}`}
       ?disabled=${view.busy && view.holdOpen !== true}

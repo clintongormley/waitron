@@ -14,6 +14,8 @@ export interface SentDishStep {
   anchor: Element | null;
   /** The order's Pay and Send, which a tall step stays above. */
   floor: Element | null;
+  /** The dish's row, which the step never covers. */
+  clear: Element | null;
   back: () => void;
   dismiss: () => void;
 }
@@ -27,10 +29,12 @@ export function sentDishStep(
 ): SentDishStep {
   const screen = () => root.querySelector("till-table-order-screen");
   const more = () => screen()?.shadowRoot?.querySelector("till-sent-orders")?.openMore(lineId);
+  const anchor = more() ?? null;
   return {
     style: orderSheetPlacement(screen()?.orderSheetInsets ?? { start: 0, end: 0 }),
-    anchor: more() ?? null,
+    anchor,
     floor: screen()?.footBar ?? null,
+    clear: anchor?.closest("li") ?? null,
     back: () => {
       if (!step.showing() || step.busy) return;
       step.close();

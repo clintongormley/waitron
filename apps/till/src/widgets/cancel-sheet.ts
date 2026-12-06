@@ -93,6 +93,8 @@ export class TillCancelSheet extends LitElement {
   @property({ attribute: false }) anchor: Element | null = null;
   /** As `wt-step-sheet`'s. */
   @property({ attribute: false }) floor: Element | null = null;
+  /** As `wt-step-sheet`'s. */
+  @property({ attribute: false }) clear: Element | null = null;
   @state() private step: Step = { kind: "answers" };
   @state() private quantity = "";
   @state() private started: boolean | null = null;
@@ -350,6 +352,7 @@ export class TillCancelSheet extends LitElement {
       open
       .anchor=${this.anchor}
       .floor=${this.floor}
+      .clear=${this.clear}
       heading=${heading}
       back-label=${backLabel}
       ?busy=${busy}
