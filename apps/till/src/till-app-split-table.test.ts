@@ -2416,7 +2416,7 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
 
     const movePicked = (el: TillApp) =>
       q(el, "[data-move-dishes] till-portion-picker")!.shadowRoot!.querySelector("wt-stepper")!
-        .value > 0;
+        .value! > 0;
 
     const unsavedQuestion = (el: TillApp) =>
       el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-unsaved-changes"]>(

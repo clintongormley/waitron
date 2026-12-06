@@ -151,9 +151,9 @@ const quantity = (el: TillTableOrderScreen, id: string) =>
 
 async function toggleRow(el: TillTableOrderScreen, id: string) {
   const control = quantity(el, id);
-  const target = control.value > 0 ? 0 : control.max!;
-  const step = target > control.value ? 1 : -1;
-  for (let left = Math.abs(target - control.value); left > 0; left--) {
+  const target = control.value! > 0 ? 0 : control.max!;
+  const step = target > control.value! ? 1 : -1;
+  for (let left = Math.abs(target - control.value!); left > 0; left--) {
     await changeCount(el, id, step);
   }
 }
