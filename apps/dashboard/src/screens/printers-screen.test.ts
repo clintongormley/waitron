@@ -26,6 +26,8 @@ import {
   chooseOptions,
   expectRowMenusOnScreen,
   formMessageOf,
+  loadPhoneFont,
+  PHONE_FONT,
   rowBlankSpot,
   tableSearchInput,
 } from "@waitron/ui/src/test-helpers.js";
@@ -1667,6 +1669,55 @@ describe("the Printers tab at phone width", () => {
   );
 });
 
+describe("the Print queue tab at phone width", () => {
+  it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia"])(
+    "shows the failed job's status before scrolling to its later columns (390 px, %s)",
+    async (locale) => {
+      const { innerWidth, innerHeight } = window;
+      const previous = currentLocale();
+      const font = await loadPhoneFont();
+      try {
+        setLocale(locale);
+        await page.viewport(390, 844);
+        const { el, host } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
+          api: stubApi({
+            listRecentJobs: vi
+              .fn()
+              .mockResolvedValue([
+                { ...jobs[0]!, lastError: "print_job.could_not_connect" },
+                jobs[1]!,
+              ]),
+          }),
+        });
+        host.style.setProperty("--wt-font-family", PHONE_FONT);
+        el.style.marginInline = "var(--wt-space-2)";
+        await flush(el);
+        await selectTab(el, "queue");
+        const table = q(el, "[data-test=jobs-table]")!.shadowRoot!;
+        const scroll = table.querySelector<HTMLElement>(".scroll")!;
+        const status = q(el, "[data-test=job-status-j1]")!.closest("td")!;
+        const frame = scroll.getBoundingClientRect();
+        expect(frame.right).toBeLessThanOrEqual(390);
+        expect(scroll.scrollLeft).toBe(0);
+        expect.soft(status.getBoundingClientRect().right).toBeLessThanOrEqual(frame.right);
+
+        scroll.scrollLeft = scroll.scrollWidth;
+        expect(scroll.scrollLeft).toBeGreaterThan(0);
+        for (const action of ["view-job-j2", "resend-job-j2"]) {
+          const button = q(el, `[data-test=${action}]`)!.shadowRoot!.querySelector("button")!;
+          const bounds = button.getBoundingClientRect();
+          expect(bounds.left).toBeGreaterThanOrEqual(frame.left);
+          expect(bounds.right).toBeLessThanOrEqual(frame.right);
+        }
+      } finally {
+        document.fonts.delete(font);
+        setLocale(previous);
+        await page.viewport(innerWidth, innerHeight);
+      }
+    },
+  );
+});
+
 describe("the Agents tab at phone width", () => {
   const phoneAgents: PrintAgentRow[] = [
     {
@@ -1676,28 +1727,31 @@ describe("the Agents tab at phone width", () => {
     },
     ...agents.slice(1).map((agent) => ({ ...agent, active: true })),
   ];
-  it.each(["en-GB", "es-ES"])(
-    "keeps every agent row's menu on screen and uncovered while the other columns scroll sideways (390 px, %s)",
+  it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia"])(
+    "fits the two agent rows and keeps their menus uncovered (390 px, %s)",
     async (locale) => {
       const width = window.innerWidth,
         height = window.innerHeight;
       const before = currentLocale();
+      const font = await loadPhoneFont();
       try {
         setLocale(locale);
         await page.viewport(390, 844);
         expect(window.innerWidth).toBe(390);
-        const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
+        const { el, host } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
           api: stubApi({ listAgents: vi.fn().mockResolvedValue(phoneAgents) }),
         });
+        host.style.setProperty("--wt-font-family", PHONE_FONT);
+        el.style.marginInline = "var(--wt-space-2)";
         await flush(el);
         await selectTab(el, "agents");
 
-        expectRowMenusOnScreen(
-          q(el, '[data-test="agents-table"]')!,
-          phoneAgents.length,
-          "dashboard-row-actions",
-        );
+        const table = q(el, "[data-test=agents-table]")!;
+        const scroll = table.shadowRoot!.querySelector<HTMLElement>(".scroll")!;
+        expect.soft(scroll.scrollWidth).toBe(scroll.clientWidth);
+        expectRowMenusOnScreen(table, phoneAgents.length, "dashboard-row-actions", false);
       } finally {
+        document.fonts.delete(font);
         setLocale(before);
         await page.viewport(width, height);
       }

@@ -184,6 +184,14 @@ export const printerListStyles = css`
       --wt-focus-offset: -2px;
     }
   }
+  @container (inline-size < 440px) {
+    [data-test="jobs-table"] {
+      --wt-table-cell-padding-inline: var(--wt-space-1);
+    }
+    [data-test="jobs-table"]::part(job-actions) {
+      flex-wrap: wrap;
+    }
+  }
 `;
 
 type Hold = NonNullable<PagePrinterJobSummary["printerHold"]>;
