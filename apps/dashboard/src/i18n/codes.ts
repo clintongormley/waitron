@@ -1711,12 +1711,12 @@ export const CODE_MESSAGES: Readonly<
       "Pot ser que un altre servidor estiga escrivint la còpia. Per això, este servidor no ho ha tornat a provar. Consulta el motiu en «Estat del servidor». Fes servir «Canvia la ubicació de la còpia de seguretat» en «Còpies de seguretat» només si saps que este servidor té el local en marxa. Si un altre servidor l’ha substituït, apaga este servidor.",
   },
   "backup.spare_stream_active": {
-    en: "Nothing was saved. The venue can copy its data to one place at a time, and its spare box is receiving the copy or is about to.",
-    es: "No se ha guardado nada. El local solo puede copiar sus datos en un sitio a la vez y su servidor de reserva ya recibe la copia o está a punto de recibirla.",
+    en: "This venue already has a spare box for its continuous copy. The venue can copy its data to only one place at a time, so nothing was saved.",
+    es: "Este local ya tiene un servidor de reserva para su copia continua. Solo se pueden copiar los datos a un sitio a la vez, así que no se ha guardado nada.",
     "ca-ES":
-      "No s’ha desat res. El local només pot copiar les dades a un lloc alhora i el servidor de reserva ja rep la còpia o està a punt de rebre-la.",
+      "Aquest local ja té un servidor de reserva per a la còpia contínua. Com que només es poden copiar les dades a un lloc alhora, no s’ha desat res.",
     "ca-ES-valencia":
-      "No s’ha guardat res. El local només pot copiar les dades en un lloc alhora i el servidor de reserva ja rep la còpia o està a punt de rebre-la.",
+      "Este local ja té un servidor de reserva per a la còpia contínua. Com que només es poden copiar les dades en un lloc alhora, no s’ha guardat res.",
   },
   "backup.stream_config_unsafe": {
     en: "The continuous copy cannot use one of these settings as written.",

@@ -382,8 +382,8 @@ it("has English and Spanish copy for a bucket Save refused while the venue has a
   const code = "backup.spare_stream_active";
   expect(codeMessage(code, "en")).not.toBe(codeMessage("test.unmapped_code", "en"));
   expect(codeMessage(code, "es")).not.toBe(codeMessage("test.unmapped_code", "es"));
-  expect(codeMessage(code, "en")).toContain("its spare box is receiving the copy or is about to");
-  expect(codeMessage(code, "es")).toContain("su servidor de reserva ya recibe la copia");
+  expect(codeMessage(code, "en")).toContain("has a spare box for its continuous copy");
+  expect(codeMessage(code, "es")).toContain("un servidor de reserva para su copia continua");
   for (const language of ["en", "es"] as const)
     expect(codeMessage(code, language)).not.toMatch(/cannot be removed|no se puede retirar/);
 });

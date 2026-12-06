@@ -1228,6 +1228,9 @@ _2026-11-26, A1323 PR 4a: Backups no longer has a key step, Show the current key
 download; Change the backup key on the Recovery pack card works the next key out from the master
 key, so the key downloads above are gone._
 
+_2026-12-06, A1879: the Dashboard refusal says the key loaded differs from the one saved and
+the box could not confirm which key its backups use. The Backups screen keeps its existing controls._
+
 **Still open:** authenticated inspection and correction of saved versus effective backup-key
 configuration, with each choice explained and a safe Stop. Source inspection finds that `statusBody` in
 `apps/server/src/backup-api.ts` prefers the saved key's fingerprint; this change does not qualify

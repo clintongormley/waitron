@@ -75,7 +75,7 @@ export const catalanBackups = {
   "backup.destination.folder_unreadable": "El servidor no ha pogut llegir aquesta carpeta.",
   "backup.destination.folder_relative": "Aquesta carpeta no és un camí complet que comenci per /.",
   "backup.destination.folder_refused":
-    "El servidor no pot fer servir un camí de carpeta amb un tabulador, un salt de línia o un altre caràcter de control.",
+    "El camí de la carpeta no és vàlid. El servidor necessita un camí no buit i sense tabuladors, salts de línia ni altres caràcters de control.",
   "backup.archive_test.timed_out": "L’emmagatzematge ha trigat massa a respondre.",
   "backup.archive_test.read_mismatch":
     "El fitxer de prova que s’ha llegit no és el que s’ha escrit.",
@@ -270,7 +270,7 @@ export const valencianBackups = {
   "backup.destination.folder_unreadable": "El servidor no ha pogut llegir esta carpeta.",
   "backup.destination.folder_relative": "Esta carpeta no és una ruta completa que comence per /.",
   "backup.destination.folder_refused":
-    "El servidor no pot fer servir una ruta de carpeta amb un tabulador, un salt de línia o un altre caràcter de control.",
+    "La ruta de la carpeta no és vàlida. El servidor necessita una ruta no buida i sense tabuladors, salts de línia ni altres caràcters de control.",
   "backup.archive_test.timed_out": "L’emmagatzematge ha tardat massa a respondre.",
   "backup.schedule.time_auto":
     "Deixa que ho decidisca el servidor (després del tancament i dels informes del dia)",

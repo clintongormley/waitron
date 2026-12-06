@@ -2947,7 +2947,7 @@ export const en = {
   "backup.destination.folder_unreadable": "The box could not read this folder.",
   "backup.destination.folder_relative": "This folder is not a full path starting with /.",
   "backup.destination.folder_refused":
-    "The box cannot use a folder path containing a tab, line break or other control character.",
+    "The folder path is invalid. The box requires a non-empty path with no tabs, line breaks or other control characters.",
   "backup.archive_test.timed_out": "The storage took too long to answer.",
   "backup.archive_test.read_mismatch": "The test file read back was not the one written.",
   "backup.archive_test.not_listed": "The test file was written but the storage did not list it.",
@@ -8345,7 +8345,7 @@ export const es: Record<StringKey, string> = {
   "backup.destination.folder_unreadable": "El servidor no ha podido leer esta carpeta.",
   "backup.destination.folder_relative": "Esta carpeta no es una ruta completa que empiece por /.",
   "backup.destination.folder_refused":
-    "El servidor no puede usar una ruta de carpeta que contenga un tabulador, un salto de línea u otro carácter de control.",
+    "La ruta de la carpeta no es válida. El servidor admite rutas que no estén vacías y que no tengan tabuladores, saltos de línea ni otros caracteres de control.",
   "backup.archive_test.timed_out": "El almacenamiento ha tardado demasiado en responder.",
   "backup.archive_test.read_mismatch": "El archivo de prueba leído no era el que se escribió.",
   "backup.archive_test.not_listed":

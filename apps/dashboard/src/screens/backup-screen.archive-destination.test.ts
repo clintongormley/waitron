@@ -640,6 +640,9 @@ describe("choosing where backups go", () => {
   });
 
   it("a refused folder sits under the folder field with the generic bottom sentence, focus on it, and Save still works", async () => {
+    const previous = currentLocale();
+    onTestFinished(() => setLocale(previous));
+    setLocale("en");
     const { el } = await openEdit(LOCAL_ONLY, {
       applyBackup: vi
         .fn()
@@ -649,7 +652,7 @@ describe("choosing where backups go", () => {
     q(el, "[data-test=save-settings]")!.click();
     await vi.waitFor(() =>
       expect((q(el, "[data-test=destination]") as Field).error).toBe(
-        t("backup.destination.folder_refused"),
+        "The folder path is invalid. The box requires a non-empty path with no tabs, line breaks or other control characters.",
       ),
     );
     expect(await bottomOf(el, "settings-actions")).toBe(t("form.fix_fields"));

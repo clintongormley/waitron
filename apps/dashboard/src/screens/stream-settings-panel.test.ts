@@ -432,11 +432,11 @@ describe("stream-settings-panel: the bucket form", () => {
   it.each([
     [
       "en-GB",
-      "Nothing was saved. The venue can copy its data to one place at a time, and its spare box is receiving the copy or is about to.",
+      "This venue already has a spare box for its continuous copy. The venue can copy its data to only one place at a time, so nothing was saved.",
     ],
     [
       "es-ES",
-      "No se ha guardado nada. El local solo puede copiar sus datos en un sitio a la vez y su servidor de reserva ya recibe la copia o está a punto de recibirla.",
+      "Este local ya tiene un servidor de reserva para su copia continua. Solo se pueden copiar los datos a un sitio a la vez, así que no se ha guardado nada.",
     ],
   ] as const)(
     "explains in %s a Save refused because the venue copies to its standby, and leaves Save working",
