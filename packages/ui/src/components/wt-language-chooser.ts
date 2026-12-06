@@ -274,6 +274,7 @@ export class WtLanguageChooser extends LitElement {
           slot="opener"
           variant="secondary"
           data-test="lang-trigger"
+          exportparts="button: trigger"
           aria-haspopup="menu"
           aria-expanded=${this.open}
           @click=${this.#toggle}

@@ -517,7 +517,78 @@ it.each([1280, 390])(
       const beyondArrow =
         pressable.getBoundingClientRect().right - languageArrow(el).getBoundingClientRect().right;
       expect(Math.round(beyondArrow), "the button still reaches past its arrow").toBe(16);
+      const end = pressable.getBoundingClientRect();
+      expect(
+        el.shadowRoot!.elementFromPoint(end.right - 2, (end.top + end.bottom) / 2),
+        "the button's far end takes a press",
+      ).toBe(q(el, "[data-test=language-chooser]"));
       expect(getComputedStyle(theme).borderBlockEndWidth).toBe("0px");
+    });
+  },
+);
+
+it.each(
+  ([390, 1280] as const).flatMap((width) =>
+    (["light", "dark"] as const).map((theme) => [width, theme] as const),
+  ),
+)(
+  "at %ipx in the %s theme, the account menu's language button shows its whole keyboard focus outline",
+  async (width, theme) => {
+    const { el, host } = await mountApp(signedInApi("en-GB"), theme);
+    await atViewport(host, width, async () => {
+      await openAccountMenu(el);
+      const trigger = q(el, "[data-test=language-chooser]")!.shadowRoot!.querySelector<HTMLElement>(
+        "[data-test=lang-trigger]",
+      )!;
+      const button = trigger.shadowRoot!.querySelector("button")!;
+      button.focus();
+      await userEvent.keyboard("{Shift>}{Tab}{/Shift}{Tab}");
+      expect(trigger.shadowRoot!.activeElement).toBe(button);
+      expect(button.matches(":focus-visible")).toBe(true);
+      const style = getComputedStyle(button);
+      expect(style.outlineStyle).not.toBe("none");
+      expect(parseFloat(style.outlineWidth)).toBeGreaterThan(0);
+      const reach = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+      const box = button.getBoundingClientRect();
+      const ring = {
+        left: box.left - reach,
+        right: box.right + reach,
+        top: box.top - reach,
+        bottom: box.bottom + reach,
+      };
+      const popup = menuPopup(el);
+      expect(getComputedStyle(popup).overflowX, "the menu clips what spills past it").not.toBe(
+        "visible",
+      );
+      let clipper: Element = button;
+      while (clipper !== popup) {
+        clipper = clipper.parentElement ?? (clipper.parentNode as ShadowRoot | null)?.host ?? popup;
+        const clip = getComputedStyle(clipper);
+        const at = clipper.getBoundingClientRect();
+        const inner = {
+          left: at.left + clipper.clientLeft,
+          right: at.left + clipper.clientLeft + clipper.clientWidth,
+          top: at.top + clipper.clientTop,
+          bottom: at.top + clipper.clientTop + clipper.clientHeight,
+        };
+        const label = `${clipper.localName}[data-test=${clipper.getAttribute("data-test")}]`;
+        if (clip.overflowX !== "visible") {
+          expect(ring.left, `${label} keeps the outline's start`).toBeGreaterThanOrEqual(
+            inner.left - 0.5,
+          );
+          expect(ring.right, `${label} keeps the outline's end`).toBeLessThanOrEqual(
+            inner.right + 0.5,
+          );
+        }
+        if (clip.overflowY !== "visible") {
+          expect(ring.top, `${label} keeps the outline's top`).toBeGreaterThanOrEqual(
+            inner.top - 0.5,
+          );
+          expect(ring.bottom, `${label} keeps the outline's bottom`).toBeLessThanOrEqual(
+            inner.bottom + 0.5,
+          );
+        }
+      }
     });
   },
 );

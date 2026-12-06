@@ -67,9 +67,14 @@ export const accountMenuStyles = css`
   }
 
   /* The menu gives its buttons --wt-space-4 of end padding; pulling the button out by that much
-     ends its arrow where the Theme bar ends and keeps the whole button pressable. */
+     ends its arrow where the Theme bar ends and keeps the whole button pressable. Its end then
+     meets the menu's clipping edge, so its focus outline is drawn inside it. */
   [data-test="language-row"] wt-language-chooser {
     margin-inline-end: calc(-1 * var(--wt-space-4));
+  }
+
+  [data-test="language-row"] wt-language-chooser::part(trigger):focus-visible {
+    outline-offset: calc(-1 * var(--wt-focus-offset));
   }
 `;
 
