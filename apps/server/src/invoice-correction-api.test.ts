@@ -605,6 +605,8 @@ describe("GET /api/invoice-corrections", () => {
     const zoned = (await list(zonedTill.cookie)) as unknown as typeof answer;
     expect(zoned.json.waitingRefunds.map((refund) => refund.saleId)).not.toContain(saleId);
     await serveOnly(venue.zoneId);
+    const allowed = (await list(zonedTill.cookie)) as unknown as typeof answer;
+    expect(allowed.json.waitingRefunds.map((refund) => refund.saleId)).toContain(saleId);
   });
 
   it("names each correction's invoice by its number", async () => {
