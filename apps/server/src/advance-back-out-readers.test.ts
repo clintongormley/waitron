@@ -394,6 +394,29 @@ describe("§1's example, €55.00 given back on the table's ticket", () => {
     ]);
   });
 
+  it("Find a bill's Bills tab lists the deposit under the table's ticket only, never as a row of its own", async () => {
+    const billId = await placedAtCounter("Burger", "Salad", "Bottle of wine", "Bottle of wine");
+    const advanceId = await advance(billId, "22.00");
+    await payRest(billId, "49.50");
+    const saleId = await restId(billId);
+    await giveBack(saleId, "55.00");
+
+    const listed = await inTx(venue(), async (tx) => {
+      const rows = [];
+      for (let page = 0; ; page++) {
+        const found = await readFindBills(
+          tx,
+          parseBillsQuery(new URLSearchParams({ page: String(page) })),
+        );
+        rows.push(...found.rows);
+        if (found.rows.length < found.pageSize) return rows;
+      }
+    });
+    expect(
+      listed.filter((row) => row.saleId === advanceId || row.workingOrderId === billId),
+    ).toEqual([expect.objectContaining({ workingOrderId: billId, saleId, paid: "16.50" })]);
+  });
+
   it("Find a bill reads the money given back on a bill's ticket from the ticket's corrections by index, never through every refund", async () => {
     const billId = await placedAtCounter("Burger", "Salad", "Bottle of wine", "Bottle of wine");
     await advance(billId, "22.00");

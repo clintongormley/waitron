@@ -78,16 +78,15 @@ function findBillsRelation(
           then bp.applied - coalesce((select sum(br.applied_amount) from refunds br
             where br.bill_payment_id = bp.id and br.state = 'completed'),0)
           else a.total + coalesce((select sum(ac.total) from sales ac where ${correctivesOf(sql`ac`, sql`a.id`)}),0) end`;
-  // What the ticket's filed corrections gave back from other sales' payments (an advance's it took
-  // off). Corrections open only on a settled ticket, so `original_sale_id` is the ticket itself,
-  // even when staff pressed on the full invoice it was made into. The unary `+` keeps SQLite from
-  // reading every completed refund through the refunds' state index.
-  const fromOtherPayments = sql`(select coalesce(sum(tr.applied_amount),0) from invoice_corrections ic
+  // What the ticket's filed corrections gave back, from its own payments or an advance's it took
+  // off. A correction opens only on a settled sale (`invoice_correction.not_settled`), and Give
+  // money back on a full invoice opens it on the receipt it was made from (`correctionSaleOf`), so
+  // `original_sale_id` is the ticket itself. The unary `+` keeps SQLite from reading every
+  // completed refund through the refunds' state index.
+  const givenBack = sql`(select coalesce(sum(tr.applied_amount),0) from invoice_corrections ic
           join invoice_correction_refunds icr on icr.invoice_correction_id = ic.id
           join refunds tr on tr.id = icr.tender_refund_id
-          join tenders t on t.id = tr.tender_id
-          where ic.original_sale_id = s.id and ic.state = 'filed' and +tr.state = 'completed'
-            and (tr.sale_id is not s.id or t.sale_id <> s.id))`;
+          where ic.original_sale_id = s.id and ic.state = 'filed' and +tr.state = 'completed')`;
   return sql`with facts as (
     select wo.id, wo.opened_at, wo.order_number, wo.party_id,
       case when ud.id is null then wo.bill_name else coalesce(wo.bill_name, wo.label) end as bill_name,
@@ -112,12 +111,7 @@ function findBillsRelation(
       case when exists(select 1 from sale_settlements settled where settled.sale_id = s.id) then
         (select coalesce(sum(t.amount - t.tip_amount),0) from tenders t where t.sale_id = s.id)
         + ${takenOff}
-        - (select coalesce(sum(tr.applied_amount),0) from refunds tr
-          join tenders t on t.id = tr.tender_id
-          join invoice_correction_refunds icr on icr.tender_refund_id = tr.id
-          join invoice_corrections ic on ic.id = icr.invoice_correction_id
-          where tr.sale_id = s.id and t.sale_id = s.id and tr.state = 'completed' and ic.state = 'filed')
-        - ${fromOtherPayments}
+        - ${givenBack}
       else (select coalesce(sum(${paymentHolds}),0)
         from bill_payments bp
         left join bill_advances ba on ba.bill_payment_id = bp.id
