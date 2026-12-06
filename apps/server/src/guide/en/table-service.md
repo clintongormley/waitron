@@ -289,7 +289,7 @@ dates. The buttons beside it show one
 person's sales or one kind, such as refunds. Above the sales, a strip counts the bills guests left
 without paying and the counter orders not yet finished: tap it and choose one to open it. Refunds not
 yet finished, and card refunds still waiting for the card company, sit in a strip of their own above
-it: tap it and choose one to carry on.
+it, oldest first, whatever day they were made: tap it and choose one to carry on.
 
 On a handheld, tap a table shortcut beside **More** to open that table. Use the back arrow on the
 table order to return to **Find a bill**.

@@ -7569,8 +7569,7 @@ only under Testing on Demo or Preparation installs with the existing station per
 keep Stations off their navigation; prep station displays retain their own fixed primary screen. Find a
 bill opens the finished sales, with a strip of unpaid bills and counter orders above them and a strip of
 refunds under way above that. Its Back returns to the device's home screen without replacing
-the basket, and reads "Back to counter" only where that home is Counter; elsewhere it reads "Back".
-The Pass, the station screen and My schedule label their Back the same way. Back from a transaction receipt
+the basket, and reads "Back" whatever that home is. Back from a transaction receipt
 reads again every page of sales shown, with the same search, days, staff and kind. On a handheld or
 a till with no counter zones, a presented counter bill opens Find a bill's collecting
 dialog on what it owes, and a parked one opens the pay window, on the whole bill on a handheld
