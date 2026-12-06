@@ -5356,7 +5356,7 @@ menu pads both rows `--wt-space-2` by `--wt-space-3`, as its other rows, and pul
 out by its `--wt-space-4` end padding, so its arrow ends where the Theme bar ends. The button's end
 then meets the menu's clipping edge, so its keyboard focus outline is drawn inside the button
 (`outline-offset: calc(-1 * var(--wt-focus-offset))` on the chooser's `trigger` part). Pinned by
-`apps/till/src/widgets/till-shell.theme-row.test.ts`, the account-menu Theme-row cases in
+`apps/till/src/widgets/till-shell.theme-row.test.ts`, the account-menu Theme-row and language-button focus-outline cases in
 `apps/dashboard/src/dashboard-app.theme.test.ts`, the layout cases in
 `packages/ui/src/theme-choices.test.ts` and the Floor More language case in
 `apps/till/src/widgets/till-shell.device-zones.test.ts`: label size, colour and start, the bar's end

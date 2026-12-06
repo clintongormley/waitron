@@ -487,7 +487,7 @@ function languageArrow(el: DashboardApp): Element {
 }
 
 it.each([1280, 390])(
-  "at %ipx, the account menu's Theme row looks like its Language row, its language arrow ends where the Theme bar ends, and adds no line under it",
+  "at %ipx, the account menu's Theme row looks like its Language row, its language arrow ends where the Theme bar ends, its language button still takes a press 16px past the arrow, and adds no line under it",
   async (width) => {
     const { el, host } = await mountApp(signedInApi("en-GB"));
     await atViewport(host, width, async () => {
@@ -562,7 +562,11 @@ it.each(
       );
       let clipper: Element = button;
       while (clipper !== popup) {
-        clipper = clipper.parentElement ?? (clipper.parentNode as ShadowRoot | null)?.host ?? popup;
+        clipper =
+          clipper.assignedSlot ??
+          clipper.parentElement ??
+          (clipper.parentNode as ShadowRoot | null)?.host ??
+          popup;
         const clip = getComputedStyle(clipper);
         const at = clipper.getBoundingClientRect();
         const inner = {
