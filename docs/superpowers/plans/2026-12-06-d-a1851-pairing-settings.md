@@ -17,8 +17,9 @@ list and editor, the dedicated guide and print-agent wording are later slices.
   `#matchedAsks` entry beside its `createdAt`. Show a decorative check and “{number} matches.”
   when the current request has that entry. Move focus to Name after a fresh match. Reuse the
   existing `wt-input`, `wt-modal`, form feedback, save request and draft. Keep the Add a device
-  underlay out of view in settings, with Back restoring it. Keep the medium dialog's scrolling
-  body for long lists, keep Edit's combobox, and reuse the Name field between Pair and Edit.
+  underlay out of view in settings, with Back restoring it. Size the settings dialog to its
+  content, within the viewport, and keep the footer visible while the body scrolls. Keep Edit's
+  combobox and reuse the Name field between Pair and Edit.
   Reuse the returning-device hint in settings. Update the identity fields comment for the
   separate profile controls.
 - [ ] Extract the labelled radio-row markup and token styles from `widgets/device-profile-kitchen.ts`

@@ -28,10 +28,15 @@ export const radioChoiceStyles = css`
     display: block;
   }
   .radio-choice.boxed {
-    padding: var(--wt-space-2) var(--wt-space-3);
+    gap: var(--wt-space-3);
+    padding: var(--wt-space-3) var(--wt-space-4);
     border: var(--wt-field-line-width) solid var(--wt-color-border);
     border-radius: var(--wt-radius-md);
     overflow-wrap: anywhere;
+  }
+  .radio-choice.boxed .hint {
+    margin: 0;
+    font-size: var(--wt-font-size-sm);
   }
   .radio-choice.boxed:has(:checked) {
     border-color: var(--wt-color-primary);

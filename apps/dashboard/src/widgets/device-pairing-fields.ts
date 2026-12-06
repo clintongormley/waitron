@@ -8,6 +8,9 @@ import { radioChoiceStyles, renderRadioChoices } from "./radio-choice-row.js";
 export const devicePairingStyles = [
   radioChoiceStyles,
   css`
+    .pair-fields > wt-input {
+      --wt-field-max-width: none;
+    }
     .pair-match {
       --wt-action-native-icon-color: var(--wt-color-success);
       display: flex;
@@ -30,6 +33,9 @@ export const devicePairingStyles = [
       padding: 0;
       font-weight: var(--wt-font-weight-bold);
     }
+    .pair-choices .radio-choice:has([aria-invalid="true"]) {
+      border-color: var(--wt-color-danger);
+    }
   `,
 ];
 
@@ -37,7 +43,7 @@ export function renderPairMatch(number: string | undefined) {
   return number === undefined
     ? nothing
     : html`<p class="pair-match" role="status" data-test="pair-match">
-        <wt-icon name="check" aria-hidden="true"></wt-icon>
+        <wt-icon name="check" size="lg" aria-hidden="true"></wt-icon>
         ${fill("devices.join_match_confirmed", { number })}
       </p>`;
 }
@@ -51,6 +57,7 @@ export function renderPairProfileChoices(
 ): TemplateResult {
   return html`<fieldset class="pair-choices" data-test="pair-profile">
     <legend>${t("devices.join_profile_question")}</legend>
+    ${renderGroupError("pair-profile", error)}
     ${renderRadioChoices({
       name: "profileId",
       selected,
@@ -65,6 +72,5 @@ export function renderPairProfileChoices(
       required: true,
       onChoice,
     })}
-    ${renderGroupError("pair-profile", error)}
   </fieldset>`;
 }

@@ -1148,10 +1148,14 @@ export class DevicesScreen extends LitElement {
   }
 
   /** The checks Pair and Edit share, which hold the action disabled once a submission was tried. */
-  #identityErrors(attempted: boolean, values: { name: string; profileId: string }): IdentityErrors {
+  #identityErrors(
+    attempted: boolean,
+    values: { name: string; profileId: string },
+    missingProfile = t("devices.join_pick_profile"),
+  ): IdentityErrors {
     return {
       name: attempted && values.name.trim() === "" ? t("form.name_required") : "",
-      profile: attempted && values.profileId === "" ? t("devices.join_pick_profile") : "",
+      profile: attempted && values.profileId === "" ? missingProfile : "",
     };
   }
 
@@ -1164,12 +1168,16 @@ export class DevicesScreen extends LitElement {
   }
 
   #ownErrors(): IdentityErrors {
-    return this.#identityErrors(this.#pairFeedback.attempted, {
-      name: this.pairName,
-      profileId: this.deviceProfiles.some(({ id }) => id === this.chosenProfileId)
-        ? this.chosenProfileId
-        : "",
-    });
+    return this.#identityErrors(
+      this.#pairFeedback.attempted,
+      {
+        name: this.pairName,
+        profileId: this.deviceProfiles.some(({ id }) => id === this.chosenProfileId)
+          ? this.chosenProfileId
+          : "",
+      },
+      t("devices.join_profile_required"),
+    );
   }
 
   #pairErrors(): IdentityErrors {
@@ -2217,9 +2225,8 @@ export class DevicesScreen extends LitElement {
     const own = this.#ownErrors();
     const blocked = Object.values(own).some((error) => error !== "");
     return html`<wt-modal
-      class=${settings ? nothing : "pairing-dialog"}
+      class="pairing-dialog"
       size="standard"
-      height=${settings ? "medium" : nothing}
       data-test="pair-modal"
       heading=${fill("devices.pair_title", { name: waitingName(request) })}
       .open=${true}

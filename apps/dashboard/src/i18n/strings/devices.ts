@@ -63,6 +63,7 @@ export const catalanDevices = {
   "devices.join_match_prompt": "Toca el número que mostra {name}.",
   "devices.join_match_confirmed": "El número {number} coincideix.",
   "devices.join_profile_question": "Per a què es farà servir?",
+  "devices.join_profile_required": "No s’ha triat cap perfil.",
   "devices.join_choice_label": "Número {number}",
   "devices.delete_heading": "Vols eliminar el dispositiu?",
   "devices.delete_refusals": "Per què no es pot eliminar",
@@ -318,6 +319,7 @@ export const valencianDevices = {
   "devices.add_title": "Afig un dispositiu",
   "devices.join_match_confirmed": "El número {number} coincidix.",
   "devices.join_profile_question": "Per a què s’usarà?",
+  "devices.join_profile_required": "No s’ha triat cap perfil.",
   "devices.window_open":
     "Els dispositius poden demanar l’aparellament mentre esta finestra estiga oberta.",
   "devices.add_hint":
