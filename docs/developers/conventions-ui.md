@@ -90,8 +90,9 @@ exceptions and leaves its listed product fixes open.
 
 ## New or changed forms use the shared UI contract in `docs/developers/design-system.md` → Forms
 
-Mark required fields visibly. On an invalid submission, explain each error beside its field and
-keep the action disabled until the form's checks pass. A form is long if a field can be out of
+Mark required fields visibly. On an invalid submission, explain each error beside its field
+(owner, 2026-09-30, C97) and keep the action disabled until the form's checks pass. Keep the top
+free of a validation summary (owner, 2026-09-28). A form is long if a field can be out of
 view of its submit button at 390 px. In a long form, include the number of invalid fields in one
 localized line above the buttons (owner, 2026-12-06, A1888, planned for cut 2). A short form uses
 inline field errors. The footer also reports a request refusal that has no field to mark. Use the `wt-form-actions` in the footer slot when the

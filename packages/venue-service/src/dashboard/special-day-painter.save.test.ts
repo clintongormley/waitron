@@ -475,6 +475,26 @@ describe("a live refresh that takes away a department or zone with edits", () =>
     });
   });
 
+  it("keeps the dropped-edit notice beside Save when the Name has a local error", async () => {
+    const { painter, writes } = await mount({
+      refusals: [{ code: "special_day.invalid", params: { field: "name" } }],
+    });
+    await paintOldBar(painter);
+    await save(painter, writes);
+    const name =
+      painter.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input[name=name]")!;
+    name.dispatchEvent(
+      new CustomEvent("wt-change", { detail: { value: "" }, bubbles: true, composed: true }),
+    );
+    await settle(painter);
+
+    painter.model = painterModel();
+    await settle(painter);
+    expect(name.error).toBe(t("prep.name_required"));
+    expect(frame(painter).refusal).toBe("Old bar is no longer active; its changes were dropped.");
+    expect(saveButton(painter).disabled).toBe(true);
+  });
+
   it("a zone whose department is made inactive is dropped under the department's name", async () => {
     const { painter } = await mount();
     painter.model = oldBarActive();

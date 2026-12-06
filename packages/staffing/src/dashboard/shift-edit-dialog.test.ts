@@ -161,6 +161,20 @@ it("marks missing fields after an invalid attempt, then lets a server refusal re
   expect(field("area").error).toBe("");
   expect(field("endsAt").error).toBe("");
 });
+it("keeps a shift request refusal visible when an edit marks a field", async () => {
+  const api = await mount();
+  await change("endsAt", "18:00");
+  api.updateRotaShift.mockRejectedValueOnce({ code: "staffing.invalid" });
+  button("save").click();
+  const footer = el.shadowRoot!.querySelector("wt-form-actions")!;
+  await expect.poll(() => footer.error).toBe("Some of the details are not valid");
+  expect(button("save").disabled).toBe(false);
+
+  await change("endsAt", "");
+  expect(field("endsAt").error).toBeTruthy();
+  expect(footer.error).toBe("Some of the details are not valid");
+  expect(button("save").disabled).toBe(true);
+});
 it("asks before deletion and before changing an open swap's person or time", async () => {
   const api = await mount(true, true);
   await change("endsAt", "18:00");
