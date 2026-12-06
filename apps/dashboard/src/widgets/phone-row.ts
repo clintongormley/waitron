@@ -53,7 +53,8 @@ export class PhoneRows implements ReactiveController {
 }
 
 /** For a host whose `wt-data-table` draws `phoneRow` cells, with `wrap-to-fit` while narrow so a
- * long word wraps rather than widening the table; the table keeps its headings for screen readers. */
+ * long word wraps rather than widening the table. Include `phone-row-cell` in `rowCellParts` so
+ * only the summary takes horizontal padding and the menu fits its button. */
 export const phoneRowStyles = css`
   :host([phone-rows]) wt-data-table[wrap-to-fit] {
     --wt-table-cell-padding-inline: var(--wt-space-4);

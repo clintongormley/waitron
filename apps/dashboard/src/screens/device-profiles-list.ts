@@ -120,17 +120,10 @@ function zonesSummary(
 function stationSummary(context: DeviceProfilesList, ids: readonly string[] | null): string {
   if (ids?.length && context.stations === null && !context.stationsUnavailable)
     return t("device_profiles.scope_loading").toLocaleLowerCase(currentLocale());
+  const stations = context.stationsUnavailable ? null : context.stations;
   return namedScope(
     ids,
-    (id) => {
-      const station = context.stationsUnavailable
-        ? undefined
-        : context.stations?.find((station) => station.id === id);
-      if (!station) return undefined;
-      return station.active
-        ? station.name
-        : `${station.name} (${t("device_profiles.zone_disabled_mark")})`;
-    },
+    (id) => stations?.find((station) => station.id === id)?.name,
     STATIONS,
     true,
   );

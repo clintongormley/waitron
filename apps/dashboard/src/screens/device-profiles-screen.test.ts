@@ -525,7 +525,7 @@ describe("device-profiles-screen list mode", () => {
     const grill: Station = {
       id: "grill",
       name: "Grill",
-      active: false,
+      active: true,
       isDefault: true,
       showsRestOfOrder: false,
       warmAfterMinutes: 5,
@@ -559,9 +559,33 @@ describe("device-profiles-screen list mode", () => {
     expect(scope()).toBe("Station: loading… · Pass: every station, every zone");
     finishStations([grill]);
     await flush(el);
-    expect(scope()).toBe("Station: Grill (Deleted) · Pass: every station, every zone");
+    expect(scope()).toBe("Station: Grill · Pass: every station, every zone");
     expect(root.querySelector('[data-test="profile-caps-p2"]')!.textContent).toBe(
       "Mark ready · Hand over",
+    );
+  });
+
+  it.each([
+    ["listProfileKitchenScreens", "Unavailable"],
+    ["listStations", "Station: unavailable"],
+  ] as const)("shows unavailable kitchen scope when %s fails", async (read, scope) => {
+    const before = currentLocale();
+    onTestFinished(() => setLocale(before));
+    setLocale("en-GB");
+    const kitchen = profiles[1]!;
+    const el = await mount(
+      stubApi({
+        listDeviceProfiles: async () => [kitchen],
+        listProfileKitchenScreens: async () => [
+          { profileId: kitchen.id, screens: { station: { stationIds: ["grill"], zoneIds: null } } },
+        ],
+        [read]: async () => {
+          throw { code: "server.internal" };
+        },
+      }),
+    );
+    expect(profileListRoot(el).querySelector('[data-test="profile-scope-p2"]')!.textContent).toBe(
+      scope,
     );
   });
 

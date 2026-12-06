@@ -255,6 +255,7 @@ describe.each(["light", "dark"] as const)("device-profiles-screen a11y (%s theme
     link.focus();
     await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
     const focused = table.shadowRoot!.activeElement!;
+    expect(focused).toBe(table.shadowRoot!.querySelector('[part="column-sort-name"]'));
     expect(focused.getBoundingClientRect().left).toBeGreaterThanOrEqual(0);
     const scope = t("device_profiles.every_zone_venue");
     expect(row.textContent).not.toContain(scope);
