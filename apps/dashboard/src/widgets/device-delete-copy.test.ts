@@ -173,11 +173,11 @@ describe("the device payment-in-progress message", () => {
   it("reads for any action, not only a profile change", () => {
     setLocale("en");
     expect(codeMessage("device.payment_in_progress")).toBe(
-      "A payment on this device is still in progress. Try again once it finishes or is cancelled",
+      "A payment on this device is still in progress.",
     );
     setLocale("es");
     expect(codeMessage("device.payment_in_progress")).toBe(
-      "Hay un pago en curso en este dispositivo. Vuelve a intentarlo cuando termine o se cancele",
+      "Hay un pago en curso en este dispositivo.",
     );
   });
 });
