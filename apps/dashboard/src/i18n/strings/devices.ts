@@ -60,8 +60,6 @@ export const catalanDevices = {
   "devices.join_loading": "Carregant els números…",
   "devices.join_pick_profile": "Tria un perfil",
   "devices.join_match_prompt": "Toca el número que mostra {name}.",
-  "devices.join_one_try":
-    "Només tens un intent. Si {name} no mostra cap d’aquests números, prem {deny}: pot ser que no sigui el teu dispositiu.",
   "devices.join_choice_label": "Número {number}",
   "devices.delete_heading": "Vols eliminar el dispositiu?",
   "devices.delete_refusals": "Per què no es pot eliminar",
@@ -298,8 +296,6 @@ export const valencianDevices = {
   "devices.add_title": "Afig un dispositiu",
   "devices.window_open":
     "Els dispositius poden demanar l’aparellament mentre esta finestra estiga oberta.",
-  "devices.join_one_try":
-    "Només tens un intent. Si {name} no mostra cap d’estos números, prem {deny}: pot ser que no siga el teu dispositiu.",
   "devices.add_hint":
     "Escaneja el codi amb la càmera del dispositiu, o obri {address} en el seu navegador i demana l’aparellament.",
   "devices.qr_alt": "Codi QR amb l’adreça per aparellar un dispositiu",

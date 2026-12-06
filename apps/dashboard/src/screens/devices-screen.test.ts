@@ -4244,18 +4244,16 @@ describe("add a device", () => {
     );
     await vi.waitFor(() => expect(q(el, "[data-choice]")).not.toBeNull());
     expect(api.joinChallenge).toHaveBeenCalledExactlyOnceWith("r1");
-    expect(text(el, "[data-test=pair-modal] #pair-prompt")).toBe(
+    const instructions = el.shadowRoot!.querySelectorAll("[data-test=pair-modal] > p");
+    expect(Array.from(instructions, (paragraph) => paragraph.textContent.trim())).toEqual([
       t("devices.join_match_prompt").replace("{name}", "Bar 1"),
-    );
+    ]);
     const buttons = [...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-choice]")];
     expect(buttons.map((b) => b.getAttribute("data-choice"))).toEqual(CHOICES);
     expect(buttons.map((b) => b.getAttribute("size"))).toEqual(["lg", "lg", "lg"]);
     expect(buttons.map((b) => b.getAttribute("aria-label"))).toEqual(
       CHOICES.map((n) => t("devices.join_choice_label").replace("{number}", n)),
     );
-    const denial = q(el, ".number-note strong");
-    expect(denial?.textContent).toBe(t("printers.join_deny"));
-    expect(denial?.parentElement?.textContent).toContain(`${t("printers.join_deny")}:`);
     expect(q(el, "[data-test=pair-name]")).toBeNull();
   });
 

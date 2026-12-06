@@ -12,7 +12,8 @@ agents follow. [Spec, decisions 6–7 and Parts 2–3](../specs/2026-12-04-a1851
   unused state. Under Asking to pair, use `formatRecentMinute` from `date-utils.ts`, as Printers
   does, plus full-size Deny and Pair. Pair is primary only when the list has one waiting row and
   its Pair button is available. Keep the claim and returning-device hints. Use Pair for returning devices too and
-  remove `devices.readd_title`. Name the device and explain the single attempt before answering.
+  remove `devices.readd_title`. Name the device in the number prompt, with just the three choices
+  beneath it (spec decision 12).
 - **Back and Deny.** `#closePair` resets local state. Back requests the modal’s existing close,
   restores focus to the originating Pair button, and keeps the settings draft question. Before a
   match, reopening shows the same numbers. After a match, this login keeps its claim under the

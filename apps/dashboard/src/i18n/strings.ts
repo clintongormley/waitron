@@ -2346,8 +2346,6 @@ export const en = {
   "devices.join_loading": "Loading the numbers…",
   "devices.join_pick_profile": "Choose a profile",
   "devices.join_match_prompt": "Tap the number {name} is showing.",
-  "devices.join_one_try":
-    "You get one try. If {name} shows none of these numbers, press {deny}: it may not be your device.",
   "devices.join_choice_label": "Number {number}",
   "devices.delete_heading": "Delete device?",
   "devices.delete_refusals": "Why it can't be deleted",
@@ -7711,8 +7709,6 @@ export const es: Record<StringKey, string> = {
   "devices.join_loading": "Cargando los números…",
   "devices.join_pick_profile": "Elige un perfil",
   "devices.join_match_prompt": "Pulsa el número que muestra {name}.",
-  "devices.join_one_try":
-    "Solo tienes un intento. Si {name} no muestra ninguno de estos números, pulsa {deny}: puede que no sea tu dispositivo.",
   "devices.join_choice_label": "Número {number}",
   "devices.delete_heading": "¿Eliminar el dispositivo?",
   "devices.delete_refusals": "Por qué no se puede eliminar",

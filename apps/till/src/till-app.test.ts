@@ -3413,7 +3413,7 @@ describe("till-app", () => {
   });
 
   it.each(["edited", "reverted", "submitted"] as const)(
-    "the real enrolment approval link leaves %s input to native document navigation",
+    "applies native leave protection to %s enrolment input and links only after submission",
     async (state) => {
       const { el } = await mountApp({
         getDeviceIdentity: vi.fn().mockRejectedValue({ code: "device.unauthorized" }),
@@ -3443,22 +3443,24 @@ describe("till-app", () => {
         await expect
           .poll(() => screen.shadowRoot!.querySelector("[data-number]")?.textContent?.trim())
           .toBe("47");
+        const link = screen.shadowRoot!.querySelector<HTMLAnchorElement>("[data-approval-guide]")!;
+        expect(link.pathname).toBe("/devices");
+        const click = new MouseEvent("click", { bubbles: true, composed: true, cancelable: true });
+        let browserDefault = false;
+        const blockNavigation = (event: MouseEvent) => {
+          browserDefault = !event.defaultPrevented;
+          event.preventDefault();
+        };
+        document.addEventListener("click", blockNavigation, { once: true });
+        try {
+          link.dispatchEvent(click);
+        } finally {
+          document.removeEventListener("click", blockNavigation);
+        }
+        expect(browserDefault).toBe(true);
+      } else {
+        expect(screen.shadowRoot!.querySelector("[data-approval-guide]")).toBeNull();
       }
-      const link = screen.shadowRoot!.querySelector<HTMLAnchorElement>("[data-approval-guide]")!;
-      expect(link.pathname).toBe("/devices");
-      const click = new MouseEvent("click", { bubbles: true, composed: true, cancelable: true });
-      let browserDefault = false;
-      const blockNavigation = (event: MouseEvent) => {
-        browserDefault = !event.defaultPrevented;
-        event.preventDefault();
-      };
-      document.addEventListener("click", blockNavigation, { once: true });
-      try {
-        link.dispatchEvent(click);
-      } finally {
-        document.removeEventListener("click", blockNavigation);
-      }
-      expect(browserDefault).toBe(true);
       expect(el.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
       const unload = new Event("beforeunload", { cancelable: true });
       window.dispatchEvent(unload);

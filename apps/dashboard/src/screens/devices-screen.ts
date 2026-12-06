@@ -442,13 +442,6 @@ export class DevicesScreen extends LitElement {
         font-size: calc(var(--wt-font-size-xl) * 2);
         font-variant-numeric: tabular-nums;
       }
-      .number-note {
-        margin: var(--wt-space-3) 0 0;
-        padding: var(--wt-space-3);
-        border: 1px solid var(--wt-color-border);
-        border-radius: var(--wt-radius-md);
-        background: var(--wt-color-bg);
-      }
       .error {
         color: var(--wt-color-danger);
         margin-top: var(--wt-space-3);
@@ -2055,7 +2048,6 @@ export class DevicesScreen extends LitElement {
         ? html`<p class="hint">${t("devices.join_loading")}</p>`
         : html``;
     const name = request.label;
-    const [beforeDeny, afterDeny] = t("devices.join_one_try").split("{deny}");
     return html`<p id="pair-prompt">${fill("devices.join_match_prompt", { name })}</p>
       <div class="choices" role="group" aria-labelledby="pair-prompt">
         ${this.choices.map(
@@ -2071,10 +2063,7 @@ export class DevicesScreen extends LitElement {
               >${number}</wt-button
             >`,
         )}
-      </div>
-      <p class="number-note">
-        ${beforeDeny?.replace("{name}", () => name)}<strong>${t("printers.join_deny")}</strong>${afterDeny}
-      </p>`;
+      </div>`;
   }
 
   /** The name, profile and kitchen screen fields that Pair's settings step and the Edit dialog share. */
