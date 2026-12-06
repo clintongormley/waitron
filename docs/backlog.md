@@ -472,9 +472,9 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   (`apps/till/src/widgets/bill-pay-dialog.ts`, `wholeAsPrinted`). Lane E (watcher, 2026-12-06).
 
 - **A1849. Device profiles page redesign** (owner, 2026-12-04, approved over mock-ups). Apply the
-  Printers tab’s first-column pin to the other wide shared tables. The list needs "Used by" and a way to resolve an
-  in-use delete. The kitchen profile, phone layout, wording and shared style changes
-  remain open. Lane D; [spec](superpowers/specs/2026-12-04-a1849-device-profiles-redesign-design.md).
+  Printers tab’s first-column pin to the other wide shared tables. The Device profiles list needs
+  "Used by" links and a way to resolve an in-use delete (part 4b). The kitchen profile, remaining
+  phone and wording work, and shared style changes are open. Lane D; [spec](superpowers/specs/2026-12-04-a1849-device-profiles-redesign-design.md).
 
 - **A1851. Devices page and pairing a device** (owner, 2026-12-04, approved over mock-ups).
   Finish the device’s Start over and paired screens and the dashboard’s pairing settings and success

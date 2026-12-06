@@ -1,12 +1,11 @@
-import { invalidFieldsMessage, QueryController, tableNoMatches } from "@waitron/dashboard-kit";
+import { invalidFieldsMessage, QueryController } from "@waitron/dashboard-kit";
 import { compareLabels } from "@waitron/shared";
-import type { DataTableColumn, WtDataTable } from "@waitron/ui/src/components/wt-data-table.js";
+import type { WtDataTable } from "@waitron/ui/src/components/wt-data-table.js";
 import { dashboardQuery } from "../api/live-queries.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
-  rowActionTail,
   submitOnEnter,
   parseDecimalInput,
   baseStyles,
@@ -16,7 +15,6 @@ import {
   saveActionState,
   type DraftScope,
   type LeaveCoordinator,
-  encodePathSegment,
 } from "@waitron/ui";
 import { renderSwitchGroup } from "../widgets/device-profile-switch-group.js";
 import { renderDeviceProfileWhere } from "../widgets/device-profile-where.js";
@@ -27,6 +25,8 @@ import {
   renderProfilePurpose,
 } from "../widgets/device-profile-purpose.js";
 import { DeviceProfilesAddress } from "./device-profiles-address.js";
+import { deviceProfilesListStyles, renderDeviceProfilesTable } from "./device-profiles-list.js";
+import { PhoneRows } from "../widgets/phone-row.js";
 import {
   renderDeviceProfileKitchenScreens,
   renderTillKitchenChoice,
@@ -244,6 +244,12 @@ const TILL_ORDERS = [
 ] as const;
 const TILL_STAFF = ["clock-in", "show-schedule"] as const;
 const TILL_ALL_SCREENS = ["prepare-orders", "hand-over-orders"] as const;
+const TILL_CAPABILITY_ORDER = [
+  ...TILL_ORDERS,
+  ...TILL_STAFF,
+  "run-the-pass",
+  ...TILL_ALL_SCREENS,
+] as const;
 const TILL_CAPABILITY_LABELS: Partial<Record<CapabilityFlag, StringKey>> = {
   "integrated-card-payment": "device_profiles.till.connected_card",
   "close-deferred": "device_profiles.till.pay_later",
@@ -639,6 +645,7 @@ export class DeviceProfilesScreen extends LitElement {
     profilePurposeStyles,
     baseStyles,
     profileEquipmentStyles,
+    ...deviceProfilesListStyles,
     pageTitleStyles,
     css`
       :host {
@@ -669,9 +676,6 @@ export class DeviceProfilesScreen extends LitElement {
       }
       .list-heading .title {
         margin: 0;
-      }
-      wt-data-table::part(profile-summary) {
-        white-space: nowrap;
       }
       .capability-columns {
         display: grid;
@@ -851,6 +855,8 @@ export class DeviceProfilesScreen extends LitElement {
   }
 
   @state() private profiles: DeviceProfile[] = [];
+  @state() private listSearch = "";
+  readonly #phone = new PhoneRows(this);
   @state() private listScopeChoices: ProfileScopeChoices | null = null;
   @state() private listScopeError: string | null = null;
   readonly #listScopeQueries = new QueryController(
@@ -1145,17 +1151,6 @@ export class DeviceProfilesScreen extends LitElement {
             ? t(own)
             : codeMessage(code);
     return { field, sentence };
-  }
-
-  #capabilitySummary(capabilities: string[], compact = false): string {
-    const known = CAPABILITY_FLAGS.filter((flag) => capabilities.includes(flag));
-    if (known.length === 0) return t("device_profiles.no_capabilities");
-    const labels = known
-      .slice(0, compact ? 2 : undefined)
-      .map((flag) => t(`device_profiles.capability.${flag}` as StringKey));
-    if (compact && known.length > 2)
-      labels.push(fill("device_profiles.more_capabilities", { count: String(known.length - 2) }));
-    return labels.join(", ");
   }
 
   // ── The form's own checks ────────────────────────────────────────────────────────────────────────
@@ -2171,105 +2166,6 @@ export class DeviceProfilesScreen extends LitElement {
 
   // ── Renderers ────────────────────────────────────────────────────────────────────────────────────
 
-  #scopeSummary(profile: DeviceProfile): string {
-    if (isSharedDisplay(profile.formFactor)) return t("device_profiles.scope_kitchen");
-    const choices = this.listScopeChoices;
-    if (this.listScopeError !== null) return t("device_profiles.scope_unavailable");
-    if (choices === null) return t("device_profiles.scope_loading");
-    const department = choices.departments.find(({ id }) => id === profile.departmentId);
-    if (!department) return t("device_profiles.department_unavailable");
-    if (profile.allowedZoneIds === null)
-      return `${department.name} · ${t("device_profiles.all_zones")}`;
-    const zones = profile.allowedZoneIds.map((id) => {
-      const zone = choices.zones.find(
-        (zone) => zone.id === id && zone.departmentId === department.id,
-      );
-      return zone === undefined
-        ? undefined
-        : zone.active
-          ? zone.name
-          : `${zone.name} (${t("device_profiles.zone_disabled_mark")})`;
-    });
-    if (zones.length === 0) return `${department.name} · ${t("device_profiles.no_zones")}`;
-    return zones.some((name) => name === undefined)
-      ? t("device_profiles.scope_unavailable")
-      : `${department.name} · ${zones.join(", ")}`;
-  }
-
-  #columns(): DataTableColumn<DeviceProfile>[] {
-    return [
-      {
-        key: "name",
-        label: t("device_profiles.name"),
-        searchValue: (profile) => profile.name,
-        sortValue: (profile) => profile.name,
-        cell: (profile) =>
-          html`<span part="profile-summary" data-test=${`profile-name-${profile.id}`}
-            >${profile.name}</span
-          >`,
-      },
-      {
-        key: "formFactor",
-        label: t("device_profiles.kind"),
-        searchValue: (profile) => t(`device_profiles.kind.${profile.formFactor}`),
-        cell: (profile) =>
-          html`<span part="profile-summary"
-            >${t(`device_profiles.kind.${profile.formFactor}`)}</span
-          >`,
-      },
-      {
-        key: "scope",
-        label: t("device_profiles.where_serves"),
-        searchValue: (profile) => this.#scopeSummary(profile),
-        cell: (profile) =>
-          html`<span part="profile-summary" data-test=${`profile-scope-${profile.id}`}
-            >${this.#scopeSummary(profile)}</span
-          >`,
-      },
-      {
-        key: "capabilities",
-        label: t("device_profiles.capabilities"),
-        searchValue: (profile) => this.#capabilitySummary(profile.capabilities),
-        cell: (profile) =>
-          html`<span part="profile-summary" data-test=${`profile-caps-${profile.id}`}
-            >${this.#capabilitySummary(profile.capabilities, true)}</span
-          >`,
-      },
-      {
-        key: "actions",
-        label: t("device_profiles.row_actions"),
-        pinned: "end",
-        cell: (profile) =>
-          html`<wt-row-actions
-            align="end"
-            label=${`${t("device_profiles.row_actions")}: ${profile.name}`}
-          >
-            <wt-button
-              icon="menu-edit"
-              data-test=${`edit-${profile.id}`}
-              @click=${() => this.#editFromList(profile.id, true)}
-              >${t("action.edit")}</wt-button
-            >
-            <wt-button
-              icon="menu-copy"
-              data-test=${`duplicate-${profile.id}`}
-              @click=${() => this.#duplicate(profile)}
-              >${t("device_profiles.duplicate")}</wt-button
-            >
-            ${rowActionTail(true, [
-              html`<wt-button
-                icon="menu-delete"
-                variant="danger"
-                data-test=${`delete-${profile.id}`}
-                @click=${(event: Event) => this.#openDelete(profile, event)}
-                >${t("action.delete_dialog")}</wt-button
-              >`,
-            ])}
-          </wt-row-actions>`,
-      },
-    ];
-  }
-
   #renderDeleteDialog(): TemplateResult {
     const target = this.deleteTarget;
     const blocked = this.deleteError === "device_profile.in_use";
@@ -2316,40 +2212,21 @@ export class DeviceProfilesScreen extends LitElement {
           >${t("device_profiles.create")}</wt-button
         >
       </div>
-      <wt-data-table
-        aria-label=${t("device_profiles.title")}
-        searchable
-        searchLabel=${t("device_profiles.search")}
-        noMatchesMessage=${tableNoMatches()}
-        emptyMessage=${t("device_profiles.empty")}
-        viewKey="waitron.device-profiles.table"
-        customiseColumnsLabel=${t("table.customise_columns")}
-        customiseLabel=${t("table.customise")}
-        restoreColumnsLabel=${t("table.restore_columns")}
-        doneLabel=${t("table.done")}
-        moveColumnLabel=${t("table.move_column")}
-        showColumnLabel=${t("table.show_column")}
-        hideColumnLabel=${t("table.hide_column")}
-        alwaysShownColumnLabel=${t("table.column_always_shown")}
-        lastShownColumnLabel=${t("table.column_last_shown")}
-        columnPositionLabel=${t("table.column_position")}
-        filtersLabel=${t("table.filters")}
-        filteredColumnLabel=${t("table.filtered_column")}
-        filtersClearAllLabel=${t("table.filters_clear_all")}
-        filtersCloseLabel=${t("table.filters_close")}
-        filterSearchPlaceholder=${t("categories.combobox_search")}
-        filterNoResultsLabel=${t("categories.combobox_no_results")}
-        sortKey="name"
-        sortDirection="ascending"
-        .rows=${this.profiles}
-        .columns=${this.#columns()}
-        .rowKey=${(profile: DeviceProfile) => profile.id}
-        .rowHref=${(profile: DeviceProfile) => `/device-profiles/profile/${encodePathSegment(profile.id)}`}
-        .rowLinkDraggable=${false}
-        .rowClick=${(profile: DeviceProfile) => this.#editFromList(profile.id)}
-        .rowClickLabel=${(profile: DeviceProfile) => `${t("action.edit")}: ${profile.name}`}
-        .loading=${!this.#profilesRead}
-      ></wt-data-table>
+      ${renderDeviceProfilesTable({
+        profiles: this.profiles,
+        scopeChoices: this.listScopeChoices,
+        scopeUnavailable: this.listScopeError !== null,
+        stations: this.stations,
+        kitchenScreens: this.kitchenScreens,
+        tillCapabilityOrder: TILL_CAPABILITY_ORDER,
+        phone: this.#phone.narrow,
+        loading: !this.#profilesRead,
+        search: this.listSearch,
+        onSearch: (value) => (this.listSearch = value),
+        onEdit: (id, fromMenu) => this.#editFromList(id, fromMenu),
+        onCopy: (profile) => void this.#duplicate(profile),
+        onDelete: (profile, event) => this.#openDelete(profile, event),
+      })}
       ${this.#renderDeleteDialog()}
       ${error ? html`<p class="error" role="alert">${codeMessage(error)}</p>` : nothing}
     `;

@@ -19,6 +19,7 @@ class PhoneRowHost extends LitElement {
   override render() {
     return html`<wt-data-table
       aria-label="Readers"
+      ?wrap-to-fit=${this.phone.narrow}
       .rows=${[{ id: "r" }]}
       .columns=${[
         {

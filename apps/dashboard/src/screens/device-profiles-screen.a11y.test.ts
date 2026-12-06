@@ -180,6 +180,70 @@ describe.each(["light", "dark"] as const)("device-profiles-screen a11y (%s theme
     await expectNoA11yViolations(host);
   });
 
+  it("keeps the profile columns in view beside the desktop navigation", async () => {
+    await page.viewport(1440, 900);
+    onTestFinished(() => page.viewport(1280, 900));
+    const names = [
+      "Terrace by the garden",
+      "Main dining room",
+      "Private dining room",
+      "Bar by the entrance",
+    ];
+    const zones = names.map((name, i) => ({ id: `z${i}`, name, active: true, departmentId: "d1" }));
+    const profile = {
+      ...profiles[0]!,
+      name: "Restaurant and private dining room till",
+      allowedZoneIds: zones.map(({ id }) => id),
+      capabilities: [
+        "take-orders",
+        "take-cash",
+        "integrated-card-payment",
+        "print-receipt",
+        "clock-in",
+      ],
+    };
+    const { el, host } = await mountWidget<DeviceProfilesScreen>(
+      "dashboard-device-profiles-screen",
+      {
+        api: stubApi(venuePrinters, {
+          getProfileScopeChoices: async () => ({ ...scopeChoices, zones }),
+          listDeviceProfiles: async () => [profile],
+        }),
+      },
+      theme,
+    );
+    host.style.width = "1080px";
+    const table = el.shadowRoot!.querySelector("wt-data-table")!;
+    await expect
+      .poll(() => table.shadowRoot!.querySelector("tbody tr")?.textContent)
+      .toContain(names[3]);
+    const scroll = table.shadowRoot!.querySelector<HTMLElement>(".scroll")!;
+    expect(scroll.scrollWidth).toBeLessThanOrEqual(scroll.clientWidth);
+  });
+
+  it("keeps the profile link, its summary and its actions within a phone row", async () => {
+    await page.viewport(390, 844);
+    onTestFinished(() => page.viewport(1280, 900));
+    const { el, host } = await mountWidget<DeviceProfilesScreen>(
+      "dashboard-device-profiles-screen",
+      { api: stubApi() },
+      theme,
+    );
+    const table = el.shadowRoot!.querySelector("wt-data-table")!;
+    await expect
+      .poll(() => table.shadowRoot!.querySelectorAll('tbody tr[data-row-key="p1"] td').length)
+      .toBe(2);
+    const row = table.shadowRoot!.querySelector('tbody tr[data-row-key="p1"]')!;
+    const actions = row.querySelector("wt-row-actions")!;
+    await actions.updateComplete;
+    expect(row.querySelector('a[href="/device-profiles/profile/p1"]')).not.toBeNull();
+    expect(row.textContent).toContain(t("device_profiles.kind.pos"));
+    expect(actions.getBoundingClientRect().right).toBeLessThanOrEqual(390);
+    const scroll = table.shadowRoot!.querySelector<HTMLElement>(".scroll")!;
+    expect(scroll.scrollWidth).toBeLessThanOrEqual(scroll.clientWidth);
+    await expectNoA11yViolations(host);
+  });
+
   it("renders the purpose chooser accessibly", async () => {
     const { el, host } = await mountWidget<DeviceProfilesScreen>(
       "dashboard-device-profiles-screen",

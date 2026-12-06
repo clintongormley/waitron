@@ -11,7 +11,7 @@ import {
 import { page, userEvent } from "vitest/browser";
 import { LiveData } from "@waitron/dashboard-kit";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { chooseOption, tableSearchInput } from "@waitron/ui/src/test-helpers.js";
+import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import "./device-profiles-screen.js";
 import type { DeviceProfilesScreen } from "./device-profiles-screen.js";
@@ -357,9 +357,19 @@ describe("device profile editor tabs", () => {
 });
 
 describe("device-profiles-screen list mode", () => {
+  beforeEach(() => page.viewport(1280, 900));
+
   const capableProfile: DeviceProfile = {
     ...profiles[0]!,
-    capabilities: ["integrated-card-payment", "open-cash-drawer", "clock-in", "take-cash"],
+    capabilities: [
+      "clock-in",
+      "open-cash-drawer",
+      "hand-keyed-card-payment",
+      "integrated-card-payment",
+      "print-receipt",
+      "take-cash",
+      "take-orders",
+    ],
   };
 
   it("shows searchable profile rows with named scope and a short capability summary", async () => {
@@ -386,36 +396,25 @@ describe("device-profiles-screen list mode", () => {
       "Name",
       "Kind of device",
       "Where it serves",
-      "Capabilities",
+      "What it can do",
       "Actions",
     ]);
-    expect(table!.searchable).toBe(true);
+    expect(table!.querySelector('wt-input[slot="toolbar-search"]')).not.toBeNull();
     const root = table!.shadowRoot!;
     expect(root.querySelector('[data-test="profile-scope-p1"]')!.textContent).toBe("Loading…");
     finishNames(scopeChoices);
     await flush(el);
-    expect(root.querySelector('[data-test="profile-scope-p1"]')!.textContent).toContain(
-      "Restaurant",
-    );
-    expect(root.querySelector('[data-test="profile-scope-p1"]')!.textContent).toContain(
-      "All zones",
-    );
+    expect(root.querySelector('[data-test="profile-scope-p1"]')!.textContent).toBe("Every zone");
     expect(root.querySelector('[data-test="profile-scope-p3"]')!.textContent).toContain("Terrace");
     expect(root.querySelector('[data-test="profile-scope-p3"]')!.textContent).not.toContain(
       "Dining room",
     );
-    expect(root.querySelector('[data-test="profile-scope-p2"]')!.textContent).toContain(
-      "Station screens",
-    );
     const summary = root.querySelector('[data-test="profile-caps-p1"]')!.textContent!;
-    expect(summary).toContain("Integrated card payment");
-    expect(summary).toContain("Open cash drawer");
-    expect(summary).toContain("+2 more");
-    expect(summary).not.toContain("Clock in");
+    expect(summary).toBe("Orders · Cash · Cards · Receipts · Cash drawer · +1 more");
     expect(table!.columns.find(({ key }) => key === "actions")!.pinned).toBe("end");
   });
 
-  it("finds capabilities hidden by the short summary and the profile's form factor", async () => {
+  it("shows a capability hidden by the short summary for as long as it matches the search", async () => {
     const before = currentLocale();
     onTestFinished(() => setLocale(before));
     setLocale("en-GB");
@@ -424,15 +423,26 @@ describe("device-profiles-screen list mode", () => {
     );
     const table = el.shadowRoot!.querySelector("wt-data-table");
     expect(table).not.toBeNull();
-    await userEvent.fill(tableSearchInput(table!.shadowRoot!), "Clock in");
-    await table!.updateComplete;
+    const input = table!.querySelector<HTMLElementTagNameMap["wt-input"]>(
+      'wt-input[slot="toolbar-search"]',
+    )!;
+    await input.updateComplete;
+    const search = input.shadowRoot!.querySelector("input")!;
+    await userEvent.fill(search, "Clock in");
+    await flush(el);
     const keys = () =>
       [...table!.shadowRoot!.querySelectorAll<HTMLElement>("tbody tr[data-row-key]")].map(
         (row) => row.dataset.rowKey,
       );
     expect(keys()).toEqual(["p1"]);
-    await userEvent.fill(tableSearchInput(table!.shadowRoot!), "Kitchen screen");
-    await table!.updateComplete;
+    const summary = () =>
+      table!.shadowRoot!.querySelector('[data-test="profile-caps-p1"]')!.textContent;
+    expect(summary()).toContain("Clock in");
+    await userEvent.fill(search, "");
+    await flush(el);
+    expect(summary()).not.toContain("Clock in");
+    await userEvent.fill(search, "Kitchen screen");
+    await flush(el);
     expect(keys()).toEqual(["p2"]);
   });
 
@@ -473,15 +483,15 @@ describe("device-profiles-screen list mode", () => {
     );
     finishNames(scopeChoices);
     await flush(el);
-    expect(
-      profileListRoot(el).querySelector('[data-test="profile-scope-p1"]')!.textContent,
-    ).toContain("Restaurant");
+    expect(profileListRoot(el).querySelector('[data-test="profile-scope-p1"]')!.textContent).toBe(
+      t("device_profiles.every_zone_venue"),
+    );
   });
 
   it.each([
     [{ departmentId: "absent" }, "Department unavailable"],
-    [{ allowedZoneIds: ["z4"] }, "Restaurant · Old bar (Deleted)"],
-    [{ allowedZoneIds: [] }, "Restaurant · No zones"],
+    [{ allowedZoneIds: ["z4"] }, "Old bar (Deleted)"],
+    [{ allowedZoneIds: [] }, "No zones"],
   ])("shows the saved serving scope as %s", async (scope, label) => {
     const before = currentLocale();
     onTestFinished(() => setLocale(before));
@@ -491,6 +501,43 @@ describe("device-profiles-screen list mode", () => {
     );
     expect(profileListRoot(el).querySelector('[data-test="profile-scope-p1"]')!.textContent).toBe(
       label,
+    );
+  });
+
+  it("names a station and the pass's unrestricted coverage in the kitchen row", async () => {
+    setLocale("en-GB");
+    const kitchen = { ...profiles[1]!, capabilities: ["hand-over-orders", "prepare-orders"] };
+    const grill: Station = {
+      id: "grill",
+      name: "Grill",
+      active: true,
+      isDefault: true,
+      showsRestOfOrder: false,
+      warmAfterMinutes: 5,
+      overdueAfterMinutes: 10,
+      forgottenAfterMinutes: 15,
+    };
+    const el = await mount(
+      stubApi({
+        listDeviceProfiles: async () => [kitchen],
+        listStations: async () => [grill],
+        listProfileKitchenScreens: async () => [
+          {
+            profileId: kitchen.id,
+            screens: {
+              station: { stationIds: [grill.id], zoneIds: null },
+              pass: { stationIds: null, zoneIds: null },
+            },
+          },
+        ],
+      }),
+    );
+    const root = profileListRoot(el);
+    expect(root.querySelector('[data-test="profile-scope-p2"]')!.textContent).toBe(
+      "Station: Grill · Pass: every station, every zone",
+    );
+    expect(root.querySelector('[data-test="profile-caps-p2"]')!.textContent).toBe(
+      "Mark ready · Hand over",
     );
   });
 
@@ -571,9 +618,8 @@ describe("device-profiles-screen list mode", () => {
     expect(profileListRoot(el).querySelector("[data-test=profile-name-p1]")!.textContent).toContain(
       "Front counter",
     );
-    // Two capabilities are summarised on the row (shipped locale is es-ES).
     const caps = profileListRoot(el).querySelector("[data-test=profile-caps-p1]")!.textContent!;
-    expect(caps).toContain("tarjeta");
+    expect(caps).toContain("Tarjetas");
     expect(profileListRoot(el).querySelector('[data-row-key="p2"]')).toBeTruthy();
   });
 
