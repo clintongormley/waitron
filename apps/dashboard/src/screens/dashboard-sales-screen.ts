@@ -229,6 +229,7 @@ export class SalesScreen extends LitElement {
   };
   @state() private customDates = false;
   @state() private businessDay?: string;
+  @state() private resettingBusinessDay = false;
   #rangeChosen = false;
   /** Bumped on every new category question, so a print sent for an earlier one reports nothing. */
   #categoryGeneration = 0;
@@ -258,7 +259,12 @@ export class SalesScreen extends LitElement {
   }
 
   #exportBlocked(): boolean {
-    return this.incompleteDates.from || this.incompleteDates.to || this.#rangeRunsBackwards();
+    return (
+      this.resettingBusinessDay ||
+      this.incompleteDates.from ||
+      this.incompleteDates.to ||
+      this.#rangeRunsBackwards()
+    );
   }
 
   async #loadInitialRange(): Promise<void> {
@@ -268,6 +274,7 @@ export class SalesScreen extends LitElement {
         if (this.#rangeChosen) return;
         this.#rangeChosen = true;
         this.businessDay = businessDay;
+        this.resettingBusinessDay = false;
         if (this.from === businessDay && this.to === businessDay) return;
         this.from = businessDay;
         this.to = businessDay;
@@ -289,6 +296,7 @@ export class SalesScreen extends LitElement {
     this.customDates = key === "custom";
     if (this.customDates) return;
     this.businessDay = undefined;
+    this.resettingBusinessDay = true;
     this.incompleteDates = { from: false, to: false };
     this.#rangeChosen = false;
     this.#exportGeneration += 1;
@@ -336,7 +344,7 @@ export class SalesScreen extends LitElement {
 
   async #print(): Promise<void> {
     const printer = this.printers?.find((p) => p.id === this.printerId);
-    if (printer === undefined || this.printing) return;
+    if (printer === undefined || this.printing || this.resettingBusinessDay) return;
     this.printing = true;
     this.printSentTo = null;
     this.printErrorKey = null;
@@ -405,6 +413,7 @@ export class SalesScreen extends LitElement {
     this.incompleteDates = { ...this.incompleteDates, [field]: incomplete };
     if (incomplete) return;
     this.#rangeChosen = true;
+    this.resettingBusinessDay = false;
     this[field] = value;
     this.#exportGeneration += 1;
     this.accountantErrorKey = null;
@@ -565,7 +574,7 @@ export class SalesScreen extends LitElement {
         <wt-button
           variant="secondary"
           data-test="print-categories"
-          ?disabled=${this.printerId === null}
+          ?disabled=${this.printerId === null || this.resettingBusinessDay}
           ?loading=${this.printing}
           @click=${() => void this.#print()}
           >${t("sales.print_categories")}</wt-button
