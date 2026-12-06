@@ -1205,6 +1205,14 @@ const CORRECTION_NOT_ADMITTED: Record<string, { en: string; es: string }> = {
   filed_figures_changed: FIGURES_UNCHECKED,
 };
 
+/** `sale.correction_scope_invalid`'s words by its `reason` where it is not about the dishes chosen. */
+const CORRECTION_SCOPE_INVALID: Record<string, { en: string; es: string }> = {
+  nothing_to_reverse: {
+    en: "This receipt or invoice takes off no payment on account.",
+    es: "Este ticket o factura no descuenta ningún pago a cuenta.",
+  },
+};
+
 const AS_IT_IS = {
   en: "Give the customer the receipt as it is.",
   es: "Entrega al cliente el ticket tal como está.",
@@ -1446,7 +1454,9 @@ export function codeMessage(
       ? REISSUE_NOT_ADMITTED
       : code === "fiscal.credit_not_admitted"
         ? CREDIT_NOT_ADMITTED
-        : undefined;
+        : code === "sale.correction_scope_invalid"
+          ? CORRECTION_SCOPE_INVALID
+          : undefined;
   if (
     byReason !== undefined &&
     typeof params?.reason === "string" &&

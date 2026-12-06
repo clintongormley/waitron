@@ -112,13 +112,12 @@ holds money paid on it, is not fully paid yet, its refund is still under way or 
 is left (decision D3 under
 _Decisions and deliberate limits_). Before A1885 the rest went back as a plain refund of the
 advance's payment that filed nothing (owner, 2026-11-21 16:36; the watcher's decision of 16:54).
-Whether Route B stays, or the owner's Route A replaces it (the advance taken to zero and the table's
-invoice restated without it, §4 of
-[docs/superpowers/plans/2026-12-05-a1885-deposit-corrective.md](../superpowers/plans/2026-12-05-a1885-deposit-corrective.md)),
-is still the owner's choice. Until then staff give back on the table's invoice first and then on
+The owner chose Route A on 2026-12-06 (the advance taken to zero and the table's invoice restated
+without it, [docs/superpowers/plans/2026-12-06-a1885-route-a.md](../superpowers/plans/2026-12-06-a1885-route-a.md)).
+Until it is built staff give back on the table's invoice first and then on
 the advance's ticket (D1 (a)), and category sales count the advance's corrective under payments on
-account (D2 (a)), plan §3.6. That corrective files at the advance's own rate, so where the dishes
-given back were at another rate the rates declared differ from those of the dishes kept (the plan's
+account (D2 (a)), [the 5 Dec plan §3.6](../superpowers/plans/2026-12-05-a1885-deposit-corrective.md). That corrective files at the advance's own rate, so where the dishes
+given back were at another rate the rates declared differ from those of the dishes kept (the 5 Dec plan's
 2026-12-06 note). A printed table's bill that cannot be reopened and has nothing paid on
 it (its party left unpaid, or a bill away from a table) still gives the advance back by a plain
 refund that files nothing (`apps/server/src/reopen-with-advance.test.ts`, "a printed bill its party

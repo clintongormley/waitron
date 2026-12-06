@@ -18,7 +18,11 @@ import { seedDevice } from "@waitron/db/testing/seed.js";
 import { hashPin, loginWithPin } from "@waitron/identity";
 import { eq } from "drizzle-orm";
 import { recordCorrection } from "./record-correction.js";
-import { checkPartialCorrectionHistory } from "./partial-correction-breakdown.js";
+import {
+  checkDeductionReversals,
+  checkPartialCorrectionHistory,
+  type PartialCorrectionHistory,
+} from "./partial-correction-breakdown.js";
 import { recordReplacement } from "./record-replacement.js";
 import { recordSale } from "./record-sale.js";
 import type { RecordSaleLine } from "./record-sale.js";
@@ -585,12 +589,32 @@ it("files partial refunds of a replaced sale against its replacement, the second
 });
 
 describe("an invoice that takes an advance off (example 8)", () => {
-  type Stored = { vatRate: number; quantity: number; lineTotal: number; lineGross: number | null };
-  const dish: Stored = { vatRate: 1000, quantity: 1000, lineTotal: 95, lineGross: 105 };
+  type Stored =
+    PartialCorrectionHistory["invoiceLines"] extends ReadonlyMap<string, infer Line> ? Line : never;
+  const dish: Stored = {
+    vatRate: 1000,
+    quantity: 1000,
+    unitPrice: 105,
+    lineTotal: 95,
+    lineGross: 105,
+    advanceRole: null,
+    deductsSaleId: null,
+  };
   // Seven €1.05 dishes at 10% less a €3.00 advance (2.73 + 0.27): the record is 3.92/0.43.
   const lines = new Map<string, Stored>([
     ...Array.from({ length: 7 }, (_, index): [string, Stored] => [`dish-${index}`, dish]),
-    ["advance", { vatRate: 1000, quantity: 1000, lineTotal: -273, lineGross: -300 }],
+    [
+      "advance",
+      {
+        vatRate: 1000,
+        quantity: 1000,
+        unitPrice: -300,
+        lineTotal: -273,
+        lineGross: -300,
+        advanceRole: "deduction",
+        deductsSaleId: "advance-sale",
+      },
+    ],
   ]);
   const history = (
     invoiceLines: ReadonlyMap<string, Stored>,
@@ -627,7 +651,7 @@ describe("an invoice that takes an advance off (example 8)", () => {
     ).not.toThrow();
   });
 
-  it("cannot read an invoice with no single group at the advance's rate, or a dish there with no gross", () => {
+  it("cannot read an invoice with no single group at the advance's rate, a dish there with no gross, or an advance with no gross", () => {
     const unusable = expect.objectContaining({ code: "sale.correction_history_unusable" });
     const one = take([0, "-1.05"]);
     expect(() =>
@@ -637,5 +661,31 @@ describe("an invoice that takes an advance off (example 8)", () => {
     expect(() =>
       checkPartialCorrectionHistory(one, split("-0.95", "-0.10"), history(noGross)),
     ).toThrow(unusable);
+    const advanceNoGross = new Map([
+      ...lines,
+      ["advance", { ...lines.get("advance")!, lineGross: null }],
+    ]);
+    expect(() =>
+      checkPartialCorrectionHistory(one, split("-0.95", "-0.10"), history(advanceNoGross)),
+    ).toThrow(unusable);
+  });
+
+  it("refuses a reversal of an advance stored with no gross, which it cannot check whole", () => {
+    const reversal: RecordSaleLine = {
+      ...line(1, undefined, "10.00", "2.73", "3.00"),
+      unitPrice: "-3.00",
+      correctsLineId: "advance",
+      advanceRole: "deduction",
+      deductsSaleId: "advance-sale",
+    };
+    expect(() => checkDeductionReversals([reversal], lines, [])).not.toThrow();
+    const advanceNoGross = new Map([
+      ...lines,
+      ["advance", { ...lines.get("advance")!, lineGross: null }],
+    ]);
+    const atZero = { ...reversal, lineGross: "0.00" };
+    expect(() => checkDeductionReversals([atZero], advanceNoGross, [])).toThrow(
+      expect.objectContaining({ code: "sale.correction_breakdown_invalid" }),
+    );
   });
 });

@@ -12,7 +12,11 @@ import type { ReissueRefusal } from "./record-reissue.js";
 declare module "@waitron/shared" {
   interface ErrorParams {
     "sale.correction_amount_invalid": Record<string, never>;
-    "sale.correction_scope_invalid": { reason: "empty" | "missing" | "duplicate" };
+    /** `nothing_to_reverse`: a back-out (`CorrectionSelection.backOut`) of an invoice with no
+     * deduction line left to reverse. */
+    "sale.correction_scope_invalid": {
+      reason: "empty" | "missing" | "duplicate" | "nothing_to_reverse";
+    };
     "sale.correction_history_unusable": Record<string, never>;
     "sale.correction_breakdown_invalid": Record<string, never>;
     "sale.correction_approval_invalid": {

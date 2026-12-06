@@ -14,6 +14,7 @@ import {
   type ReceiptStyle,
 } from "@waitron/shared";
 import {
+  backsOutText,
   receiptFacts,
   type DatedInvoice,
   type ReceiptDocumentInput,
@@ -206,6 +207,7 @@ export function buildReceiptDocument(input: ReceiptDocumentInput): ReceiptDocume
     // Invoicing regulation art. 15.5: a correction marked `inFull` states the rectification's amount.
     if (corrects.inFull) {
       row(label.rectificationAmount, formatMoney(corrects.rectificationAmount ?? "0.00", locale));
+      if (corrects.backsOut) text(backsOutText(corrects.backsOut, label, locale), 1);
     }
   }
   if (facts.replaces) {

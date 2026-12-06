@@ -265,6 +265,24 @@ describe("layoutInvoiceHeader", () => {
     ).toEqual([`${labels.rectificationAmount}: ${formatMoney("0.00", "es-ES")}`]);
   });
 
+  it("parts a restatement's amount that backed an advance out into its reduction and the advance", () => {
+    const input = fixture();
+    input.result.invoiceType = "R5";
+    input.result.corrects = {
+      invoiceNumber: "S/101",
+      issuedAt: "2026-08-16T20:00:00.000Z",
+      inFull: true,
+      rectificationAmount: "-33.00",
+      backsOut: { reduction: "-55.00", advances: [{ invoiceNumber: "S/90", amount: "22.00" }] },
+    };
+    const text = texts(header(input).elements)
+      .map(({ text }) => text)
+      .join(" ");
+    expect(text).toContain(
+      `${labels.rectificationAmount}: ${formatMoney("-33.00", "es-ES")} (${labels.reduction.toLocaleLowerCase("es-ES")} -55,00; ${labels.advanceNoLongerTakenOff.replace("{number}", "S/90")} +22,00)`,
+    );
+  });
+
   it("draws the customer in a shaded panel about 60 % of the text width, which grows as a long name wraps", () => {
     const short = fixture();
     short.result.recipient!.legalName = "Customer Ltd";

@@ -20,7 +20,8 @@ export interface SaleRows {
  * (`earlier`), takes off each invoice line no more than its own price (its gross less any divided
  * set menu's share it carries) and no more than that share, and no less than nothing off either:
  * the corrected bill a restatement prints (`readRestatedInvoice`, apps/server) shows a line's
- * discount only between nothing and that price. False when `change` takes a line past one; earlier
+ * discount only between nothing and that price. A deduction line (a gross below zero) is taken
+ * nothing or exactly all, reversed whole. False when `change` takes a line past one; earlier
  * versions already past a limit are refused with `sale.correction_history_unusable`. A row's gross
  * taken off a share is its `setMenuPart`; a row naming a line not on the invoice is left to
  * `sale.correction_line_not_on_invoice`.
@@ -48,8 +49,10 @@ export function restatesWithinLines(
   const pastALimit = () =>
     invoice.rows.some((line) => {
       const { sold, part } = taken.get(line.id) ?? { sold: 0, part: 0 };
+      const gross = decimalToCents(invoiceGrosses.get(line.id)!);
+      if (gross < 0) return sold !== 0 && sold !== gross;
       const share = Math.max(line.setMenuPart ?? 0, 0);
-      const price = Math.max(decimalToCents(invoiceGrosses.get(line.id)!) - share, 0);
+      const price = Math.max(gross - share, 0);
       return sold < 0 || sold > price || part < 0 || part > share;
     });
   for (const version of earlier) count(version);

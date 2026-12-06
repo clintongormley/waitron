@@ -12,7 +12,7 @@ import {
 } from "@waitron/shared";
 import type { DeviceId, NodeId, SaleId, SeriesId } from "@waitron/shared";
 import { FakeFiscalBackend } from "@waitron/fiscal/src/testing/fake-backend.js";
-import type { FiledFigures, FiscalBackend, TrustedClock } from "@waitron/fiscal";
+import type { FiledFigures, FiscalBackend, TrustedClock, VatBreakdownLine } from "@waitron/fiscal";
 import {
   CORE_MIGRATIONS,
   captureError,
@@ -34,6 +34,7 @@ import {
   readCorrectableLines,
   readCorrectionAmountHistory,
 } from "./correction-history.js";
+import { readReceiptStanding } from "./receipt-standing.js";
 import { recordCorrection, type RecordCorrectionInput } from "./record-correction.js";
 import { recordReplacement } from "./record-replacement.js";
 import { recordSale } from "./record-sale.js";
@@ -1052,30 +1053,36 @@ it("reads each invoice line with what earlier corrections left of it, refusing a
 // The rest's invoice of a bill whose advances it takes off (advances plan, examples 1, 2 and 8).
 type Dish = [rate: string, base: string, gross: string];
 
-/** Sells an advance of `gross` at `rate` (`base`), then the rest: `dishes` less that advance. */
+/** Sells an advance of `gross` at `rate` (`base`) for each of `advance`, then the rest: `dishes`
+ * less those advances, taken off in order. */
 async function sellRest(
   dishes: Dish[],
-  advance: Dish,
+  advance: Dish | Dish[],
   total: string,
-  split = splitOf([...dishes, [advance[0], `-${advance[1]}`, `-${advance[2]}`]]),
+  split?: VatBreakdownLine[],
 ) {
-  const [rate, base, gross] = advance;
-  const paid = await sell(
-    [
-      {
-        lineNo: 1,
-        name: "Payment on account",
-        descriptions: { "es-ES": "Payment on account" },
-        quantity: "1",
-        unitPrice: gross,
-        vatRate: rate,
-        lineTotal: base,
-        lineGross: gross,
-        advanceRole: "payment_on_account",
-      },
-    ],
-    gross,
-  );
+  const advances = (Array.isArray(advance[0]) ? advance : [advance]) as Dish[];
+  const paid: { saleId: SaleId }[] = [];
+  for (const [rate, base, gross] of advances) {
+    paid.push(
+      await sell(
+        [
+          {
+            lineNo: 1,
+            name: "Payment on account",
+            descriptions: { "es-ES": "Payment on account" },
+            quantity: "1",
+            unitPrice: gross,
+            vatRate: rate,
+            lineTotal: base,
+            lineGross: gross,
+            advanceRole: "payment_on_account",
+          },
+        ],
+        gross,
+      ),
+    );
+  }
   const rest = await sell(
     [
       ...dishes.map(([vatRate, lineTotal, lineGross], index) => ({
@@ -1088,8 +1095,8 @@ async function sellRest(
         lineTotal,
         lineGross,
       })),
-      {
-        lineNo: dishes.length + 1,
+      ...advances.map(([rate, base, gross], index) => ({
+        lineNo: dishes.length + index + 1,
         name: "Payment on account",
         descriptions: { "es-ES": "Payment on account" },
         quantity: "1",
@@ -1097,14 +1104,27 @@ async function sellRest(
         vatRate: rate,
         lineTotal: `-${base}`,
         lineGross: `-${gross}`,
-        advanceRole: "deduction",
-        deductsSaleId: paid.saleId,
-      },
+        advanceRole: "deduction" as const,
+        deductsSaleId: paid[index]!.saleId,
+      })),
     ],
     total,
-    { vatBreakdown: split },
+    {
+      vatBreakdown:
+        split ??
+        splitOf([
+          ...dishes,
+          ...advances.map(([rate, base, gross]): Dish => [rate, `-${base}`, `-${gross}`]),
+        ]),
+    },
   );
-  return { ...rest, dishIds: rest.ids.slice(0, dishes.length), deductionId: rest.ids.at(-1)! };
+  const deductionIds = rest.ids.slice(dishes.length);
+  return {
+    ...rest,
+    dishIds: rest.ids.slice(0, dishes.length),
+    deductionId: deductionIds[0]!,
+    deductionIds,
+  };
 }
 
 /** The record's split, rate by rate the sum of the lines' bases and of their VAT. */
@@ -1177,7 +1197,7 @@ it("keeps the preview refusal and accepts a checked split for a meal above the l
   expect(result.saleId).toEqual(expect.any(String));
 });
 
-it("example 1: correcting the rest's invoice never takes from its deduction line, and the preview shows what the writer files", async () => {
+it("example 1: without backOut, correcting the rest's invoice never takes from its deduction line, and the preview shows what the writer files", async () => {
   const rest = await sellRest(
     [["10.00", "109.09", "120.00"]],
     ["10.00", "27.27", "30.00"],
@@ -1307,6 +1327,405 @@ it("drops a rate only an advance holds, which must net to nothing, and leaves th
   ]);
   expect(await captureError(() => read(moved.saleId))).toMatchObject({
     code: "sale.correction_history_unusable",
+  });
+});
+
+describe("a correction that backs the advances out", () => {
+  // Advance email, question 8(a): Burger 16.50, Salad 11.00 and two bottles of wine 44.00, all at
+  // 10%, less S/90's €22.00 deposit (20.00 + 2.00): €49.50.
+  const MEAL: Dish[] = [
+    ["10.00", "15.00", "16.50"],
+    ["10.00", "10.00", "11.00"],
+    ["10.00", "40.00", "44.00"],
+  ];
+  const DEPOSIT: Dish = ["10.00", "20.00", "22.00"];
+
+  const backOutPreview = (saleId: SaleId, gross: string, lineIds?: string[]) =>
+    withTransaction(suite.db, (tx) =>
+      previewCorrectionAmounts(tx, backend, saleId, nodeId, {
+        gross: decimal(gross),
+        backOut: true,
+        ...(lineIds === undefined ? {} : { lineIds }),
+      }),
+    );
+
+  /** The split of `lines` as filed: rate by rate, the sum of their bases and of their VAT. */
+  function splitOfLines(lines: readonly RecordSaleLine[]) {
+    return splitOf(lines.map((line): Dish => [line.vatRate, line.lineTotal, line.lineGross!]));
+  }
+
+  function fileLines(saleId: SaleId, total: string, lines: RecordSaleLine[]) {
+    return withTransaction(suite.db, (tx) =>
+      recordCorrection(tx, backend, {
+        ...correctionInput(saleId, total, lines),
+        partialVatBreakdown: splitOfLines(lines),
+      }),
+    );
+  }
+
+  async function filedRow(saleId: SaleId) {
+    const [row] = await suite.db
+      .select({
+        total: sales.total,
+        vatBreakdown: sales.vatBreakdown,
+        restatesSaleId: sales.restatesSaleId,
+        restatedTotal: sales.restatedTotal,
+        restatedVatBreakdown: sales.restatedVatBreakdown,
+      })
+      .from(sales)
+      .where(eq(sales.id, saleId));
+    return row!;
+  }
+
+  /** Files what the backing-out preview of `gross` shows, and reads back what was stored. */
+  async function fileBackOut(saleId: SaleId, gross: string, lineIds?: string[]) {
+    const shown = await backOutPreview(saleId, gross, lineIds);
+    const { saleId: correctionId } = await fileLines(saleId, shown.total, shown.lines);
+    return { shown, filed: await filedRow(correctionId) };
+  }
+
+  it("example: €55.00 off S/101 restates it at €16.50, the deposit's line reversed whole", async () => {
+    const rest = await sellRest(MEAL, DEPOSIT, "49.50");
+
+    const { shown, filed } = await fileBackOut(rest.saleId, "55.00");
+
+    expect(shown.gross).toBe("55.00");
+    expect(shown.total).toBe("-33.00");
+    expect(shown.lines.map((line) => line.correctsLineId)).toEqual([
+      ...rest.dishIds,
+      rest.deductionId,
+    ]);
+    expect(shown.lines.at(-1)).toMatchObject({
+      lineNo: 4,
+      lineTotal: "20.00",
+      lineGross: "22.00",
+      advanceRole: "deduction",
+    });
+    expect(filed).toEqual({
+      total: -3300,
+      vatBreakdown: [{ rate: "10.00", base: "-30.00", tax: "-3.00" }],
+      restatesSaleId: rest.saleId,
+      restatedTotal: 1650,
+      restatedVatBreakdown: [{ rate: "10.00", base: "15.00", tax: "1.50" }],
+    });
+  });
+
+  it("mixed rates, one press: €60.00 off the wine restates S/101 at €40.00 at the dishes' rates", async () => {
+    const rest = await sellRest(
+      [
+        ["10.00", "18.18", "20.00"],
+        ["21.00", "66.12", "80.00"],
+      ],
+      ["10.00", "45.45", "50.00"],
+      "50.00",
+    );
+
+    const { shown, filed } = await fileBackOut(rest.saleId, "60.00", [rest.dishIds[1]!]);
+
+    expect(shown.total).toBe("-10.00");
+    expect(filed).toEqual({
+      total: -1000,
+      vatBreakdown: [
+        { rate: "10.00", base: "45.45", tax: "4.55" },
+        { rate: "21.00", base: "-49.59", tax: "-10.41" },
+      ],
+      restatesSaleId: rest.saleId,
+      restatedTotal: 4000,
+      restatedVatBreakdown: [
+        { rate: "10.00", base: "18.18", tax: "1.82" },
+        { rate: "21.00", base: "16.53", tax: "3.47" },
+      ],
+    });
+  });
+
+  it("a deposit larger than what is given back restates S/101 upwards, a change of +€70.00", async () => {
+    const rest = await sellRest(
+      [["10.00", "109.09", "120.00"]],
+      ["10.00", "90.91", "100.00"],
+      "20.00",
+    );
+
+    const { shown, filed } = await fileBackOut(rest.saleId, "30.00");
+
+    expect(shown.total).toBe("70.00");
+    expect(filed).toEqual({
+      total: 7000,
+      vatBreakdown: [{ rate: "10.00", base: "63.64", tax: "6.36" }],
+      restatesSaleId: rest.saleId,
+      restatedTotal: 9000,
+      restatedVatBreakdown: [{ rate: "10.00", base: "81.82", tax: "8.18" }],
+    });
+  });
+
+  it("after a correction to zero by differences, backing out €5.50 more files +€16.50 by differences", async () => {
+    const rest = await sellRest(MEAL, DEPOSIT, "49.50");
+    await fileRestPreview(rest.saleId, "49.50");
+
+    const { shown, filed } = await fileBackOut(rest.saleId, "5.50");
+
+    expect(shown.total).toBe("16.50");
+    expect(filed).toEqual({
+      total: 1650,
+      vatBreakdown: [{ rate: "10.00", base: "15.00", tax: "1.50" }],
+      restatesSaleId: null,
+      restatedTotal: null,
+      restatedVatBreakdown: null,
+    });
+  });
+
+  it("reverses each of two advances whole", async () => {
+    const rest = await sellRest(MEAL, [DEPOSIT, ["10.00", "10.00", "11.00"]], "38.50");
+
+    const { shown, filed } = await fileBackOut(rest.saleId, "55.00");
+
+    expect(shown.total).toBe("-22.00");
+    expect(shown.lines.map((line) => line.correctsLineId)).toEqual([
+      ...rest.dishIds,
+      ...rest.deductionIds,
+    ]);
+    expect(filed).toMatchObject({
+      total: -2200,
+      restatesSaleId: rest.saleId,
+      restatedTotal: 1650,
+      restatedVatBreakdown: [{ rate: "10.00", base: "15.00", tax: "1.50" }],
+    });
+  });
+
+  it("a deposit at a rate none of the dishes carry leaves that rate out of the restated record", async () => {
+    const rest = await sellRest([["21.00", "66.12", "80.00"]], ["10.00", "9.09", "10.00"], "70.00");
+
+    const { shown, filed } = await fileBackOut(rest.saleId, "20.00");
+
+    expect(shown.total).toBe("-10.00");
+    expect(filed).toEqual({
+      total: -1000,
+      vatBreakdown: [
+        { rate: "10.00", base: "9.09", tax: "0.91" },
+        { rate: "21.00", base: "-16.53", tax: "-3.47" },
+      ],
+      restatesSaleId: rest.saleId,
+      restatedTotal: 6000,
+      restatedVatBreakdown: [{ rate: "21.00", base: "49.59", tax: "10.41" }],
+    });
+  });
+
+  it("after the deposit is backed out, a further €5.00 restates €16.50 to €11.50 with no reversal row", async () => {
+    const rest = await sellRest(MEAL, DEPOSIT, "49.50");
+    await fileBackOut(rest.saleId, "55.00");
+
+    const shown = await fileRestPreview(rest.saleId, "5.00");
+
+    expect(shown.lines.map((line) => line.correctsLineId)).not.toContain(rest.deductionId);
+    const [latest] = await suite.db
+      .select({ id: sales.id })
+      .from(sales)
+      .where(eq(sales.correctsSaleId, rest.saleId))
+      .orderBy(sql`${sales.invoiceNumber} desc`)
+      .limit(1);
+    expect(await filedRow(brandSaleId(latest!.id))).toMatchObject({
+      total: -500,
+      vatBreakdown: [{ rate: "10.00", base: "-4.55", tax: "-0.45" }],
+      restatedTotal: 1150,
+      restatedVatBreakdown: [{ rate: "10.00", base: "10.45", tax: "1.05" }],
+    });
+    expect(await captureError(() => restPreview(rest.saleId, "11.51"))).toMatchObject({
+      code: "sale.correction_amount_invalid",
+    });
+  });
+
+  it("refuses to back out when no deduction is left to reverse, and refuses a deduction reversed twice", async () => {
+    const nothingToReverse = {
+      code: "sale.correction_scope_invalid",
+      params: { reason: "nothing_to_reverse" },
+    };
+    const plain = await sell();
+    expect(await captureError(() => backOutPreview(plain.saleId, "1.00"))).toMatchObject(
+      nothingToReverse,
+    );
+
+    const rest = await sellRest(MEAL, DEPOSIT, "49.50");
+    const { shown } = await fileBackOut(rest.saleId, "55.00");
+    expect(await captureError(() => backOutPreview(rest.saleId, "5.00"))).toMatchObject(
+      nothingToReverse,
+    );
+    const again = (await restPreview(rest.saleId, "5.00")).lines;
+    const reversal = { ...shown.lines.at(-1)!, lineNo: again.length + 1 };
+    expect(
+      await captureError(() => fileLines(rest.saleId, "17.00", [...again, reversal])),
+    ).toMatchObject({ code: "sale.correction_breakdown_invalid" });
+  });
+
+  it("refuses a reversal row that is not exactly its deduction line negated", async () => {
+    const rest = await sellRest(MEAL, DEPOSIT, "49.50");
+    const shown = await backOutPreview(rest.saleId, "55.00");
+    const lines = shown.lines.map((line) =>
+      line.correctsLineId === rest.deductionId
+        ? { ...line, lineTotal: "19.09", lineGross: "21.00" }
+        : line,
+    );
+
+    expect(await captureError(() => fileLines(rest.saleId, "-34.00", lines))).toMatchObject({
+      code: "sale.correction_breakdown_invalid",
+    });
+  });
+
+  type Row = typeof saleLines.$inferSelect;
+
+  /** Files `lines` as `fileLines` does, but leaves the writer to derive the split. */
+  function fileDerived(saleId: SaleId, total: string, lines: RecordSaleLine[]) {
+    return withTransaction(suite.db, (tx) =>
+      recordCorrection(tx, backend, correctionInput(saleId, total, lines)),
+    );
+  }
+
+  it("on a derived split, refuses a deduction reversed in part, reversed twice or taken further, and files one reversed whole", async () => {
+    const rest = await sellRest(MEAL, DEPOSIT, "49.50");
+    const shown = await backOutPreview(rest.saleId, "55.00");
+    const dishes = shown.lines.filter((line) => line.correctsLineId !== rest.deductionId);
+    const reversal = shown.lines.at(-1)!;
+    const refused = { code: "sale.correction_breakdown_invalid" };
+
+    const half = { ...reversal, quantity: "-0.5", lineTotal: "10.00", lineGross: "11.00" };
+    expect(
+      await captureError(() => fileDerived(rest.saleId, "-44.00", [...dishes, half])),
+    ).toMatchObject(refused);
+    const twice = [...shown.lines, { ...reversal, lineNo: reversal.lineNo + 1 }];
+    expect(await captureError(() => fileDerived(rest.saleId, "-11.00", twice))).toMatchObject(
+      refused,
+    );
+    const small = await backOutPreview(rest.saleId, "5.50");
+    const further = {
+      ...small.lines.at(-1)!,
+      quantity: "1",
+      lineTotal: "-20.00",
+      lineGross: "-22.00",
+    };
+    expect(
+      await captureError(() =>
+        fileDerived(rest.saleId, "-27.50", [...small.lines.slice(0, -1), further]),
+      ),
+    ).toMatchObject(refused);
+
+    await fileDerived(rest.saleId, shown.total, shown.lines);
+    expect((await restPreview(rest.saleId, "16.50")).gross).toBe("16.50");
+  });
+
+  it.each([
+    ["a changed rate", { vatRate: "21.00" }],
+    ["a changed quantity", { quantity: "-2" }],
+    ["a changed base", { lineTotal: "19.99" }],
+    ["a changed gross", { lineGross: "21.99" }],
+    ["a changed unit price", { unitPrice: "-11.00" }],
+    ["no advance role", { advanceRole: null }],
+    ["no deducted sale", { deductsSaleId: null }],
+    ["another deducted sale", { deductsSaleId: "another" }],
+  ] as const)(
+    "refuses a reversal row with %s, on a checked split and on a derived one",
+    async (_, change) => {
+      const rest = await sellRest(MEAL, DEPOSIT, "49.50");
+      const another = (await sell()).saleId;
+      const shown = await backOutPreview(rest.saleId, "55.00");
+      const lines = shown.lines.map((line) =>
+        line.correctsLineId === rest.deductionId
+          ? {
+              ...line,
+              ...change,
+              ...("deductsSaleId" in change && change.deductsSaleId === "another"
+                ? { deductsSaleId: another }
+                : {}),
+            }
+          : line,
+      );
+      const total = sumDecimals(lines.map((line) => decimal(line.lineGross!)));
+
+      for (const file of [fileLines, fileDerived]) {
+        expect(await captureError(() => file(rest.saleId, total, lines))).toMatchObject({
+          code: "sale.correction_breakdown_invalid",
+        });
+      }
+    },
+  );
+
+  const atTen = (base: string, tax: string) => [{ rate: "10.00", base, tax }];
+
+  it.each([
+    [
+      "in part",
+      (row: Row) => [{ ...row, quantity: -500, lineTotal: 1000, lineGross: 1100 }],
+      atTen("-40.00", "-4.00"),
+    ],
+    ["at another quantity", (row: Row) => [{ ...row, quantity: -2000 }], atTen("-30.00", "-3.00")],
+    [
+      "twice",
+      (row: Row) => [row, { ...row, id: newId(), lineNo: row.lineNo + 1 }],
+      atTen("-10.00", "-1.00"),
+    ],
+    [
+      "at another rate",
+      (row: Row) => [{ ...row, vatRate: 2100 }],
+      [
+        { rate: "10.00", base: "-50.00", tax: "-5.00" },
+        { rate: "21.00", base: "20.00", tax: "2.00" },
+      ],
+    ],
+    ["at another base", (row: Row) => [{ ...row, lineTotal: 1999 }], atTen("-30.01", "-2.99")],
+    ["at another gross", (row: Row) => [{ ...row, lineGross: 2199 }], atTen("-30.00", "-3.01")],
+  ] as const)(
+    "cannot read a history whose deduction an earlier version reversed %s",
+    async (_, reversed, vatBreakdown) => {
+      const rest = await sellRest(MEAL, DEPOSIT, "49.50");
+      const shown = await backOutPreview(rest.saleId, "55.00");
+      // Written as the writer would, then stored with the reversal row changed, which it refuses.
+      const rollBack = new Error("roll back");
+      let written: { sale: typeof sales.$inferSelect; lines: (typeof saleLines.$inferSelect)[] };
+      const error = await captureError(() =>
+        withTransaction(suite.db, async (tx) => {
+          const { saleId } = await recordCorrection(tx, backend, {
+            ...correctionInput(rest.saleId, shown.total, shown.lines),
+            partialVatBreakdown: splitOfLines(shown.lines),
+          });
+          const [sale] = await tx.select().from(sales).where(eq(sales.id, saleId));
+          written = {
+            sale: sale!,
+            lines: await tx.select().from(saleLines).where(eq(saleLines.saleId, saleId)),
+          };
+          throw rollBack;
+        }),
+      );
+      expect(error).toBe(rollBack);
+      await suite.db.insert(sales).values({
+        ...written!.sale,
+        vatBreakdown: [...vatBreakdown],
+        total: vatBreakdown.reduce(
+          (sum, group) =>
+            sum + decimalToCents(decimal(group.base)) + decimalToCents(decimal(group.tax)),
+          0,
+        ),
+      });
+      await suite.db
+        .insert(saleLines)
+        .values(
+          written!.lines.flatMap((line) =>
+            line.correctsLineId === rest.deductionId ? reversed(line) : [line],
+          ),
+        );
+
+      expect(await captureError(() => read(rest.saleId))).toMatchObject({
+        code: "sale.correction_history_unusable",
+      });
+    },
+  );
+
+  it("the receipt's standing after the back-out leaves the reversed deduction out", async () => {
+    const rest = await sellRest(MEAL, DEPOSIT, "49.50");
+    await fileBackOut(rest.saleId, "55.00");
+
+    const standing = await withTransaction(suite.db, (tx) => readReceiptStanding(tx, rest.saleId));
+
+    expect(standing.total).toBe("16.50");
+    expect(standing.vatBreakdown).toEqual([{ rate: "10.00", base: "15.00", tax: "1.50" }]);
+    expect(standing.lines.filter((line) => line.advanceRole === "deduction")).toEqual([]);
+    expect(sumDecimals(standing.lines.map((line) => decimal(line.lineGross!)))).toBe("16.50");
   });
 });
 

@@ -1055,6 +1055,19 @@ it("says a dish list that no longer matches the invoice is out of date, in Engli
   );
 });
 
+it("says a back-out found no payment on account left to take off, never that dishes are missing", () => {
+  const params = { reason: "nothing_to_reverse" };
+  expect(codeMessage("sale.correction_scope_invalid", "en", params)).toBe(
+    "This receipt or invoice takes off no payment on account.",
+  );
+  expect(codeMessage("sale.correction_scope_invalid", "es", params)).toBe(
+    "Este ticket o factura no descuenta ningún pago a cuenta.",
+  );
+  expect(codeMessage("sale.correction_scope_invalid", "en", { reason: "missing" })).toBe(
+    "The dishes chosen are not on this receipt.",
+  );
+});
+
 it.each([
   ["en", "A card refund of this bill is still waiting for the card company's answer."],
   [

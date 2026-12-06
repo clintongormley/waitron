@@ -1,4 +1,4 @@
-import { and, eq, sql, type SQL, type SQLWrapper } from "drizzle-orm";
+import { and, eq, isNotNull, sql, type SQL, type SQLWrapper } from "drizzle-orm";
 import {
   invoiceSeries,
   returnedSaleBills,
@@ -46,17 +46,26 @@ export interface DatedInvoice {
  */
 export type OneLine = "service" | "takeaway";
 
+/** A restatement's change parted into what came off the dishes and each advance it stopped taking
+ * off (`+` its gross), named as the invoice's line taking it off named it. */
+export interface BacksOut {
+  reduction: string;
+  advances: { invoiceNumber: string; amount: string }[];
+}
+
 export interface InvoiceTyping {
   invoiceType?: "F1" | "F2" | "R1" | "R4" | "R5";
   /**
    * On a corrective invoice (R1, R4, R5), the version of the invoice it corrects: a restatement
    * names the version it replaces, a Q37 replacement the invoice, a correction by differences the
    * latest version. `inFull` when it replaces that version whole, with `rectificationAmount` its
-   * change ("0.00" on a replacement, which is the only one marked `replacement`).
+   * change ("0.00" on a replacement, which is the only one marked `replacement`), parted in
+   * `backsOut` when the restatement reversed a deduction line.
    */
   corrects?: DatedInvoice & {
     inFull?: true;
     rectificationAmount?: string;
+    backsOut?: BacksOut;
     replacement?: true;
     oneLine?: OneLine;
   };
@@ -255,6 +264,7 @@ async function correctedVersion(
       ...(await namedInvoice(tx, sale.restatesSaleId)),
       inFull: true,
       rectificationAmount: centsToDecimal(sale.total),
+      ...(await backsOutIn(tx, sale)),
     };
   }
   if (sale.replacesOriginal) {
@@ -275,6 +285,34 @@ async function correctedVersion(
     ...(await namedInvoice(tx, await latestVersionOf(tx, brandSaleId(correctsSaleId)))),
     ...((await takesToZero(tx, sale, correctsSaleId)) ? await oneLineFor(tx, correctsSaleId) : {}),
   };
+}
+
+async function backsOutIn(tx: Transaction, sale: TypedSale): Promise<{ backsOut?: BacksOut }> {
+  const reversals = await tx
+    .select({
+      gross: saleLines.lineGross,
+      advanceId: saleLines.deductsSaleId,
+      fullInvoiceId: saleReissues.invoiceSaleId,
+    })
+    .from(saleLines)
+    .leftJoin(saleReissues, eq(saleReissues.originalSaleId, saleLines.deductsSaleId))
+    .where(
+      and(
+        eq(saleLines.saleId, sale.id),
+        eq(saleLines.advanceRole, "deduction"),
+        isNotNull(saleLines.correctsLineId),
+      ),
+    )
+    .orderBy(saleLines.lineNo);
+  if (reversals.length === 0) return {};
+  const advances = [];
+  let reduction = sale.total;
+  for (const { gross, advanceId, fullInvoiceId } of reversals) {
+    const { invoiceNumber } = await namedInvoice(tx, fullInvoiceId ?? advanceId!);
+    advances.push({ invoiceNumber, amount: centsToDecimal(gross!) });
+    reduction -= gross!;
+  }
+  return { backsOut: { reduction: centsToDecimal(reduction), advances } };
 }
 
 /**
