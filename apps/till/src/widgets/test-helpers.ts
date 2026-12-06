@@ -23,7 +23,7 @@ import type { AdjustmentReason } from "../api/payments-api.js";
 import type { GroupLine, GroupRelease } from "../api/kitchen-api.js";
 import type { BillEditState } from "../api/order-types.js";
 import type { CancellationRead } from "../api/line-cancel-types.js";
-import type { TillCancelItemDialog } from "./cancel-item-dialog.js";
+import type { TillCancelSheet } from "./cancel-sheet.js";
 import type { DocumentMember, ServedMenu } from "@waitron/shared";
 import { TEXT_130_SHEET } from "@waitron/ui/test/venue-theme-fixture.js";
 import { png } from "@waitron/ui/test/venue-logo-fixture.js";
@@ -838,7 +838,7 @@ export async function cancelThroughDialog(
 ): Promise<void> {
   emitFrom(screen, "cancel-item", { lineId });
   await settle();
-  const dialog = app.shadowRoot!.querySelector<TillCancelItemDialog>("till-cancel-item-dialog");
+  const dialog = app.shadowRoot!.querySelector<TillCancelSheet>("till-cancel-sheet");
   expect(dialog).not.toBeNull();
   emitFrom(dialog!, "cancel-item-choice", {
     lineId,

@@ -1,4 +1,5 @@
 // Layer: the table screen's side of Change… taking a sent dish back to New order, before the app.
+import { cancelAsked } from "./till-table-order-screen.sent.test-helpers.js";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { WtAnswerRow, WtDialog, WtMenuRow, WtRowActions } from "@waitron/ui";
@@ -387,7 +388,9 @@ it("opens the Change dish window from The kitchen can change it, its save saying
 it("cancels the dish from Cancel it instead…, passing on that the kitchen has started it", async () => {
   const { el, panel } = await openFlan(firedFlan());
   const cancels: unknown[] = [];
-  el.addEventListener("cancel-item", (event) => cancels.push((event as CustomEvent).detail));
+  el.addEventListener("cancel-item", (event) =>
+    cancels.push(cancelAsked((event as CustomEvent).detail)),
+  );
   await tap(el, panel, "[data-sent-line-change]");
   await tap(el, panel, '[data-sent-change-answer="started"]');
   await tap(el, panel, '[data-sent-change-kitchen="cancel"]');

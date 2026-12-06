@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
+import { cancelAsked } from "./till-table-order-screen.sent.test-helpers.js";
 import { page, userEvent } from "vitest/browser";
 import {
   actionSheetPart,
@@ -155,7 +156,10 @@ const q = (el: TillTableOrderScreen, selector: string) =>
 const text = (node: Element) => node.textContent!.replace(/\s+/g, " ").trim();
 function capture(el: TillTableOrderScreen, type: string) {
   const events: unknown[] = [];
-  el.addEventListener(type, (event) => events.push((event as CustomEvent).detail));
+  el.addEventListener(type, (event) => {
+    const detail = (event as CustomEvent).detail;
+    events.push(type === "cancel-item" ? cancelAsked(detail) : detail);
+  });
   return events;
 }
 /** In the sent rows, where the open row's ⋮ sheet is drawn. */

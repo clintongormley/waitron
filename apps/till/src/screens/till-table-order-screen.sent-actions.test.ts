@@ -1,4 +1,6 @@
+import type { PendingDiscountView } from "@waitron/shared";
 import { afterEach, beforeEach, expect, it } from "vitest";
+import { cancelAsked } from "./till-table-order-screen.sent.test-helpers.js";
 import { userEvent } from "vitest/browser";
 import type { WtDishFacts, WtMenuRow, WtRowActions } from "@waitron/ui";
 import type { PartyBill } from "../api/floor-api.js";
@@ -63,7 +65,17 @@ async function closeSheet(el: TillTableOrderScreen) {
 }
 function capture(el: TillTableOrderScreen, type: string) {
   const events: CustomEvent[] = [];
-  el.addEventListener(type, (event) => events.push(event as CustomEvent));
+  el.addEventListener(type, (event) =>
+    events.push(
+      type === "cancel-item"
+        ? new CustomEvent(type, {
+            detail: cancelAsked((event as CustomEvent).detail),
+            bubbles: event.bubbles,
+            composed: event.composed,
+          })
+        : (event as CustomEvent),
+    ),
+  );
   return events;
 }
 async function openLine(kind: "held" | "served", over: Partial<TillTableOrderScreen> = {}) {
@@ -334,6 +346,37 @@ it.each(["owner", "paid", "unmovable", "started", "row-unmovable"] as const)(
     expect(events).toEqual([]);
   },
 );
+
+it("Cancel passes on what the bill holds for the dish, the bill's held discounts and its set-menu dishes", async () => {
+  const tenPercent: PendingDiscountView = {
+    id: "d-10",
+    target: { kind: "bill" },
+    action: "discount_percent",
+    percentBp: 1000,
+    amount: null,
+    takes: "0.40",
+    holds: "yes",
+    origin: "given",
+    reasonName: "Regular",
+  };
+  const el = await openLine("held", {
+    lines: [heldLine()],
+    bills: [{ ...bill("open"), discounts: [tenPercent] }],
+  });
+  const seen: CustomEvent[] = [];
+  el.addEventListener("cancel-item", (event) => seen.push(event as CustomEvent));
+  await openMore(el);
+  await userEvent.click(s(el, "[data-sent-line-void]"));
+  await el.updateComplete;
+  expect(seen.map((event) => event.detail)).toEqual([
+    {
+      lineId: "l-flan",
+      price: { totals: { "l-flan": "4.00" }, quantity: "2.000" },
+      discounts: [tenPercent],
+      setMenuDishes: new Map(),
+    },
+  ]);
+});
 
 it.each(["open", "placed", "settled"] as const)(
   "Cancel from a %s Sent dish opens fresh cancellation consent instead of an adjustment",

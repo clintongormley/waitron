@@ -184,6 +184,7 @@ import {
   isStarted,
   lineAdjustTarget,
   rowAdjustTarget,
+  cancelPrice,
   listedGross,
   tabLineGross,
 } from "../state/adjust-target.js";
@@ -3195,13 +3196,19 @@ export class TillTableOrderScreen extends LitElement {
       this.#dispatch("fire-held-line", { lineId: slice.row.lineId, ...lineIds });
     else if (action === "comp")
       this.#dispatch("adjust", { kind: "comp", target: this.#sentCompTarget(members)! });
-    else if (action === "void")
+    else if (action === "void") {
+      const dishes = members.map((member) => this.#sentOrderLine(member));
       this.#dispatch("cancel-item", {
         lineId: slice.row.lineId,
         ...lineIds,
         ...(started ? { preparationStarted: true } : {}),
+        ...(dishes.every((dish) => dish !== undefined)
+          ? { price: cancelPrice(dishes, this.lines) }
+          : {}),
+        discounts: this.#shownBill?.discounts ?? [],
+        setMenuDishes: this.#menuDishes(),
       } satisfies CancelItemDetail);
-    else {
+    } else {
       this.sentStationAsking = pending;
       this.#dispatch("move-station", {
         workingOrderId: slice.row.workingOrderId,

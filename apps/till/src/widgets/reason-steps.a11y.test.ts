@@ -1,7 +1,7 @@
 import { html, render } from "lit";
 import { afterEach, beforeEach, describe, it } from "vitest";
 import type { AdjustmentReason } from "../api/payments-api.js";
-import { setLocale } from "../i18n/t.js";
+import { setLocale, t } from "../i18n/t.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
 import {
   type ReasonStepView,
@@ -69,7 +69,7 @@ describe.each(["light", "dark"] as const)("Reason steps accessibility (%s)", (th
 
   it.each([false, true])("has no violations on the few-words step, busy %s", async (busy) => {
     const host = await draw(
-      "Añade unas palabras",
+      t("cancel.few_words"),
       fewWordsStep({
         note: "quemado",
         confirm: "Cancelar 2 Croquetas",

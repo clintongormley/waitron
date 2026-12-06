@@ -88,6 +88,7 @@ export class TillCancelSheet extends LitElement {
   @state() private tapped: string | null = null;
   @state() private shownRefusal = "";
   #key?: string;
+  #sent?: { answer: CancelAnswer; reason?: AdjustmentReason };
 
   #busy(): boolean {
     return this.busy || this.sending;
@@ -119,6 +120,14 @@ export class TillCancelSheet extends LitElement {
     if (changed.has("refusal")) {
       this.shownRefusal = this.refusal;
       this.sending = false;
+      // A reason sent without a note that the box now says needs one.
+      const sent = this.#sent;
+      if (
+        this.refusalField === "note" &&
+        sent?.reason !== undefined &&
+        this.step.kind === "reasons"
+      )
+        this.step = { kind: "few-words", answer: sent.answer, reason: sent.reason };
     }
     if (changed.has("busy") && !this.busy) this.sending = false;
     if (!this.#busy()) this.tapped = null;
@@ -151,6 +160,7 @@ export class TillCancelSheet extends LitElement {
     if (this.#busy()) return;
     this.sending = true;
     this.tapped = row;
+    this.#sent = { answer, ...(reason === undefined ? {} : { reason }) };
     this.shownRefusal = "";
     this.dispatchEvent(
       new CustomEvent<CancelItemChoice>("cancel-item-choice", {

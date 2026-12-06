@@ -12,6 +12,7 @@ import { trimQuantity } from "../widgets/dish-format.js";
 import { portionLineFacts } from "./portion-groups.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import type { AdjustTarget } from "../widgets/adjustment-dialog.js";
+import type { CancelPrice } from "./cancel-answers.js";
 import type { StoredLines } from "../widgets/basket.js";
 import type { WorkingOrderStore } from "./working-order.js";
 
@@ -96,6 +97,16 @@ export function lineAdjustTarget(
     ...((line.unitPrecision ?? 0) > 0 ? { weighed: true } : {}),
     ...(isExtra ? { extra: true } : {}),
     ...(isExtra && (line.firedAt !== null || dish?.firedAt != null) ? { kitchenTold: true } : {}),
+  };
+}
+
+/** What the bill holds for a dish or a row of portions (`dishes`), each with its extras. */
+export function cancelPrice(dishes: readonly TabLine[], lines: readonly TabLine[]): CancelPrice {
+  return {
+    totals: Object.fromEntries(
+      dishes.map((dish) => [dish.id, lineAdjustTarget(dish, lines, "").total]),
+    ),
+    quantity: dishes.length > 1 ? String(dishes.length) : dishes[0]!.quantity,
   };
 }
 

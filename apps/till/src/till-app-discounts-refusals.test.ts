@@ -9,7 +9,7 @@ import type { CancellationRead } from "./api/line-cancel-types.js";
 import type { CurrentOrders } from "./api/kitchen-api.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import { menu } from "../test/allergy-app-fixture.js";
-import type { TillCancelItemDialog } from "./widgets/cancel-item-dialog.js";
+import type { TillCancelSheet } from "./widgets/cancel-sheet.js";
 import type { TillDeferredCloseDialog } from "./widgets/deferred-close-dialog.js";
 import type { TillUnpaidDepartureDialog } from "./widgets/unpaid-departure-dialog.js";
 import {
@@ -261,7 +261,7 @@ const offBill = () => ({
   note: "Wrong dish",
 });
 const cancelWindow = (el: TillApp) =>
-  el.shadowRoot!.querySelector<TillCancelItemDialog>("till-cancel-item-dialog");
+  el.shadowRoot!.querySelector<TillCancelSheet>("till-cancel-sheet");
 async function openCancel(el: TillApp): Promise<void> {
   emit(tableOrder(el), "cancel-item", { lineId: "line-1" });
   await flush(el);
@@ -300,7 +300,7 @@ describe("dt-e 1: a cancel that would leave the bill below what has been paid of
   const problem = (el: TillApp) =>
     cancelWindow(el)!.shadowRoot!.querySelector("[data-cancel-below-paid]")?.textContent?.trim();
   const formError = (el: TillApp) =>
-    cancelWindow(el)!.shadowRoot!.querySelector("wt-form-actions")!.error;
+    cancelWindow(el)!.shadowRoot!.querySelector("wt-step-sheet")!.message;
 
   function partPaidApi(over: Record<string, unknown> = {}) {
     let removed = false;

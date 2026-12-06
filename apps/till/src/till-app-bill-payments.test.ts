@@ -4866,7 +4866,7 @@ describe("till-app: a change refused on a bill that holds money", () => {
 
     emit(order, "cancel-item", { lineId: "line-5" });
     await flush(el);
-    const adjust = el.shadowRoot!.querySelector("till-cancel-item-dialog")!;
+    const adjust = el.shadowRoot!.querySelector("till-cancel-sheet")!;
     const reads = {
       bills: vi.mocked(api.getPartyBills).mock.calls.length,
       balance: vi.mocked(api.getBillBalance).mock.calls.length,
@@ -4880,9 +4880,9 @@ describe("till-app: a change refused on a bill that holds money", () => {
       reasonId: cancelReason.id,
     });
     await flush(el);
-    expect(
-      adjust.shadowRoot!.querySelector<HTMLElement & { error: string }>("wt-form-actions")!.error,
-    ).toBe(codeMessage("product.unavailable"));
+    expect(adjust.shadowRoot!.querySelector("wt-step-sheet")!.message).toBe(
+      codeMessage("product.unavailable"),
+    );
     expectReadAgain(reads);
     expect(listed(tableOrder(el))).toEqual([
       { bill: "wo-4", owes: money("70.00") },

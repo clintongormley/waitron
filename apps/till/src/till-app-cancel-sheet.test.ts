@@ -1,0 +1,133 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import type { WtStepSheet } from "@waitron/ui";
+import { flush, mountApp, openPartyTable, tabLine } from "../test/party-app-fixture.js";
+import { openSentDetails } from "../test/open-sent-row.js";
+import { adjustmentStubs, cancellationStubs } from "./widgets/test-helpers.js";
+import { row } from "./screens/till-table-order-screen.current-orders.test-helpers.js";
+import type { TillApp } from "./till-app.js";
+import type { TillCancelSheet } from "./widgets/cancel-sheet.js";
+import type { TillSentOrders } from "./widgets/sent-orders.js";
+
+const fired = "2026-09-28T19:50:00.000Z";
+const sentWine = {
+  ...tabLine,
+  stationId: "kitchen",
+  sentAt: fired,
+  firedAt: fired,
+  state: "queued" as const,
+};
+const orders = {
+  hasGroups: false,
+  nextDisplayNumber: 1,
+  retainedCourses: [],
+  revision: 1,
+  reminder: null,
+  groups: [],
+  ungrouped: [
+    row("line-1", "Vino", "1.000", {
+      kitchen: { stationId: "kitchen", movable: true, state: "queued", firedAt: fired },
+    }),
+  ],
+};
+
+async function tableWithSentWine() {
+  const { el } = await mountApp({
+    getTabLines: vi.fn().mockResolvedValue({ lines: [sentWine], revision: 1 }),
+    readCurrentOrders: vi.fn().mockResolvedValue(orders),
+    ...cancellationStubs(),
+    ...adjustmentStubs(),
+  });
+  await openPartyTable(el);
+  await flush(el);
+  return el;
+}
+
+const panelOf = (el: TillApp) =>
+  el
+    .shadowRoot!.querySelector("till-table-order-screen")!
+    .shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
+const cancelSheet = (el: TillApp) =>
+  el.shadowRoot!.querySelector<TillCancelSheet>("till-cancel-sheet");
+const stepSheet = (el: TillApp) =>
+  cancelSheet(el)!.shadowRoot!.querySelector<WtStepSheet>("wt-step-sheet")!;
+const dishSheetOpen = (el: TillApp) =>
+  panelOf(el)
+    .shadowRoot!.querySelector("li[data-open] [data-sent-more]")
+    ?.shadowRoot!.querySelector("[popover]")
+    ?.matches(":popover-open") === true;
+
+afterEach(async () => {
+  await page.viewport(1280, 900);
+});
+
+describe("a table's sent dish cancels in a step sheet", () => {
+  it("opens from Cancel… in the dish's ⋮ sheet, named for the dish, and Back reopens the ⋮ sheet", async () => {
+    await page.viewport(1280, 800);
+    const el = await tableWithSentWine();
+    await openSentDetails(panelOf(el), "line-1");
+    await flush(el);
+    await userEvent.click(
+      panelOf(el).shadowRoot!.querySelector<HTMLElement>("li[data-open] [data-sent-line-void]")!,
+    );
+    await expect.poll(() => cancelSheet(el)).not.toBeNull();
+    await cancelSheet(el)!.updateComplete;
+    expect(el.shadowRoot!.querySelector("till-cancel-item-dialog")).toBeNull();
+    expect(cancelSheet(el)!.backLabel).toBe("Vino");
+    expect(cancelSheet(el)!.anchor).toBe(
+      panelOf(el).shadowRoot!.querySelector("li[data-open] [data-sent-more]"),
+    );
+    await expect.poll(() => dishSheetOpen(el)).toBe(false);
+
+    await userEvent.click(stepSheet(el).shadowRoot!.querySelector<HTMLElement>("[part='back']")!);
+    await flush(el);
+    expect(cancelSheet(el)).toBeNull();
+    await expect.poll(() => dishSheetOpen(el)).toBe(true);
+    expect(
+      panelOf(el).shadowRoot!.querySelector("li[data-open] [data-sent-line-void]"),
+    ).not.toBeNull();
+  });
+
+  it("asks no started question after Cancel it instead…, and Back reopens the dish's ⋮ sheet", async () => {
+    await page.viewport(1280, 800);
+    const el = await tableWithSentWine();
+    // What Cancel it instead… on the Change dish window's started step sends, the dish's row open.
+    await openSentDetails(panelOf(el), "line-1");
+    el.shadowRoot!.querySelector("till-table-order-screen")!.dispatchEvent(
+      new CustomEvent("cancel-item", {
+        detail: { lineId: "line-1", preparationStarted: true },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+    await expect.poll(() => cancelSheet(el)).not.toBeNull();
+    const sheet = cancelSheet(el)!;
+    await sheet.updateComplete;
+    expect(sheet.preparationStarted).toBe(true);
+    expect(sheet.shadowRoot!.querySelector("[data-started]")).toBeNull();
+    expect(sheet.shadowRoot!.querySelector('[data-answer="table.sent_not_started"]')).toBeNull();
+    expect(
+      [...sheet.shadowRoot!.querySelectorAll("[data-answer]")].map((one) =>
+        one.getAttribute("data-answer"),
+      ),
+    ).toEqual(["cancel.started_charge", "cancel.started_no_charge"]);
+
+    await userEvent.click(stepSheet(el).shadowRoot!.querySelector<HTMLElement>("[part='back']")!);
+    await flush(el);
+    expect(cancelSheet(el)).toBeNull();
+    await expect.poll(() => dishSheetOpen(el)).toBe(true);
+  });
+
+  it("closes on Escape, cancelling nothing", async () => {
+    const el = await tableWithSentWine();
+    await openSentDetails(panelOf(el), "line-1");
+    await userEvent.click(
+      panelOf(el).shadowRoot!.querySelector<HTMLElement>("li[data-open] [data-sent-line-void]")!,
+    );
+    await expect.poll(() => cancelSheet(el)).not.toBeNull();
+    await cancelSheet(el)!.updateComplete;
+    await userEvent.keyboard("{Escape}");
+    await flush(el);
+    expect(cancelSheet(el)).toBeNull();
+  });
+});

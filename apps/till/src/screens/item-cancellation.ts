@@ -26,7 +26,10 @@ import type { GiveBackFill } from "../widgets/give-back-draft.js";
 import { approverRefusal } from "../widgets/supervisor-override-dialog.js";
 
 /** What a screen's `cancel-item` event names: the row to cancel, and what staff already said of it. */
-export type CancelItemDetail = Pick<CancellingItem, "lineId" | "lineIds" | "preparationStarted">;
+export type CancelItemDetail = Pick<
+  CancellingItem,
+  "lineId" | "lineIds" | "preparationStarted" | "price" | "discounts" | "setMenuDishes"
+>;
 
 type CancellationScope = Pick<
   CancellingItem,
@@ -192,6 +195,11 @@ export class ItemCancellation {
         lineId,
         ...lineIds,
         ...(event.detail.preparationStarted ? { preparationStarted: true as const } : {}),
+        ...(event.detail.price === undefined ? {} : { price: event.detail.price }),
+        ...(event.detail.discounts === undefined ? {} : { discounts: event.detail.discounts }),
+        ...(event.detail.setMenuDishes === undefined
+          ? {}
+          : { setMenuDishes: event.detail.setMenuDishes }),
         name: line?.name ?? recorded?.name ?? "",
         unitPrecision: line?.unitPrecision ?? recorded?.unitPrecision ?? 0,
         consent,
