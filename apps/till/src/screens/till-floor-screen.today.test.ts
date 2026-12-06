@@ -353,7 +353,7 @@ describe("till-floor-screen: dragging on today's plan", () => {
     },
   );
 
-  it("a merge refused for another reason says why only after the seats are typed", async () => {
+  it("a merge refused for another reason says why only after the seats are set", async () => {
     const api = stubApi();
     api.mergeToday.mockRejectedValueOnce({ code: "table.merged", status: 409 });
     const el = await mount([planned("t1", 2), planned("t2", 20)], api);
@@ -384,7 +384,7 @@ describe("till-floor-screen: dragging on today's plan", () => {
     expect(refreshes.count).toBe(1);
   });
 
-  it("a merge refused for its seats, or for another field, after the seats are typed says why", async () => {
+  it("a merge refused for its seats, or for another field, after the seats are set says why", async () => {
     const api = stubApi();
     api.mergeToday
       .mockRejectedValueOnce({ code: "merge.seats_required", status: 400 })

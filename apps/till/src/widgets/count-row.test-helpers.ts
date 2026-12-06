@@ -43,8 +43,8 @@ export async function offerCount(row: WtCountRow, value: number | null): Promise
   await settled(row);
 }
 
-/** Stands in for text once typed into the field the row replaced: blank or a whole count the
- * buttons reach from the row's count is pressed to, anything else is offered as its number. */
+/** A whole count the buttons reach from the row's count, or blank on a clearable row, is pressed
+ * to; anything else is offered as its number. */
 export async function enterCount(row: WtCountRow, text: string): Promise<void> {
   const trimmed = text.trim();
   if (trimmed === "") {

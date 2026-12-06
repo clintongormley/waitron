@@ -179,7 +179,7 @@ async function pickDish(screen: TillTableOrderScreen, billId: string, row: strin
   dishBox(screen, billId, row).click();
   await settled(screen);
 }
-async function typeCount(screen: TillTableOrderScreen, side: Side, value: string): Promise<void> {
+async function setCount(screen: TillTableOrderScreen, side: Side, value: string): Promise<void> {
   await enterCount(stepper(screen, side), value);
   await settled(screen);
 }
@@ -265,8 +265,8 @@ const changes: [
     (screen) => expect(stepper(screen, "staying").value).toBe(6),
   ],
   [
-    "a typed guest count",
-    (screen) => typeCount(screen, "leaving", "2"),
+    "a set guest count",
+    (screen) => setCount(screen, "leaving", "2"),
     (screen) => expect(stepper(screen, "leaving").value).toBe(2),
   ],
 ];
@@ -442,14 +442,14 @@ describe("Split a table's panel, what counts as changed", () => {
     expect(unload()).toBe(false);
   });
 
-  it("counts typed back to the opening ones, however spelled, close without a warning", async () => {
+  it("counts set back to the opening ones close without a warning", async () => {
     const { app, screen } = await mount();
-    await typeCount(screen, "staying", "3");
-    await typeCount(screen, "leaving", "2");
+    await setCount(screen, "staying", "3");
+    await setCount(screen, "leaving", "2");
     expect(unload()).toBe(true);
-    await typeCount(screen, "staying", " 05 ");
+    await setCount(screen, "staying", "5");
     expect(unload()).toBe(true);
-    await typeCount(screen, "leaving", "  ");
+    await setCount(screen, "leaving", "");
     expect(unload()).toBe(false);
     await pressBack(screen);
     await expect.poll(() => tablesOpen(screen)).toBe(true);
@@ -459,7 +459,7 @@ describe("Split a table's panel, what counts as changed", () => {
 
   it("an invalid count remains protected after validation refuses it", async () => {
     const { app, screen } = await mount();
-    await typeCount(screen, "leaving", "0");
+    await setCount(screen, "leaving", "0");
     await pressSplit(screen);
     await settled(screen);
     expect(app.commands).toEqual([]);
@@ -476,8 +476,8 @@ describe("Split a table's panel, what counts as changed", () => {
   it("splitting sends the ticks and counts and commits them without a discard question", async () => {
     const { app, screen } = await mount();
     await tick(screen, "other");
-    await typeCount(screen, "staying", " 3 ");
-    await typeCount(screen, "leaving", "2");
+    await setCount(screen, "staying", "3");
+    await setCount(screen, "leaving", "2");
     await pressSplit(screen);
     expect(app.commands).toEqual([
       {
@@ -501,10 +501,10 @@ describe("Split a table's panel, what counts as changed", () => {
     expect(unload()).toBe(false);
   });
 
-  it("a parent rerender does not reset the ticks, typed counts or pending warning", async () => {
+  it("a parent rerender does not reset the ticks, set counts or pending warning", async () => {
     const { app, screen } = await mount();
     await tick(screen, "other");
-    await typeCount(screen, "leaving", "2");
+    await setCount(screen, "leaving", "2");
     await pressBack(screen);
     const dialog = await question(app);
     expect(dialog.open).toBe(true);
@@ -522,16 +522,16 @@ describe("Split a table's panel, what counts as changed", () => {
 });
 
 describe("Split a table's panel and a count stored elsewhere", () => {
-  it("a stored count changed elsewhere moves an untouched staying side with it, and leaves the panel unsaved only for what was typed", async () => {
+  it("a stored count changed elsewhere moves an untouched staying side with it, and leaves the panel unsaved only for what was set", async () => {
     const { app, screen } = await mount();
     await storeCount(app, screen, 6);
     expect(stepper(screen, "staying").value).toBe(6);
     expect(unload()).toBe(false);
-    await typeCount(screen, "leaving", "2");
+    await setCount(screen, "leaving", "2");
     await storeCount(app, screen, 7);
     expect(stepper(screen, "staying").value).toBe(7);
     expect(unload()).toBe(true);
-    await typeCount(screen, "leaving", "");
+    await setCount(screen, "leaving", "");
     expect(unload()).toBe(false);
   });
 
@@ -547,19 +547,19 @@ describe("Split a table's panel and a count stored elsewhere", () => {
     });
   });
 
-  it("a staying count typed before the stored one changes elsewhere stays, unsaved against the new stored count", async () => {
+  it("a staying count set before the stored one changes elsewhere stays, unsaved against the new stored count", async () => {
     const { app, screen } = await mount();
-    await typeCount(screen, "staying", "3");
+    await setCount(screen, "staying", "3");
     await storeCount(app, screen, 6);
     expect(stepper(screen, "staying").value).toBe(3);
     expect(unload()).toBe(true);
-    await typeCount(screen, "staying", "6");
+    await setCount(screen, "staying", "6");
     expect(unload()).toBe(false);
   });
 
   it("Discard after a stored count moved goes back to the new count, not the opening one", async () => {
     const { app, screen } = await mount();
-    await typeCount(screen, "staying", "3");
+    await setCount(screen, "staying", "3");
     await storeCount(app, screen, 6);
     const left = app.leave.coordinator.request({
       scopes: [screen],
@@ -578,7 +578,7 @@ describe("Split a table's panel out of the page", () => {
   it("disconnect aborts a leave decision; reconnect retains the opening baseline", async () => {
     const { app, screen } = await mount();
     await tick(screen, "other");
-    await typeCount(screen, "leaving", "2");
+    await setCount(screen, "leaving", "2");
     await pressBack(screen);
     const dialog = await question(app);
     expect(dialog.open).toBe(true);
@@ -608,7 +608,7 @@ describe("Split a table's panel out of the page", () => {
   it("retained departed controls cannot split, go back or replace the draft", async () => {
     const { app, screen } = await mount();
     await tick(screen, "other");
-    await typeCount(screen, "leaving", "2");
+    await setCount(screen, "leaving", "2");
     const oldSplit = q(screen, "[data-split-confirm]")!;
     const oldBack = panelBackButton(q(screen, "[data-action-back]")!);
     const oldTick = tickBox(screen, "main");
@@ -665,21 +665,21 @@ describe("Split a table's panel out of the page", () => {
     expect((await question(app)).open).toBe(false);
   });
 
-  it("a typed staying count stored elsewhere while the panel is taken out counts as saved once it is put back", async () => {
+  it("a set staying count stored elsewhere while the panel is taken out counts as saved once it is put back", async () => {
     const { app, screen } = await mount();
-    await typeCount(screen, "staying", "3");
+    await setCount(screen, "staying", "3");
     await storeWhileTakenOut(app, screen, 3);
     expect(stepper(screen, "staying").value).toBe(3);
     expect(unload()).toBe(false);
-    await typeCount(screen, "staying", "5");
+    await setCount(screen, "staying", "5");
     expect(unload()).toBe(true);
   });
 
   it("a split the panel stays open after keeps its counts when taken out and put back while the stored count is unchanged", async () => {
     const { app, screen } = await mount();
     await tick(screen, "other");
-    await typeCount(screen, "staying", "3");
-    await typeCount(screen, "leaving", "0");
+    await setCount(screen, "staying", "3");
+    await setCount(screen, "leaving", "0");
     await pressSplit(screen);
     await settled(screen);
     expect(app.commands).toEqual([]);
@@ -692,8 +692,8 @@ describe("Split a table's panel out of the page", () => {
     expect(stepper(screen, "leaving").error).toBe(t("seat.guest_count_invalid"));
     expect(unload()).toBe(true);
     await tick(screen, "other");
-    await typeCount(screen, "staying", "5");
-    await typeCount(screen, "leaving", "");
+    await setCount(screen, "staying", "5");
+    await setCount(screen, "leaving", "");
     expect(unload()).toBe(false);
   });
 });
@@ -756,14 +756,14 @@ describe("Split a table's panel reopened by a refusal", () => {
     expect(unload()).toBe(false);
   });
 
-  it("a typed staying count stored elsewhere while the panel is taken out counts as saved once it is put back", async () => {
+  it("a set staying count stored elsewhere while the panel is taken out counts as saved once it is put back", async () => {
     const { app, screen } = await mount();
     await reopen(screen, { staying: "3" });
     expect(unload()).toBe(true);
     await storeWhileTakenOut(app, screen, 3);
     expect(stepper(screen, "staying").value).toBe(3);
     expect(unload()).toBe(false);
-    await typeCount(screen, "staying", "5");
+    await setCount(screen, "staying", "5");
     expect(unload()).toBe(true);
   });
 
@@ -927,7 +927,7 @@ describe("Split a table's panel reopened by a refusal", () => {
     it("a Refund button whose sentence has gone does nothing", async () => {
       const { app, screen, before } = await refused("other");
       const oldRefund = q(screen, "[data-split-refusal] [data-refund-excess]")!;
-      await typeCount(screen, "leaving", "abc");
+      await setCount(screen, "leaving", "abc");
       await pressSplit(screen);
       expect(q(screen, "[data-split-refusal]")).toBeNull();
 
@@ -1052,8 +1052,8 @@ describe("Split a table's panel and a late refusal", () => {
     expect(unload()).toBe(true);
 
     await tick(screen, "other");
-    await typeCount(screen, "staying", "5");
-    await typeCount(screen, "leaving", "");
+    await setCount(screen, "staying", "5");
+    await setCount(screen, "leaving", "");
     expect(unload()).toBe(false);
   });
 
