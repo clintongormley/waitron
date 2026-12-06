@@ -6,6 +6,7 @@ import type {
 } from "../api/devices-api.js";
 import { KITCHEN_SCREEN_KINDS } from "../api/devices-api.js";
 import { t } from "../i18n/t.js";
+import { radioChoiceStyles, renderRadioChoices } from "./radio-choice-row.js";
 import { renderGroupError, renderSwitchGroup } from "./device-profile-switch-group.js";
 
 export const KITCHEN_NAVIGATION = {
@@ -208,32 +209,17 @@ export function renderDeviceProfileKitchenScreens({
     ${lists === undefined ? nothing : renderKindLists(lists)}`;
 }
 
-export const tillKitchenChoiceStyles = css`
-  .till-kitchen-choices {
-    min-inline-size: 0;
-    margin: 0;
-    padding: 0;
-    border: 0;
-  }
-  .till-kitchen-choice {
-    display: flex;
-    align-items: flex-start;
-    gap: var(--wt-space-2);
-    min-block-size: var(--wt-tap-min);
-    color: var(--wt-color-text);
-    font-size: var(--wt-font-size-md);
-  }
-  .till-kitchen-choice input {
-    flex-shrink: 0;
-    inline-size: calc(var(--wt-space-3) + var(--wt-space-2));
-    block-size: calc(var(--wt-space-3) + var(--wt-space-2));
-    margin: 0;
-    accent-color: var(--wt-color-primary);
-  }
-  .till-kitchen-choice .hint {
-    display: block;
-  }
-`;
+export const tillKitchenChoiceStyles = [
+  radioChoiceStyles,
+  css`
+    .till-kitchen-choices {
+      min-inline-size: 0;
+      margin: 0;
+      padding: 0;
+      border: 0;
+    }
+  `,
+];
 
 export function renderTillKitchenChoice({
   selected,
@@ -247,29 +233,25 @@ export function renderTillKitchenChoice({
 }): TemplateResult {
   return html`<fieldset class="till-kitchen-choices" data-test="profile-kitchen-choice">
     <legend class="hint">${t("device_profiles.till.kitchen_question")}</legend>
-    ${[undefined, ...KITCHEN_SCREEN_KINDS].map((kind) => {
-      const checked = kind === selected;
-      const id = `till-kitchen-${kind ?? "none"}`;
-      return html`<label class="till-kitchen-choice">
-          <input
-            type="radio"
-            name="kitchenScreens"
-            data-test="profile-kitchen-choice-${kind ?? "none"}"
-            value=${kind ?? ""}
-            .checked=${checked}
-            aria-invalid=${checked && error ? "true" : nothing}
-            aria-describedby="${id}-hint${checked && error ? " profile-kitchen-choice-error" : ""}"
-            @click=${checked ? () => onKind(kind) : nothing}
-            @change=${checked ? nothing : () => onKind(kind)}
-          />
-          <span>
-            ${kind === undefined ? t("device_profiles.till.kitchen_none") : t(`device_profiles.kitchen_screen.${kind}`)}
-            <span class="hint" id="${id}-hint"
-              >${t(`device_profiles.till.kitchen_hint.${kind ?? "none"}`)}</span
-            >
-          </span>
-        </label>
-        ${checked && lists !== undefined ? renderKindLists(lists, kind === "pass" ? passActions : nothing) : nothing}`;
+    ${renderRadioChoices({
+      name: "kitchenScreens",
+      selected: selected ?? "",
+      choices: [undefined, ...KITCHEN_SCREEN_KINDS].map((kind) => ({
+        value: kind ?? "",
+        label:
+          kind === undefined
+            ? t("device_profiles.till.kitchen_none")
+            : t(`device_profiles.kitchen_screen.${kind}`),
+        hint: t(`device_profiles.till.kitchen_hint.${kind ?? "none"}`),
+        test: `profile-kitchen-choice-${kind ?? "none"}`,
+        details:
+          kind === selected && lists !== undefined
+            ? renderKindLists(lists, kind === "pass" ? passActions : nothing)
+            : undefined,
+      })),
+      errorId: error ? "profile-kitchen-choice-error" : undefined,
+      onChoice: (value) => onKind(KITCHEN_SCREEN_KINDS.find((kind) => kind === value)),
+      onReselect: () => onKind(selected),
     })}
     ${renderGroupError("profile-kitchen-choice", error)}
   </fieldset>`;
