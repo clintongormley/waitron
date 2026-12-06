@@ -491,9 +491,10 @@ export interface MenuState {
     readonly endedPeriodName: string | null;
   }[];
   unavailable: MenuUnavailable;
-  /** Moves when today's periods, their last orders, the Routes, the category tree or the stations
-   * change: the till reads its last orders again. A product moved to another category reaches the
-   * till at its next other read. */
+  /** Moves when today's periods, their last orders, the Routes, the category tree, or the stations'
+   * names, whether they are active or the default, and today's closures change: the till reads its
+   * last orders again. A product moved to another category reaches the till at its next other
+   * read. */
   lastOrdersRevision?: string;
 }
 

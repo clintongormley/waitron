@@ -1,9 +1,15 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { sql } from "drizzle-orm";
-import { withTransaction } from "@waitron/db";
+import { withTransaction, type Transaction } from "@waitron/db";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { addProductToMenu, createMenu, createProduct } from "@waitron/menu";
+import {
+  addProductToMenu,
+  createCategory,
+  createMenu,
+  createProduct,
+  updateCategory,
+} from "@waitron/menu";
 import { newRowId, type LastOrdersState } from "@waitron/shared";
 import {
   createServiceZone,
@@ -41,6 +47,10 @@ const OPERATOR = "cccccccc-0000-4000-8000-0000000000f1";
 const at = (time: string) => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(`2026-10-05T${time}:00+02:00`));
+};
+const atInstant = (iso: string) => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(iso));
 };
 const instant = (time: string) => new Date(`2026-10-05T${time}:00+02:00`).toISOString();
 
@@ -246,10 +256,6 @@ it.each([
 });
 
 it("counts an unsent dish added before the clocks go forward, read after they have", async () => {
-  const atInstant = (iso: string) => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date(iso));
-  };
   atInstant("2027-03-27T23:00:00+01:00");
   const v = await lunchVenue({
     startsAt: "22:00",
@@ -271,6 +277,23 @@ it("counts an unsent dish added before the clocks go forward, read after they ha
   expect((await read(v, party.tabId)).menus).toEqual([
     { menuId: v.menu, periodName: "Lunch", ended: true, until: expect.any(String) },
   ]);
+});
+
+it("does not count an unsent dish added on an earlier day", async () => {
+  atInstant("2026-10-05T14:00:00+02:00");
+  const v = await lunchVenue();
+  const party = await seat(v, 0, false);
+  atInstant("2026-10-05T14:30:00+02:00");
+  await withTransaction(suite.db, (tx) =>
+    saveDraftForTest(tx, party.partyId, OPERATOR, {
+      billId: party.tabId,
+      draftId: null,
+      revision: 0,
+      lines: [{ menuItemId: v.steak, quantity: "1" }],
+    }),
+  );
+  atInstant("2026-10-06T15:30:00+02:00");
+  expect((await read(v, party.tabId)).menus).toEqual([]);
 });
 
 it("stops every dish at Lunch's end when no station has last orders", async () => {
@@ -312,7 +335,7 @@ it.each([
   expect(await read(v)).toEqual(nothing("14:30"));
 });
 
-it("moves menu-state's last-orders revision when a period's last orders, the Routes or a station's name change, not as time passes", async () => {
+it("moves menu-state's last-orders revision when a period's last orders, the Routes, the category tree or a station's name change, not as time passes", async () => {
   at("14:30");
   const v = await lunchVenue();
   const revision = async () => {
@@ -320,26 +343,33 @@ it("moves menu-state's last-orders revision when a period's last orders, the Rou
     expect(answer.status, JSON.stringify(answer.body)).toBe(200);
     return (answer.body as { lastOrdersRevision?: unknown }).lastOrdersRevision;
   };
-  const before = await revision();
-  expect(before).toEqual(expect.any(String));
+  let last = await revision();
+  expect(last).toEqual(expect.any(String));
   at("14:31");
-  expect(await revision()).toBe(before);
-  await withTransaction(suite.db, (tx) =>
+  expect(await revision()).toBe(last);
+  const moves = async (change: (tx: Transaction) => Promise<unknown>) => {
+    await withTransaction(suite.db, change);
+    const next = await revision();
+    expect(next).not.toBe(last);
+    last = next;
+  };
+  await moves((tx) =>
     updateMenuPeriod(tx, v.lunch, {
       lastOrders: [{ kind: "station", stationId: v.kitchen, minutes: -30 }],
     }),
   );
-  const periodChanged = await revision();
-  expect(periodChanged).not.toBe(before);
-  await withTransaction(suite.db, (tx) =>
-    setRoutingCell(
-      tx,
-      { row: { kind: "product", productId: v.steakId }, zoneId: v.zoneId },
-      { kind: "station", stationId: v.bar },
-    ),
+  const steakCell = { row: { kind: "product" as const, productId: v.steakId }, zoneId: v.zoneId };
+  await moves((tx) => setRoutingCell(tx, steakCell, { kind: "station", stationId: v.bar }));
+  await moves((tx) =>
+    setRoutingCell(tx, steakCell, { kind: "station", stationId: v.bar }, [
+      { periodId: v.lunch, target: { kind: "station", stationId: v.kitchen } },
+    ]),
   );
-  const routed = await revision();
-  expect(routed).not.toBe(periodChanged);
-  await withTransaction(suite.db, (tx) => updateStation(tx, v.bar, { name: "Terrace bar" }));
-  expect(await revision()).not.toBe(routed);
+  const [desserts, sweets] = await withTransaction(suite.db, async (tx) => [
+    (await createCategory(tx, { name: "Desserts" })).id,
+    (await createCategory(tx, { name: "Sweets" })).id,
+  ]);
+  last = await revision();
+  await moves((tx) => updateCategory(tx, sweets!, { parentId: desserts! }));
+  await moves((tx) => updateStation(tx, v.bar, { name: "Terrace bar" }));
 });

@@ -50,7 +50,8 @@ order and the device clock; those are folded in below.
   nothing is polled per minute. It re-reads on opening a table or Counter order, when the existing
   poll reports a service or setup change (`menuServiceChanged`, `setupRevision`, and the
   `lastOrdersRevision` it gained in review, which moves when today's periods or their last orders
-  change, and, while today has any, when the Routes, the category tree or the stations change; a
+  change, and, while today has any, when the Routes, the category tree, or the stations' names,
+  whether they are active or the default, and today's closures change; a
   product moved to another category reaches the till at its next other read), and after an
   add or send (the table may now count as ordering during the period).
 - **D2. Stop times come from the server's own rule, not a copy of it.** A helper beside

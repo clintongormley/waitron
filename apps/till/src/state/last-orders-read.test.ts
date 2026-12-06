@@ -19,7 +19,7 @@ customElements.define("last-orders-read-host", ReadHost);
 
 const MINUTE = 60_000;
 
-const answer = (stopsAt: string | null): LastOrdersState => ({
+const answer = (stopsAt: string | null, now = new Date()): LastOrdersState => ({
   stations: [{ id: "st-kitchen", name: "Kitchen" }],
   menus: [],
   dishes: [
@@ -31,7 +31,7 @@ const answer = (stopsAt: string | null): LastOrdersState => ({
       noPreparation: false,
     },
   ],
-  now: new Date().toISOString(),
+  now: now.toISOString(),
 });
 
 const hosts: ReadHost[] = [];
@@ -42,9 +42,10 @@ afterEach(() => {
 
 /** Mounts a screen whose reads answer a main stopping `stopsIn` from each read. */
 async function mount(target: Partial<LastOrdersTarget>, stopsIn = 5 * MINUTE) {
-  const lastOrders = vi.fn<LastOrdersApi["lastOrders"]>(async () =>
-    answer(new Date(Date.now() + stopsIn).toISOString()),
-  );
+  const lastOrders = vi.fn<LastOrdersApi["lastOrders"]>(async () => {
+    const now = Date.now();
+    return answer(new Date(now + stopsIn).toISOString(), new Date(now));
+  });
   const host = document.createElement("last-orders-read-host") as ReadHost;
   host.target = { zoneId: "", api: { lastOrders }, ...target };
   document.body.append(host);

@@ -1177,8 +1177,9 @@ export async function menuState(
 }
 
 /**
- * Today's runs, and with them what decides each dish's station: the Routes, the category tree and
- * the stations. A product moved to another category is not counted.
+ * Today's runs, and with them what decides each dish's station: the Routes, the category tree, and
+ * the stations' names, whether they are active or the default, and today's closures. A product
+ * moved to another category is not counted.
  */
 async function lastOrdersRevision(tx: Transaction, runs: readonly LastOrderRun[]): Promise<string> {
   const hash = createHash("sha256").update(JSON.stringify(runs));
@@ -1187,13 +1188,12 @@ async function lastOrdersRevision(tx: Transaction, runs: readonly LastOrderRun[]
   const { rows } = await tx.execute<{ routing: string }>(sql`
     select json_array(
       (select json_group_array(json_array(id, category_id, product_id, zone_id, station_id,
-         no_preparation, no_category)) from (select * from ${routingCells} order by id)),
-      (select json_group_array(json_array(cell_id, period_id, station_id, no_preparation))
-         from (select * from ${routingCellPeriods} order by cell_id, period_id)),
-      (select json_group_array(json_array(id, parent_id))
-         from (select * from ${categories} order by id)),
+         no_preparation, no_category) order by id) from ${routingCells}),
+      (select json_group_array(json_array(cell_id, period_id, station_id, no_preparation)
+         order by cell_id, period_id) from ${routingCellPeriods}),
+      (select json_group_array(json_array(id, parent_id) order by id) from ${categories}),
       (select json_group_array(json_array(id, name, active, is_default, closed_on_day,
-         closed_sends_to_station_id)) from (select * from ${kitchenStations} order by id))
+         closed_sends_to_station_id) order by id) from ${kitchenStations})
     ) as routing
   `);
   return hash.update(rows[0]!.routing).digest("hex");

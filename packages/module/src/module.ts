@@ -434,7 +434,8 @@ export interface ZoneMenuState {
    *  published set-menu dish availability. */
   readonly liveFields: string;
   /** Digest of today's runs of the zone's department and their last orders, and, while there are
-   *  any, the Routes, the category tree and the stations. */
+   *  any, the Routes, the category tree, and the stations' names, whether they are active or the
+   *  default, and today's closures. */
   readonly lastOrdersRevision: string;
 }
 
