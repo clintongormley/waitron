@@ -462,6 +462,23 @@ it("leaves the sheet's gap between the last answer's line and the refund stateme
   expect(gap).toBeGreaterThanOrEqual(space);
 });
 
+it("leaves the sheet's gap between the started question's last answer and the refund statement", async () => {
+  const read = consent();
+  read.context.billStatus = "settled";
+  read.saleId = "sale";
+  read.refundValue = { quantity: "3.000", gross: "10.00" };
+  const { el } = await mount({ consent: read, refundAtTill: true });
+  const rows = root(el).querySelectorAll("wt-answer-row[data-started]");
+  expect(rows).toHaveLength(2);
+  const line = rows[rows.length - 1]!.getBoundingClientRect().bottom;
+  const text = document.createRange();
+  text.selectNodeContents(root(el).querySelector("[data-refund-at-till]")!);
+  const gap = text.getBoundingClientRect().top - line;
+  const space = parseFloat(getComputedStyle(el).getPropertyValue("--wt-space-3"));
+  expect(space).toBeGreaterThan(0);
+  expect(gap).toBeGreaterThanOrEqual(space);
+});
+
 it("says when the dish cannot be cancelled here", async () => {
   const read = consent();
   read.context.components[0]!.cancelledQuantity = "3.000";
