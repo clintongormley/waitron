@@ -9,6 +9,7 @@ export * from "./query-controller.js";
 export * from "./live-connection.js";
 export * from "./date-format.js";
 export * from "./table-strings.js";
+export * from "./form-strings.js";
 
 export { DraftRows } from "./merge-draft.js";
 export * from "./card-provider-panel.js";

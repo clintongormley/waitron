@@ -64,7 +64,6 @@ export const restoreEn = {
   "restore.acknowledge_help":
     "Check every other box this restaurant still has before restoring. A backup may be older than a box that is still running.",
   "restore.acknowledge_missing": "Confirm that no other running box has newer data.",
-  "restore.fix_fields": "Correct the highlighted fields to continue.",
   "restore.review_first":
     "Press Review backup and enter the recovery details it asks for before you restore.",
   "restore.check.backup_file": "Check the backup file.",
@@ -95,7 +94,6 @@ export const restoreEn = {
   "restore_bucket.venue_details": "(tax id {taxId}), venue {venue}.",
   "restore_bucket.venue_confirm": "This is my business. Restore it onto this box.",
   "restore_bucket.venue_missing": "Confirm that this is your business.",
-  "restore_bucket.fix_fields": "Correct the highlighted fields to continue.",
   "restore_bucket.check.old_box": "Check your answer about the old box.",
   "restore_bucket.check.venue": "Check the confirmation that this is your business.",
   "restore_bucket.back": "Back",
@@ -124,7 +122,6 @@ export const restoreEn = {
     "I confirm the old box and surviving peers are stopped, and I accept losing changes after this snapshot.",
   "cloud_restore.acknowledge_missing":
     "Confirm that the old box and surviving peers are stopped, and that you accept losing changes after this snapshot.",
-  "cloud_restore.fix_fields": "Correct the highlighted fields to continue.",
   "cloud_restore.check.point": "Check the approved snapshot.",
   "cloud_restore.check.old_box": "Check your answer about the old box.",
   "cloud_restore.restore": "Restore this snapshot",
@@ -143,7 +140,6 @@ export const restoreEn = {
   "live_source.passphrase_hint": "The passphrase set when exporting",
   "live_source.show_passphrase": "Show export passphrase",
   "live_source.hide_passphrase": "Hide export passphrase",
-  "live_source.fix_fields": "Correct the highlighted fields to continue.",
   "live_source.import": "Review configuration",
   "live_source.start_empty": "Start empty",
   "live_source.empty_intro": "Create a fresh live restaurant and enter its configuration yourself.",
@@ -262,7 +258,6 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
     "Antes de restaurar, revisa todos los demás servidores que siga teniendo este restaurante. Una copia puede ser más antigua que un servidor que sigue funcionando.",
   "restore.acknowledge_missing":
     "Confirma que ningún otro servidor en funcionamiento tiene datos más recientes.",
-  "restore.fix_fields": "Corrige los campos marcados para continuar.",
   "restore.review_first":
     "Pulsa Revisar copia e introduce los datos de recuperación que pide antes de restaurar.",
   "restore.check.backup_file": "Revisa el archivo de copia de seguridad.",
@@ -295,7 +290,6 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "restore_bucket.venue_details": "(NIF {taxId}), local {venue}.",
   "restore_bucket.venue_confirm": "Este es mi negocio. Restáuralo en este servidor.",
   "restore_bucket.venue_missing": "Confirma que este es tu negocio.",
-  "restore_bucket.fix_fields": "Corrige los campos marcados para continuar.",
   "restore_bucket.check.old_box": "Revisa tu respuesta sobre el servidor anterior.",
   "restore_bucket.check.venue": "Revisa la confirmación de que este es tu negocio.",
   "restore_bucket.back": "Volver",
@@ -325,7 +319,6 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
     "Confirmo que el servidor anterior y los demás servidores que queden están detenidos, y acepto perder los cambios posteriores a esta instantánea.",
   "cloud_restore.acknowledge_missing":
     "Confirma que el servidor anterior y los demás servidores que queden están detenidos, y que aceptas perder los cambios posteriores a esta instantánea.",
-  "cloud_restore.fix_fields": "Corrige los campos marcados para continuar.",
   "cloud_restore.check.point": "Revisa la instantánea aprobada.",
   "cloud_restore.check.old_box": "Revisa tu respuesta sobre el servidor anterior.",
   "cloud_restore.restore": "Restaurar esta instantánea",
@@ -344,7 +337,6 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "live_source.passphrase_hint": "La que se usó al exportar",
   "live_source.show_passphrase": "Mostrar la contraseña de exportación",
   "live_source.hide_passphrase": "Ocultar la contraseña de exportación",
-  "live_source.fix_fields": "Corrige los campos marcados para continuar.",
   "live_source.import": "Revisar la configuración",
   "live_source.start_empty": "Empezar desde cero",
   "live_source.empty_intro": "Crea un restaurante en vivo nuevo y configúralo tú.",
@@ -465,7 +457,6 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
     "Comprova tots els altres servidors del restaurant abans de restaurar la còpia. Un servidor encara en funcionament pot tenir dades més recents que la còpia.",
   "restore.acknowledge_missing":
     "Confirma que no hi ha cap altre servidor en funcionament amb dades més recents.",
-  "restore.fix_fields": "Corregeix els camps marcats per continuar.",
   "restore.review_first":
     "Prem Revisa la còpia i introdueix les dades de recuperació que et demani abans de restaurar-la.",
   "restore.check.backup_file": "Comprova el fitxer de còpia de seguretat.",
@@ -498,7 +489,6 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "restore_bucket.venue_details": "(NIF {taxId}), local {venue}.",
   "restore_bucket.venue_confirm": "Aquesta és la meva empresa. Restaura-la en aquest servidor.",
   "restore_bucket.venue_missing": "Confirma que aquesta és la teva empresa.",
-  "restore_bucket.fix_fields": "Corregeix els camps marcats per continuar.",
   "restore_bucket.check.old_box": "Comprova la resposta sobre el servidor antic.",
   "restore_bucket.check.venue": "Comprova la confirmació que aquesta és la teva empresa.",
   "restore_bucket.back": "Enrere",
@@ -528,7 +518,6 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
     "Confirmo que el servidor antic i la resta de servidors estan aturats i accepto perdre els canvis posteriors a la instantània.",
   "cloud_restore.acknowledge_missing":
     "Confirma que el servidor antic i la resta de servidors estan aturats i que acceptes perdre els canvis posteriors a la instantània.",
-  "cloud_restore.fix_fields": "Corregeix els camps marcats per continuar.",
   "cloud_restore.check.point": "Comprova la instantània aprovada.",
   "cloud_restore.check.old_box": "Comprova la resposta sobre el servidor antic.",
   "cloud_restore.restore": "Restaura la instantània",
@@ -547,7 +536,6 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "live_source.passphrase_hint": "La frase de pas que vas establir en exportar",
   "live_source.show_passphrase": "Mostra la frase de pas de l’exportació",
   "live_source.hide_passphrase": "Amaga la frase de pas de l’exportació",
-  "live_source.fix_fields": "Corregeix els camps marcats per continuar.",
   "live_source.import": "Revisa la configuració",
   "live_source.start_empty": "Comença de zero",
   "live_source.empty_intro":
@@ -624,7 +612,6 @@ export const restoreValencia = {
     "Confirme que no hi ha cap altre servidor en funcionament amb dades més recents del restaurant.",
   "restore.acknowledge_help":
     "Comprova tots els altres servidors del restaurant abans de restaurar la còpia. Un servidor encara en funcionament pot tindre dades més recents que la còpia.",
-  "restore.fix_fields": "Corregix els camps marcats per a continuar.",
   "restore.review_first":
     "Prem Revisa la còpia i introduïx les dades de recuperació que et demane abans de restaurar-la.",
   "restore_bucket.intro":
@@ -639,7 +626,6 @@ export const restoreValencia = {
   "restore_bucket.submit": "Restaura des de la meua ubicació de la còpia de seguretat",
   "restore_bucket.venue_confirm": "Esta és la meua empresa. Restaura-la en este servidor.",
   "restore_bucket.venue_missing": "Confirma que esta és la teua empresa.",
-  "restore_bucket.fix_fields": "Corregix els camps marcats per a continuar.",
   "restore_bucket.check.venue": "Comprova la confirmació que esta és la teua empresa.",
   "cloud_restore.intro":
     "Fes servir una instantània verificada d’un local en preparació o de demostració. Para el servidor antic i els altres servidors que continuen en funcionament abans de restaurar-la. Es perdran els canvis posteriors a la instantània.",
@@ -656,9 +642,7 @@ export const restoreValencia = {
     "Confirme que el servidor antic i la resta de servidors estan parats i accepte perdre els canvis posteriors a la instantània.",
   "cloud_restore.acknowledge_missing":
     "Confirma que el servidor antic i la resta de servidors estan parats i que acceptes perdre els canvis posteriors a la instantània.",
-  "cloud_restore.fix_fields": "Corregix els camps marcats per a continuar.",
   "live_source.passphrase_short": "Introduïx una frase de pas de 12 caràcters com a mínim.",
-  "live_source.fix_fields": "Corregix els camps marcats per a continuar.",
   "live_source.empty_intro":
     "Crea un restaurant nou en funcionament i introduïx-ne la configuració.",
   "config_preview.no_reconnect": "No hi ha cap aparell en la llista per a tornar a connectar.",

@@ -1,3 +1,4 @@
+import { invalidFieldsMessage } from "@waitron/dashboard-kit";
 import {
   openNewProfile,
   selectProfileTab,
@@ -248,7 +249,9 @@ describe.each(["light", "dark"] as const)("device-profiles-screen a11y (%s theme
         expect(
           el.shadowRoot!.querySelector("[data-test=profile-zones-error]")?.textContent?.trim(),
         ).toBe(t("device_profiles.err_zones_required"));
-        expect(inScreenOrRow(el, ".form-message")?.textContent?.trim()).toBe(t("form.fix_fields"));
+        expect(inScreenOrRow(el, ".form-message")?.textContent?.trim()).toBe(
+          invalidFieldsMessage(2, locale),
+        );
         expect(await saveState(el)).toEqual(["secondary", true, true]);
         await expectNoA11yViolations(host);
         await selectProfileTab(el, "where");

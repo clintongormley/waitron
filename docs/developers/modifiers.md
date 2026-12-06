@@ -145,7 +145,8 @@ order. Each uses its paired staff name, the parent's unit and the variant's effe
 A row already on the list whose product has an
 Active variant says the same under its name, with "Remove it from this list.", as soon as the form
 opens. The error stays beside the row and Save stays disabled until the row is removed. The menu's own saves refuse to build that state (below), so the
-mark is for rows written some other way.
+mark is for rows written some other way. Follow the [Forms rule](design-system.md#forms) for
+messages above the buttons.
 
 ## Ordering and stored facts
 

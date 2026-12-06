@@ -112,6 +112,10 @@ export class VariantTable extends LitElement {
         color: var(--wt-color-primary);
       }
       /* An amount never breaks inside the number. */
+      /* The last button reaches the table's scroll clip. Keep its outline inside the button. */
+      wt-row-actions::part(trigger):focus-visible {
+        outline-offset: calc(-1 * var(--wt-focus-offset));
+      }
       .amount {
         white-space: nowrap;
       }

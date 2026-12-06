@@ -299,11 +299,22 @@ export class RecoveryHourEntry extends LitElement {
     }
     this.dispatchEvent(
       new CustomEvent("recovery-invalid", {
-        detail: { invalid: this.attempted && !this.#credentials() },
+        detail: {
+          invalid: this.attempted && !this.#credentials(),
+          invalidCount: this.attempted ? this.#invalidCount : 0,
+        },
         bubbles: true,
         composed: true,
       }),
     );
+  }
+  get #invalidCount(): number {
+    return [
+      this.#pageKey === undefined && (this.keyError || !this.#secret),
+      !this.draft.oldBoxGone,
+      !this.draft.soleRecovery,
+      !this.draft.detailsCorrect,
+    ].filter(Boolean).length;
   }
   /**
    * The page's own master key, when the page asked for it and has not refused it as this
@@ -711,7 +722,7 @@ export class RecoveryHourEntry extends LitElement {
           : nothing
       }
       <wt-form-actions
-        .error=${this.keyError && this.ownKeyAsked ? "" : this.error && !(this.keyError && this.#pageKey !== undefined) ? (promote ? this.#refusal(this.#failure) : words.failed) : !this.refusalDismissed && this.errorMessage ? (this.refusedField === "nodeRecoverySecret" ? words.failed : this.errorMessage) : !promote && this.attempted && !this.#credentials() ? words.missing : ""}
+        .error=${this.keyError && this.ownKeyAsked ? "" : this.error && !(this.keyError && this.#pageKey !== undefined) ? (promote ? this.#refusal(this.#failure) : words.failed) : !this.refusalDismissed && this.errorMessage ? (this.refusedField === "nodeRecoverySecret" ? words.failed : this.errorMessage) : !promote && this.attempted && this.#invalidCount === 0 && !this.#credentials() ? words.timeCheckIncomplete : ""}
       >
         ${
           action

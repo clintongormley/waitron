@@ -147,6 +147,12 @@ describe("unitName", () => {
     expect(unitName(p)).toBe("kg");
   });
 
+  it("uses the Spanish staff abbreviation with Catalan-only menu content", () => {
+    setLocale("es-ES");
+    setContentLanguages({ defaultLanguage: "ca", languages: ["ca"] });
+    expect(unitName(product())).toBe("ud");
+  });
+
   it("falls back to the each abbreviation for a non-weight product with no unit", () => {
     // product() defaults pricingUnit to "each".
     expect(unitName(product())).toBe("ea");

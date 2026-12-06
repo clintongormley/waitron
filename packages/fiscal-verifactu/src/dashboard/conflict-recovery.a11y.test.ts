@@ -136,22 +136,22 @@ describe.each(["light", "dark"] as const)("conflict recovery accessibility %s", 
             await field.updateComplete;
             await userEvent.fill(field.shadowRoot!.querySelector("input")!, CURRENT_KEY);
             await userEvent.click(q("inspect"));
-            if (
-              !["key-refused", "rate-limited", "not-primary", "connection-refused"].includes(mode)
-            )
-              await vi.waitFor(() =>
-                expect(screen.shadowRoot!.querySelector("[data-conflict]")).not.toBeNull(),
-              );
-            else
-              await vi.waitFor(() =>
-                expect(screen.shadowRoot!.querySelector("wt-form-actions")!.error).not.toBe(""),
-              );
-            if (mode === "key-refused")
+            if (mode === "key-refused") {
               await vi.waitFor(() =>
                 expect(field.shadowRoot!.textContent).toContain(
                   MASTER_KEY_FIELD_WORDS[locale].wrongKey(KEY_NAME),
                 ),
               );
+              expect(screen.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
+            } else if (["rate-limited", "not-primary", "connection-refused"].includes(mode)) {
+              await vi.waitFor(() =>
+                expect(screen.shadowRoot!.querySelector("wt-form-actions")!.error).not.toBe(""),
+              );
+            } else {
+              await vi.waitFor(() =>
+                expect(screen.shadowRoot!.querySelector("[data-conflict]")).not.toBeNull(),
+              );
+            }
             if (
               [
                 "waiting",

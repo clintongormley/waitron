@@ -42,7 +42,6 @@ async function bottomElement(el: SetupLiveSourceScreen): Promise<HTMLElement | n
 async function bottomOf(el: SetupLiveSourceScreen): Promise<string> {
   return (await bottomElement(el))?.textContent?.trim() ?? "";
 }
-const FIX_FIELDS = "Correct the highlighted fields to continue.";
 
 const EXPORT = new File(["encrypted"], "prepared.waitron-config");
 
@@ -87,7 +86,7 @@ describe("SetupLiveSourceScreen", () => {
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=import]")!.click();
     await el.updateComplete;
     expect(requested).not.toHaveBeenCalled();
-    expect((await bottomElement(el))?.getAttribute("role")).toBe("alert");
+    expect(await bottomOf(el)).toBe("");
     expect(fieldErrors(el)).toHaveLength(2);
     expect(exportControl(el).getAttribute("name")).toBe("configuration-export");
   });
@@ -98,7 +97,7 @@ describe("SetupLiveSourceScreen", () => {
     host.addEventListener("configuration-requested", requested);
     q(el, "[data-test=import]")!.click();
     await el.updateComplete;
-    expect(await bottomOf(el)).toBe(FIX_FIELDS);
+    expect(await bottomOf(el)).toBe("");
     chooseExport(el, EXPORT);
     await typePassphrase(el, "twelve-chars");
     q(el, "[data-test=import]")!.click();
@@ -184,7 +183,7 @@ describe("SetupLiveSourceScreen", () => {
       expect(el.shadowRoot!.textContent).not.toContain(
         "Enter a passphrase of at least 12 characters.",
       );
-      expect(await bottomOf(el)).toBe(FIX_FIELDS);
+      expect(await bottomOf(el)).toBe("");
       expect(q(el, "[data-test=import]")!.hasAttribute("disabled")).toBe(true);
       await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(q(el, "wt-file-input")));
     });
@@ -225,7 +224,7 @@ describe("SetupLiveSourceScreen", () => {
       await typePassphrase(el, "short");
       q(el, "[data-test=import]")!.click();
       await el.updateComplete;
-      expect(await bottomOf(el)).toBe(FIX_FIELDS);
+      expect(await bottomOf(el)).toBe("");
     });
   });
 
@@ -302,7 +301,7 @@ it("puts a refused import passphrase under Passphrase, focuses it and allows ret
   await expect
     .element(page.elementLocator(native))
     .toHaveAccessibleDescription(/This passphrase does not open the export[.]/);
-  expect(await bottomOf(el)).toBe(FIX_FIELDS);
+  expect(await bottomOf(el)).toBe("");
   await expect.poll(() => field.shadowRoot!.activeElement).toBe(native);
   expect(q(el, "[data-test=import]")!.hasAttribute("disabled")).toBe(false);
   await typePassphrase(el, "correct-passphrase");
@@ -329,7 +328,7 @@ it("puts an unreadable export under the export field, focuses it and clears it o
   await el.updateComplete;
   expect(fieldErrors(el)).toEqual([unreadable]);
   expect(exportPicker(el).invalid).toBe(true);
-  expect(await bottomOf(el)).toBe(FIX_FIELDS);
+  expect(await bottomOf(el)).toBe("");
   await expect.poll(() => exportPicker(el).shadowRoot!.activeElement).toBe(exportControl(el));
   expect(q(el, "[data-test=import]")!.hasAttribute("disabled")).toBe(false);
   chooseExport(el, new File(["other"], "other.waitron-config"));

@@ -96,7 +96,6 @@ function fieldMessages(el: SetupRestoreScreen): string[] {
     .filter((message) => message !== "");
 }
 
-const FIX_FIELDS = "Correct the highlighted fields to continue.";
 const REVIEW_FIRST =
   "Press Review backup and enter the recovery details it asks for before you restore.";
 
@@ -208,7 +207,7 @@ describe("SetupRestoreScreen", () => {
     q(el, "[data-test=restore]")!.click();
     await el.updateComplete;
     expect(listener).not.toHaveBeenCalled();
-    expect(await bottomOf(el)).toBe(FIX_FIELDS);
+    expect(await bottomOf(el)).toBe("3 fields are not valid.");
   });
 
   it("a review refused for its environment shows the panel's general refusal and marks no field", async () => {
@@ -512,7 +511,7 @@ describe("SetupRestoreScreen", () => {
     await el.updateComplete;
     expect(listener).not.toHaveBeenCalled();
     expect(fieldMessages(el)).toEqual([message]);
-    expect(await bottomOf(el)).toBe(FIX_FIELDS);
+    expect(await bottomOf(el)).toBe("1 field is not valid.");
   });
 
   it("asks the old-server question when the old server wrote recently, and sends the answer", async () => {
@@ -527,7 +526,7 @@ describe("SetupRestoreScreen", () => {
     await el.updateComplete;
     expect(listener).not.toHaveBeenCalled();
     expect(fieldMessages(el)).toEqual(["Confirm that the old box is switched off for good."]);
-    expect(await bottomOf(el)).toBe(FIX_FIELDS);
+    expect(await bottomOf(el)).toBe("1 field is not valid.");
     expect(q(el, "#old-box-gone-error")!.textContent).toBe(
       "Confirm that the old box is switched off for good.",
     );
@@ -636,7 +635,7 @@ describe("SetupRestoreScreen", () => {
       q(el, "[data-test=restore]")!.click();
       await el.updateComplete;
       expect(fieldMessages(el)).toHaveLength(3);
-      expect(await bottomOf(el)).toBe(FIX_FIELDS);
+      expect(await bottomOf(el)).toBe("3 fields are not valid.");
       expect(q(el, "wt-form-error-summary")).toBeNull();
       expect(q(el, "[data-test=restore]")!.hasAttribute("disabled")).toBe(true);
       await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=file]")));
@@ -678,7 +677,7 @@ describe("SetupRestoreScreen", () => {
       expect(q(el, "[data-test=restore]")!.hasAttribute("disabled")).toBe(false);
       q(el, "[data-test=restore]")!.click();
       await el.updateComplete;
-      expect(await bottomOf(el)).toBe(FIX_FIELDS);
+      expect(await bottomOf(el)).toBe("3 fields are not valid.");
     });
 
     it("keeps a field's refusal away once the owner edits the field, through a new message about it", async () => {
@@ -702,7 +701,7 @@ describe("SetupRestoreScreen", () => {
       q(el, "[data-test=restore]")!.click();
       await el.updateComplete;
       const pressed = fieldMessages(el);
-      expect(await bottomOf(el)).toBe(FIX_FIELDS);
+      expect(await bottomOf(el)).toBe("3 fields are not valid.");
       el.invalidField = "masterKey";
       await el.updateComplete;
       expect(fieldMessages(el)).toEqual(pressed);
@@ -750,7 +749,7 @@ describe("SetupRestoreScreen", () => {
       expect(fieldMessages(el)).toEqual([REFUSAL.masterKey]);
       expect(keyControl(el).getAttribute("aria-invalid")).toBe("true");
       expect(el.shadowRoot!.activeElement).toBe(key);
-      expect(await bottomOf(el)).toBe(FIX_FIELDS);
+      expect(await bottomOf(el)).toBe("1 field is not valid.");
       expect(q<HTMLElement & { disabled: boolean }>(el, "[data-test=restore]")!.disabled).toBe(
         false,
       );
@@ -843,7 +842,7 @@ describe("SetupRestoreScreen in Spanish", () => {
       "Escribe la clave maestra.",
       "Confirma que ningún otro servidor en funcionamiento tiene datos más recientes.",
     ]);
-    expect(await bottomOf(el)).toBe("Corrige los campos marcados para continuar.");
+    expect(await bottomOf(el)).toBe("3 campos no son válidos.");
   });
 
   it("asks the old-server question in Spanish, with the time in Spanish", async () => {

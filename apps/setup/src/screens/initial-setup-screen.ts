@@ -273,7 +273,7 @@ export class InitialSetupScreen extends LitElement {
                   this.#scope?.changed();
                 }}
               ></wt-input>
-              <wt-form-actions .error=${this.attempted && !this.password ? t.fix : ""}>
+              <wt-form-actions>
                 <wt-button slot="cancel" variant="ghost" @click=${() => this.#cancelProof()}
                   >${t.cancel}</wt-button
                 >

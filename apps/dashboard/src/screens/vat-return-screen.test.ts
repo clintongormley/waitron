@@ -154,7 +154,7 @@ describe("dashboard-vat-return-screen", () => {
 
     expect(api.downloadVatReturnFile).not.toHaveBeenCalled();
     expect(field(el, "declarationType").error).toBe(t("vat_return.type_required"));
-    expect(await bottom(el)).toBe(t("form.fix_fields"));
+    expect(await bottom(el)).toBeNull();
     expect(button(el).disabled).toBe(true);
     await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(field(el, "declarationType")));
 
@@ -264,7 +264,7 @@ describe("dashboard-vat-return-screen", () => {
       for (const other of ["year", "period", "declarationType"]) {
         expect(field(el, other).error).toBe(other === name ? t(sentence) : "");
       }
-      expect(await bottom(el)).toBe(t("form.fix_fields"));
+      expect(await bottom(el)).toBeNull();
       expect(button(el).disabled).toBe(false);
 
       await chooseOption(field(el, name), changed);
@@ -336,7 +336,7 @@ describe("dashboard-vat-return-screen", () => {
 
       expect(api.downloadVatCorrections).toHaveBeenCalledOnce();
       expect(field(el, "declarationType").error).toBe(t("vat_return.type_required"));
-      expect(await bottom(el)).toBe(t("form.fix_fields"));
+      expect(await bottom(el)).toBeNull();
     });
 
     it.each(["corrections", "file"] as const)(
@@ -368,7 +368,7 @@ describe("dashboard-vat-return-screen", () => {
       const api = stubApi(undefined, () => Promise.reject({ code: "authorization.not_permitted" }));
       const el = await mount(api);
       await press(el);
-      expect(await bottom(el)).toBe(t("form.fix_fields"));
+      expect(await bottom(el)).toBeNull();
 
       await pressCorrections(el);
 
@@ -377,7 +377,7 @@ describe("dashboard-vat-return-screen", () => {
 
       await press(el);
 
-      expect(await bottom(el)).toBe(t("form.fix_fields"));
+      expect(await bottom(el)).toBeNull();
     });
 
     it("clears a refusal the file left once the corrections button is pressed", async () => {
@@ -410,7 +410,7 @@ describe("dashboard-vat-return-screen", () => {
       for (const other of ["year", "period", "declarationType"]) {
         expect(field(el, other).error).toBe(other === name ? t(sentence) : "");
       }
-      expect(await bottom(el)).toBe(t("form.fix_fields"));
+      expect(await bottom(el)).toBeNull();
     });
 
     describe("while one download is waiting", () => {

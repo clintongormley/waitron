@@ -6,7 +6,7 @@ import {
   type BucketFieldRow,
 } from "./backup-bucket-fields.js";
 import { dashboardQuery } from "../api/live-queries.js";
-import { QueryController, hasCodeMessage } from "@waitron/dashboard-kit";
+import { invalidFieldsMessage, QueryController, hasCodeMessage } from "@waitron/dashboard-kit";
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { subscribeLocalDay, formatRecentMinute, isPlainWebAddress } from "@waitron/shared";
@@ -14,7 +14,6 @@ import {
   ChangeObserver,
   saveFile,
   baseStyles,
-  bottomMessage,
   pageTitleStyles,
   draftScopeFor,
   FormFeedback,
@@ -1019,10 +1018,7 @@ export class BackupScreen extends LitElement {
     const fieldMessage = this.#configurationFeedback.attempted
       ? this.#configurationFieldError()
       : null;
-    const bottom = bottomMessage(
-      this.configurationRequestFailed ? t("backup.configuration.request_error") : null,
-      fieldMessage === null ? null : t("form.fix_fields"),
-    );
+    const bottom = this.configurationRequestFailed ? t("backup.configuration.request_error") : "";
     return html`
       <section class="card" aria-labelledby="configuration-export-title">
         <h2 id="configuration-export-title">${t("backup.configuration.title")}</h2>
@@ -1626,14 +1622,19 @@ export class BackupScreen extends LitElement {
 
   #policyBottom(): string {
     const cloudChoiceRefused = this.cloudRefused === "cloud";
-    const marked =
-      this.cloudRefused === "schedule" ||
-      (cloudChoiceRefused && this.#cloudAvailable) ||
-      this.#policyHeld ||
-      this.retentionRefused ||
-      this.#destinationHeld ||
-      this.folderRefused ||
-      this.customRefused !== null;
+    const attempted = this.#feedback.attempted;
+    const marked = [
+      this.cloudRefused === "schedule",
+      cloudChoiceRefused && this.#cloudAvailable,
+      this.#retentionMessage(this.retainCount) !== null,
+      this.#retentionMessage(this.retainDays) !== null,
+      attempted && this.#timeMissing,
+      attempted && this.#nothingChosen,
+      this.folderOn && (this.folderRefused || (attempted && this.#folderMissing)),
+      ...(this.bucket === "custom-s3"
+        ? BUCKET_FIELDS.map((field) => Boolean(this.#customMessage(field)))
+        : []),
+    ].filter(Boolean).length;
     const refusal = this.formRefusal;
     const reasonKey = refusal?.reason == null ? undefined : TEST_REASON_KEYS[refusal.reason];
     return [
@@ -1644,8 +1645,10 @@ export class BackupScreen extends LitElement {
       ...(cloudChoiceRefused && !this.#cloudAvailable
         ? [codeMessage("backup.cloud_unavailable")]
         : []),
-      ...(marked ? [t("form.fix_fields")] : []),
-    ].join(" ");
+      invalidFieldsMessage(marked),
+    ]
+      .filter(Boolean)
+      .join(" ");
   }
 
   #renderRetentionBox(box: "count" | "days"): TemplateResult {

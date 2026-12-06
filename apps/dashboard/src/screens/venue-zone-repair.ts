@@ -2,7 +2,6 @@ import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   baseStyles,
-  bottomMessage,
   pageTitleStyles,
   draftScopeFor,
   FormFeedback,
@@ -420,9 +419,7 @@ export class VenueZoneRepair extends LitElement {
                 @wt-change=${(event: CustomEvent<{ checked: boolean }>) => this.#change("confirmed", event)}
               ></wt-switch>
               ${confirmationError ? html`<p class="error" role="alert" data-test="confirmation-error">${confirmationError}</p>` : nothing}
-              <wt-form-actions
-                error=${bottomMessage(zoneError || confirmationError ? t("form.fix_fields") : "", this.actionError)}
-              >
+              <wt-form-actions error=${this.actionError}>
                 <wt-button
                   data-test="save"
                   variant=${action.variant}

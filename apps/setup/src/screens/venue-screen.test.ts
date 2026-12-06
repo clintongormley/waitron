@@ -49,7 +49,7 @@ async function bottomAlertOf(el: SetupVenueScreen): Promise<Element | null> {
   return actions.shadowRoot!.querySelector("[data-error][role=alert]");
 }
 
-const FIX_FIELDS = "Correct the highlighted fields to continue.";
+const FIELD_COUNT = /[1-9]\d* fields? (?:is|are) not valid\./;
 
 type Dropdown = HTMLElement & { options: { value: string; label: string }[]; error: string };
 const dropdown = (el: SetupVenueScreen, field: "country" | "province") =>
@@ -241,7 +241,7 @@ describe("working language", () => {
     expect(picker.hasAttribute("invalid")).toBe(true);
     await expect.poll(() => el.shadowRoot!.activeElement).toBe(picker);
     expect(picker.shadowRoot!.activeElement?.tagName).toBe("BUTTON");
-    expect(await bottomOf(el)).toBe(t("venue.fix_fields"));
+    expect(await bottomOf(el)).toMatch(/[1-9]\d* fields? (?:is|are) not valid\./);
     await type(el, "staffLanguage", "en");
     expect(picker.error).toBe("");
   });
@@ -286,7 +286,7 @@ describe("setup country admission", () => {
         .updateComplete;
       expect(dropdownControl(el, "country").getAttribute("aria-invalid")).toBe("true");
       expect(dropdown(el, "country").error).not.toBe("");
-      expect(await bottomOf(el)).toContain(t("venue.fix_fields"));
+      expect(await bottomOf(el)).toMatch(/[1-9]\d* fields? (?:is|are) not valid\./);
       expect(q(el, "[data-test=next]")!.hasAttribute("disabled")).toBe(true);
       expect(events).toEqual([]);
 
@@ -590,7 +590,7 @@ describe("setup-venue-screen", () => {
     q(el, "[data-test=next]")!.click();
     await el.updateComplete;
     expect(events).toEqual([]);
-    expect(await bottomOf(el)).toBe(FIX_FIELDS);
+    expect(await bottomOf(el)).toMatch(FIELD_COUNT);
     expect(await bottomAlertOf(el)).not.toBeNull();
     expect(q(el, "[data-test=seriesCode]")!.hasAttribute("invalid")).toBe(true);
     expect(q(el, "[data-test=correctiveSeriesCode]")!.hasAttribute("invalid")).toBe(true);
@@ -617,7 +617,7 @@ describe("setup-venue-screen", () => {
     q(el, "[data-test=next]")!.click();
     await el.updateComplete;
     expect(events).toEqual([]);
-    expect(await bottomOf(el)).toBe(FIX_FIELDS);
+    expect(await bottomOf(el)).toMatch(FIELD_COUNT);
     expect(q(el, "[data-test=taxId]")!.hasAttribute("invalid")).toBe(true);
     expect(q(el, "[data-test=legalName]")!.hasAttribute("invalid")).toBe(false);
   });
@@ -629,7 +629,7 @@ describe("setup-venue-screen", () => {
     q(el, "[data-test=next]")!.click();
     await el.updateComplete;
     expect(events).toEqual([]);
-    expect(await bottomOf(el)).toBe(FIX_FIELDS);
+    expect(await bottomOf(el)).toMatch(FIELD_COUNT);
     expect(q(el, "[data-test=taxId]")!.hasAttribute("invalid")).toBe(true);
   });
 
@@ -675,7 +675,7 @@ describe("setup-venue-screen", () => {
     const alert = await bottomAlertOf(el);
     expect(alert).not.toBeNull();
     expect(alert!.textContent).toContain("country must match");
-    expect(await bottomOf(el)).not.toContain(FIX_FIELDS);
+    expect(await bottomOf(el)).not.toMatch(FIELD_COUNT);
   });
 
   // The server's message goes when the operator submits again: it is stale once they have acted.
@@ -692,7 +692,7 @@ describe("setup-venue-screen", () => {
       ...actions.shadowRoot!.querySelectorAll("[role=alert]"),
     ];
     expect(alerts.length).toBe(1);
-    expect(alerts[0]!.textContent).toContain(FIX_FIELDS);
+    expect(alerts[0]!.textContent).toMatch(FIELD_COUNT);
     expect(alerts[0]!.textContent).not.toContain("country must match");
   });
 
@@ -704,7 +704,7 @@ describe("setup-venue-screen", () => {
     q(el, "[data-test=next]")!.click();
     await el.updateComplete;
     expect(events).toEqual([]);
-    expect(await bottomOf(el)).toBe(FIX_FIELDS);
+    expect(await bottomOf(el)).toMatch(FIELD_COUNT);
   });
 
   it("blocks Next when a draft carries more than one receipt language", async () => {
@@ -721,7 +721,7 @@ describe("setup-venue-screen", () => {
     q(el, "[data-test=next]")!.click();
     await el.updateComplete;
     expect(events).toEqual([]);
-    expect(await bottomOf(el)).toBe(FIX_FIELDS);
+    expect(await bottomOf(el)).toMatch(FIELD_COUNT);
   });
 
   it("carries the chosen receipt language and the province-derived time zone through into the patch", async () => {
@@ -740,7 +740,7 @@ describe("setup-venue-screen", () => {
     const events = collect(host);
     q(el, "[data-test=next]")!.click(); // empty form → bottom message
     await el.updateComplete;
-    expect(await bottomOf(el)).toBe(FIX_FIELDS);
+    expect(await bottomOf(el)).toMatch(FIELD_COUNT);
     await fillValid(el);
     q(el, "[data-test=next]")!.click();
     await el.updateComplete;
@@ -798,7 +798,7 @@ describe("setup-venue-screen", () => {
     await (input as unknown as { updateComplete: Promise<unknown> }).updateComplete;
     expect(input.hasAttribute("invalid")).toBe(true);
     await expect.poll(() => el.shadowRoot!.activeElement).toBe(input);
-    expect(await bottomOf(el)).toBe(FIX_FIELDS);
+    expect(await bottomOf(el)).toMatch(FIELD_COUNT);
   });
 
   it("shows a refusal of the typed parts only while the form would send that line again", async () => {
@@ -813,7 +813,7 @@ describe("setup-venue-screen", () => {
     // Off again, the parts make the refused line once more.
     await type(el, "registeredSameAsVenue", "off");
     expect(q(el, "[data-test=registeredStreet]")!.hasAttribute("invalid")).toBe(true);
-    expect(await bottomOf(el)).toBe(FIX_FIELDS);
+    expect(await bottomOf(el)).toMatch(FIELD_COUNT);
   });
 
   it("says in the bottom message why the registered address was refused while it is the venue's", async () => {
@@ -842,7 +842,9 @@ describe("setup-venue-screen", () => {
         // Turning the switch off shows the parts, and the mark moves onto Street.
         await type(el, "registeredSameAsVenue", "off");
         expect(q(el, "[data-test=registeredStreet]")!.hasAttribute("invalid")).toBe(true);
-        expect(await bottomOf(el)).toBe(locale === "en-GB" ? FIX_FIELDS : t("venue.fix_fields"));
+        expect(await bottomOf(el)).toBe(
+          locale === "en-GB" ? "1 field is not valid." : "1 campo no es válido.",
+        );
         cleanupWidgets();
       } finally {
         setLocale("en-GB");
@@ -937,7 +939,7 @@ describe("setup-venue-screen form errors", () => {
     expect(errorOf(el, "legalName")).toBe("Enter the legal name.");
     expect(errorOf(el, "city")).not.toBe("");
     expect(errorOf(el, "name")).toBe("");
-    expect(await bottomOf(el)).toBe(FIX_FIELDS);
+    expect(await bottomOf(el)).toMatch(FIELD_COUNT);
     const legalName = q(el, "[data-test=legalName]")!;
     expect(legalName.shadowRoot!.activeElement).toBe(legalName.shadowRoot!.querySelector("input"));
     expect(next(el).hasAttribute("disabled")).toBe(true);
@@ -1022,7 +1024,9 @@ describe("setup-venue-screen form errors", () => {
       refusal: {},
     });
     await el.updateComplete;
-    expect(await bottomOf(el)).toBe(`The country must match the fiscal territory. ${FIX_FIELDS}`);
+    expect(await bottomOf(el)).toBe(
+      "The country must match the fiscal territory. 7 fields are not valid.",
+    );
   });
 
   it("shows a refusal naming a field under that field until the operator changes it, leaving Next working", async () => {
@@ -1033,7 +1037,7 @@ describe("setup-venue-screen form errors", () => {
       if (key !== "seriesCode") await type(el, key, value);
     }
     expect(errorOf(el, "seriesCode")).toContain("letters, numbers");
-    expect(await bottomOf(el)).toBe(FIX_FIELDS);
+    expect(await bottomOf(el)).toMatch(FIELD_COUNT);
     expect((next(el) as HTMLElement & { disabled: boolean }).disabled).toBe(false);
 
     await type(el, "seriesCode", "FA");
@@ -1106,7 +1110,7 @@ describe("setup-venue-screen form errors", () => {
       const { el } = await mountWidget<SetupVenueScreen>("setup-venue-screen", {});
       next(el).click();
       await el.updateComplete;
-      expect(await bottomOf(el)).toBe("Corrige los campos marcados para continuar.");
+      expect(await bottomOf(el)).toBe("7 campos no son válidos.");
     } finally {
       setLocale("en-GB");
     }
@@ -1205,7 +1209,7 @@ describe("the registered business address in parts", () => {
     expect((q(el, "[data-test=registeredCity]") as HTMLElement & { error: string }).error).toBe(
       "Enter the city.",
     );
-    expect(await bottomOf(el)).toBe(FIX_FIELDS);
+    expect(await bottomOf(el)).toMatch(FIELD_COUNT);
   });
 
   it("hides and stops checking the parts when the switch goes back on", async () => {
@@ -1355,7 +1359,7 @@ describe("the registered business address in parts", () => {
     expect(city.hasAttribute("invalid")).toBe(true);
     expect(city.error).toBe("Write the city without a comma.");
     expect(q(el, "[data-test=registeredStreet]")!.hasAttribute("invalid")).toBe(false);
-    expect(await bottomOf(el)).toBe(FIX_FIELDS);
+    expect(await bottomOf(el)).toMatch(FIELD_COUNT);
     await type(el, "registeredCity", "Madrid");
     q(el, "[data-test=next]")!.click();
     expect(venueOf(events).taxpayerDomicile).toBe("Calle Fiscal 8, 28013 Madrid, Madrid");
@@ -1377,7 +1381,7 @@ describe("the registered business address in parts", () => {
     const city = q(el, "[data-test=city]") as HTMLElement & { error: string };
     expect(city.hasAttribute("invalid")).toBe(true);
     expect(city.error).toBe("Escribe la ciudad sin comas.");
-    expect(await bottomOf(el)).toBe(t("venue.fix_fields"));
+    expect(await bottomOf(el)).toBe("1 campo no es válido.");
     await type(el, "city", "Madrid");
     q(el, "[data-test=next]")!.click();
     expect(venueOf(events).taxpayerDomicile).toBe("Calle Mayor 1, 28013 Madrid, Madrid");
@@ -1614,7 +1618,7 @@ describe("A2 shop form", () => {
       expect(input.getAttribute("hint")).toBe(hint);
       expect(input.querySelector("wt-help-tooltip")).toBeNull();
     }
-    expect(await bottomOf(el)).toBe(FIX_FIELDS);
+    expect(await bottomOf(el)).toMatch(FIELD_COUNT);
     expect(q(el, "wt-form-actions")).not.toBeNull();
   });
 });

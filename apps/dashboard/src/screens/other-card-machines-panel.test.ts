@@ -141,15 +141,13 @@ it("checks blank and repeated names on Save and sends nothing", async () => {
   await save().click();
   await expect.element(page.getByText("Give this machine a name.")).toBeVisible();
   await expect.element(page.getByText("Another machine already has this name.")).toBeVisible();
-  await expect.element(page.getByText("Correct the highlighted fields to continue.")).toBeVisible();
+  await expect.element(page.getByText("2 fields are not valid.")).toBeVisible();
   await expect.element(save()).toBeDisabled();
   expect(api.saveOtherCardMachines).not.toHaveBeenCalled();
   await nameField(row("bar TERMINAL")).fill("Terrace");
   await nameField(row("New machine")).fill("Spare");
   await expect.element(save()).toBeEnabled();
-  await expect
-    .element(page.getByText("Correct the highlighted fields to continue."))
-    .not.toBeInTheDocument();
+  await expect.element(page.getByText(/fields? (?:is|are) not valid\./)).not.toBeInTheDocument();
 });
 
 it("puts a name refusal under that row's name", async () => {
@@ -164,7 +162,7 @@ it("puts a name refusal under that row's name", async () => {
   const refusal = "Use a name of up to 60 characters that no other machine has.";
   await expect.element(row("Terrace 2").getByText(refusal)).toBeVisible();
   await expect.element(row("Bar terminal").getByText(refusal)).not.toBeInTheDocument();
-  await expect.element(page.getByText("Correct the highlighted fields to continue.")).toBeVisible();
+  await expect.element(page.getByText("1 field is not valid.")).toBeVisible();
   await expect.element(save()).toBeEnabled();
   await nameField(row("Terrace 2")).fill("Terrace 3");
   await expect.element(page.getByText(refusal)).not.toBeInTheDocument();
@@ -367,7 +365,7 @@ function refuseSecondName(r: ReturnType<typeof rig>) {
   });
 }
 const nameRefusal = "Use a name of up to 60 characters that no other machine has.";
-const fixFields = () => page.getByText("Correct the highlighted fields to continue.");
+const fixFields = () => page.getByText(/fields? (?:is|are) not valid\./);
 
 it("clears a refused name's correction message when its machine is removed", async () => {
   const r = rig();

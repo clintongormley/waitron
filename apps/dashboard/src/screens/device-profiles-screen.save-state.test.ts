@@ -1,3 +1,4 @@
+import { invalidFieldsMessage } from "@waitron/dashboard-kit";
 import {
   counterProfileFlags,
   openNewProfile,
@@ -403,7 +404,7 @@ describe("the device profile editor's Save", () => {
         const zoneError = () => q(el, "profile-zones-error")?.textContent?.trim();
         const bottom = () => inScreenOrRow(el, ".form-message")?.textContent?.trim();
         expect(zoneError()).toBe(t("device_profiles.err_zones_required"));
-        expect(bottom()).toBe(t("form.fix_fields"));
+        expect(bottom()).toBe(invalidFieldsMessage(2, locale));
         expect(await state(el)).toEqual(quiet);
         await press(el);
         expect(api.updateDeviceProfile).not.toHaveBeenCalled();

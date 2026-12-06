@@ -618,12 +618,8 @@ export class SetupConnectScreen extends LitElement {
 
   override render(): TemplateResult {
     const view = this.view.state;
-    const fieldMarked = view === "address" && (this.#blank() || this.addressRefused);
     const message = this.#message();
-    const bottom = [
-      ...(message === undefined ? [] : [message]),
-      ...(fieldMarked ? [t("connect.fix_fields")] : []),
-    ].join(" ");
+    const bottom = message ?? "";
     return html`
       <h1>${t("connect.heading")}</h1>
       ${

@@ -368,7 +368,7 @@ it("submits a new role with Enter and focuses a missing required name", async ()
     .poll(() => name.shadowRoot!.activeElement)
     .toBe(name.shadowRoot!.querySelector("input"));
   expect(create).not.toHaveBeenCalled();
-  expect(q(el, "form-actions").getAttribute("error")).toBe(t("access_roles.fix_fields"));
+  expect(q(el, "form-actions").getAttribute("error")).toBe("1 field is not valid.");
   expect((q(el, "save") as HTMLElementTagNameMap["wt-button"]).disabled).toBe(true);
   change(el, "role-name", "Cashier");
   await el.updateComplete;

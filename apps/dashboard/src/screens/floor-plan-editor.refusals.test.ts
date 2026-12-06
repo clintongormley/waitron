@@ -157,7 +157,7 @@ it("a taken name selects its table and shows the generic sentence", async () => 
     field: "label",
     message: "A table with that name already exists",
   });
-  expect(message(el)).toBe("Correct the highlighted fields to continue.");
+  expect(message(el)).toBe("1 field is not valid.");
   expect(button(el, "save").disabled).toBe(false);
 });
 
@@ -186,7 +186,7 @@ it("a blank short name is marked at Save and holds Save until filled", async () 
   await change(el, patchTable(moved, "m2", { shortName: "" }));
   await press(el, "save");
   expect(el.fieldError).toEqual({ key: "m2", field: "shortName", message: "Enter a short name." });
-  expect(message(el)).toBe("Correct the highlighted fields to continue.");
+  expect(message(el)).toBe("1 field is not valid.");
   expect(button(el, "save").disabled).toBe(true);
   await change(el, patchTable(moved, "m2", { shortName: "T2" }));
   expect(el.fieldError).toBeNull();
@@ -235,7 +235,7 @@ it("a taken short name lands under the table that sent it, naming the table hold
     field: "shortName",
     message: "Terrace 9 already uses t9",
   });
-  expect(message(el)).toBe("Correct the highlighted fields to continue.");
+  expect(message(el)).toBe("1 field is not valid.");
   expect(button(el, "save").disabled).toBe(false);
   setLocale("es-ES");
   await el.updateComplete;
@@ -314,7 +314,7 @@ it("an invalid field selects the table that was sent at its index", async () => 
   expect(el.fieldError?.key).toBe("m2");
   expect(el.fieldError?.field).toBe("seats");
   expect(el.fieldError?.message).toBe("Check the floor plan's tables and try again");
-  expect(message(el)).toBe("Correct the highlighted fields to continue.");
+  expect(message(el)).toBe("1 field is not valid.");
 });
 
 it("a placement field the panel shows is named by its own name", async () => {
@@ -777,7 +777,7 @@ it("a refusal of a joined table's parts selects it and marks its Made of", async
     field: "parts",
     message: "Check the floor plan's tables and try again",
   });
-  expect(message(el)).toBe("Correct the highlighted fields to continue.");
+  expect(message(el)).toBe("1 field is not valid.");
   expect(button(el, "save").disabled).toBe(false);
 });
 
@@ -794,7 +794,7 @@ it("Save with a joined table of one part marks it and keeps Save disabled until 
     field: "parts",
     message: "Choose at least 2 tables.",
   });
-  expect(message(el)).toBe("Correct the highlighted fields to continue.");
+  expect(message(el)).toBe("1 field is not valid.");
   expect(button(el, "save").disabled).toBe(true);
   await change(el, setParts(start, "long", ["c3", "c4"]));
   expect(el.fieldError).toBeNull();
@@ -827,7 +827,7 @@ it("an empty name stops the save, selects its table and keeps Save disabled unti
   expect(api.saveFloorPlan).not.toHaveBeenCalled();
   expect(canvas(el).selected).toBe("m2");
   expect(el.fieldError).toEqual({ key: "m2", field: "label", message: "Enter a name." });
-  expect(message(el)).toBe("Correct the highlighted fields to continue.");
+  expect(message(el)).toBe("1 field is not valid.");
   expect(button(el, "save").disabled).toBe(true);
   await change(el, renamed(opened(), "m2", "T2b"));
   expect(button(el, "save").disabled).toBe(false);
@@ -1096,7 +1096,7 @@ it("a seat count typed past 999 disables Save and says so until it is fixed", as
   await typeIntoPanel(el, "seats", "1000");
   expect(panelField(el, "seats").error).toBe("Enter 0 to 999.");
   expect(panelField(el, "seats").value).toBe("1000");
-  expect(message(el)).toBe("Correct the highlighted fields to continue.");
+  expect(message(el)).toBe("1 field is not valid.");
   expect(button(el, "save").disabled).toBe(true);
   await press(el, "save");
   expect(api.saveFloorPlan).not.toHaveBeenCalled();
@@ -1164,7 +1164,7 @@ it("a second table's refused seats keep the first's refused text and reason, and
   await select(el, "m1");
   expect(panelField(el, "seats").value).toBe("1.5");
   expect(panelField(el, "seats").error).toBe("Enter 0 to 999.");
-  expect(message(el)).toBe("Correct the highlighted fields to continue.");
+  expect(message(el)).toBe("1 field is not valid.");
   expect(button(el, "save").disabled).toBe(true);
   await typeIntoPanel(el, "seats", "12");
   expect(message(el)).toBe("");
@@ -1327,7 +1327,7 @@ it("a typed refusal's sentence comes back when the draft changes after a no-room
   expect(message(el)).toBe("No room on the plan.");
   await rotate(el, "m1", 90);
   expect(panelField(el, "seats").error).toBe("Enter 0 to 999.");
-  expect(message(el)).toBe("Correct the highlighted fields to continue.");
+  expect(message(el)).toBe("1 field is not valid.");
 });
 
 it("a save refusal's sentence comes back when the draft changes after a no-room press", async () => {
@@ -1344,7 +1344,7 @@ it("a save refusal's sentence comes back when the draft changes after a no-room 
   expect(message(el)).toBe("No room on the plan.");
   await rotate(el, "m1", 90);
   expect(el.fieldError).toEqual(expect.objectContaining({ key: "m1", field: "seats" }));
-  expect(message(el)).toBe("Correct the highlighted fields to continue.");
+  expect(message(el)).toBe("1 field is not valid.");
 });
 
 it("a server refusal of Long table's seats marks its Seats", async () => {

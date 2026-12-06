@@ -1840,7 +1840,7 @@ describe("setup-app", () => {
       await input.updateComplete;
       expect(input.hasAttribute("invalid")).toBe(true);
       expect(input.error).toBe("Use a different code for each invoice series.");
-      expect(await bottomOf(venue)).toBe("Correct the highlighted fields to continue.");
+      expect(await bottomOf(venue)).toBe("1 field is not valid.");
       const next = venue.shadowRoot!.querySelector("[data-test=next]") as HTMLElement & {
         disabled: boolean;
       };
@@ -3766,16 +3766,8 @@ describe("restore, configuration and fiscal-test outcomes", () => {
   });
 
   it.each([
-    [
-      "en-GB",
-      "This file is not a configuration export Waitron can read.",
-      "Correct the highlighted fields to continue.",
-    ],
-    [
-      "es-ES",
-      "Este archivo no es una exportación de configuración que Waitron pueda leer.",
-      "Corrige los campos marcados para continuar.",
-    ],
+    ["en-GB", "This file is not a configuration export Waitron can read.", ""],
+    ["es-ES", "Este archivo no es una exportación de configuración que Waitron pueda leer.", ""],
   ])(
     "puts an unreadable configuration export under its file field (%s)",
     async (locale, message, fixFields) => {
@@ -3992,7 +3984,7 @@ describe("restore, configuration and fiscal-test outcomes", () => {
       expect(stageConfiguration).toHaveBeenCalledTimes(attempt);
       expect(sourcePicker(source).error).toBe(UNREADABLE_EN);
       expect(sourcePicker(source).invalid).toBe(true);
-      expect(await bottomOf(source)).toBe("Correct the highlighted fields to continue.");
+      expect(await bottomOf(source)).toBe("");
       expect(sourceImport(source).hasAttribute("disabled")).toBe(false);
     }
   });
@@ -4698,7 +4690,7 @@ describe("restore from my bucket", () => {
       expect(await bottomOf(screen)).toBe(message);
     } else {
       expect(messageUnder(screen, field)).toBe(message);
-      expect(await bottomOf(screen)).toBe("Correct the highlighted fields to continue.");
+      expect(await bottomOf(screen)).toMatch(/[1-9]\d* fields? (?:is|are) not valid\./);
       const button = screen.shadowRoot!.querySelector("[data-test=restore]") as HTMLElement & {
         disabled: boolean;
       };
@@ -4763,7 +4755,7 @@ describe("restore from my bucket", () => {
       const input = screen.shadowRoot!.querySelector(`[data-test=${box}]`)!;
       expect(input.getAttribute("aria-invalid")).toBe("true");
       expect(screen.shadowRoot!.querySelector(`#${box}-error`)!.textContent).toBe(message);
-      expect(await bottomOf(screen)).toBe("Correct the highlighted fields to continue.");
+      expect(await bottomOf(screen)).toMatch(/[1-9]\d* fields? (?:is|are) not valid\./);
       const button = screen.shadowRoot!.querySelector("[data-test=restore]") as HTMLElement & {
         disabled: boolean;
       };
@@ -5049,7 +5041,7 @@ describe("restoring a backup file whose old server may still be running", () => 
       expect(screen.invalidField).toBe(field);
       const id = field === "masterKey" ? "master-key" : field;
       expect(messageUnder(screen, id)).toBe(message);
-      expect(await bottomOf(screen)).toBe("Correct the highlighted fields to continue.");
+      expect(await bottomOf(screen)).toMatch(/[1-9]\d* fields? (?:is|are) not valid\./);
       const button = screen.shadowRoot!.querySelector("[data-test=restore]") as HTMLElement & {
         disabled: boolean;
       };
@@ -5479,7 +5471,7 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
     expect(await bottomOf(screen)).toBe(unavailable);
     screen.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();
     await flush(el);
-    expect(await bottomOf(screen)).toBe("Correct the highlighted fields to continue.");
+    expect(await bottomOf(screen)).toMatch(/[1-9]\d* fields? (?:is|are) not valid\./);
     cloudRecoveryAction(el, "status");
     await flush(el);
     await screen.updateComplete;
@@ -5500,14 +5492,14 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
       await flush(el);
       const screen = await cloudScreen(el);
       expect(await bottomOf(screen)).not.toBe("");
-      expect(await bottomOf(screen)).not.toBe("Correct the highlighted fields to continue.");
+      expect(await bottomOf(screen)).not.toMatch(/[1-9]\d* fields? (?:is|are) not valid\./);
       screen.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();
       await flush(el);
-      expect(await bottomOf(screen)).toBe("Correct the highlighted fields to continue.");
+      expect(await bottomOf(screen)).toMatch(/[1-9]\d* fields? (?:is|are) not valid\./);
       setLocale("es-ES");
       await flush(el);
       await screen.updateComplete;
-      expect(await bottomOf(screen)).toBe("Corrige los campos marcados para continuar.");
+      expect(await bottomOf(screen)).toMatch(/[1-9]\d* campos? no (?:es|son) válidos?\./);
     } finally {
       setLocale(before);
     }
@@ -5830,7 +5822,7 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
     expect(screen.shadowRoot!.querySelector("#old-box-gone-error")!.textContent).toBe(
       "Check your answer about the old box.",
     );
-    expect(await bottomOf(screen)).toBe("Correct the highlighted fields to continue.");
+    expect(await bottomOf(screen)).toMatch(/[1-9]\d* fields? (?:is|are) not valid\./);
     expect(screen.shadowRoot!.textContent).not.toContain(unavailable);
     const button = screen.shadowRoot!.querySelector("[data-test=restore]") as HTMLElement & {
       disabled: boolean;
@@ -6938,6 +6930,26 @@ describe("a recovery request refused because another setup holds the server", ()
       setLocale(previous);
     }
   });
+
+  it.each(["archive", "bucket", "cloud"] as const)(
+    "reports only marked fiscal recovery fields in the %s Restore footer",
+    async (source) => {
+      const { host, copy } = await recoveryApp(source, "preparation");
+      copy.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
+      const entry = () =>
+        copy
+          .shadowRoot!.querySelector("setup-recovery-allocation")
+          ?.shadowRoot?.querySelector("vf-recovery-hour");
+      await vi.waitFor(() => expect(entry()).toBeTruthy());
+      await entry()!.updateComplete;
+      expect(await bottomOf(host)).toBe("");
+      expect(entry()!.readCredentials()).toBeNull();
+      await entry()!.updateComplete;
+      expect(entry()!.shadowRoot!.querySelector("wt-master-key-input")).toBeNull();
+      expect(await bottomOf(host)).toBe("3 fields are not valid.");
+      expect(entry()!.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
+    },
+  );
 
   it.each([
     ["archive", ["https://192.168.10.10", "https://10.0.0.5"], "https://192.168.10.10"],

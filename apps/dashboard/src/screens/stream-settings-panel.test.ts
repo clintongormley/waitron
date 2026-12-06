@@ -191,7 +191,7 @@ describe("stream-settings-panel: the bucket form", () => {
     }
   });
 
-  it("explains every missing field beside it and once above Save, focuses the first, and sends nothing", async () => {
+  it("explains every missing field beside it, focuses the first, and sends nothing", async () => {
     const api = stubApi();
     const { el } = await mount(api);
     type(el, "bucket-prefix", "venue");
@@ -207,7 +207,7 @@ describe("stream-settings-panel: the bucket form", () => {
       t("stream.form.access_key_id_required"),
       t("stream.form.secret_access_key_required"),
     ]);
-    expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el)).toBe("");
     expect(disabled(el, "save")).toBe(true);
     expect(q(el, "wt-form-error-summary")).toBeNull();
     expect(field(el, "bucket-region").error).toBe(t("stream.form.region_required"));
@@ -238,7 +238,7 @@ describe("stream-settings-panel: the bucket form", () => {
       expect(api.testStreamBucket).not.toHaveBeenCalled();
       expect(api.saveStreamSettings).not.toHaveBeenCalled();
       expect(field(el, "bucket-endpoint").error).toBe(t("stream.form.endpoint_invalid"));
-      expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+      expect(await bottomOf(el)).toBe("");
       expect(focusedName(el)).toBe("bucket-endpoint");
     },
   );
@@ -294,7 +294,7 @@ describe("stream-settings-panel: the bucket form", () => {
         (input) => input.error !== "",
       ),
     ).toHaveLength(4);
-    expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el)).toBe("");
   });
 
   it.each(["en-GB", "es-ES"] as const)(
@@ -363,7 +363,7 @@ describe("stream-settings-panel: the bucket form", () => {
     expect(text(el, "[role=alert]")).toBe(codeMessage("backup.stream_test_failed"));
   });
 
-  it("puts a refused bucket name beside the bucket field, with the bottom message, focuses it and leaves Save working", async () => {
+  it("puts a refused bucket name beside the bucket field, focuses it and leaves Save working", async () => {
     const api = stubApi({
       saveStreamSettings: vi.fn().mockRejectedValue({
         code: "backup.stream_config_unsafe",
@@ -374,7 +374,7 @@ describe("stream-settings-panel: the bucket form", () => {
     fillRequired(el);
     await press(el, "save");
     expect(field(el, "bucket-name").error).toBe(t("stream.field.bucket_characters"));
-    expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el)).toBe("");
     expect(disabled(el, "save")).toBe(false);
     expect(disabled(el, "test")).toBe(false);
     expect(focusedName(el)).toBe("bucket-name");
@@ -595,7 +595,7 @@ describe("stream-settings-panel: the bucket form", () => {
 
     await press(el, "save");
     expect(field(el, "bucket-name").error).toBe(t("stream.field.bucket_characters"));
-    expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el)).toBe("");
     expect(focusedName(el)).toBe("bucket-name");
   });
 

@@ -1,3 +1,4 @@
+import { invalidFieldsMessage } from "@waitron/dashboard-kit";
 import { LitElement, css, html, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
@@ -234,7 +235,7 @@ export class SetMenuLinesForm extends LitElement {
     const message = this.#feedback.message(
       { ...errors, refusal: this.refusal },
       new Set(Object.keys(errors)),
-      t("form.fix_fields"),
+      invalidFieldsMessage,
     );
     return html`<form
       novalidate

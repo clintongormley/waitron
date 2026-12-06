@@ -469,7 +469,7 @@ it("marks an empty name only after submit and clears it when corrected", async (
   save(el).click();
   await el.updateComplete;
   expect(field(el, "name").error).toBe("This field is required.");
-  expect(await bottom(el)).toContain("Correct the highlighted fields");
+  expect(await bottom(el)).toMatch(/[1-9]\d* fields? (?:is|are) not valid\./);
   expect(save(el).disabled).toBe(true);
   expect(writes).toEqual([]);
   await change(el, "name", "Fixed");
@@ -505,7 +505,7 @@ it.each([
   });
   await change(el, "name", "Revised");
   save(el).click();
-  await expect.poll(() => bottom(el)).toContain("Correct the highlighted fields");
+  await expect.poll(() => bottom(el)).toMatch(/[1-9]\d* fields? (?:is|are) not valid\./);
   const error =
     name === "destinationDepartmentIds"
       ? el.shadowRoot!.querySelector("[data-field-error=destinationDepartmentIds]")?.textContent
@@ -1066,7 +1066,7 @@ it.each([
     );
     await el.updateComplete;
     expect(service.errors[refused]).toBe(message);
-    expect(await bottom(el)).toBe("Correct the highlighted fields to continue.");
+    expect(await bottom(el)).toMatch(/[1-9]\d* fields? (?:is|are) not valid\./);
     expect(save(el).disabled).toBe(false);
     await service.updateComplete;
     if (refused === "collectionNumber") {
@@ -1174,12 +1174,12 @@ it("a native trading-name refusal survives a name edit and clears on its own inp
   await trading.updateComplete;
   expect(native.getAttribute("aria-invalid")).toBe("true");
   await expect.poll(() => trading.shadowRoot!.activeElement).toBe(native);
-  expect(await bottom(el)).toBe("Correct the highlighted fields to continue.");
+  expect(await bottom(el)).toMatch(/[1-9]\d* fields? (?:is|are) not valid\./);
   expect(native.value).toBe("Casa revised");
   expect(save(el).disabled).toBe(false);
   await change(el, "name", "Restaurant revised");
   expect(trading.error).toBe("This value was not accepted. Change it and save again.");
-  expect(await bottom(el)).toBe("Correct the highlighted fields to continue.");
+  expect(await bottom(el)).toMatch(/[1-9]\d* fields? (?:is|are) not valid\./);
   await userEvent.fill(page.elementLocator(native), "Casa corrected");
   await el.updateComplete;
   await trading.updateComplete;
@@ -1201,7 +1201,7 @@ it("a blank native trading name is refused without writing and Cancel restores i
   save(el).click();
   await el.updateComplete;
   expect(box.error).toBe("This field is required.");
-  expect(await bottom(el)).toBe("Correct the highlighted fields to continue.");
+  expect(await bottom(el)).toMatch(/[1-9]\d* fields? (?:is|are) not valid\./);
   expect(writes).toEqual([]);
   el.shadowRoot!.querySelector<HTMLElement>("[data-test=cancel-editor]")!.click();
   await el.updateComplete;
@@ -1867,7 +1867,7 @@ it.each(["dining", "diningStartsAs"] as const)(
     save(el).click();
     const message = "This value was not accepted. Change it and save again.";
     await expect.poll(() => diningBox(el, field)?.error).toBe(message);
-    expect(await bottom(el)).toBe("Correct the highlighted fields to continue.");
+    expect(await bottom(el)).toMatch(/[1-9]\d* fields? (?:is|are) not valid\./);
   },
 );
 
@@ -1993,7 +1993,7 @@ it.each(["101", "100.5", "30.555", "-1", "1,2,3"])(
     await margin.updateComplete;
     expect(margin.error).toBe(VENUE_SERVICE_STRINGS.en["venue.estimated_margin_invalid"]);
     expect(native.getAttribute("aria-invalid")).toBe("true");
-    expect(await bottom(el)).toBe("Correct the highlighted fields to continue.");
+    expect(await bottom(el)).toMatch(/[1-9]\d* fields? (?:is|are) not valid\./);
     expect(save(el).disabled).toBe(true);
     expect(writes).toEqual([]);
     await userEvent.fill(page.elementLocator(native), "100");
@@ -2017,5 +2017,5 @@ it("a margin the server refuses is marked beside the field", async () => {
   save(el).click();
   const margin = field(el, "estimatedMargin");
   await expect.poll(() => margin.error).toBe(VENUE_SERVICE_STRINGS.en["venue.field_refused"]);
-  expect(await bottom(el)).toBe("Correct the highlighted fields to continue.");
+  expect(await bottom(el)).toMatch(/[1-9]\d* fields? (?:is|are) not valid\./);
 });

@@ -123,7 +123,7 @@ describe("zone confirmation", () => {
     await el.updateComplete;
     expect(q<WtCombobox>(el, "[name=timeZone]").error).not.toBe("");
     expect(q(el, "[data-test=confirmation-error]").textContent?.trim()).not.toBe("");
-    expect(q(el, "wt-form-actions").getAttribute("error")).toBe(t("form.fix_fields"));
+    expect(q(el, "wt-form-actions").getAttribute("error")).toBe("");
     expect(q<WtButton>(el, "[data-test=save]").disabled).toBe(true);
     expect(el.shadowRoot!.activeElement).toBe(q(el, "[name=timeZone]"));
     expect(api.confirmVenueZone).not.toHaveBeenCalled();
@@ -380,7 +380,7 @@ it("puts the correction before a retained request refusal", async () => {
     .toBe(t("zone_repair.conversion_failed"));
   await change(el, "confirmed", false);
   const message = q(el, "wt-form-actions").getAttribute("error")!;
-  expect(message).toBe(`${t("form.fix_fields")} ${t("zone_repair.conversion_failed")}`);
+  expect(message).toBe(t("zone_repair.conversion_failed"));
 });
 it("starts a new session without carrying over the previous attempt's errors", async () => {
   const { el } = await mount();

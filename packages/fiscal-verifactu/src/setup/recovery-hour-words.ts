@@ -220,6 +220,7 @@ export const emergencyClockWords = {
 const recoveryHourCa = {
   ...clockWaitCa,
   ...checkVenueCa,
+  timeCheckIncomplete: "La comprovació de l’hora de recuperació no s’ha completat.",
   restoreInUse: `${clockWaitCa.inUse} Torna a carregar aquesta pàgina i comença la restauració de nou. Cada restauració crea sèries de factures noves.`,
   heading: "Recupera aquest servidor",
   promotionHeading: "Obre el local en aquest servidor",
@@ -237,7 +238,6 @@ const recoveryHourCa = {
   stopped: "El servidor anterior està apagat.",
   sole: "Soc l’única persona que està recuperant aquest local.",
   continue: "Continua",
-  missing: "Completa la recuperació abans de continuar.",
   key: "Comprova la clau d’aquesta còpia de seguretat.",
   secondClockLead:
     "És molt important que l’hora del servidor sigui correcta i ara mateix no es pot comprovar per internet. Pots fer una d’aquestes dues coses:",
@@ -271,6 +271,7 @@ export const recoveryHourStrings = {
   en: {
     ...clockWaitStrings.en,
     ...checkVenueStrings.en,
+    timeCheckIncomplete: "The recovery time check is incomplete.",
     restoreInUse: `${clockWaitStrings.en.inUse} Reload this page and start the restore again: a new restore creates new invoice series.`,
     heading: "Recover this box",
     promotionHeading: "Start the venue on this box",
@@ -287,7 +288,6 @@ export const recoveryHourStrings = {
     stopped: "The old box has been shut down.",
     sole: "I am the only person recovering this venue.",
     continue: "Continue",
-    missing: "Complete recovery before continuing.",
     key: "Check the key for this backup.",
     secondClockLead:
       "It is very important that the box's time is correct, and it can't check its time over the Internet right now. Either:",
@@ -299,6 +299,7 @@ export const recoveryHourStrings = {
   es: {
     ...clockWaitStrings.es,
     ...checkVenueStrings.es,
+    timeCheckIncomplete: "La comprobación de la hora de recuperación está incompleta.",
     restoreInUse: `${clockWaitStrings.es.inUse} Recarga esta página y vuelve a empezar la restauración: una restauración nueva crea series de facturas nuevas.`,
     heading: "Recuperar este servidor",
     promotionHeading: "Iniciar el local en este servidor",
@@ -316,7 +317,6 @@ export const recoveryHourStrings = {
     stopped: "El servidor anterior se ha apagado.",
     sole: "Soy la única persona recuperando este local.",
     continue: "Continuar",
-    missing: "Completa la recuperación antes de continuar.",
     key: "Revisa la clave de esta copia.",
     secondClockLead:
       "Es muy importante que la hora del servidor sea correcta, y ahora mismo no puede comprobar su hora por internet. Puedes:",

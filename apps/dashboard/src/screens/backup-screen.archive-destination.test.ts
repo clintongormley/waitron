@@ -612,11 +612,11 @@ describe("choosing where backups go", () => {
     await typeFolder(el, "/mnt/usb\tother");
     q(el, "[data-test=save-settings]")!.click();
     await vi.waitFor(async () =>
-      expect(await bottomOf(el, "settings-actions")).toBe(t("form.fix_fields")),
+      expect(await bottomOf(el, "settings-actions")).toBe("1 field is not valid."),
     );
     await choose(el, "custom-s3");
     await fillCustom(el, "SECRET-1");
-    expect(await bottomOf(el, "settings-actions")).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el, "settings-actions")).toBe("1 field is not valid.");
     await typeFolder(el, "/mnt/usb/other");
     expect(await bottomOf(el, "settings-actions")).toBeNull();
   });
@@ -632,7 +632,7 @@ describe("choosing where backups go", () => {
     expect((q(el, "[data-test=destination]") as Field).error).toBe(
       t("backup.destination.folder_required"),
     );
-    expect(await bottomOf(el, "settings-actions")).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el, "settings-actions")).toBe("1 field is not valid.");
     expect(await buttonState(el, "save-settings")).toEqual(["primary", true]);
     await typeFolder(el, "/mnt/usb/other");
     expect((q(el, "[data-test=destination]") as Field).error).toBe("");
@@ -655,7 +655,7 @@ describe("choosing where backups go", () => {
         "The folder path cannot contain tabs, line breaks or other control characters.",
       ),
     );
-    expect(await bottomOf(el, "settings-actions")).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el, "settings-actions")).toBe("1 field is not valid.");
     await vi.waitFor(() =>
       expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=destination]")),
     );
@@ -811,7 +811,7 @@ describe("where a refusal of a folder and a bucket lands", () => {
     expect((q(el, "[data-test=destination]") as Field).error).toBe(
       t("backup.destination.folder_refused"),
     );
-    expect(await bottomOf(el, "settings-actions")).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el, "settings-actions")).toBe("1 field is not valid.");
   });
 
   it.each([
@@ -826,7 +826,7 @@ describe("where a refusal of a folder and a bucket lands", () => {
     await typeFolder(el, "/mnt/usb\tother");
     q(el, "[data-test=save-settings]")!.click();
     await vi.waitFor(async () =>
-      expect(await bottomOf(el, "settings-actions")).toBe(t("form.fix_fields")),
+      expect(await bottomOf(el, "settings-actions")).toBe("1 field is not valid."),
     );
     await act(el);
     expect(await bottomOf(el, "settings-actions")).toBeNull();
@@ -845,7 +845,7 @@ describe("where a refusal of a folder and a bucket lands", () => {
     q(el, "[data-test=save-settings]")!.click();
     await vi.waitFor(() => expect(customField(el, "region").error).toBe(t("stream.field.check")));
     expect((q(el, "[data-test=destination]") as Field).error).toBe("");
-    expect(await bottomOf(el, "settings-actions")).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el, "settings-actions")).toBe("1 field is not valid.");
   });
 
   it("a refusal of the list of destinations itself goes to the bottom message, under no field", async () => {
@@ -973,7 +973,7 @@ describe("another S3-compatible bucket", () => {
     expect(customField(el, "secret-access-key").error).toBe(
       t("stream.form.secret_access_key_required"),
     );
-    expect(await bottomOf(el, "apply-actions")).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el, "apply-actions")).toBe("1 field is not valid.");
   });
 
   it("a first save with the required fields empty marks each one, and no request goes", async () => {
@@ -1004,7 +1004,7 @@ describe("another S3-compatible bucket", () => {
       await settle();
       expect(api.applyBackup).not.toHaveBeenCalled();
       expect(customField(el, "endpoint").error).toBe(t("stream.form.endpoint_invalid"));
-      expect(await bottomOf(el, "apply-actions")).toBe(t("form.fix_fields"));
+      expect(await bottomOf(el, "apply-actions")).toBe("1 field is not valid.");
       expect(await buttonState(el, "apply")).toEqual(["primary", true]);
       await typeCustom(el, "endpoint", "https://s3.example.test");
       expect(customField(el, "endpoint").error).toBe("");
@@ -1133,7 +1133,7 @@ describe("another S3-compatible bucket", () => {
     await settle();
     expect(api.applyBackup).not.toHaveBeenCalled();
     expect(customField(el, "secret-access-key").error).toBe(t("backup.destination.secret_needed"));
-    expect(await bottomOf(el, "settings-actions")).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el, "settings-actions")).toBe("1 field is not valid.");
   });
 
   it("the server asking for the secret puts the refusal under the secret, and Save waits for one", async () => {
@@ -1152,7 +1152,7 @@ describe("another S3-compatible bucket", () => {
     );
     expect(customField(el, "secret-access-key").required).toBe(true);
     expect(customField(el, "secret-access-key").hint).toBe("");
-    expect(await bottomOf(el, "settings-actions")).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el, "settings-actions")).toBe("1 field is not valid.");
     expect(await buttonState(el, "save-settings")).toEqual(["primary", true]);
     expect(banner(el)).toBeNull();
     await typeCustom(el, "secret-access-key", "SECRET-2");
@@ -1179,7 +1179,7 @@ describe("another S3-compatible bucket", () => {
       await fillCustom(el, "SECRET-1");
       q(el, "[data-test=apply]")!.click();
       await vi.waitFor(() => expect(customField(el, name).error).toBe(t(key)));
-      expect(await bottomOf(el, "apply-actions")).toBe(t("form.fix_fields"));
+      expect(await bottomOf(el, "apply-actions")).toBe("1 field is not valid.");
       expect(await buttonState(el, "apply")).toEqual(["primary", false]);
       expect(banner(el)).toBeNull();
     },
@@ -1285,7 +1285,7 @@ describe("another S3-compatible bucket", () => {
       },
     ]);
     expect(customField(el, "secret-access-key").hint).toBe("");
-    expect(await bottomOf(el, "settings-actions")).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el, "settings-actions")).toBe("1 field is not valid.");
   });
 
   it("a refused typed secret on a first save says which characters work", async () => {
@@ -2105,7 +2105,7 @@ describe("a folder on this box and a bucket together", () => {
     await settle();
     expect(api.applyBackup).not.toHaveBeenCalled();
     expect(choice(el)!.error).toBe(t("backup.destination.nothing_chosen"));
-    expect(await bottomOf(el, "apply-actions")).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el, "apply-actions")).toBe("1 field is not valid.");
     expect(await buttonState(el, "apply")).toEqual(["primary", true]);
     await setFolder(el, true);
     expect(choice(el)!.error).toBe("");

@@ -240,16 +240,14 @@ export class SetupRecoveryAllocation extends LitElement {
       };
   }
   #notify(): void {
+    const invalidCount = this.attempted
+      ? [!this.#operation(), this.#keyInvalid, !this.draft.isolated, !this.draft.retained].filter(
+          Boolean,
+        ).length
+      : 0;
     this.dispatchEvent(
       new CustomEvent("recovery-invalid", {
-        detail: {
-          invalid:
-            this.attempted &&
-            (!this.#operation() ||
-              this.#keyInvalid ||
-              !this.draft.isolated ||
-              !this.draft.retained),
-        },
+        detail: { invalid: invalidCount > 0, invalidCount },
         bubbles: true,
         composed: true,
       }),

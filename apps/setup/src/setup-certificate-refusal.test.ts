@@ -68,7 +68,7 @@ for (const locale of ["en-GB", "es-ES"]) {
       field === "pfxBase64" ? "true" : "false",
     );
     const actions = root.querySelector<HTMLElement & { error: string }>("wt-form-actions")!;
-    expect(actions.error).toBe(t("cert.fix_fields"));
+    expect(actions.error).toBe("");
     expect(
       root.querySelector<HTMLElement & { disabled: boolean }>("[data-test=next]")!.disabled,
     ).toBe(false);

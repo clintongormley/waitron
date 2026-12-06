@@ -16,7 +16,7 @@ import { actionsStyles, fieldStyles, introStyles, pairStyles } from "../form-sty
 import { dispatchSetupGoto, dispatchSetupPatch } from "../events.js";
 import type { DeepPartial } from "../setup-app.js";
 import type { ProvisionBody } from "../api/client.js";
-import { passwordVisibility, t } from "../i18n/t.js";
+import { invalidFieldsMessage, passwordVisibility, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
 
@@ -256,7 +256,9 @@ export class SetupAdminScreen extends LitElement {
       <div class="pair">${field("firstNames")} ${field("lastNames")}</div>
       ${field("displayName")} ${field("email", "email")}
       <div class="pair">${field("password", "password")} ${field("pin", "password")}</div>
-      <wt-form-actions .error=${errors.size > 0 ? t("admin.fix_fields") : (this.refusal ?? "")}>
+      <wt-form-actions
+        .error=${[this.refusal, invalidFieldsMessage(errors.size)].filter(Boolean).join(" ")}
+      >
         <wt-button
           variant="ghost"
           slot="cancel"

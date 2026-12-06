@@ -8,7 +8,6 @@ import { DashboardApi } from "../api/client.js";
 import { type PersonEditDetails, type PersonSummary } from "../api/staff-api.js";
 import { PersonEdit } from "./person-edit.js";
 import { codeMessage } from "../i18n/codes.js";
-import { t } from "../i18n/t.js";
 useLocale("en-GB");
 afterEach(cleanupWidgets);
 const person: PersonSummary = {
@@ -137,7 +136,7 @@ it("puts a locale refusal at the chooser and focuses its real control", async ()
   const actions = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-form-actions"]>(
     'wt-form-actions[slot="footer"]',
   )!;
-  expect((await formMessageOf(actions))?.textContent?.trim()).toBe(t("form.fix_fields"));
+  expect((await formMessageOf(actions))?.textContent?.trim()).toBe("1 field is not valid.");
 });
 it("ignores an earlier editor's locale metadata after reopening for another person", async () => {
   let finish!: (value: typeof metadata) => void;

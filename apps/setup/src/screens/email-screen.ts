@@ -21,7 +21,7 @@ import {
   type CloudStaffEmailStatus,
 } from "../api/client.js";
 import { dispatchSetupGoto, dispatchSetupPatch } from "../events.js";
-import { passwordVisibility, t, format, currentLocale } from "../i18n/t.js";
+import { invalidFieldsMessage, passwordVisibility, t, format, currentLocale } from "../i18n/t.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
 import { fieldStyles, introStyles, pairStyles } from "../form-styles.js";
 
@@ -288,14 +288,15 @@ export class SetupEmailScreen extends LitElement {
   override render(): TemplateResult {
     const skipMailServer = this.#canSkipMailServer();
     const errors = this.#feedback.attempted && !skipMailServer ? this.#errors() : new Set<Field>();
-    const error =
-      errors.size || this.refusedField
-        ? t("email.fix_fields")
-        : this.outcome && this.outcome !== "accepted"
-          ? t(this.outcome === "failed" ? "email.failed" : this.outcome)
-          : this.#feedback.shows("form")
-            ? (this.errorMessage ?? "")
-            : "";
+    const marked = new Set(errors);
+    if (this.refusedField) marked.add(this.refusedField);
+    const reason =
+      !this.refusedField && this.outcome && this.outcome !== "accepted"
+        ? t(this.outcome === "failed" ? "email.failed" : this.outcome)
+        : this.#feedback.shows("form")
+          ? this.errorMessage
+          : "";
+    const error = [reason, invalidFieldsMessage(marked.size)].filter(Boolean).join(" ");
     const cloudCheck = this.cloudStaffEmailCheck;
     return html`<h1>${t("email.heading")}</h1>
       <p class="intro">

@@ -598,7 +598,7 @@ export class MyScheduleScreen extends LitElement {
             feedback.dismiss("toPersonId");
           }}
         ></wt-combobox>
-        <wt-form-actions .error=${feedback.message(errors, marked, t("form.fix_fields"))}>
+        <wt-form-actions .error=${feedback.message(errors, marked)}>
           <wt-button
             variant=${submit.variant}
             data-test="cover-submit"
@@ -716,7 +716,7 @@ export class MyScheduleScreen extends LitElement {
             feedback.dismiss("note");
           }}
         ></wt-input>
-        <wt-form-actions .error=${feedback.message(errors, marked, t("form.fix_fields"))}>
+        <wt-form-actions .error=${feedback.message(errors, marked)}>
           <wt-button
             variant=${submit.variant}
             data-test="abs-submit"

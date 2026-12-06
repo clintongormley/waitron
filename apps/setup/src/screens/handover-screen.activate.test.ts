@@ -405,9 +405,7 @@ it("holds the venue start when the password is emptied while the series are bein
   expect(activations(requests)).toHaveLength(0);
   const retry = q<HTMLElement & { disabled: boolean }>(el, "[data-test=retry-activation]");
   expect(retry.disabled).toBe(true);
-  expect(q<HTMLElement & { error: string }>(el, "wt-form-actions").error).toBe(
-    "Complete the highlighted fields to continue.",
-  );
+  expect(q<HTMLElement & { error: string }>(el, "wt-form-actions").error).toBe("");
   await edit(el, "handover-password", "new password");
   expect(activations(requests)).toHaveLength(0);
   expect(retry.disabled).toBe(false);
@@ -492,9 +490,7 @@ it("Try again refuses an emptied password the way the clock-check button does, a
   expect(q<HTMLElement & { error: string }>(el, '[name="handover-password"]').error).toBe(
     "Complete this field.",
   );
-  expect(q<HTMLElement & { error: string }>(el, "wt-form-actions").error).toBe(
-    "Complete the highlighted fields to continue.",
-  );
+  expect(q<HTMLElement & { error: string }>(el, "wt-form-actions").error).toBe("");
   retry.click();
   await vi.waitFor(() =>
     expect(

@@ -1,4 +1,9 @@
-import { formatAbsoluteTime, formatRecentMinute, staffCatalogueText } from "@waitron/shared";
+import {
+  formatAbsoluteTime,
+  formatInvalidFieldsMessage,
+  formatRecentMinute,
+  staffCatalogueText,
+} from "@waitron/shared";
 import { WIZARD_LOCALE } from "../country-name.js";
 import { catalogues, en, type StringKey } from "./strings.js";
 
@@ -26,6 +31,10 @@ export function currentLocale(): string {
 
 export function t(key: StringKey, l: string = locale): string {
   return staffCatalogueText(l, (tag) => catalogues[tag]?.[key]) ?? en[key];
+}
+
+export function invalidFieldsMessage(count: number): string {
+  return formatInvalidFieldsMessage(count, locale);
 }
 
 export function passwordVisibility(l: string = locale) {

@@ -212,7 +212,7 @@ describe("Advanced's five sections in the Look card", () => {
     expect(section(el, "fields").hasAttribute("has-error")).toBe(true);
     const inner = handCode(el, "dark", "field-line").shadowRoot!.querySelector("input");
     await expect.poll(() => focused(el)).toBe(inner);
-    expect(await bottom(el)).toBe(t("form.fix_fields"));
+    expect(await bottom(el)).toBe("1 field is not valid.");
     expect(button(el, "save").disabled).toBe(true);
   });
 

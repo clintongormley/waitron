@@ -45,42 +45,35 @@ it("puts the selected tab's sole action row in the modal footer", async () => {
 it.each([
   ["light", "en"],
   ["dark", "es"],
-] as const)(
-  "shows a timing refusal at its field and correction above Save (%s, %s)",
-  async (theme, locale) => {
-    setLocale(locale);
-    const { app, form, modal } = await mount(
-      (async (path, method) => {
-        if (method === "GET")
-          return path.endsWith("/profiles")
-            ? []
-            : { receivingProfileId: null, destinationDepartmentIds: [], profiles: [] };
-        throw { code: "management.request_invalid", params: { field: "noOrderWarnMinutes" } };
-      }) as DashboardRequest,
-      theme,
-    );
-    await selectDepartmentTab(form, "tables");
-    const timing = form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
-      "[name=noOrderWarnMinutes]",
-    )!;
-    timing.dispatchEvent(
-      new CustomEvent("wt-change", { detail: { value: "off" }, bubbles: true, composed: true }),
-    );
-    await form.updateComplete;
-    departmentSave(form).click();
-    const words = VENUE_SERVICE_STRINGS[locale];
-    await expect.poll(() => timing.error).toBe(words["venue.field_refused"]);
-    const message = await formMessageOf(departmentActions(form));
-    expect(message?.textContent?.trim()).toBe(words["venue.fix_fields"]);
-    expect(message!.checkVisibility()).toBe(true);
-    expect(message!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-      departmentSave(form).getBoundingClientRect().top,
-    );
-    expect(modal.open).toBe(true);
-    expect(departmentSave(form).disabled).toBe(false);
-    await expectNoA11yViolations(app);
-  },
-);
+] as const)("shows a timing refusal beside its field (%s, %s)", async (theme, locale) => {
+  setLocale(locale);
+  const { app, form, modal } = await mount(
+    (async (path, method) => {
+      if (method === "GET")
+        return path.endsWith("/profiles")
+          ? []
+          : { receivingProfileId: null, destinationDepartmentIds: [], profiles: [] };
+      throw { code: "management.request_invalid", params: { field: "noOrderWarnMinutes" } };
+    }) as DashboardRequest,
+    theme,
+  );
+  await selectDepartmentTab(form, "tables");
+  const timing = form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
+    "[name=noOrderWarnMinutes]",
+  )!;
+  timing.dispatchEvent(
+    new CustomEvent("wt-change", { detail: { value: "off" }, bubbles: true, composed: true }),
+  );
+  await form.updateComplete;
+  departmentSave(form).click();
+  const words = VENUE_SERVICE_STRINGS[locale];
+  await expect.poll(() => timing.error).toBe(words["venue.field_refused"]);
+  const message = await formMessageOf(departmentActions(form));
+  expect(message).toBeNull();
+  expect(modal.open).toBe(true);
+  expect(departmentSave(form).disabled).toBe(false);
+  await expectNoA11yViolations(app);
+});
 
 it("opens a protected department dialog with the narrowed fields in order", async () => {
   const { el, writes } = await mount();
@@ -131,7 +124,7 @@ it("a blank name keeps its dialog open, explains the field and disables Save unt
   await form.updateComplete;
   const field = form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=name]")!;
   expect(field.error).toBe("This field is required.");
-  expect(departmentActions(form).error).toBe("Correct the highlighted fields to continue.");
+  expect(departmentActions(form).error).toBe("");
   expect(departmentSave(form).disabled).toBe(true);
   expect(modal.open).toBe(true);
   expect(writes).toEqual([]);

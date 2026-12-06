@@ -337,7 +337,7 @@ describe("device profile editor tabs", () => {
       const tabs = el.shadowRoot!.querySelector("wt-tabs");
       await vi.waitFor(() => expect(tabs?.value).toBe(tab));
       expect(tabs!.items.filter((item) => item.marked).map((item) => item.key)).toEqual([tab]);
-      expect(tabs!.items.find((item) => item.key === tab)!.marked).toBe(t("form.fix_fields"));
+      expect(tabs!.items.find((item) => item.key === tab)!.marked).toBe("1 campo no es válido.");
       const control = el.shadowRoot!.querySelector<HTMLElement>(`[data-test=${target}]`)!;
       expect(control.checkVisibility()).toBe(true);
       expect(
@@ -2031,7 +2031,7 @@ describe("device-profiles-screen kitchen screens", () => {
       expect(
         el.shadowRoot!.querySelector("wt-tabs")!.items.find((item) => item.key === "kitchen")!
           .marked,
-      ).toBe(t("form.fix_fields"));
+      ).toBe("1 campo no es válido.");
       expect(
         group === "profile-kitchen-screens"
           ? (
@@ -2041,7 +2041,7 @@ describe("device-profiles-screen kitchen screens", () => {
             ).error
           : text(el, `${group}-error`),
       ).toBe(sentence === null ? codeMessage("device_profile.access_invalid") : t(sentence));
-      expect(inScreenOrRow(el, ".form-message")?.textContent?.trim()).toBe(t("form.fix_fields"));
+      expect(inScreenOrRow(el, ".form-message")?.textContent?.trim()).toBe("1 campo no es válido.");
     },
   );
 
@@ -2373,7 +2373,7 @@ describe("device-profiles-screen where a profile serves and who signs in (W97)",
     await save(el);
     expect(api.createDeviceProfile).not.toHaveBeenCalled();
     expect(q(el, "profile-department")!.error).toBe(t("device_profiles.err_department_required"));
-    expect(bottom(el)).toBe(t("form.fix_fields"));
+    expect(bottom(el)).toBe("2 campos no son válidos.");
     expect(saveButton(el).hasAttribute("disabled")).toBe(true);
     await chooseOption(q(el, "profile-department")!, "d2");
     await flush(el);
@@ -2422,7 +2422,7 @@ describe("device-profiles-screen where a profile serves and who signs in (W97)",
     expect(q(el, "profile-starting-zone")!.error).toBe(
       t("device_profiles.err_starting_zone_required"),
     );
-    expect(bottom(el)).toBe(t("form.fix_fields"));
+    expect(bottom(el)).toBe("2 campos no son válidos.");
   });
 
   it("says a chosen department has no zones and where to add one, and asks for no starting zone", async () => {
@@ -2440,7 +2440,7 @@ describe("device-profiles-screen where a profile serves and who signs in (W97)",
     expect(api.createDeviceProfile).not.toHaveBeenCalled();
     expect(text(el, "profile-zones-error")).toBe(t("device_profiles.err_department_no_zones"));
     expect(q(el, "profile-starting-zone")!.error).toBe("");
-    expect(bottom(el)).toBe(t("form.fix_fields"));
+    expect(bottom(el)).toBe("1 campo no es válido.");
   });
 
   it("offers every zone of the department as the starting zone from the reply the venue sends", async () => {
@@ -2700,7 +2700,7 @@ describe("device-profiles-screen where a profile serves and who signs in (W97)",
       const shown =
         target?.tagName === "WT-COMBOBOX" ? target.error : text(el, `profile-${field}-error`);
       expect(shown).toBe(t(sentence));
-      expect(bottom(el)).toBe(t("form.fix_fields"));
+      expect(bottom(el)).toBe("1 campo no es válido.");
       expect(q(el, "editor-form")).not.toBeNull();
       expect(q(el, "profile-name")!.value).toBe("Draft name");
       expect(saveButton(el).hasAttribute("disabled")).toBe(false);
@@ -4719,7 +4719,7 @@ describe("the editor's message in a short scroller", () => {
     const row = el.shadowRoot!.querySelector("wt-form-actions")!;
     await row.updateComplete;
     const alert = inScreenOrRow(el, "[role=alert]")!;
-    expect(alert.textContent!.trim()).toBe(t("form.fix_fields"));
+    expect(alert.textContent!.trim()).toBe("1 campo no es válido.");
     expect(scroller.scrollHeight).toBeGreaterThan(scroller.clientHeight);
     const view = scroller.getBoundingClientRect();
     const message = alert.getBoundingClientRect();

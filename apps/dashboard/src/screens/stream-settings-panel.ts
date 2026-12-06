@@ -616,7 +616,6 @@ export class StreamSettingsPanel extends LitElement {
     const save = () => this.shadowRoot!.querySelector<HTMLElement>("[data-test=save]");
     const checked = this.#feedback.attempted ? this.#validate() : {};
     const errors = { ...this.#feedback.remaining(this.refused), ...checked };
-    const marked = BUCKET_FIELDS.some((f) => errors[f.field] !== undefined);
     const invalid = Object.keys(checked).length > 0;
     const saveAction = saveActionState(this.#scope);
     return html`
@@ -630,7 +629,7 @@ export class StreamSettingsPanel extends LitElement {
             : nothing
         }
         <p class="hint" data-test="encryption-setting">${t("stream.form.encryption_setting")}</p>
-        <wt-form-actions .error=${marked ? t("form.fix_fields") : ""}>
+        <wt-form-actions>
           ${
             canCancel
               ? html`<wt-button

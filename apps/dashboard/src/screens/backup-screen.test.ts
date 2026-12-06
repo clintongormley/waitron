@@ -472,7 +472,7 @@ describe("backup-screen", () => {
     setInput(el, "[data-test=configuration-confirm]", "a different passphrase");
     (q(el, "[data-test=configuration-export]") as HTMLElement).click();
     await el.updateComplete;
-    expect(await configurationBottom(el)).toBe(t("form.fix_fields"));
+    expect(await configurationBottom(el)).toBeNull();
     expect(q(el, "[data-test=configuration-error]")).toBeNull();
     const fields = configurationErrors(el);
     expect(fields).toEqual([
@@ -1255,7 +1255,7 @@ describe("backup-screen failures and edit-mode prefill", () => {
         codeMessage("backup.cloud_needs_daily"),
       ),
     );
-    expect(archiveAlertText(el)).toBe(t("form.fix_fields"));
+    expect(archiveAlertText(el)).toBe("1 campo no es válido.");
     expect(q(el, "[data-test=save-settings]")).toHaveProperty("disabled", false);
     q(el, "[data-test=cloud-daily]")!.click();
     await el.updateComplete;
@@ -1279,7 +1279,7 @@ describe("backup-screen failures and edit-mode prefill", () => {
         codeMessage("backup.cloud_unavailable"),
       ),
     );
-    expect(archiveAlertText(el)).toBe(t("form.fix_fields"));
+    expect(archiveAlertText(el)).toBe("1 campo no es válido.");
     const control = q(el, "[data-test=archive-cloud]")!.shadowRoot!;
     await vi.waitFor(() => expect(control.activeElement).toBe(control.querySelector("input")));
     await userEvent.keyboard(" ");
@@ -1427,7 +1427,7 @@ describe("backup-screen failures and edit-mode prefill", () => {
     await el.updateComplete;
 
     expect(api.exportConfiguration).not.toHaveBeenCalled();
-    expect(await configurationBottom(el)).toBe(t("form.fix_fields"));
+    expect(await configurationBottom(el)).toBeNull();
     const fieldErrors = configurationErrors(el);
     expect(fieldErrors).toHaveLength(2);
     expect(fieldErrors[0]).toBe(t("backup.configuration.passphrase_error"));
@@ -1508,7 +1508,7 @@ describe("backup-screen retention boxes", () => {
 
     expect(api.applyBackup).not.toHaveBeenCalled();
     expect(at.error).toBe(t("backup.schedule.at_required"));
-    expect(await bottomOf(el, "apply-actions")).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el, "apply-actions")).toBe("1 campo no es válido.");
     expect(el.shadowRoot!.activeElement).toBe(at);
     expect(q(el, "[data-test=apply]")!.hasAttribute("disabled")).toBe(true);
 
@@ -1543,7 +1543,7 @@ describe("backup-screen retention boxes", () => {
         .getAttribute("aria-invalid"),
     ).toBe("true");
     expect(boxError(el, "days")).toBeNull();
-    expect(await bottomOf(el, "apply-actions")).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el, "apply-actions")).toBe("1 campo no es válido.");
     expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=retain-count]"));
     expect(q(el, "[data-test=apply]")!.hasAttribute("disabled")).toBe(true);
     expect(alertText(el)).toBeUndefined();
@@ -1606,7 +1606,7 @@ describe("backup-screen retention boxes", () => {
 
     expect(api.applyBackup).not.toHaveBeenCalled();
     expect(boxError(el, "days")).toBe(t("backup.retention_invalid"));
-    expect(await bottomOf(el, "settings-actions")).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el, "settings-actions")).toBe("1 campo no es válido.");
     expect(q(el, "[data-test=save-settings]")!.hasAttribute("disabled")).toBe(true);
   });
 
@@ -1660,7 +1660,7 @@ describe("backup-screen retention boxes", () => {
     expect(boxError(el, "count")).toBe(t("backup.retention_invalid"));
     expect(boxError(el, "days")).toBe(t("backup.retention_invalid"));
     expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=retain-count]"));
-    expect(await bottomOf(el, "apply-actions")).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el, "apply-actions")).toBe("2 campos no son válidos.");
     expect(alertText(el)).toBeUndefined();
     expect(q(el, "[data-test=apply]")!.hasAttribute("disabled")).toBe(false);
 
@@ -1694,7 +1694,7 @@ describe("backup-screen retention boxes", () => {
     expect(boxError(el, "count")).toBe(t("backup.retention_invalid"));
     expect(boxError(el, "days")).toBe(t("backup.retention_invalid"));
     expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=retain-count]"));
-    expect(await bottomOf(el, "settings-actions")).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el, "settings-actions")).toBe("2 campos no son válidos.");
     expect(alertText(el)).toBeUndefined();
     expect(q(el, "[data-test=save-settings]")!.hasAttribute("disabled")).toBe(false);
   });

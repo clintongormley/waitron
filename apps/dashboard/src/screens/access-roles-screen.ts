@@ -7,7 +7,7 @@ import {
   submitOnEnter,
   FormFeedback,
 } from "@waitron/ui";
-import { tableNoMatches } from "@waitron/dashboard-kit";
+import { invalidFieldsMessage, tableNoMatches } from "@waitron/dashboard-kit";
 import type { DraftScope, LeaveCoordinator, LeaveReason } from "@waitron/ui";
 import type { DataTableColumn } from "@waitron/ui/src/components/wt-data-table.js";
 import { LitElement, css, html, nothing } from "lit";
@@ -471,7 +471,7 @@ export class AccessRolesScreen extends LitElement {
           !admin
             ? html`<wt-form-actions
                 data-test="form-actions"
-                error=${this.#feedback.message({ request: this.error, name: nameError }, new Set(nameError ? ["name"] : []), t("access_roles.fix_fields"))}
+                error=${this.#feedback.message({ request: this.error, name: nameError }, new Set(nameError ? ["name"] : []), invalidFieldsMessage)}
               >
                 <wt-button
                   slot="cancel"

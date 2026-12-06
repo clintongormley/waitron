@@ -34,8 +34,6 @@ async function bottomOf(el: SetupCertScreen): Promise<string> {
   return actions.shadowRoot!.querySelector("[data-error]")?.textContent?.trim() ?? "";
 }
 
-const FIX_FIELDS = "Correct the highlighted fields to continue.";
-
 async function typePassphrase(el: SetupCertScreen, value: string): Promise<void> {
   q(el, "[data-test=passphrase]")!.dispatchEvent(
     new CustomEvent("wt-change", { detail: { value }, bubbles: true, composed: true }),
@@ -182,9 +180,9 @@ describe("setup-cert-screen", () => {
     q(el, "[data-test=next]")!.click();
     await el.updateComplete;
     expect(events).toEqual([]);
-    expect(await bottomOf(el)).toBe(FIX_FIELDS);
+    expect(await bottomOf(el)).toBe("");
     const actions = q(el, "wt-form-actions")!;
-    expect(actions.shadowRoot!.querySelector("[data-error][role=alert]")).not.toBeNull();
+    expect(actions.shadowRoot!.querySelector("[data-error][role=alert]")).toBeNull();
     await el.shadowRoot!.querySelector<WtFileInput>("[data-test=pfx]")!.updateComplete;
     expect(q(el, "[data-test=pfx]")!.hasAttribute("invalid")).toBe(true);
     expect(pfxError(el)).not.toBeNull();
@@ -199,7 +197,7 @@ describe("setup-cert-screen", () => {
     q(el, "[data-test=next]")!.click();
     await el.updateComplete;
     expect(events).toEqual([]);
-    expect(await bottomOf(el)).toBe(FIX_FIELDS);
+    expect(await bottomOf(el)).toBe("");
     expect(q(el, "[data-test=passphrase]")!.hasAttribute("invalid")).toBe(true);
     expect(q(el, "[data-test=passphrase]")!.getAttribute("error")).toBe(
       "Enter the certificate passphrase.",
@@ -213,7 +211,7 @@ describe("setup-cert-screen", () => {
     const events = collect(host);
     q(el, "[data-test=next]")!.click();
     await el.updateComplete;
-    expect(await bottomOf(el)).toBe(FIX_FIELDS);
+    expect(await bottomOf(el)).toBe("");
     await chooseFile(el, PFX_SOURCE);
     await typePassphrase(el, "unlock-2026");
     q(el, "[data-test=next]")!.click();
@@ -345,7 +343,7 @@ describe("setup-cert-screen form errors", () => {
     expect(q(el, "[data-test=passphrase]")!.getAttribute("error")).toBe(
       "Enter the certificate passphrase.",
     );
-    expect(await bottomOf(el)).toBe(FIX_FIELDS);
+    expect(await bottomOf(el)).toBe("");
     expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=pfx]"));
     expect(next(el).hasAttribute("disabled")).toBe(true);
   });
@@ -404,7 +402,7 @@ describe("setup-cert-screen form errors", () => {
     next(el).click();
     await el.updateComplete;
     expect(pfxError(el)!.textContent).toContain("couldn't read that file");
-    expect(await bottomOf(el)).toBe(FIX_FIELDS);
+    expect(await bottomOf(el)).toBe("");
     expect(next(el).hasAttribute("disabled")).toBe(true);
 
     await chooseFile(el, PFX_SOURCE);
@@ -419,7 +417,7 @@ describe("setup-cert-screen form errors", () => {
       const { el } = await mountWidget<SetupCertScreen>("setup-cert-screen", {});
       next(el).click();
       await el.updateComplete;
-      expect(await bottomOf(el)).toBe("Corrige los campos marcados para continuar.");
+      expect(await bottomOf(el)).toBe("");
     } finally {
       setLocale("en-GB");
     }

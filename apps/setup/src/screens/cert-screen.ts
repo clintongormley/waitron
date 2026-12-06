@@ -387,7 +387,7 @@ export class SetupCertScreen extends LitElement {
       >
       </wt-input>
       ${this.inspecting ? html`<p role="status" class="file-status">${t("cert.checking")}</p>` : nothing}
-      <wt-form-actions .error=${this.feedback.message(errors, fieldKeys, t("cert.fix_fields"))}>
+      <wt-form-actions .error=${this.feedback.message(errors, fieldKeys)}>
         <wt-button variant="ghost" slot="cancel" data-test="back" @click=${() => this.#back()}
           >${t("cert.back")}</wt-button
         >

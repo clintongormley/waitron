@@ -498,9 +498,7 @@ export class ConflictRecovery extends LitElement {
                 ${this.waiting === null ? nothing : html`<p data-wait role="status">${this.t("conflict_recovery.wait").replace("{seconds}", String(this.remainingSeconds))}</p>`}
                 ${this.uncertain ? html`<p role="status">${this.t("conflict_recovery.uncertain")}</p>` : nothing}
                 ${this.restart ? html`<p role="status">${this.t("conflict_recovery.restart")}</p>` : nothing}
-                <wt-form-actions
-                  .error=${[invalid || isolationInvalid || this.keyRefusal !== null ? this.t("conflict_recovery.invalid") : "", this.refusal].filter(Boolean).join(" ")}
-                >
+                <wt-form-actions .error=${this.refusal}>
                   <wt-button
                     slot="cancel"
                     data-action="stop"

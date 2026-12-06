@@ -26,6 +26,7 @@ import {
   pageTitleStyles,
   focusFirstInvalid,
   formMessage,
+  bottomMessage,
   submitOnEnter,
   formMessageStyles,
   TickingClock,
@@ -53,7 +54,7 @@ import {
   type DriveBackupList,
   type DriveFileChoice,
 } from "../api/client.js";
-import { passwordVisibility, currentLocale, format, t } from "../i18n/t.js";
+import { invalidFieldsMessage, passwordVisibility, currentLocale, format, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
 import { masterKeyFieldWords } from "../i18n/master-key-words.js";
@@ -1645,17 +1646,6 @@ export class SetupHandoverScreen extends LitElement {
       >${t("handover.emergency.sign_in_password")}</wt-button
     >`;
   }
-  get #formError(): string {
-    return this.actionError
-      ? this.actionError
-      : this.masterKeyRefused ||
-          this.backupFileError !== undefined ||
-          this.reason.length > 500 ||
-          (this.attempted &&
-            (this.#isEmergency && this.#emailStep ? !this.#emailValid : !this.#valid()))
-        ? t("handover.fix")
-        : "";
-  }
   #refusalLink() {
     return this.refusalLink
       ? html`<p><a href=${this.refusalLink.href}>${t(this.refusalLink.label)}</a></p>`
@@ -1666,7 +1656,7 @@ export class SetupHandoverScreen extends LitElement {
   }
   /** The emergency sign-in's message and full-width buttons, laid out as Ready to switch is. */
   #signInChoices() {
-    return html`${formMessage(this.#formError)}
+    return html`${formMessage(this.actionError)}
       <div class="choices">${this.#signInSubmit()} ${this.#goBackButton()}</div>
       ${this.#refusalLink()}`;
   }
@@ -1735,7 +1725,17 @@ export class SetupHandoverScreen extends LitElement {
           : nothing
       }
       ${this.#controlledLink()} ${preview && this.signInOpen ? this.#signInFields(true) : nothing}
-      ${this.backupOpen ? this.#backupFields() : nothing} ${formMessage(this.#formError)}
+      ${this.backupOpen ? this.#backupFields() : nothing}
+      ${formMessage(
+        bottomMessage(
+          this.actionError,
+          this.backupOpen
+            ? invalidFieldsMessage(
+                Number(this.masterKeyRefused) + Number(this.backupFileError !== undefined),
+              )
+            : "",
+        ),
+      )}
       <div class="choices">
         ${
           this.backup
@@ -1930,7 +1930,7 @@ export class SetupHandoverScreen extends LitElement {
           }}
         ></wt-textarea>
       </section>
-      ${formMessage(this.#formError)}
+      ${formMessage(bottomMessage(this.actionError, invalidFieldsMessage(Number(this.reason.length > 500))))}
       <div class="choices">
         <wt-button
           data-test="emergency-declare"
@@ -1961,7 +1961,7 @@ export class SetupHandoverScreen extends LitElement {
               ${this.busy ? html`<p role="status">${t("handover.starting")}</p>` : nothing}`
           : nothing
       }
-      <wt-form-actions .error=${this.#formError}>${this.#startButton()}</wt-form-actions>`;
+      <wt-form-actions .error=${this.actionError}>${this.#startButton()}</wt-form-actions>`;
   }
   /** The clock step's Try again once a start was refused, or the button that runs the step again. */
   #startButton() {
@@ -2022,7 +2022,7 @@ export class SetupHandoverScreen extends LitElement {
         restarting
           ? nothing
           : html`${entry ?? nothing}
-              <wt-form-actions .error=${this.#formError}>${this.#startButton()}</wt-form-actions>`
+              <wt-form-actions .error=${this.actionError}>${this.#startButton()}</wt-form-actions>`
       }
       <p class="note">${t("handover.emergency.keep_open_restart")}</p>
       ${restarting ? nothing : this.#refusalLink()}`;

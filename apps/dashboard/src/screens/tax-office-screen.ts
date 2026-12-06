@@ -810,13 +810,7 @@ export class TaxOfficeScreen extends LitElement {
         .loadingMessage=${t("tax_office.loading")}
         .emptyMessage=${tableNoMatches()}
         noMatchesMessage=${tableNoMatches()}
-        .errorMessage=${
-          this.refusal === null
-            ? ""
-            : this.refusal.field === null
-              ? this.refusal.message
-              : t("form.fix_fields")
-        }
+        .errorMessage=${this.refusal?.field === null ? this.refusal.message : ""}
       ></wt-data-table>
       ${
         this.next === null && this.moreError === ""

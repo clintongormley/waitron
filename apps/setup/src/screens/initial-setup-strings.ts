@@ -11,7 +11,6 @@ export const initialSetupStrings = {
     confirm: "Confirm",
     cancel: "Cancel",
     next: "Review",
-    fix: "Correct the highlighted field.",
     reconnect: "Reconnect to check the saved result before continuing.",
     reload: "Reconnect",
     download: "Download offline tool",
@@ -30,7 +29,6 @@ export const initialSetupStrings = {
     confirm: "Confirmar",
     cancel: "Cancelar",
     next: "Revisar",
-    fix: "Corrige el campo señalado.",
     reconnect: "Reconecta para comprobar el resultado guardado antes de continuar.",
     reload: "Reconectar",
     download: "Descargar herramienta sin conexión",
@@ -51,7 +49,6 @@ export const initialSetupCa: Record<keyof typeof initialSetupStrings.en, string>
   confirm: "Confirma",
   cancel: "Cancel·la",
   next: "Revisa",
-  fix: "Corregeix el camp marcat.",
   reconnect: "Torna a connectar per comprovar el resultat desat abans de continuar.",
   reload: "Torna a connectar",
   download: "Descarrega l’eina sense connexió",
@@ -62,7 +59,6 @@ export const initialSetupCa: Record<keyof typeof initialSetupStrings.en, string>
 export const initialSetupValencia = {
   unavailable: "Esta pantalla no està disponible. Torna a connectar.",
   required: "Introduïx la contrasenya.",
-  fix: "Corregix el camp marcat.",
   reconnect: "Torna a connectar per a comprovar el resultat guardat abans de continuar.",
   outside:
     "Fes servir l’eina sense connexió en un altre ordinador del custodi. Mantín la clau, la contrasenya i el full secret de recuperació fora d’este servidor.",

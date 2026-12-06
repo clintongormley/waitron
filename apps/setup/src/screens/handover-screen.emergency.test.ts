@@ -4,7 +4,7 @@ import type { LitElement } from "lit";
 import { encodeMasterKeyCode, formatDuration } from "@waitron/shared";
 import { MASTER_KEY_FIELD_WORDS } from "@waitron/recovery-pack/src/i18n/master-key-field.js";
 import { SetupApi, type DriveBackupFile } from "../api/client.js";
-import { format, setLocale, t } from "../i18n/t.js";
+import { invalidFieldsMessage, format, setLocale, t } from "../i18n/t.js";
 import { handoverEs } from "../i18n/strings/handover.js";
 import {
   DRIVE_BACKUP,
@@ -1188,7 +1188,7 @@ it.each([
     });
     await useBackupFile(el, OLDER_DRIVE_BACKUP);
     await vi.waitFor(() => expect(driveList(el).error).toBe(t(words)));
-    expect(actions(el)).toBe(t("handover.fix"));
+    expect(actions(el)).toBe(invalidFieldsMessage(1));
     expect(q(el, "[data-test=sign-in-password]")).toBeNull();
     expect(backupPosts(posts)).toEqual([{ signIn, file: driveChoice(OLDER_DRIVE_BACKUP) }]);
     chooseDriveFile(el, DRIVE_BACKUP);
@@ -1395,7 +1395,7 @@ it.each(localesAndThemes)(
     expect(line).toContain(OLDER_KEY_NAME);
     await keyField(el)!.updateComplete;
     expect(drawnKeyField(el).error).toBe(line);
-    expect(actions(el)).toBe(t("handover.fix"));
+    expect(actions(el)).toBe(invalidFieldsMessage(1));
     expect(q(el, ".form-message").getAttribute("role")).toBe("alert");
     await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(keyField(el)));
     expect(keyField(el).shadowRoot!.activeElement).toBe(drawnKeyField(el));
@@ -1463,7 +1463,7 @@ it.each(["en-GB", "es-ES"])(
     expect(action.disabled).toBe(true);
     await edit(el, "emergency-reason", "x".repeat(501));
     expect(action.shadowRoot!.querySelector("button")!.disabled).toBe(true);
-    await vi.waitFor(() => expect(actions(el)).toContain(t("handover.fix")));
+    await vi.waitFor(() => expect(actions(el)).toContain(invalidFieldsMessage(1)));
     await edit(el, "emergency-reason", saved.reason);
     for (const field of el.shadowRoot!.querySelectorAll<HTMLInputElement>(
       'input[type="checkbox"]',
@@ -3221,9 +3221,9 @@ it("Continue with an email that is not one marks the field and sends nothing", a
   const { el, posts } = await mount();
   await edit(el, "handover-email", "owner");
   q(el, "[data-test=emergency-preview]").click();
-  await vi.waitFor(() => expect(actions(el)).toContain(t("handover.fix")));
   const email = q<LitElement & { error: string }>(el, '[name="handover-email"]');
-  expect(email.error).toBe(t("handover.email_invalid"));
+  await vi.waitFor(() => expect(email.error).toBe(t("handover.email_invalid")));
+  expect(actions(el)).toBe("");
   expect(q(el, "[data-test=sign-in-passkey]")).toBeNull();
   expect(q<HTMLElement & { disabled: boolean }>(el, "[data-test=emergency-preview]").disabled).toBe(
     true,
@@ -3299,7 +3299,7 @@ it("after a refused pick with no email typed, the method step offers the passkey
   const sent = posts.length;
   q(el, "[data-test=sign-in-password]").click();
   await vi.waitFor(() => expect(email.error).toBe(t("handover.required")));
-  expect(actions(el)).toBe(t("handover.fix"));
+  expect(actions(el)).toBe("");
   expect(posts).toHaveLength(sent);
   await edit(el, "handover-email", signIn.email);
   await edit(el, "handover-password", signIn.password);
@@ -3645,9 +3645,9 @@ it("Continue refuses an address the email field itself calls malformed, and says
   const { el, posts } = await mount();
   await edit(el, "handover-email", "owner@");
   q(el, "[data-test=emergency-preview]").click();
-  await vi.waitFor(() => expect(actions(el)).toContain(t("handover.fix")));
   const email = q<LitElement & { error: string }>(el, '[name="handover-email"]');
-  expect(email.error).toBe(t("handover.email_invalid"));
+  await vi.waitFor(() => expect(email.error).toBe(t("handover.email_invalid")));
+  expect(actions(el)).toBe("");
   expect(q(el, "[data-test=sign-in-passkey]")).toBeNull();
   expect(posts).toEqual([]);
 });
@@ -4249,11 +4249,12 @@ it("a successful start whose progress cannot be read asks for nothing until the 
   expect(signInDrawn(el)).toEqual([false, false, false, false, false]);
   await startVenue(el);
   await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain(t("handover.read_failed")));
-  expect(actions(el)).not.toContain(t("handover.fix"));
+  expect(actions(el)).not.toContain(invalidFieldsMessage(1));
   expect(signInDrawn(el)).toEqual([false, false, false, false, false]);
   // Pressing the step again needs the password the start cleared, so the fields come back marked.
   q(el, "[data-test=authenticate]").click();
-  await vi.waitFor(() => expect(actions(el)).toContain(t("handover.fix")));
+  await vi.waitFor(() => expect(signInDrawn(el)).toEqual([true, true, true, true, false]));
+  expect(actions(el)).toBe("");
   expect(signInDrawn(el)).toEqual([true, true, true, true, false]);
   const password = q<LitElement & { error: string }>(el, '[name="handover-password"]');
   expect(password.error).toBe(t("handover.required"));

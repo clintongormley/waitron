@@ -177,7 +177,9 @@ it.each([false, true])(
     } else {
       await paint(painter, "3", [dinner]);
       expect(grid(painter).columnErrors.size).toBe(0);
-      expect(frame(painter).refusal).toContain("Bar");
+      expect(frame(painter).refusal).toBe(
+        "Staffing blocks cross the start of the working day in Bar.",
+      );
       expect(saveButton(painter).disabled).toBe(true);
     }
   },

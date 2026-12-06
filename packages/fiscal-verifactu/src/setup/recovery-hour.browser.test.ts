@@ -210,6 +210,22 @@ function scripted(answers: unknown[] = [selected]) {
   });
   return { state, prepare };
 }
+it("explains why restore is held when all recovery fields are filled before the time check", async () => {
+  const { el, prepare } = await mount();
+  const invalid = vi.fn();
+  el.addEventListener("recovery-invalid", (event) => invalid((event as CustomEvent).detail));
+  expect(el.readCredentials()).toBeNull();
+  expect(invalid).toHaveBeenLastCalledWith({ invalid: true, invalidCount: 4 });
+  await fill(el);
+  expect(el.readCredentials()).toBeNull();
+  expect(invalid).toHaveBeenLastCalledWith({ invalid: true, invalidCount: 0 });
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe(
+    "The recovery time check is incomplete.",
+  );
+  expect(prepare).not.toHaveBeenCalled();
+});
+
 it("decodes the printed key and sends independent recovery declarations before selecting", async () => {
   const { el, prepare } = await mount();
   expect(el.shadowRoot!.querySelector("wt-textarea")).toBeNull();
