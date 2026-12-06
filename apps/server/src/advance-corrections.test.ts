@@ -97,6 +97,7 @@ const {
   advanceFacts,
   caption,
   readTicket,
+  refundsOf,
 } = advanceBills(() => advanceVenue);
 const supervisor = () => ({ personId: venue().adminId, pin: "1234" });
 
@@ -920,10 +921,6 @@ describe("Correct invoice on the rest's invoice for more than its payments hold"
     await correct(saleId, amount, (split.json as { vatBreakdown: Split }).vatBreakdown);
   }
 
-  /** The refunds on `saleId`'s payments. */
-  const refundsOn = (saleId: string) =>
-    inTx(venue(), (tx) => tx.select().from(refunds).where(eq(refunds.saleId, saleId)));
-
   /** Gives `amount` of `saleId`'s cash back by a correction of `gross`, ending it keeping
    * the money back while the ticket's filing is refused as voided, so nothing is filed. */
   async function keptBack(saleId: string, amount: string, gross: string) {
@@ -988,7 +985,7 @@ describe("Correct invoice on the rest's invoice for more than its payments hold"
       (await open(rest.saleId, "2.00", [{ rate: "10.00", base: "1.82", tax: "0.18" }])).json,
     ).toEqual(short);
 
-    expect(await refundsOn(rest.advanceIds[1]!)).toEqual([]);
+    expect(await refundsOf(rest.advanceIds[1]!)).toEqual([]);
     const corrections = await inTx(venue(), (tx) =>
       tx
         .select({ state: invoiceCorrections.state })
@@ -1045,7 +1042,7 @@ describe("Correct invoice on the rest's invoice for more than its payments hold"
     );
 
     expect(refused).toMatchObject({ status: 409, json: { code: "invoice_correction.cash_short" } });
-    expect(await refundsOn(rest.advanceIds[1]!)).toEqual([]);
+    expect(await refundsOf(rest.advanceIds[1]!)).toEqual([]);
   });
 });
 
