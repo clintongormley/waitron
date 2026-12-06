@@ -45,6 +45,7 @@ import {
 } from "./wt-data-table-message.js";
 import { FilterExpansion, visibleTree } from "./wt-data-table-filter-expansion.js";
 import { revealFocusedTableControl } from "./wt-data-table-focus.js";
+import { tablePinningStyles } from "./wt-data-table-pinning.js";
 import { tableFilterStyles } from "./wt-data-table-filter-styles.js";
 import { mergeColumnOrder } from "./wt-data-table-column-order.js";
 import {
@@ -109,9 +110,8 @@ export interface DataTableColumn<Row> {
   /** Offers the column in the column chooser, shown or hidden until the person chooses. Absent, the
    * column is always shown. A hidden column still filters and is still searched, but does not sort. */
   choosable?: "shown" | "hidden";
-  /** On the table's last column, keeps it at the box's trailing edge while the other columns scroll
-   * sideways under it. */
-  pinned?: "end";
+  /** Holds the first data column at the leading edge or the last column at the trailing edge. */
+  pinned?: "start" | "end";
   /** Keep the whole cell outside row activation, including blank space beside its action. */
   activatesRow?: false;
   /** A help-mode badge over the heading's label; `label` is the badge's whole accessible name. */
@@ -316,34 +316,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
         background: var(--wt-color-surface-raised);
       }
 
-      /* Opaque, so the columns scrolling under it do not show through; above the lifted controls of
-         a clickable row, which would otherwise paint over it as they pass. */
-      [data-pinned="end"] {
-        position: sticky;
-        inset-inline-end: 0;
-        z-index: 2;
-        background: var(--wt-table-row-background, var(--wt-color-surface));
-      }
-
-      [data-actions][data-pinned="end"],
-      [data-pinned="end"]:last-child {
-        width: 0;
-      }
-
-      /* A collapsed border is drawn where the cell sits unscrolled, so the edge that must travel with
-         it is drawn by the cell itself. It starts above the cell: at 125% or 150% screen scaling a row's
-         edge can fall between screen pixels, and the cell's background would leave a lighter one. */
-      [data-pinned="end"]::before {
-        content: "";
-        position: absolute;
-        inset-block: calc(var(--wt-space-1) / -2) 0;
-        inset-inline-start: 0;
-        border-inline-start: 1px solid var(--wt-color-border);
-      }
-
-      tbody tr:hover td[data-pinned="end"] {
-        background: var(--wt-color-surface-raised);
-      }
+      ${tablePinningStyles}
 
       tr.clickable td[data-row-activate="false"] {
         position: relative;
@@ -1506,7 +1479,9 @@ export class WtDataTable<Row = unknown> extends LitElement {
   #orderedColumns(): DataTableColumn<Row>[] {
     const [first, ...rest] = this.columns;
     if (!first) return [];
-    const movable = rest.filter((column) => column.pinned !== "end");
+    const movable = rest
+      .filter((column) => column.pinned !== "end")
+      .map((column) => (column.pinned === "start" ? { ...column, pinned: undefined } : column));
     const pinned = rest.filter((column) => column.pinned === "end");
     const byKey = new Map(movable.map((column) => [column.key, column]));
     const ordered = [...new Set(this.columnOrder)].filter((key) => byKey.has(key));

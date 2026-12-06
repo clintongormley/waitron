@@ -379,6 +379,40 @@ describe.each(["light", "dark"] as const)("device-profiles-screen a11y (%s theme
     },
   );
 
+  it("keeps the first column's full printer name visible beside a working Invoices checkbox", async () => {
+    await page.viewport(390, 900);
+    try {
+      const name = "Restaurant terrace and private dining room printer";
+      const { el } = await mountWidget<DeviceProfilesScreen>(
+        "dashboard-device-profiles-screen",
+        { api: stubApi([...venuePrinters, printer("pr-terrace", name)]) },
+        theme,
+      );
+      await flush(el);
+      await openNewProfile(el);
+      await selectProfileTab(el, "equipment");
+      const root = profilePrinterTable(el)!.shadowRoot!;
+      const scroll = root.querySelector<HTMLElement>(".scroll")!;
+      const checkbox = profilePrinterControl<HTMLInputElement>(el, "invoice-printers-pr-terrace")!;
+      const label = checkbox.closest("tr")!.querySelector('th[scope="row"]')!;
+      const text = document.createRange();
+      text.selectNodeContents(label);
+      scroll.scrollLeft = scroll.scrollWidth;
+      expect(scroll.scrollLeft).toBeGreaterThan(0);
+      expect(label.textContent).toContain(name);
+      expect(text.getBoundingClientRect().left).toBeGreaterThanOrEqual(
+        scroll.getBoundingClientRect().left,
+      );
+      expect(text.getBoundingClientRect().right).toBeLessThan(
+        checkbox.getBoundingClientRect().left,
+      );
+      await userEvent.click(checkbox);
+      expect(checkbox.checked).toBe(true);
+    } finally {
+      await page.viewport(1280, 900);
+    }
+  });
+
   it.each([390, 1280])(
     "renders a kitchen display's kitchen screens, and a refusal under one, accessibly at %ipx",
     async (width) => {

@@ -5,18 +5,28 @@ export function revealFocusedTableControl(
 ): void {
   const cell = path.find((node) => node instanceof HTMLTableCellElement);
   if (!cell || cell.getRootNode() !== root || cell.dataset.pinned === "end") return;
-  const pinned = cell.parentElement?.querySelector(':scope > [data-pinned="end"]:last-child');
+  const start = cell.parentElement?.querySelector(':scope > [data-pinned="start"]:not([colspan])');
+  const end = cell.parentElement?.querySelector(':scope > [data-pinned="end"]:last-child');
   const scroll = cell.closest<HTMLElement>(".scroll");
-  if (!pinned || !scroll) return;
+  if ((!start && !end) || start === cell || !scroll) return;
 
   const target = control.classList.contains("row-activate") ? cell : control;
   const focused = target.getBoundingClientRect();
-  const edge = pinned.getBoundingClientRect();
-  const viewport = scroll.getBoundingClientRect();
   const rtl = getComputedStyle(scroll).direction === "rtl";
   const { outlineStyle, outlineWidth, outlineOffset } = getComputedStyle(control);
   const ring =
     outlineStyle === "none" ? 0 : Math.max(0, parseFloat(outlineWidth) + parseFloat(outlineOffset));
+  if (start) {
+    const edge = start.getBoundingClientRect();
+    const overlap = (rtl ? focused.right - edge.left : edge.right - focused.left) + ring;
+    if (overlap > 0) {
+      scroll.scrollLeft += (rtl ? 1 : -1) * Math.ceil(overlap);
+      return;
+    }
+  }
+  if (!end) return;
+  const edge = end.getBoundingClientRect();
+  const viewport = scroll.getBoundingClientRect();
   const overlap = (rtl ? edge.right - focused.left : focused.right - edge.left) + ring;
   if (overlap <= 0) return;
 

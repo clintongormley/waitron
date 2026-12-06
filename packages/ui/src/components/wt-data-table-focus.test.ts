@@ -90,3 +90,30 @@ it("leaves alone a cell drawn in another table's shadow root", async () => {
   revealFocusedTableControl(control, [control, control.closest("td")!], other);
   expect(root.querySelector(".scroll")!.scrollLeft).toBe(0);
 });
+
+it.each(["ltr", "rtl"])(
+  "reveals the checkbox and its outline behind the first column (%s)",
+  async (dir) => {
+    const root = await table("outline: 2px solid; outline-offset: 3px");
+    const scroll = root.querySelector<HTMLElement>(".scroll")!;
+    scroll.dir = dir;
+    root.querySelector(".menu")!.closest("td")!.removeAttribute("data-pinned");
+    const first = root.querySelector(".first")!;
+    first.setAttribute("data-pinned", "start");
+    (first as HTMLElement).style.cssText = "inset-inline-start: 0; inset-inline-end: auto";
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.style.cssText =
+      "margin: 0; margin-inline-start: 15px; outline: 2px solid; outline-offset: 3px";
+    root.querySelector(".far")!.replaceWith(checkbox);
+    const sign = dir === "rtl" ? -1 : 1;
+
+    for (const offset of [50, 180]) {
+      scroll.scrollLeft = sign * offset;
+      checkbox.focus({ preventScroll: true });
+      revealFocusedTableControl(checkbox, [checkbox, checkbox.closest("td")!], root);
+      expect(scroll.scrollLeft * sign).toBe(10);
+      checkbox.blur();
+    }
+  },
+);

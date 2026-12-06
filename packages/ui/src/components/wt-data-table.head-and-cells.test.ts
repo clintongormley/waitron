@@ -831,12 +831,12 @@ test("the chooser draws a column that cannot be hidden muted, and one that can i
   expect(colour("c")).toBe(colour("a"));
 });
 
-test("an arrow key on a column's grip moves the column and goes no further", async () => {
+test("an arrow key moves a column while the pinned first column stays fixed", async () => {
   const el = await table({
     columns: [
-      nameColumn,
+      { ...nameColumn, rowHeader: true, pinned: "start", choosable: "hidden" },
       { key: "a", label: "A", cell: (row) => row.id, choosable: "shown" },
-      { key: "b", label: "B", cell: (row) => row.id, choosable: "shown" },
+      { key: "b", label: "B", cell: (row) => row.id, choosable: "shown", pinned: "start" },
     ],
   });
   const root = el.shadowRoot!;
@@ -859,6 +859,27 @@ test("an arrow key on a column's grip moves the column and goes no further", asy
     "B",
     "A",
   ]);
+  expect(root.querySelector('[data-reorder="name"]')).toBeNull();
+  root.querySelector<HTMLButtonElement>(".columns-trigger")!.click();
+  el.closest("[data-wt-theme-root]")!.setAttribute("data-theme", "dark");
+  el.style.inlineSize = "180px";
+  const scroll = root.querySelector<HTMLElement>(".scroll")!;
+  root.querySelector("table")!.style.minInlineSize = "320px";
+  const heading = root.querySelector("thead th")!;
+  const name = root.querySelector('tbody th[scope="row"]')!;
+  const secondHeading = heading.nextElementSibling!;
+  const secondStart = box(secondHeading).left;
+  const resting = getComputedStyle(name).backgroundColor;
+  scroll.scrollLeft = 100;
+  expect(scroll.scrollLeft).toBe(100);
+  expect(box(heading).left).toBeCloseTo(box(scroll).left + scroll.clientLeft, 0);
+  expect(box(name).left).toBeCloseTo(box(heading).left, 0);
+  expect(box(secondHeading).left).toBeCloseTo(secondStart - 100, 0);
+  await userEvent.hover(name);
+  expect(getComputedStyle(name).backgroundColor).toBe(
+    getComputedStyle(name.parentElement!).backgroundColor,
+  );
+  expect(getComputedStyle(name).backgroundColor).not.toBe(resting);
 });
 
 test("Tab in the full-screen Filters panel moves on from Clear all and from a filter that is not the last", async () => {
