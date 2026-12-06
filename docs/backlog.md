@@ -694,7 +694,7 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
 
 - **Card reader paired step's ticks.** On the paired step of pairing a card reader, decide whether
   the shared ticks gain an option for frame r12's 20 px boxes and rows without dividing lines (left
-  open by A1806; [A1854 spec](superpowers/specs/2026-12-04-a1854-card-readers-design.md)).
+  open by A1806 and by A1854, #5407; [A1854 spec](superpowers/specs/2026-12-04-a1854-card-readers-design.md)).
 
 - **A742 — the guest types what they pay, and a tip (owner, 2026-10-15; on the backlog, NOT to be
   queued yet).** A flow where staff hand the device to the customer, who enters how much they want
