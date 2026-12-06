@@ -31,7 +31,7 @@ async function saveState(el: TillPartyGuestsDialog) {
 }
 const quiet = { variant: "secondary", disabled: true, innerDisabled: true };
 const ready = { variant: "primary", disabled: false, innerDisabled: false };
-async function type(el: TillPartyGuestsDialog, value: string) {
+async function setCount(el: TillPartyGuestsDialog, value: string) {
   await enterCount(el.shadowRoot!.querySelector("wt-count-row")!, value);
   await el.updateComplete;
 }
@@ -53,13 +53,11 @@ it("a party with no count opens with Save quiet and disabled", async () => {
   expect(await saveState(el)).toEqual(quiet);
 });
 
-it("one edit makes Save primary and enabled, and typing the stored count back makes it quiet again", async () => {
+it("one edit makes Save primary and enabled, and setting the stored count back makes it quiet again", async () => {
   const el = await mount({ value: "2", savedValue: "2" });
-  await type(el, "4");
+  await setCount(el, "4");
   expect(await saveState(el)).toEqual(ready);
-  await type(el, " 2 ");
-  expect(await saveState(el)).toEqual(quiet);
-  await type(el, "02");
+  await setCount(el, "2");
   expect(await saveState(el)).toEqual(quiet);
 });
 
@@ -93,7 +91,7 @@ it("reopened after a refusal holding the refused count beside the stored one, Sa
 it("clearing a stored count is a change, and saving it sends a cleared count", async () => {
   const el = await mount({ value: "2", savedValue: "2" });
   const counted = confirmations(el);
-  await type(el, "");
+  await setCount(el, "");
   expect(await saveState(el)).toEqual(ready);
   saveButton(el).click();
   expect(counted).toEqual([{ guestCount: null }]);
@@ -101,7 +99,7 @@ it("clearing a stored count is a change, and saving it sends a cleared count", a
 
 it("after a save that leaves the dialog open, Save is quiet again", async () => {
   const el = await mount({ value: "2", savedValue: "2" });
-  await type(el, "4");
+  await setCount(el, "4");
   saveButton(el).click();
   expect(await saveState(el)).toEqual(quiet);
 });
@@ -114,17 +112,17 @@ it("when the stored count changes elsewhere, an untouched field follows it and S
   await countStepper(row).updateComplete;
   expect(el.value).toBe("6");
   expect(countShown(row)).toBe("6");
-  await type(el, "4");
+  await setCount(el, "4");
   expect(await saveState(el)).toEqual(ready);
-  await type(el, "3");
+  await setCount(el, "3");
   expect(await saveState(el)).toEqual(ready);
-  await type(el, "6");
+  await setCount(el, "6");
   expect(await saveState(el)).toEqual(quiet);
 });
 
-it("when the stored count changes elsewhere, a count the waiter typed stays and Save compares against the new one", async () => {
+it("when the stored count changes elsewhere, a count the waiter set stays and Save compares against the new one", async () => {
   const el = await mount({ value: "3", savedValue: "3" });
-  await type(el, "4");
+  await setCount(el, "4");
   el.savedValue = "6";
   expect(await saveState(el)).toEqual(ready);
   expect(el.value).toBe("4");

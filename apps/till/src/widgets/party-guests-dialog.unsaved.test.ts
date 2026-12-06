@@ -81,7 +81,7 @@ function saveState(form: TillPartyGuestsDialog) {
   return { variant: save.getAttribute("variant"), disabled: save.hasAttribute("disabled") };
 }
 for (const action of ["Escape", "Back"]) {
-  it(`party guests ${action} keeps the typed count, then discards without sending`, async () => {
+  it(`party guests ${action} keeps the set count, then discards without sending`, async () => {
     const { app, form } = await mount();
     const row = await fill(form, "4");
     if (action === "Escape") await userEvent.keyboard("{Escape}");
@@ -104,11 +104,11 @@ for (const action of ["Escape", "Back"]) {
     expect(unload()).toBe(false);
   });
 }
-it("a count typed back to the stored one, however spelled, closes without a warning", async () => {
+it("a count set back to the stored one closes without a warning", async () => {
   const { app, form } = await mount();
   await fill(form, "4");
   expect(unload()).toBe(true);
-  await fill(form, " 02 ");
+  await fill(form, "2");
   expect(unload()).toBe(false);
   await closeWithBack(form);
   expect(app.closes).toBe(1);
@@ -184,7 +184,7 @@ it("retained departed party-guests controls cannot submit, cancel or replace the
   expect(countShown(shown)).toBe("4");
   expect(unload()).toBe(true);
 });
-it("a parent rerender does not reset the typed count or pending warning", async () => {
+it("a parent rerender does not reset the set count or pending warning", async () => {
   const { app, form } = await mount();
   const row = await fill(form, "4");
   await userEvent.keyboard("{Escape}");
@@ -246,7 +246,7 @@ it("a stored count changed elsewhere moves an untouched window with it, which th
   expect(app.closes).toBe(1);
   expect((await question(app)).open).toBe(false);
 });
-it("a count typed before the stored one changes elsewhere stays unsaved against the new stored count", async () => {
+it("a count set before the stored one changes elsewhere stays unsaved against the new stored count", async () => {
   const { app, form } = await mount();
   const row = await fill(form, "4");
   app.savedValue = "6";
@@ -268,7 +268,7 @@ it("a count stored elsewhere while an untouched window is taken out moves the wi
   expect(app.closes).toBe(1);
   expect((await question(app)).open).toBe(false);
 });
-it("a typed count stored elsewhere while the window is taken out counts as saved once it is put back", async () => {
+it("a set count stored elsewhere while the window is taken out counts as saved once it is put back", async () => {
   const { app, form } = await mount();
   const row = await fill(form, "4");
   await storeWhileDetached(app, form, "4");

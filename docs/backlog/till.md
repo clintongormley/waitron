@@ -1350,7 +1350,7 @@ handles belong to A672. (2026-10-16: A672 built those corner handles.) The curre
 [design-system.md](../developers/design-system.md#departments-and-zones).
 
 
-- **A guest count typed in the Guests or Split a table window, or a party name typed in the Name
+- **A guest count set in the Guests or Split a table window, or a party name typed in the Name
   window, replaces a count or name another till saved while the window was open, once this till
   has received that change: the last one saved wins, with no warning (A715, owner 2026-10-15;
   the Name window by the owner's answer, 2026-10-15).** Asked whether such a save should be

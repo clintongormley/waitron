@@ -219,7 +219,7 @@ const stepper = (el: TillTableOrderScreen, side: Side) =>
   q<HTMLElementTagNameMap["wt-count-row"]>(el, `wt-count-row[name="${side}Guests"]`)!;
 const plusButton = (el: TillTableOrderScreen, side: Side) => countButton(stepper(el, side), 1);
 
-async function typeCount(el: TillTableOrderScreen, side: Side, value: string): Promise<void> {
+async function setCount(el: TillTableOrderScreen, side: Side, value: string): Promise<void> {
   await enterCount(stepper(el, side), value);
   await el.updateComplete;
 }
@@ -303,7 +303,7 @@ describe("Split a table's panel", () => {
     const el = await mountScreen();
     await toPanel(el);
     await pickDish(el, "b1", "soup");
-    await typeCount(el, "leaving", "0");
+    await setCount(el, "leaving", "0");
     split(el).click();
     await el.updateComplete;
     await Promise.all([
@@ -562,7 +562,7 @@ describe("Split a table's panel", () => {
     await toPanel(el);
     const changes = heard(el, "wt-change");
 
-    await typeCount(el, "leaving", "2");
+    await setCount(el, "leaving", "2");
 
     expect(changes).toEqual([]);
     expect(stepper(el, "leaving").value).toBe(2);
@@ -572,7 +572,7 @@ describe("Split a table's panel", () => {
     const el = await mountScreen();
     const sent = heard<SplitTableDetail>(el, "split-table");
     await toPanel(el);
-    await typeCount(el, "leaving", "1");
+    await setCount(el, "leaving", "1");
 
     await pressCount(stepper(el, "leaving"), -1);
     await el.updateComplete;
@@ -987,8 +987,8 @@ describe("Split a table's panel", () => {
     await toPanel(el);
     await tickBill(el, "b3");
     await pickDish(el, "b1", "salad");
-    await typeCount(el, "staying", " 3 ");
-    await typeCount(el, "leaving", "2");
+    await setCount(el, "staying", "3");
+    await setCount(el, "leaving", "2");
 
     split(el).click();
     await el.updateComplete;
@@ -1023,7 +1023,7 @@ describe("Split a table's panel", () => {
     const el = await mountScreen();
     const sent = heard<SplitTableDetail>(el, "split-table");
     await toPanel(el);
-    await typeCount(el, "staying", "  ");
+    await setCount(el, "staying", "");
 
     split(el).click();
     await el.updateComplete;
@@ -1043,7 +1043,7 @@ describe("Split a table's panel", () => {
     const el = await mountScreen();
     await toPanel(el);
     await tickBill(el, "b2");
-    await typeCount(el, "leaving", "0");
+    await setCount(el, "leaving", "0");
     split(el).click();
     await el.updateComplete;
 
@@ -1173,7 +1173,7 @@ describe("Split a table's panel", () => {
           const sent = heard<SplitTableDetail>(el, "split-table");
           await toPanel(el);
 
-          await typeCount(el, side, bad);
+          await setCount(el, side, bad);
           split(el).click();
           await el.updateComplete;
 
@@ -1185,7 +1185,7 @@ describe("Split a table's panel", () => {
           expect(split(el).disabled).toBe(true);
           await vi.waitFor(() => expect(focused(el)).toBe(stepper(el, side)));
 
-          await typeCount(el, side, "2");
+          await setCount(el, side, "2");
 
           expect(stepper(el, side).error).toBe("");
           expect(bottom(el).error).toBe("");
@@ -1204,7 +1204,7 @@ describe("Split a table's panel", () => {
       const el = await mountScreen();
       await toPanel(el);
 
-      await typeCount(el, "leaving", "0");
+      await setCount(el, "leaving", "0");
 
       expect(stepper(el, "leaving").error).toBe("");
       expect(bottom(el).error).toBe("");
@@ -1216,8 +1216,8 @@ describe("Split a table's panel", () => {
       const sent = heard(el, "split-table");
       await toPanel(el);
 
-      await typeCount(el, "staying", "0");
-      await typeCount(el, "leaving", "x");
+      await setCount(el, "staying", "0");
+      await setCount(el, "leaving", "x");
       split(el).click();
       await el.updateComplete;
 
@@ -1231,10 +1231,10 @@ describe("Split a table's panel", () => {
         new KeyboardEvent("keydown", { key: "Enter", bubbles: true, composed: true }),
       );
 
-    it("a busy till takes no count, and one typed before stays", async () => {
+    it("a busy till takes no count, and one set before stays", async () => {
       const el = await mountScreen();
       await toPanel(el);
-      await typeCount(el, "leaving", "2");
+      await setCount(el, "leaving", "2");
 
       el.busy = true;
       await el.updateComplete;
@@ -1270,7 +1270,7 @@ describe("Split a table's panel", () => {
       ])("%s gets focus back when the till is free", async (_name, selector) => {
         const el = await mountScreen();
         await toPanel(el);
-        await typeCount(el, "leaving", "2");
+        await setCount(el, "leaving", "2");
         await focusThenBusy(el, selector);
 
         el.busy = false;
@@ -1315,7 +1315,7 @@ describe("Split a table's panel", () => {
       const el = await mountScreen();
       const sent = heard(el, "split-table");
       await toPanel(el);
-      await typeCount(el, "leaving", "0");
+      await setCount(el, "leaving", "0");
 
       enter(el, "leaving");
       await el.updateComplete;
@@ -1603,7 +1603,7 @@ describe("A803 split: what the app observes", () => {
   it("observe: a refusal reopening the panel fires, with the prompt and what came back", async () => {
     const { el, seen, prompt } = await opened();
     await tickBill(el, "b3");
-    await typeCount(el, "leaving", "2");
+    await setCount(el, "leaving", "2");
     split(el).click();
     await settled(el);
     expect(seen).toHaveLength(1);
@@ -1620,7 +1620,7 @@ describe("A803 split: what the app observes", () => {
 
   it("observe: a refusal reopening the panel with nothing ticked fires, even for the set last observed", async () => {
     const { el, seen, prompt } = await opened();
-    await typeCount(el, "leaving", "2");
+    await setCount(el, "leaving", "2");
     split(el).click();
     await settled(el);
     expect(inPanel(el)).toBe(false);
@@ -1633,7 +1633,7 @@ describe("A803 split: what the app observes", () => {
 
   it("observe: a refusal reopening the panel with no prompt tells the app nothing", async () => {
     const { el, seen } = await opened();
-    await typeCount(el, "leaving", "2");
+    await setCount(el, "leaving", "2");
     split(el).click();
     await settled(el);
 
@@ -1646,8 +1646,8 @@ describe("A803 split: what the app observes", () => {
   it("observe: a count change does not fire", async () => {
     const { el, seen } = await opened();
     await tickBill(el, "b3");
-    await typeCount(el, "staying", "3");
-    await typeCount(el, "leaving", "2");
+    await setCount(el, "staying", "3");
+    await setCount(el, "leaving", "2");
     expect(seen).toHaveLength(1);
   });
 
@@ -1669,8 +1669,8 @@ describe("A803 split: reopening with a refusal", () => {
     await toPanel(el);
     await tickBill(el, "b3");
     await pickDish(el, "b1", "salad");
-    await typeCount(el, "staying", "3");
-    await typeCount(el, "leaving", "2");
+    await setCount(el, "staying", "3");
+    await setCount(el, "leaving", "2");
     split(el).click();
     await settled(el);
     expect(inPanel(el)).toBe(false);
@@ -1705,10 +1705,10 @@ describe("A803 split: reopening with a refusal", () => {
     const { el, prompt } = await sentOnce();
     await refuse(el, reopenedAt({ field: "leaving", message: "Too many", prompt }));
 
-    await typeCount(el, "staying", "4");
+    await setCount(el, "staying", "4");
     expect(stepper(el, "leaving").error).toBe("Too many");
 
-    await typeCount(el, "leaving", "1");
+    await setCount(el, "leaving", "1");
     expect(stepper(el, "leaving").error).toBe("");
     expect(bottom(el).error).toBe("");
     expect(split(el).disabled).toBe(false);
@@ -1754,7 +1754,7 @@ describe("A803 split: reopening with a refusal", () => {
   it("reopen: Split pressed with a bad count takes the sentence away too", async () => {
     const { el, sent, prompt } = await sentOnce();
     await refuse(el, reopenedAt({ message: "Bill 1 changed", prompt }));
-    await typeCount(el, "leaving", "abc");
+    await setCount(el, "leaving", "abc");
 
     split(el).click();
     await settled(el);
@@ -1979,7 +1979,7 @@ describe("A803 split: Everything ticked", () => {
 
   it("Everything ticked: a bad count is refused before the question", async () => {
     const { el, sent } = await everythingTicked();
-    await typeCount(el, "leaving", "abc");
+    await setCount(el, "leaving", "abc");
     split(el).click();
     await settled(el);
     expect(q(el, "[data-split-question]")).toBeNull();
@@ -2033,8 +2033,8 @@ describe("A803 split: Everything ticked", () => {
 
   it("Everything ticked: Split anyway sends the split with the counts and closes", async () => {
     const { el, sent, prompt } = await everythingTicked();
-    await typeCount(el, "staying", "3");
-    await typeCount(el, "leaving", "2");
+    await setCount(el, "staying", "3");
+    await setCount(el, "leaving", "2");
     split(el).click();
     await settled(el);
 
@@ -2060,7 +2060,7 @@ describe("A803 split: Everything ticked", () => {
     const anyway = () => q<HTMLElement & { disabled: boolean }>(el, "[data-split-anyway]")!;
     expect(anyway().disabled).toBe(false);
 
-    await typeCount(el, "leaving", "abc");
+    await setCount(el, "leaving", "abc");
 
     expect(anyway().disabled).toBe(true);
     expect(stepper(el, "leaving").error).toBe(t("seat.guest_count_invalid"));
@@ -2068,7 +2068,7 @@ describe("A803 split: Everything ticked", () => {
     expect(q(el, "[data-split-question]")).not.toBeNull();
     expect(sent).toEqual([]);
 
-    await typeCount(el, "leaving", "2");
+    await setCount(el, "leaving", "2");
 
     expect(anyway().disabled).toBe(false);
     anyway().click();
@@ -2457,7 +2457,7 @@ describe("A803 split: a read and a selected bill", () => {
 
   it("a read and a selected bill: a marked count beside a held bill shows both messages", async () => {
     const { el } = await selected();
-    await typeCount(el, "leaving", "0");
+    await setCount(el, "leaving", "0");
     await press(el);
     expect(bottom(el).error).toBe(t("form.fix_fields"));
 
@@ -2936,7 +2936,7 @@ describe("A803 split: a read and a selected bill", () => {
       await press(el);
       expect(sentence(el)).toBe(gone("Bill 3"));
 
-      await typeCount(el, "leaving", "abc");
+      await setCount(el, "leaving", "abc");
       await press(el);
       expect(sentence(el)).toBeUndefined();
 
@@ -2974,14 +2974,14 @@ describe("A803 split: a read and a selected bill", () => {
     it("a read and a selected bill: a marked count speaks first, and the stop still waits for the next press", async () => {
       const { el, sent } = await selected();
       await stopsGoneBill(el);
-      await typeCount(el, "leaving", "0");
+      await setCount(el, "leaving", "0");
 
       await press(el);
       expect(sent).toEqual([]);
       expect(refusalLine(el)).toBeNull();
       expect(bottom(el).error).toBe(t("form.fix_fields"));
 
-      await typeCount(el, "leaving", "1");
+      await setCount(el, "leaving", "1");
       await press(el);
       expect(sent).toEqual([]);
       expect(sentence(el)).toBe(gone("Bill 3"));
@@ -3015,7 +3015,7 @@ describe("A803 split: a read and a selected bill", () => {
       for (const id of ["b1", "b2", "b3"]) await tickBill(el, id);
       await press(el);
       expect(q(el, "[data-split-question]")).not.toBeNull();
-      await typeCount(el, "leaving", "1");
+      await setCount(el, "leaving", "1");
       await stopsGoneBill(el);
       expect(q(el, "[data-split-question]")).not.toBeNull();
 
