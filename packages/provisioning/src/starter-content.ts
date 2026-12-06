@@ -19,6 +19,10 @@ export const STARTER_JOB_ROLE_NAMES = {
   Team: { es: "Equipo", ca: "Equip", gl: "Equipo", eu: "Taldea" },
 } as const satisfies StaffNames;
 
+export const DEMO_PROFILE_NAMES = {
+  "Deli till": { es: "Caja de charcutería" },
+} as const;
+
 export const DEMO_JOB_ROLE_NAMES = {
   Waiter: { es: "Camarero" },
   Kitchen: { es: "Cocina" },
