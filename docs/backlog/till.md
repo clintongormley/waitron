@@ -1356,7 +1356,8 @@ handles belong to A672. (2026-10-16: A672 built those corner handles.) The curre
   the Name window by the owner's answer, 2026-10-15).** Asked whether such a save should be
   refused so the waiter sees the other count first, the owner answered "(a) keep it — the last count
   saved wins", and gave the same answer, (a), for the Name window. The Name window's save sends the
-  party revision this till holds (`#onNameParty`, `apps/till/src/till-app.ts`). 2026-11-06, A803 4c:
+  party revision this till holds (`onNameParty`, `apps/till/src/screens/table-bill-actions.ts`).
+  2026-11-06, A803 4c:
   Split a table has no window of its own any more; both counts are set in its panel, beside the ticks.
 - **Guests: the waiter changes the count at any time, joined tables add their counts, and only Split
   a table asks again (A713, owner 2026-10-15).** Owner's words: "add joined counts. the waiter should
@@ -2168,8 +2169,9 @@ was the last timing trial. Size each subsequent move to open within three hours.
 [table-service and item cancellation extraction plan](../superpowers/plans/2026-12-05-f-split-till-table-service.md),
 [table draft Send and sent-dish Change extraction plan](../superpowers/plans/2026-12-05-f-split-till-table-draft-send.md),
 [Counter and Table adjustments extraction plan](../superpowers/plans/2026-12-05-f-split-till-adjustments.md),
-[Finish table extraction plan](../superpowers/plans/2026-12-05-f-split-till-finish-table.md) and
-[Left unpaid, Cancel with credit and Print the bill extraction plan](../superpowers/plans/2026-12-05-f-split-till-unpaid-departure.md).
+[Finish table extraction plan](../superpowers/plans/2026-12-05-f-split-till-finish-table.md),
+[Left unpaid, Cancel with credit and Print the bill extraction plan](../superpowers/plans/2026-12-05-f-split-till-unpaid-departure.md) and
+[Table and bill actions extraction plan](../superpowers/plans/2026-12-05-f-split-till-bill-movement.md).
 
 ## Check the till above a tablet's own keyboard again (left open by A1563, typing on the till with a keyboard, #3986)
 

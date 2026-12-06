@@ -40,11 +40,7 @@ import {
   takeOverRefusalError,
   zoneLoadError,
 } from "./state/refusal-errors.js";
-import {
-  STORED_WAY_CHANGED,
-  BILL_LEFT_REFUSALS,
-  DESTINATION_REFUSALS,
-} from "./state/table-refusals.js";
+import { STORED_WAY_CHANGED, BILL_LEFT_REFUSALS } from "./state/table-refusals.js";
 import {
   APPROVER_REFUSALS,
   lateSendApprovalAsked,
@@ -230,7 +226,6 @@ import {
   NOT_CHARGED_OUTCOMES,
   TYPED_FIELDS,
   type ReadBills,
-  takeOverRemoteConflict,
   basketPayload,
 } from "./till-app-helpers.js";
 import type { TillClockAction } from "./state/clocking.js";
@@ -363,20 +358,13 @@ import {
 } from "./state/tender-refund.js";
 import "./widgets/cancel-credit-dialog.js";
 import "./widgets/dead-ends-section.js";
-import {
-  billEditConflictIncludes,
-  billEditConflictRows,
-  type BillEditConflict,
-} from "./state/bill-edit-conflicts.js";
-import { expectedEditOf, foundBillEdit } from "./state/bill-edit.js";
+import { foundBillEdit } from "./state/bill-edit.js";
 import "./widgets/bill-edit-conflicts-dialog.js";
-import type { BillEditConflictsPrompt } from "./widgets/bill-edit-conflicts-dialog.js";
 import { trackDialog } from "./widgets/track-dialog.js";
 import { renderEditDeadEnds } from "./widgets/edit-dead-ends-dialog.js";
 import { recallResultOf, recallSentLine, type RecallLineDetail } from "./state/recall-command.js";
 import {
   confirmationOf,
-  isBillMoneyRefusal,
   isLatestSend,
   isPaymentsReceived,
   isPaymentInFlight,
@@ -444,7 +432,6 @@ import {
   askCounterClosedZone,
   lateSendPrompt,
   showMarkedLateSend,
-  writeWithClosedZone,
   renderLateSendPrompts,
   type LateSendPrompt,
   type LateSendChoice,
@@ -483,13 +470,11 @@ import {
   type CancelItemDetail,
   type CancellationOpening,
 } from "./screens/item-cancellation.js";
-import { otherPartyRead, type SeatedRead } from "./widgets/table-targets.js";
-import { movesEveryDish, writeDishMove } from "./widgets/move-dishes-request.js";
+import { TableBillActions, type TableBillActionsHost } from "./screens/table-bill-actions.js";
+import { TableBillConflicts, type TableBillConflictsHost } from "./screens/table-bill-conflicts.js";
 import type {
   BillPayDetail,
   MealEndDeclinedDetail,
-  MoveBillDetail,
-  MoveDishesDetail,
   TableRelocationOpenDetail,
   SplitRefusal,
 } from "./screens/till-table-order-screen.js";
@@ -516,7 +501,7 @@ import {
   counterPaymentWindow,
 } from "./state/bill-state.js";
 import { foldRetrievedPortions, portionWireLines } from "./state/counter-portion-rows.js";
-import { describePartyChange, partyOf, tableLabels } from "./state/party-change.js";
+import { describePartyChange, partyOf } from "./state/party-change.js";
 import {
   barBillToOpen,
   barTables,
@@ -528,7 +513,7 @@ import {
   type ReleasedBill,
 } from "./state/bar-tables.js";
 import type { TablesRead } from "./state/floor-table-opening.js";
-import { carryRevisions, nextFloorMoment, type CarriedRevision } from "./state/floor-today.js";
+import { nextFloorMoment, type CarriedRevision } from "./state/floor-today.js";
 import type { BillLookupRow } from "./api/find-bill-api.js";
 import type {
   CounterWaitingOrder,
@@ -541,10 +526,7 @@ import type {
   TableState,
   TableParty,
   PartyBill,
-  MergeInvoiceChoice,
-  TableActionResult,
   BillRevisions,
-  MoveBillResult,
 } from "./api/floor-api.js";
 import type { InvoiceDeliveryOptions, InvoiceDeliveryChoice } from "./api/invoice-delivery-api.js";
 import type {
@@ -584,11 +566,6 @@ import type {
   ZoneDining,
 } from "./api/menu-api.js";
 import type { CustomItemApproval, GroupCommand, SaleLine } from "./api/order-types.js";
-import {
-  mergeInvoiceChoice,
-  mergeInvoiceQuestion,
-  type MergeInvoiceQuestion,
-} from "./state/merge-invoice.js";
 import { kindOfFormFactor, LIVE_STREAM_KINDS, presentationOf, isSmallScreen } from "./layout.js";
 import {
   type KitchenScreenNotice,
@@ -655,13 +632,14 @@ import type {
 import { defaultReceiptGuestCount } from "./state/receipt-guests.js";
 import type {
   EditDeadEnds,
+  ActiveBillEditConflict,
   AskedBill,
   BillRefunding,
   CancelCrediting,
-  CounterRelocation,
   DeferredSend,
   Drill,
   MealEndAnswer,
+  MergeInvoiceAsk,
   OpenedDraft,
   OwnBillsHold,
   PendingBillPayment,
@@ -673,7 +651,6 @@ import type {
   ServedCommand,
   PaidTicketContext,
   SettlementDocument,
-  TableRelocation,
   WholePayment,
 } from "./state/till-app-types.js";
 export { SUBMIT_RETRY_PAUSE_MS } from "./state/draft-sync.js";
@@ -2386,11 +2363,7 @@ export class TillApp extends LitElement {
     cancel: () => void;
   } | null = null;
   /** A merge, or a move of every dish, waiting on which bill's full invoice the dishes keep. */
-  @state() private mergeInvoiceAsk: {
-    kind: "merge" | "move";
-    question: MergeInvoiceQuestion;
-    answer: (keep: "into" | "from") => Promise<void>;
-  } | null = null;
+  @state() private mergeInvoiceAsk: MergeInvoiceAsk | null = null;
   /** The party of the order on screen as it was read just before that order's lines and bills: what
    * the screen shows of it, and the revision every command on it sends (D19). A floor read on its own
    * does not move it, so a glance at the floor cannot lend the order view a revision it never showed. */
@@ -3145,7 +3118,7 @@ export class TillApp extends LitElement {
     },
     reportError: (error) => (this.errorKey = error),
     offerConflicts: (error, asked, chooseAgain, live) =>
-      this.#offerCounterMoveConflicts(error, asked, chooseAgain, live),
+      this.#tableBillConflicts.offerCounterMoveConflicts(error, asked, chooseAgain, live),
     askStoredDeadEnds: (orderId, asked, toZoneId) =>
       this.#askStoredDeadEnds(orderId, asked, toZoneId),
     presentLateSend: (prompt) => this.#presentLateSend(prompt),
@@ -10354,7 +10327,7 @@ export class TillApp extends LitElement {
 
   #renderMergeInvoiceQuestion(): TemplateResult | typeof nothing {
     return renderMergeInvoiceQuestion(this.mergeInvoiceAsk, (keep) =>
-      this.#answerMergeInvoice(keep),
+      this.#tableBillActions.answerMergeInvoice(keep),
     );
   }
 
@@ -10396,164 +10369,6 @@ export class TillApp extends LitElement {
     }
   }
 
-  async #onMoveGuests(event: Event): Promise<void> {
-    const { toTableId, prompt } = (event as CustomEvent<{ toTableId: string; prompt?: object }>)
-      .detail;
-    const party = this.orderParty;
-    if (party === null) return;
-    const sent = this.#sentNow();
-    this.errorKey = undefined;
-    const asked = await (prompt === undefined
-      ? this.#relocationEdits(
-          this.partyBills.map((bill) => bill.workingOrderId),
-          this.tables.find((table) => table.id === toTableId)?.party ?? null,
-        )
-      : this.#relocationPrompts.get(prompt));
-    if (asked == null || !this.#billCompositionUnchanged(asked.source)) return;
-    const revisions = {
-      expectedPartyRevision: asked.source.revisions.expectedPartyRevision!,
-      ...otherPartyRead(asked.target, asked.source.partyId),
-      expectedEdits: asked.expectedEdits,
-    };
-    const live = () =>
-      this.api === asked.source.api &&
-      this.#operatorSession === asked.source.session &&
-      !this.#hasLeftParty(asked.source.partyId, asked.source.sent);
-    let result: TableActionResult | undefined;
-    try {
-      result = await writeWithClosedZone(
-        (closedZoneId) =>
-          asked.source.api.moveGuests(party.id, toTableId, {
-            ...revisions,
-            ...(closedZoneId === undefined ? {} : { closedZoneId }),
-          }),
-        this.#presentLateSend,
-        () => live() && this.#billCompositionUnchanged(asked.source),
-      );
-    } catch (error) {
-      if (!live()) return;
-      if (!this.#offerBillEditConflicts(error, asked.source, asked))
-        await this.#onRelocationRefusal(error, live);
-      return;
-    }
-    if (result === undefined || !live()) return;
-    this.floorCarried = carryRevisions(this.floorCarried, result.zoneRevisions);
-    await this.#refreshBillDraft();
-    if (!live()) return;
-    await this.#reloadTables();
-    if (!live()) return;
-    this.activeTableId = toTableId;
-    this.#rememberOrderParty();
-    await this.#followActionBills(result.billIds, sent);
-  }
-
-  /** After this till's Move guests or Join, the screen keeps its bill while the answer's `billIds`
-   * hold it, and reads lines and bills together; otherwise it reads the party's bills first and
-   * shows {@link billToShow}'s choice, else the answer's first bill. */
-  async #followActionBills(billIds: readonly string[], sent: Sent): Promise<void> {
-    const followed = this.orderParty?.id;
-    const kept = this.activeTabId;
-    this.billGone = null;
-    if (kept !== undefined && billIds.includes(kept)) {
-      await this.#loadLinesAndBills();
-      return;
-    }
-    const { bills: read } = await this.#loadPartyBills(undefined, false);
-    if (this.#hasLeftParty(followed, sent)) return;
-    this.#chooseBill(billToShow(kept, read ?? []) ?? billIds[0]);
-    await this.#loadLinesAndBills();
-  }
-
-  async #onMoveBill(event: Event, hold?: OwnBillsHold): Promise<void> {
-    const { to, prompt } = (event as CustomEvent<MoveBillDetail>).detail;
-    const billId = this.activeTabId;
-    const party = this.orderParty;
-    if (billId === undefined || party === null) return;
-    const visit = this.#orderVisit;
-    this.errorKey = undefined;
-    const toTable = "tableId" in to;
-    const asked = await (prompt === undefined
-      ? this.#relocationEdits([billId], toTable ? to.seated : null)
-      : this.#relocationPrompts.get(prompt));
-    if (asked == null || !this.#billCompositionUnchanged(asked.source)) return;
-    const revisions = {
-      ...asked.source.revisions,
-      ...(toTable ? otherPartyRead(asked.target, asked.source.partyId) : {}),
-      expectedEdits: asked.expectedEdits,
-    };
-    const live = () => this.#billCompositionCurrent(asked.source);
-    let result: MoveBillResult | undefined;
-    const confirmation = {};
-    for (let attempt = 0; attempt < 2; attempt++) {
-      try {
-        const zoneId = toTable
-          ? this.tables.find((table) => table.id === to.tableId)?.zoneId
-          : this.counterServiceZoneId;
-        hold?.release();
-        const proceed = await this.#askStoredDeadEnds(
-          billId,
-          {
-            api: asked.source.api,
-            expectedEdit: asked.source.expectedEdits.find((edit) => edit.billId === billId)!,
-            current: () => this.#billCompositionUnchanged(asked.source),
-          },
-          zoneId || undefined,
-        ).finally(() => hold?.take());
-        if (!proceed) return;
-        if (!this.#billCompositionUnchanged(asked.source)) return;
-        const target = toTable
-          ? { tableId: to.tableId }
-          : { counter: { zoneId: this.counterServiceZoneId || null } };
-        result = await writeWithClosedZone(
-          (closedZoneId) =>
-            asked.source.api.moveBill(billId, target, {
-              ...revisions,
-              ...(closedZoneId === undefined ? {} : { closedZoneId }),
-            }),
-          this.#presentLateSend,
-          () => this.#billCompositionUnchanged(asked.source),
-          confirmation,
-        );
-        break;
-      } catch (error) {
-        if (!live()) return;
-        if (
-          attempt === 0 &&
-          (error as { code?: string } | undefined)?.code === "station.no_replacement"
-        )
-          continue;
-        const checking = this.#billDiscounts.ask(error, {
-          counter: false,
-          wording: checkWording("move_bill"),
-          reread: () => this.#loadLinesAndBills(),
-        });
-        if (checking) return void (await checking);
-        if (!this.#offerBillEditConflicts(error, asked.source, asked))
-          await this.#onRelocationRefusal(error, live);
-        return;
-      }
-    }
-    if (result === undefined || !live()) return;
-    await this.#refreshBillDraft();
-    if (!live()) return;
-    if (!toTable) void this.#refreshAfterWrite("held", "refresh.held_after_move");
-    const floorRead = await this.#refreshFloor();
-    if (!live() || this.#hasLeftOrder(billId, visit)) return;
-    if (floorRead) this.#rememberOrderParty();
-    const known = this.partyBills;
-    const { bills: read } = await this.#loadPartyBills(undefined, false);
-    if (this.#hasLeftOrder(billId, visit)) return;
-    // D11 rule 2: the rule's choice among the bills left, else back to the floor.
-    const next = billToShow(
-      undefined,
-      (read ?? known).filter((bill) => bill.workingOrderId !== billId),
-    );
-    this.billGone = null;
-    if (next === undefined) this.#leaveTable();
-    else this.#chooseBill(next);
-    if (next !== undefined) await this.#loadTabLines();
-  }
-
   #sayMoved(table: string, overpaid?: string): void {
     const keepsTips = this.tipsEnabled && this.permissions.includes("payment.take");
     this.#sayDone(movedToTableNotice(table, overpaid, keepsTips));
@@ -10562,173 +10377,6 @@ export class TillApp extends LitElement {
   #sayDone(words: string): void {
     this.submittedNotice = words;
     this.renderRoot.querySelector<WtToast>("wt-toast[data-submitted-toast]")?.show();
-  }
-
-  async #onJoinTables(event: Event): Promise<void> {
-    const { tableId, prompt } = (event as CustomEvent<{ tableId: string; prompt?: object }>).detail;
-    const party = this.orderParty;
-    if (party === null) return;
-    const sent = this.#sentNow();
-    this.errorKey = undefined;
-    const asked = await (prompt === undefined
-      ? this.#relocationEdits(
-          this.partyBills.map((bill) => bill.workingOrderId),
-          this.tables.find((table) => table.id === tableId)?.party ?? null,
-        )
-      : this.#relocationPrompts.get(prompt));
-    if (asked == null || !this.#billCompositionUnchanged(asked.source)) return;
-    const revisions = {
-      expectedPartyRevision: asked.source.revisions.expectedPartyRevision!,
-      ...otherPartyRead(asked.target, asked.source.partyId),
-      expectedEdits: asked.expectedEdits,
-    };
-    const live = () =>
-      this.api === asked.source.api &&
-      this.#operatorSession === asked.source.session &&
-      !this.#hasLeftParty(asked.source.partyId, asked.source.sent);
-    let result: TableActionResult;
-    try {
-      result = await asked.source.api.joinTables(party.id, tableId, revisions);
-    } catch (error) {
-      if (!live()) return;
-      if (!this.#offerBillEditConflicts(error, asked.source, asked))
-        await this.#onRelocationRefusal(error, live);
-      return;
-    }
-    if (!live()) return;
-    await this.#refreshBillDraft();
-    if (!live()) return;
-    await this.#reloadTables();
-    this.#rememberOrderParty();
-    await this.#followActionBills(result.billIds, sent);
-  }
-
-  /** A refusal of the name itself goes back to the screen's field, unless the waiter has left the
-   * party since; any other is said on the banner. */
-  async #onNameParty(event: Event): Promise<void> {
-    const { name } = (event as CustomEvent<{ name: string | null }>).detail;
-    const party = this.orderParty;
-    if (party === null) return;
-    const visit = this.#orderVisit;
-    this.errorKey = undefined;
-    this.nameRefusal = null;
-    try {
-      const named = await this.api.setPartyName(party.id, name, party.revision);
-      this.#notePartyRevision(party.id, named.revision);
-    } catch (error) {
-      const refused = error as { code?: string; field?: string } | undefined;
-      if (refused?.code === "management.request_invalid" && refused.field === "name") {
-        if (visit === this.#orderVisit && this.orderParty?.id === party.id)
-          this.nameRefusal = { name: name ?? "", message: t("table.name_too_long") };
-        return;
-      }
-      await this.#onTableRefusal(error);
-      return;
-    }
-    await this.#reloadOrder();
-  }
-
-  /** Sent with the party the screen shows, never the bill's own `partyId`: a paid bill a merged
-   * party left behind still names the closed party. */
-  async #onNameBill(event: Event): Promise<void> {
-    const { billId, name } = (event as CustomEvent<{ billId: string; name: string | null }>).detail;
-    const party = this.orderParty;
-    if (party === null) return;
-    const visit = this.#orderVisit;
-    const live = () => visit === this.#orderVisit && this.orderParty?.id === party.id;
-    this.errorKey = undefined;
-    this.billNameRefusal = null;
-    const expectedEdit = this.#billChoiceEdit(billId);
-    if (expectedEdit === null) return;
-    try {
-      const named = await this.api.setBillName(billId, name, {
-        expectedPartyRevision: party.revision,
-        partyId: party.id,
-        expectedEdit,
-      });
-      this.#notePartyRevision(party.id, named.revision);
-    } catch (error) {
-      if (!live()) return;
-      const refused = error as
-        { code?: string; field?: string; ownerName?: string | null } | undefined;
-      const code = refused?.code;
-      const billRefusal =
-        (code === "management.request_invalid" && refused?.field === "name") ||
-        code === "draft.taken_over" ||
-        code === "draft.out_of_date" ||
-        code === "tab.not_open";
-      if (!billRefusal) {
-        await this.#onTableRefusal(error, live);
-        return;
-      }
-      // Said only against the bill it was sent for: the waiter may have moved to another bill of
-      // the party while it was on its way. A bill that is gone leaves the party's list whichever
-      // bill is shown.
-      const onBill = () => live() && this.activeTabId === billId;
-      if (code === "tab.not_open") {
-        if (onBill()) this.errorKey = "table.bill_name_not_open";
-        await this.#loadPartyBills();
-        return;
-      }
-      if (!onBill()) return;
-      if (code === "management.request_invalid")
-        this.billNameRefusal = { billId, name: name ?? "", message: t("table.name_too_long") };
-      else {
-        this.errorKey =
-          code === "draft.taken_over"
-            ? { billNameTakenOver: refused?.ownerName ?? "" }
-            : { code: "draft.out_of_date" };
-        await this.#refreshBillDraft();
-        if (onBill() && code === "draft.taken_over") this.revealOtherDrafts += 1;
-      }
-      return;
-    }
-    if (live()) await this.#loadPartyBills();
-  }
-
-  /** A refusal of the count itself goes back to the screen's field, unless the waiter has left the
-   * party since; any other is said on the banner. */
-  async #onGuestsParty(event: Event): Promise<void> {
-    const { guestCount } = (event as CustomEvent<{ guestCount: number | null }>).detail;
-    const party = this.orderParty;
-    if (party === null) return;
-    const visit = this.#orderVisit;
-    this.errorKey = undefined;
-    this.guestsRefusal = null;
-    try {
-      const counted = await this.api.setPartyGuestCount(party.id, guestCount, party.revision);
-      this.#notePartyRevision(party.id, counted.revision);
-    } catch (error) {
-      const refused = error as { code?: string; field?: string } | undefined;
-      if (refused?.code === "management.request_invalid" && refused.field === "guestCount") {
-        if (visit === this.#orderVisit && this.orderParty?.id === party.id)
-          this.guestsRefusal = {
-            value: guestCount === null ? "" : String(guestCount),
-            message: t("seat.guest_count_invalid"),
-          };
-        return;
-      }
-      await this.#onTableRefusal(error);
-      return;
-    }
-    await this.#reloadOrder();
-  }
-
-  /** `service_zone.mode_incompatible`'s own words are about a table; between two bills it means
-   * the two are served in different ways. `draft.out_of_date` and `draft.taken_over` show their own
-   * words. */
-  async #onBillPairRefusal(error: unknown, cause: "move" | "merge" = "move"): Promise<void> {
-    const code = (error as { code?: string } | undefined)?.code;
-    if (code === "service_zone.mode_incompatible") this.errorKey = "table.bills_served_differently";
-    else if (code === "draft.out_of_date" || code === "draft.taken_over") this.errorKey = { code };
-    else if (isBillMoneyRefusal(error)) await this.#onBillMoneyRefusal(error, cause);
-    else await this.#onTableRefusal(error);
-  }
-
-  async #onBillMoneyRefusal(error: unknown, cause: "move" | "merge" = "move"): Promise<void> {
-    this.errorKey = this.#excessOnBill(billWriteError(error, cause), error);
-    const billId = this.activeTabId;
-    if (billId !== undefined) await this.#rereadAmounts(billId, this.#orderVisit, undefined, false);
   }
 
   /** An excess refusal naming another bill of the party says that bill's label and carries its id,
@@ -10742,238 +10390,7 @@ export class TillApp extends LitElement {
     return { ...said, billId, bill: billLabel(bill) };
   }
 
-  async #onRelocationRefusal(error: unknown, live: () => boolean): Promise<void> {
-    if (!live()) return;
-    const code = (error as { code?: string } | undefined)?.code;
-    if (code === "draft.out_of_date" || code === "draft.taken_over") this.errorKey = { code };
-    else await this.#onTableRefusal(error, live);
-    if (live()) await this.#refreshBillDraft();
-  }
-
-  @state() private billEditConflicts:
-    (BillEditConflictsPrompt & { current: () => boolean }) | null = null;
-
-  #conflictBillLabel(party: TableParty | undefined, billId: string): string {
-    const known = this.partyBills.find((bill) => bill.workingOrderId === billId);
-    const draft = party?.unsentDrafts.find((entry) => entry.billId === billId);
-    const bill = billLabel(known ?? { billNumber: draft?.billNumber ?? null, billName: null });
-    if (party === undefined) return bill;
-    const tables = tableLabels(this.tables, party.tableIds).names || party.displayName;
-    return tables === "" ? bill : `${tables} · ${bill}`;
-  }
-
-  #offerFloorJoinConflicts = ({
-    cause,
-    api,
-    operatorSession,
-    parties,
-    current,
-  }: FloorJoinRefusal) =>
-    this.#showBillEditConflicts(
-      billEditConflictRows(
-        cause,
-        parties.map(({ party, edits }) => ({
-          partyId: party.id,
-          edits,
-          label: (billId) => this.#conflictBillLabel(party, billId),
-        })),
-      ),
-      () => current() && this.api === api && this.#operatorSession === operatorSession,
-      (row) => takeOverRemoteConflict(api, row),
-    );
-
-  #offerCounterMoveConflicts(
-    error: unknown,
-    asked: CounterRelocation,
-    chooseAgain: (() => void) | undefined,
-    live: () => boolean,
-  ): boolean {
-    if (billEditConflictIncludes(error, asked.orderId)) {
-      this.errorKey = "counter.held_move_draft_conflict";
-      void this.#refreshAfterWrite("held", "refresh.held");
-      return true;
-    }
-    const target = asked.target;
-    if (target == null) return false;
-    const rows = billEditConflictRows(error, [
-      {
-        partyId: target.id,
-        edits: asked.expectedEdits,
-        label: (billId) => this.#conflictBillLabel(partyOf(this.tables, target.id), billId),
-      },
-    ]);
-    return this.#showBillEditConflicts(
-      rows,
-      live,
-      (row) => takeOverRemoteConflict(asked.api, row),
-      chooseAgain === undefined ? undefined : { kind: "table", run: chooseAgain },
-    );
-  }
-
-  #offerBillEditConflicts(
-    error: unknown,
-    asked: BillComposition,
-    relocation?: TableRelocation,
-    reviewMove?: () => void,
-  ): boolean {
-    const current = () => this.#finishCurrent(asked) && this.#orderScreenShown();
-    if (!current()) return false;
-    const target = relocation?.target;
-    const rows = billEditConflictRows(error, [
-      {
-        partyId: asked.partyId,
-        edits: asked.expectedEdits,
-        label: (billId) => this.#conflictBillLabel(this.orderParty ?? undefined, billId),
-      },
-      ...(relocation === undefined || target == null || target.id === asked.partyId
-        ? []
-        : [
-            {
-              partyId: target.id,
-              edits: relocation.destination,
-              label: (billId: string) =>
-                this.#conflictBillLabel(partyOf(this.tables, target.id), billId),
-            },
-          ]),
-    ]);
-    const resume =
-      reviewMove === undefined
-        ? undefined
-        : {
-            kind: "dishes" as const,
-            run: () => this.#resumeMove(asked, reviewMove),
-          };
-    return this.#showBillEditConflicts(
-      rows,
-      current,
-      (row, live) => this.#takeOverConflict(asked, row, live),
-      resume,
-    );
-  }
-
-  /** Move dishes again as it was pressed, over the bill read again. */
-  #resumeMove(asked: BillComposition, review: () => void): void {
-    const current = () => this.#finishCurrent(asked) && this.#orderScreenShown();
-    if (!current()) return;
-    void this.#loadLinesAndBills().then(async ([, read]) => {
-      const balanced = await read.balance;
-      if (!current()) return;
-      if (read.bills !== null && balanced) review();
-      else this.errorKey = "table.reread_failed";
-    });
-  }
-
-  #showBillEditConflicts(
-    rows: BillEditConflict[],
-    current: () => boolean,
-    takeOver: (
-      row: BillEditConflict,
-      live: () => boolean,
-    ) => Promise<string | TemplateResult | null>,
-    resume?: { kind: "dishes" | "table"; run: () => void },
-  ): boolean {
-    if (rows.length === 0 || !current()) return false;
-    const prompt: NonNullable<TillApp["billEditConflicts"]> = {
-      rows,
-      current,
-      resume: resume?.kind,
-      takeOver: async (row) => (live() ? takeOver(row, live) : t("table.take_over_changed")),
-      close: (review: boolean) => {
-        if (this.billEditConflicts !== prompt) return;
-        this.billEditConflicts = null;
-        if (review && current()) resume?.run();
-      },
-    };
-    const live = () => this.billEditConflicts === prompt && current();
-    this.billEditConflicts = prompt;
-    return true;
-  }
-
-  async #takeOverConflict(
-    asked: BillComposition,
-    row: BillEditConflict,
-    current: () => boolean,
-  ): Promise<string | TemplateResult | null> {
-    const { partyId, edit } = row;
-    if (partyId !== asked.partyId) return takeOverRemoteConflict(asked.api, row);
-    const { billId, draftId, draftRevision } = edit;
-    if (draftId === null || draftRevision === null) return t("table.take_over_changed");
-    const sync = asked.sync;
-    if (sync === undefined) return t("table.take_over_changed");
-    if (!this.#billChoiceMatches(edit)) await this.#refreshBillDraft();
-    if (!current() || !this.#billChoiceMatches(edit)) return t("table.take_over_changed");
-    const outcome =
-      billId === sync.billId
-        ? await sync.takeOver(draftId, draftRevision, edit)
-        : await sync.takeOverOn(billId, draftId, draftRevision);
-    if (outcome === "taken" || (typeof outcome === "object" && "taken" in outcome)) return null;
-    if (typeof outcome !== "object") return t("table.error");
-    return errorText(
-      takeOverRefusalError(outcome.refused),
-      this.tableMenus,
-      this.tables,
-      undefined,
-      this.checkTimeOffered,
-      "panel",
-    );
-  }
-
-  readonly #relocationPrompts = new WeakMap<object, Promise<TableRelocation | null>>();
-
-  async #onRelocationOpen(event: CustomEvent<TableRelocationOpenDetail>): Promise<void> {
-    event.preventDefault();
-    const { verb, table, prompt, ready, refused } = event.detail;
-    const ids =
-      verb === "move-bill" || verb === "move-dishes"
-        ? this.activeTabId === undefined
-          ? []
-          : [this.activeTabId]
-        : this.partyBills.map((bill) => bill.workingOrderId);
-    const pending = this.#relocationEdits(
-      ids,
-      table?.party ?? null,
-      refused,
-      verb === "move-bill" ? "table.move_bill_destination_unreadable" : undefined,
-    );
-    this.#relocationPrompts.set(prompt, pending);
-    const asked = await pending;
-    if (asked !== null && this.#billCompositionUnchanged(asked.source)) ready();
-  }
-
-  async #relocationEdits(
-    sourceIds: string[],
-    target: SeatedRead = null,
-    refused?: (message: string) => void,
-    readRefusal: StringKey = "table.reread_failed",
-  ): Promise<TableRelocation | null> {
-    const source = this.#billComposition(sourceIds);
-    if (source === null) return null;
-    let destination: BillEditExpected[] = [];
-    if (target !== undefined && target !== null && target.id !== source.partyId) {
-      try {
-        await this.#savesOutFor(target.id);
-        if (!this.#billCompositionUnchanged(source)) return null;
-        const snapshot = await source.api.listDrafts(target.id);
-        destination = snapshot.billEdits.map(expectedEditOf);
-      } catch {
-        if (this.#billCompositionCurrent(source)) {
-          if (refused) refused(t(readRefusal));
-          else this.errorKey = "table.reread_failed";
-        }
-        return null;
-      }
-    }
-    if (!this.#billCompositionUnchanged(source)) return null;
-    const expectedEdits = [...source.expectedEdits, ...destination].sort((a, b) =>
-      a.billId < b.billId ? -1 : a.billId > b.billId ? 1 : 0,
-    );
-    if (new Set(expectedEdits.map((edit) => edit.billId)).size !== expectedEdits.length) {
-      if (refused) refused(codeMessage("draft.out_of_date"));
-      else this.errorKey = { code: "draft.out_of_date" };
-      return null;
-    }
-    return { source, destination, expectedEdits, target };
-  }
+  @state() private billEditConflicts: ActiveBillEditConflict | null = null;
 
   #billComposition(billIds: string[]): BillComposition | null {
     const billId = this.activeTabId;
@@ -11021,112 +10438,6 @@ export class TillApp extends LitElement {
     if (asked.expectedEdits.every((edit) => this.#billChoiceCurrent(edit))) return true;
     this.errorKey = { code: "draft.out_of_date" };
     return false;
-  }
-
-  async #onMergeBills(event: Event, choice?: MergeInvoiceChoice): Promise<void> {
-    const { fromBillId } = (event as CustomEvent<{ fromBillId: string }>).detail;
-    if (this.activeTabId === undefined) return;
-    this.errorKey = undefined;
-    const asked = this.#billComposition([this.activeTabId, fromBillId]);
-    if (asked === null) return;
-    if (choice === undefined && this.#askMergeInvoice(event, asked, this.partyBills)) return;
-    const revisions = { ...asked.revisions, expectedEdits: asked.expectedEdits };
-    try {
-      if (choice === undefined) await asked.api.mergeBills(asked.billId, fromBillId, revisions);
-      else await asked.api.mergeBills(asked.billId, fromBillId, revisions, choice);
-    } catch (error) {
-      if (!this.#billCompositionCurrent(asked)) return;
-      if (this.#copiedBills.refused(error, asked.billId)) return;
-      if (this.#offerBillEditConflicts(error, asked)) return;
-      if ((error as { code?: string } | undefined)?.code === "bill.merge_invoice_choice_required") {
-        const read = await this.#loadPartyBills();
-        if (!this.#billCompositionCurrent(asked)) return;
-        if (read.bills === null || !this.#askMergeInvoice(event, asked, read.bills))
-          this.errorKey = { code: "bill.merge_invoice_choice_required" };
-      } else if (isPaymentsReceived(error)) {
-        const bill = this.partyBills.find((row) => row.workingOrderId === fromBillId);
-        this.errorKey = {
-          code: "bill.payments_received",
-          ...(bill === undefined ? {} : { bill: billLabel(bill) }),
-        };
-        await this.#loadPartyBills();
-      } else await this.#onBillPairRefusal(error, "merge");
-      if (this.#billCompositionCurrent(asked)) await this.#refreshBillDraft();
-      return;
-    }
-    if (!this.#billCompositionCurrent(asked)) return;
-    await this.#reloadOrder();
-    if (this.#billCompositionCurrent(asked)) await this.#refreshBillDraft();
-  }
-
-  /** Close this bill on the bill on screen, then show the bill {@link billToShow} picks, if any. The
-   * table stays seated: only Finish table frees it (owner, 2 Dec). A failed bills read after the
-   * close keeps the list last read, less the closed bill, and says the table could not be read. */
-  async #onCloseBill(event: Event): Promise<void> {
-    const billId = (event as CustomEvent<{ workingOrderId: string }>).detail.workingOrderId;
-    if (billId !== this.activeTabId) return;
-    await this.#ownBillsChange(async () => {
-      this.errorKey = undefined;
-      const asked = this.#billComposition([billId]);
-      if (asked === null || !this.#billCompositionUnchanged(asked)) return;
-      try {
-        await asked.api.closeBill(billId, {
-          ...asked.revisions,
-          expectedEdits: asked.expectedEdits,
-        });
-      } catch (error) {
-        if (!this.#billCompositionCurrent(asked)) return;
-        if (this.#copiedBills.refused(error, billId) || this.#offerBillEditConflicts(error, asked))
-          return;
-        const code = (error as { code?: string } | undefined)?.code;
-        if (code === "bill.not_empty" || code === "bill.last_bill") {
-          this.errorKey = { code };
-          await this.#loadLinesAndBills();
-        } else if (isPaymentsReceived(error)) {
-          this.errorKey = "table.close_bill_paid";
-          await this.#loadLinesAndBills();
-        } else await this.#onBillPairRefusal(error);
-        return;
-      }
-      if (!this.#billCompositionCurrent(asked)) return;
-      const remaining = this.partyBills.filter((bill) => bill.workingOrderId !== billId);
-      const { read, bills } = await this.#loadPartyBills(undefined, false);
-      if (!this.#billCompositionCurrent(asked)) return;
-      if (bills === null && read === this.#partyBillsRead) {
-        this.partyBills = remaining;
-        this.errorKey = "table.reread_failed";
-      }
-      const next = billToShow(undefined, bills ?? remaining);
-      if (next !== undefined) this.#chooseBill(next);
-      else this.activeTabId = undefined;
-      await this.#loadTabLines();
-      void this.#refreshFloor();
-    });
-  }
-
-  /** Opens the full-invoice question merging the event's bill into the one on screen raises in
-   * `bills`, if it raises one; an answer merges again, sending the choice built from `bills`. */
-  #askMergeInvoice(event: Event, asked: BillComposition, bills: readonly PartyBill[]): boolean {
-    const { fromBillId } = (event as CustomEvent<{ fromBillId: string }>).detail;
-    const question = mergeInvoiceQuestion(bills, asked.billId, fromBillId);
-    if (question === null) return false;
-    this.mergeInvoiceAsk = {
-      kind: "merge",
-      question,
-      answer: async (keep) => {
-        if (!this.#billCompositionCurrent(asked)) return;
-        await this.#ownBillsChange(() =>
-          this.#onMergeBills(event, mergeInvoiceChoice(question, keep)),
-        );
-      },
-    };
-    return true;
-  }
-
-  async #answerMergeInvoice(keep: "into" | "from" | null): Promise<void> {
-    const pending = this.mergeInvoiceAsk;
-    this.mergeInvoiceAsk = null;
-    if (pending !== null && keep !== null) await pending.answer(keep);
   }
 
   async #askDifferentPeople(
@@ -11191,175 +10502,6 @@ export class TillApp extends LitElement {
     await pending.proceed();
   }
 
-  async #onMoveDishesOpen(event: Event): Promise<void> {
-    event.preventDefault();
-    const { ready } = (event as CustomEvent<{ ready: () => void }>).detail;
-    const billId = this.activeTabId;
-    const api = this.api;
-    const session = this.#operatorSession;
-    const visit = this.#orderVisit;
-    const current = () =>
-      this.isConnected &&
-      !this.tableOpening &&
-      api === this.api &&
-      session === this.#operatorSession &&
-      billId === this.activeTabId &&
-      visit === this.#orderVisit;
-    if (billId === undefined || !current()) return;
-    let read = await this.#loadPartyBills(undefined, true, false, false, true);
-    let balanced = await read.balance;
-    if (!current()) return;
-    if (read.read !== this.#partyBillsRead) {
-      read = await this.#loadPartyBills(undefined, true, false, false, true);
-      balanced = await read.balance;
-    }
-    if (!current() || read.read !== this.#partyBillsRead) return;
-    if (read.bills === null || balanced !== true) {
-      this.errorKey = "table.reread_failed";
-      return;
-    }
-    if (this.errorKey === "table.reread_failed") this.errorKey = undefined;
-    ready();
-  }
-
-  async #onMoveDishes(
-    event: Event,
-    confirmed?: BillComposition,
-    choice?: MergeInvoiceChoice,
-  ): Promise<void> {
-    const detail = (event as CustomEvent<MoveDishesDetail>).detail;
-    const { lineIds, toBillId, review } = detail;
-    if (this.activeTabId === undefined || lineIds.length === 0) return;
-    const relocation =
-      detail.toTableId === undefined ? undefined : await this.#relocationPrompts.get(detail.prompt);
-    if (detail.toTableId !== undefined && relocation == null) return;
-    const asked =
-      confirmed ??
-      relocation?.source ??
-      this.#billComposition(toBillId === null ? [this.activeTabId] : [this.activeTabId, toBillId]);
-    if (asked === null || !this.#billCompositionUnchanged(asked)) return;
-    if (
-      confirmed === undefined &&
-      this.#movesEveryDish(lineIds) &&
-      this.#askMoveInvoice(event, asked, this.partyBills)
-    )
-      return;
-    if (
-      confirmed === undefined &&
-      (await this.#askDifferentPeople(() =>
-        this.#ownBillsChange(() => this.#onMoveDishes(event, asked)),
-      ))
-    )
-      return;
-    if (!this.#billCompositionUnchanged(asked)) return;
-    this.errorKey = undefined;
-    try {
-      const moved = await writeDishMove(asked, detail, relocation, choice, {
-        show: this.#presentLateSend,
-        current: () => this.#billCompositionUnchanged(asked),
-      });
-      if (moved === undefined || !this.#billCompositionCurrent(asked)) return;
-      if (toBillId === null && relocation == null) this.#chooseBill(moved.billId);
-      if (moved.invoice !== undefined) {
-        this.result = moved.invoice;
-        this.#showTicket(asked.billId, true, { surface: "table", cashChange: null });
-      }
-    } catch (error) {
-      if (!this.#billCompositionCurrent(asked)) return;
-      if (this.#copiedBills.refused(error, asked.billId)) return;
-      const checking = this.#billDiscounts.ask(error, {
-        counter: false,
-        wording: checkWording("move"),
-        reread: () => this.#loadLinesAndBills(),
-        closed: () => review && this.#resumeMove(asked, review),
-      });
-      if (checking) return void (await checking);
-      if (this.#offerBillEditConflicts(error, asked, relocation ?? undefined, review)) return;
-      if ((error as { code?: string } | undefined)?.code === "bill.merge_invoice_choice_required") {
-        // A refusal without a choice can identify an emptied bill the till could not infer from frozen set menus.
-        const [, read] = await this.#loadLinesAndBills();
-        if (!this.#billCompositionCurrent(asked)) return;
-        if (
-          read.bills === null ||
-          (choice !== undefined && !this.#movesEveryDish(lineIds)) ||
-          !this.#askMoveInvoice(event, asked, read.bills)
-        )
-          this.errorKey = "table.move_invoice_changed";
-        if (this.#billCompositionCurrent(asked)) await this.#refreshBillDraft();
-        return;
-      }
-      if (
-        await this.#recoverSettlingEdit(
-          asked.billId,
-          error,
-          "table",
-          () =>
-            this.#billCompositionCurrent(asked) && !this.#hasLeftOrder(asked.billId, asked.visit),
-        )
-      )
-        return;
-      const code = (error as { code?: string } | undefined)?.code;
-      if (code === "tab.line_not_found" || code === "tab.not_open") {
-        await this.#loadLinesAndBills();
-        // The read may have moved the screen off a bill that has gone; a bill the waiter chose
-        // meanwhile clears what the screen said.
-        if (
-          this.api === asked.api &&
-          !this.#hasLeftParty(asked.partyId, asked.sent) &&
-          (this.activeTabId === asked.billId || this.billGone !== null)
-        )
-          this.errorKey =
-            code === "tab.line_not_found" ? "table.move_dish_gone" : "table.move_bill_gone";
-      } else {
-        const destination = this.#refusedBill(
-          error,
-          toBillId === null ? [] : [toBillId],
-          DESTINATION_REFUSALS,
-        );
-        if (relocation == null || isBillMoneyRefusal(error)) await this.#onBillPairRefusal(error);
-        else await this.#onTableRefusal(error, () => this.#billCompositionCurrent(asked));
-        // Set by the await above; the compiler still holds the undefined assigned before the call.
-        const said = this.errorKey as CounterError | undefined;
-        if (
-          destination !== undefined &&
-          this.#billCompositionCurrent(asked) &&
-          typeof said === "object" &&
-          "code" in said &&
-          said.code === code
-        )
-          this.errorKey = { ...said, bill: destination };
-      }
-      if (this.#billCompositionCurrent(asked)) await this.#refreshBillDraft();
-      return;
-    }
-    await this.#reloadOrder();
-    if (this.#billCompositionCurrent(asked)) await this.#refreshBillDraft();
-  }
-
-  #movesEveryDish(lineIds: readonly string[]): boolean {
-    const bill = this.partyBills.find((bill) => bill.workingOrderId === this.activeTabId);
-    return movesEveryDish(lineIds, this.tabLines, bill?.setMenus);
-  }
-
-  /** Opens the full-invoice question moving every dish of the bill on screen raises in `bills`, if
-   * it raises one; an answer moves again, sending the choice built from `bills`. */
-  #askMoveInvoice(event: Event, asked: BillComposition, bills: readonly PartyBill[]): boolean {
-    const { toBillId } = (event as CustomEvent<MoveDishesDetail>).detail;
-    const question = mergeInvoiceQuestion(bills, toBillId, asked.billId);
-    if (question === null) return false;
-    this.mergeInvoiceAsk = {
-      kind: "move",
-      question,
-      answer: async (keep) => {
-        if (!this.#billCompositionCurrent(asked)) return;
-        await this.#ownBillsChange(() =>
-          this.#onMoveDishes(event, asked, mergeInvoiceChoice(question, keep)),
-        );
-      },
-    };
-    return true;
-  }
-
   /** The label of the bill among `billIds` a refusal names, when that is not the bill on screen: the
    * code's own words speak of "this order" or "this bill", and those read as the bill on screen. */
   #refusedBill(
@@ -11404,23 +10546,137 @@ export class TillApp extends LitElement {
   }
 
   readonly #billActionHost = this.#createBillActionHost(this);
+  readonly #tableBillConflicts = new TableBillConflicts(this.#billActionHost);
+  readonly #tableBillActions = new TableBillActions(this.#billActionHost, this.#tableBillConflicts);
+  readonly #offerFloorJoinConflicts = (asked: FloorJoinRefusal) =>
+    this.#tableBillConflicts.offerFloorJoinConflicts(asked);
   readonly #unpaidDeparture = new UnpaidDeparture(this.#billActionHost);
   readonly #cancelCredit = new CancelCredit(this.#billActionHost);
   readonly #printBill = new PrintBill(this.#billActionHost);
 
-  #createBillActionHost(app: TillApp): UnpaidDepartureHost & CancelCreditHost & PrintBillHost {
+  #createBillActionHost(
+    app: TillApp,
+  ): UnpaidDepartureHost &
+    CancelCreditHost &
+    PrintBillHost &
+    TableBillActionsHost &
+    TableBillConflictsHost {
     return {
+      get activeTableId() {
+        return app.activeTableId;
+      },
+      set activeTableId(value) {
+        app.activeTableId = value;
+      },
+      get billEditConflicts() {
+        return app.billEditConflicts;
+      },
+      set billEditConflicts(value) {
+        app.billEditConflicts = value;
+      },
+      get billGone() {
+        return app.billGone;
+      },
+      set billGone(value) {
+        app.billGone = value;
+      },
+      set billNameRefusal(value: TillApp["billNameRefusal"]) {
+        app.billNameRefusal = value;
+      },
+      get checkTimeOffered() {
+        return app.checkTimeOffered;
+      },
+      get counterServiceZoneId() {
+        return app.counterServiceZoneId;
+      },
+      get errorKey() {
+        return app.errorKey;
+      },
+      get floorCarried() {
+        return app.floorCarried;
+      },
+      set floorCarried(value) {
+        app.floorCarried = value;
+      },
+      set guestsRefusal(value: TillApp["guestsRefusal"]) {
+        app.guestsRefusal = value;
+      },
+      get isConnected() {
+        return app.isConnected;
+      },
+      get mergeInvoiceAsk() {
+        return app.mergeInvoiceAsk;
+      },
+      set mergeInvoiceAsk(value) {
+        app.mergeInvoiceAsk = value;
+      },
+      set nameRefusal(value: TillApp["nameRefusal"]) {
+        app.nameRefusal = value;
+      },
+      get partyBillsRead() {
+        return app.#partyBillsRead;
+      },
+      get result() {
+        return app.result;
+      },
+      set result(value) {
+        app.result = value;
+      },
+      get revealOtherDrafts() {
+        return app.revealOtherDrafts;
+      },
+      set revealOtherDrafts(value) {
+        app.revealOtherDrafts = value;
+      },
+      get tableMenus() {
+        return app.tableMenus;
+      },
+      get tableOpening() {
+        return app.tableOpening;
+      },
+      get tables() {
+        return app.tables;
+      },
+      askDifferentPeople: (...args) => app.#askDifferentPeople(...args),
+      askStoredDeadEnds: (...args) => app.#askStoredDeadEnds(...args),
+      billChoiceEdit: (...args) => app.#billChoiceEdit(...args),
+      billChoiceMatches: (...args) => app.#billChoiceMatches(...args),
+      chooseBill: (...args) => app.#chooseBill(...args),
+      excessOnBill: (...args) => app.#excessOnBill(...args),
+      finishCurrent: (...args) => app.#finishCurrent(...args),
+      hasLeftOrder: (...args) => app.#hasLeftOrder(...args),
+      leaveTable: (...args) => app.#leaveTable(...args),
+      loadLinesAndBills: (...args) => app.#loadLinesAndBills(...args),
+      notePartyRevision: (...args) => app.#notePartyRevision(...args),
+      orderScreenShown: (...args) => app.#orderScreenShown(...args),
+      ownBillsChange: (...args) => app.#ownBillsChange(...args),
+      presentLateSend: (prompt) => app.#presentLateSend(prompt),
+      recoverSettlingEdit: (...args) => app.#recoverSettlingEdit(...args),
+      refreshAfterWrite: (...args) => app.#refreshAfterWrite(...args),
+      refreshFloor: (...args) => app.#refreshFloor(...args),
+      refusedBill: (...args) => app.#refusedBill(...args),
+      reloadOrder: (...args) => app.#reloadOrder(...args),
+      reloadTables: (...args) => app.#reloadTables(...args),
+      rememberOrderParty: (...args) => app.#rememberOrderParty(...args),
+      savesOutFor: (...args) => app.#savesOutFor(...args),
+      showTicket: (...args) => app.#showTicket(...args),
       get api() {
         return app.api;
       },
       get activeTabId() {
         return app.activeTabId;
       },
+      set activeTabId(value) {
+        app.activeTabId = value;
+      },
       get orderParty() {
         return app.orderParty;
       },
       get partyBills() {
         return app.partyBills;
+      },
+      set partyBills(value) {
+        app.partyBills = value;
       },
       get renderRoot() {
         return app.renderRoot;
@@ -11526,11 +10782,13 @@ export class TillApp extends LitElement {
       loadTabLines: (...args) => app.#loadTabLines(...args),
       onPartyOutOfDate: (...args) => app.#onPartyOutOfDate(...args),
       onTableClosed: (...args) => app.#onTableClosed(...args),
-      onTableRefusal: (...args) => app.#onTableRefusal(...args),
+      onTableRefusal: (...args: Parameters<TableBillActionsHost["onTableRefusal"]>) =>
+        app.#onTableRefusal(...args),
       partyRequest: (...args) => app.#partyRequest(...args),
       payInvoiceFacts: (...args) => app.#payInvoiceFacts(...args),
       refreshBillDraft: (...args) => app.#refreshBillDraft(...args),
-      rereadAmounts: (...args) => app.#rereadAmounts(...args),
+      rereadAmounts: (...args: Parameters<TableBillActionsHost["rereadAmounts"]>) =>
+        app.#rereadAmounts(...args),
       resend: app.#resend.bind(app),
       retakePartyFromFloor: (...args) => app.#retakePartyFromFloor(...args),
       sentNow: (...args) => app.#sentNow(...args),
@@ -16005,10 +15263,10 @@ export class TillApp extends LitElement {
           this.changeRefusal = null;
           if (!event.detail.shown) this.errorKey = { sentDishRefused: refusal.banner };
         }}
-        @table-relocation-open=${(event: CustomEvent<TableRelocationOpenDetail>) => void this.#onRelocationOpen(event)}
-        @move-guests=${(event: Event) => void this.#ownBillsChange(() => this.#onMoveGuests(event))}
+        @table-relocation-open=${(event: CustomEvent<TableRelocationOpenDetail>) => void this.#tableBillActions.onRelocationOpen(event)}
+        @move-guests=${(event: Event) => void this.#ownBillsChange(() => this.#tableBillActions.onMoveGuests(event))}
         @move-bill=${(event: Event) =>
-          void this.#ownBillsChange((hold) => this.#onMoveBill(event, hold))}
+          void this.#ownBillsChange((hold) => this.#tableBillActions.onMoveBill(event, hold))}
         @held-relocation-open=${(event: Event) => void this.#heldOrderMove.open(event)}
         @move-held-order-open=${() => {
           this.#onFloorRefresh();
@@ -16026,7 +15284,7 @@ export class TillApp extends LitElement {
             );
           } else void this.#heldOrderMove.move(event, held);
         }}
-        @join-tables=${(event: Event) => void this.#ownBillsChange(() => this.#onJoinTables(event))}
+        @join-tables=${(event: Event) => void this.#ownBillsChange(() => this.#tableBillActions.onJoinTables(event))}
         @split-table-open=${(event: Event) => this.#tableSplit.onSplitTableOpen(event)}
         @split-table-observe=${(event: Event) => this.#tableSplit.onSplitTableObserve(event)}
         @split-table-stopped=${(event: Event) => {
@@ -16037,14 +15295,14 @@ export class TillApp extends LitElement {
         @split-table-leave=${() => this.#tableSplit.leaveSplitRead()}
         @split-table=${(event: Event) => void this.#ownBillsChange(() => this.#tableSplit.onSplitTable(event))}
         @split-refusal-declined=${(event: Event) => this.#tableSplit.onSplitRefusalDeclined(event)}
-        @name-party=${(event: Event) => void this.#onNameParty(event)}
-        @name-bill=${(event: Event) => void this.#onNameBill(event)}
-        @guests-party=${(event: Event) => void this.#onGuestsParty(event)}
-        @merge-bills=${(event: Event) => void this.#ownBillsChange(() => this.#onMergeBills(event))}
-        @move-dishes-open=${(event: Event) => void this.#onMoveDishesOpen(event)}
-        @move-dishes=${(event: Event) => void this.#ownBillsChange(() => this.#onMoveDishes(event))}
+        @name-party=${(event: Event) => void this.#tableBillActions.onNameParty(event)}
+        @name-bill=${(event: Event) => void this.#tableBillActions.onNameBill(event)}
+        @guests-party=${(event: Event) => void this.#tableBillActions.onGuestsParty(event)}
+        @merge-bills=${(event: Event) => void this.#ownBillsChange(() => this.#tableBillActions.onMergeBills(event))}
+        @move-dishes-open=${(event: Event) => void this.#tableBillActions.onMoveDishesOpen(event)}
+        @move-dishes=${(event: Event) => void this.#ownBillsChange(() => this.#tableBillActions.onMoveDishes(event))}
         @finish-table=${() => void this.#finishTable.onFinishTable()}
-        @close-bill=${(event: Event) => void this.#onCloseBill(event)}
+        @close-bill=${(event: Event) => void this.#tableBillActions.onCloseBill(event)}
         @record-unpaid-departure=${(event: Event) => this.#unpaidDeparture.open(event)}
         @end-meal=${(event: Event) => void this.#printBill.onEndMeal(event)}
         @meal-end-declined=${(event: CustomEvent<MealEndDeclinedDetail>) => this.#printBill.onDeclined(event.detail)}

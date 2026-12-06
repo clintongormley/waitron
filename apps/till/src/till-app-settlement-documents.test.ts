@@ -403,6 +403,18 @@ it.each([
   ).toBe("F-0007");
 });
 
+it("shows the invoice returned by a successful Move dishes", async () => {
+  const invoice = { ...invoiceOf("120.00"), invoiceNumber: "F-0042" };
+  const api = stubApi({
+    getFiledTicket: vi.fn(),
+    moveDishes: vi.fn().mockResolvedValue({ billId: "wo-other", invoice }),
+  });
+  const { el } = await mountWidget<TillApp>("till-app", { api });
+  emit(await openTable(el), "move-dishes", { lineIds: ["line-1"], toBillId: null });
+  await vi.waitFor(() => expect(documents(el)?.result?.invoiceNumber).toBe("F-0042"));
+  expect(api.getFiledTicket).not.toHaveBeenCalled();
+});
+
 it.each(["party.out_of_date", "bill.paid"])(
   "recovers the source invoice after moving dishes is refused with %s",
   async (code) => {

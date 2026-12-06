@@ -890,6 +890,7 @@ describe("A803 move dishes app:", () => {
       await userEvent.click(menu.querySelector<HTMLElement>('[data-action="move-dishes"]')!);
       await flush(el, 6);
       expect(order.shadowRoot!.querySelector("[data-move-dishes]")).not.toBeNull();
+      expect(bannerText(el)).not.toContain(t("table.reread_failed"));
       expect(api.moveDishes).not.toHaveBeenCalled();
     },
   );
