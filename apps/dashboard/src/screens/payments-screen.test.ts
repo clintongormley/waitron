@@ -3013,6 +3013,32 @@ describe("the readers list while it loads and when it cannot load", () => {
     expect(pageAlert(el)).toBeNull();
   });
 
+  it("keeps the rows in place while Try again reads the list again", async () => {
+    const api = liveApi();
+    const { el } = await mount(api);
+    await vi.waitFor(() => expect(readerRows(el)).toBe(READERS.length));
+    let answer!: (rows: ReaderRow[]) => void;
+    vi.mocked(api.listReaders)
+      .mockRejectedValueOnce({ code: "connection.failed" })
+      .mockImplementationOnce(
+        () =>
+          new Promise<ReaderRow[]>((resolve) => {
+            answer = resolve;
+          }),
+      );
+    api.liveData.refresh();
+    await vi.waitFor(() => expect(failBox(el)).toBeInstanceOf(HTMLElement));
+    failBox(el)!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+    await vi.waitFor(() => expect(api.listReaders).toHaveBeenCalledTimes(3));
+    await el.updateComplete;
+    await el.shadowRoot!.querySelector("wt-data-table")!.updateComplete;
+    expect(loadBox(el)).toBeNull();
+    expect(readerRows(el)).toBe(READERS.length);
+    answer(READERS);
+    await vi.waitFor(() => expect(failBox(el)).toBeNull());
+    expect(readerRows(el)).toBe(READERS.length);
+  });
+
   it("keeps another list's failure in the page alert while the readers' failure stays in its notice", async () => {
     const { el } = await mount(
       stubApi({

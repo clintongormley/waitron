@@ -761,10 +761,31 @@ export class PaymentsScreen extends LitElement {
     return key ? tRaw(key) : providerId;
   }
 
-  readonly #retryReaders = () => {
+  readonly #retryReaders = () => void this.#retryReadersRead();
+
+  /** A read that finds no readers puts the box in the table's place, taking a focused Try again
+   * with it. */
+  async #retryReadersRead(): Promise<void> {
+    const table = this.renderRoot.querySelector("wt-data-table");
+    const focused = table !== null && this.shadowRoot?.activeElement === table;
     this.readersLoadError = null;
-    void this.#load();
-  };
+    await this.#load();
+    await this.updateComplete;
+    if (
+      this.isConnected &&
+      focused &&
+      !table.isConnected &&
+      document.activeElement === document.body
+    )
+      this.#focusOrTitle("[data-test=card-provider-needed] [data-test=connect-provider]");
+  }
+
+  #focusOrTitle(selector: string): void {
+    (
+      this.renderRoot.querySelector<HTMLElement>(selector) ??
+      this.renderRoot.querySelector<HTMLElement>("h1")
+    )?.focus();
+  }
 
   async #load(): Promise<void> {
     if (this.#readErrorShown) this.#showError(null);
@@ -775,7 +796,7 @@ export class PaymentsScreen extends LitElement {
       this.#listQueries.watch("listPaymentProviders", [], (providers) => {
         this.providers = providers;
         if (this.choosingProvider && !providers.some(({ state }) => state === "connected"))
-          this.#closeProviderChoice("connect-provider");
+          void this.#closeProviderChoice("connect-provider");
       }),
       this.#listQueries.watch("listReaderHolders", [], (rows) => {
         this.holders = new Map(rows.map((row) => [row.readerId, row]));
@@ -2181,7 +2202,7 @@ export class PaymentsScreen extends LitElement {
       heading=${t("payments.choose_provider")}
       @wt-close=${(event: Event) => {
         event.stopPropagation();
-        this.#closeProviderChoice("add-reader");
+        void this.#closeProviderChoice("add-reader");
       }}
     >
       <div class="reader-tools">
@@ -2203,19 +2224,19 @@ export class PaymentsScreen extends LitElement {
         ><wt-button
           slot="cancel"
           variant="secondary"
-          @click=${() => this.#closeProviderChoice("add-reader")}
+          @click=${() => void this.#closeProviderChoice("add-reader")}
           >${t("action.cancel")}</wt-button
         ></wt-form-actions
       >
     </wt-dialog>`;
   }
 
-  /** The chooser is taken off the page rather than closed, so the dialog returns no focus itself. */
-  #closeProviderChoice(focus: "add-reader" | "connect-provider"): void {
+  /** Cancel and a live update remove the chooser without closing it, so the dialog hands no focus
+   * back. */
+  async #closeProviderChoice(focus: "add-reader" | "connect-provider"): Promise<void> {
     this.choosingProvider = false;
-    void this.updateComplete.then(() =>
-      this.shadowRoot?.querySelector<HTMLElement>(`[data-test=${focus}]`)?.focus(),
-    );
+    await this.updateComplete;
+    if (this.isConnected && !this.choosingProvider) this.#focusOrTitle(`[data-test=${focus}]`);
   }
 
   #renderPairReader(): TemplateResult | typeof nothing {
@@ -2616,7 +2637,8 @@ export class PaymentsScreen extends LitElement {
         .rowClickLabel=${(reader: ReaderRow) => `${t("action.edit")}: ${reader.name}`}
         .emptyMessage=${this.readers?.length ? tableNoMatches() : t("payments.readers_empty")}
         .loading=${
-          this.readersLoadError === null && (this.readers === undefined || this.#readersRetrying())
+          this.readersLoadError === null &&
+          (this.readers === undefined || (this.readers.length === 0 && this.#readersRetrying()))
         }
         .loadingMessage=${t("payments.readers_loading")}
         .readError=${

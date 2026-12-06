@@ -256,6 +256,96 @@ describe("Card readers tools", () => {
     await vi.waitFor(() => expect(root.activeElement).toBe(connect));
   });
 
+  it("keeps the provider choice open, with the one choice left, when a second provider disconnects", async () => {
+    const liveData = new LiveData();
+    const listPaymentProviders = vi
+      .fn()
+      .mockResolvedValueOnce([
+        { providerId: "acme", state: "connected" },
+        { providerId: "zeta", state: "connected" },
+      ])
+      .mockResolvedValue([
+        { providerId: "acme", state: "connected" },
+        { providerId: "zeta", state: "not_connected" },
+      ]);
+    const { el } = await mountWidget<PaymentsScreen>("dashboard-payments-screen", {
+      api: api([], { liveData, listPaymentProviders } as Partial<DashboardApi>),
+      panels: [],
+    });
+    const root = el.shadowRoot!;
+    await vi.waitFor(() =>
+      expect(
+        root
+          .querySelector("[data-test=add-reader]")
+          ?.shadowRoot?.querySelector<HTMLButtonElement>("button")?.disabled,
+      ).toBe(false),
+    );
+    root.querySelector<HTMLElement>("[data-test=add-reader]")!.click();
+    const choice = () => root.querySelector("[data-test=choose-reader-provider]");
+    await vi.waitFor(() =>
+      expect(choice()?.querySelector("[data-test=add-reader-zeta]")).toBeInstanceOf(HTMLElement),
+    );
+    liveData.refresh();
+    await vi.waitFor(() => expect(listPaymentProviders).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() =>
+      expect(choice()?.querySelector("[data-test=add-reader-zeta]")).toBeNull(),
+    );
+    expect(choice()).toBeInstanceOf(HTMLElement);
+    expect(
+      [...choice()!.querySelectorAll("[data-test^=add-reader-]")].map((button) =>
+        button.getAttribute("data-test"),
+      ),
+    ).toEqual(["add-reader-acme"]);
+  });
+
+  it.each([
+    { focus: "on Try again", expected: "connect" },
+    { focus: "nowhere", expected: "nothing" },
+    { focus: "moved to the title while the read was open", expected: "title" },
+  ] as const)(
+    "focuses $expected when Try again finds no readers, with focus $focus",
+    async ({ focus, expected }) => {
+      const liveData = new LiveData();
+      let answer!: (rows: ReaderRow[]) => void;
+      const listReaders = vi
+        .fn()
+        .mockResolvedValueOnce([])
+        .mockRejectedValueOnce({ code: "connection.failed" })
+        .mockImplementationOnce(
+          () =>
+            new Promise<ReaderRow[]>((resolve) => {
+              answer = resolve;
+            }),
+        );
+      const { el } = await mountWidget<PaymentsScreen>("dashboard-payments-screen", {
+        api: api([], { liveData, listReaders } as Partial<DashboardApi>),
+        panels: [],
+      });
+      const root = el.shadowRoot!;
+      const box = () => root.querySelector("[data-test=card-provider-needed]");
+      await vi.waitFor(() => expect(box()).toBeInstanceOf(HTMLElement));
+      liveData.refresh();
+      const retry = () =>
+        root
+          .querySelector("wt-data-table")
+          ?.shadowRoot?.querySelector<HTMLElement>("[data-first-read-retry]");
+      await vi.waitFor(() => expect(retry()).toBeInstanceOf(HTMLElement));
+      if (focus !== "nowhere") retry()!.focus();
+      retry()!.click();
+      await vi.waitFor(() => expect(listReaders).toHaveBeenCalledTimes(3));
+      const title = root.querySelector<HTMLElement>("h1")!;
+      if (focus === "moved to the title while the read was open") title.focus();
+      answer([]);
+      await vi.waitFor(() => expect(box()).toBeInstanceOf(HTMLElement));
+      const connect = box()!.querySelector<HTMLElement>("[data-test=connect-provider]")!;
+      if (expected === "connect") await vi.waitFor(() => expect(root.activeElement).toBe(connect));
+      else {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        expect(root.activeElement).toBe(expected === "title" ? title : null);
+      }
+    },
+  );
+
   it("says there are no readers yet, with Add beside the title, once a provider is connected", async () => {
     const { el } = await mountWidget<PaymentsScreen>("dashboard-payments-screen", {
       api: api([], {
