@@ -65,6 +65,10 @@ editing Setup. Include scheduled backups, Tax office filters, other card
 machines, appearance, VAT return, My schedule, backups, venue privacy and zone repair in cut 2
 (watcher, 6 December 14:49 CET). At 390 px, if a field can be out of view of its submit button,
 classify the form as long. Record each verdict in the second PR and bring Staff details to Lane P.
+Include Conflict recovery and the staffing season painter in that check (watcher, 6 December
+15:29 CET). Keep the painter’s area names in a line describing the error. In Conflict recovery,
+change only the wording and placement of the message. Keep the page’s checks and filing behavior
+and record that scope in the second PR.
 Cut 2 also covers the Product editor’s Spanish unit abbreviation and the variant row menu’s
 clipped focus ring at 390 px (watcher, 6 December 15:00 CET). Its estimate is 350–500 production
 and 200–330 test lines added or deleted, accepted by the watcher at 15:05 CET. The watcher

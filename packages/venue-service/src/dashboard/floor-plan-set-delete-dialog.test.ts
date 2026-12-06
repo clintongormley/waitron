@@ -151,32 +151,41 @@ it("says the read failed and offers Try again", async () => {
   expect(confirm(el).disabled).toBe(true);
 });
 
-it("marks Replace with on an invalid choice, and keeps Delete live after any refusal", async () => {
-  const el = await mount(impactOf());
-  await choose(el, "private");
-  const remove = confirm(el);
-  await remove.updateComplete;
-  remove.shadowRoot!.querySelector("button")!.focus();
-  expect(el.shadowRoot!.activeElement).toBe(remove);
-  el.refusal = { code: "floor_plan_set.invalid", params: { field: "replaceWith" } };
-  await el.updateComplete;
-  expect(picker(el)!.error).toBe("Choose another set.");
-  expect(bottom(el)).toBe("");
-  await expect.poll(() => el.shadowRoot!.activeElement).toBe(picker(el));
-  expect(confirm(el).disabled).toBe(false);
-  await choose(el, "");
-  expect(picker(el)!.error).toBe("");
-  for (const [code, words] of [
-    ["floor_plan_set.not_found", "This set no longer exists."],
-    ["floor_plan_set.is_default", "The default set cannot be deleted."],
-    ["server.unavailable", "This could not be saved. Try again."],
-  ] as const) {
-    el.refusal = { code, params: {} };
+it.each([false, true])(
+  "marks Replace with and keeps Delete live after a refusal (busy: %s)",
+  async (busy) => {
+    const el = await mount(impactOf());
+    await choose(el, "private");
+    const remove = confirm(el);
+    await remove.updateComplete;
+    remove.shadowRoot!.querySelector("button")!.focus();
+    expect(el.shadowRoot!.activeElement).toBe(remove);
+    el.busy = busy;
     await el.updateComplete;
-    expect(bottom(el), code).toBe(words);
-    expect(confirm(el).disabled, code).toBe(false);
-  }
-});
+    el.refusal = { code: "floor_plan_set.invalid", params: { field: "replaceWith" } };
+    await el.updateComplete;
+    expect(picker(el)!.error).toBe("Choose another set.");
+    expect(bottom(el)).toBe("");
+    if (busy) {
+      expect(el.shadowRoot!.activeElement).not.toBe(picker(el));
+      el.busy = false;
+    }
+    await expect.poll(() => el.shadowRoot!.activeElement).toBe(picker(el));
+    expect(confirm(el).disabled).toBe(false);
+    await choose(el, "");
+    expect(picker(el)!.error).toBe("");
+    for (const [code, words] of [
+      ["floor_plan_set.not_found", "This set no longer exists."],
+      ["floor_plan_set.is_default", "The default set cannot be deleted."],
+      ["server.unavailable", "This could not be saved. Try again."],
+    ] as const) {
+      el.refusal = { code, params: {} };
+      await el.updateComplete;
+      expect(bottom(el), code).toBe(words);
+      expect(confirm(el).disabled, code).toBe(false);
+    }
+  },
+);
 
 it("closes on Cancel and stays while a delete is sent", async () => {
   const el = await mount(impactOf());

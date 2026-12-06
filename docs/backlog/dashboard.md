@@ -126,7 +126,8 @@ Retiring the summary once its last consumer moves away remains open. A1888 remov
 footer instruction from short Dashboard dialogs, sign-in steps and single-field settings in its
 first cut. The second cut adds the count to long forms and covers the remaining Setup copies. The
 remaining in-page forms include scheduled backups, Tax office filters, other card machines,
-appearance, VAT return, My schedule, backups, venue privacy and zone repair. [Plan](../superpowers/plans/2026-12-06-e-a1888-dashboard-field-refusals.md)
+appearance, VAT return, My schedule, backups, venue privacy, zone repair, Conflict recovery and
+staffing season painting. [Plan](../superpowers/plans/2026-12-06-e-a1888-dashboard-field-refusals.md)
 
 - **Loose ends left by C47 (#838/#839/#840/#841).**
   [Detail](dashboard.md#loose-ends-left-by-c47-838839840841)

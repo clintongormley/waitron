@@ -4124,6 +4124,10 @@ refusal's pair, and none the stopped press's. The line goes when the next take-o
 the hold, and when the panel closes. A marked count's bottom message still follows both. A take-over
 refused because it names someone not signed in has no line: the till locks instead.
 
+The short-form rule continues the Cash decision (owner, 2026-12-04): “i would remove the
+"correct the highlighted fields" block - it's redundant on a short form”. The till’s amount
+screens apply it too ([#5286](https://github.com/clintongormley/waitron/pull/5286)).
+
 - mark every required field with `required`; `wt-input` renders the visible asterisk and forwards
   the native constraint. A field with `hide-label` draws no asterisk, so where one sits in a table
   column with a visible heading, that heading carries the `*` while any row's field is required (the
@@ -4150,13 +4154,14 @@ refused because it names someone not signed in has no line: the till locks inste
   field (owner, 2026-09-29, C62). A refusal that names no field the form shows (a
   network failure, a conflict, a field in a language the form does not show) goes in the bottom
   message instead, until the operator submits again;
-- a short form, such as a dialog, keypad, sign-in step or single-field setting, shows invalid-field
-  errors beside the fields. A form is long if a field can be out of view of its submit button at
-  390 px. A long form also shows one localized line above the buttons saying what failed, such as
-  “1 field is not valid.” (owner, 2026-12-06, “Short: none; long: say what”, long-form rollout planned
-  for A1888 cut 2). Bring a refusal that names no displayed field to `wt-form-actions` so its own
-  sentence is visible and announced. The Patch live menu window adds the sentences about changes
-  a newer version or a removed content language dropped;
+- short forms show invalid-field errors beside the fields. Long forms also show a localized line
+  above the buttons saying what failed, such as “1 field is not valid.” The owner chose “Short:
+  none; long: say what” on 2026-12-06. The long-form rollout is planned for A1888 cut 2. For an
+  in-page form, check at 390 px whether a field can be out of view of its submit button (watcher,
+  2026-12-06, A1888). Staff details is long, as the owner named it. Add user and Product editor
+  use short-form feedback. Bring a refusal that names no displayed field to `wt-form-actions` so
+  its own sentence is visible and announced. The Patch live menu window adds the sentences about
+  changes a newer version or a removed content language dropped;
 - a folded section (`wt-disclosure`) holding an invalid field opens on a failed submission — every
   fold around it, when folds nest — so the focus lands on the field;
 - reopening or resetting a form starts it again: no messages; a form that saves (below) has its

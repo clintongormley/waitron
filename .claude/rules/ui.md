@@ -54,11 +54,13 @@ are relative to this file.
   [backlog](../../docs/backlog.md) describe the rollout. Nothing guards it.
 
 - **New or changed forms use [design-system.md](../../docs/developers/design-system.md) → Forms.**
-  Mark required fields and put an error beside each invalid field. A form is long if a field can be
-  out of view of its submit button at 390 px. Show one localized line above the buttons saying what
-  failed, such as “1 field is not valid.” A short form, such as a dialog, keypad, sign-in step or
-  single-field setting, shows only the inline errors (owner, 2026-12-06, “Short: none; long: say
-  what”). Keep the action disabled until local checks pass. A field refusal appears beside its field.
+  Mark required fields and put an error beside each invalid field. Keep the top free of a validation
+  summary. Short forms show only inline field errors. Long forms also show one localized line above
+  the buttons saying what failed, such as “1 field is not valid.” (owner, 2026-12-06, “Short: none;
+  long: say what”, long-form rollout planned for A1888 cut 2). For an in-page form, use the 390 px
+  check in Forms. Staff details is a long form, as the owner named it. Keypads, sign-in steps and
+  single-field settings use short-form feedback. Keep the action disabled until local checks pass.
+  A field refusal appears beside its field.
   A request refusal alone never disables the action (owner, 2026-09-29). Saves stay quiet and
   disabled until the draft changes, using `draftScopeFor`,
   `saveActionState` and a save-handler early return (owner, 2026-10-07, A331). Other actions stay quiet while awaiting a choice,
