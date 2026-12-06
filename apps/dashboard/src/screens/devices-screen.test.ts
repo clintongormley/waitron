@@ -5124,8 +5124,9 @@ describe("add a device", () => {
   });
 
   it("Escape keeps both dialogs and the hold while a confirmed Deny is unanswered", async () => {
-    const answer = Promise.withResolvers<void>();
-    const api = stubApi({ denyJoinRequest: vi.fn().mockReturnValue(answer.promise) });
+    let answer!: () => void;
+    const pendingDeny = new Promise<void>((resolve) => (answer = resolve));
+    const api = stubApi({ denyJoinRequest: vi.fn().mockReturnValue(pendingDeny) });
     const el = await openAdd(api);
     await openPair(el);
     const deny = q(el, "[data-test=pair-deny]")!.shadowRoot!.querySelector("button")!;
@@ -5140,7 +5141,7 @@ describe("add a device", () => {
         expect(q(el, `[data-test=${id}]`)?.shadowRoot?.querySelector("dialog")?.open).toBe(true);
       expect(api.releasePairingHold).not.toHaveBeenCalled();
     } finally {
-      answer.resolve();
+      answer();
     }
     await vi.waitFor(() => expect(q(el, "[data-test=pair-modal]")).toBeNull());
   });
