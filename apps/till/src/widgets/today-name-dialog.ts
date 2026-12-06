@@ -81,6 +81,11 @@ export class TillTodayNameDialog extends LitElement {
     if (this.#storedChanged) this.#followStored();
   }
 
+  override updated(changed: PropertyValues<this>): void {
+    if (changed.has("refusal") && this.active && !this.busy && this.refusal?.field === "name")
+      void focusFirstInvalid(this.renderRoot);
+  }
+
   #track(): void {
     this.#baseline ??= this.savedValue ?? this.value;
     const { coordinator, scope } = draftScopeFor<string>(this, {

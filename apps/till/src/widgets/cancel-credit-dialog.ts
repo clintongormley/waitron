@@ -207,6 +207,18 @@ export class TillCancelCreditDialog extends LitElement {
     this.#scope?.commit("");
   }
 
+  override updated(changed: PropertyValues<this>): void {
+    if (
+      changed.has("refusal") &&
+      this.active &&
+      !this.busy &&
+      this.done === null &&
+      this.mode !== "split" &&
+      this.#refusalOnReason()
+    )
+      void focusFirstInvalid(this.renderRoot);
+  }
+
   showResult(done: CancelCreditDone): void {
     this.done = done;
     this.#scope?.commit(this.reason);

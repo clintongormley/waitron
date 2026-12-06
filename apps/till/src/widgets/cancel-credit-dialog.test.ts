@@ -197,9 +197,18 @@ describe("till-cancel-credit-dialog: refusals", () => {
   ])(
     "puts a refusal of the reason ($code) beside the reason, until it is changed",
     async (refusal) => {
-      const el = await mount({ refusal });
+      const el = await mount();
+      await type(el, "Wrong account");
+      confirm(el).focus();
+      expect(root(el).activeElement).toBe(confirm(el));
+      el.refusal = refusal;
+      await el.updateComplete;
 
-      expect(reason(el)!.error).toBe(t("cancel_credit.reason_invalid"));
+      const field = reason(el)!;
+      expect(field.error).toBe(t("cancel_credit.reason_invalid"));
+      await expect
+        .poll(() => field.shadowRoot!.activeElement)
+        .toBe(field.shadowRoot!.querySelector("input"));
       expect(actions(el).error).toBe("");
       await type(el, "Wrong table");
       expect(reason(el)!.error).toBe("");

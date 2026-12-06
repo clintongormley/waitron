@@ -191,10 +191,13 @@ describe("till-today-name-dialog", () => {
   it("shows a name-in-use refusal beside the field, keeping Save available, until the field changes", async () => {
     const el = await mountDialog({ value: "" });
     await type(el, "Bar");
+    save(el).focus();
+    expect(el.shadowRoot!.activeElement).toBe(save(el));
     el.refusal = { code: "table.label_taken", field: "name" };
     await el.updateComplete;
 
     expect(field(el).error).toBe("Another table already has that name");
+    await expect.poll(() => field(el).shadowRoot!.activeElement).toBe(nativeInput(el));
     expect(bottom(el).error).toBe("");
     expect(save(el).disabled).toBe(false);
 

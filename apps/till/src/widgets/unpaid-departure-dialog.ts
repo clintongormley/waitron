@@ -122,6 +122,11 @@ export class TillUnpaidDepartureDialog extends LitElement {
     this.#scope?.commit("");
   }
 
+  override updated(changed: PropertyValues<this>): void {
+    if (changed.has("refusal") && this.active && !this.busy && this.#refusalOnReason())
+      void focusFirstInvalid(this.renderRoot);
+  }
+
   #money(amount: string): string {
     return formatMoney(amount, currentLocale());
   }
