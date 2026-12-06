@@ -131,7 +131,7 @@ export interface InvoiceCorrectionView {
   corrective?: SentCorrective;
   legs: TenderRefundView[];
   /** What /file would file now: `previewCorrectionAmounts` for the money back over the
-   * correction's lineIds, or the code it refused with, the refusal's `reason` when it gave one, and
+   * correction's lineIds, its split the change filed (`splitOf`), or the code it refused with, the refusal's `reason` when it gave one, and
    * whether /close may end the correction keeping its refunds; on a full invoice whose filing
    * could go ahead, `invoice_correction.chain_unsound`, not closable, while the box's invoice
    * records need checking (`waitsForRecordsCheck`); null while a leg is pending, nothing is back,
@@ -586,7 +586,9 @@ export async function listWaitingCardRefunds(
  * Files the corrective of the open correction `correctionId` (an R1 in the full invoices' series
  * where the regime's admission says so, else an R5) for the money its refunds have given back,
  * after the filing checks run again, and marks the correction filed. The one place a correction's
- * corrective is filed. An R1 is sent by {@link sendFiledCorrective}, whoever files it, the way the
+ * corrective is filed. When its refunds took money from an advance not yet backed out
+ * (`correctionSelectionFor`), each such advance is first credited to zero
+ * (`creditStandingAdvances`) in the same transaction. An R1 is sent by {@link sendFiledCorrective}, whoever files it, the way the
  * correction holds. For an R5, when a person asked (`asked`) and `cfg`'s device may print receipts,
  * queues its original on that device's receipt printer when one resolves; an automatic filing
  * queues none.
