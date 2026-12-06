@@ -116,7 +116,7 @@ In `sumup-add-reader.ts` and its strings:
 | `payments.sumup.pairing_steps` | (above) | (guide form) |
 | `payments.sumup.pairing_in_progress` | Waiting for the reader to confirm… (unchanged, used at zero) | unchanged |
 | `payments.sumup.pairing_time_left` | Waiting for the reader to confirm… {time} left | (guide form) |
-| `payments.sumup.cancel` → `payments.sumup.back` | Back | Atrás |
+| `payments.sumup.cancel` → `payments.sumup.back` | Back | Volver (2026-12-06, finish-branch: every dashboard Back says "Volver", `action.back`) |
 
 "(guide form)": the implementer translates in the voice of the neighbouring Spanish strings and the
 "Emparejar" family the SumUp dialog and Devices already use. Catalan and Valencian: the dashboard's

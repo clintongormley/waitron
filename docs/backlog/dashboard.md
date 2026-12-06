@@ -511,7 +511,8 @@ Rulings put to the owner, with the answers:
 Opening already savable: the printers'
   name dialog, the calibration wizard when an add opened it (the campaign runner's ruling of
   2026-10-08, kept by the watcher 2026-11-24, not asked: a freshly added printer's wizard opens with a blue Save),
-  the device pairing dialog, each row of "Add a card reader", the canvas Duplicate dialog, and a new
+  the device pairing dialog, the first row of "Add a card reader" not already in Waitron (the
+  other rows' Adds open enabled and outlined), the canvas Duplicate dialog, and a new
   canvas's editor.
 
 The owner confirmed #1415's Bluetooth Pair dialog and bill attestation rulings: both
