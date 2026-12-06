@@ -18,7 +18,7 @@ import type { TillMenuBrowser } from "./widgets/menu-browser.js";
 import {
   floorPartyBills,
   adjustmentStubs,
-  cancelThroughDialog,
+  cancelThroughSheet,
   cancellationStubs,
   cleanupWidgets,
   draftServer,
@@ -1272,7 +1272,7 @@ describe("till-app table ordering: refused and failed table actions", () => {
     });
     const screen = await toTableOrder(el);
 
-    await cancelThroughDialog(el, screen, "line-1", async () => {
+    await cancelThroughSheet(el, screen, "line-1", async () => {
       await flush(el);
       await flush(el);
     });
@@ -3201,7 +3201,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
     const cancelItem = vi.fn().mockResolvedValue({ revision: 4 });
     const { el, screen } = await openBurgerTab({ cancelItem });
 
-    await cancelThroughDialog(el, screen, "line-5", settle(el), "1");
+    await cancelThroughSheet(el, screen, "line-5", settle(el), "1");
 
     expect(cancelItem).toHaveBeenCalledWith(
       "v-2",
@@ -3217,7 +3217,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
       cancelItem: vi.fn().mockRejectedValue({ code: "adjustment.quantity_invalid" }),
     });
 
-    await cancelThroughDialog(el, screen, "line-5", settle(el), "1");
+    await cancelThroughSheet(el, screen, "line-5", settle(el), "1");
 
     await cancelDialog(el)!.updateComplete;
     const message = () => cancelDialog(el)!.shadowRoot!.querySelector("wt-step-sheet")!.message;

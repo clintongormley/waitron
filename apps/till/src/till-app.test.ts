@@ -56,7 +56,7 @@ import { formatMoney, DEFAULT_HOME_ORDER, UNDECLARED_DIET } from "@waitron/share
 import { BUILD_CHANGED_EVENT } from "@waitron/diagnostics";
 import {
   cancellationStubs,
-  cancelThroughDialog,
+  cancelThroughSheet,
   chooseCounterInvoice,
   cleanupWidgets,
   counterInvoiceAction,
@@ -11550,7 +11550,7 @@ describe("till-app", () => {
         });
         const screen = await toTableOrder(el, openTable);
 
-        await cancelThroughDialog(el, screen, "line-1", () => flush(el));
+        await cancelThroughSheet(el, screen, "line-1", () => flush(el));
 
         expect(cancelItem).toHaveBeenCalledWith(
           "v-2",
@@ -11590,7 +11590,7 @@ describe("till-app", () => {
         });
         const screen = await toTableOrder(el, openTable);
 
-        await cancelThroughDialog(el, screen, "line-1", () => flush(el));
+        await cancelThroughSheet(el, screen, "line-1", () => flush(el));
 
         expect(tableOrder(el)).not.toBeNull();
         const dialog = el.shadowRoot!.querySelector("till-cancel-sheet")!;

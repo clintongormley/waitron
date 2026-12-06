@@ -845,7 +845,7 @@ export function cancellationStubs(
 }
 
 /** Cancels an open table's dish through its Cancel sheet, using the context that sheet read. */
-export async function cancelThroughDialog(
+export async function cancelThroughSheet(
   app: HTMLElement,
   screen: Element,
   lineId: string,
