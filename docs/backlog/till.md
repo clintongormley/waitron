@@ -2178,8 +2178,9 @@ was the last timing trial. Size each subsequent move to open within three hours.
 [Counter basket adjustment controls extraction plan](../superpowers/plans/2026-12-06-f-split-till-basket-adjustments.md),
 [Till component stylesheet extraction plan](../superpowers/plans/2026-12-06-f-split-till-modifier-picker-styles.md),
 [Floor List cards and Till shell menus extraction plan](../superpowers/plans/2026-12-06-f-split-till-floor-list-shell-layout.md) and
-[dish row and editor template extraction plan](../superpowers/plans/2026-12-06-f-split-till-dish-editors.md).
-The Floor screen, Till shell and dish options picker still exceed 1,000 lines after these moves.
+[Dish row and editor template extraction plan](../superpowers/plans/2026-12-06-f-split-till-dish-editors.md).
+Of the three files in the dish row and editor split, the Basket and adjustment dialog now fit within
+1,000 lines. The dish options picker is still over the limit.
 
 ## Check the till above a tablet's own keyboard again (left open by A1563, typing on the till with a keyboard, #3986)
 
