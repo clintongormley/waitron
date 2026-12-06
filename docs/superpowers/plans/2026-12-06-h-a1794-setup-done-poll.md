@@ -23,21 +23,23 @@ from the same points as today. Keep its separate request deadlines, route choice
    property at every call. Keep the existing disconnect abort and restore key cleanup, and leave
    `#askJoin` and `#pollOnce` as they are. In `handover-screen.ts`, replace `#retryClock`'s local
    wrapper with a manual `TickingClock`. Keep its two clocks and existing `schedule` and `stop`
-   calls. Connect and Till delivery can adopt the method separately.
+   calls. In `till-document-delivery.ts`, replace the saved reread callback and its one-tick
+   wrapper with `schedule`, keeping the ticket checks and explicit cancellation. Connect stays as it is.
 4. In `done-screen.test.ts`, use distinct fake delays to pin both modes' first wait. Hold a regular
    read open with a promise controlled by the test. After it settles, check for no new read at
    `pollIntervalMs - 1` and one new read at `pollIntervalMs`. Pin the longer joining wait after
-   losing contact. Assert that disconnect clears a scheduled read, with both timer types faked.
-   In a disposable checkout, show that using the regular wait first, measuring the next wait from
-   the request, ignoring the lost wait and leaking a timer on disconnect each fail their case.
-   Show that sharing one handover clock still fails the existing two-pending-timers assertion.
+   losing contact. In a disposable checkout, show that using the regular wait first, measuring the
+   next wait from the request and ignoring the lost wait each fail their case. Show that sharing one
+   handover clock still fails the existing two-pending-timers assertion.
+   The clock tests own one run, replacement, cancellation, disconnect and scheduling from the
+   callback. Done tests own its three waits and their timing from the answer. Handover adds no test.
 5. Run the three `done-screen*.test.ts` files and the five handover/Connect files in the handover
    retry plan. Run `ticking-clock.test.ts`, Setup and UI typechecks and the root source check. Run
-   the unchanged `write-path.e2e.test.ts`, `inmutabilidad.test.ts`, `till-api.sell-published.test.ts`
-   and `till-app-menu-refresh.test.ts`. Document `schedule` in `docs/developers/shared-pieces.md`
-   and name the remaining Connect and Till delivery adoption in `docs/backlog.md`. Keep the
+   the existing Till delivery reread cases and the unchanged `write-path.e2e.test.ts`, `inmutabilidad.test.ts`, `till-api.sell-published.test.ts`
+   and `till-app-menu-refresh.test.ts`. Document `schedule` and its Till user in
+   `docs/developers/shared-pieces.md` and take Done out of `docs/backlog.md`. Keep the
    documented model-watch fallback outside this slice. Sign off and run two Claude branch reviews
    for the shared clock contract and polling lifecycle. Push through the usual hook and land after CI passes.
 
-Estimate 25 product lines added and 30 removed, 95 test lines added including the source check
+Estimate 30 product lines added and 45 removed, 95 test lines added including the source check
 and clock cases, and two short documentation edits. Budget three hours of active work to open the PR.
