@@ -1,6 +1,11 @@
 import { page, userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanupWidgets, closeReportsDelivered, mountWidget } from "./test-helpers.js";
+import {
+  cleanupWidgets,
+  closeReportsDelivered,
+  expectHintUnderLabel,
+  mountWidget,
+} from "./test-helpers.js";
 import { chooseOption, formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
@@ -898,6 +903,20 @@ describe("unit-form measure switch", () => {
     await userEvent.click(toggle.shadowRoot!.querySelector("label")!);
     await el.updateComplete;
   }
+
+  it("draws the measure hint under the switch's label, smaller and muted", async () => {
+    setLocale("en");
+    const { el } = await mountWidget<UnitForm>("dashboard-unit-form", {
+      open: true,
+      value: storedUnit,
+      api: { getUnitExtraUsage: vi.fn(), getUnitAttachedExtrasCount: vi.fn() },
+    });
+    await measureSwitch(el)!.updateComplete;
+    expectHintUnderLabel(
+      measureSwitch(el)!.parentElement!,
+      "The till asks for the amount, such as 250 pt, and the product takes no extras.",
+    );
+  });
 
   it.each([2, 0])("waits for a pending count of %i before a fast Save", async (dishCount) => {
     let resolve!: (value: { dishCount: number }) => void;

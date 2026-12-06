@@ -5,6 +5,7 @@ import type { VenueSettingsTab } from "./venue-settings-screen.js";
 import "./venue-details-panel.js";
 import "./venue-defaults-panel.js";
 import "./venue-languages-panel.js";
+import "./venue-payments-panel.js";
 import "./venue-privacy-panel.js";
 
 interface CoreSettingsPanel {
@@ -41,6 +42,13 @@ export const CORE_SETTINGS_PANELS: readonly CoreSettingsPanel[] = [
         .api=${api}
         .readOnly=${!canConfigure}
       ></dashboard-venue-defaults-panel>`,
+  },
+  {
+    key: "payments",
+    tab: "venue",
+    requiresPermission: "hardware.manage",
+    render: (api) =>
+      html`<dashboard-venue-payments-panel .api=${api}></dashboard-venue-payments-panel>`,
   },
   {
     key: "privacy",

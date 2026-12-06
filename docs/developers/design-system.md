@@ -5917,7 +5917,7 @@ passkey and Google.
 
 Venue settings uses `apps/dashboard/src/widgets/settings-card.ts` across three tabs. Business holds
 the Business card and the Veri\*Factu module’s AEAT certificate card. Venue holds Venue, Business day,
-New products and Privacy in that order. Languages has one card and edits its settings in dialogs.
+New products, Payments (shown only to holders of `hardware.manage`) and Privacy in that order. Languages has one card and edits its settings in dialogs.
 The Venue, New products and Privacy cards edit in place. On Business each Change button sits beside
 its value and opens a dialog. The buttons keep their accessible names, Change legal name, Change
 registered address and Change bank account. On a phone the label stacks above the value and the

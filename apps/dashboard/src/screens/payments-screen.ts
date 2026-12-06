@@ -81,7 +81,8 @@ import {
 } from "../widgets/reader-list-columns.js";
 import { PhoneRows } from "../widgets/phone-row.js";
 import { readerUsedBy, readerUsedByStyles } from "../widgets/reader-used-by.js";
-import { readerSlipHint, readerSlipHintStyles } from "../widgets/reader-slip-hint.js";
+import { readerOwnSlip } from "../widgets/reader-own-slip.js";
+import { switchHintStyles } from "../widgets/switch-hint.js";
 import "../widgets/reader-details-dialog.js";
 import { modelName } from "../widgets/reader-model.js";
 import { HardwareDeleteDialog } from "../widgets/hardware-delete-dialog.js";
@@ -228,7 +229,7 @@ export class PaymentsScreen extends LitElement {
     cardProviderNeededStyles,
     readerListStyles,
     readerUsedByStyles,
-    readerSlipHintStyles,
+    switchHintStyles,
     pageToastStyles,
     css`
       :host {
@@ -258,13 +259,8 @@ export class PaymentsScreen extends LitElement {
       .panel-slot {
         margin-top: var(--wt-space-3);
       }
-      dashboard-payments-settings {
-        margin-top: var(--wt-space-5);
-      }
-      /* The settings above end in wt-form-actions, whose own --wt-space-2 bottom padding is part
-         of this gap. */
       dashboard-other-card-machines {
-        margin-top: calc(var(--wt-space-5) - var(--wt-space-2));
+        margin-top: var(--wt-space-5);
       }
       .reader-tools {
         display: flex;
@@ -396,6 +392,9 @@ export class PaymentsScreen extends LitElement {
   @property({ attribute: false }) request!: DashboardRequest;
 
   @property({ attribute: false }) simulatedCardPayments?: boolean;
+
+  /** Only a Prepare box offers the providers' test accounts, so only it draws their settings. */
+  @property({ attribute: false }) onboardingIntent?: "demo" | "prepare" | "live";
 
   @property({ attribute: false }) surface: "readers" | "checks" = "readers";
 
@@ -2497,25 +2496,12 @@ export class PaymentsScreen extends LitElement {
           this.#editScope?.changed();
         }}
       ></wt-input>
-      <wt-switch
-        name="prints-own-slip-automatically"
-        data-test="reader-own-slip"
-        label=${t("payments.prints_own_slip")}
-        description=${t("payments.prints_own_slip_hint")}
-        .checked=${this.editOwnSlip}
-        ?disabled=${this.busy}
-        @wt-change=${(event: CustomEvent<{ checked: boolean }>) => {
-          if (
-            !this.isConnected ||
-            !(event.currentTarget as HTMLElement).isConnected ||
-            this.editor !== editor
-          )
-            return;
-          this.editOwnSlip = event.detail.checked;
-          this.#editScope?.changed();
-        }}
-      ></wt-switch>
-      ${readerSlipHint()} ${readerUsedBy(listed, this.canChangeProfiles)}
+      ${readerOwnSlip(this.editOwnSlip, this.busy, (checked, control) => {
+        if (!this.isConnected || !control.isConnected || this.editor !== editor) return;
+        this.editOwnSlip = checked;
+        this.#editScope?.changed();
+      })}
+      ${readerUsedBy(listed, this.canChangeProfiles)}
       <wt-form-actions slot="footer" .error=${bottom}>
         <wt-button
           slot="cancel"
@@ -2610,14 +2596,18 @@ export class PaymentsScreen extends LitElement {
             </p>`
           : nothing
       }
+      ${
+        this.onboardingIntent === "prepare"
+          ? html`<dashboard-payments-settings
+              .api=${this.api}
+              @payment-simulator-changed=${(event: CustomEvent<boolean>) => {
+                this.simulatedCardPayments = event.detail;
+              }}
+            ></dashboard-payments-settings>`
+          : nothing
+      }
       ${errorText ? html`<p class="error" role="alert">${errorText}</p>` : nothing}
       ${this.#needsCardProvider() ? cardProviderNeeded() : this.#renderReaderTable(tools)}
-      <dashboard-payments-settings
-        .api=${this.api}
-        @payment-simulator-changed=${(event: CustomEvent<boolean>) => {
-          this.simulatedCardPayments = event.detail;
-        }}
-      ></dashboard-payments-settings>
       <dashboard-other-card-machines
         .api=${this.api}
         .sumUpConnected=${

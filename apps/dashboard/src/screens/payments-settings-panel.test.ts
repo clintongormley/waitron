@@ -1,23 +1,27 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import type { DashboardApi } from "../api/client.js";
+import { codeMessage } from "../i18n/codes.js";
 import type { PaymentSettingsView } from "../api/payments-api.js";
 import { setLocale } from "../i18n/t.js";
-import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import { cleanupWidgets, expectHintUnderLabel, mountWidget } from "../widgets/test-helpers.js";
 import type { PaymentsSettingsPanel } from "./payments-settings-panel.js";
 import "./payments-screen.js";
 
 const initial: PaymentSettingsView = {
-  tipsEnabled: false,
-  testProviders: true,
-  testProvidersAvailable: false,
+  tipsEnabled: true,
+  testProviders: false,
+  testProvidersAvailable: true,
   revision: 3,
 };
 
 async function mount(
-  testProvidersAvailable = false,
-  savePaymentSettings = vi.fn(async (draft) => ({ ...draft, testProvidersAvailable, revision: 4 })),
-  getPaymentSettings = async () => ({ ...initial, testProvidersAvailable }),
+  savePaymentSettings = vi.fn(async (draft) => ({
+    ...draft,
+    testProvidersAvailable: true,
+    revision: 4,
+  })),
+  getPaymentSettings = async () => initial,
 ) {
   setLocale("en");
   const { el } = await mountWidget<PaymentsSettingsPanel>("dashboard-payments-settings", {
@@ -26,7 +30,9 @@ async function mount(
       savePaymentSettings,
     } as unknown as DashboardApi,
   });
-  await expect.element(page.getByRole("switch", { name: "Offer tips at the till" })).toBeVisible();
+  await expect
+    .element(page.getByRole("switch", { name: "Use card providers' test accounts" }))
+    .toBeVisible();
   return { el, savePaymentSettings };
 }
 
@@ -35,45 +41,112 @@ afterEach(() => {
   setLocale("en");
 });
 
-it("keeps Save quiet until the switches change and excludes the practice switch on Live", async () => {
-  const { savePaymentSettings } = await mount();
-  const tips = page.getByText("Offer tips at the till", { exact: true });
-  const save = page.getByRole("button", { name: "Save", exact: true });
+it("keeps only the test-accounts switch, quiet until it changes, and sends tips as read", async () => {
+  const { el, savePaymentSettings } = await mount();
+  await expect.element(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+  expect(el.shadowRoot!.querySelectorAll("wt-switch")).toHaveLength(1);
   await expect
-    .element(page.getByRole("switch", { name: "Use card providers' test accounts" }))
+    .element(page.getByRole("switch", { name: "Offer tips at the till" }))
     .not.toBeInTheDocument();
+  const providers = page.getByText("Use card providers' test accounts", { exact: true });
+  const save = page.getByRole("button", { name: "Save", exact: true });
   await expect.element(save).toBeDisabled();
-  await tips.click();
+  await providers.click();
   await expect.element(save).toBeEnabled();
-  await tips.click();
+  await providers.click();
   await expect.element(save).toBeDisabled();
-  await tips.click();
+  await providers.click();
   await save.click();
   expect(savePaymentSettings).toHaveBeenCalledExactlyOnceWith({
     tipsEnabled: true,
-    testProviders: false,
+    testProviders: true,
     revision: 3,
   });
   await expect.element(save).toBeDisabled();
 });
 
-it.each([
-  {
-    label: "Offer tips at the till",
-    current: { tipsEnabled: false, testProviders: false },
-    submitted: { tipsEnabled: true, testProviders: true },
-  },
-  {
-    label: "Use card providers' test accounts",
-    current: { tipsEnabled: true, testProviders: true },
-    submitted: { tipsEnabled: false, testProviders: false },
-  },
-])("refreshes the untouched switch ($label)", async ({ label, current, submitted }) => {
-  const prepare = { ...initial, testProvidersAvailable: true };
+it("draws the test-accounts hint under the switch's label, smaller and muted", async () => {
+  const { el } = await mount();
+  expectHintUnderLabel(
+    el.shadowRoot!,
+    "On this Prepare box, take card payments through your provider's test account instead of the card simulator.",
+  );
+});
+
+it("draws nothing and reports no simulator on a box that is not a Prepare box", async () => {
+  setLocale("en");
+  const simulator = vi.fn();
+  const getPaymentSettings = vi.fn(async () => ({ ...initial, testProvidersAvailable: false }));
+  const { el } = await mountWidget<PaymentsSettingsPanel>("dashboard-payments-settings", {
+    api: { getPaymentSettings } as unknown as DashboardApi,
+  });
+  el.addEventListener("payment-simulator-changed", simulator);
+  await vi.waitFor(() => expect(getPaymentSettings).toHaveBeenCalled());
+  await el.updateComplete;
+  expect(el.hidden).toBe(true);
+  expect(el.getBoundingClientRect().height).toBe(0);
+  expect(el.shadowRoot!.querySelector("h2, wt-switch, wt-button, [role=status]")).toBeNull();
+  expect(simulator).not.toHaveBeenCalled();
+});
+
+it("shows a failed first read under its heading with Try again, and Try again recovers", async () => {
+  setLocale("en");
   const getPaymentSettings = vi
     .fn()
-    .mockResolvedValueOnce(prepare)
-    .mockResolvedValue({ ...prepare, ...current, revision: 4 });
+    .mockRejectedValueOnce({ code: "server.unavailable" })
+    .mockResolvedValue(initial);
+  const { el } = await mountWidget<PaymentsSettingsPanel>("dashboard-payments-settings", {
+    api: { getPaymentSettings } as unknown as DashboardApi,
+  });
+  const root = el.shadowRoot!;
+  await expect.poll(() => root.querySelector("[data-test=read-error]")).toBeTruthy();
+  expect(el.hidden).toBe(false);
+  expect(root.querySelector("[data-test=read-error] [role=alert]")?.textContent?.trim()).toBe(
+    codeMessage("server.unavailable"),
+  );
+  await expect.element(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+  expect(root.querySelector("wt-switch, wt-form-actions")).toBeNull();
+  const retry = root.querySelector<HTMLElement>("[data-test=read-error] [data-first-read-retry]")!;
+  expect(retry.textContent!.trim()).toBe("Try again");
+  retry.click();
+  await expect
+    .element(page.getByRole("switch", { name: "Use card providers' test accounts" }))
+    .toBeVisible();
+  expect(getPaymentSettings).toHaveBeenCalledTimes(2);
+  expect(root.querySelector("[data-test=read-error]")).toBeNull();
+  expect(root.querySelector("[data-test=read-error] [data-first-read-retry]")).toBeNull();
+});
+
+it.each([
+  [false, true],
+  [true, false],
+])(
+  "reports whether card payments are simulated on a Prepare box (test accounts %s)",
+  async (testProviders, simulated) => {
+    setLocale("en");
+    const events: boolean[] = [];
+    const el = document.createElement("dashboard-payments-settings");
+    el.api = {
+      getPaymentSettings: async () => ({ ...initial, testProviders }),
+    } as unknown as DashboardApi;
+    el.addEventListener("payment-simulator-changed", (event) =>
+      events.push((event as CustomEvent<boolean>).detail),
+    );
+    document.body.append(el);
+    try {
+      await vi.waitFor(() => expect(events).toEqual([simulated]));
+      expect(el.hidden).toBe(false);
+    } finally {
+      el.remove();
+    }
+  },
+);
+
+it("keeps the person's test-accounts change and refreshes tips after a newer save", async () => {
+  const getPaymentSettings = vi
+    .fn()
+    .mockResolvedValueOnce(initial)
+    .mockResolvedValue({ ...initial, tipsEnabled: false, revision: 4 });
   const savePaymentSettings = vi
     .fn()
     .mockRejectedValueOnce({ code: "settings.out_of_date", params: { revision: 4 } })
@@ -82,28 +155,22 @@ it.each([
       testProvidersAvailable: true,
       revision: 5,
     }));
-  await mount(true, savePaymentSettings, getPaymentSettings);
+  await mount(savePaymentSettings, getPaymentSettings);
   const providers = page.getByRole("switch", { name: "Use card providers' test accounts" });
-  const tips = page.getByRole("switch", { name: "Offer tips at the till" });
-  await page.getByText(label, { exact: true }).click();
+  await page.getByText("Use card providers' test accounts", { exact: true }).click();
   const save = page.getByRole("button", { name: "Save", exact: true });
   await save.click();
   await vi.waitFor(() => expect(getPaymentSettings).toHaveBeenCalledTimes(2), { timeout: 1000 });
-  await expect.element(providers).not.toBeChecked();
-  await expect.element(tips).toBeChecked();
+  await expect.element(providers).toBeChecked();
   await expect
-    .element(
-      page.getByText(
-        "Payment settings changed while you were editing. Review the current switches.",
-      ),
-    )
+    .element(page.getByText("Payment settings changed while you were editing.", { exact: true }))
     .toBeVisible();
   await expect.element(save).toBeEnabled();
   expect(savePaymentSettings).toHaveBeenCalledTimes(1);
   await save.click();
   expect(savePaymentSettings.mock.calls).toEqual([
-    [{ ...submitted, revision: 3 }],
-    [{ tipsEnabled: true, testProviders: false, revision: 4 }],
+    [{ tipsEnabled: true, testProviders: true, revision: 3 }],
+    [{ tipsEnabled: false, testProviders: true, revision: 4 }],
   ]);
   await expect.element(save).toBeDisabled();
 });
@@ -112,9 +179,9 @@ it("explains a Prepare-only refusal beside Save and keeps the draft", async () =
   const savePaymentSettings = vi
     .fn()
     .mockRejectedValue({ code: "payment.test_providers_prepare_only" });
-  await mount(true, savePaymentSettings);
-  const tips = page.getByRole("switch", { name: "Offer tips at the till" });
-  await tips.click();
+  await mount(savePaymentSettings);
+  const providers = page.getByRole("switch", { name: "Use card providers' test accounts" });
+  await providers.click();
   const save = page.getByRole("button", { name: "Save", exact: true });
   await save.click();
   await expect
@@ -124,6 +191,6 @@ it("explains a Prepare-only refusal beside Save and keeps the draft", async () =
       ),
     )
     .toBeVisible();
-  await expect.element(tips).toBeChecked();
+  await expect.element(providers).toBeChecked();
   await expect.element(save).toBeEnabled();
 });

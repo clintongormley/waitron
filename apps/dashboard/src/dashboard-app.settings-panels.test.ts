@@ -121,6 +121,12 @@ function stubApi(role = "manager", permissions = ["test.use", "venue.view"]): Da
       vatRates: ["0.00", "4.00", "10.00", "21.00"],
     }),
     getVenuePrivacy: vi.fn().mockResolvedValue({ privacyNoticeUrl: null, privacyEmail: null }),
+    getPaymentSettings: vi.fn().mockResolvedValue({
+      tipsEnabled: true,
+      testProviders: false,
+      testProvidersAvailable: false,
+      revision: 1,
+    }),
     listCourses: vi.fn().mockResolvedValue([]),
   } as unknown as DashboardApi;
 }
@@ -175,6 +181,26 @@ it("leaves out a panel the session lacks the permission for, and a disabled modu
   expect(page(el).shadowRoot!.querySelector("[data-test=panel-gadgets]")).toBeNull();
   expect(location.pathname).toBe("/venue-settings/view/business");
 });
+
+it.each([
+  [
+    ["venue.view", "hardware.manage"],
+    ["defaults", "payments", "privacy"],
+  ],
+  [["venue.view"], ["defaults", "privacy"]],
+])(
+  "shows the Payments box between Defaults and Privacy only with hardware.manage (%j)",
+  async (permissions, boxes) => {
+    const el = await mount("/venue-settings/view/venue", "manager", permissions);
+    const tab = page(el).shadowRoot!.querySelector('[slot="venue"]')!;
+    const names: Record<string, string> = {
+      "DASHBOARD-VENUE-DEFAULTS-PANEL": "defaults",
+      "DASHBOARD-VENUE-PAYMENTS-PANEL": "payments",
+      "DASHBOARD-VENUE-PRIVACY-PANEL": "privacy",
+    };
+    expect([...tab.children].flatMap((child) => names[child.tagName] ?? [])).toEqual(boxes);
+  },
+);
 
 it("refuses to start when a module names an unknown settings tab", async () => {
   const list = DASHBOARD_MODULES as unknown as unknown[];
