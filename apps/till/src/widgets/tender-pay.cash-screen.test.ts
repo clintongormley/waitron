@@ -97,6 +97,17 @@ describe("the Counter's form, collecting an issued order: Cash", () => {
     expect(form.shadowRoot!.querySelector(".confirm")).toBeNull();
   });
 
+  it("sits beside the order column, as Pay's window does", async () => {
+    const { form } = await mount();
+    form.readOrderSheetInsets = () => ({ start: 320, end: 0 });
+    await pressCash(form);
+    const dialog = form.shadowRoot!.querySelector<HTMLElement & { panelInset?: number }>(
+      "wt-dialog",
+    )!;
+    expect(dialog.panelInset).toBe(320);
+    expect(dialog.hasAttribute("data-pay-docked")).toBe(true);
+  });
+
   it("a part-paid bill shows what is still owed, and €70 is not short", async () => {
     const { app, form } = await mount("80.52", { readOwed: async () => owing("60.52") });
     await pressCash(form);
