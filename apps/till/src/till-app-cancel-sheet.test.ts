@@ -469,6 +469,24 @@ describe("a table's sent dish cancels in a step sheet", () => {
     expect(answer.getAttribute("amount")).toBe("");
   });
 
+  it("opens no sheet, saying the dish changed, when the dish's cancel read finds it on another bill", async () => {
+    const read = cancellationStubs().getCancellation;
+    const getCancellation = vi.fn(async (...args: [unknown, string]) => ({
+      ...(await read(...args)),
+      billId: "wo-check",
+    }));
+    const el = await tableWithSentWine({ getCancellation });
+    await openSentDetails(panelOf(el), "line-1");
+    await flush(el);
+    await userEvent.click(
+      panelOf(el).shadowRoot!.querySelector<HTMLElement>("li[data-open] [data-sent-line-void]")!,
+    );
+    await expect.poll(() => getCancellation.mock.calls.length).toBe(1);
+    await flush(el);
+    expect(cancelSheet(el)).toBeNull();
+    expect(banner(el)?.textContent).toContain(codeMessage("tab.cancel_context_changed"));
+  });
+
   it("shows no amount for a dish in a set menu", async () => {
     const setMenus = {
       copies: [
@@ -730,6 +748,35 @@ describe("a table's sent dish cancels in a step sheet", () => {
     expect(banner(el)?.textContent).toContain(codeMessage("tab.cancel_context_changed"));
     expect(getCancellation).toHaveBeenCalledTimes(1);
   });
+
+  it.each([
+    ["a changed read", { code: "tab.cancel_context_changed" }],
+    ["a free dish coming back with it", { code: "tab.free_item_with_dish", reason: "not_listed" }],
+  ])(
+    "closes, saying the dish changed, when the dish read again after %s is on another bill",
+    async (_, refusal) => {
+      const read = cancellationStubs().getCancellation;
+      let moved = false;
+      const getCancellation = vi.fn(async (...args: [unknown, string]) => {
+        const one: CancellationRead = await read(...args);
+        return moved ? { ...one, billId: "wo-check" } : one;
+      });
+      const el = await tableWithSentWine({
+        getCancellation,
+        cancelItem: vi.fn(async () => {
+          moved = true;
+          throw refusal;
+        }),
+      });
+      await openCancelSheet(el);
+      await tapInSheet(el, '[data-answer="cancel.started_charge"]');
+      await tapInSheet(el, "[data-no-reason]");
+      await expect.poll(() => getCancellation.mock.calls.length).toBe(2);
+      await flush(el);
+      expect(cancelSheet(el)).toBeNull();
+      expect(banner(el)?.textContent).toContain(codeMessage("tab.cancel_context_changed"));
+    },
+  );
 
   it("closes, saying the dish changed, when the dish read again after a changed read has nothing left to cancel", async () => {
     const read = cancellationStubs().getCancellation;

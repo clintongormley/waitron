@@ -209,8 +209,11 @@ export class ItemCancellation {
         opening.controller.signal,
       );
       if (this.host.cancelItemRead !== opening || !this.cancellationCurrent(opening)) return;
-      if (consent.billId !== opening.billId || !this.host.billCompositionUnchanged(opening.bill))
+      if (!this.host.billCompositionUnchanged(opening.bill)) return;
+      if (consent.billId !== opening.billId) {
+        this.host.errorKey = { code: "tab.cancel_context_changed" };
         return;
+      }
       const amounts =
         event.detail.amountsKnown === true
           ? this.#amountsAt(opening.billId, event.detail.lineIds ?? [lineId], consent.billRevision)
@@ -695,8 +698,10 @@ export class ItemCancellation {
         const refundableTenders = await this.cancellationTenders(open.api, consent, signal);
         if (!this.itemCancellationShown(open)) return;
         this.closeCancelItem();
-        if (consent.billId !== open.billId) return;
-        if (!cancelLeft({ lineId: row.lineId, lineIds: row.lineIds, consent })) {
+        if (
+          consent.billId !== open.billId ||
+          !cancelLeft({ lineId: row.lineId, lineIds: row.lineIds, consent })
+        ) {
           this.host.errorKey = { code: "tab.cancel_context_changed" };
           return;
         }
