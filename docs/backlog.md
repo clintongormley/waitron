@@ -421,9 +421,12 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
 
 - **A1568. Last orders per prep station** (owner, 24 November). Lunch keeps its hours while each
   station stops taking its orders before or after the end. You can set the times on a period and
-  see later station hours in Calendar. The till's ended menus and dish warnings, and the demo remain.
-  Ship the form's note about which tables can order alongside the till's ended-menu restriction.
-  [Design](superpowers/specs/2026-11-24-last-orders-per-station-design.md)
+  see later station hours in Calendar. The till shows each dish's clock, fades stopped dishes and
+  says which stations have stopped. Left: the send window naming the station, the ended period's
+  menus for tables that ordered during it, and the demo. Ship the form's note about which tables can
+  order alongside the till's ended-menu restriction.
+  [Design](superpowers/specs/2026-11-24-last-orders-per-station-design.md) ·
+  [Plan](superpowers/plans/2026-12-06-a1568-4-till-last-orders.md)
 
 - **Try the Calendar's long press on real Android and iOS phones (A720).**
   [Detail](backlog/service-periods.md#loose-ends-left-by-a720)
