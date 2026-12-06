@@ -394,7 +394,7 @@ it.each([390, 310])(
   },
 );
 
-it("refuses a list with no staff name, beside the name field and in the bottom message", async () => {
+it("refuses a list with no staff name, beside the name field", async () => {
   const { el, host } = await mount();
   const submitted = record(host);
 
@@ -405,7 +405,7 @@ it("refuses a list with no staff name, beside the name field and in the bottom m
   expect(field<HTMLElementTagNameMap["wt-input"]>(el, "name").error).toBe(
     t("extras.name_required"),
   );
-  expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+  expect(await bottomOf(el)).toBe("");
   expect(el.shadowRoot!.querySelector("wt-form-error-summary")).toBeNull();
 });
 
@@ -421,7 +421,7 @@ it("refuses a maximum below the minimum on the MAXIMUM field, as the contract na
     t("extras.max_picks_too_low"),
   );
   expect(field<HTMLElementTagNameMap["wt-input"]>(el, "min-picks").error).toBe("");
-  expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+  expect(await bottomOf(el)).toBe("");
 });
 
 it("refuses a pick bound that is not a whole number within the allowed limit", async () => {
@@ -436,7 +436,7 @@ it("refuses a pick bound that is not a whole number within the allowed limit", a
   expect(field<HTMLElementTagNameMap["wt-input"]>(el, "min-picks").error).toBe(
     t("extras.picks_invalid"),
   );
-  expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+  expect(await bottomOf(el)).toBe("");
 
   await type(el, "min-picks", "1");
   await type(el, "max-picks", "one");
@@ -458,7 +458,7 @@ it("refuses an active list with no products, and saves the same list once it is 
   expect(submitted).toEqual([]);
   expect(text(el, "items-error")).toContain(t("extras.items_required"));
   expect(text(el, "items-error")).toContain("Añade un producto, o deshabilita esta lista.");
-  expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+  expect(await bottomOf(el)).toBe("");
   expect(saveOf(el).hasAttribute("disabled")).toBe(true);
 
   await toggle(el, "active", false);
@@ -467,7 +467,7 @@ it("refuses an active list with no products, and saves the same list once it is 
   expect(submitted[0]!.items).toEqual([]);
 });
 
-it("refuses the same product offered twice, beside the second row and in the bottom message", async () => {
+it("refuses the same product offered twice, beside the second row", async () => {
   const { el, host } = await mount({ value: baconTwice });
   const submitted = record(host);
 
@@ -477,7 +477,7 @@ it("refuses the same product offered twice, beside the second row and in the bot
   expect(submitted).toEqual([]);
   expect(text(el, "item-1-product-error")).toBe(t("extras.duplicate_product"));
   expect(el.shadowRoot!.querySelector('[data-test="item-0-product-error"]')).toBeNull();
-  expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+  expect(await bottomOf(el)).toBe("");
 
   await click(el, "remove-item-1");
   await click(el, "save");
@@ -496,7 +496,7 @@ it("refuses a maximum quantity that is not a whole number of at least 1", async 
   expect(field<HTMLElementTagNameMap["wt-input"]>(el, "item-1-max-quantity").error).toBe(
     t("extras.quantity_invalid"),
   );
-  expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+  expect(await bottomOf(el)).toBe("");
 });
 
 it("shows the extras price error when an invalid edit loses focus", async () => {
@@ -527,7 +527,7 @@ it("refuses a price the product-price rule does not accept", async () => {
   expect(field<HTMLElementTagNameMap["wt-input"]>(el, "item-0-price").error).toBe(
     t("extras.price_invalid"),
   );
-  expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+  expect(await bottomOf(el)).toBe("");
 
   await type(el, "item-0-price", "1.505");
   await click(el, "save");
@@ -555,7 +555,7 @@ it("puts a rejected field's message beside the input the server named, with Save
     "Too many of those.",
   );
   expect(text(el, "item-0-product-error")).toBe("That product was deleted.");
-  expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+  expect(await bottomOf(el)).toBe("");
   expectSaveQuiet(el);
 
   await type(el, "name", "Extras");
@@ -566,7 +566,7 @@ it("puts a rejected field's message beside the input the server named, with Save
     "Too many of those.",
   );
   expect(text(el, "item-0-product-error")).toBe("That product was deleted.");
-  expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+  expect(await bottomOf(el)).toBe("");
   expect(saveOf(el).disabled).toBe(false);
 });
 
@@ -894,7 +894,7 @@ it("puts each list-level refusal beside the input it names, and a switch's in th
     "Too many required.",
   );
   expect(field<HTMLElementTagNameMap["wt-input"]>(el, "max-picks").error).toBe("Too many allowed.");
-  expect(await bottomOf(el)).toBe(`Cannot be switched off. ${t("form.fix_fields")}`);
+  expect(await bottomOf(el)).toBe("Cannot be switched off.");
 });
 
 it("puts an item's price refusal beside that item's price, and its preselection's in the bottom message", async () => {
@@ -906,7 +906,7 @@ it("puts an item's price refusal beside that item's price, and its preselection'
   expect(field<HTMLElementTagNameMap["wt-input"]>(el, "item-1-price").error).toBe("Too cheap.");
   expect(field<HTMLElementTagNameMap["wt-input"]>(el, "item-0-price").error).toBe("");
   expect(el.shadowRoot!.querySelector('[data-test="items-error"]')).toBeNull();
-  expect(await bottomOf(el)).toBe(`Not allowed here. ${t("form.fix_fields")}`);
+  expect(await bottomOf(el)).toBe("Not allowed here.");
 });
 
 it.each([
@@ -920,12 +920,12 @@ it.each([
     const { el } = await mount({ value: addons, fieldErrors: { [path]: "Something is wrong." } });
 
     expect(text(el, "items-error")).toBe("Something is wrong.");
-    expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el)).toBe("");
     expectSaveQuiet(el);
 
     await type(el, "kitchen-name", "XTR");
     expect(text(el, "items-error")).toBe("Something is wrong.");
-    expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el)).toBe("");
     expect(saveOf(el).disabled).toBe(false);
   },
 );
@@ -989,7 +989,7 @@ it("ignores a drag whose row was removed mid-gesture, leaving the save's message
   await type(el, "name", "");
   await click(el, "save");
   expect(errorOf(el, "name")).toBe(t("extras.name_required"));
-  expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+  expect(await bottomOf(el)).toBe("");
 
   const firstRow = el.shadowRoot!.querySelector("tbody tr")!.getBoundingClientRect();
   document.dispatchEvent(
@@ -1003,7 +1003,7 @@ it("ignores a drag whose row was removed mid-gesture, leaving the save's message
   await el.updateComplete;
 
   expect(errorOf(el, "name")).toBe(t("extras.name_required"));
-  expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+  expect(await bottomOf(el)).toBe("");
   await type(el, "name", "Add-ons");
   await click(el, "save");
   expect(submitted[0]!.items.map((item) => item.id)).toEqual([EGG_ITEM, third.id]);
@@ -1482,7 +1482,7 @@ it("keeps a typed minimum of 0 as typed, and saves it as 0", async () => {
   expect(submitted[0]!.minPicks).toBe(0);
 });
 
-it("refuses a typed maximum of 0 beside the field and in the bottom message", async () => {
+it("refuses a typed maximum of 0 beside the field", async () => {
   const { el, host } = await mount({ value: addons });
   const submitted = record(host);
 
@@ -1491,7 +1491,7 @@ it("refuses a typed maximum of 0 beside the field and in the bottom message", as
 
   expect(submitted).toEqual([]);
   expect(errorOf(el, "max-picks")).toBe(t("extras.max_picks_zero"));
-  expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+  expect(await bottomOf(el)).toBe("");
   expect(t("extras.max_picks_zero")).toBe("Enter 1 or more, or leave it empty for no limit.");
 });
 
@@ -1882,7 +1882,7 @@ it("marks malformed portion input beside its field without crashing the form", a
   expect(field<HTMLElementTagNameMap["wt-input"]>(el, "item-0-portion").error).toBe(
     t("extras.portion_invalid"),
   );
-  expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+  expect(await bottomOf(el)).toBe("");
 });
 const PORTION = {
   staffName: "Staff unit",
@@ -2401,7 +2401,7 @@ it("shows a fresh refusal after the same fields were edited and submitted again"
   el.fieldErrors = { ...refused };
   await el.updateComplete;
   expect(errorOf(el, "kitchen-name")).toBe("Too long.");
-  expect(await bottomOf(el)).toBe("Not found. " + t("form.fix_fields"));
+  expect(await bottomOf(el)).toBe("Not found.");
   expect(saveOf(el).disabled).toBe(false);
 });
 
@@ -2642,7 +2642,7 @@ it("refuses to save a list holding a product with an Active variant, and saves o
 
   expect(submitted).toEqual([]);
   expect(text(el, "item-0-product-error")).toBe(t("extras.has_variants_remove"));
-  expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+  expect(await bottomOf(el)).toBe("");
   expect(saveOf(el).hasAttribute("disabled")).toBe(true);
 
   await click(el, "remove-item-0");

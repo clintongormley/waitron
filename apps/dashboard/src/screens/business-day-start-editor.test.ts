@@ -13,8 +13,6 @@ import { setLocale } from "../i18n/t.js";
 import "./business-day-start-editor.js";
 
 type Editor = LitElement & { api: DashboardApi; model: BusinessDayClockModel; readOnly: boolean };
-const fixFields = "Correct the highlighted fields to continue.";
-const fixFieldsEs = "Corrige los campos marcados para continuar.";
 export const clockModel = (): BusinessDayClockModel => ({
   clock: { timeZone: "Europe/Madrid", dayCutover: "05:00", cutoverChanges: [] },
   revision: 4,
@@ -212,13 +210,13 @@ it("invalidates a ready preview on draft or live-clock change", async () => {
   expect(save(el).disabled).toBe(true);
   expect(q<WtFormActions>(el, "wt-form-actions")!.error).toBeTruthy();
 });
-it("marks missing and malformed values beside each field and at the bottom", async () => {
+it("marks missing and malformed values beside their field", async () => {
   const { el } = await rig();
   await click(el, "change");
   await change(el, "dayCutover", "bad");
   await click(el, "save");
   expect(q<WtInput>(el, "[name=dayCutover]")!.error).toBeTruthy();
-  expect(q<WtFormActions>(el, "wt-form-actions")!.error).toBeTruthy();
+  expect(q<WtFormActions>(el, "wt-form-actions")!.error).toBe("");
   expect(save(el).disabled).toBe(true);
 });
 it("keeps a refused save retryable and preserves its action message through model refresh", async () => {
@@ -253,7 +251,7 @@ it("shows a server field refusal without disabling a retry", async () => {
   await ready(el);
   await click(el, "save");
   expect(q<WtInput>(el, "[name=dayCutover]")!.error).toBeTruthy();
-  expect(q<WtFormActions>(el, "wt-form-actions")!.error).toBeTruthy();
+  expect(q<WtFormActions>(el, "wt-form-actions")!.error).toBe("");
   expect(save(el).disabled).toBe(false);
 });
 it("shows the new draft's preview refusal after a failed Save of the previous draft", async () => {
@@ -273,7 +271,7 @@ it("shows the new draft's preview refusal after a failed Save of the previous dr
   expect(footer.error).toContain("This browser could not connect to Waitron.");
   await change(el, "dayCutover", "04:00");
   expect(q<WtInput>(el, "[name=dayCutover]")!.error).toBe("The start time is not valid.");
-  expect(footer.error).toBe(fixFields);
+  expect(footer.error).toBe("");
 });
 it("shows schedule conflicts and keeps Save disabled", async () => {
   const { el } = await rig({
@@ -1002,9 +1000,7 @@ it.each([
     expect(previews).toHaveBeenCalledTimes(1);
     await click(el, "save");
     expect(q<WtInput>(el, "[name=dayCutover]")!.error).toBe(message);
-    expect(q<WtFormActions>(el, "wt-form-actions")!.error).toBe(
-      locale === "es-ES" ? fixFieldsEs : fixFields,
-    );
+    expect(q<WtFormActions>(el, "wt-form-actions")!.error).toBe("");
     expect(previews).toHaveBeenCalledTimes(2);
     expect(q<WtInput>(el, "[name=dayCutover]")!.value).toBe("03:00");
     expect(save(el).variant).toBe("secondary");
@@ -1040,9 +1036,7 @@ it.each([
   await ready(el);
   await click(el, "save");
   expect(q<WtInput>(el, "[name=dayCutover]")!.error).toBe(message);
-  expect(q<WtFormActions>(el, "wt-form-actions")!.error).toBe(
-    locale === "es-ES" ? fixFieldsEs : fixFields,
-  );
+  expect(q<WtFormActions>(el, "wt-form-actions")!.error).toBe("");
 });
 it("puts a preview refusal naming the time under the field, without Retry", async () => {
   setLocale("en-GB");
@@ -1066,12 +1060,12 @@ it("puts a preview refusal naming the time under the field, without Retry", asyn
   await change(el, "dayCutover", "02:30");
   const message = "The clocks change on Sun 25 Oct. Save again from Mon 26 Oct, 02:30.";
   await expect.poll(() => q<WtInput>(el, "[name=dayCutover]")!.error).toBe(message);
-  expect(q<WtFormActions>(el, "wt-form-actions")!.error).toBe(fixFields);
+  expect(q<WtFormActions>(el, "wt-form-actions")!.error).toBe("");
   expect(q(el, "[data-test=preview-retry]")).toBeNull();
   expect(save(el).disabled).toBe(true);
   await change(el, "dayCutover", "02:45");
   expect(q<WtInput>(el, "[name=dayCutover]")!.error).toBe(message);
-  expect(q<WtFormActions>(el, "wt-form-actions")!.error).toBe(fixFields);
+  expect(q<WtFormActions>(el, "wt-form-actions")!.error).toBe("");
   await change(el, "dayCutover", "05:00");
   expect(q<WtInput>(el, "[name=dayCutover]")!.error).toBe("");
   expect(q<WtFormActions>(el, "wt-form-actions")!.error).toBe("");

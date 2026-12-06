@@ -370,9 +370,7 @@ export class AddToMenus extends LitElement {
       }}
     >
       ${this.open ? this.#body() : nothing}
-      <wt-form-actions
-        slot="footer"
-        .error=${choosing && this.#noneChosen ? t("form.fix_fields") : ""}
+      <wt-form-actions slot="footer"
         ><wt-button
           slot="cancel"
           variant="secondary"

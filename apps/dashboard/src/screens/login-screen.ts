@@ -566,11 +566,10 @@ export class LoginScreen extends LitElement {
             ? t(this.passkeyForgotten ? "login.passkey_forgotten" : "login.passkey_unknown")
             : codeMessage(this.errorKey, undefined, this.refusal?.params),
       );
-    const marked = Object.keys(fields).length > 0;
     const invalid = this.attempted ? Object.keys(this.#validate()) : [];
     return {
       fields,
-      bottom: [...new Set(messages), ...(marked ? [t("form.fix_fields")] : [])].join(" "),
+      bottom: [...new Set(messages)].join(" "),
       blocked: invalid.some((key) => shown.has(key)),
     };
   }

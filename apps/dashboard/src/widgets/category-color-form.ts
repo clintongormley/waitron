@@ -101,11 +101,7 @@ export class CategoryColorForm extends LitElement {
       Object.entries(this.#feedback.remaining(this.errors)).filter(([, message]) => message),
     );
     const action = saveActionState(this.#scope);
-    const bottom = this.#feedback.message(
-      errors,
-      new Set(errors.color ? ["color"] : []),
-      t("form.fix_fields"),
-    );
+    const bottom = this.#feedback.message(errors, new Set(errors.color ? ["color"] : []));
     return html`<wt-modal
       size="compact"
       .open=${this.open}

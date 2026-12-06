@@ -1046,9 +1046,7 @@ describe("printing a full invoice", () => {
     await chooseListed(el, OFFICE_PRINTER.id);
     printButton(el).click();
     await vi.waitFor(() => expect(chooser(el)?.error).toBe("That printer is unavailable."));
-    expect((await errorMessage(el))?.textContent).toBe(
-      "Correct the highlighted fields to continue.",
-    );
+    expect(await errorMessage(el)).toBeNull();
     expect(printButton(el).disabled).toBe(false);
     expect(el.shadowRoot!.querySelector("wt-dialog")!.open).toBe(true);
   });

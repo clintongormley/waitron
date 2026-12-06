@@ -111,7 +111,7 @@ describe.each(["light", "dark"] as const)("the patch dialog (%s)", (theme) => {
       await pick(el, "Salad");
       await type(el, "wt-input", "name", "");
       await press(el, "review");
-      expect(bottom(el)).toBe("Correct the fields marked on Salad to continue.");
+      expect(bottom(el)).toBe("Invalid fields in Salad.");
     }
     if (state === "review" || state === "refused" || state === "changed") {
       await press(el, "review");

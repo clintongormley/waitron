@@ -2959,10 +2959,7 @@ export class PrintersScreen extends LitElement {
       ></wt-input>
       <p>${t("printers.agent_host")}: ${agent.host ?? t("printers.not_reported")}</p>
       <p>${t("printers.last_seen")}: ${this.#timestamp(agent.lastSeenAt)}</p>
-      <wt-form-actions
-        slot="footer"
-        .error=${bottomMessage(this.#bluetoothRefusal(this.errorKey), nameError === "" ? null : t("form.fix_fields"))}
-      >
+      <wt-form-actions slot="footer" .error=${bottomMessage(this.#bluetoothRefusal(this.errorKey))}>
         <wt-button
           slot="cancel"
           .disabled=${this.submitting}
@@ -3760,7 +3757,6 @@ export class PrintersScreen extends LitElement {
       .error=${this.#detailEditFeedback.message(
         { ...errors, request: draft.error ?? undefined },
         new Set(Object.keys(errors).filter((field) => errors[field as keyof DetailEditErrors])),
-        t("form.fix_fields"),
       )}
     >
       <wt-button
@@ -5066,10 +5062,7 @@ export class PrintersScreen extends LitElement {
           }}
         ></wt-input>
       </div>
-      <wt-form-actions
-        slot="footer"
-        .error=${bottomMessage(this.#bluetoothRefusal(this.errorKey), nameError === "" ? null : t("form.fix_fields"))}
-      >
+      <wt-form-actions slot="footer" .error=${bottomMessage(this.#bluetoothRefusal(this.errorKey))}>
         <wt-button
           slot="cancel"
           data-test="cancel-printer-name"
@@ -5131,7 +5124,7 @@ export class PrintersScreen extends LitElement {
       </div>
       <wt-form-actions
         slot="footer"
-        .error=${bottomMessage(this.#bluetoothRefusal(this.pairErrorKey), pinError === "" ? null : t("form.fix_fields"))}
+        .error=${bottomMessage(this.#bluetoothRefusal(this.pairErrorKey))}
       >
         <wt-button
           slot="cancel"
@@ -5380,11 +5373,7 @@ export class PrintersScreen extends LitElement {
     const probeChecked = this.#probeFeedback.attempted ? this.#probeValidate() : {};
     const probeErrors = { ...this.probeRefused, ...probeChecked };
     const probeInvalid = Object.keys(probeChecked).length > 0;
-    const probeMessage = this.#probeFeedback.message(
-      { request: refusal(this.probeErrorKey) ?? undefined },
-      new Set(Object.keys(probeErrors)),
-      t("form.fix_fields"),
-    );
+    const probeMessage = refusal(this.probeErrorKey) ?? "";
     return html`<wt-modal
       size="wide"
       data-test="new-printer-modal"

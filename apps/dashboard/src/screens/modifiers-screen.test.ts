@@ -1603,10 +1603,12 @@ it("keeps a refused save in the form and puts the refusal beside the field it na
   const message = codeMessage("extras.invalid");
   await vi.waitFor(() => expect(form.fieldErrors.name).toBe(message));
   expect(form.open).toBe(true);
-  await vi.waitFor(async () => expect(await bottomOf(form)).toBe(t("form.fix_fields")));
-  expect(
-    (form.shadowRoot!.querySelector('[name="name"]') as unknown as { error: string }).error,
-  ).toBe(message);
+  await vi.waitFor(() =>
+    expect(
+      (form.shadowRoot!.querySelector('[name="name"]') as unknown as { error: string }).error,
+    ).toBe(message),
+  );
+  expect(await bottomOf(form)).toBe("");
   expect(
     form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>('[data-test="save"]')!
       .disabled,

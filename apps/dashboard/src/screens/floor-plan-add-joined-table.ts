@@ -332,7 +332,7 @@ export class FloorPlanAddJoinedTable extends LitElement {
       }
       <wt-form-actions
         slot="footer"
-        .error=${failing ? t("form.fix_fields") : this.noRoom ? t("floor_plan_editor.no_room") : ""}
+        .error=${!failing && this.noRoom ? t("floor_plan_editor.no_room") : ""}
         ><wt-button
           slot="cancel"
           variant="secondary"

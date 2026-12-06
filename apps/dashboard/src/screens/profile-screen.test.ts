@@ -1454,7 +1454,7 @@ describe("your profile — validation, refusals and the remaining actions", () =
     expect(field(el, fieldName).error).toBe(codeMessage(code));
   });
 
-  it("puts a taken display name beside its field, the generic sentence above Save, and clears the field when it is edited", async () => {
+  it("puts a taken display name beside its field and clears the field when it is edited", async () => {
     const saveProfile = vi.fn().mockRejectedValue({ code: "person.display_name_taken" });
     const { el } = await mount({ saveProfile });
     await editDetails(el);
@@ -1465,7 +1465,7 @@ describe("your profile — validation, refusals and the remaining actions", () =
     const message = codeMessage("person.display_name_taken");
     expect(field(el, "displayName").error).toBe(message);
     expect(field(el, "email").error).toBe("");
-    expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el)).toBe("");
 
     input(el, "displayName", "Alex Rivera");
     await flush(el);
@@ -1516,7 +1516,7 @@ describe("your profile — validation, refusals and the remaining actions", () =
   });
 });
 
-describe("your profile — errors at the bottom of the form, not above it", () => {
+describe("your profile — field errors and request refusals", () => {
   function field(el: ProfileScreen, name: string) {
     return el.shadowRoot!.querySelector<import("@waitron/ui").WtInput>(`wt-input[name=${name}]`)!;
   }
@@ -1543,7 +1543,7 @@ describe("your profile — errors at the bottom of the form, not above it", () =
     expect(api.changePin).not.toHaveBeenCalled();
     expect(field(el, "pin").error).toBe(codeMessage("pin.too_short"));
     expect(field(el, "pin").value).toBe("12");
-    expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el)).toBe("");
     expect(save(el).disabled).toBe(true);
     await vi.waitFor(() => expect(focused(el, "pin")).toBe(true));
 
@@ -1557,7 +1557,7 @@ describe("your profile — errors at the bottom of the form, not above it", () =
     input(el, "confirmPin", "4322");
     await flush(el);
     expect(field(el, "confirmPin").error).toBe(t("account.pin_mismatch"));
-    expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el)).toBe("");
     expect(save(el).disabled).toBe(true);
   });
 
@@ -1571,7 +1571,7 @@ describe("your profile — errors at the bottom of the form, not above it", () =
     await click(el, "save");
     expect(changePassword).toHaveBeenCalledTimes(1);
     expect(field(el, "password").error).toBe(codeMessage("password.too_short"));
-    expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el)).toBe("");
     expect(await nativeSaveDisabled(el)).toBe(false);
     await vi.waitFor(() => expect(focused(el, "password")).toBe(true));
 
@@ -1600,7 +1600,7 @@ describe("your profile — errors at the bottom of the form, not above it", () =
       await click(el, "save");
       expect(saveProfile).toHaveBeenCalledTimes(1);
       expect(field(el, name).error).toBe(codeMessage(code));
-      expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+      expect(await bottomOf(el)).toBe("");
       expect(await nativeSaveDisabled(el)).toBe(false);
       await vi.waitFor(() => expect(focused(el, name)).toBe(true));
     },
@@ -1639,7 +1639,7 @@ describe("your profile — errors at the bottom of the form, not above it", () =
     input(el, "setupCode", "000000");
     await click(el, "save");
     expect(field(el, "setupCode").error).toBe(codeMessage("totp.invalid"));
-    expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el)).toBe("");
     expect(await nativeSaveDisabled(el)).toBe(false);
 
     input(el, "setupCode", "123456");
@@ -1685,7 +1685,7 @@ describe("your profile — errors at the bottom of the form, not above it", () =
     await click(el, "save");
     // The code's own sentence speaks of a link; under a code field the screen says code.
     expect(field(el, "setupCode").error).toBe("Este código no es correcto o ya no es válido.");
-    expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el)).toBe("");
     expect(await nativeSaveDisabled(el)).toBe(false);
     await vi.waitFor(() => expect(focused(el, "setupCode")).toBe(true));
 
@@ -1709,7 +1709,7 @@ describe("your profile — errors at the bottom of the form, not above it", () =
       control.getAttribute("aria-describedby")!,
     )!;
     expect(described.textContent!.trim()).toBe("Ese idioma no está disponible. Elige otro.");
-    expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el)).toBe("");
     expect(await nativeSaveDisabled(el)).toBe(false);
     await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(language));
     await expectNoA11yViolations(host);
@@ -1804,7 +1804,7 @@ describe("your profile — errors at the bottom of the form, not above it", () =
     await flush(el);
   });
 
-  it("shows a refusal and the generic sentence together when a field breaks after it", async () => {
+  it("keeps a request refusal visible when a field breaks after it", async () => {
     const { el } = await mount({
       changePin: vi.fn().mockRejectedValue({ code: "server.internal" }),
     });
@@ -1816,7 +1816,7 @@ describe("your profile — errors at the bottom of the form, not above it", () =
     input(el, "pin", "");
     await flush(el);
     expect(field(el, "pin").error).toBe(t("form.pin_required"));
-    expect(await bottomOf(el)).toBe(`${codeMessage("server.internal")} ${t("form.fix_fields")}`);
+    expect(await bottomOf(el)).toBe(codeMessage("server.internal"));
     expect(save(el).disabled).toBe(true);
   });
 
@@ -1825,7 +1825,7 @@ describe("your profile — errors at the bottom of the form, not above it", () =
     await click(el, "change-pin");
     input(el, "pin", "12");
     await click(el, "save");
-    expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el)).toBe("");
     await click(el, "cancel");
     await click(el, "change-pin");
     expect(field(el, "pin").error).toBe("");

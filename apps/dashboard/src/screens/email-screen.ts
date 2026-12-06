@@ -334,7 +334,6 @@ export class EmailScreen extends LitElement {
                     request: error && !field ? codeMessage(error) : undefined,
                   },
                   new Set(field ? ["recipient"] : []),
-                  t("form.fix_fields"),
                 )}
               >
                 <wt-button

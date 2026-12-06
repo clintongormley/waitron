@@ -203,10 +203,7 @@ export class CategoryCreateForm extends LitElement {
           change: (color) => this.#change({ color }, "color"),
         })}
       </div>
-      <wt-form-actions
-        slot="footer"
-        .error=${this.#feedback.message(errors, marked, t("form.fix_fields"))}
-      >
+      <wt-form-actions slot="footer" .error=${this.#feedback.message(errors, marked)}>
         <wt-button
           slot="cancel"
           variant="secondary"

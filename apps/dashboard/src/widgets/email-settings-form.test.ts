@@ -463,9 +463,9 @@ it.each(diagnostics)(
     await vi.waitFor(() => expect(button(el, "test").disabled).toBe(false));
     const actions = el.shadowRoot!.querySelector("wt-form-actions")!;
     await actions.updateComplete;
-    expect(actions.error).toBe(target ? "Correct the highlighted fields to continue." : message);
+    expect(actions.error).toBe(target ? "" : message);
     await vi.waitFor(() =>
-      expect(actions.shadowRoot!.querySelectorAll("[role=alert]")).toHaveLength(1),
+      expect(actions.shadowRoot!.querySelectorAll("[role=alert]")).toHaveLength(target ? 0 : 1),
     );
     for (const key of ["server", "port", "user", "password", "from"]) {
       const control = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
@@ -560,9 +560,7 @@ it("renders a certificate refusal in Spanish beside the native server field", as
     "El certificado de este servidor de correo no es de confianza",
   );
   expect(server.shadowRoot!.querySelector("input")!.getAttribute("aria-invalid")).toBe("true");
-  expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe(
-    "Corrige los campos marcados para continuar.",
-  );
+  expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
 });
 
 it("clears a test-result field marker after another connection setting changes", async () => {

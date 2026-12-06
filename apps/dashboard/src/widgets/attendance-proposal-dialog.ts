@@ -408,9 +408,7 @@ export class AttendanceProposalDialog extends LitElement {
         .error=${attempted && errors.reason ? errors.reason : reasonRefusal}
         @wt-change=${(event: CustomEvent<{ value: string }>) => this.#edit(event, null, "reason")}
       ></wt-textarea>
-      <wt-form-actions
-        .error=${this.#feedback.message({ error }, new Set(invalid || reasonRefusal ? ["fields"] : []), t("form.fix_fields"))}
-      >
+      <wt-form-actions .error=${error}>
         <wt-button
           slot="cancel"
           data-cancel

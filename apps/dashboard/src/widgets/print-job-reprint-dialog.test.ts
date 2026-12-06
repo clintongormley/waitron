@@ -236,7 +236,7 @@ it("shows an unsuitable printer's refusal under the printer until another is cho
     expect(combobox(el)!.error).toBe(codeMessage("print_job.printer_unsuitable")),
   );
   const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
-  expect(await dialogMessageOf(dialog)).toBe(t("form.fix_fields"));
+  expect(await dialogMessageOf(dialog)).toBe("");
   expect(reprint(el).disabled).toBe(false);
   expect(reprint(el).loading).toBe(false);
   expect(reprinted).not.toHaveBeenCalled();

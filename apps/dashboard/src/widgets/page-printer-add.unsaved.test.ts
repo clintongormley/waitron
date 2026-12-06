@@ -203,7 +203,7 @@ it("focuses a missing name after Add and clears the messages for another discove
   await expect.poll(() => field.shadowRoot!.activeElement).toBe(input);
   expect(field.error).toBe(t("form.name_required"));
   const footer = dialog.shadowRoot!.querySelector("wt-form-actions")!;
-  expect(footer.error).toBe(t("form.fix_fields"));
+  expect(footer.error).toBe("");
   expect(app.api.registerPagePrinter).not.toHaveBeenCalled();
   app.suggestedName = "";
   app.entry = { ...entry, host: "10.0.0.57" };

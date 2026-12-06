@@ -59,7 +59,7 @@ it.each(
     copy.click();
     await form.updateComplete;
     expect(input.error).toBe(t("menus.name_taken"));
-    expect(form.shadowRoot!.querySelector("wt-form-actions")!.error).toBe(t("form.fix_fields"));
+    expect(form.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
     expect(copy.disabled).toBe(true);
     await expectNoA11yViolations(host);
     await page.screenshot({ path: `__screenshots__/a1172/${locale}-${theme}-${width}-taken.png` });

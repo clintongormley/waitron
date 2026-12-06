@@ -432,7 +432,7 @@ export class FloorPlanAddTables extends LitElement {
               ></wt-switch>
             </div>`
       }
-      <wt-form-actions slot="footer" .error=${failing ? t("form.fix_fields") : ""}
+      <wt-form-actions slot="footer"
         ><wt-button
           slot="cancel"
           variant="secondary"

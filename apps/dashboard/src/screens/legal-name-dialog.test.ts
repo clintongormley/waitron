@@ -125,7 +125,7 @@ it("an emptied name is marked under the field and at the bottom, and blocks Save
   await press(panel);
   expect(api.renameTaxpayer).not.toHaveBeenCalled();
   expect(input(panel).error).toBe(t("venue_details.required"));
-  expect(actions(panel).error).toBe(t("form.fix_fields"));
+  expect(actions(panel).error).toBe("");
   expect(save(panel).disabled).toBe(true);
   await type(panel, "New SL");
   expect(input(panel).error).toBe("");
@@ -156,7 +156,7 @@ for (const [reason, key] of [
         expected: "Issuer SL",
       });
       expect(input(panel).error).toBe(t(key));
-      expect(actions(panel).error).toBe(t("form.fix_fields"));
+      expect(actions(panel).error).toBe("");
       expect(save(panel).disabled).toBe(false);
       expect(dialog(panel).open).toBe(true);
       await type(panel, "New SL 2");

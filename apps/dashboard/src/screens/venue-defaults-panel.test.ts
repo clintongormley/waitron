@@ -241,7 +241,7 @@ it("sends only the changed takeaway rate, and changing it back quiets Save", asy
   expect(text(q(el, "[data-test=saved-defaultTakeawayVatRate]"))).toBe("21%");
 });
 
-it("puts a refused takeaway rate beside its field, with the generic sentence at the bottom", async () => {
+it("puts a refused takeaway rate beside its field, and leaves the footer quiet", async () => {
   setLocale("en-GB");
   const r = rig(TAKEAWAY);
   r.api.putVenueDefaults.mockRejectedValueOnce({
@@ -256,7 +256,7 @@ it("puts a refused takeaway rate beside its field, with the generic sentence at 
   expect(combo(el, "defaultTakeawayVatRate")!.error).toBe(
     "Choose the VAT when taken away for new products.",
   );
-  expect(bottom(el)).toBe("Correct the highlighted fields to continue.");
+  expect(bottom(el)).toBe("");
   expect(combo(el, "defaultTakeawayVatRate")!.value).toBe("4.00");
 });
 
@@ -758,7 +758,7 @@ it("a takeaway VAT refusal and its value survive a live read", async () => {
   await flush(el);
   expect(combo(el, "defaultTakeawayVatRate")!.value).toBe("0.00");
   expect(combo(el, "defaultTakeawayVatRate")!.error).toBe(t("menu_settings.takeaway_invalid"));
-  expect(bottom(el)).toBe(t("form.fix_fields"));
+  expect(bottom(el)).toBe("");
   expect(saveButton(el).disabled).toBe(false);
 });
 

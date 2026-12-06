@@ -863,7 +863,6 @@ export class MenuCustomerStyleDialog extends LitElement {
         ...(nameError ? ["name"] : []),
         ...(logoFieldError ? ["logoImage"] : []),
       ]),
-      t("form.fix_fields"),
     );
     const renaming = this.managing === "rename";
     const naming = this.copyName !== null;

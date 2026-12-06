@@ -229,7 +229,7 @@ describe("the schedule form's Schedule", () => {
     await press(el);
     expect(api.scheduleMenuPublication).not.toHaveBeenCalled();
     expect(field(el, "time").error).toBe("Choose a time.");
-    expect(await bottom(el)).toBe("Correct the highlighted fields to continue.");
+    expect(await bottom(el)).toBe("");
     expect(await actionState(el)).toEqual(held);
     await enter(el, "time", "12:00");
     expect(await actionState(el)).toEqual(ready);

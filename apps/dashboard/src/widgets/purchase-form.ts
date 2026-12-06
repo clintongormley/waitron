@@ -597,11 +597,7 @@ export class PurchaseForm extends LitElement {
     const validation = this.#feedback.validation(this.#validate());
     const s = saveActionState(this.#scope);
     const errors = this.#errors(validation);
-    const bottom = this.#feedback.message(
-      errors,
-      new Set(this.#fieldKeys(errors)),
-      t("form.fix_fields"),
-    );
+    const bottom = this.#feedback.message(errors, new Set(this.#fieldKeys(errors)));
     return html`
       <wt-dialog
         @keydown=${(e: KeyboardEvent) => submitOnEnter(e, this.shadowRoot!.querySelector<HTMLElement>("[data-test=confirm]"))}

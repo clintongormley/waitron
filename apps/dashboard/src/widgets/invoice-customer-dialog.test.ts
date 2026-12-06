@@ -228,7 +228,7 @@ describe.each([
     expect(findButton(el).variant).toBe("primary");
     await press(el);
     expect(taxField(el).error).toBe(words["invoice_customer.tax_id_invalid"]);
-    expect((await bottomLine(el))?.textContent?.trim()).toBe(words["form.fix_fields"]);
+    expect(await bottomLine(el)).toBeNull();
     expect(find).not.toHaveBeenCalled();
     await expect.poll(() => taxField(el).shadowRoot!.activeElement?.tagName).toBe("INPUT");
     expect(findButton(el).disabled).toBe(true);
@@ -333,7 +333,7 @@ describe.each([
     await type(el, "12345678Z");
     await press(el);
     await expect.poll(() => taxField(el).error).toBe(words["invoice_customer.tax_id_invalid"]);
-    expect((await bottomLine(el))?.textContent?.trim()).toBe(words["form.fix_fields"]);
+    expect(await bottomLine(el)).toBeNull();
     expect(findButton(el).disabled).toBe(false);
   });
 

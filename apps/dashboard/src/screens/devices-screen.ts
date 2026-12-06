@@ -2041,7 +2041,6 @@ export class DevicesScreen extends LitElement {
     const epoch = this.#pairEpoch;
     const settings = this.pairStep === "settings";
     const errors = settings ? this.#pairErrors() : { name: "", profile: "" };
-    const marked = Object.values(errors).some((error) => error !== "");
     const own = this.#ownErrors();
     const blocked = Object.values(own).some((error) => error !== "");
     return html`<wt-modal
@@ -2061,7 +2060,7 @@ export class DevicesScreen extends LitElement {
       <wt-form-actions
         slot="footer"
         data-test="pair-actions"
-        .error=${bottomMessage(refusal(this.pairError), marked ? t("form.fix_fields") : null)}
+        .error=${refusal(this.pairError) ?? ""}
       >
         <wt-button
           slot="cancel"
@@ -2095,7 +2094,6 @@ export class DevicesScreen extends LitElement {
     const own = this.#editOwnErrors();
     const blocked = Object.values(own).some((error) => error !== "");
     const save = this.#editSaveState();
-    const marked = Object.values(errors).some((error) => error !== "");
     const profile = this.deviceProfiles.find((p) => p.id === form.profileId);
     const kitchen = this.#sharedDisplay(form.profileId);
     return html`<wt-modal
@@ -2206,11 +2204,7 @@ export class DevicesScreen extends LitElement {
       <wt-form-actions
         slot="footer"
         data-test="edit-actions"
-        .error=${bottomMessage(
-          refusal(this.editError),
-          refusal(this.readerReadError),
-          marked ? t("form.fix_fields") : null,
-        )}
+        .error=${bottomMessage(refusal(this.editError), refusal(this.readerReadError))}
       >
         <wt-button
           slot="cancel"

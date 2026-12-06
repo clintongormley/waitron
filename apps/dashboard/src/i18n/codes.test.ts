@@ -795,6 +795,15 @@ it.each([
   }
 });
 
+it.each([
+  ["en", "The translation could not be saved."],
+  ["es-ES", "No se pudo guardar la traducción."],
+  ["ca-ES", "No s’ha pogut desar la traducció."],
+  ["ca-ES-valencia", "No s’ha pogut guardar la traducció."],
+] as const)("names a refused translation in %s", (locale, sentence) => {
+  expect(codeMessage("content.translation_refused", locale)).toBe(sentence);
+});
+
 it("says a card reader the provider did not remove is switched off, in English and Spanish", () => {
   expect(codeMessage("reader.unpair_failed", "en")).toBe(
     "The card provider didn't confirm the removal, so the card reader is switched off.",

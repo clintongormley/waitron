@@ -291,7 +291,7 @@ describe("person-form", () => {
     expect(event.detail.telephone).toBe("+34 612-345-678");
   });
 
-  it("explains every missing required field under it, with one message at the bottom of the form and Save disabled", async () => {
+  it("explains missing required fields inline, leaves the footer quiet and disables Save", async () => {
     const { el } = await mountForm({ open: true });
     change(el, "telephone", "+34 600 000 000");
     await el.updateComplete;
@@ -305,7 +305,7 @@ describe("person-form", () => {
       t("form.display_name_required"),
       t("form.email_required"),
     ]);
-    expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el)).toBe("");
     expect(confirmOf(el).hasAttribute("disabled")).toBe(true);
     expect(el.shadowRoot!.querySelector("wt-form-error-summary")).toBeNull();
   });
@@ -361,7 +361,7 @@ describe("person-form server refusals", () => {
     await el.updateComplete;
     const message = codeMessage("person.display_name_taken");
     expect(fieldError(el, "display-name")).toBe(message);
-    expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el)).toBe("");
     expect(await confirmDisabled(el)).toBe(false);
 
     change(el, "display-name", "Ada L");
@@ -395,7 +395,7 @@ describe("person-form server refusals", () => {
       el.error = code;
       await el.updateComplete;
       expect(fieldError(el, testId)).toBe(codeMessage(code));
-      expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+      expect(await bottomOf(el)).toBe("");
       expect(await confirmDisabled(el)).toBe(false);
 
       change(el, testId, testId === "email" ? "ada.l@example.com" : "");
@@ -413,7 +413,7 @@ describe("person-form server refusals", () => {
     el.error = "profile.invalid";
     await el.updateComplete;
     expect(fieldError(el, "last-names")).toBe(codeMessage("profile.invalid"));
-    expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el)).toBe("");
     expect(await confirmDisabled(el)).toBe(false);
   });
 
@@ -458,7 +458,7 @@ describe("person-form server refusals", () => {
     expect(created).toBe(false);
     expect(fieldError(el, "display-name")).toBe(message);
     expect(fieldError(el, "email")).toBe(t("form.email_required"));
-    expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el)).toBe("");
   });
 
   it("still sends an Add whose own checks pass, for the server to judge the name again", async () => {
@@ -500,7 +500,7 @@ describe("person-form server refusals", () => {
     const message = codeMessage("person.display_name_taken");
     expect(displayName(el)).toBe("Ada");
     expect(fieldError(el, "display-name")).toBe(message);
-    expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el)).toBe("");
   });
 });
 
@@ -582,10 +582,10 @@ describe("person-form validation and keyboard submit", () => {
     expect(await bottomOf(el)).toBe(codeMessage("connection.failed"));
     confirmOf(el).click();
     await el.updateComplete;
-    expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el)).toBe("");
   });
 
-  it("shows a refusal and the generic sentence together when both apply", async () => {
+  it("keeps the request refusal in the footer alongside inline field errors", async () => {
     const { el } = await mountForm({ open: true });
     change(el, "telephone", "+34 600 000 000");
     await el.updateComplete;
@@ -593,7 +593,7 @@ describe("person-form validation and keyboard submit", () => {
     await el.updateComplete;
     el.error = "server.internal";
     await el.updateComplete;
-    expect(await bottomOf(el)).toBe(`${codeMessage("server.internal")} ${t("form.fix_fields")}`);
+    expect(await bottomOf(el)).toBe(codeMessage("server.internal"));
   });
 
   it("starts again when reopened: no messages, Create quiet until an edit and then working", async () => {

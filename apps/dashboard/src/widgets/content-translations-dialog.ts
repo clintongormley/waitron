@@ -1132,10 +1132,7 @@ export class ContentTranslationsDialog extends LitElement {
               }`
           : nothing
       }
-      <wt-form-actions
-        slot="footer"
-        .error=${[this.attempted && (faults.length || this.#window()?.hasRejectedEdits) ? t("form.fix_fields") : "", this.actionError].filter(Boolean).join(" ")}
-      >
+      <wt-form-actions slot="footer" .error=${this.actionError}>
         ${
           this.uncertain
             ? html`<wt-button

@@ -279,10 +279,12 @@ describe("what the holding form reads", () => {
     type(root, "current-password", "x");
     await el.signIn();
     el.refuse({ code: "password.invalid", status: 401 });
-    expect(el.marked).toBe(true);
+    await el.updateComplete;
+    expect(field(root, "current-password")!.error).toBe(codeMessage("password.invalid"));
     expect(el.invalid).toBe(false);
     type(root, "current-password", "y");
-    expect(el.marked).toBe(false);
+    await el.updateComplete;
+    expect(field(root, "current-password")!.error).toBe("");
   });
 });
 

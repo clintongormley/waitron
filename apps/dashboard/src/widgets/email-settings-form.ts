@@ -2,7 +2,6 @@ import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   baseStyles,
-  bottomMessage,
   draftScopeFor,
   focusFirstInvalid,
   FormFeedback,
@@ -295,11 +294,7 @@ export class EmailSettingsForm extends LitElement {
   override render(): TemplateResult {
     const errors = this.#feedback.attempted ? this.#errors() : new Set<Field>(),
       save = saveActionState(this.#scope);
-    const marked = errors.size > 0 || !!this.refusal?.field;
-    const error = bottomMessage(
-      marked ? t("form.fix_fields") : null,
-      this.refusal && !this.refusal.field ? codeMessage(this.refusal.code) : null,
-    );
+    const error = this.refusal && !this.refusal.field ? codeMessage(this.refusal.code) : "";
     return html`${this.settings?.hasAuthentication ? html`<p>${t("email.settings.fresh_authentication")}</p>` : nothing}
       <div class="fields">
         ${this.#field("server", errors)}

@@ -708,9 +708,7 @@ describe("staff-screen", () => {
     await form(el).updateComplete;
     const email = form(el).shadowRoot!.querySelector("[data-test=email]")!;
     expect(email.getAttribute("error")).toBe(codeMessage("person.email_taken", "es-ES"));
-    const banner = await formErrorText(el);
-    expect(banner).toBe(t("form.fix_fields"));
-    expect(banner).not.toContain("person.email_taken");
+    expect(await formErrorText(el)).toBeUndefined();
     expect(await nativeDisabled(form(el), "confirm")).toBe(false);
   });
 

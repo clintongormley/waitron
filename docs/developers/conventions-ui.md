@@ -90,11 +90,11 @@ exceptions and leaves its listed product fixes open.
 
 ## New or changed forms use the shared UI contract in `docs/developers/design-system.md` → Forms
 
-Mark required fields. An attempted invalid submission explains the error beside each invalid field.
-A long form also says what failed in one localized line directly above the buttons. The summary
-belongs only there (owner, 2026-09-28), in the footer when it holds the buttons (owner, 2026-10-17,
-A849). For a short form, the field errors provide the explanation (owner, 2026-12-06, A1888,
-updating C97). The action stays disabled until the form's own checks pass. A form that saves opens
+Mark required fields visibly. On an invalid submission, explain each error beside its field and
+keep the action disabled until the form's checks pass. On a long form, include the number of invalid
+fields in one localized line above the buttons (owner, 2026-12-06, A1888). The footer also reports a
+request refusal that has no field to mark. Use the `wt-form-actions` in the footer slot when the
+dialog has one (owner, 2026-10-17, A849). A form that saves opens
 with that action quiet (`secondary`) and disabled until its draft changes (owner decision,
 2026-10-07, A331: "open a form with the Save button transparent (and disabled?). but as soon as you
 make a change, make the Save button active/blue"; how, and the exceptions:

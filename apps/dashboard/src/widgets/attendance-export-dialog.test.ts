@@ -121,7 +121,7 @@ it("marks every invalid field only after submission and focuses the first, then 
   expect(el.shadowRoot!.querySelector<WtButton>("[data-test=export-download]")!.disabled).toBe(
     true,
   );
-  expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).not.toBe("");
+  expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
   await expect
     .poll(
       () =>

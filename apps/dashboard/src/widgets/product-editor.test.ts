@@ -1055,7 +1055,7 @@ it("shows a refused unit beside the price's own error on the price field once th
     `${t("editor.price_invalid")} That unit is gone`,
   );
   // Both stand under the price field, so the sentence above Save only points at it.
-  expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+  expect(await bottomOf(el)).toBe("");
   await input(el, "unit-price", "4.50");
   expect(priceInput(el).error).toBe("That unit is gone");
 });
@@ -1382,7 +1382,7 @@ it("explains missing required fields together and retains entered values", async
   expect(submit).not.toHaveBeenCalled();
   expect(errorOf(el, "name")).toBe(t("editor.name_required"));
   expect(errorOf(el, "unit-price")).toBe(t("editor.price_invalid"));
-  expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+  expect(await bottomOf(el)).toBe("");
   expect(el.shadowRoot!.querySelector("wt-form-error-summary")).toBeNull();
   expect(
     (el.shadowRoot!.querySelector("[name=unit-price]") as HTMLElement & { value: string }).value,
@@ -1418,7 +1418,7 @@ it("on an invalid submission focuses the first invalid field and disables Save",
 
   expect(errorOf(el, "name")).toBe("");
   expect(errorOf(el, "unit-price")).toBe(t("editor.price_invalid"));
-  expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+  expect(await bottomOf(el)).toBe("");
   expect(saveButton(el).hasAttribute("disabled")).toBe(true);
   await expect.poll(() => el.shadowRoot!.activeElement?.getAttribute("name")).toBe("unit-price");
 });
@@ -1511,7 +1511,7 @@ it("puts a refusal for a folded field under it, opening its section, until that 
   await expect
     .poll(() => el.shadowRoot!.activeElement?.getAttribute("name"))
     .toBe("description-en");
-  expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+  expect(await bottomOf(el)).toBe("");
   expect(saveButton(el).disabled).toBe(false);
 
   await input(el, "name", "Large coffee");
@@ -1580,7 +1580,7 @@ it.each([["product-course", "courseId"]])(
       box.shadowRoot!.getElementById(select.getAttribute("aria-describedby")!)!.textContent,
     ).toBe("That one is gone");
     await expect.poll(() => el.shadowRoot!.activeElement?.getAttribute("name")).toBe(name);
-    expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el)).toBe("");
     expect(saveButton(el).disabled).toBe(false);
 
     await chooseOption(box, "");
@@ -1626,7 +1626,7 @@ it("keeps a refused translation for a language the form does not show in the bot
   expect(saveButton(el).hasAttribute("disabled")).toBe(false);
 });
 
-it("shows the refusal and the generic sentence together when both apply", async () => {
+it("keeps a request refusal visible alongside an inline error", async () => {
   const { el } = await mountWidget<ProductEditor>("dashboard-product-editor", {
     open: true,
     value: product,
@@ -1635,7 +1635,8 @@ it("shows the refusal and the generic sentence together when both apply", async 
   });
   el.fieldErrors = { active: "Those extras lists still offer it", "kitchen-name": "Too long" };
   await el.updateComplete;
-  expect(await bottomOf(el)).toBe(`Those extras lists still offer it ${t("form.fix_fields")}`);
+  expect(await bottomOf(el)).toBe("Those extras lists still offer it");
+  expect(errorOf(el, "kitchen-name")).toBe("Too long");
 });
 
 it("starts again when reopened: no messages and Save quiet", async () => {
@@ -2913,7 +2914,7 @@ it("shows a refused colour under the chooser, puts focus there, and drops it onc
   await el.updateComplete;
   const message = () => colourChooser(el).error;
   expect(message()).toBe("That colour is refused");
-  expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+  expect(await bottomOf(el)).toBe("");
   const field = colourChooser(el);
   expect(field.shadowRoot!.querySelector('[role="combobox"]')!.getAttribute("aria-invalid")).toBe(
     "true",
@@ -3088,7 +3089,7 @@ it("puts a refused category under the path and focuses it, until another is chos
   const link = await categoryField(el);
   expect(link.error).toBe("That category is gone");
   await expect.poll(() => el.shadowRoot!.activeElement).toBe(link);
-  expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+  expect(await bottomOf(el)).toBe("");
   await chooseOption(link, "c-plates");
   await el.updateComplete;
   expect(link.error).toBe("");
@@ -3585,7 +3586,7 @@ it("puts a refusal of the ordering under its choice group, focusing it, until an
   expect(
     el.shadowRoot!.activeElement!.shadowRoot!.activeElement?.getAttribute("aria-checked"),
   ).toBe("true");
-  expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+  expect(await bottomOf(el)).toBe("");
 
   await pickOrdering(el, "not_sold_separately");
   expect(field.error).toBe("");
@@ -6043,7 +6044,7 @@ it("shows a refused takeaway rate under its field, not again above Save", async 
   el.fieldErrors = { "takeaway-tax": "Refused" };
   await el.updateComplete;
   expect(errorOf(el, "takeaway-tax")).toBe("Refused");
-  expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+  expect(await bottomOf(el)).toBe("");
 });
 
 it("says a refused takeaway rate above Save where the area charges no takeaway VAT", async () => {
@@ -7057,7 +7058,7 @@ it("opens Details for a refused allergen kind, marks the picker and allows retry
       .shadowRoot!.querySelector("dashboard-product-nutrition-picker")!
       .shadowRoot!.querySelector("#allergens-error")!.textContent,
   ).toBe("Choose which cereals");
-  expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+  expect(await bottomOf(el)).toBe("");
   expect(saveButton(el).disabled).toBe(false);
   el.shadowRoot!.querySelector("dashboard-product-nutrition-picker")!.dispatchEvent(
     new CustomEvent("wt-nutrition-change", {

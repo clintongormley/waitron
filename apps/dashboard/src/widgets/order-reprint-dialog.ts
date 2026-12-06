@@ -317,10 +317,7 @@ export class OrderReprintDialog extends LitElement {
             >`
           : nothing
       }
-      <wt-form-actions
-        slot="footer"
-        .error=${this.printerError ? t("form.fix_fields") : (this.error ?? "")}
-      >
+      <wt-form-actions slot="footer" .error=${this.error ?? ""}>
         ${
           invoice && this.mode !== "choose"
             ? html`<wt-button

@@ -3980,10 +3980,10 @@ render-before-focus work for forms that repeat it. Reset it when the form resets
 bring back only that key's dismissal when the form has more than one refusal property, and ask
 `shows(key)` whether a key is still shown. Preserve field mapping,
 validation, message precedence and direct `updated()` focus behavior when adopting it.
-Use `message(errors, fieldKeys, fixFields)` to assemble the bottom message. Pass the messages
-already selected by your form, the keys marked beside fields, and the translated line for a long
-form or an empty string for a short form. It keeps refusals shown only at the bottom in entry
-order. Leave a table's own message out of `errors` when the table already shows it.
+Use `message(errors, fieldKeys)` in a short form. Pass the errors your form has selected and
+mark the keys the form already shows. The footer keeps unplaced refusals in entry order. Leave a
+table's own message out of `errors` when the table already shows it. Older callers may still pass
+a translated line as the third argument.
 `bottomMessage` joins message strings; `formMessage` renders them.
 
 Field errors wrap within the control's existing width without widening it. An intrinsic-width
@@ -4137,9 +4137,7 @@ page, also shows one localized line above the buttons that says what failed, for
 - the primary action works until the first submission (for a form that saves, once its draft has
   changed — below). If that
   submission is invalid, pass a plain-language sentence to each invalid field's `error` property.
-  In a long form, pass one localized summary to `wt-form-actions`'s `error` property so it appears
-  directly above the buttons and is announced. Move focus to the first invalid field with
-  `focusFirstInvalid(form)`, passing the
+  Move focus to the first invalid field with `focusFirstInvalid(form)`, passing the
   shadow root when it holds only the form, and the form or dialog element when the shadow root
   holds more (a table, other panels), so focus cannot land on a marked control elsewhere on the
   page, and keep the entered values;
@@ -4158,11 +4156,11 @@ page, also shows one localized line above the buttons that says what failed, for
   field (owner, 2026-09-29, C62). A refusal that names no field the form shows (a
   network failure, a conflict, a field in a language the form does not show) goes in the bottom
   message instead, until the operator submits again;
-- show a refusal that names no field in the bottom message. A short form shows field errors beside
-  the field. A long form can show both a request refusal and a summary of its marked fields, one
-  after the other. The Patch live menu window adds,
-  last, the sentences saying how many changes a newer live version dropped or a removed content
-  language cut, so they are seen however far down its form the person is working;
+- on a short form, put each field's error beside it. On a long form, also give the number of
+  invalid fields in one line above the buttons (owner, 2026-12-06, A1888). Bring a refusal that names
+  no displayed field to `wt-form-actions` so its own sentence is visible and announced. The Patch
+  live menu window adds the sentences about changes a newer version or a removed content language
+  dropped;
 - a folded section (`wt-disclosure`) holding an invalid field opens on a failed submission — every
   fold around it, when folds nest — so the focus lands on the field;
 - reopening or resetting a form starts it again: no messages; a form that saves (below) has its

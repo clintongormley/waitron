@@ -7,7 +7,6 @@ import {
   cleanupWidgets,
   dialogClosed,
   dialogMessageOf,
-  expectMessageAboveButtons,
   mountWidget,
 } from "../widgets/test-helpers.js";
 import "./upgrade-settings-dialog.js";
@@ -83,11 +82,7 @@ it("validates a partial pair and a short window, then saves an explicitly cleare
   await userEvent.click(save(dialog));
   await expect.poll(() => field(dialog, "end").error).toBe("Enter an end time.");
   expect(save(dialog).disabled).toBe(true);
-  await expectMessageAboveButtons(
-    dialog,
-    save(dialog),
-    "Correct the highlighted fields to continue.",
-  );
+  expect(await dialogMessageOf(dialog)).toBe("");
   await edit(dialog, "end", "03:59");
   await expect.poll(() => field(dialog, "end").error).toBe("Allow at least 60 minutes.");
   expect(save(dialog).disabled).toBe(true);

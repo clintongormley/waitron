@@ -901,9 +901,7 @@ describe("staged translation dialog", () => {
       expect(field(el, "one").shadowRoot!.activeElement?.tagName).toBe("INPUT"),
     );
     expect(api.saveContentTranslations).not.toHaveBeenCalled();
-    expect(q<HTMLElementTagNameMap["wt-form-actions"]>(el, "wt-form-actions")!.error).toBe(
-      t("form.fix_fields"),
-    );
+    expect(q<HTMLElementTagNameMap["wt-form-actions"]>(el, "wt-form-actions")!.error).toBe("");
   });
   it("keeps a field refusal retryable, preserves text and clears only that field's message on edit", async () => {
     const save = vi

@@ -193,7 +193,7 @@ it("rechecks invalid name submissions, focuses the field, keeps values and reset
   changeField(el, "internalName", " ");
   await el.updateComplete;
   expect(field(el, "internalName").error).toBe(t("sections.internal_name_required"));
-  expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+  expect(await bottomOf(el)).toBe("");
   expect(saveButton(el).disabled).toBe(true);
   el.open = false;
   await el.updateComplete;
@@ -238,7 +238,7 @@ it("keeps a non-field refusal retryable until the next submission", async () => 
   await el.updateComplete;
   saveButton(el).click();
   await el.updateComplete;
-  expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+  expect(await bottomOf(el)).toBe("");
 });
 it("clears translation refusals on retry without discarding other language values", async () => {
   const el = await detailsForm();
@@ -250,7 +250,7 @@ it("clears translation refusals on retry without discarding other language value
   expect(field(el, "names-es").invalid).toBe(true);
   expect(field(el, "names-en").invalid).toBe(false);
   expect(field(el, "names-en").value).toBe("Something to drink");
-  expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+  expect(await bottomOf(el)).toBe("");
   changeField(el, "internalName", "Drinks bar");
   await el.updateComplete;
   expect(field(el, "names-es").invalid).toBe(true);

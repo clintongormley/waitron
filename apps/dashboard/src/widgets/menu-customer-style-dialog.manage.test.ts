@@ -142,7 +142,7 @@ it("shows a rename refusal about the name beside the name field and keeps the ty
   await expect.element(nameField()).toHaveAttribute("aria-invalid", "true");
   await expect.element(page.getByText(codeMessage("customer_menu.style_name_taken"))).toBeVisible();
   await expect.element(nameField()).toHaveValue("Default");
-  expect(await messageOf(el)).toBe("Correct the highlighted fields to continue.");
+  expect(await messageOf(el)).toBe("");
 });
 
 it("shows a rename refusal that names no field at the bottom", async () => {
@@ -337,7 +337,7 @@ it("shows a new style's name refusal beside its name field and keeps the typed n
   await expect.element(nameField()).toHaveAttribute("aria-invalid", "true");
   await expect.element(page.getByText(codeMessage("customer_menu.style_name_taken"))).toBeVisible();
   await expect.element(nameField()).toHaveValue("Default");
-  expect(await messageOf(el)).toBe("Correct the highlighted fields to continue.");
+  expect(await messageOf(el)).toBe("");
   expect(saveCustomerStyle).toHaveBeenCalledExactlyOnceWith(
     "menu",
     "terrace",

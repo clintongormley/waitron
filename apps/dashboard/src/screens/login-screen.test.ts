@@ -651,7 +651,7 @@ describe("login-screen", () => {
       "wt-input[name=one-time-code]",
     )!;
     expect(factor.error).toBe(t("form.factor_required"));
-    expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el)).toBe("");
   });
 
   it("starts conditional passkey autofill on the first email screen", async () => {
@@ -1024,7 +1024,7 @@ describe("login-screen", () => {
     });
   });
 
-  it("explains a missing or malformed email under the field and above the action", async () => {
+  it("explains a missing or malformed email under the field", async () => {
     const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api: stubApi() });
     const field = el.shadowRoot!.querySelector("wt-input") as HTMLElement & { error: string };
     const go = el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(
@@ -1036,7 +1036,7 @@ describe("login-screen", () => {
     go.click();
     await el.updateComplete;
     expect(field.error).toBe(t("form.email_required"));
-    expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el)).toBe("");
 
     field.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "not-an-email" } }));
     go.click();
@@ -1181,7 +1181,7 @@ describe("login-screen", () => {
       el.shadowRoot!.querySelector<import("@waitron/ui").WtInput>("wt-input[name=new-pin]")!.error,
     ).toBe(t("form.pin_required"));
     expect(el.shadowRoot!.querySelector("wt-input[name=confirm-pin]")).toBeNull();
-    expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el)).toBe("");
   });
 
   it("does not fetch the roster on connect", async () => {
@@ -1242,7 +1242,10 @@ describe("login-screen", () => {
       el.shadowRoot!.querySelector<HTMLElement>("[data-test=submit]")!.click();
       await flush(el);
       const errors = () => bottomOf(el);
-      expect(await errors()).not.toBe("");
+      expect(await errors()).toBe(password ? t("login.failed") : "");
+      expect(el.shadowRoot!.querySelector<WtInput>("wt-input:not([readonly])")!.error).toBe(
+        password ? "" : t("form.password_required"),
+      );
 
       el.shadowRoot!.querySelector<HTMLElement>("[data-test=change-account]")!.click();
       await el.updateComplete;
@@ -1973,7 +1976,7 @@ describe("login-screen: emailed account links", () => {
     expect(api.completeAccountAction).not.toHaveBeenCalled();
     expect(field(el, "new-password").error).toBe(codeMessage("password.too_short"));
     expect(field(el, "new-pin").error).toBe(codeMessage("pin.too_short"));
-    expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el)).toBe("");
   });
 
   it("completes an account once when Set password is pressed twice", async () => {
@@ -2013,7 +2016,7 @@ describe("login-screen: emailed account links", () => {
       "beside the new password",
       "password.too_short",
       codeMessage("password.too_short", "es-ES"),
-      t("form.fix_fields", "es-ES"),
+      "",
     ],
     [
       "only at the bottom",
@@ -3049,7 +3052,7 @@ describe("login-screen: passkey autofill on the email step", () => {
   });
 });
 
-describe("login-screen: errors at the bottom of the form, not above it", () => {
+describe("login-screen: field errors and request refusals", () => {
   type Form = {
     name: string;
     open: () => Promise<LoginScreen>;
@@ -3143,7 +3146,7 @@ describe("login-screen: errors at the bottom of the form, not above it", () => {
       click(el, form.action);
       await flush(el);
       expect(field(el, form.field).error).toBe(form.message);
-      expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+      expect(await bottomOf(el)).toBe("");
       expect(action(el, form.action).disabled).toBe(true);
       expect(field(el, form.field).value).toBe(form.bad);
       await vi.waitFor(() =>
@@ -3161,7 +3164,7 @@ describe("login-screen: errors at the bottom of the form, not above it", () => {
       input(el, form.field, form.bad);
       await el.updateComplete;
       expect(field(el, form.field).error).toBe(form.message);
-      expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+      expect(await bottomOf(el)).toBe("");
       expect(action(el, form.action).disabled).toBe(true);
     },
   );
@@ -3216,7 +3219,7 @@ describe("login-screen: errors at the bottom of the form, not above it", () => {
     async (refusal) => {
       const el = await refusal.open();
       expect(field(el, refusal.field).error).toBe(codeMessage(refusal.code));
-      expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+      expect(await bottomOf(el)).toBe("");
       expect(await nativeDisabled(el, refusal.action)).toBe(false);
       await vi.waitFor(() =>
         expect(field(el, refusal.field).shadowRoot!.activeElement).toBe(
@@ -3239,7 +3242,7 @@ describe("login-screen: errors at the bottom of the form, not above it", () => {
     click(el, "setup-passkey");
     await flush(el);
     expect(field(el, "one-time-code").error).toBe(codeMessage("totp.invalid"));
-    expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el)).toBe("");
     expect(await nativeDisabled(el, "setup-passkey")).toBe(true);
     input(el, "one-time-code", "654321");
     await el.updateComplete;
@@ -3338,14 +3341,14 @@ describe("login-screen: errors at the bottom of the form, not above it", () => {
     expect(action(el, "setup-passkey").disabled).toBe(false);
   });
 
-  it("shows a refusal and the generic sentence together when a field breaks after it", async () => {
+  it("keeps a request refusal visible when a field breaks after it", async () => {
     const { el } = await signInWithPassword({
       login: vi.fn().mockRejectedValue({ code: "server.internal" }),
     });
     input(el, "password", "");
     await el.updateComplete;
     expect(field(el, "password").error).toBe(t("form.password_required"));
-    expect(await bottomOf(el)).toBe(`${codeMessage("server.internal")} ${t("form.fix_fields")}`);
+    expect(await bottomOf(el)).toBe(codeMessage("server.internal"));
     expect(action(el, "submit").disabled).toBe(true);
   });
 

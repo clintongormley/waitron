@@ -144,8 +144,7 @@ save would be refused `extras.product_has_variants`. Its active variants follow 
 order. Each uses its paired staff name, the parent's unit and the variant's effective unit price.
 A row already on the list whose product has an
 Active variant says the same under its name, with "Remove it from this list.", as soon as the form
-opens; a save is then refused beside that row and in the bottom message, and Save stays disabled
-until the row is removed. The menu's own saves refuse to build that state (below), so the
+opens. The error stays beside the row and Save stays disabled until the row is removed. The menu's own saves refuse to build that state (below), so the
 mark is for rows written some other way.
 
 ## Ordering and stored facts

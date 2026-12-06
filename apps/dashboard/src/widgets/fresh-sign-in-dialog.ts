@@ -171,7 +171,7 @@ export class FreshSignInDialog extends LitElement {
               ></dashboard-fresh-sign-in>
               <wt-form-actions
                 slot="footer"
-                .error=${[this.refusal, signIn?.notice, signIn?.marked ? t("form.fix_fields") : ""].filter(Boolean).join(" ")}
+                .error=${[this.refusal, signIn?.notice].filter(Boolean).join(" ")}
               >
                 <wt-button
                   slot="cancel"

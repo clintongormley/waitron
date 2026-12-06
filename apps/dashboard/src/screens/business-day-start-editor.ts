@@ -474,7 +474,6 @@ export class BusinessDayStartEditor extends LitElement {
       this.#feedback.message(
         { action: this.actionError || reopenMessage, dayCutover: fieldError },
         new Set(fieldError ? ["dayCutover"] : []),
-        t("form.fix_fields"),
       ) || (preview?.conflictCount ? t("business_day.conflicts_block_save") : "");
     const generation = this.#generation;
     const active = () => this.isConnected && generation === this.#generation;

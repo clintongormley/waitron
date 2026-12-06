@@ -453,7 +453,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
                   this.#editCloseGrace(event.detail.value, close.graceDays);
                 }}
               ></wt-number-stepper>
-              <wt-form-actions .error=${error ? t("form.fix_fields") : this.closeGraceError}>
+              <wt-form-actions .error=${this.closeGraceError}>
                 <wt-button
                   data-save-close-grace
                   variant=${action.variant}

@@ -327,7 +327,7 @@ export class VariantForm extends LitElement {
         )}
         ${this.#imageField()}
       </div>
-      <wt-form-actions slot="footer" .error=${invalid ? t("form.fix_fields") : ""}
+      <wt-form-actions slot="footer"
         ><wt-button
           data-test="variant-cancel"
           slot="cancel"

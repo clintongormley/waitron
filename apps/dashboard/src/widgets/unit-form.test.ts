@@ -295,7 +295,7 @@ describe("unit-form", () => {
         message,
       );
     expect(precisionBox(el).error).toBe(t("units.precision_invalid"));
-    expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el)).toBe("");
     expect(el.shadowRoot!.querySelector("wt-form-error-summary")).toBeNull();
     expect(el.shadowRoot!.querySelector("[data-test=staffName]")!.hasAttribute("required")).toBe(
       true,
@@ -465,7 +465,7 @@ describe("unit-form", () => {
 
       expect(errorOf(el, `${field}-en`)).toBe(message);
       expect(errorOf(el, `${field}-es`)).toBe("");
-      expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+      expect(await bottomOf(el)).toBe("");
       expect(saveOf(el).disabled).toBe(false);
     });
 
@@ -499,7 +499,7 @@ describe("unit-form", () => {
     });
     await el.updateComplete;
     expect(errorOf(el, "staffName")).toBe("Another unit is already called Box.");
-    expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el)).toBe("");
     expect(saveOf(el).disabled).toBe(false);
     change(el, "staffName", "Carton");
     await el.updateComplete;
@@ -795,10 +795,10 @@ describe("unit-form", () => {
     await el.updateComplete;
     saveOf(el).click();
     await el.updateComplete;
-    expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el)).toBe("");
   });
 
-  it("shows the refusal and the generic sentence together when both apply", async () => {
+  it("keeps the request refusal alongside inline field errors", async () => {
     const { el } = await mountWidget<UnitForm>("dashboard-unit-form", {
       open: true,
       locales: ["es"],
@@ -807,7 +807,7 @@ describe("unit-form", () => {
         precision: codeMessage("unit.precision_invalid"),
       },
     });
-    expect(await bottomOf(el)).toBe(`${codeMessage("server.internal")} ${t("form.fix_fields")}`);
+    expect(await bottomOf(el)).toBe(codeMessage("server.internal"));
   });
 
   it("starts again when reopened: no messages, Save quiet, and working after an edit", async () => {

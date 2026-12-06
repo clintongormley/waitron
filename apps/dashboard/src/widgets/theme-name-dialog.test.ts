@@ -1,12 +1,7 @@
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { page } from "vitest/browser";
 import type { WtButton, WtDialog, WtFormActions, WtInput, WtSwitch } from "@waitron/ui";
-import {
-  cleanupWidgets,
-  dialogClosed,
-  expectMessageAboveButtons,
-  mountWidget,
-} from "./test-helpers.js";
+import { cleanupWidgets, dialogClosed, mountWidget } from "./test-helpers.js";
 import { codeMessage } from "../i18n/codes.js";
 import { es } from "../i18n/strings.js";
 import { setLocale, t } from "../i18n/t.js";
@@ -176,7 +171,7 @@ it("the browser's own checks speak after the first Save", async () => {
   await press(el, dialog);
   expect(submit).not.toHaveBeenCalled();
   expect(input(dialog).error).toBe(t("appearance.name_required"));
-  await expectMessageAboveButtons(dialog, save(dialog), t("form.fix_fields"));
+  expect(actions(dialog).error).toBe("");
   expect(save(dialog).disabled).toBe(true);
   await expect.poll(() => el.shadowRoot!.activeElement).toBe(input(dialog));
   await type(el, dialog, "a".repeat(61));
@@ -210,7 +205,7 @@ for (const [label, refusal, sentence] of [
     await press(el, dialog);
     expect(submit).toHaveBeenCalledTimes(1);
     expect(input(dialog).error).toBe(sentence());
-    await expectMessageAboveButtons(dialog, save(dialog), t("form.fix_fields"));
+    expect(actions(dialog).error).toBe("");
     expect(save(dialog).disabled).toBe(false);
     expect(dialog.open).toBe(true);
     await type(el, dialog, "Christmas 2");

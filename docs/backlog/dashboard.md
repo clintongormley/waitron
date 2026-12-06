@@ -122,7 +122,9 @@ box at `https://waitron.local`. What is left needs an iPhone, a security key or 
 
 ## Bundle: Form implementation leftovers
 
-Retiring the summary once its last consumer moves away remains open.
+Retiring the summary once its last consumer moves away remains open. A1888 removes the old
+footer instruction from short Dashboard forms and adds a count to long forms. Its second cut
+also covers the remaining Setup copies. [Plan](../superpowers/plans/2026-12-06-e-a1888-dashboard-field-refusals.md)
 
 - **Loose ends left by C47 (#838/#839/#840/#841).**
   [Detail](dashboard.md#loose-ends-left-by-c47-838839840841)
@@ -406,7 +408,8 @@ registered as `venue-service:week`, and the others register theirs when they exi
 
 - **Forms explain a failed submission under each field and once at the bottom (C47, #838/#839/#840/
   #841; C48, #892; C54, #853; owner rule 2026-09-28, restated 2026-09-29).**
-  `docs/developers/design-system.md` → Forms states the rule. Decided and kept:
+  The owner changed the footer rule on 6 December 2026 (A1888). [Forms](../developers/design-system.md#forms)
+  records the current rule. Earlier decisions kept:
   - **DECIDED (owner, 2026-09-29): leave** the image library's bottom message as "The image could
     not be saved." followed by the refusal's own sentence (`image.save_error`), where the design
     guide asks for the refusal's sentence alone.
