@@ -30,8 +30,8 @@ async function mount() {
   const { el: app } = await mountWidget<ManagerHoursLeaveApp>("manager-hours-leave-app", {});
   app.append(m.host);
   await openDay(m.root);
-  await click(m.root, "[data-retime]");
-  const editor = m.root.querySelector("dashboard-attendance-proposal-dialog")!;
+  await click(m.root, "[data-edit-day]");
+  const editor = m.root.querySelector("workforce-attendance-correction-dialog")!;
   await editor.updateComplete;
   const field = editor.shadowRoot!.querySelector("wt-textarea")!;
   await field.updateComplete;
@@ -56,7 +56,7 @@ it("protects a manager Hours proposal on native Escape, page leave and selector 
   const previous = m.root.querySelector<HTMLElement>("[data-hours-previous]")!;
   expect(previous).toHaveProperty("disabled", true);
   previous.click();
-  expect(m.editor.view?.personId).toBe("worker");
+  expect(m.editor.managerDay?.view.personId).toBe("worker");
   expect(m.native.value).toBe("Finished the stock count");
   expect(m.reads.some((r) => r.path.includes("date=2025-12-31"))).toBe(false);
   await userEvent.keyboard("{Escape}");
@@ -75,7 +75,7 @@ it("protects a manager Hours proposal on native Escape, page leave and selector 
   expect(await leaving).toBe("kept");
   expect(proceeded).toBe(false);
   const closed = new Promise((resolve) =>
-    m.editor.addEventListener("proposal-cancel", resolve, { once: true }),
+    m.editor.addEventListener("correction-cancel", resolve, { once: true }),
   );
   await userEvent.keyboard("{Escape}");
   await choose(m.app, "discard");
@@ -100,7 +100,10 @@ it("retains the manager draft and baseline across a language change", async () =
   await m.editor.updateComplete;
   expect(m.native.value).toBe("Finished the stock count");
   expect(m.app.leave.coordinator.isDirty()).toBe(true);
-  expect(m.editor.shadowRoot!.querySelector("h1")!.textContent).toContain("Editar las horas de");
+  await expect
+    .poll(() => m.editor.shadowRoot!.querySelector("[data-save]")!.textContent)
+    .toContain("Guardar y enviar a");
+  expect(m.editor.shadowRoot!.querySelector("wt-top-bar")!.backLabel).toBe("Horas");
 });
 
 it("keeps an edited monthly grace on cancelled leave and restores it on discard", async () => {

@@ -85,10 +85,17 @@ describe.each(["light", "dark"] as const)("manager Hours accessibility in %s", (
             }
             if (state === "proposal") {
               await openDay(m.root);
-              await click(m.root, "[data-add-shift]");
-              const editor = m.root.querySelector("dashboard-attendance-proposal-dialog")!;
+              await click(m.root, "[data-edit-day]");
+              const editor = m.root.querySelector("workforce-attendance-correction-dialog")!;
               await editor.updateComplete;
-              expect(editor.shadowRoot!.querySelector("h1")).not.toBeNull();
+              expect(editor.shadowRoot!.querySelector("wt-top-bar")?.heading).toBeTruthy();
+              [...editor.shadowRoot!.querySelectorAll<HTMLElement>("wt-button.shift-action")]
+                .at(-1)!
+                .click();
+              await editor.updateComplete;
+              expect(
+                editor.shadowRoot!.querySelectorAll('wt-input[type="time"]').length,
+              ).toBeGreaterThanOrEqual(2);
               expect(editor.open).toBe(true);
             } else {
               const count = m.reads.length;

@@ -280,7 +280,9 @@ it.each([
   if (item) {
     expect(root.querySelector(".time-note")?.textContent).toContain("Waitron: 17:00");
     expect(root.querySelector(".time-note")?.textContent?.replaceAll("\u00a0", " ")).toContain(
-      "Javier asked for 01:15 (+1)",
+      item === requested
+        ? "Javier asked for 01:15 (+1)"
+        : "You proposed 18:00 · Javier says 01:15 (+1)",
     );
   }
   const send = root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-save]")!;
@@ -584,7 +586,7 @@ it("groups a day into shifts and sends two breaks with an added overnight shift"
   await addBreak.click();
   await vi.waitFor(() => {
     expect(fields(1)).toHaveLength(6);
-    expect(root.textContent).toContain("Fill in the times to see the new total.");
+    expect(root.textContent).not.toContain("Worked would be");
   });
   await shift(1).getByRole("button", { name: "Remove added break" }).last().click();
   await vi.waitFor(() => expect(fields(1)).toHaveLength(4));

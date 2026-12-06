@@ -13,7 +13,6 @@
     "./hours-ui": "./src/hours-ui/hours-view.ts",
     "./hours-time": "./src/hours-ui/time.ts",
     "./hours-strings": "./src/hours-ui/strings.ts",
-    "./attendance-day-edit": "./src/attendance-day-edit.ts",
     "./attendance-contract": "./src/attendance-contract.ts",
     "./projection": "./src/projection.ts",
     "./test/fixtures.js": "./test/fixtures.ts",

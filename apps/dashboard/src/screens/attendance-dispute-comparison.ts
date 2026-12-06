@@ -37,5 +37,3 @@ export function renderDisputeComparison(item: CorrectionItem, date: string) {
     ${reply?.correctionReason ? html`<blockquote>${reply.correctionReason}</blockquote>` : ""}
   </div>`;
 }
-
-export { dayEditorRows, previewDayMinutes } from "@waitron/dashboard-modules";

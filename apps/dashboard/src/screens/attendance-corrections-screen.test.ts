@@ -11,6 +11,7 @@ import type { LitElement } from "lit";
 import { cleanupWidgets, mountWidget, streamsOver } from "../widgets/test-helpers.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import "./attendance-corrections-screen.js";
+import { hoursDate } from "../hours-format.js";
 
 const item: CorrectionItem = {
   id: "request-1",
@@ -275,7 +276,9 @@ async function change(root: ParentNode, name: string, value: string) {
 async function details(root: ParentNode) {
   await expect.poll(() => root.querySelector("[data-detail]")).not.toBeNull();
   await click(root, "[data-detail]");
-  await expect.poll(() => root.querySelector("[data-day]")?.textContent).toContain("2026-10-14");
+  await expect
+    .poll(() => root.querySelector("[data-day]")?.textContent)
+    .toContain(hoursDate("2026-10-14"));
 }
 
 it.each(["current", "changed"] as const)(
@@ -404,11 +407,11 @@ describe("dashboard attendance corrections", () => {
           expect(rect.left, element.outerHTML).toBeGreaterThanOrEqual(boundary.left - 1);
         }
         await click(m.root, "[data-edit-day]");
-        const editor = m.root.querySelector("dashboard-attendance-proposal-dialog")!;
+        const editor = m.root.querySelector("workforce-attendance-correction-dialog")!;
         await editor.updateComplete;
         const save = editor.shadowRoot!.querySelector("[data-save]")!;
         const bounds = save.getBoundingClientRect();
-        expect(bounds.right).toBeLessThanOrEqual(boundary.right + 1);
+        expect(bounds.right).toBeLessThanOrEqual(window.innerWidth);
         expect(bounds.width).toBeGreaterThan(0);
       } finally {
         await page.viewport(previous.width, previous.height);
@@ -420,9 +423,18 @@ describe("dashboard attendance corrections", () => {
     expect(m.root.textContent).toContain("Asked to change");
     expect(m.root.textContent).toContain("Finished days");
     expect(m.root.textContent).toContain("Disputed");
+    expect(m.root.querySelector("article")!.textContent!.replace(/\s+/g, " ")).toContain(
+      "Ana Worker · Wed 14 Oct",
+    );
     await details(m.root);
-    expect(m.root.textContent).toContain("2026-10-14 18:00 +02:00");
-    expect(m.root.textContent).toContain("2026-10-14 18:30 +02:00");
+    expect(
+      [...m.root.querySelectorAll("[data-entry-kind]")].map((kind) => kind.textContent),
+    ).toEqual(["Clock out", "Clock out"]);
+    const text = m.root.querySelector("[data-day]")!.textContent!.replace(/\s+/g, " ");
+    expect(text).toContain("Clock out · Original time: Wed 14 Oct, 18:00");
+    expect(text).toContain("Clock out · Proposed time: Wed 14 Oct, 18:30");
+    expect(text).toContain("Recorded: 15 Oct 06:00");
+    expect(text).not.toMatch(/\+02:00|T\d\d:/);
     expect(m.root.textContent).toContain("Closed the shop late");
     expect(m.root.textContent).toContain("already counts");
     expect(m.reads.every((read) => read.passive === "1")).toBe(true);
@@ -458,37 +470,52 @@ describe("dashboard attendance corrections", () => {
     await click(admin.root, "[data-approve]");
     await expect.poll(() => admin.commands.length).toBe(1);
   });
-  it("can propose on a chosen empty day, and closes the saved editor before a failed refresh", async () => {
+  it("a direct Edit on a chosen empty day sends one whole-day proposal, and closes the saved editor before a failed refresh", async () => {
     const m = await mount({ empty: true });
     await change(m.root, "attendancePerson", "worker");
     await change(m.root, "attendanceDay", "2026-10-14");
     await click(m.root, "[data-open-day]");
     await expect.poll(() => m.root.querySelector("[data-day]")).not.toBeNull();
-    await click(m.root, "[data-add-shift]");
+    await click(m.root, "[data-edit-day]");
     const dialog = m.root.querySelector<LitElement & { open: boolean }>(
-      "dashboard-attendance-proposal-dialog",
+      "workforce-attendance-correction-dialog",
     )!;
     await dialog.updateComplete;
-    const event = {
-      changes: [
-        { target: { missingKind: "in" }, at: "2026-10-14T06:00:00.000Z", offsetMinutes: 120 },
-        { target: { missingKind: "out" }, at: "2026-10-14T14:00:00.000Z", offsetMinutes: 120 },
-      ],
-      reason: "Forgot the whole shift",
-    };
+    await page.getByRole("button", { name: "Add a shift" }).click();
+    await page.getByRole("button", { name: "Add a break" }).click();
+    for (const [name, value] of [
+      ["attendanceTime0", "08:00"],
+      ["attendanceTime1", "12:00"],
+      ["attendanceTime2", "12:30"],
+      ["attendanceTime3", "16:00"],
+      ["attendanceReason", "Forgot the whole shift"],
+    ])
+      await change(dialog.shadowRoot!, name!, value!);
     m.failReads();
-    dialog.dispatchEvent(
-      new CustomEvent("proposal-save", { detail: event, bubbles: true, composed: true }),
-    );
+    await click(dialog.shadowRoot!, "[data-save]");
     await expect.poll(() => m.commands.length).toBe(1);
     await expect.poll(() => dialog.open).toBe(false);
     expect(m.commands[0]).toEqual({
-      ...event,
       action: "propose",
       personId: "worker",
       date: "2026-10-14",
       expectedRevision: "revision-1",
       commandId: expect.any(String),
+      changes: [
+        { target: { missingKind: "in" }, at: "2026-10-14T06:00:00.000Z", offsetMinutes: 120 },
+        {
+          target: { missingKind: "break_start" },
+          at: "2026-10-14T10:00:00.000Z",
+          offsetMinutes: 120,
+        },
+        {
+          target: { missingKind: "break_end" },
+          at: "2026-10-14T10:30:00.000Z",
+          offsetMinutes: 120,
+        },
+        { target: { missingKind: "out" }, at: "2026-10-14T14:00:00.000Z", offsetMinutes: 120 },
+      ],
+      reason: "Forgot the whole shift",
     });
     await expect
       .poll(() => m.root.querySelector("[data-read-error]")?.textContent)
@@ -497,7 +524,7 @@ describe("dashboard attendance corrections", () => {
   it("a manager's own day sends them to My hours and offers no self-proposals", async () => {
     const m = await mount({ own: true });
     await details(m.root);
-    expect(m.root.querySelector("[data-add-shift]")).toBeNull();
+    expect(m.root.querySelector("[data-edit-day]")).toBeNull();
     const ownHours = m.root.querySelector("a[data-own-hours]");
     expect(ownHours?.textContent).toBe("To change your own hours, open My hours.");
     expect(ownHours?.getAttribute("href")).toBe("/my-hours");
@@ -581,18 +608,18 @@ it.each([
     });
     await details(m.root);
     await click(m.root, "[data-edit-day]");
-    const editor = m.root.querySelector("dashboard-attendance-proposal-dialog")!;
+    const editor = m.root.querySelector("workforce-attendance-correction-dialog")!;
     await editor.updateComplete;
     const form = editor.shadowRoot!;
-    expect(form.querySelector("h1")?.textContent).toContain("Ana Worker");
+    expect(form.querySelector("wt-top-bar")?.heading).toContain("Ana ·");
+    expect(form.querySelector("wt-top-bar")?.backLabel).toBe("To approve");
     expect(form.querySelector("[name=attendanceTime0]")).toHaveProperty("value", "10:00");
     expect(form.querySelector("[name=attendanceTime1]")).toHaveProperty("value", "18:30");
-    expect(form.textContent).toContain("Waitron recorded 18:00");
-    expect(form.textContent).toContain("Worker asked for 18:30");
+    expect(form.textContent).toContain("Waitron: 18:00 · Ana asked for 18:30.");
     await change(form, "attendanceTime1", time!);
     expect(form.textContent).toContain(`Worked would be ${total}`);
     await change(form, "attendanceReason", "Confirmed with the shift lead");
-    expect(form.querySelector("[data-save]")?.textContent).toContain("Save and send to Ana Worker");
+    expect(form.querySelector("[data-save]")?.textContent).toBe("Save and send to Ana");
     await click(form, "[data-save]");
     await expect
       .poll(() => m.commands[0])
@@ -636,7 +663,7 @@ it("resending a disputed edit leaves the unchanged worker time out of the new pr
   await expect.poll(() => m.root.querySelector("[data-dispute-comparison]")).not.toBeNull();
   await details(m.root);
   await click(m.root, "[data-edit-day]");
-  const editor = m.root.querySelector("dashboard-attendance-proposal-dialog")!;
+  const editor = m.root.querySelector("workforce-attendance-correction-dialog")!;
   await editor.updateComplete;
   await change(editor.shadowRoot!, "attendanceTime0", "09:30");
   await change(editor.shadowRoot!, "attendanceReason", "Confirmed the start");
@@ -651,8 +678,8 @@ it("resending a disputed edit leaves the unchanged worker time out of the new pr
 it("a changed live day preserves an edited proposal, blocks its stale submission, and retains the new history", async () => {
   const m = await mount({ live: true });
   await details(m.root);
-  await click(m.root, "[data-retime]");
-  const dialog = m.root.querySelector<LitElement>("dashboard-attendance-proposal-dialog")!;
+  await click(m.root, "[data-edit-day]");
+  const dialog = m.root.querySelector<LitElement>("workforce-attendance-correction-dialog")!;
   await dialog.updateComplete;
   await change(dialog.shadowRoot!, "attendanceReason", "Count the actual finish");
   m.data.day = {
@@ -671,8 +698,12 @@ it("a changed live day preserves an edited proposal, blocks its stale submission
     (dialog.shadowRoot!.querySelector("[data-save]") as HTMLElement & { disabled: boolean })
       .disabled,
   ).toBe(true);
+  expect(dialog.shadowRoot!.textContent).toContain("The attendance record changed.");
+  expect(
+    [...m.root.querySelectorAll("[role=status]")].map((status) => status.textContent).join(),
+  ).toContain("The attendance record changed.");
   dialog.dispatchEvent(
-    new CustomEvent("proposal-save", {
+    new CustomEvent("correction-save", {
       detail: { changes: item.changes, reason: "Count the actual finish" },
       bubbles: true,
       composed: true,
@@ -733,9 +764,9 @@ it("a late successful write from a disconnected screen cannot close the next ope
   m.host.append(m.el);
   await m.el.updateComplete;
   await details(m.root);
-  await click(m.root, "[data-retime]");
+  await click(m.root, "[data-edit-day]");
   const dialog = m.root.querySelector<LitElement & { open: boolean }>(
-    "dashboard-attendance-proposal-dialog",
+    "workforce-attendance-correction-dialog",
   )!;
   await dialog.updateComplete;
   await change(dialog.shadowRoot!, "attendanceReason", "New opening");
@@ -753,8 +784,8 @@ it("a late successful write from a disconnected screen cannot close the next ope
 it("a refused proposal naming reason marks the field and retains the draft for a retry", async () => {
   const m = await mount();
   await details(m.root);
-  await click(m.root, "[data-retime]");
-  const dialog = m.root.querySelector<LitElement>("dashboard-attendance-proposal-dialog")!;
+  await click(m.root, "[data-edit-day]");
+  const dialog = m.root.querySelector<LitElement>("workforce-attendance-correction-dialog")!;
   await dialog.updateComplete;
   await change(dialog.shadowRoot!, "attendanceReason", "The real end");
   await change(dialog.shadowRoot!, "attendanceTime0", "19:00");
@@ -844,15 +875,32 @@ it("a worker's dispute delivered by the live feed updates the mounted manager de
   await expect.poll(() => m.commands[0]).toMatchObject({ action: "approve", itemId: item.id });
 });
 
-it("names the recorded event kind and can propose one missing clock-out without inventing a clock-in", async () => {
-  const m = await mount();
-  await details(m.root);
-  expect(m.root.querySelector("[data-entry-kind]")?.textContent).toBe("Clock out");
-  await click(m.root, '[data-add-kind="out"]');
-  const form = m.root.querySelector<LitElement>("dashboard-attendance-proposal-dialog")!;
+it("a direct Edit adds one missing clock-out to an unfinished shift without inventing a clock-in", async () => {
+  const m = await mount({ empty: true });
+  const out = day.record.entries[0]!;
+  m.data.day.record.entries = [
+    {
+      ...out,
+      author: { kind: "worker", personId: "worker" },
+      entry: {
+        ...out.entry,
+        entryId: "in-1",
+        entryKind: "in",
+        eventAt: "2026-10-14T08:00:00.000Z",
+        recordedByPersonId: "worker",
+        sequenceNo: 1,
+      },
+    },
+  ];
+  await change(m.root, "attendancePerson", "worker");
+  await change(m.root, "attendanceDay", "2026-10-14");
+  await click(m.root, "[data-open-day]");
+  await expect.poll(() => m.root.querySelector("[data-entry-kind]")?.textContent).toBe("Clock in");
+  await click(m.root, "[data-edit-day]");
+  const form = m.root.querySelector<LitElement>("workforce-attendance-correction-dialog")!;
   await form.updateComplete;
-  expect(form.shadowRoot!.querySelectorAll("wt-input[type=date]")).toHaveLength(2);
-  await change(form.shadowRoot!, "attendanceDate1", "2026-10-14");
+  expect(form.shadowRoot!.querySelector("[name=attendanceTime0]")).toHaveProperty("value", "10:00");
+  expect(form.shadowRoot!.querySelector("[name=attendanceTime1]")).toHaveProperty("value", "");
   await change(form.shadowRoot!, "attendanceTime1", "20:30");
   await change(form.shadowRoot!, "attendanceReason", "Missed the finish");
   await click(form.shadowRoot!, "[data-save]");
@@ -868,6 +916,40 @@ it("names the recorded event kind and can propose one missing clock-out without 
     reason: "Missed the finish",
     date: "2026-10-14",
   });
+});
+
+it.each(["keyboard and Escape", "pointer and Back"] as const)(
+  "returns focus to Details' Edit after the editor closes, opened by %s",
+  async (how) => {
+    const m = await mount();
+    await details(m.root);
+    const edit = m.root.querySelector<HTMLElement>("[data-edit-day]")!;
+    const editor = m.root.querySelector("workforce-attendance-correction-dialog")!;
+    if (how === "keyboard and Escape") {
+      edit.focus();
+      await userEvent.keyboard("{Enter}");
+    } else await userEvent.click(edit);
+    await expect.poll(() => editor.open).toBe(true);
+    await editor.updateComplete;
+    const bar = editor.shadowRoot!.querySelector("wt-top-bar")!;
+    expect(bar.backLabel).toBe("To approve");
+    if (how === "keyboard and Escape") await userEvent.keyboard("{Escape}");
+    else await userEvent.click(bar.shadowRoot!.querySelector<HTMLElement>("wt-button")!);
+    await expect.poll(() => editor.open).toBe(false);
+    await expect.poll(() => m.root.activeElement).toBe(edit);
+    expect(edit.shadowRoot!.activeElement?.localName).toBe("button");
+  },
+);
+
+it("names To approve on the editor's back control in Spanish", async () => {
+  setLocale("es-ES");
+  const m = await mount();
+  await details(m.root);
+  await click(m.root, "[data-edit-day]");
+  const editor = m.root.querySelector("workforce-attendance-correction-dialog")!;
+  await editor.updateComplete;
+  expect(editor.shadowRoot!.querySelector("wt-top-bar")!.backLabel).toBe("Por aprobar");
+  expect(editor.backLabel).toBe(m.root.querySelector("h1")!.textContent);
 });
 
 it("a POST that never answers reaches receipt recovery at the deadline and late success cannot create a new command", async () => {
@@ -969,12 +1051,12 @@ it("a busy write rejects double clicks and departed controls cannot start anothe
   const approve = m.root.querySelector<HTMLElement>("[data-approve]")!;
   const decline = m.root.querySelector<HTMLElement>("[data-decline]")!;
   const detail = m.root.querySelector<HTMLElement>("[data-detail]")!;
-  const retime = m.root.querySelector<HTMLElement>("[data-retime]")!;
+  const edit = m.root.querySelector<HTMLElement>("[data-edit-day]")!;
   approve.click();
   approve.click();
   decline.click();
   detail.click();
-  retime.click();
+  edit.click();
   await change(m.root, "attendancePerson", "manager");
   expect(m.commands).toHaveLength(1);
   expect(m.root.querySelector("[data-day]")!.textContent).toContain("Ana Worker");
@@ -982,11 +1064,11 @@ it("a busy write rejects double clicks and departed controls cannot start anothe
   approve.click();
   decline.click();
   detail.click();
-  retime.click();
+  edit.click();
   expect(m.commands).toHaveLength(1);
   late.resolve({ commandId: m.commands[0]!.commandId, entryIds: ["one"], replayed: false });
 });
-it("shows recorded negative offsets, automatic authors, worker acknowledgment and stored self-approval", async () => {
+it("shows a negative offset's recorded wall time, automatic authors, worker acknowledgment and stored self-approval", async () => {
   const m = await mount();
   const automatic = {
     ...day.record.entries[0]!,
@@ -1030,7 +1112,7 @@ it("shows recorded negative offsets, automatic authors, worker acknowledgment an
   };
   await details(m.root);
   const text = m.root.querySelector("[data-day]")!.textContent!;
-  expect(text).toContain("2026-10-14 12:00 -04:00");
+  expect(text).toContain("Wed 14 Oct, 12:00");
   expect(text).toContain("Automatic");
   expect(text).toContain("Confirmed by the worker");
   expect(text).toContain("Self-approved by an admin");
@@ -1044,15 +1126,15 @@ it("a replaced automatic finish remains visible as history but is not described 
     record: { ...m.data.day.record, entries: [{ ...day.record.entries[0]!, effective: false }] },
   };
   await details(m.root);
-  expect(m.root.querySelector("[data-day]")!.textContent).toContain("2026-10-14 18:00 +02:00");
+  expect(m.root.querySelector("[data-day]")!.textContent).toContain("Wed 14 Oct, 18:00");
   expect(m.root.querySelector("[data-day]")!.textContent).not.toContain("already counts");
 });
 it("the proposal's own recovery controls check a lost command before explicitly resending the same body", async () => {
   const m = await mount();
   await details(m.root);
-  await click(m.root, "[data-retime]");
+  await click(m.root, "[data-edit-day]");
   const form = m.root.querySelector<LitElement & { open: boolean }>(
-    "dashboard-attendance-proposal-dialog",
+    "workforce-attendance-correction-dialog",
   )!;
   await form.updateComplete;
   await change(form.shadowRoot!, "attendanceReason", "Late close");
@@ -1078,39 +1160,6 @@ it("the proposal's own recovery controls check a lost command before explicitly 
   expect(m.commands).toEqual([original, original]);
 });
 
-it("proposes an explicit missing break pair as one command", async () => {
-  const m = await mount();
-  await details(m.root);
-  await click(m.root, "[data-add-break]");
-  const form = m.root.querySelector<LitElement>("dashboard-attendance-proposal-dialog")!;
-  await form.updateComplete;
-  for (const [name, value] of [
-    ["attendanceDate1", "2026-10-14"],
-    ["attendanceTime1", "12:00"],
-    ["attendanceDate2", "2026-10-14"],
-    ["attendanceTime2", "12:30"],
-    ["attendanceReason", "Forgot the break"],
-  ])
-    await change(form.shadowRoot!, name!, value!);
-  await click(form.shadowRoot!, "[data-save]");
-  await expect.poll(() => m.commands.length).toBe(1);
-  expect(m.commands[0]).toEqual({
-    action: "propose",
-    personId: "worker",
-    date: "2026-10-14",
-    expectedRevision: "revision-1",
-    commandId: expect.any(String),
-    changes: [
-      {
-        target: { missingKind: "break_start" },
-        at: "2026-10-14T10:00:00.000Z",
-        offsetMinutes: 120,
-      },
-      { target: { missingKind: "break_end" }, at: "2026-10-14T10:30:00.000Z", offsetMinutes: 120 },
-    ],
-    reason: "Forgot the break",
-  });
-});
 it("a failed queue reread can be retried before choosing a date, and passive lookup refresh keeps the current day", async () => {
   const m = await mount({ live: true });
   m.failReads();
@@ -1143,9 +1192,9 @@ it("a receipt read from a departed opening cannot close the new proposal", async
   m.host.append(m.el);
   await m.el.updateComplete;
   await details(m.root);
-  await click(m.root, "[data-retime]");
+  await click(m.root, "[data-edit-day]");
   const form = m.root.querySelector<LitElement & { open: boolean }>(
-    "dashboard-attendance-proposal-dialog",
+    "workforce-attendance-correction-dialog",
   )!;
   await form.updateComplete;
   await change(form.shadowRoot!, "attendanceReason", "New proposal");
@@ -1198,8 +1247,7 @@ it.each(["invalid-json", "after-commit-error"])(
     await expect
       .poll(
         () =>
-          (m.root.querySelector("[data-add-shift]") as HTMLElement & { disabled: boolean })
-            .disabled,
+          (m.root.querySelector("[data-edit-day]") as HTMLElement & { disabled: boolean }).disabled,
       )
       .toBe(false);
     expect(m.root.querySelector("[data-action-error]")).toBeNull();

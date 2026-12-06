@@ -18,6 +18,12 @@ export const correctionDialogStyles = css`
     padding: var(--wt-space-4);
     gap: calc((var(--wt-space-2) + var(--wt-space-3)) / 2);
   }
+  :host([dashboard]) .manager-fields {
+    margin-inline: auto;
+  }
+  :host([dashboard]) .manager-actions {
+    justify-items: center;
+  }
   .worker-fields {
     padding: var(--wt-space-3) var(--wt-space-4);
     margin-inline: auto;

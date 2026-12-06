@@ -320,6 +320,10 @@ revisar una solicitud. Pulsa **Editar** para ver toda la jornada, cambiar las ho
 motivo. Comprueba el nuevo total y pulsa **Guardar y enviar a** la persona. Podrá aceptar el cambio
 o indicar su desacuerdo la próxima vez que inicie sesión.
 
+Para cambiar un día sin solicitud, abre **Horas**, elige la persona y la fecha, pulsa **Abrir jornada
+para proponer un cambio** y luego **Editar**. Un turno que empezó ese día sin salida muestra la hora de
+**Salida** vacía. Rellénala para cerrar el turno o déjala vacía para no enviar ninguna salida.
+
 En **En desacuerdo**, compara las horas propuestas con la respuesta de la persona. Abre **Detalles**
 y pulsa **Usar la hora de la persona** si está disponible, o **Editar** para enviar otro cambio.
 

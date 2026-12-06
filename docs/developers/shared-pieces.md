@@ -163,5 +163,5 @@ opens it from the question strip in **My hours**. Each app sends answers through
 
 Use [the shared attendance correction dialog](../../packages/workforce/src/hours-ui/attendance-correction-dialog.ts)
 for a worker's correction. Pass the day as it was when the editor opened. Keep the draft and
-block sending if a newer revision arrives. The till supplies its dialog tracking and uses the same
-editor for its manager's proposals.
+block sending if a newer revision arrives. Both apps use the same editor for a manager's proposals,
+opened on the whole day. The till supplies its dialog tracking.
