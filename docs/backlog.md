@@ -784,8 +784,7 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
 - **A1879. Refusals say what failed.** Check the remaining Till field refusals, discount checks,
   refunds and box-status notices. Apply the [6 December form decision](developers/design-system.md#forms)
   to the remaining forms, including Till payment and table order, other Till dialogs and box pages.
-  Dashboard form summaries belong to A1888. In the Dashboard, check the Alerts message for an
-  alert that no longer exists and the Diagnostics message when a report decision fails.
+  Dashboard form summaries belong to A1888.
   Update server, setup, print agent and recovery pack.
   Keep the fiscal module wording in its own change.
   [Plan](superpowers/plans/2026-12-05-a1879-refusal-copy.md)

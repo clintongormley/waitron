@@ -1591,8 +1591,8 @@ describe("the Printers tab at phone width", () => {
   });
 
   it.each([
-    [320, "ca-ES", "Torna a afegir aquesta impressora per fer-la servir."],
-    [390, "ca-ES-valencia", "Torna a afegir esta impressora per a usar-la."],
+    [320, "ca-ES", "Aquesta impressora està desactivada a Waitron."],
+    [390, "ca-ES-valencia", "Esta impressora està desactivada a Waitron."],
   ] as const)(
     "wraps the full disabled-printer hint at %d px in %s",
     async (width, locale, wording) => {

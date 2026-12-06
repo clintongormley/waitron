@@ -97,6 +97,8 @@ The printers, tickets and agents in the frames are invented to show every state.
        `questions.md` on 4 December at 12:11 and 12:14.
      - **Turned off** (grey): the printer is disabled. A receipt printer's second line says
        “Add this printer again to use it.”
+       _2026-12-06, [A1879](../plans/2026-12-05-a1879-refusal-copy.md): the second line now says
+       “This printer is disabled in Waitron.”_
      - **Not used yet** (grey): it has never printed and nothing has failed.
      - **Working** (green): its latest attempt printed. The second line, when present, gives the
        waiting count ("2 waiting") or, for a portable printer, who carries it ("Carried by Lucía",
