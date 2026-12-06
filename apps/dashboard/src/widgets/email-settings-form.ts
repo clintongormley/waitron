@@ -242,6 +242,12 @@ export class EmailSettingsForm extends LitElement {
     } finally {
       if (generation === this.#generation) this.busy = undefined;
     }
+    const refusal = this.refusal;
+    if (refusal?.field !== undefined) {
+      await this.updateComplete;
+      if (this.isConnected && generation === this.#generation && this.refusal === refusal)
+        await focusFirstInvalid(this.renderRoot);
+    }
   }
   async #cancel(): Promise<void> {
     if (!this.isConnected || this.busy) return;

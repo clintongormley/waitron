@@ -4160,8 +4160,9 @@ screens apply it too ([#5286](https://github.com/clintongormley/waitron/pull/528
   in-page form, check at 390 px whether a field can be out of view of its submit button (watcher,
   2026-12-06, A1888). Staff details is long, as the owner named it. Add user and Product editor
   use short-form feedback. Bring a refusal that names no displayed field to `wt-form-actions` so
-  its own sentence is visible and announced. The Patch live menu window adds the sentences about
-  changes a newer version or a removed content language dropped;
+  its own sentence is visible and announced. In a long form it can sit alongside the field count.
+  The Patch live menu window adds the sentences about changes a newer version or a removed
+  content language dropped;
 - a folded section (`wt-disclosure`) holding an invalid field opens on a failed submission — every
   fold around it, when folds nest — so the focus lands on the field;
 - reopening or resetting a form starts it again: no messages; a form that saves (below) has its

@@ -177,9 +177,13 @@ describe.each(["light", "dark"] as const)("translation dialog accessibility (%s)
         );
       } else {
         button(el, "save").click();
-        await vi.waitFor(() =>
-          expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).not.toBe(""),
-        );
+        const actions = el.shadowRoot!.querySelector("wt-form-actions")!;
+        if (state === "invalid" || state === "refused") {
+          await expect.poll(() => field(el).error).not.toBe("");
+          expect(actions.error).toBe("");
+        } else {
+          await expect.poll(() => actions.error).not.toBe("");
+        }
         await vi.waitFor(() => expect(button(el, "close").disabled).toBe(false));
         if (state === "invalid") {
           expect(field(el).error).toBe(t("translations.name_bytes"));

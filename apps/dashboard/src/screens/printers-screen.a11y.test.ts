@@ -1550,24 +1550,26 @@ describe.each(["light", "dark"] as const)("A4 printers in the printers table (%s
       await flush(el);
     }
     if (state === "rename refused blank" || state === "rename refused by the server") {
-      const input = q(el, "wt-input[name=printer-detail-name]")!.shadowRoot!.querySelector(
-        "input",
+      const name = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
+        'wt-input[name="printer-detail-name"]',
       )!;
+      const input = name.shadowRoot!.querySelector("input")!;
       await userEvent.fill(
         page.elementLocator(input),
         state === "rename refused blank" ? " " : "Upstairs",
       );
       await flush(el);
-      q(el, "[data-test=save-printer-details]")!.click();
-      await vi.waitFor(() =>
-        expect(
-          (
-            q(el, "[data-test=save-printer-details]")!.closest("wt-form-actions") as HTMLElement & {
-              error: string;
-            }
-          ).error,
-        ).not.toBe(""),
-      );
+      const save = q(el, "[data-test=save-printer-details]")!;
+      const actions = save.closest("wt-form-actions")!;
+      save.click();
+      if (state === "rename refused blank") {
+        await expect.poll(() => name.error).toBe(t("form.name_required"));
+        await expect.poll(() => name.shadowRoot!.activeElement).toBe(input);
+        expect(input.getAttribute("aria-invalid")).toBe("true");
+        expect(actions.error).toBe("");
+      } else {
+        await expect.poll(() => actions.error).not.toBe("");
+      }
       await flush(el);
     }
     if (state.startsWith("test page")) {

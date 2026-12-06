@@ -331,8 +331,16 @@ describe.each([
       Promise.reject({ code: "management.request_invalid", params: { field: "taxId" } }),
     );
     await type(el, "12345678Z");
+    const button = findButton(el);
+    await button.updateComplete;
+    button.shadowRoot!.querySelector("button")!.focus();
+    expect(el.shadowRoot!.activeElement).toBe(button);
     await press(el);
     await expect.poll(() => taxField(el).error).toBe(words["invoice_customer.tax_id_invalid"]);
+    const field = taxField(el);
+    await expect
+      .poll(() => field.shadowRoot!.activeElement)
+      .toBe(field.shadowRoot!.querySelector("input"));
     expect(await bottomLine(el)).toBeNull();
     expect(findButton(el).disabled).toBe(false);
   });

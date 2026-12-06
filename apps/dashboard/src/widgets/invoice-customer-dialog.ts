@@ -15,6 +15,7 @@ import {
   saveFile,
   baseStyles,
   FormFeedback,
+  focusFirstInvalid,
   draftScopeFor,
   submitOnEnter,
   type DataTableColumn,
@@ -242,6 +243,11 @@ export class InvoiceCustomerDialog extends LitElement {
       } else this.refusal = { code: codeOf(error), action: "find" };
     } finally {
       if (generation === this.#generation) this.searching = false;
+    }
+    if (this.fieldRefusal) {
+      await this.updateComplete;
+      if (this.isConnected && generation === this.#generation && this.fieldRefusal)
+        await focusFirstInvalid(this.renderRoot);
     }
   }
 

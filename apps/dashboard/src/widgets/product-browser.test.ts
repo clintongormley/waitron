@@ -1881,7 +1881,7 @@ it("sends a null colour when Inherit is chosen from a row's square", async () =>
   await vi.waitFor(() => expect(chooserClosed(el)).toBe(true));
   expect(vi.mocked(el.api.updateCategory).mock.calls).toStrictEqual([["d", { color: null }]]);
 });
-it("keeps a refused colour in the chooser, under it, with the form's message in the footer", async () => {
+it("keeps a refused colour in the chooser, under it, with no footer message", async () => {
   const el = await mountBrowser();
   vi.mocked(el.api.updateCategory).mockRejectedValueOnce({
     code: "category.invalid",
@@ -1891,9 +1891,7 @@ it("keeps a refused colour in the chooser, under it, with the form's message in 
   await choose(el, "blue");
   const form = await colorChooser(el);
   await vi.waitFor(() => expect(colourField(form).error).toBe(en["editor.field_rejected"]));
-  expect(await dialogMessageOf(form.shadowRoot!.querySelector("wt-modal")!)).toBe(
-    en["form.fix_fields"],
-  );
+  expect(await dialogMessageOf(form.shadowRoot!.querySelector("wt-modal")!)).toBe("");
   expect(form.busy).toBe(false);
   expect(chooserClosed(el)).toBe(false);
 });
@@ -2004,7 +2002,7 @@ it("sends a null default when No colour is chosen from All products' square", as
   await vi.waitFor(() => expect(chooserClosed(el)).toBe(true));
   expect(vi.mocked(el.api.saveMenuDefaultColor).mock.calls).toStrictEqual([[null]]);
 });
-it("keeps a refused default colour in the chooser, under it, with the form's message in the footer", async () => {
+it("keeps a refused default colour in the chooser, under it, with no footer message", async () => {
   const el = await mountBrowser();
   vi.mocked(el.api.saveMenuDefaultColor).mockRejectedValueOnce({
     code: "category.invalid",
@@ -2014,9 +2012,7 @@ it("keeps a refused default colour in the chooser, under it, with the form's mes
   await choose(el, "blue");
   const form = await colorChooser(el);
   await vi.waitFor(() => expect(colourField(form).error).toBe(en["editor.field_rejected"]));
-  expect(await dialogMessageOf(form.shadowRoot!.querySelector("wt-modal")!)).toBe(
-    en["form.fix_fields"],
-  );
+  expect(await dialogMessageOf(form.shadowRoot!.querySelector("wt-modal")!)).toBe("");
   expect(form.busy).toBe(false);
   expect(chooserClosed(el)).toBe(false);
 });

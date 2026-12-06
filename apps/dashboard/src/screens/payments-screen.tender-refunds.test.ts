@@ -116,15 +116,13 @@ describe("manager post-invoice refunds", () => {
       (q(el, "[data-test=bill-attest-outcome]") as HTMLElement & { error: string }).error,
     ).not.toBe("");
     expect(
-      (
-        await formMessageOf(
-          q(
-            el,
-            "[data-test=bill-attest-dialog] wt-form-actions",
-          ) as HTMLElementTagNameMap["wt-form-actions"],
-        )
-      )?.textContent,
-    ).toContain("fields");
+      await formMessageOf(
+        q(
+          el,
+          "[data-test=bill-attest-dialog] wt-form-actions",
+        ) as HTMLElementTagNameMap["wt-form-actions"],
+      ),
+    ).toBeNull();
     await fill(el);
     q(el, "[data-test=confirm-bill-attest]").click();
     await vi.waitFor(() => expect(q(el, "[data-test=bill-attest-dialog]")).toBeNull());

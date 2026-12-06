@@ -70,8 +70,10 @@ Include Conflict recovery and the staffing season painter in that check (watcher
 change only the wording and placement of the message. Keep the page’s checks and filing behavior
 and record that scope in the second PR.
 Cut 2 also covers the Product editor’s Spanish unit abbreviation and the variant row menu’s
-clipped focus ring at 390 px (watcher, 6 December 15:00 CET). Its estimate is 350–500 production
-and 200–330 test lines added or deleted, accepted by the watcher at 15:05 CET. The watcher
+clipped focus ring at 390 px (watcher, 6 December 15:00 CET). The unit fix includes the till
+(watcher, 15:54 CET). Trace the display abbreviation on both staff surfaces and verify it with
+a Spanish fixture. The estimate before that scope note was 350–500 production and 200–330 test
+lines added or deleted, accepted by the watcher at 15:05 CET. The watcher
 cleared cut 1’s measured size at the same time. Update the live guidance in Forms, Conventions,
 Shared pieces and Modifiers. Preserve dated decisions. The watcher assigned the Forms line in
 `.claude/rules/ui.md` to cut 1 on 6 December at 15:10 CET, after #5286 landed. Lane I owns the
