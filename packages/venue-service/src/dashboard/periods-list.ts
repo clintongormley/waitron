@@ -5,6 +5,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
 import {
   rowActionTail,
+  DialogEntryHistory,
   baseStyles,
   leftToBrowser,
   navigationGuardFor,
@@ -72,13 +73,19 @@ export class PeriodsList extends LitElement {
   @state() private painted?: Map<string, PaintedIn>;
   @state() private readError = "";
   @state() private paintedInError = "";
+  @state() private periodNotice?: "menu.period_gone" | "period.edit_not_allowed";
+  private editOpener?: HTMLElement;
+  private closingPeriod?: string;
   private periods = new PeriodEditing(this, {
     api: () => this.api,
     model: () => this.model!,
     chose: () => {},
     chooseDepartment: true,
     page: true,
-    onClose: () => this.navigate(null, true),
+    onClose: () => {
+      if (this.address === "new") this.navigate(null, true);
+      else if (this.address) void this.closeSavedPeriod(this.address);
+    },
     onCreated: (periodId, departmentId) => this.openSavedPeriod(periodId, departmentId),
     readOnly: () => this.readOnly,
     draftParent: () => this.draftParent,
@@ -90,13 +97,14 @@ export class PeriodsList extends LitElement {
     primary: "dashboard",
     children: { periods: { view: "view", period: "period" } },
   });
-  private navigate(id: string | null, replace = false) {
+  private readonly editHistory = new DialogEntryHistory(this.url, "period");
+  private navigate(id: "new" | null, replace = false) {
     void Promise.resolve(
       this.url.write(
         {
           dashboard: "periods",
           view: id === "new" ? "new" : null,
-          period: id === "new" ? null : id,
+          period: null,
         },
         replace,
       ),
@@ -119,29 +127,62 @@ export class PeriodsList extends LitElement {
   private restoreAddress() {
     if (this.url.read("dashboard") !== "periods") return;
     const id = this.url.read("period") ?? (this.url.read("view") === "new" ? "new" : null);
-    if (!this.model) return;
-    if (id === this.address && (id === null || this.periods.editing) && !(this.readOnly && id))
-      return;
-    this.periods.dismiss();
-    this.address = id;
-    if (id === null) return;
+    if (!this.model || (id !== null && id === this.closingPeriod)) return;
+    this.closingPeriod = undefined;
     const department = this.model.departments.find(
       (d) => d.active && d.periods.some((p) => p.id === id),
     );
     const period = department?.periods.find((p) => p.id === id);
-    if (this.readOnly || (id !== "new" && !period)) {
-      this.address = null;
-      this.url.write({ period: null, view: null }, true);
+    if (id !== null && (this.readOnly || (id !== "new" && !period))) {
+      this.periods.dismiss();
+      this.showList();
+      if (id === "new") this.navigate(null, true);
+      else {
+        this.periodNotice = this.readOnly ? "period.edit_not_allowed" : "menu.period_gone";
+        void this.closeSavedPeriod(id);
+      }
       return;
     }
-    this.periods.open(department ?? null, period);
+    if (id === this.address && (id === null || this.periods.editing)) return;
+    this.periods.dismiss();
+    if (id === null) this.showList();
+    else {
+      this.address = id;
+      this.periodNotice = undefined;
+      this.periods.open(department ?? null, period);
+    }
+  }
+  private showList() {
+    this.address = null;
+    const opener = this.editOpener;
+    this.editOpener = undefined;
+    if (opener) void this.focusEditOpener(opener);
+  }
+  private async closeSavedPeriod(id: string) {
+    if (this.closingPeriod === id) return;
+    this.closingPeriod = id;
+    // Let the removed editor unregister its draft before the guarded history move.
+    await this.updateComplete;
+    const outcome = await this.editHistory.close(id, ["view"]);
+    if (outcome && outcome !== "proceeded" && this.closingPeriod === id) {
+      this.closingPeriod = undefined;
+      this.showList();
+      return;
+    }
+    this.restoreAddress();
+  }
+  private async focusEditOpener(opener: HTMLElement) {
+    await this.updateComplete;
+    if (this.address === null && opener.getClientRects().length) opener.focus();
   }
   @state() private deleting?: Deletion;
   private detach?: () => void;
   private paintedDetach?: () => void;
 
   protected override willUpdate(changed: PropertyValues<this>) {
-    if (changed.has("readOnly") && this.readOnly) this.restoreAddress();
+    if (!changed.has("readOnly")) return;
+    if (this.readOnly) this.restoreAddress();
+    else if (this.periodNotice === "period.edit_not_allowed") this.periodNotice = undefined;
   }
   override connectedCallback() {
     super.connectedCallback();
@@ -320,11 +361,11 @@ export class PeriodsList extends LitElement {
     </wt-row-actions>`;
   }
 
-  private edit(row: PeriodRow) {
-    if (row.kind !== "period" || this.deleting) return;
-    const department = this.model?.departments.find(({ id }) => id === row.departmentId);
-    const period = department?.periods.find(({ id }) => id === row.id);
-    if (period) this.navigate(period.id);
+  private async edit(row: PeriodRow, opener?: HTMLElement) {
+    if (row.kind !== "period" || this.deleting || this.readOnly) return;
+    await this.editHistory.push(row.id, ["view"]);
+    this.restoreAddress();
+    if (this.address === row.id) this.editOpener = opener;
   }
 
   private swatch(row: ListedPeriod) {
@@ -340,7 +381,8 @@ export class PeriodsList extends LitElement {
       .find((node) => node instanceof Element && node.matches("a, wt-row-actions"));
     if (control instanceof Element && !control.hasAttribute("data-own-click")) return;
     event.preventDefault();
-    this.edit(row);
+    const card = event.currentTarget as HTMLElement;
+    void this.edit(row, card.querySelector<HTMLElement>("a[data-own-click]") ?? undefined);
   }
   private closedMark(department: Department) {
     return this.model?.clockReadable && department.runningPeriodId === null
@@ -530,6 +572,9 @@ export class PeriodsList extends LitElement {
       ${this.readError ? html`<p role="alert" data-test="read-error">${this.readError}</p>` : nothing}
       ${this.paintedInError ? html`<p role="alert" data-test="painted-in-error">${this.paintedInError}</p>` : nothing}
       ${this.periods.floorPlansFailed ? html`<p role="alert" data-test="floor-plans-error">${t("period.floor_plans_load_error")}</p>` : nothing}
+      <div role="status">
+        ${this.address === null && this.periodNotice ? html`<p>${t(this.periodNotice)}</p>` : nothing}
+      </div>
       <div ?hidden=${this.address !== null}>
         <p class="intro">
           ${t("period.intro")} ${t("period.calendar_before")}<a href=${hoursPath()}
@@ -570,7 +615,10 @@ export class PeriodsList extends LitElement {
                         : row.id === groups[0]?.department.id
                           ? "department-cell first-department-cell"
                           : "department-cell"}
-                    .rowClick=${this.readOnly ? undefined : (row: PeriodRow) => this.edit(row)}
+                    .rowHref=${(row: PeriodRow) =>
+                      !this.readOnly && row.kind === "period" ? periodPath(row.id) : null}
+                    .rowLinkDraggable=${false}
+                    .rowClick=${this.readOnly ? undefined : (row: PeriodRow, opener: HTMLElement) => this.edit(row, opener)}
                     .rowClickLabel=${(row: PeriodRow) => format("painter.edit_period", { name: row.name })}
                     .rowActivation=${(row: PeriodRow) => (row.kind === "period" ? "click" : "none")}
                   ></wt-data-table

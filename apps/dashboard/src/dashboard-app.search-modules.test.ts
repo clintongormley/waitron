@@ -815,7 +815,7 @@ it.each(["parent", "Back", "sidebar", "Cancel"])(
     await expect.poll(() => screen.shadowRoot!.querySelector("wt-data-table")).not.toBeNull();
     const table = screen.shadowRoot!.querySelector("wt-data-table")!;
     await table.updateComplete;
-    await userEvent.click(table.shadowRoot!.querySelector<HTMLElement>("button.row-activate")!);
+    await userEvent.click(table.shadowRoot!.querySelector<HTMLElement>("a.row-activate")!);
     await expect.poll(() => location.pathname).toBe("/periods/period/lunch");
     const editor = screen.shadowRoot!.querySelector("period-dialog")!;
     await editor.updateComplete;

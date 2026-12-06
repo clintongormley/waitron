@@ -891,6 +891,7 @@ const en = {
   "menu.period_name": "Name",
   "menu.actions": "Actions",
   "period.title": "Periods",
+  "period.edit_not_allowed": "You do not have permission to edit this period.",
   "period.floor_plans_load_error": "Floor plans could not be loaded. It will be tried again.",
   "period.add_button": "Add period",
   "period.column.period": "Period",
@@ -2030,6 +2031,7 @@ const es: Record<keyof typeof en, string> = {
   "menu.period_name": "Nombre",
   "menu.actions": "Acciones",
   "period.title": "Periodos",
+  "period.edit_not_allowed": "No tienes permiso para editar este periodo.",
   "period.floor_plans_load_error":
     "No se pudieron cargar los planos de sala. Se volverá a intentar.",
   "period.add_button": "Añadir periodo",

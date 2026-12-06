@@ -545,10 +545,11 @@ it("a period row opens its page; a department row opens nothing; the pinned acti
       row.kind === "period" ? "click" : "none",
     );
   const activator = (key: string) =>
-    grid.shadowRoot!.querySelector<HTMLButtonElement>(
-      `tr[data-row-key="${key}"] button.row-activate`,
-    );
+    grid.shadowRoot!.querySelector(`tr[data-row-key="${key}"] .row-activate`);
+  expect(activator("period:p1")?.tagName).toBe("A");
+  expect(activator("period:p1")?.getAttribute("href")).toBe("/periods/period/p1");
   expect(activator("period:p1")!.getAttribute("aria-label")).toBe("Edit Lunch");
+  expect(grid.shadowRoot!.querySelectorAll("a.row-activate")).toHaveLength(3);
   expect(activator("department:restaurant")).toBeNull();
   expect(activator("department:bar")).toBeNull();
   await userEvent.click(cell(grid, "period:p1", "customerMenu")!, { force: true });
@@ -704,6 +705,18 @@ it("at 390px period cards keep their swatches and menus inside the available wid
   }
 });
 
+it("opens a period link when the pointer moves slightly during a click", async () => {
+  const el = await mount(answering());
+  const grid = await loaded(el);
+  const link = grid.shadowRoot!.querySelector('tr[data-row-key="period:p1"] a.row-activate');
+  expect(link).not.toBeNull();
+  await userEvent.dragAndDrop(link!, link!, {
+    sourcePosition: { x: 8, y: 12 },
+    targetPosition: { x: 20, y: 12 },
+  });
+  await expect.poll(() => dialogOf(el)?.period?.id).toBe("p1");
+});
+
 it("a venue viewer sees the list and its links but no Add and no actions column", async () => {
   const el = await mount(answering(), true);
   const grid = await loaded(el);
@@ -711,7 +724,7 @@ it("a venue viewer sees the list and its links but no Add and no actions column"
   expect(el.shadowRoot!.querySelector("[data-test=add-period]")).toBeNull();
   expect(keys(grid)).toHaveLength(5);
   await expect.poll(() => grid.shadowRoot!.querySelectorAll("a[part~=chip]").length).toBe(3);
-  expect(grid.shadowRoot!.querySelectorAll("button.row-activate")).toHaveLength(0);
+  expect(grid.shadowRoot!.querySelectorAll(".row-activate")).toHaveLength(0);
 });
 
 it("names a missing menu by its recorded id", async () => {

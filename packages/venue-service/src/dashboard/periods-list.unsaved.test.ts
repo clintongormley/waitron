@@ -81,7 +81,7 @@ async function mount(draftParent?: object) {
     screen.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-data-table"]>("wt-data-table")!;
   await table.updateComplete;
   table
-    .shadowRoot!.querySelector<HTMLElement>('tr[data-row-key="period:p1"] button.row-activate')!
+    .shadowRoot!.querySelector<HTMLElement>('tr[data-row-key="period:p1"] a.row-activate')!
     .click();
   await screen.updateComplete;
   await expect.poll(() => screen.shadowRoot!.querySelector("period-dialog")).not.toBeNull();

@@ -2288,6 +2288,10 @@ Departments and zones use the same row links. A zone’s handle still reorders i
 the department and zone editor steps. Close returns to the list, including from a zone opened
 inside its department editor.
 
+Periods uses one named desktop link per editable period, with native link dragging off. The phone
+card keeps its name link. Back, Cancel and Save return to the list after you open an edit from it.
+Cancel or Save from a copied address returns to the list in that tab.
+
 The product editor's **Extras and options** table and its variant table are plain tables, not
 `wt-data-table`s, and their rows open too, through the shared row button below: a click on an
 attached list's name or blank space, or Enter or Space on its button, sends the same
@@ -8976,8 +8980,8 @@ names include the period.
 
 Below 600 px of content width, department headings group cards. A card shows the period's name and menu button,
 its hours, the customer and staff-only menus, and its Open in chips where present. The name is
-a link for keyboard users and a tap on the card opens the same editor. The desktop table uses
-`/periods/period/<id>` for a row or Edit in its `wt-row-actions`. Add opens `/periods/view/new`.
+a link for keyboard users and a tap on the card opens the same editor. On desktop, each editable row links to `/periods/period/<id>`.
+Edit in `wt-row-actions` opens the same address. Add opens `/periods/view/new`.
 Viewers can follow the Open in links.
 
 The M1 cases in `periods-list.test.ts` check that the table and its cells fit at 1280 px
