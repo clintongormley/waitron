@@ -464,6 +464,7 @@ function dashboardSignInAndShell(strings: Strings): Strings {
     "action.change",
     "action.close",
     "action.continue",
+    "action.done",
     "action.edit",
     "action.login",
     "action.logout",
