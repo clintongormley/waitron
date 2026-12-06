@@ -5,6 +5,9 @@ import type { BacksOut } from "./invoice-typing.js";
 
 const spanish = receiptLabelsFor("es-ES");
 const english = receiptLabelsFor("en-GB");
+const rebaja = spanish.reduction.toLocaleLowerCase("es-ES");
+const advance = (number: string) =>
+  spanish.advanceNoLongerTakenOff.replace("{number}", () => number);
 
 const oneAdvance: BacksOut = {
   reduction: "-55.00",
@@ -21,7 +24,7 @@ const twoAdvances: BacksOut = {
 describe("backsOutText", () => {
   it("parts the change into the reduction and the advance no longer taken off, in Spanish and English", () => {
     expect(backsOutText(oneAdvance, spanish, "es-ES")).toBe(
-      "(rebaja -55,00; pago a cuenta S/90 ya no descontado +22,00)",
+      `(${rebaja} -55,00; ${advance("S/90")} +22,00)`,
     );
     expect(backsOutText(oneAdvance, english, "en-GB")).toBe(
       "(reduction -55.00; payment on account S/90 no longer taken off +22.00)",
@@ -30,7 +33,7 @@ describe("backsOutText", () => {
 
   it("names every advance in order, each with its own amount", () => {
     expect(backsOutText(twoAdvances, spanish, "es-ES")).toBe(
-      "(rebaja -1234,50; pago a cuenta S/90 ya no descontado +11,00; pago a cuenta F/3 ya no descontado +1000,00)",
+      `(${rebaja} -1234,50; ${advance("S/90")} +11,00; ${advance("F/3")} +1000,00)`,
     );
     expect(backsOutText(twoAdvances, english, "en-GB")).toBe(
       "(reduction -1,234.50; payment on account S/90 no longer taken off +11.00; payment on account F/3 no longer taken off +1,000.00)",
@@ -40,7 +43,7 @@ describe("backsOutText", () => {
   it("prints an invoice number holding a replacement pattern as it is", () => {
     const backsOut = { ...oneAdvance, advances: [{ invoiceNumber: "S$&/9$1", amount: "22.00" }] };
     expect(backsOutText(backsOut, spanish, "es-ES")).toBe(
-      "(rebaja -55,00; pago a cuenta S$&/9$1 ya no descontado +22,00)",
+      `(${rebaja} -55,00; ${advance("S$&/9$1")} +22,00)`,
     );
   });
 });
