@@ -3,6 +3,7 @@ import { page, userEvent } from "vitest/browser";
 import { cleanup, host, mountInShadowRoot } from "../test-helpers.js";
 import { mountThemed } from "../a11y-helpers.js";
 import { applyTokens } from "../tokens/index.js";
+import { focusFirstInvalid } from "../interactive.js";
 import type { WtCountRow } from "./wt-count-row.js";
 import type { WtStepper } from "./wt-stepper.js";
 import "./wt-count-row.js";
@@ -67,6 +68,105 @@ describe("counting", () => {
     await stepper(el).updateComplete;
     await expect.element(page.getByRole("button", { name: "More Portions" })).toBeVisible();
     await expect.element(page.getByRole("button", { name: "Fewer Portions" })).toBeVisible();
+  });
+});
+
+describe("blank, clearable, error, required and disabled", () => {
+  it("passes a blank value through and draws an en dash", async () => {
+    const { el } = await countRow();
+    el.value = null;
+    await el.updateComplete;
+    await stepper(el).updateComplete;
+    expect(stepper(el).value).toBeNull();
+    expect(stepper(el).shadowRoot!.querySelector("[aria-live]")!.textContent!.trim()).toBe("–");
+  });
+
+  it("passes clearable through, so − at min sends wt-count-change with null", async () => {
+    const { el, events } = await countRow('label="Guests" value="1" min="1" max="9" clearable');
+    expect(stepper(el).clearable).toBe(true);
+    await userEvent.click(page.getByRole("button", { name: "Decrease Guests" }));
+    expect(events.map((event) => [event.type, (event as CustomEvent).detail])).toEqual([
+      ["wt-count-change", { value: null }],
+    ]);
+    expect(el.value).toBeNull();
+  });
+
+  it("is not clearable unless asked", async () => {
+    const { el } = await countRow();
+    expect(stepper(el).clearable).toBe(false);
+  });
+
+  it("draws an error under the row, marks the host invalid, reads it on the group, and clears it", async () => {
+    const { el } = await countRow('label="Guests" value="1" min="1"');
+    expect(el.hasAttribute("aria-invalid")).toBe(false);
+    expect(el.shadowRoot!.querySelector("[data-error]")).toBeNull();
+    el.error = "Enter how many guests.";
+    await el.updateComplete;
+    await stepper(el).updateComplete;
+    const error = el.shadowRoot!.querySelector<HTMLElement>("[data-error]")!;
+    expect(error.textContent!.trim()).toBe("Enter how many guests.");
+    expect(error.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      part(el, "row").getBoundingClientRect().bottom,
+    );
+    const probe = document.createElement("span");
+    (el.getRootNode() as ShadowRoot).append(probe);
+    probe.style.color = "var(--wt-color-danger)";
+    probe.style.fontSize = "var(--wt-font-size-sm)";
+    const drawn = getComputedStyle(error);
+    expect([drawn.color, drawn.fontSize, drawn.paddingLeft]).toEqual([
+      getComputedStyle(probe).color,
+      getComputedStyle(probe).fontSize,
+      getComputedStyle(part(el, "row")).paddingLeft,
+    ]);
+    expect(el.getAttribute("aria-invalid")).toBe("true");
+    await expect
+      .element(page.getByRole("group", { name: "Guests" }))
+      .toHaveAttribute("aria-description", "Enter how many guests.");
+    el.error = "";
+    await el.updateComplete;
+    await stepper(el).updateComplete;
+    expect(el.hasAttribute("aria-invalid")).toBe(false);
+    expect(el.shadowRoot!.querySelector("[data-error]")).toBeNull();
+    await expect
+      .element(page.getByRole("group", { name: "Guests" }))
+      .not.toHaveAttribute("aria-description");
+  });
+
+  it("is found and focused by focusFirstInvalid, on its first enabled button", async () => {
+    const { el } = await countRow('label="Guests" value="1" min="1"');
+    el.error = "Enter how many guests.";
+    const found = await focusFirstInvalid(el.getRootNode() as ShadowRoot);
+    expect(found).toBe(el);
+    expect(stepper(el).shadowRoot!.activeElement).toBe(
+      stepper(el).shadowRoot!.querySelector('button[data-step="1"]'),
+    );
+  });
+
+  it("marks the label with * when required", async () => {
+    const { el } = await countRow('label="Seats" value="1" min="1"');
+    expect(el.shadowRoot!.querySelector("[data-required]")).toBeNull();
+    el.required = true;
+    await el.updateComplete;
+    const mark = el.shadowRoot!.querySelector<HTMLElement>("[data-required]")!;
+    expect(mark.textContent).toBe("*");
+    expect(mark.getAttribute("aria-hidden")).toBe("true");
+    const probe = document.createElement("span");
+    (el.getRootNode() as ShadowRoot).append(probe);
+    probe.style.color = "var(--wt-color-danger)";
+    expect(getComputedStyle(mark).color).toBe(getComputedStyle(probe).color);
+    expect(part(el, "label").contains(mark)).toBe(true);
+  });
+
+  it("passes disabled through, locking both buttons", async () => {
+    const { el, events } = await countRow('label="Guests" value="2" min="1" max="9" disabled');
+    await stepper(el).updateComplete;
+    expect(stepper(el).disabled).toBe(true);
+    await expect.element(page.getByRole("button", { name: "Decrease Guests" })).toBeDisabled();
+    await expect.element(page.getByRole("button", { name: "Increase Guests" })).toBeDisabled();
+    for (const button of stepper(el).shadowRoot!.querySelectorAll("button")) button.click();
+    await stepper(el).updateComplete;
+    expect(events).toEqual([]);
+    expect(el.value).toBe(2);
   });
 });
 

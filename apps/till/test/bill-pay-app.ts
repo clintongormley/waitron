@@ -644,7 +644,7 @@ export async function splitAmong(el: TillApp | TillBillPayDialog, n: number): Pr
   const stepper = shareField(el) ?? screen!.shadowRoot!.querySelector<WtStepper>("wt-stepper")!;
   const target = n + (screen?.paid.length ?? 0);
   while (stepper.value !== target) {
-    const step = stepper.value < target ? 1 : -1;
+    const step = stepper.value! < target ? 1 : -1;
     const button = stepper.shadowRoot!.querySelector<HTMLButtonElement>(
       `button[data-step="${step}"]`,
     )!;
@@ -689,7 +689,7 @@ export async function splitStart(
   if (splitScreen(el) === null) await openSplit(el);
   const screen = splitScreen(el)!;
   const shown = {
-    count: screen.shadowRoot!.querySelector<WtStepper>("wt-stepper")!.value,
+    count: screen.shadowRoot!.querySelector<WtStepper>("wt-stepper")!.value!,
     question: screen.shadowRoot!.querySelector("[data-split-question]")!.textContent!.trim(),
   };
   await pressBack(el, screen.shadowRoot!.querySelector("wt-top-bar")!);
