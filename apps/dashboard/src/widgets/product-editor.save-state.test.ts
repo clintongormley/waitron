@@ -1,4 +1,3 @@
-import { allergensFromChoices } from "./allergen-choices.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { registerIcons } from "@waitron/ui";
@@ -289,7 +288,7 @@ it("keeps Save quiet when the same cereal and nut choices return in another orde
     new CustomEvent("wt-nutrition-change", {
       detail: {
         field: "allergens",
-        value: allergensFromChoices(["gluten:wheat", "nuts:almonds", "gluten:rye", "nuts:walnuts"]),
+        value: { gluten: { kinds: ["wheat", "rye"] }, nuts: { kinds: ["almonds", "walnuts"] } },
       },
       bubbles: true,
       composed: true,
@@ -306,7 +305,7 @@ it("leaves variant Open available when only allergen kind order changes", async 
   const picker = el.shadowRoot!.querySelector("dashboard-product-nutrition-picker")!;
   picker.dispatchEvent(
     new CustomEvent("wt-nutrition-change", {
-      detail: { field: "allergens", value: allergensFromChoices(["gluten:wheat", "gluten:rye"]) },
+      detail: { field: "allergens", value: { gluten: { kinds: ["wheat", "rye"] } } },
       bubbles: true,
       composed: true,
     }),
@@ -316,7 +315,7 @@ it("leaves variant Open available when only allergen kind order changes", async 
   expect(table.openBlocked).toBe(false);
   picker.dispatchEvent(
     new CustomEvent("wt-nutrition-change", {
-      detail: { field: "allergens", value: allergensFromChoices(["gluten:wheat"]) },
+      detail: { field: "allergens", value: { gluten: { kinds: ["wheat"] } } },
       bubbles: true,
       composed: true,
     }),

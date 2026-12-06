@@ -1,6 +1,5 @@
-import { CEREAL_KINDS, NUT_KINDS, type Kind } from "@waitron/shared";
+import { CEREAL_KINDS, NUT_KINDS } from "@waitron/shared";
 import { ALLERGEN_CODES, allergenName, allergenKindName } from "../i18n/domain.js";
-import type { AllergenDeclaration } from "../api/orders-api.js";
 
 export const ALLERGEN_CHOICES = ALLERGEN_CODES.flatMap((code) =>
   code === "gluten"
@@ -15,18 +14,4 @@ export function allergenChoiceName(choice: string): string {
   return kind === undefined
     ? allergenName(code!)
     : `${allergenName(code!)} (${allergenKindName(kind)})`;
-}
-
-export function allergensFromChoices(values: readonly string[]): NonNullable<AllergenDeclaration> {
-  const result: NonNullable<AllergenDeclaration> = {};
-  for (const choice of values) {
-    if (!ALLERGEN_CHOICES.includes(choice)) continue;
-    const [code, kind] = choice.split(":");
-    if (kind === undefined) result[code!] = {};
-    else {
-      const entry = (result[code!] ??= { kinds: [] });
-      if (!entry.kinds!.includes(kind as Kind)) entry.kinds!.push(kind as Kind);
-    }
-  }
-  return result;
 }
