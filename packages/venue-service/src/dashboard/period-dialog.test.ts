@@ -1295,6 +1295,13 @@ it("notes who may still order once the period ends", async () => {
   expect(lastOrders(el)!.querySelector(".after-end")).toBeNull();
 });
 
+it("puts the note straight under the Last orders heading, above the station rows", async () => {
+  const el = await mount(true, lastOrderDraft);
+  const body = [...lastOrders(el)!.children].filter((child) => !child.hasAttribute("slot"));
+  expect(body[0]!.classList.contains("after-end")).toBe(true);
+  expect(body[1]!.classList.contains("station-rows")).toBe(true);
+});
+
 type LastOrderRead = Parameters<NonNullable<PeriodDialog["watchLastOrderChoices"]>>;
 it.each(["pending", "refused", "outdated"] as const)(
   "keeps Last orders through %s choices without sending unavailable offsets",

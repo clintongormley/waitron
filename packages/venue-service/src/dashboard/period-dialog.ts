@@ -169,7 +169,7 @@ export class PeriodDialog extends LitElement {
         text-align: end;
       }
       .after-end {
-        margin-block: var(--wt-space-2) 0;
+        margin: 0;
         color: var(--wt-color-text-muted);
       }
       .last-orders-error {
@@ -608,6 +608,13 @@ export class PeriodDialog extends LitElement {
         >${t("period.last_orders_help")}</wt-help-tooltip
       >
       ${
+        this.draft.name.trim()
+          ? html`<p class="after-end">
+              ${format("period.last_orders_after_end", { period: this.draft.name.trim() })}
+            </p>`
+          : nothing
+      }
+      ${
         this.lastOrderReadFailed
           ? html`<p class="last-orders-error" role="alert">
               ${t("period.last_orders_read_failed")}
@@ -649,13 +656,6 @@ export class PeriodDialog extends LitElement {
           },
         )}
       </div>
-      ${
-        this.draft.name.trim()
-          ? html`<p class="after-end">
-              ${format("period.last_orders_after_end", { period: this.draft.name.trim() })}
-            </p>`
-          : nothing
-      }
       ${
         rows.length
           ? html`<a class="prep-stations" href="/prep-stations/view/routing"

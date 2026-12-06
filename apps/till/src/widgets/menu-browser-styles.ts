@@ -77,13 +77,18 @@ export const menuBrowserStyles = css`
 
   [data-region="results"] h3 {
     margin: 0;
-    font-size: var(--wt-font-size-sm);
+    font-size: var(--wt-font-size-lg);
     font-weight: var(--wt-font-weight-bold);
   }
 
-  section[data-menu] + section[data-menu] {
+  [data-region="results"] > section + section {
     padding-block-start: var(--wt-space-2);
     border-block-start: 1px solid var(--wt-color-border);
+  }
+
+  [data-region="results"] > section > .empty-read-message {
+    padding-block: 0;
+    text-align: start;
   }
 
   .notice {

@@ -629,6 +629,70 @@ describe("search after a period ends", () => {
     expect(el.store.lines.map((each) => each.product.menuId)).toEqual(["menu-breakfast"]);
   });
 
+  it("draws a thin line above the period's group, as between two menus' groups", async () => {
+    const wine = { ...menu, id: "menu-wine", name: "Wine", isDefault: false };
+    const { el, group } = await searched("a", [wine], { served: [product("steak", "menu-wine")] });
+    const root = el.shadowRoot!;
+    const groups = [...root.querySelectorAll<HTMLElement>('[data-region="results"] > section')];
+    const border = (each: HTMLElement) => {
+      const look = getComputedStyle(each);
+      return [look.borderTopWidth, look.borderTopStyle, look.borderTopColor];
+    };
+    const probe = document.createElement("span");
+    probe.style.color = "var(--wt-color-border)";
+    root.append(probe);
+    const line = ["1px", "solid", getComputedStyle(probe).color];
+    probe.remove();
+
+    expect(groups.map((each) => each.querySelector("h3")!.textContent!.trim())).toEqual([
+      "Afternoon (this menu)",
+      "Wine",
+      "Lunch",
+    ]);
+    expect(groups.indexOf(group!)).toBe(2);
+    expect(border(groups[0]!)[1]).toBe("none");
+    expect(border(groups[1]!)).toEqual(line);
+    expect(border(group!)).toEqual(line);
+  });
+
+  it("heads every group in the Headline size and weight", async () => {
+    const { el } = await searched("hake");
+    const root = el.shadowRoot!;
+    const headings = [
+      ...root.querySelectorAll<HTMLElement>('[data-region="results"] section > h3'),
+    ];
+    expect(headings).toHaveLength(2);
+    for (const heading of headings) {
+      const look = getComputedStyle(heading);
+      expect(look.fontSize).toBe(tokenIn(root, "fontSize", "var(--wt-font-size-lg)"));
+      expect(look.fontWeight).toBe(tokenIn(root, "fontWeight", "var(--wt-font-weight-bold)"));
+    }
+  });
+
+  it.each(["en", "es"] as const)(
+    "says %s no match left-aligned straight under the shown menu's heading",
+    async (locale) => {
+      setLocale(locale);
+      const { el } = await searched("hake");
+      const own = el.shadowRoot!.querySelector<HTMLElement>(
+        '[data-region="results"] section[data-menu="menu-afternoon"]',
+      )!;
+      const heading = own.querySelector("h3")!;
+      const message = own.querySelector<HTMLElement>(".empty-read-message")!;
+      const words = document.createRange();
+      words.selectNodeContents(message);
+      const text = words.getBoundingClientRect();
+      const above = heading.getBoundingClientRect();
+      const gap = parseFloat(getComputedStyle(own).rowGap);
+
+      expect(message.textContent!.trim()).toBe(
+        { en: "No products match in this menu", es: es["menu.no_results_this_menu"] }[locale],
+      );
+      expect(text.left).toBe(above.left);
+      expect(text.top - above.bottom).toBeLessThanOrEqual(gap);
+    },
+  );
+
   it("lists the period's dishes on sale as they are, beside its stopped ones", async () => {
     const { names, named } = await searched("a");
     expect(names).toEqual(["Flan", "Hake"]);

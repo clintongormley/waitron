@@ -687,7 +687,9 @@ The search field sits above both blocks, on home and inside a
 section; typing replaces the view with results, and clearing returns to where it was. Its results
 list the shown menu first, headed "<menu> (this menu)", then each other menu the device's service
 zone serves that has a match, headed with that menu's name, in the zone's order; the group
-headings are `h3`s, a thin line (1px, `--wt-color-border`) separates one group from the next, and
+headings are `h3`s in the Headline style (`--wt-font-size-lg`, `--wt-font-weight-bold`), a thin
+line (1px, `--wt-color-border`) separates each group, an ended period's included, from the one
+above it, and
 each tile is that menu's own offer at its own price. An ended menu the last orders return for the
 order goes under its period's name: when it is the shown menu, as "<period> (this menu)" together
 with its period's other menus; otherwise one heading per period after the running menus. Each such
@@ -695,7 +697,8 @@ heading holds its menus' matches and their stopped dishes, a dish, section or se
 menus share shown once. The results' "Search results" `h2` is visually
 hidden on the till and in the dashboard preview: it still names the results region and is still a
 heading for screen readers, but takes no space on screen. When the shown menu has no match but
-another menu has, its group says "No products match in this menu" (for an ended or held shown menu,
+another menu has, its group says "No products match in this menu", left-aligned straight under its
+heading in muted ink (for an ended or held shown menu,
 a match in its period's other menus fills its group instead); when no menu has one, there are
 no groups, only "No products match in any menu". A device served one menu sees one list with no
 group headings and no line. The group sections carry no accessible name, because two menus may
@@ -9280,9 +9283,9 @@ If Add needs a department choice, it puts the picker first in the first card.
 The first card puts a compact Colour swatch beside Name, with Floor plan below when offered.
 Floor plan offers Inherit with the current default's name and a named choice for every plan.
 The Menus card holds Customer menu and Staff-only menus. Last orders folds on Edit and starts open
-on Add. Open it to set a cutoff for each station or to follow its link to Prep stations. Below the
-rows, once the period has a name, a muted note says its dishes stay on sale after it ends only for
-tables that ordered during it (`period.last_orders_after_end`).
+on Add. Open it to set a cutoff for each station or to follow its link to Prep stations. Straight
+under its heading, above the rows, once the period has a name, a muted note says its dishes stay on
+sale after it ends only for tables that ordered during it (`period.last_orders_after_end`).
 A failed read opens the card and shows the message inside it. The page’s footer is Cancel and Save.
 Delete stays in the list menu.
 Save refreshes the period data. After Add, the current season's week opens with the saved period
