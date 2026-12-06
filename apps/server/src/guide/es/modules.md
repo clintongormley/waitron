@@ -6,7 +6,7 @@ Abre **Módulos** en Sistema para configurar un proveedor de tarjetas.
 
 Selecciona la fila del proveedor, o elige **Configurar** en su menú. Introduce sus credenciales y pulsa **Guardar**.
 Usa **Cancelar** para descartar los cambios. Un proveedor configurado puede rechazar un pago;
-consulta el estado de los lectores en **Lectores de tarjetas**. Para revisar pagos pendientes, abre
+consulta el estado de los lectores en [Lectores de tarjetas](card-readers.md#offline-unknown). Para revisar pagos pendientes, abre
 **Comprobar pagos con tarjeta** en **Ventas e impuestos**.
 
 Los filtros **Habilitado**, **Deshabilitado** y **Todos** muestran el estado de un módulo por separado
@@ -29,12 +29,12 @@ Desactiva la opción para volver al simulador de tarjetas.
 
 Para quitar las credenciales guardadas de un proveedor, elige **Desconectar** en el menú de su
 fila en Módulos y después **¿Desconectar este proveedor?** para confirmar. Si un aviso indica que el
-proveedor todavía tiene lectores activados, elimínalos en **Lectores de tarjetas** y vuelve aquí para desconectarlo.
+proveedor todavía tiene lectores activados, elimínalos en [Lectores de tarjetas](card-readers.md#remove) y vuelve aquí para desconectarlo.
 
 ## Activar o desactivar un proveedor de tarjetas {#provider-state}
 
 Como administrador, elige **Desactivar** en el menú de la fila del proveedor y confirma.
-Antes, elimina sus lectores en **Lectores de tarjetas**. Si quedan lectores activados,
+Antes, elimina sus lectores en [Lectores de tarjetas](card-readers.md#remove). Si quedan lectores activados,
 el aviso los nombra y te ofrece un enlace a esa página. Al desactivarlo, conservas sus credenciales
 para pagos anteriores y reembolsos.
 

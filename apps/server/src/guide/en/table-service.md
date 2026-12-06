@@ -376,7 +376,7 @@ reader and turn on **Prints its own slip**, then choose **Save**. Waitron then l
 that reader's payment slips to the reader. This setting describes the reader; it does not change
 its printer's settings. It starts off for a new reader.
 
-Adding a recognised reader again keeps your choice. See [Card readers](printers.md#card-readers)
+Adding a recognised reader again keeps your choice. See [Card readers](card-readers.md#remove)
 to remove a reader or add it again. A configuration export carries payment policy, not card readers
 or this setting.
 

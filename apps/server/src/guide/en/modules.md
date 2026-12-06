@@ -6,7 +6,7 @@ Open **Modules** in System to configure a card provider.
 
 Select the provider's row, or choose **Configure** in its menu. Enter its credentials and choose **Save**.
 Use **Cancel** to discard your changes. A configured provider can still refuse a payment;
-check reader status on **Card readers**. For unfinished payments, open **Check card payments**
+check reader status on [Card readers](card-readers.md#offline-unknown). For unfinished payments, open **Check card payments**
 in **Sales and tax**.
 
 The **Enabled**, **Disabled** and **All** filters show a module's state separately from its
@@ -27,12 +27,12 @@ Turn it off to return to the card simulator.
 
 To remove a provider's saved credentials, choose **Disconnect** in its Modules row menu,
 then **Disconnect this provider?** to confirm. If a refusal says the provider still has card
-readers switched on, remove them on **Card readers**, then return here to disconnect.
+readers switched on, remove them on [Card readers](card-readers.md#remove), then return here to disconnect.
 
 ## Turn a card provider on or off {#provider-state}
 
 As an administrator, choose **Turn off** in the provider's row menu and confirm. Remove its
-readers on **Card readers** first; a refusal names any readers still switched on and links you
+readers on [Card readers](card-readers.md#remove) first; a refusal names any readers still switched on and links you
 there. Turning it off keeps its credentials for earlier payments and refunds.
 
 To add readers again, select **Disabled** or **All**, then choose **Turn on** and confirm. **Configured** tells you whether its
