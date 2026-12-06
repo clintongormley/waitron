@@ -324,3 +324,25 @@ it("stops every dish at its period's end when no station has last orders", () =>
       route: { kind: "station", stationId: v.kitchen },
     });
   }));
+
+it("gives a later block of the same period its own stop, not an earlier block's", () =>
+  withTransaction(suite.db, async (tx) => {
+    const v = await mealtimes(tx);
+    await updateMenuPeriod(tx, v.lunch, {
+      lastOrders: [{ kind: "station", stationId: v.kitchen, minutes: -15 }],
+    });
+    await v.open([
+      { periodId: v.lunch, startsAt: "12:00", endsAt: "15:00" },
+      { periodId: v.lunch, startsAt: "17:00", endsAt: "19:00" },
+    ]);
+    await kitchenMain(tx, v);
+    const kitchen = { kind: "station", stationId: v.kitchen };
+    expect((await v.stops(new Date("2026-10-05T18:00:00+02:00"))).main).toEqual({
+      after: 45,
+      route: kitchen,
+    });
+    expect((await v.stops(new Date("2026-10-05T18:50:00+02:00"))).main).toEqual({
+      after: -5,
+      route: kitchen,
+    });
+  }));

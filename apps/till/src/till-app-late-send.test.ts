@@ -3185,4 +3185,49 @@ describe("a dish whose station has stopped taking orders", () => {
       "⚠ Kitchen closed",
     ]);
   });
+
+  it("keeps the row's warning when the table is opened again", async () => {
+    current = menu("lunch");
+    const at = (ms: number) => new Date(Date.now() + ms).toISOString();
+    const lastOrders = vi.fn(async () => ({
+      stations: [{ id: "st-kitchen", name: "Kitchen" }],
+      menus: [{ menuId: LUNCH.id, periodName: "Lunch", ended: false, until: null }],
+      dishes: [
+        {
+          menuId: LUNCH.id,
+          menuItemId: offerId(LUNCH, "Steak"),
+          stopsAt: at(-60_000),
+          stationId: "st-kitchen",
+          noPreparation: false,
+        },
+      ],
+      now: at(0),
+    }));
+    const { el } = await mountApp({ lastOrders });
+    await flush(el);
+    emit(lock(el), "logged-in", { personId: "p1", displayName: "Ana", permissions: [] });
+    const openTable = async () => {
+      await flush(el);
+      emit(el.shadowRoot!.querySelector("till-shell")!, "screen-select", { screen: "floor" });
+      await flush(el);
+      emit(el.shadowRoot!.querySelector("till-floor-screen")!, "open-table", {
+        tableId: "t2",
+        seated: true,
+      });
+      await flush(el, 6);
+      return screen(el).querySelector<HTMLElement & { store: WorkingOrderStore }>(
+        "till-menu-browser",
+      )!.store;
+    };
+    (await openTable()).addProduct(menuOfferToTillProduct(offer(LUNCH, "Steak"), "v1"), "1");
+    await vi.waitFor(() => expect(api.saveDraft).toHaveBeenCalled(), {
+      timeout: DRAFT_SAVE_DELAY_MS * 5,
+    });
+
+    const reopened = await openTable();
+
+    expect(reopened.lines.map((line) => line.endedPeriod)).toEqual([
+      { menuId: LUNCH.id, periodName: "Lunch", station: "Kitchen" },
+    ]);
+  });
 });

@@ -2,12 +2,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { DEFAULT_HOME_ORDER, type LastOrdersState } from "@waitron/shared";
 import { EACH_UNIT_ID } from "@waitron/menu/src/unit-validation.js";
-import { setLocale } from "../i18n/t.js";
+import { es } from "../i18n/strings.js";
+import { fill, setLocale } from "../i18n/t.js";
 import { LastOrders } from "../state/last-orders.js";
 import { WorkingOrderStore } from "../state/working-order.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget, type Theme } from "./test-helpers.js";
 import "./menu-browser.js";
 import type { TillMenuBrowser } from "./menu-browser.js";
+import type { TillProductInfo } from "./product-info.js";
 import type { TillProduct, TillZoneMenu } from "../api/menu-api.js";
 
 const MINUTE = 60_000;
@@ -203,7 +205,12 @@ describe("the last-orders line", () => {
         beer: { in: 8 * MINUTE, station: "bar" },
       }),
     );
-    expect(lineText(el)).toBe("Kitchen: no admite pedidos · Bar: últimos pedidos en 8 min");
+    expect(lineText(el)).toBe(
+      `${fill(es["last_orders.closed"], { station: "Kitchen" })} · ${fill(
+        es["last_orders.counting"],
+        { station: "Bar", n: "8" },
+      )}`,
+    );
   });
 
   it("sits on a line of its own under the search row at phone width", async () => {
@@ -267,6 +274,21 @@ describe("the product window of a stopped dish", () => {
     await beer.updateComplete;
     expect(beer.shadowRoot!.querySelector("[data-last-orders-closed]")).toBeNull();
     await userEvent.keyboard("{Escape}");
+  });
+
+  it("leaves the window's gap between blocks under the words", async () => {
+    const { el } = await mountWidget<TillProductInfo>("till-product-info", {
+      product: { ...products[0]!, allergens: { milk: {} }, dietaryDeclarations: ["vegan"] },
+      closedWords: "Kitchen closed",
+    });
+    await el.updateComplete;
+    const root = el.shadowRoot!;
+    const [contains, dietary] = root.querySelectorAll("h3");
+    const gap = (above: Element, below: Element) =>
+      below.getBoundingClientRect().top - above.getBoundingClientRect().bottom;
+    expect(gap(root.querySelector("[data-last-orders-closed]")!, contains!)).toBe(
+      gap(root.querySelector("[data-allergens]")!, dietary!),
+    );
   });
 });
 

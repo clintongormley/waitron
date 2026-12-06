@@ -154,8 +154,10 @@ function remembered(routing: () => Promise<Routing>): () => Promise<Routing> {
 }
 
 /**
- * Each dish's first stop by {@link lastOrderDishes} itself, evaluated at every minute the rule can
- * change at: the end of each run started by the service's minute, and that end plus each offset.
+ * Each dish's stop by {@link lastOrderDishes} itself, evaluated at the minutes the rule can change
+ * at (each started run's start, its end, and its end plus each offset): a dish on sale now gets
+ * the first stop after now; a dish stopped now gets the minute from which it has stayed stopped, so
+ * an earlier block of the same period never lends its stop to a later one.
  */
 export async function dishStopTimes<Key>(
   service: LastOrderService | undefined,
@@ -166,19 +168,30 @@ export async function dishStopTimes<Key>(
   const stops = new Map<Key, DishStop>();
   if (service === undefined) return stops;
   const once = remembered(routing);
-  const minutes = [
-    ...new Set(
-      service.runs
-        .filter(({ start }) => start <= service.minute)
-        .flatMap(({ end, offsets }) => [end, ...offsets.map(({ minutes }) => end + minutes)]),
-    ),
-  ].sort((a, b) => a - b);
-  let pending = dishes;
-  for (const minute of minutes) {
+  const now = service.minute;
+  const decide = (minute: number, list: typeof dishes) =>
+    lastOrderDishes({ ...service, minute }, zoneId, list, once);
+  const started = service.runs.filter(({ start }) => start <= now);
+  const stopMinutes = new Set(
+    started.flatMap(({ end, offsets }) => [end, ...offsets.map(({ minutes }) => end + minutes)]),
+  );
+  const current = await decide(now, dishes);
+  let stopped = dishes.filter(({ key }) => current.get(key)?.stopped === true);
+  const earlier = [...new Set([now, ...stopMinutes, ...started.map(({ start }) => start)])]
+    .filter((minute) => minute <= now)
+    .sort((a, b) => b - a);
+  for (const minute of earlier) {
+    if (stopped.length === 0) break;
+    const decisions = minute === now ? current : await decide(minute, stopped);
+    stopped = stopped.filter(({ key }) => decisions.get(key)?.stopped === true);
+    for (const { key } of stopped)
+      stops.set(key, { stopsAt: minute, route: decisions.get(key)!.route });
+  }
+  let pending = dishes.filter(({ key }) => current.get(key)?.stopped !== true);
+  for (const minute of [...stopMinutes].filter((m) => m > now).sort((a, b) => a - b)) {
     if (pending.length === 0) break;
-    const decisions = await lastOrderDishes({ ...service, minute }, zoneId, pending, once);
-    for (const [key, { stopped, route }] of decisions)
-      if (stopped) stops.set(key, { stopsAt: minute, route });
+    for (const [key, { stopped: isStopped, route }] of await decide(minute, pending))
+      if (isStopped) stops.set(key, { stopsAt: minute, route });
     pending = pending.filter(({ key }) => !stops.has(key));
   }
   for (const { key } of pending) stops.set(key, { stopsAt: null, route: null });

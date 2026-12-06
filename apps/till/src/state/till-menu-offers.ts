@@ -416,7 +416,8 @@ export class TillMenuOffers {
     const bill = this.host.partyBills().find((row) => row.workingOrderId === sync.billId);
     const reasons = this.tableOffers.blocks(store.lines, this.tableOffers.setMenuLookup(bill));
     store.setBlocked(reasons, notify);
-    store.setEndedPeriods(this.tableOffers.endedPeriods(store.lines, lastOrdersOf(store)), notify);
+    const lastOrders = lastOrdersOf(store, () => this.markDraft());
+    store.setEndedPeriods(this.tableOffers.endedPeriods(store.lines, lastOrders), notify);
     if (source === undefined) return;
     const versions = bill?.setMenus?.recorded ?? {};
     store.setUnavailableOnServer(
@@ -479,10 +480,11 @@ export class TillMenuOffers {
     this.host
       .store()
       .setBlocked(this.counterOffers.blocks(this.host.store().lines, lookup), notify);
+    const lastOrders = lastOrdersOf(this.host.store(), () => this.evaluateBasket());
     this.host
       .store()
       .setEndedPeriods(
-        this.counterOffers.endedPeriods(this.host.store().lines, lastOrdersOf(this.host.store())),
+        this.counterOffers.endedPeriods(this.host.store().lines, lastOrders),
         notify,
       );
     const unsaved = this.host.store().lines.filter((line) => line.workingOrderLineId === undefined);

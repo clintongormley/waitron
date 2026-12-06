@@ -28,9 +28,15 @@ const polled = new Map<
 >();
 const pollListeners = new Set<(zoneId: string) => void>();
 const heldFor = new WeakMap<WorkingOrderStore, LastOrders>();
+const remarkFor = new WeakMap<WorkingOrderStore, () => void>();
 
-/** The last orders a shown screen holds for this New order or basket, which mark its stopped dishes. */
-export function lastOrdersOf(store: WorkingOrderStore): LastOrders | undefined {
+/** The last orders a shown screen holds for this New order or basket, which mark its stopped
+ * dishes; `remark` marks them again when a later read arrives, since nothing else changes then. */
+export function lastOrdersOf(
+  store: WorkingOrderStore,
+  remark?: () => void,
+): LastOrders | undefined {
+  if (remark !== undefined) remarkFor.set(store, remark);
   return heldFor.get(store);
 }
 
@@ -121,6 +127,7 @@ export class LastOrdersRead implements ReactiveController {
       const answer = await api.lastOrders(zoneId, billId, { signal: read.signal });
       if (this.#read !== read) return;
       this.#hold(LastOrders.read(answer));
+      if (this.#store !== undefined) remarkFor.get(this.#store)?.();
       this.host.requestUpdate();
     } catch {
       // A failed read keeps the last answer: its stops are instants, still right as time passes.

@@ -41,7 +41,7 @@ export class TillProductInfo extends LitElement {
         display: flex;
         align-items: center;
         gap: var(--wt-space-2);
-        margin: 0 0 var(--wt-space-2);
+        margin: 0 0 var(--wt-space-4);
         font-weight: var(--wt-font-weight-bold);
       }
       .pending {
