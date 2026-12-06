@@ -81,8 +81,8 @@ function findBillsRelation(
   // What the ticket's filed corrections gave back, from its own payments or an advance's it took
   // off. A correction opens only on a settled sale (`invoice_correction.not_settled`), and Give
   // money back on a full invoice opens it on the receipt it was made from (`correctionSaleOf`), so
-  // `original_sale_id` is the ticket itself. The unary `+` keeps SQLite from reading every
-  // completed refund through the refunds' state index.
+  // `original_sale_id` is the ticket itself. The unary `+` keeps the planner off
+  // `refunds_recovery_idx`, through which it reads every completed refund.
   const givenBack = sql`(select coalesce(sum(tr.applied_amount),0) from invoice_corrections ic
           join invoice_correction_refunds icr on icr.invoice_correction_id = ic.id
           join refunds tr on tr.id = icr.tender_refund_id
