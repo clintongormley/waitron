@@ -1,15 +1,11 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles } from "@waitron/ui";
-import { formatAbsoluteDate, formatMoney } from "@waitron/shared";
+import { formatAbsoluteDate } from "@waitron/shared";
 import { actionChoiceStyles } from "@waitron/ui/src/components/wt-row-actions.js";
 import { choiceChip, choiceChipStyles } from "@waitron/ui/src/components/choice-chip.js";
 import type { TillApi } from "../api/client.js";
-import type {
-  OpenInvoiceCorrection,
-  RefundsUnderWay,
-  WaitingCardRefund,
-} from "../api/invoice-correction-types.js";
+import type { RefundsUnderWay } from "../api/invoice-correction-types.js";
 import type {
   BillRow,
   FindBillDates,
@@ -28,7 +24,8 @@ import {
   findBillSheetStyles,
   findBillStrip,
   refundLines,
-  refundTotal,
+  underWayInTimeOrder,
+  underWayStripLine,
   waitingRefundLines,
 } from "./find-bill-sheets.js";
 import "@waitron/ui/src/components/wt-button.js";
@@ -82,8 +79,8 @@ export class TillFindBillScreen extends LitElement {
         background: var(--wt-color-surface);
         border-block-end: var(--wt-field-line-width) solid var(--wt-color-border);
       }
-      wt-top-bar::part(back-label) {
-        white-space: normal;
+      .search {
+        --wt-search-hint-font-size: calc((3 * var(--wt-font-size-md) + var(--wt-font-size-lg)) / 4);
       }
       .error {
         color: var(--wt-color-danger);
@@ -139,7 +136,6 @@ export class TillFindBillScreen extends LitElement {
   @property({ attribute: false }) api!: TillApi;
   @property({ type: Boolean }) active = false;
   @property({ type: Boolean }) busy = false;
-  @property({ attribute: false }) backKey: "find_page.back" | "action.back" = "find_page.back";
   @state() private options?: FindBillOptions;
   @state() private optionsError = "";
   @state() private dates: FindBillDates = { preset: "today" };
@@ -351,22 +347,9 @@ export class TillFindBillScreen extends LitElement {
       if (controller === this.#correctionsController) this.correctionsError = true;
     }
   }
-  #correctionDetail(correction: OpenInvoiceCorrection): string {
-    const waiting = Number(correction.pending) !== 0;
-    return fill(label(waiting ? "refund_waiting" : "refund_left"), {
-      invoice: correction.invoiceNumber,
-      amount: formatMoney(waiting ? correction.pending : correction.left, currentLocale()),
-    });
-  }
-  #refundDetail(refund: WaitingCardRefund): string {
-    return fill(label("refund_waiting"), {
-      invoice: refund.invoiceNumber,
-      amount: formatMoney(refundTotal(refund), currentLocale()),
-    });
-  }
   #correctionsList(timeZone: string) {
-    const { corrections, waitingRefunds } = this.underWay;
-    const count = corrections.length + waitingRefunds.length;
+    const underWay = underWayInTimeOrder(this.underWay);
+    const count = underWay.length;
     if (count === 0 && !this.correctionsError) return nothing;
     return html`<div class="strip-group" data-corrections>
       ${
@@ -393,27 +376,23 @@ export class TillFindBillScreen extends LitElement {
                 "find_page.refunds_under_way",
                 "find_page.refunds_under_way_one",
               ),
-              detail:
-                corrections.length > 0
-                  ? this.#correctionDetail(corrections[0]!)
-                  : this.#refundDetail(waitingRefunds[0]!),
+              detail: underWayStripLine(underWay[0]!),
               heading: label("corrections"),
               rows: html`<div role="menu" aria-label=${label("corrections")}>
-                ${corrections.map((correction) =>
-                  findBillSheetRow(
-                    refundLines(correction, timeZone),
-                    this.busy,
-                    () => this.#emit("find-refund-open", { saleId: correction.saleId }),
-                    { correction: correction.id },
-                  ),
-                )}
-                ${waitingRefunds.map((refund) =>
-                  findBillSheetRow(
-                    waitingRefundLines(refund, timeZone),
-                    this.busy,
-                    () => this.#emit("find-refund-open", { saleId: refund.saleId }),
-                    { refund: refund.id },
-                  ),
+                ${underWay.map((row) =>
+                  row.kind === "correction"
+                    ? findBillSheetRow(
+                        refundLines(row.correction, timeZone),
+                        this.busy,
+                        () => this.#emit("find-refund-open", { saleId: row.correction.saleId }),
+                        { correction: row.correction.id },
+                      )
+                    : findBillSheetRow(
+                        waitingRefundLines(row.refund, timeZone),
+                        this.busy,
+                        () => this.#emit("find-refund-open", { saleId: row.refund.saleId }),
+                        { refund: row.refund.id },
+                      ),
                 )}
               </div>`,
             })
@@ -649,7 +628,7 @@ export class TillFindBillScreen extends LitElement {
       <wt-top-bar
         .heading=${t("find_bill.title")}
         .subtitle=${this.#subtitle()}
-        .backLabel=${t(this.backKey)}
+        .backLabel=${t("action.back")}
         @wt-back=${() => {
           this.#cancel();
           this.#emit("find-bill-back");
@@ -657,6 +636,7 @@ export class TillFindBillScreen extends LitElement {
       ></wt-top-bar>
       <div class="band">
         <wt-input
+          class="search"
           name="search"
           type="search"
           variant="outlined"

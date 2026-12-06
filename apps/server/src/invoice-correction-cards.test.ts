@@ -10,6 +10,7 @@ import { endDeviceSessions, endSession, loginWithPin, tillSessions } from "@wait
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { decimal, saleId as brandSaleId, type SaleId } from "@waitron/shared";
 import { recordAttendanceFact } from "./attendance-capture.js";
+import { readFindTransactions } from "./find-bill-transactions.js";
 import { takeBillPayment } from "./bill-payments.js";
 import { takeReaderBillPayment } from "./bill-reader-payment.js";
 import { giveCorrectionCash, parseCorrectionCash } from "./invoice-correction-cash.js";
@@ -506,6 +507,41 @@ describe("the card refunds still waiting that Find a bill lists", () => {
     return id;
   }
 
+  /** The place Find a bill's list of sales gives the sale `saleId`. */
+  const placeOf = (saleId: SaleId) =>
+    inTx(v, async (tx) => {
+      const q = await readInvoiceNumber(tx, saleId);
+      const page = await readFindTransactions(tx, { q, page: 0, dates: { preset: "any" } });
+      const row = page.rows.find((found) => found.saleId === saleId && found.refundId === null)!;
+      return {
+        tableName: row.tableName,
+        orderNumber: row.orderNumber,
+        zoneName: row.zoneName,
+        customerName: row.customerName,
+      };
+    });
+
+  it("names each waiting refund's and open correction's place as Find a bill's list of sales does", async () => {
+    const refunded = await cashAndReader("1.00");
+    loseNextAnswer();
+    const refund = await tipBack(refunded);
+    const corrected = await cashAndReader();
+    const { correction } = await open(corrected.saleId, "14.20");
+    const [refundPlace, correctionPlace] = [
+      await placeOf(refunded.saleId),
+      await placeOf(corrected.saleId),
+    ];
+    expect(refundPlace.tableName).toMatch(/^Worker /);
+    expect(correctionPlace.tableName).not.toBe(refundPlace.tableName);
+
+    const listedRefund = (await waiting()).find((row) => row.id === refund.id);
+    const corrections = await inTx(v, (tx) => listOpenInvoiceCorrections(tx));
+    const listedCorrection = corrections.find((row) => row.id === correction.id);
+
+    expect(listedRefund).toMatchObject(refundPlace);
+    expect(listedCorrection).toMatchObject(correctionPlace);
+  });
+
   it("lists a card refund still waiting with no correction, oldest first, with its invoice number", async () => {
     const first = await cashAndReader("1.00");
     v.set("2026-10-14T23:40:00.000Z");
@@ -520,6 +556,7 @@ describe("the card refunds still waiting that Find a bill lists", () => {
       await readInvoiceNumber(tx, first.saleId),
     ]);
 
+    const places = [await placeOf(second.saleId), await placeOf(first.saleId)];
     const listed = (await waiting()).filter((row) => [later.id, earlier.id].includes(row.id));
 
     expect(listed).toEqual([
@@ -533,6 +570,7 @@ describe("the card refunds still waiting that Find a bill lists", () => {
         createdAt: "2026-10-14T23:35:00.000Z",
         completedAt: null,
         invoiceNumber: numbers[0],
+        ...places[0],
       },
       {
         id: later.id,
@@ -544,6 +582,7 @@ describe("the card refunds still waiting that Find a bill lists", () => {
         createdAt: "2026-10-14T23:40:00.000Z",
         completedAt: null,
         invoiceNumber: numbers[1],
+        ...places[1],
       },
     ]);
   });

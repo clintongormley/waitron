@@ -9137,7 +9137,7 @@ describe("collecting a presented counter bill directly from Find a bill", () => 
     ...devices,
     ["a till with counter zones whose starting zone is a table zone", tableStartTill],
     ["a till with counter zones", {}],
-  ] as const)("on %s, Find a bill's back button names where it goes", async (name, device) => {
+  ] as const)("on %s, Find a bill's Back goes home", async (name, device) => {
     const { el } = await mountApp({
       ...device,
       findBillOptions: vi.fn().mockResolvedValue(billOptions),
@@ -9161,7 +9161,7 @@ describe("collecting a presented counter bill directly from Find a bill", () => 
       .shadowRoot!.querySelector("wt-top-bar")!
       .shadowRoot!.querySelector<HTMLElement>("wt-button")!;
     const toCounter = name === "a till with counter zones";
-    expect(text(back)).toBe(toCounter ? "Back to counter" : "Back");
+    expect(text(back)).toBe("Back");
     back.click();
     await flush(el);
     expect(app.drill).toBeUndefined();

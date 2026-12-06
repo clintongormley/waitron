@@ -537,6 +537,10 @@ describe("GET /api/invoice-corrections", () => {
       expect(listed.find((correction) => correction.id === id)).toEqual({
         ...alone,
         invoiceNumber: expect.any(String),
+        tableName: null,
+        orderNumber: expect.any(Number),
+        zoneName: expect.any(String),
+        customerName: null,
       });
     }
     expect(

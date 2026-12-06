@@ -9,9 +9,14 @@ import {
   formatRecentMinute,
 } from "@waitron/shared";
 import type { BillRow } from "../api/find-bill-types.js";
-import type { OpenInvoiceCorrection, WaitingCardRefund } from "../api/invoice-correction-types.js";
+import type {
+  OpenInvoiceCorrection,
+  RefundsUnderWay,
+  WaitingCardRefund,
+} from "../api/invoice-correction-types.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
+import { placeName } from "./find-bill-row.js";
 import { menuSheetSectionHeadingStyles } from "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
@@ -25,6 +30,7 @@ export const findBillSheetStyles = css`
     display: flex;
     align-items: center;
     width: 100%;
+    border-radius: calc(var(--wt-radius-md) + var(--wt-space-1) / 2);
     padding: calc(var(--wt-space-2) + var(--wt-space-1) / 2)
       calc(var(--wt-space-3) + var(--wt-space-1) / 2);
     background: var(--wt-color-surface-lifted);
@@ -41,14 +47,15 @@ export const findBillSheetStyles = css`
     display: grid;
     flex: 1 1 auto;
     min-width: 0;
+    line-height: 1.35;
   }
   [data-strip-title] {
-    font-size: var(--wt-font-size-md);
+    font-size: calc((3 * var(--wt-font-size-md) + var(--wt-font-size-lg)) / 4);
     font-weight: var(--wt-font-weight-bold);
   }
   [data-strip-detail] {
     color: var(--wt-color-text-muted);
-    font-size: var(--wt-font-size-sm);
+    font-size: calc((var(--wt-font-size-sm) + var(--wt-font-size-md)) / 2);
   }
   [data-section-heading] {
     ${menuSheetSectionHeadingStyles}
@@ -201,6 +208,42 @@ export function refundLines(
 
 export const refundTotal = (refund: WaitingCardRefund) =>
   addDecimal(decimal(refund.appliedAmount), decimal(refund.tipAmount));
+
+export type UnderWay =
+  | { kind: "correction"; correction: OpenInvoiceCorrection }
+  | { kind: "refund"; refund: WaitingCardRefund };
+
+/** Corrections and waiting card refunds in one list, oldest first. */
+export function underWayInTimeOrder({ corrections, waitingRefunds }: RefundsUnderWay): UnderWay[] {
+  const timed = [
+    ...corrections.map((correction) => ({
+      at: Date.parse(correction.openedAt),
+      row: { kind: "correction", correction } as const,
+    })),
+    ...waitingRefunds.map((refund) => ({
+      at: Date.parse(refund.createdAt),
+      row: { kind: "refund", refund } as const,
+    })),
+  ];
+  return timed.sort((a, b) => a.at - b.at).map(({ row }) => row);
+}
+
+/** The strip's line for a refund under way: its sale's place, else its invoice's number. */
+export function underWayStripLine(row: UnderWay): string {
+  const locale = currentLocale();
+  const sale = row.kind === "correction" ? row.correction : row.refund;
+  const place = placeName(sale) || sale.invoiceNumber;
+  if (row.kind === "refund")
+    return fill(t("find_page.refund_waiting"), {
+      place,
+      amount: formatMoney(refundTotal(row.refund), locale),
+    });
+  const waiting = Number(row.correction.pending) !== 0;
+  return fill(t(waiting ? "find_page.refund_waiting" : "find_page.refund_left"), {
+    place,
+    amount: formatMoney(waiting ? row.correction.pending : row.correction.left, locale),
+  });
+}
 
 export function waitingRefundLines(
   refund: WaitingCardRefund,

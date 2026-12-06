@@ -321,23 +321,27 @@ it("opens on today's finished sales, newest first, under a top bar and a search 
   expect(words(daysMenu(el).querySelector('[slot="trigger"]'))).toBe("Today");
   expect(words(el.shadowRoot!.querySelector("[data-order-label]"))).toBe("Newest first");
 });
-it.each(["en-GB", "es-ES"])(
-  "keeps the whole Back to counter label at 390 px in %s",
-  async (language) => {
-    await pageAt(390, 844);
-    try {
-      const { el } = await mount();
-      setLocale(language);
-      await ready(el);
-      const label = topBar(el).shadowRoot!.querySelector<HTMLElement>('[part="back-label"]')!;
-      expect(label.textContent).toBe(t("find_page.back"));
-      expect(label.clientWidth).toBeGreaterThanOrEqual(label.scrollWidth);
-      expect(Array.from(textRects(label)).every((line) => line.right <= 390)).toBe(true);
-    } finally {
-      await resetPage();
-    }
-  },
-);
+it.each([
+  ["en-GB", "Back"],
+  ["es-ES", "Atrás"],
+])("at 390 px in %s, the back button reads %s whole on one line", async (language, shown) => {
+  await pageAt(390, 844);
+  try {
+    const { el } = await mount();
+    setLocale(language);
+    await ready(el);
+    await (topBar(el) as unknown as { updateComplete: Promise<unknown> }).updateComplete;
+    const label = topBar(el).shadowRoot!.querySelector<HTMLElement>('[part="back-label"]')!;
+    expect(label.textContent).toBe(shown);
+    expect(label.clientWidth).toBeGreaterThanOrEqual(label.scrollWidth);
+    const lines = Array.from(textRects(label));
+    expect(new Set(lines.map((line) => Math.round(line.top))).size).toBe(1);
+    expect(lines.every((line) => line.right <= 390)).toBe(true);
+    await expect.element(page.getByRole("button", { name: shown, exact: true })).toBeVisible();
+  } finally {
+    await resetPage();
+  }
+});
 it.each([
   ["yesterday", "Yesterday", "Paid yesterday"],
   ["business-day", "This business day", "Paid this business day"],
@@ -623,6 +627,37 @@ it("removing the screen aborts options and a late options response cannot start 
   await new Promise((resolve) => setTimeout(resolve, 30));
   expect(requests(fetcher)).toHaveLength(0);
 });
+it.each([
+  ["en-GB", "Number, table, name, card digits or amount"],
+  ["es-ES", "Número, mesa, nombre, tarjeta o importe"],
+])("shows the whole search hint at 390 px in %s", async (language, hint) => {
+  const face = await loadPhoneFont();
+  try {
+    await pageAt(390, 844);
+    const { el, host } = await mount();
+    host.style.setProperty("--wt-font-family", PHONE_FONT);
+    setLocale(language);
+    await ready(el);
+    const field = searchField(el);
+    await (field as unknown as { updateComplete: Promise<unknown> }).updateComplete;
+    const input = field.shadowRoot!.querySelector("input")!;
+    expect(input.placeholder).toBe(hint);
+    const style = getComputedStyle(input);
+    const placeholder = getComputedStyle(input, "::placeholder");
+    expect(placeholder.fontFamily).toBe(PHONE_FONT);
+    const pen = document.createElement("canvas").getContext("2d")!;
+    pen.font = `${placeholder.fontWeight} ${placeholder.fontSize} ${placeholder.fontFamily}`;
+    const room =
+      input.getBoundingClientRect().width -
+      parseFloat(style.paddingInlineStart) -
+      parseFloat(style.paddingInlineEnd);
+    expect(pen.measureText(hint).width).toBeLessThanOrEqual(room);
+    expect(style.fontSize).toBe("16px");
+  } finally {
+    document.fonts.delete(face);
+    await resetPage();
+  }
+});
 it("options can be retried without losing the full-page Back action", async () => {
   let calls = 0;
   const source = findBillApi(async (url) =>
@@ -638,24 +673,10 @@ it("options can be retried without losing the full-page Back action", async () =
   );
   const { el } = await mount(source);
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector('[role="alert"]')).not.toBeNull());
-  expect(topBar(el).backLabel).toBe("Back to counter");
+  expect(topBar(el).backLabel).toBe("Back");
   await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-options-retry]")!);
   await ready(el);
-  expect(topBar(el).backLabel).toBe("Back to counter");
-});
-it.each([
-  ["en-GB", "find_page.back", "Back to counter"],
-  ["es-ES", "find_page.back", "Volver al mostrador"],
-  ["en-GB", "action.back", "Back"],
-  ["es-ES", "action.back", "Atrás"],
-] as const)("in %s, the back button given %s reads %s", async (language, backKey, text) => {
-  const { el } = await mount();
-  (el as Screen & { backKey: string }).backKey = backKey;
-  setLocale(language);
-  await el.updateComplete;
-  await (topBar(el) as unknown as { updateComplete: Promise<unknown> }).updateComplete;
-  expect(topBar(el).backLabel).toBe(text);
-  expect(words(topBar(el).shadowRoot!.querySelector('[part="back-label"]'))).toBe(text);
+  expect(topBar(el).backLabel).toBe("Back");
 });
 it("a late refused list cannot overwrite the successful replacement page", async () => {
   let rejectOld!: (response: Response) => void;
@@ -1732,6 +1753,7 @@ it("offers no Show more when every sale is shown, and says when nothing matches"
   );
 });
 
+const noPlace = { tableName: null, orderNumber: null, zoneName: null, customerName: null };
 const openCorrection = (patch: Record<string, unknown> = {}) => ({
   id: "correction-1",
   saleId: "sale-1",
@@ -1745,6 +1767,7 @@ const openCorrection = (patch: Record<string, unknown> = {}) => ({
   correctiveSaleId: null,
   legs: [],
   invoiceNumber: "T/0012",
+  ...noPlace,
   ...patch,
 });
 
@@ -1817,6 +1840,7 @@ const waitingRefund = (patch: Record<string, unknown> = {}) => ({
   createdAt: "2026-10-16T08:30:00Z",
   completedAt: null,
   invoiceNumber: "T/0020",
+  ...noPlace,
   ...patch,
 });
 
@@ -1867,6 +1891,84 @@ it("says one card refund waits, in Spanish too, when no correction is under way"
     chevron: true,
   });
 });
+
+it("lists corrections and waiting card refunds as one list, oldest first, the strip naming the first", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-10-20T12:00:00Z"));
+  const today = openCorrection({
+    pending: "15.00",
+    openedAt: "2026-10-20T09:00:00Z",
+    tableName: "Table 9",
+  });
+  const yesterdays = waitingRefund({
+    id: "refund-yesterday",
+    createdAt: "2026-10-19T20:30:00Z",
+    orderNumber: 44,
+    zoneName: "Bar",
+  });
+  const later = waitingRefund({ id: "refund-later", createdAt: "2026-10-20T10:30:00Z" });
+  const { el } = await mount(findBillApi(undefined, [today], [yesterdays, later]));
+  await ready(el);
+  const strip = await vi.waitFor(() => {
+    const found = sheetOf(el, "refunds-strip");
+    expect(found).not.toBeNull();
+    return found!;
+  });
+  expect(words(strip.querySelector("[data-strip-detail]"))).toBe(
+    "Bar · No. 44 · €11.50 waiting for the card company",
+  );
+  await openSheet(el, "refunds-strip");
+  const order = [...strip.querySelectorAll<HTMLElement>("[data-row-choice]")].map(
+    (row) => row.dataset.refund ?? row.dataset.correction,
+  );
+  expect(order).toEqual(["refund-yesterday", "correction-1", "refund-later"]);
+});
+
+it.each([
+  [
+    "a table",
+    { tableName: "Table 9" },
+    "Table 9 · €15.00 waiting for the card company",
+    "Table 9 · 15,00 € pendientes de la tarjeta",
+  ],
+  [
+    "a counter order",
+    { orderNumber: 44 },
+    "No. 44 · €15.00 waiting for the card company",
+    "N.º 44 · 15,00 € pendientes de la tarjeta",
+  ],
+  [
+    "a customer alone",
+    { customerName: "Garcia Lopez SL" },
+    "Garcia Lopez SL · €15.00 waiting for the card company",
+    "Garcia Lopez SL · 15,00 € pendientes de la tarjeta",
+  ],
+  [
+    "no place",
+    {},
+    "T/0013 · €15.00 waiting for the card company",
+    "T/0013 · 15,00 € pendientes de la tarjeta",
+  ],
+] as const)(
+  "names the place of a refund at %s in the strip as the list of sales does",
+  async (_, place, english, spanish) => {
+    const { el } = await mount(
+      findBillApi(undefined, [
+        openCorrection({ invoiceNumber: "T/0013", pending: "15.00", ...place }),
+      ]),
+    );
+    await ready(el);
+    const strip = await vi.waitFor(() => {
+      const found = sheetOf(el, "refunds-strip");
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    expect(words(strip.querySelector("[data-strip-detail]"))).toBe(english);
+    setLocale("es-ES");
+    await el.updateComplete;
+    expect(words(strip.querySelector("[data-strip-detail]"))).toBe(spanish);
+  },
+);
 
 it("says one refund under way and what is left to refund", async () => {
   const { el } = await mount(findBillApi(undefined, [openCorrection()]));
@@ -1943,7 +2045,12 @@ it("draws the strip 12 px in on the lifted surface, and the sheet's rows whole a
     el.parentElement!.append(probe);
     const lifted = getComputedStyle(probe).backgroundColor;
     probe.remove();
-    expect([style.borderRadius, style.backgroundColor]).toEqual(["8px", lifted]);
+    expect([style.borderRadius, style.backgroundColor]).toEqual(["10px", lifted]);
+    const title = getComputedStyle(strip.querySelector("[data-strip-title]")!);
+    const detail = getComputedStyle(strip.querySelector("[data-strip-detail]")!);
+    expect([title.fontSize, title.fontWeight, detail.fontSize]).toEqual(["15px", "600", "13px"]);
+    expect(trigger.getBoundingClientRect().height).toBeCloseTo(58, 0);
+    expect(detail.color).toBe(tokenColour(el.shadowRoot!, "--wt-color-text-muted"));
     const box = trigger.getBoundingClientRect();
     const panel = el.getBoundingClientRect();
     expect([box.left - panel.left, panel.right - box.right]).toEqual([12, 12]);

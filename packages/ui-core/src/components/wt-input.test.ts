@@ -131,6 +131,17 @@ test.each([
   expect.soft(iconWidth(".clear-search wt-icon")).toBeCloseTo(14, 0);
 });
 
+test("an outlined search's hint takes --wt-search-hint-font-size, and its typed text keeps its own size", async () => {
+  const el = await mount(
+    '<wt-input type="search" variant="outlined" placeholder="Find drinks" clear-label="Clear search"></wt-input>',
+  );
+  const input = el.shadowRoot!.querySelector("input")!;
+  expect(getComputedStyle(input, "::placeholder").fontSize).toBe("16px");
+  el.style.setProperty("--wt-search-hint-font-size", "13px");
+  expect(getComputedStyle(input, "::placeholder").fontSize).toBe("13px");
+  expect(getComputedStyle(input).fontSize).toBe("16px");
+});
+
 test("the outlined search magnifier grows with browser text size", async () => {
   const el = await mount(
     '<wt-input type="search" variant="outlined" placeholder="Find drinks" clear-label="Clear search"></wt-input>',

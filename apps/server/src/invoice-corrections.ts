@@ -78,7 +78,7 @@ import { canonicaliseUuid } from "./till-session.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 import type { OrderZoneCondition } from "./zone-access.js";
-import { saleScopeInZones } from "./find-bill-transactions.js";
+import { readSalePlaces, saleScopeInZones, type SalePlace } from "./find-bill-transactions.js";
 import { refundableAdvanceNumbersTakenOffBy, refuseTakenOffAdvance } from "./advance-taken-off.js";
 import { issueHeldBill } from "./bill-payment-settlement.js";
 import "./errors.js";
@@ -458,13 +458,13 @@ function summaryFrom(row: InvoiceCorrectionRow, { refunds, money }: CorrectionLe
 }
 
 /** The open corrections whose invoice `inZones` admits ({@link saleScopeInZones}), oldest first,
- * each without `fileNow` and with the number of the invoice it corrects: one read of the
- * corrections, then one read of their refunds per `SQL_VARIABLE_LIMIT` corrections, none when no
- * correction is open. */
+ * each without `fileNow`, with the number and place of the invoice it corrects: one read of the
+ * corrections, then one read of their refunds per `SQL_VARIABLE_LIMIT` corrections and one of
+ * their places, none when no correction is open. */
 export async function listOpenInvoiceCorrections(
   tx: Transaction,
   inZones?: OrderZoneCondition,
-): Promise<(Omit<InvoiceCorrectionView, "fileNow"> & { invoiceNumber: string })[]> {
+): Promise<(Omit<InvoiceCorrectionView, "fileNow"> & { invoiceNumber: string } & SalePlace)[]> {
   const rows = await tx
     .select({ row: invoiceCorrections, code: invoiceSeries.code, number: sales.invoiceNumber })
     .from(invoiceCorrections)
@@ -483,20 +483,29 @@ export async function listOpenInvoiceCorrections(
     tx,
     rows.map(({ row }) => row.id),
   );
+  const places = await readSalePlaces(
+    tx,
+    rows.map(({ row }) => row.originalSaleId),
+  );
   return rows.map(({ row, code, number }) => ({
     ...summaryFrom(row, legs.get(row.id)!).view,
     invoiceNumber: formatInvoiceNumber(code, number),
+    ...placeOrNone(places.get(row.originalSaleId)),
   }));
 }
 
+const placeOrNone = (place: SalePlace | undefined): SalePlace =>
+  place ?? { tableName: null, orderNumber: null, zoneName: null, customerName: null };
+
 /** The connected card refunds of an invoice `inZones` admits still waiting on the card company,
- * sent or not, that no open correction lists as its leg; oldest first. */
+ * sent or not, that no open correction lists as its leg, with the invoice's number and place;
+ * oldest first. */
 export async function listWaitingCardRefunds(
   tx: Transaction,
   inZones?: OrderZoneCondition,
-): Promise<(TenderRefundView & { invoiceNumber: string })[]> {
+): Promise<(TenderRefundView & { invoiceNumber: string } & SalePlace)[]> {
   const rows = await tx
-    .select({ row: refunds, code: invoiceSeries.code, number: sales.invoiceNumber })
+    .select({ row: refunds, sale: sales.id, code: invoiceSeries.code, number: sales.invoiceNumber })
     .from(refunds)
     .innerJoin(sales, eq(sales.id, refunds.saleId))
     .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
@@ -524,9 +533,14 @@ export async function listWaitingCardRefunds(
       ),
     )
     .orderBy(asc(refunds.createdAt), asc(refunds.id));
-  return rows.map(({ row, code, number }) => ({
+  const places = await readSalePlaces(
+    tx,
+    rows.map(({ sale }) => sale),
+  );
+  return rows.map(({ row, sale, code, number }) => ({
     ...toTenderRefundView(row),
     invoiceNumber: formatInvoiceNumber(code, number),
+    ...placeOrNone(places.get(sale)),
   }));
 }
 

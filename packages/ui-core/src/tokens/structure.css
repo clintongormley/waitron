@@ -29,6 +29,8 @@
   --wt-text-control-font-size: max(1rem, 1em, var(--wt-font-size-md));
   --wt-field-text-font-size-fine: max(1em, var(--wt-font-size-md));
   --wt-search-min-text-size: 1rem;
+  /* Read by the outlined search's placeholder, so 1em is the size of the text typed there. */
+  --wt-search-hint-font-size: 1em;
   --wt-font-weight-normal: 400;
   --wt-font-weight-medium: 500;
   --wt-font-weight-bold: 600;
