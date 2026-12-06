@@ -10,14 +10,14 @@ from the same points as today. Keep its separate request deadlines, route choice
    Run the root check before editing the screen and expect four calls where the check allows one,
    the join turn's deadline. This counts source text and misses aliases and other timer APIs.
 2. In `packages/ui/src/ticking-clock.test.ts`, add cases for one callback at a supplied delay
-   and cancellation or replacement of a pending callback. Include scheduling again inside the
-   callback, then disconnecting before that next callback. Run the tests to see the missing method.
+   and cancellation or replacement of a pending callback. Cover scheduling again inside the
+   callback and cancellation on disconnect. Run the tests to see the missing method.
    Add `schedule(run: () => void, delayMs = this.#intervalMs): void` to `ticking-clock.ts`. While
    connected it replaces any pending timer with an interval stopped at its first tick, before `run`.
    This uses the same interval and cancellation calls as the existing handover wrapper and keeps its
    partial fake clocks meaningful. `start()` still uses the constructor interval and skips a start
    when a timer is pending. A clock configured to start on connection resumes its repeating ticks
-   on reconnect. Use manual clocks at both callers.
+   on reconnect. Use manual clocks for the migrated timers.
 3. In `apps/setup/src/screens/done-screen.ts`, use one manual clock. Schedule the initial mode in
    `firstUpdated` and the next check only after the current turn settles. Pass the current delay
    property at every call. Keep the existing disconnect abort and restore key cleanup, and leave
