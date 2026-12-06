@@ -267,6 +267,53 @@ it("lets a manager move the clock-out of a recorded overnight shift and sends on
   ]);
 });
 
+describe("a manager's direct edit of an unfinished shift", () => {
+  function openShift(finished: boolean) {
+    const view = dayWithShifts();
+    view.record.entries = view.record.entries.slice(0, finished ? 3 : 1);
+    view.record.sessions = finished ? view.record.sessions.slice(0, 1) : [];
+    return view;
+  }
+  const times = (el: AttendanceCorrectionDialog) =>
+    [
+      ...el.shadowRoot!.querySelectorAll<HTMLElementTagNameMap["wt-input"]>(
+        'wt-input[type="time"]',
+      ),
+    ].map(({ value }) => value);
+
+  it("shows the clock-in with a blank clock-out and sends only the filled clock-out", async () => {
+    const { el } = await mount({ managerDay: { name: "Javier", view: openShift(false) } });
+    await expect
+      .element(page.getByRole("group", { name: "Shift 1", exact: true }))
+      .toBeInTheDocument();
+    expect(el.shadowRoot!.querySelectorAll("fieldset.shift")).toHaveLength(1);
+    expect(times(el)).toEqual(["09:00", ""]);
+    expect((field(el, "attendanceTime1") as HTMLElementTagNameMap["wt-input"]).label).toBe(
+      "Clocked out",
+    );
+    const sent = watch(el);
+    await fill(el, "attendanceTime1", "17:00");
+    await fill(el, "attendanceReason", "Forgot to clock out");
+    await userEvent.click(save(el));
+    expect(sent.map((event) => event.detail.changes)).toEqual([
+      [{ target: { missingKind: "out" }, at: "2026-01-05T16:00:00.000Z", offsetMinutes: 60 }],
+    ]);
+  });
+
+  it("leaves a blank clock-out out of the proposal without blocking Save", async () => {
+    const { el } = await mount({ managerDay: { name: "Javier", view: openShift(true) } });
+    expect(times(el)).toEqual(["09:00", "12:00", "14:00", ""]);
+    const sent = watch(el);
+    await fill(el, "attendanceTime0", "08:30");
+    await fill(el, "attendanceReason", "Started earlier");
+    expect(save(el).hasAttribute("disabled")).toBe(false);
+    await userEvent.click(save(el));
+    expect(sent.map((event) => event.detail.changes)).toEqual([
+      [{ target: { entryId: "time-0" }, at: "2026-01-05T07:30:00.000Z", offsetMinutes: 60 }],
+    ]);
+  });
+});
+
 describe("attendance correction time and reason", () => {
   it("recovery keeps the draft blocked while offering reads and only an explicit known-absent retry", async () => {
     const { el } = await mount({ blocked: true, recovery: "uncertain" });

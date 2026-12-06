@@ -863,6 +863,49 @@ it("a worker's dispute delivered by the live feed updates the mounted manager de
   await expect.poll(() => m.commands[0]).toMatchObject({ action: "approve", itemId: item.id });
 });
 
+it("a direct Edit adds one missing clock-out to an unfinished shift without inventing a clock-in", async () => {
+  const m = await mount({ empty: true });
+  const out = day.record.entries[0]!;
+  m.data.day.record.entries = [
+    {
+      ...out,
+      author: { kind: "worker", personId: "worker" },
+      entry: {
+        ...out.entry,
+        entryId: "in-1",
+        entryKind: "in",
+        eventAt: "2026-10-14T08:00:00.000Z",
+        recordedByPersonId: "worker",
+        sequenceNo: 1,
+      },
+    },
+  ];
+  await change(m.root, "attendancePerson", "worker");
+  await change(m.root, "attendanceDay", "2026-10-14");
+  await click(m.root, "[data-open-day]");
+  await expect.poll(() => m.root.querySelector("[data-entry-kind]")?.textContent).toBe("Clock in");
+  await click(m.root, "[data-edit-day]");
+  const form = m.root.querySelector<LitElement>("workforce-attendance-correction-dialog")!;
+  await form.updateComplete;
+  expect(form.shadowRoot!.querySelector("[name=attendanceTime0]")).toHaveProperty("value", "10:00");
+  expect(form.shadowRoot!.querySelector("[name=attendanceTime1]")).toHaveProperty("value", "");
+  await change(form.shadowRoot!, "attendanceTime1", "20:30");
+  await change(form.shadowRoot!, "attendanceReason", "Missed the finish");
+  await click(form.shadowRoot!, "[data-save]");
+  await expect.poll(() => m.commands.length).toBe(1);
+  expect(m.commands[0]).toEqual({
+    action: "propose",
+    personId: "worker",
+    expectedRevision: "revision-1",
+    commandId: expect.any(String),
+    changes: [
+      { target: { missingKind: "out" }, at: "2026-10-14T18:30:00.000Z", offsetMinutes: 120 },
+    ],
+    reason: "Missed the finish",
+    date: "2026-10-14",
+  });
+});
+
 it("a POST that never answers reaches receipt recovery at the deadline and late success cannot create a new command", async () => {
   const m = await mount();
   await details(m.root);

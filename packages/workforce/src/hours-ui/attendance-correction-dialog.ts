@@ -53,6 +53,7 @@ interface TimeDraft extends RecordedTimeDraft {
   kind?: ClockKind;
   shift?: number;
   inferDate?: boolean;
+  optional?: boolean;
 }
 interface Draft {
   rows: TimeDraft[];
@@ -123,10 +124,11 @@ export class AttendanceCorrectionDialog extends LitElement {
       this.#zone = this.timeZone;
       this.draft = {
         rows: this.managerDay
-          ? managerDayRows(this.managerDay).map(({ change, kind, shift }) => ({
+          ? managerDayRows(this.managerDay).map(({ change, kind, shift, optional }) => ({
               ...timeDraft(change),
               kind,
               shift,
+              ...(optional && { optional }),
             }))
           : this.reasonOnly
             ? []
@@ -191,9 +193,13 @@ export class AttendanceCorrectionDialog extends LitElement {
     }
     return choices;
   }
+  #skipped(row: TimeDraft): boolean {
+    return !!row.optional && row.time === "";
+  }
   #changes(): AttendanceChange[] | null {
     const result: AttendanceChange[] = [];
     for (const row of this.draft.rows) {
+      if (this.#skipped(row)) continue;
       const choice = this.#choices(row).find((choice) => String(choice.offset) === row.offset);
       if (!choice) return null;
       result.push({
@@ -233,6 +239,7 @@ export class AttendanceCorrectionDialog extends LitElement {
     const tomorrow = nextDate(date);
     const { rows } = this.draft;
     rows.forEach((row, index) => {
+      if (this.#skipped(row)) return;
       const newClockIn = row.kind === "in" && "missingKind" in row.target;
       if (errors[index]!.date || attendanceEditDateInRange(row.date, date, tomorrow, newClockIn))
         return;
@@ -243,12 +250,16 @@ export class AttendanceCorrectionDialog extends LitElement {
       }
     });
     if (!changes) return;
-    const instants = changes.map(({ at }) => Date.parse(at));
+    const remaining = [...changes];
+    const instants = rows.map((row) =>
+      this.#skipped(row) ? NaN : Date.parse(remaining.shift()!.at),
+    );
     const spans: { start: number; end: number; index: number }[] = [];
     for (const indices of this.#shifts().values()) {
       const inIndex = indices.find((index) => rows[index]!.kind === "in");
       const outIndex = indices.find((index) => rows[index]!.kind === "out");
-      if (inIndex === undefined || outIndex === undefined) continue;
+      if (inIndex === undefined || outIndex === undefined || this.#skipped(rows[outIndex]!))
+        continue;
       const start = instants[inIndex]!;
       const end = instants[outIndex]!;
       if (end <= start) {
@@ -277,12 +288,14 @@ export class AttendanceCorrectionDialog extends LitElement {
   }
   #errors(): { rows: { date: string; time: string; offset: string }[]; reason: string } {
     const rows = this.draft.rows.map((row) => ({
-      date: validDate(row.date) ? "" : this.#t("attendance.date_required"),
-      time: !validTime(row.time)
-        ? this.#t("attendance.time_required")
-        : validDate(row.date) && this.#choices(row).length === 0
-          ? this.#t("attendance.time_skipped")
-          : "",
+      date: this.#skipped(row) || validDate(row.date) ? "" : this.#t("attendance.date_required"),
+      time: this.#skipped(row)
+        ? ""
+        : !validTime(row.time)
+          ? this.#t("attendance.time_required")
+          : validDate(row.date) && this.#choices(row).length === 0
+            ? this.#t("attendance.time_skipped")
+            : "",
       offset:
         this.#choices(row).length > 1 && row.offset === ""
           ? this.#t("attendance.offset_required")
@@ -473,13 +486,13 @@ export class AttendanceCorrectionDialog extends LitElement {
 
   #dateField(row: TimeDraft, index: number, label: string, error: string, showLabel = true) {
     const dateLabel = this.#t("attendance.date");
-    return html`${this.managerDay || this.workerDay ? html`<span class=${showLabel ? "clock-label" : "clock-label quiet-date"} aria-hidden="true">${dateLabel} <strong>*</strong></span>` : nothing}
+    return html`${this.managerDay || this.workerDay ? html`<span class=${showLabel ? "clock-label" : "clock-label quiet-date"} aria-hidden="true">${dateLabel}${row.optional ? nothing : html` <strong>*</strong>`}</span>` : nothing}
       <wt-input
         .variant=${this.managerDay || this.workerDay ? "outlined" : "filled"}
         .hideLabel=${!!this.workerDay}
         name=${`attendanceDate${index}`}
         type="date"
-        required
+        ?required=${!row.optional}
         .label=${label}
         .value=${live(row.date)}
         .disabled=${this.busy || this.blocked}
@@ -576,12 +589,12 @@ export class AttendanceCorrectionDialog extends LitElement {
       const dateSuffix = manager ? dayOffsetSuffix(row.date, referenceDate(row)) : "";
       const label = field?.label ?? this.#t(worker ? "hours.right_time" : "attendance.time");
       const time = html`
-        ${manager || worker ? html`<span class="clock-label" aria-hidden="true">${label} <strong>*</strong></span>` : nothing}
+        ${manager || worker ? html`<span class="clock-label" aria-hidden="true">${label}${row.optional ? nothing : html` <strong>*</strong>`}</span>` : nothing}
         <div class="time-field">
           <wt-input
             name=${`attendanceTime${index}`}
             type="time"
-            required
+            ?required=${!row.optional}
             .label=${`${label}${dateSuffix}`}
             .variant=${manager || worker ? "outlined" : "filled"}
             .hideLabel=${!!worker}
