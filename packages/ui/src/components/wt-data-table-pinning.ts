@@ -36,20 +36,22 @@ export const tablePinningStyles = css`
 
   /* Collapsed borders stay in the unscrolled position, so draw the divider on the pinned cell.
      Extend it slightly into the previous row to cover fractional gaps at its edge. */
-  :is([data-pinned="end"], [data-pinned="start"]:where(:not([colspan])))::before {
+  [data-pinned="end"]::before {
     content: "";
     position: absolute;
     inset-block: calc(var(--wt-space-1) / -2) 0;
-  }
-
-  [data-pinned="start"]:not([colspan])::before {
-    inset-inline-end: 0;
-    border-inline-end: 1px solid var(--wt-color-border);
-  }
-
-  [data-pinned="end"]::before {
     inset-inline-start: 0;
     border-inline-start: 1px solid var(--wt-color-border);
+  }
+
+  @media (max-width: 768px) {
+    [data-pinned="start"]:not([colspan])::before {
+      content: "";
+      position: absolute;
+      inset-block: calc(var(--wt-space-1) / -2) 0;
+      inset-inline-end: 0;
+      border-inline-end: 1px solid var(--wt-color-border);
+    }
   }
 
   tbody tr:hover td[data-pinned="end"],

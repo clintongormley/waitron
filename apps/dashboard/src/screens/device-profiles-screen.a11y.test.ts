@@ -400,10 +400,12 @@ describe.each(["light", "dark"] as const)("device-profiles-screen a11y (%s theme
     const text = document.createRange();
     text.selectNodeContents(label.querySelector("span")!);
     const edgeCue = () => getComputedStyle(scroll).maskImage;
+    const nameDivider = () => getComputedStyle(label, "::before").borderInlineEndWidth;
     await vi.waitFor(() => expect(edgeCue()).toContain("linear-gradient"));
     scroll.scrollLeft = scroll.scrollWidth;
     expect(scroll.scrollLeft).toBeGreaterThan(0);
     await vi.waitFor(() => expect(edgeCue()).toBe("none"));
+    expect(nameDivider()).toBe("1px");
     expect(label.textContent).toContain(name);
     const { left, right } = text.getBoundingClientRect();
     expect(left).toBeGreaterThanOrEqual(scroll.getBoundingClientRect().left);
@@ -422,6 +424,7 @@ describe.each(["light", "dark"] as const)("device-profiles-screen a11y (%s theme
     await page.viewport(1440, 900);
     expect(text.getClientRects()).toHaveLength(1);
     expect(scroll.scrollWidth).toBe(scroll.clientWidth);
+    expect(nameDivider()).toBe("0px");
     await vi.waitFor(() => expect(edgeCue()).toBe("none"));
   });
 
