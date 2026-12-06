@@ -1244,7 +1244,7 @@ describe("delivery after payment", () => {
 
   for (const [invoiceType, language, label, panel] of [
     ["F2", "en-GB", "Receipt options", "Receipt"],
-    ["F2", "es-ES", "Opciones del ticket", "Ticket"],
+    ["F2", "es-ES", es["paid.receipt_options"], es["document.receipt"]],
     ["F1", "en-GB", "Invoice options", "Full invoice"],
     ["F1", "es-ES", es["paid.invoice_options"], es["settlement.full_invoice"]],
   ] as const)

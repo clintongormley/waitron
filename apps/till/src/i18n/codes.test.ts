@@ -154,6 +154,11 @@ it.each([
   expect(codeMessage(code, "es-ES")).toBe(spanish);
 });
 
+it("says only that the box cannot be reached, in English and Spanish", () => {
+  expect(en["server.none_answering"]).toBe("Can't reach the box.");
+  expect(es["server.none_answering"]).toBe("No se puede conectar con el servidor.");
+});
+
 it.each(["constructor", "toString", "__proto__"])(
   "falls back to the English refusal message for inherited locale key %s",
   (locale) => {

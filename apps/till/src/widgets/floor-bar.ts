@@ -237,7 +237,6 @@ export function floorControls(
   );
   const marks = floorZoneMarks(context?.tables ?? [], tabs, now);
   const select = (zoneId: string | null) => emit("select-floor-zone", zoneId);
-  // The zone sheet is the only way to another zone, a kitchen screen or the device's zone choice.
   const onlyZone =
     floor === undefined &&
     shell.allowedZoneCount === 1 &&

@@ -4,7 +4,6 @@ import "./till-app.js";
 import { MAIN_SILENT_MS, ServerRouter } from "./api/server-router.js";
 import { cleanupWidgets, mountWidget, startCounterBasket } from "./widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
-import { en, es } from "./i18n/strings.js";
 import { emit, flush, lock, resetBillPayDrafts, stubApi, till } from "../test/bill-pay-app.js";
 
 const BOX = "https://box.deli.test";
@@ -69,18 +68,6 @@ const noBoxAction = (root: ParentNode) =>
     ?.shadowRoot?.querySelector<HTMLElement>("wt-button[part=action]") ?? null;
 
 const failed = () => vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
-
-describe("the wording of the no-box messages", () => {
-  // Both languages' server.waiting_sales are pinned in i18n/codes.test.ts.
-  it("says only that no box takes sales", () => {
-    expect(en["server.waiting_sales"]).toBe("No box is taking sales right now.");
-  });
-
-  it("says only that the box cannot be reached, in English and Spanish", () => {
-    expect(en["server.none_answering"]).toBe(UNREACHABLE);
-    expect(es["server.none_answering"]).toBe("No se puede conectar con el servidor.");
-  });
-});
 
 describe("the Counter while no box answers", () => {
   async function counterApp(answering: { box: boolean }, api: Record<string, unknown>) {

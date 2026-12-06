@@ -17,8 +17,9 @@ If you see **Can't reach the box**, check that this device is on the venue's WiF
 box is switched on. If it is, you may need to
 [install its certificate again](table-service.md#certificate-trust).
 
-If you were already signed in, keep the till open while it checks again, or press **Try now**. In
-**Check your times**, press **Retry read** if the read failed.
+If you were already signed in, keep the till open while it checks again, or press **Try now**
+(**Try again** on Floor). On the sign-in page, press **Check again**. In **Check your times**, press
+**Retry read** if the read failed.
 
 ## Read the notice line {#notice-line}
 
@@ -149,7 +150,7 @@ When the till says **This box is no longer the main box**, wait for the till to 
 main box, then try again. If you already charged a card on the terminal, refund it there first.
 
 If the till says **The box is checking its backup before taking sales** or **No box is taking
-sales right now**, keep it open. The till carries on as soon as a box takes sales.
+sales right now**, keep it open.
 
 ## Keep a report about a problem {#problem-report}
 
