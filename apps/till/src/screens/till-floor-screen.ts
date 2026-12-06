@@ -91,7 +91,7 @@ import {
   tableSentence,
   type CarriedRevision,
 } from "../state/floor-today.js";
-import { listedTables, mapTables } from "../state/floor-map.js";
+import { floorMapCopy, listedTables, mapTables } from "../state/floor-map.js";
 import type { TillApi } from "../api/client.js";
 import type { FloorZone, TableState, TodayPlacement } from "../api/floor-api.js";
 import { delayUntil, nextCountdownChange, reminderDueAt } from "../state/release-reminder.js";
@@ -306,8 +306,6 @@ export class TillFloorScreen extends LitElement {
   /** The zone on screen, worked out in `willUpdate` when one of `#zoneInputs` changes. */
   #zone!: ZoneOnScreen;
   #zoneInputs?: readonly unknown[];
-  #mapCopy = { locale: "", copy: { label: "", allergy: "", pan: "" } };
-
   /** The clock the last render was drawn by. */
   #drawnAt = 0;
   #reminderTimer?: ReturnType<typeof setTimeout>;
@@ -772,8 +770,11 @@ export class TillFloorScreen extends LitElement {
       }
       case "table.booked": {
         const table = tableOf(refused.tableId);
-        return table === undefined
-          ? undefined
+        if (table === undefined) return undefined;
+        return typeof refused.time === "string"
+          ? fill(tableSentence(table, "floor.booked_at", "floor.booked_at_named"), {
+              time: refused.time,
+            })
           : tableSentence(table, "floor.booked_first", "floor.booked_first_named");
       }
       case "table.open_delivery_order": {
@@ -972,15 +973,6 @@ export class TillFloorScreen extends LitElement {
     return this.viewOverride.get(key) ?? this.viewMemory?.read(key);
   }
 
-  #floorMapCopy(): { label: string; allergy: string; pan: string } {
-    const locale = currentLocale();
-    if (this.#mapCopy.locale !== locale)
-      this.#mapCopy = {
-        locale,
-        copy: { label: t("floor.map_label"), allergy: t("floor.allergy"), pan: t("floor.map_pan") },
-      };
-    return this.#mapCopy.copy;
-  }
   footerControls(actions: FloorChooserActions) {
     if (!this.#zone) return nothing;
     const { tabs, marks, activeKey, view } = this.#zone;
@@ -1271,7 +1263,7 @@ export class TillFloorScreen extends LitElement {
         ? nothing
         : transferJobs(this.incomingTransfers, this.#drawnAt, activeKey),
       compact: this.#compactFloor,
-      copy: this.#floorMapCopy(),
+      copy: floorMapCopy(),
       reducedMotion: this.reducedMotion,
       canDrag: this.canChangeToday,
       swipes: swipeRooms(
@@ -1303,6 +1295,7 @@ export class TillFloorScreen extends LitElement {
       onTap: (event) => this.#onCanvasOpen(event),
       onDetails: (event) => this.#onDetails(event),
       onDragEnd: (event) => this.#layoutEdits.onDragEnd(event),
+      onBinDrop: (event) => this.#layoutEdits.onTodayAction(event),
     });
     return jobs === undefined ? map : floorColumns(map, jobs, this.otherZoneLine(), activeKey);
   }

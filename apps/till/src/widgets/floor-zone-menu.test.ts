@@ -322,3 +322,24 @@ it("lists spares and tables taken off by their names for today, in that name's o
     ["t4", "Window"],
   ]);
 });
+
+it("counts a taken-off group once and puts it back from one row", async () => {
+  const joined = { takenOff: true, placement: null, joinId: "joined", joinName: "Window pair" };
+  const el = await mount([
+    table("t2", joined),
+    table("t3", joined),
+    table("t9", { takenOff: true }),
+  ]);
+  const seen = captured(el);
+  await choose(el, "taken-off");
+
+  const controls = [...dialogOf(el, "taken-off").querySelectorAll<HTMLElement>("[data-taken-off]")];
+  expect(controls.map((row) => text(row.querySelector("[data-label]")))).toEqual([
+    "9",
+    "Window pair",
+  ]);
+  controls[1]!.querySelector<HTMLElement>("[data-put-back]")!.click();
+  expect(seen).toEqual([
+    { type: "zone-put-back", detail: { tableId: "t2" }, bubbles: true, composed: true },
+  ]);
+});

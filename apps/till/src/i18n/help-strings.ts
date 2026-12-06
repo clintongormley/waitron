@@ -23,7 +23,7 @@ export const helpEn = {
   "help.floor.tables_list":
     "Tap a card to go back to a table in use, or, if you may take orders, to seat guests at a free table. A card marked Needs clearing has a button for that; one marked Needs moving has buttons too, if you may take orders. Tap Snooze 5 min on Take the order if the guests need more time.",
   "help.floor.layout_due":
-    "Update layout moves this zone's free tables to the new plan now. Tables with guests or still to clear keep their place until they are free, then show Needs moving. Tables taken off today stay off.",
+    "Update layout moves this zone's free tables to the new plan now. Tables with guests or still to clear keep their place until they are free, then show Needs moving. Free tables that you took off return according to the new plan.",
   "help.floor.needs_moving":
     "Nobody can be seated at this table until this is settled. Leave it here keeps the table where it stands until the tables are next laid out, so it can be used straight away.",
   "help.menu.dishes":
@@ -74,7 +74,7 @@ export const helpEs: Record<HelpKey, string> = {
   "help.floor.tables_list":
     "Toca una tarjeta para volver a una mesa ocupada o, si puedes tomar pedidos, para sentar a los clientes en una mesa libre. Una tarjeta Por recoger tiene un botón para ello; una Por mover también tiene botones, si puedes tomar pedidos. Toca Posponer 5 min en Tomar nota si los clientes necesitan más tiempo.",
   "help.floor.layout_due":
-    "Actualizar plano coloca ya las mesas libres de esta zona según el plano nuevo. Las mesas con clientes o por recoger se quedan donde están hasta quedar libres, y entonces aparecen Por mover. Las mesas quitadas hoy siguen quitadas.",
+    "Actualizar plano coloca ya las mesas libres de esta zona según el plano nuevo. Las mesas con clientes o por recoger se quedan donde están hasta quedar libres, y entonces aparecen Por mover. Las mesas libres que hayas quitado vuelven según el plano nuevo.",
   "help.floor.needs_moving":
     "No se puede sentar a nadie en esta mesa hasta resolverlo. Dejar aquí mantiene la mesa donde está hasta la próxima vez que se prepare la sala, y así se puede usar ya.",
   "help.menu.dishes":

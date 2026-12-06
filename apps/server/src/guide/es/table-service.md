@@ -1461,15 +1461,19 @@ Si ves **No se pudieron cargar los planos de sala**, pulsa **Reintentar** para v
 
 ## Restablecer una zona al plano de hoy {#zone-reset}
 
-Cuando empieza el siguiente servicio, el mapa coloca las mesas libres según el plano de ese
-servicio. Las mesas con clientes se quedan donde están y las que hayas retirado siguen fuera.
-Para preparar la sala con antelación, elige **Actualizar plano** cuando se ofrezca el siguiente
-plano y luego coloca las mesas para ese servicio. La distribución que prepares se conserva al
-empezar el servicio.
+Cuando empieza el siguiente servicio, el mapa vuelve a colocar las mesas libres según el plano
+de ese servicio. Las mesas con clientes se quedan donde están. Para preparar la sala con
+antelación, elige **Actualizar plano** cuando se ofrezca el siguiente plano y luego coloca las
+mesas para ese servicio. La distribución que prepares se conserva al empezar el servicio.
 
-Toca el nombre de la zona y elige **Distribución de {zona}** para añadir
-una mesa de reserva o volver a colocar una que hayas quitado. Para deshacer los cambios de hoy,
-elige **Volver al plano …** y confirma **Restablecer**.
+Para dejar espacio, mantén pulsada una mesa libre o un grupo de mesas unidas y arrástralo a
+**Quitar**. También puedes mantener pulsado, soltar y elegir **Quitar** en su menú. Si hay una
+reserva en ese servicio, la mesa se queda en el plano.
+
+Toca el nombre de la zona y elige **Distribución de {zona}** y **Quitadas**. Pulsa
+**Volver a poner** junto a la mesa o al grupo que quieras recuperar. Desde el mismo menú puedes
+añadir una mesa de reserva. Para deshacer los cambios de hoy, elige **Volver al plano …** y
+confirma **Restablecer**.
 
 Después de restablecer la zona, coloca las mesas libres como aparecen en el mapa.
 

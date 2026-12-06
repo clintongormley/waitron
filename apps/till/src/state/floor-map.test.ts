@@ -109,6 +109,7 @@ describe("zones and their tables", () => {
         job: null,
         joinId: null,
         fixed: false,
+        canUseDragBin: true,
         linkId: null,
         description: "Free",
       },

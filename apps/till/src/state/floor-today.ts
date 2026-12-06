@@ -453,13 +453,29 @@ export function spareSpot(zoneTables: readonly TableState[]): { x: number; y: nu
 export type SheetAction =
   "join-with" | "split-off" | "rotate" | "seats" | "rename" | "back" | "take-off";
 
-export function sheetActions(table: TableState): SheetAction[] {
+export function canTakeOff(members: readonly TableState[]): boolean {
+  return (
+    members.length > 0 &&
+    members.every(
+      (table) =>
+        onTodaysPlan(table) &&
+        table.condition === "free" &&
+        table.party === null &&
+        !table.hasOpenTab &&
+        table.pendingDeliveries === 0,
+    )
+  );
+}
+
+export function sheetActions(
+  table: TableState,
+  tables: readonly TableState[] = [table],
+): SheetAction[] {
   const today = table.today;
   if (today === null || today.placement === null || today.takenOff) return [];
   const merged = today.joinId !== null;
   const clearing = table.condition === "needs_clearing";
   // A party-held table is `held`, never `free` (`tableCondition`, apps/server/src/working-order-table-state.ts).
-  const free = table.condition === "free" && table.pendingDeliveries === 0;
   const applies: [SheetAction, boolean][] = [
     ["join-with", !merged && !clearing && !needsMovingToday(table)],
     ["split-off", merged],
@@ -467,7 +483,7 @@ export function sheetActions(table: TableState): SheetAction[] {
     ["seats", true],
     ["rename", true],
     ["back", true],
-    ["take-off", free && !merged],
+    ["take-off", canTakeOff(mergeMembersOf(tables, table))],
   ];
   return applies.filter(([, offered]) => offered).map(([action]) => action);
 }

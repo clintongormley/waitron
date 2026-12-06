@@ -4,6 +4,7 @@ import type { FloorMapTable, WtFloorMap } from "@waitron/ui";
 import type { TableState } from "../api/floor-api.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { fireBadgeWords } from "../state/floor-look.js";
+import "../widgets/drag-bin.js";
 import { helpBadge } from "../widgets/help-badge.js";
 import { floorTableToken } from "./floor-table-indicators.js";
 
@@ -24,6 +25,7 @@ interface FloorMapPanel {
   onTap: (event: Event) => void;
   onDetails: (event: Event) => void;
   onDragEnd: (event: Event) => void;
+  onBinDrop: (event: Event) => void;
 }
 
 /** `fitKey` and `tables` change in one update, so a new zone is fitted to its own tables. */
@@ -44,6 +46,7 @@ export function floorMapPanel({
   onTap,
   onDetails,
   onDragEnd,
+  onBinDrop,
 }: FloorMapPanel): TemplateResult {
   return html`
     <div class="map">
@@ -64,7 +67,9 @@ export function floorMapPanel({
               @wt-table-tap=${onTap}
               @wt-table-details=${onDetails}
               @wt-table-drag-end=${onDragEnd}
-            ></wt-floor-map>`
+              @wt-table-bin-drop=${onBinDrop}
+              >${canDrag ? html`<till-drag-bin slot="drag-bin" .label=${t("floor.menu_take_off")}></till-drag-bin>` : nothing}</wt-floor-map
+            >`
           : nothing
       }
       ${tray(unplaced, drawTrayItem)}

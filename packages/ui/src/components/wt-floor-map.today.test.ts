@@ -135,6 +135,46 @@ function hold(el: WtFloorMap, x: number, y: number): void {
   vi.advanceTimersByTime(500);
 }
 
+it.each(["bin", "map", "cancel"] as const)(
+  "shows the bin only during a drag and finishes on %s",
+  async (end) => {
+    const source = { ...t1, canUseDragBin: true };
+    const el = await map([source, t2]);
+    const bin = document.createElement("div");
+    bin.slot = "drag-bin";
+    bin.style.height = "48px";
+    el.append(bin);
+    const removed: unknown[] = [];
+    el.addEventListener("wt-table-bin-drop", (event) =>
+      removed.push((event as CustomEvent).detail),
+    );
+
+    down(el, 375, 150);
+    up(el, 375, 150);
+    expect(bin.getBoundingClientRect().height).toBe(0);
+    hold(el, 375, 150);
+    expect(bin.getBoundingClientRect().height).toBe(0);
+    up(el, 375, 150);
+    expect(bin.getBoundingClientRect().height).toBe(0);
+    hold(el, 375, 150);
+    move(el, 345, 150);
+    await el.updateComplete;
+    const target = await boxIn(el, bin);
+    expect(target.height).toBe(48);
+    const x = target.left + target.width / 2;
+    const y = target.top + target.height / 2;
+    move(el, x, y);
+    if (end === "bin") up(el, x, y);
+    else if (end === "map") up(el, 295, 140);
+    else pointer(window, "pointercancel", at(el, x, y));
+
+    await el.updateComplete;
+    expect(removed).toEqual(end === "bin" ? [{ tableId: "t1" }] : []);
+    expect(drops).toHaveLength(end === "map" ? 1 : 0);
+    expect(bin.getBoundingClientRect().height).toBe(0);
+  },
+);
+
 const stools = [17, 53, 89].map((x, i) => ({
   ...t(`b${i}`, `B${i}`, { x, y: 59, width: 2, height: 2, shape: "round" }),
   fixed: true,

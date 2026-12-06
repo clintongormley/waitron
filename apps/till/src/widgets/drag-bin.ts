@@ -7,6 +7,7 @@ import { t } from "../i18n/t.js";
 @customElement("till-drag-bin")
 export class TillDragBin extends LitElement {
   @property({ type: Boolean, reflect: true }) hot = false;
+  @property() label?: string;
 
   static override styles = css`
     :host {
@@ -49,7 +50,8 @@ export class TillDragBin extends LitElement {
   }
 
   override render() {
-    return html`<wt-icon name="menu-delete"></wt-icon><span>${t("action.remove")}</span>`;
+    return html`<wt-icon name="menu-delete"></wt-icon
+      ><span>${this.label ?? t("action.remove")}</span>`;
   }
 }
 

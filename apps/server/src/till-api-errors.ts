@@ -171,6 +171,7 @@ export const STATUS: Record<string, ContentfulStatusCode> = {
   "table.taken_off": 409,
   "table.fixed": 409,
   "table.merged": 409,
+  "table.booked": 409,
   "table.delivery_pending": 409,
   "table.delivery_other_zone": 409,
   "table.open_delivery_order": 409,

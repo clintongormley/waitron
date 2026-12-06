@@ -6,7 +6,13 @@ import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
 import type { FloorZone, TableState } from "../api/floor-api.js";
 import { t } from "../i18n/t.js";
-import { shownName, sparesOf, takenOffOf } from "../state/floor-today.js";
+import {
+  groupName,
+  joinMembersById,
+  shownName,
+  sparesOf,
+  takenOffOf,
+} from "../state/floor-today.js";
 import { trackDialog } from "./track-dialog.js";
 import type { FloorMenuLayer } from "./floor-menu-layers.js";
 
@@ -109,8 +115,20 @@ export class TillFloorZoneMenu extends LitElement {
     ${this.#cancel()}`;
   }
 
+  #takenOffRows(): { id: string; name: string }[] {
+    const takenOff = takenOffOf(this.tables);
+    const joins = joinMembersById(takenOff);
+    return takenOff
+      .flatMap((table) => {
+        const members = joins.get(table.today!.joinId ?? "");
+        if (members === undefined) return [{ id: table.id, name: shownName(table) }];
+        return members[0] === table ? [{ id: table.id, name: groupName(members) }] : [];
+      })
+      .sort((a, b) => inNumberOrder(a.name, b.name));
+  }
+
   #takenOff(): TemplateResult {
-    const takenOff = inNameOrder(takenOffOf(this.tables));
+    const takenOff = this.#takenOffRows();
     return html`${
       takenOff.length === 0
         ? emptyReadMessage(t("floor.none_taken_off"))
@@ -118,7 +136,7 @@ export class TillFloorZoneMenu extends LitElement {
             ${takenOff.map(
               (table) =>
                 html`<div class="row" data-taken-off=${table.id}>
-                  <span data-label>${shownName(table)}</span>
+                  <span data-label>${table.name}</span>
                   <wt-button
                     data-put-back
                     variant="secondary"
@@ -189,7 +207,7 @@ export class TillFloorZoneMenu extends LitElement {
       rows: html`<span data-sheet-heading aria-hidden="true">${heading}</span>
         <div role="group" aria-label=${heading}>
           ${row("spares", t("floor.add_spare"), sparesOf(this.tables).length)}
-          ${row("taken-off", t("floor.taken_off_service"), takenOffOf(this.tables).length)}
+          ${row("taken-off", t("floor.taken_off_service"), this.#takenOffRows().length)}
           ${
             setName === null
               ? nothing

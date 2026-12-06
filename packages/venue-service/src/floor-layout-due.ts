@@ -126,6 +126,7 @@ export async function floorBookingWindows(
   tx: Transaction,
   departmentId: string,
   now: Date,
+  occurrence?: string | null,
 ): Promise<ReadonlyMap<string, FloorBookingWindow>> {
   const clock = await readVenueClock(tx);
   const moment = momentAt(now, clock, undefined);
@@ -144,7 +145,10 @@ export async function floorBookingWindows(
     .where(eq(menuPeriods.departmentId, departmentId));
   const setOf = new Map(periods.map(({ id, setId }) => [id, setId]));
   const spans = new Map<string, { start: number; end: number }[]>();
+  // A saved layout can serve several runs. A take-off lasts only for the recorded one.
   for (const run of runs) {
+    if (occurrence !== undefined && occurrence !== occurrenceKey(departmentId, businessDay, run))
+      continue;
     const setId = setOf.get(run.periodId) ?? defaultSet;
     if (setId === undefined) continue;
     const span = rangeSpanInDay(run, context);
@@ -152,7 +156,7 @@ export async function floorBookingWindows(
     if (held === undefined) spans.set(setId, [span]);
     else held.push(span);
   }
-  if (runs.length === 0 && defaultSet !== undefined) {
+  if (runs.length === 0 && defaultSet !== undefined && occurrence == null) {
     spans.set(defaultSet, [{ start: -Infinity, end: Infinity }]);
   }
 

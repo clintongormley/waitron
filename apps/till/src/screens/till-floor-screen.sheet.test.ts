@@ -437,6 +437,19 @@ describe("till-floor-screen: the details sheet's changes for today", () => {
     },
   );
 
+  it("takes off the dragged group once and names the booked table and time on refusal", async () => {
+    const api = stubApi();
+    api.takeOffToday.mockRejectedValueOnce({ code: "table.booked", tableId: "t2", time: "14:30" });
+    const joined = { joinId: "pair", joinSeats: 8, zoneRevision: 7 };
+    const el = await mount([planned("t1", 2, joined), planned("t2", 4, joined)], api);
+    const map = el.shadowRoot!.querySelector("wt-floor-map")!;
+    send(map, "wt-table-bin-drop", { tableId: "t1" });
+    await settle(el);
+
+    expect(api.takeOffToday).toHaveBeenCalledExactlyOnceWith("t1", 7);
+    expect(refusal(el)).toBe("Table 2 has a booking at 14:30.");
+  });
+
   it("a refused action is said on the floor", async () => {
     const api = stubApi();
     api.takeOffToday.mockRejectedValueOnce({ code: "tab.already_open", status: 409 });

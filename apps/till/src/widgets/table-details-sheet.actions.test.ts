@@ -144,8 +144,14 @@ describe("till-table-details-sheet's actions for today", () => {
     expect(offered(el)).toEqual(["seats", "rename", "rotate", "take-off"]);
   });
 
-  it("offers a merge Split tables…, seats and back, and no Join with…, Rotate or Take off", async () => {
-    const el = await mount({ table: table({ today: { ...merged, movedFromSaved: true } }) });
+  it("offers Take off for a free merge and withholds it while a member has a delivery", async () => {
+    const source = table({ today: { ...merged, movedFromSaved: true } });
+    const partner = table({ id: "t2", label: "2", today: merged });
+    const el = await mount({ table: source, tables: [source, partner] });
+    expect(offered(el)).toEqual(["split-off", "seats", "rename", "back", "take-off"]);
+
+    el.tables = [source, { ...partner, pendingDeliveries: 1 }];
+    await el.updateComplete;
     expect(offered(el)).toEqual(["split-off", "seats", "rename", "back"]);
   });
 

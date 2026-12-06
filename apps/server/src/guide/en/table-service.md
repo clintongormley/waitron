@@ -1371,13 +1371,18 @@ If you see **Floor plans could not be loaded**, choose **Try again** to reload y
 
 ## Reset a zone to today's plan {#zone-reset}
 
-When the next service starts, the map puts free tables in place for that service. Tables with guests
-stay where they are, and tables you took off stay off. To set up early, choose **Update layout**
-when the next plan is offered, then arrange the tables for that service. Your early setup carries
-into the service.
+When the next service starts, the map puts free tables back according to that service’s plan.
+Tables with guests stay where they are. To set up early, choose **Update layout** when the next
+plan is offered, then arrange the tables for that service. Your early setup carries into the
+service.
 
-Tap the zone name, then **{zone} layout**, to add a spare table or put back a
-table you took off. To undo today's changes, choose **Back to the … plan** and confirm **Reset**.
+To clear space, hold a free table or joined group and drag it to **Take off**. You can also
+hold and release to choose **Take off** from its menu. A booking in the service keeps the table
+on the plan.
+
+Tap the zone name, then **{zone} layout** and **Taken off**. Choose **Put back** beside the table
+or group to restore it. You can add a spare table from the same layout menu. To undo today's
+changes, choose **Back to the … plan** and confirm **Reset**.
 
 After resetting, move the free tables to match the map.
 

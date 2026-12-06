@@ -59,6 +59,7 @@ export interface FloorMapTable {
   groupName?: string;
   /** A fixed table is not drawn moved by a drag: a copy follows the finger. Unset is movable. */
   fixed?: boolean;
+  canUseDragBin?: boolean;
   /** Groups sharing one are drawn linked by a line and named once: one party at several groups. */
   linkId?: string | null;
   /** Read after the name: "Seated, 2 ready". */
@@ -115,6 +116,8 @@ interface Drag {
   y: number;
   /** Head of the target group marked on the last drawn move. */
   targetId: string | null;
+  canUseBin: boolean;
+  overBin: boolean;
 }
 
 /**
@@ -404,10 +407,13 @@ export class WtFloorMap extends LitElement {
         if (id !== null) this.#send("wt-table-details", id);
       },
       holdDrag: this.#onHoldDrag,
-      holdDrop: () => {
+      holdDrop: ({ x, y }) => {
         const drag = this.#drag;
+        const overBin = drag?.canUseBin === true && this.#binContains(x, y);
         this.#endDrag();
-        if (drag !== null) this.#sendDrop(drag);
+        if (drag === null) return;
+        if (overBin) this.#send("wt-table-bin-drop", drag.tableId);
+        else this.#sendDrop(drag);
       },
       cancel: () => {
         this.#moveSwipe(0);
@@ -462,6 +468,7 @@ export class WtFloorMap extends LitElement {
   }
 
   #endDrag(): void {
+    if (this.#drag?.overBin) this.#bin()?.removeAttribute("hot");
     this.#clearHeld();
     this.#drag = null;
     this.#dragCrop = null;
@@ -478,6 +485,23 @@ export class WtFloorMap extends LitElement {
     this.#needsFit = true;
     this.requestUpdate();
   };
+
+  #bin(): HTMLElement | null {
+    return this.querySelector<HTMLElement>('[slot="drag-bin"]');
+  }
+
+  #binContains(x: number, y: number): boolean {
+    const box = this.#bin()?.getBoundingClientRect();
+    return (
+      box !== undefined &&
+      box.width > 0 &&
+      box.height > 0 &&
+      x >= box.left &&
+      x < box.right &&
+      y >= box.top &&
+      y < box.bottom
+    );
+  }
 
   readonly #onHoldDrag = (at: GesturePoint & { dx: number; dy: number }): void => {
     const { dx, dy } = at;
@@ -496,17 +520,22 @@ export class WtFloorMap extends LitElement {
     const y = first.placement.y + movedY;
     const targetId = this.#overlapTarget(members!, movedX, movedY);
     const drag = this.#drag;
+    const canUseBin = first.canUseDragBin === true;
+    const overBin = canUseBin && this.#binContains(at.x, at.y);
+    if (overBin !== (drag?.overBin ?? false)) this.#bin()?.toggleAttribute("hot", overBin);
     if (
       drag?.tableId === first.id &&
       drag.x === x &&
       drag.y === y &&
       drag.dx === movedX &&
       drag.dy === movedY &&
-      drag.targetId === targetId
+      drag.targetId === targetId &&
+      drag.canUseBin === canUseBin &&
+      drag.overBin === overBin
     ) {
       return;
     }
-    this.#drag = { tableId: first.id, dx: movedX, dy: movedY, x, y, targetId };
+    this.#drag = { tableId: first.id, dx: movedX, dy: movedY, x, y, targetId, canUseBin, overBin };
     if (!this.#touched) {
       const before = this.#crop();
       this.#dragCrop = this.#grownCrop(this.#dragCrop);
@@ -860,7 +889,7 @@ export class WtFloorMap extends LitElement {
     this.#pinchBox = null;
   };
 
-  #send(type: "wt-table-tap" | "wt-table-details", tableId: string): void {
+  #send(type: "wt-table-tap" | "wt-table-details" | "wt-table-bin-drop", tableId: string): void {
     this.dispatchEvent(
       new CustomEvent<FloorMapTap | FloorMapDetails>(type, {
         detail: { tableId },
@@ -975,6 +1004,9 @@ export class WtFloorMap extends LitElement {
           ${view === null ? nothing : this.#renderGroups(view, still)}
         </div>
         ${this.#renderSwipePreview()}
+        <div class="drag-bin" ?hidden=${this.#drag?.canUseBin !== true}>
+          <slot name="drag-bin"></slot>
+        </div>
         ${overflows && this.copy.pan ? html`<span class="pan-hint" aria-hidden="true">${this.copy.pan}</span>` : nothing}
         ${!this.#touched && this.swipeZones?.previous ? html`<wt-icon part="page-hint" data-page-previous name="chevron-left" aria-hidden="true"></wt-icon>` : nothing}
         ${!this.#touched && this.swipeZones?.next ? html`<wt-icon part="page-hint" data-page-next name="chevron-right" aria-hidden="true"></wt-icon>` : nothing}
@@ -1054,7 +1086,7 @@ export class WtFloorMap extends LitElement {
     const cue = named && showsCue(drawn, view.scale) ? first.cue : null;
     const job = first.job ?? null;
     const drag = this.#drag?.tableId === first.id && !group.fixed ? this.#drag : null;
-    const dropTarget = this.#markedTarget(this.#drag);
+    const dropTarget = this.#drag?.overBin ? null : this.#markedTarget(this.#drag);
     const allergy = members.some((member) => member.allergy);
     const caption = named
       ? renderCaption({
@@ -1138,7 +1170,7 @@ export class WtFloorMap extends LitElement {
     if (!group?.fixed) return nothing;
     const enlarged = targets?.get(group);
     const box = enlarged ?? group.box;
-    const target = this.#markedTarget(drag);
+    const target = drag?.overBin ? null : this.#markedTarget(drag);
     const from = centreOf(box, view);
     const to = target === null ? null : centreOf(targets?.get(target) ?? target.box, view);
     return html`<span

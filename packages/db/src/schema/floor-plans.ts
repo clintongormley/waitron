@@ -214,7 +214,7 @@ export const floorResetTables = table(
     // Today's row has been set from the target; a pending row then waits only for its name.
     placed: flag("placed").notNull().default(false),
     readyToMove: flag("ready_to_move").notNull().default(false),
-    // Applying the row leaves today's table taken off when it still is (Update layout copies it).
+    // A take-off in this layout survives a pending row being applied.
     takenOff: flag("taken_off").notNull().default(false),
     partOfResetTableId: id("part_of_reset_table_id").references(
       (): AnySQLiteColumn => floorResetTables.id,

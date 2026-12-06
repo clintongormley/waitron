@@ -428,12 +428,13 @@ export class FloorLayoutEdits {
   onTodayAction(event: Event): void {
     event.stopPropagation();
     this.options.setRefusal(null);
-    const { action, tableId } = (event as CustomEvent<{ action: SheetAction; tableId: string }>)
-      .detail;
-    // The sheet is drawn only while `tables` holds its table.
-    const table = this.options.host.tables.find((each) => each.id === tableId)!;
+    const { action: menuAction, tableId } = (
+      event as CustomEvent<{ action?: SheetAction; tableId: string }>
+    ).detail;
+    const action = event.type === "wt-table-bin-drop" ? "take-off" : menuAction;
+    const table = this.options.host.tables.find((each) => each.id === tableId);
     const api = this.options.host.api;
-    if (api === undefined) return;
+    if (api === undefined || table === undefined) return;
     const revision = this.#revision(table.zoneId);
     const send = (call: (revision: number) => Promise<FloorAnswer>) =>
       void this.#settle(this.send(revision, call));
