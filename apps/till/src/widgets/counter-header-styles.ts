@@ -38,9 +38,20 @@ export const counterHeaderStyles = css`
     border-color: var(--wt-color-border);
   }
 
+  .head .tab[aria-selected="true"],
   :is(.till-strip, .counter-navigation) > .tabs .tab[aria-pressed="true"],
   .head [data-counter-zones][data-active]::part(trigger) {
-    box-shadow: inset 0 calc(-1 * var(--wt-field-line-width-active)) var(--wt-color-primary);
+    position: relative;
+  }
+
+  .head .tab[aria-selected="true"]::after,
+  :is(.till-strip, .counter-navigation) > .tabs .tab[aria-pressed="true"]::after,
+  .head [data-counter-zones][data-active]::part(trigger)::after {
+    content: "";
+    position: absolute;
+    inset: auto var(--wt-space-2) 0;
+    border-block-end: var(--wt-field-line-width-active) solid var(--wt-color-primary);
+    pointer-events: none;
   }
 
   .head[data-narrow-counter] {

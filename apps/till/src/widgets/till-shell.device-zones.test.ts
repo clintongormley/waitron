@@ -202,12 +202,19 @@ it.each(["light", "dark"] as const)("marks the selected till tab in %s", async (
   );
   el.style.setProperty("--wt-color-border", "rgb(13, 27, 39)");
   el.style.setProperty("--wt-color-primary", "rgb(11, 83, 94)");
+  el.style.setProperty("--wt-field-line-width-active", "2px");
   const floor = el.shadowRoot!.querySelector<HTMLButtonElement>("button.tab")!;
   expect(floor.getAttribute("aria-pressed")).toBe("true");
   expect(getComputedStyle(floor).borderTopColor).toBe("rgb(13, 27, 39)");
-  expect(getComputedStyle(floor).boxShadow).toContain("rgb(11, 83, 94)");
+  expect(getComputedStyle(floor, "::after").borderBlockEnd).toBe("2px solid rgb(11, 83, 94)");
   const counter = el.shadowRoot!.querySelector("[data-counter-zones]")!;
-  expect(getComputedStyle(counter.shadowRoot!.querySelector("button")!).boxShadow).toBe("none");
+  const counterTrigger = counter.shadowRoot!.querySelector("button")!;
+  expect(getComputedStyle(counterTrigger, "::after").borderBlockEndWidth).toBe("0px");
+  el.counterZones = [];
+  el.activeScreen = "counter";
+  await el.updateComplete;
+  const selectedTab = el.shadowRoot!.querySelector('.tab[aria-selected="true"]')!;
+  expect(getComputedStyle(selectedTab, "::after").borderBlockEnd).toBe("2px solid rgb(11, 83, 94)");
 });
 
 it("a long counter menu follows a phone rotation and keeps its last zone reachable", async () => {
