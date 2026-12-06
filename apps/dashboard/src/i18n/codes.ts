@@ -26,7 +26,7 @@ export const CODE_MESSAGES: Readonly<
     en: "Another menu already uses this address.",
     es: "Otra carta ya usa esta dirección.",
     "ca-ES": "Una altra carta ja fa servir aquesta adreça.",
-    "ca-ES-valencia": "Una altra carta ja fa servir esta adreça.",
+    "ca-ES-valencia": "Una altra carta ja usa esta adreça.",
   },
   "customer_menu.style_is_default": {
     en: "Make another style the venue default before deleting this one.",
@@ -38,7 +38,7 @@ export const CODE_MESSAGES: Readonly<
     en: "Save another style for the menus using this one before deleting it.",
     es: "Guarda otro estilo para las cartas que usan este antes de eliminarlo.",
     "ca-ES": "Encara hi ha cartes que fan servir aquest estil.",
-    "ca-ES-valencia": "Encara hi ha cartes que fan servir este estil.",
+    "ca-ES-valencia": "Encara hi ha cartes que usen este estil.",
   },
   "customer_menu.style_name_taken": {
     en: "Another style already uses this name.",

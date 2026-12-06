@@ -83,16 +83,22 @@ export function formatRelativeDay(daysAgo: 0 | 1, locale: string): string {
   return `${word.charAt(0).toLocaleUpperCase(locale)}${word.slice(1)}`;
 }
 
-function recentDay(day: string, today: string, locale: string): string {
+function recentDay(day: string, today: string, locale: string, time?: string): string {
   // Compare calendar days on a UTC timeline so an intervening clock change cannot skew the count.
   const daysAgo = (Date.parse(today) - Date.parse(day)) / msPerDay;
-  if (daysAgo === 0 || daysAgo === 1) return formatRelativeDay(daysAgo, locale);
-  return dateFormat(locale, {
+  if (daysAgo === 0 || daysAgo === 1) {
+    const word = formatRelativeDay(daysAgo, locale);
+    return time === undefined ? word : `${word} ${time}`;
+  }
+  const date = dateFormat(locale, {
     timeZone: "UTC",
     day: "numeric",
     month: "short",
     year: day.slice(0, 4) === today.slice(0, 4) ? undefined : "numeric",
   }).format(calendarDay(day));
+  if (time === undefined) return date;
+  const separator = new Intl.Locale(locale).language === "ca" ? ", " : " ";
+  return `${date}${separator}${time}`;
 }
 
 export function formatRecentMinute(
@@ -101,7 +107,7 @@ export function formatRecentMinute(
   { now = new Date(), timeZone }: DateDisplay = {},
 ): string {
   const { day, time } = calendarMinute(new Date(instant), timeZone);
-  return `${recentDay(day, calendarMinute(now, timeZone).day, locale)} ${time}`;
+  return recentDay(day, calendarMinute(now, timeZone).day, locale, time);
 }
 
 export function formatRecentDate(

@@ -192,6 +192,7 @@ export const catalanSignInAndShell = {
     "No s’ha confirmat el compte del tauler. Torna a comprovar la sessió per continuar.",
   "permission_sign_in.read_again": "Torna a comprovar",
   "person.email": "Correu electrònic",
+  "profile.data_copy_download": "Descarrega una còpia de les teves dades",
   "profile.language": "Idioma",
   "profile.title": "El teu perfil",
   "tax_office.download_month": "Descarrega {month}",
@@ -219,6 +220,7 @@ export const catalanSignInAndShell = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianSignInAndShell = {
+  "profile.data_copy_download": "Descarrega una còpia de les teues dades",
   "about.declaration_note":
     "Declaració de Waitron sobre el compliment de la normativa espanyola de programes de facturació, en castellà tal com exigix la llei.",
   "account.password_mismatch": "Les contrasenyes no coincidixen.",

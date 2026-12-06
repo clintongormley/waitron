@@ -297,15 +297,23 @@ export const valencianAppearance = {
   "appearance.text_sizes":
     "Text a les pantalles: menut {sm} px · normal {md} px · gran {lg} px · molt gran {xl} px",
   "appearance.text.size.sm": "Text menut",
+  "appearance.use_worked_out_size": "Usa la mida calculada",
+  "appearance.use_worked_out": "Usa el color calculat",
+  "appearance.use_worked_out_typeface": "Usa el tipus de lletra calculat",
+  "appearance.use_worked_out_weight": "Usa el gruix calculat",
   "appearance.text_larger":
     "{name}: Waitron comprova mides més menudes que {size} px als punts de venda. Els noms llargs poden ocupar més línies o quedar tallats.",
+  "appearance.text_fix": "Usa {size} px",
+  "appearance.text_fix_at": "Usa {size} px ({drawn} px en {step})",
   "appearance.preview_product": "Orxata amb fartons",
-  "appearance.screen_choice":
-    "Cada pantalla fa servir la seua pròpia opció: Clar, Fosc o Dispositiu.",
+  "appearance.screen_choice": "Cada pantalla usa la seua pròpia opció: Clar, Fosc o Dispositiu.",
   "appearance.preview_hint":
     "Cada pantalla mostra la versió clara o fosca segons la seua configuració.",
+  "appearance.use_waitron": "Usa el disseny de Waitron",
   "appearance.brand_warning_light": "Els botons d’este color es veuen poc a les pantalles clares.",
   "appearance.brand_warning_dark": "Els botons d’este color es veuen poc a les pantalles fosques.",
+  "appearance.brand_fix_light": "Usa {colour} en les pantalles clares",
+  "appearance.brand_fix_dark": "Usa {colour} en les pantalles fosques",
   "appearance.blocker": "{name} tinga el valor {colour} fixat a mà",
   "appearance.save_anyway": "Guarda igualment",
   "appearance.fix_and_save": "Corregix i guarda",
@@ -326,6 +334,8 @@ export const valencianAppearance = {
   "appearance.hand_none_both_blocked":
     "{screens}: cap tonalitat d’este color oferix prou contrast sobre {on} i permet llegir {under} damunt mentre {blockers}.",
   "appearance.dialog_under": "{name} ({mode}): costa de llegir {names} amb este color de fons.",
+  "appearance.hand_fix": "Usa {colour}",
+  "appearance.use_brand": "Usa el color de marca",
   "appearance.add_theme": "Afig un tema",
   "appearance.save_as_new": "Guarda com a tema nou…",
   "appearance.editing_in_use":

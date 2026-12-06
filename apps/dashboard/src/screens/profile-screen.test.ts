@@ -156,6 +156,18 @@ function input(el: ProfileScreen, name: string, value: string) {
 }
 
 describe("your profile", () => {
+  it.each(["ca-ES", "ca-ES-valencia"])(
+    "matches the spoken data-copy action in %s",
+    async (locale) => {
+      setLocale(locale);
+      const { el } = await mount();
+      const button = el.shadowRoot!.querySelector('[data-test="download-data-copy"]')!;
+      const label = t("profile.data_copy_download");
+      await expect.element(page.getByRole("button", { name: label, exact: true })).toBeVisible();
+      expect(label.startsWith(button.textContent!.trim() + " ")).toBe(true);
+    },
+  );
+
   it("opens incomplete details quietly, marks missing fields on the first edited save, then saves them", async () => {
     const profile = await apiStub().getProfile();
     const { el, api } = await mount({

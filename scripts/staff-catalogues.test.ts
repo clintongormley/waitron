@@ -664,6 +664,7 @@ function dashboardSignInAndShell(strings: Strings): Strings {
     "menus.tab_preview",
     "options.title",
     "person.email",
+    "profile.data_copy_download",
     "profile.language",
     "profile.title",
     "staff.add_passkey",

@@ -220,7 +220,7 @@ export const catalanMenuEditor = {
   "customer_menu.style.headingFontUpload": "Puja la lletra dels títols",
   "customer_menu.style.textFontUpload": "Puja la lletra del text",
   "customer_menu.style.font_format": "WOFF2, fins a 256 KiB",
-  "customer_menu.style.font_drop": "Deixa anar un fitxer aquí o",
+  "customer_menu.style.font_drop": "Deixa anar un fitxer aquí o",
   "customer_menu.style.font_choose": "Tria un fitxer",
   "customer_menu.style.font_replace": "Tria un altre fitxer",
   "customer_menu.style.font_license":
@@ -320,7 +320,7 @@ export const valencianMenuEditor = {
   "customer_menu.published_only": "Esta previsualització mostra la carta publicada.",
   "customer_menu.unpublished": "Esta carta encara no s’ha publicat.",
   "customer_menu.set_unpublished": "Cap carta publicada oferix este menú tancat.",
-  "customer_menu.style.font_drop": "Amolla un fitxer ací o",
+  "customer_menu.style.font_drop": "Amolla un fitxer ací o",
   "customer_menu.style.font_invalid":
     "El fitxer ha de contindre una sola lletra WOFF2. Es manté la lletra actual.",
   "customer_menu.style.logo_missing": "Este logotip no està disponible.",
