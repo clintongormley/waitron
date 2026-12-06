@@ -11,7 +11,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { eq } from "drizzle-orm";
 import { expect, it } from "vitest";
 import { readBusinessDayScheduleRevision } from "./business-day-schedule.js";
-import { dishStopTimes, lastOrderDishes } from "./last-orders.js";
+import { dishStopTimes, lastOrderDishes, stopInstant, stopInstants } from "./last-orders.js";
 import { replaceMenuWeek, resolveDepartmentService, updateMenuPeriod } from "./menu-timetable.js";
 import type { MenuSlot } from "./menu-timetable-types.js";
 import { resolveZoneContext } from "./operations.js";
@@ -390,6 +390,10 @@ it("stops a dish when a later period that does not sell it starts before its sta
       after: 60,
       route: kitchen,
     });
+    expect((await v.stops(new Date("2026-10-05T18:10:00+02:00"))).dessert).toEqual({
+      after: -160,
+      route: { kind: "station", stationId: v.bar },
+    });
   }));
 
 it("stops a dish whose station goes on past the changeover when the business day ends", () =>
@@ -403,3 +407,33 @@ it("stops a dish whose station goes on past the changeover when the business day
       route: { kind: "station", stationId: v.bar },
     });
   }));
+
+it.each([
+  ["an ordinary night", "2027-03-21T03:10:00+01:00", -15, "2027-03-21T00:45:00.000Z"],
+  ["the night the clocks go forward", "2027-03-28T03:10:00+02:00", -15, "2027-03-28T00:45:00.000Z"],
+  ["a minute the clocks skip", "2027-03-28T03:10:00+02:00", 30, "2027-03-28T01:00:00.000Z"],
+] as const)("dates Kitchen's stop by the venue's clock on %s", (_, time, minutes, stopped) =>
+  withTransaction(suite.db, async (tx) => {
+    const v = await mealtimes(tx);
+    await seedBusinessDay(tx, { dayCutover: "05:00:00" });
+    await updateMenuPeriod(tx, v.lunch, {
+      lastOrders: [{ kind: "station", stationId: v.kitchen, minutes }],
+    });
+    await v.open([{ periodId: v.lunch, startsAt: "20:00", endsAt: "02:00" }]);
+    await kitchenMain(tx, v);
+    const at = new Date(time);
+    const service = (await resolveDepartmentService(tx, v.departmentId, at)).lastOrders!;
+    const route = { kind: "station", stationId: v.kitchen } as const;
+    expect(stopInstant(service, service.runs[0]!, route)).toBe(stopped);
+    const main = { key: "main", menuId: service.runs[0]!.menuIds[0]!, productId: v.soup };
+    const decisions = await lastOrderDishes(service, v.zoneId, [main], () => routingAt(tx, at));
+    expect(decisions.get("main")).toMatchObject({ stopped: true, route });
+    const stops = await dishStopTimes(service, v.zoneId, [main], () => routingAt(tx, at));
+    expect(service.instantOf(stops.get("main")!.stopsAt!)).toBe(stopped);
+    expect(
+      (await stopInstants(service, v.zoneId, [main], decisions, () => routingAt(tx, at))).get(
+        "main",
+      ),
+    ).toBe(stopped);
+  }),
+);

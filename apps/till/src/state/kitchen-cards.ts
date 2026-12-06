@@ -68,7 +68,7 @@ function sectionRows(
     (item) =>
       kitchenPortionKey(item, item.quantity, [
         orderOf.get(item.id)!.orderId,
-        item.afterPeriod ?? null,
+        item.afterPeriod !== undefined,
         item.afterPeriodUnasked ?? false,
         item.lastMove ?? null,
         item.phase,

@@ -126,6 +126,29 @@ export function serviceMomentAt(at: Date, clock: BusinessDayClock): ServiceMomen
   };
 }
 
+/**
+ * The instant the venue's clock first reads `minute` of `businessDay`, the minute counted as
+ * {@link serviceMomentAt} counts it; a minute a forward clock change skips gives the change's
+ * instant.
+ */
+export function serviceMinuteInstant(
+  timeZone: string,
+  businessDay: string,
+  cutover: string,
+  minute: number,
+): Date {
+  for (let wall = clockMinutes(cutover) + minute; ; wall++) {
+    const ofDay = ((wall % 1440) + 1440) % 1440;
+    const time = `${String(Math.floor(ofDay / 60)).padStart(2, "0")}:${String(ofDay % 60).padStart(2, "0")}`;
+    const [first] = localTimeOccurrences(
+      addDays(businessDay, Math.floor(wall / 1440)),
+      time,
+      timeZone,
+    );
+    if (first !== undefined) return first;
+  }
+}
+
 export function calendarDateOfTime(businessDay: string, time: string, cutover: string): string {
   return time < cutover ? addDays(businessDay, 1) : businessDay;
 }

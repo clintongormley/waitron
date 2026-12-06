@@ -44,7 +44,7 @@ import { setMenuALaCartePrices } from "@waitron/orders-sales/a-la-carte-price.js
 import {
   lastOrderDishes,
   offeredKey,
-  stopInstant,
+  stopInstants,
   type LastOrdersDecision,
 } from "@waitron/venue-service";
 import { and, inArray, eq } from "drizzle-orm";
@@ -419,7 +419,7 @@ export async function priceOrderLines(
   const periodOf = new Map<string, EndedMenu>();
   const cutoffs = new Map<
     (typeof requestedLines)[number],
-    LastOrdersDecision & { stoppedAt: string }
+    LastOrdersDecision & { stoppedAt: string | null }
   >();
   let alsoSold: ReadonlySet<string> = new Set();
   const marks = new Map<number, NonNullable<LineContextInput["late"]>>();
@@ -472,16 +472,10 @@ export async function priceOrderLines(
         departmentId === service.departmentId
           ? service.lastOrders
           : await (await routing()).lastOrdersFor(departmentId);
-      for (const [line, decision] of await lastOrderDishes(
-        settings,
-        context.zoneId,
-        dishes,
-        routing,
-      ))
-        cutoffs.set(line, {
-          ...decision,
-          stoppedAt: stopInstant(settings!, decision.run, decision.route, at),
-        });
+      const decisions = await lastOrderDishes(settings, context.zoneId, dishes, routing);
+      const stops = await stopInstants(settings!, context.zoneId, dishes, decisions, routing);
+      for (const [line, decision] of decisions)
+        cutoffs.set(line, { ...decision, stoppedAt: stops.get(line) ?? null });
     }
     if (items.length > 0) {
       alsoSold = await VENUE_SERVICE.productsOfferedIn(
@@ -644,7 +638,7 @@ export async function priceOrderLines(
       (choice?.kind === "made" && choice.route.kind === "station"
         ? choice.route.stationId
         : undefined);
-    const stoppedAt = endedStop(service!.lastOrders, periodId, stationId, at);
+    const stoppedAt = endedStop(service!.lastOrders, periodId, stationId);
     confirmations.push({
       index,
       menuItemId: line.menuItemId,
@@ -658,7 +652,8 @@ export async function priceOrderLines(
     if (confirmations.length === 0 || coversLateDishes(lateSend, confirmations)) throw closedZone;
     const departmentId = service!.departmentId;
     const needsManager = await VENUE_SERVICE.readLateSendNeedsManager(tx, departmentId);
-    const { menus, ...lateSendQuestion } = lateDishesQuestion(
+    const { menus, ...lateSendQuestion } = await lateDishesQuestion(
+      tx,
       departmentId,
       confirmations,
       needsManager,

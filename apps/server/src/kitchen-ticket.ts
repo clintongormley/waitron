@@ -134,7 +134,7 @@ function entryKey(item: KitchenTicketItem, language: KitchenLanguage): string {
     item.modifiers ?? [],
     item.crossRefs ?? [],
     item.contains ?? [],
-    item.afterPeriod ?? null,
+    item.afterPeriod !== undefined,
     item.afterPeriodUnasked ?? false,
     item.allergy == null
       ? null

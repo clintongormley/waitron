@@ -1898,6 +1898,32 @@ describe("a dish sent after its period", () => {
     ]);
   });
 
+  it("combines identical marked dishes of different periods under one mark", () => {
+    const steak: KitchenTicketItem = { qty: "1.000", name: "Steak", afterPeriod: "Lunch" };
+    const items = arrangeTicketItems(
+      [
+        steak,
+        { ...steak, afterPeriod: "Brunch" },
+        { ...steak, afterPeriodUnasked: true },
+        { ...steak, afterPeriod: "Brunch", afterPeriodUnasked: true },
+      ],
+      "combined",
+    );
+    expect(items).toEqual([
+      { ...steak, qty: "2.000" },
+      { ...steak, afterPeriodUnasked: true, qty: "2.000" },
+    ]);
+    expect(
+      printedLines(formatKitchenTicket(ticket(items), KITCHEN_80, TEST_TIME_ZONE)).slice(4),
+    ).toEqual([
+      "** AFTER LAST ORDERS — AGREED **",
+      "2 x Steak",
+      "** AFTER LAST ORDERS **",
+      "2 x Steak",
+      "",
+    ]);
+  });
+
   it("prints no mark on a MOVED slip, fired or held", () => {
     const lines = printedLines(
       formatMovedSlip(

@@ -2810,6 +2810,18 @@ describe("till-station-queue — a dish sent after its period", () => {
     expect(rows(el)).toEqual([["After last orders — agreed", "tortilla", "cava"]]);
   });
 
+  it("shows identical dishes of two periods under one mark as one row", async () => {
+    const tortilla = (id: string, period: string) => ({
+      ...line(id, starters, period),
+      name: "Tortilla",
+      quantity: "1.000",
+      unitPrecision: 0,
+    });
+    const el = await mount([tortilla("lunch", "Lunch"), tortilla("brunch", "Brunch")]);
+    expect(rows(el)).toEqual([["After last orders — agreed", "lunch"]]);
+    expect(el.shadowRoot!.querySelector("[data-item]")!.textContent).toContain("2×");
+  });
+
   it("words a dish sent without asking anyone without agreed, under its own mark", async () => {
     const el = await mount([
       line("tortilla", starters, "Lunch"),

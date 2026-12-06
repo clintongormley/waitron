@@ -2,6 +2,18 @@ import "@waitron/shared";
 import type { BusinessDayClockConflict } from "@waitron/module";
 import type { Dining } from "@waitron/shared";
 
+/**
+ * A station the late dishes ask, with the latest instant it stopped for one of them; `stationId`
+ * null groups dishes no station makes, under their period's name. `stoppedAt` is null when no dish
+ * of the group has a period that ran today.
+ */
+interface LateSendStation {
+  stationId: string | null;
+  name: string;
+  stoppedAt: string | null;
+  menuItemIds: string[];
+}
+
 declare module "@waitron/shared" {
   interface ErrorParams {
     "ticket_item.not_found": { ticketItemId: string };
@@ -85,17 +97,7 @@ declare module "@waitron/shared" {
       menuItemIds: string[];
       needsManager: boolean;
       workingOrderLineIds?: string[];
-      /**
-       * The stations the late dishes ask, each with the latest instant it stopped for one of them;
-       * `stationId` null groups dishes no station makes, under their period's name. `stoppedAt` is
-       * null when no dish of the group has a period that ran today.
-       */
-      stations: {
-        stationId: string | null;
-        name: string;
-        stoppedAt: string | null;
-        menuItemIds: string[];
-      }[];
+      stations: LateSendStation[];
     };
     "menu_period.invalid": {
       field: "staffMenuIds" | "colour" | "replacementPeriodId" | "floorPlanSetId" | "lastOrders";
@@ -132,6 +134,7 @@ declare module "@waitron/shared" {
         menus: { menuId: string; closedMenuPeriodName: string }[];
         menuItemIds: string[];
         needsManager: boolean;
+        stations: LateSendStation[];
       };
     };
     /** The device's active profile may not work in this zone. Names only the zone tried. */

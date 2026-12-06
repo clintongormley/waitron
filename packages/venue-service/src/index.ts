@@ -55,6 +55,7 @@ export {
   dishStopTimes,
   lastOrderDishes,
   stopInstant,
+  stopInstants,
   type DishStop,
   type LastOrdersDecision,
 } from "./last-orders.js";

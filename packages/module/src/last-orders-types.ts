@@ -17,6 +17,9 @@ export interface LastOrderService {
   /** The minute the business day ends at: no last orders reach past it. */
   dayEnd: number;
   runs: readonly LastOrderRun[];
+  /** The instant the venue's clock first reads `minute` of this business day: across a clock
+   * change a minute is not a fixed span from `minute`'s own instant. */
+  instantOf(minute: number): string;
 }
 
 /** What the rules say for one product at one moment. */

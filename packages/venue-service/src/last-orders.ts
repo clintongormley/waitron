@@ -24,20 +24,13 @@ function cutoff(dayEnd: number, run: LastOrderRun, maker: PreparationRoute): num
   );
 }
 
-/**
- * The instant `route` stopped taking `run`'s orders, for `service` read at `at`; with no route, the
- * run's end.
- */
+/** The instant `route` stopped taking `run`'s orders; with no route, the run's end. */
 export function stopInstant(
   service: LastOrderService,
   run: LastOrderRun,
   route: PreparationRoute | null,
-  at: Date,
 ): string {
-  const minute = route === null ? run.end : cutoff(service.dayEnd, run, route);
-  return new Date(
-    (Math.floor(at.getTime() / 60_000) + minute - service.minute) * 60_000,
-  ).toISOString();
+  return service.instantOf(route === null ? run.end : cutoff(service.dayEnd, run, route));
 }
 
 export async function lastOrderDishes<Key>(
@@ -178,45 +171,73 @@ function remembered(
     })));
 }
 
+type Dishes<Key> = Parameters<typeof lastOrderDishes<Key>>[2];
+
+/** The minutes the rule can change at: each run's start, its end, and its end plus each offset,
+ * none past the business day's end. */
+function boundaries(service: LastOrderService): number[] {
+  return [
+    ...new Set(
+      service.runs.flatMap(({ start, end, offsets }) =>
+        [start, end, ...offsets.map(({ minutes }) => end + minutes)].map((minute) =>
+          Math.min(minute, service.dayEnd),
+        ),
+      ),
+    ),
+  ];
+}
+
+/** For each dish `current` has stopped: the minute from which it has stayed stopped, and the
+ * station it asks now. */
+async function stoppedSince<Key>(
+  service: LastOrderService,
+  zoneId: string,
+  dishes: Dishes<Key>,
+  current: ReadonlyMap<Key, LastOrdersDecision>,
+  once: () => Promise<Routing>,
+): Promise<Map<Key, DishStop>> {
+  const stops = new Map<Key, DishStop>();
+  const { minute: now } = service;
+  let stopped = dishes.filter(({ key }) => current.get(key)?.stopped === true);
+  const earlier = [now, ...boundaries(service).filter((minute) => minute < now)].sort(
+    (a, b) => b - a,
+  );
+  for (const minute of earlier) {
+    if (stopped.length === 0) break;
+    const decisions =
+      minute === now
+        ? current
+        : await lastOrderDishes({ ...service, minute }, zoneId, stopped, once);
+    stopped = stopped.filter(({ key }) => decisions.get(key)?.stopped === true);
+    for (const { key } of stopped)
+      stops.set(key, { stopsAt: minute, route: current.get(key)!.route });
+  }
+  return stops;
+}
+
 /**
  * Each dish's stop by {@link lastOrderDishes} itself, evaluated at the minutes the rule can change
- * at (each run's start, its end, and its end plus each offset, none past the business day's end):
- * a dish on sale now gets the first stop after now; a dish stopped now gets the minute from which
- * it has stayed stopped, so an earlier block of the same period never lends its stop to a later one.
+ * at: a dish on sale now gets the first stop after now and the station it then asks; a dish
+ * stopped now gets the minute from which it has stayed stopped, so an earlier block of the same
+ * period never lends its stop to a later one, and the station it asks now.
  */
 export async function dishStopTimes<Key>(
   service: LastOrderService | undefined,
   zoneId: string,
-  dishes: Parameters<typeof lastOrderDishes<Key>>[2],
+  dishes: Dishes<Key>,
   routing: () => Promise<Routing>,
 ): Promise<ReadonlyMap<Key, DishStop>> {
-  const stops = new Map<Key, DishStop>();
-  if (service === undefined) return stops;
+  if (service === undefined) return new Map();
   const once = remembered(routing, [...new Set(dishes.map(({ productId }) => productId))]);
-  const { minute: now, dayEnd } = service;
+  const { minute: now } = service;
   const decide = (minute: number, list: typeof dishes) =>
     lastOrderDishes({ ...service, minute }, zoneId, list, once);
-  const boundaries = new Set(
-    service.runs.flatMap(({ start, end, offsets }) =>
-      [start, end, ...offsets.map(({ minutes }) => end + minutes)].map((minute) =>
-        Math.min(minute, dayEnd),
-      ),
-    ),
-  );
   const current = await decide(now, dishes);
-  let stopped = dishes.filter(({ key }) => current.get(key)?.stopped === true);
-  const earlier = [...new Set([now, ...boundaries])]
-    .filter((minute) => minute <= now)
-    .sort((a, b) => b - a);
-  for (const minute of earlier) {
-    if (stopped.length === 0) break;
-    const decisions = minute === now ? current : await decide(minute, stopped);
-    stopped = stopped.filter(({ key }) => decisions.get(key)?.stopped === true);
-    for (const { key } of stopped)
-      stops.set(key, { stopsAt: minute, route: decisions.get(key)!.route });
-  }
+  const stops = await stoppedSince(service, zoneId, dishes, current, once);
   let pending = dishes.filter(({ key }) => current.get(key)?.stopped !== true);
-  for (const minute of [...boundaries].filter((m) => m > now).sort((a, b) => a - b)) {
+  for (const minute of boundaries(service)
+    .filter((m) => m > now)
+    .sort((a, b) => a - b)) {
     if (pending.length === 0) break;
     for (const [key, { stopped: isStopped, route }] of await decide(minute, pending))
       if (isStopped) stops.set(key, { stopsAt: minute, route });
@@ -224,4 +245,22 @@ export async function dishStopTimes<Key>(
   }
   for (const { key } of pending) stops.set(key, { stopsAt: null, route: null });
   return stops;
+}
+
+/**
+ * The instant each dish `decisions` has stopped stopped at, as {@link dishStopTimes} gives it to
+ * the till; `decisions` is {@link lastOrderDishes}'s answer for the same service and dishes.
+ */
+export async function stopInstants<Key>(
+  service: LastOrderService,
+  zoneId: string,
+  dishes: Dishes<Key>,
+  decisions: ReadonlyMap<Key, LastOrdersDecision>,
+  routing: () => Promise<Routing>,
+): Promise<ReadonlyMap<Key, string>> {
+  const stopped = dishes.filter(({ key }) => decisions.get(key)?.stopped === true);
+  if (stopped.length === 0) return new Map();
+  const once = remembered(routing, [...new Set(stopped.map(({ productId }) => productId))]);
+  const stops = await stoppedSince(service, zoneId, stopped, decisions, once);
+  return new Map([...stops].map(([key, { stopsAt }]) => [key, service.instantOf(stopsAt!)]));
 }

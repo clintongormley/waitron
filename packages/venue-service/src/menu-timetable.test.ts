@@ -2572,7 +2572,7 @@ describe("department service periods", () => {
   });
 
   it("gives the opening-hours editor the venue clock for special-date notes", async () => {
-    await serviceVenue();
+    const v = await serviceVenue();
     const model = await scoped((tx) => readOpeningHoursModel(tx, AT));
     expect(model).toMatchObject({ timeZone: "Europe/Madrid", clockReadable: true });
     await db.run(
@@ -2583,6 +2583,9 @@ describe("department service periods", () => {
       clockReadable: false,
       departments: expect.arrayContaining([expect.objectContaining({ runningPeriodId: null })]),
     });
+    const service = await scoped((tx) => resolveDepartmentService(tx, v.restaurant, AT));
+    expect(service).toMatchObject({ open: true });
+    expect(service.lastOrders).toBeUndefined();
   });
 
   it("names direct menu inclusions without treating nested inclusions as direct", async () => {

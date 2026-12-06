@@ -82,7 +82,6 @@ export async function readLastOrders(
     const moment = serviceMomentAt(added, clock);
     return moment !== null && moment.businessDay === today ? moment.minute : null;
   };
-  const minuteStart = Math.floor(at.getTime() / 60_000);
   const ordered =
     billId === null ? new Set() : await orderedDuring(tx, billId, service.runs, minuteOf);
   const periodOf = new Map<string, { periodName: string; ended: boolean }>();
@@ -112,15 +111,13 @@ export async function readLastOrders(
     .filter(({ menuId }) => periodOf.has(menuId))
     .map((dish) => ({ key: dish, menuId: dish.menuId, productId: dish.offer.productId }));
   const stops = await dishStopTimes(service, zoneId, dishes, () => VENUE_SERVICE.routingAt(tx, at));
-  const instantOf = (stop: number) =>
-    new Date((minuteStart + stop - minute) * 60_000).toISOString();
   const answered = dishes.map(({ key: dish }) => {
     const { stopsAt, route } = stops.get(dish)!;
     return {
       menuId: dish.menuId,
       menuItemId: dish.offer.id,
       ...(dish.menuVersionId === undefined ? {} : { menuVersionId: dish.menuVersionId }),
-      stopsAt: stopsAt === null ? null : instantOf(stopsAt),
+      stopsAt: stopsAt === null ? null : service.instantOf(stopsAt),
       stationId: route?.kind === "station" ? route.stationId : null,
       noPreparation: route?.kind === "no_preparation",
     };

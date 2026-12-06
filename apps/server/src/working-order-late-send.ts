@@ -14,6 +14,7 @@ import {
   lastOrderDishes,
   offeredKey,
   stopInstant,
+  stopInstants,
   type LastOrdersDecision,
 } from "@waitron/venue-service";
 import { inArray, eq } from "drizzle-orm";
@@ -55,13 +56,12 @@ export function endedStop(
   service: LastOrderService | undefined,
   periodId: string | null,
   stationId: string | undefined,
-  at: Date,
 ): string | null {
   const run = service?.runs
     .filter((entry) => entry.periodId === periodId && entry.end <= service.minute)
     .at(-1);
   const route = stationId === undefined ? null : { kind: "station" as const, stationId };
-  return run === undefined ? null : stopInstant(service!, run, route, at);
+  return run === undefined ? null : stopInstant(service!, run, route);
 }
 
 /** Every late dish's menu is confirmed, and its station too when the confirmation names any. */
@@ -112,7 +112,8 @@ async function lateStations(tx: Transaction, late: readonly LateDish[]) {
   return [...stations.values()];
 }
 
-export function lateDishesQuestion(
+export async function lateDishesQuestion(
+  tx: Transaction,
   departmentId: string,
   late: readonly LateDish[],
   needsManager: boolean,
@@ -126,6 +127,7 @@ export function lateDishesQuestion(
     menuItemIds: [...new Set(late.map((dish) => dish.menuItemId))],
     needsManager,
     ...(lineIds === undefined ? {} : { workingOrderLineIds: [...lineIds] }),
+    stations: await lateStations(tx, late),
   };
 }
 
@@ -142,10 +144,10 @@ export async function confirmLateDishes(
 ): Promise<string> {
   const needsManager = await VENUE_SERVICE.readLateSendNeedsManager(tx, departmentId);
   if (!coversLateDishes(lateSend, late)) {
-    throw new AppError("menu_period.ended", {
-      ...lateDishesQuestion(departmentId, late, needsManager, lineIds),
-      stations: await lateStations(tx, late),
-    });
+    throw new AppError(
+      "menu_period.ended",
+      await lateDishesQuestion(tx, departmentId, late, needsManager, lineIds),
+    );
   }
   return lateSend.confirm(tx, needsManager);
 }
@@ -256,6 +258,7 @@ async function judgeLateUnsent(
       settings.set(departmentId, await (await routing()).lastOrdersFor(departmentId));
   }
   const routed = new Map<string, LastOrdersDecision>();
+  const stops = new Map<string, string>();
   if ([...settings.values()].some((service) => service !== undefined)) {
     const stored = await tx
       .select({ id: workingOrderLines.id, productId: workingOrderLines.productId })
@@ -276,8 +279,16 @@ async function judgeLateUnsent(
     });
     for (const [departmentId, service] of settings) {
       const dishes = candidates.filter((line) => line.departmentId === departmentId);
-      for (const [id, decision] of await lastOrderDishes(service, zone.zoneId, dishes, routing))
-        routed.set(id, decision);
+      const decisions = await lastOrderDishes(service, zone.zoneId, dishes, routing);
+      for (const [id, stoppedAt] of await stopInstants(
+        service!,
+        zone.zoneId,
+        dishes,
+        decisions,
+        routing,
+      ))
+        stops.set(id, stoppedAt);
+      for (const [id, decision] of decisions) routed.set(id, decision);
     }
   }
   const cutoffLate: LateUnsentDish[] = [];
@@ -294,12 +305,7 @@ async function judgeLateUnsent(
           menuId: context.menuId,
           menuItemId: context.menuItemId,
           ...decision.run,
-          stoppedAt: stopInstant(
-            settings.get(context.departmentId)!,
-            decision.run,
-            decision.route,
-            now,
-          ),
+          stoppedAt: stops.get(line.lineId)!,
           ...(decision.route.kind === "station"
             ? { stationId: decision.route.stationId }
             : { noPreparation: true }),
@@ -373,7 +379,6 @@ async function judgeLateUnsent(
         lastOrders,
         dish.periodId,
         route?.kind === "station" ? route.stationId : undefined,
-        now,
       ),
       ...(route?.kind === "no_preparation"
         ? { noPreparation: true }
