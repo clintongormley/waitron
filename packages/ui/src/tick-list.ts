@@ -1,7 +1,8 @@
 import { searchBy } from "@waitron/shared";
 import { css, html, nothing, type TemplateResult } from "lit";
+import { live } from "lit/directives/live.js";
 import { repeat } from "lit/directives/repeat.js";
-import { visuallyHiddenStyles } from "./base-styles.js";
+import { disabledStyles, visuallyHiddenStyles } from "./base-styles.js";
 import { emptyReadMessage, emptyReadMessageStyles } from "./empty-read-message.js";
 import "./components/wt-input.js";
 
@@ -9,16 +10,22 @@ interface TickListRow {
   id: string;
   label: string;
   mark?: string;
+  description?: string;
   disabled?: boolean;
   hidden?: boolean;
 }
 
-interface TickListOptions {
+interface TickListRowsOptions {
   rows: readonly TickListRow[];
   getSelected: () => ReadonlySet<string>;
   name: string;
-  label: string;
   disabled?: boolean;
+  inputIdPrefix?: string;
+  change: (selected: ReadonlySet<string>) => void;
+}
+
+interface TickListOptions extends TickListRowsOptions {
+  label: string;
   describedBy?: string;
   beforeSearch?: TemplateResult;
   search: {
@@ -31,7 +38,6 @@ interface TickListOptions {
   noMatches: string;
   selectListed: { label: string; accessibleLabel: string };
   countLabel: (count: number) => string;
-  change: (selected: ReadonlySet<string>) => void;
 }
 
 export const tickListStyles = css`
@@ -57,12 +63,12 @@ export const tickListStyles = css`
   .tick-list legend {
     ${visuallyHiddenStyles}
   }
-  .tick-list ul {
+  .tick-list-rows {
     margin: 0;
     padding: 0;
     list-style: none;
   }
-  .tick-list li,
+  .tick-list-rows li,
   .tick-list .head {
     border-bottom: 1px solid var(--wt-color-border);
   }
@@ -71,7 +77,8 @@ export const tickListStyles = css`
     font-size: var(--wt-font-size-sm);
     font-weight: var(--wt-font-weight-bold);
   }
-  .tick-list label {
+  .tick-list .head label,
+  .tick-list-rows label {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -80,22 +87,46 @@ export const tickListStyles = css`
     padding-block: var(--wt-space-1);
     cursor: pointer;
   }
-  .tick-list input[type="checkbox"] {
+  .tick-list .head input,
+  .tick-list-rows input {
     margin: 0;
     accent-color: var(--wt-color-primary);
   }
-  .tick-list li,
-  .tick-list li input[type="checkbox"] {
+  .tick-list-rows label:has(:where(input:disabled)) {
+    cursor: default;
+  }
+  .tick-list-rows label[data-unavailable] {
+    ${disabledStyles}
+  }
+  .tick-list-rows li,
+  .tick-list-rows input {
     scroll-margin-block-end: calc(var(--tick-list-footer-height, 0px) + var(--wt-space-2));
   }
-  .tick-list .name {
+  .tick-list .head .name,
+  .tick-list-rows .name {
     flex: 1;
     overflow-wrap: anywhere;
   }
-  .tick-list .mark {
+  .tick-list-rows .mark {
     padding: 0 var(--wt-space-2);
     border: 1px solid var(--wt-color-border);
     border-radius: var(--wt-radius-sm);
+    color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-sm);
+  }
+  .tick-list-rows li:has(> small) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    column-gap: var(--wt-space-2);
+  }
+  .tick-list-rows li:has(> small) > label {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+  }
+  .tick-list-rows small {
+    grid-column: 2 / -1;
+    padding-block-end: var(--wt-space-2);
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-sm);
   }
@@ -105,6 +136,49 @@ export const tickListStyles = css`
     color: var(--wt-color-text-muted);
   }
 `;
+
+function toggle(options: TickListRowsOptions, event: Event, ids: readonly string[]): void {
+  event.stopPropagation();
+  const next = new Set(options.getSelected());
+  const checked = ids.some((id) => !next.has(id));
+  for (const id of ids) {
+    if (checked) next.add(id);
+    else next.delete(id);
+  }
+  options.change(next);
+}
+
+export function tickListRows(options: TickListRowsOptions): TemplateResult {
+  const selected = options.getSelected();
+  return html`<ul class="tick-list-rows">
+    ${repeat(
+      options.rows,
+      (row) => row.id,
+      (row) => {
+        const id = options.inputIdPrefix ? `${options.inputIdPrefix}${row.id}` : nothing;
+        const descriptionId = `${options.inputIdPrefix ?? `${options.name}-`}${row.id}-description`;
+        return html`<li>
+          <label ?data-unavailable=${row.disabled}>
+            <input
+              type="checkbox"
+              id=${id}
+              data-test=${id}
+              name=${options.name}
+              value=${row.id}
+              .checked=${live(selected.has(row.id))}
+              .disabled=${Boolean(options.disabled || row.disabled)}
+              aria-describedby=${row.description ? descriptionId : nothing}
+              @change=${(event: Event) => toggle(options, event, [row.id])}
+            />
+            <span class="name">${row.label}</span>
+            ${row.mark ? html`<span class="mark">${row.mark}</span>` : nothing}
+          </label>
+          ${row.description ? html`<small id=${descriptionId}>${row.description}</small>` : nothing}
+        </li>`;
+      },
+    )}
+  </ul>`;
+}
 
 export function tickList(options: TickListOptions) {
   const { rows, getSelected, disabled, search, selectListed } = options;
@@ -118,17 +192,6 @@ export function tickList(options: TickListOptions) {
   const listedCount = eligible.filter(({ id }) => selected.has(id)).length;
   const allListed = eligible.length > 0 && listedCount === eligible.length;
   const count = rows.filter(({ id }) => selected.has(id)).length;
-
-  function toggle(event: Event, ids: readonly string[]): void {
-    event.stopPropagation();
-    const next = new Set(getSelected());
-    const checked = ids.some((id) => !next.has(id));
-    for (const id of ids) {
-      if (checked) next.add(id);
-      else next.delete(id);
-    }
-    options.change(next);
-  }
 
   return {
     filters: html`<div class="tick-list-filters">
@@ -163,6 +226,7 @@ export function tickList(options: TickListOptions) {
                     .disabled=${Boolean(disabled) || eligible.length === 0}
                     @change=${(event: Event) =>
                       toggle(
+                        options,
                         event,
                         eligible.map(({ id }) => id),
                       )}
@@ -172,27 +236,7 @@ export function tickList(options: TickListOptions) {
               </div>
               ${
                 visible.length
-                  ? html`<ul>
-                      ${repeat(
-                        visible,
-                        (row) => row.id,
-                        (row) =>
-                          html`<li>
-                            <label>
-                              <input
-                                type="checkbox"
-                                name=${options.name}
-                                value=${row.id}
-                                .checked=${selected.has(row.id)}
-                                .disabled=${Boolean(disabled || row.disabled)}
-                                @change=${(event: Event) => toggle(event, [row.id])}
-                              />
-                              <span class="name">${row.label}</span>
-                              ${row.mark ? html`<span class="mark">${row.mark}</span>` : nothing}
-                            </label>
-                          </li>`,
-                      )}
-                    </ul>`
+                  ? tickListRows({ ...options, rows: visible })
                   : emptyReadMessage(options.noMatches)
               }`
       }

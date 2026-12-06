@@ -1,10 +1,11 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { ifDefined } from "lit/directives/if-defined.js";
 import {
   baseStyles,
   draftScopeFor,
   saveActionState,
+  tickListRows,
+  tickListStyles,
   type DraftScope,
   type LeaveCoordinator,
   type LeaveReason,
@@ -49,31 +50,8 @@ export function printerProfileAssignment(
 export class EquipmentProfilePicker extends LitElement {
   static override styles = [
     baseStyles,
+    tickListStyles,
     css`
-      ul {
-        list-style: none;
-        margin: 0;
-        padding: 0;
-      }
-      li {
-        border-bottom: 1px solid var(--wt-color-border);
-      }
-      label {
-        display: flex;
-        align-items: center;
-        gap: var(--wt-space-2);
-        min-block-size: var(--wt-tap-min);
-        overflow-wrap: anywhere;
-        cursor: pointer;
-      }
-      input {
-        margin: 0;
-        accent-color: var(--wt-color-primary);
-      }
-      label:has(:disabled) {
-        cursor: default;
-      }
-      small,
       .hint {
         display: block;
         color: var(--wt-color-text-muted);
@@ -131,10 +109,8 @@ export class EquipmentProfilePicker extends LitElement {
       (await this.#leave.request({ scopes: [this.#scope.id], reason, proceed: () => {} })) ===
         "proceeded");
 
-  #select(id: string, checked: boolean): void {
-    this.selected = checked
-      ? [...this.selected, id].sort()
-      : this.selected.filter((value) => value !== id);
+  #select(selected: ReadonlySet<string>): void {
+    this.selected = [...selected].sort();
     this.#scope?.changed();
   }
 
@@ -178,27 +154,22 @@ export class EquipmentProfilePicker extends LitElement {
             : nothing
           : this.choices.length === 0
             ? html`<p>${t("equipment_profiles.empty")}</p>`
-            : html`<ul>
-                ${this.choices.map(
-                  ({ id, name, eligible }) =>
-                    html`<li>
-                      <label for=${`equipment-profile-${id}`}>
-                        <input
-                          type="checkbox"
-                          name="profileIds"
-                          id=${`equipment-profile-${id}`}
-                          data-test=${`equipment-profile-${id}`}
-                          .checked=${this.selected.includes(id)}
-                          ?disabled=${!eligible || this.busy}
-                          aria-describedby=${ifDefined(eligible ? undefined : `equipment-profile-unavailable-${id}`)}
-                          @change=${(event: Event) => this.#select(id, (event.currentTarget as HTMLInputElement).checked)}
-                        />
-                        ${name}
-                      </label>
-                      ${eligible ? nothing : html`<small id=${`equipment-profile-unavailable-${id}`}>${t("equipment_profiles.reader_unavailable")}</small>`}
-                    </li>`,
-                )}
-              </ul>`
+            : html`<fieldset class="tick-list">
+                <legend>${t("device_profiles.title")}</legend>
+                ${tickListRows({
+                  rows: this.choices.map(({ id, name, eligible }) => ({
+                    id,
+                    label: name,
+                    disabled: !eligible,
+                    description: eligible ? undefined : t("equipment_profiles.reader_unavailable"),
+                  })),
+                  name: "profileIds",
+                  inputIdPrefix: "equipment-profile-",
+                  disabled: this.busy,
+                  getSelected: () => new Set(this.selected),
+                  change: (selected) => this.#select(selected),
+                })}
+              </fieldset>`
       }
       <wt-form-actions slot="footer" .error=${this.error === null ? "" : codeMessage(this.error)}>
         <wt-button

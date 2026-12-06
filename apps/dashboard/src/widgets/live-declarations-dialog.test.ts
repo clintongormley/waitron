@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
@@ -30,8 +30,21 @@ async function mount(live: boolean, queued = [early, late]) {
   const closed = new Promise((resolve) => el.addEventListener("wt-close", resolve, { once: true }));
   const choices = page.getByRole("checkbox");
   const update = page.getByRole("button", { name: "Update now" });
-  return { correct, closed, choices, update };
+  return { el, correct, closed, choices, update };
 }
+
+it("shows the shared keyboard focus ring on scheduled choices", async () => {
+  const { el, choices } = await mount(true);
+  await expect.element(choices.nth(1)).toBeVisible();
+  el.style.setProperty("--wt-focus-ring", "2px solid rgb(4, 5, 6)");
+  const [first, second] =
+    el.shadowRoot!.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
+  first!.focus();
+  await userEvent.tab();
+  expect(el.shadowRoot!.activeElement).toBe(second);
+  expect(second!.matches(":focus-visible")).toBe(true);
+  expect(getComputedStyle(second!).outlineColor).toBe("rgb(4, 5, 6)");
+});
 
 it.each(["en-GB", "es-ES"] as const)(
   "aligns and punctuates the scheduled choices introduction in %s",
@@ -105,6 +118,23 @@ it("requires a selection for scheduled-only corrections and lets Escape dismiss"
   await userEvent.keyboard("{Escape}");
   await closed;
   expect(correct).not.toHaveBeenCalled();
+});
+
+it("keeps a long scheduled menu name inside the dialog on a phone", async () => {
+  const viewport = [window.innerWidth, window.innerHeight] as const;
+  onTestFinished(() => page.viewport(...viewport));
+  await page.viewport(390, 700);
+  setLocale("en-GB");
+  const name = "AfternoonTeaAtTheTerrace".repeat(3);
+  const { el } = await mountWidget<LiveDeclarationsDialog>("dashboard-live-declarations-dialog", {
+    question: {
+      id: "p-saved",
+      menus: [{ menuId: "m1", name, live: false, queued: [early] }],
+    },
+  });
+  await expect.element(page.getByRole("dialog")).toBeVisible();
+  const group = el.shadowRoot!.querySelector("fieldset")!;
+  expect(group.scrollWidth).toBeLessThanOrEqual(group.clientWidth);
 });
 
 it("lets the user close a confirmed refusal without losing the product save", async () => {

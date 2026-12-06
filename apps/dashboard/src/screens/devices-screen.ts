@@ -18,6 +18,8 @@ import {
   saveActionState,
   FormFeedback,
   submitOnEnter,
+  tickListRows,
+  tickListStyles,
   visuallyHiddenStyles,
   type ComboboxOption,
   type DataTableColumn,
@@ -313,6 +315,7 @@ export class DevicesScreen extends LitElement {
 
   static override styles = [
     baseStyles,
+    tickListStyles,
     pageTitleStyles,
     titleRowStyles,
     holdNoticeStyles,
@@ -372,7 +375,7 @@ export class DevicesScreen extends LitElement {
       .edit-section > .hint {
         margin: 0;
       }
-      .made-here {
+      .approved-profiles {
         min-inline-size: 0;
         max-width: var(--wt-form-max-width);
         margin: 0;
@@ -380,15 +383,9 @@ export class DevicesScreen extends LitElement {
         border: 1px solid var(--wt-color-border);
         border-radius: var(--wt-radius-md);
       }
-      .made-here legend {
+      .approved-profiles legend {
         color: var(--wt-color-text);
         font-weight: var(--wt-font-weight-bold);
-      }
-      .made-here .check {
-        display: flex;
-        align-items: center;
-        gap: var(--wt-space-2);
-        margin-top: var(--wt-space-2);
       }
       .hint {
         margin: 0 0 var(--wt-space-3);
@@ -1357,11 +1354,6 @@ export class DevicesScreen extends LitElement {
     return same ? {} : { approvedProfileIds: ticked };
   }
 
-  #onApprovedChange(profileId: string, checked: boolean): void {
-    const rest = this.editForm.approved.filter((id) => id !== profileId);
-    this.#setEdit({ approved: checked ? [...rest, profileId] : rest }, "approved");
-  }
-
   /** Another device holding a portable printer; a cash drawer or an invoice printer is never held. */
   #printerHolder(printer: RolePrinter, drawer: boolean): string | null {
     const holder = printer.holder;
@@ -2267,28 +2259,30 @@ export class DevicesScreen extends LitElement {
   #renderApproved(error: string): TemplateResult | typeof nothing {
     const choices = this.#approvalChoices();
     if (choices.length === 0) return nothing;
-    return html`<fieldset class="made-here" data-test="edit-approved-profiles">
+    return html`<fieldset
+      class="approved-profiles"
+      data-test="edit-approved-profiles"
+      aria-describedby=${error ? "approved-profiles-hint approved-profiles-error" : "approved-profiles-hint"}
+    >
       <legend>${t("devices.approved_profiles")}</legend>
-      <p class="hint">${t("devices.approved_profiles_hint")}</p>
-      ${choices.map(
-        (profile) =>
-          html`<label class="check">
-            <input
-              type="checkbox"
-              name="approvedProfileIds"
-              value=${profile.id}
-              .checked=${live(this.editForm.approved.includes(profile.id))}
-              ?disabled=${this.editSaving}
-              @change=${(e: Event) =>
-                this.#onApprovedChange(profile.id, (e.target as HTMLInputElement).checked)}
-            />
-            ${profile.name}</label
-          >`,
-      )}
+      <p class="hint" id="approved-profiles-hint">${t("devices.approved_profiles_hint")}</p>
+      ${tickListRows({
+        rows: choices.map(({ id, name }) => ({ id, label: name })),
+        name: "approvedProfileIds",
+        disabled: this.editSaving,
+        getSelected: () => new Set(this.editForm.approved),
+        change: (selected) => this.#setEdit({ approved: [...selected] }, "approved"),
+      })}
       ${
         error === ""
           ? nothing
-          : html`<p class="field-error" data-test="edit-approved-error">${error}</p>`
+          : html`<p
+              class="field-error"
+              id="approved-profiles-error"
+              data-test="edit-approved-error"
+            >
+              ${error}
+            </p>`
       }
     </fieldset>`;
   }
