@@ -145,6 +145,10 @@ function tillServer() {
         unavailable: { products: [], optionLabels: [] },
       }),
     ],
+    [
+      "GET /api/last-orders",
+      () => ({ stations: [], menus: [], dishes: [], now: new Date().toISOString() }),
+    ],
     ["GET /api/device/zones", () => deviceZonesFixture(undefined, ["z1"])],
     ["GET /api/staff", () => [ANA, LUIS]],
     [
