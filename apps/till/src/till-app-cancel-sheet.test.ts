@@ -492,9 +492,9 @@ describe("a table's sent dish cancels in a step sheet", () => {
       copies: [
         {
           id: "copy-1",
-          setMenuId: "menu-del-dia",
+          setMenuId: "set-menu-1",
           versionId: "v1",
-          name: "Menú",
+          name: "Set menu",
           priceCents: 1200,
           lines: [],
         },
@@ -525,7 +525,7 @@ describe("a table's sent dish cancels in a step sheet", () => {
     });
     await openCancelSheet(el);
     expect(cancelSheet(el)!.amounts?.setMenuDishes).toEqual(
-      new Map([["line-1", { setMenuId: "menu-del-dia", price: "6.00" }]]),
+      new Map([["line-1", { setMenuId: "set-menu-1", price: "6.00" }]]),
     );
     expect(
       cancelSheet(el)!

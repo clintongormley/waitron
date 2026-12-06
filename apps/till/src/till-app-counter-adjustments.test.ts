@@ -2728,9 +2728,9 @@ describe("till-app: comping a stored counter order", () => {
         copies: [
           {
             id: "copy-1",
-            setMenuId: "menu-del-dia",
+            setMenuId: "set-menu-1",
             versionId: "v1",
-            name: "Menú",
+            name: "Set menu",
             priceCents: 1200,
             dishes: [],
           },
