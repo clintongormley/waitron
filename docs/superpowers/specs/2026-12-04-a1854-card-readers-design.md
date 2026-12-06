@@ -332,6 +332,11 @@ Used by, the battery line and the labels; the SumUp pairing bubble's link and wo
   Printers and Card readers at 390 wide.
 - **F34:** the simulator banner wraps with `text-wrap: pretty` so "charged." is not alone on a line.
 
+As built (2026-12-06): only the page content moves to 12 px; the banner row and the toast stack keep
+8 px (watcher, 2026-12-06 22:53, Q1). The Image library's own phone padding drops to 4 px so it stays
+16 px from the edge (Q2), and on a phone the Menus Home preview's frame padding drops from 8 to 4 px
+so it still fits three columns at 360 px wide (found in review).
+
 ## Where Card readers deliberately differs from Devices
 
 No Deny/Pair request rows (a reader never asks to join); no three-number matching step (the Solo's

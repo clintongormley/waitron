@@ -6066,9 +6066,13 @@ dish page crop together, with Cancel on the left and Reset and Done on the right
 ### Spacing rhythm
 
 At the dashboard’s drawer breakpoint (`48rem` and below), remove the outer page frame and use
-`--wt-space-3` for the content column’s inline gutters, so tables have more room on a phone. Keep
-its block padding at `--wt-space-4`. Above that breakpoint, keep the page frame at `--wt-space-5`
-and content padding at `--wt-space-4`.
+`--wt-space-3` for the content column’s inline gutters: narrower than the desktop padding, so tables
+keep room on a phone, and wide enough that text does not touch the screen’s edge. The banner row and
+the toast stack keep `--wt-space-2`. The Image library adds `--wt-space-1` of its own, to stay 16 px
+from the edge as its frames show, and the Menus Home preview’s frame narrows its own inline padding
+to `--wt-space-1`, so it still fits three columns at 360 px wide. Keep the content column’s block
+padding at `--wt-space-4`. Above that breakpoint, keep the page frame at `--wt-space-5` and content
+padding at `--wt-space-4`.
 
 Using the existing `--wt-space-*` scale:
 

@@ -25,8 +25,8 @@ wraps without leaving one word alone on its last line.
   the gutter (`rg paddingLeft` finds only the phone case at :6888).
 - **This gives back 8 px of table width a phone gained on purpose:** A653 slice 1 (#2667,
   4ffcd8484c) cut the phone gutter from 40 to 8 px "so tables have more room on a phone". The spec's
-  F33 (owner's "All 34") reverses half of that; the Products picture shows what a table loses, and the
-  PR says so.
+  F33 (owner's "All 34") gives back 4 px a side of those 32; the Products picture shows what a table
+  loses, and the PR says so.
 - `docs/developers/design-system.md:6066-6069` ("Spacing rhythm") states the 8 px gutter
   (`--wt-space-2`); rewrite it to `--wt-space-3` (12 px) in the same commit.
 
@@ -53,8 +53,8 @@ wraps without leaving one word alone on its last line.
 - No unit test. A browser test could measure the last line's words (as `wordBoxes` in
   `apps/dashboard/src/widgets/theme-preview.test.ts:643` does), and the fresh read measured on this
   Mac that at 14–17 px plain wrapping leaves "charged." alone at 340–348 px wide while `pretty` keeps
-  two words. But the break depends on the system font, and CI runs Linux with another font, so the
-  test could pass there with the line removed: it would not protect anything in CI. Check by an
+  two words. But the break depends on the system font, and CI runs Linux with another font, so a
+  test at a fixed width could pass there with the line removed. Check by an
   English picture at 390 px instead ("charged." not alone on the last line) and say in the PR why
   there is no test. Spanish ("…ninguna tarjeta real.") leaves several words on its last line either
   way, so its picture is shown but proves nothing.
