@@ -82,7 +82,9 @@ describe("the basket's edits-paused note", () => {
     const el = await mounted(store);
     store.lockEdits();
     expect(await after(el, 500)).toBe(t("basket.edits_paused", "es"));
-    expect(el.shadowRoot!.querySelector(".empty")).not.toBeNull();
+    expect(
+      [...el.shadowRoot!.querySelectorAll('[role="status"]')].map((status) => status.textContent),
+    ).toContain(t("basket.empty", "es"));
   });
 
   it("does not restart the delay when the store changes while still locked", async () => {

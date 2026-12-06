@@ -1,6 +1,7 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles, TickingClock } from "@waitron/ui";
+import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import type { TillLiveConnection } from "../api/live-connection.js";
 import type { DepartmentTransfer } from "../api/department-transfers-api.js";
 import type { FloorZone, TableState } from "../api/floor-api.js";
@@ -15,6 +16,7 @@ import "../widgets/held-orders.js";
 export class TillCounterFloor extends LitElement {
   static override styles = [
     baseStyles,
+    emptyReadMessageStyles,
     floorJobListStyles,
     css`
       :host {
@@ -30,12 +32,6 @@ export class TillCounterFloor extends LitElement {
         font-weight: var(--wt-font-weight-bold);
         letter-spacing: var(--wt-letter-spacing-caps);
         text-transform: uppercase;
-      }
-      .no-orders {
-        margin: 0;
-        padding: 0 var(--wt-space-3) var(--wt-space-3);
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
       }
       .new-order {
         padding: var(--wt-space-3);
@@ -120,7 +116,7 @@ export class TillCounterFloor extends LitElement {
       </div>
       ${
         this.ordersAnswered && ready.length === 0 && openCount === 0
-          ? html`<p class="no-orders">${t("counter.floor_empty")}</p>`
+          ? emptyReadMessage(t("counter.floor_empty"))
           : nothing
       }
       ${

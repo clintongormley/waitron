@@ -79,15 +79,6 @@ export const menuBrowserStyles = css`
     border-block-start: 1px solid var(--wt-color-border);
   }
 
-  .empty {
-    color: var(--wt-color-text-muted);
-    font-size: var(--wt-font-size-sm);
-  }
-
-  .empty {
-    margin: 0;
-  }
-
   .notice {
     margin: 0;
     padding: var(--wt-space-2) var(--wt-space-3);

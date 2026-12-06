@@ -1208,7 +1208,8 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   with Try again for a failed load, a grey sentence centred in the list's frame for nothing here.
   Shared tables show the loading shapes, and Servers offers Try again after a failed list read.
   Convert the other screen failures and empty lists in the remaining adoption slices.
-  Till Floor, Close drawer and Floor plans use the shared states. The shared table uses the common empty state.
+  Till Floor, Close drawer and Floor plans use the shared states. The shared table, till Basket,
+  Counter and menu search use the common empty state.
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-2--loading-couldnt-load-nothing-here-a1799),
   [plan](superpowers/plans/2026-12-02-a1799-load-empty-error.md).
 - **A1806. One of each, round 7: search boxes and pick-several lists** (owner, 2026-12-02). Search

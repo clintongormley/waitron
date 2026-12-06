@@ -183,7 +183,7 @@ describe("till-basket", () => {
     const store = new WorkingOrderStore();
     const { el } = await mountWidget<TillBasket>("till-basket", { store });
     expect(el.shadowRoot!.querySelectorAll(".line")).toHaveLength(0);
-    expect(el.shadowRoot!.textContent).toContain(t("basket.empty"));
+    expect(el.shadowRoot!.querySelector('[role="status"]')?.textContent).toBe(t("basket.empty"));
   });
 
   it("renders a row per line with name, quantity and gross line total", async () => {

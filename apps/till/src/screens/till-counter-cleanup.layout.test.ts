@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
-import { currentLocale, setLocale } from "../i18n/t.js";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { WorkingOrderStore } from "../state/working-order.js";
 import type { TillProduct } from "../api/menu-api.js";
 import type { TillCounterScreen } from "./till-counter-screen.js";
@@ -409,7 +409,9 @@ it("A738 Counter keeps service and equipment status above the new basket", async
   const status = el.shadowRoot!.querySelector<HTMLElement>("[data-receipt-status]")!;
   const basket = el.shadowRoot!.querySelector("till-basket")!;
   await basket.updateComplete;
-  const empty = basket.shadowRoot!.querySelector(".empty")!;
+  const empty = [...basket.shadowRoot!.querySelectorAll('[role="status"]')].find(
+    (message) => message.textContent === t("basket.empty"),
+  )!;
   expect(status.getBoundingClientRect().bottom).toBeLessThanOrEqual(
     empty.getBoundingClientRect().top,
   );

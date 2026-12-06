@@ -803,7 +803,8 @@ cuestan las variantes. Toca el producto para elegir una y ver su precio.
 ## Buscar platos en la carta {#till-menu}
 
 Escribe el nombre de un plato en **Buscar en la carta** para encontrarlo en la carta en pantalla y
-en las demás cartas disponibles ahora. Borra la búsqueda para volver a donde estabas.
+en las demás cartas disponibles ahora. Si ningún producto coincide, cambia la búsqueda o bórrala
+para volver a donde estabas.
 
 Toca una sección para abrirla. Encima de sus platos, la ruta muestra dónde estás: toca la casa para
 volver al principio de la carta, o el nombre de una sección para volver a ella.
@@ -1399,6 +1400,7 @@ tampoco, entras en **Sala** si hay zonas de mesas o en el primer **Mostrador** s
 
 Elige el mostrador por su nombre en el selector de zonas de **Sala**. También puedes guardar un mostrador como la zona que **Abre primero**. En
 **Mostrador**, toca **Entregado** junto a un pedido listo o **Nuevo pedido** para empezar una cesta.
+**Nuevo pedido** también está disponible cuando no hay pedidos abiertos.
 En **Pedidos abiertos**, toca un pedido aparcado para recuperarlo o uno enviado para ver sus platos
 y acciones. Desde la cesta, toca **Volver al mostrador**. Toca el nombre del mostrador abajo para elegir otro mostrador, una zona de mesas o **Todas las zonas**.
 Tras abrir una mesa, mira
