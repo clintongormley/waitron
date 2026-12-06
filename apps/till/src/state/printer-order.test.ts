@@ -11,10 +11,10 @@ afterEach(() => setLocale("en"));
 describe("byDefaultThenName", () => {
   it("puts the default first, then the rest by name, accents and case aside", () => {
     setLocale("es");
-    const arrived = printers("Caja", "Zeta", "beta", "Álvaro");
+    const arrived = printers("Kitchen", "Zeta", "beta", "Álvaro");
     const ordered = byDefaultThenName(arrived, (each) => each.name === "Zeta");
-    expect(names(ordered)).toEqual(["Zeta", "Álvaro", "beta", "Caja"]);
-    expect(names(arrived)).toEqual(["Caja", "Zeta", "beta", "Álvaro"]);
+    expect(names(ordered)).toEqual(["Zeta", "Álvaro", "beta", "Kitchen"]);
+    expect(names(arrived)).toEqual(["Kitchen", "Zeta", "beta", "Álvaro"]);
   });
 
   it("with no default, is just by name", () => {
@@ -53,14 +53,14 @@ describe("roleChoices", () => {
     ({
       role: kind,
       default: item("Zeta"),
-      choices: [item("Caja"), item("Zeta"), item("Bar")],
+      choices: [item("Kitchen"), item("Zeta"), item("Bar")],
     }) as RoleEquipment;
 
   it("orders a printer role around its profile's default", () => {
-    expect(names(roleChoices(role("payment_slip")))).toEqual(["Zeta", "Bar", "Caja"]);
+    expect(names(roleChoices(role("payment_slip")))).toEqual(["Zeta", "Bar", "Kitchen"]);
   });
 
   it("leaves card readers as sent", () => {
-    expect(names(roleChoices(role("card_terminal")))).toEqual(["Caja", "Zeta", "Bar"]);
+    expect(names(roleChoices(role("card_terminal")))).toEqual(["Kitchen", "Zeta", "Bar"]);
   });
 });

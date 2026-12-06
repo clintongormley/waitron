@@ -455,7 +455,7 @@ describe("Change", () => {
     const { el } = await mount(
       answering({
         default: { medium: "receipt", printerId: "Zeta", printerName: "Zeta" },
-        printers: [printer("Caja"), printer("Zeta"), printer("beta"), printer("Álvaro")],
+        printers: [printer("Kitchen"), printer("Zeta"), printer("beta"), printer("Alley")],
         emailAvailable: false,
         emailNeedsReceiptContact: false,
       }),
@@ -463,7 +463,7 @@ describe("Change", () => {
     await openSheet(el);
     const field = inSheet<WtCombobox>(el, "wt-combobox[name=delivery]")!;
     expect(await shownOptions(field)).toEqual(
-      ["Zeta", "Álvaro", "beta", "Caja"].map((name) =>
+      ["Zeta", "Alley", "beta", "Kitchen"].map((name) =>
         es["give_back.corrective_receipt_on"].replace("{printer}", name),
       ),
     );

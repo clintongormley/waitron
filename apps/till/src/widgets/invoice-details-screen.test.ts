@@ -274,31 +274,31 @@ describe("till-invoice-details-screen's printer list", () => {
       deliveryOptions: {
         ...listed,
         printers: [
-          printer("Caja", "a4"),
+          printer("Kitchen", "a4"),
           printer("Zeta", "a4", "invoice"),
           printer("beta", "a4"),
-          printer("Álvaro", "a4"),
-          printer("Caja", "receipt"),
+          printer("Alley", "a4"),
+          printer("Kitchen", "receipt"),
           printer("Zeta", "receipt", "receipt"),
           printer("Yate", "receipt", "invoice"),
           printer("beta", "receipt"),
-          printer("Álvaro", "receipt"),
+          printer("Alley", "receipt"),
         ],
       },
     });
     expect(await openList(el)).toEqual([
       {
         heading: t("invoice.printers_a4"),
-        rows: [["Zeta", t("invoice.own_printer")], ["Álvaro"], ["beta"], ["Caja"]],
+        rows: [["Zeta", t("invoice.own_printer")], ["Alley"], ["beta"], ["Kitchen"]],
       },
       {
         heading: t("invoice.printers_receipt"),
         rows: [
           ["Yate", t("invoice.own_printer")],
           ["Zeta", t("invoice.own_receipt_printer")],
-          ["Álvaro"],
+          ["Alley"],
           ["beta"],
-          ["Caja"],
+          ["Kitchen"],
         ],
       },
     ]);

@@ -2274,12 +2274,12 @@ describe("A790 recorded document then printer", () => {
 
   it("lists the receipt printers with the default first, then the others by name", async () => {
     setLocale("es-ES");
-    const [caja, zeta, beta, alvaro] = ["Caja", "Zeta", "beta", "Álvaro"].map((name) =>
+    const [kitchen, zeta, beta, alley] = ["Kitchen", "Zeta", "beta", "Alley"].map((name) =>
       equipmentItem(name, name, { kind: "receipt" }),
     );
     const { el } = await mountChoice({
       receiptEquipment: {
-        ...roleOf("receipt", null, [caja!, zeta!, beta!, alvaro!]),
+        ...roleOf("receipt", null, [kitchen!, zeta!, beta!, alley!]),
         default: zeta!,
       },
     });
@@ -2288,7 +2288,7 @@ describe("A790 recorded document then printer", () => {
     const picker = el.shadowRoot!.querySelector<WtCombobox>("wt-combobox[name=receiptPrinterId]")!;
     expect(await shownOptions(picker)).toEqual([
       "Heredar: Ninguna",
-      ...["Zeta", "Álvaro", "beta", "Caja"].map(
+      ...["Zeta", "Alley", "beta", "Kitchen"].map(
         (name) => `${name} · ${uiText("invoice.receipt_paper")}`,
       ),
     ]);

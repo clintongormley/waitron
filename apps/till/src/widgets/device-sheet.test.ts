@@ -139,11 +139,11 @@ describe("till-device-sheet", () => {
 
   it("lists a printer role's default first, then the others by name", async () => {
     setLocale("es");
-    const [caja, zeta, beta, alvaro] = ["Caja", "Zeta", "beta", "Álvaro"].map((name) =>
+    const [kitchen, zeta, beta, alley] = ["Kitchen", "Zeta", "beta", "Alley"].map((name) =>
       equipmentItem(name, name),
     );
     const slip = {
-      ...roleOf("payment_slip", null, [caja!, zeta!, beta!, alvaro!]),
+      ...roleOf("payment_slip", null, [kitchen!, zeta!, beta!, alley!]),
       default: zeta!,
     };
     const base = equipment();
@@ -155,9 +155,9 @@ describe("till-device-sheet", () => {
     await open(el);
     expect(await shownOptions(box(el, "paymentSlipPrinterId"))).toEqual([
       "Zeta",
-      "Álvaro",
+      "Alley",
       "beta",
-      "Caja",
+      "Kitchen",
     ]);
   });
 

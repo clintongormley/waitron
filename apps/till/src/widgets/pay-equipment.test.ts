@@ -247,18 +247,18 @@ describe("till-pay-equipment", () => {
     });
 
     it("lists the receipt printers with the default first, then the others by name", async () => {
-      const [caja, zeta, beta, alvaro] = ["Caja", "Zeta", "beta", "Álvaro"].map((name) =>
+      const [kitchen, zeta, beta, alley] = ["Kitchen", "Zeta", "beta", "Alley"].map((name) =>
         item(name, name),
       );
       const el = await mount({
         open: true,
-        equipment: equipment(byDefault(zeta!, [caja!, zeta!, beta!, alvaro!])),
+        equipment: equipment(byDefault(zeta!, [kitchen!, zeta!, beta!, alley!])),
       });
       expect(await shownOptions(box(el, "receiptPrinterId")!)).toEqual([
         "Zeta",
-        "Álvaro",
+        "Alley",
         "beta",
-        "Caja",
+        "Kitchen",
       ]);
     });
 

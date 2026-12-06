@@ -233,20 +233,20 @@ describe("till-equipment-dialog", () => {
 
   it("lists a printer role's default first, then the others by name", async () => {
     setLocale("es");
-    const [caja, zeta, beta, alvaro] = ["Caja", "Zeta", "beta", "Álvaro"].map((name) =>
+    const [kitchen, zeta, beta, alley] = ["Kitchen", "Zeta", "beta", "Alley"].map((name) =>
       item(name, name),
     );
     const el = await mountDialog({
       equipment: equipment({
-        payment_slip: onDefault("payment_slip", zeta!, [caja!, zeta!, beta!, alvaro!]),
+        payment_slip: onDefault("payment_slip", zeta!, [kitchen!, zeta!, beta!, alley!]),
       }),
     });
     expect(await shownOptions(combobox(el, "paymentSlipPrinterId")!)).toEqual([
       "Heredar: Zeta",
       "Zeta",
-      "Álvaro",
+      "Alley",
       "beta",
-      "Caja",
+      "Kitchen",
     ]);
   });
 
