@@ -257,9 +257,9 @@ Note, 2 December 2026: on the wide till (above 480 px) the ⋮ sheet is in fact 
 412 px panel beside the dish's ⋮, from #4905 (A1771-1) on `main`, not from the bottom; Move to
 station and the which-part step follow it. Listed for the owner in A1762 PR 2's differences.
 
-Note, 6 December 2026: the panel, and every step after it, never covers the dish's row: below the
+Note, 6 December 2026: the panel, and every step after it, keeps off the dish's row: below the
 row where it fits above Pay and Send, else above it, else beside the order column to the row's left,
-level with the row (A1762 PR 5b1, second read).
+level with the row; with no room there either, it is placed as before (A1762 PR 5b1, second read).
 
 ## Order of building
 

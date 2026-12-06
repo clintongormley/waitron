@@ -14,7 +14,7 @@ export interface SentDishStep {
   anchor: Element | null;
   /** The order's Pay and Send, which a tall step stays above. */
   floor: Element | null;
-  /** The dish's row, which the step never covers. */
+  /** The dish's row, passed to the step as `wt-step-sheet`'s `clear`. */
   clear: Element | null;
   back: () => void;
   dismiss: () => void;

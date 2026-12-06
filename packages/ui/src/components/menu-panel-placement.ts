@@ -60,7 +60,8 @@ export interface MenuPanelFrom {
  * where it fits, else above it, else beside it, ending a gap before its left edge with its top level
  * with the box's top, moved up only as far as it must be to fit. Continuing from above or below the
  * box, it stays on that side while it fits, else moves beside it; continuing beside, it keeps its
- * top while it fits. With no room beside either, it is placed as without the box.
+ * top, moved up only as far as it must be to fit. With no room beside either, it is placed as
+ * without the box.
  *
  * A trigger that is not drawn leaves the panel to its stylesheet, and returns nothing. */
 export function placeMenuPanel(

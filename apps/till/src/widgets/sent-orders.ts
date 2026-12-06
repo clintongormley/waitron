@@ -680,8 +680,7 @@ export class TillSentOrders extends LitElement {
     this.#releasePointer();
     if (this.#open.is(this.#opening, row.id)) void this.revealOpen();
   }
-  /** The open row's More while the open row is `lineId`'s: a step from its sheet opens beside it,
-   * and Back opens its sheet again. */
+  /** The open row's More while the open row is `lineId`'s. */
   openMore(lineId: string): WtRowActions | null {
     return openRowMore(this.renderRoot, lineId);
   }

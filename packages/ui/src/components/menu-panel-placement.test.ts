@@ -266,7 +266,7 @@ test.each([
   },
 );
 
-test("keeps today's place for a row with no room beside it either", async () => {
+test("places it as without the row when there is no room beside it either", async () => {
   const { panel, show } = await rowPlacement(200, 100, 100);
   expectPlacement(panel, show(320), { side: "bottom", top: 232, bottom: 552 });
 });
