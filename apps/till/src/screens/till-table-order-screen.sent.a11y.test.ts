@@ -1,9 +1,9 @@
 import { actionSheetPart } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import type { WtDialog, WtTextarea } from "@waitron/ui";
+import type { WtCountRow, WtDialog, WtTextarea } from "@waitron/ui";
 import type { TabLine } from "../api/kitchen-api.js";
-import { setLocale } from "../i18n/t.js";
+import { setLocale, t } from "../i18n/t.js";
 import { DraftStore } from "../state/draft-sync.js";
 import type { TillSentOrders } from "../widgets/sent-orders.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
@@ -96,17 +96,16 @@ describe.each(["en", "es"] as const)("Sent on the table in %s", (locale) => {
         element: native,
         path: `__screenshots__/a1426-sent-change-${locale}-${theme}-${width}.png`,
       });
-      await enterCount(picker.shadowRoot!.querySelector("wt-count-row")!, "1.5");
+      const count = picker.shadowRoot!.querySelector<WtCountRow>("wt-count-row")!;
+      await enterCount(count, "1.5");
       await (picker as HTMLElement & { updateComplete: Promise<boolean> }).updateComplete;
       await el.updateComplete;
       await userEvent.click(change);
       await el.updateComplete;
       const sentence = () =>
         dialog.shadowRoot!.querySelector<HTMLElement>(".footer > .form-message");
-      await expect.poll(() => sentence()?.checkVisibility()).toBe(true);
-      expect(sentence()!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-        change.getBoundingClientRect().top,
-      );
+      await expect.poll(() => count.error).toBe(t("line.quantity_invalid"));
+      expect(sentence()?.checkVisibility() ?? false).toBe(false);
       await expectNoA11yViolations(host);
       await page.screenshot({
         element: native,
@@ -119,7 +118,8 @@ describe.each(["en", "es"] as const)("Sent on the table in %s", (locale) => {
       await expect.poll(() => voidButton.checkVisibility()).toBe(true);
       expect(voidButton.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
       expect(voidButton.getBoundingClientRect().right).toBeLessThanOrEqual(width);
-      expect(sentence()!.checkVisibility()).toBe(true);
+      expect(count.error).toBe(t("table.change_dish_lower"));
+      expect(sentence()?.checkVisibility() ?? false).toBe(false);
       expect(change.hasAttribute("disabled")).toBe(true);
       await expectNoA11yViolations(host);
       await page.screenshot({
