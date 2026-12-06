@@ -135,7 +135,7 @@ interface FloorLayoutEditsOptions {
   linkOf: (table: TableState) => string | null;
   linkName: (linkId: string) => string;
   mergeName: (table: TableState) => string | null;
-  refusalText: (refused: Refused) => string;
+  refusalText: (refused: Refused, withBookingTime?: boolean) => string;
   setRefusal: (refusal: string | null) => void;
   clearRefusedZone: () => void;
   requestFloorRefresh: (detail?: FloorRefreshDetail) => void;
@@ -481,6 +481,7 @@ export class FloorLayoutEdits {
           if (!this.#inContext(context, true)) return;
           await this.#settle(
             this.send(this.#revision(table.zoneId), (sent) => api.takeOffToday(table.id, sent)),
+            { withBookingTime: true },
           );
         });
         return;
@@ -755,10 +756,12 @@ export class FloorLayoutEdits {
       refresh,
       drop,
       offerRefusal,
+      withBookingTime,
     }: {
       refresh?: FloorRefreshDetail;
       drop?: PendingDrop;
       offerRefusal?: (cause: unknown) => boolean;
+      withBookingTime?: true;
     } = {},
   ): Promise<void> {
     try {
@@ -770,7 +773,7 @@ export class FloorLayoutEdits {
       if (drop !== undefined && !this.#dropCurrent(drop)) return;
       const refused = (cause ?? {}) as Refused;
       if (offerRefusal?.(cause) !== true)
-        this.options.setRefusal(this.options.refusalText(refused));
+        this.options.setRefusal(this.options.refusalText(refused, withBookingTime));
       this.#forgetDrop(drop);
     }
     this.options.requestFloorRefresh(refresh);

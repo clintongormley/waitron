@@ -1,4 +1,5 @@
 import type { PlanRect } from "@waitron/ui";
+import "@waitron/ui/src/components/wt-banner.js";
 import "@waitron/ui/src/components/wt-lozenge.js";
 import {
   floorCollectionMark,
@@ -276,7 +277,7 @@ export class TillFloorScreen extends LitElement {
     linkOf: (table) => this.#linkOf(table),
     linkName: (linkId) => this.#linkName(linkId),
     mergeName: (table) => this.#mergeName(table),
-    refusalText: (refused) => this.#refusalText(refused),
+    refusalText: (refused, withBookingTime) => this.#refusalText(refused, withBookingTime),
     setRefusal: (refusal) => {
       this.refusal = refusal;
     },
@@ -752,14 +753,14 @@ export class TillFloorScreen extends LitElement {
       this.#openTable(found, null, undefined, this.#compactFloor ? { draft: true } : undefined);
   }
 
-  #refusalText(refused: Refused): string {
+  #refusalText(refused: Refused, withBookingTime = false): string {
     const code = refused.code ?? "server.internal";
-    return this.#namedRefusal(code, refused) ?? codeMessage(code);
+    return this.#namedRefusal(code, refused, withBookingTime) ?? codeMessage(code);
   }
 
   /** The refusal's sentence naming its tables, or undefined when it names none or the floor read no
    * longer has one of them. */
-  #namedRefusal(code: string, refused: Refused): string | undefined {
+  #namedRefusal(code: string, refused: Refused, withBookingTime: boolean): string | undefined {
     const tableOf = (id: unknown) => this.tables.find((each) => each.id === id);
     switch (code) {
       case "table.needs_moving": {
@@ -771,7 +772,7 @@ export class TillFloorScreen extends LitElement {
       case "table.booked": {
         const table = tableOf(refused.tableId);
         if (table === undefined) return undefined;
-        return typeof refused.time === "string"
+        return withBookingTime && typeof refused.time === "string"
           ? fill(tableSentence(table, "floor.booked_at", "floor.booked_at_named"), {
               time: refused.time,
             })
@@ -1139,7 +1140,7 @@ export class TillFloorScreen extends LitElement {
                   ${codeMessage("service_zone.mode_incompatible")}
                 </p>`
         }
-        ${floorRefusal(this.refusal)}
+        ${this.refusal === null ? nothing : html`<wt-banner data-floor-refusal tone="error"><span slot="message">${this.refusal}</span></wt-banner>`}
         ${(() => {
           const zone = this.#showAllZones ? undefined : this.zones.find((z) => z.id === activeKey);
           return zone?.closesAt

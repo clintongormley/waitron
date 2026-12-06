@@ -170,7 +170,9 @@ it("lists the tables taken off today in number order, each with Put back", async
   const dialog = dialogOf(el, "taken-off");
   expect(dialog.open).toBe(true);
   expect(dialog.hasAttribute("full-screen")).toBe(true);
-  expect(dialog.querySelector("wt-top-bar")?.heading).toBe("Taken off");
+  const topBar = dialog.querySelector("wt-top-bar")!;
+  expect(topBar.heading).toBe("Taken off");
+  expect(topBar.subtitle).toBe("Terrace");
   expect(
     [...dialog.querySelectorAll<HTMLElement>("[data-taken-off]")].map((row) => [
       row.dataset.takenOff,
@@ -190,6 +192,17 @@ it("lists the tables taken off today in number order, each with Put back", async
     { type: "zone-put-back", detail: { tableId: "t10" }, bubbles: true, composed: true },
   ]);
   expect(dialog.open).toBe(false);
+});
+
+it("gives the Taken off row the drawing's height and surface", async () => {
+  const el = await mount([takenOff]);
+  await choose(el, "taken-off");
+  const row = dialogOf(el, "taken-off").querySelector<HTMLElement>("[data-taken-off]")!;
+  await expect.poll(() => row.getBoundingClientRect().height).toBeGreaterThanOrEqual(64);
+  const surface = document.createElement("span");
+  surface.style.backgroundColor = "var(--wt-color-surface)";
+  row.append(surface);
+  expect(getComputedStyle(row).backgroundColor).toBe(getComputedStyle(surface).backgroundColor);
 });
 
 it("says None when no table is taken off", async () => {

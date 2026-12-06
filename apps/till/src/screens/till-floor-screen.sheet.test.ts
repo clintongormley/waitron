@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { commands } from "vitest/browser";
-import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import { cleanupWidgets, mountWidget, pageAt, resetPage } from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
@@ -447,6 +447,9 @@ describe("till-floor-screen: the details sheet's changes for today", () => {
       api,
     );
     el.style.height = "560px";
+    const map = el.shadowRoot!.querySelector("wt-floor-map")!;
+    await map.updateComplete;
+    const mapBounds = map.getBoundingClientRect().toJSON();
     await commands.mouseDrag([
       ':nth-match(wt-floor-map [data-table-id="t1"] [part="shape"], 1)',
       'wt-floor-map [data-table-id="t3"] [part="shape"]',
@@ -456,6 +459,10 @@ describe("till-floor-screen: the details sheet's changes for today", () => {
 
     expect(api.takeOffToday).toHaveBeenCalledExactlyOnceWith("t1", 7);
     expect(refusal(el)).toBe("Table 2 has a booking at 14:30.");
+    expect(map.getBoundingClientRect().toJSON()).toEqual(mapBounds);
+    const banner = el.shadowRoot!.querySelector("wt-banner[data-floor-refusal]")!;
+    expect(banner.getAttribute("tone")).toBe("error");
+    expect(banner.getAttribute("role")).toBe("status");
   });
 
   it("a refused action is said on the floor", async () => {
@@ -468,6 +475,31 @@ describe("till-floor-screen: the details sheet's changes for today", () => {
 
     expect(refusal(el)).toBe(codeMessage("tab.already_open"));
     expect(refreshes.count).toBe(1);
+  });
+
+  it("keeps a booked take-off refusal clear of the wide Floor's jobs", async () => {
+    await pageAt(1280, 900);
+    try {
+      const api = stubApi();
+      api.takeOffToday.mockRejectedValueOnce({
+        code: "table.booked",
+        tableId: "t1",
+        time: "14:30",
+      });
+      const el = await mount([planned("t1", 2)], api);
+      el.wideFloor = true;
+      el.useFloorFooter = true;
+      await el.updateComplete;
+      await press(el, "t1", "take-off");
+
+      const root = el.shadowRoot!;
+      const banner = root.querySelector("[data-floor-refusal]")!.getBoundingClientRect();
+      const jobs = root.querySelector(".floor-work")!.getBoundingClientRect();
+      expect(banner.width).toBeGreaterThan(0);
+      expect(banner.right).toBeLessThanOrEqual(jobs.left);
+    } finally {
+      await resetPage();
+    }
   });
 });
 

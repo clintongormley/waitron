@@ -56,8 +56,11 @@ export class TillFloorZoneMenu extends LitElement {
       }
 
       .taken-row {
-        padding-block: var(--wt-space-2);
+        min-block-size: calc(2 * var(--wt-space-6));
+        gap: calc((var(--wt-space-3) + var(--wt-space-4)) / 2);
+        padding-inline: var(--wt-space-4);
         border-block-end: 1px solid var(--wt-color-border);
+        background: var(--wt-color-surface);
       }
 
       .taken-swatch {
@@ -143,6 +146,7 @@ export class TillFloorZoneMenu extends LitElement {
                 <wt-top-bar
                   slot="header"
                   .heading=${heading}
+                  .subtitle=${this.zone?.name ?? ""}
                   .backLabel=${t("action.back")}
                 ></wt-top-bar>
                 <div class="taken-rows">${body}</div>

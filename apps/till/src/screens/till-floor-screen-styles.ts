@@ -18,6 +18,7 @@ export const tillFloorScreenStyles = css`
   }
 
   .screen {
+    position: relative;
     display: flex;
     flex: 1;
     flex-direction: column;
@@ -47,6 +48,21 @@ export const tillFloorScreenStyles = css`
     align-items: center;
     gap: var(--wt-space-2);
     margin-inline-start: auto;
+  }
+
+  [data-floor-refusal] {
+    position: absolute;
+    inset-block-start: var(--wt-space-3);
+    inset-inline: var(--wt-space-3);
+    z-index: 6;
+    max-inline-size: var(--wt-form-max-width);
+    margin-inline: auto;
+    overflow-wrap: anywhere;
+    pointer-events: none;
+  }
+
+  .screen:has(> [data-floor-columns]) > [data-floor-refusal] {
+    inset-inline-end: 50%;
   }
 
   [data-floor-map]::part(job) {
