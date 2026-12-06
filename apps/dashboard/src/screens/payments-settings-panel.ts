@@ -13,11 +13,13 @@ export class PaymentsSettingsPanel extends PaymentSwitchPanel {
       :host {
         display: block;
       }
-      /* Before the readers below: the section ends in wt-form-actions, whose own --wt-space-2
-         bottom padding is part of this gap. */
       section {
         display: grid;
         gap: var(--wt-space-3);
+        margin-bottom: var(--wt-space-5);
+      }
+      /* wt-form-actions' own --wt-space-2 bottom padding is part of the gap above the readers. */
+      section:has(> wt-form-actions:last-child) {
         margin-bottom: calc(var(--wt-space-5) - var(--wt-space-2));
       }
       h2,

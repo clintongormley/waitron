@@ -672,6 +672,32 @@ it("leaves the same section's gap between each heading and what is drawn above i
   expect(machinesHeading.top - readers.bottom).toBe(sectionGap);
 });
 
+it("leaves the same section's gap above the readers when the test-accounts box shows a failed read", async () => {
+  const { el } = await mountWidget<PaymentsScreen>("dashboard-payments-screen", {
+    api: api([reader], {
+      getPaymentSettings: vi.fn().mockRejectedValue({ code: "connection.failed" }),
+      getOtherCardMachines: vi.fn().mockResolvedValue({ otherCardMachines: [], revision: 0 }),
+    }),
+    panels: [],
+    onboardingIntent: "prepare",
+  });
+  const root = el.shadowRoot!;
+  const inside = (selector: string) =>
+    root.querySelector("dashboard-payments-settings")?.shadowRoot?.querySelector(selector) ?? null;
+  await vi.waitFor(() => {
+    expect(inside("[data-test=retry]")).not.toBeNull();
+    expect(root.querySelector("[data-test=readers-section]")).not.toBeNull();
+  });
+  expect(inside("wt-form-actions")).toBeNull();
+  const readers = root.querySelector("[data-test=readers-section]")!.getBoundingClientRect();
+  const retry = inside("[data-test=retry]")!.getBoundingClientRect();
+  const sectionGap = Number.parseFloat(
+    getComputedStyle(el).getPropertyValue("--wt-space-5").trim() || "NaN",
+  );
+  expect(sectionGap).toBeGreaterThan(0);
+  expect(readers.top - retry.bottom).toBe(sectionGap);
+});
+
 it("puts the test-accounts box straight under the simulated banner, at the top of the page", async () => {
   const { el } = await mountWidget<PaymentsScreen>("dashboard-payments-screen", {
     api: api([reader], {

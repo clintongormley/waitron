@@ -3,7 +3,7 @@ import { page } from "vitest/browser";
 import type { DashboardApi } from "../api/client.js";
 import type { PaymentSettingsView } from "../api/payments-api.js";
 import { setLocale } from "../i18n/t.js";
-import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import { cleanupWidgets, expectHintUnderLabel, mountWidget } from "../widgets/test-helpers.js";
 import type { PaymentsSettingsPanel } from "./payments-settings-panel.js";
 import "./payments-screen.js";
 
@@ -33,24 +33,6 @@ async function mount(
     .element(page.getByRole("switch", { name: "Use card providers' test accounts" }))
     .toBeVisible();
   return { el, savePaymentSettings };
-}
-
-/** The drawn hint starts where the switch's label starts, just under it, smaller and muted. */
-function expectHintUnderLabel(root: ShadowRoot, text: string) {
-  const control = root.querySelector("wt-switch")!;
-  const label = control.shadowRoot!.querySelector("label")!;
-  const hint = root.querySelector<HTMLElement>(".switch-hint")!;
-  expect(hint.getAttribute("aria-hidden")).toBe("true");
-  expect(hint.textContent!.trim()).toBe(text);
-  const words = document.createRange();
-  words.selectNodeContents(hint);
-  const [labelBox, hintBox] = [label.getBoundingClientRect(), words.getBoundingClientRect()];
-  expect(Math.abs(hintBox.left - labelBox.left)).toBeLessThan(1);
-  expect(hintBox.top - labelBox.bottom).toBeGreaterThanOrEqual(0);
-  expect(hintBox.top - labelBox.bottom).toBeLessThan(8);
-  const [labelStyle, hintStyle] = [getComputedStyle(label), getComputedStyle(hint)];
-  expect(parseFloat(hintStyle.fontSize)).toBeLessThan(parseFloat(labelStyle.fontSize));
-  expect(hintStyle.color).not.toBe(labelStyle.color);
 }
 
 afterEach(() => {

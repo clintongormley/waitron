@@ -695,3 +695,24 @@ export function chooseMenuColour(form: Element, value: string): void {
   chooser.show();
   chooser.shadowRoot!.querySelector<HTMLButtonElement>(`[data-value="${value}"]`)!.click();
 }
+
+/**
+ * The hint `switchWithHint` draws starts where its switch's label starts, just under it, smaller and
+ * muted. `scope` holds that one switch and its hint.
+ */
+export function expectHintUnderLabel(scope: ParentNode, text: string): void {
+  const control = scope.querySelector("wt-switch")!;
+  const label = control.shadowRoot!.querySelector("label")!;
+  const hint = scope.querySelector<HTMLElement>(".switch-hint")!;
+  expect(hint.getAttribute("aria-hidden")).toBe("true");
+  expect(hint.textContent!.trim()).toBe(text);
+  const words = document.createRange();
+  words.selectNodeContents(hint);
+  const [labelBox, hintBox] = [label.getBoundingClientRect(), words.getBoundingClientRect()];
+  expect(Math.abs(hintBox.left - labelBox.left)).toBeLessThan(1);
+  expect(hintBox.top - labelBox.bottom).toBeGreaterThanOrEqual(0);
+  expect(hintBox.top - labelBox.bottom).toBeLessThan(8);
+  const [labelStyle, hintStyle] = [getComputedStyle(label), getComputedStyle(hint)];
+  expect(parseFloat(hintStyle.fontSize)).toBeLessThan(parseFloat(labelStyle.fontSize));
+  expect(hintStyle.color).not.toBe(labelStyle.color);
+}

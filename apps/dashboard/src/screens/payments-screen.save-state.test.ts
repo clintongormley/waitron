@@ -4,7 +4,7 @@ import { page, userEvent } from "vitest/browser";
 import { LeaveController } from "@waitron/ui";
 import { LiveData } from "@waitron/dashboard-kit";
 import { chooseOption, formMessageOf } from "@waitron/ui/src/test-helpers.js";
-import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import { cleanupWidgets, expectHintUnderLabel, mountWidget } from "../widgets/test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
 import type { DashboardApi } from "../api/client.js";
 import type {
@@ -214,6 +214,14 @@ describe("the Edit reader dialog's content", () => {
     expect(shown.checkVisibility()).toBe(true);
     const bodySize = parseFloat(getComputedStyle(q(el, "[data-test=reader-used-by]")!).fontSize);
     expect(parseFloat(getComputedStyle(shown).fontSize)).toBeLessThan(bodySize);
+  });
+
+  it("draws the slip hint under the switch's label, smaller and muted", async () => {
+    const { el } = await openRename();
+    expectHintUnderLabel(
+      q(el, "[data-test=reader-own-slip-hint]")!.parentElement!,
+      "The reader prints the card slip itself, so the till doesn't print one.",
+    );
   });
 
   it("lists the devices that chose it and the device profiles that hold it, the kind muted", async () => {
