@@ -95,7 +95,14 @@ import {
   paidScreen,
   paidAlerts,
 } from "../test/bill-pay-app.js";
-import { takeCash } from "../test/cash-pay.js";
+import {
+  cashFoot,
+  cashScreen,
+  chooseCash,
+  collectFindBillCashExact,
+  pressCashFoot,
+  takeCash,
+} from "../test/cash-pay.js";
 import {
   openPartyMenu,
   openTableMenu,
@@ -2087,6 +2094,42 @@ describe("a presented bill on a handheld", () => {
     }
   });
 
+  it("the Cash screen stays up while its payment is sent", async () => {
+    const { el } = await openPresented({
+      collectOrder: vi.fn(() => new Promise<TillSaleResult>(() => {})),
+    });
+    await userEvent.click(inPresented(el, "[data-quiet-pay-cash]")!);
+    const sheet = presented(el)!;
+    await sheet.updateComplete;
+    await chooseCash(sheet, t("bill_pay.cash_exact"));
+    await pressCashFoot(sheet);
+    await flush(el);
+    el.requestUpdate();
+    await flush(el);
+
+    expect(api.collectOrder).toHaveBeenCalledOnce();
+    expect(sheet.busy).toBe(true);
+    expect(sheet.confirmation).not.toBeUndefined();
+    expect(cashScreen(sheet)).not.toBeNull();
+    expect(cashFoot(sheet).loading).toBe(true);
+  });
+
+  it("another card machine's form stays up while its payment is sent", async () => {
+    const { el } = await openPresented({
+      collectOrder: vi.fn(() => new Promise<TillSaleResult>(() => {})),
+    });
+    await userEvent.click(inPresented(el, "[data-quiet-pay-manual]")!);
+    await payFromSheet(el, { method: "manual", externalRef: "OP-7" });
+    el.requestUpdate();
+    await flush(el);
+
+    expect(api.collectOrder).toHaveBeenCalledOnce();
+    expect(presented(el)!.busy).toBe(true);
+    expect(presented(el)!.confirmation).not.toBeUndefined();
+    expect(inPresented(el, "[data-presented-pay-resend]")).toBeNull();
+    expect(inPresented(el, "[data-presented-pay-take]")).toHaveProperty("loading", true);
+  });
+
   it("cash is collected with what was handed over, then the document choice shows", async () => {
     const { el } = await openPresented();
     await payFromSheet(el, { method: "cash", tendered: "150.00" });
@@ -2590,7 +2633,7 @@ describe("an unanswered presented payment on a handheld", () => {
     expect(inPresented(el, "till-pay-equipment")).toBeNull();
     expect(text(inPresented(el, '[role="status"]'))).toBe(t("sale.unconfirmed"));
     if (method === "cash")
-      expect(text(inPresented(el, "[data-presented-pay-tendered]"))).toBe(money("150.00"));
+      expect(text(inPresented(el, "[data-pay-tendered] dd"))).toBe(money("150.00"));
     else {
       const ref = inPresented(el, 'wt-input[name="externalRef"]') as HTMLElement & {
         value: string;
@@ -9335,7 +9378,7 @@ describe("collecting a presented counter bill directly from Find a bill", () => 
       expect(api.getTabLines).not.toHaveBeenCalled();
       expect(stage(el)).toBe("order");
 
-      inFind(el, "[data-collect]")!.click();
+      await collectFindBillCashExact(findDialog(el)!);
       await vi.waitFor(() => expect(documentChoice(el)).not.toBeNull());
       expect(api.collectOrder).toHaveBeenCalledTimes(1);
       expect(vi.mocked(api.collectOrder).mock.calls[0]!.slice(0, 2)).toEqual([
@@ -9523,7 +9566,7 @@ describe("collecting a presented counter bill directly from Find a bill", () => 
         collectOrder: vi.fn().mockRejectedValue({ code, action: "hand-keyed-card-payment" }),
       });
       await vi.waitFor(() => expect(inFind(el, "[data-collect]")).not.toBeNull());
-      inFind(el, "[data-collect]")!.click();
+      await collectFindBillCashExact(findDialog(el)!);
       await vi.waitFor(() => expect(api.collectOrder).toHaveBeenCalledTimes(1));
       await flush(el);
       const actions = inFind(el, "wt-form-actions") as HTMLElement & {
