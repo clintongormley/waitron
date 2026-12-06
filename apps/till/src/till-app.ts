@@ -5917,7 +5917,8 @@ export class TillApp extends LitElement {
       if (switched === undefined) return this.#redrawDining();
       const { revision } = switched;
       store.adoptSwitchedDining(dining, revision);
-      if (choseRates && !store.dirty) await this.#reloadCounterOrder(id, session);
+      const needsRead = choseRates || (dining === "takeaway" && store.editsHeldFor === "unread");
+      if (needsRead && !store.dirty) await this.#reloadCounterOrder(id, session);
     } catch (error) {
       if (!current()) return;
       const code = (error as { code?: string } | undefined)?.code ?? "";
