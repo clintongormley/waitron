@@ -169,7 +169,7 @@ test("a Back label wrapped onto several lines starts each line beside the chevro
   document.head.append(wrap);
   try {
     const element = await mountThemed(
-      `<wt-top-bar heading="Efectivo" subtitle="Lucía" back-label="Volver al mostrador"></wt-top-bar>`,
+      `<wt-top-bar heading="Cash" subtitle="Lucy" back-label="Back to the counter screen"></wt-top-bar>`,
       "light",
     );
     const label = element.shadowRoot!.querySelector<HTMLElement>(".back-label")!;
