@@ -5746,13 +5746,18 @@ async function openUsedBy(
   canOpen: (screen: string) => boolean,
   profiles: PrinterProfileOffer[] = usedByProfiles,
   stations: PrinterStationName[] = usedByStations,
+  canChangeProfiles = canOpen("device-profiles"),
 ): Promise<PrintersScreen> {
   history.replaceState(null, "", "/printers");
   const api = stubApi({
     listPrinterProfiles: vi.fn().mockResolvedValue(profiles),
     listPrinterStationNames: vi.fn().mockResolvedValue(stations),
   });
-  const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api, canOpen });
+  const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
+    api,
+    canOpen,
+    canChangeProfiles,
+  });
   await flush(el);
   await selectTab(el, "printers");
   printerRowLink(el, "p1").click();
@@ -5822,6 +5827,26 @@ it("links each name to its screen only where the person may open it", async () =
     ["Dining room", "/venue-operations/department/d1"],
     ["Bar", "/prep-stations/view/stations/station/s1"],
   ]);
+});
+
+it("leaves profile names unlinked for a person who can open Device profiles but not load its profiles", async () => {
+  const el = await openUsedBy(() => true, usedByProfiles, usedByStations, false);
+  const section = q(el, "[data-test=printer-section-used-by]")!;
+  expect(
+    [...section.querySelectorAll("a")].map((link) => [
+      link.textContent!.trim(),
+      link.getAttribute("href"),
+    ]),
+  ).toEqual([
+    ["Dining room", "/venue-operations/department/d1"],
+    ["Bar", "/prep-stations/view/stations/station/s1"],
+  ]);
+  expect(text(el, "[data-test=printer-used-by-profile-dp1]")).toBe(
+    fill("printers.used_by_profile", {
+      profile: "Waitstaff",
+      uses: `${t("printers.use_receipt")}, ${t("printers.use_cash_drawer")}`,
+    }),
+  );
 });
 
 it.each([

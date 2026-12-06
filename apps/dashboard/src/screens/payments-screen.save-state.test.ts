@@ -289,7 +289,7 @@ describe("the Edit reader dialog's content", () => {
     expect(text(q(el, "[data-test=reader-used-by-profiles]"))).toBe("Waiter · device profiles");
   });
 
-  it("follows a refreshed reader list while open, keeping the name typed before it", async () => {
+  it("shows a device profile change while open, keeping the name typed before it", async () => {
     const listReaders = vi
       .fn()
       .mockResolvedValueOnce(usedReader({ profiles: [] }))
@@ -298,7 +298,7 @@ describe("the Edit reader dialog's content", () => {
     const { el } = await openRename(api);
     expect(q(el, "[data-test=reader-used-by-profiles]")).toBeNull();
     await type(el, "edit-reader-name", "Back counter");
-    api.liveData.refresh();
+    api.liveData.invalidate([{ type: "device_profiles", id: "dp-waiter" }]);
     await vi.waitFor(() =>
       expect(text(q(el, "[data-test=reader-used-by-profiles]"))).toBe("Waiter · device profiles"),
     );

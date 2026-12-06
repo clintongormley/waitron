@@ -2784,6 +2784,27 @@ describe("dashboard-app", () => {
     },
   );
 
+  it.each([
+    [["hardware.manage", "venue.view"], false],
+    [["hardware.manage", "venue.view", "venue.configure"], true],
+  ])(
+    "tells the printers screen whether %j may change device profiles: %s",
+    async (permissions, may) => {
+      const api = stubApi({
+        listStaff: vi.fn().mockResolvedValue([]),
+        getMe: vi.fn().mockResolvedValue({ ...meResponse, permissions }),
+      });
+      const { el } = await mountWidget<DashboardApp>("dashboard-app", { api });
+      await flush(el);
+      navItem(el, "printers")!.click();
+      await flush(el);
+      const printers = el.shadowRoot!.querySelector("dashboard-printers-screen") as HTMLElement & {
+        canChangeProfiles: boolean;
+      };
+      expect(printers.canChangeProfiles).toBe(may);
+    },
+  );
+
   it("tells the printers screen which screens the session may open, for its Used by links", async () => {
     const api = stubApi({
       listStaff: vi.fn().mockResolvedValue([]),

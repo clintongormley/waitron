@@ -714,6 +714,7 @@ describe.each(["light", "dark"] as const)("printers-screen a11y (%s theme)", (th
             .mockResolvedValue([{ printerId: "p1", stationId: "s1", stationName: "Grill" }]),
         }),
         canOpen: () => true,
+        canChangeProfiles: true,
       },
       theme,
     );
