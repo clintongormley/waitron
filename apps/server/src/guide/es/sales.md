@@ -17,8 +17,9 @@ En **Más vendidos**, ordena **Cant.** de mayor a menor para clasificar los prod
 
 ## Consulta y reimprime un cierre de caja {#drawer-close-history}
 
-En el panel, abre **Ventas** y elige las fechas en **Desde** y **Hasta**. En **Historial de cierres
-de caja**, elige un cajón y selecciona el encabezado de una fila para ver quién contó el efectivo, si hubo alguna diferencia,
+En el panel, abre **Ventas y recaudación**. **Días de negocio** muestra **Este día de negocio**
+al abrir el informe. Para consultar otros días, elige **Desde / Hasta** e introduce ambas fechas.
+En **Historial de cierres de caja**, elige un cajón y selecciona el encabezado de una fila para ver quién contó el efectivo, si hubo alguna diferencia,
 cuánto se retiró para el banco y cuánto quedó en el cajón. Los recuentos pendientes aparecen en cualquier fecha que elijas. Un cierre terminado aparece el día en
 que se completó.
 

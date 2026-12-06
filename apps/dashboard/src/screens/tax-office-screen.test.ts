@@ -1,6 +1,6 @@
 import { NavigationGuard } from "@waitron/ui";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page as browserPage, userEvent } from "vitest/browser";
 import { LiveData } from "@waitron/dashboard-kit";
 import type { DashboardApi } from "../api/client.js";
 import type {
@@ -150,7 +150,10 @@ it("restores preset and one-sided operation dates when going back", async () => 
   const operation = dateFilter(el, "operation");
   const trigger = () =>
     operation.shadowRoot!.querySelector('[slot="trigger"]')!.textContent!.trim();
-  expect(trigger()).toBe("Operation: Until 4 Jan 2028");
+  expect(trigger()).toBe("Until 4 Jan 2028");
+  await expect
+    .element(browserPage.getByRole("button", { name: "Operation: Until 4 Jan 2028" }))
+    .toBeVisible();
   await chooseDate(el, "issued", "last-month");
   await chooseDate(el, "operation", "any");
   await chooseDate(el, "issued", "custom");
@@ -162,7 +165,10 @@ it("restores preset and one-sided operation dates when going back", async () => 
   await vi.waitFor(() => {
     expect(dateFilter(el, "issued").chosen).toBe("this-month");
     expect(operation.chosen).toBe("custom");
-    expect(trigger()).toBe("Operation: Until 4 Jan 2028");
+    expect(trigger()).toBe("Until 4 Jan 2028");
+    expect(
+      browserPage.getByRole("button", { name: "Operation: Until 4 Jan 2028" }).query(),
+    ).not.toBeNull();
     expect(lastQuery(listTaxOfficeInvoices)).toEqual({
       from: "2028-01-01",
       to: "2028-01-31",

@@ -6,7 +6,13 @@ import type { DrawerCloseHistoryDto } from "../api/reporting-api.js";
 import type { SalesScreen } from "../screens/dashboard-sales-screen.js";
 import "../screens/dashboard-sales-screen.js";
 import { useLocale } from "../testing/locale-setup.js";
-import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
+import {
+  cleanupWidgets,
+  dateFilterField,
+  expectNoA11yViolations,
+  mountWidget,
+  openCustomDates,
+} from "./test-helpers.js";
 
 useLocale("en-GB");
 afterEach(cleanupWidgets);
@@ -116,7 +122,8 @@ it("shows the new date range when it has no counts for the previously selected d
   row.querySelector<HTMLElement>("wt-button")!.click();
   expect(printDrawerClose).toHaveBeenCalledWith("close", "p1");
   getDrawerCloses.mockResolvedValue({ ...history, closes: [history.closes[0]!] });
-  el.shadowRoot!.querySelector('[data-test="to-picker"]')!.dispatchEvent(
+  await openCustomDates(el);
+  dateFilterField(el, "to").dispatchEvent(
     new CustomEvent("wt-change", {
       detail: { value: "2026-11-21" },
       bubbles: true,

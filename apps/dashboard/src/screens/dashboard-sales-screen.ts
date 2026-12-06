@@ -7,11 +7,11 @@ import { DashboardQueries } from "../api/query-controller.js";
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { saveFile, baseStyles, pageTitleStyles, type DataTableColumn } from "@waitron/ui";
-import { formatMoney, subscribeLocalDay } from "@waitron/shared";
+import { formatAbsoluteDate, formatMoney, subscribeLocalDay } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-data-table.js";
-import "@waitron/ui/src/components/wt-input.js";
+import "@waitron/ui/src/components/wt-date-range-filter.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { metricStyles, renderMetric } from "../widgets/metric-row.js";
@@ -75,10 +75,10 @@ export class SalesScreen extends LitElement {
         color: var(--wt-color-text-muted);
       }
       .pickers {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--wt-space-4);
         margin-bottom: var(--wt-space-4);
+      }
+      .pickers > .muted {
+        margin-block-start: 0;
       }
       table {
         width: 100%;
@@ -230,6 +230,9 @@ export class SalesScreen extends LitElement {
     from: false,
     to: false,
   };
+  @state() private customDates = false;
+  @state() private businessDay?: string;
+  @state() private resettingBusinessDay = false;
   #rangeChosen = false;
   /** Bumped on every new category question, so a print sent for an earlier one reports nothing. */
   #categoryGeneration = 0;
@@ -259,7 +262,12 @@ export class SalesScreen extends LitElement {
   }
 
   #exportBlocked(): boolean {
-    return this.incompleteDates.from || this.incompleteDates.to || this.#rangeRunsBackwards();
+    return (
+      this.resettingBusinessDay ||
+      this.incompleteDates.from ||
+      this.incompleteDates.to ||
+      this.#rangeRunsBackwards()
+    );
   }
 
   async #loadInitialRange(): Promise<void> {
@@ -268,6 +276,9 @@ export class SalesScreen extends LitElement {
       await this.#queries.watch("getSalesOverview", [], ({ businessDay }) => {
         if (this.#rangeChosen) return;
         this.#rangeChosen = true;
+        this.businessDay = businessDay;
+        if (this.resettingBusinessDay) this.customDates = false;
+        this.resettingBusinessDay = false;
         if (this.from === businessDay && this.to === businessDay) return;
         this.from = businessDay;
         this.to = businessDay;
@@ -282,7 +293,25 @@ export class SalesScreen extends LitElement {
       // retried, and the recovery callback releases it.
       return;
     }
-    this.#queries.release("getSalesOverview");
+    if (this.#rangeChosen) this.#queries.release("getSalesOverview");
+  }
+
+  #chooseDates(key: string): void {
+    if (key === "custom") {
+      this.customDates = true;
+      if (this.resettingBusinessDay) {
+        this.resettingBusinessDay = false;
+        this.#rangeChosen = true;
+        this.#queries.release("getSalesOverview");
+      }
+      return;
+    }
+    this.resettingBusinessDay = true;
+    this.incompleteDates = { from: false, to: false };
+    this.#rangeChosen = false;
+    this.#exportGeneration += 1;
+    this.accountantErrorKey = null;
+    void this.#loadInitialRange();
   }
 
   /** Cleared before the request, like `#load`, so a refusal never sits beside an older report. */
@@ -325,7 +354,7 @@ export class SalesScreen extends LitElement {
 
   async #print(): Promise<void> {
     const printer = this.printers?.find((p) => p.id === this.printerId);
-    if (printer === undefined || this.printing) return;
+    if (printer === undefined || this.printing || this.resettingBusinessDay) return;
     this.printing = true;
     this.printSentTo = null;
     this.printErrorKey = null;
@@ -368,6 +397,11 @@ export class SalesScreen extends LitElement {
     this.errorKey = null;
     this.close = null;
     this.period = null;
+    if (this.#rangeRunsBackwards()) {
+      this.#queries.release("getDailyClose");
+      this.#queries.release("getSalesPeriod");
+      return;
+    }
     try {
       if (this.from === this.to) {
         this.#queries.release("getSalesPeriod");
@@ -385,15 +419,16 @@ export class SalesScreen extends LitElement {
     }
   }
 
-  #onDateChange(field: "from" | "to", event: CustomEvent<{ value: string }>): void {
+  #onDateChange(event: CustomEvent<{ field: "from" | "to"; value: string }>): void {
     event.stopPropagation();
-    const value = event.detail.value;
+    const { field, value } = event.detail;
     // A date field reads "" while cleared or part-typed, which parses to NaN: the reports keep the
     // last good range, and the export waits until the field holds a date again.
     const incomplete = Number.isNaN(Date.parse(`${value}T00:00:00Z`));
     this.incompleteDates = { ...this.incompleteDates, [field]: incomplete };
     if (incomplete) return;
     this.#rangeChosen = true;
+    this.resettingBusinessDay = false;
     this[field] = value;
     this.#exportGeneration += 1;
     this.accountantErrorKey = null;
@@ -405,24 +440,27 @@ export class SalesScreen extends LitElement {
     return html`
       <h1>${t("sales.title")}</h1>
       <dashboard-handover-report-warning .api=${this.api}></dashboard-handover-report-warning>
-      <div class="pickers">
-        <wt-input
-          type="date"
-          name="from"
-          data-test="from-picker"
-          label=${t("sales.from")}
-          .value=${this.from}
-          @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onDateChange("from", e)}
-        ></wt-input>
-        <wt-input
-          type="date"
-          name="to"
-          data-test="to-picker"
-          label=${t("sales.to")}
-          .value=${this.to}
-          @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onDateChange("to", e)}
-        ></wt-input>
-      </div>
+      <wt-date-range-filter
+        class="pickers"
+        heading=${t("reports.business_days")}
+        locale=${currentLocale()}
+        chosen=${this.customDates ? "custom" : "business-day"}
+        .choices=${[
+          { key: "business-day", label: t("reports.this_business_day") },
+          { key: "custom", label: t("reports.custom_dates") },
+        ]}
+        .from=${{ name: "from", label: t("sales.from"), value: this.from, required: true }}
+        .to=${{
+          name: "to",
+          label: t("sales.to"),
+          value: this.to,
+          required: true,
+          error: this.#rangeRunsBackwards() ? t("reports.range_backwards") : "",
+        }}
+        @wt-date-preset=${(event: CustomEvent<{ key: string }>) => this.#chooseDates(event.detail.key)}
+        @wt-date-edit=${this.#onDateChange}
+        >${!this.customDates && this.businessDay ? html`<span class="muted">${formatAbsoluteDate(this.businessDay, currentLocale())}</span>` : nothing}</wt-date-range-filter
+      >
       ${this.canExport ? this.#renderExport() : nothing}
       ${
         this.errorKey
@@ -557,7 +595,7 @@ export class SalesScreen extends LitElement {
         <wt-button
           variant="secondary"
           data-test="print-categories"
-          ?disabled=${this.printerId === null}
+          ?disabled=${this.printerId === null || this.resettingBusinessDay}
           ?loading=${this.printing}
           @click=${() => void this.#print()}
           >${t("sales.print_categories")}</wt-button
