@@ -45,7 +45,6 @@ import {
   correctionTargetFor,
   earlierCorrectionsOf,
   latestVersionOf,
-  standsAtCents,
   type EarlierCorrections,
 } from "./correction-target.js";
 import {
@@ -300,7 +299,7 @@ export async function recordCorrection(
   const totalCents = stringToCents(input.total);
   const correction = centsToDecimal(totalCents);
   const earlier = await earlierCorrectionsOf(tx, correctsSaleId);
-  const standsAt = await standsAtCents(tx, correctsSaleId);
+  const standsAt = earlier.corrections.reduce((sum, row) => sum + row.total, original.total);
   const remaining = centsToDecimal(standsAt);
   if (
     compareDecimal(correction, ZERO) < 0 &&
