@@ -6,6 +6,7 @@ import { tableNoMatches } from "@waitron/dashboard-kit";
 import { subscribeLocalDay, groupedJoinCode } from "@waitron/shared";
 import {
   ChangeObserver,
+  TickingClock,
   saveFile,
   rowActionTail,
   baseStyles,
@@ -329,7 +330,10 @@ export class ServersScreen extends LitElement {
   #joinOpening = 0;
   /** The request Add as spare is sent for once the live list shows it confirmed. */
   #addWhenConfirmed: { request: BoxJoinRequestRow; opening: number } | null = null;
-  #joinPoll?: ReturnType<typeof setInterval>;
+  readonly #joinPoll = new TickingClock(this, JOIN_POLL_MS, undefined, {
+    startOnConnect: false,
+    onTick: () => void this.#poll(),
+  });
   #pollOut = false;
   /** Every read and live snapshot takes the next number; an answer numbered at or below the
    * newest applied one is older than what the screen shows, so it is dropped. */
@@ -457,12 +461,8 @@ export class ServersScreen extends LitElement {
   }
 
   #syncJoinPoll(on: boolean): void {
-    if (!on || !this.isConnected) {
-      clearInterval(this.#joinPoll);
-      this.#joinPoll = undefined;
-      return;
-    }
-    this.#joinPoll ??= setInterval(() => void this.#poll(), JOIN_POLL_MS);
+    if (on) this.#joinPoll.start();
+    else this.#joinPoll.stop();
   }
 
   async #poll(): Promise<void> {

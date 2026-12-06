@@ -1,3 +1,5 @@
+import { TickingClock } from "@waitron/ui";
+import type { ReactiveControllerHost } from "lit";
 import { codeOf } from "../i18n/codes.js";
 import type { DashboardApi } from "./client.js";
 
@@ -24,17 +26,23 @@ export class PairingHold {
   #holdId: string | null = null;
   #status: PairingHoldStatus = "idle";
   #epoch = 0;
-  #timer: ReturnType<typeof setInterval> | undefined;
+  readonly #renewal: TickingClock;
 
   constructor(
+    host: ReactiveControllerHost,
     private readonly api: () => DashboardApi,
     private readonly onChange: (
       status: PairingHoldStatus,
       errorCode: string | null,
       openUntil: string | null,
     ) => void,
-    private readonly renewMs = PAIRING_RENEW_MS,
-  ) {}
+    renewMs = PAIRING_RENEW_MS,
+  ) {
+    this.#renewal = new TickingClock(host, renewMs, undefined, {
+      startOnConnect: false,
+      onTick: () => void this.#renew(),
+    });
+  }
 
   get holdId(): string | null {
     return this.#holdId;
@@ -45,8 +53,7 @@ export class PairingHold {
   }
 
   async start(): Promise<void> {
-    // A second start must not leak the first hold and its timer.
-    if (this.#holdId !== null || this.#timer !== undefined) this.stop();
+    if (this.#holdId !== null) this.stop();
     const epoch = ++this.#epoch;
     try {
       const { holdId, openUntil } = await this.api().takePairingHold();
@@ -56,7 +63,7 @@ export class PairingHold {
       }
       this.#holdId = holdId;
       this.#set("held", null, openUntil);
-      this.#timer = setInterval(() => void this.#renew(epoch), this.renewMs);
+      this.#renewal.start();
     } catch (error) {
       if (epoch === this.#epoch) this.#set("failed", codeOf(error));
     }
@@ -69,8 +76,7 @@ export class PairingHold {
    */
   stop(until?: Promise<unknown>): void {
     this.#epoch++;
-    clearInterval(this.#timer);
-    this.#timer = undefined;
+    this.#renewal.stop();
     const holdId = this.#holdId;
     this.#holdId = null;
     if (holdId !== null) {
@@ -89,9 +95,10 @@ export class PairingHold {
       .catch(() => undefined);
   }
 
-  async #renew(epoch: number): Promise<void> {
+  async #renew(): Promise<void> {
     const holdId = this.#holdId;
     if (holdId === null) return;
+    const epoch = this.#epoch;
     try {
       // Test stubs have no `background`; the real client always does.
       const api = this.api();
@@ -99,8 +106,7 @@ export class PairingHold {
     } catch (error) {
       const code = codeOf(error);
       if (epoch !== this.#epoch || !FINAL.has(code)) return;
-      clearInterval(this.#timer);
-      this.#timer = undefined;
+      this.#renewal.stop();
       this.#holdId = null;
       this.#set(code === "device.pairing_hold_lapsed" ? "lapsed" : "failed", code);
     }

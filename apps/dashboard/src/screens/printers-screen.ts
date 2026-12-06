@@ -25,6 +25,7 @@ import {
   type LeaveCoordinator,
   type LeaveReason,
   encodePathSegment,
+  TickingClock,
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
@@ -1148,7 +1149,10 @@ export class PrintersScreen extends LitElement {
     string,
     { name: string; agentName: string | null }[]
   > = {};
-  #commandTimer?: ReturnType<typeof setInterval>;
+  readonly #commandClock = new TickingClock(this, SCAN_POLL_MS, undefined, {
+    startOnConnect: false,
+    onTick: () => void this.#commandTick(),
+  });
   #commandReadInFlight = false;
   /** Rebuilt in `willUpdate`, so a row's cells look these up instead of scanning per row. */
   #pairedReports = new Map<string, DiscoveredPrinter>();
@@ -1173,7 +1177,10 @@ export class PrintersScreen extends LitElement {
     "idle" | "pending" | "found" | "missing" | "registered" | "page_printer" = "idle";
   #probeTarget: PrinterAddressProbe | undefined;
   @state() private scanningAgents = false;
-  #agentTimer?: ReturnType<typeof setInterval>;
+  readonly #agentClock = new TickingClock(this, SCAN_POLL_MS, undefined, {
+    startOnConnect: false,
+    onTick: () => void this.#agentTick(),
+  });
   #agentScanUntil = 0;
   #agentReadInFlight = false;
   #agentEpoch = 0;
@@ -1186,6 +1193,7 @@ export class PrintersScreen extends LitElement {
    *  replace that message. */
   #holdErrorKey: string | null = null;
   readonly #hold = new PairingHold(
+    this,
     () => this.api,
     (status, code, openUntil) => {
       const previous = this.#holdErrorKey;
@@ -1199,11 +1207,17 @@ export class PrintersScreen extends LitElement {
   // `#scanUntil` is wall-clock because a throttled background tab stretches the ticks;
   // `#scanInFlight` stops the next tick overlapping a slow read whose older reply could overwrite
   // `discovered`.
-  #scanTimer?: ReturnType<typeof setInterval>;
+  readonly #scanClock = new TickingClock(this, SCAN_POLL_MS, undefined, {
+    startOnConnect: false,
+    onTick: () => void this.#scanTick(),
+  });
   #scanUntil = 0;
   #scanInFlight = false;
   #scanEpoch = 0;
-  #renewTimer?: ReturnType<typeof setInterval>;
+  readonly #renewClock = new TickingClock(this, DISCOVERY_RENEW_MS, undefined, {
+    startOnConnect: false,
+    onTick: () => void this.#renew(),
+  });
   #registeredDevices = new Set<string>();
   #editTrigger?: HTMLElement;
   @state() private errorKey: string | null = null;
@@ -1306,7 +1320,7 @@ export class PrintersScreen extends LitElement {
     this.#disposePairAgainDraft();
     this.editingAgent = null;
     this.#endScan();
-    this.#stopRenewing();
+    this.#renewClock.stop();
     this.#stopAgentModal();
     this.#stopCommandPoll();
     this.#resetPair();
@@ -1440,7 +1454,7 @@ export class PrintersScreen extends LitElement {
     this.addingAgent = true;
     void this.#hold.start();
     void this.#scanAgents();
-    this.#agentTimer = setInterval(() => void this.#agentTick(), SCAN_POLL_MS);
+    this.#agentClock.start();
   }
 
   #stopAgentModal(): void {
@@ -1450,8 +1464,7 @@ export class PrintersScreen extends LitElement {
     this.#agentEpoch++;
     this.#agentReadInFlight = false;
     this.openRequestId = null;
-    clearInterval(this.#agentTimer);
-    this.#agentTimer = undefined;
+    this.#agentClock.stop();
     this.scanningAgents = false;
     this.#hold.stop(
       this.#agentDecisions.size === 0 ? undefined : Promise.allSettled(this.#agentDecisions),
@@ -1690,13 +1703,13 @@ export class PrintersScreen extends LitElement {
       if (epoch !== this.#scanEpoch) return;
       this.#probeTarget = target;
       if (!this.isConnected || !this.#scanWanted()) return this.#endScan();
-      if (!address) this.#renewTimer ??= setInterval(() => void this.#renew(), DISCOVERY_RENEW_MS);
+      if (!address) this.#renewClock.start();
       await this.#loadDiscovered(epoch);
       if (epoch !== this.#scanEpoch) return;
       if (!this.isConnected || !this.#scanWanted()) return this.#endScan();
       this.#scanUntil =
         Date.now() + (target ? target.expiresAt - target.requestedAt : SCAN_LISTEN_MS);
-      this.#scanTimer = setInterval(() => void this.#scanTick(), SCAN_POLL_MS);
+      this.#scanClock.start();
     } catch (error) {
       if (epoch !== this.#scanEpoch) return;
       this.probeStatus = "idle";
@@ -1741,15 +1754,9 @@ export class PrintersScreen extends LitElement {
     await (this.api.background ?? this.api).renewPrinterDiscovery().catch(() => undefined);
   }
 
-  #stopRenewing(): void {
-    clearInterval(this.#renewTimer);
-    this.#renewTimer = undefined;
-  }
-
   #endScan(): void {
     this.#scanEpoch++;
-    if (this.#scanTimer !== undefined) clearInterval(this.#scanTimer);
-    this.#scanTimer = undefined;
+    this.#scanClock.stop();
     this.#scanInFlight = false;
     this.scanning = false;
     if (this.probeStatus === "pending") this.probeStatus = "missing";
@@ -2020,8 +2027,7 @@ export class PrintersScreen extends LitElement {
       delete rest[key];
       this.pairedDevices = rest;
     }
-    if (status.state === "pending" && this.#commandTimer === undefined && this.isConnected)
-      this.#commandTimer = setInterval(() => void this.#commandTick(), SCAN_POLL_MS);
+    if (status.state === "pending") this.#commandClock.start();
   }
 
   /** Settles pending commands from outcomes in `devices`, and calls the overdue rest unanswered. */
@@ -2138,8 +2144,7 @@ export class PrintersScreen extends LitElement {
 
   #stopCommandPoll(): void {
     this.#commandEpoch++;
-    clearInterval(this.#commandTimer);
-    this.#commandTimer = undefined;
+    this.#commandClock.stop();
     this.#commandReadInFlight = false;
     this.#commandReadError = null;
   }
@@ -2303,7 +2308,7 @@ export class PrintersScreen extends LitElement {
     this.#disposePairAgainDraft();
     if (!this.pairSubmitting) this.#resetPair();
     this.#endScan();
-    this.#stopRenewing();
+    this.#renewClock.stop();
     this.#dropDialogCommands();
   }
 
@@ -5144,7 +5149,7 @@ export class PrintersScreen extends LitElement {
     if (!this.pairSubmitting) this.#resetPair();
     this.#disposeAddressDraft();
     this.#endScan();
-    this.#stopRenewing();
+    this.#renewClock.stop();
     this.#dropDialogCommands();
   }
 

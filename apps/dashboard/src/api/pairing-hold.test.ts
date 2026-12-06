@@ -1,8 +1,20 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { LitElement } from "lit";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DashboardApi } from "./client.js";
 import { PairingHold } from "./pairing-hold.js";
 
-afterEach(() => vi.useRealTimers());
+class PairingHoldTestHost extends LitElement {}
+customElements.define("pairing-hold-test-host", PairingHoldTestHost);
+
+let host: PairingHoldTestHost;
+beforeEach(() => {
+  host = new PairingHoldTestHost();
+  document.body.append(host);
+});
+afterEach(() => {
+  host.remove();
+  vi.useRealTimers();
+});
 
 function fakeApi(over: Partial<DashboardApi> = {}) {
   const api = {
@@ -21,6 +33,7 @@ describe("PairingHold", () => {
     const api = fakeApi();
     const changes: string[] = [];
     const hold = new PairingHold(
+      host,
       () => api,
       (s) => changes.push(s),
       60_000,
@@ -41,6 +54,7 @@ describe("PairingHold", () => {
     const api = fakeApi();
     const changes: string[] = [];
     const hold = new PairingHold(
+      host,
       () => api,
       (s) => changes.push(s),
       60_000,
@@ -61,6 +75,7 @@ describe("PairingHold", () => {
   it("a stop given a promise releases the hold once that promise is refused", async () => {
     const api = fakeApi();
     const hold = new PairingHold(
+      host,
       () => api,
       () => {},
       60_000,
@@ -81,6 +96,7 @@ describe("PairingHold", () => {
       .mockResolvedValueOnce({ holdId: "h2", openUntil: "x" });
     const api = fakeApi({ takePairingHold: take });
     const hold = new PairingHold(
+      host,
       () => api,
       () => {},
       60_000,
@@ -106,6 +122,7 @@ describe("PairingHold", () => {
     });
     const changes: string[] = [];
     const hold = new PairingHold(
+      host,
       () => api,
       (s) => changes.push(s),
       60_000,
@@ -123,6 +140,7 @@ describe("PairingHold", () => {
       renewPairingHold: vi.fn().mockRejectedValue({ code: "management_session.expired" }),
     });
     const hold = new PairingHold(
+      host,
       () => api,
       () => {},
       60_000,
@@ -141,6 +159,7 @@ describe("PairingHold", () => {
       .mockResolvedValue({ openUntil: "y" });
     const api = fakeApi({ renewPairingHold: renew });
     const hold = new PairingHold(
+      host,
       () => api,
       () => {},
       60_000,
@@ -159,6 +178,7 @@ describe("PairingHold", () => {
       ),
     });
     const hold = new PairingHold(
+      host,
       () => api,
       () => {},
       60_000,
@@ -178,6 +198,7 @@ describe("PairingHold", () => {
       .mockResolvedValueOnce({ holdId: "h2", openUntil: "x" });
     const api = fakeApi({ takePairingHold: take });
     const hold = new PairingHold(
+      host,
       () => api,
       () => {},
       60_000,
@@ -194,6 +215,7 @@ describe("PairingHold", () => {
     });
     const seen: [string, string | null][] = [];
     const hold = new PairingHold(
+      host,
       () => api,
       (s, e) => seen.push([s, e]),
       60_000,
@@ -210,6 +232,7 @@ describe("PairingHold", () => {
     });
     const seen: [string, string | null, string | null][] = [];
     const hold = new PairingHold(
+      host,
       () => api,
       (s, e, until) => seen.push([s, e, until]),
       60_000,
@@ -230,6 +253,7 @@ describe("PairingHold", () => {
       releasePairingHold: vi.fn().mockResolvedValue(undefined),
     } as unknown as DashboardApi;
     const hold = new PairingHold(
+      host,
       () => api,
       () => {},
       60_000,
@@ -252,6 +276,7 @@ describe("PairingHold", () => {
       background,
     } as unknown as DashboardApi;
     const hold = new PairingHold(
+      host,
       () => api,
       () => {},
       60_000,
