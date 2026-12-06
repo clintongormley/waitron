@@ -1053,7 +1053,7 @@ anula el ticket y reabre la cuenta, lista para [**Mover platos**](table-service.
 Lo ya pagado cuenta para ella. Sus descuentos vuelven a la cuenta reabierta, y puedes quitarlos
 antes de volver a imprimirla. En una factura completa, una factura rectificativa la anula; la
 cuenta reabierta, y cada cuenta nueva a la que muevas sus platos, empieza como factura completa al
-mismo cliente.
+mismo cliente. Necesitas **Cobrar pagos** para ello.
 Si **Reabrir cuenta** muestra platos sin servir, elige **Marcar como servidos** para los que
 llegaron. Cuando algo de la cuenta ya se ha servido y no se ha pagado nada, **Parar estos platos y
 reabrir** para cada plato que siga en la lista y lo deja fuera de la cuenta reabierta, salvo uno que

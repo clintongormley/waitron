@@ -991,7 +991,7 @@ cancels the existing receipt and reopens the bill, ready for [**Move dishes**](t
 Money already paid counts towards it. Its discounts come back on the reopened bill, and you can
 remove them before you print it again. On a full invoice, a corrective invoice cancels it; the
 reopened bill, and each new bill you move its dishes to, starts as a full invoice to the same
-customer.
+customer. You need **Take payments** for this.
 If **Reopen bill** lists dishes not yet served, choose **Mark served** for any that came. Once
 something on the bill has been served and nothing has been paid, **Stop these dishes and reopen**
 stops every dish still listed and leaves it off the reopened bill, except one the kitchen had
