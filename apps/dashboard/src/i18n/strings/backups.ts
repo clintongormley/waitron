@@ -19,7 +19,7 @@ export const catalanBackups = {
   "backup.status.stopped_space_low":
     "L’última còpia s’ha aturat perquè queda poc espai al disc del servidor.",
   "backup.status.stopped_settings_changed":
-    "Els ajustos de les còpies de seguretat han canviat mentre es feia la còpia.",
+    "L’última còpia s’ha aturat perquè els ajustos han canviat mentre es feia.",
   "backup.status.on": "Activades",
   "backup.status.off": "Desactivades",
   "backup.status.last": "Última còpia",
@@ -31,7 +31,8 @@ export const catalanBackups = {
   "backup.status.archive_current": "Còpia amb la clau actual",
   "backup.status.archive_yes": "sí",
   "backup.status.archive_no": "encara no",
-  "backup.status.not_primary": "Aquest servidor no és el principal del local.",
+  "backup.status.not_primary":
+    "Els ajustos de les còpies de seguretat només es poden canviar des del servidor principal.",
   "backup.status.stored_off": "Desactivades. Es conserva la destinació desada.",
   "backup.status.load_failed":
     "Les còpies estan desactivades perquè no es poden fer servir els ajustos desats.",
@@ -75,7 +76,7 @@ export const catalanBackups = {
   "backup.destination.folder_relative":
     "Aquesta carpeta no és una ruta completa que comenci per /.",
   "backup.destination.folder_refused":
-    "La ruta de la carpeta no és vàlida. El servidor necessita una ruta no buida i sense tabuladors, salts de línia ni altres caràcters de control.",
+    "La ruta de la carpeta no pot contenir tabuladors, salts de línia ni altres caràcters de control.",
   "backup.archive_test.timed_out": "L’emmagatzematge ha trigat massa a respondre.",
   "backup.archive_test.read_mismatch":
     "El fitxer de prova que s’ha llegit no és el que s’ha escrit.",
@@ -237,7 +238,8 @@ export const valencianBackups = {
     "Descarrega una còpia xifrada de les cartes, els plànols, els perfils del personal i els ajustos per a configurar un local nou. Les vendes, els registres de facturació i les credencials no es copien.",
   "backup.status.stopped_space_low":
     "L’última còpia s’ha parat perquè queda poc d’espai en el disc del servidor.",
-  "backup.status.not_primary": "Este servidor no és el principal del local.",
+  "backup.status.not_primary":
+    "Els ajustos de les còpies de seguretat només es poden canviar des del servidor principal.",
   "backup.status.stored_off": "Desactivades. Es conserva la destinació guardada.",
   "backup.status.load_failed":
     "Les còpies estan desactivades perquè no es poden fer servir els ajustos guardats.",
@@ -269,7 +271,7 @@ export const valencianBackups = {
   "backup.destination.folder_unreadable": "El servidor no ha pogut llegir esta carpeta.",
   "backup.destination.folder_relative": "Esta carpeta no és una ruta completa que comence per /.",
   "backup.destination.folder_refused":
-    "La ruta de la carpeta no és vàlida. El servidor necessita una ruta no buida i sense tabuladors, salts de línia ni altres caràcters de control.",
+    "La ruta de la carpeta no pot contindre tabuladors, salts de línia ni altres caràcters de control.",
   "backup.archive_test.timed_out": "L’emmagatzematge ha tardat massa a respondre.",
   "backup.schedule.time_auto":
     "Deixa que ho decidisca el servidor (després del tancament i dels informes del dia)",

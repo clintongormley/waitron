@@ -2813,7 +2813,7 @@ export const en = {
   "backup.status.stopped_space_low":
     "The last backup stopped because the box is low on disk space.",
   "backup.status.stopped_settings_changed":
-    "The backup settings changed while the backup was running.",
+    "The last backup stopped because its settings changed while it was running.",
   "backup.status.on": "On",
   "backup.status.off": "Off",
   "backup.status.last": "Last backup",
@@ -2825,7 +2825,7 @@ export const en = {
   "backup.status.archive_current": "Backup under the current key",
   "backup.status.archive_yes": "yes",
   "backup.status.archive_no": "not yet",
-  "backup.status.not_primary": "This box is not the venue’s main box.",
+  "backup.status.not_primary": "Backup settings can only be changed on the main box.",
   "backup.status.stored_off": "Switched off — the saved destination is kept",
   "backup.status.load_failed": "Backups are off because the saved settings can't be used.",
   "backup_evidence.heading": "What the box recorded",
@@ -2946,7 +2946,7 @@ export const en = {
   "backup.destination.folder_unreadable": "The box could not read this folder.",
   "backup.destination.folder_relative": "This folder is not a full path starting with /.",
   "backup.destination.folder_refused":
-    "The folder path is invalid. The box requires a non-empty path with no tabs, line breaks or other control characters.",
+    "The folder path cannot contain tabs, line breaks or other control characters.",
   "backup.archive_test.timed_out": "The storage took too long to answer.",
   "backup.archive_test.read_mismatch": "The test file read back was not the one written.",
   "backup.archive_test.not_listed": "The test file was written but the storage did not list it.",
@@ -8206,7 +8206,7 @@ export const es: Record<StringKey, string> = {
   "backup.status.stopped_space_low":
     "La última copia se detuvo porque queda poco espacio en el disco.",
   "backup.status.stopped_settings_changed":
-    "La configuración de las copias de seguridad cambió mientras se hacía la copia.",
+    "La última copia se detuvo porque sus ajustes cambiaron mientras se hacía.",
   "backup.status.on": "Activadas",
   "backup.status.off": "Desactivadas",
   "backup.status.last": "Última copia",
@@ -8218,7 +8218,8 @@ export const es: Record<StringKey, string> = {
   "backup.status.archive_current": "Copia con la clave actual",
   "backup.status.archive_yes": "sí",
   "backup.status.archive_no": "todavía no",
-  "backup.status.not_primary": "Este servidor no es el principal del local.",
+  "backup.status.not_primary":
+    "Los ajustes de las copias solo se pueden cambiar en el servidor principal.",
   "backup.status.stored_off": "Desactivadas; el destino guardado se conserva",
   "backup.status.load_failed":
     "Las copias están desactivadas porque no se pueden usar los ajustes guardados.",
@@ -8343,7 +8344,7 @@ export const es: Record<StringKey, string> = {
   "backup.destination.folder_unreadable": "El servidor no ha podido leer esta carpeta.",
   "backup.destination.folder_relative": "Esta carpeta no es una ruta completa que empiece por /.",
   "backup.destination.folder_refused":
-    "La ruta de la carpeta no es válida. El servidor admite rutas que no estén vacías y que no tengan tabuladores, saltos de línea ni otros caracteres de control.",
+    "La ruta de la carpeta no puede contener tabuladores, saltos de línea ni otros caracteres de control.",
   "backup.archive_test.timed_out": "El almacenamiento ha tardado demasiado en responder.",
   "backup.archive_test.read_mismatch": "El archivo de prueba leído no era el que se escribió.",
   "backup.archive_test.not_listed":

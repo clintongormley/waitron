@@ -698,14 +698,18 @@ describe("backup-screen", () => {
   });
 
   it.each([
-    ["en-GB", "The backup settings changed while the backup was running.", "Back up now"],
+    [
+      "en-GB",
+      "The last backup stopped because its settings changed while it was running.",
+      "Back up now",
+    ],
     [
       "es-ES",
-      "La configuración de las copias de seguridad cambió mientras se hacía la copia.",
+      "La última copia se detuvo porque sus ajustes cambiaron mientras se hacía.",
       "Hacer copia ahora",
     ],
   ] as const)(
-    "shows that backup settings changed and leaves Back up now enabled (%s)",
+    "shows that changed settings stopped the backup and leaves Back up now enabled (%s)",
     async (locale, message, action) => {
       setLocale(locale);
       const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
@@ -873,7 +877,7 @@ describe("backup-screen", () => {
     const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", { api });
     await flush(el);
     expect(q(el, "[data-test=not-primary]")?.textContent?.trim()).toBe(
-      "Este servidor no es el principal del local.",
+      "Los ajustes de las copias solo se pueden cambiar en el servidor principal.",
     );
     expect(q(el, "[data-test=destination]")).toBeNull();
     expect(q(el, "[data-test=apply]")).toBeNull();

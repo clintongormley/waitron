@@ -1626,10 +1626,11 @@ export const CODE_MESSAGES: Readonly<
     es: "Añade al menos una línea de IVA",
   },
   "backup.not_primary": {
-    en: "This box is not the venue’s main box.",
-    es: "Este servidor no es el principal del local.",
-    "ca-ES": "Aquest servidor no és el principal del local.",
-    "ca-ES-valencia": "Este servidor no és el principal del local.",
+    en: "Only the venue’s main box can manage backups.",
+    es: "Solo el servidor principal del local puede gestionar las copias de seguridad.",
+    "ca-ES": "Només el servidor principal del local pot gestionar les còpies de seguretat.",
+    "ca-ES-valencia":
+      "Només el servidor principal del local pot gestionar les còpies de seguretat.",
   },
   "backup.recovery_key_too_short": {
     en: "The backup key this box holds is too short.",

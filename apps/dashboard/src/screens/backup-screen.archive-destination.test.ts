@@ -652,7 +652,7 @@ describe("choosing where backups go", () => {
     q(el, "[data-test=save-settings]")!.click();
     await vi.waitFor(() =>
       expect((q(el, "[data-test=destination]") as Field).error).toBe(
-        "The folder path is invalid. The box requires a non-empty path with no tabs, line breaks or other control characters.",
+        "The folder path cannot contain tabs, line breaks or other control characters.",
       ),
     );
     expect(await bottomOf(el, "settings-actions")).toBe(t("form.fix_fields"));
