@@ -680,7 +680,8 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
   Lane A; [spec](superpowers/specs/2026-12-04-a1854-card-readers-design.md). Done: 1a (loading and
   failed states, delete dialog wording, row menu order) and 1b (one red Remove action in place of
   Unpair and Delete, owner, 2026-12-05) and 1c (Details with one shared status dot) and 2a (the
-  list's title row, columns and Used by) and Other card machines in its own box. Next: phone rows
+  list's title row, columns and Used by) and Other card machines in its own box and 3 (the first
+  visit's Connect your card provider first box). Next: phone rows
   (Part 2's last task, waiting on whether a phone row keeps its ⋮ menu).
 
 - **A742 — the guest types what they pay, and a tip (owner, 2026-10-15; on the backlog, NOT to be
