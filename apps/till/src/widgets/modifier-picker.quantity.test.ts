@@ -389,14 +389,12 @@ it("starts the below-sent message at the same edge as the slotted action under i
   expect(text.getBoundingClientRect().left).toBe(action.getBoundingClientRect().left);
 });
 
-it.each([
-  ["en-GB", "Quantity", "Required"],
-  ["es-ES", "Cantidad", "Obligatorio"],
-] as const)(
+it.each(["en-GB", "es-ES"] as const)(
   "Change dish marks its Quantity count required, and says so, in %s",
-  async (locale, label, required) => {
+  async (locale) => {
     const prior = currentLocale();
     setLocale(locale);
+    const label = t("table.split_quantity");
     try {
       const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
         product,
@@ -413,7 +411,7 @@ it.each([
       expect(row.shadowRoot!.querySelector("[data-required]")?.textContent).toBe("*");
       await expect
         .element(page.getByRole("group", { name: label }))
-        .toHaveAttribute("aria-description", required);
+        .toHaveAttribute("aria-description", t("form.required"));
     } finally {
       setLocale(prior);
     }
