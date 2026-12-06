@@ -285,7 +285,7 @@ type PaymentTender = RefundableTender & { saleId: string };
 
 /** The reason a refund on each advance's payments of `paying` waits ({@link earlierPaymentHolding}),
  * by the advance's sale id; an advance missing holds nothing back. */
-async function heldAdvanceSales(
+export async function heldAdvanceSales(
   tx: Transaction,
   paying: readonly PaymentSale[],
 ): Promise<Map<string, WaitReason>> {

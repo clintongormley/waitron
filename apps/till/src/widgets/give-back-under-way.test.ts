@@ -2402,3 +2402,135 @@ describe("the end screen says how the corrective full invoice went", () => {
     );
   });
 });
+
+describe("a deposit's card the ticket took off", () => {
+  /** €5.50 left after the ticket's own cash, and the €22.00 deposit S/90 paid by reader card. */
+  const LEFT = { ...OPEN, gross: "55.00", moneyBack: "49.50", left: "5.50" };
+  const DEPOSIT_ROW: RefundableTender = {
+    tenderId: "deposit-card",
+    method: "card",
+    last4: "0077",
+    appliedRemaining: "22.00",
+    tipRemaining: "0.00",
+    pendingRefundId: null,
+    manual: false,
+    saleId: "deposit-sale",
+    waiting: null,
+  };
+  /** The box records a refund on the deposit's card against the deposit's own sale. */
+  function depositApi(deposit: RefundableTender = DEPOSIT_ROW) {
+    const api = fakeApi();
+    api.getRefundableTenders.mockResolvedValue([
+      { ...CASH_ROW, appliedRemaining: "0.00" },
+      deposit,
+    ]);
+    api.refundTransaction.mockImplementation(async (_saleId, request) =>
+      refundOf("deposit-sale", request),
+    );
+    return api;
+  }
+  const saved = (saleId: string) => new TenderRefundSession(SCOPE, fakeApi()).read(saleId);
+
+  it("offers the deposit's card for what is left and sends its refund to the ticket's address", async () => {
+    const api = depositApi();
+    api.getInvoiceCorrection.mockResolvedValue({ ...LEFT, moneyBack: "55.00", left: "0.00" });
+    const { el } = await mount(LEFT, api);
+
+    expect(text(root(el).querySelector("[data-choice=card]"))).toBe(
+      t("give_back.uw_card").replace("{amount}", "€5.50").replace("{card}", "··0077"),
+    );
+    press(el, "card");
+    await vi.waitFor(() => expect(api.refundTransaction).toHaveBeenCalledOnce());
+    expect(api.refundTransaction.mock.calls[0]).toEqual([
+      "sale-1",
+      {
+        submissionId: expect.any(String),
+        tenderId: "deposit-card",
+        appliedAmount: "5.50",
+        tipAmount: "0.00",
+        reason: "Overcharged",
+        manualConfirmed: false,
+        invoiceCorrectionId: "correction-1",
+      },
+    ]);
+    await vi.waitFor(() => expect(text(root(el).querySelector("[data-left]"))).toContain("€0.00"));
+    expect(bottom(el)).toBe("");
+    expect([saved("sale-1"), saved("deposit-sale")]).toEqual([null, null]);
+  });
+
+  it("takes the deposit's hand-keyed card through the terminal step and an approver's PIN", async () => {
+    const api = depositApi({ ...DEPOSIT_ROW, manual: true, last4: null });
+    const { el } = await mount(LEFT, api);
+
+    press(el, "card");
+    await vi.waitFor(() => expect(root(el).querySelector("[data-terminal]")).not.toBeNull());
+    root(el)
+      .querySelector("wt-switch[name=terminal-done]")!
+      .dispatchEvent(new CustomEvent("wt-change", { detail: { checked: true } }));
+    await el.updateComplete;
+    root(el).querySelector<HTMLElement>("[data-record]")!.click();
+    signIn(await pinDialog(el));
+    await vi.waitFor(() => expect(api.refundTransaction).toHaveBeenCalledOnce());
+    expect(api.refundTransaction.mock.calls[0]).toEqual([
+      "sale-1",
+      expect.objectContaining({
+        tenderId: "deposit-card",
+        appliedAmount: "5.50",
+        manualConfirmed: true,
+        invoiceCorrectionId: "correction-1",
+        override: MANAGER,
+      }),
+    ]);
+    await vi.waitFor(() => expect(root(el).querySelector("[data-terminal]")).toBeNull());
+    expect(bottom(el)).toBe("");
+  });
+
+  it("shows the deposit's card waiting, with what the ticket's own payments hold, and sends nothing", async () => {
+    const reason = { code: "invoice_correction.own_money_left", params: { money: "49.50" } };
+    const api = depositApi({ ...DEPOSIT_ROW, waiting: reason });
+    const { el } = await mount({ ...LEFT, moneyBack: "0.00", left: "55.00" }, api);
+
+    const card = root(el).querySelector<HTMLElementTagNameMap["wt-button"]>("[data-choice=card]")!;
+    expect(card.disabled).toBe(true);
+    expect(hint(el, "card")).toBe(
+      `The bill's own payments still hold ${formatMoney("49.50", "en")}.`,
+    );
+    expect(shown(el, "cash-for-card")).toBe(false);
+    card.click();
+    await el.updateComplete;
+    expect(api.refundTransaction).not.toHaveBeenCalled();
+  });
+
+  it("after a restart, settles the deposit's card refund that waited for the card company on Check again", async () => {
+    const first = depositApi();
+    first.refundTransaction.mockImplementationOnce(async (_saleId, request) =>
+      refundOf("deposit-sale", request, "pending"),
+    );
+    const { el } = await mount(LEFT, first);
+    press(el, "card");
+    await vi.waitFor(() => expect(first.refundTransaction).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(idle(el)).toBe(true));
+    expect(bottom(el)).toBe("");
+    expect(saved("sale-1")).toMatchObject({ refundId: "refund-1", paidOn: "deposit-sale" });
+    cleanupWidgets();
+
+    const api = depositApi({ ...DEPOSIT_ROW, pendingRefundId: "refund-1" });
+    api.getTenderRefund.mockImplementation(async () =>
+      refundOf("deposit-sale", first.refundTransaction.mock.calls[0]![1]),
+    );
+    api.retryTenderRefund.mockImplementation(async () =>
+      refundOf("deposit-sale", first.refundTransaction.mock.calls[0]![1]),
+    );
+    api.getInvoiceCorrection.mockResolvedValue({ ...LEFT, moneyBack: "55.00", left: "0.00" });
+    const restarted = (await mount(LEFT, api)).el;
+
+    press(restarted, "check");
+    await vi.waitFor(() =>
+      expect(text(root(restarted).querySelector("[data-left]"))).toContain("€0.00"),
+    );
+    expect(api.getTenderRefund).toHaveBeenCalledExactlyOnceWith("refund-1");
+    expect(api.refundTransaction).not.toHaveBeenCalled();
+    expect(bottom(restarted)).toBe("");
+    expect(saved("sale-1")).toBeNull();
+  });
+});

@@ -408,6 +408,7 @@ export class TillGiveBackUnderWay extends LitElement {
           invoiceCorrectionId: this.current.id,
         },
         this.#override,
+        row.saleId,
       );
       this.#cardDone(result);
       await this.#refreshAfter();
@@ -509,6 +510,7 @@ export class TillGiveBackUnderWay extends LitElement {
                 (row) =>
                   row.method === "card" &&
                   row.pendingRefundId === null &&
+                  !row.waiting &&
                   positive(row.appliedRemaining),
               )
               .map(({ tenderId, appliedRemaining, last4 }) => ({
@@ -564,10 +566,12 @@ export class TillGiveBackUnderWay extends LitElement {
             .replace("{amount}", () => amount)
             .replace("{card}", () => refundCardDigits(row.last4))
         : t("give_back.uw_card_any").replace("{amount}", () => amount),
-      t(row.manual ? "give_back.uw_terminal_hint" : "give_back.uw_card_hint"),
+      row.waiting
+        ? codeMessage(row.waiting.code, currentLocale(), row.waiting.params)
+        : t(row.manual ? "give_back.uw_terminal_hint" : "give_back.uw_card_hint"),
       () => void this.#card(row),
       "secondary",
-      this.#barred(),
+      this.#barred() || Boolean(row.waiting),
     );
   }
   #endChoices(correction: InvoiceCorrectionView) {

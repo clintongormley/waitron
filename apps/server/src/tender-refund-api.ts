@@ -12,7 +12,7 @@ import { correctionSaleOf } from "./sale-payments.js";
 import type { Logger } from "./logger.js";
 import { requestCfg } from "./request-config.js";
 import { checkAccess, withTenderRefundAuthorization } from "./tender-refund-authorization.js";
-import { readRefundableTenders } from "./tender-refund-balance.js";
+import { readSaleRefundableTenders, refundSaleOf } from "./correction-refundable-tenders.js";
 import { authorizeStoredTenderRefund } from "./tender-refund-reservation.js";
 import { refundSettledTender, toTenderRefundView } from "./tender-refunds.js";
 import {
@@ -137,7 +137,7 @@ export function mountTenderRefundApi(
       const result = await withTransaction(deps.db, async (tx) => {
         const id = await correctionSaleOf(tx, opened);
         await checkAccess(tx, session, id);
-        return readRefundableTenders(tx, id);
+        return readSaleRefundableTenders(tx, id);
       });
       return c.json(result);
     }),
@@ -149,9 +149,15 @@ export function mountTenderRefundApi(
       const cfg = requestCfg(deps.cfg, session),
         opened = brandSaleId(pathId(c.req.param("saleId"), "sale"));
       const req = parseRequest(asObject(await readRawJsonBody<unknown>(c)));
-      // A receipt's full invoice never changes (`sale_reissues` is append-only), so it is read in
-      // a transaction of its own.
-      const id = await withTransaction(deps.db, (tx) => correctionSaleOf(tx, opened));
+      // A receipt's full invoice never changes (`sale_reissues` is append-only), nor does the sale
+      // of a payment or the sale a correction was opened on, so they are read in a transaction of
+      // their own.
+      const id = await withTransaction(deps.db, async (tx) => {
+        const own = await correctionSaleOf(tx, opened);
+        const paying = await refundSaleOf(tx, own, req);
+        if (paying !== own) await checkAccess(tx, session, own);
+        return paying;
+      });
       return c.json(
         await refundSettledTender(commandDeps, cfg, id, req, {
           personId: session.personId,
