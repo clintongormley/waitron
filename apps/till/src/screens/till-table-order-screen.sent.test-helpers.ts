@@ -1,6 +1,7 @@
 import { expect } from "vitest";
 import { userEvent } from "vitest/browser";
 import type { WtDialog, WtRowActions } from "@waitron/ui";
+import type { CancelAmounts } from "../state/cancel-answers.js";
 import type { TillSentOrders } from "../widgets/sent-orders.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import { resized, showView } from "./till-table-order-screen.test-helpers.js";
@@ -62,10 +63,8 @@ export async function sentFallbackFor(screen: TillTableOrderScreen): Promise<HTM
   return fallback!;
 }
 
-/** A `cancel-item` detail without the facts the Cancel sheet's amounts read, which
- * `till-table-order-screen.sent-actions.test.ts` checks on their own. */
-export function cancelAsked(detail: unknown): Record<string, unknown> {
-  const asked = { ...(detail as Record<string, unknown>) };
-  delete asked.amounts;
-  return asked;
+/** The `amounts` a sent dish's `cancel-item` carries: what the bill holds for each dish named, on
+ * a bill with no held discounts and no set-menu dishes. */
+export function cancelAmounts(totals: Record<string, string>, quantity: string): CancelAmounts {
+  return { price: { totals, quantity }, discounts: [], setMenuDishes: new Map() };
 }

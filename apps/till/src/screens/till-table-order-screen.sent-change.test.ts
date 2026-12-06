@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { cancelAsked } from "./till-table-order-screen.sent.test-helpers.js";
+import { cancelAmounts } from "./till-table-order-screen.sent.test-helpers.js";
 import { page, userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
 import { LeaveController, type WtDialog, type WtTextarea } from "@waitron/ui";
@@ -746,9 +746,7 @@ it("refuses a lower total at its field, with Cancel… beside it, which asks bef
   const { el, answer, dialog } = await openInApp();
   const seen = changes(el);
   const voids: unknown[] = [];
-  el.addEventListener("cancel-item", (event) =>
-    voids.push(cancelAsked((event as CustomEvent).detail)),
-  );
+  el.addEventListener("cancel-item", (event) => voids.push((event as CustomEvent).detail));
   await editNote(el, "warm, no cream");
   await setQuantity(el, "1");
   expect(quantityField(el)).toEqual({ error: "", voidShown: false });
@@ -771,7 +769,15 @@ it("refuses a lower total at its field, with Cancel… beside it, which asks bef
   expect(dialog.open).toBe(true);
   q(el, "[data-sent-change-void]")!.click();
   await answer("discard");
-  await expect.poll(() => voids).toEqual([{ lineId: "l-flan", preparationStarted: true }]);
+  await expect
+    .poll(() => voids)
+    .toEqual([
+      {
+        lineId: "l-flan",
+        preparationStarted: true,
+        amounts: cancelAmounts({ "l-flan": "4.00" }, "2.000"),
+      },
+    ]);
   await expect.poll(() => dialog.open).toBe(false);
   expect(seen).toEqual([]);
 });
@@ -1166,14 +1172,20 @@ it.each([
 it("passes on from the refused window's Cancel… that the kitchen has started the dish", async () => {
   const { el, answer, dialog } = await openInApp();
   const voids: unknown[] = [];
-  el.addEventListener("cancel-item", (event) =>
-    voids.push(cancelAsked((event as CustomEvent).detail)),
-  );
+  el.addEventListener("cancel-item", (event) => voids.push((event as CustomEvent).detail));
   await refuseChange(el);
   await expect.poll(() => dialog.open).toBe(true);
   q(el, "[data-sent-change-refused-void]")!.click();
   await answer("discard");
-  await expect.poll(() => voids).toEqual([{ lineId: "l-flan", preparationStarted: true }]);
+  await expect
+    .poll(() => voids)
+    .toEqual([
+      {
+        lineId: "l-flan",
+        preparationStarted: true,
+        amounts: cancelAmounts({ "l-flan": "4.00" }, "2.000"),
+      },
+    ]);
 });
 
 it.each<[string, Partial<TillTableOrderScreen>]>([

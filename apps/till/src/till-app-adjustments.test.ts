@@ -2272,11 +2272,15 @@ describe("till-app: service cancellation consent", () => {
     expect(cancelDialog(el)!.refusal).toBe(t("adjust.reasons_error"));
     expect(methods.cancelItem).not.toHaveBeenCalled();
     expect(cancelDialog(el)!.shadowRoot!.querySelector("[data-no-reason]")).not.toBeNull();
+    expect(cancelDialog(el)!.shadowRoot!.querySelector("wt-step-sheet")!.backLabel).toContain(
+      t("cancel.started_charge"),
+    );
     await clickChoice(el, "[data-reasons-retry]");
     expect(reasons).toHaveBeenCalledTimes(2);
     await chooseChargedReason(el);
     await clickChoice(el, "[data-few-words-confirm]");
     expect(methods.cancelItem.mock.calls[0]?.[2]).toMatchObject({
+      outcome: "keep_charge",
       reasonId: "r-mistake",
       note: "Wrong dish",
     });
@@ -2348,10 +2352,17 @@ describe("till-app: service cancellation consent", () => {
     expect(reasons).toHaveBeenCalledTimes(2);
     const widget = cancelDialog(el)!;
     await widget.updateComplete;
-    expect(widget.reasons?.map((row) => row.id)).toEqual(["r-new"]);
-    expect(widget.shadowRoot!.querySelector("wt-step-sheet")!.message).toBe(
-      codeMessage("adjustment_reason.not_found"),
-    );
+    const sheet = widget.shadowRoot!.querySelector("wt-step-sheet")!;
+    expect(sheet.message).toBe(codeMessage("adjustment_reason.not_found"));
+    await userEvent.click(sheet.shadowRoot!.querySelector<HTMLElement>(".back")!);
+    await flush(el);
+    expect(
+      [
+        ...widget.shadowRoot!.querySelectorAll<HTMLElementTagNameMap["wt-answer-row"]>(
+          "[data-reason]",
+        ),
+      ].map((row) => [row.getAttribute("data-reason"), row.label]),
+    ).toEqual([["r-new", "Replacement"]]);
   });
 
   it("keeps the reasons shown and the refusal when they cannot be read again after a reason refusal", async () => {
@@ -3328,9 +3339,11 @@ describe("till-app: service cancellation consent", () => {
     await openTable4(el);
     await openCancel(el);
     await cancelDialog(el)!.updateComplete;
-    emit(cancelDialog(el)!.shadowRoot!.querySelector("wt-count-row")!, "wt-count-change", {
-      value: 2,
-    });
+    const stepper = cancelDialog(el)!
+      .shadowRoot!.querySelector("wt-count-row")!
+      .shadowRoot!.querySelector("wt-stepper")!;
+    await stepper.updateComplete;
+    await userEvent.click(stepper.shadowRoot!.querySelector<HTMLElement>('[data-step="-1"]')!);
     await flush(el);
     await removeCharge(el);
     expect(tableOrder(el).lines).toMatchObject([{ quantity: "3.000", unitPriceGross: "30.00" }]);

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { cancelAsked } from "./till-table-order-screen.sent.test-helpers.js";
+import { cancelAmounts } from "./till-table-order-screen.sent.test-helpers.js";
 import { page, userEvent } from "vitest/browser";
 import {
   actionSheetPart,
@@ -156,10 +156,7 @@ const q = (el: TillTableOrderScreen, selector: string) =>
 const text = (node: Element) => node.textContent!.replace(/\s+/g, " ").trim();
 function capture(el: TillTableOrderScreen, type: string) {
   const events: unknown[] = [];
-  el.addEventListener(type, (event) => {
-    const detail = (event as CustomEvent).detail;
-    events.push(type === "cancel-item" ? cancelAsked(detail) : detail);
-  });
+  el.addEventListener(type, (event) => events.push((event as CustomEvent).detail));
   return events;
 }
 /** In the sent rows, where the open row's ⋮ sheet is drawn. */
@@ -223,7 +220,13 @@ it("A803 portion grouping: Cancel… on a grouped row names every member", async
   const events = capture(el, "cancel-item");
   await openMore(el);
   await userEvent.click(s(el, "[data-sent-line-void]"));
-  expect(events).toEqual([{ lineId: "s-1", lineIds: ["s-1", "s-2", "s-3"] }]);
+  expect(events).toEqual([
+    {
+      lineId: "s-1",
+      lineIds: ["s-1", "s-2", "s-3"],
+      amounts: cancelAmounts({ "s-1": "10.50", "s-2": "10.50", "s-3": "10.50" }, "3"),
+    },
+  ]);
 });
 
 it("A803 portion grouping: Discount… on a grouped row offers the row's total, a count up to 3 and its extras as one", async () => {
@@ -306,7 +309,7 @@ it("A803 portion grouping: two identical unbound one-unit lines show as two rows
   const events = capture(el, "cancel-item");
   await openMore(el);
   await userEvent.click(s(el, "[data-sent-line-void]"));
-  expect(events).toEqual([{ lineId: "s-1" }]);
+  expect(events).toEqual([{ lineId: "s-1", amounts: cancelAmounts({ "s-1": "10.50" }, "1.000") }]);
 });
 
 it("A803 portion grouping: Undo served on a grouped row asks how many and takes back the first ones", async () => {
@@ -452,7 +455,15 @@ it.each(["open", "settled"] as const)(
       await el.updateComplete;
       await userEvent.click(s(el, '[data-sent-part="unserved"]'));
     }
-    expect(events).toEqual([{ lineId: "s-2", lineIds: ["s-2", "s-3"] }]);
+    expect(events).toEqual([
+      {
+        lineId: "s-2",
+        lineIds: ["s-2", "s-3"],
+        ...(status === "open"
+          ? { amounts: cancelAmounts({ "s-2": "10.50", "s-3": "10.50" }, "2") }
+          : {}),
+      },
+    ]);
   },
 );
 
@@ -461,7 +472,7 @@ it("A803 portion grouping: a part-served row's window voids and comps its served
   const cancels = capture(el, "cancel-item");
   await openMore(el);
   await servedPart(el, "void");
-  expect(cancels).toEqual([{ lineId: "s-1" }]);
+  expect(cancels).toEqual([{ lineId: "s-1", amounts: cancelAmounts({ "s-1": "10.50" }, "1.000") }]);
   expect(s(el, "li[data-open] [data-sent-facts]")).toBeNull();
   cleanupWidgets();
 
@@ -483,7 +494,13 @@ it("A803 portion grouping: two served portions of a part-served row are voided a
   const cancels = capture(el, "cancel-item");
   await openMore(el);
   await servedPart(el, "void");
-  expect(cancels).toEqual([{ lineId: "s-1", lineIds: ["s-1", "s-2"] }]);
+  expect(cancels).toEqual([
+    {
+      lineId: "s-1",
+      lineIds: ["s-1", "s-2"],
+      amounts: cancelAmounts({ "s-1": "10.50", "s-2": "10.50" }, "2"),
+    },
+  ]);
   cleanupWidgets();
 
   const again = await openPartServed({}, 2);
@@ -639,8 +656,24 @@ const parts = (el: TillTableOrderScreen) =>
   ].map((part) => [part.dataset.sentPart, part.label, part.tone]);
 
 it.each([
-  ["void", "served", "cancel-item", [{ lineId: "s-1" }]],
-  ["void", "unserved", "cancel-item", [{ lineId: "s-2", lineIds: ["s-2", "s-3"] }]],
+  [
+    "void",
+    "served",
+    "cancel-item",
+    [{ lineId: "s-1", amounts: cancelAmounts({ "s-1": "10.50" }, "1.000") }],
+  ],
+  [
+    "void",
+    "unserved",
+    "cancel-item",
+    [
+      {
+        lineId: "s-2",
+        lineIds: ["s-2", "s-3"],
+        amounts: cancelAmounts({ "s-2": "10.50", "s-3": "10.50" }, "2"),
+      },
+    ],
+  ],
   [
     "comp",
     "served",

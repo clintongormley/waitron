@@ -1,6 +1,5 @@
 import type { PendingDiscountView } from "@waitron/shared";
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { cancelAsked } from "./till-table-order-screen.sent.test-helpers.js";
 import { userEvent } from "vitest/browser";
 import type { WtDishFacts, WtMenuRow, WtRowActions } from "@waitron/ui";
 import type { PartyBill } from "../api/floor-api.js";
@@ -65,17 +64,7 @@ async function closeSheet(el: TillTableOrderScreen) {
 }
 function capture(el: TillTableOrderScreen, type: string) {
   const events: CustomEvent[] = [];
-  el.addEventListener(type, (event) =>
-    events.push(
-      type === "cancel-item"
-        ? new CustomEvent(type, {
-            detail: cancelAsked((event as CustomEvent).detail),
-            bubbles: event.bubbles,
-            composed: event.composed,
-          })
-        : (event as CustomEvent),
-    ),
-  );
+  el.addEventListener(type, (event) => events.push(event as CustomEvent));
   return events;
 }
 async function openLine(kind: "held" | "served", over: Partial<TillTableOrderScreen> = {}) {
