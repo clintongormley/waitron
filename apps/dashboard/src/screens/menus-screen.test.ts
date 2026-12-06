@@ -674,6 +674,7 @@ it.each([
   await expect.element(page.getByRole("heading", { name: "Cartes", exact: true })).toBeVisible();
   await openMenuRow(el, "menu-lunch");
   await expect.element(page.getByRole("tab", { name: "Estructura" })).toBeVisible();
+  await expect.element(page.getByRole("columnheader", { name: "Preu" })).toBeVisible();
   await expect.element(page.getByRole("searchbox", { name: search })).toBeVisible();
 });
 

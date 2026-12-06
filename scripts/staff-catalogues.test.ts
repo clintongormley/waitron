@@ -345,12 +345,16 @@ function dashboardMenuStructure(strings: Strings): Strings {
   const sections =
     /^(add_products|members|menu_prices|menu_status|sections)\.|^menus\.(?!set_menu_)/;
   const sharedKeys = new Set([
+    "action.delete_changes",
+    "action.moved_into",
+    "action.moved_out",
     "customer_menu.link_new_tab",
     "customer_menu.online",
     "menus.set_menu_kind",
     "menus.set_menu_loading",
     "nav.menus",
     "nav.set_menus",
+    "set_menus.price",
   ]);
   return Object.fromEntries(
     Object.entries(strings).filter(([key]) => sections.test(key) || sharedKeys.has(key)),

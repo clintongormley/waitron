@@ -1,6 +1,9 @@
 import type { StringKey } from "../strings.js";
 
 export const catalanMenuStructure = {
+  "action.delete_changes": "Què canvia",
+  "action.moved_into": "S’ha mogut {item} a {section}",
+  "action.moved_out": "S’ha tret {item} de la secció i ara és a {list}",
   "members.name": "Nom",
   "members.kind": "Tipus",
   "members.kind_product": "Producte",
@@ -38,6 +41,7 @@ export const catalanMenuStructure = {
   "menus.add": "Afegeix una carta",
   "menus.name": "Nom",
   "menus.set_menu_kind": "Menú tancat",
+  "set_menus.price": "Preu",
   "menus.add_set_menu": "Afegeix un menú tancat",
   "menus.place_set_menu": "Menú tancat…",
   "menus.choose_set_menu": "Tria un menú tancat",
