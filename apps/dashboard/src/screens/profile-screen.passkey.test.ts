@@ -194,7 +194,7 @@ it("names the box's own address when the browser refuses a passkey for this page
   await press(el);
   await vi.waitFor(() =>
     expect(refusal(el)?.textContent?.trim()).toBe(
-      "Passkeys cannot be used at this address. Open the box at https://waitron.local to use one.",
+      "Passkeys for the box at https://waitron.local cannot be used at this address.",
     ),
   );
   const link = refusal(el)!.querySelector("a");

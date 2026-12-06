@@ -1254,18 +1254,7 @@ export class LoginScreen extends LitElement {
   }
 
   #methodActions(primary: TemplateResult, message: string) {
-    return html`${
-      (this.step === "passkey" || this.step === "email") &&
-      (this.errorKey === "passkey.verification_failed" || this.errorKey === "passkey.wrong_address")
-        ? html`<p class="alternative-hint" data-test="passkey-recovery-choices">
-            ${
-              this.step === "email"
-                ? t("login.passkey_email_recovery_choices")
-                : t("login.passkey_recovery_choices")
-            }
-          </p>`
-        : nothing
-    }${formMessage(linkAddress(message, this.refusal?.params))}${primary}${this.#otherWays()}`;
+    return html`${formMessage(linkAddress(message, this.refusal?.params))}${primary}${this.#otherWays()}`;
   }
 
   #privacyLink() {

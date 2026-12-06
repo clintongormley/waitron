@@ -772,13 +772,13 @@ describe("guided printer calibration", () => {
     const line = q(el, "[data-test=ruler-disagrees]")!;
     expect(line.getAttribute("role")).toBe("status");
     expect(line.textContent!.trim()).toBe(
-      t("printers.ruler_disagrees").replace("{ruler}", "576").replace("{setting}", "512"),
+      "La regla muestra 576 puntos, pero este ancho de papel y esta resolución imprimen 512 puntos.",
     );
     await chooseOption(el, "printer-qr-square", "203dpi");
     expect(q(el, "[data-test=ruler-disagrees]")).toBeNull();
     await chooseOption(el, "printer-ruler-number", "512");
     expect(text(el, "[data-test=ruler-disagrees]")).toBe(
-      t("printers.ruler_disagrees").replace("{ruler}", "512").replace("{setting}", "576"),
+      "La regla muestra 512 puntos, pero este ancho de papel y esta resolución imprimen 576 puntos.",
     );
     expect(isDisabled(el, "[data-test=calibration-next]")).toBe(false);
     for (let step = 1; step < 3; step++) {
@@ -974,12 +974,12 @@ describe("guided printer calibration", () => {
     q(el, '[name="printer-drawer-result"][value="closed"]')!.click();
     await flush(el);
     expect(q(el, '[data-test="calibration-step-3"]')!.textContent).toContain(
-      t("printers.drawer_check"),
+      "El cajón no se abrió.",
     );
     q(el, '[name="printer-drawer-result"][value="opened"]')!.click();
     await flush(el);
     expect(q(el, '[data-test="calibration-step-3"]')!.textContent).not.toContain(
-      t("printers.drawer_check"),
+      "El cajón no se abrió.",
     );
     q(el, "[data-test=calibration-back]")!.click();
     await flush(el);
@@ -6501,10 +6501,10 @@ it("shows office printer holds and allows viewing uncertain invoice pages", asyn
   });
   await flush(el);
   expect(text(el, "[data-test=job-wait-held-page]")).toBe(
-    "Back office is out of paper. Add paper and it will print.",
+    "Back office is out of paper. The job will print when paper is available.",
   );
   expect(text(el, "[data-test=job-wait-cover-open-page]")).toBe(
-    "Waiting at Back office (a cover is open). Check the printer. It will print when ready.",
+    "Waiting at Back office (a cover is open). It will print when ready.",
   );
   expect(text(el, "[data-test=job-status-held-page]")).toBe("Held");
   expect(text(el, "[data-test=job-status-queued-page]")).toBe("Held");
@@ -13920,21 +13920,21 @@ describe("one table for every printer", () => {
     [
       "en-GB",
       1,
-      "Check the printer",
+      "Print failed",
       "Last print failed at 18:11",
       "1 printer needs attention. Shown first.",
     ],
     [
       "es-ES",
       1,
-      "Revisa la impresora",
+      "No se pudo imprimir",
       "La última impresión falló a\u00a0las\u00a018:11",
       "1 impresora necesita atención. Aparece primero.",
     ],
     [
       "es-ES",
       2,
-      "Revisa la impresora",
+      "No se pudo imprimir",
       "La última impresión falló a\u00a0las\u00a018:11",
       "2 impresoras necesitan atención. Aparecen primero.",
     ],
@@ -15104,8 +15104,8 @@ describe("literal translated printer labels", () => {
         await flush(el);
         const expected =
           locale === "en-GB"
-            ? "The ruler shows A $& {setting} dots, but this paper width and resolution print 512 dots. Check the ruler and the QR code’s square again."
-            : "La regla muestra A $& {setting} puntos, pero este ancho de papel y esta resolución imprimen 512 puntos. Vuelve a comprobar la regla y el cuadrado del código QR.";
+            ? "The ruler shows A $& {setting} dots, but this paper width and resolution print 512 dots."
+            : "La regla muestra A $& {setting} puntos, pero este ancho de papel y esta resolución imprimen 512 puntos.";
         expect(text(el, "[data-test=ruler-disagrees]")).toBe(expected);
       });
       it("keeps the added printer name literal", async () => {

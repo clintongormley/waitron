@@ -24,7 +24,7 @@ export const catalanPrinters = {
   "printers.list_full_invoices": "Factures completes (A4)",
   "printers.list_prints_nothing": "Encara res",
   "printers.list_unreachable": "Sense connexió",
-  "printers.list_failed": "Revisa la impressora",
+  "printers.list_failed": "No s’ha pogut imprimir",
   "printers.list_off": "Desactivada",
   "printers.list_unused": "Encara no s’ha fet servir",
   "printers.list_working": "Funciona",

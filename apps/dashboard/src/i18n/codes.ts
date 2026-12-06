@@ -586,9 +586,9 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES-valencia": "Inicia la sessió per a continuar",
   },
   "management_session.expired": {
-    en: "Your session has expired — please log in again",
-    es: "Tu sesión ha caducado. Vuelve a iniciar sesión",
-    "ca-ES": "La sessió ha caducat. Torna a iniciar-la.",
+    en: "Your session has expired.",
+    es: "Tu sesión ha caducado.",
+    "ca-ES": "La sessió ha caducat.",
   },
   "node.reset": {
     en: "This box was reset.",
@@ -597,14 +597,15 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES-valencia": "S’ha restablit este servidor.",
   },
   "password.invalid": {
-    en: "Incorrect password, try again",
-    es: "Contraseña incorrecta, inténtalo de nuevo",
-    "ca-ES": "La contrasenya no és correcta. Torna-ho a provar.",
+    en: "Incorrect password",
+    es: "Contraseña incorrecta",
+    "ca-ES": "La contrasenya no és correcta.",
   },
   "password.throttled": {
-    en: "Too many incorrect attempts. Wait a moment before trying again.",
-    es: "Demasiados intentos incorrectos. Espera un momento antes de volver a intentarlo.",
-    "ca-ES": "Hi ha hagut massa intents incorrectes. Espera un moment abans de tornar-ho a provar.",
+    en: "Too many incorrect attempts. More attempts are temporarily blocked.",
+    es: "Demasiados intentos incorrectos. Los nuevos intentos están bloqueados temporalmente.",
+    "ca-ES":
+      "Hi ha hagut massa intents incorrectes. Els nous intents estan bloquejats temporalment.",
   },
   "password.reset_complete": {
     en: "Your password has been changed. Log in with it to continue.",
@@ -614,13 +615,13 @@ export const CODE_MESSAGES: Readonly<
       "S’ha canviat la contrasenya. Inicia la sessió amb la nova contrasenya per a continuar.",
   },
   "profile.invalid": {
-    en: "Check your profile details and try again.",
-    es: "Revisa los datos de tu perfil y vuelve a intentarlo.",
+    en: "A required name is missing.",
+    es: "Falta un nombre o apellido obligatorio.",
   },
   "totp.invalid": {
-    en: "Incorrect code, try again",
-    es: "Código incorrecto, inténtalo de nuevo",
-    "ca-ES": "El codi no és correcte. Torna-ho a provar.",
+    en: "Incorrect code",
+    es: "Código incorrecto",
+    "ca-ES": "El codi no és correcte.",
   },
   "totp.required": {
     en: "Enter your authenticator or recovery code",
@@ -635,22 +636,21 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES-valencia": "Esta clau d’accés ja no està registrada en Waitron",
   },
   "passkey.verification_failed": {
-    en: "Could not verify the passkey. Try again.",
-    es: "No se pudo verificar la passkey. Vuelve a intentarlo.",
-    "ca-ES": "No s’ha pogut verificar la clau d’accés. Torna-ho a provar.",
+    en: "Could not verify the passkey.",
+    es: "No se pudo verificar la passkey.",
+    "ca-ES": "No s’ha pogut verificar la clau d’accés.",
   },
   "passkey.wrong_address": {
-    en: "Passkeys cannot be used at this address. Open the box at {address} to use one.",
-    es: "Las passkeys no se pueden usar en esta dirección. Abre el servidor en {address} para usarlas.",
-    "ca-ES":
-      "Les claus d’accés no es poden fer servir en aquesta adreça. Obre el servidor a {address} per fer-ne servir una.",
+    en: "Passkeys for the box at {address} cannot be used at this address.",
+    es: "Las passkeys del servidor en {address} no se pueden usar en esta dirección.",
+    "ca-ES": "Les claus d’accés del servidor a {address} no es poden fer servir en aquesta adreça.",
     "ca-ES-valencia":
-      "Les claus d’accés no es poden usar en esta adreça. Obri el servidor en {address} per a usar-ne una.",
+      "Les claus d’accés del servidor en {address} no es poden usar en esta adreça.",
   },
   "passkey.challenge_expired": {
-    en: "The passkey request expired, try again",
-    es: "La solicitud de passkey ha caducado, inténtalo de nuevo",
-    "ca-ES": "La sol·licitud de clau d’accés ha caducat. Torna-ho a provar.",
+    en: "The passkey request expired.",
+    es: "La solicitud de passkey ha caducado.",
+    "ca-ES": "La sol·licitud de clau d’accés ha caducat.",
   },
   "passkey.registered": {
     en: "Passkey added",
@@ -658,18 +658,15 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES": "S’ha afegit la clau d’accés",
   },
   "passkey.already_registered": {
-    en: "This device already holds a passkey for your account. Remove it first, or add a passkey from a different device or password manager.",
-    es: "Este dispositivo ya tiene una passkey para tu cuenta. Elimínala primero o añade una passkey desde otro dispositivo o gestor de contraseñas.",
-    "ca-ES":
-      "Aquest dispositiu ja té una clau d’accés per al teu compte. Elimina-la abans o afegeix-ne una des d’un altre dispositiu o gestor de contrasenyes.",
-    "ca-ES-valencia":
-      "Este dispositiu ja té una clau d’accés per al teu compte. Elimina-la abans o afig-ne una des d’un altre dispositiu o gestor de contrasenyes.",
+    en: "This device already holds a passkey for your account.",
+    es: "Este dispositivo ya tiene una passkey para tu cuenta.",
+    "ca-ES": "Aquest dispositiu ja té una clau d’accés per al teu compte.",
+    "ca-ES-valencia": "Este dispositiu ja té una clau d’accés per al teu compte.",
   },
   "google.invalid": {
-    en: "Google could not complete the login. Try again or use another login method.",
-    es: "Google no pudo completar el inicio de sesión. Inténtalo de nuevo o usa otro método.",
-    "ca-ES":
-      "Google no ha pogut completar l’inici de sessió. Torna-ho a provar o inicia la sessió d’una altra manera.",
+    en: "Google could not complete the login.",
+    es: "Google no pudo completar el inicio de sesión.",
+    "ca-ES": "Google no ha pogut completar l’inici de sessió.",
   },
   "google.already_linked": {
     en: "That Google account is already linked to another user.",
@@ -678,28 +675,22 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES-valencia": "Este compte de Google ja està vinculat a un altre usuari.",
   },
   "google.second_factor_required": {
-    en: "This account also requires an authenticator code. Log in with your password instead.",
-    es: "Esta cuenta también requiere un código de autenticación. Inicia sesión con tu contraseña.",
-    "ca-ES":
-      "Aquest compte també necessita un codi de l’autenticador. Inicia la sessió amb la contrasenya.",
-    "ca-ES-valencia":
-      "Este compte també necessita un codi de l’autenticador. Inicia la sessió amb la contrasenya.",
+    en: "This account also requires an authenticator code.",
+    es: "Esta cuenta también requiere un código de autenticación.",
+    "ca-ES": "Aquest compte també necessita un codi de l’autenticador.",
+    "ca-ES-valencia": "Este compte també necessita un codi de l’autenticador.",
   },
   "person.self_deactivation": {
-    en: "You cannot disable the account you are signed in with. To disable it, sign out, then sign in with another account that can manage it.",
-    es: "No puedes deshabilitar la cuenta con la que has iniciado sesión. Para deshabilitarla, cierra la sesión e inicia sesión con otra cuenta que pueda gestionarla.",
-    "ca-ES":
-      "No pots desactivar el compte amb què has iniciat la sessió. Per desactivar-lo, tanca la sessió i inicia-la amb un altre compte que el pugui gestionar.",
-    "ca-ES-valencia":
-      "No pots desactivar el compte amb què has iniciat la sessió. Per a desactivar-lo, tanca la sessió i inicia-la amb un altre compte que el puga gestionar.",
+    en: "You cannot disable the account you are signed in with.",
+    es: "No puedes deshabilitar la cuenta con la que has iniciado sesión.",
+    "ca-ES": "No pots desactivar el compte amb què has iniciat la sessió.",
+    "ca-ES-valencia": "No pots desactivar el compte amb què has iniciat la sessió.",
   },
   "person.suspended": {
-    en: "The account you were signed in with is disabled. Log in with another account. An account that can manage it can enable it again under Users and send it a new invitation.",
-    es: "La cuenta con la que habías iniciado sesión está deshabilitada. Inicia sesión con otra cuenta. Una cuenta con permiso para gestionarla puede volver a habilitarla en Usuarios y enviarle una nueva invitación.",
-    "ca-ES":
-      "El compte amb què havies iniciat la sessió està desactivat. Inicia la sessió amb un altre compte. Des d’Usuaris, un compte amb permís per gestionar-lo el pot reactivar i enviar-li una invitació nova.",
-    "ca-ES-valencia":
-      "El compte amb què havies iniciat la sessió està desactivat. Inicia la sessió amb un altre compte. Des d’Usuaris, un compte amb permís per a gestionar-lo el pot reactivar i enviar-li una invitació nova.",
+    en: "The account you were signed in with is disabled.",
+    es: "La cuenta con la que habías iniciado sesión está deshabilitada.",
+    "ca-ES": "El compte amb què havies iniciat la sessió està desactivat.",
+    "ca-ES-valencia": "El compte amb què havies iniciat la sessió està desactivat.",
   },
   "person.not_found": {
     en: "That person could not be found",
@@ -777,12 +768,12 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES": "El PIN és massa curt",
   },
   "pin.invalid": {
-    en: "Incorrect PIN, try again",
-    es: "PIN incorrecto, inténtalo de nuevo",
+    en: "Incorrect PIN",
+    es: "PIN incorrecto",
   },
   "pin.throttled": {
-    en: "Too many incorrect PINs. Wait a moment before trying again.",
-    es: "Demasiados PIN incorrectos. Espera un momento antes de volver a intentarlo.",
+    en: "Too many incorrect PINs. More attempts are temporarily blocked.",
+    es: "Demasiados PIN incorrectos. Los nuevos intentos están bloqueados temporalmente.",
   },
   "person.email_invalid": {
     en: "That email address isn't valid",
@@ -905,14 +896,14 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES-valencia": "Este idioma no està disponible. Tria’n un altre.",
   },
   "account_action.invalid": {
-    en: "This link is invalid or has expired. Request a new one.",
-    es: "Este enlace no es válido o ha caducado. Solicita uno nuevo.",
-    "ca-ES": "L’enllaç no és vàlid o ha caducat. Demana’n un de nou.",
+    en: "This link is invalid or has expired.",
+    es: "Este enlace no es válido o ha caducado.",
+    "ca-ES": "L’enllaç no és vàlid o ha caducat.",
   },
   "account_action.rate_limited": {
-    en: "Too many attempts. Wait a minute and try again.",
-    es: "Demasiados intentos. Espera un minuto e inténtalo de nuevo.",
-    "ca-ES": "Hi ha hagut massa intents. Espera un minut i torna-ho a provar.",
+    en: "Too many attempts. More attempts are temporarily blocked.",
+    es: "Demasiados intentos. Los nuevos intentos están bloqueados temporalmente.",
+    "ca-ES": "Hi ha hagut massa intents. Els nous intents estan bloquejats temporalment.",
   },
   "email.test_host_not_found": {
     en: "No mail server has this name. Check the spelling.",
@@ -1189,12 +1180,12 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES-valencia": "Esta sol·licitud ja no està pendent",
   },
   "device.pairing_hold_lapsed": {
-    en: "Devices can no longer ask to join from this dialog, and any that were waiting may have to ask again. Start again to keep accepting them",
-    es: "Este diálogo ya no acepta dispositivos, y los que esperaban pueden tener que solicitarlo de nuevo. Vuelve a empezar para seguir aceptándolos",
+    en: "Devices can no longer ask to join from this dialog, and any that were waiting may have to ask again.",
+    es: "Este diálogo ya no acepta dispositivos, y los que esperaban pueden tener que solicitarlo de nuevo.",
     "ca-ES":
-      "Aquest diàleg ja no admet sol·licituds. Pot ser que els dispositius en espera ho hagin de tornar a demanar. Torna a començar per continuar acceptant-ne",
+      "Aquest diàleg ja no admet sol·licituds. Pot ser que els dispositius en espera ho hagin de tornar a demanar.",
     "ca-ES-valencia":
-      "Este diàleg ja no admet sol·licituds. Pot ser que els dispositius en espera ho hagen de tornar a demanar. Torna a començar per a continuar acceptant-ne",
+      "Este diàleg ja no admet sol·licituds. Pot ser que els dispositius en espera ho hagen de tornar a demanar.",
   },
   "join_request.claimed": {
     en: "Another manager is pairing this device",
@@ -1204,49 +1195,41 @@ export const CODE_MESSAGES: Readonly<
   },
   // Also the answer for an id that is gone or already approved, such as a repeated submit after success.
   "join_request.unclaimed": {
-    en: "This request is no longer waiting for your approval. If the device is not in the list, ask it to try again",
-    es: "Esta solicitud ya no espera tu aprobación. Si el dispositivo no está en la lista, pídele que lo vuelva a intentar",
-    "ca-ES":
-      "Aquesta sol·licitud ja no espera que l’aprovis. Si el dispositiu no surt a la llista, torna a demanar l’alta des del dispositiu",
-    "ca-ES-valencia":
-      "Esta sol·licitud ja no espera que l’aproves. Si el dispositiu no ix en la llista, torna a demanar l’alta des del dispositiu",
+    en: "This request is no longer waiting for your approval.",
+    es: "Esta solicitud ya no espera tu aprobación.",
+    "ca-ES": "Aquesta sol·licitud ja no espera que l’aprovis.",
+    "ca-ES-valencia": "Esta sol·licitud ja no espera que l’aproves.",
   },
   "kitchen_screen.not_allowed": {
-    en: "This device's profile does not offer that screen. Choose one it offers",
-    es: "El perfil de este dispositivo no ofrece esa pantalla. Elige una de las que ofrece",
-    "ca-ES":
-      "El perfil d’aquest dispositiu no inclou aquesta pantalla. Tria’n una de les que inclou",
-    "ca-ES-valencia":
-      "El perfil d’este dispositiu no inclou esta pantalla. Tria’n una de les que inclou",
+    en: "This device's profile does not offer that screen.",
+    es: "El perfil de este dispositivo no ofrece esa pantalla.",
+    "ca-ES": "El perfil d’aquest dispositiu no inclou aquesta pantalla.",
+    "ca-ES-valencia": "El perfil d’este dispositiu no inclou esta pantalla.",
   },
   "kitchen_screen.zone_not_allowed": {
-    en: "This device's profile does not list that zone. Choose one it lists",
-    es: "El perfil de este dispositivo no incluye esa zona. Elige una de las que incluye",
-    "ca-ES": "El perfil d’aquest dispositiu no inclou aquesta zona. Tria’n una de les que inclou",
-    "ca-ES-valencia":
-      "El perfil d’este dispositiu no inclou esta zona. Tria’n una de les que inclou",
+    en: "This device's profile does not list that zone.",
+    es: "El perfil de este dispositivo no incluye esa zona.",
+    "ca-ES": "El perfil d’aquest dispositiu no inclou aquesta zona.",
+    "ca-ES-valencia": "El perfil d’este dispositiu no inclou esta zona.",
   },
   "kitchen_screen.invalid": {
-    en: "Something this device's station screens name is no longer available. Check them and save again",
-    es: "Algo que nombran las pantallas de estación de este dispositivo ya no está disponible. Revísalas y vuelve a guardar",
-    "ca-ES":
-      "Alguna opció de les pantalles d’estació d’aquest dispositiu ja no està disponible. Revisa-les i torna a desar",
+    en: "Something this device's station screens name is no longer available.",
+    es: "Algo que nombran las pantallas de estación de este dispositivo ya no está disponible.",
+    "ca-ES": "Alguna opció de les pantalles d’estació d’aquest dispositiu ja no està disponible.",
     "ca-ES-valencia":
-      "Alguna opció de les pantalles d’estació d’este dispositiu ja no està disponible. Revisa-les i torna a guardar",
+      "Alguna opció de les pantalles d’estació d’este dispositiu ja no està disponible.",
   },
   "device.name_taken": {
-    en: "An active device here already has that name — choose another",
-    es: "Ya hay un dispositivo activo con ese nombre aquí. Elige otro",
-    "ca-ES": "Ja hi ha un dispositiu actiu amb aquest nom. Tria’n un altre",
-    "ca-ES-valencia": "Ja hi ha un dispositiu actiu amb este nom. Tria’n un altre",
+    en: "An active device here already has that name.",
+    es: "Ya hay un dispositivo activo con ese nombre aquí.",
+    "ca-ES": "Ja hi ha un dispositiu actiu amb aquest nom.",
+    "ca-ES-valencia": "Ja hi ha un dispositiu actiu amb este nom.",
   },
   "device.payment_in_progress": {
-    en: "A payment on this device is still in progress. Try again once it finishes or is cancelled",
-    es: "Hay un pago en curso en este dispositivo. Vuelve a intentarlo cuando termine o se cancele",
-    "ca-ES":
-      "Hi ha un pagament en curs en aquest dispositiu. Torna-ho a provar quan acabi o es cancel·li",
-    "ca-ES-valencia":
-      "Hi ha un pagament en curs en este dispositiu. Torna-ho a provar quan acabe o es cancel·le",
+    en: "A payment on this device is still in progress.",
+    es: "Hay un pago en curso en este dispositivo.",
+    "ca-ES": "Hi ha un pagament en curs en aquest dispositiu.",
+    "ca-ES-valencia": "Hi ha un pagament en curs en este dispositiu.",
   },
   "device_profile.incompatible": {
     en: "That profile is for another kind of device.",
@@ -1255,12 +1238,10 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES-valencia": "Este perfil és per a un altre tipus de dispositiu.",
   },
   "station.not_allowed": {
-    en: "This device's profile does not list that station. Choose one it lists",
-    es: "El perfil de este dispositivo no incluye esa estación. Elige una de las que incluye",
-    "ca-ES":
-      "El perfil d’aquest dispositiu no inclou aquesta estació. Tria’n una de les que inclou",
-    "ca-ES-valencia":
-      "El perfil d’este dispositiu no inclou esta estació. Tria’n una de les que inclou",
+    en: "This device's profile does not list that station.",
+    es: "El perfil de este dispositivo no incluye esa estación.",
+    "ca-ES": "El perfil d’aquest dispositiu no inclou aquesta estació.",
+    "ca-ES-valencia": "El perfil d’este dispositiu no inclou esta estació.",
   },
   "device_profile.access_invalid": {
     en: "Something this profile uses is no longer available.",
@@ -1275,10 +1256,10 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES-valencia": "No s’han pogut guardar les opcions d’inici de sessió d’este perfil.",
   },
   "device.equipment_held": {
-    en: "Another device has that equipment now. Choose another",
-    es: "Otro dispositivo tiene ahora ese equipo. Elige otro",
-    "ca-ES": "Un altre dispositiu està fent servir aquest equip. Tria’n un altre",
-    "ca-ES-valencia": "Un altre dispositiu està usant este equip. Tria’n un altre",
+    en: "Another device has that equipment now.",
+    es: "Otro dispositivo tiene ahora ese equipo.",
+    "ca-ES": "Un altre dispositiu està fent servir aquest equip.",
+    "ca-ES-valencia": "Un altre dispositiu està usant este equip.",
   },
   "reader.payment_in_progress": {
     en: "A payment is in progress on that card reader.",
@@ -1287,28 +1268,27 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES-valencia": "Hi ha un pagament en curs en este lector de targetes.",
   },
   "reader.not_held": {
-    en: "This device does not have that card reader. Choose it on the device first",
-    es: "Este dispositivo no tiene ese lector de tarjetas. Elígelo primero en el dispositivo",
-    "ca-ES": "Aquest dispositiu no té aquest lector de targetes. Tria’l primer al dispositiu",
-    "ca-ES-valencia":
-      "Este dispositiu no té este lector de targetes. Tria’l primer en el dispositiu",
+    en: "This device does not have that card reader.",
+    es: "Este dispositivo no tiene ese lector de tarjetas.",
+    "ca-ES": "Aquest dispositiu no té aquest lector de targetes.",
+    "ca-ES-valencia": "Este dispositiu no té este lector de targetes.",
   },
   "device.binding_invalid": {
-    en: "This profile cannot use that printer or card reader, or it has been disabled. Choose another",
-    es: "Este perfil no puede usar esa impresora o lector de tarjetas, o se ha deshabilitado. Elige otro",
+    en: "This profile cannot use that printer or card reader, or it has been disabled.",
+    es: "Este perfil no puede usar esa impresora o lector de tarjetas, o se ha deshabilitado.",
     "ca-ES":
-      "Aquest perfil no pot fer servir la impressora o el lector de targetes triat, o bé s’ha desactivat. Fes una altra tria",
+      "Aquest perfil no pot fer servir la impressora o el lector de targetes triat, o bé s’ha desactivat.",
     "ca-ES-valencia":
-      "Este perfil no pot usar la impressora o el lector de targetes triat, o bé s’ha desactivat. Fes una altra tria",
+      "Este perfil no pot usar la impressora o el lector de targetes triat, o bé s’ha desactivat.",
   },
   "shared.invalid_id": {
     en: "That identifier isn't valid",
     es: "Ese identificador no es válido",
   },
   "printer.invalid_config": {
-    en: "Check the printer's connection settings",
-    es: "Revisa los ajustes de conexión de la impresora",
-    "ca-ES": "La configuració de connexió de la impressora no és vàlida",
+    en: "The printer's connection settings are invalid.",
+    es: "Los ajustes de conexión de la impresora no son válidos.",
+    "ca-ES": "La configuració de connexió de la impressora no és vàlida.",
   },
   "printer.not_found": {
     en: "That printer no longer exists",
@@ -1325,12 +1305,10 @@ export const CODE_MESSAGES: Readonly<
     es: "No se encontró esa cuenta",
   },
   "device.forbidden_action": {
-    en: "This device's profile does not allow that. Ask a manager",
-    es: "El perfil de este dispositivo no lo permite. Avisa a un responsable",
-    "ca-ES":
-      "El perfil d’aquest dispositiu no permet aquesta acció. Activa-la a «Perfils de dispositiu» o fes-la des d’un dispositiu amb un perfil que la permeti.",
-    "ca-ES-valencia":
-      "El perfil d’este dispositiu no permet esta acció. Activa-la a «Perfils de dispositiu» o fes-la des d’un dispositiu amb un perfil que la permeta.",
+    en: "This device's profile does not allow that.",
+    es: "El perfil de este dispositivo no lo permite.",
+    "ca-ES": "El perfil d’aquest dispositiu no permet aquesta acció.",
+    "ca-ES-valencia": "El perfil d’este dispositiu no permet esta acció.",
   },
   "invoice_delivery.active": {
     en: "This invoice is already waiting for delivery.",

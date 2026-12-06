@@ -36,7 +36,7 @@ export const catalanSignInAndShell = {
   "login.email": "Correu electrònic",
   "login.change_email": "Canvia l’adreça electrònica",
   "login.password": "Contrasenya",
-  "login.failed": "No s’ha pogut iniciar la sessió. Comprova les dades i torna-ho a provar.",
+  "login.failed": "No s’ha pogut iniciar la sessió.",
   "login.factor_heading": "Confirma la teva identitat",
   "login.authenticator_code": "Codi de l’autenticador",
   "login.recovery_code": "Codi de recuperació",
@@ -57,14 +57,9 @@ export const catalanSignInAndShell = {
   "login.google_hint": "Fes servir un compte de Google que ja hagis vinculat al perfil.",
   "login.passkey_hint":
     "Fes servir una clau d’accés desada en aquest dispositiu o en un altre de proper.",
-  "login.passkey_recovery_choices":
-    "Inicia la sessió amb la contrasenya o demana un correu per restablir-la.",
-  "login.passkey_email_recovery_choices":
-    "Continua per introduir la contrasenya o demana un correu per restablir-la.",
-  "login.passkey_unknown":
-    "Aquesta clau d’accés ja no està registrada a Waitron. Inicia la sessió d’una altra manera.",
+  "login.passkey_unknown": "Aquesta clau d’accés ja no està registrada a Waitron.",
   "login.passkey_forgotten":
-    "Aquesta clau d’accés ja no està registrada a Waitron. S’ha demanat al navegador que la suprimeixi. Inicia la sessió d’una altra manera.",
+    "Aquesta clau d’accés ja no està registrada a Waitron. S’ha demanat al navegador que la suprimeixi.",
   "login.reset_by_email": "He oblidat la contrasenya",
   "login.reset_by_email_hint": "Rep un correu amb un enllaç per triar una contrasenya nova.",
   "login.check_email": "Comprova el correu",
@@ -240,14 +235,9 @@ export const valencianSignInAndShell = {
   "login.google_hint": "Fes servir un compte de Google que ja hages vinculat al perfil.",
   "login.passkey_hint":
     "Fes servir una clau d’accés guardada en este dispositiu o en un altre de pròxim.",
-  "login.passkey_recovery_choices":
-    "Inicia la sessió amb la contrasenya o demana un correu per a restablir-la.",
-  "login.passkey_email_recovery_choices":
-    "Continua per a introduir la contrasenya o demana un correu per a restablir-la.",
-  "login.passkey_unknown":
-    "Esta clau d’accés ja no està registrada en Waitron. Inicia la sessió d’una altra manera.",
+  "login.passkey_unknown": "Esta clau d’accés ja no està registrada en Waitron.",
   "login.passkey_forgotten":
-    "Esta clau d’accés ja no està registrada en Waitron. S’ha demanat al navegador que la suprimisca. Inicia la sessió d’una altra manera.",
+    "Esta clau d’accés ja no està registrada en Waitron. S’ha demanat al navegador que la suprimisca.",
   "login.reset_delivery_hint":
     "Obri l’enllaç del correu per a continuar. Si no t’ha arribat, comprova la carpeta de correu brossa.",
   "login.reset_by_email_hint": "Rep un correu amb un enllaç per a triar una contrasenya nova.",

@@ -47,8 +47,8 @@ Para configurar el envío de estos enlaces, abre [Configuración del correo](ema
 
 Para iniciar sesión con otra dirección de correo, pulsa **Cambiar** junto a la dirección en la pantalla de inicio de sesión.
 
-Si Waitron no puede verificar tu passkey, puedes reintentarlo o elegir **Usar tu contraseña**
-para iniciar sesión. En la pantalla de contraseña, **¿Has olvidado tu contraseña?** solicita un
+En la pantalla de passkey, **Entrar con passkey** inicia la verificación y
+**Usar tu contraseña** abre la pantalla de contraseña. En la pantalla de contraseña, **¿Has olvidado tu contraseña?** solicita un
 correo con un enlace para elegir una nueva. La confirmación es la misma para todas las direcciones;
 no confirma que exista una cuenta ni que pueda acceder. Restablecer la contraseña no habilita una
 cuenta deshabilitada.

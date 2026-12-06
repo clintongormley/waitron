@@ -176,8 +176,13 @@ describe("linkAddress", () => {
   };
 
   it("draws a plain-http address as a link to it", () => {
-    const host = drawn("Open the box at http://waitron.local to use one.", "http://waitron.local");
-    expect(host.textContent).toBe("Open the box at http://waitron.local to use one.");
+    const host = drawn(
+      "Passkeys for the box at http://waitron.local cannot be used at this address.",
+      "http://waitron.local",
+    );
+    expect(host.textContent).toBe(
+      "Passkeys for the box at http://waitron.local cannot be used at this address.",
+    );
     expect(host.querySelector("a")?.getAttribute("href")).toBe("http://waitron.local");
   });
 

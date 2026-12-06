@@ -35,9 +35,9 @@ it("falls back to the English base for an unknown locale", () => {
   expect(t("action.save", "fr")).toBe("Save");
 });
 
-it("keeps the recommended address in a Valencian passkey refusal", () => {
+it("names the box address in a Valencian passkey refusal", () => {
   expect(codeMessage("passkey.wrong_address", "ca-ES-valencia", { address: "box.example" })).toBe(
-    "Les claus d’accés no es poden usar en esta adreça. Obri el servidor en box.example per a usar-ne una.",
+    "Les claus d’accés del servidor en box.example no es poden usar en esta adreça.",
   );
 });
 
@@ -82,14 +82,12 @@ it.each(["ca-ES", "ca-ES-valencia"])(
   },
 );
 
-it.each(["ca-ES", "ca-ES-valencia"])(
-  "names Device profiles when the current profile does not allow an action in %s",
-  (locale) => {
-    expect(codeMessage("device.forbidden_action", locale)).toContain(
-      t("nav.device_profiles", locale),
-    );
-  },
-);
+it.each([
+  ["ca-ES", "El perfil d’aquest dispositiu no permet aquesta acció."],
+  ["ca-ES-valencia", "El perfil d’este dispositiu no permet esta acció."],
+])("states what the current profile disallows in %s", (locale, message) => {
+  expect(codeMessage("device.forbidden_action", locale)).toBe(message);
+});
 
 it.each(["ca-ES", "ca-ES-valencia"])(
   "names the server's own Dashboard when a request comes from another page in %s",

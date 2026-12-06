@@ -9959,8 +9959,8 @@ describe("printer details window during a pending save", () => {
             )
             .toBe(
               locale === "en-GB"
-                ? "Check the printer's connection settings"
-                : "Revisa los ajustes de conexión de la impresora",
+                ? "The printer's connection settings are invalid."
+                : "Los ajustes de conexión de la impresora no son válidos.",
             );
           expect(save.disabled).toBe(false);
           void modal.requestClose("escape");
