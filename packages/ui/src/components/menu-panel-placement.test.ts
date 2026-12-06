@@ -17,9 +17,19 @@ async function placement(triggerTop = 140, triggerLeft = 100) {
   return {
     trigger,
     panel,
-    show(height: number, align: "start" | "end" = "start", from?: MenuPanelFrom) {
+    show(height: number, align: "start" | "end" = "start", from?: MenuPanelFrom, floor?: number) {
       panel.style.height = `${height}px`;
-      return placeMenuPanel(layer, panel, trigger, align, () => height, from);
+      return placeMenuPanel(
+        layer,
+        panel,
+        trigger,
+        align,
+        () => height,
+        from,
+        "above",
+        false,
+        floor,
+      );
     },
   };
 }
@@ -50,6 +60,19 @@ test.each([
     expect(panel.getBoundingClientRect().left).toBe(100);
     expect(panel.style.maxHeight).toBe(`${cap}px`);
     expect(panel.style.maxInlineSize).toBe("268px");
+  },
+);
+
+test.each([
+  { y: 140, floor: 120, height: 40, side: "above", top: 72, bottom: 112, cap: 58 },
+  { y: 90, floor: 200, height: 120, side: "bottom", top: 72, bottom: 192, cap: 120 },
+  { y: 90, floor: 200, height: 60, side: "below", top: 118, bottom: 178, cap: 74 },
+] as const)(
+  "keeps a $height px panel $side for an opener at $y above a floor at $floor",
+  async ({ y, floor, height, cap, ...expected }) => {
+    const { panel, show } = await placement(y);
+    expectPlacement(panel, show(height, "start", undefined, floor), expected);
+    expect(panel.style.maxHeight).toBe(`${cap}px`);
   },
 );
 
@@ -180,3 +203,174 @@ test.each([
     expectPlacement(panel, show(height, "start", { place, same: true }), expected);
   },
 );
+
+/** A 1000 × 600 window-sized layer whose order column starts at 600, with a row from 620 to 980
+ * at `rowTop`, `rowHeight` tall, its ⋮ 40 px square 10 px above its bottom, a 300 px panel and a
+ * floor at 560. */
+async function rowPlacement(rowTop: number, rowHeight = 100, rowLeft = 620) {
+  const layer = await mount(`<div style="position: fixed; top: 0; left: 0;
+    box-sizing: border-box; width: 1000px; height: 600px; padding: 0 0 0 600px;
+    --wt-space-2: 8px">
+    <section style="position: fixed; top: ${rowTop}px; left: ${rowLeft}px; width: 360px;
+      height: ${rowHeight}px"></section>
+    <button style="position: fixed; top: ${rowTop + rowHeight - 50}px; left: 930px;
+      width: 40px; height: 40px; padding: 0; border: 0; min-width: 0; min-height: 0"></button>
+    <div style="width: 300px"></div>
+  </div>`);
+  const row = layer.querySelector("section")!;
+  const trigger = layer.querySelector("button")!;
+  const panel = layer.querySelector("div")!;
+  return {
+    row,
+    panel,
+    show(height: number, from?: MenuPanelFrom) {
+      panel.style.height = `${height}px`;
+      return placeMenuPanel(
+        layer,
+        panel,
+        trigger,
+        "end",
+        () => height,
+        from,
+        "above",
+        false,
+        560,
+        row.getBoundingClientRect(),
+      );
+    },
+  };
+}
+
+/** The panel is clear of the row, above or below it or beside it, and above the floor's gap. */
+function expectClear(panel: HTMLElement, row: HTMLElement) {
+  const box = panel.getBoundingClientRect();
+  const clear = row.getBoundingClientRect();
+  const apart =
+    box.bottom <= clear.top - 8 || box.top >= clear.bottom + 8 || box.right <= clear.left - 8;
+  expect(apart, JSON.stringify({ box, clear })).toBe(true);
+  expect(box.bottom).toBeLessThanOrEqual(552);
+}
+
+test.each([
+  { rowTop: 100, height: 200, side: "beside", top: 100, bottom: 300, left: 312 },
+  { rowTop: 400, height: 200, side: "beside", top: 352, bottom: 552, left: 312 },
+  { rowTop: 200, height: 320, side: "beside", top: 200, bottom: 520, left: 312 },
+  { rowTop: 200, height: 400, side: "beside", top: 152, bottom: 552, left: 312 },
+] as const)(
+  "puts a $height px panel $side a row at $rowTop, never over it",
+  async ({ rowTop, height, left, ...expected }) => {
+    const { row, panel, show } = await rowPlacement(rowTop);
+    expectPlacement(panel, show(height), expected);
+    expect(panel.getBoundingClientRect().left).toBe(left);
+    expectClear(panel, row);
+  },
+);
+
+test.each([
+  { height: 200, side: "beside", top: 352, bottom: 552, left: 312 },
+  { height: 550, side: "beside", top: 8, bottom: 552, left: 312 },
+] as const)(
+  "ends a $height px panel above the floor's gap, $side a row starting below the floor",
+  async ({ height, left, ...expected }) => {
+    const { row, panel, show } = await rowPlacement(575, 40);
+    expectPlacement(panel, show(height), expected);
+    expect(panel.getBoundingClientRect().left).toBe(left);
+    expectClear(panel, row);
+  },
+);
+
+test("opens every step of a middle row beside it, so nothing moves between steps", async () => {
+  const { row, panel, show } = await rowPlacement(100);
+  const menu = show(150);
+  expectPlacement(panel, menu, { side: "beside", top: 100, bottom: 250 });
+  expect(panel.getBoundingClientRect().left).toBe(312);
+  expectClear(panel, row);
+  expectPlacement(panel, show(400, { place: menu!, same: false }), {
+    side: "beside",
+    top: 100,
+    bottom: 500,
+  });
+  expect(panel.getBoundingClientRect().left).toBe(312);
+  expectClear(panel, row);
+});
+
+test.each([
+  { rowTop: 230, side: "above", top: 22, bottom: 222 },
+  { rowTop: 100, side: "below", top: 208, bottom: 408 },
+] as const)(
+  "puts a panel $side a row at $rowTop with no room beside it where it fits",
+  async ({ rowTop, ...expected }) => {
+    const { row, panel, show } = await rowPlacement(rowTop, 100, 100);
+    expectPlacement(panel, show(200), expected);
+    expect(panel.getBoundingClientRect().left).toBe(670);
+    expectClear(panel, row);
+  },
+);
+
+test("places it as without the row when there is no room beside, above or below it", async () => {
+  const { panel, show } = await rowPlacement(200, 100, 100);
+  expectPlacement(panel, show(320), { side: "bottom", top: 232, bottom: 552 });
+});
+
+test.each([
+  {
+    name: "a step after a menu beside the row keeps its top",
+    rowTop: 200,
+    from: { side: "beside", top: 200, bottom: 520 },
+    same: false,
+    height: 300,
+    expected: { side: "beside", top: 200, bottom: 500 },
+  },
+  {
+    name: "a panel beside the row that grows past the floor moves up only as far as it must",
+    rowTop: 200,
+    from: { side: "beside", top: 200, bottom: 520 },
+    same: true,
+    height: 473,
+    expected: { side: "beside", top: 79, bottom: 552 },
+  },
+  {
+    name: "a panel beside the row that shrinks keeps its top",
+    rowTop: 200,
+    from: { side: "beside", top: 152, bottom: 552 },
+    same: true,
+    height: 200,
+    expected: { side: "beside", top: 152, bottom: 352 },
+  },
+  {
+    name: "a step after a menu below the row stays below it while it fits",
+    rowTop: 100,
+    from: { side: "below", top: 208, bottom: 408 },
+    same: false,
+    height: 300,
+    expected: { side: "below", top: 208, bottom: 508 },
+  },
+  {
+    name: "a panel below the row that grows past the floor moves beside it",
+    rowTop: 100,
+    from: { side: "below", top: 208, bottom: 508 },
+    same: true,
+    height: 400,
+    expected: { side: "beside", top: 100, bottom: 500 },
+  },
+  {
+    name: "a panel above the row that grows past the window's top moves beside it",
+    rowTop: 400,
+    from: { side: "above", top: 192, bottom: 392 },
+    same: true,
+    height: 473,
+    expected: { side: "beside", top: 79, bottom: 552 },
+  },
+  {
+    name: "a step after a menu held over the trigger is placed fresh, clear of the row",
+    rowTop: 400,
+    from: { side: "kept-top", top: 100, bottom: 400 },
+    same: false,
+    height: 200,
+    expected: { side: "beside", top: 352, bottom: 552 },
+  },
+] as const)("$name", async ({ rowTop, from, same, height, expected }) => {
+  const { row, panel, show } = await rowPlacement(rowTop);
+  expectPlacement(panel, show(height, { place: from, same }), expected);
+  expectClear(panel, row);
+});

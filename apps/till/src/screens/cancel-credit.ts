@@ -24,7 +24,7 @@ import {
   type TillCancelCreditDialog,
 } from "../widgets/cancel-credit-dialog.js";
 import { approverRefusal, type ApproverRefusal } from "../widgets/supervisor-override-dialog.js";
-import type { ServeLinesDetail } from "./till-table-order-screen.js";
+import type { ServeLinesDetail } from "./table-service-details.js";
 
 export interface CancelCreditHost {
   readonly api: TillApi;

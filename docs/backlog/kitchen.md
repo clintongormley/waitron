@@ -173,6 +173,7 @@ money and on discounted, set-menu, own-price and partly cancelled dishes.
 **2026-12-05 (A1762 PR 4b):** for a started dish Change… says the kitchen has started it, then
 offers The kitchen can change it (the Change dish window, every save sending `kitchenAgreed`) or
 Cancel it instead… (Cancel item, not asking again whether preparation started).
+**2026-12-06 (A1762 PR 5b-1):** Cancel it instead… now opens the Cancel sheet, still not asking again.
 
 **2026-11-25 (A1080, owner's answer B of 2026-10-25).** If the save encounters "already fired",
 it keeps checking the other affected dishes for "already started". Paid, served and already-sent

@@ -138,6 +138,18 @@ The sheet steps in place (a Back arrow at its top returns to the ⋮ sheet):
   it.
 - Everything else finishes on the tap (see 6).
 
+**2026-12-06 (A1762 PR 5b-1, as built for tables):** Back on the answers is named for the dish and
+reopens the dish's ⋮ sheet; an answer shows its amount only where the till can know it (none for a
+dish under a held discount, in a set menu, on a bill with a whole-bill percentage discount, when
+a share is not whole cents, or when the till does not hold the bill's summary at its lines' revision); after a changed read the sheet returns to the answers, its rows worked
+out again and each amount shown only where the bill's lines and its summary, read again, are at the
+revision the cancel's new read names. A refusal of the row's lines counts as a changed read only when
+the bill, read again, lists fewer of the row's dishes; otherwise the sheet stays as it was and says
+only "Request unsuccessful, please try again." (§6 keeps the step for other refusals). How many starts at one portion, as
+phone A does. Two differences from the frames are kept: the rows have the shared sheet's line under
+every answer (A1798, #5111) where the frames draw one above, and How many's number is the shared
+`wt-count-row`'s 18 / 600 where phone A has 16.
+
 ### 3. Discount (owner approved phones 3 and 4)
 
 - **How many**, as in Cancel;
@@ -244,6 +256,16 @@ the window beside the menu (a listed difference in 8b), unchanged by this design
 Note, 2 December 2026: on the wide till (above 480 px) the ⋮ sheet is in fact drawn as a floating
 412 px panel beside the dish's ⋮, from #4905 (A1771-1) on `main`, not from the bottom; Move to
 station and the which-part step follow it. Listed for the owner in A1762 PR 2's differences.
+
+Note, 6 December 2026: the panel, and every step after it, keeps off the dish's row. On a wide till
+the ⋮ panel opens beside the order column to the row's left, level with the row, moved up only as
+far as it must be to stay above Pay and Send; each step after it keeps the top of the one before,
+moved up only as far as it must be to fit. Every step is the same width, so all keep the same left
+edge; a taller step may sit higher than the one before it, and the steps after it stay there. With
+no room beside, it opens above the row where it fits, else below it above Pay and Send; with no room
+on any of those, it is placed as without the row. The owner chose the left side for middle dishes;
+the watcher cleared it for every row, to be shown to the owner before #5322 lands (A1762 PR 5b1,
+option (a)).
 
 ## Order of building
 

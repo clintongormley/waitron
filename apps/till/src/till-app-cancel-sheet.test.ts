@@ -1,0 +1,722 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import type { WtRowActions, WtStepSheet } from "@waitron/ui";
+import {
+  banner,
+  checkBill,
+  flush,
+  mountApp,
+  openPartyTable,
+  tabBill,
+  tabLine,
+} from "../test/party-app-fixture.js";
+import { openSentDetails } from "../test/open-sent-row.js";
+import type { AdjustmentReason } from "./api/payments-api.js";
+import { codeMessage } from "./i18n/codes.js";
+import type { CancelItemDetail } from "./screens/item-cancellation.js";
+import { adjustmentStubs, cancellationStubs, cancelReason } from "./widgets/test-helpers.js";
+import { row } from "./screens/till-table-order-screen.current-orders.test-helpers.js";
+import type { TillApp } from "./till-app.js";
+import type { TillCancelSheet } from "./widgets/cancel-sheet.js";
+import type { TillSentOrders } from "./widgets/sent-orders.js";
+
+const fired = "2026-09-28T19:50:00.000Z";
+const sentWine = {
+  ...tabLine,
+  stationId: "kitchen",
+  sentAt: fired,
+  firedAt: fired,
+  state: "queued" as const,
+};
+const orders = {
+  hasGroups: false,
+  nextDisplayNumber: 1,
+  retainedCourses: [],
+  revision: 1,
+  reminder: null,
+  groups: [],
+  ungrouped: [
+    row("line-1", "Vino", "1.000", {
+      kitchen: { stationId: "kitchen", movable: true, state: "queued", firedAt: fired },
+    }),
+  ],
+};
+
+async function tableWithSentWine(overrides: Record<string, unknown> = {}) {
+  const { el } = await mountApp({
+    getTabLines: vi.fn().mockResolvedValue({ lines: [sentWine], revision: 1 }),
+    readCurrentOrders: vi.fn().mockResolvedValue(orders),
+    ...cancellationStubs(),
+    ...adjustmentStubs(),
+    ...overrides,
+  });
+  await openPartyTable(el);
+  await flush(el);
+  return el;
+}
+
+const panelOf = (el: TillApp) =>
+  el
+    .shadowRoot!.querySelector("till-table-order-screen")!
+    .shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
+const cancelSheet = (el: TillApp) =>
+  el.shadowRoot!.querySelector<TillCancelSheet>("till-cancel-sheet");
+const stepSheet = (el: TillApp) =>
+  cancelSheet(el)!.shadowRoot!.querySelector<WtStepSheet>("wt-step-sheet")!;
+const dishSheetOpen = (el: TillApp) =>
+  panelOf(el)
+    .shadowRoot!.querySelector("li[data-open] [data-sent-more]")
+    ?.shadowRoot!.querySelector("[popover]")
+    ?.matches(":popover-open") === true;
+
+async function openCancelSheet(el: TillApp) {
+  await openSentDetails(panelOf(el), "line-1");
+  await flush(el);
+  await userEvent.click(
+    panelOf(el).shadowRoot!.querySelector<HTMLElement>("li[data-open] [data-sent-line-void]")!,
+  );
+  await expect.poll(() => cancelSheet(el)).not.toBeNull();
+  await cancelSheet(el)!.updateComplete;
+}
+/** The cancel read of a row, one kitchen component for each portion it names, its bill's state
+ * from `billStatus` when given. */
+function portionReads(billStatus?: () => "open" | "settled") {
+  const read = cancellationStubs().getCancellation;
+  return async (target: unknown, lineId: string, options?: { lineIds?: string[] }) => {
+    const one = await read(target, lineId);
+    return {
+      ...one,
+      context: {
+        ...one.context,
+        ...(billStatus === undefined ? {} : { billStatus: billStatus() }),
+        components: (options?.lineIds ?? [lineId]).map((id, i) => ({
+          ...one.context.components[0]!,
+          id: `kitchen-${i + 1}`,
+          lineId: id,
+        })),
+      },
+    };
+  };
+}
+/** What a screen's `cancel-item` event sends, from the table order screen. */
+function emitCancelItem(el: TillApp, detail: CancelItemDetail) {
+  el.shadowRoot!.querySelector("till-table-order-screen")!.dispatchEvent(
+    new CustomEvent("cancel-item", { detail, bubbles: true, composed: true }),
+  );
+}
+async function tapInSheet(el: TillApp, selector: string) {
+  await cancelSheet(el)!.updateComplete;
+  const control = cancelSheet(el)!.shadowRoot!.querySelector<HTMLElement>(selector);
+  expect(control, selector).not.toBeNull();
+  await userEvent.click(control!);
+  await flush(el);
+}
+
+afterEach(async () => {
+  await page.viewport(1280, 900);
+});
+
+describe("a table's sent dish cancels in a step sheet", () => {
+  it("opens from Cancel… in the dish's ⋮ sheet, named for the dish, and Back reopens the ⋮ sheet", async () => {
+    await page.viewport(1280, 800);
+    const el = await tableWithSentWine();
+    await openSentDetails(panelOf(el), "line-1");
+    await flush(el);
+    await userEvent.click(
+      panelOf(el).shadowRoot!.querySelector<HTMLElement>("li[data-open] [data-sent-line-void]")!,
+    );
+    await expect.poll(() => cancelSheet(el)).not.toBeNull();
+    await cancelSheet(el)!.updateComplete;
+    expect(el.shadowRoot!.querySelector("till-cancel-item-dialog")).toBeNull();
+    expect(cancelSheet(el)!.backLabel).toBe("Vino");
+    expect(cancelSheet(el)!.anchor).toBe(
+      panelOf(el).shadowRoot!.querySelector("li[data-open] [data-sent-more]"),
+    );
+    await expect.poll(() => dishSheetOpen(el)).toBe(false);
+
+    await userEvent.click(stepSheet(el).shadowRoot!.querySelector<HTMLElement>("[part='back']")!);
+    await flush(el);
+    expect(cancelSheet(el)).toBeNull();
+    await expect.poll(() => dishSheetOpen(el)).toBe(true);
+    expect(
+      panelOf(el).shadowRoot!.querySelector("li[data-open] [data-sent-line-void]"),
+    ).not.toBeNull();
+  });
+
+  it("asks no started question after Cancel it instead…, and Back reopens the dish's ⋮ sheet", async () => {
+    await page.viewport(1280, 800);
+    const el = await tableWithSentWine();
+    // What Cancel it instead… on the Change dish window's started step sends, the dish's row open.
+    await openSentDetails(panelOf(el), "line-1");
+    emitCancelItem(el, { lineId: "line-1", preparationStarted: true });
+    await expect.poll(() => cancelSheet(el)).not.toBeNull();
+    const sheet = cancelSheet(el)!;
+    await sheet.updateComplete;
+    expect(sheet.preparationStarted).toBe(true);
+    expect(sheet.shadowRoot!.querySelector("[data-started]")).toBeNull();
+    expect(sheet.shadowRoot!.querySelector('[data-answer="table.sent_not_started"]')).toBeNull();
+    expect(
+      [...sheet.shadowRoot!.querySelectorAll("[data-answer]")].map((one) =>
+        one.getAttribute("data-answer"),
+      ),
+    ).toEqual(["cancel.started_charge", "cancel.started_no_charge"]);
+
+    await userEvent.click(stepSheet(el).shadowRoot!.querySelector<HTMLElement>("[part='back']")!);
+    await flush(el);
+    expect(cancelSheet(el)).toBeNull();
+    await expect.poll(() => dishSheetOpen(el)).toBe(true);
+  });
+
+  it("keeps a tall step above the order's Pay and Send at 1280 × 800", async () => {
+    await page.viewport(1280, 800);
+    const reasons = ["Entry error", "Sold out", "Guest changed", "Not served", "Other"].map(
+      (name, i) => ({ ...cancelReason, id: `reason-${i}`, name }),
+    );
+    const el = await tableWithSentWine({
+      listAdjustmentReasons: vi.fn().mockResolvedValue(reasons),
+    });
+    await openCancelSheet(el);
+    await tapInSheet(el, '[data-answer="cancel.started_charge"]');
+    await expect
+      .poll(() => cancelSheet(el)!.shadowRoot!.querySelectorAll("[data-reason]").length)
+      .toBe(5);
+    const foot = el
+      .shadowRoot!.querySelector("till-table-order-screen")!
+      .shadowRoot!.querySelector("[data-order-foot-bar]")!;
+    const panel = stepSheet(el).shadowRoot!.querySelector(".sheet")!;
+    // From the reasons arriving to their placement a frame later, and after it.
+    for (let frame = 0; frame < 4; frame += 1) {
+      expect(panel.getBoundingClientRect().bottom, `frame ${frame}`).toBeLessThanOrEqual(
+        foot.getBoundingClientRect().top,
+      );
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+  });
+
+  it.each([800, 560])(
+    "keeps the dish's ⋮ sheet and every Cancel step off the dish's row at 1280 × %i",
+    async (height) => {
+      await page.viewport(1280, height);
+      const reasons = ["Entry error", "Sold out", "Guest changed", "Not served", "Other"].map(
+        (name, i) => ({ ...cancelReason, id: `reason-${i}`, name }),
+      );
+      const el = await tableWithSentWine({
+        listAdjustmentReasons: vi.fn().mockResolvedValue(reasons),
+      });
+      const foot = el
+        .shadowRoot!.querySelector("till-table-order-screen")!
+        .shadowRoot!.querySelector("[data-order-foot-bar]")!;
+      const dishRow = () => panelOf(el).shadowRoot!.querySelector("li[data-open]")!;
+      const expectOffRow = async (step: string, panel: Element) => {
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        const box = panel.getBoundingClientRect();
+        const row = dishRow().getBoundingClientRect();
+        const off = box.bottom <= row.top || box.top >= row.bottom || box.right <= row.left;
+        expect(off, `${step}: ${JSON.stringify({ box, row })}`).toBe(true);
+        expect(box.bottom, step).toBeLessThanOrEqual(foot.getBoundingClientRect().top);
+      };
+      const more = (await openSentDetails(panelOf(el), "line-1")) as WtRowActions;
+      await expectOffRow(
+        "menu",
+        more.shadowRoot!.querySelector("wt-step-sheet")!.shadowRoot!.querySelector(".sheet")!,
+      );
+      await userEvent.click(
+        panelOf(el).shadowRoot!.querySelector<HTMLElement>("li[data-open] [data-sent-line-void]")!,
+      );
+      await expect.poll(() => cancelSheet(el)).not.toBeNull();
+      await cancelSheet(el)!.updateComplete;
+      const panel = stepSheet(el).shadowRoot!.querySelector(".sheet")!;
+      await expectOffRow("answers", panel);
+      await tapInSheet(el, '[data-answer="cancel.started_charge"]');
+      await expect
+        .poll(() => cancelSheet(el)!.shadowRoot!.querySelectorAll("[data-reason]").length)
+        .toBe(5);
+      await expectOffRow("why", panel);
+    },
+  );
+
+  // line-3 is a middle row, line-9 a low row whose every step would also fit above it.
+  it.each(["line-3", "line-9"])(
+    "opens the ⋮ sheet and every Cancel step of %s to its left, at one left edge, at 1280 × 800",
+    async (opened) => {
+      await page.viewport(1280, 800);
+      const reasons = ["Entry error", "Sold out", "Guest changed", "Not served", "Other"].map(
+        (name, i) => ({ ...cancelReason, id: `reason-${i}`, name }),
+      );
+      const ids = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `line-${n}`);
+      const el = await tableWithSentWine({
+        getTabLines: vi.fn().mockResolvedValue({
+          lines: ids.map((id, i) => ({ ...sentWine, id, lineNo: i + 1 })),
+          revision: 1,
+        }),
+        readCurrentOrders: vi.fn().mockResolvedValue({
+          ...orders,
+          ungrouped: ids.map((id, i) =>
+            row(id, "Vino", "1.000", {
+              lineNo: i + 1,
+              kitchen: { stationId: "kitchen", movable: true, state: "queued", firedAt: fired },
+            }),
+          ),
+        }),
+        listAdjustmentReasons: vi.fn().mockResolvedValue(reasons),
+      });
+      const foot = el
+        .shadowRoot!.querySelector("till-table-order-screen")!
+        .shadowRoot!.querySelector("[data-order-foot-bar]")!;
+      const lefts: number[] = [];
+      const expectLeft = async (step: string, panel: Element) => {
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        const box = panel.getBoundingClientRect();
+        const dish = panelOf(el)
+          .shadowRoot!.querySelector("li[data-open]")!
+          .getBoundingClientRect();
+        expect(box.right, `${step}: ${JSON.stringify({ box, dish })}`).toBeLessThanOrEqual(
+          dish.left,
+        );
+        expect(box.bottom, step).toBeLessThanOrEqual(foot.getBoundingClientRect().top);
+        lefts.push(box.left);
+      };
+      const more = (await openSentDetails(panelOf(el), opened)) as WtRowActions;
+      await expectLeft(
+        "menu",
+        more.shadowRoot!.querySelector("wt-step-sheet")!.shadowRoot!.querySelector(".sheet")!,
+      );
+      await userEvent.click(
+        panelOf(el).shadowRoot!.querySelector<HTMLElement>("li[data-open] [data-sent-line-void]")!,
+      );
+      await expect.poll(() => cancelSheet(el)).not.toBeNull();
+      await cancelSheet(el)!.updateComplete;
+      const panel = stepSheet(el).shadowRoot!.querySelector(".sheet")!;
+      await expectLeft("answers", panel);
+      await tapInSheet(el, '[data-answer="cancel.started_charge"]');
+      await expect
+        .poll(() => cancelSheet(el)!.shadowRoot!.querySelectorAll("[data-reason]").length)
+        .toBe(5);
+      await expectLeft("why", panel);
+      expect(new Set(lefts).size, JSON.stringify(lefts)).toBe(1);
+    },
+  );
+
+  it("gives the dish's ⋮ sheet the order's Pay and Send to stay above", async () => {
+    await page.viewport(1280, 800);
+    const el = await tableWithSentWine();
+    const more = (await openSentDetails(panelOf(el), "line-1")) as WtRowActions;
+    const foot = el
+      .shadowRoot!.querySelector("till-table-order-screen")!
+      .shadowRoot!.querySelector("[data-order-foot-bar]");
+    expect(foot).not.toBeNull();
+    expect(more.floor).toBe(foot);
+  });
+
+  it("closes on Escape, cancelling nothing", async () => {
+    const el = await tableWithSentWine();
+    await openSentDetails(panelOf(el), "line-1");
+    await userEvent.click(
+      panelOf(el).shadowRoot!.querySelector<HTMLElement>("li[data-open] [data-sent-line-void]")!,
+    );
+    await expect.poll(() => cancelSheet(el)).not.toBeNull();
+    await cancelSheet(el)!.updateComplete;
+    await userEvent.keyboard("{Escape}");
+    await flush(el);
+    expect(cancelSheet(el)).toBeNull();
+  });
+
+  it.each(["before", "after"] as const)(
+    "sends No reason tapped while the reasons load, the list arriving %s the refusal",
+    async (order) => {
+      let release!: (reasons: AdjustmentReason[]) => void;
+      const listAdjustmentReasons = vi.fn(
+        () => new Promise<AdjustmentReason[]>((resolve) => (release = resolve)),
+      );
+      let refuse!: (error: unknown) => void;
+      const cancelItem = vi.fn<(...args: unknown[]) => Promise<unknown>>(
+        () => new Promise((_resolve, reject) => (refuse = reject)),
+      );
+      const el = await tableWithSentWine({ listAdjustmentReasons, cancelItem });
+      await openCancelSheet(el);
+      await tapInSheet(el, '[data-answer="cancel.started_charge"]');
+      await expect.poll(() => listAdjustmentReasons.mock.calls.length).toBe(1);
+      await tapInSheet(el, "[data-no-reason]");
+
+      await expect.poll(() => cancelItem.mock.calls.length).toBe(1);
+      expect(cancelItem.mock.calls[0]![2]).toMatchObject({ outcome: "keep_charge" });
+      expect(cancelItem.mock.calls[0]![2]).not.toHaveProperty("reasonId");
+      if (order === "before") release([cancelReason]);
+      refuse({ code: "server.internal" });
+      await flush(el);
+      if (order === "after") release([cancelReason]);
+      await flush(el);
+      await cancelSheet(el)!.updateComplete;
+      expect(stepSheet(el).message).toBe(codeMessage("server.internal"));
+      expect(stepSheet(el).busy).toBe(false);
+      const sheet = cancelSheet(el)!.shadowRoot!;
+      expect(sheet.querySelector("[data-reasons-retry]")!.hasAttribute("busy")).toBe(false);
+      expect(sheet.querySelector("[data-no-reason]")!.hasAttribute("busy")).toBe(false);
+    },
+  );
+
+  it("works the amounts out again from the bill read again after a changed read", async () => {
+    let changed = false;
+    const cancelItem = vi.fn(async () => {
+      changed = true;
+      throw { code: "tab.cancel_context_changed" };
+    });
+    const getTabLines = vi.fn(async () => ({
+      lines: [{ ...sentWine, unitPriceGross: changed ? "24.00" : "30.00" }],
+      revision: changed ? 2 : 1,
+    }));
+    const read = cancellationStubs().getCancellation;
+    let reads = 0;
+    const getCancellation = vi.fn(async (...args: [unknown, string]) => {
+      reads += 1;
+      return { ...(await read(...args)), revision: 2 + reads, billRevision: reads };
+    });
+    const getPartyBills = vi.fn(async () => [{ ...tabBill, revision: changed ? 2 : 1 }, checkBill]);
+    const el = await tableWithSentWine({ cancelItem, getCancellation, getTabLines, getPartyBills });
+    await openCancelSheet(el);
+    const amount = () =>
+      cancelSheet(el)!
+        .shadowRoot!.querySelector('[data-answer="cancel.started_no_charge"]')!
+        .getAttribute("amount");
+    expect(amount()).toBe("−€30.00");
+
+    await tapInSheet(el, '[data-answer="cancel.started_charge"]');
+    await tapInSheet(el, "[data-no-reason]");
+    await expect.poll(() => stepSheet(el).message).toBe(codeMessage("tab.cancel_context_changed"));
+    await cancelSheet(el)!.updateComplete;
+    expect(amount()).toBe("−€24.00");
+  });
+
+  it("shows no amount on opening while the bill's summary is not held", async () => {
+    const el = await tableWithSentWine({
+      getPartyBills: vi.fn(async () => {
+        throw { code: "server.internal" };
+      }),
+    });
+    await openCancelSheet(el);
+    const answer = cancelSheet(el)!.shadowRoot!.querySelector(
+      '[data-answer="cancel.started_no_charge"]',
+    )!;
+    expect(cancelSheet(el)!.amounts).toBeUndefined();
+    expect(answer.getAttribute("amount")).toBe("");
+  });
+
+  it("shows no amount on opening while the bill's summary held is older than its lines", async () => {
+    const el = await tableWithSentWine({
+      getTabLines: vi.fn().mockResolvedValue({ lines: [sentWine], revision: 2 }),
+      getPartyBills: vi.fn().mockResolvedValue([{ ...tabBill, revision: 1 }, checkBill]),
+    });
+    await openCancelSheet(el);
+    const answer = cancelSheet(el)!.shadowRoot!.querySelector(
+      '[data-answer="cancel.started_no_charge"]',
+    )!;
+    expect(cancelSheet(el)!.amounts).toBeUndefined();
+    expect(answer.getAttribute("amount")).toBe("");
+  });
+
+  // After the change the cancel reads revision 3; an edit landing between the reads leaves the
+  // bill's lines or its summary at revision 2.
+  it.each([
+    ["the bill's summary cannot be read again", 3, "fails"],
+    ["the bill's lines were read before a later edit", 2, 3],
+    ["the bill's summary was read before a later edit", 3, 2],
+  ] as const)("shows no amount after a changed read when %s", async (_, linesRevision, bills) => {
+    let changed = false;
+    const cancelItem = vi.fn(async () => {
+      changed = true;
+      throw { code: "tab.cancel_context_changed" };
+    });
+    const getTabLines = vi.fn(async () => ({
+      lines: [{ ...sentWine, unitPriceGross: changed ? "24.00" : "30.00" }],
+      revision: changed ? linesRevision : 1,
+    }));
+    const getPartyBills = vi.fn(async () => {
+      if (changed && bills === "fails") throw { code: "server.internal" };
+      return [{ ...tabBill, revision: changed ? bills : 1 }, checkBill];
+    });
+    const read = cancellationStubs().getCancellation;
+    let reads = 0;
+    const getCancellation = vi.fn(async (...args: [unknown, string]) => {
+      reads += 1;
+      return {
+        ...(await read(...args)),
+        revision: 2 + reads,
+        billRevision: reads === 1 ? 1 : 3,
+      };
+    });
+    const el = await tableWithSentWine({
+      cancelItem,
+      getCancellation,
+      getTabLines,
+      getPartyBills,
+    });
+    await openCancelSheet(el);
+    const amount = () =>
+      cancelSheet(el)!
+        .shadowRoot!.querySelector('[data-answer="cancel.started_no_charge"]')!
+        .getAttribute("amount");
+    expect(amount()).toBe("−€30.00");
+
+    await tapInSheet(el, '[data-answer="cancel.started_charge"]');
+    await tapInSheet(el, "[data-no-reason]");
+    await expect.poll(() => stepSheet(el).message).toBe(codeMessage("tab.cancel_context_changed"));
+    await cancelSheet(el)!.updateComplete;
+    expect(getCancellation).toHaveBeenCalledTimes(2);
+    expect(cancelSheet(el)!.amounts).toBeUndefined();
+    expect(amount()).toBe("");
+  });
+
+  it.each(["still lists every portion of the row", "cannot be read again"] as const)(
+    "keeps the row as it was on a refusal of its lines when the bill %s, saying only that the request failed",
+    async (after) => {
+      const line2 = { ...sentWine, id: "line-2", lineNo: 2 };
+      let refused = false;
+      const unread = () => refused && after === "cannot be read again";
+      const getTabLines = vi.fn(async () => {
+        if (unread()) throw { code: "server.internal" };
+        return { lines: [sentWine, line2], revision: 1 };
+      });
+      const readCurrentOrders = vi.fn(async () => {
+        if (unread()) throw { code: "server.internal" };
+        return {
+          ...orders,
+          ungrouped: [...orders.ungrouped, row("line-2", "Vino", "1.000", { lineNo: 2 })],
+        };
+      });
+      const cancelItem = vi.fn(async () => {
+        refused = true;
+        throw { code: "management.request_invalid", field: "lineIds" };
+      });
+      const getCancellation = vi.fn(portionReads());
+      const el = await tableWithSentWine({
+        getTabLines,
+        readCurrentOrders,
+        getCancellation,
+        cancelItem,
+      });
+      emitCancelItem(el, { lineId: "line-1", lineIds: ["line-1", "line-2"] });
+      await expect.poll(() => cancelSheet(el)).not.toBeNull();
+      await tapInSheet(el, '[data-answer="cancel.started_charge"]');
+      await tapInSheet(el, "[data-no-reason]");
+
+      await expect.poll(() => stepSheet(el).message).toBe(codeMessage("server.internal"));
+      expect(readCurrentOrders.mock.calls.length).toBeGreaterThan(1);
+      expect(getCancellation).toHaveBeenCalledTimes(1);
+      const sheet = cancelSheet(el)!;
+      await sheet.updateComplete;
+      expect(stepSheet(el).busy).toBe(false);
+      expect(sheet.lineId).toBe("line-1");
+      expect(sheet.lineIds).toEqual(["line-1", "line-2"]);
+      expect(sheet.shadowRoot!.querySelector("[data-no-reason]")).not.toBeNull();
+    },
+  );
+
+  it("leaves out a portion moved to another bill when it reads a refused row again", async () => {
+    const line2 = { ...sentWine, id: "line-2", lineNo: 2 };
+    const line3 = { ...sentWine, id: "line-3", lineNo: 3 };
+    let moved = false;
+    const getTabLines = vi.fn(async () => ({
+      lines: moved ? [sentWine, line2] : [sentWine, line2, line3],
+      revision: moved ? 2 : 1,
+    }));
+    const readCurrentOrders = vi.fn(async () => ({
+      ...orders,
+      ungrouped: [
+        ...orders.ungrouped,
+        row("line-2", "Vino", "1.000", { lineNo: 2 }),
+        row("line-3", "Vino", "1.000", {
+          lineNo: moved ? 1 : 3,
+          workingOrderId: moved ? "wo-check" : "wo-4",
+        }),
+      ],
+    }));
+    const cancelItem = vi.fn(async () => {
+      moved = true;
+      throw { code: "management.request_invalid", field: "lineIds" };
+    });
+    const getCancellation = vi.fn(portionReads());
+    const el = await tableWithSentWine({
+      getTabLines,
+      readCurrentOrders,
+      getCancellation,
+      cancelItem,
+    });
+    emitCancelItem(el, { lineId: "line-1", lineIds: ["line-1", "line-2", "line-3"] });
+    await expect.poll(() => cancelSheet(el)).not.toBeNull();
+    await tapInSheet(el, '[data-answer="cancel.started_charge"]');
+    await tapInSheet(el, "[data-no-reason]");
+
+    await expect.poll(() => stepSheet(el).message).toBe(codeMessage("tab.cancel_context_changed"));
+    expect(getCancellation).toHaveBeenLastCalledWith(expect.anything(), "line-1", {
+      signal: expect.any(AbortSignal),
+      lineIds: ["line-1", "line-2"],
+    });
+    expect(cancelSheet(el)!.lineIds).toEqual(["line-1", "line-2"]);
+  });
+
+  it("takes a refusal of a row's lines as the dish having changed when the bill lists fewer of its portions, and offers what is left afresh", async () => {
+    const line2 = { ...sentWine, id: "line-2", lineNo: 2 };
+    let cancelledElsewhere = false;
+    const getTabLines = vi.fn(async () => ({
+      lines: cancelledElsewhere ? [line2] : [sentWine, line2],
+      revision: cancelledElsewhere ? 2 : 1,
+    }));
+    const getCancellation = vi.fn(portionReads());
+    const cancelItem = vi.fn(async () => {
+      cancelledElsewhere = true;
+      throw { code: "management.request_invalid", field: "lineIds" };
+    });
+    const el = await tableWithSentWine({
+      getTabLines,
+      getCancellation,
+      cancelItem,
+      readCurrentOrders: vi.fn(async () => ({
+        ...orders,
+        ungrouped: [
+          ...(cancelledElsewhere ? [] : orders.ungrouped),
+          row("line-2", "Vino", "1.000", { lineNo: 2 }),
+        ],
+      })),
+    });
+    emitCancelItem(el, { lineId: "line-1", lineIds: ["line-1", "line-2"] });
+    await expect.poll(() => cancelSheet(el)).not.toBeNull();
+    await cancelSheet(el)!.updateComplete;
+    expect(cancelSheet(el)!.shadowRoot!.querySelector("wt-count-row")!.max).toBe(2);
+
+    await tapInSheet(el, '[data-answer="cancel.started_charge"]');
+    await tapInSheet(el, "[data-no-reason]");
+    await expect.poll(() => stepSheet(el).message).toBe(codeMessage("tab.cancel_context_changed"));
+    expect(getCancellation).toHaveBeenLastCalledWith(expect.anything(), "line-2", {
+      signal: expect.any(AbortSignal),
+    });
+    const sheet = cancelSheet(el)!;
+    await sheet.updateComplete;
+    expect(sheet.lineId).toBe("line-2");
+    expect(sheet.lineIds).toBeUndefined();
+    expect(sheet.shadowRoot!.querySelector("wt-count-row")).toBeNull();
+    expect(sheet.shadowRoot!.querySelector('[data-answer="cancel.started_charge"]')).not.toBeNull();
+  });
+
+  it("closes on a refusal of a row's lines once none of its dishes is left, saying the dish changed", async () => {
+    const line2 = { ...sentWine, id: "line-2", lineNo: 2 };
+    let cancelledElsewhere = false;
+    const getTabLines = vi.fn(async () => ({
+      lines: cancelledElsewhere ? [] : [sentWine, line2],
+      revision: cancelledElsewhere ? 2 : 1,
+    }));
+    const cancelItem = vi.fn(async () => {
+      cancelledElsewhere = true;
+      throw { code: "management.request_invalid", field: "lineIds" };
+    });
+    const { getCancellation } = cancellationStubs();
+    const el = await tableWithSentWine({
+      getTabLines,
+      getCancellation,
+      cancelItem,
+      readCurrentOrders: vi.fn(async () => ({
+        ...orders,
+        ungrouped: cancelledElsewhere
+          ? []
+          : [...orders.ungrouped, row("line-2", "Vino", "1.000", { lineNo: 2 })],
+      })),
+    });
+    emitCancelItem(el, { lineId: "line-1", lineIds: ["line-1", "line-2"] });
+    await expect.poll(() => cancelSheet(el)).not.toBeNull();
+    await tapInSheet(el, '[data-answer="cancel.started_charge"]');
+    await tapInSheet(el, "[data-no-reason]");
+    await expect.poll(() => cancelSheet(el)).toBeNull();
+    expect(banner(el)?.textContent).toContain(codeMessage("tab.cancel_context_changed"));
+    expect(getCancellation).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps a paid bill's dish on a changed read, though the bill's lines cannot be read", async () => {
+    const read = cancellationStubs().getCancellation;
+    const getCancellation = vi.fn(async (...args: [unknown, string]) => {
+      const one = await read(...args);
+      return { ...one, context: { ...one.context, billStatus: "settled" as const } };
+    });
+    const el = await tableWithSentWine({
+      getTabLines: vi.fn().mockRejectedValue({ code: "working_order.not_open" }),
+      getCancellation,
+      cancelItem: vi.fn().mockRejectedValue({ code: "tab.cancel_context_changed" }),
+    });
+    emitCancelItem(el, { lineId: "line-1" });
+    await expect.poll(() => cancelSheet(el)).not.toBeNull();
+    await tapInSheet(el, '[data-answer="cancel.paid_still_charge"]');
+    await tapInSheet(el, "[data-no-reason]");
+    await expect.poll(() => stepSheet(el).message).toBe(codeMessage("tab.cancel_context_changed"));
+    expect(getCancellation).toHaveBeenCalledTimes(2);
+    expect(getCancellation).toHaveBeenLastCalledWith(expect.anything(), "line-1", {
+      signal: expect.any(AbortSignal),
+    });
+    expect(cancelSheet(el)!.lineId).toBe("line-1");
+  });
+
+  it("keeps every dish of a row on a changed read once its bill is paid and only Current orders lists them", async () => {
+    let paid = false;
+    const getTabLines = vi.fn(async () => {
+      if (paid) throw { code: "working_order.not_open" };
+      return { lines: [sentWine, { ...sentWine, id: "line-2", lineNo: 2 }], revision: 1 };
+    });
+    const getCancellation = vi.fn(portionReads(() => (paid ? "settled" : "open")));
+    const el = await tableWithSentWine({
+      getTabLines,
+      getCancellation,
+      cancelItem: vi.fn(async () => {
+        paid = true;
+        throw { code: "tab.cancel_context_changed" };
+      }),
+      readCurrentOrders: vi.fn().mockResolvedValue({
+        ...orders,
+        ungrouped: [...orders.ungrouped, row("line-2", "Vino", "1.000", { lineNo: 2 })],
+      }),
+    });
+    emitCancelItem(el, { lineId: "line-1", lineIds: ["line-1", "line-2"] });
+    await expect.poll(() => cancelSheet(el)).not.toBeNull();
+    await tapInSheet(el, '[data-answer="cancel.started_charge"]');
+    await tapInSheet(el, "[data-no-reason]");
+    await expect.poll(() => stepSheet(el).message).toBe(codeMessage("tab.cancel_context_changed"));
+    expect(getCancellation).toHaveBeenLastCalledWith(expect.anything(), "line-1", {
+      signal: expect.any(AbortSignal),
+      lineIds: ["line-1", "line-2"],
+    });
+    expect(cancelSheet(el)!.lineIds).toEqual(["line-1", "line-2"]);
+  });
+
+  it("keeps a paid row's dishes on a changed read when Current orders cannot be read again", async () => {
+    let paid = false;
+    const getTabLines = vi.fn(async () => {
+      if (paid) throw { code: "working_order.not_open" };
+      return { lines: [sentWine, { ...sentWine, id: "line-2", lineNo: 2 }], revision: 1 };
+    });
+    const twoDishes = {
+      ...orders,
+      ungrouped: [...orders.ungrouped, row("line-2", "Vino", "1.000", { lineNo: 2 })],
+    };
+    const getCancellation = vi.fn(portionReads(() => (paid ? "settled" : "open")));
+    const el = await tableWithSentWine({
+      getTabLines,
+      getCancellation,
+      cancelItem: vi.fn(async () => {
+        paid = true;
+        throw { code: "tab.cancel_context_changed" };
+      }),
+      readCurrentOrders: vi.fn(async () => {
+        if (paid) throw { code: "server.internal" };
+        return twoDishes;
+      }),
+    });
+    emitCancelItem(el, { lineId: "line-1", lineIds: ["line-1", "line-2"] });
+    await expect.poll(() => cancelSheet(el)).not.toBeNull();
+    await tapInSheet(el, '[data-answer="cancel.started_charge"]');
+    await tapInSheet(el, "[data-no-reason]");
+    await expect.poll(() => stepSheet(el).message).toBe(codeMessage("tab.cancel_context_changed"));
+    expect(getCancellation).toHaveBeenLastCalledWith(expect.anything(), "line-1", {
+      signal: expect.any(AbortSignal),
+      lineIds: ["line-1", "line-2"],
+    });
+    expect(cancelSheet(el)!.lineIds).toEqual(["line-1", "line-2"]);
+  });
+});
