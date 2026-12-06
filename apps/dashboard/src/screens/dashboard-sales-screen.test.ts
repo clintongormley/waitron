@@ -1056,13 +1056,21 @@ describe("dashboard-sales-screen accountant workbook", () => {
 
   it("resets a historic report and its accountant download to the box's fresh business day", async () => {
     setLocale("en-GB");
+    let answerOverview!: (value: SalesOverview) => void;
+    const pendingOverview = new Promise<SalesOverview>((resolve) => (answerOverview = resolve));
     const getSalesOverview = vi
       .fn()
       .mockResolvedValueOnce(overview("2026-09-26"))
-      .mockResolvedValue(overview("2026-09-28"));
+      .mockReturnValue(pendingOverview);
     const downloadAccountantExport = vi.fn().mockResolvedValue(new Blob());
+    const printCategorySales = vi.fn().mockResolvedValue({});
     catchDownloads();
-    const api = stubApi({ getSalesOverview, downloadAccountantExport });
+    const api = stubApi({
+      getSalesOverview,
+      downloadAccountantExport,
+      getReportPrinters: vi.fn().mockResolvedValue([{ id: "bar", name: "Bar printer" }]),
+      printCategorySales,
+    });
     const el = await mount(api, true);
 
     const choose = async (choice: string) => {
@@ -1083,6 +1091,17 @@ describe("dashboard-sales-screen accountant workbook", () => {
       .poll(() => vi.mocked(api.getSalesPeriod).mock.lastCall)
       .toEqual(["2026-08-01", "2026-08-29"]);
     await choose("This business day");
+    await expect.poll(() => getSalesOverview.mock.calls.length).toBe(2);
+    await el.updateComplete;
+    const printButton = el.shadowRoot!.querySelector<WtButton>("[data-test=print-categories]")!;
+    button(el)!.click();
+    printButton.click();
+    expect.soft(downloadAccountantExport).not.toHaveBeenCalled();
+    expect.soft(printCategorySales).not.toHaveBeenCalled();
+    expect.soft(button(el)!.disabled).toBe(true);
+    expect.soft(printButton.disabled).toBe(true);
+
+    answerOverview(overview("2026-09-28"));
     await expect.poll(() => vi.mocked(api.getDailyClose).mock.lastCall).toEqual(["2026-09-28"]);
     expect(getSalesOverview).toHaveBeenCalledTimes(2);
     expect(dateRange.textContent).toContain("28 Sept 2026");
@@ -1094,6 +1113,14 @@ describe("dashboard-sales-screen accountant workbook", () => {
     );
     button(el)!.click();
     expect(downloadAccountantExport).toHaveBeenCalledWith({ from: "2026-09-28", to: "2026-09-28" });
+    printButton.click();
+    expect(printCategorySales).toHaveBeenCalledWith({
+      from: "2026-09-28",
+      to: "2026-09-28",
+      mode: "at_time_of_sale",
+      extrasIntoDish: false,
+      printerId: "bar",
+    });
   });
 
   it("offers one accountant download and explains the deferred tab's trading dates", async () => {
