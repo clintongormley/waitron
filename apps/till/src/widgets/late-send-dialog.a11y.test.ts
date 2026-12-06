@@ -8,6 +8,8 @@ import {
 } from "./test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import "./late-send-dialog.js";
+import "./station-choice-dialog.js";
+import type { TillStationChoiceDialog } from "./station-choice-dialog.js";
 import type { TillLateSendDialog } from "./late-send-dialog.js";
 
 afterEach(() => {
@@ -127,21 +129,27 @@ describe("till-late-send-dialog's buttons by width", () => {
     return [...el.shadowRoot!.querySelectorAll<HTMLElement>('[slot="footer"] wt-button')].map(
       (button) => {
         const box = button.getBoundingClientRect();
-        return { top: Math.round(box.top), left: box.left, right: box.right };
+        return {
+          top: Math.round(box.top),
+          left: box.left,
+          right: box.right,
+          agreed: button.hasAttribute("data-late-agreed"),
+        };
       },
     );
   };
 
-  it("stacks the four buttons on a 390px phone, each across the window", async () => {
+  it("stacks the four buttons on a 390px phone, the agreement on top, each across the window", async () => {
     const boxes = await tops(390);
     expect(boxes).toHaveLength(4);
     for (const [index, box] of boxes.entries()) {
-      if (index > 0) expect(box.top).toBeGreaterThan(boxes[index - 1]!.top);
+      if (index > 0) expect(box.top).toBeLessThan(boxes[index - 1]!.top);
       expect(box.left).toBe(boxes[0]!.left);
       expect(box.right).toBe(boxes[0]!.right);
       expect(box.left).toBeGreaterThanOrEqual(0);
       expect(box.right).toBeLessThanOrEqual(390);
     }
+    expect(boxes.map((box) => box.agreed)).toEqual([false, false, false, true]);
   });
 
   it("keeps them on one row on a wide screen", async () => {
@@ -177,4 +185,32 @@ describe("till-late-send-dialog on a 390px phone", () => {
       }
     },
   );
+});
+
+describe("till-late-send-dialog's width on a 390px phone", () => {
+  afterEach(resetPage);
+
+  const windowWidth = (el: HTMLElement) =>
+    el
+      .shadowRoot!.querySelector("wt-dialog")!
+      .shadowRoot!.querySelector("dialog")!
+      .getBoundingClientRect().width;
+
+  it("is as wide as the till's station choice window, whatever its words", async () => {
+    await pageAt(390, 844);
+    const { el: choice } = await mountWidget<TillStationChoiceDialog>(
+      "till-station-choice-dialog",
+      { dishName: "Omelette", stations: [] },
+    );
+    const house = windowWidth(choice);
+    cleanupWidgets();
+    const { el } = await mountWidget<TillLateSendDialog>("till-late-send-dialog", {
+      dishes: [dishes[0]!],
+      stations: stations.slice(0, 1),
+      purpose: "send",
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(house).toBeGreaterThan(300);
+    expect(windowWidth(el)).toBeCloseTo(house, 0);
+  });
 });

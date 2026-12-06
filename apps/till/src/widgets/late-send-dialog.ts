@@ -66,10 +66,15 @@ export class TillLateSendDialog extends LitElement {
         gap: var(--wt-space-2);
       }
 
+      /* The width is the till's other windows' on a phone (the station choice's). */
       @media ${unsafeCSS(PHONE_WIDTH)} {
         .actions {
-          flex-direction: column;
+          flex-direction: column-reverse;
           align-items: stretch;
+          width: min(
+            var(--wt-form-max-width),
+            calc(var(--wt-dialog-max-width) - 2 * var(--wt-space-5))
+          );
         }
       }
     `,

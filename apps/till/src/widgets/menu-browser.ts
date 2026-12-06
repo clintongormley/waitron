@@ -1,6 +1,6 @@
 import "@waitron/ui/src/components/wt-input.js";
 import type { FirstReadView } from "../state/first-read.js";
-import type { LastOrders } from "../state/last-orders.js";
+import { setMenuDishKey, type LastOrders } from "../state/last-orders.js";
 import { LastOrdersRedraw, sectionMenuItemIds } from "./last-orders-tiles.js";
 import {
   dishLastOrdersWords,
@@ -55,7 +55,12 @@ import { helpBadge } from "./help-badge.js";
 import { productName, soldByTheUnit } from "./product-name.js";
 import { hasSomethingToSell, pickProduct } from "./product-pick.js";
 import type { OrderingCopy, OwnSetMenuOffers } from "../state/set-menus.js";
-import { memoAllowedSetMenus, setMenuChoice, withOwnDeclarations } from "./set-menu-filter.js";
+import {
+  memoAllowedSetMenus,
+  setMenuChoice,
+  setMenuCourseOffers,
+  withOwnDeclarations,
+} from "./set-menu-filter.js";
 import { type PickSetMenuDishDetail } from "./set-menu-folder.js";
 import {
   customItemTile,
@@ -711,6 +716,20 @@ export class TillMenuBrowser extends LitElement {
     );
   }
 
+  /** The dishes a set menu folder draws, for each set menu the menu shown lists or holds in its
+   * Set menus folder. */
+  #setMenuDishKeys(): string[] {
+    const members = this.menu?.structure.members ?? [];
+    return [
+      ...this.setMenuCopies.filter(({ copy }) => listsSetMenu(members, copy.menuId)),
+      ...this.#heldMenuFolders(),
+    ].flatMap(({ copy, versionId }) =>
+      setMenuCourseOffers(copy)
+        .flat()
+        .map((offer) => setMenuDishKey(versionId, offer.id)),
+    );
+  }
+
   #setMenuCopy(menuId: string): OrderingCopy | undefined {
     return this.setMenuCopies.find(({ copy }) => copy.menuId === menuId);
   }
@@ -854,7 +873,7 @@ export class TillMenuBrowser extends LitElement {
                       </div>`
                 }
               </div>
-              ${lastOrdersLine(this.lastOrders, this.products)} ${path}
+              ${lastOrdersLine(this.lastOrders, this.products, this.#setMenuDishKeys())} ${path}
             </div>`
       }
       ${

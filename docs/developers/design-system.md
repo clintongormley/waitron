@@ -577,7 +577,8 @@ drawn on `--wt-color-surface` with its name and price in `--wt-color-text-muted`
 the sold-out look wins when both apply. A set menu's choice uses the same clock and stopped look
 (`lastOrdersStyles` in `packages/ui/src/menu-tile-styles.ts`, used by
 `apps/till/src/widgets/set-menu-folder.ts`). Under the menu box, search and filters, one line led by the
-clock names the stations closed, then the soonest counting down (`lastOrdersLine`,
+clock names the stations closed, then the soonest counting down, over the menu's own dishes and the
+choices of each set menu the menu lists or holds in its Set menus folder (`lastOrdersLine`,
 `apps/till/src/widgets/last-orders-line.ts`).
 [Tile colours and contrast checks](products.md#colour).
 
@@ -8397,7 +8398,10 @@ Remove them for more than one dish (secondary), then Send the rest (secondary) o
 order that also holds dishes that do not ask, then "{station} agreed — send all", or "Stations
 agreed — send all" for several stations (primary); on a counter Park the primary reads "{station}
 agreed — save", because a park stores the order without sending it. At `PHONE_WIDTH` the footer's
-buttons stack into a column. When Change dish adds
+buttons stack into a column, the agree button on top and Cancel at the bottom
+(`flex-direction: column-reverse`), and the footer takes the width of `till-station-choice-dialog`'s body,
+`min(--wt-form-max-width, --wt-dialog-max-width less two --wt-space-5)`, so the window is as wide
+as the till's other windows on a phone whatever its words. When Change dish adds
 extras to a sent dish, the window lists the dish with its added extras ("1× Omelette + Bacon"), and
 the secondary reads Don't add them, which abandons the change. For a parked order's Place,
 the secondary reads Don't send them, which leaves them unsent. In both, the primary reads
