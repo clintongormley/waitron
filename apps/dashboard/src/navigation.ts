@@ -11,6 +11,11 @@ export function setMenuAddress(id: string): string {
   return `/set-menus/menu/${encodePathSegment(id)}`;
 }
 
+export function productAddress(productId: string, categoryId: string | null = null): string {
+  const product = `/products/product/${encodePathSegment(productId)}`;
+  return categoryId === null ? product : `${product}/category/${encodePathSegment(categoryId)}`;
+}
+
 export const translationsNav = {
   screen: "translations",
   labelKey: "nav.translations" satisfies StringKey,

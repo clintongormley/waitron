@@ -60,6 +60,7 @@ interface Effects {
   canExport?(): boolean;
   clearError(): void;
   readError(error: unknown): void;
+  unavailableFromAddress?(code: string): void;
   refused?(error: unknown): void;
   opened?(id: string, field: string): void;
   closed?(alreadyClosed: boolean): void;
@@ -174,12 +175,21 @@ export class ProductEditorDialog implements ReactiveController {
         (api.background ?? api).getProductEditor(productId),
         options.prepare?.(current),
       ]);
-      if (!current() || !value.active) return;
+      if (!current()) return;
+      if (!value.active) {
+        if (options.fromAddress) this.effects.unavailableFromAddress?.("product.deleted");
+        return;
+      }
       this.value = value;
       this.open = true;
       if (!options.fromAddress) this.effects.opened?.(productId, this.#initialField);
     } catch (error) {
-      if (current()) this.effects.readError(error);
+      if (!current()) return;
+      const code = codeOf(error);
+      const status = (error as { status?: number } | null)?.status;
+      if (options.fromAddress && (code === "product.not_found" || status === 403))
+        this.effects.unavailableFromAddress?.(code);
+      else this.effects.readError(error);
     } finally {
       if (current()) {
         this.reading = false;

@@ -1033,6 +1033,65 @@ describe("product-list", () => {
     expect(rows.map((row) => row.textContent).join(" ")).not.toContain("SM");
   });
 
+  it("opens the product and its variant once from their named links", async () => {
+    const { el, table, root } = await mountTree({
+      products: [product({ id: "bun", name: "Bun", variants: [bunVariant] })],
+    });
+    const edits: string[] = [];
+    el.addEventListener("edit-product", (event) =>
+      edits.push((event as CustomEvent).detail.productId),
+    );
+    root.querySelector<HTMLElement>('tr[data-row-key="bun"] .tree-toggle')!.click();
+    await table.updateComplete;
+    const productLink = page.getByRole("link", { name: `${t("action.edit")}: Bun`, exact: true });
+    const variantLink = page.getByRole("link", {
+      name: `${t("action.edit")}: ${bunVariant.name}`,
+      exact: true,
+    });
+    await expect.element(productLink).toHaveAttribute("href", "/products/product/bun");
+    await expect.element(variantLink).toHaveAttribute("href", "/products/product/small");
+    await productLink.click();
+    (variantLink.element() as HTMLElement).focus();
+    await userEvent.keyboard("{Enter}");
+    expect(edits).toEqual(["bun", "small"]);
+  });
+
+  it("still opens the product after a short mouse move inside the link", async () => {
+    const { el, root } = await mountTree({ reordering: false });
+    const edits: string[] = [];
+    el.addEventListener("edit-product", (event) =>
+      edits.push((event as CustomEvent).detail.productId),
+    );
+    const link = root.querySelector('tr[data-row-key="bread"] a.row-activate')!;
+    const y = link.getBoundingClientRect().height / 2;
+    await userEvent.dragAndDrop(link, link, {
+      sourcePosition: { x: 8, y },
+      targetPosition: { x: 20, y },
+    });
+    expect(edits).toEqual(["bread"]);
+  });
+
+  it.each([".row-activate", ".pinned-row-link"])(
+    "moves a product from the %s without opening the editor or selecting text",
+    async (surface) => {
+      const { el, root } = await mountTree();
+      const drops: unknown[] = [];
+      const edit = vi.fn();
+      el.addEventListener("drop-items", (event) => drops.push((event as CustomEvent).detail));
+      el.addEventListener("edit-product", edit);
+      const link = root.querySelector(`tr[data-row-key="bread"] a${surface}`)!;
+      const folder = root.querySelector('tr[data-row-key="folder:f"] [part~="folder-cell"]')!;
+      await userEvent.dragAndDrop(link, folder, {
+        sourcePosition: { x: 8, y: link.getBoundingClientRect().height / 2 },
+        targetPosition: { x: 8, y: folder.closest("tr")!.getBoundingClientRect().height / 2 },
+        force: true,
+      });
+      expect(drops).toEqual([{ keys: ["bread"], folderId: "f" }]);
+      expect(edit).not.toHaveBeenCalled();
+      expect(document.getSelection()?.toString()).toBe("");
+    },
+  );
+
   it("opens and closes a category from the blank Available cell", async () => {
     const { table, root } = await mountTree();
     const cell = cellUnder(root, "folder:d", t("editor.available"));

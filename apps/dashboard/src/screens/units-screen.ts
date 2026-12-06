@@ -24,6 +24,7 @@ import type {
 } from "../api/catalog-api.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
+import { productAddress } from "../navigation.js";
 import { guideHref } from "../help-guide.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { REASSIGN_EACH, unitMovePicker } from "../widgets/unit-move-picker.js";
@@ -550,8 +551,7 @@ export class UnitsScreen extends LitElement {
     }
   }
 
-  #editProduct(productId: string, event?: Event): void {
-    event?.stopPropagation();
+  #editProduct(productId: string): void {
     this.dispatchEvent(
       new CustomEvent("wt-edit-product", {
         detail: { productId, unitId: this.inUseUnitId },
@@ -592,14 +592,7 @@ export class UnitsScreen extends LitElement {
         key: "edit",
         label: t("units.actions"),
         pinned: "end",
-        cell: (product) => html`
-          <wt-button
-            data-test=${`edit-product-${product.id}`}
-            variant="ghost"
-            @click=${(event: Event) => this.#editProduct(product.id, event)}
-            >${t("action.edit")}</wt-button
-          >
-        `,
+        cell: () => t("action.edit"),
       },
     ];
   }
@@ -910,6 +903,8 @@ export class UnitsScreen extends LitElement {
                   .searchTerm=${this.inUseSearch}
                   .columns=${this.#productColumns()}
                   .rowKey=${productKey}
+                  .rowHref=${(product: ProductUsingUnit) => productAddress(product.id)}
+                  .rowLinkDraggable=${false}
                   .rowClick=${(product: ProductUsingUnit) => this.#editProduct(product.id)}
                   .rowClickLabel=${(product: ProductUsingUnit) =>
                     `${t("action.edit")}: ${product.name}`}

@@ -2238,7 +2238,12 @@ describe("dashboard-app", () => {
     history.replaceState(null, "", "/units");
     const api = stubApi({
       listStaff: vi.fn().mockResolvedValue([]),
-      listUnitProducts: vi.fn().mockResolvedValue([{ id: "p1", name: "Coffee", active: true }]),
+      listUnits: vi.fn().mockResolvedValue([]),
+      listExtraLists: vi.fn().mockResolvedValue([]),
+      listOptionLists: vi.fn().mockResolvedValue([]),
+      listProducts: vi.fn().mockResolvedValue([menuProduct]),
+      getProductEditor: vi.fn().mockResolvedValue(productEditorValue),
+      listUnitProducts: vi.fn().mockResolvedValue([{ id: "p1", name: "Croquettes", active: true }]),
       listUnitsWithProductCounts: vi.fn().mockResolvedValue([
         {
           id: "u1",
@@ -2264,11 +2269,39 @@ describe("dashboard-app", () => {
     await vi.waitFor(() => expect(products()?.open).toBe(true));
     const productTable = products()!.querySelector("wt-data-table")!;
     await productTable.updateComplete;
-    productTable.shadowRoot!.querySelector<HTMLElement>("[data-test=edit-product-p1]")!.click();
+    const link = productTable.shadowRoot!.querySelector<HTMLAnchorElement>("a.row-activate")!;
+    expect(link.getAttribute("href")).toBe("/products/product/p1");
+    link.addEventListener(
+      "click",
+      (event) => {
+        expect(event.defaultPrevented).toBe(false);
+        event.preventDefault();
+      },
+      { once: true },
+    );
+    link.dispatchEvent(
+      new MouseEvent("click", {
+        ctrlKey: true,
+        cancelable: true,
+        bubbles: true,
+        composed: true,
+      }),
+    );
+    expect(products()?.open).toBe(true);
+    expect(location.pathname).toBe("/units");
+    link.click();
     await flush(el);
     expect(menu(el)).toBeTruthy();
     expect(units(el)).toBeNull();
-    expect(location.pathname).toContain("/products/product/p1");
+    expect(location.pathname).toBe("/products/product/p1");
+    await expect
+      .poll(
+        () =>
+          menu(el)
+            ?.shadowRoot!.querySelector("dashboard-product-editor")
+            ?.shadowRoot?.querySelector("wt-modal")?.open,
+      )
+      .toBe(true);
 
     history.back();
     await vi.waitFor(() => expect(products()?.open).toBe(true));
@@ -2284,6 +2317,11 @@ describe("dashboard-app", () => {
   it("clears a stale view segment when opening a product's editor from the units modal", async () => {
     history.replaceState(null, "", "/units/view/detail");
     const api = stubApi({
+      listUnits: vi.fn().mockResolvedValue([]),
+      listExtraLists: vi.fn().mockResolvedValue([]),
+      listOptionLists: vi.fn().mockResolvedValue([]),
+      listProducts: vi.fn().mockResolvedValue([menuProduct]),
+      getProductEditor: vi.fn().mockResolvedValue(productEditorValue),
       listStaff: vi.fn().mockResolvedValue([]),
       listUnitsWithProductCounts: vi.fn().mockResolvedValue([
         {

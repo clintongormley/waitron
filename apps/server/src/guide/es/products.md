@@ -7,8 +7,9 @@ copiar su nombre de estación de preparación, sus declaraciones dietéticas ni 
 Puedes añadir productos antes de crear una carta. Abre **Productos** en el panel de gestión y elige **Añadir producto**. Ponle un nombre al producto e
 introduce su precio.
 
-Cuando abras el editor desde la lista de productos, usa el botón **Atrás** del navegador para
-volver a la lista. Si has hecho cambios, elige **Seguir editando** o **Descartar cambios**. Cuando
+Para comparar dos productos sin perder tu sitio en la lista, mantén pulsada la tecla Ctrl
+(Comando en Mac) al hacer clic en la fila de un producto o variante. El editor se abre en una
+pestaña nueva. Si lo abres en la misma pestaña, usa el botón **Atrás** del navegador para volver a la lista. Si has hecho cambios, elige **Seguir editando** o **Descartar cambios**. Cuando
 abras una variante desde su producto, **Atrás** te devuelve a ese producto.
 
 El editor tiene tres tarjetas. La primera reúne el nombre con su foto, **Categoría** y **Disponible**.
@@ -110,6 +111,10 @@ Abre **Unidades** para gestionar las que usas al vender por peso, volumen o porc
 fila para editar su unidad. Ajusta **Decimales** según la precisión con la que vendes. Waitron
 incluye mililitros, litros, gramos, kilogramos y miligramos con **Se vende por peso o volumen**
 activado. Publica las cartas que venden los productos de la unidad para enviar tus cambios a la caja.
+
+Abre **Productos** en el menú de la fila de una unidad para ver qué vendes en esa unidad.
+Pulsa la fila de un producto para abrir su editor. Si lo abres en la misma pestaña, **Atrás** te
+devuelve a la ventana de Productos de esa unidad.
 
 Para eliminar una unidad que sigues usando, abre **Productos** en el menú de su fila. Pulsa
 **Seleccionar**, marca los productos y pulsa **Mover a…**. Elige otra unidad o **Sin unidad** y pulsa

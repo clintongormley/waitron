@@ -7,8 +7,9 @@ without copying its prep station name, dietary declarations or choices.
 You can add products before creating a menu. Open **Products** in the management dashboard and choose **Add product**. Give the product a name
 and enter its price.
 
-When you open an editor from the Products list, use your browser’s **Back** button to return to
-the list. If you’ve made changes, choose **Keep editing** or **Discard changes**. When you open a
+To compare two products while keeping your place, hold Ctrl (Command on a Mac) as you click
+a product or variant row. The editor opens in a new tab. When you open an editor in the same tab,
+use your browser’s **Back** button to return to the list. If you’ve made changes, choose **Keep editing** or **Discard changes**. When you open a
 variant from its product, **Back** returns to the product.
 
 The editor holds three cards. The first holds Name with its photo, **Category**, and **Available**.
@@ -103,6 +104,9 @@ Open **Units** to manage what you sell by weight, volume or portion. Click a row
 Use **Decimal places** to choose how finely you sell it. Waitron provides millilitres, litres,
 grams, kilograms and milligrams with **Sold by weight or volume** switched on. Publish the menus
 that sell the unit's products to send your changes to the till.
+
+Open **Products** from a unit’s row menu to see what you sell in that unit. Click a product row
+to open its editor. If you opened it in the same tab, **Back** returns to the unit’s Products window.
 
 To delete a unit you still use, open **Products** from its row menu. Click **Select**, tick the
 products, then click **Move to…**. Choose another unit or **Each (no unit)** and click **Move**.

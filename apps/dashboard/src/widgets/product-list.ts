@@ -26,6 +26,7 @@ import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-input.js";
 import { fill, t, currentLocale } from "../i18n/t.js";
+import { productAddress } from "../navigation.js";
 import { countOf } from "./count-text.js";
 import { allergenState, allergenStateName, vatRateText } from "../i18n/domain.js";
 import { categoryPath, categoryWithDescendants } from "./category-form.js";
@@ -174,6 +175,7 @@ export class ProductList extends LitElement {
   ];
 
   @property({ attribute: false }) view: ProductsView = "tree";
+  @property({ attribute: false }) addressCategoryId: string | null = null;
   @state() private phone = false;
   @property({ type: Boolean }) selecting = false;
   /** Whether rows carry grips and can be dragged. On by default, so a mount that wants a tree
@@ -348,7 +350,9 @@ export class ProductList extends LitElement {
       return;
     if (
       path.some((item) =>
-        item.matches("input, a, wt-row-actions, wt-input, button:not(.row-activate, .drag-grip)"),
+        item.matches(
+          "input, a:not(.row-activate, .pinned-row-link), wt-row-actions, wt-input, button:not(.row-activate, .drag-grip)",
+        ),
       )
     )
       return;
@@ -1579,6 +1583,11 @@ export class ProductList extends LitElement {
           if (row.kind === "product")
             this.#send("edit-product", { productId: (row.variant ?? row.product).id });
         }}
+        .rowHref=${(row: ListRow) =>
+          row.kind === "product"
+            ? productAddress((row.variant ?? row.product).id, this.addressCategoryId)
+            : null}
+        .rowLinkDraggable=${false}
         .rowClickLabel=${(row: ListRow) =>
           row.kind === "product" ? `${t("action.edit")}: ${(row.variant ?? row.product).name}` : ""}
         .rows=${this.#rowList}

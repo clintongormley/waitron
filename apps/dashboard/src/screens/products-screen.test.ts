@@ -380,6 +380,7 @@ describe("menu-screen", () => {
     try {
       await vi.waitFor(() => expect(list(el).products).toEqual(products));
       expect(table.checkVisibility()).toBe(false);
+      expect(location.pathname).toBe("/products/product/p1");
       expect(editor(el).open).toBe(false);
     } finally {
       pending.resolve(categories);
@@ -529,6 +530,7 @@ describe("menu-screen", () => {
       const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });
       const retry = () => el.shadowRoot!.querySelector('[data-test="products-retry"]');
       await vi.waitFor(() => expect(retry()).not.toBeNull());
+      expect(location.pathname).toBe("/products/product/p1");
       expect(editor(el).open).toBe(false);
 
       api.liveData.refresh();
@@ -3565,13 +3567,80 @@ describe("menu-screen", () => {
     expect(editor(el).open).toBe(true);
   });
 
-  it("ignores an unknown product id", async () => {
-    history.replaceState(null, "", "/products/product/00000000-0000-4000-8000-000000000000");
+  it("clears an unknown product from the copied address and keeps its category", async () => {
+    history.replaceState(
+      null,
+      "",
+      "/products/product/00000000-0000-4000-8000-000000000000/category/c1",
+    );
     const api = stubApi();
     const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });
     await flush(el);
     expect(editor(el).open).toBe(false);
+    expect(location.pathname).toBe("/products/category/c1");
+    expect(el.shadowRoot!.querySelector(".error[role=alert]")?.textContent).toBe(
+      codeMessage("product.not_found"),
+    );
   });
+
+  it.each([
+    { code: "product.deleted", status: undefined },
+    { code: "product.not_found", status: 404 },
+    { code: "authorization.not_permitted", status: 403 },
+  ])(
+    "clears a stale product address when the editor read reports $code",
+    async ({ code, status }) => {
+      history.replaceState(null, "", "/products/product/p1");
+      const api = stubApi({
+        getProductEditor:
+          code === "product.deleted"
+            ? vi.fn().mockResolvedValue({ ...value, active: false })
+            : vi.fn().mockRejectedValue({ code, status }),
+      });
+      const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });
+      await flush(el);
+      expect(editor(el).open).toBe(false);
+      expect(location.pathname).toBe("/products");
+      expect(el.shadowRoot!.querySelector(".error[role=alert]")?.textContent).toBe(
+        codeMessage(code),
+      );
+    },
+  );
+
+  it.each(["refused", "inactive"] as const)(
+    "keeps the newer editor open when the old product read returns %s",
+    async (result) => {
+      history.replaceState(null, "", "/products/product/p1");
+      const firstRead = deferred<ProductEditorValue | Promise<never>>();
+      const next = { ...value, id: "p2", name: "Rice" };
+      const getProductEditor = vi
+        .fn()
+        .mockReturnValueOnce(firstRead.promise)
+        .mockResolvedValue(next);
+      const api = stubApi({
+        getProductEditor,
+        listProducts: vi
+          .fn()
+          .mockResolvedValue([products[0], { ...products[0], id: next.id, name: next.name }]),
+      });
+      const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });
+      await expect.poll(() => getProductEditor.mock.calls).toEqual([["p1"]]);
+
+      history.replaceState(null, "", "/products/product/p2");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+      await expect.poll(() => editor(el).value?.id).toBe("p2");
+
+      firstRead.resolve(
+        result === "refused"
+          ? Promise.reject({ code: "product.not_found", status: 404 })
+          : { ...value, active: false },
+      );
+      await flush(el);
+      expect(location.pathname).toBe("/products/product/p2");
+      expect(editor(el).value?.id).toBe("p2");
+      expect(el.shadowRoot!.querySelector(".error[role=alert]")).toBeNull();
+    },
+  );
 
   it.each([null, "c1"])("returns from Add product to the list (%s)", async (category) => {
     const address = category === null ? "/products" : "/products/category/c1";
@@ -3599,29 +3668,34 @@ describe("menu-screen", () => {
     expect(editor(el).newCategoryId).toBeNull();
   });
 
-  it("closes a product opened from the list when the browser goes Back", async () => {
+  it("closes a product opened from the list in the addressed category when the browser goes Back", async () => {
     const before = { href: location.href, state: history.state };
     onTestFinished(() => history.replaceState(before.state, "", before.href));
     history.replaceState(null, "", "/profile");
-    history.pushState(null, "", "/products");
+    history.pushState(null, "", "/products/category/c1");
     const push = vi.spyOn(history, "pushState");
     onTestFinished(() => push.mockRestore());
     const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", {
       api: stubApi(),
     });
     await flush(el);
-    emit(list(el), "edit-product", { productId: "p1" });
+    const table = await productTable(el);
+    const link = table.shadowRoot!.querySelector<HTMLAnchorElement>(
+      'tr[data-row-key="p1"] a.row-activate',
+    )!;
+    expect(link.getAttribute("href")).toBe("/products/product/p1/category/c1");
+    link.click();
     await expect.poll(() => editor(el).open).toBe(true);
-    expect(location.pathname).toBe("/products/product/p1");
+    expect(location.pathname).toBe("/products/product/p1/category/c1");
     history.back();
-    await expect.poll(() => location.pathname).toBe("/products");
+    await expect.poll(() => location.pathname).toBe("/products/category/c1");
     await expect.poll(() => editor(el).open).toBe(false);
     history.forward();
     await expect.poll(() => editor(el).value?.id).toBe("p1");
-    expect(location.pathname).toBe("/products/product/p1");
+    expect(location.pathname).toBe("/products/product/p1/category/c1");
     expect(push).toHaveBeenCalledOnce();
     emit(editor(el), "wt-cancel", {});
-    await expect.poll(() => location.pathname).toBe("/products");
+    await expect.poll(() => location.pathname).toBe("/products/category/c1");
     history.back();
     await expect.poll(() => location.pathname).toBe("/profile");
   });
@@ -4830,15 +4904,19 @@ it.each([true, false])(
   },
 );
 
-it.each(["p1", "v1"])("leaves the Products list open at the address of deleted %s", async (id) => {
-  history.replaceState(null, "", `/products/product/${id}`);
-  const api = stubApi({ listProducts: vi.fn().mockResolvedValue([]) });
-  const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });
-  await flush(el);
-  expect(api.getProductEditor).not.toHaveBeenCalled();
-  expect(editor(el).open).toBe(false);
-  expect(el.shadowRoot!.querySelector("dashboard-product-details")).toBeNull();
-});
+it.each(["p1", "v1"])(
+  "leaves the Products list open after clearing the address of deleted %s",
+  async (id) => {
+    history.replaceState(null, "", `/products/product/${id}`);
+    const api = stubApi({ listProducts: vi.fn().mockResolvedValue([]) });
+    const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });
+    await flush(el);
+    expect(api.getProductEditor).not.toHaveBeenCalled();
+    expect(location.pathname).toBe("/products");
+    expect(editor(el).open).toBe(false);
+    expect(el.shadowRoot!.querySelector("dashboard-product-details")).toBeNull();
+  },
+);
 
 it("A462 Products root closure clears category URL through native tree events", async () => {
   const previousUrl = location.href;

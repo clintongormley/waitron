@@ -815,20 +815,25 @@ describe("units-screen", () => {
     );
   });
 
-  it("emits an edit-product event to open the product's editor", async () => {
+  it("opens a product from the single named link in its row", async () => {
     const el = await mount(inUseApi());
     const dialog = await openInUseModal(el);
-    const edited = new Promise<CustomEvent>((resolve) =>
-      el.addEventListener("wt-edit-product", (event) => resolve(event as CustomEvent), {
-        once: true,
-      }),
-    );
-    dialog
-      .querySelector("wt-data-table")!
-      .shadowRoot!.querySelector<HTMLElement>("[data-test=edit-product-p1]")!
-      .click();
-    const event = await edited;
-    expect(event.detail).toEqual({ productId: "p1", unitId: "u1" });
+    const edits = recordEdits(el);
+    const table = dialog.querySelector("wt-data-table")!;
+    await table.updateComplete;
+    const row = table.shadowRoot!.querySelector('tr[data-row-key="p1"]')!;
+    const link = page.getByRole("link", { name: `${t("action.edit")}: ${inUseProducts[0]!.name}` });
+    await expect.element(link).toHaveAttribute("href", "/products/product/p1");
+    expect([...row.querySelectorAll("button, wt-button, a:not([tabindex='-1'])")]).toEqual([
+      link.element(),
+    ]);
+    const anchor = link.element();
+    const y = anchor.getBoundingClientRect().height / 2;
+    await userEvent.dragAndDrop(anchor, anchor, {
+      sourcePosition: { x: 8, y },
+      targetPosition: { x: 20, y },
+    });
+    expect(edits.map((event) => event.detail)).toEqual([{ productId: "p1", unitId: "u1" }]);
   });
 
   function recordEdits(el: UnitsScreen): CustomEvent[] {
@@ -1845,10 +1850,8 @@ describe("at phone width", () => {
     },
   );
 
-  // This table's actions column holds a plain Edit button rather than a row menu, so the button
-  // is checked here the way expectRowMenusOnScreen checks a menu's.
   it.each(["en-GB", "es-ES"])(
-    "keeps every in-use product row's Edit button on screen and uncovered while the other columns scroll sideways (390 px, %s)",
+    "keeps every in-use product row's Edit link target on screen and uncovered while the other columns scroll sideways (390 px, %s)",
     async (locale) => {
       await atPhoneWidth(locale, async () => {
         const el = await mount(
@@ -1871,18 +1874,22 @@ describe("at phone width", () => {
         expect(scroll.scrollLeft).toBe(0);
         const box = scroll.getBoundingClientRect();
         for (const product of longProducts) {
-          const edit = table.shadowRoot!.querySelector(`[data-test="edit-product-${product.id}"]`)!;
-          const button = edit.shadowRoot!.querySelector("button")!;
-          const at = button.getBoundingClientRect();
+          const cell = table.shadowRoot!.querySelector(
+            `tr[data-row-key="${product.id}"] td[data-pinned="end"]`,
+          )!;
+          const link = cell.querySelector(".pinned-row-link");
+          const text = [...cell.childNodes].find((node) => node.textContent === t("action.edit"))!;
+          const range = document.createRange();
+          range.selectNodeContents(text);
+          const at = range.getBoundingClientRect();
+          expect(at.width).toBeGreaterThan(0);
           expect(at.right, product.id).toBeLessThanOrEqual(box.right);
           expect(at.left, product.id).toBeGreaterThanOrEqual(box.left);
           expect(at.right, `${product.id} against the screen`).toBeLessThanOrEqual(
             window.innerWidth,
           );
-          // Hit-tested from the table's shadow root: the button's label is slotted text, which a
-          // hit test inside the button's own shadow root reports as its host.
           const hit = table.shadowRoot!.elementFromPoint(at.x + at.width / 2, at.y + at.height / 2);
-          expect(hit, `${product.id} is covered`).toBe(edit);
+          expect(hit, `${product.id} is covered`).toBe(link);
         }
       });
     },

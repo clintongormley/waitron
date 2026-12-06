@@ -740,8 +740,8 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
   Cmd- or middle-click, or the right-click link menu, opens the item in a new tab: the list with
   that item's window open. Each table row becomes one link; item windows without an address get
   one, and Back closes them. Menus, Set menus, Extras, Options, Orders, Card readers, Devices,
-  Device profiles, Printers, Departments and zones, and Periods have row links. The other tables,
-  new addresses and item mentions are still open. Lane D.
+  Device profiles, Printers, Departments and zones, Periods, Products, and the Products window in
+  Units have row links. The other tables, new addresses and item mentions are still open. Lane D.
   [spec](superpowers/specs/2026-12-04-items-open-as-links-design.md).
 
 - **A venue without Cloud gets no dashboard email codes, texts or Google sign-in (left by A1437).**

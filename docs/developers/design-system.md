@@ -2292,6 +2292,11 @@ Periods uses one named desktop link per editable period, with native link draggi
 card keeps its name link. Back, Cancel and Save return to the list after you open an edit from it.
 Cancel or Save from a copied address returns to the list in that tab.
 
+Products, its variant rows, and the Products window in Units use the existing product editor
+address. In Products, the link carries the open category. In Units, Back returns to the original
+unit’s Products window. The Available switch and the folder toggles keep their own actions.
+Products still moves rows by dragging in Select mode. Both lists turn off native link dragging.
+
 The product editor's **Extras and options** table and its variant table are plain tables, not
 `wt-data-table`s, and their rows open too, through the shared row button below: a click on an
 attached list's name or blank space, or Enter or Space on its button, sends the same

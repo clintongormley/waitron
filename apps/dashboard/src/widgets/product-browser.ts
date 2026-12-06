@@ -1065,6 +1065,7 @@ export class ProductBrowser extends LitElement {
         this.#dismissBatchNotice,
         this.#takeawayVatActions.noticeAction(batchNotice),
       )}<dashboard-product-list
+        .addressCategoryId=${this.categoryId}
         .view=${this.view}
         .availabilityPending=${this.#availability.pending}
         @change-availability=${this.#changeAvailability}
