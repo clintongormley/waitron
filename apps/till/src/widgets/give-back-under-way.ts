@@ -170,15 +170,17 @@ export class TillGiveBackUnderWay extends LitElement {
   #money(value: string): string {
     return formatMoney(value, currentLocale());
   }
-  /** The sale whose payments this correction gives back to, which every card refund here is sent
-   * and saved under: the box answers a refund on that sale, which for a receipt's full invoice is
+  /** The sale whose payments this correction gives back to, which every card refund here is saved
+   * under and, unless its payment is a deposit's (`paidOn`), sent to: for a receipt's full invoice
    * the receipt, not the invoice staff opened. */
   get #paymentSaleId(): string {
     return this.correction.saleId;
   }
   async #readTenders(): Promise<boolean> {
     try {
-      this.tenders = await this.api.getRefundableTenders(this.saleId, {});
+      this.tenders = await this.api.getRefundableTenders(this.saleId, {
+        invoiceCorrectionId: this.correction.id,
+      });
       return true;
     } catch {
       return false;

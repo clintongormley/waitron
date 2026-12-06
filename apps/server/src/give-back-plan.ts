@@ -292,6 +292,8 @@ export async function planWithRights(
   rights: GiveBackRight[];
   /** The give-back files a corrective full invoice. */
   filesFullCorrective: boolean;
+  /** The sale of the way's first payment: for a card, the sale its refund is recorded on. */
+  paidOn: string;
 }> {
   const facts = await readFacts(tx, deps, cfg, reading, saleId, device, {
     includeDishDetails: request.portionCounts !== undefined,
@@ -434,7 +436,8 @@ export async function planWithRights(
                 .filter((id) => allocation[id] !== undefined),
         ...(allocation === undefined ? {} : { allocation }),
       };
-      leftUnderWay = Math.max(0, rest - (wayMoney - refund));
+      const wayNow = way.way === "cash" ? facts.cashNow : wayMoney;
+      leftUnderWay = Math.max(0, rest - (wayNow - refund));
     }
   }
   if (
@@ -480,6 +483,7 @@ export async function planWithRights(
     plan: { parts, leftUnderWay: centsToDecimal(leftUnderWay), manual: way.manual },
     rights,
     filesFullCorrective,
+    paidOn: tenders[0]!.saleId,
   };
 }
 

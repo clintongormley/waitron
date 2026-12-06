@@ -22,8 +22,8 @@ export interface RefundableTender {
   tipRemaining: string;
   pendingRefundId: string | null;
   manual: boolean;
-  /** Set on a payment of a deposit the sale took off, listed while the sale's correction is open:
-   * the deposit's sale, which the box records a refund on it against. */
+  /** Set on a payment of a deposit the sale took off, listed for the sale's open correction: the
+   * deposit's sale, whose refund address a refund on it is sent to. */
   saleId?: string;
   /** Why a refund on that deposit's payment must wait. */
   waiting?: GiveBackWaitReason | null;

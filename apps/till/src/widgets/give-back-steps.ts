@@ -549,7 +549,10 @@ export async function checkReceipt(
     return { view: null, status: t("give_back.read_failed") };
   }
   if (!view.ways.some((way) => way.pending)) return { view, status: "" };
-  const tenders = await from.api.getRefundableTenders(from.saleId, {});
+  const tenders = await from.api.getRefundableTenders(
+    from.saleId,
+    view.underWay === null ? {} : { invoiceCorrectionId: view.underWay.id },
+  );
   const answers = await from.refunds.askAgain(tenders, from.capabilities, override, open);
   const said = answers.filter((refund) => refund.state !== "pending").map(askedAgainText);
   if (said.length > 0)

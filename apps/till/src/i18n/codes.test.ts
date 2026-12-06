@@ -1312,6 +1312,27 @@ it("names the payment on account taken off first and what it still holds before 
     );
 });
 
+it("names the payment or payments on account that paid for a dish with nothing left to refund", () => {
+  const one = { invoiceNumbers: ["S/90"] };
+  const two = { invoiceNumbers: ["S/90", "S/91"] };
+  expect(codeMessage("give_back.paid_by_advance", "en", one)).toBe(
+    "The payment on account S/90 paid for this.",
+  );
+  expect(codeMessage("give_back.paid_by_advance", "es", one)).toBe(
+    "El pago a cuenta S/90 pagó esto.",
+  );
+  expect(codeMessage("give_back.paid_by_advance", "en", two)).toBe(
+    "The payments on account S/90, S/91 paid for this.",
+  );
+  expect(codeMessage("give_back.paid_by_advance", "es", two)).toBe(
+    "Los pagos a cuenta S/90, S/91 pagaron esto.",
+  );
+  for (const malformed of [{}, { invoiceNumbers: [] }, { invoiceNumbers: [3] }])
+    expect(codeMessage("give_back.paid_by_advance", "en", malformed)).toBe(
+      codeMessage("server.internal", "en"),
+    );
+});
+
 it("says how much the bill's own payments still hold before a payment on account's money is refunded", () => {
   const params = { money: "49.50" };
   expect(codeMessage("invoice_correction.own_money_left", "en", params)).toBe(

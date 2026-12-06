@@ -10,8 +10,9 @@ import { inTx, send } from "./testing/bill-venue.js";
 import { openCorrection, previewedSplit } from "./testing/invoice-correction.js";
 import "./errors.js";
 
-// Finishing an open correction of the table's ticket (S/101) on the deposit it took off (S/90),
-// through S/101's own refundable-payments list and refund address (A1885 Route A plan, §1's
+// Finishing an open correction of the table's ticket (S/101) on the deposit it took off (S/90):
+// S/101's refundable-payments list, asked for that correction, lists S/90's payments, and a refund
+// on one is sent to S/90's own refund address naming the correction (A1885 Route A plan, §1's
 // example, DA7 and PR 2a Task 3c), against a venue that files real Veri*Factu records.
 let advanceVenue: AdvanceVenue;
 
@@ -65,8 +66,15 @@ async function open(saleId: string, gross: string): Promise<string> {
   return (opened.json.correction as { id: string }).id;
 }
 
-const listOf = (saleId: string) =>
-  send(venue().app, venue().cookie, "GET", `/api/transactions/${saleId}/refundable-tenders`);
+const listOf = (saleId: string, correctionId?: string) =>
+  send(
+    venue().app,
+    venue().cookie,
+    "GET",
+    `/api/transactions/${saleId}/refundable-tenders${
+      correctionId === undefined ? "" : `?invoiceCorrectionId=${correctionId}`
+    }`,
+  );
 
 /** A hand-keyed card refund of `amount` on `tenderId`, sent to `saleId`'s refund address. */
 function cardRefund(
@@ -109,13 +117,25 @@ describe("finishing a correction of the table's ticket on the deposit it took of
     ]);
   });
 
-  it("after the cash press leaves €5.50, lists the deposit's card holding €22.00, and a €5.50 refund on it at the ticket's address is recorded on the deposit", async () => {
+  it("while a correction is open, lists only the ticket's own payments to a caller naming no correction, as item cancellation is", async () => {
+    const { saleId } = await exampleTable("card", "cash");
+    await open(saleId, "55.00");
+
+    const list = await listOf(saleId);
+
+    expect(list.status).toBe(200);
+    expect((list.json as unknown as { tenderId: string }[]).map((row) => row.tenderId)).toEqual([
+      await tenderOf(saleId),
+    ]);
+  });
+
+  it("after the cash press leaves €5.50, lists the deposit's card holding €22.00 for the correction, and a €5.50 refund on it at the deposit's address naming the correction is recorded on the deposit", async () => {
     const { saleId, advanceId } = await exampleTable("card", "cash");
     const card = await tenderOf(advanceId);
     await giveBack(saleId, "55.00");
     const correctionId = await openCorrectionId(saleId);
 
-    const list = await listOf(saleId);
+    const list = await listOf(saleId, correctionId);
 
     expect(list.status).toBe(200);
     // The ticket's own cash, all given back, is no longer listed.
@@ -134,7 +154,7 @@ describe("finishing a correction of the table's ticket on the deposit it took of
     ]);
 
     const submissionId = randomUUID();
-    const refunded = await cardRefund(saleId, card, "5.50", correctionId, submissionId);
+    const refunded = await cardRefund(advanceId, card, "5.50", correctionId, submissionId);
 
     expect(refunded.status, JSON.stringify(refunded.json)).toBe(200);
     expect(refunded.json).toMatchObject({
@@ -147,7 +167,7 @@ describe("finishing a correction of the table's ticket on the deposit it took of
     expect(await refundsOf(saleId)).toEqual([{ appliedAmount: 4950, state: "completed" }]);
 
     // The same request sent again, as a till resuming its saved refund does, answers that refund.
-    const again = await cardRefund(saleId, card, "5.50", correctionId, submissionId);
+    const again = await cardRefund(advanceId, card, "5.50", correctionId, submissionId);
     expect(again.status, JSON.stringify(again.json)).toBe(200);
     expect(again.json).toMatchObject({ id: refunded.json.id, saleId: advanceId });
     expect(await refundRowsOf(advanceId)).toEqual([{ id: refunded.json.id, submissionId }]);
@@ -166,7 +186,7 @@ describe("finishing a correction of the table's ticket on the deposit it took of
     const card = await tenderOf(advanceId);
     const correctionId = await open(saleId, "55.00");
 
-    const list = await listOf(saleId);
+    const list = await listOf(saleId, correctionId);
 
     expect(list.status).toBe(200);
     expect((list.json as unknown as Record<string, unknown>[])[1]).toMatchObject({
@@ -175,7 +195,7 @@ describe("finishing a correction of the table's ticket on the deposit it took of
       saleId: advanceId,
       waiting: { code: "invoice_correction.own_money_left", params: { money: "49.50" } },
     });
-    expect(await cardRefund(saleId, card, "5.00", correctionId)).toEqual({
+    expect(await cardRefund(advanceId, card, "5.00", correctionId)).toEqual({
       status: 409,
       json: {
         code: "invoice_correction.own_money_left",
@@ -185,20 +205,32 @@ describe("finishing a correction of the table's ticket on the deposit it took of
     expect(await refundsOf(advanceId)).toEqual([]);
   });
 
-  it("refuses a refund at the ticket's address on its deposit's card that names no correction, or another ticket's correction", async () => {
+  it("refuses a refund on the deposit's card sent to the ticket's address, or to the deposit's naming no correction or another ticket's", async () => {
     const { saleId, advanceId } = await exampleTable("card", "cash");
     const other = await exampleTable("card", "cash");
     const card = await tenderOf(advanceId);
     await giveBack(saleId, "55.00");
     await giveBack(other.saleId, "55.00");
+    const correctionId = await openCorrectionId(saleId);
+    const otherCorrectionId = await openCorrectionId(other.saleId);
 
-    expect(await cardRefund(saleId, card, "5.50")).toEqual({
+    expect(await cardRefund(saleId, card, "5.50", correctionId)).toEqual({
       status: 409,
       json: { code: "tender.refund_unavailable", params: { tenderId: card } },
     });
-    expect(await cardRefund(saleId, card, "5.50", await openCorrectionId(other.saleId))).toEqual({
+    expect(await cardRefund(advanceId, card, "5.50")).toMatchObject({
       status: 409,
-      json: { code: "tender.refund_unavailable", params: { tenderId: card } },
+      json: {
+        code: "advance.taken_off_final_invoice",
+        params: { saleId: advanceId, finalSaleId: saleId, finalCorrectionOpen: true },
+      },
+    });
+    expect(await cardRefund(advanceId, card, "5.50", otherCorrectionId)).toEqual({
+      status: 409,
+      json: {
+        code: "invoice_correction.not_open",
+        params: { correctionId: otherCorrectionId, state: "open" },
+      },
     });
     expect(await refundsOf(advanceId)).toEqual([]);
   });
@@ -209,9 +241,11 @@ describe("finishing a correction of the table's ticket on the deposit it took of
     const otherCard = await tenderOf(other.advanceId);
     await giveBack(saleId, "55.00");
 
-    expect((await listOf(saleId)).json as unknown as { tenderId: string }[]).not.toContainEqual(
-      expect.objectContaining({ tenderId: otherCard }),
-    );
+    expect(
+      (await listOf(saleId, await openCorrectionId(saleId))).json as unknown as {
+        tenderId: string;
+      }[],
+    ).not.toContainEqual(expect.objectContaining({ tenderId: otherCard }));
     expect(await cardRefund(saleId, otherCard, "5.50", await openCorrectionId(saleId))).toEqual({
       status: 409,
       json: { code: "tender.refund_unavailable", params: { tenderId: otherCard } },

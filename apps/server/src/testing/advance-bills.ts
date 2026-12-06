@@ -160,13 +160,18 @@ export function advanceBills(current: () => AdvanceVenue) {
     return rows.map((row) => row.id);
   }
 
-  /** A payment on account of `amount` on the bill `billId`, by hand-keyed card; its sale's id. */
-  async function cardDeposit(billId: string, amount: string): Promise<string> {
+  /** A payment on account of `amount` on the bill `billId`, by card, hand-keyed unless `entry`
+   * says the card reader took it; its sale's id. */
+  async function cardDeposit(
+    billId: string,
+    amount: string,
+    entry: "manual" | "reader" = "manual",
+  ): Promise<string> {
     const earlier = await advancesOf(billId);
     const paid = await cash(billId, amount, {
       ownReceipt: true,
       method: "card",
-      entry: "manual",
+      entry,
       tendered: undefined,
     });
     expect(paid.status, JSON.stringify(paid.json)).toBe(200);

@@ -2431,18 +2431,21 @@ describe("a deposit's card the ticket took off", () => {
   }
   const saved = (saleId: string) => new TenderRefundSession(SCOPE, fakeApi()).read(saleId);
 
-  it("offers the deposit's card for what is left and sends its refund to the ticket's address", async () => {
+  it("asks for the correction's payments, offers the deposit's card for what is left and sends its refund to the deposit's address", async () => {
     const api = depositApi();
     api.getInvoiceCorrection.mockResolvedValue({ ...LEFT, moneyBack: "55.00", left: "0.00" });
     const { el } = await mount(LEFT, api);
 
+    expect(api.getRefundableTenders).toHaveBeenCalledWith("sale-1", {
+      invoiceCorrectionId: "correction-1",
+    });
     expect(text(root(el).querySelector("[data-choice=card]"))).toBe(
       t("give_back.uw_card").replace("{amount}", "€5.50").replace("{card}", "··0077"),
     );
     press(el, "card");
     await vi.waitFor(() => expect(api.refundTransaction).toHaveBeenCalledOnce());
     expect(api.refundTransaction.mock.calls[0]).toEqual([
-      "sale-1",
+      "deposit-sale",
       {
         submissionId: expect.any(String),
         tenderId: "deposit-card",
@@ -2472,7 +2475,7 @@ describe("a deposit's card the ticket took off", () => {
     signIn(await pinDialog(el));
     await vi.waitFor(() => expect(api.refundTransaction).toHaveBeenCalledOnce());
     expect(api.refundTransaction.mock.calls[0]).toEqual([
-      "sale-1",
+      "deposit-sale",
       expect.objectContaining({
         tenderId: "deposit-card",
         appliedAmount: "5.50",
@@ -2531,6 +2534,30 @@ describe("a deposit's card the ticket took off", () => {
     expect(api.getTenderRefund).toHaveBeenCalledExactlyOnceWith("refund-1");
     expect(api.refundTransaction).not.toHaveBeenCalled();
     expect(bottom(restarted)).toBe("");
+    expect(saved("sale-1")).toBeNull();
+  });
+
+  it("after a restart, sends the deposit's card refund whose answer was lost again to the deposit's address, under the same submission id", async () => {
+    const first = depositApi();
+    first.refundTransaction.mockRejectedValueOnce(lost());
+    const { el } = await mount(LEFT, first);
+    press(el, "card");
+    await vi.waitFor(() => expect(first.refundTransaction).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(idle(el)).toBe(true));
+    expect(saved("sale-1")).toMatchObject({ refundId: null, paidOn: "deposit-sale" });
+    cleanupWidgets();
+
+    const api = depositApi();
+    api.getInvoiceCorrection.mockResolvedValue({ ...LEFT, moneyBack: "55.00", left: "0.00" });
+    const restarted = (await mount(LEFT, api)).el;
+    root(restarted).querySelector<HTMLElement>("[data-send-again]")!.click();
+
+    await vi.waitFor(() =>
+      expect(text(root(restarted).querySelector("[data-left]"))).toContain("€0.00"),
+    );
+    expect(api.refundTransaction.mock.calls).toEqual([
+      ["deposit-sale", first.refundTransaction.mock.calls[0]![1]],
+    ]);
     expect(saved("sale-1")).toBeNull();
   });
 });

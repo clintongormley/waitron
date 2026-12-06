@@ -17,8 +17,8 @@ export interface SavedTenderRefund {
   saleId: string;
   request: Omit<TenderRefundRequest, "override">;
   refundId: string | null;
-  /** The sale the box records the refund against, when its payment is a deposit's `saleId` took
-   * off rather than `saleId`'s own. */
+  /** The sale whose refund address the request is sent to and which the box records it against,
+   * when its payment is a deposit's `saleId` took off rather than `saleId`'s own. */
   paidOn?: string;
 }
 /** The card company's answer about a refund asked about again, and the card it goes back to. */
@@ -262,7 +262,7 @@ export class TenderRefundSession {
     const knownRefused = fresh || this.#refused.has(id);
     let result: TenderRefundView;
     try {
-      result = await this.api.refundTransaction(sent.saleId, {
+      result = await this.api.refundTransaction(sent.paidOn ?? sent.saleId, {
         ...sent.request,
         ...(override === undefined ? {} : { override }),
       });

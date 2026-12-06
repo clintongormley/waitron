@@ -230,6 +230,29 @@ describe("the choice", () => {
     );
   });
 
+  it("says on a dish with nothing left that the payment on account paid for it, in English and Spanish", async () => {
+    const paid = { code: "give_back.paid_by_advance", params: { invoiceNumbers: ["S/90"] } };
+    const view = withView({
+      lines: VIEW.lines.map((line) =>
+        line.id === "croquetas" ? { ...line, left: "0.00", available: false, reason: paid } : line,
+      ),
+    });
+    for (const locale of ["en", "es"]) {
+      setLocale(locale);
+      const { el } = await mount(view);
+      await choose(el, "dishes");
+      expect(dish(el, "croquetas")!.disabled).toBe(true);
+      expect(text(root(el).querySelector("[data-line-reason=croquetas]"))).toBe(
+        codeMessage(paid.code, locale, paid.params),
+      );
+      cleanupWidgets();
+    }
+    expect(codeMessage(paid.code, "en", paid.params)).toBe(
+      "The payment on account S/90 paid for this.",
+    );
+    setLocale("en");
+  });
+
   it("carries a help-mode badge saying what the window does, linked to its guide section", async () => {
     const { el } = await mount();
     const badge = root(el).querySelector("wt-help-tooltip")!;

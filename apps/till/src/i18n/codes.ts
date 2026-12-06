@@ -564,6 +564,10 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     en: "The card company did not make the refund, so that money was not refunded.",
     es: "La compañía de la tarjeta no hizo la devolución, así que ese dinero no se ha devuelto.",
   },
+  "give_back.paid_by_advance": {
+    en: "The payment on account {invoiceNumber} paid for this.",
+    es: "El pago a cuenta {invoiceNumber} pagó esto.",
+  },
   "give_back.failed": {
     en: "Request unsuccessful, please try again.",
     es: "No se pudo completar la solicitud. Inténtalo de nuevo.",
@@ -1387,6 +1391,27 @@ export function codeHasWords(code: string): boolean {
 }
 
 /** Always a readable sentence, never the raw code. `locale` may be a full BCP-47 tag ("es-ES"). */
+const PAID_BY_ADVANCES = {
+  en: "The payments on account {invoiceNumbers} paid for this.",
+  es: "Los pagos a cuenta {invoiceNumbers} pagaron esto.",
+};
+
+function paidByAdvanceMessage(locale: string, params?: { invoiceNumbers?: unknown }): string {
+  const numbers = params?.invoiceNumbers;
+  if (
+    !Array.isArray(numbers) ||
+    numbers.length === 0 ||
+    !numbers.every((number) => typeof number === "string")
+  )
+    return pickLocale(GENERIC, locale);
+  return numbers.length === 1
+    ? pickLocale(CODE_MESSAGES["give_back.paid_by_advance"]!, locale).replace(
+        "{invoiceNumber}",
+        () => numbers[0] as string,
+      )
+    : pickLocale(PAID_BY_ADVANCES, locale).replace("{invoiceNumbers}", () => numbers.join(", "));
+}
+
 export function codeMessage(
   code: string,
   locale: string = currentLocale(),
@@ -1406,6 +1431,7 @@ export function codeMessage(
     excess?: unknown;
     cashTakes?: unknown;
     issuedOn?: unknown;
+    invoiceNumbers?: unknown;
   },
 ): string {
   if (code === "venue.time_zone_not_ready") return zoneAdmissionMessage(params?.reason, locale);
@@ -1416,6 +1442,7 @@ export function codeMessage(
           formatMoney(params.money as string, locale),
         )
       : pickLocale(GENERIC, locale);
+  if (code === "give_back.paid_by_advance") return paidByAdvanceMessage(locale, params);
   if (code === "invoice_correction.advance_money_left")
     return isMoney(params?.money) && typeof params?.invoiceNumber === "string"
       ? pickLocale(CODE_MESSAGES[code]!, locale)

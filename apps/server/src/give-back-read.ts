@@ -12,12 +12,14 @@ import {
   thousandthsToDecimal,
   type Decimal,
   type SaleId,
+  saleId as brandSaleId,
 } from "@waitron/shared";
 import { refusePlainRefundOfAdvance } from "./advance-taken-off.js";
 import type { RefundProviderFor } from "./bill-refunds.js";
 import { cancelsAndFreeByLine, correctionTargetLines } from "./cancelled-lines.js";
 import { assertTakesTender, type DeviceBinding } from "./device-session.js";
 import { earlierPaymentHolding, type PaymentSale } from "./correction-payments.js";
+import { readInvoiceNumber } from "./stored-order-lines.js";
 import { AS_ADMITTED, correctionOpenRefusal, openCorrectionOf } from "./invoice-correction-legs.js";
 import {
   readCorrectableNow,
@@ -281,18 +283,25 @@ async function readersThatCannotRefund(
   return refused;
 }
 
-type PaymentTender = RefundableTender & { saleId: string };
+export type PaymentTender = RefundableTender & { saleId: string };
 
 /** The reason a refund on each advance's payments of `paying` waits ({@link earlierPaymentHolding}),
- * by the advance's sale id; an advance missing holds nothing back. */
+ * by the advance's sale id, from `tenders`, the payments of `paying`; an advance missing holds
+ * nothing back. */
 export async function heldAdvanceSales(
   tx: Transaction,
   paying: readonly PaymentSale[],
+  tenders: readonly PaymentTender[],
 ): Promise<Map<string, WaitReason>> {
   const held = new Map<string, WaitReason>();
+  if (paying.every((sale) => sale.advance === undefined)) return held;
+  const moneyLeft = (saleId: string) =>
+    tenders
+      .filter((tender) => tender.saleId === saleId)
+      .reduce((total, tender) => total + decimalToCents(decimal(tender.appliedRemaining)), 0);
   for (const [at, sale] of paying.entries()) {
     if (sale.advance === undefined) continue;
-    const holding = await earlierPaymentHolding(tx, paying, at);
+    const holding = await earlierPaymentHolding(tx, paying, at, moneyLeft);
     if (holding === null) continue;
     held.set(
       sale.saleId,
@@ -338,14 +347,16 @@ function waysOf(
       pending === undefined
         ? null
         : { code: "tender.refund_in_progress", params: { tenderId: pending.tenderId } };
+    const heldReason =
+      held.get(
+        (group.find((tender) => positive(decimal(tender.appliedRemaining))) ?? first).saleId,
+      ) ?? null;
     const reason: WaitReason | null =
       pendingReason ??
       (cannotRefund.has(first.tenderId)
         ? { code: "tender.refund_unavailable", params: { tenderId: first.tenderId } }
-        : (held.get(
-            (group.find((tender) => positive(decimal(tender.appliedRemaining))) ?? first).saleId,
-          ) ?? null));
-    const cashReason = pendingReason ?? cashRefusal;
+        : heldReason);
+    const cashReason = pendingReason ?? heldReason ?? cashRefusal;
     const view = {
       way,
       last4: first.last4,
@@ -364,12 +375,33 @@ function waysOf(
 }
 
 /**
- * `correctable`'s lines, each left as a press on it can give it back. They are read as a back-out
- * reads them while an advance stands (`readCorrectableNow`), but a press the invoice's own
- * payments cover backs nothing out (`withBackOut`), so takes a line only less the advance's share.
- * Where the invoice's own payments hold money, a line whose share is less than they hold shows
- * that share: a press above it but within the own payments would be refused. Otherwise every
- * press on the line either fits its share or backs out, and it shows the whole.
+ * The cash a press on the cash way gives now, in cents: each sale's cash in `refundable`'s order,
+ * up to and including the first sale whose other payments still hold money, since a later sale's
+ * cash waits for those (DA7) and a press takes one way. The way's `moneyLeft` still counts it all.
+ */
+function cashGivenNow(refundable: readonly PaymentTender[]): number {
+  let now = 0;
+  for (const saleId of new Set(refundable.map((tender) => tender.saleId))) {
+    const payments = refundable.filter((tender) => tender.saleId === saleId);
+    for (const tender of payments)
+      if (tender.method === "cash") now += decimalToCents(decimal(tender.appliedRemaining));
+    if (
+      payments.some(
+        (tender) => tender.method !== "cash" && positive(decimal(tender.appliedRemaining)),
+      )
+    )
+      break;
+  }
+  return now;
+}
+
+/**
+ * `correctable`'s lines, each left as a press on it can give it back, and the reason of each line
+ * an advance still standing paid for in full. The lines are read as a back-out reads them while
+ * an advance stands (`readCorrectableNow`). A press the invoice's own payments cover backs nothing
+ * out (`withBackOut`): the check of its leg on those payments (`checkLegFileable`), and File now's
+ * filing with only that money back, read the lines less the advances' shares. So while the own
+ * payments hold money, a line whose share is less than they hold shows only that share.
  */
 async function pressableLines(
   tx: Transaction,
@@ -377,23 +409,42 @@ async function pressableLines(
   cfg: DeviceRequestConfig,
   saleId: SaleId,
   correctable: Awaited<ReturnType<typeof readCorrectableNow>>,
-): Promise<CorrectableLine[] | null> {
+): Promise<{ lines: CorrectableLine[] | null; paidFor: ReadonlyMap<string, WaitReason> }> {
   const { lines, paying, tenders } = correctable;
-  if (lines === null || !paying.some((sale) => sale.advance?.standing === true)) return lines;
+  const none = { lines, paidFor: new Map<string, WaitReason>() };
+  if (lines === null) return none;
+  const standing = paying.filter((sale) => sale.advance?.standing === true);
+  if (standing.length === 0) return none;
   const own = tenders
     .filter((tender) => tender.saleId === paying[0]!.saleId)
     .reduce((total, tender) => total + decimalToCents(decimal(tender.appliedRemaining)), 0);
-  if (own === 0) return lines;
+  if (own === 0) return none;
   const shares = new Map(
     (await readCorrectableLines(tx, deps.backend, saleId, cfg.nodeId, AS_ADMITTED)).map((line) => [
       line.id,
       line.left,
     ]),
   );
-  return lines.map((line) => {
+  const pressable = lines.map((line) => {
     const share = shares.get(line.id) ?? line.left;
     return decimalToCents(share) >= own ? line : { ...line, left: share };
   });
+  const paidFor = new Map<string, WaitReason>();
+  const covered = pressable.filter(
+    (line, at) => decimalToCents(line.left) === 0 && positive(lines[at]!.left),
+  );
+  if (covered.length > 0) {
+    const reason = {
+      code: "give_back.paid_by_advance" as const,
+      params: {
+        invoiceNumbers: await Promise.all(
+          standing.map((sale) => readInvoiceNumber(tx, brandSaleId(sale.saleId))),
+        ),
+      },
+    };
+    for (const line of covered) paidFor.set(line.id, reason);
+  }
+  return { lines: pressable, paidFor };
 }
 
 /** The read, with what the routing works from beside it. */
@@ -403,6 +454,8 @@ interface GiveBackFacts {
   tenders: PaymentTender[];
   /** What Correct invoice could give back now, in cents, before the records are checked. */
   correctable: number;
+  /** What a press on the cash way gives now, in cents ({@link cashGivenNow}). */
+  cashNow: number;
   /** Whether the corrective is a full invoice's, which takes the cancels' money too. */
   fullInvoice: boolean;
   /** The cancels on each line whose money is not all given back yet. */
@@ -460,7 +513,7 @@ export async function readFacts(
     device,
     await readersThatCannotRefund(tx, deps, correctable.tenders),
     cashRefusal,
-    await heldAdvanceSales(tx, correctable.paying),
+    await heldAdvanceSales(tx, correctable.paying, correctable.tenders),
   );
   const ways = waysHere.map(({ way }) =>
     cashInstead && way.cashInstead !== undefined
@@ -485,9 +538,8 @@ export async function readFacts(
       filedLegs: correctable.fullInvoice && correctable.lines !== null,
       includePortions: includeDishDetails,
     });
-  const correctableById = new Map(
-    (await pressableLines(tx, deps, cfg, saleId, correctable))?.map((line) => [line.id, line]),
-  );
+  const pressable = await pressableLines(tx, deps, cfg, saleId, correctable);
+  const correctableById = new Map(pressable.lines?.map((line) => [line.id, line]));
   const grossOf = new Map(filed.map((line) => [line.id, line.lineGross ?? 0]));
   const leftOf = (id: string) =>
     decimalToCents(correctableById.get(id)?.left ?? centsToDecimal(grossOf.get(id) ?? 0));
@@ -521,10 +573,14 @@ export async function readFacts(
       partOf: dish ?? null,
       givenFree: free.has(line.id),
     };
-    const availability =
+    const checked =
       dish === undefined
         ? lineAvailability(view, waits, money, correctable.fullInvoice)
         : { available: false, reason: null };
+    const availability =
+      dish !== undefined || checked.available || checked.reason !== null
+        ? checked
+        : { available: false, reason: pressable.paidFor.get(line.id) ?? null };
     const amounts = portionAmounts.get(line.id);
     const corrected = correctableById.get(line.id);
     const credited =
@@ -560,6 +616,7 @@ export async function readFacts(
     waits,
     tenders: correctable.tenders,
     correctable: correctable.amounts.correctable,
+    cashNow: cashGivenNow(correctable.tenders),
     fullInvoice: correctable.fullInvoice,
     cancelIds,
     namedFor: (lineId) => familyOf(lineId).filter((id) => leftOf(id) > 0),

@@ -76,7 +76,9 @@ useVenueDb({
 });
 
 const venue = () => advanceVenue.venue;
-const { seated, advance, payRest, restId, giveBack, refundsOf } = advanceBills(() => advanceVenue);
+const { seated, advance, payRest, restId, giveBack, refundsOf, exampleTable } = advanceBills(
+  () => advanceVenue,
+);
 
 const read = (saleId: string, cookie = venue().cookie) =>
   send(venue().app, cookie, "GET", `/api/transactions/${saleId}/give-back`);
@@ -220,6 +222,43 @@ describe("GET /api/transactions/:saleId/give-back and its preview", () => {
     expect(await preview(saleId, { purpose: "goodwill", amount: "5.00" }, zonedTill)).toEqual(
       refusal,
     );
+  });
+
+  it("refuses a till outside the table's zone a refund at the deposit's address naming the table ticket's correction: the deposit's scope holds the bill it was paid on", async () => {
+    const { saleId, advanceId } = await exampleTable("card", "cash");
+    await giveBack(saleId, "55.00");
+    const [card] = await inTx(venue(), (tx) =>
+      tx.select({ id: tenders.id }).from(tenders).where(eq(tenders.saleId, advanceId)),
+    );
+    const [correction] = await inTx(venue(), (tx) =>
+      tx
+        .select({ id: invoiceCorrections.id })
+        .from(invoiceCorrections)
+        .where(eq(invoiceCorrections.originalSaleId, saleId)),
+    );
+
+    const refused = await send(
+      venue().app,
+      zonedTill,
+      "POST",
+      `/api/transactions/${advanceId}/refunds`,
+      {
+        submissionId: randomUUID(),
+        tenderId: card!.id,
+        appliedAmount: "5.50",
+        tipAmount: "0.00",
+        reason: "Sent back",
+        manualConfirmed: true,
+        invoiceCorrectionId: correction!.id,
+        override: { personId: venue().adminId, pin: "1234" },
+      },
+    );
+
+    expect(refused).toEqual({
+      status: 403,
+      json: { code: "service_zone.not_allowed", params: { zoneId: venue().zoneId } },
+    });
+    expect(await refundsOf(advanceId)).toEqual([]);
   });
 
   it("refuses a malformed request naming its field", async () => {

@@ -101,16 +101,18 @@ export async function paymentMoneyLeft(tx: Transaction, saleId: string): Promise
 
 /**
  * What holds a refund on the advance at `paying[at]` back (DA7): the first sale before it in
- * `paying` whose payments still hold money ({@link paymentMoneyLeft}), the invoice's own
- * (`invoiceNumber` absent) or an advance taken off earlier; null when none does.
+ * `paying` whose payments still hold money (`moneyLeft`, by default {@link paymentMoneyLeft}),
+ * the invoice's own (`invoiceNumber` absent) or an advance taken off earlier; null when none does.
  */
 export async function earlierPaymentHolding(
   tx: Transaction,
   paying: readonly PaymentSale[],
   at: number,
+  moneyLeft: (saleId: string) => number | Promise<number> = (saleId) =>
+    paymentMoneyLeft(tx, saleId),
 ): Promise<{ money: string; invoiceNumber?: string } | null> {
   for (const earlier of paying.slice(0, at)) {
-    const money = await paymentMoneyLeft(tx, earlier.saleId);
+    const money = await moneyLeft(earlier.saleId);
     if (money === 0) continue;
     if (earlier.advance === undefined) return { money: centsToDecimal(money) };
     return {
