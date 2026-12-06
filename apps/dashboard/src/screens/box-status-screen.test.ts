@@ -1397,7 +1397,7 @@ describe("dashboard-box-status-screen's check of the box's clock with this devic
     const el = await mountClock(clockApi());
     await open(el);
     expect(text(q(el, "[data-test=clock-check-verdict]"))).toBe(
-      "The box could not show that its clock is within a minute of your device's. Check that your device's time is right; if it is, the box's time service may still put its clock right by itself once it reaches a time server over the internet.",
+      "The box could not show that its clock is within a minute of your device's.",
     );
     expect(buttons(el)).toEqual([["clock-check-close", "secondary", "Close"]]);
   });
@@ -1984,7 +1984,7 @@ describe("dashboard-box-status-screen's check of the box's clock with this devic
       await flush(el);
       expect(api.clockConfirm).not.toHaveBeenCalled();
       expect(text(q(el, "[data-test=row-clock] [data-test=clock-confirm-refused]"))).toBe(
-        "The box's time has changed since this page showed it. Check the time on the Clock row, then press the button again.",
+        "The box's time has changed since this page showed it.",
       );
       expect(api.liveData.refresh).toHaveBeenCalled();
     });
@@ -2002,7 +2002,7 @@ describe("dashboard-box-status-screen's check of the box's clock with this devic
       await userEvent.click(confirmButton(el)!);
       await flush(el);
       expect(text(q(el, "[data-test=row-clock] [data-test=clock-confirm-refused]"))).toBe(
-        "La hora del servidor ha cambiado desde que esta página la mostró. Comprueba la hora en la fila Reloj y pulsa el botón otra vez.",
+        "La hora del servidor ha cambiado desde que esta página la mostró.",
       );
     });
 
