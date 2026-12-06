@@ -8,9 +8,10 @@ import type {
   PrintAgentRow,
   Printer,
 } from "../api/printing-api.js";
+import { transportName } from "../i18n/domain.js";
 import { t } from "../i18n/t.js";
 import { BLUETOOTH_UNAVAILABLE_TEXT } from "./printer-bluetooth-commands.js";
-import { latestVisiblePrinterReport, printerLastPrinted } from "./printer-list-presentation.js";
+import { printerLastPrinted } from "./printer-list-presentation.js";
 
 export const printAgentsStyles = css`
   .print-agents-intro {
@@ -22,6 +23,7 @@ export const printAgentsStyles = css`
   }
   .print-agents-intro p {
     margin: 0;
+    line-height: var(--wt-space-5);
   }
   .print-agents-intro p + p {
     margin-block-start: var(--wt-space-2);
@@ -29,15 +31,44 @@ export const printAgentsStyles = css`
   }
   #agents-table::part(agent-bluetooth-reason) {
     display: block;
+    max-inline-size: calc(7 * var(--wt-space-6));
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-sm);
   }
+  #agents-table::part(agent-name),
+  #agents-table::part(agent-location),
+  #agents-table::part(agent-printers) {
+    display: inline-block;
+    overflow-wrap: break-word;
+    max-inline-size: calc(8 * var(--wt-space-6));
+  }
+  #agents-table::part(agent-name) {
+    color: var(--wt-color-primary-text);
+    font-weight: var(--wt-font-weight-bold);
+  }
+  #agents-table::part(agent-printers) {
+    max-inline-size: calc(12 * var(--wt-space-6));
+  }
   @container (max-width: 440px) {
     #agents-table {
-      --wt-table-cell-padding-inline: calc(var(--wt-space-1) / 2);
+      --wt-table-cell-padding-inline: var(--wt-space-2);
+      --agent-text-width: calc(
+        100cqi - var(--wt-tap-min) - 6 * var(--wt-space-2) - 2 * var(--wt-field-line-width)
+      );
+      --agent-name-width: calc(0.42 * var(--agent-text-width));
+      --agent-location-width: calc(var(--agent-text-width) - var(--agent-name-width));
+    }
+    #agents-table::part(column-name) {
+      min-inline-size: calc(var(--agent-name-width) + 2 * var(--wt-space-2));
+    }
+    #agents-table::part(column-host) {
+      min-inline-size: calc(var(--agent-location-width) + 2 * var(--wt-space-2));
+    }
+    #agents-table::part(agent-name) {
+      max-inline-size: var(--agent-name-width);
     }
     #agents-table::part(agent-location) {
-      overflow-wrap: anywhere;
+      max-inline-size: var(--agent-location-width);
     }
   }
 `;
@@ -73,11 +104,19 @@ export function printAgentRows(
   const byId = new Map(rows.map((agent) => [agent.id, agent]));
   for (const printer of printers) {
     if (!printer.active || printer.transport === "cloud_poll") continue;
-    const agentId =
-      printer.transport === "network_tcp"
-        ? printer.lastPrintAgentId
-        : latestVisiblePrinterReport(printer.id, discovered)?.agentId;
-    if (agentId != null) byId.get(agentId)?.printerNames.push(printer.name);
+    if (printer.transport === "network_tcp") {
+      if (printer.lastPrintAgentId !== null) {
+        byId.get(printer.lastPrintAgentId)?.printerNames.push(printer.name);
+      }
+      continue;
+    }
+    const name = `${printer.name} (${transportName(printer.transport)})`;
+    const reportingAgents = new Set(
+      discovered
+        .filter((report) => report.printerId === printer.id && report.seenNow)
+        .map((report) => report.agentId),
+    );
+    for (const agentId of reportingAgents) byId.get(agentId)?.printerNames.push(name);
   }
   for (const printer of offices) {
     if (printer.active && printer.agentId !== null) {
@@ -106,7 +145,7 @@ export function printAgentColumns(
       searchValue: (a) => a.name,
       cell: (a) =>
         html`<span data-test=${`agent-row-${a.id}`}>
-          <span data-test=${`agent-name-${a.id}`}>${a.name}</span>
+          <span part="agent-name" data-test=${`agent-name-${a.id}`}>${a.name}</span>
         </span>`,
     },
     {
@@ -132,7 +171,7 @@ export function printAgentColumns(
       label: t("printers.agent_printers"),
       searchValue: (a) => a.printerNames.join(" "),
       cell: (a) =>
-        html`<span data-test=${`agent-printers-${a.id}`}>
+        html`<span part="agent-printers" data-test=${`agent-printers-${a.id}`}>
           ${a.printerNames.join(", ") || "—"}
         </span>`,
     },
@@ -171,7 +210,6 @@ export function printAgentsTable(
     filterSearchPlaceholder=${t("categories.combobox_search")}
     filterNoResultsLabel=${t("categories.combobox_no_results")}
     data-test="agents-table"
-    wrap-to-fit
     searchable
     searchLabel=${t("printers.agents_search")}
     viewKey="waitron.printers.agents.table"

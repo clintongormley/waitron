@@ -203,8 +203,8 @@ The printers, tickets and agents in the frames are invented to show every state.
       - "The spare box · its address".
       - Otherwise the agent's host.
       - The raw `<a>` host link at `printers-screen.ts:2820` goes. The address shows as text.
-    - **Printers it reaches:** the USB and Bluetooth printers it reports, plus the network printers
-      it last delivered to.
+    - **Printers it reaches:** the USB and Bluetooth printers it reports, labelled “(USB)” or
+      “(Bluetooth)”, plus the network printers it last delivered to.
     - **Bluetooth:** "On", or "Off" with the reported reason, such as "Bluetooth not enabled."
       or "No Bluetooth adapter found." On 6 December at 23:11 CET, the owner chose
       “Say why only (Recommended)” for the Off line. This updates the instruction in p5.
@@ -351,7 +351,7 @@ Colours, spacing and type come from the `--wt-*` tokens. Light and dark follow `
   - A bordered surface box above the search.
   - The first sentence is bold and the rest regular. The second paragraph is muted.
 - **Agents table:**
-  - "Main" is a small rounded tag (pill), tinted with the fill colour, semibold 12 px.
+  - "Main" is a small rounded tag using the shared current tone, semibold 12 px.
   - Bluetooth "Off" has a muted second line with the reported reason.
 - **Found printers (Add window):**
   - Each row has the device name (semibold) and the kind tag (same pill as "Main") on the first

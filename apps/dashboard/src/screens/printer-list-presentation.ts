@@ -333,30 +333,22 @@ export function printerReach(
   if (printer.transport === "network_tcp") {
     return agents.find((agent) => agent.id === printer.lastPrintAgentId)?.name ?? "—";
   }
-  const report = latestVisiblePrinterReport(printer.id, discovered);
-  return report?.agentName
-    ? fill("printers.list_reached_through_transport", {
-        agent: report.agentName,
-        transport: printer.transport === "usb" ? "USB" : "Bluetooth",
-      })
-    : "—";
-}
-
-export function latestVisiblePrinterReport(
-  printerId: string,
-  discovered: DiscoveredPrinter[],
-): DiscoveredPrinter | undefined {
   let report: DiscoveredPrinter | undefined;
   for (const device of discovered) {
     if (
-      device.printerId === printerId &&
+      device.printerId === printer.id &&
       device.seenNow &&
       (!report || device.lastSeenAt > report.lastSeenAt)
     ) {
       report = device;
     }
   }
-  return report;
+  return report?.agentName
+    ? fill("printers.list_reached_through_transport", {
+        agent: report.agentName,
+        transport: printer.transport === "usb" ? "USB" : "Bluetooth",
+      })
+    : "—";
 }
 
 export function printerUses(

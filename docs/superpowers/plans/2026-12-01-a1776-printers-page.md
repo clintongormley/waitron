@@ -327,11 +327,15 @@ confirms the design record. The queue quotes the owner's “go” in waitron-e7 
    Render addresses as text, including when a setup URL exists. Add labels and explanations in
    `i18n/strings.ts` and `i18n/strings/printers.ts` for all four Dashboard languages.
    Replace the old On this box and On another box markers and their translations. Preserve the
-   location information for retained agents using the same Runs on wording.
-3. Reuse the printer lists the screen loads. In `printer-list-presentation.ts`, share the existing
-   choice of newest `seenNow` report for a saved USB or Bluetooth printer by printer ID. Read its
-   agent ID for the new view. Use `lastPrintAgentId` for raw network printers and the registered
-   `agentId` for office printers, keeping separate queue IDs on one host. Use On for available,
+   location information for retained agents using the same Runs on wording. Follow p5 for the
+   colour of agent names and use the Printers tab's horizontal scroll on phones. Keep Name and
+   Runs on visible at the start, with the row menu pinned.
+3. Reuse the printer lists the screen loads. Show a saved USB or Bluetooth printer under every
+   active agent whose report names it as currently visible, with its connection in parentheses.
+   Printers keeps showing the newest reporter. The watcher cleared this at 23:25 CET on
+   6 December after the review reproduced a shared printer. Use `lastPrintAgentId` for raw network
+   printers and the registered `agentId` for office printers, keeping separate queue IDs on one
+   host. Use On for available,
    Off for a reported unavailability, and a missing value for no recent report. Give `failed`
    and `dbus_unreachable` distinct factual reasons in `printer-bluetooth-commands.ts`. The
    watcher cleared the other work on 6 December at 21:11 CET. At 23:11 CET the owner chose
@@ -340,7 +344,8 @@ confirms the design record. The queue quotes the owner's “go” in waitron-e7 
 4. First extend `printers-screen.test.ts` and watch the old view fail the new row assertions.
    Use separate main, spare and independent agents, a scan-only Bluetooth report and stale USB
    report, a raw network printer delivered through a different agent from the one that found it,
-   and two office queues on one host. Check the names under the matching agents, plain addresses,
+   and two office queues on one host. Give two agents live reports for one Bluetooth printer and
+   check both agent rows and the newest reporter in Printers. Check plain addresses,
    On, Off and no recent Bluetooth report, and one Add action with focus after pairing or closing.
    Carry forward the old markers' active and retained location checks and search coverage through
    Runs on, and check the Main lozenge in place of the old marker's font.

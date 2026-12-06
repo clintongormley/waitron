@@ -1932,9 +1932,16 @@ describe("the Agents tab at phone width", () => {
       host: "kitchen-service.local",
     },
     ...agents.slice(1).map((agent) => ({ ...agent, active: true })),
+    {
+      ...agents[0]!,
+      id: "a3",
+      name: "Spare box",
+      spare: { address: "waitron-spare.local" },
+      bluetooth: "no_controller",
+    },
   ];
   it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia"])(
-    "fits the two agent rows and keeps their menus uncovered (390 px, %s)",
+    "fits the agent location and keeps the menus visible when scrolling (390 px, %s)",
     async (locale) => {
       const width = window.innerWidth,
         height = window.innerHeight;
@@ -1954,10 +1961,20 @@ describe("the Agents tab at phone width", () => {
 
         const table = q(el, "[data-test=agents-table]")!;
         const scroll = table.shadowRoot!.querySelector<HTMLElement>(".scroll")!;
-        expect.soft(scroll.scrollWidth).toBe(scroll.clientWidth);
+        const heading = (key: string) =>
+          table.shadowRoot!.querySelector(`th[part=column-${key}]`)!.getBoundingClientRect();
+        expectRowMenusOnScreen(table, phoneAgents.length, "dashboard-row-actions");
+        expect(heading("host").right).toBeLessThanOrEqual(heading("actions").left + 1);
+        expect(heading("lastSeen").left).toBeGreaterThanOrEqual(heading("actions").right);
         const boxTag = q(el, "[data-test=agent-main-a2]")!;
         expect(boxTag.getClientRects()).toHaveLength(1);
-        expectRowMenusOnScreen(table, phoneAgents.length, "dashboard-row-actions", false);
+
+        scroll.scrollLeft = scroll.scrollWidth;
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+        expect(heading("lastSeen").left).toBeGreaterThanOrEqual(
+          scroll.getBoundingClientRect().left,
+        );
+        expect(heading("lastSeen").right).toBeLessThanOrEqual(heading("actions").left + 1);
       } finally {
         document.fonts.delete(font);
         setLocale(before);
@@ -2858,6 +2875,7 @@ describe("printers-screen", () => {
       printerId: "p4",
       localKey: "00:11:22:33:44:55",
       transport: "bluetooth",
+      lastSeenAt: "2026-09-11T12:31:00Z",
     };
     const api = stubApi({
       listAgents: vi.fn().mockResolvedValue([
@@ -2883,6 +2901,7 @@ describe("printers-screen", () => {
           discovered[1],
           { ...discovered[1]!, agentId: "a2", lastSeenAt: "2026-09-11T12:30:00Z", seenNow: false },
           { ...discoveredRegisteredNetwork[0]!, agentId: "a1" },
+          { ...bluetooth, agentId: "a1", lastSeenAt: "2026-09-11T12:30:00Z" },
           { ...bluetooth, agentId: "a2", agentName: "Bar agent" },
           { ...bluetooth, agentId: "a3", lastSeenAt: "2026-09-11T12:30:00Z", seenNow: false },
         ]),
@@ -2902,12 +2921,26 @@ describe("printers-screen", () => {
     await flush(el);
     await selectTab(el, "agents");
 
-    expect(text(el, "[data-test=agent-printers-a1]")).toBe("Bar USB, Accounts");
-    expect(text(el, "[data-test=agent-printers-a2]")).toBe("Kitchen, Terrace belt, Office labels");
+    expect(text(el, "[data-test=agent-printers-a1]")).toBe(
+      "Bar USB (USB), Terrace belt (Bluetooth), Accounts",
+    );
+    expect(text(el, "[data-test=agent-printers-a2]")).toBe(
+      "Kitchen, Terrace belt (Bluetooth), Office labels",
+    );
     expect(text(el, "[data-test=agent-printers-a3]")).toBe("—");
     expect(text(el, "[data-test=agent-bluetooth-a1]")).toBe(t("printers.agent_bluetooth_on"));
     expect(text(el, "[data-test=agent-bluetooth-a2]")).toContain(t("printers.agent_bluetooth_off"));
     expect(text(el, "[data-test=agent-bluetooth-a3]")).toBe("—");
+    await selectTab(el, "printers");
+    const reached = q(el, "[data-test=printer-row-p4]")!
+      .closest("tr")!
+      .querySelector("[part=printer-reached-through]");
+    expect(reached?.textContent?.trim()).toBe(
+      fill("printers.list_reached_through_transport", {
+        agent: "Bar agent",
+        transport: "Bluetooth",
+      }),
+    );
   });
 
   it("shows only the reported reason below Bluetooth Off", async () => {
