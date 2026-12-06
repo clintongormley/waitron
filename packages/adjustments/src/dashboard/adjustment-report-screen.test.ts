@@ -493,6 +493,43 @@ describe("the adjustment report", () => {
       expect(box.getBoundingClientRect().right).toBeLessThanOrEqual(390.5);
     });
   });
+
+  it.each(["en-GB", "es-ES"])(
+    "keeps the breakdown figures readable at 390 px in %s",
+    async (locale) => {
+      await atWidth(390, async () => {
+        setLocale(locale);
+        const el = await mount(fakeApi());
+        for (const name of ["by-action", "by-stage", "by-reason"]) {
+          const table = part(el, name)!.shadowRoot!;
+          const box = table.querySelector<HTMLElement>('[role="region"]')!;
+          const lastFigure = table.querySelector("tfoot td:nth-child(4)")!.getBoundingClientRect();
+          expect(lastFigure.right, name).toBeLessThanOrEqual(
+            box.getBoundingClientRect().right + 0.5,
+          );
+        }
+      });
+    },
+  );
+
+  it.each([390, 1440])(
+    "places the chooser beside each breakdown heading at %i px",
+    async (width) => {
+      await atWidth(width, async () => {
+        const el = await mount(fakeApi());
+        for (const name of ["by-action", "by-stage", "by-reason"]) {
+          const heading = part(el, `${name}-heading`)!.getBoundingClientRect();
+          const chooser = part(el, name)!
+            .shadowRoot!.querySelector(".columns-trigger")!
+            .getBoundingClientRect();
+          expect((heading.top + heading.bottom) / 2, name).toBeCloseTo(
+            (chooser.top + chooser.bottom) / 2,
+            0,
+          );
+        }
+      });
+    },
+  );
 });
 
 describe("the range", () => {

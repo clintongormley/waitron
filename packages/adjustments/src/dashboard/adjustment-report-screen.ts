@@ -234,6 +234,7 @@ export class AdjustmentReportScreen extends LitElement {
         display: flex;
         flex-wrap: wrap;
         gap: 0 var(--wt-space-6);
+        container-type: inline-size;
       }
       .breakdowns section {
         flex: 1 1 calc(var(--wt-tap-min) * 8);
@@ -241,6 +242,22 @@ export class AdjustmentReportScreen extends LitElement {
       }
       .breakdowns section.wide {
         flex-basis: 100%;
+      }
+      .breakdowns wt-data-table {
+        margin-block-start: var(--wt-space-6);
+      }
+      .breakdowns h2[slot="toolbar-start"] {
+        margin: 0;
+      }
+      .breakdowns wt-data-table::part(column-count),
+      .breakdowns wt-data-table::part(column-reduction),
+      .breakdowns wt-data-table::part(column-cancelled) {
+        text-wrap: wrap;
+      }
+      @container (max-width: 440px) {
+        .breakdowns wt-data-table {
+          --wt-table-cell-padding-inline: var(--wt-space-1);
+        }
       }
       wt-combobox[name="reason"] {
         width: fit-content;
@@ -866,12 +883,12 @@ export class AdjustmentReportScreen extends LitElement {
       ...extraColumns,
     ];
     return html`<section class=${extraColumns.length > 0 ? "wide" : ""}>
-      <h2 id=${id} data-test=${id}>${heading}</h2>
       <wt-data-table
         data-test=${test}
         aria-label=${heading}
         viewKey=${`waitron.adjustments.report.${test}`}
         report
+        wrap-to-fit
         customiseColumnsLabel=${t("adjustments.customise_columns")}
         customiseLabel=${t("adjustments.customise")}
         restoreColumnsLabel=${t("adjustments.restore_columns")}
@@ -895,7 +912,9 @@ export class AdjustmentReportScreen extends LitElement {
             },
           },
         ]}
-      ></wt-data-table>
+      >
+        <h2 slot="toolbar-start" id=${id} data-test=${id}>${heading}</h2>
+      </wt-data-table>
     </section>`;
   }
 
