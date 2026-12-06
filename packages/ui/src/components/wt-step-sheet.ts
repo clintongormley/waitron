@@ -229,7 +229,8 @@ export class WtStepSheet extends LitElement {
    * again when it changes size or is replaced, not when it only moves. */
   @property({ attribute: false }) floor: Element | null = null;
   /** An element such as the row the step acts on, which the wide panel keeps clear of while it is
-   * drawn, as {@link placeMenuPanel} describes. */
+   * drawn, as {@link placeMenuPanel} describes. The panel is placed again when it changes size or
+   * is replaced, not when it only moves. */
   @property({ attribute: false }) clear: Element | null = null;
 
   @query("[popover]") private layer!: HTMLElement;
@@ -250,8 +251,9 @@ export class WtStepSheet extends LitElement {
   // Rows added after opening can outgrow the panel's side. Placing it from this callback would
   // resize the observed sheet inside it, which the browser reports as a loop. The rows, and the
   // box that holds them, are watched as well as the sheet: a sheet already as tall as its room
-  // grows no further, and a message drawn above the rows shrinks only that box. The floor is
-  // watched too: its top moves as it grows.
+  // grows no further, and a message drawn above the rows shrinks only that box. The floor and the
+  // clear element are watched too: the floor's top moves as it grows, and the clear element's
+  // bottom does.
   readonly #sheetResize = new ResizeObserver(() =>
     requestAnimationFrame(() => {
       if (this.#isShown() && this.hasAttribute("data-sheet-panel")) this.#place();
@@ -288,10 +290,12 @@ export class WtStepSheet extends LitElement {
   }
 
   override updated(changed: PropertyValues<this>): void {
-    if (changed.has("floor") && this.#isShown()) {
-      const old = changed.get("floor");
+    for (const key of ["floor", "clear"] as const) {
+      if (!changed.has(key) || !this.#isShown()) continue;
+      const old = changed.get(key);
       if (old) this.#sheetResize.unobserve(old);
-      if (this.floor) this.#sheetResize.observe(this.floor);
+      const now = this[key];
+      if (now) this.#sheetResize.observe(now);
       else this.#place();
     }
     if (this.actionSheet || !changed.has("open")) return;
@@ -374,6 +378,7 @@ export class WtStepSheet extends LitElement {
     this.#sheetResize.observe(this.sheet);
     this.#sheetResize.observe(this.rows);
     if (this.floor) this.#sheetResize.observe(this.floor);
+    if (this.clear) this.#sheetResize.observe(this.clear);
     this.#watchRows();
     if (!actions) {
       window.addEventListener("resize", this.#place);

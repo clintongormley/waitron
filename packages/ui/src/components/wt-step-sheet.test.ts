@@ -860,6 +860,48 @@ describe("continuing a menu sheet from its anchor", () => {
     },
   );
 
+  /** A Cancel step of four answers on a 1280 × 800 till, open and settled below a dish's row from
+   * y 100 to 160 that it keeps clear of, its ⋮ 6 px above the row's bottom. */
+  async function clearedStep() {
+    await page.viewport(1280, 800);
+    const row = document.createElement("div");
+    row.style.cssText = "position: fixed; left: 873px; width: 395px; top: 100px; height: 60px";
+    const opener = document.createElement("button");
+    opener.style.cssText = "position: fixed; width: 44px; height: 44px; right: 30px; top: 110px";
+    const step = (await mount(
+      `<wt-step-sheet heading="Cancel" back-label="Hake">${answers(4)}</wt-step-sheet>`,
+    )) as WtStepSheet;
+    host.append(row, opener);
+    step.anchor = opener;
+    step.align = "end";
+    step.clear = row;
+    step.open = true;
+    await step.updateComplete;
+    // Placements started by opening have finished, so only the row can move it now.
+    await frames(4);
+    expect(sheet(step).getBoundingClientRect().top).toBeCloseTo(168, 0);
+    return { step, row };
+  }
+
+  it("follows the row it keeps clear of when that row grows while it is open", async () => {
+    const { step, row } = await clearedStep();
+    row.style.height = "155px";
+    await expect.poll(() => sheet(step).getBoundingClientRect().top).toBeCloseTo(263, 0);
+  });
+
+  it("is placed again when the row it keeps clear of is replaced, or taken away, while it is open", async () => {
+    const { step } = await clearedStep();
+    const lower = document.createElement("div");
+    lower.style.cssText = "position: fixed; left: 873px; width: 395px; top: 300px; height: 60px";
+    host.append(lower);
+    step.clear = lower;
+    await step.updateComplete;
+    await expect.poll(() => sheet(step).getBoundingClientRect().top).toBeCloseTo(368, 0);
+    step.clear = null;
+    await step.updateComplete;
+    await expect.poll(() => sheet(step).getBoundingClientRect().top).toBeCloseTo(162, 0);
+  });
+
   it("rows its page adds just after it opens: the panel is first shown where it ends up", async () => {
     await page.viewport(1280, 800);
     const { el } = await anchoredSheet("right: 30px; top: 349px", 'align="end"');
