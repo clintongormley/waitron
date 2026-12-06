@@ -3513,7 +3513,7 @@ describe("the test shards", () => {
     expect(callers.map((caller) => caller.package).sort()).toEqual(["db", "ui", "ui-core"]);
     for (const [pkg, total, browser, minutes] of [
       ["db", 28, false, 25],
-      ["ui", 53, true, 50],
+      ["ui", 54, true, 50],
       ["ui-core", 6, true, 25],
     ]) {
       const caller = callers.find((candidate) => candidate.package === pkg);

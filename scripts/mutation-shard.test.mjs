@@ -291,7 +291,7 @@ describe("HEAVY_FILES", () => {
       db: {},
       ui: {
         "src/components/wt-combobox.ts": 6,
-        "src/components/wt-data-table.ts": 14,
+        "src/components/wt-data-table.ts": 15,
         "src/components/wt-dialog.ts": 6,
         "src/components/wt-floor-plan-canvas.ts": 2,
         "src/components/wt-icon.ts": 5,
@@ -374,6 +374,7 @@ describe("shardFiles", () => {
   }
 
   const combobox = "src/components/wt-combobox.ts";
+  const dataTable = "src/components/wt-data-table.ts";
   const icon = "src/components/wt-icon.ts";
 
   function uiFixture(others) {
@@ -397,6 +398,10 @@ describe("shardFiles", () => {
         "line\n".repeat(9),
     );
     writeFileSync(
+      join(dir, "packages", "ui", dataTable),
+      "line\n".repeat(49) + "  protected override willUpdate(\n" + "line\n".repeat(69),
+    );
+    writeFileSync(
       join(dir, "packages", "ui", icon),
       "line\n".repeat(77) +
         '  "menu-pair":\n' +
@@ -413,13 +418,30 @@ describe("shardFiles", () => {
       ...["1-30", "31-45", "46-60", "61-90", "91-109", "110-120"].map(
         (range) => `${combobox}:${range}`,
       ),
+      ...[
+        "1-9",
+        "10-18",
+        "19-27",
+        "28-36",
+        "37-45",
+        "46-49",
+        "50-54",
+        "55-63",
+        "64-72",
+        "73-80",
+        "81-88",
+        "89-96",
+        "97-104",
+        "105-112",
+        "113-120",
+      ].map((range) => `${dataTable}:${range}`),
       ...Object.keys(HEAVY_FILES.ui)
-        .filter((path) => path !== combobox && path !== icon)
+        .filter((path) => path !== combobox && path !== dataTable && path !== icon)
         .sort()
         .flatMap((path) => splitRanges(path, 120, HEAVY_FILES.ui[path])),
       ...["1-52", "53-77", "78-104", "105-120", "121-155"].map((range) => `${icon}:${range}`),
     ];
-    expect(ranges).toHaveLength(33);
+    expect(ranges).toHaveLength(34);
     const total = ranges.length + 3;
     const shards = Array.from({ length: total }, (_, i) => shardFilesOf("ui", i + 1, total, dir));
     expect(shards).toEqual([
@@ -463,13 +485,13 @@ describe("shardFiles", () => {
 
   it("refuses a shard count that cannot hold the heavy ranges plus the other files", () => {
     const dir = uiFixture(["src/a.ts"]);
+    expect(() => shardFilesOf("ui", 1, 34, dir)).toThrow(
+      /34 shards cannot hold the 34 heavy ranges plus the other files/,
+    );
     expect(() => shardFilesOf("ui", 1, 33, dir)).toThrow(
-      /33 shards cannot hold the 33 heavy ranges plus the other files/,
+      /33 shards cannot hold the 34 heavy ranges/,
     );
-    expect(() => shardFilesOf("ui", 1, 32, dir)).toThrow(
-      /32 shards cannot hold the 33 heavy ranges/,
-    );
-    expect(shardFilesOf("ui", 34, 34, dir)).toEqual(["src/a.ts"]);
+    expect(shardFilesOf("ui", 35, 35, dir)).toEqual(["src/a.ts"]);
   });
 });
 
