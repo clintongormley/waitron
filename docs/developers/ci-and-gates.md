@@ -3149,10 +3149,10 @@ after, with two cases added; its CI time after the change was not measured here.
 
 ### The Till’s nine CI groups
 
-A1027 uses nine groups with the existing duration table and merges all nine coverage reports.
-The sequencer assigns whole files, so splitting the suite into more groups leaves
-`src/till-app.test.ts` in one group. The following measurements record the earlier move from
-two groups to seven.
+A1027 moved the Till to nine groups on 5 December 2026 using the table available that day.
+CI merges all nine coverage reports. The sequencer assigns whole files, so
+`src/till-app.test.ts` stays in one group. See the [6 December refresh](#package-duration-tables)
+for the measured weights. The following measurements record the earlier move from two groups to seven.
 
 A929 (2026-10-20). On four runs (39392294060, 39394031377, 39397847779, 39398967206), timed from the
 first to the last line of each job's log, `test-till (2)` took 7.7 to 9.1 minutes and `test-till
@@ -3535,7 +3535,7 @@ The retained measurement inputs showed no relevant overlapping incident or downl
 the accepted jobs' slowest checkouts were at most 10 seconds. This exception supplies initial
 weights, not a measured speed improvement.
 
-**5 December 2026, A1870.** The Till table uses 42 passing, coverage-on jobs from
+**5 December 2026, A1870.** This refresh used 42 passing, coverage-on Till jobs from
 [nightly 45099556798](https://github.com/clintongormley/waitron/actions/runs/45099556798),
 [45311390022](https://github.com/clintongormley/waitron/actions/runs/45311390022),
 [45532039292](https://github.com/clintongormley/waitron/actions/runs/45532039292),
@@ -3554,9 +3554,30 @@ kept 773, leaving three to four estimated files per shard in the local packing.
 The old table weighed `src/till-app.test.ts` at 119.8 s. Vitest listed 1,131 cases at
 `b36fabffd0` and 1,315 at `8bfb00275b`. The file took 271.4 s in a passing
 [5 December coverage job](https://github.com/clintongormley/waitron/actions/runs/47478999585/job/145545396915).
-The median across the six qualified samples is 200.9 s. The wide order and offline navigation
-files get measured weights of 73.9 s and 49.4 s. The hosted coverage run measures the finished
-packing with the existing 360-second deadline.
+The median across the six qualified samples was 200.9 s. The A1870 table gave the wide order and offline
+navigation files weights of 73.9 s and 49.4 s. The Till test step has a 360-second deadline.
+
+**6 December 2026, A1027.** The watcher cleared a one-run refresh using the nine coverage-on
+Till job logs from [run 47547077115](https://github.com/clintongormley/waitron/actions/runs/47547077115),
+which measured [PR #5278](https://github.com/clintongormley/waitron/pull/5278) at
+`a96346f99b65b1f123a7644a1838f74e9ceb2f0f`. The source run supplied a weight for each of the 807 paths
+Vitest listed at the refresh base, leaving zero retained rows or fallback weights. Comparing the
+speed of the two tables would require more runs.
+[Source timing checks](https://github.com/clintongormley/waitron/pull/5278#issuecomment-7442364310).
+
+To reproduce the table, save the nine Till job logs from that run in `$dir` and check out the
+refresh base `3585e08ebed062dad4682a5c69e939a225ef96dc`.
+
+```bash
+git show 3585e08ebed062dad4682a5c69e939a225ef96dc:apps/till/test-durations.json > "$dir/prior.json"
+node scripts/test-durations.mjs "$dir/measured.json" "$dir"/till-*.log
+(cd apps/till && pnpm exec vitest list --filesOnly --json) |
+  jq -r 'map(.file | split("/apps/till/")[-1]) | unique[]' > "$dir/till-paths"
+jq -sS --rawfile paths "$dir/till-paths" '
+  ($paths | split("\n") | INDEX(.)) as $tests
+  | (.[0] * .[1]) | with_entries(select(.key as $key | $tests | has($key)))
+' "$dir/prior.json" "$dir/measured.json" > "$dir/refreshed.json"
+```
 
 An absent-file warning means a discovered path has no timing row. It still runs, estimated at the
 table's mean and started before known files in its shard. New tests since the sampled nightlies
