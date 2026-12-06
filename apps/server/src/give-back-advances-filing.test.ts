@@ -112,26 +112,13 @@ describe("a deposit or the table's ticket made a full invoice", () => {
     expect(await integrityIssues()).toEqual([]);
   });
 
-  /** Gives `amount` of the full invoice `saleId` back in cash as the administrator. */
-  async function giveBackOnFullInvoice(saleId: string, amount: string) {
-    const body = await pressBody(saleId, amount);
-    const given = await send(
-      venue().app,
-      adminCookie,
-      "POST",
-      `/api/transactions/${saleId}/give-back`,
-      body,
-    );
-    expect(given.status, JSON.stringify(given.json)).toBe(200);
-  }
-
   it("the table's ticket made a full invoice to Acme SL: €55.00 back credits the deposit to zero and restates the full invoice at €16.50 by an R1 to Acme SL", async () => {
     const billId = await seated("Burger", "Salad", "Bottle of wine", "Bottle of wine");
     const advanceId = await advance(billId, "22.00");
     await payRest(billId, "49.50");
     const { invoiceSaleId } = await makeFullInvoice(venue().app, adminCookie, await restId(billId));
 
-    await giveBackOnFullInvoice(invoiceSaleId, "55.00");
+    await giveBack(invoiceSaleId, "55.00", "cash", adminCookie);
 
     expect(await backOutFiled(invoiceSaleId, [advanceId])).toEqual({
       table: [{ kind: "R1 S", total: "16.50", names: [await numberOf(invoiceSaleId)] }],
@@ -151,7 +138,7 @@ describe("a deposit or the table's ticket made a full invoice", () => {
     await payRest(billId, "20.00");
     const { invoiceSaleId } = await makeFullInvoice(venue().app, adminCookie, await restId(billId));
 
-    await giveBackOnFullInvoice(invoiceSaleId, "30.00");
+    await giveBack(invoiceSaleId, "30.00", "cash", adminCookie);
 
     expect(await backOutFiled(invoiceSaleId, [advanceId])).toEqual({
       table: [{ kind: "R1 S", total: "90.00", names: [await numberOf(invoiceSaleId)] }],

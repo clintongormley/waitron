@@ -46,17 +46,8 @@ useVenueDb({
 });
 
 const venue = () => advanceVenue.venue;
-const {
-  seated,
-  exampleTable,
-  advance,
-  payRest,
-  restId,
-  giveBack,
-  pressBody,
-  numberOf,
-  correctivesAgainst,
-} = advanceBills(() => advanceVenue);
+const { seated, exampleTable, advance, payRest, restId, giveBack, numberOf, correctivesAgainst } =
+  advanceBills(() => advanceVenue);
 
 async function read(path: string) {
   const answer = await send(venue().app, venue().cookie, "GET", path);
@@ -134,19 +125,6 @@ function categoryFigures() {
   });
 }
 
-/** Gives `amount` back on the full invoice `invoiceSaleId` through Give money back, as an
- * administrator presses it there. */
-async function giveBackOnFullInvoice(invoiceSaleId: string, amount: string) {
-  const given = await send(
-    venue().app,
-    adminCookie,
-    "POST",
-    `/api/transactions/${invoiceSaleId}/give-back`,
-    await pressBody(invoiceSaleId, amount),
-  );
-  expect(given.status, JSON.stringify(given.json)).toBe(200);
-}
-
 /** §1's table at the counter: the four dishes, the €22.00 deposit and €49.50 paid; the bill and
  * the table's ticket. */
 async function exampleAtCounter() {
@@ -191,7 +169,7 @@ describe("Find a bill's Bills tab after Give money back, with and without a depo
       async () => {
         const { billId, saleId } = await exampleAtCounter();
         const { invoiceSaleId } = await makeFullInvoice(venue().app, adminCookie, saleId);
-        await giveBackOnFullInvoice(invoiceSaleId, "10.00");
+        await giveBack(invoiceSaleId, "10.00", "cash", adminCookie);
         return billId;
       },
       ["71.50", "61.50", "0.00"],
@@ -201,7 +179,7 @@ describe("Find a bill's Bills tab after Give money back, with and without a depo
       async () => {
         const { billId, saleId } = await exampleAtCounter();
         const { invoiceSaleId } = await makeFullInvoice(venue().app, adminCookie, saleId);
-        await giveBackOnFullInvoice(invoiceSaleId, "55.00");
+        await giveBack(invoiceSaleId, "55.00", "cash", adminCookie);
         return billId;
       },
       ["71.50", "16.50", "0.00"],
@@ -237,7 +215,7 @@ describe("Find a bill's Bills tab after Give money back, with and without a depo
           adminCookie,
           await restId(billId),
         );
-        await giveBackOnFullInvoice(invoiceSaleId, "30.00");
+        await giveBack(invoiceSaleId, "30.00", "cash", adminCookie);
         return billId;
       },
       ["120.00", "90.00", "0.00"],
@@ -467,14 +445,7 @@ describe("§1's example, €55.00 given back on the table's ticket", () => {
   it("the table's ticket made a full invoice first: Find a bill lists both refunds of €55.00 back on it under the ticket it was made from, as it lists the ticket's own", async () => {
     const { saleId, advanceId } = await exampleTable("cash");
     const { invoiceSaleId } = await makeFullInvoice(venue().app, adminCookie, saleId);
-    const given = await send(
-      venue().app,
-      adminCookie,
-      "POST",
-      `/api/transactions/${invoiceSaleId}/give-back`,
-      await pressBody(invoiceSaleId, "55.00"),
-    );
-    expect(given.status, JSON.stringify(given.json)).toBe(200);
+    await giveBack(invoiceSaleId, "55.00", "cash", adminCookie);
 
     const rows = await listedFor(saleId, advanceId, invoiceSaleId);
     const table = await numberOf(saleId);

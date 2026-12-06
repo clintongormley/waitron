@@ -98,6 +98,9 @@ export async function provisionAdvanceVenue(db: Database): Promise<AdvanceVenue>
 export function advanceBills(current: () => AdvanceVenue) {
   const venue = () => current().venue;
 
+  /** The administrator's PIN, given where a step needs their permission. */
+  const adminOverride = () => ({ personId: venue().adminId, pin: "1234" });
+
   /** A party at a fresh table whose bill carries one line per named dish, its dishes sent. */
   function seated(...names: string[]): Promise<string> {
     return seatedFor("eat_in", names);
@@ -214,32 +217,16 @@ export function advanceBills(current: () => AdvanceVenue) {
   }
 
   /** Gives `amount` of `saleId` back as goodwill on `way` through Give money back, as its preview
-   * answers, a card's refund confirmed as hand-keyed; the press's answer, once it is checked to
-   * have succeeded. */
-  async function giveBack(saleId: string, amount: string, way = "cash") {
-    const request = { purpose: "goodwill", amount, extra: "0.00", way };
-    const shown = await previewGiveBack(saleId, request);
-    expect(shown.status, JSON.stringify(shown.json)).toBe(200);
-    const [reason] = await inTx(venue(), (tx) => listAdjustmentReasons(tx));
-    const given = await send(
-      venue().app,
-      venue().cookie,
-      "POST",
-      `/api/transactions/${saleId}/give-back`,
+   * answers, a card's refund confirmed as hand-keyed, pressed under `cookie`; the press's answer,
+   * once it is checked to have succeeded. */
+  async function giveBack(saleId: string, amount: string, way = "cash", cookie?: string) {
+    const given = await press(
+      saleId,
       {
-        ...request,
-        reasonId: reason!.id,
-        note: "Money given back",
-        expected: shown.json.parts,
-        submissionIds: {
-          refund: randomUUID(),
-          extra: randomUUID(),
-          correction: randomUUID(),
-          leg: randomUUID(),
-        },
-        override: { personId: venue().adminId, pin: "1234" },
+        ...(await pressBody(saleId, amount, way)),
         ...(way === "cash" ? {} : { manualConfirmed: true }),
       },
+      cookie,
     );
     expect(given.status, JSON.stringify(given.json)).toBe(200);
     return given;
@@ -314,8 +301,8 @@ export function advanceBills(current: () => AdvanceVenue) {
     return records[0]!.breakdown.map((row) => [...row]).sort();
   }
 
-  /** The press `giveBack` sends for `amount` of `saleId` on `way`, as its preview answers it, to be
-   * sent again as a till does after a timeout. */
+  /** The press for `amount` of `saleId` on `way`, as its preview answers it: what `giveBack`
+   * sends, less a card's hand-keyed confirmation, to be sent again as a till does after a timeout. */
   async function pressBody(
     saleId: string,
     amount: string,
@@ -337,12 +324,18 @@ export function advanceBills(current: () => AdvanceVenue) {
         correction: randomUUID(),
         leg: randomUUID(),
       },
-      override: { personId: venue().adminId, pin: "1234" },
+      override: adminOverride(),
     };
   }
 
-  const press = (saleId: string, body: Record<string, unknown>) =>
-    send(venue().app, venue().cookie, "POST", `/api/transactions/${saleId}/give-back`, body);
+  const press = (saleId: string, body: Record<string, unknown>, cookie?: string) =>
+    send(
+      venue().app,
+      cookie ?? venue().cookie,
+      "POST",
+      `/api/transactions/${saleId}/give-back`,
+      body,
+    );
 
   async function viewOf(saleId: string): Promise<GiveBackView> {
     const read = await send(
@@ -434,7 +427,7 @@ export function advanceBills(current: () => AdvanceVenue) {
         reason: "Sent back",
         manualConfirmed: true,
         invoiceCorrectionId: (await correctionsOf(saleId)).find((row) => row.state === "open")!.id,
-        override: { personId: venue().adminId, pin: "1234" },
+        override: adminOverride(),
       },
     );
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
@@ -460,7 +453,7 @@ export function advanceBills(current: () => AdvanceVenue) {
   const fileNow = (id: string, expectedSplit: unknown) =>
     send(venue().app, venue().cookie, "POST", `/api/invoice-corrections/${id}/file`, {
       expectedSplit,
-      override: { personId: venue().adminId, pin: "1234" },
+      override: adminOverride(),
     });
 
   return {
