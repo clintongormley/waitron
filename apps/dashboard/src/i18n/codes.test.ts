@@ -596,12 +596,12 @@ it("has a sentence in both languages for each refusal of Will not return", () =>
   }
 });
 
-it("names the active handover that blocks another handover or removal", () => {
+it("names the active handover that blocks the request", () => {
   expect(codeMessage("handover.operation_in_progress", "en")).toBe(
-    "Another handover or removal cannot start while a handover is in progress.",
+    "This request was refused because a handover is already in progress.",
   );
   expect(codeMessage("handover.operation_in_progress", "es")).toBe(
-    "No se puede iniciar otro traspaso ni retirar un servidor mientras haya un traspaso en curso.",
+    "La solicitud se ha rechazado porque ya hay un traspaso en curso.",
   );
 });
 
@@ -1242,8 +1242,8 @@ it.each([
   ],
   [
     "box.shutdown_unavailable",
-    "Checked shutdown is unavailable. It requires the main box with Cloud off and a backup destination or a numbered backup key when there are no saved backup settings. Any joined spare must be reachable, and a joined spare and a direct continuous copy cannot both be checked in one shutdown.",
-    "El apagado con comprobación no está disponible. Requiere el servidor principal con Cloud desactivado y un destino de copia, o una clave de copia numerada si no hay ajustes de copia guardados. Debe haber conexión con el servidor de reserva vinculado, si lo hay, y no se pueden comprobar a la vez un servidor de reserva vinculado y una copia continua directa.",
+    "Checked shutdown is unavailable. It requires the main box with Cloud off. It needs saved backups switched on with at least one destination, or a numbered backup key when there are no saved backup settings. Any joined spare must be reachable, and a joined spare and a direct continuous copy cannot both be checked in one shutdown.",
+    "El apagado con comprobación no está disponible. Requiere el servidor principal con Cloud desactivado. Necesita que las copias guardadas estén activadas y tengan al menos un destino, o una clave de copia numerada si no hay ajustes de copia guardados. Debe haber conexión con el servidor de reserva vinculado, si lo hay, y no se pueden comprobar a la vez un servidor de reserva vinculado y una copia continua directa.",
   ],
   [
     "box.shutdown_bucket_unchecked",

@@ -5272,11 +5272,11 @@ export const en = {
   "box_status.shutdown.add_password": "You need a password to shut down this box.",
   "box_status.shutdown.checking":
     "Waiting for work to finish and checking the final backup. Leave the box on.",
-  "box_status.shutdown.paused": "Shutdown is paused.",
+  "box_status.shutdown.paused": "Shutdown is paused. Leave the box on while you decide.",
   "box_status.shutdown.failed_destination": "The affected backup destination is {destination}.",
   "box_status.shutdown.retry": "Retry backup",
   "box_status.shutdown.stalled":
-    "The backup upload timed out and work is paused. The backup may expire.",
+    "The backup upload timed out and work is paused. Waitron can keep waiting only while that backup is still available.",
   "box_status.shutdown.keep_waiting": "Keep waiting",
   "box_status.shutdown.anyway": "Shut down anyway",
   "box_status.shutdown.anyway_question": "Shut down without making another backup?",
@@ -5290,7 +5290,7 @@ export const en = {
   "box_status.shutdown.power_off_requesting": "Waitron is asking the box to switch off.",
   "box_status.shutdown.power_off_requested": "Waitron asked the box to switch off.",
   "box_status.shutdown.power_off_unconfirmed": "Waitron could not confirm automatic power-off.",
-  "box_status.shutdown.power_off_manual": "The box is ready to be switched off manually.",
+  "box_status.shutdown.power_off_manual": "If the box stays on, switch it off manually.",
   "box_status.shutdown.older_backup": "A restore may need an older backup.",
   "box_status.shutdown.cancel": "Cancel and resume work",
   "box_status.restart.title": "Restart the box",
@@ -10714,12 +10714,13 @@ export const es: Record<StringKey, string> = {
   "box_status.shutdown.add_password": "Necesitas una contraseña para apagar este servidor.",
   "box_status.shutdown.checking":
     "Esperando a que termine el trabajo y comprobando la copia final. Deja el servidor encendido.",
-  "box_status.shutdown.paused": "El apagado está en pausa.",
+  "box_status.shutdown.paused":
+    "El apagado está en pausa. Deja el servidor encendido mientras decides.",
   "box_status.shutdown.failed_destination":
     "El destino de copia de seguridad afectado es {destination}.",
   "box_status.shutdown.retry": "Volver a hacer la copia",
   "box_status.shutdown.stalled":
-    "Se agotó el tiempo de espera al enviar la copia de seguridad y el trabajo está en pausa. La copia puede caducar.",
+    "Se agotó el tiempo de espera al enviar la copia de seguridad y el trabajo está en pausa. Waitron solo puede seguir esperando mientras esa copia siga disponible.",
   "box_status.shutdown.keep_waiting": "Seguir esperando",
   "box_status.shutdown.anyway": "Apagar de todos modos",
   "box_status.shutdown.anyway_question": "¿Apagar sin hacer otra copia?",
@@ -10734,7 +10735,7 @@ export const es: Record<StringKey, string> = {
   "box_status.shutdown.power_off_requested": "Waitron ha solicitado el apagado del servidor.",
   "box_status.shutdown.power_off_unconfirmed":
     "Waitron no ha podido confirmar el apagado automático.",
-  "box_status.shutdown.power_off_manual": "El servidor ya está listo para apagarse manualmente.",
+  "box_status.shutdown.power_off_manual": "Si el servidor sigue encendido, apágalo manualmente.",
   "box_status.shutdown.older_backup": "Para restaurar, quizá necesites una copia anterior.",
   "box_status.shutdown.cancel": "Cancelar y reanudar el trabajo",
   "box_status.restart.title": "Reiniciar el servidor",

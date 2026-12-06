@@ -1388,8 +1388,6 @@ export class ServersScreen extends LitElement {
     </wt-dialog>`;
   }
 
-  /** The listing's flag explains the declarations here; after a stale listing's refusal, the
-   * refusal's own sentence, which says the same, explains them. */
   #renderDeclarations(row: ServerRow): TemplateResult {
     const declaration = (key: "switchedOff" | "noRecovery", test: string, label: StringKey) =>
       html`<wt-switch

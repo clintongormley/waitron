@@ -2234,23 +2234,21 @@ export const CODE_MESSAGES: Readonly<
   },
   "handover.step_out_of_order": {
     en: "The handover is at a different stage, so this step cannot be taken now.",
-    es: "El traspaso está en otra fase, así que este paso no se puede dar ahora. Actualiza la página para ver en qué punto está.",
+    es: "El traspaso está en otra fase, así que este paso no se puede dar ahora.",
     "ca-ES": "El traspàs és en una altra fase i ara no es pot fer aquest pas.",
     "ca-ES-valencia": "El traspàs està en una altra fase i ara no es pot fer este pas.",
   },
   "handover.operation_conflict": {
     en: "This handover was already started with different details, so nothing was changed.",
-    es: "Este traspaso ya se empezó con otros datos, así que no se ha cambiado nada. Empieza un traspaso nuevo.",
+    es: "Este traspaso ya se empezó con otros datos, así que no se ha cambiado nada.",
     "ca-ES": "Aquest traspàs ja s’havia iniciat amb altres dades i no s’ha canviat res.",
     "ca-ES-valencia": "Este traspàs ja s’havia iniciat amb altres dades i no s’ha canviat res.",
   },
   "handover.operation_in_progress": {
-    en: "Another handover or removal cannot start while a handover is in progress.",
-    es: "No se puede iniciar otro traspaso ni retirar un servidor mientras haya un traspaso en curso.",
-    "ca-ES":
-      "No es pot iniciar un altre traspàs ni treure un servidor del local mentre hi hagi un traspàs en curs.",
-    "ca-ES-valencia":
-      "No es pot iniciar un altre traspàs ni traure un servidor del local mentre hi haja un traspàs en curs.",
+    en: "This request was refused because a handover is already in progress.",
+    es: "La solicitud se ha rechazado porque ya hay un traspaso en curso.",
+    "ca-ES": "S’ha rebutjat la sol·licitud perquè ja hi ha un traspàs en curs.",
+    "ca-ES-valencia": "S’ha rebutjat la sol·licitud perquè ja hi ha un traspàs en curs.",
   },
   "handover.return_outstanding": {
     en: "The last handover is still waiting for the old main box to return its invoice records and working hours. Invoice records and working hours recorded after the copy used to start this main box stay only on the old box until returned.",
@@ -2278,7 +2276,7 @@ export const CODE_MESSAGES: Readonly<
   },
   "handover.old_box_data_unavailable": {
     en: "That box is not listed as the old main box any more, so nothing was downloaded.",
-    es: "Ese servidor ya no figura como el servidor principal anterior, así que no se ha descargado nada. Actualiza la lista para ver en qué punto está.",
+    es: "Ese servidor ya no figura como el servidor principal anterior, así que no se ha descargado nada.",
     "ca-ES":
       "Aquest servidor ja no figura com a servidor principal anterior i no s’ha descarregat res.",
     "ca-ES-valencia":
@@ -2304,21 +2302,21 @@ export const CODE_MESSAGES: Readonly<
     en: "The old main box did not send a file this box could check, so nothing was downloaded.",
     es: "El servidor principal anterior no ha enviado un archivo que este servidor pueda comprobar, así que no se ha descargado nada.",
     "ca-ES":
-      "El servidor principal anterior no ha enviat cap fitxer que aquest servidor pugui comprovar i no s’ha descarregat res. Torna-ho a provar d’aquí a un minut o descarrega les dades des de la pàgina del servidor anterior, a l’adreça de dalt.",
+      "El servidor principal anterior no ha enviat cap fitxer que aquest servidor pugui comprovar i no s’ha descarregat res.",
     "ca-ES-valencia":
-      "El servidor principal anterior no ha enviat cap fitxer que este servidor puga comprovar i no s’ha descarregat res. Torna-ho a provar d’ací a un minut o descarrega les dades des de la pàgina del servidor anterior, en l’adreça de dalt.",
+      "El servidor principal anterior no ha enviat cap fitxer que este servidor puga comprovar i no s’ha descarregat res.",
   },
   "handover.old_box_data_busy": {
     en: "Another download of the old main box's data is running, so nothing was downloaded this time.",
     es: "Ya hay otra descarga de los datos del servidor principal anterior en curso, así que esta vez no se ha descargado nada.",
     "ca-ES":
-      "Ja hi ha una altra descàrrega de les dades del servidor principal anterior en curs. Aquesta vegada no s’ha descarregat res. Torna-ho a provar d’aquí a un minut.",
+      "Ja hi ha una altra descàrrega de les dades del servidor principal anterior en curs. Aquesta vegada no s’ha descarregat res.",
     "ca-ES-valencia":
-      "Ja hi ha una altra descàrrega de les dades del servidor principal anterior en curs. Esta vegada no s’ha descarregat res. Torna-ho a provar d’ací a un minut.",
+      "Ja hi ha una altra descàrrega de les dades del servidor principal anterior en curs. Esta vegada no s’ha descarregat res.",
   },
   "handover.old_box_data_too_large": {
     en: "The old main box's file is too large to pass on through this box, so nothing was downloaded.",
-    es: "El archivo del servidor principal anterior es demasiado grande para pasarlo por este servidor, así que no se ha descargado nada. Descárgalo desde la propia página del servidor principal anterior, en la dirección de arriba.",
+    es: "El archivo del servidor principal anterior es demasiado grande para pasarlo por este servidor, así que no se ha descargado nada.",
     "ca-ES":
       "El fitxer del servidor principal anterior és massa gran per enviar-lo a través d’aquest servidor i no s’ha descarregat res.",
     "ca-ES-valencia":
@@ -2326,7 +2324,7 @@ export const CODE_MESSAGES: Readonly<
   },
   "membership.node_not_replaced": {
     en: "That box is not listed as a replaced main box any more, so it was not asked to wipe itself.",
-    es: "Ese servidor ya no figura como un servidor principal sustituido, así que no se le ha pedido que se borre. Actualiza la lista para ver en qué punto está.",
+    es: "Ese servidor ya no figura como un servidor principal sustituido, así que no se le ha pedido que se borre.",
     "ca-ES":
       "Aquest servidor ja no figura com a servidor principal substituït. No se li ha demanat que s’esborri.",
     "ca-ES-valencia":
@@ -2334,7 +2332,7 @@ export const CODE_MESSAGES: Readonly<
   },
   "handover.return_not_outstanding": {
     en: "No handover here is waiting for that box to return its invoice records and working hours, so nothing was changed.",
-    es: "Ningún traspaso de este servidor está esperando a que ese servidor devuelva sus registros de facturación y horas trabajadas, así que no se ha cambiado nada. Actualiza la lista.",
+    es: "Ningún traspaso de este servidor está esperando a que ese servidor devuelva sus registros de facturación y horas trabajadas, así que no se ha cambiado nada.",
     "ca-ES":
       "Cap traspàs d’aquest servidor espera que aquell servidor retorni els registres de facturació i les hores treballades. No s’ha canviat res.",
     "ca-ES-valencia":
@@ -2367,14 +2365,16 @@ export const CODE_MESSAGES: Readonly<
     es: "Waitron no pudo confirmar que la ubicación de la copia de seguridad recibió la última actualización.",
   },
   "box.shutdown_unavailable": {
-    en: "Checked shutdown is unavailable. It requires the main box with Cloud off and a backup destination or a numbered backup key when there are no saved backup settings. Any joined spare must be reachable, and a joined spare and a direct continuous copy cannot both be checked in one shutdown.",
-    es: "El apagado con comprobación no está disponible. Requiere el servidor principal con Cloud desactivado y un destino de copia, o una clave de copia numerada si no hay ajustes de copia guardados. Debe haber conexión con el servidor de reserva vinculado, si lo hay, y no se pueden comprobar a la vez un servidor de reserva vinculado y una copia continua directa.",
+    en: "Checked shutdown is unavailable. It requires the main box with Cloud off. It needs saved backups switched on with at least one destination, or a numbered backup key when there are no saved backup settings. Any joined spare must be reachable, and a joined spare and a direct continuous copy cannot both be checked in one shutdown.",
+    es: "El apagado con comprobación no está disponible. Requiere el servidor principal con Cloud desactivado. Necesita que las copias guardadas estén activadas y tengan al menos un destino, o una clave de copia numerada si no hay ajustes de copia guardados. Debe haber conexión con el servidor de reserva vinculado, si lo hay, y no se pueden comprobar a la vez un servidor de reserva vinculado y una copia continua directa.",
   },
   "handover.stepping_down": {
     en: "This box is handing over or has handed over the venue, so it refused this action.",
     es: "Este servidor está traspasando el local o ya lo ha traspasado, así que ha rechazado esta acción.",
-    "ca-ES": "Aquest servidor està traspassant el servei del local o ja l’ha traspassat.",
-    "ca-ES-valencia": "Este servidor està traspassant el servici del local o ja l’ha traspassat.",
+    "ca-ES":
+      "Aquest servidor està traspassant el servei del local o ja l’ha traspassat. Per això ha rebutjat l’acció.",
+    "ca-ES-valencia":
+      "Este servidor està traspassant el servici del local o ja l’ha traspassat. Per això ha rebutjat l’acció.",
   },
   "handover.known_handover": {
     en: "This box has already handed over the venue.",
@@ -2462,10 +2462,8 @@ export const CODE_MESSAGES: Readonly<
   "handover.destination_unreachable": {
     en: "The spare did not give a verifiable answer.",
     es: "El servidor de reserva no ha dado una respuesta verificable.",
-    "ca-ES":
-      "El servidor de reserva no ha donat cap resposta que es pugui verificar. Comprova que estigui encès i connectat a la xarxa i torna a provar el traspàs.",
-    "ca-ES-valencia":
-      "El servidor de reserva no ha donat cap resposta que es puga verificar. Comprova que estiga encés i connectat a la xarxa i torna a provar el traspàs.",
+    "ca-ES": "El servidor de reserva no ha donat cap resposta que es pugui verificar.",
+    "ca-ES-valencia": "El servidor de reserva no ha donat cap resposta que es puga verificar.",
   },
   "handover.restarted_before_stepdown": {
     en: "This handover was cancelled before this box handed over.",
@@ -2489,9 +2487,9 @@ export const CODE_MESSAGES: Readonly<
     en: "The spare does not hold this box's backup settings, so it did not accept the handover. This box keeps selling, and sends the spare its settings by itself.",
     es: "El servidor de reserva no tiene los ajustes de copia de seguridad de este servidor, así que no ha aceptado el traspaso. Este servidor sigue vendiendo y le envía sus ajustes solo.",
     "ca-ES":
-      "El servidor de reserva no té els ajustos de les còpies de seguretat d’aquest servidor i no ha acceptat el traspàs. Aquest servidor continua fent vendes i li envia els ajustos automàticament. Torna-ho a provar d’aquí a un minut.",
+      "El servidor de reserva no té els ajustos de les còpies de seguretat d’aquest servidor i no ha acceptat el traspàs. Aquest servidor continua fent vendes i li envia els ajustos automàticament.",
     "ca-ES-valencia":
-      "El servidor de reserva no té els ajustos de les còpies de seguretat d’este servidor i no ha acceptat el traspàs. Este servidor continua fent vendes i li envia els ajustos automàticament. Torna-ho a provar d’ací a un minut.",
+      "El servidor de reserva no té els ajustos de les còpies de seguretat d’este servidor i no ha acceptat el traspàs. Este servidor continua fent vendes i li envia els ajustos automàticament.",
   },
   "handover.modules_differ": {
     en: "The two boxes have different software or enabled modules.",
