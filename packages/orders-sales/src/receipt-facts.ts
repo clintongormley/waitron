@@ -667,7 +667,7 @@ export function backsOutText(backsOut: BacksOut, labels: ReceiptLabels, locale: 
     `${labels.reduction.toLocaleLowerCase(locale)} ${formatAmount(backsOut.reduction, locale)}`,
     ...backsOut.advances.map(
       ({ invoiceNumber, amount }) =>
-        `${labels.advanceNoLongerTakenOff.replace("{number}", invoiceNumber)} +${formatAmount(amount, locale)}`,
+        `${labels.advanceNoLongerTakenOff.replace("{number}", () => invoiceNumber)} +${formatAmount(amount, locale)}`,
     ),
   ];
   return `(${parts.join("; ")})`;
