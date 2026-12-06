@@ -107,13 +107,16 @@ function counterPay(counter: TillCounterScreen) {
     .shadowRoot!.querySelector<HTMLElement>("[data-counter-pay]")!;
 }
 
-it("shows the Counter set-menu folders on a takeaway order, with no count", async () => {
+it("adds a takeaway Counter dish from a set-menu folder without asking for counts", async () => {
   const { counter } = await openFreshCounter("takeaway");
   await showCounterMenu(counter);
-  await expect
-    .element(page.elementLocator(counter).getByRole("button", { name: /Daily menu/ }))
-    .toBeVisible();
+  const menu = page.elementLocator(counter);
+  await userEvent.click(menu.getByRole("button", { name: /Daily menu/ }));
+  await userEvent.click(menu.getByRole("button", { name: /Soup/ }));
   expect(counter.shadowRoot!.querySelector("till-set-menu-counts")).toBeNull();
+  expect(counter.store.lines).toMatchObject([
+    { setMenuId: daily.menuId, product: { menuItemId: "soup", menuVersionId: "v1" } },
+  ]);
 });
 
 it.each([

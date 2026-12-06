@@ -881,10 +881,11 @@ descuento. Si mueves o pagas el menú entero, su descuento se va con él.
 Para pasar un menú a otra cuenta, abre **Mover platos** y selecciona el menú. Sus platos se
 mueven con él.
 
-En el **Mostrador**, elige **Para tomar aquí** o **Para llevar** y añade platos desde cualquier
-carpeta. La cesta muestra el precio a la carta de cada plato nuevo y los extras de pago. Abre
-**Cobrar** para comprobar el total una vez agrupados los platos en menús. Para añadir platos
-después, toca el pedido aparcado en **Pedidos abiertos**.
+En el **Mostrador** hay menús tanto **Para tomar aquí** como **Para llevar**. Añade platos desde
+cualquier carpeta. La cesta muestra el precio a la carta de cada plato nuevo y los extras de pago.
+Abre **Cobrar** para comprobar el total una vez agrupados los platos en menús. Para añadir platos
+después, toca el pedido aparcado en **Pedidos abiertos**. Una vez guardado un pedido con un menú
+ya calculado, su modalidad queda fijada.
 
 ## Dar a una mesa un nombre corto {#short-names}
 

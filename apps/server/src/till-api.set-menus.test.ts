@@ -444,6 +444,27 @@ it.each([
   },
 );
 
+it("refuses a fresh set-menu preflight with the wrong dining choice for its zone", async () => {
+  const { venue } = fixture;
+  const { lines, zoneId } = await freshBasket("takeaway");
+  const [{ departmentId }] = await venue.db
+    .select({ departmentId: floorZones.departmentId })
+    .from(floorZones)
+    .where(eq(floorZones.id, zoneId));
+  await inTx(venue, (tx) =>
+    venueService.setDepartmentSalePolicyField(tx, departmentId, "dining", "eat_in"),
+  );
+  try {
+    const response = await askSaleDeadEnds({ step: "pay", lines, zoneId, dining: "takeaway" });
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ error: { code: "order.dining_fixed" } });
+  } finally {
+    await inTx(venue, (tx) =>
+      venueService.setDepartmentSalePolicyField(tx, departmentId, "dining", "till_choice"),
+    );
+  }
+});
+
 it.each(["eat_in", "takeaway"] as const)(
   "answers the dead-end check for a held Counter basket (%s)",
   async (dining) => {

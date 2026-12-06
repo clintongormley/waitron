@@ -825,9 +825,10 @@ different discount. Moving or paying for the whole set menu takes its discount a
 To move a set menu to another bill, open **Move dishes** and select the set menu. Its dishes move
 with it.
 
-At the **Counter**, choose **Eat here** or **Take away** and add dishes from any folder. The basket
-shows each new dish’s à la carte price and any paid extras. Open **Pay** to check the total after
-the bill groups the dishes into set menus. To add dishes later, tap the parked order under **Open orders**.
+At the **Counter**, set menus are available for **Eat here** and **Take away**. Add dishes from any
+folder. The basket shows each new dish’s à la carte price and any paid extras. Open **Pay** to check
+the total after the bill groups the dishes into set menus. To add dishes later, tap the parked order
+under **Open orders**. Once you save an order with a priced set menu, its dining choice is fixed.
 
 ## Give a table a short name {#short-names}
 

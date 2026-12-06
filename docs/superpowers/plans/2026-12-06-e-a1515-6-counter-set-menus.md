@@ -1,7 +1,7 @@
-# A1515-6 · Sell set menus at the eat-in Counter
+# A1515-6 · Sell set menus in both dining choices at the Counter
 
-Staff can add dishes from any folder on an eat-in Counter order, park or send it, and take the
-best set-menu price the box finds. The English and Spanish guides cover publishing and selling
+Staff can add dishes from any folder on an eat-in or takeaway Counter order, park or send it, and
+take the best set-menu price the box finds. The English and Spanish guides cover publishing and selling
 set menus. Both Madrid demo lunch menus still publish and work with automatic pricing.
 [A1515-4](https://github.com/clintongormley/waitron/pull/5177) is on main. Before building, the watcher
 must settle [design §8’s open owner decision](../specs/2026-11-24-set-menus-automatic-grouping-design.md#8-where-set-menus-can-be-sold)
