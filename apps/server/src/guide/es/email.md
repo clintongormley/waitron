@@ -134,7 +134,9 @@ información de entrega de tu proveedor.
 
 Si el resultado indica que no se ha encontrado el nombre del servidor, revisa cómo está escrito.
 Si rechaza el certificado, usa el nombre del servidor de tu proveedor y un certificado de confianza.
-Si Waitron marca **Puerto**, revisa el puerto en la configuración de tu proveedor.
+Si Waitron marca **Puerto**, revisa el puerto en la configuración de tu proveedor. La configuración
+solo prueba servidores de correo que ofrecen inicio de sesión con nombre de usuario y contraseña.
+Si el tuyo acepta correo sin iniciar sesión, consulta [Configura un servidor de correo](email.md#set-up).
 
 Si el servidor de correo rechaza el cifrado, comprueba **Cifrado** y **Puerto** en los ajustes de
 tu proveedor antes de enviar otra prueba. Cambiar el cifrado conserva el puerto que has escrito.
