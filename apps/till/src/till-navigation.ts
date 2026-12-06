@@ -516,15 +516,21 @@ export class TillNavigation {
 
   #childBack(destination: string): NavigationLeave | null {
     const pay = this.#currentPay();
-    if (!pay || !isPayChild(pay.phase) || !this.#step()) return null;
+    const step = this.#step();
+    if (!pay || !isPayChild(pay.phase) || !step) return null;
     const phase = pay.phase;
-    const parent = this.#childParent(pay);
+    const refund =
+      phase === "refund" && this.host.renderRoot.querySelector("till-bill-refund-dialog");
+    // Saving can remove Refund and its parent after Back has already targeted that parent.
+    const parent =
+      phase === "refund" && !refund
+        ? this.#steps.get(step.parent)?.payment
+        : this.#childParent(pay)?.[1];
     if (!parent) return null;
     const from = new URL(navigationGuardFor(window)!.href).pathname;
-    if (new URL(destination).pathname !== from.slice(0, -pay.phase.length) + parent[1]) return null;
+    if (new URL(destination).pathname !== from.slice(0, -phase.length) + parent) return null;
     if (phase === "refund") {
-      const refund = this.host.renderRoot.querySelector("till-bill-refund-dialog");
-      // Recording can remove Refund while Back is restoring its entry.
+      if (parent === "payments") return null;
       const scopes = refund ? [refund] : [];
       const leave = leaveCoordinatorFor(this.host);
       if (!leave) return null;
@@ -701,6 +707,7 @@ export class TillNavigation {
       if (this.#step()?.route === from.route) {
         if (isPayChild(pay.phase)) this.#livePay = { ...pay, index: to.index };
       } else if (
+        pay.phase === "refund" ||
         pay.phase === "items" ||
         (pay.phase === "items-review" && this.#steps.get(toIndex)?.payment === "items") ||
         (pay.phase === "share" && this.#steps.get(toIndex)?.payment === "split") ||

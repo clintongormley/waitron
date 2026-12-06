@@ -4552,8 +4552,9 @@ describe("till-app: the next guest on a handheld", () => {
     expect(api.takeBillPayment).toHaveBeenCalledOnce();
   });
 
-  it("completing Refund opened from Paid removes both finished steps", async () => {
-    const { el, billPath, earlierPayment, balance, getBillBalance } = await paidShareWithRefund();
+  it.each([false, true])("Refund retires Paid (reply during Back: %s)", async (duringBack) => {
+    const { el, billPath, paidPath, earlierPayment, balance, getBillBalance } =
+      await paidShareWithRefund();
     const recorded = {
       ...earlierPayment.refunds[0]!,
       id: "refund-2",
@@ -4569,13 +4570,23 @@ describe("till-app: the next guest on a handheld", () => {
         balance.payments[1]!,
       ],
     };
+    const recording = deferred<void>();
     vi.mocked(api.refundBillPayment).mockImplementationOnce(async () => {
+      await recording.promise;
       getBillBalance.mockResolvedValue(after);
       return { refund: recorded, balance: after };
     });
-    const action = paidScreen(el)!.querySelector('[data-payment-refund="pay-1"]')!;
-    await userEvent.click(action);
+    const action = () => paidScreen(el)!.querySelector('[data-payment-refund="pay-1"]')!;
     const refund = () => el.shadowRoot!.querySelector("till-bill-refund-dialog");
+    if (!duringBack) {
+      await userEvent.click(action());
+      await expect.poll(refund).not.toBeNull();
+      history.back();
+      await expect.poll(refund).toBeNull();
+      expect(location.pathname).toBe(paidPath);
+      expect(paidScreen(el)?.heading).toBe(t("paid.title"));
+    }
+    await userEvent.click(action());
     await expect.poll(refund).not.toBeNull();
     expect(location.pathname).toBe(billPath + "/payment/refund");
     emit(refund()!, "bill-refund-continue", {
@@ -4583,9 +4594,18 @@ describe("till-app: the next guest on a handheld", () => {
       tipAmount: "0.00",
       reason: "Charged twice",
     });
+    if (duringBack) {
+      await expect.poll(() => refund()?.busy).toBe(true);
+      const go = vi.spyOn(history, "go").mockImplementationOnce(() => {});
+      onTestFinished(() => go.mockRestore());
+      history.back();
+      await expect.poll(() => go.mock.calls[0]?.[0]).toBe(1);
+    }
+    recording.resolve();
     await expect.poll(refund).toBeNull();
+    if (duringBack) history.go(1);
     expect(paidScreen(el)).toBeNull();
-    expect(location.pathname).toBe(billPath + "/payment/share");
+    await expect.poll(() => location.pathname).toBe(billPath + "/payment/share");
     history.back();
     await expect.poll(() => location.pathname).toBe(billPath + "/payment/split");
   });

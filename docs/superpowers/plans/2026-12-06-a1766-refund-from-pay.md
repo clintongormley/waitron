@@ -10,5 +10,7 @@ When you open **Refund** beside a payment in the bill’s **Pay** window, browse
 
 Three hours to open the PR. Estimate product **+25–65 / −5–22**, tests **+150–230 / −5–20**, and other docs **+4–12 / −1–5**. Ask Claude to check the refund response arriving during Back in the finished-branch review.
 
+**As built, 6 December.** The typed Pay amount is checked in separate Counter Pay because the table’s amount form has its own address. The table cases cover recording, focus after the Refund action disappears, and the reply that retires Paid during Back. The eligibility check lives in `till-navigation.ts`.
+
 [design]: ../specs/2026-12-01-till-browser-back-design.md#decisions
 [table-plan]: 2026-12-02-a1766-till-browser-back-table.md
