@@ -250,7 +250,7 @@ export async function resolveDepartmentService(
   tx: Transaction,
   departmentId: string,
   at: Date,
-  prepared?: { clock: BusinessDayClock; plan?: DayPlan },
+  prepared?: { clock?: BusinessDayClock; plan?: DayPlan; lastOrders?: "always" },
 ): Promise<DepartmentService> {
   await assertDepartment(tx, departmentId);
   const clock = prepared?.clock ?? (await readVenueClock(tx));
@@ -312,24 +312,26 @@ export async function resolveDepartmentService(
     for (const menuId of sourceMenuIds)
       endedPeriod.set(menuId, { periodId: range.periodId, periodName, sourceMenuIds });
   }
-  const lastOrders = periods.some(({ lastOrders }) => lastOrders.length > 0)
-    ? {
-        departmentId,
-        minute: moment.minute,
-        runs: runs.map((run) => {
-          const period = periods.find(({ id }) => id === run.periodId)!;
-          const span = rangeSpanInDay(run, context);
-          return {
-            periodId: period.id,
-            periodName: period.name,
-            menuIds: menusOf(period.id),
-            start: span.start,
-            end: Math.min(span.end, context.endMinute),
-            offsets: period.lastOrders,
-          };
-        }),
-      }
-    : undefined;
+  const lastOrders =
+    prepared?.lastOrders === "always" || periods.some(({ lastOrders }) => lastOrders.length > 0)
+      ? {
+          departmentId,
+          minute: moment.minute,
+          runs: runs.map((run) => {
+            const period = periods.find(({ id }) => id === run.periodId)!;
+            const span = rangeSpanInDay(run, context);
+            return {
+              periodId: period.id,
+              periodName: period.name,
+              occurrenceKey: occurrenceKey(departmentId, moment.businessDay, run),
+              menuIds: menusOf(period.id),
+              start: span.start,
+              end: Math.min(span.end, context.endMinute),
+              offsets: period.lastOrders,
+            };
+          }),
+        }
+      : undefined;
   return {
     departmentId,
     ...(lastOrders === undefined ? {} : { lastOrders }),

@@ -1,0 +1,284 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { sql } from "drizzle-orm";
+import { withTransaction } from "@waitron/db";
+import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { addProductToMenu, createMenu, createProduct } from "@waitron/menu";
+import type { LastOrdersState } from "@waitron/shared";
+import {
+  createServiceZone,
+  readBusinessDayScheduleRevision,
+  replaceMenuWeek,
+  replaceZoneClosedWeek,
+  saveMenuPeriod,
+  setRoutingCell,
+  updateMenuPeriod,
+} from "@waitron/venue-service";
+import { nifWithControlLetter } from "@waitron/fiscal-verifactu/src/testing/seed.js";
+import { createStation } from "./kitchen.js";
+import { publishWorkingMenu } from "./testing/publish-menu.js";
+import {
+  createBareDepartment,
+  provisionSignedInTill,
+  sendAsTill,
+} from "./testing/signed-in-till.js";
+import { createTable } from "./testing/live-table.js";
+import { openPartyTab } from "./testing/serve-line.js";
+import { combineParties } from "./testing/table-action-fixture.js";
+import { saveDraftForTest } from "./testing/draft-command-fixture.js";
+
+const suite = useVenueDb({
+  migrations: migrationOptionsFor(manifestSets(), null),
+  timeoutMs: 60_000,
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+const OPERATOR = "cccccccc-0000-4000-8000-0000000000f1";
+
+const at = (time: string) => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(`2026-10-05T${time}:00+02:00`));
+};
+const instant = (time: string) => new Date(`2026-10-05T${time}:00+02:00`).toISOString();
+
+let nifCounter = 0;
+
+/**
+ * Lunch sells the Lunch menu 12:00–15:00 every day, with Kitchen stopping 15 minutes before its end
+ * and Bar an hour after. The Steak is made by Kitchen; the Flan by Kitchen during Lunch and by Bar
+ * at any other time.
+ */
+async function lunchVenue() {
+  return provisionSignedInTill(suite.db, {
+    taxId: nifWithControlLetter(73_000_000 + ++nifCounter),
+    dayCutover: "05:00",
+    seed: async (tx) => {
+      const effective = new Date("2026-10-05T10:00:00+02:00");
+      const restaurant = await createBareDepartment(tx, "Restaurant", effective);
+      const zoneId = (
+        await createServiceZone(tx, {
+          name: "Dining room",
+          departmentId: restaurant,
+          orderStart: "table",
+        })
+      ).id;
+      const menu = (await createMenu(tx, { name: "Lunch" })).id;
+      const product = async (name: string) =>
+        (
+          await createProduct(tx, {
+            categoryId: null,
+            name,
+            pricingUnit: "each",
+            unitPrice: "6.00",
+          })
+        ).id;
+      const flanId = await product("Flan");
+      const steak = (
+        await addProductToMenu(tx, { menuId: menu, productId: await product("Steak") })
+      ).id;
+      const flan = (await addProductToMenu(tx, { menuId: menu, productId: flanId })).id;
+      await publishWorkingMenu(tx, menu);
+      const lunch = (
+        await saveMenuPeriod(tx, restaurant, {
+          name: "Lunch",
+          menuId: menu,
+          staffMenuIds: [],
+        })
+      ).id;
+      await replaceMenuWeek(
+        tx,
+        restaurant,
+        [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+          weekday,
+          slots: [{ periodId: lunch, startsAt: "12:00", endsAt: "15:00" }],
+        })),
+        effective,
+        1,
+      );
+      const kitchen = (await createStation(tx, { name: "Kitchen", isDefault: true })).id;
+      const bar = (await createStation(tx, { name: "Bar" })).id;
+      await setRoutingCell(
+        tx,
+        { row: { kind: "product", productId: flanId }, zoneId },
+        { kind: "station", stationId: bar },
+        [{ periodId: lunch, target: { kind: "station", stationId: kitchen } }],
+      );
+      await updateMenuPeriod(tx, lunch, {
+        lastOrders: [
+          { kind: "station", stationId: kitchen, minutes: -15 },
+          { kind: "station", stationId: bar, minutes: 60 },
+        ],
+      });
+      const tables: string[] = [];
+      for (const label of ["1", "2", "3", "4"])
+        tables.push((await createTable(tx, { label, zoneId })).id);
+      return {
+        departmentId: restaurant,
+        startingZoneId: zoneId,
+        zoneId,
+        lunch,
+        menu,
+        steak,
+        flan,
+        kitchen,
+        bar,
+        tables,
+      };
+    },
+  });
+}
+
+type Venue = Awaited<ReturnType<typeof lunchVenue>>;
+
+const origin = (v: Venue) => ({
+  ...v.cfg,
+  origin: { source: "readiness_test" as const, deviceId: null },
+});
+
+async function read(v: Venue, billId?: string): Promise<LastOrdersState> {
+  const query = billId === undefined ? "" : `&billId=${billId}`;
+  const answer = await sendAsTill(v, "GET", `/api/last-orders?zoneId=${v.zoneId}${query}`);
+  expect(answer.status, JSON.stringify(answer.body)).toBe(200);
+  return answer.body as unknown as LastOrdersState;
+}
+
+const seat = (v: Venue, table: number, ordering: boolean) =>
+  withTransaction(suite.db, (tx) =>
+    openPartyTab(tx, origin(v), {
+      tableId: v.tables[table]!,
+      ...(ordering ? { lines: [{ menuItemId: v.steak, quantity: "1" }] } : {}),
+    }),
+  );
+
+const nothing = (now: string) => ({ stations: [], menus: [], dishes: [], now: instant(now) });
+
+const dishes = (v: Venue, steakStops: string, flanStops: string, flanAsks = v.bar) => [
+  {
+    menuId: v.menu,
+    menuItemId: v.steak,
+    stopsAt: instant(steakStops),
+    stationId: v.kitchen,
+    noPreparation: false,
+  },
+  {
+    menuId: v.menu,
+    menuItemId: v.flan,
+    stopsAt: instant(flanStops),
+    stationId: flanAsks,
+    noPreparation: false,
+  },
+];
+
+it("gives each dish its stop and station while Lunch runs, read at 14:30", async () => {
+  at("14:30");
+  const v = await lunchVenue();
+  const answer = await read(v);
+  expect(answer).toEqual({
+    stations: [
+      { id: v.bar, name: "Bar" },
+      { id: v.kitchen, name: "Kitchen" },
+    ],
+    menus: [{ menuId: v.menu, periodName: "Lunch", ended: false, until: null }],
+    dishes: expect.arrayContaining(dishes(v, "14:45", "16:00")),
+    now: instant("14:30"),
+  });
+  expect(answer.dishes).toHaveLength(2);
+});
+
+it("gives Lunch's menus at 15:20 to a bill that ordered during Lunch, not to a new bill", async () => {
+  at("14:30");
+  const v = await lunchVenue();
+  const lunchBill = await seat(v, 0, true);
+  at("15:10");
+  const lateBill = await seat(v, 1, false);
+  at("15:20");
+  const answer = await read(v, lunchBill.tabId);
+  expect(answer).toMatchObject({
+    menus: [{ menuId: v.menu, periodName: "Lunch", ended: true, until: instant("16:00") }],
+    now: instant("15:20"),
+  });
+  expect(answer.dishes).toEqual(expect.arrayContaining(dishes(v, "14:45", "16:00")));
+  expect(await read(v, lateBill.tabId)).toEqual(nothing("15:20"));
+  expect(await read(v)).toEqual(nothing("15:20"));
+});
+
+it("counts a joined party when either party ordered during Lunch", async () => {
+  at("14:30");
+  const v = await lunchVenue();
+  const lunchParty = await seat(v, 0, true);
+  at("15:10");
+  const lateParty = await seat(v, 1, false);
+  at("15:20");
+  expect(await read(v, lateParty.tabId)).toEqual(nothing("15:20"));
+  await withTransaction(suite.db, (tx) =>
+    combineParties(tx, origin(v), {
+      from: lunchParty.partyId,
+      into: lateParty.partyId,
+      tables: "join",
+      operatorId: OPERATOR,
+    }),
+  );
+  expect((await read(v, lateParty.tabId)).menus).toEqual([
+    { menuId: v.menu, periodName: "Lunch", ended: true, until: instant("16:00") },
+  ]);
+});
+
+it.each([
+  ["14:58", true],
+  ["15:02", false],
+] as const)("counts an unsent dish added at %s: %s", async (added, counts) => {
+  at("14:50");
+  const v = await lunchVenue();
+  const party = await seat(v, 0, false);
+  at(added);
+  await withTransaction(suite.db, (tx) =>
+    saveDraftForTest(tx, party.partyId, OPERATOR, {
+      billId: party.tabId,
+      draftId: null,
+      revision: 0,
+      lines: [{ menuItemId: v.steak, quantity: "1" }],
+    }),
+  );
+  at("15:20");
+  expect((await read(v, party.tabId)).menus).toEqual(
+    counts ? [{ menuId: v.menu, periodName: "Lunch", ended: true, until: instant("16:00") }] : [],
+  );
+});
+
+it("stops every dish at Lunch's end when no station has last orders", async () => {
+  at("14:30");
+  const v = await lunchVenue();
+  await withTransaction(suite.db, (tx) => updateMenuPeriod(tx, v.lunch, { lastOrders: [] }));
+  const answer = await read(v);
+  expect(answer.dishes).toEqual(expect.arrayContaining(dishes(v, "15:00", "15:00", v.kitchen)));
+  expect(answer.stations).toEqual([{ id: v.kitchen, name: "Kitchen" }]);
+});
+
+it("answers no dishes while the zone is closed", async () => {
+  at("14:30");
+  const v = await lunchVenue();
+  await withTransaction(suite.db, async (tx) =>
+    replaceZoneClosedWeek(
+      tx,
+      v.zoneId,
+      [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+        weekday,
+        ranges: [{ startsAt: "14:00", endsAt: "15:00" }],
+      })),
+      await readBusinessDayScheduleRevision(tx),
+    ),
+  );
+  expect(await read(v)).toEqual(nothing("14:30"));
+});
+
+it("answers no dishes while the venue's clock cannot be read", async () => {
+  at("14:30");
+  const v = await lunchVenue();
+  await suite.db.run(
+    sql`update settings set doc = json_set(doc, '$.timeZone', ${"Nowhere/Never"}) where module = 'business_day'`,
+  );
+  expect(await read(v)).toEqual(nothing("14:30"));
+});

@@ -35,6 +35,7 @@ import { requireDining } from "./order-dining.js";
 import { SET_MENU_DRAFT_LINE } from "./set-menu-bill.js";
 import { parseSetMenuWireLines } from "./set-menu-wire-lines.js";
 import { named, newOrderZoneIn } from "./till-order-zones.js";
+import { readLastOrders } from "./till-last-orders.js";
 import { run, runBodyCourse } from "./till-api-errors.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import { requireSession } from "./till-session.js";
@@ -145,6 +146,25 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
           completeTillSetup(setupRead, deps.cloudEmergency?.() ?? null),
         ),
       });
+    }),
+  );
+
+  app.get("/api/last-orders", (c) =>
+    run(c, log, async () => {
+      const session = await requireSession(deps, c);
+      const zoneId = requireUuidParam(c.req.query("zoneId") ?? "", "ServiceZoneId");
+      const asked = c.req.query("billId");
+      const billId =
+        asked === undefined ? null : requireUuidParam(asked, "WorkingOrderId").toLowerCase();
+      const state = await deps.db.withWriteLock(async () => {
+        const tx = deps.db;
+        await checkZones(tx, session, [
+          { zoneId },
+          ...(billId === null ? [] : [{ orderId: billId }]),
+        ]);
+        return readLastOrders(tx, zoneId, billId, new Date());
+      });
+      return c.json(state);
     }),
   );
 

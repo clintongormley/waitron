@@ -40,8 +40,8 @@ export async function lastOrderDishes<Key>(
   const { minute, runs } = service;
   const started = [...runs].reverse().filter((run) => run.start <= minute);
   if (
-    !started.some((run) =>
-      run.offsets.some(({ minutes }) => run.end <= minute || run.end + minutes <= minute),
+    !started.some(
+      (run) => run.end <= minute || run.offsets.some(({ minutes }) => run.end + minutes <= minute),
     )
   )
     return decisions;
@@ -52,8 +52,8 @@ export async function lastOrderDishes<Key>(
 
   const resolver = await routing();
   const productIds = [...new Set(relevant.map(({ productId }) => productId))];
-  const routes = new Map<string | false | null, Awaited<ReturnType<MakerResolver["makers"]>>>();
-  const routeFor = async (periodId: string | false | null) => {
+  const routes = new Map<string | false, Awaited<ReturnType<MakerResolver["makers"]>>>();
+  const routeFor = async (periodId: string | false) => {
     if (!routes.has(periodId))
       routes.set(
         periodId,
@@ -78,7 +78,11 @@ export async function lastOrderDishes<Key>(
     if (pending.length === 0) break;
     const own = await routeFor(run.periodId);
     const next = minute < run.end ? runs.find(({ start }) => start === run.end) : undefined;
-    const alternative = await routeFor(minute >= run.end ? null : (next?.periodId ?? false));
+    const alternative = await routeFor(
+      minute >= run.end
+        ? (runs.find(({ start, end }) => start <= minute && minute < end)?.periodId ?? false)
+        : (next?.periodId ?? false),
+    );
     const soldNext = next === undefined ? undefined : await soldIn(next);
     const soldHere = pending.some(
       ({ menuId, sourceOnly }) => sourceOnly !== true && !run.menuIds.includes(menuId),
@@ -120,4 +124,63 @@ export async function lastOrderDishes<Key>(
     }
   }
   return decisions;
+}
+
+export interface DishStop {
+  /** The service minute it stops at, or null when it does not stop before the day ends. */
+  stopsAt: number | null;
+  /** The station the stopped dish asks; null with no stop. */
+  route: PreparationRoute | null;
+}
+
+type Routing = Pick<MakerResolver, "makers" | "productsSoldIn">;
+
+function remembered(routing: () => Promise<Routing>): () => Promise<Routing> {
+  let opened: Promise<Routing> | undefined;
+  const answers = new Map<string, Promise<unknown>>();
+  const once = <T>(key: unknown[], read: () => Promise<T>): Promise<T> => {
+    const id = JSON.stringify(key);
+    if (!answers.has(id)) answers.set(id, read());
+    return answers.get(id) as Promise<T>;
+  };
+  return () =>
+    (opened ??= routing().then((resolver) => ({
+      makers: (zoneId, productIds, periodId) =>
+        once(["makers", zoneId, productIds, periodId], () =>
+          resolver.makers(zoneId, productIds, periodId),
+        ),
+      productsSoldIn: (menuIds) => once(["sold", menuIds], () => resolver.productsSoldIn(menuIds)),
+    })));
+}
+
+/**
+ * Each dish's first stop by {@link lastOrderDishes} itself, evaluated at every minute the rule can
+ * change at: the end of each run started by the service's minute, and that end plus each offset.
+ */
+export async function dishStopTimes<Key>(
+  service: LastOrderService | undefined,
+  zoneId: string,
+  dishes: Parameters<typeof lastOrderDishes<Key>>[2],
+  routing: () => Promise<Routing>,
+): Promise<ReadonlyMap<Key, DishStop>> {
+  const stops = new Map<Key, DishStop>();
+  if (service === undefined) return stops;
+  const once = remembered(routing);
+  const minutes = [
+    ...new Set(
+      service.runs
+        .filter(({ start }) => start <= service.minute)
+        .flatMap(({ end, offsets }) => [end, ...offsets.map(({ minutes }) => end + minutes)]),
+    ),
+  ].sort((a, b) => a - b);
+  let pending = dishes;
+  for (const minute of minutes) {
+    if (pending.length === 0) break;
+    const decisions = await lastOrderDishes({ ...service, minute }, zoneId, pending, once);
+    for (const [key, { stopped, route }] of decisions)
+      if (stopped) stops.set(key, { stopsAt: minute, route });
+    pending = pending.filter(({ key }) => !stops.has(key));
+  }
+  for (const { key } of pending) stops.set(key, { stopsAt: null, route: null });
+  return stops;
 }

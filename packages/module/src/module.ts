@@ -458,6 +458,7 @@ export type PreparationRoute =
 export interface LastOrderRun {
   periodId: string;
   periodName: string;
+  occurrenceKey: string;
   menuIds: readonly string[];
   start: number;
   end: number;

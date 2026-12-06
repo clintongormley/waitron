@@ -10,7 +10,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { eq } from "drizzle-orm";
 import { expect, it } from "vitest";
 import { readBusinessDayScheduleRevision } from "./business-day-schedule.js";
-import { lastOrderDishes } from "./last-orders.js";
+import { dishStopTimes, lastOrderDishes } from "./last-orders.js";
 import { replaceMenuWeek, resolveDepartmentService, updateMenuPeriod } from "./menu-timetable.js";
 import type { MenuSlot } from "./menu-timetable-types.js";
 import { resolveZoneContext } from "./operations.js";
@@ -62,12 +62,34 @@ async function mealtimes(tx: Transaction) {
         await readBusinessDayScheduleRevision(tx),
       );
     },
-    async decide(at: Date, stationId?: string) {
+    async decide(at: Date, stationId?: string, routedAt = at) {
       const service = await resolveDepartmentService(tx, departmentId, at);
       const dish = { key: "sirloin", menuId: venue.lunch, productId: venue.sirloin, stationId };
       return (
-        await lastOrderDishes(service.lastOrders, venue.zoneId, [dish], () => routingAt(tx, at))
+        await lastOrderDishes(service.lastOrders, venue.zoneId, [dish], () =>
+          routingAt(tx, routedAt),
+        )
       ).get("sirloin");
+    },
+    /** Minutes from `at` to each dish's stop, read at `at`; the soup is a main Kitchen makes. */
+    async stops(at: Date, options: { always?: true } = {}) {
+      const service = await resolveDepartmentService(tx, departmentId, at, {
+        ...(options.always ? { lastOrders: "always" as const } : {}),
+      });
+      const dishes = [
+        { key: "main", productId: venue.soup },
+        { key: "dessert", productId: venue.sirloin },
+        { key: "toast", productId: venue.bravas },
+      ].map((dish) => ({ ...dish, menuId: venue.lunch }));
+      const stops = await dishStopTimes(service.lastOrders, venue.zoneId, dishes, () =>
+        routingAt(tx, at),
+      );
+      return Object.fromEntries(
+        [...stops].map(([key, { stopsAt, route }]) => [
+          key,
+          { after: stopsAt === null ? null : stopsAt - service.lastOrders!.minute, route },
+        ]),
+      );
     },
   };
 }
@@ -169,4 +191,136 @@ it("No preparation stops at its own cutoff", () =>
     await updateMenuPeriod(tx, v.lunch, { lastOrders: [{ ...route, minutes: -15 }] });
     const at = new Date("2026-10-05T14:45:00+02:00");
     expect(await v.decide(at)).toMatchObject({ stopped: true, route });
+  }));
+
+const lunchOnly = (v: Awaited<ReturnType<typeof mealtimes>>) =>
+  v.open([
+    { periodId: v.lunch, startsAt: "12:00", endsAt: "15:00" },
+    { periodId: v.dinner, startsAt: "20:00", endsAt: "23:00" },
+  ]);
+const kitchenMain = (tx: Transaction, v: Awaited<ReturnType<typeof mealtimes>>) =>
+  setRoutingCell(
+    tx,
+    { row: { kind: "product", productId: v.soup }, zoneId: v.zoneId },
+    { kind: "station", stationId: v.kitchen },
+    [],
+  );
+const workedExample = (v: Awaited<ReturnType<typeof mealtimes>>, tx: Transaction) =>
+  updateMenuPeriod(tx, v.lunch, {
+    lastOrders: [
+      { kind: "station", stationId: v.kitchen, minutes: -15 },
+      { kind: "station", stationId: v.bar, minutes: 60 },
+    ],
+  });
+
+it("names the period running at the minute asked, not when routing was read", () =>
+  withTransaction(suite.db, async (tx) => {
+    const v = await mealtimes(tx);
+    await workedExample(v, tx);
+    await lunchOnly(v);
+    const decided = await v.decide(
+      new Date("2026-10-05T15:00:00+02:00"),
+      undefined,
+      new Date("2026-10-05T14:30:00+02:00"),
+    );
+    expect(decided).toMatchObject({ stopped: false, route: { kind: "station", stationId: v.bar } });
+  }));
+
+it("treats a run with no offsets as every station stopping at its end", () =>
+  withTransaction(suite.db, async (tx) => {
+    const v = await mealtimes(tx);
+    await updateMenuPeriod(tx, v.dinner, {
+      lastOrders: [{ kind: "station", stationId: v.bar, minutes: 60 }],
+    });
+    await lunchOnly(v);
+    expect(await v.decide(new Date("2026-10-05T14:59:00+02:00"))).toBeUndefined();
+    expect(await v.decide(new Date("2026-10-05T15:00:00+02:00"))).toMatchObject({
+      stopped: true,
+      route: { kind: "station", stationId: v.kitchen },
+    });
+  }));
+
+it("gives each dish of the worked example its stop and the station it then asks", () =>
+  withTransaction(suite.db, async (tx) => {
+    const v = await mealtimes(tx);
+    await workedExample(v, tx);
+    await lunchOnly(v);
+    await kitchenMain(tx, v);
+    const kitchen = { kind: "station", stationId: v.kitchen };
+    const bar = { kind: "station", stationId: v.bar };
+    expect(await v.stops(new Date("2026-10-05T14:30:00+02:00"))).toEqual({
+      main: { after: 15, route: kitchen },
+      dessert: { after: 90, route: bar },
+      toast: { after: 90, route: bar },
+    });
+    expect(await v.stops(new Date("2026-10-05T15:20:00+02:00"))).toMatchObject({
+      main: { after: -35, route: kitchen },
+      dessert: { after: 40, route: bar },
+    });
+  }));
+
+it("gives no stop to a dish the next period sells", () =>
+  withTransaction(suite.db, async (tx) => {
+    const v = await mealtimes(tx);
+    await workedExample(v, tx);
+    await v.open([
+      { periodId: v.lunch, startsAt: "12:00", endsAt: "15:00" },
+      { periodId: v.dinner, startsAt: "15:00", endsAt: "18:00" },
+    ]);
+    expect((await v.stops(new Date("2026-10-05T14:30:00+02:00"))).toast).toEqual({
+      after: null,
+      route: null,
+    });
+  }));
+
+it("stops a dish at its stand-in's own offset, or at the end when it has none", () =>
+  withTransaction(suite.db, async (tx) => {
+    const v = await mealtimes(tx);
+    await updateMenuPeriod(tx, v.lunch, {
+      lastOrders: [{ kind: "station", stationId: v.kitchen, minutes: -15 }],
+    });
+    await lunchOnly(v);
+    await kitchenMain(tx, v);
+    const at = new Date("2026-10-05T14:30:00+02:00");
+    await closeStationForToday(tx, v.kitchen, v.bar, at, await seedActivityActor(tx));
+    const bar = { kind: "station", stationId: v.bar };
+    expect((await v.stops(at)).main).toEqual({ after: 30, route: bar });
+    await workedExample(v, tx);
+    expect((await v.stops(at)).main).toEqual({ after: 90, route: bar });
+  }));
+
+it("stops a No preparation dish at its own offset", () =>
+  withTransaction(suite.db, async (tx) => {
+    const v = await mealtimes(tx);
+    const route = { kind: "no_preparation" } as const;
+    await setRoutingCell(
+      tx,
+      { row: { kind: "product", productId: v.soup }, zoneId: v.zoneId },
+      route,
+      [],
+    );
+    await updateMenuPeriod(tx, v.lunch, {
+      lastOrders: [
+        { ...route, minutes: -10 },
+        { kind: "station", stationId: v.kitchen, minutes: -15 },
+      ],
+    });
+    await lunchOnly(v);
+    expect((await v.stops(new Date("2026-10-05T14:30:00+02:00"))).main).toEqual({
+      after: 20,
+      route,
+    });
+  }));
+
+it("stops every dish at its period's end when no station has last orders", () =>
+  withTransaction(suite.db, async (tx) => {
+    const v = await mealtimes(tx);
+    await lunchOnly(v);
+    await kitchenMain(tx, v);
+    const at = new Date("2026-10-05T14:30:00+02:00");
+    expect(await v.stops(at)).toEqual({});
+    expect((await v.stops(at, { always: true })).main).toEqual({
+      after: 30,
+      route: { kind: "station", stationId: v.kitchen },
+    });
   }));

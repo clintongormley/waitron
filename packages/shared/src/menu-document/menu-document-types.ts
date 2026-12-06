@@ -492,3 +492,27 @@ export interface MenuState {
   }[];
   unavailable: MenuUnavailable;
 }
+
+/** `GET /api/last-orders?zoneId=&billId=` — when each dish the table may order stops, against the
+ * box's clock. Empty while the zone is closed or the venue's clock cannot be read. */
+export interface LastOrdersState {
+  stations: { id: string; name: string }[];
+  menus: {
+    menuId: string;
+    periodName: string;
+    ended: boolean;
+    /** An ended menu's latest `stopsAt`; else null. */
+    until: string | null;
+  }[];
+  dishes: {
+    menuId: string;
+    menuItemId: string;
+    /** Null when it does not stop before the business day ends. */
+    stopsAt: string | null;
+    /** The station a stopped dish asks; null with no stop, or for No preparation. */
+    stationId: string | null;
+    noPreparation: boolean;
+  }[];
+  /** The box's time when it answered. */
+  now: string;
+}

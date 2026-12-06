@@ -129,6 +129,7 @@ import { setStationsWaitForPass } from "./testing/pass-waiting.js";
  * | GET  /api/default-service-zone/offers                   | device's selected counters | "starts Counter in a selected counter...", "opens its saved counter..." |
  * | GET  /api/service-zones/:zoneId/offers                  | path zone              | refuses GET /api/service-zones/:zoneId/offers        |
  * | GET  /api/menu-state?zoneId                             | query zone; or start   | refuses GET /api/menu-state?zoneId                   |
+ * | GET  /api/last-orders?zoneId&billId                     | query zone; query bill | refuses GET /api/last-orders (zone), (bill); allowed: till-api.last-orders.test.ts |
  * | GET  /api/invoice-delivery-options                      | query order; query zone, for a bill not saved yet only | refuses GET /api/invoice-delivery-options (order), (zone); a bill not saved yet: "reads the device's invoice printer for a bill not saved yet"; a saved bill ignores the zone: "reads a saved bill's invoice options whatever zone the till sends with it" |
  * | POST /api/dead-ends/sale                                | body zone; body order  | refuses POST /api/dead-ends/sale (zone), (order)     |
  * | POST /api/working-orders                                | body zone; body order  | refuses POST /api/working-orders (zone), (order)     |
@@ -561,6 +562,20 @@ const ROUTES: readonly Row[] = [
     "GET /api/menu-state?zoneId",
     "GET",
     (x) => `/api/menu-state?zoneId=${x.deliCounter}`,
+    undefined,
+    deliOrderZone,
+  ],
+  [
+    "GET /api/last-orders (zone)",
+    "GET",
+    (x) => `/api/last-orders?zoneId=${x.deliCounter}`,
+    undefined,
+    deliOrderZone,
+  ],
+  [
+    "GET /api/last-orders (bill)",
+    "GET",
+    (x) => `/api/last-orders?zoneId=${x.bar}&billId=${x.deliOrder}`,
     undefined,
     deliOrderZone,
   ],

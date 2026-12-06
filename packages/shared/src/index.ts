@@ -461,6 +461,7 @@ export type {
   MenuUnavailable,
   ServedMenu,
   MenuState,
+  LastOrdersState,
   NextServicePeriod,
 } from "./menu-document/menu-document-types.js";
 export type {
