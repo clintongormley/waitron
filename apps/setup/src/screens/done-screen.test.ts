@@ -124,8 +124,11 @@ describe("setup-done-screen", () => {
   it("waits before the first restart read and measures the next wait from its answer", async () => {
     vi.useFakeTimers();
     try {
-      const answer = Promise.withResolvers<void>();
-      const getStatus = vi.fn(() => answer.promise);
+      let release!: () => void;
+      const answer = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const getStatus = vi.fn(() => answer);
       await mountDone(getStatus, { startDelayMs: 800, pollIntervalMs: 1500 });
       await vi.advanceTimersByTimeAsync(799);
       expect(getStatus).not.toHaveBeenCalled();
@@ -134,7 +137,7 @@ describe("setup-done-screen", () => {
 
       await vi.advanceTimersByTimeAsync(1800);
       expect(getStatus).toHaveBeenCalledTimes(1);
-      answer.resolve();
+      release();
       await vi.advanceTimersByTimeAsync(1499);
       expect(getStatus).toHaveBeenCalledTimes(1);
       await vi.advanceTimersByTimeAsync(1);
