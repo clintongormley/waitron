@@ -2,6 +2,15 @@
 
 Staff can assign printers to jobs and manage the defaults in one table. This slice covers §3 of [the approved design](../specs/2026-12-04-a1849-device-profiles-redesign-design.md) and its `equip.png` frame.
 
+## Owner decisions on 6 December
+
+At 09:12 the owner chose “Automatic default (Recommended)” and “Drop the arrows (Recommended)”.
+The first assignment sets the default. Removing the default passes it to the first available
+assignment by name. At 09:14 the owner said, “For the printer order, in the table sort alphabetically
+by default (or by column name when chosen).” The dashboard uses the shared table’s sort controls.
+The watcher’s 09:45 note assigns the till picker order to A1889. These decisions supersede the
+initial sort and default rules below. The screen test checks the save payload and keyboard sorting.
+
 ## Decisions before building
 
 - Drop Move up and Move down and keep the saved order. The till offers alternatives in that order (`device-equipment.test.ts`, “offers the listed printers in list order”; `equipment-dialog.ts`, `#row`). The separate saved default decides which printer the till uses. Put the evidence in the PR.

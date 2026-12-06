@@ -1,4 +1,5 @@
 import { QueryController, tableNoMatches } from "@waitron/dashboard-kit";
+import { compareLabels } from "@waitron/shared";
 import type { DataTableColumn, WtDataTable } from "@waitron/ui/src/components/wt-data-table.js";
 import { dashboardQuery } from "../api/live-queries.js";
 import { DashboardQueries } from "../api/query-controller.js";
@@ -33,6 +34,7 @@ import {
   type KitchenListsProps,
 } from "../widgets/device-profile-kitchen.js";
 import {
+  availableForPrinterJob,
   profileEquipmentStyles,
   renderDeviceProfilePrinterLists,
   renderEmptyProfileReaders,
@@ -1678,25 +1680,52 @@ export class DeviceProfilesScreen extends LitElement {
     return [...new Set([...order, ...visible])];
   }
 
-  #onPrinterToggle(
-    checked: boolean,
+  async #onPrinterToggle(
+    checkbox: HTMLInputElement,
     list: (typeof PRINTER_LISTS)[number],
     printerId: string,
-    visible: readonly string[],
-  ): void {
-    const order = this.#printerOrder(list.key, visible);
+    visible: readonly PrinterAssignmentRow[],
+  ): Promise<void> {
+    const root = checkbox.getRootNode() as ShadowRoot;
+    const wasFocused = root.activeElement === checkbox;
+    const order = this.#printerOrder(
+      list.key,
+      visible.map(({ id }) => id),
+    );
     this.#printerDisplayOrder[list.key] = order;
-    const unlisted = !checked && this.draftPrinterLists[list.defaultKey] === printerId;
+    const listed = toggleEquipment(
+      this.draftPrinterLists[list.key],
+      order,
+      printerId,
+      checkbox.checked,
+    );
+    const currentDefault = this.draftPrinterLists[list.defaultKey];
+    const needsDefault =
+      currentDefault === null ? listed.length === 1 : !listed.includes(currentDefault);
+    const defaultId = needsDefault
+      ? (visible
+          .filter(
+            (printer) => listed.includes(printer.id) && availableForPrinterJob(printer, list.key),
+          )
+          .sort((a, b) => compareLabels(a.name, b.name, currentLocale()))[0]?.id ?? null)
+      : currentDefault;
     this.draftPrinterLists = {
       ...this.draftPrinterLists,
-      [list.key]: toggleEquipment(this.draftPrinterLists[list.key], order, printerId, checked),
-      ...(unlisted ? { [list.defaultKey]: null } : {}),
+      [list.key]: listed,
+      [list.defaultKey]: defaultId,
     };
     this.#clearRefusal(
       list.defaultField,
       ...(list.key === "cashDrawerPrinterIds" ? (["drawerList"] as const) : []),
     );
     this.#draftScope?.changed();
+    if (wasFocused) {
+      await this.updateComplete;
+      await (root.host as WtDataTable<PrinterAssignmentRow>).updateComplete;
+      // When sorting moves the row, the browser can drop its focused checkbox.
+      if (checkbox.isConnected && this.ownerDocument.activeElement === this.ownerDocument.body)
+        checkbox.focus();
+    }
   }
 
   #onPrinterDefault(list: (typeof PRINTER_LISTS)[number], printerId: string): void {
@@ -2337,13 +2366,9 @@ export class DeviceProfilesScreen extends LitElement {
           (list.key === "cashDrawerPrinterIds" ? errors.drawerList : undefined),
         defaultValue: this.draftPrinterLists[list.defaultKey] ?? "",
       })),
-      onPrinterToggle: (checked, list, printerId) =>
-        this.#onPrinterToggle(
-          checked,
-          list,
-          printerId,
-          visible.map(({ id }) => id),
-        ),
+      onPrinterToggle: (checkbox, list, printerId) => {
+        void this.#onPrinterToggle(checkbox, list, printerId, visible);
+      },
       onPrinterDefault: (list, printerId) => this.#onPrinterDefault(list, printerId),
     });
   }

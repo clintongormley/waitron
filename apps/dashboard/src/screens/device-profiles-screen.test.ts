@@ -1525,7 +1525,7 @@ describe("device-profiles-screen printer lists", () => {
       "pos",
       null,
       { receiptPrinterIds: ["pr2"], paymentSlipPrinterIds: ["pr1"] },
-      ORDERING,
+      { ...ORDERING, receiptPrinterDefaultId: "pr2", paymentSlipPrinterDefaultId: "pr1" },
     );
   });
 
@@ -3085,8 +3085,32 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
       expect(extras).not.toHaveProperty(key);
   });
 
-  it("unlisting the default sets it to None", async () => {
-    const { api, el } = await editListed();
+  it("passes the default to the first available printer by name when it is unticked", async () => {
+    const { api, el } = await editListed(
+      {},
+      { ...listedProfile, receiptPrinterIds: ["pr3", "pr2", "pr1"] },
+    );
+    toggle(el, "receipt-printers-pr1", false);
+    await flush(el);
+    await save(el);
+    expect(savedExtras(api)).toMatchObject({ receiptPrinterDefaultId: "pr2" });
+  });
+
+  it("sets the default when the first printer is ticked", async () => {
+    const { api, el } = await editListed(
+      {},
+      { ...listedProfile, receiptPrinterIds: [], receiptPrinterDefaultId: null },
+    );
+    toggle(el, "receipt-printers-pr2", true);
+    await flush(el);
+    await save(el);
+    expect(savedExtras(api)).toMatchObject({ receiptPrinterDefaultId: "pr2" });
+  });
+
+  it("clears the default when no remaining assignment can be chosen", async () => {
+    const { api, el } = await editListed({
+      listPrinters: async () => [venuePrinters[0]!, { ...venuePrinters[1]!, active: false }],
+    });
     toggle(el, "receipt-printers-pr1", false);
     await flush(el);
     await save(el);
@@ -3111,8 +3135,10 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
     toggle(el, "cash-drawer-printers-pr2", false);
     await flush(el);
     await save(el);
-    expect(savedExtras(api)).toMatchObject({ cashDrawerPrinterIds: ["pr1"] });
-    expect(savedExtras(api)).not.toHaveProperty("cashDrawerPrinterDefaultId");
+    expect(savedExtras(api)).toMatchObject({
+      cashDrawerPrinterIds: ["pr1"],
+      cashDrawerPrinterDefaultId: "pr1",
+    });
   });
 
   it("a default_not_listed refusal shows under its field", async () => {
@@ -3310,6 +3336,27 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
       invoicePrinterDefaultId: "pg3",
     };
     const withOffices = { listPagePrinters: vi.fn().mockResolvedValue(offices) };
+    it("sorts the printer table by name or by the selected job without changing the draft", async () => {
+      const { el } = await editListed(withOffices, invoiceProfile);
+      await selectProfileTab(el, "equipment");
+      const root = profilePrinterTable(el)!.shadowRoot!;
+      const rowKeys = () =>
+        [...root.querySelectorAll("[data-row-key]")].map((row) => row.getAttribute("data-row-key"));
+      expect(rowKeys()).toEqual(["pr1", "pr2", "pg1", "pg3", "pr3"]);
+      const invoices = root.querySelector<HTMLButtonElement>("[data-sort=invoicePrinterIds]")!;
+      invoices.focus();
+      await userEvent.keyboard("{Enter}");
+      expect(rowKeys().slice(0, 2).sort()).toEqual(["pg3", "pr2"]);
+      expect(invoices.closest("th")?.getAttribute("aria-sort")).toBe("ascending");
+      expect(root.activeElement).toBe(invoices);
+      await expectSaveQuiet(el);
+
+      const counter = profilePrinterControl<HTMLInputElement>(el, "invoice-printers-pr1")!;
+      await userEvent.click(counter);
+      expect(rowKeys().slice(0, 3).sort()).toEqual(["pg3", "pr1", "pr2"]);
+      expect(root.activeElement).toBe(counter);
+    });
+
     it("assigns printers by ticking a job in each printer's row", async () => {
       const { api, el } = await editListed(withOffices, invoiceProfile);
       await selectProfileTab(el, "equipment");
@@ -3320,11 +3367,11 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
       expect(rows.map((row) => row.getAttribute("data-row-key"))).toEqual([
         "pr1",
         "pr2",
-        "pr3",
         "pg1",
         "pg3",
+        "pr3",
       ]);
-      const office = rows[3]!;
+      const office = rows[2]!;
       expect([...office.querySelectorAll("input")].map((input) => input.name)).toEqual([
         "invoicePrinterIds",
       ]);

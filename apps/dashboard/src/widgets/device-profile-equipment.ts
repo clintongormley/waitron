@@ -29,6 +29,18 @@ export interface PrinterAssignmentRow {
   hasCashDrawer?: boolean;
 }
 
+export function availableForPrinterJob(
+  printer: PrinterAssignmentRow,
+  job: PrinterListKey,
+): boolean {
+  return (
+    printer.active &&
+    (job === "invoicePrinterIds" ||
+      (printer.hasCashDrawer !== undefined &&
+        (job !== "cashDrawerPrinterIds" || printer.hasCashDrawer)))
+  );
+}
+
 interface PrinterListEntry<L extends PrinterList> {
   list: L;
   listed: readonly string[];
@@ -42,7 +54,7 @@ interface PrinterListsProps<L extends PrinterList> {
   readFailed: boolean;
   rows: readonly PrinterAssignmentRow[];
   lists: readonly PrinterListEntry<L>[];
-  onPrinterToggle: (checked: boolean, list: L, printerId: string) => void;
+  onPrinterToggle: (checkbox: HTMLInputElement, list: L, printerId: string) => void;
   onPrinterDefault: (list: L, printerId: string) => void;
 }
 
@@ -159,6 +171,7 @@ function printerColumn<L extends PrinterList>(
   return {
     key: list.key,
     label,
+    sortValue: (printer) => Number(!listed.includes(printer.id)),
     cell: (printer) => {
       const checked = listed.includes(printer.id);
       const officeOnly = printer.hasCashDrawer === undefined && list.key !== "invoicePrinterIds";
@@ -173,7 +186,7 @@ function printerColumn<L extends PrinterList>(
           >–</span
         >`;
       }
-      const unavailable = !printer.active || drawerless;
+      const unavailable = !availableForPrinterJob(printer, list.key);
       const note = drawerless ? t("device_profiles.no_drawer_attached") : "";
       return html`<span part="printer-assignment">
         <label part="printer-tick">
@@ -190,7 +203,7 @@ function printerColumn<L extends PrinterList>(
             .checked=${checked}
             ?disabled=${unavailable && !checked}
             @change=${(event: Event) =>
-              onPrinterToggle((event.currentTarget as HTMLInputElement).checked, list, printer.id)}
+              onPrinterToggle(event.currentTarget as HTMLInputElement, list, printer.id)}
           />
         </label>
         ${note ? html`<small part="printer-note">${note}</small>` : nothing}
@@ -235,7 +248,13 @@ export function renderDeviceProfilePrinterLists<L extends PrinterList>(
     </p>`;
   const title = t("nav.printers");
   const columns: DataTableColumn<PrinterAssignmentRow>[] = [
-    { key: "name", label: t("device_profiles.printer_name"), rowHeader: true, cell: printerLabel },
+    {
+      key: "name",
+      label: t("device_profiles.printer_name"),
+      rowHeader: true,
+      cell: printerLabel,
+      sortValue: (printer) => printer.name,
+    },
     ...lists.map((entry) => printerColumn(entry, props)),
   ];
   return html`<h2 class="equipment-heading">${title}</h2>
@@ -248,6 +267,7 @@ export function renderDeviceProfilePrinterLists<L extends PrinterList>(
             <wt-data-table
               data-test="printer-assignments"
               aria-label=${title}
+              sortKey="name"
               .rowKey=${(printer: PrinterAssignmentRow) => printer.id}
               .rowCellParts=${() => "printer-job-cell"}
               .rows=${rows}

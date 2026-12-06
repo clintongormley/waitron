@@ -461,9 +461,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
 
 ### The till, devices and table service
 
-- **A1849. Device profiles page redesign** (owner, 2026-12-04, approved over mock-ups). The
-  default for a single assigned printer is with the owner. Keep printer names visible while you
-  scroll the assignment table on a phone. The list needs "Used by" and a way to resolve an
+- **A1849. Device profiles page redesign** (owner, 2026-12-04, approved over mock-ups). Keep printer
+  names visible while you scroll the assignment table on a phone. The list needs "Used by" and a way to resolve an
   in-use delete. The kitchen profile, phone layout, wording and shared style changes
   remain open. Lane D; [spec](superpowers/specs/2026-12-04-a1849-device-profiles-redesign-design.md).
 

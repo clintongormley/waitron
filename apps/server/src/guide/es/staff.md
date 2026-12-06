@@ -223,9 +223,10 @@ listos** y **Marca platos como listos**. En un perfil de pantalla de cocina, eli
 en **Pantallas de estación**. Abre una pestaña marcada para corregir su campo y pulsa **Guardar**.
 
 En **Impresoras y lectores de tarjetas**, marca las tareas que puede hacer cada impresora para
-este perfil. Si hay varias impresoras marcadas para una tarea, pulsa **Hacer predeterminada**
-junto a la impresora que quieres usar por defecto en el punto de venta. Elige los lectores de
-tarjetas debajo de la tabla de impresoras.
+este perfil. La primera impresora que marques para una tarea será la predeterminada. Si hay varias
+impresoras marcadas para una tarea, pulsa **Hacer predeterminada** junto a la impresora que quieras
+usar en el punto de venta. Selecciona el encabezado de una columna para ordenar la tabla. Elige los
+lectores de tarjetas debajo de la tabla.
 
 Para imprimir comandas, elige la impresora en **Estaciones de preparación**.
 

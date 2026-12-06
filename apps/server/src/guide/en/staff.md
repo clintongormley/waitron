@@ -209,9 +209,10 @@ Pass, switch on both **Can fire and mark orders ready** and **Marks dishes ready
 screen, choose its screen under **Station screens**. Open a marked tab to fix its field,
 then choose **Save**.
 
-In **Printers and card readers**, tick the jobs each printer can do for this profile. When more
-than one printer is ticked for a job, use **Make default** beside the printer you want the till
-to use by default. Choose card readers below the printer table.
+In **Printers and card readers**, tick the jobs each printer can do for this profile. The first
+printer you tick for a job becomes its default. When several printers are ticked for a job, use
+**Make default** beside the printer you want the till to use. Select a column heading to sort
+the table. Choose card readers below it.
 
 To print station tickets, choose the printer in **Prep stations**.
 
