@@ -392,8 +392,7 @@ A dish sent after last orders, once the station agreed, carries a mark. On its s
 above it reads `** AFTER LAST ORDERS — AGREED **`. On the station screen, the card shows
 **After last orders — agreed** above it. A dish sent without asking anyone, such as when a saved counter
 bill is paid or a bill moves to a table, carries the mark without "agreed":
-`** AFTER LAST ORDERS **` and **After last orders**. Marked dishes in a row share one mark, even when their periods
-differ; a dish with the other mark starts a new one. On the ticket, a divider ends the run before the
+`** AFTER LAST ORDERS **` and **After last orders**. On the ticket, a divider ends the run before the
 next unmarked dish, and a new group or station heading also ends it.
 
 Each department sets whether sending such a dish needs a manager, or a manager's PIN, with

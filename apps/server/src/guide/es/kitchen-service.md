@@ -434,9 +434,7 @@ En su comanda de estación, una línea encima dice `** TRAS LOS ÚLTIMOS PEDIDOS
 la pantalla de estación, la tarjeta muestra **Tras los últimos pedidos — aceptado** encima del
 plato. Un plato enviado sin preguntar a nadie, por ejemplo al cobrar una cuenta guardada del
 mostrador o al pasar una cuenta a una mesa, lleva la marca sin «aceptado»:
-`** TRAS LOS ÚLTIMOS PEDIDOS **` y **Tras los últimos pedidos**. Los platos marcados seguidos
-comparten una marca, aunque sean de periodos distintos; un plato con la otra marca empieza una
-nueva. En el papel, una línea separadora termina ese bloque antes del siguiente plato sin marca; un
+`** TRAS LOS ÚLTIMOS PEDIDOS **` y **Tras los últimos pedidos**. En el papel, una línea separadora termina ese bloque antes del siguiente plato sin marca; un
 nuevo encabezado de grupo o estación también lo termina.
 
 Cada departamento fija si enviar un plato así necesita un encargado, o el PIN de un encargado,

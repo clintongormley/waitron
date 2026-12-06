@@ -75,7 +75,7 @@ on the menu. Enter its **Name** and **Price**, choose the station that makes it 
 change the order to **Take away** afterwards, the till asks for it: straight away on a saved
 order, otherwise before it saves the order or takes payment.
 
-After last orders, look for **Custom item** below **Last orders have ended** while your zone is still open.
+After last orders, look for **Custom item** below **Nothing can be ordered now** while your zone is still open.
 
 You need **Add custom items**, which supervisors and managers have by default. Without it, someone
 who has it enters their PIN.
