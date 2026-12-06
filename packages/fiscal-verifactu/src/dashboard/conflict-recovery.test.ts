@@ -165,6 +165,15 @@ async function compare(screen: ConflictRecovery) {
   await click(screen, "compare");
 }
 
+it("keeps an incomplete key beside its field once the conflict is shown", async () => {
+  const { screen } = await mount(deviceOnly());
+  await inspect(screen);
+  await typeKey(screen, "88dp74baypvb");
+  await settled(screen);
+  expect(keyField(screen).error).toBe("Enter the venue's current master key.");
+  expect(screen.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
+});
+
 it("validates the key before any network work and allows a corrected key", async () => {
   const { screen, calls } = await mount(async () => ({
     kind: "status",

@@ -6939,6 +6939,26 @@ describe("a recovery request refused because another setup holds the server", ()
     }
   });
 
+  it.each(["archive", "bucket", "cloud"] as const)(
+    "reports only marked fiscal recovery fields in the %s Restore footer",
+    async (source) => {
+      const { host, copy } = await recoveryApp(source, "preparation");
+      copy.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
+      const entry = () =>
+        copy
+          .shadowRoot!.querySelector("setup-recovery-allocation")
+          ?.shadowRoot?.querySelector("vf-recovery-hour");
+      await vi.waitFor(() => expect(entry()).toBeTruthy());
+      await entry()!.updateComplete;
+      expect(await bottomOf(host)).toBe("");
+      expect(entry()!.readCredentials()).toBeNull();
+      await entry()!.updateComplete;
+      const count = entry()!.shadowRoot!.querySelector("wt-master-key-input") ? 4 : 3;
+      expect(await bottomOf(host)).toBe(`${count} fields are not valid.`);
+      expect(entry()!.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
+    },
+  );
+
   it.each([
     ["archive", ["https://192.168.10.10", "https://10.0.0.5"], "https://192.168.10.10"],
     ["bucket", ["https://192.168.10.10"], "https://192.168.10.10"],

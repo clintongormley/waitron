@@ -1,4 +1,9 @@
-import { formatAbsoluteTime, formatRecentMinute, staffCatalogueText } from "@waitron/shared";
+import {
+  formatAbsoluteTime,
+  formatInvalidFieldsMessage,
+  formatRecentMinute,
+  staffCatalogueText,
+} from "@waitron/shared";
 import { WIZARD_LOCALE } from "../country-name.js";
 import { catalogues, en, type StringKey } from "./strings.js";
 
@@ -29,8 +34,7 @@ export function t(key: StringKey, l: string = locale): string {
 }
 
 export function invalidFieldsMessage(count: number): string {
-  if (count === 0) return "";
-  return format(count === 1 ? "form.invalid_field" : "form.invalid_fields", { count });
+  return formatInvalidFieldsMessage(count, locale);
 }
 
 export function passwordVisibility(l: string = locale) {

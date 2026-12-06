@@ -297,9 +297,17 @@ export class RecoveryHourEntry extends LitElement {
       );
       return;
     }
+    const invalidCount = this.attempted
+      ? [
+          this.#pageKey === undefined && (this.keyError || !this.#secret),
+          !this.draft.oldBoxGone,
+          !this.draft.soleRecovery,
+          !this.draft.detailsCorrect,
+        ].filter(Boolean).length
+      : 0;
     this.dispatchEvent(
       new CustomEvent("recovery-invalid", {
-        detail: { invalid: this.attempted && !this.#credentials() },
+        detail: { invalid: this.attempted && !this.#credentials(), invalidCount },
         bubbles: true,
         composed: true,
       }),
@@ -711,7 +719,7 @@ export class RecoveryHourEntry extends LitElement {
           : nothing
       }
       <wt-form-actions
-        .error=${this.keyError && this.ownKeyAsked ? "" : this.error && !(this.keyError && this.#pageKey !== undefined) ? (promote ? this.#refusal(this.#failure) : words.failed) : !this.refusalDismissed && this.errorMessage ? (this.refusedField === "nodeRecoverySecret" ? words.failed : this.errorMessage) : !promote && this.attempted && !this.#credentials() ? words.missing : ""}
+        .error=${this.keyError && this.ownKeyAsked ? "" : this.error && !(this.keyError && this.#pageKey !== undefined) ? (promote ? this.#refusal(this.#failure) : words.failed) : !this.refusalDismissed && this.errorMessage ? (this.refusedField === "nodeRecoverySecret" ? words.failed : this.errorMessage) : ""}
       >
         ${
           action

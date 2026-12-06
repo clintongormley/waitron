@@ -4164,7 +4164,9 @@ screens apply it too ([#5286](https://github.com/clintongormley/waitron/pull/528
   use short-form feedback. Bring a refusal that names no displayed field to `wt-form-actions` so
   its own sentence is visible and announced. In a long form it can sit alongside the field count.
   The Patch live menu window adds the sentences about changes a newer version or a removed
-  content language dropped;
+  content language dropped. The `scripts/dashboard-form-refusal-wording.test.ts` guard is weaker
+  than its name. It looks for known instructions in source strings. Check the rendered form for
+  instructions assembled at runtime;
 - a folded section (`wt-disclosure`) holding an invalid field opens on a failed submission — every
   fold around it, when folds nest — so the focus lands on the field;
 - reopening or resetting a form starts it again: no messages; a form that saves (below) has its

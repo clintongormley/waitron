@@ -3,7 +3,7 @@ import "@waitron/ui/src/components/wt-choice-tile.js";
 import "@waitron/ui/src/components/wt-stepper.js";
 import { currentContentLanguages, formatDecimalInput, visuallyHiddenStyles } from "@waitron/ui";
 import { compareDecimal, decimal, formatMoney, toScale } from "@waitron/shared";
-import { unitPresentation } from "@waitron/menu/src/unit-presentation.js";
+import { staffUnitPresentation } from "@waitron/menu/src/unit-presentation.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { choiceRule, type ChoiceRuleSource } from "../state/choice-rule.js";
 import { quantityPlaces } from "../state/order-line.js";
@@ -229,7 +229,11 @@ function extraPortion(item: OfferedExtraItem): string {
   if (item.portion === undefined || item.unit === undefined) return "";
   const places = Math.max(item.unit.precision, quantityPlaces(item.portion));
   const amount = formatDecimalInput(toScale(decimal(item.portion), places), currentLocale());
-  const unit = unitPresentation(item.unit, currentLocale(), currentContentLanguages()).abbreviation;
+  const unit = staffUnitPresentation(
+    item.unit,
+    currentLocale(),
+    currentContentLanguages(),
+  ).abbreviation;
   return `${amount}${unit ? ` ${unit}` : ""}`;
 }
 

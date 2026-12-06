@@ -237,7 +237,6 @@ const recoveryHourCa = {
   stopped: "El servidor anterior està apagat.",
   sole: "Soc l’única persona que està recuperant aquest local.",
   continue: "Continua",
-  missing: "Completa la recuperació abans de continuar.",
   key: "Comprova la clau d’aquesta còpia de seguretat.",
   secondClockLead:
     "És molt important que l’hora del servidor sigui correcta i ara mateix no es pot comprovar per internet. Pots fer una d’aquestes dues coses:",
@@ -287,7 +286,6 @@ export const recoveryHourStrings = {
     stopped: "The old box has been shut down.",
     sole: "I am the only person recovering this venue.",
     continue: "Continue",
-    missing: "Complete recovery before continuing.",
     key: "Check the key for this backup.",
     secondClockLead:
       "It is very important that the box's time is correct, and it can't check its time over the Internet right now. Either:",
@@ -316,7 +314,6 @@ export const recoveryHourStrings = {
     stopped: "El servidor anterior se ha apagado.",
     sole: "Soy la única persona recuperando este local.",
     continue: "Continuar",
-    missing: "Completa la recuperación antes de continuar.",
     key: "Revisa la clave de esta copia.",
     secondClockLead:
       "Es muy importante que la hora del servidor sea correcta, y ahora mismo no puede comprobar su hora por internet. Puedes:",

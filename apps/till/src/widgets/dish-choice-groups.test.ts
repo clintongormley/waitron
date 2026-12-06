@@ -2,7 +2,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { render, type TemplateResult } from "lit";
 import { page } from "vitest/browser";
 import { formatMoney } from "@waitron/shared";
-import type { WtChoiceTile, WtStepper } from "@waitron/ui";
+import {
+  currentContentLanguages,
+  setContentLanguages,
+  type WtChoiceTile,
+  type WtStepper,
+} from "@waitron/ui";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { allergenName } from "../i18n/allergen-names.js";
 import type { OfferedExtraItem, OfferedExtrasList, OfferedOptionsList } from "../api/client.js";
@@ -188,6 +193,31 @@ describe("an extras group", () => {
     expect(tile(host, "pick-sides-peppers").hint).toBe(`+${formatMoney("1.50", currentLocale())}`);
     expect(tile(host, "pick-sides-chips").hint).toBe("");
     expect(tile(host, "pick-sides-chips").label).toBe("Chips");
+  });
+
+  it("labels the built-in piece unit in Spanish with Catalan-only menu content", async () => {
+    const locale = currentLocale();
+    const languages = currentContentLanguages();
+    setLocale("es-ES");
+    setContentLanguages({ defaultLanguage: "ca", languages: ["ca"] });
+    try {
+      const piece = {
+        ...item("bread", "0.80").unit!,
+        id: "00000000-0000-0000-0000-000000000001",
+        abbreviation: { en: "ea", es: "ud", ca: "u" },
+      };
+      const host = await drawn(
+        renderExtraChoices(
+          extrasProps(sides([item("bread", "0.80", { portion: "2", unit: piece })])),
+        ),
+      );
+      expect(
+        tile(host, "pick-sides-bread").querySelector(".choice-portion")!.textContent!.trim(),
+      ).toBe("2 ud");
+    } finally {
+      setLocale(locale);
+      setContentLanguages(languages);
+    }
   });
 
   it("carries an extra's portion, then its allergen marks, in the tile's detail slot", async () => {

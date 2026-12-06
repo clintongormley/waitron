@@ -352,10 +352,10 @@ export class SetupRestoreScreen extends LitElement {
           event.stopPropagation();
           if (event.detail.field === this.invalidField) this.feedback.dismiss("field");
         }}
-        @recovery-invalid=${(event: CustomEvent<{ invalid: boolean; invalidCount: number }>) => {
+        @recovery-invalid=${(event: CustomEvent<{ invalid: boolean; invalidCount?: number }>) => {
           event.stopPropagation();
           this.recoveryInvalid = event.detail.invalid;
-          this.recoveryInvalidCount = event.detail.invalidCount;
+          this.recoveryInvalidCount = event.detail.invalidCount ?? 0;
         }}
         .api=${this.api}
         .boxAddress=${this.boxAddress}
