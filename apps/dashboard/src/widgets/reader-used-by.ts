@@ -41,7 +41,7 @@ function line(
   </p>`;
 }
 
-export function readerUsedBy(reader: ReaderRow): TemplateResult {
+export function readerUsedBy(reader: ReaderRow, canChangeProfiles: boolean): TemplateResult {
   const devices = reader.usedBy.filter((user) => !user.fromProfile).map((user) => user.name);
   const empty = devices.length === 0 && reader.profiles.length === 0;
   return html`<section
@@ -50,8 +50,8 @@ export function readerUsedBy(reader: ReaderRow): TemplateResult {
     aria-labelledby="reader-used-by-title"
   >
     <h3 id="reader-used-by-title">${t("payments.reader_col_used_by")}</h3>
-    ${line(devices, "payments.used_by_on_device", "reader-used-by-devices")}
-    ${line(reader.profiles, "payments.used_by_profiles", "reader-used-by-profiles")}
+    ${line(devices, "payments.reader_used_by_on_device", "reader-used-by-devices")}
+    ${line(reader.profiles, "payments.reader_used_by_profiles", "reader-used-by-profiles")}
     ${
       empty
         ? html`<p class="muted" data-test="reader-used-by-none">
@@ -59,8 +59,15 @@ export function readerUsedBy(reader: ReaderRow): TemplateResult {
           </p>`
         : nothing
     }
-    <wt-button variant="link" data-test="reader-device-profiles" href=${DEVICE_PROFILES_PATH}
-      >${t("payments.change_in_device_profiles")}</wt-button
-    >
+    ${
+      canChangeProfiles
+        ? html`<wt-button
+            variant="link"
+            data-test="reader-device-profiles"
+            href=${DEVICE_PROFILES_PATH}
+            >${t("payments.change_in_device_profiles")}</wt-button
+          >`
+        : nothing
+    }
   </section>`;
 }

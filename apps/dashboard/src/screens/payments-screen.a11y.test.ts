@@ -489,6 +489,38 @@ describe.each(["light", "dark"] as const)("payments-screen a11y (%s theme)", (th
     await expectNoA11yViolations(host);
   });
 
+  it.each([
+    {
+      used: "a device and device profiles",
+      reader: { ...READERS[0]!, profiles: ["Waiter", "Deli till"] },
+      line: "reader-used-by-profiles",
+    },
+    {
+      used: "nothing",
+      reader: { ...READERS[0]!, usedBy: [], profiles: [] },
+      line: "reader-used-by-none",
+    },
+  ])("renders the edit dialog of a reader used by $used accessibly", async ({ reader, line }) => {
+    const { el, host } = await mountWidget<PaymentsScreen>(
+      "dashboard-payments-screen",
+      {
+        api: stubApi({ listReaders: vi.fn().mockResolvedValue([reader]) }),
+        request: vi.fn() as unknown as PaymentsScreen["request"],
+        panels: PANELS,
+        canChangeProfiles: true,
+      },
+      theme,
+    );
+    await flush(el);
+    el.shadowRoot!.querySelector("wt-data-table")!
+      .shadowRoot!.querySelector<HTMLElement>("[data-test=edit-r-1]")!
+      .click();
+    await flush(el);
+    expect(el.shadowRoot!.querySelector(`[data-test=${line}]`)).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-test=reader-device-profiles]")).not.toBeNull();
+    await expectNoA11yViolations(host);
+  });
+
   it("renders a reader's QR label accessibly", async () => {
     const { el, host } = await mountWidget<PaymentsScreen>(
       "dashboard-payments-screen",

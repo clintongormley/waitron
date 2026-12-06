@@ -3961,6 +3961,10 @@ export class DashboardApp extends LitElement {
           .api=${this.api}
           .request=${this.request}
           .simulatedCardPayments=${this.simulatedCardPayments}
+          .canChangeProfiles=${
+            this.#canOpenScreen("device-profiles") &&
+            this.#sessionPermissions.includes("venue.configure")
+          }
         ></dashboard-payments-screen>`;
       case "alerts":
         return html`<dashboard-alerts-screen
