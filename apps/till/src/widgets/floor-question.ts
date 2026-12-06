@@ -22,7 +22,7 @@ export function knownGuestCount(parties: readonly (TableParty | null)[]): number
 
 export const floorQuestionStyles = css`
   wt-step-sheet {
-    --wt-step-sheet-centered-width: var(--wt-floor-question-width);
+    --wt-step-sheet-centered-width: var(--wt-till-floor-question-width);
   }
   .fields {
     display: grid;
@@ -36,8 +36,8 @@ export const floorQuestionStyles = css`
   }
   wt-count-row {
     --wt-count-row-inset: 0;
-    --wt-stepper-round-size: var(--wt-floor-seat-button-size);
-    --wt-stepper-round-number: var(--wt-floor-seat-number-size);
+    --wt-stepper-round-size: var(--wt-till-floor-seat-button-size);
+    --wt-stepper-round-number: var(--wt-till-floor-seat-number-size);
     --wt-stepper-round-line: calc(
       (var(--wt-field-line-width) + var(--wt-field-line-width-active)) / 2
     );

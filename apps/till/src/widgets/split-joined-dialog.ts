@@ -51,7 +51,7 @@ export class TillSplitJoinedDialog extends LitElement {
         color: var(--wt-color-text-muted);
       }
       .choice-label {
-        font-size: calc(var(--wt-font-size-lg) - var(--wt-field-line-width));
+        font-size: var(--wt-till-floor-choice-name-size);
       }
       .choice-seats,
       [data-guests-move] {

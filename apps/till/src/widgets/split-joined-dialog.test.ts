@@ -165,7 +165,7 @@ it("splits an empty pair in one confirmation", async () => {
   const headingBox = el.renderRoot.querySelector("h2")!.getBoundingClientRect();
   const footer = el.renderRoot.querySelector("wt-foot-button-bar")!;
   const divider = footer.renderRoot.querySelector("footer")!.getBoundingClientRect().top;
-  expect(divider - headingBox.bottom).toBeGreaterThanOrEqual(16);
+  expect(divider - headingBox.bottom).toBe(16);
   await press(el);
   expect(seen.confirmed).toEqual([{ partIds: ["c4"], seats: null }]);
 });
