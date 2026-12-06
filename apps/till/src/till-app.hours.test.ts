@@ -7,7 +7,7 @@ import { hoursView } from "../test/hours-fixtures.js";
 import { attendanceEntry, attendanceItem } from "../test/attendance-fixtures.js";
 import type { TillApp } from "./till-app.js";
 import { hoursViewSpanish } from "@waitron/workforce/hours-strings";
-import type { PersonHours } from "./api/client.js";
+import type { AttendanceInbox, PersonHours } from "./api/client.js";
 import type { TillHoursScreen } from "./screens/till-hours-screen.js";
 const locale = currentLocale();
 afterEach(() => {
@@ -205,6 +205,42 @@ it("Cancel closes the calendar-day editor opened from hours", async () => {
   await vi.waitFor(() => expect(day()).toBeNull());
   expect(screen(f.el)).not.toBeNull();
 });
+it("does not read the selected day after the worker closes it during refresh", async () => {
+  const f = await clockApp({ state: clockState("working", "in") });
+  await signIn(f.el);
+  await working(f.el);
+  await open(f.el);
+  const dayRow = await vi.waitFor(() => {
+    const row = screen(f.el)!.shadowRoot!.querySelector<HTMLButtonElement>(
+      '[data-fix="2026-01-05"]',
+    );
+    expect(row?.disabled).toBe(false);
+    return row!;
+  });
+  const previousInbox = await f.api.getAttendanceInbox.mock.results.at(-1)!.value;
+  const refresh = deferred<AttendanceInbox>();
+  const reads = f.api.getAttendanceInbox.mock.calls.length;
+  f.api.getAttendanceInbox.mockReturnValueOnce(refresh.promise);
+  await userEvent.click(dayRow);
+  const day = () => f.el.shadowRoot!.querySelector("till-attendance-day-dialog");
+  await vi.waitFor(() => expect(day()?.reading).toBe(true));
+  expect(f.api.getAttendanceInbox).toHaveBeenCalledTimes(reads + 1);
+
+  await userEvent.click(
+    day()!.shadowRoot!.querySelector("wt-top-bar")!.shadowRoot!.querySelector("wt-button")!,
+  );
+  await vi.waitFor(() => expect(day()).toBeNull());
+  refresh.resolve(previousInbox);
+  await refresh.promise;
+  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+  expect(f.api.getAttendanceDay).not.toHaveBeenCalled();
+  expect(screen(f.el)).not.toBeNull();
+
+  await userEvent.click(dayRow);
+  await vi.waitFor(() => expect(day()?.view?.date).toBe("2026-01-05"));
+  expect(f.api.getAttendanceDay).toHaveBeenCalledOnce();
+});
+
 it("a failed calendar-day read offers Retry, which reads the day again", async () => {
   const f = await clockApp({ state: clockState("working", "in") });
   await signIn(f.el);

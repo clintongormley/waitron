@@ -2619,6 +2619,36 @@ describe("till-app: sending the draft", () => {
       },
     );
 
+    it("keeps the dishes ready to send when the group recovery read never answers", async () => {
+      const { el, store, before, detail } = await raced("submit");
+      const places = structuredClone(before.map((line) => line.place));
+      let reading = false;
+      api.readCurrentOrders!.mockImplementationOnce(() => {
+        reading = true;
+        return new Promise(() => {});
+      });
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      try {
+        emit(tableOrder(el)!, "submit-draft", detail);
+        await flush(el, 6);
+        expect(reading).toBe(true);
+        expect(store.sending).toBe(true);
+
+        await vi.advanceTimersByTimeAsync(150_000);
+        await flush(el, 6);
+        expect(store.sending).toBe(false);
+        expect(store.lines.map((line) => line.place)).toEqual(places);
+        expect(rows(el)).toEqual(["Steak ×1", "Beer ×1", "Flan ×1"]);
+        expect(banner(el)?.textContent).toContain(
+          "Could not refresh the order. Your dishes are unchanged.",
+        );
+        expect(api.saveDraft).toHaveBeenCalledOnce();
+        expect(api.submitDraft).toHaveBeenCalledOnce();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it.each(["missing-party", "older-party", "older-groups", "older-orders"] as const)(
       "keeps the saved candidate and waits when recovery returns %s",
       async (snapshot) => {
