@@ -65,9 +65,9 @@ function deepButtons(root: Node): HTMLElement[] {
 const failed = () => vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
 
 describe("the wording of the no-box messages", () => {
-  it("says only that no box takes sales, in English and Spanish", () => {
+  // Both languages' server.waiting_sales are pinned in i18n/codes.test.ts.
+  it("says only that no box takes sales", () => {
     expect(en["server.waiting_sales"]).toBe("No box is taking sales right now.");
-    expect(es["server.waiting_sales"]).toBe("Ningún servidor acepta ventas ahora mismo.");
   });
 
   it("says only that the box cannot be reached, in English and Spanish", () => {
