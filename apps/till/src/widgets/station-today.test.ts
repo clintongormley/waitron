@@ -90,7 +90,7 @@ it.each([
     "Closed for today",
     "Open for today",
   ],
-  ["default", { isDefault: true }, "Always open: this is the default station.", null],
+  ["default", { isDefault: true }, "Default station.", null],
   ["switched off", { active: false, open: false, why: "switched_off" }, "Switched off.", null],
 ])("shows the %s state and the permitted action", async (_name, changes, line, action) => {
   const { el } = await mount({

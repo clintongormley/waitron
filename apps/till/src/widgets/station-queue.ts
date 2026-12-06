@@ -639,7 +639,8 @@ export class TillStationQueue extends LitElement {
       const lateLabel = late > 0 ? `, ${fill(t("station.late"), { n: String(late) })}` : "";
       return {
         value: key,
-        label: `${title} · ${count}`,
+        // The tabs wrap at spaces; no-break spaces keep a tab's name and count together.
+        label: `${title}\u00a0·\u00a0${count}`,
         accessibleLabel: `${title} ${count}${lateLabel}`,
         attention: late > 0,
       };

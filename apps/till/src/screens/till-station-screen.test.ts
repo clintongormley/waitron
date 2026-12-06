@@ -4792,7 +4792,7 @@ describe("operator station-today controls", () => {
   }
   it("shows the selected station status above its queue", async () => {
     const { el, control, line } = await mountToday();
-    expect(line()).toBe("Always open: this is the default station.");
+    expect(line()).toBe("Default station.");
     expect(control()!.parentElement).toBe(queueWidget(el));
     expect(control()!.getAttribute("slot")).toBe("lead");
     expect(control()!.shadowRoot!.querySelector("[data-action]")).toBeNull();
