@@ -357,13 +357,10 @@ it("Reopen with stopUnserved takes a set-menu dish that never came off the new b
   );
   await printSpecBill(spec, tab.partyId, tab.tabId);
 
-  const { billId } = await splitAfterPrint(
-    specDeps(spec),
-    venue.cfg,
-    tab.tabId,
-    venue.operator,
-    true,
-  );
+  const { billId } = await splitAfterPrint(specDeps(spec), venue.cfg, tab.tabId, venue.operator, {
+    stopUnserved: true,
+    mayStop: true,
+  });
 
   // One Soup fewer leaves the Sea bass without a Special menu: the bill is worked out again as a
   // waiter taking the Soup off would leave it.
@@ -405,13 +402,10 @@ it("Reopen with stopUnserved refuses a set-menu bill nothing on which was served
       (select count(*) from line_service_cancellations) as stops`)[0];
   const before = written();
 
-  const refused = await splitAfterPrint(
-    specDeps(spec),
-    venue.cfg,
-    tab.tabId,
-    venue.operator,
-    true,
-  ).catch((error: unknown) => error);
+  const refused = await splitAfterPrint(specDeps(spec), venue.cfg, tab.tabId, venue.operator, {
+    stopUnserved: true,
+    mayStop: true,
+  }).catch((error: unknown) => error);
 
   expect(refused).toBeInstanceOf(AppError);
   expect(refused).toMatchObject({
