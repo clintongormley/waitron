@@ -50,6 +50,7 @@ export function movePrintoutColumn(open: (job: PrintJobRow) => void): DataTableC
   return {
     key: "move",
     label: t("printers.move_one"),
+    hideHeadingLabel: true,
     cell: (job) =>
       job.canResend &&
       (job.stuck ||

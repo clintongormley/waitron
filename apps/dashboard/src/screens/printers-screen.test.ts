@@ -6024,6 +6024,18 @@ it("shows the newest observing agent even when discovery entries arrive out of o
   );
 });
 
+it("keeps the move column named for assistive technology while hiding its label", async () => {
+  const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
+    api: stubApi(),
+    canManage: true,
+  });
+  await flush(el);
+  await selectTab(el, "queue");
+  const heading = page.getByRole("columnheader", { name: t("printers.move_one"), exact: true });
+  const label = heading.element().querySelector('[part="column-heading-move"]')!;
+  expect(label.getBoundingClientRect().width).toBeLessThanOrEqual(1);
+});
+
 it("keeps View printout and Reprint distinct in the pinned menu", async () => {
   const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api: stubApi() });
   await flush(el);
@@ -6217,9 +6229,7 @@ it.each(["single", "group"])(
     const nextChoice = q(el, "wt-combobox[name=printerId]") as WtCombobox;
     expect(nextChoice.options.map(({ value }) => value)).toEqual(["p3"]);
     expect(nextChoice.value).toBe("");
-    expect(text(el, "[data-test=reprint-send]")).toBe(
-      nextPicker === "single" ? "Reimprimir" : "Imprimir",
-    );
+    expect(text(el, "[data-test=reprint-send]")).toBe("Imprimir");
     expect(q(el, "[data-test=move-stuck-result]")).toBeNull();
   },
 );
@@ -6242,6 +6252,7 @@ it("offers resend for eligible jobs and enqueues the selected document only once
     "p1",
   );
   const send = q(el, "[data-test=reprint-send]")!;
+  expect(send.textContent?.trim()).toBe("Reimprimir");
   send.click();
   send.click();
   await flush(el);

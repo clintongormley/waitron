@@ -107,7 +107,7 @@ page. On a small screen, scroll sideways across a wide printout. Choose **Reprin
 or the queue when it is offered.
 
 When a job is stuck or failed, choose **Print on another printer** on its row to see which
-printers can handle it. If several jobs are stuck on one printer, **Print all … on** above the
+printers can handle it. If several jobs are stuck on one printer, **Print all N on…** above the
 queue offers printers that can take the whole group. The message counts any jobs that need
 their own printer. After sending, the queue shows how many moved and how many were skipped.
 

@@ -6695,7 +6695,7 @@ export const es: Record<StringKey, string> = {
     "Elige Editar para cambiar el nombre, el papel, el cajón o la portabilidad de la impresora. Si es de red, también puedes cambiar su dirección. Elige Calibrar impresora para medir el papel o probar el cajón.",
   "printers.connection_network": "Cualquier agente del local",
   "printers.connection_direct": "Directa (sin agente)",
-  "printers.jobs_limit": "Comandas y tiques pendientes de imprimir y los más recientes.",
+  "printers.jobs_limit": "Comandas y tickets pendientes de imprimir y los más recientes.",
   "printers.move_one": "Imprimir en otra impresora",
   "printers.move_print": "Imprimir",
   "printers.move_stuck_one": "Hay 1 {printouts} en {printer}.",
