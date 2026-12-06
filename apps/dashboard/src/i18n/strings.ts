@@ -3852,7 +3852,7 @@ export const en = {
   "payments.delete_unknown": "{names} ({count})",
   "payments.discovery_heading": "Add a card reader",
   "payments.add_reader_help":
-    "Readers on your card provider's account are listed here: give one a name and choose Add. Then choose which device profiles take card payments on it. A reader that isn't on the account yet needs pairing: choose Pair a new reader.",
+    "Readers on your card provider's account are listed here: choose Add beside one to use it in Waitron.",
   "payments.discovery_intro": "On your {provider} account",
   "payments.discovery_failed": "Couldn't check which readers are on your {provider} account.",
   "payments.discovery_empty": "No readers on your {provider} account yet.",
@@ -9264,7 +9264,7 @@ export const es: Record<StringKey, string> = {
   "payments.delete_unknown": "{names} ({count})",
   "payments.discovery_heading": "Añadir un lector de tarjetas",
   "payments.add_reader_help":
-    "Aquí aparecen los lectores de la cuenta de tu proveedor de tarjetas: ponle un nombre a uno y elige Añadir. Después elige qué perfiles de dispositivo cobran con tarjeta en él. Un lector que aún no está en la cuenta necesita emparejarse: elige Emparejar un lector nuevo.",
+    "Aquí aparecen los lectores de la cuenta de tu proveedor de tarjetas: elige Añadir junto a uno para usarlo en Waitron.",
   "payments.discovery_intro": "En tu cuenta de {provider}",
   "payments.discovery_failed":
     "No se ha podido comprobar qué lectores hay en tu cuenta de {provider}.",

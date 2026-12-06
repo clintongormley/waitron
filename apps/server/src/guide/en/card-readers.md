@@ -1,7 +1,7 @@
 # Card readers
 
 Open **Card readers** in **Hardware** to see every reader and whether it is working. An amber dot
-beside a reader's battery percentage means 20% or less, so charge that reader. If a reader's
+in the **Battery** column means 20% or less, so charge that reader. If a reader's
 battery percentage is missing, check its charge on the reader itself.
 
 Click a reader's row to edit it: rename it or turn on **Prints its own slip**. **Used by** lists
@@ -31,7 +31,7 @@ first. The list shows the readers on your provider's account:
 - A reader **not in Waitron yet**: change its name if you like and choose **Add**.
 - A reader marked **Removed or switched off**: choose **Add** to bring it back.
 
-If your reader isn't listed, choose **Pair a new reader** and follow
+If your reader isn't listed, choose **Pair a new reader**. For a SumUp Solo, follow
 [Pair a new SumUp Solo](card-readers.md#pair-sumup). With Stripe, **Pair a new reader** asks for
 the reader's **Reader ID** from Stripe, which starts with `tmr_`.
 
@@ -47,18 +47,12 @@ set its **Card reader**.
 ## Pair a new SumUp Solo {#pair-sumup}
 
 A Solo that isn't on your SumUp account yet is paired with a code the reader shows. Pairing
-switches off its standalone use: afterwards it only takes payments sent from Waitron.
+switches off its standalone use.
 
 In **Add a card reader**, choose **Pair a new reader**. On the Solo, log out, then open
 **Connections**, then **Cloud API**, then **Connect**, and it shows a code. In **Pair a new SumUp
-reader**, type a **Name** and the code in **Pairing code**, then choose **Pair**. Waitron waits up
-to five minutes for the Solo to confirm, then asks which device profiles take card payments on it,
-as in [Add a reader](card-readers.md#add-reader).
-
-If the code is refused, the dialog says “Pairing did not work.” If the time runs out, or the check
-after **Pair** fails, the dialog shows only **Try again**, which goes back to the fields with the
-name kept and the code cleared. **Back**, beside **Pair**, returns to the list of readers on your
-account.
+reader**, type a **Name** and the code in **Pairing code**, then choose **Pair**. Once the Solo
+confirms, Waitron asks which device profiles take card payments on it, as in [Add a reader](card-readers.md#add-reader).
 
 ## Offline or Unknown {#offline-unknown}
 
@@ -67,15 +61,11 @@ connected, and **Offline**, with an amber dot, when it reports it isn't. **Unkno
 ring, means Waitron couldn't get the reader's status from the provider. Statuses update every
 minute.
 
-For an **Offline** reader, check that it is switched on, charged and connected, then choose
-**Details** in its menu and **Check again**. **Details** also shows when the provider last saw the
-reader, how it connects and who carries it.
+For an **Offline** reader, check that it is switched on, charged and connected. **Details** in a
+reader's menu shows when the provider last saw it, how it connects and who carries it, where known,
+and **Check again** there asks the provider again.
 
-For an **Unknown** reader, or one whose status says “Waitron is taking too long to answer.”, choose
-**Details**, then **Check again**.
-
-A reader marked **Unavailable** or **Unpaired** is switched off because its removal didn't finish,
-and it takes no payments; see [Remove](card-readers.md#remove).
+A reader marked **Unavailable** or **Unpaired** is switched off and takes no payments; see [Remove](card-readers.md#remove).
 
 ## Remove {#remove}
 
@@ -84,8 +74,7 @@ provider and which devices and profiles stop using the reader; choose **Remove**
 connected, this also takes the reader off your SumUp account. A Stripe reader, or a SumUp reader
 while SumUp isn't connected, stays registered at the provider.
 
-If the reader is taking a payment, it can't be removed yet, and the message names the device it is
-on.
+If the reader is taking a payment, it can't be removed yet.
 
 If the provider doesn't confirm the removal, the reader stays listed as **Unavailable** and takes
 no payments.
@@ -101,4 +90,4 @@ Under **Other card machines** on **Card readers**, list each card machine that d
 Waitron, so staff can record its payments by hand at the till. Choose **Add a machine**, give it a
 name and choose **Where its payments go**: **SumUp account** or **Another bank**. Then choose
 **Save**. To take a machine off the list, choose **Remove** beside it, then **Save**. At the till,
-staff pick the machine as in [Use another card machine](table-service.md#outside-card).
+staff record these payments as in [Use another card machine](table-service.md#outside-card).

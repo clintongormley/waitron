@@ -29,7 +29,7 @@ const en = {
   "payments.sumup.reader_name_required": "Give the reader a name",
   "payments.sumup.pairing_code_required": "Enter the pairing code shown on the reader",
   "payments.sumup.pairing_steps":
-    "On the Solo, log out, then open Connections, then Cloud API, then Connect, and type the code it shows in Pairing code. Pairing switches off standalone use: afterwards it only takes payments sent from Waitron.",
+    "On the Solo, log out, then open Connections, then Cloud API, then Connect, and type the code it shows in Pairing code. Pairing switches off standalone use.",
   "payments.sumup.pair": "Pair",
   "payments.sumup.pairing_in_progress": "Waiting for the reader to confirm…",
   "payments.sumup.pairing_time_left": "Waiting for the reader to confirm… {time} left",
@@ -39,8 +39,7 @@ const en = {
   "payments.sumup.back": "Back",
   "payments.sumup.help_label": "Help: Pair a new SumUp reader",
   "payments.sumup.guide_link": "Read more in the guide",
-  "payments.sumup.pair_help":
-    "Type a name and the code the Solo shows, then choose Pair. Waitron waits up to five minutes for the Solo to confirm.",
+  "payments.sumup.pair_help": "Type a name and the code the Solo shows, then choose Pair.",
 } as const;
 
 const es: Record<keyof typeof en, string> = {
@@ -66,7 +65,7 @@ const es: Record<keyof typeof en, string> = {
   "payments.sumup.reader_name_required": "Ponle un nombre al lector",
   "payments.sumup.pairing_code_required": "Introduce el código que muestra el lector",
   "payments.sumup.pairing_steps":
-    "En el Solo, cierra la sesión, abre Connections, luego Cloud API y luego Connect, y escribe el código que muestra en Código de emparejamiento. El emparejamiento desactiva el uso autónomo: después solo acepta pagos enviados desde Waitron.",
+    "En el Solo, cierra la sesión, abre Connections, luego Cloud API y luego Connect, y escribe el código que muestra en Código de emparejamiento. El emparejamiento desactiva el uso autónomo.",
   "payments.sumup.pair": "Emparejar",
   "payments.sumup.pairing_in_progress": "Esperando a que el lector confirme…",
   "payments.sumup.pairing_time_left": "Esperando a que el lector confirme… quedan {time}",
@@ -78,7 +77,7 @@ const es: Record<keyof typeof en, string> = {
   "payments.sumup.help_label": "Ayuda: Emparejar un lector SumUp nuevo",
   "payments.sumup.guide_link": "Más información en la guía",
   "payments.sumup.pair_help":
-    "Escribe un nombre y el código que muestra el Solo, y elige Emparejar. Waitron espera hasta cinco minutos a que el Solo confirme.",
+    "Escribe un nombre y el código que muestra el Solo, y elige Emparejar.",
 };
 
 /** The `{ en, es }` catalogue the panel declares (the screen merges it on mount). */

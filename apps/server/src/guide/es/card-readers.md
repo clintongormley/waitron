@@ -1,7 +1,7 @@
 # Lectores de tarjetas
 
 Abre **Lectores de tarjetas** en **Hardware** para ver cada lector y si funciona. Un punto ámbar
-junto al porcentaje de batería de un lector indica un 20 % o menos: carga ese lector. Si no aparece
+en la columna **Batería** indica un 20 % o menos: carga ese lector. Si no aparece
 el porcentaje de batería de un lector, comprueba su carga en el propio lector.
 
 Haz clic en la fila de un lector para editarlo: cámbiale el nombre o activa **Imprime su propio
@@ -35,7 +35,7 @@ uno antes. La lista muestra los lectores de la cuenta de tu proveedor:
 - Un lector que **aún no está en Waitron**: cámbiale el nombre si quieres y elige **Añadir**.
 - Un lector marcado **Eliminado o desactivado**: elige **Añadir** para recuperarlo.
 
-Si tu lector no aparece, elige **Emparejar un lector nuevo** y sigue
+Si tu lector no aparece, elige **Emparejar un lector nuevo**. Para un SumUp Solo, sigue
 [Emparejar un SumUp Solo nuevo](card-readers.md#pair-sumup). Con Stripe, **Emparejar un lector
 nuevo** pide el **ID del lector** en Stripe, que empieza por `tmr_`.
 
@@ -52,20 +52,14 @@ fila del dispositivo y elige su **Lector de tarjetas**.
 ## Emparejar un SumUp Solo nuevo {#pair-sumup}
 
 Un Solo que aún no está en tu cuenta de SumUp se empareja con un código que muestra el propio
-lector. El emparejamiento desactiva su uso autónomo: después solo acepta pagos enviados desde
-Waitron.
+lector. El emparejamiento desactiva su uso autónomo.
 
 En **Añadir un lector de tarjetas**, elige **Emparejar un lector nuevo**. En el Solo, cierra la
 sesión, abre **Connections**, luego **Cloud API** y luego **Connect**, y muestra un código. En
 **Emparejar un lector SumUp nuevo**, escribe un **Nombre** y el código en **Código de
-emparejamiento**, y elige **Emparejar**. Waitron espera hasta cinco minutos a que el Solo confirme
-y después pregunta qué perfiles de dispositivo cobran con tarjeta en él, como en
+emparejamiento**, y elige **Emparejar**. Cuando el Solo confirma,
+Waitron pregunta qué perfiles de dispositivo cobran con tarjeta en él, como en
 [Añadir un lector](card-readers.md#add-reader).
-
-Si el código no se acepta, la ventana indica «El emparejamiento no funcionó.». Si se acaba el
-tiempo, o falla la comprobación después de **Emparejar**, la ventana solo muestra **Inténtalo de
-nuevo**, que vuelve a los campos con el nombre guardado y el código vacío. **Volver**, junto a
-**Emparejar**, regresa a la lista de lectores de tu cuenta.
 
 ## Sin conexión o Desconocido {#offline-unknown}
 
@@ -74,15 +68,11 @@ lector está conectado, y **Sin conexión**, con un punto ámbar, cuando indica 
 **Desconocido**, con un círculo gris, significa que Waitron no ha podido obtener del proveedor el
 estado del lector. Los estados se actualizan cada minuto.
 
-Si un lector está **Sin conexión**, comprueba que está encendido, cargado y conectado, y después
-elige **Detalles** en su menú y **Volver a comprobar**. **Detalles** también muestra cuándo lo vio
-el proveedor por última vez, cómo se conecta y quién lo lleva.
+Si un lector está **Sin conexión**, comprueba que está encendido, cargado y conectado.
+**Detalles**, en el menú del lector, muestra cuándo lo vio el proveedor por última vez, cómo se
+conecta y quién lo lleva, si se sabe, y **Volver a comprobar** vuelve a preguntar al proveedor.
 
-Si un lector está **Desconocido**, o su estado dice «Waitron está tardando demasiado en
-responder.», elige **Detalles** y después **Volver a comprobar**.
-
-Un lector **No disponible** o **Sin emparejar** está desactivado porque no terminó de eliminarse, y
-no cobra; consulta [Eliminar](card-readers.md#remove).
+Un lector **No disponible** o **Sin emparejar** está desactivado y no cobra; consulta [Eliminar](card-readers.md#remove).
 
 ## Eliminar {#remove}
 
@@ -91,8 +81,7 @@ y qué dispositivos y perfiles dejan de usar el lector; elige **Eliminar**. Con 
 también se quita el lector de tu cuenta de SumUp. Un lector de Stripe, o uno de SumUp mientras
 SumUp no está conectado, sigue registrado en el proveedor.
 
-Si el lector está haciendo un cobro, aún no se puede eliminar, y el mensaje indica en qué
-dispositivo.
+Si el lector está haciendo un cobro, aún no se puede eliminar.
 
 Si el proveedor no confirma la eliminación, el lector sigue en la lista como **No disponible** y no
 cobra.
@@ -109,5 +98,5 @@ En **Otros datáfonos**, en **Lectores de tarjetas**, añade cada datáfono que 
 Waitron, para que el personal registre sus cobros a mano en la caja. Elige **Añadir un datáfono**,
 ponle un nombre y elige **Adónde van sus pagos**: **Cuenta de SumUp** u **Otro banco**. Después
 elige **Guardar**. Para quitar un datáfono de la lista, elige **Eliminar** junto a él y después
-**Guardar**. En la caja, el personal elige el datáfono como en
+**Guardar**. En la caja, el personal registra estos cobros como en
 [Usar otro datáfono](table-service.md#outside-card).
