@@ -8,6 +8,11 @@
 (`~/waitron-campaign-l/questions.md`, "WATCHER 2026-11-21 16:36"). The watcher, not the owner,
 accepted the corrected decision 1 below and chose decision 2 (ii) at 16:54 ("WATCHER 2026-11-21
 16:54").
+_2026-12-06: A1885 Task B1 replaces this page's plain refund. Once the table's ticket is paid,
+holds no money and has no correction open, the rest goes back through Give money back on the
+advance's own ticket and is filed; a plain refund of it is refused `tender.refund_of_advance`. See
+[2026-12-05-a1885-deposit-corrective.md](2026-12-05-a1885-deposit-corrective.md) §3._
+
 **Spec:** the owner's decision of 2026-11-21 13:25, item 3, in `~/waitron-campaign-l/questions.md`
 under "WATCHER 2026-11-21 13:25". It replaces the closed #3941.
 
