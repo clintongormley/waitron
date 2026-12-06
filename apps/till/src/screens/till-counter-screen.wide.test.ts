@@ -462,23 +462,28 @@ describe("Counter under the till's header", () => {
     expect(header(shell)!.querySelector("wt-venue-logo")).toBeVisible();
   });
 
-  // A screen opened over the Counter takes the bar away, and the shell draws its header with tabs.
   it.each([
     ["the queue", { counterFloor: true, store: new WorkingOrderStore() }],
     ["a sale", {}],
-  ])(
-    "keeps the header with its Floor tab where it was under a screen opened over %s",
-    async (_, screen) => {
-      const { shell } = await inCounterShell(1280, 800, "till", screen);
-      await showShellDrill(shell);
-      expect(shell.getAttribute("data-order-edge")).toBe("counter");
-      expect(rect(header(shell)!).top).toBe(PAGE_PADDING);
-      const floorTab = [...header(shell)!.querySelectorAll(".tab")].find(
-        (tab) => tab.textContent?.trim() === "Floor",
-      );
-      expect(floorTab).toBeVisible();
-    },
-  );
+  ])("restores the Counter zone bar after a screen opened over %s closes", async (_, screen) => {
+    const { shell } = await inCounterShell(1280, 800, "till", screen);
+    const root = shell.shadowRoot!;
+    const bar = root.querySelector("[data-floor-bar]")!;
+    const before = rect(bar).bottom;
+    shell.drillMenu = true;
+    await showShellDrill(shell);
+    expect(shell.getAttribute("data-order-edge")).toBe("counter");
+    expect(root.querySelector("main")!.inert).toBe(true);
+    expect(root.querySelector('[data-drill-controls] [data-test="more-menu"]')).toBeVisible();
+    expect(header(shell)).toBeNull();
+    shell.querySelector('[slot="drill"]')!.remove();
+    await vi.waitFor(() => {
+      expect(root.querySelector("main")!.inert).toBe(false);
+      const returned = root.querySelector("[data-floor-bar]")!;
+      expect(rect(returned).bottom).toBe(before);
+      expect(returned.querySelector("[data-floor-zone-chooser]")).toBeVisible();
+    });
+  });
 
   // Measured on the Counter with its edge mark taken out: centred in the shell's body, at most 700
   // wide; upright, the bar has already taken the body to the window's sides.
