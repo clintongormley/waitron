@@ -890,10 +890,7 @@ describe("SetupRestoreScreen drive file refusals", () => {
 
   it.each([
     [{ code: "setup.request_invalid", params: { field: "file" } }, "Check the backup file."],
-    [
-      { code: "restore.drive_file_unreadable" },
-      "The backup file could not be read. Check that the USB stick or drive is still plugged into this box, then press Look again.",
-    ],
+    [{ code: "restore.drive_file_unreadable" }, "The backup file could not be read."],
   ])("a refused drive file %o at Review shows under the list", async (refusal, bottom) => {
     const { el, copy } = await mountWith(previewsAs(refusal));
     copy.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();

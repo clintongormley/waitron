@@ -54,15 +54,13 @@ export const setupPageWords: Record<SetupPageWords["lang"], SetupPageWords> = {
     waiting: "Waiting for approval.",
     verification: "Waiting for approval — verification code",
     matchCode: "Match this number in the dashboard to accept the agent.",
-    pairingClosed:
-      "Ask the manager to open Add an agent on the Printers page of the dashboard, then wait — this agent keeps asking.",
+    pairingClosed: "The box did not accept the pairing request. The agent is still asking to pair.",
     connected: "Connected and printing.",
     following: "Following",
     lastJob: "Last job",
     noJobs: "no jobs printed yet",
     lastError: "Last error",
-    unauthorized:
-      "This agent no longer has approval. Save the box address below and approve the new join in the dashboard.",
+    unauthorized: "This print agent is no longer paired.",
     box: "the box",
     cannotReach: (box) => `Can't reach ${box} right now — retrying.`,
     spare:
@@ -107,14 +105,13 @@ export const setupPageWords: Record<SetupPageWords["lang"], SetupPageWords> = {
     verification: "Esperando aprobación. Código de verificación:",
     matchCode: "Comprueba que este código coincide con el del panel de control y acepta el agente.",
     pairingClosed:
-      "Pide a un responsable que abra «Añadir un agente» en la página Impresoras del panel de control. El agente seguirá intentando conectarse.",
+      "El servidor no ha aceptado la solicitud de emparejamiento. El agente sigue solicitando emparejarse.",
     connected: "Conectado y listo para imprimir.",
     following: "Servidor conectado",
     lastJob: "Último trabajo",
     noJobs: "Aún no se ha impreso ningún trabajo",
     lastError: "Último error",
-    unauthorized:
-      "Este agente ya no está autorizado. Guarda la dirección del servidor y aprueba la nueva conexión en el panel de control.",
+    unauthorized: "Este agente de impresión ya no está emparejado.",
     box: "el servidor",
     cannotReach: (box) =>
       `No hay conexión con ${box} en este momento. El agente volverá a intentarlo.`,

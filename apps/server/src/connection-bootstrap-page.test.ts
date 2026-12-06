@@ -166,7 +166,7 @@ it.each([403, 503])(
       await expect
         .poll(() => page.locator("#connection-error").textContent())
         .toBe(
-          "The connection could not be set up. Choose Set up secure connection to retry. If it keeps failing, stop here: this page cannot fix every certificate problem.",
+          "The connection could not be set up. This page cannot fix every certificate problem.",
         );
       expect(await page.locator("body").textContent()).not.toContain("private filesystem details");
       expect(await page.locator("#connection-repair").isEnabled()).toBe(true);
@@ -251,9 +251,7 @@ it("does not call a nonhealthy reply a completed connection", async () => {
     await page.locator("#connection-repair").click();
     await expect
       .poll(() => page.locator("#connection-error").textContent())
-      .toBe(
-        "The connection could not be set up. Choose Set up secure connection to retry. If it keeps failing, stop here: this page cannot fix every certificate problem.",
-      );
+      .toBe("The connection could not be set up. This page cannot fix every certificate problem.");
     expect(await page.locator("#connection-continue").isVisible()).toBe(false);
     expect(await page.locator("#connection-repair").isEnabled()).toBe(true);
   } finally {
@@ -345,8 +343,8 @@ it.each(["en", "es"] as const)(
     try {
       const guidance =
         locale === "en"
-          ? "The connection could not be set up. Choose Set up secure connection to retry. If it keeps failing, stop here: this page cannot fix every certificate problem."
-          : CONNECTION_TEXT.es.failed;
+          ? "The connection could not be set up. This page cannot fix every certificate problem."
+          : "No se ha podido configurar la conexión. Esta página no puede reparar todos los problemas de certificados.";
       await open(
         page,
         { state: "refused", trust: "retained", caAvailable: false },
@@ -354,19 +352,9 @@ it.each(["en", "es"] as const)(
         { locale },
       );
       expect(await page.locator("#connection-status").textContent()).toBe(guidance);
-      if (locale === "es") {
-        expect(await page.locator("#connection-status").textContent()).toBe(
-          "No se ha podido configurar la conexión. Elige Configurar conexión segura para reintentar. Si sigue fallando, detente aquí: esta página no puede reparar todos los problemas de certificados.",
-        );
-      }
       expect(await page.locator("#connection-continue").isVisible()).toBe(false);
       await page.locator("#connection-repair").click();
       await expect.poll(() => page.locator("#connection-error").textContent()).toBe(guidance);
-      if (locale === "es") {
-        expect(await page.locator("#connection-error").textContent()).toBe(
-          "No se ha podido configurar la conexión. Elige Configurar conexión segura para reintentar. Si sigue fallando, detente aquí: esta página no puede reparar todos los problemas de certificados.",
-        );
-      }
       expect(await page.locator("#connection-repair").isEnabled()).toBe(true);
       expect(await page.locator("#connection-repair").isVisible()).toBe(true);
       expect(await page.locator("#connection-continue").isVisible()).toBe(false);

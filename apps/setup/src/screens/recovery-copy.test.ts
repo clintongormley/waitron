@@ -462,8 +462,8 @@ it.each(["invalid", "unsupported"])(
       )
       .toBe(
         reason === "unsupported"
-          ? "This backup uses an unsupported format. Install a Waitron version that supports it, then try again."
-          : "The backup manifest is damaged or incomplete. Choose another complete backup.",
+          ? "This backup uses an unsupported format."
+          : "The backup manifest is damaged or incomplete.",
       );
     expect(el.shadowRoot!.querySelector("setup-recovery-allocation")).toBeNull();
   },
@@ -478,7 +478,7 @@ it.each([
       el.file = driveChoice(DRIVE_BACKUP);
       el.masterKey = "key";
     },
-    "This backup file was made by a different version of Waitron. This box's version cannot restore it. Install that version on this box and try again, or choose another file.",
+    "This backup file was made by a different version of Waitron. This box's version cannot restore it.",
   ],
   [
     "file",
@@ -488,7 +488,7 @@ it.each([
       el.file = driveChoice(DRIVE_BACKUP);
       el.masterKey = "key";
     },
-    "This backup file was made by a different version of Waitron. This box's version cannot restore it. Install that version on this box and try again, or choose another file.",
+    "This backup file was made by a different version of Waitron. This box's version cannot restore it.",
   ],
   [
     "bucket",
@@ -508,7 +508,7 @@ it.each([
       el.cloudPointId = "point";
       el.masterKey = REVIEWED_BUCKET.masterKey;
     },
-    "The snapshot was made by a different version of Waitron. This box's version cannot restore it. Install that version on this box and try again, or choose another copy.",
+    "The snapshot was made by a different version of Waitron. This box's version cannot restore it.",
   ],
 ])(
   "says a %s copy is from another Waitron version (%s) when its review is refused %s",

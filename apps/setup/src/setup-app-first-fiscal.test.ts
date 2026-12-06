@@ -854,10 +854,8 @@ for (const [locale, shell, ownerStrings] of [
   });
 
 const UNREADABLE_EXPORT = {
-  "en-GB":
-    "The box can no longer read the configuration export imported earlier. Export it again from the box you exported from, then set up this box again and import the new export.",
-  "es-ES":
-    "El servidor ya no puede leer la exportación de configuración importada antes. Vuelve a exportarla desde el servidor del que la exportaste, configura de nuevo este servidor e importa la nueva exportación.",
+  "en-GB": "The box can no longer read the configuration export imported earlier.",
+  "es-ES": "El servidor ya no puede leer la exportación de configuración importada antes.",
 } as const;
 const ownerControls = (owner: HTMLElement) =>
   [...owner.querySelectorAll("wt-button")].map((button) => button.getAttribute("data-test"));
