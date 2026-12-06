@@ -2657,6 +2657,42 @@ async function dockedCounterPay(
 
 const counterRefundLink = '[data-payment-refund-ack="refund-1"]';
 
+it("docked Counter Refund goes Back to Pay and closes in place after reattaching Pay", async () => {
+  const { el, payPath, push } = await counterPayLayout("docked", {
+    getBillBalance: vi.fn().mockResolvedValue(
+      balanceOf({
+        workingOrderId: "placed-order",
+        status: "placed",
+        total: "35.00",
+        received: "5.00",
+        outstanding: "30.00",
+        payments: [paymentOf({ applied: "5.00", tendered: "5.00" })],
+      }),
+    ),
+  });
+  const action = '[data-payment-refund="pay-1"]';
+  const refund = () => el.shadowRoot!.querySelector("till-bill-refund-dialog");
+  await press(el, action);
+  await expect.poll(refund).not.toBeNull();
+  expect(location.pathname).toBe(payPath.replace(/pay$/, "refund"));
+  history.back();
+  await expect.poll(refund).toBeNull();
+  expect(location.pathname).toBe(payPath);
+
+  const parent = el.parentElement!;
+  el.remove();
+  parent.append(el);
+  await flush(el);
+  push.mockClear();
+  await press(el, action);
+  await expect.poll(refund).not.toBeNull();
+  expect(push).not.toHaveBeenCalled();
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(refund).toBeNull();
+  expect(location.pathname).toBe(payPath);
+  expect(inDialog(el, action)).not.toBeNull();
+});
+
 async function counterPayWithRefund(layout: string, overrides: Record<string, unknown> = {}) {
   const { el, api, payPath, push } = await counterPayLayout(layout, {
     ...completedBillRefund({

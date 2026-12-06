@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vite
 import { commands, page, userEvent } from "vitest/browser";
 import { formatEquipmentCode } from "@waitron/shared";
 import type { WtCombobox, WtShareList, WtTopBar } from "@waitron/ui";
+import { navigationGuardFor } from "@waitron/ui";
+import { deferred } from "../test/clock-app.js";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
 import type { TillApp } from "./till-app.js";
 import "./till-app.js";
@@ -4466,7 +4468,7 @@ describe("till-app: the next guest on a handheld", () => {
     },
   );
 
-  it("browser Back and Escape return from an acknowledgment to the same guest's Paid screen", async () => {
+  async function paidShareWithRefund() {
     const { getBillBalance: refundBalance, getTenderRefundAcknowledgment } = completedBillRefund();
     const [refundedPayment] = (await refundBalance("wo-4")).payments;
     const earlierPayment = { ...refundedPayment!, applied: "4.00", tendered: "4.00", left: "3.00" };
@@ -4491,6 +4493,7 @@ describe("till-app: the next guest on a handheld", () => {
       onPhone({
         getBillBalance,
         getTenderRefundAcknowledgment,
+        refundBillPayment: vi.fn(),
         previewBillPayment: vi.fn().mockResolvedValue(cash("39.00", "0.00")),
         takeBillPayment: vi.fn(async () => {
           getBillBalance.mockResolvedValue(balance);
@@ -4513,7 +4516,11 @@ describe("till-app: the next guest on a handheld", () => {
       exact: true,
     });
     await expect.poll(() => back.element().matches(":focus")).toBe(true);
+    return { el, billPath, paidPath, earlierPayment, balance, getBillBalance };
+  }
 
+  it("browser Back and Escape return from an acknowledgment to the same guest's Paid screen", async () => {
+    const { el, billPath, paidPath } = await paidShareWithRefund();
     const link = () => paidScreen(el)?.querySelector('[data-payment-refund-ack="refund-1"]');
     const acknowledgment = () => el.shadowRoot!.querySelector("till-refund-acknowledgment");
     const push = vi.spyOn(history, "pushState");
@@ -4543,6 +4550,44 @@ describe("till-app: the next guest on a handheld", () => {
       )
       .toBe("Guest 2 of 3");
     expect(api.takeBillPayment).toHaveBeenCalledOnce();
+  });
+
+  it("completing Refund opened from Paid removes both finished steps", async () => {
+    const { el, billPath, earlierPayment, balance, getBillBalance } = await paidShareWithRefund();
+    const recorded = {
+      ...earlierPayment.refunds[0]!,
+      id: "refund-2",
+      submissionId: "refund-submission-2",
+      appliedAmount: "3.00",
+    };
+    const after = {
+      ...balance,
+      received: "39.00",
+      outstanding: "81.00",
+      payments: [
+        { ...earlierPayment, left: "0.00", refunds: [...earlierPayment.refunds, recorded] },
+        balance.payments[1]!,
+      ],
+    };
+    vi.mocked(api.refundBillPayment).mockImplementationOnce(async () => {
+      getBillBalance.mockResolvedValue(after);
+      return { refund: recorded, balance: after };
+    });
+    const action = paidScreen(el)!.querySelector('[data-payment-refund="pay-1"]')!;
+    await userEvent.click(action);
+    const refund = () => el.shadowRoot!.querySelector("till-bill-refund-dialog");
+    await expect.poll(refund).not.toBeNull();
+    expect(location.pathname).toBe(billPath + "/payment/refund");
+    emit(refund()!, "bill-refund-continue", {
+      appliedAmount: "3.00",
+      tipAmount: "0.00",
+      reason: "Charged twice",
+    });
+    await expect.poll(refund).toBeNull();
+    expect(paidScreen(el)).toBeNull();
+    expect(location.pathname).toBe(billPath + "/payment/share");
+    history.back();
+    await expect.poll(() => location.pathname).toBe(billPath + "/payment/split");
   });
 
   it("Back to Table leaves Pay from Paid", async () => {
@@ -9837,7 +9882,7 @@ describe("a parked counter bill from Find a bill", () => {
     el.shadowRoot!.querySelector("till-refund-acknowledgment");
   const refundLink = '[data-payment-refund-ack="counter-refund"]';
 
-  async function openPartPaidWithRefund() {
+  async function openPartPaidWithRefund(overrides: Record<string, unknown> = {}) {
     const refund: BillRefundView = {
       id: "counter-refund",
       paymentId: "pay-1",
@@ -9860,12 +9905,109 @@ describe("a parked counter bill from Find a bill", () => {
       method: "cash",
       last4: null,
     });
-    const el = await openRow(partPaid, onPhone({ getTenderRefundAcknowledgment }), [
-      paymentOf({ applied: "6.00", tendered: "6.00", refunds: [refund] }),
+    const el = await openRow(partPaid, onPhone({ getTenderRefundAcknowledgment, ...overrides }), [
+      paymentOf({ applied: "6.00", tendered: "6.00", left: "5.00", refunds: [refund] }),
     ]);
     await expect.poll(() => dialog(el)?.balance?.outstanding).toBe("4.90");
     return el;
   }
+
+  it("Back and Cancel from Counter Refund leave the Pay amount alone", async () => {
+    const el = await openPartPaidWithRefund();
+    await type(el, "amount", "3.50");
+    const payPath = location.pathname;
+    const action = '[data-payment-refund="pay-1"]';
+    const refund = () => el.shadowRoot!.querySelector("till-bill-refund-dialog");
+    const question = () => el.shadowRoot!.querySelector("wt-unsaved-changes")!;
+    const open = async () => {
+      await press(el, action);
+      await expect.poll(refund).not.toBeNull();
+      expect(location.pathname).toBe(payPath.replace(/pay$/, "refund"));
+    };
+    const answer = async (choice: "keep" | "discard") => {
+      await expect.poll(() => question().open).toBe(true);
+      await userEvent.click(question().shadowRoot!.querySelector(`[data-choice=${choice}]`)!);
+    };
+    const expectPay = async () => {
+      await expect.poll(refund).toBeNull();
+      expect(question().open).toBe(false);
+      expect(location.pathname).toBe(payPath);
+      expect(inDialog(el, '[name="amount"]')).toHaveProperty("value", "3.50");
+    };
+
+    await open();
+    history.back();
+    await expectPay();
+    await open();
+    await userEvent.click(refund()!.shadowRoot!.querySelector('input[value="part"]')!);
+    history.back();
+    await answer("keep");
+    await expect.poll(() => question().open).toBe(false);
+    expect(location.pathname).toBe(payPath.replace(/pay$/, "refund"));
+    expect(refund()!.shadowRoot!.querySelector('input[value="part"]')).toHaveProperty(
+      "checked",
+      true,
+    );
+    await userEvent.click(refund()!.shadowRoot!.querySelector("[data-refund-close]")!);
+    await expectPay();
+
+    await open();
+    await userEvent.click(refund()!.shadowRoot!.querySelector('input[value="part"]')!);
+    history.back();
+    await answer("discard");
+    await expectPay();
+  });
+
+  it("a Counter refund reply during Back keeps the Pay draft for its own discard choice", async () => {
+    const recording = deferred<void>();
+    const refundBillPayment = vi.fn(async () => {
+      await recording.promise;
+      const before = await api.getBillBalance("wo-parked");
+      const payment = before.payments[0]!;
+      const refund = { ...payment.refunds[0]!, id: "refund-2", appliedAmount: "5.00" };
+      const balance = {
+        ...before,
+        received: "0.00",
+        outstanding: "9.90",
+        payments: [{ ...payment, left: "0.00", refunds: [...payment.refunds, refund] }],
+      };
+      vi.mocked(api.getBillBalance).mockResolvedValue(balance);
+      return { refund, balance };
+    });
+    const el = await openPartPaidWithRefund({ refundBillPayment });
+    await type(el, "amount", "3.50");
+    const payPath = location.pathname;
+    await press(el, '[data-payment-refund="pay-1"]');
+    const refund = () => el.shadowRoot!.querySelector("till-bill-refund-dialog");
+    await expect.poll(refund).not.toBeNull();
+    expect(location.pathname).toBe(payPath.replace(/pay$/, "refund"));
+    emit(refund()!, "bill-refund-continue", {
+      appliedAmount: "5.00",
+      tipAmount: "0.00",
+      reason: "Charged twice",
+    });
+    await expect.poll(() => refund()?.busy).toBe(true);
+    const go = vi.spyOn(history, "go").mockImplementationOnce(() => {});
+    onTestFinished(() => go.mockRestore());
+    history.back();
+    await expect.poll(() => go.mock.calls[0]?.[0]).toBe(1);
+    recording.resolve();
+    await expect.poll(refund).toBeNull();
+    history.go(1);
+    await expect.poll(() => new URL(navigationGuardFor(window)!.href).pathname).toBe(payPath);
+    await expect.poll(() => dialog(el)?.balance?.outstanding).toBe("9.90");
+    expect(location.pathname).toBe(payPath);
+    expect(refundBillPayment).toHaveBeenCalledOnce();
+
+    expect(inDialog(el, '[name="amount"]')).toHaveProperty("value", "3.50");
+    history.back();
+    const question = () => el.shadowRoot!.querySelector("wt-unsaved-changes")!;
+    await expect.poll(() => question().open).toBe(true);
+    await userEvent.click(question().shadowRoot!.querySelector("[data-choice=discard]")!);
+    await expect.poll(() => dialog(el)).toBeNull();
+    expect(location.pathname).toBe(payPath.replace(/\/payment\/pay$/, ""));
+    expect(question().open).toBe(false);
+  });
 
   it("Back and Escape from a refund acknowledgment return to separate Counter Pay", async () => {
     const el = await openPartPaidWithRefund();
@@ -9941,6 +10083,15 @@ describe("a parked counter bill from Find a bill", () => {
       acknowledgment(el)!.shadowRoot!.querySelector("[data-back-to-find-bill]")!,
     );
     await expect.poll(() => acknowledgment(el)).toBeNull();
+    expect(location.pathname).toBe(payPath);
+    expect(text(inDialog(el, "[data-pay-confirm]"))).toBe(t("bill_pay.recheck"));
+
+    await press(el, '[data-payment-refund="pay-1"]');
+    const refund = () => el.shadowRoot!.querySelector("till-bill-refund-dialog");
+    await expect.poll(refund).not.toBeNull();
+    expect(push).not.toHaveBeenCalled();
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(refund).toBeNull();
     expect(location.pathname).toBe(payPath);
     expect(text(inDialog(el, "[data-pay-confirm]"))).toBe(t("bill_pay.recheck"));
   });

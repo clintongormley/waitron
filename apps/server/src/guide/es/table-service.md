@@ -1541,6 +1541,7 @@ Si introduces más de lo pagado de más en la ventana de la cuenta, elige un mot
 permiso para hacer devoluciones. Abre **Ver pagos** en la cuenta o en el pedido de mostrador para
 consultar los justificantes de devoluciones anteriores. Si abres la ventana de devolución de la
 cuenta desde **Ver pagos**, usa el botón o el gesto Atrás del navegador para volver a la lista.
+Si abriste **Devolver** desde **Cobrar**, Atrás, **Cancelar** o Esc te devuelve al formulario de cobro.
 Si el local acepta propinas, **Dejar 5,00 € de propina** guarda el exceso como propina.
 
 Cuando veas la confirmación de la devolución en una cuenta de 0,00 €, elige **Efectivo** o
