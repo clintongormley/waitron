@@ -45,8 +45,14 @@ export class TillLateSendDialog extends LitElement {
       }
 
       ul {
-        margin: 0 0 var(--wt-space-4);
+        margin: 0;
         padding-left: var(--wt-space-5);
+      }
+
+      ul + p,
+      section + section,
+      section + p {
+        margin-top: var(--wt-space-4);
       }
 
       li {
@@ -128,12 +134,6 @@ export class TillLateSendDialog extends LitElement {
         });
   }
 
-  #stationCheck({ stationId, name }: LateSendStation): string {
-    return stationId === null
-      ? t("late_send.check")
-      : fill(t("late_send.check_station"), { station: name });
-  }
-
   #dishList(dishes: readonly LateSendDish[]) {
     return dishes.length === 0
       ? nothing
@@ -150,14 +150,11 @@ export class TillLateSendDialog extends LitElement {
   /** `sections`: each station under its own heading even when it is the only one. */
   #byStation(sections: boolean) {
     const [only, ...more] = this.stations;
-    if (!sections && only !== undefined && more.length === 0)
-      return html`<p>${this.#stationCheck(only)}</p>
-        ${this.#dishList(only.dishes)}`;
+    if (!sections && only !== undefined && more.length === 0) return this.#dishList(only.dishes);
     return this.stations.map((station, index) => {
       const id = `${this.#sectionId}-${index}`;
       return html`<section aria-labelledby=${id}>
         <h3 id=${id}>${this.#stationHeading(station)}</h3>
-        <p>${this.#stationCheck(station)}</p>
         ${this.#dishList(station.dishes)}
       </section>`;
     });
@@ -204,12 +201,7 @@ export class TillLateSendDialog extends LitElement {
           ? html`<p>${this.#heading()}</p>`
           : nothing
       }
-      ${
-        byStation
-          ? this.#byStation(zone !== undefined)
-          : html`${this.periodNames.length === 0 ? nothing : html`<p>${t("late_send.check")}</p>`}
-            ${this.#dishList(this.dishes)}`
-      }
+      ${byStation ? this.#byStation(zone !== undefined) : this.#dishList(this.dishes)}
       ${zone === undefined ? nothing : html`<p>${t("late_send.do_anyway")}</p>`}
       <div slot="footer" class="actions">
         <wt-button

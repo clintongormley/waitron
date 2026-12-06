@@ -359,8 +359,8 @@ On the till, an unsent dish whose period ended earlier the same business day sho
 and **Lunch ended**. A dish whose station has stopped taking orders shows **Kitchen closed**, with
 the station's name. When you send such a dish from a table, or pay for, send or park the order at
 the counter, the till opens a window. Its heading names the station, such as **Kitchen closed at
-14:45**, followed by **Check with Kitchen before sending:** and the dishes. The same window opens
-when the box finds such a dish before the till has marked it.
+14:45**, followed by the dishes. The same window opens when the box finds such a dish before the
+till has marked it.
 
 - **Cancel** closes the window and changes nothing.
 - **Remove it**, or **Remove them** for several dishes, takes the dishes off the order.
@@ -370,7 +370,7 @@ when the box finds such a dish before the till has marked it.
 
 When dishes of several stations ask, each station has its own heading and list, and the button
 reads **Stations agreed — send all**. A dish no station makes is listed under its period, such as
-**Lunch has ended**, with **Check with the station before sending:**.
+**Lunch has ended**.
 
 A dish saved before last orders on a parked counter order asks the same when you place it later;
 **Kitchen agreed — send** sends it and **Don't send them** leaves it unsent. An extra added to a

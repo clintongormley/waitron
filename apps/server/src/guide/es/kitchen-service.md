@@ -397,7 +397,7 @@ signo de aviso y **Ha terminado Almuerzo**. Un plato cuya estación ya no admite
 **Cocina: no admite pedidos**, con el nombre de la estación. Cuando envías un plato así desde una
 mesa, o cobras, envías o aparcas el pedido en el mostrador, la caja abre una ventana. Su título
 nombra la estación, por ejemplo **Cocina dejó de admitir pedidos a las 14:45**, y debajo aparecen
-**Consulta con Cocina antes de enviar:** y los platos. La misma ventana se abre cuando el servidor
+los platos. La misma ventana se abre cuando el servidor
 encuentra un plato así antes de que la caja lo haya marcado.
 
 - **Cancelar** cierra la ventana sin cambiar nada.
@@ -409,8 +409,7 @@ encuentra un plato así antes de que la caja lo haya marcado.
 
 Cuando preguntan platos de varias estaciones, cada estación tiene su propio título y su lista, y el
 botón dice **Las estaciones aceptan — enviar todo**. Un plato que no prepara ninguna estación
-aparece bajo su periodo, por ejemplo **Ha terminado Almuerzo**, con **Consulta con la estación
-antes de enviar:**.
+aparece bajo su periodo, por ejemplo **Ha terminado Almuerzo**.
 
 Un plato guardado antes de los últimos pedidos en un pedido aparcado del mostrador pregunta lo mismo
 cuando haces el pedido más tarde; **Cocina acepta — enviar** lo envía y **No enviarlos** lo deja

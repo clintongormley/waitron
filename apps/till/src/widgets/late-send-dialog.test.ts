@@ -26,6 +26,12 @@ const words = (node: Element | null | undefined) =>
 
 const dialog = (el: TillLateSendDialog) => el.shadowRoot!.querySelector("wt-dialog")!;
 
+/** The tag of each element in the dialog's body, before the footer. */
+const body = (el: TillLateSendDialog) =>
+  [...dialog(el).children]
+    .filter((child) => !child.hasAttribute("slot"))
+    .map((child) => child.tagName);
+
 const rows = (el: TillLateSendDialog) =>
   [...el.shadowRoot!.querySelectorAll("li")].map((row) => words(row));
 
@@ -54,7 +60,8 @@ describe("till-late-send-dialog", () => {
   it("names the ended period and lists each dish to check, in order", async () => {
     const { el } = await mount({ dishes, periodNames: ["Lunch"], purpose: "send" });
     expect(dialog(el).heading).toBe("Lunch has ended");
-    expect(words(el.shadowRoot!.querySelector("p"))).toBe("Check with the station before sending:");
+    expect(body(el)).toEqual(["UL"]);
+    expect(words(dialog(el))).not.toContain("before sending");
     expect(rows(el)).toEqual(["2× Omelette", "1× Steak"]);
     expect(words(button(el, "remove"))).toBe("Remove them");
     expect(button(el, "remove").getAttribute("variant")).toBe("secondary");
@@ -80,9 +87,8 @@ describe("till-late-send-dialog", () => {
       "es-ES",
     );
     expect(dialog(el).heading).toBe("Han terminado Breakfast y Lunch");
-    expect(words(el.shadowRoot!.querySelector("p"))).toBe(
-      "Consulta con la estación antes de enviar:",
-    );
+    expect(body(el)).toEqual(["UL"]);
+    expect(words(dialog(el))).not.toContain("antes de enviar");
   });
 
   it.each([
@@ -203,7 +209,8 @@ describe("till-late-send-dialog", () => {
         purpose: "send",
       });
       expect(dialog(el).heading).toBe("Kitchen closed at 14:45");
-      expect(checks(el)).toEqual(["Check with Kitchen before sending:"]);
+      expect(checks(el)).toEqual([]);
+      expect(body(el)).toEqual(["UL"]);
       expect(rows(el)).toEqual(["2× Omelette"]);
       expect(words(button(el, "remove"))).toBe("Remove it");
       expect(words(button(el, "agreed"))).toBe("Kitchen agreed — send all");
@@ -225,18 +232,18 @@ describe("till-late-send-dialog", () => {
         name: words(
           el.shadowRoot!.getElementById(section.getAttribute("aria-labelledby") ?? "") ?? null,
         ),
-        check: words(section.querySelector("p")),
+        parts: [...section.children].map((child) => child.tagName),
         dishes: [...section.querySelectorAll("li")].map((row) => words(row)),
       }));
       expect(sections).toEqual([
         {
           name: "Kitchen closed at 14:45",
-          check: "Check with Kitchen before sending:",
+          parts: ["H3", "UL"],
           dishes: ["2× Omelette"],
         },
         {
           name: "Bar closed at 16:30",
-          check: "Check with Bar before sending:",
+          parts: ["H3", "UL"],
           dishes: ["1× Steak"],
         },
       ]);
@@ -254,9 +261,14 @@ describe("till-late-send-dialog", () => {
         purpose: "send",
       });
       expect(groupHeadings(el)).toEqual(["Kitchen closed", "Lunch has ended"]);
-      expect(checks(el)).toEqual([
-        "Check with Kitchen before sending:",
-        "Check with the station before sending:",
+      expect(checks(el)).toEqual([]);
+      expect(
+        [...el.shadowRoot!.querySelectorAll("section")].map((section) =>
+          [...section.children].map((child) => child.tagName),
+        ),
+      ).toEqual([
+        ["H3", "UL"],
+        ["H3", "UL"],
       ]);
     });
 
@@ -273,11 +285,8 @@ describe("till-late-send-dialog", () => {
       });
       expect(dialog(el).heading).toBe("Terrace closed at 22:00");
       expect(groupHeadings(el)).toEqual(["Kitchen closed at 14:45", "Bar closed at 16:30"]);
-      expect(checks(el)).toEqual([
-        "Check with Kitchen before sending:",
-        "Check with Bar before sending:",
-        "Do it anyway?",
-      ]);
+      expect(checks(el)).toEqual(["Do it anyway?"]);
+      expect(body(el)).toEqual(["SECTION", "SECTION", "P"]);
       expect(rows(el)).toEqual(["2× Omelette", "1× Steak"]);
       expect(button(el, "remove")).toBeNull();
       expect(words(button(el, "agreed"))).toBe("Stations agreed — send all");
@@ -378,9 +387,9 @@ describe("till-late-send-dialog", () => {
       expect(dialog(el).heading).toBe(
         fill(t("late_send.station_closed_at", "es"), { station: "Kitchen", time: "14:45" }),
       );
-      expect(checks(el)).toEqual([
-        fill(t("late_send.check_station", "es"), { station: "Kitchen" }),
-      ]);
+      expect(checks(el)).toEqual([]);
+      expect(body(el)).toEqual(["UL"]);
+      expect(words(dialog(el))).not.toContain("antes de enviar");
       expect(words(button(el, "remove"))).toBe(t("late_send.remove_one", "es"));
       expect(words(button(el, "rest"))).toBe(t("late_send.rest", "es"));
       expect(words(button(el, "agreed"))).toBe(
