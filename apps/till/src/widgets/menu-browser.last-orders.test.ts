@@ -14,7 +14,6 @@ import type { TillMenuBrowser } from "./menu-browser.js";
 import type { TillProductInfo } from "./product-info.js";
 import type { TillProduct, TillZoneMenu } from "../api/menu-api.js";
 import type { OrderingCopy } from "../state/set-menus.js";
-import { daily } from "../../test/set-menu-widgets.js";
 
 const MINUTE = 60_000;
 
@@ -565,10 +564,12 @@ describe("search after a period ends", () => {
             menuItemId: "mi-stew",
             stopsAt: new Date(Date.now() - 10 * MINUTE).toISOString(),
             stationId: "st-kitchen",
+            ownStop: true,
             noPreparation: false,
           },
         ],
         now: new Date(Date.now() + minutes * MINUTE).toISOString(),
+        timeZone: "Europe/Madrid",
       });
     const service = {
       open: true,

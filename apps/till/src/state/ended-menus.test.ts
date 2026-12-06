@@ -31,6 +31,7 @@ function read(ended: LastOrdersState["menus"], now = "15:20"): LastOrders {
     menuItemId,
     stopsAt: `2026-12-06T${stopsAt}:00.000Z`,
     stationId,
+    ownStop: true,
     noPreparation: false,
   });
   return LastOrders.read({
@@ -41,6 +42,7 @@ function read(ended: LastOrdersState["menus"], now = "15:20"): LastOrders {
     menus: ended,
     dishes: [dish("mi-steak", "14:45", "st-kitchen"), dish("mi-flan", "16:00", "st-bar")],
     now: `2026-12-06T${now}:00.000Z`,
+    timeZone: "Europe/Madrid",
   });
 }
 
@@ -130,10 +132,12 @@ describe("EndedMenuOffers", () => {
             menuItemId: "mi-rioja",
             stopsAt: "2026-12-06T16:00:00.000Z",
             stationId: "st-bar",
+            ownStop: true,
             noPreparation: false,
           },
         ],
         now: `2026-12-06T${now}:00.000Z`,
+        timeZone: "Europe/Madrid",
       });
     const service = {
       open: true,
