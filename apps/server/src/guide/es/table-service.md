@@ -127,20 +127,20 @@ cierre** si la impresora está apagada. Puedes reimprimir el justificante en
 
 ## Usar otro datáfono {#outside-card}
 
-Cobra primero la tarjeta en el otro datáfono. En **Cobrar**, elige **Otro datáfono**, o **Tarjeta**
-en un dispositivo sin lector de tarjetas. Si tu local tiene SumUp conectado, **Tarjeta cobrada en** muestra
-seleccionada **Esta cuenta de SumUp**. Elige **Cobrado fuera de Waitron** si el datáfono utiliza
-otra cuenta u otro proveedor. Si no hay una conexión con SumUp,
-Waitron registra el pago como **Cobrado fuera de Waitron**. Puedes indicar el número de operación
-y el nombre del datáfono para identificar el pago más adelante.
+En **Cobrar** de una mesa o del mostrador, elige **Otro datáfono**, o **Tarjeta** si el
+dispositivo no tiene lector. Elige el datáfono e introduce en él el importe indicado.
+Si acepta el cobro, indica el número de operación del resguardo si lo tienes y pulsa
+**Cobro aceptado**. Si lo rechaza, pulsa **Cobro rechazado** para volver a Cobrar. Si el cobro
+se hizo pero Waitron no pudo registrarlo, guarda el resguardo del datáfono y no vuelvas a
+cobrar al cliente. Si la cuenta cambia y tienes que decidir si el cliente quiere su propio
+ticket, vuelve a Cobrar y responde antes de registrar el cobro.
 
-Si el local acepta propinas, introduce en **Propina** la que has cobrado en ese datáfono.
-La propina que escribas antes de abrir el formulario del otro datáfono se conserva. Comprueba que
-el total coincide con el del datáfono.
+Si el local acepta propinas, introduce la propina en **Cobrar** en la mesa o en el mostrador
+antes de elegir el datáfono para incluirla en el importe.
 
-Registra cada pago cuando lo cobres, mientras Waitron acepte pagos. Si Waitron rechaza un pago,
-sigue las indicaciones antes de volver a registrarlo; no cobres dos veces al cliente. Si no tienes
-un datáfono de reserva, elige **Efectivo**.
+En un pedido presentado sin ticket, un cobro directo en el mostrador o **Buscar cuenta**,
+escribe el nombre del datáfono. Si el local tiene SumUp conectado, indica en **Tarjeta cobrada en**
+en qué cuenta recibiste el pago.
 
 Puedes consultar estos datos en **Ventas y recaudación** al seleccionar un solo día. **Otros terminales**
 muestra el estado actual del pago y los reembolsos completados, aunque hayan cambiado después.
@@ -389,7 +389,7 @@ efectivo, con otro datáfono o con el lector de tarjetas. Si es un pago parcial,
 de **Pagado**. Tras el último pago, usa el enlace al pie de **Pagado**.
 El enlace aparece cuando tu dispositivo tiene impresora de justificantes. Si el lector imprime su
 propio justificante, el lector se encarga de ese pago. El justificante muestra el
-pago y cómo se hizo. Si usaste otro datáfono, incluye el datáfono y el número de operación que indicaste.
+pago y cómo se hizo. Si usaste otro datáfono, incluye el nombre del datáfono y el número de operación si lo indicaste.
 
 Si falla tu solicitud de impresión, puedes pulsar **Imprimir justificante de pago** de nuevo.
 Para sustituir un justificante que ya se imprimió, usa
@@ -454,7 +454,7 @@ Puedes cerrar la ventana e iniciar una nueva devolución más tarde.
 
 Cuando termine la devolución, elige **Ver justificante** junto a ella en los pagos de la cuenta.
 Si lo abriste desde **Cobrar**, la parte de un comensal, la revisión de platos, **¿Cobrar otro?**,
-una confirmación de **Efectivo** u **Otro datáfono**, la pantalla **Pagado** de un comensal o
+una confirmación de **Efectivo**, la pantalla **Pagado** de un comensal o
 **Cobrar al siguiente**, usa **Atrás**, el botón Atrás del navegador o Esc para volver a esa pantalla
 con tus elecciones intactas. En **Buscar cuenta**, los mismos controles te devuelven a la confirmación
 del pago de una cuenta del mostrador si abriste el justificante allí.
@@ -1517,8 +1517,8 @@ presentada para su cobro, elige **Cobrar por partes** para ver esas opciones.
 
 Comprueba **A pagar** y responde a las preguntas sobre el ticket. Pulsa **Cobrar** para iniciar el
 pago en el lector conectado o **Efectivo** para indicar cuánto te ha entregado el cliente.
-Pulsa **Tarjeta** u **Otro datáfono** para anotar un pago que ya has cobrado en otro datáfono. Si la
-ventana pide una forma de pago, elígela, pulsa **Continuar** y comprueba el importe en la confirmación.
+Para cobrar en otro datáfono, abre **Tarjeta** u **Otro datáfono** y comprueba el importe
+antes de hacer el cargo. Sigue los pasos de [Usar otro datáfono](table-service.md#outside-card).
 
 En un pedido presentado sin ticket, confirma el cobro de otro datáfono con **Pago aceptado**.
 
@@ -1561,7 +1561,7 @@ Devuelve todo ese cambio al cliente; Efectivo nunca pregunta por la propina. La 
 cliente deje en efectivo va al bote de propinas, no al cajón: una propina que metas en el cajón
 aparece como diferencia al cerrarlo. Si la cuenta ha cambiado entretanto, la pantalla muestra los
 nuevos importes y no cobra nada; revísalos y vuelve a pulsar. Si se abre una confirmación, pulsa
-**Atrás** para volver a **Efectivo** u **Otro datáfono**. Desde **Efectivo**, **Atrás**, el botón
+**Atrás** para volver a **Efectivo**. Desde **Efectivo**, **Atrás**, el botón
 Atrás del navegador o Esc te devuelven al momento, sin preguntar, a la revisión de los platos, a
 **Cobrar** o a la parte del mismo comensal, según dónde elegiste el método, y no cobran nada. Desde
 **Otro datáfono**, si cambiaste los datos del cobro, elige **Descartar cambios** para volver y
@@ -1583,10 +1583,12 @@ en la confirmación, abre **Lector e impresora** y usa **Cambiar** o **QR**. Rev
 botón **Cobrar** antes de pulsarlo. Para usar otra máquina, sigue
 [Usar otro datáfono](table-service.md#outside-card).
 
-Si el local acepta propinas y Waitron controla el lector, pulsa **Introducir propina** en Cobrar.
-Para retirar la propina antes de iniciar el pago, pulsa **Editar propina** y luego **Quitar propina**.
-Con otro datáfono, introduce la propina con los demás datos del pago. Su confirmación separa
-**Se descuenta de la cuenta**, **Propina** y **Se cobra en la tarjeta**.
+Si el local acepta propinas, pulsa **Introducir propina** en Cobrar antes de iniciar el lector
+o abrir **Otro datáfono**. Para retirar la propina antes de iniciar el pago, pulsa **Editar propina**
+y luego **Quitar propina**.
+En un cobro directo en el mostrador o **Buscar cuenta**, introduce la
+propina con los demás datos del pago. La confirmación muestra el importe que se descuenta de la
+cuenta, la propina y el cargo en la tarjeta.
 Una cantidad superior a lo que queda se convierte en propina: confirma con el cliente el cargo
 completo antes de enviarlo. Por ejemplo, aportar 50 € con tarjeta cuando quedan 40 € descuenta
 40 € de la cuenta y añade 10 € de propina. Si el local no acepta propinas, usa el importe que el

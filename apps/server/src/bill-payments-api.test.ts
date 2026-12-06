@@ -12,12 +12,12 @@ import { billRefundFields, observedPaymentBody } from "./testing/bill-payment-fi
 import { observedGroupSubmitBody, placeGroups } from "./testing/group-submit-fixture.js";
 import { observedBillActionBody } from "./testing/bill-action-fixture.js";
 import { randomUUID } from "node:crypto";
-import { loadKeyRing, deleteCredential } from "@waitron/credentials";
+import { loadKeyRing, deleteCredential, putCredential } from "@waitron/credentials";
 import { resolveMailDeliveryIn } from "./email-delivery.js";
 import { adjustments, createAdjustmentReason } from "@waitron/adjustments";
 import { Hono } from "hono";
 import { and, eq, inArray, sql } from "drizzle-orm";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
@@ -42,6 +42,8 @@ import {
   personStaffRoles,
   printJobs,
   roles,
+  readSettings,
+  saveSettings,
   saleLines,
   sales,
   tenders,
@@ -67,6 +69,8 @@ import {
   captureAttempting,
   cardReaders,
   payments,
+  PAYMENTS_SETTINGS,
+  type OtherCardMachine,
   SimulatorPaymentProvider,
 } from "@waitron/payments";
 import type { CollectParams, PaymentResult } from "@waitron/payments";
@@ -102,6 +106,7 @@ import { listInvoicePrinter } from "./testing/invoice-printer.js";
 import { offerProducts, type ZoneOffers } from "./testing/zone-offers.js";
 import type { OriginConfig } from "./trading-context.js";
 import { mountTillApi } from "./till-api.js";
+import { resolveOtherCardMachine } from "./outside-card.js";
 import { SESSION_COOKIE } from "./till-session.js";
 import { BASIC_ACTIONS, revokedDeviceSessionCookie } from "./testing/session-device.js";
 import "./errors.js";
@@ -593,8 +598,26 @@ interface PaymentBody {
   externalRef?: unknown;
   externalProvider?: unknown;
   externalMachine?: unknown;
+  otherCardMachineId?: unknown;
   applied: string;
   tip: string;
+}
+
+const configuredMachine = {
+  id: "standalone-terminal",
+  name: "Patio terminal",
+  paysInto: "connected_account",
+} as const;
+
+async function configureOtherMachines(otherCardMachines: OtherCardMachine[]) {
+  await inTx(async (tx) => {
+    const { doc, revision } = await readSettings(tx, PAYMENTS_SETTINGS);
+    await saveSettings(tx, PAYMENTS_SETTINGS, {
+      doc: { ...doc, otherCardMachines },
+      expectedRevision: revision,
+      personId: null,
+    });
+  });
 }
 
 function pay(billId: string, body: PaymentBody) {
@@ -1431,6 +1454,72 @@ describe("a contribution (design §8 test 2)", () => {
     expect(opens).toMatchObject([
       { reason: "card_slip", saleId: null, deviceId: venue.deviceId, printerId: venue.printerId },
     ]);
+  });
+
+  it("records a configured SumUp machine as another bank while SumUp is disconnected", async () => {
+    onTestFinished(() => configureOtherMachines([]));
+    await configureOtherMachines([configuredMachine]);
+    await expect(
+      inTx((tx) => resolveOtherCardMachine(tx, configuredMachine.id, true)),
+    ).resolves.toEqual({
+      externalMachine: "Patio terminal",
+      externalProvider: "other",
+    });
+  });
+
+  it("refuses a missing machine, then records and replays a configured machine payment", async () => {
+    onTestFinished(async () => {
+      await configureOtherMachines([]);
+      await inTx((tx) => deleteCredential(tx, { personId: null, purpose: "payments.sumup" }));
+    });
+    const billId = await bill120();
+    const ring = loadKeyRing({
+      WAITRON_CREDENTIALS_KEY: Buffer.alloc(32, 7).toString("base64"),
+      WAITRON_CREDENTIALS_KEY_VERSION: "1",
+    });
+    await inTx((tx) =>
+      putCredential(tx, ring, {
+        personId: null,
+        purpose: "payments.sumup",
+        value: { apiKey: "test-key", merchantCode: "test-merchant" },
+      }),
+    );
+    const body = {
+      submissionId: randomUUID(),
+      kind: "contribution",
+      amount: "40.00",
+      method: "card",
+      entry: "manual",
+      externalRef: "OP-7781",
+      otherCardMachineId: configuredMachine.id,
+      applied: "40.00",
+      tip: "0.00",
+    } as const;
+    const jobsBefore = drawerJobCount();
+    const refusal = {
+      status: 400,
+      json: { code: "management.request_invalid", params: { field: "otherCardMachineId" } },
+    };
+    expect(await pay(billId, body)).toEqual(refusal);
+    await configureOtherMachines([configuredMachine]);
+    expect(await pay(billId, { ...body, externalMachine: "Wrong machine" })).toEqual(refusal);
+    expect(await pay(billId, { ...body, externalProvider: "other" })).toEqual(refusal);
+    expect(await paymentRows(billId)).toEqual([]);
+    expect(drawerJobCount()).toBe(jobsBefore);
+
+    const paid = await pay(billId, body);
+    expect(paid.status).toBe(200);
+    expect(paid.json.payment).toMatchObject({
+      externalRef: "OP-7781",
+      externalProvider: "connected_account",
+      externalMachine: "Patio terminal",
+    });
+    await configureOtherMachines([]);
+    const replay = await pay(billId, body);
+    expect(replay.status).toBe(200);
+    expect(replay.json.payment).toEqual(paid.json.payment);
+    expect(await paymentRows(billId)).toHaveLength(1);
+    expect(drawerJobCount()).toBe(jobsBefore + 1);
   });
 
   it("takes a card on the practice simulator, charging it with the outcome the operator chose", async () => {
@@ -6607,6 +6696,52 @@ describe("A1515 pay for items over HTTP", () => {
       expect(await request("POST", path, { ...body, ...patch })).toEqual({ status, json });
     }
     expect(await lineTotals(billId)).toEqual(["36.00", "35.00"]);
+  });
+
+  it("rolls back dish moves for a removed machine and replays a recorded item payment", async () => {
+    const { billId, partyId } = await threeSaladsAndPaella();
+    const [salad] = await lineIdsOf(billId, [1]);
+    const path = `/api/working-orders/${billId}/item-payments`;
+    const body = {
+      submissionId: randomUUID(),
+      picks: [{ lineId: salad, quantity: "1" }],
+      partyId,
+      expectedPartyRevision: await partyRevisionOf(billId),
+      expectedEdits: [await inTx((tx) => readBillEditState(tx, billId))],
+      method: "card",
+      otherCardMachineId: configuredMachine.id,
+      externalRef: "OP-12",
+      applied: "12.00",
+      tip: "0.00",
+    };
+    const jobsBefore = drawerJobCount();
+    const originalLines = await lineTotals(billId);
+    expect(await request("POST", path, body)).toEqual({
+      status: 400,
+      json: { code: "management.request_invalid", params: { field: "otherCardMachineId" } },
+    });
+    expect(await lineTotals(billId)).toEqual(originalLines);
+    expect(drawerJobCount()).toBe(jobsBefore);
+
+    await configureOtherMachines([{ ...configuredMachine, paysInto: "other" }]);
+    const paid = await request("POST", path, body);
+    expect(paid.status).toBe(200);
+    expect(paid.json.payment).toMatchObject({
+      outcome: "received",
+      payment: {
+        externalProvider: "other",
+        externalMachine: configuredMachine.name,
+        externalRef: "OP-12",
+      },
+    });
+    const settledBillId = paid.json.billId as string;
+    await configureOtherMachines([]);
+    const replay = await request("POST", path, body);
+    expect(replay.status).toBe(200);
+    expect(replay.json.billId).toBe(settledBillId);
+    expect(replay.json.payment).toEqual(paid.json.payment);
+    expect(await paymentRows(settledBillId)).toHaveLength(1);
+    expect(drawerJobCount()).toBe(jobsBefore + 1);
   });
 
   it("item payments keep a hand-keyed card's operation number and machine", async () => {

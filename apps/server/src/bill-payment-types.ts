@@ -13,6 +13,7 @@ import type { InvoiceIdentity } from "./merge-invoice.js";
 import type { ItemsInvoiceChoice } from "./pay-for-items-invoice.js";
 
 export type BillPaymentDeps = TillSaleDeps & {
+  paymentsEnabled?: boolean;
   attendance?: AttendanceRecorder;
   /**
    * Unset in suites that test no full-disk stop; unset, nothing is refused for a full disk. A live
@@ -62,6 +63,7 @@ export interface BillPaymentRequest extends BillPaymentAsk, OutsideCardDetails {
   entry?: "manual" | "reader";
   /** A hand-keyed card's terminal operation number. */
   externalRef?: string;
+  otherCardMachineId?: string;
   /** A reader card only, passed to the provider's `collect`. */
   simulationOutcome?: "captured" | "declined" | "attempting";
   applied: string;

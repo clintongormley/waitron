@@ -47,6 +47,8 @@ export interface ComboboxOption {
   /** A second, muted line under the label in the open list; the row's name holds both lines.
    * Never shown on the closed trigger. */
   description?: string;
+  /** Short text at the end of the option and its closed trigger. */
+  trailing?: string;
   /** Shown, matched by the search and reachable by the arrows, but never chosen or run. */
   disabled?: boolean;
   /** How many levels the row is indented in the open list while nothing is searched for. */
@@ -313,6 +315,13 @@ export class WtCombobox extends LitElement {
         font-size: var(--wt-font-size-sm);
       }
 
+      .option-trailing {
+        flex: none;
+        color: var(--wt-color-text-muted);
+        font-size: var(--wt-font-size-sm);
+        font-weight: var(--wt-font-weight-medium);
+      }
+
       .option[aria-selected="true"] .option-label {
         font-weight: var(--wt-font-weight-bold);
       }
@@ -495,6 +504,8 @@ export class WtCombobox extends LitElement {
    * `auto` or `scroll` (never the page) to make room, and ending the list inside both that box and
    * the window, whichever ends higher. */
   @property({ type: Boolean, attribute: "open-below" }) openBelow = false;
+  /** Reserves room below the field for the open list so the next control stays clear. */
+  @property({ type: Boolean, attribute: "reserve-popup-space" }) reservePopupSpace = false;
   /** Opens the list below the field, or above it when the room below is short and there is more
    * above, measuring that room inside the nearest scrolling box (and the window) rather than the
    * window alone. It adds no room to that box, and scrolls it only when neither side has room for
@@ -963,6 +974,10 @@ export class WtCombobox extends LitElement {
     const room = Math.max(0, Math.min(listHeight, maxHeight - extra));
     this.listbox.style.maxHeight = `${this.stayInBox && room < listHeight ? cutThroughRow(this.listbox, room) : room}px`;
     const popup = this.popup.getBoundingClientRect();
+    if (this.openBelow && this.reservePopupSpace) {
+      this.ownMargin ??= this.style.marginBlockEnd;
+      this.style.marginBlockEnd = `${popup.height}px`;
+    }
     const { left } = popupPlacement(anchor, popup.height, innerHeight, "below", {
       inline: { anchor, width: popup.width, viewportWidth: innerWidth, leftMargin: 0 },
     });
@@ -1164,7 +1179,7 @@ export class WtCombobox extends LitElement {
     return html`
       <li
         id=${rowId}
-        part=${option.action ? "action-option" : nothing}
+        part=${option.action ? "action-option" : selected ? "selected-option" : nothing}
         style=${depth > 0 ? `--option-depth: ${depth}` : nothing}
         class=${classMap({ option: true, active: index === this.activeIndex, primary: Boolean(option.primary), muted: Boolean(option.muted) || this.isInheritedOption(option) })}
         role="option"
@@ -1181,6 +1196,7 @@ export class WtCombobox extends LitElement {
             : nothing
         }
         ${this.renderIcon(option, false)} ${this.renderOptionText(option)}
+        ${option.trailing ? html`<span class="option-trailing">${option.trailing}</span>` : nothing}
         ${this.renderIcon(option, true)}
         ${
           selected && !this.multiple
@@ -1246,6 +1262,7 @@ export class WtCombobox extends LitElement {
     const showLabel = this.label !== "" && !this.hideLabel;
     const triggerName = this.hideLabel && this.label ? this.label : !this.label && this.ariaLabel;
     const namesId = `${this.valueId}-names`;
+    const trailing = this.chosenOption?.trailing;
     const picked = names.length > 1 ? this.pickedValues.render(names, namesId) : undefined;
     return html`
       <div
@@ -1299,6 +1316,7 @@ export class WtCombobox extends LitElement {
             class=${classMap({ value: true, placeholder: !selectedText, muted })}
             ><slot name="value-prefix"></slot>${picked?.shown ?? shownText}</span
           >
+          ${trailing ? html`<span id=${`${this.valueId}-trailing`} class="option-trailing">${trailing}</span>` : nothing}
           ${picked?.widths ?? nothing}
           ${guard([this.reservedTexts], () =>
             this.reservedTexts.map(
@@ -1323,6 +1341,7 @@ export class WtCombobox extends LitElement {
     return [
       labelId,
       ...(this.chosenOption?.iconPosition === "end" ? [valueId, iconId] : [iconId, valueId]),
+      this.chosenOption?.trailing ? `${this.valueId}-trailing` : "",
     ]
       .filter(Boolean)
       .join(" ");

@@ -196,8 +196,21 @@ function readCardEntry(
   body: Record<string, unknown>,
   handKeyed: boolean,
   reader: boolean,
-): OutsideCardDetails & Pick<BillPaymentRequest, "externalRef" | "simulationOutcome"> {
+): OutsideCardDetails &
+  Pick<BillPaymentRequest, "externalRef" | "otherCardMachineId" | "simulationOutcome"> {
   const entry: ReturnType<typeof readCardEntry> = readOutsideCardDetails(body, handKeyed);
+  const id = body.otherCardMachineId;
+  if (id !== undefined) {
+    if (
+      !handKeyed ||
+      typeof id !== "string" ||
+      id === "" ||
+      body.externalMachine !== undefined ||
+      body.externalProvider !== undefined
+    )
+      throw invalid("otherCardMachineId");
+    entry.otherCardMachineId = id;
+  }
   if (body.externalRef !== undefined) {
     if (!handKeyed || typeof body.externalRef !== "string") throw invalid("externalRef");
     entry.externalRef = body.externalRef;
@@ -340,6 +353,7 @@ export function mountBillPaymentsApi(
     clock: deps.clock,
     log,
     attendance: deps.attendance,
+    paymentsEnabled: deps.paymentsEnabled,
   };
 
   /**

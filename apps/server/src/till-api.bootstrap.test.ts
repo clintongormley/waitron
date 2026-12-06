@@ -88,6 +88,7 @@ describe("GET /api/staff (pre-login roster) + GET /api/till (public boot info)",
       cardProvider: "none",
       activeReaders: [],
       sumUpConnected: false,
+      otherCardMachines: [],
       tipsEnabled: false,
       formFactor: "pos",
       // A cookieless request has no device profile, so no capabilities.

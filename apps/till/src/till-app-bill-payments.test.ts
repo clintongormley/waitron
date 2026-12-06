@@ -1681,15 +1681,21 @@ describe("till-app: the three ways to pay part of a bill", () => {
     await openTable(el);
     await openDialog(el, "contribution");
     await type(el, "amount", "40");
-    await choosePayMethod(el, "manual");
     await type(el, "cardTip", "10");
-    await press(el, "[data-pay-continue]");
+    await expect.poll(() => inDialog(el, "[data-quiet-pay-manual]")?.disabled).toBe(false);
+    await choosePayMethod(el, "manual");
+    await expect.poll(() => inDialog(el, "[data-pay-continue]")?.disabled).toBe(false);
 
     expect(takeBillPayment).not.toHaveBeenCalled();
-    expect(text(inDialog(el, "[data-pay-applied] dd"))).toBe(money("40.00"));
-    expect(text(inDialog(el, "[data-pay-tip] dd"))).toBe(money("10.00"));
-    expect(text(inDialog(el, "[data-pay-charged] dd"))).toBe(money("50.00"));
-    await press(el, "[data-pay-confirm]");
+    expect(text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("50.00"));
+    expect(text(inDialog(el, '[slot="breakdown"]'))).toBe(
+      t("bill_pay.quiet_breakdown")
+        .replace("{amount}", money("40.00"))
+        .replace("{tip}", money("10.00")),
+    );
+    expect(inDialog(el, "[data-pay-confirm]")).toBeNull();
+    await press(el, "[data-pay-continue]");
+    await expect.poll(() => sent().length).toBe(1);
 
     expect(previewBillPayment).toHaveBeenCalledWith(
       "wo-4",
@@ -6445,7 +6451,6 @@ describe("till-app: a venue that takes no tips", () => {
     expect(inDialog(el, "[data-quiet-pay-tip]")).toBeNull();
     await choosePayMethod(el, "manual");
     expect(inDialog(el, '[name="cardTip"]')).toBeNull();
-    await press(el, "[data-pay-continue]");
 
     expect(previewBillPayment).toHaveBeenCalledWith(
       "wo-4",
@@ -6457,10 +6462,12 @@ describe("till-app: a venue that takes no tips", () => {
       },
       { signal: expect.any(AbortSignal) },
     );
-    expect(inDialog(el, "wt-form-actions")!.error).toBe(
-      t("bill_pay.chargeable").replace("{amount}", money("30.00")),
-    );
-    expect(inDialog(el, "[data-pay-continue]")!.disabled).toBe(false);
+    await expect
+      .poll(() => inDialog(el, "wt-form-actions")?.error)
+      .toBe(t("bill_pay.chargeable").replace("{amount}", money("30.00")));
+    expect(inDialog(el, '.quiet-pay-controls > p[role="status"]')).toBeNull();
+    expect(inDialog(el, "[data-pay-continue]")!.disabled).toBe(true);
+    expect(sent()).toEqual([]);
   });
 
   it("gives all the change back in a venue that takes no tips", async () => {
@@ -7599,11 +7606,15 @@ describe("till-app: a bill payment on the card reader", () => {
     });
     await flush(el);
     await type(el, "amount", "40");
+    await expect.poll(() => inDialog(el, "[data-pay-own-receipt]")).not.toBeNull();
+    await answerOwnReceipt(el, "no");
+    await expect.poll(() => inDialog(el, "[data-quiet-pay-manual]")?.disabled).toBe(false);
     await choosePayMethod(el, "manual");
 
     expect(inDialog(el, 'wt-input[name="externalRef"]')).not.toBeNull();
+    await expect.poll(() => inDialog(el, "[data-pay-continue]")?.disabled).toBe(false);
     await takeBillPaymentFromDialog(el);
-    expect(sent()[0]!.entry).toBe("manual");
+    await expect.poll(() => sent().map(({ entry }) => entry)).toEqual(["manual"]);
   });
 
   it("offers no reader to a till whose profile lacks integrated card payment: its card is keyed on a separate terminal", async () => {

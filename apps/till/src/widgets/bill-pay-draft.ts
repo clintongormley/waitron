@@ -15,6 +15,7 @@ export interface PaymentDraft {
   tendered: string;
   cardTip: string;
   externalRef: string;
+  otherCardMachineId?: string;
   outside: OutsideCardDetails;
   simulationOutcome: "captured" | "declined" | "attempting";
 }
@@ -48,6 +49,7 @@ export function comparablePayment(
           card: keyed
             ? {
                 reference: value.externalRef.trim(),
+                otherCardMachineId: value.otherCardMachineId,
                 ...outsideCardValues(value.outside, sumUpConnected),
               }
             : { simulation: simulator ? value.simulationOutcome : null },

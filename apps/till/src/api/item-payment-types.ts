@@ -70,6 +70,7 @@ export interface ItemPaymentRequest
       | "applied"
       | "tip"
       | "externalRef"
+      | "otherCardMachineId"
       | "readerId"
       | "simulationOutcome"
       | "shownInvoice"

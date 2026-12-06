@@ -7,7 +7,7 @@ import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import "./bill-pay-dialog.js";
 import { splitAmong } from "../../test/bill-pay-app.js";
-import type { PayRequest, TillBillPayDialog } from "./bill-pay-dialog.js";
+import type { TillBillPayDialog } from "./bill-pay-dialog.js";
 import type { TillSplitEqually } from "./split-equally.js";
 import type { TablePayQuoteRequest } from "../state/table-pay-quote.js";
 import type { BillBalance, BillPaymentView } from "../api/payments-api.js";
@@ -179,9 +179,10 @@ describe("till-bill-pay-dialog: Split equally on a table's Pay", () => {
     expect(stepper(el).value).toBe(5);
   });
 
-  it("the entry step draws no count for a share started from Split equally", async () => {
+  it("Other card machine quotes the same guest count without asking for it again", async () => {
     const el = await mount({ receiptGuests: 2 });
-    const previews = capture<PayRequest>(el, "bill-pay-preview");
+    const quotes = capture<TablePayQuoteRequest>(el, "bill-pay-quote");
+    el.quoteContext = "table bill";
     await choose(el, "share");
     await splitAmong(el, 3);
     root(el).querySelector<HTMLElement>("[data-quiet-pay-manual]")!.click();
@@ -189,9 +190,12 @@ describe("till-bill-pay-dialog: Split equally on a table's Pay", () => {
 
     expect(root(el).querySelector("[data-pay-continue]")).not.toBeNull();
     expect(peopleField(el)).toBeNull();
-    root(el).querySelector<HTMLElement>("[data-pay-continue]")!.click();
-    await settle(el);
-    expect(previews.at(-1)!.choice).toEqual({ kind: "share", shareOf: 3 });
+    await expect
+      .poll(() => quotes.at(-1)?.asked)
+      .toMatchObject({
+        choice: { kind: "share", shareOf: 3 },
+        card: { entry: "manual" },
+      });
   });
 
   it.each([
@@ -1000,7 +1004,7 @@ describe("till-bill-pay-dialog: an equal share on Counter", () => {
     expect(root(el).querySelector("wt-share-list")).toBeNull();
   });
 
-  it("keeps the typed count of people still to pay on Pay and on the entry step", async () => {
+  it("keeps the typed count of people still to pay when returning from Other card machine", async () => {
     const el = await mount({ counter: true });
     await choose(el, "share");
 
@@ -1009,6 +1013,8 @@ describe("till-bill-pay-dialog: an equal share on Counter", () => {
     await splitAmong(el, 3);
     root(el).querySelector<HTMLElement>("[data-quiet-pay-manual]")!.click();
     await settle(el);
-    expect(peopleField(el)).not.toBeNull();
+    expect(peopleField(el)).toBeNull();
+    await back(payTopBar(el), el);
+    expect(peopleField(el)).toHaveProperty("value", 3);
   });
 });

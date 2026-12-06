@@ -72,6 +72,23 @@ test("can put an icon after its label in the trigger and option", async () => {
   await expect.element(option).toHaveAccessibleName(/Bar.*Prep station/);
 });
 
+test("shows an option's trailing detail in its row and the selected field", async () => {
+  const { el, trigger } = await mountCombobox('<wt-combobox label="Card machine"></wt-combobox>');
+  el.options = [{ value: "terrace", label: "Terrace terminal", trailing: "SumUp" }];
+  el.value = "terrace";
+  await el.updateComplete;
+  await expect.element(trigger).toHaveAccessibleName(/Terrace terminal.*SumUp/);
+  expect(trigger.textContent).toContain("SumUp");
+  await userEvent.click(trigger);
+  const option = el.shadowRoot!.querySelector<HTMLElement>('[role="option"]')!;
+  await expect.element(option).toHaveAccessibleName("Terrace terminal SumUp");
+  expect(option.part.contains("selected-option")).toBe(true);
+  const detail = option.querySelector<HTMLElement>(".option-trailing")!;
+  expect(detail.getBoundingClientRect().left).toBeGreaterThanOrEqual(
+    option.querySelector(".option-label")!.getBoundingClientRect().right,
+  );
+});
+
 test("the closed field gives its chevron a larger slot", async () => {
   const { el } = await mountCombobox();
   const chevron = el.shadowRoot!.querySelector<HTMLElement>(".chevron")!;

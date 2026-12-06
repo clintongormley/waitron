@@ -317,7 +317,7 @@ import type {
 } from "./widgets/invoice-details-screen.js";
 import * as payInvoice from "./state/pay-invoice-choice.js";
 import * as nothingToPay from "./state/counter-nothing-to-pay.js";
-import { localStorageOrNull } from "./state/local-storage.js";
+import * as tillStorage from "./state/local-storage.js";
 import { PayInvoicePrinter } from "./state/pay-invoice-printer.js";
 import * as parkInvoice from "./state/park-invoice-choice.js";
 import { heldInvoiceOf, isInvoiceChanged, shownInvoiceOf } from "./state/held-invoice.js";
@@ -2407,7 +2407,7 @@ export class TillApp extends LitElement {
     () => this.#operatorSession,
   );
   @state() private sumUpConnected = false;
-
+  @state() private otherCardMachines: NonNullable<TillInfo["otherCardMachines"]> = [];
   @state() private activeReaders: TillActiveReader[] = [];
   /** The reader `till-tender-pay` shows before the operator picks one. */
   @state() private defaultReaderId?: string;
@@ -4043,7 +4043,7 @@ export class TillApp extends LitElement {
     const origin = this.#serverOrigin();
     const kept = this.#floorViewMemory;
     if (kept?.origin === origin && kept.deviceId === deviceId) return kept.choices;
-    const choices = floorViewChoices(localStorageOrNull(), { origin, deviceId });
+    const choices = floorViewChoices(tillStorage.localStorageOrNull(), { origin, deviceId });
     this.#floorViewMemory = { origin, deviceId, choices };
     return choices;
   }
@@ -7076,11 +7076,10 @@ export class TillApp extends LitElement {
     this.cloudEmergency = till.cloudEmergency;
     this.cardProvider = till.cardProvider;
     this.sumUpConnected = till.sumUpConnected === true;
+    this.otherCardMachines = till.otherCardMachines ?? [];
     this.tipsEnabled = till.tipsEnabled;
     this.takeawayVatRates = till.takeawayVatRates ?? [];
-    // A server too old to send it sets no limit.
     this.#simplifiedInvoiceLimit = till.simplifiedInvoiceLimit ?? null;
-    // A server too old to send it counts as off.
     this.fullInvoices = till.fullInvoices === true;
     this.activeReaders = till.activeReaders ?? [];
     this.defaultReaderId = till.defaultReaderId;
@@ -7091,19 +7090,14 @@ export class TillApp extends LitElement {
     }
   }
 
-  /** A poll named a setup revision: read the setup again when it is not the one applied. */
-  #noteSetupRevision(revision: string | undefined): void {
-    if (revision === undefined || revision === this.#setupRevision || this.#setupRead) return;
-    const generation = this.#bootGeneration;
-    const asked = ++this.#setupAsked;
+  #noteSetupRevision(revision: string | undefined, refresh = false): void {
+    if (
+      (!refresh && (revision === undefined || revision === this.#setupRevision)) ||
+      this.#setupRead
+    )
+      return;
     const limit = limited(TABLE_REQUEST_LIMIT_MS);
-    const read: Promise<void> = this.api
-      .getTill({ signal: limit.signal })
-      .then((till) => {
-        if (generation !== this.#bootGeneration) return;
-        this.#applyVenueSetup(till, asked);
-        this.#queueProfileSetup(till, asked);
-      })
+    const read = this.#followSetup(limit.signal, refresh)
       .catch(() => undefined)
       .finally(() => {
         limit.done();
@@ -7112,13 +7106,12 @@ export class TillApp extends LitElement {
     this.#setupRead = read;
   }
 
-  /** For a till whose polls name no setup revision: reads the setup and applies it when it moved. */
-  async #followSetup(signal: AbortSignal): Promise<void> {
+  async #followSetup(signal: AbortSignal, refresh = false): Promise<void> {
     const generation = this.#bootGeneration;
     const asked = ++this.#setupAsked;
     const till = await this.api.getTill({ signal });
     if (signal.aborted || generation !== this.#bootGeneration || asked < this.#setupApplied) return;
-    if (till.setupRevision === this.#setupRevision) this.#setupApplied = asked;
+    if (!refresh && till.setupRevision === this.#setupRevision) this.#setupApplied = asked;
     else {
       this.#applyVenueSetup(till, asked);
       if (!this.deviceMode) this.#queueProfileSetup(till, asked);
@@ -7383,6 +7376,8 @@ export class TillApp extends LitElement {
         .openingBack=${open.counterPayPanel ? [t("tab.counter"), counterZone].filter(Boolean).join(" · ") : ""}
         .counterZoneName=${counterZone ?? ""}
         .sumUpConnected=${this.sumUpConnected}
+        .otherCardMachines=${this.otherCardMachines}
+        .otherCardMachineVenue=${this.issuer?.nif}
         .checkTimeOffered=${this.checkTimeOffered}
         .balance=${open.balance}
         .lines=${open.lines}
@@ -13227,7 +13222,7 @@ export class TillApp extends LitElement {
   async #onBillPayConfirm(event: Event): Promise<void> {
     let open = this.billPaying!;
     if (open.busy) return;
-    const { readerId, quote, ...detail }: BillPayConfirmDetail =
+    const { readerId, quote, manualCard, ...detail }: BillPayConfirmDetail =
       (event as CustomEvent<BillPayConfirmDetail | null>).detail ?? {};
     if (quote !== undefined) {
       if (open.quote !== quote || quote.request.context !== this.#billPayQuoteContext(open)) return;
@@ -13236,7 +13231,8 @@ export class TillApp extends LitElement {
       if (checked?.asked !== quote.request.asked || checked.preview === null) return;
       open = checked;
     }
-    const asked = open.asked!;
+    const original = open.asked!;
+    const asked = manualCard === undefined ? original : { ...original, card: manualCard };
     const confirmation = withItems(
       confirmationOf(
         paymentAsk(asked.choice, asked.pay, open.expectedEdit),
@@ -13363,6 +13359,8 @@ export class TillApp extends LitElement {
             result.outcome === "declined" &&
             result.failureReason === undefined);
         settle(undefined, result.payment.state === "pending");
+        if (result.payment.state === "received" && asked.card?.entry === "manual")
+          tillStorage.rememberOtherCardMachine(this.issuer?.nif, asked.card.otherCardMachineId);
         await this.#onBillPaid(open, result, submission, cancelled);
         if (result.slipPrintFailed && session === this.#operatorSession) {
           this.errorKey = "payment_slip.capture_failed";
@@ -13377,7 +13375,7 @@ export class TillApp extends LitElement {
         await this.#onBillPayRefused(
           open.id,
           notChecked ? { code: "not_checked" } : error,
-          asked,
+          original,
           "take",
         );
       } finally {
@@ -13634,6 +13632,8 @@ export class TillApp extends LitElement {
         busy: false,
       };
     }
+    if (refusal.field === "otherCardMachineId" && !unconfirmed)
+      this.#noteSetupRevision(undefined, true);
     const equipmentRead = readerLost
       ? this.#onReaderNotHeld("till-bill-pay-dialog", now.billId)
       : undefined;

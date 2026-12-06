@@ -1,20 +1,13 @@
-import { venueCredentials } from "@waitron/credentials";
 import { createHash } from "node:crypto";
 import { and, eq, isNull } from "drizzle-orm";
 import { tillProviderForReader, type TillReaderProvider } from "@waitron/shared";
 import { chargesTakeawayVat, vatRatesFor } from "@waitron/country-packs";
-import {
-  kitchenCourses,
-  readSettings,
-  readTaxpayer,
-  readVenueSettings,
-  type Transaction,
-} from "@waitron/db";
+import { kitchenCourses, readTaxpayer, readVenueSettings, type Transaction } from "@waitron/db";
 import { getDeviceProfile } from "@waitron/layouts";
 import type { CapabilityFlag, NavigationScreen } from "@waitron/layouts";
 import { cardReaders, readPaymentsSettings, resolveDeviceReaderId } from "@waitron/payments";
 import type { DeviceBinding } from "./device-session.js";
-import { MODULES_SETTINGS } from "./modules.js";
+import { sumUpConnectedIn } from "./outside-card.js";
 import { courseForTill, readCourseFireNowZones } from "./kitchen.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import { readOfferedReceiptLanguages } from "./venue-locale.js";
@@ -108,16 +101,12 @@ async function readSetupFields(tx: Transaction, deps: TillSetupDeps, device: Dev
   }
   /* v8 ignore stop */
   const simulator = deps.cardProvider?.provider === "simulator";
-  const [sumUpCredential] = await tx
-    .select({ purpose: venueCredentials.purpose })
-    .from(venueCredentials)
-    .where(eq(venueCredentials.purpose, "payments.sumup"));
   const paymentSettings = (await readPaymentsSettings(tx)).doc;
-  const sumUpConnected =
-    sumUpCredential !== undefined &&
-    deps.paymentsEnabled !== false &&
-    (await readSettings(tx, MODULES_SETTINGS)).doc.modules.payments !== false &&
-    paymentSettings.providers.sumup !== false;
+  const sumUpConnected = await sumUpConnectedIn(
+    tx,
+    paymentSettings.providers,
+    deps.paymentsEnabled,
+  );
   const territory = (await readVenueSettings(tx)).doc.fiscalTerritory;
   const takeawayVat = chargesTakeawayVat(taxpayer.country, territory);
   const takeawayVatRates = takeawayVat
@@ -141,6 +130,7 @@ async function readSetupFields(tx: Transaction, deps: TillSetupDeps, device: Dev
     defaultReaderId: simulator ? undefined : defaultReaderId,
     activeReaders: simulator ? [] : activeReaders,
     sumUpConnected,
+    otherCardMachines: paymentSettings.otherCardMachines,
     tipsEnabled: paymentSettings.tipsEnabled,
     formFactor: device?.formFactor ?? "pos",
     capabilities,

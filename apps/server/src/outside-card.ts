@@ -1,6 +1,11 @@
+import { venueCredentials } from "@waitron/credentials";
+import { readSettings, type Transaction } from "@waitron/db";
+import { readPaymentsSettings } from "@waitron/payments";
+import { eq } from "drizzle-orm";
 import type { OutsideCardDetails } from "@waitron/orders-sales/receipt-sale-types.js";
 import "./errors.js";
 import { invalid } from "./bill-allocation.js";
+import { MODULES_SETTINGS } from "./modules.js";
 
 export type { OutsideCardDetails } from "@waitron/orders-sales/receipt-sale-types.js";
 
@@ -24,6 +29,40 @@ export function readOutsideCardDetails(
       typeof externalMachine === "string" && externalMachine.trim() !== ""
         ? externalMachine.trim()
         : undefined,
+  };
+}
+
+export async function sumUpConnectedIn(
+  tx: Transaction,
+  providers: Record<string, boolean>,
+  paymentsEnabled: boolean | undefined,
+): Promise<boolean> {
+  const [credential] = await tx
+    .select({ purpose: venueCredentials.purpose })
+    .from(venueCredentials)
+    .where(eq(venueCredentials.purpose, "payments.sumup"));
+  return (
+    credential !== undefined &&
+    paymentsEnabled !== false &&
+    (await readSettings(tx, MODULES_SETTINGS)).doc.modules.payments !== false &&
+    providers.sumup !== false
+  );
+}
+
+export async function resolveOtherCardMachine(
+  tx: Transaction,
+  id: string,
+  paymentsEnabled: boolean | undefined,
+): Promise<OutsideCardDetails> {
+  const { doc } = await readPaymentsSettings(tx);
+  const machine = doc.otherCardMachines.find((candidate) => candidate.id === id);
+  if (machine === undefined) throw invalid("otherCardMachineId");
+  const connected =
+    machine.paysInto === "connected_account" &&
+    (await sumUpConnectedIn(tx, doc.providers, paymentsEnabled));
+  return {
+    externalMachine: machine.name,
+    externalProvider: connected ? "connected_account" : "other",
   };
 }
 

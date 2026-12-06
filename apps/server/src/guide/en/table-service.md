@@ -121,19 +121,20 @@ to the floor or choose **Clock out** to finish your shift.
 
 ## Use another card machine {#outside-card}
 
-Take the card payment on the separate machine first. In **Pay**, choose **Other card machine**, or
-**Card** on a device with no card reader.
-If your venue has connected SumUp, **Card taken on** starts on **This SumUp account**. Choose
-**Paid outside Waitron** if the machine uses another account or provider. Without a SumUp connection, Waitron
-records the payment as **Paid outside Waitron**. You can also enter the operation number and
-machine name to help match the payment later.
+In Table or Counter **Pay**, choose **Other card machine**, or **Card** on a device with no
+card reader. Choose the machine and type the amount shown in Pay on that card machine. If it
+accepts the charge, enter the operation number from its slip if you have one and press **It went
+through**. If it declines the charge, press **It was declined** to return to Pay. If a charge went
+through and Waitron could not record it, keep the card machine's slip and do not charge the
+customer again. If the bill changes and you need to choose whether the payer gets their own
+receipt, go back to Pay and answer that question before recording the charge.
 
-If the venue takes tips, enter the tip taken on that machine in **Tip**. A tip you entered
-before opening the separate card entry stays there. Check that the total matches the machine.
+If your venue takes tips, enter the tip in Table or Counter **Pay** before choosing the machine
+so the amount you type includes it.
 
-Record each payment as you take it while Waitron accepts payments. If Waitron refuses a payment,
-follow the message before recording it again; do not charge the customer twice. If you have no
-backup card machine, choose **Cash**.
+For a presented order without a receipt, an ordinary Counter payment or **Find a bill**, enter
+the machine name by hand. Use **Card taken on** to record which account received the payment
+when the venue has SumUp connected.
 
 You can check these details in **Sales & takings** when you select a single day. **Other card
 machines** shows the current payment state and successful refunds, even if they changed later.
@@ -363,7 +364,7 @@ payment was received; after a guest's equal share, it is at the foot of **Paid**
 final payment, use the link at the foot of **Paid**. The link appears
 when your device has a payment slip printer. A reader set to print its own slip handles that payment.
 A slip shows the payment and how it was made. For a separate card machine, it includes the machine
-and operation number you entered.
+name and any operation number you supplied.
 
 If your print request fails, you can press **Print payment slip** again. To replace a slip that
 already printed, use **Reprint** in
@@ -429,7 +430,7 @@ You can close the window and start a new refund later.
 
 Once the refund is complete, choose **View acknowledgment** next to it in the bill’s payments.
 If you opened the acknowledgment from **Pay**, a guest’s share, dish review, **Take another?**,
-a **Cash** or **Other card machine** confirmation, a guest’s **Paid** screen or **Take the next**,
+a **Cash** confirmation, a guest’s **Paid** screen or **Take the next**,
 use **Back**, your browser’s Back or Escape to return to that screen with your choices intact.
 The same controls return you to a Counter payment confirmation in **Find a bill** if you opened
 the acknowledgment there.
@@ -1422,8 +1423,8 @@ presented for collection, choose **Pay in parts** to see those choices.
 
 Check **To pay** and answer any receipt questions on **Pay**. Choose **Charge** to start
 the connected reader or **Cash** to enter what the guest handed over. Choose **Card** or **Other
-card machine** to record a payment you already took on a separate machine. If the window asks for
-a payment method, select it, choose **Continue** and check the amount on the confirmation.
+card machine** and check the amount before charging on a separate machine. Follow the steps in
+[Use another card machine](table-service.md#outside-card).
 
 For a presented order without a receipt, confirm a payment from another card machine with
 **It went through**.
@@ -1464,7 +1465,7 @@ you took, such as **Took €90.00 · give €9.48**: that one press takes the pa
 change to the guest; Cash never asks about a tip. A tip the guest leaves in cash goes in the tip
 jar, not in the drawer: a tip put in the drawer shows as a difference when you close it. If the bill
 changed meanwhile, the screen shows the new amounts and takes nothing; check them and press again.
-If a confirmation opens, use **Back** to return to **Cash** or **Other card machine**. From
+If a confirmation opens, use **Back** to return to **Cash**. From
 **Cash**, **Back**, your browser's Back or Escape returns at once, without asking, to the dish
 review, **Pay** or the same guest's share, wherever you chose the method, and takes nothing. From
 **Other card machine**, if you edited the payment details, choose **Discard changes** to go back and
@@ -1485,10 +1486,11 @@ confirmation, open **Reader and printer** and use **Change** or **QR**. Check th
 **Charge** before pressing it.
 To use a separate machine, follow [Use another card machine](table-service.md#outside-card).
 
-If the venue takes tips and Waitron drives the reader, use **Enter tip** on the Pay screen.
-To take it off before starting the payment, choose **Edit tip**, then **Remove tip**. For a
-separate card machine, enter the tip with the other payment details. Its confirmation separates
-**Paid off the bill**, **Tip** and **Charged on the card**.
+If the venue takes tips, choose **Enter tip** in Pay before starting the reader or opening
+**Other card machine**. To take it off before starting the payment, choose **Edit tip**,
+then **Remove tip**.
+For ordinary Counter payments or **Find a bill**, enter the tip with the other
+payment details. The confirmation shows **Paid off the bill**, **Tip** and **Charged on the card**.
 An amount above what is still due becomes a tip, so check the full card charge with the guest before
 sending it. For example, a €50 card contribution towards €40 still due pays €40 off the bill and adds a €10
 tip. If the venue does not take tips, use the amount the refusal says can be charged.

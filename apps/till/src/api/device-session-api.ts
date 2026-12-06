@@ -6,6 +6,12 @@ import { MenuApi } from "./menu-api.js";
 import type { HeldChart } from "./server-router.js";
 import type { TillRequest, ReadOptions } from "./till-request.js";
 
+export interface TillOtherCardMachine {
+  id: string;
+  name: string;
+  paysInto: "connected_account" | "other";
+}
+
 export interface TillCloudEmergency {
   address: string;
 }
@@ -42,6 +48,7 @@ export interface TillInfo {
   activeReaders: TillActiveReader[];
   /** Whether the venue has saved a SumUp connection, including without a reader. */
   sumUpConnected?: boolean;
+  otherCardMachines?: readonly TillOtherCardMachine[];
   tipsEnabled: boolean;
   formFactor: WireFormFactor;
   /** The CALLING device's capability set from its profile; `[]` for a no-profile or cookieless request. */

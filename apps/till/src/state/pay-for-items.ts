@@ -305,6 +305,8 @@ export function itemsRequestOf(
     return body;
   }
   if (request.externalRef !== undefined) body.externalRef = request.externalRef;
+  if (request.otherCardMachineId !== undefined)
+    body.otherCardMachineId = request.otherCardMachineId;
   if (request.externalProvider !== undefined) body.externalProvider = request.externalProvider;
   if (request.externalMachine !== undefined) body.externalMachine = request.externalMachine;
   return body;

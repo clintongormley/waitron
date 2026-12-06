@@ -110,7 +110,7 @@ export function paymentAsk(
 
 /** How a card is charged: on a terminal the till does not drive, or on a reader. */
 export type CardEntry =
-  | ({ entry: "manual"; externalRef?: string } & OutsideCardDetails)
+  | ({ entry: "manual"; externalRef?: string; otherCardMachineId?: string } & OutsideCardDetails)
   | {
       entry: "reader";
       readerId?: string;

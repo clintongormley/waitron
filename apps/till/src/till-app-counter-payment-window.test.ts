@@ -2381,10 +2381,10 @@ async function retireMissingCounterDish(layout: string) {
 it.each([
   ["separate", "review"],
   ["separate", "Cash"],
-  ["separate", "Other card machine confirmation"],
+  ["separate", "Other card machine"],
   ["docked", "review"],
   ["docked", "Cash"],
-  ["docked", "Other card machine confirmation"],
+  ["docked", "Other card machine"],
 ])(
   "%s Counter Pay returns directly to Pay when Items becomes unavailable under %s",
   async (layout, screen) => {
@@ -2400,13 +2400,12 @@ it.each([
     await choosePayWay(el, "items");
     await pressPayDish(el, 1);
 
-    if (screen === "Other card machine confirmation") {
+    if (screen === "Other card machine") {
       await reviewItems(el);
       await expect.poll(() => inDialog(el, "[data-quiet-pay-manual]")?.disabled).toBe(false);
       await press(el, "[data-quiet-pay-manual]");
-      await press(el, "[data-pay-continue]");
-      await expect.poll(() => inDialog(el, "[data-pay-confirm]")).not.toBeNull();
-      expect(location.pathname).toBe(payPath.replace(/pay$/, "confirm"));
+      expect(location.pathname).toBe(payPath.replace(/pay$/, "other-card"));
+      expect(inDialog(el, 'wt-input[name="externalRef"]')).not.toBeNull();
     } else if (screen === "Cash") {
       await enterCash(el, "50");
       expect(location.pathname).toBe(payPath.replace(/pay$/, "cash"));
@@ -2540,11 +2539,11 @@ it("docked Counter Back discards an Other card machine reference and returns to 
   expect(api.payForItems).not.toHaveBeenCalled();
 });
 
-it("Other card machine and confirmation each take one step in separate Counter Pay", async () => {
+it("declining Other card machine leaves its one Counter Pay step and records nothing", async () => {
   const { innerWidth, innerHeight } = window;
   onTestFinished(() => page.viewport(innerWidth, innerHeight));
   await page.viewport(390, 844);
-  const { el } = await sentWaitingOrder(() => "no", {
+  const { el, api } = await sentWaitingOrder(() => "no", {
     getTill: vi.fn().mockResolvedValue({
       ...till,
       capabilities: [...till.capabilities, "hand-keyed-card-payment"],
@@ -2557,17 +2556,12 @@ it("Other card machine and confirmation each take one step in separate Counter P
   await expect.poll(() => inDialog(el, "[data-quiet-pay-manual]")?.disabled).toBe(false);
   await press(el, "[data-quiet-pay-manual]");
   expect(location.pathname).toBe(manualPath);
-  await press(el, "[data-pay-continue]");
-  await expect.poll(() => inDialog(el, "[data-pay-confirm]")).not.toBeNull();
-  expect(location.pathname).toBe(payPath.replace(/pay$/, "confirm"));
-
-  await press(el, "[data-pay-back]");
-  await expect.poll(() => inDialog(el, "[data-pay-confirm]")).toBeNull();
-  expect(location.pathname).toBe(manualPath);
-  await userEvent.keyboard("{Escape}");
+  await type(el, "externalRef", "OP-17");
+  await press(el, "[data-other-card-declined]");
   await expect.poll(() => inDialog(el, "[data-quiet-pay-manual]")).not.toBeNull();
   expect(location.pathname).toBe(payPath);
-  expect(push).toHaveBeenCalledTimes(2);
+  expect(push).toHaveBeenCalledOnce();
+  expect(api.takeBillPayment).not.toHaveBeenCalled();
 
   const replace = vi.spyOn(history, "replaceState");
   onTestFinished(() => replace.mockRestore());
@@ -2579,10 +2573,7 @@ it("Other card machine and confirmation each take one step in separate Counter P
   expect(location.pathname).toBe(payPath.replace(/\/payment\/pay$/, ""));
 });
 
-it.each([1, 3])(
-  "Back from a Counter tender skips %i refused confirmation steps",
-  backAfterRefusals,
-);
+it.each([1, 3])("Back from a Counter tender skips %i refused sends", backAfterRefusals);
 
 async function backAfterRefusals(refusals: number) {
   const { innerWidth, innerHeight } = window;
@@ -2602,10 +2593,9 @@ async function backAfterRefusals(refusals: number) {
   for (let attempt = 0; attempt < refusals; attempt++) {
     await expect.poll(() => inDialog(el, "[data-pay-continue]")?.disabled).toBe(false);
     await press(el, "[data-pay-continue]");
-    await expect.poll(() => inDialog(el, "[data-pay-confirm]")).not.toBeNull();
-    expect(location.pathname).toBe(payPath.replace(/pay$/, "confirm"));
-    await press(el, "[data-pay-confirm]");
-    await expect.poll(() => inDialog(el, "[data-pay-confirm]")).toBeNull();
+    await expect.poll(() => takeBillPayment.mock.calls.length).toBe(attempt + 1);
+    await expect.poll(() => dialog(el)?.busy).toBe(false);
+    expect(inDialog(el, "[data-pay-confirm]")).toBeNull();
     expect(location.pathname).toBe(payPath.replace(/pay$/, "other-card"));
   }
   expect(takeBillPayment).toHaveBeenCalledTimes(refusals);
@@ -2786,26 +2776,6 @@ it.each([
   },
 );
 
-it("docked Counter acknowledgment Back returns to Other card machine confirmation", async () => {
-  const { el, payPath, acknowledgment, open, expectLinkFocused } =
-    await counterPayWithRefund("docked");
-  await expect.poll(() => inDialog(el, "[data-quiet-pay-manual]")?.disabled).toBe(false);
-  await press(el, "[data-quiet-pay-manual]");
-  await type(el, "externalRef", "OP-17");
-  await press(el, "[data-pay-continue]");
-  await expect.poll(() => inDialog(el, "[data-pay-confirm]")).not.toBeNull();
-  const confirmPath = payPath.replace(/pay$/, "confirm");
-  expect(location.pathname).toBe(confirmPath);
-
-  await open();
-  await userEvent.click(acknowledgment()!.shadowRoot!.querySelector("[data-back-to-find-bill]")!);
-  await expect.poll(acknowledgment).toBeNull();
-  expect(location.pathname).toBe(confirmPath);
-  expect(inDialog(el, "[data-pay-confirm]")).not.toBeNull();
-  expect(text(inDialog(el, "[data-pay-applied] dd"))).toBe(money("35.00"));
-  await expectLinkFocused();
-});
-
 const pendingCounterBalance = () =>
   vi.fn().mockResolvedValue(
     balanceOf({
@@ -2954,9 +2924,10 @@ it("acknowledgment Back keeps Take the next open at the docked Counter", async (
   expect(api.takeBillPayment).toHaveBeenCalledOnce();
 });
 
-it("docked Counter Back returns from the second-card question and confirmation to Other card machine", async () => {
+it("docked Counter Back returns from the second-card question to Other card machine before recording", async () => {
   const { el, api, payPath, push } = await dockedCounterPay({
     getBillBalance: pendingCounterBalance(),
+    takeBillPayment: vi.fn().mockRejectedValue({ code: "device.forbidden_action" }),
   });
   const tenderPath = payPath.replace(/pay$/, "other-card");
   const questionPath = payPath.replace(/pay$/, "second-card");
@@ -2984,19 +2955,18 @@ it("docked Counter Back returns from the second-card question and confirmation t
   expect(location.pathname).toBe(tenderPath);
   expect(reference()).toHaveProperty("value", "OP-17");
 
+  expect(api.takeBillPayment).not.toHaveBeenCalled();
   await openQuestion();
   await press(el, "[data-pay-card-ask-take]");
-  await expect.poll(() => inDialog(el, "[data-pay-confirm]")).not.toBeNull();
-  const confirmPath = payPath.replace(/pay$/, "confirm");
-  expect(location.pathname).toBe(confirmPath);
+  await expect.poll(() => vi.mocked(api.takeBillPayment).mock.calls.length).toBe(1);
+  await expect.poll(() => dialog(el)?.busy).toBe(false);
+  expect(inDialog(el, "[data-pay-confirm]")).toBeNull();
   expect(push.mock.calls.map(([, , url]) => new URL(String(url), location.href).pathname)).toEqual([
     tenderPath,
     questionPath,
     questionPath,
     questionPath,
-    confirmPath,
   ]);
-  await press(el, "[data-pay-back]");
   await expect.poll(reference).not.toBeNull();
   expect(location.pathname).toBe(tenderPath);
   expect(reference()).toHaveProperty("value", "OP-17");
@@ -3009,7 +2979,7 @@ it("docked Counter Back returns from the second-card question and confirmation t
   );
   await expect.poll(() => inDialog(el, "[data-quiet-pay-manual]")).not.toBeNull();
   expect(location.pathname).toBe(payPath);
-  expect(api.takeBillPayment).not.toHaveBeenCalled();
+  expect(api.takeBillPayment).toHaveBeenCalledOnce();
 });
 
 it("separate Counter acknowledgment Back returns to the second-card question", async () => {

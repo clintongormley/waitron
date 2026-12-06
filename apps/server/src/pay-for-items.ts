@@ -322,6 +322,7 @@ export interface PayForItemsRequest {
   simulationOutcome?: "captured" | "declined" | "attempting";
   /** A hand-keyed card only: its terminal operation number and which machine took it. */
   externalRef?: string;
+  otherCardMachineId?: string;
   externalProvider?: "connected_account" | "other";
   externalMachine?: string;
   /** The invoice the till showed for the source bill ({@link parseShownInvoice}). */
@@ -550,6 +551,7 @@ export async function payForItems(
     ...(req.simulationOutcome === undefined ? {} : { simulationOutcome: req.simulationOutcome }),
     ...(req.externalRef === undefined ? {} : { externalRef: req.externalRef }),
     ...outsideCardDetails(req),
+    ...(req.otherCardMachineId === undefined ? {} : { otherCardMachineId: req.otherCardMachineId }),
   });
   /** The bill an earlier request paid on, else the new bill the items move to, and its edit state;
    * and the bill the items came from, on a replay as {@link earlierItemsBill} answers it, never

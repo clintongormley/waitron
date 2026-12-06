@@ -281,16 +281,24 @@ it("keeps a submitted preview intact, then shows refreshed items when staff go B
   const stream = liveReadFixture();
   const dishes = [line({ lineNo: 1, name: "Dessert" }), line({ lineNo: 2, name: "Coffee" })];
   const getTabLines = vi.fn().mockResolvedValue({ lines: dishes, revision: 0 });
+  let cashQuoteUnavailable = true;
   const api = stubApi({
     readLiveEvents: stream.read,
     getTabLines,
-    getTill: vi.fn().mockResolvedValue({
-      ...till,
-      capabilities: [...till.capabilities, "hand-keyed-card-payment"],
+    previewItemPayment: vi.fn<TillApi["previewItemPayment"]>(async (_id, ask) => {
+      if (cashQuoteUnavailable && ask.tendered === "5") throw new TypeError("Failed to fetch");
+      return {
+        total: "1.00",
+        applied: "1.00",
+        tip: "0.00",
+        change: "4.00",
+        bill: {
+          lines: [dishes[0]!],
+          setMenus: { dishes: [], setMenus: [], copies: [], recorded: {}, exact: true },
+          discounts: [],
+        },
+      };
     }),
-    previewItemPayment: vi
-      .fn()
-      .mockResolvedValue({ total: "1.00", applied: "1.00", tip: "0.00", charged: "1.00" }),
   });
   const { el } = await mountWidget<TillApp>("till-app", { api });
   await openTable(el);
@@ -299,8 +307,10 @@ it("keeps a submitted preview intact, then shows refreshed items when staff go B
   await openDialog(el, "items");
   await pressPayDish(el, 1);
   await reviewItems(el);
-  await expect.poll(() => inDialog(el, "[data-quiet-pay-manual]")?.disabled).toBe(false);
-  await press(el, "[data-quiet-pay-manual]");
+  await expect.poll(() => inDialog(el, "[data-quiet-pay-cash]")?.disabled).toBe(false);
+  await type(el, "tendered", "5");
+  await expect.poll(() => text(inDialog(el, "[data-pay-continue]"))).toBe(t("bill_pay.continue"));
+  cashQuoteUnavailable = false;
   await press(el, "[data-pay-continue]");
   await expect.poll(() => inDialog(el, "[data-pay-confirm]")).not.toBeNull();
   const asked = dialog(el)!.asked;
