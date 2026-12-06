@@ -34,17 +34,23 @@ import { basisPointsToDecimal, rateOn, stringToBasisPoints } from "@waitron/shar
 
 describe("required content-language wording", () => {
   it.each([
-    ["ES", "Barcelona", "Catalonia", "Cataluña"],
-    ["ES", "Valencia", "the Valencian Community", "la Comunitat Valenciana"],
-    ["ES", "A Coruña", "Galicia", "Galicia"],
-    ["ES", "Illes Balears", "the Balearic Islands", "las Illes Balears"],
-    ["ES", "Madrid", "Spain", "España"],
-    ["ES", null, "Spain", "España"],
-    ["GB", null, null, null],
-    ["XX", null, null, null],
-  ])("looks up the area for %s / %s", (country, area, en, es) => {
+    ["ES", "Barcelona", "Catalonia", "Cataluña", "Catalunya"],
+    [
+      "ES",
+      "Valencia",
+      "the Valencian Community",
+      "la Comunitat Valenciana",
+      "la Comunitat Valenciana",
+    ],
+    ["ES", "A Coruña", "Galicia", "Galicia", "Galícia"],
+    ["ES", "Illes Balears", "the Balearic Islands", "las Illes Balears", "les Illes Balears"],
+    ["ES", "Madrid", "Spain", "España", "Espanya"],
+    ["ES", null, "Spain", "España", "Espanya"],
+    ["GB", null, null, null, null],
+    ["XX", null, null, null, null],
+  ])("looks up the area for %s / %s", (country, area, en, es, catalan) => {
     expect(resolveInstalledContentLanguageNote({ country, area })?.area ?? null).toEqual(
-      en === null ? null : { en, es },
+      en === null ? null : { en, es, "ca-ES": catalan, "ca-ES-valencia": catalan },
     );
   });
 });
@@ -173,7 +179,12 @@ describe("content-language rules", () => {
     expect(rules.required).toEqual(["ca-ES-valencia", "es"]);
     expect(rules.official).toEqual(SPAIN_OFFICIAL);
     expect(rules.foreignLanguageNotice?.minimumForeign).toBe(1);
-    expect(Object.keys(rules.foreignLanguageNotice!.text).sort()).toEqual(["en", "es"]);
+    expect(Object.keys(rules.foreignLanguageNotice!.text).sort()).toEqual([
+      "ca-ES",
+      "ca-ES-valencia",
+      "en",
+      "es",
+    ]);
   });
 
   it("requires Galician and Spanish for an A Coruña venue", () => {
@@ -278,7 +289,12 @@ describe("receipt-language rules", () => {
     expect(rules.choices).toEqual(SPAIN_OFFICIAL);
     expect(rules.defaultLocale).toBe("ca-ES");
     expect(rules.fixed?.locale).toBe("ca-ES");
-    expect(Object.keys(rules.fixed!.reason).sort()).toEqual(["en", "es"]);
+    expect(Object.keys(rules.fixed!.reason).sort()).toEqual([
+      "ca-ES",
+      "ca-ES-valencia",
+      "en",
+      "es",
+    ]);
   });
 
   it("offers a Madrid venue the official receipt languages, Spanish by default, nothing fixed", () => {
@@ -594,7 +610,7 @@ describe("country time-zone policy", () => {
 
 it("supplies pack-owned short variant names to the language picker", () => {
   expect(getCountryPack("ES")!.contentLanguageNames).toEqual({
-    "ca-ES-valencia": { en: "Valencian", es: "valenciano" },
+    "ca-ES-valencia": { en: "Valencian", es: "valenciano", ca: "valencià" },
   });
   const presentation = registry.installedContentLanguagePresentation();
   expect(contentLanguageChoices("en-GB", presentation)).toContainEqual({
@@ -602,6 +618,15 @@ it("supplies pack-owned short variant names to the language picker", () => {
     name: "Valencian",
   });
   expect(languageDisplayName("ca-ES-valencia", "es-ES", false, presentation)).toBe("valenciano");
+});
+
+it.each(["ca-ES", "ca-ES-valencia"])("names Valencian in the %s language picker", (locale) => {
+  const presentation = registry.installedContentLanguagePresentation();
+  expect(contentLanguageChoices(locale, presentation)).toContainEqual({
+    code: "ca-ES-valencia",
+    name: "Valencià",
+  });
+  expect(languageDisplayName("ca-ES-valencia", locale, false, presentation)).toBe("valencià");
 });
 
 describe("venue telephone validation", () => {

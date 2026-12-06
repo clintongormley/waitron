@@ -139,10 +139,14 @@ type LanguageRules = Pick<
 const CATALONIA: LanguageRules = {
   requiredContentLocales: ["ca-ES", "es-ES"],
   requiredContentLanguageNote: {
-    area: { en: "Catalonia", es: "Cataluña" },
+    area: { en: "Catalonia", es: "Cataluña", "ca-ES": "Catalunya", "ca-ES-valencia": "Catalunya" },
     reason: {
       en: "Catalonia requires service documents such as menus in Catalan (Llei 1/1998, art. 32.3). Waitron also keeps Spanish available for customers who choose it (STC 88/2017).",
       es: "Cataluña exige el catalán en los documentos de oferta de servicios, como las cartas (Ley 1/1998, art. 32.3). Waitron también mantiene disponible el castellano para quien lo elija (STC 88/2017).",
+      "ca-ES":
+        "Catalunya exigeix el català en els documents d’oferta de serveis, com ara les cartes (Llei 1/1998, art. 32.3). Waitron també manté disponible el castellà per als clients que el trien (STC 88/2017).",
+      "ca-ES-valencia":
+        "Catalunya exigix el català en els documents d’oferta de servicis, com ara les cartes (Llei 1/1998, art. 32.3). Waitron també manté disponible el castellà per als clients que el trien (STC 88/2017).",
     },
   },
   defaultContentLocale: "ca-ES",
@@ -151,6 +155,10 @@ const CATALONIA: LanguageRules = {
     reason: {
       en: "In Catalonia, customers have the right to receive invoices in Catalan (Catalan Consumer Code, Llei 22/2010, art. 128-1.2.a). The Agència Catalana del Consum lists invoices among what must be at least in Catalan, and says customers are entitled to till receipts in Catalan. Receipts here are in Catalan by default; staff can choose another language at the till.",
       es: "En Cataluña, los consumidores tienen derecho a recibir las facturas en catalán (Código de consumo de Cataluña, Ley 22/2010, art. 128-1.2.a). La Agència Catalana del Consum incluye las facturas entre lo que debe estar como mínimo en catalán, e indica que los consumidores tienen derecho a recibir los tiques de caja en catalán. Aquí los tiques salen en catalán por defecto; el personal puede elegir otro idioma en el TPV.",
+      "ca-ES":
+        "A Catalunya, els consumidors tenen dret a rebre les factures en català (Codi de consum de Catalunya, Llei 22/2010, art. 128-1.2.a). L’Agència Catalana del Consum inclou les factures entre els documents que han d’estar com a mínim en català i indica que els consumidors tenen dret a rebre els tiquets de caixa en català. Aquí els tiquets s’imprimeixen en català per defecte. El personal pot triar una altra llengua a la caixa.",
+      "ca-ES-valencia":
+        "A Catalunya, els consumidors tenen dret a rebre les factures en català (Codi de consum de Catalunya, Llei 22/2010, art. 128-1.2.a). L’Agència Catalana del Consum inclou les factures entre els documents que han d’estar com a mínim en català i indica que els consumidors tenen dret a rebre els tiquets de caixa en català. Ací els tiquets s’imprimixen en català per defecte. El personal pot triar una altra llengua a la caixa.",
     },
   },
 };
@@ -161,10 +169,19 @@ const CATALONIA: LanguageRules = {
 const VALENCIAN_COMMUNITY: LanguageRules = {
   requiredContentLocales: ["ca-ES-valencia", "es-ES"],
   requiredContentLanguageNote: {
-    area: { en: "the Valencian Community", es: "la Comunitat Valenciana" },
+    area: {
+      en: "the Valencian Community",
+      es: "la Comunitat Valenciana",
+      "ca-ES": "la Comunitat Valenciana",
+      "ca-ES-valencia": "la Comunitat Valenciana",
+    },
     reason: {
       en: "Menus in restaurants and price lists in bars must be available in Valencian and Spanish. Takeaway-only and delivery-only venues are exempt (Decree 36/2023, arts. 1.2.g, 9.9 and 12.4).",
       es: "Las cartas de los restaurantes y las listas de precios de los bares deben estar disponibles en valenciano y castellano. Los establecimientos de solo comida para llevar o a domicilio están exentos (Decreto 36/2023, arts. 1.2.g, 9.9 y 12.4).",
+      "ca-ES":
+        "Les cartes dels restaurants i les llistes de preus dels bars han d’estar disponibles en valencià i castellà. Els establiments que només venen menjar per emportar o a domicili en queden exempts (Decret 36/2023, art. 1.2.g, 9.9 i 12.4).",
+      "ca-ES-valencia":
+        "Les cartes dels restaurants i les llistes de preus dels bars han d’estar disponibles en valencià i castellà. Els establiments que només venen menjar per a emportar o a domicili en queden exempts (Decret 36/2023, art. 1.2.g, 9.9 i 12.4).",
     },
   },
   defaultContentLocale: "ca-ES-valencia",
@@ -173,6 +190,10 @@ const VALENCIAN_COMMUNITY: LanguageRules = {
     text: {
       en: "In the Valencian Community, a restaurant or bar must also offer its menu and price list in at least one foreign language, preferably English (Decree 36/2023, arts. 9.9 and 12.4). Places that only sell takeaway or delivery are exempt.",
       es: "En la Comunitat Valenciana, los restaurantes y bares deben ofrecer además la carta y la lista de precios en al menos un idioma extranjero, preferentemente el inglés (Decreto 36/2023, arts. 9.9 y 12.4). Los establecimientos que solo venden para llevar o a domicilio están exentos.",
+      "ca-ES":
+        "A la Comunitat Valenciana, els restaurants i els bars han d’oferir també la carta i la llista de preus en almenys un idioma estranger, preferentment l’anglès (Decret 36/2023, art. 9.9 i 12.4). Els establiments que només venen menjar per emportar o a domicili en queden exempts.",
+      "ca-ES-valencia":
+        "A la Comunitat Valenciana, els restaurants i els bars han d’oferir també la carta i la llista de preus en almenys un idioma estranger, preferentment l’anglés (Decret 36/2023, art. 9.9 i 12.4). Els establiments que només venen menjar per a emportar o a domicili en queden exempts.",
     },
   },
 };
@@ -183,10 +204,14 @@ const VALENCIAN_COMMUNITY: LanguageRules = {
 const GALICIA: LanguageRules = {
   requiredContentLocales: ["gl-ES", "es-ES"],
   requiredContentLanguageNote: {
-    area: { en: "Galicia", es: "Galicia" },
+    area: { en: "Galicia", es: "Galicia", "ca-ES": "Galícia", "ca-ES-valencia": "Galícia" },
     reason: {
       en: "Galician restaurants must offer their menus in Galician and Spanish (Decree 108/2006, as amended by Decree 8/2007).",
       es: "Los restaurantes gallegos deben ofrecer sus cartas en gallego y castellano (Decreto 108/2006, modificado por el Decreto 8/2007).",
+      "ca-ES":
+        "Els restaurants gallecs han d’oferir les cartes en gallec i castellà (Decret 108/2006, modificat pel Decret 8/2007).",
+      "ca-ES-valencia":
+        "Els restaurants gallecs han d’oferir les cartes en gallec i castellà (Decret 108/2006, modificat pel Decret 8/2007).",
     },
   },
   defaultContentLocale: "gl-ES",
@@ -195,6 +220,10 @@ const GALICIA: LanguageRules = {
     text: {
       en: "In Galicia, a restaurant rated three forks or more must also offer its menu in at least two foreign languages (Decree 108/2006, art. 27.2, as amended by Decree 8/2007).",
       es: "En Galicia, los restaurantes de tres tenedores o más deben ofrecer además la carta en al menos dos idiomas extranjeros (Decreto 108/2006, art. 27.2, modificado por el Decreto 8/2007).",
+      "ca-ES":
+        "A Galícia, els restaurants de tres forquilles o més han d’oferir també la carta en almenys dos idiomes estrangers (Decret 108/2006, art. 27.2, modificat pel Decret 8/2007).",
+      "ca-ES-valencia":
+        "A Galícia, els restaurants de tres forquetes o més han d’oferir també la carta en almenys dos idiomes estrangers (Decret 108/2006, art. 27.2, modificat pel Decret 8/2007).",
     },
   },
 };
@@ -205,10 +234,19 @@ const GALICIA: LanguageRules = {
 const BALEARIC_ISLANDS: LanguageRules = {
   requiredContentLocales: ["ca-ES", "es-ES"],
   requiredContentLanguageNote: {
-    area: { en: "the Balearic Islands", es: "las Illes Balears" },
+    area: {
+      en: "the Balearic Islands",
+      es: "las Illes Balears",
+      "ca-ES": "les Illes Balears",
+      "ca-ES-valencia": "les Illes Balears",
+    },
     reason: {
       en: "Waitron keeps Catalan and Spanish available for customers in the Balearic Islands.",
       es: "Waitron mantiene disponibles el catalán y el castellano para los clientes en las Illes Balears.",
+      "ca-ES":
+        "Waitron manté disponibles el català i el castellà per als clients de les Illes Balears.",
+      "ca-ES-valencia":
+        "Waitron manté disponibles el català i el castellà per als clients de les Illes Balears.",
     },
   },
   defaultContentLocale: "ca-ES",
@@ -219,10 +257,12 @@ const BALEARIC_ISLANDS: LanguageRules = {
 const SPANISH: LanguageRules = {
   requiredContentLocales: ["es-ES"],
   requiredContentLanguageNote: {
-    area: { en: "Spain", es: "España" },
+    area: { en: "Spain", es: "España", "ca-ES": "Espanya", "ca-ES-valencia": "Espanya" },
     reason: {
       en: "Waitron keeps Spanish available for customers in Spain.",
       es: "Waitron mantiene disponible el castellano para los clientes en España.",
+      "ca-ES": "Waitron manté disponible el castellà per als clients d’Espanya.",
+      "ca-ES-valencia": "Waitron manté disponible el castellà per als clients d’Espanya.",
     },
   },
   defaultContentLocale: "es-ES",
@@ -371,7 +411,7 @@ export const SPAIN: CountryPack = {
   guestBillLabels: SPAIN_GUEST_BILL_LABELS,
   receiptSampleItems: SPAIN_RECEIPT_SAMPLE_ITEMS,
   officialLocales: ["es-ES", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"],
-  contentLanguageNames: { "ca-ES-valencia": { en: "Valencian", es: "valenciano" } },
+  contentLanguageNames: { "ca-ES-valencia": { en: "Valencian", es: "valenciano", ca: "valencià" } },
   requiredContentLocales: ["es-ES"],
   requiredContentLanguageNote: SPANISH.requiredContentLanguageNote!,
   moduleIds: ["workforce-es"],

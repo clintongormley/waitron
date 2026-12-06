@@ -269,7 +269,53 @@ const topics: { name: string; english: Strings; base: Strings; overrides?: Strin
     base: dashboardVenueSettings(regionalDashboardCatalogues["ca-ES"]),
     overrides: dashboardVenueSettings(regionalDashboardCatalogues["ca-ES-valencia"]),
   },
+  {
+    name: "Catalan and Valencian dashboard Languages and Translations",
+    english: dashboardLanguageSettings(dashboardEnglish),
+    base: dashboardLanguageSettings(regionalDashboardCatalogues["ca-ES"]),
+    overrides: dashboardLanguageSettings(regionalDashboardCatalogues["ca-ES-valencia"]),
+  },
+  {
+    name: "Catalan and Valencian dashboard language and translation refusals",
+    english: dashboardLanguageCodeText("en"),
+    base: dashboardLanguageCodeText("ca-ES"),
+    overrides: dashboardLanguageCodeText("ca-ES-valencia"),
+  },
 ];
+
+function dashboardLanguageSettings(strings: Strings): Strings {
+  const sections = /^(venue_languages|content_languages|content_gaps|translations|suggestions)\./;
+  const receiptLanguage = /^receipts\.language_(invalid|orders_open|orders_open_one|stored)$/;
+  return Object.fromEntries(
+    Object.entries(strings).filter(
+      ([key]) =>
+        sections.test(key) ||
+        receiptLanguage.test(key) ||
+        [
+          "nav.translations",
+          "receipt_language.warning",
+          "units.name",
+          "units.abbreviation",
+        ].includes(key),
+    ),
+  );
+}
+
+function dashboardLanguageCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
+  const contentOrReceipt = /^(content\.|receipt\.language_)/;
+  const translationService = new Set([
+    "cloud.state_invalid",
+    "cloud.not_primary",
+    "cloud.not_configured",
+  ]);
+  return Object.fromEntries(
+    Object.entries(dashboardCodes).flatMap(([code, words]) =>
+      (contentOrReceipt.test(code) || translationService.has(code)) && words[locale] !== undefined
+        ? [[code, words[locale]]]
+        : [],
+    ),
+  );
+}
 
 function dashboardVenueSettings(strings: Strings): Strings {
   const sections = /^(business_day|venue_details|venue_privacy|venue_settings)\./;

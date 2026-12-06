@@ -220,6 +220,8 @@ export const CODE_MESSAGES: Readonly<
   "cloud.state_invalid": {
     en: "The saved Cloud connection cannot be read. Check this box’s Cloud configuration.",
     es: "No se puede leer la conexión Cloud guardada. Revisa la configuración Cloud de este servidor.",
+    "ca-ES": "No s’ha pogut llegir la connexió desada a Waitron Cloud.",
+    "ca-ES-valencia": "No s’ha pogut llegir la connexió guardada a Waitron Cloud.",
   },
   "cloud.binding_conflict": {
     en: "The connection details changed or the previous request is still active. Check the connection before trying again.",
@@ -232,10 +234,14 @@ export const CODE_MESSAGES: Readonly<
   "cloud.not_primary": {
     en: "Open this page on your serving primary box to connect the venue.",
     es: "Abre esta página en el servidor principal activo para conectar el local.",
+    "ca-ES": "Aquest servidor no és el servidor principal actiu del local.",
+    "ca-ES-valencia": "Este servidor no és el servidor principal actiu del local.",
   },
   "cloud.not_configured": {
     en: "This box is not connected to Waitron Cloud",
     es: "Este servidor no está conectado a Waitron Cloud",
+    "ca-ES": "Aquest servidor no està connectat a Waitron Cloud.",
+    "ca-ES-valencia": "Este servidor no està connectat a Waitron Cloud.",
   },
   "cloud.request_invalid": {
     en: "Check the connection details and try again.",
@@ -490,66 +496,93 @@ export const CODE_MESSAGES: Readonly<
   "content.language_invalid": {
     en: "Choose a recognised language.",
     es: "Elige un idioma reconocido.",
+    "ca-ES": "No es reconeix l’idioma indicat.",
   },
   "content.languages_invalid": {
     en: "Choose a main language from your languages and remove any duplicates.",
     es: "Elige un idioma principal entre tus idiomas y elimina los duplicados.",
+    "ca-ES": "La selecció d’idiomes no és vàlida.",
   },
   "content.suggestion_job_running": {
     en: "Translate all is already running.",
     es: "Traducir todo ya está en marcha.",
+    "ca-ES": "«Tradueix-ho tot» ja està en marxa.",
+    "ca-ES-valencia": "«Traduïx-ho tot» ja està en marxa.",
   },
   "content.suggestion_consent_required": {
     en: "Your Waitron Cloud account must first agree to menu names going to its translation providers.",
     es: "Tu cuenta de Waitron Cloud debe aceptar primero que los nombres de la carta se envíen a sus proveedores de traducción.",
+    "ca-ES":
+      "El compte de Waitron Cloud encara no ha autoritzat l’enviament dels noms de la carta als seus proveïdors de traducció.",
   },
   "content.suggestion_languages_limit": {
     en: "Translate all supports up to 20 languages.",
     es: "Traducir todo admite hasta 20 idiomas.",
+    "ca-ES": "«Tradueix-ho tot» admet com a màxim 20 idiomes.",
+    "ca-ES-valencia": "«Traduïx-ho tot» admet com a màxim 20 idiomes.",
   },
   "content.suggestion_limit_reached": {
     en: "This month's translation limit is reached.",
     es: "Se ha alcanzado el límite de traducción de este mes.",
+    "ca-ES": "S’ha arribat al límit de traduccions d’aquest mes.",
+    "ca-ES-valencia": "S’ha arribat al límit de traduccions d’este mes.",
   },
   "content.suggestion_service_unavailable": {
     en: "The translation service failed.",
     es: "El servicio de traducción ha fallado.",
+    "ca-ES": "El servei de traducció ha fallat.",
   },
   "content.suggestion_expired": {
     en: "The results were deleted before Waitron collected them. Press Translate all again.",
     es: "Los resultados se borraron antes de que Waitron los recogiera. Pulsa Traducir todo de nuevo.",
+    "ca-ES": "Els resultats es van esborrar abans que Waitron els recollís.",
+    "ca-ES-valencia": "Els resultats es van esborrar abans que Waitron els arreplegara.",
   },
   "content.suggestion_not_found": {
     en: "That suggestion is no longer there.",
     es: "Esa sugerencia ya no existe.",
+    "ca-ES": "El suggeriment ja no està disponible.",
   },
   "content.translation_stale": {
     en: "These names or their language settings changed. Review the latest values before saving again.",
     es: "Estos nombres o su configuración de idiomas han cambiado. Revisa los valores actuales antes de volver a guardar.",
+    "ca-ES": "Aquests noms o els ajustos dels idiomes han canviat.",
+    "ca-ES-valencia": "Estos noms o els ajustos dels idiomes han canviat.",
   },
   "content.translation_unavailable": {
     en: "An edited item is no longer available here. Review the latest items before saving again.",
     es: "Un elemento editado ya no está disponible aquí. Revisa los elementos actuales antes de volver a guardar.",
+    "ca-ES": "Un dels elements editats ja no està disponible aquí.",
+    "ca-ES-valencia": "Un dels elements editats ja no està disponible ací.",
   },
   "content.translation_batch_invalid": {
     en: "Check the edited names and save up to 100 items at a time. Each name can use up to 4 KiB and the whole request up to 256 KiB.",
     es: "Revisa los nombres editados y guarda hasta 100 elementos cada vez. Cada nombre puede ocupar hasta 4 KiB y la solicitud completa hasta 256 KiB.",
+    "ca-ES": "El conjunt de canvis té un format o una mida no vàlids.",
   },
   "content.translation_refused": {
     en: "Check the marked name before saving again.",
     es: "Revisa el nombre señalado antes de volver a guardar.",
+    "ca-ES": "No s’ha pogut desar el nom marcat.",
+    "ca-ES-valencia": "No s’ha pogut guardar el nom marcat.",
   },
   "content.translation_invalid": {
     en: "Enter text for each translation.",
     es: "Introduce texto para cada traducción.",
+    "ca-ES": "Hi ha una traducció no vàlida.",
   },
   "content.translation_required": {
     en: "Enter the required text in the main language.",
     es: "Introduce el texto obligatorio en el idioma principal.",
+    "ca-ES": "Falta el text en l’idioma principal.",
   },
   "content.language_required": {
     en: "Waitron keeps this language enabled for venues in this region, so it cannot be removed.",
     es: "Waitron mantiene este idioma activado en los locales de esta región, así que no se puede quitar.",
+    "ca-ES":
+      "No es pot treure aquest idioma perquè Waitron el manté disponible als locals d’aquesta regió.",
+    "ca-ES-valencia":
+      "No es pot traure este idioma perquè Waitron el manté disponible als locals d’esta regió.",
   },
   "unit.invalid": {
     en: "Enter the unit's staff name and abbreviation.",
@@ -1016,10 +1049,12 @@ export const CODE_MESSAGES: Readonly<
   "receipt.language_fixed": {
     en: "This venue's region fixes the receipt language, so another one cannot be chosen.",
     es: "La región del local fija el idioma del recibo, así que no se puede elegir otro.",
+    "ca-ES": "La llengua triada no és la que el territori fixa per als tiquets.",
   },
   "receipt.language_orders_open": {
     en: "Some orders at this venue are still in progress in the current receipt language, so it cannot be changed yet.",
     es: "Algunos pedidos de este local siguen en curso en el idioma actual del tique, así que todavía no se puede cambiar.",
+    "ca-ES": "No es pot canviar la llengua dels tiquets mentre hi ha comandes obertes.",
   },
   "department.name_taken": {
     en: "A department with that name already exists",
@@ -2910,5 +2945,5 @@ function zoneAdmissionMessage(reason: unknown, locale: string): string {
 
 function ordersOpenMessage(count: number, locale: string): string {
   const key = count === 1 ? "receipts.language_orders_open_one" : "receipts.language_orders_open";
-  return pickLocale({ en: en[key], es: es[key] }, locale).replace("{count}", String(count));
+  return t(key, locale).replace("{count}", String(count));
 }

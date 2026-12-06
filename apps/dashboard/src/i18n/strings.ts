@@ -8,6 +8,7 @@ import {
   catalanUsersAndAccessRoles,
   valencianUsersAndAccessRoles,
 } from "./strings/users-and-access-roles.js";
+import { catalanLanguageSettings, valencianLanguageSettings } from "./strings/language-settings.js";
 import { catalanVenueSettings, valencianVenueSettings } from "./strings/venue-settings.js";
 import { TABLE_CUSTOMISATION_STRINGS } from "@waitron/dashboard-kit/src/strings.js";
 import { NO_ACCESS_ROLE_NAMES } from "@waitron/shared";
@@ -1047,10 +1048,6 @@ export const en = {
   "venue_languages.receipt_copies": "Staff can print a copy in {languages} at the till.",
   "venue_languages.use_receipt_language": "Use {language}",
   "venue_languages.receipt_required": "Required",
-  "venue_languages.fixed_orders_open_next":
-    "Undo the receipt language change to save your other changes now. You can change the receipt language once the open orders are closed.",
-  "venue_languages.orders_open_next":
-    "Close the open orders before changing the receipt language. To save other changes now, choose the current receipt language again.",
   "venue_languages.regional_version": "Regional version (optional)",
   "venue_languages.no_version": "None",
   "venue_languages.added_offer": "Customers can choose {language} on the online menu.",
@@ -6379,10 +6376,6 @@ export const es: Record<StringKey, string> = {
     "El personal puede imprimir una copia en {languages} en la caja.",
   "venue_languages.use_receipt_language": "Usar {language}",
   "venue_languages.receipt_required": "Obligatorio",
-  "venue_languages.fixed_orders_open_next":
-    "Pulsa Deshacer para guardar ahora los demás cambios. Podrás cambiar el idioma del tique cuando cierres los pedidos abiertos.",
-  "venue_languages.orders_open_next":
-    "Cierra los pedidos abiertos antes de cambiar el idioma del tique. Para guardar ahora los demás cambios, vuelve a elegir el idioma actual del tique.",
   "venue_languages.regional_version": "Variante regional (opcional)",
   "venue_languages.no_version": "Ninguna",
   "venue_languages.added_offer": "Los clientes pueden elegir {language} en la carta en línea.",
@@ -6398,7 +6391,7 @@ export const es: Record<StringKey, string> = {
   "venue_languages.main_hint":
     "Los nombres en blanco en otros idiomas se muestran en este. Lo usan las comandas de cocina y los nombres de los platos en los tiques.",
   "venue_languages.customers": "Los clientes también pueden elegir",
-  "venue_languages.missing": "Traducciones: faltan {count}",
+  "venue_languages.missing": "Traducciones pendientes ({count})",
   "venue_languages.effects": "Al guardar",
   "venue_languages.kitchen": "Tiques de cocina",
   "venue_languages.kitchen_prints": "se imprimen en {language}.",
@@ -6446,7 +6439,7 @@ export const es: Record<StringKey, string> = {
   "content_gaps.title": "Traducciones que faltan",
   "content_gaps.loading": "Cargando las traducciones que faltan…",
   "content_gaps.load_error": "No se pudieron cargar las traducciones que faltan.",
-  "content_gaps.count": "Faltan {count}",
+  "content_gaps.count": "{count} por traducir",
   "content_gaps.none": "Nada sin traducir",
   "content_gaps.complete": "Todos los nombres tienen una traducción en {language}.",
   "content_gaps.required_warning_one":
@@ -10771,6 +10764,7 @@ export const regionalDashboardCatalogues = {
     ...catalanDevices,
     ...catalanPrinters,
     ...catalanVenueSettings,
+    ...catalanLanguageSettings,
   },
   "ca-ES-valencia": {
     ...valencianSignInAndShell,
@@ -10781,6 +10775,7 @@ export const regionalDashboardCatalogues = {
     ...valencianDevices,
     ...valencianPrinters,
     ...valencianVenueSettings,
+    ...valencianLanguageSettings,
   },
 };
 

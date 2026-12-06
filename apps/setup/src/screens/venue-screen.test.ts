@@ -2143,8 +2143,8 @@ describe("one receipt language", () => {
   });
 
   it("gives the region's reason in English when the wizard's language has none", async () => {
-    setLocale("ca-ES");
-    expect(Object.keys(CATALONIA.fixedReceiptLocale!.reason)).not.toContain("ca");
+    setLocale("eu-ES");
+    expect(CATALONIA.fixedReceiptLocale!.reason["eu-ES"]).toBeUndefined();
     const { el } = await mountWidget<SetupVenueScreen>("setup-venue-screen", {});
     await fillValid(el, BARCELONA);
     const reason = q(el, "[data-test=invoice-locales-fixed]");

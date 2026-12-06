@@ -630,12 +630,6 @@ export class VenueLanguagesPanel extends LitElement {
       if (params?.field === "receiptLanguage") {
         this.receiptError =
           code === "management.request_invalid" ? t("receipts.language_invalid") : message;
-        if (code === "receipt.language_orders_open") {
-          const nextStep = opening.receiptLanguage.fixed
-            ? "venue_languages.fixed_orders_open_next"
-            : "venue_languages.orders_open_next";
-          this.receiptError = `${message} ${t(nextStep)}`;
-        }
         if (opening.receiptLanguage.fixed) {
           await this.updateComplete;
           const correction = this.renderRoot.querySelector<WtButton>(
