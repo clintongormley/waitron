@@ -75,6 +75,7 @@ export class AttendanceCorrectionDialog extends LitElement {
   @property({ type: Boolean, reflect: true }) dashboard = false;
   @property({ attribute: false }) initialChanges: AttendanceChange[] = [];
   @property({ attribute: false }) managerDay?: ManagerDay;
+  @property({ attribute: false }) backLabel?: string;
   @property({ attribute: false }) workerDay?: AttendanceDayView;
   @property() timeZone = "UTC";
   @property({ type: Boolean }) busy = false;
@@ -806,7 +807,7 @@ export class AttendanceCorrectionDialog extends LitElement {
                           weekday: "long",
                           day: "numeric",
                         }).format(new Date(worker.date))
-                      : this.#t("hours.approval")
+                      : (this.backLabel ?? this.#t("hours.approval"))
                   }
                   .backDisabled=${this.busy}
                   @wt-back=${this.#cancel}

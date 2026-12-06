@@ -601,6 +601,7 @@ it.each([
     await editor.updateComplete;
     const form = editor.shadowRoot!;
     expect(form.querySelector("wt-top-bar")?.heading).toContain("Ana ·");
+    expect(form.querySelector("wt-top-bar")?.backLabel).toBe("To approve");
     expect(form.querySelector("[name=attendanceTime0]")).toHaveProperty("value", "10:00");
     expect(form.querySelector("[name=attendanceTime1]")).toHaveProperty("value", "18:30");
     expect(form.textContent).toContain("Waitron: 18:00 · Ana asked for 18:30.");

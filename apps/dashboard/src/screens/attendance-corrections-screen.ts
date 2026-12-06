@@ -955,6 +955,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
         dashboard
         .locale=${currentLocale()}
         .managerDay=${this.editorDay ?? undefined}
+        .backLabel=${this.mode === "hours" ? t("hours.tab") : undefined}
         .open=${this.editorOpen}
         .timeZone=${this.editorDay?.view.timeZone ?? "UTC"}
         .busy=${this.busy}

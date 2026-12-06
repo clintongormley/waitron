@@ -103,6 +103,7 @@ it("retains the manager draft and baseline across a language change", async () =
   await expect
     .poll(() => m.editor.shadowRoot!.querySelector("[data-save]")!.textContent)
     .toContain("Guardar y enviar a");
+  expect(m.editor.shadowRoot!.querySelector("wt-top-bar")!.backLabel).toBe("Horas");
 });
 
 it("keeps an edited monthly grace on cancelled leave and restores it on discard", async () => {

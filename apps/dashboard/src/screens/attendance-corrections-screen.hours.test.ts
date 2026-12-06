@@ -243,6 +243,15 @@ it("summary recovery clears a read failure while an action refusal survives late
   expect(m.root.querySelector("[data-action-error]")!.textContent).toContain("cannot authorise");
 });
 
+it("names the Hours page on the editor's back control", async () => {
+  const m = await mountManagerHours();
+  await openDay(m.root);
+  await click(m.root, "[data-edit-day]");
+  const editor = m.root.querySelector("workforce-attendance-correction-dialog")!;
+  await editor.updateComplete;
+  expect(editor.shadowRoot!.querySelector("wt-top-bar")!.backLabel).toBe("Hours");
+});
+
 it("a lost proposal recovers its receipt, closes the editor and reports a following refresh as a read failure", async () => {
   const m = await mountManagerHours();
   await openDay(m.root);
