@@ -1,4 +1,5 @@
 import { expect } from "vitest";
+import { page } from "vitest/browser";
 import type { ReaderRow } from "../api/payments-api.js";
 import { t } from "../i18n/t.js";
 import { deep, mountReceiptApp } from "./department-receipt-app-fixture.js";
@@ -19,9 +20,11 @@ export function readerResponses(readers: ReaderRow[] = [reader]): Record<string,
     "/management-api/payments/reader-holders": [],
   };
 }
-export function mountReaderApp(
+export async function mountReaderApp(
   options: Parameters<typeof mountReceiptApp>[0] & { readers?: ReaderRow[] } = {},
 ) {
+  // The readers table draws phone rows at 48 rem wide or less; the browser opens narrower than that.
+  await page.viewport(1280, 900);
   const answers = readerResponses(options.readers);
   return mountReceiptApp({
     path: "/payments",
