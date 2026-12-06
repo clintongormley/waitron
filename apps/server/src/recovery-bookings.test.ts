@@ -25,6 +25,7 @@ import {
   type RecoveryState,
 } from "./recovery-state.js";
 import { BOOKINGS_RECOVERY_WORDS } from "./i18n/recovery-page.js";
+import { recoveryFailureExpectedTextEs } from "./i18n/recovery-failure-expected-words.js";
 import * as recoveryState from "./recovery-state.js";
 import { MODULES_SETTINGS } from "./modules.js";
 
@@ -244,9 +245,7 @@ it("explains an incomplete recovery when Off is saved but the failed-start count
     expect(html).toContain(
       '<p role="alert">Bookings recovery did not finish. Waitron has not restarted.</p>',
     );
-    expect(html).toContain(
-      '<p role="alert">La recuperación de Reservas no ha terminado. Waitron no se ha reiniciado.</p>',
-    );
+    expect(html).toContain(`<p role="alert">${recoveryFailureExpectedTextEs.bookings}</p>`);
     const opened = await openVenueDatabase(f.venueDir);
     try {
       expect((await readSettings(opened.venue, MODULES_SETTINGS)).doc.modules.bookings).toBe(false);

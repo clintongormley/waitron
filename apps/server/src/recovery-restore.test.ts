@@ -21,6 +21,7 @@ import { NO_SECRETS } from "./testing/no-secrets.js";
 import { FRESH, readRecoveryState, writeRecoveryState } from "./recovery-state.js";
 import { publishRestoreFlow } from "./restore-flow.js";
 import { RESTORE_DISCARD_WORDS } from "./i18n/recovery-page.js";
+import { recoveryFailureExpectedTextEs } from "./i18n/recovery-failure-expected-words.js";
 import { mountRestoreDiscard } from "./recovery-restore.js";
 import type { AdministratorView } from "./recovery-administrator.js";
 import type { Logger } from "./logger.js";
@@ -171,9 +172,7 @@ it("keeps the restore waiting when the identity check fails for a reason other t
   expect(html).toContain(
     "<p>The restore could not be thrown away completely. The box remains stopped.</p>",
   );
-  expect(html).toContain(
-    "<p>No se ha podido descartar por completo la restauración. El servidor sigue detenido.</p>",
-  );
+  expect(html).toContain(`<p>${recoveryFailureExpectedTextEs.restoreDiscard}</p>`);
   expect(log).toHaveBeenCalledWith("warn", "recovery.restore_discard_move_failed", {
     errorCode: null,
     errno: "EACCES",
