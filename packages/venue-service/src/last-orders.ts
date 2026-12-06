@@ -24,6 +24,22 @@ function cutoff(dayEnd: number, run: LastOrderRun, maker: PreparationRoute): num
   );
 }
 
+/**
+ * The instant `route` stopped taking `run`'s orders, for `service` read at `at`; with no route, the
+ * run's end.
+ */
+export function stopInstant(
+  service: LastOrderService,
+  run: LastOrderRun,
+  route: PreparationRoute | null,
+  at: Date,
+): string {
+  const minute = route === null ? run.end : cutoff(service.dayEnd, run, route);
+  return new Date(
+    (Math.floor(at.getTime() / 60_000) + minute - service.minute) * 60_000,
+  ).toISOString();
+}
+
 export async function lastOrderDishes<Key>(
   service: LastOrderService | undefined,
   zoneId: string,

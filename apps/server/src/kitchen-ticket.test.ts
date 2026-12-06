@@ -1746,13 +1746,15 @@ describe("a dish sent after its period", () => {
           TEST_TIME_ZONE,
         ),
       );
-      expect(banner("Lunch", "en")).toBe("** AFTER LUNCH — AGREED **");
+      expect(banner("Lunch", "en")).toBe("** AFTER LAST ORDERS — AGREED **");
       expect(lines).toEqual([
         "Kitchen",
         "Table 4",
         "Order A-17",
         "14:30",
-        "** AFTER LUNCH — AGREED **",
+        ...(layout.paperWidth === "58mm"
+          ? ["** AFTER LAST ORDERS —", "AGREED **"]
+          : ["** AFTER LAST ORDERS — AGREED **"]),
         "1 x Steak",
         "2 x Fish",
         "-".repeat(layout.paperWidth === "58mm" ? 30 : 42),
@@ -1782,8 +1784,8 @@ describe("a dish sent after its period", () => {
   });
 
   it.each([
-    ["en-GB", "** AFTER LUNCH **"],
-    ["es-ES", "** TRAS LUNCH **"],
+    ["en-GB", "** AFTER LAST ORDERS **"],
+    ["es-ES", "** TRAS LOS ÚLTIMOS PEDIDOS **"],
   ])(
     "prints a dish sent without asking anyone under its own mark, without agreed, in %s",
     (locale, unasked) => {
@@ -1827,9 +1829,9 @@ describe("a dish sent after its period", () => {
       ),
     );
     expect(lines.slice(4)).toEqual([
-      "** AFTER LUNCH — AGREED **",
+      "** AFTER LAST ORDERS — AGREED **",
       "2 x Steak",
-      "** AFTER LUNCH **",
+      "** AFTER LAST ORDERS **",
       "2 x Steak",
       "",
     ]);
@@ -1919,10 +1921,10 @@ describe("a dish sent after its period", () => {
       "Order A-17",
       "14:30",
       "GROUP 1",
-      "** AFTER LUNCH — AGREED **",
+      "** AFTER LAST ORDERS — AGREED **",
       "1 x Steak",
       "GROUP 2",
-      "** AFTER LUNCH — AGREED **",
+      "** AFTER LAST ORDERS — AGREED **",
       "1 x Fish",
       "",
     ]);

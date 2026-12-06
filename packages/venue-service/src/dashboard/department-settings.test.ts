@@ -1661,7 +1661,7 @@ it("shows the late-send switch under Courses and stations, after the reminder, o
   expect(shownPanel(el).contains(section)).toBe(true);
   expect(section.getAttribute("aria-label")).toBe("Courses and stations");
   expect(section.querySelector("wt-combobox")).toBeNull();
-  expect(control.label).toBe("Manager's PIN to send after a period ends");
+  expect(control.label).toBe("Manager's PIN to send after last orders");
   expect(control.checked).toBe(false);
   expect(control.getAttribute("aria-invalid")).toBeNull();
   const hint = "Off: anyone who can send confirms with the station.";

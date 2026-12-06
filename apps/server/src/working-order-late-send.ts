@@ -1,20 +1,28 @@
 import "./errors.js";
 import {
   type Transaction,
+  kitchenStations,
   workingOrderLines,
   products,
   workingOrders,
   readVenueClock,
 } from "@waitron/db";
+import type { LastOrderService } from "@waitron/module";
 import { venueMomentAt } from "@waitron/reporting";
 import { AppError } from "@waitron/shared";
-import { lastOrderDishes, offeredKey, type LastOrdersDecision } from "@waitron/venue-service";
+import {
+  lastOrderDishes,
+  offeredKey,
+  stopInstant,
+  type LastOrdersDecision,
+} from "@waitron/venue-service";
 import { inArray, eq } from "drizzle-orm";
 import type { LateSendConfirmation } from "./late-send.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { makersByLine, type FireableLine, routingOnce } from "./working-order-kitchen-fire.js";
 
-/** On days without applicable offsets, the ended period's own station stopped last. */
+/** For a dish the last-orders rule did not place, as when nothing makes it in its period: its
+ *  ended period's own routing. */
 export async function endedPeriodMakers(
   zoneId: string,
   lines: readonly { id: string; productId: string; periodId: string | null }[],
@@ -33,13 +41,75 @@ export async function endedPeriodMakers(
   );
 }
 
-type LateDish = { menuId: string; menuItemId: string; periodName: string };
+type LateDish = {
+  menuId: string;
+  menuItemId: string;
+  periodName: string;
+  stationId?: string;
+  stoppedAt: string | null;
+};
 
+/** When `stationId`, or with none the period itself, stopped for the latest run of `periodId`
+ *  ended by `service`'s minute. */
+export function endedStop(
+  service: LastOrderService | undefined,
+  periodId: string | null,
+  stationId: string | undefined,
+  at: Date,
+): string | null {
+  const run = service?.runs
+    .filter((entry) => entry.periodId === periodId && entry.end <= service.minute)
+    .at(-1);
+  const route = stationId === undefined ? null : { kind: "station" as const, stationId };
+  return run === undefined ? null : stopInstant(service!, run, route, at);
+}
+
+/** Every late dish's menu is confirmed, and its station too when the confirmation names any. */
 export function coversLateDishes(
   lateSend: LateSendConfirmation | undefined,
   late: readonly LateDish[],
 ): lateSend is LateSendConfirmation {
-  return lateSend !== undefined && late.every((dish) => lateSend.menuIds.has(dish.menuId));
+  return (
+    lateSend !== undefined &&
+    late.every(
+      ({ menuId, stationId }) =>
+        lateSend.menuIds.has(menuId) &&
+        (lateSend.stationIds === undefined ||
+          stationId === undefined ||
+          lateSend.stationIds.has(stationId)),
+    )
+  );
+}
+
+/** The stations `late` asks, each with the latest stop among its dishes; no station: its period. */
+async function lateStations(tx: Transaction, late: readonly LateDish[]) {
+  const ids = [...new Set(late.flatMap(({ stationId }) => stationId ?? []))];
+  const names = new Map(
+    ids.length === 0
+      ? []
+      : (
+          await tx
+            .select({ id: kitchenStations.id, name: kitchenStations.name })
+            .from(kitchenStations)
+            .where(inArray(kitchenStations.id, ids))
+        ).map(({ id, name }) => [id, name]),
+  );
+  const stations = new Map<
+    string | null,
+    { stationId: string | null; name: string; stoppedAt: string | null; menuItemIds: string[] }
+  >();
+  for (const { stationId = null, menuItemId, periodName, stoppedAt } of late) {
+    const held = stations.get(stationId);
+    if (held === undefined) {
+      const name = stationId === null ? periodName : names.get(stationId)!;
+      stations.set(stationId, { stationId, name, stoppedAt, menuItemIds: [menuItemId] });
+      continue;
+    }
+    if (!held.menuItemIds.includes(menuItemId)) held.menuItemIds.push(menuItemId);
+    if (stoppedAt !== null && (held.stoppedAt === null || stoppedAt > held.stoppedAt))
+      held.stoppedAt = stoppedAt;
+  }
+  return [...stations.values()];
 }
 
 export function lateDishesQuestion(
@@ -60,7 +130,7 @@ export function lateDishesQuestion(
 }
 
 /**
- * Refuses `menu_period.ended` unless `lateSend` confirms every menu of `late`, naming `lineIds`
+ * Refuses `menu_period.ended` unless `lateSend` covers every dish of `late`, naming `lineIds`
  * when stored lines are being sent; otherwise the person recorded as confirming.
  */
 export async function confirmLateDishes(
@@ -72,10 +142,10 @@ export async function confirmLateDishes(
 ): Promise<string> {
   const needsManager = await VENUE_SERVICE.readLateSendNeedsManager(tx, departmentId);
   if (!coversLateDishes(lateSend, late)) {
-    throw new AppError(
-      "menu_period.ended",
-      lateDishesQuestion(departmentId, late, needsManager, lineIds),
-    );
+    throw new AppError("menu_period.ended", {
+      ...lateDishesQuestion(departmentId, late, needsManager, lineIds),
+      stations: await lateStations(tx, late),
+    });
   }
   return lateSend.confirm(tx, needsManager);
 }
@@ -129,8 +199,11 @@ interface LateUnsentDish {
   periodId: string | null;
   periodName: string;
   stationId?: string;
+  stoppedAt: string | null;
   noPreparation?: true;
 }
+/** A late dish the last-orders rule did not place, with the service its period ran in. */
+type EndedDish = Omit<LateUnsentDish, "stoppedAt"> & { lastOrders: LastOrderService | undefined };
 type LineContext = Awaited<ReturnType<typeof VENUE_SERVICE.listLineContexts>>[number];
 
 async function judgeLateUnsent(
@@ -208,7 +281,7 @@ async function judgeLateUnsent(
     }
   }
   const cutoffLate: LateUnsentDish[] = [];
-  const ended: LateUnsentDish[] = [];
+  const ended: EndedDish[] = [];
   const unplaced: { line: (typeof pending)[number]; context: LineContext }[] = [];
   for (const line of pending) {
     const context = contextOf.get(line.lineId);
@@ -221,6 +294,12 @@ async function judgeLateUnsent(
           menuId: context.menuId,
           menuItemId: context.menuItemId,
           ...decision.run,
+          stoppedAt: stopInstant(
+            settings.get(context.departmentId)!,
+            decision.run,
+            decision.route,
+            now,
+          ),
           ...(decision.route.kind === "station"
             ? { stationId: decision.route.stationId }
             : { noPreparation: true }),
@@ -230,7 +309,13 @@ async function judgeLateUnsent(
     if (service.orderableMenuIds.includes(context.menuId)) continue;
     const period = periodOf.get(context.menuId);
     if (period === undefined) unplaced.push({ line, context });
-    else ended.push({ ...line, ...period, menuItemId: context.menuItemId });
+    else
+      ended.push({
+        ...line,
+        ...period,
+        menuItemId: context.menuItemId,
+        lastOrders: service.lastOrders,
+      });
   }
   ended.push(...(await unplacedLateDishes(tx, orderId, service, unplaced, now)));
   const dishes =
@@ -279,11 +364,17 @@ async function judgeLateUnsent(
           routing,
         );
   const late = [...cutoffLate];
-  for (const dish of stopped) {
+  for (const { lastOrders, ...dish } of stopped) {
     const maker = legacyMakers?.get(dish.lineId);
     const route = maker?.kind === "made" ? maker.route : undefined;
     late.push({
       ...dish,
+      stoppedAt: endedStop(
+        lastOrders,
+        dish.periodId,
+        route?.kind === "station" ? route.stationId : undefined,
+        now,
+      ),
       ...(route?.kind === "no_preparation"
         ? { noPreparation: true }
         : { stationId: route?.stationId }),
@@ -314,12 +405,12 @@ async function unplacedLateDishes(
     context: LineContext;
   }[],
   now: Date,
-): Promise<LateUnsentDish[]> {
+): Promise<EndedDish[]> {
   const services = new Map<string, DepartmentServiceOf | null>([
     [orderService.departmentId, orderService],
   ]);
   let storedToday: boolean | undefined;
-  const late: LateUnsentDish[] = [];
+  const late: EndedDish[] = [];
   for (const { line, context } of unplaced) {
     if (!services.has(context.departmentId))
       services.set(
@@ -336,6 +427,7 @@ async function unplacedLateDishes(
       menuItemId: context.menuItemId,
       periodId: ownPeriod?.periodId ?? null,
       periodName: ownPeriod?.periodName ?? context.menuName,
+      lastOrders: own?.lastOrders,
     });
   }
   return late;

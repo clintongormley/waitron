@@ -379,15 +379,15 @@ an earlier business day and never parked or sent shows **Last orders have ended*
 sent: at a table, **Remove** takes it off and **Keep** leaves it in the order unsent, and at the
 counter you can take payment only once it is removed.
 
-A dish sent after its period ended earlier the same business day, once the station agreed, carries a mark
-with its period's name. On its station ticket a line above it reads `** AFTER LUNCH — AGREED **`.
+A dish sent after its period ended earlier the same business day, once the station agreed, carries a mark.
+On its station ticket a line above it reads `** AFTER LAST ORDERS — AGREED **`.
 A divider ends that run before the next unmarked dish; a new group or station heading also ends it.
-On the station screen, the card shows **After Lunch — agreed** above it.
+On the station screen, the card shows **After last orders — agreed** above it.
 A dish sent without asking anyone, such as when a saved counter bill is paid or a bill moves to a
-table, carries the mark without "agreed": `** AFTER LUNCH **` and **After Lunch**.
+table, carries the mark without "agreed": `** AFTER LAST ORDERS **` and **After last orders**.
 
 Each department sets whether sending such a dish needs a manager, or a manager's PIN, with
-**Manager's PIN to send after a period ends** under **Courses and stations** on its **Service**
+**Manager's PIN to send after last orders** under **Courses and stations** on its **Service**
 tab in the dashboard. Off, anyone who can send confirms with the station. When it is on and the
 person sending is not a manager, the till asks for a manager's PIN after **Station agreed**.
 

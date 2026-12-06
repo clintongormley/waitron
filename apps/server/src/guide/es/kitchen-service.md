@@ -417,15 +417,15 @@ pedidos** y no se puede enviar: en una mesa, **Quitar** lo quita y **Dejar** lo 
 sin enviar, y en el mostrador solo puedes cobrar cuando lo has quitado.
 
 Un plato enviado después de que su periodo acabara antes en el mismo día de servicio, una vez que la
-estación lo ha aceptado, lleva una marca con el nombre de su periodo. En su comanda de estación, una
-línea encima dice `** TRAS ALMUERZO — ACEPTADO **`. En el papel, una línea separadora termina ese
+estación lo ha aceptado, lleva una marca. En su comanda de estación, una
+línea encima dice `** TRAS LOS ÚLTIMOS PEDIDOS — ACEPTADO **`. En el papel, una línea separadora termina ese
 bloque antes del siguiente plato sin marca; un nuevo encabezado de grupo o estación también lo
-termina. En la pantalla de estación, la tarjeta muestra **Tras Almuerzo — aceptado** encima del plato.
+termina. En la pantalla de estación, la tarjeta muestra **Tras los últimos pedidos — aceptado** encima del plato.
 Un plato enviado sin preguntar a nadie, por ejemplo al cobrar una cuenta guardada del mostrador o al
-pasar una cuenta a una mesa, lleva la marca sin «aceptado»: `** TRAS ALMUERZO **` y **Tras Almuerzo**.
+pasar una cuenta a una mesa, lleva la marca sin «aceptado»: `** TRAS LOS ÚLTIMOS PEDIDOS **` y **Tras los últimos pedidos**.
 
 Cada departamento fija si enviar un plato así necesita un encargado, o el PIN de un encargado,
-con **PIN de encargado para enviar tras acabar el periodo** en **Orden de platos y estaciones**, en su pestaña
+con **PIN de encargado para enviar tras los últimos pedidos** en **Orden de platos y estaciones**, en su pestaña
 **Servicio** del panel. Desactivado, quien puede enviar lo confirma con la estación. Si está activado y
 quien envía no es encargado, la caja pide el PIN de un encargado tras **La estación acepta**.
 

@@ -2,6 +2,7 @@ import {
   CORE_MIGRATIONS,
   kitchenStations,
   menuPeriods,
+  menus,
   type Transaction,
   withTransaction,
 } from "@waitron/db";
@@ -247,6 +248,37 @@ it("treats a run with no offsets as every station stopping at its end", () =>
       stopped: true,
       route: { kind: "station", stationId: v.kitchen },
     });
+  }));
+
+it("applies the rule, and lastOrdersFor answers it, when no period has last orders", () =>
+  withTransaction(suite.db, async (tx) => {
+    const v = await mealtimes(tx);
+    await lunchOnly(v);
+    const at = new Date("2026-10-05T15:00:00+02:00");
+    expect(await v.decide(at)).toMatchObject({
+      stopped: true,
+      route: { kind: "station", stationId: v.kitchen },
+    });
+    expect(await (await routingAt(tx, at)).lastOrdersFor(v.departmentId)).toMatchObject({
+      departmentId: v.departmentId,
+      runs: [
+        { periodId: v.lunch, offsets: [] },
+        { periodId: v.dinner, offsets: [] },
+      ],
+    });
+  }));
+
+it("counts only an active menu as selling a dish", () =>
+  withTransaction(suite.db, async (tx) => {
+    const v = await mealtimes(tx);
+    const [{ menuId }] = (await tx
+      .select({ menuId: menuPeriods.menuId })
+      .from(menuPeriods)
+      .where(eq(menuPeriods.id, v.dinner))) as [{ menuId: string }];
+    const resolver = await routingAt(tx, new Date("2026-10-05T14:00:00+02:00"));
+    expect((await resolver.productsSoldIn([menuId])).size).toBeGreaterThan(0);
+    await tx.update(menus).set({ active: false }).where(eq(menus.id, menuId));
+    expect(await resolver.productsSoldIn([menuId])).toEqual(new Set());
   }));
 
 it("gives each dish of the worked example its stop and the station it then asks", () =>

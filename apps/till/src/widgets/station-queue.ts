@@ -167,10 +167,8 @@ function mixedHeld(card: KitchenCard): boolean {
   );
 }
 
-function afterPeriodWords(item: StationQueueItem & { afterPeriod: string }): string {
-  return t(
-    item.afterPeriodUnasked ? "station.after_period_unasked" : "station.after_period",
-  ).replace("{period}", () => item.afterPeriod);
+function afterPeriodWords(item: StationQueueItem): string {
+  return t(item.afterPeriodUnasked ? "station.after_period_unasked" : "station.after_period");
 }
 
 /**
@@ -574,9 +572,7 @@ export class TillStationQueue extends LitElement {
         first.afterPeriod !== undefined &&
         (previous?.afterPeriod !== first.afterPeriod ||
           previous.afterPeriodUnasked !== first.afterPeriodUnasked)
-          ? html`<li class="after-period" data-after-period>
-              ${afterPeriodWords({ ...first, afterPeriod: first.afterPeriod })}
-            </li>`
+          ? html`<li class="after-period" data-after-period>${afterPeriodWords(first)}</li>`
           : nothing;
       return html`${mark}
         <li>${row(members)}</li>`;

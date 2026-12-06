@@ -1,4 +1,5 @@
 import { ticketItemsWithBill } from "./testing/ticket-items-with-bill.js";
+import { KITCHEN_LATE_SEND_WORDS } from "./i18n/kitchen-late-send.js";
 import { readWholePortionLines } from "./order-portions.js";
 import { kitchenTicketWords } from "./i18n/kitchen-ticket.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -2547,7 +2548,8 @@ describe("A1378 MOVED follows station grouping and preserves portion boundaries"
     expect(reprinted.map((paper) => paper.filter((line) => / x BURG$/.test(line)))).toEqual([
       ["1 x BURG", "1 x BURG"],
     ]);
-    expect(reprinted[0]!.some((line) => line.includes("LUNCH"))).toBe(true);
+    const agreedMark = `** ${KITCHEN_LATE_SEND_WORDS.es.mark.toLocaleUpperCase("es")} **`;
+    expect(reprinted[0]!.includes(agreedMark)).toBe(true);
     let before = (await printedBy(grill)).length;
     await inTx(v, (tx) =>
       enqueueOrderKitchenNoteChange(tx, v.cfg, [p.tabId], { before: null, after: "Together" }),

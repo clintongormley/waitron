@@ -70,12 +70,8 @@ export async function readLastOrders(
   const none: LastOrdersState = { stations: [], menus: [], dishes: [], now: at.toISOString() };
   const { departmentId } = await VENUE_SERVICE.resolveZoneContext(tx, zoneId);
   const clock = await readVenueClock(tx);
-  const service = (
-    await VENUE_SERVICE.resolveDepartmentService(tx, departmentId, at, {
-      clock,
-      lastOrders: "always",
-    })
-  ).lastOrders;
+  const service = (await VENUE_SERVICE.resolveDepartmentService(tx, departmentId, at, { clock }))
+    .lastOrders;
   if (service === undefined || (await VENUE_SERVICE.closedZoneIdsAt(tx, at, [zoneId])).size > 0)
     return none;
   const { minute } = service;

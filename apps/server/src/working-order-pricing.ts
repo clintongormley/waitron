@@ -41,7 +41,12 @@ import {
   centsToDecimal,
 } from "@waitron/shared";
 import { setMenuALaCartePrices } from "@waitron/orders-sales/a-la-carte-price.js";
-import { lastOrderDishes, offeredKey, type LastOrdersDecision } from "@waitron/venue-service";
+import {
+  lastOrderDishes,
+  offeredKey,
+  stopInstant,
+  type LastOrdersDecision,
+} from "@waitron/venue-service";
 import { and, inArray, eq } from "drizzle-orm";
 import { closedZoneRefusal } from "./closed-zone-refusal.js";
 import { countsAsCourses } from "./counts-as-courses.js";
@@ -75,6 +80,7 @@ import {
   confirmLateDishes,
   coversLateDishes,
   endedPeriodMakers,
+  endedStop,
   lateDishesQuestion,
 } from "./working-order-late-send.js";
 import { takesExtras } from "@waitron/menu/src/unit-extras.js";
@@ -411,7 +417,10 @@ export async function priceOrderLines(
   // Dishes and extras added to sent dishes can be marked when their menu ended earlier today.
   const ended = new Map<(typeof requestedLines)[number], EndedMenu>();
   const periodOf = new Map<string, EndedMenu>();
-  const cutoffs = new Map<(typeof requestedLines)[number], LastOrdersDecision>();
+  const cutoffs = new Map<
+    (typeof requestedLines)[number],
+    LastOrdersDecision & { stoppedAt: string }
+  >();
   let alsoSold: ReadonlySet<string> = new Set();
   const marks = new Map<number, NonNullable<LineContextInput["late"]>>();
   const checked = (line: (typeof requestedLines)[number]) =>
@@ -469,7 +478,10 @@ export async function priceOrderLines(
         dishes,
         routing,
       ))
-        cutoffs.set(line, decision);
+        cutoffs.set(line, {
+          ...decision,
+          stoppedAt: stopInstant(settings!, decision.run, decision.route, at),
+        });
     }
     if (items.length > 0) {
       alsoSold = await VENUE_SERVICE.productsOfferedIn(
@@ -488,6 +500,7 @@ export async function priceOrderLines(
     periodId: string;
     periodName: string;
     stationId?: string;
+    stoppedAt: string | null;
   }[] = [];
   const endedDishes: { id: string; productId: string; periodId: string }[] = [];
   const versionOf = new Map(offers.menus.map((menu) => [menu.id, menu.versionId]));
@@ -529,6 +542,7 @@ export async function priceOrderLines(
             periodId,
             periodName,
             stationId: cutoff.route.stationId,
+            stoppedAt: cutoff.stoppedAt,
           });
       }
     } else if (
@@ -630,7 +644,14 @@ export async function priceOrderLines(
       (choice?.kind === "made" && choice.route.kind === "station"
         ? choice.route.stationId
         : undefined);
-    confirmations.push({ index, menuItemId: line.menuItemId, ...ended.get(line)!, stationId });
+    const stoppedAt = endedStop(service!.lastOrders, periodId, stationId, at);
+    confirmations.push({
+      index,
+      menuItemId: line.menuItemId,
+      ...ended.get(line)!,
+      stationId,
+      stoppedAt,
+    });
   }
   confirmations.sort((a, b) => a.index - b.index);
   if (closedZone !== undefined) {

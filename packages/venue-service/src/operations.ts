@@ -1146,7 +1146,6 @@ export async function menuState(
     zoneId,
     zone.departmentId,
     at,
-    "always",
   );
   const published = await zoneLiveDocuments(tx, zoneId);
   const ended = new Map(service.endedMenus.map((menu) => [menu.menuId, menu.periodName]));
@@ -1639,18 +1638,9 @@ export async function readZoneClosingStates(
 
 /** The department's service and the zone's own closure state at `at`, sharing one clock and
  *  one day plan between them. */
-async function zoneServiceState(
-  tx: Transaction,
-  zoneId: string,
-  departmentId: string,
-  at: Date,
-  lastOrders?: "always",
-) {
+async function zoneServiceState(tx: Transaction, zoneId: string, departmentId: string, at: Date) {
   const prepared = await readServiceDayPlan(tx, at);
-  const service = await resolveDepartmentService(tx, departmentId, at, {
-    ...prepared,
-    ...(lastOrders === undefined ? {} : { lastOrders }),
-  });
+  const service = await resolveDepartmentService(tx, departmentId, at, prepared);
   const zoneDay = await zoneClosureDays(tx, [zoneId], at, prepared);
   const zoneOpen = !closedZoneIdsIn(zoneDay).has(zoneId);
   return {

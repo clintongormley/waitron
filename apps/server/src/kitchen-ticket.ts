@@ -394,17 +394,10 @@ function wrapCue(text: string, stations: readonly string[], columns: number): st
   return lines;
 }
 
-function emitLateMark(
-  b: KitchenTicketBuilder,
-  item: KitchenTicketItem & { afterPeriod: string },
-  locale: string,
-): void {
+function emitLateMark(b: KitchenTicketBuilder, item: KitchenTicketItem, locale: string): void {
   const language = ticketLanguage(locale);
   const { mark, unaskedMark } = KITCHEN_LATE_SEND_WORDS[language];
-  const words = (item.afterPeriodUnasked ? unaskedMark : mark).replace(
-    "{period}",
-    () => item.afterPeriod,
-  );
+  const words = item.afterPeriodUnasked ? unaskedMark : mark;
   emitMarkedHeading(b, `** ${words.toLocaleUpperCase(language)} **`);
 }
 
@@ -439,7 +432,7 @@ function emitGrouped(
       (item.afterPeriod !== mark?.afterPeriod ||
         item.afterPeriodUnasked !== mark.afterPeriodUnasked)
     )
-      emitLateMark(b, { ...item, afterPeriod: item.afterPeriod }, locale);
+      emitLateMark(b, item, locale);
     mark = item.afterPeriod === undefined ? undefined : item;
     emitItem(b, item, columns, locale);
   }

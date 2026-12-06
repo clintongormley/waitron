@@ -85,6 +85,17 @@ declare module "@waitron/shared" {
       menuItemIds: string[];
       needsManager: boolean;
       workingOrderLineIds?: string[];
+      /**
+       * The stations the late dishes ask, each with the latest instant it stopped for one of them;
+       * `stationId` null groups dishes no station makes, under their period's name. `stoppedAt` is
+       * null when no dish of the group has a period that ran today.
+       */
+      stations: {
+        stationId: string | null;
+        name: string;
+        stoppedAt: string | null;
+        menuItemIds: string[];
+      }[];
     };
     "menu_period.invalid": {
       field: "staffMenuIds" | "colour" | "replacementPeriodId" | "floorPlanSetId" | "lastOrders";

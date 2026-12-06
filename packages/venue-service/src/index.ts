@@ -54,6 +54,7 @@ export * from "./routing-store.js";
 export {
   dishStopTimes,
   lastOrderDishes,
+  stopInstant,
   type DishStop,
   type LastOrdersDecision,
 } from "./last-orders.js";
