@@ -304,8 +304,10 @@ record the design as it stood before that choice.
   add a tip when taking a card payment." and a Save at the panel's bottom right. The setting itself
   does not change. Today tips and the "Use card providers' test accounts" switch are one form with
   one Save (`apps/dashboard/src/screens/payments-settings-panel.ts`, one read and save through
-  `apps/server/src/payments-provider-settings-routes.ts`); the plan splits them so each saves alone,
-  and checks that whoever may change tips today still may on Venue settings. The test-accounts
+  `apps/server/src/payments-provider-settings-routes.ts`); the plan splits them so each saves alone.
+  Venue settings opens with `venue.view` and the Payments box shows with `hardware.manage`, so no
+  default role loses the switch, and an edited or custom role holding `hardware.manage` without
+  `venue.view` does (watcher, 2026-12-06 10:45, Q2 (a); confirmed 15:18). The test-accounts
   switch does not move (Part 2).
 
 ## Part 6 — help (F29)
