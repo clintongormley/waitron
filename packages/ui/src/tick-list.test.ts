@@ -133,8 +133,10 @@ it("keeps both choices made before the list redraws", () => {
 
 it("leaves selection controls disabled while the caller is busy", () => {
   const list = mount(["ginger"], rows, true);
+  applyTokens(host);
   expect(list.bulk().disabled).toBe(true);
   expect(list.shown().every((box) => box.disabled)).toBe(true);
+  expect(getComputedStyle(list.shown()[0]!.closest("label")!).opacity).toBe("1");
 });
 
 it("shows the supplied message without a bulk control when there are no rows", () => {

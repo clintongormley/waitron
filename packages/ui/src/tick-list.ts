@@ -92,7 +92,10 @@ export const tickListStyles = css`
     margin: 0;
     accent-color: var(--wt-color-primary);
   }
-  .tick-list-rows label:has(input:disabled) {
+  .tick-list-rows label:has(:where(input:disabled)) {
+    cursor: default;
+  }
+  .tick-list-rows label[data-unavailable] {
     ${disabledStyles}
   }
   .tick-list-rows li,
@@ -111,26 +114,21 @@ export const tickListStyles = css`
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-sm);
   }
+  .tick-list-rows li:has(> small) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    column-gap: var(--wt-space-2);
+  }
+  .tick-list-rows li:has(> small) > label {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+  }
   .tick-list-rows small {
-    display: block;
+    grid-column: 2 / -1;
     padding-block-end: var(--wt-space-2);
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-sm);
-  }
-  @supports (grid-template-columns: subgrid) {
-    .tick-list-rows li:has(> small) {
-      display: grid;
-      grid-template-columns: auto minmax(0, 1fr) auto;
-      column-gap: var(--wt-space-2);
-    }
-    .tick-list-rows li:has(> small) > label {
-      display: grid;
-      grid-column: 1 / -1;
-      grid-template-columns: subgrid;
-    }
-    .tick-list-rows small {
-      grid-column: 2 / -1;
-    }
   }
   .tick-list .notice,
   .tick-list-count {
@@ -160,7 +158,7 @@ export function tickListRows(options: TickListRowsOptions): TemplateResult {
         const id = options.inputIdPrefix ? `${options.inputIdPrefix}${row.id}` : nothing;
         const descriptionId = `${options.inputIdPrefix ?? `${options.name}-`}${row.id}-description`;
         return html`<li>
-          <label>
+          <label ?data-unavailable=${row.disabled}>
             <input
               type="checkbox"
               id=${id}
