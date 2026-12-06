@@ -20,7 +20,7 @@ export const catalanAppearance = {
   "appearance.logo_dark_own": "Pantalles fosques: versió pròpia",
   "appearance.logo_dark_plate": "Pantalles fosques: sobre una base clara",
   "appearance.logo_print":
-    "Així s’imprimeix als rebuts de {width} mm dels departaments sense logotip propi per als rebuts.",
+    "Així s’imprimeix als rebuts de {width} mm dels departaments sense logotip propi per als rebuts.",
   "appearance.logo_print_blank": "Aquest logotip queda en blanc als rebuts de {width} mm.",
   "appearance.logo_print_failed": "No s’ha pogut mostrar com s’imprimeix el logotip.",
   "appearance.logo_print_retry": "Torna-ho a provar",
@@ -46,7 +46,7 @@ export const catalanAppearance = {
     "El 100 % és la mida estàndard de Waitron. Amb text més gran, els noms llargs ocupen més línies.",
   "appearance.text_size_spoken": "{n} per cent",
   "appearance.text_sizes":
-    "Text a les pantalles: petit {sm} px · normal {md} px · gran {lg} px · molt gran {xl} px",
+    "Text a les pantalles: petit {sm} px · normal {md} px · gran {lg} px · molt gran {xl} px",
   "appearance.text_size_standard": "{size} (estàndard)",
   "appearance.text.family": "Tipus de lletra",
   "appearance.text.size.sm": "Text petit",
@@ -274,7 +274,7 @@ export const valencianAppearance = {
   "appearance.logo_replace_name": "Substituïx el logotip",
   "appearance.logo_dark_replace_name": "Substituïx el logotip per a pantalles fosques",
   "appearance.logo_print":
-    "Així s’imprimix als rebuts de {width} mm dels departaments sense logotip propi per als rebuts.",
+    "Així s’imprimix als rebuts de {width} mm dels departaments sense logotip propi per als rebuts.",
   "appearance.logo_print_failed": "No s’ha pogut mostrar com s’imprimix el logotip.",
   "appearance.customer_menu_steps":
     "Obri una carta a {menus}, ves a Carta per al client i tria Estil.",
@@ -295,7 +295,7 @@ export const valencianAppearance = {
   "appearance.corners": "Cantons",
   "appearance.corners.round": "Arredonits",
   "appearance.text_sizes":
-    "Text a les pantalles: menut {sm} px · normal {md} px · gran {lg} px · molt gran {xl} px",
+    "Text a les pantalles: menut {sm} px · normal {md} px · gran {lg} px · molt gran {xl} px",
   "appearance.text.size.sm": "Text menut",
   "appearance.text_larger":
     "{name}: Waitron comprova mides més menudes que {size} px als punts de venda. Els noms llargs poden ocupar més línies o quedar tallats.",
