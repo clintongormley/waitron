@@ -270,6 +270,18 @@ const topics: { name: string; english: Strings; base: Strings; overrides?: Strin
     overrides: dashboardVenueSettings(regionalDashboardCatalogues["ca-ES-valencia"]),
   },
   {
+    name: "Catalan and Valencian dashboard Appearance",
+    english: dashboardAppearance(dashboardEnglish),
+    base: dashboardAppearance(regionalDashboardCatalogues["ca-ES"]),
+    overrides: dashboardAppearance(regionalDashboardCatalogues["ca-ES-valencia"]),
+  },
+  {
+    name: "Catalan and Valencian dashboard theme refusals",
+    english: dashboardThemeCodeText("en"),
+    base: dashboardThemeCodeText("ca-ES"),
+    overrides: dashboardThemeCodeText("ca-ES-valencia"),
+  },
+  {
     name: "Catalan and Valencian dashboard Languages and Translations",
     english: dashboardLanguageSettings(dashboardEnglish),
     base: dashboardLanguageSettings(regionalDashboardCatalogues["ca-ES"]),
@@ -282,6 +294,24 @@ const topics: { name: string; english: Strings; base: Strings; overrides?: Strin
     overrides: dashboardLanguageCodeText("ca-ES-valencia"),
   },
 ];
+
+function dashboardAppearance(strings: Strings): Strings {
+  return Object.fromEntries(
+    Object.entries(strings).filter(
+      ([key]) =>
+        key.startsWith("appearance.") ||
+        /^(form\.invalid_colour_code|image\.(add_logo|replace_logo|remove_logo|choose))$/.test(key),
+    ),
+  );
+}
+
+function dashboardThemeCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
+  return Object.fromEntries(
+    Object.entries(dashboardCodes).flatMap(([code, words]) =>
+      code.startsWith("theme.") && words[locale] !== undefined ? [[code, words[locale]]] : [],
+    ),
+  );
+}
 
 function dashboardLanguageSettings(strings: Strings): Strings {
   const sections = /^(venue_languages|content_languages|content_gaps|translations|suggestions)\./;

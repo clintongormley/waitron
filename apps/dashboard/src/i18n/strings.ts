@@ -1,3 +1,4 @@
+import { catalanAppearance, valencianAppearance } from "./strings/appearance.js";
 import { catalanBackupRecovery, valencianBackupRecovery } from "./strings/backup-recovery.js";
 import { catalanBackups, valencianBackups } from "./strings/backups.js";
 import { catalanDevices, valencianDevices } from "./strings/devices.js";
@@ -10732,6 +10733,7 @@ export const regionalDashboardCatalogues = {
     ...catalanPrinters,
     ...catalanVenueSettings,
     ...catalanLanguageSettings,
+    ...catalanAppearance,
   },
   "ca-ES-valencia": {
     ...valencianSignInAndShell,
@@ -10743,6 +10745,7 @@ export const regionalDashboardCatalogues = {
     ...valencianPrinters,
     ...valencianVenueSettings,
     ...valencianLanguageSettings,
+    ...valencianAppearance,
   },
 };
 
@@ -10751,5 +10754,6 @@ export const catalogues: Record<string, Partial<Record<StringKey, string>>> = {
   "en-GB": en,
   es,
   "es-ES": es,
+  ca: regionalDashboardCatalogues["ca-ES"],
   ...regionalDashboardCatalogues,
 };
