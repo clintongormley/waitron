@@ -29,6 +29,7 @@ export interface PartialCorrectionHistory {
   earlierLines: readonly {
     correctsLineId: string | null;
     vatRate: number;
+    lineTotal: number;
     lineGross: number | null;
   }[];
 }
@@ -41,8 +42,10 @@ interface Group {
 
 /**
  * The supplied split, checked against the correction's own total and lines, at the cent and
- * sorted by rate. Every amount is signed as filed: the total and each gross below zero, bases and
- * taxes at or below it.
+ * sorted by rate. Every amount is signed as filed: each dish row's gross below zero, its base at or
+ * below it. A row of gross above zero, base and unit price as a deduction line's negated, may stand
+ * beside them as a deduction reversed (`checkPartialCorrectionHistory` checks it is one); without
+ * one the total is below zero, with one of either sign.
  */
 export function checkPartialCorrectionBreakdown(
   total: string,
@@ -50,7 +53,9 @@ export function checkPartialCorrectionBreakdown(
   breakdown: readonly VatBreakdownLine[],
   wholeInvoice: boolean,
 ): VatBreakdownLine[] {
-  if (wholeInvoice || cents(total) >= 0 || lines.length === 0) refuse();
+  if (wholeInvoice || lines.length === 0) refuse();
+  let reverses = false;
+  let dishes = false;
   const sources = new Set<string>();
   const numbers = new Set<number>();
   const lineGroups = new Map<number, { base: number; gross: number }>();
@@ -68,15 +73,17 @@ export function checkPartialCorrectionBreakdown(
     numbers.add(line.lineNo);
     const base = cents(line.lineTotal);
     const gross = cents(line.lineGross);
+    const reversal = gross > 0;
     if (
-      base > 0 ||
-      gross >= 0 ||
-      base < gross ||
+      (reversal
+        ? base < 0 || base > gross || cents(line.unitPrice) > 0
+        : base > 0 || gross === 0 || base < gross || cents(line.unitPrice) < 0) ||
       thousandths(line.quantity) >= 0 ||
-      cents(line.unitPrice) < 0 ||
       (line.priceQuantity !== undefined && thousandths(line.priceQuantity) <= 0)
     )
       refuse();
+    reverses ||= reversal;
+    dishes ||= !reversal;
     const rate = basisPoints(line.vatRate);
     const group = lineGroups.get(rate) ?? { base: 0, gross: 0 };
     lineGroups.set(rate, { base: group.base + base, gross: group.gross + gross });
@@ -90,8 +97,6 @@ export function checkPartialCorrectionBreakdown(
     const atRate = lineGroups.get(checked.rate);
     if (
       atRate === undefined ||
-      checked.base > 0 ||
-      checked.tax > 0 ||
       atRate.base !== checked.base ||
       atRate.gross !== checked.base + checked.tax
     )
@@ -100,6 +105,8 @@ export function checkPartialCorrectionBreakdown(
     return checked;
   });
   if (
+    !dishes ||
+    (!reverses && cents(total) >= 0) ||
     lineGroups.size > 0 ||
     groups.reduce((sum, group) => sum + group.base + group.tax, 0) !== cents(total)
   )
@@ -128,7 +135,27 @@ export function checkPartialCorrectionHistory(
   breakdown: readonly VatBreakdownLine[],
   history: PartialCorrectionHistory,
 ): void {
-  const meal = mealOf(history);
+  const isDeduction = (id: string | null) => {
+    const line = id === null ? undefined : history.invoiceLines.get(id);
+    return line !== undefined && line.lineGross !== null && line.lineGross < 0;
+  };
+  const reversedEarlier = history.earlierLines.filter((row) => isDeduction(row.correctsLineId));
+  const reversals = lines.filter((line) => isDeduction(line.correctsLineId!));
+  for (const line of reversals) {
+    const source = history.invoiceLines.get(line.correctsLineId!)!;
+    if (
+      reversedEarlier.some((row) => row.correctsLineId === line.correctsLineId) ||
+      source.vatRate !== basisPoints(line.vatRate) ||
+      -thousandths(line.quantity) !== source.quantity ||
+      cents(line.lineTotal) !== -source.lineTotal ||
+      cents(line.lineGross!) !== -source.lineGross!
+    )
+      refuse();
+  }
+  const meal = mealOf(history, [
+    ...reversedEarlier.map((row) => row.correctsLineId!),
+    ...reversals.map((line) => line.correctsLineId!),
+  ]);
   // Per invoice line, the gross earlier corrections took; null when one stored none.
   const taken = new Map<string, number | null>(
     meal.taken.map((piece) => [piece.saleLineId, piece.gross]),
@@ -139,16 +166,19 @@ export function checkPartialCorrectionHistory(
       unlinkedRates.add(row.vatRate);
       continue;
     }
+    if (isDeduction(row.correctsLineId)) continue;
     const sum = taken.get(row.correctsLineId);
     taken.set(
       row.correctsLineId,
       sum === null || row.lineGross === null ? null : (sum ?? 0) - row.lineGross,
     );
   }
-  for (const line of lines) {
+  const dishes = lines.filter((line) => !reversals.includes(line));
+  for (const line of dishes) {
     const source = history.invoiceLines.get(line.correctsLineId!)!;
     const earlier = taken.get(line.correctsLineId!);
     if (source.lineGross === null || earlier === null) unusable();
+    if (cents(line.lineGross!) > 0) refuse();
     if (source.vatRate !== basisPoints(line.vatRate)) refuse();
     // Per correction, never cumulative: an amount correction's quantity is the scope shown, not units returned.
     if (-thousandths(line.quantity) > source.quantity) refuse();
@@ -176,13 +206,24 @@ export function checkPartialCorrectionHistory(
       gross: sum.gross - group.base - group.tax,
     });
   }
+  // An earlier version's reversal is in its split but took nothing from the dishes.
+  for (const row of reversedEarlier) {
+    const sum = prior.get(row.vatRate) ?? { base: 0, gross: 0 };
+    prior.set(row.vatRate, { base: sum.base + row.lineTotal, gross: sum.gross + row.lineGross! });
+  }
   for (const group of breakdown) {
     const rate = basisPoints(group.rate);
+    if (!dishes.some((line) => basisPoints(line.vatRate) === rate)) continue;
     const atRate = invoice.get(rate);
     if (unlinkedRates.has(rate) || atRate?.length !== 1) unusable();
     const original = atRate[0]!;
     const before = prior.get(rate) ?? { base: 0, gross: 0 };
-    const gross = -(cents(group.base) + cents(group.tax));
+    const reversed = reversals.filter((line) => basisPoints(line.vatRate) === rate);
+    const dishBase =
+      cents(group.base) - reversed.reduce((sum, line) => sum + cents(line.lineTotal), 0);
+    const gross =
+      reversed.reduce((sum, line) => sum + cents(line.lineGross!), 0) -
+      (cents(group.base) + cents(group.tax));
     // The original includes advances added back. The prior amounts sum advances and earlier corrections.
     const expected = correctionBaseAtRate(
       basisPointsToDecimal(rate),
@@ -197,7 +238,7 @@ export function checkPartialCorrectionHistory(
       centsToDecimal(gross),
     );
     if (
-      compareDecimal(expected, centsToDecimal(-cents(group.base))) !== 0 ||
+      compareDecimal(expected, centsToDecimal(-dishBase)) !== 0 ||
       before.gross + gross > original.base + original.tax
     )
       refuse();
@@ -207,9 +248,12 @@ export function checkPartialCorrectionHistory(
 /**
  * The invoice read as its meal, as `readCorrectionHistorySources` reads it for the calculator: what
  * a line stored below zero takes off at its rate is added back to the invoice's split, and what it
- * takes from the meal counts as taken already (`deductionsTaken`).
+ * takes from the meal, unless it is one of `reversed`, counts as taken already (`deductionsTaken`).
  */
-function mealOf(history: PartialCorrectionHistory): {
+function mealOf(
+  history: PartialCorrectionHistory,
+  reversed: readonly string[],
+): {
   offAtRate: Map<number, { base: number; tax: number }>;
   taken: TakenCents[];
 } {
@@ -240,11 +284,13 @@ function mealOf(history: PartialCorrectionHistory): {
           base: line.lineTotal,
           gross: line.lineGross!,
         })),
-      deductions.map(([, line]) => ({
-        rate: line.vatRate,
-        base: line.lineTotal,
-        gross: line.lineGross!,
-      })),
+      deductions
+        .filter(([id]) => !reversed.includes(id))
+        .map(([, line]) => ({
+          rate: line.vatRate,
+          base: line.lineTotal,
+          gross: line.lineGross!,
+        })),
     ),
   };
 }

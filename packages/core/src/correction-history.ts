@@ -48,7 +48,11 @@ import "./errors.js";
 type InvoiceLine = typeof saleLines.$inferSelect;
 
 export type CorrectionPreview = CorrectionAmountPreview &
-  Omit<Extract<CorrectionAdmission, { eligible: true }>, "eligible"> & { lines: RecordSaleLine[] };
+  Omit<Extract<CorrectionAdmission, { eligible: true }>, "eligible"> & {
+    lines: RecordSaleLine[];
+    /** The correction's total as filed: minus `gross`, plus each deduction line it reverses. */
+    total: Decimal;
+  };
 
 /** Asks for a full invoice's corrective, which only a caller that files one may do; with
  * `"as_admitted"`, for whichever kind the regime's admission says the invoice takes. */
@@ -84,18 +88,26 @@ export async function previewCorrectionAmounts(
   selection: CorrectionSelection,
   kind: FullInvoiceCorrection = {},
 ): Promise<CorrectionPreview> {
-  const { admission, full, history, invoiceLines, partsTaken } = await admittedHistory(
-    tx,
-    backend,
-    saleId,
-    issuingNodeId,
-    kind,
-  );
+  const { admission, full, history, invoiceLines, partsTaken, standingDeductions } =
+    await admittedHistory(tx, backend, saleId, issuingNodeId, kind, selection.backOut === true);
+  if (selection.backOut && standingDeductions.length === 0) {
+    throw new AppError("sale.correction_amount_invalid", {});
+  }
   const preview = allocateCorrectionAmounts(history, selection);
+  const dishes = correctionLinesFor(invoiceLines, preview.allocations, partsTaken);
+  const reversals = selection.backOut
+    ? standingDeductions.map((line, index) => reversalOf(line, dishes.length + index + 1))
+    : [];
   return {
     ...preview,
     original: admission.original,
-    lines: correctionLinesFor(invoiceLines, preview.allocations, partsTaken),
+    lines: [...dishes, ...reversals],
+    total: centsToDecimal(
+      reversals.reduce(
+        (sum, line) => sum + decimalToCents(decimal(line.lineGross!)),
+        -decimalToCents(preview.gross),
+      ),
+    ),
     ...(full && { fullInvoice: true as const }),
   };
 }
@@ -208,6 +220,7 @@ async function admittedHistory(
   invoiceId: SaleId,
   issuingNodeId: NodeId,
   kind: FullInvoiceCorrection,
+  backOut = false,
 ) {
   await refuseCreditCorrection(tx, invoiceId);
   const saleId = await correctionTargetFor(tx, invoiceId);
@@ -231,7 +244,11 @@ async function admittedHistory(
     requireSupportedCorrection(stored.sale.counterpartyTaxId, saleId);
   }
   await refuseMovedFigures(tx, backend, [stored.sale, ...stored.corrections]);
-  return { admission, full, ...(await readCorrectionHistorySources(tx, saleId, stored)) };
+  return {
+    admission,
+    full,
+    ...(await readCorrectionHistorySources(tx, saleId, stored, backOut)),
+  };
 }
 
 /**
@@ -302,12 +319,14 @@ export async function refuseMovedFigures(
  * invoice's stored lines, its and its earlier corrections' stored figures, and, by invoice line,
  * the cents those corrections took off a divided set menu's part. `taken` holds the pieces of
  * `history.consumed` that its deduction lines took off the meal. `stored`, when given, is what
- * `readStored` read of `saleId` in this transaction.
+ * `readStored` read of `saleId` in this transaction. A deduction line an earlier correction reversed
+ * takes nothing; with `backOut`, neither does any other, and those are `standingDeductions`.
  */
 export async function readCorrectionHistorySources(
   tx: Transaction,
   saleId: SaleId,
   stored?: StoredHistory,
+  backOut = false,
 ): Promise<{
   history: CorrectionAmountHistory;
   invoiceLines: InvoiceLine[];
@@ -315,6 +334,7 @@ export async function readCorrectionHistorySources(
   partsTaken: Map<string, number>;
   figures: VersionFigures[];
   taken: CorrectionAmountHistory["consumed"];
+  standingDeductions: InvoiceLine[];
 }> {
   const { sale, corrections, earlierLines } = stored ?? (await readStored(tx, saleId));
 
@@ -356,7 +376,18 @@ export async function readCorrectionHistorySources(
   }
 
   const meal = lines.filter((line) => line.advanceRole !== "deduction");
-  const { vatBreakdown, taken: deducted } = mealView(sale.vatBreakdown, meal, lines);
+  const deductions = lines.filter((line) => line.advanceRole === "deduction");
+  const reversesDeduction = (line: { correctsLineId: string | null }) =>
+    deductions.some((deduction) => deduction.id === line.correctsLineId);
+  const standingDeductions = deductions.filter(
+    (deduction) => !earlierLines.some((line) => line.correctsLineId === deduction.id),
+  );
+  const { vatBreakdown, taken: deducted } = mealView(
+    sale.vatBreakdown,
+    meal,
+    deductions,
+    backOut ? [] : standingDeductions,
+  );
   const taken = deducted.map((piece) => ({
     saleLineId: piece.saleLineId,
     rate: basisPointsToDecimal(piece.rate),
@@ -376,13 +407,15 @@ export async function readCorrectionHistorySources(
     vatBreakdown,
     consumed: [
       ...taken,
-      ...earlierLines.map((line) => ({
-        saleLineId: line.correctsLineId!,
-        rate: basisPointsToDecimal(line.vatRate),
-        gross: centsToDecimal(-line.lineGross!),
-        base: centsToDecimal(-line.lineTotal),
-        tax: centsToDecimal(line.lineTotal - line.lineGross!),
-      })),
+      ...earlierLines
+        .filter((line) => !reversesDeduction(line))
+        .map((line) => ({
+          saleLineId: line.correctsLineId!,
+          rate: basisPointsToDecimal(line.vatRate),
+          gross: centsToDecimal(-line.lineGross!),
+          base: centsToDecimal(-line.lineTotal),
+          tax: centsToDecimal(line.lineTotal - line.lineGross!),
+        })),
     ],
   };
   const partsTaken = new Map<string, number>();
@@ -398,21 +431,23 @@ export async function readCorrectionHistorySources(
     partsTaken,
     figures: [sale, ...corrections],
     taken,
+    standingDeductions,
   };
 }
 
 /**
  * The invoice as the allocator reads it: an invoice that takes advances off holds its meal, at
  * each rate its stored split plus what its deduction lines take off, and each deduction is
- * something already taken from the meal (`deductionsTaken`). A rate only a deduction line holds
- * drops out, and must then net to nothing. An invoice with no deduction line reads as stored.
+ * something already taken from the meal (`deductionsTaken`) when it is one of `taking`. A rate only
+ * a deduction line holds drops out, and must then net to nothing. An invoice with no deduction line
+ * reads as stored.
  */
 function mealView(
   stored: readonly { rate: string; base: string; tax: string }[],
   meal: readonly InvoiceLine[],
-  lines: readonly InvoiceLine[],
+  deductions: readonly InvoiceLine[],
+  taking: readonly InvoiceLine[],
 ): { vatBreakdown: CorrectionAmountHistory["vatBreakdown"]; taken: TakenCents[] } {
-  const deductions = lines.filter((line) => line.advanceRole === "deduction");
   if (deductions.length === 0) {
     return {
       vatBreakdown: stored.map((group) => ({
@@ -449,13 +484,28 @@ function mealView(
       base: line.lineTotal,
       gross: line.lineGross!,
     })),
-    deductions.map((line) => ({
+    taking.map((line) => ({
       rate: line.vatRate,
       base: line.lineTotal,
       gross: line.lineGross!,
     })),
   );
   return { vatBreakdown, taken };
+}
+
+/** The deduction line `line` reversed whole: its own figures negated. */
+function reversalOf(line: InvoiceLine, lineNo: number): RecordSaleLine {
+  return {
+    ...storedLineFacts(line),
+    lineNo,
+    quantity: thousandthsToDecimal(-line.quantity),
+    lineTotal: centsToDecimal(-line.lineTotal),
+    lineGross: centsToDecimal(-line.lineGross!),
+    listGross: null,
+    parentLineNo: null,
+    correctsLineId: line.id,
+    setMenuPart: null,
+  } satisfies Required<RecordSaleLine>;
 }
 
 /**

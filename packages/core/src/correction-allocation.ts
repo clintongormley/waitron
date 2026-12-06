@@ -51,6 +51,9 @@ export interface CorrectionSelection {
   gross: Decimal;
   lineIds?: readonly string[];
   lineAmounts?: Readonly<Record<string, number>>;
+  /** Reverses whole every deduction line no earlier version reversed, so the meal is read without
+   * them; `gross` is still what comes off the dishes. */
+  backOut?: true;
 }
 
 export function allocateCorrectionAmounts(
