@@ -184,8 +184,19 @@ export const printerListStyles = css`
       --wt-focus-offset: -2px;
     }
   }
+  [data-test="jobs-table"]:not([wrap-to-fit])::part(job-actions) {
+    flex-wrap: wrap;
+    max-inline-size: calc(7 * var(--wt-space-6));
+  }
+  [data-test="jobs-table"]:not([wrap-to-fit])::part(job-failed) {
+    display: inline-block;
+  }
+  [data-test="jobs-table"]:not([wrap-to-fit])::part(job-failed),
+  [data-test="jobs-table"]:not([wrap-to-fit])::part(job-reason) {
+    max-inline-size: calc(6 * var(--wt-space-6));
+  }
   [data-test="jobs-table"][wrap-to-fit]::part(column-status) {
-    min-inline-size: 184px;
+    min-inline-size: calc(5 * var(--wt-space-6) + var(--wt-space-5));
   }
   [data-test="jobs-table"][wrap-to-fit]::part(column-attempts),
   [data-test="jobs-table"][wrap-to-fit]::part(column-queued),

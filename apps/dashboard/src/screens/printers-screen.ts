@@ -416,8 +416,6 @@ export class PrintersScreen extends LitElement {
         border-radius: var(--wt-radius-sm);
         padding: 0 var(--wt-space-2);
         font-size: var(--wt-font-size-sm);
-      }
-      [data-test="agents-table"]::part(printer-provenance) {
         white-space: nowrap;
       }
       wt-data-table::part(discovered-details) {
@@ -1267,8 +1265,14 @@ export class PrintersScreen extends LitElement {
   });
 
   @state() private queueWraps = false;
-  readonly #queueLayout = new ResizeObserver(([entry]) => {
-    this.queueWraps = entry!.contentRect.width < 440;
+  #queueLayoutFrame = 0;
+  readonly #queueLayout = new ResizeObserver(() => {
+    if (this.#queueLayoutFrame !== 0) return;
+    // Changing the Queue can resize the screen during the observer's delivery.
+    this.#queueLayoutFrame = requestAnimationFrame(() => {
+      this.#queueLayoutFrame = 0;
+      this.queueWraps = this.clientWidth < 440;
+    });
   });
 
   override connectedCallback(): void {
@@ -1318,6 +1322,8 @@ export class PrintersScreen extends LitElement {
 
   override disconnectedCallback(): void {
     this.#queueLayout.disconnect();
+    cancelAnimationFrame(this.#queueLayoutFrame);
+    this.#queueLayoutFrame = 0;
     this.profileAssignment = null;
     this.#deleteDialog.close();
     this.#closeEveryStation();

@@ -1582,9 +1582,12 @@ describe("the Printers tab at phone width", () => {
     const bar = tabs.querySelector<HTMLElement>('[role="tablist"]')!;
     const agentsTab = tabs.querySelector<HTMLElement>('[data-key="agents"]')!;
     expect.soft(agentsTab.querySelector(".label > span")!.textContent).toBe("Agentes");
-    expect(agentsTab.getBoundingClientRect().right).toBeLessThanOrEqual(
-      bar.getBoundingClientRect().right,
-    );
+    const visible = bar.getBoundingClientRect();
+    for (const tab of bar.querySelectorAll('[role="tab"]')) {
+      const bounds = tab.getBoundingClientRect();
+      expect(bounds.left).toBeGreaterThanOrEqual(visible.left);
+      expect(bounds.right).toBeLessThanOrEqual(visible.right);
+    }
   });
 
   it.each([
@@ -1700,6 +1703,11 @@ describe("the Print queue tab at phone width", () => {
       const { innerWidth, innerHeight } = window;
       const previous = currentLocale();
       const font = await loadPhoneFont();
+      const resizeErrors: string[] = [];
+      const recordResizeError = (event: ErrorEvent) => {
+        if (event.message.startsWith("ResizeObserver loop")) resizeErrors.push(event.message);
+      };
+      window.addEventListener("error", recordResizeError);
       try {
         setLocale(locale);
         await page.viewport(390, 844);
@@ -1718,11 +1726,15 @@ describe("the Print queue tab at phone width", () => {
         await flush(el);
         await selectTab(el, "queue");
         const table = q(el, "[data-test=jobs-table]")!.shadowRoot!;
+        const date = document.createRange();
+        date.selectNodeContents(table.querySelector("tbody tr [part=job-date]")!);
+        expect.soft(date.getClientRects()).toHaveLength(1);
         const scroll = table.querySelector<HTMLElement>(".scroll")!;
         const status = q(el, "[data-test=job-status-j1]")!.closest("td")!;
         const frame = scroll.getBoundingClientRect();
         expect(frame.right).toBeLessThanOrEqual(390);
         expect(scroll.scrollLeft).toBe(0);
+        expect.soft(resizeErrors).toEqual([]);
         expect.soft(status.getBoundingClientRect().right).toBeLessThanOrEqual(frame.right);
         const details = q(el, "[data-test=job-send-attempts-j1]")!;
         expect.soft(details.getBoundingClientRect().width).toBeGreaterThanOrEqual(160);
@@ -1735,6 +1747,7 @@ describe("the Print queue tab at phone width", () => {
           expect(bounds.right).toBeLessThanOrEqual(frame.right);
         }
       } finally {
+        window.removeEventListener("error", recordResizeError);
         document.fonts.delete(font);
         setLocale(previous);
         await page.viewport(innerWidth, innerHeight);
@@ -1743,28 +1756,44 @@ describe("the Print queue tab at phone width", () => {
   );
 });
 
-it("keeps the Queue date on one line at desktop width", async () => {
-  const { innerWidth, innerHeight } = window;
-  await page.viewport(900, 844);
-  onTestFinished(() => page.viewport(innerWidth, innerHeight));
-  const { el, host } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
-    api: stubApi(),
-  });
-  const font = await loadPhoneFont();
-  onTestFinished(() => {
-    document.fonts.delete(font);
-  });
-  host.style.setProperty("--wt-font-family", PHONE_FONT);
-  await flush(el);
-  await selectTab(el, "queue");
+it.each(["es-ES", "ca-ES"])(
+  "shows both Queue actions on a 1440 px dashboard in %s",
+  async (locale) => {
+    const { innerWidth, innerHeight } = window;
+    const previous = currentLocale();
+    setLocale(locale);
+    await page.viewport(1440, 960);
+    onTestFinished(async () => {
+      setLocale(previous);
+      await page.viewport(innerWidth, innerHeight);
+    });
+    const { el, host } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
+      api: stubApi({
+        listRecentJobs: vi
+          .fn()
+          .mockResolvedValue([{ ...jobs[0]!, lastError: "print_job.could_not_connect" }, jobs[1]!]),
+      }),
+    });
+    const font = await loadPhoneFont();
+    onTestFinished(() => {
+      document.fonts.delete(font);
+    });
+    host.style.setProperty("--wt-font-family", PHONE_FONT);
+    // The dashboard shell leaves the Queue 1,060 px of a 1,440 px window.
+    el.style.maxInlineSize = "1060px";
+    await flush(el);
+    await selectTab(el, "queue");
 
-  const table = q(el, "[data-test=jobs-table]")!.shadowRoot!;
-  const queued = table.querySelector("tbody tr td:nth-child(5)")!;
-  expect(queued.textContent?.trim()).toContain(":");
-  const date = document.createRange();
-  date.selectNodeContents(queued.querySelector("span") ?? queued);
-  expect(date.getClientRects()).toHaveLength(1);
-});
+    const table = q(el, "[data-test=jobs-table]")!;
+    expect(table.hasAttribute("wrap-to-fit")).toBe(false);
+    const frame = table.shadowRoot!.querySelector(".scroll")!.getBoundingClientRect();
+    for (const action of ["view-job-j2", "resend-job-j2"]) {
+      expect
+        .soft(q(el, `[data-test=${action}]`)!.getBoundingClientRect().right)
+        .toBeLessThanOrEqual(frame.right);
+    }
+  },
+);
 
 describe("the Agents tab at phone width", () => {
   const phoneAgents: PrintAgentRow[] = [
