@@ -10454,3 +10454,16 @@ test("search text keeps a 16px minimum and follows doubled browser text", async 
     else document.documentElement.setAttribute("style", rootStyle);
   }
 });
+
+test("reaches past its container's sides by the page's table bleed, and sits flush without one", async () => {
+  const box = await mount(
+    '<div style="width: 300px; margin-inline: 20px"><wt-data-table aria-label="Rows"></wt-data-table></div>',
+  );
+  const table = box.querySelector("wt-data-table")!;
+  const outer = box.getBoundingClientRect();
+  expect(table.getBoundingClientRect().left).toBe(outer.left);
+  expect(table.getBoundingClientRect().width).toBe(300);
+  box.style.setProperty("--wt-table-bleed-inline", "4px");
+  expect(table.getBoundingClientRect().left).toBe(outer.left - 4);
+  expect(table.getBoundingClientRect().width).toBe(308);
+});

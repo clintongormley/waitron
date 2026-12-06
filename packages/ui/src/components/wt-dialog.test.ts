@@ -7,6 +7,7 @@ import { setHelpMode } from "../help-mode.js";
 import { WtDialog } from "./wt-dialog.js";
 import type { WtHelpTooltip } from "./wt-help-tooltip.js";
 import "./wt-button.js";
+import "./wt-data-table.js";
 import "./wt-help-tooltip.js";
 import "./wt-form-actions.js";
 import "./wt-input.js";
@@ -3367,4 +3368,19 @@ test("returns quiet pointer focus when a dialog closes before the dialog above i
   await closeReportsDelivered();
   expect(deepActiveElement()).toBe(opener);
   expect(opener.matches(":focus-visible")).toBe(false);
+});
+
+test("keeps a table inside its own padding where the page lets tables reach past its margin", async () => {
+  const el = (await mount(`<wt-dialog heading="Pick a customer">
+    <p>Customers</p>
+    <wt-data-table aria-label="Customers"></wt-data-table>
+  </wt-dialog>`)) as WtDialog;
+  host.style.setProperty("--wt-table-bleed-inline", "4px");
+  el.open = true;
+  await el.updateComplete;
+  const text = el.querySelector("p")!.getBoundingClientRect();
+  const table = el.querySelector("wt-data-table")!.getBoundingClientRect();
+  expect(table.width).toBeGreaterThan(0);
+  expect(table.left).toBe(text.left);
+  expect(table.right).toBe(text.right);
 });
