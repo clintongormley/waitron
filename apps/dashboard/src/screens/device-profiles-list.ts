@@ -28,6 +28,10 @@ export const deviceProfilesListStyles = [
       display: block;
       overflow-wrap: anywhere;
     }
+
+    :host(:not([phone-rows])) wt-data-table::part(profile-identity) {
+      white-space: nowrap;
+    }
   `,
 ];
 
@@ -253,7 +257,9 @@ function profileColumns(context: DeviceProfilesList): DataTableColumn<DeviceProf
       searchValue: (profile) => profile.name,
       sortValue: (profile) => profile.name,
       cell: (profile) => {
-        const name = html`<span part="profile-line" data-test=${`profile-name-${profile.id}`}
+        const name = html`<span
+          part="profile-line profile-identity"
+          data-test=${`profile-name-${profile.id}`}
           >${profile.name}</span
         >`;
         if (!context.phone) return name;
@@ -279,7 +285,7 @@ function profileColumns(context: DeviceProfilesList): DataTableColumn<DeviceProf
       key: "formFactor",
       label: t("device_profiles.kind"),
       searchValue: (profile) => summary(profile).kind,
-      cell: (profile) => summary(profile).kind,
+      cell: (profile) => html`<span part="profile-identity">${summary(profile).kind}</span>`,
     },
     {
       key: "scope",
@@ -334,7 +340,7 @@ export function renderDeviceProfilesTable(context: DeviceProfilesList): Template
     .columns=${profileColumns(context)}
     .layoutHiddenColumns=${context.phone ? PHONE_HIDDEN : undefined}
     .rowCellParts=${() => "phone-row-cell"}
-    ?wrap-to-fit=${context.phone}
+    wrap-to-fit
     .rowKey=${(profile: DeviceProfile) => profile.id}
     .rowHref=${(profile: DeviceProfile) => `/device-profiles/profile/${encodePathSegment(profile.id)}`}
     .rowLinkDraggable=${false}

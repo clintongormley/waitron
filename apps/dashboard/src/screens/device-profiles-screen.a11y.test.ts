@@ -180,25 +180,26 @@ describe.each(["light", "dark"] as const)("device-profiles-screen a11y (%s theme
     await expectNoA11yViolations(host);
   });
 
-  it("keeps long profile cells on a single line and the menu in view on desktop", async () => {
+  it("fits long profile summaries on desktop while keeping the name and kind on one line", async () => {
     await page.viewport(1440, 900);
     onTestFinished(() => page.viewport(1280, 900));
     const names = [
       "Terrace by the garden",
       "Main dining room",
       "Private dining room",
-      "Bar by the entrance",
+      "Bar by the entrance and outside courtyard",
     ];
     const zones = names.map((name, i) => ({ id: `z${i}`, name, active: true, departmentId: "d1" }));
     const profile = {
       ...profiles[0]!,
-      name: "Restaurant and private dining room till",
+      name: "Restaurant and private dining room till by the courtyard",
       allowedZoneIds: zones.map(({ id }) => id),
       capabilities: [
         "take-orders",
         "take-cash",
         "integrated-card-payment",
         "print-receipt",
+        "open-cash-drawer",
         "clock-in",
       ],
     };
@@ -212,16 +213,25 @@ describe.each(["light", "dark"] as const)("device-profiles-screen a11y (%s theme
       },
       theme,
     );
-    host.style.width = "1080px";
+    host.style.width = "960px";
     const table = el.shadowRoot!.querySelector("wt-data-table")!;
     await expect
       .poll(() => table.shadowRoot!.querySelector("tbody tr")?.textContent)
       .toContain(names[3]);
     const scroll = table.shadowRoot!.querySelector<HTMLElement>(".scroll")!;
-    const scope = table.shadowRoot!.querySelector('[data-test="profile-scope-p1"]')!;
-    const line = document.createRange();
-    line.selectNodeContents(scope);
-    expect(line.getClientRects()).toHaveLength(1);
+    expect(scroll.scrollWidth).toBe(scroll.clientWidth);
+    const row = table.shadowRoot!.querySelector<HTMLTableRowElement>("tbody tr")!;
+    const linesFor = (text: string) => {
+      const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+      let node = walker.nextNode();
+      while (node && node.textContent !== text) node = walker.nextNode();
+      expect(node).not.toBeNull();
+      const line = document.createRange();
+      line.selectNodeContents(node!);
+      return line.getClientRects().length;
+    };
+    expect(linesFor(profile.name)).toBe(1);
+    expect(linesFor(t("device_profiles.kind.pos"))).toBe(1);
     const actions = table.shadowRoot!.querySelector("wt-row-actions")!;
     expect(actions.getBoundingClientRect().right).toBeLessThanOrEqual(
       scroll.getBoundingClientRect().right,
