@@ -231,8 +231,7 @@ it.each([
 ] as const)("prints both late-send markers in %s", (locale, key) => {
   const { mark, unaskedMark } = KITCHEN_LATE_SEND_WORDS[key];
   const period = "Migdia";
-  const label = (template: string) =>
-    template.replace("{period}", period).toLocaleUpperCase(locale);
+  const label = (template: string) => template.toLocaleUpperCase(locale);
   const lines = printedLines(
     formatKitchenTicket(
       {
@@ -251,29 +250,29 @@ it.each([
   expect(lines.join(" ")).toContain(`** ${label(unaskedMark)} **`);
 });
 
-it.each(
-  (["en", "es", "ca", "ca-ES-valencia", "gl", "eu"] as const).flatMap((locale) =>
-    ["AnniversaryCelebrationDinner", "AnniversaryCelebrationTastingMenu"].map(
-      (period) => [locale, period] as const,
-    ),
-  ),
-)("keeps both ends of a late-send mark with words on narrow %s paper for %s", (locale, period) => {
-  const lines = printedLines(
-    formatKitchenTicket(
-      { ...ticket, locale, items: [{ ...item, afterPeriod: period, afterPeriodUnasked: true }] },
-      { ...layout, paperWidth: "58mm" },
-      "UTC",
-    ),
-  );
-  const heading = lines.slice(4, lines.indexOf("2 x Steak"));
-  if (locale === "en" && period === "AnniversaryCelebrationDinner")
-    expect(heading[0]).toBe("** AFTER LAST ORDERS **");
-  expect(heading[0]).toMatch(/^\*\* \S/);
-  expect(heading.at(-1)).toMatch(/\S \*\*$/);
-  expect(heading.join(" ")).toBe(
-    `** ${KITCHEN_LATE_SEND_WORDS[locale].unaskedMark.toLocaleUpperCase(locale)} **`,
-  );
-});
+it.each(["en", "es", "ca", "ca-ES-valencia", "gl", "eu"] as const)(
+  "keeps both ends of a late-send mark with words on narrow %s paper",
+  (locale) => {
+    const lines = printedLines(
+      formatKitchenTicket(
+        {
+          ...ticket,
+          locale,
+          items: [{ ...item, afterPeriod: "Dinner", afterPeriodUnasked: true }],
+        },
+        { ...layout, paperWidth: "58mm" },
+        "UTC",
+      ),
+    );
+    const heading = lines.slice(4, lines.indexOf("2 x Steak"));
+    if (locale === "en") expect(heading[0]).toBe("** AFTER LAST ORDERS **");
+    expect(heading[0]).toMatch(/^\*\* \S/);
+    expect(heading.at(-1)).toMatch(/\S \*\*$/);
+    expect(heading.join(" ")).toBe(
+      `** ${KITCHEN_LATE_SEND_WORDS[locale].unaskedMark.toLocaleUpperCase(locale)} **`,
+    );
+  },
+);
 
 it("starts both Basque move destinations in the same column", () => {
   const lines = printedLines(

@@ -2690,22 +2690,25 @@ describe("till-app simplified-invoice limit", () => {
   it.each([
     ["en-GB", "A dish's station has stopped taking orders."],
     ["es-ES", codeMessage("menu_period.ended", "es-ES")],
-  ])("says a dish's period has ended in %s and keeps its basket", async (locale, message) => {
-    try {
-      const { el } = await mountApp({
-        recordSale: vi.fn().mockRejectedValue({ code: "menu_period.ended", status: 409 }),
-      });
-      const c = await toCounter(el);
-      setLocale(locale);
-      c.store.addProduct(c.products[0]!, "1");
-      emit(c, "confirm-payment", { method: "cash", amount: "5" });
-      await flush(el);
-      expect(banner(el)!.textContent!.trim()).toBe(message);
-      expect(c.store.lines).toHaveLength(1);
-    } finally {
-      setLocale("es-ES");
-    }
-  });
+  ])(
+    "says a dish's station has stopped taking orders in %s and keeps its basket",
+    async (locale, message) => {
+      try {
+        const { el } = await mountApp({
+          recordSale: vi.fn().mockRejectedValue({ code: "menu_period.ended", status: 409 }),
+        });
+        const c = await toCounter(el);
+        setLocale(locale);
+        c.store.addProduct(c.products[0]!, "1");
+        emit(c, "confirm-payment", { method: "cash", amount: "5" });
+        await flush(el);
+        expect(banner(el)!.textContent!.trim()).toBe(message);
+        expect(c.store.lines).toHaveLength(1);
+      } finally {
+        setLocale("es-ES");
+      }
+    },
+  );
 
   it.each([
     [

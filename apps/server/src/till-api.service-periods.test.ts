@@ -2046,8 +2046,8 @@ describe("a dish whose period ended earlier today", () => {
   });
 
   describe("a dish parked during its period and sent after it", () => {
-    const lunchMark = `** ${KITCHEN_LATE_SEND_WORDS.es.mark.replace("{period}", "Lunch").toLocaleUpperCase("es")} **`;
-    const unaskedLunchMark = `** ${KITCHEN_LATE_SEND_WORDS.es.unaskedMark.replace("{period}", "Lunch").toLocaleUpperCase("es")} **`;
+    const lunchMark = `** ${KITCHEN_LATE_SEND_WORDS.es.mark.toLocaleUpperCase("es")} **`;
+    const unaskedLunchMark = `** ${KITCHEN_LATE_SEND_WORDS.es.unaskedMark.toLocaleUpperCase("es")} **`;
     /** The Midday Toast parked at `parkedAt`, with every dish made at one station with its own printer. */
     const parkedAtLunch = async (
       parkedAt = "13:50",
@@ -2233,7 +2233,6 @@ describe("a dish whose period ended earlier today", () => {
         { unitPriceGross: 400, latePeriodName: "Lunch", lateConfirmedBy: null },
       ]);
       expect(await latePeriodIdsOf(id)).toMatchObject([{ latePeriodId: null }]);
-      expect(unaskedLunchMark).toMatch(/^\*\* TRAS \S.* \*\*$/);
       expect(await printed(printerId)).toEqual([
         expect.stringContaining(`\n${unaskedLunchMark}\n`),
       ]);
@@ -2909,7 +2908,7 @@ describe("kitchen routing for current and confirmed late dishes", () => {
   });
 
   /** The venue's tickets print in its Spanish locale; the mark's words come from the table. */
-  const lunchMark = `\\*\\* ${KITCHEN_LATE_SEND_WORDS.es.mark.replace("{period}", "Lunch").toLocaleUpperCase("es")} \\*\\*`;
+  const lunchMark = `\\*\\* ${KITCHEN_LATE_SEND_WORDS.es.mark.toLocaleUpperCase("es")} \\*\\*`;
 
   const lateGroup = async (
     c: Awaited<ReturnType<typeof cocktailVenue>>,

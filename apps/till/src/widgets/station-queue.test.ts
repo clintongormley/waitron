@@ -2837,7 +2837,7 @@ describe("till-station-queue — a dish sent after its period", () => {
     const previous = currentLocale();
     setLocale("es-ES");
     try {
-      const el = await mount([line("tortilla", starters, "Lunch $&", true)]);
+      const el = await mount([line("tortilla", starters, "Lunch", true)]);
       expect(rows(el)).toEqual([["Tras los últimos pedidos", "tortilla"]]);
     } finally {
       setLocale(previous);
@@ -2859,7 +2859,7 @@ describe("till-station-queue — a dish sent after its period", () => {
     const previous = currentLocale();
     setLocale("es-ES");
     try {
-      const el = await mount([line("tortilla", starters, "Lunch $&")]);
+      const el = await mount([line("tortilla", starters, "Lunch")]);
       const expected = "Tras los últimos pedidos — aceptado";
       expect(
         el.shadowRoot!.querySelector("[data-card] [data-after-period]")!.textContent!.trim(),
@@ -2873,7 +2873,7 @@ describe("till-station-queue — a dish sent after its period", () => {
     const previous = currentLocale();
     setLocale("es-ES");
     try {
-      const el = await mount([line("tortilla", starters, "Lunch $&")]);
+      const el = await mount([line("tortilla", starters, "Lunch")]);
       const expected = "Tras los últimos pedidos — aceptado";
       expect(rows(el)).toEqual([[expected, "tortilla"]]);
     } finally {

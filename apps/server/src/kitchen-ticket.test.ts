@@ -1726,8 +1726,8 @@ describe("a dish sent after its period", () => {
     firedAt: at,
     items,
   });
-  const banner = (period: string, language: "en" | "es") =>
-    `** ${KITCHEN_LATE_SEND_WORDS[language].mark.replace("{period}", period).toLocaleUpperCase(language)} **`;
+  const banner = (language: "en" | "es") =>
+    `** ${KITCHEN_LATE_SEND_WORDS[language].mark.toLocaleUpperCase(language)} **`;
 
   it.each([
     ["80mm", KITCHEN_80],
@@ -1746,7 +1746,7 @@ describe("a dish sent after its period", () => {
           TEST_TIME_ZONE,
         ),
       );
-      expect(banner("Lunch", "en")).toBe("** AFTER LAST ORDERS — AGREED **");
+      expect(banner("en")).toBe("** AFTER LAST ORDERS — AGREED **");
       expect(lines).toEqual([
         "Kitchen",
         "Table 4",
@@ -1803,7 +1803,7 @@ describe("a dish sent after its period", () => {
       "Table 4",
       "Pedido A-17",
       "14:30",
-      banner("Lunch", "es"),
+      banner("es"),
       "1 x Steak",
       "",
     ]);
@@ -1834,7 +1834,7 @@ describe("a dish sent after its period", () => {
         "Table 4",
         `${kitchenTicketWords(locale).order} A-17`,
         "14:30",
-        banner("Lunch", locale === "es-ES" ? "es" : "en"),
+        banner(locale === "es-ES" ? "es" : "en"),
         "1 x Steak",
         unasked,
         "1 x Fish",
@@ -1863,11 +1863,10 @@ describe("a dish sent after its period", () => {
     ]);
   });
 
-  it("wraps a long period name to the paper", () => {
-    const period = "Late afternoon tapas and drinks";
+  it("wraps the agreed mark on 58 mm paper", () => {
     const lines = printedLines(
       formatKitchenTicket(
-        ticket([{ qty: 1, name: "Steak", afterPeriod: period }]),
+        ticket([{ qty: 1, name: "Steak", afterPeriod: "Lunch" }]),
         KITCHEN_58,
         TEST_TIME_ZONE,
       ),
@@ -1876,7 +1875,7 @@ describe("a dish sent after its period", () => {
     const markLines = lines.slice(4, -2);
     expect(markLines.length).toBeGreaterThan(1);
     for (const line of markLines) expect(line.length).toBeLessThanOrEqual(30);
-    expect(markLines.join(" ")).toBe(banner(period, "en"));
+    expect(markLines.join(" ")).toBe(banner("en"));
     expect(lines.at(-2)).toBe("1 x Steak");
   });
 
