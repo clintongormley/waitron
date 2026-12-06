@@ -17,7 +17,7 @@ import {
   type AdvanceVenue,
 } from "./testing/advance-bills.js";
 import { inTx, send } from "./testing/bill-venue.js";
-import { adminSessionOf, fileCorrectiveOf } from "./testing/invoice-correction.js";
+import { adminSessionOf, fileBackOut, fileCorrectiveOf } from "./testing/invoice-correction.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 
 // Give money back on the table's ticket that took a deposit off (A1885 Route A plan, §1's example
@@ -652,6 +652,13 @@ describe("Filing a correction of the table's ticket that gave a deposit's money 
       await fileNow(correction!.id, [{ rate: "10.00", base: "30.00", tax: "3.00" }]),
     ).toMatchObject({ status: 409, json: { code: "invoice_correction.not_open" } });
     expect(await backOutFiled(saleId, [advanceId])).toEqual(records);
+    await expect(
+      fileBackOut(venue(), brandSaleId(saleId), "1.00", await adminSessionOf(venue())),
+    ).rejects.toMatchObject({
+      code: "sale.correction_scope_invalid",
+      params: { reason: "nothing_to_reverse" },
+    });
+    expect(await backOutFiled(saleId, [advanceId])).toEqual(records);
     expect(await integrityIssues()).toEqual([]);
   });
 
@@ -669,6 +676,9 @@ describe("Filing a correction of the table's ticket that gave a deposit's money 
       await adminSessionOf(venue()),
     );
 
+    const read = await readCorrection(correction!.id);
+    expect(read.status, JSON.stringify(read.json)).toBe(200);
+    expect(read.json.fileNow).toBeNull();
     expect(await fileNow(correction!.id, split)).toEqual({
       status: 500,
       json: { code: "server.internal" },
@@ -678,6 +688,96 @@ describe("Filing a correction of the table's ticket that gave a deposit's money 
     expect(await correctivesAgainst(saleId)).toEqual([]);
     expect((await correctivesAgainst(advanceId)).map((row) => row.id)).toEqual([ownCorrective]);
     expect((await correctionsOf(saleId)).map((row) => row.state)).toEqual(["open"]);
+  });
+
+  it("a deposit partly given back on its own ticket before the table's ticket took it off: €55.00 back credits what is left of it, €17.00, and restates the ticket at €16.50", async () => {
+    const billId = await seated("Burger", "Salad", "Bottle of wine", "Bottle of wine");
+    const advanceId = await advance(billId, "22.00");
+    await giveBack(advanceId, "5.00");
+    await payRest(billId, "54.50");
+    const saleId = await restId(billId);
+
+    const given = await press(saleId, await pressBody(saleId, "55.00"));
+
+    expect(given.status, JSON.stringify(given.json)).toBe(200);
+    const [deposit, table] = [await numberOf(advanceId), await numberOf(saleId)];
+    expect((await backOutFiled(saleId, [advanceId])).table).toEqual([
+      { kind: "R5 S", total: "16.50", names: [table] },
+    ]);
+    const [own, backOut] = await correctivesAgainst(advanceId);
+    expect(await filedAs(own!.id)).toEqual({ kind: "R5 S", total: "17.00", names: [deposit] });
+    expect(await filedAs(backOut!.id)).toEqual({
+      kind: "R5 I",
+      total: "-17.00",
+      names: [await numberOf(own!.id)],
+    });
+    expect(filedInvoiceOf(venue().db, backOut!.id).breakdown).toEqual([
+      expect.objectContaining({ base: "-15.45", vat: "-1.55" }),
+    ]);
+    const [restated] = await correctivesAgainst(saleId);
+    expect(filedInvoiceOf(venue().db, restated!.id)).toMatchObject({
+      vatTotal: "1.50",
+      breakdown: [{ base: "15.00", vat: "1.50" }],
+    });
+    const left = (await viewOf(saleId)).ways.reduce(
+      (sum, way) => sum + Math.round(Number(way.moneyLeft) * 100),
+      0,
+    );
+    expect(left).toBe(1650);
+    expect(await integrityIssues()).toEqual([]);
+  });
+
+  it("two deposits, money given back from the first only, filed by automatic filing once all the money is back: both are credited to zero and the ticket restated at €19.00", async () => {
+    const { saleId, depositIds } = await tableWith(
+      [
+        ["card", "3.00"],
+        ["card", "19.00"],
+      ],
+      [["cash", "49.50"]],
+    );
+    expect((await press(saleId, await pressBody(saleId, "52.50"))).status).toBe(200);
+
+    await depositCardRefund(saleId, depositIds[0]!, "3.00");
+
+    expect((await correctionsOf(saleId)).map((row) => row.state)).toEqual(["filed"]);
+    expect(await refundsOf(depositIds[1]!)).toEqual([]);
+    expect(await backOutFiled(saleId, depositIds)).toEqual({
+      table: [{ kind: "R5 S", total: "19.00", names: [await numberOf(saleId)] }],
+      advances: [
+        [{ kind: "R5 I", total: "-3.00", names: [await numberOf(depositIds[0]!)] }],
+        [{ kind: "R5 I", total: "-19.00", names: [await numberOf(depositIds[1]!)] }],
+      ],
+    });
+    expect(await integrityIssues()).toEqual([]);
+  });
+
+  it("a deposit given back on its own ticket after the table's ticket took it off is not offered on the table's ticket: its view, preview and press agree", async () => {
+    const { saleId, advanceId } = await exampleTable("cash");
+    await giveBack(saleId, "49.50");
+    await giveBack(advanceId, "5.00");
+
+    const view = await viewOf(saleId);
+    expect(view.ways.map((way) => way.moneyLeft)).toEqual(view.ways.map(() => "0.00"));
+    const request = { purpose: "goodwill", amount: "5.00", extra: "0.00", way: "cash" };
+    const shown = await previewGiveBack(saleId, request);
+    expect(shown.status).not.toBe(200);
+    const [reason] = await inTx(venue(), (tx) => listAdjustmentReasons(tx));
+    const pressed = await press(saleId, {
+      ...request,
+      reasonId: reason!.id,
+      note: "Money given back",
+      expected: [{ kind: "correction", amount: "5.00", way: "cash", lineIds: [] }],
+      submissionIds: {
+        refund: randomUUID(),
+        extra: randomUUID(),
+        correction: randomUUID(),
+        leg: randomUUID(),
+      },
+      override: override(),
+    });
+    expect(pressed).toEqual(shown);
+    expect(await correctionsOf(saleId)).toHaveLength(1);
+    expect(await refundsOf(advanceId)).toEqual([{ appliedAmount: 500, state: "completed" }]);
   });
 
   it("mixed rates, one press: €60.00 off the wine case credits the €50.00 advance to zero and restates the takeaway ticket at €40.00", async () => {

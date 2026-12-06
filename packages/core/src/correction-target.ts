@@ -97,6 +97,18 @@ export async function earlierCorrectionTotalsOf(
   return tx.select({ id: sales.id, total: sales.total }).from(sales).where(ofTarget);
 }
 
+/**
+ * What the correction target `targetId` stands at, in cents, as recordCorrection reads it: its own
+ * stored total plus each correction {@link earlierCorrectionTotalsOf} reads.
+ */
+export async function standsAtCents(tx: Transaction, targetId: SaleId): Promise<number> {
+  const [own] = await tx.select({ total: sales.total }).from(sales).where(eq(sales.id, targetId));
+  return (await earlierCorrectionTotalsOf(tx, targetId)).reduce(
+    (sum, row) => sum + row.total,
+    own!.total,
+  );
+}
+
 /** What `earlierCorrectionsOf` reads: the corrections' stored figures and their lines. */
 export interface EarlierCorrections {
   corrections: Pick<

@@ -1,7 +1,11 @@
-import { and, asc, eq, inArray, isNotNull, sql } from "drizzle-orm";
-import { correctionTargetFor, earlierCorrectionsOf, type CorrectionSelection } from "@waitron/core";
+import { and, asc, eq, inArray, isNotNull } from "drizzle-orm";
 import {
-  correctivesOf,
+  correctionTargetFor,
+  earlierCorrectionsOf,
+  standsAtCents,
+  type CorrectionSelection,
+} from "@waitron/core";
+import {
   invoiceCorrections,
   saleLines,
   sales,
@@ -32,7 +36,9 @@ export interface PaymentSale {
 /**
  * The sales whose payments a correction of the invoice `saleId` pays from: its own; then, once it
  * is settled, each advance it took off ({@link advancesTakenOff}), in its deduction lines' order,
- * backed out or not.
+ * backed out or not. An advance not yet backed out is left out, with every other such advance,
+ * when one of them no longer stands at its deduction line ({@link movedSinceTakenOff}): a
+ * back-out reverses every deduction line at once and credits each advance from it.
  */
 export async function correctionPaymentSales(
   tx: Transaction,
@@ -50,11 +56,10 @@ export async function correctionPaymentSales(
   const reversed = new Set(
     (await earlierCorrectionsOf(tx, target)).lines.map((line) => line.correctsLineId),
   );
-  const standing = new Set(
-    (target === saleId ? deductions : await deductionLinesOf(tx, target))
-      .filter((line) => !reversed.has(line.id))
-      .map((line) => line.advanceId),
-  );
+  const standingLines = (
+    target === saleId ? deductions : await deductionLinesOf(tx, target)
+  ).filter((line) => !reversed.has(line.id));
+  const standing = new Set(standingLines.map((line) => line.advanceId));
   const takenOff = await advancesTakenOff(
     tx,
     deductions.map((line) => line.advanceId),
@@ -66,32 +71,61 @@ export async function correctionPaymentSales(
     if (advances.some((entry) => entry.saleId === advanceId)) continue;
     advances.push({ saleId: advanceId, advance: { standing: standing.has(advanceId) } });
   }
+  for (const line of standingLines)
+    if (await movedSinceTakenOff(tx, line))
+      return [...own, ...advances.filter((sale) => !sale.advance!.standing)];
   return [...own, ...advances];
+}
+
+/**
+ * Whether the advance `line` takes off no longer stands at it: what the advance stands at
+ * (`standsAtCents`, read from the invoice a correction of it is filed against) is not the line's
+ * gross, or it has an open correction of its own.
+ */
+async function movedSinceTakenOff(
+  tx: Transaction,
+  line: { advanceId: string; gross: number | null },
+): Promise<boolean> {
+  const target = await correctionTargetFor(tx, brandSaleId(line.advanceId));
+  if (line.gross === null || (await standsAtCents(tx, target)) !== -line.gross) return true;
+  const [open] = await tx
+    .select({ id: invoiceCorrections.id })
+    .from(invoiceCorrections)
+    .where(
+      and(
+        eq(invoiceCorrections.state, "open"),
+        inArray(invoiceCorrections.originalSaleId, correctionOpenedOn(target)),
+      ),
+    )
+    .limit(1);
+  return open !== undefined;
 }
 
 async function deductionLinesOf(
   tx: Transaction,
   saleId: string,
-): Promise<{ id: string; advanceId: string }[]> {
+): Promise<{ id: string; advanceId: string; gross: number | null }[]> {
   const lines = await tx
-    .select({ id: saleLines.id, advanceId: saleLines.deductsSaleId })
+    .select({ id: saleLines.id, advanceId: saleLines.deductsSaleId, gross: saleLines.lineGross })
     .from(saleLines)
     .where(and(eq(saleLines.saleId, saleId), isNotNull(saleLines.deductsSaleId)))
     .orderBy(asc(saleLines.lineNo));
-  return lines.map((line) => ({ id: line.id, advanceId: line.advanceId! }));
+  return lines.map((line) => ({ ...line, advanceId: line.advanceId! }));
 }
 
-/** The payments of each of {@link correctionPaymentSales}, in that order, each with its sale. */
+/** The payments of each of {@link correctionPaymentSales}, in that order, each with its sale;
+ * `paying`, when given, is that list as the caller read it in this transaction. */
 export async function readCorrectionPayments(
   tx: Transaction,
   saleId: string,
+  paying?: readonly PaymentSale[],
 ): Promise<{ sales: PaymentSale[]; tenders: (RefundableTender & { saleId: string })[] }> {
-  const paying = await correctionPaymentSales(tx, saleId);
+  const payingSales = [...(paying ?? (await correctionPaymentSales(tx, saleId)))];
   const tenders: (RefundableTender & { saleId: string })[] = [];
-  for (const sale of paying)
+  for (const sale of payingSales)
     for (const tender of await readRefundableTenders(tx, sale.saleId))
       tenders.push({ ...tender, saleId: sale.saleId });
-  return { sales: paying, tenders };
+  return { sales: payingSales, tenders };
 }
 
 /** The payment money still on the payments of `saleId` alone, tips aside, in cents. */
@@ -131,9 +165,8 @@ export async function earlierPaymentHolding(
  * back, pending or about to be made, are on the sales `refundSaleIds`: with `backOut` when those
  * include an advance not yet backed out, or, before any refund, when it asks more than the
  * invoice's own payments hold and an advance is not yet backed out. `paying`, when given, is
- * {@link correctionPaymentSales} as the caller read it in this transaction. A back-out throws
- * while an advance it would back out has a corrective of its own or an open correction
- * ({@link refuseCorrectedAdvances}).
+ * {@link correctionPaymentSales} as the caller read it in this transaction. Throws
+ * {@link AdvanceNotStanding} when a refund is on a sale `paying` no longer holds.
  */
 export async function withBackOut(
   tx: Transaction,
@@ -142,7 +175,10 @@ export async function withBackOut(
   refundSaleIds: readonly string[],
   paying?: readonly PaymentSale[],
 ): Promise<CorrectionSelection> {
-  const standing = (paying ?? (await correctionPaymentSales(tx, saleId)))
+  const paid = paying ?? (await correctionPaymentSales(tx, saleId));
+  const gone = refundSaleIds.find((id) => !paid.some((sale) => sale.saleId === id));
+  if (gone !== undefined) throw new AdvanceNotStanding(gone);
+  const standing = paid
     .filter((sale) => sale.advance?.standing === true)
     .map((sale) => sale.saleId);
   if (standing.length === 0) return selection;
@@ -150,44 +186,19 @@ export async function withBackOut(
     refundSaleIds.length > 0
       ? refundSaleIds.some((id) => standing.includes(id))
       : decimalToCents(selection.gross) > (await paymentMoneyLeft(tx, saleId));
-  if (!backOut) return selection;
-  await refuseCorrectedAdvances(tx, standing);
-  return { ...selection, backOut: true };
+  return backOut ? { ...selection, backOut: true } : selection;
 }
 
 /**
- * Throws a plain error, answered as a failure with no known cause, when one of the advances
- * `advanceIds` has a corrective of its own (`correctivesOf`) or an open correction: a back-out
- * credits each to zero from its deduction line, so it would credit again what that corrective
- * took.
+ * A correction gave money back from an advance that no longer stands at its deduction line
+ * ({@link correctionPaymentSales}), so backing it out would credit it from a figure it no longer
+ * holds. Answered as a failure with no known cause.
  */
-async function refuseCorrectedAdvances(
-  tx: Transaction,
-  advanceIds: readonly string[],
-): Promise<void> {
-  for (const advanceId of advanceIds) {
-    const [corrective] = await tx
-      .select({ id: sales.id })
-      .from(sales)
-      .where(correctivesOf(sql`${sales}`, sql`${advanceId}`))
-      .limit(1);
-    const [open] = await tx
-      .select({ id: invoiceCorrections.id })
-      .from(invoiceCorrections)
-      .where(
-        and(
-          eq(invoiceCorrections.state, "open"),
-          inArray(
-            invoiceCorrections.originalSaleId,
-            correctionOpenedOn(await correctionTargetFor(tx, brandSaleId(advanceId))),
-          ),
-        ),
-      )
-      .limit(1);
-    if (corrective !== undefined || open !== undefined)
-      throw new Error(
-        `advance ${advanceId} no longer stands at its deduction line, so it cannot be backed out`,
-      );
+export class AdvanceNotStanding extends Error {
+  constructor(advanceId: string) {
+    super(
+      `advance ${advanceId} no longer stands at its deduction line, so it cannot be backed out`,
+    );
   }
 }
 

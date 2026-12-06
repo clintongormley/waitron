@@ -3,11 +3,14 @@ import { eq } from "drizzle-orm";
 import { beforeEach, expect, it } from "vitest";
 import {
   CORE_MIGRATIONS,
+  invoiceCorrectionRefunds,
   invoiceCorrections,
   invoiceSeries,
   dashboardSessions,
+  refunds,
   saleLines,
   sales,
+  tenders,
   tillSessions,
   withTransaction,
   withFoldedPersonChanges,
@@ -196,36 +199,123 @@ it("refuses a correction row of another sale", async () => {
   const correctionId = await openCorrection({ originalSaleId: otherSaleId });
   await expectRefused(correctionId, approvalInvalid(correctionId, "other_sale"));
 });
-/** Gives the other sale a line taking the corrected sale off as an advance, of `gross` cents. */
-async function takeOffOnOtherSale(gross: number) {
+/**
+ * The other sale takes the corrected sale off as an advance, by a deduction line of `gross` cents
+ * (the advance's whole €65.00 unless given), and a correction is opened on it. The correction's
+ * completed refunds take money from the ticket's own payment and, unless `fromAdvance` is false,
+ * from the advance's. Answers the correction's id and the deduction line's.
+ */
+async function backOutOnOtherSale({ gross = 6500, fromAdvance = true } = {}) {
+  const [line] = await suite.db
+    .insert(saleLines)
+    .values({
+      saleId: otherSaleId,
+      lineNo: 1,
+      name: "Payment on account",
+      descriptions: { "es-ES": "Payment on account" },
+      quantity: 1000,
+      unitPrice: -Math.round(gross / 1.21),
+      vatRate: 2100,
+      lineTotal: -Math.round(gross / 1.21),
+      lineGross: -gross,
+      advanceRole: "deduction",
+      deductsSaleId: input.correctsSaleId,
+    })
+    .returning({ id: saleLines.id });
+  const correctionId = await openCorrection({ originalSaleId: otherSaleId, gross: 7000 });
+  const paidFrom = fromAdvance ? [otherSaleId, input.correctsSaleId] : [otherSaleId];
+  for (const saleId of paidFrom) {
+    const [tender] = await suite.db
+      .insert(tenders)
+      .values({ saleId, method: "cash", amount: 6500, settledAt: "2026-03-01T12:00:00.000Z" })
+      .returning({ id: tenders.id });
+    const [refund] = await suite.db
+      .insert(refunds)
+      .values({
+        saleId,
+        tenderId: tender!.id,
+        submissionId: crypto.randomUUID(),
+        fingerprint: "refund",
+        appliedAmount: 3500,
+        reason: "Goodwill",
+        authorizedBy: approverId,
+        requestedBy: approverId,
+        source: "operator_script",
+        nodeId,
+        method: "cash",
+        state: "completed",
+        completedAt: "2026-03-01T12:30:00.000Z",
+      })
+      .returning({ id: refunds.id });
+    await suite.db.insert(invoiceCorrectionRefunds).values({
+      invoiceCorrectionId: correctionId,
+      tenderRefundId: refund!.id,
+      requestId: crypto.randomUUID(),
+    });
+  }
+  return { correctionId, deductionLineId: line!.id };
+}
+/** {@link apply}, crediting the corrected sale's whole €65.00 at 21%. */
+function applyToZero(invoiceCorrectionId: string) {
+  return withTransaction(suite.db, (tx) =>
+    recordCorrection(tx, backend, {
+      ...input,
+      total: "-65.00",
+      lines: [{ ...input.lines[0]!, unitPrice: "53.72", lineTotal: "-53.72" }],
+      authz: { invoiceCorrectionId },
+    }),
+  );
+}
+async function expectRefusedToZero(invoiceCorrectionId: string, reason: string) {
+  const before = await snapshot();
+  await expect(applyToZero(invoiceCorrectionId)).rejects.toMatchObject(
+    approvalInvalid(invoiceCorrectionId, reason),
+  );
+  expect(await snapshot()).toEqual(before);
+}
+it("approves crediting to zero an advance the correction's invoice takes off and whose payment the correction gave money back from", async () => {
+  const { correctionId } = await backOutOnOtherSale();
+
+  const result = await applyToZero(correctionId);
+
+  expect((await suite.db.select().from(sales).where(eq(sales.id, result.saleId)))[0]).toMatchObject(
+    { authorizedBy: approverId, correctsSaleId: input.correctsSaleId, total: -6500 },
+  );
+});
+it("refuses crediting an advance when the correction gave no money back from the advance's payment", async () => {
+  const { correctionId } = await backOutOnOtherSale({ fromAdvance: false });
+  await expectRefusedToZero(correctionId, "no_advance_refund");
+});
+it("refuses crediting an advance for less than it stands at", async () => {
+  const { correctionId } = await backOutOnOtherSale();
+  await expectRefused(correctionId, approvalInvalid(correctionId, "not_to_zero"));
+});
+it("refuses crediting an advance to zero when it no longer stands at its deduction line", async () => {
+  const { correctionId } = await backOutOnOtherSale({ gross: 6000 });
+  await expectRefusedToZero(correctionId, "not_to_zero");
+});
+it("refuses crediting an advance whose deduction line a corrective of the correction's invoice already reversed", async () => {
+  const { correctionId, deductionLineId } = await backOutOnOtherSale();
+  const corrective = await seedBareSale(suite.db, seed, {
+    invoiceNumber: 4,
+    correctsSaleId: otherSaleId,
+    total: "65.00",
+  });
   await suite.db.insert(saleLines).values({
-    saleId: otherSaleId,
+    saleId: corrective,
     lineNo: 1,
     name: "Payment on account",
     descriptions: { "es-ES": "Payment on account" },
-    quantity: 1000,
-    unitPrice: -Math.round(gross / 1.21),
+    quantity: -1000,
+    unitPrice: -5372,
     vatRate: 2100,
-    lineTotal: -Math.round(gross / 1.21),
-    lineGross: -gross,
+    lineTotal: 5372,
+    lineGross: 6500,
     advanceRole: "deduction",
     deductsSaleId: input.correctsSaleId,
+    correctsLineId: deductionLineId,
   });
-}
-it("approves crediting an advance the correction's invoice takes off, up to its deduction line", async () => {
-  await takeOffOnOtherSale(605);
-  const correctionId = await openCorrection({ originalSaleId: otherSaleId, gross: 100 });
-
-  const result = await apply(correctionId);
-
-  expect((await suite.db.select().from(sales).where(eq(sales.id, result.saleId)))[0]).toMatchObject(
-    { authorizedBy: approverId, correctsSaleId: input.correctsSaleId, total: -605 },
-  );
-});
-it("refuses crediting an advance the correction's invoice takes off for more than its deduction line", async () => {
-  await takeOffOnOtherSale(604);
-  const correctionId = await openCorrection({ originalSaleId: otherSaleId });
-  await expectRefused(correctionId, approvalInvalid(correctionId, "over_amount"));
+  await expectRefusedToZero(correctionId, "backed_out");
 });
 it("refuses an amount over the correction's gross", async () => {
   const correctionId = await openCorrection({ gross: 604 });

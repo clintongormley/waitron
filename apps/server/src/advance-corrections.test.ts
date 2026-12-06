@@ -973,16 +973,20 @@ describe("Correct invoice on the rest's invoice for more than its payments hold"
       });
   });
 
-  it("refuses, before any money moves, a correction backing out an advance its own Correct invoice already gave back", async () => {
+  it("counts no advance's money, so refuses before any money moves, once its own Correct invoice gave one back after the rest's invoice took it off", async () => {
     const rest = await restOf(["Tasting menu"], ["30.00", "20.00"], "70.00");
     await keptBack(rest.saleId, "69.99", "70.00");
     await goodwill(rest.saleId, "0.01");
     await correct(rest.advanceIds[0]!, "30.00", [{ rate: "10.00", base: "27.27", tax: "2.73" }]);
 
-    await expect(preview(rest.saleId, "2.00")).rejects.toThrow(/no longer stands/);
-    await expect(
-      open(rest.saleId, "2.00", [{ rate: "10.00", base: "1.82", tax: "0.18" }]),
-    ).rejects.toThrow(/no longer stands/);
+    const short = {
+      code: "invoice_correction.money_short",
+      params: { saleId: rest.saleId, moneyLeft: "0.00", gross: "2.00" },
+    };
+    expect((await preview(rest.saleId, "2.00")).json).toEqual(short);
+    expect(
+      (await open(rest.saleId, "2.00", [{ rate: "10.00", base: "1.82", tax: "0.18" }])).json,
+    ).toEqual(short);
 
     expect(await refundsOn(rest.advanceIds[1]!)).toEqual([]);
     const corrections = await inTx(venue(), (tx) =>
@@ -994,7 +998,7 @@ describe("Correct invoice on the rest's invoice for more than its payments hold"
     expect(corrections.map(({ state }) => state).sort()).toEqual(["closed", "filed"]);
   });
 
-  it("refuses a correction backing out an advance while that advance's own correction is open", async () => {
+  it("counts no advance's money while one advance's own correction is open", async () => {
     const rest = await restOf(["Tasting menu"], ["30.00", "20.00"], "70.00");
     await keptBack(rest.saleId, "69.99", "70.00");
     await goodwill(rest.saleId, "0.01");
@@ -1002,10 +1006,13 @@ describe("Correct invoice on the rest's invoice for more than its payments hold"
       await open(rest.advanceIds[0]!, "30.00", [{ rate: "10.00", base: "27.27", tax: "2.73" }]),
     );
 
-    await expect(preview(rest.saleId, "2.00")).rejects.toThrow(/no longer stands/);
+    expect((await preview(rest.saleId, "2.00")).json).toEqual({
+      code: "invoice_correction.money_short",
+      params: { saleId: rest.saleId, moneyLeft: "0.00", gross: "2.00" },
+    });
   });
 
-  it("refuses the cash of an open correction backing out an advance once that advance has a corrective of its own", async () => {
+  it("gives no advance's cash to an open correction once one advance has a corrective of its own", async () => {
     const rest = await restOf(["Tasting menu"], ["30.00", "20.00"], "70.00");
     await keptBack(rest.saleId, "69.99", "70.00");
     await goodwill(rest.saleId, "0.01");
@@ -1037,7 +1044,7 @@ describe("Correct invoice on the rest's invoice for more than its payments hold"
       { submissionId: randomUUID(), amount: "1.00", override: supervisor() },
     );
 
-    expect(refused).toMatchObject({ status: 500, json: { code: "server.internal" } });
+    expect(refused).toMatchObject({ status: 409, json: { code: "invoice_correction.cash_short" } });
     expect(await refundsOn(rest.advanceIds[1]!)).toEqual([]);
   });
 });

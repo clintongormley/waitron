@@ -82,6 +82,7 @@ import { readSalePlaces, saleScopeInZones } from "./find-bill-transactions.js";
 import type { SalePlace } from "./find-bill-types.js";
 import { refuseTakenOffAdvance } from "./advance-taken-off.js";
 import {
+  AdvanceNotStanding,
   completedRefundSales,
   correctionPaymentSales,
   correctionSelectionFor,
@@ -173,7 +174,7 @@ async function checkCorrectionOpenable(
   if (settled === undefined) throw new AppError("invoice_correction.not_settled", { saleId });
   await refuseTakenOffAdvance(tx, saleId);
   await refuseWhileCorrectionOpen(tx, saleId);
-  const { tenders: refundable } = await readCorrectionPayments(tx, saleId);
+  const { sales: paying, tenders: refundable } = await readCorrectionPayments(tx, saleId);
   const pending = pendingRefundRefusal(saleId, refundable);
   if (pending !== null) throw pending;
   const moneyRefundable = appliedRemainingOf(refundable);
@@ -182,7 +183,7 @@ async function checkCorrectionOpenable(
     backend,
     saleId,
     cfg.nodeId,
-    await withBackOut(tx, saleId, selection, []),
+    await withBackOut(tx, saleId, selection, [], paying),
     AS_ADMITTED,
   );
   if (compareDecimal(moneyRefundable, preview.gross) < 0)
@@ -460,14 +461,29 @@ export async function readInvoiceCorrection(
     fileNow:
       row.state !== "open" || pending > 0 || back === 0
         ? null
-        : await fileNowFor(
-            tx,
-            backend,
-            cfg,
-            row.originalSaleId,
-            await correctionSelectionFor(tx, row, back, completedRefundSales(view.legs)),
-          ),
+        : await fileNowOf(tx, backend, cfg, row, back, completedRefundSales(view.legs)),
   };
+}
+
+/** {@link fileNowFor} of `row` for `back` cents given back on the sales `refundSaleIds`; null when
+ * one of them is an advance that no longer stands at its deduction line (`AdvanceNotStanding`),
+ * which filing refuses. */
+async function fileNowOf(
+  tx: Transaction,
+  backend: FiscalBackend,
+  cfg: Pick<DeviceRequestConfig, "nodeId">,
+  row: InvoiceCorrectionRow,
+  back: number,
+  refundSaleIds: readonly string[],
+): Promise<InvoiceCorrectionView["fileNow"]> {
+  let selection: CorrectionSelection;
+  try {
+    selection = await correctionSelectionFor(tx, row, back, refundSaleIds);
+  } catch (error) {
+    if (error instanceof AdvanceNotStanding) return null;
+    throw error;
+  }
+  return fileNowFor(tx, backend, cfg, row.originalSaleId, selection);
 }
 
 async function summaryOf(tx: Transaction, correctionId: string) {
@@ -587,11 +603,11 @@ export async function listWaitingCardRefunds(
  * where the regime's admission says so, else an R5) for the money its refunds have given back,
  * after the filing checks run again, and marks the correction filed. The one place a correction's
  * corrective is filed. When its refunds took money from an advance not yet backed out
- * (`correctionSelectionFor`), each such advance is first credited to zero
- * (`creditStandingAdvances`) in the same transaction. An R1 is sent by {@link sendFiledCorrective}, whoever files it, the way the
- * correction holds. For an R5, when a person asked (`asked`) and `cfg`'s device may print receipts,
- * queues its original on that device's receipt printer when one resolves; an automatic filing
- * queues none.
+ * (`correctionSelectionFor`), every advance not yet backed out is first credited to zero
+ * (`creditStandingAdvances`) in the same transaction. An R1 is sent by
+ * {@link sendFiledCorrective}, whoever files it, the way the correction holds. For an R5, when a
+ * person asked (`asked`) and `cfg`'s device may print receipts, queues its original on that
+ * device's receipt printer when one resolves; an automatic filing queues none.
  */
 export async function fileCorrectionIn(
   tx: Transaction,
@@ -625,7 +641,7 @@ export async function fileCorrectionIn(
   );
   const fullInvoice = preview.fullInvoice === true;
   if (asked?.expectedSplit !== undefined)
-    await refuseChangedSplit(tx, saleId, preview, asked.expectedSplit);
+    await refuseChangedSplit(tx, saleId, preview, asked.expectedSplit, paying);
   if ((await deps.backend.checkIntegrity(tx, cfg.nodeId)).issues.length > 0)
     throw new AppError("invoice_correction.chain_unsound", { saleId });
 
@@ -888,14 +904,15 @@ export function splitOf(
 
 /**
  * Refuses `invoice_correction.split_changed`, with the fresh split and the money still refundable
- * (read here unless handed in), when `preview` splits other than `expectedSplit`.
+ * (`refundable`, or read here from the sales the correction pays from), when `preview` splits
+ * other than `expectedSplit`.
  */
 async function refuseChangedSplit(
   tx: Transaction,
   saleId: SaleId,
   preview: CorrectionPreview,
   expectedSplit: readonly SplitLine[],
-  moneyRefundable?: Decimal,
+  refundable: Decimal | readonly PaymentSale[],
 ): Promise<void> {
   const split = splitOf(preview);
   if (splitKey(split) === splitKey(expectedSplit)) return;
@@ -904,7 +921,9 @@ async function refuseChangedSplit(
     gross: preview.gross,
     vatBreakdown: split,
     moneyRefundable:
-      moneyRefundable ?? appliedRemainingOf((await readCorrectionPayments(tx, saleId)).tenders),
+      typeof refundable === "string"
+        ? refundable
+        : appliedRemainingOf((await readCorrectionPayments(tx, saleId, refundable)).tenders),
   });
 }
 

@@ -21,7 +21,14 @@ declare module "@waitron/shared" {
     "sale.correction_breakdown_invalid": Record<string, never>;
     "sale.correction_approval_invalid": {
       invoiceCorrectionId: string;
-      reason: "not_found" | "not_open" | "other_sale" | "over_amount";
+      reason:
+        | "not_found"
+        | "not_open"
+        | "other_sale"
+        | "over_amount"
+        | "backed_out"
+        | "no_advance_refund"
+        | "not_to_zero";
     };
     /** A whole credit filed on a reopened bill's authority (`authorizeReopenedCredit`) that is
      * partial (`not_whole`), whose `reopenedBillId` is not an open bill reopened from the
