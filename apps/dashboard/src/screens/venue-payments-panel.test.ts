@@ -2,7 +2,8 @@ import { afterEach, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import type { DashboardApi } from "../api/client.js";
 import type { PaymentSettingsView } from "../api/payments-api.js";
-import { setLocale } from "../i18n/t.js";
+import { setLocale, t } from "../i18n/t.js";
+import { en as english } from "../i18n/strings.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import type { VenuePaymentsPanel } from "./venue-payments-panel.js";
 import "./venue-payments-panel.js";
@@ -127,16 +128,18 @@ it("says what failed beside Save and keeps the draft", async () => {
   await expect.element(save).toBeEnabled();
 });
 
-it("uses the Spanish words", async () => {
+it("uses the Spanish catalogue's words", async () => {
   setLocale("es-ES");
   await mountWidget<VenuePaymentsPanel>("dashboard-venue-payments-panel", {
     api: { getPaymentSettings: async () => initial } as unknown as DashboardApi,
   });
-  await expect.element(page.getByRole("heading", { name: "Pagos" })).toBeVisible();
+  for (const key of ["venue_settings.card.payments", "venue_settings.tips_label"] as const)
+    expect(t(key)).not.toBe(english[key]);
   await expect
-    .element(page.getByRole("switch", { name: "Ofrecer propina en la caja" }))
+    .element(page.getByRole("heading", { name: t("venue_settings.card.payments") }))
     .toBeVisible();
   await expect
-    .element(page.getByText("El personal puede añadir una propina al cobrar en la caja.").first())
+    .element(page.getByRole("switch", { name: t("venue_settings.tips_label") }))
     .toBeVisible();
+  await expect.element(page.getByText(t("venue_settings.tips_hint")).first()).toBeVisible();
 });
