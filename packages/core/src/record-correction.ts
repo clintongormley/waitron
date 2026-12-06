@@ -58,6 +58,7 @@ import { refuseMovedFigures, type StoredHistory } from "./correction-history.js"
 import { restatesWithinLines } from "./restatement-lines.js";
 import {
   checkPartialCorrectionBreakdown,
+  checkDeductionReversals,
   checkPartialCorrectionHistory,
 } from "./partial-correction-breakdown.js";
 import type { RecordSaleLine } from "./record-sale.js";
@@ -157,7 +158,7 @@ export interface RecordCorrectionInput {
  * the change while `total`, `lines` and the stored breakdown stay the change, when every earlier
  * correction is a restatement correcting the target itself, the invoice stays above zero after it
  * (a `wholeInvoice` credit never does), its lines with the versions before it take off each
- * invoice line between nothing and its price
+ * invoice line between nothing and its price, and each deduction line nothing or all of it
  * (`restatesWithinLines`), which is all the restated bill can print, every restated rate is one the
  * invoice was sold at, and the record check would not refuse the restated figures it would accept
  * filed by differences (`restatementFigures`); otherwise it files by differences.
@@ -177,7 +178,8 @@ export interface RecordCorrectionInput {
  * and before the number (on a whole credit of an invoice already holding corrections, with
  * `sale.correction_not_whole` instead); then a whole-invoice credit of an invoice nothing corrects yet whose
  * lines do not reverse it line for line is refused with `sale.correction_line_not_reversed`, also
- * before the number. A
+ * before the number; any other correction with a line naming a deduction line that does not reverse
+ * it whole, once, with `sale.correction_breakdown_invalid` (`checkDeductionReversals`). A
  * `partialVatBreakdown` is refused with `sale.correction_breakdown_invalid` first when it disagrees
  * with the correction's own total or lines, and after `sale.correction_line_not_on_invoice`, before
  * the number, with the same code when it disagrees with the invoice or the corrections already
@@ -353,7 +355,10 @@ export async function recordCorrection(
                 lineTotal: saleLines.lineTotal,
                 productId: saleLines.productId,
                 vatRate: saleLines.vatRate,
+                unitPrice: saleLines.unitPrice,
                 lineGross: saleLines.lineGross,
+                advanceRole: saleLines.advanceRole,
+                deductsSaleId: saleLines.deductsSaleId,
               })
               .from(saleLines)
               .where(eq(saleLines.saleId, correctsSaleId))
@@ -373,6 +378,8 @@ export async function recordCorrection(
     }
     if (wholeLineRows !== undefined) {
       assertReversesLineForLine(correctsSaleId, wholeLineRows, onInvoice);
+    } else {
+      checkDeductionReversals(lines, onInvoice, earlier.lines);
     }
   }
   if (partial !== undefined) {

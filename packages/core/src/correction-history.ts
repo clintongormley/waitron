@@ -49,6 +49,8 @@ type InvoiceLine = typeof saleLines.$inferSelect;
 
 export type CorrectionPreview = CorrectionAmountPreview &
   Omit<Extract<CorrectionAdmission, { eligible: true }>, "eligible"> & {
+    /** The dishes' money only: the reversal rows in `lines` are left out. */
+    vatBreakdown: CorrectionAmountPreview["vatBreakdown"];
     lines: RecordSaleLine[];
     /** The correction's total as filed: minus `gross`, plus each deduction line it reverses. */
     total: Decimal;
@@ -91,7 +93,7 @@ export async function previewCorrectionAmounts(
   const { admission, full, history, invoiceLines, partsTaken, standingDeductions } =
     await admittedHistory(tx, backend, saleId, issuingNodeId, kind, selection.backOut === true);
   if (selection.backOut && standingDeductions.length === 0) {
-    throw new AppError("sale.correction_amount_invalid", {});
+    throw new AppError("sale.correction_scope_invalid", { reason: "nothing_to_reverse" });
   }
   const preview = allocateCorrectionAmounts(history, selection);
   const dishes = correctionLinesFor(invoiceLines, preview.allocations, partsTaken);
@@ -256,9 +258,10 @@ async function admittedHistory(
  * correction's filing state, for `allocateCorrectionAmounts`. Refused with
  * `sale.correction_history_unusable` when what is stored cannot be read as amounts: the sale is
  * itself a correction other than a replacement, a line has no stored gross, an earlier correction's line names no invoice
- * line, or an earlier correction's lines disagree with its own stored split, which the writer
- * would later check a new split against. A line of 0.00, base 0.00, at a rate that split leaves
- * out agrees with it.
+ * line, an earlier correction's lines disagree with its own stored split, which the writer
+ * would later check a new split against, or an earlier correction's line names a deduction line
+ * without reversing it whole or after another has. A line of 0.00, base 0.00, at a rate that
+ * split leaves out agrees with it.
  */
 export async function readCorrectionAmountHistory(
   tx: Transaction,
@@ -379,6 +382,20 @@ export async function readCorrectionHistorySources(
   const deductions = lines.filter((line) => line.advanceRole === "deduction");
   const reversesDeduction = (line: { correctsLineId: string | null }) =>
     deductions.some((deduction) => deduction.id === line.correctsLineId);
+  for (const deduction of deductions) {
+    const reversals = earlierLines.filter((line) => line.correctsLineId === deduction.id);
+    if (reversals.length > 1) unusable();
+    const [reversal] = reversals;
+    if (
+      reversal !== undefined &&
+      (reversal.vatRate !== deduction.vatRate ||
+        reversal.quantity !== -deduction.quantity ||
+        reversal.lineTotal !== -deduction.lineTotal ||
+        reversal.lineGross !== -deduction.lineGross!)
+    ) {
+      unusable();
+    }
+  }
   const standingDeductions = deductions.filter(
     (deduction) => !earlierLines.some((line) => line.correctsLineId === deduction.id),
   );

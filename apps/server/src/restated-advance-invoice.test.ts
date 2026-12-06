@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { previewCorrectionAmounts, recordCorrection, type RecordSaleLine } from "@waitron/core";
 import {
@@ -276,8 +276,7 @@ function splitOf(lines: readonly RecordSaleLine[]) {
 }
 
 /**
- * Gives `gross` back on the ticket `saleId`, backing its payments on account out, as Give money
- * back will: its `invoice_corrections` row opened, naming `lineIds` or no dish, the correction
+ * Gives `gross` back on the ticket `saleId`, backing its payments on account out: its `invoice_corrections` row opened, naming `lineIds` or no dish, the correction
  * core's backing-out preview shows filed through `recordCorrection`, and the row marked filed.
  */
 async function giveBackBackingOut(saleId: string, gross: string, lineIds: string[] | null) {
@@ -425,6 +424,25 @@ describe("a ticket restated with its payment on account backed out", () => {
       { rate: "10.00", base: "18.18", tax: "1.82" },
       { rate: "21.00", base: "16.53", tax: "3.47" },
     ]);
+  });
+
+  it("a full invoice made from the ticket afterwards repeats its €16.50 with no payment-on-account line", async () => {
+    const { saleId } = await exampleTicket();
+    await giveBackBackingOut(saleId, "55.00", null);
+
+    const { invoiceSaleId, creditSaleId } = await makeFullInvoice(venue().app, adminCookie, saleId);
+
+    const invoiceLines = await linesOf(brandSaleId(invoiceSaleId));
+    expect(invoiceLines.filter((line) => line.advanceRole !== null)).toEqual([]);
+    expect(invoiceLines.reduce((sum, line) => sum + line.lineGross!, 0)).toBe(1650);
+    const totals = await venue()
+      .db.select({ id: sales.id, total: sales.total })
+      .from(sales)
+      .where(inArray(sales.id, [invoiceSaleId, creditSaleId]));
+    expect(Object.fromEntries(totals.map((row) => [row.id, row.total]))).toEqual({
+      [invoiceSaleId]: 1650,
+      [creditSaleId]: -1650,
+    });
   });
 
   it("refuses to print a stored restatement that reverses a deduction line other than whole", async () => {

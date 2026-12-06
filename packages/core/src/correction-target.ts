@@ -111,7 +111,7 @@ export interface EarlierCorrections {
   >[];
   lines: Pick<
     typeof saleLines.$inferSelect,
-    "saleId" | "correctsLineId" | "vatRate" | "lineTotal" | "lineGross" | "setMenuPart"
+    "saleId" | "correctsLineId" | "quantity" | "vatRate" | "lineTotal" | "lineGross" | "setMenuPart"
   >[];
 }
 
@@ -139,6 +139,7 @@ export async function earlierCorrectionsOf(
     .select({
       saleId: saleLines.saleId,
       correctsLineId: saleLines.correctsLineId,
+      quantity: saleLines.quantity,
       vatRate: saleLines.vatRate,
       lineTotal: saleLines.lineTotal,
       lineGross: saleLines.lineGross,

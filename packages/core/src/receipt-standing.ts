@@ -47,10 +47,10 @@ export interface ReceiptStanding {
    * 0.00 that refunds did not take to nothing does where `standsAs` filed a 0.00 group. */
   vatBreakdown: VatBreakdownLine[];
   /** The lines with what is left of each, at their own line numbers. With `keepDeductions` a line
-   * taking an advance off is kept as filed and the lines sum to `vatBreakdown` at each rate;
-   * without it that line is left out and the lines need not sum to it. A line refunds took to
-   * nothing (a priced line, or a divided set menu's row whose dishes' shares of its price were all
-   * given back) stays at 0.00 under its list price with `keepGivenBack` and drops without it; any
+   * taking an advance off that no corrective reversed is kept as filed and the lines sum to
+   * `vatBreakdown` at each rate; without it that line is left out and the lines need not sum to
+   * it. A line refunds took to nothing (a priced line, or a divided set menu's row whose dishes'
+   * shares of its price were all given back) stays at 0.00 under its list price with `keepGivenBack` and drops without it; any
    * other line filed at 0.00 stays. A line whose parent dropped stands on its own. */
   lines: RecordSaleLine[];
 }
@@ -58,8 +58,8 @@ export interface ReceiptStanding {
 /**
  * What the receipt `receiptId` stands at once every corrective of it is counted: what a full
  * invoice issued in its place repeats, and its credit negates, each line taking an advance off
- * as filed. Refused as `readCorrectionAmountHistory` refuses its history, and with
- * `sale.correction_history_unusable` when a stored split carries a surcharge or a divided set
+ * that no corrective reversed as filed. Refused as `readCorrectionAmountHistory` refuses its
+ * history, and with `sale.correction_history_unusable` when a stored split carries a surcharge or a divided set
  * menu's own row, filed with a part below 0.00, would be left with a part above 0.00.
  * For a receipt already made a full invoice it answers the receipt as it stood before the swap;
  * `previewReissue` refuses that receipt.
@@ -170,22 +170,20 @@ export async function receiptStandingAndLines(
     } satisfies Required<RecordSaleLine>;
   });
   const deductions = keepDeductions
-    ? invoiceLines
-        .filter((row) => row.advanceRole === "deduction")
-        .map(
-          (row): RecordSaleLine =>
-            ({
-              ...storedLineFacts(row),
-              lineNo: row.lineNo,
-              quantity: thousandthsToDecimal(row.quantity),
-              lineTotal: centsToDecimal(row.lineTotal),
-              lineGross: centsToDecimal(row.lineGross!),
-              listGross: centsToDecimal(row.listGross ?? row.lineGross!),
-              parentLineNo: null,
-              correctsLineId: null,
-              setMenuPart: null,
-            }) satisfies Required<RecordSaleLine>,
-        )
+    ? sources.standingDeductions.map(
+        (row): RecordSaleLine =>
+          ({
+            ...storedLineFacts(row),
+            lineNo: row.lineNo,
+            quantity: thousandthsToDecimal(row.quantity),
+            lineTotal: centsToDecimal(row.lineTotal),
+            lineGross: centsToDecimal(row.lineGross!),
+            listGross: centsToDecimal(row.listGross ?? row.lineGross!),
+            parentLineNo: null,
+            correctsLineId: null,
+            setMenuPart: null,
+          }) satisfies Required<RecordSaleLine>,
+      )
     : [];
   const lines = [...meal, ...deductions];
   // A line at 0.00 holds its rate only where this invoice's own split filed a 0.00 group there.

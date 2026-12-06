@@ -21,10 +21,7 @@ import "./errors.js";
 export interface PartialCorrectionHistory {
   invoiceBreakdown: readonly { rate: string; base: string; tax: string }[];
   /** In line order. */
-  invoiceLines: ReadonlyMap<
-    string,
-    { vatRate: number; quantity: number; lineTotal: number; lineGross: number | null }
-  >;
+  invoiceLines: ReadonlyMap<string, InvoiceLineFacts>;
   earlierBreakdowns: readonly (readonly { rate: string; base: string; tax: string }[])[];
   earlierLines: readonly {
     correctsLineId: string | null;
@@ -32,6 +29,16 @@ export interface PartialCorrectionHistory {
     lineTotal: number;
     lineGross: number | null;
   }[];
+}
+
+interface InvoiceLineFacts {
+  vatRate: number;
+  quantity: number;
+  unitPrice: number;
+  lineTotal: number;
+  lineGross: number | null;
+  advanceRole: string | null;
+  deductsSaleId: string | null;
 }
 
 interface Group {
@@ -43,9 +50,9 @@ interface Group {
 /**
  * The supplied split, checked against the correction's own total and lines, at the cent and
  * sorted by rate. Every amount is signed as filed: each dish row's gross below zero, its base at or
- * below it. A row of gross above zero, base and unit price as a deduction line's negated, may stand
- * beside them as a deduction reversed (`checkPartialCorrectionHistory` checks it is one); without
- * one the total is below zero, with one of either sign.
+ * below it. A row of gross above zero, its base within nothing and that gross and its unit price at
+ * or below zero, may stand beside them as a deduction reversed (`checkDeductionReversals` checks it
+ * is one); without one the total is below zero, with one of either sign.
  */
 export function checkPartialCorrectionBreakdown(
   total: string,
@@ -121,14 +128,49 @@ export function checkPartialCorrectionBreakdown(
 }
 
 /**
- * Refuses a checked split unless each line takes from an invoice line at its own rate, with a
- * stored gross nothing has yet exhausted, and no more than its quantity; and unless, at each
- * rate, the base is the one `correctionBaseAtRate` gives after every earlier correction and the
- * running gross stays within the invoice's. Refused with `sale.correction_history_unusable` instead
- * when what is stored cannot be checked: an invoice line or an earlier correction of it with no
- * gross, an earlier correction line at one of the split's rates naming no invoice line, or an
- * invoice breakdown without exactly one group at one of them. Every line is known to name a line
- * of the invoice.
+ * Refuses with `sale.correction_breakdown_invalid` unless each of `lines` naming a deduction line of
+ * the invoice (`invoiceLines`, one stored below zero) reverses it whole, as
+ * `previewCorrectionAmounts` writes it with `backOut`: at its rate, unit price, advance role and
+ * `deductsSaleId`, with its quantity, base and gross negated, and naming a deduction no other of
+ * `lines` and no line of an earlier version (`earlierLines`) names.
+ */
+export function checkDeductionReversals(
+  lines: readonly RecordSaleLine[],
+  invoiceLines: ReadonlyMap<string, InvoiceLineFacts>,
+  earlierLines: readonly { correctsLineId: string | null }[],
+): void {
+  const named = new Set(earlierLines.map((row) => row.correctsLineId));
+  for (const line of lines) {
+    const id = line.correctsLineId;
+    const source = id == null ? undefined : invoiceLines.get(id);
+    if (source === undefined || !isDeductionLine(source)) continue;
+    if (
+      named.has(id!) ||
+      line.lineGross == null ||
+      basisPoints(line.vatRate) !== source.vatRate ||
+      cents(line.unitPrice) !== source.unitPrice ||
+      -thousandths(line.quantity) !== source.quantity ||
+      cents(line.lineTotal) !== -source.lineTotal ||
+      cents(line.lineGross) !== -source.lineGross! ||
+      (line.advanceRole ?? null) !== source.advanceRole ||
+      (line.deductsSaleId ?? null) !== source.deductsSaleId
+    )
+      refuse();
+    named.add(id!);
+  }
+}
+
+/**
+ * Refuses a checked split unless each dish row takes from an invoice line at its own rate, with a
+ * stored gross nothing has yet exhausted, and no more than its quantity; and unless, at each rate
+ * a dish row stands at, the dish rows' base is the one `correctionBaseAtRate` gives after every
+ * earlier correction, and the running gross stays within the invoice's. A deduction line this
+ * correction or an earlier one reverses (rows `checkDeductionReversals` has passed) takes nothing
+ * from the meal; an earlier reversal counts in the running figures at its rate. Refused with
+ * `sale.correction_history_unusable` instead when what is stored cannot be checked: an invoice
+ * line or an earlier correction of it with no gross, an earlier correction line at one of the
+ * split's rates naming no invoice line, or an invoice breakdown without exactly one group at one
+ * of them. Every line is known to name a line of the invoice.
  */
 export function checkPartialCorrectionHistory(
   lines: readonly RecordSaleLine[],
@@ -137,21 +179,10 @@ export function checkPartialCorrectionHistory(
 ): void {
   const isDeduction = (id: string | null) => {
     const line = id === null ? undefined : history.invoiceLines.get(id);
-    return line !== undefined && line.lineGross !== null && line.lineGross < 0;
+    return line !== undefined && isDeductionLine(line);
   };
   const reversedEarlier = history.earlierLines.filter((row) => isDeduction(row.correctsLineId));
   const reversals = lines.filter((line) => isDeduction(line.correctsLineId!));
-  for (const line of reversals) {
-    const source = history.invoiceLines.get(line.correctsLineId!)!;
-    if (
-      reversedEarlier.some((row) => row.correctsLineId === line.correctsLineId) ||
-      source.vatRate !== basisPoints(line.vatRate) ||
-      -thousandths(line.quantity) !== source.quantity ||
-      cents(line.lineTotal) !== -source.lineTotal ||
-      cents(line.lineGross!) !== -source.lineGross!
-    )
-      refuse();
-  }
   const meal = mealOf(history, [
     ...reversedEarlier.map((row) => row.correctsLineId!),
     ...reversals.map((line) => line.correctsLineId!),
@@ -258,10 +289,7 @@ function mealOf(
   taken: TakenCents[];
 } {
   const lines = [...history.invoiceLines];
-  // Below zero means a deduction line: prices, quantities and discounts cannot go below zero
-  // (`packages/db/src/schema/menus.ts:173`, `packages/menu/src/pricing.ts:263`, `:348`,
-  // `packages/adjustments/src/spread.ts:243`).
-  const deductions = lines.filter(([, line]) => line.lineGross !== null && line.lineGross < 0);
+  const deductions = lines.filter(([, line]) => isDeductionLine(line));
   const offAtRate = new Map<number, { base: number; tax: number }>();
   if (deductions.length === 0) return { offAtRate, taken: [] };
   for (const [, line] of deductions) {
@@ -293,6 +321,13 @@ function mealOf(
         })),
     ),
   };
+}
+
+// Below zero means a deduction line: prices, quantities and discounts cannot go below zero
+// (`packages/db/src/schema/menus.ts:173`, `packages/menu/src/pricing.ts:263`, `:348`,
+// `packages/adjustments/src/spread.ts:243`).
+function isDeductionLine(line: { lineGross: number | null }): boolean {
+  return line.lineGross !== null && line.lineGross < 0;
 }
 
 function storedGroup(group: { rate: string; base: string; tax: string }): Group {
