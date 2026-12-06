@@ -485,6 +485,7 @@ export class DevicesScreen extends LitElement {
   /** Apart from `addError`, so nothing else the dialog does clears why the hold ended. */
   @state() private holdErrorKey: string | null = null;
   readonly #hold = new PairingHold(
+    this,
     () => this.api,
     (status, code, openUntil) => {
       this.holdStatus = status;

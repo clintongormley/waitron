@@ -87,9 +87,6 @@ it("keeps passkey autofill renewals in the shared clock", () => {
 // It can match comments and misses aliases and recurring timeouts.
 it("keeps new Dashboard timers in the shared helpers", () => {
   const allowed = new Map([
-    ["apps/dashboard/src/api/pairing-hold.ts", 1],
-    ["apps/dashboard/src/screens/printers-screen.ts", 4],
-    ["apps/dashboard/src/screens/servers-screen.ts", 1],
     ["packages/fiscal-verifactu/src/dashboard/conflict-recovery.ts", 1],
     ["packages/payments-sumup/src/dashboard/sumup-add-reader.ts", 1],
     ["packages/venue-service/src/dashboard/model-watch.ts", 1], // Fallback for callers without LiveData. Dashboard hosts pass the instance from apps/dashboard/src/api/client.ts.
