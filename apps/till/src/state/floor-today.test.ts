@@ -640,8 +640,8 @@ describe("Split tables… on a group", () => {
     it("names the tables a party keeps when a table it holds is ticked", () => {
       const seated = seatedAt("bar", "c3", "c4");
       const moves = groupSplitOf(bar, seated)!.guestsMoveTo;
-      expect(moves(["bar"])).toEqual(["Counter 3+4"]);
-      expect(moves(["c3", "c5"])).toEqual(["Bar+Counter 4"]);
+      expect(moves(["bar"])).toEqual(["Counter 3 + Counter 4"]);
+      expect(moves(["c3", "c5"])).toEqual(["Bar + Counter 4"]);
     });
 
     it("names nothing when no ticked table holds a party, or the party would keep none", () => {

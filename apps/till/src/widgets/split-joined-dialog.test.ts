@@ -144,6 +144,8 @@ it("moves away the other table when staff choose where a pair's guests stay", as
       .map((part) => ({ ...part, party: seated })),
   });
   const seen = captured(el);
+  const mark = splitChoices(el)[1]!.nextElementSibling!;
+  expect(mark.getBoundingClientRect().width).toBe(22);
   await page.getByRole("radio", { name: /Counter 4/ }).click();
   await press(el);
   expect(seen.confirmed).toEqual([{ partIds: ["c3"], seats: null }]);
@@ -160,12 +162,17 @@ it("splits an empty pair in one confirmation", async () => {
 it("leaves the last unticked table disabled until staff untick another", async () => {
   const el = await mount();
   const last = page.getByRole("checkbox", { name: /Counter 5/ });
+  const mark = splitChoices(el)[2]!.nextElementSibling!;
+  const enabledFill = getComputedStyle(mark).backgroundColor;
   await page.getByRole("checkbox", { name: /Counter 3/ }).click();
   const second = page.getByRole("checkbox", { name: /Counter 4/ });
   await second.click();
   await expect.element(last).toBeDisabled();
+  expect(mark.getBoundingClientRect().width).toBe(22);
+  expect(getComputedStyle(mark).backgroundColor).not.toBe(enabledFill);
   await second.click();
   await expect.element(last).toBeEnabled();
+  expect(getComputedStyle(mark).backgroundColor).toBe(enabledFill);
   expect(captured(el).confirmed).toEqual([]);
 });
 
@@ -217,14 +224,15 @@ it("opens with nothing chosen and Split quiet and disabled", async () => {
   expect([action(el).variant, action(el).disabled]).toEqual(["primary", false]);
 });
 
-it("suggests Long table's remaining seats, required only while two or more would stay", async () => {
+it("suggests Long table's seats only while two or more tables would stay", async () => {
   const el = await mount();
   await choose(el, ["c5"]);
   await press(el);
   const seats = seatsField(el)!;
   expect(seats).not.toBeNull();
-  expect(seats.required).toBe(true);
+  expect(seats.required).toBe(false);
   expect(seats.value).toBe(8);
+  expect(seats.renderRoot.querySelector("[part=label]")!.getBoundingClientRect().height).toBe(0);
   expect([seats.min, seats.max]).toEqual([1, 999]);
   expect(heading(el)).toBe("How many seats at Counter 3 + Counter 4?");
   await page.getByRole("button", { name: "Back" }).click();
@@ -290,9 +298,9 @@ it("says Long table is reserved today", async () => {
 it("says the guests move to the part left", async () => {
   const el = await mount({ joined: longTable({ party, condition: "held", state: "open-tab" }) });
   await choose(el, ["c5"]);
-  expect(text(el)).toContain("Guests move to Counter 3+4");
+  expect(text(el)).toContain("Guests move to Counter 3 + Counter 4.");
   await choose(el, ["c3", "c5"]);
-  expect(text(el)).toContain("Guests move to Counter 4");
+  expect(text(el)).toContain("Guests move to Counter 4.");
   const empty = await mount();
   await choose(empty, ["c3", "c5"]);
   expect(text(empty)).not.toContain("Guests move");
@@ -444,7 +452,7 @@ describe("on a group", () => {
     await choose(el, ["c5"]);
     await press(el);
     const seats = seatsField(el)!;
-    expect(seats.required).toBe(true);
+    expect(seats.required).toBe(false);
     expect(heading(el)).toBe("How many seats at Bar + Counter 3 + Counter 4?");
     await blankSeats(el);
     await press(el);
@@ -462,7 +470,7 @@ describe("on a group", () => {
     expect(text(el)).not.toContain("Guests move");
     await choose(el, ["c3"]);
     expect(el.shadowRoot!.querySelector("[data-guests-move]")!.textContent!.trim()).toBe(
-      "Guests move to Counter 4",
+      "Guests move to Counter 4.",
     );
   });
 
@@ -501,6 +509,7 @@ describe("on a group", () => {
     await press(el);
     expect(seen.confirmed).toEqual([]);
     expect(splitChoiceError(el)).toBe("This split would leave some guests without a table.");
+    await expect.poll(() => el.renderRoot.querySelector("fieldset")?.matches(":focus")).toBe(true);
     expect(footError(el)).toBe("");
     expect(action(el).disabled).toBe(true);
     await choose(el, ["c3"]);

@@ -1,4 +1,4 @@
-import { LitElement, css, html, nothing } from "lit";
+import { LitElement, css, html } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { trackDialog } from "./track-dialog.js";
 import { baseStyles, focusFirstInvalid, draftScopeFor, saveActionState } from "@waitron/ui";
@@ -19,15 +19,10 @@ export class TillTodaySeatsDialog extends LitElement {
     baseStyles,
     floorQuestionStyles,
     css`
-      .join .question {
+      .question {
         margin: 0;
         color: var(--wt-color-text-muted);
-      }
-      .join .required {
-        color: var(--wt-color-danger);
-      }
-      .join wt-count-row::part(label) {
-        display: none;
+        font-size: calc(var(--wt-font-size-md) + var(--wt-field-line-width-active));
       }
     `,
   ];
@@ -155,8 +150,8 @@ export class TillTodaySeatsDialog extends LitElement {
       }}
     >
       <h2 slot="heading">${this.heading}</h2>
-      <div class=${this.action === "join" ? "fields join" : "fields"}>
-        ${this.action === "join" ? html`<p class="question">${t("floor.seats_question")} <span class="required" aria-hidden="true">*</span></p>` : nothing}
+      <div class="fields">
+        <p class="question">${t("floor.seats_question")}</p>
         ${floorSeatCount({
           value: this.value,
           error: this.#error(),

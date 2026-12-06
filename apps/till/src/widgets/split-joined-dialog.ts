@@ -7,6 +7,8 @@ import type { DraftScope, LeaveCoordinator } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-step-sheet.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
+import "@waitron/ui/src/components/wt-icon.js";
+import { choiceControlRowStyles } from "@waitron/ui/src/choice-control-row.js";
 import { textOf } from "./count-row.js";
 import {
   floorQuestionStyles,
@@ -35,6 +37,7 @@ export class TillSplitJoinedDialog extends LitElement {
   static override styles = [
     baseStyles,
     floorQuestionStyles,
+    choiceControlRowStyles,
     css`
       fieldset {
         margin: 0;
@@ -45,37 +48,15 @@ export class TillSplitJoinedDialog extends LitElement {
       legend {
         margin-block-end: var(--wt-space-2);
         padding: 0;
-      }
-      label {
-        display: flex;
-        align-items: center;
-        gap: var(--wt-space-3);
-        min-block-size: var(--wt-field-height);
-        padding-inline: var(--wt-space-3);
-        border: var(--wt-field-line-width) solid var(--wt-color-border);
-        overflow-wrap: anywhere;
-      }
-      label:first-of-type {
-        border-start-start-radius: var(--wt-radius-md);
-        border-start-end-radius: var(--wt-radius-md);
-      }
-      label:last-of-type {
-        border-end-start-radius: var(--wt-radius-md);
-        border-end-end-radius: var(--wt-radius-md);
-      }
-      label + label {
-        border-block-start: 0;
-      }
-      label:has(input:disabled) {
         color: var(--wt-color-text-muted);
-        background: var(--wt-color-bg);
       }
-      input {
-        flex: none;
-        accent-color: var(--wt-color-primary);
-      }
-      .choice-seats {
+      .choice-seats,
+      [data-guests-move] {
         color: var(--wt-color-text-muted);
+        font-size: var(--wt-font-size-md);
+      }
+      wt-foot-button-bar:only-child {
+        padding-block-start: var(--wt-space-2);
       }
       .choice-error,
       [data-split-refusal] {
@@ -299,6 +280,7 @@ export class TillSplitJoinedDialog extends LitElement {
     const keep = kind === "keep";
     const picked = this.#picked();
     return html`<fieldset
+      tabindex="-1"
       aria-describedby=${message ? "split-parts-error" : nothing}
       aria-invalid=${message ? "true" : nothing}
     >
@@ -306,7 +288,7 @@ export class TillSplitJoinedDialog extends LitElement {
       ${this.parts.map((part) => {
         const selected = picked.includes(part.id);
         const seats = part.today?.seats ?? null;
-        return html`<label>
+        return html`<label class="choice-control-row">
           ${
             keep
               ? html`<input
@@ -326,6 +308,9 @@ export class TillSplitJoinedDialog extends LitElement {
                   @change=${(event: Event) => this.#onChoose(event)}
                 />`
           }
+          <span class="choice-control-mark" aria-hidden="true">
+            ${keep ? nothing : html`<wt-icon name="choice-check"></wt-icon>`}
+          </span>
           <span
             >${shownName(part)}
             ${seats === null ? nothing : html`<small class="choice-seats"> · ${countText(seats, "floor.seats", "floor.seats_one")}</small>`}

@@ -514,7 +514,7 @@ export function groupSplitOf(
       const names = tables.map((each) =>
         groupStays || !members.includes(each) ? shownUnder(each) : shownName(each),
       );
-      return [mergeLabel([...new Set(names)].sort(inNumberOrder))];
+      return [[...new Set(names)].sort(inNumberOrder).join(" + ")];
     });
   };
   return {

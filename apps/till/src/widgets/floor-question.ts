@@ -50,9 +50,8 @@ export const floorQuestionStyles = css`
     align-items: center;
   }
   wt-count-row::part(label) {
-    align-self: start;
+    display: none;
   }
-  wt-count-row::part(label),
   [data-guest-count] {
     color: var(--wt-color-text-muted);
   }
@@ -87,11 +86,9 @@ export function floorSeatCount({
   return html`<wt-count-row
       name="seats"
       variant="round"
-      required
       .min=${1}
       .max=${SEATS_MAX}
       .label=${t("floor.seats_label")}
-      .requiredLabel=${t("form.required")}
       .decreaseLabel=${decreaseLabel}
       .increaseLabel=${increaseLabel}
       .value=${live(countOf(value))}

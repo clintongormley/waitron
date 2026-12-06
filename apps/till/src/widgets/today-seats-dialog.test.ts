@@ -55,6 +55,9 @@ it("shows the seat count between 64 px buttons without opening a text field", as
     "48px",
   );
   expect(countStepper(row).renderRoot.querySelector("input")).toBeNull();
+  const question = el.renderRoot.querySelector(".question")!;
+  expect(question.textContent?.trim()).toBe("How many seats?");
+  expect(getComputedStyle(question).fontSize).toBe("16px");
 });
 
 it("opens empty for a merge and sends the number stepped to", async () => {
@@ -63,7 +66,7 @@ it("opens empty for a merge and sends the number stepped to", async () => {
   expect(el.renderRoot.querySelector("h2")!.textContent).toBe("Seats for 4+5");
   expect(countShown(field(el))).toBe("–");
   expect(field(el).getAttribute("name")).toBe("seats");
-  expect(field(el).required).toBe(true);
+  expect(field(el).required).toBe(false);
   expect(field(el).label).toBe("Seats");
   expect(action(el).textContent!.trim()).toBe("Join");
 
@@ -77,6 +80,8 @@ it("opened blank, − is off and Save sends nothing; + gives 1 and Save sends it
   const el = await mount({ seats: null, action: "save" });
   const seen = captured(el);
   expect(countShown(field(el))).toBe("–");
+  expect(field(el).required).toBe(false);
+  expect(el.renderRoot.querySelector(".question")?.textContent?.trim()).toBe("How many seats?");
   expect(countButton(field(el), -1).disabled).toBe(true);
 
   action(el).click();
@@ -217,7 +222,7 @@ it("speaks Spanish", async () => {
   expect(field(el).increaseLabel("Plazas")).toBe("Aumentar Plazas");
   await expect
     .element(page.getByRole("group", { name: "Plazas" }))
-    .toHaveAttribute("aria-description", "Obligatorio");
+    .not.toHaveAttribute("aria-description");
   expect(action(el).textContent!.trim()).toBe("Unir");
   expect(el.shadowRoot!.querySelector("[data-seats-cancel]")!.textContent!.trim()).toBe("Cancelar");
   await offer(el, 0);
@@ -259,14 +264,15 @@ it("keeps the window's width when the count is refused, at phone width", async (
   }
 });
 
-it("lines up the label and gives Cancel and Save equal widths", async () => {
+it("lines up the visible question and gives Cancel and Save equal widths", async () => {
   const el = await mount({ seats: 6 });
   await field(el).updateComplete;
-  const label = field(el).shadowRoot!.querySelector('[part="label"]')!.getBoundingClientRect();
+  const question = el.renderRoot.querySelector(".question")!.getBoundingClientRect();
   const box = countStepper(field(el))!.getBoundingClientRect();
   const cancel = el.shadowRoot!.querySelector("[data-seats-cancel]")!.getBoundingClientRect();
 
-  expect(label.left).toBe(cancel.left);
+  expect(question.height).toBeGreaterThan(0);
+  expect(question.left).toBe(cancel.left);
   expect(box.left).toBeGreaterThan(cancel.left);
   expect(box.right).toBeLessThan(action(el).getBoundingClientRect().right);
   expect(cancel.width).toBeCloseTo(action(el).getBoundingClientRect().width, 0);
