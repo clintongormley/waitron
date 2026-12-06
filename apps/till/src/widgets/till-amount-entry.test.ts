@@ -3,7 +3,7 @@ import { afterEach, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
-import { amountEntry } from "./till-amount-entry.js";
+import { amountEntry, typedAmountEntryStyles } from "./till-amount-entry.js";
 
 const previousLocale = currentLocale();
 afterEach(() => {
@@ -68,4 +68,193 @@ it("pairs the keypad with its own editable amount field", async () => {
   expect(second).toBe("3.50");
   await userEvent.keyboard("{Tab}");
   expect(pad.shadowRoot!.activeElement?.getAttribute("data-key")).toBe("1");
+});
+
+it("hides a centred field's label, which still names it, and shows any other field's", async () => {
+  const { el } = await mountWidget("div", {});
+  const entry = (centered: boolean) =>
+    amountEntry({
+      name: centered ? "centred" : "plain",
+      label: "Amount",
+      value: "",
+      centered,
+      change: () => {},
+    });
+  render(html`${entry(true).field}${entry(false).field}`, el);
+  const [centred, plain] =
+    el.querySelectorAll<HTMLElementTagNameMap["wt-price-input"]>("wt-price-input");
+  expect(centred!.hasAttribute("hide-label")).toBe(true);
+  expect(plain!.hasAttribute("hide-label")).toBe(false);
+  expect(centred!.label).toBe("Amount");
+});
+
+it("gives the field the class a screen finds it by, and none otherwise", async () => {
+  const { el } = await mountWidget("div", {});
+  const entry = (className?: string) =>
+    amountEntry({
+      name: className ?? "plain",
+      label: "Tip",
+      value: "",
+      className,
+      change: () => {},
+    });
+  render(html`${entry("tip-input").field}${entry().field}`, el);
+  const [named, plain] =
+    el.querySelectorAll<HTMLElementTagNameMap["wt-price-input"]>("wt-price-input");
+  expect(named!.className).toBe("tip-input");
+  expect(plain!.hasAttribute("class")).toBe(false);
+});
+
+it("gives the field the hint a screen passes, and none otherwise", async () => {
+  const { el } = await mountWidget("div", {});
+  const entry = (hint?: string) =>
+    amountEntry({
+      name: hint ? "hinted" : "plain",
+      label: "Left",
+      value: "",
+      hint,
+      change: () => {},
+    });
+  render(html`${entry("Same as the last close.").field}${entry().field}`, el);
+  const [hinted, plain] =
+    el.querySelectorAll<HTMLElementTagNameMap["wt-price-input"]>("wt-price-input");
+  expect(hinted!.hint).toBe("Same as the last close.");
+  expect(plain!.hint).toBe("");
+});
+
+it("draws the typed amount and its unit large with even-width digits, leaving the label, error and a screen's own size alone", async () => {
+  const { el } = await mountWidget("div", {});
+  const screen = el.attachShadow({ mode: "open" });
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(
+    ".screen-sized { --wt-text-control-font-size: var(--wt-font-size-payment-amount); }",
+  );
+  screen.adoptedStyleSheets = [typedAmountEntryStyles.styleSheet!, sheet];
+  const entry = (name: string, value: string, unit?: string) =>
+    amountEntry({
+      name,
+      label: "Amount",
+      value,
+      ...(unit === undefined ? {} : { unit }),
+      error: "Enter no more than 10",
+      className: name,
+      change: () => {},
+    }).field;
+  render(
+    html`${entry("plain", "12.5", "kg")}${entry("euro", "12.5")}${entry("empty", "", "kg")}
+      ${entry("screen-sized", "12.5", "kg")}
+      <wt-price-input
+        name="bare"
+        label="Amount"
+        unit="kg"
+        value="12.5"
+        error="Enter no more than 10"
+      ></wt-price-input>
+      <wt-price-input name="bare-empty" label="Amount" unit="kg"></wt-price-input>`,
+    screen,
+  );
+  const fields = [
+    ...screen.querySelectorAll<HTMLElementTagNameMap["wt-price-input"]>("wt-price-input"),
+  ];
+  await Promise.all(fields.map((field) => field.updateComplete));
+  const [plain, euro, empty, screenSized, bare, bareEmpty] = fields.map(
+    (field) => field.shadowRoot!,
+  );
+  const size = (root: ShadowRoot, selector: string) =>
+    getComputedStyle(root.querySelector(selector)!).fontSize;
+  const large = `${1.5 * parseFloat(getComputedStyle(document.documentElement).fontSize)}px`;
+
+  expect(size(plain!, "input")).toBe(large);
+  expect(size(plain!, "[part=unit]")).toBe(large);
+  expect(size(euro!, "input")).toBe(large);
+  expect(size(euro!, "[part=currency]")).toBe(large);
+  expect(getComputedStyle(plain!.querySelector("input")!).fontVariantNumeric).toBe("tabular-nums");
+  expect(size(plain!, "label")).toBe(size(bare!, "label"));
+  expect(size(empty!, "label")).toBe(size(bareEmpty!, "label"));
+  expect(size(plain!, ".error")).toBe(size(bare!, ".error"));
+  const height = (root: ShadowRoot) =>
+    root.querySelector("[part=field]")!.getBoundingClientRect().height;
+  expect(height(plain!)).toBe(height(bare!));
+  expect(height(euro!)).toBe(height(bare!));
+  expect(size(screenSized!, "input")).toBe(
+    `${2.625 * parseFloat(getComputedStyle(document.documentElement).fontSize)}px`,
+  );
+});
+
+it("on a wide screen keeps a compact entry's field, its hint and its error to its keypad's width, centred with it", async () => {
+  const { el: host } = await mountWidget("div", {});
+  host.style.inlineSize = "1000px";
+  const el = host.attachShadow({ mode: "open" });
+  el.adoptedStyleSheets = [typedAmountEntryStyles.styleSheet!];
+  const entry = (compact: boolean) =>
+    amountEntry({
+      name: compact ? "compact" : "full",
+      label: "Left in the drawer",
+      value: "",
+      hint: "Same as the last close",
+      error: "Enter an amount",
+      compact,
+      change: () => {},
+    });
+  const compact = entry(true);
+  const full = entry(false);
+  render(html`${compact.field}${compact.pad}${full.field}`, el);
+  const [field, wide] =
+    el.querySelectorAll<HTMLElementTagNameMap["wt-price-input"]>("wt-price-input");
+  await field!.updateComplete;
+  const box = host.getBoundingClientRect();
+  const pad = el.querySelector("till-numeric-pad")!.getBoundingClientRect();
+  const shown = field!.getBoundingClientRect();
+  const error = field!.shadowRoot!.querySelector(".error")!.getBoundingClientRect();
+  expect(pad.width).toBeLessThan(box.width - 100);
+  expect(Math.abs(shown.width - pad.width)).toBeLessThan(1);
+  expect(Math.abs(shown.left - pad.left)).toBeLessThan(1);
+  expect(error.right).toBeLessThanOrEqual(pad.right + 0.5);
+  expect(wide!.getBoundingClientRect().width).toBe(box.width);
+});
+
+it("keeps a compact entry's field as wide as its screen when the screen asks for a wide field", async () => {
+  const { el: host } = await mountWidget("div", {});
+  host.style.inlineSize = "1000px";
+  const el = host.attachShadow({ mode: "open" });
+  el.adoptedStyleSheets = [typedAmountEntryStyles.styleSheet!];
+  const entry = amountEntry({
+    name: "amount",
+    label: "Amount",
+    value: "",
+    compact: true,
+    wideField: true,
+    change: () => {},
+  });
+  render(html`${entry.field}${entry.pad}`, el);
+  const field = el.querySelector("wt-price-input")!;
+  await field.updateComplete;
+  expect(el.querySelector("till-numeric-pad")!.hasAttribute("compact")).toBe(true);
+  expect(field.hasAttribute("data-compact-amount")).toBe(false);
+  expect(field.getBoundingClientRect().width).toBe(host.getBoundingClientRect().width);
+});
+
+/** Every file under src that is not a test, by its path from here. */
+const sources = import.meta.glob<string>(["../**/*.ts", "!../**/*.test.ts"], {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
+
+it("leaves no screen drawing a typed amount without its styles", () => {
+  const imports = (text: string, path: string) => {
+    const name = path.split("/").pop()!.replace(/\.ts$/, ".js");
+    return new RegExp(`from "[./]*(widgets/)?${name}"`).test(text);
+  };
+  const missing: string[] = [];
+  for (const [path, text] of Object.entries(sources)) {
+    if (!/\bamountEntry\(\{/.test(text) || path.endsWith("/till-amount-entry.ts")) continue;
+    if (text.includes("typedAmountEntryStyles")) continue;
+    const hosts = Object.entries(sources).filter(([, other]) => imports(other, path));
+    if (hosts.length === 0) missing.push(path);
+    for (const [host, other] of hosts) {
+      if (!other.includes("typedAmountEntryStyles")) missing.push(`${host} (through ${path})`);
+    }
+  }
+  expect(missing).toEqual([]);
 });

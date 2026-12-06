@@ -48,6 +48,11 @@ export const AMOUNT_REFUSALS = new Set([
   "tender.refund_exceeds_payment",
   "tender.refund_exceeds_cancelled",
 ]);
+/** Whether a refusal names the amount, so it is drawn under the amount field. */
+export const amountRefusal = (refusal: { code: string; field?: string } | null): boolean =>
+  refusal !== null &&
+  (AMOUNT_REFUSALS.has(refusal.code) ||
+    (refusal.code === "management.request_invalid" && refusal.field === "amount"));
 /** A payment this device's profile does not take is held, as the preview refuses it. */
 export const usable = (way: GiveBackWay) => way.reason === null && way.allowedHere;
 export const payoutAvailable = (way: GiveBackWay) =>

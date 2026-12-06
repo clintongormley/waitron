@@ -8,10 +8,15 @@ import { typedMoney } from "../state/bill-payment.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import { ownMayBeInvoice, type OwnReceiptView } from "./pay-own-invoice.js";
 import { offersOwnReceipt } from "./pay-own-receipt.js";
-import { amountEntry, centeredAmountEntryStyles } from "./till-amount-entry.js";
+import {
+  amountEntry,
+  centeredAmountEntryStyles,
+  typedAmountEntryStyles,
+} from "./till-amount-entry.js";
 
 export const amountPayStyles = css`
   ${centeredAmountEntryStyles}
+  ${typedAmountEntryStyles}
 
   .amount-pay {
     --wt-amount-pay-text: calc(var(--wt-font-size-md) + var(--wt-space-1) / 4);

@@ -1,9 +1,7 @@
 import { html, nothing, type TemplateResult } from "lit";
-import { live } from "lit/directives/live.js";
 import { decimal, formatMoney, subtractDecimal } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
-import "@waitron/ui/src/components/wt-price-input.js";
 import "@waitron/ui/src/components/wt-switch.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
 import type { GiveBackPurpose, GiveBackView, GiveBackWay } from "../api/give-back-types.js";
@@ -13,6 +11,7 @@ import { moneyPlus, typedMoney } from "../state/bill-payment.js";
 import { positive, usable, type Draft, type Field } from "./give-back-draft.js";
 import { dishLines, wayLines, type DishLinesOptions } from "./give-back-lines.js";
 import { helpBadge } from "./help-badge.js";
+import { amountEntry } from "./till-amount-entry.js";
 import { cashPayoutNote, refundPayout } from "./refund-payout.js";
 import { reasonPicker, type ReasonPicker } from "./reason-picker.js";
 
@@ -61,55 +60,56 @@ export function refundDetails(
     purpose: GiveBackPurpose;
     view: GiveBackView;
     draft: Draft;
+    /** Whether the amount was typed on since it was filled in: until then the first key replaces it. */
+    amountTyped: boolean;
     limit: string;
     errors: ReadonlyMap<Field, string>;
     onAmount: (amount: string) => void;
+    onEnter: () => void;
   } & Omit<DishLinesOptions, "ticked" | "portionCounts"> &
     Pick<ReasonPicker, "reasons" | "reasonsLoading" | "onReason" | "onNote" | "onRetry">,
 ) {
   const { purpose, view, draft, errors } = options;
   const label = t(purpose === "extra" ? "give_back.extra_amount" : "give_back.amount");
+  const amount = amountEntry({
+    name: "amount",
+    label,
+    required: true,
+    compact: true,
+    value: draft.amount,
+    padValue: options.amountTyped ? draft.amount : "",
+    error: errors.get("amount") ?? "",
+    change: (event) => {
+      event.stopPropagation();
+      options.onAmount(event.detail.value);
+    },
+    enter: options.onEnter,
+  });
   return html`${
       purpose === "dishes"
         ? dishLines(view, { ...options, ticked: draft.lineIds, portionCounts: draft.portionCounts })
         : nothing
     }
-    ${reasonPicker({
-      ...options,
-      every: true,
-      boxed: true,
-      reasonId: draft.reasonId,
-      note: draft.note,
-      disabled: false,
-      reasonError: errors.get("reason") ?? "",
-      noteError: errors.get("note") ?? "",
-    })}
-    <div class="refund-amount">
-      <span aria-hidden="true">${label}<span class="required-mark">*</span></span>
-      <wt-price-input
-        name="amount"
-        fixed-unit
-        align-amount-end
-        hide-label
-        variant="outlined"
-        .locale=${currentLocale()}
-        .label=${label}
-        .required=${true}
-        .value=${live(draft.amount)}
-        .error=${errors.get("amount") ?? ""}
-        @wt-change=${(event: CustomEvent<{ value: string }>) => {
-          event.stopPropagation();
-          options.onAmount(event.detail.value);
-        }}
-      ></wt-price-input>
-    </div>
-    ${
-      purpose === "dishes"
-        ? nothing
-        : html`<p class="muted" data-up-to>
-            ${fill(t("give_back.up_to"), { amount: options.limit })}
-          </p>`
-    }`;
+    <div class="amount-column">
+      ${reasonPicker({
+        ...options,
+        every: true,
+        boxed: true,
+        reasonId: draft.reasonId,
+        note: draft.note,
+        disabled: false,
+        reasonError: errors.get("reason") ?? "",
+        noteError: errors.get("note") ?? "",
+      })}
+      ${amount.field} ${amount.pad}
+      ${
+        purpose === "dishes" || errors.has("amount")
+          ? nothing
+          : html`<p class="muted" data-up-to>
+              ${fill(t("give_back.up_to"), { amount: options.limit })}
+            </p>`
+      }
+    </div>`;
 }
 
 export function refundTip(
@@ -131,14 +131,14 @@ export function refundTip(
 }
 
 export function refundDetailsActions(
-  error: string,
   typed: string,
+  refused: boolean,
   ready: boolean,
   disabled: boolean,
   next: () => void,
 ) {
-  const amount = typedMoney(typed);
-  return html`<wt-form-actions .error=${error}></wt-form-actions>
+  const amount = refused ? null : typedMoney(typed);
+  return html`<wt-form-actions></wt-form-actions>
     <wt-button
       data-next
       .disabled=${disabled}

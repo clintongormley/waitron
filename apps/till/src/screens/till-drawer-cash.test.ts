@@ -5,7 +5,7 @@ import { mountEquipmentApp, signIn } from "../../test/equipment-app.js";
 import { TillApi } from "../api/client.js";
 import { en, es } from "../i18n/strings.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
-import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import { cleanupWidgets, mountWidget, pageAt, resetPage } from "../widgets/test-helpers.js";
 
 const previousLocale = currentLocale();
 afterEach(() => {
@@ -372,4 +372,24 @@ it("dismisses an untouched form when Floor is pressed", async () => {
   el.addEventListener("drawer-cash-dismiss", dismissed);
   await page.getByRole("button", { name: en["tab.floor"], exact: true }).click();
   await expect.poll(() => dismissed.mock.calls.length).toBe(1);
+});
+
+it("at 1024 × 768 draws the amount as wide as Why, not the narrower keypad", async () => {
+  try {
+    await pageAt(1024, 768);
+    setLocale("en-GB");
+    const { el } = await mountWidget<HTMLElementTagNameMap["till-drawer-cash"]>(
+      "till-drawer-cash",
+      { api: { saveDrawerEntry: vi.fn() }, printerId: "bar" },
+    );
+    const root = el.shadowRoot!;
+    const field = amountField(el).getBoundingClientRect();
+    const why = root.querySelector("wt-input[name=reason]")!.getBoundingClientRect();
+    const pad = root.querySelector("till-numeric-pad")!.getBoundingClientRect();
+    expect(pad.width).toBeLessThan(why.width - 100);
+    expect(field.left).toBe(why.left);
+    expect(field.width).toBe(why.width);
+  } finally {
+    await resetPage();
+  }
 });

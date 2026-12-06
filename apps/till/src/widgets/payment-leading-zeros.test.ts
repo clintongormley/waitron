@@ -195,8 +195,9 @@ describe.each(["en", "es"] as const)("leading-zero amounts in %s", (locale) => {
       await click(el, "[data-refund-continue]");
       expect(asked).toEqual([]);
       expect(
-        el.shadowRoot!.querySelector<HTMLElement & { error: string }>('wt-input[name="amount"]')!
-          .error,
+        el.shadowRoot!.querySelector<HTMLElement & { error: string }>(
+          'wt-price-input[name="amount"]',
+        )!.error,
       ).toBe(t("bill_refund.amount_invalid").replace("{amount}", formatMoney("50.00", locale)));
       expect(
         el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>("[data-refund-continue]")!

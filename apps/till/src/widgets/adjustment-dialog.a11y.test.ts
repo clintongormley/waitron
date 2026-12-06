@@ -142,7 +142,7 @@ describe.each(["light", "dark"] as const)("till-adjustment-dialog a11y (%s theme
     const { el, host } = await mount({ kind: "discount", target: wholeBill });
     await pressed(el, 'input[name="reason"]');
     const input = el
-      .shadowRoot!.querySelector('wt-input[name="percent"]')!
+      .shadowRoot!.querySelector('wt-price-input[name="percent"]')!
       .shadowRoot!.querySelector("input")!;
     input.value = "30";
     input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));

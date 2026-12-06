@@ -147,11 +147,26 @@ export class WtFormActions extends LitElement {
         margin-inline-start: auto;
         gap: var(--wt-space-2);
       }
+
+      /* The groups step aside, so an empty one takes no row and no gap. */
+      :host([stacked]) .actions {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      :host([stacked]) .cancel,
+      :host([stacked]) .primary {
+        display: contents;
+      }
     `,
   ];
 
   /** The form's one message about a failed submission, shown on its own line above the actions. */
   @property() error = "";
+
+  /** One action a row, each the row's full width, in the order they sit side by side: for a narrow
+   * screen where a pair would wrap their words. */
+  @property({ type: Boolean, reflect: true }) stacked = false;
 
   /** Off while a container shows `error` instead — `wt-dialog` does, above its footer's content. */
   @property({ attribute: false }) showError = true;

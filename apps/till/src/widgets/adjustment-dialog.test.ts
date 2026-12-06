@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { userEvent } from "vitest/browser";
 import { formatMoney } from "@waitron/shared";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { cleanupWidgets, measured, mountWidget, pageAt, resetPage } from "./test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { es } from "../i18n/strings.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -86,7 +87,12 @@ const actions = (el: TillAdjustmentDialog) =>
   root(el).querySelector<HTMLElement & { error: string }>("wt-form-actions")!;
 const field = (el: TillAdjustmentDialog, name: string) =>
   root(el).querySelector<
-    HTMLElement & { error: string; required: boolean; updateComplete: Promise<unknown> }
+    HTMLElement & {
+      error: string;
+      required: boolean;
+      value: string;
+      updateComplete: Promise<unknown>;
+    }
   >(`:is(wt-input, wt-price-input)[name="${name}"]`)!;
 const fieldsetError = (el: TillAdjustmentDialog, which: string) =>
   root(el).querySelector(`[data-error-for="${which}"]`)?.textContent?.trim() ?? "";
@@ -174,7 +180,7 @@ describe("till-adjustment-dialog: the reasons it offers", () => {
     const el = await mount({ kind: "discount", target: wholeBill, reasons: [staffMeal] });
     expect(root(el).querySelector('input[name="discountKind"]')).toBeNull();
     expect(field(el, "amount")).not.toBeNull();
-    expect(root(el).querySelector('wt-input[name="percent"]')).toBeNull();
+    expect(root(el).querySelector('wt-price-input[name="percent"]')).toBeNull();
   });
 
   it("says a manager must add a reason in the dashboard when none allows the action, and offers only Close", async () => {
@@ -314,7 +320,7 @@ describe("till-adjustment-dialog: the form", () => {
     );
   });
 
-  it("marks the reason and the value required, and explains an empty submission beside each field and above the action", async () => {
+  it("marks the reason and the value required, and explains an empty submission beside each field", async () => {
     const el = await mount({ kind: "discount", target: wholeBill });
     const asked = capture<AdjustmentChoice>(el, "adjust-preview");
     expect(root(el).querySelector("[data-reason-required]")).not.toBeNull();
@@ -326,7 +332,7 @@ describe("till-adjustment-dialog: the form", () => {
     expect(asked).toEqual([]);
     expect(fieldsetError(el, "reason")).toBe(t("adjust.reason_required"));
     expect(field(el, "percent").error).toBe(t("adjust.percent_invalid"));
-    expect(actions(el).error).toBe(t("form.fix_fields"));
+    expect(actions(el).error).toBe("");
     expect(continueButton(el).disabled).toBe(true);
 
     await chooseReason(el, "Regular");
@@ -352,7 +358,7 @@ describe("till-adjustment-dialog: the form", () => {
 
     await press(continueButton(el), el);
     expect(field(el, "note").error).toBe(t("adjust.note_required"));
-    expect(actions(el).error).toBe(t("form.fix_fields"));
+    expect(actions(el).error).toBe("");
     expect(asked).toEqual([]);
 
     await type(el, "note", "  wrong table  ");
@@ -882,7 +888,7 @@ describe("till-adjustment-dialog: a refusal from the server", () => {
     await el.updateComplete;
 
     expect(field(el, "note").error).toBe(codeMessage("adjustment.note_required"));
-    expect(actions(el).error).toBe(t("form.fix_fields"));
+    expect(actions(el).error).toBe("");
     expect(continueButton(el).disabled).toBe(false);
 
     await type(el, "note", "wrong table");
@@ -954,7 +960,7 @@ describe("till-adjustment-dialog: a refusal from the server", () => {
     el.refusal = "adjustment.free_not_allowed";
     await el.updateComplete;
     expect(field(el, "percent").error).toBe("This reason can't take everything off.");
-    expect(actions(el).error).toBe(t("form.fix_fields"));
+    expect(actions(el).error).toBe("");
     setLocale("es");
     el.requestUpdate();
     await el.updateComplete;
@@ -1080,7 +1086,7 @@ for (const locale of ["en", "es"]) {
       await type(el, "amount", value);
       await press(continueButton(el), el);
       expect(field(el, "amount").error, value).toBe(t("adjust.amount_invalid"));
-      expect(actions(el).error, value).toBe(t("form.fix_fields"));
+      expect(actions(el).error, value).toBe("");
       expect(continueButton(el).disabled, value).toBe(true);
     }
     await type(el, "amount", "025,01");
@@ -1151,12 +1157,18 @@ for (const locale of ["en", "es"]) {
     ]);
   });
 
-  it(`keeps the percentage a plain field without a currency sign in ${locale}`, async () => {
+  it(`keeps the percentage a field without a currency sign in ${locale}`, async () => {
     setLocale(locale);
     const el = await mount({ kind: "discount", target: wholeBill, reasons: [regular] });
     await choose(el, "discountKind", "percent");
-    expect(root(el).querySelector('wt-input[name="percent"]')).not.toBeNull();
-    expect(root(el).querySelector("wt-price-input")).toBeNull();
+    const percent = root(el).querySelector<HTMLElement & { updateComplete: Promise<unknown> }>(
+      'wt-price-input[name="percent"]',
+    );
+    expect(percent).not.toBeNull();
+    await percent!.updateComplete;
+    expect(percent!.shadowRoot!.querySelector('[part="currency"]')).toBeNull();
+    expect(percent!.shadowRoot!.querySelector('[part="unit"]')?.textContent?.trim()).toBe("%");
+    expect(root(el).querySelector('[name="amount"]')).toBeNull();
   });
 }
 
@@ -1195,7 +1207,7 @@ describe("till-adjustment-dialog: comping the whole bill", () => {
   it("sends Free as a 100% percentage, asking no value, under the reasons that allow Free and a percentage", async () => {
     const el = await mountBill();
     await choose(el, "discountKind", "free");
-    expect(root(el).querySelector('wt-input[name="percent"]')).toBeNull();
+    expect(root(el).querySelector('wt-price-input[name="percent"]')).toBeNull();
     expect(root(el).querySelector('[name="amount"]')).toBeNull();
     expect(reasonNames(el)).toEqual(["Complaint"]);
     await chooseReason(el, "Complaint");
@@ -1254,4 +1266,270 @@ describe("till-adjustment-dialog: comping the whole bill", () => {
       ].map((input) => input.error),
     ).not.toContain(message);
   });
+});
+
+describe("till-adjustment-dialog: amounts on the till keypad", () => {
+  const padKey = (el: TillAdjustmentDialog, key: string) =>
+    root(el)
+      .querySelector("till-numeric-pad")!
+      .shadowRoot!.querySelector<HTMLElement>(`[data-key="${key}"]`)!;
+  async function pressPad(el: TillAdjustmentDialog, keys: string): Promise<void> {
+    for (const key of keys) {
+      padKey(el, key).click();
+      await el.updateComplete;
+    }
+  }
+  const native = (el: TillAdjustmentDialog, name: string) =>
+    field(el, name).shadowRoot!.querySelector("input")!;
+
+  it("types a discount amount on the keypad under the field, with the device keyboard shut", async () => {
+    const el = await mount({ kind: "discount", target: wholeBill, reasons: [staffMeal] });
+    const asked = capture<AdjustmentChoice>(el, "adjust-preview");
+    await chooseReason(el, "Staff meal");
+    await field(el, "amount").updateComplete;
+    expect(native(el, "amount").inputMode).toBe("none");
+    const pad = root(el).querySelector("till-numeric-pad")!;
+    expect(field(el, "amount").compareDocumentPosition(pad)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    await pressPad(el, "2.5");
+    expect(field(el, "amount").value).toBe("2.5");
+    await press(continueButton(el), el);
+    expect(asked).toEqual([
+      { action: "discount_amount", reasonId: "Staff meal", note: null, amount: "2.5" },
+    ]);
+  });
+
+  it("types a percentage on the keypad, shown with a % unit and no currency", async () => {
+    const el = await mount({ kind: "discount", target: wholeBill, reasons: [regular] });
+    const asked = capture<AdjustmentChoice>(el, "adjust-preview");
+    await choose(el, "discountKind", "percent");
+    await chooseReason(el, "Regular");
+    const percent = root(el).querySelector<
+      HTMLElement & { unit: string; updateComplete: Promise<unknown> }
+    >('wt-price-input[name="percent"]')!;
+    await percent.updateComplete;
+    expect(percent.unit).toBe("%");
+    expect(percent.shadowRoot!.textContent).not.toContain("€");
+    expect(native(el, "percent").inputMode).toBe("none");
+    await pressPad(el, "12.5");
+    await press(continueButton(el), el);
+    expect(asked).toEqual([
+      { action: "discount_percent", reasonId: "Regular", note: null, percentBp: 1250 },
+    ]);
+  });
+
+  it("marks an out-of-range amount as it is typed, keeps Continue disabled and asks nothing", async () => {
+    const el = await mount({ kind: "discount", target: wholeBill, reasons: [regular] });
+    const asked = capture<AdjustmentChoice>(el, "adjust-preview");
+    await choose(el, "discountKind", "percent");
+    await chooseReason(el, "Regular");
+    await pressPad(el, "101");
+    expect(field(el, "percent").error).toBe(t("adjust.percent_invalid"));
+    expect(continueButton(el).disabled).toBe(true);
+    await userEvent.keyboard("{Enter}");
+    await el.updateComplete;
+
+    await choose(el, "discountKind", "amount");
+    await chooseReason(el, "Regular");
+    await pressPad(el, "50.01");
+    expect(field(el, "amount").error).toBe(
+      t("adjust.amount_too_large").replace("{total}", money("50.00")),
+    );
+    expect(continueButton(el).disabled).toBe(true);
+    await userEvent.keyboard("{Enter}");
+    await el.updateComplete;
+    expect(asked).toEqual([]);
+  });
+
+  it("opens the amount quiet, marks it once typed and cleared again, and asks nothing", async () => {
+    const el = await mount({ kind: "discount", target: wholeBill, reasons: [regular] });
+    const asked = capture<AdjustmentChoice>(el, "adjust-preview");
+    await choose(el, "discountKind", "amount");
+    await chooseReason(el, "Regular");
+    expect(field(el, "amount").error).toBe("");
+    await pressPad(el, "5");
+    padKey(el, "backspace").click();
+    await el.updateComplete;
+    expect(field(el, "amount").value).toBe("");
+    expect(field(el, "amount").error).toBe(t("adjust.amount_invalid"));
+    expect(continueButton(el).disabled).toBe(true);
+    await userEvent.keyboard("{Enter}");
+    await el.updateComplete;
+    expect(asked).toEqual([]);
+    await choose(el, "discountKind", "percent");
+    expect(field(el, "percent").value).toBe("");
+    expect(field(el, "percent").error).toBe("");
+  });
+
+  it("presses Continue on the keypad's Enter", async () => {
+    const el = await mount({ kind: "discount", target: wholeBill, reasons: [staffMeal] });
+    const asked = capture<AdjustmentChoice>(el, "adjust-preview");
+    await chooseReason(el, "Staff meal");
+    await pressPad(el, "4");
+    await userEvent.keyboard("{Enter}");
+    await el.updateComplete;
+    expect(asked).toEqual([
+      { action: "discount_amount", reasonId: "Staff meal", note: null, amount: "4" },
+    ]);
+  });
+});
+
+describe("till-adjustment-dialog: the discount window's layout", () => {
+  afterEach(resetPage);
+  const body = (el: TillAdjustmentDialog) =>
+    root(el).querySelector<HTMLElement>("wt-dialog > .body")!;
+  const follows = (first: Element, second: Element) =>
+    (first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+
+  it.each(["amount", "percent"])(
+    "puts the reason and the note above the %s field, its keypad last, and the buttons in the window's foot",
+    async (kind) => {
+      const el = await mount({ kind: "discount", target: wholeBill, reasons: [regular] });
+      await choose(el, "discountKind", kind);
+      const reasons = root(el).querySelector("[data-reasons]")!;
+      const note = field(el, "note");
+      const value = field(el, kind);
+      const pad = root(el).querySelector("till-numeric-pad")!;
+      expect(follows(reasons, note)).toBe(true);
+      expect(follows(note, value)).toBe(true);
+      expect(follows(value, pad)).toBe(true);
+      expect(body(el).lastElementChild).toBe(pad);
+      expect(actions(el).slot).toBe("footer");
+      expect(actions(el).parentElement!.localName).toBe("wt-dialog");
+    },
+  );
+
+  /** The keypad is fitted a frame after the dialog's contents change size, and redrawn after. */
+  async function settled(el: TillAdjustmentDialog): Promise<void> {
+    for (let step = 0; step < 3; step++) {
+      await measured();
+      await el.updateComplete;
+    }
+  }
+
+  async function inView(el: TillAdjustmentDialog, kind: string): Promise<void> {
+    await settled(el);
+    const pad = root(el).querySelector<HTMLElement>("till-numeric-pad")!;
+    const scroller = root(el).querySelector("wt-dialog")!.shadowRoot!.querySelector(".body")!;
+    const visible = scroller.getBoundingClientRect();
+    const heading = scroller.querySelector("h2")!;
+    expect(heading.getBoundingClientRect().top).toBeGreaterThanOrEqual(visible.top);
+    expect(field(el, kind).getBoundingClientRect().top).toBeGreaterThanOrEqual(visible.top);
+    expect(pad.getBoundingClientRect().bottom).toBeLessThanOrEqual(visible.bottom + 0.5);
+    expect(actions(el).getBoundingClientRect().bottom).toBeLessThanOrEqual(innerHeight);
+  }
+
+  it.each([
+    { width: 390, height: 844, kind: "amount", wrong: "50.01" },
+    { width: 1024, height: 768, kind: "amount", wrong: "50.01" },
+    { width: 390, height: 844, kind: "percent", wrong: "101" },
+    { width: 1024, height: 768, kind: "percent", wrong: "101" },
+  ])(
+    "at $width × $height shows the heading, the $kind field, all four key rows and the buttons together, at rest and with an error",
+    async ({ width, height, kind, wrong }) => {
+      await pageAt(width, height);
+      const el = await mount({ kind: "discount", target: wholeBill, reasons: [regular] });
+      await choose(el, "discountKind", kind);
+      await chooseReason(el, "Regular");
+      await inView(el, kind);
+      for (const key of wrong) {
+        root(el)
+          .querySelector("till-numeric-pad")!
+          .shadowRoot!.querySelector<HTMLElement>(`[data-key="${key}"]`)!
+          .click();
+        await el.updateComplete;
+      }
+      expect(field(el, kind).error).not.toBe("");
+      await inView(el, kind);
+    },
+  );
+
+  it.each(
+    [
+      { kind: "amount", reason: staffMeal },
+      { kind: "percent", reason: regular },
+    ].flatMap((typed) =>
+      [
+        { width: 390, height: 844 },
+        { width: 1024, height: 768 },
+        { width: 1024, height: 1366 },
+      ].flatMap((size) => ["en", "es"].map((locale) => ({ ...typed, ...size, locale }))),
+    ),
+  )(
+    "at $width × $height in $locale never resizes or moves a key under the finger while the $kind is typed, its error showing and clearing",
+    async ({ kind, reason, width, height, locale }) => {
+      setLocale(locale);
+      await pageAt(width, height);
+      const el = await mount({ kind: "discount", target: wholeBill, reasons: [reason] });
+      if (kind === "percent") await choose(el, "discountKind", "percent");
+      await chooseReason(el, reason.name);
+      await settled(el);
+      const pad = root(el).querySelector("till-numeric-pad")!;
+      const keys = () =>
+        [...pad.shadowRoot!.querySelectorAll<HTMLElement>("[data-key]")].map((key) => {
+          const { left, top, width, height } = key.getBoundingClientRect();
+          return { key: key.dataset.key, left, top, width, height };
+        });
+      const atRest = keys();
+      const errors: string[] = [];
+      for (const key of "12.5") {
+        pad.shadowRoot!.querySelector<HTMLElement>(`[data-key="${key}"]`)!.click();
+        await settled(el);
+        errors.push(field(el, kind).error);
+        expect(keys(), `after ${key}`).toEqual(atRest);
+      }
+      // "12." is not yet an amount: its error shows, then clears at the next digit.
+      expect(errors.map((error) => error !== "")).toEqual([false, false, true, false]);
+      expect(field(el, kind).value).toBe("12.5");
+    },
+  );
+
+  it.each(["amount", "percent"])(
+    "at 1024 × 768 lines the %s field and its keypad up with the note above them",
+    async (kind) => {
+      await pageAt(1024, 768);
+      const el = await mount({ kind: "discount", target: wholeBill, reasons: [regular] });
+      await choose(el, "discountKind", kind);
+      await chooseReason(el, "Regular");
+      await settled(el);
+      const edges = (element: Element) => {
+        const { left, right } = element.getBoundingClientRect();
+        return { left: Math.round(left), right: Math.round(right) };
+      };
+      const note = edges(field(el, "note"));
+      expect(edges(field(el, kind))).toEqual(note);
+      expect(edges(root(el).querySelector("till-numeric-pad")!)).toEqual(note);
+    },
+  );
+
+  it.each([
+    { height: 768, compact: true },
+    { height: 1366, compact: false },
+  ])(
+    "at 1024 × $height takes compact keys for a percentage only where the full ones would not fit (compact: $compact)",
+    async ({ height, compact }) => {
+      await pageAt(1024, height);
+      const el = await mount({ kind: "discount", target: wholeBill, reasons: [regular] });
+      await choose(el, "discountKind", "percent");
+      await chooseReason(el, "Regular");
+      await settled(el);
+      expect(root(el).querySelector("till-numeric-pad")!.hasAttribute("compact")).toBe(compact);
+    },
+  );
+
+  it.each([
+    { width: 1024, height: 768, expected: 384 },
+    { width: 390, height: 844, expected: 0.9 * 390 - 2 * 24 },
+  ])(
+    "keeps the discount window $expected px wide inside at $width px, before and after an error shows",
+    async ({ width, height, expected }) => {
+      await pageAt(width, height);
+      const el = await mount({ kind: "discount", target: wholeBill, reasons: [regular] });
+      await choose(el, "discountKind", "amount");
+      await chooseReason(el, "Regular");
+      expect(body(el).getBoundingClientRect().width).toBeCloseTo(expected, 0);
+      await type(el, "amount", "50.01");
+      expect(field(el, "amount").error).not.toBe("");
+      expect(body(el).getBoundingClientRect().width).toBeCloseTo(expected, 0);
+    },
+  );
 });

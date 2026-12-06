@@ -1290,7 +1290,7 @@ describe("till-app: comping a stored counter order", () => {
       await chooseReason(el, kind === "comp" ? "Complaint" : "Mistake");
       if (kind === "comp") {
         await press(el, inDialog(el, 'input[name="discountKind"][value="percent"]'));
-        const field = inDialog(el, 'wt-input[name="percent"]');
+        const field = inDialog(el, 'wt-price-input[name="percent"]');
         const input = field.shadowRoot!.querySelector("input")!;
         input.value = "50";
         input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));

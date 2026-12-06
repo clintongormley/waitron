@@ -361,7 +361,7 @@ describe("Dishes", () => {
     expect(stepper("burger").value).toBe(1);
   });
 
-  it("shows the selected dish's editable amount in the Refund row and on Next", async () => {
+  it("shows the selected dish's editable amount in the Refund field and on Next", async () => {
     const drink = {
       ...PORTION_LINES[0]!,
       id: "water",
@@ -379,9 +379,10 @@ describe("Dishes", () => {
     const amount = amountField(el);
     const control = amount.shadowRoot!.querySelector("input")!;
     expect(amount.label).toBe("Refund");
-    expect(amount.variant).toBe("outlined");
+    expect(amount.variant).toBe("filled");
     expect(getComputedStyle(control).textAlign).toBe("end");
-    expect(control.getBoundingClientRect().height).toBeCloseTo(44, 0);
+    expect(amount.hasAttribute("hide-label")).toBe(false);
+    expect(control.getBoundingClientRect().height).toBeCloseTo(56, 0);
     expect(text(nextButton(el))).toBe("Next · €4.00");
   });
 
@@ -1336,7 +1337,7 @@ describe("Give back", () => {
       root(el).querySelector<HTMLElementTagNameMap["wt-combobox"]>("wt-combobox[name=reason]")!
         .error,
     ).toBe(t("adjust.reason_required"));
-    expect(bottom(el)).toBe(t("form.fix_fields"));
+    expect(bottom(el)).toBe("");
     expect(nextButton(el).disabled).toBe(true);
     await type(el, "10");
     expect(nextButton(el).disabled).toBe(true);
@@ -2262,6 +2263,8 @@ describe("sending", () => {
     expect(text(root(el).querySelector("[data-terminal-error]"))).toBe(
       t("give_back.terminal_required"),
     );
+    expect(record.closest("wt-form-actions")!.error).toBe("");
+    expect(text(root(el).querySelector("[data-terminal]"))).not.toContain(t("form.fix_fields"));
     expect(api.listApprovers).not.toHaveBeenCalled();
     done.shadowRoot!.querySelector("input")!.click();
     await el.updateComplete;
@@ -3365,7 +3368,7 @@ describe("sending", () => {
     await vi.waitFor(() => expect(bottom(el)).toContain(said));
     await backToDetails(el);
     expect(amountField(el).error).toBe(said);
-    expect(bottom(el)).toBe(t("form.fix_fields"));
+    expect(bottom(el)).toBe("");
     expect(nextButton(el).disabled).toBe(false);
     await type(el, "4");
     await openRefundMethod(el);
@@ -3895,5 +3898,170 @@ describe("layout and focus", () => {
     } finally {
       await page.viewport(previous.width, previous.height);
     }
+  });
+});
+
+describe("till-give-back-dialog: the amount on the till keypad", () => {
+  async function pressPad(el: TillGiveBackDialog, keys: string) {
+    for (const key of keys) {
+      root(el)
+        .querySelector("till-numeric-pad")!
+        .shadowRoot!.querySelector<HTMLElement>(`[data-key="${key}"]`)!
+        .click();
+      await el.updateComplete;
+    }
+  }
+
+  it("types the amount on the keypad under the field, with the device keyboard shut", async () => {
+    const { el, api } = await mount();
+    await choose(el, "goodwill");
+    await reason(el, "complaint");
+    await amountField(el).updateComplete;
+    expect(amountField(el).shadowRoot!.querySelector("input")!.inputMode).toBe("none");
+    expect(amountField(el).label).toBe("Refund");
+    expect(amountField(el).hasAttribute("hide-label")).toBe(false);
+    expect(root(el).querySelector(".refund-amount")).toBeNull();
+    const pad = root(el).querySelector("till-numeric-pad")!;
+    expect(amountField(el).compareDocumentPosition(pad)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    await pressPad(el, "2.5");
+    expect(amountField(el).value).toBe("2.5");
+    await openRefundMethod(el);
+    await vi.waitFor(() => expect(api.previewGiveBack).toHaveBeenCalled());
+    expect(api.previewGiveBack.mock.lastCall![1]).toMatchObject({
+      purpose: "goodwill",
+      amount: "2.50",
+    });
+  });
+
+  it("marks an amount over what is left as it is typed, and Next does nothing", async () => {
+    const { el } = await mount();
+    await choose(el, "goodwill");
+    await reason(el, "complaint");
+    await pressPad(el, "47.01");
+    expect(amountField(el).error).toBe(t("give_back.amount_invalid").replace("{amount}", "€47.00"));
+    expect(nextButton(el).disabled).toBe(true);
+    await userEvent.keyboard("{Enter}");
+    await el.updateComplete;
+    expect(root(el).querySelector("[data-how]")).toBeNull();
+  });
+
+  async function backspace(el: TillGiveBackDialog) {
+    root(el)
+      .querySelector("till-numeric-pad")!
+      .shadowRoot!.querySelector<HTMLElement>('[data-key="backspace"]')!
+      .click();
+    await el.updateComplete;
+  }
+
+  it.each([
+    [1024, 768],
+    [390, 844],
+  ])("at %i × %i draws the keypad directly under the field, at its width", async (w, h) => {
+    const previous = { width: innerWidth, height: innerHeight };
+    await page.viewport(w, h);
+    try {
+      const { el } = await mount();
+      await choose(el, "goodwill");
+      await amountField(el).updateComplete;
+      const field = amountField(el).getBoundingClientRect();
+      const pad = root(el).querySelector("till-numeric-pad")!.getBoundingClientRect();
+      expect(pad.width).toBeGreaterThan(0);
+      expect(Math.abs(field.left - pad.left)).toBeLessThan(1);
+      expect(Math.abs(field.width - pad.width)).toBeLessThan(1);
+    } finally {
+      await page.viewport(previous.width, previous.height);
+    }
+  });
+
+  it.each([
+    [1024, 768, 366],
+    [390, 844, 358],
+  ])(
+    "at %i × %i lines Why, its box, the field, the keypad and the limit up in one column %i px wide",
+    async (w, h, width) => {
+      const previous = { width: innerWidth, height: innerHeight };
+      await page.viewport(w, h);
+      try {
+        const { el } = await mount();
+        await choose(el, "goodwill");
+        await reason(el, "complaint");
+        await amountField(el).updateComplete;
+        const edges = [
+          root(el).querySelector("wt-combobox[name=reason]")!,
+          amountField(el),
+          root(el).querySelector("till-numeric-pad")!,
+          root(el).querySelector("[data-up-to]")!,
+        ].map((node) => node.getBoundingClientRect());
+        for (const edge of edges) expect(edge.left).toBeCloseTo(edges[1]!.left, 0);
+        for (const edge of edges.slice(0, 3)) expect(edge.width).toBeCloseTo(width, 0);
+        expect(edges[3]!.right).toBeLessThanOrEqual(edges[1]!.right + 0.5);
+      } finally {
+        await page.viewport(previous.width, previous.height);
+      }
+    },
+  );
+
+  it("opens the amount quiet, marks it once typed and cleared again, and Next does nothing", async () => {
+    const { el } = await mount();
+    await choose(el, "goodwill");
+    await reason(el, "complaint");
+    expect(amountField(el).error).toBe("");
+    await pressPad(el, "5");
+    await backspace(el);
+    expect(amountField(el).value).toBe("");
+    expect(amountField(el).error).toBe(t("give_back.amount_invalid").replace("{amount}", "€47.00"));
+    expect(nextButton(el).disabled).toBe(true);
+    await userEvent.keyboard("{Enter}");
+    await el.updateComplete;
+    expect(root(el).querySelector("[data-how]")).toBeNull();
+  });
+
+  it("names no amount on Next while the amount is refused, and names it again once it is not", async () => {
+    const { el } = await mount();
+    await choose(el, "goodwill");
+    await reason(el, "complaint");
+    await pressPad(el, "47.01");
+    expect(amountField(el).error).not.toBe("");
+    expect(text(nextButton(el))).toBe("Next");
+    await backspace(el);
+    expect(amountField(el).error).toBe("");
+    expect(text(nextButton(el))).toBe("Next · €47.00");
+  });
+
+  it("hides how much can be given back while the amount's error says it", async () => {
+    const { el } = await mount();
+    await choose(el, "goodwill");
+    await pressPad(el, "47.01");
+    expect(amountField(el).error).not.toBe("");
+    expect(root(el).querySelector("[data-up-to]")).toBeNull();
+    await backspace(el);
+    expect(text(root(el).querySelector("[data-up-to]"))).toBe("Refund up to €47.00.");
+  });
+
+  it("replaces the picked dishes' total with the first key", async () => {
+    const { el } = await mount();
+    await choose(el, "dishes");
+    await tick(el, "croquetas");
+    expect(amountField(el).value).toBe("8.00");
+    await pressPad(el, "5.5");
+    expect(amountField(el).value).toBe("5.5");
+  });
+
+  it("replaces the extra left with the first key", async () => {
+    const { el } = await mount();
+    await choose(el, "extra");
+    expect(amountField(el).value).toBe("3.00");
+    await pressPad(el, "2");
+    expect(amountField(el).value).toBe("2");
+  });
+
+  it("goes on to the way back on the keypad's Enter", async () => {
+    const { el } = await mount();
+    await choose(el, "goodwill");
+    await reason(el, "complaint");
+    await pressPad(el, "5");
+    await userEvent.keyboard("{Enter}");
+    await el.updateComplete;
+    expect(root(el).querySelector("[data-how]")).not.toBeNull();
   });
 });

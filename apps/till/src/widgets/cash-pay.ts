@@ -25,7 +25,8 @@ import { currentLocale, t } from "../i18n/t.js";
 import { typedAmount } from "../state/bill-payment.js";
 import { cashTyped, roundCashAmounts } from "../state/cash-amounts.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
-import { amountEntry } from "./till-amount-entry.js";
+import { compactPadWidth } from "./numeric-pad.js";
+import { amountEntry, typedAmountEntryStyles } from "./till-amount-entry.js";
 import { CashFit, compactKeys } from "./compact-keys.js";
 import { focusIn } from "./focus-in.js";
 
@@ -116,13 +117,11 @@ const SHORTEST_SIDEWAYS = `${LANDSCAPE_PHONE} and (max-height: 369.98px)`;
 
 export const cashPayStyles = css`
   ${cashChangePanelStyles}
-  /* Frame ah 3's column: three 118 px keys and their two gaps, with the page margin either side. */
+  ${typedAmountEntryStyles}
+  /* Frame ah 3's column, with the page margin either side. */
   .cash-pay,
   .cash-pay-footer {
-    --wt-cash-pay-column: calc(
-      3 * (2 * var(--wt-tap-min) + var(--wt-space-6) - var(--wt-space-1) / 2) + 2 *
-        (var(--wt-space-2) - var(--wt-space-1) / 2)
-    );
+    --wt-cash-pay-column: ${compactPadWidth};
   }
 
   .cash-pay {

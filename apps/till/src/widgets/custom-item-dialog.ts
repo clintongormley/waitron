@@ -21,7 +21,7 @@ import { t } from "../i18n/t.js";
 import { percentText } from "../state/discount-check-words.js";
 import { pressIfEnabled } from "../state/pad-keys.js";
 import { trackDialog } from "./track-dialog.js";
-import { amountEntry } from "./till-amount-entry.js";
+import { amountEntry, typedAmountEntryStyles } from "./till-amount-entry.js";
 
 export interface CustomItemDetail {
   name: string;
@@ -70,6 +70,7 @@ const sameDraft = (a: Draft, b: Draft): boolean =>
 @customElement("till-custom-item-dialog")
 export class TillCustomItemDialog extends LitElement {
   static override styles = [
+    typedAmountEntryStyles,
     baseStyles,
     css`
       /* Two columns, fields beside the pad, where the window has room for both; one on a phone. */

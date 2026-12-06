@@ -1219,9 +1219,9 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   Till Floor, Close drawer and Floor plans use the shared states. The shared table uses the common empty state.
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-2--loading-couldnt-load-nothing-here-a1799),
   [plan](superpowers/plans/2026-12-02-a1799-load-empty-error.md).
-- **A1807. One of each, round 8: number, money, percentage and time entry** (owner, 2026-12-02).
-  The till’s shared keypad has 1 2 3 on top and follows the selected amount on Pay. Adjustments,
-  refunds and the other typed-amount screens still need the keypad. Lane E;
+- **A1807. One of each, round 8: till counts** (owner, 2026-12-02). The Guests window's count
+  and a whole-unit row's quantity in the dish options still open the device keyboard; the spec puts
+  till counts on the − number + buttons (`wt-stepper`). Lane item;
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-8--number-money-percentage-and-time-of-day-entry-a1807).
 - **A1812. One of each, round 11: delete questions, date filters and printer choosers**
   (owner, 2026-12-02). Move the remaining saved-item confirmations to the shared delete dialog.

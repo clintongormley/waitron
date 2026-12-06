@@ -21,7 +21,7 @@ import "@waitron/ui/src/components/wt-top-bar.js";
 import type { TillApi } from "../api/client.js";
 import type { DrawerEntryRequest } from "../api/drawer-api.js";
 import { currentLocale, t } from "../i18n/t.js";
-import { amountEntry } from "../widgets/till-amount-entry.js";
+import { amountEntry, typedAmountEntryStyles } from "../widgets/till-amount-entry.js";
 import { trackDialog } from "../widgets/track-dialog.js";
 
 type Direction = DrawerEntryRequest["kind"] | "";
@@ -31,6 +31,7 @@ type Change = CustomEvent<{ value: string }>;
 @customElement("till-drawer-cash")
 export class TillDrawerCash extends LitElement {
   static override styles = [
+    typedAmountEntryStyles,
     baseStyles,
     formMessageStyles,
     css`
@@ -254,6 +255,7 @@ export class TillDrawerCash extends LitElement {
       required: true,
       error: errors.amount,
       compact: true,
+      wideField: true,
       disabled: this.busy,
       change: (event) => this.#fieldChanged("amount", event),
       keydown: (event) =>

@@ -4955,8 +4955,9 @@ describe("till-app: a change refused on a bill that holds money", () => {
         .checked,
     ).toBe(true);
     expect(
-      giving.shadowRoot!.querySelector<HTMLElement & { value: string }>('wt-input[name="amount"]')!
-        .value,
+      giving.shadowRoot!.querySelector<HTMLElement & { value: string }>(
+        'wt-price-input[name="amount"]',
+      )!.value,
     ).toBe("20.00");
   });
 
@@ -5103,8 +5104,9 @@ describe("till-app: a change refused on a bill that holds money", () => {
     await flush(el);
     const refund = el.shadowRoot!.querySelector<TillBillRefundDialog>("till-bill-refund-dialog")!;
     expect(refund.payment.id).toBe("pay-2");
-    const amount =
-      refund.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input[name=amount]");
+    const amount = refund.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-price-input"]>(
+      "wt-price-input[name=amount]",
+    );
     expect(amount?.value).toBe("20.00");
   });
 });

@@ -944,11 +944,11 @@ describe("editing a row through the dish options panel", () => {
     const picker = await opened(basket);
     expect(picker.shadowRoot!.querySelector("wt-dialog")!.fullScreen).toBe(true);
     expect(picker.shadowRoot!.querySelector(".dish-options-foot wt-stepper")).toBeNull();
-    const amount = picker.shadowRoot!.querySelector<HTMLElement>(
+    const amount = picker.shadowRoot!.querySelector<HTMLElement & { label: string }>(
       'wt-price-input[name="quantity"]',
     )!;
     expect(amount).not.toBeNull();
-    expect(amount.getAttribute("label")).toBe(t("line.amount"));
+    expect(amount.label).toBe(t("line.amount"));
     expect(amount.getAttribute("unit")).toBe("kg");
     const note = picker.shadowRoot!.querySelector('[data-test="line-note"]')!;
     expect(note.compareDocumentPosition(amount) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -959,22 +959,33 @@ describe("editing a row through the dish options panel", () => {
     expect(store.lines[0]!.quantity).toBe("0.300");
   });
 
-  it("an invalid amount shows the form's one message above Save once Save is pressed", async () => {
-    const { basket } = await editing(ham, "0.250", {});
+  async function pressPickerPad(picker: TillModifierPicker, keys: Iterable<string>) {
+    for (const key of keys) {
+      picker
+        .shadowRoot!.querySelector("till-numeric-pad")!
+        .shadowRoot!.querySelector<HTMLElement>(`[data-key="${key}"]`)!
+        .click();
+      await picker.updateComplete;
+    }
+  }
+
+  it("an amount typed as exactly 0, or cleared, says what failed under the field alone and keeps Save greyed", async () => {
+    const { basket, store } = await editing(ham, "1.250", {});
     const picker = await opened(basket);
-    picker
-      .shadowRoot!.querySelector('[name="quantity"]')!
-      .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "0" } }));
-    await picker.updateComplete;
-    expect(picker.shadowRoot!.querySelector("[data-error]")).toBeNull();
-    save(picker)!.click();
-    await picker.updateComplete;
-    const message = picker.shadowRoot!.querySelector<HTMLElement>("[data-error]")!;
-    expect(message.textContent!.trim()).toBe(t("form.fix_fields"));
-    expect(
-      message.compareDocumentPosition(save(picker)!) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(save(picker)!.disabled).toBe(true);
+    const quantity = picker.shadowRoot!.querySelector<HTMLElement & { error: string }>(
+      '[name="quantity"]',
+    )!;
+    expect(quantity.error).toBe("");
+    for (const keys of [["0"], ["backspace"]]) {
+      await pressPickerPad(picker, keys);
+      expect(quantity.error).toBe(t("line.quantity_invalid"));
+      expect(save(picker)!.disabled).toBe(true);
+      expect(picker.shadowRoot!.querySelector("[data-error]")).toBeNull();
+      expect(picker.shadowRoot!.textContent).not.toContain(t("form.fix_fields"));
+      save(picker)!.click();
+      await basket.updateComplete;
+      expect(store.lines[0]!.quantity).toBe("1.250");
+    }
   });
 
   async function sentRow(note: string) {

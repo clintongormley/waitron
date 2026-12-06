@@ -7,6 +7,18 @@ export const adjustmentDialogStyles = css`
     gap: var(--wt-space-4);
   }
 
+  .body[data-fixed-width] {
+    inline-size: min(
+      var(--wt-till-form-column-width),
+      calc(var(--wt-dialog-max-width) - 2 * var(--wt-space-5))
+    );
+  }
+
+  /* The compact keys take the column's width, lined up with the fields above. */
+  .body[data-fixed-width] till-numeric-pad[compact] {
+    max-inline-size: none;
+  }
+
   wt-full-screen-panel .body {
     padding: var(--wt-space-3);
   }

@@ -1,4 +1,4 @@
-import { LitElement, css, html, type TemplateResult } from "lit";
+import { LitElement, css, html, type CSSResult, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles, dispatchWtChange, decimalMark, visuallyHiddenStyles } from "@waitron/ui";
 import { currentLocale, t } from "../i18n/t.js";
@@ -50,6 +50,15 @@ interface PadKey {
 
 const BACKSPACE_GLYPH = html`<wt-icon name="backspace"></wt-icon>`;
 
+/** Three keys and two gaps: a keypad's width. */
+const threeKeys = (key: CSSResult, gap: CSSResult) => css`calc(3 * ${key} + 2 * ${gap})`;
+/** Frame ah 3's 118 px. */
+const compactKeyWidth = css`calc(2 * var(--wt-tap-min) + var(--wt-space-6) - var(--wt-space-1) / 2)`;
+const compactKeyGap = css`calc(var(--wt-space-2) - var(--wt-space-1) / 2)`;
+
+/** Three compact keys and their gaps: the width a screen keeps a compact keypad's column to. */
+export const compactPadWidth = threeKeys(compactKeyWidth, compactKeyGap);
+
 /**
  * Deliberately PRESENTATIONAL: it knows nothing of money, weight or PINs. Each key press emits
  * `wt-change` with the string that key produces; the parent holds the value and passes it back down.
@@ -63,18 +72,19 @@ export class TillNumericPad extends LitElement implements PadKeyTarget {
     css`
       :host {
         display: block;
-        --wt-action-weight: var(--wt-font-weight-normal);
+        --wt-action-weight: var(--wt-font-weight-bold);
       }
 
       :host([compact]) {
         --wt-till-keypad-row-height: calc(var(--wt-tap-min) + var(--wt-space-1) / 2);
         --wt-till-keypad-font-size: var(--wt-font-size-lg);
-        --wt-till-keypad-gap: calc(var(--wt-space-2) - var(--wt-space-1) / 2);
-        /* Frame ah 3's keys are 118 px wide; the pad never grows past three of them. */
-        --wt-till-keypad-key-width: calc(
-          2 * var(--wt-tap-min) + var(--wt-space-6) - var(--wt-space-1) / 2
-        );
-        max-inline-size: calc(3 * var(--wt-till-keypad-key-width) + 2 * var(--wt-till-keypad-gap));
+        --wt-till-keypad-gap: ${compactKeyGap};
+        --wt-till-keypad-key-width: ${compactKeyWidth};
+        /* Through the variables: a screen may set its own gap. */
+        max-inline-size: ${threeKeys(
+          css`var(--wt-till-keypad-key-width)`,
+          css`var(--wt-till-keypad-gap)`,
+        )};
         inline-size: 100%;
         margin-inline: auto;
       }

@@ -220,6 +220,46 @@ describe("the counter's save, refused because it changes the price of a dish hol
     ]);
   });
 
+  it("Change amount is typed on the till keypad: a fraction saves, more than the discount waits", async () => {
+    const updateWorkingOrder = vi
+      .fn()
+      .mockRejectedValueOnce(changed)
+      .mockResolvedValue({ revision: 5 });
+    const el = await editedCounter({ updateWorkingOrder });
+    save(el);
+    await flush(el, 6);
+    await choose(el, "edit");
+    const field = inSheet(el, "wt-price-input")[0] as HTMLElementTagNameMap["wt-price-input"];
+    await field.updateComplete;
+    expect(field.shadowRoot!.querySelector("input")!.inputMode).toBe("none");
+    const press = async (...keys: string[]) => {
+      for (const key of keys) {
+        inSheet(el, "till-numeric-pad")[0]!
+          .shadowRoot!.querySelector<HTMLElement>(`[data-key="${key}"]`)!
+          .click();
+        await flush(el);
+      }
+    };
+
+    await press("2", ".", "5");
+    const error = () =>
+      (inSheet(el, "wt-price-input")[0] as HTMLElementTagNameMap["wt-price-input"]).error;
+    expect(error()).toBe("Enter an amount above zero and no more than €2.00");
+    expect(confirmButton(el).disabled).toBe(true);
+    confirmButton(el).click();
+    await flush(el, 6);
+    expect(answersSent(updateWorkingOrder)).toEqual([undefined]);
+
+    await press("backspace", "backspace", "backspace", "1", ".", "5");
+    expect(error()).toBe("");
+    confirmButton(el).click();
+    await flush(el, 6);
+    expect(answersSent(updateWorkingOrder)).toEqual([
+      undefined,
+      [{ discountId: "d-burger", choice: "edit", amount: "1.50" }],
+    ]);
+  });
+
   it("Back sends nothing more and keeps the unsaved change", async () => {
     const updateWorkingOrder = vi.fn().mockRejectedValue(changed);
     const el = await editedCounter({ updateWorkingOrder });

@@ -26,7 +26,7 @@ import type { StringKey } from "../i18n/strings.js";
 import { codeMessage } from "../i18n/codes.js";
 import { trackDialog } from "./track-dialog.js";
 import { CashPayHost, cashCheck, cashPayStyles, cashRows, figureRowsStyles } from "./cash-pay.js";
-import { LANDSCAPE_PHONE } from "./chooser-styles.js";
+import { LANDSCAPE_PHONE, PHONE_WIDTH } from "./chooser-styles.js";
 import { MediaQueryController } from "../state/media-query-controller.js";
 import { orderColumnWidth } from "../screens/order-column-styles.js";
 import {
@@ -128,6 +128,7 @@ export class TillFindBillDialog extends LitElement {
   @state() private outside: OutsideCardDetails = {};
   @state() private active = true;
   #generation = 0;
+  readonly #phone = new MediaQueryController(this, PHONE_WIDTH);
   #scope?: DraftScope<CollectionDraft>;
   #leave?: LeaveCoordinator;
   #baseline?: CollectionDraft;
@@ -439,6 +440,7 @@ export class TillFindBillDialog extends LitElement {
       }
       ${methods.length === 0 ? nothing : this.#methodFields(methods, bill)}
       <wt-form-actions
+        ?stacked=${this.#phone.matches}
         .error=${methods.length === 0 && !deferred ? codeMessage("device.forbidden_action") : this.#errorText(bill)}
       >
         <wt-button

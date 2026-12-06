@@ -492,3 +492,29 @@ it.each([
   expect(row.querySelector("dd")!.textContent).toBe(shown);
   expect(el.shadowRoot!.querySelector(".short")).toBeNull();
 });
+
+it.each([
+  ["Take a float", "withdraw", ".quick"],
+  ["Settle a float's count", "settle", ".note"],
+] as const)(
+  "at 1024 × 768 draws %s's amount as wide as the content above it, not the narrower keypad",
+  async (_screen, mode, above) => {
+    try {
+      await pageAt(1024, 768);
+      setLocale("en-GB");
+      const { el } = await mountFloat(floatApi(), mode);
+      const root = el.shadowRoot!;
+      await vi.waitFor(() =>
+        expect(root.querySelector('wt-price-input[name="amount"]')).toBeTruthy(),
+      );
+      const field = root.querySelector('wt-price-input[name="amount"]')!.getBoundingClientRect();
+      const wide = root.querySelector(above)!.getBoundingClientRect();
+      const pad = root.querySelector("till-numeric-pad")!.getBoundingClientRect();
+      expect(pad.width).toBeLessThan(wide.width - 100);
+      expect(field.left).toBe(wide.left);
+      expect(field.width).toBe(wide.width);
+    } finally {
+      await resetPage();
+    }
+  },
+);

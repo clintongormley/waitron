@@ -1,16 +1,15 @@
-import { css, html, nothing } from "lit";
-import { customElement, property } from "lit/decorators.js";
-import { live } from "lit/directives/live.js";
+import { css, html, nothing, type LitElement } from "lit";
+import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
-import { formMessage, formMessageStyles } from "@waitron/ui/src/components/wt-form-actions.js";
-import "@waitron/ui/src/components/wt-price-input.js";
-import { currentLocale, t } from "../i18n/t.js";
+import { scrollingBox } from "@waitron/ui/src/popup-helpers.js";
+import { t } from "../i18n/t.js";
 import type {
   ChangedDishChoice,
   ChangedDishItem,
   ChangedDishView,
 } from "../state/changed-dish-question.js";
 import { approverPinStep, DiscountSheet } from "./discounts-check-dialog.js";
+import { amountEntry, typedAmountEntryStyles } from "./till-amount-entry.js";
 
 /** The sheet while `view` asks something; nothing once it is closed. */
 export function changedDishQuestion(view: ChangedDishView | null) {
@@ -34,21 +33,47 @@ const SHOWN = {
 @customElement("till-changed-dish-dialog")
 export class TillChangedDishDialog extends DiscountSheet {
   static override styles = [
+    typedAmountEntryStyles,
     ...DiscountSheet.styles,
-    formMessageStyles,
     css`
-      section > .refusal,
-      section > .form-message {
+      section > .refusal {
         margin-block-start: var(--wt-space-4);
       }
-      wt-price-input {
+      wt-price-input,
+      till-numeric-pad {
         margin-block-end: var(--wt-space-2);
       }
       [data-changed-confirm],
       [data-changed-approve] {
-        margin-block-start: var(--wt-space-4);
         --wt-tap-min: var(--check-action-height);
         --wt-action-font-size: var(--wt-font-size-lg);
+      }
+      [data-changed-approve] {
+        margin-block-start: var(--wt-space-4);
+      }
+      :host {
+        --changed-sheet-end: max(var(--wt-space-5), env(safe-area-inset-bottom));
+      }
+      wt-step-sheet::part(rows) {
+        padding-block-end: var(--changed-sheet-end);
+      }
+      /* Confirm stays in sight over the questions scrolling under it. A sticky box stops at its
+         scroller's padding, so the foot reaches past it to the sheet's bottom edge and covers it.
+         Not wt-form-actions: it paints that padding only through a scroll-state container query,
+         which WebKit 27.2 does not support. */
+      .foot {
+        display: grid;
+        position: sticky;
+        inset-block-end: calc(-1 * var(--changed-sheet-end));
+        z-index: 1;
+        margin-block-start: var(--wt-space-2);
+        padding-block: var(--wt-space-2) calc(var(--wt-space-2) + var(--changed-sheet-end));
+        /* What stops part-way under the foot reads as passing under a pinned bar. */
+        border-block-start: 1px solid var(--wt-color-border);
+        background: var(--wt-color-surface);
+      }
+      .foot + [data-check-back] {
+        margin-block-start: 0;
       }
     `,
   ];
@@ -56,6 +81,9 @@ export class TillChangedDishDialog extends DiscountSheet {
   protected readonly closeEvent = "changed-dish-close";
 
   @property({ attribute: false }) view!: ChangedDishView;
+  @state() private selected: string | null = null;
+  /** The dish the keypad sat under at the last render. */
+  #typed: string | undefined;
 
   #button(item: ChangedDishItem, choice: ChangedDishChoice, many: boolean) {
     const chosen = item.choice === choice;
@@ -73,28 +101,59 @@ export class TillChangedDishDialog extends DiscountSheet {
     >`;
   }
 
-  #field(item: ChangedDishItem) {
-    return html`<wt-price-input
-      name="amount"
-      fixed-unit
-      required
-      .label=${t("discount_check.new_amount")}
-      .locale=${currentLocale()}
-      .value=${live(item.value)}
-      .error=${item.error ?? ""}
-      @wt-change=${(event: CustomEvent<{ value: string }>) => {
+  /** The amount the one keypad types into: the one last focused, else the first being changed. */
+  #typing(items: readonly ChangedDishItem[]): string | undefined {
+    const editing = items.filter((item) => item.choice === "edit");
+    return (editing.find((item) => item.discountId === this.selected) ?? editing[0])?.discountId;
+  }
+
+  #field(item: ChangedDishItem, typing: boolean, compact: boolean) {
+    const entry = amountEntry({
+      name: "amount",
+      label: t("discount_check.new_amount"),
+      required: true,
+      compact,
+      value: item.value,
+      error: item.error ?? "",
+      active: typing,
+      change: (event) => {
         event.stopPropagation();
         this.emit("changed-dish-amount", {
           discountId: item.discountId,
           value: event.detail.value,
         });
-      }}
-    ></wt-price-input>`;
+      },
+    });
+    return html`<div @focusin=${() => (this.selected = item.discountId)}>
+      ${entry.field} ${typing ? entry.pad : nothing}
+    </div>`;
+  }
+
+  /** When the keypad moves to another dish, the space it left above closes up and can carry that
+   * dish's question out of sight, so the question is brought to the top, its field and keypad
+   * under it. */
+  protected override updated(): void {
+    const typing = this.#typing(this.view.items);
+    const moved = this.#typed !== undefined && typing !== undefined && typing !== this.#typed;
+    this.#typed = typing;
+    if (moved) void this.#bringUp(typing);
+  }
+
+  async #bringUp(discountId: string): Promise<void> {
+    const block = this.renderRoot.querySelector<HTMLElement>(
+      `[data-changed-dish="${CSS.escape(discountId)}"]`,
+    )!;
+    // The keypad's keys are drawn after it: until then the sheet may be too short to scroll there.
+    await block.querySelector<LitElement>("till-numeric-pad")!.updateComplete;
+    // Not scrollIntoView, which also scrolls the sheet's clipped boxes and hides its heading.
+    const scroller = scrollingBox(block)!;
+    scroller.scrollTop += block.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
   }
 
   override render() {
     const { heading, back, items, confirm, ready, refusal, approve } = this.view;
     const many = items.length > 1;
+    const typing = this.#typing(items);
     return this.sheet(
       heading,
       back,
@@ -108,7 +167,9 @@ export class TillChangedDishDialog extends DiscountSheet {
             ${CHOICES.map(
               (choice) =>
                 html`${this.#button(item, choice, many)}${
-                  choice === "edit" && item.choice === "edit" ? this.#field(item) : nothing
+                  choice === "edit" && item.choice === "edit"
+                    ? this.#field(item, item.discountId === typing, many)
+                    : nothing
                 }`,
             )}
           </div>`,
@@ -128,16 +189,17 @@ export class TillChangedDishDialog extends DiscountSheet {
               >${approve}</wt-button
             >`
       }
-      ${formMessage(items.some((item) => item.error !== null) ? t("form.fix_fields") : "")}
       ${
         confirm
-          ? html`<wt-button
-              data-changed-confirm
-              variant=${ready ? "primary" : "secondary"}
-              ?disabled=${!ready}
-              @click=${() => this.emit("changed-dish-confirm")}
-              >${t("discount_check.confirm")}</wt-button
-            >`
+          ? html`<div class="foot">
+              <wt-button
+                data-changed-confirm
+                variant=${ready ? "primary" : "secondary"}
+                ?disabled=${!ready}
+                @click=${() => this.emit("changed-dish-confirm")}
+                >${t("discount_check.confirm")}</wt-button
+              >
+            </div>`
           : nothing
       }
       ${approverPinStep(this.view.approval, {

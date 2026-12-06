@@ -22,7 +22,7 @@ import type {
 } from "../api/waiter-float-api.js";
 import { codeMessage } from "../i18n/codes.js";
 import { clockTime, countText, currentLocale, t } from "../i18n/t.js";
-import { amountEntry } from "../widgets/till-amount-entry.js";
+import { amountEntry, typedAmountEntryStyles } from "../widgets/till-amount-entry.js";
 import type { WaiterFloatIntent } from "../widgets/till-waiter-float-menu.js";
 import { trackDialog } from "../widgets/track-dialog.js";
 
@@ -36,6 +36,7 @@ const money = (value: string) => formatMoney(value, currentLocale());
 @customElement("till-waiter-float")
 export class TillWaiterFloat extends LitElement {
   static override styles = [
+    typedAmountEntryStyles,
     baseStyles,
     formMessageStyles,
     css`
@@ -278,6 +279,7 @@ export class TillWaiterFloat extends LitElement {
       placeholder: this.quick ?? "",
       error: this.input !== "" && this.#entered() === null ? t("drawer_close.amount") : "",
       compact: true,
+      wideField: true,
       disabled: this.busy,
       change: (event) => {
         const { value } = event.detail;
