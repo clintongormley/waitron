@@ -8,8 +8,9 @@ export function popupIndex(
 ): number | undefined {
   const last = count - 1;
   const at = Math.min(current, last);
-  const forward = orientation === "horizontal" ? "ArrowRight" : "ArrowDown";
-  const backward = orientation === "horizontal" ? "ArrowLeft" : "ArrowUp";
+  const vertical = orientation === "vertical";
+  const forward = vertical ? "ArrowDown" : "ArrowRight";
+  const backward = vertical ? "ArrowUp" : "ArrowLeft";
   switch (key) {
     case forward:
       return count === 0 ? -1 : (at + 1) % count;
