@@ -65,7 +65,7 @@ zones still checked; the code passes `scripts/errors-reachable.test.ts`. About 4
 `bf`'s row against `wt-choice-tile` (`packages/ui/src/components/wt-choice-tile.ts`), which already
 has `label` (16 px, `lg`), `hint` at the right end, a `leading` slot and `check-position="none"`:
 it is 56 px and its hint `md`. A `size="row"` gives 52 px (`--wt-menu-row-height`),
-`--wt-radius-md`, the hint muted `sm`, a 20 px leading icon in `--wt-color-primary-text`.
+`--wt-radius-md`, the hint muted 13 px medium, a 20 px leading icon in `--wt-color-primary-text`.
 `wt-icon` registers `printer` and `page` (§14: no `menu-*` icons on these screens). Find a bill's
 collection window's "Full invoice instead" (now `page`) and "Close as deferred payment"
 (`apps/till/src/widgets/find-bill-dialog.ts:355-376`) take it (watcher 02:13). Tests: the tile's

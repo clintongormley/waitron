@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { cleanup, host, mount } from "../test-helpers.js";
+import { cleanup, host, mount, textLines } from "../test-helpers.js";
 import "../index.js";
 
 afterEach(cleanup);
@@ -256,4 +256,89 @@ test("picking a tile taller than its minimum keeps its height and its label wher
   expect(getComputedStyle(button).borderTopWidth).toBe("2px");
   expect(button.getBoundingClientRect().height).toBe(before.tile.height);
   expect(label.getBoundingClientRect().top).toBe(before.label.top);
+});
+
+test("a row-sized action is a 52px line-bordered row: a 20px primary icon, a bold label and a muted 13px hint", async () => {
+  const tile = await mount(
+    '<wt-choice-tile size="row" check-position="none" label="Print again" hint="Bar"><wt-icon slot="leading" name="printer" size="lg"></wt-icon></wt-choice-tile>',
+  );
+  host.style.setProperty("--wt-color-text-muted", "rgb(90, 91, 92)");
+  host.style.setProperty("--wt-color-primary-text", "rgb(17, 90, 100)");
+  host.style.setProperty("--wt-color-border", "rgb(200, 201, 202)");
+  const button = tile.shadowRoot!.querySelector("button")!;
+  const label = tile.shadowRoot!.querySelector<HTMLElement>("[part=label]")!;
+  const hint = tile.shadowRoot!.querySelector<HTMLElement>("[part=hint]")!;
+  const icon = tile.querySelector<HTMLElement>("wt-icon")!;
+  expect(tile.getAttribute("size")).toBe("row");
+  expect(button.hasAttribute("aria-pressed")).toBe(false);
+  const box = button.getBoundingClientRect();
+  expect(box.height).toBe(52);
+  expect(getComputedStyle(button).borderTopLeftRadius).toBe("8px");
+  expect(getComputedStyle(button).borderTopWidth).toBe("1px");
+  expect(getComputedStyle(button).borderTopColor).toBe("rgb(200, 201, 202)");
+  expect(getComputedStyle(label).fontSize).toBe("16px");
+  expect(getComputedStyle(label).fontWeight).toBe("600");
+  expect(getComputedStyle(hint).fontSize).toBe("13px");
+  expect(getComputedStyle(hint).fontWeight).toBe("500");
+  expect(getComputedStyle(hint).color).toBe("rgb(90, 91, 92)");
+  const iconBox = icon.getBoundingClientRect();
+  expect(iconBox.width).toBe(20);
+  expect(iconBox.height).toBe(20);
+  expect(getComputedStyle(icon).color).toBe("rgb(17, 90, 100)");
+  expect(iconBox.left - box.left).toBe(14);
+  expect(label.getBoundingClientRect().left - iconBox.right).toBe(10);
+  expect(box.right - hint.getBoundingClientRect().right).toBe(14);
+});
+
+test("a 390px row-sized action with a long hint that has no spaces keeps its 20px icon and its label on one line, and wraps the hint inside the row", async () => {
+  const tile = await mount(
+    '<wt-choice-tile size="row" check-position="none" label="Print again" hint="KitchenReceiptPrinterWithAnExtraordinarilyLongNameAndNoSpacesAtAll"><wt-icon slot="leading" name="printer"></wt-icon></wt-choice-tile>',
+  );
+  host.style.inlineSize = "390px";
+  const button = tile.shadowRoot!.querySelector("button")!;
+  const label = tile.shadowRoot!.querySelector<HTMLElement>("[part=label]")!;
+  const hint = tile.shadowRoot!.querySelector<HTMLElement>("[part=hint]")!;
+  const iconBox = tile.querySelector("wt-icon")!.getBoundingClientRect();
+  const box = button.getBoundingClientRect();
+  expect(box.width).toBe(390);
+  expect(iconBox.width).toBe(20);
+  expect(iconBox.height).toBe(20);
+  const labelLines = [...textLines(label)];
+  expect(labelLines).toHaveLength(1);
+  expect(labelLines[0]!.left - iconBox.right).toBe(10);
+  const hintLines = [...textLines(hint)];
+  expect(hintLines.length).toBeGreaterThan(1);
+  for (const line of hintLines) {
+    expect(line.left).toBeGreaterThanOrEqual(labelLines[0]!.right);
+    expect(line.right).toBeLessThanOrEqual(box.right - 14);
+  }
+});
+
+test("a row-sized action narrower than its words keeps its icon at 20px", async () => {
+  const tile = await mount(
+    '<wt-choice-tile size="row" check-position="none" label="Print again" hint="KitchenReceiptPrinterWithAnExtraordinarilyLongNameAndNoSpacesAtAll"><wt-icon slot="leading" name="printer"></wt-icon></wt-choice-tile>',
+  );
+  host.style.inlineSize = "100px";
+  const iconBox = tile.querySelector("wt-icon")!.getBoundingClientRect();
+  expect(iconBox.width).toBe(20);
+  expect(iconBox.height).toBe(20);
+});
+
+test("a row-sized action grows past 52px when its label wraps", async () => {
+  const tile = await mount(
+    '<wt-choice-tile size="row" check-position="none" label="Make it a full invoice for a company" hint="for a company"></wt-choice-tile>',
+  );
+  host.style.inlineSize = "160px";
+  expect(tile.shadowRoot!.querySelector("button")!.getBoundingClientRect().height).toBeGreaterThan(
+    52,
+  );
+});
+
+test("a tile with no size keeps the default tile's 56px height, 18px label and 14px hint", async () => {
+  const tile = await mount('<wt-choice-tile label="Whole bill" hint="€80.52"></wt-choice-tile>');
+  expect(tile.getAttribute("size")).toBe("default");
+  const button = tile.shadowRoot!.querySelector("button")!;
+  expect(button.getBoundingClientRect().height).toBe(56);
+  expect(getComputedStyle(tile.shadowRoot!.querySelector("[part=label]")!).fontSize).toBe("18px");
+  expect(getComputedStyle(tile.shadowRoot!.querySelector("[part=hint]")!).fontSize).toBe("14px");
 });

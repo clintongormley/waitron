@@ -2,6 +2,7 @@ import { afterEach, describe, test } from "vitest";
 import { expectNoA11yViolations, mountThemed } from "../a11y-helpers.js";
 import { cleanup, host } from "../test-helpers.js";
 import "./wt-choice-tile.js";
+import "./wt-icon.js";
 
 afterEach(cleanup);
 
@@ -25,6 +26,17 @@ describe.each(["light", "dark"] as const)("wt-choice-tile (%s)", (theme) => {
         <wt-choice-tile check-position="${position}" label="Split equally" hint="Between guests"></wt-choice-tile>
         <wt-choice-tile check-position="${position}" label="Items" disabled></wt-choice-tile>
         <wt-choice-tile check-position="${position}" label="Bacon" hint="+€1.50" selected><span slot="detail">Gluten · Milk</span></wt-choice-tile>
+      </div>`,
+      theme,
+    );
+    await expectNoA11yViolations(host);
+  });
+  test("row-sized actions", async () => {
+    await mountThemed(
+      `<div>
+        <wt-choice-tile size="row" check-position="none" label="Print again" hint="Bar"><wt-icon slot="leading" name="printer"></wt-icon></wt-choice-tile>
+        <wt-choice-tile size="row" check-position="none" label="Make it a full invoice" hint="for a company"><wt-icon slot="leading" name="page"></wt-icon></wt-choice-tile>
+        <wt-choice-tile size="row" check-position="none" label="Refund" hint="up to €80.52" disabled><wt-icon slot="leading" name="undo"></wt-icon></wt-choice-tile>
       </div>`,
       theme,
     );

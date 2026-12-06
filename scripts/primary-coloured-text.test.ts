@@ -73,11 +73,6 @@ export const GRAPHIC_USES: readonly GraphicUse[] = [
     draws: "the card-waiting spinner's ring",
   },
   {
-    file: "apps/till/src/widgets/find-bill-dialog.ts",
-    selector: ".actions wt-icon",
-    draws: "Find a bill's action-row icons",
-  },
-  {
     file: "apps/till/src/widgets/notice-strip.ts",
     selector: '.line[data-notice-tone="notice"] wt-icon',
     draws: "a blue staff notice's icon",

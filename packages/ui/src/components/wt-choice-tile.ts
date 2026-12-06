@@ -66,6 +66,30 @@ export class WtChoiceTile extends LitElement {
         color: var(--wt-color-surface);
       }
 
+      :host([size="row"]) button {
+        min-block-size: var(--wt-menu-row-height);
+        padding-inline: calc(
+          var(--wt-space-3) + var(--wt-space-1) / 2 - var(--wt-choice-border-width)
+        );
+        font-size: var(--wt-menu-row-label-size);
+      }
+
+      /* At most half the row, so a long hint, even one with no spaces, wraps beside the label
+         instead of squeezing it or running past the row's edge. */
+      :host([size="row"]) [part="hint"] {
+        max-inline-size: 50%;
+        overflow-wrap: anywhere;
+        font-size: calc((var(--wt-font-size-sm) + var(--wt-font-size-md)) / 2);
+        font-weight: var(--wt-font-weight-medium);
+      }
+
+      :host([size="row"]) ::slotted(wt-icon) {
+        flex: none;
+        inline-size: calc(var(--wt-space-4) + var(--wt-space-1));
+        block-size: calc(var(--wt-space-4) + var(--wt-space-1));
+        color: var(--wt-color-primary-text);
+      }
+
       .text {
         display: flex;
         flex: 1;
@@ -134,6 +158,9 @@ export class WtChoiceTile extends LitElement {
   @property({ type: Boolean }) selected = false;
   @property({ type: Boolean }) disabled = false;
   @property({ reflect: true }) variant: "tile" | "pill" = "tile";
+  /** `row` is an action row: the menu row's height, a 20px leading icon in the primary text
+   * colour and a smaller medium hint. */
+  @property({ reflect: true }) size: "default" | "row" = "default";
   /** `medium` draws the label in the medium weight until the tile is picked, then bold, keeping
    * the bold name's room in both. */
   @property({ attribute: "label-weight", reflect: true }) labelWeight: "bold" | "medium" = "bold";
