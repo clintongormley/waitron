@@ -144,3 +144,29 @@ it.each([
   const { host } = await draw(router, undefined, { fullScreen: true, floorSaysUnreachable: false });
   expect(host.querySelector<WtBanner>("wt-banner[data-server-notice]")!.tone).toBe(tone);
 });
+
+it.each([
+  ["no box takes sales", undefined, "server.waiting_sales"],
+  ["the box checks its backup", "bucket", "server.checking_backup"],
+] as const)(
+  "offers Try again, which asks the boxes again, while %s",
+  async (_case, waitingFor, message) => {
+    const checkNow = vi.fn(async () => undefined);
+    const router = {
+      waiting: true,
+      noBoxAnswering: false,
+      waitingFor,
+      checkNow,
+    } as unknown as ServerRouter;
+    const { host } = await draw(router, undefined, {
+      fullScreen: true,
+      floorSaysUnreachable: false,
+    });
+    const banner = host.querySelector<WtBanner>("wt-banner[data-server-notice]")!;
+    expect(banner.message).toBe(t(message));
+    expect(banner.actionLabel).toBe(t("server.try_again"));
+
+    banner.dispatchEvent(new CustomEvent("wt-banner-action"));
+    await vi.waitFor(() => expect(checkNow).toHaveBeenCalledTimes(1));
+  },
+);

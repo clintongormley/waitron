@@ -15,21 +15,20 @@ function serverWaitingText(waitingFor: ServerWaitingFor | undefined): string {
   return t(waitingFor === "bucket" ? "server.checking_backup" : "server.waiting_sales");
 }
 
-/** While no box answers, `check` is the notice's one action, which asks the boxes again. */
+/** `check` is the notice's one action, which asks the boxes again. */
 export function serverConnectionNotice(
   noBoxAnswering: boolean,
   waitingFor?: ServerWaitingFor,
   check?: { label: StringKey; run: () => void },
 ) {
-  const action = noBoxAnswering && check !== undefined ? check : undefined;
   return html`<wt-banner
     data-server-notice
     ?data-no-box=${noBoxAnswering}
     tone=${noBoxAnswering || waitingFor !== "bucket" ? "error" : "info"}
     message=${noBoxAnswering ? t("server.none_answering") : serverWaitingText(waitingFor)}
-    action-label=${action === undefined ? "" : t(action.label)}
+    action-label=${check === undefined ? "" : t(check.label)}
     action-variant="secondary"
-    @wt-banner-action=${() => action?.run()}
+    @wt-banner-action=${() => check?.run()}
   ></wt-banner>`;
 }
 
