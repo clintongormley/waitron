@@ -17,6 +17,7 @@ import type { OtherCardMachine, OtherCardMachinesView } from "../api/payments-ap
 import { DashboardQueries } from "../api/query-controller.js";
 import { codeMessage, codeOf, fieldOf } from "../i18n/codes.js";
 import { fill, t } from "../i18n/t.js";
+import { settingsCardStyles } from "../widgets/settings-card.js";
 
 const NAME_MAX = 60;
 
@@ -50,6 +51,7 @@ function nameChecks(rows: readonly Row[]): Record<string, string> {
 export class OtherCardMachinesPanel extends LitElement {
   static override styles = [
     baseStyles,
+    settingsCardStyles,
     css`
       :host {
         display: block;
@@ -100,17 +102,16 @@ export class OtherCardMachinesPanel extends LitElement {
           justify-self: start;
           margin-top: 0;
         }
-        .rows + .add {
+        .rows + wt-form-actions {
           margin-top: var(--wt-space-3);
           padding-top: var(--wt-space-5);
           border-top: 1px solid var(--wt-color-border);
         }
       }
-      .add wt-button {
-        justify-self: start;
-      }
-      .add {
+      .settings-card {
         display: grid;
+        gap: var(--wt-space-3);
+        --wt-form-actions-in-place: true;
       }
     `,
   ];
@@ -394,42 +395,43 @@ export class OtherCardMachinesPanel extends LitElement {
     return html`<section aria-labelledby="other-card-machines-heading">
       <h2 id="other-card-machines-heading">${t("other_card_machines.heading")}</h2>
       <p class="muted">${t("other_card_machines.intro")}</p>
-      ${
-        draft === undefined
-          ? this.readError
-            ? nothing
-            : html`<p role="status">${t("other_card_machines.loading")}</p>`
-          : html`${
-                draft.length === 0
-                  ? html`<p class="muted">${t("other_card_machines.empty")}</p>`
-                  : nothing
-              }
-              ${
-                draft.length === 0
-                  ? nothing
-                  : html`<div class="rows">
-                      ${repeat(
-                        draft,
-                        (row) => row.key,
-                        (row, index) => this.#row(row, index, errors),
-                      )}
-                    </div>`
-              }
-              <div class="add">
-                <wt-button variant="secondary" ?disabled=${this.saving} @click=${() => this.#add()}
+      <div class="settings-card">
+        ${
+          draft === undefined
+            ? this.readError
+              ? nothing
+              : html`<p role="status">${t("other_card_machines.loading")}</p>`
+            : draft.length === 0
+              ? html`<p class="muted">${t("other_card_machines.empty")}</p>`
+              : html`<div class="rows">
+                  ${repeat(
+                    draft,
+                    (row) => row.key,
+                    (row, index) => this.#row(row, index, errors),
+                  )}
+                </div>`
+        }
+        <wt-form-actions .error=${this.#message(errors)}>
+          ${
+            draft === undefined
+              ? nothing
+              : html`<wt-button
+                  slot="start"
+                  variant="secondary"
+                  ?disabled=${this.saving}
+                  @click=${() => this.#add()}
                   >${t("other_card_machines.add")}</wt-button
-                >
-              </div>`
-      }
-      <wt-form-actions .error=${this.#message(errors)}>
-        <wt-button
-          variant=${action.variant}
-          ?disabled=${action.unchanged || this.saving || Object.keys(checks).length > 0}
-          ?loading=${this.saving}
-          @click=${() => void this.#save()}
-          >${t("action.save")}</wt-button
-        >
-      </wt-form-actions>
+                >`
+          }
+          <wt-button
+            variant=${action.variant}
+            ?disabled=${action.unchanged || this.saving || Object.keys(checks).length > 0}
+            ?loading=${this.saving}
+            @click=${() => void this.#save()}
+            >${t("action.save")}</wt-button
+          >
+        </wt-form-actions>
+      </div>
     </section>`;
   }
 }

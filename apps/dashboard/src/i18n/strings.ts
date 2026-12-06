@@ -4001,7 +4001,7 @@ export const en = {
   "payments.bill.failed": "Refund not made. The bill has been updated.",
   "other_card_machines.heading": "Other card machines",
   "other_card_machines.intro":
-    "The card machines you take payments on that Waitron is not connected to.",
+    "Card machines that don't connect to Waitron. Staff record their payments by hand at the till.",
   "other_card_machines.loading": "Loading other card machines…",
   "other_card_machines.empty": "No other card machines yet.",
   "other_card_machines.new_machine": "New machine",
@@ -9421,7 +9421,7 @@ export const es: Record<StringKey, string> = {
   "payments.bill.failed": "Devolución no realizada. La cuenta se ha actualizado.",
   "other_card_machines.heading": "Otros datáfonos",
   "other_card_machines.intro":
-    "Los datáfonos con los que cobras y a los que Waitron no está conectado.",
+    "Datáfonos que no se conectan a Waitron. El personal registra sus cobros a mano en la caja.",
   "other_card_machines.loading": "Cargando otros datáfonos…",
   "other_card_machines.empty": "Todavía no hay otros datáfonos.",
   "other_card_machines.new_machine": "Datáfono nuevo",
