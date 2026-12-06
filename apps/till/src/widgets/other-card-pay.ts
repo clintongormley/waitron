@@ -1,0 +1,160 @@
+import { css, html, nothing } from "lit";
+import "@waitron/ui/src/components/wt-combobox.js";
+import "@waitron/ui/src/components/wt-input.js";
+import type { TillOtherCardMachine } from "../api/device-session-api.js";
+import { fill, t } from "../i18n/t.js";
+import { quietPay } from "./quiet-pay.js";
+
+export const otherCardPayStyles = css`
+  .other-card-steps,
+  .other-card-fields {
+    max-inline-size: var(--wt-form-max-width);
+    margin-inline: auto;
+  }
+
+  .other-card-steps {
+    margin-block: 0 var(--wt-space-3);
+    padding: var(--wt-space-3) var(--wt-space-4) var(--wt-space-3) var(--wt-space-6);
+    border-radius: var(--wt-radius-md);
+    background: var(--wt-color-surface-lifted);
+    font-size: var(--wt-font-size-md);
+  }
+
+  .other-card-fields {
+    display: grid;
+    gap: var(--wt-space-2);
+    padding-inline: var(--wt-space-1);
+  }
+
+  .other-card-fields wt-combobox {
+    --wt-field-height: calc(var(--wt-tap-min) + var(--wt-space-1));
+  }
+
+  .other-card-fields wt-combobox::part(value) {
+    font-weight: var(--wt-font-weight-bold);
+  }
+
+  .other-card-reference {
+    display: grid;
+    gap: var(--wt-space-1);
+    color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-sm);
+  }
+  .other-card-reference wt-input {
+    --wt-color-bg: var(--wt-color-surface);
+  }
+`;
+
+export function otherCardPay(view: {
+  billName: string;
+  amount: string;
+  breakdown: string;
+  machines: readonly TillOtherCardMachine[];
+  machineId: string | undefined;
+  sumUpConnected: boolean;
+  reference: string;
+  refused: boolean;
+  feedback: string;
+  busy: boolean;
+  ready: boolean;
+  back: () => void;
+  decline: () => void;
+  record: () => void;
+  choose: (id: string) => void;
+  type: (reference: string) => void;
+}) {
+  const { machines, machineId, amount, busy, ready } = view;
+  const single = machines.length === 1 && machines[0]?.id === machineId ? machines[0] : undefined;
+  const fieldError = view.refused ? t("other_card.removed") : "";
+  const destination = (machine: TillOtherCardMachine) =>
+    machine.paysInto === "connected_account" && view.sumUpConnected
+      ? "SumUp"
+      : t("other_card.bank");
+  return quietPay({
+    title: t("bill_pay.method_other_terminal"),
+    subtitle: view.billName,
+    back: t("action.pay"),
+    wrapBack: false,
+    close: view.back,
+    amount: amount || undefined,
+    amountLabel: t("other_card.amount"),
+    breakdown:
+      view.breakdown === "" ? nothing : html`<span slot="breakdown">${view.breakdown}</span>`,
+    body: html`${
+        amount === ""
+          ? html`<p role="status">${t("bill_pay.reading")}</p>`
+          : html`<ol class="other-card-steps">
+              <li>${fill(t("other_card.type_amount"), { amount })}</li>
+              <li>${t("other_card.wait")}</li>
+              <li>${t("other_card.tap")}</li>
+            </ol>`
+      }
+      <div class="other-card-fields">
+        ${
+          single
+            ? html`<div>
+                ${t("other_card.machine")}: <strong>${single.name}</strong> · ${destination(single)}
+              </div>`
+            : machines.length > 0
+              ? html`<wt-combobox
+                  name="otherCardMachineId"
+                  variant="boxed"
+                  label-above
+                  open-below
+                  reserve-popup-space
+                  search="auto"
+                  required
+                  .label=${t("other_card.machine")}
+                  .value=${machineId ?? ""}
+                  .error=${fieldError}
+                  .disabled=${busy}
+                  .options=${machines.map((machine) => ({
+                    value: machine.id,
+                    label: machine.name,
+                    trailing: destination(machine),
+                  }))}
+                  @wt-change=${(event: CustomEvent<{ value: string }>) => view.choose(event.detail.value)}
+                ></wt-combobox>`
+              : nothing
+        }
+        <label
+          class="other-card-reference"
+          @click=${(event: MouseEvent) =>
+            (event.currentTarget as HTMLElement).querySelector("wt-input")?.focus()}
+        >
+          <span aria-hidden="true">${t("tender.card_ref")}</span>
+          <wt-input
+            name="externalRef"
+            autocomplete="off"
+            variant="outlined"
+            .label=${t("tender.card_ref")}
+            .placeholder=${t("other_card.slip")}
+            .value=${view.reference}
+            .disabled=${busy}
+            @wt-change=${(event: CustomEvent<{ value: string }>) => view.type(event.detail.value)}
+          ></wt-input>
+        </label>
+      </div>`,
+    actions: html`<wt-form-actions
+        .error=${machines.length === 0 && fieldError ? fieldError : view.feedback}
+      ></wt-form-actions>
+      <wt-foot-button-bar>
+        <wt-button
+          data-pay-continue
+          variant=${ready || busy ? "primary" : "secondary"}
+          .disabled=${busy || !ready}
+          .loading=${busy}
+          @click=${view.record}
+          >${amount === "" ? t("bill_pay.method_other_terminal") : fill(t("other_card.record"), { amount })}</wt-button
+        >
+        <wt-button
+          data-other-card-declined
+          slot="link"
+          variant="ghost"
+          .disabled=${busy}
+          @click=${view.decline}
+          >${t("other_card.declined")}</wt-button
+        >
+      </wt-foot-button-bar>`,
+  });
+}

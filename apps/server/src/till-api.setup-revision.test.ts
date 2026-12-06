@@ -243,6 +243,35 @@ describe("the till's setup revision", () => {
     expect(await menuStateRevision(till)).toBe(after.body.setupRevision);
   });
 
+  it("refreshes the configured card machine names on an open till", async () => {
+    const till = await setupTill();
+    const machine = { id: "counter-bank", name: "Counter terminal", paysInto: "other" } as const;
+    await withTransaction(suite.db, (tx) =>
+      saveSettings(tx, PAYMENTS_SETTINGS, {
+        doc: { ...PAYMENTS_SETTINGS.defaults(), otherCardMachines: [machine] },
+        expectedRevision: 0,
+        personId: null,
+      }),
+    );
+    const before = await sendAsTill(till, "GET", "/api/till");
+    expect(before.status).toBe(200);
+    expect(before.body.otherCardMachines).toEqual([machine]);
+
+    const renamed = { ...machine, name: "Terrace terminal" };
+    await withTransaction(suite.db, (tx) =>
+      saveSettings(tx, PAYMENTS_SETTINGS, {
+        doc: { ...PAYMENTS_SETTINGS.defaults(), otherCardMachines: [renamed] },
+        expectedRevision: 1,
+        personId: null,
+      }),
+    );
+    const after = await sendAsTill(till, "GET", "/api/till");
+    expect(after.status).toBe(200);
+    expect(after.body.otherCardMachines).toEqual([renamed]);
+    expect(after.body.setupRevision).not.toBe(before.body.setupRevision);
+    expect(await menuStateRevision(till)).toBe(after.body.setupRevision);
+  });
+
   it("the start read and menu-state name the same setup revision for one till", async () => {
     const till = await setupTill();
     const start = await sendAsTill(till, "GET", "/api/till");

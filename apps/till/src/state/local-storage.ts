@@ -7,3 +7,21 @@ export function localStorageOrNull(): Storage | null {
     return null;
   }
 }
+
+export function lastOtherCardMachine(nif: string | undefined): string | undefined {
+  if (!nif) return;
+  try {
+    return localStorageOrNull()?.getItem(`waitron.otherCardMachine.${nif}`) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function rememberOtherCardMachine(nif: string | undefined, id: string | undefined): void {
+  if (!nif || !id) return;
+  try {
+    localStorageOrNull()?.setItem(`waitron.otherCardMachine.${nif}`, id);
+  } catch {
+    // A storage failure cannot change the payment's result.
+  }
+}

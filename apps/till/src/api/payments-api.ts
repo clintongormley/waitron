@@ -328,6 +328,7 @@ export interface BillPaymentRequest extends BillPaymentAsk, OutsideCardDetails {
   tip: string;
   entry?: "manual" | "reader";
   externalRef?: string;
+  otherCardMachineId?: string;
   readerId?: string;
   /** The practice simulator only. */
   simulationOutcome?: "captured" | "declined" | "attempting";

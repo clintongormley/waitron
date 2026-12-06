@@ -284,32 +284,6 @@ describe("till-app: Pay for items on a bill of their own", () => {
     expect(acknowledgment()).toBeNull();
   });
 
-  const otherCardMachine = () => ({
-    getTill: vi.fn().mockResolvedValue({
-      ...till,
-      capabilities: [...till.capabilities, "hand-keyed-card-payment"],
-    }),
-    previewItemPayment: vi
-      .fn()
-      .mockResolvedValue(itemsPreview({ total: "12.00", applied: "12.00", change: null })),
-  });
-
-  it("Back from an acknowledgment keeps the Other card machine confirmation reached from dish review", async () => {
-    const { el, orderPath, acknowledgment, link, open } =
-      await reviewWithRefund(otherCardMachine());
-    await type(el, "externalRef", "OP-17");
-    await press(el, "[data-pay-continue]");
-    await expect.poll(() => inDialog(el, "[data-pay-confirm]")).not.toBeNull();
-    expect(location.pathname).toBe(`${orderPath}/payment/confirm`);
-    await open();
-    expect(location.pathname).toBe(`${orderPath}/payment/refund-acknowledgment`);
-    history.back();
-    await expect.poll(acknowledgment).toBeNull();
-    expect(location.pathname).toBe(`${orderPath}/payment/confirm`);
-    expect(inDialog(el, "[data-pay-confirm]")).not.toBeNull();
-    await expect.poll(() => dialog(el)?.shadowRoot?.activeElement).toBe(inDialog(el, link));
-  });
-
   type RefundAcknowledgment = Awaited<ReturnType<TillApi["getTenderRefundAcknowledgment"]>>;
 
   async function reviewWithPendingAcknowledgment(overrides: Record<string, unknown> = {}) {
@@ -401,34 +375,6 @@ describe("till-app: Pay for items on a bill of their own", () => {
     history.back();
     await expect.poll(acknowledgment).toBeNull();
     expect(location.pathname).toBe(`${orderPath}/payment/items-review`);
-  });
-
-  it("ignores an acknowledgment reply after Back from the Other card machine confirmation", async () => {
-    const { el, orderPath, link, acknowledgment, reply, receipt, getTenderRefundAcknowledgment } =
-      await reviewWithPendingAcknowledgment(otherCardMachine());
-    await type(el, "externalRef", "OP-17");
-    await press(el, "[data-pay-continue]");
-    await expect.poll(() => inDialog(el, "[data-pay-confirm]")).not.toBeNull();
-    expect(location.pathname).toBe(`${orderPath}/payment/confirm`);
-    await press(el, link);
-    expect(getTenderRefundAcknowledgment).toHaveBeenCalledExactlyOnceWith("refund-1");
-
-    history.back();
-    await expect.poll(() => location.pathname).toBe(`${orderPath}/payment/other-card`);
-    const reference = () => inDialog(el, 'wt-input[name="externalRef"]');
-    await expect.poll(reference).not.toBeNull();
-    expect(inDialog(el, "[data-pay-confirm]")).toBeNull();
-    const { push, replace } = watchHistoryWrites();
-
-    reply.resolve(receipt);
-    await flush(el);
-
-    expect(acknowledgment()).toBeNull();
-    expect(location.pathname).toBe(`${orderPath}/payment/other-card`);
-    expect(inDialog(el, "[data-items-review]")).not.toBeNull();
-    expect(reference()).toHaveProperty("value", "OP-17");
-    expect(push).not.toHaveBeenCalled();
-    expect(replace).not.toHaveBeenCalled();
   });
 
   it("closes the acknowledgment if the dish in table review disappears", async () => {
@@ -924,14 +870,18 @@ describe("till-app: Pay for items on a bill of their own", () => {
   it("a hand-keyed card sends its operation number and machine", async () => {
     const payForItems = vi.fn().mockResolvedValue(paidOnWo9({ method: "card", change: null }));
     const { el } = await mountApp({
-      getTill: vi.fn().mockResolvedValue({ ...till, cardProvider: "stripe_terminal" }),
+      getTill: vi.fn().mockResolvedValue({
+        ...till,
+        cardProvider: "stripe_terminal",
+        otherCardMachines: [{ id: "counter-bank", name: "Bank", paysInto: "other" }],
+      }),
       previewItemPayment: vi.fn().mockResolvedValue(itemsPreview({ change: null })),
       payForItems,
     });
     await chooseItems(el, [4, 5]);
     await choosePayMethod(el, "manual");
     await type(el, "externalRef", "OP-73");
-    await type(el, "externalMachine", "Bank");
+    await expect.poll(() => inDialog(el, "[data-pay-continue]")?.disabled).toBe(false);
     await press(el, "[data-pay-continue]");
     expect(api.previewItemPayment).toHaveBeenCalledWith(
       "wo-4",
@@ -941,14 +891,13 @@ describe("till-app: Pay for items on a bill of their own", () => {
       },
       { signal: expect.any(AbortSignal) },
     );
-    await press(el, "[data-pay-confirm]");
+    await expect.poll(() => payForItems.mock.calls.length).toBe(1);
     expect(payForItems).toHaveBeenCalledWith(
       "wo-4",
       expect.objectContaining({
         method: "card",
         externalRef: "OP-73",
-        externalProvider: "other",
-        externalMachine: "Bank",
+        otherCardMachineId: "counter-bank",
         applied: "30.00",
       }),
       expect.anything(),
@@ -1305,9 +1254,13 @@ describe("till-app: Pay for items on a bill of their own", () => {
       expect(menu).toBeNull();
       expect(text(cakeRow?.querySelector(".amount"))).toBe(money("6.00"));
       await press(el, "[data-quiet-pay-manual]");
-      expect(text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("6.00"));
-      const manualView = inDialog(el, "[data-items-review] till-set-menu-bill-view")?.shadowRoot;
-      expect(text(manualView?.querySelector("[data-bill-dish] .amount"))).toBe(money("6.00"));
+      await expect.poll(() => text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("6.00"));
+      await press(el, "[data-other-card-declined]");
+      const restored = () =>
+        inDialog(el, "[data-items-review] till-set-menu-bill-view")?.shadowRoot;
+      await expect
+        .poll(() => text(restored()?.querySelector("[data-bill-dish] .amount")))
+        .toBe(money("6.00"));
     }
     expect(inDialog(el, "[data-pay-items-receipt]")).toBeNull();
   });

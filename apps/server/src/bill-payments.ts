@@ -1,5 +1,5 @@
 import { isUnansweredCopy } from "./copied-bill-mark.js";
-import { outsideCardDetails } from "./outside-card.js";
+import { outsideCardDetails, resolveOtherCardMachine } from "./outside-card.js";
 import { withIssuanceTransaction } from "@waitron/core";
 import { prepareIssueClock, type TrustedReading } from "@waitron/fiscal";
 import { requireEconomicWrite } from "./trading-admission.js";
@@ -834,6 +834,10 @@ async function takeBillPaymentWithin(
   const { payment, reading } = begun;
   const receivedAt = new Date(payment.receivedAt!);
   const printers = printerLookup(tx, cfg.origin);
+  const outside =
+    req.otherCardMachineId === undefined
+      ? outsideCardDetails(req)
+      : await resolveOtherCardMachine(tx, req.otherCardMachineId, deps.paymentsEnabled);
   if (req.method === "card") {
     await recordManualCardPayment(tx, {
       origin: cfg.origin,
@@ -842,7 +846,7 @@ async function takeBillPaymentWithin(
       amount: centsToDecimal(payment.applied + payment.tip),
       settledAt: receivedAt,
       externalRef: req.externalRef,
-      ...outsideCardDetails(req),
+      ...outside,
       billPaymentId: payment.id,
       requestedBy: operator.personId,
     });
@@ -875,7 +879,7 @@ async function takeBillPaymentWithin(
       tendered: payment.tendered,
       paidAt: payment.receivedAt!,
       reference: req.externalRef ?? null,
-      machine: outsideCardDetails(req).externalMachine ?? null,
+      machine: outside.externalMachine ?? null,
     },
     printers,
   );

@@ -127,20 +127,15 @@ cierre** si la impresora está apagada. Puedes reimprimir el justificante en
 
 ## Usar otro datáfono {#outside-card}
 
-Cobra primero la tarjeta en el otro datáfono. En **Cobrar**, elige **Otro datáfono**, o **Tarjeta**
-en un dispositivo sin lector de tarjetas. Si tu local tiene SumUp conectado, **Tarjeta cobrada en** muestra
-seleccionada **Esta cuenta de SumUp**. Elige **Cobrado fuera de Waitron** si el datáfono utiliza
-otra cuenta u otro proveedor. Si no hay una conexión con SumUp,
-Waitron registra el pago como **Cobrado fuera de Waitron**. Puedes indicar el número de operación
-y el nombre del datáfono para identificar el pago más adelante.
+En **Cobrar** de una mesa o del mostrador, elige **Otro datáfono**, o **Tarjeta** si el
+dispositivo no tiene lector. Elige el datáfono e introduce en él el importe indicado.
+Si acepta el cobro, indica el número de operación del resguardo si lo tienes y pulsa
+**Cobro aceptado**. Si lo rechaza, pulsa **Cobro rechazado** para volver a Cobrar.
 
-Si el local acepta propinas, introduce en **Propina** la que has cobrado en ese datáfono.
-La propina que escribas antes de abrir el formulario del otro datáfono se conserva. Comprueba que
-el total coincide con el del datáfono.
-
-Registra cada pago cuando lo cobres, mientras Waitron acepte pagos. Si Waitron rechaza un pago,
-sigue las indicaciones antes de volver a registrarlo; no cobres dos veces al cliente. Si no tienes
-un datáfono de reserva, elige **Efectivo**.
+En una cuenta presentada, un cobro directo en el mostrador o **Buscar cuenta**, escribe
+el nombre del datáfono. Si el local tiene SumUp conectado, indica en **Tarjeta cobrada en**
+en qué cuenta recibiste el pago. Si el local acepta propinas, introduce la propina en
+Cobrar antes de elegir el datáfono para incluirla en el importe.
 
 Puedes consultar estos datos en **Ventas y recaudación** al seleccionar un solo día. **Otros terminales**
 muestra el estado actual del pago y los reembolsos completados, aunque hayan cambiado después.
@@ -1557,7 +1552,7 @@ Devuelve todo ese cambio al cliente; Efectivo nunca pregunta por la propina. La 
 cliente deje en efectivo va al bote de propinas, no al cajón: una propina que metas en el cajón
 aparece como diferencia al cerrarlo. Si la cuenta ha cambiado entretanto, la pantalla muestra los
 nuevos importes y no cobra nada; revísalos y vuelve a pulsar. Si se abre una confirmación, pulsa
-**Atrás** para volver a **Efectivo** u **Otro datáfono**. Desde **Efectivo**, **Atrás**, el botón
+**Atrás** para volver a **Efectivo**. Desde **Efectivo**, **Atrás**, el botón
 Atrás del navegador o Esc te devuelven al momento, sin preguntar, a la revisión de los platos, a
 **Cobrar** o a la parte del mismo comensal, según dónde elegiste el método, y no cobran nada. Desde
 **Otro datáfono**, si cambiaste los datos del cobro, elige **Descartar cambios** para volver y

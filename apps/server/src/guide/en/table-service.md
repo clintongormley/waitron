@@ -121,19 +121,15 @@ to the floor or choose **Clock out** to finish your shift.
 
 ## Use another card machine {#outside-card}
 
-Take the card payment on the separate machine first. In **Pay**, choose **Other card machine**, or
-**Card** on a device with no card reader.
-If your venue has connected SumUp, **Card taken on** starts on **This SumUp account**. Choose
-**Paid outside Waitron** if the machine uses another account or provider. Without a SumUp connection, Waitron
-records the payment as **Paid outside Waitron**. You can also enter the operation number and
-machine name to help match the payment later.
+In Table or Counter **Pay**, choose **Other card machine**, or **Card** on a device with no
+card reader. Choose the machine and type the amount shown in Pay on that card machine. If the machine accepts
+the charge, enter the operation number from its slip if you have one and press **It went
+through**. If it declines the charge, press **It was declined** to return to Pay.
 
-If the venue takes tips, enter the tip taken on that machine in **Tip**. A tip you entered
-before opening the separate card entry stays there. Check that the total matches the machine.
-
-Record each payment as you take it while Waitron accepts payments. If Waitron refuses a payment,
-follow the message before recording it again; do not charge the customer twice. If you have no
-backup card machine, choose **Cash**.
+For a presented bill, ordinary Counter payments or **Find a bill**, enter the machine name
+by hand. Use **Card taken on** to record which account received the payment when the
+venue has SumUp connected. If your venue takes tips, enter the tip in Pay before choosing
+the machine so the amount you type includes it.
 
 You can check these details in **Sales & takings** when you select a single day. **Other card
 machines** shows the current payment state and successful refunds, even if they changed later.
@@ -1460,7 +1456,7 @@ you took, such as **Took €90.00 · give €9.48**: that one press takes the pa
 change to the guest; Cash never asks about a tip. A tip the guest leaves in cash goes in the tip
 jar, not in the drawer: a tip put in the drawer shows as a difference when you close it. If the bill
 changed meanwhile, the screen shows the new amounts and takes nothing; check them and press again.
-If a confirmation opens, use **Back** to return to **Cash** or **Other card machine**. From
+If a confirmation opens, use **Back** to return to **Cash**. From
 **Cash**, **Back**, your browser's Back or Escape returns at once, without asking, to the dish
 review, **Pay** or the same guest's share, wherever you chose the method, and takes nothing. From
 **Other card machine**, if you edited the payment details, choose **Discard changes** to go back and

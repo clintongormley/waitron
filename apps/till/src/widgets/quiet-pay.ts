@@ -196,6 +196,7 @@ export function quietPay(panel: {
   wrapBack: boolean;
   close: () => void;
   amount?: string;
+  amountLabel?: string;
   amountMuted?: boolean;
   breakdown?: TemplateResult | typeof nothing;
   shares?: TemplateResult;
@@ -215,7 +216,7 @@ export function quietPay(panel: {
     </wt-top-bar>
     <div class="quiet-pay-content">
       <wt-amount-block ?hidden=${panel.amount === undefined}>
-        <span slot="label">${t("bill_pay.quiet_amount")}</span>
+        <span slot="label">${panel.amountLabel ?? t("bill_pay.quiet_amount")}</span>
         <span data-quiet-pay-amount ?data-muted=${panel.amountMuted}>${panel.amount}</span>
         ${panel.breakdown ?? nothing}
       </wt-amount-block>
