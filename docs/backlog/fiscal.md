@@ -95,8 +95,7 @@ VAT"). Leaving **Part payment** chosen or answering **No** keeps a plain part pa
 (`apps/server/src/bill-payments-api.test.ts`, "leaves €70.00 outstanding on a €120.00 bill,
 changes no line's price, and issues no invoice"). Printing the bill issues the ticket before
 payment; a payment after that is not an advance (question 2). Once the table's invoice has taken an
-advance off, the till refuses to correct the advance's own ticket and names Correct invoice on the
-table's invoice instead (owner, 2026-11-20 14:26: "ok. it would be very weird for the staff to do
+advance off, the till refuses to correct the advance's own ticket (owner, 2026-11-20 14:26: "ok. it would be very weird for the staff to do
 this, but ok"; `advance.taken_off_final_invoice`, `apps/server/src/advance-taken-off.ts`). (2026-11-25: the two buttons became one Give money back, PR 2 of [docs/superpowers/plans/2026-11-24-give-money-back.md](../superpowers/plans/2026-11-24-give-money-back.md).) That
 invoice can give back at most what was paid on it. Once it is paid, holds no money and has no
 correction open, Give money back and Correct invoice open on the advance's own ticket, and what
@@ -106,7 +105,8 @@ advance was made a full invoice (A1885 Route B, Task B1; `refuseTakenOffAdvance`
 `apps/server/src/give-back-api.test.ts`, "once the table's ticket is given back to zero, …";
 `apps/server/src/advance-full-invoice.test.ts`, "… files an R1 by differences to its customer, …").
 From then on a plain refund of the advance's money is refused `tender.refund_of_advance` and a bill
-refund of its payment `bill.refund_of_advance` (`refusePlainRefundOfAdvance`). Until then the till
+refund of its payment `bill.refund_of_advance` (`refusePlainRefundOfAdvance` and
+`refuseAdvanceRefund`, the same file). Until then the till
 refuses with `advance.taken_off_final_invoice` and says only what failed: the table's invoice still
 holds money paid on it, is not fully paid yet, or its refund is still under way (decision D3 under
 _Decisions and deliberate limits_). Before A1885 the rest went back as a plain refund of the

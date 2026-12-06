@@ -987,7 +987,7 @@ describe("Giving back an advance on a bill printed, or reopened, after it was ta
     expect(recordOf(yReceipt)).toEqual({ total: "72.00", breakdown: [["10.00", "65.45", "6.55"]] });
   });
 
-  it("RA-D4 on a part-paid printed bill: Refund a payment on the advance says to reopen the bill, naming what was paid on it", async () => {
+  it("RA-D4 on a part-paid printed bill: Refund a payment on the advance is refused `advance.taken_off_final_invoice` with `reopenBill`, naming what was paid on it", async () => {
     const x = await seated("Grill for two");
     const advanceId = await advance(x, "20.00");
     const xReceipt = await print(x);
@@ -1147,7 +1147,7 @@ describe("Giving back an advance on a bill printed, or reopened, after it was ta
     expect(await takenOffAnswer(emptiedAdvance)).toBe("admitted");
   });
 
-  it("RA-D4 on a printed full invoice: Refund a payment on the advance says to reopen the bill, the reopen files an R4 naming the customer, and the advance is given back on the reopened bill", async () => {
+  it("RA-D4 on a printed full invoice: Refund a payment on the advance is refused `advance.taken_off_final_invoice` with `reopenBill`, the reopen files an R4 naming the customer, and the advance is given back on the reopened bill", async () => {
     const x = await seated("Grill for two");
     const advanceId = await advance(x, "20.00");
     const [bill] = await inTx(venue(), (tx) =>

@@ -392,7 +392,7 @@ describe("the rest's invoice takes the advances off", () => {
     expect(ticket).not.toHaveProperty("payments");
   });
 
-  it("example 1 by Print the bill, then €20 of the advance back by Refund a payment: refused, telling staff to reopen the bill; the bill still owes €90 and the advance still counts €30 with nothing given back", async () => {
+  it("example 1 by Print the bill, then €20 of the advance back by Refund a payment: refused `advance.taken_off_final_invoice` with `reopenBill`; the bill still owes €90 and the advance still counts €30 with nothing given back", async () => {
     const bill = await seated("Tasting menu");
     const advanceId = await advance(bill.billId, "30.00");
     await printTheBill(bill);
@@ -446,7 +446,7 @@ describe("the rest's invoice takes the advances off", () => {
     ).toEqual([]);
   });
 
-  it("example 1 by Print the bill, €50 paid on it: Refund a payment of the advance is refused, telling staff to reopen the bill, and once it is fully paid, refused as on any paid receipt", async () => {
+  it("example 1 by Print the bill, €50 paid on it: Refund a payment of the advance is refused `advance.taken_off_final_invoice` with `reopenBill`, and once it is fully paid, refused as on any paid receipt", async () => {
     const bill = await seated("Tasting menu");
     const advanceId = await advance(bill.billId, "30.00");
     await printTheBill(bill);

@@ -112,8 +112,8 @@ export async function advancesTakenOff(
 
 /**
  * The invoice numbers of the advances the invoice `finalSaleId` took off ({@link advancesTakenOff})
- * whose payments still hold money, tips aside, that a plain refund could give back, as Refund a payment's cap reads
- * it ({@link readRefundableTenders}), in its lines' order; none for a corrective, which only
+ * whose payments still hold money, tips aside, as Refund a payment's cap reads it
+ * ({@link readRefundableTenders}), in its lines' order; none for a corrective, which only
  * copies the deduction lines.
  */
 export async function refundableAdvanceNumbersTakenOffBy(
@@ -259,8 +259,8 @@ export async function refusePlainRefundOfAdvance(
 type AdvanceRefundCode = "tender.refund_of_advance" | "bill.refund_of_advance";
 
 /**
- * Refuses a refund of the advance `saleId`'s money: {@link refuseTakenOffAdvance}'s refusal once an
- * invoice took the advance off, else `code`, naming the advance and its invoice number.
+ * Refuses a refund of the advance `saleId`'s money: {@link refuseTakenOffAdvance}'s refusal while it
+ * refuses, else `code`, naming the advance and its invoice number.
  */
 export async function refuseAdvanceRefund<C extends AdvanceRefundCode>(
   tx: Transaction,

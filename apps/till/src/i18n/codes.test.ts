@@ -1304,16 +1304,16 @@ it("says what can still go back from a payment on account's own ticket, naming i
 it("says the table's bill still holds money paid on it, naming it and the amount, and with neither when none came", () => {
   const holding = { invoiceNumber: "A/45", finalMoneyLeft: "20.00" };
   expect(codeMessage("advance.taken_off_final_invoice", "en", holding)).toBe(
-    `This payment on account was taken off the table's bill A/45, which still holds ${formatMoney("20.00", "en")} paid on it.`,
+    `This payment on account was taken off the table's bill A/45, which still holds ${formatMoney("20.00", "en")} paid on it, so dishes or goodwill cannot be refunded from this ticket or invoice yet.`,
   );
   expect(codeMessage("advance.taken_off_final_invoice", "es", holding)).toBe(
-    `Este pago a cuenta se descontó en la cuenta de la mesa A/45, en la que aún quedan ${formatMoney("20.00", "es")} pagados.`,
+    `Este pago a cuenta se descontó en la cuenta de la mesa A/45, en la que aún quedan ${formatMoney("20.00", "es")} pagados, así que aún no se puede devolver desde este ticket o factura dinero de platos o por cortesía.`,
   );
   expect(codeMessage("advance.taken_off_final_invoice", "en")).toBe(
-    "This payment on account was taken off the table's bill.",
+    "This payment on account was taken off the table's bill, so dishes or goodwill cannot be refunded from this ticket or invoice yet.",
   );
   expect(codeMessage("advance.taken_off_final_invoice", "es")).toBe(
-    "Este pago a cuenta se descontó en la cuenta de la mesa.",
+    "Este pago a cuenta se descontó en la cuenta de la mesa, así que aún no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
   );
 });
 
@@ -1338,13 +1338,13 @@ it.each([
 it.each([
   [
     "en",
-    "This payment on account was taken off the table's bill A/45, which is not fully paid yet.",
-    "This payment on account was taken off the table's bill, which is not fully paid yet.",
+    "This payment on account was taken off the table's bill A/45, which is not fully paid yet, so dishes or goodwill cannot be refunded from this ticket or invoice yet.",
+    "This payment on account was taken off the table's bill, which is not fully paid yet, so dishes or goodwill cannot be refunded from this ticket or invoice yet.",
   ],
   [
     "es",
-    "Este pago a cuenta se descontó en la cuenta de la mesa A/45, que aún no está pagada del todo.",
-    "Este pago a cuenta se descontó en la cuenta de la mesa, que aún no está pagada del todo.",
+    "Este pago a cuenta se descontó en la cuenta de la mesa A/45, que aún no está pagada del todo, así que aún no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
+    "Este pago a cuenta se descontó en la cuenta de la mesa, que aún no está pagada del todo, así que aún no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
   ],
 ])(
   "says the table's bill is not fully paid yet, whether or not it can be reopened, in %s",
@@ -1368,11 +1368,11 @@ it.each([
 it.each([
   [
     "en",
-    "This payment on account was taken off the table's bill A/45, whose refund is still under way.",
+    "This payment on account was taken off the table's bill A/45, whose refund is still under way, so dishes or goodwill cannot be refunded from this ticket or invoice yet.",
   ],
   [
     "es",
-    "Este pago a cuenta se descontó en la cuenta de la mesa A/45, cuya devolución aún está en curso.",
+    "Este pago a cuenta se descontó en la cuenta de la mesa A/45, cuya devolución aún está en curso, así que aún no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
   ],
 ])(
   "says the table's bill's refund is still under way, whatever money it still holds, in %s",
