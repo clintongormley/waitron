@@ -24,20 +24,20 @@ const en = {
   "payments.sumup.combobox_search": "Search",
   "payments.sumup.combobox_no_results": "No results",
   "payments.sumup.connect_failed": "That API key was not accepted.",
-  "payments.sumup.add_reader_heading": "Add a SumUp reader",
-  "payments.sumup.reader_name": "Reader name",
+  "payments.sumup.add_reader_heading": "Pair a new SumUp reader",
+  "payments.sumup.reader_name": "Name",
   "payments.sumup.pairing_code": "Pairing code",
   "payments.sumup.reader_name_required": "Give the reader a name",
   "payments.sumup.pairing_code_required": "Enter the pairing code shown on the reader",
   "payments.sumup.pairing_steps":
-    "On the Solo reader open Settings, then Pairing, and read off the 8–9 character code. Pairing switches off standalone use on that Solo — afterwards it only takes payments sent from Waitron.",
+    "On the Solo, log out, then open Connections, then Cloud API, then Connect, and type the code it shows in Pairing code. Pairing switches off standalone use: afterwards it only takes payments sent from Waitron.",
   "payments.sumup.pair": "Pair",
   "payments.sumup.pairing_in_progress": "Waiting for the reader to confirm…",
-  "payments.sumup.pairing_time_left": "{time} left",
+  "payments.sumup.pairing_time_left": "Waiting for the reader to confirm… {time} left",
   "payments.sumup.pairing_expired": "The pairing code ran out before the reader confirmed.",
   "payments.sumup.pairing_failed": "Pairing did not work.",
   "payments.sumup.try_again": "Try again",
-  "payments.sumup.cancel": "Cancel",
+  "payments.sumup.back": "Back",
 } as const;
 
 const es: Record<keyof typeof en, string> = {
@@ -58,21 +58,21 @@ const es: Record<keyof typeof en, string> = {
   "payments.sumup.combobox_search": "Buscar",
   "payments.sumup.combobox_no_results": "Sin resultados",
   "payments.sumup.connect_failed": "No se aceptó esa clave de API.",
-  "payments.sumup.add_reader_heading": "Añadir un lector SumUp",
-  "payments.sumup.reader_name": "Nombre del lector",
+  "payments.sumup.add_reader_heading": "Emparejar un lector SumUp nuevo",
+  "payments.sumup.reader_name": "Nombre",
   "payments.sumup.pairing_code": "Código de emparejamiento",
   "payments.sumup.reader_name_required": "Ponle un nombre al lector",
   "payments.sumup.pairing_code_required": "Introduce el código que muestra el lector",
   "payments.sumup.pairing_steps":
-    "En el lector Solo abre Ajustes, luego Emparejamiento, y lee el código de 8-9 caracteres. El emparejamiento desactiva el uso autónomo de ese Solo: después solo aceptará pagos enviados desde Waitron.",
+    "En el Solo, cierra la sesión, abre Connections, luego Cloud API y luego Connect, y escribe el código que muestra en Código de emparejamiento. El emparejamiento desactiva el uso autónomo: después solo acepta pagos enviados desde Waitron.",
   "payments.sumup.pair": "Emparejar",
   "payments.sumup.pairing_in_progress": "Esperando a que el lector confirme…",
-  "payments.sumup.pairing_time_left": "quedan {time}",
+  "payments.sumup.pairing_time_left": "Esperando a que el lector confirme… quedan {time}",
   "payments.sumup.pairing_expired":
     "El código de emparejamiento caducó antes de que el lector confirmara.",
   "payments.sumup.pairing_failed": "El emparejamiento no funcionó.",
   "payments.sumup.try_again": "Inténtalo de nuevo",
-  "payments.sumup.cancel": "Cancelar",
+  "payments.sumup.back": "Volver",
 };
 
 /** The `{ en, es }` catalogue the panel declares (the screen merges it on mount). */

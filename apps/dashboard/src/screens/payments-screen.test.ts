@@ -655,6 +655,34 @@ const VENDOR_READERS = [
   { providerRef: "v-2", name: "Terrace", status: "disabled" as const },
   { providerRef: "v-3", name: "Counter", status: "added" as const },
 ];
+const LISTED_READERS = [
+  {
+    providerRef: "n-3",
+    name: "Bar Solo",
+    model: "solo",
+    serial: "110012345678",
+    status: "added" as const,
+  },
+  {
+    providerRef: "n-1",
+    name: "Solo 0042",
+    model: "solo",
+    serial: "110055550042",
+    status: "available" as const,
+  },
+  {
+    providerRef: "n-2",
+    name: "Old Solo",
+    model: "solo",
+    serial: "110099990001",
+    status: "disabled" as const,
+  },
+  { providerRef: "n-4", name: "Terrace Solo", model: "solo", status: "available" as const },
+];
+const rowText = (el: PaymentsScreen, ref: string): string =>
+  q(el, `[data-test=discovery-row-${ref}]`)!.textContent!.replace(/\s+/g, " ").trim();
+const variantOf = (el: PaymentsScreen, testId: string): string | null =>
+  q(el, `[data-test=${testId}]`)!.getAttribute("variant");
 function changeName(el: PaymentsScreen, selector: string, value: string): void {
   q(el, selector)!.dispatchEvent(new CustomEvent("wt-change", { detail: { value } }));
 }
@@ -692,7 +720,7 @@ describe("reader discovery and status", () => {
     expect(q(el, "[data-test=reader-discovery]")!.textContent).toContain("123");
     expect(q(el, "[data-test=adopt-v-2]")!.textContent!.trim()).toBe("Add");
     expect(q(el, "[data-test=adopt-v-3]")).toBeNull();
-    expect(q(el, "[data-test=reader-discovery]")!.textContent).toContain("Already added");
+    expect(q(el, "[data-test=reader-discovery]")!.textContent).toContain("Already in Waitron");
     const input = q(el, "[data-test=name-v-1]")!;
     expect(input.getAttribute("name")).toBe("reader-name");
     expect(input.shadowRoot!.querySelector("input")!.value).toBe("My Reader");
@@ -706,6 +734,76 @@ describe("reader discovery and status", () => {
       name: "Garden",
     });
     expect(q(el, "[data-test=reader-discovery]")).toBeNull();
+  });
+
+  it("labels the list with the provider's account and hints at pairing under the rows", async () => {
+    const { el } = await mount(
+      stubApi({ availableReaders: vi.fn().mockResolvedValue(LISTED_READERS) }),
+    );
+    await openAdd(el);
+    const dialog = q(el, "[data-test=reader-discovery]")!;
+    expect(dialog.querySelector("p")!.textContent!.trim()).toBe("On your Acme Pay account");
+    expect(dialog.textContent).toContain("Not listed? Press Pair a new reader.");
+    expect(variantOf(el, "pair-new-reader")).toBe("secondary");
+  });
+
+  it("shows a new reader's product name, serial and that it is not in Waitron yet beside its Add", async () => {
+    const { el } = await mount(
+      stubApi({ availableReaders: vi.fn().mockResolvedValue(LISTED_READERS) }),
+    );
+    await openAdd(el);
+    expect(rowText(el, "n-1")).toBe("SumUp Solo · serial 110055550042 · not in Waitron yet Add");
+    expect(q(el, "[data-test=discovery-row-n-1] [data-test=name-n-1]")).not.toBeNull();
+  });
+
+  it("shows a reader removed or switched off earlier with its name, serial, what adding brings back and an Add", async () => {
+    const { el } = await mount(
+      stubApi({ availableReaders: vi.fn().mockResolvedValue(LISTED_READERS) }),
+    );
+    await openAdd(el);
+    expect(rowText(el, "n-2")).toBe(
+      "Old Solo · serial 110099990001 Removed or switched off. Adding it brings back its name and slip setting. Add",
+    );
+    expect(q(el, "[data-test=discovery-row-n-2] strong")!.textContent).toBe("Old Solo");
+    expect(q(el, "[data-test=name-n-2]")).toBeNull();
+  });
+
+  it("shows a reader already in Waitron muted, with no Add", async () => {
+    const { el } = await mount(
+      stubApi({ availableReaders: vi.fn().mockResolvedValue(LISTED_READERS) }),
+    );
+    await openAdd(el);
+    expect(rowText(el, "n-3")).toBe("Bar Solo · serial 110012345678 Already in Waitron");
+    expect(q(el, "[data-test=discovery-row-n-3]")!.classList.contains("added")).toBe(true);
+    expect(q(el, "[data-test=adopt-n-3]")).toBeNull();
+  });
+
+  it("leaves out the serial word when the provider reports no serial", async () => {
+    const { el } = await mount(
+      stubApi({
+        availableReaders: vi
+          .fn()
+          .mockResolvedValue([
+            ...LISTED_READERS,
+            { providerRef: "n-5", name: "Bare", status: "available" },
+            VENDOR_READERS[1],
+          ]),
+      }),
+    );
+    await openAdd(el);
+    expect(rowText(el, "n-4")).toBe("SumUp Solo · not in Waitron yet Add");
+    expect(rowText(el, "n-5")).toBe("not in Waitron yet Add");
+    expect(rowText(el, "v-2")).not.toContain("serial");
+  });
+
+  it("makes only the first row that is not in Waitron yet teal", async () => {
+    const { el } = await mount(
+      stubApi({ availableReaders: vi.fn().mockResolvedValue(LISTED_READERS) }),
+    );
+    await openAdd(el);
+    expect(variantOf(el, "adopt-n-1")).toBe("primary");
+    expect(variantOf(el, "adopt-n-2")).toBe("secondary");
+    expect(variantOf(el, "adopt-n-4")).toBe("secondary");
   });
 
   it("offers a restored reader with clear ticks", async () => {
@@ -822,12 +920,24 @@ describe("reader discovery and status", () => {
     expect(isDisabled(el, "adopt-v-1")).toBe(false);
   });
 
+  it("says it is checking the provider's account while the list loads", async () => {
+    const { el } = await mount(
+      stubApi({ availableReaders: vi.fn(() => new Promise<never>(() => {})) }),
+    );
+    await openAdd(el);
+    expect(q(el, "[data-test=reader-discovery] [role=status]")!.textContent).toBe(
+      "Checking your Acme Pay account…",
+    );
+  });
+
   it("keeps pairing reachable when listing fails", async () => {
     const { el } = await mount(
       stubApi({ availableReaders: vi.fn().mockRejectedValue(new Error("outage")) }),
     );
     await openAdd(el);
-    expect(q(el, "[data-test=reader-discovery]")!.textContent).toContain("Could not check");
+    expect(q(el, "[data-test=reader-discovery]")!.textContent).toContain(
+      "Couldn't check which readers are on your Acme Pay account.",
+    );
     q(el, "[data-test=pair-new-reader]")!.click();
     await flush(el);
     expect(q(el, "[data-test=reader-discovery]")).toBeNull();
@@ -840,7 +950,9 @@ describe("reader discovery and status", () => {
   it("explains an empty list and closes discovery on cancel", async () => {
     const { el } = await mount();
     await openAdd(el);
-    expect(q(el, "[data-test=reader-discovery]")!.textContent).toContain("No readers");
+    expect(q(el, "[data-test=reader-discovery]")!.textContent).toContain(
+      "No readers on your Acme Pay account yet.",
+    );
     q(el, "[data-test=cancel-discovery]")!.click();
     await flush(el);
     expect(q(el, "[data-test=reader-discovery]")).toBeNull();
@@ -913,7 +1025,7 @@ describe("reader discovery and status", () => {
     expect(q(el, "[data-test=adopt-v-2]")!.textContent!.trim()).toBe("Añadir");
     expect(q(el, "[data-test=name-v-2]")).toBeNull();
     expect(q(el, "[data-test=reader-discovery]")!.textContent).toContain(
-      "Nombre y ajustes de impresión guardados",
+      "Eliminado o desactivado. Al añadirlo se recuperan su nombre y su ajuste de justificante.",
     );
   });
 
@@ -1636,7 +1748,7 @@ describe("payments-screen remaining edges", () => {
     await flush(el);
 
     expect(q(el, "[data-test=name-v-1]")).not.toBeNull();
-    expect(q(el, "[data-test=reader-discovery]")!.textContent).not.toContain("Could not check");
+    expect(q(el, "[data-test=reader-discovery]")!.textContent).not.toContain("Couldn't check");
   });
 });
 

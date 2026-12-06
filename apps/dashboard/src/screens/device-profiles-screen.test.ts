@@ -3883,7 +3883,7 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
           "[data-test=profile-readers] wt-switch",
         ),
       ];
-      const off = `Front desk (${canEnable ? "No disponible" : "Sin vincular"})`;
+      const off = `Front desk (${canEnable ? "No disponible" : "Sin emparejar"})`;
       expect(switches.map((s) => [s.dataset.test, s.label, s.checked])).toEqual([
         ["profile-reader-r1", off, true],
         ["profile-reader-r2", "Patio", false],

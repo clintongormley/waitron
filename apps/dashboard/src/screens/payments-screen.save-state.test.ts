@@ -99,6 +99,7 @@ async function state(el: PaymentsScreen, test: string) {
 const quiet = { variant: "secondary", disabled: true, innerDisabled: true };
 const ready = { variant: "primary", disabled: false, innerDisabled: false };
 const blocked = { variant: "primary", disabled: true, innerDisabled: true };
+const savable = { variant: "secondary", disabled: false, innerDisabled: false };
 
 const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 const settle = async (el: PaymentsScreen) => {
@@ -584,7 +585,7 @@ describe("the Add a reader rows", () => {
     await settle(el);
     expect(value(el, "name-v-1")).toBe("My Reader");
     expect(await state(el, "adopt-v-1")).toEqual(ready);
-    expect(await state(el, "adopt-v-2")).toEqual(ready);
+    expect(await state(el, "adopt-v-2")).toEqual(savable);
     await press(el, "adopt-v-1");
     await vi.waitFor(() =>
       expect(api.adoptReader).toHaveBeenCalledExactlyOnceWith({
@@ -609,13 +610,16 @@ class SharedLeaveFixture extends LitElement {
 }
 customElements.define("payments-save-state-leave-fixture", SharedLeaveFixture);
 
-async function mountUnderCoordinator(surface: PaymentsScreen["surface"] = "readers") {
+async function mountUnderCoordinator(
+  surface: PaymentsScreen["surface"] = "readers",
+  api: DashboardApi = stubApi(),
+) {
   const { el: app } = await mountWidget<SharedLeaveFixture>(
     "payments-save-state-leave-fixture",
     {},
   );
   const el = document.createElement("dashboard-payments-screen");
-  el.api = stubApi();
+  el.api = api;
   el.surface = surface;
   el.panels = [];
   app.append(el);
@@ -636,6 +640,33 @@ describe("under the dashboard's leave coordinator", () => {
     expect(await state(el, "save-reader")).toEqual(ready);
     await type(el, "edit-reader-name", "Front counter");
     expect(await state(el, "save-reader")).toEqual(quiet);
+  });
+
+  it("once the teal Add's reader is added, the next row not in Waitron yet takes the teal Add", async () => {
+    const third: AvailableReader = {
+      providerRef: "v-3",
+      name: "Garden",
+      model: "solo",
+      status: "available",
+    };
+    const el = await mountUnderCoordinator(
+      "readers",
+      stubApi({ availableReaders: vi.fn().mockResolvedValue([...available, third]) }),
+    );
+    q(el, "[data-test=add-reader]")!.click();
+    await vi.waitFor(() => expect(q(el, "[data-test=adopt-v-3]")).not.toBeNull());
+    await settle(el);
+    expect(await state(el, "adopt-v-1")).toEqual(ready);
+    expect(await state(el, "adopt-v-2")).toEqual(savable);
+    expect(await state(el, "adopt-v-3")).toEqual(savable);
+    await type(el, "name-v-3", "Patio");
+    await press(el, "adopt-v-1");
+    await vi.waitFor(() => expect(q(el, "[data-test=adopt-v-1]")).toBeNull());
+    expect(q(el, "[data-test=discovery-row-v-1]")!.textContent).toContain(
+      t("payments.already_added"),
+    );
+    expect(await state(el, "adopt-v-2")).toEqual(ready);
+    expect(await state(el, "adopt-v-3")).toEqual(savable);
   });
 
   it("the attestation opens quiet, wakes on an edit and quiets when it is emptied", async () => {

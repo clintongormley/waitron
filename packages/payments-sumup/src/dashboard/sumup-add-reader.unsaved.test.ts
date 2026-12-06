@@ -52,8 +52,8 @@ function dialogClosed(form: SumUpAddReader): Promise<unknown> {
   const dialog = form.shadowRoot!.querySelector("wt-dialog")!;
   return new Promise((resolve) => dialog.addEventListener("wt-close", resolve, { once: true }));
 }
-function cancel(form: SumUpAddReader) {
-  form.shadowRoot!.querySelector<HTMLElement>("[data-test=cancel]")!.click();
+function pressBack(form: SumUpAddReader) {
+  form.shadowRoot!.querySelector<HTMLElement>("[data-test=back]")!.click();
 }
 function add(form: SumUpAddReader) {
   form.shadowRoot!.querySelector<HTMLElement>("[data-test=pair]")!.click();
@@ -113,7 +113,7 @@ it("clean and reverted reader values close directly", async () => {
   await field(form, "reader-name", "");
   expect(unload()).toBe(false);
   const closed = dialogClosed(form);
-  cancel(form);
+  pressBack(form);
   await closed;
   await vi.waitFor(() => expect(app.closed).toHaveBeenCalledOnce());
   expect((await question()).open).toBe(false);
@@ -143,7 +143,7 @@ it("accepted registration reports the exact submitted body and closes without a 
   expect(native(form).open).toBe(false);
   expect(unload()).toBe(false);
 });
-it("a refused registration retains its draft and Cancel still asks", async () => {
+it("a refused registration retains its draft and Back still asks", async () => {
   const form = await mount((async () => {
     throw { code: "payment.pairing_refused" };
   }) as DashboardRequest);
@@ -168,7 +168,7 @@ it("submitted registration is a direct-close exemption and still reports the rea
     add(form);
     await form.updateComplete;
     expect(unload()).toBe(false);
-    cancel(form);
+    pressBack(form);
     await vi.waitFor(() => expect(app.closed).toHaveBeenCalledOnce());
     expect((await question()).open).toBe(false);
     reply.resolve({ id: "reader-one", status: "paired" });
@@ -179,13 +179,13 @@ it("submitted registration is a direct-close exemption and still reports the rea
     reply.resolve({ id: "reader-one", status: "paired" });
   }
 });
-it("disconnect clears values and departed input, Pair, Cancel and close reports cannot affect a replacement", async () => {
+it("disconnect clears values and departed input, Pair, Back and close reports cannot affect a replacement", async () => {
   const form = await mount();
   await field(form, "reader-name", "Departing");
   await field(form, "pairing-code", "OLD_CODE");
   const oldField = form.shadowRoot!.querySelector("[data-test=reader-name]")!;
   const oldPair = form.shadowRoot!.querySelector<HTMLElement>("[data-test=pair]")!;
-  const oldCancel = form.shadowRoot!.querySelector<HTMLElement>("[data-test=cancel]")!;
+  const oldBack = form.shadowRoot!.querySelector<HTMLElement>("[data-test=back]")!;
   const oldDialog = form.shadowRoot!.querySelector("wt-dialog")!;
   form.remove();
   expect(unload()).toBe(false);
@@ -197,7 +197,7 @@ it("disconnect clears values and departed input, Pair, Cancel and close reports 
   await field(form, "pairing-code", "NEW_CODE");
   oldField.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "Obsolete" } }));
   oldPair.click();
-  oldCancel.click();
+  oldBack.click();
   oldDialog.dispatchEvent(new CustomEvent("wt-close", { bubbles: true, composed: true }));
   await form.updateComplete;
   expect(value(form, "reader-name")).toBe("Replacement");

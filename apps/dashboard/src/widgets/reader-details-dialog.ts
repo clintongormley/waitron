@@ -11,14 +11,11 @@ import { codeMessage } from "../i18n/codes.js";
 import { holderText } from "../i18n/equipment.js";
 import { fill, t } from "../i18n/t.js";
 import { type ReaderStatusKey, readerStatusLabel, readerStatusTone } from "./reader-status.js";
+import { modelName } from "./reader-model.js";
 import "./status-dot.js";
 
 function connectionName(connection: string): string {
   return connection === "btle" ? "Bluetooth" : connection;
-}
-
-function modelName(model: string): string {
-  return model === "solo" ? "SumUp Solo" : model;
 }
 
 function reason(

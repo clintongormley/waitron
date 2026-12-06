@@ -681,8 +681,8 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
   failed states, delete dialog wording, row menu order) and 1b (one red Remove action in place of
   Unpair and Delete, owner, 2026-12-05) and 1c (Details with one shared status dot) and 2a (the
   list's title row, columns and Used by) and Other card machines in its own box and 3 (the first
-  visit's Connect your card provider first box). Still open: phone rows (Part 2's last task,
-  waiting on whether a phone row keeps its ⋮ menu), Part 4 (the add and pair dialogs, ending on a
+  visit's Connect your card provider first box) and 4a (the add list and the pair dialog). Still
+  open: phone rows (Part 2's last task, waiting on whether a phone row keeps its ⋮ menu), 4b (the
   "paired" step), Part 5 (the edit dialog; tips move to Venue settings → Venue), Part 6 (the guide
   page) and Part 7 (the dashboard's phone padding, 8 to 12 px on every page).
 

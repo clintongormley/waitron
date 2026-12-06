@@ -4532,7 +4532,9 @@ These open already savable:
   2026-10-08, still awaiting the owner's word. Opened from a printer's details, it opens quiet;
 - the device pairing dialog's Pair: its settings step opens holding the name the device asked
   with, and pressing Pair approves the device;
-- each reader's Add in "Add a card reader", holding the provider's name or a recognised reader's saved name;
+- the first Add in "Add a card reader" on a reader not already in Waitron, holding the provider's
+  name or a recognised reader's saved name; the other rows' Adds open enabled and outlined (`secondary`), so the
+  dialog shows one teal Add (owner, 2026-12-04, A1854 r10);
 - the floor plan editor's Add tables dialog, holding one table, four seats and the zone's name as
   the prefix: pressing Save is the add (`apps/dashboard/src/screens/floor-plan-add-tables.ts`);
 - the routing cell editor on an inherited cell: Save pins the inherited choice as the cell's own
@@ -7266,7 +7268,8 @@ Remove is refused while a payment is in progress; it removes device/profile choi
 while retaining name, slip setting and history. Where the provider can unpair a paired reader and
 is connected, Remove also takes it out of the provider account. Provider-verified Add restores a
 matching registration that Remove left at the provider, with assignments still cleared. The
-recognised Add row shows the saved name and print settings instead of an editable name. Add does
+recognised Add row shows the saved name and serial, and says that adding it brings back its name
+and slip setting, instead of an editable name. Add does
 not restore a removed row marked as unpaired; fresh provider references create new ids.
 
 A Remove refused `reader.provider_disconnected` re-reads its impact and explains that the

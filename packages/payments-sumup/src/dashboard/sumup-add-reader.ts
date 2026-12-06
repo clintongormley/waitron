@@ -5,6 +5,7 @@ import { keyed } from "lit/directives/keyed.js";
 import type { DraftScope, LeaveCoordinator, LeaveReason } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-input.js";
+import "@waitron/ui/src/components/wt-spinner.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { codeMessage, codeOf, type DashboardRequest } from "@waitron/dashboard-kit";
@@ -45,9 +46,23 @@ export class SumUpAddReader extends LitElement {
       }
       .steps {
         margin-bottom: var(--wt-space-4);
-        color: var(--wt-color-text-muted);
       }
-      .countdown {
+      .body {
+        width: min(
+          var(--wt-form-max-width),
+          calc(var(--wt-dialog-max-width) - 2 * var(--wt-space-5))
+        );
+        max-width: 100%;
+      }
+      .waiting wt-spinner {
+        --wt-spinner-track: var(--wt-color-border);
+        --wt-spinner-arc: var(--wt-color-primary);
+      }
+      .waiting {
+        display: flex;
+        align-items: center;
+        gap: var(--wt-space-2);
+        color: var(--wt-color-text-muted);
         font-variant-numeric: tabular-nums;
       }
     `,
@@ -329,32 +344,13 @@ export class SumUpAddReader extends LitElement {
           if (this.#current(opening)) this.#close();
         }}
       >
-        ${this.#renderBody(opening)} ${this.#renderFooter(opening)}
+        <div class="body">${this.#renderBody(opening)}</div>
+        ${this.#renderFooter(opening)}
       </wt-dialog>
     `;
   }
 
   #renderBody(opening: object): TemplateResult {
-    if (this.phase === "pairing") {
-      return html`
-        <p class="steps">${t("payments.sumup.pairing_steps")}</p>
-        <p data-test="pairing-progress">${t("payments.sumup.pairing_in_progress")}</p>
-        ${
-          this.pollTimedOut
-            ? html`<p data-test="pairing-timeout" role="alert">
-                ${codeMessage("connection.timed_out")}
-              </p>`
-            : ""
-        }
-        ${
-          this.remaining > 0
-            ? html`<p class="countdown" data-test="countdown">
-                ${t("payments.sumup.pairing_time_left").replace("{time}", this.#formatRemaining())}
-              </p>`
-            : ""
-        }
-      `;
-    }
     if (this.phase === "expired") {
       return html`<p data-test="pairing-expired" role="alert">
         ${t("payments.sumup.pairing_expired")}
@@ -366,6 +362,7 @@ export class SumUpAddReader extends LitElement {
       </p>`;
     }
     const errors = this.#fieldErrors();
+    const waiting = this.phase === "pairing";
     return html`
       <p class="steps">${t("payments.sumup.pairing_steps")}</p>
       <wt-input
@@ -374,6 +371,7 @@ export class SumUpAddReader extends LitElement {
         data-test="reader-name"
         label=${t("payments.sumup.reader_name")}
         required
+        ?disabled=${waiting}
         error=${errors.name}
         .value=${this.name}
         @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onField(e, "name", opening)}
@@ -387,10 +385,34 @@ export class SumUpAddReader extends LitElement {
         data-test="pairing-code"
         label=${t("payments.sumup.pairing_code")}
         required
+        ?disabled=${waiting}
         error=${errors.code}
         .value=${this.code}
         @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onField(e, "code", opening)}
       ></wt-input>
+      ${waiting ? this.#renderWaiting() : ""}
+    `;
+  }
+
+  #renderWaiting(): TemplateResult {
+    return html`
+      <p class="waiting" data-test="pairing-progress">
+        <wt-spinner decorative size="sm"></wt-spinner>
+        <span
+          >${
+            this.remaining > 0
+              ? t("payments.sumup.pairing_time_left").replace("{time}", this.#formatRemaining())
+              : t("payments.sumup.pairing_in_progress")
+          }</span
+        >
+      </p>
+      ${
+        this.pollTimedOut
+          ? html`<p data-test="pairing-timeout" role="alert">
+              ${codeMessage("connection.timed_out")}
+            </p>`
+          : ""
+      }
     `;
   }
 
@@ -410,14 +432,13 @@ export class SumUpAddReader extends LitElement {
         slot="footer"
         .error=${bottomMessage(this.refusal, blocked ? t("payments.sumup.fix_fields") : "")}
       >
-        <wt-button slot="cancel" data-test="cancel" @click=${() => this.#cancel(opening)}
-          >${t("payments.sumup.cancel")}</wt-button
+        <wt-button slot="cancel" data-test="back" @click=${() => this.#cancel(opening)}
+          >${t("payments.sumup.back")}</wt-button
         >
         <wt-button
           variant="primary"
           data-test="pair"
-          ?loading=${this.phase === "pairing"}
-          ?disabled=${blocked}
+          ?disabled=${blocked || this.phase === "pairing"}
           @click=${(e: Event) => void this.#pair(e, opening)}
           >${t("payments.sumup.pair")}</wt-button
         >

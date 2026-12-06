@@ -163,8 +163,8 @@ Before paying, open **Devices** in **Hardware** and click your device’s row to
 To let staff pick a reader up by scanning it, choose **QR label…** in its menu and stick the label
 on it. In Chrome on an Android phone, **NFC sticker…** writes a sticker they tap instead.
 
-Open **Card readers** in **Hardware**, find the reader and choose **Remove…** in its menu. Where the provider can, this also takes the reader out of your provider account. The confirmation names the assignments removed. If a payment is in progress, let it finish first.
+Open **Card readers** in **Hardware**, find the reader and choose **Remove…** in its menu. Where the provider can, this also takes the reader out of your provider account; if the provider doesn’t confirm, the reader stays listed, switched off. The confirmation names the assignments removed. If a payment is in progress, let it finish first.
 
-When you add a removed reader again, a recognised registration shows its saved name and print settings: choose **Add**. Tick the profiles that should use it and choose **Save profiles**. Otherwise, pair it using the provider's normal steps.
+When you add a removed or switched-off reader again, a recognised registration says “Removed or switched off”: choose **Add**. Tick the profiles that should use it and choose **Save profiles**.
 
 Under **Other card machines** on the same page, add each card machine that doesn't connect to Waitron, with its name and where its payments go, then choose **Save**.
