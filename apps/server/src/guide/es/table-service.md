@@ -1364,9 +1364,8 @@ En **Sala**, abre los detalles de la mesa de entrega o busca su fila de entrega 
 **Mover entrega**, selecciona el pedido y elige otra mesa de la misma zona. Comprueba el número de
 pedido y la mesa de destino y pulsa **Mover entrega**. Cocina recibe un aviso con la nueva mesa.
 
-Puedes mover entregas pagadas o pendientes de pago mientras la comida esté en camino. La cuenta va
-con el pedido. Un tique ya emitido conserva el nombre de la mesa original. Empieza en **Sala** y
-elige una mesa de la zona actual de la entrega.
+Puedes mover entregas pagadas o pendientes de pago mientras la comida esté en camino. El pedido
+conserva su cuenta, y un tique ya emitido conserva el nombre de la mesa original.
 
 ## Conjuntos de planos de sala {#floor-plan-sets}
 

@@ -1280,9 +1280,8 @@ On **Floor**, open the delivery table's details or find its delivery row in **Li
 **Move delivery**, select the order and pick another table in the same zone. Check the order number
 and destination, then tap **Move delivery**. The kitchen sees the new destination on its MOVED notice.
 
-You can move paid and unpaid deliveries while their food is still on its way. The bill follows the
-order. A receipt you already issued keeps its original table name. Start the move on **Floor** and
-choose a table in the delivery's current zone.
+You can move paid and unpaid deliveries while their food is still on its way. The order keeps its
+bill, and a receipt you already issued keeps its original table name.
 
 ## Floor plan sets {#floor-plan-sets}
 

@@ -118,8 +118,8 @@ afterEach(() => {
 describe("till-floor-screen's details sheet", () => {
   it("moves only the chosen delivery to another table in its zone", async () => {
     const orders = [
-      { id: "order-12", orderNumber: 12 },
-      { id: "order-15", orderNumber: 15 },
+      { id: "order-12", orderNumber: 12, dish: { name: "Soup", count: 1 }, paid: false },
+      { id: "order-15", orderNumber: 15, dish: { name: "Salad", count: 2 }, paid: true },
     ];
     const source = table("t4", {
       state: "delivery-pending",
@@ -127,8 +127,16 @@ describe("till-floor-screen's details sheet", () => {
       movableDeliveries: orders,
     });
     const target = table("t5");
-    const el = await mount([source, target, table("t6", { zoneId: "z2" })]);
+    const el = await mount([
+      source,
+      target,
+      table("t6", { zoneId: "z2" }),
+      table("t7", { today: today({ takenOff: true, placement: null }) }),
+    ]);
     const moveDelivery = vi.fn().mockResolvedValue(undefined);
+    const start = page.getByRole("button", { name: "Move delivery", exact: true });
+    await askDetails(el, "t4");
+    await expect.element(start, { timeout: 2000 }).not.toBeInTheDocument();
     Object.assign(el, { canChangeToday: true, api: { moveDelivery } });
     const refresh = vi.fn(() => {
       el.tables = [
@@ -137,20 +145,29 @@ describe("till-floor-screen's details sheet", () => {
       ];
     });
     el.addEventListener("floor-refresh", refresh);
-    await askDetails(el, "t4");
+    const menu = await askDetails(el, "t4");
 
-    await page.getByRole("button", { name: "Move delivery", exact: true }).click({ timeout: 2000 });
-    await page.getByRole("button", { name: "Order #15", exact: true }).click({ timeout: 2000 });
+    await expect.element(start, { timeout: 2000 }).toBeVisible();
+    expect(
+      menu.shadowRoot!.querySelector("[data-move-delivery] wt-menu-row")?.hasAttribute("chevron"),
+    ).toBe(true);
+    await start.click({ timeout: 2000 });
+    await page
+      .getByRole("button", { name: "Order #15 Salad · 2 items · Paid", exact: true })
+      .click({ timeout: 2000 });
     const picker = page.getByRole("dialog", { name: "Choose a table" });
     await expect.element(picker, { timeout: 2000 }).toBeVisible();
     expect(page.getByRole("button", { name: "Terrace 6 Free", exact: true }).all()).toHaveLength(0);
+    expect(page.getByRole("button", { name: "Terrace 7 Free", exact: true }).all()).toHaveLength(0);
     await page
       .getByRole("button", { name: "Terrace 5 Free", exact: true })
       .click({ timeout: 2000 });
     expect(moveDelivery).not.toHaveBeenCalled();
     const confirm = page.getByRole("dialog", { name: "Confirm delivery move" });
     await expect.element(confirm, { timeout: 2000 }).toBeVisible();
-    await expect.element(page.getByText("Order #15 · Terrace 5"), { timeout: 2000 }).toBeVisible();
+    await expect
+      .element(page.getByText("Order #15 · From Terrace 4 to Terrace 5"), { timeout: 2000 })
+      .toBeVisible();
     await page.getByRole("button", { name: "Move delivery", exact: true }).click({ timeout: 2000 });
 
     expect(moveDelivery).toHaveBeenCalledExactlyOnceWith("t4", "order-15", "t5");

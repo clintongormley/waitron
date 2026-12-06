@@ -40,7 +40,9 @@ it("opens Move delivery from the delivery row only when the till takes orders", 
       table({
         state: "delivery-pending",
         pendingDeliveries: 1,
-        movableDeliveries: [{ id: "order-12", orderNumber: 12 }],
+        movableDeliveries: [
+          { id: "order-12", orderNumber: 12, dish: { name: "Soup", count: 1 }, paid: false },
+        ],
       }),
     ],
     tablesAnswered: true,
@@ -53,10 +55,12 @@ it("opens Move delivery from the delivery row only when the till takes orders", 
   el.canChangeToday = true;
   await move.click({ timeout: 2000 });
 
-  const sheet = page.getByRole("dialog", { name: "Move delivery" });
+  const sheet = page.getByRole("dialog", { name: "Choose an order" });
   await expect.element(sheet, { timeout: 2000 }).toBeVisible();
   await expect
-    .element(page.getByRole("button", { name: "Order #12" }), { timeout: 2000 })
+    .element(page.getByRole("button", { name: "Order #12 Soup · 1 item · Unpaid" }), {
+      timeout: 2000,
+    })
     .toBeVisible();
 });
 

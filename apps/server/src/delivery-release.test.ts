@@ -69,28 +69,27 @@ describe("releaseDeliveries", () => {
     expect(await billRow(v, id)).toEqual({ ...before, deliveryTableId: to });
   });
 
-  it.each([false, true])(
-    "refuses a settled delivery move with a label change or collection (%s)",
-    async (collected) => {
-      const v = await setupPartyVenue(suite.db);
-      const from = await deliveryTable(v, "Terrace 4");
-      const to = await deliveryTable(v, "Terrace 5");
-      const id = await settledDelivery(v, from);
-      if (collected) await inTx(v, (tx) => handOverOrder(tx, v.cfg, id));
-      const label = collected ? null : "Changed";
-
-      const refusal = await captureError(() =>
-        inTx(v, async (tx) =>
-          tx.run(
-            sql`update working_orders set delivery_table_id = ${to}, delivery_table_label = ${label} where id = ${id}`,
-          ),
+  it.each([
+    ["a delivery label change", false, sql`delivery_table_label = 'Changed'`],
+    ["a bill name change", false, sql`bill_name = 'Changed'`],
+    ["collection already recorded", true, null],
+  ] as const)("refuses a settled delivery move with %s", async (_name, collected, change) => {
+    const v = await setupPartyVenue(suite.db);
+    const from = await deliveryTable(v, "Terrace 4");
+    const to = await deliveryTable(v, "Terrace 5");
+    const id = await settledDelivery(v, from);
+    if (collected) await inTx(v, (tx) => handOverOrder(tx, v.cfg, id));
+    const refusal = await captureError(() =>
+      inTx(v, async (tx) =>
+        tx.run(
+          sql`update working_orders set delivery_table_id = ${to}${change === null ? sql`` : sql`, ${change}`} where id = ${id}`,
         ),
-      );
+      ),
+    );
 
-      expect(triggerRaised(refusal, TRANSITION_REFUSAL)).toBe(true);
-      expect((await billRow(v, id)).deliveryTableId).toBe(from);
-    },
-  );
+    expect(triggerRaised(refusal, TRANSITION_REFUSAL)).toBe(true);
+    expect((await billRow(v, id)).deliveryTableId).toBe(from);
+  });
 
   it("lets go of the table on a settled, collected order and keeps its name", async () => {
     const v = await setupPartyVenue(suite.db);

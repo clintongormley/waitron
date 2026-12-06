@@ -121,7 +121,12 @@ export interface TableState {
   /** The GROSS draft total of the party's open bills; present with `hasOpenTab`. */
   tabTotal?: string;
   pendingDeliveries: number;
-  movableDeliveries?: { id: string; orderNumber: number }[];
+  movableDeliveries?: {
+    id: string;
+    orderNumber: number;
+    dish: { name: string; count: number } | null;
+    paid: boolean;
+  }[];
   /**
    * The unserved lines of every bill of the party's family that is not abandoned, paid ones
    * included, whatever their kitchen state.
@@ -248,8 +253,19 @@ export async function listTablesWithState(
     ) tab on tab.table_id = dt.id
     left join (
       select delivery_table_id, cast(count(*) as int) as pending,
-        json_group_array(json_object('id', working_orders.id, 'orderNumber', order_number)
-          order by order_number) filter (
+        json_group_array(json_object(
+          'id', working_orders.id,
+          'orderNumber', order_number,
+          'dish', json((
+            select json_object('name', line.name, 'count', count(*) over ())
+            from working_order_lines line
+            where line.working_order_id = working_orders.id and line.parent_line_id is null
+            order by line.line_no limit 1
+          )),
+          'paid', json(case when working_orders.status = 'settled' and not exists (
+            select 1 from deferred_closures where working_order_id = working_orders.id
+          ) then 'true' else 'false' end)
+        ) order by order_number) filter (
             where ${includeMovableDeliveries} and party_id is null
               and working_orders.zone_id = delivery_table.zone_id
           ) as movable

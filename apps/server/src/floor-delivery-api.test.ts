@@ -2,7 +2,19 @@ import { randomUUID } from "node:crypto";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { expect, it } from "vitest";
-import { billPayments, devices, floorZones, persons, printJobs, sales } from "@waitron/db";
+import {
+  billPayments,
+  devices,
+  diningTables,
+  floorResetTables,
+  floorZones,
+  OFF_FLOOR,
+  persons,
+  printJobs,
+  sales,
+  todaySet,
+} from "@waitron/db";
+import { seedDevice } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { loginWithPin } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -22,11 +34,12 @@ import { placeOrder } from "./testing/order-writer-fixture.js";
 import { seedSessionDevice, sessionCookieForTest } from "./testing/session-device.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { createOpenOrder } from "./working-order-open.js";
+import { handOverOrder } from "./working-order-counter.js";
 import { decodeTicket } from "./testing/decode-ticket.js";
 
 const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 
-async function setup(paid: boolean) {
+async function setup(paid: boolean, takesOrders = true) {
   const venue = await setupPartyVenue(suite.db);
   const from = await venue.table("Terrace 4", venue.counter.zoneId);
   const to = await venue.table("Terrace 5", venue.counter.zoneId);
@@ -63,7 +76,9 @@ async function setup(paid: boolean) {
     .select({ id: persons.id })
     .from(persons)
     .where(eq(persons.email, "owner@example.test"));
-  const deviceId = await seedSessionDevice(suite.db);
+  const deviceId = takesOrders
+    ? await seedSessionDevice(suite.db)
+    : (await seedDevice(suite.db, { capabilities: ["take-cash"] })).deviceId;
   const { token } = await inTx(venue, (tx) =>
     loginWithPin(tx, { deviceId, personId: owner!.id, pin: "1234" }),
   );
@@ -153,7 +168,9 @@ it.each([false, true])("moves the same delivery and tells the kitchen (paid: %s)
       expect.objectContaining({
         id: to,
         pendingDeliveries: 1,
-        movableDeliveries: [{ id, orderNumber: before.orderNumber }],
+        movableDeliveries: [
+          { id, orderNumber: before.orderNumber, dish: { name: "Burger", count: 1 }, paid },
+        ],
       }),
     ]),
   );
@@ -179,6 +196,73 @@ it("keeps the existing destination and kitchen notices when the source is stale 
     error: { code: "table.delivery_other_zone" },
   });
 
+  expect((await billRow(venue, id)).deliveryTableId).toBe(from);
+  expect(await notices(id)).toEqual([]);
+});
+
+it("shows the delivery count on a payment-only device without making its order selectable", async () => {
+  const { from, floor } = await setup(false, false);
+  const rows = (await floor()) as {
+    id: string;
+    pendingDeliveries: number;
+    movableDeliveries?: unknown;
+  }[];
+  const delivery = rows.find((row) => row.id === from);
+  expect(delivery?.pendingDeliveries).toBe(1);
+  expect(delivery).not.toHaveProperty("movableDeliveries");
+});
+
+it("keeps the original table when a waiter already handed over the unpaid delivery", async () => {
+  const { venue, from, to, id, floor, move } = await setup(false);
+  await inTx(venue, (tx) => handOverOrder(tx, venue.cfg, id));
+
+  const refused = await move(from, to);
+  expect(refused.status).toBe(409);
+  await expect(refused.json()).resolves.toMatchObject({
+    error: { code: "working_order.out_of_date" },
+  });
+  expect(await floor()).toContainEqual(expect.objectContaining({ id: from, pendingDeliveries: 0 }));
+  expect((await billRow(venue, id)).deliveryTableId).toBe(from);
+  expect(await notices(id)).toEqual([]);
+});
+
+it.each([
+  ["table.not_on_today_plan", OFF_FLOOR],
+  ["table.taken_off", todaySet({ takenOff: true })],
+  ["table.needs_clearing", { needsClearingSince: "2026-10-10T12:00:00.000Z" }],
+] as const)(
+  "keeps the delivery in place when its destination refuses %s",
+  async (code, changes) => {
+    const { venue, from, to, id, move } = await setup(false);
+    await inTx(venue, (tx) => tx.update(diningTables).set(changes).where(eq(diningTables.id, to)));
+
+    const refused = await move(from, to);
+    expect(refused.status).toBe(409);
+    await expect(refused.json()).resolves.toMatchObject({ error: { code } });
+    expect((await billRow(venue, id)).deliveryTableId).toBe(from);
+    expect(await notices(id)).toEqual([]);
+  },
+);
+
+it("refuses a destination whose pending floor reset is waiting for it to be moved", async () => {
+  const { venue, from, to, id, move } = await setup(false);
+  const position = { x: 10, y: 10, width: 4, height: 4, shape: "rect", rotation: 0 } as const;
+  await inTx(venue, async (tx) => {
+    await tx.update(diningTables).set(todaySet(position)).where(eq(diningTables.id, to));
+    await tx.insert(floorResetTables).values({
+      ...position,
+      x: 15,
+      zoneId: venue.counter.zoneId,
+      tableId: to,
+      label: "Terrace 5",
+      pending: true,
+      readyToMove: true,
+    });
+  });
+
+  const refused = await move(from, to);
+  expect(refused.status).toBe(409);
+  await expect(refused.json()).resolves.toMatchObject({ error: { code: "table.needs_moving" } });
   expect((await billRow(venue, id)).deliveryTableId).toBe(from);
   expect(await notices(id)).toEqual([]);
 });

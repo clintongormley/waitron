@@ -413,14 +413,16 @@ export class TillTableDetailsSheet extends LitElement {
       ${floorTableMenuPrimary(this.primary, () => this.#emit("details-close"))}
       ${
         this.moveDelivery && table.movableDeliveries?.length
-          ? html`<wt-button
-              variant="secondary"
+          ? html`<button
+              type="button"
+              data-move-delivery
               @click=${() => {
                 this.#emit("details-close");
                 this.moveDelivery?.(table);
               }}
-              >${t("floor.move_delivery")}</wt-button
-            >`
+            >
+              <wt-menu-row label=${t("floor.move_delivery")} chevron></wt-menu-row>
+            </button>`
           : nothing
       }
       ${party === null ? nothing : this.#partyActions(table, party, choose)} ${todayActions}

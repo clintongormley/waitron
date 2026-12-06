@@ -309,7 +309,12 @@ export interface TableState {
   tabLineCount?: number;
   tabTotal?: string;
   pendingDeliveries: number;
-  movableDeliveries?: { id: string; orderNumber: number }[];
+  movableDeliveries?: {
+    id: string;
+    orderNumber: number;
+    dish: { name: string; count: number } | null;
+    paid: boolean;
+  }[];
   pendingToServe: number;
   readyToServe: number;
   /**

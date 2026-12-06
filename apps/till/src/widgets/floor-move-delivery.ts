@@ -1,15 +1,26 @@
 import { html, nothing } from "lit";
+import "@waitron/ui/src/components/wt-choice-tile.js";
 import "@waitron/ui/src/components/wt-step-sheet.js";
 import type { TillApi } from "../api/client.js";
 import type { TableState } from "../api/floor-api.js";
 import { codeMessage } from "../i18n/codes.js";
-import { fill, t } from "../i18n/t.js";
+import { countText, fill, t } from "../i18n/t.js";
 import { asRefusal } from "../state/draft-sync.js";
 import { shownName } from "../state/floor-today.js";
 import { tableTarget } from "./table-targets.js";
 import { trackDialog } from "./track-dialog.js";
 
 type Delivery = NonNullable<TableState["movableDeliveries"]>[number];
+
+function orderDetail({ dish, paid }: Delivery): string {
+  const payment = t(paid ? "floor.delivery_paid" : "find_page.unpaid");
+  if (dish === null) return payment;
+  return [
+    dish.name,
+    countText(dish.count, "floor.line_count", "floor.line_count_one"),
+    payment,
+  ].join(" · ");
+}
 
 interface Move {
   source: TableState;
@@ -86,8 +97,8 @@ export class FloorDeliveryMove {
       open
       modal
       ?busy=${move.busy === true}
-      heading=${t(target ? "floor.delivery_confirm" : order ? "floor.delivery_table" : "floor.move_delivery")}
-      back-label=${order === undefined ? "" : target === undefined ? t("floor.move_delivery") : t("floor.delivery_table")}
+      heading=${t(target ? "floor.delivery_confirm" : order ? "floor.delivery_table" : "floor.choose_delivery")}
+      back-label=${order === undefined ? "" : target === undefined ? t("floor.choose_delivery") : t("floor.delivery_table")}
       message=${move.refusal ?? ""}
       message-tone="danger"
       @wt-step-sheet-dismiss=${() => {
@@ -106,15 +117,16 @@ export class FloorDeliveryMove {
         order === undefined
           ? source.movableDeliveries!.map(
               (each) =>
-                html`<wt-button
-                  variant="secondary"
+                html`<wt-choice-tile
+                  check-position="none"
+                  label=${orderName(each)}
                   @click=${() => this.#set({ ...move, order: each })}
-                  >${orderName(each)}</wt-button
+                  ><span slot="detail">${orderDetail(each)}</span></wt-choice-tile
                 >`,
             )
           : target === undefined
             ? targets.length === 0
-              ? t("floor.delivery_no_tables")
+              ? html`<p data-sheet-message>${t("floor.delivery_no_tables")}</p>`
               : targets.map((each) =>
                   tableTarget(
                     each,
@@ -124,7 +136,7 @@ export class FloorDeliveryMove {
                   ),
                 )
             : html`<p data-sheet-question>
-                  ${fill(t("floor.delivery_destination"), { number: String(order.orderNumber), table: shownName(target) })}
+                  ${fill(t("floor.delivery_destination"), { number: String(order.orderNumber), source: shownName(source), table: shownName(target) })}
                 </p>
                 <wt-button
                   variant="primary"
