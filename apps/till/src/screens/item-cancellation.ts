@@ -219,11 +219,11 @@ export class ItemCancellation {
 
   async onCancelItemChoice(event: CustomEvent<CancelItemChoice>): Promise<void> {
     event.stopPropagation();
-    const open = this.host.cancellingItem;
+    let open = this.host.cancellingItem;
     if (
       open === null ||
       open.busy ||
-      open.reasonsLoading === true ||
+      (open.reasonsLoading === true && event.detail.reasonId !== undefined) ||
       open.approval !== undefined ||
       !this.cancellationCurrent(open) ||
       event.detail.lineId !== open.lineId
@@ -231,6 +231,7 @@ export class ItemCancellation {
       return;
     if (!this.#cancellationReady(open)) return;
     const choice = event.detail;
+    if (open.reasonsLoading === true) open = { ...open, reasonsLoading: false };
     if (choice.outcome === "remove_charge") {
       if (choice.consent.context.stage === "started" || choice.preparationStarted === true)
         await this.#previewItemCancellation(open, choice);
@@ -248,21 +249,22 @@ export class ItemCancellation {
     this.host.cancellingItem = { ...open, reasonsLoading: true, refusal: "" };
     try {
       const reasons = await open.api.listAdjustmentReasons();
-      if (this.host.cancellingItem?.id !== open.id || !this.#cancellationReady(open)) return;
-      this.host.cancellingItem = {
-        ...this.host.cancellingItem!,
-        reasons,
-        reasonsLoading: false,
-        refusal: "",
-      };
+      if (!this.#reasonsAwaited(open) || !this.#cancellationReady(open)) return;
+      this.host.cancellingItem = { ...this.host.cancellingItem!, reasons, reasonsLoading: false };
     } catch {
-      if (this.host.cancellingItem?.id === open.id && this.cancellationCurrent(open))
+      if (this.#reasonsAwaited(open) && this.cancellationCurrent(open))
         this.host.cancellingItem = {
-          ...this.host.cancellingItem,
+          ...this.host.cancellingItem!,
           reasonsLoading: false,
           refusal: t("adjust.reasons_error"),
         };
     }
+  }
+
+  /** Still waiting for the list `open` asked for: No reason sent meanwhile stops the wait. */
+  #reasonsAwaited(open: CancellingItem): boolean {
+    const shown = this.host.cancellingItem;
+    return shown?.id === open.id && shown.reasonsLoading === true;
   }
 
   /** A reason the server no longer accepts may have been deleted or changed, so the list is read
@@ -497,8 +499,13 @@ export class ItemCancellation {
         if (!this.itemCancellationShown(open)) return;
         this.closeCancelItem();
         if (consent.billId !== open.billId) return;
+        // What the bill held for the dish was taken before this read; it may no longer hold.
+        const kept: CancellingItem = { ...open };
+        delete kept.price;
+        delete kept.discounts;
+        delete kept.setMenuDishes;
         this.host.cancellingItem = {
-          ...open,
+          ...kept,
           id: ++this.host.cancelItems,
           consent,
           refundableTenders,
