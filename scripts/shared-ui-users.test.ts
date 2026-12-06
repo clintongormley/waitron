@@ -28,7 +28,7 @@ const HELPERS = {
 } as const;
 
 // Remove a name when the piece gains a product user or is deleted.
-const UNUSED = new Set(["DocumentPrinterForm", "wt-count-row", "wt-form-error-summary"]);
+const UNUSED = new Set(["DocumentPrinterForm", "wt-form-error-summary"]);
 
 const INTERNAL_USERS = new Map([
   ["wt-report-dialog", `${UI}/src/problem-report.ts`],
