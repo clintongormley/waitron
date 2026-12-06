@@ -343,7 +343,7 @@ const topics: { name: string; english: Strings; base: Strings; overrides?: Strin
 
 function dashboardMenuStructure(strings: Strings): Strings {
   const sections =
-    /^(add_products|members|menu_prices|menu_status|sections)\.|^menus\.(?!set_menu_)/;
+    /^(add_products|members|menu_status|sections)\.|^menus\.(?!set_menu_)|^menu_prices\.(?!menu_price$)/;
   const sharedKeys = new Set([
     "action.delete_changes",
     "action.moved_into",

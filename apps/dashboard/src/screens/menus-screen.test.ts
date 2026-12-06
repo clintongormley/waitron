@@ -663,15 +663,16 @@ async function mount(client: Api = api(), path = "/menus", theme?: "light" | "da
 }
 
 it.each([
-  ["ca-ES", "Cerca en aquesta carta"],
-  ["ca-ES-valencia", "Cerca en esta carta"],
-])("shows the Menu list and Structure tab in %s", async (locale, search) => {
+  ["ca-ES", "Afegeix una carta", "Cerca en aquesta carta"],
+  ["ca-ES-valencia", "Afig una carta", "Busca en esta carta"],
+])("shows the Menu list and Structure tab in %s", async (locale, add, search) => {
   const previous = currentLocale();
   setLocale(locale);
   onTestFinished(() => setLocale(previous));
 
   const el = await mount();
   await expect.element(page.getByRole("heading", { name: "Cartes", exact: true })).toBeVisible();
+  expect(text(headerAdd(el))).toBe(add);
   await openMenuRow(el, "menu-lunch");
   await expect.element(page.getByRole("tab", { name: "Estructura" })).toBeVisible();
   await expect.element(page.getByRole("columnheader", { name: "Preu" })).toBeVisible();
