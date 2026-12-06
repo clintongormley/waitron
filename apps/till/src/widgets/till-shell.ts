@@ -10,6 +10,7 @@ import {
   VENUE_LOGO_RETRY_MS,
   VenueLogoController,
   baseStyles,
+  popupIndex,
   reportVenueLogoFailure,
   reportVenueLogoLoaded,
   themeChoicesStyles,
@@ -1229,23 +1230,8 @@ export class TillShell extends LitElement {
     const tabs = [...list.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
     const index = tabs.findIndex((tab) => event.composedPath().includes(tab));
     if (index < 0) return;
-    let next: number;
-    switch (event.key) {
-      case "ArrowLeft":
-        next = (index + tabs.length - 1) % tabs.length;
-        break;
-      case "ArrowRight":
-        next = (index + 1) % tabs.length;
-        break;
-      case "Home":
-        next = 0;
-        break;
-      case "End":
-        next = tabs.length - 1;
-        break;
-      default:
-        return;
-    }
+    const next = popupIndex(event.key, index, tabs.length, "horizontal");
+    if (next === undefined) return;
     event.preventDefault();
     tabs[next]!.focus({ preventScroll: true });
     tabs[next]!.click();

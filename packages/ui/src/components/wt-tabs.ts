@@ -4,6 +4,7 @@ import { repeat } from "lit/directives/repeat.js";
 import { baseStyles } from "../base-styles.js";
 import { delegatesFocusShadowRootOptions, uniqueId } from "../interactive.js";
 import { HelpModeController } from "../help-mode.js";
+import { popupIndex } from "../popup-helpers.js";
 import { holdsTabbable } from "../tabbable.js";
 import "./wt-help-tooltip.js";
 import type { WtHelpTooltip } from "./wt-help-tooltip.js";
@@ -184,23 +185,8 @@ export class WtTabs extends LitElement {
   }
 
   #keydown(event: KeyboardEvent, index: number): void {
-    let next: number;
-    switch (event.key) {
-      case "ArrowLeft":
-        next = (index + this.items.length - 1) % this.items.length;
-        break;
-      case "ArrowRight":
-        next = (index + 1) % this.items.length;
-        break;
-      case "Home":
-        next = 0;
-        break;
-      case "End":
-        next = this.items.length - 1;
-        break;
-      default:
-        return;
-    }
+    const next = popupIndex(event.key, index, this.items.length, "horizontal");
+    if (next === undefined) return;
     event.preventDefault();
     this.focusedKey = this.items[next]!.key;
     const button = this.renderRoot.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]!;
