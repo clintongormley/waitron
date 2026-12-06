@@ -64,6 +64,12 @@ const PROVIDERS: PaymentProviderRow[] = [
   { providerId: "zeta", state: "not_connected" },
 ];
 
+// The Provider column shows only while more than one provider is connected.
+const BOTH_CONNECTED: PaymentProviderRow[] = PROVIDERS.map((provider) => ({
+  ...provider,
+  state: "connected",
+}));
+
 const READERS: ReaderRow[] = [
   {
     id: "r-1",
@@ -244,9 +250,9 @@ describe("payments-screen", () => {
   });
 
   it.each([
-    ["en", "In use by"],
-    ["es-ES", "En uso por"],
-  ])("shows configured device names, shortening a long list, in %s", async (locale, heading) => {
+    ["en", "Used by", "None"],
+    ["es-ES", "Usado por", "Ninguno"],
+  ])("shows every configured device name, in %s", async (locale, heading, none) => {
     const readers = [
       { ...READERS[0]!, id: "none", name: "Unused", usedBy: [] },
       {
@@ -277,12 +283,12 @@ describe("payments-screen", () => {
     await flush(el);
     const table = el.shadowRoot!.querySelector("wt-data-table")!;
     expect(table.shadowRoot!.querySelector("thead")!.textContent).toContain(heading);
-    expect(qCell(el, "[data-test=reader-use-none]")!.textContent).toBe("");
+    expect(qCell(el, "[data-test=reader-use-none]")!.textContent).toBe(none);
     expect(qCell(el, "[data-test=reader-use-two]")!.textContent).toBe("Bar till, Terrace till");
-    expect(qCell(el, "[data-test=reader-use-many]")!.textContent).toBe("Bar till, Terrace till +3");
-    expect(qCell(el, "[data-test=reader-use-many]")!.getAttribute("title")).toBe(
+    expect(qCell(el, "[data-test=reader-use-many]")!.textContent).toBe(
       "Bar till, Terrace till, Counter, Garden, Upstairs",
     );
+    expect(qCell(el, "[data-test=reader-use-many]")!.hasAttribute("title")).toBe(false);
   });
 
   it("keeps provider setup and state badges off the connected readers page", async () => {
@@ -311,7 +317,9 @@ describe("payments-screen", () => {
   });
 
   it("renders the readers in a data table with name/provider/status/default-count/actions", async () => {
-    const { el, api } = await mount();
+    const { el, api } = await mount(
+      stubApi({ listPaymentProviders: vi.fn().mockResolvedValue(BOTH_CONNECTED) }),
+    );
 
     expect(api.listReaders).toHaveBeenCalled();
     const table = el.shadowRoot!.querySelector("wt-data-table")!;
@@ -336,7 +344,12 @@ describe("payments-screen", () => {
   it("offers the reader columns but the name and the actions in a translated column chooser, and remembers a hidden one", async () => {
     // In Spanish, because the table's own default label is the English "Columns".
     setLocale("es-ES");
-    const { el } = await mount(stubApi({ listReaders: vi.fn().mockResolvedValue(NINE_READERS) }));
+    const { el } = await mount(
+      stubApi({
+        listPaymentProviders: vi.fn().mockResolvedValue(BOTH_CONNECTED),
+        listReaders: vi.fn().mockResolvedValue(NINE_READERS),
+      }),
+    );
     const table = el.shadowRoot!.querySelector("wt-data-table")!;
     const root = table.shadowRoot!;
     expect(root.querySelector(".columns-trigger")?.getAttribute("aria-label")).toBe(
@@ -354,7 +367,8 @@ describe("payments-screen", () => {
       ["provider", true],
       ["status", true],
       ["battery", true],
-      ["deviceCount", true],
+      ["usedBy", true],
+      ["lastSeen", true],
     ]);
     const headerLabels = () =>
       [...root.querySelectorAll("thead th")].map((th) =>
@@ -877,7 +891,7 @@ describe("reader discovery and status", () => {
     expect(qCell(el, "[data-test=reader-battery-r-1]")!.textContent).toBe("0%");
   });
 
-  it("leaves unreported battery blank and asks only active readers for their status", async () => {
+  it("shows a dash for unreported battery and asks only active readers for their status", async () => {
     const { el, api } = await mount(
       stubApi({
         listReaders: vi
@@ -885,7 +899,7 @@ describe("reader discovery and status", () => {
           .mockResolvedValue([...READERS, { ...READERS[0], id: "disabled", active: false }]),
       }),
     );
-    expect(qCell(el, "[data-test=reader-battery-r-1]")!.textContent).toBe("");
+    expect(qCell(el, "[data-test=reader-battery-r-1]")!.textContent).toBe("—");
     expect(api.readerStatus).toHaveBeenCalledExactlyOnceWith("r-1");
   });
 
@@ -1185,7 +1199,10 @@ describe("payments-screen remaining edges", () => {
     ];
     const { el } = await mount(
       stubApi({
-        listPaymentProviders: vi.fn().mockResolvedValue([]),
+        listPaymentProviders: vi.fn().mockResolvedValue([
+          { providerId: "zz", state: "connected" },
+          { providerId: "aa", state: "connected" },
+        ]),
         listReaders: vi.fn().mockResolvedValue(readers),
       }),
       { panels },
@@ -1201,7 +1218,7 @@ describe("payments-screen remaining edges", () => {
     // "zz" displays as Acme Pay and "aa" as Zeta Pay, so the display name and the raw token disagree.
     await sortBy("provider");
     expect(bodyRowNames(el)).toEqual(["Counter", "Bar"]);
-    await sortBy("deviceCount");
+    await sortBy("usedBy");
     expect(bodyRowNames(el)).toEqual(["Bar", "Counter"]);
   });
 
@@ -2416,6 +2433,7 @@ describe("searching and filtering the card readers", () => {
   async function mountReaders(): Promise<PaymentsScreen> {
     const { el } = await mount(
       stubApi({
+        listPaymentProviders: vi.fn().mockResolvedValue(BOTH_CONNECTED),
         listReaders: vi.fn().mockResolvedValue(readers),
         readerStatus: vi.fn((id: string) =>
           Promise.resolve({
@@ -2530,10 +2548,10 @@ describe("the card readers' title row and table tools", () => {
     );
   const defaultOrder = () => [
     t("payments.reader_col_name"),
-    t("payments.reader_col_provider"),
     t("payments.reader_col_status"),
     t("payments.reader_col_battery"),
     t("payments.reader_col_in_use_by"),
+    t("payments.last_seen"),
     t("payments.reader_col_actions"),
   ];
   afterEach(() => localStorage.removeItem("waitron.payments.readers.table:column-order"));
@@ -2565,7 +2583,7 @@ describe("the card readers' title row and table tools", () => {
   it("draws the default column order with 3 readers, whatever order was saved", async () => {
     localStorage.setItem(
       "waitron.payments.readers.table:column-order",
-      JSON.stringify(["battery", "provider", "status", "deviceCount"]),
+      JSON.stringify(["battery", "provider", "status", "usedBy"]),
     );
     const { el } = await mount(stubApi({ listReaders: vi.fn().mockResolvedValue(numbered(3)) }));
     await table(el).updateComplete;
@@ -2575,7 +2593,7 @@ describe("the card readers' title row and table tools", () => {
   it("drops the tools and the saved order when a live update leaves 3 of 9 readers", async () => {
     localStorage.setItem(
       "waitron.payments.readers.table:column-order",
-      JSON.stringify(["battery", "provider", "status", "deviceCount"]),
+      JSON.stringify(["battery", "provider", "status", "usedBy"]),
     );
     const listReaders = vi.fn().mockResolvedValue(numbered(9));
     const api = liveApi({ listReaders });
@@ -2589,6 +2607,179 @@ describe("the card readers' title row and table tools", () => {
       expect(tools(el)).toEqual({ search: false, filters: false, columns: false }),
     );
     expect(headers(el)).toEqual(defaultOrder());
+  });
+});
+
+describe("the card readers' columns", () => {
+  const reader = (id: string, extra: Partial<ReaderRow> = {}): ReaderRow => ({
+    ...READERS[0]!,
+    id,
+    name: id,
+    usedBy: [],
+    ...extra,
+  });
+  const STATUSES: Record<string, ReaderStatusView> = {
+    on: { printsOwnSlipAutomatically: false, online: true, batteryPercent: 82 },
+    off: {
+      printsOwnSlipAutomatically: false,
+      online: false,
+      batteryPercent: 14,
+      lastSeenAt: "2026-12-06T09:00:00.000Z",
+    },
+    unk: { printsOwnSlipAutomatically: false, online: false, unreachable: true },
+    pair: { printsOwnSlipAutomatically: false, online: false, pairingStatus: "processing" },
+  };
+  const mountColumns = (readers: ReaderRow[], providers = PROVIDERS) =>
+    mount(
+      stubApi({
+        listPaymentProviders: vi.fn().mockResolvedValue(providers),
+        listReaders: vi.fn().mockResolvedValue(readers),
+        readerStatus: vi.fn((id: string) => Promise.resolve(STATUSES[id])),
+      }),
+    );
+  const dotBefore = (cell: HTMLElement | null) => {
+    const dot = cell?.previousElementSibling;
+    return dot?.localName === "dashboard-status-dot" ? dot.getAttribute("tone") : null;
+  };
+  const headers = (el: PaymentsScreen) =>
+    [
+      ...el.shadowRoot!.querySelector("wt-data-table")!.shadowRoot!.querySelectorAll("thead th"),
+    ].map((th) => th.textContent!.replace(/[▲▼]/g, "").trim());
+  const muted = (node: Element | null) =>
+    node instanceof HTMLElement && node.style.color === "var(--wt-color-text-muted)";
+
+  it("puts a dot of its tone before each status word, on one line", async () => {
+    const { el } = await mountColumns([
+      reader("on"),
+      reader("off"),
+      reader("unk"),
+      reader("gone", { active: false, canEnable: false }),
+      reader("pair"),
+    ]);
+    await vi.waitFor(() =>
+      expect(qCell(el, "[data-test=reader-status-pair]")?.textContent).toBe("Pairing…"),
+    );
+    expect(
+      ["on", "off", "unk", "gone", "pair"].map((id) => {
+        const word = qCell(el, `[data-test=reader-status-${id}]`);
+        return [word?.textContent, dotBefore(word)];
+      }),
+    ).toEqual([
+      ["Online", "success"],
+      ["Offline", "warning"],
+      ["Unknown", "hollow"],
+      ["Unpaired", "hollow"],
+      ["Pairing…", "busy"],
+    ]);
+    const cell = qCell(el, "[data-test=reader-status-on]")!.parentElement!;
+    expect(getComputedStyle(cell).whiteSpace).toBe("nowrap");
+  });
+
+  it("shows the warning dot only below 20% battery, and a muted dash with no reading", async () => {
+    const { el } = await mountColumns([reader("on"), reader("off"), reader("unk")]);
+    await vi.waitFor(() =>
+      expect(qCell(el, "[data-test=reader-battery-off]")?.textContent).toBe("14%"),
+    );
+    expect(dotBefore(qCell(el, "[data-test=reader-battery-off]"))).toBe("warning");
+    expect(qCell(el, "[data-test=reader-battery-on]")!.textContent).toBe("82%");
+    expect(dotBefore(qCell(el, "[data-test=reader-battery-on]"))).toBeNull();
+    const none = qCell(el, "[data-test=reader-battery-unk]")!;
+    expect(none.textContent).toBe("—");
+    expect(muted(none)).toBe(true);
+  });
+
+  it("lists every device using a reader, marking a profile's and noting it under the table", async () => {
+    setLocale("es-ES");
+    const { el } = await mountColumns([
+      reader("on", {
+        usedBy: [
+          { name: "Waiter 2", fromProfile: false },
+          { name: "Deli till", fromProfile: true },
+          { name: "Bar till", fromProfile: false },
+        ],
+      }),
+      reader("off"),
+    ]);
+    expect(headers(el)).toContain("Usado por");
+    const used = qCell(el, "[data-test=reader-use-on]")!;
+    expect(used.textContent!.replace(/\s+/g, " ").trim()).toBe("Waiter 2, Deli till, Bar till");
+    expect(used.hasAttribute("title")).toBe(false);
+    const marks = [...used.querySelectorAll("dashboard-inherited-mark")];
+    expect(marks.map((mark) => mark.textContent)).toEqual(["Deli till"]);
+    const none = qCell(el, "[data-test=reader-use-off]")!;
+    expect(none.textContent).toBe("Ninguno");
+    expect(muted(none)).toBe(true);
+    const note = q(el, "[data-test=readers-section] .inherited-note")!;
+    expect(note.querySelector("dashboard-inherited-mark")!.textContent).toBe(
+      "el dispositivo lo toma de su perfil.",
+    );
+    expect(note.textContent).not.toContain("↳");
+  });
+
+  it("leaves the note out when no device takes a reader from its profile", async () => {
+    const { el } = await mountColumns([
+      reader("on", { usedBy: [{ name: "Waiter 1", fromProfile: false }] }),
+    ]);
+    expect(qCell(el, "[data-test=reader-use-on]")!.textContent!.trim()).toBe("Waiter 1");
+    expect(qCell(el, "[data-test=reader-use-on] dashboard-inherited-mark")).toBeNull();
+    expect(q(el, ".inherited-note")).toBeNull();
+  });
+
+  it("shows the Provider column only while more than one provider is connected", async () => {
+    const one = await mountColumns([reader("on")]);
+    expect(headers(one.el)).not.toContain("Provider");
+    cleanupWidgets();
+    const two = await mountColumns([reader("on")], BOTH_CONNECTED);
+    expect(headers(two.el)).toContain("Provider");
+    expect(qCell(two.el, "tbody")!.textContent).toContain("Acme Pay");
+  });
+
+  it("shows Last seen by day-only time, or a muted dash when there is none", async () => {
+    const { el } = await mountColumns([
+      reader("off"),
+      reader("on"),
+      reader("gone", { active: false, canEnable: false }),
+    ]);
+    expect(headers(el)).toEqual(["Name", "Status", "Battery", "Used by", "Last seen", "Actions"]);
+    await vi.waitFor(() => expect(qCell(el, "wt-relative-time")).not.toBeNull());
+    const time = qCell(el, "[data-test=reader-seen-off] wt-relative-time")!;
+    expect(time.getAttribute("datetime")).toBe("2026-12-06T09:00:00.000Z");
+    expect(time.hasAttribute("day-only")).toBe(true);
+    for (const id of ["on", "gone"]) {
+      const dash = qCell(el, `[data-test=reader-seen-${id}]`)!;
+      expect(dash.textContent).toBe("—");
+      expect(muted(dash)).toBe(true);
+    }
+  });
+
+  it("sorts Last seen by the time, not by its words", async () => {
+    // Listed and named in the other order, so only the time puts them in this one.
+    const seen: Record<string, string> = {
+      "a-late": "2026-12-06T10:00:00.000Z",
+      "b-early": "2026-12-05T10:00:00.000Z",
+    };
+    const { el } = await mount(
+      stubApi({
+        listReaders: vi.fn().mockResolvedValue([reader("a-late"), reader("b-early")]),
+        readerStatus: vi.fn((id: string) =>
+          Promise.resolve({
+            printsOwnSlipAutomatically: false,
+            online: true,
+            lastSeenAt: seen[id],
+          }),
+        ),
+      }),
+    );
+    await vi.waitFor(() =>
+      expect(qCell(el, "[data-test=reader-seen-b-early] wt-relative-time")).not.toBeNull(),
+    );
+    const table = el.shadowRoot!.querySelector("wt-data-table")!;
+    table.shadowRoot!.querySelector<HTMLButtonElement>("button[data-sort=lastSeen]")!.click();
+    await table.updateComplete;
+    const names = [...table.shadowRoot!.querySelectorAll("tbody tr")].map((row) =>
+      row.querySelector("td")!.textContent!.trim(),
+    );
+    expect(names).toEqual(["b-early", "a-late"]);
   });
 });
 

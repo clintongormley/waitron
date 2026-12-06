@@ -5,7 +5,6 @@ import { customElement, property, state } from "lit/decorators.js";
 import {
   DialogEntryHistory,
   ChangeObserver,
-  rowActionTail,
   UrlStateController,
   encodePathSegment,
   baseStyles,
@@ -30,7 +29,6 @@ import "@waitron/ui/src/components/wt-disclosure.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-switch.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
-import "@waitron/ui/src/components/wt-row-actions.js";
 import { CARD_PROVIDER_PANELS } from "@waitron/dashboard-modules";
 import { subscribeLocalDay, formatMoney, rawCentsToDecimal, stringToCents } from "@waitron/shared";
 import {
@@ -64,14 +62,15 @@ import { codeMessage, codeOf } from "../i18n/codes.js";
 import { passwordVisibility, currentLocale, fill, t } from "../i18n/t.js";
 import { formatAlertTime, sourceLabel } from "../widgets/alert-format.js";
 import {
-  equipmentLabelItems,
   equipmentLabelWindow,
   type EquipmentLabelWindow,
 } from "../widgets/equipment-label-menu.js";
 import "../widgets/backup-audit.js";
 import "./other-card-machines-panel.js";
 import "./payments-settings-panel.js";
-import { type ReaderStatusKey, readerStatusLabel } from "../widgets/reader-status.js";
+import type { ReaderStatusKey } from "../widgets/reader-status.js";
+import { readerListColumns, usesInheritedMark } from "../widgets/reader-list-columns.js";
+import { inheritedNote, inheritedNoteStyles } from "../widgets/inherited-mark.js";
 import "../widgets/reader-details-dialog.js";
 import { HardwareDeleteDialog } from "../widgets/hardware-delete-dialog.js";
 import { readerDeleteCopy } from "../widgets/reader-delete-copy.js";
@@ -100,16 +99,6 @@ type BillTarget =
   | { kind: "tender"; row: StuckTenderRefundRow };
 
 type BillDraft = { outcome: string; note: string; pin: string };
-
-const READER_STATUS_FILTER: readonly ReaderStatusKey[] = [
-  "online",
-  "offline",
-  "processing",
-  "unknown",
-  "timed_out",
-  "unavailable",
-  "unpaired",
-];
 
 type HeldField = "outcome" | "note" | "pin";
 
@@ -224,6 +213,7 @@ export class PaymentsScreen extends LitElement {
     baseStyles,
     pageTitleStyles,
     titleRowStyles,
+    inheritedNoteStyles,
     pageToastStyles,
     css`
       :host {
@@ -2219,123 +2209,25 @@ export class PaymentsScreen extends LitElement {
     return status.online ? "online" : "offline";
   }
 
-  #statusText(reader: ReaderRow): string {
-    return readerStatusLabel(this.#statusKey(reader));
-  }
-
   #readerColumns(tools: boolean): DataTableColumn<ReaderRow>[] {
-    return [
-      {
-        key: "name",
-        label: t("payments.reader_col_name"),
-        cell: (reader) => reader.name,
-        searchValue: (reader) => reader.name,
-        sortValue: (reader) => reader.name,
+    return readerListColumns({
+      tools,
+      readers: this.readers ?? [],
+      showProvider:
+        (this.providers?.filter((provider) => provider.state === "connected").length ?? 0) > 1,
+      busy: this.busy,
+      statusKey: (reader) => this.#statusKey(reader),
+      status: (reader) => this.statuses.get(reader.id),
+      providerName: (providerId) => this.#providerName(providerId),
+      onEdit: (reader, event) => void this.#editFromList(reader, rowMenuTrigger(event)),
+      onDetails: (reader, event) => this.#openDetails(reader, rowMenuTrigger(event)),
+      onLabel: (reader, window, opener) => {
+        this.#labelWindow = window;
+        this.#labelOpener = opener;
+        this.labelReader = reader;
       },
-      {
-        key: "provider",
-        ...(tools && {
-          choosable: "shown",
-          filter: {
-            label: t("payments.reader_col_provider"),
-            allLabel: t("payments.filter_provider_all"),
-            multiple: true,
-            value: (reader) => reader.provider,
-            options: [...new Set((this.readers ?? []).map((reader) => reader.provider))].map(
-              (provider) => ({ value: provider, label: this.#providerName(provider) }),
-            ),
-          },
-        }),
-        label: t("payments.reader_col_provider"),
-        cell: (reader) => this.#providerName(reader.provider),
-        searchValue: (reader) => this.#providerName(reader.provider),
-        sortValue: (reader) => this.#providerName(reader.provider),
-      },
-      {
-        key: "status",
-        ...(tools && {
-          choosable: "shown",
-          filter: {
-            preserveOrder: true,
-            label: t("payments.reader_col_status"),
-            allLabel: t("payments.filter_status_all"),
-            multiple: true,
-            value: (reader) => this.#statusKey(reader),
-            options: READER_STATUS_FILTER.map((key) => ({
-              value: key,
-              label: readerStatusLabel(key),
-            })),
-          },
-        }),
-        label: t("payments.reader_col_status"),
-        searchValue: (reader) => this.#statusText(reader),
-        cell: (reader) =>
-          html`<span data-test="reader-status-${reader.id}">${this.#statusText(reader)}</span>`,
-      },
-      {
-        key: "battery",
-        ...(tools && { choosable: "shown" }),
-        label: t("payments.reader_col_battery"),
-        cell: (reader) => {
-          const status = this.statuses.get(reader.id);
-          const battery = typeof status === "object" ? status.batteryPercent : undefined;
-          return html`<span data-test=${`reader-battery-${reader.id}`}
-            >${battery === undefined ? "" : `${battery}%`}</span
-          >`;
-        },
-      },
-      {
-        key: "deviceCount",
-        ...(tools && { choosable: "shown" }),
-        label: t("payments.reader_col_in_use_by"),
-        searchValue: (reader) => reader.usedBy.map((u) => u.name).join(" "),
-        cell: (reader) => {
-          const names = reader.usedBy.map((u) => u.name);
-          return html`<span data-test=${`reader-use-${reader.id}`} title=${names.join(", ")}
-            >${names.slice(0, 2).join(", ")}${names.length > 2 ? ` +${names.length - 2}` : ""}</span
-          >`;
-        },
-        sortValue: (reader) => reader.usedBy.length,
-      },
-      {
-        key: "actions",
-        label: t("payments.reader_col_actions"),
-        align: "end",
-        pinned: "end",
-        cell: (reader) =>
-          html`<wt-row-actions label=${`${t("payments.reader_col_actions")}: ${reader.name}`}>
-            <wt-button
-              icon="menu-edit"
-              data-test=${`edit-${reader.id}`}
-              ?disabled=${this.busy}
-              @click=${(event: Event) => void this.#editFromList(reader, rowMenuTrigger(event))}
-              >${t("action.edit_dialog")}</wt-button
-            >
-            <wt-button
-              icon="menu-details"
-              data-test=${`details-${reader.id}`}
-              ?disabled=${this.busy}
-              @click=${(event: Event) => this.#openDetails(reader, rowMenuTrigger(event))}
-              >${t("payments.details")}</wt-button
-            >
-            ${equipmentLabelItems(reader.id, (window, opener) => {
-              this.#labelWindow = window;
-              this.#labelOpener = opener;
-              this.labelReader = reader;
-            })}
-            ${rowActionTail(true, [
-              html`<wt-button
-                icon="menu-delete"
-                variant=${this.busy ? "secondary" : "danger"}
-                data-test=${`delete-${reader.id}`}
-                ?disabled=${this.busy}
-                @click=${(event: Event) => this.#openDelete(reader, event)}
-                >${t("action.remove_dialog")}</wt-button
-              >`,
-            ])}
-          </wt-row-actions>`,
-      },
-    ];
+      onRemove: (reader, event) => this.#openDelete(reader, event),
+    });
   }
 
   #renderDiscovery(): TemplateResult | typeof nothing {
@@ -2643,6 +2535,11 @@ export class PaymentsScreen extends LitElement {
             }
           ></wt-data-table>`,
         )}
+        ${
+          usesInheritedMark(this.readers ?? [])
+            ? inheritedNote(t("payments.reader_from_profile_note"))
+            : nothing
+        }
       </section>
       <dashboard-payments-settings
         .api=${this.api}
