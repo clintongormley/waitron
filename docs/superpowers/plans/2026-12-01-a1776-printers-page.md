@@ -334,8 +334,9 @@ confirms the design record. The queue quotes the owner's “go” in waitron-e7 
    `agentId` for office printers, keeping separate queue IDs on one host. Use On for available,
    Off for a reported unavailability, and a missing value for no recent report. Give `failed`
    and `dbus_unreachable` distinct factual reasons in `printer-bluetooth-commands.ts`. The
-   watcher cleared the other work on 6 December at 21:11 CET. The owner is deciding the
-   explanatory line below Off. Keep its final wording and the matching spec edit pending.
+   watcher cleared the other work on 6 December at 21:11 CET. At 23:11 CET the owner chose
+   “Say why only (Recommended)”. Put the reported reason below Off and record the choice in
+   decision 19.
 4. First extend `printers-screen.test.ts` and watch the old view fail the new row assertions.
    Use separate main, spare and independent agents, a scan-only Bluetooth report and stale USB
    report, a raw network printer delivered through a different agent from the one that found it,

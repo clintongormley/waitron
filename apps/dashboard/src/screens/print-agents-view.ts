@@ -9,6 +9,7 @@ import type {
   Printer,
 } from "../api/printing-api.js";
 import { t } from "../i18n/t.js";
+import { BLUETOOTH_UNAVAILABLE_TEXT } from "./printer-bluetooth-commands.js";
 import { latestVisiblePrinterReport, printerLastPrinted } from "./printer-list-presentation.js";
 
 export const printAgentsStyles = css`
@@ -25,6 +26,11 @@ export const printAgentsStyles = css`
   .print-agents-intro p + p {
     margin-block-start: var(--wt-space-2);
     color: var(--wt-color-text-muted);
+  }
+  #agents-table::part(agent-bluetooth-reason) {
+    display: block;
+    color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-sm);
   }
   @container (max-width: 440px) {
     #agents-table {
@@ -81,13 +87,12 @@ export function printAgentRows(
   return rows;
 }
 
-function bluetoothStatus(agent: PrintAgentRow): string {
-  if (agent.bluetooth == null) return "—";
-  return t(
-    agent.bluetooth === "available"
-      ? "printers.agent_bluetooth_on"
-      : "printers.agent_bluetooth_off",
-  );
+function bluetoothStatus(state: PrintAgentRow["bluetooth"]): TemplateResult | string {
+  if (state == null) return "—";
+  if (state === "available") return t("printers.agent_bluetooth_on");
+  return html`${t("printers.agent_bluetooth_off")}<span part="agent-bluetooth-reason"
+      >${t(BLUETOOTH_UNAVAILABLE_TEXT[state])}</span
+    >`;
 }
 
 export function printAgentColumns(
@@ -135,7 +140,8 @@ export function printAgentColumns(
       key: "bluetooth",
       choosable: "shown",
       label: "Bluetooth",
-      cell: (a) => html`<span data-test=${`agent-bluetooth-${a.id}`}>${bluetoothStatus(a)}</span>`,
+      cell: (a) =>
+        html`<span data-test=${`agent-bluetooth-${a.id}`}>${bluetoothStatus(a.bluetooth)}</span>`,
     },
     {
       key: "lastSeen",

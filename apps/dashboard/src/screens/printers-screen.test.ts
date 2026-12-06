@@ -2891,6 +2891,33 @@ describe("printers-screen", () => {
     expect(text(el, "[data-test=agent-bluetooth-a3]")).toBe("—");
   });
 
+  it("shows only the reported reason below Bluetooth Off", async () => {
+    const reasons = [
+      ["no_controller", "printers.bluetooth_unavailable.no_controller"],
+      ["bluez_not_answering", "printers.bluetooth_unavailable.not_enabled"],
+      ["failed", "printers.bluetooth_unavailable.failed"],
+      ["dbus_unreachable", "printers.bluetooth_unavailable.dbus_unreachable"],
+    ] as const;
+    const api = stubApi({
+      listAgents: vi.fn().mockResolvedValue(
+        reasons.map(([bluetooth]) => ({
+          ...agents[0]!,
+          id: bluetooth,
+          name: bluetooth,
+          bluetooth,
+        })),
+      ),
+    });
+    const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+    await flush(el);
+    await selectTab(el, "agents");
+
+    for (const [reason, key] of reasons) {
+      const state = q(el, `[data-test=agent-bluetooth-${reason}]`)!;
+      expect(state.innerText.split("\n")).toEqual([t("printers.agent_bluetooth_off"), t(key)]);
+    }
+  });
+
   it("Adds this box's retained agent and closes before its list reload finishes", async () => {
     let finishReload!: (rows: PrintAgentRow[]) => void;
     const reload = new Promise<PrintAgentRow[]>((resolve) => {
