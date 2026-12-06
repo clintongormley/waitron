@@ -458,13 +458,7 @@ export class TillNavigation {
   }
 
   backFromPayChild(phase: PayChildStep): boolean {
-    const pay = this.#currentPay();
-    if (pay?.phase !== phase) return false;
-    if (!this.#isDirectRefund(pay)) return this.back();
-    this.#approvedPayTraversal = "close";
-    if (this.#backFromPay()) return true;
-    this.#approvedPayTraversal = undefined;
-    return false;
+    return this.#currentPay()?.phase === phase && this.back();
   }
 
   #childParent(pay: PayStep, index = pay.index): PayParent | undefined {
