@@ -6,7 +6,13 @@ import { equipmentItem, roleOf } from "../../test/pay-equipment-fixtures.js";
 import { transactionRow } from "../../test/find-bill-fixtures.js";
 import { foundLine } from "./find-bill-row.js";
 import { clockTime, fill, setLocale, t } from "../i18n/t.js";
-import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  loadPhoneFont,
+  mountWidget,
+  PHONE_FONT,
+  textRects,
+} from "../widgets/test-helpers.js";
 import type { TillSaleResult } from "../api/payments-api.js";
 import type { RefundableTender } from "../api/tender-refund-types.js";
 import { refundLeft } from "./till-receipt-screen.js";
@@ -97,6 +103,53 @@ describe("the receipt screen's top bar", () => {
     setLocale("es-ES");
     const { el } = await mountFound();
     expect(topBar(el).backLabel).toBe(t("find_bill.title", "es-ES"));
+  });
+
+  it("shows Spanish Back whole, on one line, with the number still centred on a 390 px phone", async () => {
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+    const face = await loadPhoneFont();
+    await page.viewport(390, 844);
+    try {
+      setLocale("es-ES");
+      const { el } = await mountFound({ found: "Table 4 · 22:58 · Ana" });
+      el.style.setProperty("--wt-font-family", PHONE_FONT);
+      const bar = topBar(el);
+      await bar.updateComplete;
+      await document.fonts.ready;
+      const label = bar.shadowRoot!.querySelector<HTMLElement>('[part="back-label"]')!;
+      expect(label.textContent).toBe(t("find_bill.title", "es-ES"));
+      expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
+      expect(textRects(label)).toHaveLength(1);
+      const heading = bar.shadowRoot!.querySelector('[part="heading"]')!.getBoundingClientRect();
+      const box = bar.getBoundingClientRect();
+      expect(heading.left + heading.width / 2).toBeCloseTo(box.left + box.width / 2, 0);
+    } finally {
+      document.fonts.delete(face);
+      await page.viewport(width, height);
+    }
+  });
+
+  it("runs the full width of a phone for a full invoice found from a bill, which the paid ticket keeps inset", async () => {
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+    await page.viewport(390, 844);
+    try {
+      const invoice = { result: { ...result, invoiceType: "F1" as const } };
+      const { el, host } = await mountFound({ ...invoice, autoRefreshBillDelivery: true });
+      const bar = topBar(el).getBoundingClientRect();
+      const screen = host.getBoundingClientRect();
+      expect([bar.left, bar.width]).toEqual([screen.left, screen.width]);
+      cleanupWidgets();
+      const paid = await mountFound({
+        ...invoice,
+        historical: false,
+        autoRefreshBillDelivery: true,
+      });
+      expect(parseFloat(getComputedStyle(paid.el).paddingInlineStart)).toBeGreaterThan(0);
+    } finally {
+      await page.viewport(width, height);
+    }
   });
 
   it("is not drawn on a new sale's receipt", async () => {
@@ -334,8 +387,12 @@ describe("the receipt screen's rows", () => {
   });
 });
 
-describe("Print again's printer choices on a landscape phone", () => {
-  it("keeps the receipt showing and every row on screen, with the choices brought into view where the receipt scrolls", async () => {
+/** The height the till app leaves a drill screen on an 844 × 390 phone: its 24 px band above and
+ * its 73 px menu bar below, as measured in the whole app. */
+const SIDEWAYS_ROOM = 390 - 24 - 73;
+
+describe("the receipt screen on a phone held sideways", () => {
+  it("gives the receipt at least half the screen's height and keeps every row whole, the printer choices brought into view where the receipt scrolls", async () => {
     const width = window.innerWidth;
     const height = window.innerHeight;
     await page.viewport(844, 390);
@@ -349,25 +406,43 @@ describe("Print again's printer choices on a landscape phone", () => {
         fullInvoiceApi: { previewFullInvoice: vi.fn().mockResolvedValue(preview) },
         saleId: "sale-1",
       });
-      host.style.blockSize = "390px";
+      host.style.blockSize = `${SIDEWAYS_ROOM}px`;
       await vi.waitFor(() =>
         expect(offer(el)?.shadowRoot!.querySelector("[data-full-invoice-make]")).not.toBeNull(),
       );
-      const toggle = tile(el, "[data-test=document-print-toggle]")!;
-      await userEvent.click(toggle);
-      await el.updateComplete;
-      const choices = el.shadowRoot!.querySelector<HTMLElement>("section.invoice-printer")!;
-      const print = choices.querySelector<HTMLElement>("[data-test=reprint]")!;
-      expect(print).not.toBeNull();
       const scroller = el
         .shadowRoot!.querySelector("wt-full-screen-panel")!
         .shadowRoot!.querySelector<HTMLElement>(".body")!;
-      expect(scroller.getBoundingClientRect().height).toBeGreaterThan(0);
-      expect(scroller.getBoundingClientRect().bottom).toBeLessThanOrEqual(390);
       const view = () => scroller.getBoundingClientRect();
+      const toggle = tile(el, "[data-test=document-print-toggle]")!;
+      const rows = () => [
+        toggle,
+        offer(el)!.shadowRoot!.querySelector("[data-full-invoice-make]")!,
+        tile(el, "[data-give-back]")!,
+      ];
+      const rowsWhole = () => {
+        const room = host.getBoundingClientRect();
+        for (const row of rows()) {
+          const box = row.getBoundingClientRect();
+          expect(box.top).toBeGreaterThanOrEqual(room.top);
+          expect(box.bottom).toBeLessThanOrEqual(room.bottom);
+          expect(box.left).toBeGreaterThanOrEqual(room.left);
+          expect(box.right).toBeLessThanOrEqual(room.right);
+          expect(box.left >= view().right || box.top >= view().bottom).toBe(true);
+        }
+      };
+      expect(view().height).toBeGreaterThanOrEqual(390 / 2);
+      expect(view().bottom).toBeLessThanOrEqual(host.getBoundingClientRect().bottom);
+      rowsWhole();
+      await userEvent.click(toggle);
+      await el.updateComplete;
+      const choices = el.shadowRoot!.querySelector<HTMLElement>("section.invoice-printer")!;
+      expect(choices.querySelector("[data-test=reprint]")).not.toBeNull();
+      expect(view().height).toBeGreaterThanOrEqual(390 / 2);
       await vi.waitFor(() =>
         expect(choices.getBoundingClientRect().top).toBeCloseTo(view().top, 0),
       );
+      rowsWhole();
       const controls = choices.querySelectorAll<HTMLElement>("wt-button, wt-combobox");
       expect(controls.length).toBeGreaterThan(1);
       for (const control of controls) {
@@ -376,15 +451,40 @@ describe("Print again's printer choices on a landscape phone", () => {
         expect(box.top).toBeGreaterThanOrEqual(view().top);
         expect(box.bottom).toBeLessThanOrEqual(view().bottom);
       }
-      for (const row of [
-        toggle,
-        offer(el)!.shadowRoot!.querySelector("[data-full-invoice-make]")!,
-        tile(el, "[data-give-back]")!,
-      ]) {
-        const box = row.getBoundingClientRect();
-        expect(box.top).toBeGreaterThanOrEqual(0);
-        expect(box.bottom).toBeLessThanOrEqual(390);
-      }
+    } finally {
+      await page.viewport(width, height);
+    }
+  });
+});
+
+describe("the receipt screen on a tablet", () => {
+  it("lines the printer choices and the print status up with the rows", async () => {
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+    await page.viewport(1280, 800);
+    try {
+      const bar = equipmentItem("bar", "Bar");
+      const { el } = await mountFound({
+        invoicePrintersEnabled: true,
+        historicalDelivery: true,
+        originalReceiptPrint: { status: "done", jobId: "j1", canRetry: false },
+        receiptEquipment: roleOf("receipt", bar, [bar]),
+        refundable: true,
+        refundableTenders: [tender({ appliedRemaining: "9.40" })],
+      });
+      const toggle = tile(el, "[data-test=document-print-toggle]")!;
+      await userEvent.click(toggle);
+      await el.updateComplete;
+      const rows = [toggle, tile(el, "[data-give-back]")!].map((row) =>
+        row.getBoundingClientRect(),
+      );
+      const status = el.shadowRoot!.querySelector("[data-test=original-delivery]")!;
+      const choices = el.shadowRoot!.querySelector("section.invoice-printer")!;
+      for (const box of [status, choices].map((part) => part.getBoundingClientRect()))
+        for (const row of rows) {
+          expect(box.left).toBeCloseTo(row.left, 0);
+          expect(box.right).toBeCloseTo(row.right, 0);
+        }
     } finally {
       await page.viewport(width, height);
     }

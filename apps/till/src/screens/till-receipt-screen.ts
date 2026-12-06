@@ -1,4 +1,4 @@
-import { css, html, nothing, type TemplateResult } from "lit";
+import { css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
 import { ref } from "lit/directives/ref.js";
 import { compareDecimal, decimal, formatMoney, sumDecimals } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-choice-tile.js";
@@ -10,6 +10,7 @@ import { currentLocale, fill, t } from "../i18n/t.js";
 import type { RefundableTender } from "../api/tender-refund-types.js";
 import type { TransactionReceipt } from "../api/payments-api.js";
 import { outsideCardSummary } from "../widgets/outside-card.js";
+import { LANDSCAPE_PHONE } from "../widgets/chooser-styles.js";
 
 /** What a refund could still give back over every way the receipt was paid, tips included; null
  * when nothing is left. The server sets the real limit when the refund is made. */
@@ -147,8 +148,22 @@ export const receiptScreenStyles = css`
     block-size: 100%;
   }
 
+  .receipt-screen {
+    --receipt-rows-width: min(100%, var(--wt-till-ticket-column-width) + 2 * var(--wt-space-1));
+  }
+
+  /* The bar caps Back at a third of its width; here the short number gives way instead. */
+  .receipt-screen wt-top-bar::part(back) {
+    max-inline-size: none;
+  }
+
   .receipt-body {
     padding: var(--wt-space-3) var(--wt-space-4);
+  }
+
+  .receipt-body :is(section.invoice-printer, .original-delivery) {
+    inline-size: var(--receipt-rows-width);
+    max-inline-size: none;
   }
 
   .receipt-body .ticket {
@@ -176,7 +191,39 @@ export const receiptScreenStyles = css`
   }
 
   wt-foot-button-bar > * {
-    inline-size: min(100%, var(--wt-till-ticket-column-width) + 2 * var(--wt-space-1));
+    inline-size: var(--receipt-rows-width);
     margin-inline: auto;
+  }
+
+  /* Stacked under the receipt, the top bar and rows would leave it a sliver of a sideways phone's
+     height, so the rows stand in a column beside it. */
+  @media ${unsafeCSS(LANDSCAPE_PHONE)} {
+    .receipt-screen {
+      grid-template-columns: minmax(0, 1fr) min(
+          50%,
+          var(--wt-till-ticket-column-width) + 2 * var(--wt-space-1) + 2 * var(--wt-space-3)
+        );
+      grid-template-rows: auto minmax(0, 1fr);
+    }
+
+    .receipt-screen > wt-top-bar {
+      grid-column: 1 / -1;
+    }
+
+    .receipt-screen::part(body) {
+      grid-area: 2 / 1;
+    }
+
+    .receipt-screen > wt-foot-button-bar {
+      grid-area: 2 / 2;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      border-inline-start: var(--wt-field-line-width) solid var(--wt-color-border);
+      background: var(--wt-color-surface);
+    }
+
+    wt-foot-button-bar::part(footer) {
+      border-block-start: 0;
+    }
   }
 `;

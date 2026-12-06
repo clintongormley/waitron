@@ -7854,7 +7854,10 @@ device that may choose printers it opens the printer choices at the end of the r
 them into view),
 **Make it a full invoice** (`page`, "for a company") or **Open the full invoice** (`page`), and
 **Refund** (`undo`, hinting "up to" what is left on every way the receipt was paid, tips included,
-once that read answers). The hint is display only: the box still sets the refund's limit.
+once that read answers). The hint is display only: the box still sets the refund's limit. The
+printer choices and the print status are as wide as the rows and line up with them. On a phone
+held sideways (`LANDSCAPE_PHONE`) the rows stand in a column at the right, beside the receipt,
+under the full-width top bar, so the receipt keeps most of the screen's height.
 
 **Kitchen screens** in the chooser lists the available Pass, Pass display or prep stations when
 the device and profile permit them. When there is work, a green pill shows how many dishes the pass
