@@ -204,8 +204,4 @@ export const tillTicketViewStyles = css`
   .receipt-actions wt-button {
     flex: 1;
   }
-
-  .receipt-actions .give-back {
-    flex-basis: 100%;
-  }
 `;

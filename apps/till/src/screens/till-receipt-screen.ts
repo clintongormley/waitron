@@ -1,6 +1,8 @@
 import { css, html, nothing, type TemplateResult } from "lit";
+import { ref } from "lit/directives/ref.js";
 import { compareDecimal, decimal, formatMoney, sumDecimals } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-choice-tile.js";
+import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
@@ -18,13 +20,15 @@ export function refundLeft(tenders: readonly RefundableTender[]): string | null 
   return compareDecimal(decimal(left), decimal("0")) > 0 ? left : null;
 }
 
-/** A finished sale's screen: a top bar, the receipt and its kept notes, and a foot of action rows. */
 export function renderReceiptScreen(parts: {
   heading: string;
   found: string;
   backLabel: string;
   back: () => void;
   body: TemplateResult;
+  /** Print again's printer choices, drawn where the receipt scrolls: in the foot they could fill a
+   * landscape phone's height and leave no room for the receipt or Refund. */
+  choices: TemplateResult | typeof nothing;
   foot: TemplateResult;
 }) {
   return html`<wt-full-screen-panel class="receipt-screen" .bodyLabel=${parts.heading}>
@@ -36,17 +40,31 @@ export function renderReceiptScreen(parts: {
       .backLabel=${parts.backLabel}
       @wt-back=${parts.back}
     ></wt-top-bar>
-    <div class="receipt-body">${parts.body}</div>
-    <div slot="footer" class="receipt-foot">${parts.foot}</div>
+    <div class="receipt-body">
+      ${parts.body}
+      ${parts.choices === nothing ? nothing : html`<div ${ref(bringIntoView)}>${parts.choices}</div>`}
+    </div>
+    <wt-foot-button-bar slot="footer">${parts.foot}</wt-foot-button-bar>
   </wt-full-screen-panel>`;
 }
 
-function actionRow(test: string, icon: string, label: string, hint: string, press: () => void) {
+const bringIntoView = (element?: Element) =>
+  element && requestAnimationFrame(() => element.scrollIntoView({ block: "start" }));
+
+function actionRow(
+  test: string,
+  icon: string,
+  label: string,
+  hint: string,
+  press: () => void,
+  expanded?: boolean,
+) {
   return html`<wt-choice-tile
     size="row"
     check-position="none"
     data-test=${test}
     ?data-give-back=${test === "give-back"}
+    aria-expanded=${expanded === undefined ? nothing : String(expanded)}
     .label=${label}
     .hint=${hint}
     @click=${press}
@@ -54,14 +72,20 @@ function actionRow(test: string, icon: string, label: string, hint: string, pres
   ></wt-choice-tile>`;
 }
 
-/** Print again: today's printer choice on a device that may choose one, else today's reprint. */
-export function printAgainRow(choose: boolean, printer: string | undefined, press: () => void) {
+/** `open` is whether the printer choices Print again toggles are open; undefined where it prints
+ * straight away. */
+export function printAgainRow(
+  open: boolean | undefined,
+  printer: string | undefined,
+  press: () => void,
+) {
   return actionRow(
-    choose ? "document-print-toggle" : "reprint",
+    open === undefined ? "reprint" : "document-print-toggle",
     "printer",
     t("receipt_screen.print_again"),
     printer ?? "",
     press,
+    open,
   );
 }
 
@@ -145,16 +169,13 @@ export const receiptScreenStyles = css`
     border-block-start-style: dashed;
   }
 
-  .receipt-foot {
-    display: grid;
-    gap: var(--wt-space-2);
-    padding: calc(var(--wt-space-2) + var(--wt-space-1) / 2) var(--wt-space-3)
-      calc(var(--wt-space-5) + env(safe-area-inset-bottom));
-    border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
-    background: var(--wt-color-surface);
+  wt-foot-button-bar {
+    --wt-foot-action-height: var(--wt-tap-min);
+    --wt-foot-padding-inline: var(--wt-space-3);
+    --wt-foot-padding-bottom: calc(var(--wt-space-5) + env(safe-area-inset-bottom));
   }
 
-  .receipt-foot > * {
+  wt-foot-button-bar > * {
     inline-size: min(100%, var(--wt-till-ticket-column-width) + 2 * var(--wt-space-1));
     margin-inline: auto;
   }

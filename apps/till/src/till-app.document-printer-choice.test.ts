@@ -566,6 +566,19 @@ it("an orderless F2 retains the immediate Receipt copy and never reads Invoice d
   expect(api.getTransactionReceiptPrint).not.toHaveBeenCalled();
 });
 
+it("an orderless F2's Print again names this device's receipt printer", async () => {
+  const { el } = await orderless({
+    getTransactionReceipt: vi
+      .fn()
+      .mockResolvedValue({ ...invoiceOf("12.00"), invoiceType: "F2", locale: "en-GB" }),
+    previewFullInvoice: vi.fn().mockReturnValue(new Promise(() => {})),
+  });
+  const row = part(el, "reprint") as HTMLElement & { updateComplete: Promise<unknown> };
+  expect(row.tagName).toBe("WT-CHOICE-TILE");
+  await row.updateComplete;
+  expect(row.shadowRoot!.querySelector('[part="hint"]')?.textContent).toBe("Bar");
+});
+
 it.each(["F1", "R1"])(
   "an orderless %s names the saved Receipt destination when no receipt original exists",
   async (invoiceType) => {

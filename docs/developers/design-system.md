@@ -1140,7 +1140,9 @@ choices can be on at once uses `togglePill`, not this tile. `size="row"` with `c
 `--wt-color-primary-text` that never shrinks. The hint sits at the end of the label's line when it fits there, at most
 half the width beside the icon, wrapping there and breaking a word with no spaces where it must. When it does not fit,
 it goes under the label, each of its lines starting at the label's left edge, and the icon is centred on the label and hint. A label that
-wraps keeps the icon level with its first line.
+wraps keeps the icon level with its first line. A row that opens more choices, such as
+Print again's printer choices, carries `aria-expanded` as `wt-button` does, and the tile passes it to
+its button.
 
 Use `togglePill` and `togglePillStyles` (`packages/ui/src/toggle-pill.ts`) for a group where
 several choices can be on at once, such as allergens, diets and the till's menu filter. Put the
@@ -7847,8 +7849,9 @@ receipt sits on a paper card: `--wt-color-surface`, a 1 px `--wt-color-border` l
 dashed rules between its parts. The line saying how a full invoice went sits above the card; the
 other card machine's facts, a full invoice's delivery state and the note naming what took lines
 off the receipt keep their usual look under it. A foot holds action rows reaching `--wt-space-1`
-past the card's edges: **Print again** (`printer`, hinting this device's receipt printer once it
-is read; on a device that may choose printers it opens the printer choices above the rows),
+past the card's edges: **Print again** (`printer`, hinting this device's receipt printer; on a
+device that may choose printers it opens the printer choices at the end of the receipt and scrolls
+them into view),
 **Make it a full invoice** (`page`, "for a company") or **Open the full invoice** (`page`), and
 **Refund** (`undo`, hinting "up to" what is left on every way the receipt was paid, tips included,
 once that read answers). The hint is display only: the box still sets the refund's limit.

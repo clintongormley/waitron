@@ -116,6 +116,7 @@ export class TillTicketView extends LitElement {
   @property() invoicePrinterError = "";
   @state() private invoicePrinterOpen = false;
   @property({ attribute: false }) receiptEquipment?: RoleEquipment;
+  @property() deviceReceiptPrinter?: string;
   @state() private documentPrinterOpen = false;
   @state() protected printDocument: "receipt" | "invoice" | null = null;
   @state() private takingPrinter: EquipmentItem | null = null;
@@ -217,7 +218,10 @@ export class TillTicketView extends LitElement {
     const receipt = this.printDocument === "receipt";
     const designation = this.receiptDesignation();
     const destination = this.receiptEquipment?.resolved;
-    return html`<section class="invoice-printer" aria-label=${t("document.print")}>
+    return html`<section
+      class="invoice-printer"
+      aria-label=${t(this.historical ? "receipt_screen.print_again" : "document.print")}
+    >
       ${
         this.historical
           ? nothing
@@ -921,9 +925,13 @@ export class TillTicketView extends LitElement {
     const r = this.result;
     const failedButSuperseded = this.#failedButSuperseded();
     const choosesPrinter = this.invoicePrintersEnabled && this.canPrintReceipt;
-    const printAgain = printAgainRow(choosesPrinter, this.receiptEquipment?.resolved?.name, () =>
+    const open = choosesPrinter ? this.documentPrinterOpen : undefined;
+    const printer = this.receiptEquipment?.resolved?.name ?? this.deviceReceiptPrinter;
+    const printAgain = printAgainRow(open, printer, () =>
       choosesPrinter ? this.#toggleDocumentPrinter() : this.#reprint(),
     );
+    const giveBack = () =>
+      this.dispatchEvent(new CustomEvent("give-back-open", { bubbles: true, composed: true }));
     return renderReceiptScreen({
       heading: r.invoiceNumber,
       found: this.found,
@@ -933,8 +941,8 @@ export class TillTicketView extends LitElement {
       body: html`${fullInvoiceLineNote(this.fullInvoiceLine)}
       ${renderReceipt(r, r.locale ?? this.invoiceLocale)} ${this.#receiptNotes(choosesPrinter)}
       ${takenOffByNote(r)}`,
-      foot: html`${this.#renderDocumentPrinter()}
-      ${this.#receiptPrintActions(failedButSuperseded, choosesPrinter ? nothing : printAgain)}
+      choices: this.#renderDocumentPrinter(),
+      foot: html`${this.#receiptPrintActions(failedButSuperseded, choosesPrinter ? nothing : printAgain)}
       ${choosesPrinter ? printAgain : nothing}
       ${
         r.invoiceType === "F2" && r.credits === undefined
@@ -945,15 +953,7 @@ export class TillTicketView extends LitElement {
             ></till-receipt-full-invoice>`
           : nothing
       }
-      ${
-        this.refundable
-          ? refundRow(this.refundableTenders, () =>
-              this.dispatchEvent(
-                new CustomEvent("give-back-open", { bubbles: true, composed: true }),
-              ),
-            )
-          : nothing
-      }`,
+      ${this.refundable ? refundRow(this.refundableTenders, giveBack) : nothing}`,
     });
   }
 

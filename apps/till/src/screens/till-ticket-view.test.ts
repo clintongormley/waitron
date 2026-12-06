@@ -294,7 +294,7 @@ describe("till-ticket-view", () => {
     ["R1", "en-GB", deletedPrinterEn, "Automatic retry"],
     ["R1", "es-ES", deletedPrinterEs, es["invoice.print_auto_retry"]],
   ] as const)(
-    "says the printer was deleted and keeps Print/Reprint available for a failed %s original in %s",
+    "says the printer was deleted and keeps its print action available for a failed %s original in %s",
     async (invoiceType, locale, message, autoRetry) => {
       setLocale(locale);
       const { el } = await mountWidget<TillTicketView>("till-ticket-view", {
@@ -601,7 +601,7 @@ describe("till-ticket-view", () => {
     expect(captured!.bubbles).toBe(true);
   });
 
-  it("a found receipt's Print again sends today's reprint, and its top bar's Back asks to go back", async () => {
+  it("a found receipt's Print again asks for a reprint, and its top bar's Back asks to go back", async () => {
     const { el } = await mountWidget<TillTicketView>("till-ticket-view", {
       result,
       historical: true,

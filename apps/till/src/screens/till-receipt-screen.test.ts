@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { formatMoney } from "@waitron/shared";
 import type { WtTopBar } from "@waitron/ui";
 import { equipmentItem, roleOf } from "../../test/pay-equipment-fixtures.js";
@@ -23,13 +23,13 @@ const result: TillSaleResult = {
   issuedAt: "2026-08-05T12:34:56.000Z",
   total: "9.40",
   vatBreakdown: [{ rate: "10.00", base: "8.55", tax: "0.85" }],
-  lines: [{ descriptions: { "es-ES": "Café", en: "Coffee" }, quantity: "2", gross: "9.40" }],
+  lines: [{ descriptions: { "es-ES": "Coffee", en: "Coffee" }, quantity: "2", gross: "9.40" }],
   tender: { method: "cash", change: "0.60" },
   qr: "https://example.test/qr",
   receiptPreview: [
     { kind: "text", text: "Casa Delgado", indent: 0 },
     { kind: "rule" },
-    { kind: "amount", caption: "2 Café", amount: "9,40", indent: 0 },
+    { kind: "amount", caption: "2 Coffee", amount: "9,40", indent: 0 },
   ],
 };
 
@@ -266,11 +266,42 @@ describe("the receipt screen's rows", () => {
     expect(await hintOf(print)).toBe("Bar");
   });
 
+  it("hints Print again with the device's own receipt printer until the document's printers are read", async () => {
+    const { el } = await mountFound({ deviceReceiptPrinter: "Kitchen pass" });
+    const print = tile(el, "[data-test=reprint]")!;
+    expect(await hintOf(print)).toBe("Kitchen pass");
+    const bar = equipmentItem("bar", "Bar");
+    el.receiptEquipment = roleOf("receipt", bar, [bar]);
+    await el.updateComplete;
+    expect(await hintOf(print)).toBe("Bar");
+  });
+
   it("makes Print again the printer choice on a device that may choose its printer", async () => {
     const { el } = await mountFound({ invoicePrintersEnabled: true });
     expect(tile(el, "[data-test=document-print-toggle]")).not.toBeNull();
     expect(el.shadowRoot!.querySelector("[data-test=reprint]")).toBeNull();
     expect(iconOf(tile(el, "[data-test=document-print-toggle]")!)).toBe("printer");
+  });
+
+  it("says whether Print again's printer choices are open, and says nothing when it prints straight away", async () => {
+    const { el } = await mountFound({ invoicePrintersEnabled: true });
+    const toggle = tile(el, "[data-test=document-print-toggle]")!;
+    const expanded = async () => {
+      await toggle.updateComplete;
+      return toggle.shadowRoot!.querySelector("button")!.getAttribute("aria-expanded");
+    };
+    expect(await expanded()).toBe("false");
+    await userEvent.click(toggle);
+    await el.updateComplete;
+    expect(await expanded()).toBe("true");
+    await userEvent.click(toggle);
+    await el.updateComplete;
+    expect(await expanded()).toBe("false");
+    cleanupWidgets();
+    const straight = await mountFound();
+    const reprint = tile(straight.el, "[data-test=reprint]")!;
+    await reprint.updateComplete;
+    expect(reprint.shadowRoot!.querySelector("button")!.hasAttribute("aria-expanded")).toBe(false);
   });
 
   it("offers no Print again to someone who may not print receipts", async () => {
@@ -300,6 +331,63 @@ describe("the receipt screen's rows", () => {
         amount: formatMoney("9.40", "es-ES"),
       }),
     );
+  });
+});
+
+describe("Print again's printer choices on a landscape phone", () => {
+  it("keeps the receipt showing and every row on screen, with the choices brought into view where the receipt scrolls", async () => {
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+    await page.viewport(844, 390);
+    try {
+      const bar = equipmentItem("bar", "Bar");
+      const { el, host } = await mountFound({
+        invoicePrintersEnabled: true,
+        receiptEquipment: roleOf("receipt", bar, [bar]),
+        refundable: true,
+        refundableTenders: [tender({ appliedRemaining: "9.40" })],
+        fullInvoiceApi: { previewFullInvoice: vi.fn().mockResolvedValue(preview) },
+        saleId: "sale-1",
+      });
+      host.style.blockSize = "390px";
+      await vi.waitFor(() =>
+        expect(offer(el)?.shadowRoot!.querySelector("[data-full-invoice-make]")).not.toBeNull(),
+      );
+      const toggle = tile(el, "[data-test=document-print-toggle]")!;
+      await userEvent.click(toggle);
+      await el.updateComplete;
+      const choices = el.shadowRoot!.querySelector<HTMLElement>("section.invoice-printer")!;
+      const print = choices.querySelector<HTMLElement>("[data-test=reprint]")!;
+      expect(print).not.toBeNull();
+      const scroller = el
+        .shadowRoot!.querySelector("wt-full-screen-panel")!
+        .shadowRoot!.querySelector<HTMLElement>(".body")!;
+      expect(scroller.getBoundingClientRect().height).toBeGreaterThan(0);
+      expect(scroller.getBoundingClientRect().bottom).toBeLessThanOrEqual(390);
+      const view = () => scroller.getBoundingClientRect();
+      await vi.waitFor(() =>
+        expect(choices.getBoundingClientRect().top).toBeCloseTo(view().top, 0),
+      );
+      const controls = choices.querySelectorAll<HTMLElement>("wt-button, wt-combobox");
+      expect(controls.length).toBeGreaterThan(1);
+      for (const control of controls) {
+        control.scrollIntoView({ block: "nearest" });
+        const box = control.getBoundingClientRect();
+        expect(box.top).toBeGreaterThanOrEqual(view().top);
+        expect(box.bottom).toBeLessThanOrEqual(view().bottom);
+      }
+      for (const row of [
+        toggle,
+        offer(el)!.shadowRoot!.querySelector("[data-full-invoice-make]")!,
+        tile(el, "[data-give-back]")!,
+      ]) {
+        const box = row.getBoundingClientRect();
+        expect(box.top).toBeGreaterThanOrEqual(0);
+        expect(box.bottom).toBeLessThanOrEqual(390);
+      }
+    } finally {
+      await page.viewport(width, height);
+    }
   });
 });
 

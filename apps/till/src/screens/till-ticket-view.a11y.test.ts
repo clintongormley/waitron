@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { equipmentItem, roleOf } from "../../test/pay-equipment-fixtures.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
@@ -489,6 +489,71 @@ describe.each(["light", "dark"] as const)("till-ticket-view a11y (%s theme)", (t
       },
       theme,
     );
+    await expectNoA11yViolations(host);
+  });
+
+  const mountFoundReceipt = async (over: Partial<TillTicketView> = {}) => {
+    const bar = equipmentItem("bar", "Bar");
+    const mounted = await mountWidget<TillTicketView>(
+      "till-ticket-view",
+      {
+        result: { ...result, invoiceType: "F2" },
+        historical: true,
+        found: "Table 6 · 12:34 · Ana",
+        receiptEquipment: roleOf("receipt", bar, [bar]),
+        refundable: true,
+        refundableTenders: [
+          {
+            tenderId: "t1",
+            method: "cash",
+            last4: null,
+            appliedRemaining: "9.40",
+            tipRemaining: "0.00",
+            pendingRefundId: null,
+            manual: false,
+          },
+        ],
+        fullInvoiceApi: {
+          previewFullInvoice: vi.fn().mockResolvedValue({
+            number: "A/1",
+            total: "9.40",
+            lines: [],
+            operationDay: "2026-08-05",
+          }),
+        },
+        saleId: "sale-1",
+        ...over,
+      },
+      theme,
+    );
+    await vi.waitFor(() =>
+      expect(
+        mounted.el
+          .shadowRoot!.querySelector("till-receipt-full-invoice")
+          ?.shadowRoot!.querySelector("[data-full-invoice-make]"),
+      ).not.toBeNull(),
+    );
+    return mounted;
+  };
+
+  it("has no violations on a found receipt with Print again, Make it a full invoice and Refund", async () => {
+    const { el, host } = await mountFoundReceipt();
+    for (const row of ["[data-test=reprint]", "[data-give-back]"])
+      expect(el.shadowRoot!.querySelector(`wt-choice-tile${row}`), row).not.toBeNull();
+    await expectNoA11yViolations(host);
+  });
+
+  it("has no violations on a found receipt with Print again's printer choices open", async () => {
+    const { el, host } = await mountFoundReceipt({ invoicePrintersEnabled: true });
+    const toggle = el.shadowRoot!.querySelector<HTMLElement>(
+      "wt-choice-tile[data-test=document-print-toggle]",
+    )!;
+    await userEvent.click(toggle);
+    await el.updateComplete;
+    expect(
+      el.shadowRoot!.querySelector("section.invoice-printer [data-test=reprint]"),
+    ).not.toBeNull();
+    expect(toggle.shadowRoot!.querySelector("button")!.getAttribute("aria-expanded")).toBe("true");
     await expectNoA11yViolations(host);
   });
 

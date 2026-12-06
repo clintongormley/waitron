@@ -31,13 +31,10 @@ export class TillReceiptFullInvoice extends LitElement {
     css`
       :host {
         display: block;
-        flex-basis: 100%;
-      }
-      p {
-        color: var(--wt-color-text-muted);
       }
       p {
         margin: 0;
+        color: var(--wt-color-text-muted);
       }
     `,
   ];

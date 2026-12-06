@@ -14835,6 +14835,7 @@ export class TillApp extends LitElement {
           .invoicePrintersEnabled=${this.deviceId !== undefined && this.#documentDelivery.ticketDeliveryTarget() !== undefined}
           .invoiceEquipment=${delivery.invoiceEquipment}
           .receiptEquipment=${delivery.receiptEquipment}
+          .deviceReceiptPrinter=${this.deviceEquipment?.roles.find((role) => role.role === "receipt")?.resolved?.name}
           .invoicePrinterValue=${delivery.invoicePrinterValue}
           .invoicePrinterLoading=${delivery.invoicePrinterLoading}
           .invoicePrinterReadFailed=${delivery.invoicePrinterReadFailed}
