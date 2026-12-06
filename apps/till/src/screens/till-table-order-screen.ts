@@ -5,10 +5,9 @@ import {
   discountsUnder,
   dishAndExtraLineIds,
 } from "../widgets/bill-discount-row.js";
-import { flagChoiceStyles, renderFlagChoice } from "../widgets/flag-choice.js";
-import { dishDetailsWindowStyles } from "../widgets/dish-details-window-styles.js";
+import { renderFlagChoice } from "../widgets/flag-choice.js";
 import { watchFirstRead, type FirstReadView } from "../state/first-read.js";
-import { tableOrderLoading, tableOrderLoadingStyles } from "./table-order-loading.js";
+import { tableOrderLoading } from "./table-order-loading.js";
 import type { CancelItemDetail } from "./item-cancellation.js";
 import { TableDraftPreview, draftPreviewAuthority } from "../state/table-draft-preview.js";
 import {
@@ -17,18 +16,13 @@ import {
   tableSetMenuBill,
   type TableSetMenuBill,
 } from "../state/table-set-menu-bill.js";
-import {
-  tableSetMenuRows,
-  tableSetMenuSwitch,
-  tableSetMenuViewStyles,
-} from "./table-set-menu-views.js";
+import { tableSetMenuRows, tableSetMenuSwitch } from "./table-set-menu-views.js";
 import {
   focusSheetOverCovered,
   menuSheetFoot,
   menuSheetNotices,
   returnCoveredFocusToSheet,
   tableMenuSheet,
-  tableMenuSheetStyles,
 } from "./table-menu-sheet.js";
 import {
   carryBrowsingScroll,
@@ -37,28 +31,26 @@ import {
   TableViewScroll,
 } from "./table-view-scroll.js";
 import type { PartyAllergyRead } from "@waitron/module";
-import { allergyGuestWho, allergyMark, allergyMarkStyles } from "../widgets/party-allergy-mark.js";
+import { allergyGuestWho, allergyMark } from "../widgets/party-allergy-mark.js";
 import { allergenLabel } from "../i18n/allergen-names.js";
 import { DraftStore, type RetainedDraftCandidate } from "../state/draft-sync.js";
 import { asServedAllergens, asServedDiet } from "../state/as-served.js";
-import { nutritionIcons, nutritionIconStyles } from "../widgets/nutrition-icons.js";
+import { nutritionIcons } from "../widgets/nutrition-icons.js";
 import { nutritionDietLabels } from "../diet-labels.js";
 import type { LineNutrition } from "../api/kitchen-api.js";
 import type { DiningChoice, ZoneDining } from "../api/menu-api.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import "../widgets/order-kitchen-note.js";
 import type { SaveKitchenNoteDetail } from "../widgets/order-kitchen-note.js";
-import { servicePeriod, tableServicePeriodStyles, zoneClosed } from "../widgets/service-period.js";
+import { servicePeriod, zoneClosed } from "../widgets/service-period.js";
 import type { MenuState, TillApi } from "../api/client.js";
 import type { EndedMeal, MealEndUnservedDish } from "../api/floor-api.js";
 import { invoiceFallbackNote } from "../widgets/invoice-fallback-note.js";
 import { optionAnswers } from "../widgets/option-snapshot.js";
 import {
   ContentLanguageController,
-  floorChipStyles,
   formatDecimalInput,
   formMessage,
-  formMessageStyles,
   inNumberOrder,
   leaveCoordinatorFor,
   preventTouchContextMenu,
@@ -69,7 +61,7 @@ import { LitElement, type PropertyValues, type TemplateResult, html, nothing, re
 import { LANDSCAPE_PHONE } from "../widgets/chooser-styles.js";
 import { customElement, property, state } from "lit/decorators.js";
 import { trackDialog } from "../widgets/track-dialog.js";
-import { tableActionPanel, tableActionPanelStyles, tableActionStep } from "./table-action-panel.js";
+import { tableActionPanel, tableActionStep } from "./table-action-panel.js";
 import {
   DRAFT_SIDE_BY_SIDE_MIN_WIDTH,
   orderSheetInsets,
@@ -78,7 +70,7 @@ import {
 import { tableBillPrintPanel } from "./table-bill-print-panel.js";
 import { keyed } from "lit/directives/keyed.js";
 import { repeat } from "lit/directives/repeat.js";
-import { baseStyles, focusFirstInvalid, submitOnEnter } from "@waitron/ui";
+import { focusFirstInvalid, submitOnEnter } from "@waitron/ui";
 import "../widgets/fired-ago.js";
 import "../widgets/sent-orders.js";
 import type { SentLineInfo, SentReorderDetail } from "../widgets/sent-orders.js";
@@ -130,16 +122,16 @@ import {
   foldDraftFamily,
   splitDraftLine,
 } from "../widgets/draft-portions.js";
-import { OpenDraftRow, draftSlotStyles } from "../widgets/draft-row-open.js";
+import { OpenDraftRow } from "../widgets/draft-row-open.js";
 import { scrollAreaOf } from "../widgets/row-text.js";
 import { DraftDrag } from "./draft-drag.js";
-import { DraftSelecting, draftSelectingStyles } from "./draft-selecting.js";
-import { DraftMove, draftMoveStyles } from "./draft-move.js";
+import { DraftSelecting } from "./draft-selecting.js";
+import { DraftMove } from "./draft-move.js";
 import { draftTitle } from "./draft-title.js";
 import { renderSelectionFoot } from "../widgets/selection-foot.js";
 import { OrderSelection } from "../state/order-selection.js";
 import "@waitron/ui/src/components/wt-selecting-header.js";
-import { draftNewCourse, draftNewCourseStyles } from "./draft-lift.js";
+import { draftNewCourse } from "./draft-lift.js";
 import "../widgets/last-added.js";
 import "../widgets/drag-bin.js";
 import "../widgets/menu-browser.js";
@@ -171,7 +163,6 @@ import {
   tablesLabel,
   tableChoice,
   tableTarget,
-  tableTargetStyles,
   type SeatedRead,
 } from "../widgets/table-targets.js";
 import {
@@ -207,22 +198,20 @@ import {
   unsentAdds,
   unsentLines,
 } from "../state/foot-amounts.js";
-import { lineTotal, priceWasStyles } from "../widgets/price-was.js";
-import { orderLayoutStyles } from "./table-order-layout.js";
-import { tableOrderDetailStyles, tableOrderScreenStyles } from "./table-order-screen-styles.js";
+import { lineTotal } from "../widgets/price-was.js";
+import { tableOrderStyleSheets } from "./table-order-screen-styles.js";
 import {
   AllergyTabStop,
   KeyboardBand,
   lastDish,
   OrderOpeningPlace,
-  orderColumnStyles,
   screenHeadHeight,
   SelectionFootFocus,
   ShortWindow,
   TickedRowKept,
   WideProbe,
 } from "./order-columns.js";
-import { DraftUndo, undoBar, undoBarStyles } from "./draft-undo.js";
+import { DraftUndo, undoBar } from "./draft-undo.js";
 import "../widgets/party-name-dialog.js";
 import "../widgets/party-guests-dialog.js";
 import type { PartyNameDetail } from "../widgets/party-name-dialog.js";
@@ -255,11 +244,7 @@ import type { ConfirmPaymentDetail, RetainedTender } from "../widgets/tender-pay
 import { heldGroupIds } from "../state/held-groups.js";
 import type { DraftGroup } from "../state/draft-groups.js";
 import { memoNewOrderByProduct, newOrderItems } from "../state/new-order-count.js";
-import {
-  draftCourseHeading,
-  draftCourseHeadingStyles,
-  draftNames,
-} from "./draft-course-heading.js";
+import { draftCourseHeading, draftNames } from "./draft-course-heading.js";
 import {
   draftLayout,
   fireGroups,
@@ -309,7 +294,6 @@ import {
 } from "../state/split-selection.js";
 import {
   guestsStepper,
-  guestsStepperStyles,
   parseGuestCount,
   sameGuestCount,
   type SplitGuestsDetail,
@@ -317,7 +301,6 @@ import {
 import {
   billActionRow,
   billActions,
-  billControlStyles,
   billSwitcher,
   discountBillRow,
 } from "./table-bill-controls.js";
@@ -331,19 +314,17 @@ import {
   sameSources,
   sameSplitInputs,
 } from "./table-order-sources.js";
-import { orderFootStyles, renderOrderFoot } from "../widgets/order-foot.js";
+import { renderOrderFoot } from "../widgets/order-foot.js";
 import type { FloorPartyAction } from "../state/floor-job-actions.js";
 import { tableStatusNotice } from "../widgets/table-status.js";
 import {
   orderMenuTable,
   orderTableHeading,
   tablePartyMenu,
-  tablePartyMenuStyles,
   type TablePartyAction,
 } from "./table-party-menu.js";
 import {
   beingPaidNotice,
-  billMoneyNoticeStyles,
   finishOverpaidRefusal,
   billOrderTotals,
   draftBillDue,
@@ -690,37 +671,7 @@ export class TillTableOrderScreen extends LitElement {
         });
   }
 
-  static override styles = [
-    orderLayoutStyles,
-    undoBarStyles,
-    orderFootStyles,
-    priceWasStyles,
-    billControlStyles,
-    tableSetMenuViewStyles,
-    tablePartyMenuStyles,
-    tableActionPanelStyles,
-    billMoneyNoticeStyles,
-    ...tableOrderLoadingStyles,
-    guestsStepperStyles,
-    formMessageStyles,
-    flagChoiceStyles,
-    dishDetailsWindowStyles,
-    floorChipStyles,
-    draftSlotStyles,
-    draftNewCourseStyles,
-    draftMoveStyles,
-    draftCourseHeadingStyles,
-    tableOrderDetailStyles,
-    baseStyles,
-    nutritionIconStyles,
-    allergyMarkStyles,
-    tableServicePeriodStyles,
-    tableMenuSheetStyles,
-    tableTargetStyles,
-    tableOrderScreenStyles,
-    orderColumnStyles,
-    draftSelectingStyles,
-  ];
+  static override styles = tableOrderStyleSheets;
 
   /** The APP owns and reloads them. */
   @property({ attribute: false }) lines: TabLine[] = [];

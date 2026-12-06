@@ -445,10 +445,10 @@ import "./screens/till-hours-approval-screen.js";
 import {
   counterFloorContext,
   floorKitchenRows,
-  floorToastStyles,
   restoreFloorZoneFocus,
   restoreTillMoreFocus,
 } from "./widgets/floor-bar.js";
+import { floorToastStyles } from "./widgets/floor-bar-styles.js";
 import "./screens/till-drawer-close.js";
 import "./screens/till-drawer-cash.js";
 import "./screens/till-waiter-float.js";

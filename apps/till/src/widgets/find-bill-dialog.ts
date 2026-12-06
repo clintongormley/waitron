@@ -28,7 +28,7 @@ import { trackDialog } from "./track-dialog.js";
 import { CashPayHost, cashCheck, cashPayStyles, cashRows, figureRowsStyles } from "./cash-pay.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import { MediaQueryController } from "../state/media-query-controller.js";
-import { orderColumnWidth } from "../screens/order-columns.js";
+import { orderColumnWidth } from "../screens/order-column-styles.js";
 import {
   DRAFT_SIDE_BY_SIDE_MIN_WIDTH,
   dockedPayPanelStyles,
