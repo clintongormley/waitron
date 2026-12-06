@@ -763,28 +763,18 @@ export class PaymentsScreen extends LitElement {
 
   readonly #retryReaders = () => void this.#retryReadersRead();
 
-  /** A read that finds no readers puts the box in the table's place, taking a focused Try again
-   * with it. */
+  /** A read that finds no readers, while no provider is connected, puts the box in the table's
+   * place, taking a focused Try again with it. */
   async #retryReadersRead(): Promise<void> {
     const table = this.renderRoot.querySelector("wt-data-table");
     const focused = table !== null && this.shadowRoot?.activeElement === table;
     this.readersLoadError = null;
     await this.#load();
     await this.updateComplete;
-    if (
-      this.isConnected &&
-      focused &&
-      !table.isConnected &&
-      document.activeElement === document.body
-    )
-      this.#focusOrTitle("[data-test=card-provider-needed] [data-test=connect-provider]");
-  }
-
-  #focusOrTitle(selector: string): void {
-    (
-      this.renderRoot.querySelector<HTMLElement>(selector) ??
-      this.renderRoot.querySelector<HTMLElement>("h1")
-    )?.focus();
+    if (focused && !table.isConnected && document.activeElement === document.body)
+      this.renderRoot
+        .querySelector<HTMLElement>("[data-test=card-provider-needed] [data-test=connect-provider]")
+        ?.focus();
   }
 
   async #load(): Promise<void> {
@@ -2236,7 +2226,7 @@ export class PaymentsScreen extends LitElement {
   async #closeProviderChoice(focus: "add-reader" | "connect-provider"): Promise<void> {
     this.choosingProvider = false;
     await this.updateComplete;
-    if (this.isConnected && !this.choosingProvider) this.#focusOrTitle(`[data-test=${focus}]`);
+    this.renderRoot.querySelector<HTMLElement>(`[data-test=${focus}]`)?.focus();
   }
 
   #renderPairReader(): TemplateResult | typeof nothing {
