@@ -948,7 +948,7 @@ describe("dashboard Orders", () => {
     },
   );
 
-  it("places a table-filter refusal under Table and says to fix the filter bar", async () => {
+  it("places a table-filter refusal under Table alone", async () => {
     const api = stubApi({
       listOrdersPage: vi
         .fn()
@@ -963,9 +963,7 @@ describe("dashboard Orders", () => {
           ?.error,
       ).toContain("100"),
     );
-    expect(el.shadowRoot!.querySelector("wt-data-table")?.errorMessage).toBe(
-      "Correct the highlighted fields to continue.",
-    );
+    expect(el.shadowRoot!.querySelector("wt-data-table")?.errorMessage).toBe("");
   });
 
   it.each([
@@ -1424,6 +1422,7 @@ describe("dashboard Orders", () => {
     await vi.waitFor(() =>
       expect(dateFilterField(el, "to").error).toBe("The final date is before the first date."),
     );
+    expect(el.shadowRoot!.querySelector("wt-data-table")?.errorMessage).toBe("");
     expect(location.pathname).toBe("/orders/from/2026-09-10/to/2026-09-20");
     expect(api.background.listOrdersPage).not.toHaveBeenCalled();
   });

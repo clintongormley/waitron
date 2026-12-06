@@ -150,14 +150,14 @@ describe.each(["light", "dark"] as const)("adjustment report accessibility (%s)"
     const filter = el.shadowRoot!.querySelector("wt-date-range-filter")!;
     filter.dispatchEvent(new CustomEvent("wt-date-preset", { detail: { key: "custom" } }));
     await settle(el);
-    const from = filter.shadowRoot!.querySelector<HTMLElement & { error: string }>(
-      'wt-input[name="from"]',
-    )!;
+    const from = filter.shadowRoot!.querySelector('wt-input[name="from"]')!;
     const box = from.shadowRoot!.querySelector<HTMLInputElement>("input")!;
     box.value = "2026-09-30";
     box.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
     await settle(el);
-    expect(from.error).not.toBe("");
+    const to =
+      filter.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>('wt-input[name="to"]')!;
+    expect(to.error).not.toBe("");
     await expectNoA11yViolations(host);
   });
 });

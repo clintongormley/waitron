@@ -646,7 +646,7 @@ export class OrdersScreen extends LitElement {
         .loading=${this.loading}
         .loadingMessage=${t("orders.loading")}
         .emptyMessage=${tableNoMatches()}
-        .errorMessage=${this.refusal?.field === null ? this.refusal.message : this.refusal ? t("form.fix_fields") : ""}
+        .errorMessage=${this.refusal?.field === null ? this.refusal.message : ""}
       ></wt-data-table>
       <dashboard-order-detail-dialog
         .api=${this.api}

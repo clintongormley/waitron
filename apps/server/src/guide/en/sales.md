@@ -15,7 +15,7 @@ In **Top sellers**, sort **Qty** from highest to lowest to rank products by quan
 
 ## Find and reprint a drawer close {#drawer-close-history}
 
-On the dashboard, open **Sales & takings**. **Business days** starts on **This business day**.
+On the dashboard, open **Sales & takings**. The date filter starts on **This business day**.
 To look back, choose **From / To** and enter both dates. Under **Drawer close history**, choose a drawer and select a row’s heading to see who counted the cash, any difference, what went to
 the bank and what stayed in the drawer. Pending counts appear for any dates you choose. A finished close appears on the day it was finished.
 
