@@ -898,7 +898,7 @@ export class TillTableOrderScreen extends LitElement {
     return orderSheetInsets(this.wide ? this.renderRoot.querySelector("[data-draft-pane]") : null);
   }
   /** The order's Pay and Send, which a tall sheet stays above. */
-  footBar(): Element | null {
+  get footBar(): Element | null {
     return this.renderRoot.querySelector("[data-order-foot-bar]");
   }
   readonly #readOrderSheetInsets = () => this.orderSheetInsets;
@@ -2699,7 +2699,7 @@ export class TillTableOrderScreen extends LitElement {
         .billLabels=${new Map(bills.map((bill) => [bill.workingOrderId, billLabel(bill)]))}
         .discounts=${this.#discounts()}
         .busy=${this.busy || this.groupCommandBusy || this.currentOrdersUnread}
-        .floor=${this.footBar()}
+        .floor=${this.footBar}
         .holdOpenLineId=${
           // The app's command ends a render after its answer, which must not close the sheet.
           this.#change.of(this.sentLinePending) ? this.sentLinePending!.info.lineId : undefined
