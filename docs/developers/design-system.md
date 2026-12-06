@@ -8108,8 +8108,13 @@ then the answers as `wt-answer-row`s, with an amount only where the till's sum m
 An answer that asks a reason steps to Why? or Why? (optional), the reasons as `wt-answer-row`s with
 No reason last when optional, and a reason needing a note steps to Add a few words with one danger
 button (`apps/till/src/widgets/reason-steps.ts`). One tap sends: the tapped row turns busy and other
-taps are ignored. A refusal is the sheet's message on the step staff were at; after a changed read
-the sheet returns to the answers. Back on the answers is named for the dish and reopens its More sheet;
+taps are ignored. A refusal is the sheet's message on the step staff were at, except that a refusal
+of the note shows under the note and goes once it changes, a refusal of the quantity goes once the
+count changes, and one for leaving the bill below what was paid shows its statement and a Remove
+for each discount it lists. A reason refused for want of a note moves to Add a few words, a cancel
+the box leaves unanswered closes the sheet, a discount that no longer applies closes it for the
+sheet headed Not cancelled: check the discount, and after a changed read the sheet returns to the
+answers. Back on the answers is named for the dish and reopens its More sheet;
 on a later step it goes back one step. The Counter keeps the Cancel item dialog. A row of one dish with no Serve buttons,
 because a dish left is held or not released, or because it is wholly served or cancelled but
 charged, shows More alone on the dish's own line, after the price and level with the name's first

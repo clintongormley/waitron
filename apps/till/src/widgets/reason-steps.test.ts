@@ -139,6 +139,7 @@ function fewWords(over: Partial<FewWordsStepView> = {}) {
     note: "",
     confirm: "Cancel 2 Croquettes",
     busy: false,
+    error: "",
     input: (note) => typed.push(note),
     send: (note) => sent.push(note),
     ...over,
@@ -179,4 +180,11 @@ it("typing in the few-words step reports the note", async () => {
 it("the few-words step's button is loading while busy", async () => {
   const host = await draw(fewWordsStep(fewWords({ note: "cold", busy: true }).view));
   expect(host.querySelector("wt-button")!.loading).toBe(true);
+});
+
+it("the few-words step shows a refusal of the note under the note", async () => {
+  const host = await draw(fewWordsStep(fewWords({ error: "This reason needs a note" }).view));
+  expect(host.querySelector("wt-input")!.error).toBe("This reason needs a note");
+  const clear = await draw(fewWordsStep(fewWords().view));
+  expect(clear.querySelector("wt-input")!.error).toBe("");
 });

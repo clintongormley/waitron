@@ -1,9 +1,10 @@
 import { html, render } from "lit";
-import { afterEach, beforeEach, describe, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { AdjustmentReason } from "../api/payments-api.js";
 import { setLocale, t } from "../i18n/t.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
 import {
+  type FewWordsStepView,
   type ReasonStepView,
   fewWordsStep,
   fewWordsStyles,
@@ -67,17 +68,24 @@ describe.each(["light", "dark"] as const)("Reason steps accessibility (%s)", (th
     await expectNoA11yViolations(await draw(reasonStepHeading(step.need), reasonStep(step)));
   });
 
-  it.each([false, true])("has no violations on the few-words step, busy %s", async (busy) => {
+  it.each<[string, Partial<FewWordsStepView>]>([
+    ["busy", { busy: true }],
+    ["not busy", {}],
+    ["with the note refused", { note: "", error: t("adjust.note_required") }],
+  ])("has no violations on the few-words step: %s", async (_name, over) => {
     const host = await draw(
       t("cancel.few_words"),
       fewWordsStep({
         note: "quemado",
         confirm: "Cancelar 2 Croquetas",
-        busy,
+        busy: false,
+        error: "",
         input: () => {},
         send: () => {},
+        ...over,
       }),
     );
+    expect(host.querySelector("wt-input")!.error).toBe(over.error ?? "");
     await expectNoA11yViolations(host);
   });
 });

@@ -69,6 +69,8 @@ export interface FewWordsStepView {
   /** The button's words. */
   confirm: string;
   busy: boolean;
+  /** The box's refusal of the note. */
+  error: string;
   input: (note: string) => void;
   /** Gets the note trimmed. */
   send: (note: string) => void;
@@ -86,6 +88,7 @@ export function fewWordsStep(view: FewWordsStepView): TemplateResult {
       .maxlength=${NOTE_MAX_LENGTH}
       .value=${live(view.note)}
       .disabled=${view.busy}
+      .error=${view.error}
       @wt-change=${(event: CustomEvent<{ value: string }>) => {
         event.stopPropagation();
         view.input(event.detail.value);

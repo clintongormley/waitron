@@ -1,7 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PendingDiscountView } from "@waitron/shared";
 import { TillApp } from "./till-app.js";
-import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
+import {
+  adjustmentStubs,
+  cancelReason,
+  cleanupWidgets,
+  mountWidget,
+} from "./widgets/test-helpers.js";
 import { setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
 import type { CapabilityFlag } from "./layout.js";
@@ -447,6 +452,33 @@ describe("dt-e 1: a cancel that would leave the bill below what has been paid of
     expect(formError(el)).toBe(codeMessage("bill.received_exceeds_total"));
     expect(removals(el)).toEqual([]);
     expect(problem(el)).toBeUndefined();
+  });
+
+  it("Started, don't charge refused from Why? states the problem and offers Remove on Why?", async () => {
+    const stub = partPaidApi({
+      ...adjustmentStubs(),
+      previewAdjustment: vi.fn().mockRejectedValue(belowPaid([listed])),
+    });
+    const { el } = await mountWidget<TillApp>("till-app", { api: stub });
+    await openTable(el);
+    await openCancel(el);
+    const tap = async (selector: string) => {
+      await cancelWindow(el)!.updateComplete;
+      cancelWindow(el)!.shadowRoot!.querySelector<HTMLElement>(selector)!.click();
+      await flush(el, 6);
+      await cancelWindow(el)!.updateComplete;
+    };
+    await tap('[data-answer="cancel.started_no_charge"]');
+    await tap(`[data-reason="${cancelReason.id}"]`);
+
+    expect(stub.previewAdjustment).toHaveBeenCalledOnce();
+    expect(cancelWindow(el)!.shadowRoot!.querySelector("wt-step-sheet")!.heading).toBe(
+      t("cancel.why"),
+    );
+    expect(problem(el)).toBe("Cancelling this leaves the bill below the €5.00 already paid.");
+    expect(removals(el).map((remove) => remove.textContent!.trim())).toEqual([
+      "Remove the €5.00 off",
+    ]);
   });
 });
 

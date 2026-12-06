@@ -54,20 +54,21 @@ export function sentStepBack(
 }
 
 /** A step's sentence, and its answers grouped under it so a row read alone names what it answers. */
-function sentChangeQuestion(
-  marker: "data-sent-change-question" | "data-sent-change-kitchen-started",
+export function sentChangeQuestion(
+  marker: "data-sent-change-question" | "data-sent-change-kitchen-started" | null,
   sentence: string,
   answers: TemplateResult,
 ): TemplateResult {
-  const asks = marker === "data-sent-change-question";
   return html`<p
       data-sheet-question
-      ?data-sent-change-question=${asks}
-      ?data-sent-change-kitchen-started=${!asks}
+      ?data-sent-change-question=${marker === "data-sent-change-question"}
+      ?data-sent-change-kitchen-started=${marker === "data-sent-change-kitchen-started"}
     >
       ${sentence}
     </p>
-    <div data-sent-change-answers role="group" aria-label=${sentence}>${answers}</div>`;
+    <div ?data-sent-change-answers=${marker !== null} role="group" aria-label=${sentence}>
+      ${answers}
+    </div>`;
 }
 
 /** "Has the kitchen started it?" and its answers, after any refusal; once the box will not take

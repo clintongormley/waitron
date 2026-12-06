@@ -3208,7 +3208,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
     expect(api.updateOrderLine).not.toHaveBeenCalled();
   });
 
-  it("says so on the Cancel sheet when the quantity to cancel is refused", async () => {
+  it("says so on the Cancel sheet when the quantity to cancel is refused, until the count changes", async () => {
     const { el, screen } = await openBurgerTab({
       cancelItem: vi.fn().mockRejectedValue({ code: "adjustment.quantity_invalid" }),
     });
@@ -3216,9 +3216,16 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
     await cancelThroughDialog(el, screen, "line-5", settle(el), "1");
 
     await cancelDialog(el)!.updateComplete;
-    expect(cancelDialog(el)!.shadowRoot!.querySelector("wt-step-sheet")!.message).toBe(
-      codeMessage("adjustment.quantity_invalid"),
-    );
+    const message = () => cancelDialog(el)!.shadowRoot!.querySelector("wt-step-sheet")!.message;
+    expect(message()).toBe(codeMessage("adjustment.quantity_invalid"));
+    const stepper = cancelDialog(el)!
+      .shadowRoot!.querySelector("wt-count-row")!
+      .shadowRoot!.querySelector("wt-stepper")!;
+    await stepper.updateComplete;
+    await userEvent.click(stepper.shadowRoot!.querySelector<HTMLElement>('[data-step="-1"]')!);
+    await settle(el)();
+    await cancelDialog(el)!.updateComplete;
+    expect(message()).toBe("");
   });
 });
 

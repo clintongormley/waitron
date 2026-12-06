@@ -93,7 +93,10 @@ describe.each(["light", "dark"] as const)("Cancel sheet accessibility (%s)", (th
       consent: consent("settled", "not_started"),
       refundAvailable: true,
     });
-    expect(root(el).querySelector("[data-sheet-question]")).not.toBeNull();
+    const question = root(el).querySelector("[data-sheet-question]")!;
+    const group = root(el).querySelector('[role="group"]')!;
+    expect(group.getAttribute("aria-label")).toBe(question.textContent!.trim());
+    expect(group.querySelectorAll("wt-answer-row[data-started]")).toHaveLength(2);
     await expectNoA11yViolations(el);
   });
 

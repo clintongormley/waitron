@@ -249,7 +249,9 @@ it("a paid dish fired and not started is asked first, keeping the answer through
   read.saleId = "sale";
   read.refundValue = { quantity: "3.000", gross: "10.00" };
   const { el, calls } = await mount({ consent: read, refundAvailable: true });
-  expect(root(el).querySelector("[data-sheet-question]")!.textContent).toBe(t("table.change_ask"));
+  expect(root(el).querySelector("[data-sheet-question]")!.textContent!.trim()).toBe(
+    t("table.change_ask"),
+  );
   expect(labels(el)).toEqual([t("table.sent_not_started"), t("table.sent_started")]);
   await tap(el, '[data-started="no"]');
   await tap(el, answer("cancel_item.refund"));
@@ -302,6 +304,85 @@ it("a refusal shows as the sheet's alert on the step staff were at", async () =>
   expect(sheet(el).message).toBe("That reason can't be used for this.");
   expect(sheet(el).messageTone).toBe("danger");
   expect(root(el).querySelector('[data-reason="house"]')!.hasAttribute("busy")).toBe(false);
+});
+
+it("a below-paid refusal shows its statement and Remove on the step staff were at", async () => {
+  const { el } = await mount();
+  await tap(el, answer("cancel.started_no_charge"));
+  await tap(el, '[data-reason="house"]');
+  el.busy = true;
+  await settle(el);
+  el.busy = false;
+  el.belowPaid = {
+    sentence: "Cancelling it would leave the bill below what was paid.",
+    removals: [{ discountId: "d1", label: "Remove the 10% off", name: "10% off", removed: "x" }],
+    removing: null,
+  };
+  await settle(el);
+  expect(sheet(el).heading).toBe(t("cancel.why"));
+  expect(root(el).querySelector("[data-cancel-below-paid]")!.textContent).toBe(
+    "Cancelling it would leave the bill below what was paid.",
+  );
+  expect(root(el).querySelector('[data-cancel-discount-remove="d1"]')).not.toBeNull();
+});
+
+it("a quantity refusal clears when the count changes; another refusal stays", async () => {
+  const decrease = async (el: TillCancelSheet) => {
+    const stepper = root(el)
+      .querySelector("wt-count-row")!
+      .shadowRoot!.querySelector("wt-stepper")!;
+    await stepper.updateComplete;
+    await userEvent.click(
+      page.elementLocator(stepper.shadowRoot!.querySelector('button[data-step="-1"]')!),
+    );
+    await settle(el);
+  };
+  for (const [field, kept] of [
+    ["quantity", ""],
+    [null, "Request unsuccessful, please try again."],
+  ] as const) {
+    const { el } = await mount();
+    await tap(el, answer("table.sent_not_started"));
+    el.busy = true;
+    await settle(el);
+    el.busy = false;
+    el.refusalField = field;
+    el.refusal = "Request unsuccessful, please try again.";
+    await settle(el);
+    expect(sheet(el).message).toBe("Request unsuccessful, please try again.");
+    await decrease(el);
+    expect(sheet(el).message, String(field)).toBe(kept);
+    cleanupWidgets();
+  }
+});
+
+it("a reason sent without a note that the box says needs one steps to a few words, the refusal under the note", async () => {
+  const { el } = await mount();
+  await tap(el, answer("cancel.started_no_charge"));
+  await tap(el, '[data-reason="house"]');
+  el.busy = true;
+  await settle(el);
+  el.busy = false;
+  el.refusalField = "note";
+  el.refusal = "This reason needs a note";
+  await settle(el);
+  expect(sheet(el).heading).toBe(t("cancel.few_words"));
+  expect(sheet(el).message).toBe("");
+  const input = root(el).querySelector("wt-input")!;
+  expect(input.error).toBe("This reason needs a note");
+  input.dispatchEvent(
+    new CustomEvent("wt-change", { detail: { value: "burnt" }, bubbles: true, composed: true }),
+  );
+  await settle(el);
+  expect(root(el).querySelector("wt-input")!.error).toBe("");
+});
+
+it("a reason's name holding a slot's spelling is shown as typed", async () => {
+  const odd = reason("odd", "Burnt {n} {dish}", true);
+  const { el } = await mount({ reasons: [odd] });
+  await tap(el, answer("cancel.started_no_charge"));
+  await tap(el, '[data-reason="odd"]');
+  expect(sheet(el).backLabel).toBe("Burnt {n} {dish} · 3 Croquetas");
 });
 
 it("a changed read returns the sheet to the answers, drawn from it", async () => {

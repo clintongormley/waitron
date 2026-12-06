@@ -2065,8 +2065,9 @@ describe("till-app: service cancellation consent", () => {
     expect(approval(el)).toBeNull();
   });
   it("returning from cancellation approval keeps the inline draft and does not cancel food", async () => {
+    const previewAdjustment = vi.fn().mockResolvedValue(preview({ needsApproval: byRefund }));
     const methods = apiFor(consent(), {
-      previewAdjustment: vi.fn().mockResolvedValue(preview({ needsApproval: byRefund })),
+      previewAdjustment,
       listRefundAuthorizers: vi.fn().mockResolvedValue([{ personId: "m-1", displayName: "Marta" }]),
     });
     const { el } = await mountApp(methods);
@@ -2087,6 +2088,11 @@ describe("till-app: service cancellation consent", () => {
     expect(methods.cancelItem).not.toHaveBeenCalled();
     await clickChoice(el, "[data-few-words-confirm]");
     expect(approval(el)).not.toBeNull();
+    expect(previewAdjustment).toHaveBeenCalledTimes(2);
+    expect(previewAdjustment.mock.calls[1]![1]).toMatchObject({
+      reasonId: "r-mistake",
+      note: "Wrong dish",
+    });
   });
 
   it("keeps a failed off-bill preview retryable without claiming an uncertain cancellation", async () => {
@@ -2421,9 +2427,8 @@ describe("till-app: service cancellation consent", () => {
       widget.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>('wt-input[name="note"]');
     expect(field).not.toBeNull();
     expect(field!.required).toBe(true);
-    expect(widget.shadowRoot!.querySelector("wt-step-sheet")!.message).toBe(
-      codeMessage("adjustment.note_required"),
-    );
+    expect(field!.error).toBe(codeMessage("adjustment.note_required"));
+    expect(widget.shadowRoot!.querySelector("wt-step-sheet")!.message).toBe("");
     expect(
       widget.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
         "[data-few-words-confirm]",
@@ -3381,9 +3386,8 @@ describe("till-app: service cancellation consent", () => {
         'wt-input[name="note"]',
       )!;
     expect(note.getAttribute("name")).toBe("note");
-    expect(cancelDialog(el)!.shadowRoot!.querySelector("wt-step-sheet")!.message).toBe(
-      codeMessage("adjustment.note_required"),
-    );
+    expect(note.error).toBe(codeMessage("adjustment.note_required"));
+    expect(cancelDialog(el)!.shadowRoot!.querySelector("wt-step-sheet")!.message).toBe("");
     expect(api.applyAdjustment).not.toHaveBeenCalled();
   });
 
