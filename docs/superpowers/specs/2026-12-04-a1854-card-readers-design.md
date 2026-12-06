@@ -231,7 +231,7 @@ record the design as it stood before that choice.
   in bold on the left; on the right the status dot and word, then " · 82%" when there is a battery
   reading; under it, muted 13 px: "Seen {last seen} · {used by}" ("not used" when nothing uses it;
   "↳" kept for profile use). Tapping a row opens it as today. The note "↳ the device takes it from
-  its profile." follows the rows.
+  its profile." follows the rows. Each row keeps its ⋮ menu (owner, 2026-12-06).
 - **Other card machines (F26).** Stays under the list: heading "Other card machines", the muted
   intro, then its rows and buttons inside one bordered surface box, with **Add a machine** at the
   box's bottom left and **Save** at its bottom right, inside the box and not sticky. The sticky
