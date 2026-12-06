@@ -429,12 +429,11 @@ If the card provider cannot refund the payment yet, this attempt returned no mon
 You can close the window and start a new refund later.
 
 Once the refund is complete, choose **View acknowledgment** next to it in the bill’s payments.
-If you opened the acknowledgment from the **Pay** form where you chose what to pay, a guest’s
-share, dish review, the **Take another?** question, or a **Cash** or **Other card machine**
-confirmation, use **Back**, your browser’s Back or Escape to return to that screen with your
-choices intact. The same controls
-return you to a Counter payment confirmation in **Find a bill** if you opened the acknowledgment
-from that confirmation.
+If you opened the acknowledgment from **Pay**, a guest’s share, dish review, **Take another?**,
+a **Cash** or **Other card machine** confirmation, a guest’s **Paid** screen or **Take the next**,
+use **Back**, your browser’s Back or Escape to return to that screen with your choices intact.
+The same controls return you to a Counter payment confirmation in **Find a bill** if you opened
+the acknowledgment there.
 After invoicing, you can open the refund in **Find a bill**.
 Choose **Print** for the first copy. You can reprint it from the dashboard’s **Print queue** for seven days.
 

@@ -2905,6 +2905,55 @@ it("docked handheld Back from Take the next returns to the remaining Counter bal
   });
 });
 
+it("acknowledgment Back keeps Take the next open at the docked Counter", async () => {
+  const payment = paymentOf({ id: "counter-cash", applied: "2.00", tendered: "2.00" });
+  const { el, api, payPath, acknowledgment, open, expectLinkFocused } = await counterPayWithRefund(
+    "docked handheld",
+    {
+      previewBillPayment: vi.fn().mockResolvedValue(cash("2.00", "0.00")),
+      takeBillPayment: vi.fn(async () => {
+        const previous = await api.getBillBalance("placed-order");
+        const balance = {
+          ...previous,
+          received: "2.00",
+          outstanding: "33.00",
+          payments: [...previous.payments, payment],
+        };
+        vi.mocked(api.getBillBalance).mockResolvedValue(balance);
+        return takenOf(payment, balance);
+      }),
+    },
+  );
+  await choosePayWay(el, "contribution");
+  await type(el, "amount", "2");
+  await type(el, "tendered", "2");
+  await takeBillPaymentFromDialog(el);
+  const paidPath = payPath.replace(/pay$/, "paid");
+  await expect.poll(() => location.pathname).toBe(paidPath);
+  await open();
+
+  await userEvent.click(acknowledgment()!.shadowRoot!.querySelector("[data-back-to-find-bill]")!);
+  await expect.poll(() => location.pathname).toBe(paidPath);
+  await expect.poll(acknowledgment).toBeNull();
+  expect(inDialog(el, "[data-pay-next]")).toBeVisible();
+  expect(dialog(el)?.balance?.outstanding).toBe("33.00");
+  await expectLinkFocused();
+
+  const replace = vi.spyOn(history, "replaceState");
+  onTestFinished(() => replace.mockRestore());
+  history.forward();
+  await expect.poll(() => replace.mock.calls.length).toBe(1);
+  await expect.poll(() => location.pathname).toBe(paidPath);
+  expect(acknowledgment()).toBeNull();
+  expect(inDialog(el, "[data-pay-next]")).toBeVisible();
+
+  history.back();
+  await expect.poll(() => location.pathname).toBe(payPath);
+  await expect.poll(() => inDialog(el, "[data-pay-next]")).toBeNull();
+  expect(dialog(el)?.balance?.outstanding).toBe("33.00");
+  expect(api.takeBillPayment).toHaveBeenCalledOnce();
+});
+
 it("docked Counter Back returns from the second-card question and confirmation to Other card machine", async () => {
   const { el, api, payPath, push } = await dockedCounterPay({
     getBillBalance: pendingCounterBalance(),
