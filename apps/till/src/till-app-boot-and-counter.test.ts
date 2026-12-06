@@ -333,6 +333,7 @@ describe("the POS presentation", () => {
         "[data-floor-zone-chooser]",
       );
       expect(chooser?.disabled).toBe(true);
+      expect(bar!.querySelector("[data-view-toggle]")).toBeNull();
       const more =
         bar!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>('[data-test="more-menu"]')!;
       expect(more.querySelector('[data-floor-layer-link="phone"]')).not.toBeNull();
