@@ -25,14 +25,14 @@ const helpers: Record<string, string[]> = {
     "#billDocumentItems",
     "#billRequestItem",
   ],
-  "apps/till/src/widgets/till-shell.ts": [
-    "#items",
-    "#operatorActions",
-    "#menu",
-    "#reportOption",
-    "#drawerItem",
-    "#tillMenu",
-    "#aboutOption",
+  "apps/till/src/widgets/till-shell.ts": ["#aboutOption"],
+  "apps/till/src/widgets/till-shell-menus.ts": [
+    "menuItems",
+    "operatorActions",
+    "menu",
+    "reportOption",
+    "drawerItem",
+    "tillMenu",
   ],
 };
 
@@ -155,7 +155,13 @@ it("checks a detached till action builder without treating an ordinary helper as
   expect(
     violations(
       "apps/till/src/widgets/till-shell.ts",
-      'class Shell { #tillMenu() { return html`<wt-button icon="menu-edit" size="sm">Edit</wt-button>`; } }',
+      'class Shell { #aboutOption() { return html`<wt-button icon="menu-edit" size="sm">Edit</wt-button>`; } }',
+    ),
+  ).toEqual(["menu size"]);
+  expect(
+    violations(
+      "apps/till/src/widgets/till-shell-menus.ts",
+      'function tillMenu() { return html`<wt-button icon="menu-edit" size="sm">Edit</wt-button>`; }',
     ),
   ).toEqual(["menu size"]);
   expect(

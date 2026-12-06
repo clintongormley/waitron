@@ -16,6 +16,7 @@ import { servicePeriodStyles } from "../widgets/service-period.js";
 import { tillPath } from "../navigation.js";
 import { LitElement, type PropertyValues, type TemplateResult, html, nothing } from "lit";
 import { repeat } from "lit/directives/repeat.js";
+import { floorListCard, floorWaitingDialog } from "./floor-list-cards.js";
 import { floorMapStyles } from "./floor-map-styles.js";
 import { tillFloorScreenStyles } from "./till-floor-screen-styles.js";
 import { floorOverview, floorOverviewStyles, type OverviewRoom } from "./floor-overview.js";
@@ -36,7 +37,6 @@ import {
   floorEmptyState,
 } from "../widgets/first-read-notice.js";
 import { customElement, property, state } from "lit/decorators.js";
-import { trackDialog } from "../widgets/track-dialog.js";
 import { FloorTablePress, floorTablePressStyles } from "./floor-table-press.js";
 import {
   baseStyles,
@@ -47,13 +47,11 @@ import {
   inNumberOrder,
   MAP_SEPARATOR,
   mergeLabel,
-  renderFloorChips,
-  renderFloorRing,
   resolveActiveTabKey,
 } from "@waitron/ui";
-import type { FloorMapDrop, FloorMapTable, FloorRing, WtFloorMap, ZoneTab } from "@waitron/ui";
-import { decimal, formatMoney, isZeroDecimal, partyTablesName } from "@waitron/shared";
-import { countText, currentLocale, fill, t } from "../i18n/t.js";
+import type { FloorMapDrop, FloorMapTable, WtFloorMap, ZoneTab } from "@waitron/ui";
+import { partyTablesName } from "@waitron/shared";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import { floorDetailsSheet, type FloorDetailsOptions } from "../widgets/floor-table-menu.js";
 import "../widgets/seat-dialog.js";
 import "../widgets/today-seats-dialog.js";
@@ -90,17 +88,14 @@ import {
   seatsAtFreeTable,
   seatsGuests,
   shownName,
-  shownUnder,
   spareSpot,
   tableSentence,
   withoutTodaysNames,
   type CarriedRevision,
 } from "../state/floor-today.js";
-import { paidWords, partyPaid, unsentText } from "../widgets/table-details-sheet.js";
 import type { SeatConfirmDetail } from "../widgets/seat-dialog.js";
 import {
   drawnGroupKey,
-  floorPartySummary,
   listedTables,
   mapTables,
   seatsFor,
@@ -119,27 +114,10 @@ import type {
 import type { BillEditExpected } from "../api/order-types.js";
 import { TABLE_REQUEST_LIMIT_MS, limited } from "../state/draft-sync.js";
 import { delayUntil, nextCountdownChange, reminderDueAt } from "../state/release-reminder.js";
-import {
-  fireBadgeWords,
-  mapLook,
-  nextMapJobMinute,
-  readyText,
-  reminderClock,
-} from "../state/floor-look.js";
-import { signalOf, tableWarning, type TableWarning } from "../state/table-signals.js";
-import { chipState, signalChipStyles } from "../widgets/signal-chips.js";
-import {
-  snoozeWarningDetail,
-  warningChip,
-  stepChipStyles,
-  warningCardStyles,
-} from "../widgets/step-chip.js";
-import {
-  byPrecedence,
-  lateBand,
-  tableStates,
-  type TableStateKind,
-} from "../state/table-precedence.js";
+import { fireBadgeWords, nextMapJobMinute, reminderClock } from "../state/floor-look.js";
+import { type TableWarning } from "../state/table-signals.js";
+import { signalChipStyles } from "../widgets/signal-chips.js";
+import { snoozeWarningDetail, stepChipStyles, warningCardStyles } from "../widgets/step-chip.js";
 import { helpAnchorStyles, helpBadge } from "../widgets/help-badge.js";
 
 import {
@@ -157,22 +135,9 @@ import {
   type FloorJobSettled,
 } from "../state/floor-job-actions.js";
 
-import {
-  WAITING,
-  type Waiting,
-  floorTableToken,
-  needsClearing,
-  shownPartyName,
-  RING_OF,
-  tableChips,
-} from "./floor-table-indicators.js";
+import { type Waiting, floorTableToken, needsClearing } from "./floor-table-indicators.js";
 
-type TodayAction = "leave-here" | "mark-moved";
-
-interface CardMark {
-  kind: TableStateKind | undefined;
-  mark: TemplateResult;
-}
+export type TodayAction = "leave-here" | "mark-moved";
 
 /** `poll` is the 15-second re-read; `zones` asks for the zones as well as the tables. */
 export interface FloorRefreshDetail {
@@ -2136,114 +2101,35 @@ export class TillFloorScreen extends LitElement {
     ></till-seat-dialog>`;
   }
 
-  /** The question a table that needs clearing or moving asks when it is tapped. */
   #waitingDialog(kind: Waiting): TemplateResult | typeof nothing {
-    const table = kind === "clear" ? this.clearing : this.moving;
-    if (table === null) return nothing;
-    const words = WAITING[kind];
-    const clear = kind === "clear";
-    const close = () => {
-      if (clear) this.clearing = null;
-      else this.moving = null;
-    };
-    return html`<wt-dialog
-      ${trackDialog()}
-      ?data-clear-dialog=${clear}
-      ?data-move-dialog=${!clear}
-      .open=${true}
-      .heading=${tableSentence(table, words.title, words.titleNamed)}
-      @wt-close=${close}
-    >
-      ${
-        !clear && this.#actsOn(kind)
-          ? helpBadge("help.floor.needs_moving", t("floor.needs_moving"), { slot: "help" })
-          : nothing
-      }
-      <p>${t(words.body)}</p>
-      <wt-button
-        slot="footer"
-        ?data-clear-cancel=${clear}
-        ?data-move-cancel=${!clear}
-        variant=${clear ? "secondary" : "ghost"}
-        @click=${close}
-      >
-        ${t("action.cancel")}
-      </wt-button>
-      ${
-        !clear && this.#actsOn(kind)
-          ? html`<wt-button
-              slot="footer"
-              data-leave-here
-              variant="secondary"
-              @click=${() => this.#leaveHere(table)}
-            >
-              ${t("floor.leave_here")}
-            </wt-button>`
-          : nothing
-      }
-      ${
-        this.#actsOn(kind)
-          ? html`<wt-button
-              slot="footer"
-              ?data-mark-cleared=${clear}
-              ?data-mark-moved=${!clear}
-              variant="primary"
-              @click=${() => this.#markWaiting(kind, table)}
-            >
-              ${t(words.action)}
-            </wt-button>`
-          : nothing
-      }
-    </wt-dialog>`;
+    return floorWaitingDialog(
+      kind,
+      kind === "clear" ? this.clearing : this.moving,
+      this.#actsOn(kind),
+      {
+        close: () => {
+          if (kind === "clear") this.clearing = null;
+          else this.moving = null;
+        },
+        leaveHere: (table) => this.#leaveHere(table),
+        markWaiting: (action, table) => this.#markWaiting(action, table),
+      },
+    );
   }
 
-  /** A button cannot hold a button, so a table needing clearing or moving is a plain box instead. */
-  #waitingCard(table: TableState, kind: Waiting): TemplateResult {
-    const words = WAITING[kind];
-    const clear = kind === "clear";
-    const sending = this.sendingToday.get(table.id);
-    return html`<div class="card state-${table.state} clearing" data-table=${table.id}>
-      <span class="card-head">${this.#cardName(table)} ${this.#seats(table)}</span>
-      <span class="occupancy" ?data-needs-clearing=${clear} ?data-needs-moving=${!clear}
-        >${t(words.state)}</span
-      >
-      ${
-        !clear && this.#actsOn(kind)
-          ? html`<wt-button
-              size="sm"
-              variant="secondary"
-              data-leave-here
-              .loading=${sending === "leave-here"}
-              .disabled=${sending !== undefined}
-              @click=${() => this.#leaveHere(table)}
-            >
-              ${t("floor.leave_here")}
-            </wt-button>`
-          : nothing
-      }
-      ${
-        this.#actsOn(kind)
-          ? html`<wt-button
-              size="sm"
-              variant="secondary"
-              ?data-mark-cleared=${clear}
-              ?data-mark-moved=${!clear}
-              data-floor-table=${table.id}
-              .loading=${!clear && sending === "mark-moved"}
-              .disabled=${!clear && sending !== undefined}
-              @click=${() => this.#markWaiting(kind, table)}
-            >
-              ${t(words.action)}
-            </wt-button>`
-          : html`<button
-              type="button"
-              class="card-open"
-              data-floor-table=${table.id}
-              aria-label=${`${this.#spokenName(table)}, ${t(words.state)}`}
-              @click=${() => this.#openTable(table)}
-            ></button>`
-      }
-    </div>`;
+  #card(table: TableState): TemplateResult {
+    return floorListCard(table, {
+      drawnAt: this.#drawnAt,
+      pendingAction: this.sendingToday.get(table.id),
+      canSnoozeWarnings: this.canSnoozeWarnings,
+      prefersReducedMotion: () => this.#prefersReducedMotion(),
+      fireDue: (shown) => this.#fireDue(shown),
+      actsOn: (kind) => this.#actsOn(kind),
+      open: (shown) => this.#openTable(shown),
+      leaveHere: (shown) => this.#leaveHere(shown),
+      markWaiting: (kind, shown) => this.#markWaiting(kind, shown),
+      snooze: (shown, warning) => this.#onWarningSnooze(shown, warning),
+    });
   }
 
   #actsOn(kind: Waiting): boolean {
@@ -2255,208 +2141,8 @@ export class TillFloorScreen extends LitElement {
     else this.#markMoved(table);
   }
 
-  /** What {@link #cardName} reads aloud. */
-  #spokenName(table: TableState): string {
-    const shown = shownUnder(table);
-    return shown === table.label ? shown : `${shown} ${table.label}`;
-  }
-
-  /** Today's name, with the saved name small after it when they differ. */
-  #cardName(table: TableState): TemplateResult {
-    const shown = shownUnder(table);
-    return html`<span
-      ><span class="label">${shown}</span>${
-        shown === table.label
-          ? nothing
-          : html` <span class="saved-label" data-saved-label>${table.label}</span>`
-      }</span
-    >`;
-  }
-
-  #seats(table: TableState): TemplateResult | typeof nothing {
-    const seats = seatsFor(table);
-    return seats !== null
-      ? html`<span class="capacity">${seats} ${t("floor.capacity")}</span>`
-      : nothing;
-  }
-
-  #card(table: TableState): TemplateResult {
-    if (needsClearing(table)) return this.#waitingCard(table, "clear");
-    if (needsMovingToday(table)) return this.#waitingCard(table, "move");
-    const states = tableStates(table, this.#drawnAt);
-    const top = states[0];
-    const ring =
-      states.map((kind) => RING_OF[kind]).find((r) => r !== undefined) ??
-      (mapLook([table], this.#drawnAt).outline === "waiting" ? "waiting" : null);
-    const moving = !this.#prefersReducedMotion();
-    const edge = top === "forgotten" && !moving ? " edge-forgotten" : "";
-    const calm = top === "held" || top === "nothing-needed" ? " calm" : "";
-    if (this.#snoozeOffered(table)) {
-      return html`<div
-        class="card state-${table.state}${edge}${calm} step-card"
-        data-table=${table.id}
-        data-top=${top ?? nothing}
-        @click=${() => this.#openTable(table)}
-      >
-        <button
-          type="button"
-          class="card-open"
-          data-card-open
-          data-floor-table=${table.id}
-          aria-label=${`${this.#spokenName(table)}, ${mapLook([table], this.#drawnAt).description}`}
-        ></button>
-        ${this.#cardBody(table, ring, moving, top)}
-      </div>`;
-    }
-    return html`<button
-      class="card state-${table.state}${edge}${calm}"
-      data-table=${table.id}
-      data-top=${top ?? nothing}
-      data-floor-table=${table.id}
-      @click=${() => this.#openTable(table)}
-    >
-      ${this.#cardBody(table, ring, moving, top)}
-    </button>`;
-  }
-
-  #cardBody(
-    table: TableState,
-    ring: FloorRing | null,
-    moving: boolean,
-    top: TableStateKind | undefined,
-  ): TemplateResult {
-    return html`${renderFloorRing(ring, moving)}
-      <span class="card-head">${this.#cardName(table)} ${this.#seats(table)}</span>
-      ${this.#partyName(table)} ${this.#occupancy(table)}
-      <span class="badges"
-        >${byPrecedence(this.#marks(table, top), (mark) => mark.kind).map(({ mark }) => mark)}</span
-      >`;
-  }
-
-  #snoozeOffered(table: TableState): TableWarning | undefined {
-    return this.canSnoozeWarnings && table.party !== null ? tableWarning(table.signals) : undefined;
-  }
-
   #onWarningSnooze(table: TableState, warning: TableWarning): void {
     this.#emit("table-warning-snooze", snoozeWarningDetail(table, warning));
-  }
-
-  #marks(table: TableState, top: TableStateKind | undefined): CardMark[] {
-    const marks: CardMark[] = [];
-    if (top === "nothing-needed") {
-      marks.push({
-        kind: "nothing-needed",
-        mark: html`<span class="calm-line" data-nothing-needed
-          ><wt-icon name="floor-check" size="sm"></wt-icon>${t("floor.nothing_needed")}</span
-        >`,
-      });
-    }
-    if (lateBand(table) === "forgotten") {
-      marks.push({
-        kind: "forgotten",
-        mark: html`<span class="badge forgotten" data-forgotten
-          ><wt-icon name="floor-timer" size="sm"></wt-icon>${t("floor.forgotten")}</span
-        >`,
-      });
-    }
-    if (this.#fireDue(table)) {
-      marks.push({
-        kind: "fire",
-        mark: html`<span class="badge fire-due" data-fire-due
-          ><wt-icon name="floor-fire" size="sm"></wt-icon
-          >${fireBadgeWords(table, this.#drawnAt)}</span
-        >`,
-      });
-    }
-    const hint = this.#hint(table);
-    if (hint !== null) marks.push(hint);
-    for (const draft of table.party?.unsentDrafts ?? []) {
-      marks.push({
-        kind: "not-sent",
-        mark: html`<span class="badge unsent" data-unsent
-          ><wt-icon name="floor-unsent" size="sm"></wt-icon>${unsentText(draft)}</span
-        >`,
-      });
-    }
-    if (table.nextReservation !== null) {
-      marks.push({
-        kind: "reserved",
-        mark: html`<span class="badge reserved" data-reserved
-          >${t("floor.reserved")} ${table.nextReservation.time}</span
-        >`,
-      });
-    }
-    const warning = this.#snoozeOffered(table);
-    for (const chip of tableChips(table, this.#drawnAt)) {
-      const kind = chipState(chip, table.signals);
-      if (warning !== undefined && chip.key === "table-warning") {
-        marks.push({
-          kind,
-          mark: warningChip(warning, this.#drawnAt, () => this.#onWarningSnooze(table, warning)),
-        });
-      } else marks.push({ kind, mark: renderFloorChips([chip])[0]! });
-    }
-    return marks;
-  }
-
-  #partyName(table: TableState): TemplateResult | typeof nothing {
-    const name = shownPartyName(table);
-    return name === undefined
-      ? nothing
-      : html`<span class="party-name" data-party-name>${name}</span>`;
-  }
-
-  #hint(table: TableState): CardMark | null {
-    if (table.readyToServe > 0) {
-      if (signalOf(table.signals, "ready") !== undefined) return null;
-      return {
-        kind: "ready",
-        mark: html`<span class="badge ready" data-ready>${readyText(table.readyToServe)}</span>`,
-      };
-    }
-    if (table.pendingToServe > 0) {
-      return {
-        kind: undefined,
-        mark: html`<wt-lozenge data-to-serve
-          >${table.pendingToServe} ${t("floor.to_serve")}</wt-lozenge
-        >`,
-      };
-    }
-    return null;
-  }
-
-  /** The switch is exhaustive over {@link TableState.state}, so a new occupancy state is a compile error
-   * here rather than a silently blank card. */
-  #occupancy(table: TableState): TemplateResult {
-    switch (table.state) {
-      case "open-tab": {
-        const total = table.party?.outstanding ?? table.tabTotal;
-        const party = floorPartySummary(table.party);
-        return html`<span class="occupancy tab-open">
-          ${
-            partyPaid(table)
-              ? html`<span class="paid" data-paid>${paidWords(table)}</span>`
-              : total === undefined || isZeroDecimal(decimal(total))
-                ? nothing
-                : html`<span class="total">${formatMoney(total, currentLocale())}</span>`
-          }
-          ${
-            table.hasOpenTab
-              ? html`<span class="lines"
-                  >${countText(table.tabLineCount!, "floor.line_count", "floor.line_count_one")}</span
-                >`
-              : nothing
-          }
-          ${party === "" ? nothing : html`<span class="party">${party}</span>`}
-        </span>`;
-      }
-      case "delivery-pending":
-        return html`<span class="occupancy delivery"
-          >${table.pendingDeliveries} ${t("floor.pending_delivery")}</span
-        >`;
-      case "free":
-        return html`<span class="occupancy free">${t("floor.free")}</span>`;
-    }
   }
 }
 
