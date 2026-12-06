@@ -15,7 +15,7 @@ to see all optional modules.
 
 ## Enable tips or a test account {#payment-settings}
 
-Open **Card readers** under **Hardware** and go to **Settings** below the table. Turn on
+Open **Card readers** under **Hardware** and go to **Settings**. Turn on
 **Offer tips at the till** and choose **Save**.
 
 On a Prepare box, configure your provider's test credentials in **Modules** first. In **Settings** on **Card readers**, turn on **Use card providers' test accounts** and choose **Save**.

@@ -56,7 +56,11 @@ import type {
 } from "../api/payments-api.js";
 import { guideHref } from "../help-guide.js";
 import { dashboardPath } from "../navigation.js";
-import { CARD_PROVIDERS_FROM_READERS_PATH } from "./modules-screen.js";
+import {
+  cardProviderNeeded,
+  cardProviderNeededStyles,
+  connectProviderButton,
+} from "./card-provider-needed.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { passwordVisibility, currentLocale, fill, t } from "../i18n/t.js";
@@ -217,6 +221,7 @@ export class PaymentsScreen extends LitElement {
     baseStyles,
     pageTitleStyles,
     titleRowStyles,
+    cardProviderNeededStyles,
     readerListStyles,
     pageToastStyles,
     css`
@@ -230,6 +235,11 @@ export class PaymentsScreen extends LitElement {
         color: var(--wt-color-primary-text);
       }
       h2 {
+        font-size: var(--wt-font-size-md);
+      }
+      .readers-empty-hint {
+        margin: 0;
+        color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-md);
       }
       .banner {
@@ -751,10 +761,21 @@ export class PaymentsScreen extends LitElement {
     return key ? tRaw(key) : providerId;
   }
 
-  readonly #retryReaders = () => {
+  readonly #retryReaders = () => void this.#retryReadersRead();
+
+  /** A read that finds no readers, while no provider is connected, puts the box in the table's
+   * place, taking a focused Try again with it. */
+  async #retryReadersRead(): Promise<void> {
+    const table = this.renderRoot.querySelector("wt-data-table");
+    const focused = table !== null && this.shadowRoot?.activeElement === table;
     this.readersLoadError = null;
-    void this.#load();
-  };
+    await this.#load();
+    await this.updateComplete;
+    if (focused && !table.isConnected && document.activeElement === document.body)
+      this.renderRoot
+        .querySelector<HTMLElement>("[data-test=card-provider-needed] [data-test=connect-provider]")
+        ?.focus();
+  }
 
   async #load(): Promise<void> {
     if (this.#readErrorShown) this.#showError(null);
@@ -764,6 +785,8 @@ export class PaymentsScreen extends LitElement {
     await Promise.allSettled([
       this.#listQueries.watch("listPaymentProviders", [], (providers) => {
         this.providers = providers;
+        if (this.choosingProvider && !providers.some(({ state }) => state === "connected"))
+          void this.#closeProviderChoice("connect-provider");
       }),
       this.#listQueries.watch("listReaderHolders", [], (rows) => {
         this.holders = new Map(rows.map((row) => [row.readerId, row]));
@@ -2123,14 +2146,35 @@ export class PaymentsScreen extends LitElement {
     else if (connected.length > 1) this.choosingProvider = true;
   }
 
-  #renderAddReader(): TemplateResult {
-    const loaded =
-      this.providers !== undefined && !this.#listQueries.failing("listPaymentProviders");
-    const connected = this.providers?.filter((provider) => provider.state === "connected") ?? [];
-    if (loaded && connected.length === 0)
-      return html`<a data-test="configure-providers" href=${CARD_PROVIDERS_FROM_READERS_PATH}
-        >${tRaw("modules.configure_providers")}</a
-      >`;
+  #providersLoaded(): boolean {
+    return this.providers !== undefined && !this.#listQueries.failing("listPaymentProviders");
+  }
+
+  #noProviderConnected(): boolean {
+    return (
+      this.#providersLoaded() && !this.providers!.some((provider) => provider.state === "connected")
+    );
+  }
+
+  /** Try again clears the error at once, but the slot stays failing until the new read answers. */
+  #readersRetrying(): boolean {
+    return this.readersLoadError === null && this.#readerQueries.failing("listReaders");
+  }
+
+  #needsCardProvider(): boolean {
+    return (
+      this.#noProviderConnected() &&
+      this.readers !== undefined &&
+      this.readersLoadError === null &&
+      !this.#readersRetrying() &&
+      this.readers.length === 0
+    );
+  }
+
+  #renderAddReader(): TemplateResult | typeof nothing {
+    const loaded = this.#providersLoaded();
+    if (this.#needsCardProvider()) return nothing;
+    if (this.#noProviderConnected()) return connectProviderButton("secondary");
     return html`<wt-button
       data-test="add-reader"
       variant=${!loaded || this.busy ? "secondary" : "primary"}
@@ -2148,7 +2192,7 @@ export class PaymentsScreen extends LitElement {
       heading=${t("payments.choose_provider")}
       @wt-close=${(event: Event) => {
         event.stopPropagation();
-        this.choosingProvider = false;
+        void this.#closeProviderChoice("add-reader");
       }}
     >
       <div class="reader-tools">
@@ -2166,18 +2210,23 @@ export class PaymentsScreen extends LitElement {
               >`,
           )}
       </div>
-      <p><a href=${CARD_PROVIDERS_FROM_READERS_PATH}>${tRaw("modules.configure_providers")}</a></p>
       <wt-form-actions slot="footer"
         ><wt-button
           slot="cancel"
           variant="secondary"
-          @click=${() => {
-            this.choosingProvider = false;
-          }}
+          @click=${() => void this.#closeProviderChoice("add-reader")}
           >${t("action.cancel")}</wt-button
         ></wt-form-actions
       >
     </wt-dialog>`;
+  }
+
+  /** Cancel and a live update remove the chooser without closing it, so the dialog hands no focus
+   * back. */
+  async #closeProviderChoice(focus: "add-reader" | "connect-provider"): Promise<void> {
+    this.choosingProvider = false;
+    await this.updateComplete;
+    this.renderRoot.querySelector<HTMLElement>(`[data-test=${focus}]`)?.focus();
   }
 
   #renderPairReader(): TemplateResult | typeof nothing {
@@ -2489,57 +2538,7 @@ export class PaymentsScreen extends LitElement {
           : nothing
       }
       ${errorText ? html`<p class="error" role="alert">${errorText}</p>` : nothing}
-      <section data-test="readers-section">
-        <wt-data-table
-          noMatchesMessage=${tableNoMatches()}
-          filterSearchPlaceholder=${t("categories.combobox_search")}
-          filterNoResultsLabel=${t("categories.combobox_no_results")}
-          filtersLabel=${t("table.filters")}
-          filteredColumnLabel=${t("table.filtered_column")}
-          filtersClearAllLabel=${t("table.filters_clear_all")}
-          filtersCloseLabel=${t("table.filters_close")}
-          aria-label=${t("nav.payments")}
-          ?searchable=${tools}
-          searchLabel=${t("payments.readers_search")}
-          viewKey=${tools ? "waitron.payments.readers.table" : nothing}
-          customiseColumnsLabel=${t("table.customise_columns")}
-          customiseLabel=${t("table.customise")}
-          restoreColumnsLabel=${t("table.restore_columns")}
-          doneLabel=${t("table.done")}
-          moveColumnLabel=${t("table.move_column")}
-          showColumnLabel=${t("table.show_column")}
-          hideColumnLabel=${t("table.hide_column")}
-          alwaysShownColumnLabel=${t("table.column_always_shown")}
-          lastShownColumnLabel=${t("table.column_last_shown")}
-          columnPositionLabel=${t("table.column_position")}
-          .rows=${this.readers ?? []}
-          .columns=${this.#readerColumns(tools)}
-          .rowKey=${(reader: ReaderRow) => reader.id}
-          .rowHref=${(reader: ReaderRow) => {
-            const view = this.#url.read("view");
-            const list = view === null ? "/payments" : `/payments/view/${encodePathSegment(view)}`;
-            return `${list}/reader/${encodePathSegment(reader.id)}`;
-          }}
-          .rowLinkDraggable=${false}
-          .rowClick=${(reader: ReaderRow, opener: HTMLElement) => {
-            if (!this.busy) void this.#editFromList(reader, opener);
-          }}
-          .rowClickLabel=${(reader: ReaderRow) => `${t("action.edit")}: ${reader.name}`}
-          .emptyMessage=${this.readers?.length ? tableNoMatches() : t("payments.readers_empty")}
-          .loading=${this.readers === undefined && this.readersLoadError === null}
-          .loadingMessage=${t("payments.readers_loading")}
-          .readError=${
-            this.readersLoadError === null
-              ? undefined
-              : { message: readersLoadMessage(this.readersLoadError), retry: this.#retryReaders }
-          }
-        ></wt-data-table>
-        ${
-          usesInheritedMark(this.readers ?? [])
-            ? inheritedNote(t("payments.reader_from_profile_note"))
-            : nothing
-        }
-      </section>
+      ${this.#needsCardProvider() ? cardProviderNeeded() : this.#renderReaderTable(tools)}
       <dashboard-payments-settings
         .api=${this.api}
         @payment-simulator-changed=${(event: CustomEvent<boolean>) => {
@@ -2587,6 +2586,70 @@ export class PaymentsScreen extends LitElement {
             })
       }
     `;
+  }
+
+  #renderReaderTable(tools: boolean): TemplateResult {
+    return html`<section data-test="readers-section">
+      <wt-data-table
+        noMatchesMessage=${tableNoMatches()}
+        filterSearchPlaceholder=${t("categories.combobox_search")}
+        filterNoResultsLabel=${t("categories.combobox_no_results")}
+        filtersLabel=${t("table.filters")}
+        filteredColumnLabel=${t("table.filtered_column")}
+        filtersClearAllLabel=${t("table.filters_clear_all")}
+        filtersCloseLabel=${t("table.filters_close")}
+        aria-label=${t("nav.payments")}
+        ?searchable=${tools}
+        searchLabel=${t("payments.readers_search")}
+        viewKey=${tools ? "waitron.payments.readers.table" : nothing}
+        customiseColumnsLabel=${t("table.customise_columns")}
+        customiseLabel=${t("table.customise")}
+        restoreColumnsLabel=${t("table.restore_columns")}
+        doneLabel=${t("table.done")}
+        moveColumnLabel=${t("table.move_column")}
+        showColumnLabel=${t("table.show_column")}
+        hideColumnLabel=${t("table.hide_column")}
+        alwaysShownColumnLabel=${t("table.column_always_shown")}
+        lastShownColumnLabel=${t("table.column_last_shown")}
+        columnPositionLabel=${t("table.column_position")}
+        .rows=${this.readers ?? []}
+        .columns=${this.#readerColumns(tools)}
+        .rowKey=${(reader: ReaderRow) => reader.id}
+        .rowHref=${(reader: ReaderRow) => {
+          const view = this.#url.read("view");
+          const list = view === null ? "/payments" : `/payments/view/${encodePathSegment(view)}`;
+          return `${list}/reader/${encodePathSegment(reader.id)}`;
+        }}
+        .rowLinkDraggable=${false}
+        .rowClick=${(reader: ReaderRow, opener: HTMLElement) => {
+          if (!this.busy) void this.#editFromList(reader, opener);
+        }}
+        .rowClickLabel=${(reader: ReaderRow) => `${t("action.edit")}: ${reader.name}`}
+        .emptyMessage=${this.readers?.length ? tableNoMatches() : t("payments.readers_empty")}
+        .loading=${
+          this.readersLoadError === null &&
+          (this.readers === undefined || (this.readers.length === 0 && this.#readersRetrying()))
+        }
+        .loadingMessage=${t("payments.readers_loading")}
+        .readError=${
+          this.readersLoadError === null
+            ? undefined
+            : { message: readersLoadMessage(this.readersLoadError), retry: this.#retryReaders }
+        }
+        >${
+          this.readers?.length === 0 && this.#providersLoaded() && !this.#noProviderConnected()
+            ? html`<p slot="empty-action" class="readers-empty-hint">
+                ${t("payments.readers_empty_hint")}
+              </p>`
+            : nothing
+        }</wt-data-table
+      >
+      ${
+        usesInheritedMark(this.readers ?? [])
+          ? inheritedNote(t("payments.reader_from_profile_note"))
+          : nothing
+      }
+    </section>`;
   }
 }
 

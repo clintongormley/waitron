@@ -1,5 +1,6 @@
 import { LiveData } from "@waitron/dashboard-kit";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { NavigationGuard } from "@waitron/ui";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page } from "vitest/browser";
 import type { DashboardApi } from "../api/client.js";
 import type { PaymentProviderRow, ReaderRow } from "../api/payments-api.js";
@@ -51,7 +52,6 @@ afterEach(() => {
 
 describe("Card readers tools", () => {
   it.each([
-    { readers: [], providers: [] },
     {
       readers: [reader],
       providers: [{ providerId: "acme", state: "not_connected" }],
@@ -59,6 +59,9 @@ describe("Card readers tools", () => {
   ])(
     "keeps reader controls and provider setup available without connected providers ($readers)",
     async ({ readers, providers }) => {
+      const guard = new NavigationGuard(window, { isDirty: () => false, request: vi.fn() });
+      onTestFinished(() => guard.dispose());
+      const write = vi.spyOn(guard, "write").mockResolvedValue("proceeded");
       const { el } = await mountWidget<PaymentsScreen>("dashboard-payments-screen", {
         api: api(readers, { listPaymentProviders: vi.fn().mockResolvedValue(providers) }),
         panels: [],
@@ -80,12 +83,297 @@ describe("Card readers tools", () => {
       expect(section.nextElementSibling).toBe(settings);
       expect(el.shadowRoot!.querySelector("h2")).toBeNull();
       expect(el.shadowRoot!.querySelector("[data-test=refresh-readers]")).toBeNull();
-      expect(
-        el.shadowRoot!.querySelector("[data-test=configure-providers]")?.getAttribute("href"),
-      ).toBe("/modules/view/card-providers/state/all/return-to/card-readers");
+      const connect = el.shadowRoot!.querySelector<HTMLElement>("[data-test=connect-provider]")!;
+      expect(connect.getAttribute("variant")).toBe("secondary");
+      expect(connect.textContent!.trim()).toBe("Connect a card provider");
+      expect(el.shadowRoot!.querySelector("[data-test=card-provider-needed]")).toBeNull();
       expect(el.shadowRoot!.querySelector("[data-test=add-reader]")).toBeNull();
+      connect.click();
+      expect(write).toHaveBeenCalledExactlyOnceWith(
+        "/modules/view/card-providers/state/all/return-to/card-readers",
+      );
     },
   );
+
+  it("puts one box in the table's place when no provider is connected and there are no readers", async () => {
+    const guard = new NavigationGuard(window, { isDirty: () => false, request: vi.fn() });
+    onTestFinished(() => guard.dispose());
+    const write = vi.spyOn(guard, "write").mockResolvedValue("proceeded");
+    const { el } = await mountWidget<PaymentsScreen>("dashboard-payments-screen", {
+      api: api([], {
+        listPaymentProviders: vi
+          .fn()
+          .mockResolvedValue([{ providerId: "acme", state: "not_connected" }]),
+      }),
+      panels: [],
+    });
+    const root = el.shadowRoot!;
+    await vi.waitFor(() =>
+      expect(root.querySelector("[data-test=card-provider-needed]")).not.toBeNull(),
+    );
+    const region = page.getByRole("region", { name: "Connect your card provider first" });
+    expect(region.elements()).toHaveLength(1);
+    const box = root.querySelector("[data-test=card-provider-needed]")!;
+    const heading = box.querySelector("h2")!;
+    expect(heading.textContent!.trim()).toBe("Connect your card provider first");
+    expect(heading.slot).toBe("header");
+    const body = box.querySelector("p")!;
+    const probe = document.createElement("span");
+    probe.style.fontSize = "var(--wt-font-size-lg)";
+    probe.style.fontWeight = "var(--wt-font-weight-bold)";
+    body.append(probe);
+    const style = getComputedStyle(heading);
+    expect(style.color).toBe(getComputedStyle(body).color);
+    expect(style.fontSize).toBe(getComputedStyle(probe).fontSize);
+    expect(style.fontWeight).toBe(getComputedStyle(probe).fontWeight);
+    probe.remove();
+    expect(box.querySelector("p")?.textContent?.trim()).toBe(
+      "Card readers take card payments at the till. Connect your SumUp or Stripe account, then come back here to add your readers.",
+    );
+    const connect = box.querySelector<HTMLElement>("[data-test=connect-provider]")!;
+    expect(connect.getAttribute("variant")).toBe("primary");
+    expect(connect.textContent!.trim()).toBe("Connect a card provider");
+    expect(root.querySelector("wt-data-table")).toBeNull();
+    expect(root.querySelector("[data-test=add-reader]")).toBeNull();
+    expect(root.querySelector("dashboard-payments-settings")).not.toBeNull();
+    expect(root.querySelector("dashboard-other-card-machines")).not.toBeNull();
+    connect.click();
+    expect(write).toHaveBeenCalledExactlyOnceWith(
+      "/modules/view/card-providers/state/all/return-to/card-readers",
+    );
+  });
+
+  it("keeps the table, not the box, while the reader read is pending and after it fails", async () => {
+    let reject!: (reason: unknown) => void;
+    const { el } = await mountWidget<PaymentsScreen>("dashboard-payments-screen", {
+      api: api([], {
+        listReaders: vi.fn(
+          () =>
+            new Promise<ReaderRow[]>((_resolve, no) => {
+              reject = no;
+            }),
+        ),
+      }),
+      panels: [],
+    });
+    const root = el.shadowRoot!;
+    const table = () => root.querySelector("wt-data-table");
+    await vi.waitFor(() =>
+      expect(table()?.shadowRoot?.querySelector(".table-loading")).toBeInstanceOf(HTMLElement),
+    );
+    await vi.waitFor(() =>
+      expect(root.querySelector("[data-test=connect-provider]")).not.toBeNull(),
+    );
+    expect(root.querySelector("[data-test=card-provider-needed]")).toBeNull();
+    expect(table()).not.toBeNull();
+    reject({ code: "server.internal" });
+    await vi.waitFor(() =>
+      expect(table()?.shadowRoot?.querySelector("[data-first-read-retry]")).toBeInstanceOf(
+        HTMLElement,
+      ),
+    );
+    expect(root.querySelector("[data-test=card-provider-needed]")).toBeNull();
+  });
+
+  it("keeps the table, not the box, while Try again reads an empty list again", async () => {
+    const liveData = new LiveData();
+    let answer!: (rows: ReaderRow[]) => void;
+    const listReaders = vi
+      .fn()
+      .mockResolvedValueOnce([])
+      .mockRejectedValueOnce({ code: "connection.failed" })
+      .mockImplementationOnce(
+        () =>
+          new Promise<ReaderRow[]>((resolve) => {
+            answer = resolve;
+          }),
+      );
+    const { el } = await mountWidget<PaymentsScreen>("dashboard-payments-screen", {
+      api: api([], { liveData, listReaders } as Partial<DashboardApi>),
+      panels: [],
+    });
+    const root = el.shadowRoot!;
+    const box = () => root.querySelector("[data-test=card-provider-needed]");
+    const table = () => root.querySelector("wt-data-table");
+    await vi.waitFor(() => expect(box()).toBeInstanceOf(HTMLElement));
+    liveData.refresh();
+    await vi.waitFor(() =>
+      expect(table()?.shadowRoot?.querySelector("[data-first-read-retry]")).toBeInstanceOf(
+        HTMLElement,
+      ),
+    );
+    expect(box()).toBeNull();
+    table()!.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+    await vi.waitFor(() => expect(listReaders).toHaveBeenCalledTimes(3));
+    await el.updateComplete;
+    expect(box()).toBeNull();
+    await table()!.updateComplete;
+    expect(table()!.shadowRoot!.querySelector(".table-loading")).toBeInstanceOf(HTMLElement);
+    expect(table()!.shadowRoot!.querySelector(".empty")).toBeNull();
+    answer([]);
+    await vi.waitFor(() => expect(box()).toBeInstanceOf(HTMLElement));
+    expect(table()).toBeNull();
+  });
+
+  it("closes the provider choice, focusing Connect a card provider, once no provider is connected", async () => {
+    const liveData = new LiveData();
+    const listPaymentProviders = vi
+      .fn()
+      .mockResolvedValueOnce([
+        { providerId: "acme", state: "connected" },
+        { providerId: "zeta", state: "connected" },
+      ])
+      .mockResolvedValue([
+        { providerId: "acme", state: "not_connected" },
+        { providerId: "zeta", state: "not_connected" },
+      ]);
+    const { el } = await mountWidget<PaymentsScreen>("dashboard-payments-screen", {
+      api: api([], { liveData, listPaymentProviders } as Partial<DashboardApi>),
+      panels: [],
+    });
+    const root = el.shadowRoot!;
+    await vi.waitFor(() =>
+      expect(
+        root
+          .querySelector("[data-test=add-reader]")
+          ?.shadowRoot?.querySelector<HTMLButtonElement>("button")?.disabled,
+      ).toBe(false),
+    );
+    root.querySelector<HTMLElement>("[data-test=add-reader]")!.click();
+    await vi.waitFor(() =>
+      expect(root.querySelector("[data-test=choose-reader-provider]")).toBeInstanceOf(HTMLElement),
+    );
+    liveData.refresh();
+    await vi.waitFor(() =>
+      expect(root.querySelector("[data-test=card-provider-needed]")).toBeInstanceOf(HTMLElement),
+    );
+    await vi.waitFor(() =>
+      expect(root.querySelector("[data-test=choose-reader-provider]")).toBeNull(),
+    );
+    const connect = root.querySelector<HTMLElement>(
+      "[data-test=card-provider-needed] [data-test=connect-provider]",
+    )!;
+    await vi.waitFor(() => expect(root.activeElement).toBe(connect));
+  });
+
+  it("keeps the provider choice open, with the one choice left, when a second provider disconnects", async () => {
+    const liveData = new LiveData();
+    const listPaymentProviders = vi
+      .fn()
+      .mockResolvedValueOnce([
+        { providerId: "acme", state: "connected" },
+        { providerId: "zeta", state: "connected" },
+      ])
+      .mockResolvedValue([
+        { providerId: "acme", state: "connected" },
+        { providerId: "zeta", state: "not_connected" },
+      ]);
+    const { el } = await mountWidget<PaymentsScreen>("dashboard-payments-screen", {
+      api: api([], { liveData, listPaymentProviders } as Partial<DashboardApi>),
+      panels: [],
+    });
+    const root = el.shadowRoot!;
+    await vi.waitFor(() =>
+      expect(
+        root
+          .querySelector("[data-test=add-reader]")
+          ?.shadowRoot?.querySelector<HTMLButtonElement>("button")?.disabled,
+      ).toBe(false),
+    );
+    root.querySelector<HTMLElement>("[data-test=add-reader]")!.click();
+    const choice = () => root.querySelector("[data-test=choose-reader-provider]");
+    await vi.waitFor(() =>
+      expect(choice()?.querySelector("[data-test=add-reader-zeta]")).toBeInstanceOf(HTMLElement),
+    );
+    liveData.refresh();
+    await vi.waitFor(() => expect(listPaymentProviders).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() =>
+      expect(choice()?.querySelector("[data-test=add-reader-zeta]")).toBeNull(),
+    );
+    expect(choice()).toBeInstanceOf(HTMLElement);
+    expect(
+      [...choice()!.querySelectorAll("[data-test^=add-reader-]")].map((button) =>
+        button.getAttribute("data-test"),
+      ),
+    ).toEqual(["add-reader-acme"]);
+  });
+
+  it.each([
+    { focus: "on Try again", expected: "connect" },
+    { focus: "nowhere", expected: "nothing" },
+    { focus: "moved to the title while the read was open", expected: "title" },
+  ] as const)(
+    "focuses $expected when Try again finds no readers, with focus $focus",
+    async ({ focus, expected }) => {
+      const liveData = new LiveData();
+      let answer!: (rows: ReaderRow[]) => void;
+      const listReaders = vi
+        .fn()
+        .mockResolvedValueOnce([])
+        .mockRejectedValueOnce({ code: "connection.failed" })
+        .mockImplementationOnce(
+          () =>
+            new Promise<ReaderRow[]>((resolve) => {
+              answer = resolve;
+            }),
+        );
+      const { el } = await mountWidget<PaymentsScreen>("dashboard-payments-screen", {
+        api: api([], { liveData, listReaders } as Partial<DashboardApi>),
+        panels: [],
+      });
+      const root = el.shadowRoot!;
+      const box = () => root.querySelector("[data-test=card-provider-needed]");
+      await vi.waitFor(() => expect(box()).toBeInstanceOf(HTMLElement));
+      liveData.refresh();
+      const retry = () =>
+        root
+          .querySelector("wt-data-table")
+          ?.shadowRoot?.querySelector<HTMLElement>("[data-first-read-retry]");
+      await vi.waitFor(() => expect(retry()).toBeInstanceOf(HTMLElement));
+      if (focus !== "nowhere") retry()!.focus();
+      retry()!.click();
+      await vi.waitFor(() => expect(listReaders).toHaveBeenCalledTimes(3));
+      const title = root.querySelector<HTMLElement>("h1")!;
+      if (focus === "moved to the title while the read was open") title.focus();
+      answer([]);
+      await vi.waitFor(() => expect(box()).toBeInstanceOf(HTMLElement));
+      const connect = box()!.querySelector<HTMLElement>("[data-test=connect-provider]")!;
+      if (expected === "connect") await vi.waitFor(() => expect(root.activeElement).toBe(connect));
+      else {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        expect(root.activeElement).toBe(expected === "title" ? title : null);
+      }
+    },
+  );
+
+  it("says there are no readers yet, with Add beside the title, once a provider is connected", async () => {
+    const { el } = await mountWidget<PaymentsScreen>("dashboard-payments-screen", {
+      api: api([], {
+        listPaymentProviders: vi
+          .fn()
+          .mockResolvedValue([{ providerId: "acme", state: "connected" }]),
+      }),
+      panels: [],
+    });
+    const root = el.shadowRoot!;
+    await vi.waitFor(() =>
+      expect(
+        root
+          .querySelector("[data-test=add-reader]")
+          ?.shadowRoot?.querySelector<HTMLButtonElement>("button")?.disabled,
+      ).toBe(false),
+    );
+    const table = root.querySelector("wt-data-table")!;
+    await vi.waitFor(() =>
+      expect(table.shadowRoot!.querySelector(".empty")?.textContent).toContain(
+        "No card readers yet.",
+      ),
+    );
+    const hint = table.querySelector("[slot=empty-action]");
+    expect(hint?.textContent?.trim()).toBe("Press Add a card reader to pair your first one.");
+    expect(root.querySelector("[data-test=card-provider-needed]")).toBeNull();
+    expect(root.querySelector("[data-test=connect-provider]")).toBeNull();
+  });
 });
 
 const readerReads = [
@@ -158,14 +446,14 @@ it("opens discovery from the top Add a card reader for the only connected provid
     add.compareDocumentPosition(root.querySelector("wt-data-table")!) &
       Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();
-  expect(root.querySelector("[data-test=configure-providers]")).toBeNull();
+  expect(root.querySelector("[data-test=connect-provider]")).toBeNull();
   add.click();
   await vi.waitFor(() => expect(root.querySelector("[data-test=reader-discovery]")).not.toBeNull());
   expect(client.availableReaders).toHaveBeenCalledExactlyOnceWith("acme");
   expect(root.querySelector("[data-test=choose-reader-provider]")).toBeNull();
 });
 
-it("asks which connected provider to discover and keeps provider setup in that choice", async () => {
+it("asks which connected provider to discover", async () => {
   const client = api([], {
     listPaymentProviders: vi
       .fn()
@@ -193,13 +481,43 @@ it("asks which connected provider to discover and keeps provider setup in that c
   expect(choice).not.toBeNull();
   expect(client.availableReaders).not.toHaveBeenCalled();
   expect(choice.querySelector("[data-test=add-reader-other]")).toBeNull();
-  expect(choice.querySelector("a")?.getAttribute("href")).toBe(
-    "/modules/view/card-providers/state/all/return-to/card-readers",
-  );
+  expect(choice.querySelector("a")).toBeNull();
   choice.querySelector<HTMLElement>("[data-test=add-reader-zeta]")!.click();
   await vi.waitFor(() => expect(root.querySelector("[data-test=reader-discovery]")).not.toBeNull());
   expect(client.availableReaders).toHaveBeenCalledExactlyOnceWith("zeta");
   expect(root.querySelector("[data-test=choose-reader-provider]")).toBeNull();
+});
+
+it("returns focus to Add a card reader when the provider choice is cancelled", async () => {
+  const { el } = await mountWidget<PaymentsScreen>("dashboard-payments-screen", {
+    api: api([], {
+      listPaymentProviders: vi
+        .fn()
+        .mockResolvedValue([connected, { ...connected, providerId: "zeta" }]),
+    }),
+    panels: [],
+  });
+  const root = el.shadowRoot!;
+  await vi.waitFor(() =>
+    expect(
+      root
+        .querySelector("[data-test=add-reader]")
+        ?.shadowRoot?.querySelector<HTMLButtonElement>("button")?.disabled,
+    ).toBe(false),
+  );
+  const add = root.querySelector<HTMLElement>("[data-test=add-reader]")!;
+  add.focus();
+  add.click();
+  await vi.waitFor(() =>
+    expect(root.querySelector("[data-test=choose-reader-provider]")).toBeInstanceOf(HTMLElement),
+  );
+  root
+    .querySelector<HTMLElement>("[data-test=choose-reader-provider] wt-button[slot=cancel]")!
+    .click();
+  await vi.waitFor(() =>
+    expect(root.querySelector("[data-test=choose-reader-provider]")).toBeNull(),
+  );
+  await vi.waitFor(() => expect(root.activeElement).toBe(add));
 });
 
 it("keeps Add unavailable while the provider read is pending or failed, without claiming there are no providers", async () => {
@@ -223,11 +541,11 @@ it("keeps Add unavailable while the provider read is pending or failed, without 
       .querySelector("[data-test=add-reader]")
       ?.shadowRoot?.querySelector<HTMLButtonElement>("button");
   expect(add()?.disabled).toBe(true);
-  expect(root.querySelector("[data-test=configure-providers]")).toBeNull();
+  expect(root.querySelector("[data-test=connect-provider]")).toBeNull();
   reject({ code: "server.internal" });
   await vi.waitFor(() => expect(root.querySelector("[role=alert]")).not.toBeNull());
   expect(add()?.disabled).toBe(true);
-  expect(root.querySelector("[data-test=configure-providers]")).toBeNull();
+  expect(root.querySelector("[data-test=connect-provider]")).toBeNull();
   expect(client.availableReaders).not.toHaveBeenCalled();
 });
 

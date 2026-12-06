@@ -3806,6 +3806,11 @@ export const en = {
   "payments.add_reader": "Add a card reader",
   "payments.choose_provider": "Choose a card provider",
   "payments.readers_empty": "No card readers yet.",
+  "payments.readers_empty_hint": "Press Add a card reader to pair your first one.",
+  "payments.connect_provider_title": "Connect your card provider first",
+  "payments.connect_provider_body":
+    "Card readers take card payments at the till. Connect your SumUp or Stripe account, then come back here to add your readers.",
+  "payments.connect_provider": "Connect a card provider",
   "payments.reader_unavailable": "Unavailable",
   "payments.reader_unpaired": "Unpaired",
   "payments.reader_retained": "Saved name and print settings",
@@ -9223,6 +9228,11 @@ export const es: Record<StringKey, string> = {
   "payments.add_reader": "Añadir un lector de tarjetas",
   "payments.choose_provider": "Elige un proveedor de tarjetas",
   "payments.readers_empty": "Todavía no hay lectores de tarjetas.",
+  "payments.readers_empty_hint": "Pulsa Añadir un lector de tarjetas para vincular el primero.",
+  "payments.connect_provider_title": "Conecta primero tu proveedor de tarjetas",
+  "payments.connect_provider_body":
+    "Los lectores de tarjetas cobran los pagos con tarjeta en la caja. Conecta tu cuenta de SumUp o Stripe y vuelve aquí para añadir tus lectores.",
+  "payments.connect_provider": "Conectar un proveedor de tarjetas",
   "payments.reader_unavailable": "No disponible",
   "payments.reader_unpaired": "Sin vincular",
   "payments.reader_retained": "Nombre y ajustes de impresión guardados",

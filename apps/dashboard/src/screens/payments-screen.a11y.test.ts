@@ -230,6 +230,29 @@ describe.each(["light", "dark"] as const)("payments-screen a11y (%s theme)", (th
     },
   );
 
+  it.each(["en", "es-ES"])(
+    "renders the first visit, with no card provider and no readers, accessibly (%s)",
+    async (locale) => {
+      setLocale(locale);
+      const { el, host } = await mountWidget<PaymentsScreen>(
+        "dashboard-payments-screen",
+        {
+          api: stubApi({
+            listPaymentProviders: vi.fn().mockResolvedValue([]),
+            listReaders: vi.fn().mockResolvedValue([]),
+          }),
+          panels: PANELS,
+        },
+        theme,
+      );
+      await vi.waitFor(() =>
+        expect(el.shadowRoot!.querySelector("[data-test=card-provider-needed]")).not.toBeNull(),
+      );
+      await flush(el);
+      await expectNoA11yViolations(host);
+    },
+  );
+
   it("renders the readers and Add a card reader accessibly", async () => {
     const { el, host } = await mountWidget<PaymentsScreen>(
       "dashboard-payments-screen",

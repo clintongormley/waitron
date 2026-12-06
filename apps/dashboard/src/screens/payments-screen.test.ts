@@ -304,7 +304,7 @@ describe("payments-screen", () => {
     expect(q(el, "[data-test=provider-state-zeta]")).toBeNull();
     expect(q(el, "[data-test=fake-connect-zeta]")).toBeNull();
     expect(q(el, "[data-test=disconnect-acme]")).toBeNull();
-    expect(q(el, "a[data-test=configure-providers]")).toBeNull();
+    expect(q(el, "[data-test=connect-provider]")).toBeNull();
   });
 
   it("names the provider choices from the registered catalogue", async () => {
@@ -1134,8 +1134,8 @@ describe("payments-screen remaining edges", () => {
   it("offers provider setup when no payment provider is connected", async () => {
     const { el } = await mount(stubApi({ listPaymentProviders: vi.fn().mockResolvedValue([]) }));
 
-    expect(q(el, "a[data-test=configure-providers]")?.getAttribute("href")).toBe(
-      "/modules/view/card-providers/state/all/return-to/card-readers",
+    expect(q(el, "[data-test=connect-provider]")?.textContent?.trim()).toBe(
+      "Connect a card provider",
     );
     expect(q(el, "[data-test=add-reader]")).toBeNull();
     expect(q(el, ".providers")).toBeNull();
@@ -3011,6 +3011,32 @@ describe("the readers list while it loads and when it cannot load", () => {
     ).toBeTruthy();
     expect(inTable(el, "[data-test=edit-r-1]")).not.toBeNull();
     expect(pageAlert(el)).toBeNull();
+  });
+
+  it("keeps the rows in place while Try again reads the list again", async () => {
+    const api = liveApi();
+    const { el } = await mount(api);
+    await vi.waitFor(() => expect(readerRows(el)).toBe(READERS.length));
+    let answer!: (rows: ReaderRow[]) => void;
+    vi.mocked(api.listReaders)
+      .mockRejectedValueOnce({ code: "connection.failed" })
+      .mockImplementationOnce(
+        () =>
+          new Promise<ReaderRow[]>((resolve) => {
+            answer = resolve;
+          }),
+      );
+    api.liveData.refresh();
+    await vi.waitFor(() => expect(failBox(el)).toBeInstanceOf(HTMLElement));
+    failBox(el)!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+    await vi.waitFor(() => expect(api.listReaders).toHaveBeenCalledTimes(3));
+    await el.updateComplete;
+    await el.shadowRoot!.querySelector("wt-data-table")!.updateComplete;
+    expect(loadBox(el)).toBeNull();
+    expect(readerRows(el)).toBe(READERS.length);
+    answer(READERS);
+    await vi.waitFor(() => expect(failBox(el)).toBeNull());
+    expect(readerRows(el)).toBe(READERS.length);
   });
 
   it("keeps another list's failure in the page alert while the readers' failure stays in its notice", async () => {
