@@ -2259,7 +2259,7 @@ describe("till-app: service cancellation consent", () => {
     expect(cancelDialog(el)).toBeNull();
   });
 
-  it("retries a failed inline reason read without sending a cancellation or losing its choice", async () => {
+  it("retries a failed reasons read without sending a cancellation or losing its choice", async () => {
     const methods = apiFor();
     const reasons = vi
       .fn()
@@ -2316,7 +2316,7 @@ describe("till-app: service cancellation consent", () => {
     expect(methods.cancelItem).not.toHaveBeenCalled();
   });
 
-  it("places a charged cancellation's server reason refusal on the inline reason field", async () => {
+  it("shows a charged cancellation's server reason refusal on the few-words step it was sent from, its confirm still usable", async () => {
     const methods = apiFor(consent(), {
       cancelItem: vi.fn().mockRejectedValue({ code: "adjustment_reason.not_found" }),
     });
