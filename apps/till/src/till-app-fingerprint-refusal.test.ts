@@ -198,9 +198,9 @@ it.each(["en-GB", "es-ES"])("keeps a refused cancellation in its dialog in %s", 
   const { el } = await mount(locale, { ...cancellationStubs(), cancelItem: write });
   const screen = await openTable(el);
   await cancelThroughDialog(el, screen, "line-1", () => flush(el));
-  const editor = el.shadowRoot!.querySelector("till-cancel-item-dialog")!;
+  const editor = el.shadowRoot!.querySelector("till-cancel-sheet")!;
   await editor.updateComplete;
-  expect(editor.shadowRoot!.querySelector("wt-form-actions")!.error).toBe(
+  expect(editor.shadowRoot!.querySelector("wt-step-sheet")!.message).toBe(
     codeMessage(refusal.code),
   );
   expect(write).toHaveBeenCalledOnce();

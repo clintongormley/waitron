@@ -126,9 +126,9 @@ pregunta **¿La cocina ya lo ha empezado?**, y **Aún no se ha empezado** lo dev
 pedido** igual. **Empezado**, o un plato que la estación ya muestra empezado, dice que la cocina ya
 lo ha empezado. Consulta con la cocina y elige **La cocina puede cambiarlo** para abrir **Cambiar
 plato**, donde el plato conserva el precio al que se vendió: cámbialo y pulsa **Cambiar plato**, y
-la estación recibe el cambio. O elige **Cancelarlo en su lugar…** para abrir **Cancelar plato**. Una fila
-de platos iguales cambia entera. Para quitar uno o varios platos
-enviados de la cuenta, usa **Cancelar…**.
+la estación recibe el cambio. O elige **Cancelarlo en su lugar…** para abrir la [hoja
+**Cancelar**](table-service.md#cancel-sent-dish). Una fila de platos iguales cambia entera. Para
+quitar uno o varios platos enviados de la cuenta, usa **Cancelar…**, que abre la misma hoja.
 
 Elige **Deshabilitar** en la ventana de confirmación para apagar la lista y conservar sus vínculos
 con los productos. Para volver a usarla, enciende **Activa** en el editor y guarda. Corrige los

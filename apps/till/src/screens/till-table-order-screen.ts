@@ -40,6 +40,11 @@ import { nutritionDietLabels } from "../diet-labels.js";
 import type { LineNutrition } from "../api/kitchen-api.js";
 import type { DiningChoice, ZoneDining } from "../api/menu-api.js";
 import type { BillEditExpected } from "../api/order-types.js";
+import type {
+  FireGroupDetail,
+  ReorderGroupsDetail,
+  ServeLinesDetail,
+} from "./table-service-details.js";
 import "../widgets/order-kitchen-note.js";
 import type { SaveKitchenNoteDetail } from "../widgets/order-kitchen-note.js";
 import { servicePeriod, zoneClosed } from "../widgets/service-period.js";
@@ -190,6 +195,7 @@ import {
   isStarted,
   lineAdjustTarget,
   rowAdjustTarget,
+  cancelAmounts,
   listedGross,
   tabLineGross,
 } from "../state/adjust-target.js";
@@ -466,37 +472,6 @@ function sameActionDraft(a: ActionDraft, b: ActionDraft): boolean {
 
 const NO_SPLIT_PICKS: SplitPicks = { whole: new Set(), picks: new Map() };
 
-/** `fire-group`: a held group the waiter confirmed firing. */
-export interface FireGroupDetail {
-  groupId: string;
-}
-
-/** `reorder-groups`: every held group of the party, in the order they are to go. */
-export interface ReorderGroupsDetail {
-  heldGroupIds: string[];
-}
-
-/** `move-group-line`: a whole held line into another held group, or a new one at the end. */
-export interface MoveGroupLineDetail {
-  expectedEdits: BillEditExpected[] | null;
-  lineId: string;
-  quantity: string;
-  target: { groupId: string } | "new";
-}
-
-/** `split-group-line`: a held line of `quantity` units, to be made one row per unit in its group. */
-export interface SplitGroupLineDetail {
-  lineId: string;
-  groupId: string;
-  quantity: string;
-}
-
-/** `serve-lines` and `unserve-lines`: how much of each of the party's rows this press marks served,
- * or takes back. */
-export interface ServeLinesDetail {
-  items: { lineId: string; quantity: string }[];
-}
-
 function namesCustomer(bill: PartyBill): boolean {
   return (bill.recipient ?? null) !== null;
 }
@@ -509,22 +484,6 @@ export type MealEndShown =
 export interface MealEndDeclinedDetail {
   workingOrderId: string;
   pressNumber: number;
-}
-
-/** `serve-group`: every row of a fired group, marked served. */
-export interface ServeGroupDetail {
-  groupId: string;
-}
-
-/** `snooze-group`: the waiting group's release reminder, put off by `minutes`. */
-export interface SnoozeGroupDetail {
-  groupId: string;
-  minutes: number;
-}
-
-/** `unsnooze-group`: the waiting group's snooze cleared, so its reminder falls due at its own time. */
-export interface UnsnoozeGroupDetail {
-  groupId: string;
 }
 
 export interface AdjustDetail {
@@ -892,6 +851,10 @@ export class TillTableOrderScreen extends LitElement {
   }
   get orderSheetInsets() {
     return orderSheetInsets(this.wide ? this.renderRoot.querySelector("[data-draft-pane]") : null);
+  }
+  /** The order's Pay and Send, which a tall sheet stays above. */
+  get footBar(): Element | null {
+    return this.renderRoot.querySelector("[data-order-foot-bar]");
   }
   readonly #readOrderSheetInsets = () => this.orderSheetInsets;
   /** Below that width, which of browsing and the order is shown. */
@@ -2696,6 +2659,7 @@ export class TillTableOrderScreen extends LitElement {
         .billLabels=${new Map(bills.map((bill) => [bill.workingOrderId, billLabel(bill)]))}
         .discounts=${this.#discounts()}
         .busy=${this.busy || this.groupCommandBusy || this.currentOrdersUnread}
+        .floor=${this.footBar}
         .holdOpenLineId=${
           // The app's command ends a render after its answer, which must not close the sheet.
           this.#change.of(this.sentLinePending) ? this.sentLinePending!.info.lineId : undefined
@@ -3197,13 +3161,20 @@ export class TillTableOrderScreen extends LitElement {
       this.#dispatch("fire-held-line", { lineId: slice.row.lineId, ...lineIds });
     else if (action === "comp")
       this.#dispatch("adjust", { kind: "comp", target: this.#sentCompTarget(members)! });
-    else if (action === "void")
+    else if (action === "void") {
+      const dishes = members.map((member) => this.#sentOrderLine(member));
+      const bill = this.#shownBill;
       this.#dispatch("cancel-item", {
         lineId: slice.row.lineId,
         ...lineIds,
         ...(started ? { preparationStarted: true } : {}),
+        // Without the bill's summary at the lines' revision, its discounts and set menus are
+        // unknown.
+        ...(bill?.revision === this.revision && dishes.every((dish) => dish !== undefined)
+          ? { amounts: cancelAmounts(dishes, this.lines, bill) }
+          : {}),
       } satisfies CancelItemDetail);
-    else {
+    } else {
       this.sentStationAsking = pending;
       this.#dispatch("move-station", {
         workingOrderId: slice.row.workingOrderId,
@@ -3432,7 +3403,9 @@ export class TillTableOrderScreen extends LitElement {
                   variant="secondary"
                   data-sent-change-void
                   ?disabled=${disabled}
-                  @click=${() => this.#actOnSentLine(pending, "void-kitchen-started")}
+                  @click=${() =>
+                    // A total below what was sent cannot be saved; Cancel… is the way on from it.
+                    this.#actOnSentLine(pending, "void-kitchen-started", true)}
                   >${t("table.void_line")}</wt-button
                 ></till-modifier-picker
               >`,

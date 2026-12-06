@@ -12,6 +12,9 @@ import { trimQuantity } from "../widgets/dish-format.js";
 import { portionLineFacts } from "./portion-groups.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import type { AdjustTarget } from "../widgets/adjustment-dialog.js";
+import type { PartyBill } from "../api/floor-api.js";
+import type { CancelAmounts, CancelPrice } from "./cancel-answers.js";
+import { sentMenuDishes } from "./set-menus.js";
 import type { StoredLines } from "../widgets/basket.js";
 import type { WorkingOrderStore } from "./working-order.js";
 
@@ -77,10 +80,9 @@ export function lineAdjustTarget(
   line: TabLine,
   lines: readonly TabLine[],
   name: string,
-  gross: (row: TabLine) => Decimal = tabLineGross,
 ): AdjustTarget {
   const extras = lines.filter((row) => row.parentLineNo === line.lineNo);
-  const total = toScale(sumDecimals([line, ...extras].map(gross)), MONEY_SCALE);
+  const total = toScale(sumDecimals([line, ...extras].map(tabLineGross)), MONEY_SCALE);
   const isExtra = (line.parentLineNo ?? null) !== null;
   const dish = isExtra ? lines.find((row) => row.lineNo === line.parentLineNo) : undefined;
   return {
@@ -96,6 +98,29 @@ export function lineAdjustTarget(
     ...((line.unitPrecision ?? 0) > 0 ? { weighed: true } : {}),
     ...(isExtra ? { extra: true } : {}),
     ...(isExtra && (line.firedAt !== null || dish?.firedAt != null) ? { kitchenTold: true } : {}),
+  };
+}
+
+/** What the bill holds for a dish or a row of portions (`dishes`), each with its extras. */
+export function cancelPrice(dishes: readonly TabLine[], lines: readonly TabLine[]): CancelPrice {
+  return {
+    totals: Object.fromEntries(
+      dishes.map((dish) => [dish.id, lineAdjustTarget(dish, lines, "").total]),
+    ),
+    quantity: dishes.length > 1 ? String(dishes.length) : dishes[0]!.quantity,
+  };
+}
+
+/** What the Cancel sheet's answers work their amounts out from, for `dishes` on `bill`. */
+export function cancelAmounts(
+  dishes: readonly TabLine[],
+  lines: readonly TabLine[],
+  bill: Pick<PartyBill, "discounts" | "setMenus">,
+): CancelAmounts {
+  return {
+    price: cancelPrice(dishes, lines),
+    discounts: bill.discounts,
+    setMenuDishes: sentMenuDishes(bill.setMenus),
   };
 }
 

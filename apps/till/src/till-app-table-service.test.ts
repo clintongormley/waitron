@@ -1,7 +1,7 @@
 import { es } from "./i18n/strings.js";
 import { openTestTable, waitForTableExit } from "../test/open-test-table.js";
 import { userEvent } from "vitest/browser";
-import type { TillCancelItemDialog } from "./widgets/cancel-item-dialog.js";
+import type { TillCancelSheet } from "./widgets/cancel-sheet.js";
 import {
   balanceOf,
   cash,
@@ -1277,10 +1277,8 @@ describe("till-app table ordering: refused and failed table actions", () => {
       await flush(el);
     });
 
-    const dialog = el.shadowRoot!.querySelector("till-cancel-item-dialog")!;
-    const message = dialog.shadowRoot!.querySelector<HTMLElement & { error: string }>(
-      "wt-form-actions",
-    )!.error;
+    const dialog = el.shadowRoot!.querySelector("till-cancel-sheet")!;
+    const message = dialog.shadowRoot!.querySelector("wt-step-sheet")!.message;
     expect(message).toContain("Este pedido ya tiene un cobro con tarjeta en curso.");
     expect(message).not.toContain("order.payment_in_flight");
   });
@@ -1709,7 +1707,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
 
   /** The app's cancel dialog, or null when none is open. */
   const cancelDialog = (el: TillApp) =>
-    el.shadowRoot!.querySelector<TillCancelItemDialog>("till-cancel-item-dialog");
+    el.shadowRoot!.querySelector<TillCancelSheet>("till-cancel-sheet");
 
   it("applies the retained line-edit command with its opening revision and shows the note at the same price", async () => {
     const getTabLines = vi
@@ -3214,24 +3212,24 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
     expect(api.updateOrderLine).not.toHaveBeenCalled();
   });
 
-  it("says so under the quantity when the quantity to cancel is refused", async () => {
+  it("says so on the Cancel sheet when the quantity to cancel is refused, until the count changes", async () => {
     const { el, screen } = await openBurgerTab({
       cancelItem: vi.fn().mockRejectedValue({ code: "adjustment.quantity_invalid" }),
     });
 
     await cancelThroughDialog(el, screen, "line-5", settle(el), "1");
 
-    expect(
-      cancelDialog(el)!
-        .shadowRoot!.querySelector('wt-number-stepper[name="quantity"]')!
-        .shadowRoot!.querySelector("[data-error]")?.textContent,
-    ).toBe(codeMessage("adjustment.quantity_invalid"));
-    const quantity = cancelDialog(el)!.shadowRoot!.querySelector("wt-number-stepper")!;
-    await quantity.updateComplete;
-    await userEvent.fill(quantity.shadowRoot!.querySelector("input")!, "2");
+    await cancelDialog(el)!.updateComplete;
+    const message = () => cancelDialog(el)!.shadowRoot!.querySelector("wt-step-sheet")!.message;
+    expect(message()).toBe(codeMessage("adjustment.quantity_invalid"));
+    const stepper = cancelDialog(el)!
+      .shadowRoot!.querySelector("wt-count-row")!
+      .shadowRoot!.querySelector("wt-stepper")!;
+    await stepper.updateComplete;
+    await userEvent.click(stepper.shadowRoot!.querySelector<HTMLElement>('[data-step="1"]')!);
     await settle(el)();
-    await quantity.updateComplete;
-    expect(quantity.shadowRoot!.querySelector("[data-error]")).toBeNull();
+    await cancelDialog(el)!.updateComplete;
+    expect(message()).toBe("");
   });
 });
 

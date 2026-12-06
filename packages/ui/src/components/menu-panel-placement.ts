@@ -7,9 +7,19 @@ export function menuPanelWide(layer: Element): boolean {
   );
 }
 
-/** Above or below the trigger; over it against the window's top or bottom margin; or holding an
- * edge kept from before. */
-export type MenuPanelSide = "above" | "below" | "top" | "bottom" | "kept-top" | "kept-bottom";
+/** `element`'s box in the window while it is drawn: neither its width nor its height is 0, and it
+ * is not `visibility: hidden`. */
+export function drawnBox(element: Element): DOMRect | undefined {
+  const box = element.getBoundingClientRect();
+  return box.width === 0 || box.height === 0 || getComputedStyle(element).visibility === "hidden"
+    ? undefined
+    : box;
+}
+
+/** Above or below the trigger, or the row it keeps clear; beside that row; over the trigger
+ * against the window's top or bottom margin; or holding an edge kept from before. */
+export type MenuPanelSide =
+  "above" | "below" | "beside" | "top" | "bottom" | "kept-top" | "kept-bottom";
 
 /** Where a wide panel was placed: its side, and its edges in the window. */
 export interface MenuPanelPlace {
@@ -42,6 +52,17 @@ export interface MenuPanelFrom {
  * the trigger, else the other edge, while it fits the window from there. Otherwise it is placed
  * fresh.
  *
+ * With a `floor`, a window y, a gap above it stands for the window's bottom margin where that is
+ * higher, the side above the trigger included. A panel's height is capped at the room from the edge
+ * it is held by to the far margin.
+ *
+ * With a `clear` box, such as the row the trigger acts on, the panel keeps a gap from it: beside
+ * it, ending a gap before its left edge with its top level with the box's top, moved up only as
+ * far as it must be to fit; with no room beside, above it where it fits, else below it. Continuing
+ * from above or below the box, it stays on that side while it fits, else moves beside it, else to
+ * its other side; continuing beside, it keeps its top, moved up only as far as it must be to fit.
+ * With room on none of those sides, it is placed as without the box.
+ *
  * A trigger that is not drawn leaves the panel to its stylesheet, and returns nothing. */
 export function placeMenuPanel(
   layer: HTMLElement,
@@ -52,10 +73,12 @@ export function placeMenuPanel(
   from?: MenuPanelFrom,
   preferredSide: "above" | "below" = "above",
   dockToBar = false,
+  floor?: number,
+  clear?: DOMRectReadOnly,
 ): MenuPanelPlace | undefined {
   const { style } = panel;
-  const box = trigger.getBoundingClientRect();
-  if (box.width === 0 || box.height === 0 || getComputedStyle(trigger).visibility === "hidden") {
+  const box = drawnBox(trigger);
+  if (box === undefined) {
     panel.removeAttribute("style");
     return undefined;
   }
@@ -81,13 +104,20 @@ export function placeMenuPanel(
     return { side: "kept-bottom", top: bottom - Math.min(measure(), cap), bottom };
   }
 
-  const top = box.top - frame.top - gap;
-  const bottom = box.bottom - frame.top + gap;
   const height = measure();
-  const last = frame.height - parseFloat(padding.paddingBottom) - gap;
+  const last = Math.min(
+    frame.height - parseFloat(padding.paddingBottom) - gap,
+    floor === undefined ? Infinity : floor - frame.top - gap,
+  );
+  const top = Math.min(box.top - frame.top - gap, last);
+  const bottom = box.bottom - frame.top + gap;
   const above = Math.max(0, top - first);
   const below = Math.max(0, last - bottom);
   const fits = height <= last - first;
+  if (clear !== undefined) {
+    const placed = placeClear(panel, frame, clear, gap, first, last, height, width, from?.place);
+    if (placed !== undefined) return placed;
+  }
   const fresh: MenuPanelSide =
     height <= below && (preferredSide === "below" || height > above)
       ? "below"
@@ -126,10 +156,6 @@ export function placeMenuPanel(
     }
   }
 
-  // Away from the trigger's sides, capped only by the window: rows that grow past the margin
-  // resize the panel, and its size watcher has it placed again.
-  const cap = side === "above" ? above : side === "below" ? below : last - first;
-  const drawn = Math.min(height, cap);
   // Held by its top wherever it can be, so rows that shrink leave its top edge where it is.
   edge ??=
     side === "above"
@@ -138,11 +164,66 @@ export function placeMenuPanel(
         ? { top: bottom }
         : side === "top"
           ? { top: first }
-          : { top: last - drawn };
+          : { top: last - Math.min(height, last - first) };
+  // Capped at the room from its held edge, so rows that grow scroll until it is placed again.
+  const cap = Math.max(0, "top" in edge ? last - edge.top : edge.bottom - first);
+  const drawn = Math.min(height, cap);
   style.top = "top" in edge ? `${edge.top}px` : "auto";
   style.bottom = "bottom" in edge ? `${frame.height - edge.bottom}px` : "auto";
   style.maxHeight = `${cap}px`;
   const topAt = "top" in edge ? edge.top : edge.bottom - drawn;
+  return { side, top: frame.top + topAt, bottom: frame.top + topAt + drawn };
+}
+
+/** Places the panel, `height` tall and `width` wide, clear of `clear` as {@link placeMenuPanel}
+ * describes, between `first` and `last` from the layer's top; nothing when it has no room beside
+ * the box and no side above or below it fits. */
+function placeClear(
+  panel: HTMLElement,
+  frame: DOMRect,
+  clear: DOMRectReadOnly,
+  gap: number,
+  first: number,
+  last: number,
+  height: number,
+  width: number,
+  from: MenuPanelPlace | undefined,
+): MenuPanelPlace | undefined {
+  const over = Math.min(clear.top - frame.top - gap, last);
+  const under = clear.bottom - frame.top + gap;
+  const besideEnd = clear.left - frame.left - gap;
+  const room = {
+    below: height <= last - under,
+    above: height <= over - first,
+    beside: besideEnd - width >= gap,
+  };
+  const order: ("above" | "below" | "beside")[] =
+    from?.side === "beside"
+      ? ["beside", "below", "above"]
+      : from?.side === "above"
+        ? ["above", "beside", "below"]
+        : from?.side === "below"
+          ? ["below", "beside", "above"]
+          : ["beside", "above", "below"];
+  const side = order.find((each) => room[each]);
+  if (side === undefined) return undefined;
+  const top =
+    side === "below"
+      ? under
+      : side === "above"
+        ? over - height
+        : Math.max(
+            first,
+            Math.min((from?.side === "beside" ? from.top : clear.top) - frame.top, last - height),
+          );
+  const { style } = panel;
+  if (side === "beside") style.left = `${besideEnd - width}px`;
+  const cap = side === "above" ? over - first : Math.max(0, last - top);
+  const drawn = Math.min(height, cap);
+  style.top = side === "above" ? "auto" : `${top}px`;
+  style.bottom = side === "above" ? `${frame.height - over}px` : "auto";
+  style.maxHeight = `${cap}px`;
+  const topAt = side === "above" ? over - drawn : top;
   return { side, top: frame.top + topAt, bottom: frame.top + topAt + drawn };
 }
 

@@ -7,6 +7,7 @@ import "./wt-icon.js";
 import "./wt-dialog.js";
 import type { WtDialog } from "./wt-dialog.js";
 import {
+  drawnBox,
   type MenuPanelPlace,
   menuPanelBeside,
   menuPanelWide,
@@ -223,6 +224,14 @@ export class WtStepSheet extends LitElement {
   @property({ attribute: false }) anchor: Element | null = null;
   /** The anchor's edge the wide panel lines up with, as that menu's `align`. */
   @property() align: "start" | "end" = "start";
+  /** An element such as a page's own buttons. While it is drawn, its top, less a gap, stands for the
+   * window's bottom margin in placing the wide panel where that is higher. The panel is placed
+   * again when it changes size or is replaced, not when it only moves. */
+  @property({ attribute: false }) floor: Element | null = null;
+  /** An element such as the row the step acts on, which the wide panel keeps clear of while it is
+   * drawn, as {@link placeMenuPanel} describes. The panel is placed again when it changes size or
+   * is replaced, not when it only moves. */
+  @property({ attribute: false }) clear: Element | null = null;
 
   @query("[popover]") private layer!: HTMLElement;
   @query(".sheet") private sheet!: HTMLElement;
@@ -240,8 +249,11 @@ export class WtStepSheet extends LitElement {
   // The anchor's menu, open as this step opened, which shows until the step is seen.
   #menu: HTMLElement | null = null;
   // Rows added after opening can outgrow the panel's side. Placing it from this callback would
-  // resize the observed sheet inside it, which the browser reports as a loop. The rows are watched
-  // as well as the sheet: a sheet already as tall as its side's room grows no further.
+  // resize the observed sheet inside it, which the browser reports as a loop. The rows, and the
+  // box that holds them, are watched as well as the sheet: a sheet already as tall as its room
+  // grows no further, and a message drawn above the rows shrinks only that box. The floor and the
+  // clear element are watched too: the floor's top moves as it grows, and the clear element's
+  // bottom does.
   readonly #sheetResize = new ResizeObserver(() =>
     requestAnimationFrame(() => {
       if (this.#isShown() && this.hasAttribute("data-sheet-panel")) this.#place();
@@ -278,6 +290,14 @@ export class WtStepSheet extends LitElement {
   }
 
   override updated(changed: PropertyValues<this>): void {
+    for (const key of ["floor", "clear"] as const) {
+      if (!changed.has(key) || !this.#isShown()) continue;
+      const old = changed.get(key);
+      if (old) this.#sheetResize.unobserve(old);
+      const now = this[key];
+      if (now) this.#sheetResize.observe(now);
+      else this.#place();
+    }
     if (this.actionSheet || !changed.has("open")) return;
     if (this.open) this.#show();
     else if (changed.get("open") === true) this.#hide();
@@ -356,6 +376,9 @@ export class WtStepSheet extends LitElement {
       requestAnimationFrame(() => this.#settle());
     } else this.#takeOver();
     this.#sheetResize.observe(this.sheet);
+    this.#sheetResize.observe(this.rows);
+    if (this.floor) this.#sheetResize.observe(this.floor);
+    if (this.clear) this.#sheetResize.observe(this.clear);
     this.#watchRows();
     if (!actions) {
       window.addEventListener("resize", this.#place);
@@ -416,14 +439,21 @@ export class WtStepSheet extends LitElement {
       from && { place: from, same: from === this.#panelPlace },
       actions?.preferBelow ? "below" : "above",
       this.dockToBar,
+      this.#floorTop(),
+      this.clear ? drawnBox(this.clear) : undefined,
     );
     if (this.#panelPlace)
       rememberMenuPanel(anchor!, actions?.host ?? this, this.#panelPlace, () => this.#isShown());
   };
 
-  /** Focuses the first enabled row control, else Back, else the sheet, once the slotted elements
-   * have drawn: a row not yet drawn holds no control to find. With `unlessInside`, focus that has
-   * come back inside the sheet meanwhile stays where it is. */
+  #floorTop(): number | undefined {
+    return this.floor ? drawnBox(this.floor)?.top : undefined;
+  }
+
+  /** Focuses the first enabled row marked `data-sheet-start`, or the first Tab stop inside it, when
+   * it can take one, else the first enabled row control, else Back, else the sheet, once the slotted elements have drawn: a row not yet drawn holds no
+   * control to find. With `unlessInside`, focus that has come back inside the sheet meanwhile stays
+   * where it is. */
   #focusStart(unlessInside = false): void {
     const focusing = (this.#focusing = Promise.all([
       this.dialog?.updateComplete,
@@ -440,9 +470,17 @@ export class WtStepSheet extends LitElement {
       this.sheet.focus();
       return;
     }
-    const first = [...tabbables(this.rows, undefined, true)].find(
-      (control) => control.getAttribute("aria-disabled") !== "true",
-    );
+    const enabled = (control: HTMLElement) => control.getAttribute("aria-disabled") !== "true";
+    const start = '[data-sheet-start]:not([disabled], [aria-disabled="true"])';
+    const marked = slottedElements(this.rows)
+      .map((row) => (row.matches(start) ? row : row.querySelector(start)))
+      .find((row) => row !== null);
+    const first =
+      (marked &&
+        [marked, ...tabbables(marked)].find(
+          (each): each is HTMLElement => isTabbable(each) && enabled(each),
+        )) ??
+      [...tabbables(this.rows, undefined, true)].find(enabled);
     (first ?? this.renderRoot.querySelector<HTMLElement>(".back") ?? this.sheet).focus();
   }
 

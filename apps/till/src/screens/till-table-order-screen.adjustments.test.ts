@@ -5,6 +5,7 @@ import {
   openSentDish,
   sentAction,
   sentPanelFor,
+  expectedCancelAmounts,
 } from "./till-table-order-screen.sent.test-helpers.js";
 import { sentFacts } from "../../test/open-sent-row.js";
 import { current, row } from "./till-table-order-screen.current-orders.test-helpers.js";
@@ -309,7 +310,11 @@ describe("till-table-order-screen: cancelling a dish", () => {
     el.addEventListener("cancel-item", (event) => cancelled.push(event as CustomEvent));
     await userEvent.click(sentAction(el, "void")!);
     expect(cancelled.map((event) => [event.detail, event.bubbles, event.composed])).toEqual([
-      [{ lineId: "line-2" }, true, true],
+      [
+        { lineId: "line-2", amounts: expectedCancelAmounts({ "line-2": "19.50" }, "2.000") },
+        true,
+        true,
+      ],
     ]);
     await comp(el, 2);
     expect(asked).toEqual([
