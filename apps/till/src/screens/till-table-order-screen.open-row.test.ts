@@ -649,7 +649,7 @@ describe("opening a row near the window's foot", () => {
       expect(docked).not.toBeNull();
       expect(docked!.querySelector("[data-selection-foot]")).toBeNull();
       const scroller = orderScroller(el, host);
-      expect(scroller === host).toBe(toWidth < 720);
+      expect(scroller === host).toBe(toWidth < 800);
       scroller.scrollTop = 0;
       await scrollSettled(scroller);
       await lastShowing(el, host, 8);

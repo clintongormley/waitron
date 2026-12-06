@@ -498,7 +498,7 @@ describe("till-table-order-screen: the order foot over a long bill", () => {
     expectInside(alert, host);
   });
 
-  it("a till below 720 px draws Pay in the foot, and a handheld drawing the whole tender draws no Pay and keeps the tender in the bill's actions", async () => {
+  it("a till below 800 px draws Pay in the foot, and a handheld drawing the whole tender draws no Pay and keeps the tender in the bill's actions", async () => {
     // Not part-paid, so the till draws the tender rather than Pay the rest.
     const bills = [footerBill];
     for (const over of [

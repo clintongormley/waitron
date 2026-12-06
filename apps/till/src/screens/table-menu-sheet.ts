@@ -1,6 +1,10 @@
 import { css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
 import { DROPDOWN_ICONS, registerIcons } from "@waitron/ui";
-import { MENU_WIDE_SCREEN } from "@waitron/ui/src/menu-tile-styles.js";
+import {
+  MENU_WIDE_SCREEN,
+  menuTileHeight,
+  menuWideTileHeight,
+} from "@waitron/ui/src/menu-tile-styles.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import { countText, t } from "../i18n/t.js";
@@ -92,15 +96,16 @@ export const tableMenuSheetStyles = [
 
     /* The keypad is outside .grid but must leave room for its tile height and gap. */
     .menu-sheet {
-      --menu-sheet-tile-height: calc(var(--wt-tap-min) + var(--wt-space-6));
+      --menu-sheet-tile-height: ${menuTileHeight};
     }
 
     @media ${unsafeCSS(MENU_WIDE_SCREEN)} {
       .menu-sheet {
-        --menu-sheet-tile-height: calc(2 * var(--wt-tap-min) - var(--wt-space-1));
+        --menu-sheet-tile-height: ${menuWideTileHeight};
       }
     }
 
+    /* The side padding leaves room for focus rings. The equal negative margin keeps the keys in place. */
     .menu-sheet till-menu-browser::part(weigh) {
       max-block-size: max(
         var(--wt-tap-min),

@@ -26,7 +26,7 @@ import {
 beforeEach(() => setLocale("en"));
 afterEach(cleanupWidgets);
 
-describe("till-table-order-screen: browsing and the order by the screen's width", () => {
+describe("till-table-order-screen: browsing and the order by the window's width", () => {
   const draftPane = (el: TillTableOrderScreen) =>
     el.shadowRoot!.querySelector<HTMLElement>("[data-draft-pane]");
   const browsing = (el: TillTableOrderScreen) =>

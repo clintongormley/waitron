@@ -308,12 +308,17 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
     );
   });
 
-  it.each([0, 7, 14])(
-    "on a 390 × 667 phone with a notice, keeps the weighed dish's whole row above its keypad, every key in reach (dish at %i)",
-    async (place) => {
-      await page.viewport(390, 667);
+  it.each([
+    [390, 667, 0],
+    [390, 667, 7],
+    [390, 667, 14],
+    [760, 560, 14],
+  ])(
+    "at %i × %i with a notice, keeps the weighed dish's whole row above its keypad, every key in reach (dish at %i)",
+    async (width, height, place) => {
+      await page.viewport(width, height);
       const tapas = Array.from({ length: 14 }, (_, n) => dish(`tapa-${n}`, `Tapa ${n}`));
-      const { el } = await inShell([...tapas.slice(0, place), ham, ...tapas.slice(place)], 667);
+      const { el } = await inShell([...tapas.slice(0, place), ham, ...tapas.slice(place)], height);
       await tap(el, ham.name);
       const pad = browser(el).shadowRoot!.querySelector<TillTenderPay>("till-tender-pay")!;
       for (let frame = 0; frame < 4; frame++) await resized(el);
