@@ -162,7 +162,7 @@ Si rechazas una solicitud, el agente puede volver a aparecer debajo de las demá
 ## Lectores de tarjetas {#card-readers}
 
 Para añadir un lector, abre **Lectores de tarjetas** en **Hardware** y elige **Añadir un lector de tarjetas** junto al título.
-Elige el proveedor si se te pide y añade un lector de su lista o vincula uno nuevo.
+Elige el proveedor si se te pide y añade un lector de su lista o empareja uno nuevo.
 Si no hay ningún proveedor conectado, elige **Conectar un proveedor de tarjetas** para configurar uno primero.
 Deja marcados los perfiles que deben usar el lector nuevo y elige **Guardar perfiles**, o elige
 **Dejar sin asignar**.
@@ -179,6 +179,6 @@ basta acercar el teléfono.
 
 Abre **Lectores de tarjetas** en **Hardware**, busca el lector y elige **Eliminar…** en su menú. Si el proveedor lo permite, también se quita el lector de tu cuenta del proveedor. La confirmación indica las asignaciones que se eliminan. Si hay un cobro en curso, deja que termine primero.
 
-Cuando vuelvas a añadir un lector eliminado, si se reconoce el registro, verás el nombre y los ajustes de impresión guardados: elige **Añadir**. Marca los perfiles que deben usarlo y elige **Guardar perfiles**. En caso contrario, vincúlalo siguiendo los pasos del proveedor.
+Cuando vuelvas a añadir un lector eliminado, si se reconoce el registro, verás «Eliminado anteriormente»: elige **Añadir**. Marca los perfiles que deben usarlo y elige **Guardar perfiles**.
 
 En **Otros datáfonos**, en la misma página, añade cada datáfono que no se conecta a Waitron, con su nombre y adónde van sus pagos, y elige **Guardar**.
