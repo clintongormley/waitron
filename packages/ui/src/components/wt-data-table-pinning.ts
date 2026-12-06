@@ -21,8 +21,8 @@ export const tablePinningStyles = css`
     width: 0;
   }
 
-  /* Collapsed borders stay at the unscrolled position. The travelling divider overlaps the
-     previous row slightly so fractional display scaling cannot leave a seam. */
+  /* Collapsed borders stay in the unscrolled position, so draw the divider on the pinned cell.
+     Extend it slightly into the previous row to cover fractional gaps at its edge. */
   :is([data-pinned="end"], [data-pinned="start"]:where(:not([colspan])))::before {
     content: "";
     position: absolute;

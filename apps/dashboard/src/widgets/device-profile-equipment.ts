@@ -60,12 +60,10 @@ interface PrinterListsProps<L extends PrinterList> {
 }
 
 export const profileEquipmentStyles = css`
-  @media (max-width: 640px) {
-    wt-data-table[data-test="printer-assignments"]::part(printer-assignment-name) {
-      display: block;
-      max-inline-size: calc(3 * var(--wt-tap-min));
-      overflow-wrap: anywhere;
-    }
+  wt-data-table[data-test="printer-assignments"]::part(printer-assignment-name) {
+    display: block;
+    max-inline-size: max(calc(3 * var(--wt-tap-min)), calc(30vw - var(--wt-tap-min)));
+    overflow-wrap: anywhere;
   }
   wt-data-table[data-test="printer-assignments"]::part(printer-job-cell) {
     padding-block: var(--wt-space-1);

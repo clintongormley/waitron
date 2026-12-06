@@ -4,7 +4,7 @@ At 390 px, scroll to Invoices and tick the right printer while its full name sta
 
 Add `pinned: "start"` to `DataTableColumn` for the first data column and set it on Printer name in `apps/dashboard/src/widgets/device-profile-equipment.ts`. Reuse the scroll box and move the pin styles to `packages/ui/src/components/wt-data-table-pinning.ts` to keep `wt-data-table.ts` below its cap. Mirror the end pin with `inset-inline-start`, an opaque background and a divider. Include `th scope="row"` in the dark hover rule. The Printers tab can wrap long names to leave room for the job controls.
 
-The chooser and ordering already hold the first column by position. The `pinned !== "end"` checks still identify the remaining movable columns, and tree spans still include the first column in their count. A spanning heading scrolls with the row. The row-activation checks treat a start pin like an end pin because either cell sits above the row activator. Extend `wt-data-table-focus.ts` to reveal a job control and its focus ring from behind the name, including when fully off-screen, in either writing direction.
+The chooser and ordering already hold the first column by position. The `pinned !== "end"` checks still identify the remaining movable columns, and tree spans still include the first column in their count. Printers uses a flat table with individual checkbox controls. With a row-opening action, the first cell hosts the opener and pinning it restricts that target to the cell. The next slice handles row opening and trees. Extend `wt-data-table-focus.ts` to reveal a job control and its focus ring from behind the name, including when fully off-screen, in either writing direction.
 
 ## Browser tests first
 

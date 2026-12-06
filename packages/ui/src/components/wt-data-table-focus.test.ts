@@ -1,4 +1,5 @@
 import { afterEach, expect, it } from "vitest";
+import { userEvent } from "vitest/browser";
 import { cleanup, mountInShadowRoot } from "../test-helpers.js";
 import { revealFocusedTableControl } from "./wt-data-table-focus.js";
 
@@ -108,12 +109,15 @@ it.each(["ltr", "rtl"])(
     root.querySelector(".far")!.replaceWith(checkbox);
     const sign = dir === "rtl" ? -1 : 1;
 
-    for (const offset of [50, 180]) {
-      scroll.scrollLeft = sign * offset;
-      checkbox.focus({ preventScroll: true });
-      revealFocusedTableControl(checkbox, [checkbox, checkbox.closest("td")!], root);
-      expect(scroll.scrollLeft * sign).toBe(10);
-      checkbox.blur();
+    root.addEventListener("focusin", (event) =>
+      revealFocusedTableControl(event.target as Element, event.composedPath(), root),
+    );
+    for (const reverse of [false, true]) {
+      root.querySelector<HTMLElement>(reverse ? ".wide" : ".near")!.focus({ preventScroll: true });
+      scroll.scrollLeft = sign * (reverse ? 180 : 50);
+      await userEvent.keyboard(reverse ? "{Shift>}{Tab}{/Shift}" : "{Tab}");
+      expect(root.activeElement).toBe(checkbox);
+      expect(scroll.scrollLeft * sign).toBeLessThanOrEqual(10);
     }
   },
 );

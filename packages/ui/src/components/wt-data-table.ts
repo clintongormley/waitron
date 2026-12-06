@@ -110,7 +110,8 @@ export interface DataTableColumn<Row> {
   /** Offers the column in the column chooser, shown or hidden until the person chooses. Absent, the
    * column is always shown. A hidden column still filters and is still searched, but does not sort. */
   choosable?: "shown" | "hidden";
-  /** Holds the first data column at the leading edge or the last column at the trailing edge. */
+  /** Use `start` on the first column of a flat table whose controls act on individual cells.
+   * Use `end` to hold the last column at the trailing edge. */
   pinned?: "start" | "end";
   /** Keep the whole cell outside row activation, including blank space beside its action. */
   activatesRow?: false;
@@ -1479,9 +1480,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
   #orderedColumns(): DataTableColumn<Row>[] {
     const [first, ...rest] = this.columns;
     if (!first) return [];
-    const movable = rest
-      .filter((column) => column.pinned !== "end")
-      .map((column) => (column.pinned === "start" ? { ...column, pinned: undefined } : column));
+    const movable = rest.filter((column) => column.pinned !== "end");
     const pinned = rest.filter((column) => column.pinned === "end");
     const byKey = new Map(movable.map((column) => [column.key, column]));
     const ordered = [...new Set(this.columnOrder)].filter((key) => byKey.has(key));
