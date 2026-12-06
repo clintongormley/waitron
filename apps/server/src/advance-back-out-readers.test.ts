@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { DatabaseSync } from "node:sqlite";
 import { sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import { readHistoryNodes } from "@waitron/db";
@@ -249,6 +250,81 @@ describe("Find a bill's Bills tab after Give money back, with and without a depo
     const balance = await inTx(venue(), (tx) => readBillBalance(tx, billId));
     expect([row.total, row.paid, row.stillOwed]).toEqual(figures);
     expect(balance.received).toBe(figures[1]);
+  });
+});
+
+/** The payments the paper of `saleId` lists, as method, amount and the refunds listed under each,
+ * and its total. */
+async function paperPayments(saleId: string) {
+  const ticket = (await read(`/api/transactions/${saleId}/receipt`)) as {
+    total: string;
+    payments?: { method: string; amount: string; refunds: { amount: string }[] }[];
+  };
+  return {
+    total: ticket.total,
+    payments: (ticket.payments ?? []).map((line) => [
+      line.method,
+      line.amount,
+      line.refunds.map((refund) => refund.amount),
+    ]),
+  };
+}
+
+describe("a full invoice made from the table's ticket after Give money back", () => {
+  it("after €55.00 back, it lists the money kept from the deposit's payment, €16.50 of €22.00 with the €5.50 given back, as it lists the ticket's own", async () => {
+    const { saleId } = await exampleTable("cash");
+    await giveBack(saleId, "55.00");
+
+    const { invoiceSaleId } = await makeFullInvoice(venue().app, adminCookie, saleId);
+
+    expect(await paperPayments(invoiceSaleId)).toEqual({
+      total: "16.50",
+      payments: [["cash", "16.50", ["5.50"]]],
+    });
+  });
+
+  it("reads the refunds it lists from the ticket's corrections by index, never through every refund", async () => {
+    const { saleId } = await exampleTable("cash");
+    await giveBack(saleId, "55.00");
+    const { invoiceSaleId } = await makeFullInvoice(venue().app, adminCookie, saleId);
+
+    const texts: string[] = [];
+    const prepare = DatabaseSync.prototype.prepare;
+    const spy = vi.spyOn(DatabaseSync.prototype, "prepare").mockImplementation(function (
+      this: DatabaseSync,
+      text,
+    ) {
+      if (text.includes('"invoice_correction_refunds"')) texts.push(text);
+      return prepare.call(this, text);
+    });
+    try {
+      await read(`/api/transactions/${invoiceSaleId}/receipt`);
+    } finally {
+      spy.mockRestore();
+    }
+    const plans = texts.map((text) =>
+      venue()
+        .db.all<{ detail: string }>(sql.raw(`explain query plan ${text}`))
+        .map(({ detail }) => detail)
+        .join("\n"),
+    );
+    expect(plans).toHaveLength(1);
+    expect(plans[0]).toMatch(
+      /SEARCH invoice_corrections USING INDEX invoice_corrections_submission_key \(original_sale_id=\?\)/,
+    );
+    expect(plans[0]).not.toMatch(/refunds_recovery_idx|SCAN refunds\b/);
+  });
+
+  it("after €10.00 back from the ticket's own money, it lists the ticket's payment and not the deposit's, which it still takes off", async () => {
+    const { saleId } = await exampleTable("cash");
+    await giveBack(saleId, "10.00");
+
+    const { invoiceSaleId } = await makeFullInvoice(venue().app, adminCookie, saleId);
+
+    expect(await paperPayments(invoiceSaleId)).toEqual({
+      total: "39.50",
+      payments: [["cash", "39.50", ["10.00"]]],
+    });
   });
 });
 
