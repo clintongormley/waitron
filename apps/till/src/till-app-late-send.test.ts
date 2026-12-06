@@ -3125,23 +3125,27 @@ describe("extras added to a sent dish after its period", () => {
 });
 
 describe("a dish whose station has stopped taking orders", () => {
+  /** Last orders in which `dish` of `of` stops at Kitchen `stopsIn` from the first read. */
+  function stopping(of: Menu, dish: string, stopsIn: number) {
+    const at = (ms: number) => new Date(Date.now() + ms).toISOString();
+    const stopsAt = at(stopsIn);
+    const menuItemId = offerId(of, dish);
+    return vi.fn(async () => ({
+      stations: [{ id: "st-kitchen", name: "Kitchen" }],
+      menus: [{ menuId: of.id, periodName: of.name, ended: false, until: null }],
+      dishes: [{ menuId: of.id, menuItemId, stopsAt, stationId: "st-kitchen" }].map((row) => ({
+        ...row,
+        noPreparation: false,
+      })),
+      now: at(0),
+    }));
+  }
+
   /** Mounts the till, its Steak stopping at Kitchen `stopsIn` from now (a minute ago by default),
    * and returns how to open table 2. */
   async function withSteakStopped(stopsIn = -60_000) {
     current = menu("lunch");
-    const at = (ms: number) => new Date(Date.now() + ms).toISOString();
-    const stopsAt = at(stopsIn);
-    const steak = offerId(LUNCH, "Steak");
-    const { el } = await mountApp({
-      lastOrders: vi.fn(async () => ({
-        stations: [{ id: "st-kitchen", name: "Kitchen" }],
-        menus: [{ menuId: LUNCH.id, periodName: "Lunch", ended: false, until: null }],
-        dishes: [{ menuId: LUNCH.id, menuItemId: steak, stopsAt, stationId: "st-kitchen" }].map(
-          (dish) => ({ ...dish, noPreparation: false }),
-        ),
-        now: at(0),
-      })),
-    });
+    const { el } = await mountApp({ lastOrders: stopping(LUNCH, "Steak", stopsIn) });
     await flush(el);
     emit(lock(el), "logged-in", { personId: "p1", displayName: "Ana", permissions: [] });
     const openTable = async () => {
@@ -3207,6 +3211,17 @@ describe("a dish whose station has stopped taking orders", () => {
     const draft = (await openTable()).store;
     draft.addProduct(menuOfferToTillProduct(offer(LUNCH, "Steak"), "v1"), "1");
     const stations = () => draft.lines.map((line) => line.endedPeriod?.station);
+    expect(stations()).toEqual([undefined]);
+
+    await vi.waitFor(() => expect(stations()).toEqual(["Kitchen"]), { timeout: 4_000 });
+  });
+
+  it("marks a dish already in the Counter's basket when its stop passes", async () => {
+    const el = await counterBasket(
+      { lastOrders: stopping(BREAKFAST_MENU, "Omelette", 2_500) },
+      { products: ["Omelette"] },
+    );
+    const stations = () => counterScreen(el).store.lines.map((line) => line.endedPeriod?.station);
     expect(stations()).toEqual([undefined]);
 
     await vi.waitFor(() => expect(stations()).toEqual(["Kitchen"]), { timeout: 4_000 });

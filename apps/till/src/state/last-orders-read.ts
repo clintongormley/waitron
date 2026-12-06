@@ -53,6 +53,10 @@ export class LastOrdersRead implements ReactiveController {
     return answer.billId === billId || this.#read !== undefined ? answer.state : undefined;
   }
 
+  hostConnected(): void {
+    this.host.requestUpdate();
+  }
+
   hostDisconnected(): void {
     this.#read?.abort();
     this.#read = undefined;

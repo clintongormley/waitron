@@ -132,7 +132,7 @@ describe("LastOrdersRead", () => {
     expect(host.read.state?.dish("mi-main")?.stopsAt).toBeNull();
   });
 
-  it("puts an answer only on the order of the zone and bill it was read for, until the screen goes", async () => {
+  it("puts an answer only on the order of the zone and bill it was read for, while the screen is shown", async () => {
     const first = new WorkingOrderStore();
     const { host, lastOrders } = await mount({ zoneId: "zone-1", billId: "bill-1", store: first });
     expect(first.lastOrders).toBe(host.read.state);
@@ -146,6 +146,10 @@ describe("LastOrdersRead", () => {
     expect(second.lastOrders).toBe(host.read.state);
     host.remove();
     expect(second.lastOrders).toBeUndefined();
+    document.body.append(host);
+    await settle(host);
+    expect(lastOrders).toHaveBeenCalledTimes(4);
+    expect(second.lastOrders).toBe(host.read.state);
   });
 
   it("drops the answer of another zone at once, and cancels its read when the screen goes", async () => {
@@ -197,6 +201,18 @@ describe("LastOrdersRead", () => {
     host.remove();
     await poll("zone-1");
     expect(lastOrders).toHaveBeenCalledTimes(4);
+  });
+
+  it("reads again at a poll once the tablet's clock and its steady clock disagree by over a minute", async () => {
+    const store = new WorkingOrderStore();
+    const { host, lastOrders } = await mount({ zoneId: "zone-1", store });
+    const poll = polls(host, store);
+    await poll("zone-1");
+    expect(lastOrders).toHaveBeenCalledTimes(1);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.now() + 2 * MINUTE);
+    await poll("zone-1");
+    expect(lastOrders).toHaveBeenCalledTimes(2);
   });
 
   it("keeps its answer when a read fails, and reads again at the next poll", async () => {
