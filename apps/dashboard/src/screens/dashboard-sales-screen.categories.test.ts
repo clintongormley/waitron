@@ -2,7 +2,12 @@ import { useLocale } from "../testing/locale-setup.js";
 import { page, userEvent } from "vitest/browser";
 import { LiveData } from "@waitron/dashboard-kit";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  dateFilterField,
+  mountWidget,
+  openCustomDates,
+} from "../widgets/test-helpers.js";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import type { DashboardApi } from "../api/client.js";
 import type {
@@ -220,8 +225,9 @@ type PrinterField = HTMLElement & {
   options: { value: string; label: string }[];
 };
 
-function setDate(el: SalesScreen, test: string, value: string): void {
-  const input = q<HTMLInputElement>(el, test)!;
+async function setDate(el: SalesScreen, field: "from" | "to", value: string): Promise<void> {
+  await openCustomDates(el);
+  const input = dateFilterField(el, field);
   input.value = value;
   input.dispatchEvent(
     new CustomEvent("wt-change", { detail: { value }, bubbles: true, composed: true }),
@@ -320,7 +326,7 @@ describe("dashboard-sales-screen — category report", () => {
     const el = await mount(api);
     pickMode(el, "current");
     await flush(el);
-    setDate(el, "from-picker", "2026-08-01");
+    await setDate(el, "from", "2026-08-01");
     await flush(el);
     expect(api.getCategorySales).toHaveBeenLastCalledWith("2026-08-01", today(), "current", false);
     expect(q(el, "period")).not.toBeNull();
@@ -330,7 +336,7 @@ describe("dashboard-sales-screen — category report", () => {
   it("asks for nothing, and shows no section, while the range runs backwards", async () => {
     const api = stubApi();
     const el = await mount(api);
-    setDate(el, "from-picker", "2099-01-01");
+    await setDate(el, "from", "2099-01-01");
     await flush(el);
     expect(api.getCategorySales).toHaveBeenCalledTimes(1);
     expect(q(el, "categories")).toBeNull();

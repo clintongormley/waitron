@@ -695,3 +695,21 @@ export function chooseMenuColour(form: Element, value: string): void {
   chooser.show();
   chooser.shadowRoot!.querySelector<HTMLButtonElement>(`[data-value="${value}"]`)!.click();
 }
+
+export const dateFilter = (el: HTMLElement) =>
+  el.shadowRoot!.querySelector("wt-date-range-filter")!;
+
+export const dateFilterField = (el: HTMLElement, name: string) =>
+  dateFilter(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
+    `wt-input[name=${name}]`,
+  )!;
+
+export async function openCustomDates(
+  el: HTMLElement & { updateComplete: Promise<unknown> },
+): Promise<void> {
+  const filter = dateFilter(el);
+  if (filter.chosen === "custom") return;
+  filter.dispatchEvent(new CustomEvent("wt-date-preset", { detail: { key: "custom" } }));
+  await el.updateComplete;
+  await filter.updateComplete;
+}

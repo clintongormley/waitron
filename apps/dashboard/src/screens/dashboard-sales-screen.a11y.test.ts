@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  dateFilterField,
+  expectNoA11yViolations,
+  mountWidget,
+  openCustomDates,
+} from "../widgets/test-helpers.js";
 import "./dashboard-sales-screen.js";
 import type { SalesScreen } from "./dashboard-sales-screen.js";
 import type { DashboardApi } from "../api/client.js";
@@ -209,7 +215,8 @@ describe.each(["light", "dark"] as const)("dashboard-sales-screen a11y (%s theme
       theme,
     );
     await flush(el);
-    const to = el.shadowRoot!.querySelector<HTMLInputElement>("[data-test=to-picker]")!;
+    await openCustomDates(el);
+    const to = dateFilterField(el, "to");
     to.value = "2030-06-15";
     to.dispatchEvent(
       new CustomEvent("wt-change", {

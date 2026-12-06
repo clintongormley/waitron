@@ -7,11 +7,11 @@ import { DashboardQueries } from "../api/query-controller.js";
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { saveFile, baseStyles, pageTitleStyles, type DataTableColumn } from "@waitron/ui";
-import { formatMoney, subscribeLocalDay } from "@waitron/shared";
+import { formatAbsoluteDate, formatMoney, subscribeLocalDay } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-data-table.js";
-import "@waitron/ui/src/components/wt-input.js";
+import "@waitron/ui/src/components/wt-date-range-filter.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { metricStyles, renderMetric } from "../widgets/metric-row.js";
@@ -75,9 +75,6 @@ export class SalesScreen extends LitElement {
         color: var(--wt-color-text-muted);
       }
       .pickers {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--wt-space-4);
         margin-bottom: var(--wt-space-4);
       }
       table {
@@ -230,6 +227,8 @@ export class SalesScreen extends LitElement {
     from: false,
     to: false,
   };
+  @state() private customDates = false;
+  @state() private businessDay?: string;
   #rangeChosen = false;
   /** Bumped on every new category question, so a print sent for an earlier one reports nothing. */
   #categoryGeneration = 0;
@@ -268,6 +267,7 @@ export class SalesScreen extends LitElement {
       await this.#queries.watch("getSalesOverview", [], ({ businessDay }) => {
         if (this.#rangeChosen) return;
         this.#rangeChosen = true;
+        this.businessDay = businessDay;
         if (this.from === businessDay && this.to === businessDay) return;
         this.from = businessDay;
         this.to = businessDay;
@@ -282,7 +282,18 @@ export class SalesScreen extends LitElement {
       // retried, and the recovery callback releases it.
       return;
     }
-    this.#queries.release("getSalesOverview");
+    if (this.#rangeChosen) this.#queries.release("getSalesOverview");
+  }
+
+  #chooseDates(key: string): void {
+    this.customDates = key === "custom";
+    if (this.customDates) return;
+    this.businessDay = undefined;
+    this.incompleteDates = { from: false, to: false };
+    this.#rangeChosen = false;
+    this.#exportGeneration += 1;
+    this.accountantErrorKey = null;
+    void this.#loadInitialRange();
   }
 
   /** Cleared before the request, like `#load`, so a refusal never sits beside an older report. */
@@ -385,9 +396,9 @@ export class SalesScreen extends LitElement {
     }
   }
 
-  #onDateChange(field: "from" | "to", event: CustomEvent<{ value: string }>): void {
+  #onDateChange(event: CustomEvent<{ field: "from" | "to"; value: string }>): void {
     event.stopPropagation();
-    const value = event.detail.value;
+    const { field, value } = event.detail;
     // A date field reads "" while cleared or part-typed, which parses to NaN: the reports keep the
     // last good range, and the export waits until the field holds a date again.
     const incomplete = Number.isNaN(Date.parse(`${value}T00:00:00Z`));
@@ -405,24 +416,21 @@ export class SalesScreen extends LitElement {
     return html`
       <h1>${t("sales.title")}</h1>
       <dashboard-handover-report-warning .api=${this.api}></dashboard-handover-report-warning>
-      <div class="pickers">
-        <wt-input
-          type="date"
-          name="from"
-          data-test="from-picker"
-          label=${t("sales.from")}
-          .value=${this.from}
-          @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onDateChange("from", e)}
-        ></wt-input>
-        <wt-input
-          type="date"
-          name="to"
-          data-test="to-picker"
-          label=${t("sales.to")}
-          .value=${this.to}
-          @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onDateChange("to", e)}
-        ></wt-input>
-      </div>
+      <wt-date-range-filter
+        class="pickers"
+        heading=${t("reports.business_days")}
+        locale=${currentLocale()}
+        chosen=${this.customDates ? "custom" : "business-day"}
+        .choices=${[
+          { key: "business-day", label: t("reports.this_business_day") },
+          { key: "custom", label: t("reports.custom_dates") },
+        ]}
+        .from=${{ name: "from", label: t("sales.from"), value: this.from, required: true }}
+        .to=${{ name: "to", label: t("sales.to"), value: this.to, required: true }}
+        @wt-date-preset=${(event: CustomEvent<{ key: string }>) => this.#chooseDates(event.detail.key)}
+        @wt-date-edit=${this.#onDateChange}
+        >${!this.customDates && this.businessDay ? html`<span class="muted">${formatAbsoluteDate(this.businessDay, currentLocale())}</span>` : nothing}</wt-date-range-filter
+      >
       ${this.canExport ? this.#renderExport() : nothing}
       ${
         this.errorKey

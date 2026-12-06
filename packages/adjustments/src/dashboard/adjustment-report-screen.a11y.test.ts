@@ -147,7 +147,10 @@ describe.each(["light", "dark"] as const)("adjustment report accessibility (%s)"
 
   test("a range that runs backwards", async () => {
     const el = await screen(theme);
-    const from = el.shadowRoot!.querySelector<HTMLElement & { error: string }>(
+    const filter = el.shadowRoot!.querySelector("wt-date-range-filter")!;
+    filter.dispatchEvent(new CustomEvent("wt-date-preset", { detail: { key: "custom" } }));
+    await settle(el);
+    const from = filter.shadowRoot!.querySelector<HTMLElement & { error: string }>(
       'wt-input[name="from"]',
     )!;
     const box = from.shadowRoot!.querySelector<HTMLInputElement>("input")!;
