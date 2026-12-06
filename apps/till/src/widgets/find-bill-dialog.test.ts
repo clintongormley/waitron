@@ -269,7 +269,7 @@ describe("Find a bill", () => {
     [390, "en"],
     [390, "es"],
   ] as const)(
-    "at %i px in %s, keeps each row's hint on one line, at the row's right end beside the label or else under the label from its left edge with the icon centred on both lines",
+    "at %i px in %s, keeps each row's hint on one line, at the row's right end beside the label or else under the label from its left edge, the icon centred on both lines or, when the label wraps, level with its first line",
     async (width, locale) => {
       const face = await loadPhoneFont();
       try {

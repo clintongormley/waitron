@@ -86,8 +86,8 @@ export class TillFindBillDialog extends LitElement {
         flex-direction: column;
         gap: var(--wt-space-2);
       }
-      /* One line wherever it sits: the tile's cap of half the row would wrap the Spanish "for a
-         company" hint at 320 px. */
+      /* One line wherever it sits: the tile's cap of half the space beside the icon would wrap the
+         Spanish "for a company" hint at 320 px. */
       .actions wt-choice-tile::part(hint) {
         max-inline-size: none;
       }
