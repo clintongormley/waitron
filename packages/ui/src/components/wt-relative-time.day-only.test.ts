@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { cleanup, mount } from "../test-helpers.js";
-import type { WtRelativeTime } from "./wt-relative-time.js";
-import "./wt-relative-time.js";
+import { isDayOnlyTime, type WtRelativeTime } from "./wt-relative-time.js";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -133,5 +132,165 @@ describe("day-only", () => {
     await vi.advanceTimersByTimeAsync(1);
     await el.updateComplete;
     expect(words(el)).toBe("Yesterday");
+  });
+
+  test("names a moment seconds before midnight in its zone as Yesterday, not Now", async () => {
+    // Midnight on 6 October in Madrid (UTC+2) is 22:00 UTC; the runner's own zone plays no part.
+    const el = await dayOnly(20 * SECOND, {
+      datetime: "2026-10-05T21:59:50.000Z",
+      timeZone: "Europe/Madrid",
+    });
+    expect(words(el)).toBe("Yesterday");
+  });
+
+  test("re-reads Now at midnight in its zone, before the minute is up", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    vi.setSystemTime(Date.parse("2026-10-05T21:59:50.000Z"));
+    const el = (await mount(
+      `<wt-relative-time datetime="2026-10-05T21:59:30.000Z" locale="en-GB" time-zone="Europe/Madrid" day-only></wt-relative-time>`,
+    )) as WtRelativeTime;
+    expect(words(el)).toBe("Now");
+    await vi.advanceTimersByTimeAsync(10 * SECOND - 1);
+    await el.updateComplete;
+    expect(words(el)).toBe("Now");
+    await vi.advanceTimersByTimeAsync(1);
+    await el.updateComplete;
+    expect(words(el)).toBe("Yesterday");
+  });
+
+  test("reads a moment just after midnight, and a little ahead of the clock, as Now", async () => {
+    // Ten seconds ahead, on the next date in Madrid.
+    const el = await dayOnly(-10 * SECOND, {
+      datetime: "2026-10-05T22:00:05.000Z",
+      timeZone: "Europe/Madrid",
+    });
+    expect(words(el)).toBe("Now");
+  });
+
+  test.each([
+    ["English", "en-GB", "24 h ago"],
+    ["Spanish", "es-ES", "hace 24 h"],
+    ["Catalan", "ca-ES", "fa 24 h"],
+  ])(
+    "counts the 25th hour of the day the clocks go back in hours, in %s",
+    async (_, locale, expected) => {
+      // 25 October 2026 in Madrid runs from 22:00 UTC on the 24th to 23:00 UTC on the 25th.
+      const el = await dayOnly(24 * HOUR + 30 * MINUTE, {
+        datetime: "2026-10-24T22:10:00.000Z",
+        timeZone: "Europe/Madrid",
+        locale,
+      });
+      expect(words(el)).toBe(expected);
+    },
+  );
+
+  test("re-reads at midnight at the end of the day the clocks go back", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    vi.setSystemTime(Date.parse("2026-10-25T22:40:00.000Z"));
+    const el = (await mount(
+      `<wt-relative-time datetime="2026-10-24T22:10:00.000Z" locale="en-GB" time-zone="Europe/Madrid" day-only></wt-relative-time>`,
+    )) as WtRelativeTime;
+    expect(words(el)).toBe("24 h ago");
+    await vi.advanceTimersByTimeAsync(20 * MINUTE - 1);
+    await el.updateComplete;
+    expect(words(el)).toBe("24 h ago");
+    await vi.advanceTimersByTimeAsync(1);
+    await el.updateComplete;
+    expect(words(el)).toBe("Yesterday");
+  });
+
+  test("re-reads at midnight at the end of the day the clocks go forward", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    // 29 March 2026 in Madrid runs from 23:00 UTC on the 28th to 22:00 UTC on the 29th.
+    vi.setSystemTime(Date.parse("2026-03-29T21:50:00.000Z"));
+    const el = (await mount(
+      `<wt-relative-time datetime="2026-03-28T23:10:00.000Z" locale="en-GB" time-zone="Europe/Madrid" day-only></wt-relative-time>`,
+    )) as WtRelativeTime;
+    expect(words(el)).toBe("22 h ago");
+    await vi.advanceTimersByTimeAsync(10 * MINUTE - 1);
+    await el.updateComplete;
+    expect(words(el)).toBe("22 h ago");
+    await vi.advanceTimersByTimeAsync(1);
+    await el.updateComplete;
+    expect(words(el)).toBe("Yesterday");
+  });
+
+  test("adds the year once the new year starts in its zone", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    // The new year in Madrid (UTC+1) starts at 23:00 UTC on 31 December.
+    vi.setSystemTime(Date.parse("2026-12-31T22:59:59.000Z"));
+    const el = (await mount(
+      `<wt-relative-time datetime="2026-12-20T12:00:00.000Z" locale="en-GB" time-zone="Europe/Madrid" day-only></wt-relative-time>`,
+    )) as WtRelativeTime;
+    expect(words(el)).toBe("20 Dec");
+    await vi.advanceTimersByTimeAsync(SECOND - 1);
+    await el.updateComplete;
+    expect(words(el)).toBe("20 Dec");
+    await vi.advanceTimersByTimeAsync(1);
+    await el.updateComplete;
+    expect(words(el)).toBe("20 Dec 2026");
+  });
+
+  test("finds the next midnight once a day, not at every re-read", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    vi.setSystemTime(Date.parse(AT) + 30 * MINUTE);
+    const el = (await mount(
+      `<wt-relative-time datetime="${AT}" locale="en-GB" time-zone="UTC" day-only></wt-relative-time>`,
+    )) as WtRelativeTime;
+    expect(words(el)).toBe("30 min ago");
+    const reads = vi.spyOn(Intl.DateTimeFormat.prototype, "formatToParts");
+    await vi.advanceTimersByTimeAsync(MINUTE);
+    await el.updateComplete;
+    expect(words(el)).toBe("31 min ago");
+    // A search for midnight reads the date about thirty times; one re-read needs only a few.
+    expect(reads.mock.calls.length).toBeGreaterThan(0);
+    expect(reads.mock.calls.length).toBeLessThan(10);
+    reads.mockRestore();
+  });
+});
+
+describe("day-only times it cannot read", () => {
+  const drawn = (el: WtRelativeTime) => el.shadowRoot!.querySelector("button, time, [popover]");
+
+  test("reads a moment up to a minute ahead of the clock as Now", async () => {
+    const el = await dayOnly(-MINUTE);
+    expect(words(el)).toBe("Now");
+    expect(isDayOnlyTime(AT, new Date(Date.parse(AT) - MINUTE))).toBe(true);
+  });
+
+  test.each([
+    ["a millisecond more than a minute ahead", -MINUTE - 1],
+    ["29 days ahead", -29 * DAY],
+  ])("draws nothing for a moment %s, and says it cannot read it", async (_, elapsed) => {
+    const el = await dayOnly(elapsed);
+    expect(drawn(el)).toBeNull();
+    expect(isDayOnlyTime(AT, new Date(Date.parse(AT) + elapsed))).toBe(false);
+  });
+
+  test("draws nothing for a time that does not parse, and says it cannot read it", async () => {
+    const el = await dayOnly(0, { datetime: "not a time" });
+    expect(drawn(el)).toBeNull();
+    expect(isDayOnlyTime("not a time", new Date(Date.parse(AT)))).toBe(false);
+  });
+
+  test("reads past moments of every age, and defaults to the current clock", () => {
+    expect(isDayOnlyTime(AT, new Date(Date.parse(AT) + 400 * DAY))).toBe(true);
+    expect(isDayOnlyTime(new Date(Date.now() + 2 * MINUTE).toISOString())).toBe(false);
+    expect(isDayOnlyTime(new Date(Date.now() - 2 * MINUTE).toISOString())).toBe(true);
+  });
+
+  test("shows a moment once the clock comes within a minute of it", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    vi.setSystemTime(Date.parse(AT) - 2 * MINUTE);
+    const el = (await mount(
+      `<wt-relative-time datetime="${AT}" locale="en-GB" time-zone="UTC" day-only></wt-relative-time>`,
+    )) as WtRelativeTime;
+    expect(drawn(el)).toBeNull();
+    await vi.advanceTimersByTimeAsync(MINUTE - 1);
+    await el.updateComplete;
+    expect(drawn(el)).toBeNull();
+    await vi.advanceTimersByTimeAsync(1);
+    await el.updateComplete;
+    expect(words(el)).toBe("Now");
   });
 });

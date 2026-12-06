@@ -1,6 +1,9 @@
 import {
   calendarDateKey,
+  capitaliseFirst,
   formatAbsoluteTime,
+  formatAgo,
+  formatDayLength,
   formatClockTime,
   formatElapsedAgo,
   formatRecentDate,
@@ -20,7 +23,8 @@ const UNITS = [
 ] as const satisfies readonly (readonly [Intl.RelativeTimeFormatUnit, number])[];
 
 interface Reading {
-  words: string;
+  /** Null when there is nothing to draw yet. */
+  words: string | null;
   exact: string;
   /** Milliseconds until `words` would read differently; null when they never will. */
   changesIn: number | null;
@@ -43,20 +47,37 @@ const DAY = 86_400_000;
 /** The longest wait `setTimeout` keeps; a longer one fires at once. */
 const LONGEST_WAIT = 2 ** 31 - 1;
 
-function untilNextDay(now: number, timeZone: string | undefined): number {
-  const today = calendarDateKey(now, timeZone);
+/** How far ahead of the clock `day-only` still reads a moment as "now": this clock may be a little
+ * behind the one that wrote it. */
+const AHEAD_ALLOWED = MINUTE;
+
+/** Whether `day-only` reads `datetime` at `now`: it parses and is no more than a minute ahead. When
+ * it does not, the element draws nothing and the screen shows its own mark for an unknown time. */
+export function isDayOnlyTime(datetime: string, now: Date = new Date()): boolean {
+  const at = Date.parse(datetime);
+  return !Number.isNaN(at) && at - now.getTime() <= AHEAD_ALLOWED;
+}
+
+type UntilNextDay = (now: number, timeZone: string | undefined) => number;
+
+/** The first instant of the date after `today`; more than 24 hours on when the clock goes back. */
+function startOfNextDay(now: number, today: string, timeZone: string | undefined): number {
   let lastToday = now;
-  // The local day can last more than 24 hours when the clock goes back.
   let firstLaterDate = now + 2 * DAY;
   while (firstLaterDate - lastToday > 1) {
     const middle = lastToday + Math.floor((firstLaterDate - lastToday) / 2);
     if (calendarDateKey(middle, timeZone) === today) lastToday = middle;
     else firstLaterDate = middle;
   }
-  return firstLaterDate - now;
+  return firstLaterDate;
 }
 
-function calendarChange(at: number, now: number, timeZone: string | undefined): number | null {
+function calendarChange(
+  at: number,
+  now: number,
+  timeZone: string | undefined,
+  untilNextDay: UntilNextDay,
+): number | null {
   const day = calendarDateKey(at, timeZone);
   const today = calendarDateKey(now, timeZone);
   if (Date.parse(today) - Date.parse(day) <= DAY) return untilNextDay(now, timeZone);
@@ -69,31 +90,37 @@ function calendarChange(at: number, now: number, timeZone: string | undefined): 
   return Math.min(newYear - offset - now, LONGEST_WAIT);
 }
 
-/** "Now" under a minute, then whole minutes or whole hours within the day, then the day alone. */
+/** "Now" under a minute, then whole minutes or whole hours within the date, then the day alone.
+ * Null words for a moment `isDayOnlyTime` refuses, until the clock comes near enough. */
 function readDayOnly(
   at: number,
   now: number,
   locale: string,
   timeZone: string | undefined,
-): Omit<Reading, "exact"> {
+  untilNextDay: UntilNextDay,
+): { words: string | null; changesIn: number | null } {
   const elapsed = now - at;
+  if (-elapsed > AHEAD_ALLOWED) {
+    return { words: null, changesIn: Math.min(-elapsed - AHEAD_ALLOWED, LONGEST_WAIT) };
+  }
+  if (elapsed > 0 && calendarDateKey(at, timeZone) !== calendarDateKey(now, timeZone)) {
+    return {
+      words: formatRecentDate(at, locale, { now: new Date(now), timeZone }),
+      changesIn: calendarChange(at, now, timeZone, untilNextDay),
+    };
+  }
   if (elapsed < MINUTE) {
     const word = new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(0, "second");
     return {
-      words: word.charAt(0).toLocaleUpperCase(locale) + word.slice(1),
-      changesIn: MINUTE - elapsed,
+      words: capitaliseFirst(word, locale),
+      changesIn: Math.min(MINUTE - elapsed, untilNextDay(now, timeZone)),
     };
   }
-  if (calendarDateKey(at, timeZone) !== calendarDateKey(now, timeZone)) {
-    return {
-      words: formatRecentDate(at, locale, { now: new Date(now), timeZone }),
-      changesIn: calendarChange(at, now, timeZone),
-    };
-  }
+  // Counted here rather than by formatElapsedAgo, which says "1 day" in a 25-hour date's last hour.
   const unit = elapsed < HOUR ? MINUTE : HOUR;
   const counted = elapsed - (elapsed % unit);
   return {
-    words: formatElapsedAgo(now - counted, now, locale),
+    words: formatAgo(formatDayLength(counted / MINUTE), locale),
     changesIn: Math.min(unit - (elapsed % unit), untilNextDay(now, timeZone)),
   };
 }
@@ -155,6 +182,7 @@ export class WtRelativeTime extends LitElement {
   #pinned = false;
   #timer: ReturnType<typeof setTimeout> | undefined;
   #reading: Reading | null = null;
+  #nextDay: { day: string; timeZone: string | undefined; at: number } | undefined;
   #stopWatchingAnchor?: () => void;
 
   private readonly tipId = uniqueId("wt-relative-time");
@@ -200,14 +228,15 @@ export class WtRelativeTime extends LitElement {
     const now = clock.getTime();
     const exact = formatAbsoluteTime(at, locale, { timeZone });
     if (this.dayOnly) {
-      this.#reading = { ...readDayOnly(at, now, locale, timeZone), exact };
+      this.#reading = { ...readDayOnly(at, now, locale, timeZone, this.#untilNextDay), exact };
+      if (this.#reading.words === null) this.#hide();
       return;
     }
     if (this.calendar && !this.future && now - at >= DAY) {
       this.#reading = {
         words: formatRecentMinute(at, locale, { now: clock, timeZone }),
         exact,
-        changesIn: calendarChange(at, now, timeZone),
+        changesIn: calendarChange(at, now, timeZone, this.#untilNextDay),
       };
       return;
     }
@@ -239,6 +268,15 @@ export class WtRelativeTime extends LitElement {
     if (this.isConnected && changesIn != null)
       this.#timer = setTimeout(() => this.requestUpdate(), changesIn);
   }
+
+  /** Kept until the date changes, so a re-read every minute does not search for midnight again. */
+  #untilNextDay: UntilNextDay = (now, timeZone) => {
+    const day = calendarDateKey(now, timeZone);
+    const next = this.#nextDay;
+    if (next?.day === day && next.timeZone === timeZone && now < next.at) return next.at - now;
+    this.#nextDay = { day, timeZone, at: startOfNextDay(now, day, timeZone) };
+    return this.#nextDay.at - now;
+  };
 
   /** Read from the popover itself: its toggle event, and so `open`, arrives a task later. */
   #isOpen(): boolean {
@@ -314,7 +352,7 @@ export class WtRelativeTime extends LitElement {
 
   override render() {
     const reading = this.#reading;
-    if (reading === null) return nothing;
+    if (reading?.words == null) return nothing;
     // Unformatted: a line break before the words would be drawn, and underlined, as a space.
     // prettier-ignore
     return html`<button
