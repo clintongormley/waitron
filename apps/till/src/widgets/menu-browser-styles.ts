@@ -5,7 +5,6 @@ export const menuBrowserStyles = css`
   :host {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--wt-space-4);
     align-content: start;
   }
 
@@ -45,6 +44,14 @@ export const menuBrowserStyles = css`
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: var(--wt-space-4);
+  }
+
+  [data-menu-head] + [data-menu-content] {
+    margin-block-start: var(--wt-space-4);
+  }
+
+  [data-menu-content]:has(> [data-region="results"]:first-child > .empty-read-message) {
+    margin-block-start: 0;
   }
 
   [data-region="search"][inert],

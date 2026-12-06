@@ -1886,12 +1886,31 @@ describe("till-menu-browser", () => {
       ]);
     });
 
-    it("says no menu has a match when none does", async () => {
-      const { el } = await served();
-      await search(el, "zzz");
-      expect(groups(el)).toEqual([]);
-      expect(entries(el, "results")).toEqual([]);
-      expect(resultsStatus(el)).toBe("No products match in any menu");
+    it.each([
+      { setup: "without a scale", weighs: false },
+      { setup: "with a scale", weighs: true },
+    ])("says no menu has a match $setup", async ({ weighs }) => {
+      const viewport = { width: innerWidth, height: innerHeight };
+      await page.viewport(1280, 844);
+      try {
+        const { el } = await served({ weighs });
+        await search(el, "zzz");
+        expect(groups(el)).toEqual([]);
+        expect(entries(el, "results")).toEqual([]);
+        expect(resultsStatus(el)).toBe("No products match in any menu");
+        const searchField = root(el).querySelector('[data-region="search"]')!;
+        const results = root(el).querySelector('[data-region="results"]')!;
+        expect(results.getBoundingClientRect().top).toBeCloseTo(
+          searchField.getBoundingClientRect().bottom,
+        );
+
+        await search(el, "co");
+        expect(results.getBoundingClientRect().top).toBeGreaterThan(
+          searchField.getBoundingClientRect().bottom,
+        );
+      } finally {
+        await page.viewport(viewport.width, viewport.height);
+      }
     });
 
     it("draws one menu's results as before", async () => {
