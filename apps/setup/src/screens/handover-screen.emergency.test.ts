@@ -3249,7 +3249,7 @@ it("offers a saved passkey in the email field, and a pick the box accepts signs 
 it("renews the passkey offer each minute while the email step shows, and cancels it when the step goes", async () => {
   const { autofills } = stubAutofill();
   const { el } = await mount({ proof: newProof(), explanation: true });
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
   await startSwitching(el);
   await vi.waitFor(() => expect(autofills).toHaveLength(1));
   await vi.advanceTimersByTimeAsync(59_000);
@@ -3589,7 +3589,7 @@ it("renews no passkey offer while the page is hidden, and offers it again once i
 it("waits to renew the passkey offer while the email field has focus, and renews it when the field loses focus", async () => {
   const { autofills } = stubAutofill();
   const { el } = await mount({ proof: newProof(), explanation: true });
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
   await startSwitching(el);
   await vi.waitFor(() => expect(autofills).toHaveLength(1));
   const field = q<LitElement>(el, '[name="handover-email"]');

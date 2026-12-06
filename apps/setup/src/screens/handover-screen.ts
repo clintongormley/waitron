@@ -386,7 +386,9 @@ export class SetupHandoverScreen extends LitElement {
   #autofillOn = false;
   /** True while this page's own passkey-autofill request is the browser's current ceremony. */
   #autofillWaiting = false;
-  #autofillTimer?: ReturnType<typeof setTimeout>;
+  readonly #autofillClock = new TickingClock(this, AUTOFILL_RENEW_MS, undefined, {
+    startOnConnect: false,
+  });
   /** A renewal fell due while the email field had focus, where it might close the passkey list. */
   #renewDue = false;
   /** From `pagehide` until `pageshow` restores the page. */
@@ -466,12 +468,12 @@ export class SetupHandoverScreen extends LitElement {
     const current = () => attempt === this.#autofillAttempt && this.isConnected;
     if (!(await supportsPasskeyAutofill())) return;
     if (!current()) return;
-    this.#autofillTimer = setTimeout(() => {
+    this.#autofillClock.schedule(() => {
       if (!current()) return;
       if (this.shadowRoot!.activeElement?.getAttribute("name") === "handover-email")
         this.#renewDue = true;
       else void this.#autofill();
-    }, AUTOFILL_RENEW_MS);
+    });
     let response: unknown;
     try {
       const { options } = await this.api.switchPasskeyChallenge();
@@ -495,8 +497,7 @@ export class SetupHandoverScreen extends LitElement {
     this.#autofillAttempt += 1;
     this.#autofillOn = false;
     this.#renewDue = false;
-    clearTimeout(this.#autofillTimer);
-    this.#autofillTimer = undefined;
+    this.#autofillClock.stop();
     if (this.#autofillWaiting) cancelPasskeyAuthentication();
     this.#autofillWaiting = false;
   }

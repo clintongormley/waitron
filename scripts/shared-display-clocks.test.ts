@@ -70,6 +70,19 @@ it("keeps Done polling waits in the shared clock", () => {
   expect(timeouts.length, "Only the join request deadline uses setTimeout.").toBe(1);
 });
 
+// Weaker than its name: counts literal setTimeout calls in two files, including comments and
+// strings. It misses aliases and other timer APIs.
+it("keeps passkey autofill renewals in the shared clock", () => {
+  const remaining = [
+    ["apps/dashboard/src/screens/login-screen.ts", 0],
+    ["apps/setup/src/screens/handover-screen.ts", 2],
+  ] as const;
+  for (const [file, count] of remaining) {
+    const timeouts = [...readFileSync(join(ROOT, file), "utf8").matchAll(/\bsetTimeout\s*\(/g)];
+    expect.soft(timeouts.length, file).toBe(count);
+  }
+});
+
 // Weaker than its name: counts literal setInterval calls in Dashboard app and module views.
 // It can match comments and misses aliases and recurring timeouts.
 it("keeps new Dashboard timers in the shared helpers", () => {

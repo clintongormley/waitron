@@ -323,11 +323,13 @@ export class LoginScreen extends LitElement {
     { startOnConnect: false },
   );
   private passkeyAttempt = 0;
+  readonly #conditionalRenewalClock = new TickingClock(this, PASSKEY_RENEWAL_MS, undefined, {
+    startOnConnect: false,
+  });
   #conditionalRenewal?: {
     deadline: number;
     quiet: boolean;
     retried: boolean;
-    timer?: ReturnType<typeof setTimeout>;
   };
   @state() private refusal: { code: string; params?: ReturnType<typeof passkeyParams> } | null =
     null;
@@ -1015,7 +1017,7 @@ export class LoginScreen extends LitElement {
   }
 
   #clearConditionalRenewal(): void {
-    clearTimeout(this.#conditionalRenewal?.timer);
+    this.#conditionalRenewalClock.stop();
     this.#conditionalRenewal = undefined;
   }
 
@@ -1023,15 +1025,12 @@ export class LoginScreen extends LitElement {
     deadline: number,
     { quiet = true, retried = false, timerDelay = Math.max(0, deadline - Date.now()) } = {},
   ): void {
-    this.#conditionalRenewal = {
-      deadline,
-      quiet,
-      retried,
-      timer:
-        document.visibilityState === "visible"
-          ? setTimeout(() => this.#renewConditionalPasskey(true), timerDelay)
-          : undefined,
-    };
+    this.#conditionalRenewal = { deadline, quiet, retried };
+    if (document.visibilityState === "visible") {
+      this.#conditionalRenewalClock.schedule(() => this.#renewConditionalPasskey(true), timerDelay);
+    } else {
+      this.#conditionalRenewalClock.stop();
+    }
   }
 
   readonly #onPasskeyWake = (): void => this.#renewConditionalPasskey();
