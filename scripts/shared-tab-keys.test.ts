@@ -31,8 +31,7 @@ function hasHorizontalKeySwitch(node: ts.Node): boolean {
       cases.has("End") &&
       !cases.has("ArrowUp") &&
       !cases.has("ArrowDown") &&
-      usesRemainder(left) &&
-      usesRemainder(right)
+      (usesRemainder(left) || usesRemainder(right))
     )
       return true;
   }
@@ -40,7 +39,7 @@ function hasHorizontalKeySwitch(node: ts.Node): boolean {
 }
 
 // Weaker than its name: reads .ts files under app and package src/ folders. It sees only
-// switches with four literal cases, remainder arithmetic on both arrows, and no vertical keys.
+// switches with four literal cases, remainder arithmetic on an arrow, and no vertical keys.
 it("keeps the horizontal tab key calculation in the shared helper", () => {
   const copies = [...sourceFilesIn(ROOT, "apps"), ...sourceFilesIn(ROOT, "packages")]
     .filter((file) => file !== SHARED && /^(apps|packages)\/[^/]+\/src\/.+\.ts$/.test(file))
