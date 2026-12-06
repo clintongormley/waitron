@@ -700,7 +700,7 @@ describe("money back on an advance made a full invoice", () => {
     expect(await salesCorrecting(advanceId)).toEqual([]);
   });
 
-  it("once the table's invoice is given back in full, a plain €20.00 refund from the full invoice is refused, writing nothing, and €10.00 given back from it files an R1 by differences to its customer, sent as the full invoice was set to go", async () => {
+  it("once the table's invoice is given back in full, a plain €20.00 refund from the full invoice is refused, writing nothing, and €10.00 given back from it files an R1 restating it to its customer, sent as the full invoice was set to go", async () => {
     const billId = await seated("Tasting menu");
     const advanceId = await advanceOn19November(billId);
     const { invoiceSaleId, invoiceNumber } = await swappedOn25November(advanceId);
@@ -766,15 +766,12 @@ describe("money back on an advance made a full invoice", () => {
     const [r1, ...more] = await salesCorrecting(invoiceSaleId);
     expect(more).toEqual([]);
     expect(await salesCorrecting(advanceId)).toEqual([]);
+    expect(await storedAndFiledFigures(venue().db, r1!)).toEqual(advanceRestatedAt20);
     const filed = filedInvoiceOf(venue().db, r1!);
-    expect(filed).toMatchObject({ kind: "R1", correctionKind: "I", total: "-10.00" });
     expect(filed.corrects.map((invoice) => invoice.number)).toEqual([invoiceNumber]);
     expect(filedRecipientsOf(venue().db, r1!)).toEqual([
       { name: "Acme SL", taxId: CUSTOMER_TAX_ID },
     ]);
-    const [record] = filedInvoicesOf(venue().db, r1!, new Date());
-    expect(record!.errors).toEqual([]);
-    expect(filedBreakdown(r1!)).toEqual([["10.00", "-9.09", "-0.91"]]);
     expect(await advanceRefunds()).toEqual([{ appliedAmount: 1000, state: "completed" }]);
   });
 });
