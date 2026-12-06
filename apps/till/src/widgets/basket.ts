@@ -25,7 +25,7 @@ import {
 import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { type Decimal, decimal, formatMoney, multiplyDecimal } from "@waitron/shared";
-import { currentLocale, fill, t } from "../i18n/t.js";
+import { currentLocale, t } from "../i18n/t.js";
 import type { CoursePrice } from "../state/table-set-menu-bill.js";
 import { setMenuTag } from "./set-menu-presentation.js";
 import { nutritionIcons } from "./nutrition-icons.js";
@@ -60,15 +60,14 @@ import {
   lineIdsOf,
   listedDishes,
 } from "./basket-listed-lines.js";
-import {
-  adjustableListing,
-  billGross,
-  lineAdjustTarget,
-  rowAdjustTarget,
-  storedListing,
-} from "../state/adjust-target.js";
+import { adjustableListing, billGross, storedListing } from "../state/adjust-target.js";
 import type { AdjustKind, AdjustTarget } from "./adjustment-dialog.js";
-import type { AdjustDetail } from "../screens/till-table-order-screen.js";
+import {
+  basketBillAdjust,
+  basketExtraActions,
+  basketLineActions,
+  emitBasketAdjustment,
+} from "./basket-adjustment-actions.js";
 import type { Station, TabLine } from "../api/kitchen-api.js";
 import type { TillCourse } from "../api/device-session-api.js";
 import type { TillProduct } from "../api/menu-api.js";
@@ -1078,7 +1077,6 @@ export class TillBasket extends LitElement {
       ?.find((row) => row.productId === extra.productId && row.listId === extra.listId);
   }
 
-  /** Cancel on a dish the kitchen has, and Discount… on every dish, which covers its extras. */
   #lineActions(
     line: OrderLine,
     index: number,
@@ -1086,32 +1084,19 @@ export class TillBasket extends LitElement {
     sent: boolean,
     listing: StoredLines,
   ) {
-    const name = this.#lineName(line);
-    const dishes = listedDishes(line, (id) =>
-      id === undefined ? undefined : this.#listedById.get(id),
-    );
-    if (dishes === null) return nothing;
-    return this.#adjustActions(
-      "line",
-      String(index),
-      name,
-      () => dishesTarget(dishes, listing, name),
+    return basketLineActions(
+      this,
+      this.#lineName(line),
+      (id) => (id === undefined ? undefined : this.#listedById.get(id)),
+      this.lineDetails,
+      line,
+      index,
+      listed,
       sent,
-      !this.lineDetails && sent && dishes.every((dish) => dish.movable)
-        ? {
-            workingOrderId: listing.orderId,
-            lineId: listed.id,
-            ...lineIdsOf(dishes),
-            name,
-            stationId: listed.stationId,
-          }
-        : null,
+      listing,
     );
   }
 
-  /** The same, on an extra, whole: on a row of several portions, that extra under every one.
-   * Cancel only on a line of one while its dish is with the kitchen: the server cancels an extra
-   * on its own only from its own line (`standInRow`, `apps/server/src/adjustments-apply.ts`). */
   #extraActions(
     line: OrderLine,
     extra: SelectedExtra,
@@ -1120,101 +1105,25 @@ export class TillBasket extends LitElement {
     sent: boolean,
     listing: StoredLines,
   ) {
-    const name = fill(t("table.extra_of"), { extra: extra.name, dish: this.#lineName(line) });
-    const dishes = listedDishes(line, (id) =>
-      id === undefined ? undefined : this.#listedById.get(id),
+    return basketExtraActions(
+      this,
+      this.#lineName(line),
+      (id) => (id === undefined ? undefined : this.#listedById.get(id)),
+      line,
+      extra,
+      place,
+      listedExtra,
+      sent,
+      listing,
     );
-    if (dishes === null) return nothing;
-    const target = (): AdjustTarget => {
-      if (dishes.length === 1) return lineAdjustTarget(listedExtra, listing.lines, name);
-      const across = rowAdjustTarget(dishes, listing.lines, name).extras!.find((one) =>
-        one.lineIds!.includes(listedExtra.id),
-      )!;
-      return { ...across, name };
-    };
-    return this.#adjustActions("extra", place, name, target, sent && dishes.length === 1);
-  }
-
-  #adjustActions(
-    row: "line" | "extra",
-    place: string,
-    name: string,
-    target: () => AdjustTarget,
-    sent: boolean,
-    move: {
-      workingOrderId: string;
-      lineId: string;
-      lineIds?: string[];
-      name: string;
-      stationId: string | null;
-    } | null = null,
-  ) {
-    return html`<div class="line-actions">
-      ${
-        move === null
-          ? nothing
-          : html`<wt-button
-              size="sm"
-              variant="secondary"
-              data-move-station=${place}
-              aria-label=${`${t("table.move_station")} · ${name}`}
-              @click=${() => this.dispatchEvent(new CustomEvent("move-station", { detail: { ...move, counter: true }, bubbles: true, composed: true }))}
-              >${t("table.move_station")}</wt-button
-            >`
-      }
-      ${
-        sent
-          ? html`<wt-button
-              class="line-cancel"
-              size="sm"
-              variant="danger"
-              data-cancel-line=${row === "line" ? place : nothing}
-              data-cancel-extra=${row === "extra" ? place : nothing}
-              aria-label=${`${t("table.cancel_line")} · ${name}`}
-              @click=${() => this.#adjust("cancel", target())}
-            >
-              ${t("table.cancel_line")}
-            </wt-button>`
-          : nothing
-      }
-      <wt-button
-        class="line-adjust"
-        size="sm"
-        variant="secondary"
-        data-comp-line=${row === "line" ? place : nothing}
-        data-comp-extra=${row === "extra" ? place : nothing}
-        aria-label=${`${t("comp.title")} · ${name}`}
-        @click=${() => this.#adjust("comp", target())}
-      >
-        ${t("comp.title")}
-      </wt-button>
-    </div>`;
   }
 
   #billAdjust() {
-    const total = this.#listedTotal;
-    return html`<div class="bill-adjust">
-      <wt-button
-        size="sm"
-        variant="secondary"
-        data-discount-bill
-        @click=${() =>
-          this.#adjust("discount", {
-            lineId: null,
-            name: t("adjust.whole_bill"),
-            quantity: null,
-            total,
-            unitTotal: null,
-          })}
-      >
-        ${t("table.discount_bill")}
-      </wt-button>
-    </div>`;
+    return basketBillAdjust(this, this.#listedTotal);
   }
 
   #adjust(kind: AdjustKind, target: AdjustTarget): void {
-    const detail: AdjustDetail = { kind, target, counter: true };
-    this.dispatchEvent(new CustomEvent("adjust", { detail, bubbles: true, composed: true }));
+    emitBasketAdjustment(this, kind, target);
   }
 
   #sentLine(line: OrderLine): TabLine | undefined {
