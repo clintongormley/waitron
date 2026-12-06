@@ -15,3 +15,9 @@ The 390 px Chromium demo check on `8ebe2dd15f` used populated rows from the exis
 - [ ] Run `pnpm --filter @waitron/dashboard exec vitest run src/screens/printers-screen.test.ts -t 'tab at phone width' --reporter=default` and confirm the new cases ran along with the existing Printers cases. Run the affected printer accessibility and search files and Dashboard typecheck. Compare all three populated tabs at 390 px and desktop width in all four languages and both themes. Include the unchanged Add placement and 13 px hint and show how the Queue scroll region reaches the later columns. Submit the comparison for the design’s Impeccable finish review through lane P and then the owner under the queue’s picture rule.
 
 One PR. About 2–6 product lines in `printers-screen.ts` (5,716 of 5,750 allowed), 8–16 in `printer-list-presentation.ts`, and 45–75 test lines. Scope is the two table layouts and their browser checks. The rest of the A1776 design stays in its backlog entry. A1882 is tracked in the lane queue.
+
+The watcher cleared this plan at 00:53 on 6 December with three changes. Keep `phoneAgents`, with
+its long kitchen name and host, in the fit check. Let the name and host wrap in the Agents table
+if the shared setting alone is insufficient. Put `[data-test=jobs-table]` and its `job-actions`
+part in their own below-440-px rule in `printer-list-presentation.ts`, which measures the screen.
+Include a 390 px Queue picture with a long Spanish or Catalan Status for the visual review.
