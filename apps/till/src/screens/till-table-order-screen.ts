@@ -1799,9 +1799,7 @@ export class TillTableOrderScreen extends LitElement {
     if (opened && !this.loading) {
       // A table opened in short landscape needs its bill controls in reach first.
       if (this.activeTableId === undefined || !this.#shortWideHandheld()) this.#opening.opened();
-      if (this.wide) {
-        this.#orderBeforeWide = this.lines.length > 0;
-      } else {
+      if (!this.wide) {
         const opensOnOrder =
           this.lines.length > 0 || (this.embedded && this.activeTableId === undefined);
         this.view = opensOnOrder ? "order" : "menu";
@@ -5854,6 +5852,7 @@ export class TillTableOrderScreen extends LitElement {
       : "[data-table-menu]";
     this.#leavingActions(() => {
       this.#menuOpener = opener;
+      if (this.wide) this.#orderBeforeWide = true;
       choose();
     });
   }
