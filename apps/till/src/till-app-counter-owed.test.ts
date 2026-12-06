@@ -18,6 +18,7 @@ import {
   stubApi,
   text,
 } from "../test/bill-pay-app.js";
+import { cashScreen, chooseCash, pressCashFoot, pressCashKeys } from "../test/cash-pay.js";
 
 const id = "moved-table-bill";
 const lunch = {
@@ -80,7 +81,8 @@ function boxClient(
   });
 }
 
-/** `tendered` pays cash; `"card"` the hand-keyed card. */
+/** `tendered` pays cash typed on the keypad, `"€90"` the €90 tile, and `"card"` the hand-keyed
+ * card. */
 async function payAtCounter(
   formReads: string,
   client: TillClient,
@@ -151,15 +153,19 @@ async function payAtCounter(
   await tender.updateComplete;
   const inTender = (selector: string) => tender.shadowRoot!.querySelector<HTMLElement>(selector);
 
-  inTender(tendered === "card" ? ".pay-card" : ".pay")!.click();
-  await vi.waitFor(() => expect(inTender(".confirm")).not.toBeNull());
-  for (const key of tendered === "card" ? "" : tendered) {
-    const pad = tender.shadowRoot!.querySelector("till-numeric-pad")!;
-    pad.shadowRoot!.querySelector<HTMLElement>(`[data-key="${key}"]`)!.click();
-    await tender.updateComplete;
+  if (tendered === "card") {
+    inTender(".pay-card")!.click();
+    await vi.waitFor(() => expect(inTender(".confirm")).not.toBeNull());
+    inTender(".confirm")!.click();
+    await flush(el, 6);
+    return { el, change: null };
   }
-  const change = inTender(".row.change .amount")?.textContent ?? null;
-  inTender(".confirm")!.click();
+  inTender(".pay")!.click();
+  await vi.waitFor(() => expect(cashScreen(tender)).not.toBeNull());
+  if (tendered.startsWith("€")) await chooseCash(tender, tendered.slice(1));
+  else await pressCashKeys(tender, [...tendered]);
+  const change = inTender("[data-cash-change] strong")?.textContent ?? null;
+  await pressCashFoot(tender);
   await flush(el, 6);
   return { el, change };
 }
@@ -173,6 +179,16 @@ it("collecting a part-paid, printed bill moved to the Counter gives change from 
     expect.objectContaining({ method: "cash", tendered: "90", applied: "60.52" }),
   ]);
   expect(posted[0]).not.toHaveProperty("owed");
+});
+
+it("the €70 tile on a part-paid bill posts 70.00 against what is still owed", async () => {
+  const posted: Record<string, unknown>[] = [];
+  const { change } = await payAtCounter("60.52", boxClient(partPaid("60.52"), posted), "€70");
+
+  expect(change).toBe(formatMoney(decimal("9.48"), currentLocale()));
+  expect(posted).toEqual([
+    expect.objectContaining({ method: "cash", tendered: "70.00", applied: "60.52" }),
+  ]);
 });
 
 it("cash is refused, not recorded against a new amount, when what is owed changed before Confirm", async () => {
