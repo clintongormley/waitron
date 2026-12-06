@@ -210,13 +210,17 @@ export class ItemCancellation {
       if (this.host.cancelItemRead !== opening || !this.cancellationCurrent(opening)) return;
       if (consent.billId !== opening.billId || !this.host.billCompositionUnchanged(opening.bill))
         return;
+      const amounts =
+        event.detail.amounts === undefined
+          ? undefined
+          : this.#amountsAt(opening.billId, event.detail.lineIds ?? [lineId], consent.billRevision);
       this.host.cancellingItem = {
         ...opening,
         id: ++this.host.cancelItems,
         lineId,
         ...lineIds,
         ...(event.detail.preparationStarted ? { preparationStarted: true as const } : {}),
-        ...(event.detail.amounts === undefined ? {} : { amounts: event.detail.amounts }),
+        ...(amounts === undefined ? {} : { amounts }),
         name: line?.name ?? recorded?.name ?? "",
         unitPrecision: line?.unitPrecision ?? recorded?.unitPrecision ?? 0,
         consent,

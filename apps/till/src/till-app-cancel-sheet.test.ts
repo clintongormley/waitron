@@ -415,6 +415,23 @@ describe("a table's sent dish cancels in a step sheet", () => {
     expect(answer.getAttribute("amount")).toBe("");
   });
 
+  it("shows no amount on opening when the cancel reads a later revision than the bill's lines and summary", async () => {
+    const read = cancellationStubs().getCancellation;
+    const el = await tableWithSentWine({
+      getPartyBills: vi.fn().mockResolvedValue([{ ...tabBill, revision: 1 }, checkBill]),
+      getCancellation: vi.fn(async (...args: [unknown, string]) => ({
+        ...(await read(...args)),
+        billRevision: 2,
+      })),
+    });
+    await openCancelSheet(el);
+    const answer = cancelSheet(el)!.shadowRoot!.querySelector(
+      '[data-answer="cancel.started_no_charge"]',
+    )!;
+    expect(cancelSheet(el)!.amounts).toBeUndefined();
+    expect(answer.getAttribute("amount")).toBe("");
+  });
+
   // After the change the cancel reads revision 3; an edit landing between the reads leaves the
   // bill's lines or its summary at revision 2.
   it.each([
