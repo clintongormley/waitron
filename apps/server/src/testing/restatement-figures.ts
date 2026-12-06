@@ -1,9 +1,6 @@
 import { eq } from "drizzle-orm";
 import { sales, type Database } from "@waitron/db";
-import {
-  filedInvoicesOf,
-  filedRectificationOf,
-} from "@waitron/fiscal-verifactu/test/invoice-records.js";
+import { filedInvoiceOf, filedInvoicesOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 
 /**
  * A corrective's stored change and restated figures, and what its one record filed: its kind, its
@@ -20,7 +17,7 @@ export async function restatementFigures(db: Database, saleId: string) {
     .from(sales)
     .where(eq(sales.id, saleId));
   const [filed] = filedInvoicesOf(db, saleId, new Date());
-  const { correctionKind, ...rectification } = filedRectificationOf(db, saleId);
+  const { correctionKind, rectifiedAmount } = filedInvoiceOf(db, saleId);
   return {
     stored: stored!,
     filed: {
@@ -28,7 +25,7 @@ export async function restatementFigures(db: Database, saleId: string) {
       correctionKind,
       total: filed!.total,
       breakdown: filed!.breakdown.map((row) => [...row]).sort(),
-      rectification,
+      rectification: rectifiedAmount ?? {},
       errors: filed!.errors,
     },
   };

@@ -6,10 +6,7 @@ import { recordReplacement } from "@waitron/core";
 import { billAdvances, invoiceCorrections, readLiveSeriesIdTx, sales, taxpayer } from "@waitron/db";
 import { loginWithPin } from "@waitron/identity";
 import { saleId as brandSaleId, seriesId as brandSeriesId } from "@waitron/shared";
-import {
-  filedInvoiceOf,
-  filedOperationDateOf,
-} from "@waitron/fiscal-verifactu/test/invoice-records.js";
+import { filedInvoiceOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { correctiveRecordsOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import {
@@ -401,7 +398,7 @@ describe("Give back on a full invoice files a restatement while something is lef
     // The invoice's issue day is dd-mm-yyyy; the stored day is yyyy-mm-dd.
     const day = issuedOn.split("-").reverse().join("-");
     expect(stored!.supplyDay).toBe(day);
-    expect(filedOperationDateOf(venue.db, corrective!.id)).toBe(issuedOn);
+    expect(filedInvoiceOf(venue.db, corrective!.id).operationDate).toBe(issuedOn);
   });
 
   it("files by differences on an F1 already holding a correction by differences", async () => {
