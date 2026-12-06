@@ -279,7 +279,6 @@ export class FloorLayoutEdits {
     return answered.length === 0 ? read : Math.max(...answered, read ?? 0);
   }
 
-  /** The room of the table a drop acted on, which `dropAction` found in the drawn zone. */
   #dropRoom(tableId: string): Room {
     const { zoneId } = this.options.zone().visible.find((each) => each.id === tableId)!;
     return { zoneId, revision: this.#revision(zoneId) };
