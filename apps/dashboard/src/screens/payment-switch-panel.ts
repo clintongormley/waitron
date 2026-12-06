@@ -153,7 +153,7 @@ export abstract class PaymentSwitchPanel extends LitElement {
         ?disabled=${this.saving}
         @wt-change=${(event: CustomEvent<{ checked: boolean }>) => this.#change(event)}
       ></wt-switch>
-      <p>${hint}</p>`;
+      <p class="hint" aria-hidden="true">${hint}</p>`;
   }
 
   protected renderActions() {

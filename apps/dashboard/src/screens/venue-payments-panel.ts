@@ -22,6 +22,11 @@ export class VenuePaymentsPanel extends PaymentSwitchPanel {
       p {
         margin: 0;
       }
+      /* Under the switch's label: the switch's control is --wt-tap-min wide, then its gap. */
+      .hint {
+        margin: calc(-1 * var(--wt-space-3)) 0 0 calc(var(--wt-tap-min) + var(--wt-space-3));
+        color: var(--wt-color-text-muted);
+      }
     `,
   ];
   protected readonly field = "tipsEnabled";
