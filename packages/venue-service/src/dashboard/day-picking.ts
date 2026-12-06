@@ -4,6 +4,7 @@ import { reachedDragThreshold, startHoldTimer } from "@waitron/ui";
 import { pointerElementsAt } from "@waitron/ui/src/reorder-table.js";
 import type { LocalDate } from "../hours-types.js";
 import { addDays, daysBetween } from "../hours-rules.js";
+import { calendarArrowOffset } from "./calendar-grid.js";
 
 export interface DayPoint {
   x: number;
@@ -64,8 +65,6 @@ const tickBox = (target: HTMLElement): boolean =>
   target instanceof HTMLInputElement && target.type === "checkbox";
 
 const POINTER_EVENTS = ["pointermove", "pointerup", "pointercancel"] as const;
-
-const ARROWS: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
 
 const span = (a: LocalDate, b: LocalDate): DayRun =>
   a <= b ? { from: a, to: b } : { from: b, to: a };
@@ -413,7 +412,7 @@ export class DayPicker implements ReactiveController {
     if (day === null) return;
     const { date } = day;
     const nativeTick = tickBox(day.button);
-    const step = ARROWS[event.key];
+    const step = calendarArrowOffset(event.key);
     if (step !== undefined) {
       const singleColumn = this.#options.singleColumn?.();
       const next = addDays(date, singleColumn ? Math.sign(step) : step);

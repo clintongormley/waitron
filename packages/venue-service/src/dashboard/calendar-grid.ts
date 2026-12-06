@@ -11,6 +11,17 @@ export type Month = string;
 export const FIRST_MONTH = "0100-02";
 export const LAST_MONTH = "9998-12";
 
+const ARROW_OFFSETS: Readonly<Record<string, number>> = {
+  ArrowLeft: -1,
+  ArrowRight: 1,
+  ArrowUp: -7,
+  ArrowDown: 7,
+};
+
+export function calendarArrowOffset(key: string): number | undefined {
+  return Object.hasOwn(ARROW_OFFSETS, key) ? ARROW_OFFSETS[key] : undefined;
+}
+
 export function addMonths(month: Month, months: number): Month {
   const [year, number] = month.split("-").map(Number) as [number, number];
   const total = year * 12 + number - 1 + months;
