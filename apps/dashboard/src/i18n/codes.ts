@@ -2041,11 +2041,6 @@ export const CODE_MESSAGES: Readonly<
     en: "Waitron's own records contradict that outcome, so it was not recorded.",
     es: "Los registros de Waitron contradicen ese resultado, así que no se ha registrado.",
   },
-  "membership.self_reset_failed": {
-    en: "The box couldn’t start the reset.",
-    es: "El servidor no pudo iniciar el restablecimiento.",
-    "ca-ES": "El servidor no ha pogut iniciar el restabliment.",
-  },
   "membership.node_not_found": {
     en: "That box is not on this venue's list of boxes.",
     es: "Ese servidor no está en la lista de servidores del local.",
@@ -2228,9 +2223,9 @@ export const CODE_MESSAGES: Readonly<
     es: "No se han podido leer los ajustes de un módulo en este servidor, así que no se ha podido hacer. No se ha cambiado nada.",
   },
   "membership.write_contended": {
-    en: "The list of boxes was being changed at the same moment.",
-    es: "La lista de servidores se estaba cambiando en ese mismo momento.",
-    "ca-ES": "La llista de servidors s’estava canviant en aquell moment.",
+    en: "This change was not saved because the list of boxes changed at the same time.",
+    es: "El cambio no se guardó porque la lista de servidores cambió al mismo tiempo.",
+    "ca-ES": "El canvi no s’ha desat perquè la llista de servidors ha canviat al mateix temps.",
   },
   "handover.request_invalid": {
     en: "The request to hand the work over to another box was not valid, so nothing was changed. Start the handover again.",

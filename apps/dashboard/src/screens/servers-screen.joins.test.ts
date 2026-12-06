@@ -391,7 +391,9 @@ describe("a box asking to join, on the Servers screen", () => {
     const el = await mount(api);
     await check(el);
     await add(el);
-    expect(await message(el)).toBe("The list of boxes was being changed at the same moment.");
+    expect(await message(el)).toBe(
+      "This change was not saved because the list of boxes changed at the same time.",
+    );
     expect(dialogButton(el, "join-add")!.disabled).toBe(false);
     await add(el);
     expect(api.approveBoxJoin).toHaveBeenCalledTimes(2);

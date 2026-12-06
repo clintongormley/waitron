@@ -42,7 +42,7 @@ export const catalanServers = {
   "servers.join_approved":
     "Afegit. El servidor nou acaba d’incorporar-se mentre la seva pàgina d’incorporació és oberta.",
   "servers.join_recovery_key_missing":
-    "Aquest servidor no té la clau de les còpies de seguretat que necessita el servidor de reserva.",
+    "Aquest servidor no té cap clau de les còpies de seguretat. El servidor de reserva en necessita una.",
   "servers.join_module_config_invalid":
     "No s’ha pogut llegir la configuració d’un mòdul d’aquest servidor. No s’ha preparat la còpia del servidor nou i no s’ha enviat res.",
   "servers.no_address": "Sense adreça",
@@ -159,7 +159,7 @@ export const valencianServers = {
   "servers.join_approved":
     "Afegit. El servidor nou acaba d’incorporar-se mentre la seua pàgina d’incorporació està oberta.",
   "servers.join_recovery_key_missing":
-    "Este servidor no té la clau de les còpies de seguretat que necessita el servidor de reserva.",
+    "Este servidor no té cap clau de les còpies de seguretat. El servidor de reserva en necessita una.",
   "servers.join_module_config_invalid":
     "No s’ha pogut llegir la configuració d’un mòdul d’este servidor. No s’ha preparat la còpia del servidor nou i no s’ha enviat res.",
   "servers.not_primary":

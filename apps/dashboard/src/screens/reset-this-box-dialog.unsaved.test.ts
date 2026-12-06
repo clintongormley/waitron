@@ -93,7 +93,7 @@ it("offers a manual setup link when the restarted box still has not opened setup
 it.each([
   { code: "membership.self_reset_unavailable", params: { reason: "unexpected_reason" } },
   { code: "membership.self_reset_failed" },
-])("says the reset could not start with code $code", async (refusal) => {
+])("shows the general failure for a reset refusal with no known cause ($code)", async (refusal) => {
   const send = vi.fn<DashboardApi["resetThisBox"]>().mockRejectedValue(refusal);
   const { root, field, confirm } = await mount(send);
   await page.elementLocator(field.shadowRoot!.querySelector("input")!).fill("reset");
@@ -101,6 +101,6 @@ it.each([
   const message = () => formMessageOf(root.querySelector("wt-form-actions")!);
   await expect
     .poll(async () => (await message())?.textContent?.trim())
-    .toBe("The box couldn’t start the reset.");
+    .toBe("Request unsuccessful, please try again.");
   expect(confirm.disabled).toBe(false);
 });
