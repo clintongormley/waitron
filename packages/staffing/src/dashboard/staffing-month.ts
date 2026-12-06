@@ -10,7 +10,12 @@ import { QueryController, codeMessage, codeOf } from "@waitron/dashboard-kit";
 import { baseStyles, visuallyHiddenStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
-import { addMonths, FIRST_MONTH, LAST_MONTH } from "@waitron/venue-service/dashboard/calendar-grid";
+import {
+  addMonths,
+  calendarArrowOffset,
+  FIRST_MONTH,
+  LAST_MONTH,
+} from "@waitron/venue-service/dashboard/calendar-grid";
 import {
   SPECIAL_DAY_LINE,
   seasonTints,
@@ -362,7 +367,7 @@ export class StaffingMonthView extends LitElement {
   }
 
   #keydown(event: KeyboardEvent): void {
-    const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[event.key];
+    const step = calendarArrowOffset(event.key);
     if (step === undefined) return;
     const from = (event.composedPath()[0] as HTMLElement).closest("td")!.dataset.date!;
     const dates = this.read!.days.map(({ date }) => date);
