@@ -3058,7 +3058,7 @@ export const es: Record<StringKey, string> = {
   "cancel_item.refund_at_till": "Este dispositivo no puede devolver este pago.",
   "cancel_item.paid": "Esta cuenta ya está cerrada",
   "cancel_item.choice": "¿Qué pasa con el cobro?",
-  "cancel_item.still_charge": "Cancelar y cobrar",
+  "cancel_item.still_charge": "Cancelar, se cobra",
   "cancel_item.dont_charge": "Cancelar sin cobrar",
   "cancel_item.refund": "Cancelar y devolver {amount}",
   "cancel_item.with_free": "Vuelve con él, por invitación: {dishes}",
@@ -4534,7 +4534,7 @@ export const es: Record<StringKey, string> = {
   "table.sent_started": "Empezado",
   "table.change_to_new_order": "Vuelve a Nuevo pedido",
   "table.change_taking_back": "Devolviendo {dish} a Nuevo pedido…",
-  "table.change_kitchen_started": "La cocina ya ha empezado {dish}.",
+  "table.change_kitchen_started": "La cocina ya ha empezado a preparar {dish}.",
   "table.change_kitchen_can": "La cocina puede cambiarlo",
   "table.change_cancel_instead": "Cancelarlo en su lugar…",
   "table.change_paid":

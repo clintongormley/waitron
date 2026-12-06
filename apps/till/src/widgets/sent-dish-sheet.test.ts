@@ -209,6 +209,14 @@ it.each([
   },
 );
 
+it("says in Spanish that the kitchen has started preparing the dish", () => {
+  setLocale("es");
+  const host = changeSheet(step({ ask: false, kitchen: true, cancelInstead: vi.fn() }));
+  expect(host.querySelector("[data-sent-change-kitchen-started]")!.textContent!.trim()).toBe(
+    "La cocina ya ha empezado a preparar Flan.",
+  );
+});
+
 it("offers The kitchen can change it and Cancel it instead… on the kitchen step only where each is offered", () => {
   const offered = step({
     ask: false,

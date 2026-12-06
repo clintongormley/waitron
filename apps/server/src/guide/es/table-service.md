@@ -517,7 +517,7 @@ pulsa **Más** (⋮) al final de su fila y elige **Cancelar…**. En una cuenta 
 La hoja **Cancelar** funciona como en [un plato sin pagar](table-service.md#cancel-sent-dish), con
 sus propias respuestas. **Cuántos** llega hasta los que aún no se han servido. Si el plato ha pasado
 a la estación pero nadie lo ha marcado como empezado, responde primero a **¿La cocina ya lo ha
-empezado?**. Después toca **Cancelar y cobrar**, que mantiene el cobro en la cuenta, o **Cancelar y
+empezado?**. Después toca **Cancelar, se cobra**, que mantiene el cobro en la cuenta, o **Cancelar y
 devolver** con el importe. Las dos preguntan **¿Por qué? (opcional)**: toca un motivo, o **Sin
 motivo**. Si no puedes hacer devoluciones, alguien que pueda
 introduce su PIN.
