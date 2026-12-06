@@ -7581,8 +7581,8 @@ from Find a bill. On a handheld, the camera also adds this step from Cash confir
 Pay panel beside a Counter order.
 Back, Escape and the camera’s Back button return to the screen beneath it with its choices intact.
 A scan removes the camera’s step before sending the equipment pick.
-From a table bill or Counter order, **View payments** adds `/payment/payments`. **Close** or browser
-Back returns you to the bill or order.
+From a table bill or Counter order, **View payments** adds `/payment/payments`, as does **Give back**
+when it shows the list. **Close**, Escape or browser Back returns you to the bill or order.
 **Refund** from that list adds `/payment/refund` when it opens the bill’s Refund window. Back,
 Cancel and Escape return to the same list. Back with an edited amount asks whether to keep editing.
 Back waits while the box records the refund. A completed refund updates the list. Back closes the
@@ -7590,6 +7590,9 @@ list and returns to the bill or order while it is still open.
 When **Give back** opens Refund directly, it adds `/payment/refund` over the bill or Counter order.
 Back, Cancel and Escape return you to that order. Back asks whether to keep an edited amount and
 waits while the box records the refund.
+When **Give back** shows the payments list and opens the only eligible payment’s Refund window,
+Back returns to the list first. If it opens that payment’s own receipt, Back goes directly to the
+bill or Counter order.
 **View acknowledgment** adds `/payment/refund-acknowledgment` from that list, Pay, a guest's share, dish
 review, the second-card question, **Paid** after a guest's share, **Take the next**, or a Cash
 or Other card machine confirmation with its own address, once the box has sent the acknowledgment.
