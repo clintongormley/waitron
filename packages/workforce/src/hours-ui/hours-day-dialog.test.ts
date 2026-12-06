@@ -349,7 +349,7 @@ it.each([
     dashboard: true,
     message: "Can't reach the box Check this device is connected to the venue's network.",
   },
-  { dashboard: false, message: "This device could not reach the box." },
+  { dashboard: false, message: "Still waiting for the box…" },
 ])("describes a first read that did not answer ($dashboard)", async ({ dashboard, message }) => {
   const { el } = await mount({ dashboard });
   vi.useFakeTimers();

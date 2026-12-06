@@ -11,7 +11,7 @@ afterEach(() => {
 });
 
 it.each(["light", "dark"] as const)(
-  "announces the Floor wait and the refusal without speaking Try again in %s",
+  "announces the Floor wait and keeps Try again separate in %s",
   async (theme) => {
     setLocale("en-GB");
     const { el, host } = await mountWidget<TillFloorScreen & { firstRead: string }>(
@@ -30,9 +30,7 @@ it.each(["light", "dark"] as const)(
     await el.updateComplete;
     const message = root.querySelector("[role=alert][data-first-read-status]");
     const retry = root.querySelector("[data-floor-retry]");
-    expect(message?.textContent?.replace(/\s+/g, " ").trim()).toBe(
-      "This device could not reach the box.",
-    );
+    expect(message?.textContent?.replace(/\s+/g, " ").trim()).toBe("Still waiting for the box…");
     expect(message?.textContent).not.toContain("Try again");
     expect(retry?.textContent).toContain("Try again");
     expect(message?.contains(retry)).toBe(false);
@@ -43,11 +41,11 @@ it.each(["light", "dark"] as const)(
 it("names the unreachable box for a wide device", async () => {
   setLocale("en-GB");
   const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
-    firstRead: "unreachable",
+    firstRead: "box-unreachable",
     handheld: false,
   });
 
-  expect(el.shadowRoot!.querySelector("[data-first-read-status]")?.textContent).toContain(
+  expect(el.shadowRoot!.querySelector("[data-first-read-status]")?.textContent?.trim()).toBe(
     "This device could not reach the box.",
   );
 });

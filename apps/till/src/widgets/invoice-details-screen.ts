@@ -117,7 +117,6 @@ export class TillInvoiceDetailsScreen extends LitElement {
   /** This device's id from the till's identity read, so a printer another device saved is told
    * apart when the options could not be read. */
   @property({ attribute: false }) deviceId?: string;
-  /** Words its own printers as this phone's rather than this till's. */
   /** The save's words; "" for Use full invoice. */
   @property({ attribute: false }) saveLabel = "";
   /** Offers a simplified invoice instead, for a bill already saved as a full one. */

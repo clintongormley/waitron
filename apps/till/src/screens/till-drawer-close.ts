@@ -291,7 +291,9 @@ export class TillDrawerClose extends LitElement {
       if (this.#permissionRefused(error)) {
         this.firstRead = undefined;
       } else if (attempt !== undefined) {
-        this.firstRead = isBoxUnreachable(error) ? "unreachable" : { failed: "first_read.failed" };
+        this.firstRead = isBoxUnreachable(error)
+          ? "box-unreachable"
+          : { failed: "first_read.failed" };
       } else {
         this.snapshot = null;
         this.error = t("drawer_close.read_failed");

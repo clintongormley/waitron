@@ -269,7 +269,7 @@ it("names the unreachable box when the Floor router finds none answering", async
   const client = new TillApi("", withServerTarget(fetchBox, router));
   const el = await onFloor(stubApi({ getTablesState: client.getTablesState.bind(client) }), true);
 
-  expect(readFailed(el)?.textContent).toContain("This device could not reach the box.");
+  expect(readFailed(el)?.textContent?.trim()).toBe("This device could not reach the box.");
   expect(fetchBox).not.toHaveBeenCalledWith(
     expect.stringContaining("/api/tables/state"),
     expect.anything(),
@@ -404,7 +404,7 @@ it("retries a slow Floor with fresh tables and zones, ignoring the old answers",
   expect(listZones).toHaveBeenCalledOnce();
   expect(getTablesState.mock.calls[0]?.[0]?.signal?.aborted).toBe(false);
   expect(listZones.mock.calls[0]?.[0]?.signal?.aborted).toBe(false);
-  expect(readFailed(el)?.textContent).toContain("This device could not reach the box.");
+  expect(readFailed(el)?.textContent?.trim()).toBe("Still waiting for the box…");
   expect(noTables(el)).toBeNull();
 
   floorOf(el)!.shadowRoot!.querySelector<HTMLElement>("[data-floor-retry]")!.click();
@@ -643,7 +643,7 @@ it("loads the next operator's Floor while its first reply waits", async () => {
   await settle(el);
 
   expect(getTablesState).toHaveBeenCalledTimes(2);
-  expect(readFailed(el)?.textContent).toContain("This device could not reach the box.");
+  expect(readFailed(el)?.textContent?.trim()).toBe("Still waiting for the box…");
   expect(drawn(el, "t1")).toBeNull();
 });
 

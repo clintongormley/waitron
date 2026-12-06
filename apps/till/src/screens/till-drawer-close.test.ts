@@ -1,8 +1,9 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import type { SavedDrawerCount } from "../api/drawer-api.js";
 import { NO_BOX_ANSWERING } from "../api/server-router.js";
-import { currentLocale, setLocale, t } from "../i18n/t.js";
+import { currentLocale, setLocale } from "../i18n/t.js";
 import {
   cleanupWidgets,
   expectNoA11yViolations,
@@ -388,7 +389,7 @@ it("retries a silent first drawer read before opening the drawer", async ({ onTe
   expect(retry()).toBeTruthy();
   expect(el.shadowRoot!.querySelector("wt-placeholder")).toBeNull();
   expect(el.shadowRoot!.querySelector("[data-first-read-status]")?.textContent?.trim()).toBe(
-    t("first_read.unreachable"),
+    readStateCopy("es-ES").waiting,
   );
   const body = el
     .shadowRoot!.querySelector("wt-dialog")!

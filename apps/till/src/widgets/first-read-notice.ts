@@ -131,12 +131,12 @@ const tillReadStyles = css`
 export const firstReadNoticeStyles = [noticeStyles, tillReadStyles, emptyReadMessageStyles];
 
 export function firstReadNotice(view: FirstReadView, retry?: () => void) {
+  const copy = readStateCopy(currentLocale());
+  const boxUnreachable = view === "box-unreachable";
+  const stage = boxUnreachable ? "unreachable" : view;
   return renderFirstReadNotice(
-    typeof view === "object" ? { failed: t(view.failed) } : view,
-    {
-      ...readStateCopy(currentLocale()),
-      unreachable: t("first_read.unreachable"),
-    },
+    typeof stage === "object" ? { failed: t(stage.failed) } : stage,
+    { ...copy, unreachable: boxUnreachable ? t("offline.title") : copy.waiting },
     retry,
   );
 }
