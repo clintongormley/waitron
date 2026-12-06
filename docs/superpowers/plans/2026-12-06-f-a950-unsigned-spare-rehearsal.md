@@ -51,3 +51,23 @@ supply evidence for the signed path.
 Keep raw logs outside Git and add the measured result here. Have the operator restore the venue
 disk and network and confirm the spare starts and reaches ready. Expect one result note, about 30
 disposable probe lines and zero tracked product or test changes.
+
+## 6 December 2026 cold download result
+
+The three public `main` images downloaded in 18.344 seconds on the Lenovo M710q (Core i7-7700T,
+NVMe disk, Debian 13) over the test box's home network. The sequential `docker pull` commands ran
+against a separate Docker daemon and container runtime with an empty image store.
+
+| Image | Manifest digest |
+| --- | --- |
+| `waitron` | `sha256:50f528678b1091dd905116d0e857162df4d983eabc9e510ebbf0429a386fb649` |
+| `waitron-print-agent` | `sha256:24a8ec201f803642ad93e77da0d63cce8a1df064198718a7ac37ae9008f5c132` |
+| `waitron-tunnel` | `sha256:1f59b84647e0909b8bd4c8ed04f7bccc5671541e342f135701f315cb1312bf92` |
+
+For the default 03:00–05:00 window in `Europe/Madrid`, a 03:00 start leaves about 89 minutes
+and 42 seconds after this download to finish the trial by 04:30. The checked upgrade and Restore
+still need timing before you can judge the whole window. The box's disk already held an installed
+stack and shared test resources. The reset clears the installed stack's named volumes, so the two
+checked installs need separate test storage. After removing the temporary download store, the
+original app container was still healthy, its setup status returned HTTP 200, and the upgrade timer
+was inactive. [Reset implementation](../../../deploy/waitron.sh#L1483-L1507)

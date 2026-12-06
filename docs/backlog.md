@@ -100,7 +100,7 @@ the most risk, never on dates. Each bundle is one pull request. The review's wor
 **2. Go-live fixes that can start today.** They add no tables and no lane holds them. Till bundles
 run one after another, because they share `apps/till/src/till-app.ts`.
 
-- [A950. Automatic upgrades with rollback](backlog/box.md#automatic-upgrades-with-rollback-until-a-clean-running-restart). Next, [rehearse and time an unsigned upgrade on the spare box](superpowers/plans/2026-12-06-f-a950-unsigned-spare-rehearsal.md).
+- [A950. Automatic upgrades with rollback](backlog/box.md#automatic-upgrades-with-rollback-until-a-clean-running-restart). The spare box's [cold download took 18.344 seconds](superpowers/plans/2026-12-06-f-a950-unsigned-spare-rehearsal.md#6-december-2026-cold-download-result). Time the checked upgrade and Restore once separate test storage is available.
 
 **3. Close A1308.** Prepare the [A1306 history rewrite](backlog/ci.md#a1306-rewrite-git-history-to-drop-the-development-artifacts)
 and run [the till's physical power-cut test before go-live](backlog/architecture.md#a1308-rationalise-the-tables-background-jobs-environment-variables-and-files).
