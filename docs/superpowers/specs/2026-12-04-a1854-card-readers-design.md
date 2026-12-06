@@ -236,8 +236,8 @@ record the design as it stood before that choice.
   intro, then its rows and buttons inside one bordered surface box, with **Add a machine** at the
   box's bottom left and **Save** at its bottom right, inside the box and not sticky. The sticky
   Save bar (`wt-form-actions`) no longer floats over the reader table. Its intro reads "Card
-  machines that don't connect to Waitron. Staff record their payments by hand at the till." (today
-  "The card machines you take payments on that Waitron is not connected to.").
+  machines that don't connect to Waitron. Staff record their payments by hand at the till." (before
+  A1854 2b: "The card machines you take payments on that Waitron is not connected to.").
 - **Tips leave this page (decision 10, Part 5).** The "Settings" heading and its Save go.
 
 ## Part 3 — first visit (frame r9; F27, F31)
