@@ -396,9 +396,9 @@ En la caja, un plato sin enviar cuyo periodo acabó antes en el mismo día de se
 signo de aviso y **Ha terminado Almuerzo**. Un plato cuya estación ya no admite pedidos muestra
 **Cocina: no admite pedidos**, con el nombre de la estación. Cuando envías un plato así desde una
 mesa, o cobras, envías o aparcas el pedido en el mostrador, la caja abre una ventana. Su título
-nombra la estación y cuándo dejó de admitir pedidos, por ejemplo **Cocina dejó de admitir pedidos a
-las 14:45**, y debajo aparecen **Consulta con Cocina antes de enviar:** y los platos. La misma
-ventana se abre cuando el servidor encuentra un plato así antes de que la caja lo haya marcado.
+nombra la estación, por ejemplo **Cocina dejó de admitir pedidos a las 14:45**, y debajo aparecen
+**Consulta con Cocina antes de enviar:** y los platos. La misma ventana se abre cuando el servidor
+encuentra un plato así antes de que la caja lo haya marcado.
 
 - **Cancelar** cierra la ventana sin cambiar nada.
 - **Quitarlo**, o **Quitarlos** si son varios platos, los quita del pedido.

@@ -14,7 +14,7 @@ import { readBusinessDayScheduleRevision } from "./business-day-schedule.js";
 import { dishStopTimes, lastOrderDishes, stopInstant, stopInstants } from "./last-orders.js";
 import { replaceMenuWeek, resolveDepartmentService, updateMenuPeriod } from "./menu-timetable.js";
 import type { MenuSlot } from "./menu-timetable-types.js";
-import { resolveZoneContext } from "./operations.js";
+import { menuState, resolveZoneContext } from "./operations.js";
 import { routingAt, setRoutingCell } from "./routing-store.js";
 import { closeStationForToday } from "./station-times.js";
 import { setMenuFixture } from "./testing/set-menu-fixtures.js";
@@ -472,6 +472,24 @@ it("dates a stop in the hour the clocks repeat by the pass the server is judging
           time,
         ).toBe(stopsAt);
     }
+  }));
+
+it("moves menu-state's last-orders revision when the clocks go back over a stop, and only then", () =>
+  withTransaction(suite.db, async (tx) => {
+    const v = await mealtimes(tx);
+    await seedBusinessDay(tx, { dayCutover: "05:00:00" });
+    await updateMenuPeriod(tx, v.lunch, {
+      lastOrders: [{ kind: "station", stationId: v.kitchen, minutes: 30 }],
+    });
+    await v.open([{ periodId: v.lunch, startsAt: "20:00", endsAt: "02:00" }]);
+    await kitchenMain(tx, v);
+    const revision = async (time: string) =>
+      (await menuState(tx, v.zoneId, new Date(time))).lastOrdersRevision;
+    const first = await revision("2027-10-31T00:10:00Z");
+    expect(await revision("2027-10-31T00:40:00Z")).toBe(first);
+    const second = await revision("2027-10-31T01:10:00Z");
+    expect(second).not.toBe(first);
+    expect(await revision("2027-10-31T01:40:00Z")).toBe(second);
   }));
 
 it("tells a station's own stop from a dish stopping because a later period does not sell it", () =>

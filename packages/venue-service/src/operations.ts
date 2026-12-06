@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { effectiveOrderStart, type OrderStart } from "./zone-order-start.js";
 import { assertNoCounterTables } from "./counter-zone-tables.js";
 import { rangeSpanInDay } from "./service-day.js";
+import { stopInstant } from "./last-orders.js";
 import { readServiceDayPlan, serviceDayOf } from "./day-resolver.js";
 import { specialDayReadiness } from "./special-days.js";
 import type { LocalDate } from "./hours-types.js";
@@ -42,7 +43,7 @@ import {
   type ServedMenu,
 } from "@waitron/menu";
 import type {
-  LastOrderRun,
+  LastOrderService,
   LateSendMark,
   LineContextColumns,
   LineContextInput,
@@ -1139,7 +1140,7 @@ export async function menuState(
       menus: [],
       unavailable: { products: [], optionLabels: [] },
       liveFields: NO_LIVE_FIELDS,
-      lastOrdersRevision: await lastOrdersRevision(tx, []),
+      lastOrdersRevision: await lastOrdersRevision(tx, undefined),
     };
   const { service, zoneOpen, closedZoneName } = await zoneServiceState(
     tx,
@@ -1171,17 +1172,25 @@ export async function menuState(
       endedPeriodName: ended.get(menuId) ?? null,
     })),
     ...live,
-    lastOrdersRevision: await lastOrdersRevision(tx, service.lastOrders?.runs ?? []),
+    lastOrdersRevision: await lastOrdersRevision(tx, service.lastOrders),
   };
 }
 
 /**
- * Today's runs, and with them what decides each dish's station: the Routes, the category tree, and
- * the stations' names, whether they are active or the default, and today's closures. A product
- * moved to another category is not counted.
+ * Today's runs and their stop instants, and with them what decides each dish's station: the
+ * Routes, the category tree, and the stations' names, whether they are active or the default, and
+ * today's closures. A product moved to another category is not counted.
  */
-async function lastOrdersRevision(tx: Transaction, runs: readonly LastOrderRun[]): Promise<string> {
-  const hash = createHash("sha256").update(JSON.stringify(runs));
+async function lastOrdersRevision(
+  tx: Transaction,
+  service: LastOrderService | undefined,
+): Promise<string> {
+  const runs = service?.runs ?? [];
+  // A stop in the hour the clocks repeat has a second instant once they go back.
+  const stops = runs.map((run) =>
+    [null, ...run.offsets].map((route) => stopInstant(service!, run, route)),
+  );
+  const hash = createHash("sha256").update(JSON.stringify([runs, stops]));
   if (runs.length === 0) return hash.digest("hex");
   // One statement: every open till asks for this at each menu-state poll.
   const { rows } = await tx.execute<{ routing: string }>(sql`

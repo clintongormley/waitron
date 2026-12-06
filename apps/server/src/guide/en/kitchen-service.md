@@ -358,9 +358,9 @@ To set when each station takes its last orders for a period, open [Periods](open
 On the till, an unsent dish whose period ended earlier the same business day shows a warning sign
 and **Lunch ended**. A dish whose station has stopped taking orders shows **Kitchen closed**, with
 the station's name. When you send such a dish from a table, or pay for, send or park the order at
-the counter, the till opens a window. Its heading names the station and when it stopped taking
-orders, such as **Kitchen closed at 14:45**, followed by **Check with Kitchen before sending:** and
-the dishes. The same window opens when the box finds such a dish before the till has marked it.
+the counter, the till opens a window. Its heading names the station, such as **Kitchen closed at
+14:45**, followed by **Check with Kitchen before sending:** and the dishes. The same window opens
+when the box finds such a dish before the till has marked it.
 
 - **Cancel** closes the window and changes nothing.
 - **Remove it**, or **Remove them** for several dishes, takes the dishes off the order.

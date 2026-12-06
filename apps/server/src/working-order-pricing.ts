@@ -417,8 +417,10 @@ export async function priceOrderLines(
   // Dishes and extras added to sent dishes can be marked when their menu ended earlier today.
   const ended = new Map<(typeof requestedLines)[number], EndedMenu>();
   const periodOf = new Map<string, EndedMenu>();
-  const cutoffs = new Map<(typeof requestedLines)[number], LastOrdersDecision>();
-  const stops = new Map<(typeof requestedLines)[number], string | null>();
+  const cutoffs = new Map<
+    (typeof requestedLines)[number],
+    LastOrdersDecision & { stoppedAt: string | null }
+  >();
   let alsoSold: ReadonlySet<string> = new Set();
   const marks = new Map<number, NonNullable<LineContextInput["late"]>>();
   const checked = (line: (typeof requestedLines)[number]) =>
@@ -471,15 +473,9 @@ export async function priceOrderLines(
           ? service.lastOrders
           : await (await routing()).lastOrdersFor(departmentId);
       const decisions = await lastOrderDishes(settings, context.zoneId, dishes, routing);
-      for (const [line, decision] of decisions) cutoffs.set(line, decision);
-      for (const [line, stoppedAt] of await stopInstants(
-        settings!,
-        context.zoneId,
-        dishes,
-        decisions,
-        routing,
-      ))
-        stops.set(line, stoppedAt);
+      const stops = await stopInstants(settings!, context.zoneId, dishes, decisions, routing);
+      for (const [line, decision] of decisions)
+        cutoffs.set(line, { ...decision, stoppedAt: stops.get(line)! });
     }
     if (items.length > 0) {
       alsoSold = await VENUE_SERVICE.productsOfferedIn(
@@ -540,7 +536,7 @@ export async function priceOrderLines(
             periodId,
             periodName,
             stationId: cutoff.route.stationId,
-            stoppedAt: stops.get(line)!,
+            stoppedAt: cutoff.stoppedAt,
           });
       }
     } else if (
