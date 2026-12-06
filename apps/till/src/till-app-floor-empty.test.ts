@@ -440,7 +440,7 @@ it("lets a poll recover the first Floor after its outstanding requests reach the
 
   expect(getTablesState.mock.calls[0]?.[0]?.signal?.aborted).toBe(true);
   expect(listZones.mock.calls[0]?.[0]?.signal?.aborted).toBe(true);
-  expect(readFailed(el)?.textContent?.trim()).toBe("Request unsuccessful, please try again.");
+  expect(readFailed(el)?.textContent?.trim()).toBe("Still waiting for the box…");
   expect(floorOf(el)!.shadowRoot!.querySelector("[data-floor-retry]")?.textContent?.trim()).toBe(
     "Try again",
   );

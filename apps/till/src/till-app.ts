@@ -8395,7 +8395,9 @@ export class TillApp extends LitElement {
             if (!left() && current === this.#firstFloorRead)
               this.firstFloorView = isBoxUnreachable(error)
                 ? "box-unreachable"
-                : { failed: "first_read.failed" };
+                : isNetworkFailure(error)
+                  ? "unreachable"
+                  : { failed: "first_read.failed" };
             return false;
           })
           .finally(() => {
