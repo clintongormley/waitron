@@ -237,6 +237,11 @@ export class PaymentsScreen extends LitElement {
       h2 {
         font-size: var(--wt-font-size-md);
       }
+      .readers-empty-hint {
+        margin: 0;
+        color: var(--wt-color-text-muted);
+        font-size: var(--wt-font-size-md);
+      }
       .banner {
         border: 1px solid var(--wt-color-border);
         border-radius: var(--wt-radius-md);
@@ -2605,7 +2610,9 @@ export class PaymentsScreen extends LitElement {
         }
         >${
           this.readers?.length === 0 && this.#providersLoaded() && !this.#noProviderConnected()
-            ? html`<p slot="empty-action">${t("payments.readers_empty_hint")}</p>`
+            ? html`<p slot="empty-action" class="readers-empty-hint">
+                ${t("payments.readers_empty_hint")}
+              </p>`
             : nothing
         }</wt-data-table
       >
