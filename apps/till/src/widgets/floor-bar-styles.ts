@@ -17,9 +17,15 @@ export const floorZoneMarkStyles = css`
     --floor-mark-color: var(--wt-color-table-bill);
     --floor-mark-text: var(--wt-color-on-table-bill);
   }
-  :is([data-mark-warning], [data-mark="overdue"], [data-mark="fire"], [data-mark="table-warning"]) {
+  :is([data-mark="overdue"], [data-mark="fire"], [data-mark="table-warning"]) {
     --floor-mark-color: var(--wt-color-warning);
     --floor-mark-text: var(--wt-color-on-warning);
+  }
+  [data-mark-warning] {
+    --floor-mark-outline: var(--wt-field-line-width) solid var(--wt-color-warning);
+  }
+  [data-mark="clearing"] {
+    --floor-mark-outline: var(--wt-field-line-width) dashed var(--wt-color-warning);
   }
   .floor-zone-mark {
     margin-inline-start: auto;
@@ -27,8 +33,13 @@ export const floorZoneMarkStyles = css`
     border-radius: var(--wt-radius-full);
     background: var(--floor-mark-color, var(--wt-color-field-fill));
     color: var(--floor-mark-text, var(--wt-color-text));
+    outline: var(--floor-mark-outline, none);
     font-size: calc((var(--wt-font-size-sm) + var(--wt-font-size-md)) / 2);
     font-weight: var(--wt-font-weight-bold);
+  }
+  .floor-zone-mark[data-mark="clearing"] {
+    background: transparent;
+    color: var(--wt-color-warning);
   }
 `;
 
@@ -121,7 +132,11 @@ export const floorOtherZoneStyles = css`
     margin-inline-end: var(--wt-space-2);
     border-radius: var(--wt-radius-full);
     background: var(--floor-mark-color, var(--wt-color-warning));
+    outline: var(--floor-mark-outline, none);
     vertical-align: middle;
+  }
+  [data-floor-other-zone][data-mark="clearing"] > span::before {
+    background: transparent;
   }
   [data-floor-other-zone] wt-icon {
     flex: none;

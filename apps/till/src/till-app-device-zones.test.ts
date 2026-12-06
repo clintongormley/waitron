@@ -4193,7 +4193,7 @@ describe("a handheld's zones", () => {
             .mockResolvedValue([
               room,
               ...jobs,
-              readyIn("t-garden", "garden"),
+              readyIn("t-garden", "garden", "2026-11-29T11:51:10Z"),
               tableIn("unplaced", "room"),
             ]),
         },
@@ -4210,10 +4210,19 @@ describe("a handheld's zones", () => {
       expect(shellRoot.querySelector("[data-view-toggle]")).toBeNull();
       expect(scroller.querySelector("[data-floor-other-zone]")?.textContent).toContain("Garden");
       expect(shellRoot.querySelector("[data-floor-other-zone]")).toBeNull();
+      const readyShape = () => map.shadowRoot!.querySelector('[part="shape"][data-fill="ready"]');
+      await vi.waitFor(() => expect(readyShape()).not.toBeNull());
+      const readyColor = getComputedStyle(readyShape()!).backgroundColor;
+      const dot = scroller.querySelector("[data-floor-other-zone] > span")!;
+      expect(getComputedStyle(dot, "::before").backgroundColor).toBe(readyColor);
+      expect(getComputedStyle(dot, "::before").outlineStyle).toBe("solid");
       expect(readyRows(el).map((row) => row.dataset.jobTable)).toContain("t-room");
       expect(readyRows(el).map((row) => row.dataset.jobTable)).not.toContain("t-garden");
       const mapBox = map.getBoundingClientRect();
+      const tray = root.querySelector(".tray")!.getBoundingClientRect();
       const barBox = bar.getBoundingClientRect();
+      expect(mapBox.right).toBeLessThan(tray.left);
+      expect(tray.bottom).toBeLessThanOrEqual(barBox.top);
       expect(mapBox.bottom).toBeLessThanOrEqual(barBox.top);
       expect(barBox.bottom).toBeLessThanOrEqual(390);
       scroller.scrollTop = scroller.scrollHeight;
@@ -4221,8 +4230,16 @@ describe("a handheld's zones", () => {
       expect(list.lastElementChild!.getBoundingClientRect().bottom).toBeLessThanOrEqual(barBox.top);
       expect(map.getBoundingClientRect().top).toBe(mapBox.top);
       expect(bar.getBoundingClientRect().top).toBe(barBox.top);
-      await showAllJobs(el);
-      expect(root.querySelector<HTMLElement>(".floor-work")?.scrollTop).toBe(0);
+      const chooser = await openZoneChooser(el);
+      const pill = chooser.querySelector('[data-floor-zone="garden"] .floor-zone-mark')!;
+      expect(getComputedStyle(pill).backgroundColor).toBe(readyColor);
+      expect(getComputedStyle(pill).outlineStyle).toBe("solid");
+      await page.getByRole("menuitemradio", { name: "All zones", exact: true }).click();
+      await vi.waitFor(() =>
+        expect(
+          root.querySelector<HTMLElement>("[data-floor-overview] .floor-work")?.scrollTop,
+        ).toBe(0),
+      );
       await showZone(el, "room");
       const button = root
         .querySelector("[data-floor-map]")!

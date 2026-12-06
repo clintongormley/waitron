@@ -7807,7 +7807,10 @@ Floor has a **Map** or **List** switch when a single room is selected. At 800 CS
 Floor has the selected room's map beside its jobs, with the zone, operator, Help and **More** in the
 bottom bar. **All zones** keeps one selectable map per room alongside the combined jobs. The jobs
 column scrolls independently and carries the other-zone cue on a selected room. On narrow Floor
-that cue stays above the bottom bar. A till on Counter shows its venue logo above the orders when
+that cue stays above the bottom bar. Collection uses green on the jobs strip, room and zone pills,
+and the other-zone dot. At the station's warning time the minutes turn amber and the green pills
+and dot gain an amber outline. Clearing uses dashed amber in the jobs list and zone marks, as on
+the map. A till on Counter shows its venue logo above the orders when
 one is set. The current counter is named in the zone chooser, which lists the shown rooms and
 counters, marks the active zone and lets staff switch to **All zones**. From 800 CSS px the chooser
 takes about 340 px at the start of the bar and the other buttons stay at the end. A handheld opens on its **Opens first**

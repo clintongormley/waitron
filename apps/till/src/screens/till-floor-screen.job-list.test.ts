@@ -458,7 +458,7 @@ it("keeps opening the table and opening Pay on separate keyboard targets", async
   ]);
 });
 
-it("uses the approved title and strip sizes, and colours clearing and overdue collection as warnings", async () => {
+it("keeps the collection colour when its minutes warn and shows clearing with a dashed strip", async () => {
   const clearing = table({
     id: "t6",
     label: "6",
@@ -475,15 +475,19 @@ it("uses the approved title and strip sizes, and colours clearing and overdue co
   expect(root.querySelector(".floor-job-tables")).toBeNull();
   const collection = root.querySelector('[data-job="ready"]')!;
   const edge = () => getComputedStyle(collection).borderInlineStartColor;
+  const minutes = collection.querySelector(".floor-job-time")!;
   const fresh = edge();
+  expect(getComputedStyle(minutes).color).toBe(fresh);
   expect(getComputedStyle(collection).borderInlineStartWidth).toBe("6px");
   el.now = now + 60_000;
   await el.updateComplete;
-  expect(edge()).not.toBe(fresh);
+  expect(edge()).toBe(fresh);
   expect(collection.textContent).toContain("3 min");
   const clear = root.querySelector('[data-job="clearing"]')!;
   expect.soft(getComputedStyle(clear.querySelector(".floor-job-title")!).fontSize).toBe("16px");
-  expect(getComputedStyle(clear).borderInlineStartColor).toBe(edge());
+  expect(getComputedStyle(clear).borderInlineStartStyle).toBe("dashed");
+  expect(getComputedStyle(minutes).color).toBe(getComputedStyle(clear).borderInlineStartColor);
+  expect(getComputedStyle(minutes).color).not.toBe(fresh);
 });
 
 it("keeps the Spanish guest count and bill amount on one line beside Snooze at phone width", async () => {

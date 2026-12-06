@@ -1151,9 +1151,8 @@ for the notice at the top of the jobs column, or above the bar on a narrow scree
 also shows the notice for each zone.
 
 To see ready dishes across rooms, choose **All zones** and look under **To collect**. Each row names
-the table and shows how long its food has waited. Once it reaches the station's
-[**Ready warning** time](kitchen-service.md#service-lifetime), the row is highlighted. Tap the row
-to open the table.
+the table and shows how long its food has waited. The wait turns amber at the station's
+[**Ready warning** time](kitchen-service.md#service-lifetime). Tap the row to open the table.
 
 ## Set up bar seating and pickup {#bar-seating}
 

@@ -2054,9 +2054,7 @@ export class TillFloorScreen extends LitElement {
       onDetails: (event) => this.#onDetails(event),
       onDragEnd: (event) => this.#onDragEnd(event),
     });
-    return jobs === undefined
-      ? map
-      : floorColumns(map, jobs, this.otherZoneLine(), activeKey);
+    return jobs === undefined ? map : floorColumns(map, jobs, this.otherZoneLine(), activeKey);
   }
 
   #prefersReducedMotion(): boolean {

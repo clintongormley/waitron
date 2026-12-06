@@ -1227,9 +1227,9 @@ Busca el aviso al principio de la columna de tareas, o encima de la barra en una
 estrecha. También puedes ver el aviso de cada zona en el menú de zonas.
 
 Para ver los platos listos en varias salas, elige **Todas las zonas** y consulta **Para recoger**.
-Cada fila indica la mesa y cuánto tiempo lleva esperando su comida. La fila se resalta al alcanzar
-el tiempo de [**Listo sin recoger**](kitchen-service.md#service-lifetime) de la estación. Toca la
-fila para abrir la mesa.
+Cada fila indica la mesa y cuánto tiempo lleva esperando su comida. El tiempo aparece en ámbar al
+alcanzar el aviso de [**Listo sin recoger**](kitchen-service.md#service-lifetime) de la estación.
+Toca la fila para abrir la mesa.
 
 ## Configurar las mesas del bar y la recogida {#bar-seating}
 

@@ -416,8 +416,8 @@ export const floorJobListStyles = css`
   .floor-job[data-job="ready"] {
     --job-color: var(--wt-color-success);
   }
-  .floor-job[data-job-warning] {
-    --job-color: var(--wt-color-warning);
+  .floor-job[data-job="clearing"] {
+    border-inline-start-style: dashed;
   }
   .floor-job[data-job="forgotten"] {
     --job-color: var(--wt-color-danger);
@@ -480,6 +480,9 @@ export const floorJobListStyles = css`
     font-size: var(--wt-font-size-md);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
+  }
+  .floor-job[data-job-warning] .floor-job-time {
+    color: var(--wt-color-warning);
   }
   [data-transfer-job] .floor-job-time {
     color: var(--wt-color-text-muted);

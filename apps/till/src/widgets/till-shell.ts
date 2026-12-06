@@ -1013,7 +1013,7 @@ export class TillShell extends LitElement {
             ? floorControls(
                 this,
                 bottomFloor ?? undefined,
-                html`${barSession ? html`${operatorName(this)}${helpSwitch()}` : nothing}
+                html`${barSession ? html`${this.operatorName ? operatorName(this) : nothing}${helpSwitch()}` : nothing}
                 ${floorMenu(menus, barSession)}`,
                 this.#clock.now,
                 (event, detail) => this.#emit(event, detail),

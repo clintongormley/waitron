@@ -9,6 +9,19 @@ export const floorMapStyles = css`
     gap: var(--wt-space-3);
   }
 
+  :host([data-wide-floor]) .map:has(> wt-floor-map):has(> .tray) {
+    flex-direction: row;
+  }
+
+  :host([data-wide-floor]) .map > wt-floor-map {
+    min-inline-size: 0;
+  }
+
+  :host([data-wide-floor]) wt-floor-map + .tray {
+    flex: 0 0 min(28%, calc(3 * var(--wt-tap-min)));
+    align-content: start;
+  }
+
   .first-floor-read.map {
     flex: 1;
   }

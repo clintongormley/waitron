@@ -70,7 +70,7 @@ export const tillFloorScreenStyles = css`
     padding-bottom: var(--wt-space-4);
   }
 
-  :host([data-wide-floor]) .tray-label {
+  :host([data-wide-floor]) .map:not(:has(> wt-floor-map)) .tray-label {
     align-self: center;
     width: auto;
   }
