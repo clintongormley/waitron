@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { TillProduct } from "../api/menu-api.js";
-import { OrderSelection } from "../state/order-selection.js";
 import { WorkingOrderStore, type OrderLine } from "../state/working-order.js";
-import { foldDraftFamily, splitDraftLine } from "./draft-portions.js";
+import { groupDraftPortions, splitDraftLine } from "./draft-portions.js";
 
 const burger: TillProduct = {
   id: "burger",
@@ -69,52 +68,80 @@ describe("splitDraftLine", () => {
   });
 });
 
-function selectionOf(lines: readonly OrderLine[]): OrderSelection {
-  const selection = new OrderSelection();
-  for (const line of lines) selection.add(line);
-  return selection;
-}
+describe("draft portion groups", () => {
+  function loose(...changes: Partial<OrderLine>[]) {
+    const store = new WorkingOrderStore();
+    store.loadFrom(
+      "draft",
+      changes.map((change) => ({ product: burger, quantity: "1", noMerge: true, ...change })),
+    );
+    return store;
+  }
 
-describe("foldDraftFamily", () => {
-  it("keeps the folded row selected only when every portion was", () => {
-    const all = splitStore();
-    const selection = selectionOf(all.family);
-    expect(foldDraftFamily(all.store, all.family[1]!, selection)).toBe(true);
-    expect(all.store.lines.map((member) => member.quantity)).toEqual(["3"]);
-    expect(selection.has(all.family[0]!)).toBe(true);
-    expect(selection.has(all.family[1]!)).toBe(false);
+  function groups(store: WorkingOrderStore, marked: (line: OrderLine) => boolean = () => false) {
+    return groupDraftPortions(
+      store,
+      store.lines.map((_, index) => index),
+      marked,
+    );
+  }
 
-    const some = splitStore();
-    const partial = selectionOf([some.family[0]!, some.family[2]!]);
-    expect(foldDraftFamily(some.store, some.family[0]!, partial)).toBe(true);
-    expect(partial.has(some.family[0]!)).toBe(false);
-    expect(partial.has(some.family[2]!)).toBe(false);
+  it("displays reread portions and a matching new counted line together without merging them", () => {
+    const store = loose({ draftLineId: "first" }, { draftLineId: "second" });
+    store.addMerging(burger, "2");
+    expect(groups(store)).toEqual([[0, 1, 2]]);
+    expect(store.lines.map(({ quantity, draftLineId }) => [quantity, draftLineId])).toEqual([
+      ["1", "first"],
+      ["1", "second"],
+      ["2", undefined],
+    ]);
   });
 
-  it("changes nothing while the order is being sent or its edits are locked", () => {
-    const sending = splitStore();
-    sending.store.sending = true;
-    expect(foldDraftFamily(sending.store, sending.family[0]!, new OrderSelection())).toBe(false);
-    expect(sending.store.lines).toHaveLength(3);
-
-    const locked = splitStore();
-    locked.store.lockEdits();
-    expect(foldDraftFamily(locked.store, locked.family[0]!, new OrderSelection())).toBe(false);
-    expect(locked.store.lines).toHaveLength(3);
+  it.each<Partial<OrderLine>>([
+    { courseId: "starters" },
+    { place: { kind: "new", slot: 1 } },
+    { note: "No ice" },
+    { options: [{ listId: "side", labelId: "salad" }] },
+    { setMenuId: "lunch" },
+    { workingOrderLineId: "recalled" },
+    { product: { ...burger, unitPrice: "12.00" } },
+  ])("keeps a loose portion with %j apart", (change) => {
+    const store = loose({}, {}, change);
+    expect(groups(store)).toEqual([[0, 1], [2]]);
   });
 
-  it("answers false for a line with no split family", () => {
-    const { store, line } = storeWith("3");
-    const selection = selectionOf([line]);
-    expect(foldDraftFamily(store, line, selection)).toBe(false);
-    expect(selection.has(line)).toBe(true);
+  it("keeps marked loose portions visible on their own", () => {
+    const store = loose({}, {}, { draftLineId: "assigned" });
+    expect(groups(store, (line) => line.draftLineId === "assigned")).toEqual([[0, 1], [2]]);
   });
 
-  it("leaves the selection alone when the store declines to fold", () => {
+  it("draws two identical split families as one group", () => {
+    const store = new WorkingOrderStore();
+    store.loadFrom("draft", [
+      { product: burger, quantity: "2" },
+      { product: burger, quantity: "2" },
+    ]);
+    store.splitLine(1);
+    store.splitLine(0);
+    expect(groups(store)).toEqual([[0, 1, 2, 3]]);
+  });
+
+  it.each<Partial<OrderLine>>([
+    { courseId: "starters" },
+    { place: { kind: "new", slot: 1 } },
+    { makeAt: "grill" },
+    { quantity: "1.5" },
+    { product: { ...burger, variantId: "large" } },
+    { product: { ...burger, unitPrice: "12.00" } },
+  ])("separates a split member when its dish, price or place changes by %j", (change) => {
     const { store, family } = splitStore();
-    store.foldSplitFamily = () => undefined;
-    const selection = selectionOf([family[1]!]);
-    expect(foldDraftFamily(store, family[0]!, selection)).toBe(false);
-    expect(selection.has(family[1]!)).toBe(true);
+    Object.assign(family[2]!, change);
+    expect(groups(store)).toEqual([[0, 1], [2]]);
+  });
+
+  it("keeps differing members of an explicit split together", () => {
+    const { store, family } = splitStore();
+    family[1]!.note = "No ice";
+    expect(groups(store)).toEqual([[0, 1, 2]]);
   });
 });

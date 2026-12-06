@@ -889,6 +889,28 @@ describe("till-counter-screen", () => {
     },
   );
 
+  it("folds a mixed Counter family on screen and retains both cups", async () => {
+    const product = { ...coffee, menuItemId: "offer-coffee" };
+    const store = new WorkingOrderStore();
+    store.addProduct(product, "2");
+    const { el } = await mount({ store });
+    const basket = el.shadowRoot!.querySelector("till-basket")!;
+    await userEvent.click(basket.querySelector<HTMLElement>("[data-split-draft-line]")!);
+    store.lines[1]!.note = "With milk";
+    el.requestUpdate();
+    await el.updateComplete;
+    const fold = basket.querySelector<HTMLElement>("[data-fold-draft-family]");
+    expect(fold).toBeVisible();
+    await userEvent.click(fold!);
+    expect(fold?.getAttribute("aria-expanded")).toBe("false");
+    expect(store.lines.map(({ quantity, note }) => [quantity, note])).toEqual([
+      ["1", undefined],
+      ["1", "With milk"],
+    ]);
+    await userEvent.click(fold!);
+    expect(fold?.getAttribute("aria-expanded")).toBe("true");
+  });
+
   it("keeps a saved group with just one id together", async () => {
     const product = { ...coffee, menuItemId: "offer-coffee" };
     const store = new WorkingOrderStore();

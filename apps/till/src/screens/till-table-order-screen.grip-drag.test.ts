@@ -216,9 +216,40 @@ it("an unfolded dish's portion has its own grip, its fold header none, and moves
     ["1", { kind: "new", slot: 1 }],
     ["1", place],
   ]);
-  expect(q(el, "[data-fold-draft-family]").textContent!.replace(/\s+/g, " ").trim()).toBe(
-    "Beer ×2 ⌃",
-  );
+  expect(q(el, "[data-fold-draft-family] .row-qty").textContent?.trim()).toBe("2");
+  const back = point(q(el, '[data-draft-select="0"]'));
+  const leaving = point(grip(el, 1));
+  await take(el, 1, { x: leaving.x, y: leaving.y + 10 });
+  pointer(window, "pointermove", back);
+  await release(el, back);
+  expect(draft.lines.map((line) => line.place)).toEqual([place, { kind: "fire" }, place]);
+  expect(q(el, "[data-fold-draft-family] .row-qty").textContent?.trim()).toBe("3");
+  expect(q(el, "[data-fold-draft-family]").getAttribute("aria-expanded")).toBe("true");
+});
+
+it("dragging a folded family's grip moves the whole family", async () => {
+  const { el } = await mount();
+  const draft = el.draftStore!;
+  draft.addProduct(beer, "3");
+  await showView(el, "order", { ifShown: true });
+  await el.updateComplete;
+  q(el, '[data-split-draft-line="0"]').click();
+  await el.updateComplete;
+  q(el, "[data-fold-draft-family]").click();
+  await el.updateComplete;
+  const start = point(grip(el, 0));
+  await take(el, 0, { x: start.x, y: start.y + 10 });
+  expect(el.shadowRoot!.querySelector("[data-draft-lift]")).toBeVisible();
+  const end = q(el, "[data-draft-new-course]");
+  end.scrollIntoView({ block: "center" });
+  const at = point(end);
+  pointer(window, "pointermove", at);
+  await release(el, at);
+  expect(draft.lines.map((line) => line.place)).toEqual([
+    { kind: "new", slot: 1 },
+    { kind: "new", slot: 1 },
+    { kind: "new", slot: 1 },
+  ]);
 });
 
 it("a screen taken out of the page mid-drag ends the drag, and put back, drags again", async () => {

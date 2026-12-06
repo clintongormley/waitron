@@ -5,7 +5,7 @@ import type { SentRow } from "../state/sent-sections.js";
 import { draftSplitChevron } from "./draft-row.js";
 import { sentRowStateWords } from "./sent-row.js";
 import { sentServes } from "./sent-row-open.js";
-import { OPEN_BORDER, OPEN_MARGIN } from "./row-text.js";
+import { OPEN_BORDER, OPEN_MARGIN, openPortionRowStyles, portionRowStyles } from "./row-text.js";
 
 /** The arrow after a sent row that unfolds, or nothing for a row that does not: a mark, not a
  * control of its own, taking the row's press and tap so it does what the row does, the row's
@@ -98,12 +98,9 @@ export const sentUnfoldStyles = css`
     margin-inline-end: calc(-1 * (${OPEN_MARGIN} + ${OPEN_BORDER}));
   }
   .sent-portion {
-    padding-inline-start: var(--wt-space-5);
-    background: var(--wt-color-bg);
+    ${portionRowStyles}
   }
   .sent-portion[data-open] {
-    margin-inline-start: calc(var(--wt-space-5) + ${OPEN_MARGIN});
-    padding-inline-start: 0;
-    background: var(--wt-color-surface);
+    ${openPortionRowStyles}
   }
 `;

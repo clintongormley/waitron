@@ -92,6 +92,16 @@ export const OPEN_BORDER = css`2px`;
 export const OPEN_MARGIN = css`var(--wt-space-2)`;
 /** How far an opened row's box sits in from a closed row's end: its side margin and border. */
 export const OPEN_INSET = css`calc(${OPEN_MARGIN} + ${OPEN_BORDER})`;
+
+export const portionRowStyles = css`
+  padding-inline-start: var(--wt-space-5);
+  background: var(--wt-color-bg);
+`;
+export const openPortionRowStyles = css`
+  margin-inline-start: calc(var(--wt-space-5) + ${OPEN_MARGIN});
+  padding-inline-start: 0;
+  background: var(--wt-color-surface);
+`;
 /** An opened row's lead column, narrowed by the box's margin so its quantity and name keep a
  * closed row's place, moved by the border alone. */
 export const OPEN_LEAD = css`calc(var(--wt-tap-min) - ${OPEN_MARGIN})`;

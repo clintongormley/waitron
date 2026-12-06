@@ -15,7 +15,7 @@ import type { EndedPeriod } from "../state/late-send.js";
 import type { BlockReason } from "../state/menu-refresh.js";
 import { quantityLabel } from "../state/order-line.js";
 import type { OrderLine, SelectedExtra, WorkingOrderStore } from "../state/working-order.js";
-import { extraNutrition } from "./diet-badges.js";
+import { allergenChipStyles, dietBadgeStyles, extraNutrition } from "./diet-badges.js";
 import { endedPeriodWords } from "./last-orders-line.js";
 import { quantityText } from "./dish-format.js";
 import { optionAnswers } from "./option-snapshot.js";
@@ -25,7 +25,9 @@ import {
   OPEN_INSET,
   OPEN_LEAD,
   OPEN_MARGIN,
+  openPortionRowStyles,
   openRowBox,
+  portionRowStyles,
   rowMore,
   rowNote,
   rowTextStyles,
@@ -38,6 +40,15 @@ registerIcons(DROPDOWN_ICONS);
 
 export function pickQuantityBadge(quantity: number): string {
   return quantity > 1 ? ` ×${quantity}` : "";
+}
+
+export function offeredExtraNutrition(line: OrderLine, extra: SelectedExtra) {
+  const list = line.product.offeredModifiers?.find(
+    (entry) => entry.kind === "extras" && entry.id === extra.listId,
+  );
+  return list?.kind === "extras"
+    ? list.items.find((candidate) => candidate.productId === extra.productId)
+    : undefined;
 }
 
 export function notOfferedMarker() {
@@ -101,6 +112,7 @@ export interface DraftRowView {
   price: Decimal;
   priceBefore?: Decimal;
   sent?: boolean;
+  portion?: boolean;
   coursePrice?: CoursePrice;
   /** The dish's own allergen and diet icons. */
   nutrition: TemplateResult | typeof nothing;
@@ -201,6 +213,7 @@ export function draftRow(view: DraftRowView): TemplateResult {
       part=${view.opened ? "entry opened-entry" : "entry"}
       ?data-last-added=${view.lastAdded}
       ?data-open=${view.opened}
+      ?data-draft-portion=${view.portion}
       ?data-draft-dragging=${view.dragging}
       ?data-selecting=${view.selecting}
       ?data-grip-box=${view.selecting === true || view.gripBox === true}
@@ -335,6 +348,12 @@ export const draftRowStyles = css`
   :host .order-lines > .entry.draft-row.period-ended-entry[data-open] {
     padding-inline-start: 0;
     box-shadow: inset var(--wt-space-1) 0 0 var(--wt-color-warning);
+  }
+  :host .order-lines > .entry.draft-row[data-draft-portion]:not([data-open]) {
+    ${portionRowStyles}
+  }
+  :host .order-lines > .entry.draft-row[data-draft-portion][data-open] {
+    ${openPortionRowStyles}
   }
   /* The slot a dragged row leaves: its place kept, its content hidden. */
   :host .order-lines > .entry.draft-row[data-draft-dragging] {
@@ -480,11 +499,12 @@ export const draftRowStyles = css`
 `;
 
 /** The drag grip the screen puts in `grip-<n>`: a press target only, hidden from screen readers. */
-export function draftGrip(index: number): TemplateResult {
+export function draftGrip(index: number, family?: readonly number[]): TemplateResult {
   return html`<span
     slot=${`grip-${index}`}
     class="draft-grip"
     data-draft-grip=${index}
+    data-draft-family-members=${family?.join(",") ?? nothing}
     aria-hidden="true"
     @contextmenu=${preventTouchContextMenu}
     ><wt-icon name="column-grip" size="lg"></wt-icon
@@ -512,6 +532,8 @@ export function draftSplitChevron(): TemplateResult {
  * of the basket's.
  */
 export const draftRowSlotStyles = css`
+  ${allergenChipStyles}
+  ${dietBadgeStyles}
   .draft-grip {
     display: grid;
     place-items: center;
@@ -671,6 +693,53 @@ export const draftRowSlotStyles = css`
     -webkit-user-select: none;
     user-select: none;
   }
+  .draft-family-controls {
+    position: relative;
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: ${GRIP_WIDTH} minmax(0, 1fr);
+    background: var(--wt-color-surface);
+    box-shadow: inset 0 -1px 0 var(--wt-color-border);
+  }
+  .draft-family-controls[data-draft-dragging] {
+    ${dragGapBorder}
+    background: transparent;
+    box-shadow: none;
+  }
+  .draft-family-controls[data-draft-dragging] > * {
+    visibility: hidden;
+  }
+  .draft-family-controls[data-plain] {
+    grid-template-columns: var(--wt-space-3) minmax(0, 1fr);
+  }
+  .draft-family-controls > .draft-family-row {
+    grid-column: 2;
+    box-shadow: none;
+    grid-template-columns:
+      minmax(calc(var(--wt-space-5) + var(--wt-space-1)), max-content)
+      minmax(0, 1fr) auto var(--wt-tap-min);
+  }
+  .draft-family-controls > :is(.draft-grip, .draft-row-select) {
+    grid-row: 1;
+    grid-column: 1;
+  }
+  .draft-family-toggle {
+    grid-row: 1;
+  }
+  .draft-family-arrow {
+    display: grid;
+    place-items: center;
+    --wt-action-native-icon-color: var(--wt-color-text-muted);
+  }
+  [aria-expanded="true"] > .draft-family-arrow {
+    --wt-action-native-icon-color: var(--wt-color-primary);
+    transform: rotate(180deg);
+  }
+  .draft-family-row .row-more {
+    display: block;
+    font-size: var(--wt-font-size-sm);
+    color: var(--wt-color-text-muted);
+  }
   .draft-family-row:disabled {
     cursor: default;
   }
@@ -705,6 +774,7 @@ export const draftRowSlotStyles = css`
     min-width: 0;
   }
   .draft-family-unfolded {
+    display: block;
     font-size: var(--wt-font-size-sm);
     color: var(--wt-color-text-muted);
   }

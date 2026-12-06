@@ -1,84 +1,221 @@
-import { addDecimal, decimal, formatMoney, sumDecimals } from "@waitron/shared";
+import { decimal, formatMoney, sumDecimals } from "@waitron/shared";
 import { preventTouchContextMenu } from "@waitron/ui";
 import { type TemplateResult, html, nothing } from "lit";
+import { ifDefined } from "lit/directives/if-defined.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { draftLinePrice } from "../state/draft-layout.js";
-import type { OrderSelection } from "../state/order-selection.js";
-import { takesExtras } from "../state/order-line.js";
+import { orderLineMergeKey } from "../state/draft-lines.js";
+import { lineCourseId } from "../state/draft-place.js";
+import { lineGross, takesExtras } from "../state/order-line.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import { quantityText } from "./dish-format.js";
-import { draftSelectBox, draftSplitChevron } from "./draft-row.js";
+import {
+  draftSelectBox,
+  draftSplitChevron,
+  offeredExtraNutrition,
+  pickQuantityBadge,
+} from "./draft-row.js";
+import { extraNutrition } from "./diet-badges.js";
+import { optionAnswers } from "./option-snapshot.js";
+import { rowMore } from "./row-text.js";
 import { lineProductName } from "./product-name.js";
+
+function portionKey(line: OrderLine, marked: boolean): string | null {
+  if (
+    line.workingOrderLineId !== undefined ||
+    marked ||
+    (line.noMerge && Number(line.quantity) !== 1)
+  )
+    return null;
+  const mergeable = { ...line };
+  delete mergeable.noMerge;
+  const key = orderLineMergeKey(mergeable);
+  return key === null ? null : JSON.stringify([key, lineGross({ ...line, quantity: "1" })]);
+}
+
+function familyDishKey(line: OrderLine): string | null {
+  const { product } = line;
+  if (Number(line.quantity) !== 1 || line.workingOrderLineId !== undefined) return null;
+  const key = orderLineMergeKey({
+    ...line,
+    extras: undefined,
+    options: undefined,
+    note: undefined,
+    noMerge: undefined,
+  });
+  return key === null ? null : JSON.stringify([key, product.unitPrice, lineCourseId(line)]);
+}
+
+/** A group's indexes are display-only. The first member gives the group its place in the section. */
+export function groupDraftPortions(
+  store: WorkingOrderStore,
+  indexes: readonly number[],
+  marked: (line: OrderLine) => boolean,
+): number[][] {
+  const dishKeys = new Map(
+    indexes.map((index) => {
+      const line = store.lines[index]!;
+      return [line, familyDishKey(line)] as const;
+    }),
+  );
+  const candidates = indexes.map((index) => {
+    const line = store.lines[index]!;
+    const family = store.portionsOf(line);
+    const dish = dishKeys.get(line)!;
+    return {
+      index,
+      split: line.noMerge === true,
+      key: portionKey(line, marked(line)),
+      family:
+        dish !== null &&
+        family?.every((member) => dishKeys.get(member) === dish) &&
+        (store.splitFamily(line) === undefined || family.some(marked))
+          ? family
+          : undefined,
+    };
+  });
+  const splitKeys = new Map<string, string | readonly OrderLine[]>();
+  for (const { key, family, split } of candidates) {
+    if (
+      split &&
+      key !== null &&
+      (!splitKeys.has(key) || (family !== undefined && splitKeys.get(key) === key))
+    )
+      splitKeys.set(key, family ?? key);
+  }
+  const groups = new Map<number | string | readonly OrderLine[], number[]>();
+  for (const { index, key, family } of candidates) {
+    const group = family ?? (key === null ? index : (splitKeys.get(key) ?? index));
+    const members = groups.get(group) ?? [];
+    members.push(index);
+    groups.set(group, members);
+  }
+  return [...groups.values()];
+}
 
 /** A dish taking extras, in a whole count above one, can be split into portions of one. */
 export function splitsIntoPortions(line: OrderLine): boolean {
   return (
+    line.setMenuId === undefined &&
     takesExtras(line.product) &&
     Number.isInteger(Number(line.quantity)) &&
     Number(line.quantity) > 1
   );
 }
 
-/**
- * The header drawn before a split family's first portion, in `before-<n>`; tapping it folds the
- * family, or, while `selecting`, ticks or unticks every portion. `current` is the screen's check
- * that the row may still be changed.
- */
-export function draftFamilyHeader(
-  store: WorkingOrderStore,
-  line: OrderLine,
-  index: number,
-  current: () => boolean,
-  onFold: () => void,
-  selecting?: { ticked: boolean; disabled: boolean; toggle: () => void },
-): TemplateResult | typeof nothing {
-  const family = store.splitFamily(line);
-  if (family?.[0] !== line) return nothing;
-  const count = quantityText(
-    family.reduce((total, member) => addDecimal(total, decimal(member.quantity)), decimal("0")),
+export function portionNeedsOwnRow(line: OrderLine): boolean {
+  return (
+    line.blocked !== undefined ||
+    line.notOffered === true ||
+    line.endedPeriod !== undefined ||
+    line.unavailableOnServer === true ||
+    line.notOfferedExtras !== undefined ||
+    line.earlierPriceUnknown === true
   );
-  if (selecting !== undefined)
-    return html`<button
-      type="button"
-      slot=${`before-${index}`}
-      class="draft-family-row"
-      data-fold-draft-family
-      data-draft-family=${index}
-      role="checkbox"
-      aria-checked=${selecting.ticked}
-      ?disabled=${selecting.disabled}
-      @click=${selecting.toggle}
-      @contextmenu=${preventTouchContextMenu}
-    >
-      <span class="draft-family-tick">${draftSelectBox(selecting.ticked)}</span>
-      <span class="row-qty">${count}</span>
-      <span class="draft-family-name"
-        ><span class="row-name">${lineProductName(line.product)}</span
-        ><span class="draft-family-unfolded" data-draft-family-unfolded
-          >${t("table.family_unfolded")}</span
-        ></span
-      >
-      <span class="row-price"
-        >${formatMoney(sumDecimals(family.map((member) => draftLinePrice(member))), currentLocale())}</span
-      >
-    </button>`;
-  const name = html`<span>${lineProductName(line.product)} ×${count}</span>`;
-  return html`<button
+}
+
+interface DraftFamilyView {
+  family: readonly OrderLine[];
+  indexes: readonly number[];
+  expanded: boolean;
+  keepsOpen?: boolean;
+  canToggle: () => boolean;
+  toggle: () => void;
+  plain?: boolean;
+  dragging?: boolean;
+  lead?: TemplateResult | typeof nothing;
+  selecting?: { ticked: boolean; disabled: boolean; toggle: () => void };
+}
+
+/** A group's grip, tick and disclosure all name the same draft lines. */
+export function familyLines(store: WorkingOrderStore, control: HTMLElement): OrderLine[] {
+  return (control.dataset.draftFamilyMembers ?? "").split(",").flatMap((key) => {
+    const line = key === "" ? undefined : store.lines[Number(key)];
+    return line === undefined ? [] : [line];
+  });
+}
+
+function portionSummary(family: readonly OrderLine[], index: number) {
+  const summaries = new Map<string, { line: OrderLine; count: number; answers: string[] }>();
+  for (const line of family) {
+    const answers = optionAnswers(line.optionSnapshots, { reads: "staff" });
+    const picks = line.extras ?? [];
+    if (picks.length === 0 && answers.length === 0 && line.note === undefined) continue;
+    const key = JSON.stringify([
+      picks.map(({ listId, productId, quantity }) => [listId, productId, quantity]).sort(),
+      answers,
+      line.note,
+    ]);
+    const entry = summaries.get(key) ?? { line, count: 0, answers };
+    entry.count += Number(line.quantity);
+    summaries.set(key, entry);
+  }
+  const total = family.reduce((sum, line) => sum + Number(line.quantity), 0);
+  return rowMore(
+    [...summaries.values()].map(({ line, count, answers }, part) => {
+      const picks = (line.extras ?? []).map((extra, i) => {
+        const own = offeredExtraNutrition(line, extra);
+        const id = `family-${index}-${part}-${i}`;
+        return html`<span
+          >${extra.name}${pickQuantityBadge(extra.quantity)}${own === undefined ? nothing : extraNutrition(own, `${id}-allergens`, `${id}-diet`)}</span
+        >`;
+      });
+      const details = [...picks, ...answers, ...(line.note === undefined ? [] : [line.note])];
+      return html`<span
+        >${count === total ? nothing : `${count} `}${details.map((detail, i) => (i === 0 ? detail : html`, ${detail}`))}</span
+      >`;
+    }),
+  );
+}
+
+export function draftFamilyHeader(view: DraftFamilyView): TemplateResult {
+  const { family, indexes, expanded, selecting } = view;
+  const index = indexes[0]!;
+  const count = quantityText(sumDecimals(family.map(({ quantity }) => decimal(quantity))));
+  const control = html`<button
     type="button"
-    slot=${`before-${index}`}
-    class="draft-family-header"
+    class=${selecting === undefined ? "draft-family-row draft-family-toggle" : "draft-family-row"}
+    slot=${ifDefined(selecting === undefined ? undefined : `before-${index}`)}
     data-fold-draft-family
     data-draft-family=${index}
-    aria-expanded="true"
-    ?disabled=${!current()}
+    data-draft-family-members=${indexes.join(",")}
+    role=${ifDefined(selecting === undefined ? undefined : "checkbox")}
+    aria-expanded=${ifDefined(selecting === undefined ? String(expanded) : undefined)}
+    aria-checked=${ifDefined(selecting === undefined ? undefined : String(selecting.ticked))}
+    ?disabled=${selecting?.disabled ?? (view.keepsOpen === true || !view.canToggle())}
     @click=${() => {
-      if (current()) onFold();
+      if (selecting !== undefined) selecting.toggle();
+      else if (view.keepsOpen !== true && view.canToggle()) view.toggle();
     }}
     @contextmenu=${preventTouchContextMenu}
   >
-    ${name}
-    <span aria-hidden="true">⌃</span>
+    ${selecting === undefined ? nothing : html`<span class="draft-family-tick">${draftSelectBox(selecting.ticked)}</span>`}
+    <span class="row-qty">${count}</span>
+    <span class="row-text"
+      ><span class="row-name">${lineProductName(family[0]!.product)}</span>
+      ${
+        selecting !== undefined && expanded
+          ? html`<span class="draft-family-unfolded" data-draft-family-unfolded
+              >${t("table.family_unfolded")}</span
+            >`
+          : portionSummary(family, index)
+      }
+    </span>
+    <span class="row-price"
+      >${formatMoney(sumDecimals(family.map((member) => draftLinePrice(member))), currentLocale())}</span
+    >
+    ${selecting === undefined && view.keepsOpen !== true ? html`<span class="draft-family-arrow" aria-hidden="true">${draftSplitChevron()}</span>` : nothing}
   </button>`;
+  return selecting === undefined
+    ? html`<div
+        slot=${`before-${index}`}
+        class="draft-family-controls"
+        ?data-plain=${view.plain}
+        ?data-draft-dragging=${view.dragging && !expanded}
+      >
+        ${view.lead ?? nothing}${control}
+      </div>`
+    : control;
 }
 
 /** The arrow on a row of several, in `end-<n>`, that splits it into portions of one. */
@@ -109,28 +246,4 @@ export function splitDraftLine(store: WorkingOrderStore, line: OrderLine): void 
   const index = store.lines.indexOf(line);
   if (index < 0 || store.sending || store.editsLocked || !splitsIntoPortions(line)) return;
   store.splitLine(index);
-}
-
-/**
- * Folds the line's split family back into one row. When it folded, the selection follows: the
- * folded row is selected only if every portion was. Answers whether the selection changed.
- */
-export function foldDraftFamily(
-  store: WorkingOrderStore,
-  line: OrderLine,
-  selection: OrderSelection,
-): boolean {
-  if (store.sending || store.editsLocked) return false;
-  const family = store.splitFamily(line);
-  if (family === undefined) return false;
-  const selected = family.every((member) => selection.has(member));
-  store.foldSplitFamily(line);
-  if (
-    !store.lines.includes(family[0]!) ||
-    family.slice(1).some((member) => store.lines.includes(member))
-  )
-    return false;
-  for (const member of family) selection.delete(member);
-  if (selected) selection.add(family[0]!);
-  return true;
 }

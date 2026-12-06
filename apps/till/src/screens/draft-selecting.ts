@@ -3,6 +3,7 @@ import { type LitElement, type ReactiveController, css } from "lit";
 import type { OrderSelection } from "../state/order-selection.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import type { TillBasket } from "../widgets/basket.js";
+import { familyLines } from "../widgets/draft-portions.js";
 import type { DraftRowTap } from "../widgets/draft-row.js";
 import { GRIP_WIDTH } from "../widgets/row-text.js";
 
@@ -106,7 +107,7 @@ export class DraftSelecting implements ReactiveController {
     if (line === undefined) return;
     this.#press = {
       store,
-      lines: family === null ? [line] : (store.splitFamily(line) ?? [line]),
+      lines: family === null ? [line] : familyLines(store, control),
     };
   };
 
@@ -184,7 +185,8 @@ export class DraftSelecting implements ReactiveController {
       (candidate) => candidate.lineIndexes?.includes(index),
     );
     await basket?.updateComplete;
-    basket?.shadowRoot?.querySelector<HTMLElement>(`[${ROW}="${index}"]`)?.focus();
+    const row = basket?.shadowRoot?.querySelector<HTMLElement>(`[${ROW}="${index}"]`);
+    (row ?? basket?.querySelector<HTMLElement>(`[${FAMILY}="${index}"]`))?.focus();
   }
 }
 

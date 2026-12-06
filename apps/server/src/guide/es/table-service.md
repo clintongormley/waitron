@@ -718,6 +718,11 @@ plato. Vuelve a tocarlo para cerrarlo. Un plato al peso, o de un menú, no tiene
 **Opciones**. Para quitar platos, mantén pulsado uno para elegirlo, toca los demás y luego la papelera del pie, o arrastra un plato a la
 zona roja **Quitar** del pie. Toca **Deshacer** antes de 5 segundos para recuperarlos.
 
+Toca la flecha junto a un plato de varias porciones para verlas debajo del total. Puedes cambiar
+las **Opciones** o la **Nota** de cada porción. Toca la fila del grupo para volver a plegarla. El
+grupo plegado muestra cuántas porciones llevan cada opción, por ejemplo **2 Patatas · 1 Ensalada**.
+En una mesa, si devuelves una porción al mismo pase, vuelve al grupo cuando coinciden sus opciones.
+
 Usa **Nota para la cocina** en las opciones del plato para dar indicaciones como «Salsa aparte».
 Para leer la nota en el pedido, busca el icono de mensaje debajo de las opciones del plato.
 

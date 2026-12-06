@@ -153,7 +153,13 @@ it("a dish ticked for a guest's allergy keeps its mark after Undo", async () => 
     dishes: [],
   };
   const draft = new DraftStore();
-  draft.loadFrom("draft", lines());
+  const [beerLine, marked] = lines();
+  const original = [
+    beerLine!,
+    { ...marked!, noMerge: true as const },
+    { ...marked!, draftLineId: "burger-other", noMerge: true as const },
+  ];
+  draft.loadFrom("draft", original);
   const el = await open(draft, {
     party,
     allergyView,
@@ -161,11 +167,20 @@ it("a dish ticked for a guest's allergy keeps its mark after Undo", async () => 
   });
   const tag = () => el.shadowRoot!.querySelector('[slot="mark-1"] [data-allergy-tag]');
   expect(tag()?.textContent).toBe("Blue shirt");
+  const release = vi.fn();
+  draft.holdSaves = () => ({ release, pending: false });
   await removeTicked(el, 1);
+  expect(release).not.toHaveBeenCalled();
   expect(tag()).toBeNull();
   await userEvent.click(undoButton(el));
   await settled(el);
   expect(tag()?.textContent).toBe("Blue shirt");
+  expect(draft.lines).toEqual(original);
+  expect(draft.lines.map(({ draftLineId, place }) => [draftLineId, place])).toEqual([
+    [undefined, { kind: "fire" }],
+    ["burger-line", { kind: "new", slot: 1 }],
+    ["burger-other", { kind: "new", slot: 1 }],
+  ]);
 });
 
 async function synced(width?: number) {

@@ -91,20 +91,6 @@ export const counterScreenStyles = [
     till-basket::part(sent-entry) {
       color: var(--wt-color-text-muted);
     }
-    .draft-family-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      width: 100%;
-      min-height: var(--wt-tap-min);
-      color: var(--wt-color-text-muted);
-      background: var(--wt-color-surface);
-      border: 0;
-      border-block-end: var(--wt-field-line-width) solid var(--wt-color-border);
-      padding-inline: var(--wt-space-3);
-      font: inherit;
-      text-align: start;
-    }
     .counter-heading {
       font-size: clamp(var(--wt-font-size-sm), 3.5cqi, var(--wt-font-size-lg));
       white-space: normal;

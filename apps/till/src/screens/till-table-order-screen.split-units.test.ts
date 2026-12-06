@@ -143,118 +143,126 @@ it("A803: offers no split for a 200 ml line in a measure unit with no decimals",
   ).toMatch(/^3 new · /);
 });
 
-it("folds the expanded family's header into one priced line, retaining its saved identity", async () => {
+it("folds the displayed portions without changing their saved lines", async () => {
   const { el, draft } = await expandedUnits();
   draft.lines[0]!.draftLineId = "saved-first";
   draft.markPersisted();
+  const lines = [...draft.lines];
   const changed = vi.fn();
   draft.subscribe(changed);
-  const header = fold(el);
-  expect(header).not.toBeNull();
-  expect(header!.textContent!.replace(/\s+/g, " ").trim()).toBe("Beer ×3 ⌃");
-  expect(header!.getAttribute("aria-expanded")).toBe("true");
-  await userEvent.click(header!);
+  const header = fold(el)!;
+  expect(header.getAttribute("aria-expanded")).toBe("true");
+  await userEvent.click(header);
   await el.updateComplete;
-  expect(
-    draft.lines.map((line) => [line.product.id, line.quantity, line.noMerge, line.draftLineId]),
-  ).toEqual([["beer", "3", undefined, "saved-first"]]);
+  expect(fold(el)?.getAttribute("aria-expanded")).toBe("false");
+  expect(draft.lines).toEqual(lines);
+  expect(draft.lines[0]).toBe(lines[0]);
   expect(draft.total).toBe("9.00");
-  expect(draft.dirty).toBe(true);
-  expect(changed).toHaveBeenCalledTimes(1);
-  expect(fold(el)).toBeNull();
-  expect(split(el)).not.toBeNull();
-});
-
-it("does not absorb an identical later addition into the split family", async () => {
-  const { el, draft } = await expandedUnits();
-  draft.addMerging(beer, "2");
-  await el.updateComplete;
-  expect(fold(el)).not.toBeNull();
+  expect(draft.dirty).toBe(false);
+  expect(changed).not.toHaveBeenCalled();
   await userEvent.click(fold(el)!);
-  expect(draft.lines.map((line) => line.quantity)).toEqual(["3", "2"]);
-  expect(draft.total).toBe("15.00");
+  await el.updateComplete;
+  expect(fold(el)?.getAttribute("aria-expanded")).toBe("true");
 });
 
-it.each([
-  "note",
-  "station",
-  "course",
-  "price",
-  "unit",
-  "options",
-  "extras",
-  "variant",
-  "fraction",
-] as const)("a family changed by %s cannot fold through its old header", async (change) => {
+it("adds a matching menu tap to an already open family", async () => {
   const { el, draft } = await expandedUnits();
-  const header = fold(el);
-  expect(header).not.toBeNull();
-  if (change === "note") draft.lines[1]!.note = "No ice";
-  else if (change === "station") draft.lines[1]!.makeAt = "bar";
-  else if (change === "course") draft.lines[1]!.courseId = "mains";
-  else if (change === "price") draft.lines[1]!.product = { ...beer, unitPrice: "4.00" };
-  else if (change === "unit") {
-    for (const line of draft.lines) line.product = ham;
-  } else if (change === "options") draft.lines[1]!.options = [{ listId: "ice", labelId: "none" }];
-  else if (change === "extras")
-    draft.lines[1]!.extras = [
-      { listId: "pick", productId: "lime", name: "Lime", price: "0.50", quantity: 1 },
-    ];
-  else if (change === "variant") draft.lines[1]!.product = { ...beer, variantId: "large" };
-  else draft.lines[1]!.quantity = "1.5";
-  const before = draft.lines.map((line) => [
-    line.quantity,
-    line.note,
-    line.place,
-    line.draftLineId,
-  ]);
-  header!.click();
-  expect(
-    draft.lines.map((line) => [line.quantity, line.note, line.place, line.draftLineId]),
-  ).toEqual(before);
+  draft.addMerging(beer, "1");
+  await el.updateComplete;
+  expect(fold(el)?.getAttribute("aria-expanded")).toBe("true");
+  expect(fold(el)?.querySelector(".row-qty")?.textContent?.trim()).toBe("4");
+  expect(draft.lines.map((line) => line.quantity)).toEqual(["1", "1", "1", "1"]);
+});
+
+it("folds a mixed family with the individual picks and the sum of their prices", async () => {
+  const { el, draft } = await expandedUnits();
+  draft.lines[0]!.extras = [
+    { listId: "side", productId: "chips", name: "Chips", price: "1.00", quantity: 1 },
+  ];
+  draft.lines[1]!.extras = [...draft.lines[0]!.extras];
+  draft.lines[2]!.extras = [
+    { listId: "side", productId: "salad", name: "Salad", price: "2.00", quantity: 1 },
+  ];
   el.requestUpdate();
   await el.updateComplete;
-  expect(fold(el)).toBeNull();
+  await userEvent.click(fold(el)!);
+  const control = fold(el)!;
+  expect(control.getAttribute("aria-expanded")).toBe("false");
+  expect(control.querySelector(".row-more")?.textContent?.replace(/\s+/g, " ").trim()).toBe(
+    "2 Chips · 1 Salad",
+  );
+  expect(control.querySelector(".row-price")?.textContent?.trim()).toBe("€13.00");
+  const basket = control.closest("till-basket")!;
+  await basket.updateComplete;
+  expect(basket.shadowRoot!.querySelectorAll("[data-draft-row]")).toHaveLength(0);
 });
 
-it.each(["move", "remove"] as const)(
-  "after %s takes one portion out, folds the other two into ×2 and leaves that portion apart",
-  async (change) => {
+it.each([false, true])(
+  "a portion returns to the destination with its fold state intact (open %s)",
+  async (open) => {
     const { el, draft } = await expandedUnits();
     const [first, leaving, third] = draft.lines;
-    const place = first!.place;
-    if (change === "move") draft.setLinePlaces([1], { kind: "new", slot: 1 });
-    else draft.removeLine(1);
+    draft.setLinePlaces([1], { kind: "new", slot: 1 });
     await el.updateComplete;
-    const header = fold(el);
-    expect(header).not.toBeNull();
-    expect(header!.textContent!.replace(/\s+/g, " ").trim()).toBe("Beer ×2 ⌃");
-    expect(header!.getAttribute("aria-expanded")).toBe("true");
-    await userEvent.click(header!);
+    if (!open) await userEvent.click(fold(el)!);
+    expect(fold(el)?.querySelector(".row-qty")?.textContent?.trim()).toBe("2");
+    draft.setLinePlaces([1], { kind: "fire" });
     await el.updateComplete;
-    expect(draft.lines).not.toContain(third);
-    expect(draft.lines.map((line) => [line, line.quantity, line.noMerge, line.place])).toEqual(
-      change === "move"
-        ? [
-            [first, "2", undefined, place],
-            [leaving, "1", true, { kind: "new", slot: 1 }],
-          ]
-        : [[first, "2", undefined, place]],
-    );
-    expect(draft.total).toBe(change === "move" ? "9.00" : "6.00");
-    expect(fold(el)).toBeNull();
+    expect(fold(el)?.getAttribute("aria-expanded")).toBe(String(open));
+    expect(fold(el)?.querySelector(".row-qty")?.textContent?.trim()).toBe("3");
+    expect(draft.lines).toEqual([first, leaving, third]);
   },
 );
 
-it("folds a complete family after all its rows move to the same new group", async () => {
-  const { el, draft } = await expandedUnits();
-  draft.setLinePlaces([0, 1, 2], { kind: "new", slot: 1 });
-  await el.updateComplete;
-  expect(fold(el)).not.toBeNull();
+it("opens a portion's Options and Note without a quantity stepper", async () => {
+  const { el } = await expandedUnits();
+  const basket = fold(el)!.closest("till-basket")!;
+  await basket.updateComplete;
+  await userEvent.click(basket.shadowRoot!.querySelector<HTMLElement>('[data-draft-row="1"]')!);
+  const controls = basket.querySelector('[data-draft-open="1"]')!;
+  expect(controls.querySelector("[data-draft-open-options]")).toBeVisible();
+  expect(controls.querySelector("[data-draft-open-note]")).toBeVisible();
+  expect(controls.querySelector("wt-stepper")).toBeNull();
+});
+
+it("starts selecting from the folded group's keyboard checkbox", async () => {
+  const { el } = await expandedUnits();
   await userEvent.click(fold(el)!);
-  expect(draft.lines.map((line) => [line.quantity, line.place])).toEqual([
-    ["3", { kind: "new", slot: 1 }],
-  ]);
+  const tick = el.shadowRoot!.querySelector<HTMLButtonElement>('[data-draft-select="0"]')!;
+  expect(tick?.getAttribute("aria-label")).toContain("Beer ×3");
+  tick.focus();
+  await userEvent.keyboard(" ");
+  await el.updateComplete;
+  expect(fold(el)?.getAttribute("aria-checked")).toBe("true");
+  expect(el.shadowRoot!.querySelector("[data-draft-remove]")?.getAttribute("aria-label")).toBe(
+    "Remove 3",
+  );
+});
+
+it("reveals a folded portion's warning and holds the group open", async () => {
+  const { el, draft } = await expandedUnits();
+  await userEvent.click(fold(el)!);
+  const control = fold(el)!;
+  expect(control.getAttribute("aria-expanded")).toBe("false");
+  draft.lines[1]!.unavailableOnServer = true;
+  el.requestUpdate();
+  await el.updateComplete;
+  const basket = control.closest("till-basket")!;
+  await basket.updateComplete;
+  expect(control.getAttribute("aria-expanded")).toBe("true");
+  expect(control.querySelector("wt-icon")).toBeNull();
+  expect(basket.shadowRoot!.querySelector('[data-draft-row="1"] .not-offered')).toBeVisible();
+});
+
+it("starts a fresh read of separate saved portions folded", async () => {
+  const { el, draft } = await expandedUnits();
+  draft.loadFrom(
+    draft.id,
+    draft.lines.map((line, index) => ({ ...line, draftLineId: `saved-${index}` })),
+  );
+  await el.updateComplete;
+  expect(fold(el)?.getAttribute("aria-expanded")).toBe("false");
+  expect(fold(el)?.querySelector(".row-qty")?.textContent?.trim()).toBe("3");
 });
 
 it.each(["sending", "locked", "group-command", "other-bill", "removed-screen"] as const)(
@@ -282,7 +290,7 @@ it("on a pay-first table, where a tick does not start selecting, clears a partia
   expect(fold(el)).not.toBeNull();
   await userEvent.click(fold(el)!);
   await el.updateComplete;
-  expect(draft.lines.map((line) => line.quantity)).toEqual(["3"]);
+  expect(draft.lines.map((line) => line.quantity)).toEqual(["1", "1", "1"]);
   expect(
     el.shadowRoot!.querySelector('[data-draft-select="0"]')!.getAttribute("aria-checked"),
   ).toBe("false");
@@ -299,7 +307,7 @@ it("on a pay-first table, keeps the folded line selected when every expanded uni
   expect(fold(el)).not.toBeNull();
   await userEvent.click(fold(el)!);
   await el.updateComplete;
-  expect(draft.lines.map((line) => line.quantity)).toEqual(["3"]);
+  expect(draft.lines.map((line) => line.quantity)).toEqual(["1", "1", "1"]);
   expect(
     el.shadowRoot!.querySelector('[data-draft-select="0"]')!.getAttribute("aria-checked"),
   ).toBe("true");

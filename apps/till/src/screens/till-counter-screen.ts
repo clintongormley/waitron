@@ -80,7 +80,12 @@ import type {
   TillZoneMenu,
 } from "../api/menu-api.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
-import { draftFamilyHeader, draftSplitArrow, splitDraftLine } from "../widgets/draft-portions.js";
+import {
+  draftFamilyHeader,
+  draftSplitArrow,
+  portionNeedsOwnRow,
+  splitDraftLine,
+} from "../widgets/draft-portions.js";
 import { heldRefusal } from "../state/held-refusal.js";
 import { LastOrdersRead } from "../state/last-orders-read.js";
 import type { StoredLines } from "../widgets/basket.js";
@@ -619,7 +624,15 @@ export class TillCounterScreen extends LitElement {
         ></till-last-added>`;
   }
 
-  #portionControls(line: OrderLine, index: number, sentIds: ReadonlySet<string>) {
+  readonly #foldedPortions = new WeakSet<OrderLine>();
+
+  #portionControls(
+    line: OrderLine,
+    index: number,
+    sentIds: ReadonlySet<string>,
+    portions: Map<number, "portion" | "folded">,
+    hidden: Set<number>,
+  ) {
     if (
       !this.#editsDraft ||
       line.custom !== undefined ||
@@ -643,8 +656,45 @@ export class TillCounterScreen extends LitElement {
     const canSplit =
       line.workingOrderLineId === undefined ||
       line.portionLineIds?.length === Number(line.quantity);
-    return html`${draftFamilyHeader(store, line, index, current, () => store.foldSplitFamily(line))}
-    ${canSplit ? draftSplitArrow(line, index, current, () => splitDraftLine(store, line)) : nothing}`;
+    const controls = canSplit
+      ? draftSplitArrow(line, index, current, () => splitDraftLine(store, line))
+      : nothing;
+    const family = store.portionsOf(line);
+    if (family?.[0] !== line || family.some((member) => Number(member.quantity) !== 1))
+      return controls;
+    const alike = store.splitFamily(line) !== undefined;
+    const keepsOpen = family.some(
+      (member) =>
+        member === store.lastAdded ||
+        member === this.#openRow.line(store) ||
+        portionNeedsOwnRow(member),
+    );
+    const expanded =
+      keepsOpen || alike || family.some((member) => !this.#foldedPortions.has(member));
+    const indexes = family.map((member) => store.lines.indexOf(member));
+    if (expanded) for (const index of indexes) portions.set(index, "portion");
+    else {
+      portions.set(index, "folded");
+      for (const hiddenIndex of indexes.slice(1)) hidden.add(hiddenIndex);
+    }
+    return draftFamilyHeader({
+      family,
+      indexes,
+      expanded,
+      keepsOpen,
+      canToggle: current,
+      toggle: () => {
+        if (alike) store.foldSplitFamily(line);
+        else {
+          for (const member of family) {
+            if (expanded) this.#foldedPortions.add(member);
+            else this.#foldedPortions.delete(member);
+          }
+          this.requestUpdate();
+        }
+      },
+      plain: true,
+    });
   }
 
   #gridBody(): TemplateResult {
@@ -697,6 +747,11 @@ export class TillCounterScreen extends LitElement {
       (line) =>
         line.workingOrderLineId === undefined ||
         (roundLabel === undefined && !sentIds.has(line.workingOrderLineId)),
+    );
+    const portions = new Map<number, "portion" | "folded">();
+    const hidden = new Set<number>();
+    const portionControls = this.store.lines.map((line, index) =>
+      this.#portionControls(line, index, sentIds, portions, hidden),
     );
     const draftItems = newOrderItems(draftLines);
     const sentUnread = roundLabel !== undefined && this.store.editsHeldFor === "unread";
@@ -784,6 +839,8 @@ export class TillCounterScreen extends LitElement {
             .ungroupedSetMenuPrice=${ungroupedPrice}
             .lineDetails=${true}
             .compactRows=${this.#editsDraft}
+            .draftPortionRows=${portions}
+            .lineIndexes=${hidden.size === 0 ? undefined : this.store.lines.flatMap((_, index) => (hidden.has(index) ? [] : [index]))}
             .openedLine=${this.#openRow.line(this.store)}
             .revealAdded=${true}
             .allowPickRemoval=${true}
@@ -818,12 +875,18 @@ export class TillCounterScreen extends LitElement {
             </div>
             ${this.store.lines.map(
               (line, index) =>
-                html`${this.#portionControls(line, index, sentIds)}
-                ${this.#openRow.controls(this.store, line, index, {
-                  allowed: true,
-                  binWithoutStepper: true,
-                  run: () => this.store.removeLine(this.store.lines.indexOf(line)),
-                })}`,
+                html`${portionControls[index]}
+                ${this.#openRow.controls(
+                  this.store,
+                  line,
+                  index,
+                  {
+                    allowed: true,
+                    binWithoutStepper: true,
+                    run: () => this.store.removeLine(this.store.lines.indexOf(line)),
+                  },
+                  portions.get(index) === "portion",
+                )}`,
             )}
           </till-basket>
           ${totals}
