@@ -33,10 +33,9 @@ test("a link keeps its size and has system text, no border box and a visible foc
   expect(getComputedStyle(button).color).toBe(getComputedStyle(system).color);
 });
 
-test.each(["primary", "secondary"])(
-  "a %s navigation link uses button colours and keeps its keyboard focus ring",
+test.each(["primary", "secondary", "danger", "ghost", "link"])(
+  "%s styling uses button colours and keeps the link's keyboard focus ring",
   async (variant) => {
-    await commands.parkPointer();
     const linkHost = await mount(
       `<wt-button variant="${variant}" href="#account">Account</wt-button>`,
     );
@@ -44,6 +43,12 @@ test.each(["primary", "secondary"])(
     const link = linkHost.shadowRoot!.querySelector("a")!;
     const button = buttonHost.shadowRoot!.querySelector("button")!;
     await emulateForcedColours("active");
+    const style = getComputedStyle(link);
+    expect(style.getPropertyValue("--wt-action-border-color")).toBe("ButtonBorder");
+    if (variant !== "ghost" && variant !== "link") {
+      // Canvas and ButtonFace can resolve to the same colour in the emulated palette.
+      expect(style.getPropertyValue("--wt-action-background")).toBe("ButtonFace");
+    }
     const paint = (element: HTMLElement) => {
       const { color, backgroundColor, borderTopColor } = getComputedStyle(element);
       return { color, backgroundColor, borderTopColor };

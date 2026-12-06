@@ -958,14 +958,14 @@ this floor — removing the `min-width` regresses that guard.
 ### Navigation with `wt-button`
 
 Set `href` to draw a button-styled native link. Both modes expose the `button` CSS part.
-The link opens with Enter and supports the browser's new-tab gestures. In forced-colours mode it
-uses system button colours. Use `loading`, `aria-description`, `aria-haspopup`, `aria-expanded`
+The link opens with Enter and supports the browser's new-tab gestures. Enabled links use system
+button colours in forced-colours mode. Use `loading`, `aria-description`, `aria-haspopup`, `aria-expanded`
 and `aria-invalid` on action buttons.
 
 A disabled link keeps its accessible name and withholds its address so the browser menu offers no
 destination. Links passed to `wt-row-actions` keep their address because the caller owns the anchor.
-The dashboard catches plain clicks on its own routes in the navigation guard and stops the click
-before it reaches the `wt-button` host.
+The dashboard routes a plain click on its own links through the navigation guard. It stops the
+click before it reaches the `wt-button` host.
 
 ### Loading placeholders
 
