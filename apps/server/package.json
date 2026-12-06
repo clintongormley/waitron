@@ -34,7 +34,7 @@
     "lint": "eslint ."
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "3.1179.0",
+    "@aws-sdk/client-s3": "3.1184.0",
     "@hono/node-server": "^2.1.11",
     "@waitron/adjustments": "workspace:*",
     "@waitron/bookings": "workspace:*",
@@ -81,12 +81,12 @@
     "fflate": "^0.8.3",
     "fontkit": "2.0.4",
     "hono": "^4.13.23",
-    "jose": "^6.2.18",
+    "jose": "^6.2.19",
     "multicast-dns": "^7.2.5",
     "node-forge": "^1.4.4",
-    "nodemailer": "^10.6.1",
+    "nodemailer": "^10.6.3",
     "pdfkit": "0.20.2",
-    "sharp": "0.35.5",
+    "sharp": "0.35.6",
     "stripe": "^23.2.0",
     "undici": "^8.14.0"
   },
@@ -109,7 +109,7 @@
     "otplib": "^13.6.0",
     "pdf-lib": "1.17.1",
     "pdfjs-dist": "^6.5.438",
-    "playwright": "^1.65.1",
+    "playwright": "^1.65.2",
     "tsx": "^4.23.15",
     "typescript": "^7.0.0",
     "vitest": "^4.1.12"
