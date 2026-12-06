@@ -2091,13 +2091,13 @@ it("while the spare catches up the page waits and says so, then offers the copy 
   expect(q(el, "[data-test=emergency-held]")).not.toBeNull();
   expect(el.shadowRoot!.textContent).toContain(t("handover.emergency.still_catching_up"));
   expect(q(el, "[data-test=use-backup-file]")).toBeNull();
+  await vi.advanceTimersByTimeAsync(500);
   const taken = followedTakes(posts);
-  vi.useRealTimers();
   q(el, "[data-test=emergency-held]").click();
   await vi.waitFor(() =>
     expect(q(el, "[data-test=emergency-copy]").textContent).toContain(t("handover.emergency.copy")),
   );
-  await new Promise((resolve) => setTimeout(resolve, 2500));
+  await vi.advanceTimersByTimeAsync(2500);
   expect(followedTakes(posts)).toBe(taken);
   expect(step(el, "follow")).not.toBe("working");
   expect(Reflect.get(el, "following")).toBe(false);
