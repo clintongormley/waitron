@@ -391,6 +391,29 @@ describe("a signed-in till while the main box stays silent", () => {
     expect(occurrences(words, "reach the box")).toBe(1);
   });
 
+  it("shows Can't reach the box once on the Floor while neither the main box nor the spare answers", async () => {
+    const { el } = await prolongedOutage(false);
+    emit(el.shadowRoot!.querySelector("till-shell")!, "screen-select", { screen: "floor" });
+    await flush(el, 10);
+    const floorNotice = () =>
+      el
+        .shadowRoot!.querySelector("till-floor-screen")
+        ?.shadowRoot!.querySelector("wt-banner[data-no-box]");
+    await vi.waitFor(() => expect(floorNotice()).toBeTruthy());
+
+    // The Floor's own notice stays in the page, under the strip's full-screen dialog.
+    const strip = el.shadowRoot!.querySelector("till-main-server-strip")!;
+    expect(strip.shadowRoot!.querySelector("dialog")!.matches(":modal")).toBe(true);
+    expect(occurrences(deepText(strip.shadowRoot!), UNREACHABLE)).toBe(1);
+    const box = floorNotice()!.getBoundingClientRect();
+    expect(
+      el.shadowRoot!.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2),
+    ).toBe(strip);
+    expect(
+      tryAgainButtons(el).filter((button) => button.getRootNode() === strip.shadowRoot),
+    ).toHaveLength(1);
+  });
+
   it("offers one Try again on the Counter while neither box answers, which asks the boxes again", async () => {
     const { el, fetchImpl } = await prolongedOutage(false);
 
