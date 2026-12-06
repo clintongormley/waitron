@@ -2884,7 +2884,8 @@ describe("zone offers from the published menus", () => {
 
       const prepared = vi.spyOn(sessionOf(tx), "prepareQuery");
       const { menus: served, unavailable } = await menuState(tx, venue.diningZone);
-      expect(prepared).toHaveBeenCalledTimes(17);
+      // One of them is the last-orders revision's single read of the Routes and stations.
+      expect(prepared).toHaveBeenCalledTimes(18);
       expect(served.map(stateVersionOf)).toEqual(menus);
       expect({ ...unavailable, products: [...unavailable.products].sort() }).toEqual({
         products: [venue.productId, venue.burger, venue.large, venue.extraMint].sort(),

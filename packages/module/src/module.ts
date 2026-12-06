@@ -433,7 +433,8 @@ export interface ZoneMenuState {
   /** Digest of current course, reporting category, deleted modifier lists and
    *  published set-menu dish availability. */
   readonly liveFields: string;
-  /** Digest of today's runs of the zone's department and their last orders. */
+  /** Digest of today's runs of the zone's department and their last orders, and, while there are
+   *  any, the Routes, the category tree and the stations. */
   readonly lastOrdersRevision: string;
 }
 
@@ -878,7 +879,7 @@ export interface VenueServiceContribution {
     tx: Transaction,
     departmentId: string,
     at: Date,
-    prepared?: { lastOrders?: "always" },
+    prepared?: { clock?: BusinessDayClock; lastOrders?: "always" },
   ): Promise<{
     departmentId: string;
     periodOccurrenceKey: string | null;

@@ -10,6 +10,7 @@ import { setDepartmentTransferSettings } from "./department-transfers.js";
 import { withdrawPendingDepartmentTransfers } from "./department-transfer-lifecycle.js";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, sql, type SQL } from "drizzle-orm";
 import {
+  categories,
   openingHours,
   menus,
   departments,
@@ -1138,7 +1139,7 @@ export async function menuState(
       menus: [],
       unavailable: { products: [], optionLabels: [] },
       liveFields: NO_LIVE_FIELDS,
-      lastOrdersRevision: lastOrdersRevision([]),
+      lastOrdersRevision: await lastOrdersRevision(tx, []),
     };
   const { service, zoneOpen, closedZoneName } = await zoneServiceState(
     tx,
@@ -1171,12 +1172,31 @@ export async function menuState(
       endedPeriodName: ended.get(menuId) ?? null,
     })),
     ...live,
-    lastOrdersRevision: lastOrdersRevision(service.lastOrders?.runs ?? []),
+    lastOrdersRevision: await lastOrdersRevision(tx, service.lastOrders?.runs ?? []),
   };
 }
 
-function lastOrdersRevision(runs: readonly LastOrderRun[]): string {
-  return createHash("sha256").update(JSON.stringify(runs)).digest("hex");
+/**
+ * Today's runs, and with them what decides each dish's station: the Routes, the category tree and
+ * the stations. A product moved to another category is not counted.
+ */
+async function lastOrdersRevision(tx: Transaction, runs: readonly LastOrderRun[]): Promise<string> {
+  const hash = createHash("sha256").update(JSON.stringify(runs));
+  if (runs.length === 0) return hash.digest("hex");
+  // One statement: every open till asks for this at each menu-state poll.
+  const { rows } = await tx.execute<{ routing: string }>(sql`
+    select json_array(
+      (select json_group_array(json_array(id, category_id, product_id, zone_id, station_id,
+         no_preparation, no_category)) from (select * from ${routingCells} order by id)),
+      (select json_group_array(json_array(cell_id, period_id, station_id, no_preparation))
+         from (select * from ${routingCellPeriods} order by cell_id, period_id)),
+      (select json_group_array(json_array(id, parent_id))
+         from (select * from ${categories} order by id)),
+      (select json_group_array(json_array(id, name, active, is_default, closed_on_day,
+         closed_sends_to_station_id)) from (select * from ${kitchenStations} order by id))
+    ) as routing
+  `);
+  return hash.update(rows[0]!.routing).digest("hex");
 }
 
 /**

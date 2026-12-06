@@ -4,12 +4,13 @@ import {
   orderDraftLines,
   orderDrafts,
   partyFamilies,
+  readVenueClock,
   workingOrders,
   type Transaction,
 } from "@waitron/db";
 import type { LastOrderRun } from "@waitron/module";
 import type { LastOrdersState } from "@waitron/shared";
-import { dishStopTimes } from "@waitron/venue-service";
+import { dishStopTimes, serviceMomentAt } from "@waitron/venue-service";
 import { and, eq, inArray } from "drizzle-orm";
 import { VENUE_SERVICE } from "./modules.js";
 
@@ -18,7 +19,7 @@ async function orderedDuring(
   tx: Transaction,
   billId: string,
   runs: readonly LastOrderRun[],
-  minuteOf: (instant: string) => number,
+  minuteOf: (at: Date) => number | null,
 ): Promise<ReadonlySet<string>> {
   const [bill] = await tx
     .select({ partyId: workingOrders.partyId })
@@ -50,9 +51,13 @@ async function orderedDuring(
     .from(orderDraftLines)
     .innerJoin(orderDrafts, eq(orderDrafts.id, orderDraftLines.draftId))
     .where(and(inArray(orderDrafts.partyId, family), eq(orderDrafts.state, "open")));
-  for (const added of new Set(unsent.map(({ addedAt }) => minuteOf(addedAt))))
+  // The timetable resolves whole minutes, as when the dishes are sent.
+  for (const minute of new Set(unsent.map(({ addedAt }) => addedAt.slice(0, 16)))) {
+    const added = minuteOf(new Date(`${minute}:00Z`));
+    if (added === null) continue;
     for (const { start, end, occurrenceKey } of runs)
       if (start <= added && added < end) keys.add(occurrenceKey);
+  }
   return keys;
 }
 
@@ -64,16 +69,24 @@ export async function readLastOrders(
 ): Promise<LastOrdersState> {
   const none: LastOrdersState = { stations: [], menus: [], dishes: [], now: at.toISOString() };
   const { departmentId } = await VENUE_SERVICE.resolveZoneContext(tx, zoneId);
+  const clock = await readVenueClock(tx);
   const service = (
-    await VENUE_SERVICE.resolveDepartmentService(tx, departmentId, at, { lastOrders: "always" })
+    await VENUE_SERVICE.resolveDepartmentService(tx, departmentId, at, {
+      clock,
+      lastOrders: "always",
+    })
   ).lastOrders;
   if (service === undefined || (await VENUE_SERVICE.closedZoneIdsAt(tx, at, [zoneId])).size > 0)
     return none;
   const { minute } = service;
-  // Whole minutes, as the timetable resolves them when the dishes are sent.
+  const today = serviceMomentAt(at, clock)?.businessDay;
+  // Read from the venue's wall clock, not counted from `at`: the clocks may have gone forward or
+  // back since the dish was added.
+  const minuteOf = (added: Date) => {
+    const moment = serviceMomentAt(added, clock);
+    return moment !== null && moment.businessDay === today ? moment.minute : null;
+  };
   const minuteStart = Math.floor(at.getTime() / 60_000);
-  const minuteOf = (instant: string) =>
-    minute + Math.floor(Date.parse(instant) / 60_000) - minuteStart;
   const ordered =
     billId === null ? new Set() : await orderedDuring(tx, billId, service.runs, minuteOf);
   const periodOf = new Map<string, { periodName: string; ended: boolean }>();

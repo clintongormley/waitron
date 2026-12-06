@@ -15,7 +15,7 @@ import {
   updateMenuPeriod,
 } from "@waitron/venue-service";
 import { nifWithControlLetter } from "@waitron/fiscal-verifactu/src/testing/seed.js";
-import { createStation } from "./kitchen.js";
+import { createStation, updateStation } from "./kitchen.js";
 import { publishWorkingMenu } from "./testing/publish-menu.js";
 import {
   createBareDepartment,
@@ -51,12 +51,18 @@ let nifCounter = 0;
  * and Bar an hour after. The Steak is made by Kitchen; the Flan by Kitchen during Lunch and by Bar
  * at any other time.
  */
-async function lunchVenue() {
+async function lunchVenue(
+  { startsAt, endsAt, from } = {
+    startsAt: "12:00",
+    endsAt: "15:00",
+    from: "2026-10-05T10:00:00+02:00",
+  },
+) {
   return provisionSignedInTill(suite.db, {
     taxId: nifWithControlLetter(73_000_000 + ++nifCounter),
     dayCutover: "05:00",
     seed: async (tx) => {
-      const effective = new Date("2026-10-05T10:00:00+02:00");
+      const effective = new Date(from);
       const restaurant = await createBareDepartment(tx, "Restaurant", effective);
       const zoneId = (
         await createServiceZone(tx, {
@@ -76,9 +82,8 @@ async function lunchVenue() {
           })
         ).id;
       const flanId = await product("Flan");
-      const steak = (
-        await addProductToMenu(tx, { menuId: menu, productId: await product("Steak") })
-      ).id;
+      const steakId = await product("Steak");
+      const steak = (await addProductToMenu(tx, { menuId: menu, productId: steakId })).id;
       const flan = (await addProductToMenu(tx, { menuId: menu, productId: flanId })).id;
       await publishWorkingMenu(tx, menu);
       const lunch = (
@@ -93,7 +98,7 @@ async function lunchVenue() {
         restaurant,
         [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
           weekday,
-          slots: [{ periodId: lunch, startsAt: "12:00", endsAt: "15:00" }],
+          slots: [{ periodId: lunch, startsAt, endsAt }],
         })),
         effective,
         1,
@@ -122,6 +127,7 @@ async function lunchVenue() {
         lunch,
         menu,
         steak,
+        steakId,
         flan,
         kitchen,
         bar,
@@ -239,6 +245,34 @@ it.each([
   );
 });
 
+it("counts an unsent dish added before the clocks go forward, read after they have", async () => {
+  const atInstant = (iso: string) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(iso));
+  };
+  atInstant("2027-03-27T23:00:00+01:00");
+  const v = await lunchVenue({
+    startsAt: "22:00",
+    endsAt: "02:00",
+    from: "2027-03-27T10:00:00+01:00",
+  });
+  const party = await seat(v, 0, false);
+  atInstant("2027-03-28T01:50:00+01:00");
+  await withTransaction(suite.db, (tx) =>
+    saveDraftForTest(tx, party.partyId, OPERATOR, {
+      billId: party.tabId,
+      draftId: null,
+      revision: 0,
+      lines: [{ menuItemId: v.steak, quantity: "1" }],
+    }),
+  );
+  // 30 minutes later, though the clocks read 90 minutes later.
+  atInstant("2027-03-28T03:20:00+02:00");
+  expect((await read(v, party.tabId)).menus).toEqual([
+    { menuId: v.menu, periodName: "Lunch", ended: true, until: expect.any(String) },
+  ]);
+});
+
 it("stops every dish at Lunch's end when no station has last orders", async () => {
   at("14:30");
   const v = await lunchVenue();
@@ -278,7 +312,7 @@ it.each([
   expect(await read(v)).toEqual(nothing("14:30"));
 });
 
-it("moves menu-state's last-orders revision when a period's last orders change, not as time passes", async () => {
+it("moves menu-state's last-orders revision when a period's last orders, the Routes or a station's name change, not as time passes", async () => {
   at("14:30");
   const v = await lunchVenue();
   const revision = async () => {
@@ -295,5 +329,17 @@ it("moves menu-state's last-orders revision when a period's last orders change, 
       lastOrders: [{ kind: "station", stationId: v.kitchen, minutes: -30 }],
     }),
   );
-  expect(await revision()).not.toBe(before);
+  const periodChanged = await revision();
+  expect(periodChanged).not.toBe(before);
+  await withTransaction(suite.db, (tx) =>
+    setRoutingCell(
+      tx,
+      { row: { kind: "product", productId: v.steakId }, zoneId: v.zoneId },
+      { kind: "station", stationId: v.bar },
+    ),
+  );
+  const routed = await revision();
+  expect(routed).not.toBe(periodChanged);
+  await withTransaction(suite.db, (tx) => updateStation(tx, v.bar, { name: "Terrace bar" }));
+  expect(await revision()).not.toBe(routed);
 });
