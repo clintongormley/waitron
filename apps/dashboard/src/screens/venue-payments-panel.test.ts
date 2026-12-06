@@ -1,0 +1,142 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { page } from "vitest/browser";
+import type { DashboardApi } from "../api/client.js";
+import type { PaymentSettingsView } from "../api/payments-api.js";
+import { setLocale } from "../i18n/t.js";
+import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import type { VenuePaymentsPanel } from "./venue-payments-panel.js";
+import "./venue-payments-panel.js";
+
+const initial: PaymentSettingsView = {
+  tipsEnabled: false,
+  testProviders: true,
+  testProvidersAvailable: false,
+  revision: 3,
+};
+
+async function mount(
+  testProvidersAvailable = false,
+  savePaymentSettings = vi.fn(async (draft) => ({ ...draft, testProvidersAvailable, revision: 4 })),
+  getPaymentSettings = async () => ({ ...initial, testProvidersAvailable }),
+) {
+  setLocale("en");
+  const { el } = await mountWidget<VenuePaymentsPanel>("dashboard-venue-payments-panel", {
+    api: { getPaymentSettings, savePaymentSettings } as unknown as DashboardApi,
+  });
+  await expect.element(page.getByRole("switch", { name: "Offer tips at the till" })).toBeVisible();
+  return { el, savePaymentSettings };
+}
+
+afterEach(() => {
+  cleanupWidgets();
+  setLocale("en");
+});
+
+it("draws the Payments box with the tips switch alone and keeps Save quiet until it changes", async () => {
+  const { el, savePaymentSettings } = await mount();
+  await expect.element(page.getByRole("heading", { name: "Payments" })).toBeVisible();
+  await expect
+    .element(page.getByText("Staff can add a tip when taking a payment at the till.").first())
+    .toBeVisible();
+  expect(el.shadowRoot!.querySelectorAll("wt-switch")).toHaveLength(1);
+  expect(el.shadowRoot!.querySelector("[data-test=edit]")).toBeNull();
+  const tips = page.getByText("Offer tips at the till", { exact: true });
+  const save = page.getByRole("button", { name: "Save", exact: true });
+  await expect.element(save).toBeDisabled();
+  await tips.click();
+  await expect.element(save).toBeEnabled();
+  await tips.click();
+  await expect.element(save).toBeDisabled();
+  await tips.click();
+  await save.click();
+  // Test accounts were read on, but a box that is not a Prepare box never sends them on.
+  expect(savePaymentSettings).toHaveBeenCalledExactlyOnceWith({
+    tipsEnabled: true,
+    testProviders: false,
+    revision: 3,
+  });
+  await expect.element(save).toBeDisabled();
+});
+
+it("sends test accounts exactly as read on a Prepare box", async () => {
+  const { savePaymentSettings } = await mount(true);
+  await page.getByText("Offer tips at the till", { exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  expect(savePaymentSettings).toHaveBeenCalledExactlyOnceWith({
+    tipsEnabled: true,
+    testProviders: true,
+    revision: 3,
+  });
+});
+
+it("keeps the person's tips change and refreshes test accounts after a newer save", async () => {
+  const prepare = { ...initial, testProvidersAvailable: true };
+  const getPaymentSettings = vi
+    .fn()
+    .mockResolvedValueOnce(prepare)
+    .mockResolvedValue({ ...prepare, tipsEnabled: false, testProviders: false, revision: 4 });
+  const savePaymentSettings = vi
+    .fn()
+    .mockRejectedValueOnce({ code: "settings.out_of_date", params: { revision: 4 } })
+    .mockImplementation(async (draft) => ({
+      ...draft,
+      testProvidersAvailable: true,
+      revision: 5,
+    }));
+  await mount(true, savePaymentSettings, getPaymentSettings);
+  const tips = page.getByRole("switch", { name: "Offer tips at the till" });
+  await page.getByText("Offer tips at the till", { exact: true }).click();
+  const save = page.getByRole("button", { name: "Save", exact: true });
+  await save.click();
+  await vi.waitFor(() => expect(getPaymentSettings).toHaveBeenCalledTimes(2), { timeout: 1000 });
+  await expect.element(tips).toBeChecked();
+  await expect
+    .element(
+      page.getByText(
+        "Payment settings changed while you were editing. Review the current switches.",
+      ),
+    )
+    .toBeVisible();
+  await expect.element(save).toBeEnabled();
+  expect(savePaymentSettings).toHaveBeenCalledTimes(1);
+  await save.click();
+  expect(savePaymentSettings.mock.calls).toEqual([
+    [{ tipsEnabled: true, testProviders: true, revision: 3 }],
+    [{ tipsEnabled: true, testProviders: false, revision: 4 }],
+  ]);
+  await expect.element(save).toBeDisabled();
+});
+
+it("says what failed beside Save and keeps the draft", async () => {
+  const savePaymentSettings = vi
+    .fn()
+    .mockRejectedValue({ code: "payment.test_providers_prepare_only" });
+  await mount(true, savePaymentSettings);
+  const tips = page.getByRole("switch", { name: "Offer tips at the till" });
+  await tips.click();
+  const save = page.getByRole("button", { name: "Save", exact: true });
+  await save.click();
+  await expect
+    .element(
+      page.getByText(
+        "You can use test accounts on a Prepare box only. Your changes were not saved.",
+      ),
+    )
+    .toBeVisible();
+  await expect.element(tips).toBeChecked();
+  await expect.element(save).toBeEnabled();
+});
+
+it("uses the Spanish words", async () => {
+  setLocale("es-ES");
+  await mountWidget<VenuePaymentsPanel>("dashboard-venue-payments-panel", {
+    api: { getPaymentSettings: async () => initial } as unknown as DashboardApi,
+  });
+  await expect.element(page.getByRole("heading", { name: "Pagos" })).toBeVisible();
+  await expect
+    .element(page.getByRole("switch", { name: "Ofrecer propina en la caja" }))
+    .toBeVisible();
+  await expect
+    .element(page.getByText("El personal puede añadir una propina al cobrar en la caja.").first())
+    .toBeVisible();
+});
