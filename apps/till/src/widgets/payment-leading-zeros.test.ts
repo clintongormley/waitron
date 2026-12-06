@@ -25,6 +25,7 @@ afterEach(() => {
 
 const balance: BillBalance = {
   workingOrderId: "order-1",
+  revision: 0,
   status: "open",
   total: "50.00",
   received: "0.00",

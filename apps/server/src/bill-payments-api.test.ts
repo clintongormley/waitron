@@ -733,6 +733,38 @@ describe("the balance", () => {
     });
   });
 
+  it("carries the bill's revision, the one its lines are read at, and moves it when a dish is added", async () => {
+    const table = await inTx((tx) =>
+      createTable(tx, { label: `M-${randomUUID().slice(0, 8)}`, zoneId: venue.offers.zoneId }),
+    );
+    const seated = await request("POST", `/api/tables/${table.id}/seat`, {});
+    const {
+      tabId: billId,
+      partyId,
+      revision,
+    } = seated.json as {
+      tabId: string;
+      partyId: string;
+      revision: number;
+    };
+    const before = await balance(billId);
+    const linesBefore = await request("GET", `/api/working-orders/${billId}/lines`);
+    expect(before.json.revision).toBe(linesBefore.json.revision);
+
+    const round = await request("POST", `/api/parties/${partyId}/groups`, {
+      submissionId: randomUUID(),
+      expectedPartyRevision: revision,
+      allergy: { party: { answer: "none", guests: [] }, ticks: [] },
+      groups: [{ lines: [{ menuItemId: offer("Cake"), quantity: "1" }], release: "fire" }],
+    });
+    expect(round.status).toBe(200);
+    const after = await balance(billId);
+    const linesAfter = await request("GET", `/api/working-orders/${billId}/lines`);
+
+    expect(after.json).toMatchObject({ total: "18.00", revision: linesAfter.json.revision });
+    expect(after.json.revision).toBeGreaterThan(before.json.revision as number);
+  });
+
   it("reads a bill with no lines as owing nothing", async () => {
     const billId = await tabWith();
 

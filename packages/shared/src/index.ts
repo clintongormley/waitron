@@ -245,6 +245,7 @@ export type { ResourceIdentity, ResourceChange, ChangeSource } from "./live-upda
 export { SETTINGS_CHANGE_TYPE, settingsChangeType } from "./live-updates.js";
 
 export {
+  optionAnswersKey,
   optionSnapshotNames,
   type OptionSelection,
   type OptionSnapshot,

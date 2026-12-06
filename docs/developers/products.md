@@ -346,6 +346,7 @@ Where each one surfaces:
 | Make now, on the till that sent made-here items | the staff names through `staffPresentationName`, each option answer's staff wording, and each extra's frozen staff name — followed by ` x<n>` when counted, or by its amount in the screen language's decimal mark and its recorded unit abbreviation when measured | `readMadeHereItems`, `apps/server/src/made-here.ts`, which sends each extra as data; written by `dishLine` and `extraLine`, `apps/till/src/widgets/dish-format.ts`; shown by `apps/till/src/widgets/make-now.ts` |
 | Till buttons and basket | the staff names | `apps/till/src/widgets/product-name.ts` |
 | A table tab's line list | the staff names, resolved server-side; each line also carries its customer-facing name (`customerName`), which this list does not show | `readTabLines`, `apps/server/src/stored-order-lines.ts` |
+| The guest's bill on the till | customer-facing names, resolved server-side | `readTabLines`, `apps/server/src/stored-order-lines.ts`; shown by `apps/till/src/widgets/guest-bill.ts` |
 | Sent on the till's table screen | the staff names, for each dish and each extra under it, resolved server-side | `readCurrentOrders`, `apps/server/src/order-group-reads.ts`, rendered by `apps/till/src/widgets/sent-orders.ts` |
 | The floor's informational chip for a held dish that cannot be added anew ("Unavailable: Steak") | the staff names, resolved server-side | `readPartySignals`, `apps/server/src/table-signals.ts` |
 | Till screens showing an options ANSWER | the reader each one names at the call site, kitchen or staff; the settled ticket instead shows the server's receipt preview | `optionAnswers`, `apps/till/src/widgets/option-snapshot.ts` |
@@ -509,7 +510,8 @@ Country packs supply the picker’s tagged variants through `officialLocales`, a
 names through `contentLanguageNames`. Staff screens pass this installed pack data to the shared
 naming helpers; absent a pack name for the interface language, the runtime’s name is used.
 The shared helpers contain no named-language exceptions. Spain supplies “Valencian”,
-“valenciano” and “valencià” for English, Spanish and both Catalan staff locales.
+“valenciano” and “valencià” for English, Spanish and both Catalan staff locales, and names Galician
+and Basque in their own languages (“galego”, “euskara”).
 
 When you copy a Prepare configuration into a fresh Live venue, the imported content-language
 setting must keep the languages required by the bundle's country and province enabled. You can

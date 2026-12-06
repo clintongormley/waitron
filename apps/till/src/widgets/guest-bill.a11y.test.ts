@@ -1,0 +1,152 @@
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { page } from "vitest/browser";
+import { guestBillLabelsFor } from "@waitron/country-packs";
+import type { TabLine } from "../api/kitchen-api.js";
+import { currentLocale, setLocale } from "../i18n/t.js";
+import { guestBillView, type GuestBillSource } from "../state/guest-bill.js";
+import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
+import "./guest-bill.js";
+import type { TillGuestBill } from "./guest-bill.js";
+
+const originalLocale = currentLocale();
+
+beforeEach(() => setLocale("en"));
+afterEach(() => {
+  cleanupWidgets();
+  setLocale(originalLocale);
+});
+
+const burger: TabLine = {
+  customerName: "Beef burger",
+  name: "Burg. beef",
+  id: "b1",
+  lineNo: 1,
+  stationId: null,
+  changesAfterSending: null,
+  movable: true,
+  productId: "burger",
+  parentProductId: null,
+  parentLineNo: null,
+  quantity: "1.000",
+  unitPrecision: 0,
+  unitPriceGross: "14.50",
+  servedAt: null,
+  courseId: null,
+  sentAt: null,
+  firedAt: null,
+  state: null,
+  groupId: null,
+  note: null,
+  listId: null,
+  menuItemId: null,
+  portion: true,
+};
+
+const source: GuestBillSource = {
+  lines: [burger],
+  discounts: [
+    {
+      id: "d1",
+      target: { kind: "line", lineId: "b1" },
+      action: "discount_percent",
+      percentBp: 1000,
+      amount: null,
+      takes: "1.45",
+      holds: "yes",
+      origin: "given",
+      reasonName: "Regular",
+    },
+  ],
+  receiptTradingName: "Casa Delgado",
+  legalName: "Delgado e Hijos SL",
+  table: "4",
+  shownAt: "2026-11-26T20:58:00.000Z",
+  languages: ["es-ES", "en-GB"],
+  language: "es-ES",
+  total: null,
+};
+const view = guestBillView(source);
+/** Enough dishes to make the bill scroll on a phone. */
+const long = guestBillView({
+  ...source,
+  lines: Array.from({ length: 30 }, (_, i) => ({
+    ...burger,
+    id: `b${i}`,
+    lineNo: i + 1,
+    productId: `dish-${i}`,
+    customerName: `Dish ${i + 1}`,
+  })),
+});
+
+describe.each(["light", "dark"] as const)("till-guest-bill a11y (%s theme)", (theme) => {
+  it("has no violations on a bill that scrolls on a phone", async () => {
+    await page.viewport(390, 844);
+    try {
+      const { el, host } = await mountWidget<TillGuestBill>(
+        "till-guest-bill",
+        { view: long },
+        theme,
+      );
+      host.style.blockSize = "844px";
+      await el.updateComplete;
+      const body = el
+        .shadowRoot!.querySelector("wt-full-screen-panel")!
+        .shadowRoot!.querySelector<HTMLElement>(".body")!;
+      await expect.poll(() => body.scrollHeight > body.clientHeight).toBe(true);
+      await expect
+        .poll(() => body.getAttribute("aria-label"))
+        .toBe(guestBillLabelsFor("es-ES").heading);
+      await expectNoA11yViolations(host);
+    } finally {
+      await page.viewport(1280, 900);
+    }
+  });
+
+  it("has no violations, and marks the guest's part with the guest's language", async () => {
+    const { el, host } = await mountWidget<TillGuestBill>("till-guest-bill", { view }, theme);
+    await expectNoA11yViolations(host);
+    const guest = [...el.shadowRoot!.querySelectorAll("[lang]")].map((node) =>
+      node.getAttribute("lang"),
+    );
+    expect(guest.length).toBeGreaterThanOrEqual(3);
+    expect(new Set(guest)).toEqual(new Set(["es-ES"]));
+  });
+});
+
+it("gives the pill and Skip tap boxes at least 44 px tall", async () => {
+  const { el } = await mountWidget<TillGuestBill>("till-guest-bill", { view });
+  const chip = el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>(
+    'wt-row-actions[data-sheet="guest-language"]',
+  )!;
+  await chip.updateComplete;
+  const pill = chip.shadowRoot!.querySelector<HTMLElement>('button[part="trigger"]')!;
+  const skip = el
+    .shadowRoot!.querySelector<HTMLElement>("[data-guest-skip]")!
+    .shadowRoot!.querySelector("button")!;
+  for (const button of [pill, skip])
+    expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+});
+
+it("gives each choice in the open language menu at least the tap height, and ticks only the chosen one", async () => {
+  const { el } = await mountWidget<TillGuestBill>("till-guest-bill", { view });
+  const chip = el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>(
+    'wt-row-actions[data-sheet="guest-language"]',
+  )!;
+  await chip.updateComplete;
+  chip.shadowRoot!.querySelector<HTMLElement>('button[part="trigger"]')!.click();
+  await expect
+    .poll(() => chip.shadowRoot!.querySelector("[popover]")!.matches(":popover-open"))
+    .toBe(true);
+  const tapMin = parseFloat(getComputedStyle(el).getPropertyValue("--wt-tap-min"));
+  expect(tapMin).toBeGreaterThan(0);
+  const options = [...chip.querySelectorAll<HTMLElement>("[data-row-choice]")];
+  expect(options).toHaveLength(2);
+  for (const option of options)
+    expect(option.getBoundingClientRect().height).toBeGreaterThanOrEqual(tapMin);
+  const ticks = options.filter(
+    (option) =>
+      getComputedStyle(option.querySelector("[data-row-check]")!).visibility !== "hidden" &&
+      getComputedStyle(option.querySelector("[data-row-check]")!).display !== "none",
+  );
+  expect(ticks.map((option) => option.dataset.choice)).toEqual(["es-ES"]);
+});

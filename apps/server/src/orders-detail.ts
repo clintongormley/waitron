@@ -26,6 +26,7 @@ import {
   thousandthsToDecimal,
   centsToDecimal,
   type OptionSnapshot,
+  optionAnswersKey,
   optionSnapshotNames,
   type PendingDiscountView,
 } from "@waitron/shared";
@@ -44,7 +45,6 @@ import { latestVersionIdSql } from "./latest-version-sql.js";
 import type { LineNutrition } from "./line-nutrition.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { type OrderRow, type OrderListFilter, listOrders } from "./orders-list.js";
-import { optionAnswersKey } from "./receipt-lines.js";
 import "./errors.js";
 
 export interface OrderLine {

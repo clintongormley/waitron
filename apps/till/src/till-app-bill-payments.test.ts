@@ -59,6 +59,7 @@ import {
   balanceShows,
   openTable,
   openDialog,
+  skipGuestBill,
   showBillFooter,
   type,
   press,
@@ -134,6 +135,7 @@ const billLanguageLine = (el: TillApp) =>
 
 async function openBillLanguage(el: TillApp): Promise<void> {
   if (dialog(el) === null) await openDialog(el, "rest");
+  await skipGuestBill(el);
   await vi.waitFor(() => expect(billLanguageLine(el)).not.toBeNull());
   billLanguageLine(el)!.querySelector<HTMLElement>("[data-change-receipt-language]")!.click();
   await flush(el);
@@ -4502,6 +4504,7 @@ describe("till-app: a bill that already holds money", () => {
       afterPaid = true;
       await page.getByRole("button", { name: "Pay Bill 2 · Ana" }).click({ timeout: 2000 });
       await flush(el);
+      await skipGuestBill(el);
 
       expect(printReceipt).toHaveBeenCalledExactlyOnceWith("wo-4", { ifOwed: true });
       if (state === "already paid") {

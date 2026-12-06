@@ -59,6 +59,9 @@ import {
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { pressIfEnabled } from "../state/pad-keys.js";
 import { lastOtherCardMachine } from "../state/local-storage.js";
+import type { GuestBillView } from "../state/guest-bill.js";
+import { guestBillHeading, guestBillPanel } from "./bill-pay-guest.js";
+import { deferredButton } from "./bill-pay-deferred.js";
 import { payInput, type PayAmountName } from "./bill-pay-input.js";
 import { payScope } from "./bill-pay-scope.js";
 import { payEquipmentRow, payNotice, payScanView, type SheetView } from "./pay-equipment.js";
@@ -178,6 +181,7 @@ export class TillBillPayDialog extends LitElement {
   @property({ attribute: false }) refusal: PayRefusal | null = null;
   /** Set after each payment taken: the dialog says so and starts its form again. */
   @property({ attribute: false }) taken: PayTaken | null = null;
+  @property({ attribute: false }) guestBill: GuestBillView | null = null;
   @property({ attribute: false }) refunded: RefundNotice | null = null;
   @property({ type: Boolean }) showsRefundAcknowledgment = false;
   @property({ type: Boolean }) paymentsOnly = false;
@@ -290,6 +294,7 @@ export class TillBillPayDialog extends LitElement {
   }
   @state() private askingSecondCard = false;
   @state() private rowOpen = false;
+  @state() private guestPick: string | null = null;
   @state() private quietEntry = false;
   @state() private quietTip = false;
   @state() private amountStep: "amount" | "amount-review" | null = null;
@@ -477,6 +482,7 @@ export class TillBillPayDialog extends LitElement {
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
+    if (changed.has("guestBill") && changed.get("guestBill") == null) this.guestPick = null;
     if (this.#cash && !this.busy && !this.confirmationLocked && !this.takesCash) {
       if (this.preview !== null) this.leavePayChild("confirm");
       this.#retireTender();
@@ -597,7 +603,9 @@ export class TillBillPayDialog extends LitElement {
     if (changed.has("balance") && shareGivenBack(this.balance, this.#run)) this.#shareLost();
     if (changed.has("balance") && !this.#owing()) this.nextOffered = false;
     const wanted = this.#rowWantsOpen();
-    if (wanted && !this.#rowWanted) this.openEquipmentRow();
+    // The sheet asked for under the guest's bill was not drawn: it opens as Pay shows.
+    const guestLeft = changed.get("guestBill") != null && this.guestBill === null;
+    if ((wanted && !this.#rowWanted) || (guestLeft && this.rowOpen)) this.openEquipmentRow();
     this.#rowWanted = wanted;
     if (changed.has("busy") && !this.busy) [this.#sent, this.#cashPressed] = [null, false];
     if (changed.has("readerPaymentInFlight") && this.readerPaymentInFlight && this.#sent !== null)
@@ -1119,9 +1127,11 @@ export class TillBillPayDialog extends LitElement {
   }
 
   override render() {
-    const panel = this.paymentsOnly
+    const moving = this.paymentsOnly
       ? null
       : (this.#splitScreen() ?? this.#paidScreen() ?? this.#cardWaiting());
+    const guest = moving === null && !this.paymentsOnly ? this.guestBill : null;
+    const panel = moving ?? (guest && this.#guestBill(guest));
     const opening =
       this.#opening ||
       panel !== null ||
@@ -1147,7 +1157,7 @@ export class TillBillPayDialog extends LitElement {
       .open=${this.#active}
       .fullScreen=${opening}
       .heading=${opening ? "" : this.#heading()}
-      .ariaLabel=${opening ? t("action.pay") : ""}
+      .ariaLabel=${opening ? (guest === null ? t("action.pay") : guestBillHeading(guest, this.guestPick)) : ""}
       .dismissible=${!this.busy}
       .beforeClose=${this.#entry ? this.#beforeClose : undefined}
       @wt-close=${(event: Event) => this.#close(event)}
@@ -1163,6 +1173,11 @@ export class TillBillPayDialog extends LitElement {
               ${view.actions}`)
       }
     </wt-dialog>`;
+  }
+
+  #guestBill(view: GuestBillView): TemplateResult {
+    const pick = (code: string) => (this.guestPick = code);
+    return guestBillPanel(view, this.guestPick, pick, () => this.#emit("bill-pay-guest-done"));
   }
 
   #quietPay(): TemplateResult {
@@ -2115,24 +2130,9 @@ export class TillBillPayDialog extends LitElement {
   }
 
   #deferred(): TemplateResult | typeof nothing {
-    const offer = this.deferredOffered;
-    if (this.chosenWay !== "whole" || offer.state === "hidden") return nothing;
-    const reason = offer.state === "off" ? t(offer.reason) : null;
-    return html`<div class="deferred">
-      <wt-button
-        variant="secondary"
-        data-pay-deferred
-        aria-description=${reason ?? nothing}
-        .disabled=${this.busy || reason !== null}
-        @click=${() => {
-          if (this.isConnected && this.#active && !this.busy && reason === null)
-            this.#emit("bill-pay-deferred");
-        }}
-      >
-        ${t("deferred_close.title")}
-      </wt-button>
-      ${reason === null ? nothing : html`<p data-pay-deferred-reason>${reason}</p>`}
-    </div>`;
+    return deferredButton(this.deferredOffered, this.chosenWay, this.busy, () => {
+      if (this.isConnected && this.#active && !this.busy) this.#emit("bill-pay-deferred");
+    });
   }
 
   #wayFields(

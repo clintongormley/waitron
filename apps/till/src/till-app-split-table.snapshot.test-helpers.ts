@@ -60,6 +60,7 @@ export function dish(id: string, lineNo: number, name = id): TabLine {
 export function balance(workingOrderId: string, total: string): BillBalance {
   return {
     workingOrderId,
+    revision: 0,
     status: "open",
     total,
     received: "0.00",

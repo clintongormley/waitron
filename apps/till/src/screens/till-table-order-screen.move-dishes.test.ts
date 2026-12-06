@@ -460,6 +460,7 @@ describe("A803 move dishes panel", () => {
   it("the picker reads the bill on screen's balance: the floor greys what would break it", async () => {
     const balance: BillBalance = {
       workingOrderId: "wo-2",
+      revision: 0,
       status: "open",
       total: "32.00",
       received: "21.00",
@@ -640,6 +641,7 @@ describe("A803 move dishes refresh:", () => {
     el.lines = [...BEERS.slice(1), HAM];
     el.billBalance = {
       workingOrderId: "wo-2",
+      revision: 0,
       status: "open",
       total: "27.00",
       received: "0.00",
@@ -740,6 +742,7 @@ describe("A803 move dishes refresh:", () => {
   it("with nothing picked, a re-read draws the rows no more often than an update that changes nothing", async () => {
     const balance: BillBalance = {
       workingOrderId: "wo-2",
+      revision: 0,
       status: "open",
       total: "32.00",
       received: "0.00",

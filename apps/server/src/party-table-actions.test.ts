@@ -2588,15 +2588,16 @@ describe("A803 split", () => {
     const b3 = await splitOff(anna.partyId, anna.tabId, [4]);
     await cashContribution(v, b2, "2.00");
     await cashContribution(v, b3, "1.00");
+    const balanceOf = async (bill: string) => {
+      const balance: Partial<Awaited<ReturnType<typeof readBillBalance>>> = await act((tx) =>
+        readBillBalance(tx, bill),
+      );
+      delete balance.revision;
+      return balance;
+    };
     const money = async () => ({
-      b2: {
-        payments: await paymentsOf(v, b2),
-        balance: await act((tx) => readBillBalance(tx, b2)),
-      },
-      b3: {
-        payments: await paymentsOf(v, b3),
-        balance: await act((tx) => readBillBalance(tx, b3)),
-      },
+      b2: { payments: await paymentsOf(v, b2), balance: await balanceOf(b2) },
+      b3: { payments: await paymentsOf(v, b3), balance: await balanceOf(b3) },
     });
     const before = await money();
     expect(before.b2.balance.received).toBe("2.00");

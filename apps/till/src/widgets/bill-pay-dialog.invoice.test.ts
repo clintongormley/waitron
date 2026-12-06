@@ -11,6 +11,7 @@ import type { TablePayQuoteRequest } from "../state/table-pay-quote.js";
 
 const balance: BillBalance = {
   workingOrderId: "wo-4",
+  revision: 0,
   status: "open",
   total: "120.00",
   received: "0.00",

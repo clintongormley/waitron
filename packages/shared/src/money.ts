@@ -124,10 +124,14 @@ export function percentOf(amount: Decimal, ratePercent: Decimal, scale = MONEY_S
 }
 
 /**
- * Gross line amount: `unitPrice × quantity`, rounded once, half away from zero, to money scale.
+ * Gross line amount: `unitPrice × quantity`, divided by `priceQuantity` when the price buys that
+ * much rather than one unit, rounded once, half away from zero, to money scale.
  */
-export function grossOf(unitPrice: string, quantity: string): Decimal {
-  return toScale(multiplyDecimal(decimal(unitPrice), decimal(quantity)), MONEY_SCALE);
+export function grossOf(unitPrice: string, quantity: string, priceQuantity?: string): Decimal {
+  const product = multiplyDecimal(decimal(unitPrice), decimal(quantity));
+  return priceQuantity === undefined
+    ? toScale(product, MONEY_SCALE)
+    : divideDecimal(product, decimal(priceQuantity), MONEY_SCALE);
 }
 
 export function negateDecimal(value: Decimal): Decimal {

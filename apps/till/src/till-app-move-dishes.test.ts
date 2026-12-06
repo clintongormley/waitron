@@ -76,6 +76,7 @@ const DISH: TabLine = {
 function balance(over: Partial<BillBalance> = {}): BillBalance {
   return {
     workingOrderId: "wo-4",
+    revision: 0,
     status: "open",
     total: "3.00",
     received: "0.00",

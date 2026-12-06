@@ -86,6 +86,7 @@ const tables = [table("t7"), table("t8")];
 function balanceOf(billId: string, total: string): BillBalance {
   return {
     workingOrderId: billId,
+    revision: 0,
     status: "open",
     total,
     received: "0.00",

@@ -661,6 +661,22 @@ describe("payLines", () => {
     ...over,
   });
 
+  it("offers a dish with a measured extra at the box's price", () => {
+    const lines = [
+      row({ lineNo: 1, name: "Burger", unitPriceGross: "10.00" }),
+      row({
+        lineNo: 2,
+        name: "Cheese",
+        quantity: "50.000",
+        priceQuantity: "50.000",
+        unitPriceGross: "1.20",
+        parentLineNo: 1,
+      }),
+    ];
+
+    expect(payLines(lines, (line) => line.name!, undefined)[0]!.total).toBe("11.20");
+  });
+
   it("offers each dish with its extras, a unit at a time only when sold by the unit, in several units, with no extras", () => {
     const lines = [
       row({ lineNo: 1, name: "Beer", quantity: "3.000", unitPriceGross: "3.00" }),

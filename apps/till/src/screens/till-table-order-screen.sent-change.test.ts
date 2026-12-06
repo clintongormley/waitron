@@ -296,6 +296,7 @@ it("offers no Change… on a part-paid bill, as the bill holds money", async () 
     bills: [{ ...bill("open"), outstanding: "8.00", hasPayments: true, holdsMoney: true }],
     billBalance: {
       workingOrderId: "wo-4",
+      revision: 0,
       status: "open",
       total: "10.00",
       received: "2.00",

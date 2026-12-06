@@ -1,4 +1,4 @@
-import { getCountryPack, receiptLabelsFor } from "@waitron/country-packs";
+import { adjustmentLabel, getCountryPack, receiptLabelsFor } from "@waitron/country-packs";
 import { grossLockedLines, type LockedLine } from "@waitron/menu";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
@@ -18,7 +18,6 @@ import {
   burgerAndBread,
   billDiscountOverTwoRatesWithAnUnfiledLine,
 } from "./testing/receipt-cases.js";
-import { adjustmentLabel } from "./receipt-facts.js";
 import {
   receiptDateTime,
   receiptDateTimeNumeric,

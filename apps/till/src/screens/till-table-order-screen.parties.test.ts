@@ -526,6 +526,7 @@ describe("till-table-order-screen: Finish table", () => {
         bills: [paidTab, overpaidCheck],
         billBalance: {
           workingOrderId: "wo-check",
+          revision: 0,
           status: "open",
           total: "10.00",
           received: "15.00",

@@ -8731,6 +8731,25 @@ and the last payer uses Customer document.
 Readers configured to print their own slips handle their own card payments. The till disables the
 action while sending. The server queues one original for the payment. Use Print queue for copies.
 
+At a venue with tips on, Pay on a table's whole bill with nothing received, held or printed opens
+first on the guest's bill (`till-guest-bill`, `apps/till/src/widgets/guest-bill.ts`; when it shows:
+`showsGuestBill`, `apps/till/src/state/guest-bill.ts`), turned to the guest: no app bar, the
+guest's language chip (`choiceChip()`, opening on the receipt's language, each language named in
+its own language, hidden with one language) and a quiet
+**Skip ›** in the staff language (as is the failure line) on the top row, the venue's name as the receipt heads it, "Here is
+your bill" (also the dialog's accessible name and the scrolling area's), the table with the date and time that Pay first
+showed it, each dish under its customer-facing name, the discounts placed as the receipt places them,
+and the total, with one filled foot button. The discounts and the total show only with the lines
+they were read with (`guestBills`), and the total is what Pay charges, Pay's own balance: until Pay's
+balance and the bill list are read at the revision of the lines shown, the total is a placeholder, and when the bill's lines
+cannot be read the screen says "Request unsuccessful, please try again." in place of the total.
+The guest's language pick changes only this screen, its time of day and the dialog's name included;
+Pay holds it until the guest's bill goes away. A screen about money
+already moving, Paid or a card being taken, is drawn instead. Skip or the foot button goes on to
+Pay. The guest's bill is only Pay's first view: once Pay has shown anything else, it does not come
+back while that Pay stays open (`pastGuestBill`), and a phone's device sheet that wanted to open by
+itself opens when Pay shows.
+
 Table bills open a full-screen Pay panel from the foot. To pay leads with the amount, with the bill
 and tip shown separately. Whole bill starts selected. Split equally, Items and An amount are
 stacked choices with a hint each and a help-mode badge linked to the payment guide. Items opens

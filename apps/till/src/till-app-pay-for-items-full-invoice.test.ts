@@ -9,6 +9,7 @@ import {
   flush,
   inDialog,
   openTable,
+  skipGuestBill,
   press,
   pressPayDish,
   resetBillPayDrafts,
@@ -171,6 +172,7 @@ async function payForTarta(
   const order = await openTable(el);
   order.shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!.click();
   await flush(el);
+  await skipGuestBill(el);
   await choosePayWay(el, "items");
   await pressPayDish(el, 4);
   await reviewItems(el);

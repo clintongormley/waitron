@@ -883,6 +883,7 @@ describe.each(["light", "dark"] as const)("till-table-order-screen a11y (%s them
         lines: [{ ...lines[0]!, id: `dish-${billId}`, lineNo: 1 }],
         balance: {
           workingOrderId: billId,
+          revision: 0,
           status: "open" as const,
           total: "5.00",
           received,

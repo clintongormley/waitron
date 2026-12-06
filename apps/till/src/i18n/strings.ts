@@ -2082,6 +2082,8 @@ export const en = {
   "receipt_language.button": "Receipt: {language}",
   "receipt_language.save_error": "Could not save the receipt language.",
   "receipt_language.held_unsaved": "Parked without its receipt language: open it and choose again",
+  "guest_bill.skip": "Skip ›",
+  "guest_bill.language_chip": "{language}, choose the guest's language",
   "invoice.held_unsaved":
     "Parked without its full invoice details: open it and choose Full invoice again",
   "invoice.held_unsaved_with_receipt_language":
@@ -5018,6 +5020,8 @@ export const es: Record<StringKey, string> = {
   "receipt_language.button": "Ticket: {language}",
   "receipt_language.save_error": "No se ha podido guardar el idioma del ticket.",
   "receipt_language.held_unsaved": "Aparcado sin su idioma del ticket: ábrelo y vuelve a elegir",
+  "guest_bill.skip": "Omitir ›",
+  "guest_bill.language_chip": "{language}, elegir el idioma del cliente",
   "invoice.held_unsaved":
     "Aparcado sin los datos de su factura completa: ábrelo y vuelve a elegir Factura completa",
   "invoice.held_unsaved_with_receipt_language":

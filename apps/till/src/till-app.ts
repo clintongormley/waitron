@@ -185,13 +185,13 @@ import type { SaveKitchenNoteDetail, TillOrderKitchenNote } from "./widgets/orde
 import { WorkingOrderStore } from "./state/working-order.js";
 import { heldRefusal } from "./state/held-refusal.js";
 import { basketLinesOf } from "./state/held-order.js";
+import { askStoredDeadEnds, type StoredDeadEndsAsk } from "./state/stored-dead-ends.js";
 import {
   DRAFT_REFUSALS,
   DraftSync,
   TABLE_REQUEST_LIMIT_MS,
   asRefusal,
   limited,
-  pause,
   resendUnanswered,
   settledWithin,
   type DraftRefused,
@@ -412,6 +412,7 @@ import {
   type TablePayQuote,
   type TablePayQuoteRequest,
 } from "./state/table-pay-quote.js";
+import { guestBills, pastGuestBill, type GuestBillLinesRead } from "./state/guest-bill.js";
 import { requestBillReaderStop, type BillReaderStop } from "./state/bill-reader-stop.js";
 import {
   billAfterItems,
@@ -2341,6 +2342,8 @@ export class TillApp extends LitElement {
   /** The open tab's lines at their locked add-time prices; a tab does not re-price. */
   @state() private tabLines: TabLine[] = [];
   @state() private tabRevision = 0;
+  #linesRead: GuestBillLinesRead | null = null;
+  readonly #guestBill = guestBills();
   /** The order groups of {@link orderParty}, read with {@link tabLines}; empty with no party. */
   @state() private tabGroups: OrderGroup[] = [];
   /** The kitchen tickets of {@link orderParty} that have not printed, read with {@link tabGroups}. */
@@ -3218,6 +3221,8 @@ export class TillApp extends LitElement {
       !this.#unsentOnScreen(paying.billId)
     )
       this.billPaying = { ...paying, refusal: null };
+    if (this.billPaying !== null)
+      this.billPaying = pastGuestBill(this.billPaying, this.tipsEnabled, this.partyBills);
     // A sheet shows only the notices of taps made while it is open, and the toast does not repeat
     // them once it closes.
     const sheetOpen = this.#paySheetOpen();
@@ -4692,41 +4697,8 @@ export class TillApp extends LitElement {
     });
   }
 
-  async #askStoredDeadEnds(
-    workingOrderId: string,
-    asked: { api: TillApi; expectedEdit: BillEditExpected | null; current: () => boolean },
-    toZoneId?: string,
-  ): Promise<boolean> {
-    if (!asked.current()) return false;
-    const question = limited(3_000);
-    let answer: DeadEndAnswer | undefined;
-    try {
-      answer = await Promise.race([
-        asked.api.askOrderDeadEnds(workingOrderId, toZoneId),
-        pause(question.signal).then(() => undefined),
-      ]);
-    } catch {
-      return asked.current();
-    } finally {
-      question.done();
-    }
-    if (!asked.current()) return false;
-    if (!answer?.sends || answer.deadEnds.length === 0) return true;
-    const decision = await this.#openDeadEnds(answer, false);
-    if (decision === null || !asked.current()) return false;
-    try {
-      await asked.api.setMakeAt(
-        workingOrderId,
-        answer.revision!,
-        decision.choices,
-        asked.expectedEdit,
-      );
-      return asked.current();
-    } catch (error) {
-      if ((error as { code?: string }).code === "route.station_inactive")
-        return this.#askStoredDeadEnds(workingOrderId, asked, toZoneId);
-      throw error;
-    }
+  #askStoredDeadEnds(workingOrderId: string, asked: StoredDeadEndsAsk, toZoneId?: string) {
+    return askStoredDeadEnds(this.#openDeadEnds.bind(this), workingOrderId, asked, toZoneId);
   }
 
   /** A payment on `id` went out and staff may still need to see what became of it. */
@@ -7353,6 +7325,10 @@ export class TillApp extends LitElement {
     const open = this.billPaying;
     if (open === null || open.openingRefund) return this.#renderBillRefunding();
     const quiet = quietPayOf(open);
+    const bill =
+      open.surface === "table"
+        ? this.partyBills.find((row) => row.workingOrderId === open.billId)
+        : undefined;
     const zones = this.deviceZoneSelection?.zones ?? this.profileServiceZones;
     const counterZone = zones.find((zone) => zone.id === this.counterServiceZoneId)?.name;
     const send = this.#paymentsOut.get(open.billId);
@@ -7386,6 +7362,19 @@ export class TillApp extends LitElement {
         .checkedQuote=${open.quote ?? null}
         .refusal=${open.refusal}
         .taken=${open.taken}
+        .guestBill=${this.#guestBill(open, this.tipsEnabled, bill, {
+          read: this.#linesRead,
+          lines: this.tabLines,
+          revision: this.tabRevision,
+          legalName: this.issuer?.venueName ?? "",
+          table: this.tables.find((table) => table.id === this.activeTableId)?.label ?? "",
+          languages: this.receiptLanguages,
+          language: this.#billReceiptLanguageShown(open.billId) || this.invoiceLocale,
+        })}
+        @bill-pay-guest-done=${() => {
+          if (this.billPaying?.id === open.id)
+            this.billPaying = { ...this.billPaying, guestHandedBack: true };
+        }}
         .zeroClose=${counterZeroPay(
           open,
           () => this.#canPayFromFloor() && !this.submitting && !this.#paymentSent(open.billId),
@@ -7816,6 +7805,7 @@ export class TillApp extends LitElement {
         surface: "table",
         billId: open.billId,
         visit: open.visit,
+        guestHandedBack: true,
       });
   }
 
@@ -8787,6 +8777,7 @@ export class TillApp extends LitElement {
       this.#tabLinesCurrent = read;
       this.tabLines = tab.lines;
       this.tabRevision = tab.revision;
+      this.#linesRead = { billId, receiptTradingName: tab.receiptTradingName };
       this.#refreshOpenPayLines(billId);
     } catch {
       if (isCurrent === undefined && read === this.#tabLinesRead && billId === this.activeTabId)
@@ -8805,6 +8796,7 @@ export class TillApp extends LitElement {
     const groupsRead = ++this.#groupsRead;
     if (this.activeTabId === undefined) {
       this.tabLines = [];
+      this.#linesRead = null;
       this.#showGroups(groupsRead, [], null);
       this.#tablePrint.show(groupsRead, emptyPrintStatus);
       this.currentOrdersUnread = false;
@@ -8815,8 +8807,8 @@ export class TillApp extends LitElement {
     let readLines = false;
     const groups = this.#readGroups(splitRead);
     const orders = this.#readCurrentOrders(splitRead);
+    const billId = this.activeTabId;
     try {
-      const billId = this.activeTabId;
       const tab = await this.#tableSplit.splitRefusalRead(
         () => this.api.getTabLines(billId),
         undefined,
@@ -8826,10 +8818,14 @@ export class TillApp extends LitElement {
         readLines = true;
         this.tabLines = tab.lines;
         this.tabRevision = tab.revision;
+        this.#linesRead = { billId, receiptTradingName: tab.receiptTradingName };
         this.#refreshOpenPayLines(billId);
       }
     } catch {
-      if (read === this.#tabLinesCurrent && !refusal?.ended.signal.aborted) this.tabLines = [];
+      if (read === this.#tabLinesCurrent && !refusal?.ended.signal.aborted) {
+        this.tabLines = [];
+        this.#linesRead = { billId, receiptTradingName: null, failed: true };
+      }
     }
     const groupAnswer = await groups;
     const partyOrders = await orders;
@@ -11352,6 +11348,7 @@ export class TillApp extends LitElement {
     this.#groupsShown = ++this.#groupsRead;
     this.#tablePrint.show(this.#groupsShown, emptyPrintStatus);
     this.tabLines = [];
+    this.#linesRead = null;
     this.tabGroups = [];
     this.currentOrders = null;
     this.currentOrdersUnread = false;

@@ -22,6 +22,7 @@ import {
   lock,
   openDialog,
   openTable,
+  skipGuestBill,
   press,
   reviewAmount,
   resetBillPayDrafts,
@@ -97,6 +98,7 @@ function tableApi(over: Record<string, unknown> = {}) {
 async function openPay(el: TillApp): Promise<void> {
   tableOrder(el).shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!.click();
   await flush(el);
+  await skipGuestBill(el);
 }
 
 /** `steps` in the Pay window, stopping once it has closed. */

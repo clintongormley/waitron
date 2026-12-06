@@ -129,6 +129,7 @@ it.each([false, true])(
       currentOrdersUnread: unread,
       billBalance: {
         workingOrderId: "wo-4",
+        revision: 0,
         status: "open",
         total: "14.00",
         received: "10.00",

@@ -1,0 +1,376 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import { adjustmentLabel, guestBillLabelsFor, receiptLabelsFor } from "@waitron/country-packs";
+import {
+  SUPPORTED_LOCALES,
+  formatAbsoluteDate,
+  formatClockTime,
+  formatMoney,
+} from "@waitron/shared";
+import { stagedLocaleLabels } from "@waitron/ui/src/i18n/language-chooser.js";
+import type { TabLine } from "../api/kitchen-api.js";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
+import { guestBillView, type GuestBillSource, type GuestBillView } from "../state/guest-bill.js";
+import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import "./guest-bill.js";
+import type { TillGuestBill } from "./guest-bill.js";
+
+const originalLocale = currentLocale();
+const ownName = (code: string) =>
+  SUPPORTED_LOCALES.find((locale) => locale.code === code)?.label ??
+  stagedLocaleLabels.get(code)!.name;
+const OPENED = "2026-11-26T20:58:00.000Z";
+const when = (locale: string) =>
+  `${formatAbsoluteDate(OPENED, locale)}, ${formatClockTime(OPENED, undefined, locale)}`;
+
+beforeEach(() => setLocale("en"));
+afterEach(() => {
+  cleanupWidgets();
+  setLocale(originalLocale);
+});
+
+const burger: TabLine = {
+  customerName: "Beef burger",
+  name: "Burg. beef",
+  id: "b1",
+  lineNo: 1,
+  stationId: "grill",
+  changesAfterSending: null,
+  movable: true,
+  productId: "burger",
+  parentProductId: null,
+  parentLineNo: null,
+  quantity: "1.000",
+  priceQuantity: "1.000",
+  unitPrecision: 0,
+  unitPriceGross: "14.50",
+  servedAt: null,
+  courseId: "mains",
+  sentAt: null,
+  firedAt: null,
+  state: null,
+  groupId: null,
+  note: null,
+  listId: null,
+  menuItemId: "offer-burger",
+  portion: true,
+};
+
+const view = (over: Partial<GuestBillSource> = {}): GuestBillView =>
+  guestBillView({
+    lines: [burger, { ...burger, id: "b2", lineNo: 2 }, { ...burger, id: "b3", lineNo: 3 }],
+    discounts: [
+      {
+        id: "d-bill",
+        target: { kind: "bill" },
+        action: "discount_percent",
+        percentBp: 1000,
+        amount: null,
+        takes: "4.35",
+        holds: "yes",
+        origin: "given",
+        reasonName: "Regular",
+      },
+    ],
+    receiptTradingName: "Casa Delgado",
+    legalName: "Delgado e Hijos SL",
+    table: "4",
+    shownAt: OPENED,
+    languages: ["en-GB", "es-ES", "ca-ES"],
+    language: "en-GB",
+    total: "39.15",
+    ...over,
+  });
+
+/** Mounts the guest's bill with a host that holds the guest's pick, as Pay does. */
+async function mount(guestBill: GuestBillView = view()) {
+  const { el } = await mountWidget<TillGuestBill>("till-guest-bill", { view: guestBill });
+  el.addEventListener("guest-bill-language", (event) => {
+    el.picked = (event as CustomEvent<{ code: string }>).detail.code;
+  });
+  return el;
+}
+
+const root = (el: TillGuestBill) => el.shadowRoot!;
+const text = (el: TillGuestBill, selector: string) =>
+  root(el).querySelector(selector)?.textContent?.replace(/\s+/g, " ").trim();
+const cells = (el: TillGuestBill, selector: string) =>
+  [...root(el).querySelector(selector)!.children].map((cell) => cell.textContent!.trim()).join(" ");
+type Chip = HTMLElement & { updateComplete: Promise<unknown> };
+const chip = (el: TillGuestBill) =>
+  root(el).querySelector<Chip>('wt-row-actions[data-sheet="guest-language"]');
+const chipText = (el: TillGuestBill) =>
+  chip(el)!.querySelector('[slot="trigger"]')!.textContent!.trim();
+const choices = (el: TillGuestBill) =>
+  [...chip(el)!.querySelectorAll<HTMLElement>("[data-choice]")].map((choice) => ({
+    code: choice.dataset.choice,
+    label: choice.textContent!.trim(),
+  }));
+const menuOpen = (el: TillGuestBill) =>
+  chip(el)!.shadowRoot!.querySelector("[popover]")!.matches(":popover-open");
+
+async function pick(el: TillGuestBill, code: string) {
+  await chip(el)!.updateComplete;
+  await userEvent.click(chip(el)!.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!);
+  await vi.waitFor(() => expect(menuOpen(el)).toBe(true));
+  await userEvent.click(chip(el)!.querySelector<HTMLElement>(`[data-choice="${code}"]`)!);
+  await el.updateComplete;
+}
+
+describe("till-guest-bill", () => {
+  it("draws each dish under its customer-facing name, never the staff name", async () => {
+    const el = await mount();
+    expect(cells(el, "[data-guest-row]")).toBe("3 Beef burger €43.50");
+    expect(root(el).textContent).not.toContain("Burg. beef");
+  });
+
+  it("heads the bill with the venue's name, the heading and the table with its date and time", async () => {
+    const el = await mount();
+    expect(text(el, "[data-guest-venue]")).toBe("Casa Delgado");
+    expect(text(el, "h2")).toBe("Here is your bill");
+    expect(text(el, "[data-guest-when]")).toBe(`Table 4 · ${when("en-GB")}`);
+    const legal = await mount(view({ receiptTradingName: null }));
+    expect(text(legal, "[data-guest-venue]")).toBe("Delgado e Hijos SL");
+  });
+
+  it("shows a whole-bill discount above the box's total", async () => {
+    const el = await mount();
+    expect(cells(el, "[data-guest-discount]")).toBe("Discount 10% −€4.35");
+    expect(cells(el, "[data-guest-total]")).toBe("Total €39.15");
+  });
+
+  it("draws a placeholder for the total until the box's total is read with the lines", async () => {
+    const el = await mount(view({ total: null }));
+    expect(root(el).querySelector("[data-guest-total] wt-placeholder")).not.toBeNull();
+    expect(text(el, "[data-guest-total]")).toBe("Total");
+  });
+
+  it("says the bill could not be read, with no total, and keeps Skip", async () => {
+    const el = await mount(view({ lines: [], discounts: [], total: null, failed: true }));
+    expect(text(el, "[data-guest-failed]")).toBe(t("table.error"));
+    expect(root(el).querySelector<HTMLElement>("[data-guest-total]")!.hidden).toBe(true);
+    expect(root(el).querySelector("[data-guest-skip]")).not.toBeNull();
+    const shown = await mount();
+    expect(root(shown).querySelector("[data-guest-failed]")).toBeNull();
+  });
+
+  it("offers each offered language by its own name, and no pill with one language", async () => {
+    const el = await mount();
+    expect(chipText(el)).toBe("English");
+    expect(choices(el)).toEqual([
+      { code: "en-GB", label: "English" },
+      { code: "es-ES", label: ownName("es-ES") },
+      { code: "ca-ES", label: ownName("ca-ES") },
+    ]);
+    expect(chip(el)!.querySelector('[aria-checked="true"]')!.getAttribute("data-choice")).toBe(
+      "en-GB",
+    );
+    const one = await mount(view({ languages: ["es-ES"], language: "es-ES" }));
+    expect(chip(one)).toBeNull();
+  });
+
+  it("names every Spanish receipt language in its own language", async () => {
+    const el = await mount(
+      view({
+        languages: ["es-ES", "en-GB", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"],
+        language: "es-ES",
+      }),
+    );
+    expect(choices(el).map(({ label }) => label)).toEqual([
+      ownName("es-ES"),
+      "English",
+      ownName("ca-ES"),
+      ownName("ca-ES-valencia"),
+      "Galego",
+      "Euskara",
+    ]);
+  });
+
+  it("names Galician and Basque on the closed pill in their own language", async () => {
+    const el = await mount(view({ languages: ["gl-ES", "eu-ES"], language: "gl-ES" }));
+    expect(chipText(el)).toBe("Galego");
+    await pick(el, "eu-ES");
+    expect(chipText(el)).toBe("Euskara");
+  });
+
+  it("prints a set menu dish costing more with a plus", async () => {
+    const menu = { ...burger, id: "m1", customerName: "Daily menu", unitPriceGross: "14.00" };
+    const el = await mount(
+      view({
+        lines: [menu, { ...burger, id: "b1", lineNo: 2, unitPriceGross: "2.00" }],
+        discounts: [],
+        setMenus: {
+          copies: [],
+          recorded: {},
+          setMenus: [{ lineId: "m1", copyId: "copy-1", lineNo: 1 }],
+          dishes: [
+            {
+              lineId: "b1",
+              setMenuLineId: "m1",
+              place: 0,
+              productId: "burger",
+              variantId: null,
+              priceCents: 0,
+              countsAsCourseId: "mains",
+              movable: true,
+            },
+          ],
+          exact: true,
+        },
+      }),
+    );
+    const rows = [...root(el).querySelectorAll("[data-guest-row]")].map((row) =>
+      [...row.children].map((cell) => cell.textContent!.trim()).join(" "),
+    );
+    expect(rows).toEqual(["1 Daily menu €14.00", "1 Beef burger +€2.00"]);
+  });
+
+  it("redraws the guest's words and money in the language picked, keeping Skip in the staff's", async () => {
+    setLocale("es");
+    const el = await mount();
+    await pick(el, "ca-ES");
+    const labels = guestBillLabelsFor("ca-ES");
+    expect(menuOpen(el)).toBe(false);
+    expect(chipText(el)).toBe(ownName("ca-ES"));
+    expect(text(el, "h2")).toBe(labels.heading);
+    expect(text(el, "[data-guest-when]")).toBe(`Taula 4 · ${when("ca-ES")}`);
+    expect(cells(el, "[data-guest-row]")).toBe(`3 Beef burger ${formatMoney("43.50", "ca-ES")}`);
+    const discount = adjustmentLabel(
+      { kind: "discount", percentBp: 1000 },
+      "ca-ES",
+      receiptLabelsFor("ca-ES"),
+    );
+    expect(cells(el, "[data-guest-discount]")).toBe(`${discount} −${formatMoney("4.35", "ca-ES")}`);
+    expect(cells(el, "[data-guest-total]")).toBe(
+      `${labels.total} ${formatMoney("39.15", "ca-ES")}`,
+    );
+    expect(text(el, "[data-guest-done]")).toBe(labels.handBack);
+    expect(root(el).querySelector("[data-guest-part]")!.getAttribute("lang")).toBe("ca-ES");
+    expect(text(el, "[data-guest-skip]")).toBe(t("guest_bill.skip", "es"));
+  });
+
+  it("heads the open language menu in the guest's language, not the staff's", async () => {
+    const heading = async (el: TillGuestBill) => {
+      await chip(el)!.updateComplete;
+      await userEvent.click(chip(el)!.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!);
+      await vi.waitFor(() => expect(menuOpen(el)).toBe(true));
+      return chip(el)!.querySelector(".chip-menu-heading")!.textContent!.trim();
+    };
+    const catalan = await mount();
+    await pick(catalan, "ca-ES");
+    expect(await heading(catalan)).toBe("Idioma");
+    cleanupWidgets();
+    setLocale("es");
+    const english = await mount(view({ language: "es-ES" }));
+    await pick(english, "en-GB");
+    expect(await heading(english)).toBe("Language");
+  });
+
+  it("marks each dish's name with the language the names are written in, the rest the guest's", async () => {
+    const el = await mount(
+      view({
+        lines: [{ ...burger, customerName: "Hamburguesa de ternera" }],
+        discounts: [],
+        languages: ["es-ES", "en-GB"],
+        language: "es-ES",
+        total: "14.50",
+      }),
+    );
+    await pick(el, "en-GB");
+    const name = root(el).querySelector("[data-guest-row] [data-guest-name]")!;
+    expect(name.textContent).toBe("Hamburguesa de ternera");
+    expect(name.getAttribute("lang")).toBe("es-ES");
+    const price = root(el).querySelector("[data-guest-row]")!.lastElementChild!;
+    expect(price.closest("[lang]")!.getAttribute("lang")).toBe("en-GB");
+    expect(
+      root(el).querySelector("[data-guest-total]")!.closest("[lang]")!.getAttribute("lang"),
+    ).toBe("en-GB");
+  });
+
+  it("reports the guest's pick to its host and leaves the staff language alone", async () => {
+    const el = await mount();
+    const picks: string[] = [];
+    el.addEventListener("guest-bill-language", (event) =>
+      picks.push((event as CustomEvent<{ code: string }>).detail.code),
+    );
+    await pick(el, "es-ES");
+    expect(picks).toEqual(["es-ES"]);
+    expect(currentLocale()).toBe("en");
+  });
+
+  it("writes the time of day in the guest's language", async () => {
+    const el = await mount(view({ languages: ["en-GB", "fi-FI"] }));
+    await pick(el, "fi-FI");
+    const time = formatClockTime(OPENED, undefined, "fi-FI");
+    expect(time).not.toBe(formatClockTime(OPENED));
+    expect(text(el, "[data-guest-when]")).toContain(`, ${time}`);
+  });
+
+  it("names its scrolling area by the guest's heading", async () => {
+    const el = await mount();
+    await pick(el, "ca-ES");
+    const panel = root(el).querySelector<HTMLElement & { bodyLabel: string }>(
+      "wt-full-screen-panel",
+    )!;
+    expect(panel.bodyLabel).toBe(guestBillLabelsFor("ca-ES").heading);
+  });
+
+  it("keeps a long dish's price on a phone's screen", async () => {
+    await page.viewport(390, 844);
+    try {
+      const long = {
+        ...burger,
+        customerName: "Slowroastedmountainbeefburgerwithbluecheeseandcaramelisedonions",
+      };
+      const el = await mount(view({ lines: [long], discounts: [] }));
+      const price = root(el).querySelector("[data-guest-row]")!.lastElementChild!;
+      expect(price.textContent!.trim()).toBe("€14.50");
+      expect(price.getBoundingClientRect().right).toBeLessThanOrEqual(390);
+    } finally {
+      await page.viewport(1280, 900);
+    }
+  });
+
+  it("draws the language pill with no fill, on the page's ground as frame ah 1 does", async () => {
+    const el = await mount();
+    await chip(el)!.updateComplete;
+    const pill = chip(el)!.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!;
+    expect(getComputedStyle(pill).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+  });
+
+  it("starts each dish's name where the quantity column ends, with the price kept clear of a long name", async () => {
+    await page.viewport(390, 844);
+    try {
+      const long = {
+        ...burger,
+        customerName: "Slow roasted mountain beef burger with blue cheese and caramelised onions",
+      };
+      const el = await mount(view({ lines: [long], discounts: [] }));
+      const [quantity, name, price] = [...root(el).querySelector("[data-guest-row]")!.children];
+      expect(name!.getBoundingClientRect().left).toBe(quantity!.getBoundingClientRect().right);
+      const priceText = document.createRange();
+      priceText.selectNodeContents(price!);
+      const space2 = parseFloat(getComputedStyle(el).getPropertyValue("--wt-space-2"));
+      expect(
+        priceText.getBoundingClientRect().left - name!.getBoundingClientRect().right,
+      ).toBeGreaterThanOrEqual(space2);
+    } finally {
+      await page.viewport(1280, 900);
+    }
+  });
+
+  it.each(["[data-guest-skip]", "[data-guest-done]"])(
+    "%s hands the bill back once",
+    async (selector) => {
+      const el = await mount();
+      const done = vi.fn();
+      document.addEventListener("guest-bill-done", done);
+      try {
+        root(el).querySelector<HTMLElement>(selector)!.click();
+      } finally {
+        document.removeEventListener("guest-bill-done", done);
+      }
+      expect(done).toHaveBeenCalledTimes(1);
+    },
+  );
+});
