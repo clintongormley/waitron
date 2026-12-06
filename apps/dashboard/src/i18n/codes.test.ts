@@ -382,10 +382,10 @@ it("has English and Spanish copy for a bucket Save refused while the venue has a
   const code = "backup.spare_stream_active";
   expect(codeMessage(code, "en")).not.toBe(codeMessage("test.unmapped_code", "en"));
   expect(codeMessage(code, "es")).not.toBe(codeMessage("test.unmapped_code", "es"));
-  expect(codeMessage(code, "en")).toContain(
-    "choose Remove from venue on its row on the Servers page",
-  );
-  expect(codeMessage(code, "es")).toContain("elige Retirar del local en su fila de Servidores");
+  expect(codeMessage(code, "en")).toContain("its spare box is receiving the copy or is about to");
+  expect(codeMessage(code, "es")).toContain("su servidor de reserva ya recibe la copia");
+  for (const language of ["en", "es"] as const)
+    expect(codeMessage(code, language)).not.toMatch(/cannot be removed|no se puede retirar/);
 });
 
 // The bucket-copy routes' status map (`STATUS` in apps/server/src/stream-api.ts). Its fallback tag,
@@ -598,7 +598,6 @@ it("has a sentence in both languages for each refusal of Will not return", () =>
 
 it.each([
   ["membership.standby_joined", "switched off", "apagado"],
-  ["backup.spare_stream_active", "then save again", "vuelve a guardar"],
   [
     "handover.operation_in_progress",
     "before starting another handover or removing a box",
@@ -911,12 +910,10 @@ it("has English and Spanish copy for every refusal of Print invoice and Download
   }
 });
 
-it("says a box holds no backup key and points at Change the backup key, or Make a new master key when the card offers only that", () => {
-  expect(codeMessage("backup.recovery_key_missing", "en")).toBe(
-    "This box holds no backup key. Use “Change the backup key” on the Recovery pack card to make one. If the card offers only “Make a new master key”, use that: it makes a backup key too.",
-  );
+it("says the box has no backup key", () => {
+  expect(codeMessage("backup.recovery_key_missing", "en")).toBe("This box holds no backup key.");
   expect(codeMessage("backup.recovery_key_missing", "es")).toBe(
-    "Este servidor no tiene clave de las copias. Usa «Cambiar la clave de las copias» en la tarjeta Paquete de recuperación para crearla. Si la tarjeta solo ofrece «Crear una clave maestra nueva», usa esa opción: también crea una clave de las copias.",
+    "Este servidor no tiene clave de las copias.",
   );
 });
 
@@ -946,19 +943,19 @@ it("words a master key that is not the current one, the no-master-key refusal bo
     "Clave maestra incorrecta. Este local aún no tiene clave maestra: usa «Crear una clave maestra nueva» en la tarjeta Paquete de recuperación.",
   );
   expect(codeMessage("backup.recovery_key_too_short", "en")).toBe(
-    "The backup key this box holds is too short. Use “Change the backup key” on the Recovery pack card to replace it. If the card offers only “Make a new master key”, use that: it replaces the backup key too.",
+    "The backup key this box holds is too short.",
   );
   expect(codeMessage("backup.recovery_key_too_short", "es")).toBe(
-    "La clave de las copias que tiene este servidor es demasiado corta. Usa «Cambiar la clave de las copias» en la tarjeta Paquete de recuperación para sustituirla. Si la tarjeta solo ofrece «Crear una clave maestra nueva», usa esa opción: también sustituye la clave de las copias.",
+    "La clave de las copias que tiene este servidor es demasiado corta.",
   );
 });
 
 it("words the backup key change's refusal of a held key number the box cannot read", () => {
   expect(codeMessage("backup.key_number_unknown", "en")).toBe(
-    "This box holds a backup key but cannot read its number, so changing it could make a key a removed box still has. Nothing was changed. Use “Make a new master key” on the Recovery pack card instead: it moves backups to a key no other box has.",
+    "This box cannot read the number of its backup key. Changing it could make a key that a removed box still holds, so nothing was changed.",
   );
   expect(codeMessage("backup.key_number_unknown", "es")).toBe(
-    "Este servidor tiene una clave de las copias pero no puede leer su número, así que cambiarla podría crear una clave que aún tiene un servidor retirado. No se ha cambiado nada. Usa «Crear una clave maestra nueva» en la tarjeta Paquete de recuperación: pasa las copias a una clave que ningún otro servidor tiene.",
+    "Este servidor no puede leer el número de la clave de las copias. Cambiarla podría crear una clave que aún tiene un servidor retirado, así que no se ha cambiado nada.",
   );
 });
 

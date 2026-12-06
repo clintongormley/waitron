@@ -2943,13 +2943,11 @@ export const en = {
   "backup.destination.stream_location": "Backups will be stored in",
   "backup.destination.folder_required": "Enter the folder to save backups in.",
   "backup.destination.folder_scratch_refused":
-    "This folder is inside {folder}, which the box empties at startup. Choose a backup folder outside it.",
-  "backup.destination.folder_unreadable":
-    "The box could not read this folder. Choose a folder the box can access.",
-  "backup.destination.folder_relative":
-    "This folder is not a full path. Enter the full path, starting with /.",
+    "This folder is inside {folder}, which the box empties at startup.",
+  "backup.destination.folder_unreadable": "The box could not read this folder.",
+  "backup.destination.folder_relative": "This folder is not a full path starting with /.",
   "backup.destination.folder_refused":
-    "The box cannot use this folder. Remove any tab, line break or other control character.",
+    "The box cannot use a folder path containing a tab, line break or other control character.",
   "backup.archive_test.timed_out": "The storage took too long to answer.",
   "backup.archive_test.read_mismatch": "The test file read back was not the one written.",
   "backup.archive_test.not_listed": "The test file was written but the storage did not list it.",
@@ -2988,8 +2986,7 @@ export const en = {
     "The box sends every change to your backup location, S3-compatible storage you own, within seconds. If the box is lost, a new one can be rebuilt from it with the recovery pack.",
   "stream.not_primary": "Only the main box sends the copy to your backup location.",
   "stream.demo": "A Demo venue does not offer a copy to your backup location.",
-  "stream.settings_incomplete":
-    "The saved backup location settings are incomplete. Change backup location to enter them again, or turn off the copy.",
+  "stream.settings_incomplete": "The saved backup location settings are incomplete.",
   "stream.status.state": "Continuous copy",
   "stream.state.opening": "Starting",
   "stream.state.streaming": "On",
@@ -3030,15 +3027,14 @@ export const en = {
     "Use only unaccented letters, digits, spaces and basic keyboard symbols. A single quote (') cannot be used.",
   "stream.field.check": "Check this value.",
   "stream.error.recovery_key_too_short":
-    "The backup key this box holds is too short, so the continuous copy cannot use it. Use “Change the backup key” on the Recovery pack card above: the new key replaces the short one. If the card offers only “Make a new master key”, use that instead.",
+    "The backup key this box holds is too short, so the continuous copy cannot use it.",
   "stream.change": "Change backup location",
   "stream.turn_off": "Turn off",
   "stream.restart": "Start the copy again",
   "stream.turn_off_confirm": "Turn off this copy?",
-  "stream.probe.encryption_unavailable":
-    "Your backup location refused the encryption check. Allow customer-supplied encryption keys in its settings, or use an access key allowed to change that setting. Then save again.",
+  "stream.probe.encryption_unavailable": "Your backup location refused the encryption check.",
   "stream.probe.encryption_ignored":
-    "This provider lets a file be read without its encryption key. Choose a provider that supports customer-supplied encryption keys, then save again.",
+    "This provider lets a file be read without its encryption key.",
   "stream.probe.access_denied": "Your backup location refused this access key.",
   "stream.probe.conditional_write_unsupported":
     "This storage does not support the safe-write check Waitron needs.",
@@ -8345,13 +8341,11 @@ export const es: Record<StringKey, string> = {
   "backup.destination.stream_location": "Las copias se guardarán en",
   "backup.destination.folder_required": "Escribe la carpeta donde guardar las copias.",
   "backup.destination.folder_scratch_refused":
-    "Esta carpeta está dentro de {folder}, que el servidor vacía al arrancar. Elige una carpeta de copias fuera de ella.",
-  "backup.destination.folder_unreadable":
-    "El servidor no ha podido leer esta carpeta. Elige una carpeta a la que pueda acceder.",
-  "backup.destination.folder_relative":
-    "Esta carpeta no es una ruta completa. Escribe la ruta completa, empezando por /.",
+    "Esta carpeta está dentro de {folder}, que el servidor vacía al arrancar.",
+  "backup.destination.folder_unreadable": "El servidor no ha podido leer esta carpeta.",
+  "backup.destination.folder_relative": "Esta carpeta no es una ruta completa que empiece por /.",
   "backup.destination.folder_refused":
-    "El servidor no puede usar esta carpeta. Quita cualquier tabulador, salto de línea u otro carácter de control.",
+    "El servidor no puede usar una ruta de carpeta que contenga un tabulador, un salto de línea u otro carácter de control.",
   "backup.archive_test.timed_out": "El almacenamiento ha tardado demasiado en responder.",
   "backup.archive_test.read_mismatch": "El archivo de prueba leído no era el que se escribió.",
   "backup.archive_test.not_listed":
@@ -8394,7 +8388,7 @@ export const es: Record<StringKey, string> = {
   "stream.demo":
     "Un local en Demostración no ofrece copia en tu ubicación de la copia de seguridad.",
   "stream.settings_incomplete":
-    "Los ajustes guardados de la ubicación de la copia de seguridad están incompletos. Usa Cambiar la ubicación de la copia de seguridad para introducirlos de nuevo o desactiva la copia.",
+    "Los ajustes guardados de la ubicación de la copia de seguridad están incompletos.",
   "stream.status.state": "Copia continua",
   "stream.state.opening": "Iniciando",
   "stream.state.streaming": "Activada",
@@ -8435,15 +8429,15 @@ export const es: Record<StringKey, string> = {
     "Usa solo letras sin tilde, cifras, espacios y símbolos básicos del teclado. No se puede usar la comilla simple (').",
   "stream.field.check": "Revisa este valor.",
   "stream.error.recovery_key_too_short":
-    "La clave de las copias de este servidor es demasiado corta, así que la copia continua no puede usarla. Usa «Cambiar la clave de las copias» en la tarjeta Paquete de recuperación, más arriba: la clave nueva sustituye a la corta. Si la tarjeta solo ofrece «Crear una clave maestra nueva», usa esa opción.",
+    "La clave de las copias de este servidor es demasiado corta, así que la copia continua no puede usarla.",
   "stream.change": "Cambiar la ubicación de la copia de seguridad",
   "stream.turn_off": "Desactivar",
   "stream.restart": "Volver a iniciar la copia",
   "stream.turn_off_confirm": "¿Desactivar esta copia?",
   "stream.probe.encryption_unavailable":
-    "La ubicación de la copia de seguridad ha rechazado la comprobación de cifrado. Permite claves de cifrado proporcionadas por el cliente en sus ajustes o usa una clave de acceso con permiso para cambiar ese ajuste. Después, vuelve a guardar.",
+    "La ubicación de la copia de seguridad ha rechazado la comprobación de cifrado.",
   "stream.probe.encryption_ignored":
-    "Este proveedor permite leer un archivo sin su clave de cifrado. Elige un proveedor que admita claves de cifrado proporcionadas por el cliente y vuelve a guardar.",
+    "Este proveedor permite leer un archivo sin su clave de cifrado.",
   "stream.probe.access_denied":
     "La ubicación de la copia de seguridad ha rechazado esta clave de acceso.",
   "stream.probe.conditional_write_unsupported":

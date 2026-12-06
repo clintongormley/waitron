@@ -405,14 +405,13 @@ describe("backup-screen", () => {
     expect(el.shadowRoot!.textContent).toContain("/mnt/usb/waitron");
   });
 
-  it("puts the recovery pack card, which the bucket copy's short-key refusal names, above the bucket-copy panel", async () => {
+  it("puts the recovery pack card above the continuous copy panel when the backup key is too short", async () => {
     const api = stubApi({}, { ...OFF, recoveryKeySet: true, recoveryKeyTooShort: true });
     const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
       api,
       canManage: true,
     });
     await flush(el);
-    expect(t("stream.error.recovery_key_too_short")).toContain(t("recovery_pack.title"));
     const card = q(el, "dashboard-recovery-pack-card")!;
     const panel = q(el, "dashboard-stream-settings") as StreamSettingsPanel;
     expect(card.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -1832,8 +1831,8 @@ describe("backup-key configuration refusal", () => {
         );
         expect(archiveAlertText(el)?.trim()).toBe(
           locale === "en-GB"
-            ? "The box could not confirm which backup key its backups use: the key it loaded is not the one it holds. Reload the page and try again. If this message comes back, stop changing backup settings here: this page cannot tell which key is right."
-            : "El servidor no ha podido confirmar qué clave usan sus copias: la clave que ha cargado no es la que tiene guardada. Recarga la página y vuelve a intentarlo. Si este mensaje vuelve a salir, no sigas cambiando los ajustes de las copias aquí: esta página no puede saber qué clave es la correcta.",
+            ? "The box could not confirm which backup key its backups use. The key it loaded differs from the one it has saved."
+            : "El servidor no ha podido confirmar qué clave usan sus copias. La clave que ha cargado es distinta de la que tiene guardada.",
         );
         expect(write).toHaveBeenCalledTimes(1);
         expect(q(el, ".off")?.textContent?.trim()).toBe(t("backup.status.off"));
@@ -2426,7 +2425,7 @@ it("offers administrator sign-in when only the stream panel refuses permission",
   ).not.toBeNull();
 });
 it.each(["turn-on", "settings"] as const)(
-  "a short-key refusal at a %s Save names Change the backup key on the recovery pack card, and offers no key step",
+  "a short-key refusal at a %s Save explains why the key cannot be used and offers no key step",
   async (source) => {
     const api = stubApi(
       { applyBackup: vi.fn().mockRejectedValue({ code: "backup.recovery_key_too_short" }) },
@@ -2441,10 +2440,10 @@ it.each(["turn-on", "settings"] as const)(
     await editDestination(el);
     q(el, source === "settings" ? "[data-test=save-settings]" : "[data-test=apply]")!.click();
     await vi.waitFor(() =>
-      expect(archiveAlertText(el)).toContain(codeMessage("backup.recovery_key_too_short")),
+      expect(archiveAlertText(el)?.trim()).toBe(
+        "La clave de las copias que tiene este servidor es demasiado corta.",
+      ),
     );
-    for (const words of ["«Cambiar la clave de las copias»", es["recovery_pack.title"]])
-      expect(codeMessage("backup.recovery_key_too_short")).toContain(words);
     expect(q(el, "[data-test=recovery-key-action]")).toBeNull();
     expect(api.applyBackup).toHaveBeenCalledOnce();
   },
