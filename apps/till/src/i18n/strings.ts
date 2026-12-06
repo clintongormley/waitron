@@ -1331,7 +1331,7 @@ export const en = {
   "floor.delivery_paid": "Paid",
   "floor.delivery_table": "Choose a table",
   "floor.delivery_no_tables": "There are no other tables in this zone.",
-  "floor.delivery_confirm": "Confirm delivery move",
+  "floor.delivery_confirm": "Move to another table",
   "floor.delivery_destination": "Order #{number} · From {source} to {table}",
   "floor.free": "Free",
   // Prefixes the time: "Reserved 20:30".

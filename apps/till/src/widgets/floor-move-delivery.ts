@@ -94,6 +94,7 @@ export class FloorDeliveryMove {
       fill(t("floor.delivery_order"), { number: String(each.orderNumber) });
     return html`<wt-step-sheet
       ${trackDialog()}
+      data-delivery-move
       open
       modal
       ?busy=${move.busy === true}
@@ -125,16 +126,19 @@ export class FloorDeliveryMove {
                 >`,
             )
           : target === undefined
-            ? targets.length === 0
-              ? html`<p data-sheet-message>${t("floor.delivery_no_tables")}</p>`
-              : targets.map((each) =>
-                  tableTarget(
-                    each,
-                    undefined,
-                    (selected) => this.#set({ ...move, target: selected }),
-                    true,
-                  ),
-                )
+            ? html`<p data-sheet-question>${orderName(order)}</p>
+                ${
+                  targets.length === 0
+                    ? html`<p data-sheet-message>${t("floor.delivery_no_tables")}</p>`
+                    : targets.map((each) =>
+                        tableTarget(
+                          each,
+                          undefined,
+                          (selected) => this.#set({ ...move, target: selected }),
+                          true,
+                        ),
+                      )
+                }`
             : html`<p data-sheet-question>
                   ${fill(t("floor.delivery_destination"), { number: String(order.orderNumber), source: shownName(source), table: shownName(target) })}
                 </p>

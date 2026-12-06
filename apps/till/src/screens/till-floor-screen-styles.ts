@@ -51,6 +51,10 @@ export const tillFloorScreenStyles = css`
     padding-inline: var(--wt-space-1);
   }
 
+  [data-delivery-move] > :is(wt-choice-tile + wt-choice-tile, .table-target + .table-target) {
+    margin-block-start: var(--wt-space-2);
+  }
+
   /* As wide as its words and button, so its help badge hangs on Update layout's corner. */
   .layout-due {
     display: flex;

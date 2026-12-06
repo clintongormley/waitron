@@ -132,6 +132,7 @@ describe("till-floor-screen's details sheet", () => {
       target,
       table("t6", { zoneId: "z2" }),
       table("t7", { today: today({ takenOff: true, placement: null }) }),
+      table("t8"),
     ]);
     const moveDelivery = vi.fn().mockResolvedValue(undefined);
     const start = page.getByRole("button", { name: "Move delivery", exact: true });
@@ -152,18 +153,31 @@ describe("till-floor-screen's details sheet", () => {
       menu.shadowRoot!.querySelector("[data-move-delivery] wt-menu-row")?.hasAttribute("chevron"),
     ).toBe(true);
     await start.click({ timeout: 2000 });
+    const [first, second] = el.shadowRoot!.querySelectorAll("wt-step-sheet wt-choice-tile");
+    expect
+      .soft(second!.getBoundingClientRect().top - first!.getBoundingClientRect().bottom)
+      .toBeGreaterThanOrEqual(4);
     await page
       .getByRole("button", { name: "Order #15 Salad · 2 items · Paid", exact: true })
       .click({ timeout: 2000 });
     const picker = page.getByRole("dialog", { name: "Choose a table" });
     await expect.element(picker, { timeout: 2000 }).toBeVisible();
+    await expect
+      .element(page.getByText("Order #15", { exact: true }), { timeout: 2000 })
+      .toBeVisible();
     expect(page.getByRole("button", { name: "Terrace 6 Free", exact: true }).all()).toHaveLength(0);
     expect(page.getByRole("button", { name: "Terrace 7 Free", exact: true }).all()).toHaveLength(0);
+    const [firstTable, secondTable] = el.shadowRoot!.querySelectorAll(
+      "wt-step-sheet wt-choice-tile",
+    );
+    expect(
+      secondTable!.getBoundingClientRect().top - firstTable!.getBoundingClientRect().bottom,
+    ).toBeGreaterThanOrEqual(4);
     await page
       .getByRole("button", { name: "Terrace 5 Free", exact: true })
       .click({ timeout: 2000 });
     expect(moveDelivery).not.toHaveBeenCalled();
-    const confirm = page.getByRole("dialog", { name: "Confirm delivery move" });
+    const confirm = page.getByRole("dialog", { name: "Move to another table" });
     await expect.element(confirm, { timeout: 2000 }).toBeVisible();
     await expect
       .element(page.getByText("Order #15 · From Terrace 4 to Terrace 5"), { timeout: 2000 })
