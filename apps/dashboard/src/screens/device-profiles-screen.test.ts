@@ -3094,14 +3094,21 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
   });
 
   it("lets staff remove a saved drawer assignment from a printer without a drawer", async () => {
-    const { api, el } = await editListed({}, { ...listedProfile, cashDrawerPrinterIds: ["pr2"] });
+    const { api, el } = await editListed(
+      {},
+      { ...listedProfile, cashDrawerPrinterIds: ["pr2", "pr1"] },
+    );
     const legacy = profilePrinterControl<HTMLInputElement>(el, "cash-drawer-printers-pr2")!;
     expect(legacy.checked).toBe(true);
     expect(legacy.getAttribute("aria-label")).toContain(t("device_profiles.no_drawer_attached"));
+    expect(profilePrinterControl(el, "cash-drawer-printers-default-pr2")).toBeNull();
     expect(profilePrinterControl(el, "cash-drawer-printers-pr3")).toBeNull();
+    expect(
+      profilePrinterTable(el)
+        ?.shadowRoot?.querySelector('[data-row-key="pr3"] [role=img]')
+        ?.getAttribute("aria-label"),
+    ).toBe(t("device_profiles.no_drawer_attached"));
     toggle(el, "cash-drawer-printers-pr2", false);
-    await flush(el);
-    toggle(el, "cash-drawer-printers-pr1", true);
     await flush(el);
     await save(el);
     expect(savedExtras(api)).toMatchObject({ cashDrawerPrinterIds: ["pr1"] });
