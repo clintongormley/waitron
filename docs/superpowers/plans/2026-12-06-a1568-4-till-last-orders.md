@@ -48,11 +48,16 @@ order and the device clock; those are folded in below.
   instant it stops (`stopsAt`, or none before the business day ends) and the station it then asks.
   The till draws the clocks, fading and heading from its own clock against those instants, so
   nothing is polled per minute. It re-reads on opening a table or Counter order, when the existing
-  poll reports a service or setup change (`menuServiceChanged`, `setupRevision`), and after an
+  poll reports a service or setup change (`menuServiceChanged`, `setupRevision`, and the
+  `lastOrdersRevision` it gained in review, which moves when today's periods or their last orders
+  change), and after an
   add or send (the table may now count as ordering during the period).
 - **D2. Stop times come from the server's own rule, not a copy of it.** A helper beside
   `lastOrderDishes` evaluates it at each candidate minute (every started run's end, and its end plus
-  each offset, ascending) and takes the first at which a dish is stopped. Two changes make the rule
+  each offset, ascending) and takes the first at which a dish is stopped. As built after review
+  (2026-12-06): every run's start, end and end plus each offset, because a later period starting or
+  ending changes the answer too, and none past the business day's end, where every last order stops;
+  so a dish the next period sells stops when that period does. Two changes make the rule
   answer for the minute it is given: (a) at or past a run's end it names the period running at that
   minute from `runs` (or `{ otherTimeIn }` when none), never `null`, so the answer does not depend on
   when the routing reader was made — test first, read at 14:30, evaluated at 15:00: the dessert goes

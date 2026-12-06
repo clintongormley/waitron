@@ -491,6 +491,8 @@ export interface MenuState {
     readonly endedPeriodName: string | null;
   }[];
   unavailable: MenuUnavailable;
+  /** Moves when today's periods or their last orders change: the till reads its last orders again. */
+  lastOrdersRevision?: string;
 }
 
 /** `GET /api/last-orders?zoneId=&billId=` — when each dish the table may order stops, against the

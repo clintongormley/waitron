@@ -2835,6 +2835,7 @@ describe("zone offers from the published menus", () => {
         menus,
         unavailable: { products: [], optionLabels: [] },
         liveFields: expect.any(String),
+        lastOrdersRevision: expect.any(String),
       });
 
       await updateProduct(tx, venue.burger, { available: false });
@@ -2902,6 +2903,7 @@ describe("zone offers from the published menus", () => {
         menus: [],
         unavailable: { products: [], optionLabels: [] },
         liveFields: NO_LIVE_FIELDS,
+        lastOrdersRevision: expect.any(String),
       });
     });
   });

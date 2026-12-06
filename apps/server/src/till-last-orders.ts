@@ -7,8 +7,9 @@ import {
   workingOrders,
   type Transaction,
 } from "@waitron/db";
-import { AppError, type LastOrdersState } from "@waitron/shared";
-import { dishStopTimes, resolveDepartmentService } from "@waitron/venue-service";
+import type { LastOrderRun } from "@waitron/module";
+import type { LastOrdersState } from "@waitron/shared";
+import { dishStopTimes } from "@waitron/venue-service";
 import { and, eq, inArray } from "drizzle-orm";
 import { VENUE_SERVICE } from "./modules.js";
 
@@ -16,7 +17,8 @@ import { VENUE_SERVICE } from "./modules.js";
 async function orderedDuring(
   tx: Transaction,
   billId: string,
-  departmentId: string,
+  runs: readonly LastOrderRun[],
+  minuteOf: (instant: string) => number,
 ): Promise<ReadonlySet<string>> {
   const [bill] = await tx
     .select({ partyId: workingOrders.partyId })
@@ -48,26 +50,10 @@ async function orderedDuring(
     .from(orderDraftLines)
     .innerJoin(orderDrafts, eq(orderDrafts.id, orderDraftLines.draftId))
     .where(and(inArray(orderDrafts.partyId, family), eq(orderDrafts.state, "open")));
-  // The timetable resolves whole minutes, as recordOrderedPeriods does when the dishes are sent.
-  for (const minute of new Set(unsent.map(({ addedAt }) => addedAt.slice(0, 16)))) {
-    const { periodOccurrenceKey } = await resolveDepartmentService(
-      tx,
-      departmentId,
-      new Date(`${minute}:00Z`),
-    );
-    if (periodOccurrenceKey !== null) keys.add(periodOccurrenceKey);
-  }
+  for (const added of new Set(unsent.map(({ addedAt }) => minuteOf(addedAt))))
+    for (const { start, end, occurrenceKey } of runs)
+      if (start <= added && added < end) keys.add(occurrenceKey);
   return keys;
-}
-
-async function zoneTakesNewOrders(tx: Transaction, zoneId: string, at: Date): Promise<boolean> {
-  try {
-    await VENUE_SERVICE.assertZoneTakesNewOrders(tx, zoneId, at);
-    return true;
-  } catch (error) {
-    if (error instanceof AppError && error.code === "service_zone.closed") return false;
-    throw error;
-  }
 }
 
 export async function readLastOrders(
@@ -78,18 +64,26 @@ export async function readLastOrders(
 ): Promise<LastOrdersState> {
   const none: LastOrdersState = { stations: [], menus: [], dishes: [], now: at.toISOString() };
   const { departmentId } = await VENUE_SERVICE.resolveZoneContext(tx, zoneId);
-  const service = (await resolveDepartmentService(tx, departmentId, at, { lastOrders: "always" }))
-    .lastOrders;
-  if (service === undefined || !(await zoneTakesNewOrders(tx, zoneId, at))) return none;
+  const service = (
+    await VENUE_SERVICE.resolveDepartmentService(tx, departmentId, at, { lastOrders: "always" })
+  ).lastOrders;
+  if (service === undefined || (await VENUE_SERVICE.closedZoneIdsAt(tx, at, [zoneId])).size > 0)
+    return none;
   const { minute } = service;
-  const ordered = billId === null ? new Set() : await orderedDuring(tx, billId, departmentId);
+  // Whole minutes, as the timetable resolves them when the dishes are sent.
+  const minuteStart = Math.floor(at.getTime() / 60_000);
+  const minuteOf = (instant: string) =>
+    minute + Math.floor(Date.parse(instant) / 60_000) - minuteStart;
+  const ordered =
+    billId === null ? new Set() : await orderedDuring(tx, billId, service.runs, minuteOf);
   const periodOf = new Map<string, { periodName: string; ended: boolean }>();
-  for (const run of service.runs.filter(({ start, end }) => start <= minute && minute < end))
-    for (const menuId of run.menuIds) periodOf.set(menuId, { ...run, ended: false });
-  for (const run of service.runs.filter(({ end }) => end <= minute))
-    if (ordered.has(run.occurrenceKey))
-      for (const menuId of run.menuIds)
-        if (!periodOf.has(menuId)) periodOf.set(menuId, { ...run, ended: true });
+  for (const { start, end, menuIds, periodName } of service.runs)
+    if (start <= minute && minute < end)
+      for (const menuId of menuIds) periodOf.set(menuId, { periodName, ended: false });
+  for (const { end, occurrenceKey, menuIds, periodName } of service.runs)
+    if (end <= minute && ordered.has(occurrenceKey))
+      for (const menuId of menuIds)
+        if (!periodOf.has(menuId)) periodOf.set(menuId, { periodName, ended: true });
   if (periodOf.size === 0) return none;
 
   const offers = await VENUE_SERVICE.listZoneOffers(tx, zoneId, { at, withDefault: false });
@@ -97,9 +91,8 @@ export async function readLastOrders(
     .filter(({ menuId }) => periodOf.has(menuId))
     .map((offer) => ({ key: offer, menuId: offer.menuId, productId: offer.productId }));
   const stops = await dishStopTimes(service, zoneId, dishes, () => VENUE_SERVICE.routingAt(tx, at));
-  const minuteStart = Math.floor(at.getTime() / 60_000) * 60_000;
   const instantOf = (stop: number) =>
-    new Date(minuteStart + (stop - minute) * 60_000).toISOString();
+    new Date((minuteStart + stop - minute) * 60_000).toISOString();
   const answered = dishes.map(({ key: offer }) => {
     const { stopsAt, route } = stops.get(offer)!;
     return {
@@ -119,20 +112,16 @@ export async function readLastOrders(
           .from(kitchenStations)
           .where(inArray(kitchenStations.id, stationIds))
           .orderBy(kitchenStations.name, kitchenStations.id);
+  const latest = new Map<string, string>();
+  for (const { menuId, stopsAt } of answered) {
+    const held = latest.get(menuId);
+    if (stopsAt !== null && (held === undefined || stopsAt > held)) latest.set(menuId, stopsAt);
+  }
   const menus = offers.menus.flatMap(({ id: menuId }) => {
     const period = periodOf.get(menuId);
     if (period === undefined) return [];
-    const stopped = answered.flatMap(({ menuId: of, stopsAt }) =>
-      of === menuId && stopsAt !== null ? [stopsAt] : [],
-    );
-    return [
-      {
-        menuId,
-        periodName: period.periodName,
-        ended: period.ended,
-        until: !period.ended || stopped.length === 0 ? null : stopped.sort().at(-1)!,
-      },
-    ];
+    const { periodName, ended } = period;
+    return [{ menuId, periodName, ended, until: ended ? (latest.get(menuId) ?? null) : null }];
   });
   return { stations, menus, dishes: answered, now: at.toISOString() };
 }

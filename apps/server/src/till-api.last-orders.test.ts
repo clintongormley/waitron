@@ -277,3 +277,23 @@ it.each([
   await stop(v);
   expect(await read(v)).toEqual(nothing("14:30"));
 });
+
+it("moves menu-state's last-orders revision when a period's last orders change, not as time passes", async () => {
+  at("14:30");
+  const v = await lunchVenue();
+  const revision = async () => {
+    const answer = await sendAsTill(v, "GET", `/api/menu-state?zoneId=${v.zoneId}`);
+    expect(answer.status, JSON.stringify(answer.body)).toBe(200);
+    return (answer.body as { lastOrdersRevision?: unknown }).lastOrdersRevision;
+  };
+  const before = await revision();
+  expect(before).toEqual(expect.any(String));
+  at("14:31");
+  expect(await revision()).toBe(before);
+  await withTransaction(suite.db, (tx) =>
+    updateMenuPeriod(tx, v.lunch, {
+      lastOrders: [{ kind: "station", stationId: v.kitchen, minutes: -30 }],
+    }),
+  );
+  expect(await revision()).not.toBe(before);
+});

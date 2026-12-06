@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { effectiveOrderStart, type OrderStart } from "./zone-order-start.js";
 import { assertNoCounterTables } from "./counter-zone-tables.js";
 import { rangeSpanInDay } from "./service-day.js";
@@ -40,6 +41,7 @@ import {
   type ServedMenu,
 } from "@waitron/menu";
 import type {
+  LastOrderRun,
   LateSendMark,
   LineContextColumns,
   LineContextInput,
@@ -1136,12 +1138,14 @@ export async function menuState(
       menus: [],
       unavailable: { products: [], optionLabels: [] },
       liveFields: NO_LIVE_FIELDS,
+      lastOrdersRevision: lastOrdersRevision([]),
     };
   const { service, zoneOpen, closedZoneName } = await zoneServiceState(
     tx,
     zoneId,
     zone.departmentId,
     at,
+    "always",
   );
   const published = await zoneLiveDocuments(tx, zoneId);
   const ended = new Map(service.endedMenus.map((menu) => [menu.menuId, menu.periodName]));
@@ -1167,7 +1171,12 @@ export async function menuState(
       endedPeriodName: ended.get(menuId) ?? null,
     })),
     ...live,
+    lastOrdersRevision: lastOrdersRevision(service.lastOrders?.runs ?? []),
   };
+}
+
+function lastOrdersRevision(runs: readonly LastOrderRun[]): string {
+  return createHash("sha256").update(JSON.stringify(runs)).digest("hex");
 }
 
 /**
@@ -1610,9 +1619,18 @@ export async function readZoneClosingStates(
 
 /** The department's service and the zone's own closure state at `at`, sharing one clock and
  *  one day plan between them. */
-async function zoneServiceState(tx: Transaction, zoneId: string, departmentId: string, at: Date) {
+async function zoneServiceState(
+  tx: Transaction,
+  zoneId: string,
+  departmentId: string,
+  at: Date,
+  lastOrders?: "always",
+) {
   const prepared = await readServiceDayPlan(tx, at);
-  const service = await resolveDepartmentService(tx, departmentId, at, prepared);
+  const service = await resolveDepartmentService(tx, departmentId, at, {
+    ...prepared,
+    ...(lastOrders === undefined ? {} : { lastOrders }),
+  });
   const zoneDay = await zoneClosureDays(tx, [zoneId], at, prepared);
   const zoneOpen = !closedZoneIdsIn(zoneDay).has(zoneId);
   return {
