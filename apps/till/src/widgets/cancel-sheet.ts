@@ -1,0 +1,365 @@
+import { LitElement, css, html, nothing, type PropertyValues } from "lit";
+import { customElement, property, state } from "lit/decorators.js";
+import { formatMoney } from "@waitron/shared";
+import { baseStyles } from "@waitron/ui";
+import "@waitron/ui/src/components/wt-answer-row.js";
+import "@waitron/ui/src/components/wt-count-row.js";
+import "@waitron/ui/src/components/wt-step-sheet.js";
+import type { AdjustmentReason } from "../api/payments-api.js";
+import type { CancellationRead } from "../api/line-cancel-types.js";
+import type { StringKey } from "../i18n/strings.js";
+import { currentLocale, t } from "../i18n/t.js";
+import type { CancelBelowPaidView } from "../state/cancel-below-paid.js";
+import {
+  cancelAnswers,
+  cancelCanRefund,
+  cancelFreeServed,
+  cancelQuantityValue,
+  cancelRemaining,
+  consentKey,
+  type CancelAnswer,
+  type CancelAnswerFacts,
+  type CancelItemChoice,
+  type CancelPrice,
+} from "../state/cancel-answers.js";
+import { cancelBelowPaid, cancelBelowPaidStyles } from "./cancel-below-paid.js";
+import { quantityText, trimQuantity } from "./dish-format.js";
+import { voidReasons } from "./reason-picker.js";
+import { fewWordsStep, fewWordsStyles, reasonStep, reasonStepHeading } from "./reason-steps.js";
+
+type Step =
+  | { kind: "answers" }
+  | { kind: "reasons"; answer: CancelAnswer }
+  | { kind: "few-words"; answer: CancelAnswer; reason: AdjustmentReason };
+
+/** Cancel… for one sent dish, as a step sheet: how many, "Has the kitchen started it?" where a paid
+ * dish has to be asked first, the answers, then the reason where the answer takes one. One tap on an
+ * answer that takes no reason, on a reason or on No reason sends `cancel-item-choice`. */
+@customElement("till-cancel-sheet")
+export class TillCancelSheet extends LitElement {
+  static override styles = [
+    baseStyles,
+    cancelBelowPaidStyles,
+    fewWordsStyles,
+    css`
+      p {
+        margin: 0;
+        overflow-wrap: anywhere;
+      }
+      .below-paid {
+        padding: var(--wt-space-2) var(--wt-menu-row-padding-start);
+      }
+    `,
+  ];
+  @property() name = "";
+  @property() lineId = "";
+  /** Every portion line of the row the till shows as one, `lineId` among them; absent on a single
+   * line. */
+  @property({ attribute: false }) lineIds: string[] | undefined = undefined;
+  @property({ type: Number }) unitPrecision: number | null = 0;
+  @property({ attribute: false }) consent: CancellationRead | null = null;
+  @property({ type: Boolean }) refundAvailable = false;
+  @property({ type: Boolean }) refundAtTill = false;
+  @property({ attribute: false }) reasons: AdjustmentReason[] | null = null;
+  @property({ type: Boolean }) reasonsLoading = false;
+  @property({ type: Boolean }) busy = false;
+  @property() refusal = "";
+  @property({ attribute: false }) refusalField: "quantity" | "reason" | "note" | null = null;
+  /** The cancel would leave the bill below what was paid, while a discount it lists still stands. */
+  @property({ attribute: false }) belowPaid: CancelBelowPaidView | null = null;
+  @property({ type: Boolean }) counter = false;
+  /** Staff already said, on the till, that the kitchen has started the dish. */
+  @property({ type: Boolean }) preparationStarted = false;
+  /** What the bill holds for the dish; no amounts without it. */
+  @property({ attribute: false }) price: CancelPrice | undefined = undefined;
+  /** The bill's held discounts. */
+  @property({ attribute: false }) discounts: CancelAnswerFacts["discounts"] = [];
+  @property({ attribute: false }) setMenuDishes: ReadonlyMap<string, unknown> = new Map();
+  /** What Back is named for, on the answers; no Back there without it. */
+  @property({ attribute: "back-label" }) backLabel = "";
+  /** The control whose menu sheet this sheet continues, as `wt-step-sheet`'s. */
+  @property({ attribute: false }) anchor: Element | null = null;
+  @state() private step: Step = { kind: "answers" };
+  @state() private quantity = "";
+  @state() private started: boolean | null = null;
+  @state() private note = "";
+  @state() private sending = false;
+  /** The row the box is answering for. */
+  @state() private tapped: string | null = null;
+  @state() private shownRefusal = "";
+  #key?: string;
+
+  #busy(): boolean {
+    return this.busy || this.sending;
+  }
+  #facts(): CancelAnswerFacts {
+    return {
+      lineId: this.lineId,
+      lineIds: this.lineIds,
+      unitPrecision: this.unitPrecision,
+      consent: this.consent,
+      refundAvailable: this.refundAvailable,
+      preparationStarted: this.preparationStarted,
+      price: this.price,
+      discounts: this.discounts,
+      setMenuDishes: this.setMenuDishes,
+    };
+  }
+  #answers() {
+    return cancelAnswers(this.#facts(), {
+      quantity: this.quantity,
+      preparationStarted: this.started,
+    });
+  }
+  #paid(): boolean {
+    return this.consent?.context.billStatus === "settled";
+  }
+
+  override willUpdate(changed: PropertyValues<this>): void {
+    if (changed.has("refusal")) {
+      this.shownRefusal = this.refusal;
+      this.sending = false;
+    }
+    if (changed.has("busy") && !this.busy) this.sending = false;
+    if (!this.#busy()) this.tapped = null;
+    const key = JSON.stringify([
+      this.lineId,
+      this.preparationStarted,
+      this.lineIds ?? null,
+      this.unitPrecision,
+      consentKey(this.consent),
+    ]);
+    if (key !== this.#key) {
+      this.#key = key;
+      const remaining = cancelRemaining(this.#facts());
+      this.quantity = this.unitPrecision === 0 ? trimQuantity(remaining) : remaining;
+      this.started = this.preparationStarted ? true : null;
+      this.step = { kind: "answers" };
+      this.note = "";
+      this.sending = false;
+      this.tapped = null;
+    }
+  }
+
+  #emit(name: string): void {
+    this.dispatchEvent(new CustomEvent(name, { detail: {}, bubbles: true, composed: true }));
+  }
+  #requestReasons(): void {
+    if (this.reasons === null && !this.reasonsLoading) this.#emit("cancel-item-reasons");
+  }
+  #send(row: string, answer: CancelAnswer, reason?: AdjustmentReason, note?: string): void {
+    if (this.#busy()) return;
+    this.sending = true;
+    this.tapped = row;
+    this.shownRefusal = "";
+    this.dispatchEvent(
+      new CustomEvent<CancelItemChoice>("cancel-item-choice", {
+        detail: {
+          ...answer.choice,
+          consent: structuredClone(this.consent!),
+          ...(reason === undefined ? {} : { reasonId: reason.id }),
+          ...(note === undefined ? {} : { note }),
+        },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  }
+  #pickAnswer(answer: CancelAnswer, row: string): void {
+    if (this.#busy()) return;
+    if (answer.reason === "none") {
+      this.#send(row, answer);
+      return;
+    }
+    this.step = { kind: "reasons", answer };
+    this.#requestReasons();
+  }
+  #pickReason(answer: CancelAnswer, reason: AdjustmentReason | null): void {
+    if (this.#busy()) return;
+    if (reason === null) this.#send("no-reason", answer);
+    else if (reason.noteRequired) {
+      this.note = "";
+      this.step = { kind: "few-words", answer, reason };
+    } else this.#send(`reason-${reason.id}`, answer, reason);
+  }
+  #back(): void {
+    if (this.#busy()) return;
+    const step = this.step;
+    if (step.kind === "answers") this.#emit("cancel-item-back");
+    else if (step.kind === "reasons") this.step = { kind: "answers" };
+    else this.step = { kind: "reasons", answer: step.answer };
+  }
+  #dismiss(): void {
+    if (!this.#busy()) this.#emit("cancel-item-close");
+  }
+
+  #answerLabel(answer: CancelAnswer): string {
+    if (answer.choice.outcome !== "refund") return t(answer.words as StringKey);
+    const amount = answer.amount === undefined ? "" : formatMoney(answer.amount, currentLocale());
+    return t(answer.words as StringKey)
+      .replace("{amount}", () => amount)
+      .trim();
+  }
+  #answerAmount(answer: CancelAnswer): string {
+    if (answer.amount === undefined || answer.choice.outcome === "refund") return "";
+    const money = formatMoney(answer.amount, currentLocale());
+    return answer.choice.outcome === "remove_charge" ? `−${money}` : money;
+  }
+  #named(key: "cancel.answer_back" | "cancel.confirm", answer: string): string {
+    return t(key)
+      .replace("{answer}", () => answer)
+      .replace("{n}", () => quantityText(cancelQuantityValue(this.quantity)))
+      .replace("{dish}", () => this.name);
+  }
+
+  #quantityLine() {
+    const remaining = cancelRemaining(this.#facts());
+    if (this.unitPrecision !== 0)
+      return html`<p data-sheet-message data-whole-quantity>
+        ${t("adjust.quantity")}: ${quantityText(remaining)}
+      </p>`;
+    if (Number(remaining) <= 1) return nothing;
+    return html`<wt-count-row
+      .label=${t("adjust.quantity")}
+      .value=${Number(this.quantity)}
+      .min=${1}
+      .max=${Number(remaining)}
+      .decreaseLabel=${(label: string) => t("action.decrease").replace("{label}", () => label)}
+      .increaseLabel=${(label: string) => t("action.increase").replace("{label}", () => label)}
+      @wt-count-change=${(event: CustomEvent<{ value: number }>) => {
+        if (!this.#busy()) this.quantity = String(event.detail.value);
+      }}
+    ></wt-count-row>`;
+  }
+  #answersStep() {
+    const { asksStarted, answers } = this.#answers();
+    const busy = this.#busy();
+    const facts = this.#facts();
+    const paid = this.#paid();
+    const question = asksStarted && paid;
+    return html`${this.#quantityLine()}${
+      question
+        ? html`<p data-sheet-question>${t("table.change_ask")}</p>
+            ${([false, true] as const).map(
+              (started) =>
+                html`<wt-answer-row
+                  data-started=${started ? "yes" : "no"}
+                  label=${t(started ? "table.sent_started" : "table.sent_not_started")}
+                  @click=${() => {
+                    if (!this.#busy()) this.started = started;
+                  }}
+                ></wt-answer-row>`,
+            )}`
+        : answers.length === 0
+          ? html`<p data-sheet-message data-unavailable>${t("cancel_item.unavailable")}</p>`
+          : answers.map((answer, index) => {
+              const row = `answer-${index}`;
+              const free = answer.free ?? [];
+              return html`<wt-answer-row
+                data-answer=${answer.words}
+                label=${this.#answerLabel(answer)}
+                description=${
+                  free.length > 0
+                    ? t("cancel_item.with_free").replace("{dishes}", () =>
+                        free
+                          .map((item) => `${quantityText(item.quantity)} × ${item.name}`)
+                          .join(", "),
+                      )
+                    : answer.does === null
+                      ? ""
+                      : t(answer.does as StringKey)
+                }
+                amount=${this.#answerAmount(answer)}
+                ?busy=${busy && this.tapped === row}
+                @click=${() => this.#pickAnswer(answer, row)}
+              ></wt-answer-row>`;
+            })
+    }${
+      paid &&
+      !question &&
+      cancelCanRefund(facts) &&
+      cancelFreeServed(facts, { quantity: this.quantity })
+        ? html`<p data-sheet-message data-free-served>${t("cancel_item.free_served")}</p>`
+        : nothing
+    }${
+      paid && this.refundAtTill
+        ? html`<p data-sheet-message data-refund-at-till>${t("cancel_item.refund_at_till")}</p>`
+        : nothing
+    }${cancelBelowPaid(this.belowPaid, this.counter)}`;
+  }
+
+  override render() {
+    const step = this.step;
+    const busy = this.#busy();
+    const heading =
+      step.kind === "answers"
+        ? t("table.cancel_line")
+        : step.kind === "reasons"
+          ? reasonStepHeading(step.answer.reason === "required" ? "required" : "optional")
+          : t("cancel.few_words");
+    const backLabel =
+      step.kind === "answers"
+        ? this.backLabel
+        : this.#named(
+            "cancel.answer_back",
+            step.kind === "reasons" ? this.#answerLabel(step.answer) : step.reason.name,
+          );
+    return html`<wt-step-sheet
+      open
+      .anchor=${this.anchor}
+      heading=${heading}
+      back-label=${backLabel}
+      ?busy=${busy}
+      message=${this.shownRefusal}
+      message-tone="danger"
+      @wt-step-sheet-back=${(event: Event) => {
+        event.stopPropagation();
+        this.#back();
+      }}
+      @wt-step-sheet-dismiss=${(event: Event) => {
+        event.stopPropagation();
+        this.#dismiss();
+      }}
+      >${
+        step.kind === "answers"
+          ? this.#answersStep()
+          : step.kind === "reasons"
+            ? reasonStep({
+                reasons: this.reasons === null ? null : voidReasons(this.reasons),
+                loading: this.reasonsLoading,
+                need: step.answer.reason === "required" ? "required" : "optional",
+                sending:
+                  busy && this.tapped?.startsWith("reason-")
+                    ? { reasonId: this.tapped.slice("reason-".length) }
+                    : busy && this.tapped === "no-reason"
+                      ? { reasonId: null }
+                      : null,
+                pick: (reason) => this.#pickReason(step.answer, reason),
+                retry: () => {
+                  if (busy) return;
+                  this.shownRefusal = "";
+                  this.#requestReasons();
+                },
+              })
+            : fewWordsStep({
+                note: this.note,
+                confirm:
+                  step.answer.choice.outcome === "refund"
+                    ? this.#answerLabel(step.answer)
+                    : this.#named("cancel.confirm", ""),
+                busy: busy && this.tapped === "few-words",
+                input: (note) => {
+                  if (!this.#busy()) this.note = note;
+                },
+                send: (note) => this.#send("few-words", step.answer, step.reason, note),
+              })
+      }</wt-step-sheet
+    >`;
+  }
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    "till-cancel-sheet": TillCancelSheet;
+  }
+}

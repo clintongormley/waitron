@@ -1,0 +1,362 @@
+import { afterEach, beforeEach, expect, it } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import type { AdjustmentReason } from "../api/payments-api.js";
+import type { CancellationRead } from "../api/line-cancel-types.js";
+import type { CancelItemChoice } from "../state/cancel-answers.js";
+import { setLocale, t } from "../i18n/t.js";
+import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import type { TillCancelSheet } from "./cancel-sheet.js";
+import "./cancel-sheet.js";
+
+beforeEach(() => setLocale("en"));
+afterEach(() => {
+  cleanupWidgets();
+  setLocale("en");
+});
+
+const reason = (id: string, name: string, noteRequired = false): AdjustmentReason => ({
+  id,
+  name,
+  actions: ["cancel"],
+  noteRequired,
+  maxPercentBp: null,
+  maxAmount: null,
+  kind: "void",
+});
+const house = reason("house", "House");
+const other = reason("other", "Other", true);
+const discountOnly: AdjustmentReason = { ...reason("comp", "Comp"), actions: ["discount_percent"] };
+
+function consent(
+  status: "open" | "settled" = "open",
+  stage: "not_started" | "started" = "not_started",
+  fired = true,
+): CancellationRead {
+  return {
+    billId: "bill",
+    revision: 4,
+    billRevision: 2,
+    context: {
+      billStatus: status,
+      stage,
+      components: [
+        {
+          id: "ticket",
+          lineId: "dish",
+          state: stage === "started" ? "preparing" : "queued",
+          firedAt: fired ? "2026-10-19T10:00:00Z" : null,
+          requestedAt: null,
+          stationId: "station-1",
+          quantity: "3.000",
+          kitchenQuantity: "3.000",
+          servedQuantity: "0.000",
+          cancelledQuantity: "0.000",
+        },
+      ],
+    },
+  };
+}
+function paid(): CancellationRead {
+  return {
+    ...consent("settled", "started"),
+    saleId: "sale",
+    refundValue: { quantity: "3.000", gross: "10.00" },
+  };
+}
+
+async function mount(props: Partial<TillCancelSheet> = {}) {
+  const { el } = await mountWidget<TillCancelSheet>("till-cancel-sheet", {
+    lineId: "dish",
+    name: "Croquetas",
+    consent: consent(),
+    reasons: [house, other, discountOnly],
+    ...props,
+  });
+  const calls: CancelItemChoice[] = [];
+  const events: string[] = [];
+  el.addEventListener("cancel-item-choice", (event) =>
+    calls.push((event as CustomEvent<CancelItemChoice>).detail),
+  );
+  for (const name of ["cancel-item-back", "cancel-item-close", "cancel-item-reasons"])
+    el.addEventListener(name, () => events.push(name));
+  return { el, calls, events };
+}
+const root = (el: TillCancelSheet) => el.shadowRoot!;
+const sheet = (el: TillCancelSheet) => root(el).querySelector("wt-step-sheet")!;
+const labels = (el: TillCancelSheet) =>
+  [...root(el).querySelectorAll("wt-answer-row")].map((row) => row.getAttribute("label"));
+async function settle(el: TillCancelSheet) {
+  await el.updateComplete;
+  await sheet(el).updateComplete;
+  await Promise.all(
+    [...root(el).querySelectorAll("wt-answer-row")].map((row) => row.updateComplete),
+  );
+}
+async function tap(el: TillCancelSheet, selector: string) {
+  await settle(el);
+  const control = root(el).querySelector<HTMLElement>(selector);
+  expect(control, selector).not.toBeNull();
+  await userEvent.click(page.elementLocator(control!));
+  await settle(el);
+}
+const answer = (words: string) => `[data-answer="${words}"]`;
+
+it("Not started yet sends the literal choice at once", async () => {
+  const read = consent();
+  const { el, calls } = await mount({ consent: read });
+  expect(sheet(el).heading).toBe(t("table.cancel_line"));
+  expect(labels(el)).toEqual([
+    t("table.sent_not_started"),
+    t("cancel.started_charge"),
+    t("cancel.started_no_charge"),
+  ]);
+  await tap(el, answer("table.sent_not_started"));
+  expect(calls).toEqual([
+    {
+      lineId: "dish",
+      quantity: "3",
+      outcome: "remove_charge",
+      preparationStarted: false,
+      consent: read,
+    },
+  ]);
+});
+
+it("each answer shows what it does to the bill", async () => {
+  const { el } = await mount();
+  const row = root(el).querySelector(answer("cancel.started_charge"))!;
+  expect(row.getAttribute("description")).toBe(t("cancel.started_charge_says"));
+  expect(row.getAttribute("amount")).toBe("€0.00");
+});
+
+it("Started, don't charge asks why, and a reason sends its id", async () => {
+  const read = consent();
+  const { el, calls } = await mount({ consent: read });
+  await tap(el, answer("cancel.started_no_charge"));
+  expect(calls).toEqual([]);
+  expect(sheet(el).heading).toBe(t("cancel.why"));
+  expect(sheet(el).backLabel).toBe(`${t("cancel.started_no_charge")} · 3 Croquetas`);
+  expect(labels(el)).toEqual(["House", "Other"]);
+  await tap(el, '[data-reason="house"]');
+  expect(calls).toEqual([
+    {
+      lineId: "dish",
+      quantity: "3",
+      outcome: "remove_charge",
+      preparationStarted: true,
+      reasonId: "house",
+      consent: read,
+    },
+  ]);
+});
+
+it("Started, still charge with No reason sends no reason", async () => {
+  const read = consent();
+  const { el, calls } = await mount({ consent: read });
+  await tap(el, answer("cancel.started_charge"));
+  expect(sheet(el).heading).toBe(t("cancel.why_optional"));
+  await tap(el, "[data-no-reason]");
+  expect(calls).toEqual([
+    {
+      lineId: "dish",
+      quantity: "3",
+      outcome: "keep_charge",
+      preparationStarted: true,
+      consent: read,
+    },
+  ]);
+});
+
+it("a reason needing a note steps to a few words, which sends the trimmed note", async () => {
+  const { el, calls } = await mount();
+  await tap(el, answer("cancel.started_no_charge"));
+  await tap(el, '[data-reason="other"]');
+  expect(calls).toEqual([]);
+  expect(sheet(el).heading).toBe(t("cancel.few_words"));
+  expect(sheet(el).backLabel).toBe("Other · 3 Croquetas");
+  const input = root(el).querySelector("wt-input")!;
+  input.dispatchEvent(
+    new CustomEvent("wt-change", { detail: { value: "  burnt  " }, bubbles: true, composed: true }),
+  );
+  await settle(el);
+  const button = root(el).querySelector("[data-few-words-confirm]")!;
+  expect(button.textContent!.trim()).toBe("Cancel 3 Croquetas");
+  await tap(el, "[data-few-words-confirm]");
+  expect(calls).toMatchObject([{ outcome: "remove_charge", reasonId: "other", note: "burnt" }]);
+});
+
+it("asks for the reasons when it steps to them before they have loaded", async () => {
+  const { el, events } = await mount({ reasons: null });
+  await tap(el, answer("cancel.started_charge"));
+  expect(events).toEqual(["cancel-item-reasons"]);
+  el.reasonsLoading = true;
+  await settle(el);
+  await tap(el, "[data-reasons-retry]");
+  expect(events).toEqual(["cancel-item-reasons"]);
+});
+
+it("Back from the reasons returns to the answers", async () => {
+  const { el, events } = await mount({ backLabel: "Croquetas" });
+  await tap(el, answer("cancel.started_charge"));
+  sheet(el).shadowRoot!.querySelector<HTMLElement>(".back")!.click();
+  await settle(el);
+  expect(sheet(el).heading).toBe(t("table.cancel_line"));
+  expect(sheet(el).backLabel).toBe("Croquetas");
+  expect(events).toEqual([]);
+});
+
+it("the refund row sends a refund with the free items when it takes all", async () => {
+  const read: CancellationRead = {
+    ...paid(),
+    withFree: [{ lineId: "water-1", name: "Water", quantity: "1.000", refundAmount: "1.67" }],
+  };
+  const { el, calls } = await mount({ consent: read, refundAvailable: true });
+  expect(labels(el)).toEqual([t("cancel_item.still_charge"), "Cancel and refund €11.67"]);
+  const row = root(el).querySelector(answer("cancel_item.refund"))!;
+  expect(row.getAttribute("description")).toBe("Comes back with it, given free: 1 × Water");
+  await tap(el, answer("cancel_item.refund"));
+  await tap(el, "[data-no-reason]");
+  expect(calls).toEqual([
+    { lineId: "dish", quantity: "3", outcome: "refund", withFree: ["water-1"], consent: read },
+  ]);
+});
+
+it("the count chosen in How many reaches the choice", async () => {
+  const { el, calls } = await mount();
+  const count = root(el).querySelector("wt-count-row")!;
+  await count.updateComplete;
+  const stepper = count.shadowRoot!.querySelector("wt-stepper")!;
+  await stepper.updateComplete;
+  await userEvent.click(
+    page.elementLocator(stepper.shadowRoot!.querySelector('button[data-step="-1"]')!),
+  );
+  await tap(el, answer("table.sent_not_started"));
+  expect(calls).toMatchObject([{ quantity: "2" }]);
+});
+
+it("a weighed dish shows its quantity as a line, not a count", async () => {
+  const read = consent();
+  read.context.components[0]!.quantity = "0.450";
+  read.context.components[0]!.kitchenQuantity = "0.450";
+  const { el } = await mount({ consent: read, unitPrecision: 3 });
+  expect(root(el).querySelector("wt-count-row")).toBeNull();
+  expect(root(el).querySelector("[data-whole-quantity]")!.textContent).toContain("0.45");
+});
+
+it("a paid dish fired and not started is asked first, keeping the answer through the refund", async () => {
+  const read = consent();
+  read.context.billStatus = "settled";
+  read.saleId = "sale";
+  read.refundValue = { quantity: "3.000", gross: "10.00" };
+  const { el, calls } = await mount({ consent: read, refundAvailable: true });
+  expect(root(el).querySelector("[data-sheet-question]")!.textContent).toBe(t("table.change_ask"));
+  expect(labels(el)).toEqual([t("table.sent_not_started"), t("table.sent_started")]);
+  await tap(el, '[data-started="no"]');
+  await tap(el, answer("cancel_item.refund"));
+  await tap(el, '[data-reason="house"]');
+  expect(calls).toEqual([
+    {
+      lineId: "dish",
+      quantity: "3",
+      outcome: "refund",
+      reasonId: "house",
+      preparationStarted: false,
+      consent: read,
+    },
+  ]);
+});
+
+it("the row being sent is busy, and no other tap counts", async () => {
+  const { el, calls } = await mount();
+  await tap(el, answer("table.sent_not_started"));
+  el.busy = true;
+  await settle(el);
+  expect(root(el).querySelector(answer("table.sent_not_started"))!.hasAttribute("busy")).toBe(true);
+  expect(root(el).querySelector(answer("cancel.started_charge"))!.hasAttribute("busy")).toBe(false);
+  await tap(el, answer("cancel.started_charge"));
+  expect(calls).toHaveLength(1);
+  expect(sheet(el).heading).toBe(t("table.cancel_line"));
+});
+
+it("while a reason is being sent, No reason sends nothing more", async () => {
+  const { el, calls } = await mount();
+  await tap(el, answer("cancel.started_charge"));
+  await tap(el, '[data-reason="house"]');
+  el.busy = true;
+  await settle(el);
+  expect(root(el).querySelector('[data-reason="house"]')!.hasAttribute("busy")).toBe(true);
+  await tap(el, "[data-no-reason]");
+  expect(calls).toMatchObject([{ reasonId: "house" }]);
+});
+
+it("a refusal shows as the sheet's alert on the step staff were at", async () => {
+  const { el } = await mount();
+  await tap(el, answer("cancel.started_no_charge"));
+  await tap(el, '[data-reason="house"]');
+  el.busy = true;
+  await settle(el);
+  el.busy = false;
+  el.refusal = "That reason can't be used for this.";
+  await settle(el);
+  expect(sheet(el).heading).toBe(t("cancel.why"));
+  expect(sheet(el).message).toBe("That reason can't be used for this.");
+  expect(sheet(el).messageTone).toBe("danger");
+  expect(root(el).querySelector('[data-reason="house"]')!.hasAttribute("busy")).toBe(false);
+});
+
+it("a changed read returns the sheet to the answers, drawn from it", async () => {
+  const { el } = await mount();
+  await tap(el, answer("cancel.started_no_charge"));
+  el.consent = { ...consent("open", "started"), revision: 5 };
+  await settle(el);
+  expect(sheet(el).heading).toBe(t("table.cancel_line"));
+  expect(labels(el)).toEqual([t("cancel.started_charge"), t("cancel.started_no_charge")]);
+});
+
+it("Back sends cancel-item-back, and there is no Back without its label", async () => {
+  const { el, events } = await mount({ backLabel: "Croquetas" });
+  await settle(el);
+  sheet(el).shadowRoot!.querySelector<HTMLElement>(".back")!.click();
+  expect(events).toEqual(["cancel-item-back"]);
+  const counter = await mount();
+  await settle(counter.el);
+  expect(sheet(counter.el).shadowRoot!.querySelector(".back")).toBeNull();
+});
+
+it("Escape sends cancel-item-close", async () => {
+  const { el, events } = await mount();
+  await settle(el);
+  await userEvent.keyboard("{Escape}");
+  expect(events).toEqual(["cancel-item-close"]);
+});
+
+it("Remove in the below-paid statement sends remove-discount", async () => {
+  const { el } = await mount({
+    belowPaid: {
+      sentence: "Cancelling it would leave the bill below what was paid.",
+      removals: [{ discountId: "d1", label: "Remove the 10% off", name: "10% off", removed: "x" }],
+      removing: null,
+    },
+  });
+  const removed: unknown[] = [];
+  el.addEventListener("remove-discount", (event) => removed.push((event as CustomEvent).detail));
+  await tap(el, '[data-cancel-discount-remove="d1"]');
+  expect(removed).toEqual([{ discountId: "d1", removed: "x", counter: false }]);
+});
+
+it("says when the money must be refunded at a till", async () => {
+  const { el } = await mount({ consent: paid(), refundAtTill: true });
+  expect(root(el).querySelector("[data-refund-at-till]")!.textContent).toBe(
+    t("cancel_item.refund_at_till"),
+  );
+});
+
+it("says when the dish cannot be cancelled here", async () => {
+  const read = consent();
+  read.context.components[0]!.cancelledQuantity = "3.000";
+  const { el } = await mount({ consent: read });
+  expect(root(el).querySelector("[data-unavailable]")!.textContent).toBe(
+    t("cancel_item.unavailable"),
+  );
+  expect(root(el).querySelector("wt-answer-row")).toBeNull();
+});

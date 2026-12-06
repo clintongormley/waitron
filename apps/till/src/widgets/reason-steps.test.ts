@@ -1,0 +1,182 @@
+import { html, render } from "lit";
+import { afterEach, beforeEach, expect, it } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import type { AdjustmentReason } from "../api/payments-api.js";
+import { setLocale, t } from "../i18n/t.js";
+import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import {
+  type FewWordsStepView,
+  type ReasonStepView,
+  fewWordsStep,
+  reasonStep,
+} from "./reason-steps.js";
+
+beforeEach(() => setLocale("en"));
+afterEach(() => {
+  cleanupWidgets();
+  setLocale("en");
+});
+
+const reason = (id: string, name: string, noteRequired = false): AdjustmentReason => ({
+  id,
+  name,
+  actions: ["cancel"],
+  noteRequired,
+  maxPercentBp: null,
+  maxAmount: null,
+  kind: "void",
+});
+const house = reason("house", "House");
+const other = reason("other", "Other", true);
+
+async function draw(template: unknown): Promise<HTMLElement> {
+  const { host } = await mountWidget<HTMLDivElement>("div", {});
+  render(html`${template}`, host);
+  await Promise.all(
+    [...host.querySelectorAll("wt-answer-row, wt-input, wt-button")].map(
+      (el) => (el as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete,
+    ),
+  );
+  return host;
+}
+
+function reasons(over: Partial<ReasonStepView> = {}) {
+  const picked: (AdjustmentReason | null)[] = [];
+  let retried = 0;
+  const view: ReasonStepView = {
+    reasons: [house, other],
+    loading: false,
+    need: "optional",
+    sending: null,
+    pick: (chosen) => picked.push(chosen),
+    retry: () => (retried += 1),
+    ...over,
+  };
+  return { view, picked, retried: () => retried };
+}
+
+const rows = (host: HTMLElement) =>
+  [...host.querySelectorAll("wt-answer-row")].map((row) => row.getAttribute("label"));
+
+async function tap(host: HTMLElement, selector: string) {
+  const row = host.querySelector<HTMLElement>(selector);
+  expect(row).not.toBeNull();
+  await userEvent.click(page.elementLocator(row!));
+}
+
+it("the required step lists the reasons, with no No reason row", async () => {
+  const { view, picked } = reasons({ need: "required" });
+  const host = await draw(reasonStep(view));
+  expect(rows(host)).toEqual(["House", "Other"]);
+  expect(host.querySelector("[data-no-reason]")).toBeNull();
+  expect(host.textContent).not.toContain(t("adjust.no_reasons"));
+  await tap(host, '[data-reason="house"]');
+  expect(picked).toEqual([house]);
+});
+
+it("a reason that needs a note says it asks for a few words", async () => {
+  const host = await draw(reasonStep(reasons().view));
+  expect(host.querySelector('[data-reason="other"]')!.getAttribute("description")).toBe(
+    t("cancel.few_words"),
+  );
+  expect(host.querySelector('[data-reason="house"]')!.getAttribute("description")).toBe("");
+});
+
+it("the required step says no reason allows this when the list is empty", async () => {
+  const host = await draw(reasonStep(reasons({ need: "required", reasons: [] }).view));
+  expect(host.querySelector("[data-no-reasons]")!.textContent).toBe(t("adjust.no_reasons"));
+  expect(host.querySelector("wt-answer-row")).toBeNull();
+});
+
+it("the optional step never says no reason allows this, and ends with No reason", async () => {
+  const { view, picked } = reasons({ reasons: [] });
+  const host = await draw(reasonStep(view));
+  expect(host.querySelector("[data-no-reasons]")).toBeNull();
+  expect(rows(host)).toEqual([t("cancel.no_reason")]);
+  await tap(host, "[data-no-reason]");
+  expect(picked).toEqual([null]);
+});
+
+it("the optional step lists the reasons with No reason last", async () => {
+  const host = await draw(reasonStep(reasons().view));
+  expect(rows(host)).toEqual(["House", "Other", t("cancel.no_reason")]);
+});
+
+it("No reason can be tapped while the reasons are loading", async () => {
+  const { view, picked } = reasons({ reasons: null, loading: true });
+  const host = await draw(reasonStep(view));
+  const retry = host.querySelector("[data-reasons-retry]")!;
+  expect(retry.hasAttribute("busy")).toBe(true);
+  await tap(host, "[data-no-reason]");
+  expect(picked).toEqual([null]);
+});
+
+it("after a failed load, Retry asks again and No reason can still be tapped", async () => {
+  const { view, picked, retried } = reasons({ reasons: null, loading: false });
+  const host = await draw(reasonStep(view));
+  expect(host.querySelector("[data-reasons-retry]")!.getAttribute("label")).toBe(
+    t("find_page.retry"),
+  );
+  await tap(host, "[data-reasons-retry]");
+  expect(retried()).toBe(1);
+  await tap(host, "[data-no-reason]");
+  expect(picked).toEqual([null]);
+});
+
+it("the row being sent is busy, the others are not", async () => {
+  const host = await draw(reasonStep(reasons({ sending: { reasonId: "house" } }).view));
+  expect(host.querySelector('[data-reason="house"]')!.hasAttribute("busy")).toBe(true);
+  expect(host.querySelector('[data-reason="other"]')!.hasAttribute("busy")).toBe(false);
+  expect(host.querySelector("[data-no-reason]")!.hasAttribute("busy")).toBe(false);
+  const none = await draw(reasonStep(reasons({ sending: { reasonId: null } }).view));
+  expect(none.querySelector("[data-no-reason]")!.hasAttribute("busy")).toBe(true);
+});
+
+function fewWords(over: Partial<FewWordsStepView> = {}) {
+  const sent: string[] = [];
+  const typed: string[] = [];
+  const view: FewWordsStepView = {
+    note: "",
+    confirm: "Cancel 2 Croquettes",
+    busy: false,
+    input: (note) => typed.push(note),
+    send: (note) => sent.push(note),
+    ...over,
+  };
+  return { view, sent, typed };
+}
+
+it("the few-words step's button sends the trimmed note", async () => {
+  const { view, sent } = fewWords({ note: "  burnt on the pass  " });
+  const host = await draw(fewWordsStep(view));
+  const input = host.querySelector("wt-input")!;
+  expect(input.maxlength).toBe(500);
+  const button = host.querySelector("wt-button")!;
+  expect(button.textContent!.trim()).toBe("Cancel 2 Croquettes");
+  expect(button.getAttribute("variant")).toBe("danger");
+  await tap(host, "[data-few-words-confirm]");
+  expect(sent).toEqual(["burnt on the pass"]);
+});
+
+it("the few-words step's button cannot send a blank note", async () => {
+  const { view, sent } = fewWords({ note: "   " });
+  const host = await draw(fewWordsStep(view));
+  expect(host.querySelector("wt-button")!.disabled).toBe(true);
+  expect(sent).toEqual([]);
+});
+
+it("typing in the few-words step reports the note", async () => {
+  const { view, typed } = fewWords();
+  const host = await draw(fewWordsStep(view));
+  host
+    .querySelector("wt-input")!
+    .dispatchEvent(
+      new CustomEvent("wt-change", { detail: { value: "cold" }, bubbles: true, composed: true }),
+    );
+  expect(typed).toEqual(["cold"]);
+});
+
+it("the few-words step's button is loading while busy", async () => {
+  const host = await draw(fewWordsStep(fewWords({ note: "cold", busy: true }).view));
+  expect(host.querySelector("wt-button")!.loading).toBe(true);
+});

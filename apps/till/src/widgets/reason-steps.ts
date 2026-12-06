@@ -1,0 +1,113 @@
+import { css, html, nothing, type TemplateResult } from "lit";
+import { live } from "lit/directives/live.js";
+import type { AdjustmentReason } from "../api/payments-api.js";
+import { t } from "../i18n/t.js";
+import "@waitron/ui/src/components/wt-answer-row.js";
+import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-input.js";
+
+export const NOTE_MAX_LENGTH = 500;
+
+export interface ReasonStepView {
+  /** The reasons the action allows, already filtered by the caller; null until they have loaded. */
+  reasons: readonly AdjustmentReason[] | null;
+  loading: boolean;
+  /** An optional reason ends with No reason, which can be tapped before the reasons have loaded. */
+  need: "required" | "optional";
+  /** The row being sent: a reason's id, or null for No reason. */
+  sending: { reasonId: string | null } | null;
+  /** A reason, or null for No reason. */
+  pick: (reason: AdjustmentReason | null) => void;
+  retry: () => void;
+}
+
+/** The heading's words for the reason step. */
+export function reasonStepHeading(need: ReasonStepView["need"]): string {
+  return t(need === "required" ? "cancel.why" : "cancel.why_optional");
+}
+
+/** The reason step's rows, drawn inside a `wt-step-sheet`: one row per reason, then No reason when
+ * the reason is optional; Retry while the reasons are not loaded, busy while they load. */
+export function reasonStep(view: ReasonStepView): TemplateResult {
+  const sending = (reasonId: string | null) => view.sending?.reasonId === reasonId;
+  return html`${
+    view.need === "required" && view.reasons?.length === 0
+      ? html`<p data-sheet-message data-no-reasons>${t("adjust.no_reasons")}</p>`
+      : nothing
+  }${(view.reasons ?? []).map(
+    (reason) =>
+      html`<wt-answer-row
+        data-reason=${reason.id}
+        label=${reason.name}
+        description=${reason.noteRequired ? t("cancel.few_words") : ""}
+        ?busy=${sending(reason.id)}
+        @click=${() => view.pick(reason)}
+      ></wt-answer-row>`,
+  )}${
+    view.reasons === null
+      ? html`<wt-answer-row
+          data-reasons-retry
+          label=${t("find_page.retry")}
+          ?busy=${view.loading}
+          @click=${() => view.retry()}
+        ></wt-answer-row>`
+      : nothing
+  }${
+    view.need === "optional"
+      ? html`<wt-answer-row
+          data-no-reason
+          label=${t("cancel.no_reason")}
+          ?busy=${sending(null)}
+          @click=${() => view.pick(null)}
+        ></wt-answer-row>`
+      : nothing
+  }`;
+}
+
+export interface FewWordsStepView {
+  note: string;
+  /** The button's words. */
+  confirm: string;
+  busy: boolean;
+  input: (note: string) => void;
+  /** Gets the note trimmed. */
+  send: (note: string) => void;
+}
+
+/** The few-words step, drawn inside a `wt-step-sheet`: the note and one danger button. */
+export function fewWordsStep(view: FewWordsStepView): TemplateResult {
+  const note = view.note.trim();
+  return html`<div class="few-words">
+    <wt-input
+      name="note"
+      required
+      autocomplete="off"
+      .label=${t("adjust.note")}
+      .maxlength=${NOTE_MAX_LENGTH}
+      .value=${live(view.note)}
+      .disabled=${view.busy}
+      @wt-change=${(event: CustomEvent<{ value: string }>) => {
+        event.stopPropagation();
+        view.input(event.detail.value);
+      }}
+    ></wt-input>
+    <wt-button
+      data-few-words-confirm
+      variant="danger"
+      .disabled=${note === ""}
+      .loading=${view.busy}
+      @click=${() => {
+        if (note !== "" && !view.busy) view.send(note);
+      }}
+      >${view.confirm}</wt-button
+    >
+  </div>`;
+}
+
+export const fewWordsStyles = css`
+  .few-words {
+    display: grid;
+    gap: var(--wt-space-3);
+    padding: var(--wt-space-2) var(--wt-menu-row-padding-start);
+  }
+`;
