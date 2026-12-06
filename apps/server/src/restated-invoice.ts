@@ -29,6 +29,9 @@ export interface RestatedInvoice {
    * version whose give-back named no dish (`invoice_corrections.line_ids` null) puts all it filed
    * here. */
   reductions: { rate: Decimal; gross: Decimal; base: Decimal; tax: Decimal }[];
+  /** The deduction lines a version reversed whole, which the corrected bill no longer takes off;
+   * their rows stay in `rows`, with nothing given back. */
+  backedOut: string[];
   total: Decimal;
   vatBreakdown: VatBreakdownLine[];
 }
@@ -122,6 +125,10 @@ export async function readRestatedInvoice(
         ).map((row) => row.id),
   );
 
+  const deductions = new Set(
+    lines.filter((line) => line.advanceRole === "deduction").map((line) => line.id),
+  );
+  const reversed = new Set<string>();
   const taken = new Map<string, { sold: number; part: number; base: number }>();
   const reduced = new Map<number, { gross: number; base: number }>();
   for (const corrective of counted) {
@@ -141,10 +148,17 @@ export async function readRestatedInvoice(
         -base,
       );
     }
+    // A row reversing a deduction line counts against that line whatever the give-back named.
+    for (const row of own) {
+      if (row.correctsLineId === null || !deductions.has(row.correctsLineId)) continue;
+      const gross = decimalToCents(grosses.get(row.id)!);
+      reduce(row.vatRate, gross, row.lineTotal);
+      reversed.add(row.correctsLineId);
+    }
     if (namedNoDish.has(corrective.id)) continue;
     for (const row of own) {
+      if (row.correctsLineId === null || deductions.has(row.correctsLineId)) continue;
       const gross = decimalToCents(grosses.get(row.id)!);
-      if (row.correctsLineId === null) continue;
       reduce(row.vatRate, gross, row.lineTotal);
       if (grossOf.has(row.correctsLineId)) {
         // A give-back on a divided set menu's dish takes the share first and stores what it took.
@@ -162,7 +176,13 @@ export async function readRestatedInvoice(
   }
 
   let remaining = 0;
+  const backedOut: string[] = [];
   const rows = lines.map((line) => {
+    // The total check below refuses a deduction line reversed other than whole.
+    if (reversed.has(line.id)) {
+      backedOut.push(line.id);
+      return { line, discount: ZERO, setMenuPartTaken: ZERO, baseTaken: ZERO };
+    }
     const gross = decimalToCents(grossOf.get(line.id)!);
     const share = Math.max(line.setMenuPart ?? 0, 0);
     const { sold, part, base } = taken.get(line.id) ?? { sold: 0, part: 0, base: 0 };
@@ -194,6 +214,7 @@ export async function readRestatedInvoice(
   return {
     rows,
     reductions,
+    backedOut,
     total: centsToDecimal(sale.restatedTotal),
     vatBreakdown: sale.restatedVatBreakdown.map((group) => ({
       rate: decimal(group.rate),
@@ -202,6 +223,8 @@ export async function readRestatedInvoice(
     })),
   };
 }
+
+const ZERO = centsToDecimal(0);
 
 function clamp(cents: number, most: number): number {
   return Math.min(Math.max(cents, 0), most);

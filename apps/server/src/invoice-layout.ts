@@ -26,6 +26,7 @@ import {
 import { cardEntryLabel, cardName } from "./card-details.js";
 import { receiptDateTime, receiptDay } from "./receipt-dates.js";
 import {
+  backsOutText,
   CONTACT_SEPARATOR,
   receiptFacts,
   type ReceiptDocumentInput,
@@ -282,7 +283,7 @@ export function layoutInvoiceHeader(
     bodyLines(wrapInvoiceText(`${heading} ${dated(corrects)}`, TEXT_WIDTH, BODY_SIZE), MARGIN);
     // Invoicing regulation art. 15.5: a correction marked `inFull` states the rectification's amount.
     if (corrects.inFull) {
-      const amount = `${labels.rectificationAmount}: ${formatMoney(corrects.rectificationAmount ?? "0.00", locale)}`;
+      const amount = `${labels.rectificationAmount}: ${formatMoney(corrects.rectificationAmount ?? "0.00", locale)}${corrects.backsOut ? ` ${backsOutText(corrects.backsOut, labels, locale)}` : ""}`;
       bodyLines(wrapInvoiceText(amount, TEXT_WIDTH, BODY_SIZE), MARGIN);
     }
     y += GAP;

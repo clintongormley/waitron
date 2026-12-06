@@ -59,7 +59,8 @@ export async function readVersionLines<Lines extends { lines: TillSaleLine[] }>(
  * off it as a discount beneath it, a full one when nothing is left of its price. What was given
  * back off divided set menus' shares prints on the set menus' own rows, shared over them by
  * core's `setMenuPartsLeft`. A full
- * invoice's lines state filed figures instead (`filedAfter`).
+ * invoice's lines state filed figures instead (`filedAfter`). An advance a version backed out is
+ * left off.
  */
 function withRestatedDiscounts(
   lines: readonly TillSaleLine[],
@@ -75,9 +76,14 @@ function withRestatedDiscounts(
     dish.setMenuRole === "set_menu" && dish.setMenuPart !== null && dish.setMenuPart < 0
       ? centsToDecimal(partsLeft.get(dish.id)! - dish.setMenuPart)
       : ZERO;
-  return lines.map((line, i) => {
+  // The advances follow the dishes in the order of their deduction lines.
+  const deductions = restated.rows.filter((row) => row.line.advanceRole === "deduction");
+  const backedOut = new Set(restated.backedOut);
+  return lines.flatMap((line, i) => {
     const dish = dishes[i];
-    if (dish === undefined) return line;
+    if (dish === undefined) {
+      return backedOut.has(deductions[i - dishes.length]!.line.id) ? [] : [line];
+    }
     const row = rows.get(dish.id);
     if (line.net !== undefined) return row === undefined ? line : filedAfter(line, line.net, row);
     const off = addDecimal(row?.discount ?? ZERO, shareTaken(dish));

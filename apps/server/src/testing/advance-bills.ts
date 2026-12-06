@@ -42,6 +42,9 @@ const DISHES: {
   { name: "Seafood platter", price: "30.05", takeawayVatRate: "10.00" },
   { name: "Wine case", price: "80.00", takeawayVatRate: "21.00" },
   { name: "Grill for two", price: "72.00", takeawayVatRate: "10.00" },
+  { name: "Burger", price: "16.50", takeawayVatRate: "10.00" },
+  { name: "Salad", price: "11.00", takeawayVatRate: "10.00" },
+  { name: "Bottle of wine", price: "22.00", takeawayVatRate: "21.00" },
 ];
 
 export const spanish = receiptLabelsFor("es-ES");

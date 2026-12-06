@@ -35,7 +35,12 @@ import {
 } from "./receipt-figures.js";
 import { receiptDayNumeric } from "./receipt-dates.js";
 import { formatAmount, formatVatRate } from "./receipt-money.js";
-import { printsAsFullInvoice, type DatedInvoice, type OneLine } from "./invoice-typing.js";
+import {
+  printsAsFullInvoice,
+  type BacksOut,
+  type DatedInvoice,
+  type OneLine,
+} from "./invoice-typing.js";
 import {
   groupByParent,
   isCoveredDish,
@@ -188,7 +193,12 @@ export type ReceiptFacts = ReceiptFigures & {
     takeAway: boolean;
     duplicate: boolean;
   };
-  corrects?: DatedInvoice & { inFull: boolean; rectificationAmount?: string; oneLine?: OneLine };
+  corrects?: DatedInvoice & {
+    inFull: boolean;
+    rectificationAmount?: string;
+    backsOut?: BacksOut;
+    oneLine?: OneLine;
+  };
   /** On a full invoice made from a receipt (`sale_reissues`), and on the credit cancelling that
    * receipt: what stood for the receipt when both were issued, its replacement if one was already
    * recorded, else the receipt. */
@@ -650,6 +660,19 @@ export function receiptFigures(input: ReceiptDocumentInput): ReceiptFigures {
   };
 }
 
+/** What a restatement's amount line adds in brackets when it backed advances out:
+ * "(reduction -55.00; payment on account S/90 no longer taken off +22.00)". */
+export function backsOutText(backsOut: BacksOut, labels: ReceiptLabels, locale: string): string {
+  const parts = [
+    `${labels.reduction.toLocaleLowerCase(locale)} ${formatAmount(backsOut.reduction, locale)}`,
+    ...backsOut.advances.map(
+      ({ invoiceNumber, amount }) =>
+        `${labels.advanceNoLongerTakenOff.replace("{number}", invoiceNumber)} +${formatAmount(amount, locale)}`,
+    ),
+  ];
+  return `(${parts.join("; ")})`;
+}
+
 /** The trading name a receipt prints above the legal name; undefined when it prints none. */
 export function printedTradingName(
   header: ReceiptDocumentInput["receiptHeader"],
@@ -713,6 +736,7 @@ export function receiptFacts(input: ReceiptDocumentInput): ReceiptFacts {
             ...(corrects.rectificationAmount === undefined
               ? {}
               : { rectificationAmount: corrects.rectificationAmount }),
+            ...(corrects.backsOut === undefined ? {} : { backsOut: corrects.backsOut }),
             ...(corrects.oneLine === undefined ? {} : { oneLine: corrects.oneLine }),
           },
         }),
