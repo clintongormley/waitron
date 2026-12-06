@@ -2,20 +2,22 @@ import { LitElement, css, html, type PropertyValues } from "lit";
 import { live } from "lit/directives/live.js";
 import { customElement, property, state } from "lit/decorators.js";
 import { trackDialog } from "./track-dialog.js";
-import {
-  baseStyles,
-  focusFirstInvalid,
-  submitOnEnter,
-  draftScopeFor,
-  saveActionState,
-} from "@waitron/ui";
+import { baseStyles, focusFirstInvalid, draftScopeFor, saveActionState } from "@waitron/ui";
 import type { WtDialog, DraftScope, LeaveCoordinator, LeaveReason } from "@waitron/ui";
 import { formMessage, formMessageStyles } from "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
-import "@waitron/ui/src/components/wt-input.js";
+import { MAX_GUEST_COUNT } from "@waitron/shared";
 import { parseGuestCount, sameGuestCount } from "./guest-count.js";
+import {
+  countOf,
+  decreaseLabel,
+  focusCountRow,
+  increaseLabel,
+  submitCountOnEnter,
+  textOf,
+} from "./count-row.js";
 import { t } from "../i18n/t.js";
 
 export interface PartyGuestsDetail {
@@ -108,7 +110,7 @@ export class TillPartyGuestsDialog extends LitElement {
 
   override async firstUpdated(): Promise<void> {
     await this.renderRoot.querySelector<WtDialog>("wt-dialog")!.updateComplete;
-    this.renderRoot.querySelector<HTMLElement>("wt-input")!.focus();
+    await focusCountRow(this.renderRoot.querySelector("wt-count-row")!);
   }
 
   #invalid(): boolean {
@@ -120,10 +122,10 @@ export class TillPartyGuestsDialog extends LitElement {
     return this.refusal;
   }
 
-  #onInput(event: CustomEvent<{ value: string }>): void {
+  #onCount(event: CustomEvent<{ value: number | null }>): void {
     event.stopPropagation();
     if (!this.isConnected || !this.active) return;
-    this.value = event.detail.value;
+    this.value = textOf(event.detail.value);
     this.#scope?.changed();
     this.refusal = "";
   }
@@ -184,19 +186,24 @@ export class TillPartyGuestsDialog extends LitElement {
           @wt-back=${() => void this.renderRoot.querySelector("wt-dialog")!.requestClose("navigation")}
         ></wt-top-bar>
         <div class="fields">
-          <wt-input
+          <wt-count-row
             name="guestCount"
-            autocomplete="off"
+            clearable
+            .min=${1}
+            .max=${MAX_GUEST_COUNT}
             .label=${t("seat.guest_count")}
-            .value=${live(this.value)}
+            .decreaseLabel=${decreaseLabel}
+            .increaseLabel=${increaseLabel}
+            .value=${live(countOf(this.value))}
             .error=${error}
-            @wt-change=${(event: CustomEvent<{ value: string }>) => this.#onInput(event)}
+            @wt-count-change=${(event: CustomEvent<{ value: number | null }>) =>
+              this.#onCount(event)}
             @keydown=${(event: KeyboardEvent) =>
-              submitOnEnter(
+              submitCountOnEnter(
                 event,
                 this.shadowRoot!.querySelector<HTMLElement>("[data-guests-save]"),
               )}
-          ></wt-input>
+          ></wt-count-row>
         </div>
         <div slot="footer">
           ${formMessage(error === "" ? "" : t("form.fix_fields"))}

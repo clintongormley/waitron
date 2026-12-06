@@ -5,6 +5,7 @@ import { LeaveController } from "@waitron/ui";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
 import "./today-seats-dialog.js";
+import { countButton, countShown, stepCountTo } from "./count-row.test-helpers.js";
 import type { TillTodaySeatsDialog, TodaySeatsDetail } from "./today-seats-dialog.js";
 
 class TodaySeatsLeaveApp extends LitElement {
@@ -40,14 +41,13 @@ async function mount(props: Partial<TodaySeatsLeaveApp> = {}) {
   await form.shadowRoot!.querySelector("wt-dialog")!.updateComplete;
   return { app, form };
 }
-async function fill(form: TillTodaySeatsDialog, value: string) {
-  const field =
-    form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-number-stepper"]>("[name=seats]")!;
-  await field.updateComplete;
-  const input = field.shadowRoot!.querySelector<HTMLInputElement>("input")!;
-  await userEvent.fill(page.elementLocator(input), value);
+async function fill(form: TillTodaySeatsDialog, value: number) {
+  const row = form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-count-row"]>(
+    "wt-count-row[name=seats]",
+  )!;
+  await stepCountTo(row, value);
   await form.updateComplete;
-  return input;
+  return row;
 }
 function cancel(form: TillTodaySeatsDialog) {
   form.shadowRoot!.querySelector<HTMLElement>("[data-seats-cancel]")!.click();
@@ -67,14 +67,14 @@ function unload() {
 
 it("leaving with a changed number asks first", async () => {
   const { app, form } = await mount();
-  const input = await fill(form, "9");
+  const row = await fill(form, 9);
   await userEvent.keyboard("{Escape}");
   const q = await question(app);
   expect(q.open).toBe(true);
   expect(app.closes).toBe(0);
   q.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
   await expect.poll(() => q.open).toBe(false);
-  expect(input.value).toBe("9");
+  expect(countShown(row)).toBe("9");
   cancel(form);
   await question(app);
   q.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
@@ -86,9 +86,9 @@ it("leaving with a changed number asks first", async () => {
 
 it("leaving with the opened number closes without asking", async () => {
   const { app, form } = await mount();
-  await fill(form, "9");
+  await fill(form, 9);
   expect(unload()).toBe(true);
-  await fill(form, "6");
+  await fill(form, 6);
   expect(unload()).toBe(false);
   cancel(form);
   await expect.poll(() => app.closes).toBe(1);
@@ -97,7 +97,7 @@ it("leaving with the opened number closes without asking", async () => {
 
 it("a confirmed number is the new baseline", async () => {
   const { app, form } = await mount();
-  await fill(form, "9");
+  await fill(form, 9);
   form.shadowRoot!.querySelector<HTMLElement>("[data-seats-action]")!.click();
   expect(app.submitted).toEqual([{ seats: 9 }]);
   expect(unload()).toBe(false);
@@ -105,7 +105,7 @@ it("a confirmed number is the new baseline", async () => {
 
 it("disconnect aborts a leave decision; reconnect keeps the opened number as the baseline", async () => {
   const { app, form } = await mount();
-  const input = await fill(form, "9");
+  const row = await fill(form, 9);
   await userEvent.keyboard("{Escape}");
   const q = await question(app);
   expect(q.open).toBe(true);
@@ -117,29 +117,26 @@ it("disconnect aborts a leave decision; reconnect keeps the opened number as the
   expect(app.closes).toBe(0);
   app.shadowRoot!.appendChild(form);
   await form.updateComplete;
-  expect(input.value).toBe("9");
+  expect(countShown(row)).toBe("9");
   expect(unload()).toBe(true);
-  await fill(form, "6");
+  await fill(form, 6);
   expect(unload()).toBe(false);
 });
 
 it("retained departed controls cannot confirm, cancel or replace the number", async () => {
   const { app, form } = await mount();
-  const input = await fill(form, "9");
+  const row = await fill(form, 9);
   const submit = form.shadowRoot!.querySelector<HTMLElement>("[data-seats-action]")!;
   form.remove();
   submit.click();
   cancel(form);
-  input.value = "4";
-  input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+  countButton(row, -1).click();
   expect(app.submitted).toEqual([]);
   expect(app.closes).toBe(0);
   app.shadowRoot!.appendChild(form);
   await form.updateComplete;
-  expect(
-    form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-number-stepper"]>("[name=seats]")!
-      .value,
-  ).toBe("9");
+  await row.updateComplete;
+  expect(row.value).toBe(9);
   expect(unload()).toBe(true);
 });
 

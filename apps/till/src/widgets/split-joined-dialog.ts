@@ -8,7 +8,7 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
-import "@waitron/ui/src/components/wt-number-stepper.js";
+import { countOf, decreaseLabel, increaseLabel, textOf } from "./count-row.js";
 import type { TableState } from "../api/floor-api.js";
 import { countText, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -47,9 +47,6 @@ export class TillSplitJoinedDialog extends LitElement {
           var(--wt-form-max-width),
           calc(var(--wt-dialog-max-width) - 2 * var(--wt-space-5))
         );
-      }
-      wt-number-stepper {
-        --wt-stepper-field-width: 100%;
       }
       p {
         margin: 0;
@@ -178,11 +175,11 @@ export class TillSplitJoinedDialog extends LitElement {
     this.#scope?.changed();
   }
 
-  #onSeats(event: CustomEvent<{ value: string }>): void {
+  #onSeats(event: CustomEvent<{ value: number | null }>): void {
     event.stopPropagation();
     if (!this.isConnected || !this.active || this.busy) return;
     this.#seatsEdited = true;
-    this.seats = event.detail.value;
+    this.seats = textOf(event.detail.value);
     if (this.refusal?.field === "seats") this.refusalDismissed = true;
     this.#scope?.changed();
   }
@@ -267,19 +264,20 @@ export class TillSplitJoinedDialog extends LitElement {
         ></wt-combobox>
         ${
           this.#asksSeats()
-            ? html`<wt-number-stepper
+            ? html`<wt-count-row
                 name="seats"
                 required
                 .min=${1}
                 .max=${SEATS_MAX}
                 .label=${t("floor.seats_staying")}
-                .decreaseLabel=${(label: string) => t("action.decrease").replace("{label}", label)}
-                .increaseLabel=${(label: string) => t("action.increase").replace("{label}", label)}
-                .value=${live(this.seats)}
+                .decreaseLabel=${decreaseLabel}
+                .increaseLabel=${increaseLabel}
+                .value=${live(countOf(this.seats))}
                 .disabled=${this.busy}
                 .error=${seatsMessage}
-                @wt-change=${(event: CustomEvent<{ value: string }>) => this.#onSeats(event)}
-              ></wt-number-stepper>`
+                @wt-count-change=${(event: CustomEvent<{ value: number | null }>) =>
+                  this.#onSeats(event)}
+              ></wt-count-row>`
             : nothing
         }
         ${

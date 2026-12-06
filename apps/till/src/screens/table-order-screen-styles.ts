@@ -18,7 +18,6 @@ import { priceWasStyles } from "../widgets/price-was.js";
 import { orderLayoutStyles } from "./table-order-layout.js";
 import { undoBarStyles } from "./draft-undo.js";
 import { draftCourseHeadingStyles } from "./draft-course-heading.js";
-import { guestsStepperStyles } from "../widgets/guest-count.js";
 import { billControlStyles } from "./table-bill-controls.js";
 import { orderFootStyles } from "../widgets/order-foot.js";
 import { tablePartyMenuStyles } from "./table-party-menu.js";
@@ -493,7 +492,6 @@ export const tableOrderStyleSheets = [
   tableActionPanelStyles,
   billMoneyNoticeStyles,
   ...tableOrderLoadingStyles,
-  guestsStepperStyles,
   formMessageStyles,
   flagChoiceStyles,
   dishDetailsWindowStyles,

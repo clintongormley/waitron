@@ -43,10 +43,9 @@ it("the table screen protects a refused count against the stored count and disca
   const form = screen.shadowRoot!.querySelector("till-party-guests-dialog")!;
   await form.updateComplete;
   await form.shadowRoot!.querySelector("wt-dialog")!.updateComplete;
-  const field = form.shadowRoot!.querySelector("wt-input")!;
+  const field = form.shadowRoot!.querySelector("wt-count-row")!;
   await field.updateComplete;
-  const input = field.shadowRoot!.querySelector<HTMLInputElement>("input")!;
-  expect(input.value).toBe("1000");
+  expect(field.value).toBe(1000);
   expect(field.error).toBe("Count refused");
   await userEvent.keyboard("{Escape}");
   await app.updateComplete;
@@ -55,7 +54,7 @@ it("the table screen protects a refused count against the stored count and disca
   expect(question.open).toBe(true);
   question.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
   await expect.poll(() => question.open).toBe(false);
-  expect(input.value).toBe("1000");
+  expect(field.value).toBe(1000);
   expect(screen.shadowRoot!.querySelector("till-party-guests-dialog")).toBe(form);
   await userEvent.keyboard("{Escape}");
   await app.updateComplete;

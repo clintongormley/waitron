@@ -17,6 +17,7 @@ import type {
   SplitRefusalDeclinedDetail,
   TillTableOrderScreen,
 } from "./till-table-order-screen.js";
+import { stepCountTo } from "../widgets/count-row.test-helpers.js";
 
 const party: TableParty = {
   kitchenNote: { scope: { partyId: "party" }, note: null, revision: 0, ownerRevision: 0 },
@@ -261,13 +262,10 @@ it("Split a table's panel protects its ticks and counts, and Split submits with 
   await answer(app, "keep");
   await screen.updateComplete;
   expect(picker.split.whole).toEqual(new Set(["other"]));
-  const leaving = screen.shadowRoot!.querySelector<HTMLElement>(
-    'wt-number-stepper[name="leavingGuests"]',
+  const leaving = screen.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-count-row"]>(
+    'wt-count-row[name="leavingGuests"]',
   )!;
-  await (leaving as HTMLElementTagNameMap["wt-number-stepper"]).updateComplete;
-  const input = leaving.shadowRoot!.querySelector<HTMLInputElement>("input")!;
-  input.value = "1";
-  input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+  await stepCountTo(leaving, 1);
   await screen.updateComplete;
   await click(screen, "[data-split-confirm]");
   expect(app.commands).toEqual([

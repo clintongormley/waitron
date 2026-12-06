@@ -3,6 +3,13 @@ import { userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import "./today-seats-dialog.js";
+import {
+  countButton,
+  countShown,
+  countStepper,
+  offerCount,
+  stepCountTo,
+} from "./count-row.test-helpers.js";
 import type { TillTodaySeatsDialog, TodaySeatsDetail } from "./today-seats-dialog.js";
 
 afterEach(cleanupWidgets);
@@ -16,16 +23,16 @@ async function mount(props: Partial<TillTodaySeatsDialog>): Promise<TillTodaySea
   return el;
 }
 const field = (el: TillTodaySeatsDialog) =>
-  el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-number-stepper"]>("[name=seats]")!;
-const nativeInput = (el: TillTodaySeatsDialog) =>
-  field(el).shadowRoot!.querySelector<HTMLInputElement>("input")!;
+  el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-count-row"]>("wt-count-row[name=seats]")!;
 const action = (el: TillTodaySeatsDialog) =>
   el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-seats-action]")!;
 const bottom = (el: TillTodaySeatsDialog) => el.shadowRoot!.querySelector("wt-form-actions")!;
-async function type(el: TillTodaySeatsDialog, value: string): Promise<void> {
-  const input = nativeInput(el);
-  input.value = value;
-  input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+async function type(el: TillTodaySeatsDialog, value: number): Promise<void> {
+  await stepCountTo(field(el), value);
+  await el.updateComplete;
+}
+async function offer(el: TillTodaySeatsDialog, value: number): Promise<void> {
+  await offerCount(field(el), value);
   await el.updateComplete;
 }
 function captured(el: TillTodaySeatsDialog) {
@@ -40,26 +47,44 @@ function captured(el: TillTodaySeatsDialog) {
   return seen;
 }
 
-it("opens empty for a merge and sends the number typed", async () => {
+it("opens empty for a merge and sends the number stepped to", async () => {
   const el = await mount({ seats: null, action: "join" });
   const seen = captured(el);
   expect(el.shadowRoot!.querySelector("wt-dialog")!.heading).toBe("Seats for 4+5");
-  expect(nativeInput(el).value).toBe("");
-  expect(nativeInput(el).name).toBe("seats");
+  expect(countShown(field(el))).toBe("–");
+  expect(field(el).getAttribute("name")).toBe("seats");
   expect(field(el).required).toBe(true);
   expect(field(el).label).toBe("Seats");
   expect(action(el).textContent!.trim()).toBe("Join");
 
-  await type(el, "8");
+  await type(el, 8);
   action(el).click();
 
   expect(seen.confirmed).toEqual([{ seats: 8 }]);
 });
 
-it("puts the cursor in the seats field when it opens", async () => {
+it("opened blank, − is off and Save sends nothing; + gives 1 and Save sends it", async () => {
+  const el = await mount({ seats: null, action: "save" });
+  const seen = captured(el);
+  expect(countShown(field(el))).toBe("–");
+  expect(countButton(field(el), -1).disabled).toBe(true);
+
+  action(el).click();
+  await el.updateComplete;
+  expect(seen.confirmed).toEqual([]);
+
+  countButton(field(el), 1).click();
+  await el.updateComplete;
+  expect(countShown(field(el))).toBe("1");
+  action(el).click();
+  expect(seen.confirmed).toEqual([{ seats: 1 }]);
+});
+
+it("puts focus on the seats row when it opens", async () => {
   const el = await mount({ seats: null, action: "join" });
   await new Promise((resolve) => setTimeout(resolve, 0));
-  expect(field(el).shadowRoot!.activeElement).toBe(nativeInput(el));
+  expect(el.shadowRoot!.activeElement).toBe(field(el));
+  expect(countStepper(field(el)).shadowRoot!.activeElement).toBe(countButton(field(el), 1));
 });
 
 it("refuses a number outside 1 to 999 beside the field and below the form", async () => {
@@ -67,18 +92,19 @@ it("refuses a number outside 1 to 999 beside the field and below the form", asyn
   const seen = captured(el);
   expect(action(el).textContent!.trim()).toBe("Save");
 
-  for (const refused of ["0", "1000"]) {
-    await type(el, refused);
+  for (const refused of [0, 1000]) {
+    await offer(el, refused);
     action(el).click();
     await el.updateComplete;
 
     expect(seen.confirmed).toEqual([]);
     expect(field(el).error).toBe("Enter 1 to 999");
+    expect(field(el).shadowRoot!.querySelector("[data-error]")!.textContent).toBe("Enter 1 to 999");
     expect(bottom(el).error).toBe("Correct the highlighted fields to continue.");
     expect(action(el).disabled).toBe(true);
   }
 
-  await type(el, "999");
+  await type(el, 999);
   expect(field(el).error).toBe("");
   expect(bottom(el).error).toBe("");
   expect(action(el).disabled).toBe(false);
@@ -86,15 +112,12 @@ it("refuses a number outside 1 to 999 beside the field and below the form", asyn
   expect(seen.confirmed).toEqual([{ seats: 999 }]);
 });
 
-for (const typed of ["2.5", "1e2"]) {
-  it(`refuses ${typed} typed key by key`, async () => {
+for (const offered of [2.5]) {
+  it(`refuses ${offered}`, async () => {
     const el = await mount({ seats: 6 });
     const seen = captured(el);
-    await type(el, "");
-    nativeInput(el).focus();
-    await userEvent.keyboard(typed);
-    await el.updateComplete;
-    expect(nativeInput(el).value).toBe(typed);
+    await offer(el, offered);
+    expect(countShown(field(el))).toBe(String(offered));
 
     action(el).click();
     await el.updateComplete;
@@ -105,27 +128,29 @@ for (const typed of ["2.5", "1e2"]) {
   });
 }
 
-it("a leading zero typed in front of the opened number is not a change", async () => {
+it("a count stepped away and back to the opened number is not a change", async () => {
   const el = await mount({ seats: 6 });
-  await type(el, "06");
+  await type(el, 7);
+  await type(el, 6);
   expect(action(el).disabled).toBe(true);
 });
 
 it("explains nothing before the first press", async () => {
   const el = await mount({ seats: 6 });
-  await type(el, "0");
+  await offer(el, 0);
   expect(field(el).error).toBe("");
   expect(bottom(el).error).toBe("");
 });
 
-it("confirms with Enter from the field", async () => {
+it("confirms with Enter from the row's buttons, without stepping", async () => {
   const el = await mount({ seats: 6 });
   const seen = captured(el);
-  await type(el, "7");
-  nativeInput(el).dispatchEvent(
-    new KeyboardEvent("keydown", { key: "Enter", bubbles: true, composed: true }),
-  );
+  await type(el, 7);
+  countButton(field(el), 1).focus();
+  await userEvent.keyboard("{Enter}");
+  await el.updateComplete;
   expect(seen.confirmed).toEqual([{ seats: 7 }]);
+  expect(countShown(field(el))).toBe("7");
 });
 
 it("Cancel asks to close", async () => {
@@ -144,7 +169,7 @@ it("speaks Spanish", async () => {
   expect(field(el).increaseLabel("Plazas")).toBe("Aumentar Plazas");
   expect(action(el).textContent!.trim()).toBe("Unir");
   expect(el.shadowRoot!.querySelector("[data-seats-cancel]")!.textContent!.trim()).toBe("Cancelar");
-  await type(el, "0");
+  await offer(el, 0);
   action(el).click();
   await el.updateComplete;
   expect(field(el).error).toBe("Escribe de 1 a 999");

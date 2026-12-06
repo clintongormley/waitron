@@ -10,6 +10,7 @@ import type { TableParty, TableState } from "../api/floor-api.js";
 import type { SplitSources } from "../api/drafts-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import "./till-table-order-screen.js";
+import { countButton, countStepper, enterCount } from "../widgets/count-row.test-helpers.js";
 import type {
   SplitRefusal,
   SplitRefusalDeclinedDetail,
@@ -134,9 +135,9 @@ const panelOpen = (screen: TillTableOrderScreen) => q(screen, "[data-split-pick]
 const tablesOpen = (screen: TillTableOrderScreen) => q(screen, "[data-split-table]") !== null;
 type Side = "staying" | "leaving";
 const stepper = (screen: TillTableOrderScreen, side: Side) =>
-  q<HTMLElementTagNameMap["wt-number-stepper"]>(screen, `wt-number-stepper[name="${side}Guests"]`)!;
-const nativeCount = (screen: TillTableOrderScreen, side: Side) =>
-  stepper(screen, side).shadowRoot!.querySelector<HTMLInputElement>("input")!;
+  q<HTMLElementTagNameMap["wt-count-row"]>(screen, `wt-count-row[name="${side}Guests"]`)!;
+const plusButton = (screen: TillTableOrderScreen, side: Side) =>
+  countButton(stepper(screen, side), 1);
 const tickBox = (screen: TillTableOrderScreen, billId: string) =>
   picker(screen).shadowRoot!.querySelector<HTMLInputElement>(`[data-split-tick="${billId}"]`)!;
 const dishBox = (screen: TillTableOrderScreen, billId: string, row: string) =>
@@ -147,8 +148,8 @@ const whole = (screen: TillTableOrderScreen) => [...picker(screen).split.whole];
 /** A click on a box out of the page fires no `change`, so the event is sent to reach the screen. */
 const changeOf = (box: HTMLInputElement) =>
   box.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
-const enterOn = (input: HTMLInputElement) =>
-  input.dispatchEvent(
+const enterOn = (control: HTMLElement) =>
+  control.dispatchEvent(
     new KeyboardEvent("keydown", { key: "Enter", bubbles: true, composed: true }),
   );
 const picks = (screen: TillTableOrderScreen, billId: string) => [
@@ -161,8 +162,10 @@ async function settled(screen: TillTableOrderScreen): Promise<void> {
   await drawn?.updateComplete;
   for (const each of drawn?.shadowRoot!.querySelectorAll("till-portion-picker") ?? [])
     await each.updateComplete;
-  for (const each of screen.shadowRoot!.querySelectorAll("wt-number-stepper"))
+  for (const each of screen.shadowRoot!.querySelectorAll("wt-count-row")) {
     await each.updateComplete;
+    await countStepper(each).updateComplete;
+  }
 }
 async function click(screen: TillTableOrderScreen, selector: string): Promise<void> {
   panelBackButton(q(screen, selector)!).click();
@@ -177,9 +180,7 @@ async function pickDish(screen: TillTableOrderScreen, billId: string, row: strin
   await settled(screen);
 }
 async function typeCount(screen: TillTableOrderScreen, side: Side, value: string): Promise<void> {
-  const input = nativeCount(screen, side);
-  input.value = value;
-  input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+  await enterCount(stepper(screen, side), value);
   await settled(screen);
 }
 const pressSplit = (screen: TillTableOrderScreen) => click(screen, "[data-split-confirm]");
@@ -258,23 +259,23 @@ const changes: [
   [
     "a stepped count",
     async (screen) => {
-      stepper(screen, "staying").shadowRoot!.querySelector<HTMLElement>('[data-step="1"]')!.click();
+      countButton(stepper(screen, "staying"), 1).click();
       await settled(screen);
     },
-    (screen) => expect(stepper(screen, "staying").value).toBe("6"),
+    (screen) => expect(stepper(screen, "staying").value).toBe(6),
   ],
   [
     "a typed guest count",
     (screen) => typeCount(screen, "leaving", "2"),
-    (screen) => expect(stepper(screen, "leaving").value).toBe("2"),
+    (screen) => expect(stepper(screen, "leaving").value).toBe(2),
   ],
 ];
 
 function expectUntouched(screen: TillTableOrderScreen) {
   expect(whole(screen)).toEqual([]);
   expect(picks(screen, "main")).toEqual([]);
-  expect(stepper(screen, "staying").value).toBe("5");
-  expect(stepper(screen, "leaving").value).toBe("");
+  expect(stepper(screen, "staying").value).toBe(5);
+  expect(stepper(screen, "leaving").value).toBe(null);
 }
 
 describe("Split a table's panel, untouched", () => {
@@ -468,7 +469,7 @@ describe("Split a table's panel, what counts as changed", () => {
     expect((await question(app)).open).toBe(true);
     await answer(app, "keep");
     await settled(screen);
-    expect(stepper(screen, "leaving").value).toBe("0");
+    expect(stepper(screen, "leaving").value).toBe(0);
     expect(app.commands).toEqual([]);
   });
 
@@ -515,7 +516,7 @@ describe("Split a table's panel, what counts as changed", () => {
     await answer(app, "keep");
     await settled(screen);
     expect(whole(screen)).toEqual(["other"]);
-    expect(stepper(screen, "leaving").value).toBe("2");
+    expect(stepper(screen, "leaving").value).toBe(2);
     expect(unload()).toBe(true);
   });
 });
@@ -524,11 +525,11 @@ describe("Split a table's panel and a count stored elsewhere", () => {
   it("a stored count changed elsewhere moves an untouched staying side with it, and leaves the panel unsaved only for what was typed", async () => {
     const { app, screen } = await mount();
     await storeCount(app, screen, 6);
-    expect(stepper(screen, "staying").value).toBe("6");
+    expect(stepper(screen, "staying").value).toBe(6);
     expect(unload()).toBe(false);
     await typeCount(screen, "leaving", "2");
     await storeCount(app, screen, 7);
-    expect(stepper(screen, "staying").value).toBe("7");
+    expect(stepper(screen, "staying").value).toBe(7);
     expect(unload()).toBe(true);
     await typeCount(screen, "leaving", "");
     expect(unload()).toBe(false);
@@ -550,7 +551,7 @@ describe("Split a table's panel and a count stored elsewhere", () => {
     const { app, screen } = await mount();
     await typeCount(screen, "staying", "3");
     await storeCount(app, screen, 6);
-    expect(stepper(screen, "staying").value).toBe("3");
+    expect(stepper(screen, "staying").value).toBe(3);
     expect(unload()).toBe(true);
     await typeCount(screen, "staying", "6");
     expect(unload()).toBe(false);
@@ -568,7 +569,7 @@ describe("Split a table's panel and a count stored elsewhere", () => {
     await answer(app, "discard");
     expect(await left).toBe("proceeded");
     await settled(screen);
-    expect(stepper(screen, "staying").value).toBe("6");
+    expect(stepper(screen, "staying").value).toBe(6);
     expect(unload()).toBe(false);
   });
 });
@@ -590,7 +591,7 @@ describe("Split a table's panel out of the page", () => {
     await putBack(app, screen);
     expect(panelOpen(screen)).toBe(true);
     expect(whole(screen)).toEqual(["other"]);
-    expect(stepper(screen, "leaving").value).toBe("2");
+    expect(stepper(screen, "leaving").value).toBe(2);
     expect(unload()).toBe(true);
     oldDiscard.click();
     await settled(screen);
@@ -611,18 +612,15 @@ describe("Split a table's panel out of the page", () => {
     const oldSplit = q(screen, "[data-split-confirm]")!;
     const oldBack = panelBackButton(q(screen, "[data-action-back]")!);
     const oldTick = tickBox(screen, "main");
-    const oldInput = nativeCount(screen, "leaving");
-    const oldStep = stepper(screen, "staying").shadowRoot!.querySelector<HTMLElement>(
-      '[data-step="1"]',
-    )!;
+    const oldPlus = plusButton(screen, "leaving");
+    const oldStep = countButton(stepper(screen, "staying"), 1);
     await takeOut(screen);
     oldSplit.click();
     oldBack.click();
     changeOf(oldTick);
     oldStep.click();
-    oldInput.value = "7";
-    oldInput.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
-    enterOn(oldInput);
+    oldPlus.click();
+    enterOn(oldPlus);
     await screen.updateComplete;
     expect(app.commands).toEqual([]);
     await putBack(app, screen);
@@ -630,8 +628,8 @@ describe("Split a table's panel out of the page", () => {
     expect((await question(app)).open).toBe(false);
     expect(whole(screen)).toEqual(["other"]);
     expect(tickBox(screen, "main").checked).toBe(false);
-    expect(stepper(screen, "leaving").value).toBe("2");
-    expect(stepper(screen, "staying").value).toBe("5");
+    expect(stepper(screen, "leaving").value).toBe(2);
+    expect(stepper(screen, "staying").value).toBe(5);
     expect(unload()).toBe(true);
   });
 
@@ -640,28 +638,27 @@ describe("Split a table's panel out of the page", () => {
     const oldSplit = q(screen, "[data-split-confirm]")!;
     const oldBack = panelBackButton(q(screen, "[data-action-back]")!);
     const oldTick = tickBox(screen, "main");
-    const oldInput = nativeCount(screen, "leaving");
+    const oldPlus = plusButton(screen, "leaving");
     await pressBack(screen);
     await expect.poll(() => tablesOpen(screen)).toBe(true);
     await click(screen, '[data-target="t7"]');
     oldSplit.click();
     oldBack.click();
     changeOf(oldTick);
-    oldInput.value = "7";
-    oldInput.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
-    enterOn(oldInput);
+    oldPlus.click();
+    enterOn(oldPlus);
     await settled(screen);
     expect(app.commands).toEqual([]);
     expect(panelOpen(screen)).toBe(true);
     expect(whole(screen)).toEqual([]);
-    expect(stepper(screen, "leaving").value).toBe("");
+    expect(stepper(screen, "leaving").value).toBe(null);
     expect(unload()).toBe(false);
   });
 
   it("a count stored elsewhere while an untouched panel is taken out moves the staying side with it once it is put back", async () => {
     const { app, screen } = await mount();
     await storeWhileTakenOut(app, screen, 6);
-    expect(stepper(screen, "staying").value).toBe("6");
+    expect(stepper(screen, "staying").value).toBe(6);
     expect(unload()).toBe(false);
     await pressBack(screen);
     await expect.poll(() => tablesOpen(screen)).toBe(true);
@@ -672,7 +669,7 @@ describe("Split a table's panel out of the page", () => {
     const { app, screen } = await mount();
     await typeCount(screen, "staying", "3");
     await storeWhileTakenOut(app, screen, 3);
-    expect(stepper(screen, "staying").value).toBe("3");
+    expect(stepper(screen, "staying").value).toBe(3);
     expect(unload()).toBe(false);
     await typeCount(screen, "staying", "5");
     expect(unload()).toBe(true);
@@ -690,8 +687,8 @@ describe("Split a table's panel out of the page", () => {
     await takeOut(screen);
     await putBack(app, screen);
     expect(whole(screen)).toEqual(["other"]);
-    expect(stepper(screen, "staying").value).toBe("3");
-    expect(stepper(screen, "leaving").value).toBe("0");
+    expect(stepper(screen, "staying").value).toBe(3);
+    expect(stepper(screen, "leaving").value).toBe(0);
     expect(stepper(screen, "leaving").error).toBe(t("seat.guest_count_invalid"));
     expect(unload()).toBe(true);
     await tick(screen, "other");
@@ -730,7 +727,7 @@ describe("Split a table's panel reopened by a refusal", () => {
     await answer(app, "keep");
     expect(panelOpen(screen)).toBe(true);
     expect(whole(screen)).toEqual(["other"]);
-    expect(stepper(screen, "leaving").value).toBe("2");
+    expect(stepper(screen, "leaving").value).toBe(2);
 
     await pressBack(screen);
     await answer(app, "discard");
@@ -755,7 +752,7 @@ describe("Split a table's panel reopened by a refusal", () => {
     const { app, screen } = await mount();
     await reopen(screen);
     await storeWhileTakenOut(app, screen, 6);
-    expect(stepper(screen, "staying").value).toBe("6");
+    expect(stepper(screen, "staying").value).toBe(6);
     expect(unload()).toBe(false);
   });
 
@@ -764,7 +761,7 @@ describe("Split a table's panel reopened by a refusal", () => {
     await reopen(screen, { staying: "3" });
     expect(unload()).toBe(true);
     await storeWhileTakenOut(app, screen, 3);
-    expect(stepper(screen, "staying").value).toBe("3");
+    expect(stepper(screen, "staying").value).toBe(3);
     expect(unload()).toBe(false);
     await typeCount(screen, "staying", "5");
     expect(unload()).toBe(true);
@@ -781,8 +778,8 @@ describe("Split a table's panel reopened by a refusal", () => {
     await takeOut(screen);
     await putBack(app, screen);
     expect(whole(screen)).toEqual(["other"]);
-    expect(stepper(screen, "staying").value).toBe("3");
-    expect(stepper(screen, "leaving").value).toBe("2");
+    expect(stepper(screen, "staying").value).toBe(3);
+    expect(stepper(screen, "leaving").value).toBe(2);
     expect(stepper(screen, "leaving").error).toBe("Too many");
     expect(unload()).toBe(true);
   });
@@ -1048,7 +1045,7 @@ describe("Split a table's panel and a late refusal", () => {
 
     expect(heading(screen)).not.toBe(onSecond);
     expect(whole(screen)).toEqual(["other"]);
-    expect(stepper(screen, "staying").value).toBe("4");
+    expect(stepper(screen, "staying").value).toBe(4);
     expect(q(screen, "[data-split-refusal]")!.textContent!.trim()).toBe("Refused");
     expect(told).toEqual([]);
     expect((await question(app)).open).toBe(false);
