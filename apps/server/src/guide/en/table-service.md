@@ -1469,6 +1469,8 @@ Open **View payments** on the bill or Counter order to see earlier refund acknow
 After opening the bill’s refund window from **View payments**, use your browser’s Back button or
 gesture to return to the list.
 Use your browser’s Back button or gesture to return from **Refund** to **Pay**.
+If a refused change to the bill opens **Refund** over **Pay**, Back, **Cancel** or Esc takes you
+back to **Pay**. Go Back again to return to the bill.
 While Pay shows **Check again**, close Refund with **Cancel** or Esc.
 If the venue takes tips, **Keep €5.00 as tip** keeps the excess as a tip.
 

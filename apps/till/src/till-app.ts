@@ -12402,8 +12402,11 @@ export class TillApp extends LitElement {
     if (balance === null || now.refusal !== null || this.billRefunding !== null) return;
     if (order) this.#navigation.openPay(now.billId, now.surface, "payments");
     const offered = balance.payments.filter((payment) => refundOffered(payment, balance.status));
-    if (offered.length === 1) this.#refundPayment(now, offered[0]!, excess);
-    else if (!order) this.billPaying = { ...now, openingRefund: false, refundExcess: true };
+    if (offered.length === 1) this.#refundPayment(now, offered[0]!, excess, order === undefined);
+    else if (!order) {
+      this.#navigation.openPay(now.billId, now.surface);
+      this.billPaying = { ...now, openingRefund: false, refundExcess: true };
+    }
   }
 
   /** Persist the Counter basket before the payment window allocates its stored dishes. */
@@ -13790,12 +13793,18 @@ export class TillApp extends LitElement {
     );
   }
 
-  #refundPayment(open: BillPaying, payment: BillPaymentView, suggested: string | null): void {
+  #refundPayment(
+    open: BillPaying,
+    payment: BillPaymentView,
+    suggested: string | null,
+    openPayFirst = false,
+  ): void {
     const saleId = refundReceiptOf(open, payment);
     if (saleId !== undefined) {
       this.#requestLeave(() => this.#openReceiptFromPay(open, saleId));
       return;
     }
+    if (openPayFirst) this.#navigation.openPay(open.billId, open.surface);
     this.#openBillRefunding(open, payment, suggested);
   }
 
