@@ -270,12 +270,9 @@ it("shows a waiting-return refusal naming the open takeover without reading stat
   await vi.waitFor(() => expect(start).toHaveBeenCalledTimes(2));
   expect(start.mock.calls[1]![0].operationId).not.toBe(start.mock.calls[0]![0].operationId);
 });
-it.each([
-  ["ca-ES", "Esborra i treu del local"],
-  ["ca-ES-valencia", "Esborra i trau del local"],
-] as const)(
-  "names both Servers row actions when an earlier handover is still waiting in %s",
-  async (locale, wipe) => {
+it.each(["ca-ES", "ca-ES-valencia"] as const)(
+  "says what an earlier handover is still waiting for in %s",
+  async (locale) => {
     setLocale(locale);
     const { el, start } = await mount();
     start.mockRejectedValue({
@@ -287,8 +284,9 @@ it.each([
     q(el, "[data-test=confirm-handover]").click();
     const actions = q(el, "[data-test=handover-actions]") as HTMLElement & { error: string };
     await vi.waitFor(() => expect(actions.error).not.toBe(""));
-    expect(actions.error).toContain("«No tornarà»");
-    expect(actions.error).toContain(`«${wipe}»`);
+    expect(actions.error).toBe(codeMessage("handover.return_outstanding", locale));
+    expect(actions.error).not.toContain(t("servers.abandon"));
+    expect(actions.error).not.toContain(t("servers.reset_spare"));
   },
 );
 
@@ -332,7 +330,7 @@ it("offers Close rather than Stop once a lost request may already have started h
   );
   expect(q(el, "[data-test=stop-handover]").textContent?.trim()).toBe("Close");
   expect((q(el, "[data-test=handover-actions]") as HTMLElement & { error: string }).error).toBe(
-    t("servers.handover_reconnect"),
+    "Could not read handover progress.",
   );
 });
 

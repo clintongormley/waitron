@@ -154,7 +154,12 @@ it.each(["approve", "refuse"] as const)(
     expect(f.el.shadowRoot!.textContent).toContain(
       action === "approve" ? "Cloud recorded the approval" : "Cloud recorded the refusal",
     );
-    await expect.poll(() => f.el.shadowRoot!.textContent).toContain("Try again");
+    await expect
+      .poll(() =>
+        f.el.shadowRoot!.querySelector('section p.error[role="alert"]')?.textContent?.trim(),
+      )
+      .toBe("Waitron could not reach Cloud or verify its reply.");
+    expect(f.find("recovery-load")).not.toBeNull();
   },
 );
 
@@ -244,7 +249,9 @@ it("keeps administrator sign-in inside a refused decision's modal", async () => 
   );
   await userEvent.click(f.find("recovery-confirm"));
   const dialog = f.find("recovery-dialog");
-  await expect.poll(() => dialog.textContent).toContain("A box administrator must sign in");
+  await expect
+    .poll(() => dialog.textContent)
+    .toContain("Loading or deciding a recovery request requires a signed-in box administrator.");
   await expect.poll(() => dialog.querySelector("#recovery-sign-in")).not.toBeNull();
   let signIn = 0;
   f.el.addEventListener("admin-sign-in", () => {

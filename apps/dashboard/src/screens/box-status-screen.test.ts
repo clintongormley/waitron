@@ -191,15 +191,15 @@ it("shows that the box can be switched off only when the shutdown check is ready
 it.each([
   [
     "requesting",
-    "Waitron is asking the box to switch off. If the box stays on, switch it off manually.",
+    "Waitron is asking the box to switch off. The box is ready to be switched off manually.",
   ],
   [
     "requested",
-    "Waitron asked the box to switch off. If the box stays on, switch it off manually.",
+    "Waitron asked the box to switch off. The box is ready to be switched off manually.",
   ],
   [
     "unconfirmed",
-    "Waitron could not confirm automatic power-off. If the box stays on, switch it off manually.",
+    "Waitron could not confirm automatic power-off. The box is ready to be switched off manually.",
   ],
 ] as const)(
   "shows the %s power-off status and keeps it after a lost health read",
@@ -281,7 +281,7 @@ it("requires confirmation before switching off with an unchecked backup", async 
   await expect
     .poll(() => text(q(el, '[data-test="box-shutdown-status"]')))
     .toContain(
-      "Waitron asked the box to switch off. If the box stays on, switch it off manually. A restore may need an older backup.",
+      "Waitron asked the box to switch off. The box is ready to be switched off manually. A restore may need an older backup.",
     );
 });
 

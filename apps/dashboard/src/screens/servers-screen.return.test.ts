@@ -196,17 +196,14 @@ describe("a former main box the last handover waits for", () => {
     expect(api.abandonServerReturn).not.toHaveBeenCalled();
   });
 
-  it("names the button as the refusal does, and the refusal says what it does, in both languages", () => {
+  it("names the row action and explains what the old box has yet to return in both languages", () => {
     expect(en["servers.abandon"]).toBe("Will not return");
     expect(es["servers.abandon"]).not.toBe(en["servers.abandon"]);
-    for (const [language, words] of [
-      ["en", en],
-      ["es", es],
-    ] as const) {
-      expect(codeMessage("handover.return_outstanding", language)).toContain(
-        `${words["servers.abandon"]} ${language === "en" ? "stops the wait" : "deja de esperar"}`,
-      );
-    }
+    const refusal = codeMessage("handover.return_outstanding", "en");
+    expect(refusal).toContain("invoice records and working hours");
+    expect(refusal).toContain("stay only on the old box");
+    expect(refusal).not.toContain(en["servers.abandon"]);
+    expect(codeMessage("handover.return_outstanding", "es")).not.toContain(es["servers.abandon"]);
   });
 });
 
@@ -494,7 +491,7 @@ describe("Wipe and remove", () => {
       expect(codeMessage(code, "es")).toMatch(/borr/i);
     }
     expect(codeMessage("handover.reset_loss_unaccepted", "en")).toContain(
-      "then choose Wipe and remove again.",
+      "so it was not asked to wipe itself.",
     );
   });
 });

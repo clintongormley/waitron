@@ -860,8 +860,12 @@ describe("servers screen retiring a joined spare", () => {
       "Nadie está restaurando este local desde una copia de seguridad ni pasándolo a otro servidor en este momento",
       "Confirma que este servidor de reserva está apagado y que nadie está restaurando este local desde una copia de seguridad ni pasándolo a otro servidor en este momento.",
     ]);
-    expect(codeMessage("membership.standby_joined", "es")).toBe(es["servers.declare_explanation"]);
-    expect(codeMessage("membership.standby_joined", "en")).toBe(en["servers.declare_explanation"]);
+    expect(codeMessage("membership.standby_joined", "es")).toBe(
+      "No se ha retirado el servidor de reserva. No se ha confirmado que esté apagado y que no haya una restauración o un cambio a otro servidor en curso.",
+    );
+    expect(codeMessage("membership.standby_joined", "en")).toBe(
+      "The spare was not removed. There is no confirmation that it is off and that no restore or switch to another box is in progress.",
+    );
   });
 });
 

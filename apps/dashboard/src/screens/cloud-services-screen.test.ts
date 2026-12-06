@@ -345,14 +345,8 @@ it("shows owner approval when registration import is still pending", async () =>
 });
 
 it.each([
-  [
-    "en",
-    "The saved Cloud reconnection request on this box cannot be read. Choose “Get a fresh reconnection request” to set it aside and ask Cloud for a new one; the Cloud owner then approves it as before.",
-  ],
-  [
-    "es",
-    "No se puede leer la solicitud guardada de reconexión con Cloud de este servidor. Elige «Obtener una nueva solicitud de reconexión» para apartarla y pedir una nueva a Cloud; después, el propietario de Cloud la aprueba como antes.",
-  ],
+  ["en", "The saved Cloud reconnection request on this box cannot be read."],
+  ["es", "No se puede leer la solicitud guardada de reconexión con Cloud de este servidor."],
 ])("shows a saved reconnection refusal in %s", async (locale, message) => {
   const previous = currentLocale();
   onTestFinished(() => setLocale(previous));

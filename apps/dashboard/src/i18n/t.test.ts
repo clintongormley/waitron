@@ -48,8 +48,8 @@ it("uses the Valencian wording when sign-in is required", () => {
 });
 
 it("keeps the Valencian wording for a handover after settings changed", () => {
-  expect(codeMessage("handover.settings_changed", "ca-ES-valencia")).toContain(
-    "en el servidor principal actual",
+  expect(codeMessage("handover.settings_changed", "ca-ES-valencia")).toBe(
+    "Els ajustos d’este servidor han canviat durant el traspàs.",
   );
 });
 

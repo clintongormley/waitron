@@ -484,7 +484,8 @@ the reports still waiting to be sent.
 
 If you are recovering a Cloud owner account, verify your email on Cloud’s recovery page first.
 At the venue, open **System → Cloud services** on the paired main box and choose **Load recovery requests**.
-A box administrator must be signed in; use **Sign in as administrator** if asked.
+If loading the requests fails, the screen gives the reason. Choose **Load recovery requests** to check again.
+Use **Sign in as administrator** if the box needs you to confirm your access.
 
 Check the email, account, organisation and venue ID. **Approve recovery** lets you finish on the same
 recovery page in Cloud and set up sign-in again. **Refuse recovery** ends that request permanently.
