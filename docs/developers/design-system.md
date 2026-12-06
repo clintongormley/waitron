@@ -9409,3 +9409,11 @@ correction form with a time chooser, preview and reason. The till uses its full-
 the dashboard keeps its dialog and footer. If a live update on the dashboard changes the record
 while the editor is open, keep the draft visible, disable **Ask a manager** and tell the person
 to close the editor and choose **Fix my hours** again.
+
+### Manager's day editor
+
+A manager's day editor is the same in both apps: a full-screen panel whose Back names the page it
+opened from (**To approve**, or **Hours** on the dashboard's page for a chosen person), the day's
+shifts with **Add a break** inside a shift and **Add a shift** below them, the worked total,
+**Why**, and **Save and send to** the worker. On a change nobody asked for, a shift that starts
+that day with no clock-out shows an empty **Clocked out** time; left empty, no clock-out is sent.

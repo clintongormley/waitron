@@ -301,6 +301,10 @@ review a request. Choose **Edit** to see the whole day, change the times and add
 new worked total, then choose **Save and send to** the worker. The worker can accept or disagree at
 their next sign-in.
 
+To change a day nobody asked about, open **Hours**, choose the person and the date, choose **Open day
+to propose a change**, then **Edit**. A shift that started that day with no clock-out shows an empty
+**Clocked out** time. Fill it to close the shift, or leave it empty to send no clock-out.
+
 Under **Disputed**, compare the proposed times with the worker’s reply. Open **Details** and choose
 **Take the worker’s time** when it is available, or **Edit** to send another change.
 
