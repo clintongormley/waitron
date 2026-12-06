@@ -1645,8 +1645,8 @@ breaks Pay's or Send's label between its words inside the button. Narrow, the bo
 `margin-block-start: auto`, so it sits at the window's foot under a short order too
 (`apps/till/src/screens/table-order-layout.ts`). It runs to the window's bottom and, narrow, to both
 sides: the shell's box holding the screen (`main.body`, or the drill box on a till) reaches over the
-page's padding while it holds the table order (`data-order-edge`, `apps/till/src/widgets/shell-edge.ts`) and
-sets `--wt-screen-edge`, which the screen pads itself back by; the dock reaches out again by that
+page's padding while it holds the table order, or a finished sale's receipt screen (the shell's
+`drillEdge`) (`data-order-edge`, `apps/till/src/widgets/shell-edge.ts`), and sets `--wt-screen-edge`, which the screen pads itself back by; the dock reaches out again by that
 and the screen's own inline padding (`--order-end-reach`), and its quiet sentence stays inside
 them. Narrow, it is a child of the screen, not of the
 order pane, since a sticky box cannot rise above its parent's top, and it is hidden on Menu. Side by
@@ -7845,10 +7845,12 @@ draws it (`apps/till/src/screens/till-receipt-screen.ts`). Its top bar says **Fi
 Back (**Back** when it returns to another screen), heads the screen with the receipt number and,
 when a Find a bill row opened it, puts that row's place, time and person under the number. The
 receipt sits on a paper card: `--wt-color-surface`, a 1 px `--wt-color-border` line,
-`--wt-radius-sm` corners, `--wt-shadow-1`, `--wt-font-family-mono` at `--wt-font-size-sm`, and
-dashed rules between its parts. The line saying how a full invoice went sits above the card; the
-other card machine's facts, a full invoice's delivery state and the note naming what took lines
-off the receipt keep their usual look under it. A foot holds action rows reaching `--wt-space-1`
+`--wt-radius-sm` corners, `--wt-shadow-1`, `--wt-font-family-mono` at 12.5 px
+(`(3 × --wt-font-size-sm + --wt-font-size-md) / 4`) on 1.5 lines, and dashed rules between its parts. The line saying how a full invoice went sits above the card; the
+other card machine's facts, a full invoice's delivery state, the receipt's email action and email
+state, and the note naming what took lines off the receipt keep their usual look under it. The
+receipt's print status ("Printing completed.", **Check print status**) shows once Print again is
+pressed, or from the start when the print failed or its status could not be read. A foot holds action rows reaching `--wt-space-1`
 past the card's edges: **Print again** (`printer`, hinting this device's receipt printer; on a
 device that may choose printers it opens the printer choices at the end of the receipt and scrolls
 them into view),
@@ -7857,7 +7859,10 @@ them into view),
 once that read answers). The hint is display only: the box still sets the refund's limit. The
 printer choices and the print status are as wide as the rows and line up with them. On a phone
 held sideways (`LANDSCAPE_PHONE`) the rows stand in a column at the right, beside the receipt,
-under the full-width top bar, so the receipt keeps most of the screen's height.
+under the full-width top bar, so the receipt keeps most of the screen's height. On a phone
+(`PHONE_WIDTH` or `LANDSCAPE_PHONE`) the screen reaches the window's top and sides; wider screens
+keep the page's padding around it. Within `PHONE_WIDTH` the paper is `--wt-space-4` in from each
+side and the rows `--wt-space-3`; wider screens cap both at the ticket column's width.
 
 **Kitchen screens** in the chooser lists the available Pass, Pass display or prep stations when
 the device and profile permit them. When there is work, a green pill shows how many dishes the pass

@@ -96,6 +96,10 @@ icon centred on the label and hint.
    when a guest disputes that payment, and `bf` draws only a reader card's line ("Card ··4821"),
    so no frame shows where an outside payment's facts go; the taken-off-by note is the record of
    who removed lines from this receipt, which the printed receipt does not carry.
+   As built (2026-12-06, after lane P's design review): a plain receipt's email action and email
+   state also stay there, since emailing it has no other control on the screen; its print status
+   shows once Print again is pressed, or from the start when the print failed or its status could
+   not be read.
 4. **Foot**, R3b's rows, each only when today's condition holds: Print again (`printer`; hint the
    device's receipt printer, `delivery.receiptEquipment.resolved.name`; `canPrintReceipt`; runs
    today's print: the Print toggle's choices on a device that may choose, else today's reprint),
