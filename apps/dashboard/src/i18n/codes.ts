@@ -393,7 +393,7 @@ export const CODE_MESSAGES: Readonly<
   "menu.changed_since_preview": {
     en: "This menu changed after the preview was shown, so it was not published.",
     es: "Esta carta ha cambiado después de mostrar la vista previa, así que no se ha publicado.",
-    "ca-ES": "La carta ha canviat després de la vista prèvia i no s’ha publicat.",
+    "ca-ES": "La carta ha canviat després de la previsualització i no s’ha publicat.",
   },
   "menu_patch.base_changed": {
     en: "Another version went live while you were patching. Changes that still fit can be kept.",

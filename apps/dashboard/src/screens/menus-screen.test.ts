@@ -666,17 +666,27 @@ it.each([
   ["ca-ES", "Afegeix una carta", "Cerca en aquesta carta"],
   ["ca-ES-valencia", "Afig una carta", "Busca en esta carta"],
 ])("shows the Menu list and Structure tab in %s", async (locale, add, search) => {
-  const previous = currentLocale();
-  setLocale(locale);
-  onTestFinished(() => setLocale(previous));
+  await at([390, 844], locale, async () => {
+    const el = await mount();
+    await expect.element(page.getByRole("heading", { name: "Cartes", exact: true })).toBeVisible();
+    expect(text(headerAdd(el))).toBe(add);
+    await openMenuRow(el, "menu-lunch");
+    await expect.element(page.getByRole("tab", { name: "Estructura" })).toBeVisible();
+    await expect.element(page.getByRole("columnheader", { name: "Preu" })).toBeVisible();
+    await expect.element(page.getByRole("searchbox", { name: search })).toBeVisible();
 
-  const el = await mount();
-  await expect.element(page.getByRole("heading", { name: "Cartes", exact: true })).toBeVisible();
-  expect(text(headerAdd(el))).toBe(add);
-  await openMenuRow(el, "menu-lunch");
-  await expect.element(page.getByRole("tab", { name: "Estructura" })).toBeVisible();
-  await expect.element(page.getByRole("columnheader", { name: "Preu" })).toBeVisible();
-  await expect.element(page.getByRole("searchbox", { name: search })).toBeVisible();
+    const tabs = q(el, "wt-tabs")!.shadowRoot!;
+    const strip = tabs.querySelector<HTMLElement>('[role="tablist"]')!;
+    const previewLabel = tabs.querySelector<HTMLElement>('[data-key="preview"] .label')!;
+    await expect
+      .poll(() => {
+        const fade = parseFloat(getComputedStyle(strip).getPropertyValue("--fade-end"));
+        return (
+          strip.getBoundingClientRect().right - fade - previewLabel.getBoundingClientRect().right
+        );
+      })
+      .toBeGreaterThanOrEqual(0);
+  });
 });
 
 it("shows the public address only on eligible menu rows in both layouts", async () => {

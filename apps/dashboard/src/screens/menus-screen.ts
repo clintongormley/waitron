@@ -379,6 +379,9 @@ export class MenusScreen extends LitElement {
         container-type: inline-size;
       }
       @media (width <= 480px) {
+        wt-tabs::part(tab) {
+          padding-inline: var(--wt-space-1);
+        }
         wt-tabs:has(.online-workspace)::part(tab) {
           padding-inline: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
         }

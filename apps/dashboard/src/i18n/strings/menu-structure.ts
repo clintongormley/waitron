@@ -165,12 +165,12 @@ export const catalanMenuStructure = {
   "menus.include_edit_heading": "{name} en aquesta carta",
   "menus.include_show_as_folder": "Mostra com a carpeta",
   "menus.include_use_color": "Fes servir el color de la carta inclosa",
-  "menus.include_use_image": "Fes servir la foto de la carta inclosa",
+  "menus.include_use_image": "Fes servir la imatge de la carta inclosa",
   "menus.include_direct_hint":
     "Si està desactivat, les seccions i els productes apareixen directament a la llista i en el seu ordre.",
   "menus.include_names_required":
     "Falta el nom de la carpeta per als clients en l’idioma principal.",
-  "menus.include_image_invalid": "La foto de la carpeta no és a la biblioteca.",
+  "menus.include_image_invalid": "La imatge de la carpeta no és a la biblioteca.",
   "menus.include_color_invalid": "No s’ha acceptat el color de la carpeta.",
   "menus.new_section_heading": "Afegeix una secció a {list}",
   "menus.section_not_added": "S’ha creat {name}, però no s’ha pogut afegir a la llista.",
@@ -268,7 +268,7 @@ export const valencianMenuStructure = {
   "menus.remove_included": "Trau d’esta carta",
   "menus.include_edit_heading": "{name} en esta carta",
   "menus.include_use_color": "Usa el color de la carta inclosa",
-  "menus.include_use_image": "Usa la foto de la carta inclosa",
+  "menus.include_use_image": "Usa la imatge de la carta inclosa",
   "menus.new_section_heading": "Afig una secció a {list}",
   "menus.list_gone_saved":
     "S’ha guardat el canvi a {name}, però un altre canvi l’ha tret d’on l’editaves.",
@@ -279,4 +279,5 @@ export const valencianMenuStructure = {
   "menus.patch_live": "Corregix la carta publicada…",
   "menus.patch_live_help":
     "Una correcció canvia els textos, els preus, les fotos, els al·lèrgens o les dietes de la versió publicada sense publicar els canvis dels productes. Només afecta esta carta: la versió publicada i els al·lèrgens i les dietes de les versions programades que deixes seleccionades.",
+  "customer_menu.link_new_tab": "{address} (s’obri en una pestanya nova)",
 } satisfies Partial<Record<keyof typeof catalanMenuStructure, string>>;

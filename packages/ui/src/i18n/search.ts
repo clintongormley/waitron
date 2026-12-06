@@ -1,3 +1,7 @@
 export function searchClearText(language: string): string {
-  return language.toLowerCase().split("-")[0] === "es" ? "Borrar búsqueda" : "Clear search";
+  const locale = language.toLowerCase();
+  if (locale === "ca-es-valencia") return "Esborra la busca";
+  const primary = locale.split("-")[0];
+  if (primary === "ca") return "Esborra la cerca";
+  return primary === "es" ? "Borrar búsqueda" : "Clear search";
 }
