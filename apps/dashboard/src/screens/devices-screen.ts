@@ -244,14 +244,8 @@ function waitingName(request: JoinRequestRow): string {
   return request.returning?.name ?? request.label;
 }
 
-function pairAction(request: JoinRequestRow): string {
-  return request.returning ? t("action.add") : t("devices.pair");
-}
-
-function pairTitle(request: JoinRequestRow): string {
-  return fill(request.returning ? "devices.readd_title" : "devices.pair_title", {
-    name: waitingName(request),
-  });
+function sameAsk(row: JoinRequestRow | null, ask: JoinRequestRow): boolean {
+  return row?.id === ask.id && row.createdAt === ask.createdAt;
 }
 
 /** The table's equipment columns, one per role. */
@@ -323,12 +317,24 @@ export class DevicesScreen extends LitElement {
       :host {
         display: block;
       }
+      .pair-instructions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--wt-space-3);
+      }
+      .pair-instructions p {
+        flex: 1 1 calc(var(--wt-space-6) * 7);
+      }
+      .waiting-title {
+        margin: var(--wt-space-3) 0 0;
+        font-size: var(--wt-font-size-md);
+      }
       .qr {
         display: block;
         width: calc(var(--wt-space-6) * 6);
         max-width: 100%;
         height: auto;
-        margin: 0 0 var(--wt-space-3);
       }
       .hint code {
         overflow-wrap: anywhere;
@@ -340,12 +346,20 @@ export class DevicesScreen extends LitElement {
         gap: var(--wt-space-2);
         color: var(--wt-color-text-muted);
       }
+      wt-data-table::part(pair-actions) {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: var(--wt-space-2);
+      }
+      wt-data-table::part(asked-at),
       wt-data-table::part(being-paired),
       wt-data-table::part(battery-stale),
       wt-data-table::part(profile-retired),
       wt-data-table::part(returning-hint) {
         color: var(--wt-color-text-muted);
       }
+      wt-data-table::part(asked-at),
       wt-data-table::part(battery-updated),
       wt-data-table::part(returning-hint) {
         display: block;
@@ -477,19 +491,21 @@ export class DevicesScreen extends LitElement {
   @state() private hasJoined = false;
   /** The device whose open Pair dialog its own new ask replaced. */
   @state() private askedAgain: string | null = null;
-  /** The Add dialog's own refusal: a wrong number, a failed discard, or its read of the address. */
+  /** The Add dialog’s own refusal, so passive failures cannot replace it. */
   @state() private addError: string | null = null;
   @state() private holdStatus: PairingHoldStatus = "idle";
-  /** The taken hold's lapse, shown before the live read of the window next answers. */
-  @state() private takenUntil: string | null = null;
+  @state() private armedDeny: JoinRequestRow | null = null;
+  @state() private denying: JoinRequestRow | null = null;
+  readonly #matchedAsks = new Map<string, string>();
+  #pairOpener?: HTMLElement;
   /** Apart from `addError`, so nothing else the dialog does clears why the hold ended. */
   @state() private holdErrorKey: string | null = null;
   readonly #hold = new PairingHold(
     this,
     () => this.api,
-    (status, code, openUntil) => {
+    (status, code) => {
       this.holdStatus = status;
-      this.takenUntil = status === "held" ? openUntil : null;
+      if (status !== "held") this.#matchedAsks.clear();
       this.holdErrorKey = status === "failed" ? code : null;
     },
   );
@@ -505,7 +521,7 @@ export class DevicesScreen extends LitElement {
   @state() private chosenProfileId = "";
   readonly #pairFeedback = new FormFeedback(this);
   @state() private fieldRefusal: FieldRefusal = null;
-  /** Set once the server has approved or deleted the request, so closing Pair has nothing to discard. */
+  /** A finished request must ignore replacement snapshots while its dialog closes. */
   #pairSettled = false;
   /** A Pair save not yet answered; its claim stands only while the hold it was checked under does. */
   #pairSave: Promise<unknown> | undefined;
@@ -838,6 +854,7 @@ export class DevicesScreen extends LitElement {
     this.added = null;
     this.askedAgain = null;
     this.addError = null;
+    this.armedDeny = this.denying = null;
     this.qr = "";
     this.deviceAddress = "";
     void this.#hold.start();
@@ -867,6 +884,7 @@ export class DevicesScreen extends LitElement {
     const save = this.#pairSave;
     this.#pairSave = undefined;
     this.#closePair();
+    this.armedDeny = this.denying = null;
     this.#hold.stop(save);
     this.added = null;
     this.askedAgain = null;
@@ -881,45 +899,71 @@ export class DevicesScreen extends LitElement {
     if (epoch === this.#pairEpoch) this.#closePair();
   }
 
-  /**
-   * Closing Pair before the server settled the request discards it, so the device can ask again. A
-   * discard that fails leaves the request pending, and claimed by this login if its number was
-   * checked, so the Add dialog that is still open says so; one closing with Add needs no message:
-   * the dialog that would show it is gone. While a save is unanswered, closing sends no discard.
-   */
   #closePair(): void {
-    const request = this.pairRequest;
-    if (request === null) return;
-    const saving = this.submitting;
+    if (this.pairRequest === null) return;
     this.#pairEpoch++;
     this.#pairScope?.dispose();
     this.#pairScope = undefined;
     this.#pairLeave = undefined;
     this.pairRequest = null;
+    this.#pairOpener = undefined;
+    this.armedDeny = null;
     this.checking = false;
     this.submitting = false;
-    if (this.#pairSettled || saving) return;
+  }
+
+  #removeAsk(ask: JoinRequestRow): void {
+    if (this.#matchedAsks.get(ask.id) === ask.createdAt) this.#matchedAsks.delete(ask.id);
+    this.#joinVersion++;
+    this.pendingJoins = this.pendingJoins.filter((row) => !sameAsk(row, ask));
+  }
+
+  async #deny(request: JoinRequestRow, fromNumber: boolean): Promise<void> {
+    if (this.denying !== null || this.checking) return;
+    if (!sameAsk(this.armedDeny, request)) {
+      this.armedDeny = request;
+      return;
+    }
     const addEpoch = this.#addEpoch;
-    void this.api
-      .denyJoinRequest(request.id, { createdAt: request.createdAt })
-      .catch((error: unknown) => {
-        const code = codeOf(error);
-        if (code !== "join_request.not_found" && this.addingDevice && addEpoch === this.#addEpoch)
-          this.addError = code;
-      });
+    const pairEpoch = this.#pairEpoch;
+    this.armedDeny = null;
+    this.denying = request;
+    if (fromNumber) this.pairError = null;
+    else this.addError = null;
+
+    try {
+      await this.api.denyJoinRequest(request.id, { createdAt: request.createdAt });
+    } catch (error) {
+      const code = codeOf(error);
+      if (code !== "join_request.not_found") {
+        if (fromNumber && pairEpoch === this.#pairEpoch) this.pairError = code;
+        if (!fromNumber && addEpoch === this.#addEpoch) this.addError = code;
+        return;
+      }
+    } finally {
+      if (this.denying === request) this.denying = null;
+    }
+
+    if (addEpoch !== this.#addEpoch) return;
+    this.#removeAsk(request);
+    if (fromNumber && pairEpoch === this.#pairEpoch) await this.#finishPair(pairEpoch, "security");
   }
 
   #applyJoins(rows: JoinRequestRow[]): void {
     this.#joinVersion++;
     this.pendingJoins = rows;
+    for (const [id, createdAt] of this.#matchedAsks)
+      if (!rows.some((row) => row.id === id && row.createdAt === createdAt))
+        this.#matchedAsks.delete(id);
+    const armed = this.armedDeny;
+    if (armed && !rows.some((row) => sameAsk(row, armed))) this.armedDeny = null;
     this.#closeReplacedPair(rows);
   }
 
   /**
    * A returning device's new ask keeps its id and replaces the request the open dialog was made for,
-   * numbers and claim included, so the dialog closes and sends no discard: the server would answer
-   * one naming the replaced ask as already gone. A request that only left the list keeps the dialog
-   * open: its next step is refused.
+   * numbers and claim included. A request that only left the list keeps the dialog open so the
+   * person can see the refusal if they try to finish it.
    */
   #closeReplacedPair(rows: readonly JoinRequestRow[]): void {
     const open = this.pairRequest;
@@ -934,8 +978,9 @@ export class DevicesScreen extends LitElement {
     });
   }
 
-  async #openPair(request: JoinRequestRow): Promise<void> {
+  async #openPair(request: JoinRequestRow, opener: HTMLElement): Promise<void> {
     this.#closePair();
+    this.armedDeny = null;
     const epoch = ++this.#pairEpoch;
     const addEpoch = this.#addEpoch;
     await this.updateComplete;
@@ -948,12 +993,13 @@ export class DevicesScreen extends LitElement {
       return;
     this.#pairSettled = false;
     this.pairRequest = request;
+    this.#pairOpener = opener;
     this.addError = null;
     this.added = null;
     this.askedAgain = null;
     this.pairError = null;
     this.choices = null;
-    if (request.pairingBy?.mine) {
+    if (request.pairingBy?.mine || this.#matchedAsks.get(request.id) === request.createdAt) {
       this.#toSettings(request);
       return;
     }
@@ -988,7 +1034,8 @@ export class DevicesScreen extends LitElement {
   /** A wrong number is terminal: the server deleted the request before answering. */
   async #checkNumber(choice: string): Promise<void> {
     const request = this.pairRequest;
-    if (request === null || this.checking) return;
+    if (request === null || this.checking || this.denying !== null || this.armedDeny !== null)
+      return;
     const holdId = this.#hold.holdId;
     if (holdId === null) {
       this.pairError = "device.pairing_hold_lapsed";
@@ -1005,6 +1052,7 @@ export class DevicesScreen extends LitElement {
       });
       if (epoch !== this.#pairEpoch) return;
       this.checking = false;
+      if (this.#hold.holdId === holdId) this.#matchedAsks.set(request.id, request.createdAt);
       this.#toSettings(request);
     } catch (error) {
       if (epoch !== this.#pairEpoch) return;
@@ -1015,8 +1063,7 @@ export class DevicesScreen extends LitElement {
         return;
       }
       this.#pairSettled = true;
-      this.#joinVersion++;
-      this.pendingJoins = this.pendingJoins.filter((row) => row.id !== request.id);
+      this.#removeAsk(request);
       await this.#finishPair(epoch, "security");
       this.addError = code;
     }
@@ -1084,7 +1131,7 @@ export class DevicesScreen extends LitElement {
     scope?.commit(submitted);
     this.submitting = false;
     this.#pairSettled = true;
-    this.pendingJoins = this.pendingJoins.filter((row) => row.id !== request.id);
+    this.#removeAsk(request);
     this.hasJoined = true;
     this.#addEpoch++;
     this.#hold.stop();
@@ -1779,13 +1826,18 @@ export class DevicesScreen extends LitElement {
     >`;
   }
 
-  /** Only while this dialog holds the window: the later of its own hold's lapse and the window's. */
-  #openUntil(): string | null {
-    if (this.holdStatus !== "held") return null;
-    const read = this.pairing?.open ? this.pairing.openUntil : null;
-    return read !== null && (this.takenUntil === null || read > this.takenUntil)
-      ? read
-      : this.takenUntil;
+  #renderDeny(request: JoinRequestRow, fromNumber: boolean): TemplateResult {
+    const armed = sameAsk(this.armedDeny, request);
+    const label = t(armed ? "printers.join_deny_confirm" : "printers.join_deny");
+    return html`<wt-button
+      variant="danger"
+      data-test=${fromNumber ? "pair-deny" : `join-deny-${request.id}`}
+      aria-label=${`${label} ${waitingName(request)}`}
+      ?disabled=${this.checking || this.denying !== null}
+      ?loading=${sameAsk(this.denying, request)}
+      @click=${() => void this.#deny(request, fromNumber)}
+      >${label}</wt-button
+    >`;
   }
 
   #renderWaiting(): TemplateResult | typeof nothing {
@@ -1805,6 +1857,8 @@ export class DevicesScreen extends LitElement {
         cell: (request) =>
           html`<span part="waiting-name" data-test=${`waiting-row-${request.id}`}
               >${waitingName(request)}</span
+            ><span part="asked-at" data-test=${`waiting-asked-${request.id}`}
+              >${formatRecentMinute(request.createdAt, this.now())}</span
             >${
               request.returning
                 ? html`<span part="returning-hint" data-test=${`returning-hint-${request.id}`}
@@ -1826,25 +1880,32 @@ export class DevicesScreen extends LitElement {
             ? html`<span part="being-paired" data-test=${`being-paired-${request.id}`}
                 >${fill("devices.being_paired_by", { name: request.pairingBy.name })}</span
               >`
-            : html`<wt-button
-                size="sm"
-                variant=${held ? "primary" : "secondary"}
-                data-test=${`pair-${request.id}`}
-                aria-label=${`${pairAction(request)} ${waitingName(request)}`}
-                ?disabled=${!held}
-                @click=${() => void this.#openPair(request)}
-                >${pairAction(request)}</wt-button
-              >`,
+            : html`<div part="pair-actions">
+                ${this.#renderDeny(request, false)}
+                <wt-button
+                  variant=${
+                    held && this.pendingJoins.length === 1 && !sameAsk(this.denying, request)
+                      ? "primary"
+                      : "secondary"
+                  }
+                  data-test=${`pair-${request.id}`}
+                  aria-label=${fill("devices.pair_title", { name: waitingName(request) })}
+                  ?disabled=${!held || sameAsk(this.denying, request)}
+                  @click=${(event: Event) => void this.#openPair(request, event.currentTarget as HTMLElement)}
+                  >${t("devices.pair")}</wt-button
+                >
+              </div>`,
       },
     ];
-    return html`<wt-data-table
-      data-test="waiting-table"
-      wrap-to-fit
-      aria-label=${t("devices.waiting_title")}
-      .rows=${this.pendingJoins}
-      .columns=${columns}
-      .rowKey=${(request: JoinRequestRow) => request.id}
-    ></wt-data-table>`;
+    return html` <h3 class="waiting-title">${t("devices.waiting_title")}</h3>
+      <wt-data-table
+        data-test="waiting-table"
+        wrap-to-fit
+        aria-label=${t("devices.waiting_title")}
+        .rows=${this.pendingJoins}
+        .columns=${columns}
+        .rowKey=${(request: JoinRequestRow) => request.id}
+      ></wt-data-table>`;
   }
 
   #renderJoinedDialog(): TemplateResult | typeof nothing {
@@ -1885,7 +1946,6 @@ export class DevicesScreen extends LitElement {
   #renderAddDialog(): TemplateResult | typeof nothing {
     if (!this.addingDevice || (this.added !== null && this.pairRequest === null)) return nothing;
     const epoch = this.#addEpoch;
-    const until = this.#openUntil();
     const [before, after] = t("devices.add_hint").split("{address}");
     return html`<wt-modal
       size="standard"
@@ -1900,11 +1960,13 @@ export class DevicesScreen extends LitElement {
         if (epoch === this.#addEpoch && this.added === null) this.#endAdding();
       }}
     >
-      ${this.qr === "" ? nothing : html`<img class="qr" data-test="device-qr" src=${this.qr} alt=${t("devices.qr_alt")} />`}
-      <p class="hint">
-        ${before}<code data-test="device-address">${this.deviceAddress}</code>${after}
-      </p>
-      ${until === null ? nothing : html`<p class="hint" data-test="pairing-until">${relativeTime(t("devices.window_closes"), until, { deadline: true, now: this.now, timeZone: this.pairing?.timeZone ?? "" })}</p>`}
+      <div class="pair-instructions">
+        ${this.qr === "" ? nothing : html`<img class="qr" data-test="device-qr" src=${this.qr} alt=${t("devices.qr_alt")} />`}
+        <p class="hint">
+          ${before}<code data-test="device-address">${this.deviceAddress}</code>${after}
+        </p>
+      </div>
+      ${this.holdStatus === "held" ? html`<p class="hint" data-test="pairing-open">${t("devices.window_open")}</p>` : nothing}
       ${holdNotice(this.holdStatus, () => void this.#hold.start())}
       ${
         this.askedAgain === null
@@ -1928,12 +1990,13 @@ export class DevicesScreen extends LitElement {
     </wt-modal>`;
   }
 
-  #renderNumberStep(): TemplateResult {
+  #renderNumberStep(request: JoinRequestRow): TemplateResult {
     if (this.choices === null)
       return this.pairError === null
         ? html`<p class="hint">${t("devices.join_loading")}</p>`
         : html``;
-    return html`<p id="pair-prompt">${t("devices.join_match_prompt")}</p>
+    const name = waitingName(request);
+    return html`<p id="pair-prompt">${fill("devices.join_match_prompt", { name })}</p>
       <div class="choices" role="group" aria-labelledby="pair-prompt">
         ${this.choices.map(
           // Large, so the number can be matched against a device across the room.
@@ -1942,13 +2005,14 @@ export class DevicesScreen extends LitElement {
               variant="secondary"
               size="lg"
               data-choice=${number}
-              ?disabled=${this.checking}
+              ?disabled=${this.checking || this.denying !== null || this.armedDeny !== null}
               aria-label=${t("devices.join_choice_label").replace("{number}", number)}
               @click=${() => void this.#checkNumber(number)}
               >${number}</wt-button
             >`,
         )}
-      </div>`;
+      </div>
+      <p class="hint">${fill("devices.join_one_try", { name })}</p>`;
   }
 
   /** The name, profile and kitchen screen fields that Pair's settings step and the Edit dialog share. */
@@ -2047,16 +2111,17 @@ export class DevicesScreen extends LitElement {
       size="standard"
       height="medium"
       data-test="pair-modal"
-      heading=${pairTitle(request)}
+      heading=${fill("devices.pair_title", { name: waitingName(request) })}
       .open=${true}
-      .dismissible=${!this.submitting}
+      .opener=${this.#pairOpener}
+      .dismissible=${!(this.submitting || this.checking || sameAsk(this.denying, request))}
       .beforeClose=${this.#pairScope ? this.#beforePairClose : undefined}
       @wt-close=${(event: Event) => {
         event.stopPropagation();
         if (epoch === this.#pairEpoch) this.#closePair();
       }}
     >
-      ${settings ? this.#renderSettingsStep(errors) : this.#renderNumberStep()}
+      ${settings ? this.#renderSettingsStep(errors) : this.#renderNumberStep(request)}
       <wt-form-actions
         slot="footer"
         data-test="pair-actions"
@@ -2065,9 +2130,9 @@ export class DevicesScreen extends LitElement {
         <wt-button
           slot="cancel"
           data-test="pair-cancel"
-          ?disabled=${this.submitting}
+          ?disabled=${this.submitting || this.checking || sameAsk(this.denying, request)}
           @click=${() => void this.renderRoot.querySelector<WtModal>("[data-test=pair-modal]")?.requestClose("cancel")}
-          >${t("action.cancel")}</wt-button
+          >${t("action.back")}</wt-button
         >
         ${
           settings
@@ -2077,9 +2142,9 @@ export class DevicesScreen extends LitElement {
                 ?loading=${this.submitting}
                 ?disabled=${blocked || this.#pairSettled}
                 @click=${() => void this.#submitPair()}
-                >${pairAction(request)}</wt-button
+                >${t("devices.pair")}</wt-button
               >`
-            : nothing
+            : this.#renderDeny(request, true)
         }
       </wt-form-actions>
     </wt-modal>`;

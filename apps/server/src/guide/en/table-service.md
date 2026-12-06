@@ -1573,5 +1573,6 @@ sign-in screen.
 A kitchen display offers the same choice beside its language control.
 
 Choose different devices in different tabs to sign in and sign out independently. Tabs that
-choose the same device share its sign-in. To add one, choose **Pair another device** and approve
-it in **Hardware → Devices** with the POS profile staff will use.
+choose the same device share its sign-in. To add one, choose **Pair another device**. In the
+dashboard, open **Hardware → Devices**, choose **Add a device**, then **Pair** beside the device.
+Tap the number it shows and choose the POS profile staff will use.

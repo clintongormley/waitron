@@ -1020,9 +1020,8 @@ export const en = {
   // Device join. `{number}` is substituted at the call site. A refused knock's error code resolves
   // through `i18n/codes.ts`, not a key here.
   "device.join_name_title": "Set up this device",
-  "device.join_name_hint":
-    "Give this device a name, then ask a manager to approve it in the dashboard",
-  "device.join_approval_guide": "A manager approves this device in the dashboard under",
+  "device.join_name_hint": "Give it a name staff will recognise, then press Ask to pair.",
+  "device.join_approval_guide": "A manager pairs it from the dashboard, under",
   "device.join_approval_link": "Hardware → Devices",
   "device.join_name_label": "Name",
   "device.join_submit": "Ask to pair",
@@ -1032,12 +1031,13 @@ export const en = {
   "device.join_dashboard_add": "Add a device",
   "device.join_dashboard_status": "Waiting for the dashboard…",
   "device.join_start_over": "Start over",
-  "device.join_waiting_title": "Waiting for approval",
-  "device.join_waiting_hint": "In the dashboard, tap this number to start adding this device",
+  "device.join_waiting_title": "Waiting to be paired",
+  "device.join_waiting_hint":
+    "In the dashboard, press {pair} next to {name}, then tap this number.",
+  "device.join_waiting_pair": "Pair",
   "device.join_number_label": "Verification number {number}",
-  "device.join_refused_title": "This device was not approved",
-  "device.join_refused_hint":
-    "Open “Add a device” in the dashboard, under Devices, then press Try again for a new verification number",
+  "device.join_refused_title": "This request has ended",
+  "device.join_refused_hint": "It ran out of time, or a manager stopped it.",
   "device.join_retry": "Try again",
   "device.type.pos": "POS device",
   "device.type.kds": "Prep station display",
@@ -3968,8 +3968,8 @@ export const es: Record<StringKey, string> = {
   "station.stale": "Sin actualizaciones desde las {time}, {ago}",
   "device.join_name_title": "Configurar este dispositivo",
   "device.join_name_hint":
-    "Pon un nombre a este dispositivo y pide a un responsable que lo apruebe en el panel",
-  "device.join_approval_guide": "Un responsable aprueba este dispositivo en el panel, en",
+    "Ponle un nombre que el personal reconozca y pulsa Solicitar emparejamiento.",
+  "device.join_approval_guide": "Un responsable lo empareja en el panel, en",
   "device.join_approval_link": "Hardware → Dispositivos",
   "device.join_name_label": "Nombre",
   "device.join_submit": "Solicitar emparejamiento",
@@ -3979,13 +3979,12 @@ export const es: Record<StringKey, string> = {
   "device.join_dashboard_add": "Añadir un dispositivo",
   "device.join_dashboard_status": "Esperando al panel…",
   "device.join_start_over": "Empezar de nuevo",
-  "device.join_waiting_title": "Esperando aprobación",
-  "device.join_waiting_hint":
-    "En el panel, pulsa este número para empezar a añadir este dispositivo",
+  "device.join_waiting_title": "Esperando el emparejamiento",
+  "device.join_waiting_hint": "En el panel, pulsa {pair} junto a {name} y luego pulsa este número.",
+  "device.join_waiting_pair": "Emparejar",
   "device.join_number_label": "Número de verificación {number}",
-  "device.join_refused_title": "Este dispositivo no fue aprobado",
-  "device.join_refused_hint":
-    "Abre «Añadir un dispositivo» en el panel, en Dispositivos, y después pulsa Reintentar para obtener un nuevo número de verificación",
+  "device.join_refused_title": "Esta solicitud ha terminado",
+  "device.join_refused_hint": "Se agotó el tiempo o un responsable la detuvo.",
   "device.join_retry": "Reintentar",
   "device.type.pos": "Dispositivo TPV",
   "device.type.kds": "Pantalla de estación",

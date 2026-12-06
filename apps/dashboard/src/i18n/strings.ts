@@ -2324,12 +2324,12 @@ export const en = {
   "devices.add_hint":
     "Scan this with the device's camera, or open {address} in its browser, then press Ask to pair.",
   "devices.qr_alt": "QR code with the address to pair a device",
-  "devices.window_closes": "Accepting devices: closes {time}",
+  "devices.window_open": "Devices can ask to pair while this window is open.",
   "devices.waiting": "Waiting for devices…",
   "devices.waiting_more": "Waiting for more devices…",
   "devices.search": "Search devices",
   "devices.filter_profile_all": "Any device profile",
-  "devices.waiting_title": "Devices asking to join",
+  "devices.waiting_title": "Asking to pair",
   "devices.actions": "Actions",
   "devices.pair": "Pair",
   "devices.pair_title": "Pair {name}",
@@ -2337,7 +2337,6 @@ export const en = {
   "devices.added": "{name} has been added.",
   "devices.add_another_question": "Do you want to add another device?",
   "devices.add_another": "Add another device",
-  "devices.readd_title": "Add {name}",
   "devices.returning_hint": "Deleted device. Add it again to restore its settings.",
   "devices.returning_hint_profile_deleted":
     "Deleted device. Its profile was deleted: choose one to add it again.",
@@ -2345,7 +2344,9 @@ export const en = {
   "devices.name": "Name",
   "devices.join_loading": "Loading the numbers…",
   "devices.join_pick_profile": "Choose a profile",
-  "devices.join_match_prompt": "Tap the number showing on the device",
+  "devices.join_match_prompt": "Tap the number {name} is showing.",
+  "devices.join_one_try":
+    "You get one try. If {name} shows none of these numbers, press Deny. It may not be your device.",
   "devices.join_choice_label": "Number {number}",
   "devices.delete_heading": "Delete device?",
   "devices.delete_refusals": "Why it can't be deleted",
@@ -7686,12 +7687,13 @@ export const es: Record<StringKey, string> = {
   "devices.add_hint":
     "Escanéalo con la cámara del dispositivo, o abre {address} en su navegador y pulsa «Solicitar emparejamiento».",
   "devices.qr_alt": "Código QR con la dirección para emparejar un dispositivo",
-  "devices.window_closes": "Se aceptan dispositivos: se cierra {time}",
+  "devices.window_open":
+    "Los dispositivos pueden solicitar el emparejamiento mientras esta ventana esté abierta.",
   "devices.waiting": "Esperando dispositivos…",
   "devices.waiting_more": "Esperando más dispositivos…",
   "devices.search": "Buscar dispositivos",
   "devices.filter_profile_all": "Cualquier perfil de dispositivo",
-  "devices.waiting_title": "Dispositivos que solicitan el alta",
+  "devices.waiting_title": "Solicitudes de emparejamiento",
   "devices.actions": "Acciones",
   "devices.pair": "Emparejar",
   "devices.pair_title": "Emparejar {name}",
@@ -7699,7 +7701,6 @@ export const es: Record<StringKey, string> = {
   "devices.added": "{name} se ha añadido.",
   "devices.add_another_question": "¿Quieres añadir otro dispositivo?",
   "devices.add_another": "Añadir otro dispositivo",
-  "devices.readd_title": "Añadir {name}",
   "devices.returning_hint": "Dispositivo eliminado. Añádelo de nuevo para recuperar sus ajustes.",
   "devices.returning_hint_profile_deleted":
     "Dispositivo eliminado. Su perfil se eliminó: elige uno para añadirlo de nuevo.",
@@ -7707,7 +7708,9 @@ export const es: Record<StringKey, string> = {
   "devices.name": "Nombre",
   "devices.join_loading": "Cargando los números…",
   "devices.join_pick_profile": "Elige un perfil",
-  "devices.join_match_prompt": "Pulsa el número que aparece en el dispositivo",
+  "devices.join_match_prompt": "Pulsa el número que muestra {name}.",
+  "devices.join_one_try":
+    "Solo tienes un intento. Si {name} no muestra ninguno de estos números, pulsa Rechazar. Puede que no sea tu dispositivo.",
   "devices.join_choice_label": "Número {number}",
   "devices.delete_heading": "¿Eliminar el dispositivo?",
   "devices.delete_refusals": "Por qué no se puede eliminar",

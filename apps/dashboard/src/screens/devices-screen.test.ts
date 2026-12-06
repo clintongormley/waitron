@@ -4032,83 +4032,10 @@ describe("add a device", () => {
     expect(await decodeQrImage(qr.src)).toBe("https://waitron.local");
   });
 
-  it("shows when the window lapses: the later of the hold's own lapse and the window's", async () => {
-    const earlier = { ...SHUT, open: true, openUntil: "2026-09-08T10:04:00.000Z" };
-    const later = { ...SHUT, open: true, openUntil: "2026-09-08T10:07:00.000Z" };
-    const liveData = new LiveData();
-    const api = Object.assign(stubApi({ pairingMode: vi.fn().mockResolvedValue(earlier) }), {
-      liveData,
-    });
-    const el = await openAdd(api);
-    expect(timeSentence(q(el, "[data-test=pairing-until]"))).toEqual({
-      text: t("devices.window_closes"),
-      at: "2026-09-08T10:05:00.000Z",
-    });
-
-    vi.mocked(api.pairingMode).mockResolvedValue(later);
-    liveData.refresh();
-    await vi.waitFor(() =>
-      expect(timeSentence(q(el, "[data-test=pairing-until]"))).toEqual({
-        text: t("devices.window_closes"),
-        at: "2026-09-08T10:07:00.000Z",
-      }),
-    );
-  });
-
-  it("says in the session's language how soon the window closes, with the exact time on hand", async () => {
-    const before = currentLocale();
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(Date.parse("2026-09-08T10:00:30.000Z"));
-    try {
-      for (const [locale, sentence, exact] of [
-        ["en-GB", "Accepting devices: closes in 4 minutes", "8 Sept 2026 10:05"],
-        ["es-ES", "Se aceptan dispositivos: se cierra dentro de 4 minutos", "8 sept 2026 10:05"],
-        ["ca-ES", "S’accepten dispositius: es tanca d’aquí a 4 minuts", "8 de set. 2026 10:05"],
-        [
-          "ca-ES-valencia",
-          "S’accepten dispositius: es tanca d’aquí a 4 minuts",
-          "8 de set. 2026 10:05",
-        ],
-      ] as const) {
-        setLocale(locale);
-        const el = await openAdd(stubApi());
-        const until = q(el, "[data-test=pairing-until]")!;
-        const time = until.querySelector("wt-relative-time")!;
-        await time.updateComplete;
-        expect(time.future).toBe(true);
-        const words = time.shadowRoot!.querySelector("time")!.textContent!.trim();
-        expect(timeSentence(until).text.replace("{time}", words)).toBe(sentence);
-        const button = time.shadowRoot!.querySelector("button")!;
-        const tip = time.shadowRoot!.getElementById(button.getAttribute("aria-describedby")!)!;
-        expect(tip.textContent!.trim()).toBe(exact);
-        button.click();
-        expect(tip.matches(":popover-open")).toBe(true);
-        cleanupWidgets();
-      }
-    } finally {
-      vi.useRealTimers();
-      setLocale(before);
-    }
-  });
-
-  it("gives the window's closing time in the venue's time zone, not the browser's", async () => {
-    const before = currentLocale();
-    try {
-      setLocale("en-GB");
-      const el = await openAdd(
-        stubApi({
-          pairingMode: vi.fn().mockResolvedValue({ ...SHUT, timeZone: "Pacific/Auckland" }),
-        }),
-      );
-      const time = q(el, "[data-test=pairing-until]")!.querySelector("wt-relative-time")!;
-      await time.updateComplete;
-      const button = time.shadowRoot!.querySelector("button")!;
-      const tip = time.shadowRoot!.getElementById(button.getAttribute("aria-describedby")!)!;
-      // In UTC the same instant reads "8 Sept 2026 10:05".
-      expect(tip.textContent!.trim()).toBe("8 Sept 2026 22:05");
-    } finally {
-      setLocale(before);
-    }
+  it("shows a steady notice while the Add window holds pairing open", async () => {
+    const el = await openAdd(stubApi());
+    expect(text(el, "[data-test=pairing-open]")).toBe(t("devices.window_open"));
+    expect(q(el, "[data-test=pairing-until]")).toBeNull();
   });
 
   it("closing the dialog releases the hold", async () => {
@@ -4130,7 +4057,7 @@ describe("add a device", () => {
     expect(api.releasePairingHold).toHaveBeenCalledExactlyOnceWith("h1");
   });
 
-  it("lists waiting devices with Pair and no Deny", async () => {
+  it("lists waiting devices with an asked time, Deny and secondary Pair", async () => {
     const api = stubApi();
     const el = await openAdd(api);
 
@@ -4141,13 +4068,22 @@ describe("add a device", () => {
     expect(d(el, "[data-test=pair-r1]")?.getAttribute("aria-label")).toBe(
       `${t("devices.pair")} Bar 1`,
     );
-    expect((d(el, "[data-test=pair-r1]") as Button).variant).toBe("primary");
+    expect((d(el, "[data-test=pair-r1]") as Button).variant).toBe("secondary");
     expect(d(el, "[data-test=pair-r2]")).not.toBeNull();
-    expect(d(el, "[data-test^=join-deny]")).toBeNull();
+    expect(d(el, "[data-test=join-deny-r1]")?.textContent?.trim()).toBe(t("printers.join_deny"));
+    expect(d(el, "[data-test=waiting-asked-r1]")?.textContent?.trim()).toBeTruthy();
     expect(q(el, "[data-test=waiting-empty]")).toBeNull();
   });
 
-  it("keeps a long waiting name and its Pair inside the Add dialog at 400 px", async () => {
+  it("makes Pair primary when the single waiting request can be paired", async () => {
+    const api = stubApi({ joinRequests: vi.fn().mockResolvedValue([pending[0]]) });
+    const el = await openAdd(api);
+    const pair = d(el, "[data-test=pair-r1]") as Button;
+    expect(pair.disabled).toBe(false);
+    expect(pair.variant).toBe("primary");
+  });
+
+  it("keeps a long waiting name and both actions inside the Add dialog at 400 px", async () => {
     const width = window.innerWidth,
       height = window.innerHeight;
     try {
@@ -4183,6 +4119,7 @@ describe("add a device", () => {
         for (const sel of [
           `waiting-row-${id}`,
           `pair-${id}`,
+          `join-deny-${id}`,
           ...(id === "r1" ? ["returning-hint-r1"] : []),
         ])
           expect(
@@ -4295,7 +4232,9 @@ describe("add a device", () => {
     );
     await vi.waitFor(() => expect(q(el, "[data-choice]")).not.toBeNull());
     expect(api.joinChallenge).toHaveBeenCalledExactlyOnceWith("r1");
-    expect(text(el, "[data-test=pair-modal] #pair-prompt")).toBe(t("devices.join_match_prompt"));
+    expect(text(el, "[data-test=pair-modal] #pair-prompt")).toBe(
+      t("devices.join_match_prompt").replace("{name}", "Bar 1"),
+    );
     const buttons = [...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-choice]")];
     expect(buttons.map((b) => b.getAttribute("data-choice"))).toEqual(CHOICES);
     expect(buttons.map((b) => b.getAttribute("size"))).toEqual(["lg", "lg", "lg"]);
@@ -5062,7 +5001,7 @@ describe("add a device", () => {
     expect(pairFieldsDisabled(el)).toEqual(enabled);
   });
 
-  it("the number check and Cancel name the ask the dialog was opened on, by its createdAt", async () => {
+  it("the number check names the ask the dialog was opened on, by its createdAt", async () => {
     const api = stubApi();
     const el = await openAdd(api);
     await toSettings(el);
@@ -5075,173 +5014,110 @@ describe("add a device", () => {
       holdId: "h1",
       createdAt: "2026-09-08T10:02:00.000Z",
     });
-    expect(api.denyJoinRequest).toHaveBeenCalledExactlyOnceWith("r1", {
-      createdAt: "2026-09-08T10:02:00.000Z",
-    });
+    expect(api.denyJoinRequest).not.toHaveBeenCalled();
   });
 
-  it("Cancel discards the request at the number step", async () => {
+  it.each(["Back", "Escape"])("%s leaves the number and window available", async (action) => {
     const api = stubApi();
     const el = await openAdd(api);
-    await openPair(el);
+    const pair = d(el, "[data-test=pair-r1]")!;
+    await userEvent.click(pair.shadowRoot!.querySelector("button")!);
+    await vi.waitFor(() => expect(q(el, "[data-choice]")).not.toBeNull());
+    const numbers = () =>
+      [...el.shadowRoot!.querySelectorAll("[data-choice]")].map((button) =>
+        button.textContent?.trim(),
+      );
+    const before = numbers();
+    expect(before).toContain(REAL_NUMBER);
 
-    await clickAndAwaitClose(el, "pair-modal", "pair-cancel");
-
+    if (action === "Back") {
+      await clickAndAwaitClose(el, "pair-modal", "pair-cancel");
+    } else {
+      await userEvent.keyboard("{Escape}");
+    }
     await vi.waitFor(() => expect(q(el, "[data-test=pair-modal]")).toBeNull());
-    expect(api.denyJoinRequest).toHaveBeenCalledExactlyOnceWith("r1", {
-      createdAt: "2026-09-08T10:02:00.000Z",
-    });
-    expect(q(el, "[data-test=add-device-modal]")).not.toBeNull();
+    expect(api.denyJoinRequest).not.toHaveBeenCalled();
     expect(api.releasePairingHold).not.toHaveBeenCalled();
+    expect(q(el, "[data-test=add-device-modal]")).not.toBeNull();
+    await vi.waitFor(() => expect(pair.getRootNode()).toHaveProperty("activeElement", pair));
+    await openPair(el);
+    expect(numbers()).toEqual(before);
   });
 
-  it("Cancel discards the request at the settings step, and says nothing when it is already gone", async () => {
-    const api = stubApi({
-      denyJoinRequest: vi.fn().mockRejectedValue({ code: "join_request.not_found" }),
-    });
+  it("Back after a match reopens settings under the same hold", async () => {
+    const api = stubApi();
     const el = await openAdd(api);
     await toSettings(el);
 
     await clickAndAwaitClose(el, "pair-modal", "pair-cancel");
-
     await vi.waitFor(() => expect(q(el, "[data-test=pair-modal]")).toBeNull());
+    await openPair(el);
+
+    expect(q(el, "[data-test=pair-name]")).not.toBeNull();
+    expect(api.joinChallenge).toHaveBeenCalledTimes(1);
+    expect(api.denyJoinRequest).not.toHaveBeenCalled();
+    expect(api.releasePairingHold).not.toHaveBeenCalled();
+  });
+
+  it.each(["row", "number"])("confirms Deny from the %s for the exact ask", async (place) => {
+    const api = stubApi();
+    const el = await openAdd(api);
+    if (place === "number") await openPair(el);
+    const deny = () =>
+      d(el, place === "row" ? "[data-test=join-deny-r1]" : "[data-test=pair-deny]");
+
+    expect(deny()?.textContent?.trim()).toBe(t("printers.join_deny"));
+    deny()!.click();
+    await flush(el);
+    expect(api.denyJoinRequest).not.toHaveBeenCalled();
+    expect(deny()?.textContent?.trim()).toBe(t("printers.join_deny_confirm"));
+    deny()!.click();
+
+    await vi.waitFor(() => expect(d(el, "[data-test=waiting-row-r1]")).toBeNull());
+    expect(q(el, "[data-test=pair-modal]")).toBeNull();
+    expect(d(el, "[data-test=waiting-row-r2]")).not.toBeNull();
     expect(api.denyJoinRequest).toHaveBeenCalledExactlyOnceWith("r1", {
       createdAt: "2026-09-08T10:02:00.000Z",
     });
-    await flush(el);
-    expect(await bottomOf(el, "[data-test=add-device-actions]")).toBe("");
   });
 
-  it("a discard that fails on Cancel is said in the Add dialog, and a second Cancel clears it", async () => {
+  it("leaves the number step available after a failed Deny, then closes it when the ask is gone", async () => {
     const api = stubApi({
       denyJoinRequest: vi
         .fn()
         .mockRejectedValueOnce({ code: "connection.failed" })
-        .mockResolvedValue(undefined),
+        .mockRejectedValueOnce({ code: "join_request.not_found" }),
     });
     const el = await openAdd(api);
     await openPair(el);
 
-    await clickAndAwaitClose(el, "pair-modal", "pair-cancel");
-
-    await vi.waitFor(() => expect(q(el, "[data-test=pair-modal]")).toBeNull());
+    const deny = () => q(el, "[data-test=pair-deny]")!;
+    expect(deny()?.textContent?.trim()).toBe(t("printers.join_deny"));
+    deny().click();
+    await flush(el);
+    deny().click();
     await vi.waitFor(async () =>
-      expect(await bottomOf(el, "[data-test=add-device-actions]")).toBe(
-        codeMessage("connection.failed"),
-      ),
+      expect(await bottomOf(el, "[data-test=pair-actions]")).toBe(codeMessage("connection.failed")),
     );
+    expect(q(el, "[data-choice]")).not.toBeNull();
 
-    await openPair(el);
-    await clickAndAwaitClose(el, "pair-modal", "pair-cancel");
-    await vi.waitFor(() => expect(q(el, "[data-test=pair-modal]")).toBeNull());
-    expect(api.denyJoinRequest).toHaveBeenCalledTimes(2);
+    deny().click();
     await flush(el);
+    deny().click();
+    await vi.waitFor(() => expect(q(el, "[data-test=pair-modal]")).toBeNull());
+    expect(d(el, "[data-test=waiting-row-r1]")).toBeNull();
     expect(await bottomOf(el, "[data-test=add-device-actions]")).toBe("");
   });
 
-  it("Cancel at the number step says nothing when the request is already gone", async () => {
-    const api = stubApi({
-      denyJoinRequest: vi.fn().mockRejectedValue({ code: "join_request.not_found" }),
-    });
-    const el = await openAdd(api);
-    await openPair(el);
-
-    await clickAndAwaitClose(el, "pair-modal", "pair-cancel");
-
-    await vi.waitFor(() => expect(q(el, "[data-test=pair-modal]")).toBeNull());
-    expect(api.denyJoinRequest).toHaveBeenCalledExactlyOnceWith("r1", {
-      createdAt: "2026-09-08T10:02:00.000Z",
-    });
-    await flush(el);
-    expect(await bottomOf(el, "[data-test=add-device-actions]")).toBe("");
-  });
-
-  it("a discard that fails after Add was closed says nothing in the next Add dialog", async () => {
-    let rejectDeny!: (error: unknown) => void;
-    const api = stubApi({
-      denyJoinRequest: vi.fn().mockReturnValue(
-        new Promise<void>((_resolve, reject) => {
-          rejectDeny = reject;
-        }),
-      ),
-    });
+  it("closing Add while Pair is open releases the hold without denying the request", async () => {
+    const api = stubApi();
     const el = await openAdd(api);
     await openPair(el);
 
     await clickAndAwaitClose(el, "add-device-modal", "add-device-close");
     await vi.waitFor(() => expect(q(el, "[data-test=add-device-modal]")).toBeNull());
-    expect(api.denyJoinRequest).toHaveBeenCalledExactlyOnceWith("r1", {
-      createdAt: "2026-09-08T10:02:00.000Z",
-    });
-    q(el, "[data-test=open-add-device]")!.click();
-    await vi.waitFor(() => expect(q(el, "[data-test=add-device-modal]")).not.toBeNull());
-    rejectDeny({ code: "connection.failed" });
-    await flush(el);
-
-    expect(await bottomOf(el, "[data-test=add-device-actions]")).toBe("");
-  });
-
-  it("keeps a failed discard's message when the Add dialog's address read fails after it", async () => {
-    let rejectAddress!: (error: unknown) => void;
-    const api = stubApi({
-      pairingMode: vi
-        .fn()
-        .mockResolvedValueOnce(SHUT)
-        .mockReturnValueOnce(
-          new Promise((_resolve, reject) => {
-            rejectAddress = reject;
-          }),
-        )
-        .mockResolvedValue(SHUT),
-      denyJoinRequest: vi.fn().mockRejectedValue({ code: "connection.failed" }),
-    });
-    const { el } = await mountWidget<DevicesScreen>("dashboard-devices-screen", { api });
-    await flush(el);
-    q(el, "[data-test=open-add-device]")!.click();
-    await vi.waitFor(() => expect(api.pairingMode).toHaveBeenCalledTimes(2));
-    await vi.waitFor(() => expect(api.takePairingHold).toHaveBeenCalled());
-    await flush(el);
-    await openPair(el);
-    await clickAndAwaitClose(el, "pair-modal", "pair-cancel");
-    await vi.waitFor(async () =>
-      expect(await bottomOf(el, "[data-test=add-device-actions]")).toBe(
-        codeMessage("connection.failed"),
-      ),
-    );
-
-    rejectAddress({ code: "server.internal" });
-    await flush(el);
-
-    expect(await bottomOf(el, "[data-test=add-device-actions]")).toBe(
-      codeMessage("connection.failed"),
-    );
-  });
-
-  it("Escape on Pair discards the request and leaves the Add dialog open", async () => {
-    const api = stubApi();
-    const el = await openAdd(api);
-    await openPair(el);
-
-    q(el, "[data-test=pair-modal]")!.shadowRoot!.querySelector("dialog")!.close();
-
-    await vi.waitFor(() => expect(q(el, "[data-test=pair-modal]")).toBeNull());
-    expect(api.denyJoinRequest).toHaveBeenCalledExactlyOnceWith("r1", {
-      createdAt: "2026-09-08T10:02:00.000Z",
-    });
-    expect(q(el, "[data-test=add-device-modal]")).not.toBeNull();
-  });
-
-  it("closing Add while Pair is open discards the request and releases the hold", async () => {
-    const api = stubApi();
-    const el = await openAdd(api);
-    await openPair(el);
-
-    el.remove();
-
-    expect(api.denyJoinRequest).toHaveBeenCalledExactlyOnceWith("r1", {
-      createdAt: "2026-09-08T10:02:00.000Z",
-    });
     expect(api.releasePairingHold).toHaveBeenCalledExactlyOnceWith("h1");
+    expect(api.denyJoinRequest).not.toHaveBeenCalled();
   });
 
   // The renewal goes through `background`, which this stub does not have: the controller falls back
@@ -5269,7 +5145,7 @@ describe("add a device", () => {
       await vi.waitFor(() => expect(q(el, "[data-test=hold-lapsed]")).toBeNull());
       await flush(el);
       expect((d(el, "[data-test=pair-r1]") as Button).disabled).toBe(false);
-      expect((d(el, "[data-test=pair-r1]") as Button).variant).toBe("primary");
+      expect((d(el, "[data-test=pair-r1]") as Button).variant).toBe("secondary");
     } finally {
       vi.useRealTimers();
     }
@@ -5378,20 +5254,18 @@ describe("add a device", () => {
       await flush(el);
     }
 
-    it("is offered as Add under its old name, with a hint, in English and Spanish", async () => {
+    it("is offered as Pair under its old name, with a hint, in English and Spanish", async () => {
       const before = currentLocale();
       try {
-        for (const [locale, enable, pair, hint, enabled] of [
+        for (const [locale, pair, hint, enabled] of [
           [
             "en",
-            "Add",
             "Pair",
             "Deleted device. Add it again to restore its settings.",
             "Revoked pass has been added.",
           ],
           [
             "es-ES",
-            "Añadir",
             "Emparejar",
             "Dispositivo eliminado. Añádelo de nuevo para recuperar sus ajustes.",
             "Revoked pass se ha añadido.",
@@ -5403,20 +5277,20 @@ describe("add a device", () => {
 
           expect(d(el, "[data-test=waiting-row-d2]")?.textContent?.trim()).toBe("Revoked pass");
           expect(d(el, "[data-test=returning-hint-d2]")?.textContent?.trim()).toBe(hint);
-          expect(d(el, "[data-test=pair-d2]")?.textContent?.trim()).toBe(enable);
+          expect(d(el, "[data-test=pair-d2]")?.textContent?.trim()).toBe(pair);
           expect(d(el, "[data-test=pair-d2]")?.getAttribute("aria-label")).toBe(
-            `${enable} Revoked pass`,
+            `${pair} Revoked pass`,
           );
-          expect((d(el, "[data-test=pair-d2]") as Button).variant).toBe("primary");
+          expect((d(el, "[data-test=pair-d2]") as Button).variant).toBe("secondary");
           expect(d(el, "[data-test=waiting-row-r1]")?.textContent?.trim()).toBe("Bar 1");
           expect(d(el, "[data-test=returning-hint-r1]")).toBeNull();
           expect(d(el, "[data-test=pair-r1]")?.textContent?.trim()).toBe(pair);
 
           await toReturnSettings(el);
           expect(q(el, "[data-test=pair-modal]")!.getAttribute("heading")).toBe(
-            `${enable} Revoked pass`,
+            `${pair} Revoked pass`,
           );
-          expect(text(el, "[data-test=pair-submit]")).toBe(enable);
+          expect(text(el, "[data-test=pair-submit]")).toBe(pair);
           vi.mocked(api.acceptDeviceJoinRequest).mockResolvedValue({
             deviceId: "d2",
             name: "Revoked pass",
@@ -5569,11 +5443,11 @@ describe("add a device", () => {
             t("devices.asked_again").replace("{name}", "Revoked pass"),
           );
           expect(q(el, "[data-test=asked-again]")!.getAttribute("role")).toBe("status");
-          expect(d(el, "[data-test=pair-d2]")?.textContent?.trim()).toBe(t("action.add"));
+          expect(d(el, "[data-test=pair-d2]")?.textContent?.trim()).toBe(t("devices.pair"));
         },
       );
 
-      it("names a device holding a replacement pattern as written in its Add title and when it asks again", async () => {
+      it("names a device holding a replacement pattern as written in its Pair title and when it asks again", async () => {
         const renamed: JoinRequestRow = {
           ...returning,
           returning: { ...returning.returning!, name: "Pass $&" },
@@ -5582,7 +5456,7 @@ describe("add a device", () => {
         const el = await openAdd(api);
         await openPair(el, "d2");
         expect(q(el, "[data-test=pair-modal]")!.getAttribute("heading")).toBe(
-          t("devices.readd_title").split("{name}").join("Pass $&"),
+          t("devices.pair_title").split("{name}").join("Pass $&"),
         );
 
         vi.mocked(api.joinRequests).mockResolvedValue(
@@ -5596,7 +5470,34 @@ describe("add a device", () => {
         );
       });
 
-      it("an unchanged ask keeps the dialog open, and Cancel still discards it", async () => {
+      it("a Deny answer cannot remove a newer request from the same device", async () => {
+        let finish!: (error: unknown) => void;
+        const api = live();
+        vi.mocked(api.denyJoinRequest).mockReturnValue(
+          new Promise((_resolve, reject) => {
+            finish = reject;
+          }),
+        );
+        const el = await openAdd(api);
+        const deny = () => d(el, "[data-test=join-deny-d2]") as Button;
+        deny().click();
+        await flush(el);
+        deny().click();
+        await vi.waitFor(() => expect(deny().disabled).toBe(true));
+        expect((d(el, "[data-test=pair-d2]") as Button).disabled).toBe(true);
+
+        vi.mocked(api.joinRequests).mockResolvedValue(
+          asks({ ...returning, createdAt: "2026-09-08T10:06:00.000Z" }),
+        );
+        api.liveData.refresh();
+        await vi.waitFor(() => expect(api.joinRequests).toHaveBeenCalledTimes(2));
+        await flush(el);
+        finish({ code: "join_request.not_found" });
+        await vi.waitFor(() => expect(deny()?.disabled).toBe(false));
+        expect(d(el, "[data-test=waiting-row-d2]")?.textContent?.trim()).toBe("Revoked pass");
+      });
+
+      it("an unchanged ask keeps the dialog open, and Back keeps the request", async () => {
         const api = live();
         const el = await openAdd(api);
         await toReturnSettings(el);
@@ -5609,14 +5510,12 @@ describe("add a device", () => {
         expect(q(el, "[data-test=asked-again]")).toBeNull();
 
         await clickAndAwaitClose(el, "pair-modal", "pair-cancel");
-        expect(api.denyJoinRequest).toHaveBeenCalledExactlyOnceWith("d2", {
-          createdAt: "2026-09-08T10:04:00.000Z",
-        });
+        expect(api.denyJoinRequest).not.toHaveBeenCalled();
+        expect(d(el, "[data-test=pair-d2]")).not.toBeNull();
       });
 
-      it("an ask that left the list keeps the dialog open, and Cancel says nothing", async () => {
+      it("an ask that left the list keeps the dialog open, and Back says nothing", async () => {
         const api = live();
-        vi.mocked(api.denyJoinRequest).mockRejectedValue({ code: "join_request.not_found" });
         const el = await openAdd(api);
         await toReturnSettings(el);
 
@@ -5627,11 +5526,7 @@ describe("add a device", () => {
         expect(q(el, "[data-test=pair-modal]")).not.toBeNull();
 
         await clickAndAwaitClose(el, "pair-modal", "pair-cancel");
-        await vi.waitFor(() =>
-          expect(api.denyJoinRequest).toHaveBeenCalledExactlyOnceWith("d2", {
-            createdAt: "2026-09-08T10:04:00.000Z",
-          }),
-        );
+        expect(api.denyJoinRequest).not.toHaveBeenCalled();
         await flush(el);
         expect(await bottomOf(el, "[data-test=add-device-actions]")).toBe("");
         expect(q(el, "[data-test=asked-again]")).toBeNull();

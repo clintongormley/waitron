@@ -196,6 +196,7 @@ export class TillEnrolScreen extends LitElement {
       const { joinId, verificationNumber } = await this.api.join(submitted);
       if (!this.isConnected || generation !== this.#requestGeneration) return;
       this.#scope?.commit(submitted);
+      this.#pairingName = submitted;
       this.joinId = joinId;
       this.verificationNumber = verificationNumber;
       this.#clock.stop();
@@ -340,8 +341,10 @@ export class TillEnrolScreen extends LitElement {
     ].join(" ");
     return html`
       <h1 class="title">${t("device.join_name_title")}</h1>
-      <p class="hint">${t("device.join_name_hint")}</p>
-      ${this.#approvalGuide()}
+      <p class="hint">
+        ${t("device.join_name_hint")} ${t("device.join_approval_guide")}
+        <strong>${t("device.join_approval_link")}</strong>.
+      </p>
       <wt-input
         @keydown=${(e: KeyboardEvent) =>
           submitOnEnter(e, this.shadowRoot!.querySelector<HTMLElement>("[data-submit]"))}
@@ -371,10 +374,16 @@ export class TillEnrolScreen extends LitElement {
   }
 
   #renderWaiting(): TemplateResult {
+    const [before, after] = t("device.join_waiting_hint").split("{pair}");
     return html`
+      <p class="device-name">${this.#pairingName}</p>
       <h1 class="title">${t("device.join_waiting_title")}</h1>
-      <p class="hint">${t("device.join_waiting_hint")}</p>
-      ${this.#approvalGuide()}
+      <p class="hint">
+        ${before}<strong>${t("device.join_waiting_pair")}</strong>${after?.replace("{name}", () => this.#pairingName)}
+      </p>
+      <p class="hint">
+        <a data-approval-guide href="/devices">${t("device.join_approval_link")}</a>
+      </p>
       <p
         class="number"
         data-number
@@ -386,15 +395,9 @@ export class TillEnrolScreen extends LitElement {
     `;
   }
 
-  #approvalGuide(): TemplateResult {
-    return html`<p class="hint">
-      ${t("device.join_approval_guide")}
-      <a data-approval-guide href="/devices">${t("device.join_approval_link")}</a>.
-    </p>`;
-  }
-
   #renderRefused(): TemplateResult {
     return html`
+      <p class="device-name">${this.#pairingName}</p>
       <h1 class="title">${t("device.join_refused_title")}</h1>
       <p class="hint">${t("device.join_refused_hint")}</p>
       <wt-button

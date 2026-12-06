@@ -36,12 +36,13 @@ export const catalanDevices = {
   "devices.add_hint":
     "Escaneja el codi amb la càmera del dispositiu, o obre {address} al seu navegador i tria «Demana l’alta».",
   "devices.qr_alt": "Codi QR amb l’adreça on els dispositius demanen que se’ls afegeixi",
-  "devices.window_closes": "S’accepten dispositius: es tanca {time}",
+  "devices.window_open":
+    "Els dispositius poden demanar l’aparellament mentre aquesta finestra estigui oberta.",
   "devices.waiting": "Esperant dispositius…",
   "devices.waiting_more": "Esperant més dispositius…",
   "devices.search": "Cerca dispositius",
   "devices.filter_profile_all": "Qualsevol perfil de dispositiu",
-  "devices.waiting_title": "Dispositius que demanen afegir-s’hi",
+  "devices.waiting_title": "Sol·licituds d’aparellament",
   "devices.actions": "Accions",
   "devices.pair": "Aparella",
   "devices.pair_title": "Aparella {name}",
@@ -49,7 +50,6 @@ export const catalanDevices = {
   "devices.added": "S’ha afegit {name}.",
   "devices.add_another_question": "Vols afegir un altre dispositiu?",
   "devices.add_another": "Afegeix un altre dispositiu",
-  "devices.readd_title": "Afegeix {name}",
   "devices.returning_hint":
     "Dispositiu eliminat. Torna’l a afegir per recuperar-ne la configuració.",
   "devices.returning_hint_profile_deleted":
@@ -58,7 +58,9 @@ export const catalanDevices = {
   "devices.name": "Nom",
   "devices.join_loading": "Carregant els números…",
   "devices.join_pick_profile": "Tria un perfil",
-  "devices.join_match_prompt": "Toca el número que es mostra al dispositiu",
+  "devices.join_match_prompt": "Toca el número que mostra {name}.",
+  "devices.join_one_try":
+    "Només tens un intent. Si {name} no mostra cap d’aquests números, prem Denega. Pot ser que no sigui el teu dispositiu.",
   "devices.join_choice_label": "Número {number}",
   "devices.delete_heading": "Vols eliminar el dispositiu?",
   "devices.delete_refusals": "Per què no es pot eliminar",
@@ -293,12 +295,15 @@ export const valencianDevices = {
     "Ací es preparen els plats d’esta estació. No se n’imprimix cap tiquet ni es mostren a les pantalles de cuina.",
   "devices.add": "Afig un dispositiu",
   "devices.add_title": "Afig un dispositiu",
+  "devices.window_open":
+    "Els dispositius poden demanar l’aparellament mentre esta finestra estiga oberta.",
+  "devices.join_one_try":
+    "Només tens un intent. Si {name} no mostra cap d’estos números, prem Denega. Pot ser que no siga el teu dispositiu.",
   "devices.add_hint":
     "Escaneja el codi amb la càmera del dispositiu, o obri {address} en el seu navegador i tria «Demana l’alta».",
   "devices.qr_alt": "Codi QR amb l’adreça on els dispositius demanen que se’ls afija",
   "devices.search": "Busca dispositius",
   "devices.add_another": "Afig un altre dispositiu",
-  "devices.readd_title": "Afig {name}",
   "devices.returning_hint":
     "Dispositiu eliminat. Torna’l a afegir per a recuperar-ne la configuració.",
   "devices.returning_hint_profile_deleted":

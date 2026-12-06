@@ -1680,5 +1680,6 @@ junto al idioma.
 
 Elige dispositivos distintos en cada pestaña para iniciar y cerrar sesión por separado. Las
 pestañas que eligen el mismo dispositivo comparten su sesión. Para añadir uno, elige
-**Emparejar otro dispositivo** y apruébalo en **Hardware → Dispositivos** con el perfil TPV que
-usará el personal.
+**Emparejar otro dispositivo**. En el panel, abre **Hardware → Dispositivos**, pulsa **Añadir
+un dispositivo** y luego **Emparejar** junto al dispositivo. Pulsa el número que muestra y elige
+el perfil TPV que usará el personal.

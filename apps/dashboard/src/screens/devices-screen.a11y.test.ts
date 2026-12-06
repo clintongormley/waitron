@@ -695,6 +695,7 @@ describe.each(["light", "dark"] as const)("devices-screen a11y (%s theme)", (the
       await vi.waitFor(() =>
         expect(deep(el.shadowRoot!, "[data-test=being-paired-r2]")).not.toBeNull(),
       );
+      expect(deep(el.shadowRoot!, "[data-test=join-deny-r1]")).not.toBeNull();
       await expectNoA11yViolations(host);
       await page.viewport(1280, 900);
     },
@@ -893,6 +894,8 @@ describe.each(["light", "dark"] as const)("devices-screen a11y (%s theme)", (the
       await flush(el);
       await openAdd(el);
       await openPair(el);
+      expect(el.shadowRoot!.querySelector("[data-test=pair-deny]")).not.toBeNull();
+      expect(el.shadowRoot!.querySelector("[data-test=pair-cancel]")).not.toBeNull();
       await expectNoA11yViolations(host);
       await page.viewport(1280, 900);
     },
