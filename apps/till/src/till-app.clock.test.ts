@@ -47,7 +47,9 @@ describe("till clocking integration", () => {
         });
       await signIn(f.el);
       const shown = () =>
-        f.el.shadowRoot!.querySelector(`till-${screen}${screen === "clock-in" ? "-screen" : ""}`);
+        f.el.shadowRoot!.querySelector(
+          screen === "clock-in" ? "till-clock-in-screen" : "workforce-attendance-questions",
+        );
       const footer = await vi.waitFor(() => {
         const bar = shown()?.shadowRoot?.querySelector("wt-foot-button-bar");
         expect(bar).toBeTruthy();
@@ -807,7 +809,7 @@ describe("till clocking integration", () => {
     f.api.getClockState.mockReturnValueOnce(old.promise);
     await signIn(f.el);
     await vi.waitFor(() =>
-      expect(f.el.shadowRoot!.querySelector("till-attendance-questions")).not.toBeNull(),
+      expect(f.el.shadowRoot!.querySelector("workforce-attendance-questions")).not.toBeNull(),
     );
     expect(clockPage(f.el)).toBeNull();
     router.dispatchEvent(new CustomEvent("server-changed", { detail: { from: "one", to: "two" } }));

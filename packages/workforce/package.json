@@ -6,6 +6,8 @@
   "main": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
+    "./attendance-questions": "./src/hours-ui/attendance-questions.ts",
+    "./test/attendance-questions.js": "./test/attendance-questions.ts",
     "./attendance-correction-dialog": "./src/hours-ui/attendance-correction-dialog.ts",
     "./hours-day-dialog": "./src/hours-ui/hours-day-dialog.ts",
     "./hours-ui": "./src/hours-ui/hours-view.ts",

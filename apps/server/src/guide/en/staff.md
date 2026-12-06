@@ -269,7 +269,8 @@ in **More**, open it first. Choose **Week** or
 times, and who added them.
 
 In the dashboard, open **My hours** from the side menu. If the menu has a **Team** section,
-you’ll find **My hours** there. Use the arrows beside the period to see earlier or later dates.
+you’ll find **My hours** there. Open **Check your times** above the period if you have questions to answer.
+Use the arrows beside the period to see earlier or later dates.
 Select a day to review it, then choose **Close** to return to the period.
 If **Export working-time record** is available, you can start an export with the period you’re viewing.
 
@@ -277,7 +278,7 @@ On the till or dashboard, choose **Fix my hours** on the day with a wrong or mis
 or add, enter the right time and why it needs to change, and choose **Ask a manager**. Open
 the same day to see the request. If the dashboard says your hours changed, close the editor and choose
 **Fix my hours** again before sending. If a manager sends you a change, answer it in **Check your
-times** at sign-in.
+times** on the till or in the dashboard’s **My hours**.
 
 ## Compare planned and worked time {#planned-actual}
 

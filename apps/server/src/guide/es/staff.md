@@ -285,7 +285,8 @@ Elige **Semana** o **Mes** para comparar las horas registradas con el cuadrante.
 día para ver su cuadrante, los fichajes y quién los añadió.
 
 En el menú lateral del panel, busca **Mis horas**. Si no aparece directamente, despliega la
-sección de personal. Usa las flechas junto al período para ver fechas anteriores o
+sección de personal. Si tienes preguntas pendientes, pulsa **Comprueba tus horas** encima del período.
+Usa las flechas junto al período para ver fechas anteriores o
 posteriores. Si aparece **Exportar el registro de jornada**, puedes iniciar una exportación con
 el período que estás viendo. Selecciona un día para revisarlo y pulsa **Cerrar** para volver al período.
 
@@ -293,7 +294,7 @@ En el TPV o en el panel, pulsa **Corregir mis horas** en el día con un fichaje 
 el fichaje que quieres cambiar o añadir, indica la hora correcta y el motivo, y pulsa
 **Pedir a un responsable**. Abre el mismo día para ver la solicitud. Si el panel indica que tus horas han cambiado,
 cierra el editor y vuelve a pulsar **Corregir mis horas** antes de enviarla. Si un responsable te
-envía un cambio, responde en **Comprueba tus horas** al iniciar sesión.
+envía un cambio, responde en **Comprueba tus horas** en el TPV o en **Mis horas** en el panel.
 
 ## Compara el tiempo previsto con el real {#planned-actual}
 

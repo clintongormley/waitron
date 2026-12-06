@@ -22,7 +22,7 @@ import {
 import type { AttendanceCommandResult, AttendanceInbox } from "./api/client.js";
 import { ServerRouter } from "./api/server-router.js";
 import type { TillApp } from "./till-app.js";
-import type { TillAttendanceQuestions } from "./screens/till-attendance-questions.js";
+import type { AttendanceQuestions } from "@waitron/workforce/attendance-questions";
 
 const locale = currentLocale();
 afterEach(() => {
@@ -31,7 +31,7 @@ afterEach(() => {
   setLocale(locale);
 });
 const questions = (el: TillApp) =>
-  el.shadowRoot!.querySelector<TillAttendanceQuestions>("till-attendance-questions");
+  el.shadowRoot!.querySelector<AttendanceQuestions>("workforce-attendance-questions");
 async function questionButton(el: TillApp, selector: string) {
   await vi.waitFor(() =>
     expect(questions(el)?.shadowRoot!.querySelector(selector) ?? null).not.toBeNull(),

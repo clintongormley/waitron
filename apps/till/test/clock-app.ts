@@ -253,7 +253,7 @@ export async function pageButton(el: TillApp, selector: string) {
   const surface = () =>
     clockPage(el) ??
     (selector === "[data-cancel]"
-      ? el.shadowRoot!.querySelector<HTMLElement>("till-attendance-questions")
+      ? el.shadowRoot!.querySelector<HTMLElement>("workforce-attendance-questions")
       : null);
   await vi.waitFor(() => expect(surface()).not.toBeNull());
   await userEvent.click(surface()!.shadowRoot!.querySelector<HTMLElement>(selector)!);
