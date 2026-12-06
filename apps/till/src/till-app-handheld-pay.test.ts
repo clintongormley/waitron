@@ -1477,6 +1477,34 @@ describe("payment choices on an issued table bill", () => {
     expect(sent()).toEqual([]);
   });
 
+  it.each(["dishes", "bill"] as const)(
+    "closes Pay on the cancelled bill when it cannot read the reopened %s",
+    async (missing) => {
+      const { el, splitAfterPrint } = await openPrintedPay();
+      if (missing === "dishes") {
+        const readLines = vi.mocked(api.getTabLines).getMockImplementation()!;
+        vi.mocked(api.getTabLines).mockImplementation((id, options) =>
+          id === "wo-5" ? Promise.reject(new TypeError("Failed to fetch")) : readLines(id, options),
+        );
+      }
+      await choosePayWay(el, "share");
+      await expect.poll(() => reopenDialog(el)).not.toBeNull();
+      await reopenDialog(el)!.updateComplete;
+      if (missing === "bill") vi.mocked(api.getPartyBills).mockResolvedValue([cancelled]);
+      reopenDialog(el)!
+        .shadowRoot!.querySelector<HTMLElement>("[data-cancel-credit-confirm]")!
+        .click();
+      await expect.poll(() => reopenDialog(el)).toBeNull();
+      expect(tableOrder(el).orderId).not.toBe("wo-4");
+      expect(dialog(el)).toBeNull();
+      expect(text(el.shadowRoot!.querySelector('p.error[role="alert"]'))).toBe(
+        t("table.reread_failed"),
+      );
+      expect(splitAfterPrint).toHaveBeenCalledOnce();
+      expect(sent()).toEqual([]);
+    },
+  );
+
   it.each([false, true])(
     "takes An amount on the reopened bill with Part payment selected (lost reply: %s)",
     async (lostReply) => {

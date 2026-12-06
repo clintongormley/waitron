@@ -7630,9 +7630,6 @@ export class TillApp extends LitElement {
 
   async #payAfterReopen(billId: string, way: ReopenedPaymentWay): Promise<void> {
     if (this.activeTabId !== billId) return;
-    this.#closeBillPaying();
-    await this.updateComplete;
-    if (this.activeTabId !== billId) return;
     const pay = await this.#openBillPaying("whole", this.#payLinesOnScreen());
     if (pay === null || this.activeTabId !== billId || this.#billPayingNow(pay.id) === null) return;
     await this.updateComplete;
@@ -10836,6 +10833,10 @@ export class TillApp extends LitElement {
       resend: app.#resend.bind(app),
       retakePartyFromFloor: (...args) => app.#retakePartyFromFloor(...args),
       sentNow: (...args) => app.#sentNow(...args),
+      closePayForBill: (billId) => {
+        if (app.billPaying?.surface === "table" && app.billPaying.billId === billId)
+          app.#closeBillPaying();
+      },
       switchToBill: (...args) => app.#switchToBill(...args),
       tableMenuActive: (...args) => app.#tableMenuActive(...args),
       wholePaymentUnanswered: (billId) => app.#unansweredWholePayments.has(billId),

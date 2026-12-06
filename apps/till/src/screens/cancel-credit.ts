@@ -7,6 +7,7 @@ import type { BillBalance } from "../api/payments-api.js";
 import type { CapabilityFlag } from "../layout.js";
 import { refusalOf } from "../state/bill-payment.js";
 import type { Sent } from "../state/bill-windows.js";
+import type { CounterError } from "../state/counter-error.js";
 import type { CopiedBillQuestion } from "../state/copied-bill-question.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import { APPROVER_REFUSALS } from "../state/late-send.js";
@@ -36,6 +37,8 @@ export interface CancelCreditHost {
   cancelCrediting: CancelCrediting | null;
   cancelCreditApprovers: StaffMember[] | undefined;
   cancelCreditApproverError: ApproverRefusal | null;
+  errorKey: CounterError | undefined;
+  closePayForBill(billId: string): void;
   sentNow(): Sent;
   hasLeftParty(partyId: string, sent: Sent): boolean;
   switchToBill(billId: string): Promise<boolean>;
@@ -190,18 +193,27 @@ export class CancelCredit {
     const current = () =>
       this.#cancelCreditingNow(open.id) !== null && !this.host.hasLeftParty(open.partyId, sent);
     if (!current()) return;
+    this.host.closePayForBill(open.workingOrderId);
     if (this.host.activeTabId === open.workingOrderId) await this.host.switchToBill(billId);
     if (!current() || this.host.activeTabId !== billId) return this.close();
     await this.host.retakePartyFromFloor();
     if (!current()) return;
-    await this.host.loadPartyBills();
+    const { bills } = await this.host.loadPartyBills();
     if (!current()) return;
+    if (!bills?.some((bill) => bill.workingOrderId === billId)) {
+      this.host.errorKey = "table.reread_failed";
+      return this.close();
+    }
     if (this.host.activeTabId !== billId) return this.close();
-    const [linesRead] = await Promise.all([this.host.loadTabLines(), this.host.loadBillBalance()]);
+    const [linesRead, balanceRead] = await Promise.all([
+      this.host.loadTabLines(),
+      this.host.loadBillBalance(),
+    ]);
     if (!current()) return;
     this.close();
-    if (linesRead && this.host.activeTabId === billId && open.paymentWay !== undefined)
-      await this.continuePayment(billId, open.paymentWay);
+    if (this.host.activeTabId !== billId) return;
+    if (!linesRead || !balanceRead) this.host.errorKey = "table.reread_failed";
+    else if (open.paymentWay !== undefined) await this.continuePayment(billId, open.paymentWay);
   }
 
   /** Mark served in a split's not-served list: the dishes are served, then the split is sent
