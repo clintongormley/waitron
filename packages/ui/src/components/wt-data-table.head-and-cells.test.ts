@@ -867,11 +867,14 @@ test("an arrow key moves a column while the pinned first column stays fixed", as
   root.querySelector("table")!.style.minInlineSize = "320px";
   const heading = root.querySelector("thead th")!;
   const name = root.querySelector('tbody th[scope="row"]')!;
+  const secondHeading = heading.nextElementSibling!;
+  const secondStart = box(secondHeading).left;
   const resting = getComputedStyle(name).backgroundColor;
   scroll.scrollLeft = 100;
   expect(scroll.scrollLeft).toBe(100);
   expect(box(heading).left).toBeCloseTo(box(scroll).left + scroll.clientLeft, 0);
   expect(box(name).left).toBeCloseTo(box(heading).left, 0);
+  expect(box(secondHeading).left).toBeCloseTo(secondStart - 100, 0);
   await userEvent.hover(name);
   expect(getComputedStyle(name).backgroundColor).toBe(
     getComputedStyle(name.parentElement!).backgroundColor,

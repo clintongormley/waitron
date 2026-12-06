@@ -9,8 +9,8 @@ The chooser and ordering already hold the first column by position. The `pinned 
 ## Browser tests first
 
 - `pnpm --filter @waitron/ui exec vitest run src/components/wt-data-table.head-and-cells.test.ts --maxWorkers=1` checks that the column heading and row header stay in view when scrolled, the row header follows dark hover, and the column chooser keeps the first column fixed.
-- `pnpm --filter @waitron/ui exec vitest run src/components/wt-data-table-focus.test.ts --maxWorkers=1` checks that Tab and Shift+Tab reveal a checkbox behind the pinned name in left-to-right and right-to-left layouts.
-- `pnpm --filter @waitron/dashboard exec vitest run src/screens/device-profiles-screen.a11y.test.ts --maxWorkers=1` checks the full printer name and a working Invoices checkbox at the far end of the phone scroll.
+- `pnpm --filter @waitron/ui exec vitest run src/components/wt-data-table-focus.test.ts --maxWorkers=1` checks that focus reveals a checkbox behind the pinned name in left-to-right and right-to-left layouts.
+- `pnpm --filter @waitron/dashboard exec vitest run src/screens/device-profiles-screen.a11y.test.ts --maxWorkers=1` checks the full printer name and a working Invoices checkbox at the far end of the phone scroll, including returning to a covered checkbox with Shift+Tab. At 641 px it checks the space available for job columns.
 
 Estimate about +55 product and +60 test lines. Describe the option in `docs/developers/shared-pieces.md` and update `docs/backlog.md`. List the shared tables observed scrolling sideways at 390 px in the pull request, using a local browser check. A later slice enables the option on those tables and checks their row links, focus, tree headings and totals. Used by, in-use deletion, kitchen profiles after A1848, and shared field styling remain separate work.
 

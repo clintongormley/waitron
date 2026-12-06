@@ -5,7 +5,7 @@ import {
   profilePrinterControl,
   profilePrinterTable,
 } from "../testing/profile-table.js";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { setHelpMode } from "@waitron/ui";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
@@ -381,36 +381,42 @@ describe.each(["light", "dark"] as const)("device-profiles-screen a11y (%s theme
 
   it("keeps the first column's full printer name visible beside a working Invoices checkbox", async () => {
     await page.viewport(390, 900);
-    try {
-      const name = "Restaurant terrace and private dining room printer";
-      const { el } = await mountWidget<DeviceProfilesScreen>(
-        "dashboard-device-profiles-screen",
-        { api: stubApi([...venuePrinters, printer("pr-terrace", name)]) },
-        theme,
-      );
-      await flush(el);
-      await openNewProfile(el);
-      await selectProfileTab(el, "equipment");
-      const root = profilePrinterTable(el)!.shadowRoot!;
-      const scroll = root.querySelector<HTMLElement>(".scroll")!;
-      const checkbox = profilePrinterControl<HTMLInputElement>(el, "invoice-printers-pr-terrace")!;
-      const label = checkbox.closest("tr")!.querySelector('th[scope="row"]')!;
-      const text = document.createRange();
-      text.selectNodeContents(label);
-      scroll.scrollLeft = scroll.scrollWidth;
-      expect(scroll.scrollLeft).toBeGreaterThan(0);
-      expect(label.textContent).toContain(name);
-      expect(text.getBoundingClientRect().left).toBeGreaterThanOrEqual(
-        scroll.getBoundingClientRect().left,
-      );
-      expect(text.getBoundingClientRect().right).toBeLessThan(
-        checkbox.getBoundingClientRect().left,
-      );
-      await userEvent.click(checkbox);
-      expect(checkbox.checked).toBe(true);
-    } finally {
-      await page.viewport(1280, 900);
-    }
+    onTestFinished(() => page.viewport(1280, 900));
+    const name = "Restaurant terrace and private dining room printer near the exterior bar";
+    const { el } = await mountWidget<DeviceProfilesScreen>(
+      "dashboard-device-profiles-screen",
+      {
+        api: stubApi([...venuePrinters, { ...printer("pr-terrace", name), hasCashDrawer: true }]),
+      },
+      theme,
+    );
+    await flush(el);
+    await openNewProfile(el);
+    await selectProfileTab(el, "equipment");
+    const root = profilePrinterTable(el)!.shadowRoot!;
+    const scroll = root.querySelector<HTMLElement>(".scroll")!;
+    const checkbox = profilePrinterControl<HTMLInputElement>(el, "invoice-printers-pr-terrace")!;
+    const label = checkbox.closest("tr")!.querySelector('th[scope="row"]')!;
+    const text = document.createRange();
+    text.selectNodeContents(label.querySelector("span")!);
+    scroll.scrollLeft = scroll.scrollWidth;
+    expect(scroll.scrollLeft).toBeGreaterThan(0);
+    expect(label.textContent).toContain(name);
+    const { left, right } = text.getBoundingClientRect();
+    expect(left).toBeGreaterThanOrEqual(scroll.getBoundingClientRect().left);
+    expect(right).toBeLessThan(checkbox.getBoundingClientRect().left);
+    await userEvent.click(checkbox);
+    expect(checkbox.checked).toBe(true);
+    const slip = profilePrinterControl(el, "payment-slip-printers-pr-terrace")!;
+    profilePrinterControl(el, "cash-drawer-printers-pr-terrace")!.focus();
+    scroll.scrollLeft = scroll.scrollWidth;
+    await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+    expect(root.activeElement).toBe(slip);
+    expect(slip.getBoundingClientRect().left).toBeGreaterThan(label.getBoundingClientRect().right);
+    await page.viewport(641, 900);
+    expect(label.getBoundingClientRect().width).toBeLessThan(scroll.clientWidth / 3);
+    await page.viewport(1440, 900);
+    expect(text.getClientRects()).toHaveLength(1);
   });
 
   it.each([390, 1280])(
