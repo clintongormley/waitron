@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { WorkingOrderStore } from "../state/working-order.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
 import "./tender-pay.js";
@@ -6,6 +6,7 @@ import type { TillTenderPay } from "./tender-pay.js";
 import type { TillProduct } from "../api/menu-api.js";
 import { page } from "vitest/browser";
 import { currentLocale, setLocale } from "../i18n/t.js";
+import { cashScreen } from "../../test/cash-pay.js";
 
 const coffee: TillProduct = {
   id: "cafe",
@@ -120,7 +121,10 @@ describe.each(["light", "dark"] as const)("till-tender-pay a11y (%s theme)", (th
     store.addProduct(coffee, "2");
     const { el, host } = await mountWidget<TillTenderPay>("till-tender-pay", { store }, theme);
     el.shadowRoot!.querySelector<HTMLElement>(".pay")!.click();
-    await el.updateComplete;
+    await vi.waitFor(() => expect(cashScreen(el)).not.toBeNull());
+    await el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>(
+      "wt-dialog",
+    )!.updateComplete;
     await expectNoA11yViolations(host);
   });
 

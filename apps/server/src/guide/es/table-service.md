@@ -1602,7 +1602,9 @@ conservar la selección anterior. En una cuenta ya presentada, **Efectivo** abre
 para toda la cuenta, y esa sola pulsación cobra el pago. **Atrás** vuelve allí a la pantalla
 anterior al momento y no cobra nada. En **Buscar cuenta**, **Efectivo** o **Cobrar** en una cuenta
 con importe pendiente abre la misma pantalla con lo que queda por pagar. **Atrás** o Esc vuelve al
-momento y no cobra nada.
+momento y no cobra nada. En el **Mostrador**, al cobrar un pedido cuyo ticket ya se emitió,
+**Efectivo** abre la misma pantalla con lo que queda por pagar del pedido. **Atrás** o Esc vuelve al
+pedido al momento y no cobra nada.
 
 **Tarjeta y lector.** El icono sin contacto de la parte superior de Cobrar abre **Equipo**. Escanea
 con la cámara las etiquetas de Waitron del lector y las impresoras que vas a usar, una tras otra, o

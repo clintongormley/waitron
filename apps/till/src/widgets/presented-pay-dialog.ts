@@ -393,7 +393,7 @@ export class TillPresentedPayDialog extends LitElement {
             ...(reader.id === undefined ? {} : { readerId: reader.id }),
           }
         : method === "cash"
-          ? { method: "cash", tendered: typedAmount(this.#cash.tendered)! }
+          ? { method: "cash", tendered: this.#cash.toSend(this.amount)! }
           : {
               method: "manual",
               ...(ref === "" ? {} : { externalRef: ref }),
@@ -439,17 +439,17 @@ export class TillPresentedPayDialog extends LitElement {
   }
 
   #cashCheck() {
-    const { valid, short, change } = cashCheck(this.#cash.tendered, this.amount);
-    const ready = valid && !short && this.takesCash && !this.#held("cash");
-    return { short, ready, change: ready ? change : null };
+    const { error, ready, change } = this.#cash.check(
+      this.amount,
+      this.takesCash && !this.#held("cash"),
+    );
+    return { error, ready, change: ready ? change : null };
   }
 
   /** The change is the sheet's own sum: the presented sheet asks the box nothing before taking. */
   #cashScreen(): TemplateResult {
-    const { short, ready, change } = this.#cashCheck();
-    const errors = this.#fieldErrors(
-      new Map<Field, string>(short ? [["tendered", t("bill_pay.tendered_short")]] : []),
-    );
+    const { error, ready, change } = this.#cashCheck();
+    const errors = this.#fieldErrors(new Map<Field, string>(error ? [["tendered", error]] : []));
     const shown: Pick<CashScreen, "refusal" | "notices"> = {
       refusal:
         this.shownRefusal === null || this.#refusalField() === "tendered"

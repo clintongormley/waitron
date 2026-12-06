@@ -45,8 +45,12 @@ export const tenderPayStyles = css`
     font-weight: var(--wt-font-weight-bold);
   }
 
-  wt-price-input {
+  wt-price-input:not(.cash-pay *) {
     margin-block-end: var(--wt-space-3);
+  }
+
+  [data-zero-due] {
+    padding-inline: var(--wt-space-4);
   }
 
   .change .amount {

@@ -12,6 +12,7 @@ import {
   type CollectCardDetail,
 } from "./tender-pay.js";
 import "./tender-pay.js";
+import { backFromCash, pressCashFoot } from "../../test/cash-pay.js";
 
 const product: TillProduct = {
   id: "coffee",
@@ -181,7 +182,8 @@ for (const kind of ["cash", "weight", "label", "reference"] as const) {
     });
     await choose(app, "discard");
     expect(await discarded).toBe("proceeded");
-    await click(form, ".cancel");
+    if (kind === "cash") await backFromCash(form);
+    else await click(form, ".cancel");
     await expect.poll(() => form.shadowRoot!.querySelector(".pay") !== null).toBe(true);
     expect(app.payments).toEqual([]);
     expect(app.collects).toEqual([]);
@@ -192,7 +194,7 @@ for (const kind of ["cash", "weight", "label", "reference"] as const) {
     expect(unload()).toBe(false);
   });
 }
-it("reverted reference and zero cash close directly", async () => {
+it("a reverted reference closes directly, and Back from Cash asks nothing", async () => {
   const { app, form } = await mount();
   await click(form, ".pay-card");
   await fill(form, ".ref-input", "typed");
@@ -203,8 +205,8 @@ it("reverted reference and zero cash close directly", async () => {
   await click(form, ".pay");
   await press(form, "0");
   await press(form, ".");
-  expect(unload()).toBe(false);
-  await click(form, ".cancel");
+  await backFromCash(form);
+  expect((await question(app)).open).toBe(false);
   expect(form.shadowRoot!.querySelector(".pay")).not.toBeNull();
 });
 it("explicit cash/manual-card/hold/weight actions consume only their input and preserve exact bodies", async () => {
@@ -214,8 +216,7 @@ it("explicit cash/manual-card/hold/weight actions consume only their input and p
   form.addEventListener("park-order", () => protectedAtSubmit.push(unload()));
   await click(form, ".pay");
   await press(form, "5");
-  await press(form, ".");
-  await click(form, ".confirm");
+  await pressCashFoot(form);
   await click(form, ".pay-card");
   await fill(form, ".ref-input", "  TX-007  ");
   await click(form, ".confirm");
@@ -261,6 +262,25 @@ it("disconnect aborts a pending Cancel and reconnect keeps the opening baseline"
   await choose(app, "discard");
   expect(app.parks).toEqual([]);
 });
+it("reattached with Cash up, the cash chosen is kept and guarded again", async () => {
+  const { app, form } = await mount();
+  await click(form, ".pay");
+  await press(form, "5");
+  form.remove();
+  expect(unload()).toBe(false);
+  app.shadowRoot!.appendChild(form);
+  await form.updateComplete;
+  expect(form.shadowRoot!.querySelector("till-numeric-pad")!.value).toBe("5");
+  expect(unload()).toBe(true);
+  const leaving = app.leave.coordinator.request({
+    scopes: [form],
+    reason: "navigation",
+    proceed() {},
+  });
+  expect((await question(app)).open).toBe(true);
+  await choose(app, "keep");
+  expect(await leaving).toBe("kept");
+});
 it("busy entry controls do not discard or submit a staged reference", async () => {
   const { app, form } = await mount();
   await click(form, ".pay-card");
@@ -281,7 +301,7 @@ it("busy entry controls do not discard or submit a staged reference", async () =
   expect(form.shadowRoot!.querySelector<WtInput>(".ref-input")!.value).toBe("TX-007");
   expect(unload()).toBe(true);
 });
-it("the tip protects page leave but cash Cancel preserves it", async () => {
+it("the tip protects page leave but Back from Cash preserves it", async () => {
   const { app, form } = await mount();
   form.cardProvider = "stripe_on_device";
   form.tipsEnabled = true;
@@ -290,7 +310,7 @@ it("the tip protects page leave but cash Cancel preserves it", async () => {
   expect(unload()).toBe(true);
   await click(form, ".pay");
   await press(form, "5");
-  await click(form, ".cancel");
+  await backFromCash(form);
   expect((await question(app)).open).toBe(false);
   expect(form.shadowRoot!.querySelector<WtInput>(".tip-input")!.value).toBe("0.30");
   expect(unload()).toBe(true);
@@ -469,12 +489,12 @@ it("Cancel discards restored manual details without a reader before reopening", 
   expect(form.shadowRoot!.querySelector<WtInput>(".ref-input")!.value).toBe("");
   expect(unload()).toBe(false);
 });
-it("Escape on a part-typed cash amount does what Cancel does: back to Cash, nothing asked", async () => {
+it("Escape on a part-typed cash amount does what Back does: back to Cash, nothing asked", async () => {
   const { app, form } = await mount();
-  for (const leave of ["cancel", "escape"] as const) {
+  for (const leave of ["back", "escape"] as const) {
     await click(form, ".pay");
     await press(form, "5");
-    if (leave === "cancel") await click(form, ".cancel");
+    if (leave === "back") await backFromCash(form);
     else await userEvent.keyboard("{Escape}");
     await form.updateComplete;
     expect((await question(app)).open).toBe(false);

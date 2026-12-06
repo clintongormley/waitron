@@ -20,7 +20,6 @@ import "@waitron/ui/src/components/wt-choice-tile.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import type { BillLookupRow } from "../api/find-bill-api.js";
 import type { Tender } from "../api/payments-api.js";
-import { typedAmount } from "../state/bill-payment.js";
 import { clockUnusableText, currentLocale, overLimitText, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -317,9 +316,7 @@ export class TillFindBillDialog extends LitElement {
   #cashToSend(bill: BillLookupRow): string | null {
     if (this.unconfirmed)
       return this.confirmationTender?.method === "cash" ? this.confirmationTender.amount : null;
-    if (!this.#owes(bill)) return bill.stillOwed;
-    const { valid, short } = cashCheck(this.#cash.tendered, bill.stillOwed);
-    return valid && !short ? typedAmount(this.#cash.tendered) : null;
+    return this.#owes(bill) ? this.#cash.toSend(bill.stillOwed) : bill.stillOwed;
   }
 
   #collect(): void {
@@ -351,17 +348,20 @@ export class TillFindBillDialog extends LitElement {
   }
 
   #cashScreen(bill: BillLookupRow) {
-    const { valid, short, change } = cashCheck(this.#cash.tendered, bill.stillOwed);
+    const { change, error, ready } = this.#cash.check(
+      bill.stillOwed,
+      this.#methods().includes("cash"),
+    );
     return this.#cash.render({
       billName: bill.label ?? String(bill.invoiceNumber ?? bill.orderNumber),
       due: bill.stillOwed,
       change,
-      error: short ? t("bill_pay.tendered_short") : "",
+      error,
       refusal: this.#errorText(bill),
       notices: [],
       recovery: nothing,
       busy: this.busy,
-      ready: valid && !short && this.#methods().includes("cash"),
+      ready,
       backLabel: t("find_bill.title"),
       back: () => this.#backFromCash(),
       proceed: () => this.#collect(),
