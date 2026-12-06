@@ -86,8 +86,8 @@ export async function receiptStandingOf(
 
 /** {@link receiptStandingOf}'s answer with the receipt's stored lines it was read from. `stored`,
  * when given, stands for what `readStored` would read of `standsAs` in this transaction. Without
- * `keepDeductions`, a line taking an advance off is left out and what it took off is counted as
- * taken from the meal's lines, as refunds read it. Without `keepGivenBack`, a line refunds took to
+ * `keepDeductions`, a line taking an advance off is left out and, unless a corrective reversed it,
+ * what it took off is counted as taken from the meal's lines, as refunds read it. Without `keepGivenBack`, a line refunds took to
  * nothing is left out, as `standingCredit` reads it. */
 export async function receiptStandingAndLines(
   tx: Transaction,
