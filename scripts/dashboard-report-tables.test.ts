@@ -13,6 +13,8 @@ const remaining: Record<string, number> = {
   "apps/dashboard/src/widgets/option-list-form.ts": 1,
   "apps/dashboard/src/widgets/product-editor.ts": 1,
   "apps/dashboard/src/widgets/variant-table.ts": 1,
+
+  // Reorderable reasons in Adjustments settings.
   "packages/adjustments/src/dashboard/reason-tables.ts": 1,
 
   // Rota, scheduling and venue grids.
