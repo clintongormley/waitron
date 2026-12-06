@@ -1219,8 +1219,8 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-8--number-money-percentage-and-time-of-day-entry-a1807).
 - **A1812. One of each, round 11: delete questions, date filters and printer choosers**
   (owner, 2026-12-02). Move the remaining saved-item confirmations to the shared delete dialog.
-  Give unsaved removals on the till Undo. Find a bill and Invoices share the date range chip.
-  Bring Sales and takings, Orders and Adjustments onto it.
+  Give unsaved removals on the till Undo. Find a bill, Invoices, Sales and takings, Orders and
+  the Adjustment report share the date range chip. Use the same range stepper for Hours and My hours.
   Every printer line shows name, paper size and state. Lane item;
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-11--delete-questions-date-filters-a-field-per-language-printer-choosers-a1812).
 - **A1815. One of each, round 12: report tables** (owner, 2026-12-02). Every report table is the

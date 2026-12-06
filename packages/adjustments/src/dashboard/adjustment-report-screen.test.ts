@@ -123,8 +123,19 @@ function breakdown(el: AdjustmentReportScreen, test: string): string[][] {
 
 type DayField = HTMLElement & { value: string; type: string; label: string; error: string };
 
+const dateRange = (el: AdjustmentReportScreen) =>
+  el.shadowRoot!.querySelector("wt-date-range-filter")!;
+
+async function openCustomDates(el: AdjustmentReportScreen): Promise<void> {
+  const filter = dateRange(el);
+  if (filter.chosen === "custom") return;
+  filter.dispatchEvent(new CustomEvent("wt-date-preset", { detail: { key: "custom" } }));
+  await el.updateComplete;
+  await filter.updateComplete;
+}
+
 function day(el: AdjustmentReportScreen, field: "from" | "to"): DayField {
-  return el.shadowRoot!.querySelector<DayField>(`wt-input[name="${field}"]`)!;
+  return dateRange(el).shadowRoot!.querySelector<DayField>(`wt-input[name="${field}"]`)!;
 }
 
 /** The native date box inside the shared field. */
@@ -137,6 +148,7 @@ async function pick(
   field: "from" | "to",
   value: string,
 ): Promise<void> {
+  await openCustomDates(el);
   const input = dayBox(el, field);
   input.value = value;
   input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
@@ -149,8 +161,40 @@ describe("the adjustment report", () => {
     const el = await mount(api);
     expect(api.getReport).toHaveBeenCalledTimes(1);
     expect(api.getReport).toHaveBeenCalledWith(undefined);
-    expect(day(el, "from").value).toBe("2026-09-29");
-    expect(day(el, "to").value).toBe("2026-09-29");
+    expect(dateRange(el).from?.value).toBe("2026-09-29");
+    expect(dateRange(el).to?.value).toBe("2026-09-29");
+  });
+
+  it("resets a person's open entries to the box's fresh business day", async () => {
+    let businessDay = "2026-09-29";
+    const api = fakeApi({
+      getReport: vi.fn(async (range?: Range) =>
+        range ? fixtureReport(range.from, range.to) : fixtureReport(businessDay),
+      ),
+    });
+    const el = await mount(api);
+    await open(el, ALEX);
+    const choose = async (choice: string) => {
+      await page.getByRole("button", { name: /^Business days:/ }).click({ timeout: 1000 });
+      await page.getByRole("menuitemradio", { name: choice }).click();
+    };
+    await choose("From / To");
+    await pick(el, "from", "2026-09-20");
+    expect(api.getReport).toHaveBeenLastCalledWith({ from: "2026-09-20", to: "2026-09-29" });
+    expect(api.listEntries).toHaveBeenLastCalledWith("2026-09-20", "2026-09-29", {
+      personId: ALEX,
+    });
+
+    businessDay = "2026-10-01";
+    await choose("This business day");
+    await settle(el);
+    expect(api.getReport).toHaveBeenLastCalledWith(undefined);
+    expect(api.listEntries).toHaveBeenLastCalledWith("2026-10-01", "2026-10-01", {
+      personId: ALEX,
+    });
+    expect(el.shadowRoot!.querySelector("wt-date-range-filter")!.textContent).toContain(
+      "1 Oct 2026",
+    );
   });
 
   it("says which bills are counted and what the rate measures", async () => {
@@ -517,6 +561,7 @@ describe("the range", () => {
       .mockImplementation((range?: Range) => Promise.resolve(answer(fixtureReport, range)));
     const el = await mount(fakeApi({ getReport }));
     expect(part(el, "load-error")).not.toBeNull();
+    await openCustomDates(el);
     expect(day(el, "from").value).toBe("");
     await pick(el, "from", "2026-09-01");
     expect(getReport).toHaveBeenCalledTimes(1);
@@ -536,7 +581,7 @@ describe("the range", () => {
     const el = await mount(api);
     await open(el, ALEX);
     liveData.invalidate([{ type: "adjustments" }]);
-    await vi.waitFor(() => expect(day(el, "to").value).toBe("2026-09-30"));
+    await vi.waitFor(() => expect(dateRange(el).to?.value).toBe("2026-09-30"));
     await vi.waitFor(() =>
       expect(api.listEntries).toHaveBeenLastCalledWith("2026-09-30", "2026-09-30", {
         personId: ALEX,
@@ -548,6 +593,7 @@ describe("the range", () => {
   it("draws both days as the shared date field, and a day typed into one asks for that range", async () => {
     const api = fakeApi();
     const el = await mount(api);
+    await openCustomDates(el);
     expect(day(el, "from").type).toBe("date");
     expect(day(el, "to").type).toBe("date");
     expect(day(el, "from").label).toBe("From");
@@ -582,6 +628,7 @@ describe("the range", () => {
   it("names the days in Spanish", async () => {
     setLocale("es");
     const el = await mount(fakeApi());
+    await openCustomDates(el);
     expect(day(el, "from").label).toBe(ADJUSTMENTS_STRINGS.es["adjustment_report.from"]);
     expect(day(el, "to").label).toBe(ADJUSTMENTS_STRINGS.es["adjustment_report.to"]);
   });

@@ -10,6 +10,7 @@ import {
 import {
   addDecimal,
   decimal,
+  formatAbsoluteDate,
   formatMoney,
   formatPercent,
   formatRecentMinute,
@@ -22,6 +23,7 @@ import {
   type ComboboxOption,
   type DataTableColumn,
 } from "@waitron/ui";
+import "@waitron/ui/src/components/wt-date-range-filter.js";
 import { MAX_ENTRY_PAGE_SIZE } from "../entry-pages.js";
 import { isFullComp } from "../full-comp.js";
 import type {
@@ -199,14 +201,7 @@ export class AdjustmentReportScreen extends LitElement {
         color: var(--wt-color-danger);
       }
       .pickers {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--wt-space-4);
         margin-bottom: var(--wt-space-4);
-      }
-      /* Sized by the date box, so a backwards range's message wraps under it rather than widening it. */
-      .pickers wt-input {
-        width: min-content;
       }
       .summary {
         display: flex;
@@ -323,6 +318,7 @@ export class AdjustmentReportScreen extends LitElement {
   /** Set once the person picks a day; until then the report follows the venue's current business
    * day, which the routes answer when no range is given. */
   #rangeChosen = false;
+  @state() private customDates = false;
   readonly #reports = new QueryController(
     this,
     () => this.api.liveData,
@@ -543,9 +539,20 @@ export class AdjustmentReportScreen extends LitElement {
     this.renderRoot.querySelector<HTMLElement>(`[data-test="${target}"]`)!.focus();
   }
 
-  #onDateChange(field: "from" | "to", event: CustomEvent<{ value: string }>): void {
+  #chooseDates(key: string): void {
+    this.customDates = key === "custom";
+    if (this.customDates) return;
+    this.#rangeChosen = false;
+    this.from = undefined;
+    this.to = undefined;
+    this.#entryQueries.release("entries");
+    this.#firstPage();
+    this.#load();
+  }
+
+  #onDateChange(event: CustomEvent<{ field: "from" | "to"; value: string }>): void {
     event.stopPropagation();
-    const value = event.detail.value;
+    const { field, value } = event.detail;
     // A date box reads "" while it is cleared or not yet a whole day, which names no day.
     if (value === "") return;
     this.#rangeChosen = true;
@@ -1085,18 +1092,30 @@ export class AdjustmentReportScreen extends LitElement {
   override render(): TemplateResult {
     const backwards = this.#backwards();
     const report = this.report;
-    const picker = (field: "from" | "to") =>
-      html`<wt-input
-        type="date"
-        name=${field}
-        label=${t(`adjustment_report.${field}`)}
-        .value=${this[field] ?? ""}
-        error=${backwards ? t("adjustment_report.range_backwards") : ""}
-        @wt-change=${(event: CustomEvent<{ value: string }>) => this.#onDateChange(field, event)}
-      ></wt-input>`;
+    const picker = (field: "from" | "to") => ({
+      name: field,
+      label: t(`adjustment_report.${field}`),
+      value: this[field] ?? "",
+      required: true,
+      error: backwards ? t("adjustment_report.range_backwards") : "",
+    });
     return html`<h1 data-test="heading">${t("adjustment_report.title")}</h1>
       <p class="intro" data-test="intro">${t("adjustment_report.intro")}</p>
-      <div class="pickers">${picker("from")}${picker("to")}</div>
+      <wt-date-range-filter
+        class="pickers"
+        heading=${t("adjustment_report.business_days")}
+        locale=${currentLocale()}
+        chosen=${this.customDates ? "custom" : "business-day"}
+        .choices=${[
+          { key: "business-day", label: t("adjustment_report.this_business_day") },
+          { key: "custom", label: t("adjustment_report.custom_dates") },
+        ]}
+        .from=${picker("from")}
+        .to=${picker("to")}
+        @wt-date-preset=${(event: CustomEvent<{ key: string }>) => this.#chooseDates(event.detail.key)}
+        @wt-date-edit=${this.#onDateChange}
+        >${!this.customDates && this.from ? html`<span class="intro">${formatAbsoluteDate(this.from, currentLocale())}</span>` : nothing}</wt-date-range-filter
+      >
       ${
         this.loadError
           ? html`<p class="alert" role="alert" data-test="load-error">${this.loadError}</p>`
