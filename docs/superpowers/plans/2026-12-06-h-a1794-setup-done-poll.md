@@ -6,30 +6,34 @@ asks for shared refresh timers, and the backlog names Setup Done. Keep its three
 first, 1,500 ms between regular checks and 5,000 ms when a joining box stops answering), measured
 from the same points as today. Keep its separate request deadlines, route choices, words and layout.
 
-1. In `scripts/shared-display-clocks.test.ts`, check `done-screen.ts` for direct `setTimeout`
-   calls to `tick`, `#tick` and `#joinTick`. Run the root check before editing the screen and expect
-   all three copy sites. The check reads these literal callbacks and misses renamed methods,
-   indirect calls and copies elsewhere. The deadline callback in `#askJoin` stays outside it.
-2. In `packages/ui/src/ticking-clock.test.ts`, check that a manually started clock can tick at a
-   supplied delay and uses its constructor interval again after stop and a plain start. Watch the
-   new case fail before adding `start(intervalMs = this.#intervalMs)` in `ticking-clock.ts`.
-   Reuse the current start guard and stop behavior. An already running clock keeps its due time.
-3. In `apps/setup/src/screens/done-screen.ts`, use one manual clock. Save the pending callback,
-   stop the clock and clear the callback before running it, like Till's document-delivery reread.
-   Schedule the initial mode in `firstUpdated` and the next check only after the current turn settles.
-   Clear the pending callback on disconnect, keeping the join request abort and restore key cleanup.
-   The mode selected for the first check stays with the loop. Leave `#askJoin` and `#pollOnce` as they
-   are, including the shared deadline across the role and copy reads in a join turn.
-4. In `done-screen.test.ts`, use fake timers to hold the first regular read open beyond a poll
-   interval, then settle it and check the next read takes a full interval from that answer. Pin the
-   first wait too. Check the joining path uses the longer delay after losing contact and stops when
-   it joins. Keep the existing hanging-request, detach, restore-clock and removal cases. Run the
-   three `done-screen*.test.ts` files and `ticking-clock.test.ts` in Chromium, then Setup and UI
-   typechecks and the root source check. Run the unchanged `write-path.e2e.test.ts`,
+1. In `scripts/shared-display-clocks.test.ts`, count literal `setTimeout(` calls in `done-screen.ts`.
+   Run the root check before editing the screen and expect four calls where the check allows one,
+   the join turn's deadline. This counts source text and misses aliases and other timer APIs.
+2. In `packages/ui/src/ticking-clock.test.ts`, add cases for a one-time callback at a supplied delay
+   and replacement or cancellation of a pending callback, including on disconnect. Run them to
+   see the missing method. Add `schedule(run: () => void, delayMs = this.#intervalMs): void` to
+   `ticking-clock.ts`. While connected it replaces any pending timer with one cancellable timeout.
+   Clear the active timer before calling `run` so it can schedule the next turn. Reuse `stop()`
+   and the host lifecycle. `start()` still uses the constructor interval and existing tick callback.
+3. In `apps/setup/src/screens/done-screen.ts`, use one manually controlled clock. Schedule the
+   initial mode in `firstUpdated` and the next check only after the current turn settles. Pass the
+   current delay property at each call. Keep the existing disconnect abort and restore key cleanup,
+   and leave `#askJoin` and `#pollOnce` as they are. In `handover-screen.ts`, replace `#retryClock`'s
+   local wrapper with a manual `TickingClock`. Keep the two separate clocks and their existing
+   `schedule` and `stop` calls. Connect and Till delivery can adopt the method separately.
+4. In `done-screen.test.ts`, pin the first wait. Use a promise controlled by the test to hold a
+   regular read open beyond a poll interval. Settle it and pin the next interval from its answer.
+   Pin the slower joining retry after losing contact and keep the existing join, detach, deadline,
+   restore-clock and removal cases. In a disposable checkout, show that using the regular interval
+   for the first wait, starting recurrent reads before an answer, and ignoring the lost interval each
+   fail their corresponding case. Run the three `done-screen*.test.ts` files and the five existing
+   handover/Connect files named in the handover retry plan, then `ticking-clock.test.ts`, Setup and
+   UI typechecks and the root source check. Run the unchanged `write-path.e2e.test.ts`,
    `inmutabilidad.test.ts`, `till-api.sell-published.test.ts` and `till-app-menu-refresh.test.ts`.
-5. Update `docs/backlog.md` to record Done's progress and keep the remaining server poll work there.
-   Sign off the changes. Run two Claude branch reviews for the shared clock contract and the polling
-   lifecycle, then push through the usual hook and land after the current head passes CI.
+5. Document `schedule` in `docs/developers/shared-pieces.md`. Update `docs/backlog.md` to name the
+   remaining Connect and Till delivery wrapper adoption. Keep the documented model-watch fallback
+   outside this slice. Sign off the changes. Run two Claude branch reviews for the shared clock
+   contract and the polling lifecycle, then push through the usual hook and land after CI passes.
 
-Estimate 25 product lines added and 12 removed, with about 65 test lines added. Budget three hours
-of active work to open the PR.
+Estimate 30 product lines added and 30 removed, 80 test lines added including the source check and
+clock cases, and two short documentation edits. Budget three hours of active work to open the PR.
