@@ -1246,7 +1246,7 @@ describe("delivery after payment", () => {
     ["F2", "en-GB", "Receipt options", "Receipt"],
     ["F2", "es-ES", "Opciones del ticket", "Ticket"],
     ["F1", "en-GB", "Invoice options", "Full invoice"],
-    ["F1", "es-ES", "Opciones de la factura", "Factura completa"],
+    ["F1", "es-ES", es["paid.invoice_options"], es["settlement.full_invoice"]],
   ] as const)
     it(`offers ${label} where closing will print the ${invoiceType} document, in ${language}`, async () => {
       setLocale(language);

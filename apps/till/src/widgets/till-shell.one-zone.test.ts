@@ -14,7 +14,7 @@ afterEach(async () => {
   await page.viewport(width, height);
 });
 
-const deli = { id: "deli", name: "Mostrador de charcutería" };
+const deli = { id: "deli", name: "Delicatessen counter" };
 
 async function counterBar(
   options: {
@@ -70,7 +70,9 @@ it("cuts a long only zone's name on one line and keeps the bar's height", async 
   const buttonBarHeight = twoZones.getBoundingClientRect().height;
   cleanupWidgets();
   const bar = await counterBar({
-    counterZones: [{ id: "deli", name: "Mostrador de charcutería y quesos de la casa del pueblo" }],
+    counterZones: [
+      { id: "deli", name: "Delicatessen counter for the village's own cured hams and cheeses" },
+    ],
   });
   expect(bar.getBoundingClientRect().height).toBe(buttonBarHeight);
   const name = bar.querySelector<HTMLElement>("[data-floor-zone-name]")!;
