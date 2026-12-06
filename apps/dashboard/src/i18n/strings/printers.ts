@@ -4,7 +4,7 @@ export const catalanPrinters = {
   "printers.add_agent": "Afegeix un agent",
   "printers.agents_intro": "Els agents d’impressió connecten Waitron amb les teves impressores.",
   "printers.agents_when_to_add":
-    "El servidor ja en té un, igual que el servidor de reserva. Només cal afegir-ne un si connectes una impressora a un altre ordinador o tauleta.",
+    "Tant el servidor principal com el de reserva ja en tenen un. Només cal afegir-ne un si connectes una impressora a un altre ordinador o tauleta.",
   "printers.agents_printer_connections":
     "Una impressora connectada per USB o vinculada per Bluetooth només imprimeix a través de l’agent d’aquell dispositiu. Una impressora de tiquets connectada a la xarxa pot imprimir a través de qualsevol agent. Una impressora d’oficina fa servir l’agent amb què es va afegir.",
   "printers.agent_runs_on": "S’executa a",
@@ -521,7 +521,7 @@ export const valencianPrinters = {
   "printers.add_agent": "Afig un agent",
   "printers.agents_intro": "Els agents d’impressió connecten Waitron amb les teues impressores.",
   "printers.agents_when_to_add":
-    "El servidor ja en té un, igual que el servidor de reserva. Només cal afegir-ne un si connectes una impressora a un altre ordinador o tauleta.",
+    "Tant el servidor principal com el de reserva ja en tenen un. Només cal afegir-ne un si connectes una impressora a un altre ordinador o tauleta.",
   "printers.agents_printer_connections":
     "Una impressora connectada per USB o vinculada per Bluetooth només imprimix a través de l’agent d’eixe dispositiu. Una impressora de tiquets connectada a la xarxa pot imprimir a través de qualsevol agent. Una impressora d’oficina utilitza l’agent amb què es va afegir.",
   "printers.agent_this_box": "Este servidor",

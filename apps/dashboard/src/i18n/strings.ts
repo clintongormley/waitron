@@ -6560,7 +6560,7 @@ export const es: Record<StringKey, string> = {
   "printers.add_agent": "Añadir un agente",
   "printers.agents_intro": "Los agentes de impresión conectan Waitron con tus impresoras.",
   "printers.agents_when_to_add":
-    "El servidor ya tiene uno, al igual que el servidor de reserva. Solo necesitas añadir un agente si conectas una impresora a otro ordenador o tableta.",
+    "Tanto el servidor principal como el de reserva ya tienen uno. Solo necesitas añadir un agente si conectas una impresora a otro ordenador o tableta.",
   "printers.agents_printer_connections":
     "Una impresora conectada por USB o vinculada por Bluetooth solo imprime a través del agente de ese dispositivo. Una impresora de tickets conectada a la red puede imprimir a través de cualquiera de ellos. Una impresora de oficina usa el agente con el que se añadió.",
   "printers.agent_runs_on": "Se ejecuta en",
