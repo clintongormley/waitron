@@ -236,10 +236,41 @@ it("adopting one discovery row does not discard another edited name", async () =
   expect(dialog(screen, "reader-discovery")).not.toBeNull();
   expect(unload()).toBe(true);
   expect((q(screen, "[data-test=name-a2]") as HTMLInputElement).value).toBe("New bar");
-  q(screen, "[data-test=leave-equipment-unassigned]")!.click();
+  q(screen, "[data-test=save-equipment-profiles]")!.click();
   await expect.poll(() => q(screen, "[data-test=equipment-profile-picker]")).toBeNull();
   await userEvent.keyboard("{Escape}");
   await choose(app, "keep");
+});
+it("Add another reader saves the ticks and returns to the still-open list with its typed name", async () => {
+  const assigned: unknown[] = [];
+  let listings = 0;
+  const { screen } = await mount(
+    {
+      availableReaders: async () => {
+        listings++;
+        return available;
+      },
+      listReaderProfileChoices: async () => [{ id: "till", name: "Till", eligible: true }],
+      assignReaderProfiles: async (...args) => {
+        assigned.push(args);
+      },
+    },
+    true,
+  );
+  change(screen, "New bar", "name-a2");
+  q(screen, "[data-test=adopt-a1]")!.click();
+  await expect
+    .poll(
+      () => (q(screen, "[data-test=equipment-profile-till]") as HTMLInputElement | null)?.checked,
+    )
+    .toBe(true);
+  q(screen, "[data-test=add-another-reader]")!.click();
+  await expect.poll(() => q(screen, "[data-test=equipment-profile-picker]")).toBeNull();
+  expect(assigned).toEqual([["r3", ["till"]]]);
+  await screen.updateComplete;
+  expect(listings).toBe(1);
+  expect(dialog(screen, "reader-discovery")!.open).toBe(true);
+  expect((q(screen, "[data-test=name-a2]") as HTMLInputElement).value).toBe("New bar");
 });
 it("adoption commits only the submitted name when newer input arrives before its reply", async () => {
   let finish!: () => void;
@@ -266,7 +297,7 @@ it("adoption commits only the submitted name when newer input arrives before its
     .toBe(false);
   expect((q(screen, "[data-test=name-a1]") as HTMLInputElement).value).toBe("Newer");
   expect(unload()).toBe(true);
-  q(screen, "[data-test=leave-equipment-unassigned]")!.click();
+  q(screen, "[data-test=save-equipment-profiles]")!.click();
   await expect.poll(() => q(screen, "[data-test=equipment-profile-picker]")).toBeNull();
   await userEvent.keyboard("{Escape}");
   await choose(app, "keep");

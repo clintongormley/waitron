@@ -161,6 +161,12 @@ export class WtDialog extends LitElement {
         padding-inline-end: calc(var(--wt-help-badge-target) / 2);
       }
 
+      ::slotted([slot="heading-icon"]) {
+        flex: none;
+        align-self: center;
+        margin-inline-end: var(--wt-space-2);
+      }
+
       h2 {
         margin: 0;
         font-size: var(--wt-font-size-lg);
@@ -744,6 +750,7 @@ export class WtDialog extends LitElement {
     return html`${
       this.heading
         ? html`<div class="heading-row">
+            <slot name="heading-icon"></slot>
             <h2 id=${this.headingId}>${this.heading}</h2>
             <slot name="help" @slotchange=${this.updateHasHelp}></slot>
           </div>`

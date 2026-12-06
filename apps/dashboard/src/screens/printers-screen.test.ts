@@ -1190,6 +1190,16 @@ describe("guided printer calibration", () => {
     expect((q(el, "[data-test=equipment-profile-till]") as HTMLInputElement).checked).toBe(false);
     expect(q(el, "[data-test=equipment-profile-kitchen]")).toBeNull();
     expect(q(el, "[data-test=calibration-step-1]")).toBeNull();
+    expect(q(el, "[data-test=equipment-profile-picker]")!.getAttribute("heading")).toBe(
+      t("equipment_profiles.printer_heading"),
+    );
+    expect(q(el, "[data-test=save-equipment-profiles]")!.textContent!.trim()).toBe(
+      t("equipment_profiles.save"),
+    );
+    expect(q(el, "[data-test=add-another-reader]")).toBeNull();
+    expect(q(el, "[data-test=leave-equipment-unassigned]")!.textContent!.trim()).toBe(
+      t("equipment_profiles.leave"),
+    );
     q(el, "[data-test=leave-equipment-unassigned]")!.click();
     expect(api.assignPrinterProfiles).not.toHaveBeenCalled();
     await vi.waitFor(() =>

@@ -403,11 +403,15 @@ export const catalanPrinters = {
   "demo_printer.refresh": "Actualitza les impressions",
   "demo_printer.empty": "Encara no s’ha imprès res.",
   "demo_printer.drawer_opened": "S’ha obert el calaix de caixa.",
-  "equipment_profiles.reader_heading": "Quins perfils de dispositiu el poden fer servir?",
+  "equipment_profiles.reader_paired": "{name} està aparellat",
+  "equipment_profiles.reader_heading": "Quins perfils de dispositiu hi cobren amb targeta?",
   "equipment_profiles.printer_heading": "Quins perfils de dispositiu la poden fer servir?",
   "equipment_profiles.receipt": "Per a tiquets i comprovants de pagament.",
   "equipment_profiles.office": "Per a factures.",
-  "equipment_profiles.reader_unavailable": "Pagaments amb targeta desactivats",
+  "equipment_profiles.reader_unavailable":
+    "Els pagaments amb targeta estan desactivats en aquest perfil",
+  "equipment_profiles.reader_later": "Pots canviar-ho més endavant a Perfils de dispositiu.",
+  "equipment_profiles.add_another_reader": "Afegeix un altre lector",
   "equipment_profiles.loading": "Carregant els perfils de dispositiu…",
   "equipment_profiles.empty": "No hi ha cap perfil de dispositiu disponible.",
   "equipment_profiles.leave": "Deixa sense assignar",
@@ -580,7 +584,10 @@ export const valencianPrinters = {
   "demo_printer.explanation":
     "Ací es mostren els tiquets impresos, les comandes d’estació i les obertures del calaix de caixa.",
   "demo_printer.empty": "Encara no s’ha imprés res.",
-  "equipment_profiles.reader_heading": "Quins perfils de dispositiu el poden usar?",
+  "equipment_profiles.reader_unavailable":
+    "Els pagaments amb targeta estan desactivats en este perfil",
+  "equipment_profiles.reader_later": "Pots canviar-ho més avant en Perfils de dispositiu.",
+  "equipment_profiles.add_another_reader": "Afig un altre lector",
   "equipment_profiles.printer_heading": "Quins perfils de dispositiu la poden usar?",
   "equipment_profiles.save": "Guarda els perfils",
   "equipment.label_hint_printer":

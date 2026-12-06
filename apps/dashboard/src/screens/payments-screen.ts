@@ -503,6 +503,8 @@ export class PaymentsScreen extends LitElement {
   );
   #pairOpening = 0;
   #pairedReaders: { id: string; name: string }[] = [];
+  #assignmentProvider = "";
+  #addAnother = false;
   @state() private profileAssignment: EquipmentProfileAssignment | null = null;
   #statusesDue = true;
   #statusIds: string | undefined;
@@ -994,7 +996,13 @@ export class PaymentsScreen extends LitElement {
     return this.attemptedNames.has(providerRef) && !(this.drafts[providerRef] ?? "").trim();
   }
 
-  #assignReader(reader: { id: string; name: string }, selectEligible: boolean): void {
+  #assignReader(
+    reader: { id: string; name: string },
+    selectEligible: boolean,
+    providerId: string,
+  ): void {
+    this.#assignmentProvider = providerId;
+    this.#addAnother = false;
     this.profileAssignment = {
       kind: "reader",
       name: reader.name,
@@ -1004,10 +1012,20 @@ export class PaymentsScreen extends LitElement {
     };
   }
 
-  #showNextPairedReader(): void {
+  #showNextPairedReader(providerId = this.#assignmentProvider): void {
     const reader = this.#pairedReaders.shift();
-    if (reader) this.#assignReader(reader, true);
+    if (reader) this.#assignReader(reader, true, providerId);
     else this.profileAssignment = null;
+  }
+
+  #onProfilesClosed(): void {
+    const addAnother = this.#addAnother;
+    this.#addAnother = false;
+    if (!addAnother || this.#pairedReaders.length > 0) return this.#showNextPairedReader();
+    this.profileAssignment = null;
+    // An add list still open underneath keeps the names typed into its other rows.
+    if (this.discoveringId !== this.#assignmentProvider)
+      void this.#onAddReader(this.#assignmentProvider);
   }
 
   async #adopt(reader: AvailableReader): Promise<void> {
@@ -1022,11 +1040,12 @@ export class PaymentsScreen extends LitElement {
     const version = this.#discoveryVersion;
     const scope = this.#discoveryScopes.get(reader.providerRef);
     const operation = {};
+    const providerId = this.discoveringId!;
     this.#readerOperation = operation;
     this.busy = true;
     try {
       const result = await this.api.adoptReader({
-        providerId: this.discoveringId!,
+        providerId,
         providerRef: reader.providerRef,
         name,
       });
@@ -1042,6 +1061,7 @@ export class PaymentsScreen extends LitElement {
         this.#assignReader(
           { id: result.id, name: result.outcome === "restored" ? reader.name : name },
           result.outcome === "created",
+          providerId,
         );
       await this.#load();
     } catch (error) {
@@ -2282,7 +2302,7 @@ export class PaymentsScreen extends LitElement {
         onClose: () => {
           if (!current()) return;
           this.addingId = null;
-          if (this.#pairedReaders.length > 0) this.#showNextPairedReader();
+          if (this.#pairedReaders.length > 0) this.#showNextPairedReader(id!);
           else void this.#onAddReader(id!);
         },
       })}
@@ -2616,7 +2636,10 @@ export class PaymentsScreen extends LitElement {
               this.profileAssignment,
               html`<dashboard-equipment-profile-picker
                 .assignment=${this.profileAssignment}
-                @equipment-profiles-closed=${() => this.#showNextPairedReader()}
+                @equipment-profiles-add-another=${() => {
+                  this.#addAnother = true;
+                }}
+                @equipment-profiles-closed=${() => this.#onProfilesClosed()}
               ></dashboard-equipment-profile-picker>`,
             )
       }

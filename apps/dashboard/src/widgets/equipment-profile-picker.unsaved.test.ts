@@ -50,7 +50,7 @@ it("retries a refused profile load and explains an empty choice list", async () 
   expect(actions().error).toBe("");
   expect(actions().querySelector('[data-test="save-equipment-profiles"]')).toHaveProperty(
     "disabled",
-    true,
+    false,
   );
 });
 

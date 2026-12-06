@@ -83,6 +83,7 @@ export const catalanSignInAndShell = {
   "action.change": "Canvia",
   "action.close": "Tanca",
   "action.continue": "Continua",
+  "action.done": "Fet",
   "action.edit": "Edita",
   "action.login": "Inicia la sessió",
   "action.logout": "Tanca la sessió",

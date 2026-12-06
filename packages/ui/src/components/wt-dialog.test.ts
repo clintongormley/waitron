@@ -262,6 +262,22 @@ test("associates the heading with the dialog so it has an accessible name", asyn
   expect(dialog.getAttribute("aria-labelledby")).toBe(heading.id);
 });
 
+test("draws a slotted heading icon before the heading, and the heading alone names the dialog", async () => {
+  const el = await mount(
+    '<wt-dialog open heading="Terrace Solo is paired"><span slot="heading-icon" aria-hidden="true">✓</span>body</wt-dialog>',
+  );
+  const icon = el.querySelector<HTMLElement>('[slot="heading-icon"]')!;
+  const slot = el.shadowRoot!.querySelector<HTMLSlotElement>('slot[name="heading-icon"]')!;
+  expect(slot.assignedElements()).toEqual([icon]);
+  const heading = el.shadowRoot!.querySelector("h2")!;
+  expect(slot.parentElement).toBe(heading.parentElement);
+  expect(slot.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  const iconBox = icon.getBoundingClientRect();
+  expect(iconBox.right).toBeLessThanOrEqual(heading.getBoundingClientRect().left);
+  const dialog = el.shadowRoot!.querySelector("dialog")!;
+  await expect.element(page.elementLocator(dialog)).toHaveAccessibleName("Terrace Solo is paired");
+});
+
 test("declares an explicit dialog role, not just the native element's implicit one", async () => {
   // axe's aria-dialog-name rule checks only an explicit role, so without it wt-dialog.a11y.test.ts
   // cannot see a dialog with no accessible name.
