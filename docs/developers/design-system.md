@@ -2404,7 +2404,7 @@ A table with no rows draws `emptyMessage` in a padded box with the table's own b
 background, centred, and under it whatever the screen puts in its `empty-action` slot: the screen's
 own Add button, rendered there only while its list is empty, so a screen whose Add button also
 sits above the table shows it twice while empty (owner, A176). Devices keeps only its heading's
-Add a device button, including while empty (owner, A413, 2026-10-08). Menus hides its heading's Add menu while it has no menus, so only the empty table's shows (owner, 2026-11-23). A table with no Add action
+Add a device button, including while empty (owner, A413, 2026-10-08). Menus hides its heading's Add menu while it has no menus, so only the empty table's shows (owner, 2026-11-23). Card readers keeps its heading's Add a card reader and puts a muted sentence in the slot; with no card provider connected and no readers, a "Connect your card provider first" box (`apps/dashboard/src/screens/card-provider-needed.ts`) takes the table's place and the heading has no Add (owner, A1854, 2026-12-04). A table with no Add action
 leaves the slot empty. A widget that draws a table with an Add button for a screen passes the button through:
 `apps/dashboard/src/widgets/staff-list.ts` forwards the slot
 (`<slot name="empty-action" slot="empty-action">`). Products forwards it through the browser and list.

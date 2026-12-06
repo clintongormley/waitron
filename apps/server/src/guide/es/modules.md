@@ -15,7 +15,7 @@ Elige **Todas las categorías** para ver todos los módulos opcionales.
 
 ## Activar las propinas o una cuenta de prueba {#payment-settings}
 
-Abre **Lectores de tarjetas** en **Hardware** y ve a **Ajustes**, debajo de la tabla. Activa
+Abre **Lectores de tarjetas** en **Hardware** y ve a **Ajustes**. Activa
 **Ofrecer propina en la caja** y pulsa **Guardar**.
 
 En un servidor configurado para Preparar, configura primero las credenciales de prueba de tu
