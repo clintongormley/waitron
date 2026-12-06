@@ -15,6 +15,7 @@ import {
 } from "@waitron/ui";
 import {
   subscribeLocalDay,
+  formatAbsoluteDate,
   formatMoney,
   formatRecentDate,
   formatRecentMinute,
@@ -22,6 +23,7 @@ import {
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-data-table.js";
+import "@waitron/ui/src/components/wt-date-range-filter.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-notice.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
@@ -57,7 +59,7 @@ const FIELD_OF: Record<string, { control: string; message: StringKey }> = {
   status: { control: "status", message: "orders.refused.status" },
   from: { control: "from", message: "orders.refused.date" },
   to: { control: "to", message: "orders.refused.date" },
-  range: { control: "to", message: "orders.range_backwards" },
+  range: { control: "to", message: "reports.range_backwards" },
   anyDate: { control: "anyDate", message: "orders.refused.any_date" },
   credited: { control: "credited", message: "orders.refused.credited" },
   staff: { control: "staff", message: "orders.refused.staff" },
@@ -70,6 +72,8 @@ const sent = (filter: OrdersFilter): OrdersFilter => ({
   table: filter.table?.trim() || undefined,
 });
 const addressOf = (filter: OrdersFilter) => JSON.stringify(writeOrdersFilter(filter));
+const hasBackwardsDates = ({ anyDate, from, to }: OrdersFilter): boolean =>
+  !anyDate && from !== undefined && to !== undefined && from > to;
 
 @customElement("dashboard-orders-screen")
 export class OrdersScreen extends LitElement {
@@ -85,6 +89,12 @@ export class OrdersScreen extends LitElement {
     css`
       :host {
         display: block;
+      }
+      wt-date-range-filter {
+        margin-block-end: var(--wt-space-3);
+      }
+      .muted {
+        color: var(--wt-color-text-muted);
       }
       .filters {
         display: flex;
@@ -128,6 +138,7 @@ export class OrdersScreen extends LitElement {
   @property({ attribute: false }) canExportPersonalData = false;
   @state() private filter: OrdersFilter = DEFAULT_ORDERS_FILTER;
   @state() private page?: OrdersPageDto;
+  @state() private customDates = false;
   @state() private staff: { id: string; name: string | null }[] = [];
   @state() private refusal: { field: string | null; message: string } | null = null;
   @state() private loading = true;
@@ -210,7 +221,10 @@ export class OrdersScreen extends LitElement {
     }
     this.#addressFilters = filters;
     // A write of the filters must leave the Table field's spelling alone.
-    if (addressOf(sent(this.filter)) !== filters) this.filter = address;
+    if (addressOf(sent(this.filter)) !== filters) {
+      this.filter = address;
+      this.customDates = !address.anyDate && address.from !== undefined;
+    }
     this.#watch();
   }
 
@@ -229,17 +243,12 @@ export class OrdersScreen extends LitElement {
   }
 
   #watch(): void {
-    if (
-      !this.filter.anyDate &&
-      this.filter.from !== undefined &&
-      this.filter.to !== undefined &&
-      this.filter.from > this.filter.to
-    ) {
+    if (hasBackwardsDates(this.filter)) {
       this.#pages.hostDisconnected();
       this.#queries.release("listOrdersPage");
       this.#rangeReleased = true;
       this.loading = false;
-      this.refusal = { field: "to", message: t("orders.range_backwards") };
+      this.refusal = { field: "to", message: t("reports.range_backwards") };
       return;
     }
     if (this.#sort === undefined) return;
@@ -260,15 +269,34 @@ export class OrdersScreen extends LitElement {
     this.#cancelTableTimer();
     const filter = next.from && next.to ? next : { ...next, from: undefined, to: undefined };
     this.filter = filter;
+    if (hasBackwardsDates(filter)) {
+      this.#watch();
+      return;
+    }
     const move = this.#url.write(writeOrdersFilter(sent(filter)), replace);
     if (!move) this.#addressFilters = addressOf(readOrdersFilter((key) => this.#url.read(key)));
     this.#watch();
     return move;
   }
 
+  #chooseDates(key: string): void {
+    this.customDates = key === "custom";
+    if (this.customDates) return;
+    this.#apply({ ...this.filter, from: undefined, to: undefined, anyDate: key === "any" });
+  }
+
+  #dateValue(field: "from" | "to"): string {
+    return this.filter[field] ?? (this.filter.anyDate ? "" : (this.page?.[field] ?? ""));
+  }
+
   #date(field: "from" | "to", value: string): void {
-    const next = { ...this.filter, [field]: value };
-    if (next.from && next.to) this.#apply(next);
+    const next = {
+      ...this.filter,
+      from: this.#dateValue("from"),
+      to: this.#dateValue("to"),
+      [field]: value,
+    };
+    if (next.from && next.to) this.#apply({ ...next, anyDate: false });
     else this.filter = next;
   }
 
@@ -324,15 +352,8 @@ export class OrdersScreen extends LitElement {
     if (this.#textTimer !== undefined) {
       const draft = this.filter;
       const complete = draft.from && draft.to;
-      const move = this.#apply(
-        complete
-          ? draft
-          : {
-              ...draft,
-              from: this.#url.read("from") ?? undefined,
-              to: this.#url.read("to") ?? undefined,
-            },
-      );
+      const { from, to, anyDate } = readOrdersFilter((key) => this.#url.read(key));
+      const move = this.#apply(complete ? draft : { ...draft, from, to, anyDate });
       if (move && (await move) !== "proceeded") return;
       if (!complete) this.filter = { ...this.filter, from: draft.from, to: draft.to };
     }
@@ -469,6 +490,48 @@ export class OrdersScreen extends LitElement {
     ];
   }
 
+  #renderDateFilter() {
+    const { anyDate } = this.filter;
+    const custom =
+      this.customDates || this.refusal?.field === "from" || this.refusal?.field === "to";
+    const field = (name: "from" | "to") => ({
+      name,
+      label: t(name === "from" ? "orders.opened_from" : "orders.opened_to"),
+      value: this.#dateValue(name),
+      required: true,
+      error: this.refusal?.field === name ? this.refusal.message : "",
+    });
+    const businessDay =
+      this.#shownQuery &&
+      !this.#shownQuery.anyDate &&
+      this.#shownQuery.from === undefined &&
+      this.page?.from === this.page?.to
+        ? this.page?.from
+        : undefined;
+    return html`<wt-date-range-filter
+      heading=${t("orders.opened")}
+      locale=${currentLocale()}
+      chosen=${custom ? "custom" : anyDate ? "any" : "business-day"}
+      .choices=${[
+        { key: "business-day", label: t("reports.this_business_day") },
+        { key: "custom", label: t("reports.custom_dates") },
+        { key: "any", label: t("orders.any_date") },
+      ]}
+      .from=${field("from")}
+      .to=${field("to")}
+      @wt-date-preset=${(event: CustomEvent<{ key: string }>) => this.#chooseDates(event.detail.key)}
+      @wt-date-edit=${(event: CustomEvent<{ field: "from" | "to"; value: string }>) => {
+        event.stopPropagation();
+        this.#date(event.detail.field, event.detail.value);
+      }}
+      >${
+        !custom && !anyDate && typeof businessDay === "string"
+          ? html`<span class="muted">${formatAbsoluteDate(businessDay, currentLocale())}</span>`
+          : nothing
+      }${this.refusal?.field === "anyDate" ? html`<span role="alert">${this.refusal.message}</span>` : nothing}</wt-date-range-filter
+    >`;
+  }
+
   override render() {
     const rows = this.page?.rows ?? [];
     const detailOrderId = this.linkedOrder;
@@ -488,6 +551,7 @@ export class OrdersScreen extends LitElement {
             : nothing
         }
       </div>
+      ${this.#renderDateFilter()}
       <div class="filters">
         <wt-combobox
           ?preserve-order=${true /* Preserve order lifecycle. */}
@@ -498,30 +562,6 @@ export class OrdersScreen extends LitElement {
           .value=${this.filter.status}
           @wt-change=${(event: CustomEvent<{ value: OrderStatusFilter }>) => this.#apply(withStatus(this.filter, event.detail.value))}
         ></wt-combobox>
-        <wt-input
-          type="date"
-          name="from"
-          label=${t("orders.opened_from")}
-          .error=${errorFor("from")}
-          .value=${this.filter.from ?? this.page?.from ?? ""}
-          ?disabled=${this.filter.anyDate}
-          @wt-change=${(event: CustomEvent<{ value: string }>) => this.#date("from", event.detail.value)}
-        ></wt-input>
-        <wt-input
-          type="date"
-          name="to"
-          label=${t("orders.opened_to")}
-          .error=${errorFor("to")}
-          .value=${this.filter.to ?? this.page?.to ?? ""}
-          ?disabled=${this.filter.anyDate}
-          @wt-change=${(event: CustomEvent<{ value: string }>) => this.#date("to", event.detail.value)}
-        ></wt-input>
-        <wt-switch
-          name="any-date"
-          label=${t("orders.any_date")}
-          .checked=${this.filter.anyDate}
-          @wt-change=${(event: CustomEvent<{ checked: boolean }>) => this.#apply({ ...this.filter, anyDate: event.detail.checked })}
-        ></wt-switch>
         <wt-switch
           name="credited"
           label=${t("orders.credited_only")}
@@ -606,7 +646,7 @@ export class OrdersScreen extends LitElement {
         .loading=${this.loading}
         .loadingMessage=${t("orders.loading")}
         .emptyMessage=${tableNoMatches()}
-        .errorMessage=${this.refusal?.field === null ? this.refusal.message : this.refusal ? t("form.fix_fields") : ""}
+        .errorMessage=${this.refusal?.field === null ? this.refusal.message : ""}
       ></wt-data-table>
       <dashboard-order-detail-dialog
         .api=${this.api}

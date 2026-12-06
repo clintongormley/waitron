@@ -1,7 +1,13 @@
 import { LiveData } from "@waitron/dashboard-kit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  dateFilter,
+  dateFilterField,
+  mountWidget,
+  openCustomDates,
+} from "../widgets/test-helpers.js";
 import type { DashboardApi } from "../api/client.js";
 import type { DailyCloseDto, SalesOverview, SalesPeriodDto } from "../api/reporting-api.js";
 import { setLocale, t } from "../i18n/t.js";
@@ -9,7 +15,7 @@ import { es } from "../i18n/strings.js";
 import { codeMessage } from "../i18n/codes.js";
 import { today } from "../date-utils.js";
 import { SalesScreen } from "./dashboard-sales-screen.js";
-import type { WtButton, WtInput } from "@waitron/ui";
+import type { WtButton } from "@waitron/ui";
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -114,8 +120,9 @@ async function flush(el: SalesScreen): Promise<void> {
   await new Promise((r) => setTimeout(r, 0));
   await el.updateComplete;
 }
-function setDate(el: SalesScreen, test: string, value: string): void {
-  const input = el.shadowRoot!.querySelector<WtInput>(`[data-test=${test}]`)!;
+async function setDate(el: SalesScreen, field: "from" | "to", value: string): Promise<void> {
+  await openCustomDates(el);
+  const input = dateFilterField(el, field);
   input.value = value;
   input.dispatchEvent(
     new CustomEvent("wt-change", { detail: { value }, bubbles: true, composed: true }),
@@ -334,12 +341,8 @@ describe("dashboard-sales-screen", () => {
       "at_time_of_sale",
       false,
     );
-    expect(el.shadowRoot!.querySelector<WtInput>("[data-test=from-picker]")!.value).toBe(
-      "2026-09-26",
-    );
-    expect(el.shadowRoot!.querySelector<WtInput>("[data-test=to-picker]")!.value).toBe(
-      "2026-09-26",
-    );
+    expect(dateFilter(el).from?.value).toBe("2026-09-26");
+    expect(dateFilter(el).to?.value).toBe("2026-09-26");
   });
 
   it("uses Overview's business day at noon rather than assuming the UTC date", async () => {
@@ -352,12 +355,8 @@ describe("dashboard-sales-screen", () => {
     await flush(el);
 
     expect(api.getDailyClose).toHaveBeenCalledWith("2026-09-26");
-    expect(el.shadowRoot!.querySelector<WtInput>("[data-test=from-picker]")!.value).toBe(
-      "2026-09-26",
-    );
-    expect(el.shadowRoot!.querySelector<WtInput>("[data-test=to-picker]")!.value).toBe(
-      "2026-09-26",
-    );
+    expect(dateFilter(el).from?.value).toBe("2026-09-26");
+    expect(dateFilter(el).to?.value).toBe("2026-09-26");
   });
 
   it("keeps today's business day at noon when Overview reports today", async () => {
@@ -372,12 +371,8 @@ describe("dashboard-sales-screen", () => {
     expect(api.getSalesOverview).toHaveBeenCalledOnce();
     expect(api.getDailyClose).toHaveBeenCalledTimes(1);
     expect(api.getDailyClose).toHaveBeenCalledWith("2026-09-27");
-    expect(el.shadowRoot!.querySelector<WtInput>("[data-test=from-picker]")!.value).toBe(
-      "2026-09-27",
-    );
-    expect(el.shadowRoot!.querySelector<WtInput>("[data-test=to-picker]")!.value).toBe(
-      "2026-09-27",
-    );
+    expect(dateFilter(el).from?.value).toBe("2026-09-27");
+    expect(dateFilter(el).to?.value).toBe("2026-09-27");
   });
 
   it("keeps the daily close available when Overview refuses", async () => {
@@ -403,6 +398,22 @@ describe("dashboard-sales-screen", () => {
     expect(el.shadowRoot!.querySelector("[data-test=tender-table]")).not.toBeNull();
   });
 
+  it("takes the fresh business day when reset replaces an unfinished Overview read", async () => {
+    setLocale("en-GB");
+    const getSalesOverview = vi
+      .fn()
+      .mockReturnValueOnce(new Promise<SalesOverview>(() => {}))
+      .mockResolvedValue(overview("2026-09-28"));
+    const api = stubApi({ getSalesOverview });
+    const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api });
+    await expect.poll(() => getSalesOverview.mock.calls.length).toBe(1);
+    await openCustomDates(el);
+    await page.getByRole("button", { name: /^Business days:/ }).click({ timeout: 1000 });
+    await page.getByRole("menuitemradio", { name: "This business day" }).click();
+    await expect.poll(() => vi.mocked(api.getDailyClose).mock.lastCall).toEqual(["2026-09-28"]);
+    expect(dateFilter(el).textContent).toContain("28 Sept 2026");
+  });
+
   it("keeps an operator's range if Overview answers after the operator changes it", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-09-27T01:00:00Z"));
@@ -414,18 +425,14 @@ describe("dashboard-sales-screen", () => {
     const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api });
     await flush(el);
 
-    setDate(el, "to-picker", "2030-06-15");
+    await setDate(el, "to", "2030-06-15");
     await flush(el);
     answerOverview(overview("2026-09-26"));
     await flush(el);
 
     expect(api.getSalesOverview).toHaveBeenCalledOnce();
-    expect(el.shadowRoot!.querySelector<WtInput>("[data-test=from-picker]")!.value).toBe(
-      "2026-09-27",
-    );
-    expect(el.shadowRoot!.querySelector<WtInput>("[data-test=to-picker]")!.value).toBe(
-      "2030-06-15",
-    );
+    expect(dateFilter(el).from?.value).toBe("2026-09-27");
+    expect(dateFilter(el).to?.value).toBe("2030-06-15");
     expect(api.getSalesPeriod).toHaveBeenLastCalledWith("2026-09-27", "2030-06-15");
   });
 
@@ -728,7 +735,7 @@ describe("dashboard-sales-screen", () => {
     const period = async () => {
       const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api: stubApi() });
       await flush(el);
-      setDate(el, "to-picker", "2030-06-15");
+      await setDate(el, "to", "2030-06-15");
       await flush(el);
       return el.shadowRoot!.querySelector("[data-test=vat-gross-total]")!.textContent!.trim();
     };
@@ -741,7 +748,7 @@ describe("dashboard-sales-screen", () => {
     const api = stubApi();
     const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api });
     await flush(el);
-    setDate(el, "to-picker", "2030-06-15");
+    await setDate(el, "to", "2030-06-15");
     await flush(el);
     expect(api.getSalesPeriod).toHaveBeenCalledTimes(1);
     expect(api.getSalesPeriod).toHaveBeenLastCalledWith(
@@ -767,7 +774,7 @@ describe("dashboard-sales-screen", () => {
     const api = stubApi();
     const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api });
     await flush(el);
-    setDate(el, "from-picker", "2020-01-01");
+    await setDate(el, "from", "2020-01-01");
     await flush(el);
     expect(api.getSalesPeriod).toHaveBeenLastCalledWith("2020-01-01", today());
     expect(el.shadowRoot!.querySelector("[data-test=tender-table]")).toBeNull();
@@ -777,10 +784,10 @@ describe("dashboard-sales-screen", () => {
     const api = stubApi();
     const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api });
     await flush(el);
-    setDate(el, "to-picker", "2030-06-15"); // period
+    await setDate(el, "to", "2030-06-15"); // period
     await flush(el);
     expect(el.shadowRoot!.querySelector("[data-test=tender-table]")).toBeNull();
-    setDate(el, "from-picker", "2030-06-15"); // from === to again → daily close
+    await setDate(el, "from", "2030-06-15"); // from === to again → daily close
     await flush(el);
     expect(api.getDailyClose).toHaveBeenLastCalledWith("2030-06-15");
     expect(el.shadowRoot!.querySelector("[data-test=tender-table]")).not.toBeNull();
@@ -803,7 +810,7 @@ describe("dashboard-sales-screen", () => {
     const api = stubApi({ getSalesPeriod: vi.fn().mockRejectedValue({ code: "report.range" }) });
     const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api });
     await flush(el);
-    setDate(el, "to-picker", "2030-06-15");
+    await setDate(el, "to", "2030-06-15");
     await flush(el);
     expect((el as unknown as { errorKey: string | null }).errorKey).toBe("report.range");
     // The previous single-day view must NOT survive the rejection beside the banner: #load clears
@@ -825,10 +832,10 @@ describe("dashboard-sales-screen", () => {
     });
     const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api });
     await flush(el);
-    setDate(el, "to-picker", "2030-06-15"); // → period (success)
+    await setDate(el, "to", "2030-06-15"); // → period (success)
     await flush(el);
     expect(el.shadowRoot!.querySelector("[data-test=period]")).not.toBeNull();
-    setDate(el, "from-picker", "2030-06-15"); // from === to → single-day load rejects
+    await setDate(el, "from", "2030-06-15"); // from === to → single-day load rejects
     await flush(el);
     expect((el as unknown as { errorKey: string | null }).errorKey).toBe("report.forbidden");
     const root = el.shadowRoot!;
@@ -849,7 +856,7 @@ describe("dashboard-sales-screen", () => {
     const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api });
     await flush(el);
     expect(api.getDailyClose).toHaveBeenCalledTimes(1);
-    setDate(el, "to-picker", ""); // cleared → Date.parse NaN → the handler bails
+    await setDate(el, "to", ""); // cleared → Date.parse NaN → the handler bails
     await flush(el);
     expect(api.getDailyClose).toHaveBeenCalledTimes(1);
     expect(api.getSalesPeriod).not.toHaveBeenCalled();
@@ -960,7 +967,7 @@ describe("dashboard-sales-screen after the server comes back", () => {
       "at_time_of_sale",
       false,
     );
-    expect(root.querySelector<WtInput>("[data-test=from-picker]")!.value).toBe("2026-09-26");
+    expect(dateFilter(el).from?.value).toBe("2026-09-26");
     await vi.waitFor(() => expect(root.querySelector("[data-test=error]")).toBeNull());
     expect(root.querySelector("[data-test=tender-table]")).not.toBeNull();
   });
@@ -1007,8 +1014,9 @@ describe("dashboard-sales-screen date fields", () => {
     const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api });
     await flush(el);
     type Field = HTMLElement & { type: string; name: string; label: string; value: string };
-    const from = el.shadowRoot!.querySelector("wt-input[data-test=from-picker]") as Field | null;
-    const to = el.shadowRoot!.querySelector("wt-input[data-test=to-picker]") as Field | null;
+    await openCustomDates(el);
+    const from = dateFilterField(el, "from");
+    const to = dateFilterField(el, "to");
     expect([from!.type, from!.name, from!.label, from!.value]).toEqual([
       "date",
       "from",
@@ -1043,8 +1051,10 @@ describe("dashboard-sales-screen accountant workbook", () => {
   const error = (el: SalesScreen) =>
     el.shadowRoot!.querySelector("[data-test=accountant-error]")?.textContent?.trim() ?? null;
   afterEach(() => vi.restoreAllMocks());
-  const fieldValue = (el: SalesScreen, test: string) =>
-    el.shadowRoot!.querySelector<WtInput>(`[data-test=${test}]`)!.value;
+  const fieldValue = (el: SalesScreen, field: "from" | "to") =>
+    dateFilter(el).chosen === "custom"
+      ? dateFilterField(el, field).value
+      : dateFilter(el)[field]?.value;
   async function mount(api: DashboardApi, canExport: boolean): Promise<SalesScreen> {
     const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api, canExport });
     await flush(el);
@@ -1059,6 +1069,78 @@ describe("dashboard-sales-screen accountant workbook", () => {
     });
     return { clicked };
   }
+
+  it("resets a historic report and its accountant download to the box's fresh business day", async () => {
+    setLocale("en-GB");
+    let answerOverview!: (value: SalesOverview) => void;
+    const pendingOverview = new Promise<SalesOverview>((resolve) => (answerOverview = resolve));
+    const getSalesOverview = vi
+      .fn()
+      .mockResolvedValueOnce(overview("2026-09-26"))
+      .mockReturnValue(pendingOverview);
+    const downloadAccountantExport = vi.fn().mockResolvedValue(new Blob());
+    const printCategorySales = vi.fn().mockResolvedValue({});
+    catchDownloads();
+    const api = stubApi({
+      getSalesOverview,
+      downloadAccountantExport,
+      getReportPrinters: vi.fn().mockResolvedValue([{ id: "bar", name: "Bar printer" }]),
+      printCategorySales,
+    });
+    const el = await mount(api, true);
+
+    const choose = async (choice: string) => {
+      await page.getByRole("button", { name: /^Business days:/ }).click({ timeout: 1000 });
+      await page.getByRole("menuitemradio", { name: choice }).click();
+    };
+    await choose("From / To");
+    const dateRange = el.shadowRoot!.querySelector("wt-date-range-filter")!;
+    for (const [field, value] of [
+      ["from", "2026-08-01"],
+      ["to", "2026-08-29"],
+    ]) {
+      dateRange
+        .shadowRoot!.querySelector(`wt-input[name=${field}]`)!
+        .dispatchEvent(new CustomEvent("wt-change", { detail: { value } }));
+    }
+    await expect
+      .poll(() => vi.mocked(api.getSalesPeriod).mock.lastCall)
+      .toEqual(["2026-08-01", "2026-08-29"]);
+    const printButton = el.shadowRoot!.querySelector<WtButton>("[data-test=print-categories]")!;
+    expect(printButton.disabled).toBe(false);
+    await choose("This business day");
+    await expect.poll(() => getSalesOverview.mock.calls.length).toBe(2);
+    await expect
+      .element(page.getByRole("button", { name: "Business days: 1 Aug – 29 Aug" }))
+      .toBeVisible();
+    button(el)!.click();
+    printButton.click();
+    expect.soft(downloadAccountantExport).not.toHaveBeenCalled();
+    expect.soft(printCategorySales).not.toHaveBeenCalled();
+    expect.soft(button(el)!.disabled).toBe(true);
+    expect.soft(printButton.disabled).toBe(true);
+
+    answerOverview(overview("2026-09-28"));
+    await expect.poll(() => vi.mocked(api.getDailyClose).mock.lastCall).toEqual(["2026-09-28"]);
+    expect(getSalesOverview).toHaveBeenCalledTimes(2);
+    expect(dateRange.textContent).toContain("28 Sept 2026");
+    expect(api.getCategorySales).toHaveBeenLastCalledWith(
+      "2026-09-28",
+      "2026-09-28",
+      "at_time_of_sale",
+      false,
+    );
+    button(el)!.click();
+    expect(downloadAccountantExport).toHaveBeenCalledWith({ from: "2026-09-28", to: "2026-09-28" });
+    printButton.click();
+    expect(printCategorySales).toHaveBeenCalledWith({
+      from: "2026-09-28",
+      to: "2026-09-28",
+      mode: "at_time_of_sale",
+      extrasIntoDish: false,
+      printerId: "bar",
+    });
+  });
 
   it("offers one accountant download and explains the deferred tab's trading dates", async () => {
     setLocale("en-GB");
@@ -1075,17 +1157,17 @@ describe("dashboard-sales-screen accountant workbook", () => {
     vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
     catchDownloads();
     const el = await mount(stubApi({ downloadAccountantExport }), true);
-    setDate(el, "from-picker", "2030-06-01");
-    setDate(el, "to-picker", "2030-06-15");
+    await setDate(el, "from", "2030-06-01");
+    await setDate(el, "to", "2030-06-15");
     await flush(el);
-    const nativeTo = el
-      .shadowRoot!.querySelector<WtInput>("[data-test=to-picker]")!
-      .shadowRoot!.querySelector<HTMLInputElement>("input[type=date]")!;
+    const nativeTo = dateFilterField(el, "to").shadowRoot!.querySelector<HTMLInputElement>(
+      "input[type=date]",
+    )!;
 
     await userEvent.clear(nativeTo);
     await flush(el);
 
-    expect(fieldValue(el, "to-picker")).toBe("");
+    expect(fieldValue(el, "to")).toBe("");
     expect(button(el)!.disabled).toBe(true);
     button(el)!.click();
     await flush(el);
@@ -1108,14 +1190,14 @@ describe("dashboard-sales-screen accountant workbook", () => {
     const getSalesOverview = vi.fn(() => new Promise<SalesOverview>((r) => (answer = r)));
     const downloadAccountantExport = vi.fn(() => new Promise<Blob>(() => {}));
     const el = await mount(stubApi({ getSalesOverview, downloadAccountantExport }), true);
-    setDate(el, "to-picker", "");
+    await setDate(el, "to", "");
     await flush(el);
     expect(button(el)!.disabled).toBe(true);
 
     answer(overview("2030-06-15"));
     await flush(el);
 
-    expect(fieldValue(el, "to-picker")).toBe("2030-06-15");
+    expect(fieldValue(el, "to")).toBe("2030-06-15");
     expect(button(el)!.disabled).toBe(false);
     button(el)!.click();
     await flush(el);
@@ -1136,8 +1218,8 @@ describe("dashboard-sales-screen accountant workbook", () => {
     answer(overview("2030-06-15"));
     await flush(el);
 
-    expect(fieldValue(el, "from-picker")).toBe("2030-06-15");
-    expect(fieldValue(el, "to-picker")).toBe("2030-06-15");
+    expect(fieldValue(el, "from")).toBe("2030-06-15");
+    expect(fieldValue(el, "to")).toBe("2030-06-15");
     expect(error(el)).toBeNull();
   });
 
@@ -1153,7 +1235,7 @@ describe("dashboard-sales-screen accountant workbook", () => {
     await flush(el);
     button(el)!.click();
     await flush(el);
-    setDate(el, "to-picker", "2030-06-20");
+    await setDate(el, "to", "2030-06-20");
     refuse({ code: "authorization.not_permitted" });
     await flush(el);
     expect(error(el)).toBeNull();
@@ -1182,8 +1264,8 @@ describe("dashboard-sales-screen accountant workbook", () => {
       canExport: true,
     });
     await flush(el);
-    setDate(el, "from-picker", "2030-06-01");
-    setDate(el, "to-picker", "2030-06-15");
+    await setDate(el, "from", "2030-06-01");
+    await setDate(el, "to", "2030-06-15");
     await flush(el);
     expect(button(el)).not.toBeNull();
     button(el)!.click();
@@ -1194,7 +1276,7 @@ describe("dashboard-sales-screen accountant workbook", () => {
       from: "2030-06-01",
       to: "2030-06-15",
     });
-    setDate(el, "to-picker", "2030-06-20");
+    await setDate(el, "to", "2030-06-20");
     const file = new Blob(["workbook"]);
     answer(file);
     await flush(el);
@@ -1207,6 +1289,7 @@ describe("dashboard-sales-screen accountant workbook", () => {
   });
 
   it("blocks missing and backwards dates, then retries a refusal without a report refresh erasing it", async () => {
+    setLocale("en-GB");
     let refuseRetry!: (reason: unknown) => void;
     const downloadAccountantExport = vi
       .fn()
@@ -1220,16 +1303,18 @@ describe("dashboard-sales-screen accountant workbook", () => {
     });
     await flush(el);
     expect(button(el)).not.toBeNull();
-    setDate(el, "to-picker", "");
+    await setDate(el, "to", "");
     await flush(el);
     expect(button(el)!.disabled).toBe(true);
     button(el)!.click();
     expect(downloadAccountantExport).not.toHaveBeenCalled();
-    setDate(el, "from-picker", "2030-06-15");
-    setDate(el, "to-picker", "2030-06-01");
+    await setDate(el, "from", "2030-06-15");
+    await setDate(el, "to", "2030-06-01");
     await flush(el);
+    expect.soft(dateFilterField(el, "to").error).toBe("The final date is before the first date.");
+    expect.soft(api.getSalesPeriod).not.toHaveBeenCalledWith("2030-06-15", "2030-06-01");
     expect(button(el)!.disabled).toBe(true);
-    setDate(el, "to-picker", "2030-06-20");
+    await setDate(el, "to", "2030-06-20");
     await flush(el);
     button(el)!.click();
     await flush(el);
@@ -1253,7 +1338,7 @@ describe("dashboard-sales-screen accountant workbook", () => {
     refuseRetry({ code: "authorization.not_permitted" });
     await flush(el);
     expect(error(el)).toBe(codeMessage("authorization.not_permitted"));
-    setDate(el, "to-picker", "2030-06-21");
+    await setDate(el, "to", "2030-06-21");
     await flush(el);
     expect(error(el)).toBeNull();
   });
@@ -1278,8 +1363,8 @@ it("places handover status before the sales and cash-up reports without loading 
   expect(notice).not.toBeNull();
   expect(notice!.api).toBe(api);
   await vi.waitFor(() => expect(notice!.shadowRoot!.querySelector("a")).not.toBeNull());
-  setDate(el, "from-picker", "2026-08-01");
-  setDate(el, "to-picker", "2026-08-29");
+  await setDate(el, "from", "2026-08-01");
+  await setDate(el, "to", "2026-08-29");
   await flush(el);
   expect(api.getHandoverWarning).toHaveBeenCalledTimes(1);
   expect(fullRead).not.toHaveBeenCalled();

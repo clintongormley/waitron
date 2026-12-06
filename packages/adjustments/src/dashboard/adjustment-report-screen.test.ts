@@ -123,8 +123,19 @@ function breakdown(el: AdjustmentReportScreen, test: string): string[][] {
 
 type DayField = HTMLElement & { value: string; type: string; label: string; error: string };
 
+const dateRange = (el: AdjustmentReportScreen) =>
+  el.shadowRoot!.querySelector("wt-date-range-filter")!;
+
+async function openCustomDates(el: AdjustmentReportScreen): Promise<void> {
+  const filter = dateRange(el);
+  if (filter.chosen === "custom") return;
+  filter.dispatchEvent(new CustomEvent("wt-date-preset", { detail: { key: "custom" } }));
+  await el.updateComplete;
+  await filter.updateComplete;
+}
+
 function day(el: AdjustmentReportScreen, field: "from" | "to"): DayField {
-  return el.shadowRoot!.querySelector<DayField>(`wt-input[name="${field}"]`)!;
+  return dateRange(el).shadowRoot!.querySelector<DayField>(`wt-input[name="${field}"]`)!;
 }
 
 /** The native date box inside the shared field. */
@@ -137,6 +148,7 @@ async function pick(
   field: "from" | "to",
   value: string,
 ): Promise<void> {
+  await openCustomDates(el);
   const input = dayBox(el, field);
   input.value = value;
   input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
@@ -149,9 +161,45 @@ describe("the adjustment report", () => {
     const el = await mount(api);
     expect(api.getReport).toHaveBeenCalledTimes(1);
     expect(api.getReport).toHaveBeenCalledWith(undefined);
-    expect(day(el, "from").value).toBe("2026-09-29");
-    expect(day(el, "to").value).toBe("2026-09-29");
+    expect(dateRange(el).from?.value).toBe("2026-09-29");
+    expect(dateRange(el).to?.value).toBe("2026-09-29");
   });
+
+  it.each([
+    ["2026-09-20", "2026-10-01", "1 Oct 2026"],
+    ["2026-09-29", "2026-09-29", "29 Sep 2026"],
+  ])(
+    "resets open entries from %s to the box's business day %s",
+    async (customFrom, nextDay, label) => {
+      let businessDay = "2026-09-29";
+      const api = fakeApi({
+        getReport: vi.fn(async (range?: Range) =>
+          range ? fixtureReport(range.from, range.to) : fixtureReport(businessDay),
+        ),
+      });
+      const el = await mount(api);
+      await open(el, ALEX);
+      const choose = async (choice: string) => {
+        await page.getByRole("button", { name: /^Business days:/ }).click({ timeout: 1000 });
+        await page.getByRole("menuitemradio", { name: choice }).click();
+      };
+      await choose("From / To");
+      await pick(el, "from", customFrom);
+      expect(api.getReport).toHaveBeenLastCalledWith({ from: customFrom, to: "2026-09-29" });
+      expect(api.listEntries).toHaveBeenLastCalledWith(customFrom, "2026-09-29", {
+        personId: ALEX,
+      });
+      const entryReadsBeforeReset = api.listEntries.mock.calls.length;
+
+      businessDay = nextDay;
+      await choose("This business day");
+      await settle(el);
+      expect(api.getReport).toHaveBeenLastCalledWith(undefined);
+      expect(api.listEntries).toHaveBeenCalledTimes(entryReadsBeforeReset + 1);
+      expect(api.listEntries).toHaveBeenLastCalledWith(nextDay, nextDay, { personId: ALEX });
+      expect(dateRange(el).textContent).toContain(label);
+    },
+  );
 
   it("says which bills are counted and what the rate measures", async () => {
     const el = await mount(fakeApi());
@@ -517,6 +565,7 @@ describe("the range", () => {
       .mockImplementation((range?: Range) => Promise.resolve(answer(fixtureReport, range)));
     const el = await mount(fakeApi({ getReport }));
     expect(part(el, "load-error")).not.toBeNull();
+    await openCustomDates(el);
     expect(day(el, "from").value).toBe("");
     await pick(el, "from", "2026-09-01");
     expect(getReport).toHaveBeenCalledTimes(1);
@@ -536,7 +585,7 @@ describe("the range", () => {
     const el = await mount(api);
     await open(el, ALEX);
     liveData.invalidate([{ type: "adjustments" }]);
-    await vi.waitFor(() => expect(day(el, "to").value).toBe("2026-09-30"));
+    await vi.waitFor(() => expect(dateRange(el).to?.value).toBe("2026-09-30"));
     await vi.waitFor(() =>
       expect(api.listEntries).toHaveBeenLastCalledWith("2026-09-30", "2026-09-30", {
         personId: ALEX,
@@ -548,6 +597,7 @@ describe("the range", () => {
   it("draws both days as the shared date field, and a day typed into one asks for that range", async () => {
     const api = fakeApi();
     const el = await mount(api);
+    await openCustomDates(el);
     expect(day(el, "from").type).toBe("date");
     expect(day(el, "to").type).toBe("date");
     expect(day(el, "from").label).toBe("From");
@@ -557,20 +607,18 @@ describe("the range", () => {
     expect(day(el, "from").value).toBe("2026-09-01");
   });
 
-  it("explains a range that runs backwards beside both days, and clears both once it runs forwards", async () => {
+  it("explains a backwards range only under To and clears the error after correction", async () => {
     const el = await mount(fakeApi());
     await pick(el, "from", "2026-09-30");
-    const sentence = "Choose a first day on or before the last day.";
-    for (const field of ["from", "to"] as const) {
-      const box = dayBox(el, field);
-      expect(box.getAttribute("aria-invalid"), field).toBe("true");
-      expect(day(el, field).error, field).toBe(sentence);
-      expect(
-        day(el, field).shadowRoot!.getElementById(box.getAttribute("aria-describedby")!)!
-          .textContent,
-        field,
-      ).toBe(sentence);
-    }
+    const sentence = "The first day is after the last day.";
+    expect.soft(day(el, "from").error).toBe("");
+    expect.soft(dayBox(el, "from").getAttribute("aria-invalid")).toBe("false");
+    const to = dayBox(el, "to");
+    expect(to.getAttribute("aria-invalid")).toBe("true");
+    expect(day(el, "to").error).toBe(sentence);
+    expect(
+      day(el, "to").shadowRoot!.getElementById(to.getAttribute("aria-describedby")!)!.textContent,
+    ).toBe(sentence);
     expect(part(el, "range-error")).toBeNull();
     await pick(el, "from", "2026-09-29");
     for (const field of ["from", "to"] as const) {
@@ -582,6 +630,7 @@ describe("the range", () => {
   it("names the days in Spanish", async () => {
     setLocale("es");
     const el = await mount(fakeApi());
+    await openCustomDates(el);
     expect(day(el, "from").label).toBe(ADJUSTMENTS_STRINGS.es["adjustment_report.from"]);
     expect(day(el, "to").label).toBe(ADJUSTMENTS_STRINGS.es["adjustment_report.to"]);
   });
@@ -613,21 +662,14 @@ describe("the range", () => {
     expect(api.getReport).toHaveBeenCalledTimes(1);
   });
 
-  it("explains a range that runs backwards beside the days, and asks nothing", async () => {
+  it("does not request a backwards range and loads the range once corrected", async () => {
     const api = fakeApi();
     const el = await mount(api);
     await pick(el, "from", "2026-09-30");
     expect(api.getReport).toHaveBeenCalledTimes(1);
-    expect(day(el, "from").error).toBe("Choose a first day on or before the last day.");
-    const from = dayBox(el, "from");
-    expect(from.getAttribute("aria-invalid")).toBe("true");
-    expect(
-      day(el, "from").shadowRoot!.getElementById(from.getAttribute("aria-describedby")!)!
-        .textContent,
-    ).toBe("Choose a first day on or before the last day.");
     expect(part(el, "people")).toBeNull();
     await pick(el, "to", "2026-09-30");
-    expect(day(el, "from").error).toBe("");
+    expect(day(el, "to").error).toBe("");
     expect(api.getReport).toHaveBeenLastCalledWith({ from: "2026-09-30", to: "2026-09-30" });
   });
 

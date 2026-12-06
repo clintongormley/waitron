@@ -29,16 +29,20 @@ export class WtDateRangeFilter extends LitElement {
       .chips {
         display: flex;
         flex-wrap: wrap;
+        align-items: center;
         gap: var(--wt-space-2);
       }
       .dates {
         display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-columns: repeat(2, minmax(0, var(--wt-date-field-max-width)));
         gap: var(--wt-space-2);
         margin-block-start: var(--wt-space-2);
       }
-      :host([bottom-sheet]) .dates {
-        grid-template-columns: repeat(2, minmax(0, var(--wt-date-field-max-width)));
+      :host(:not([bottom-sheet])) .dates {
+        max-inline-size: calc(2 * var(--wt-date-field-compact-max-width) + var(--wt-space-2));
+      }
+      :host(:not([bottom-sheet])) wt-input::part(required-marker) {
+        display: none;
       }
     `,
   ];
@@ -97,7 +101,7 @@ export class WtDateRangeFilter extends LitElement {
           chosen: this.chosen,
           choices: this.choices,
           choose: (key) => this.#emit("wt-date-preset", { key }),
-          chipText: this.bottomSheet ? range : label,
+          chipText: range,
           sheet: this.bottomSheet,
         })}
         <slot></slot>

@@ -2,7 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { page, userEvent } from "vitest/browser";
 import { NavigationGuard, type WtDataTable } from "@waitron/ui";
 import { LiveData, tableNoMatches } from "@waitron/dashboard-kit";
-import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  dateFilter,
+  dateFilterField,
+  mountWidget,
+  openCustomDates,
+} from "../widgets/test-helpers.js";
 import { es } from "../i18n/strings.js";
 import { setLocale } from "../i18n/t.js";
 import type { DashboardApi } from "../api/client.js";
@@ -156,7 +162,79 @@ describe("dashboard Orders", () => {
     expect(table.shadowRoot!.textContent).not.toContain("Loading orders");
   });
 
-  it("sends both switches and drops the staff filter when switched back to Anyone", async () => {
+  it("clears the historical bounds for Any date and restores the preset through Back and Forward", async () => {
+    history.replaceState(null, "", "/orders/from/2026-08-01/to/2026-08-29");
+    const { api } = await loaded();
+    const read = vi.mocked(api.background.listOrdersPage);
+    const choose = async (choice: string) => {
+      await page.getByRole("button", { name: /^Opened:/ }).click({ timeout: 1000 });
+      await page.getByRole("menuitemradio", { name: choice }).click();
+    };
+    await choose("Any date");
+    expect(location.pathname).toBe("/orders/dates/any");
+    await expect.poll(() => read.mock.lastCall?.[0]).toMatchObject({ anyDate: true });
+    expect(read.mock.lastCall?.[0].from).toBeUndefined();
+    expect(read.mock.lastCall?.[0].to).toBeUndefined();
+
+    history.back();
+    await expect.element(page.getByRole("button", { name: /^Opened:.*Aug/ })).toBeVisible();
+    history.forward();
+    await expect.element(page.getByRole("button", { name: "Opened: Any date" })).toBeVisible();
+    await choose("This business day");
+    expect(location.pathname).toBe("/orders");
+    await expect.poll(() => read.mock.lastCall?.[0]).toMatchObject({ anyDate: false });
+    expect(read.mock.lastCall?.[0].from).toBeUndefined();
+    expect(read.mock.lastCall?.[0].to).toBeUndefined();
+  });
+
+  it.each([
+    ["the business day", "/orders", "2026-09-30"],
+    ["Any date", "/orders/dates/any", ""],
+  ])(
+    "applies a custom range from %s as soon as both dates are present",
+    async (_mode, address, from) => {
+      history.replaceState(null, "", address);
+      const { el, api } = await loaded();
+      const read = vi.mocked(api.background.listOrdersPage);
+      await openCustomDates(el);
+      expect(dateFilterField(el, "from").value).toBe(from);
+      dateFilterField(el, "to").dispatchEvent(
+        new CustomEvent("wt-change", { detail: { value: "2026-10-05" } }),
+      );
+      if (!from) {
+        expect(location.pathname).toBe("/orders/dates/any");
+        dateFilterField(el, "from").dispatchEvent(
+          new CustomEvent("wt-change", { detail: { value: "2026-09-30" } }),
+        );
+      }
+      await expect
+        .poll(() => read.mock.lastCall?.[0])
+        .toMatchObject({
+          from: "2026-09-30",
+          to: "2026-10-05",
+          anyDate: false,
+        });
+      expect(location.pathname).toBe("/orders/from/2026-09-30/to/2026-10-05");
+    },
+  );
+
+  it("keeps the date chip in place when custom fields open below it", async () => {
+    const { el } = await loaded();
+    const trigger = page.getByRole("button", { name: /^Opened:/ });
+    const before = trigger.element().getBoundingClientRect();
+    await openCustomDates(el);
+    const after = trigger.element().getBoundingClientRect();
+    const from = dateFilterField(el, "from").getBoundingClientRect();
+    const status = el
+      .shadowRoot!.querySelector('wt-combobox[name="status"]')!
+      .getBoundingClientRect();
+    expect(after.top).toBeCloseTo(before.top);
+    expect(after.left).toBeCloseTo(status.left);
+    expect(from.top).toBeGreaterThan(after.bottom);
+    expect(from.bottom).toBeLessThan(status.top);
+  });
+
+  it("keeps Any date and Only credited when the staff filter returns to Anyone", async () => {
     const { el, api } = await loaded(
       stubApi({
         listOrderStaff: vi.fn().mockResolvedValue({
@@ -165,12 +243,10 @@ describe("dashboard Orders", () => {
       }),
     );
     const read = vi.mocked(api.background.listOrdersPage);
-    await page.getByRole("switch", { name: "Any date" }).click();
+    await page.getByRole("button", { name: /^Opened:/ }).click();
+    await page.getByRole("menuitemradio", { name: "Any date" }).click();
     await expect.poll(() => read.mock.lastCall?.[0].anyDate).toBe(true);
-    for (const name of ["from", "to"]) {
-      const date = el.shadowRoot!.querySelector(`wt-input[name=${name}]`)!;
-      expect(date.shadowRoot!.querySelector("input")!.disabled).toBe(true);
-    }
+    expect(dateFilter(el).shadowRoot!.querySelector("wt-input")).toBeNull();
     await page.getByRole("switch", { name: "Only credited" }).click();
     const staff = el.shadowRoot!.querySelector("wt-combobox[name=staff]")!;
     await page.elementLocator(staff.shadowRoot!.querySelector(".trigger")!).click();
@@ -306,11 +382,10 @@ describe("dashboard Orders", () => {
   it("keeps dates when choosing Unpaid and writes them into the address", async () => {
     const { el, api } = await loaded();
     const choose = (name: string, value: string) =>
-      el
-        .shadowRoot!.querySelector(`[name=${name}]`)!
-        .dispatchEvent(
-          new CustomEvent("wt-change", { detail: { value }, bubbles: true, composed: true }),
-        );
+      (el.shadowRoot!.querySelector(`[name=${name}]`) ?? dateFilterField(el, name)).dispatchEvent(
+        new CustomEvent("wt-change", { detail: { value }, bubbles: true, composed: true }),
+      );
+    await openCustomDates(el);
     choose("from", "2026-09-01");
     choose("to", "2026-09-02");
     choose("status", "unpaid");
@@ -330,11 +405,9 @@ describe("dashboard Orders", () => {
     history.replaceState(null, "", "/orders/from/2026-09-01/to/2026-09-02");
     const { el, api } = await loaded();
     const choose = (name: string, value: string) =>
-      el
-        .shadowRoot!.querySelector(`[name=${name}]`)!
-        .dispatchEvent(
-          new CustomEvent("wt-change", { detail: { value }, bubbles: true, composed: true }),
-        );
+      (el.shadowRoot!.querySelector(`[name=${name}]`) ?? dateFilterField(el, name)).dispatchEvent(
+        new CustomEvent("wt-change", { detail: { value }, bubbles: true, composed: true }),
+      );
     choose("from", "");
     choose("status", "paid");
     await vi.waitFor(() => expect(api.background.listOrdersPage).toHaveBeenCalled());
@@ -520,22 +593,12 @@ describe("dashboard Orders", () => {
     history.replaceState(null, "", "/orders/from/2026-09-01/to/2026-09-02");
     const { el, api } = await loaded();
     const choose = (value: string) =>
-      el
-        .shadowRoot!.querySelector("[name=to]")!
-        .dispatchEvent(new CustomEvent("wt-change", { detail: { value } }));
+      dateFilterField(el, "to").dispatchEvent(new CustomEvent("wt-change", { detail: { value } }));
     choose("2026-08-01");
-    await vi.waitFor(() =>
-      expect(
-        el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input[name=to]")!.error,
-      ).not.toBe(""),
-    );
+    await vi.waitFor(() => expect(dateFilterField(el, "to").error).not.toBe(""));
     choose("2026-09-02");
     await vi.waitFor(() => expect(api.background.listOrdersPage).toHaveBeenCalledTimes(1));
-    await vi.waitFor(() =>
-      expect(
-        el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input[name=to]")!.error,
-      ).toBe(""),
-    );
+    await vi.waitFor(() => expect(dateFilterField(el, "to").error).toBe(""));
   });
 
   it.each(["en-GB", "es-ES"])(
@@ -733,27 +796,33 @@ describe("dashboard Orders", () => {
   });
 
   it("A1844 commits a pending Table filter before opening and keeps an unfinished date", async () => {
-    const { el } = await loaded();
+    history.replaceState(null, "", "/orders/dates/any");
+    const { el, api } = await loaded();
+    await openCustomDates(el);
+    expect(dateFilterField(el, "from").value).toBe("");
+    expect(dateFilterField(el, "to").value).toBe("");
     const pick = (name: string, value: string) =>
-      el
-        .shadowRoot!.querySelector(`[name=${name}]`)!
-        .dispatchEvent(new CustomEvent("wt-change", { detail: { value } }));
+      (el.shadowRoot!.querySelector(`[name=${name}]`) ?? dateFilterField(el, name)).dispatchEvent(
+        new CustomEvent("wt-change", { detail: { value } }),
+      );
     const table = el.shadowRoot!.querySelector("wt-data-table")!;
     await table.updateComplete;
-    const to =
-      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input[name=to]")!;
+    const to = dateFilterField(el, "to");
     pick("to", "2026-10-12");
     pick("table", "Terrace 4");
     table.shadowRoot!.querySelector<HTMLElement>("tbody .row-activate")!.click();
-    expect(location.pathname).toBe(`/orders/order/${ROW.id}/table/Terrace%204`);
+    expect(location.pathname).toBe(`/orders/order/${ROW.id}/dates/any/table/Terrace%204`);
     await expect.poll(() => to.value).toBe("2026-10-12");
 
+    await expect
+      .poll(() => vi.mocked(api.background.listOrdersPage).mock.lastCall?.[0])
+      .toMatchObject({ table: "Terrace 4", anyDate: true, from: undefined, to: undefined });
     history.back();
-    await expect.poll(() => location.pathname).toBe("/orders/table/Terrace%204");
+    await expect.poll(() => location.pathname).toBe("/orders/dates/any/table/Terrace%204");
     await expect
       .poll(() => el.shadowRoot!.querySelector("dashboard-order-detail-dialog")!.orderId)
       .toBeNull();
-    expect(to.value).toBe("2026-10-12");
+    expect(dateFilterField(el, "to").value).toBe("2026-10-12");
   });
 
   it("A1844 Back closes the detail and its printer picker, while closing only the picker keeps the order", async () => {
@@ -879,7 +948,7 @@ describe("dashboard Orders", () => {
     },
   );
 
-  it("places a table-filter refusal under Table and says to fix the filter bar", async () => {
+  it("places a table-filter refusal under Table alone", async () => {
     const api = stubApi({
       listOrdersPage: vi
         .fn()
@@ -894,9 +963,7 @@ describe("dashboard Orders", () => {
           ?.error,
       ).toContain("100"),
     );
-    expect(el.shadowRoot!.querySelector("wt-data-table")?.errorMessage).toBe(
-      "Correct the highlighted fields to continue.",
-    );
+    expect(el.shadowRoot!.querySelector("wt-data-table")?.errorMessage).toBe("");
   });
 
   it.each([
@@ -1344,20 +1411,19 @@ describe("dashboard Orders", () => {
   });
 
   it("shows a backwards range under To without sending the invalid range", async () => {
+    history.replaceState(null, "", "/orders/from/2026-09-10/to/2026-09-20");
     const { el, api } = await loaded();
     const choose = (name: string, value: string) =>
-      el
-        .shadowRoot!.querySelector(`[name=${name}]`)!
-        .dispatchEvent(
-          new CustomEvent("wt-change", { detail: { value }, bubbles: true, composed: true }),
-        );
-    choose("from", "2026-09-30");
+      (el.shadowRoot!.querySelector(`[name=${name}]`) ?? dateFilterField(el, name)).dispatchEvent(
+        new CustomEvent("wt-change", { detail: { value }, bubbles: true, composed: true }),
+      );
+    await openCustomDates(el);
     choose("to", "2026-09-01");
     await vi.waitFor(() =>
-      expect(
-        el.shadowRoot!.querySelector<HTMLElement & { error: string }>("wt-input[name=to]")?.error,
-      ).toContain("on or after"),
+      expect(dateFilterField(el, "to").error).toBe("The final date is before the first date."),
     );
+    expect(el.shadowRoot!.querySelector("wt-data-table")?.errorMessage).toBe("");
+    expect(location.pathname).toBe("/orders/from/2026-09-10/to/2026-09-20");
     expect(api.background.listOrdersPage).not.toHaveBeenCalled();
   });
 

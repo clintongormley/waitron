@@ -39,7 +39,11 @@ export function fieldLabelState(opts: {
 export function fieldLabel(forId: string, label: string, required: boolean): TemplateResult {
   return html`<label class="field-label" for=${forId}
     ><span class="field-label-text">${label}</span>${
-      required ? html`<span class="required" data-required aria-hidden="true">*</span>` : nothing
+      required
+        ? html`<span class="required" part="required-marker" data-required aria-hidden="true"
+            >*</span
+          >`
+        : nothing
     }</label
   >`;
 }
