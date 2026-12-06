@@ -278,11 +278,12 @@ describe("a handheld's More on a short phone", () => {
       { code: "en-GB", label: "English" },
     ],
     operatorName = "Marta Ruiz",
+    formFactor: TillShell["formFactor"] = "phone-portrait",
   ) => {
     const { el } = await mountWidget<TillShell>(
       "till-shell",
       {
-        formFactor: "phone-portrait",
+        formFactor,
         activeScreen: "floor",
         operatorName,
         clockAvailable: true,
@@ -357,6 +358,28 @@ describe("a handheld's More on a short phone", () => {
       });
     });
   }
+
+  it.each(["till", "phone-portrait"] as const)(
+    "shows the next row while More can scroll and clears the cue over Log out on a short %s",
+    async (formFactor) => {
+      setLocale("es-ES");
+      await atViewport(844, 390, async () => {
+        const menu = await mountFullMenu("dark", undefined, "Marta Ruiz", formFactor);
+        await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+        const popup = popupOf(menu);
+        await vi.waitFor(() => expect(faded(popup)).toBe(true));
+        const edge = popup.getBoundingClientRect().top + popup.clientTop + popup.clientHeight;
+        const rows = [...menu.querySelectorAll("wt-button")].map((row) =>
+          row.getBoundingClientRect(),
+        );
+        expect(rows.some(({ top, bottom }) => top + 5 < edge && edge < bottom - 5)).toBe(true);
+        const logout = menu.querySelector<HTMLElement>(".logout")!;
+        logout.scrollIntoView({ block: "nearest" });
+        await vi.waitFor(() => expect(faded(popup)).toBe(false));
+        expect(logout.getBoundingClientRect().bottom).toBeLessThanOrEqual(edge);
+      });
+    },
+  );
 
   it("fades an open More once the screen grows shorter than it, without a scroll", async () => {
     setLocale("es-ES");

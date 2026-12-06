@@ -484,6 +484,7 @@ export function tillMenu(context: ShellMenus, nameInMore = false): TemplateResul
     align="end"
     data-test="more-menu"
     data-till-menu
+    stays-below
     .iconSize=${"lg"}
     label=${transferMoreLabel(shell.transferCount)}
   >

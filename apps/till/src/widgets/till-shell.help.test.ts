@@ -91,16 +91,12 @@ describe("till-shell's Help switch", () => {
     expect(help).not.toBeNull();
     expect(help!.localName).toBe("wt-help-switch");
     expect(help!.parentElement!.classList.contains("session")).toBe(true);
-    if (form === "till") {
-      expect(help!.previousElementSibling).toBeNull();
-      expect(help!.nextElementSibling!.classList.contains("operator-menu")).toBe(true);
-    } else {
-      expect(help!.previousElementSibling?.classList.contains("operator") ?? false).toBe(
-        width === 1280,
-      );
-      expect(help!.nextElementSibling!.getAttribute("data-test")).toBe("more-menu");
-      expect(help!.nextElementSibling!.nextElementSibling).toBeNull();
-    }
+    const name = help!.previousElementSibling;
+    if (width < 800) expect(name).toBeNull();
+    else
+      expect(name?.classList.contains(form === "till" ? "operator-menu" : "operator")).toBe(true);
+    expect(help!.nextElementSibling!.getAttribute("data-test")).toBe("more-menu");
+    expect(help!.nextElementSibling!.nextElementSibling).toBeNull();
     await help!.updateComplete;
     const r = buttonOf(el).getBoundingClientRect();
     expect(r.width).toBeGreaterThanOrEqual(44);

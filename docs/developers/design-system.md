@@ -3817,10 +3817,9 @@ in `packages/ui/src/help-mode.test.ts`). `wt-help-switch` is the button that tur
 the dashboard shows one in its banner and turns help off whenever it returns to the sign-in screen
 (see "Dashboard banner").
 
-On the till, `till-shell` draws the `wt-help-switch`. In the top bar it sits before the operator’s
-menu on the till presentation and immediately before More on the handheld presentation. On Floor
-and Counter it sits beside More in the bottom bar from 800 px, or in More’s first layer below that
-width. The lock screen has no Help switch. On a station screen and in kiosk mode the switch sits
+On the till, `till-shell` draws the `wt-help-switch`. In the top bar it sits immediately before
+More, after the operator’s name when the bar shows it. On Floor and Counter it sits beside More
+in the bottom bar from 800 px, or in More’s first layer below that width. The lock screen has no Help switch. On a station screen and in kiosk mode the switch sits
 first in the corner, before Theme and Language. Help goes off whenever the till shows its lock screen (`#setScreen` in
 `till-app.ts`): logging out, the idle sign-out, a move to another server and boot all pass through
 it, and a new person signs in only from there, so the next person starts with help off; a profile
@@ -7759,8 +7758,9 @@ then, while a venue logo is in use and has not failed, `wt-powered-by` with `log
 and without the clock the name is drawn alone. The operator controls hold their place while either
 top-bar menu is open. If narrowing moves the operator menu into More on Escape, focus goes to More. More opens under ☰ and, when it is taller than the room below, scrolls rather than moving up
 over the bar (A1123). While items lie below what shows, its bottom `--wt-space-6` fades into its
-surface colour, drawn over the items so its border and shadow stay whole; the fade goes once the last
-item is reached, and follows the menu or its rows changing size as well as scrolling.
+surface colour, drawn over the items so its border and shadow stay whole. The fade goes as soon as
+the last row is in view, even when there is still padding below it. It follows scrolling and changes
+to the size of the menu or its rows.
 Floor, tapped after a table, opens the Floor on that table's zone when the device shows that zone
 (`#floorReturnZone` in `till-app.ts`).
 

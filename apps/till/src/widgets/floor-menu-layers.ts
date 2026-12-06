@@ -3,6 +3,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { menuSheetSectionHeadingStyles, type WtRowActions } from "@waitron/ui";
 import { helpText } from "../i18n/help-strings.js";
 import { t } from "../i18n/t.js";
+import { menuScrollEdges } from "./edge-fade.js";
 
 type Row = TemplateResult | typeof nothing;
 export interface FloorMenuLayer {
@@ -118,11 +119,9 @@ class TillFloorMenuLayers extends LitElement {
 
   #updateScrollHints = () => {
     if (!this.#rows) return;
-    // Measure the content itself so spare padding does not suggest a hidden action.
-    const content = this.getBoundingClientRect();
-    const visible = this.#rows.getBoundingClientRect();
-    this.#popup?.toggleAttribute("data-more-above", content.top < visible.top - 1);
-    this.#popup?.toggleAttribute("data-more-below", content.bottom > visible.bottom + 1);
+    const { above, below } = menuScrollEdges(this, this.#rows);
+    this.#popup?.toggleAttribute("data-more-above", above);
+    this.#popup?.toggleAttribute("data-more-below", below);
   };
 
   #stopScrollHints(): void {

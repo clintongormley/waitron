@@ -63,7 +63,7 @@ import {
 } from "./till-shell-menus.js";
 import { tillShellStyles } from "./till-shell-styles.js";
 import { edgeHidesHeader, markOrderEdge, shellEdgeStyles } from "./shell-edge.js";
-import { edgeFadeStyles, markOverflow, oncePerFrame } from "./edge-fade.js";
+import { edgeFadeStyles, markOverflow, menuScrollEdges, oncePerFrame } from "./edge-fade.js";
 import { themeChooser } from "./theme-chooser.js";
 import "./guide-sheet.js";
 import { type WaiterFloatMenuOptions } from "./till-waiter-float-menu.js";
@@ -634,18 +634,19 @@ export class TillShell extends LitElement {
     );
   }
 
-  #popup(): Element | undefined {
+  #popup(): HTMLElement | undefined {
     return (
       this.renderRoot
         .querySelector('.head wt-row-actions[data-test="more-menu"]')
-        ?.shadowRoot?.querySelector("[popover]") ?? undefined
+        ?.shadowRoot?.querySelector<HTMLElement>("[popover]") ?? undefined
     );
   }
 
   #markHiddenBelow(): void {
     const popup = this.#popup();
     if (!popup) return;
-    const below = this.#menuOpen() && popup.scrollHeight - popup.clientHeight - popup.scrollTop > 1;
+    const below =
+      this.#menuOpen() && menuScrollEdges(popup.querySelector(".actions")!, popup).below;
     const menu = (popup.getRootNode() as ShadowRoot).host as HTMLElement;
     if (below) menu.dataset.overflow = "end";
     else delete menu.dataset.overflow;
@@ -972,7 +973,8 @@ export class TillShell extends LitElement {
                       : tabs
                   }
                   <div class="session" @wt-row-actions-toggle=${this.#onSessionToggle}>
-                    ${till ? helpSwitch() : nothing}${nameInMore ? nothing : operatorMenu(menus)}${till ? tillMenu(menus, nameInMore) : html`${helpSwitch()}${menu(menus, nameInMore)}`}
+                    ${nameInMore ? nothing : operatorMenu(menus)}${helpSwitch()}
+                    ${till ? tillMenu(menus, nameInMore) : menu(menus, nameInMore)}
                   </div>
                 </header>
               `

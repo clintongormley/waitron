@@ -48,6 +48,14 @@ export function markOverflow(strip: HTMLElement): void {
   else delete strip.dataset.overflow;
 }
 
+export function menuScrollEdges(content: Element, scroller: HTMLElement) {
+  // Padding after the last row is scrollable, but it does not hide another action.
+  const rows = content.getBoundingClientRect();
+  const start = scroller.getBoundingClientRect().top + scroller.clientTop;
+  const end = start + scroller.clientHeight;
+  return { above: rows.top < start - 1, below: rows.bottom > end + 1 };
+}
+
 /** Runs `run` at most once an animation frame, however often `schedule` is called before it. */
 export function oncePerFrame(run: () => void): { schedule: () => void; cancel: () => void } {
   let frame: number | undefined;
