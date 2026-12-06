@@ -154,7 +154,7 @@ export async function mountWidget<T extends HTMLElement>(
 
 /** Opens `box`'s list and returns its rows' text, in the order they are drawn. */
 export async function shownOptions(box: HTMLElement & { updateComplete: Promise<boolean> }) {
-  box.shadowRoot!.querySelector<HTMLElement>(".trigger")!.click();
+  await userEvent.click(box.shadowRoot!.querySelector<HTMLElement>(".trigger")!);
   await box.updateComplete;
   return [...box.shadowRoot!.querySelectorAll<HTMLElement>("[role=option]")].map((row) =>
     row.textContent!.replace(/\s+/g, " ").trim(),

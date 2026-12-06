@@ -152,6 +152,7 @@ describe("till-device-sheet", () => {
         roles: base.roles.map((role) => (role.role === "payment_slip" ? slip : role)),
       },
     });
+    await open(el);
     expect(await shownOptions(box(el, "paymentSlipPrinterId"))).toEqual([
       "Zeta",
       "Álvaro",
@@ -624,12 +625,14 @@ describe("till-device-sheet: the Invoice printer row", () => {
     return { field, trigger };
   }
 
-  it("lists the printers in the order it is given, its own first, as the full invoice screen's Printer field does", async () => {
+  it("lists its own printers first, then the others by name, as the full invoice screen's Printer field does", async () => {
     const options: InvoiceDeliveryOptions = {
       ...OPTIONS,
       printers: [
+        { id: "pp-stock", name: "Stockroom", kind: "a4", own: null },
         { id: "pp-back", name: "Back office", kind: "a4", own: null },
         { id: "pp-office", name: "Office", kind: "a4", own: "invoice" },
+        { id: "p3", name: "Window", kind: "receipt", own: null },
         { id: "p1", name: "Bar", kind: "receipt", own: null },
         { id: "p2", name: "Terrace", kind: "receipt", own: "receipt" },
       ],
@@ -646,8 +649,8 @@ describe("till-device-sheet: the Invoice printer row", () => {
       ),
     ]);
     expect(drawn).toEqual([
-      [t("invoice.printers_a4"), "Office", "Back office"],
-      [t("invoice.printers_receipt"), "Terrace", "Bar"],
+      [t("invoice.printers_a4"), "Office", "Back office", "Stockroom"],
+      [t("invoice.printers_receipt"), "Terrace", "Bar", "Window"],
     ]);
   });
 

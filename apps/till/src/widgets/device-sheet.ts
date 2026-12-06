@@ -419,7 +419,7 @@ export class TillDeviceSheet extends LitElement {
         search="never"
         label=${label}
         placeholder=${placeholder}
-        ?preserve-order=${role !== "card_terminal"}
+        ?preserve-order=${role !== "card_terminal" /* Printers arrive default first, then by name; readers sort by label. */}
         ?stay-in-box=${invoice}
         ?disabled=${this.disabled}
         ?highlight=${this.highlighted.has(role)}

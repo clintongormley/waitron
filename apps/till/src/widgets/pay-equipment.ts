@@ -425,7 +425,7 @@ export class TillPayEquipment extends LitElement {
       <wt-combobox
         name=${reader ? "cardReaderId" : "receiptPrinterId"}
         search="never"
-        ?preserve-order=${!reader}
+        ?preserve-order=${!reader /* Printers arrive default first, then by name; readers sort by label. */}
         label=${t(reader ? "equipment.card_terminal" : "equipment.receipt")}
         placeholder=${t(reader ? "pay_equipment.reader_placeholder" : "pay_equipment.printer_placeholder")}
         ?required=${reader && this.cardRequired}

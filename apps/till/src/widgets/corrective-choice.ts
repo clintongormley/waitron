@@ -283,7 +283,8 @@ export class TillCorrectiveSheet extends LitElement {
     if (this.#opened !== undefined) return;
     const kept = this.chosen !== null && offered(this.choice, this.chosen) ? this.chosen : null;
     const current = kept ?? defaultDelivery(this.choice);
-    const fallback = this.choice.printers[0] ? `print:${this.choice.printers[0].id}` : "email";
+    const first = this.#printers()[0];
+    const fallback = first ? `print:${first.id}` : "email";
     const defaultWay = this.choice.default;
     this.#savableAtOpen = current === null || kept !== this.chosen;
     this.#opened = {
@@ -361,19 +362,20 @@ export class TillCorrectiveSheet extends LitElement {
       new CustomEvent("corrective-sheet-cancel", { bubbles: true, composed: true }),
     );
   }
-  #options() {
+  #printers() {
     const way = this.choice.default;
     const defaultId = way === null || way.medium === "email" ? null : way.printerId;
+    return byDefaultThenName(this.choice.printers, (printer) => printer.id === defaultId);
+  }
+  #options() {
     return [
-      ...byDefaultThenName(this.choice.printers, (printer) => printer.id === defaultId).map(
-        (printer) => ({
-          value: `print:${printer.id}`,
-          label: (printer.kind === "a4"
-            ? t("invoice.delivery_a4_on")
-            : t("give_back.corrective_receipt_on")
-          ).replace("{printer}", () => printer.name),
-        }),
-      ),
+      ...this.#printers().map((printer) => ({
+        value: `print:${printer.id}`,
+        label: (printer.kind === "a4"
+          ? t("invoice.delivery_a4_on")
+          : t("give_back.corrective_receipt_on")
+        ).replace("{printer}", () => printer.name),
+      })),
       ...(this.choice.emailAvailable
         ? [{ value: "email", label: t("invoice.delivery_email") }]
         : []),
@@ -393,7 +395,7 @@ export class TillCorrectiveSheet extends LitElement {
         <wt-combobox
           name="delivery"
           search="never"
-          preserve-order
+          ?preserve-order=${true /* Printers arrive default first, then by name; Email last. */}
           .label=${t("invoice.delivery")}
           .options=${this.#options()}
           .value=${this.draft.way}

@@ -21,6 +21,15 @@ describe("byDefaultThenName", () => {
     expect(names(byDefaultThenName(printers("b", "A", "c"), () => false))).toEqual(["A", "b", "c"]);
   });
 
+  it("compares the numbers in names as numbers", () => {
+    const arrived = printers("Printer 10", "Printer 2", "printer 3");
+    expect(names(byDefaultThenName(arrived, () => false))).toEqual([
+      "Printer 2",
+      "printer 3",
+      "Printer 10",
+    ]);
+  });
+
   it("compares names in the till's current language", () => {
     const arrived = printers("Oca", "Ñandú", "Nube");
     setLocale("es");

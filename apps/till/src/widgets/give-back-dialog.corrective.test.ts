@@ -414,12 +414,12 @@ describe("Change", () => {
     expect(line(el)).toBe("Corrective invoice: emailed to luis@example.com");
   });
 
-  it("opens on the first printer offered when the invoice would not be sent", async () => {
+  it("opens on the first printer shown when the invoice would not be sent", async () => {
     const { el } = await mount(answering({ ...A4, default: null }));
     await openSheet(el);
-    expect(inSheet<HTMLElement & { value: string }>(el, "wt-combobox[name=delivery]")!.value).toBe(
-      "print:office",
-    );
+    const field = inSheet<WtCombobox>(el, "wt-combobox[name=delivery]")!;
+    expect((await shownOptions(field))[0]).toBe("Receipt printer Bar");
+    expect(field.value).toBe("print:bar");
   });
 
   it("opens on email, with no address, when no printer is offered", async () => {
@@ -597,9 +597,9 @@ describe("the sheet", () => {
     expect(done(el).disabled).toBe(false);
     done(el).click();
     await vi.waitFor(() => expect(sheet(el)).toBeNull());
-    expect(line(el)).toBe("Corrective invoice: printed on A4 · Office");
+    expect(line(el)).toBe("Corrective invoice: printed on the receipt printer · Bar");
     await press(el, api);
-    expect(asked(api)[0]!.correctiveDelivery).toEqual({ medium: "print", printerId: "office" });
+    expect(asked(api)[0]!.correctiveDelivery).toEqual({ medium: "print", printerId: "bar" });
   });
 });
 

@@ -1041,9 +1041,11 @@ it is a receipt printer, with the same second line, its own receipt printer with
 receipt printer" as its second line, the others by name, and last a plain
 "Receipt printer" row when no receipt printer of its own is listed; each A4 row reads closed as
 "{name} (A4)" and each receipt row as "{name} (receipt)", and the dropdown keeps that order
-(`preserve-order`). Every other till list of printers to choose from does the same: the default
-printer first, then the rest by name in the till's language (`byDefaultThenName`,
-`apps/till/src/state/printer-order.ts`).
+(`preserve-order`). Every other till list of printers to choose from lists the printers it offers
+the same way: the default first, then the rest by name in the till's language, numbers in names
+compared as numbers (`byDefaultThenName` with `createLabelComparator`,
+`apps/till/src/state/printer-order.ts`). An Inherit row or a kept earlier choice keeps its place,
+and a search still lists its best matches first.
 
 Set `rising` to make the panel a sheet risen from the bottom of the screen: rounded top corners
 edged with a border-coloured line, a border-coloured handle above the header, so both show in

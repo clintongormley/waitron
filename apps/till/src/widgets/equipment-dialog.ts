@@ -501,7 +501,7 @@ export class TillEquipmentDialog extends LitElement {
           search="auto"
           hide-label
           label=${label}
-          ?preserve-order=${row.role !== "card_terminal"}
+          ?preserve-order=${row.role !== "card_terminal" /* Printers arrive default first, then by name; readers sort by label. */}
           inherited-suffix=${t("inherit.suffix")}
           searchPlaceholder=${t("form.combobox_search")}
           noResultsLabel=${t("form.combobox_no_results")}

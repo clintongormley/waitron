@@ -402,7 +402,7 @@ export class TillTicketView extends LitElement {
                           name=${receipt ? "receiptPrinterId" : "invoicePrinterId"}
                           label=${t(receipt ? "equipment.receipt" : "equipment.invoice")}
                           search="auto"
-                          preserve-order
+                          ?preserve-order=${true /* Printers arrive default first, then by name. */}
                           inherited-suffix=${t("inherit.suffix")}
                           searchPlaceholder=${t("form.combobox_search")}
                           noResultsLabel=${t("form.combobox_no_results")}
