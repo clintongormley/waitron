@@ -81,7 +81,7 @@ import type { OrderZoneCondition } from "./zone-access.js";
 import { readSalePlaces, saleScopeInZones } from "./find-bill-transactions.js";
 import type { SalePlace } from "./find-bill-types.js";
 import { refuseTakenOffAdvance } from "./advance-taken-off.js";
-import { readCorrectionPayments, withBackOut } from "./correction-payments.js";
+import { readCorrectionPayments, withBackOut, type PaymentSale } from "./correction-payments.js";
 import { issueHeldBill } from "./bill-payment-settlement.js";
 import "./errors.js";
 
@@ -239,7 +239,9 @@ export async function readCorrectableNow(
   ) => boolean,
   admission?: CorrectionAdmission,
 ): Promise<{
-  tenders: RefundableTender[];
+  /** The payments of {@link correctionPaymentSales}, in that order. */
+  tenders: (RefundableTender & { saleId: string })[];
+  paying: PaymentSale[];
   lines: CorrectableLine[] | null;
   amounts: { refundable: number; correctable: number };
   waiting: AppError | null;
@@ -276,9 +278,9 @@ export async function readCorrectableNow(
   } catch (error) {
     const none = { refundable, correctable: 0 };
     if (refusesForGood(error))
-      return { tenders, lines: null, amounts: none, waiting: null, fullInvoice };
+      return { tenders, paying, lines: null, amounts: none, waiting: null, fullInvoice };
     if (error instanceof AppError)
-      return { tenders, lines: null, amounts: none, waiting: error, fullInvoice };
+      return { tenders, paying, lines: null, amounts: none, waiting: error, fullInvoice };
     throw error;
   }
   const left = lines.reduce((total, line) => total + decimalToCents(line.left), 0);
@@ -287,25 +289,34 @@ export async function readCorrectableNow(
   if (pending !== null)
     return {
       tenders,
+      paying,
       lines,
       amounts,
       waiting: pending,
       fullInvoice,
     };
   if (!stillRefused(amounts, fullInvoice))
-    return { tenders, lines, amounts, waiting: null, fullInvoice };
+    return { tenders, paying, lines, amounts, waiting: null, fullInvoice };
   if (await recordsNeedChecking(tx, backend, cfg.nodeId))
     return fullInvoice
       ? {
           tenders,
+          paying,
           lines,
           amounts,
           waiting: new AppError("invoice_correction.chain_unsound", { saleId }),
           fullInvoice,
         }
-      : { tenders, lines, amounts: { refundable, correctable: 0 }, waiting: null, fullInvoice };
+      : {
+          tenders,
+          paying,
+          lines,
+          amounts: { refundable, correctable: 0 },
+          waiting: null,
+          fullInvoice,
+        };
   await backend.refuseUntilRecordable(tx, reading);
-  return { tenders, lines, amounts, waiting: null, fullInvoice };
+  return { tenders, paying, lines, amounts, waiting: null, fullInvoice };
 }
 
 /** What correcting `selection.gross` off the invoice would file, and the money still refundable on it. */

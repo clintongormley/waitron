@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
+import { listAdjustmentReasons } from "@waitron/adjustments";
 import { expect } from "vitest";
 import {
   billAdvances,
   invoiceSeries,
+  refunds,
   sales,
   taxpayer,
   withTransaction,
@@ -148,6 +150,100 @@ export function advanceBills(current: () => AdvanceVenue) {
     return rows.at(-1)!.advanceSaleId;
   }
 
+  async function advancesOf(billId: string): Promise<string[]> {
+    const rows = await inTx(venue(), (tx) =>
+      tx
+        .select({ id: billAdvances.advanceSaleId })
+        .from(billAdvances)
+        .where(eq(billAdvances.workingOrderId, billId)),
+    );
+    return rows.map((row) => row.id);
+  }
+
+  /** A payment on account of `amount` on the bill `billId`, by hand-keyed card; its sale's id. */
+  async function cardDeposit(billId: string, amount: string): Promise<string> {
+    const earlier = await advancesOf(billId);
+    const paid = await cash(billId, amount, {
+      ownReceipt: true,
+      method: "card",
+      entry: "manual",
+      tendered: undefined,
+    });
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    return (await advancesOf(billId)).find((id) => !earlier.includes(id))!;
+  }
+
+  /** The A1885 Route A plan's §1 table: €71.50 of dishes at 10%, a €22.00 deposit (S/90) taken
+   * off and €49.50 paid on the night (S/101), each in cash or by hand-keyed card. */
+  async function exampleTable(deposit: "cash" | "card", rest: "cash" | "card" = "cash") {
+    const billId = await seated("Burger", "Salad", "Bottle of wine", "Bottle of wine");
+    const advanceId =
+      deposit === "cash" ? await advance(billId, "22.00") : await cardDeposit(billId, "22.00");
+    if (rest === "cash") await payRest(billId, "49.50");
+    else {
+      const paid = await cash(billId, "49.50", {
+        method: "card",
+        entry: "manual",
+        tendered: undefined,
+      });
+      expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    }
+    return { saleId: await restId(billId), advanceId };
+  }
+
+  /** Give money back's preview of `body` on `saleId`, nothing extra and in cash unless `body`
+   * says otherwise. */
+  function previewGiveBack(saleId: string, body: Record<string, unknown>, cookie?: string) {
+    return send(
+      venue().app,
+      cookie ?? venue().cookie,
+      "POST",
+      `/api/transactions/${saleId}/give-back/preview`,
+      { extra: "0.00", way: "cash", ...body },
+    );
+  }
+
+  /** Gives `amount` of `saleId` back as goodwill on `way` through Give money back, as its preview
+   * answers, a card's refund confirmed as hand-keyed; the press's answer, once it is checked to
+   * have succeeded. */
+  async function giveBack(saleId: string, amount: string, way = "cash") {
+    const request = { purpose: "goodwill", amount, extra: "0.00", way };
+    const shown = await previewGiveBack(saleId, request);
+    expect(shown.status, JSON.stringify(shown.json)).toBe(200);
+    const [reason] = await inTx(venue(), (tx) => listAdjustmentReasons(tx));
+    const given = await send(
+      venue().app,
+      venue().cookie,
+      "POST",
+      `/api/transactions/${saleId}/give-back`,
+      {
+        ...request,
+        reasonId: reason!.id,
+        note: "Money given back",
+        expected: shown.json.parts,
+        submissionIds: {
+          refund: randomUUID(),
+          extra: randomUUID(),
+          correction: randomUUID(),
+          leg: randomUUID(),
+        },
+        override: { personId: venue().adminId, pin: "1234" },
+        ...(way === "cash" ? {} : { manualConfirmed: true }),
+      },
+    );
+    expect(given.status, JSON.stringify(given.json)).toBe(200);
+    return given;
+  }
+
+  function refundsOf(saleId: string) {
+    return inTx(venue(), (tx) =>
+      tx
+        .select({ appliedAmount: refunds.appliedAmount, state: refunds.state })
+        .from(refunds)
+        .where(eq(refunds.saleId, saleId)),
+    );
+  }
+
   /** Stages `invoiceDelivery` on the bill, as a choice made earlier would have. */
   function stage(billId: string, invoiceDelivery: StagedInvoiceDelivery) {
     return inTx(venue(), (tx) =>
@@ -213,6 +309,12 @@ export function advanceBills(current: () => AdvanceVenue) {
     seatedTakeaway,
     cash,
     advance,
+    advancesOf,
+    cardDeposit,
+    exampleTable,
+    previewGiveBack,
+    giveBack,
+    refundsOf,
     payRest,
     restId,
     advanceFacts,

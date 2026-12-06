@@ -258,6 +258,14 @@ async function matchesPayout(
 }
 
 /** Fills `amount` cents from `payments` in order, each up to what `left` says it holds. */
+async function saleOfTender(tx: Transaction, tenderId: string): Promise<string> {
+  const [row] = await tx
+    .select({ saleId: tenders.saleId })
+    .from(tenders)
+    .where(eq(tenders.id, tenderId));
+  return row!.saleId;
+}
+
 function fromPayments(
   amount: number,
   payments: readonly RefundableTender[],
@@ -494,6 +502,9 @@ export async function giveBack(
     granted.refund === undefined
       ? { requestedBy: who.personId, authorize: coveredRefundActor(who) }
       : { requestedBy: who.personId, authorizedBy: granted.refund.authorizedBy };
+  // A card's leg is the refund of one payment, which may be an advance's the invoice took off.
+  const legSaleId =
+    ask.request.way === "cash" || leg === 0 ? saleId : await saleOfTender(tx, ask.request.way);
   const legRequest = (correctionId: string): TenderRefundRequest => ({
     submissionId: ask.ids.leg,
     tenderId: ask.request.way,
@@ -546,6 +557,7 @@ export async function giveBack(
               part.kind === "correction"
                 ? leg > 0
                   ? (correctionId: string, fresh: PartAuthority) => ({
+                      saleId: legSaleId,
                       request: legRequest(correctionId),
                       actor: {
                         requestedBy: who.personId,
@@ -637,7 +649,7 @@ export async function giveBack(
       const { refund: reserved } = await reserveTenderRefund(
         tx,
         cfg,
-        saleId,
+        legSaleId,
         legRequest(opened.correction.id),
         { requestedBy: who.personId, authorizedBy: granted.refund!.authorizedBy },
         createdAt,

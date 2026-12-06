@@ -20,7 +20,6 @@ import {
   decimalToCents,
   shareByWeight,
   hasCode,
-  saleId as brandSaleId,
   type ErrorParams,
   type NodeId,
   type SaleId,
@@ -29,10 +28,9 @@ import { invalid } from "./bill-allocation.js";
 import {
   correctionPaymentSales,
   correctionSelectionFor,
-  paymentMoneyLeft,
+  earlierPaymentHolding,
   type PaymentSale,
 } from "./correction-payments.js";
-import { readInvoiceNumber } from "./stored-order-lines.js";
 import "./errors.js";
 
 export type InvoiceCorrectionRow = typeof invoiceCorrections.$inferSelect;
@@ -214,20 +212,18 @@ export async function checkCorrectionLeg(
     paying = await correctionPaymentSales(tx, correction.originalSaleId);
     const at = paying.findIndex((sale) => sale.advance !== undefined && sale.saleId === saleId);
     if (at < 0) throw notOpen;
-    for (const earlier of paying.slice(0, at)) {
-      const money = await paymentMoneyLeft(tx, earlier.saleId);
-      if (money === 0) continue;
-      if (earlier.advance === undefined)
-        throw new AppError("invoice_correction.own_money_left", {
-          correctionId: correction.id,
-          money: centsToDecimal(money),
-        });
+    const held = await earlierPaymentHolding(tx, paying, at);
+    if (held?.invoiceNumber !== undefined)
       throw new AppError("invoice_correction.advance_money_left", {
         correctionId: correction.id,
-        money: centsToDecimal(money),
-        invoiceNumber: await readInvoiceNumber(tx, brandSaleId(earlier.saleId)),
+        money: held.money,
+        invoiceNumber: held.invoiceNumber,
       });
-    }
+    if (held !== null)
+      throw new AppError("invoice_correction.own_money_left", {
+        correctionId: correction.id,
+        money: held.money,
+      });
   }
   if (leg.method === "cash" && link.cashRoute !== true)
     throw new AppError("invoice_correction.cash_route_only", { correctionId: correction.id });

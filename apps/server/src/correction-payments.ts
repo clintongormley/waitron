@@ -9,10 +9,11 @@ import {
   type InvoiceCorrectionAllocation,
   type Transaction,
 } from "@waitron/db";
-import { decimal, decimalToCents, saleId as brandSaleId } from "@waitron/shared";
+import { centsToDecimal, decimal, decimalToCents, saleId as brandSaleId } from "@waitron/shared";
 import { advancesTakenOff } from "./advance-taken-off.js";
 import { correctionOpenedOn } from "./correction-opened-on.js";
 import { correctionSelection } from "./invoice-correction-legs.js";
+import { readInvoiceNumber } from "./stored-order-lines.js";
 import { readRefundableTenders } from "./tender-refund-balance.js";
 import type { RefundableTender } from "./tender-refund-types.js";
 
@@ -96,6 +97,28 @@ export async function paymentMoneyLeft(tx: Transaction, saleId: string): Promise
     (sum, row) => sum + decimalToCents(decimal(row.appliedRemaining)),
     0,
   );
+}
+
+/**
+ * What holds a refund on the advance at `paying[at]` back (DA7): the first sale before it in
+ * `paying` whose payments still hold money ({@link paymentMoneyLeft}), the invoice's own
+ * (`invoiceNumber` absent) or an advance taken off earlier; null when none does.
+ */
+export async function earlierPaymentHolding(
+  tx: Transaction,
+  paying: readonly PaymentSale[],
+  at: number,
+): Promise<{ money: string; invoiceNumber?: string } | null> {
+  for (const earlier of paying.slice(0, at)) {
+    const money = await paymentMoneyLeft(tx, earlier.saleId);
+    if (money === 0) continue;
+    if (earlier.advance === undefined) return { money: centsToDecimal(money) };
+    return {
+      money: centsToDecimal(money),
+      invoiceNumber: await readInvoiceNumber(tx, brandSaleId(earlier.saleId)),
+    };
+  }
+  return null;
 }
 
 /**

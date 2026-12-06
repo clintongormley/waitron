@@ -28,6 +28,7 @@ import { assertTakesTender, type DeviceBinding } from "./device-session.js";
 import {
   readFacts,
   tenderKind,
+  waitsForEarlierPayments,
   type Availability,
   type GiveBackDeps,
   type GiveBackLine,
@@ -388,7 +389,9 @@ export async function planWithRights(
       refund += rest;
       rest = 0;
     } else {
-      const usable = view.ways.filter((row) => row.reason === null);
+      const usable = view.ways.filter(
+        (row) => row.reason === null || waitsForEarlierPayments(row.reason),
+      );
       if (rest > sumCents(usable.map((row) => row.moneyLeft)) - refund) throw invalid("amount");
       const named = cancellationOnly
         ? owing

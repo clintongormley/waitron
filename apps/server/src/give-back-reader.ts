@@ -27,6 +27,8 @@ import { requireEconomicWrite } from "./trading-admission.js";
 
 /** One reader part's refund: what it asks for, and who asks and authorizes it. */
 type ReaderRefund = {
+  /** The sale whose payment it refunds, when not the invoice's own. */
+  saleId?: string;
   request: TenderRefundRequest;
   actor: Parameters<typeof reserveTenderRefund>[4];
 };
@@ -178,11 +180,11 @@ async function readerPart(
         correctionId = opened.correction.id;
       }
       if (step.refund === null) return null;
-      const { request, actor } = step.refund(correctionId ?? "", fresh);
+      const { request, actor, saleId: paymentSaleId } = step.refund(correctionId ?? "", fresh);
       const begun = await reserveTenderRefund(
         tx,
         cfg,
-        saleId,
+        paymentSaleId ?? saleId,
         request,
         actor,
         reading.instant.toISOString(),

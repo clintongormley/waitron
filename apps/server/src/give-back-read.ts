@@ -1,4 +1,4 @@
-import { refuseCreditCorrection } from "@waitron/core";
+import { readCorrectableLines, refuseCreditCorrection, type CorrectableLine } from "@waitron/core";
 import type { Transaction } from "@waitron/db";
 import type { FiscalBackend, TrustedReading } from "@waitron/fiscal";
 import {
@@ -17,7 +17,8 @@ import { refusePlainRefundOfAdvance } from "./advance-taken-off.js";
 import type { RefundProviderFor } from "./bill-refunds.js";
 import { cancelsAndFreeByLine, correctionTargetLines } from "./cancelled-lines.js";
 import { assertTakesTender, type DeviceBinding } from "./device-session.js";
-import { correctionOpenRefusal, openCorrectionOf } from "./invoice-correction-legs.js";
+import { earlierPaymentHolding, type PaymentSale } from "./correction-payments.js";
+import { AS_ADMITTED, correctionOpenRefusal, openCorrectionOf } from "./invoice-correction-legs.js";
 import {
   readCorrectableNow,
   readInvoiceCorrection,
@@ -255,18 +256,23 @@ function refusedHere(
 async function readersThatCannotRefund(
   tx: Transaction,
   deps: GiveBackDeps,
-  saleId: SaleId,
-  refundable: readonly RefundableTender[],
+  refundable: readonly PaymentTender[],
 ): Promise<Set<string>> {
   const refused = new Set<string>();
   const readers = refundable.filter((row) => row.method === "card" && !row.manual);
-  const captures = await capturesFor(
-    tx,
-    saleId,
-    readers.map((row) => row.tenderId),
-  );
+  const captures = new Map<string, Awaited<ReturnType<typeof capturesFor>>>();
+  for (const { saleId } of readers)
+    if (!captures.has(saleId))
+      captures.set(
+        saleId,
+        await capturesFor(
+          tx,
+          saleId,
+          readers.filter((row) => row.saleId === saleId).map((row) => row.tenderId),
+        ),
+      );
   for (const reader of readers) {
-    const capture = captures.get(reader.tenderId);
+    const capture = captures.get(reader.saleId)!.get(reader.tenderId);
     const provider =
       capture === undefined ? undefined : await deps.refundProviderFor?.(capture.provider);
     if (capture === undefined || !sendsRefunds(provider, capture.provider))
@@ -275,13 +281,47 @@ async function readersThatCannotRefund(
   return refused;
 }
 
+type PaymentTender = RefundableTender & { saleId: string };
+
+/** The reason a refund on each advance's payments of `paying` waits ({@link earlierPaymentHolding}),
+ * by the advance's sale id; an advance missing holds nothing back. */
+async function heldAdvanceSales(
+  tx: Transaction,
+  paying: readonly PaymentSale[],
+): Promise<Map<string, WaitReason>> {
+  const held = new Map<string, WaitReason>();
+  for (const [at, sale] of paying.entries()) {
+    if (sale.advance === undefined) continue;
+    const holding = await earlierPaymentHolding(tx, paying, at);
+    if (holding === null) continue;
+    held.set(
+      sale.saleId,
+      holding.invoiceNumber === undefined
+        ? { code: "invoice_correction.own_money_left", params: { money: holding.money } }
+        : { code: "invoice_correction.advance_money_left", params: holding },
+    );
+  }
+  return held;
+}
+
+/** Whether `reason` holds a way back only for the order its payments are taken in, the money
+ * still counting towards what can be given back. */
+export function waitsForEarlierPayments(reason: WaitReason | null): boolean {
+  return (
+    reason?.code === "invoice_correction.own_money_left" ||
+    reason?.code === "invoice_correction.advance_money_left"
+  );
+}
+
 /** Each way, and the reason it cannot be used on this device: its own `reason`, else the device's
- * refusal, as the preview checks them in that order. */
+ * refusal, as the preview checks them in that order. `held` holds a way back by the first of its
+ * payments still holding money, which `refundable` lists in the order they are taken. */
 function waysOf(
-  refundable: readonly RefundableTender[],
+  refundable: readonly PaymentTender[],
   device: DeviceBinding | null,
   cannotRefund: ReadonlySet<string>,
   cashRefusal: WaitReason | null,
+  held: ReadonlyMap<string, WaitReason>,
 ): { way: GiveBackWay; here: WaitReason | null }[] {
   const cash = refundable.filter((tender) => tender.method === "cash");
   const groups = [
@@ -302,7 +342,9 @@ function waysOf(
       pendingReason ??
       (cannotRefund.has(first.tenderId)
         ? { code: "tender.refund_unavailable", params: { tenderId: first.tenderId } }
-        : null);
+        : (held.get(
+            (group.find((tender) => positive(decimal(tender.appliedRemaining))) ?? first).saleId,
+          ) ?? null));
     const cashReason = pendingReason ?? cashRefusal;
     const view = {
       way,
@@ -321,11 +363,44 @@ function waysOf(
   });
 }
 
+/**
+ * `correctable`'s lines, each left as a press on it can give it back. They are read as a back-out
+ * reads them while an advance stands (`readCorrectableNow`), but a press the invoice's own
+ * payments cover backs nothing out (`withBackOut`), so takes a line only less the advance's share.
+ * Where the invoice's own payments hold money, a line whose share is less than they hold shows
+ * that share: a press above it but within the own payments would be refused. Otherwise every
+ * press on the line either fits its share or backs out, and it shows the whole.
+ */
+async function pressableLines(
+  tx: Transaction,
+  deps: GiveBackDeps,
+  cfg: DeviceRequestConfig,
+  saleId: SaleId,
+  correctable: Awaited<ReturnType<typeof readCorrectableNow>>,
+): Promise<CorrectableLine[] | null> {
+  const { lines, paying, tenders } = correctable;
+  if (lines === null || !paying.some((sale) => sale.advance?.standing === true)) return lines;
+  const own = tenders
+    .filter((tender) => tender.saleId === paying[0]!.saleId)
+    .reduce((total, tender) => total + decimalToCents(decimal(tender.appliedRemaining)), 0);
+  if (own === 0) return lines;
+  const shares = new Map(
+    (await readCorrectableLines(tx, deps.backend, saleId, cfg.nodeId, AS_ADMITTED)).map((line) => [
+      line.id,
+      line.left,
+    ]),
+  );
+  return lines.map((line) => {
+    const share = shares.get(line.id) ?? line.left;
+    return decimalToCents(share) >= own ? line : { ...line, left: share };
+  });
+}
+
 /** The read, with what the routing works from beside it. */
 interface GiveBackFacts {
   view: GiveBackView;
   waits: GiveBackWaits;
-  tenders: RefundableTender[];
+  tenders: PaymentTender[];
   /** What Correct invoice could give back now, in cents, before the records are checked. */
   correctable: number;
   /** Whether the corrective is a full invoice's, which takes the cancels' money too. */
@@ -383,8 +458,9 @@ export async function readFacts(
   const waysHere = waysOf(
     correctable.tenders,
     device,
-    await readersThatCannotRefund(tx, deps, saleId, correctable.tenders),
+    await readersThatCannotRefund(tx, deps, correctable.tenders),
     cashRefusal,
+    await heldAdvanceSales(tx, correctable.paying),
   );
   const ways = waysHere.map(({ way }) =>
     cashInstead && way.cashInstead !== undefined
@@ -409,7 +485,9 @@ export async function readFacts(
       filedLegs: correctable.fullInvoice && correctable.lines !== null,
       includePortions: includeDishDetails,
     });
-  const correctableById = new Map(correctable.lines?.map((line) => [line.id, line]));
+  const correctableById = new Map(
+    (await pressableLines(tx, deps, cfg, saleId, correctable))?.map((line) => [line.id, line]),
+  );
   const grossOf = new Map(filed.map((line) => [line.id, line.lineGross ?? 0]));
   const leftOf = (id: string) =>
     decimalToCents(correctableById.get(id)?.left ?? centsToDecimal(grossOf.get(id) ?? 0));
