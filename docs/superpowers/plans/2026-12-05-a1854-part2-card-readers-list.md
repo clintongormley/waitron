@@ -1,6 +1,6 @@
 # A1854 Part 2 — Card readers: the list, matched to Devices (plan)
 
-Status: cleared by the watcher 2026-12-06 00:54 for 2a and 2b's Other card machines box (Q1 (c), Q2 yes; Q3 with the owner, so 2b's phone rows wait for that answer); the watcher's plan read's four changes (`~/waitron-campaign/receipts/watcher-plan-reads/2026-12-06-a2.md`) are folded in below. Spec:
+Status: cleared by the watcher 2026-12-06 00:54 for 2a and 2b's Other card machines box (Q1 (c), Q2 yes; Q3 with the owner, so 2b's phone rows wait for that answer); the watcher's plan read's four changes (`~/waitron-campaign/receipts/watcher-plan-reads/2026-12-06-a2.md`) are folded in below. Task 6 and the watcher's 20%-or-below battery dot (2026-12-06 02:36) ship first, on their own; Task 5 follows in its own PR once Q3 is answered. Spec:
 [2026-12-04-a1854-card-readers-design.md](../specs/2026-12-04-a1854-card-readers-design.md), Part 2
 (frames `r1.png`, `r1-dark.png`, `r2.png` in
 `~/waitron-campaign-shared/mockups/2026-12-04-a1854-card-readers/`; the owner's answer to frame
@@ -26,10 +26,10 @@ does not change the Devices page. Lane D's A1851 entry gets one line naming the 
 
 - **2a — the table** (Tasks 1–4): title row, toolbar threshold, columns, Used by split on the
   server, Last seen.
-- **2b — phone rows and Other card machines** (Tasks 5–6).
+- **2b — Other card machines** (Task 6), with the battery dot at 20% or below. Phone rows (Task 5)
+  follow in a pull request of their own once the owner answers Q3.
 
-Each leaves `main` working on its own. 2b starts after 2a lands; its phone rows (Task 5) wait
-for the owner's answer to Q3, its Other card machines box (Task 6) does not.
+Each leaves `main` working on its own. 2b starts after 2a lands.
 
 **Sizes (estimates, lines added):**
 
@@ -92,7 +92,8 @@ Order: Name · Provider · Status · Battery · Used by · Last seen · ⋮.
 - **Status:** `dashboard-status-dot` (from #5285) with `readerStatusTone`, then the word; the cell
   does not wrap (`white-space: nowrap`). Tones already match the spec: Online success, Offline
   warning, Unknown/Unpaired hollow, Pairing… the spinner.
-- **Battery:** "82%"; below 20 the warning dot before it; a muted "—" when there is no reading.
+- **Battery:** "82%"; at 20% or below (2026-12-06, watcher: the box's low-battery alert's
+  threshold; was "below 20"), the warning dot before it; a muted "—" when there is no reading.
 - **Used by:** see Task 4. Each device in reading order: a chosen device in ordinary text, a
   profile device as a muted "↳ {name}", comma-separated, wrapping, every name shown (no "+1", no
   `title` tooltip). A muted "None" when nothing uses it. Sorted by how many use it, as today.

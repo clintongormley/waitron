@@ -2660,6 +2660,8 @@ describe("the card readers' columns", () => {
     },
     unk: { printsOwnSlipAutomatically: false, online: false, unreachable: true },
     pair: { printsOwnSlipAutomatically: false, online: false, pairingStatus: "processing" },
+    at20: { printsOwnSlipAutomatically: false, online: true, batteryPercent: 20 },
+    at21: { printsOwnSlipAutomatically: false, online: true, batteryPercent: 21 },
   };
   const mountColumns = (readers: ReaderRow[], providers = PROVIDERS) =>
     mount(
@@ -2707,7 +2709,7 @@ describe("the card readers' columns", () => {
     expect(getComputedStyle(cell).whiteSpace).toBe("nowrap");
   });
 
-  it("shows the warning dot only below 20% battery, and a muted dash with no reading", async () => {
+  it("shows the warning dot only at or below 20% battery, and a muted dash with no reading", async () => {
     const { el } = await mountColumns([reader("on"), reader("off"), reader("unk")]);
     await vi.waitFor(() =>
       expect(qCell(el, "[data-test=reader-battery-off]")?.textContent).toBe("14%"),
@@ -2721,6 +2723,16 @@ describe("the card readers' columns", () => {
     const none = qCell(el, "[data-test=reader-battery-unk]")!;
     expect(none.textContent).toBe("—");
     expect(muted(none)).toBe(true);
+  });
+
+  it("shows the warning dot at 20% battery, as the box's alert does, and none at 21%", async () => {
+    const { el } = await mountColumns([reader("at20"), reader("at21")]);
+    await vi.waitFor(() =>
+      expect(qCell(el, "[data-test=reader-battery-at21]")?.textContent).toBe("21%"),
+    );
+    expect(qCell(el, "[data-test=reader-battery-at20]")!.textContent).toBe("20%");
+    expect(dotBefore(qCell(el, "[data-test=reader-battery-at20]"))).toBe("warning");
+    expect(dotBefore(qCell(el, "[data-test=reader-battery-at21]"))).toBeNull();
   });
 
   it("lists every device using a reader, marking a profile's and noting it under the table", async () => {

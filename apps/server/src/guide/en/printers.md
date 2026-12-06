@@ -167,4 +167,4 @@ Open **Card readers** in **Hardware**, find the reader and choose **Remove…** 
 
 When you add a removed reader again, a recognised registration shows its saved name and print settings: choose **Add**. Tick the profiles that should use it and choose **Save profiles**. Otherwise, pair it using the provider's normal steps.
 
-Under **Other card machines** on the same page, add each card machine you take payments on that Waitron is not connected to, with its name and where its payments go, then choose **Save**.
+Under **Other card machines** on the same page, add each card machine that doesn't connect to Waitron, with its name and where its payments go, then choose **Save**.

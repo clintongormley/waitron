@@ -215,7 +215,8 @@ record the design as it stood before that choice.
   - **Status (F9):** a 10 px round dot before the word, 8 px gap: success fill for Online; warning
     fill for Offline; a hollow ring in the muted text colour for Unknown and Unpaired; Pairing… keeps
     a small spinner in the dot's place. Words unchanged. The status word never wraps under its dot.
-  - **Battery:** "82%"; under 20%, the same warning dot before the number; a muted "—" when there is
+  - **Battery:** "82%"; at 20% or below (2026-12-06, watcher: the box's low-battery alert's
+    threshold; was "under 20%"), the same warning dot before the number; a muted "—" when there is
     no reading (F8).
   - **Used by (F7, F28):** a device that chose the reader in ordinary text; a device that takes it
     from its profile's default as a muted "↳ {device}". Every name shown, comma-separated, wrapping
@@ -235,8 +236,8 @@ record the design as it stood before that choice.
   intro, then its rows and buttons inside one bordered surface box, with **Add a machine** at the
   box's bottom left and **Save** at its bottom right, inside the box and not sticky. The sticky
   Save bar (`wt-form-actions`) no longer floats over the reader table. Its intro reads "Card
-  machines that don't connect to Waitron. Staff record their payments by hand at the till." (today
-  "The card machines you take payments on that Waitron is not connected to.").
+  machines that don't connect to Waitron. Staff record their payments by hand at the till." (before
+  A1854 2b: "The card machines you take payments on that Waitron is not connected to.").
 - **Tips leave this page (decision 10, Part 5).** The "Settings" heading and its Save go.
 
 ## Part 3 — first visit (frame r9; F27, F31)

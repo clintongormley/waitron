@@ -474,7 +474,7 @@ it("sets Add a machine apart from the last machine on a phone as the machines ar
     const { el } = await mount();
     const first = rowParts(el, 0);
     const second = rowParts(el, 1);
-    const footer = el.shadowRoot!.querySelector<HTMLElement>(".add")!;
+    const footer = el.shadowRoot!.querySelector<HTMLElement>("wt-form-actions")!;
     const add = footer.querySelector("wt-button")!.getBoundingClientRect();
     expect(getComputedStyle(footer).borderTopStyle).toBe("solid");
     expect(getComputedStyle(footer).borderTopColor).toBe(
@@ -487,9 +487,51 @@ it("sets Add a machine apart from the last machine on a phone as the machines ar
 it("keeps Add a machine without a line above it on a wide page", async () => {
   await atWidth(1280, async () => {
     const { el } = await mount();
-    const footer = el.shadowRoot!.querySelector<HTMLElement>(".add")!;
+    const footer = el.shadowRoot!.querySelector<HTMLElement>("wt-form-actions")!;
     expect(getComputedStyle(footer).borderTopStyle).toBe("none");
   });
+});
+
+it("keeps Add a machine and Save inside the bordered box, on one line, Add on the left", async () => {
+  await atWidth(1280, async () => {
+    const { el } = await mount();
+    const root = el.shadowRoot!;
+    const box = root.querySelector<HTMLElement>(".settings-card")!;
+    expect(getComputedStyle(box).borderTopStyle).toBe("solid");
+    expect(box.querySelector("h2")).toBeNull();
+    const actions = box.querySelector<HTMLElement>("wt-form-actions")!;
+    expect(getComputedStyle(actions).position).not.toBe("sticky");
+    box.style.setProperty("--wt-form-actions-in-place", "false");
+    expect(getComputedStyle(actions).position).toBe("static");
+    box.style.removeProperty("--wt-form-actions-in-place");
+    const buttons = [...actions.querySelectorAll("wt-button")];
+    const add = buttons.find((b) => b.textContent?.trim() === "Add a machine")!;
+    const saveButton = buttons.find((b) => b.textContent?.trim() === "Save")!;
+    const outer = box.getBoundingClientRect();
+    const a = add.getBoundingClientRect();
+    const s = saveButton.getBoundingClientRect();
+    for (const r of [a, s]) {
+      expect(r.left).toBeGreaterThanOrEqual(outer.left);
+      expect(r.right).toBeLessThanOrEqual(outer.right);
+      expect(r.top).toBeGreaterThanOrEqual(outer.top);
+      expect(r.bottom).toBeLessThanOrEqual(outer.bottom);
+    }
+    expect(a.left).toBeLessThan(s.left);
+    expect(a.top).toBe(s.top);
+  });
+});
+
+it("draws the empty-list line inside the box, above its buttons", async () => {
+  const { el } = await mount(rig({ otherCardMachines: [], revision: 0 }));
+  await expect.element(page.getByText("No other card machines yet.")).toBeVisible();
+  const box = el.shadowRoot!.querySelector<HTMLElement>(".settings-card")!;
+  const empty = [...box.querySelectorAll("p")].find(
+    (p) => p.textContent === "No other card machines yet.",
+  )!;
+  expect(empty).toBeDefined();
+  expect(empty.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    box.querySelector("wt-form-actions")!.getBoundingClientRect().top,
+  );
 });
 
 it("draws the empty-list line in the muted colour of the intro", async () => {
