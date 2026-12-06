@@ -110,6 +110,8 @@ it("keeps an added break inside its shift and dates a new overnight shift before
   await fill(el, "attendanceReason", "Add the missed break and closing shift");
   await userEvent.click(save(el));
   expect(error("attendanceTime2").error).toBe("End the break after it starts.");
+  expect(el.shadowRoot!.textContent).not.toContain("to see the new total");
+  expect(el.shadowRoot!.querySelector(".spoken-total")!.textContent).toBe("");
   await edit("attendanceTime1", "08:30");
   expect(error("attendanceTime1").error).toBe("Keep the break inside its shift.");
   await edit("attendanceTime1", "10:15");

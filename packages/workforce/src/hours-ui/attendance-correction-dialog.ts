@@ -571,22 +571,14 @@ export class AttendanceCorrectionDialog extends LitElement {
       manager && all && !timesInvalid && !shiftStillOpen
         ? previewDayMinutes(manager.view, all)
         : undefined;
-    const pendingTotal =
-      !shiftStillOpen && all && this.#feedback.attempted
-        ? this.#t("hours.worked_total_invalid")
-        : "";
     const worked =
-      manager && (minutes !== undefined || pendingTotal)
-        ? html` <span aria-hidden="true"
-            >${
-              minutes === undefined
-                ? pendingTotal
-                : this.#t("hours.worked_would_be", {
-                    time: `${Math.floor(minutes / 60)}\u00a0h\u00a0${String(minutes % 60).padStart(2, "0")}\u00a0min`,
-                  })
-            }</span
-          >`
-        : nothing;
+      minutes === undefined
+        ? nothing
+        : html` <span aria-hidden="true"
+            >${this.#t("hours.worked_would_be", {
+              time: `${Math.floor(minutes / 60)}\u00a0h\u00a0${String(minutes % 60).padStart(2, "0")}\u00a0min`,
+            })}</span
+          >`;
     const timeRows = this.draft.rows.map((row, index) => {
       const field = dayFields?.[index];
       const dateSuffix = manager ? dayOffsetSuffix(row.date, referenceDate(row)) : "";
@@ -715,7 +707,7 @@ export class AttendanceCorrectionDialog extends LitElement {
           : timeRows
       }
       ${lastNote === -1 && worked !== nothing ? html`<p>${worked}</p>` : nothing}
-      ${manager ? html`<span class="spoken-total" aria-live="polite">${minutes === undefined ? pendingTotal : this.#t("hours.worked_would_be", { time: formatDuration(minutes * 60_000, this.locale) })}</span>` : nothing}
+      ${manager ? html`<span class="spoken-total" aria-live="polite">${minutes === undefined ? "" : this.#t("hours.worked_would_be", { time: formatDuration(minutes * 60_000, this.locale) })}</span>` : nothing}
       ${workerMinutes === undefined ? nothing : html`<p class="preview" role="status">${this.#t("hours.worked_would_be", { time: attendanceDuration(workerMinutes) })}</p>`}
       <div class=${manager ? "manager-reason" : nothing}>
         ${manager || worker ? html`<span class="clock-label" aria-hidden="true">${this.#t("hours.why")} <strong>*</strong></span>` : nothing}

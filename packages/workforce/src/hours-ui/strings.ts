@@ -2,7 +2,6 @@ import type { CorrectionItem } from "../attendance-contract.js";
 
 export const hoursViewEnglish = {
   "hours.worked_would_be": "Worked would be {time}.",
-  "hours.worked_total_invalid": "Fix the times to see the new total.",
   "hours.why": "Why",
   "hours.which_time": "Which time",
   "hours.time_date_range": "Use the work date or the following date.",
@@ -147,7 +146,6 @@ export const hoursViewEnglish = {
 
 export const hoursViewSpanish: Record<keyof typeof hoursViewEnglish, string> = {
   "hours.worked_would_be": "El tiempo trabajado sería de {time}.",
-  "hours.worked_total_invalid": "Corrige las horas para ver el nuevo total.",
   "hours.why": "Motivo",
   "hours.which_time": "Qué fichaje",
   "hours.time_date_range": "Usa la fecha de la jornada o la del día siguiente.",
