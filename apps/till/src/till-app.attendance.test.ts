@@ -100,7 +100,10 @@ describe("till attendance sign-in flow", () => {
     await signIn(f.el);
     await vi.waitFor(() => expect(f.api.getAttendanceInbox).toHaveBeenCalled());
     const open = questions(f.el)!;
-    const banner = () => f.el.shadowRoot!.querySelector(".banner[role='status']");
+    const banner = () =>
+      f.el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+        "wt-banner[data-server-notice]",
+      );
     const words = "Can't reach the box.";
 
     vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
@@ -108,7 +111,7 @@ describe("till attendance sign-in flow", () => {
       await router.probeNow();
       await vi.advanceTimersByTimeAsync(21_000);
       await f.el.updateComplete;
-      expect(banner()?.textContent?.trim()).toBe(words);
+      expect(banner()?.message).toBe(words);
       expect(f.el.shadowRoot!.querySelector("till-main-server-strip")).toBeNull();
       expect(questions(f.el)).toBe(open);
     } finally {
@@ -903,7 +906,7 @@ it("keeps Retry read usable when the initial clock read fails before attendance 
   await vi.waitFor(() =>
     expect(questions(f.el)?.shadowRoot?.textContent).toContain(t("server.none_answering")),
   );
-  expect(f.el.shadowRoot!.querySelector(".banner[role='status']")).toBeNull();
+  expect(f.el.shadowRoot!.querySelector("wt-banner[data-server-notice]")).toBeNull();
 
   f.api.getAttendanceInbox.mockResolvedValueOnce(inbox());
   await questionButton(f.el, "[data-retry]");

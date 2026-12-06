@@ -3018,9 +3018,11 @@ describe("till-app", () => {
     await router.probeNow();
     await flush(el);
     expect(enrolScreen(el)).toBe(opened);
-    expect(el.shadowRoot!.querySelector(".banner[role='status']")?.textContent).toContain(
-      t("server.none_answering"),
-    );
+    expect(
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+        "wt-banner[data-server-notice]",
+      )?.message,
+    ).toBe(t("server.none_answering"));
   });
 
   it.each(["edited", "reverted", "submitted"] as const)(
@@ -3182,9 +3184,11 @@ describe("till-app", () => {
     await router.probeNow();
     await flush(el);
     expect(chooser(el)).toBe(opened);
-    expect(el.shadowRoot!.querySelector(".banner[role='status']")?.textContent).toContain(
-      t("server.none_answering"),
-    );
+    expect(
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+        "wt-banner[data-server-notice]",
+      )?.message,
+    ).toBe(t("server.none_answering"));
   });
 
   it("keeps / while the dev chooser is open instead of exposing a post-login tab route", async () => {
@@ -18346,7 +18350,10 @@ describe("till-app follows a server move", () => {
     const api = stubApi();
     const { el } = await mountWidget<TillApp>("till-app", { api, router });
     await toCounter(el); // in the shell (logged in on the counter)
-    const banner = () => el.shadowRoot!.querySelector<HTMLElement>(".banner[role='status']");
+    const banner = () =>
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+        "wt-banner[data-server-notice]",
+      );
     // Not waiting yet (no probe has run) → no banner.
     expect(router.waiting).toBe(false);
     expect(banner()).toBeNull();
@@ -18354,12 +18361,12 @@ describe("till-app follows a server move", () => {
     await router.probeNow();
     await flush(el);
     expect(router.waiting).toBe(true);
-    expect(banner()!.textContent).toContain(t("server.waiting_sales"));
+    expect(banner()!.message).toBe(t("server.waiting_sales"));
 
     answers[BOX] = { ...standby, waitingFor: "bucket" };
     await router.probeNow();
     await flush(el);
-    expect(banner()!.textContent).toContain(t("server.checking_backup"));
+    expect(banner()!.message).toBe(t("server.checking_backup"));
   });
 
   /** A fetch where each listed server answers its `/api/node` with the given body; the rest fail. */
@@ -18611,9 +18618,11 @@ describe("the main-server strip", () => {
   const lockStrip = (el: TillApp) =>
     lock(el)!.shadowRoot!.querySelector<Strip>("till-main-server-strip");
   const waitingLine = (el: TillApp) =>
-    [...el.shadowRoot!.querySelectorAll<HTMLElement>(".banner[role='status']")].find((banner) =>
-      banner.textContent!.includes(t("server.waiting_sales")),
-    );
+    [
+      ...el.shadowRoot!.querySelectorAll<HTMLElementTagNameMap["wt-banner"]>(
+        "wt-banner[data-server-notice]",
+      ),
+    ].find((banner) => banner.message === t("server.waiting_sales"));
   async function switchControl(strip: Strip): Promise<HTMLButtonElement> {
     await strip.updateComplete;
     const button =
@@ -18984,9 +18993,11 @@ describe("the main-server strip", () => {
     await silentFor(el, router, 20_000);
     expect(router.spare).toBeUndefined();
     expect(shellStrip(el)).toBeNull();
-    expect(el.shadowRoot!.querySelector(".banner[role='status']")?.textContent).toContain(
-      t("server.none_answering"),
-    );
+    expect(
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+        "wt-banner[data-server-notice]",
+      )?.message,
+    ).toBe(t("server.none_answering"));
   });
 
   const entrance = { address: "https://emergency.example.test" };

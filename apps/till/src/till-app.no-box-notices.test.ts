@@ -62,6 +62,12 @@ function deepButtons(root: Node): HTMLElement[] {
   return found;
 }
 
+/** The no-box notice's one action, found by the notice's hook and the banner's action part. */
+const noBoxAction = (root: ParentNode) =>
+  root
+    .querySelector("wt-banner[data-no-box]")
+    ?.shadowRoot?.querySelector<HTMLElement>("wt-button[part=action]") ?? null;
+
 const failed = () => vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
 
 describe("the wording of the no-box messages", () => {
@@ -99,6 +105,8 @@ describe("the Counter while no box answers", () => {
     await router.probeNow();
     await flush(el);
 
+    // The shared banner puts its message in two frames after it joins the page.
+    await vi.waitFor(() => expect(deepText(el.shadowRoot!)).toContain(UNREACHABLE));
     const words = deepText(el.shadowRoot!);
     expect(occurrences(words, UNREACHABLE)).toBe(1);
     expect(words).not.toContain(t("refresh.held"));
@@ -108,7 +116,7 @@ describe("the Counter while no box answers", () => {
       (button) => button.textContent!.trim() === t("refresh.try_now"),
     );
     expect(tryNow).toHaveLength(1);
-    expect(tryNow[0]!.closest("[data-no-box]")).not.toBeNull();
+    expect(tryNow[0]).toBe(noBoxAction(el.shadowRoot!));
   });
 
   it("Try now asks the boxes again and, once one answers, reads the lists again", async () => {
@@ -127,7 +135,7 @@ describe("the Counter while no box answers", () => {
     listWorkingOrders.mockResolvedValue([]);
     listCounterWaiting.mockResolvedValue([]);
 
-    el.shadowRoot!.querySelector<HTMLElement>("[data-no-box] wt-button")!.click();
+    noBoxAction(el.shadowRoot!)!.click();
     await vi.waitFor(() => expect(router.noBoxAnswering).toBe(false));
     await flush(el);
 
@@ -199,14 +207,17 @@ describe("the sign-in screen while no box answers", () => {
       },
     );
 
+    // The shared banner puts its message in two frames after it joins the page.
+    await vi.waitFor(() => expect(deepText(el.shadowRoot!)).toContain(UNREACHABLE));
     const words = deepText(el.shadowRoot!);
     expect(occurrences(words, UNREACHABLE)).toBe(1);
     expect(words).not.toContain(t("boot.error"));
     expect(words).not.toContain(t("login.load_failed"));
-    const buttons = deepButtons(lock(el).shadowRoot!).filter((button) =>
-      button.closest("[data-no-box]"),
+    expect(noBoxAction(lock(el).shadowRoot!)!.textContent!.trim()).toBe(t("server.check_again"));
+    const checkAgain = deepButtons(el.shadowRoot!).filter(
+      (button) => button.textContent!.trim() === t("server.check_again"),
     );
-    expect(buttons.map((button) => button.textContent!.trim())).toEqual([t("server.check_again")]);
+    expect(checkAgain).toEqual([noBoxAction(lock(el).shadowRoot!)]);
   });
 
   it("keeps the load failures when the box answers", async () => {
@@ -225,11 +236,7 @@ describe("the sign-in screen while no box answers", () => {
   });
 
   it.each([
-    [
-      "Check again",
-      (el: TillApp) =>
-        lock(el).shadowRoot!.querySelector<HTMLElement>("[data-no-box] wt-button")!.click(),
-    ],
+    ["Check again", (el: TillApp) => noBoxAction(lock(el).shadowRoot!)!.click()],
     ["the router's own next check", (_el: TillApp, router: ServerRouter) => void router.probeNow()],
   ])(
     "reads the till and its staff again once a box answers after %s",

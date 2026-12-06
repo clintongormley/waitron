@@ -4,6 +4,7 @@ import type { ServerRouter } from "../api/server-router.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { renderShellServerNotice } from "./main-server-notice.js";
 import type { TillMainServerStrip } from "./main-server-strip.js";
+import type { WtBanner } from "@waitron/ui/src/components/wt-banner.js";
 
 let originalLocale = currentLocale();
 const hosts: HTMLElement[] = [];
@@ -108,10 +109,12 @@ it("leaves Try now to the Floor's own retry when the strip sits inline beside it
 it("draws no plain banner on a Floor that already says the box cannot be reached", async () => {
   const { router } = silentRouter();
   const floor = await draw(router, undefined, { fullScreen: true, floorSaysUnreachable: true });
-  expect(floor.host.textContent!.trim()).toBe("");
+  expect(floor.host.querySelector("wt-banner")).toBeNull();
 
   const counter = await draw(router, undefined, { fullScreen: true, floorSaysUnreachable: false });
-  expect(counter.host.textContent).toContain(t("server.none_answering"));
+  expect(counter.host.querySelector<WtBanner>("wt-banner[data-no-box]")!.message).toBe(
+    t("server.none_answering"),
+  );
 });
 
 it.each([

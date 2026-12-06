@@ -81,9 +81,11 @@ describe("till clocking integration", () => {
     await router.probeNow();
     await el.updateComplete;
     expect(clockPage(el)).toBe(opened);
-    expect(el.shadowRoot!.querySelector(".banner[role='status']")?.textContent).toContain(
-      t("server.none_answering"),
-    );
+    expect(
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+        "wt-banner[data-server-notice]",
+      )?.message,
+    ).toBe(t("server.none_answering"));
   });
 
   it("shows every notice on the clock-in page, words only, with no Open drawer", async () => {
