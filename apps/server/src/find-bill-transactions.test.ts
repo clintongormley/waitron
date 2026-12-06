@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { correctionReasonFor } from "@waitron/db/testing/seed.js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { eq, sql } from "drizzle-orm";
+import { eq, sql, type SQL } from "drizzle-orm";
 import { SQLiteSyncDialect } from "drizzle-orm/sqlite-core";
 import {
   allocateInvoiceNumber,
@@ -28,7 +28,11 @@ import { payments } from "@waitron/payments";
 import { saleId as brandSaleId, seriesId as brandSeriesId } from "@waitron/shared";
 import { readFindBills } from "./find-bill-bills.js";
 import { parseBillsQuery, parseTransactionsQuery } from "./find-bill-query.js";
-import { readFindTransactions, resolveTransactionScope } from "./find-bill-transactions.js";
+import {
+  readFindTransactions,
+  readSalePlaces,
+  resolveTransactionScope,
+} from "./find-bill-transactions.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { inTx, seatedWith } from "./testing/bill-venue.js";
 import { issueOrderInvoice } from "./testing/issue-order.js";
@@ -1044,6 +1048,22 @@ describe("Find Transactions amount search", () => {
     expect(rows.find((r) => r.saleId === saleId)).toMatchObject({
       orderNumber: 4321,
       zoneName: zone!.name,
+    });
+  });
+  it("reads a few sales' places through their ids, never ranging over every sale holding an order", async () => {
+    const { saleId } = await paidCounterSale(4321);
+    await inTx(venue, async (tx) => {
+      const execute = vi.spyOn(tx, "execute");
+      const places = await readSalePlaces(tx, [saleId]);
+      const statement = execute.mock.calls[0]![0] as SQL;
+      execute.mockRestore();
+      expect(places.get(saleId)).toMatchObject({ orderNumber: 4321 });
+      const { rows } = await tx.execute<{ detail: string }>(sql`explain query plan ${statement}`);
+      const salesReads = rows
+        .map(({ detail }) => detail)
+        .filter((d) => /\b(SCAN|SEARCH) s\b/.test(d));
+      expect(salesReads.length).toBeGreaterThan(0);
+      expect(salesReads.filter((d) => !/sqlite_autoindex_sales_1 \(id=\?\)$/.test(d))).toEqual([]);
     });
   });
 });

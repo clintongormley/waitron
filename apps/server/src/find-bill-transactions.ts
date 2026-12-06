@@ -5,6 +5,7 @@ import { resolveFindBillDates } from "./find-bill-dates.js";
 import { latestVersionIdSql } from "./latest-version-sql.js";
 import type {
   DateWindow,
+  SalePlace,
   TransactionRow,
   TransactionsPage,
   TransactionsQuery,
@@ -35,6 +36,9 @@ export function amountSearchCents(q: string): { cents: number; strong: boolean }
 
 /** `saleIds`, when given, is a SQL set of the sales whose scope is wanted. */
 function scopeRelation(saleIds?: SQL): SQL {
+  // SQLite keeps a cross join's table order, so the scoped sales are read first and each found by
+  // id; left to choose, readSalePlaces's read ranges over every sale holding an order.
+  const join = saleIds === undefined ? sql`join` : sql`cross join`;
   return sql`with recursive invoice_scope(sale_id, source_sale_id) as (
     select s.id, s.id from sales s ${saleIds === undefined ? sql`` : sql`where s.id in ${saleIds}`}
     union
@@ -48,7 +52,7 @@ function scopeRelation(saleIds?: SQL): SQL {
       join sale_reissues r on r.invoice_sale_id = g.source_sale_id
   ), scope_orders as (
     select g.sale_id, s.working_order_id as order_id from invoice_scope g
-      join sales s on s.id = g.source_sale_id where s.working_order_id is not null
+      ${join} sales s on s.id = g.source_sale_id where s.working_order_id is not null
     union
     select g.sale_id, bp.working_order_id from invoice_scope g
       join bill_advances ba on ba.advance_sale_id = g.source_sale_id
@@ -245,11 +249,6 @@ export async function readFindTransactions(
     dates,
   };
 }
-
-export type SalePlace = Pick<
-  TransactionRow,
-  "tableName" | "orderNumber" | "zoneName" | "customerName"
->;
 
 /** The place Find a bill's list of sales gives each of `saleIds`, in one read; a voided sale, or an
  * id naming no sale, has no entry. */

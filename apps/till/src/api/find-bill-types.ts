@@ -97,3 +97,9 @@ export interface TransactionRow {
   amountMatch: "amount" | "payment" | null;
 }
 export type TransactionsPage = FindBillPage<TransactionRow> & { dates: DateWindow };
+
+/** Where an invoice's sale was, as Find a bill's list of sales names it. */
+export type SalePlace = Pick<
+  TransactionRow,
+  "tableName" | "orderNumber" | "zoneName" | "customerName"
+>;

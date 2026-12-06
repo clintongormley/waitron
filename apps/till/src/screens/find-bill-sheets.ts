@@ -56,6 +56,7 @@ export const findBillSheetStyles = css`
   [data-strip-detail] {
     color: var(--wt-color-text-muted);
     font-size: calc((var(--wt-font-size-sm) + var(--wt-font-size-md)) / 2);
+    overflow-wrap: anywhere;
   }
   [data-section-heading] {
     ${menuSheetSectionHeadingStyles}

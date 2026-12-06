@@ -5,8 +5,7 @@ import {
   formatMoney,
   formatRecentDate,
 } from "@waitron/shared";
-import type { TransactionRow } from "../api/find-bill-types.js";
-import type { SalePlace } from "../api/invoice-correction-types.js";
+import type { SalePlace, TransactionRow } from "../api/find-bill-types.js";
 import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import "@waitron/ui/src/components/wt-icon.js";

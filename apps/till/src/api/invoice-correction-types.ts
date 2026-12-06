@@ -1,4 +1,4 @@
-import type { TransactionRow } from "./find-bill-types.js";
+import type { SalePlace } from "./find-bill-types.js";
 import type { SentCorrective } from "./give-back-types.js";
 import type { TenderRefundView } from "./tender-refund-types.js";
 
@@ -39,12 +39,6 @@ export interface InvoiceCorrectionView {
     | { refusal: string; reason?: string; closable: boolean }
     | null;
 }
-
-/** Where an invoice's sale was, as Find a bill's list of sales names it. */
-export type SalePlace = Pick<
-  TransactionRow,
-  "tableName" | "orderNumber" | "zoneName" | "customerName"
->;
 
 /** A correction under way, as Find bill lists it, with the number and place of the invoice it
  * corrects. */

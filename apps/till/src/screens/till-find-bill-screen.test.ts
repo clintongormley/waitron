@@ -2076,6 +2076,50 @@ it("draws the strip 12 px in on the lifted surface, and the sheet's rows whole a
   }
 });
 
+const unbroken = "RestauranteGarciaLopezEventos".repeat(3);
+it.each([
+  ["refunds-strip", "customer", { customerName: unbroken }, {}],
+  ["refunds-strip", "table", { tableName: unbroken }, {}],
+  ["owed-strip", "table", {}, { tables: [unbroken] as string[] }],
+  ["owed-strip", "customer", {}, { label: unbroken }],
+] as const)(
+  "keeps the %s and its chevron inside a 390 px screen when a %s name is one long word",
+  async (name, _, place, bill) => {
+    const previous = { width: innerWidth, height: innerHeight };
+    await page.viewport(390, 844);
+    try {
+      const { el } = await mount(
+        findBillApi(
+          async (url) =>
+            json(
+              url.pathname.endsWith("options")
+                ? billOptions
+                : url.pathname === "/api/bills"
+                  ? listPage([billRow(bill)], 1)
+                  : { ...listPage([transactionRow()]), dates: resolvedDates },
+            ),
+          [openCorrection(place)],
+        ),
+      );
+      await ready(el);
+      const strip = await vi.waitFor(() => {
+        const found = sheetOf(el, name);
+        expect(found).not.toBeNull();
+        return found!;
+      });
+      await strip.updateComplete;
+      expect(words(strip.querySelector("[data-strip-detail]"))).toContain(unbroken);
+      const trigger = strip.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!;
+      const chevron = strip.querySelector('wt-icon[name="chevron-right"]')!;
+      const box = trigger.getBoundingClientRect();
+      expect([el.getBoundingClientRect().right - box.right, box.right]).toEqual([12, 378]);
+      expect(chevron.getBoundingClientRect().right).toBeLessThanOrEqual(box.right);
+    } finally {
+      await page.viewport(previous.width, previous.height);
+    }
+  },
+);
+
 it("offers Retry when the corrections cannot be read, still loading the bills", async () => {
   let fail = true;
   const source = findBillApi(async (url) =>
