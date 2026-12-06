@@ -98,7 +98,6 @@ export const readerSettingFields = [
 function paymentRefusalText(error: unknown): string {
   const code = codeOf(error);
   if (code === "reader.provider_disconnected") return t("payments.stuck.provider_disconnected");
-  if (code === "server.internal") return t("payments.partial.failed");
   return codeMessage(code);
 }
 

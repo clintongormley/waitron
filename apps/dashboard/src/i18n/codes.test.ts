@@ -917,31 +917,29 @@ it("says the box has no backup key", () => {
   );
 });
 
-it("names Print the recovery pack and Make a new master key, never an old action, for a pack asked for insecurely or unreadably", () => {
+it("explains an insecure connection or an unreadable request for a recovery pack", () => {
   expect(codeMessage("recovery.pack_connection_insecure", "en")).toBe(
-    "Open the dashboard at its secure address (https://…) to print the recovery pack or make a new master key.",
+    "The box refused the recovery request because the connection was not secure.",
   );
   expect(codeMessage("recovery.pack_connection_insecure", "es")).toBe(
-    "Abre el panel en su dirección segura (https://…) para imprimir el paquete de recuperación o crear una clave maestra nueva.",
+    "El servidor ha rechazado la solicitud de recuperación porque la conexión no era segura.",
   );
   expect(codeMessage("recovery.pack_invalid", "en")).toBe(
-    "The box could not read the request for a recovery pack. This is a fault in Waitron. Reload the page and try again.",
+    "The box could not read the request for a recovery pack. This is a fault in Waitron.",
   );
   expect(codeMessage("recovery.pack_invalid", "es")).toBe(
-    "El servidor no pudo leer la solicitud de un paquete de recuperación. Es un fallo de Waitron. Recarga la página y vuelve a intentarlo.",
+    "El servidor no pudo leer la solicitud de un paquete de recuperación. Es un fallo de Waitron.",
   );
 });
 
 it("words a master key that is not the current one, the no-master-key refusal both key dialogs share, and a backup key held too short", () => {
   expect(codeMessage("promotion.break_glass_invalid", "en")).toBe(
-    "That is not the current master key. Check the recovery pack and type it again.",
+    "That is not the current master key.",
   );
   expect(codeMessage("promotion.break_glass_invalid", "es")).toBe(
-    "Esa no es la clave maestra actual. Revisa el paquete de recuperación y vuelve a escribirla.",
+    "Esa no es la clave maestra actual.",
   );
-  expect(es["master_key_refusal.no_master_key"]).toBe(
-    "Clave maestra incorrecta. Este local aún no tiene clave maestra: usa «Crear una clave maestra nueva» en la tarjeta Paquete de recuperación.",
-  );
+  expect(es["master_key_refusal.no_master_key"]).toBe("Este local aún no tiene clave maestra.");
   expect(codeMessage("backup.recovery_key_too_short", "en")).toBe(
     "The backup key this box holds is too short.",
   );

@@ -143,7 +143,7 @@ it("closes the typed-key form after an unreadable backup and opens the new-key f
   api.checkBackup.mockRejectedValue({ code: "backup.check_secrets_unopenable" });
   await type(el);
   button(el, "make-pack")!.click();
-  await expect.poll(() => bottom(el)).toContain("The backup's secrets did not open.");
+  await expect.poll(() => bottom(el)).toBe("The backup's secrets did not open.");
   expect(field(el)!.getClientRects()).toHaveLength(0);
   await page.getByRole("button", { name: "Make a new master key", exact: true }).click();
   button(el, "make-pack")!.click();
@@ -273,14 +273,8 @@ describe("the form", () => {
   });
 
   it.each([
-    [
-      "en-GB",
-      "Wrong master key. This venue has no master key yet: use “Make a new master key” on the Recovery pack card.",
-    ],
-    [
-      "es-ES",
-      "Clave maestra incorrecta. Este local aún no tiene clave maestra: usa «Crear una clave maestra nueva» en la tarjeta Paquete de recuperación.",
-    ],
+    ["en-GB", "This venue has no master key yet."],
+    ["es-ES", "Este local aún no tiene clave maestra."],
   ] as const)(
     "a wrong key the box names no key for says the venue has no master key yet (%s)",
     async (locale, sentence) => {
@@ -299,14 +293,8 @@ describe("the form", () => {
   );
 
   it.each([
-    [
-      "en-GB",
-      "Too many recovery requests are running or have arrived recently. Wait a minute and try again, or choose Cancel.",
-    ],
-    [
-      "es-ES",
-      "Hay demasiadas solicitudes de recuperación en curso o recientes. Espera un minuto e inténtalo de nuevo, o elige Cancelar.",
-    ],
+    ["en-GB", "Too many recovery requests are running or have arrived recently."],
+    ["es-ES", "Hay demasiadas solicitudes de recuperación en curso o recientes."],
   ] as const)("too many tries are worded on the form's own line (%s)", async (locale, line) => {
     setLocale(locale);
     const api = stubApi();
@@ -583,7 +571,7 @@ describe("confirming the new master key", () => {
       },
     );
     expect(el.shadowRoot!.querySelector("[data-test=not-known]")?.textContent?.trim()).toBe(
-      "The box could not prepare the disk for this master key. Keep both keys. Check that the box is running the current Waitron version, then choose Try again.",
+      "The box could not prepare the disk for this master key.",
     );
     expect(button(el, "retry-pack")?.disabled).toBe(false);
   });
@@ -611,7 +599,7 @@ describe("confirming the new master key", () => {
     await expect.poll(() => inBox(el, "master-key")?.textContent).toBe(KEY);
   });
 
-  it("when the box took the new master key but not its backup key, shows the key and says what to do", async () => {
+  it("when the box took the new master key but not its backup key, shows the key and says the backup key stayed the same", async () => {
     const api = stubApi();
     api.makeRecoveryPack.mockResolvedValue({
       pdf: pdf(),
@@ -626,11 +614,11 @@ describe("confirming the new master key", () => {
     await expect.poll(() => inBox(el, "master-key")?.textContent).toBe(KEY);
     expect(seen).toHaveLength(1);
     expect(words(el.shadowRoot!.querySelector("[data-test=backup-key-unchanged]"))).toBe(
-      "The box took the new master key, but backups still use the old backup key. When you have finished here, choose Change the backup key on the Recovery pack card and type the new master key.",
+      "The box took the new master key, but backups still use the old backup key.",
     );
   });
 
-  it("after two failed confirms, a status naming the new key as current but an older backup key shows the key and says what to do", async () => {
+  it("after two failed confirms, a status naming the new key as current but an older backup key shows the key and says the backup key stayed the same", async () => {
     const { el, seen } = await unconfirmed(
       status({
         masterKey: { name: NAME, pack: 4 },
@@ -647,7 +635,7 @@ describe("confirming the new master key", () => {
     expect(inBox(el, "master-key")!.textContent).toBe(KEY);
     expect(seen).toHaveLength(1);
     expect(words(el.shadowRoot!.querySelector("[data-test=backup-key-unchanged]"))).toBe(
-      "El servidor ya usa la clave maestra nueva, pero las copias siguen usando la clave de las copias anterior. Cuando termines aquí, elige Cambiar la clave de las copias en la tarjeta Paquete de recuperación y escribe la clave maestra nueva.",
+      "El servidor ya usa la clave maestra nueva, pero las copias siguen usando la clave de las copias anterior.",
     );
   });
 
@@ -685,14 +673,8 @@ describe("confirming the new master key", () => {
   });
 
   it.each([
-    [
-      "en-GB",
-      "The box did not take the new master key, so it kept the current one. Make a new master key tries again. Stop closes this window.",
-    ],
-    [
-      "es-ES",
-      "El servidor no aceptó la clave maestra nueva, así que sigue con la actual. Crear una clave maestra nueva lo vuelve a intentar. Parar cierra esta ventana.",
-    ],
+    ["en-GB", "The box did not take the new master key, so it kept the current one."],
+    ["es-ES", "El servidor no aceptó la clave maestra nueva, así que sigue con la actual."],
   ] as const)(
     "a status naming the old key, with nothing waiting, says the key was not kept (%s), shows no key, and the card receives no PDF",
     async (locale, text) => {
@@ -720,13 +702,13 @@ describe("confirming the new master key", () => {
   it.each([
     [
       "en-GB",
-      "The box may be using this new master key: this browser could not confirm it. Keep this pack, then choose Try again. Stop closes this window.",
+      "The box may be using this new master key. This browser could not confirm it.",
       "Try again",
       "Stop",
     ],
     [
       "es-ES",
-      "Puede que el servidor esté usando esta clave maestra nueva: este navegador no ha podido confirmarlo. Guarda este paquete y elige Volver a intentarlo. Parar cierra esta ventana.",
+      "Puede que el servidor esté usando esta clave maestra nueva. Este navegador no ha podido confirmarlo.",
       "Volver a intentarlo",
       "Parar",
     ],
@@ -1027,7 +1009,6 @@ describe("a lost answer", () => {
     expect(lost).toContain(t("recovery_pack_dialog.lost_new_key"));
     expect(lost).not.toContain(codeMessage("connection.failed"));
     expect(bottom(el)).toBe("");
-    expect(lost).toContain(t("recovery_pack_dialog.lost_new_key_choices"));
     expect(words(button(el, "remake-pack"))).toBe(t("master_key_dialog.make"));
     expect(words(button(el, "stop-pack"))).toBe(t("master_key_dialog.stop"));
     expect(button(el, "make-pack")).toBeNull();
@@ -1048,18 +1029,15 @@ describe("a lost answer", () => {
     listening.abort();
     expect(statuses).toEqual([after]);
     expect(words(el.shadowRoot!.querySelector("[data-test=lost]"))).toBe(
-      `${t("recovery_pack_dialog.lost_new_key")} ${t("recovery_pack_dialog.lost_new_key_choices")}`,
+      "The new master key did not reach this browser, so the box kept the current one.",
     );
   });
 
   it.each([
-    [
-      "en-GB",
-      "The new master key did not reach this browser, so the box kept the current one. Make a new master key tries again. Stop closes this window.",
-    ],
+    ["en-GB", "The new master key did not reach this browser, so the box kept the current one."],
     [
       "es-ES",
-      "La clave maestra nueva no llegó a este navegador, así que el servidor sigue con la actual. Crear una clave maestra nueva lo vuelve a intentar. Parar cierra esta ventana.",
+      "La clave maestra nueva no llegó a este navegador, así que el servidor sigue con la actual.",
     ],
   ] as const)("says in %s that the box kept the current key", async (locale, text) => {
     setLocale(locale);
@@ -1095,7 +1073,9 @@ describe("a lost answer", () => {
     const { el, api } = await lose({ masterKey: false });
     expect(api.getRecoveryPackStatus).toHaveBeenCalledOnce();
     const lost = words(el.shadowRoot!.querySelector("[data-test=lost]"));
-    expect(lost).toContain(t("recovery_pack_dialog.lost"));
+    expect(lost).toBe(
+      "The box may have made the recovery pack, but it did not reach this browser.",
+    );
     expect(lost).not.toContain(t("recovery_pack_dialog.lost_new_key"));
     expect(words(button(el, "retry-pack"))).toBe(t("recovery_pack_dialog.try_again"));
     expect(words(button(el, "stop-pack"))).toBe(t("recovery_pack_dialog.stop"));
@@ -1202,19 +1182,21 @@ describe("a lost answer", () => {
 });
 
 describe("a refusal", () => {
-  it.each([
-    ["ca-ES", "Imprimeix el paquet de recuperació"],
-    ["ca-ES-valencia", "Imprimix el paquet de recuperació"],
-  ] as const)("explains a refused recovery pack origin in %s", async (locale, instruction) => {
-    setLocale(locale);
-    const api = stubApi();
-    api.makeRecoveryPack.mockRejectedValue({ code: "recovery.pack_origin_refused", status: 403 });
-    const { el } = await open({ api, kind: "master-key" });
-    button(el, "make-pack")!.click();
-    await expect.poll(() => bottom(el)).not.toBe("");
-    expect(bottom(el)).toContain(instruction);
-    expect(bottom(el)).toContain("des de la pàgina del tauler");
-  });
+  it.each(["ca-ES", "ca-ES-valencia"] as const)(
+    "explains a refused recovery pack origin in %s",
+    async (locale) => {
+      setLocale(locale);
+      const api = stubApi();
+      api.makeRecoveryPack.mockRejectedValue({ code: "recovery.pack_origin_refused", status: 403 });
+      const { el } = await open({ api, kind: "master-key" });
+      button(el, "make-pack")!.click();
+      await expect
+        .poll(() => bottom(el))
+        .toBe(
+          "El servidor ha rebutjat la sol·licitud de recuperació perquè no venia de la pàgina del seu tauler.",
+        );
+    },
+  );
 
   it("shows a server refusal and keeps Print the recovery pack working", async () => {
     const api = stubApi();
@@ -1266,9 +1248,7 @@ describe("the words", () => {
     "recovery_pack_dialog.make",
     "recovery_pack_dialog.limited",
     "recovery_pack_dialog.lost_new_key",
-    "recovery_pack_dialog.lost_new_key_choices",
     "recovery_pack_dialog.lost",
-    "recovery_pack_dialog.lost_choices",
     "recovery_pack_dialog.try_again",
     "recovery_pack_dialog.stop",
     "recovery_pack_dialog.not_kept",

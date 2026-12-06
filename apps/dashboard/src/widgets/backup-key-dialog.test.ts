@@ -241,10 +241,7 @@ it("words a wrong master key with the name the box's refusal carries", async () 
 });
 
 it.each([
-  [
-    "en-GB",
-    "Wrong master key. This venue has no master key yet: use “Make a new master key” on the Recovery pack card.",
-  ],
+  ["en-GB", "This venue has no master key yet."],
   ["es-ES", es["master_key_refusal.no_master_key"]],
 ] as const)(
   "a refusal with no key name says the venue has no master key yet (%s)",
@@ -357,9 +354,7 @@ it("a key change the box could not confirm was still written: says so, reads aga
   button(el, "change-backup-key")!.click();
   await expect
     .poll(() => words(el.shadowRoot!.querySelector("[data-test=done]")))
-    .toBe(
-      "Backup key 4 is saved, but the box could not confirm that backups use it. Reload the page. If this comes back, stop changing backup settings here.",
-    );
+    .toBe("Backup key 4 is saved, but the box could not confirm that backups use it.");
   expect(words(el.shadowRoot!.querySelector("[data-test=done]"))).not.toContain("Backups now use");
   expect(api.liveData.invalidate).toHaveBeenCalledWith([{ type: "backup_status" }]);
   expect(changed).toHaveBeenCalledTimes(1);
@@ -426,8 +421,8 @@ it("after a failed reload, says backups still use the old key only when the box 
 });
 
 it.each([
-  ["en-GB", "Saved, but the box could not load the new settings. Reload the page."],
-  ["es-ES", es["backup_key_dialog.saved_not_loaded"]],
+  ["en-GB", "Saved, but the box could not load the new settings."],
+  ["es-ES", "El cambio se guardó, pero el servidor no ha podido cargar los ajustes nuevos."],
 ] as const)(
   "after a failed reload with the new key loaded, says only that the settings did not load (%s)",
   async (locale, sentence) => {
@@ -444,11 +439,9 @@ it.each([
 );
 
 it.each(["en-GB", "es-ES"] as const)(
-  "after a change the box saved but could not load, the dialog says to reload the page (%s)",
+  "after a change the box saved but could not load, the dialog shows the provider-specific refusal (%s)",
   async (locale) => {
     setLocale(locale);
-    // The unconfirmed line's second sentence is the reload instruction in each language.
-    const reload = `${fill("backup_key_dialog.unconfirmed", { number: "4" }).split(". ")[1]}.`;
     const rotate = vi
       .fn()
       .mockResolvedValue({ ...ANSWER, reloadErrorCode: "backup.destination_key_invalid" });
@@ -458,10 +451,9 @@ it.each(["en-GB", "es-ES"] as const)(
     await expect
       .poll(() => words(el.shadowRoot!.querySelector("[data-test=done]")))
       .toBe(t("backup_key_dialog.saved_not_loaded"));
-    expect(words(el.shadowRoot!.querySelector("[data-test=done]")).endsWith(`. ${reload}`)).toBe(
-      true,
+    expect(words(el.shadowRoot!.querySelector("[data-test=done-warning]"))).toBe(
+      codeMessage("backup.destination_key_invalid"),
     );
-    if (locale === "en-GB") expect(reload).toBe("Reload the page.");
   },
 );
 

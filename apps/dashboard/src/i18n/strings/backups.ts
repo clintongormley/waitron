@@ -217,15 +217,14 @@ export const catalanBackups = {
   "recovery_pack.backup_key_unchanged": "Número {number} · empremta {fingerprint}",
   "recovery_pack.backup_key_none": "Encara cap",
   "recovery_pack.backup_key_old_master_key":
-    "Les còpies encara fan servir una clau de còpia generada amb la clau mestra anterior. Canvia la clau de les còpies.",
+    "Les còpies encara fan servir una clau de còpia generada amb la clau mestra anterior.",
   "recovery_pack.change_backup_key": "Canvia la clau de les còpies",
   "recovery_pack.make": "Imprimeix el paquet de recuperació",
   "recovery_pack.ready":
     "El paquet de recuperació {number}, fet el {date}, està a punt. Imprimeix-lo o desa’l i guarda’l sota clau, lluny del servidor.",
   "recovery_pack.download": "Descarrega el PDF",
   "recovery_pack.print": "Obre per imprimir",
-  "recovery_pack.load_failed":
-    "No s’ha pogut llegir l’estat del paquet de recuperació. «Torna-ho a provar» el torna a llegir.",
+  "recovery_pack.load_failed": "No s’ha pogut llegir l’estat del paquet de recuperació.",
   "recovery_pack.retry": "Torna-ho a provar",
   "recovery_pack.row.master_key": "Clau mestra",
   "recovery_pack.master_key_in": "{name}, al paquet {number}",

@@ -412,7 +412,7 @@ describe("the Record what was done dialog", () => {
     expect(record(el).disabled).toBe(false);
     await submit(el);
     expect(recordHeldOutcome).not.toHaveBeenCalled();
-    expect(field(el, "outcome").error).toBe("Choose what was done.");
+    expect(field(el, "outcome").error).toBe("The payment outcome is missing.");
     expect(field(el, "pin").error).toBe("");
     expect(field(el, "note").error).toBe("");
     expect(await bottom(el)).toBe("Correct the highlighted fields to continue.");
@@ -645,7 +645,7 @@ describe("partly refunded charges", () => {
     q(el, "[data-test=confirm-partial-refund]")!.click();
     await vi.waitFor(() =>
       expect(q(el, "[data-test=bill-action-result]")!.textContent).toContain(
-        "could not confirm this allocation",
+        "The provider could not confirm this allocation. The money stays held.",
       ),
     );
   });
@@ -698,13 +698,15 @@ describe("partly refunded charges", () => {
     q(el, "[data-test=confirm-partial-refund]")!.click();
     await flush(el);
     expect(q(el, "[data-test=bill-action-result]")!.getAttribute("role")).toBe("alert");
-    expect(q(el, "[data-test=bill-action-result]")!.textContent).toContain("could not confirm");
+    expect(q(el, "[data-test=bill-action-result]")!.textContent).toContain(
+      "The provider could not confirm a full refund. The payment stays held.",
+    );
     expect(q(el, "[data-test=bill-load-error]")).not.toBeNull();
   });
 
   it.each([
     ["reader.provider_disconnected", "This card provider is no longer connected."],
-    ["server.internal", "Check the payment in the provider's dashboard."],
+    ["server.internal", "Request unsuccessful, please try again."],
     ["authorization.not_permitted", codeMessage("authorization.not_permitted")],
   ])("explains why the held payment could not be refunded for %s", async (code, message) => {
     const el = await mount(
@@ -718,7 +720,7 @@ describe("partly refunded charges", () => {
     q(el, "[data-test=confirm-partial-refund]")!.click();
     await expect
       .poll(() => q(el, "[data-test=bill-action-result]")?.textContent)
-      .toContain(message);
+      .toSatisfy((text: string | undefined) => text?.trim().endsWith(message));
     expect(q(el, "[data-test=bill-action-result]")?.getAttribute("role")).toBe("alert");
     expect(q(el, "[data-test=partial-refund-p-part]")).not.toBeNull();
   });
