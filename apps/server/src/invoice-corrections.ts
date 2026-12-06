@@ -186,8 +186,9 @@ async function checkCorrectionOpenable(
   return { ...preview, moneyRefundable };
 }
 
-/** Correct invoice's refusals that do not pass by waiting: another refund pending and the clock
- * are not among them. */
+/** Correct invoice's refusals that {@link readCorrectableNow} answers as nothing to give back rather
+ * than as a wait, though some pass in time: `advance.taken_off_final_invoice` once the table's
+ * invoice is emptied. */
 const LASTING_REFUSALS: ReadonlySet<string> = new Set([
   "invoice_correction.not_settled",
   "advance.taken_off_final_invoice",
@@ -213,11 +214,11 @@ export async function recordsNeedChecking(
 /**
  * The payment money still on invoice `saleId` (`refundable`, in cents) and how much of it Correct
  * invoice could give back now (`correctable`): what is left of its lines, capped by that money, or
- * 0 where Correct invoice refuses it for good. Where Correct invoice waits, `waiting` is why.
- * Unlike {@link checkCorrectionOpenable}, the lines are read before the pending-refund check, so a
+ * 0 where Correct invoice refuses it with one of `LASTING_REFUSALS`. Where Correct invoice waits,
+ * `waiting` is why. Unlike {@link checkCorrectionOpenable}, the lines are read before the pending-refund check, so a
  * ticket Correct invoice can never take does not wait on another payment's refund; and the chain
  * and clock checks run only when `stillRefused` says the caller would refuse without them. Answers
- * the payments and the lines it read: `lines` is null where it refused them, for good or for now.
+ * the payments and the lines it read: `lines` is null where it refused them.
  */
 export async function readCorrectableNow(
   tx: Transaction,
