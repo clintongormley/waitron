@@ -3443,7 +3443,9 @@ export class TillTableOrderScreen extends LitElement {
                   variant="secondary"
                   data-sent-change-void
                   ?disabled=${disabled}
-                  @click=${() => this.#actOnSentLine(pending, "void-kitchen-started")}
+                  @click=${() =>
+                    // A total below what was sent cannot be saved; Cancel… is the way on from it.
+                    this.#actOnSentLine(pending, "void-kitchen-started", true)}
                   >${t("table.void_line")}</wt-button
                 ></till-modifier-picker
               >`,

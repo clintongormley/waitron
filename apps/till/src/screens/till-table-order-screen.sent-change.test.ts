@@ -741,9 +741,9 @@ function quantityField(el: TillTableOrderScreen) {
   };
 }
 
-it("refuses a lower total at its field, with Cancel… beside it, which asks before opening Cancel for the row", async () => {
+it("refuses a lower total at its field, with Cancel… beside it, which opens Cancel for the row without asking to discard", async () => {
   setLocale("es");
-  const { el, answer, dialog } = await openInApp();
+  const { el, asked, answer, dialog } = await openInApp();
   const seen = changes(el);
   const voids: unknown[] = [];
   el.addEventListener("cancel-item", (event) => voids.push((event as CustomEvent).detail));
@@ -763,12 +763,11 @@ it("refuses a lower total at its field, with Cancel… beside it, which asks bef
   expect(q(el, "[data-sent-change]")!.hasAttribute("disabled")).toBe(false);
   await setQuantity(el, "1");
   expect(quantityField(el).voidShown).toBe(true);
-  q(el, "[data-sent-change-void]")!.click();
+  q(el, "[data-sent-line-close]")!.click();
   await answer("keep");
-  expect(voids).toEqual([]);
+  expect(asked.count).toBe(1);
   expect(dialog.open).toBe(true);
   q(el, "[data-sent-change-void]")!.click();
-  await answer("discard");
   await expect
     .poll(() => voids)
     .toEqual([
@@ -779,6 +778,7 @@ it("refuses a lower total at its field, with Cancel… beside it, which asks bef
       },
     ]);
   await expect.poll(() => dialog.open).toBe(false);
+  expect(asked.count).toBe(1);
   expect(seen).toEqual([]);
 });
 
