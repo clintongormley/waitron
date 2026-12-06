@@ -2546,8 +2546,9 @@ describe("login-screen: passkey autofill after idle", () => {
     return vi.mocked(navigator.credentials.get).mock.calls[index]![0]!;
   }
 
-  it("after idle, renews an old request before it expires and signs in with its replacement", async () => {
-    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+  it.each([0, 60_000])("renews at four minutes with a %i ms reply delay", async (replyDelay) => {
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+    const answer = deferred<typeof firstOptions>();
     const earlier = deferred<Credential | null>();
     const replacement = deferred<Credential | null>();
     vi.mocked(navigator.credentials.get)
@@ -2556,15 +2557,18 @@ describe("login-screen: passkey autofill after idle", () => {
     const api = stubApi({
       passkeyAuthOptions: vi
         .fn()
-        .mockResolvedValueOnce(firstOptions)
+        .mockReturnValueOnce(answer.promise)
         .mockResolvedValue(nextOptions),
     });
     const el = await mountAfterExpiry(api);
+    await vi.waitFor(() => expect(api.passkeyAuthOptions).toHaveBeenCalledOnce());
+    await vi.advanceTimersByTimeAsync(replyDelay);
+    answer.resolve(firstOptions);
     const loggedIn = vi.fn();
     el.addEventListener("logged-in", loggedIn);
     await vi.waitFor(() => expect(navigator.credentials.get).toHaveBeenCalledOnce());
 
-    await vi.advanceTimersByTimeAsync(FOUR_MINUTES - 1_000);
+    await vi.advanceTimersByTimeAsync(FOUR_MINUTES - replyDelay - 1_000);
     expect(browserRequest(0).signal!.aborted).toBe(false);
     await vi.advanceTimersByTimeAsync(1_000);
     expect(navigator.credentials.get).toHaveBeenCalledTimes(2);
@@ -2582,7 +2586,7 @@ describe("login-screen: passkey autofill after idle", () => {
   });
 
   it("after idle, waits for a background tab to become visible before renewing", async () => {
-    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
     const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
     await mountAfterExpiry(stubApi());
     await vi.waitFor(() => expect(navigator.credentials.get).toHaveBeenCalledOnce());
@@ -2683,7 +2687,7 @@ describe("login-screen: passkey autofill after idle", () => {
   ])(
     "after idle, tries quietly again %s when the network interrupts one renewal",
     async (_when, resume) => {
-      vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+      vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
       const api = stubApi({
         passkeyAuthOptions: vi
           .fn()
@@ -2706,7 +2710,7 @@ describe("login-screen: passkey autofill after idle", () => {
   );
 
   it("after idle, refreshes passkey autofill without reporting dashboard session activity", async () => {
-    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
     const fetchOptions = vi.fn(async () => Response.json(firstOptions));
     const activity = vi.fn();
     const real = new DashboardApi("", fetchOptions, undefined, activity);
@@ -2767,7 +2771,7 @@ describe("login-screen: passkey autofill after idle", () => {
   );
 
   it("after idle, offers a fresh choice after an earlier expiry and a later renewal", async () => {
-    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
     const earlier = deferred<Credential | null>();
     const renewed = deferred<Credential | null>();
     vi.mocked(navigator.credentials.get)
