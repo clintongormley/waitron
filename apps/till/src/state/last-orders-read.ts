@@ -18,14 +18,17 @@ export interface LastOrdersTarget {
   zoneId: string;
   billId?: string;
   store?: WorkingOrderStore | null;
+  /** The screen's service says no period is running, so no menu is shown to mark. */
+  closed?: boolean;
 }
 
 /**
  * Holds the last orders of the order a screen shows, and puts them on its store, whose stopped
- * dishes they mark. It reads them when the order opens, after its first dish is added and after a
- * send (an order the table has begun may let it order from a period that has ended), and at a poll
- * of its zone that says the service, setup or last orders moved, or that follows a failed read, or
- * once the tablet's clock and its steady clock disagree by over a minute. One timer fires at the
+ * dishes they mark. It reads them when the order opens or its service opens (never while no
+ * period is running), after its first dish is added and after a send (an order the table has
+ * begun may let it order from a period that has ended), and at a poll of its zone that says the
+ * service, setup or last orders moved, or that follows a failed read, or once the tablet's clock
+ * and its steady clock disagree by over a minute. One timer fires at the
  * next moment a dish's mark or countdown changes, telling the store (`"last-orders"`).
  */
 export class LastOrdersRead implements ReactiveController {
@@ -67,17 +70,17 @@ export class LastOrdersRead implements ReactiveController {
   }
 
   hostUpdated(): void {
-    const { zoneId, billId, store } = this.target();
+    const { zoneId, billId, store, closed = false } = this.target();
     this.#follow(store ?? undefined);
     const sending = store?.sending === true;
-    const key = [zoneId, billId ?? "", (store?.lineCount ?? 0) > 0, sending].join("|");
+    const key = [zoneId, billId ?? "", (store?.lineCount ?? 0) > 0, sending, closed].join("|");
     if (key === this.#key) return;
     this.#key = key;
     this.#bind();
     if (zoneId === "") {
       this.#read?.abort();
       this.#read = undefined;
-    } else if (!sending) void this.#fetch();
+    } else if (!sending && !closed) void this.#fetch();
     this.#schedule();
   }
 

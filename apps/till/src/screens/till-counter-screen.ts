@@ -252,6 +252,7 @@ export class TillCounterScreen extends LitElement {
     zoneId: this.selectedServiceZoneId,
     billId: this.store?.id,
     store: this.store,
+    closed: this.service?.open === false,
   }));
   readonly #openRow = new OpenDraftRow(
     this,

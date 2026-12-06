@@ -2317,6 +2317,7 @@ export class TillTableOrderScreen extends LitElement {
     zoneId: this.zoneId,
     billId: this.orderId,
     store: this.#draftStore,
+    closed: this.service?.open === false,
   }));
 
   #menuBrowser(store: WorkingOrderStore): TemplateResult {

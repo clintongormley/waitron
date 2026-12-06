@@ -113,6 +113,13 @@ describe("LastOrdersRead", () => {
     expect(host.renders - before).toBe(2);
   });
 
+  it("reads nothing while no period is running, and reads once one opens", async () => {
+    const { lastOrders, host } = await mount({ zoneId: "zone-1", closed: true });
+    expect(lastOrders).not.toHaveBeenCalled();
+    await retarget(host, { closed: false });
+    expect(lastOrders).toHaveBeenCalledOnce();
+  });
+
   it("reads again for another bill, showing the answer it has until the newest read's arrives", async () => {
     const { host, lastOrders } = await mount({ zoneId: "zone-1", billId: "bill-1" });
     let late!: (state: LastOrdersState) => void;
