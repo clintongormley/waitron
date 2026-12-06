@@ -279,7 +279,10 @@ export class TableOrderSentDishes {
       );
   }
 
-  /** Discard staged edits once the stored dish changes, after the screen has applied its updates. */
+  /** Keeps the open Sent window's fields on the dish as it is stored. Once the dish can no longer be
+   * changed, or its stored facts change, what the fields staged is thrown away and they start again
+   * from the dish as it is then. Runs last in `willUpdate`, after everything the check reads is
+   * current. */
   #followSentChange(): void {
     const seed = this.#sentChangeSeed;
     if (this.options.sentChange === null && seed === undefined) return;
@@ -530,7 +533,10 @@ export class TableOrderSentDishes {
     return true;
   }
 
-  /** Let the app consume the refusal once, even when it must show it in its own banner. */
+  /** Reopens the window of the Change dish the app says was refused, and tells the app whether it
+   * did: while another window is open, the change was not sent from here, or Sent does not show the
+   * dish, the app's banner says it instead. Either way the app then drops it, so a screen drawn
+   * afresh never says it again. */
   #reopenRefusedChange(): void {
     const refusal = this.#host.changeRefusal;
     if (refusal === null) return;
