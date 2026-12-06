@@ -1266,8 +1266,14 @@ export class PrintersScreen extends LitElement {
     },
   });
 
+  @state() private queueWraps = false;
+  readonly #queueLayout = new ResizeObserver(([entry]) => {
+    this.queueWraps = entry!.contentRect.width < 440;
+  });
+
   override connectedCallback(): void {
     super.connectedCallback();
+    this.#queueLayout.observe(this);
     void this.#load();
   }
 
@@ -1311,6 +1317,7 @@ export class PrintersScreen extends LitElement {
   }
 
   override disconnectedCallback(): void {
+    this.#queueLayout.disconnect();
     this.profileAssignment = null;
     this.#deleteDialog.close();
     this.#closeEveryStation();
@@ -4449,14 +4456,14 @@ export class PrintersScreen extends LitElement {
         choosable: "shown",
         label: t("printers.queued_at"),
         sortValue: (j) => j.createdAt,
-        cell: (j) => this.#timestamp(j.createdAt),
+        cell: (j) => html`<span part="job-date">${this.#timestamp(j.createdAt)}</span>`,
       },
       {
         key: "delivered",
         choosable: "shown",
         label: t("printers.delivered_at"),
         sortValue: (j) => j.deliveredAt,
-        cell: (j) => this.#timestamp(j.deliveredAt),
+        cell: (j) => html`<span part="job-date">${this.#timestamp(j.deliveredAt)}</span>`,
       },
       ...(this.canManage ? [movePrintoutColumn((job) => this.#reprint(job, true))] : []),
       {
@@ -4531,7 +4538,7 @@ export class PrintersScreen extends LitElement {
               filterSearchPlaceholder=${t("categories.combobox_search")}
               filterNoResultsLabel=${t("categories.combobox_no_results")}
               data-test="jobs-table"
-              wrap-to-fit
+              ?wrap-to-fit=${this.queueWraps}
               aria-busy=${this.readingCompletedJobs}
               searchable
               searchLabel=${t("printers.jobs_search")}

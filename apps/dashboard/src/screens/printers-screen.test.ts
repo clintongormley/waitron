@@ -1556,13 +1556,37 @@ describe("printer configuration tabs", () => {
     await flush(el);
     await openDiscovery(el);
 
-    expect.soft(text(el, "h1")).toBe("Configuració d’impressores");
+    expect.soft(text(el, "h1")).toBe("Impressores");
     expect.soft(text(el, "[data-test=open-add-printer]")).toBe(addPrinter);
     expect(q(el, "[data-test=new-printer-modal]")?.getAttribute("heading")).toBe(addPrinter);
   });
 });
 
 describe("the Printers tab at phone width", () => {
+  it("shows all three Spanish tab labels on a 390 px phone", async () => {
+    const { innerWidth, innerHeight } = window;
+    await page.viewport(390, 844);
+    onTestFinished(() => page.viewport(innerWidth, innerHeight));
+    const { el, host } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
+      api: stubApi(),
+    });
+    const font = await loadPhoneFont();
+    onTestFinished(() => {
+      document.fonts.delete(font);
+    });
+    host.style.setProperty("--wt-font-family", PHONE_FONT);
+    el.style.marginInline = "var(--wt-space-2)";
+    await flush(el);
+
+    const tabs = q(el, "wt-tabs")!.shadowRoot!;
+    const bar = tabs.querySelector<HTMLElement>('[role="tablist"]')!;
+    const agentsTab = tabs.querySelector<HTMLElement>('[data-key="agents"]')!;
+    expect.soft(agentsTab.querySelector(".label > span")!.textContent).toBe("Agentes");
+    expect(agentsTab.getBoundingClientRect().right).toBeLessThanOrEqual(
+      bar.getBoundingClientRect().right,
+    );
+  });
+
   it.each([
     [320, "ca-ES", "Torna a afegir aquesta impressora per fer-la servir."],
     [390, "ca-ES-valencia", "Torna a afegir esta impressora per a usar-la."],
@@ -1700,9 +1724,10 @@ describe("the Print queue tab at phone width", () => {
         expect(frame.right).toBeLessThanOrEqual(390);
         expect(scroll.scrollLeft).toBe(0);
         expect.soft(status.getBoundingClientRect().right).toBeLessThanOrEqual(frame.right);
+        const details = q(el, "[data-test=job-send-attempts-j1]")!;
+        expect.soft(details.getBoundingClientRect().width).toBeGreaterThanOrEqual(160);
 
         scroll.scrollLeft = scroll.scrollWidth;
-        expect(scroll.scrollLeft).toBeGreaterThan(0);
         for (const action of ["view-job-j2", "resend-job-j2"]) {
           const button = q(el, `[data-test=${action}]`)!.shadowRoot!.querySelector("button")!;
           const bounds = button.getBoundingClientRect();
@@ -1716,6 +1741,29 @@ describe("the Print queue tab at phone width", () => {
       }
     },
   );
+});
+
+it("keeps the Queue date on one line at desktop width", async () => {
+  const { innerWidth, innerHeight } = window;
+  await page.viewport(900, 844);
+  onTestFinished(() => page.viewport(innerWidth, innerHeight));
+  const { el, host } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
+    api: stubApi(),
+  });
+  const font = await loadPhoneFont();
+  onTestFinished(() => {
+    document.fonts.delete(font);
+  });
+  host.style.setProperty("--wt-font-family", PHONE_FONT);
+  await flush(el);
+  await selectTab(el, "queue");
+
+  const table = q(el, "[data-test=jobs-table]")!.shadowRoot!;
+  const queued = table.querySelector("tbody tr td:nth-child(5)")!;
+  expect(queued.textContent?.trim()).toContain(":");
+  const date = document.createRange();
+  date.selectNodeContents(queued.querySelector("span") ?? queued);
+  expect(date.getClientRects()).toHaveLength(1);
 });
 
 describe("the Agents tab at phone width", () => {

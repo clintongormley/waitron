@@ -212,7 +212,7 @@ export const catalanPrinters = {
     "Les impressores que només es connecten a través d’aquest agent no podran imprimir fins que el tornis a afegir. Continuaran a la llista. Si tornes a afegir el mateix agent, es poden imprimir els treballs que tenia a la cua.",
   "printers.agent_setup_hint":
     "Fes servir un agent d’impressió separat per accedir a les impressores connectades a un altre ordinador.",
-  "printers.title": "Configuració d’impressores",
+  "printers.title": "Impressores",
   "printers.agents_title": "Agents d’impressió",
   "printers.agents_tab": "Agents",
   "printers.no_agents": "Encara no hi ha cap agent d’impressió.",
