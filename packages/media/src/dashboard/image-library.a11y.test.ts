@@ -5,6 +5,7 @@ import { chooseOption, cleanup, formMessageOf, host } from "@waitron/ui/src/test
 import { expectNoA11yViolations, mountThemed } from "@waitron/ui/src/a11y-helpers.js";
 import type { ImageApi, LibraryImage } from "./client.js";
 import type { ImageLibrary } from "./image-library.js";
+import { t } from "./strings.js";
 import "./image-library.js";
 
 const image: LibraryImage = {
@@ -101,19 +102,32 @@ describe.each(["light", "dark"] as const)("image library accessibility (%s)", (t
     await library.updateComplete;
     await expectNoA11yViolations(host);
   });
-  it("announces a missing photo name beside fields and above the Save button", async () => {
+  it("focuses the missing photo name and describes its error on the field", async () => {
     const library = await mount(theme);
     await openDialog(library, "edit-bread");
     library
       .shadowRoot!.querySelector("[name=name-es]")!
       .dispatchEvent(new CustomEvent("wt-change", { detail: { value: " " } }));
     await library.updateComplete;
-    library.shadowRoot!.querySelector<HTMLElement>("[data-test=save]")!.click();
+    const save =
+      library.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=save]")!;
+    await save.updateComplete;
+    save.shadowRoot!.querySelector("button")!.focus();
+    expect(library.shadowRoot!.activeElement).toBe(save);
+    save.click();
     await library.updateComplete;
     const actions = library.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-form-actions"]>(
       "wt-modal wt-form-actions",
     )!;
-    expect((await formMessageOf(actions))!.getAttribute("role")).toBe("alert");
+    const name =
+      library.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=name-es]")!;
+    await name.updateComplete;
+    const input = name.shadowRoot!.querySelector("input")!;
+    await expect.poll(() => name.shadowRoot!.activeElement).toBe(input);
+    expect(input.getAttribute("aria-invalid")).toBe("true");
+    const description = name.shadowRoot!.getElementById(input.getAttribute("aria-describedby")!);
+    expect(description?.textContent?.trim()).toBe(t("image.required"));
+    expect(await formMessageOf(actions)).toBeNull();
     await expectNoA11yViolations(host);
   });
   it("labels translated metadata fields in the edit dialog", async () => {
