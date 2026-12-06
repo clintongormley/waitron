@@ -1106,12 +1106,13 @@ describe("dashboard-sales-screen accountant workbook", () => {
     await expect
       .poll(() => vi.mocked(api.getSalesPeriod).mock.lastCall)
       .toEqual(["2026-08-01", "2026-08-29"]);
+    const printButton = el.shadowRoot!.querySelector<WtButton>("[data-test=print-categories]")!;
+    expect(printButton.disabled).toBe(false);
     await choose("This business day");
     await expect.poll(() => getSalesOverview.mock.calls.length).toBe(2);
     await expect
       .element(page.getByRole("button", { name: "Business days: 1 Aug – 29 Aug" }))
       .toBeVisible();
-    const printButton = el.shadowRoot!.querySelector<WtButton>("[data-test=print-categories]")!;
     button(el)!.click();
     printButton.click();
     expect.soft(downloadAccountantExport).not.toHaveBeenCalled();
@@ -1288,6 +1289,7 @@ describe("dashboard-sales-screen accountant workbook", () => {
   });
 
   it("blocks missing and backwards dates, then retries a refusal without a report refresh erasing it", async () => {
+    setLocale("en-GB");
     let refuseRetry!: (reason: unknown) => void;
     const downloadAccountantExport = vi
       .fn()
@@ -1309,6 +1311,8 @@ describe("dashboard-sales-screen accountant workbook", () => {
     await setDate(el, "from", "2030-06-15");
     await setDate(el, "to", "2030-06-01");
     await flush(el);
+    expect.soft(dateFilterField(el, "to").error).toBe("The final date is before the first date.");
+    expect.soft(api.getSalesPeriod).not.toHaveBeenCalledWith("2030-06-15", "2030-06-01");
     expect(button(el)!.disabled).toBe(true);
     await setDate(el, "to", "2030-06-20");
     await flush(el);
