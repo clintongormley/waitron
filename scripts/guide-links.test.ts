@@ -6,6 +6,7 @@ import { GUIDE_LINKS } from "../apps/dashboard/src/help-guide.js";
 import { GUIDE_LINKS as TILL_GUIDE_LINKS } from "../apps/till/src/help-guide.js";
 import { GUIDE_LINKS as FISCAL_GUIDE_LINKS } from "../packages/fiscal-verifactu/src/dashboard/help-guide.js";
 import { GUIDE_LINKS as VENUE_GUIDE_LINKS } from "../packages/venue-service/src/dashboard/help-guide.js";
+import { GUIDE_LINKS as SUMUP_GUIDE_LINKS } from "../packages/payments-sumup/src/dashboard/help-guide.js";
 import {
   GUIDE_LANGUAGES,
   GUIDE_PAGES,
@@ -22,6 +23,7 @@ describe.each([
   { app: "till", links: TILL_GUIDE_LINKS },
   { app: "fiscal-verifactu", links: FISCAL_GUIDE_LINKS },
   { app: "venue-service", links: VENUE_GUIDE_LINKS },
+  { app: "payments-sumup", links: SUMUP_GUIDE_LINKS },
 ])("$app guide links", ({ links }) => {
   it.each(Object.entries(links))(
     "%s names a page and any section the server serves in every language",

@@ -8,8 +8,10 @@ import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-spinner.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
+import "@waitron/ui/src/components/wt-help-tooltip.js";
 import { codeMessage, codeOf, type DashboardRequest } from "@waitron/dashboard-kit";
 import { t } from "./strings.js";
+import { guideHref } from "./help-guide.js";
 import { SumUpPaymentsClient } from "./client.js";
 
 /** The pairing code's lifetime; a status timeout leaves pairing unknown, so polling can outlast it. */
@@ -344,6 +346,14 @@ export class SumUpAddReader extends LitElement {
           if (this.#current(opening)) this.#close();
         }}
       >
+        <wt-help-tooltip
+          slot="help"
+          mode="help-mode"
+          aria-label=${t("payments.sumup.help_label")}
+          guide-href=${guideHref("pair-sumup")}
+          guide-label=${t("payments.sumup.guide_link")}
+          >${t("payments.sumup.pair_help")}</wt-help-tooltip
+        >
         <div class="body">${this.#renderBody(opening)}</div>
         ${this.#renderFooter(opening)}
       </wt-dialog>

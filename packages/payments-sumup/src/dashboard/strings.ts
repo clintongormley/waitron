@@ -37,6 +37,10 @@ const en = {
   "payments.sumup.pairing_failed": "Pairing did not work.",
   "payments.sumup.try_again": "Try again",
   "payments.sumup.back": "Back",
+  "payments.sumup.help_label": "Help: Pair a new SumUp reader",
+  "payments.sumup.guide_link": "Read more in the guide",
+  "payments.sumup.pair_help":
+    "Type a name and the code the Solo shows, then choose Pair. Waitron waits up to five minutes for the Solo to confirm.",
 } as const;
 
 const es: Record<keyof typeof en, string> = {
@@ -71,6 +75,10 @@ const es: Record<keyof typeof en, string> = {
   "payments.sumup.pairing_failed": "El emparejamiento no funcionó.",
   "payments.sumup.try_again": "Inténtalo de nuevo",
   "payments.sumup.back": "Volver",
+  "payments.sumup.help_label": "Ayuda: Emparejar un lector SumUp nuevo",
+  "payments.sumup.guide_link": "Más información en la guía",
+  "payments.sumup.pair_help":
+    "Escribe un nombre y el código que muestra el Solo, y elige Emparejar. Waitron espera hasta cinco minutos a que el Solo confirme.",
 };
 
 /** The `{ en, es }` catalogue the panel declares (the screen merges it on mount). */
