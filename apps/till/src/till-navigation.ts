@@ -31,11 +31,12 @@ export type PayChild =
   | "qr"
   | "paid"
   | "refund-acknowledgment";
+type PayChildStep = PayChild | "refund";
 type PayParent = [index: number, phase: PayPhase];
 type PayRoot = "pay" | "payments";
-type PayPhase = PayRoot | "share" | PayChild | "split" | "receipt";
+type PayPhase = PayRoot | "share" | PayChildStep | "split" | "receipt";
 
-function isPayChild(phase: string | null | undefined): phase is PayChild {
+function isPayChild(phase: string | null | undefined): phase is PayChildStep {
   return (
     phase === "items" ||
     phase === "items-review" ||
@@ -47,6 +48,7 @@ function isPayChild(phase: string | null | undefined): phase is PayChild {
     phase === "second-card" ||
     phase === "qr" ||
     phase === "paid" ||
+    phase === "refund" ||
     phase === "refund-acknowledgment"
   );
 }
@@ -97,6 +99,7 @@ interface TillNavigationScreen {
   counterBusy(): boolean;
   releaseCounterOrder(billId: string): void;
   closePay(surface: "table" | "counter"): void;
+  closeRefundFromHistory(): void;
   closePayReceipt(next: SettlementNext): void;
   counterPaidOpen(): boolean;
 }
@@ -409,10 +412,15 @@ export class TillNavigation {
     if (pay?.phase === "split") this.#writePay("share", pay.parent, false, pay.counterBill);
   }
 
-  enterPayChild(phase: PayChild): boolean {
+  enterPayChild(phase: PayChildStep): boolean {
     const pay = this.#currentPay();
     if (!pay) return false;
     const from = pay.phase;
+    if (phase === "refund") {
+      if (from !== "payments") return false;
+      this.#writePay(phase, pay.parent, false, pay.counterBill);
+      return true;
+    }
     const acknowledgmentFromOtherPhase =
       phase === "refund-acknowledgment" &&
       (from === "payments" ||
@@ -449,7 +457,7 @@ export class TillNavigation {
     return allowed;
   }
 
-  backFromPayChild(phase: PayChild): boolean {
+  backFromPayChild(phase: PayChildStep): boolean {
     return this.#currentPay()?.phase === phase && this.back();
   }
 
@@ -470,7 +478,7 @@ export class TillNavigation {
       yield parent;
   }
 
-  retirePayChild(phase: PayChild, next?: "split" | "items" | "pay"): void {
+  retirePayChild(phase: PayChildStep, next?: "split" | "items" | "pay"): void {
     const pay = this.#currentPay();
     if (!pay || !isPayChild(pay.phase)) return;
     let retiring = pay.phase === phase;
@@ -495,13 +503,18 @@ export class TillNavigation {
 
   #childBack(destination: string) {
     const pay = this.#currentPay();
-    if (!pay || !isPayChild(pay.phase) || !this.#step()) return null;
+    if (!pay || !isPayChild(pay.phase) || pay.phase === "refund" || !this.#step()) return null;
     const parent = this.#childParent(pay);
     if (!parent) return null;
     const from = new URL(navigationGuardFor(window)!.href).pathname;
     if (new URL(destination).pathname !== from.slice(0, -pay.phase.length) + parent[1]) return null;
     const dialog = this.host.renderRoot.querySelector("till-bill-pay-dialog");
     return dialog && { dialog, phase: pay.phase, needsLeave: dialog.payChildNeedsLeave(pay.phase) };
+  }
+
+  #leavePayChild(dialog: HTMLElementTagNameMap["till-bill-pay-dialog"], phase: PayChildStep): void {
+    if (phase === "refund") this.screen.closeRefundFromHistory();
+    else dialog.leavePayChild(phase);
   }
 
   #withinPay(): boolean {
@@ -754,10 +767,10 @@ export class TillNavigation {
         let leaving: PayPhase = pay.phase;
         for (const [, ancestor] of this.#payAncestors(pay)) {
           if (!isPayChild(leaving)) break;
-          dialog.leavePayChild(leaving);
+          this.#leavePayChild(dialog, leaving);
           leaving = ancestor;
         }
-        if (isPayChild(leaving)) dialog.leavePayChild(leaving);
+        if (isPayChild(leaving)) this.#leavePayChild(dialog, leaving);
         this.#writePay(
           isPayChild(leaving) ? "pay" : leaving,
           position.index,
@@ -770,14 +783,14 @@ export class TillNavigation {
     const step = this.#step();
     const betweenPayScreens = phase === "pay" || phase === "split";
     if (dialog && step && pay && position?.epoch === pay.epoch) {
-      const leaving: PayChild[] = [];
+      const leaving: PayChildStep[] = [];
       let child = pay.phase;
       for (const [index, ancestor] of this.#payAncestors(pay)) {
         if (!isPayChild(child)) break;
         leaving.push(child);
         if (index === position.index && ancestor === phase) {
           this.#livePay = { ...pay, index, route: step.route, phase: ancestor };
-          for (const closed of leaving) dialog.leavePayChild(closed);
+          for (const closed of leaving) this.#leavePayChild(dialog, closed);
           const billId = this.screen.payingReopenedBill();
           if (pay.counterBill === undefined && billId !== undefined)
             this.#replacePayBill(this.#livePay, billId);

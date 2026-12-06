@@ -1412,6 +1412,8 @@ chosen. Choose another payment if the guest asks. When none of those payments ca
 excess, the till opens **Refund** on a payment’s own receipt or invoice if one is available. If you enter
 more than the excess in the bill’s refund window, choose a reason and confirm with refund approval.
 Open **View payments** on the bill or Counter order to see earlier refund acknowledgments.
+From that list, if **Refund** opens the bill’s refund window, use Back, **Cancel** or Escape to
+return to **View payments**.
 If the venue takes tips, **Keep €5.00 as tip** keeps the excess as a tip.
 
 When you see the refund confirmation on a bill that comes to €0.00, choose **Cash** or **Card**

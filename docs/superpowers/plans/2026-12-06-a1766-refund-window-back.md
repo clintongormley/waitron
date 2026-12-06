@@ -9,4 +9,6 @@ Open **View payments** on a table bill or Counter order and choose **Refund**. B
 
 Three hours to open the PR. Estimate product **+45–80 / −10–22**, tests **+110–165 / −20–35**, and other docs **+5–12 / −1–8**. Use both Claude run-it reviews because Back must respect the pending refund.
 
+At 08:57 CET on 6 December the watcher cleared this plan with one extra case. If the close event finds no Refund history step, close directly as before. In Chromium, Cancel from the direct **Give back** window must close it without changing browser history.
+
 [design]: ../specs/2026-12-01-till-browser-back-design.md#decisions

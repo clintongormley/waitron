@@ -592,6 +592,7 @@ import {
   billRefunding,
   chooseRefundPayment,
   directBillRefund,
+  focusAfterRefundView,
   refundNoticeOf,
   refundBalance,
   readRefundBalance,
@@ -2940,6 +2941,7 @@ export class TillApp extends LitElement {
           this.findingBill = false;
         }
       },
+      closeRefundFromHistory: () => this.#closeBillRefunding(true),
       closePayReceipt: (next) => this.#settlement.close(next),
       counterPaidOpen: () => this.#counterPaid.view() !== undefined,
     },
@@ -8313,7 +8315,9 @@ export class TillApp extends LitElement {
       },
       retryReasons: () => void this.#loadBillRefundReasons(open.id),
       ask: (event) => void this.#onRefundContinue(event),
-      close: () => this.#closeBillRefunding(),
+      close: () => {
+        if (!this.#navigation.backFromPayChild("refund")) this.#closeBillRefunding();
+      },
       approve: (event) => void this.#onRefundApproverConfirm(event),
       cancelApproval: () => this.#closeRefundApprovers(),
     });
@@ -13777,18 +13781,7 @@ export class TillApp extends LitElement {
       this.#navigation.retirePayChild("refund-acknowledgment");
       return;
     }
-    await this.updateComplete;
-    const dialog = this.shadowRoot!.querySelector("till-bill-pay-dialog");
-    await dialog?.updateComplete;
-    const root = dialog?.shadowRoot;
-    await root?.querySelector("wt-top-bar")?.updateComplete;
-    const target =
-      root?.querySelector<HTMLElement>(`[data-payment-refund-ack="${CSS.escape(refundId)}"]`) ??
-      root?.querySelector<HTMLElement>(
-        'wt-price-input[name="tendered"], wt-input[name="externalRef"]',
-      ) ??
-      root?.querySelector("wt-top-bar")?.shadowRoot?.querySelector("wt-button");
-    target?.focus();
+    await focusAfterRefundView(this, "refund-ack", refundId);
   }
 
   #closeBillPaying(): void {
@@ -13844,6 +13837,7 @@ export class TillApp extends LitElement {
   }
 
   #openBillRefunding(open: BillPaying, payment: BillPaymentView, suggested: string | null): void {
+    this.#navigation.enterPayChild("refund");
     this.billRefunding = billRefunding(++this.#billRefunds, open, payment, suggested);
     void this.#loadBillRefundReasons(this.billRefunding.id);
   }
@@ -13869,9 +13863,11 @@ export class TillApp extends LitElement {
     return open?.id === id && open.live?.current() !== false ? open : null;
   }
 
-  #closeBillRefunding(): void {
+  #closeBillRefunding(back = false): void {
+    const paymentId = this.billRefunding?.payment.id;
     this.billRefunding = null;
     this.#closeRefundApprovers();
+    if (back && paymentId !== undefined) void focusAfterRefundView(this, "refund", paymentId);
   }
 
   #closeRefundApprovers(): void {
@@ -13993,6 +13989,7 @@ export class TillApp extends LitElement {
     if (this.#billRefundingNow(open.id) === null) return;
     this.shadowRoot!.querySelector("till-bill-refund-dialog")!.closeSaved();
     this.#closeBillRefunding();
+    this.#navigation.retirePayChild("refund");
     if (this.activeTabId === open.billId) this.billBalance = result.balance;
     const paying = open.payId === undefined ? null : this.#billPayingNow(open.payId);
     const before = (paying?.balance ?? open.live?.balance)?.status;
