@@ -11540,7 +11540,7 @@ describe("till-app", () => {
         expect(tableOrder(el)!.orderId).toBe("order-b");
       });
 
-      it("a counter till can settle the tab — canSettle true (default)", async () => {
+      it("a counter till can settle the tab for a person who may take payments — canSettle true", async () => {
         const { el } = await mountApp({
           getTablesState: vi.fn().mockResolvedValue([openTable]),
           listZones: vi.fn().mockResolvedValue([floorZone]),
