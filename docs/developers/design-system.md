@@ -1223,8 +1223,8 @@ should close the menu as any other pick does. Use `focusedOption` and
 when a choice needs a spoken label with more detail, and `attention` to expose a part for a visual
 cue. Give a choice a `detail` to draw a second line under its label, the `detail` part, in
 `--wt-color-text-muted` (the chosen choice's own ink when chosen, since the muted colour fails
-contrast on the chosen fill in both themes); its spoken name is the label then the detail, with a
-space between. A choice with no `detail` draws its label alone, exactly as before.
+contrast on the chosen fill in both themes); without an `accessibleLabel`, its spoken name is the
+label then the detail, with a space between. A choice with no `detail` draws its label alone.
 By default, a choice too wide for its share of the row wraps between words, never inside one, while the
 choices' longest words fit side by side. When they do not, the choices shrink to the control's
 space and break inside words; each stays at least the tap target wide, so only choices too many for

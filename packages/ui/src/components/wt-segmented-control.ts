@@ -8,7 +8,6 @@ import "./wt-icon.js";
 export interface SegmentedOption {
   value: string;
   label: string;
-  /** Drawn as its own muted line under the label. */
   detail?: string;
   inherited?: true;
   accessibleLabel?: string;
