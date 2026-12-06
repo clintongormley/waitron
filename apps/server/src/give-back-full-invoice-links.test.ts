@@ -25,7 +25,7 @@ import { offerProducts, type ZoneOffers } from "./testing/zone-offers.js";
 import { REASONS } from "./testing/adjustment-venue.js";
 import { writeGroupedLines } from "./testing/grouped-counter-order.js";
 import * as fixture from "./testing/full-invoice-give-back.js";
-import { ask, r1, type Part } from "./testing/full-invoice-give-back.js";
+import { ask, restatedR1, type Part } from "./testing/full-invoice-give-back.js";
 import { inTx, provisionBillVenue, send, tabWith, type BillVenue } from "./testing/bill-venue.js";
 
 let venue: BillVenue;
@@ -221,7 +221,7 @@ describe("a full invoice's corrective pays its dishes' cancels (section 5)", () 
     expect(await shown(saleId, "18.00")).toEqual({ left: "18.00", owed: "18.00", back: "0.00" });
     const { expected } = await press(saleId, ask("goodwill", "19.00"));
     expect(expected).toEqual([{ kind: "correction", amount: "19.00", way: "cash", lineIds: [] }]);
-    expect(correctivesOf(saleId)).toEqual([r1(-1900)]);
+    expect(correctivesOf(saleId)).toEqual([restatedR1(-1900)]);
     expect(linksOf(saleId)).toEqual([
       { cancel: cancelId, method: "cash", refund: 1900, amount: 900 },
     ]);
@@ -245,7 +245,7 @@ describe("a full invoice's corrective pays its dishes' cancels (section 5)", () 
         override: supervisor(),
       }),
     ).toMatchObject({ status: 200, json: { parts: [{ kind: "correction", state: "completed" }] } });
-    expect(correctivesOf(saleId)).toEqual([r1(-1800)]);
+    expect(correctivesOf(saleId)).toEqual([restatedR1(-1800)]);
     expect(linksOf(saleId)).toEqual([
       { cancel: cancelId, method: "card", refund: 1800, amount: 1800 },
     ]);
@@ -269,7 +269,7 @@ describe("a full invoice's corrective pays its dishes' cancels (section 5)", () 
       { cancel: cancelId, method: "cash", refund: 500, amount: 500 },
     ]);
     await press(saleId, tick(dish, "5.00"));
-    expect(correctivesOf(saleId)).toEqual([r1(-1000), r1(-500), r1(-500)]);
+    expect(correctivesOf(saleId)).toEqual([restatedR1(-1000), restatedR1(-500), restatedR1(-500)]);
     expect(await shown(saleId, "20.00")).toEqual({ left: "5.00", owed: "0.00", back: "10.00" });
   });
 
@@ -317,7 +317,7 @@ describe("a full invoice's corrective pays its dishes' cancels (section 5)", () 
     expect(linksOf(saleId)).toEqual([]);
     expect(await shown(saleId, "18.00")).toEqual({ left: "9.00", owed: "9.00", back: "0.00" });
     await press(saleId, tick(await lineOf(saleId, "18.00"), "9.00"));
-    expect(correctivesOf(saleId)).toEqual([r1(-1900), r1(-900)]);
+    expect(correctivesOf(saleId)).toEqual([restatedR1(-1900), restatedR1(-900)]);
     expect(linksOf(saleId)).toEqual([
       { cancel: cancelId, method: "cash", refund: 900, amount: 900 },
     ]);
@@ -395,7 +395,7 @@ describe("links of a corrective given back over two payments", () => {
     const submissionId = randomUUID();
     const leg = await readerLeg(saleId, correctionId, "8.00", submissionId);
     expect(leg).toMatchObject({ status: 200, json: { state: "completed" } });
-    expect(correctivesOf(saleId)).toEqual([r1(-1800)]);
+    expect(correctivesOf(saleId)).toEqual([restatedR1(-1800)]);
     expect(linksOf(saleId)).toEqual([
       { cancel: cancelId, method: "cash", refund: 1000, amount: 1000 },
       { cancel: cancelId, method: "card", refund: 800, amount: 800 },
@@ -429,7 +429,7 @@ describe("links of a corrective given back over two payments", () => {
       { expectedSplit: fileNow.vatBreakdown },
     );
     expect(stop.status, JSON.stringify(stop.json)).toBe(200);
-    expect(correctivesOf(saleId)).toEqual([r1(-1000)]);
+    expect(correctivesOf(saleId)).toEqual([restatedR1(-1000)]);
     expect(linksOf(saleId)).toEqual([
       { cancel: cancelId, method: "cash", refund: 1000, amount: 1000 },
     ]);
@@ -448,7 +448,7 @@ describe("links of a corrective given back over two payments", () => {
     await cancel(billId, 1);
     const leg = await readerLeg(saleId, correctionId!, "9.00", randomUUID());
     expect(leg).toMatchObject({ status: 200, json: { state: "completed" } });
-    expect(correctivesOf(saleId)).toEqual([r1(-1900)]);
+    expect(correctivesOf(saleId)).toEqual([restatedR1(-1900)]);
     expect(linksOf(saleId)).toEqual([]);
     expect(await shown(saleId, "18.00")).toEqual({ left: "9.00", owed: "9.00", back: "0.00" });
   });
@@ -523,7 +523,7 @@ describe("links of a corrective given back over two payments", () => {
     await refusedStaysOpen(saleId, correctionId);
     const leg = await readerLeg(saleId, correctionId, "8.00", randomUUID());
     expect(leg).toMatchObject({ status: 200, json: { state: "completed" } });
-    expect(correctivesOf(saleId)).toEqual([r1(-1800)]);
+    expect(correctivesOf(saleId)).toEqual([restatedR1(-1800)]);
     expect(linksOf(saleId)).toEqual([
       { cancel: cancelId, method: "cash", refund: 1000, amount: 1000 },
       { cancel: cancelId, method: "card", refund: 800, amount: 800 },
@@ -578,7 +578,7 @@ describe("which cancels a corrective's money pays", () => {
     const { billId, saleId, paellaLine } = await paellaWithAioliInvoice();
     const cancelId = await cancel(billId, paellaLine);
     await press(saleId, ask("goodwill", "14.00"));
-    expect(correctivesOf(saleId)).toEqual([r1(-1400)]);
+    expect(correctivesOf(saleId)).toEqual([restatedR1(-1400)]);
     expect(linksOf(saleId)).toEqual([
       { cancel: cancelId, method: "cash", refund: 1400, amount: 1075 },
     ]);
@@ -597,7 +597,7 @@ describe("which cancels a corrective's money pays", () => {
     await refusedStaysOpen(saleId, correctionId!);
     const leg = await readerLeg(saleId, correctionId!, "10.00", randomUUID());
     expect(leg).toMatchObject({ status: 200, json: { state: "completed" } });
-    expect(correctivesOf(saleId)).toEqual([r1(-2000)]);
+    expect(correctivesOf(saleId)).toEqual([restatedR1(-2000)]);
     expect(linksOf(saleId)).toEqual([]);
     expect(await shown(saleId, "18.00")).toEqual({ left: "18.00", owed: "18.00", back: "0.00" });
   });
@@ -613,7 +613,7 @@ describe("which cancels a corrective's money pays", () => {
     await refusedStaysOpen(saleId, correctionId!);
     const leg = await readerLeg(saleId, correctionId!, "9.00", randomUUID());
     expect(leg).toMatchObject({ status: 200, json: { state: "completed" } });
-    expect(correctivesOf(saleId)).toEqual([r1(-1900)]);
+    expect(correctivesOf(saleId)).toEqual([restatedR1(-1900)]);
     expect(linksOf(saleId)).toEqual([
       { cancel: cancelId, method: "cash", refund: 1000, amount: 900 },
     ]);

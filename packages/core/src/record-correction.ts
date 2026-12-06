@@ -154,10 +154,10 @@ export interface RecordCorrectionInput {
  * action.
  *
  * It files a restatement of that latest version, the record stating the invoice's figures after
- * the change while `total`, `lines` and the stored breakdown stay the change, when the invoice
- * names nobody (no `fullInvoice`), every earlier correction is a restatement correcting the
- * target itself, the invoice stays above zero after it (a `wholeInvoice` credit never does), its
- * lines with the versions before it take off each invoice line between nothing and its price
+ * the change while `total`, `lines` and the stored breakdown stay the change, when every earlier
+ * correction is a restatement correcting the target itself, the invoice stays above zero after it
+ * (a `wholeInvoice` credit never does), its lines with the versions before it take off each
+ * invoice line between nothing and its price
  * (`restatesWithinLines`), which is all the restated bill can print, every restated rate is one the
  * invoice was sold at, and the record check would not refuse the restated figures it would accept
  * filed by differences (`restatementFigures`); otherwise it files by differences.
@@ -325,7 +325,6 @@ export async function recordCorrection(
         })
       : null;
   const lines = standing?.lines ?? input.lines;
-  // The stored `sales.vat_breakdown` and the filed breakdown are this one value.
   const vatBreakdown =
     derived ??
     wholeInvoiceBreakdown(
@@ -386,10 +385,9 @@ export async function recordCorrection(
     });
   }
 
-  // A correction of the receipt a replacement replaced is not a version of the replacement, which
-  // files the receipt's first figures: a correction of the replacement then files by differences.
+  // A correction of the invoice a replacement replaced is not a version of the replacement, which
+  // files the invoice's first figures: a correction of the replacement then files by differences.
   const restating =
-    !fullInvoice &&
     earlier.corrections.every(
       (row) => row.restatesSaleId !== null && row.correctsSaleId === correctsSaleId,
     ) &&

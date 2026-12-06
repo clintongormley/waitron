@@ -89,6 +89,13 @@ const MENU: { name: string; customer: string; kitchen: string; price: string }[]
   { name: "Octopus", customer: "Pulpo a la gallega", kitchen: "PULPO", price: "20.00" },
 ];
 
+/** The customer-facing name of the menu product staff call `name`. */
+export function customerNameOf(name: string): string {
+  const product = MENU.find((entry) => entry.name === name);
+  if (product === undefined) throw new Error(`no menu product named ${name}`);
+  return product.customer;
+}
+
 export interface BillVenue {
   seriesId: ReturnType<typeof brandSeriesId>;
   db: Database;

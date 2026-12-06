@@ -3,13 +3,12 @@ import { describe, expect, it } from "vitest";
 import { latestVersionOf, replacementOrSelf } from "@waitron/core";
 import { sales, taxpayer } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { loginWithPin } from "@waitron/identity";
 import { refusedByAeat } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { saleId as brandSaleId } from "@waitron/shared";
 import { inTx, provisionBillVenue, type BillVenue } from "./testing/bill-venue.js";
 import { correctCustomer, replaceRefused } from "./testing/customer-fix.js";
-import { giveBackCash } from "./testing/invoice-correction.js";
+import { adminSessionOf, seedFullInvoiceCorrection } from "./testing/invoice-correction.js";
 import { CUSTOMER_TAX_ID, fullInvoice } from "./testing/full-invoice-give-back.js";
 import { latestVersionIdSql } from "./latest-version-sql.js";
 import "./errors.js";
@@ -96,20 +95,14 @@ describe("latestVersionIdSql beside core's replacementOrSelf and latestVersionOf
 
   it("agrees on an invoice with a correction by differences, and on that correction", async () => {
     const { saleId } = await fullInvoice(venue, { cash: "37.00" });
-    const session = await inTx(venue, (tx) =>
-      loginWithPin(tx, { deviceId: venue.deviceId, personId: venue.adminId, pin: "1234" }),
-    );
-    const given = await giveBackCash(
-      { ...venue, operator: { personId: venue.adminId, sessionId: session.id } },
-      brandSaleId(saleId),
-      "5.00",
-    );
-    const correction = given.correction.correctiveSaleId!;
-    const [filed] = await inTx(venue, (tx) =>
+    await seedFullInvoiceCorrection(venue, brandSaleId(saleId), "5.00", {
+      sessionId: await adminSessionOf(venue),
+    });
+    const [{ id: correction, ...filed }] = await inTx(venue, (tx) =>
       tx
-        .select({ restatesSaleId: sales.restatesSaleId })
+        .select({ id: sales.id, restatesSaleId: sales.restatesSaleId })
         .from(sales)
-        .where(sql`${sales.id} = ${correction}`),
+        .where(sql`${sales.correctsSaleId} = ${saleId}`),
     );
     expect(filed).toEqual({ restatesSaleId: null });
 

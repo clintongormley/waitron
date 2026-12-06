@@ -2,7 +2,7 @@
 
 **2026-11-28, corrections by substitution:** The owner decided how Waitron corrects an invoice ([design](../superpowers/specs/2026-11-28-corrections-by-substitution-design.md)). A correction that leaves an invoice above zero becomes a corrective by substitution naming the latest version, one that takes it to zero stays by differences, and a full invoice for a past ticket credits the ticket with a negative F2 and issues an F1, with no F3. None of it is built yet: today Waitron still corrects by differences, except Q37's replacement of a refused ticket. Question 15 of the [meeting sheet](2026-11-19-adviser-meeting.md) asks the adviser to confirm it and carries Q64, reworded. Q5(d), Q17, Q31, Q64 and Q65 carry dated banners; the question texts below are unchanged. No enquiry has been sent.
 
-**2026-12-05:** receipts are now corrected by substitution when something is left to pay, except in the cases question 15 of the [meeting sheet](2026-11-19-adviser-meeting.md) lists under "Added on 5 December" (A1642 PR 3); full invoices still by differences until PR 4.
+**2026-12-05:** receipts are now corrected by substitution when something is left to pay, except in the cases question 15 of the [meeting sheet](2026-11-19-adviser-meeting.md) lists under "Added on 5 December" (A1642 PR 3), and full invoices too, as an R1, since A1642 PR 4.
 
 **2026-11-18, answers:** The owner answered the [meeting sheet](2026-11-19-adviser-meeting.md)'s questions, S18 and S19 among them; the answers are the owner's own, quoted under each question there with a summary in its header, and the adviser will come back with more details. Several are still to be confirmed.
 
@@ -3014,7 +3014,7 @@ This records a question; no enquiry has been sent.
 
 _2026-11-28: decided; not to be sent as written. The 2026-10-09 research found the method is the business's choice and repeated corrections are allowed ([verifactu-findings.md](verifactu-findings.md) §17). The owner chose substitution for a correction that leaves the invoice above zero, each naming the latest version, and differences for one that takes it to zero ([design](../superpowers/specs/2026-11-28-corrections-by-substitution-design.md), D1 to D3). Not built yet. Question 15 of the [meeting sheet](2026-11-19-adviser-meeting.md) asks the adviser to confirm._
 
-_2026-12-05: receipts are now corrected by substitution when something is left to pay, except in the cases question 15 of the [meeting sheet](2026-11-19-adviser-meeting.md) lists under "Added on 5 December" (A1642 PR 3); full invoices still by differences until PR 4._
+_2026-12-05: receipts are now corrected by substitution when something is left to pay, except in the cases question 15 of the [meeting sheet](2026-11-19-adviser-meeting.md) lists under "Added on 5 December" (A1642 PR 3), and full invoices too, as an R1, since A1642 PR 4._
 
 **Why it matters.** The fiscal core can file a corrective invoice (R5) against a simplified invoice
 (`recordCorrection`, `packages/core/src/record-correction.ts`). The Veri\*Factu backend files it
@@ -4209,7 +4209,7 @@ refund.
 
 _2026-11-28: under the owner's decisions of that day ([design](../superpowers/specs/2026-11-28-corrections-by-substitution-design.md), D1 and D3), still to be built, a refund that leaves the receipt above zero, like Q64's 5.00, is a corrective by substitution, not by difference; one that gives everything back stays by difference. (b)'s interim state is otherwise unchanged, and Q64's reworded form is in question 15 of the [meeting sheet](2026-11-19-adviser-meeting.md)._
 
-_2026-12-05: receipts are now corrected by substitution when something is left to pay, except in the cases question 15 of the [meeting sheet](2026-11-19-adviser-meeting.md) lists under "Added on 5 December" (A1642 PR 3); full invoices still by differences until PR 4._
+_2026-12-05: receipts are now corrected by substitution when something is left to pay, except in the cases question 15 of the [meeting sheet](2026-11-19-adviser-meeting.md) lists under "Added on 5 December" (A1642 PR 3), and full invoices too, as an R1, since A1642 PR 4._
 
 _2026-11-28, A1619 part 2: the date fix now goes through after a refund, and the guide no longer says to send it first, so (b)'s interim state has ended._
 

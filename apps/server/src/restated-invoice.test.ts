@@ -6,10 +6,7 @@ import {
   recordReplacement,
   recordSale,
 } from "@waitron/core";
-import {
-  seedFullInvoiceRestatement,
-  seedReceiptCorrectionByDifferences,
-} from "@waitron/core/test/seeded-corrections.js";
+import { seedReceiptCorrectionByDifferences } from "@waitron/core/test/seeded-corrections.js";
 import type { RecordSaleLine } from "@waitron/core";
 import {
   allocateInvoiceNumber,
@@ -133,8 +130,7 @@ async function signedIn(tx: Transaction) {
 /**
  * Gives `gross` back on `lineIds` of `saleId` with the lines and split the give-back flow files
  * (`fileCorrectionIn`, `invoice-corrections.ts`): core's preview of the selection, filed as a
- * restatement, seeded on a full invoice (`seedFullInvoiceRestatement`); with `byDifferences`, a
- * receipt's seeded by differences.
+ * restatement; with `byDifferences`, seeded by differences.
  */
 async function giveBack(
   saleId: SaleId,
@@ -153,11 +149,7 @@ async function giveBack(
     );
     const full = preview.fullInvoice === true;
     const session = await signedIn(tx);
-    const file = full
-      ? seedFullInvoiceRestatement
-      : byDifferences
-        ? seedReceiptCorrectionByDifferences
-        : recordCorrection;
+    const file = byDifferences ? seedReceiptCorrectionByDifferences : recordCorrection;
     const { saleId: corrective } = await file(tx, v.backend, {
       operationDescription: "Restaurant service",
       origin: v.cfg.origin,
@@ -193,7 +185,7 @@ async function giveBackInCash(saleId: SaleId, gross: string, lineIds: string[]):
 }
 
 /** A restatement of `saleId` filing `lines` as given, its VAT split derived from them, through
- * core's writer, seeded on a full invoice: goodwill when they name no invoice line. */
+ * core's writer: goodwill when they name no invoice line. */
 async function goodwill(saleId: SaleId, total: string, lines: RecordSaleLine[]): Promise<SaleId> {
   return withTransaction(v.db, async (tx) => {
     const session = await signedIn(tx);
@@ -202,22 +194,18 @@ async function goodwill(saleId: SaleId, total: string, lines: RecordSaleLine[]):
       .from(sales)
       .where(eq(sales.id, saleId));
     const full = invoice!.customer !== null;
-    const { saleId: corrective } = await (full ? seedFullInvoiceRestatement : recordCorrection)(
-      tx,
-      v.backend,
-      {
-        operationDescription: "Restaurant service",
-        origin: v.cfg.origin,
-        nodeId: v.cfg.nodeId,
-        seriesId: await correctiveSeries(tx, full),
-        ...(full && { fullInvoice: true as const }),
-        correctsSaleId: saleId,
-        total,
-        lines,
-        clock: v.clock,
-        authz: { sessionId: session.id },
-      },
-    );
+    const { saleId: corrective } = await recordCorrection(tx, v.backend, {
+      operationDescription: "Restaurant service",
+      origin: v.cfg.origin,
+      nodeId: v.cfg.nodeId,
+      seriesId: await correctiveSeries(tx, full),
+      ...(full && { fullInvoice: true as const }),
+      correctsSaleId: saleId,
+      total,
+      lines,
+      clock: v.clock,
+      authz: { sessionId: session.id },
+    });
     return corrective;
   });
 }

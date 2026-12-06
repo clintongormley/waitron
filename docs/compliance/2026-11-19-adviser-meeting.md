@@ -175,6 +175,8 @@ Whether covered dishes may also be left off a full invoice: "it can, confirmed" 
 
   > **2026-11-28:** "by differences" here describes what Waitron does today. Under the owner's decision of 28 November, still to be built, money given back that leaves the full invoice above zero will be filed as an R1 by substitution, carrying the corrected figures and the figures it replaces; money given back that takes it to zero stays by differences (question 15). Whether R1 is right for both causes is still the question here.
 
+  > **2026-12-05:** built: money given back that leaves a full invoice above zero is now filed as an R1 by substitution, except in the cases listed under question 15's "Added on 5 December" (A1642 PR 4); to zero it stays by differences.
+
 **The owner's answers, 18 November 2026** (quoted as written; the adviser will come back with more details):
 
 - A table given its meal free: "The question is is it for autoconsumo. So you invite an instagrammer to eat for free, or you reward a loyal customer, or you give somebody a free meal because they had a bad experience, and all of that could be considered marketing, not autoconsumo, ie something that helps your business. Feeding your employee is also not autoconsumo. However, inviting somebody in exchange for services would be considered autoconsumo and would attract VAT. Saying that our margin is 30% so our cost is 70% gives you a basis for working out the VAT to invoice. However, if it isn't autoconsumo, then theoretically you shouldn't get the VAT back on the raw ingredients! This is way too complex for us to handle automatically in Waitron, instead this should be part of some report that we make available to the accountant to decide what to do."
@@ -315,7 +317,7 @@ Open: which records need ten years.
 
   > **2026-11-28:** two things here change under the owner's decisions of 28 November, once they are built (question 15). Money given back that leaves the ticket above zero will be filed by substitution: in the first example above, the corrective carries what is left, €5.00 at 10% and €2.00 at 21%, and states the figures it replaces, instead of −€5.00 and −€2.00. How the money is shared between the items does not change. And no ticket will be replaced by a full invoice through an F3: a receipt made into a full invoice is credited with a negative ticket record (F2) and an ordinary full invoice (F1) is issued, and money given back after that goes through a corrective of the full invoice.
 
-  > **2026-12-05:** receipts are now corrected by substitution when something is left to pay, except in the cases listed under question 15's "Added on 5 December" (A1642 PR 3); full invoices still by differences until PR 4.
+  > **2026-12-05:** receipts are now corrected by substitution when something is left to pay, except in the cases listed under question 15's "Added on 5 December" (A1642 PR 3), and full invoices too, as an R1, since A1642 PR 4.
 
   > **2026-12-06 (A1885 Task B1):** for a part payment, only where question 13's note says.
 
@@ -325,7 +327,7 @@ Today Waitron corrects an issued invoice by differences: the corrective invoice 
 
 > **2026-12-01:** a full invoice the tax agency refused as dated in the future is now replaced too, by an R4 by substitution (question 17).
 
-> **2026-12-05:** receipts are now corrected by substitution when something is left to pay, except in the cases listed under question 15's "Added on 5 December" (A1642 PR 3); full invoices still by differences until PR 4.
+> **2026-12-05:** receipts are now corrected by substitution when something is left to pay, except in the cases listed under question 15's "Added on 5 December" (A1642 PR 3), and full invoices too, as an R1, since A1642 PR 4.
 
 Unless an example names the document it starts from, it starts from one ticket, S/101 of 20 March: 1 beer at €3.00 and 2 portions of chips at €6.00, €9.00 at 10% (base €8.18, VAT €0.82). Where a full invoice is involved, the customer is Acme SL (NIF B12345674). Documents are numbered in the default series: S for tickets, F for full invoices, SR for ticket correctives and FR for full-invoice correctives. Each example lists the documents Waitron issues, in order, one line each: number, type, issue date, total with base and VAT, the document it names and, for a substitution, the figures it states as replaced. A date of operation is shown only where it differs from the issue date.
 
@@ -536,6 +538,8 @@ Nota: ____
 
   > **28-11-2026:** «por diferencias» describe lo que hace Waitron hoy. Según la decisión del propietario del 28 de noviembre, aún por construir, una devolución que deje la factura completa por encima de cero se registrará como R1 por sustitución, con los importes corregidos y los importes que sustituye; una devolución que la deje a cero sigue siendo por diferencias (pregunta 15). Sigue abierta la pregunta de si la R1 es correcta en ambos casos.
 
+  > **05-12-2026:** hecho: una devolución que deje una factura completa por encima de cero se registra ahora como R1 por sustitución, salvo en los casos que enumera el punto «Añadido el 5 de diciembre» de la pregunta 15 (A1642 PR 4); si la deja a cero, sigue por diferencias.
+
 Nota: ____
 
 **7. Propinas**
@@ -646,7 +650,7 @@ Nota: ____
 
   > **28-11-2026:** dos cosas de este punto cambian según las decisiones del propietario del 28 de noviembre, cuando se construyan (pregunta 15). Una devolución que deje el tique por encima de cero se registrará por sustitución: en el primer ejemplo, la rectificativa recoge lo que queda, 5,00 € al 10 % y 2,00 € al 21 %, e indica los importes que sustituye, en lugar de −5,00 € y −2,00 €. El reparto del dinero entre los productos no cambia. Y ningún tique se sustituirá por una factura completa mediante una F3: un tique que pasa a factura completa se abona con un registro negativo de tique (F2) y se expide una factura completa ordinaria (F1), y una devolución posterior pasa por una rectificativa de la factura completa.
 
-  > **05-12-2026:** los tiques ya se rectifican por sustitución cuando queda algo por pagar, salvo en los casos que enumera el punto «Añadido el 5 de diciembre» de la pregunta 15 (A1642 PR 3); las facturas completas siguen por diferencias hasta el PR 4.
+  > **05-12-2026:** los tiques ya se rectifican por sustitución cuando queda algo por pagar, salvo en los casos que enumera el punto «Añadido el 5 de diciembre» de la pregunta 15 (A1642 PR 3), y también las facturas completas, como R1, desde el A1642 PR 4.
 
 Nota: ____
 
@@ -656,7 +660,7 @@ Hoy Waitron rectifica una factura ya expedida por diferencias: la rectificativa 
 
 > **01-12-2026:** una factura completa que la Agencia Tributaria rechazó por tener fecha futura ahora también se sustituye, mediante una R4 por sustitución (pregunta 17).
 
-> **05-12-2026:** los tiques ya se rectifican por sustitución cuando queda algo por pagar, salvo en los casos que enumera el punto «Añadido el 5 de diciembre» de la pregunta 15 (A1642 PR 3); las facturas completas siguen por diferencias hasta el PR 4.
+> **05-12-2026:** los tiques ya se rectifican por sustitución cuando queda algo por pagar, salvo en los casos que enumera el punto «Añadido el 5 de diciembre» de la pregunta 15 (A1642 PR 3), y también las facturas completas, como R1, desde el A1642 PR 4.
 
 Salvo que un ejemplo indique el documento del que parte, parte de un mismo tique, S/101 del 20 de marzo: 1 cerveza a 3,00 € y 2 raciones de patatas a 6,00 €, 9,00 € al 10 % (base 8,18 €, cuota 0,82 €). Cuando interviene una factura completa, el cliente es Acme SL (NIF B12345674). Los documentos se numeran en las series por defecto: S para los tiques, F para las facturas completas, SR para las rectificativas de tiques y FR para las rectificativas de facturas completas. Cada ejemplo enumera, en orden y uno por línea, los documentos que expide Waitron: número, tipo, fecha de expedición, total con base y cuota, el documento que identifica y, en una sustitución, los importes que indica como sustituidos. La fecha de operación solo se indica cuando difiere de la fecha de expedición.
 

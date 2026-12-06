@@ -27,7 +27,7 @@ import { mountPaymentsApi } from "./payments-api.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import { inTx, provisionBillVenue, send, type BillVenue } from "./testing/bill-venue.js";
 import * as fixture from "./testing/full-invoice-give-back.js";
-import { ask, r1, type Part } from "./testing/full-invoice-give-back.js";
+import { ask, r1, restatedR1, type Part } from "./testing/full-invoice-give-back.js";
 import { takeOver } from "./testing/taken-over.js";
 import { clockAt } from "./testing/deferred-close-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -163,7 +163,7 @@ describe("a corrective full invoice is filed by whatever finishes the money", ()
     providerMadeIt(refundId);
     await recoverTenderRefunds(refundDeps());
     expect(refundStates(saleId)).toEqual([{ applied: 1000, state: "completed" }]);
-    expect(correctivesOf(saleId)).toEqual([r1(-1000)]);
+    expect(correctivesOf(saleId)).toEqual([restatedR1(-1000)]);
     expect(await correctionOf(correctionId)).toMatchObject({ state: "filed" });
   });
 
@@ -206,7 +206,7 @@ describe("a corrective full invoice is filed by whatever finishes the money", ()
     expect(correctivesOf(saleId)).toEqual([]);
 
     await sweep();
-    expect(correctivesOf(saleId)).toEqual([r1(-2500)]);
+    expect(correctivesOf(saleId)).toEqual([restatedR1(-2500)]);
     expect(await correctionOf(correctionId)).toMatchObject({ state: "filed" });
   });
 
@@ -223,7 +223,7 @@ describe("a corrective full invoice is filed by whatever finishes the money", ()
     expect(retried.json).toMatchObject({ state: "completed" });
     expect(correctivesOf(saleId)).toEqual([]);
     await sweep();
-    expect(correctivesOf(saleId)).toEqual([r1(-1000)]);
+    expect(correctivesOf(saleId)).toEqual([restatedR1(-1000)]);
   });
 
   it("settles the leg on the dashboard's resolve, filing nothing; the sweep files one R1", async () => {
@@ -239,7 +239,7 @@ describe("a corrective full invoice is filed by whatever finishes the money", ()
     expect(resolved).toEqual({ status: 200, json: { outcome: "completed" } });
     expect(correctivesOf(saleId)).toEqual([]);
     await sweep();
-    expect(correctivesOf(saleId)).toEqual([r1(-1000)]);
+    expect(correctivesOf(saleId)).toEqual([restatedR1(-1000)]);
   });
 
   it("files an R1 against a full invoice's replacement (an R4 by replacement)", async () => {
@@ -265,7 +265,7 @@ describe("a corrective full invoice is filed by whatever finishes the money", ()
     expect(correctivesOf(saleId)).toEqual([r4(3700)]);
 
     await giveBack(saleId, goodwill("10.00"));
-    expect(correctivesOf(replacementId)).toEqual([r1(-1000)]);
+    expect(correctivesOf(replacementId)).toEqual([restatedR1(-1000)]);
     expect(correctivesOf(saleId)).toEqual([r4(3700)]);
   });
 });
@@ -292,7 +292,7 @@ describe("a full invoice another box issued", () => {
     const later = venue.appWith({ clock: clockAt(Date.now() + 3 * 86_400_000) });
     const { correctionId } = await giveBack(saleId, goodwill("10.00"), later);
 
-    expect(correctivesOf(saleId)).toEqual([r1(-1000)]);
+    expect(correctivesOf(saleId)).toEqual([restatedR1(-1000)]);
     expect(await correctionOf(correctionId)).toMatchObject({ state: "filed" });
     const days = await filedOnChainOf(correctionId, box, saleId);
     expect(days.issuedOn).not.toBe(days.originalIssuedOn);
@@ -305,7 +305,7 @@ describe("a full invoice another box issued", () => {
     await recoverTenderRefunds(refundDeps());
 
     expect(refundStates(saleId)).toEqual([{ applied: 1000, state: "completed" }]);
-    expect(correctivesOf(saleId)).toEqual([r1(-1000)]);
+    expect(correctivesOf(saleId)).toEqual([restatedR1(-1000)]);
     expect(await correctionOf(correctionId)).toMatchObject({ state: "filed" });
     await filedOnChainOf(correctionId, box, saleId);
     expect(
@@ -325,7 +325,7 @@ describe("a correction on a full invoice AEAT refused with no fix on offer", () 
     await recoverTenderRefunds(refundDeps());
 
     expect(refundStates(saleId)).toEqual([{ applied: 1000, state: "completed" }]);
-    expect(correctivesOf(saleId)).toEqual([r1(-1000)]);
+    expect(correctivesOf(saleId)).toEqual([restatedR1(-1000)]);
     expect(await correctionOf(correctionId)).toMatchObject({ state: "filed" });
     expect(
       await venue.db

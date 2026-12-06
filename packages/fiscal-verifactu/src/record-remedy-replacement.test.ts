@@ -774,6 +774,100 @@ it("replaces an original that already has a partial refund at its whole amount, 
   );
 });
 
+it("replaces a full invoice a give-back restated at the original's figures with nothing rectified, and files the next give-back by differences naming the replacement", async () => {
+  const original = await refusedOriginal(undefined, { customer: CUSTOMER });
+  const giveBack = (total: string, name: string, unitPrice: string) =>
+    withTransaction(suite.db, (tx) =>
+      recordCorrection(tx, backend(), {
+        origin: jobOrigin("operator_script"),
+        nodeId: node.nodeId,
+        seriesId: seriesId(fullCorrectiveId),
+        correctsSaleId: brandSaleId(original.saleId),
+        fullInvoice: true,
+        total,
+        operationDescription: "Give-back",
+        lines: [
+          {
+            lineNo: 1,
+            name,
+            descriptions: { en: name },
+            quantity: "-1",
+            unitPrice,
+            vatRate: "21.00",
+            lineTotal: `-${unitPrice}`,
+          },
+        ],
+        authz: { managementSessionId: token },
+        clock: generation.clock,
+      }),
+    );
+  const restated = await giveBack("-6.05", "Coffee", "5.00");
+  const before = await snapshot();
+  const refused = before.records.find((row) => row.id === original.registroId)!;
+  const naming = (numSerieFactura: string) => ({
+    IDFacturaRectificada: [
+      {
+        IDEmisorFactura: refused.idEmisorFactura,
+        NumSerieFactura: numSerieFactura,
+        FechaExpedicionFactura: "01-03-2026",
+      },
+    ],
+  });
+  const restatement = before.records.find((row) => row.id === restated.fiscal.recordId)!;
+  expect(restatement).toMatchObject({
+    tipoFactura: "R1",
+    tipoRectificativa: "S",
+    numSerieFactura: "RF/1",
+    importeTotal: "6.05",
+    importeRectificacion: { BaseRectificada: "10.00", CuotaRectificada: "2.10" },
+    facturasRectificadas: naming(refused.numSerieFactura),
+  });
+
+  const res = await send({
+    ...body,
+    caseRegistroId: original.caseRegistroId,
+    registroId: original.registroId,
+  });
+  expect(res.status).toBe(200);
+  const result = (await res.json()) as { saleId: string; registroId: string };
+  const after = await snapshot();
+  expect(after.records).toHaveLength(before.records.length + 1);
+  expect(after.records.find((row) => row.id === restatement.id)).toEqual(restatement);
+  // AEAT never counted the refused F1: the restatement adds 6.05 - 12.10 and the replacement
+  // 12.10 - 0.00, so, if AEAT accepted the restatement, it holds the restated 6.05.
+  expect(after.records.at(-1)).toMatchObject({
+    id: result.registroId,
+    tipoFactura: "R4",
+    tipoRectificativa: "S",
+    numSerieFactura: "RF/2",
+    importeTotal: "12.10",
+    cuotaTotal: "2.10",
+    importeRectificacion: { BaseRectificada: "0.00", CuotaRectificada: "0.00" },
+    destinatarios: refused.destinatarios,
+    facturasRectificadas: naming(refused.numSerieFactura),
+  });
+
+  const later = await giveBack("-1.21", "Goodwill", "1.00");
+  const filed = (await snapshot()).records.find((row) => row.id === later.fiscal.recordId)!;
+  expect(filed).toMatchObject({
+    tipoFactura: "R1",
+    tipoRectificativa: "I",
+    numSerieFactura: "RF/3",
+    importeTotal: "-1.21",
+    importeRectificacion: null,
+    destinatarios: refused.destinatarios,
+    facturasRectificadas: naming("RF/2"),
+  });
+  // 6.05 - 1.21 left, as AEAT counts it: a give-back of more is refused.
+  await expect(giveBack("-6.05", "Coffee", "5.00")).rejects.toMatchObject({
+    code: "sale.correction_exceeds_total",
+    params: { remaining: "4.84", correction: "-6.05" },
+  });
+  expect((await withTransaction(suite.db, (tx) => verifyChain(tx, node.nodeId))).issues).toEqual(
+    [],
+  );
+});
+
 it("refuses when this node has no live corrective series", async () => {
   await suite.db
     .update(invoiceSeries)

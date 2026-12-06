@@ -1,82 +1,15 @@
-import { eq } from "drizzle-orm";
 import { sales } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
-import { decimalToCents, localCalendarDate } from "@waitron/shared";
 import type { CorrectionRequest, FiscalBackend } from "@waitron/fiscal";
-import { latestVersionOf } from "../src/correction-target.js";
 import { recordCorrection, type RecordCorrectionInput } from "../src/record-correction.js";
-import {
-  figuresOfVersion,
-  restate,
-  storedFigures,
-  type Figures,
-  type StoredSplit,
-} from "../src/restatement-figures.js";
 
 type SaleRow = typeof sales.$inferInsert;
 
 /**
- * Seeds a restatement of a full invoice, which recordCorrection files by differences: `input`, a partial correction with `fullInvoice`, goes through recordCorrection, while
- * its corrective's row is stored, as a receipt's restatement is, naming the invoice's latest
- * version with the restated figures (and the invoice's day of operation when that is an earlier
- * day), and `backend` is told the restatement.
- */
-export async function seedFullInvoiceRestatement(
-  tx: Transaction,
-  backend: FiscalBackend,
-  input: RecordCorrectionInput,
-): ReturnType<typeof recordCorrection> {
-  const latest = await latestVersionOf(tx, input.correctsSaleId);
-  const replaced = await figuresOfVersion(tx, latest);
-  const [invoice] = await tx
-    .select({
-      supplyDay: sales.supplyDay,
-      issuedAt: sales.issuedAt,
-      issuedOffsetMinutes: sales.issuedOffsetMinutes,
-    })
-    .from(sales)
-    .where(eq(sales.id, input.correctsSaleId));
-  const operationDay =
-    invoice!.supplyDay ??
-    localCalendarDate(new Date(invoice!.issuedAt), invoice!.issuedOffsetMinutes);
-  let filed: { restated: Figures; supplyDay: string | null } | undefined;
-  return recordCorrectionRewritten(
-    tx,
-    backend,
-    input,
-    (row) => {
-      const restated = restate(
-        replaced,
-        storedFigures({ total: row.total, vatBreakdown: row.vatBreakdown as StoredSplit }),
-      );
-      const supplyDay =
-        operationDay < localCalendarDate(new Date(row.issuedAt), row.issuedOffsetMinutes)
-          ? operationDay
-          : null;
-      filed = { restated, supplyDay };
-      return {
-        ...row,
-        restatesSaleId: latest,
-        restatedTotal: decimalToCents(restated.total),
-        restatedVatBreakdown: restated.vatBreakdown,
-        supplyDay,
-      };
-    },
-    (correction) => ({
-      correctsSaleId: correction.correctsSaleId,
-      reason: correction.reason,
-      rectifiesSaleId: latest,
-      restatement: { replaced, restated: filed!.restated },
-      ...(filed!.supplyDay !== null && { operationDate: filed!.supplyDay }),
-    }),
-  );
-}
-
-/**
- * Seeds a correction by differences of a receipt, which recordCorrection files as a restatement
- * while the receipt holds none: `input` goes through recordCorrection, while its corrective's row
- * is stored restating nothing and `backend` is told no restatement, so a later correction of the
- * receipt files by differences too.
+ * Seeds a correction by differences of a receipt or, with `fullInvoice`, a full invoice, which
+ * recordCorrection files as a restatement while the invoice holds none: `input` goes through
+ * recordCorrection, while its corrective's row is stored restating nothing and `backend` is told
+ * no restatement, so a later correction of the invoice files by differences too.
  */
 export function seedReceiptCorrectionByDifferences(
   tx: Transaction,

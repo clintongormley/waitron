@@ -48,6 +48,7 @@ import {
   setReceiptContact,
 } from "./testing/full-invoice-give-back.js";
 import { listInvoicePrinter } from "./testing/invoice-printer.js";
+import { storedAndFiledFigures } from "./testing/stored-and-filed-figures.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import "./errors.js";
 
@@ -454,9 +455,24 @@ describe("an own-receipt payment on a bill set for a full invoice", () => {
       customer: CUSTOMER_TAX_ID,
       purpose: "full_corrective",
     });
-    const [filed] = filedInvoicesOf(venue().db, r1, new Date());
-    expect(filed).toMatchObject({ kind: "R1", errors: [] });
-    expect(recordBreakdown(r1)).toEqual([["10.00", "-9.09", "-0.91"]]);
+    // The advance's 30.00 at 10% is 27.27 and 2.73; less the 10.00 (9.09 and 0.91) given back,
+    // the R1 restates it at 20.00, 18.18 and 1.82.
+    expect(await storedAndFiledFigures(venue().db, r1)).toEqual({
+      stored: {
+        total: -1000,
+        vatBreakdown: [{ rate: "10.00", base: "-9.09", tax: "-0.91" }],
+        restatedTotal: 2000,
+        restatedVatBreakdown: [{ rate: "10.00", base: "18.18", tax: "1.82" }],
+      },
+      filed: {
+        kind: "R1",
+        correctionKind: "S",
+        total: "20.00",
+        breakdown: [["10.00", "18.18", "1.82"]],
+        rectification: { base: "27.27", vat: "2.73" },
+        errors: [],
+      },
+    });
 
     const invoice = await payRest(billId, "100.00");
 

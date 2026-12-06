@@ -27,7 +27,7 @@ import { readTransactionReceipt } from "./transaction-receipt.js";
 import { readOrderRevision } from "./working-order-context.js";
 import { BAR_SOL, fullInvoice } from "./testing/bill-invoice-fixture.js";
 import { GIVE_AWAY_REASON, reasonIdOf } from "./testing/cancel-line.js";
-import { giveBackCash } from "./testing/invoice-correction.js";
+import { giveBackCash, seedFullInvoiceCorrection } from "./testing/invoice-correction.js";
 import { addTabRound } from "./testing/order-writer-fixture.js";
 import {
   cashContribution,
@@ -153,6 +153,15 @@ async function filedOf(tabId: string) {
 
 const giveBack = async (saleId: SaleId, gross: string, lineIds?: string[]) =>
   (await giveBackCash(venue, saleId, gross, lineIds)).correction.correctiveSaleId!;
+
+/** Files 0.01 back off the full invoice `saleId`'s line `lineId` by differences, so its later
+ * give-backs file by differences too, printing the corrective's own rows; one leaving it above
+ * zero on an invoice holding no correction by differences would restate it instead. */
+const heldByDifferences = (saleId: string, lineId: string) =>
+  seedFullInvoiceCorrection(venue, brandSaleId(saleId), "0.01", {
+    sessionId: venue.operator.sessionId,
+    lineIds: [lineId],
+  });
 
 /** The corrective's rows given back in part, by name, as the receipt and the emailed document carry them. */
 async function inPart(correctiveId: string) {
@@ -281,9 +290,14 @@ describe("whole dishes given back from a full invoice's row of three burgers at 
     expect(filed.rows[0]).toMatchObject({ quantity: 3000, lineGross: 3600, unitPrice: 1091 });
     return filed;
   };
+  const heldBurgers = async () => {
+    const filed = await threeBurgers();
+    await heldByDifferences(filed.saleId, filed.rows[0]!.id);
+    return filed;
+  };
 
   it("discounts the cost of one burger at the burger's price", async () => {
-    const { saleId, rows } = await threeBurgers();
+    const { saleId, rows } = await heldBurgers();
     const correctiveId = await giveBack(saleId, "12.00", [rows[0]!.id]);
     expect(await inPart(correctiveId)).toEqual(both(["Burger"]));
     expect(await printedRow(correctiveId)).toEqual(
@@ -292,7 +306,7 @@ describe("whole dishes given back from a full invoice's row of three burgers at 
   });
 
   it("discounts the cost of two burgers at the burger's price", async () => {
-    const { saleId, rows } = await threeBurgers();
+    const { saleId, rows } = await heldBurgers();
     const correctiveId = await giveBack(saleId, "24.00", [rows[0]!.id]);
     expect(await printedRow(correctiveId)).toEqual(
       onBoth({ quantity: "-3", unitPrice: "10.91", inPart: true }),
@@ -308,14 +322,14 @@ describe("whole dishes given back from a full invoice's row of three burgers at 
   });
 
   it("as half of one burger's money is in part", async () => {
-    const { saleId, rows } = await threeBurgers();
+    const { saleId, rows } = await heldBurgers();
     const correctiveId = await giveBack(saleId, "6.00", [rows[0]!.id]);
     expect(await inPart(correctiveId)).toEqual(both(["Burger"]));
     expect((await printedRow(correctiveId)).receipt.inPart).toBe(true);
   });
 
   it("as one burger and a cent is in part", async () => {
-    const { saleId, rows } = await threeBurgers();
+    const { saleId, rows } = await heldBurgers();
     const correctiveId = await giveBack(saleId, "12.01", [rows[0]!.id]);
     expect(await inPart(correctiveId)).toEqual(both(["Burger"]));
   });
@@ -366,6 +380,7 @@ describe("dishes given back from a full invoice's row of three burgers whose mon
     expect(burgers).toMatchObject({ quantity: 3000, listGross: 3600 });
     expect(burgers.lineGross! % 3).toBe(0);
     expect(burgers.lineGross).toBeLessThan(3600);
+    await heldByDifferences(filed.saleId, burgers.id);
     return { saleId: filed.saleId, burgers };
   };
 
@@ -410,6 +425,7 @@ describe("dishes given back from a row of several whose money moved, in other wa
       unitPrice: 1091,
       vatRate: 1000,
     });
+    await heldByDifferences(saleId, burgers.id);
     const correctiveId = await giveBack(saleId, "35.99", [burgers.id]);
     expect(await inPart(correctiveId)).toEqual(both(["Burger"]));
   });
@@ -429,6 +445,7 @@ describe("dishes given back from a row of several whose money moved, in other wa
       unitPrice: 79,
       vatRate: 2100,
     });
+    await heldByDifferences(saleId, lemonades.id);
     const correctiveId = await giveBack(saleId, "0.96", [lemonades.id]);
     expect(await inPart(correctiveId)).toEqual(both(["Lemonade"]));
   });
@@ -443,6 +460,7 @@ describe("dishes given back from a row of several whose money moved, in other wa
     await cashContribution(venue, bill.tabId, "32.40");
     const { saleId, rows } = await filedOf(bill.tabId);
     expect(rows[0]).toMatchObject({ quantity: 3000, lineGross: 3240, unitPrice: 982 });
+    await heldByDifferences(saleId, rows[0]!.id);
     const correctiveId = await giveBack(saleId, "10.80", [rows[0]!.id]);
     const line = { quantity: "-3", unitPrice: "9.82", amount: "-9.82", inPart: true };
     expect(await printedFigures(correctiveId)).toEqual({ receipt: [line], emailed: [line] });
@@ -476,7 +494,11 @@ describe("dishes given back from a row of several whose money moved, in other wa
         unitPrice: 1095,
         vatRate: 1000,
       });
-      return { saleId: filed.saleId, chops };
+      // The cress takes the cent that holds the invoice to differences: one off the chops would
+      // move their filed base.
+      const cress = filed.rows.find((row) => row.name === "Cress")!;
+      expect(cress.lineGross).toBe(3);
+      return { saleId: filed.saleId, chops, cress };
     };
     const one = await threeChops();
     const original = await printedFigures(one.saleId);
@@ -486,10 +508,12 @@ describe("dishes given back from a row of several whose money moved, in other wa
       amount: "32.84",
       inPart: false,
     });
+    await heldByDifferences(one.saleId, one.cress.id);
     const oneBack = await giveBack(one.saleId, "12.04", [one.chops.id]);
     const minusOne = { quantity: "-3", unitPrice: "10.95", amount: "-10.95", inPart: true };
     expect(await printedFigures(oneBack)).toEqual({ receipt: [minusOne], emailed: [minusOne] });
     const two = await threeChops();
+    await heldByDifferences(two.saleId, two.cress.id);
     const twoBack = await giveBack(two.saleId, "24.08", [two.chops.id]);
     // One cent from 2 × 10.95, as the original row prints 3 × 10.95 as 32.84.
     const minusTwo = { quantity: "-3", unitPrice: "10.95", amount: "-21.89", inPart: true };
@@ -511,13 +535,15 @@ describe("a dish on its own row given back whole", () => {
 });
 
 describe("a corrective row given back", () => {
-  // On full invoices, which file by differences, so both copies print the corrective's own rows: a
-  // receipt left above zero is restated, and its roll prints the whole bill instead.
+  // On full invoices holding a correction by differences, which file by differences too, so both
+  // copies print the corrective's own rows: a receipt left above zero is restated, and its roll
+  // prints the whole bill instead.
   it("as 6.82 of a paella of one is in part", async () => {
     const { saleId, rows } = await paidFullInvoice(
       [{ menuItemId: venue.item("Paella"), quantity: "1" }],
       "20.00",
     );
+    await heldByDifferences(saleId, rows[0]!.id);
     expect(await inPart(await giveBack(saleId, "6.82", [rows[0]!.id]))).toEqual(both(["Paella"]));
   });
 
@@ -527,6 +553,7 @@ describe("a corrective row given back", () => {
       "36.00",
     );
     expect(rows[0]).toMatchObject({ quantity: 3000, lineGross: 3600 });
+    await heldByDifferences(saleId, rows[0]!.id);
     const correctiveId = await giveBack(saleId, "12.00", [rows[0]!.id]);
     expect(await inPart(correctiveId)).toEqual(both(["Burger"]));
     // A full invoice prints each row's price before VAT: 12.00 at 10%.
@@ -536,10 +563,17 @@ describe("a corrective row given back", () => {
   });
 
   it("as two halves of one paella is in part, each time", async () => {
+    // The burger takes the cent that holds the invoice to differences, so the paella's two halves
+    // still add up to all of it.
     const { saleId, rows } = await paidFullInvoice(
-      [{ menuItemId: venue.item("Paella"), quantity: "1" }],
-      "20.00",
+      [
+        { menuItemId: venue.item("Paella"), quantity: "1" },
+        { menuItemId: venue.item("Burger"), quantity: "1" },
+      ],
+      "32.00",
     );
+    expect(rows.map((row) => row.name)).toEqual(["Paella", "Burger"]);
+    await heldByDifferences(saleId, rows[1]!.id);
     const first = await giveBack(saleId, "10.00", [rows[0]!.id]);
     const second = await giveBack(saleId, "10.00", [rows[0]!.id]);
     expect(await inPart(first)).toEqual(both(["Paella"]));
@@ -561,6 +595,7 @@ describe("a corrective row given back", () => {
       "10.40",
     );
     expect(rows[0]).toMatchObject({ quantity: 2000, lineGross: 1040 });
+    await heldByDifferences(saleId, rows[0]!.id);
     expect(await inPart(await giveBack(saleId, "5.20", [rows[0]!.id]))).toEqual(both(["Cheese"]));
   });
 
@@ -571,6 +606,7 @@ describe("a corrective row given back", () => {
     const { saleId, rows } = await filedOf(bill.tabId);
     const lemonade = rows.find((row) => row.name === "Lemonade")!;
     expect(lemonade).toMatchObject({ lineGross: 192, setMenuPart: 192 });
+    await heldByDifferences(saleId, rows.find((row) => row.name === "Hake")!.id);
     const correctiveId = await giveBack(saleId, "1.92", [lemonade.id]);
     const [row] = await venue.db
       .select({ lineGross: saleLines.lineGross, correctsLineId: saleLines.correctsLineId })
@@ -591,7 +627,8 @@ describe("a corrective row given back", () => {
     );
     await fullInvoice(venue, bill.tabId, BAR_SOL);
     await cashContribution(venue, bill.tabId, "37.00");
-    const { saleId } = await filedOf(bill.tabId);
+    const { saleId, rows } = await filedOf(bill.tabId);
+    await heldByDifferences(saleId, rows.find((row) => row.name === "Flan")!.id);
     const correctiveId = await giveBack(saleId, "10.00");
     const [corrective] = await venue.db
       .select({ seriesPurpose: invoiceSeries.purpose, customer: sales.counterpartyTaxId })
@@ -741,6 +778,7 @@ describe("a give-back opened on one sale and filed against another", () => {
       return id;
     });
     const [burger] = await rowsOf(replacementId);
+    await heldByDifferences(replacementId, burger!.id);
     const correctiveId = await giveBack(saleId, "12.00", [burger!.id]);
 
     expect(await filedAgainst(correctiveId)).toEqual({ corrects: replacementId, openedOn: saleId });
@@ -786,6 +824,7 @@ describe("a give-back opened on one sale and filed against another", () => {
   it("on a receipt made a full invoice, filed against the full invoice, is a discount", async () => {
     const { saleId, fullInvoiceId } = await receiptMadeFullInvoice();
     const [burger] = await rowsOf(fullInvoiceId);
+    await heldByDifferences(fullInvoiceId, burger!.id);
     const correctiveId = await giveBack(saleId, "12.00", [burger!.id]);
 
     expect(await filedAgainst(correctiveId)).toEqual({ corrects: fullInvoiceId, openedOn: saleId });

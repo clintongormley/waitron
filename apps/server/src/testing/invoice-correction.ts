@@ -1,19 +1,26 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { listAdjustmentReasons } from "@waitron/adjustments";
-import { withTransaction } from "@waitron/db";
+import { previewCorrectionAmounts, recordCorrection } from "@waitron/core";
+import { seedReceiptCorrectionByDifferences } from "@waitron/core/test/seeded-corrections.js";
+import { invoiceSeries, withTransaction } from "@waitron/db";
 import {
   createPinThrottle,
   hashSessionToken,
+  loginWithPin,
   tillSessions,
   type Override,
 } from "@waitron/identity";
 import {
   AppError,
+  decimal,
   deviceId as brandDeviceId,
+  negateDecimal,
   saleId as brandSaleId,
+  seriesId as brandSeriesId,
   type SaleId,
 } from "@waitron/shared";
 import { recordAttendanceFact } from "../attendance-capture.js";
+import { AS_ADMITTED } from "../invoice-correction-legs.js";
 import { withCorrectionAuthorization } from "../invoice-correction-authorization.js";
 import { giveCorrectionCash, parseCorrectionCash } from "../invoice-correction-cash.js";
 import {
@@ -199,5 +206,72 @@ export async function giveBackCash(
       parseCorrectionCash({ submissionId: crypto.randomUUID(), amount: gross }),
       { ...actor, authorization: { ...actor.authorization, permission: "sale.refund" } },
     );
+  });
+}
+
+/** The id of a till session the bill venue's administrator, who holds `sale.rectify`, signs in
+ * with their PIN. */
+export async function adminSessionOf(
+  venue: Pick<BillVenue, "db" | "deviceId" | "adminId">,
+): Promise<string> {
+  const session = await withTransaction(venue.db, (tx) =>
+    loginWithPin(tx, { deviceId: venue.deviceId, personId: venue.adminId, pin: "1234" }),
+  );
+  return session.id;
+}
+
+/**
+ * Files a correction of `gross` off the full invoice `saleId` (off its lines `lineIds`, or off the
+ * whole sale without them) under the till session `sessionId`, with the lines and VAT split its
+ * preview gives; the corrective's id. By differences, its row restates nothing, so the invoice's
+ * later corrections file by differences too; `live` files it through core's `recordCorrection`.
+ */
+export async function seedFullInvoiceCorrection(
+  venue: CorrectionVenue,
+  saleId: SaleId,
+  gross: string,
+  {
+    sessionId,
+    lineIds,
+    filing = "by differences",
+  }: { sessionId: string; lineIds?: string[]; filing?: "by differences" | "live" },
+): Promise<SaleId> {
+  return withTransaction(venue.db, async (tx) => {
+    const preview = await previewCorrectionAmounts(
+      tx,
+      venue.backend,
+      saleId,
+      venue.cfg.nodeId,
+      { gross: decimal(gross), ...(lineIds === undefined ? {} : { lineIds }) },
+      AS_ADMITTED,
+    );
+    const [series] = await tx
+      .select({ id: invoiceSeries.id })
+      .from(invoiceSeries)
+      .where(
+        and(
+          eq(invoiceSeries.nodeId, venue.cfg.nodeId),
+          eq(invoiceSeries.purpose, "full_corrective"),
+        ),
+      );
+    const file = filing === "live" ? recordCorrection : seedReceiptCorrectionByDifferences;
+    const filed = await file(tx, venue.backend, {
+      operationDescription: "Restaurant service",
+      origin: venue.cfg.origin,
+      nodeId: venue.cfg.nodeId,
+      seriesId: brandSeriesId(series!.id),
+      correctsSaleId: saleId,
+      fullInvoice: true,
+      total: negateDecimal(preview.gross),
+      lines: preview.lines,
+      partialVatBreakdown: preview.vatBreakdown.map(({ rate, base, tax }) => ({
+        rate,
+        base: negateDecimal(base),
+        tax: negateDecimal(tax),
+      })),
+      clock: venue.clock,
+      authz: { sessionId },
+    });
+    return filed.saleId;
   });
 }

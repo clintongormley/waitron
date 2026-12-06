@@ -41,7 +41,12 @@ import {
 } from "./testing/bill-venue.js";
 import * as fixture from "./testing/full-invoice-give-back.js";
 import { printed } from "./testing/split-after-print-fixture.js";
-import { openedCorrection, previewedSplit } from "./testing/invoice-correction.js";
+import {
+  openedCorrection,
+  previewedSplit,
+  adminSessionOf,
+  seedFullInvoiceCorrection,
+} from "./testing/invoice-correction.js";
 import { BASIC_ACTIONS } from "./testing/session-device.js";
 import { gateSeatOnStartClock } from "./start-clock-gate.js";
 import { SESSION_COOKIE } from "./till-session.js";
@@ -189,8 +194,8 @@ async function paidInvoiceFor(recipient: Record<string, unknown>): Promise<strin
   return fixture.saleOf(venue, billId);
 }
 
-/** Gives `amount` back in cash as goodwill on the full invoice `saleId`: a correction by
- * differences. */
+/** Gives `amount` back in cash as goodwill on the full invoice `saleId`; one crediting it to zero
+ * files a correction by differences. */
 async function goodwillBack(saleId: string, amount: string): Promise<void> {
   const [reason] = await inTx(venue, (tx) => listAdjustmentReasons(tx));
   const body = await fixture.giveBackBody(
@@ -284,7 +289,9 @@ describe("GET /api/transactions/:saleId/customer-change", () => {
 
   it("does not offer a change once a correction by differences is filed, naming the write's refusal", async () => {
     const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
-    await goodwillBack(saleId, "1.10");
+    await seedFullInvoiceCorrection(venue, brandSaleId(saleId), "1.10", {
+      sessionId: await adminSessionOf(venue),
+    });
 
     const shown = await read(saleId);
     expect(shown.status, JSON.stringify(shown.json)).toBe(200);

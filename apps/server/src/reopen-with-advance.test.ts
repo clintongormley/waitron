@@ -60,6 +60,7 @@ import { inTx, paymentRows, send, statusOf } from "./testing/bill-venue.js";
 import { enrolDeviceForTest } from "./testing/enrol.js";
 import { adminTillCookie, makeFullInvoice, payPart } from "./testing/full-invoice-give-back.js";
 import { openCorrection } from "./testing/invoice-correction.js";
+import { storedAndFiledFigures } from "./testing/stored-and-filed-figures.js";
 import { BASIC_ACTIONS } from "./testing/session-device.js";
 import { SESSION_COOKIE } from "./till-session.js";
 import * as fixture from "./testing/split-after-print-fixture.js";
@@ -800,7 +801,14 @@ describe("Giving back an advance on a bill printed, or reopened, after it was ta
       const r1 = r1s[0]!;
       expect(await correctivesOf(advanceId)).toEqual([]);
       expect(filedInvoicesOf(venue().db, r1, new Date())).toMatchObject([{ kind: "R1" }]);
-      expect(recordOf(r1)).toEqual({ total: "-10.00", breakdown: [["10.00", "-9.09", "-0.91"]] });
+      // The full invoice's 30.00 at 10% is 27.27 and 2.73; less the 10.00 (9.09 and 0.91) given
+      // back, the R1 restates it at 20.00, 18.18 and 1.82.
+      expect(changeOf(r1)).toEqual({ change: -1000, restates: invoiceSaleId, by: "S" });
+      expect(recordOf(r1)).toEqual({ total: "20.00", breakdown: [["10.00", "18.18", "1.82"]] });
+      expect((await storedAndFiledFigures(venue().db, r1)).filed.rectification).toEqual({
+        base: "27.27",
+        vat: "2.73",
+      });
       expect(await balanceOf(y.billId)).toMatchObject({ received: "20.00", outstanding: "100.00" });
       const final = await payRestOf(y.billId, "100.00");
       expect((await readTicket(final)).lines.at(-1)).toMatchObject({

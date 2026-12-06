@@ -171,6 +171,57 @@ it("selects sales with a recipient, a full invoice's correctives and its replace
   );
 });
 
+it("selects a full invoice's restatement, naming the customer, in JavaScript and SQLite", async () => {
+  const order = await bill();
+  const fullId = randomUUID();
+  const restatementId = randomUUID();
+  const header = {
+    nodeId: order.cfg.nodeId,
+    source: "operator_script" as const,
+    issuedAt: "2026-10-16T09:00:00.000Z",
+    issuedOffsetMinutes: 0,
+    locale: "en",
+    invoiceLocales: ["en"],
+    fiscalBackend: "none",
+    fiscalState: "not_applicable" as const,
+    counterpartyTaxId: recipient.taxId,
+    counterpartyLegalName: recipient.legalName,
+    counterpartyCountryCode: recipient.countryCode,
+    counterpartyAddress: recipient.address,
+  };
+  await withTransaction(suite.db, async (tx) => {
+    await tx.insert(sales).values({
+      ...header,
+      id: fullId,
+      seriesId: order.fullSeriesId,
+      invoiceNumber: 2,
+      total: 1000,
+      vatBreakdown: [],
+    });
+    await tx.insert(sales).values({
+      ...header,
+      id: restatementId,
+      seriesId: order.correctiveSeriesId,
+      invoiceNumber: 4,
+      total: -300,
+      vatBreakdown: [],
+      correctsSaleId: fullId,
+      correctionReason: "article_80",
+      restatesSaleId: fullId,
+      restatedTotal: 700,
+      restatedVatBreakdown: [],
+    });
+  });
+
+  const [row] = await suite.db.select().from(sales).where(eq(sales.id, restatementId));
+  expect(deliversAsFullInvoice(row!)).toBe(true);
+  const filtered = await suite.db
+    .select({ id: sales.id })
+    .from(sales)
+    .where(and(eq(sales.id, restatementId), deliversAsFullInvoiceSql()));
+  expect(filtered).toEqual([{ id: restatementId }]);
+});
+
 describe("stored bill invoice selection", () => {
   it("carries the order's saved receipt language into issuance", async () => {
     const order = await bill();

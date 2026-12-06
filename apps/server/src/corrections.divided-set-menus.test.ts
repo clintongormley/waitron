@@ -38,7 +38,7 @@ import { crystallised } from "./testing/bill-discounts.js";
 import { decodeTicket } from "./testing/decode-ticket.js";
 import { previewInvoiceCorrection } from "./invoice-corrections.js";
 import { BAR_SOL, fullInvoice } from "./testing/bill-invoice-fixture.js";
-import { giveBackCash } from "./testing/invoice-correction.js";
+import { giveBackCash, seedFullInvoiceCorrection } from "./testing/invoice-correction.js";
 import { splitAfterPrint } from "./split-after-print.js";
 import { readOrderRevision } from "./working-order-context.js";
 import {
@@ -267,6 +267,14 @@ describe("money given back on a set menu", () => {
     await cashContribution(venue, bill.tabId, "14.00");
     const lines = await specSaleLines(spec, bill.tabId);
     const lemonade = lines.find(({ name }) => name === "Lemonade")!;
+    const other = lines.find(
+      ({ name, setMenuRole }) => name !== "Lemonade" && setMenuRole === "dish",
+    )!;
+    // Held by differences first: a give-back leaving money on a full invoice holding none restates.
+    await seedFullInvoiceCorrection(venue, brandSaleId(lines[0]!.saleId), "0.01", {
+      sessionId: venue.operator.sessionId,
+      lineIds: [other.id],
+    });
     const correctiveId = await giveBack(brandSaleId(lines[0]!.saleId), "2.00", [lemonade.id]);
     expect(await figuresOf(correctiveId)).toEqual({
       total: -200,

@@ -147,6 +147,11 @@ export interface FiledInvoiceRecord {
   breakdown: FiledBreakdownLine[];
   /** `FacturasRectificadas`: each corrected invoice's issuer, number and issue day. */
   corrects: { issuerTaxId: string; number: string; issuedOn: string }[];
+  /** `ImporteRectificacion`'s `BaseRectificada` and `CuotaRectificada`; absent when the record
+   * states no `ImporteRectificacion`. */
+  rectifiedAmount?: { base: string; vat: string };
+  /** `FechaOperacion`; absent when the record states none. */
+  operationDate?: string;
 }
 
 /** The sale's filed invoice record; throws unless the sale has exactly one record, an invoice. */
@@ -155,6 +160,7 @@ export function filedInvoiceOf(db: Database, saleId: string): FiledInvoiceRecord
   if (rows.length !== 1) throw new Error(`sale ${saleId} has ${rows.length} records`);
   const record = fromRegistroRow(decodeRegistroRow(rows[0]!));
   if (!("TipoFactura" in record)) throw new Error(`sale ${saleId} has a cancellation record`);
+  const amount = record.ImporteRectificacion;
   return {
     issuerTaxId: record.IDFactura.IDEmisorFactura,
     number: record.IDFactura.NumSerieFactura,
@@ -176,6 +182,10 @@ export function filedInvoiceOf(db: Database, saleId: string): FiledInvoiceRecord
       number: invoice.NumSerieFactura,
       issuedOn: invoice.FechaExpedicionFactura,
     })),
+    ...(amount !== undefined && {
+      rectifiedAmount: { base: amount.BaseRectificada, vat: amount.CuotaRectificada },
+    }),
+    ...(record.FechaOperacion !== undefined && { operationDate: record.FechaOperacion }),
   };
 }
 
