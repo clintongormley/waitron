@@ -1807,7 +1807,7 @@ Read the [authoritative addendum](../superpowers/specs/2026-10-22-a739-owner-pay
 Plan and build are approved; the driver executes inline after E/A948 #2122 lands, preserving F1
 in every environment. (19 November 2026: None was removed by ADVISER-NO-NONE; closing the window now
 prints the receipt unless an original was emailed or sent to an A4 printer.) Dismissed Receipt / Full invoice / None means None, without pending work,
-recovery item, timer or zone fallback. Each reader's “Prints its own slip automatically” setting
+recovery item, timer or zone fallback. Each reader's “Prints its own slip” setting
 defaults false: true excludes Waitron slips; false offers Print card slip initially unticked.
 No provider printing control or hardware qualification gate. Cash/manual card have no Waitron slip.
 Keep Park · Pay, all four amount modes/journeys, next tender after each part, the settling edit's

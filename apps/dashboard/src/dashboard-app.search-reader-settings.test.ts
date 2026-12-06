@@ -23,7 +23,7 @@ afterEach(async () => {
 it.each(["en-GB", "es-ES"])("%s settings land without writes", async (locale) => {
   const { app, fetchImpl } = await mountReaderApp({ locale });
   const start = fetchImpl.mock.calls.length;
-  await searchSettings(app, t("payments.prints_own_slip_automatically"));
+  await searchSettings(app, t("payments.prints_own_slip"));
   const result = searchResult(app, "dashboard:reader:prints-own-slip-automatically");
   expect(result).toBeTruthy();
   await userEvent.click(result!);
@@ -67,6 +67,6 @@ it("hardware permission gates reader settings", async () => {
   const { app } = await mountReaderApp({ permissions: ["venue.view"], path: "/overview" });
   await searchSettings(app, t("payments.reader_col_name"));
   expect(searchResult(app, "dashboard:reader:reader-name")).toBeNull();
-  await searchSettings(app, t("payments.prints_own_slip_automatically"));
+  await searchSettings(app, t("payments.prints_own_slip"));
   expect(searchResult(app, "dashboard:reader:prints-own-slip-automatically")).toBeNull();
 });

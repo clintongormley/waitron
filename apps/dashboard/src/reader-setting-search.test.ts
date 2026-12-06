@@ -20,7 +20,7 @@ it("resolves all listed readers passively with exact labels, location and encode
     ["dashboard:reader:reader-name", "payments.reader_col_name", "action.edit", "payments"],
     [
       "dashboard:reader:prints-own-slip-automatically",
-      "payments.prints_own_slip_automatically",
+      "payments.prints_own_slip",
       "action.edit",
       "payments",
     ],

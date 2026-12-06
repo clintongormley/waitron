@@ -79,6 +79,7 @@ import {
   usesInheritedMark,
 } from "../widgets/reader-list-columns.js";
 import { inheritedNote } from "../widgets/inherited-mark.js";
+import { readerUsedBy, readerUsedByStyles } from "../widgets/reader-used-by.js";
 import "../widgets/reader-details-dialog.js";
 import { modelName } from "../widgets/reader-model.js";
 import { HardwareDeleteDialog } from "../widgets/hardware-delete-dialog.js";
@@ -92,7 +93,7 @@ import type { EquipmentProfileAssignment } from "../widgets/equipment-profile-pi
 
 export const readerSettingFields = [
   { name: "reader-name", labelKey: "payments.reader_col_name" },
-  { name: "prints-own-slip-automatically", labelKey: "payments.prints_own_slip_automatically" },
+  { name: "prints-own-slip-automatically", labelKey: "payments.prints_own_slip" },
 ] as const;
 
 function paymentRefusalText(error: unknown): string {
@@ -224,10 +225,16 @@ export class PaymentsScreen extends LitElement {
     titleRowStyles,
     cardProviderNeededStyles,
     readerListStyles,
+    readerUsedByStyles,
     pageToastStyles,
     css`
       :host {
         display: block;
+      }
+      .reader-slip-hint {
+        margin: calc(-1 * var(--wt-space-2)) 0 0;
+        padding-inline-start: calc(var(--wt-tap-min) + var(--wt-space-3));
+        color: var(--wt-color-text-muted);
       }
       h1 {
         margin-top: 0;
@@ -2474,7 +2481,7 @@ export class PaymentsScreen extends LitElement {
       .open=${true}
       .dismissible=${!this.busy}
       .beforeClose=${this.#readerLeave ? this.#beforeEditorClose : undefined}
-      heading=${`${t("payments.edit_reader")}: ${reader.name}`}
+      heading=${fill("payments.edit_reader", { name: reader.name })}
       @wt-close=${(event: Event) => {
         event.stopPropagation();
         if (this.editor === editor) void this.#closeEditor();
@@ -2503,7 +2510,8 @@ export class PaymentsScreen extends LitElement {
       <wt-switch
         name="prints-own-slip-automatically"
         data-test="reader-own-slip"
-        label=${t("payments.prints_own_slip_automatically")}
+        label=${t("payments.prints_own_slip")}
+        description=${t("payments.prints_own_slip_hint")}
         .checked=${this.editOwnSlip}
         ?disabled=${this.busy}
         @wt-change=${(event: CustomEvent<{ checked: boolean }>) => {
@@ -2517,6 +2525,10 @@ export class PaymentsScreen extends LitElement {
           this.#editScope?.changed();
         }}
       ></wt-switch>
+      <p class="reader-slip-hint" data-test="reader-own-slip-hint" aria-hidden="true">
+        ${t("payments.prints_own_slip_hint")}
+      </p>
+      ${readerUsedBy(reader)}
       <wt-form-actions slot="footer" .error=${bottom}>
         <wt-button
           slot="cancel"

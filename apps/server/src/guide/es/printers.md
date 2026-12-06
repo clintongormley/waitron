@@ -168,7 +168,10 @@ Un lector nuevo o eliminado pregunta después qué perfiles cobran con tarjeta e
 elige **Listo**; desmárcalos todos para dejarlo sin ninguno. Puedes marcar los perfiles que tengan
 activado **Cobra con tarjeta en un lector conectado**.
 
-Haz clic en la fila de un lector para editarlo. También puedes abrir un lector o un dispositivo en otra pestaña desde el menú del enlace del navegador.
+Haz clic en la fila de un lector para editarlo: cámbiale el nombre o activa **Imprime su propio
+justificante**. **Usado por** muestra los dispositivos en los que se eligió en el propio dispositivo
+y los perfiles de dispositivo que lo incluyen; elige **Cambiar en Perfiles de dispositivo** para
+cambiar qué perfiles lo usan. También puedes abrir un lector o un dispositivo en otra pestaña desde el menú del enlace del navegador.
 
 Para ver qué le pasa a un lector, elige **Detalles** en su menú.
 
