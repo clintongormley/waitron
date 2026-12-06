@@ -6053,30 +6053,23 @@ it("keeps View printout and Reprint distinct in the pinned menu", async () => {
 });
 
 it.each([
+  ["en-GB", "Kitchen", ["kitchen_ticket"], "1 kitchen ticket is stuck on Kitchen."],
   [
     "en-GB",
     "Kitchen",
-    ["kitchen_ticket"],
-    "1 kitchen ticket is stuck on Kitchen.",
-    "Print it on another printer while you check it.",
+    ["kitchen_ticket", "kitchen_ticket", "kitchen_ticket"],
+    "3 kitchen tickets are stuck on Kitchen.",
   ],
   [
     "es-ES",
     "Cocina",
     ["kitchen_ticket", "kitchen_ticket"],
     "Hay 2 comandas de cocina atascadas en Cocina.",
-    "Imprímelas en otra impresora mientras la revisas.",
   ],
-  [
-    "es-ES",
-    "Cocina",
-    ["kitchen_ticket", "receipt"],
-    "Hay 2 impresiones atascadas en Cocina.",
-    "Imprime en otra impresora mientras revisas esta.",
-  ],
+  ["es-ES", "Cocina", ["kitchen_ticket", "receipt"], "Hay 2 impresiones atascadas en Cocina."],
 ] as const)(
   "names the offered printouts in the queue banner (%s, %j)",
-  async (locale, printer, kinds, title, hint) => {
+  async (locale, printer, kinds, title) => {
     const before = currentLocale();
     setLocale(locale);
     onTestFinished(() => setLocale(before));
@@ -6108,7 +6101,7 @@ it.each([
     await flush(el);
     await selectTab(el, "queue");
     expect(text(el, "[data-test=move-stuck-summary] strong")).toBe(title);
-    expect(text(el, "[data-test=move-stuck-summary]")).toContain(hint);
+    expect(text(el, "[data-test=move-stuck-summary]")).toBe(title);
   },
 );
 

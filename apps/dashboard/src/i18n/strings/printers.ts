@@ -119,10 +119,6 @@ export const catalanPrinters = {
   "printers.move_corrective_receipt_many": "tiquets rectificatius encallats",
   "printers.move_refund_receipt_one": "tiquet de devolució encallat",
   "printers.move_refund_receipt_many": "tiquets de devolució encallats",
-  "printers.move_kitchen_hint_one": "Imprimeix-lo en una altra impressora mentre la revises.",
-  "printers.move_kitchen_hint_many": "Imprimeix-los en una altra impressora mentre la revises.",
-  "printers.move_hint_one": "Imprimeix en una altra impressora mentre revises aquesta.",
-  "printers.move_hint_many": "Imprimeix en una altra impressora mentre revises aquesta.",
   "printers.move_stuck_all": "Imprimeix els {count} a…",
   "printers.move_own_one": "Hi ha 1 altra impressió que només es pot fer en aquesta impressora.",
   "printers.move_own_many":

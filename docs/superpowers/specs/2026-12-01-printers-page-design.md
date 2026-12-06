@@ -174,6 +174,8 @@ The printers, tickets and agents in the frames are invented to show every state.
 16. **When a printer has stuck jobs, a line above the queue offers to move them all:** "3 kitchen
     tickets are stuck on Kitchen. Print them on another printer while you check it." with a
     **Print all 3 on…** button (owner chose it).
+    - On 6 December the owner kept the first sentence and the button and cut the second sentence
+      (Lane E `questions.md`, 09:24).
     - The button opens a choice of the printers that can take every one of them.
     - Jobs that print only on their own printer (`reprintRule: "own"`) are left out, and the count
       says so.

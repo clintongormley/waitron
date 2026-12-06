@@ -84,11 +84,6 @@ export function renderQueueMoves(
       printer: offer.printerName,
       printouts: t(`printers.move_${kind}_${amount}`),
     });
-    const hint = t(
-      kind === "kitchen_ticket"
-        ? `printers.move_kitchen_hint_${amount}`
-        : `printers.move_hint_${amount}`,
-    );
     const other = String(offer.ownOnlyCount);
     return html`<wt-banner
       class="printer-attention queue-move-attention"
@@ -100,7 +95,6 @@ export function renderQueueMoves(
       <wt-icon slot="icon" name="error" aria-hidden="true"></wt-icon>
       <span slot="message" data-test="move-stuck-summary"
         ><strong>${title}</strong>
-        ${offer.targetPrinterIds.length ? hint : nothing}
         ${offer.ownOnlyCount ? fill(offer.ownOnlyCount === 1 ? "printers.move_own_one" : "printers.move_own_many", { count: other }) : nothing}
         ${offer.targetPrinterIds.length === 0 ? t("printers.move_stuck_no_target") : nothing}
       </span>
