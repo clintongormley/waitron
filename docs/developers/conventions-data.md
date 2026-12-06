@@ -766,9 +766,11 @@ department's season week for that weekday; paint replaces the stretches it cover
 period closing that stretch. A date Closed all day closes every department. See "Special days"
 below.
 
-When a period has station last orders, order entry, stored sends and dispatch use the same
-[routing rule](../superpowers/specs/2026-11-24-last-orders-per-station-design.md#2-is-this-dish-on-sale).
-A station can stop before the period ends. Another station can take over at the original menu
+When any period of a department has station last orders, order entry, stored sends and dispatch use
+the same [routing rule](../superpowers/specs/2026-11-24-last-orders-per-station-design.md#2-is-this-dish-on-sale)
+for all its periods: a period with none stops every station at its end; while a period runs, a
+stopped station's dish goes where the next period, or Any other time, would send it, and once it
+has ended, where the period running then sends it. A station can stop before the period ends. Another station can take over at the original menu
 price. A sent dish's new extras use the station holding that dish. A stopped quantity increase
 asks the till to keep the original quantity.
 
@@ -832,6 +834,11 @@ from menus still on sale. Fire releases held dishes without a second last-orders
 The till learns which menus ended from each menu's `endedPeriodName` on the zone-offers and
 menu-state reads, and marks such a dish; when its 15-second poll has not caught up, from a
 `menu_period.ended` refusal's params (`lateSendRefusalOf`, `apps/till/src/state/late-send.ts`).
+It also reads `GET /api/last-orders` (`apps/server/src/till-last-orders.ts`) for each dish's stop
+instant and station, against the box's clock, and marks a stopped dish a station makes "{station} closed" (a No preparation dish is not marked;
+the server sends it without asking)
+(`endedPeriodOf`, `apps/till/src/state/late-send.ts`), keeping the period's mark for a dish that
+read does not answer.
 For extras added to a sent dish through Change dish, it opens the window
 from the refusal alone (`#lateExtrasDish`, `apps/till/src/till-app.ts`). For stored dishes it
 lists the refusal's `workingOrderLineIds` (`storedLinesAsked`, `apps/till/src/state/late-send.ts`). It sends `lateSend` only after the waiter chooses Station agreed in its late-send window

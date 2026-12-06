@@ -173,6 +173,35 @@ export const menuTileStyles: CSSResult = css`
     color: inherit;
   }
 
+  .tile[data-last-orders] wt-icon.last-orders {
+    position: absolute;
+    inset-block-start: var(--wt-space-1);
+    inset-inline-start: var(--wt-space-1);
+    width: var(--wt-font-size-md);
+    height: var(--wt-font-size-md);
+    margin: 0;
+    color: var(--wt-color-text);
+  }
+
+  .tile[data-last-orders="stopped"] wt-icon.last-orders {
+    color: var(--wt-color-text-muted);
+  }
+
+  .tile[data-painted][data-last-orders] wt-icon.last-orders {
+    color: inherit;
+  }
+
+  /* A stopped dish can still be added, so it fades rather than taking the sold-out look, which wins
+     when both apply. */
+  .tile[data-last-orders="stopped"]::part(button) {
+    background: var(--wt-color-surface);
+    color: var(--wt-color-text-muted);
+  }
+
+  .tile[data-last-orders="stopped"] .price {
+    color: inherit;
+  }
+
   /* Sold-out dishes still open information. */
   .tile[data-sold-out]::part(button) {
     opacity: 1;

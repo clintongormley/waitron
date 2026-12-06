@@ -45,14 +45,21 @@ order and the device clock; those are folded in below.
 
 - **D1. The server works out each dish's stop time; the till keeps the clock.** A new read gives,
   for one zone and optionally one bill, every dish on the menus the table may order from, with the
-  instant it stops (`stopsAt`, or none before the business day ends) and the station it then asks.
+  instant it stops (`stopsAt`, at the latest the business day's end) and the station it then asks.
   The till draws the clocks, fading and heading from its own clock against those instants, so
   nothing is polled per minute. It re-reads on opening a table or Counter order, when the existing
-  poll reports a service or setup change (`menuServiceChanged`, `setupRevision`), and after an
+  poll reports a service or setup change (`menuServiceChanged`, `setupRevision`, and the
+  `lastOrdersRevision` it gained in review, which moves when today's periods or their last orders
+  change, and, while today has any, when the Routes, the category tree, or the stations' names,
+  whether they are active or the default, and today's closures change; a
+  product moved to another category reaches the till at its next other read), and after an
   add or send (the table may now count as ordering during the period).
 - **D2. Stop times come from the server's own rule, not a copy of it.** A helper beside
   `lastOrderDishes` evaluates it at each candidate minute (every started run's end, and its end plus
-  each offset, ascending) and takes the first at which a dish is stopped. Two changes make the rule
+  each offset, ascending) and takes the first at which a dish is stopped. As built after review
+  (2026-12-06): every run's start, end and end plus each offset, because a later period starting or
+  ending changes the answer too, and none past the business day's end, where every last order stops;
+  so a dish the next period sells stops when that period does. Two changes make the rule
   answer for the minute it is given: (a) at or past a run's end it names the period running at that
   minute from `runs` (or `{ otherTimeIn }` when none), never `null`, so the answer does not depend on
   when the routing reader was made — test first, read at 14:30, evaluated at 15:00: the dessert goes
@@ -69,6 +76,9 @@ order and the device clock; those are folded in below.
   and not yet sent at 15:00 counts (design §3). A Counter bill counts by itself.
 - **D1a. The box's clock.** The read returns the box's current time; the till counts from the
   difference to its own clock, so a tablet whose clock is off does not fade dishes early or late.
+  As built after review (2026-12-06): it counts on from the box's time by the tablet's steady clock
+  (`performance.now()`), so correcting the tablet's clock moves nothing, and reads again at the
+  next poll once the two clocks disagree by over a minute.
 - **D4. The refusal names stations.** `menu_period.ended` gains `stations: {stationId | null, name,
   stoppedAt, menuItemIds}[]`; the agreement gains `stationIds`, and the server accepts it only when it
   covers each late dish's asking station as well as its menu. No preparation never asks.
@@ -94,7 +104,7 @@ which have stopped, on the table and Counter menus.
 1. **Server.** In `packages/venue-service/src/last-orders.ts` add `dishStopTimes` (D2), exported,
    with cases in `last-orders.test.ts` for the design's worked table (Kitchen −15, Bar +60, Desserts
    to Kitchen in Lunch and Bar at any other time): a main stops 14:45 and asks Kitchen; a dessert
-   stops 16:00 and asks Bar; a toast the next period sells has no stop; a stand-in uses its own
+   stops 16:00 and asks Bar; a toast the next period sells stops only when that period ends; a stand-in uses its own
    offset or zero; No preparation stops with its own offset. In `apps/server` add
    `GET /api/last-orders?zoneId=&billId=` (the D2 changes (a) and (b) to `lastOrderDishes` come first,
    with their tests; the server's existing late-send and pricing tests must stay green; till auth as
@@ -115,7 +125,9 @@ which have stopped, on the table and Counter menus.
    before its real stop, so no clock (the server's answer already says so). One minute timer
    (the shared `TickingClock`, `packages/ui/src/ticking-clock.ts`, per
    `docs/developers/shared-pieces.md:125`) re-renders while any
-   dish on the shown menu is within ten minutes of stopping or a heading is showing.
+   dish on the shown menu is within ten minutes of stopping or a heading is showing. As built after
+   review (2026-12-06): no minute timer; one timer for the next moment any dish's mark or countdown
+   changes, which tells the order (its rows are marked again) and redraws the menu.
 3. **Tiles.** `dishTile` (`apps/till/src/widgets/menu-tiles.ts:33`) takes a last-orders state:
    the clock in the tile's top corner for `clock` and `stopped`, and `stopped` faded (text and
    price muted, border kept, not the sunken sold-out look) and still tappable. Styles in
@@ -129,6 +141,7 @@ which have stopped, on the table and Counter menus.
    (`draft-row.ts:77`, `basket.ts:641`), worded "{station} closed"; `endedPeriodOf`
    (`apps/till/src/state/late-send.ts:19`) reads the new state, keeping the old period wording only
    for a dish with no last-orders answer. The long-press product window says "{station} closed".
+   A stopped No preparation dish gets no warning and asks nothing: the server sends it unasked.
 6. Guides: `apps/server/src/guide/{en,es}/table-service.md` `#till-menu` gets the clock, the fading
    and the line, two sentences each.
 

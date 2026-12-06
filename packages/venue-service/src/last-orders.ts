@@ -12,14 +12,15 @@ export interface LastOrdersDecision {
   stopped: boolean;
 }
 
-function cutoff(run: LastOrderRun, maker: PreparationRoute): number {
-  return (
+function cutoff(dayEnd: number, run: LastOrderRun, maker: PreparationRoute): number {
+  return Math.min(
+    dayEnd,
     run.end +
-    (run.offsets.find((offset) =>
-      offset.kind === "no_preparation"
-        ? maker.kind === "no_preparation"
-        : maker.kind === "station" && maker.stationId === offset.stationId,
-    )?.minutes ?? 0)
+      (run.offsets.find((offset) =>
+        offset.kind === "no_preparation"
+          ? maker.kind === "no_preparation"
+          : maker.kind === "station" && maker.stationId === offset.stationId,
+      )?.minutes ?? 0),
   );
 }
 
@@ -37,11 +38,11 @@ export async function lastOrderDishes<Key>(
 ): Promise<ReadonlyMap<Key, LastOrdersDecision>> {
   const decisions = new Map<Key, LastOrdersDecision>();
   if (service === undefined) return decisions;
-  const { minute, runs } = service;
+  const { minute, runs, dayEnd } = service;
   const started = [...runs].reverse().filter((run) => run.start <= minute);
   if (
-    !started.some((run) =>
-      run.offsets.some(({ minutes }) => run.end <= minute || run.end + minutes <= minute),
+    !started.some(
+      (run) => run.end <= minute || run.offsets.some(({ minutes }) => run.end + minutes <= minute),
     )
   )
     return decisions;
@@ -52,8 +53,8 @@ export async function lastOrderDishes<Key>(
 
   const resolver = await routing();
   const productIds = [...new Set(relevant.map(({ productId }) => productId))];
-  const routes = new Map<string | false | null, Awaited<ReturnType<MakerResolver["makers"]>>>();
-  const routeFor = async (periodId: string | false | null) => {
+  const routes = new Map<string | false, Awaited<ReturnType<MakerResolver["makers"]>>>();
+  const routeFor = async (periodId: string | false) => {
     if (!routes.has(periodId))
       routes.set(
         periodId,
@@ -78,7 +79,11 @@ export async function lastOrderDishes<Key>(
     if (pending.length === 0) break;
     const own = await routeFor(run.periodId);
     const next = minute < run.end ? runs.find(({ start }) => start === run.end) : undefined;
-    const alternative = await routeFor(minute >= run.end ? null : (next?.periodId ?? false));
+    const alternative = await routeFor(
+      minute >= run.end
+        ? (runs.find(({ start, end }) => start <= minute && minute < end)?.periodId ?? false)
+        : (next?.periodId ?? false),
+    );
     const soldNext = next === undefined ? undefined : await soldIn(next);
     const soldHere = pending.some(
       ({ menuId, sourceOnly }) => sourceOnly !== true && !run.menuIds.includes(menuId),
@@ -102,8 +107,9 @@ export async function lastOrderDishes<Key>(
         if (minute < run.end) unavailable.add(key);
         continue;
       }
-      const ownCutoff = cutoff(run, original.route);
-      const otherCutoff = successor?.kind === "made" ? cutoff(run, successor.route) : -Infinity;
+      const ownCutoff = cutoff(dayEnd, run, original.route);
+      const otherCutoff =
+        successor?.kind === "made" ? cutoff(dayEnd, run, successor.route) : -Infinity;
       if (minute < run.end && minute < ownCutoff) {
         decisions.set(key, { run, route: original.route, stopped: false });
       } else if (
@@ -114,10 +120,92 @@ export async function lastOrderDishes<Key>(
       } else {
         const route =
           successor?.kind === "made" && otherCutoff > ownCutoff ? successor.route : original.route;
-        if (known === undefined || cutoff(run, route) > cutoff(known.run, known.route))
+        if (
+          known === undefined ||
+          cutoff(dayEnd, run, route) > cutoff(dayEnd, known.run, known.route)
+        )
           decisions.set(key, { run, route, stopped: true });
       }
     }
   }
   return decisions;
+}
+
+export interface DishStop {
+  /** The service minute it stops at, at the latest the business day's end; null when no period's
+   * routing makes it. */
+  stopsAt: number | null;
+  /** The station the stopped dish asks; null with no stop. */
+  route: PreparationRoute | null;
+}
+
+type Routing = Pick<MakerResolver, "makers" | "productsSoldIn">;
+
+/** Routing read once per period for every dish asked about: an outcome depends only on its own
+ * product, so one read for the whole list answers every shorter list the rule asks. */
+function remembered(
+  routing: () => Promise<Routing>,
+  productIds: readonly string[],
+): () => Promise<Routing> {
+  let opened: Promise<Routing> | undefined;
+  const answers = new Map<string, Promise<unknown>>();
+  const once = <T>(key: unknown[], read: () => Promise<T>): Promise<T> => {
+    const id = JSON.stringify(key);
+    if (!answers.has(id)) answers.set(id, read());
+    return answers.get(id) as Promise<T>;
+  };
+  return () =>
+    (opened ??= routing().then((resolver) => ({
+      makers: (zoneId, _asked, periodId) =>
+        once(["makers", zoneId, periodId], () => resolver.makers(zoneId, productIds, periodId)),
+      productsSoldIn: (menuIds) => once(["sold", menuIds], () => resolver.productsSoldIn(menuIds)),
+    })));
+}
+
+/**
+ * Each dish's stop by {@link lastOrderDishes} itself, evaluated at the minutes the rule can change
+ * at (each run's start, its end, and its end plus each offset, none past the business day's end):
+ * a dish on sale now gets the first stop after now; a dish stopped now gets the minute from which
+ * it has stayed stopped, so an earlier block of the same period never lends its stop to a later one.
+ */
+export async function dishStopTimes<Key>(
+  service: LastOrderService | undefined,
+  zoneId: string,
+  dishes: Parameters<typeof lastOrderDishes<Key>>[2],
+  routing: () => Promise<Routing>,
+): Promise<ReadonlyMap<Key, DishStop>> {
+  const stops = new Map<Key, DishStop>();
+  if (service === undefined) return stops;
+  const once = remembered(routing, [...new Set(dishes.map(({ productId }) => productId))]);
+  const { minute: now, dayEnd } = service;
+  const decide = (minute: number, list: typeof dishes) =>
+    lastOrderDishes({ ...service, minute }, zoneId, list, once);
+  const boundaries = new Set(
+    service.runs.flatMap(({ start, end, offsets }) =>
+      [start, end, ...offsets.map(({ minutes }) => end + minutes)].map((minute) =>
+        Math.min(minute, dayEnd),
+      ),
+    ),
+  );
+  const current = await decide(now, dishes);
+  let stopped = dishes.filter(({ key }) => current.get(key)?.stopped === true);
+  const earlier = [...new Set([now, ...boundaries])]
+    .filter((minute) => minute <= now)
+    .sort((a, b) => b - a);
+  for (const minute of earlier) {
+    if (stopped.length === 0) break;
+    const decisions = minute === now ? current : await decide(minute, stopped);
+    stopped = stopped.filter(({ key }) => decisions.get(key)?.stopped === true);
+    for (const { key } of stopped)
+      stops.set(key, { stopsAt: minute, route: decisions.get(key)!.route });
+  }
+  let pending = dishes.filter(({ key }) => current.get(key)?.stopped !== true);
+  for (const minute of [...boundaries].filter((m) => m > now).sort((a, b) => a - b)) {
+    if (pending.length === 0) break;
+    for (const [key, { stopped: isStopped, route }] of await decide(minute, pending))
+      if (isStopped) stops.set(key, { stopsAt: minute, route });
+    pending = pending.filter(({ key }) => !stops.has(key));
+  }
+  for (const { key } of pending) stops.set(key, { stopsAt: null, route: null });
+  return stops;
 }

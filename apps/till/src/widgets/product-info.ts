@@ -1,4 +1,4 @@
-import { LitElement, css, html } from "lit";
+import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles, ContentLanguageController } from "@waitron/ui";
 import type { TillProduct } from "../api/menu-api.js";
@@ -6,6 +6,7 @@ import { t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { trackDialog } from "./track-dialog.js";
 import { dishFacts } from "./dish-facts.js";
+import { lastOrdersNote, lastOrdersNoteStyles } from "./last-orders-line.js";
 import { productName } from "./product-name.js";
 import { hasSomethingToSell } from "./product-pick.js";
 @customElement("till-product-info")
@@ -17,6 +18,7 @@ export class TillProductInfo extends LitElement {
   }
   static override styles = [
     baseStyles,
+    lastOrdersNoteStyles,
     css`
       h3 {
         margin: 0 0 var(--wt-space-2);
@@ -43,6 +45,8 @@ export class TillProductInfo extends LitElement {
     `,
   ];
   @property({ attribute: false }) product!: TillProduct;
+  /** "Kitchen closed" while the station that makes the dish has stopped taking orders. */
+  @property({ attribute: false }) closedWords?: string;
 
   #emit(name: "close-info" | "add-product"): void {
     this.dispatchEvent(
@@ -61,6 +65,7 @@ export class TillProductInfo extends LitElement {
         this.#emit("close-info");
       }}
     >
+      ${this.closedWords === undefined ? nothing : lastOrdersNote(this.closedWords, "closed")}
       ${dishFacts(product)}
       <wt-button
         slot="footer"

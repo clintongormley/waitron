@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { effectiveOrderStart, type OrderStart } from "./zone-order-start.js";
 import { assertNoCounterTables } from "./counter-zone-tables.js";
 import { rangeSpanInDay } from "./service-day.js";
@@ -9,6 +10,7 @@ import { setDepartmentTransferSettings } from "./department-transfers.js";
 import { withdrawPendingDepartmentTransfers } from "./department-transfer-lifecycle.js";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, sql, type SQL } from "drizzle-orm";
 import {
+  categories,
   openingHours,
   menus,
   departments,
@@ -40,6 +42,7 @@ import {
   type ServedMenu,
 } from "@waitron/menu";
 import type {
+  LastOrderRun,
   LateSendMark,
   LineContextColumns,
   LineContextInput,
@@ -1136,12 +1139,14 @@ export async function menuState(
       menus: [],
       unavailable: { products: [], optionLabels: [] },
       liveFields: NO_LIVE_FIELDS,
+      lastOrdersRevision: await lastOrdersRevision(tx, []),
     };
   const { service, zoneOpen, closedZoneName } = await zoneServiceState(
     tx,
     zoneId,
     zone.departmentId,
     at,
+    "always",
   );
   const published = await zoneLiveDocuments(tx, zoneId);
   const ended = new Map(service.endedMenus.map((menu) => [menu.menuId, menu.periodName]));
@@ -1167,7 +1172,31 @@ export async function menuState(
       endedPeriodName: ended.get(menuId) ?? null,
     })),
     ...live,
+    lastOrdersRevision: await lastOrdersRevision(tx, service.lastOrders?.runs ?? []),
   };
+}
+
+/**
+ * Today's runs, and with them what decides each dish's station: the Routes, the category tree, and
+ * the stations' names, whether they are active or the default, and today's closures. A product
+ * moved to another category is not counted.
+ */
+async function lastOrdersRevision(tx: Transaction, runs: readonly LastOrderRun[]): Promise<string> {
+  const hash = createHash("sha256").update(JSON.stringify(runs));
+  if (runs.length === 0) return hash.digest("hex");
+  // One statement: every open till asks for this at each menu-state poll.
+  const { rows } = await tx.execute<{ routing: string }>(sql`
+    select json_array(
+      (select json_group_array(json_array(id, category_id, product_id, zone_id, station_id,
+         no_preparation, no_category) order by id) from ${routingCells}),
+      (select json_group_array(json_array(cell_id, period_id, station_id, no_preparation)
+         order by cell_id, period_id) from ${routingCellPeriods}),
+      (select json_group_array(json_array(id, parent_id) order by id) from ${categories}),
+      (select json_group_array(json_array(id, name, active, is_default, closed_on_day,
+         closed_sends_to_station_id) order by id) from ${kitchenStations})
+    ) as routing
+  `);
+  return hash.update(rows[0]!.routing).digest("hex");
 }
 
 /**
@@ -1610,9 +1639,18 @@ export async function readZoneClosingStates(
 
 /** The department's service and the zone's own closure state at `at`, sharing one clock and
  *  one day plan between them. */
-async function zoneServiceState(tx: Transaction, zoneId: string, departmentId: string, at: Date) {
+async function zoneServiceState(
+  tx: Transaction,
+  zoneId: string,
+  departmentId: string,
+  at: Date,
+  lastOrders?: "always",
+) {
   const prepared = await readServiceDayPlan(tx, at);
-  const service = await resolveDepartmentService(tx, departmentId, at, prepared);
+  const service = await resolveDepartmentService(tx, departmentId, at, {
+    ...prepared,
+    ...(lastOrders === undefined ? {} : { lastOrders }),
+  });
   const zoneDay = await zoneClosureDays(tx, [zoneId], at, prepared);
   const zoneOpen = !closedZoneIdsIn(zoneDay).has(zoneId);
   return {

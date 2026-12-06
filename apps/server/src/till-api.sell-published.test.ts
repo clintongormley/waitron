@@ -1200,6 +1200,7 @@ describe("GET /api/menu-state", () => {
       optionLabels: string[];
     };
     liveFields: string;
+    lastOrdersRevision: string;
     setupRevision: string;
   };
   const state = async (v: Lunch, query = `?zoneId=${v.zoneId}`): Promise<MenuState> => {
@@ -1233,6 +1234,7 @@ describe("GET /api/menu-state", () => {
       defaultMenuId: v.menuId,
       dining: { policy: "eat_in", startsAs: "eat_in" },
       liveFields: expect.any(String),
+      lastOrdersRevision: expect.any(String),
       setupRevision: expect.any(String),
     });
 
@@ -1259,6 +1261,7 @@ describe("GET /api/menu-state", () => {
       defaultMenuId: v.menuId,
       dining: { policy: "eat_in", startsAs: "eat_in" },
       liveFields: first.liveFields,
+      lastOrdersRevision: first.lastOrdersRevision,
       setupRevision: first.setupRevision,
     });
     const status = await withTransaction(suite.db, (tx) => menuStatus(tx, [v.menuId]));

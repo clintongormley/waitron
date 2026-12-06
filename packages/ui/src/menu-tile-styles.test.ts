@@ -6,7 +6,14 @@ import { baseStyles } from "./base-styles.js";
 import { currentContentLanguages, setContentLanguages } from "./content-languages.js";
 import { menuPath, menuPathStyles } from "./menu-path.js";
 import "./components/wt-input.js";
-import { menuDishFace, menuHome, menuHomeStyles, menuSectionTile } from "./menu-tiles.js";
+import {
+  menuDishFace,
+  menuGrid,
+  menuHome,
+  menuHomeStyles,
+  menuSectionTile,
+  menuTileClock,
+} from "./menu-tiles.js";
 import { menuTilePaint, menuTileStyles } from "./menu-tile-styles.js";
 
 const originalLanguages = currentContentLanguages();
@@ -195,4 +202,96 @@ describe("menuTilePaint", () => {
       expect(menuTilePaint(color)).toBeUndefined();
     },
   );
+});
+
+function tokenIn(root: ShadowRoot, property: "color" | "backgroundColor", value: string) {
+  const probe = document.createElement("span");
+  probe.style[property] = value;
+  root.append(probe);
+  const out = getComputedStyle(probe)[property];
+  probe.remove();
+  return out;
+}
+
+describe.each(["light", "dark"] as const)("last orders on a tile (%s)", (theme) => {
+  async function drawLastOrders() {
+    await page.viewport(390, 800);
+    const root = menuRoot();
+    host!.setAttribute("data-theme", theme);
+    const dish = (name: string, state?: "clock" | "stopped", color?: string) =>
+      html`<wt-button
+        class="tile"
+        data-kind="product"
+        data-last-orders=${state ?? nothing}
+        ?data-painted=${color !== undefined}
+        style=${color === undefined ? nothing : menuTilePaint(color)!}
+        >${menuDishFace({
+          name,
+          price: "€5.00",
+          before: state === undefined ? nothing : menuTileClock(),
+        })}</wt-button
+      >`;
+    render(
+      menuGrid(
+        html`${dish("Bravas", "clock")}${dish("Squid", "stopped")}
+        ${dish("Prawns", "stopped", "blue")}${dish("Toast")}
+        ${menuSectionTile("Mains", "Section", () => {}, undefined, true)}
+        ${menuSectionTile("Desserts", "Section", () => {})}`,
+      ),
+      root,
+    );
+    const tiles = [...root.querySelectorAll<HTMLElement>("wt-button.tile")];
+    await Promise.all(
+      tiles.map(
+        (tile) => (tile as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete,
+      ),
+    );
+    const named = (name: string) =>
+      tiles.find((tile) => tile.querySelector(".name")!.textContent === name)!;
+    const face = (name: string) => named(name).shadowRoot!.querySelector("button")!;
+    const clock = (name: string) => named(name).querySelector<HTMLElement>("wt-icon.last-orders");
+    return { root, named, face, clock };
+  }
+
+  it("paints the clock in a dish's top corner, or a section's when asked, full ink while counting and muted once stopped, and fades a stopped dish", async () => {
+    const { root, named, face, clock } = await drawLastOrders();
+    const token = (property: "color" | "backgroundColor", name: string) =>
+      tokenIn(root, property, `var(--wt-color-${name})`);
+    const icon = clock("Bravas")!;
+    expect(icon.getAttribute("name")).toBe("clock");
+    expect(icon.getAttribute("aria-hidden")).toBe("true");
+    const box = icon.getBoundingClientRect();
+    expect([box.width, box.height]).toEqual([14, 14]);
+    const tile = named("Bravas").getBoundingClientRect();
+    expect(box.left - tile.left).toBeLessThan(8);
+    expect(box.top - tile.top).toBeLessThan(8);
+    expect(box.right).toBeLessThanOrEqual(
+      named("Bravas").querySelector(".name")!.getBoundingClientRect().left + 1,
+    );
+    expect(clock("Toast")).toBeNull();
+    expect(getComputedStyle(face("Bravas")).color).toBe(token("color", "text"));
+    for (const [dish, border, text, clockInk] of [
+      ["Bravas", "border", undefined, "text"],
+      ["Squid", "border", "text-muted", "text-muted"],
+      ["Prawns", "palette-blue", "text-muted", "text-muted"],
+    ] as const) {
+      const look = getComputedStyle(face(dish));
+      expect(look.backgroundColor, dish).toBe(token("backgroundColor", "surface"));
+      expect(look.borderTopColor, dish).toBe(token("color", border));
+      expect(look.opacity, dish).toBe("1");
+      expect(face(dish).disabled, dish).toBe(false);
+      expect(getComputedStyle(clock(dish)!).color, dish).toBe(token("color", clockInk));
+      if (text !== undefined)
+        for (const part of [".name", ".price"])
+          expect(getComputedStyle(named(dish).querySelector(part)!).color, dish + part).toBe(
+            token("color", text),
+          );
+    }
+    expect(named("Mains").getAttribute("data-last-orders")).toBe("clock");
+    expect(clock("Mains")?.getAttribute("name")).toBe("clock");
+    expect(getComputedStyle(clock("Mains")!).color).toBe(token("color", "text"));
+    expect(named("Mains").querySelector('wt-icon[name="menu-section"]')).not.toBeNull();
+    expect(named("Desserts").hasAttribute("data-last-orders")).toBe(false);
+    expect(clock("Desserts")).toBeNull();
+  });
 });

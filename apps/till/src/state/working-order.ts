@@ -18,6 +18,7 @@ import { putBackLines, snapshotLines, type LinesSnapshot } from "./lines-snapsho
 import { refreshProductDeclarations, type BlockReason } from "./menu-refresh.js";
 import { setMenuLineOf, type OwnSetMenuOffers } from "./set-menus.js";
 import type { EndedPeriod } from "./late-send.js";
+import type { LastOrders, LastOrdersEvent } from "./last-orders.js";
 import type { TillCourse } from "../api/device-session-api.js";
 import { menuOfferToTillProduct, type TillProduct, type ZoneDining } from "../api/menu-api.js";
 import type { CustomItemApproval, CustomLine, KitchenNoteSnapshot } from "../api/order-types.js";
@@ -49,8 +50,10 @@ export type {
 } from "./working-order-lines.js";
 
 /** `"product-selected"` is a widget-to-widget broadcast that does NOT mutate the basket.
- * `"refused"` reports an edit the basket refused, carrying {@link BasketRefusal}. */
-export type WorkingOrderEvent = "changed" | "product-selected" | "refused";
+ * `"refused"` reports an edit the basket refused, carrying {@link BasketRefusal}. `"last-orders"`:
+ * {@link WorkingOrderStore.lastOrders} changed or a dish's mark or countdown moved. `"menu-state"`: a zone's poll,
+ * carrying a `MenuStatePolled`. */
+export type WorkingOrderEvent = "changed" | "product-selected" | "refused" | LastOrdersEvent;
 
 export type BasketRefusal =
   | { code: "menu_period.not_running" }
@@ -109,6 +112,8 @@ export class WorkingOrderStore {
   /** Whether staff chose this unsaved draft's way, which a till-choice department keeps. */
   #diningChosen = false;
   canSelectProduct: ((product: TillProduct, setMenuId?: string) => boolean) | undefined;
+  /** The shown screen's last orders for this order and bill, which mark its stopped dishes. */
+  lastOrders?: LastOrders;
   /** Whether this till may add custom items or raise one; no menu period applies to them. */
   canAddCustomItem: (() => boolean) | undefined;
   #customItemApproval: CustomItemApproval["override"] | undefined;
@@ -839,7 +844,8 @@ export class WorkingOrderStore {
       const mark = marks[index];
       if (
         line.endedPeriod?.menuId === mark?.menuId &&
-        line.endedPeriod?.periodName === mark?.periodName
+        line.endedPeriod?.periodName === mark?.periodName &&
+        line.endedPeriod?.station === mark?.station
       )
         return;
       changed = true;

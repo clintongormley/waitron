@@ -491,4 +491,34 @@ export interface MenuState {
     readonly endedPeriodName: string | null;
   }[];
   unavailable: MenuUnavailable;
+  /** Moves when today's periods, their last orders, the Routes, the category tree, or the stations'
+   * names, whether they are active or the default, and today's closures change: the till reads its
+   * last orders again. A product moved to another category reaches the till at its next other
+   * read. */
+  lastOrdersRevision?: string;
+}
+
+/** `GET /api/last-orders?zoneId=&billId=` — when each dish the table may order stops, against the
+ * box's clock. Empty while the zone is closed or the venue's clock cannot be read. */
+export interface LastOrdersState {
+  stations: { id: string; name: string }[];
+  menus: {
+    menuId: string;
+    periodName: string;
+    ended: boolean;
+    /** An ended menu's latest `stopsAt`; else null. */
+    until: string | null;
+  }[];
+  dishes: {
+    menuId: string;
+    menuItemId: string;
+    /** Null when no period's routing makes the dish; otherwise at the latest when the business day
+     * ends. */
+    stopsAt: string | null;
+    /** The station a stopped dish asks; null with no stop, or for No preparation. */
+    stationId: string | null;
+    noPreparation: boolean;
+  }[];
+  /** The box's time when it answered. */
+  now: string;
 }

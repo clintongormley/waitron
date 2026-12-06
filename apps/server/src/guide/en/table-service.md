@@ -760,6 +760,12 @@ to the start of the menu, or a section's name to go back to that section.
 A number on a dish's corner says how many of it are among your new dishes at a table, or in the
 basket at the **Counter**.
 
+A clock on a dish's corner means the station that makes it stops taking orders within ten minutes,
+and the line under the search says which station and when, such as "Kitchen last orders in 8 min".
+Once that station has stopped, the dish fades and the line says "Kitchen closed": you can still add
+the dish, and among your new dishes, or in the basket at the **Counter**, it is marked "Kitchen
+closed".
+
 **Last added**, at the bottom, shows the dish you added last on a table or Counter screen narrower
 than 720 px. For most dishes you can change the number there, or remove it; tap its name to change
 its details. On a wider screen the order beside the menu shows it instead.

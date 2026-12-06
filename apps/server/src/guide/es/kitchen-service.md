@@ -393,7 +393,8 @@ Los platos al peso siempre se imprimen uno a uno.
 Para elegir cuándo recibe cada estación sus últimos pedidos de un periodo, abre [Periodos](opening-hours.md#periods). En **Estaciones de preparación**, abre **Rutas**, elige una celda y pulsa **Otra estación a ciertas horas**. Después, usa **Resto del día y tras últimos pedidos** para elegir la estación fuera de los periodos de la lista.
 
 En la caja, un plato sin enviar cuyo periodo acabó antes en el mismo día de servicio muestra un
-signo de aviso y **Ha terminado Almuerzo**. Cuando lo envías desde una mesa, o cobras, envías o
+signo de aviso y **Ha terminado Almuerzo**. Un plato cuya estación ya no admite pedidos muestra
+**Cocina: no admite pedidos**, con el nombre de la estación, y pregunta lo mismo. Cuando lo envías desde una mesa, o cobras, envías o
 aparcas el pedido en el mostrador, la caja muestra esos platos. Consulta con la estación que los
 prepara en el periodo indicado. **La estación acepta — enviar** los envía y **Quitarlos** los quita
 del pedido. Al aparcar, el botón dice **La estación acepta — guardar**. La misma ventana se abre

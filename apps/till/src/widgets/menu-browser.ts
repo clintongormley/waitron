@@ -1,5 +1,13 @@
 import "@waitron/ui/src/components/wt-input.js";
 import type { FirstReadView } from "../state/first-read.js";
+import type { LastOrders } from "../state/last-orders.js";
+import { LastOrdersRedraw, sectionMenuItemIds } from "./last-orders-tiles.js";
+import {
+  dishLastOrdersWords,
+  endedPeriodWords,
+  lastOrdersLine,
+  lastOrdersNoteStyles,
+} from "./last-orders-line.js";
 import { firstMenuRead, firstReadNoticeStyles } from "./first-read-notice.js";
 import { needsModifierPicker } from "../state/order-line.js";
 import { refreshProductDeclarations } from "../state/menu-refresh.js";
@@ -112,6 +120,7 @@ export class TillMenuBrowser extends LitElement {
     super();
     new ContentLanguageController(this);
     new LocaleChangeController(this);
+    new LastOrdersRedraw(this, () => this.store);
   }
 
   static override styles = [
@@ -124,6 +133,7 @@ export class TillMenuBrowser extends LitElement {
     compactDishNameStyles,
     menuPathStyles,
     menuBrowserStyles,
+    lastOrdersNoteStyles,
   ];
 
   /** The menu as a zone-offers body serves it: its structure and its Device Home Page. Nothing
@@ -158,6 +168,8 @@ export class TillMenuBrowser extends LitElement {
   /** Product id → items of that dish in the order being taken (a table's New order or the
    * Counter's basket); a tile with a number above 0 shows it. */
   @property({ attribute: false }) inOrder?: ReadonlyMap<string, number>;
+  /** The open order's last orders, drawn as each dish's clock and fading. */
+  @property({ attribute: false }) lastOrders?: LastOrders;
   @property() countWords: CountWords = "unsent";
 
   /** Uses the shared amount keypad when this screen takes payment elsewhere. */
@@ -571,7 +583,14 @@ export class TillMenuBrowser extends LitElement {
       },
       this.#dishHandlers,
       this.countWords,
+      this.lastOrders?.dishState(product.menuItemId),
+      dishLastOrdersWords(this.lastOrders, product.menuItemId),
     );
+  }
+
+  #closedWords(product: TillProduct): string | undefined {
+    const mark = this.lastOrders?.stoppedMark(product.menuItemId);
+    return mark === undefined ? undefined : endedPeriodWords(mark);
   }
 
   #dishHandlers: DishTileHandlers = {
@@ -592,6 +611,7 @@ export class TillMenuBrowser extends LitElement {
       t("menu.section"),
       onTap,
       onTap === undefined ? t("menu.filtered_out") : undefined,
+      this.lastOrders?.everyClocked(sectionMenuItemIds(section.members)),
     );
   }
 
@@ -833,7 +853,7 @@ export class TillMenuBrowser extends LitElement {
                       </div>`
                 }
               </div>
-              ${path}
+              ${lastOrdersLine(this.lastOrders, this.products)} ${path}
             </div>`
       }
       ${
@@ -852,6 +872,7 @@ export class TillMenuBrowser extends LitElement {
         this.infoProduct
           ? html`<till-product-info
               .product=${this.infoProduct}
+              .closedWords=${this.#closedWords(this.infoProduct)}
               @close-info=${(event: Event) => {
                 event.stopPropagation();
                 this.infoProduct = undefined;

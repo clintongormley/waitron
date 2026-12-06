@@ -163,7 +163,14 @@ export {
   menuTilePaint,
   menuTileStyles,
 } from "./menu-tile-styles.js";
-export { menuDishFace, menuGrid, menuHome, menuHomeStyles, menuSectionTile } from "./menu-tiles.js";
+export {
+  menuDishFace,
+  menuGrid,
+  menuHome,
+  menuHomeStyles,
+  menuSectionTile,
+  menuTileClock,
+} from "./menu-tiles.js";
 export { menuPath, menuPathStyles } from "./menu-path.js";
 export { UndoHistory } from "./history.js";
 export { modalOpen, surfaceOutside, underModal } from "./modal-layer.js";

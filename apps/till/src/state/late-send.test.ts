@@ -8,6 +8,7 @@ import {
   refusedLines,
   storedLateSendAsked,
 } from "./late-send.js";
+import { LastOrders } from "./last-orders.js";
 import type { OrderLine } from "./working-order.js";
 
 function offer(
@@ -304,5 +305,44 @@ describe("isLateSendManagerRefusal", () => {
     ["null", null],
   ])("is false for %s", (_label, error) => {
     expect(isLateSendManagerRefusal(error)).toBe(false);
+  });
+});
+
+describe("endedPeriodOf with the last orders read", () => {
+  const now = Date.parse("2026-12-06T14:50:00Z");
+  /** Stopping `minutes` from now, asking Kitchen, or No preparation when `kitchen` is false. */
+  const dish = (menuItemId: string, minutes: number, kitchen = true) => ({
+    menuId: "lunch",
+    menuItemId,
+    stopsAt: new Date(now + minutes * 60_000).toISOString(),
+    stationId: kitchen ? "st-kitchen" : null,
+    noPreparation: !kitchen,
+  });
+  const stops = LastOrders.read({
+    stations: [{ id: "st-kitchen", name: "Kitchen" }],
+    menus: [{ menuId: "lunch", periodName: "Lunch", ended: false, until: null }],
+    dishes: [dish("beer-lunch", -5), dish("soup-lunch", 5), dish("jam-breakfast", -5, false)],
+    now: new Date(now).toISOString(),
+  });
+  const offers = index([beerLunch, toast, offer("jam-breakfast", "breakfast", "jam")]);
+  const marked = (menuItemId: string, extra?: Partial<OrderLine>) =>
+    endedPeriodOf(line(menuItemId, extra), offers, stops, now);
+
+  it("marks a stopped dish with the station it asks, and a No preparation dish not at all", () => {
+    expect(marked("beer-lunch")).toEqual({
+      menuId: "lunch",
+      periodName: "Lunch",
+      station: "Kitchen",
+    });
+    expect(marked("jam-breakfast")).toBeUndefined();
+  });
+
+  it("marks neither a dish still counting down nor a stored line", () => {
+    expect(marked("soup-lunch")).toBeUndefined();
+    expect(marked("beer-lunch", { workingOrderLineId: "wol-1" })).toBeUndefined();
+  });
+
+  it("keeps the period's mark for a dish the read does not answer", () => {
+    expect(marked("toast-breakfast")).toEqual({ menuId: "breakfast", periodName: "Breakfast" });
   });
 });

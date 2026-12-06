@@ -143,6 +143,21 @@ it.each([
       [12, 5.5],
     ],
   ],
+  [
+    "clock",
+    "a ring with an hour hand to twelve and a minute hand to four: ring and hands inked, the face between them empty",
+    [
+      [8, 2.1],
+      [2.1, 8],
+      [8, 5.5],
+      [10, 9.2],
+    ],
+    [
+      [5, 8],
+      [11, 5.5],
+      [8, 11.5],
+    ],
+  ],
 ] as const)("draws %s as %s", async (name, _shape, inked, empty) => {
   const icon = await mount(`<wt-icon name="${name}"></wt-icon>`);
   const d = icon.shadowRoot!.querySelector("svg path")!.getAttribute("d")!;

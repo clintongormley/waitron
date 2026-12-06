@@ -70,8 +70,9 @@ export interface OrderLine {
   notOffered?: true;
   /** What stops this unsaved line being paid as it stands; never sent. */
   blocked?: BlockReason;
-  /** The period that ended earlier today on this unsent line's menu, with no orderable menu
-   * selling the dish. Display only; never sent. */
+  /** The period that ended earlier today on this unsent line's menu, with no orderable menu selling
+   * the dish; or, with `station` set, the period whose station has stopped taking the dish. Display
+   * only; never sent. */
   endedPeriod?: EndedPeriod;
   /**
    * One selection per answered list. On a retrieved line, the selection comes from the original

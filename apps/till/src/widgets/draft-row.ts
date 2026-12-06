@@ -11,10 +11,12 @@ import { dragGapBorder } from "@waitron/ui/src/components/wt-drag-copy.js";
 import { type TemplateResult, css, html, nothing } from "lit";
 import { currentLocale, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
+import type { EndedPeriod } from "../state/late-send.js";
 import type { BlockReason } from "../state/menu-refresh.js";
 import { quantityLabel } from "../state/order-line.js";
 import type { OrderLine, SelectedExtra, WorkingOrderStore } from "../state/working-order.js";
 import { extraNutrition } from "./diet-badges.js";
+import { endedPeriodWords } from "./last-orders-line.js";
 import { quantityText } from "./dish-format.js";
 import { optionAnswers } from "./option-snapshot.js";
 import { lineProductName, soldByTheUnit } from "./product-name.js";
@@ -73,20 +75,20 @@ function blockedMarker(reason: BlockReason) {
   return html` <span class="not-offered">${t(BLOCKED_WORDS[reason])}</span>`;
 }
 
-/** An unsent dish whose period ended earlier today: a warning, not a block. */
-function periodEndedMarker(period: string) {
+/** A warning, not a block. */
+function periodEndedMarker(period: EndedPeriod) {
   return html` <span class="period-ended" data-period-ended
-    ><span aria-hidden="true">⚠</span>
-    ${t("basket.period_ended").replace("{period}", () => period)}</span
+    ><span aria-hidden="true">⚠</span> ${endedPeriodWords(period)}</span
   >`;
 }
 
-/** The marks beside a dish's name: not offered, blocked, its period ended, or refused by the server. */
+/** The marks beside a dish's name: not offered, blocked, its period ended or its station stopped,
+ * or refused by the server. */
 export function lineMarks(line: OrderLine) {
   const ended = line.blocked === undefined ? line.endedPeriod : undefined;
   return html`${line.notOffered ? notOfferedMarker() : nothing}${
     line.blocked === undefined ? nothing : blockedMarker(line.blocked)
-  }${ended === undefined ? nothing : periodEndedMarker(ended.periodName)}${
+  }${ended === undefined ? nothing : periodEndedMarker(ended)}${
     line.unavailableOnServer === true && line.blocked === undefined && line.notOffered === undefined
       ? html` <span class="not-offered">${t("basket.blocked.server")}</span>`
       : nothing
