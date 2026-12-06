@@ -502,7 +502,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
 
 - **A1766. Back through till dialogs.** Give the remaining dialogs and full-screen pages their
   own steps so Back closes the top one. **Refund** over **Check again** still closes in place
-  under the payment lock. Give Pay its step when a refused change opens it but the balance read fails.
+  under the payment lock.
   Check whether a refused change can open Pay while a payment is unresolved, and if it can,
   give that its step too. The refund approval PIN prompt and the historical acknowledgment in
   **Find a bill** still need their own steps.
