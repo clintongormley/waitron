@@ -1491,8 +1491,14 @@ Si la tarjeta se rechaza o pulsas **Cancelar cobro**, usa **Atrás** para salir 
 Comprueba si los platos están en la cuenta antes de volver a cobrar. Si están en otra cuenta,
 cóbrala desde el selector de cuentas de la mesa. Mientras su
 tarjeta sigue en curso, la caja que la cobró muestra **Se está cobrando en la**
-y el número de su cuenta; no vuelvas a cobrar esos platos. En una cuenta impresa, **Artículos**
-anula el ticket y reabre la cuenta. En una factura completa, una factura rectificativa la anula.
+y el número de su cuenta; no vuelvas a cobrar esos platos.
+
+En una cuenta impresa, elige **Toda la cuenta** para cobrar el importe tal como se imprimió. Para
+**Dividir a partes iguales** o **Una cantidad**, confirma primero **Reabrir cuenta**. Con **Artículos**,
+la cuenta se reabre al cobrar los platos elegidos. Al reabrirla, se anula el ticket o se emite una
+factura rectificativa para la factura completa. Para convertir el ticket impreso en una factura
+completa, elige **Factura completa en su lugar**.
+
 En un pedido de mostrador ya enviado a cocina y aún sin
 ticket, **Artículos** pasa los platos elegidos a una cuenta propia, que **Mostrador**
 muestra con el número del pedido entre paréntesis. Si ese pedido se pasa después a una mesa, se cobra con **Una cantidad**,

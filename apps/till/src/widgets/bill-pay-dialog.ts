@@ -231,6 +231,7 @@ export class TillBillPayDialog extends LitElement {
   @property({ attribute: false }) counterZoneName = "";
   @property({ attribute: false }) zeroClose?: () => Promise<void>;
   @property({ type: Boolean }) quiet = false;
+  @property({ type: Boolean }) printedTableBill = false;
   @property() billName = "";
   /** The inputs of the device sheet, or of a handheld's reader and printer row. */
   @property({ attribute: false }) equipment: DeviceEquipment | null = null;
@@ -1164,6 +1165,7 @@ export class TillBillPayDialog extends LitElement {
     const receipt = this.#receiptQuote();
     const ownReceipt = receipt !== null && this.#ownReceiptAsked(receipt);
     const receiptIncomplete = ownReceipt && this.ownReceipt === null;
+    const wholeAsPrinted = this.printedTableBill && !this.capabilities.includes("take-orders");
     // A previous price is display only. Charge and Cash still need the current quote.
     const previous =
       (!partItems || quote?.refusal == null) &&
@@ -1315,7 +1317,7 @@ export class TillBillPayDialog extends LitElement {
             }
             ${reading}
             ${
-              sharePay || reviewItems || reviewingAmount
+              sharePay || reviewItems || reviewingAmount || wholeAsPrinted
                 ? nothing
                 : quietWays(
                     this.chosenWay,
@@ -1324,8 +1326,11 @@ export class TillBillPayDialog extends LitElement {
                     this.balance === null ? undefined : includingTip(this.balance.outstanding),
                     (way) => {
                       if (way !== this.chosenWay) this.#run.end();
-                      if (way === "share" && this.#splitsOnScreen) return this.#openSplit();
-                      if (way === "contribution" && this.#splitsOnScreen) return this.#openAmount();
+                      if ((way === "share" || way === "contribution") && this.#splitsOnScreen) {
+                        if (this.printedTableBill) this.#emit("pay-reopen", way);
+                        else this.openPartPayment(way);
+                        return;
+                      }
                       this.chosenWay = way;
                       this.itemsReview = false;
                       if (way === "items" && this.#itemsOnScreen)
@@ -1336,7 +1341,7 @@ export class TillBillPayDialog extends LitElement {
                   )
             }
             ${reviewItems ? this.#wayFields(errors, reviewUnpriced, true, reviewQuote) : nothing}
-            ${sharePay || (ownReceipt && this.ownReceipt && this.ownInvoice) ? nothing : this.#invoiceLine(partItems ? receipt : null)}
+            ${sharePay || wholeAsPrinted || (ownReceipt && this.ownReceipt && this.ownInvoice) ? nothing : this.#invoiceLine(partItems ? receipt : null)}
             ${reviewItems || reviewingAmount ? nothing : this.#wayFields(errors, itemsUnpriced)}
             ${receipt === null || partItems ? nothing : itemsReceiptWarning(receipt, this)}
             ${ownReceipt ? this.#ownReceiptChoice(receipt.applied, this.receiptLanguage) : nothing}
@@ -1410,6 +1415,11 @@ export class TillBillPayDialog extends LitElement {
 
   #itemsChild(): "items" | "items-review" | undefined {
     return this.#itemsOnScreen ? (this.itemsReview ? "items-review" : "items") : undefined;
+  }
+
+  openPartPayment(way: "share" | "contribution"): void {
+    if (way === "share") this.#openSplit();
+    else this.#openAmount();
   }
 
   #openAmount(): void {

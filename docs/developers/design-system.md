@@ -8799,7 +8799,10 @@ The Counter’s open €0.00 set menu with no payments uses **Confirm payment** 
 Other zero-total Counter orders use the whole-order controls. Retained whole-payment confirmations
 use their existing windows.
 
-Whole bill asks the server for one share of the current balance.
+Whole bill asks the server for one share of the current balance. On a printed table bill, that
+payment goes to the bill as printed. Split equally and An amount open Reopen bill with the original
+number and Back. After confirmation, Pay opens the chosen step on the reopened bill. An amount
+starts on Part payment. Full invoice instead opens the printed receipt's existing invoice action.
 Items groups matching whole portions with the bill screen's grouping key and a count control;
 the request carries the selected members' line ids (`ItemPick.lineId`), and Pay for items moves
 them to a bill of their own; on a printed bill the server first reopens it, crediting its receipt,

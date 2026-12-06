@@ -158,6 +158,7 @@ export class TillCancelCreditDialog extends LitElement {
 
   @property({ attribute: false }) mode: CancelCreditMode = "cancel";
   @property({ attribute: false }) canMarkServed = false;
+  @property({ type: Boolean }) forPayment = false;
   @property({ attribute: false }) invoiceNumber: string | null = null;
   /** The legal name of the customer a full invoice names; null on a receipt. */
   @property({ attribute: false }) customer: string | null = null;
@@ -423,6 +424,12 @@ export class TillCancelCreditDialog extends LitElement {
   }
 
   #scopeText(): string {
+    if (this.forPayment && this.invoiceNumber !== null) {
+      const number = this.invoiceNumber;
+      return this.customer === null
+        ? fill(t("split.payment_scope"), { number })
+        : fill(t("split.payment_scope_full"), { number, customer: this.customer });
+    }
     const split = this.mode === "split";
     if (this.customer === null) return t(split ? "split.scope" : "cancel_credit.scope");
     return fill(t(split ? "split.scope_full" : "cancel_credit.scope_full"), {
@@ -456,7 +463,7 @@ export class TillCancelCreditDialog extends LitElement {
           .disabled=${this.busy}
           @click=${() => this.#cancel()}
         >
-          ${t("cancel_credit.keep")}
+          ${t(this.forPayment ? "action.back" : "cancel_credit.keep")}
         </wt-button>
         <wt-button
           variant="primary"

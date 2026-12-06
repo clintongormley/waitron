@@ -1355,6 +1355,163 @@ describe("till-app: paying a table from a handheld", () => {
   });
 });
 
+describe("payment choices on an issued table bill", () => {
+  const printed = billOf({ status: "placed", receiptAvailable: true, invoiceNumber: "A/7" });
+  const successor = billOf({ workingOrderId: "wo-5", reopenedFrom: "wo-4" });
+  const cancelled = { ...printed, status: "abandoned" as const, outstanding: "0.00" };
+  const orderCapabilities = [...phoneCapabilities, "take-orders"];
+  const reopenDialog = (el: TillApp) => el.shadowRoot!.querySelector("till-cancel-credit-dialog");
+
+  async function openPrintedPay(lostReply = false, takesOrders = true) {
+    let bills = [printed];
+    const splitAfterPrint = vi.fn(async () => {
+      bills = [cancelled, billOf({ workingOrderId: "unrelated", billNumber: 2 }), successor];
+      if (lostReply) throw new TypeError("Failed to fetch");
+      return { billId: "wo-5", correctiveNumber: "R/3" };
+    });
+    const { el } = await mountApp(
+      onPhone(
+        {
+          getPartyBills: vi.fn(async () => bills),
+          getBillBalance: vi.fn(async (id: string) =>
+            id === "wo-5"
+              ? balanceOf({ workingOrderId: id })
+              : balanceOf({ status: "placed", saleId: "printed-sale" }),
+          ),
+          getTransactionReceipt: vi.fn().mockResolvedValue(invoiceOf("120.00", "F2")),
+          previewBillPayment: vi.fn(async (_id: string, ask: BillPaymentAsk) => {
+            const applied = ask.kind === "contribution" ? "30.00" : "120.00";
+            return { ...wholeCard, applied, charged: applied };
+          }),
+          takeBillPayment: vi.fn(async (billId: string, ask: BillPaymentRequest) => {
+            const part = ask.kind === "contribution";
+            return takenOf(
+              { method: "card", entry: "reader", applied: ask.applied },
+              {
+                workingOrderId: billId,
+                received: ask.applied,
+                outstanding: part ? "90.00" : "0.00",
+                status: part ? "open" : "settled",
+              },
+            );
+          }),
+          previewFullInvoice: vi.fn().mockResolvedValue({}),
+          splitAfterPrint,
+        },
+        {
+          capabilities: takesOrders ? orderCapabilities : phoneCapabilities,
+          fullInvoices: true,
+          tipsEnabled: false,
+        },
+      ),
+    );
+    await pressPaySheet(el, await openPhoneTable(el));
+    return { el, splitAfterPrint };
+  }
+
+  it("charges Whole bill on the printed bill without reopening it", async () => {
+    const { el, splitAfterPrint } = await openPrintedPay();
+    const charge = () => inDialog(el, "[data-quiet-pay-card]");
+    await expect.poll(() => charge()?.disabled).toBe(false);
+    await userEvent.click(charge()!);
+    await expect
+      .poll(() => vi.mocked(api.takeBillPayment).mock.calls)
+      .toEqual([
+        [
+          "wo-4",
+          expect.objectContaining({ kind: "share", shareOf: 1, applied: "120.00" }),
+          expect.anything(),
+        ],
+      ]);
+    expect(splitAfterPrint).not.toHaveBeenCalled();
+  });
+
+  it("keeps the whole-bill controls on a device that cannot take orders", async () => {
+    const { el, splitAfterPrint } = await openPrintedPay(false, false);
+    expect(inDialog(el, "[data-pay-way]")).toBeNull();
+    expect(inDialog(el, "[data-pay-invoice]")).toBeNull();
+    await expect.poll(() => inDialog(el, "[data-quiet-pay-card]")?.disabled).toBe(false);
+    expect(splitAfterPrint).not.toHaveBeenCalled();
+  });
+
+  it("opens the original receipt to make it a full invoice", async () => {
+    const { el, splitAfterPrint } = await openPrintedPay();
+    const invoice = () => inDialog(el, "[data-pay-invoice]");
+    await expect.poll(invoice).not.toBeNull();
+    const control = invoice()!.shadowRoot!.querySelector<HTMLElement>(
+      "[data-full-invoice-instead]",
+    )!;
+    await userEvent.click(control);
+    await expect
+      .poll(() => el.shadowRoot!.querySelector("till-ticket-view")?.saleId)
+      .toBe("printed-sale");
+    expect(api.getTransactionReceipt).toHaveBeenCalledExactlyOnceWith("printed-sale", {
+      signal: expect.any(AbortSignal),
+    });
+    expect(splitAfterPrint).not.toHaveBeenCalled();
+    expect(sent()).toEqual([]);
+  });
+
+  it("confirms reopening from Split equally, and Back sends nothing", async () => {
+    const { el, splitAfterPrint } = await openPrintedPay();
+    await choosePayWay(el, "share");
+    const reopen = reopenDialog(el);
+    expect(reopen?.invoiceNumber).toBe("A/7");
+    await reopen!.updateComplete;
+    expect(text(reopen!.shadowRoot!.querySelector("[data-cancel-credit-scope]"))).toContain("A/7");
+    const back = reopen!.shadowRoot!.querySelector<HTMLElement>("[data-cancel-credit-close]")!;
+    expect(text(back)).toBe(t("action.back"));
+    back.click();
+    await expect.poll(() => reopenDialog(el)).toBeNull();
+    expect(splitAfterPrint).not.toHaveBeenCalled();
+    expect(tableOrder(el).orderId).toBe("wo-4");
+    await choosePayWay(el, "share");
+    await expect.poll(() => reopenDialog(el)).not.toBeNull();
+    await reopenDialog(el)!.updateComplete;
+    reopenDialog(el)!
+      .shadowRoot!.querySelector<HTMLElement>("[data-cancel-credit-confirm]")!
+      .click();
+    await expect.poll(() => inDialog(el, "till-split-equally")).not.toBeNull();
+    expect(splitAfterPrint.mock.calls).toEqual([["wo-4", { signal: expect.any(AbortSignal) }]]);
+    expect(tableOrder(el).orderId).toBe("wo-5");
+    expect(sent()).toEqual([]);
+  });
+
+  it.each([false, true])(
+    "takes An amount on the reopened bill with Part payment selected (lost reply: %s)",
+    async (lostReply) => {
+      const { el, splitAfterPrint } = await openPrintedPay(lostReply);
+      await choosePayWay(el, "contribution");
+      await expect.poll(() => reopenDialog(el)).not.toBeNull();
+      await reopenDialog(el)!.updateComplete;
+      reopenDialog(el)!
+        .shadowRoot!.querySelector<HTMLElement>("[data-cancel-credit-confirm]")!
+        .click();
+      const receiptChoice = () => inDialog(el, "[data-amount-receipt] wt-segmented-control");
+      await expect.poll(receiptChoice).toHaveProperty("value", "part");
+      expect(tableOrder(el).orderId).toBe("wo-5");
+      expect(splitAfterPrint).toHaveBeenCalledExactlyOnceWith("wo-4", {
+        signal: expect.any(AbortSignal),
+      });
+
+      await type(el, "amount", "30");
+      await reviewAmount(el);
+      await expect.poll(() => inDialog(el, "[data-quiet-pay-card]")?.disabled).toBe(false);
+      await userEvent.click(inDialog(el, "[data-quiet-pay-card]")!);
+      await expect
+        .poll(() => vi.mocked(api.takeBillPayment).mock.calls)
+        .toEqual([
+          [
+            "wo-5",
+            expect.objectContaining({ kind: "contribution", amount: "30" }),
+            expect.anything(),
+          ],
+        ]);
+      expect(sent()[0]).not.toHaveProperty("ownReceipt");
+    },
+  );
+});
+
 describe("a presented bill on a handheld", () => {
   const placedBill = billOf({ status: "placed", receiptAvailable: true });
   const ticket = () => invoiceOf("120.00", "F2");

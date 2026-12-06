@@ -2659,6 +2659,9 @@ export const en = {
   "split.done_full": "Corrective invoice {number} for {customer} issued. The bill is reopened.",
   "split.done_full_unnumbered":
     "A corrective invoice for {customer} was issued. The bill is reopened.",
+  "split.payment_scope": "This cancels receipt {number} and reopens the bill.",
+  "split.payment_scope_full":
+    "This cancels invoice {number} to {customer} with a corrective invoice and reopens the bill.",
   "split.confirm": "Reopen bill",
   "split.unserved": "Some dishes on this bill are not marked served, so it cannot be reopened yet.",
   "split.unserved_held":
@@ -5581,6 +5584,9 @@ export const es: Record<StringKey, string> = {
     "Factura rectificativa {number} para {customer} emitida. La cuenta está reabierta.",
   "split.done_full_unnumbered":
     "Se emitió una factura rectificativa para {customer}. La cuenta está reabierta.",
+  "split.payment_scope": "Esto anula el ticket {number} y reabre la cuenta.",
+  "split.payment_scope_full":
+    "Esto anula la factura {number} de {customer} con una factura rectificativa y reabre la cuenta.",
   "split.confirm": "Reabrir cuenta",
   "split.unserved":
     "Algunos platos de esta cuenta no están marcados como servidos, así que aún no se puede reabrir.",

@@ -1002,7 +1002,7 @@ describe("till-app: Pay for items on a bill of their own", () => {
               outstanding: "0.00",
             }),
           ]
-        : [owing, billOf({ billNumber: 2, status: "placed", invoiceNumber: "A-1/405" })],
+        : [owing, billOf({ ...printedWo4, billNumber: 2, receiptAvailable: true })],
     );
     const payForItems = vi.fn(async () => {
       paid = true;
@@ -1012,6 +1012,9 @@ describe("till-app: Pay for items on a bill of their own", () => {
       );
     });
     const { el } = await mountApp({
+      getTill: vi
+        .fn()
+        .mockResolvedValue({ ...till, capabilities: [...till.capabilities, "take-orders"] }),
       getPartyBills,
       getBillBalance: vi.fn().mockResolvedValue(balanceOf({ status: "placed" })),
       previewItemPayment: vi
@@ -1021,6 +1024,7 @@ describe("till-app: Pay for items on a bill of their own", () => {
       getReceiptPrintStatus: vi.fn().mockRejectedValue({ code: "network" }),
     });
     await choosePrintedItems(el, [4]);
+    expect(el.shadowRoot!.querySelector("till-cancel-credit-dialog")).toBeNull();
     await type(el, "tendered", "50");
     expect(text(inDialog(el, "[data-pay-own-bill]"))).toBe(
       "This cancels the existing receipt and reopens the bill.",

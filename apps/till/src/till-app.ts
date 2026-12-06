@@ -637,6 +637,7 @@ import type {
   AskedBill,
   BillRefunding,
   CancelCrediting,
+  ReopenedPaymentWay,
   DeferredSend,
   Drill,
   MealEndAnswer,
@@ -7369,12 +7370,15 @@ export class TillApp extends LitElement {
     const stop = send?.dialogId === open.id ? send.readerStop : undefined;
     const reason = this.#equipmentFlow.payReaderReason();
     const choice = this.#payInvoiceChoice(open);
+    const printedTableBill = this.#issuedTableBill(open);
     return html`<till-bill-pay-dialog
         .payHistory=${quiet ? this.#navigation : undefined}
         .qrHistory=${quiet ? undefined : this.#navigation}
         .counterPay=${open.surface === "counter"}
         .panelInset=${this.#payOrderPanePlacement(open).start}
         .quiet=${quiet}
+        .printedTableBill=${printedTableBill}
+        @pay-reopen=${(event: CustomEvent<ReopenedPaymentWay>) => this.#onPayReopen(open, event.detail)}
         .billName=${this.#payItems.billName(open) ?? ""}
         .openingBack=${open.counterPayPanel ? [t("tab.counter"), counterZone].filter(Boolean).join(" · ") : ""}
         .counterZoneName=${counterZone ?? ""}
@@ -7597,6 +7601,43 @@ export class TillApp extends LitElement {
         ...observation,
         shownInvoice: shownInvoiceOf(heldInvoiceOf(undefined, row)),
       };
+  }
+
+  #issuedTableBill(open: BillPaying): boolean {
+    return (
+      open.surface === "table" &&
+      open.printed === true &&
+      this.partyBills.some((bill) => bill.workingOrderId === open.billId && bill.receiptAvailable)
+    );
+  }
+
+  #onPayReopen(open: BillPaying, way: ReopenedPaymentWay): void {
+    this.#requestLeave(() => {
+      const current = this.#billPayingNow(open.id);
+      if (
+        current === null ||
+        current.busy ||
+        this.#billPayLocked(current) ||
+        this.activeTabId !== current.billId ||
+        this.#unknownCardOutcome.has(current.billId) ||
+        !this.capabilities.includes("take-orders") ||
+        !this.#issuedTableBill(current)
+      )
+        return;
+      this.#cancelCredit.openForPayment(current.billId, way);
+    });
+  }
+
+  async #payAfterReopen(billId: string, way: ReopenedPaymentWay): Promise<void> {
+    if (this.activeTabId !== billId) return;
+    this.#closeBillPaying();
+    await this.updateComplete;
+    if (this.activeTabId !== billId) return;
+    const pay = await this.#openBillPaying("whole", this.#payLinesOnScreen());
+    if (pay === null || this.activeTabId !== billId || this.#billPayingNow(pay.id) === null) return;
+    await this.updateComplete;
+    if (this.activeTabId === billId && this.#billPayingNow(pay.id) !== null)
+      this.shadowRoot!.querySelector("till-bill-pay-dialog")?.openPartPayment(way);
   }
 
   #onPayChooseInvoice(open: BillPaying): void {
@@ -10552,7 +10593,9 @@ export class TillApp extends LitElement {
   readonly #offerFloorJoinConflicts = (asked: FloorJoinRefusal) =>
     this.#tableBillConflicts.offerFloorJoinConflicts(asked);
   readonly #unpaidDeparture = new UnpaidDeparture(this.#billActionHost);
-  readonly #cancelCredit = new CancelCredit(this.#billActionHost);
+  readonly #cancelCredit = new CancelCredit(this.#billActionHost, (billId, way) =>
+    this.#payAfterReopen(billId, way),
+  );
   readonly #printBill = new PrintBill(this.#billActionHost);
 
   #createBillActionHost(

@@ -3,6 +3,7 @@ import type { TillApi } from "../api/client.js";
 import type { StaffMember } from "../api/device-session-api.js";
 import type { PartyBill, TableParty } from "../api/floor-api.js";
 import type { GroupCommand } from "../api/order-types.js";
+import type { BillBalance } from "../api/payments-api.js";
 import type { CapabilityFlag } from "../layout.js";
 import { refusalOf } from "../state/bill-payment.js";
 import type { Sent } from "../state/bill-windows.js";
@@ -10,7 +11,7 @@ import type { CopiedBillQuestion } from "../state/copied-bill-question.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import { APPROVER_REFUSALS } from "../state/late-send.js";
 import { latestCorrectiveOf } from "../state/reopened-bill.js";
-import type { CancelCrediting } from "../state/till-app-types.js";
+import type { CancelCrediting, ReopenedPaymentWay } from "../state/till-app-types.js";
 import { CANCEL_MAY_HAVE_LANDED, type ReadBills } from "../till-app-helpers.js";
 import {
   cancelCreditApprovers,
@@ -39,7 +40,7 @@ export interface CancelCreditHost {
   hasLeftParty(partyId: string, sent: Sent): boolean;
   switchToBill(billId: string): Promise<boolean>;
   retakePartyFromFloor(): Promise<boolean>;
-  loadPartyBills(): Promise<ReadBills>;
+  loadPartyBills(balance?: BillBalance, follow?: boolean): Promise<ReadBills>;
   loadTabLines(): Promise<boolean>;
   loadBillBalance(): Promise<boolean>;
   partyRequest(
@@ -50,19 +51,31 @@ export interface CancelCreditHost {
 }
 
 export class CancelCredit {
-  constructor(private readonly host: CancelCreditHost) {}
+  constructor(
+    private readonly host: CancelCreditHost,
+    private readonly continuePayment: (billId: string, way: ReopenedPaymentWay) => Promise<void>,
+  ) {}
 
   #cancelCreditings = 0;
 
   /** Nothing was served, or Reopen bill, chosen on an invoiced bill: its dialog opens. */
   open(event: Event, mode: CancelCreditMode): void {
     const { workingOrderId } = (event as CustomEvent<{ workingOrderId: string }>).detail;
+    this.#open(workingOrderId, mode);
+  }
+
+  openForPayment(workingOrderId: string, way: ReopenedPaymentWay): void {
+    this.#open(workingOrderId, "split", way);
+  }
+
+  #open(workingOrderId: string, mode: CancelCreditMode, paymentWay?: ReopenedPaymentWay): void {
     const party = this.host.orderParty;
     const bill = this.host.partyBills.find((row) => row.workingOrderId === workingOrderId);
     if (party === null || bill === undefined || this.host.cancelCrediting !== null) return;
     this.host.cancelCrediting = {
       id: ++this.#cancelCreditings,
       mode,
+      ...(paymentWay === undefined ? {} : { paymentWay }),
       partyId: party.id,
       workingOrderId,
       invoiceNumber: bill.invoiceNumber ?? null,
@@ -158,6 +171,10 @@ export class CancelCredit {
   ): Promise<void> {
     const open = this.#cancelCreditingNow(id);
     if (open === null) return;
+    if (open.paymentWay !== undefined) {
+      await this.#payAfterReopen(open, sent, billId);
+      return;
+    }
     this.#showCancelCredited(id, { filed: "corrective", corrective: correctiveNumber });
     if (this.host.hasLeftParty(open.partyId, sent)) return;
     const shown =
@@ -167,6 +184,24 @@ export class CancelCredit {
     await this.host.loadPartyBills();
     if (shown && !this.host.hasLeftParty(open.partyId, sent))
       await Promise.all([this.host.loadTabLines(), this.host.loadBillBalance()]);
+  }
+
+  async #payAfterReopen(open: CancelCrediting, sent: Sent, billId: string): Promise<void> {
+    const current = () =>
+      this.#cancelCreditingNow(open.id) !== null && !this.host.hasLeftParty(open.partyId, sent);
+    if (!current()) return;
+    if (this.host.activeTabId === open.workingOrderId) await this.host.switchToBill(billId);
+    if (!current() || this.host.activeTabId !== billId) return this.close();
+    await this.host.retakePartyFromFloor();
+    if (!current()) return;
+    await this.host.loadPartyBills();
+    if (!current()) return;
+    if (this.host.activeTabId !== billId) return this.close();
+    const [linesRead] = await Promise.all([this.host.loadTabLines(), this.host.loadBillBalance()]);
+    if (!current()) return;
+    this.close();
+    if (linesRead && this.host.activeTabId === billId && open.paymentWay !== undefined)
+      await this.continuePayment(billId, open.paymentWay);
   }
 
   /** Mark served in a split's not-served list: the dishes are served, then the split is sent
@@ -256,6 +291,14 @@ export class CancelCredit {
       this.host.cancelCrediting = { ...open, busy: false };
       return;
     }
+    if (open.paymentWay !== undefined && CANCEL_MAY_HAVE_LANDED.has(refusal.code)) {
+      const { bills } = await this.host.loadPartyBills(undefined, false);
+      if (this.#cancelCreditingNow(open.id) === null || this.host.hasLeftParty(open.partyId, sent))
+        return;
+      const successor = bills?.find((row) => row.reopenedFrom === open.workingOrderId);
+      if (successor !== undefined)
+        return this.#payAfterReopen(open, sent, successor.workingOrderId);
+    }
     this.#closeCancelCreditApprovers();
     this.host.cancelCrediting = {
       ...open,
@@ -283,6 +326,7 @@ export class CancelCredit {
     if (open === null) return nothing;
     return html`<till-cancel-credit-dialog
         .mode=${open.mode}
+        .forPayment=${open.paymentWay !== undefined}
         .canMarkServed=${this.host.capabilities.includes("hand-over-orders")}
         .invoiceNumber=${open.invoiceNumber}
         .customer=${open.customer}

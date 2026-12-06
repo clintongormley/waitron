@@ -253,9 +253,12 @@ export interface BillRefunding extends PayingOrder {
   reasonsLoading: boolean;
 }
 
+export type ReopenedPaymentWay = "share" | "contribution";
+
 export interface CancelCrediting {
   id: number;
   mode: CancelCreditMode;
+  paymentWay?: ReopenedPaymentWay;
   partyId: string;
   workingOrderId: string;
   invoiceNumber: string | null;
