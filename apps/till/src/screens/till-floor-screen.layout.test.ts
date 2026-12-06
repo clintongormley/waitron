@@ -208,3 +208,17 @@ describe("till-floor-screen: the layout banner", () => {
     expect(asked).toEqual([{ zones: true }]);
   });
 });
+
+it("lays the no-box notice flush over the top of the Floor's empty floor card", async () => {
+  const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
+    firstRead: "box-unreachable",
+    handheld: true,
+  });
+  const root = el.shadowRoot!;
+  const banner = root.querySelector("wt-banner[data-no-box]")!.getBoundingClientRect();
+  const card = root.querySelector(".first-floor-read > wt-placeholder")!.getBoundingClientRect();
+
+  expect(banner.top).toBeCloseTo(card.top, 0);
+  expect(banner.left).toBeCloseTo(card.left, 0);
+  expect(banner.right).toBeCloseTo(card.right, 0);
+});

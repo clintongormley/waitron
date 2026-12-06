@@ -65,7 +65,7 @@ const tillReadStyles = css`
 
   .first-read-banner {
     position: absolute;
-    inset-block-start: var(--wt-space-3);
+    inset-block-start: var(--wt-space-2);
     inset-inline: var(--wt-space-2);
     z-index: 1;
   }
