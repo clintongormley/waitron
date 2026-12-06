@@ -167,6 +167,28 @@ export class TenderRefundAttempts {
     });
   }
 
+  /** The saved request for the refund `refundId` on a payment of the sale `paidOn`, under whichever
+   * sale it was given back from: a deposit's refund is saved under the bill that took it off. An
+   * entry that cannot be read is passed over. */
+  holding(scope: TenderRefundScope, refundId: string, paidOn: string): SavedTenderRefund | null {
+    const prefix = scopePrefix(scope);
+    const sales = this.#storage((storage) =>
+      Array.from({ length: storage.length }, (_, index) => storage.key(index))
+        .filter((key): key is string => key?.startsWith(prefix) === true)
+        .map((key) => key.slice(prefix.length)),
+    );
+    for (const sale of sales) {
+      let saved: SavedTenderRefund | null;
+      try {
+        saved = this.read(scope, JSON.parse(sale) as string);
+      } catch {
+        continue;
+      }
+      if (saved?.refundId === refundId && (saved.paidOn ?? saved.saleId) === paidOn) return saved;
+    }
+    return null;
+  }
+
   #write(scope: TenderRefundScope, sent: SavedTenderRefund): void {
     this.#storage((storage) =>
       writeVerified(storage, keyFor(scope, sent.saleId), JSON.stringify({ version: 1, ...sent })),
@@ -403,8 +425,8 @@ export class TenderRefundSession {
   /** Settles the request this device saved for the refund, if it saved one it can read. */
   #settleSaved(result: TenderRefundView): void {
     try {
-      const saved = this.read(result.saleId);
-      if (saved?.refundId === result.id) this.#answer(saved, result);
+      const saved = this.attempts.holding(this.scope, result.id, result.saleId);
+      if (saved !== null) this.#answer(saved, result);
     } catch (error) {
       if (!(error instanceof TenderRefundAttemptError && error.kind === "storage")) throw error;
     }
