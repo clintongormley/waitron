@@ -912,10 +912,9 @@ for (const locale of ["es-ES", "en-GB"])
       );
 
 // A full invoice given back in part and restated in full (R1 "S"): one water given back, then, on
-// the transfer sample, the second water given back from that restatement. The water's row copies
-// what `readVersionLines` returned when the give-back route gave back a full invoice's line of two
-// one at a time: its quantity kept, what was given back a discount beneath it, a comp once none of
-// its price is left.
+// the transfer sample, the second water given back from that restatement. As `readVersionLines`
+// prints a restated line: its quantity kept, what was given back a discount beneath it, a comp once
+// none of its price is left.
 const restatedIn = (locale: string, transfer = false): ReceiptDocumentInput => {
   const input = transfer ? deferred(fixture(locale), ACCOUNT) : fixture(locale);
   const [menu, water] = input.result.lines as [SaleLine, SaleLine];

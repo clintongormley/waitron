@@ -834,7 +834,7 @@ it("replaces a full invoice a give-back restated at the original's figures with 
   expect(after.records).toHaveLength(before.records.length + 1);
   expect(after.records.find((row) => row.id === restatement.id)).toEqual(restatement);
   // AEAT never counted the refused F1: the restatement adds 6.05 - 12.10 and the replacement
-  // 12.10 - 0.00, so AEAT holds the restated 6.05.
+  // 12.10 - 0.00, so, if AEAT accepted the restatement, it holds the restated 6.05.
   expect(after.records.at(-1)).toMatchObject({
     id: result.registroId,
     tipoFactura: "R4",
