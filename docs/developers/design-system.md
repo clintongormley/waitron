@@ -1019,6 +1019,8 @@ On Servers, omit the rows after a failed list read because the box actions depen
 status. Use `errorMessage` for a plain error that takes priority over `readError`.
 
 Use `emptyReadMessage` for the empty list sentence. Keep it centred inside the existing frame.
+Inside a headed group, such as a till search group, set it left-aligned straight under the heading
+with no padding above or below, as the till's menu browser does in its own styles.
 A separate heading or toolbar can keep its Add button.
 
 ### Date range filters
