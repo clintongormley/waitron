@@ -3,6 +3,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { groupedJoinCode } from "@waitron/shared";
 import {
   FormFeedback,
+  TickingClock,
   submitOnEnter,
   baseStyles,
   pageTitleStyles,
@@ -235,7 +236,10 @@ export class SetupConnectScreen extends LitElement {
 
   /** Bumped by every start, cancel and disconnect, so a read sent before it is dropped. */
   #generation = 0;
-  #timer?: ReturnType<typeof setTimeout>;
+  readonly #readClock = new TickingClock(this, READ_EVERY_MS, undefined, {
+    startOnConnect: false,
+    onTick: () => void this.#read(),
+  });
   /** When the view's `timeLeftMs` was taken, on `performance.now()`. */
   #shownAt = 0;
   /** The handle whose approved join this screen handed on by itself; each join has a new handle. */
@@ -298,7 +302,7 @@ export class SetupConnectScreen extends LitElement {
 
   #stopReading(): void {
     this.#generation++;
-    clearTimeout(this.#timer);
+    this.#readClock.stop();
   }
 
   async #read(): Promise<void> {
@@ -321,7 +325,8 @@ export class SetupConnectScreen extends LitElement {
 
   #readLater(generation: number): void {
     if (generation !== this.#generation) return;
-    this.#timer = setTimeout(() => void this.#read(), READ_EVERY_MS);
+    this.#readClock.stop();
+    this.#readClock.start();
   }
 
   #show(answer: JoinState, handle: string | undefined): void {
