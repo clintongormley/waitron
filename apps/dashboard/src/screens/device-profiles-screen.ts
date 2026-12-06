@@ -1726,10 +1726,10 @@ export class DeviceProfilesScreen extends LitElement {
       await (root.host as WtDataTable<PrinterAssignmentRow>).updateComplete;
       // The focused tick can move or disappear when an assignment changes.
       if (this.ownerDocument.activeElement === this.ownerDocument.body) {
-        const jobHeading = root.host.isConnected
+        const fallback = root.host.isConnected
           ? root.querySelector<HTMLElement>(`[data-sort=${list.key}]`)
           : this.renderRoot.querySelector<HTMLElement>("[data-test=profile-save]");
-        (checkbox.isConnected ? checkbox : jobHeading)?.focus();
+        (checkbox.isConnected ? checkbox : fallback)?.focus();
       }
     }
   }

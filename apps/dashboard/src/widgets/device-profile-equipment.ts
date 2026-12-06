@@ -249,7 +249,7 @@ export function renderDeviceProfilePrinterLists<L extends PrinterList>(
     </p>`;
   const title = t("nav.printers");
   const compare = createLabelComparator(currentLocale());
-  const byName = rows.toSorted((a, b) => compare(a.name, b.name));
+  const byName = [...rows].sort((a, b) => compare(a.name, b.name));
   const columns: DataTableColumn<PrinterAssignmentRow>[] = [
     {
       key: "name",

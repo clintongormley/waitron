@@ -10,7 +10,8 @@ assignment by name. At 09:14 the owner said, “For the printer order, in the ta
 by default (or by column name when chosen).” The dashboard uses the shared table’s sort controls.
 The watcher’s 09:45 note assigns the till picker order to A1889. These decisions supersede the
 initial sort and default rules below. The screen test checks the save payload and keyboard sorting.
-The watcher’s 11:01 note leaves defaults from older saves as stored until the assignment changes.
+The watcher’s 11:01 note treats a missing default on older profiles as valid saved data. When staff
+change a job with no default, automatic selection requires a complete read and one usable printer.
 
 ## Decisions before building
 

@@ -3137,18 +3137,29 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
     expect(savedExtras(api)).toMatchObject({ receiptPrinterDefaultId: null });
   });
 
-  it("keeps keyboard focus on the last job unticked when a switched-off printer disappears", async () => {
-    const { el } = await editListed({
-      listPrinters: async () => [venuePrinters[0]!, { ...venuePrinters[1]!, active: false }],
-    });
-    await selectProfileTab(el, "equipment");
-    const tick = profilePrinterControl<HTMLInputElement>(el, "receipt-printers-pr2")!;
-    const root = profilePrinterTable(el)!.shadowRoot!;
-    tick.focus();
-    await userEvent.keyboard(" ");
-    expect(tick.isConnected).toBe(false);
-    expect(root.activeElement).toBe(root.querySelector("[data-sort=receiptPrinterIds]"));
-  });
+  it.each([true, false])(
+    "keeps keyboard focus in the editor after a switched-off printer disappears (another row: %s)",
+    async (anotherPrinter) => {
+      const { el } = await editListed(
+        {
+          listPrinters: async () => [
+            ...(anotherPrinter ? [venuePrinters[0]!] : []),
+            { ...venuePrinters[1]!, active: false },
+          ],
+        },
+        { ...listedProfile, receiptPrinterIds: ["pr2"], receiptPrinterDefaultId: "pr2" },
+      );
+      await selectProfileTab(el, "equipment");
+      const tick = profilePrinterControl<HTMLInputElement>(el, "receipt-printers-pr2")!;
+      const root = profilePrinterTable(el)!.shadowRoot!;
+      tick.focus();
+      await userEvent.keyboard(" ");
+      expect(tick.isConnected).toBe(false);
+      const scope = anotherPrinter ? root : el.shadowRoot!;
+      const target = anotherPrinter ? "[data-sort=receiptPrinterIds]" : "[data-test=profile-save]";
+      expect(scope.activeElement).toBe(scope.querySelector(target));
+    },
+  );
 
   it("lets staff remove a saved drawer assignment from a printer without a drawer", async () => {
     const { api, el } = await editListed(
