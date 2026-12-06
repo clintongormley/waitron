@@ -9,7 +9,7 @@ import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-stepper.js";
 import { PORTIONS_AT_ONCE } from "@waitron/shared";
-import { formMessage, formMessageStyles, type LeaveReason } from "@waitron/ui";
+import type { LeaveReason } from "@waitron/ui";
 import { fill, t } from "../i18n/t.js";
 import type { TillProduct } from "../api/menu-api.js";
 import { setMenuPrice } from "./set-menu-presentation.js";
@@ -47,14 +47,11 @@ export interface DishOptionsPanelProps {
   addDisabled: boolean;
   addVariant: "primary" | "secondary";
   onAdd: (event: Event) => void;
-  /** The form's one message about a failed Save, on its own line above the foot's buttons. */
-  footError?: string;
 }
 
 export const dishOptionsPanelStyles = [
   dishChoiceGroupStyles,
   dishOptionsRecordedStyles,
-  formMessageStyles,
   css`
     wt-dialog[data-order-sheet] {
       --wt-dialog-surface: transparent;
@@ -163,14 +160,6 @@ export const dishOptionsPanelStyles = [
     .dish-options-body > .dish-options-details > .min-quantity-action {
       margin-block-start: calc(-1 * var(--wt-space-2));
     }
-
-    .dish-options-error {
-      padding-inline: var(--dish-options-edge);
-    }
-
-    .dish-options-error .form-message {
-      margin: var(--wt-space-2) 0;
-    }
   `,
 ];
 
@@ -236,7 +225,6 @@ export function renderDishOptionsPanel(props: DishOptionsPanelProps) {
         props.addLabel === undefined
           ? nothing
           : html`<section slot="footer">
-              <div class="dish-options-error">${formMessage(props.footError ?? "")}</div>
               <wt-foot-button-bar class="dish-options-foot" layout="row">
                 ${props.beforeAdd ?? nothing}
                 <wt-button

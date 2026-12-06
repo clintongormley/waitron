@@ -16,6 +16,41 @@ test("places cancel at the left and the primary action at the right", async () =
   const primary = el.querySelector<HTMLElement>("wt-button:not([slot])")!;
   expect(cancel.getBoundingClientRect().left).toBe(row.getBoundingClientRect().left);
   expect(primary.getBoundingClientRect().right).toBe(row.getBoundingClientRect().right);
+  expect(cancel.getBoundingClientRect().top).toBe(primary.getBoundingClientRect().top);
+});
+
+test("stacked, gives each action a row of its own, the row's full width, in the order they are laid out side by side", async () => {
+  const el = await mount(
+    '<wt-form-actions stacked><wt-button slot="start">Reset</wt-button><wt-button slot="cancel">Cancel</wt-button><wt-button slot="secondary">Draft</wt-button><wt-button variant="primary">Save</wt-button></wt-form-actions>',
+  );
+  const row = el.shadowRoot!.querySelector<HTMLElement>("[data-actions]")!.getBoundingClientRect();
+  const boxes = [...el.querySelectorAll("wt-button")].map((button) =>
+    button.getBoundingClientRect(),
+  );
+  for (const box of boxes) {
+    expect(box.left).toBe(row.left);
+    expect(box.right).toBe(row.right);
+  }
+  for (let at = 1; at < boxes.length; at++) {
+    expect(boxes[at]!.top).toBeGreaterThan(boxes[at - 1]!.bottom);
+  }
+  expect(boxes.at(-1)!.bottom).toBe(row.bottom);
+
+  (el as WtFormActions).stacked = false;
+  await (el as WtFormActions).updateComplete;
+  const [cancel, save] = [
+    ...el.querySelectorAll('wt-button[slot="cancel"], wt-button:not([slot])'),
+  ];
+  expect(cancel!.getBoundingClientRect().top).toBe(save!.getBoundingClientRect().top);
+});
+
+test("stacked with one action leaves no room for the empty group", async () => {
+  const el = await mount(
+    '<wt-form-actions stacked><wt-button slot="cancel">Back</wt-button></wt-form-actions>',
+  );
+  const row = el.shadowRoot!.querySelector<HTMLElement>("[data-actions]")!.getBoundingClientRect();
+  const back = el.querySelector("wt-button")!.getBoundingClientRect();
+  expect([back.top, back.bottom]).toEqual([row.top, row.bottom]);
 });
 
 test("counts an optional bar above the buttons in the footer height", async () => {

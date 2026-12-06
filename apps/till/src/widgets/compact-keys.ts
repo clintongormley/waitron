@@ -1,13 +1,183 @@
 import type { LitElement, ReactiveController, ReactiveControllerHost } from "lit";
+import type { WtPriceInput } from "@waitron/ui";
 import { MediaQueryController } from "../state/media-query-controller.js";
+import { PHONE_WIDTH } from "./chooser-styles.js";
 
 /** When a keypad takes compact keys by screen size: a screen too short for full-size keys to end
  * above the foot, which covers a phone held sideways. */
 export const COMPACT_KEYS = "(max-height: 759.98px)";
 
+/** Follows {@link COMPACT_KEYS}, or a phone's width, for `host`, which re-renders when the answer
+ * changes: for a window whose keypad sits under its other fields. */
+function compactKeysOrPhone(host: ReactiveControllerHost): MediaQueryController {
+  return new MediaQueryController(host, `${COMPACT_KEYS}, ${PHONE_WIDTH}`);
+}
+
 /** Follows {@link COMPACT_KEYS} for `host`, which re-renders when the answer changes. */
 export function compactKeys(host: ReactiveControllerHost): MediaQueryController {
   return new MediaQueryController(host, COMPACT_KEYS);
+}
+
+/**
+ * A dialog's keypad, fitted to the screen: compact keys on a phone or a short screen
+ * ({@link compactKeysOrPhone}), and otherwise as soon as the dialog's body has to scroll to show
+ * everything in it, measured from what it holds rather than from a screen size it happens to fit.
+ * Typing shows an error before an amount is whole (a half-typed "12."), so the room that error
+ * takes, as the field draws it, is kept under the amount, and an error showing takes it: the keys
+ * are fitted with it counted, and an error no taller showing or clearing moves nothing. When the
+ * body still scrolls with compact keys, it is scrolled so the keypad's last row ends above the
+ * buttons, with as much of the body's padding under it as is left over its heading but never less
+ * than a quarter of it, whenever its contents change size. Compact keys do not go back while the
+ * window keeps its size; a resized window measures again from full-size keys.
+ */
+export class DialogKeysFit implements ReactiveController {
+  readonly #host: LitElement;
+  readonly #typingError: () => string;
+  readonly #screen: MediaQueryController;
+  #compact = false;
+  #dialog: LitElement | null = null;
+  #scroller: HTMLElement | null = null;
+  /** The dialog's children being watched: what the host draws in it can change. */
+  readonly #contents = new Set<Element>();
+  #frame = 0;
+  /** Each error's room, by its text, measured in `#roomsField` at `#roomsWidth`. */
+  readonly #rooms = new Map<string, number>();
+  #roomsField: WtPriceInput | null = null;
+  #roomsWidth = 0;
+  readonly #observer = new ResizeObserver(() => {
+    // In the next frame: a step redrawn inside this observation is a ResizeObserver loop.
+    cancelAnimationFrame(this.#frame);
+    this.#frame = requestAnimationFrame(() => this.#fit());
+  });
+  readonly #windowResized = () => {
+    if (!this.#compact) return;
+    this.#compact = false;
+    this.#host.requestUpdate();
+  };
+
+  /** `typingError` is the error the amount shows while half typed. */
+  constructor(host: LitElement, typingError: () => string) {
+    this.#host = host;
+    this.#typingError = typingError;
+    this.#screen = compactKeysOrPhone(host);
+    host.addController(this);
+  }
+
+  get compactKeys(): boolean {
+    return this.#screen.matches || this.#compact;
+  }
+
+  hostConnected(): void {
+    window.addEventListener("resize", this.#windowResized);
+  }
+
+  hostDisconnected(): void {
+    window.removeEventListener("resize", this.#windowResized);
+    this.#watch(null);
+  }
+
+  hostUpdated(): void {
+    this.#watch(this.#host.renderRoot.querySelector<LitElement>("wt-dialog"));
+    if (this.#scroller !== null) this.#watchContents();
+    void this.#amount()?.updateComplete.then(() => this.#keepErrorRoom());
+  }
+
+  #watch(dialog: LitElement | null): void {
+    if (dialog === this.#dialog) return;
+    this.#observer.disconnect();
+    cancelAnimationFrame(this.#frame);
+    this.#dialog = dialog;
+    this.#scroller = null;
+    this.#contents.clear();
+    if (dialog === null) return;
+    void dialog.updateComplete.then(() => {
+      if (dialog !== this.#dialog) return;
+      this.#scroller = dialog.shadowRoot!.querySelector<HTMLElement>(".body")!;
+      this.#observer.observe(this.#scroller);
+      this.#watchContents();
+    });
+  }
+
+  #watchContents(): void {
+    const children = new Set(this.#dialog!.children);
+    for (const content of this.#contents) {
+      if (children.has(content)) continue;
+      this.#observer.unobserve(content);
+      this.#contents.delete(content);
+    }
+    for (const content of children) {
+      if (this.#contents.has(content)) continue;
+      this.#observer.observe(content);
+      this.#contents.add(content);
+    }
+  }
+
+  #fit(): void {
+    // The field's width, and so where its error wraps, can change with the window.
+    this.#keepErrorRoom();
+    const scroller = this.#scroller;
+    if (scroller === null || scroller.scrollHeight <= scroller.clientHeight) return;
+    if (!this.compactKeys) {
+      this.#compact = true;
+      this.#host.requestUpdate();
+      return;
+    }
+    const pad = this.#host.renderRoot.querySelector("till-numeric-pad");
+    if (pad === null) return;
+    const style = getComputedStyle(scroller);
+    const padding = [style.paddingBlockStart, style.paddingBlockEnd].map(parseFloat);
+    const overflow = scroller.scrollHeight - scroller.clientHeight;
+    const shared = Math.min(padding[1]!, (padding[0]! + padding[1]! - overflow) / 2);
+    const gap = Math.max(padding[1]! / 4, shared);
+    const below =
+      pad.getBoundingClientRect().bottom + gap - scroller.getBoundingClientRect().bottom;
+    if (below !== 0) scroller.scrollTop += below;
+  }
+
+  #amount(): WtPriceInput | null {
+    return this.#host.renderRoot.querySelector<WtPriceInput>("wt-price-input[data-typed-amount]");
+  }
+
+  /** Under the amount, what of the typing error's room the error it shows leaves. */
+  #keepErrorRoom(): void {
+    const amount = this.#amount();
+    if (amount === null) return;
+    const typing = this.#typingError();
+    if (amount.error === typing) {
+      amount.style.marginBlockEnd = "0px";
+      return;
+    }
+    const width = amount.getBoundingClientRect().width;
+    if (amount !== this.#roomsField || width !== this.#roomsWidth) {
+      this.#rooms.clear();
+      this.#roomsField = amount;
+      this.#roomsWidth = width;
+    }
+    const shown = amount.error === "" ? 0 : this.#room(amount, amount.error);
+    amount.style.marginBlockEnd = `${Math.max(0, this.#room(amount, typing) - shown)}px`;
+  }
+
+  #room(field: WtPriceInput, text: string): number {
+    let room = this.#rooms.get(text);
+    if (room === undefined) {
+      room = errorRoom(field, text);
+      this.#rooms.set(text, room);
+    }
+    return room;
+  }
+}
+
+/** The height `text` adds to `field` as its error, drawn in the field under its own error rule. */
+function errorRoom(field: WtPriceInput, text: string): number {
+  const probe = document.createElement("p");
+  probe.className = "error";
+  probe.setAttribute("part", "error");
+  probe.textContent = text;
+  const without = field.getBoundingClientRect().height;
+  field.shadowRoot!.append(probe);
+  const room = field.getBoundingClientRect().height - without;
+  probe.remove();
+  return room;
 }
 
 /**

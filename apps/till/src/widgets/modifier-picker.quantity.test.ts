@@ -1,4 +1,4 @@
-import { afterEach, expect, it } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { WtInput, WtButton, WtStepper } from "@waitron/ui";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
@@ -218,3 +218,109 @@ it.each([
     });
   },
 );
+
+describe("a weighed row's amount on the till keypad", () => {
+  const weighed: TillProduct = {
+    ...product,
+    unit: {
+      id: "kg",
+      staffName: "Staff unit",
+      staffAbbreviation: "su",
+      name: { en: "Kilograms" },
+      abbreviation: { en: "kg" },
+      precision: 3,
+      hardwareUnit: null,
+    },
+  };
+  async function open() {
+    const prior = currentLocale();
+    onTestFinished(() => setLocale(prior));
+    setLocale("en-GB");
+    const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
+      product: weighed,
+      quantity: "1.250",
+      lineDetails: true,
+      initialSelections: {},
+    });
+    const sent: ModifierConfirmDetail[] = [];
+    el.addEventListener("wt-modifier-confirm", (e) =>
+      sent.push((e as CustomEvent<ModifierConfirmDetail>).detail),
+    );
+    return { el, sent };
+  }
+  async function pressPad(el: TillModifierPicker, keys: string) {
+    for (const key of keys) {
+      el.shadowRoot!.querySelector("till-numeric-pad")!
+        .shadowRoot!.querySelector<HTMLElement>(`[data-key="${key}"]`)!
+        .click();
+      await el.updateComplete;
+    }
+  }
+  const field = (el: TillModifierPicker) =>
+    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-price-input"]>('[name="quantity"]')!;
+  const save = (el: TillModifierPicker) => el.shadowRoot!.querySelector<WtButton>(".confirm")!;
+
+  it("at 1024 × 768 keeps the field and its error to the compact keypad's width, one centred column", async () => {
+    const size = { width: window.innerWidth, height: window.innerHeight };
+    await page.viewport(1024, 768);
+    onTestFinished(() => page.viewport(size.width, size.height));
+    const { el } = await open();
+    await pressPad(el, "1.2345");
+    await field(el).updateComplete;
+    const shown = field(el).getBoundingClientRect();
+    const pad = el.shadowRoot!.querySelector("till-numeric-pad")!.getBoundingClientRect();
+    const error = field(el).shadowRoot!.querySelector(".error")!.getBoundingClientRect();
+    expect(pad.width).toBeGreaterThan(0);
+    expect(Math.abs(shown.left - pad.left)).toBeLessThan(1);
+    expect(Math.abs(shown.width - pad.width)).toBeLessThan(1);
+    expect(error.left).toBeGreaterThanOrEqual(pad.left - 0.5);
+    expect(error.right).toBeLessThanOrEqual(pad.right + 0.5);
+  });
+
+  it("types the amount on the compact keypad under the field in the body, outside the foot, with the device keyboard shut", async () => {
+    const { el, sent } = await open();
+    await field(el).updateComplete;
+    expect(field(el).shadowRoot!.querySelector("input")!.inputMode).toBe("none");
+    const pad = el.shadowRoot!.querySelector<HTMLElement & { compact: boolean }>(
+      "till-numeric-pad",
+    )!;
+    expect(pad.compact).toBe(true);
+    expect(field(el).compareDocumentPosition(pad)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(pad.closest(".dish-options-body")).not.toBeNull();
+    expect(pad.closest(".dish-options-foot")).toBeNull();
+    await pressPad(el, "2.5");
+    expect(field(el).value).toBe("2.5");
+    expect(save(el).disabled).toBe(false);
+    await userEvent.click(save(el));
+    expect(sent[0]?.quantity).toBe("2.5");
+  });
+
+  it("marks an amount finer than the unit allows as it is typed, with Save disabled", async () => {
+    const { el, sent } = await open();
+    await pressPad(el, "1.2345");
+    expect(field(el).error).toBe(t("line.quantity_invalid"));
+    expect(save(el).disabled).toBe(true);
+    save(el).click();
+    await el.updateComplete;
+    expect(sent).toEqual([]);
+  });
+
+  it("saves on the keypad's Enter", async () => {
+    const { el, sent } = await open();
+    await pressPad(el, "3");
+    await userEvent.keyboard("{Enter}");
+    await el.updateComplete;
+    expect(sent[0]?.quantity).toBe("3");
+  });
+
+  it("keeps a whole-unit amount on its own field with no keypad", async () => {
+    const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
+      product,
+      quantity: "1.5",
+      lineDetails: true,
+      initialSelections: {},
+    });
+    expect(el.shadowRoot!.querySelector('wt-input[name="quantity"]')).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("till-numeric-pad")).toBeNull();
+  });
+});

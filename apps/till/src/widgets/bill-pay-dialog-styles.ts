@@ -2,6 +2,7 @@ import { css } from "lit";
 import { baseStyles } from "@waitron/ui";
 import { dockedPayPanelStyles } from "../screens/table-action-panel-placement.js";
 import { cardWaitingStyles } from "./card-waiting.js";
+import { payInputStyles } from "./bill-pay-input.js";
 import { cashPayStyles, figureRowsStyles } from "./cash-pay.js";
 import { choiceRowStyles } from "./choice-styles.js";
 import { helpAnchorStyles } from "./help-badge.js";
@@ -264,4 +265,5 @@ export const billPayDialogStyleSheets = [
   sharePaidStyles,
   partPaidStyles,
   cashPayStyles,
+  payInputStyles,
 ];

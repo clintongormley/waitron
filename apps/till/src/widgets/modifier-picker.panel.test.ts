@@ -695,7 +695,7 @@ describe("the dish options panel while adding", () => {
   });
 });
 
-it("on an opened row, keeps the message asking to correct the fields in the same column as the note and the foot's controls, beside a scrollbar taking room", async () => {
+it("on an opened row with a refused quantity, keeps the note and the foot's controls in one column, beside a scrollbar taking room", async () => {
   await pageAt(1920, 1080);
   const { el: picker } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
     product: longList,
@@ -711,13 +711,10 @@ it("on an opened row, keeps the message asking to correct the fields in the same
   await picker.updateComplete;
   add(picker).click();
   await picker.updateComplete;
-  const message = picker
-    .shadowRoot!.querySelector(".dish-options-error .form-message")!
-    .getBoundingClientRect();
   const { tiles, note, foot } = columnEdges(picker);
 
   expect((tiles.left + tiles.right) / 2).toBeCloseTo(1920 / 2, 0);
-  for (const edges of [message, note, foot]) {
+  for (const edges of [note, foot]) {
     expect(edges.left).toBeCloseTo(tiles.left, 0);
     expect(edges.right).toBeCloseTo(tiles.right, 0);
   }

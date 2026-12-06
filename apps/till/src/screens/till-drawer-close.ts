@@ -1,5 +1,4 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
-import { live } from "lit/directives/live.js";
 import { customElement, property, state } from "lit/decorators.js";
 import { compareDecimal, decimal, formatMoney, subtractDecimal } from "@waitron/shared";
 import {
@@ -16,14 +15,14 @@ import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-icon.js";
-import "@waitron/ui/src/components/wt-price-input.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
 import { isBoxUnreachable, type TillApi } from "../api/client.js";
 import type { DrawerCloseRead, FinishedDrawerClose, SavedDrawerCount } from "../api/drawer-api.js";
 import { currentLocale, named, t } from "../i18n/t.js";
 import { firstReadFailed, startFirstRead, type FirstReadView } from "../state/first-read.js";
 import { firstReadNotice, firstReadNoticeStyles } from "../widgets/first-read-notice.js";
-import { amountEntry } from "../widgets/till-amount-entry.js";
+import { compactPadWidth } from "../widgets/numeric-pad.js";
+import { amountEntry, typedAmountEntryStyles } from "../widgets/till-amount-entry.js";
 import { trackDialog } from "../widgets/track-dialog.js";
 
 type DrawerCloseApi = Pick<
@@ -56,6 +55,7 @@ function describeDifference(value: string) {
 @customElement("till-drawer-close")
 export class TillDrawerClose extends LitElement {
   static override styles = [
+    typedAmountEntryStyles,
     baseStyles,
     firstReadNoticeStyles,
     formMessageStyles,
@@ -122,7 +122,12 @@ export class TillDrawerClose extends LitElement {
       }
 
       .left-hint {
-        margin-block-start: calc(var(--wt-space-1) + var(--wt-space-1) / 2);
+        max-inline-size: ${compactPadWidth};
+        margin: calc(var(--wt-space-1) + var(--wt-space-1) / 2) auto 0;
+      }
+
+      .left-entry > till-numeric-pad {
+        margin-block-start: var(--wt-space-2);
       }
 
       .note {
@@ -217,6 +222,9 @@ export class TillDrawerClose extends LitElement {
   #firstAttempt?: ReturnType<typeof startFirstRead<DrawerCloseRead>>;
   #clockOutAfterClose = false;
   #focusAmountLeft = false;
+  /** Until the first key, the keypad replaces the last close's amount, and the keypad's Enter
+   * finishes nothing. */
+  #typed = false;
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -317,6 +325,7 @@ export class TillDrawerClose extends LitElement {
   #showCount(snapshot: SavedDrawerCount, fromKeyboard = false): void {
     this.snapshot = snapshot;
     this.input = snapshot.openingCash;
+    this.#typed = false;
     this.recounting = false;
     this.#focusAmountLeft = fromKeyboard;
   }
@@ -399,23 +408,27 @@ export class TillDrawerClose extends LitElement {
 
   #changeAmount(value: string): void {
     if (this.busy) return;
+    this.#typed = true;
     this.input = value;
     this.error = "";
   }
 
   #field(error: string, hint: string) {
-    return html`<wt-price-input
-      name="amountLeft"
-      fixed-unit
-      .label=${t("drawer_close.left")}
-      .hint=${hint}
-      .value=${live(this.input)}
-      .locale=${currentLocale()}
-      .error=${error}
-      .required=${true}
-      .disabled=${this.busy}
-      @wt-change=${(event: CustomEvent<{ value: string }>) => this.#changeAmount(event.detail.value)}
-    ></wt-price-input>`;
+    return amountEntry({
+      name: "amountLeft",
+      label: t("drawer_close.left"),
+      hint,
+      value: this.input,
+      padValue: this.#typed ? this.input : "",
+      error,
+      required: true,
+      compact: true,
+      disabled: this.busy,
+      change: (event) => this.#changeAmount(event.detail.value),
+      enter: () => {
+        if (this.#typed) void this.#save();
+      },
+    });
   }
 
   #countScreen(error: string) {
@@ -484,6 +497,7 @@ export class TillDrawerClose extends LitElement {
       description =
         `${t("drawer_close.you_counted")} ${money(count.counted)}. ${t("drawer_close.expected")} ${money(count.expected)}. ${result}. ${leftHint}`.trim();
     }
+    const left = this.#field(error, description);
     return html`
       <wt-card data-stage-focus tabindex="-1">
         <dl class="figures">
@@ -509,20 +523,28 @@ export class TillDrawerClose extends LitElement {
           ? html`<p role="status">${t("drawer_close.stale_recount")}</p>`
           : html`
               <div
+                class="left-entry"
                 @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.renderRoot.querySelector('[data-drawer-action="finish"]'))}
               >
-                ${this.#field(error, description)}
+                ${left.field}
                 ${leftHint ? html`<p class="left-hint" aria-hidden="true">${leftHint}</p>` : nothing}
+                ${left.pad}
               </div>
-              ${
-                amount !== null && !error
-                  ? html`<wt-card>
-                      <dl class="figures">
-                        ${this.#figure(t("drawer_close.bank"), subtractDecimal(decimal(saved.available), amount))}
-                      </dl>
-                    </wt-card>`
-                  : nothing
-              }
+              <wt-card>
+                <dl class="figures">
+                  ${
+                    amount !== null && !error
+                      ? this.#figure(
+                          t("drawer_close.bank"),
+                          subtractDecimal(decimal(saved.available), amount),
+                        )
+                      : html`<div>
+                          <dt>${t("drawer_close.bank")}</dt>
+                          <dd>–</dd>
+                        </div>`
+                  }
+                </dl>
+              </wt-card>
             `
       }
     `;
@@ -644,9 +666,7 @@ export class TillDrawerClose extends LitElement {
             }
           </div>
           <div slot="footer">
-            <div data-drawer-feedback>
-              ${formMessage(stale ? "" : error ? t("drawer_close.check_amount") : this.error)}
-            </div>
+            <div data-drawer-feedback>${formMessage(stale || error ? "" : this.error)}</div>
             ${
               editing || finished || this.switchOperator
                 ? html`<wt-foot-button-bar>

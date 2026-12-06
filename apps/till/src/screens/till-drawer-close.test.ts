@@ -489,7 +489,7 @@ it("refuses an amount with more than two decimal places without saving", async (
       )?.error,
     ).toBe("Enter a cash amount with up to two decimal places."),
   );
-  expect(footerError(el)).toBe("The cash amount was not accepted.");
+  expect(footerError(el)).toBeUndefined();
   expect((action(el, "count") as HTMLElementTagNameMap["wt-button"]).disabled).toBe(true);
   expect(requests.saveDrawerCount).not.toHaveBeenCalled();
 });
@@ -612,4 +612,129 @@ it("keeps the count open and says the save failed when refused for another reaso
   await press(el, "count");
   await vi.waitFor(() => expect(footerError(el)).toBe("Could not save the drawer close."));
   expect(action(el, "count")).toBeTruthy();
+});
+
+it("types the amount left on the till keypad, replacing the last close's amount, and refuses more than the cash available", async () => {
+  setLocale("en-GB");
+  const requests = api();
+  requests.readDrawerClose.mockResolvedValue(pending);
+  const { el } = await mountWidget<TillDrawerClose>("till-drawer-close", {
+    api: requests,
+    printerId: "bar",
+  });
+  await vi.waitFor(() => expect(action(el, "finish")).toBeTruthy());
+  const left = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-price-input"]>(
+    'wt-price-input[name="amountLeft"]',
+  )!;
+  expect(left.getAttribute("inputmode")).toBe("none");
+  const pad = el.shadowRoot!.querySelector("till-numeric-pad");
+  expect(pad).not.toBeNull();
+  const key = async (name: string) => {
+    await userEvent.click(
+      page.elementLocator(pad!.shadowRoot!.querySelector(`[data-key="${name}"]`)!),
+    );
+    await el.updateComplete;
+  };
+  expect(left.value).toBe("5.00");
+  for (const name of ["5", "0"]) await key(name);
+  expect(left.value).toBe("50");
+  await vi.waitFor(() =>
+    expect(left.error).toBe("Enter an amount no greater than the cash available."),
+  );
+  expect(footerError(el)).toBeUndefined();
+  expect((action(el, "finish") as HTMLElementTagNameMap["wt-button"]).disabled).toBe(true);
+  await userEvent.keyboard("{Enter}");
+  expect(requests.finishDrawerClose).not.toHaveBeenCalled();
+
+  for (const name of ["backspace", "backspace", "2", ".", "5"]) await key(name);
+  await vi.waitFor(() => expect(left.error).toBe(""));
+  expect(left.value).toBe("2.5");
+  expect(words(el)).toContain("€39.50");
+  await press(el, "finish");
+  expect(requests.finishDrawerClose).toHaveBeenCalledExactlyOnceWith("first", {
+    confirmSequence: 8,
+    amountLeft: "2.50",
+  });
+});
+
+it("finishes nothing on a page Enter while the amount left is the last close's, untouched", async () => {
+  const requests = api();
+  requests.readDrawerClose.mockResolvedValue(pending);
+  const { el } = await mountWidget<TillDrawerClose>("till-drawer-close", {
+    api: requests,
+    printerId: "bar",
+  });
+  await vi.waitFor(() => expect(action(el, "finish")).toBeTruthy());
+  expect(el.shadowRoot!.querySelector<HTMLInputElement>('[name="amountLeft"]')!.value).toBe("5.00");
+  await userEvent.keyboard("{Enter}");
+  await el.updateComplete;
+  expect(requests.finishDrawerClose).not.toHaveBeenCalled();
+});
+
+it("finishes on a page Enter once the amount left was typed on the keypad", async () => {
+  const requests = api();
+  requests.readDrawerClose.mockResolvedValue(pending);
+  const { el } = await mountWidget<TillDrawerClose>("till-drawer-close", {
+    api: requests,
+    printerId: "bar",
+  });
+  await vi.waitFor(() => expect(action(el, "finish")).toBeTruthy());
+  const pad = el.shadowRoot!.querySelector("till-numeric-pad")!;
+  await userEvent.click(page.elementLocator(pad.shadowRoot!.querySelector('[data-key="4"]')!));
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() =>
+    expect(requests.finishDrawerClose).toHaveBeenCalledExactlyOnceWith("first", {
+      confirmSequence: 8,
+      amountLeft: "4.00",
+    }),
+  );
+});
+
+it("keeps the For the bank row while the amount left is refused, with a dash in it", async () => {
+  setLocale("en-GB");
+  const requests = api();
+  requests.readDrawerClose.mockResolvedValue(pending);
+  const { el } = await mountWidget<TillDrawerClose>("till-drawer-close", {
+    api: requests,
+    printerId: "bar",
+  });
+  await vi.waitFor(() => expect(action(el, "finish")).toBeTruthy());
+  const left = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-price-input"]>(
+    'wt-price-input[name="amountLeft"]',
+  )!;
+  expect(words(el)).toMatch(/For the bank\s*€37\.00/);
+  await fill(el, "amountLeft", "50");
+  await vi.waitFor(() =>
+    expect(left.error).toBe("Enter an amount no greater than the cash available."),
+  );
+  expect(words(el)).toMatch(/For the bank\s*–/);
+  await fill(el, "amountLeft", "");
+  await el.updateComplete;
+  expect(words(el)).toMatch(/For the bank\s*–/);
+});
+
+it("at 1024 × 768 keeps the amount left, the last close's line and the keypad in one centred column", async () => {
+  setLocale("en-GB");
+  const size = { width: window.innerWidth, height: window.innerHeight };
+  await page.viewport(1024, 768);
+  try {
+    const requests = api();
+    requests.readDrawerClose.mockResolvedValue(pending);
+    const { el } = await mountWidget<TillDrawerClose>("till-drawer-close", {
+      api: requests,
+      printerId: "bar",
+    });
+    await vi.waitFor(() => expect(action(el, "finish")).toBeTruthy());
+    const root = el.shadowRoot!;
+    const field = root.querySelector('wt-price-input[name="amountLeft"]')!.getBoundingClientRect();
+    const hint = root.querySelector(".left-hint")!.getBoundingClientRect();
+    const pad = root.querySelector("till-numeric-pad")!.getBoundingClientRect();
+    expect(pad.width).toBeGreaterThan(0);
+    expect(Math.abs(field.left - pad.left)).toBeLessThan(1);
+    expect(Math.abs(field.width - pad.width)).toBeLessThan(1);
+    expect(Math.abs(hint.left - pad.left)).toBeLessThan(1);
+    expect(hint.right).toBeLessThanOrEqual(pad.right + 0.5);
+  } finally {
+    await page.viewport(size.width, size.height);
+  }
 });

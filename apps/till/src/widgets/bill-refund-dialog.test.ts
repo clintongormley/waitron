@@ -1,6 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { userEvent } from "vitest/browser";
 import { formatMoney } from "@waitron/shared";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import {
+  blurAll,
+  cleanupWidgets,
+  measured,
+  mountWidget,
+  pageAt,
+  resetPage,
+} from "./test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { es } from "../i18n/strings.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -84,7 +92,7 @@ const field = (el: TillBillRefundDialog, name: string) =>
       value: string;
       updateComplete: Promise<unknown>;
     }
-  >(`:is(wt-input, wt-combobox)[name="${name}"]`);
+  >(`:is(wt-input, wt-price-input, wt-combobox)[name="${name}"]`);
 const actions = (el: TillBillRefundDialog) =>
   root(el).querySelector<HTMLElement & { error: string }>("wt-form-actions")!;
 const button = (el: TillBillRefundDialog, selector: string) =>
@@ -322,7 +330,7 @@ describe("till-bill-refund-dialog: how much and why", () => {
     );
   });
 
-  it("marks the reason required, says it under the field and above the action, and sends nothing", async () => {
+  it("marks the reason required, says it under the field, and sends nothing", async () => {
     const el = await mount();
     const asked = capture<RefundAsk>(el, "bill-refund-continue");
 
@@ -331,7 +339,7 @@ describe("till-bill-refund-dialog: how much and why", () => {
 
     expect(asked).toEqual([]);
     expect(field(el, "reason")!.error).toBe(t("adjust.reason_required"));
-    expect(actions(el).error).toBe(t("form.fix_fields"));
+    expect(actions(el).error).toBe("");
     expect(button(el, "[data-refund-continue]").disabled).toBe(true);
     await choose(el, "long");
     expect(field(el, "reason")!.error).toBe(t("bill_refund.reason_long"));
@@ -456,7 +464,7 @@ describe("till-bill-refund-dialog: how much and why", () => {
     await click(el, "[data-refund-continue]");
     expect(asked).toEqual([]);
     expect(field(el, "note")!.error).toBe(t("adjust.note_required"));
-    expect(actions(el).error).toBe(t("form.fix_fields"));
+    expect(actions(el).error).toBe("");
     await type(el, "note", "r".repeat(501));
     expect(field(el, "note")!.error).toBe(t("bill_refund.reason_long"));
     await type(el, "note", "  Spilled on the coat ");
@@ -548,7 +556,7 @@ describe("till-bill-refund-dialog: the server's refusals", () => {
     el.refusal = { code: "bill.refund_exceeds_payment" };
     await el.updateComplete;
     expect(field(el, "amount")!.error).toBe(codeMessage("bill.refund_exceeds_payment"));
-    expect(actions(el).error).toBe(t("form.fix_fields"));
+    expect(actions(el).error).toBe("");
 
     el.refusal = { code: "management.request_invalid", field: "reason" };
     await el.updateComplete;
@@ -711,3 +719,300 @@ for (const locale of ["en", "es"]) {
     }
   });
 }
+
+describe("till-bill-refund-dialog: the part amount on the till keypad", () => {
+  async function pressPad(el: TillBillRefundDialog, keys: Iterable<string>): Promise<void> {
+    for (const key of keys) {
+      root(el)
+        .querySelector("till-numeric-pad")!
+        .shadowRoot!.querySelector<HTMLElement>(`[data-key="${key}"]`)!
+        .click();
+      await el.updateComplete;
+    }
+  }
+
+  it("types the part on the keypad under the field, with the device keyboard shut", async () => {
+    const el = await mount({ payment: cardWithTip });
+    const asked = capture<RefundAsk>(el, "bill-refund-continue");
+    expect(root(el).querySelector("till-numeric-pad")).toBeNull();
+    await pick(el, "part");
+    await choose(el, "much");
+    await field(el, "amount")!.updateComplete;
+    expect(field(el, "amount")!.shadowRoot!.querySelector("input")!.inputMode).toBe("none");
+    const pad = root(el).querySelector("till-numeric-pad")!;
+    expect(field(el, "amount")!.compareDocumentPosition(pad)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    await pressPad(el, "2.5");
+    await click(el, "[data-refund-continue]");
+    expect(asked).toEqual([
+      { appliedAmount: "2.50", tipAmount: "0.00", reason: "Charged too much" },
+    ]);
+  });
+
+  it("marks a part over what the payment took as it is typed, and refunds nothing", async () => {
+    const el = await mount();
+    const asked = capture<RefundAsk>(el, "bill-refund-continue");
+    await pick(el, "part");
+    await choose(el, "much");
+    await pressPad(el, "50.01");
+    expect(field(el, "amount")!.error).toBe(
+      t("bill_refund.amount_invalid").replace("{amount}", money("50.00")),
+    );
+    expect(button(el, "[data-refund-continue]").disabled).toBe(true);
+    await userEvent.keyboard("{Enter}");
+    await el.updateComplete;
+    expect(asked).toEqual([]);
+  });
+
+  it("opens the part quiet, marks it once typed and cleared again, and refunds nothing", async () => {
+    const el = await mount();
+    const asked = capture<RefundAsk>(el, "bill-refund-continue");
+    await pick(el, "part");
+    await choose(el, "much");
+    expect(field(el, "amount")!.error).toBe("");
+    await pressPad(el, ["5", "backspace"]);
+    expect(field(el, "amount")!.value).toBe("");
+    expect(field(el, "amount")!.error).toBe(
+      t("bill_refund.amount_invalid").replace("{amount}", money("50.00")),
+    );
+    expect(button(el, "[data-refund-continue]").disabled).toBe(true);
+    await userEvent.keyboard("{Enter}");
+    await el.updateComplete;
+    expect(asked).toEqual([]);
+  });
+
+  it("replaces the overpaid excess it opened on with the first key", async () => {
+    const el = await mount({ suggested: "10.00", pinFreeUpTo: "10.00" });
+    expect(field(el, "amount")!.value).toBe("10.00");
+    await pressPad(el, "5");
+    expect(field(el, "amount")!.value).toBe("5");
+    await pressPad(el, "0");
+    expect(field(el, "amount")!.value).toBe("50");
+  });
+
+  it("refunds nothing on a page Enter while the excess it opened on is untouched", async () => {
+    const el = await mount({ suggested: "10.00", pinFreeUpTo: "10.00" });
+    const asked = capture<RefundAsk>(el, "bill-refund-continue");
+    await choose(el, "much");
+    expect(button(el, "[data-refund-continue]").disabled).toBe(false);
+    await blurAll();
+    await userEvent.keyboard("{Enter}");
+    await el.updateComplete;
+    expect(asked).toEqual([]);
+    await pressPad(el, "4");
+    await userEvent.keyboard("{Enter}");
+    await el.updateComplete;
+    expect(asked).toEqual([
+      { appliedAmount: "4.00", tipAmount: "0.00", reason: "Charged too much" },
+    ]);
+  });
+
+  it("refunds on the keypad's Enter", async () => {
+    const el = await mount();
+    const asked = capture<RefundAsk>(el, "bill-refund-continue");
+    await pick(el, "part");
+    await choose(el, "much");
+    await pressPad(el, "5");
+    await userEvent.keyboard("{Enter}");
+    await el.updateComplete;
+    expect(asked).toEqual([
+      { appliedAmount: "5.00", tipAmount: "0.00", reason: "Charged too much" },
+    ]);
+  });
+});
+
+describe("till-bill-refund-dialog: the part refund window's layout", () => {
+  afterEach(resetPage);
+  const body = (el: TillBillRefundDialog) =>
+    root(el).querySelector<HTMLElement>("wt-dialog > .body")!;
+  const follows = (first: Element, second: Element) =>
+    (first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+
+  it("puts the reason and the note above the amount, its keypad last, and the buttons in the window's foot", async () => {
+    const el = await mount();
+    await pick(el, "part");
+    await choose(el, "other");
+    const pad = root(el).querySelector("till-numeric-pad")!;
+    expect(follows(root(el).querySelector("[data-refund-how-much]")!, field(el, "reason")!)).toBe(
+      true,
+    );
+    expect(follows(field(el, "reason")!, field(el, "note")!)).toBe(true);
+    expect(follows(field(el, "note")!, field(el, "amount")!)).toBe(true);
+    expect(follows(field(el, "amount")!, pad)).toBe(true);
+    expect(body(el).lastElementChild).toBe(pad);
+    expect(actions(el).slot).toBe("footer");
+    expect(actions(el).parentElement!.localName).toBe("wt-dialog");
+  });
+
+  /** The keypad is fitted a frame after the dialog's contents change size, and redrawn after. */
+  async function settled(el: TillBillRefundDialog): Promise<void> {
+    for (let step = 0; step < 3; step++) {
+      await measured();
+      await el.updateComplete;
+    }
+  }
+
+  async function inView(el: TillBillRefundDialog): Promise<void> {
+    await settled(el);
+    const pad = root(el).querySelector<HTMLElement>("till-numeric-pad")!;
+    const scroller = root(el).querySelector("wt-dialog")!.shadowRoot!.querySelector(".body")!;
+    const visible = scroller.getBoundingClientRect();
+    const heading = scroller.querySelector("h2")!;
+    expect(heading.getBoundingClientRect().top).toBeGreaterThanOrEqual(visible.top);
+    expect(field(el, "amount")!.getBoundingClientRect().top).toBeGreaterThanOrEqual(visible.top);
+    expect(pad.getBoundingClientRect().bottom).toBeLessThanOrEqual(visible.bottom + 0.5);
+    expect(actions(el).getBoundingClientRect().bottom).toBeLessThanOrEqual(innerHeight);
+  }
+
+  it.each([
+    { width: 390, height: 844 },
+    { width: 1024, height: 768 },
+  ])(
+    "at $width × $height shows the heading, the field, all four key rows and the buttons together, at rest and with an error",
+    async ({ width, height }) => {
+      await pageAt(width, height);
+      const el = await mount();
+      await pick(el, "part");
+      await choose(el, "much");
+      await inView(el);
+      for (const key of "50.01") {
+        root(el)
+          .querySelector("till-numeric-pad")!
+          .shadowRoot!.querySelector<HTMLElement>(`[data-key="${key}"]`)!
+          .click();
+        await el.updateComplete;
+      }
+      expect(field(el, "amount")!.error).not.toBe("");
+      await inView(el);
+    },
+  );
+
+  it.each([
+    { reason: "much", note: "no" },
+    { reason: "other", note: "a required" },
+  ])(
+    "at 1024 × 768 lines the amount and its keypad up with the reason, and keeps the keys clear of the buttons with an error, with $note note",
+    async ({ reason }) => {
+      await pageAt(1024, 768);
+      const el = await mount();
+      await pick(el, "part");
+      await choose(el, reason);
+      await settled(el);
+      const edges = (element: Element) => {
+        const { left, right } = element.getBoundingClientRect();
+        return { left: Math.round(left), right: Math.round(right) };
+      };
+      const pad = root(el).querySelector<HTMLElement>("till-numeric-pad")!;
+      const reasonEdges = edges(field(el, "reason")!);
+      expect(edges(field(el, "amount")!)).toEqual(reasonEdges);
+      expect(edges(pad)).toEqual(reasonEdges);
+      expect(field(el, "note") !== null).toBe(reason === "other");
+      await type(el, "amount", "50.01");
+      expect(field(el, "amount")!.error).not.toBe("");
+      await settled(el);
+      const scroller = root(el).querySelector("wt-dialog")!.shadowRoot!.querySelector(".body")!;
+      const visible = scroller.getBoundingClientRect();
+      const below = visible.bottom - pad.getBoundingClientRect().bottom;
+      expect(below).toBeGreaterThanOrEqual(
+        reason === "other" ? parseFloat(getComputedStyle(scroller).paddingBlockEnd) / 4 - 1 : 4,
+      );
+      if (reason === "other") return;
+      const above = scroller.querySelector("h2")!.getBoundingClientRect().top - visible.top;
+      // Scrolling moves in whole pixels.
+      expect(Math.abs(below - above)).toBeLessThanOrEqual(1);
+    },
+  );
+
+  it.each(
+    [
+      { width: 390, height: 844 },
+      { width: 1024, height: 768 },
+      { width: 1024, height: 1366 },
+    ].flatMap((size) => ["en", "es"].map((locale) => ({ ...size, locale }))),
+  )(
+    "at $width × $height in $locale never resizes or moves a key under the finger while a part amount is typed, its error showing and clearing",
+    async ({ width, height, locale }) => {
+      setLocale(locale);
+      await pageAt(width, height);
+      const el = await mount();
+      await pick(el, "part");
+      await choose(el, "much");
+      await settled(el);
+      const pad = root(el).querySelector<HTMLElement>("till-numeric-pad")!;
+      const keys = () =>
+        [...pad.shadowRoot!.querySelectorAll<HTMLElement>("[data-key]")].map((key) => {
+          const { left, top, width, height } = key.getBoundingClientRect();
+          return { key: key.dataset.key, left, top, width, height };
+        });
+      const atRest = keys();
+      const errors: string[] = [];
+      for (const key of "12.5") {
+        pad.shadowRoot!.querySelector<HTMLElement>(`[data-key="${key}"]`)!.click();
+        await settled(el);
+        errors.push(field(el, "amount")!.error);
+        expect(keys(), `after ${key}`).toEqual(atRest);
+      }
+      // "12." is not yet an amount: its error shows, then clears at the next digit.
+      expect(errors.map((error) => error !== "")).toEqual([false, false, true, false]);
+    },
+  );
+
+  it.each([
+    { width: 1024, height: 768, compact: true },
+    { width: 1024, height: 1366, compact: false },
+  ])(
+    "at $width × $height takes compact keys only where the full ones would not fit (compact: $compact)",
+    async ({ width, height, compact }) => {
+      await pageAt(width, height);
+      const el = await mount();
+      await pick(el, "part");
+      await choose(el, "much");
+      await settled(el);
+      expect(root(el).querySelector("till-numeric-pad")!.hasAttribute("compact")).toBe(compact);
+    },
+  );
+
+  it("tightens the gap between sections only while a part amount is shown with compact keys", async () => {
+    await pageAt(390, 844);
+    const el = await mount();
+    await settled(el);
+    expect(getComputedStyle(body(el)).rowGap).toBe("16px");
+    await pick(el, "part");
+    await choose(el, "much");
+    await settled(el);
+    expect(getComputedStyle(body(el)).rowGap).toBe("12px");
+    await pick(el, "whole");
+    await settled(el);
+    expect(getComputedStyle(body(el)).rowGap).toBe("16px");
+  });
+
+  it("measures the keys again from full size when the window grows", async () => {
+    await pageAt(1024, 768);
+    const el = await mount();
+    await pick(el, "part");
+    await choose(el, "much");
+    await settled(el);
+    const pad = root(el).querySelector("till-numeric-pad")!;
+    expect(pad.hasAttribute("compact")).toBe(true);
+    await pageAt(1024, 1366);
+    await settled(el);
+    expect(pad.hasAttribute("compact")).toBe(false);
+  });
+
+  it.each([
+    { width: 1024, height: 768, expected: 384 },
+    { width: 390, height: 844, expected: 0.9 * 390 - 2 * 24 },
+  ])(
+    "keeps the window $expected px wide inside at $width px, with the whole payment or part of it",
+    async ({ width, height, expected }) => {
+      await pageAt(width, height);
+      const el = await mount();
+      expect(body(el).getBoundingClientRect().width).toBeCloseTo(expected, 0);
+      await pick(el, "part");
+      await type(el, "amount", "50.01");
+      expect(field(el, "amount")!.error).not.toBe("");
+      expect(body(el).getBoundingClientRect().width).toBeCloseTo(expected, 0);
+    },
+  );
+});

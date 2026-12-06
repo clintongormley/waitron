@@ -363,6 +363,11 @@ test("links explanatory error text to the invalid native input", async () => {
   expect(error.textContent).toBe("Enter a valid email address");
 });
 
+test("exposes its error line as the error part, for a screen to align it", async () => {
+  const el = await mount('<wt-input label="Tip" error="Enter a tip"></wt-input>');
+  expect(el.shadowRoot!.querySelector('[part="error"]')!.textContent).toBe("Enter a tip");
+});
+
 test("describes the native input by its hint, then by any error", async () => {
   const el = await mount(
     '<wt-input label="Price" name="price" hint="Leave it empty to use the product price."></wt-input>',

@@ -1559,7 +1559,7 @@ describe("till-modifier-picker", () => {
   });
 
   it.each([390, 1280])(
-    "puts a quantity refusal above the actions and focuses it at %i",
+    "says a quantity refusal under the field alone, with no line above the actions, and focuses it at %i",
     async (width) => {
       await page.viewport(width, 844);
       const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
@@ -1577,10 +1577,8 @@ describe("till-modifier-picker", () => {
       await userEvent.click(addButton(el));
       await expect.poll(() => field.error).toBe(t("line.quantity_invalid"));
       await expect.poll(() => el.shadowRoot!.activeElement).toBe(field);
-      const message = page.getByText(t("form.fix_fields"), { exact: true }).element();
-      await expect
-        .poll(() => message.getBoundingClientRect().bottom)
-        .toBeLessThanOrEqual(addButton(el).getBoundingClientRect().top);
+      expect(page.getByText(t("form.fix_fields"), { exact: true }).query()).toBeNull();
+      expect(el.shadowRoot!.querySelector(".form-message")).toBeNull();
     },
   );
 

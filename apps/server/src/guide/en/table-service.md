@@ -8,7 +8,7 @@ blocked so you can practise recovery. In the dashboard's **Payments**, a manager
 ## Apply a discount {#comps-and-discounts}
 
 To adjust the whole table bill, choose **Discount the bill** from **⋮** beside the bill switcher.
-Choose **Review discount** to see the amount before you apply it. Use the back arrow to change the
+Type the amount or percentage off on the till keypad. Choose **Review discount** to see the amount before you apply it. Use the back arrow to change the
 amount or reason.
 
 A discount on the whole bill shows as its own line under **Discounts** at the foot of the bill, a
@@ -31,7 +31,7 @@ supervisors, managers and administrators can approve them.
 When a discount brings the bill to zero, Waitron closes the bill and issues the invoice straight away. Give the guest that invoice.
 
 If you change the extras or variant of a dish with an amount off, choose **Keep**, **Change amount**
-or **Remove**. If you cannot change discounts, or the change would take a discount past its limit,
+or **Remove**. With **Change amount**, type the new amount off on the keypad. If you cannot change discounts, or the change would take a discount past its limit,
 choose **Ask for approval** and ask someone with **Approve discounts** to enter their PIN.
 
 In **Cancellations and discounts** under **Venue setup**, choose **Always** under **When it needs approval**
@@ -114,8 +114,8 @@ If **Close drawer** shows an error while loading, choose **Try again**.
 If Waitron asks you to recount after cash moved, choose **Count again** and enter what is in the
 drawer now.
 
-Enter the cash you want to leave for the next service and check **For the bank** before taking the
-rest out. Choose **Finish and print the slip**, or **Finish close** if the printer is off. You can
+Type the cash you want to leave for the next service on the keypad and check **For the bank** before
+taking the rest out. Choose **Finish and print the slip**, or **Finish close** if the printer is off. You can
 reprint a slip from [Sales](sales.md#drawer-close-history). When you see **Drawer closed**, go back
 to the floor or choose **Clock out** to finish your shift.
 
@@ -407,7 +407,7 @@ When a bill's payment needs returning, start with that payment so you can see ho
 available to refund.
 
 In the bill's payment window, choose **Refund** beside the payment. The **Refund a payment**
-window asks how much to refund and why. For **Part of it**, enter the **Amount to refund**. Choose
+window asks how much to refund and why. For **Part of it**, type the **Amount to refund** on the keypad. Choose
 the **Reason** from the list. A reason that needs a note, such as **Other**, asks you to type one,
 and the note is recorded as the reason.
 
@@ -525,7 +525,7 @@ On a past receipt, choose **Refund**. **What is the refund for?** offers three c
   For an unserved dish, use **Cancel** on the order when available. If a dish has both cancelled and
   served portions, refund the cancelled portions first. Open Refund again to discount the served ones.
   Choose **An amount** to refund more than the dishes you picked are worth.
-- **An amount**. Enter the amount in **Refund**, up to the balance shown.
+- **An amount**. Type the amount in **Refund** on the keypad, up to the balance shown.
 - **The tip**. Refund some or all of the money the guest paid on top of the bill.
 
 On a payment's own receipt or invoice that the bill took off, once that bill is paid, nothing paid
@@ -668,7 +668,7 @@ labels under the dish. A dish on hold shows what is published now until you rele
 Each weighed dish goes on its own line and moves to another bill whole. For a measure such as
 juice sold by the ml, tap the dish, type the amount into its field or use the till keypad,
 then choose **Add**. For example, 250 ml goes on one line. Before sending, tap its row and choose
-**Options** to edit the amount. At a table, **Serve** in the sent row serves the whole amount.
+**Options** to edit the amount on the keypad. At a table, **Serve** in the sent row serves the whole amount.
 
 At a table or at the counter you can add up to 99 portions of one dish at a time.
 

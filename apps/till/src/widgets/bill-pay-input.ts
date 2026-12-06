@@ -1,8 +1,10 @@
 import { html, nothing, type TemplateResult } from "lit";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-stepper.js";
-import { amountEntry } from "./till-amount-entry.js";
+import { amountEntry, typedAmountEntryStyles } from "./till-amount-entry.js";
 import { fill, t } from "../i18n/t.js";
+
+export const payInputStyles = typedAmountEntryStyles;
 
 export type PayAmountName = "amount" | "tendered" | "cardTip";
 

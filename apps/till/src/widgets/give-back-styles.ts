@@ -1,5 +1,10 @@
 import { css } from "lit";
+import { compactPadWidth } from "./numeric-pad.js";
 import { cashPayoutStyles } from "./refund-payout.js";
+import { choiceStackStyles } from "./choice-styles.js";
+import { helpAnchorStyles } from "./help-badge.js";
+
+export { typedAmountEntryStyles } from "./till-amount-entry.js";
 
 /** The Give money back window's look, shared by its steps and the under-way view. */
 export const giveBackStyles = css`
@@ -59,6 +64,16 @@ export const giveBackDialogStyles = css`
   ${giveBackStyles}
   ${cashPayoutStyles}
 
+  /* Why, its box, the amount, its keypad and the limit: one column as wide as the compact keypad. */
+  .amount-column {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wt-space-4);
+    inline-size: 100%;
+    max-inline-size: ${compactPadWidth};
+    margin-inline: auto;
+  }
+
   wt-top-bar[data-wrap-back]::part(back-label) {
     overflow-wrap: anywhere;
     text-wrap: wrap;
@@ -103,38 +118,6 @@ export const giveBackDialogStyles = css`
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-md);
     font-weight: var(--wt-font-weight-normal);
-  }
-
-  .refund-amount {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: var(--wt-space-3);
-    padding-block: var(--wt-space-2);
-    border-block: var(--wt-field-line-width) solid var(--wt-color-border);
-  }
-
-  .refund-amount > span {
-    padding-block: var(--wt-space-3);
-    font-weight: var(--wt-font-weight-bold);
-  }
-
-  .refund-amount .required-mark {
-    margin-inline-start: var(--wt-space-1);
-    color: var(--wt-color-danger);
-  }
-
-  .refund-amount wt-price-input {
-    flex: 0 0 calc(var(--wt-price-field-width) + var(--wt-space-5));
-    max-inline-size: 55%;
-    --wt-text-control-font-size: var(--wt-font-size-lg);
-    font-size: var(--wt-font-size-lg);
-    font-weight: var(--wt-font-weight-bold);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .refund-amount wt-price-input::part(currency) {
-    color: var(--wt-color-text);
   }
 
   [data-how] + wt-switch {
@@ -205,4 +188,7 @@ export const giveBackDialogStyles = css`
       padding-inline-start: calc(var(--wt-space-3) + var(--wt-space-1) / 2);
     }
   }
+
+  ${helpAnchorStyles}
+  ${choiceStackStyles}
 `;

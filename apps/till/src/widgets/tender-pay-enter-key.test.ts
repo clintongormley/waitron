@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 import { WorkingOrderStore } from "../state/working-order.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { TillTenderPay } from "./tender-pay.js";
@@ -90,4 +91,27 @@ it("Enter in the tip field starts the integrated card collection with that tip",
   el.addEventListener("collect-card", (e) => collected((e as CustomEvent).detail));
   await typeAndPressEnter(el, ".tip-input", "0.75");
   expect(collected).toHaveBeenCalledWith({ tip: "0.75" });
+});
+
+it("Enter with nothing focused on the payment choices does not start a card charge", async () => {
+  const store = new WorkingOrderStore();
+  store.addProduct(coffee, "1");
+  const { el } = await mountWidget<TillTenderPay>("till-tender-pay", {
+    store,
+    cardProvider: "stripe_terminal",
+    tipsEnabled: true,
+  });
+  const card = el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(".pay-card")!;
+  expect(card.disabled).toBe(false);
+  expect(el.shadowRoot!.querySelector("till-numeric-pad")).not.toBeNull();
+  const collected = vi.fn();
+  el.addEventListener("collect-card", collected);
+  const clicked = vi.fn();
+  card.addEventListener("click", clicked);
+  (document.activeElement as HTMLElement | null)?.blur();
+  expect(document.activeElement).toBe(document.body);
+  await userEvent.keyboard("{Enter}");
+  await el.updateComplete;
+  expect(clicked).not.toHaveBeenCalled();
+  expect(collected).not.toHaveBeenCalled();
 });

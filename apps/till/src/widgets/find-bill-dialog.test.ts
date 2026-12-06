@@ -611,3 +611,50 @@ describe("only the methods the device takes", () => {
     expect(actions.shadowRoot!.textContent).not.toContain(codeMessage("device.forbidden_action"));
   });
 });
+
+describe("Find a bill: the foot's buttons", () => {
+  it.each([
+    [390, "es"],
+    [390, "en"],
+    [1024, "es"],
+  ] as const)(
+    "at %i px in %s, keeps each button's words on one line inside the window, stacked full width on a phone",
+    async (width, locale) => {
+      const face = await loadPhoneFont();
+      try {
+        await pageAt(width, 844);
+        setLocale(locale);
+        const el = await mount();
+        el.style.setProperty("--wt-font-family", PHONE_FONT);
+        await document.fonts.ready;
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+        const body = el.shadowRoot!.querySelector(".body")!.getBoundingClientRect();
+        const buttons = [
+          ...el.shadowRoot!.querySelectorAll<HTMLElement & { updateComplete: Promise<unknown> }>(
+            "wt-form-actions > wt-button",
+          ),
+        ];
+        expect(buttons).toHaveLength(2);
+        for (const button of buttons) {
+          await button.updateComplete;
+          const lines = new Set(textRects(button).map((line) => Math.round(line.top)));
+          expect(lines.size, button.textContent!.trim()).toBe(1);
+          const box = button.getBoundingClientRect();
+          expect(box.left).toBeGreaterThanOrEqual(body.left - 0.5);
+          expect(box.right).toBeLessThanOrEqual(body.right + 0.5);
+        }
+        if (width === 390) {
+          const [back, collect] = buttons.map((button) => button.getBoundingClientRect());
+          for (const box of [back!, collect!]) {
+            expect(box.left).toBeCloseTo(body.left, 0);
+            expect(box.right).toBeCloseTo(body.right, 0);
+          }
+          expect(collect!.top).toBeGreaterThanOrEqual(back!.bottom);
+        }
+      } finally {
+        document.fonts.delete(face);
+        await resetPage();
+      }
+    },
+  );
+});

@@ -738,7 +738,7 @@ printer icon before the words.
 17px over a muted 13px line, and at the right end, where there is one, the limit in bold tabular
 figures ("up to €80.52"); chosen, a 2px primary border on a lifted background. "Why" is a 48px
 dropdown under a muted label; the amount is a 44px field at the right end of a "Refund" row, bold 18px,
-the figure right-aligned. The sentence of what will happen sits in a lifted panel, 10px corners, 14px.
+the figure right-aligned (2026-12-06: a field with its label inside, over the keypad, A1807-2c). The sentence of what will happen sits in a lifted panel, 10px corners, 14px.
 "Supervisor approval required": §7.11's sheet; bold 18px title, a muted line, a "Who approves"
 dropdown, four PIN dots (14px circles, filled in the text colour as digits arrive), and the keypad of
 §7.5. Refunded: a 64px circle in `--wt-color-success` with the check icon in the surface colour, the
@@ -1528,7 +1528,7 @@ How to read it:
 - **Choice tile** (`f` 1, `ah` 2 and 3, `o` 2, `u`): outlined, 8 to 10 radius, 56 tall. Chosen: a
   2px teal border and light blue, with a teal `check` at the right on an option and at the left on a
   way to pay. A hint, muted, at the right ("between guests", "+€1.50").
-- **Keypad** (`ah` 3, `o` 3, `bc` 1): three across, outlined keys 46 tall, 18 regular (2026-12-04: on Cash, full-size
+- **Keypad** (`ah` 3, `o` 3, `bc` 1): three across, outlined keys 46 tall, 18 regular (2026-12-06: bold, as the Round 8 pictures draw them; 2026-12-04: on Cash, full-size
   keys except on a phone held sideways or a short screen, §7.11). Bottom row:
   the decimal separator, 0, and ⌫ (new: a tag shape with an ×). The pictures draw "," (`ah`, `o`)
   and "." (`bc`); the key shows the language's own separator. (A call made in this write-up.)

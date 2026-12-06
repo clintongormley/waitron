@@ -119,7 +119,7 @@ describe("till-numeric-pad", () => {
   const keyButton = (el: TillNumericPad, key: string) =>
     el.shadowRoot!.querySelector(`[data-key="${key}"]`)!.shadowRoot!.querySelector("button")!;
 
-  it("draws the compact look: 46 px keys 6 px apart, 8 px corners, a line border, 18 px regular", async () => {
+  it("draws the compact look: 46 px keys 6 px apart, 8 px corners, a line border, 18 px bold", async () => {
     const { el } = await mountWidget<TillNumericPad>("till-numeric-pad", { compact: true });
     const one = keyButton(el, "1").getBoundingClientRect();
     const two = keyButton(el, "2").getBoundingClientRect();
@@ -134,7 +134,7 @@ describe("till-numeric-pad", () => {
       style.borderTopLeftRadius,
       style.borderTopWidth,
       style.borderTopStyle,
-    ]).toEqual(["18px", "400", "8px", "1px", "solid"]);
+    ]).toEqual(["18px", "600", "8px", "1px", "solid"]);
     expect(keyOrder(el).slice(0, 3)).toEqual(["1", "2", "3"]);
   });
 
@@ -168,13 +168,13 @@ describe("till-numeric-pad", () => {
     expect(el.getBoundingClientRect().width).toBeCloseTo(358, 1);
   });
 
-  it("keeps today's 62–88 px rows with 22 px figures in the regular weight, as the frames draw them, without compact", async () => {
+  it("keeps today's 62–88 px rows with 22 px figures in bold, as the Round 8 pictures draw them, without compact", async () => {
     const { el } = await mountWidget<TillNumericPad>("till-numeric-pad", {});
     const height = keyButton(el, "7").getBoundingClientRect().height;
     expect(height).toBeGreaterThanOrEqual(62);
     expect(height).toBeLessThanOrEqual(88);
     const style = getComputedStyle(keyButton(el, "1"));
-    expect([style.fontSize, style.fontWeight]).toEqual(["22px", "400"]);
+    expect([style.fontSize, style.fontWeight]).toEqual(["22px", "600"]);
   });
 
   it.each(["pin", "decimal"] as const)(

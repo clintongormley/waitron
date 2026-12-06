@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
 import { setLocale } from "../i18n/t.js";
 import {
   changedDishWords,
@@ -150,7 +151,7 @@ describe("till-changed-dish-dialog", () => {
     expect(state()).toEqual(["secondary", true]);
   });
 
-  it("an invalid amount is said under its field and once above Confirm, in English and Spanish", async () => {
+  it("an invalid amount is said under its field alone, with no line above Confirm, in English and Spanish", async () => {
     const invalid = viewOf({
       items: [item(burger, { choice: "edit", value: "9", error: "Enter no more" })],
       confirm: true,
@@ -163,16 +164,15 @@ describe("till-changed-dish-dialog", () => {
     expect(one<HTMLElementTagNameMap["wt-price-input"]>(el, "wt-price-input").error).toBe(
       "Enter no more",
     );
-    expect(messages().map(text)).toEqual(["Correct the highlighted fields to continue."]);
-    expect(messages()[0]!.getAttribute("role")).toBe("alert");
-    expect(messages()[0]!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-      one(el, "[data-changed-confirm]").getBoundingClientRect().top,
-    );
+    expect(messages()).toEqual([]);
 
     setLocale("es");
     el.view = { ...invalid };
     await el.updateComplete;
-    expect(messages().map(text)).toEqual(["Corrige los campos marcados para continuar."]);
+    expect(one<HTMLElementTagNameMap["wt-price-input"]>(el, "wt-price-input").error).toBe(
+      "Enter no more",
+    );
+    expect(messages()).toEqual([]);
     setLocale("en");
 
     el.view = viewOf({
@@ -226,6 +226,203 @@ describe("till-changed-dish-dialog", () => {
       ),
     ).toBe("Chosen");
   });
+
+  it("types each amount on one till keypad, under the amount it is typing into", async () => {
+    const { el } = await mountWidget<TillChangedDishDialog>("till-changed-dish-dialog", {
+      view: viewOf({
+        items: [
+          item(burger, { choice: "edit", value: "1" }),
+          item(soup, { choice: "edit", value: "" }),
+        ],
+        confirm: true,
+      }),
+    });
+    const heard = vi.fn();
+    document.body.addEventListener("changed-dish-amount", heard);
+    onTestFinished(() => document.body.removeEventListener("changed-dish-amount", heard));
+    const pads = () => all(el, "till-numeric-pad");
+    const fields = all(el, "wt-price-input") as HTMLElementTagNameMap["wt-price-input"][];
+    await fields[0]!.updateComplete;
+    expect(fields.map((field) => field.shadowRoot!.querySelector("input")!.inputMode)).toEqual([
+      "none",
+      "none",
+    ]);
+    expect(pads()).toHaveLength(1);
+    expect(fields[0]!.compareDocumentPosition(pads()[0]!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(fields[1]!.compareDocumentPosition(pads()[0]!)).toBe(Node.DOCUMENT_POSITION_PRECEDING);
+    expect(fields.map((field) => field.active)).toEqual([true, false]);
+    pads()[0]!.shadowRoot!.querySelector<HTMLElement>('[data-key="5"]')!.click();
+
+    fields[1]!.shadowRoot!.querySelector("input")!.focus();
+    await el.updateComplete;
+    expect(pads()).toHaveLength(1);
+    expect(fields[1]!.compareDocumentPosition(pads()[0]!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(fields.map((field) => field.active)).toEqual([false, true]);
+    pads()[0]!.shadowRoot!.querySelector<HTMLElement>('[data-key="2"]')!.click();
+
+    await vi.waitFor(() => expect(heard).toHaveBeenCalledTimes(2));
+    expect(heard.mock.calls.map(([event]) => event.detail)).toEqual([
+      { discountId: "d-burger", value: "15" },
+      { discountId: "d-soup", value: "2" },
+    ]);
+  });
+
+  it("on a phone, with two dishes being changed, shows the compact keypad, Confirm and the second dish's start together", async () => {
+    const size = { width: window.innerWidth, height: window.innerHeight };
+    await page.viewport(390, 844);
+    onTestFinished(() => page.viewport(size.width, size.height));
+    const { el } = await mountWidget<TillChangedDishDialog>("till-changed-dish-dialog", {
+      view: viewOf({
+        heading: "Not saved: check 2 discounts",
+        items: [
+          item(burger, { choice: "edit", value: "" }),
+          item(soup, { choice: "edit", value: "" }),
+        ],
+        confirm: true,
+      }),
+    });
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    const pad = one<HTMLElement & { compact: boolean }>(el, "till-numeric-pad");
+    expect(pad.compact).toBe(true);
+    const confirm = one(el, "[data-changed-confirm]");
+    const shown = confirm.getBoundingClientRect();
+    expect(shown.height).toBeGreaterThan(0);
+    expect(shown.bottom).toBeLessThanOrEqual(window.innerHeight);
+    expect(
+      el
+        .shadowRoot!.elementFromPoint(shown.left + shown.width / 2, shown.top + shown.height / 2)
+        ?.closest("[data-changed-confirm]"),
+    ).toBe(confirm);
+    const second = one(
+      el,
+      '[data-changed-dish="d-soup"] [data-check-label]',
+    ).getBoundingClientRect();
+    expect(second.top).toBeGreaterThan(0);
+    expect(second.bottom).toBeLessThanOrEqual(shown.top);
+  });
+
+  it.each([
+    { width: 390, height: 844 },
+    { width: 1024, height: 768 },
+  ])(
+    "at $width × $height, Confirm's foot reaches the sheet's bottom edge, so nothing scrolled shows below it",
+    async ({ width, height }) => {
+      const size = { width: window.innerWidth, height: window.innerHeight };
+      await page.viewport(width, height);
+      onTestFinished(() => page.viewport(size.width, size.height));
+      const { el } = await mountWidget<TillChangedDishDialog>("till-changed-dish-dialog", {
+        view: viewOf({
+          heading: "Not saved: check 2 discounts",
+          items: [
+            item(burger, { choice: "edit", value: "2.5", error: "Enter no more than €2.00" }),
+            item(soup, { choice: "edit", value: "" }),
+          ],
+          confirm: true,
+        }),
+      });
+      const rows = one(el, "wt-step-sheet").shadowRoot!.querySelector<HTMLElement>(".rows")!;
+      // The sheet rises into place: measure once it has.
+      await vi.waitFor(() =>
+        expect(rows.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight),
+      );
+      expect(rows.scrollHeight).toBeGreaterThan(rows.clientHeight);
+      // Every point from Confirm down to the sheet's bottom edge is the foot, not what scrolls under it.
+      const edge = rows.getBoundingClientRect();
+      const confirm = one(el, "[data-changed-confirm]").getBoundingClientRect();
+      expect(confirm.bottom).toBeLessThan(edge.bottom - 4);
+      for (let y = confirm.bottom + 1; y < edge.bottom; y += 2) {
+        const shown = el.shadowRoot!.elementFromPoint(edge.left + edge.width / 2, y);
+        expect(shown, `at ${y}`).not.toBeNull();
+        expect(shown!.closest(".foot"), `at ${y}`).not.toBeNull();
+      }
+      rows.scrollTop = rows.scrollHeight;
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      const back = one(el, "[data-check-back]").getBoundingClientRect();
+      expect(back.top).toBeGreaterThanOrEqual(one(el, ".foot").getBoundingClientRect().bottom);
+      expect(back.bottom).toBeLessThanOrEqual(rows.getBoundingClientRect().bottom);
+    },
+  );
+
+  it.each([
+    { width: 390, height: 844 },
+    { width: 1024, height: 768 },
+  ])(
+    "at $width × $height, a line tops Confirm's foot, and the last question's Remove scrolls wholly clear of it",
+    async ({ width, height }) => {
+      const size = { width: window.innerWidth, height: window.innerHeight };
+      await page.viewport(width, height);
+      onTestFinished(() => page.viewport(size.width, size.height));
+      const { el } = await mountWidget<TillChangedDishDialog>("till-changed-dish-dialog", {
+        view: viewOf({
+          heading: "Not saved: check 2 discounts",
+          items: [
+            item(burger, { choice: "edit", value: "2.5", error: "Enter no more than €2.00" }),
+            item(soup, { choice: "edit", value: "" }),
+          ],
+          confirm: true,
+        }),
+      });
+      const rows = one(el, "wt-step-sheet").shadowRoot!.querySelector<HTMLElement>(".rows")!;
+      await vi.waitFor(() =>
+        expect(rows.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight),
+      );
+      const foot = one(el, ".foot");
+      const line = getComputedStyle(foot);
+      expect(line.borderTopWidth).toBe("1px");
+      expect(line.borderTopStyle).toBe("solid");
+      expect(line.borderTopColor).toBe(getComputedStyle(one(el, ".block + .block")).borderTopColor);
+      rows.scrollTop = rows.scrollHeight;
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      const remove = one(el, '[data-changed-dish="d-soup"] [data-changed-choice="remove"]');
+      expect(remove.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        foot.getBoundingClientRect().top,
+      );
+    },
+  );
+
+  it.each([
+    { width: 390, height: 844 },
+    { width: 1024, height: 768 },
+  ])(
+    "at $width × $height, choosing the second dish's amount brings its question, field and keypad into view under the heading",
+    async ({ width, height }) => {
+      const size = { width: window.innerWidth, height: window.innerHeight };
+      await page.viewport(width, height);
+      onTestFinished(() => page.viewport(size.width, size.height));
+      const { el } = await mountWidget<TillChangedDishDialog>("till-changed-dish-dialog", {
+        view: viewOf({
+          heading: "Not saved: check 2 discounts",
+          items: [
+            item(burger, { choice: "edit", value: "1.5" }),
+            item(soup, { choice: "edit", value: "" }),
+          ],
+          confirm: true,
+        }),
+      });
+      const rows = one(el, "wt-step-sheet").shadowRoot!.querySelector<HTMLElement>(".rows")!;
+      await vi.waitFor(() =>
+        expect(rows.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight),
+      );
+      // Staff scroll down to the Soup's field, under the Burger's keypad, and tap it.
+      const field = one(el, '[data-changed-dish="d-soup"] wt-price-input');
+      field.scrollIntoView({ block: "nearest" });
+      await userEvent.click(field);
+      await el.updateComplete;
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      const pad = one(el, "till-numeric-pad");
+      expect(field.compareDocumentPosition(pad)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      const shown = rows.getBoundingClientRect();
+      expect(one(el, "[data-check-heading]").getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        shown.top,
+      );
+      expect(one(el, "[data-check-heading]").getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
+      const label = one(el, '[data-changed-dish="d-soup"] [data-check-label]');
+      expect(label.getBoundingClientRect().top).toBeGreaterThanOrEqual(shown.top);
+      const foot = one(el, ".foot").getBoundingClientRect();
+      expect(field.getBoundingClientRect().bottom).toBeLessThanOrEqual(foot.top);
+      expect(pad.getBoundingClientRect().bottom).toBeLessThanOrEqual(foot.top);
+    },
+  );
 
   it("says why the box refused the answers, as an alert in the danger colour", async () => {
     const { el, host } = await mountWidget<TillChangedDishDialog>("till-changed-dish-dialog", {

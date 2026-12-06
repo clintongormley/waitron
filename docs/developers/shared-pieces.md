@@ -32,7 +32,7 @@ see [Primitives](design-system.md#primitives).
 - `wt-date-range-filter` lets you pick a named date range or show its From and To fields. See **Dates** below **Kitchen**.
 - `wt-textarea` takes several lines of text. See **Description** and **Kitchen note** below **Kitchen**.
 - `wt-price-input` takes money or a decimal with a fixed unit. See **Price (comma decimal)**, **Price by weight** and **VAT rate**.
-- `amountEntry` pairs the till’s amount field with its keypad and keeps the device keyboard shut. [Source](../../apps/till/src/widgets/till-amount-entry.ts)
+- `amountEntry` pairs the till’s amount field with its keypad and keeps the device keyboard shut; a screen using it adds `typedAmountEntryStyles` to its styles. Guard: "leaves no screen drawing a typed amount without its styles" in `till-amount-entry.test.ts`, weaker than its name: it reads each file's text for the name, not its styles list. [Source](../../apps/till/src/widgets/till-amount-entry.ts)
 - `wt-number-stepper` takes a whole number with step buttons, optional bounds and a trailing unit. See **Minimum**, **Maximum**, **Quantity** and **Late after**.
 - `wt-stepper` adjusts a quantity in place. See **Burger** and **Guests** below the number fields.
 - `wt-count-row` lays out an inline count with step buttons. See **How many** below **2 Croquettes**.
@@ -46,7 +46,7 @@ see [Primitives](design-system.md#primitives).
 - `wt-master-key-input` accepts a master key for a restore or recovery. See the master key field below **Unpaired**.
 - `wt-master-key-box` shows the saved master key when someone reveals it. See the key box below **Unpaired**.
 - `wt-qr-scanner` reads QR codes from a camera. Select **Show the framed camera** in **Ticket**.
-- `wt-form-actions` aligns the form's Save and Cancel controls. Select **Open form modal**.
+- `wt-form-actions` aligns the form's Save and Cancel controls. Select **Open form modal**. Set `stacked` to give each action a full-width row of its own, as Find a bill does on a phone.
 - `wt-invoice-email-dialog` collects the customer's email for the till and dashboard. Pass the screen's labels and send callback. Select **Open invoice email**.
 - `invoiceIdentifierFields` draws the customer number, identifier type and issuing country. Pass the screen's labels, errors and change handler. See **Invoice identifier**.
 - `wt-form-error-summary` draws a summary of a form’s validation errors. In **Team actions**, choose **Add team member** and select **Save** with the name blank. Use inline errors and the shared bottom message for new forms. [Forms](design-system.md#forms)

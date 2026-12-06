@@ -4,7 +4,7 @@ import { createRef, ref } from "lit/directives/ref.js";
 import { formatDecimalInput, type WtPriceInput } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-price-input.js";
 import { currentLocale } from "../i18n/t.js";
-import "./numeric-pad.js";
+import { compactPadWidth } from "./numeric-pad.js";
 
 interface AmountEntryOptions {
   name: string;
@@ -13,11 +13,15 @@ interface AmountEntryOptions {
   padValue?: string;
   unit?: string;
   placeholder?: string;
+  hint?: string;
   error?: string;
   required?: boolean;
   disabled?: boolean;
   compact?: boolean;
+  /** Keeps a compact entry's field as wide as the screen's form instead of its keypad's width. */
+  wideField?: boolean;
   centered?: boolean;
+  className?: string;
   /** Draws the field focused while the keypad types into it. */
   active?: boolean;
   change: (event: CustomEvent<{ value: string }>) => void;
@@ -63,6 +67,36 @@ export const centeredAmountEntryStyles = css`
   }
 `;
 
+/** Every screen drawing an {@link amountEntry} adds these to its styles. Under :where() so any rule of
+ * a screen's own sets its size instead. Not the host's font-size: the label inherits that while it
+ * rests in an empty field. */
+export const typedAmountEntryStyles = css`
+  :where(wt-price-input[data-typed-amount]) {
+    --wt-text-control-font-size: calc(var(--wt-font-size-xl) + var(--wt-space-1) / 2);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* The larger line takes the space under the figures, so the field keeps its usual height and
+     nothing laid out around it moves. */
+  :where(wt-price-input[data-typed-amount])::part(amount),
+  :where(wt-price-input[data-typed-amount])::part(currency),
+  :where(wt-price-input[data-typed-amount])::part(unit) {
+    padding-bottom: var(--wt-space-1);
+  }
+
+  :where(wt-price-input[data-typed-amount])::part(currency),
+  :where(wt-price-input[data-typed-amount])::part(unit) {
+    font-size: var(--wt-text-control-font-size);
+  }
+
+  /* Field and compact keypad form one centred column however wide the screen. */
+  :where(wt-price-input[data-typed-amount][data-compact-amount]) {
+    inline-size: 100%;
+    max-inline-size: ${compactPadWidth};
+    margin-inline: auto;
+  }
+`;
+
 /** Keep the field and the keypad paired when quick amounts or other controls sit between them. */
 export function amountEntry(options: AmountEntryOptions) {
   const field = createRef<WtPriceInput>();
@@ -86,9 +120,12 @@ export function amountEntry(options: AmountEntryOptions) {
   return {
     field: html`<wt-price-input
       ${ref(field)}
+      class=${options.className ?? nothing}
       fixed-unit
       ?align-amount-end=${!options.centered}
       ?data-centered-amount=${options.centered}
+      ?data-typed-amount=${!options.centered}
+      ?data-compact-amount=${options.compact && !options.wideField}
       ?locale-currency-spacing=${options.centered}
       ?hide-label=${options.centered}
       inputmode="none"
@@ -99,6 +136,7 @@ export function amountEntry(options: AmountEntryOptions) {
       unit=${options.unit ?? nothing}
       .value=${live(options.value)}
       .placeholder=${options.placeholder ?? ""}
+      .hint=${options.hint ?? ""}
       .error=${options.error ?? ""}
       ?required=${options.required}
       ?disabled=${options.disabled}

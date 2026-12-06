@@ -519,7 +519,7 @@ describe("Contains in the panel", () => {
   });
 });
 
-it("keeps the line asking to correct the fields 8 px clear of the foot", async () => {
+it("draws no line asking to correct the fields above the foot; the quantity field says what failed", async () => {
   const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
     product: { ...sirloin, offeredModifiers: [sauce] },
     quantity: "1.5",
@@ -533,11 +533,11 @@ it("keeps the line asking to correct the fields 8 px clear of the foot", async (
   await el.updateComplete;
   el.shadowRoot!.querySelector<HTMLElement>(".confirm")!.click();
   await el.updateComplete;
-  const message = el.shadowRoot!.querySelector(".dish-options-error .form-message")!;
-  expect(message.textContent!.trim()).toBe(t("form.fix_fields"));
-  const foot = el.shadowRoot!.querySelector(".dish-options-foot")!;
-  const bar = foot.shadowRoot!.querySelector('[part="footer"]')!;
-  expect(box(bar).top - box(message).bottom).toBeCloseTo(8, 0);
+  expect(
+    el.shadowRoot!.querySelector<HTMLElement & { error: string }>('[name="quantity"]')!.error,
+  ).toBe(t("line.quantity_invalid"));
+  expect(el.shadowRoot!.querySelector(".form-message")).toBeNull();
+  expect(el.shadowRoot!.textContent).not.toContain(t("form.fix_fields"));
 });
 
 it("starts the text under the note where the headings' text starts, and keeps boxed fields at the note's edge", async () => {

@@ -93,7 +93,7 @@ it("offers every non-cancel reason before choosing its allowed adjustment kind",
     ),
   ).toEqual(["Free", "Percent", "Amount", "Mixed"]);
   expect(q(el, "[data-discount-kind]")).toBeNull();
-  expect(q(el, 'wt-input[name="percent"]')).toBeNull();
+  expect(q(el, 'wt-price-input[name="percent"]')).toBeNull();
   expect(q(el, "[data-reasons]").textContent).toContain("10%");
 });
 it("spaces a Spanish percentage cap as a percentage", async () => {
@@ -147,7 +147,9 @@ it("reason changes clear an invalid kind and its amount without losing the reaso
   await click(el, 'input[name="discountKind"][value="amount"]');
   await type(el, "amount", "4");
   await click(el, 'input[name="reason"][value="Percent"]');
-  expect((q(el, 'wt-input[name="percent"]') as HTMLElement & { value: string }).value).toBe("");
+  expect((q(el, 'wt-price-input[name="percent"]') as HTMLElement & { value: string }).value).toBe(
+    "",
+  );
   await type(el, "percent", "5");
   await click(el, "[data-adjust-continue]");
   expect(seen).toEqual([
@@ -220,6 +222,32 @@ it("checks a fixed amount against the covered two dishes, not the whole family",
   await click(el, "[data-adjust-continue]");
   expect(seen).toEqual([]);
   expect((q(el, '[name="amount"]') as HTMLElement & { error: string }).error).toContain("24.00");
+});
+it("takes a comp's amount on the keypad under the field and sends a fraction, refusing an amount over the covered dishes", async () => {
+  const el = await mount();
+  const seen = captures(el);
+  await click(el, 'input[name="reason"][value="Amount"]');
+  await type(el, "adjustQuantity", "2");
+  const pad = q(el, "till-numeric-pad");
+  expect(q(el, '[name="amount"]').compareDocumentPosition(pad)).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+  const press = async (...keys: string[]) => {
+    for (const key of keys) {
+      pad.shadowRoot!.querySelector<HTMLElement>(`[data-key="${key}"]`)!.click();
+      await el.updateComplete;
+    }
+  };
+  await press("2", "5");
+  expect((q(el, '[name="amount"]') as HTMLElement & { error: string }).error).toContain("24.00");
+  expect((q(el, "[data-adjust-continue]") as HTMLElement & { disabled: boolean }).disabled).toBe(
+    true,
+  );
+  await press("backspace", "backspace", "1", "2", ".", "5");
+  await click(el, "[data-adjust-continue]");
+  expect(seen).toEqual([
+    { action: "discount_amount", reasonId: "Amount", note: null, quantity: "2", amount: "12.5" },
+  ]);
 });
 it("a retained reason control cannot change a busy preview's draft", async () => {
   const el = await mount();

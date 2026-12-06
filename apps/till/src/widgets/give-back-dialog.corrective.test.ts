@@ -618,7 +618,7 @@ describe("a refusal of the chosen way", () => {
     await vi.waitFor(() => expect(sheet(el)).toBeNull());
     await press(el, api);
     await vi.waitFor(() => expect(lineError(el)).toBe("That printer is no longer available."));
-    expect(bottom(el)).toBe("Correct the highlighted fields to continue.");
+    expect(bottom(el)).toBe("");
     expect(
       root(el).querySelector<HTMLElement & { disabled: boolean }>("[data-submit]")!.disabled,
     ).toBe(false);
@@ -732,7 +732,7 @@ describe("a chosen printer a later preview no longer offers", () => {
     );
     await vi.waitFor(() => expect(lineError(el)).toBe("That printer is no longer available."));
     expect(line(el)).toBe("Corrective invoice: printed on the receipt printer · Bar");
-    expect(bottom(el)).toBe("Correct the highlighted fields to continue.");
+    expect(bottom(el)).toBe("");
     expect(
       root(el).querySelector<HTMLElement & { disabled: boolean }>("[data-submit]")!.disabled,
     ).toBe(false);

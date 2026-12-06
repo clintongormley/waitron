@@ -929,6 +929,7 @@ describe("a card", () => {
     root(el).querySelector<HTMLElement>("[data-record]")!.click();
     await el.updateComplete;
     expect(root(el).querySelector("[data-terminal-error]")).not.toBeNull();
+    expect(root(el).querySelector("[data-record]")!.closest("wt-form-actions")!.error).toBe("");
     expect(api.listApprovers).not.toHaveBeenCalled();
 
     root(el)

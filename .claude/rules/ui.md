@@ -55,7 +55,7 @@ are relative to this file.
 
 - **New or changed forms use [design-system.md](../../docs/developers/design-system.md) → Forms.**
   Required fields are marked; invalid fields get inline errors and one localized bottom message on its
-  own line above buttons, never a top summary, with the action disabled until fixed. Request refusals alone never disable it; field refusals appear under that field (owner,
+  own line above buttons (none on the till's Cash and amount screens: design-system.md → Forms), never a top summary, with the action disabled until fixed. Request refusals alone never disable it; field refusals appear under that field (owner,
   2026-09-29). Saves stay quiet and disabled until the draft changes, using `draftScopeFor`,
   `saveActionState` and a save-handler early return (owner, 2026-10-07, A331). Other actions stay quiet while awaiting a choice,
   selection or load, or barred by row state; use their own colour when actionable or sending (owner,

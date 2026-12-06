@@ -183,7 +183,7 @@ export function terminalStep(
       }
       <p class="muted">${t("give_back.terminal_pin")}</p>
     </div>
-    <wt-form-actions .error=${missing ? t("form.fix_fields") : ""}
+    <wt-form-actions
       ><wt-button slot="cancel" variant="secondary" data-terminal-back @click=${on.back}
         >${t("action.back")}</wt-button
       >
