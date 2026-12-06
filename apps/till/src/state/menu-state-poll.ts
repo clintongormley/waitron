@@ -103,8 +103,12 @@ export class MenuStatePoll {
     this.#reads.clear();
   }
 
+  refreshContext(): void {
+    if (this.running && this.#options.onTick && !this.#tickRead) void this.#readTick();
+  }
+
   #tick(): void {
-    if (this.#options.onTick && !this.#tickRead) void this.#readTick();
+    this.refreshContext();
     for (const zoneId of this.#options.zones()) void this.#readZone(zoneId, ++this.#requested);
   }
 

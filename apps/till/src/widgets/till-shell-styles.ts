@@ -43,6 +43,12 @@ export const tillShellStyles = css`
     border-block-end: 0;
   }
 
+  .brand {
+    flex: none;
+    font-size: var(--wt-font-size-lg);
+    font-weight: var(--wt-font-weight-bold);
+  }
+
   .table-shortcuts {
     flex: 1 1 auto;
     min-width: 0;

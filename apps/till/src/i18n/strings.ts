@@ -2801,10 +2801,10 @@ export const en = {
   "menu.not_found": "Not found",
   "menu.sold_out": "Sold out",
   "menu.filtered_out": "Nothing matches the filter",
-  "service_zone.label": "Service area",
+  "service_zone.label": "Zone",
   "service_zone.refresh": "Refresh menus",
-  "service_zone.load_error": "Could not load menus for this service area",
-  "service_zone.basket_active": "Clear the basket before changing service area",
+  "service_zone.load_error": "Could not load menus for this zone",
+  "service_zone.basket_active": "Clear the basket before changing zones",
   // A basket refreshed against a newly published menu. `{name}` and `{price}` are substituted at
   // the call site; `t()` does not interpolate.
   "basket_refresh.title": "The menu has changed",

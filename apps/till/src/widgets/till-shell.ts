@@ -34,6 +34,7 @@ import "@waitron/ui/src/components/wt-venue-logo.js";
 import "@waitron/ui/src/components/wt-powered-by.js";
 import { PHONE_WIDTH, POS_WIDE, chooserStyles } from "./chooser-styles.js";
 import {
+  brandMark,
   chooser,
   counterLogo,
   floorMenu,
@@ -447,10 +448,12 @@ export class TillShell extends LitElement {
     const brand =
       counterFooter && till
         ? counterLogo(this.#venueLogo.state, this.legalName, this.counterLogoRoom)
-        : nothing;
+        : !till && fallbackFooter && !this.phone && !this.starting
+          ? brandMark(this.#venueLogo.state, this.legalName)
+          : nothing;
     const floorShortcuts = this.#tableShortcuts(shortcuts);
     return html`
-      <div class="shell">
+      <div class="shell" ?data-fallback-controls=${fallbackFooter}>
         ${
           brand !== nothing || (!wideFloor && floorShortcuts !== nothing)
             ? html`<header class="head" ?data-logo-header=${till}>

@@ -7740,9 +7740,11 @@ before sign-in and move to the account menu after sign-in. A theme pick applies 
 pick may ask about unsaved work.
 
 The bottom bar also appears while the Point of Sale reads its opening zones and when that read
-fails. The zone and view controls wait for the opening read. After a failed read you can still
-open **Choose zones for this device** from the bar. On wide screens Help sits beside **More**.
-The same menu holds your clock and hours actions and the available bill, cash and transfer actions.
+fails. The zone and view controls wait for the opening read. After a failed read you can retry it
+or open **Choose zones for this device** from the bar. When table zones are available on a handheld,
+you can still use the Floor while you retry. A handheld no-zones screen with room above the bar
+keeps the venue logo or Waitron wordmark. On wide screens Help sits beside **More**. The same menu
+holds your clock and hours actions and the available bill, cash and transfer actions.
 
 Find a bill opens the finished sales, with a strip of unpaid bills and counter orders above them and a strip of
 refunds under way above that. Its Back returns to the device's home screen without replacing

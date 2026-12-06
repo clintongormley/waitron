@@ -9,6 +9,12 @@ import { lostNothing } from "../state/refusal-errors.js";
 import type { DeviceZonesRefusal } from "../widgets/device-zones-dialog.js";
 import type { ProfileNotice } from "../widgets/profile-dialog.js";
 
+export function zoneRetryButton(retry: () => void): TemplateResult {
+  return html`<wt-button data-retry-device-zones variant="secondary" @click=${retry}
+    >${t("find_page.retry")}</wt-button
+  >`;
+}
+
 interface DeviceSettingsCallbacks {
   api(): TillApi;
   deviceId(): string | undefined;

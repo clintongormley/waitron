@@ -32,6 +32,22 @@ function closeMenuOf(from: Element): void {
   from.closest<WtRowActions>("wt-row-actions")?.hide({ restoreFocus: true });
 }
 
+export function brandMark(state: VenueLogoState, legalName: string): TemplateResult {
+  const word = "Waitron";
+  if (state.kind === "waiting") return html`<wt-venue-logo size="bar"></wt-venue-logo>`;
+  if (state.kind === "none") return html`<span class="brand">${word}</span>`;
+  const { logo } = state;
+  return html`<wt-venue-logo
+    size="bar"
+    light=${logo.light}
+    dark=${logo.dark ?? nothing}
+    alt=${legalName}
+    @wt-logo-error=${() => reportVenueLogoFailure(logo)}
+    @wt-logo-load=${() => reportVenueLogoLoaded(logo)}
+    ><span class="brand" slot="fallback">${word}</span></wt-venue-logo
+  >`;
+}
+
 export function counterLogo(
   state: VenueLogoState,
   legalName: string,

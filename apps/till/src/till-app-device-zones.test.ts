@@ -548,7 +548,7 @@ describe("live device zones", () => {
     expect(api.getDeviceZones).toHaveBeenCalledTimes(3);
     expect(api.getTill).toHaveBeenCalledOnce();
     expect(el.shadowRoot!.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
-      "Clear the basket before changing service area",
+      "Clear the basket before changing zones",
     );
   });
 
@@ -821,7 +821,7 @@ it("opens the chosen narrow-floor counter after retrying a scoped offer read", a
     await shop.click();
     await vi.waitFor(() =>
       expect(el.shadowRoot!.querySelector('[role="alert"]')?.textContent).toContain(
-        "Could not load menus for this service area",
+        "Could not load menus for this zone",
       ),
     );
     expect(counter(el)).toBeNull();
@@ -1194,7 +1194,7 @@ it("opens a prepared counter from the narrow floor without the old queue shortcu
 });
 
 describe("picking a Counter zone while the basket has lines or an order is in flight", () => {
-  const REFUSAL = "Clear the basket before changing service area";
+  const REFUSAL = "Clear the basket before changing zones";
   const heldOrder = {
     kitchenNote: { scope: { workingOrderId: "wo-1" }, note: null, revision: 0, ownerRevision: 0 },
     id: "wo-1",
@@ -1405,6 +1405,7 @@ it("a wide till can open Choose zones from the bar after its opening read fails"
   });
   const empty = el.shadowRoot!.querySelector("[data-device-zones-empty]")!;
   expect(empty.textContent).toContain(t("device_zones.read_failed"));
+  expect(el.shadowRoot!.querySelector("[role=alert]")).toBeNull();
   expect(empty.querySelector("[data-retry-device-zones]")).not.toBeNull();
   const chooser = shell(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
     "[data-floor-bar] [data-floor-zone-chooser]",
@@ -2735,9 +2736,13 @@ describe("a handheld's zones", () => {
       expect(alerts(el)).toEqual([]);
     });
 
-    it("a handheld whose zones read failed draws the Floor with every zone and the read-failed notice, not the section", async () => {
-      const { el } = await mountHandheld(selection(["garden"], "garden"), "phone-portrait", {
-        getDeviceZones: vi.fn().mockRejectedValue({ code: "server.internal" }),
+    it("keeps the handheld Floor after a failed zone read and recovers the chosen zone on Retry", async () => {
+      const chosen = selection(["garden"], "garden");
+      const { el, api } = await mountHandheld(chosen, "phone-portrait", {
+        getDeviceZones: vi
+          .fn()
+          .mockResolvedValue(chosen)
+          .mockRejectedValueOnce({ code: "server.internal" }),
       });
       expect(await floorZoneIds(el)).toEqual(orderedFloorZones.map((zone) => zone.id));
       expect(
@@ -2746,6 +2751,38 @@ describe("a handheld's zones", () => {
         ),
       ).toContain(t("device_zones.read_failed"));
       expect(empty(el)).toBeNull();
+      const retry = page.getByRole("button", { name: t("find_page.retry"), exact: true });
+      expect(retry.query()).not.toBeNull();
+      let finishRead!: (value: DeviceZoneSelection) => void;
+      api.getDeviceZones.mockImplementation(
+        () => new Promise<DeviceZoneSelection>((resolve) => (finishRead = resolve)),
+      );
+      const readsBeforeRetry = api.getDeviceZones.mock.calls.length;
+      await retry.click();
+      await vi.waitFor(() =>
+        expect(api.getDeviceZones).toHaveBeenCalledTimes(readsBeforeRetry + 1),
+      );
+      await retry.click();
+      expect(api.getDeviceZones).toHaveBeenCalledTimes(readsBeforeRetry + 1);
+      finishRead(chosen);
+      await vi.waitFor(() => expect(floor(el)?.zones.map((zone) => zone.id)).toEqual(["garden"]));
+      expect(retry.query()).toBeNull();
+    });
+
+    it("offers Retry instead of showing a table map for a counter-only venue after a failed zone read", async () => {
+      const { el } = await mountHandheld(selection(["bar"], "bar"), "phone-portrait", {
+        getDeviceZones: vi.fn().mockRejectedValue({ code: "server.internal" }),
+        listDefaultZoneOffers: vi
+          .fn()
+          .mockResolvedValue({ ...zoneOffers("bar"), zones: [zones[0]!] }),
+        listZones: vi.fn().mockResolvedValue([floorZones[0]!]),
+      });
+      await vi.waitFor(() =>
+        expect(empty(el)?.querySelector("p")?.textContent).toBe(t("device_zones.read_failed")),
+      );
+      expect(empty(el)?.querySelector("[data-retry-device-zones]")).not.toBeNull();
+      expect(floor(el)).toBeNull();
+      expect(alerts(el)).toEqual([]);
     });
 
     it("returns to Floor after a sale when a handheld could not read its zone choice", async () => {

@@ -297,7 +297,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Este artículo ya no está en esta cuenta",
   },
   "service_zone.join_mismatch": {
-    en: "Those tables are in different service areas, so they cannot be joined",
+    en: "Those tables are in different zones, so they cannot be joined",
     es: "Esas mesas están en zonas de servicio distintas, así que no se pueden unir",
   },
   "service_zone.closed": {
