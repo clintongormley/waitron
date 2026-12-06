@@ -128,7 +128,7 @@ describe("sumup-add-reader", () => {
     ).toEqual(["none", "off", "false"]);
   });
 
-  it("keeps a reader paired after Cancel while the pair POST was still pending", async () => {
+  it("keeps a reader paired after Back while the pair POST was still pending", async () => {
     vi.useFakeTimers();
     try {
       const add = deferred<AddReaderResult>();
@@ -157,7 +157,7 @@ describe("sumup-add-reader", () => {
     }
   });
 
-  it("still cleans up once if the final Cancel status read fails", async () => {
+  it("still cleans up once if the final Back status read fails", async () => {
     vi.useFakeTimers();
     try {
       const request = stubRequest({
@@ -187,7 +187,7 @@ describe("sumup-add-reader", () => {
   });
 
   it.each(["paired", "processing"] as const)(
-    "checks once after Cancel and keeps only a reader now %s, even when the dialog is removed",
+    "checks once after Back and keeps only a reader now %s, even when the dialog is removed",
     async (pairingStatus) => {
       vi.useFakeTimers();
       try {
@@ -301,7 +301,9 @@ describe("sumup-add-reader", () => {
       await vi.advanceTimersByTimeAsync(PAIRING_POLL_MS);
       await vi.advanceTimersByTimeAsync(PAIRING_POLL_MS);
       expect(onAdded).not.toHaveBeenCalled();
-      expect(text(el, "[data-test=pairing-progress]")).not.toBe("");
+      expect(text(el, "[data-test=pairing-progress]")).toBe(
+        t("payments.sumup.pairing_time_left").replace("{time}", "4:56"),
+      );
     } finally {
       vi.useRealTimers();
     }
@@ -616,7 +618,7 @@ describe("sumup-add-reader", () => {
     }
   });
 
-  it("calls onClose once when Cancel is pressed while the pair POST is pending", async () => {
+  it("calls onClose once when Back is pressed while the pair POST is pending", async () => {
     vi.useFakeTimers();
     try {
       const add = deferred<AddReaderResult>();
@@ -645,7 +647,7 @@ describe("sumup-add-reader", () => {
     }
   });
 
-  it("removes the reader a pair POST created when it returns processing after Cancel", async () => {
+  it("removes the reader a pair POST created when it returns processing after Back", async () => {
     vi.useFakeTimers();
     try {
       const add = deferred<AddReaderResult>();
@@ -700,7 +702,7 @@ describe("sumup-add-reader", () => {
     }
   });
 
-  it("removes the processing reader once when Cancel is pressed while polling and the host then removes the dialog", async () => {
+  it("removes the processing reader once when Back is pressed while polling and the host then removes the dialog", async () => {
     vi.useFakeTimers();
     try {
       const request = stubRequest({
@@ -799,7 +801,7 @@ describe("sumup-add-reader", () => {
     }
   });
 
-  it("stops polling and calls onClose once when Cancel is pressed while pairing", async () => {
+  it("stops polling and calls onClose once when Back is pressed while pairing", async () => {
     vi.useFakeTimers();
     try {
       const request = stubRequest({

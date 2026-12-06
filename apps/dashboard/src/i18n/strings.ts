@@ -9231,7 +9231,7 @@ export const es: Record<StringKey, string> = {
   "payments.add_reader": "Añadir un lector de tarjetas",
   "payments.choose_provider": "Elige un proveedor de tarjetas",
   "payments.readers_empty": "Todavía no hay lectores de tarjetas.",
-  "payments.readers_empty_hint": "Pulsa Añadir un lector de tarjetas para vincular el primero.",
+  "payments.readers_empty_hint": "Pulsa Añadir un lector de tarjetas para emparejar el primero.",
   "payments.connect_provider_title": "Conecta primero tu proveedor de tarjetas",
   "payments.connect_provider_body":
     "Los lectores de tarjetas cobran los pagos con tarjeta en la caja. Conecta tu cuenta de SumUp o Stripe y vuelve aquí para añadir tus lectores.",
@@ -9265,7 +9265,7 @@ export const es: Record<StringKey, string> = {
     "Está a mitad de un cobro en {device}, así que aún no se puede eliminar.",
   "payments.delete_paying_on_unnamed":
     "Está a mitad de un cobro, así que aún no se puede eliminar.",
-  "payments.delete_pairing": "Se desvincula de tu cuenta de {provider}",
+  "payments.delete_pairing": "Se desempareja de tu cuenta de {provider}",
   "payments.delete_kept_at_provider":
     "{provider} no está conectado, así que el lector sigue registrado en {provider}.",
   "payments.delete_stays_at_provider": "El lector sigue registrado en {provider}.",

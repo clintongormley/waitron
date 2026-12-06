@@ -72,7 +72,7 @@ const es: Record<keyof typeof en, string> = {
     "El código de emparejamiento caducó antes de que el lector confirmara.",
   "payments.sumup.pairing_failed": "El emparejamiento no funcionó.",
   "payments.sumup.try_again": "Inténtalo de nuevo",
-  "payments.sumup.back": "Atrás",
+  "payments.sumup.back": "Volver",
 };
 
 /** The `{ en, es }` catalogue the panel declares (the screen merges it on mount). */

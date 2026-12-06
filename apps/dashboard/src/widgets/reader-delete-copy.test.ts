@@ -87,7 +87,7 @@ const languages: Language[] = [
     unknownRefusal: "Ese lector de tarjetas ya no existe: Handheld Ana",
     providerRefused: "SumUp no confirmó la eliminación, así que Bar Solo está desactivado.",
     lines: [
-      [item("provider_pairing", [sumup]), "Se desvincula de tu cuenta de SumUp"],
+      [item("provider_pairing", [sumup]), "Se desempareja de tu cuenta de SumUp"],
       [
         item("provider_registration_kept", [sumup]),
         "SumUp no está conectado, así que el lector sigue registrado en SumUp.",
