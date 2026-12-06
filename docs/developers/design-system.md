@@ -4132,7 +4132,7 @@ dish, Counter card tip, dish options and Close drawer windows), nor its count wi
 a table, Today's seats, Split tables and a sent dish's Change dish (owner, 2026-12-06, through the
 watcher: "Short: none; long: say what"). A marked field's own sentence says what failed, and on
 the count windows a refusal that names no field shows where it did before. Other short forms still
-show the sentence until A1879 changes them. See the Cash screen's paragraph.
+show the sentence. See the Cash screen's paragraph.
 
 - mark every required field with `required`; `wt-input` renders the visible asterisk and forwards
   the native constraint. A field with `hide-label` draws no asterisk, so where one sits in a table
