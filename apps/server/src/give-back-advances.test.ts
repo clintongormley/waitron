@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { asc, eq, inArray, sql } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import {
   incidents,
   invoiceCorrections,
@@ -14,7 +14,8 @@ import { filedInvoiceOf, filedInvoicesOf } from "@waitron/fiscal-verifactu/test/
 import { listAdjustmentReasons } from "@waitron/adjustments";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { saleId as brandSaleId } from "@waitron/shared";
+import { readPaymentsSettings } from "@waitron/payments";
+import { centsToDecimal, decimal, decimalToCents, saleId as brandSaleId } from "@waitron/shared";
 import { sweepInvoiceCorrections } from "./invoice-correction-alerts.js";
 import type { GiveBackView } from "./give-back-read.js";
 import {
@@ -25,6 +26,7 @@ import {
   type AdvanceVenue,
 } from "./testing/advance-bills.js";
 import { inTx, send } from "./testing/bill-venue.js";
+import { setTipsForTest } from "./testing/payment-settings.js";
 import { adminSessionOf, fileBackOut, fileCorrectiveOf } from "./testing/invoice-correction.js";
 import * as afterPrint from "./testing/split-after-print-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -982,5 +984,85 @@ describe("Filing a correction of the table's ticket that gave a deposit's money 
       table: [{ kind: "R5 S", total: "90.00", names: [await numberOf(saleId)] }],
       advances: [[{ kind: "R5 I", total: "-100.00", names: [await numberOf(advanceId)] }]],
     });
+  });
+});
+
+describe("a tip on the deposit's payment", () => {
+  /** Tips switched on for the case, and back as they were after it. */
+  async function withTips() {
+    const { doc } = await inTx(venue(), (tx) => readPaymentsSettings(tx));
+    await setTipsForTest(venue().db, true);
+    onTestFinished(() => setTipsForTest(venue().db, doc.tipsEnabled));
+  }
+
+  /** §1's table, its €22.00 cash deposit carrying `depositTip` and its €49.50 cash on the night
+   * `ownTip`; the ticket's sale id and the deposit's. */
+  async function tippedTable(depositTip: string, ownTip: string) {
+    const billId = await seated("Burger", "Salad", "Bottle of wine", "Bottle of wine");
+    const tipped = (amount: string, tip: string) => ({
+      addedTip: tip,
+      tip,
+      tendered: centsToDecimal(decimalToCents(decimal(amount)) + decimalToCents(decimal(tip))),
+    });
+    const deposit = await cash(billId, "22.00", {
+      ownReceipt: true,
+      ...tipped("22.00", depositTip),
+    });
+    expect(deposit.status, JSON.stringify(deposit.json)).toBe(200);
+    const own = await cash(billId, "49.50", tipped("49.50", ownTip));
+    expect(own.status, JSON.stringify(own.json)).toBe(200);
+    const [depositId] = await advanceBills(() => advanceVenue).advancesOf(billId);
+    return { saleId: await restId(billId), depositId: depositId! };
+  }
+
+  it("offers no extra from the deposit's tip, and the preview and the press refuse it alike, giving nothing back", async () => {
+    await withTips();
+    const { saleId, depositId } = await tippedTable("2.00", "0.00");
+
+    const view = await viewOf(saleId);
+    expect(view.ways.find((way) => way.way === "cash")?.extraLeft).toBe("0.00");
+    expect(view.choices.extra.available).toBe(false);
+    const ask = { purpose: "extra", amount: "2.00", extra: "0.00", way: "cash" };
+    const shown = await previewGiveBack(saleId, ask);
+    const [reason] = await inTx(venue(), (tx) => listAdjustmentReasons(tx));
+    const pressed = await press(saleId, {
+      ...ask,
+      reasonId: reason!.id,
+      note: "Money given back",
+      expected: [{ kind: "extra", amount: "2.00", way: "cash" }],
+      submissionIds: {
+        refund: randomUUID(),
+        extra: randomUUID(),
+        correction: randomUUID(),
+        leg: randomUUID(),
+      },
+      override: { personId: venue().adminId, pin: "1234" },
+    });
+
+    const refusal = {
+      status: 400,
+      json: { code: "management.request_invalid", params: { field: "amount" } },
+    };
+    expect(shown).toMatchObject(refusal);
+    expect(pressed).toMatchObject(refusal);
+    expect([await refundsOf(saleId), await refundsOf(depositId)]).toEqual([[], []]);
+  });
+
+  it("still offers and gives back the tip on the ticket's own payment", async () => {
+    await withTips();
+    const { saleId, depositId } = await tippedTable("2.00", "1.00");
+
+    expect((await viewOf(saleId)).ways.find((way) => way.way === "cash")?.extraLeft).toBe("1.00");
+    const pressed = await press(
+      saleId,
+      await pressBody(saleId, "1.00", "cash", { purpose: "extra" }),
+    );
+
+    expect(pressed.status, JSON.stringify(pressed.json)).toBe(200);
+    const tips = (saleId: string) =>
+      inTx(venue(), (tx) =>
+        tx.select({ tipAmount: refunds.tipAmount }).from(refunds).where(eq(refunds.saleId, saleId)),
+      );
+    expect([await tips(saleId), await tips(depositId)]).toEqual([[{ tipAmount: 100 }], []]);
   });
 });

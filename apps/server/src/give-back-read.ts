@@ -324,9 +324,11 @@ export function waitsForEarlierPayments(reason: WaitReason | null): boolean {
 
 /** Each way, and the reason it cannot be used on this device: its own `reason`, else the device's
  * refusal, as the preview checks them in that order. `held` holds a way back by the first of its
- * payments still holding money, which `refundable` lists in the order they are taken. */
+ * payments still holding money, which `refundable` lists in the order they are taken. A way's
+ * extra is the tips on `ownSaleId`'s payments only, the ones an extra's refund is written on. */
 function waysOf(
   refundable: readonly PaymentTender[],
+  ownSaleId: string | undefined,
   device: DeviceBinding | null,
   cannotRefund: ReadonlySet<string>,
   cashRefusal: WaitReason | null,
@@ -362,7 +364,11 @@ function waysOf(
       last4: first.last4,
       manual: first.manual,
       moneyLeft: sumDecimals(group.map((tender) => decimal(tender.appliedRemaining))),
-      extraLeft: sumDecimals(group.map((tender) => decimal(tender.tipRemaining))),
+      extraLeft: sumDecimals(
+        group
+          .filter((tender) => tender.saleId === ownSaleId)
+          .map((tender) => decimal(tender.tipRemaining)),
+      ),
       pending: pending !== undefined,
       allowedHere: refused === null,
       reason,
@@ -510,6 +516,7 @@ export async function readFacts(
     cashRefusal = { code: "drawer.no_printer", params: { deviceId: cfg.origin.deviceId } };
   const waysHere = waysOf(
     correctable.tenders,
+    correctable.paying[0]?.saleId,
     device,
     await readersThatCannotRefund(tx, deps, correctable.tenders),
     cashRefusal,
