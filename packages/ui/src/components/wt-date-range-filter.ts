@@ -39,7 +39,7 @@ export class WtDateRangeFilter extends LitElement {
         margin-block-start: var(--wt-space-2);
       }
       :host(:not([bottom-sheet])) .dates {
-        max-inline-size: calc(22rem + var(--wt-space-2));
+        max-inline-size: calc(2 * var(--wt-date-field-compact-max-width) + var(--wt-space-2));
       }
       :host(:not([bottom-sheet])) wt-input::part(required-marker) {
         display: none;

@@ -132,6 +132,7 @@
   --wt-row-field-min-width: 12rem;
   --wt-row-menu-min-width: 12rem;
   --wt-date-field-max-width: 16rem;
+  --wt-date-field-compact-max-width: 11rem;
 
   /* Dashboard views. The menu list's is the room its name column leaves for Status. */
   --wt-settings-label-width: 260px;

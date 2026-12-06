@@ -1097,7 +1097,7 @@ export class AdjustmentReportScreen extends LitElement {
       label: t(`adjustment_report.${field}`),
       value: this[field] ?? "",
       required: true,
-      error: backwards ? t("adjustment_report.range_backwards") : "",
+      error: field === "to" && backwards ? t("adjustment_report.range_backwards") : "",
     });
     return html`<h1 data-test="heading">${t("adjustment_report.title")}</h1>
       <p class="intro" data-test="intro">${t("adjustment_report.intro")}</p>

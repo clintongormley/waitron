@@ -607,20 +607,18 @@ describe("the range", () => {
     expect(day(el, "from").value).toBe("2026-09-01");
   });
 
-  it("explains a range that runs backwards beside both days, and clears both once it runs forwards", async () => {
+  it("explains a backwards range only under To and clears the error after correction", async () => {
     const el = await mount(fakeApi());
     await pick(el, "from", "2026-09-30");
     const sentence = "The first day is after the last day.";
-    for (const field of ["from", "to"] as const) {
-      const box = dayBox(el, field);
-      expect(box.getAttribute("aria-invalid"), field).toBe("true");
-      expect(day(el, field).error, field).toBe(sentence);
-      expect(
-        day(el, field).shadowRoot!.getElementById(box.getAttribute("aria-describedby")!)!
-          .textContent,
-        field,
-      ).toBe(sentence);
-    }
+    expect.soft(day(el, "from").error).toBe("");
+    expect.soft(dayBox(el, "from").getAttribute("aria-invalid")).toBe("false");
+    const to = dayBox(el, "to");
+    expect(to.getAttribute("aria-invalid")).toBe("true");
+    expect(day(el, "to").error).toBe(sentence);
+    expect(
+      day(el, "to").shadowRoot!.getElementById(to.getAttribute("aria-describedby")!)!.textContent,
+    ).toBe(sentence);
     expect(part(el, "range-error")).toBeNull();
     await pick(el, "from", "2026-09-29");
     for (const field of ["from", "to"] as const) {
@@ -664,21 +662,14 @@ describe("the range", () => {
     expect(api.getReport).toHaveBeenCalledTimes(1);
   });
 
-  it("explains a range that runs backwards beside the days, and asks nothing", async () => {
+  it("does not request a backwards range and loads the range once corrected", async () => {
     const api = fakeApi();
     const el = await mount(api);
     await pick(el, "from", "2026-09-30");
     expect(api.getReport).toHaveBeenCalledTimes(1);
-    expect(day(el, "from").error).toBe("The first day is after the last day.");
-    const from = dayBox(el, "from");
-    expect(from.getAttribute("aria-invalid")).toBe("true");
-    expect(
-      day(el, "from").shadowRoot!.getElementById(from.getAttribute("aria-describedby")!)!
-        .textContent,
-    ).toBe("The first day is after the last day.");
     expect(part(el, "people")).toBeNull();
     await pick(el, "to", "2026-09-30");
-    expect(day(el, "from").error).toBe("");
+    expect(day(el, "to").error).toBe("");
     expect(api.getReport).toHaveBeenLastCalledWith({ from: "2026-09-30", to: "2026-09-30" });
   });
 
