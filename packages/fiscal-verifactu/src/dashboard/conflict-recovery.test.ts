@@ -671,7 +671,7 @@ it("with the internet's time among the clocks, selects by itself and never sends
 });
 
 it("waits five seconds between automatic minute checks and never activates from a countdown", async () => {
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
   const { screen, calls } = await mount(async (body) => {
     if (body.command.kind === "status")
       return { kind: "status", active: [active], event: { kind: "none" } };
@@ -702,7 +702,7 @@ it("waits five seconds between automatic minute checks and never activates from 
 });
 
 it("releases the countdown after a failed automatic check so Compare clocks can be retried", async () => {
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
   const { screen, calls } = await mount(async (body) => {
     if (body.command.kind === "status")
       return { kind: "status", active: [active], event: { kind: "none" } };
@@ -1070,6 +1070,52 @@ it("updates the countdown locally and keeps repeated waits five seconds apart", 
   await vi.advanceTimersByTimeAsync(20000);
   expect(calls).toHaveLength(finished);
   expect(calls.filter((call) => call.command.kind === "activate")).toEqual([]);
+});
+
+it("waits five seconds after a slow preview reply and cancels the next check on Stop", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
+  let releasePreview!: () => void;
+  const slowPreview = new Promise<void>((resolve) => {
+    releasePreview = resolve;
+  });
+  const waiting = () => ({
+    kind: "prepared",
+    value: { status: "waiting", targetMs: Date.now() + 60000, remainingMs: 60000 },
+  });
+  let previews = 0;
+  const { screen, calls } = await mount(async (body) => {
+    if (body.command.kind === "status")
+      return { kind: "status", active: [active], event: { kind: "none" } };
+    if (body.command.kind === "prepare" && body.command.proposal.action === "select")
+      return waiting();
+    if (body.command.kind === "prepare" && body.command.proposal.action === "preview") {
+      if (++previews === 1) await slowPreview;
+      return waiting();
+    }
+    return prepared(body);
+  });
+  await inspect(screen);
+  await compare(screen);
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(previews).toBe(1);
+  await vi.advanceTimersByTimeAsync(5000);
+  releasePreview();
+  await vi.advanceTimersByTimeAsync(4999);
+  expect(previews).toBe(1);
+  await vi.advanceTimersByTimeAsync(1);
+  await screen.updateComplete;
+  expect(previews).toBe(2);
+  expect(screen.shadowRoot!.querySelector("[data-wait]")).not.toBeNull();
+
+  await click(screen, "stop");
+  const count = calls.length;
+  await vi.advanceTimersByTimeAsync(5000);
+  await keyInput(screen).updateComplete;
+  expect(screen.shadowRoot!.querySelector("[data-wait]")).toBeNull();
+  expect(calls).toHaveLength(count);
+  expect(keyInput(screen).shadowRoot!.textContent).not.toContain(
+    "Enter the venue's current master key.",
+  );
 });
 
 it.each(["status", "clock-challenge", "compare-clocks", "select", "preview-selection"])(

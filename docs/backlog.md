@@ -1207,10 +1207,6 @@ _Formerly B8, parts of B9, and the old Track C's correctness items; part of A9._
 
 The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-of-each-ui-design.md#a1795--keeping-it-one-of-each) to the watcher.
 
-- **A1794. One of each: the consolidations with no look to decide** (owner, 2026-12-02, "go").
-  Move the remaining recovery and SumUp pairing polls onto the shared clock or live data.
-  Lane item; file lists in the
-  [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#a1794--consolidations-with-no-look-to-decide).
 - **A1799. One of each, round 2: loading, couldn't load, nothing here** (owner, 2026-12-02). Grey
   shapes while loading on every app (the till's first read, timer and notice), a pale red notice box
   with Try again for a failed load, a grey sentence centred in the list's frame for nothing here.

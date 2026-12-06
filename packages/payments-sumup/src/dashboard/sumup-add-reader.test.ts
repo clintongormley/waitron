@@ -384,6 +384,9 @@ describe("sumup-add-reader", () => {
       // The processing orphan is removed so it cannot be picked as a default reader.
       expect(request).toHaveBeenCalledWith(DELETE_PATH, "DELETE");
       expect(request.removeCalls()).toBe(1);
+      const requestCount = vi.mocked(request).mock.calls.length;
+      await vi.advanceTimersByTimeAsync(PAIRING_POLL_MS);
+      expect(request).toHaveBeenCalledTimes(requestCount);
 
       // Try again returns to the form with a cleared code.
       q(el, "[data-test=try-again]")!.click();
@@ -394,7 +397,7 @@ describe("sumup-add-reader", () => {
     }
   });
 
-  it("stops polling when detached (disconnectedCallback clears the timer)", async () => {
+  it("stops polling when detached", async () => {
     vi.useFakeTimers();
     try {
       const request = stubRequest({
@@ -408,7 +411,6 @@ describe("sumup-add-reader", () => {
 
       el.remove();
       await vi.advanceTimersByTimeAsync(PAIRING_LIFETIME_MS);
-      // Without the disconnectedCallback clear, the interval would keep firing and this would climb.
       expect(request.statusCalls()).toBe(1);
     } finally {
       vi.useRealTimers();
