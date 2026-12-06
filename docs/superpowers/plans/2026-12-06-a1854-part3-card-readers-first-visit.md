@@ -1,7 +1,8 @@
 # A1854 Part 3 — Card readers: the first visit (plan)
 
-Status: written 2026-12-06 for the watcher's approval; a fresh read said CHANGE with no Critical,
-and its six points are folded in below. Spec:
+Status: CLEARED by the watcher 2026-12-06 03:56 (lane A questions.md) with three changes, folded
+in below; Q1 (a), Q2 (b). A fresh read said CHANGE with no Critical, and its six points are folded
+in too. Spec:
 [2026-12-04-a1854-card-readers-design.md](../specs/2026-12-04-a1854-card-readers-design.md), Part 3
 (frame `r9.png` in `~/waitron-campaign-shared/mockups/2026-12-04-a1854-card-readers/`; the owner's
 answer to frame question 6 was "Yes, as drawn (Recommended)"). Parts 1 and 2a landed as #5270,
@@ -63,21 +64,25 @@ cap): a render function and its styles.
 - The title row has no Add a card reader in this state. While the provider list is pending or
   failed, today's disabled Add reader stays (no box, no claim that nothing is connected; the test
   at `payments-screen.tabs.test.ts:205-232` keeps passing unchanged apart from the data-test name).
-- The heading takes the box's `aria-labelledby`, so the region reads as one thing.
+- The box is a real region: `<wt-card role="region" aria-labelledby="<heading id>">`, or a
+  `<section aria-labelledby=…>` around the `wt-card` if `wt-card`'s host does not take a role
+  (axe rejects `aria-labelledby` on an element with no role), so the region reads as one thing
+  (watcher change 1).
 - `dashboard-payments-settings` (tips, until Part 5) and Other card machines still draw underneath.
 
-**Readers listed, no provider connected** (Q1's recommendation): the table draws as today; the
+**Readers listed, no provider connected** (Q1 (a), the watcher 03:56; a state r9 does not draw,
+shown in the PR's pictures and listed as such): the table draws as today; the
 title row's link becomes a **secondary** Connect a card provider button in Add a card reader's
 place (same click). No box.
 
 ## Task 2 — a provider connected, no readers
 
-No code beyond Task 1's condition: the table's shared empty box already draws "No card readers
-yet." bordered on the surface colour, with Add a card reader in the title row (Part 2a). Frame r9
-draws it left-aligned with a second sentence in normal weight; the shared box is centred on every
-page that uses it, so this keeps the shared box and lists the difference (Q2 covers the sentence).
-If Q2's answer keeps the sentence, it goes in through the table's `empty-action` slot, not a new
-box.
+The table's shared empty box already draws "No card readers yet." bordered on the surface colour,
+with Add a card reader in the title row (Part 2a). Q2 (b) keeps r9's second sentence, "Press Add a
+card reader to pair your first one." (`payments.readers_empty_hint`), in normal weight: it goes in
+through the table's `empty-action` slot, not a new box. Frame r9 draws the box left-aligned; the
+shared box is centred on every page that uses it, so this keeps the shared box and lists the
+difference.
 
 ## Task 3 — the provider-choice dialog loses its link (F31)
 
@@ -97,7 +102,8 @@ the label list.
 | Key | English | Spanish |
 | --- | --- | --- |
 | `payments.connect_provider_title` | Connect your card provider first | Conecta primero tu proveedor de tarjetas |
-| `payments.connect_provider_body` | per Q2 | per Q2 |
+| `payments.connect_provider_body` | Card readers take card payments at the till. Connect your SumUp or Stripe account, then come back here to add your readers. | (translation guide's form) |
+| `payments.readers_empty_hint` | Press Add a card reader to pair your first one. | (translation guide's form) |
 | `payments.connect_provider` | Connect a card provider | Conectar un proveedor de tarjetas |
 
 The Spanish follows `modules.configure_providers`'s "proveedores de tarjeta"/the dashboard's
@@ -111,6 +117,10 @@ first") and `es/printers.md:166` name the link that goes; they name **Connect a 
 **Conectar un proveedor de tarjetas** instead. Part 6 moves this section to its own page later.
 
 ## Tests (in `payments-screen.tabs.test.ts`, where the provider cases already live)
+
+Which layer tests what (watcher change 2): `wt-card`'s look and the table empty box's look are
+tested in `packages/ui`; the unsaved-changes guard is tested in `dashboard-app`. This screen's tests
+check only which state shows and where the button goes.
 
 - No provider connected, no readers: the box is there with its heading, body and button; no
   `wt-data-table`; no Add a card reader; Other card machines still drawn. Pressing the button calls
@@ -146,9 +156,13 @@ frame with the differences listed.
 
 | Production | Tests | Test support | Docs |
 | ---------- | ----- | ------------ | ---- |
-| ~70: box file 50, screen 15, strings 6 (minus the dialog link 1, minus today's link 4) | ~85 added, ~20 changed | none | ~10 (guide EN/ES, the A1854 entry in `docs/backlog.md`:676, this plan) |
+| ~80: box file 50, screen 20, strings 10 (minus the dialog link 1, minus today's link 4) | ~85 added, ~20 changed | none | ~10 (guide EN/ES, the A1854 entry in `docs/backlog.md`:676, this plan) |
 
 ## Questions
+
+Answers (the watcher, 2026-12-06 03:56): **Q1 (a)**, the table as today with a grey Connect a card
+provider in Add's place, shown in the PR's pictures as a state r9 did not draw; **Q2 (b)**, keep
+both sentences as drawn (the owner approved r9 word for word; the 5 Dec rule is about refusals).
 
 - **Q1 — readers listed, no provider connected** (not drawn in r9). Read literally, the spec would
   hide the readers, and Remove with them. (a) **recommended:** the table as today, with a
