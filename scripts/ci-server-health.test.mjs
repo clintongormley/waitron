@@ -233,7 +233,12 @@ describe("server health recovery", () => {
       if (full) {
         await check;
         expect(readFileSync(summary, "utf8")).toMatch(/pool is full.*13.*11:42:17.*12.*waiting/i);
-      } else await expect(check).rejects.toThrow(/SERVER STUCK: runs 12 have jobs waiting/);
+      } else {
+        await check;
+        const report = readFileSync(summary, "utf8");
+        expect(report).toMatch(/Server queue is moving:.*runs 12 are still waiting/);
+        expect(report).not.toMatch(/pool is full/);
+      }
       expect(calls.every(([, options]) => !options.method)).toBe(true);
     } finally {
       clock.mockRestore();
@@ -252,11 +257,22 @@ describe("server health recovery", () => {
   const room = (occupied) => ({ serverRunning: occupied, serverOccupied: occupied });
   it.each([
     [
+      "12 of 13 slots occupied while two other runs start jobs",
+      [
+        ...pickups(8, { created_at: "2026-12-04T23:11:30Z" }),
+        ...finished(6, { created_at: "2026-12-04T23:11:30Z" }),
+      ],
+      { ...room(12), slots: 13 },
+      false,
+      /18 server jobs.*runs 12 are still waiting;.*1 of 13 slots free/,
+      { otherActive: pickups(4) },
+    ],
+    [
       "the 23:16 incident",
       [...pickups(11), ...finished(10)],
       {},
       false,
-      /moving oldest first: 21 server jobs.*runs 12, 14;.*1 of 12 slots free/,
+      /queue is moving: 21 server jobs.*runs 12, 14 are still waiting;.*1 of 12 slots free/,
       { older: "2026-12-04T23:08:29Z", history: true },
     ],
     [
@@ -268,7 +284,7 @@ describe("server health recovery", () => {
         serverOccupancyObservedAt: Date.parse("2026-12-04T23:13:05Z"),
       },
       false,
-      /moving oldest first: 20 server jobs.*runs 12;.*2 of 12 slots free/,
+      /queue is moving: 20 server jobs.*runs 12 are still waiting;.*2 of 12 slots free/,
     ],
     [
       "a reading over five minutes old",
@@ -277,13 +293,6 @@ describe("server health recovery", () => {
       true,
       /SERVER STUCK: runs 12 have/,
       { history: false },
-    ],
-    [
-      "a pickup created after the waiting job",
-      [...pickups(10), ...pickups(1, { created_at: "2026-12-04T23:11:30Z" })],
-      {},
-      true,
-      /SERVER STUCK: runs 12 have/,
     ],
     [
       "no pickup in the last five minutes",
@@ -300,26 +309,26 @@ describe("server health recovery", () => {
       /SERVER STUCK: runs 12 have/,
     ],
     [
-      "a pickup with no readable creation time",
+      "exactly enough pickups, including a job with no creation time",
       [...pickups(10), ...pickups(1, { created_at: undefined })],
-      {},
-      true,
-      /SERVER STUCK: runs 12 have/,
+      room(1),
+      false,
+      /queue is moving: 11 server jobs.*runs 12 are still waiting;.*11 of 12 slots free/,
     ],
     [
-      "one run in turn and one skipped",
+      "two waiting runs while other jobs start",
       [...pickups(10), ...pickups(1, { created_at: "2026-12-04T23:04:30Z" })],
       {},
-      true,
-      /SERVER STUCK: runs 14 have/,
-      { older: "2026-12-04T23:04:00Z", summary: /moving oldest first.*runs 12;/ },
+      false,
+      /queue is moving: 11 server jobs.*runs 12, 14 are still waiting/,
+      { older: "2026-12-04T23:04:00Z" },
     ],
     [
-      "a newer pickup in a run that has completed",
+      "a later-created job picked up in a completed run",
       pickups(11),
       {},
-      true,
-      /SERVER STUCK: runs 12 have/,
+      false,
+      /queue is moving: 12 server jobs.*runs 12 are still waiting/,
       { completed: finished(1, { created_at: "2026-12-04T23:11:30Z" }) },
     ],
     [
@@ -327,7 +336,7 @@ describe("server health recovery", () => {
       pickups(5),
       room(3),
       false,
-      /moving oldest first: 9 server jobs.*runs 12;.*9 of 12 slots free/,
+      /queue is moving: 9 server jobs.*runs 12 are still waiting;.*9 of 12 slots free/,
       { completed: finished(4) },
     ],
     [
@@ -351,7 +360,7 @@ describe("server health recovery", () => {
       pickups(5),
       room(3),
       false,
-      /moving oldest first: 9 server jobs.*runs 12;.*9 of 12 slots free/,
+      /queue is moving: 9 server jobs.*runs 12 are still waiting;.*9 of 12 slots free/,
       { completed: finished(4, { started_at: "2026-12-04T23:11:20Z" }), advance: 10_000 },
     ],
     [
@@ -433,9 +442,11 @@ describe("server health recovery", () => {
         }));
       const runningJobs = jobsIn(13, recent, 200);
       const completedJobs = jobsIn(15, extra.completed ?? [], 400);
+      const otherRunningJobs = jobsIn(17, extra.otherActive ?? [], 600);
       const activeRuns = [
         earlierRun,
         f.run,
+        ...(extra.otherActive ? [{ ...f.run, id: 17 }] : []),
         ...(extra.older ? [olderRun] : []),
         ...(extra.unreadable ? [unreadableRun] : []),
       ];
@@ -472,6 +483,8 @@ describe("server health recovery", () => {
         if (path.includes("/runs/14/attempts/1/jobs?")) return { total_count: 1, jobs: [olderJob] };
         if (path.includes("/runs/15/attempts/1/jobs?"))
           return { total_count: completedJobs.length, jobs: completedJobs };
+        if (path.includes("/runs/17/attempts/1/jobs?"))
+          return { total_count: otherRunningJobs.length, jobs: otherRunningJobs };
         if (path.includes("/runs/16/attempts/1/jobs?"))
           return health.githubRequest(path, options, () => {
             throw Object.assign(new Error("Bad Gateway"), { stderr: "gh: Bad Gateway (HTTP 502)" });
@@ -498,7 +511,6 @@ describe("server health recovery", () => {
           await check;
           expect(readFileSync(summary, "utf8")).toMatch(outcome);
         }
-        if (extra.summary) expect(readFileSync(summary, "utf8")).toMatch(extra.summary);
         if (extra.history !== undefined)
           expect(calls.some(([path]) => path.includes("status=completed"))).toBe(
             extra.history !== false,
@@ -597,7 +609,7 @@ describe("server health recovery", () => {
   it("alarms only for the waiting run with no recent server pickup", async () => {
     const f = fixture(),
       reports = [];
-    f.options.capacity = { observedAt: now - 60_000, slots: 12, serverRunning: 11 };
+    f.options.capacity = { observedAt: now - 60_000, slots: 12, serverRunning: 10 };
     const noPickup = {
       ...f.job,
       id: 125,

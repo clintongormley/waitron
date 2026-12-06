@@ -468,28 +468,26 @@ owned unavailable-label PR drill; rerunning an unrelated failing job is not that
 The following `check` command reads the queue without changing runs. A server job waiting five
 minutes without a runner raises `SERVER STUCK` unless a capacity observation less than five minutes
 old establishes a full pool, the same run started a server job within the last five minutes, or
-the run is waiting its turn (below).
+recent starts across the pool cover the free slots.
 When a live capacity read shows room, GitHub can establish a full pool if it shows a distinct busy
 runner for every reported slot and enough of those runners picked up work after the controller's
 count to fill the gap. The check counts jobs that started before the scan's first second and still
 appear in progress. This limits the effect of lost runners whose jobs still appear active in GitHub.
 When live capacity is unavailable, the workflow uses only the snapshot's occupied count and slot
 total to decide whether the pool is full.
-The check reports waiting runs with recent pickups, and runs waiting their turn, separately from
-the runs named in the alarm.
-When the pool is not shown full, a waiting run stays out of the alarm, as waiting its turn, when a
-capacity observation less than five minutes old exists, the number of server jobs that got a runner
-and started in the five minutes before the scan is at least the free slots in that observation, and
-none of those jobs was created after the run's oldest waiting job. Those jobs are counted from the
-queued and running CI runs the scan read, and from those of the first 100 completed CI runs GitHub
-lists that were updated in the last five minutes. GitHub lists completed runs newest-created first,
-so a re-run of a run created before those 100 is not read. A picked-up job with no readable
-creation time counts as newer. No run waits its turn when the queued workflow list was short, a
-run's job inventory was unreadable, or the completed runs could not be read; the completed runs are
-read only when a current observation exists, neither inventory gap occurred, and some waiting run
-has no recent pickup of its own. So a waiting run stays in the alarm when a job from another run
-the check read, created after its oldest waiting job, got a runner in those five minutes, when no
-server job started, or when fewer started than slots are free.
+The check reports which waiting runs had recent starts of their own and which still have work
+waiting while the queue is moving.
+When a capacity observation less than five minutes old shows free slots, the check reports a
+moving queue if at least that many server jobs got runners and started in the five minutes before
+the scan. Those jobs are counted from the queued and running CI runs the scan read, and from
+those of the first 100 completed CI runs GitHub lists that were updated in the last five minutes.
+GitHub lists completed runs newest-created first, so a re-run of a run created before those 100 is
+not read. The check requires a complete queued workflow list, readable job inventories and a
+readable completed run list to confirm the queue is moving. It reads completed runs only when a
+current observation shows free slots, neither inventory gap occurred, and some waiting run has no
+recent pickup of its own. An individual run can stay out of the alarm indefinitely while recent
+starts cover the free slots. Once fewer starts remain in the five-minute window than slots are
+free, the next check raises the alarm for waiting runs without a recent pickup of their own.
 When `check` finds a waiting job old enough to raise the alarm, it reads the current capacity
 variable with the same dedicated read credential as planner recovery. It falls back to the
 workflow snapshot if that read is unavailable. On an alarm, the job log and step summary include the

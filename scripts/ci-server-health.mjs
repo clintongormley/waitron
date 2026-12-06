@@ -226,8 +226,7 @@ export async function serverHealth(options, unavailable, staleQueuedCount, plann
   const waitingRuns = [],
     deferredPlanners = [],
     waitingWithRecentPickup = new Set(),
-    recentPickups = [],
-    oldestWaiting = new Map();
+    recentPickups = [];
   let running = 0,
     queued = 0,
     hosted = 0,
@@ -330,10 +329,6 @@ export async function serverHealth(options, unavailable, staleQueuedCount, plann
     );
     if (waiting.length) {
       waitingRuns.push(options.plannersOnly ? { ...run, plannerJobs: waiting } : run);
-      oldestWaiting.set(
-        run.id,
-        Math.min(...waiting.map((job) => Date.parse(job.created_at) || Date.parse(job.started_at))),
-      );
       if (jobs.some((job) => pickedUpRecently(job, now))) waitingWithRecentPickup.add(run.id);
     }
   }
@@ -342,7 +337,6 @@ export async function serverHealth(options, unavailable, staleQueuedCount, plann
     waitingRuns,
     waitingWithRecentPickup,
     recentPickups,
-    oldestWaiting,
     running,
     busyRunnerStarts,
     scanStartedAt: now,
@@ -868,7 +862,7 @@ export async function healthCommand(command, requestOptions, { report, output, r
           `Server runner pool is full based on ${runnersBusyAtScanStart} busy runners at scan start ${scanTime}. Runs ${waitingRunIds} are still waiting.`,
         );
       } else {
-        const { waitingWithRecentPickup, oldestWaiting } = state;
+        const { waitingWithRecentPickup } = state;
         if (waitingWithRecentPickup.size)
           report(
             `Recent server pickup in waiting runs ${[...waitingWithRecentPickup].join(", ")}.`,
@@ -885,35 +879,24 @@ export async function healthCommand(command, requestOptions, { report, output, r
             ];
           } catch (error) {
             report(
-              `Completed CI runs unreadable; no run counts as waiting its turn: ${error.message}`,
+              `Completed CI runs unreadable; could not confirm the queue is moving: ${error.message}`,
             );
           }
         }
         const free = capacity && capacity.slots - capacity.serverRunning;
-        const inTurn =
-          pickups?.length >= free
-            ? candidates
-                .filter((run) =>
-                  pickups.every((job) => Date.parse(job.created_at) <= oldestWaiting.get(run.id)),
-                )
-                .map((run) => run.id)
-            : [];
-        if (inTurn.length)
+        const unpickedRunIds = candidates.map((run) => run.id).join(", ");
+        if (pickups?.length >= free) {
           report(
-            `Server queue is moving oldest first: ${pickups.length} server jobs started in the last five minutes, none created after the waiting jobs in runs ${inTurn.join(", ")}; ${free} of ${capacity.slots} slots free.`,
+            `Server queue is moving: ${pickups.length} server jobs started in the last five minutes; runs ${unpickedRunIds} are still waiting; ${free} of ${capacity.slots} slots free.`,
           );
-        const stalledRunIds = state.waitingRuns
-          .filter((run) => !waitingWithRecentPickup.has(run.id) && !inTurn.includes(run.id))
-          .map((run) => run.id)
-          .join(", ");
-        if (stalledRunIds) {
+        } else if (unpickedRunIds) {
           const occupancy = controllerOccupancy(observation);
           const partial = unreadableRuns.length
             ? ` Unreadable job inventory for run IDs ${unreadableRuns.join(", ")}.`
             : "";
           report(occupancy);
           assert.fail(
-            `SERVER STUCK: runs ${stalledRunIds} have jobs waiting at least five minutes for a server runner. ${occupancy}${partial}`,
+            `SERVER STUCK: runs ${unpickedRunIds} have jobs waiting at least five minutes for a server runner. ${occupancy}${partial}`,
           );
         }
       }
