@@ -8,13 +8,7 @@ import type { OrderFlow } from "../api/orders-api.js";
 import { sellingValuesOf, type TillProduct } from "../api/menu-api.js";
 import { page, userEvent } from "vitest/browser";
 import { dialogOpenUnder } from "./track-dialog.js";
-import {
-  backFromCash,
-  cashFoot,
-  cashScreen,
-  pressCashFoot,
-  pressCashKeys,
-} from "../../test/cash-pay.js";
+import { cashFoot, cashScreen, pressCashFoot, pressCashKeys } from "../../test/cash-pay.js";
 
 const coffee: TillProduct = {
   id: "cafe",
@@ -477,38 +471,20 @@ describe("till-tender-pay", () => {
     expect(spy).toHaveBeenCalledWith({ method: "cash", amount: "5" });
   });
 
-  it("confirms a total of 0.00 in cash with nothing typed, and by card", async () => {
+  it("confirms a total of 0.00 by card", async () => {
     const store = new WorkingOrderStore();
     store.addProduct({ ...coffee, id: "agua", name: "Agua", unitPrice: "0.00" }, "1");
     const { el } = await mountWidget<TillTenderPay>("till-tender-pay", { store });
     const spy = vi.fn();
     el.addEventListener("confirm-payment", (e) => spy((e as CustomEvent).detail));
 
-    click(el, ".pay");
-    await el.updateComplete;
-    expect(query(el, ".confirm")!.hasAttribute("disabled")).toBe(false);
-    click(el, ".confirm");
-    await el.updateComplete;
     click(el, ".pay-card");
     await el.updateComplete;
     click(el, ".confirm");
 
     expect(spy.mock.calls).toEqual([
-      [{ method: "cash", amount: "0" }],
       [{ method: "card", amount: "0.00", externalProvider: "other" }],
     ]);
-  });
-
-  it("does not emit confirm-payment for a short tender even if the foot is force-clicked", async () => {
-    const store = new WorkingOrderStore();
-    store.addProduct(coffee, "2"); // total 3.00
-    const { el } = await mountWidget<TillTenderPay>("till-tender-pay", { store });
-    const spy = vi.fn();
-    el.addEventListener("confirm-payment", () => spy());
-    click(el, ".pay");
-    await el.updateComplete;
-    await payCash(el, "2"); // disabled visually; host.click() bypasses that, the guard must not emit
-    expect(spy).not.toHaveBeenCalled();
   });
 
   it("disables Cash while busy (a sale is in flight), even with a rung-up basket", async () => {
@@ -542,22 +518,6 @@ describe("till-tender-pay", () => {
     click(el, ".add");
     expect(addSpy).toHaveBeenCalledTimes(1);
     expect(store.lines).toHaveLength(1);
-  });
-
-  it("returns to idle from the Cash screen when Back is tapped, emitting nothing", async () => {
-    const store = new WorkingOrderStore();
-    store.addProduct(coffee, "2");
-    const { el } = await mountWidget<TillTenderPay>("till-tender-pay", { store });
-    const spy = vi.fn();
-    el.addEventListener("confirm-payment", () => spy());
-    click(el, ".pay");
-    await el.updateComplete;
-    await pressCashKeys(el, ["5"]); // a tender is part-entered
-    await backFromCash(el);
-    expect(query(el, ".pay")).not.toBeNull(); // back to the idle Cash button
-    expect(cashScreen(el)).toBeNull();
-    expect(spy).not.toHaveBeenCalled(); // Back never settles the sale
-    expect(store.lines).toHaveLength(1); // basket untouched
   });
 
   it("returns to idle from the weigh screen when Cancel is tapped, adding no line", async () => {

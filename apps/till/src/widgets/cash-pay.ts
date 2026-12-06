@@ -560,6 +560,22 @@ export class CashPayHost {
     return this.#tendered;
   }
 
+  /** The cash chosen against `due`, for the screen: its change, the error when it is short, and
+   * whether the host, by its own `takes`, can send it now. */
+  check(
+    due: string | null,
+    takes = true,
+  ): { short: boolean; change: string | null; error: string; ready: boolean } {
+    const { valid, short, change } = cashCheck(this.#tendered, due);
+    const error = short ? t("bill_pay.tendered_short") : "";
+    return { short, change, error, ready: valid && !short && takes };
+  }
+
+  /** The cash to send, checked at the press; null when there is none, or not enough. */
+  toSend(due: string | null): string | null {
+    return this.check(due).ready ? typedAmount(this.#tendered) : null;
+  }
+
   /** `opener` selects, in the host, the control that opened Cash; without it, the last one stays. */
   open(leave: LeaveCoordinator | undefined, opener?: string): void {
     const opening = !this.#shown;
