@@ -1,0 +1,209 @@
+import { html, nothing, type LitElement, type TemplateResult } from "lit";
+import { repeat } from "lit/directives/repeat.js";
+import type { DeadEndAnswer } from "../api/drafts-api.js";
+import type { TillCourse } from "../api/device-session-api.js";
+import { t } from "../i18n/t.js";
+import type { LayoutGroup } from "../state/draft-layout.js";
+import type { FireGroupName } from "../state/fire-group-name.js";
+import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
+import type { TillBasket } from "../widgets/basket.js";
+import { draftSplitArrow } from "../widgets/draft-portions.js";
+import { draftGrip } from "../widgets/draft-row.js";
+import { draftNewCourse } from "./draft-lift.js";
+import { draftTitle } from "./draft-title.js";
+import type { tableDraftPortionRows } from "./table-draft-portions.js";
+
+interface DraftSections {
+  layout: readonly LayoutGroup[];
+  names: ReadonlyMap<string, FireGroupName>;
+  payFirst: boolean;
+  showNewCourse: boolean;
+  drawHeading: (group: LayoutGroup, heading: FireGroupName) => TemplateResult | typeof nothing;
+  drawSection: (group: LayoutGroup, section: LayoutGroup["sections"][number]) => TemplateResult;
+}
+
+export function draftSections({
+  layout,
+  names,
+  payFirst,
+  showNewCourse,
+  drawHeading,
+  drawSection,
+}: DraftSections): TemplateResult {
+  return html`<div class="draft-sections" data-draft-sections ?data-ruled=${payFirst}>
+    ${payFirst ? nothing : draftTitle(false)}
+    ${repeat(
+      layout,
+      (group) => group.key,
+      (group) => {
+        const heading = names.get(group.key)!;
+        return html`<section
+          class="draft-group"
+          data-draft-group=${group.key}
+          aria-label=${heading.name}
+        >
+          ${drawHeading(group, heading)}
+          <div class="draft-group-rows">
+            ${repeat(
+              group.sections,
+              (section) => section.course?.id ?? "",
+              (section) => drawSection(group, section),
+            )}
+          </div>
+        </section>`;
+      },
+    )}
+    ${showNewCourse ? draftNewCourse() : nothing}
+  </div>`;
+}
+
+interface DraftSection {
+  courseId: string;
+  readOrderSheetInsets: TillBasket["readOrderSheetInsets"];
+  draftParent: LitElement;
+  courses: readonly TillCourse[];
+  orderInFlight: boolean;
+  openedLine: OrderLine | undefined;
+  draggedLines: readonly OrderLine[] | undefined;
+  selectingLines: readonly OrderLine[] | undefined;
+  payFirst: boolean;
+  store: WorkingOrderStore;
+  revealAdded: boolean;
+  onRevealAdded: () => void;
+  rows: ReturnType<typeof tableDraftPortionRows>;
+  coursePrices: TillBasket["coursePrices"];
+}
+
+export function draftSection({
+  courseId,
+  readOrderSheetInsets,
+  draftParent,
+  courses,
+  orderInFlight,
+  openedLine,
+  draggedLines,
+  selectingLines,
+  payFirst,
+  store,
+  revealAdded,
+  onRevealAdded,
+  rows,
+  coursePrices,
+}: DraftSection): TemplateResult {
+  return html`<section class="draft-section" data-draft-section=${courseId}>
+    <till-basket
+      .hideKitchenNote=${true}
+      .readOrderSheetInsets=${readOrderSheetInsets}
+      .lineDetails=${true}
+      .compactRows=${true}
+      .draftParent=${draftParent}
+      .courses=${courses}
+      .orderInFlight=${orderInFlight}
+      .openedLine=${openedLine}
+      .draggedLines=${draggedLines}
+      .selectingLines=${selectingLines}
+      .gripBoxes=${true}
+      ?data-wide-tap=${payFirst}
+      stacked
+      .store=${store}
+      .revealAdded=${revealAdded}
+      @reveal-added=${onRevealAdded}
+      .lineIndexes=${rows.indexes}
+      .draftPortionRows=${rows.portions}
+      .coursePrices=${coursePrices}
+    >
+      ${rows.controls}
+    </till-basket>
+  </section>`;
+}
+
+interface DraftLine {
+  line: OrderLine;
+  index: number;
+  mark: TemplateResult | typeof nothing;
+  editsLocked: boolean;
+  selecting: boolean;
+  payFirst: boolean;
+  tools: readonly TemplateResult[];
+  isFlagged: boolean;
+  current: () => boolean;
+  tick: () => TemplateResult;
+  onSplit: () => void;
+  controls: () => TemplateResult | typeof nothing;
+  warning: () => TemplateResult | typeof nothing;
+}
+
+export function draftLine({
+  line,
+  index,
+  mark,
+  editsLocked,
+  selecting,
+  payFirst,
+  tools,
+  isFlagged,
+  current,
+  tick,
+  onSplit,
+  controls,
+  warning,
+}: DraftLine): TemplateResult | typeof nothing {
+  const marked = mark === nothing ? nothing : html`<span slot=${`mark-${index}`}>${mark}</span>`;
+  if (editsLocked) return marked;
+  return html`${payFirst || selecting ? nothing : draftGrip(index)} ${tick()} ${marked}
+  ${selecting ? nothing : draftSplitArrow(line, index, current, onSplit)} ${controls()}
+  ${
+    tools.length === 0
+      ? nothing
+      : html`<div slot=${`detail-${index}`} class="draft-line-tools" data-draft-line-details>
+          ${tools}
+        </div>`
+  }
+  ${isFlagged ? html`<span slot=${`after-${index}`} data-flag-warning aria-hidden="true">⚠</span>` : nothing}
+  ${warning()}`;
+}
+
+export function draftRoutingWarning(
+  row: DeadEndAnswer["deadEnds"][number],
+  index: number,
+): TemplateResult {
+  return html`<div
+    slot=${`after-${index}`}
+    class="draft-routing-warning"
+    data-draft-routing-warning
+  >
+    <span aria-hidden="true">⚠</span>
+    ${t(row.why === "closed" ? "dead_end.closed" : "dead_end.disabled").replace("{station}", () => row.stationName)}
+  </div>`;
+}
+
+interface DraftRoutingDetail {
+  row: DeadEndAnswer["deadEnds"][number];
+  stations: DeadEndAnswer["stations"];
+  index: number;
+  quantity: OrderLine["quantity"];
+  inert: boolean;
+  onMakeAt: (event: CustomEvent<{ key: string; stationId: string }>) => void;
+  onRemove: (event: Event) => void;
+}
+
+export function draftRoutingDetail({
+  row,
+  stations,
+  index,
+  quantity,
+  inert,
+  onMakeAt,
+  onRemove,
+}: DraftRoutingDetail): TemplateResult {
+  return html`<div class="draft-routing-detail" data-draft-routing-detail>
+    <span aria-hidden="true">⚠</span>
+    <till-dead-ends-section
+      .answer=${{ sends: true, deadEnds: [{ ...row, key: String(index), quantity }], stations }}
+      .allowRemove=${true}
+      ?inert=${inert}
+      @make-at=${onMakeAt}
+      @remove=${onRemove}
+    ></till-dead-ends-section>
+  </div>`;
+}

@@ -1,0 +1,103 @@
+import { html, nothing, type TemplateResult } from "lit";
+import { repeat } from "lit/directives/repeat.js";
+import type { FloorMapTable, WtFloorMap } from "@waitron/ui";
+import type { TableState } from "../api/floor-api.js";
+import { currentLocale, t } from "../i18n/t.js";
+import { fireBadgeWords } from "../state/floor-look.js";
+import { floorTableToken } from "./floor-table-indicators.js";
+
+interface FloorMapPanel {
+  onMap: FloorMapTable[];
+  unplaced: TableState[];
+  activeKey: string | undefined;
+  transfers: TemplateResult | typeof nothing;
+  compact: boolean;
+  copy: WtFloorMap["copy"];
+  reducedMotion: boolean | undefined;
+  canDrag: boolean;
+  swipes: WtFloorMap["swipeZones"];
+  drawTrayItem: (table: TableState) => TemplateResult;
+  onPage: (event: CustomEvent<{ direction: -1 | 1 }>) => void;
+  onTap: (event: Event) => void;
+  onDetails: (event: Event) => void;
+  onDragEnd: (event: Event) => void;
+}
+
+/** `fitKey` and `tables` change in one update, so a new zone is fitted to its own tables. */
+export function floorMapPanel({
+  onMap,
+  unplaced,
+  activeKey,
+  transfers,
+  compact,
+  copy,
+  reducedMotion,
+  canDrag,
+  swipes,
+  drawTrayItem,
+  onPage,
+  onTap,
+  onDetails,
+  onDragEnd,
+}: FloorMapPanel): TemplateResult {
+  return html`
+    <div class="map">
+      ${transfers}
+      <wt-floor-map
+        data-floor-map
+        .tables=${onMap}
+        .fitKey=${activeKey ?? ""}
+        .compact=${compact}
+        .copy=${copy}
+        .reducedMotion=${reducedMotion}
+        .canDrag=${canDrag}
+        .swipeZones=${swipes}
+        @wt-floor-map-page=${onPage}
+        @wt-table-tap=${onTap}
+        @wt-table-details=${onDetails}
+        @wt-table-drag-end=${onDragEnd}
+      ></wt-floor-map>
+      ${tray(unplaced, drawTrayItem)}
+    </div>
+  `;
+}
+
+function tray(unplaced: TableState[], drawTrayItem: (table: TableState) => TemplateResult) {
+  return unplaced.length > 0
+    ? html`<div class="tray" aria-label=${t("floor.unplaced")}>
+        <span class="tray-label">${t("floor.unplaced")}</span>
+        ${repeat(unplaced, ({ id }) => id, drawTrayItem)}
+      </div>`
+    : nothing;
+}
+
+export function floorTrayItem(
+  table: TableState,
+  drawnAt: number,
+  fireDue: boolean,
+  compact: boolean,
+  reducedMotion: boolean | undefined,
+  onOpen: () => void,
+): TemplateResult {
+  return html`<button
+    class="tray-item"
+    data-tray-table=${table.id}
+    data-floor-table=${table.id}
+    ?data-floor-draft=${compact}
+    @click=${onOpen}
+  >
+    <wt-table-token
+      .table=${floorTableToken(table, drawnAt, fireDue)}
+      .reducedMotion=${reducedMotion}
+      .locale=${currentLocale()}
+      .labels=${{
+        covers: t("floor.capacity"),
+        toServe: t("floor.to_serve"),
+        reserved: t("floor.reserved"),
+        unsent: t("floor.unsent_mark"),
+        fireDue: fireBadgeWords(table, drawnAt),
+        forgotten: t("floor.forgotten"),
+      }}
+    ></wt-table-token>
+  </button>`;
+}
