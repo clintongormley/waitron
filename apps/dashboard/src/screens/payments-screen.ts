@@ -258,13 +258,13 @@ export class PaymentsScreen extends LitElement {
       .panel-slot {
         margin-top: var(--wt-space-3);
       }
+      /* The settings end in wt-form-actions, whose own --wt-space-2 bottom padding is part of
+         this gap. */
       dashboard-payments-settings {
-        margin-top: var(--wt-space-5);
+        margin-bottom: calc(var(--wt-space-5) - var(--wt-space-2));
       }
-      /* The settings above end in wt-form-actions, whose own --wt-space-2 bottom padding is part
-         of this gap. */
       dashboard-other-card-machines {
-        margin-top: calc(var(--wt-space-5) - var(--wt-space-2));
+        margin-top: var(--wt-space-5);
       }
       .reader-tools {
         display: flex;
@@ -2624,14 +2624,14 @@ export class PaymentsScreen extends LitElement {
             </p>`
           : nothing
       }
-      ${errorText ? html`<p class="error" role="alert">${errorText}</p>` : nothing}
-      ${this.#needsCardProvider() ? cardProviderNeeded() : this.#renderReaderTable(tools)}
       <dashboard-payments-settings
         .api=${this.api}
         @payment-simulator-changed=${(event: CustomEvent<boolean>) => {
           this.simulatedCardPayments = event.detail;
         }}
       ></dashboard-payments-settings>
+      ${errorText ? html`<p class="error" role="alert">${errorText}</p>` : nothing}
+      ${this.#needsCardProvider() ? cardProviderNeeded() : this.#renderReaderTable(tools)}
       <dashboard-other-card-machines
         .api=${this.api}
         .sumUpConnected=${

@@ -9,25 +9,26 @@ afterEach(cleanupWidgets);
 
 for (const theme of ["light", "dark"] as const) {
   it.each([true, false])(
-    `is accessible in ${theme} with practice controls available: %s`,
-    async (testProvidersAvailable) => {
+    `is accessible in ${theme} on a Prepare box with test accounts on: %s`,
+    async (testProviders) => {
       const { host } = await mountWidget<PaymentsSettingsPanel>(
         "dashboard-payments-settings",
         {
           api: {
             getPaymentSettings: async () => ({
               tipsEnabled: true,
-              testProviders: false,
-              testProvidersAvailable,
+              testProviders,
+              testProvidersAvailable: true,
               revision: 1,
             }),
           } as DashboardApi,
         },
         theme,
       );
-      await expect
-        .element(page.getByRole("switch", { name: "Offer tips at the till" }))
-        .toBeChecked();
+      const providers = page.getByRole("switch", { name: "Use card providers' test accounts" });
+      await (testProviders
+        ? expect.element(providers).toBeChecked()
+        : expect.element(providers).not.toBeChecked());
       await expectNoA11yViolations(host);
     },
   );

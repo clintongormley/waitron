@@ -35,8 +35,8 @@ it("keeps an unsaved switch when the manager chooses to stay on the page", async
       }),
     } as DashboardApi,
   });
-  const tips = page.getByRole("switch", { name: "Offer tips at the till" });
-  await tips.click();
+  const providers = page.getByRole("switch", { name: "Use card providers' test accounts" });
+  await providers.click();
   const leaving = el.leave.coordinator.request({
     scopes: "all",
     reason: "navigation",
@@ -47,5 +47,5 @@ it("keeps an unsaved switch when the manager chooses to stay on the page", async
   await dialog.updateComplete;
   dialog.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
   expect(await leaving).toBe("kept");
-  await expect.element(tips).toBeChecked();
+  await expect.element(providers).toBeChecked();
 });
