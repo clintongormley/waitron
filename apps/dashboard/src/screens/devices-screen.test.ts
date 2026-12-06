@@ -3899,23 +3899,26 @@ describe("add a device", () => {
   }
 
   // At 1280px wide the standard size is not capped by the window: 42rem (672px).
-  it("sizes the Add a device and Pair dialogs to the standard width on desktop", async () => {
+  it("fits Add a device and the number step to their content at the standard desktop width", async () => {
     await page.viewport(1280, 900);
-    const el = await openAdd(stubApi());
-    const width = (id: string) =>
-      q(el, `[data-test=${id}]`)!.shadowRoot!.querySelector("dialog")!.getBoundingClientRect()
-        .width;
-    expect(width("add-device-modal")).toBeCloseTo(672, 0);
+    const el = await openAdd(stubApi({ joinRequests: vi.fn().mockResolvedValue([pending[0]]) }));
+    const bounds = (id: string) =>
+      q(el, `[data-test=${id}]`)!.shadowRoot!.querySelector("dialog")!.getBoundingClientRect();
+    expect(bounds("add-device-modal").width).toBeCloseTo(672, 0);
+    expect(bounds("add-device-modal").height).toBeLessThan(550);
+    const at = (sel: string) => d(el, sel)!.getBoundingClientRect().top;
+    expect(at("[data-test=join-deny-r1]")).toBe(at("[data-test=pair-r1]"));
     await openPair(el);
-    expect(width("pair-modal")).toBeCloseTo(672, 0);
+    expect(bounds("pair-modal").width).toBeCloseTo(672, 0);
+    expect(bounds("pair-modal").height).toBeLessThan(400);
   });
 
-  it("opens Pair at the medium height on both steps, and Add a device without it", async () => {
+  it("keeps the existing medium height when the number matches and settings open", async () => {
     const el = await openAdd(stubApi());
     expect(q(el, "[data-test=add-device-modal]")!.hasAttribute("height")).toBe(false);
     await openPair(el);
     expect(q(el, "[data-test=pair-modal]")!.getAttribute("size")).toBe("standard");
-    expect(q(el, "[data-test=pair-modal]")!.getAttribute("height")).toBe("medium");
+    expect(q(el, "[data-test=pair-modal]")!.hasAttribute("height")).toBe(false);
     await vi.waitFor(() => expect(q(el, `[data-choice="${REAL_NUMBER}"]`)).not.toBeNull());
     q(el, `[data-choice="${REAL_NUMBER}"]`)!.click();
     await vi.waitFor(() => expect(q(el, "[data-test=pair-name]")).not.toBeNull());
@@ -4006,6 +4009,8 @@ describe("add a device", () => {
   it.each([
     ["en-GB", "Ask to pair", "pair"],
     ["es-ES", "Solicitar emparejamiento", "emparejar"],
+    ["ca-ES", "demana l’aparellament", "aparellar"],
+    ["ca-ES-valencia", "demana l’aparellament", "aparellar"],
   ])("describes pairing in the instruction and QR text in %s", async (locale, label, verb) => {
     const previous = currentLocale();
     setLocale(locale);

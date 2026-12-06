@@ -317,14 +317,25 @@ export class DevicesScreen extends LitElement {
       :host {
         display: block;
       }
+      .pairing-dialog::part(dialog) {
+        height: fit-content;
+      }
       .pair-instructions {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
         gap: var(--wt-space-3);
       }
-      .pair-instructions p {
+      .pair-directions {
         flex: 1 1 calc(var(--wt-space-6) * 7);
+      }
+      .pair-directions p:last-child {
+        margin-bottom: 0;
+      }
+      .number-deny {
+        --wt-action-text: var(--wt-color-danger);
+        --wt-action-border-color: var(--wt-color-danger);
+        --wt-action-hover: var(--wt-color-notice-danger-tint);
       }
       .waiting-title {
         margin: var(--wt-space-3) 0 0;
@@ -351,6 +362,11 @@ export class DevicesScreen extends LitElement {
         flex-wrap: wrap;
         justify-content: flex-end;
         gap: var(--wt-space-2);
+      }
+      @media (min-width: 640px) {
+        wt-data-table::part(pair-actions) {
+          flex-wrap: nowrap;
+        }
       }
       wt-data-table::part(asked-at),
       wt-data-table::part(being-paired),
@@ -407,8 +423,16 @@ export class DevicesScreen extends LitElement {
       }
       .choices {
         display: flex;
+        justify-content: center;
         gap: var(--wt-space-3);
         flex-wrap: wrap;
+      }
+      .number-note {
+        margin: var(--wt-space-3) 0 0;
+        padding: var(--wt-space-3);
+        border: 1px solid var(--wt-color-border);
+        border-radius: var(--wt-radius-md);
+        background: var(--wt-color-surface);
       }
       .error {
         color: var(--wt-color-danger);
@@ -1830,7 +1854,8 @@ export class DevicesScreen extends LitElement {
     const armed = sameAsk(this.armedDeny, request);
     const label = t(armed ? "printers.join_deny_confirm" : "printers.join_deny");
     return html`<wt-button
-      variant="danger"
+      class=${fromNumber && !armed ? "number-deny" : nothing}
+      variant=${armed ? "danger" : "secondary"}
       data-test=${fromNumber ? "pair-deny" : `join-deny-${request.id}`}
       aria-label=${`${label} ${waitingName(request)}`}
       ?disabled=${this.checking || this.denying !== null}
@@ -1948,6 +1973,7 @@ export class DevicesScreen extends LitElement {
     const epoch = this.#addEpoch;
     const [before, after] = t("devices.add_hint").split("{address}");
     return html`<wt-modal
+      class="pairing-dialog"
       size="standard"
       data-test="add-device-modal"
       heading=${t("devices.add_title")}
@@ -1962,11 +1988,13 @@ export class DevicesScreen extends LitElement {
     >
       <div class="pair-instructions">
         ${this.qr === "" ? nothing : html`<img class="qr" data-test="device-qr" src=${this.qr} alt=${t("devices.qr_alt")} />`}
-        <p class="hint">
-          ${before}<code data-test="device-address">${this.deviceAddress}</code>${after}
-        </p>
+        <div class="pair-directions">
+          <p class="hint">
+            ${before}<code data-test="device-address">${this.deviceAddress}</code>${after}
+          </p>
+          ${this.holdStatus === "held" ? html`<p class="hint" data-test="pairing-open">${t("devices.window_open")}</p>` : nothing}
+        </div>
       </div>
-      ${this.holdStatus === "held" ? html`<p class="hint" data-test="pairing-open">${t("devices.window_open")}</p>` : nothing}
       ${holdNotice(this.holdStatus, () => void this.#hold.start())}
       ${
         this.askedAgain === null
@@ -2012,7 +2040,7 @@ export class DevicesScreen extends LitElement {
             >`,
         )}
       </div>
-      <p class="hint">${fill("devices.join_one_try", { name })}</p>`;
+      <p class="number-note">${fill("devices.join_one_try", { name })}</p>`;
   }
 
   /** The name, profile and kitchen screen fields that Pair's settings step and the Edit dialog share. */
@@ -2108,8 +2136,9 @@ export class DevicesScreen extends LitElement {
     const own = this.#ownErrors();
     const blocked = Object.values(own).some((error) => error !== "");
     return html`<wt-modal
+      class=${settings ? nothing : "pairing-dialog"}
       size="standard"
-      height="medium"
+      height=${settings ? "medium" : nothing}
       data-test="pair-modal"
       heading=${fill("devices.pair_title", { name: waitingName(request) })}
       .open=${true}

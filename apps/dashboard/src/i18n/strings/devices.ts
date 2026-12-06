@@ -34,8 +34,8 @@ export const catalanDevices = {
   "devices.add": "Afegeix un dispositiu",
   "devices.add_title": "Afegeix un dispositiu",
   "devices.add_hint":
-    "Escaneja el codi amb la càmera del dispositiu, o obre {address} al seu navegador i tria «Demana l’alta».",
-  "devices.qr_alt": "Codi QR amb l’adreça on els dispositius demanen que se’ls afegeixi",
+    "Escaneja el codi amb la càmera del dispositiu, o obre {address} al seu navegador i demana l’aparellament.",
+  "devices.qr_alt": "Codi QR amb l’adreça per aparellar un dispositiu",
   "devices.window_open":
     "Els dispositius poden demanar l’aparellament mentre aquesta finestra estigui oberta.",
   "devices.waiting": "Esperant dispositius…",
@@ -300,8 +300,8 @@ export const valencianDevices = {
   "devices.join_one_try":
     "Només tens un intent. Si {name} no mostra cap d’estos números, prem Denega. Pot ser que no siga el teu dispositiu.",
   "devices.add_hint":
-    "Escaneja el codi amb la càmera del dispositiu, o obri {address} en el seu navegador i tria «Demana l’alta».",
-  "devices.qr_alt": "Codi QR amb l’adreça on els dispositius demanen que se’ls afija",
+    "Escaneja el codi amb la càmera del dispositiu, o obri {address} en el seu navegador i demana l’aparellament.",
+  "devices.qr_alt": "Codi QR amb l’adreça per aparellar un dispositiu",
   "devices.search": "Busca dispositius",
   "devices.add_another": "Afig un altre dispositiu",
   "devices.returning_hint":
