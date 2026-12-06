@@ -939,7 +939,11 @@ describe("keeping focus in the sheet", () => {
       "",
       '<wt-count-row label="Portions" value="2" max="3"></wt-count-row><wt-answer-row label="Entry error"></wt-answer-row>',
     );
-    const stepper = el.querySelector("wt-count-row")!.shadowRoot!.querySelector("wt-stepper")!;
+    const row = el.querySelector("wt-count-row")!;
+    row.addEventListener("wt-count-change", (event) => {
+      row.value = (event as CustomEvent<{ value: number | null }>).detail.value;
+    });
+    const stepper = row.shadowRoot!.querySelector("wt-stepper")!;
     const decrease =
       stepper.shadowRoot!.querySelector<HTMLButtonElement>('button[data-step="-1"]')!;
     const group = stepper.shadowRoot!.querySelector<HTMLElement>('[role="group"]')!;
