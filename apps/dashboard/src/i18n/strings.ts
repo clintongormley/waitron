@@ -3609,7 +3609,7 @@ export const en = {
   "device_profiles.no_zones": "No zones",
   "device_profiles.department_unavailable": "Department unavailable",
   "device_profiles.scope_kitchen": "Station screens",
-  "device_profiles.more_capabilities": "+{count} more",
+  "device_profiles.more_capabilities": "+{count}\u00a0more",
   "device_profiles.row_actions": "Actions",
   "device_profiles.search": "Search profiles",
 
@@ -9018,7 +9018,7 @@ export const es: Record<StringKey, string> = {
   "device_profiles.no_zones": "Ninguna zona",
   "device_profiles.department_unavailable": "Departamento no disponible",
   "device_profiles.scope_kitchen": "Pantallas de estación",
-  "device_profiles.more_capabilities": "+{count} más",
+  "device_profiles.more_capabilities": "+{count}\u00a0más",
   "device_profiles.row_actions": "Acciones",
   "device_profiles.search": "Buscar perfiles",
 

@@ -421,7 +421,9 @@ describe("device-profiles-screen list mode", () => {
       "Dining room",
     );
     const summary = root.querySelector('[data-test="profile-caps-p1"]')!.textContent!;
-    expect(summary).toBe("Orders · Cash · Cards · Receipts · Cash drawer · +1 more");
+    expect(summary).toBe(
+      "Orders\u00a0· Cash\u00a0· Cards\u00a0· Receipts\u00a0· Cash drawer\u00a0· +1\u00a0more",
+    );
     expect(root.querySelector('[data-test="profile-caps-p3"]')!.textContent).toBe("Pass");
     expect(table!.columns.find(({ key }) => key === "actions")!.pinned).toBe("end");
   });
@@ -556,12 +558,12 @@ describe("device-profiles-screen list mode", () => {
       },
     ]);
     await flush(el);
-    expect(scope()).toBe("Station: loading… · Pass: every station, every zone");
+    expect(scope()).toBe("Station: loading…\u00a0· Pass: every station, every zone");
     finishStations([grill]);
     await flush(el);
-    expect(scope()).toBe("Station: Grill · Pass: every station, every zone");
+    expect(scope()).toBe("Station: Grill\u00a0· Pass: every station, every zone");
     expect(root.querySelector('[data-test="profile-caps-p2"]')!.textContent).toBe(
-      "Mark ready · Hand over",
+      "Mark ready\u00a0· Hand over",
     );
   });
 

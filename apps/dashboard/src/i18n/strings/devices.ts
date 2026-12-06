@@ -132,7 +132,7 @@ export const catalanDevices = {
   "device_profiles.no_zones": "Cap zona",
   "device_profiles.department_unavailable": "Departament no disponible",
   "device_profiles.scope_kitchen": "Pantalles d’estació",
-  "device_profiles.more_capabilities": "+{count} més",
+  "device_profiles.more_capabilities": "+{count}\u00a0més",
   "device_profiles.row_actions": "Accions",
   "device_profiles.search": "Cerca perfils",
   "device_profiles.capabilities": "Funcions",

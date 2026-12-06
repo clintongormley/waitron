@@ -36,7 +36,7 @@ export const deviceProfilesListStyles = [
 ];
 
 const PHONE_HIDDEN = ["formFactor", "scope", "capabilities"];
-const SEPARATOR = " · ";
+const SEPARATOR = "\u00a0· ";
 const SUMMARY_LENGTH = 5;
 const SHORT_CAPABILITIES: Partial<Record<CapabilityFlag, StringKey>> = {
   "take-orders": "device_profiles.list.orders",
