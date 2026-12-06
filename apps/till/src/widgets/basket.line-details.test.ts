@@ -227,6 +227,19 @@ it("A738 never opens a stale line or opens inspection during an order request", 
   expect(pickerOf(el)).toBeNull();
 });
 
+it("ignores a retained Remove click while an order is in flight", async () => {
+  const { el, store, line } = await opening();
+  const remove = el.shadowRoot!.querySelectorAll<HTMLElement>("wt-button.remove")[1]!;
+  el.orderInFlight = true;
+  remove.click();
+  expect(store.lines).toContain(line);
+
+  el.orderInFlight = false;
+  await el.updateComplete;
+  remove.click();
+  expect(store.lines).not.toContain(line);
+});
+
 it("A738 collection inspection without a listing has no editable note or Save", async () => {
   const prior = currentLocale();
   setLocale("en-GB");

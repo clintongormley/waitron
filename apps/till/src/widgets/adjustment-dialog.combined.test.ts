@@ -263,6 +263,22 @@ it("a retained reason control cannot change a busy preview's draft", async () =>
   expect(seen).toEqual([{ action: "comp", reasonId: "Free", note: null }]);
 });
 
+it("a retained count control cannot change a busy preview's draft", async () => {
+  const el = await mount();
+  const seen = captures(el);
+  await click(el, 'input[name="reason"][value="Free"]');
+  await type(el, "adjustQuantity", "2");
+  const count = q(el, '[name="adjustQuantity"]');
+  el.busy = true;
+  count.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "1" } }));
+  await el.updateComplete;
+
+  el.busy = false;
+  await el.updateComplete;
+  await click(el, "[data-adjust-continue]");
+  expect(seen).toEqual([{ action: "comp", reasonId: "Free", note: null, quantity: "2" }]);
+});
+
 it("a reason withdrawn after preview cannot be confirmed", async () => {
   const el = await mount();
   let asked: AdjustmentChoice | undefined;

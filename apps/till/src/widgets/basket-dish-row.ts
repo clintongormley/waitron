@@ -1,0 +1,349 @@
+import { html, nothing, type TemplateResult } from "lit";
+import { currentContentLanguages } from "@waitron/ui";
+import { decimal, formatMoney, multiplyDecimal } from "@waitron/shared";
+import type { TabLine } from "../api/kitchen-api.js";
+import { currentLocale, t } from "../i18n/t.js";
+import { extraGross, quantityLabel } from "../state/order-line.js";
+import type { OrderLine, SelectedExtra } from "../state/working-order.js";
+import { dishTotal, extraTotal } from "./basket-listed-lines.js";
+import {
+  discountsUnder,
+  type BillDiscountsView,
+  type dishAndExtraLineIds,
+} from "./bill-discount-row.js";
+import { extraNutrition } from "./diet-badges.js";
+import { quantityText } from "./dish-format.js";
+import { lineMarks, notOfferedMarker, pickQuantityBadge } from "./draft-row.js";
+import { renderLineExtrasEditor } from "./line-extras-editor.js";
+import type { StagedRemoval } from "./modifier-picker.js";
+import { soldByTheUnit } from "./product-name.js";
+import { setMenuTag } from "./set-menu-presentation.js";
+
+type Markup = TemplateResult | typeof nothing;
+
+interface DishRow {
+  line: OrderLine;
+  index: number;
+  heading: Markup;
+  listed: TabLine | undefined;
+  sent: boolean;
+  counterSent: boolean;
+  ended: boolean;
+  setMenuPrice: string | undefined;
+  ungroupedSetMenuPrice: () => string | undefined;
+  name: string;
+  nutrition: Markup;
+  answers: string[];
+  extraOwnNutrition: (extra: SelectedExtra) => Parameters<typeof extraNutrition>[0] | undefined;
+  listExtra: (extra: SelectedExtra) => TabLine | undefined;
+  discounts: BillDiscountsView | null;
+  discountIds: ReturnType<typeof dishAndExtraLineIds>;
+  adjustable: boolean;
+  lineActions?: () => Markup;
+  extraActions?: (extra: SelectedExtra, place: string, listed: TabLine) => Markup;
+  makeAtLabel: string | undefined;
+  lineDetails: boolean;
+  editing: boolean;
+  readOnly: boolean;
+  lineReadOnly: boolean;
+  allowPickRemoval: boolean;
+  editsLocked: boolean;
+  rowBlocked: boolean;
+  counterRound: boolean;
+  quantityBlocked: boolean;
+  canSelectProduct: () => boolean;
+  onPointerDown: (event: PointerEvent) => void;
+  onContextMenu: (event: PointerEvent) => void;
+  onDoubleClick: (event: MouseEvent) => void;
+  onOpenDetails: () => void;
+  onToggleEditor: () => void;
+  onStageRemoval: (removal: StagedRemoval) => void;
+  onRemove: () => void;
+  onMakeAt: () => void;
+  onNoteChange: (note: string) => void;
+  onSetQuantity: (quantity: string) => void;
+}
+
+export function renderBasketDishRow(row: DishRow) {
+  const {
+    line,
+    index,
+    heading,
+    listed,
+    sent,
+    counterSent,
+    ended,
+    setMenuPrice,
+    ungroupedSetMenuPrice,
+    name,
+    nutrition,
+    answers,
+    extraOwnNutrition,
+    listExtra,
+    discounts,
+    discountIds,
+    adjustable,
+    lineActions,
+    extraActions,
+    makeAtLabel,
+    lineDetails,
+    editing,
+    readOnly,
+    lineReadOnly,
+    allowPickRemoval,
+    editsLocked,
+    rowBlocked,
+    onPointerDown,
+    onContextMenu,
+    onDoubleClick,
+    onOpenDetails,
+    onToggleEditor,
+    onStageRemoval,
+    onRemove,
+    onMakeAt,
+  } = row;
+  return html`
+    ${heading}<slot name=${`before-${index}`}></slot>
+    <div
+      class=${ended ? "entry period-ended-entry" : "entry"}
+      part=${counterSent ? "entry sent-entry" : "entry"}
+    >
+      <div class="entry-body">
+        <div
+          class="line"
+          @pointerdown=${onPointerDown}
+          @contextmenu=${onContextMenu}
+          @dblclick=${onDoubleClick}
+        >
+          <span class="name" part="name"
+            ><slot name=${`lead-${index}`}
+              ><span class="product-name" lang=${currentContentLanguages().defaultLanguage}
+                >${name}</span
+              ></slot
+            >${setMenuTag(setMenuPrice)}${nutrition}${lineMarks(line)}</span
+          >
+          ${quantityCell(row)}
+          ${dishTotal(line, listed, line.setMenuId === undefined ? undefined : (setMenuPrice ?? ungroupedSetMenuPrice() ?? "0.00"))}
+          ${
+            lineDetails
+              ? html`<wt-button
+                  variant="ghost"
+                  size="md"
+                  data-line-detail=${index}
+                  aria-label=${`${t("line.options.button")} · ${name}`}
+                  ?disabled=${rowBlocked}
+                  @click=${onOpenDetails}
+                  ><span aria-hidden="true">ⓘ</span></wt-button
+                >`
+              : html`<wt-button
+                  class="note-toggle"
+                  variant="ghost"
+                  size="md"
+                  data-test=${`line-note-button-${index}`}
+                  aria-expanded=${editing}
+                  aria-label=${`${t("line.note.button")} ${name}`}
+                  @click=${onToggleEditor}
+                >
+                  ${t("line.note.button")}
+                </wt-button>`
+          }
+          ${
+            (sent && !adjustable) || readOnly || editsLocked
+              ? html`<wt-button class="remove-gap" variant="ghost" size="md" inert
+                  ><span aria-hidden="true">×</span></wt-button
+                >`
+              : html`<wt-button
+                  class="remove"
+                  variant="ghost"
+                  size="md"
+                  aria-label=${`${t("action.remove")} ${name}`}
+                  @click=${onRemove}
+                >
+                  <span aria-hidden="true">×</span>
+                </wt-button>`
+          }
+        </div>
+        ${discountsUnder(discounts, discountIds.dish, sent, discountIds.unclaimed)}
+        ${
+          makeAtLabel !== undefined
+            ? html`<div class="line-actions">
+                <wt-button size="sm" variant="ghost" data-make-at=${index} @click=${onMakeAt}
+                  >${makeAtLabel}</wt-button
+                >
+              </div>`
+            : nothing
+        }
+        ${
+          // Each row's actions sit straight under it, so a dish's are not read as its extra's.
+          lineActions?.() ?? nothing
+        }
+        ${extrasRow(row)} ${extrasEditor(row)}
+        ${(line.extras ?? []).map(
+          // A pick's allergens and diet sit beside the dish's rows, never folded into them.
+          (extra, i) => {
+            const own = extraOwnNutrition(extra);
+            const listedExtra = listExtra(extra);
+            return html`
+              <div class="option">
+                <span class="name"
+                  >${extra.name}${lineDetails ? nothing : pickQuantityBadge(extra.quantity)}</span
+                >
+                ${lineDetails ? html`<span class="qty">${quantityText(multiplyDecimal(decimal(line.quantity), decimal(String(extra.quantity))))}</span>` : nothing}
+                ${extraTotal(line, extra, listedExtra)}
+                ${
+                  lineDetails && allowPickRemoval && !lineReadOnly
+                    ? html`<wt-button
+                        data-remove-extra=${`${extra.listId}/${extra.productId}`}
+                        variant="ghost"
+                        aria-label=${`${t("action.remove")} ${extra.name}`}
+                        @click=${() => onStageRemoval({ listId: extra.listId, productId: extra.productId })}
+                        >×</wt-button
+                      >`
+                    : nothing
+                }
+              </div>
+              ${own ? extraNutrition(own, `option-allergens-${index}-${i}`, `option-diet-${index}-${i}`) : nothing}
+              ${discountsUnder(discounts, discountIds.extras[i] ?? [], sent)}
+              ${
+                listedExtra === undefined
+                  ? nothing
+                  : (extraActions?.(extra, `${index}-${i}`, listedExtra) ?? nothing)
+              }
+            `;
+          },
+        )}
+        ${(line.notOfferedExtras ?? []).map(
+          (extra, i) => html`
+            <div class="option">
+              <span class="name"
+                >${extra.name}${pickQuantityBadge(extra.quantity)}${notOfferedMarker()}</span
+              >
+              <span class="option-total"
+                >${formatMoney(extraGross(line, extra), currentLocale())}</span
+              >
+            </div>
+            ${discountsUnder(discounts, discountIds.extras[(line.extras?.length ?? 0) + i] ?? [], sent)}
+          `,
+        )}
+        ${answers.map((answer) => html`<div class="option modifier-answer"><span class="name">${answer}</span></div>`)}
+        <div class="line-after"><slot name=${`after-${index}`}></slot></div>
+      </div>
+      <slot class="entry-end" name=${`end-${index}`}></slot>
+    </div>
+  `;
+}
+
+function extrasRow({
+  line,
+  index,
+  lineDetails,
+  lineReadOnly,
+  onOpenDetails,
+  onStageRemoval,
+}: DishRow) {
+  if (line.note === undefined) return nothing;
+  return html`
+    <div class="line-extras" data-test=${`line-extras-${index}`}>
+      ${
+        lineDetails
+          ? html`<wt-button class="line-extras-note" variant="ghost" @click=${onOpenDetails}
+                >${line.note}</wt-button
+              >
+              ${
+                !lineReadOnly
+                  ? html`<wt-button
+                      data-remove-note
+                      variant="ghost"
+                      aria-label=${`${t("action.remove")} ${t("line.note.kitchen")}`}
+                      @click=${() => onStageRemoval("note")}
+                      >×</wt-button
+                    >`
+                  : nothing
+              } `
+          : html`<span class="line-extras-note"
+              ><span class="line-extras-label">${t("line.note.kitchen")}:</span> ${line.note}</span
+            >`
+      }
+    </div>
+  `;
+}
+
+function extrasEditor({ line, editing, onNoteChange }: DishRow) {
+  if (!editing) return nothing;
+  return html`
+    <div class="line-extras-editor">
+      ${renderLineExtrasEditor({
+        note: line.note ?? "",
+        onNoteChange: onNoteChange,
+      })}
+    </div>
+  `;
+}
+
+/** `−` is disabled at 1: removing a line is the × control's job, never the stepper's. A dish the
+ * kitchen has has no `−`: less of it leaves only through Cancel. */
+function quantityCell({
+  line,
+  sent: dishSent,
+  counterSent,
+  readOnly,
+  counterRound,
+  lineDetails,
+  rowBlocked,
+  quantityBlocked,
+  canSelectProduct,
+  name,
+  onOpenDetails,
+  onSetQuantity,
+}: DishRow) {
+  const sent = dishSent || counterSent;
+  if (readOnly || (counterRound && sent) || line.setMenuId !== undefined)
+    return html`<span class="qty">${quantityLabel(line)}</span>`;
+  if (!soldByTheUnit(line.product)) {
+    const amount = quantityLabel(line);
+    return lineDetails && !sent
+      ? html`<wt-button
+          class="qty"
+          data-edit-amount
+          variant="ghost"
+          size="sm"
+          aria-label=${`${amount} · ${t("line.options.button")} · ${name}`}
+          ?disabled=${rowBlocked}
+          @click=${onOpenDetails}
+          >${amount}</wt-button
+        >`
+      : html`<span class="qty">${amount}</span>`;
+  }
+  const count = Number(line.quantity);
+  return html`
+    <span class="qty stepper">
+      ${
+        sent
+          ? html`<wt-button class="step-gap" variant="ghost" size="sm" inert
+              ><span aria-hidden="true">−</span></wt-button
+            >`
+          : html`<wt-button
+              class="step step-dec"
+              variant="ghost"
+              size="sm"
+              aria-label=${`${t("basket.decrease")} ${name}`}
+              ?disabled=${count <= 1 || quantityBlocked}
+              @click=${() => onSetQuantity(String(count - 1))}
+            >
+              <span aria-hidden="true">−</span>
+            </wt-button>`
+      }
+      <span class="count">${line.quantity}</span>
+      <wt-button
+        class="step step-inc"
+        ?disabled=${quantityBlocked || !canSelectProduct()}
+        variant="ghost"
+        size="sm"
+        aria-label=${`${t("basket.increase")} ${name}`}
+        @click=${() => onSetQuantity(String(count + 1))}
+      >
+        <span aria-hidden="true">+</span>
+      </wt-button>
+    </span>
+  `;
+}

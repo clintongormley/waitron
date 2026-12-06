@@ -1000,6 +1000,33 @@ describe("till-modifier-picker", () => {
       expect(field.value).toBe("");
     });
 
+    it("keeps the selected course when a change names an unoffered course", async () => {
+      const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
+        product: productAsVariant(wineProduct, wineProduct.variants![1]!),
+        quantity: "1",
+        lineDetails: true,
+        initialSelections: {},
+        initialCourse: "starters",
+        courseChoices: [
+          { value: "starters", label: "Starters" },
+          { value: "dessert", label: "Dessert" },
+        ],
+      });
+      const field = el.shadowRoot!.querySelector<WtCombobox>('wt-combobox[name="course"]')!;
+      field.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "withdrawn" } }));
+      await el.updateComplete;
+      expect(field.value).toBe("starters");
+
+      const sent: ModifierConfirmDetail[] = [];
+      el.addEventListener("wt-modifier-confirm", (event) =>
+        sent.push((event as CustomEvent<ModifierConfirmDetail>).detail),
+      );
+      await chooseOption(field, "dessert");
+      await el.updateComplete;
+      addButton(el).click();
+      expect(sent.map((detail) => detail.courseId)).toEqual(["dessert"]);
+    });
+
     it("lists the variants only, never the parent, by their STAFF names", async () => {
       const { picker } = await openPicker(wineProduct, "Vino", new WorkingOrderStore());
       expect(radios(picker).map((radio) => radio.id)).toEqual([
