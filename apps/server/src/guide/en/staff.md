@@ -44,7 +44,7 @@ To configure delivery of these links, open [Email settings](email.md#set-up). If
 
 To sign in with a different email address, choose **Change** beside the address on the sign-in screen.
 
-On the passkey screen, **Log in with passkey** retries verification and **Use your password**
+On the passkey screen, **Log in with passkey** starts passkey verification and **Use your password**
 opens the password screen.
 On the password screen, **I’ve forgotten my password** requests an email with a link to choose
 a new password. The acknowledgement is the same for every address; it does not confirm that an

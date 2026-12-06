@@ -15104,8 +15104,8 @@ describe("literal translated printer labels", () => {
         await flush(el);
         const expected =
           locale === "en-GB"
-            ? "The ruler shows A $& {setting} dots, but this paper width and resolution print 512 dots. Check the ruler and the QR code’s square again."
-            : "La regla muestra A $& {setting} puntos, pero este ancho de papel y esta resolución imprimen 512 puntos. Vuelve a comprobar la regla y el cuadrado del código QR.";
+            ? "The ruler shows A $& {setting} dots, but this paper width and resolution print 512 dots."
+            : "La regla muestra A $& {setting} puntos, pero este ancho de papel y esta resolución imprimen 512 puntos.";
         expect(text(el, "[data-test=ruler-disagrees]")).toBe(expected);
       });
       it("keeps the added printer name literal", async () => {
