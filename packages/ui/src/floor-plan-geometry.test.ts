@@ -32,6 +32,21 @@ function table(x: number, y: number, width: number, height: number, rotation = 0
   return { x, y, width, height, shape: "rect", rotation };
 }
 
+/** The area two circles share when their edges cross: radii `r1` and `r2`, centres `d` apart. */
+function lens(d: number, r1: number, r2: number) {
+  return (
+    r1 ** 2 * Math.acos((d ** 2 + r1 ** 2 - r2 ** 2) / (2 * d * r1)) +
+    r2 ** 2 * Math.acos((d ** 2 + r2 ** 2 - r1 ** 2) / (2 * d * r2)) -
+    0.5 * Math.sqrt((r1 + r2 - d) * (d + r1 - r2) * (d - r1 + r2) * (d + r1 + r2))
+  );
+}
+
+/** The table mirrored across the plan's diagonal (x with y, width with height), to run a case
+ * along the other axis; unturned tables only, as the rotation is kept. */
+function swap(p: PlanPlacement): PlanPlacement {
+  return { ...p, x: p.y, y: p.x, width: p.height, height: p.width };
+}
+
 describe("floor plan geometry", () => {
   it("names its constants", () => {
     expect(GRID_SQUARE_PX).toBe(12);
@@ -99,6 +114,7 @@ describe("floor plan geometry", () => {
   it("uses the angle of rectangular and oval tables", () => {
     const rectangle = table(10, 10, 8, 2, 45);
     expect(joinOverlapArea(rectangle, table(10, 13, 2, 2))).toBe(0);
+    expect(joinOverlapArea(table(10, 13, 2, 2), rectangle)).toBe(0);
     expect(joinOverlapArea(rectangle, table(12, 9, 2, 2))).toBeGreaterThan(0);
     const oval: PlanPlacement = { ...table(10, 10, 12, 4, 90), shape: "round" };
     expect(joinOverlapArea(oval, table(18, 11, 2, 2))).toBe(0);
@@ -108,11 +124,104 @@ describe("floor plan geometry", () => {
     expect(joinOverlapArea(diagonal, table(19, 7, 2, 2))).toBe(0);
   });
 
+  it("joins nothing when one table stands clear above another in the same columns", () => {
+    expect(joinOverlapArea(table(0, 0, 4, 4), table(0, 10, 4, 4))).toBe(0);
+    expect(joinOverlapArea(table(0, 10, 4, 4), table(0, 0, 4, 4))).toBe(0);
+  });
+
+  it("overlaps a table dropped wholly on a larger round table by exactly its own area", () => {
+    const round: PlanPlacement = { ...table(0, 0, 16, 16), shape: "round" };
+    const small = table(6, 6, 4, 4);
+    expect(joinOverlapArea(small, round)).toBeCloseTo(16, 6);
+    expect(joinOverlapArea(round, small)).toBeCloseTo(16, 6);
+  });
+
+  it("measures a rectangular table against a round one by the round edge, whichever is moved", () => {
+    const round: PlanPlacement = { ...table(10, 10, 8, 8), shape: "round" };
+    const rectangle = table(16, 10, 4, 8);
+    // The part of a circle of radius 4 beyond a chord 2 from its centre.
+    const segment = 16 * Math.acos(2 / 4) - 2 * Math.sqrt(16 - 4);
+    expect(joinOverlapArea(round, rectangle)).toBeCloseTo(segment, 1);
+    expect(joinOverlapArea(rectangle, round)).toBeCloseTo(segment, 1);
+  });
+
+  it("measures the lens two round tables share when they overlap at a slant", () => {
+    const round: PlanPlacement = { ...table(10, 10, 8, 8), shape: "round" };
+    const expected = lens(Math.hypot(5, 5), 4, 4);
+    expect(joinOverlapArea(round, { ...round, x: 15, y: 15 })).toBeCloseTo(expected, 1);
+  });
+
+  it("measures a turned table the same however its sides are named", () => {
+    const target = table(14, 9, 3, 3);
+    const oval: PlanPlacement = { ...table(8, 8, 12, 4, 45), shape: "round" };
+    const sameOval: PlanPlacement = { ...table(12, 4, 4, 12, 315), shape: "round" };
+    expect(joinOverlapArea(oval, target)).toBeGreaterThan(0);
+    expect(joinOverlapArea(sameOval, target)).toBeCloseTo(joinOverlapArea(oval, target), 6);
+    const long = table(10, 10, 8, 2, 45);
+    const sameLong = table(13, 7, 2, 8, 315);
+    for (const other of [table(11, 9, 2, 2), table(15, 11, 2, 2), table(10, 8, 2, 2)]) {
+      expect(joinOverlapArea(sameLong, other)).toBeCloseTo(joinOverlapArea(long, other), 6);
+    }
+  });
+
+  it.each([
+    [table(3, 11, 10, 8, 30), table(4, 1, 8, 10, 60), 4.95],
+    [table(3, 11, 10, 8, 150), table(3, 1, 8, 10, 120), 4.37],
+  ])(
+    "measures where two turned tables cross corner to corner, whichever is moved %#",
+    (a, b, area) => {
+      expect(joinOverlapArea(a, b)).toBeCloseTo(area, 1);
+      expect(joinOverlapArea(b, a)).toBeCloseTo(area, 1);
+    },
+  );
+
+  it("joins nothing with a small table just off a turned table's long side", () => {
+    expect(joinOverlapArea(table(10, 10, 8, 2, 45), table(16, 8, 1, 2))).toBe(0);
+  });
+
+  it("measures the lens a small round table shares with a large one at either side", () => {
+    const expected = lens(Math.hypot(7, 7), 8, 2);
+    const large: PlanPlacement = { ...table(4, 4, 16, 16), shape: "round" };
+    for (const small of [table(17, 17, 4, 4), table(3, 3, 4, 4)]) {
+      const area = joinOverlapArea(large, { ...small, shape: "round" });
+      expect(Math.abs(area - expected) / expected).toBeLessThan(0.05);
+    }
+  });
+
   it("settles just outside another table while keeping the whole group on the grid", () => {
     const group = [table(1, 0, 4, 4), table(5, 0, 4, 4)];
     const tables = [table(8, 0, 4, 4), table(10, 4, 4, 4)];
     expect(nearestClearStep(group, tables, { dx: 0, dy: 0 })).toEqual({ dx: -1, dy: 0 });
     expect(nearestClearStep(group, tables, { dx: -1, dy: 0 })).toEqual({ dx: -1, dy: 0 });
+  });
+
+  it("lets a round table land with its box over a table's corner where its edge stays clear", () => {
+    const round: PlanPlacement = { ...table(0, 20, 8, 8), shape: "round" };
+    const tables = [table(17, 17, 4, 4), table(10, 30, 4, 4)];
+    expect(nearestClearStep([round], tables, { dx: 10, dy: -10 })).toEqual({ dx: 10, dy: -10 });
+  });
+
+  it.each([
+    ["settles just before the table it would land on", table(3, 0, 4, 4), table(10, 0, 4, 4), 4, 3],
+    ["settles just past the table it would land on", table(3, 0, 4, 4), table(10, 0, 4, 20), 9, 11],
+    ["never settles off the plan's near edge", table(1, 0, 4, 4), table(2, 0, 4, 20), 0, 5],
+    [
+      "settles with its corner on the last coordinate, 999",
+      table(995, 0, 4, 4),
+      table(990, 0, 9, 20),
+      0,
+      4,
+    ],
+    ["never settles with its corner past 999", table(995, 0, 4, 4), table(990, 0, 10, 20), 0, -9],
+  ] as const)("%s, along either axis", (_, moving, other, requested, settled) => {
+    expect(nearestClearStep([moving], [other], { dx: requested, dy: 0 })).toEqual({
+      dx: settled,
+      dy: 0,
+    });
+    expect(nearestClearStep([swap(moving)], [swap(other)], { dx: 0, dy: requested })).toEqual({
+      dx: 0,
+      dy: settled,
+    });
   });
 
   it("bounds nothing as null and several tables as their union", () => {

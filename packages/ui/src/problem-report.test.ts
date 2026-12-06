@@ -1,6 +1,6 @@
 import { LitElement, html } from "lit";
 import { afterEach, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { commands, userEvent } from "vitest/browser";
 import { createDiagnosticsLog } from "@waitron/diagnostics";
 import { LeaveController } from "./leave-controller.js";
 import type { WtButton } from "./components/wt-button.js";
@@ -12,6 +12,12 @@ import {
   reportAvailable,
   staffProblemReportCopy,
 } from "./problem-report.js";
+
+declare module "vitest/browser" {
+  interface BrowserCommands {
+    emulateColorScheme: (colorScheme: "light" | "dark" | null) => Promise<void>;
+  }
+}
 
 const diag = createDiagnosticsLog();
 const description = "The bill is hard to read.";
@@ -52,11 +58,12 @@ class ReportLeaveApp extends LitElement {
 }
 customElements.define("report-leave-test-app", ReportLeaveApp);
 
-afterEach(() => {
+afterEach(async () => {
   cleanup();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   chooseTheme("device");
+  await commands.emulateColorScheme(null);
 });
 
 async function open(report: ReportHost) {
@@ -180,6 +187,7 @@ it("downloads exactly the visible file, releases its URL and makes no network or
   await userEvent.click(download(dialog));
   const url = create.mock.results[0]!.value as string;
   expect(await (create.mock.calls[0]![0] as Blob).text()).toBe(visible);
+  expect((create.mock.calls[0]![0] as Blob).type).toBe("text/markdown;charset=utf-8");
   expect(files).toEqual([`problem-report-${data(visible).id}.md`]);
   expect(revoke).toHaveBeenCalledWith(url);
   expect(document.querySelector(`a[href="${url}"]`)).toBeNull();
@@ -244,22 +252,20 @@ it("reports the chosen theme, and the device's dark preference when the device d
     expect(data(preview(chosen.dialog)).client.theme).toBe("dark");
     cleanup();
     chooseTheme("device");
-    vi.spyOn(window, "matchMedia").mockImplementation(
-      (query: string) => ({ matches: query === "(prefers-color-scheme: dark)" }) as MediaQueryList,
-    );
+    await commands.emulateColorScheme("dark");
     const device = await fixture();
     expect(data(preview(device.dialog)).client.theme).toBe("dark");
   } finally {
-    vi.restoreAllMocks();
     chooseTheme("device");
   }
 });
 
 it("keeps the open report and its description when a script clicks the entry behind the open dialog", async () => {
-  const { dialog, trigger } = await fixture();
+  const { report, dialog, trigger } = await fixture();
   await describeProblem(dialog, "The bill is hard to read.");
   const opened = data(preview(dialog));
   trigger.click();
+  await report.updateComplete;
   await dialog.updateComplete;
   expect(dialog.description).toBe("The bill is hard to read.");
   expect(data(preview(dialog)).id).toBe(opened.id);
@@ -368,4 +374,117 @@ it("marks only the description sent to Cloud as saved while the report stays edi
   expect(draft.isDirty()).toBe(true);
   await describeProblem(dialog, description);
   expect(draft.isDirty()).toBe(false);
+});
+
+it("opens a blank report naming an English locale, a light device, and the window's size", async () => {
+  chooseTheme("device");
+  await commands.emulateColorScheme("light");
+  const { dialog } = await fixture();
+  expect(dialog.description).toBe("");
+  expect(dialog.downloadError).toBe("");
+  expect(data(preview(dialog)).client).toMatchObject({
+    locale: "en",
+    theme: "light",
+    viewport: { width: innerWidth, height: innerHeight },
+  });
+});
+
+it("keeps the report's own events inside it", async () => {
+  const { app, dialog } = await fixture((report) => {
+    report.cloud = {
+      async previewProblemReport() {
+        return { available: true, id: "preview", attachment: "{}" };
+      },
+      async sendProblemReport() {
+        return { delivery: "queued", description: "queued" };
+      },
+    };
+  });
+  const escaped: string[] = [];
+  for (const type of [
+    "wt-description-change",
+    "wt-description-saved",
+    "wt-report-download",
+    "wt-close",
+  ])
+    app.addEventListener(type, () => escaped.push(type));
+  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  await describeProblem(dialog, description);
+  const sendButton = () => dialog.shadowRoot!.querySelector("wt-button[data-send]");
+  await expect.poll(sendButton).not.toBeNull();
+  await userEvent.click(sendButton()!);
+  await expect.poll(() => app.leave.coordinator.isDirty()).toBe(false);
+  await userEvent.click(download(dialog));
+  await expect.poll(() => dialog.open).toBe(false);
+  await open(app.shadowRoot!.querySelector<ReportHost>("test-problem-report")!);
+  await userEvent.click(dialog.shadowRoot!.querySelector('wt-button[slot="cancel"]')!);
+  await expect.poll(() => dialog.open).toBe(false);
+  expect(escaped).toEqual([]);
+});
+
+it("Cancel after a failed download leaves nothing behind for the next report", async () => {
+  const { report, dialog } = await fixture();
+  await describeProblem(dialog, description);
+  const first = data(preview(dialog)).id;
+  vi.spyOn(URL, "createObjectURL").mockImplementationOnce(() => {
+    throw new Error("Download refused");
+  });
+  await userEvent.click(download(dialog));
+  await expect.poll(() => dialog.downloadError).toBe("problem_report.download_failed");
+  await userEvent.click(dialog.shadowRoot!.querySelector('wt-button[slot="cancel"]')!);
+  await expect.poll(() => dialog.open).toBe(false);
+  const reopened = await open(report);
+  expect(reopened.dialog.description).toBe("");
+  expect(reopened.dialog.downloadError).toBe("");
+  expect(data(preview(reopened.dialog)).id).not.toBe(first);
+});
+
+it("signing out and discarding clears the open report's description and its error", async () => {
+  const { app, dialog } = await fixture();
+  await describeProblem(dialog, description);
+  vi.spyOn(URL, "createObjectURL").mockImplementationOnce(() => {
+    throw new Error("Download refused");
+  });
+  await userEvent.click(download(dialog));
+  await expect.poll(() => dialog.downloadError).toBe("problem_report.download_failed");
+  const leaving = app.leave.coordinator.request({ scopes: "all", reason: "signout", proceed() {} });
+  await choose(app, "discard");
+  expect(await leaving).toBe("proceeded");
+  await expect.poll(() => dialog.description).toBe("");
+  expect(dialog.downloadError).toBe("");
+});
+
+it("takes each of the dialog's sentences from its own translation key", () => {
+  expect(staffProblemReportCopy((key) => key)).toEqual({
+    validationError: "problem_report.description_invalid",
+    downloadFailed: "problem_report.download_failed",
+    heading: "problem_report.title",
+    scope: "problem_report.scope",
+    warning: "problem_report.warning",
+    description: "problem_report.description",
+    preview: "problem_report.preview",
+    invalid: "problem_report.invalid",
+    cancel: "action.cancel",
+    download: "problem_report.download",
+    cloud: {
+      scope: "problem_report.cloud_scope",
+      descriptionReview: "problem_report.description_review",
+      descriptionDirect: "problem_report.description_direct",
+      waiting: "problem_report.description_waiting",
+      descriptionQueued: "problem_report.description_queued",
+      preview: "problem_report.cloud_preview",
+      send: "problem_report.send",
+      sent: "problem_report.sent",
+      queued: "problem_report.queued",
+      refused: "problem_report.refused",
+      descriptionRefused: "problem_report.description_refused",
+    },
+  });
+});
+
+it("Escape closes a report nobody has written in without asking", async () => {
+  const { app, dialog } = await fixture();
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(() => dialog.open).toBe(false);
+  expect(question(app).open).toBe(false);
 });
