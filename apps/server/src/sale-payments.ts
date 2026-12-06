@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, ne, or, sql } from "drizzle-orm";
 import {
   invoiceCorrectionRefunds,
   invoiceCorrections,
@@ -50,15 +50,17 @@ export async function paymentSaleOf(tx: Transaction, saleId: SaleId): Promise<Sa
 }
 
 /**
- * The completed refunds of the corrections of each sale in `saleIds` and of its replacement
- * (`ownCorrectivesOf`), from its payments or an advance's it took off. For a receipt made a full
- * invoice, these are what that invoice's total already has taken off: once it is made one, every
- * correction that gives money back is filed against that invoice or its replacement
+ * The completed refunds a full invoice made from the receipt `receiptId` lists, from the receipt's
+ * payments or an advance's it took off: those of the receipt's corrections and its replacement's
+ * (`ownCorrectivesOf`), and those of every filed correction of each of `advanceIds`, the advances
+ * the receipt backed out, its full invoice's included. Once the receipt is made a full invoice,
+ * every correction of it that gives money back is filed against that invoice or its replacement
  * (`correctionTargetFor`) and prints its own refund, whatever order this box holds the rows in.
  */
-async function refundsBeforeReissue(
+async function refundsListedOnReissue(
   tx: Transaction,
-  saleIds: readonly SaleId[],
+  receiptId: SaleId,
+  advanceIds: readonly SaleId[],
 ): Promise<TenderRefund[]> {
   return tx
     .select({
@@ -76,12 +78,14 @@ async function refundsBeforeReissue(
     .innerJoin(sales, eq(sales.id, invoiceCorrections.correctiveSaleId))
     .where(
       and(
-        // A correction opens only on the settled receipt (see `findBillsRelation`). The unary `+`
-        // keeps the planner off `refunds_recovery_idx`, through which it reads every completed
-        // refund.
-        inArray(invoiceCorrections.originalSaleId, saleIds),
+        // A correction opens only on the settled sale itself. The unary `+` keeps the planner off
+        // `refunds_recovery_idx`, through which it reads every completed refund.
+        inArray(invoiceCorrections.originalSaleId, [receiptId, ...advanceIds]),
         sql`+${refunds.state} = 'completed'`,
-        ownCorrectivesOf(sql`${sales}`, sql`${invoiceCorrections.originalSaleId}`),
+        or(
+          ne(invoiceCorrections.originalSaleId, receiptId),
+          ownCorrectivesOf(sql`${sales}`, sql`${receiptId}`),
+        ),
       ),
     )
     .orderBy(refunds.completedAt, sql`${refunds}.rowid`);
@@ -108,7 +112,7 @@ async function advancesBackedOut(tx: Transaction, receiptId: SaleId): Promise<Sa
  * The payments a sale's paper lists, and what it still owes. A full invoice a receipt was made into
  * (`sale_reissues`) moved no money: it lists the receipt's payments, settled as the receipt is,
  * then the payments of each advance a correction of the receipt backed out, each less the refunds
- * its own total already has taken off and those of the advance's own corrections. The credit
+ * its own total already has taken off and those of every filed correction of the advance. The credit
  * cancelling that receipt has none of its own and lists nothing.
  */
 export async function readSalePayments(
@@ -133,7 +137,7 @@ export async function readSalePayments(
     .leftJoin(saleSettlements, eq(saleSettlements.saleId, sales.id))
     .where(eq(sales.id, receiptId));
   const backedOut = await advancesBackedOut(tx, receiptId);
-  const given = await refundsBeforeReissue(tx, [receiptId, ...backedOut]);
+  const given = await refundsListedOnReissue(tx, receiptId, backedOut);
   const own = await readReceiptPayments(
     tx,
     receiptId,
