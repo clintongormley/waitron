@@ -15,7 +15,14 @@ import {
 } from "./widgets/test-helpers.js";
 import type { TillApp } from "./till-app.js";
 import "./till-app.js";
-import { addDecimal, decimal, formatMoney, multiplyDecimal, toScale } from "@waitron/shared";
+import {
+  addDecimal,
+  decimal,
+  formatMoney,
+  multiplyDecimal,
+  toScale,
+  type PendingDiscountView,
+} from "@waitron/shared";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
 import { es } from "./i18n/strings.js";
@@ -23,6 +30,7 @@ import type { TillLockScreen } from "./screens/till-lock-screen.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import type { TillBasket } from "./widgets/basket.js";
 import type { TillAdjustmentDialog } from "./widgets/adjustment-dialog.js";
+import type { TillCancelSheet } from "./widgets/cancel-sheet.js";
 import type { TillSupervisorOverrideDialog } from "./widgets/supervisor-override-dialog.js";
 import type { CapabilityFlag } from "./layout.js";
 import type { TillApi } from "./api/client.js";
@@ -1470,7 +1478,7 @@ describe("till-app: comping a stored counter order", () => {
 
       expect(getCancellation).not.toHaveBeenCalled();
       expect(api.listAdjustmentReasons).not.toHaveBeenCalled();
-      expect(el.shadowRoot!.querySelector("till-cancel-item-dialog")).toBeNull();
+      expect(el.shadowRoot!.querySelector("till-cancel-sheet")).toBeNull();
       expect(dialog(el)).toBeNull();
     },
   );
@@ -2564,13 +2572,13 @@ describe("till-app: comping a stored counter order", () => {
     });
   });
 
-  it("opens Cancel item for a sent Counter dish, sends nothing on Stop, then refreshes after confirmation", async () => {
+  it("opens the Cancel sheet for a sent Counter dish, sends nothing on Stop, then refreshes after confirmation", async () => {
     const consent = counterCancellationRead();
     const { context } = consent;
     const getCancellation = vi.fn().mockResolvedValue(consent);
     const cancelItem = vi.fn().mockResolvedValue({ revision: 5 });
     const el = await retrieved({ getCancellation, cancelItem });
-    const open = () => el.shadowRoot!.querySelector("till-cancel-item-dialog");
+    const open = () => el.shadowRoot!.querySelector("till-cancel-sheet");
     await press(el, inBasket(el, '[data-cancel-line="0"]')!);
     expect(open()).not.toBeNull();
     expect(getCancellation).toHaveBeenCalledWith({ billId: "wo-9" }, "l-1", expect.anything());
@@ -2604,7 +2612,62 @@ describe("till-app: comping a stored counter order", () => {
     expect(open()).toBeNull();
   });
 
-  it("opens the receipt once and lets the order go when Cancel item closes a part-paid Counter order", async () => {
+  describe("the Counter's Cancel sheet", () => {
+    const cancelSheet = (el: TillApp) =>
+      el.shadowRoot!.querySelector<TillCancelSheet>("till-cancel-sheet");
+    async function opened(overrides: Record<string, unknown> = {}) {
+      const el = await retrieved({
+        getCancellation: vi.fn().mockResolvedValue(counterCancellationRead()),
+        cancelItem: vi.fn().mockResolvedValue({ revision: 5 }),
+        ...overrides,
+      });
+      await press(el, inBasket(el, '[data-cancel-line="0"]')!);
+      const sheet = cancelSheet(el)!;
+      expect(sheet).not.toBeNull();
+      await sheet.updateComplete;
+      const step = sheet.shadowRoot!.querySelector<WtStepSheet>("wt-step-sheet")!;
+      await step.updateComplete;
+      return { el, sheet, step };
+    }
+    const amountOf = (sheet: TillCancelSheet, words: string) =>
+      sheet.shadowRoot!.querySelector(`[data-answer="${words}"]`)!.getAttribute("amount");
+
+    it("is headed for the dish, with no Back, and shows what the bill loses from the Counter's lines", async () => {
+      const { sheet, step } = await opened();
+      expect(step.heading).toBe("Cancel Croquetas");
+      expect(step.shadowRoot!.querySelector(".back")).toBeNull();
+      expect(amountOf(sheet, "cancel.started_no_charge")).toBe("−€6.00");
+    });
+
+    it("closes on Escape, sending nothing", async () => {
+      const cancelItem = vi.fn();
+      const { el } = await opened({ cancelItem });
+      await userEvent.keyboard("{Escape}");
+      await flush(el);
+      expect(cancelSheet(el)).toBeNull();
+      expect(cancelItem).not.toHaveBeenCalled();
+    });
+
+    it("shows no amount while the Counter's order holds a whole-bill percentage discount", async () => {
+      const discount: PendingDiscountView = {
+        id: "d-1",
+        target: { kind: "bill" },
+        action: "discount_percent",
+        percentBp: 1000,
+        amount: null,
+        takes: "0.85",
+        holds: "yes",
+        origin: "given",
+        reasonName: "Complaint",
+      };
+      const { sheet } = await opened({
+        retrieveWorkingOrder: vi.fn().mockResolvedValue({ ...heldOrder(4), discounts: [discount] }),
+      });
+      expect(amountOf(sheet, "cancel.started_no_charge")).toBe("");
+    });
+  });
+
+  it("opens the receipt once and lets the order go when a cancel closes a part-paid Counter order", async () => {
     const consent = counterCancellationRead();
     const receipt: TillSaleResult = {
       receiptTrim: {},
@@ -2654,7 +2717,7 @@ describe("till-app: comping a stored counter order", () => {
     await press(el, inBasket(el, '[data-cancel-line="0"]')!);
     expect(counter(el).heldOrders.map((row) => row.id)).toEqual(["wo-9"]);
     vi.mocked(api.listWorkingOrders).mockResolvedValue([]);
-    emit(el.shadowRoot!.querySelector("till-cancel-item-dialog")!, "cancel-item-choice", {
+    emit(el.shadowRoot!.querySelector("till-cancel-sheet")!, "cancel-item-choice", {
       lineId: "l-1",
       quantity: "2",
       outcome: "remove_charge",
@@ -2663,7 +2726,7 @@ describe("till-app: comping a stored counter order", () => {
     await flush(el, 8);
 
     expect(cancelItem).toHaveBeenCalledTimes(1);
-    expect(el.shadowRoot!.querySelector("till-cancel-item-dialog")).toBeNull();
+    expect(el.shadowRoot!.querySelector("till-cancel-sheet")).toBeNull();
     expect(api.retrieveWorkingOrder).toHaveBeenCalledTimes(1);
     expect(documents(el)).toHaveLength(1);
     expect(documents(el)[0]!.result).toEqual(receipt);
@@ -2683,7 +2746,7 @@ describe("till-app: comping a stored counter order", () => {
       cancelItem: vi.fn().mockRejectedValue({ code: "product.unavailable", status: 409 }),
     });
     await press(el, inBasket(el, '[data-cancel-line="0"]')!);
-    const dialog = el.shadowRoot!.querySelector("till-cancel-item-dialog")!;
+    const dialog = el.shadowRoot!.querySelector("till-cancel-sheet")!;
     emit(dialog, "cancel-item-choice", {
       lineId: "l-1",
       quantity: "2",
@@ -2693,7 +2756,8 @@ describe("till-app: comping a stored counter order", () => {
     await flush(el, 8);
     expect(api.retrieveWorkingOrder).toHaveBeenCalledTimes(2);
     expect(counter(el).store.revision).toBe(5);
-    expect(dialog.shadowRoot!.querySelector("wt-form-actions")!.error).toBe(
+    await dialog.updateComplete;
+    expect(dialog.shadowRoot!.querySelector<WtStepSheet>("wt-step-sheet")!.message).toBe(
       codeMessage("product.unavailable"),
     );
   });
@@ -2727,7 +2791,7 @@ describe("till-app: comping a stored counter order", () => {
       cancelItem,
     });
     await press(el, inBasket(el, '[data-cancel-line="0"]')!);
-    const dialog = el.shadowRoot!.querySelector("till-cancel-item-dialog")!;
+    const dialog = el.shadowRoot!.querySelector("till-cancel-sheet")!;
     expect(dialog).not.toBeNull();
     emit(dialog, "cancel-item-choice", {
       lineId: "l-1",
@@ -2767,7 +2831,7 @@ describe("till-app: comping a stored counter order", () => {
             }),
       });
       await press(el, inBasket(el, '[data-cancel-line="0"]')!);
-      emit(el.shadowRoot!.querySelector("till-cancel-item-dialog")!, "cancel-item-choice", {
+      emit(el.shadowRoot!.querySelector("till-cancel-sheet")!, "cancel-item-choice", {
         lineId: "l-1",
         quantity: "1",
         outcome: "remove_charge",
@@ -2778,7 +2842,7 @@ describe("till-app: comping a stored counter order", () => {
       });
       await flush(el);
       expect(cancelItem).toHaveBeenCalledTimes(3);
-      expect(el.shadowRoot!.querySelector("till-cancel-item-dialog")).toBeNull();
+      expect(el.shadowRoot!.querySelector("till-cancel-sheet")).toBeNull();
       expect(counter(el).store.revision).toBe(revision);
       expect(banner(el)?.textContent).toBe(t(message));
     },
@@ -3893,7 +3957,7 @@ describe("A1208 actions on a retrieved row of identical portions", () => {
     },
   );
 
-  it("opens Cancel item over every portion in the Counter row", async () => {
+  it("opens the Cancel sheet over every portion in the Counter row, priced from them", async () => {
     const getCancellation = vi.fn().mockResolvedValue({
       billId: "wo-9",
       billRevision: 4,
@@ -3907,7 +3971,12 @@ describe("A1208 actions on a retrieved row of identical portions", () => {
       "b-1",
       expect.objectContaining({ lineIds: ["b-1", "b-2", "b-3"] }),
     );
-    expect(el.shadowRoot!.querySelector("till-cancel-item-dialog")).not.toBeNull();
+    const sheet = el.shadowRoot!.querySelector<TillCancelSheet>("till-cancel-sheet")!;
+    expect(sheet).not.toBeNull();
+    expect(sheet.amounts?.price).toEqual({
+      totals: { "b-1": "2.50", "b-2": "2.50", "b-3": "2.50" },
+      quantity: "3",
+    });
   });
 
   it("moves every caña in the row to the chosen station", async () => {

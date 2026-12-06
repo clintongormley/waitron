@@ -607,7 +607,7 @@ import {
 import type { ShellAffordance } from "./widgets/till-shell.js";
 import type { BasketRefusal, OrderLine } from "./state/working-order.js";
 import type { StoredLines } from "./widgets/basket.js";
-import { adjustableListing } from "./state/adjust-target.js";
+import { adjustableListing, counterCancelAmounts } from "./state/adjust-target.js";
 import type { LoggedInDetail } from "./screens/till-lock-screen.js";
 import type { CaptureWarning } from "./api/payments-api.js";
 import type {
@@ -10127,11 +10127,18 @@ export class TillApp extends LitElement {
       if (this.#cancelItemRead !== opening || !this.#itemCancellation.cancellationCurrent(opening))
         return;
       if (consent.billId !== billId) return;
+      const amounts = counterCancelAmounts(
+        adjustableListing(this.#store, this.#basketStoredLines(), this.#counterOrderInFlight()),
+        target.lineIds ?? [target.lineId!],
+        this.#billDiscounts.counterRead(billId),
+        this.#counterSetMenuBill?.id === billId ? this.#counterSetMenuBill.setMenus : undefined,
+      );
       this.cancellingItem = {
         ...opening,
         id: ++this.#cancelItems,
         lineId: target.lineId!,
         ...(target.lineIds === undefined ? {} : { lineIds: target.lineIds }),
+        ...(amounts === undefined ? {} : { amounts }),
         name: target.name,
         unitPrecision:
           this.#basketStoredLines()?.lines.find((line) => line.id === target.lineId)

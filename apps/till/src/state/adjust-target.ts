@@ -7,6 +7,8 @@ import {
   grossOf,
   sumDecimals,
   toScale,
+  type BillSetMenuState,
+  type PendingDiscountView,
 } from "@waitron/shared";
 import { trimQuantity } from "../widgets/dish-format.js";
 import { portionLineFacts } from "./portion-groups.js";
@@ -115,13 +117,28 @@ export function cancelPrice(dishes: readonly TabLine[], lines: readonly TabLine[
 export function cancelAmounts(
   dishes: readonly TabLine[],
   lines: readonly TabLine[],
-  bill: Pick<PartyBill, "discounts" | "setMenus">,
+  bill: { discounts: readonly PendingDiscountView[]; setMenus?: PartyBill["setMenus"] },
 ): CancelAmounts {
   return {
     price: cancelPrice(dishes, lines),
     discounts: bill.discounts,
     setMenuDishes: sentMenuDishes(bill.setMenus),
   };
+}
+
+/** The Counter's Cancel sheet amounts for the dishes `ids`, from the listing the basket adjusts
+ * (`adjustableListing`), only where the order's discounts were read at that listing's revision;
+ * its set menus come from the same read. */
+export function counterCancelAmounts(
+  listing: StoredLines | null,
+  ids: readonly string[],
+  read: { revision: number; discounts: readonly PendingDiscountView[] } | undefined,
+  setMenus: BillSetMenuState | undefined,
+): CancelAmounts | undefined {
+  if (listing === null || read?.revision !== listing.revision) return undefined;
+  const dishes = ids.map((id) => listing.lines.find((line) => line.id === id));
+  if (!dishes.every((dish) => dish !== undefined)) return undefined;
+  return cancelAmounts(dishes, listing.lines, { discounts: read.discounts, setMenus });
 }
 
 /**
