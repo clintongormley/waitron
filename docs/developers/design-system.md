@@ -7464,6 +7464,7 @@ The full-form confirmation in separate Counter Pay adds it from `/payment/pay`.
 When the acknowledgment adds a step, browser Back, Escape and the acknowledgment's **Back**
 return you to the screen beneath it with your choices intact and focus on **View acknowledgment**.
 While Pay is locked on **Check again**, the acknowledgment’s **Back** closes it in place.
+You can still use **View payments** to read earlier acknowledgments and go Back to the list.
 After a part payment at a table or in separate Counter Pay with its own address, **Paid** and
 **Take the next** add `/payment/paid`. On a handheld, **Take the next** also adds this step in
 the Pay panel beside a Counter order. Browser Back, Escape and the **Pay** button in Paid's top

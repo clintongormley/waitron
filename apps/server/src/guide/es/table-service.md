@@ -1505,9 +1505,9 @@ ofrece **Devolver 5,00 €**. La ventana se abre sobre la cuenta con el pago y e
 elegidos. Elige otro pago si el cliente te lo pide. Si ningún pago sin documento propio admite la
 devolución, el punto de venta abre la devolución en el ticket o la factura de un pago que tenga uno.
 Si introduces más de lo pagado de más en la ventana de la cuenta, elige un motivo y confirma con
-permiso para hacer devoluciones. Abre **Ver pagos** para consultar los justificantes de devoluciones
-anteriores. Pulsa **Atrás** para regresar del justificante a la lista y **Cerrar** para volver a la
-cuenta. Si el local acepta propinas, **Dejar 5,00 € de propina** guarda el exceso como propina.
+permiso para hacer devoluciones. Abre **Ver pagos** en la cuenta o en el pedido de mostrador para
+consultar los justificantes de devoluciones anteriores. Si el local acepta propinas, **Dejar 5,00 € de
+propina** guarda el exceso como propina.
 
 Cuando veas la confirmación de la devolución en una cuenta de 0,00 €, elige **Efectivo** o
 **Tarjeta** y pulsa **Confirmar cobro** por 0,00 € para cerrarla.
