@@ -85,6 +85,7 @@ const panel = (theme: "light" | "dark") => `
     <div class="row">
       <wt-button variant="primary">Pay</wt-button>
       <wt-button variant="secondary">Cancel</wt-button>
+      <wt-button href="#menu-examples-${theme}">Menu examples</wt-button>
       <wt-button variant="danger">Void</wt-button>
       <wt-button variant="ghost"><wt-icon name="cart"></wt-icon> Basket</wt-button>
       <wt-button shape="round" variant="primary" aria-label="Add"
@@ -391,7 +392,7 @@ const panel = (theme: "light" | "dark") => `
         <wt-data-table class="demo-table" aria-label="Team"></wt-data-table>
       </section>
       <section slot="menu">
-        <h3>Menu</h3>
+        <h3 id="menu-examples-${theme}">Menu</h3>
         <wt-input type="search" variant="outlined" name="dish-search" value="Coffee"
           placeholder="Find a dish" clear-label="Clear search"></wt-input>
         <div class="demo-tick-list"></div>

@@ -150,7 +150,7 @@ If you deny a request, the agent can appear again under the other requests as **
 
 To add a reader, open **Card readers** in **Hardware** and choose **Add a card reader** beside the title.
 Choose the provider if asked, then add a reader from its list or pair a new one.
-If no provider is connected, choose **Connect a card provider** to set one up first.
+If no provider is connected, choose **Connect a card provider** to set one up first. You can open the link in another tab to keep Card readers open.
 Keep the ticks for profiles that should use a new reader and choose **Save profiles**, or choose
 **Leave unassigned**.
 

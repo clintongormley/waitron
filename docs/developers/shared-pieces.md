@@ -7,7 +7,7 @@ see [Primitives](design-system.md#primitives).
 
 ## Actions and choices
 
-- `wt-button` draws a text action with optional icon and busy state. See **Pay**, **Void** and **Searching…**.
+- `wt-button` draws a text action with optional icon and busy state. Set `href` for navigation and style either mode through the `button` part. See **Pay**, **Searching…** and **Menu examples**.
 - `wt-icon-button` draws an icon-only action with an accessible label. See **Add** and **Select basket** beside the button examples.
 - `wt-icon` draws a registered icon. See the cart beside **Basket**.
 - `wt-choice-row` offers a choice with a heading and explanation. See **Demo**, **Prepare your restaurant** and **Live**.

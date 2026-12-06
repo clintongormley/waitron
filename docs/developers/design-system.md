@@ -955,6 +955,15 @@ this floor — removing the `min-width` regresses that guard.
 
 ## Primitives
 
+### Navigation with `wt-button`
+
+Set `href` to draw a button-styled native link. Both modes expose the `button` CSS part.
+The link opens with Enter and supports the browser's new-tab gestures. Use `loading` only for
+actions without `href`. A disabled link keeps its accessible name and withholds its address
+so the browser menu offers no destination. Links passed to `wt-row-actions` keep their address
+because the caller owns the anchor. In the dashboard, the navigation guard handles a plain click
+on a dashboard route before click listeners on the `wt-button` host run.
+
 ### Loading placeholders
 
 Use `wt-placeholder` for shapes that stand in for content on a first read. Set the shape's
@@ -3594,7 +3603,7 @@ reads/writes the host's own attribute, and the host itself has no interactive se
 primitive that can otherwise end up with no accessible name explicitly forwards one:
 
 - `wt-button`: declares `@property({ attribute: "aria-label" }) override ariaLabel` and binds it
-  onto the inner `<button>`. This matters most for icon-only buttons — `<wt-button
+  onto the inner button or link. This matters most for icon-only buttons — `<wt-button
 aria-label="Cerrar"><wt-icon name="close"></wt-icon></wt-button>` — where `wt-icon`'s own SVG is
   `aria-hidden` and there is no text content to fall back on.
 - `wt-dialog`: gives its `<h2>` a unique id (`wt-dialog-heading-N`, same per-instance-counter

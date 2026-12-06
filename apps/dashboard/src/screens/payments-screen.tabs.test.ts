@@ -1,6 +1,5 @@
 import { LiveData } from "@waitron/dashboard-kit";
-import { NavigationGuard } from "@waitron/ui";
-import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import type { DashboardApi } from "../api/client.js";
 import type { PaymentProviderRow, ReaderRow } from "../api/payments-api.js";
@@ -59,9 +58,6 @@ describe("Card readers tools", () => {
   ])(
     "keeps reader controls and provider setup available without connected providers ($readers)",
     async ({ readers, providers }) => {
-      const guard = new NavigationGuard(window, { isDirty: () => false, request: vi.fn() });
-      onTestFinished(() => guard.dispose());
-      const write = vi.spyOn(guard, "write").mockResolvedValue("proceeded");
       const { el } = await mountWidget<PaymentsScreen>("dashboard-payments-screen", {
         api: api(readers, { listPaymentProviders: vi.fn().mockResolvedValue(providers) }),
         panels: [],
@@ -85,20 +81,16 @@ describe("Card readers tools", () => {
       expect(el.shadowRoot!.querySelector("[data-test=refresh-readers]")).toBeNull();
       const connect = el.shadowRoot!.querySelector<HTMLElement>("[data-test=connect-provider]")!;
       expect(connect.getAttribute("variant")).toBe("secondary");
-      expect(connect.textContent!.trim()).toBe("Connect a card provider");
+      const link = page.getByRole("link", { name: "Connect a card provider" });
+      await expect
+        .element(link)
+        .toHaveAttribute("href", "/modules/view/card-providers/state/all/return-to/card-readers");
       expect(el.shadowRoot!.querySelector("[data-test=card-provider-needed]")).toBeNull();
       expect(el.shadowRoot!.querySelector("[data-test=add-reader]")).toBeNull();
-      connect.click();
-      expect(write).toHaveBeenCalledExactlyOnceWith(
-        "/modules/view/card-providers/state/all/return-to/card-readers",
-      );
     },
   );
 
   it("puts one box in the table's place when no provider is connected and there are no readers", async () => {
-    const guard = new NavigationGuard(window, { isDirty: () => false, request: vi.fn() });
-    onTestFinished(() => guard.dispose());
-    const write = vi.spyOn(guard, "write").mockResolvedValue("proceeded");
     const { el } = await mountWidget<PaymentsScreen>("dashboard-payments-screen", {
       api: api([], {
         listPaymentProviders: vi
@@ -132,15 +124,14 @@ describe("Card readers tools", () => {
     );
     const connect = box.querySelector<HTMLElement>("[data-test=connect-provider]")!;
     expect(connect.getAttribute("variant")).toBe("primary");
-    expect(connect.textContent!.trim()).toBe("Connect a card provider");
+    const link = page.getByRole("link", { name: "Connect a card provider" });
+    await expect
+      .element(link)
+      .toHaveAttribute("href", "/modules/view/card-providers/state/all/return-to/card-readers");
     expect(root.querySelector("wt-data-table")).toBeNull();
     expect(root.querySelector("[data-test=add-reader]")).toBeNull();
     expect(root.querySelector("dashboard-payments-settings")).not.toBeNull();
     expect(root.querySelector("dashboard-other-card-machines")).not.toBeNull();
-    connect.click();
-    expect(write).toHaveBeenCalledExactlyOnceWith(
-      "/modules/view/card-providers/state/all/return-to/card-readers",
-    );
   });
 
   it("keeps the table, not the box, while the reader read is pending and after it fails", async () => {
