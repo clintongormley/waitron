@@ -200,13 +200,16 @@ describe("modal sheets", () => {
     const original = [window.innerWidth, window.innerHeight] as const;
     try {
       await page.viewport(1280, 800);
-      const el = await openSheet("modal centered");
+      const el = await openSheet('modal centered style="--wt-step-sheet-centered-width: 400px"');
       const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
       const box = () => dialog.shadowRoot!.querySelector("dialog")!.getBoundingClientRect();
       await expect.poll(() => box().width).toBeCloseTo(400, 0);
       await expect.poll(() => box().y + box().height / 2).toBeCloseTo(400, 0);
       await page.viewport(390, 844);
       await expect.poll(() => box().bottom).toBeCloseTo(844, 0);
+      el.style.setProperty("--wt-menu-sheet-panel-breakpoint", "1400px");
+      await page.viewport(1280, 800);
+      await expect.poll(() => box().bottom).toBeCloseTo(800, 0);
     } finally {
       await page.viewport(...original);
     }

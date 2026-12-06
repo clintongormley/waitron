@@ -100,22 +100,19 @@ export class WtStepSheet extends LitElement {
         border-radius: var(--wt-radius-lg) var(--wt-radius-lg) 0 0;
         box-shadow: var(--wt-menu-sheet-shadow);
       }
-      @media (min-width: 480px) {
-        :host([centered]) wt-dialog::part(dialog) {
-          --wt-step-sheet-centered-width: 400px;
-          inset-block: var(--wt-keyboard-top) var(--wt-keyboard-inset);
-          inline-size: var(--wt-step-sheet-centered-width);
-          margin-block: auto;
-          border-radius: var(--wt-radius-lg);
-          box-shadow: var(--wt-shadow-2);
-        }
-        :host([centered]) wt-dialog .sheet {
-          border-radius: 0;
-          box-shadow: none;
-        }
-        :host([centered]) wt-dialog .handle {
-          display: none;
-        }
+      :host([data-centered]) wt-dialog::part(dialog) {
+        inset-block: var(--wt-keyboard-top) var(--wt-keyboard-inset);
+        inline-size: var(--wt-step-sheet-centered-width, var(--wt-menu-sheet-panel-width));
+        margin-block: auto;
+        border-radius: var(--wt-radius-lg);
+        box-shadow: var(--wt-shadow-2);
+      }
+      :host([data-centered]) wt-dialog .sheet {
+        border-radius: 0;
+        box-shadow: none;
+      }
+      :host([data-centered]) wt-dialog .handle {
+        display: none;
       }
       wt-dialog::part(body) {
         display: flex;
@@ -327,7 +324,11 @@ export class WtStepSheet extends LitElement {
       if (now) this.#sheetResize.observe(now);
       else this.#place();
     }
-    if (this.actionSheet || !changed.has("open")) return;
+    if (this.actionSheet) return;
+    if (!changed.has("open")) {
+      if (this.modal && this.open && changed.has("centered")) this.#place();
+      return;
+    }
     if (this.open) this.#show();
     else if (changed.get("open") === true) this.#hide();
   }
@@ -383,6 +384,8 @@ export class WtStepSheet extends LitElement {
         },
       });
     if (this.modal) {
+      this.#place();
+      window.addEventListener("resize", this.#place);
       this.#focusStart();
       return;
     }
@@ -448,6 +451,10 @@ export class WtStepSheet extends LitElement {
   }
 
   readonly #place = (): void => {
+    if (this.modal) {
+      this.toggleAttribute("data-centered", this.centered && menuPanelWide(this));
+      return;
+    }
     const actions = this.#actionMenu;
     const anchor = actions?.host ?? this.anchor;
     const panel = anchor !== null && menuPanelWide(this.#openLayer);
@@ -521,6 +528,7 @@ export class WtStepSheet extends LitElement {
     this.#swipe = undefined;
     this.removeAttribute("data-placing");
     this.removeAttribute("data-over-menu");
+    this.removeAttribute("data-centered");
     this.#menu = null;
     window.removeEventListener("resize", this.#place);
     this.#stopWatching();

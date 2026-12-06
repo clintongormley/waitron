@@ -21,6 +21,9 @@ export function knownGuestCount(parties: readonly (TableParty | null)[]): number
 }
 
 export const floorQuestionStyles = css`
+  wt-step-sheet {
+    --wt-step-sheet-centered-width: 400px;
+  }
   .fields {
     display: grid;
     gap: var(--wt-space-4);
