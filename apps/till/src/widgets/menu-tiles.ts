@@ -3,7 +3,7 @@ import { LANDSCAPE_PHONE, PHONE_WIDTH } from "./chooser-styles.js";
 import { menuDishFace, menuTileClock, menuTilePaint } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-count-badge.js";
 import type { TillProduct } from "../api/menu-api.js";
-import type { DishStop } from "../state/last-orders.js";
+import type { DishMark } from "../state/last-orders.js";
 import { countedName } from "./counted-name.js";
 import type { StringKey } from "../i18n/strings.js";
 import { countText, t } from "../i18n/t.js";
@@ -38,7 +38,7 @@ export function dishTile(
   onTap: (tile: HTMLElement) => void,
   handlers: DishTileHandlers,
   words: CountWords,
-  stop: DishStop = "normal",
+  mark: DishMark = "normal",
   stopWords?: string,
 ): TemplateResult {
   const sellable = hasSomethingToSell(product);
@@ -51,7 +51,7 @@ export function dishTile(
     ?data-painted=${paint !== undefined}
     ?data-sold-out=${!sellable}
     ?data-in-order=${counted > 0}
-    data-last-orders=${stop === "normal" ? nothing : stop}
+    data-last-orders=${mark === "normal" ? nothing : mark}
     @contextmenu=${(event: Event) => event.preventDefault()}
     @keydown=${(event: KeyboardEvent) => {
       if (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey)) {
@@ -69,7 +69,7 @@ export function dishTile(
     ${menuDishFace({
       name: productName(product),
       price: productTilePrice(product),
-      before: html`${stop === "normal" ? nothing : menuTileClock()}${
+      before: html`${mark === "normal" ? nothing : menuTileClock()}${
         counted > 0
           ? html`<wt-count-badge
               class="in-order"

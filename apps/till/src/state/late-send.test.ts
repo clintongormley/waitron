@@ -318,23 +318,23 @@ describe("endedPeriodOf with the last orders read", () => {
     stationId: kitchen ? "st-kitchen" : null,
     noPreparation: !kitchen,
   });
-  const stops = LastOrders.read(
-    {
-      stations: [{ id: "st-kitchen", name: "Kitchen" }],
-      menus: [{ menuId: "lunch", periodName: "Lunch", ended: false, until: null }],
-      dishes: [dish("beer-lunch", -5), dish("soup-lunch", 5), dish("bread-lunch", -5, false)],
-      now: new Date(now).toISOString(),
-    },
-    now,
-  );
-  const offers = index([beerLunch, toast]);
+  const stops = LastOrders.read({
+    stations: [{ id: "st-kitchen", name: "Kitchen" }],
+    menus: [{ menuId: "lunch", periodName: "Lunch", ended: false, until: null }],
+    dishes: [dish("beer-lunch", -5), dish("soup-lunch", 5), dish("jam-breakfast", -5, false)],
+    now: new Date(now).toISOString(),
+  });
+  const offers = index([beerLunch, toast, offer("jam-breakfast", "breakfast", "jam")]);
   const marked = (menuItemId: string, extra?: Partial<OrderLine>) =>
     endedPeriodOf(line(menuItemId, extra), offers, stops, now);
 
-  it("marks a stopped dish with the station it asks, or none for No preparation", () => {
-    const lunch = { menuId: "lunch", periodName: "Lunch" };
-    expect(marked("beer-lunch")).toEqual({ ...lunch, station: "Kitchen" });
-    expect(marked("bread-lunch")).toEqual({ ...lunch, station: null });
+  it("marks a stopped dish with the station it asks, and a No preparation dish not at all", () => {
+    expect(marked("beer-lunch")).toEqual({
+      menuId: "lunch",
+      periodName: "Lunch",
+      station: "Kitchen",
+    });
+    expect(marked("jam-breakfast")).toBeUndefined();
   });
 
   it("marks neither a dish still counting down nor a stored line", () => {

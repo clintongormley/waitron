@@ -21,7 +21,7 @@ import { heldRefusal } from "./held-refusal.js";
 import { localStorageOrNull } from "./local-storage.js";
 import { isStale, refreshBasket, repriceRebuilt, type BasketRefresh } from "./menu-refresh.js";
 import { menuServiceChanged } from "./menu-state-poll.js";
-import { lastOrdersOf, noteLastOrdersPoll } from "./last-orders-read.js";
+import type { MenuStatePolled } from "./last-orders.js";
 import {
   NO_ORDERING_COPIES,
   withCopiesRead,
@@ -397,6 +397,17 @@ export class TillMenuOffers {
     await this.reloadTableOffers(zoneId);
   }
 
+  /** Each zone's latest poll, to tell whether its service, setup or last orders moved. */
+  readonly #polled = new Map<string, MenuStateAnswer>();
+  /** The orders whose lines are marked again when their last orders move. */
+  readonly #remarked = new WeakSet<WorkingOrderStore>();
+
+  #remarkOn(store: WorkingOrderStore, remark: () => void): void {
+    if (this.#remarked.has(store)) return;
+    this.#remarked.add(store);
+    store.on("last-orders", remark);
+  }
+
   /** Marks each marked round's lines again against the table's offers; with `forget`, a round left
    * with no mark is dropped. */
   #markRounds(forget = false): void {
@@ -411,13 +422,14 @@ export class TillMenuOffers {
   /** A fresh read clears the server's unavailable flag only for the offers it refreshed. */
   markDraft(source?: "zone" | "bill", notify = true): void {
     const sync = this.host.draftSync();
-    if (sync === undefined || !this.tableOffers.loaded) return;
+    if (sync === undefined) return;
     const { store } = sync;
+    this.#remarkOn(store, () => this.markDraft());
+    if (!this.tableOffers.loaded) return;
     const bill = this.host.partyBills().find((row) => row.workingOrderId === sync.billId);
     const reasons = this.tableOffers.blocks(store.lines, this.tableOffers.setMenuLookup(bill));
     store.setBlocked(reasons, notify);
-    const lastOrders = lastOrdersOf(store, () => this.markDraft());
-    store.setEndedPeriods(this.tableOffers.endedPeriods(store.lines, lastOrders), notify);
+    store.setEndedPeriods(this.tableOffers.endedPeriods(store.lines, store.lastOrders), notify);
     if (source === undefined) return;
     const versions = bill?.setMenus?.recorded ?? {};
     store.setUnavailableOnServer(
@@ -477,16 +489,10 @@ export class TillMenuOffers {
   evaluateBasket(notify = true): void {
     const versions = this.counterOffers.versions;
     const lookup = this.#counterSetMenuLookup();
-    this.host
-      .store()
-      .setBlocked(this.counterOffers.blocks(this.host.store().lines, lookup), notify);
-    const lastOrders = lastOrdersOf(this.host.store(), () => this.evaluateBasket());
-    this.host
-      .store()
-      .setEndedPeriods(
-        this.counterOffers.endedPeriods(this.host.store().lines, lastOrders),
-        notify,
-      );
+    const store = this.host.store();
+    this.#remarkOn(store, () => this.evaluateBasket());
+    store.setBlocked(this.counterOffers.blocks(store.lines, lookup), notify);
+    store.setEndedPeriods(this.counterOffers.endedPeriods(store.lines, store.lastOrders), notify);
     const unsaved = this.host.store().lines.filter((line) => line.workingOrderLineId === undefined);
     this.host.setBasketStale(
       unsaved.some((line) => line.blocked === undefined && isStale(line, versions, lookup)),
@@ -499,7 +505,7 @@ export class TillMenuOffers {
 
   onMenuState(zoneId: string, state: MenuStateAnswer): void {
     this.host.noteSetupRevision(state.setupRevision);
-    noteLastOrdersPoll(zoneId, state.service, state.setupRevision);
+    this.#tellOrders(zoneId, state);
     if (zoneId === this.host.counterServiceZoneId()) {
       if (state.dining !== undefined) this.host.store().setDiningStart(state.dining);
       const unavailableMoved = this.counterOffers.setUnavailable(state.unavailable);
@@ -554,6 +560,21 @@ export class TillMenuOffers {
           }
         });
     }
+  }
+
+  /** Tells each order the till holds of a poll of `zoneId`, so a screen showing an order of that
+   * zone reads its last orders again when they may have moved. */
+  #tellOrders(zoneId: string, state: MenuStateAnswer): void {
+    const before = this.#polled.get(zoneId);
+    this.#polled.set(zoneId, state);
+    const moved =
+      before !== undefined &&
+      (menuServiceChanged(state.service, before.service) ||
+        state.setupRevision !== before.setupRevision ||
+        state.lastOrdersRevision !== before.lastOrdersRevision);
+    const polled: MenuStatePolled = { zoneId, moved };
+    const orders = [this.host.store(), this.host.draftSync()?.store, this.host.partylessDraft()];
+    for (const store of new Set(orders)) store?.emit("menu-state", polled);
   }
 
   #menuMemory(): ZoneMenuMemory {

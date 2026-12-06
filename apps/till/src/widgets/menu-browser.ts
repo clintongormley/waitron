@@ -1,12 +1,12 @@
 import "@waitron/ui/src/components/wt-input.js";
 import type { FirstReadView } from "../state/first-read.js";
 import type { LastOrders } from "../state/last-orders.js";
-import { LastOrdersTicker, sectionMenuItemIds } from "./last-orders-tiles.js";
+import { LastOrdersRedraw, sectionMenuItemIds } from "./last-orders-tiles.js";
 import {
-  dishClosedWords,
   dishLastOrdersWords,
+  endedPeriodWords,
   lastOrdersLine,
-  lastOrdersLineStyles,
+  lastOrdersNoteStyles,
 } from "./last-orders-line.js";
 import { firstMenuRead, firstReadNoticeStyles } from "./first-read-notice.js";
 import { needsModifierPicker } from "../state/order-line.js";
@@ -120,11 +120,7 @@ export class TillMenuBrowser extends LitElement {
     super();
     new ContentLanguageController(this);
     new LocaleChangeController(this);
-    new LastOrdersTicker(
-      this,
-      () => this.lastOrders,
-      () => this.products,
-    );
+    new LastOrdersRedraw(this, () => this.store);
   }
 
   static override styles = [
@@ -137,7 +133,7 @@ export class TillMenuBrowser extends LitElement {
     compactDishNameStyles,
     menuPathStyles,
     menuBrowserStyles,
-    lastOrdersLineStyles,
+    lastOrdersNoteStyles,
   ];
 
   /** The menu as a zone-offers body serves it: its structure and its Device Home Page. Nothing
@@ -592,6 +588,11 @@ export class TillMenuBrowser extends LitElement {
     );
   }
 
+  #closedWords(product: TillProduct): string | undefined {
+    const mark = this.lastOrders?.stoppedMark(product.menuItemId);
+    return mark === undefined ? undefined : endedPeriodWords(mark);
+  }
+
   #dishHandlers: DishTileHandlers = {
     info: (product) => {
       this.infoProduct = product;
@@ -871,7 +872,7 @@ export class TillMenuBrowser extends LitElement {
         this.infoProduct
           ? html`<till-product-info
               .product=${this.infoProduct}
-              .closedWords=${dishClosedWords(this.lastOrders, this.infoProduct.menuItemId)}
+              .closedWords=${this.#closedWords(this.infoProduct)}
               @close-info=${(event: Event) => {
                 event.stopPropagation();
                 this.infoProduct = undefined;

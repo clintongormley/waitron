@@ -2,6 +2,8 @@ import { css, html, nothing, type TemplateResult } from "lit";
 import "@waitron/ui/src/components/wt-icon.js";
 import type { TillProduct } from "../api/menu-api.js";
 import type { LastOrders } from "../state/last-orders.js";
+import type { EndedPeriod } from "../state/late-send.js";
+import { minutesToFire } from "../state/release-reminder.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 
 const MINUTE = 60_000;
@@ -16,8 +18,12 @@ function closedText(names: readonly string[]): string {
   });
 }
 
-export function stationClosedText(station: string): string {
-  return closedText([station]);
+/** The words beside a marked dish, in the New order's row and the product window: its station
+ * closed, or, for a dish the last orders read does not answer, its period ended. */
+export function endedPeriodWords({ periodName, station }: EndedPeriod): string {
+  return station === undefined
+    ? t("basket.period_ended").replace("{period}", () => periodName)
+    : closedText([station]);
 }
 
 function countingText(names: readonly string[], minutes: number): string {
@@ -30,36 +36,18 @@ function namedStation(state: LastOrders, menuItemId: string | undefined) {
   return dish === undefined || dish.noPreparation ? undefined : (dish.station ?? undefined);
 }
 
-function minutesLeft(state: LastOrders, stopsAt: number, tillNow: number): number {
-  return Math.ceil((stopsAt - state.boxNow(tillNow)) / MINUTE);
-}
-
 /** "Kitchen closed" for a stopped dish, the countdown for one in its last ten minutes. */
 export function dishLastOrdersWords(
   state: LastOrders | undefined,
   menuItemId: string | undefined,
-  tillNow = Date.now(),
 ): string | undefined {
   if (state === undefined) return undefined;
   const station = namedStation(state, menuItemId);
-  const mark = state.dishState(menuItemId, tillNow);
+  const at = state.boxNow();
+  const mark = state.dishState(menuItemId, at);
   if (station === undefined || mark === "normal") return undefined;
   if (mark === "stopped") return closedText([station.name]);
-  return countingText(
-    [station.name],
-    minutesLeft(state, state.dish(menuItemId)!.stopsAt!, tillNow),
-  );
-}
-
-/** The station closed for a stopped dish, for its warning row and product window. */
-export function dishClosedWords(
-  state: LastOrders | undefined,
-  menuItemId: string | undefined,
-  tillNow = Date.now(),
-): string | undefined {
-  return state?.dishState(menuItemId, tillNow) === "stopped"
-    ? dishLastOrdersWords(state, menuItemId, tillNow)
-    : undefined;
+  return countingText([station.name], minutesToFire(state.dish(menuItemId)!.stopsAt!, at));
 }
 
 /** Every station with a stopped dish among `menuItemIds`, then the soonest within its ten minutes,
@@ -67,15 +55,15 @@ export function dishClosedWords(
 export function lastOrdersLineText(
   state: LastOrders | undefined,
   menuItemIds: readonly (string | undefined)[],
-  tillNow = Date.now(),
 ): string | undefined {
   if (state === undefined) return undefined;
+  const at = state.boxNow();
   const closed = new Set<string>();
   const counting = new Map<number, { stopsAt: number; stations: Set<string> }>();
   for (const id of menuItemIds) {
     const station = namedStation(state, id);
     if (station === undefined) continue;
-    const mark = state.dishState(id, tillNow);
+    const mark = state.dishState(id, at);
     if (mark === "stopped") closed.add(station.id);
     else if (mark === "clock") {
       const stopsAt = state.dish(id)!.stopsAt!;
@@ -93,8 +81,15 @@ export function lastOrdersLineText(
   const soonest = Math.min(...counting.keys());
   const group = counting.get(soonest);
   if (group !== undefined)
-    parts.push(countingText(names(group.stations), minutesLeft(state, group.stopsAt, tillNow)));
+    parts.push(countingText(names(group.stations), minutesToFire(group.stopsAt, at)));
   return parts.length === 0 ? undefined : parts.join(" · ");
+}
+
+/** The clock and bold words of a dish's or the menu's last orders. */
+export function lastOrdersNote(text: string, kind: "line" | "closed"): TemplateResult {
+  return html`<p class="last-orders-note" data-last-orders-note=${kind}>
+    <wt-icon name="clock" aria-hidden="true"></wt-icon><span>${text}</span>
+  </p>`;
 }
 
 /** The line under the menu's box, search and filters, over the dishes of the menu shown. */
@@ -106,26 +101,29 @@ export function lastOrdersLine(
     state,
     shown.map((product) => product.menuItemId),
   );
-  return text === undefined
-    ? nothing
-    : html`<p class="last-orders-line" data-last-orders-line>
-        <wt-icon name="clock" aria-hidden="true"></wt-icon><span>${text}</span>
-      </p>`;
+  return text === undefined ? nothing : lastOrdersNote(text, "line");
 }
 
-export const lastOrdersLineStyles = css`
-  .last-orders-line {
+export const lastOrdersNoteStyles = css`
+  .last-orders-note {
     display: flex;
     align-items: center;
     gap: var(--wt-space-2);
     margin: 0;
-    padding-block-start: var(--wt-space-2);
     color: var(--wt-color-text);
-    font-size: var(--wt-font-size-sm);
     font-weight: var(--wt-font-weight-bold);
   }
 
-  .last-orders-line wt-icon {
+  .last-orders-note wt-icon {
     flex-shrink: 0;
+  }
+
+  [data-last-orders-note="line"] {
+    padding-block-start: var(--wt-space-2);
+    font-size: var(--wt-font-size-sm);
+  }
+
+  [data-last-orders-note="closed"] {
+    margin-block-end: var(--wt-space-4);
   }
 `;

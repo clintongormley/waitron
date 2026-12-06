@@ -6,6 +6,7 @@ import { t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { trackDialog } from "./track-dialog.js";
 import { dishFacts } from "./dish-facts.js";
+import { lastOrdersNote, lastOrdersNoteStyles } from "./last-orders-line.js";
 import { productName } from "./product-name.js";
 import { hasSomethingToSell } from "./product-pick.js";
 @customElement("till-product-info")
@@ -17,6 +18,7 @@ export class TillProductInfo extends LitElement {
   }
   static override styles = [
     baseStyles,
+    lastOrdersNoteStyles,
     css`
       h3 {
         margin: 0 0 var(--wt-space-2);
@@ -36,13 +38,6 @@ export class TillProductInfo extends LitElement {
       }
       wt-icon {
         flex-shrink: 0;
-      }
-      .last-orders {
-        display: flex;
-        align-items: center;
-        gap: var(--wt-space-2);
-        margin: 0 0 var(--wt-space-4);
-        font-weight: var(--wt-font-weight-bold);
       }
       .pending {
         color: var(--wt-color-text);
@@ -70,13 +65,7 @@ export class TillProductInfo extends LitElement {
         this.#emit("close-info");
       }}
     >
-      ${
-        this.closedWords === undefined
-          ? nothing
-          : html`<p class="last-orders" data-last-orders-closed>
-              <wt-icon name="clock" aria-hidden="true"></wt-icon>${this.closedWords}
-            </p>`
-      }
+      ${this.closedWords === undefined ? nothing : lastOrdersNote(this.closedWords, "closed")}
       ${dishFacts(product)}
       <wt-button
         slot="footer"

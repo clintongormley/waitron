@@ -1,9 +1,7 @@
 import type { ReactiveController, ReactiveControllerHost } from "lit";
 import type { LastOrdersState } from "@waitron/shared";
-import type { MenuStateAnswer } from "../api/menu-api.js";
 import type { ReadOptions } from "../api/till-request.js";
-import { LastOrders } from "./last-orders.js";
-import { menuServiceChanged } from "./menu-state-poll.js";
+import { LastOrders, type MenuStatePolled } from "./last-orders.js";
 import type { WorkingOrderStore } from "./working-order.js";
 
 export interface LastOrdersApi {
@@ -22,54 +20,22 @@ export interface LastOrdersTarget {
   store?: WorkingOrderStore | null;
 }
 
-const polled = new Map<
-  string,
-  { service: MenuStateAnswer["service"]; setupRevision: string | undefined }
->();
-const pollListeners = new Set<(zoneId: string) => void>();
-const heldFor = new WeakMap<WorkingOrderStore, LastOrders>();
-const remarkFor = new WeakMap<WorkingOrderStore, () => void>();
-
-/** The last orders a shown screen holds for this New order or basket, which mark its stopped
- * dishes; `remark` marks them again when a later read arrives, since nothing else changes then. */
-export function lastOrdersOf(
-  store: WorkingOrderStore,
-  remark?: () => void,
-): LastOrders | undefined {
-  if (remark !== undefined) remarkFor.set(store, remark);
-  return heldFor.get(store);
-}
-
-/** Called with each menu-state poll's answer: a zone whose service or setup moved since its last
- * poll has every screen showing it read its last orders again. */
-export function noteLastOrdersPoll(
-  zoneId: string,
-  service: MenuStateAnswer["service"],
-  setupRevision: string | undefined,
-): void {
-  const before = polled.get(zoneId);
-  polled.set(zoneId, { service, setupRevision });
-  if (
-    before !== undefined &&
-    (menuServiceChanged(service, before.service) || setupRevision !== before.setupRevision)
-  )
-    for (const listener of pollListeners) listener(zoneId);
-}
-
 /**
- * Holds the last orders of the order a screen shows. It reads them when the order opens, when its
- * zone's poll reports a moved service or setup, after its first dish is added and after a send:
- * an order the table has begun may let it order from a period that has ended.
+ * Holds the last orders of the order a screen shows, and puts them on its store, whose stopped
+ * dishes they mark. It reads them when the order opens, after its first dish is added and after a
+ * send (an order the table has begun may let it order from a period that has ended), and at a poll
+ * of its zone that says the service, setup or last orders moved, or that follows a failed read. One
+ * timer fires at the next moment a dish's mark changes, telling the store (`"last-orders"`).
  */
 export class LastOrdersRead implements ReactiveController {
-  state?: LastOrders;
+  /** The latest answer, with the zone and bill it was read for. */
+  #answer?: { zoneId: string; billId?: string; state: LastOrders };
   #key?: string;
-  #zoneId?: string;
   #store?: WorkingOrderStore;
+  #stopPolls?: () => void;
   #read?: AbortController;
-  readonly #onPoll = (zoneId: string) => {
-    if (zoneId === this.#zoneId && this.target().store?.sending !== true) void this.#fetch();
-  };
+  #due = false;
+  #timer?: ReturnType<typeof setTimeout>;
 
   constructor(
     private readonly host: ReactiveControllerHost,
@@ -78,43 +44,78 @@ export class LastOrdersRead implements ReactiveController {
     host.addController(this);
   }
 
-  hostConnected(): void {
-    pollListeners.add(this.#onPoll);
+  /** The answer for the order shown; for another bill of its zone only while this one's is read. */
+  get state(): LastOrders | undefined {
+    const { zoneId, billId } = this.target();
+    const answer = this.#answer;
+    if (answer?.zoneId !== zoneId) return undefined;
+    return answer.billId === billId || this.#read !== undefined ? answer.state : undefined;
   }
 
   hostDisconnected(): void {
-    pollListeners.delete(this.#onPoll);
-    this.#hold(undefined);
     this.#read?.abort();
     this.#read = undefined;
+    this.#answer = undefined;
     this.#key = undefined;
+    this.#follow(undefined);
+    this.#schedule();
   }
 
   hostUpdated(): void {
     const { zoneId, billId, store } = this.target();
-    if ((store ?? undefined) !== this.#store) this.#hold(this.state, store ?? undefined);
+    this.#follow(store ?? undefined);
     const sending = store?.sending === true;
     const key = [zoneId, billId ?? "", (store?.lineCount ?? 0) > 0, sending].join("|");
     if (key === this.#key) return;
     this.#key = key;
-    if (zoneId !== this.#zoneId) {
-      this.#zoneId = zoneId;
+    this.#bind();
+    if (zoneId === "") {
       this.#read?.abort();
       this.#read = undefined;
-      if (this.state !== undefined) {
-        this.#hold(undefined);
-        this.host.requestUpdate();
-      }
-    }
-    if (zoneId !== "" && !sending) void this.#fetch();
+    } else if (!sending) void this.#fetch();
+    this.#schedule();
   }
 
-  #hold(state: LastOrders | undefined, store = this.#store): void {
-    if (this.#store !== undefined && heldFor.get(this.#store) === this.state)
-      heldFor.delete(this.#store);
+  #follow(store: WorkingOrderStore | undefined): void {
+    if (store === this.#store) return;
+    this.#stopPolls?.();
+    this.#give(undefined);
     this.#store = store;
-    this.state = state;
-    if (store !== undefined && state !== undefined) heldFor.set(store, state);
+    this.#stopPolls = store?.on("menu-state", (polled) => {
+      const { zoneId, moved } = polled as MenuStatePolled;
+      const due = moved || this.#due || this.#answer?.state.drifted() === true;
+      if (zoneId === this.target().zoneId && due && store.sending !== true) void this.#fetch();
+    });
+    this.#bind();
+  }
+
+  /** Gives the store the answer only when it was read for the order's zone and bill. */
+  #bind(): void {
+    const { zoneId, billId } = this.target();
+    const answer = this.#answer;
+    this.#give(answer?.zoneId === zoneId && answer.billId === billId ? answer.state : undefined);
+  }
+
+  #give(state: LastOrders | undefined): void {
+    const store = this.#store;
+    if (store === undefined || store.lastOrders === state) return;
+    store.lastOrders = state;
+    store.emit("last-orders");
+  }
+
+  /** Waits for the next moment a mark of the shown answer changes. */
+  #schedule(): void {
+    clearTimeout(this.#timer);
+    this.#timer = undefined;
+    const state = this.state;
+    if (state === undefined) return;
+    const now = state.boxNow();
+    const next = state.nextChange(now);
+    if (next === undefined) return;
+    this.#timer = setTimeout(() => {
+      this.#store?.emit("last-orders");
+      this.#schedule();
+    }, next - now);
   }
 
   async #fetch(): Promise<void> {
@@ -123,16 +124,19 @@ export class LastOrdersRead implements ReactiveController {
     this.#read?.abort();
     const read = new AbortController();
     this.#read = read;
+    let answer: LastOrdersState | undefined;
     try {
-      const answer = await api.lastOrders(zoneId, billId, { signal: read.signal });
-      if (this.#read !== read) return;
-      this.#hold(LastOrders.read(answer));
-      if (this.#store !== undefined) remarkFor.get(this.#store)?.();
-      this.host.requestUpdate();
+      answer = await api.lastOrders(zoneId, billId, { signal: read.signal });
     } catch {
-      // A failed read keeps the last answer: its stops are instants, still right as time passes.
-    } finally {
-      if (this.#read === read) this.#read = undefined;
+      // Read again at the zone's next poll; a failed read of the same bill keeps its answer, whose
+      // stops are instants, still right as time passes.
     }
+    if (this.#read !== read) return;
+    this.#read = undefined;
+    this.#due = answer === undefined;
+    if (answer !== undefined) this.#answer = { zoneId, billId, state: LastOrders.read(answer) };
+    this.#bind();
+    this.#schedule();
+    this.host.requestUpdate();
   }
 }

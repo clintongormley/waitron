@@ -16,7 +16,7 @@ import type { BlockReason } from "../state/menu-refresh.js";
 import { quantityLabel } from "../state/order-line.js";
 import type { OrderLine, SelectedExtra, WorkingOrderStore } from "../state/working-order.js";
 import { extraNutrition } from "./diet-badges.js";
-import { stationClosedText } from "./last-orders-line.js";
+import { endedPeriodWords } from "./last-orders-line.js";
 import { quantityText } from "./dish-format.js";
 import { optionAnswers } from "./option-snapshot.js";
 import { lineProductName, soldByTheUnit } from "./product-name.js";
@@ -75,21 +75,15 @@ function blockedMarker(reason: BlockReason) {
   return html` <span class="not-offered">${t(BLOCKED_WORDS[reason])}</span>`;
 }
 
-/** An unsent dish whose period ended earlier today, or whose station has stopped taking orders: a
- * warning, not a block. */
-function periodEndedMarker({ periodName, station }: EndedPeriod) {
-  const words =
-    station === undefined
-      ? t("basket.period_ended").replace("{period}", () => periodName)
-      : station === null
-        ? t("basket.blocked.period_ended")
-        : stationClosedText(station);
+/** A warning, not a block. */
+function periodEndedMarker(period: EndedPeriod) {
   return html` <span class="period-ended" data-period-ended
-    ><span aria-hidden="true">⚠</span> ${words}</span
+    ><span aria-hidden="true">⚠</span> ${endedPeriodWords(period)}</span
   >`;
 }
 
-/** The marks beside a dish's name: not offered, blocked, its period ended, or refused by the server. */
+/** The marks beside a dish's name: not offered, blocked, its period ended or its station stopped,
+ * or refused by the server. */
 export function lineMarks(line: OrderLine) {
   const ended = line.blocked === undefined ? line.endedPeriod : undefined;
   return html`${line.notOffered ? notOfferedMarker() : nothing}${

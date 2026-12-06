@@ -188,7 +188,8 @@ export class ZoneOfferIndex {
     });
   }
 
-  /** The ended period each line is marked with; nothing while the offers could not be read. */
+  /** The ended period, or stopped station, each line is marked with; nothing while the offers
+   * could not be read. */
   endedPeriods(lines: readonly OrderLine[], lastOrders?: LastOrders): (EndedPeriod | undefined)[] {
     return lines.map((line) =>
       this.loaded && line.setMenuId === undefined

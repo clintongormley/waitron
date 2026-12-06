@@ -1,8 +1,6 @@
 import type { ReactiveController, ReactiveControllerHost } from "lit";
 import type { DocumentMember } from "@waitron/shared";
-import { TickingClock } from "@waitron/ui";
-import type { LastOrders } from "../state/last-orders.js";
-import type { TillProduct } from "../api/menu-api.js";
+import type { WorkingOrderStore } from "../state/working-order.js";
 
 /** Every dish under a section, its inner sections' included. */
 export function sectionMenuItemIds(members: readonly DocumentMember[]): string[] {
@@ -15,42 +13,34 @@ export function sectionMenuItemIds(members: readonly DocumentMember[]): string[]
   );
 }
 
-/**
- * Redraws the menu each minute while a shown dish still has a stop ahead, and only when a shown
- * dish's mark has moved or a dish is counting down, so a menu with nothing changing keeps no timer.
- */
-export class LastOrdersTicker implements ReactiveController {
-  readonly #clock: TickingClock;
-  #drawn = "";
+/** Redraws the menu each time its order's last orders move: a new answer, or a stop passing. */
+export class LastOrdersRedraw implements ReactiveController {
+  #store?: WorkingOrderStore;
+  #stop?: () => void;
 
   constructor(
-    host: ReactiveControllerHost,
-    private readonly lastOrders: () => LastOrders | undefined,
-    private readonly shown: () => readonly TillProduct[],
+    private readonly host: ReactiveControllerHost,
+    private readonly store: () => WorkingOrderStore | undefined,
   ) {
-    this.#clock = new TickingClock(host, 60_000, () => this.#moved(), { startOnConnect: false });
     host.addController(this);
   }
 
+  hostConnected(): void {
+    this.#follow(this.store());
+  }
+
   hostUpdated(): void {
-    const state = this.lastOrders();
-    const ids = this.#ids();
-    this.#drawn = this.#marks(state, ids);
-    if (state?.stopAhead(ids)) this.#clock.start();
-    else this.#clock.stop();
+    this.#follow(this.store());
   }
 
-  #ids(): (string | undefined)[] {
-    return this.shown().map((product) => product.menuItemId);
+  hostDisconnected(): void {
+    this.#follow(undefined);
   }
 
-  #marks(state: LastOrders | undefined, ids: readonly (string | undefined)[]): string {
-    return state === undefined ? "" : ids.map((id) => state.dishState(id)).join();
-  }
-
-  #moved(): boolean {
-    const state = this.lastOrders();
-    const marks = this.#marks(state, this.#ids());
-    return marks !== this.#drawn || marks.includes("clock");
+  #follow(store: WorkingOrderStore | undefined): void {
+    if (store === this.#store) return;
+    this.#stop?.();
+    this.#store = store;
+    this.#stop = store?.on("last-orders", () => this.host.requestUpdate());
   }
 }

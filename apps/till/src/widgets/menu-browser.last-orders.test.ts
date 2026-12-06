@@ -67,27 +67,24 @@ type Stops = Partial<Record<Key, [minutes: number, station: "kitchen" | "grill" 
 function lastOrders(stops: Stops): LastOrders {
   const now = Date.now();
   const at = (minutes: number) => new Date(now + minutes * MINUTE).toISOString();
-  return LastOrders.read(
-    {
-      stations: ["Kitchen", "Grill", "Bar"].map((name) => ({
-        id: `st-${name.toLowerCase()}`,
-        name,
-      })),
-      menus: [{ menuId: "menu-lunch", periodName: "Lunch", ended: false, until: null }],
-      dishes: KEYS.map((key) => {
-        const [minutes, station] = stops[key] ?? [null, null];
-        return {
-          menuId: "menu-lunch",
-          menuItemId: `mi-${key}`,
-          stopsAt: minutes === null ? null : at(minutes),
-          stationId: station === null ? null : `st-${station}`,
-          noPreparation: minutes !== null && station === null,
-        };
-      }),
-      now: at(0),
-    },
-    now,
-  );
+  return LastOrders.read({
+    stations: ["Kitchen", "Grill", "Bar"].map((name) => ({
+      id: `st-${name.toLowerCase()}`,
+      name,
+    })),
+    menus: [{ menuId: "menu-lunch", periodName: "Lunch", ended: false, until: null }],
+    dishes: KEYS.map((key) => {
+      const [minutes, station] = stops[key] ?? [null, null];
+      return {
+        menuId: "menu-lunch",
+        menuItemId: `mi-${key}`,
+        stopsAt: minutes === null ? null : at(minutes),
+        stationId: station === null ? null : `st-${station}`,
+        noPreparation: minutes !== null && station === null,
+      };
+    }),
+    now: at(0),
+  });
 }
 
 /** Steak and the painted hake in their last ten minutes, the stew stopped, the flan an hour off. */
@@ -114,7 +111,7 @@ async function mount(state: LastOrders | undefined, width = 1280, theme?: Theme)
 }
 
 const line = (el: TillMenuBrowser) =>
-  el.shadowRoot!.querySelector<HTMLElement>("[data-last-orders-line]");
+  el.shadowRoot!.querySelector<HTMLElement>('[data-last-orders-note="line"]');
 const lineText = (el: TillMenuBrowser) => line(el)?.textContent!.replace(/\s+/g, " ").trim();
 
 function tile(el: TillMenuBrowser, name: string): HTMLElement {
@@ -159,18 +156,17 @@ describe("last orders on the menu's tiles", () => {
     expect(tile(el, "Mixed").hasAttribute("data-last-orders")).toBe(false);
   });
 
-  it("draws nothing and keeps no timer without a last-orders answer", async () => {
-    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+  it("draws nothing without a last-orders answer", async () => {
     const { el } = await mount(undefined);
-    expect(el.shadowRoot!.querySelector("[data-last-orders], [data-last-orders-line]")).toBeNull();
-    expect(vi.getTimerCount()).toBe(0);
+    expect(el.shadowRoot!.querySelector("[data-last-orders], [data-last-orders-note]")).toBeNull();
   });
 
-  it("moves the tile and the line on at each minute's tick, until nothing is ahead", async () => {
-    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+  it("moves the tile and the line on each time its order's last orders move", async () => {
+    vi.useFakeTimers({ toFake: ["performance"] });
     const { el } = await mount(lastOrders({ flan: [10.5, "kitchen"] }));
     const after = async (minutes: number) => {
       vi.advanceTimersByTime(minutes * MINUTE);
+      el.store.emit("last-orders");
       await el.updateComplete;
     };
     expect(tile(el, "Flan").hasAttribute("data-last-orders")).toBe(false);
@@ -184,7 +180,6 @@ describe("last orders on the menu's tiles", () => {
     await after(9);
     expect(tile(el, "Flan").dataset.lastOrders).toBe("stopped");
     expect(lineText(el)).toBe("Kitchen closed");
-    expect(vi.getTimerCount()).toBe(0);
   });
 });
 
@@ -234,7 +229,9 @@ describe("the product window of a stopped dish", () => {
       await el.updateComplete;
       const info = el.shadowRoot!.querySelector("till-product-info")!;
       await info.updateComplete;
-      return info.shadowRoot!.querySelector("[data-last-orders-closed]")?.textContent?.trim();
+      return info
+        .shadowRoot!.querySelector('[data-last-orders-note="closed"]')
+        ?.textContent?.trim();
     };
     expect(await closedWords("Stew")).toBe("Kitchen closed");
     el.shadowRoot!.querySelector("till-product-info")!.dispatchEvent(
@@ -255,7 +252,7 @@ describe("the product window of a stopped dish", () => {
     const [contains, dietary] = root.querySelectorAll("h3");
     const gap = (above: Element, below: Element) =>
       below.getBoundingClientRect().top - above.getBoundingClientRect().bottom;
-    expect(gap(root.querySelector("[data-last-orders-closed]")!, contains!)).toBe(
+    expect(gap(root.querySelector("[data-last-orders-note]")!, contains!)).toBe(
       gap(root.querySelector("[data-allergens]")!, dietary!),
     );
   });
