@@ -1166,6 +1166,8 @@ The dialog (`<dashboard-aeat-certificate-dialog>` in a `wt-dialog`, mockups 04โ€
   certificate passphrase." and the bottom says "Correct the highlighted fields to continue."; the
   form re-checks on every change. A file over `100 * 1024` bytes is marked under the file with the
   `too_large` sentence before anything is sent.
+  **2026-12-06, A1888:** The local checks keep their field messages and disabled Save.
+  The short-form rule removes the generic instruction above the buttons.
 - The passphrase is sent exactly as typed (no `trim`) (Review Focus 3).
 - An answer `refused` puts its ยง7 sentence under `field`, or at the bottom when it names none,
   filled from `details` (dates formatted in the venue zone, "1 Oct 2026"); it never disables Save,

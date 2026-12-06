@@ -4124,12 +4124,6 @@ refusal's pair, and none the stopped press's. The line goes when the next take-o
 the hold, and when the panel closes. A marked count's bottom message still follows both. A take-over
 refused because it names someone not signed in has no line: the till locks instead.
 
-The owner extended the Cash screen's rule on 2026-12-06 (A1888): “Short: none; long: say what”.
-In a short form such as a dialog or keypad, the error beside the field gives the explanation. This
-includes the till’s Cash and amount screens described above. A long form, such as a staff details
-page, also shows one localized line above the buttons that says what failed, for example
-“1 field is not valid”.
-
 - mark every required field with `required`; `wt-input` renders the visible asterisk and forwards
   the native constraint. A field with `hide-label` draws no asterisk, so where one sits in a table
   column with a visible heading, that heading carries the `*` while any row's field is required (the
@@ -4156,12 +4150,13 @@ page, also shows one localized line above the buttons that says what failed, for
   field (owner, 2026-09-29, C62). A refusal that names no field the form shows (a
   network failure, a conflict, a field in a language the form does not show) goes in the bottom
   message instead, until the operator submits again;
-- on a short form, put each field's error beside it. On a long form, also give the number of
-  invalid fields in one line above the buttons (owner, 2026-12-06, A1888, planned for cut 2). Bring a
-  refusal that names no displayed field to `wt-form-actions` so its own sentence is visible and
-  announced. The Patch
-  live menu window adds the sentences about changes a newer version or a removed content language
-  dropped;
+- a short form, such as a dialog, keypad, sign-in step or single-field setting, shows invalid-field
+  errors beside the fields. A form is long if a field can be out of view of its submit button at
+  390 px. A long form also shows one localized line above the buttons saying what failed, such as
+  “1 field is not valid.” (owner, 2026-12-06, “Short: none; long: say what”, long-form rollout planned
+  for A1888 cut 2). Bring a refusal that names no displayed field to `wt-form-actions` so its own
+  sentence is visible and announced. The Patch live menu window adds the sentences about changes
+  a newer version or a removed content language dropped;
 - a folded section (`wt-disclosure`) holding an invalid field opens on a failed submission — every
   fold around it, when folds nest — so the focus lands on the field;
 - reopening or resetting a form starts it again: no messages; a form that saves (below) has its
@@ -4288,9 +4283,9 @@ the draft keeps its own only on the dates it changed (`merge`, `special-day-pain
 `special-day-painter.save.test.ts`). A refresh that removes a department or zone with
 edits, or makes a department with edits inactive, drops those edits and says so beside Save; while
 a save is out, that waits for its answer or refusal; edits the save stored are not dropped, and
-after a refusal only the refusal is shown. Otherwise a refusal keeps the draft. One that names the name says so under Name, and one about a date that
-is not an overlap marks that date's heading; beside Save either says only "Correct the
-highlighted fields to continue.". Any other refusal is told beside Save: one that names a
+after a refusal only the refusal is shown. Otherwise a refusal keeps the draft. A name refusal
+appears under Name. A date refusal without an overlap marks that date’s heading. Other refusals
+appear beside Save. One that names a
 department's or zone's paint also switches the picker to it and marks that date's heading, and a
 date another special day holds says "<name> already holds <date>." and marks that date's column
 when it is one. Delete asks first, saying

@@ -623,6 +623,8 @@ first-setup command stay Live-only (§2.3).
   highlighted fields to continue." at the bottom above the buttons; a result about more than one field,
   or none, is the bottom message alone; Save is quiet and disabled until the draft changes; hints are
   placeholders. A test result never disables an action.
+  **2026-12-06, A1888:** The Dashboard form keeps field-specific test failures inline and
+  request-level failures above the buttons. The short-form rule removes the generic instruction.
 - **With a server set.** The card names the server, port, encryption and the From line, says the
   emails now reach real people, and in Prepare notes that invoices emailed while preparing carry the
   practice line, as printed ones do (the PDF is drawn by `buildReceiptDocument`,

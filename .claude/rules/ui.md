@@ -54,11 +54,13 @@ are relative to this file.
   [backlog](../../docs/backlog.md) describe the rollout. Nothing guards it.
 
 - **New or changed forms use [design-system.md](../../docs/developers/design-system.md) → Forms.**
-  Mark required fields and put errors beside the fields they name. A long form also says what
-  failed on one localized line directly above its buttons, the only place for a form summary.
-  A short form shows field errors at the fields (owner, 2026-12-06, A1888). Keep the action
-  disabled while a form's own validation fails. A request refusal alone leaves the action
-  available (owner, 2026-09-29). Saves stay quiet and disabled until the draft changes, using `draftScopeFor`,
+  Mark required fields and put an error beside each invalid field. A form is long if a field can be
+  out of view of its submit button at 390 px. Show one localized line above the buttons saying what
+  failed, such as “1 field is not valid.” A short form, such as a dialog, keypad, sign-in step or
+  single-field setting, shows only the inline errors (owner, 2026-12-06, “Short: none; long: say
+  what”). Keep the action disabled until local checks pass. A field refusal appears beside its field.
+  A request refusal alone never disables the action (owner, 2026-09-29). Saves stay quiet and
+  disabled until the draft changes, using `draftScopeFor`,
   `saveActionState` and a save-handler early return (owner, 2026-10-07, A331). Other actions stay quiet while awaiting a choice,
   selection or load, or barred by row state; use their own colour when actionable or sending (owner,
   2026-10-08, A416/A427). Exceptions are in the Forms contract; nothing guards these across screens.
