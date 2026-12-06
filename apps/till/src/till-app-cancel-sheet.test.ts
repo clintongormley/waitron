@@ -469,6 +469,53 @@ describe("a table's sent dish cancels in a step sheet", () => {
     expect(answer.getAttribute("amount")).toBe("");
   });
 
+  it("shows no amount for a dish in a set menu", async () => {
+    const setMenus = {
+      copies: [
+        {
+          id: "copy-1",
+          setMenuId: "menu-del-dia",
+          versionId: "v1",
+          name: "Menú",
+          priceCents: 1200,
+          lines: [],
+        },
+      ],
+      recorded: {},
+      setMenus: [{ lineId: "sm-1", copyId: "copy-1", lineNo: 3 }],
+      dishes: [
+        {
+          lineId: "line-1",
+          setMenuLineId: "sm-1",
+          place: 0,
+          productId: "wine",
+          variantId: null,
+          priceCents: 600,
+          countsAsCourseId: "starters",
+          movable: false,
+        },
+      ],
+      exact: true,
+    } as unknown as NonNullable<(typeof tabBill)["setMenus"]>;
+    const read = cancellationStubs().getCancellation;
+    const el = await tableWithSentWine({
+      getCancellation: vi.fn(async (...args: [unknown, string]) => ({
+        ...(await read(...args)),
+        billRevision: 1,
+      })),
+      getPartyBills: vi.fn().mockResolvedValue([{ ...tabBill, revision: 1, setMenus }, checkBill]),
+    });
+    await openCancelSheet(el);
+    expect(cancelSheet(el)!.amounts?.setMenuDishes).toEqual(
+      new Map([["line-1", { setMenuId: "menu-del-dia", price: "6.00" }]]),
+    );
+    expect(
+      cancelSheet(el)!
+        .shadowRoot!.querySelector('[data-answer="cancel.started_no_charge"]')!
+        .getAttribute("amount"),
+    ).toBe("");
+  });
+
   // After the change the cancel reads revision 3; an edit landing between the reads leaves the
   // bill's lines or its summary at revision 2.
   it.each([
