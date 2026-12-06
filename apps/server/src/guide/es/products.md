@@ -449,6 +449,8 @@ para abrirla.
 
 Abre la carta completa que ofrecerá el menú. En **Estructura**, abre las acciones
 de la carta o sección donde quieras incluirlo, elige **Menú…** y selecciónalo.
+Selecciona su fila para abrir el editor. Mantén pulsada la tecla Ctrl (Cmd en Mac) al hacer
+clic para abrirlo en otra pestaña.
 En **Vista previa**, revisa dónde lo has puesto, los cambios y cualquier problema que debas
 corregir. Publica la carta completa para enviar la versión actual a las cajas. Cada cambio
 posterior llega a las cajas cuando vuelves a publicar la carta completa.
