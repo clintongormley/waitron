@@ -2826,7 +2826,11 @@ describe("an unanswered presented payment on a handheld", () => {
     await flush(el);
     const question = el.shadowRoot!.querySelector("wt-unsaved-changes");
     if (question?.open) await discardUnsavedLeave(el);
-    emit(lock(el), "logged-in", { personId: "p2", displayName: "Luis", permissions: [] });
+    emit(lock(el), "logged-in", {
+      personId: "p2",
+      displayName: "Luis",
+      permissions: ["payment.take"],
+    });
     await flush(el);
     emit(shell(el), "screen-select", { screen: "floor" });
     await flush(el);

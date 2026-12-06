@@ -344,9 +344,9 @@ const dialogText = (el: TillApp) =>
   (dialog(el)!.shadowRoot!.textContent ?? "").replace(/\s+/g, " ");
 const banner = (el: TillApp) => el.shadowRoot!.querySelector<HTMLElement>(".error");
 
-async function toCounter(el: TillApp): Promise<TillCounterScreen> {
+async function toCounter(el: TillApp, permissions: string[] = []): Promise<TillCounterScreen> {
   await flush(el);
-  emit(lock(el)!, "logged-in", { personId: "p1", displayName: "Ana", permissions: [] });
+  emit(lock(el)!, "logged-in", { personId: "p1", displayName: "Ana", permissions });
   await flush(el);
   await startCounterBasket(el);
   return counter(el);
@@ -1479,7 +1479,7 @@ describe("a table round refused because the menu changed", () => {
 describe("the counter's basket hold stays on the counter", () => {
   it("leaves a table tab's Pay enabled while a counter line is sold out", async () => {
     const { el } = await mountApp(tableStubs());
-    await toCounter(el);
+    await toCounter(el, ["payment.take"]);
     add(el, "Burger");
     api.menuState.mockResolvedValue(menuState("v1", { products: ["Burger"] }));
     await poll(el);

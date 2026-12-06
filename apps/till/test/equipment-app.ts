@@ -137,7 +137,7 @@ export async function signIn(el: TillApp, locale = "en-GB"): Promise<void> {
   emit(el.shadowRoot!.querySelector("till-lock-screen")!, "logged-in", {
     personId: "ana",
     displayName: "Ana",
-    permissions: [],
+    permissions: ["payment.take"],
     locale,
   });
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector("till-shell")).not.toBeNull());

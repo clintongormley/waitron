@@ -391,7 +391,11 @@ const ticket = (el: TillApp) =>
 
 async function logIn(el: TillApp): Promise<void> {
   await flush(el);
-  emit(lock(el), "logged-in", { personId: "p1", displayName: "Ana", permissions: [] });
+  emit(lock(el), "logged-in", {
+    personId: "p1",
+    displayName: "Ana",
+    permissions: ["payment.take"],
+  });
   await flush(el);
 }
 

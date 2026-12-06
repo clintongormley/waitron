@@ -2612,7 +2612,11 @@ describe("till-app: a bill payment's refusals and retries", () => {
         revision: 1,
         receiptTradingName: null,
       });
-      emit(lock(el), "logged-in", { personId: "p2", displayName: "Luis", permissions: [] });
+      emit(lock(el), "logged-in", {
+        personId: "p2",
+        displayName: "Luis",
+        permissions: ["payment.take"],
+      });
       await flush(el);
       emit(shell(el), "screen-select", { screen: "floor" });
       await flush(el);

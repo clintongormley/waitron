@@ -487,7 +487,7 @@ export const balanceShows = (
 
 export async function openTable(
   el: TillApp,
-  permissions: string[] = [],
+  permissions: string[] = ["payment.take"],
   personId = "p1",
 ): Promise<TillTableOrderScreen> {
   await flush(el);
