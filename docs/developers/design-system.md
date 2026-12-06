@@ -2496,7 +2496,8 @@ anywhere wrapping on its name stacks. `--wt-table-cell-padding-inline` defaults 
 `--wt-space-3` at each cell, so a part-local spacing token applies there; Structure sets it to `--wt-space-1` at 440 px or less, for cells and the
 tree toggle’s reach, leaving vertical and toolbar spacing unchanged and the heading over the root name. The Menus
 and Products lists wrap at every width. Products uses `--wt-space-1` inline cell padding
-below 800 px and lets prices and units stack there. Set `hideHeadingLabel` on a column to keep its
+below 800 px and lets prices and units stack there. The Print queue uses `--wt-space-1` inline cell
+padding below 440 px to keep the Status text visible beside its pinned menu. Set `hideHeadingLabel` on a column to keep its
 heading and sort control named while hiding the label. Products uses it for Available on phones. The primitive is checked by the `wrapToFit` case in
 `packages/ui/src/components/wt-data-table.head-and-cells.test.ts`.
 

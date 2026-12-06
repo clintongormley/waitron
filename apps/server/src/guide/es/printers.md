@@ -104,7 +104,7 @@ Android, **Pegatina NFC…** escribe una pegatina a la que basta acercar el tel�
 
 ## Cola de impresión {#print-queue}
 
-Abre **Cola de impresión** para ver por qué espera un trabajo. Para añadir o eliminar un ordenador que imprime, consulta [Agentes de impresión](printers.md#print-agents). Si ningún agente ve una impresora
+Abre **Cola de impresión** para ver por qué espera un trabajo. En un teléfono, desliza la tabla hacia un lado para ver las fechas. Para añadir o eliminar un ordenador que imprime, consulta [Agentes de impresión](printers.md#print-agents). Si ningún agente ve una impresora
 USB o Bluetooth, comprueba la conexión de la impresora y su agente de impresión. El mensaje de
 conexión puede aparecer junto al último error de impresión comunicado. Si falla el envío, el estado
 indica el motivo y, debajo, la impresora y el número de intentos fallidos. La vista previa muestra
@@ -155,7 +155,7 @@ comandas de estación, recibos de devolución, comprobantes de pago ni informes 
 
 ## Agentes de impresión {#print-agents}
 
-En **Impresoras**, abre **Agentes de impresión** y elige **Eliminar** en el menú del agente. Las impresoras accesibles solo a través de este agente no pueden imprimir hasta que lo añadas de nuevo; siguen en la lista.
+En **Impresoras**, abre **Agentes** y elige **Eliminar** en el menú del agente. Las impresoras accesibles solo a través de este agente no pueden imprimir hasta que lo añadas de nuevo; siguen en la lista.
 
 Para usar un agente en el que sigas confiando, elige **Añadir un agente** y **Añadir** junto a su nombre guardado, incluido el agente marcado como **En este servidor**. Los trabajos que sigan pendientes pueden imprimirse cuando vuelva.
 

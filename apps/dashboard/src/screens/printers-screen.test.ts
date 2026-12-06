@@ -26,6 +26,8 @@ import {
   chooseOptions,
   expectRowMenusOnScreen,
   formMessageOf,
+  loadPhoneFont,
+  PHONE_FONT,
   rowBlankSpot,
   tableSearchInput,
 } from "@waitron/ui/src/test-helpers.js";
@@ -1554,13 +1556,40 @@ describe("printer configuration tabs", () => {
     await flush(el);
     await openDiscovery(el);
 
-    expect.soft(text(el, "h1")).toBe("Configuració d’impressores");
+    expect.soft(text(el, "h1")).toBe("Impressores");
     expect.soft(text(el, "[data-test=open-add-printer]")).toBe(addPrinter);
     expect(q(el, "[data-test=new-printer-modal]")?.getAttribute("heading")).toBe(addPrinter);
   });
 });
 
 describe("the Printers tab at phone width", () => {
+  it("shows all three Spanish tab labels on a 390 px phone", async () => {
+    const { innerWidth, innerHeight } = window;
+    await page.viewport(390, 844);
+    onTestFinished(() => page.viewport(innerWidth, innerHeight));
+    const { el, host } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
+      api: stubApi(),
+    });
+    const font = await loadPhoneFont();
+    onTestFinished(() => {
+      document.fonts.delete(font);
+    });
+    host.style.setProperty("--wt-font-family", PHONE_FONT);
+    el.style.marginInline = "var(--wt-space-2)";
+    await flush(el);
+
+    const tabs = q(el, "wt-tabs")!.shadowRoot!;
+    const bar = tabs.querySelector<HTMLElement>('[role="tablist"]')!;
+    const agentsTab = tabs.querySelector<HTMLElement>('[data-key="agents"]')!;
+    expect.soft(agentsTab.querySelector(".label > span")!.textContent).toBe("Agentes");
+    const visible = bar.getBoundingClientRect();
+    for (const tab of bar.querySelectorAll('[role="tab"]')) {
+      const bounds = tab.getBoundingClientRect();
+      expect(bounds.left).toBeGreaterThanOrEqual(visible.left);
+      expect(bounds.right).toBeLessThanOrEqual(visible.right);
+    }
+  });
+
   it.each([
     [320, "ca-ES", "Torna a afegir aquesta impressora per fer-la servir."],
     [390, "ca-ES-valencia", "Torna a afegir esta impressora per a usar-la."],
@@ -1667,6 +1696,125 @@ describe("the Printers tab at phone width", () => {
   );
 });
 
+describe("the Print queue tab at phone width", () => {
+  it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia"])(
+    "shows the failed job's status before scrolling to its later columns (390 px, %s)",
+    async (locale) => {
+      const { innerWidth, innerHeight } = window;
+      const previous = currentLocale();
+      const font = await loadPhoneFont();
+      const resizeErrors: string[] = [];
+      const recordResizeError = (event: ErrorEvent) => {
+        if (event.message.startsWith("ResizeObserver loop")) resizeErrors.push(event.message);
+      };
+      window.addEventListener("error", recordResizeError);
+      try {
+        setLocale(locale);
+        await page.viewport(390, 844);
+        const { el, host } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
+          canManage: true,
+          api: stubApi({
+            listRecentJobs: vi.fn().mockResolvedValue([
+              {
+                ...jobs[0]!,
+                canResend: true,
+                lastError: "print_job.could_not_connect",
+                reprintPrinterIds: ["p2"],
+              },
+              jobs[1]!,
+            ]),
+          }),
+        });
+        host.style.setProperty("--wt-font-family", PHONE_FONT);
+        el.style.marginInline = "var(--wt-space-2)";
+        await flush(el);
+        await selectTab(el, "queue");
+        const table = q(el, "[data-test=jobs-table]")!.shadowRoot!;
+        const date = document.createRange();
+        date.selectNodeContents(table.querySelector("tbody tr [part=job-date]")!);
+        expect.soft(date.getClientRects()).toHaveLength(1);
+        const scroll = table.querySelector<HTMLElement>(".scroll")!;
+        const status = q(el, "[data-test=job-status-j1]")!.closest("td")!;
+        const frame = scroll.getBoundingClientRect();
+        expect(frame.right).toBeLessThanOrEqual(390);
+        expect(scroll.scrollLeft).toBe(0);
+        expect.soft(resizeErrors).toEqual([]);
+        expect.soft(status.getBoundingClientRect().right).toBeLessThanOrEqual(frame.right);
+        const details = q(el, "[data-test=job-send-attempts-j1]")!;
+        expect.soft(details.getBoundingClientRect().width).toBeGreaterThanOrEqual(160);
+
+        const menuSelector = "[data-test=print-job-actions-j2]";
+        expectRowMenusOnScreen(q(el, "[data-test=jobs-table]")!, 1, menuSelector);
+        const menu = q(el, menuSelector)!;
+        const statusContent = document.createRange();
+        statusContent.selectNodeContents(status);
+        expect
+          .soft(statusContent.getBoundingClientRect().right)
+          .toBeLessThanOrEqual(menu.closest("td")!.getBoundingClientRect().left);
+        scroll.scrollLeft = scroll.scrollWidth;
+        const moveButton = q(el, "[data-test=move-printout-j1]")!.shadowRoot!.querySelector(
+          "button",
+        )!;
+        const bounds = moveButton.getBoundingClientRect();
+        expect(bounds.left).toBeGreaterThanOrEqual(frame.left);
+        expect(bounds.right).toBeLessThanOrEqual(menu.closest("td")!.getBoundingClientRect().left);
+        await userEvent.click(moveButton);
+        await vi.waitFor(() => expect(q(el, "dashboard-print-job-reprint-dialog")).not.toBeNull());
+        q(el, "[data-test=reprint-cancel]")!.click();
+        await vi.waitFor(() => expect(q(el, "dashboard-print-job-reprint-dialog")).toBeNull());
+        await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+        for (const action of ["view-job-j2", "resend-job-j2"]) {
+          expect(q(el, `[data-test=${action}]`)!.getBoundingClientRect().width).toBeGreaterThan(0);
+        }
+      } finally {
+        window.removeEventListener("error", recordResizeError);
+        document.fonts.delete(font);
+        setLocale(previous);
+        await page.viewport(innerWidth, innerHeight);
+      }
+    },
+  );
+});
+
+it.each(["es-ES", "ca-ES"])(
+  "shows both Queue actions on a 1440 px dashboard in %s",
+  async (locale) => {
+    const { innerWidth, innerHeight } = window;
+    const previous = currentLocale();
+    setLocale(locale);
+    await page.viewport(1440, 960);
+    onTestFinished(async () => {
+      setLocale(previous);
+      await page.viewport(innerWidth, innerHeight);
+    });
+    const { el, host } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
+      api: stubApi({
+        listRecentJobs: vi
+          .fn()
+          .mockResolvedValue([{ ...jobs[0]!, lastError: "print_job.could_not_connect" }, jobs[1]!]),
+      }),
+    });
+    const font = await loadPhoneFont();
+    onTestFinished(() => {
+      document.fonts.delete(font);
+    });
+    host.style.setProperty("--wt-font-family", PHONE_FONT);
+    // The dashboard shell leaves the Queue 1,060 px of a 1,440 px window.
+    el.style.maxInlineSize = "1060px";
+    await flush(el);
+    await selectTab(el, "queue");
+
+    const table = q(el, "[data-test=jobs-table]")!;
+    expect(table.hasAttribute("wrap-to-fit")).toBe(false);
+    const menuSelector = "[data-test=print-job-actions-j2]";
+    expectRowMenusOnScreen(table, 1, menuSelector, false);
+    await userEvent.click(q(el, menuSelector)!.shadowRoot!.querySelector("button")!);
+    for (const action of ["view-job-j2", "resend-job-j2"]) {
+      expect(q(el, `[data-test=${action}]`)!.getBoundingClientRect().width).toBeGreaterThan(0);
+    }
+  },
+);
+
 describe("the Agents tab at phone width", () => {
   const phoneAgents: PrintAgentRow[] = [
     {
@@ -1676,28 +1824,33 @@ describe("the Agents tab at phone width", () => {
     },
     ...agents.slice(1).map((agent) => ({ ...agent, active: true })),
   ];
-  it.each(["en-GB", "es-ES"])(
-    "keeps every agent row's menu on screen and uncovered while the other columns scroll sideways (390 px, %s)",
+  it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia"])(
+    "fits the two agent rows and keeps their menus uncovered (390 px, %s)",
     async (locale) => {
       const width = window.innerWidth,
         height = window.innerHeight;
       const before = currentLocale();
+      const font = await loadPhoneFont();
       try {
         setLocale(locale);
         await page.viewport(390, 844);
         expect(window.innerWidth).toBe(390);
-        const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
+        const { el, host } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
           api: stubApi({ listAgents: vi.fn().mockResolvedValue(phoneAgents) }),
         });
+        host.style.setProperty("--wt-font-family", PHONE_FONT);
+        el.style.marginInline = "var(--wt-space-2)";
         await flush(el);
         await selectTab(el, "agents");
 
-        expectRowMenusOnScreen(
-          q(el, '[data-test="agents-table"]')!,
-          phoneAgents.length,
-          "dashboard-row-actions",
-        );
+        const table = q(el, "[data-test=agents-table]")!;
+        const scroll = table.shadowRoot!.querySelector<HTMLElement>(".scroll")!;
+        expect.soft(scroll.scrollWidth).toBe(scroll.clientWidth);
+        const boxTag = q(el, "[data-test=agent-provenance-a2]")!;
+        expect(boxTag.getClientRects()).toHaveLength(1);
+        expectRowMenusOnScreen(table, phoneAgents.length, "dashboard-row-actions", false);
       } finally {
+        document.fonts.delete(font);
         setLocale(before);
         await page.viewport(width, height);
       }

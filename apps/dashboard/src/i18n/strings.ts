@@ -7756,7 +7756,7 @@ export const es: Record<StringKey, string> = {
     "Usa otro agente de impresión para acceder a las impresoras conectadas a otro ordenador.",
   "printers.title": "Impresoras",
   "printers.agents_title": "Agentes de impresión",
-  "printers.agents_tab": "Agentes de impresión",
+  "printers.agents_tab": "Agentes",
   "printers.no_agents": "Todavía no hay agentes de impresión.",
   "printers.status_active": "Activa",
   "printers.last_seen_never": "Nunca",
