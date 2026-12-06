@@ -44,6 +44,19 @@ it("renders English sample identities and dishes while retaining the Spanish inv
       expect(texts[`reissued-${locale}-a4.pdf`]).toContain(labels.replacesSimplifiedInvoice);
       expect(texts[`credit-${locale}-a4.pdf`]).toContain(labels.creditsSimplifiedInvoice);
     }
+    for (const [locale, change, reduction, back] of [
+      ["es-ES", "-33,00 €", "-55,00", "22,00"],
+      ["en-GB", "-€33.00", "-55.00", "22.00"],
+    ] as const) {
+      const labels = receiptLabelsFor(locale);
+      const backedOut = texts[`backed-out-${locale}-a4.pdf`]!;
+      const advance = labels.advanceNoLongerTakenOff.replace("{number}", "S/90");
+      expect(backedOut).toContain(
+        `${labels.rectificationAmount}: ${change} (${labels.reduction.toLocaleLowerCase(locale)} ${reduction}; ${advance} +${back})`,
+      );
+      expect(backedOut.split("S/90")).toHaveLength(2);
+      expect(backedOut).not.toContain(labels.paymentOnAccount);
+    }
     const deferredEs = texts["a1566-deferred-es-ES-a4.pdf"]!;
     expect(deferredEs).toContain(`${spanish.iban}: ES91 2100 0418 4502 0005 1332`);
     expect(deferredEs).not.toContain(spanish.paid);

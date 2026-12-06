@@ -24,10 +24,10 @@ export interface RestatedInvoice {
    * from 0 up to it, which a document prints with the set menu. `baseTaken` is the base those
    * versions' rows naming it took off. */
   rows: { line: StoredLine; discount: Decimal; setMenuPartTaken: Decimal; baseTaken: Decimal }[];
-  /** By rate, what each version filed at that rate, base and VAT, less what its rows naming a line
-   * took there: its goodwill, give or take a rounding cent, and below zero when only that cent. A
-   * version whose give-back named no dish (`invoice_corrections.line_ids` null) puts all it filed
-   * here. */
+  /** By rate, what each version filed at that rate, base and VAT, less its rows reversing a
+   * deduction line and its rows naming a dish: its goodwill, give or take a rounding cent, and below
+   * zero when only that cent. A version whose give-back named no dish
+   * (`invoice_corrections.line_ids` null) keeps its rows naming a dish here. */
   reductions: { rate: Decimal; gross: Decimal; base: Decimal; tax: Decimal }[];
   /** The deduction lines a version reversed whole, which the corrected bill no longer takes off;
    * their rows stay in `rows`, with nothing given back. */
@@ -44,8 +44,10 @@ type PrintedVersion = Pick<
 /**
  * The corrected bill of the restatement `sale`, null when `sale` restates nothing. It counts the
  * versions from the invoice up to `sale`, never a later one. Refused with
- * `sale.correction_history_unusable` when a counted row names a line not on the invoice, or the
- * lines' gross less discounts, set-menu shares taken and reductions is not `sale`'s restated total.
+ * `sale.correction_history_unusable` when a counted row names a line not on the invoice, a
+ * deduction line is reversed other than by one row with its rate and its gross and base negated, or
+ * the gross of the lines not reversed, less discounts, set-menu shares taken and reductions, is not
+ * `sale`'s restated total.
  */
 export async function readRestatedInvoice(
   tx: Transaction,
@@ -128,7 +130,7 @@ export async function readRestatedInvoice(
   const deductions = new Set(
     lines.filter((line) => line.advanceRole === "deduction").map((line) => line.id),
   );
-  const reversed = new Set<string>();
+  const reversed = new Map<string, { rate: number; gross: number; base: number }[]>();
   const taken = new Map<string, { sold: number; part: number; base: number }>();
   const reduced = new Map<number, { gross: number; base: number }>();
   for (const corrective of counted) {
@@ -153,7 +155,10 @@ export async function readRestatedInvoice(
       if (row.correctsLineId === null || !deductions.has(row.correctsLineId)) continue;
       const gross = decimalToCents(grosses.get(row.id)!);
       reduce(row.vatRate, gross, row.lineTotal);
-      reversed.add(row.correctsLineId);
+      reversed.set(row.correctsLineId, [
+        ...(reversed.get(row.correctsLineId) ?? []),
+        { rate: row.vatRate, gross, base: row.lineTotal },
+      ]);
     }
     if (namedNoDish.has(corrective.id)) continue;
     for (const row of own) {
@@ -178,12 +183,21 @@ export async function readRestatedInvoice(
   let remaining = 0;
   const backedOut: string[] = [];
   const rows = lines.map((line) => {
-    // The total check below refuses a deduction line reversed other than whole.
-    if (reversed.has(line.id)) {
+    const gross = decimalToCents(grossOf.get(line.id)!);
+    const reversals = reversed.get(line.id);
+    if (reversals !== undefined) {
+      const [reversal] = reversals;
+      if (
+        reversals.length !== 1 ||
+        reversal!.rate !== line.vatRate ||
+        reversal!.gross !== -gross ||
+        reversal!.base !== -line.lineTotal
+      ) {
+        unusable();
+      }
       backedOut.push(line.id);
       return { line, discount: ZERO, setMenuPartTaken: ZERO, baseTaken: ZERO };
     }
-    const gross = decimalToCents(grossOf.get(line.id)!);
     const share = Math.max(line.setMenuPart ?? 0, 0);
     const { sold, part, base } = taken.get(line.id) ?? { sold: 0, part: 0, base: 0 };
     // Core files by differences a change past these bounds (`restatesWithinLines`); the clamps

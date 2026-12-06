@@ -1,4 +1,4 @@
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { previewCorrectionAmounts, recordCorrection, type RecordSaleLine } from "@waitron/core";
 import {
@@ -9,7 +9,9 @@ import {
   saleLines,
   sales,
   withTransaction,
+  type Transaction,
 } from "@waitron/db";
+import { receiptLabelsFor } from "@waitron/country-packs";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { loginWithPin } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -279,56 +281,64 @@ function splitOf(lines: readonly RecordSaleLine[]) {
  * Gives `gross` back on the ticket `saleId`, backing its payments on account out: its `invoice_corrections` row opened, naming `lineIds` or no dish, the correction
  * core's backing-out preview shows filed through `recordCorrection`, and the row marked filed.
  */
-async function giveBackBackingOut(saleId: string, gross: string, lineIds: string[] | null) {
-  return withTransaction(venue().db, async (tx) => {
-    const [opened] = await tx
-      .insert(invoiceCorrections)
-      .values({
-        originalSaleId: saleId,
-        submissionId: crypto.randomUUID(),
-        fingerprint: "fixture",
-        gross: decimalToCents(decimal(gross)),
-        lineIds,
-        reason: "Goodwill",
-        requestedBy: venue().adminId,
-        authorizedBy: venue().adminId,
-        viaOverride: false,
-        source: "device",
-        deviceId: venue().deviceId,
-        nodeId: venue().cfg.nodeId,
-        state: "open",
-      })
-      .returning({ id: invoiceCorrections.id });
-    const preview = await previewCorrectionAmounts(
-      tx,
-      venue().backend,
-      brandSaleId(saleId),
-      venue().cfg.nodeId,
-      { gross: decimal(gross), backOut: true, ...(lineIds === null ? {} : { lineIds }) },
-    );
-    const session = await loginWithPin(tx, {
+function giveBackBackingOut(saleId: string, gross: string, lineIds: string[] | null) {
+  return withTransaction(venue().db, (tx) => fileBackingOut(tx, saleId, gross, lineIds));
+}
+
+/** `giveBackBackingOut` inside `tx`. */
+async function fileBackingOut(
+  tx: Transaction,
+  saleId: string,
+  gross: string,
+  lineIds: string[] | null,
+) {
+  const [opened] = await tx
+    .insert(invoiceCorrections)
+    .values({
+      originalSaleId: saleId,
+      submissionId: crypto.randomUUID(),
+      fingerprint: "fixture",
+      gross: decimalToCents(decimal(gross)),
+      lineIds,
+      reason: "Goodwill",
+      requestedBy: venue().adminId,
+      authorizedBy: venue().adminId,
+      viaOverride: false,
+      source: "device",
       deviceId: venue().deviceId,
-      personId: venue().adminId,
-      pin: "1234",
-    });
-    const { saleId: corrective } = await recordCorrection(tx, venue().backend, {
-      operationDescription: "Restaurant service",
-      origin: venue().cfg.origin,
       nodeId: venue().cfg.nodeId,
-      seriesId: brandSeriesId(await readLiveSeriesIdTx(tx, venue().cfg.nodeId, "corrective")),
-      correctsSaleId: brandSaleId(saleId),
-      total: preview.total,
-      lines: preview.lines,
-      partialVatBreakdown: splitOf(preview.lines),
-      clock: venue().clock,
-      authz: { sessionId: session.id },
-    });
-    await tx
-      .update(invoiceCorrections)
-      .set({ state: "filed", correctiveSaleId: corrective, endedAt: new Date().toISOString() })
-      .where(eq(invoiceCorrections.id, opened!.id));
-    return corrective;
+      state: "open",
+    })
+    .returning({ id: invoiceCorrections.id });
+  const preview = await previewCorrectionAmounts(
+    tx,
+    venue().backend,
+    brandSaleId(saleId),
+    venue().cfg.nodeId,
+    { gross: decimal(gross), backOut: true, ...(lineIds === null ? {} : { lineIds }) },
+  );
+  const session = await loginWithPin(tx, {
+    deviceId: venue().deviceId,
+    personId: venue().adminId,
+    pin: "1234",
   });
+  const { saleId: corrective } = await recordCorrection(tx, venue().backend, {
+    operationDescription: "Restaurant service",
+    origin: venue().cfg.origin,
+    nodeId: venue().cfg.nodeId,
+    seriesId: brandSeriesId(await readLiveSeriesIdTx(tx, venue().cfg.nodeId, "corrective")),
+    correctsSaleId: brandSaleId(saleId),
+    total: preview.total,
+    lines: preview.lines,
+    partialVatBreakdown: splitOf(preview.lines),
+    clock: venue().clock,
+    authz: { sessionId: session.id },
+  });
+  await tx
+    .update(invoiceCorrections)
+    .set({ state: "filed", correctiveSaleId: corrective, endedAt: new Date().toISOString() })
+    .where(eq(invoiceCorrections.id, opened!.id));
+  return corrective;
 }
 
 /** The ticket S/101 of the adviser's example: Burger 16.50, Salad 11.00 and two bottles of wine,
@@ -341,6 +351,19 @@ async function exampleTicket() {
   const lines = await linesOf(brandSaleId(saleId));
   return { saleId, advanceId, lines };
 }
+
+/** The paper from its first dish line on: the dishes, what was taken off them, the total and the
+ * VAT table. */
+const fromTheBurger = (lines: readonly string[]) =>
+  lines.slice(lines.findIndex((entry) => entry.startsWith("1 Burger")));
+
+const english = receiptLabelsFor("en-GB");
+
+/** The VAT table's heading row in `labels`. */
+const vatHeader = (labels: typeof spanish) =>
+  [labels.taxRateColumn, labels.taxBaseColumn, labels.taxAmountColumn, labels.taxTotalColumn].join(
+    " ",
+  );
 
 /** `lines` as one text, so a sentence the paper wrapped reads whole. */
 const joined = (lines: readonly string[]) => lines.join(" ");
@@ -367,11 +390,31 @@ describe("a ticket restated with its payment on account backed out", () => {
     expect(joined(spanishLines)).toContain(
       spanishAmountLine("-33,00 €", "-55,00", "22,00", advanceNumber),
     );
+    expect(fromTheBurger(spanishLines)).toEqual([
+      "1 Burger (customer) 16,50",
+      "1 Salad (customer) 11,00",
+      "1 Bottle of wine (customer) 22,00",
+      "1 Bottle of wine (customer) 22,00",
+      `${spanish.reduction} -55,00`,
+      "TOTAL 16,50 €",
+      vatHeader(spanish),
+      "10% 15,00 1,50 16,50",
+    ]);
     expect(spanishLines.filter((entry) => entry.includes(advanceCaption))).toEqual([]);
     expect(spanishLines.filter((entry) => entry.includes(spanish.paymentOnAccount))).toEqual([]);
 
     const englishLines = printed({ ...ticket, locale: "en-GB" });
     expect(englishLines).toEqual(expect.arrayContaining(["Reduction -55.00", "TOTAL €16.50"]));
+    expect(fromTheBurger(englishLines)).toEqual([
+      "1 Burger (customer) 16.50",
+      "1 Salad (customer) 11.00",
+      "1 Bottle of wine (customer) 22.00",
+      "1 Bottle of wine (customer) 22.00",
+      "Reduction -55.00",
+      "TOTAL €16.50",
+      vatHeader(english),
+      "10% 15.00 1.50 16.50",
+    ]);
     expect(joined(englishLines)).toContain(
       `Amount of the correction -€33.00 (reduction -55.00; payment on account ${advanceNumber} no longer taken off +22.00)`,
     );
@@ -393,11 +436,35 @@ describe("a ticket restated with its payment on account backed out", () => {
     expect(joined(spanishLines)).toContain(
       spanishAmountLine("-33,00 €", "-55,00", "22,00", advanceNumber),
     );
+    expect(fromTheBurger(spanishLines)).toEqual([
+      "1 Burger (customer) 16,50",
+      "1 Salad (customer) 11,00",
+      `${spanish.discount} 100% -11,00`,
+      "1 Bottle of wine (customer) 22,00",
+      `${spanish.discount} 100% -22,00`,
+      "1 Bottle of wine (customer) 22,00",
+      `${spanish.discount} 100% -22,00`,
+      "TOTAL 16,50 €",
+      vatHeader(spanish),
+      "10% 15,00 1,50 16,50",
+    ]);
     expect(spanishLines.filter((entry) => entry.includes(spanish.paymentOnAccount))).toEqual([]);
 
     const englishLines = printed({ ...ticket, locale: "en-GB" });
     expect(englishLines).toEqual(expect.arrayContaining(["TOTAL €16.50"]));
     expect(englishLines.filter((entry) => entry.startsWith("Reduction"))).toEqual([]);
+    expect(fromTheBurger(englishLines)).toEqual([
+      "1 Burger (customer) 16.50",
+      "1 Salad (customer) 11.00",
+      "Discount 100% -11.00",
+      "1 Bottle of wine (customer) 22.00",
+      "Discount 100% -22.00",
+      "1 Bottle of wine (customer) 22.00",
+      "Discount 100% -22.00",
+      "TOTAL €16.50",
+      vatHeader(english),
+      "10% 15.00 1.50 16.50",
+    ]);
     expect(joined(englishLines)).toContain(
       `Amount of the correction -€33.00 (reduction -55.00; payment on account ${advanceNumber} no longer taken off +22.00)`,
     );
@@ -482,4 +549,110 @@ describe("a ticket restated with its payment on account backed out", () => {
       ),
     ).toMatchObject({ code: "sale.correction_history_unusable" });
   });
+
+  it("refuses to print a deduction reversed whole by two versions, though the totals agree", async () => {
+    const { saleId } = await exampleTicket();
+    const filed = await giveBackBackingOut(saleId, "55.00", null);
+
+    // A second version filing only the deduction's reversal again, +22.00 at 10%, so the bill's
+    // figures still add up to the 16.50 it restates.
+    const twice = await withTransaction(venue().db, async (tx) => {
+      const [sale] = await tx.select().from(sales).where(eq(sales.id, filed));
+      const [row] = await tx
+        .insert(sales)
+        .values({
+          ...sale!,
+          id: crypto.randomUUID(),
+          invoiceNumber: await allocateInvoiceNumber(tx, sale!.seriesId),
+          restatesSaleId: filed,
+          total: 2200,
+          vatBreakdown: [{ rate: "10.00", base: "20.00", tax: "2.00" }],
+        })
+        .returning();
+      const [reversal] = await tx
+        .select()
+        .from(saleLines)
+        .where(and(eq(saleLines.saleId, filed), eq(saleLines.advanceRole, "deduction")));
+      await tx.insert(saleLines).values({ ...reversal!, id: crypto.randomUUID(), saleId: row!.id });
+      return row!;
+    });
+
+    expect(twice.restatedTotal).toBe(1650);
+    expect(
+      await captureError(() => withTransaction(venue().db, (tx) => readRestatedInvoice(tx, twice))),
+    ).toMatchObject({ code: "sale.correction_history_unusable" });
+  });
+
+  type Reversal = Partial<typeof saleLines.$inferSelect>;
+  it.each<[string, Reversal, Reversal]>([
+    [
+      "at €5.50 and €16.50",
+      { lineGross: 550, lineTotal: 500 },
+      { lineGross: 1650, lineTotal: 1500 },
+    ],
+    ["at gross €5.50 and €16.50, base kept", { lineGross: 550 }, { lineGross: 1650 }],
+    ["at base €5.00 and €15.00, gross kept", { lineTotal: 500 }, { lineTotal: 1500 }],
+    ["one at 21%", { vatRate: 2100 }, {}],
+  ])(
+    "refuses to print two €11.00 deductions stored reversed %s, though the totals agree",
+    async (_, first, second) => {
+      const billId = await seated("Burger", "Salad", "Bottle of wine", "Bottle of wine");
+      await advance(billId, "11.00");
+      await advance(billId, "11.00");
+      await payRest(billId, "49.50");
+      const saleId = await restId(billId);
+      expect(
+        (await linesOf(brandSaleId(saleId)))
+          .filter((line) => line.advanceRole === "deduction")
+          .map((line) => line.lineGross),
+      ).toEqual([-1100, -1100]);
+
+      // Written as the writer would, then stored with the two reversals changed, which it refuses.
+      const rollBack = new Error("roll back");
+      let written: {
+        sale: typeof sales.$inferSelect;
+        lines: (typeof saleLines.$inferSelect)[];
+        opened: typeof invoiceCorrections.$inferSelect;
+      };
+      const error = await captureError(() =>
+        withTransaction(venue().db, async (tx) => {
+          const corrective = await fileBackingOut(tx, saleId, "55.00", null);
+          const [sale] = await tx.select().from(sales).where(eq(sales.id, corrective));
+          const [opened] = await tx
+            .select()
+            .from(invoiceCorrections)
+            .where(eq(invoiceCorrections.correctiveSaleId, corrective));
+          written = {
+            sale: sale!,
+            lines: await tx.select().from(saleLines).where(eq(saleLines.saleId, corrective)),
+            opened: opened!,
+          };
+          throw rollBack;
+        }),
+      );
+      expect(error).toBe(rollBack);
+      const reversals = written!.lines.filter((line) => line.advanceRole === "deduction");
+      expect(reversals.map((line) => [line.lineGross, line.lineTotal])).toEqual([
+        [1100, 1000],
+        [1100, 1000],
+      ]);
+      const stored = new Map([
+        [reversals[0]!.id, first],
+        [reversals[1]!.id, second],
+      ]);
+      await withTransaction(venue().db, async (tx) => {
+        await tx.insert(sales).values(written.sale);
+        await tx
+          .insert(saleLines)
+          .values(written.lines.map((line) => ({ ...line, ...stored.get(line.id) })));
+        await tx.insert(invoiceCorrections).values(written.opened);
+      });
+
+      expect(
+        await captureError(() =>
+          withTransaction(venue().db, (tx) => readRestatedInvoice(tx, written.sale)),
+        ),
+      ).toMatchObject({ code: "sale.correction_history_unusable" });
+    },
+  );
 });
