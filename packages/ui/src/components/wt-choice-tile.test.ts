@@ -375,7 +375,17 @@ function rowParts(tile: Element) {
 
 test("a row-sized action whose hint has no room on the label's line puts the hint under the label at its left edge and centres the icon on the two lines", async () => {
   const tile = await mount(deferredRow);
-  host.style.inlineSize = "300px";
+  host.style.inlineSize = "600px";
+  // Just wide enough for the label on one line, whatever the machine's font, so the hint has no
+  // room.
+  const { button, labelLines: wide } = rowParts(tile);
+  const end = getComputedStyle(button);
+  const room =
+    wide[0]!.right -
+    host.getBoundingClientRect().left +
+    parseFloat(end.paddingInlineEnd) +
+    parseFloat(end.borderInlineEndWidth);
+  host.style.inlineSize = `${Math.ceil(room) + 4}px`;
   await vi.waitFor(() => {
     const { labelLines, hintLines, icon, middle } = rowParts(tile);
     expect(labelLines).toHaveLength(1);
