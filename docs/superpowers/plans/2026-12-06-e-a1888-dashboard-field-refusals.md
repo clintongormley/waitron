@@ -65,8 +65,11 @@ editing Setup. Include scheduled backups, Tax office filters, other card
 machines, appearance, VAT return, My schedule, backups, venue privacy and zone repair in cut 2
 (watcher, 6 December 14:49 CET). At 390 px, if a field can be out of view of its submit button,
 classify the form as long. Record each verdict in the second PR and bring Staff details to Lane P.
-The combined estimate remains 450–650 production and 500–700 test lines changed. Update the
-live guidance in Forms, Conventions, Shared pieces and Modifiers. Preserve dated decisions. Lane B owns
+Cut 2 also covers the Product editor’s Spanish unit abbreviation and the variant row menu’s
+clipped focus ring at 390 px (watcher, 6 December 15:00 CET). Its estimate is 350–500 production
+and 200–330 test lines added or deleted, accepted by the watcher at 15:05 CET. The watcher
+cleared cut 1’s measured size at the same time. Update the live guidance in Forms, Conventions,
+Shared pieces and Modifiers. Preserve dated decisions. Lane B owns
 `.claude/rules/ui.md` (#5286). Lane I owns the Till cleanup and the Forms rule in `DESIGN.md`. The
 watcher assigned the Orders screen to Lane D in [#5362](https://github.com/clintongormley/waitron/pull/5362)
 on 6 December at 14:23 CET.
