@@ -201,6 +201,7 @@ export function floorControls(
   menu: TemplateResult,
   now: number,
   emit: (type: string, detail?: unknown) => void,
+  shortcuts: TemplateResult | typeof nothing = nothing,
 ): TemplateResult {
   const openCounter = (zoneId: string) =>
     shell.counterZones.length === 1 && zoneId === shell.selectedCounterZoneId
@@ -230,7 +231,11 @@ export function floorControls(
   );
   const marks = floorZoneMarks(context?.tables ?? [], tabs, now);
   const select = (zoneId: string | null) => emit("select-floor-zone", zoneId);
-  return html`<div class="floor-controls" ?data-counter-controls=${floor === undefined}>
+  return html`<div
+    class="floor-controls"
+    ?data-counter-controls=${floor === undefined}
+    ?data-wide-floor-controls=${floor?.wideFloor === true}
+  >
     ${
       floor === undefined
         ? floorOtherZone(
@@ -241,10 +246,12 @@ export function floorControls(
             ready.filter(({ id }) => id !== shell.selectedCounterZoneId),
             openCounter,
           )
-        : floor.otherZoneLine(openCounter)
+        : floor.wideFloor
+          ? nothing
+          : floor.otherZoneLine(openCounter)
     }
     ${shell.clockAvailable ? floorBreakStrip(shell.clockState, now, shell.clockBusy, () => emit("clock-action", { action: "break-end" })) : nothing}
-    ${floor?.pagingDots() ?? nothing}
+    ${floor?.pagingDots() ?? nothing}${shortcuts}
     <footer data-floor-bar class="floor-bar" role="presentation">
       ${
         floor === undefined

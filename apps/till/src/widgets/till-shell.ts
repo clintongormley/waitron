@@ -28,6 +28,7 @@ import {
 import { floorBarStyles } from "./floor-bar-styles.js";
 import { floorClockStyles } from "./floor-clock-controls.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
+import { MediaQueryController } from "../state/media-query-controller.js";
 import { PressBuzzController } from "../press-buzz-choice.js";
 import { HelpIdleController } from "../state/help-idle.js";
 import type { FormFactor } from "../layout.js";
@@ -45,7 +46,7 @@ import "@waitron/ui/src/components/wt-help-switch.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
 import "@waitron/ui/src/components/wt-venue-logo.js";
 import "@waitron/ui/src/components/wt-powered-by.js";
-import { PHONE_WIDTH, chooserStyles } from "./chooser-styles.js";
+import { PHONE_WIDTH, POS_WIDE, chooserStyles } from "./chooser-styles.js";
 import { counterHeaderStyles, counterStripItems } from "./counter-header-styles.js";
 import {
   brandMark,
@@ -261,13 +262,10 @@ export class TillShell extends LitElement {
   @queryAssignedElements({ slot: "drill" }) private drillNodes!: HTMLElement[];
 
   @state() private phone = false;
-  @state() private narrowFloor?: boolean;
+  readonly #wideFloor = new MediaQueryController(this, POS_WIDE);
 
   get isNarrowFloor(): boolean {
-    return (
-      this.narrowFloor === true ||
-      (this.formFactor === "phone-portrait" && this.counterZones.length > 0)
-    );
+    return !this.#wideFloor.matches;
   }
 
   #floorControls?: HTMLElement;
@@ -525,7 +523,6 @@ export class TillShell extends LitElement {
             this.#emit("floor-controls-resized", measureFloorControls(this.#floorControls));
             continue;
           }
-          this.narrowFloor = entry.contentRect.width < 800;
           // The bar can move when the shell resizes without changing the bar's height.
           if (this.#floorControls) measureFloorControls(this.#floorControls);
           if (this.formFactor === "till") {
@@ -898,7 +895,6 @@ export class TillShell extends LitElement {
     if (floor) {
       floor.useFloorFooter = !this.#barless();
       floor.wideFloor = !this.isNarrowFloor;
-      floor.wideOverview = this.narrowFloor === false;
     }
     const nameInMore = this.#nameInMore();
     this.#shownName = nameInMore;
@@ -933,21 +929,21 @@ export class TillShell extends LitElement {
       !till &&
       this.barTables.length > 0 &&
       this.drillNodes?.some((node) => node.matches("till-find-bill-screen:not([hidden])"));
-    const wideFloor = bottomFloor !== null && !this.narrowFloor;
-    const brand = till
-      ? counterFooter || wideFloor
+    const wideFloor = bottomFloor !== null && !this.isNarrowFloor;
+    const barSession = wideFloor || counterSession;
+    const brand =
+      counterFooter && till
         ? counterLogo(this.#venueLogo.state, this.legalName, this.counterLogoRoom)
-        : nothing
-      : wideFloor
-        ? brandMark(this.#venueLogo.state, this.legalName)
         : nothing;
+    const floorShortcuts = shortcuts.length
+      ? this.#primaryTabs([], undefined, false, "", shortcuts)
+      : nothing;
     return html`
       <div class="shell">
         ${
-          brand !== nothing || shortcuts.length
+          brand !== nothing || (!wideFloor && floorShortcuts !== nothing)
             ? html`<header class="head" ?data-logo-header=${till}>
-                ${brand}
-                ${shortcuts.length ? this.#primaryTabs([], undefined, false, "", shortcuts) : nothing}
+                ${brand} ${wideFloor ? nothing : floorShortcuts}
               </header>`
             : nothing
         }
@@ -1008,10 +1004,11 @@ export class TillShell extends LitElement {
             ? floorControls(
                 this,
                 bottomFloor ?? undefined,
-                html`${counterSession ? html`${operatorName(this)}${helpSwitch()}` : nothing}
-                ${floorMenu(menus, counterSession)}`,
+                html`${barSession ? html`${this.operatorName ? operatorName(this) : nothing}${helpSwitch()}` : nothing}
+                ${floorMenu(menus, barSession)}`,
                 this.#clock.now,
                 (event, detail) => this.#emit(event, detail),
+                wideFloor ? floorShortcuts : nothing,
               )
             : drillFooter
               ? drillControls(

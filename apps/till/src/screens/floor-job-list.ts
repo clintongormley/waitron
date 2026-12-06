@@ -232,7 +232,7 @@ export function floorJobList(jobs: Jobs, now: number, actions: ListActions): Tem
       <p>${seated}. ${free}.</p>
     </div>`;
   const stations = actions.allZones
-    ? jobs.stations.toSorted(([a], [b]) => a!.since - b!.since)
+    ? [...jobs.stations].sort(([a], [b]) => a!.since - b!.since)
     : jobs.stations;
   return html`<div class="floor-jobs" data-floor-job-list>
     <div class="floor-job-undo">

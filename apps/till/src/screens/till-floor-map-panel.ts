@@ -10,6 +10,7 @@ interface FloorMapPanel {
   onMap: FloorMapTable[];
   unplaced: TableState[];
   activeKey: string | undefined;
+  showMap: boolean;
   transfers: TemplateResult | typeof nothing;
   compact: boolean;
   copy: WtFloorMap["copy"];
@@ -28,6 +29,7 @@ export function floorMapPanel({
   onMap,
   unplaced,
   activeKey,
+  showMap,
   transfers,
   compact,
   copy,
@@ -43,20 +45,24 @@ export function floorMapPanel({
   return html`
     <div class="map">
       ${transfers}
-      <wt-floor-map
-        data-floor-map
-        .tables=${onMap}
-        .fitKey=${activeKey ?? ""}
-        .compact=${compact}
-        .copy=${copy}
-        .reducedMotion=${reducedMotion}
-        .canDrag=${canDrag}
-        .swipeZones=${swipes}
-        @wt-floor-map-page=${onPage}
-        @wt-table-tap=${onTap}
-        @wt-table-details=${onDetails}
-        @wt-table-drag-end=${onDragEnd}
-      ></wt-floor-map>
+      ${
+        showMap
+          ? html`<wt-floor-map
+              data-floor-map
+              .tables=${onMap}
+              .fitKey=${activeKey ?? ""}
+              .compact=${compact}
+              .copy=${copy}
+              .reducedMotion=${reducedMotion}
+              .canDrag=${canDrag}
+              .swipeZones=${swipes}
+              @wt-floor-map-page=${onPage}
+              @wt-table-tap=${onTap}
+              @wt-table-details=${onDetails}
+              @wt-table-drag-end=${onDragEnd}
+            ></wt-floor-map>`
+          : nothing
+      }
       ${tray(unplaced, drawTrayItem)}
     </div>
   `;

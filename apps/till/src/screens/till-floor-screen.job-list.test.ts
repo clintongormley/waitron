@@ -33,7 +33,7 @@ const ready: TableSignal = {
   ],
 };
 
-it("shows the incoming transfer on the phone Map and once after collection in All zones", async () => {
+it("shows the transfer once above the narrow map or in the jobs list", async () => {
   await pageAt(390, 844);
   const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
     zones: [
@@ -83,6 +83,11 @@ it("shows the incoming transfer on the phone Map and once after collection in Al
   expect(root.querySelector('[data-job="ready"]')!.compareDocumentPosition(job.element())).toBe(
     Node.DOCUMENT_POSITION_FOLLOWING,
   );
+  await page.viewport(844, 390);
+  Object.assign(el, { allZones: false, wideFloor: true });
+  await expect.element(job, { timeout: 2000 }).toBeVisible();
+  expect(job.all()).toHaveLength(1);
+  expect(job.element().closest("[data-floor-job-list]")).not.toBeNull();
 });
 
 it("ticks a transfer's wait even when there are no table jobs", async () => {
@@ -150,7 +155,7 @@ it("groups All zones collection by station, most urgent first, without repeating
     ],
     useFloorFooter: true,
     allZones: true,
-    wideOverview: true,
+    wideFloor: true,
     tablesAnswered: true,
     counterReady: [{ id: "counter", name: "Counter", words: "1 order ready" }],
     incomingTransfers: [pendingTransfer],
@@ -182,6 +187,41 @@ it("groups All zones collection by station, most urgent first, without repeating
   expect(undo.all()).toHaveLength(1);
   await undo.click();
   expect(unmarkServed).toHaveBeenCalledOnce();
+});
+
+it("opens another room’s joined table from an All zones job", async () => {
+  const joined = (id: string, label: string, x: number) =>
+    table({
+      id,
+      label,
+      zoneId: "z2",
+      ...(x === 0 ? { nextReservation: { time: "21:30" } } : {}),
+      today: {
+        placement: { x, y: 0, width: 2, height: 2, shape: "rect", rotation: 0 },
+        seats: 2,
+        fixed: false,
+        takenOff: false,
+        joinId: "join-terrace",
+        joinSeats: 4,
+        zoneRevision: 0,
+      },
+    });
+  const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
+    zones: [zone, { ...zone, id: "z2", name: "Terrace" }],
+    selectedZoneId: zone.id,
+    tables: [table(), joined("t7", "7", 0), joined("t8", "8", 3)],
+    tablesAnswered: true,
+    useFloorFooter: true,
+    wideFloor: true,
+    allZones: true,
+    canChangeToday: true,
+    now,
+  });
+  const root = el.shadowRoot!;
+  await userEvent.click(root.querySelector('[data-job-table="t7"] button')!);
+  const seat = root.querySelector("till-seat-dialog")!;
+  expect(seat.tableLabel).toBe("7+8");
+  expect(seat.room).toBe("Terrace");
 });
 
 it.each([true, false])(

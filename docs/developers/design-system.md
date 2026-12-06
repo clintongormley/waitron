@@ -7802,12 +7802,15 @@ it shows and where it starts.
 These choices stay with the device and profile
 across operators and restarts. A display choice grants no permission.
 
-Floor and Counter share the chooser and **More** at the bottom at every width. Floor also has a
-**Map** or **List** switch when a single room is selected. A till on Counter shows its venue logo
-above the orders when one is set. The current counter is named in the zone chooser, which lists the shown rooms and
-counters, marks the active zone and lets staff switch to **All zones**. From a window width of 800 CSS
-px, the chooser takes about 340 px at the start of the bar and the other buttons stay at the end.
-An urgent job in another zone can appear above the bar. A handheld opens on its **Opens first**
+Floor and Counter share the chooser and **More** at the bottom at every width. Below 800 CSS px,
+Floor has a **Map** or **List** switch when a single room is selected. At 800 CSS px and above,
+Floor has the selected room's map beside its jobs, with the zone, operator, Help and **More** in the
+bottom bar. **All zones** keeps one selectable map per room alongside the combined jobs. The jobs
+column scrolls independently and carries the other-zone cue on a selected room. On narrow Floor
+that cue stays above the bottom bar. A till on Counter shows its venue logo above the orders when
+one is set. The current counter is named in the zone chooser, which lists the shown rooms and
+counters, marks the active zone and lets staff switch to **All zones**. From 800 CSS px the chooser
+takes about 340 px at the start of the bar and the other buttons stay at the end. A handheld opens on its **Opens first**
 zone once a choice is saved, or restores a Counter address that names a selected counter. If the
 choice read fails at sign-in, Floor shows the existing notice and the app waits for a successful
 read before offering Counter.

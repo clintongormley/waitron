@@ -10,12 +10,21 @@ export const tillFloorScreenStyles = css`
     min-height: 100%;
   }
 
+  :host([data-wide-floor]) {
+    block-size: 100%;
+    min-block-size: 0;
+  }
+
   .screen {
     display: flex;
     flex: 1;
     flex-direction: column;
     gap: var(--wt-space-4);
     padding: var(--wt-space-4);
+  }
+
+  :host([data-wide-floor]) .screen {
+    min-block-size: 0;
   }
 
   @media ${unsafeCSS(PHONE_WIDTH)} {

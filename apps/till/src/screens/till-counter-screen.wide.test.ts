@@ -175,6 +175,14 @@ function oneAtATime(el: TillCounterScreen): boolean {
 }
 
 describe("Counter changes layout with the window", () => {
+  it("keeps the same surface below the last menu tile on a wide window", async () => {
+    const { el } = await inCounterShell(1280, 800);
+    expect(sideBySide(el)).toBe(true);
+    expect(getComputedStyle(menuCell(el)).backgroundColor).toBe(
+      getComputedStyle(basketCell(el)).backgroundColor,
+    );
+  });
+
   // Both ways up: upright, the bar under the Counter has already taken the shell's body to the
   // window's sides.
   it.each([[700, 900]])("at a %i × %i window shows Menu and its sheet", async (width, height) => {

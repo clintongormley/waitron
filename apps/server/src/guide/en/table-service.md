@@ -1193,8 +1193,8 @@ Add a name if you want it to appear on Floor and on the order. Tap **Seat 3 gues
 of three. The order opens with its menu.
 Tap a seated table to open its order or a table that needs clearing to mark it cleared.
 
-On a narrow screen, open **List** to see the room's jobs. **To collect** groups the tables by prep
-station and puts the longest wait first. When you've served all the table's ready dishes, tap
+On a wide screen, you can see the room's jobs beside its map. On a narrow screen, open **List**
+to see them. **To collect** groups the tables by prep station and puts the longest wait first in each group. When you've served all the table's ready dishes, tap
 **Collected** on any row that offers it. One tap marks those dishes collected across all stations.
 Tap **Undo** if you pressed it by mistake. Tap the row to open the table.
 In **Other jobs**, check the course and dish count on the row, then tap **Fire** to send those
@@ -1202,21 +1202,21 @@ dishes. Answer the allergy prompt if one appears. Tap **Pay** to open payment fo
 still owing. Tap the rest of a row to open the table, or a count with an arrow to find a seated or
 free table.
 
-Tap an **Accept transfer** row to review the request. On the map it appears above the tables.
-In the list, find it under **Other jobs**.
+Tap an **Accept transfer** row to review the request. Find it under **Other jobs** or above the
+map if you are using **Map** on a narrow screen.
 
-If you cover several rooms, choose **All zones** in the zone menu. On a wide screen, tap a room's
-map to open the room, or work through its jobs beside the maps. Tap **List** for the full-width list
-and **Map** to bring back the maps. On a narrow screen, **All zones** opens the list.
-Tap a table's job to open the table, then return to **Floor** to pick up where you left off.
+If you cover several rooms, choose **All zones** in the zone menu. Collect jobs are grouped by
+prep station across rooms, starting with the station whose food has waited longest. On a wide
+screen, you can tap a room's map to open that room. Tap a table's job to open the table, then return
+to **Floor** to pick up where you left off.
 On a till that serves Counter, tap a ready Counter row to open its queue. When you’re looking at one
-room, tap the job above the bottom bar to go to the zone that needs you next.
+room, tap the job at the top of the jobs column, or above the bottom bar on a narrow screen, to go
+to the zone that needs you next.
 
-Tap **List** or **Map** at the bottom to change the view. The device keeps your choice for each zone, so the zone opens the same way
-next time, and switching one zone leaves the others as they were. A zone you have not switched
-opens as a map when it has tables placed on its plan, and as a list when it has none. If the tables are
-too close together to tap on the map, switch that zone to **List**. When the map shows **Drag to see
-more tables**, drag the map to bring the rest into view.
+On a narrow screen, tap **List** or **Map** at the bottom to change the view. The device keeps
+your choice for each zone. A zone you have not switched opens as a map when tables are placed on
+its plan and as a list when it has none. When the map shows **Drag to see more tables**, drag it to
+bring the rest into view.
 Tap the zone name at the bottom and look for the check beside your current zone. Tap another
 zone to switch, or use Up and Down and press Enter. Tap **More** (☰) for your clock actions.
 Open **Bills and cash** to find a bill or see transfers. Choose **Start break** below your name.

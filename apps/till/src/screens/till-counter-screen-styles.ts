@@ -153,6 +153,7 @@ export const counterScreenStyles = [
       margin-inline-end: calc(-1 * var(--wt-screen-edge, 0px));
     }
     :host([wide]) .menu-cell {
+      background: var(--wt-color-surface);
       padding-inline: var(--wt-space-4);
     }
     /* What the held grid covers must not show through the menu. */
