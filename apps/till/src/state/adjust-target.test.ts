@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { TabLine } from "../api/kitchen-api.js";
 import { grossLockedLines } from "@waitron/menu/src/pricing.js";
-import { lineAdjustTarget, listedGross, rowAdjustTarget, tabLineGross } from "./adjust-target.js";
+import {
+  cancelPrice,
+  lineAdjustTarget,
+  listedGross,
+  rowAdjustTarget,
+  tabLineGross,
+} from "./adjust-target.js";
 
 function line(over: Partial<TabLine>): TabLine {
   return {
@@ -120,6 +126,25 @@ describe("lineAdjustTarget", () => {
     const dish = line({ ...sent, state: "queued" });
     const chips = { ...olives, ...sent, state: "preparing" as const };
     expect(lineAdjustTarget(dish, [dish, chips], "Pizza").started).toBe(true);
+  });
+});
+
+describe("cancelPrice", () => {
+  it("prices an extra by its pricing unit, as the box does", () => {
+    const pizza = line({});
+    const oil = line({
+      id: "line-2",
+      lineNo: 2,
+      parentLineNo: 1,
+      unitPrecision: 3,
+      unitPriceGross: "1.50",
+      quantity: "0.150",
+      priceQuantity: "0.050",
+    });
+    expect(cancelPrice([pizza], [pizza, oil])).toEqual({
+      totals: { "line-1": "13.50" },
+      quantity: "1.000",
+    });
   });
 });
 

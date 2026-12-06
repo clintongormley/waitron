@@ -235,7 +235,7 @@ export interface CancelAnswerFacts extends CancelFacts {
   preparationStarted: boolean;
   price: CancelPrice | undefined;
   /** The bill's held discounts. */
-  discounts: readonly Pick<PendingDiscountView, "target" | "percentBp">[];
+  discounts: readonly Pick<PendingDiscountView, "target">[];
   setMenuDishes: ReadonlyMap<string, unknown>;
 }
 
@@ -368,7 +368,7 @@ function billLoses(facts: CancelAnswerFacts, quantity: string): Decimal | undefi
       ids.map((id) => ({ id })),
       facts.setMenuDishes,
     ) ||
-    facts.discounts.some(({ target, percentBp }) => target.kind === "bill" && percentBp !== null)
+    facts.discounts.some(({ target }) => target.kind === "bill")
   )
     return undefined;
   const totalOf = (id: string) => price.totals[id];

@@ -542,11 +542,11 @@ describe("what the bill loses", () => {
     ];
     expect(amount({ discounts }, "3")).toBeUndefined();
   });
-  it("a whole-bill fixed-amount discount leaves the amount", () => {
+  it("a bill with a whole-bill fixed-amount discount has no amount", () => {
     const discounts: Pick<PendingDiscountView, "target" | "percentBp">[] = [
       { target: { kind: "bill" }, percentBp: null },
     ];
-    expect(amount({ discounts }, "3")).toBe("€10.00");
+    expect(amount({ discounts }, "3")).toBeUndefined();
   });
   it("no price known, no amount", () => {
     expect(amount({ price: undefined }, "3")).toBeUndefined();

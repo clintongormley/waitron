@@ -5,6 +5,7 @@ import {
   decimal,
   divideDecimal,
   grossOf,
+  multiplyDecimal,
   sumDecimals,
   toScale,
 } from "@waitron/shared";
@@ -100,11 +101,18 @@ export function lineAdjustTarget(
   };
 }
 
-/** What the bill holds for a dish or a row of portions (`dishes`), each with its extras. */
+/** What the bill holds for a dish or a row of portions (`dishes`), each with its extras, each line
+ * priced per its `priceQuantity` as the box prices it. */
 export function cancelPrice(dishes: readonly TabLine[], lines: readonly TabLine[]): CancelPrice {
+  const gross = (line: TabLine) =>
+    divideDecimal(
+      multiplyDecimal(decimal(line.unitPriceGross), decimal(line.quantity)),
+      decimal(line.priceQuantity ?? "1"),
+      MONEY_SCALE,
+    );
   return {
     totals: Object.fromEntries(
-      dishes.map((dish) => [dish.id, lineAdjustTarget(dish, lines, "").total]),
+      dishes.map((dish) => [dish.id, lineAdjustTarget(dish, lines, "", gross).total]),
     ),
     quantity: dishes.length > 1 ? String(dishes.length) : dishes[0]!.quantity,
   };
