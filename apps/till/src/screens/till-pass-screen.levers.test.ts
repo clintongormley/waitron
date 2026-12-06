@@ -4,7 +4,6 @@ import { setHelpMode } from "@waitron/ui";
 import type { WtHelpTooltip } from "@waitron/ui";
 import { codeMessage } from "../i18n/codes.js";
 import { helpBadgeLabel, helpEn, helpEs, helpText } from "../i18n/help-strings.js";
-import { en, es } from "../i18n/strings.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import type { TillPassBoard } from "../widgets/pass-board.js";
@@ -508,25 +507,12 @@ describe("A773 pass screen: levers", () => {
     expect(badges(el)).toEqual([]);
   });
 
-  it("the More menu's Pass help describes the new board, in both languages", () => {
-    expect(helpEn["help.more.pass"]).toBe(
-      "Opens the pass: a card for each order from a table or the counter, in columns from To fire to Ready.",
-    );
-    expect(helpEs["help.more.pass"]).toContain(es["pass.column.to_fire"]);
-    expect(helpEs["help.more.pass"]).toContain(es["pass.column.ready"]);
-    expect(helpEn["help.more.pass"]).toContain(en["pass.column.to_fire"]);
-    expect(helpEn["help.more.pass"]).toContain(en["pass.column.ready"]);
-  });
-
   it("the pass's help texts read the words posted to the owner on 2026-11-03, in both languages", () => {
     expect(helpEn["help.pass.card"]).toBe(
       "Each card is an order from a table or the counter. Fire, where it shows, sends the card's dishes marked Waiting for the pass to their stations to be cooked. A dashed card is held: the waiter hasn't asked for it yet. A card's left edge changes colour, then turns red, the longer its dishes wait.",
     );
     expect(helpEs["help.pass.card"]).toBe(
       "Cada tarjeta es un pedido de una mesa o del mostrador. Marchar, donde aparece, manda a sus estaciones los platos de la tarjeta que dicen Esperando al pase, para que los preparen. Una tarjeta con borde discontinuo está en espera: el camarero aún no la ha pedido. El borde izquierdo de una tarjeta cambia de color y luego pasa a rojo cuanto más esperan sus platos.",
-    );
-    expect(helpEs["help.more.pass"]).toBe(
-      "Abre el pase: una tarjeta por cada pedido de una mesa o del mostrador, en columnas de Por marchar a Listo.",
     );
     expect(helpEn["help.pass.ready"]).toBe(
       "Marks the food on this card ready at every station, including dishes this screen doesn't show. Dishes not yet sent to cook stay as they are.",

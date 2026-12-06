@@ -480,7 +480,6 @@ export const en = {
   "counter.floor_empty": "No open orders",
   "counter.floor_parked": "parked",
   "counter.floor_back": "Back to Counter",
-  "shell.testing": "Testing",
   "shell.language": "Language",
   "shell.more_transfers": "More, {n} transfers pending",
   "shell.more_transfers_one": "More, 1 transfer pending",
@@ -2161,7 +2160,6 @@ export const en = {
   "drawer_entry.reused": "This entry was already submitted with different details.",
   "drawer_entry.permission":
     "Recording cash in this drawer requires the Open cash drawers permission.",
-  "drawer_close.title": "Close drawer",
   "drawer_close.heading": "Close the drawer",
   "drawer_close.permission": "Closing this drawer requires the Open cash drawers permission.",
   "drawer_close.use_key": "Open the drawer with the key.",
@@ -3460,7 +3458,6 @@ export const es: Record<StringKey, string> = {
   "counter.floor_empty": "No hay pedidos abiertos",
   "counter.floor_parked": "aparcado",
   "counter.floor_back": "Volver al mostrador",
-  "shell.testing": "Pruebas",
   "shell.language": "Idioma",
   "shell.more_transfers": "Más, traspasos pendientes: {n}",
   "shell.more_transfers_one": "Más, traspasos pendientes: 1",
@@ -5124,7 +5121,6 @@ export const es: Record<StringKey, string> = {
   "drawer_entry.reused": "Este movimiento ya se envió con otros datos.",
   "drawer_entry.permission":
     "Registrar movimientos en este cajón requiere el permiso Abrir cajones.",
-  "drawer_close.title": "Cerrar cajón",
   "drawer_close.heading": "Cerrar cajón",
   "drawer_close.permission": "Cerrar este cajón requiere el permiso Abrir cajones.",
   "drawer_close.use_key": "Abre el cajón con la llave.",

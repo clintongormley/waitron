@@ -10,6 +10,7 @@ import {
   distance,
   draftServer,
   mountWidget,
+  openTillMore,
   pageAt,
   paintedAt,
   resetPage,
@@ -1497,13 +1498,12 @@ it("opens Equipment from Counter More and device zones from its chooser", async 
   );
 });
 it.each(["button", "backdrop"])(
-  "closes Settings via the %s without changing the basket",
+  "closes Settings via the %s and leaves the zone recovery actions available",
   async (via) => {
-    const { el } = await mount(selection(["bar", "room"], "bar"));
-    const store = counter(el)!.store;
-    store.addProduct(counter(el)!.products[0]!, "1");
-    shell(el).dispatchEvent(new CustomEvent("open-settings", { bubbles: true, composed: true }));
-    await el.updateComplete;
+    const { el } = await mount({ ...selection([], null), zones: [] });
+    await userEvent.click(
+      el.shadowRoot!.querySelector<HTMLElement>("[data-open-device-settings]")!,
+    );
     const settings = page.getByRole("dialog", { name: "Settings" });
     const native = settings.element();
     const closed = new Promise((resolve) =>
@@ -1525,25 +1525,23 @@ it.each(["button", "backdrop"])(
     await closed;
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector("[data-settings-zones]")).toBeNull();
-    expect(counter(el)!.store).toBe(store);
-    expect(store.lines).toHaveLength(1);
+    expect(el.shadowRoot!.querySelector("[data-retry-device-zones]")).not.toBeNull();
   },
 );
 
-it("opens Equipment from Settings without replacing the basket when its read fails", async () => {
+it("opens Equipment from More without replacing the basket when its read fails", async () => {
   const { el, api } = await mount(selection(["bar", "room"], "bar"), {
     getDeviceEquipment: vi.fn().mockRejectedValue(new TypeError("offline")),
   });
   const store = counter(el)!.store;
   store.addProduct(counter(el)!.products[0]!, "1");
   const id = store.id;
-  shell(el).dispatchEvent(new CustomEvent("open-settings", { bubbles: true, composed: true }));
-  await el.updateComplete;
-  await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-settings-equipment]")!);
+  const menu = await openTillMore(shell(el), "phone");
+  await page.getByRole("button", { name: t("equipment.open"), exact: true }).click();
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("till-equipment-dialog")?.open).toBe(true),
   );
-  expect(el.shadowRoot!.querySelector("[data-settings-equipment]")).toBeNull();
+  expect(menu.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(false);
   expect(store.id).toBe(id);
   expect(
     store.lines.map((line) => [line.product.productId, line.quantity, line.product.unitPrice]),
@@ -2762,7 +2760,9 @@ describe("a handheld's zones", () => {
       await vi.waitFor(() =>
         expect(api.getDeviceZones).toHaveBeenCalledTimes(readsBeforeRetry + 1),
       );
-      await retry.click();
+      const button = el.shadowRoot!.querySelector("wt-button[data-retry-device-zones]")!;
+      expect(button.loading).toBe(true);
+      button.click();
       expect(api.getDeviceZones).toHaveBeenCalledTimes(readsBeforeRetry + 1);
       finishRead(chosen);
       await vi.waitFor(() => expect(floor(el)?.zones.map((zone) => zone.id)).toEqual(["garden"]));

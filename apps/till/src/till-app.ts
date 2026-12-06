@@ -207,7 +207,7 @@ import { TillOwnTime } from "./screens/till-own-time.js";
 import { StationChoices } from "./screens/station-choices.js";
 import { TableAllergy } from "./screens/table-allergy.js";
 import { HeldOrderMove } from "./screens/held-order-move.js";
-import { DeviceSettings, zoneRetryButton } from "./screens/till-device-settings.js";
+import { DeviceSettings, zoneReadNotice, zoneRetryButton } from "./screens/till-device-settings.js";
 import { ManualDrawer } from "./screens/till-manual-drawer.js";
 import { CounterKitchenNote } from "./screens/counter-kitchen-note.js";
 import { PartyKitchenNote } from "./screens/till-party-kitchen-note.js";
@@ -2211,6 +2211,7 @@ export class TillApp extends LitElement {
    * blame the profile. */
   @state() private deviceZonesUnread = false;
   @state() private deviceZonesRetrying = false;
+  @state() private deviceZoneRecoveryBusy = false;
   #pendingDeviceZoneSelection: DeviceZoneSelection | null = null;
   #pendingDeviceZoneSetup?: { till: TillInfo; asked: number };
   #pendingDeviceZoneSetupRead = false;
@@ -14652,6 +14653,11 @@ export class TillApp extends LitElement {
     );
   }
 
+  #retryLiveDeviceZones = (): void => {
+    this.deviceZoneRecoveryBusy = true;
+    void this.#menuPoll.refreshContext().finally(() => (this.deviceZoneRecoveryBusy = false));
+  };
+
   #activeTabBody(openingScreen?: BuiltInScreen): TemplateResult | typeof nothing {
     const tab = this.#activeTab();
     const handheld = this.#handheld();
@@ -15346,7 +15352,6 @@ export class TillApp extends LitElement {
           this.#showDrawerDialog("cash", event.detail.opener)}
         @open-waiter-float=${(event: CustomEvent<WaiterFloatIntent>) =>
           this.#showDrawerDialog("cash", event.detail.opener, event.detail)}
-        @open-settings=${() => (this.deviceSettingsOpen = true)}
         @open-device-zones=${() => this.#deviceSettings.openZones()}
         @open-profile=${() => void this.#deviceSettings.openProfile()}
         @logout=${() => this.#requestLeave(() => this.#onLogout(), "signout")}
@@ -15380,16 +15385,15 @@ export class TillApp extends LitElement {
         ${this.errorKey ? errorLine(this.errorKey) : nothing}
         ${
           this.deviceZonesNotice && !this.#unreadFloorWithoutTables()
-            ? html`<div class="zone-recovery-actions">
-                <p role="status">${this.deviceZonesNotice}</p>
-                ${
-                  this.deviceZonesUnread &&
-                  this.#activeTab() === "floor" &&
-                  this.drill === undefined
-                    ? zoneRetryButton(() => this.#menuPoll.refreshContext())
-                    : nothing
-                }
-              </div>`
+            ? zoneReadNotice(
+                this.deviceZonesNotice,
+                this.deviceZonesUnread &&
+                  this.drill === undefined &&
+                  ["floor", "counter"].includes(this.#activeTab() ?? "")
+                  ? this.#retryLiveDeviceZones
+                  : undefined,
+                this.deviceZoneRecoveryBusy,
+              )
             : nothing
         }
         ${this.#pendingZoneLine()}

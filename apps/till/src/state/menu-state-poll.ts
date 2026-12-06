@@ -60,6 +60,11 @@ export interface MenuStatePollOptions {
   onTick?(signal: AbortSignal): void | Promise<void>;
 }
 
+interface ContextRead {
+  controller: AbortController;
+  done: PromiseWithResolvers<void>;
+}
+
 /**
  * Reads each zone's live menu versions, and what cannot be sold now, every {@link POLL_MS},
  * between {@link start} and {@link stop}. A `session.required` answer stops it as a sign-out does.
@@ -69,7 +74,7 @@ export class MenuStatePoll {
   readonly #options: MenuStatePollOptions;
   #timer?: { stop(): void };
   readonly #reads = new Set<AbortController>();
-  #tickRead?: AbortController;
+  #tickRead?: ContextRead;
   #requested = 0;
   /** Per zone, the newest request whose answer has been reported. */
   readonly #applied = new Map<string, number>();
@@ -103,37 +108,42 @@ export class MenuStatePoll {
     this.#reads.clear();
   }
 
-  refreshContext(): void {
-    if (this.running && this.#options.onTick && !this.#tickRead) void this.#readTick();
+  refreshContext(): Promise<void> {
+    if (!this.running || !this.#options.onTick) return Promise.resolve();
+    if (this.#tickRead) return this.#tickRead.done.promise;
+    const read = { controller: new AbortController(), done: Promise.withResolvers<void>() };
+    this.#tickRead = read;
+    void this.#readTick(read);
+    return read.done.promise;
   }
 
   #tick(): void {
-    this.refreshContext();
+    void this.refreshContext();
     for (const zoneId of this.#options.zones()) void this.#readZone(zoneId, ++this.#requested);
   }
 
-  async #readTick(): Promise<void> {
-    const read = new AbortController();
+  async #readTick(read: ContextRead): Promise<void> {
+    const { controller, done } = read;
     const release = () => {
       clearTimeout(limit);
-      this.#reads.delete(read);
+      this.#reads.delete(controller);
       if (this.#tickRead === read) this.#tickRead = undefined;
+      done.resolve();
     };
-    const limit = setTimeout(() => read.abort(), READ_LIMIT_MS);
-    read.signal.addEventListener("abort", release, { once: true });
-    this.#tickRead = read;
-    this.#reads.add(read);
+    const limit = setTimeout(() => controller.abort(), READ_LIMIT_MS);
+    controller.signal.addEventListener("abort", release, { once: true });
+    this.#reads.add(controller);
     try {
-      await this.#options.onTick!(read.signal);
+      await this.#options.onTick!(controller.signal);
     } catch (error) {
       if (
-        !read.signal.aborted &&
+        !controller.signal.aborted &&
         this.#tickRead === read &&
         (error as { code?: string } | undefined)?.code === "session.required"
       )
         this.stop();
     } finally {
-      read.signal.removeEventListener("abort", release);
+      controller.signal.removeEventListener("abort", release);
       release();
     }
   }

@@ -1377,7 +1377,7 @@ describe("an open table's order", () => {
     expect(screen.selectedMenuId).toBe("almuerzo");
   });
 
-  it("waits for Settings to close before asking to refresh a table draft", async () => {
+  it("waits for dish information to close before asking to refresh a table draft", async () => {
     let current = runningTable();
     const el = await openRememberedTable(() => current);
     api.menuState.mockImplementation(async (zoneId: string) =>
@@ -1401,10 +1401,13 @@ describe("an open table's order", () => {
       >("till-menu-browser")!;
     browser.store.addProduct(menuOfferToTillProduct(offer(BREAKFAST), "v1"), "1");
     await flush(el);
-    emit(el.shadowRoot!.querySelector("till-shell")!, "open-settings");
+    const dish = browser.shadowRoot!.querySelector<HTMLElement>('[data-kind="product"]')!;
+    expect(dish).not.toBeNull();
+    dish.dispatchEvent(new KeyboardEvent("keydown", { key: "F10", shiftKey: true, bubbles: true }));
     await flush(el);
-    const settings = el.shadowRoot!.querySelector<import("@waitron/ui").WtDialog>("wt-dialog")!;
-    expect(settings.open).toBe(true);
+    const info = browser.shadowRoot!.querySelector("till-product-info")!;
+    const dialog = info.shadowRoot!.querySelector("wt-dialog")!;
+    expect(dialog.open).toBe(true);
     current = {
       ...runningTable(),
       menus: DINING_ROOM_OFFERS.menus.map((menu) => ({ ...menu, versionId: "v2" })),
@@ -1412,11 +1415,10 @@ describe("an open table's order", () => {
     };
     await poll(el);
     expect(el.shadowRoot!.querySelector("till-basket-refresh-dialog")).toBeNull();
-    const closed = new Promise<void>((resolve) =>
-      settings.addEventListener("wt-close", () => resolve(), { once: true }),
+    await userEvent.click(info.shadowRoot!.querySelector<HTMLElement>("[data-close]")!);
+    await vi.waitFor(() =>
+      expect(browser.shadowRoot!.querySelector("till-product-info")).toBeNull(),
     );
-    await settings.requestClose("cancel");
-    await closed;
     await poll(el);
     expect(el.shadowRoot!.querySelector("till-basket-refresh-dialog")).not.toBeNull();
     expect(browser.store.lines.map((line) => [line.quantity, line.product.unitPrice])).toEqual([

@@ -32,16 +32,10 @@ export const helpEn = {
     "Send sends every new dish that can go; a held course waits at the station until it is fired. Hold a dish to choose some, then send just those now, move them or remove them.",
   "help.more.profile":
     "Switches this device to another profile it is approved for. Park or clear the order in progress first.",
-  "help.more.settings":
-    "Opens this device's equipment and the zones it shows. In the zones, choose which ones appear on this device and which opens first.",
-  "help.more.zones":
-    "Chooses which of this profile's zones this device shows, and which opens first.",
   "help.more.equipment":
     "Chooses what this device prints receipts, payment slips and invoices on, which card reader it uses and which cash drawer it opens. Pick each from the list; a printer or card reader can also be scanned by its label.",
   "help.more.transfers":
     "Asks another department to take over the current tab, and shows the tabs other departments send you to accept or decline. Your department stays responsible for a tab until the other accepts it.",
-  "help.more.pass":
-    "Opens the pass: a card for each order from a table or the counter, in columns from To fire to Ready.",
   "help.kitchen.card":
     "Each card is an order from a table or the counter. Tap a dish to move it on a step, or the card's heading to move the whole card to the next column. Tap a Ready dish to put it back to Preparing. On a Whole ticket card, the dishes move together. A dashed card is held: it hasn't been sent to cook yet. Cards turn amber, then red, the longer they wait.",
   "help.kitchen.cards_part": "Cards",
@@ -89,16 +83,10 @@ export const helpEs: Record<HelpKey, string> = {
     "Enviar envía todos los platos nuevos que pueden salir; los de un orden del plato en espera quedan en la estación hasta que se marcha. Mantén pulsado un plato para elegir algunos y luego envía solo esos ya, muévelos o quítalos.",
   "help.more.profile":
     "Cambia este dispositivo a otro perfil para el que está aprobado. Antes, aparca o vacía el pedido en curso.",
-  "help.more.settings":
-    "Abre el equipo de este dispositivo y las zonas que muestra. En las zonas, elige cuáles aparecen en este dispositivo y cuál se abre primero.",
-  "help.more.zones":
-    "Elige qué zonas de este perfil muestra este dispositivo y cuál se abre primero.",
   "help.more.equipment":
     "Elige dónde imprime este dispositivo los tickets, los justificantes de pago y las facturas, qué lector de tarjetas usa y qué cajón abre. Elige cada uno de la lista; una impresora o un lector de tarjetas también se puede escanear por su etiqueta.",
   "help.more.transfers":
     "Pide a otro departamento que se haga cargo de la cuenta actual y muestra las cuentas que otros departamentos te envían para aceptarlas o rechazarlas. Tu departamento sigue siendo responsable hasta que el otro la acepte.",
-  "help.more.pass":
-    "Abre el pase: una tarjeta por cada pedido de una mesa o del mostrador, en columnas de Por marchar a Listo.",
   "help.kitchen.card":
     "Cada tarjeta es un pedido de una mesa o del mostrador. Toca un plato para avanzarlo un paso, o la cabecera de la tarjeta para pasar toda la tarjeta a la siguiente columna. Toca un plato Listo para devolverlo a Preparando. En una tarjeta de Toda la comanda, los platos avanzan juntos. Una tarjeta con borde discontinuo está en espera: aún no se ha mandado a preparar. Las tarjetas pasan a ámbar y luego a rojo cuanto más esperan.",
   "help.kitchen.cards_part": "Tarjetas",

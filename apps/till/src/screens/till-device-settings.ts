@@ -9,10 +9,21 @@ import { lostNothing } from "../state/refusal-errors.js";
 import type { DeviceZonesRefusal } from "../widgets/device-zones-dialog.js";
 import type { ProfileNotice } from "../widgets/profile-dialog.js";
 
-export function zoneRetryButton(retry: () => void): TemplateResult {
-  return html`<wt-button data-retry-device-zones variant="secondary" @click=${retry}
+export function zoneRetryButton(retry: () => void, loading = false): TemplateResult {
+  return html`<wt-button
+    data-retry-device-zones
+    variant="secondary"
+    .loading=${loading}
+    @click=${retry}
     >${t("find_page.retry")}</wt-button
   >`;
+}
+
+export function zoneReadNotice(message: string, retry: (() => void) | undefined, loading: boolean) {
+  return html`<div class="zone-recovery-actions">
+    <p role="status">${message}</p>
+    ${retry === undefined ? nothing : zoneRetryButton(retry, loading)}
+  </div>`;
 }
 
 interface DeviceSettingsCallbacks {

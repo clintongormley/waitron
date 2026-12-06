@@ -32,7 +32,7 @@ export const tillShellStyles = css`
   .head > wt-venue-logo {
     flex: none;
   }
-  /* Kept in the page so it keeps its loaded image and its own retry while it has no room. */
+  /* Keep its load and retry running while the header is collapsed. */
   .head > wt-venue-logo.counter-logo:not([data-room]) {
     position: absolute;
     visibility: hidden;

@@ -95,6 +95,23 @@ describe("MenuStatePoll", () => {
     await settle();
   });
 
+  it("joins the ongoing context read until it answers or the session stops", async () => {
+    const onTick = vi.fn(() => new Promise<void>(() => {}));
+    const poll = new MenuStatePoll({ read: vi.fn(), zones: () => [], onState: vi.fn(), onTick });
+    await poll.refreshContext();
+    expect(onTick).not.toHaveBeenCalled();
+    poll.start();
+    vi.advanceTimersByTime(15_000);
+    const pending = poll.refreshContext();
+    expect(pending).toBeInstanceOf(Promise);
+    expect(poll.refreshContext()).toBe(pending);
+    expect(onTick).toHaveBeenCalledOnce();
+    poll.stop();
+    await pending;
+    await poll.refreshContext();
+    expect(onTick).toHaveBeenCalledOnce();
+  });
+
   it("cancels an extra read after 25 seconds and starts a replacement on the next tick", async () => {
     const signals: AbortSignal[] = [];
     const onTick = vi.fn((signal: AbortSignal) => {
