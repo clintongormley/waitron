@@ -6885,9 +6885,9 @@ describe("the floor plan editor inside the real page", () => {
       expect(el.shadowRoot!.querySelector("dashboard-overview-screen")).not.toBeNull();
       const body = el.shadowRoot!.querySelector<HTMLElement>(".body")!;
       const style = getComputedStyle(body);
-      expect(body.getBoundingClientRect().left + Number.parseFloat(style.paddingLeft)).toBe(8);
+      expect(body.getBoundingClientRect().left + Number.parseFloat(style.paddingLeft)).toBe(12);
       expect(body.getBoundingClientRect().right - Number.parseFloat(style.paddingRight)).toBe(
-        window.innerWidth - 8,
+        window.innerWidth - 12,
       );
     } finally {
       await unmount();

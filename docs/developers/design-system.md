@@ -6066,7 +6066,7 @@ dish page crop together, with Cancel on the left and Reset and Done on the right
 ### Spacing rhythm
 
 At the dashboard’s drawer breakpoint (`48rem` and below), remove the outer page frame and use
-`--wt-space-2` for the content column’s inline gutters, so tables have more room on a phone. Keep
+`--wt-space-3` for the content column’s inline gutters, so tables have more room on a phone. Keep
 its block padding at `--wt-space-4`. Above that breakpoint, keep the page frame at `--wt-space-5`
 and content padding at `--wt-space-4`.
 
