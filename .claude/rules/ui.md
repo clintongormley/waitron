@@ -60,7 +60,8 @@ are relative to this file.
   long: say what”, long-form rollout planned for A1888 cut 2). For an in-page form, use the 390 px
   check in Forms. Staff details is a long form, as the owner named it. Keypads, sign-in steps and
   single-field settings use short-form feedback. Keep the action disabled until local checks pass.
-  A field refusal appears beside its field.
+  A field refusal appears beside its field. A field’s own message may say what to enter there
+  (owner, 2026-12-06).
   A request refusal alone never disables the action (owner, 2026-09-29). Saves stay quiet and
   disabled until the draft changes, using `draftScopeFor`,
   `saveActionState` and a save-handler early return (owner, 2026-10-07, A331). Other actions stay quiet while awaiting a choice,

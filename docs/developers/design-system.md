@@ -4135,6 +4135,7 @@ screens apply it too ([#5286](https://github.com/clintongormley/waitron/pull/528
 - the primary action works until the first submission (for a form that saves, once its draft has
   changed — below). If that
   submission is invalid, pass a plain-language sentence to each invalid field's `error` property.
+  The field’s own message may say what to enter there (owner, 2026-12-06).
   Move focus to the first invalid field with `focusFirstInvalid(form)`, passing the
   shadow root when it holds only the form, and the form or dialog element when the shadow root
   holds more (a table, other panels), so focus cannot land on a marked control elsewhere on the
