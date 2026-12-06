@@ -3,14 +3,32 @@ import { page, userEvent } from "vitest/browser";
 import { formatMoney } from "@waitron/shared";
 import type { WtTopBar } from "@waitron/ui";
 import { equipmentItem, roleOf } from "../../test/pay-equipment-fixtures.js";
-import { transactionRow } from "../../test/find-bill-fixtures.js";
+import {
+  billOptions,
+  listPage,
+  resolvedDates,
+  transactionRow,
+} from "../../test/find-bill-fixtures.js";
+import {
+  emit,
+  flush,
+  lock,
+  resetBillPayDrafts,
+  shell,
+  stubApi,
+  till,
+} from "../../test/bill-pay-app.js";
+import "../till-app.js";
+import type { TillApp } from "../till-app.js";
 import { foundLine } from "./find-bill-row.js";
 import { clockTime, fill, setLocale, t } from "../i18n/t.js";
 import {
   cleanupWidgets,
   loadPhoneFont,
   mountWidget,
+  pageAt,
   PHONE_FONT,
+  resetPage,
   textRects,
 } from "../widgets/test-helpers.js";
 import type { TillSaleResult } from "../api/payments-api.js";
@@ -70,6 +88,15 @@ const iconOf = (row: Element) =>
   row.querySelector('wt-icon[slot="leading"]')?.getAttribute("name") ?? null;
 const offer = (el: TillTicketView) => el.shadowRoot!.querySelector("till-receipt-full-invoice");
 const preview = { number: "A/1", total: "9.40", lines: [], operationDay: "2026-08-05" };
+/** A length token's size in px, as laid out beside `el`. */
+const tokenWidth = (el: HTMLElement, token: string) => {
+  const probe = document.createElement("div");
+  probe.style.inlineSize = `var(${token})`;
+  el.parentElement!.append(probe);
+  const width = probe.getBoundingClientRect().width;
+  probe.remove();
+  return width;
+};
 
 afterEach(() => {
   cleanupWidgets();
@@ -167,12 +194,12 @@ describe("the receipt screen's paper", () => {
       const paper = el.shadowRoot!.querySelector<HTMLElement>(".ticket")!;
       const probe = document.createElement("div");
       probe.style.cssText =
-        "font-family: var(--wt-font-family-mono); font-size: var(--wt-font-size-sm); border-radius: var(--wt-radius-sm); background: var(--wt-color-surface); border-top: 1px solid var(--wt-color-border); box-shadow: var(--wt-shadow-1)";
+        "font-family: var(--wt-font-family-mono); border-radius: var(--wt-radius-sm); background: var(--wt-color-surface); border-top: 1px solid var(--wt-color-border); box-shadow: var(--wt-shadow-1)";
       paper.parentElement!.append(probe);
       const want = getComputedStyle(probe);
       const got = getComputedStyle(paper);
       expect(got.fontFamily).toBe(want.fontFamily);
-      expect(got.fontSize).toBe(want.fontSize);
+      expect([got.fontSize, got.lineHeight]).toEqual(["12.5px", "18.75px"]);
       expect(got.borderTopLeftRadius).toBe(want.borderTopLeftRadius);
       expect(got.backgroundColor).toBe(want.backgroundColor);
       expect(got.borderTopWidth).toBe("1px");
@@ -186,11 +213,9 @@ describe("the receipt screen's paper", () => {
   );
 
   it.each(["light", "dark"] as const)(
-    "keeps the paper inside the screen on a phone, with the rows under it reaching a little past its edges (%s)",
+    "sets the paper a space in from a phone's sides, with the rows under it reaching a little past its edges (%s)",
     async (theme) => {
-      const width = window.innerWidth;
-      const height = window.innerHeight;
-      await page.viewport(390, 844);
+      await pageAt(390, 844);
       try {
         const { el } = await mountFound(
           {
@@ -207,8 +232,11 @@ describe("the receipt screen's paper", () => {
         const space = parseFloat(
           getComputedStyle(el).getPropertyValue("--wt-space-1").trim() || "4",
         );
-        expect(paper.left).toBeGreaterThan(0);
-        expect(paper.right).toBeLessThan(390);
+        const screen = el.getBoundingClientRect();
+        const inset = tokenWidth(el, "--wt-space-4");
+        expect(screen.width).toBe(390);
+        expect(paper.left - screen.left).toBeCloseTo(inset, 0);
+        expect(screen.right - paper.right).toBeCloseTo(inset, 0);
         for (const row of [
           el.shadowRoot!.querySelector("[data-test=reprint]")!,
           el.shadowRoot!.querySelector("[data-give-back]")!,
@@ -245,10 +273,23 @@ describe("the receipt screen's paper", () => {
             .getBoundingClientRect().left,
         ).toBe(reprint.left);
       } finally {
-        await page.viewport(width, height);
+        await resetPage();
       }
     },
   );
+
+  it("keeps the paper to the ticket column's width on a tablet", async () => {
+    await pageAt(800, 1280);
+    try {
+      const { el } = await mountFound();
+      const paper = el.shadowRoot!.querySelector(".ticket")!.getBoundingClientRect();
+      const column = tokenWidth(el, "--wt-till-ticket-column-width");
+      expect(el.getBoundingClientRect().width).toBeGreaterThan(column + 100);
+      expect(paper.width).toBeCloseTo(column, 0);
+    } finally {
+      await resetPage();
+    }
+  });
 
   it("puts the line saying how a full invoice went above the paper, inset as the paper is", async () => {
     const { el } = await mountFound({
@@ -259,6 +300,86 @@ describe("the receipt screen's paper", () => {
     const paper = el.shadowRoot!.querySelector(".ticket")!.getBoundingClientRect();
     expect([line.left, line.right]).toEqual([paper.left, paper.right]);
     expect(line.bottom).toBeLessThan(paper.top);
+  });
+});
+
+describe("the receipt's print status", () => {
+  const done = { status: "done", jobId: "j1", canRetry: false } as const;
+  /** The print status box, when it is drawn. */
+  const status = (el: TillTicketView) => {
+    const box = el.shadowRoot!.querySelector<HTMLElement>("[data-test=original-delivery]");
+    return box !== null && box.getBoundingClientRect().height > 0 ? box : null;
+  };
+
+  it("stays off the screen until Print again opens its printer choices", async () => {
+    const bar = equipmentItem("bar", "Bar");
+    const { el } = await mountFound({
+      invoicePrintersEnabled: true,
+      historicalDelivery: true,
+      originalReceiptPrint: done,
+      receiptEquipment: roleOf("receipt", bar, [bar]),
+    });
+    expect(status(el)).toBeNull();
+    await userEvent.click(tile(el, "[data-test=document-print-toggle]")!);
+    await el.updateComplete;
+    expect(status(el)?.textContent).toContain(t("invoice.print_done"));
+  });
+
+  it("stays off the screen until Print again prints straight away", async () => {
+    const { el } = await mountFound({ historicalDelivery: true, originalReceiptPrint: done });
+    const reprinted = vi.fn();
+    el.addEventListener("reprint", reprinted);
+    expect(status(el)).toBeNull();
+    await userEvent.click(tile(el, "[data-test=reprint]")!);
+    await el.updateComplete;
+    expect(reprinted).toHaveBeenCalledOnce();
+    expect(status(el)?.textContent).toContain(t("invoice.print_done"));
+  });
+
+  it("keeps the receipt's email action and email state on the screen from the start", async () => {
+    const failed = {
+      id: "email-1",
+      medium: "email" as const,
+      designation: "original" as const,
+      status: "failed" as const,
+      failureCode: "email.transport_failed",
+      requestedAt: "2026-08-05T12:40:00.000Z",
+      at: null,
+      personId: "p1",
+      printerHold: null,
+      lateSuccess: false,
+    };
+    const { el } = await mountFound({
+      historicalDelivery: true,
+      originalReceiptPrint: done,
+      deliveries: {
+        current: failed,
+        history: [failed],
+        originalCompleted: false,
+        originalPrinterId: null,
+        actions: {
+          print: null,
+          receiptInstead: null,
+          retryOriginal: { medium: "email" },
+          email: { designation: "original" },
+        },
+      },
+    });
+    expect(status(el)).not.toBeNull();
+    for (const name of ["email-invoice", "email-again", "delivery-status"])
+      expect(el.shadowRoot!.querySelector(`[data-test=${name}]`), name).not.toBeNull();
+    expect(status(el)!.textContent).not.toContain(t("invoice.print_done"));
+    expect(el.shadowRoot!.querySelector("[data-test=refresh-receipt]")).toBeNull();
+  });
+
+  it("keeps a full invoice's delivery state on the screen from the start", async () => {
+    const { el } = await mountFound({
+      result: { ...result, invoiceType: "F1" },
+      historicalDelivery: true,
+      invoicePrintersEnabled: true,
+      originalReceiptPrint: done,
+    });
+    expect(status(el)).not.toBeNull();
   });
 });
 
@@ -387,9 +508,79 @@ describe("the receipt screen's rows", () => {
   });
 });
 
-/** The height the till app leaves a drill screen on an 844 × 390 phone: its 24 px band above and
- * its 73 px menu bar below, as measured in the whole app. */
-const SIDEWAYS_ROOM = 390 - 24 - 73;
+/** The height the till app leaves a drill screen on an 844 × 390 phone: all but its 73 px menu bar
+ * below, as measured in the whole app. */
+const SIDEWAYS_ROOM = 390 - 73;
+
+describe("the receipt screen in the till", () => {
+  async function openFound(width: number, height: number) {
+    await pageAt(width, height);
+    resetBillPayDrafts();
+    const row = transactionRow({ type: "sale", invoiceNumber: "A/1", workingOrderId: "wo-1" });
+    const api = stubApi({
+      getTill: vi.fn().mockResolvedValue({ ...till, deviceId: "dev-1" }),
+      findBillOptions: vi.fn().mockResolvedValue(billOptions),
+      listInvoiceCorrections: vi.fn().mockResolvedValue({ corrections: [], waitingRefunds: [] }),
+      listBills: vi.fn().mockResolvedValue(listPage([])),
+      listTransactions: vi.fn().mockResolvedValue({ ...listPage([row], 1), dates: resolvedDates }),
+      getTransactionReceipt: vi.fn(async () => structuredClone(result)),
+      getRefundableTenders: vi.fn().mockResolvedValue([]),
+    });
+    const { el, host } = await mountWidget<TillApp>("till-app", {
+      api,
+      smallScreen: width < 1000,
+    } as never);
+    host.style.height = "100%";
+    await flush(el);
+    emit(lock(el), "logged-in", {
+      personId: "p1",
+      displayName: "Ana",
+      permissions: ["payment.take"],
+    });
+    await flush(el);
+    emit(shell(el), "find-bill");
+    await flush(el);
+    const findBill = () => el.shadowRoot!.querySelector("till-find-bill-screen");
+    await vi.waitFor(() =>
+      expect(findBill()?.shadowRoot?.querySelector("button[data-transaction]")).toBeTruthy(),
+    );
+    await userEvent.click(
+      findBill()!.shadowRoot!.querySelector<HTMLElement>("button[data-transaction]")!,
+    );
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.querySelector("till-ticket-view[historical]")).not.toBeNull(),
+    );
+    await flush(el);
+    return el.shadowRoot!.querySelector<TillTicketView>("till-ticket-view")!;
+  }
+
+  afterEach(async () => {
+    document.body.style.removeProperty("--wt-page-padding");
+    await resetPage();
+  });
+
+  it("reaches the top and sides of a phone held sideways, which keep the page's padding elsewhere", async () => {
+    const view = await openFound(844, 390);
+    const box = view.getBoundingClientRect();
+    expect(parseFloat(getComputedStyle(document.body).paddingTop)).toBeGreaterThan(0);
+    expect([box.top, box.left, box.width]).toEqual([0, 0, 844]);
+  });
+
+  it("reaches the top and sides of a phone held upright", async () => {
+    document.body.style.setProperty("--wt-page-padding", "8px");
+    const view = await openFound(390, 844);
+    const box = view.getBoundingClientRect();
+    expect([box.top, box.left, box.width]).toEqual([0, 0, 390]);
+  });
+
+  it("keeps the page's padding round it on a tablet", async () => {
+    const view = await openFound(1280, 800);
+    const padding = parseFloat(getComputedStyle(document.body).paddingTop);
+    const top = view.shadowRoot!.querySelector("wt-top-bar")!.getBoundingClientRect();
+    expect(padding).toBeGreaterThan(0);
+    expect([top.top, top.left, top.width]).toEqual([padding, padding, 1280 - 2 * padding]);
+  });
+});
 
 describe("the receipt screen on a phone held sideways", () => {
   it("gives the receipt at least half the screen's height and keeps every row whole, the printer choices brought into view where the receipt scrolls", async () => {
@@ -440,7 +631,7 @@ describe("the receipt screen on a phone held sideways", () => {
       expect(choices.querySelector("[data-test=reprint]")).not.toBeNull();
       expect(view().height).toBeGreaterThanOrEqual(390 / 2);
       await vi.waitFor(() =>
-        expect(choices.getBoundingClientRect().top).toBeCloseTo(view().top, 0),
+        expect(Math.abs(choices.getBoundingClientRect().top - view().top)).toBeLessThan(1),
       );
       rowsWhole();
       const controls = choices.querySelectorAll<HTMLElement>("wt-button, wt-combobox");
@@ -448,8 +639,9 @@ describe("the receipt screen on a phone held sideways", () => {
       for (const control of controls) {
         control.scrollIntoView({ block: "nearest" });
         const box = control.getBoundingClientRect();
-        expect(box.top).toBeGreaterThanOrEqual(view().top);
-        expect(box.bottom).toBeLessThanOrEqual(view().bottom);
+        // Scrolling lands on whole pixels; the paper's 18.75 px lines leave half a pixel over.
+        expect(box.top).toBeGreaterThanOrEqual(view().top - 0.5);
+        expect(box.bottom).toBeLessThanOrEqual(view().bottom + 0.5);
       }
     } finally {
       await page.viewport(width, height);

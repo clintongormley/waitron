@@ -15666,6 +15666,7 @@ export class TillApp extends LitElement {
                           .floorKitchenRows=${floorKitchenRows(this.profileKitchenScreen, this.#affordanceList, this.#kitchenEntryCounts.counts)}
                           .floorKitchenOpen=${this.drill?.fromFloorChooser ?? false}
                           .drillMenu=${!signingIn && this.drill !== undefined && this.drill.kind !== "table-order"}
+                          .drillEdge=${this.drill?.kind === "ticket" && this.historicalReceipt?.kind === "invoice"}
                           .operatorName=${signingIn ? (this.#signInRead?.displayName ?? this.operatorName) : this.operatorName}
                           .legalName=${this.issuer?.venueName ?? ""}
                           .clockAvailable=${this.#ownTime.clockAvailable}

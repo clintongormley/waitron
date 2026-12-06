@@ -10,7 +10,7 @@ import { currentLocale, fill, t } from "../i18n/t.js";
 import type { RefundableTender } from "../api/tender-refund-types.js";
 import type { TransactionReceipt } from "../api/payments-api.js";
 import { outsideCardSummary } from "../widgets/outside-card.js";
-import { LANDSCAPE_PHONE } from "../widgets/chooser-styles.js";
+import { LANDSCAPE_PHONE, PHONE_WIDTH } from "../widgets/chooser-styles.js";
 
 /** What a refund could still give back over every way the receipt was paid, tips included; null
  * when nothing is left. The server sets the real limit when the refund is made. */
@@ -144,8 +144,26 @@ export function fullInvoiceLineNote(line: string) {
 }
 
 export const receiptScreenStyles = css`
+  /* The shell gives this screen the window's edges (drillEdge); a tablet keeps the page's padding
+     above and beside it. */
   :host([historical]) {
+    box-sizing: border-box;
     block-size: 100%;
+    padding: var(--wt-screen-edge, 0px) var(--wt-screen-edge, 0px) 0;
+  }
+
+  @media ${unsafeCSS(PHONE_WIDTH)}, ${unsafeCSS(LANDSCAPE_PHONE)} {
+    :host([historical]) {
+      padding: 0;
+    }
+  }
+
+  /* Beside a sideways floor's job list the shell's region already reaches past the page's padding
+     (floor-bar-styles.ts), which would carry this screen past the window's sides. */
+  @media (orientation: landscape) {
+    :host([historical]) {
+      margin-inline: calc(-1 * var(--wt-floor-job-list-margin, 0px));
+    }
   }
 
   .receipt-screen {
@@ -161,6 +179,10 @@ export const receiptScreenStyles = css`
     padding: var(--wt-space-3) var(--wt-space-4);
   }
 
+  .receipt-body .original-delivery:not(:has(> *)) {
+    display: none;
+  }
+
   .receipt-body :is(section.invoice-printer, .original-delivery) {
     inline-size: var(--receipt-rows-width);
     max-inline-size: none;
@@ -171,8 +193,20 @@ export const receiptScreenStyles = css`
     padding: calc(var(--wt-space-3) + var(--wt-space-1) / 2) var(--wt-space-4);
     border-radius: var(--wt-radius-sm);
     font-family: var(--wt-font-family-mono);
-    font-size: var(--wt-font-size-sm);
+    font-size: calc((3 * var(--wt-font-size-sm) + var(--wt-font-size-md)) / 4);
     line-height: 1.5;
+  }
+
+  /* A phone's paper and rows take its width, as frame bf draws them; the ticket column's cap is
+     for wider screens. */
+  @media ${unsafeCSS(PHONE_WIDTH)} {
+    .receipt-screen {
+      --receipt-rows-width: 100%;
+    }
+
+    .receipt-body :is(.ticket, .full-invoice-line, .taken-off-by) {
+      max-width: none;
+    }
   }
 
   .receipt-body .ticket .receipt-line {

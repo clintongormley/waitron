@@ -311,11 +311,15 @@ describe("till-ticket-view", () => {
         },
         originalReceiptAvailable: invoiceType === "F1",
       });
-      const status = el.shadowRoot!.querySelector("[data-test=original-delivery]")!;
-      expect(status.querySelector("p:not([role])")?.textContent?.trim()).toBe(message);
       const toggle = el.shadowRoot!.querySelector<HTMLElement & { label?: string }>(
         "[data-test=document-print-toggle]",
       )!;
+      if (invoiceType === "F2") {
+        await userEvent.click(toggle);
+        await el.updateComplete;
+      }
+      const status = el.shadowRoot!.querySelector("[data-test=original-delivery]")!;
+      expect(status.querySelector("p:not([role])")?.textContent?.trim()).toBe(message);
       if (invoiceType === "F1")
         expect(toggle.textContent!.trim()).toBe(
           locale === "en-GB" ? "Print/Reprint" : es["document.print"],
@@ -453,6 +457,10 @@ describe("till-ticket-view", () => {
         },
       },
     });
+    await userEvent.click(
+      el.shadowRoot!.querySelector<HTMLElement>("[data-test=document-print-toggle]")!,
+    );
+    await el.updateComplete;
     expect(el.shadowRoot!.querySelector("[data-test=original-delivery]")?.textContent).toContain(
       "The original has not been sent to a printer.",
     );
@@ -2372,6 +2380,8 @@ describe("A790 recorded document then printer", () => {
       },
       "F2",
     );
+    expect(part(el, "refresh-receipt")).toBeNull();
+    await press(el, "document-print-toggle");
     expect(part(el, "refresh-receipt")).not.toBeNull();
     const checked = vi.fn();
     el.addEventListener("refresh-receipt", checked);
