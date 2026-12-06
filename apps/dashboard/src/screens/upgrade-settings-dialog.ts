@@ -229,7 +229,7 @@ export class UpgradeSettingsDialog extends LitElement {
             ? nothing
             : html`<p role="status">${t("box_status.upgrade_settings.loading")}</p>`
       }
-      <wt-form-actions slot="footer" .error=${invalid ? t("form.fix_fields") : this.error}>
+      <wt-form-actions slot="footer" .error=${this.error}>
         <wt-button
           slot="cancel"
           variant="secondary"

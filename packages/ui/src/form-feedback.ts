@@ -99,7 +99,7 @@ export class FormFeedback {
   message(
     errors: Record<string, string | undefined>,
     fieldKeys: ReadonlySet<string>,
-    fixFields: string,
+    fixFields = "",
   ): string {
     return bottomMessage(
       ...Object.entries(errors)

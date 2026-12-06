@@ -278,7 +278,7 @@ describe("booking-form", () => {
     expect(detail.patch).toMatchObject({ bookingTime: "13:30", partySize: 3 });
   });
 
-  it("blocks and shows an alert when a required field is empty", async () => {
+  it("blocks and marks the field when a required field is empty", async () => {
     const { el } = await mountWidget<BookingForm>("dashboard-booking-form", baseProps());
     let fired = false;
     el.addEventListener("create-booking", () => (fired = true));
@@ -288,15 +288,14 @@ describe("booking-form", () => {
     // contact-name left blank
     await click(el, "confirm");
     expect(fired).toBe(false);
-    const alert = (await formMessageOf(el.shadowRoot!.querySelector("wt-form-actions")!))!;
-    expect(alert.textContent!.trim()).toBe(BOOKINGS_STRINGS.es["booking.fix_fields"]);
+    expect(await formMessageOf(el.shadowRoot!.querySelector("wt-form-actions")!)).toBeNull();
     expect(
       el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[data-test=contact-name]")!
         .error,
     ).toBe(BOOKINGS_STRINGS.es["booking.name_required"]);
   });
 
-  it("blocks and shows an alert when the party size is not a positive whole number", async () => {
+  it("blocks and marks the field when the party size is not a positive whole number", async () => {
     const { el } = await mountWidget<BookingForm>("dashboard-booking-form", baseProps());
     let fired = false;
     el.addEventListener("create-booking", () => (fired = true));
@@ -304,9 +303,7 @@ describe("booking-form", () => {
     await setInput(el, "party-size", "0");
     await click(el, "confirm");
     expect(fired).toBe(false);
-    expect(
-      (await formMessageOf(el.shadowRoot!.querySelector("wt-form-actions")!))!.textContent!.trim(),
-    ).toBe(BOOKINGS_STRINGS.es["booking.fix_fields"]);
+    expect(await formMessageOf(el.shadowRoot!.querySelector("wt-form-actions")!)).toBeNull();
     expect(
       el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[data-test=party-size]")!
         .error,
@@ -325,15 +322,18 @@ describe("booking-form", () => {
     expect(fired).toBe(false);
   });
 
-  it("clears the validation alert when the last invalid field is corrected", async () => {
+  it("clears the name error when the last invalid field is corrected", async () => {
     const { el } = await mountWidget<BookingForm>("dashboard-booking-form", baseProps());
     await setInput(el, "booking-date", "2026-08-20");
     await setInput(el, "booking-time", "20:00");
     await setInput(el, "party-size", "4");
-    await click(el, "confirm"); // contact-name blank → the alert shows
-    expect(await formMessageOf(el.shadowRoot!.querySelector("wt-form-actions")!)).not.toBeNull();
+    await click(el, "confirm");
+    const name = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
+      "[data-test=contact-name]",
+    )!;
+    expect(name.error).toBe(BOOKINGS_STRINGS.es["booking.name_required"]);
     await setInput(el, "contact-name", "Morgan");
-    expect(await formMessageOf(el.shadowRoot!.querySelector("wt-form-actions")!)).toBeNull();
+    expect(name.error).toBe("");
   });
 
   it("shows a refusal naming the table under Table, and clears it once the table changes", async () => {
@@ -351,12 +351,9 @@ describe("booking-form", () => {
     expect(field.error).toBe("");
   });
 
-  it.each([
-    ["en", BOOKINGS_STRINGS.en["booking.fix_fields"]],
-    ["es", BOOKINGS_STRINGS.es["booking.fix_fields"]],
-  ] as const)(
-    "says at the bottom to correct the marked fields while Table shows a refusal (%s)",
-    async (locale, sentence) => {
+  it.each(["en", "es"] as const)(
+    "puts the refusal under Table and leaves the footer quiet (%s)",
+    async (locale) => {
       const before = currentLocale();
       setLocale(locale);
       try {
@@ -366,10 +363,11 @@ describe("booking-form", () => {
         );
         const row = el.shadowRoot!.querySelector("wt-form-actions")!;
         await row.updateComplete;
-        const bottom = (await formMessageOf(row))!;
-        expect(bottom.textContent!.trim()).toBe(sentence);
-        expect(bottom.textContent).not.toContain(codeMessage("table.not_found"));
+        expect(await formMessageOf(row)).toBeNull();
+        const table = el.shadowRoot!.querySelector("wt-combobox")!;
+        expect(table.error).toBe(codeMessage("table.not_found"));
         await setSelect(el, "booking-table", "t-2");
+        expect(table.error).toBe("");
         await row.updateComplete;
         expect(await formMessageOf(row)).toBeNull();
       } finally {

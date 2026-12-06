@@ -271,7 +271,7 @@ export class PersonForm extends LitElement {
     const errors = this.#errors();
     const s = saveActionState(this.#scope);
     const fieldKeys = new Set(FIELDS.filter((key) => Boolean(errors[key])));
-    const bottom = this.#feedback.message(errors, fieldKeys, t("form.fix_fields"));
+    const bottom = this.#feedback.message(errors, fieldKeys);
     return html`
       <wt-modal
         size="standard"

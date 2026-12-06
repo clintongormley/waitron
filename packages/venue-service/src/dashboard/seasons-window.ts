@@ -5,7 +5,6 @@ import {
   baseStyles,
   draftScopeFor,
   FormFeedback,
-  bottomMessage,
   saveActionState,
   submitOnEnter,
   type DraftScope,
@@ -493,8 +492,6 @@ export class SeasonsWindow extends LitElement {
   private footer({ own, refused, gone }: Marks) {
     const action = saveActionState(this.scope);
     const busy = this.busy;
-    const marked =
-      own.size > 0 || gone.size > 0 || this.rows.some((row) => row.key === refused?.key);
     const refusal = !this.refusal
       ? ""
       : seasonRefusalField(this.refusal.refusal)
@@ -503,10 +500,7 @@ export class SeasonsWindow extends LitElement {
           : t("prep.save_error")
         : (clockChangeConflictText(this.refusal.refusal) ??
           seasonRefusalText(this.refusal.refusal));
-    return html`<wt-form-actions
-      slot="footer"
-      .error=${bottomMessage(refusal, marked ? t("prep.fix_fields") : "")}
-    >
+    return html`<wt-form-actions slot="footer" .error=${refusal}>
       <wt-button
         slot="cancel"
         variant="secondary"

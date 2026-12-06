@@ -801,7 +801,6 @@ export class MenuPublicationsPanel extends LitElement {
     const refusal = this.scheduleRefusal;
     const errors = { ...own };
     if (refusal?.field != null) errors[refusal.field] ??= refusalMessage(refusal, this.preview);
-    const marked = Object.values(errors).some(Boolean);
     const moving = this.moving;
     const blocked =
       moving === null && this.preview !== null && publicationBlockerCount(this.preview) > 0;
@@ -809,7 +808,6 @@ export class MenuPublicationsPanel extends LitElement {
     const bottom = bottomMessage(
       blockerMessage,
       refusal !== null && refusal.field === null ? refusalMessage(refusal, this.preview) : null,
-      marked ? t("form.fix_fields") : null,
     );
     const invalid = Object.keys(own).length > 0;
     const submitAction = saveActionState(this.#scope);

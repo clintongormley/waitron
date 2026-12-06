@@ -84,6 +84,7 @@ it("marks the carried password refusal, clears it on edit and permits a retry", 
   await userEvent.click(join);
   await expect.poll(() => password.error).toContain("password");
   expect(password.error).toContain("8–63");
+  expect(dialog.querySelector("wt-form-actions")?.error).toBe("");
   expect(dialog.open).toBe(true);
   await type(password, "corrected");
   await el.updateComplete;

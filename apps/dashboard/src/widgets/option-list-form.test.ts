@@ -379,7 +379,7 @@ it("refuses an active list with no available option itself, beside the options a
   expect(submitted[0]!.active).toBe(false);
 });
 
-it("refuses a list with no staff name, beside the name field and in the bottom message", async () => {
+it("refuses a list with no staff name, beside the name field", async () => {
   const { el, host } = await mount();
   const submitted = record(host);
 
@@ -388,7 +388,7 @@ it("refuses a list with no staff name, beside the name field and in the bottom m
 
   expect(submitted).toEqual([]);
   expect(field(el, "name").error).toBe(t("options.name_required"));
-  expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+  expect(await bottomOf(el)).toBe("");
   expect(el.shadowRoot!.querySelector("wt-form-error-summary")).toBeNull();
 });
 
@@ -1120,13 +1120,13 @@ it("shows a refusal naming an option's field under its row, and beside the field
   expect(field(el, "kitchen-name").error).toBe("Too long for the kitchen.");
   expect(rowErrors(el, 1)).toEqual(["Already used."]);
   expect(rowErrors(el, 0)).toEqual([]);
-  expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+  expect(await bottomOf(el)).toBe("");
   expectSaveQuiet(el);
 
   await type(el, "name", "Doneness");
   expect(field(el, "kitchen-name").error).toBe("Too long for the kitchen.");
   expect(rowErrors(el, 1)).toEqual(["Already used."]);
-  expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+  expect(await bottomOf(el)).toBe("");
   expect(saveOf(el).disabled).toBe(false);
 
   const form = await openEditor(el, 1);
@@ -1286,7 +1286,7 @@ it("puts a customer-name refusal beside the first language, and an active one in
   expect(field(el, "customer-name-es").error).toBe("");
   expect(rowErrors(el, 0)).toEqual(["The option needs one too."]);
   expect(el.shadowRoot!.querySelector('[data-test="labels-error"]')).toBeNull();
-  expect(await bottomOf(el)).toBe(`Cannot be switched off. ${t("form.fix_fields")}`);
+  expect(await bottomOf(el)).toBe("Cannot be switched off.");
 
   const form = await openEditor(el, 0);
   expect(form.errors).toEqual({ "label-customer-name-en": "The option needs one too." });
@@ -1303,12 +1303,12 @@ it.each([
     const { el } = await mount({ value: cooked, fieldErrors: { [path]: "Something is wrong." } });
 
     expect(text(el, "labels-error")).toBe("Something is wrong.");
-    expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el)).toBe("");
     expectSaveQuiet(el);
 
     await type(el, "name", "Doneness");
     expect(text(el, "labels-error")).toBe("Something is wrong.");
-    expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el)).toBe("");
     expect(saveOf(el).disabled).toBe(false);
   },
 );
@@ -1379,7 +1379,7 @@ it("ignores a drag whose row was removed mid-gesture, leaving the save's message
   await type(el, "name", "");
   await click(el, "save");
   expect(field(el, "name").error).toBe(t("options.name_required"));
-  expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+  expect(await bottomOf(el)).toBe("");
 
   const firstRow = el.shadowRoot!.querySelector("tbody tr")!.getBoundingClientRect();
   document.dispatchEvent(
@@ -1393,7 +1393,7 @@ it("ignores a drag whose row was removed mid-gesture, leaving the save's message
   await el.updateComplete;
 
   expect(field(el, "name").error).toBe(t("options.name_required"));
-  expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+  expect(await bottomOf(el)).toBe("");
   await type(el, "name", "Cooked");
   await click(el, "save");
   expect(submitted[0]!.labels.map((label) => label.id)).toEqual([MEDIUM, WELL]);
@@ -1649,7 +1649,7 @@ it("clears a refusal held for an option once that option is saved in its editor,
   await editOption(el, 1, (form) => type(form, "label-name", "Medium rare"));
 
   expect(rowErrors(el, 1)).toEqual([]);
-  expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+  expect(await bottomOf(el)).toBe("");
   expect((await openEditor(el, 1)).errors).toEqual({});
   await click(editor(el), "cancel");
   expect(rowErrors(el, 0)).toEqual(["Too long."]);
@@ -1686,7 +1686,7 @@ it("keeps a refusal held for an option when its editor is cancelled", async () =
   await el.updateComplete;
 
   expect(rowErrors(el, 1)).toEqual(["Already used."]);
-  expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+  expect(await bottomOf(el)).toBe("");
 });
 
 // ---------------------------------------------------------------------------
@@ -1836,7 +1836,7 @@ it("shows a fresh refusal after the same fields were edited and submitted again"
   el.fieldErrors = { ...refused };
   await el.updateComplete;
   expect(field(el, "kitchen-name").error).toBe("Too long.");
-  expect(await bottomOf(el)).toBe("Not found. " + t("form.fix_fields"));
+  expect(await bottomOf(el)).toBe("Not found.");
   expect(saveOf(el).disabled).toBe(false);
 });
 

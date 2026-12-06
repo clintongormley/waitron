@@ -187,11 +187,7 @@ export class AeatCertificateDialog extends LitElement {
   }
 
   #bottom(): string {
-    return this.feedback.message(
-      { request: this.refusal?.field === undefined ? this.refusal?.message : undefined },
-      new Set((["file", "passphrase"] as const).filter((field) => this.#fieldError(field) !== "")),
-      t("aeat_certificate.dialog.fix_fields"),
-    );
+    return this.refusal?.field === undefined ? (this.refusal?.message ?? "") : "";
   }
 
   #change(next: Partial<Draft>, field?: Field): void {

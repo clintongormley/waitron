@@ -466,10 +466,9 @@ export class ProfileScreen extends LitElement {
       if (shown.has(key)) fields[key] = message;
       else messages.push(message);
     }
-    const marked = Object.keys(fields).length > 0;
     return {
       fields,
-      bottom: [...new Set(messages), ...(marked ? [t("form.fix_fields")] : [])].join(" "),
+      bottom: [...new Set(messages)].join(" "),
       blocked: (Object.keys(own) as Field[]).some((key) => shown.has(key)),
     };
   }

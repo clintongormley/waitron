@@ -155,7 +155,7 @@ it("marks an over-limit variant surcharge and holds Save until it is fixed", asy
   await expect.element(glass).toHaveAttribute("aria-invalid", "true");
   await expect
     .element(choices().getByText("Check the marked surcharges before saving."))
-    .toBeVisible();
+    .not.toBeInTheDocument();
   const save = choices().getByRole("button", { name: "Save", exact: true });
   await expect.element(save).toBeDisabled();
   await glass.fill("1.00");

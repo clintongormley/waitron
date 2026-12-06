@@ -126,9 +126,7 @@ describe("attendance correction time and reason", () => {
     expect((field(el, "attendanceReason") as unknown as { error: string }).error).toContain(
       "reason",
     );
-    expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe(
-      "Correct the highlighted fields to continue.",
-    );
+    expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
     expect(save(el).hasAttribute("disabled")).toBe(true);
     await fill(el, "attendanceDate1", "2026-10-14");
     await fill(el, "attendanceReason", "Forgot to clock");
@@ -302,9 +300,7 @@ describe("attendance correction time and reason", () => {
     expect((field(el, "attendanceReason") as unknown as { error: string }).error).toBe(
       "Check the reason for the change.",
     );
-    expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe(
-      "Correct the highlighted fields to continue.",
-    );
+    expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
     expect(save(el).hasAttribute("disabled")).toBe(false);
     await fill(el, "attendanceReason", "Closed after the delivery");
     expect((field(el, "attendanceReason") as unknown as { error: string }).error).toBe("");

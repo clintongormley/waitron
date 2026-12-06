@@ -343,7 +343,7 @@ describe("bill payment recovery on the Payments screen", () => {
     q(el, "[data-test=confirm-bill-attest]")!.click();
     await flush(el);
     expect(api.attestStuckBillRefund).not.toHaveBeenCalled();
-    expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el)).toBe("");
     expect(attestDisabled(el)).toBe(true);
     expect(q(el, "[data-test=bill-attest-dialog] wt-form-error-summary")).toBeNull();
     expect(errorOf(el, "bill-attest-outcome")).toContain("outcome");
@@ -529,7 +529,7 @@ describe("bill payment recovery on the Payments screen", () => {
       expect(pin.shadowRoot!.activeElement).toBe(pin.shadowRoot!.querySelector("input")),
     );
     expect(errorOf(el, "bill-attest-pin")).toBe(codeMessage("pin.invalid"));
-    expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el)).toBe("");
     expect(attestDisabled(el)).toBe(false);
 
     change(el, "[data-test=bill-attest-note]", "Provider says no charge today");

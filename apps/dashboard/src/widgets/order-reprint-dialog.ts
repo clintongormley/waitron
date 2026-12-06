@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles } from "@waitron/ui";
+import { baseStyles, focusFirstInvalid } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
@@ -238,6 +238,11 @@ export class OrderReprintDialog extends LitElement {
         this.#sending = null;
       }
     }
+    if (this.printerError !== null) {
+      await this.updateComplete;
+      if (opening === this.#opening && this.printerError !== null)
+        await focusFirstInvalid(this.renderRoot);
+    }
   }
 
   #heading(): string {
@@ -317,10 +322,7 @@ export class OrderReprintDialog extends LitElement {
             >`
           : nothing
       }
-      <wt-form-actions
-        slot="footer"
-        .error=${this.printerError ? t("form.fix_fields") : (this.error ?? "")}
-      >
+      <wt-form-actions slot="footer" .error=${this.error ?? ""}>
         ${
           invoice && this.mode !== "choose"
             ? html`<wt-button

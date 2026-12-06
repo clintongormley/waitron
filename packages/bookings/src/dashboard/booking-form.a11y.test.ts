@@ -72,13 +72,14 @@ describe.each(["light", "dark"] as const)("booking Save accessibility (%s)", (th
     )!;
     await name.updateComplete;
     expect(name.error).toBe("Enter a name");
-    expect(name.shadowRoot!.querySelector("input")!.getAttribute("aria-invalid")).toBe("true");
+    const input = name.shadowRoot!.querySelector("input")!;
+    expect(input.getAttribute("aria-invalid")).toBe("true");
+    const description = name.shadowRoot!.getElementById(input.getAttribute("aria-describedby")!);
+    expect(description?.textContent?.trim()).toBe("Enter a name");
     expect(el.shadowRoot!.querySelector("wt-combobox")!.error).not.toBe("");
     const row = el.shadowRoot!.querySelector("wt-form-actions")!;
     await row.updateComplete;
-    expect((await formMessageOf(row))!.textContent!.trim()).toBe(
-      "Correct the highlighted fields to continue.",
-    );
+    expect(await formMessageOf(row)).toBeNull();
     await expectNoA11yViolations(host);
   });
 });

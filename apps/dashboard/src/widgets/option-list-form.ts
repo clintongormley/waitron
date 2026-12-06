@@ -736,11 +736,7 @@ export class OptionListForm extends LitElement {
     const byLabel = this.#errorsByLabel(errors);
     const validation = this.#feedback.attempted ? this.#validate() : {};
     if (validation.labels) fieldKeys.delete("labels");
-    const bottom = this.#feedback.message(
-      { ...errors, labels: validation.labels },
-      fieldKeys,
-      t("form.fix_fields"),
-    );
+    const bottom = this.#feedback.message({ ...errors, labels: validation.labels }, fieldKeys);
     const invalid = Object.keys(validation).length > 0 || this.#pendingOptionName !== "";
     const saveAction = saveActionState(this.#scope);
     return html`<wt-modal

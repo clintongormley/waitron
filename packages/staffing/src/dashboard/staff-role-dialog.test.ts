@@ -214,7 +214,7 @@ describe("staff-role dialog", () => {
     expect(places.error).toBe("");
     await press();
     expect(places.error).toBe("Choose at least one place");
-    expect(await bottom()).toBe("Correct the highlighted fields to continue.");
+    expect(await bottom()).toBe("");
     expect(save().disabled).toBe(true);
     expect(api.createStaffRole).not.toHaveBeenCalled();
     const modal = el.shadowRoot!.querySelector("wt-modal")!;
@@ -232,7 +232,7 @@ describe("staff-role dialog", () => {
   it("shows the error on opening a role with no places and clears it on Everywhere", async () => {
     await mount({ ...waiter, worksIn: [] });
     expect(field("wt-combobox", "places").error).toBe("Choose at least one place");
-    expect(await bottom()).toBe("Correct the highlighted fields to continue.");
+    expect(await bottom()).toBe("");
     expect(save().disabled).toBe(true);
     const mode = field("wt-segmented-control", "worksIn");
     await userEvent.click(
@@ -249,7 +249,7 @@ describe("staff-role dialog", () => {
     await press();
     const places = field("wt-combobox", "places");
     await vi.waitFor(() => expect(places.error).toBe("Choose at least one place"));
-    expect(await bottom()).toBe("Correct the highlighted fields to continue.");
+    expect(await bottom()).toBe("");
     expect(save().disabled).toBe(false);
   });
   it("offers a required name, the calendar colours and the venue's people", async () => {
@@ -314,7 +314,7 @@ describe("staff-role dialog", () => {
     expect(chooser().choices[5]!.label).toBe("Verde");
   });
 
-  it("marks a blank name and says so above the buttons, holding Save until it is fixed", async () => {
+  it("marks a blank name inline and holds Save until it is fixed", async () => {
     const api = await mount();
     await pick("purple");
     expect(save().disabled).toBe(false);
@@ -322,7 +322,7 @@ describe("staff-role dialog", () => {
     await press();
     expect(api.createStaffRole).not.toHaveBeenCalled();
     expect(field("wt-input", "name").error).toBe("Enter a name");
-    expect(await bottom()).toBe("Correct the highlighted fields to continue.");
+    expect(await bottom()).toBe("");
     expect(save().disabled).toBe(true);
     await typeName("   ");
     expect(save().disabled).toBe(true);
@@ -428,7 +428,7 @@ describe("staff-role dialog", () => {
     expect(field("wt-input", "name").error).toBe("");
     await press();
     expect(field("wt-input", "name").error).toBe("Enter a name");
-    expect(await bottom()).toBe("Correct the highlighted fields to continue.");
+    expect(await bottom()).toBe("");
     expect(save().disabled).toBe(true);
     await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(field("wt-input", "name")));
     el.open = false;
@@ -452,7 +452,7 @@ describe("staff-role dialog", () => {
     await vi.waitFor(() =>
       expect(field("wt-input", "name").error).toBe("Another staff role has this name"),
     );
-    expect(await bottom()).toBe("Correct the highlighted fields to continue.");
+    expect(await bottom()).toBe("");
     expect(save().disabled).toBe(false);
     expect(el.open).toBe(true);
     await typeName("Waiter 2");
@@ -483,7 +483,7 @@ describe("staff-role dialog", () => {
       await press();
       await vi.waitFor(() => expect(chooser().error).toBe("Choose one of the colours"));
       expect(field("wt-input", "name").error).toBe("");
-      expect(await bottom()).toBe("Correct the highlighted fields to continue.");
+      expect(await bottom()).toBe("");
       expect(save().disabled).toBe(false);
       await typeName("Head waiter 2");
       expect(chooser().error).toBe("Choose one of the colours");
@@ -504,7 +504,7 @@ describe("staff-role dialog", () => {
     await vi.waitFor(() =>
       expect(field("wt-combobox", "people").error).toBe("Some of these people no longer exist"),
     );
-    expect(await bottom()).toBe("Correct the highlighted fields to continue.");
+    expect(await bottom()).toBe("");
     expect(save().disabled).toBe(false);
     expect(el.open).toBe(true);
     await chooseOptions(field("wt-combobox", "people"), ["p-held"]);
@@ -532,7 +532,7 @@ describe("staff-role dialog", () => {
     await vi.waitFor(() =>
       expect(field("wt-combobox", "people").error).toBe("Algunas de estas personas ya no existen"),
     );
-    expect(await bottom()).toBe("Corrige los campos marcados para continuar.");
+    expect(await bottom()).toBe("");
   });
 
   it("says a refusal about no shown field above the buttons", async () => {

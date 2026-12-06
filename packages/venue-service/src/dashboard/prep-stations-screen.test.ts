@@ -838,7 +838,7 @@ it.each(["0", "2147483648"])(
     );
     for (const field of ["warmAfterMinutes", "overdueAfterMinutes", "forgottenAfterMinutes"])
       expect(timingField(el, field).error).toBe("");
-    expect(addActions(el).error).toBe(VENUE_SERVICE_STRINGS.en["prep.fix_fields"]);
+    expect(addActions(el).error).toBe("");
     expect(q(el, '[data-test="save-station-edit"]')!.hasAttribute("disabled")).toBe(true);
     expect(a.createStation).not.toHaveBeenCalled();
   },
@@ -865,7 +865,7 @@ it.each([
   ["warmAfterMinutes", "prep.threshold_invalid"],
   ["readyWarningAfterMinutes", "prep.ready_warning_invalid"],
 ] as const)(
-  "Add station's own check of 0 in %s highlights that field, focuses it and explains it above the buttons",
+  "Add station's own check of 0 in %s shows the inline error and focuses that field",
   async (field, message) => {
     setLocale("en");
     const a = api();
@@ -880,7 +880,7 @@ it.each([
     expect(timingField(el, field).error).toBe(VENUE_SERVICE_STRINGS.en[message]);
     for (const other of addTimingFields.filter((name) => name !== field))
       expect(timingField(el, other).error).toBe("");
-    expect(addActions(el).error).toBe(VENUE_SERVICE_STRINGS.en["prep.fix_fields"]);
+    expect(addActions(el).error).toBe("");
     expect(editorQ(el, "wt-modal .form p.error")).toBeNull();
     await expect
       .poll(() => stationEditor(el)!.shadowRoot!.activeElement)
@@ -906,7 +906,7 @@ it.each([
     expect(timingField(el, field).error).toBe(VENUE_SERVICE_STRINGS.en[message]);
     for (const other of addTimingFields.filter((name) => name !== field))
       expect(timingField(el, other).error).toBe("");
-    expect(addActions(el).error).toBe(VENUE_SERVICE_STRINGS.en["prep.fix_fields"]);
+    expect(addActions(el).error).toBe("");
     expect(q(el, '[data-test="save-station-edit"]')!.hasAttribute("disabled")).toBe(false);
   },
 );
@@ -932,7 +932,7 @@ it.each([
     await settle(el);
     await editSaveField(el, q(el, 'wt-input[name="stationName"]')!, "Terrace two");
     expect(timingField(el, field).error).toBe(VENUE_SERVICE_STRINGS.en[message]);
-    expect(addActions(el).error).toBe(VENUE_SERVICE_STRINGS.en["prep.fix_fields"]);
+    expect(addActions(el).error).toBe("");
     await editSaveField(el, timingField(el, field), fixed);
     expect(timingField(el, field).error).toBe("");
     expect(addActions(el).error).toBe("");
@@ -951,7 +951,7 @@ it("Add station keeps a taken-name refusal under Name while another field change
   expect((q(el, 'wt-input[name="stationName"]') as WtInput).error).toBe(
     VENUE_SERVICE_STRINGS.en["prep.name_taken"],
   );
-  expect(addActions(el).error).toBe(VENUE_SERVICE_STRINGS.en["prep.fix_fields"]);
+  expect(addActions(el).error).toBe("");
   await editSaveField(el, q(el, 'wt-input[name="stationName"]')!, "Terrace");
   expect((q(el, 'wt-input[name="stationName"]') as WtInput).error).toBe("");
   expect(addActions(el).error).toBe("");
@@ -995,14 +995,13 @@ it("Add station keeps a refusal naming no field above the buttons until Save is 
   q(el, '[data-test="save-station-edit"]')!.click();
   await settle(el);
   const saveError = VENUE_SERVICE_STRINGS.en["prep.save_error"];
-  const fixFields = VENUE_SERVICE_STRINGS.en["prep.fix_fields"];
   expect(addActions(el).error).toBe(saveError);
   await editSaveField(el, q(el, 'wt-input[name="stationName"]')!, "Terrace two");
   expect(addActions(el).error).toBe(saveError);
   await editSaveField(el, timingField(el, "warmAfterMinutes"), "6");
   expect(addActions(el).error).toBe(saveError);
   await editSaveField(el, q(el, 'wt-input[name="stationName"]')!, "");
-  expect(addActions(el).error).toBe(`${saveError} ${fixFields}`);
+  expect(addActions(el).error).toBe(saveError);
   expect(q(el, '[data-test="save-station-edit"]')!.hasAttribute("disabled")).toBe(true);
   await editSaveField(el, q(el, 'wt-input[name="stationName"]')!, "Terrace");
   expect(addActions(el).error).toBe(saveError);
@@ -1010,9 +1009,9 @@ it("Add station keeps a refusal naming no field above the buttons until Save is 
   q(el, '[data-test="save-station-edit"]')!.click();
   await settle(el);
   expect(a.createStation).toHaveBeenCalledTimes(2);
-  expect(addActions(el).error).toBe(fixFields);
+  expect(addActions(el).error).toBe("");
   await editSaveField(el, timingField(el, "warmAfterMinutes"), "7");
-  expect(addActions(el).error).toBe(fixFields);
+  expect(addActions(el).error).toBe("");
 });
 it("Add station opened again does not bring back the last dialog's refusal naming no field", async () => {
   setLocale("en");
@@ -1151,10 +1150,10 @@ it("puts a colour refusal from Add station under Colour", async () => {
   q(el, '[data-test="save-station-edit"]')!.click();
   await settle(el);
   expect(addPicker(el).error).toBe("Choose one of these colours.");
-  expect(addActions(el).error).toBe("Correct the highlighted fields to continue.");
+  expect(addActions(el).error).toBe("");
   await editSaveField(el, q(el, 'wt-input[name="stationName"]')!, "Terrace two");
   expect(addPicker(el).error).toBe("Choose one of these colours.");
-  expect(addActions(el).error).toBe("Correct the highlighted fields to continue.");
+  expect(addActions(el).error).toBe("");
   colourTile(addPicker(el), "teal").click();
   await settle(el);
   expect(addPicker(el).error).toBe("");
@@ -1525,7 +1524,7 @@ it("places a taken-name refusal below Name", async () => {
   q(el, '[data-test="save-station-edit"]')!.click();
   await settle(el);
   expect((q(el, 'wt-input[name="stationName"]') as WtInput).error).toContain("already in use");
-  expect(addActions(el).error).toBe("Correct the highlighted fields to continue.");
+  expect(addActions(el).error).toBe("");
   expect(q(el, '[data-test="save-station-edit"]')!.hasAttribute("disabled")).toBe(false);
 });
 it("does not create an unnamed station", async () => {
@@ -4998,7 +4997,7 @@ describe("Save follows changes", () => {
       expect(button().isConnected).toBe(true);
     },
   );
-  it("Add station keeps its validation summary until both invalid fields are fixed", async () => {
+  it("Add station keeps the remaining inline error until both invalid fields are fixed", async () => {
     setLocale("en");
     const form = await openSave("create");
     await editSaveField(form.el, timingField(form.el, "forgottenAfterMinutes"), "10");
@@ -5009,7 +5008,7 @@ describe("Save follows changes", () => {
     await form.edit("New station");
     expect((q(form.el, 'wt-input[name="stationName"]') as WtInput).error).toBe("");
     expect(timingField(form.el, "forgottenAfterMinutes").error).not.toBe("");
-    expect(addActions(form.el).error).toBe("Correct the highlighted fields to continue.");
+    expect(addActions(form.el).error).toBe("");
     expect(form.button().disabled).toBe(true);
     await editSaveField(form.el, timingField(form.el, "forgottenAfterMinutes"), "15");
     expect(formMessages(form.button().closest("wt-modal")!)).toEqual([]);
@@ -5029,7 +5028,7 @@ describe("Save follows changes", () => {
     await editSaveField(form.el, timingField(form.el, "forgottenAfterMinutes"), "10");
     await state(form.button(), false);
     expect(timingField(form.el, "forgottenAfterMinutes").error).not.toBe("");
-    expect(addActions(form.el).error).toBe("Correct the highlighted fields to continue.");
+    expect(addActions(form.el).error).toBe("");
     expect(form.a.createStation).not.toHaveBeenCalled();
   });
   it.each(["rename"] as const)("%s compares trimmed names", async (mode) => {
@@ -5354,7 +5353,7 @@ describe("The station editor", () => {
       "Choose active printers.",
     );
     expect((q(el, 'wt-input[name="stationName"]') as WtInput).error).toBe("");
-    expect(addActions(el).error).toBe("Correct the highlighted fields to continue.");
+    expect(addActions(el).error).toBe("");
     expect(q(el, '[data-test="save-station-edit"]')!.hasAttribute("disabled")).toBe(false);
     await editSaveField(el, q(el, "wt-combobox[name=printerIds]")!, []);
     expect(addActions(el).error).toBe("");

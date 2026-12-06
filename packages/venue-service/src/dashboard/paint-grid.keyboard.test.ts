@@ -135,6 +135,7 @@ test("Add shows the To error and disables the action across an off-quarter chang
   await pick(el, "from", "06:00");
   await pick(el, "to", "06:15");
   expect(field(el, "to").error).toBe("Choose an end after From and within this day.");
+  expect(popup(el)!.querySelector("wt-form-actions")!.error).toBe("");
   expect(action(el, "Add").disabled).toBe(true);
   expect(el.days.get("mon")).toBeUndefined();
   await pick(el, "to", "06:07");

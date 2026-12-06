@@ -2282,7 +2282,7 @@ describe("menu-screen", () => {
     expect(errorBeside(form, "wt-combobox[name=precision]")).toBe(
       codeMessage("unit.precision_invalid"),
     );
-    expect(await bottomOf(form)).toBe(t("form.fix_fields"));
+    expect(await bottomOf(form)).toBe("");
     expect(el.shadowRoot!.querySelector("[role=alert]")).toBeNull();
 
     await submitNested(el, form, {
@@ -2297,7 +2297,7 @@ describe("menu-screen", () => {
     );
     expect(errorBeside(form, "[data-test=name-es]")).toBe("");
     expect(errorBeside(form, "wt-combobox[name=precision]")).toBe("");
-    expect(await bottomOf(form)).toBe(t("form.fix_fields"));
+    expect(await bottomOf(form)).toBe("");
   });
 
   it("leaves a nested form's Save working on a refusal beside a field, which stays gone once that field changes", async () => {
@@ -2796,7 +2796,7 @@ describe("menu-screen", () => {
         value: string;
       };
       expect(name).toMatchObject({ error: MESSAGE, value: "Croquettes" });
-      expect(await bottomOf(editor(el))).toBe(t("form.fix_fields"));
+      expect(await bottomOf(editor(el))).toBe("");
       expect(el.shadowRoot!.querySelector("[role=alert]")).toBeNull();
     });
 
@@ -5050,6 +5050,7 @@ it("retries creating a coloured category from product search without reading cou
   await userEvent.click(add);
   await expect.poll(() => categoryName.error).toBe(codeMessage("category.name_taken"));
   expect(inside.error).toBe("");
+  expect(root.querySelector("wt-form-actions")!.error).toBe("");
   await userEvent.click(add);
   await expect.poll(() => product.currentValue.primaryCategoryId).toBe(saved.id);
   const request = { name: "Hot dishes", parentId: "c1", color: "red" };

@@ -220,7 +220,7 @@ it("marks every missing required field after submission and rechecks until corre
   expect(
     el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-form-actions"]>("wt-form-actions")!
       .error,
-  ).toBe("Correct the highlighted fields to continue.");
+  ).toBe("");
   expect(save(el).disabled).toBe(true);
   await change(el, "name", { value: "Dinner" });
   expect(field(el, "name").error).toBe("");

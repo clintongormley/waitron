@@ -3,7 +3,6 @@ import { customElement, property, state } from "lit/decorators.js";
 import {
   baseStyles,
   FormFeedback,
-  bottomMessage,
   draftScopeFor,
   saveActionState,
   submitOnEnter,
@@ -266,9 +265,7 @@ export class SumUpConnectForm extends LitElement {
           : nothing
       }
 
-      <wt-form-actions
-        .error=${bottomMessage(this.refusal, blocked ? t("payments.sumup.fix_fields") : "")}
-      >
+      <wt-form-actions .error=${this.refusal}>
         ${this.actions ? html`<wt-button slot="cancel" variant="secondary" ?disabled=${this.busy} @click=${() => this.actions?.onCancel()}>${this.actions.cancelLabel}</wt-button>` : nothing}
         <wt-button
           variant=${this.actions && !this.busy ? save.variant : "primary"}

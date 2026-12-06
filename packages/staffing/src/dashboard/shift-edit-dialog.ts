@@ -167,8 +167,9 @@ export class ShiftEditDialog extends LitElement {
     return this.#feedback.attempted ? this.ownError(field) : "";
   }
   private bottom(): string {
-    if (fields.some((f) => this.fieldError(f))) return t("staffing.role.fix_fields");
-    return this.refusal ? codeMessage(this.refusal.code) : "";
+    const refusal = this.refusal;
+    if (!refusal || fields.some((field) => field === refusal.field)) return "";
+    return codeMessage(refusal.code);
   }
   private change(field: Field, value: string) {
     this.draft = { ...this.draft, [field]: value };

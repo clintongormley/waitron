@@ -224,12 +224,12 @@ it("refuses a blank, a too long and a repeated short name beside the field", asy
   await set(el, "short-name", "");
   await pressAdd(el);
   expect(field(el, "short-name").error).toBe("Enter a short name.");
-  expect(formError(el)).toBe("Correct the highlighted fields to continue.");
+  expect(formError(el)).toBe("");
   await set(el, "short-name", "ABCDEF");
   expect(field(el, "short-name").error).toBe("Enter up to 5 characters.");
   await set(el, "short-name", "c3");
   expect(field(el, "short-name").error).toBe("Counter 3 already uses c3");
-  expect(formError(el)).toBe("Correct the highlighted fields to continue.");
+  expect(formError(el)).toBe("");
   await pressAdd(el);
   expect(changes).toEqual([]);
 });
@@ -242,7 +242,7 @@ it("after a change, Save with fields missing explains each field and keeps Save 
   expect(addButton(el).disabled).toBe(false);
   await pressAdd(el);
   expect(errors(el)).toEqual(["", "Enter 1 to 999.", "Choose at least 2 tables."]);
-  expect(formError(el)).toBe("Correct the highlighted fields to continue.");
+  expect(formError(el)).toBe("");
   expect(addButton(el).disabled).toBe(true);
   await set(el, "seats", "10");
   expect(errors(el)).toEqual(["", "", "Choose at least 2 tables."]);
@@ -446,6 +446,6 @@ it("refuses a short name holding + beside the field", async () => {
   await set(el, "short-name", "A+B");
   await pressAdd(el);
   expect(field(el, "short-name").error).toBe("Leave out +: it marks joined tables.");
-  expect(formError(el)).toBe("Correct the highlighted fields to continue.");
+  expect(formError(el)).toBe("");
   expect(changes).toEqual([]);
 });

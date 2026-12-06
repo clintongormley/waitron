@@ -1437,7 +1437,6 @@ const replaceButton = () =>
   el.shadowRoot!.querySelector("wt-file-input[name=image-file] wt-button")!;
 const fileError = () =>
   el.shadowRoot!.querySelector("[data-replacement-error]")?.textContent?.trim() ?? "";
-const FIX_FIELDS = "Correct the highlighted fields to continue.";
 const photo = () => new File(["photo"], "bread.jpg", { type: "image/jpeg" });
 
 it("focuses the default-language name when an edit is saved without one", async () => {
@@ -1468,7 +1467,7 @@ it("re-checks every change after a failed submission, and Save works again once 
   field("name-es", "");
   await el.updateComplete;
   expect(fileError()).toBe("");
-  expect(await bottomOf()).toBe(FIX_FIELDS);
+  expect(await bottomOf()).toBe("");
   expect(saveButton().hasAttribute("disabled")).toBe(true);
 
   field("name-es", "Toasted bread");
@@ -1480,7 +1479,7 @@ it("re-checks every change after a failed submission, and Save works again once 
   field("name-es", " ");
   await el.updateComplete;
   expect(nameInput("es").error).toBe("This field is required.");
-  expect(await bottomOf()).toBe(FIX_FIELDS);
+  expect(await bottomOf()).toBe("");
   expect(saveButton().hasAttribute("disabled")).toBe(true);
 });
 
@@ -1504,7 +1503,7 @@ it.each([
 
     await vi.waitFor(() => expect(fileError()).toBe(codeMessage(code)));
     expect(replaceButton().getAttribute("aria-invalid")).toBe("true");
-    expect(await bottomOf()).toBe(FIX_FIELDS);
+    expect(await bottomOf()).toBe("");
     expect(saveButton().hasAttribute("disabled")).toBe(false);
     await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(replaceButton()));
 
@@ -1539,7 +1538,7 @@ it("puts a refused translation under that language's name until the name changes
 
   const message = codeMessage("image.translation_required");
   await vi.waitFor(() => expect(nameInput("es").error).toBe(message));
-  expect(await bottomOf()).toBe(FIX_FIELDS);
+  expect(await bottomOf()).toBe("");
   expect(saveButton().hasAttribute("disabled")).toBe(false);
   await vi.waitFor(() =>
     expect(nameInput("es").shadowRoot!.activeElement).toBe(
@@ -1608,7 +1607,7 @@ it("says a refused translation in a language the form does not show above Save, 
   expect(saveButton().hasAttribute("disabled")).toBe(false);
 });
 
-it("says a photo refusal beside the replacement field and above Save, leaving retry working", async () => {
+it("says a photo refusal beside the replacement field and leaves retry working", async () => {
   const client = api();
   client.updateImage.mockRejectedValueOnce({ code: "image.too_large", params: {}, status: 400 });
   await mount(client);
@@ -1618,12 +1617,12 @@ it("says a photo refusal beside the replacement field and above Save, leaving re
   await el.updateComplete;
   click("[data-test=save]");
 
-  await vi.waitFor(async () =>
-    expect(await bottomOf()).toBe("Correct the highlighted fields to continue."),
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector("[data-replacement-error]")?.textContent).toBe(
+      codeMessage("image.too_large"),
+    ),
   );
-  expect(el.shadowRoot!.querySelector("[data-replacement-error]")?.textContent).toBe(
-    codeMessage("image.too_large"),
-  );
+  expect(await bottomOf()).toBe("");
   expect(saveButton().hasAttribute("disabled")).toBe(false);
 });
 
@@ -1653,7 +1652,7 @@ it("leaves Save working on a refusal that names no field, and drops it on the ne
   expect(await bottomOf()).toBe("");
 });
 
-it("shows the refusal and the generic sentence together when both apply", async () => {
+it("keeps the request refusal visible alongside an inline name error", async () => {
   const client = api();
   client.updateImage.mockRejectedValueOnce({ code: "image.invalid_metadata" });
   await mount(client);
@@ -1667,7 +1666,8 @@ it("shows the refusal and the generic sentence together when both apply", async 
 
   field("name-es", "");
   await el.updateComplete;
-  expect(await bottomOf()).toBe(`${refused} ${FIX_FIELDS}`);
+  expect(await bottomOf()).toBe(refused);
+  expect(nameInput("es").error).toBe("This field is required.");
   expect(saveButton().hasAttribute("disabled")).toBe(true);
 });
 
@@ -1681,7 +1681,7 @@ it("starts again when reopened: no messages and Save quiet", async () => {
   await el.updateComplete;
   click("[data-test=save]");
   await el.updateComplete;
-  expect(await bottomOf()).toBe(FIX_FIELDS);
+  expect(await bottomOf()).toBe("");
   click("wt-modal wt-button[slot=cancel]");
   await el.updateComplete;
 
@@ -2438,7 +2438,7 @@ it("saves and clears a regional photo name from Edit photo", async () => {
   click("[data-test=save]");
   await vi.waitFor(() => expect(uk().error).toBe(codeMessage("image.invalid_metadata")));
   expect(client.updateImage.mock.calls[0]?.[1].names["en-GB"]).toBe(tooLong);
-  expect(await bottomOf()).toBe(FIX_FIELDS);
+  expect(await bottomOf()).toBe("");
   expect(saveButton().hasAttribute("disabled")).toBe(false);
 
   const names = { es: "Pan", en: "Bread", "en-GB": "Bun", fr: "Pain" };

@@ -1247,7 +1247,7 @@ it("keeps Review disabled after its first press while any field shows an error, 
   expect(el.shadowRoot!.querySelector('[data-test="review-step"]')).toBeNull();
   expect(footerButton(el, "review")!.disabled).toBe(true);
   expect(footerButton(el, "review")!.variant).toBe("primary");
-  expect(bottomMessage(el)).toBe("Correct the fields marked on Salad to continue.");
+  expect(bottomMessage(el)).toBe("Invalid fields in Salad.");
   footerButton(el, "review")!.click();
   await flush(el);
   expect(el.shadowRoot!.querySelector('[data-test="review-step"]')).toBeNull();
@@ -1276,7 +1276,7 @@ it("says nothing about a value's error until Review is pressed, then marks it an
   expect(field(el, "wt-input", "name").value).toBe("");
   expect(el.shadowRoot!.activeElement).toBe(field(el, "wt-input", "name"));
   expect(node(el, "Salad").querySelector('[data-test="needs-correcting"]')).not.toBeNull();
-  expect(bottomMessage(el)).toBe("Correct the fields marked on Salad to continue.");
+  expect(bottomMessage(el)).toBe("Invalid fields in Salad.");
 });
 
 it("on Review, opens the first item holding an error and focuses its field", async () => {
@@ -1291,7 +1291,7 @@ it("on Review, opens the first item holding an error and focuses its field", asy
   expect(form(el).querySelector("h3")!.textContent!.trim()).toBe("Salad");
   expect(el.shadowRoot!.activeElement).toBe(field(el, "wt-input", "name"));
   expect(node(el, "Drinks").querySelector('[data-test="needs-correcting"]')).not.toBeNull();
-  expect(bottomMessage(el)).toBe("Correct the fields marked on Salad and Drinks to continue.");
+  expect(bottomMessage(el)).toBe("Invalid fields in Salad and Drinks.");
 });
 
 it("on Review, stays on the item shown when it holds an error and focuses its field", async () => {
@@ -1420,7 +1420,7 @@ it("puts a refused value back under its field, on its item, with the bottom mess
   expect(form(el).querySelector("h3")!.textContent!.trim()).toBe("Salad");
   expect(field(el, "wt-input", "kitchen-name").error).toBe("Check this value.");
   expect(field(el, "wt-input", "kitchen-name").value).toBe("SALAD");
-  expect(bottomMessage(el)).toBe("Correct the fields marked on Salad to continue.");
+  expect(bottomMessage(el)).toBe("Invalid fields in Salad.");
   expect(el.shadowRoot!.activeElement).toBe(field(el, "wt-input", "kitchen-name"));
   expect(el.changes).toEqual([
     { target: soup, field: "price", value: "4.00" },
@@ -1497,7 +1497,7 @@ it("takes away a refusal under a language the venue switches off", async () => {
   await type(el, "wt-input", "description-es", "Caliente");
   await press(el, "review");
   await press(el, "put-live");
-  expect(bottomMessage(el)).toBe("Correct the fields marked on Soup to continue.");
+  expect(bottomMessage(el)).toBe("Invalid fields in Soup.");
   setContentLanguages({ defaultLanguage: "es", languages: ["es"] });
   await el.updateComplete;
   expect(el.changes).toEqual([{ target: soup, field: "description", value: { es: "Caliente" } }]);
@@ -1857,7 +1857,7 @@ it("marks the item holding a refused field, and names it, when another item is p
   const mark = node(el, "Salad").querySelector('[data-test="needs-correcting"]');
   expect(mark!.textContent).toContain("Needs correcting");
   expect(node(el, "Soup").querySelector('[data-test="needs-correcting"]')).toBeNull();
-  expect(bottomMessage(el)).toBe("Correct the fields marked on Salad to continue.");
+  expect(bottomMessage(el)).toBe("Invalid fields in Salad.");
   setLocale("es");
   await el.updateComplete;
   expect(node(el, "Salad").querySelector('[data-test="needs-correcting"]')!.textContent).toContain(
@@ -2114,7 +2114,7 @@ it("keeps a field's refusal for when the form is back after a read fails during 
     await vi.waitFor(() => expect(form(el)).not.toBeNull());
     expect(form(el).querySelector("h3")!.textContent!.trim()).toBe("Salad");
     expect(field(el, "wt-input", "kitchen-name").error).toBe("Check this value.");
-    expect(refusalsIn(el)).toBe("Correct the fields marked on Salad to continue.");
+    expect(refusalsIn(el)).toBe("Invalid fields in Salad.");
     expect(trimmedNote(el)).toBe("1 change lost what was typed in a language that was removed.");
   } finally {
     window.removeEventListener("unhandledrejection", record);
@@ -2210,7 +2210,7 @@ it("counts a field showing an error as dropped when reloaded onto a newer versio
   await pick(el, "Salad");
   await type(el, "wt-input", "name", "");
   await press(el, "review");
-  expect(bottomMessage(el)).toBe("Correct the fields marked on Salad to continue.");
+  expect(bottomMessage(el)).toBe("Invalid fields in Salad.");
   data.invalidate([{ type: "menu_versions", id: "v-4" }]);
   await reloadOnto(el, 4);
   expect(modal(el).heading).toBe("Patch version 4 of Lunch Menu");
@@ -2604,7 +2604,7 @@ it("leaves focus on the refused field when a Reload read during the send moves t
   expect(modal(el).heading).toBe("Patch version 4 of Lunch Menu");
   expect(field(el, "wt-input", "kitchen-name").error).toBe("Check this value.");
   expect(el.shadowRoot!.activeElement).toBe(field(el, "wt-input", "kitchen-name"));
-  expect(bottomMessage(el)).toBe("Correct the fields marked on Salad to continue.");
+  expect(bottomMessage(el)).toBe("Invalid fields in Salad.");
 });
 
 it("shows in a section name's field the live text once a newer version stops fixing the language it put in the staged change", async () => {
@@ -3146,7 +3146,7 @@ it("keeps marking a field whose failing language is removed while another of its
   expect(field(el, "wt-input", "description-fr").error).not.toBe("");
   expect(el.changes).toEqual([]);
   expect(droppedNote(el)).toBeNull();
-  expect(refusalsIn(el)).toBe("Correct the fields marked on Soup to continue.");
+  expect(refusalsIn(el)).toBe("Invalid fields in Soup.");
 });
 
 it("judges a field whose failing language was removed against the version shown when it is next edited", async () => {
@@ -4140,7 +4140,7 @@ it("puts a refused allergens change back under its checkbox, until it is unticke
   const message = el.shadowRoot!.getElementById(box.getAttribute("aria-describedby")!)!;
   expect(message.textContent!.trim()).toBe("Check this value.");
   expect(el.shadowRoot!.activeElement).toBe(box);
-  expect(bottomMessage(el)).toBe("Correct the fields marked on Soup to continue.");
+  expect(bottomMessage(el)).toBe("Invalid fields in Soup.");
   await tick(el, box);
   expect(declarations(el).getAttribute("aria-invalid")).toBe("false");
   expect(form(el).querySelector(".field-error")).toBeNull();

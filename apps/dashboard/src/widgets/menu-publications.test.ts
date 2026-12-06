@@ -685,13 +685,13 @@ describe("scheduling a publication", () => {
     expect(api.scheduleMenuPublication).not.toHaveBeenCalled();
     expect(field(el, "date").error).toBe("Choose a date.");
     expect(field(el, "time").error).toBe("");
-    expect(await bottom(el)).toBe("Correct the highlighted fields to continue.");
+    expect(await bottom(el)).toBe("");
     expect(el.shadowRoot!.activeElement).toBe(field(el, "date"));
     expect(submitButton(el).disabled).toBe(true);
     await enter(el, "time", "");
     expect(field(el, "date").error).toBe("Choose a date.");
     expect(field(el, "time").error).toBe("Choose a time.");
-    expect(await bottom(el)).toBe("Correct the highlighted fields to continue.");
+    expect(await bottom(el)).toBe("");
     expect(submitButton(el).disabled).toBe(true);
     await enter(el, "date", "2026-10-10");
     expect(field(el, "date").error).toBe("");
@@ -749,19 +749,11 @@ describe("scheduling a publication", () => {
   });
 
   it.each([
-    [
-      "en",
-      "Version 2, scheduled for 8 Oct 2026, 08:00, must go live first.",
-      "Correct the highlighted fields to continue.",
-    ],
-    [
-      "es-ES",
-      "La versión 2, programada para el 8 oct 2026, 08:00, debe publicarse antes.",
-      "Corrige los campos marcados para continuar.",
-    ],
+    ["en", "Version 2, scheduled for 8 Oct 2026, 08:00, must go live first."],
+    ["es-ES", "La versión 2, programada para el 8 oct 2026, 08:00, debe publicarse antes."],
   ])(
     "names the version in the way under the time field when a schedule would overtake it (%s)",
-    async (locale, sentence, fix) => {
+    async (locale, sentence) => {
       setLocale(locale);
       const api = stubApi({
         scheduleMenuPublication: vi.fn().mockRejectedValue({
@@ -774,7 +766,7 @@ describe("scheduling a publication", () => {
       expect(api.getMenuPublications).toHaveBeenCalledTimes(2);
       expect(field(el, "time").error).toBe(sentence);
       expect(field(el, "date").error).toBe("");
-      expect(await bottom(el)).toBe(fix);
+      expect(await bottom(el)).toBe("");
       expect(field(el, "date").value).toBe("2026-10-08");
       expect(field(el, "time").value).toBe("08:00");
       expect(scheduleDialog(el).open).toBe(true);
@@ -821,7 +813,7 @@ describe("scheduling a publication", () => {
     const el = await scheduleAt(api, "2026-10-08", "08:00");
     expect(api.getMenuPublications).toHaveBeenCalledTimes(2);
     expect(field(el, "time").error).toBe(codeMessage(OVERTAKES));
-    expect(await bottom(el)).toBe("Correct the highlighted fields to continue.");
+    expect(await bottom(el)).toBe("");
     expect(submitButton(el).disabled).toBe(false);
   });
 
@@ -864,7 +856,7 @@ describe("scheduling a publication", () => {
     });
     const el = await scheduleAt(api, "2026-10-07", "09:59");
     expect(field(el, "time").error).toBe(codeMessage("menu_publication.time_past"));
-    expect(await bottom(el)).toBe("Correct the highlighted fields to continue.");
+    expect(await bottom(el)).toBe("");
     expect(submitButton(el).disabled).toBe(false);
   });
 
@@ -959,7 +951,7 @@ describe("scheduling a publication", () => {
     ]);
     expect(choice.error).toBe("02:30 happens twice on 25 Oct 2026, because the clocks go back.");
     expect(field(el, "time").error).toBe("");
-    expect(await bottom(el)).toBe("Correct the highlighted fields to continue.");
+    expect(await bottom(el)).toBe("");
     expect(submitButton(el).disabled).toBe(true);
     await chooseOption(choice, "later");
     await flush(el);
@@ -1111,7 +1103,7 @@ describe("placing a schedule refusal by what it carries", () => {
     const el = await scheduleAt(api, "2026-10-10", "12:00");
     expect(field(el, "date").error).toBe(codeMessage("management.request_invalid"));
     expect(field(el, "time").error).toBe("");
-    expect(await bottom(el)).toBe("Correct the highlighted fields to continue.");
+    expect(await bottom(el)).toBe("");
     expect(el.shadowRoot!.activeElement).toBe(field(el, "date"));
     await enter(el, "date", "2026-10-11");
     expect(field(el, "date").error).toBe("");
@@ -1174,9 +1166,7 @@ describe("placing a schedule refusal by what it carries", () => {
     });
     const el = await scheduleAt(api, "2026-10-10", "12:00");
     await enter(el, "time", "");
-    expect(await bottom(el)).toBe(
-      `${codeMessage("menu.changed_since_preview")} Correct the highlighted fields to continue.`,
-    );
+    expect(await bottom(el)).toBe(codeMessage("menu.changed_since_preview"));
     expect(field(el, "time").error).toBe("Choose a time.");
   });
 
@@ -1382,7 +1372,7 @@ describe("schedule fix round 1", () => {
       expect(field(el, "time").error).toBe(
         "La versión 2, programada para el 8 oct 2026, 08:00, debe publicarse antes.",
       );
-      expect(await bottom(el)).toBe("Corrige los campos marcados para continuar.");
+      expect(await bottom(el)).toBe("");
     } finally {
       setLocale("en");
     }
@@ -1650,11 +1640,6 @@ function rows(el: MenuPublicationsPanel): string[] {
   );
 }
 
-const FIX_FIELDS = {
-  en: "Correct the highlighted fields to continue.",
-  "es-ES": "Corrige los campos marcados para continuar.",
-} as const;
-
 describe("changing a queued version's time", () => {
   it.each([
     {
@@ -1695,7 +1680,7 @@ describe("changing a queued version's time", () => {
       await submit(el);
       expect(field(el, "time").error).toBe(sentence);
       expect(field(el, "date").error).toBe("");
-      expect(await bottom(el)).toBe(FIX_FIELDS[locale]);
+      expect(await bottom(el)).toBe("");
       expect(field(el, "date").value).toBe("2026-10-07");
       expect(field(el, "time").value).toBe("16:00");
       expect(scheduleDialog(el).open).toBe(true);
@@ -1777,7 +1762,7 @@ describe("changing a queued version's time", () => {
       await enter(el, "time", "08:00");
       await submit(el);
       expect(field(el, "time").error).toBe(sentence);
-      expect(await bottom(el)).toBe(FIX_FIELDS[locale]);
+      expect(await bottom(el)).toBe("");
       expect(scheduleDialog(el).open).toBe(true);
       expect(rows(el)).toEqual(before);
       expect(server.calls.rescheduleMenuPublication).toHaveBeenCalledTimes(1);
@@ -1862,7 +1847,7 @@ describe("changing a queued version's time", () => {
     await enter(el, "time", "");
     await submit(el);
     expect(field(el, "time").error).toBe("Choose a time.");
-    expect(await bottom(el)).toBe("Correct the highlighted fields to continue.");
+    expect(await bottom(el)).toBe("");
     expect(submitButton(el).disabled).toBe(true);
     expect(api.rescheduleMenuPublication).not.toHaveBeenCalled();
   });
@@ -1882,7 +1867,7 @@ describe("changing a queued version's time", () => {
     await enter(el, "time", "02:30");
     await submit(el);
     expect(field(el, "time").error).toBe(sentence ?? codeMessage(code));
-    expect(await bottom(el)).toBe("Correct the highlighted fields to continue.");
+    expect(await bottom(el)).toBe("");
     expect(scheduleDialog(el).open).toBe(true);
     expect(submitButton(el).disabled).toBe(false);
   });

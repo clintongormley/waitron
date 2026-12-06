@@ -219,14 +219,14 @@ it("reads None for a station that prints nowhere", async () => {
   expect($(el, "[data-test=station-printers]")!.textContent).toContain("None");
 });
 
-it("explains a blank name beside the field and above the buttons, and sends nothing", async () => {
+it("explains a blank name beside the field without sending anything", async () => {
   const el = await mount();
   const seen = saves(el);
   await rename(el, "  ");
   await save(el);
   expect(seen).toEqual([]);
   expect(nameField(el).error).toBe("Enter a name.");
-  expect(formMessage(el)).toBe("Correct the highlighted fields to continue.");
+  expect(formMessage(el)).toBe("");
   expect($<HTMLElementTagNameMap["wt-button"]>(el, "[data-test=save-station-edit]")!.disabled).toBe(
     true,
   );
@@ -245,7 +245,7 @@ it.each([
   await el.updateComplete;
   expect(printersField(el)!.error).toBe("Choose active printers.");
   expect(nameField(el).error).toBe("");
-  expect(formMessage(el)).toBe("Correct the highlighted fields to continue.");
+  expect(formMessage(el)).toBe("");
   await pickPrinters(el, ["epson", "star"]);
   expect(printersField(el)!.error).toBe("");
   expect(formMessage(el)).toBe("");
@@ -257,7 +257,7 @@ it("puts a hardware.manage refusal under Printers", async () => {
   el.refusal = { code: "authorization.not_permitted", params: { permission: "hardware.manage" } };
   await el.updateComplete;
   expect(printersField(el)!.error).toBe("You can't change printers.");
-  expect(formMessage(el)).toBe("Correct the highlighted fields to continue.");
+  expect(formMessage(el)).toBe("");
 });
 
 it("puts a taken name under the name and anything else above the buttons", async () => {
@@ -392,7 +392,7 @@ it("marks Overdue as it is typed below Late and holds Save until corrected", asy
   expect(input.inputMode).toBe("numeric");
   await userEvent.fill(input, "4");
   expect(overdue.error).toBe("Make it longer than Late (5).");
-  expect(formMessage(el)).toBe("Correct the highlighted fields to continue.");
+  expect(formMessage(el)).toBe("");
   expect(saveButton(el).variant).toBe("secondary");
   expect(saveButton(el).disabled).toBe(true);
   expect(fold(el, "station-screen").open).toBe(true);
@@ -436,7 +436,7 @@ it("folds advanced fields and opens a closed section for its server refusal", as
   expect(fold(el, "tickets").open).toBe(false);
   expect(fold(el, "station-screen").open).toBe(false);
   expect(closedField(el)!.error).toBe("Choose another active station.");
-  expect(formMessage(el)).toBe("Correct the highlighted fields to continue.");
+  expect(formMessage(el)).toBe("");
   expect(nameField(el).error).toBe("");
   expect(saveButton(el).disabled).toBe(false);
   await pickClosed(el, "pizza");
@@ -474,7 +474,7 @@ it("opens on the station's own minutes, each required, with no placeholder and n
   expect($(el, "#timing-inheritance")).toBeNull();
 });
 
-it("a cleared minutes field is marked beside it and at the bottom and sends nothing", async () => {
+it("a cleared minutes field shows an inline error and sends nothing", async () => {
   const el = await mount();
   const seen = saves(el);
   await setTiming(el, "warmAfterMinutes", "");
@@ -483,7 +483,7 @@ it("a cleared minutes field is marked beside it and at the bottom and sends noth
   expect(timingField(el, "warmAfterMinutes").error).toBe(
     "Use whole minutes with Late < Overdue < Forgotten.",
   );
-  expect(formMessage(el)).toBe("Correct the highlighted fields to continue.");
+  expect(formMessage(el)).toBe("");
   expect(saveButton(el).disabled).toBe(true);
   await expect.poll(() => el.shadowRoot!.activeElement).toBe(timingField(el, "warmAfterMinutes"));
   await setTiming(el, "warmAfterMinutes", "4");
@@ -516,7 +516,7 @@ it("sends a rename and a timing in one save", async () => {
 });
 
 it.each(["0", "1.5", "abc", "2147483648"])(
-  "marks Late for %s, explains it at the bottom, sends nothing and focuses it",
+  "marks and focuses Late for %s without sending anything",
   async (value) => {
     const el = await mount();
     const seen = saves(el);
@@ -527,7 +527,7 @@ it.each(["0", "1.5", "abc", "2147483648"])(
       "Use whole minutes with Late < Overdue < Forgotten.",
     );
     expect(timingField(el, "overdueAfterMinutes").error).toBe("");
-    expect(formMessage(el)).toBe("Correct the highlighted fields to continue.");
+    expect(formMessage(el)).toBe("");
     const button = $<HTMLElementTagNameMap["wt-button"]>(el, "[data-test=save-station-edit]")!;
     expect(button.disabled).toBe(true);
     await expect.poll(() => el.shadowRoot!.activeElement).toBe(timingField(el, "warmAfterMinutes"));
@@ -572,7 +572,7 @@ it.each([
   expect(section.open).toBe(true);
   expect(timingField(el, field).error).toBe("Use whole minutes with Late < Overdue < Forgotten.");
   expect(nameField(el).error).toBe("");
-  expect(formMessage(el)).toBe("Correct the highlighted fields to continue.");
+  expect(formMessage(el)).toBe("");
   expect($<HTMLElementTagNameMap["wt-button"]>(el, "[data-test=save-station-edit]")!.disabled).toBe(
     false,
   );
@@ -620,7 +620,7 @@ it("reads the timings in Spanish", async () => {
   expect(timingField(el, "warmAfterMinutes").hint).toBe("");
 });
 
-it("explains timings out of order in Spanish beside the field and at the bottom, and sends nothing", async () => {
+it("explains timings out of order beside the field in Spanish without sending anything", async () => {
   const el = await mount(
     { ...GRILL, warmAfterMinutes: 5, overdueAfterMinutes: 10, forgottenAfterMinutes: 15 },
     { locale: "es" },
@@ -635,7 +635,7 @@ it("explains timings out of order in Spanish beside the field and at the bottom,
       .replace("{flag}", VENUE_SERVICE_STRINGS.es["prep.health.warm"])
       .replace("{minutes}", "10"),
   );
-  expect(formMessage(el)).toBe(VENUE_SERVICE_STRINGS.es["prep.fix_fields"]);
+  expect(formMessage(el)).toBe("");
   const button = $<HTMLElementTagNameMap["wt-button"]>(el, "[data-test=save-station-edit]")!;
   expect(button.disabled).toBe(true);
   expect(fold(el, "station-screen").open).toBe(true);
@@ -680,7 +680,7 @@ it("puts a colour refusal under Colour", async () => {
   await el.updateComplete;
   expect(picker(el).error).toBe("Choose one of these colours.");
   expect(nameField(el).error).toBe("");
-  expect(formMessage(el)).toBe("Correct the highlighted fields to continue.");
+  expect(formMessage(el)).toBe("");
   await pickColour(el, "cyan");
   expect(picker(el).error).toBe("");
   expect(formMessage(el)).toBe("");
@@ -1160,7 +1160,7 @@ it.each(["", "0", "1.5", "abc", "2147483648"])(
     );
     expect(LATE_FLAGS.map((name) => timingField(el, name).error)).toEqual(["", "", ""]);
     expect(nameField(el).error).toBe("");
-    expect(formMessage(el)).toBe("Correct the highlighted fields to continue.");
+    expect(formMessage(el)).toBe("");
     expect(saveButton(el).disabled).toBe(true);
     await expect
       .poll(() => el.shadowRoot!.activeElement)
@@ -1195,7 +1195,7 @@ it.each(["management.request_invalid", "station.thresholds_invalid"] as const)(
     );
     expect(LATE_FLAGS.map((name) => timingField(el, name).error)).toEqual(["", "", ""]);
     expect(nameField(el).error).toBe("");
-    expect(formMessage(el)).toBe("Correct the highlighted fields to continue.");
+    expect(formMessage(el)).toBe("");
     expect(saveButton(el).disabled).toBe(false);
   },
 );

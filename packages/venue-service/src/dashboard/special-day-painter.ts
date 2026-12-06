@@ -998,7 +998,7 @@ export class SpecialDayPainter extends LitElement {
       return;
     } else if (code === "special_day.invalid" && params.field === "name") {
       this.refused = {
-        message: t("prep.fix_fields"),
+        message: "",
         field: "name",
         mark: t("special.field_refused"),
       };
@@ -1015,7 +1015,7 @@ export class SpecialDayPainter extends LitElement {
             }
           : marked !== undefined
             ? {
-                message: t("prep.fix_fields"),
+                message: "",
                 field: "dates",
                 column: marked,
                 mark: t("special.field_refused"),
@@ -1614,13 +1614,6 @@ export class SpecialDayPainter extends LitElement {
   }
   private message(): string {
     if (this.refused && this.refused.field !== "repeatsYearly") return this.refused.message;
-    const errors = this.ownErrors();
-    const validation = this.feedback.message(
-      errors,
-      new Set(Object.keys(errors)),
-      t("prep.fix_fields"),
-    );
-    if (validation) return validation;
     return this.loadFailed
       ? t("special.load_error")
       : bottomMessage(this.notice, this.vacated ? t("special.replacement_pending") : "");

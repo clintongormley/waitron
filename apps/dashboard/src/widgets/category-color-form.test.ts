@@ -157,7 +157,7 @@ it("shows a refused colour under the chooser, focused, and anything else in the 
   await vi.waitFor(() =>
     expect(el.shadowRoot!.activeElement?.getAttribute("name")).toBe("category-color"),
   );
-  expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+  expect(await bottomOf(el)).toBe("");
   el.errors = { _form: codeMessage("server.internal") };
   await el.updateComplete;
   expect(colorError(el)).toBe("");

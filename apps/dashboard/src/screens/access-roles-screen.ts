@@ -531,10 +531,7 @@ export class AccessRolesScreen extends LitElement {
               ${fill(role.holderCount === 1 ? "access_roles.delete_message_one" : "access_roles.delete_message", { count: String(role.holderCount), role: accessRoleName(role) })}
             </p>`
       }
-      <wt-form-actions
-        slot="footer"
-        error=${[this.copyError, fieldError && copy ? t("access_roles.fix_fields") : ""].filter(Boolean).join(" ")}
-      >
+      <wt-form-actions slot="footer" error=${this.copyError}>
         <wt-button
           slot="cancel"
           variant="secondary"

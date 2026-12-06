@@ -331,7 +331,6 @@ export class TakeawayVatChangeDialog extends LitElement {
       refusal && !refusal.field ? refusal.words : "",
       this.message,
       this.open && this.earliest === null ? t("takeaway_vat_change.day_unknown") : "",
-      Object.keys(errors).length ? t("form.fix_fields") : "",
     );
     const disabled = this.#disabled();
     const pastNote = this.#pastNote();

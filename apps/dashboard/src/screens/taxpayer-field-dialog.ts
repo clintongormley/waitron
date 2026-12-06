@@ -322,7 +322,6 @@ export abstract class TaxpayerFieldDialog<Draft = string, V = string> extends Li
     const bottom = this.#feedback.message(
       { request: this.bottom, ...errors },
       new Set(Object.keys(errors).filter((name) => !this.unplacedErrors.has(name))),
-      t("form.fix_fields"),
     );
     const action = saveActionState(this.#scope);
     const settings = this.settings;

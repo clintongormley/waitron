@@ -184,7 +184,7 @@ describe("stripe-add-reader", () => {
       expect(fieldError(el, "reader-id")).toBe(t("payments.stripe.reader_id_unknown")),
     );
     expect(fieldError(el, "reader-name")).toBe("");
-    expect(await bottomOf(el)).toBe(t("payments.stripe.fix_fields"));
+    expect(await bottomOf(el)).toBe("");
     expect(addDisabled(el)).toBe(false);
     await vi.waitFor(() => expect(focused(el, "reader-id")).toBe(true));
     expect(onAdded).not.toHaveBeenCalled();
@@ -479,7 +479,7 @@ describe("stripe-add-reader", () => {
     expect(addDisabled(el)).toBe(false);
   });
 
-  it("on an invalid press marks the fields, says so above Save, focuses the first and disables Save", async () => {
+  it("on an invalid press marks the fields, focuses the first and disables Save", async () => {
     const request = vi.fn() as unknown as DashboardRequest;
     const { el } = await mountWidget<StripeAddReader>("stripe-add-reader", { request });
 
@@ -489,7 +489,7 @@ describe("stripe-add-reader", () => {
     expect(request).not.toHaveBeenCalled();
     expect(fieldError(el, "reader-name")).toBe(t("payments.stripe.reader_name_required"));
     expect(fieldError(el, "reader-id")).toBe("");
-    expect(await bottomOf(el)).toBe(t("payments.stripe.fix_fields"));
+    expect(await bottomOf(el)).toBe("");
     expect(addDisabled(el)).toBe(true);
     await vi.waitFor(() => expect(focused(el, "reader-name")).toBe(true));
     expect((q(el, "[data-test=reader-id]") as unknown as { value: string }).value).toBe(

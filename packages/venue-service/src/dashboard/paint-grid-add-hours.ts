@@ -196,7 +196,7 @@ export class AddHours {
       <div class="times-pair">
         ${timeField("startsAt", choices.slice(0, -1))} ${timeField("endsAt", choices.slice(1))}
       </div>
-      <wt-form-actions .error=${error ? t("hours.fix_fields") : ""}>
+      <wt-form-actions>
         <wt-button slot="cancel" variant="secondary" @click=${() => this.close(true)}
           >${t("hours.cancel")}</wt-button
         >

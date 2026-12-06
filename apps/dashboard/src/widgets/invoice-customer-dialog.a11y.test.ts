@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { WtInput } from "@waitron/ui";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
-import { setLocale } from "../i18n/t.js";
+import { setLocale, t } from "../i18n/t.js";
 import type { DashboardApi } from "../api/client.js";
 import type { InvoiceCustomerSearchDto } from "../api/orders-api.js";
 import type { InvoiceCustomerDialog } from "./invoice-customer-dialog.js";
@@ -66,7 +66,13 @@ describe.each(["light", "dark"] as const)("invoice customer dialog accessibility
 
     await type(el, "12/34");
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=find]")!.click();
-    await expect.poll(() => el.shadowRoot!.querySelector("wt-form-actions")!.error).not.toBe("");
+    const field = el.shadowRoot!.querySelector<WtInput>('wt-input[name="taxId"]')!;
+    await expect.poll(() => field.error).toBe(t("invoice_customer.tax_id_invalid"));
+    await field.updateComplete;
+    const native = field.shadowRoot!.querySelector("input")!;
+    await expect.poll(() => field.shadowRoot!.activeElement).toBe(native);
+    expect(native.getAttribute("aria-invalid")).toBe("true");
+    expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
     await expectNoA11yViolations(host);
 
     await type(el, "12345678Z");

@@ -63,7 +63,10 @@ it("shows the monthly close date and saves a changed whole number of working day
   await change(m.root, "closeGraceDays", "1.5");
   await m.el.updateComplete;
   expect(save()).toHaveProperty("disabled", true);
-  const field = m.root.querySelector('[name="closeGraceDays"]')!;
+  const field =
+    m.root.querySelector<HTMLElementTagNameMap["wt-number-stepper"]>('[name="closeGraceDays"]')!;
+  expect(field.error).not.toBe("");
+  expect(save().closest("wt-form-actions")?.error).toBe("");
   expect(field.shadowRoot?.querySelector('[part="unit"]')?.textContent?.trim()).toBe("days");
   await change(m.root, "closeGraceDays", "0");
   await m.el.updateComplete;

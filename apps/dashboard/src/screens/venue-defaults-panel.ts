@@ -253,7 +253,7 @@ export class VenueDefaultsPanel extends LitElement {
         ?disabled=${this.submitting}
         @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change(event)}
       ></wt-combobox>
-      <wt-form-actions .error=${this.rateError ? t("form.fix_fields") : this.actionError}>
+      <wt-form-actions .error=${this.actionError}>
         <wt-button
           slot="cancel"
           data-test="cancel"

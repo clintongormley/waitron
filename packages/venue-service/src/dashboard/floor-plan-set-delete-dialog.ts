@@ -2,7 +2,7 @@ import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { currentLocale } from "@waitron/dashboard-kit";
 import { conjunctionList } from "@waitron/shared";
-import { baseStyles } from "@waitron/ui";
+import { baseStyles, focusFirstInvalid } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-button.js";
@@ -69,6 +69,15 @@ export class FloorPlanSetDeleteDialog extends LitElement {
     if (changed.has("replacements") && !this.replacements.some((s) => s.id === this.replacement))
       this.replacement = "";
   }
+  protected override updated(changed: PropertyValues<this>): void {
+    if (
+      (changed.has("refusal") || changed.has("busy")) &&
+      this.open &&
+      !this.busy &&
+      this.fieldError()
+    )
+      void focusFirstInvalid(this.renderRoot);
+  }
   private emit(name: string, detail: unknown = {}) {
     this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
   }
@@ -81,7 +90,7 @@ export class FloorPlanSetDeleteDialog extends LitElement {
   private bottomError(): string {
     const refusal = this.refusal;
     if (!refusal) return this.readError;
-    if (this.fieldError()) return t("prep.fix_fields");
+    if (this.fieldError()) return this.readError;
     if (refusal.code === "floor_plan_set.not_found") return t("floor_plans.set_gone");
     if (refusal.code === "floor_plan_set.is_default") return t("floor_plans.is_default");
     return t("menu.save_error");

@@ -256,7 +256,7 @@ it("wraps a long product name onto more lines rather than widening the window at
   }
 });
 
-it("refuses a blank name, explains it beside the field and above Save, and keeps the draft", async () => {
+it("refuses a blank name, explains it beside the field, and keeps the draft", async () => {
   const el = await mountForm({ value: halfPortion });
   const submit = vi.fn();
   el.addEventListener("wt-submit", submit);
@@ -266,7 +266,7 @@ it("refuses a blank name, explains it beside the field and above Save, and keeps
   expect(submit).not.toHaveBeenCalled();
   expect(field(el, "name").invalid).toBe(true);
   expect(field(el, "name").error).toBe(t("editor.variant_name_required"));
-  expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+  expect(await bottomOf(el)).toBe("");
   expect(el.shadowRoot!.querySelector("wt-form-error-summary")).toBeNull();
   // The window stays as the person left it, so they correct one field rather than retyping the rest.
   expect(field(el, "unitPrice").value).toBe("7.25");
@@ -296,7 +296,7 @@ it("refuses a price that is not a plain amount", async () => {
   await click(el, "variant-save");
   expect(submit).not.toHaveBeenCalled();
   expect(field(el, "unitPrice").error).toBe(t("editor.price_invalid"));
-  expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+  expect(await bottomOf(el)).toBe("");
 });
 
 it("emits the edited variant, keeping its id and folding blank optional text to nothing", async () => {

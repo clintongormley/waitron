@@ -893,7 +893,7 @@ describe("reader discovery and status", () => {
     await flush(el);
     expect(api.adoptReader).not.toHaveBeenCalled();
     expect(q(el, "[data-test=name-v-1]")!.shadowRoot!.textContent).toContain("Enter a reader name");
-    expect(await bottomOf(el, "reader-discovery")).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el, "reader-discovery")).toBe("");
     expect(isDisabled(el, "adopt-v-1")).toBe(true);
     expect(q(el, "wt-form-error-summary")).toBeNull();
   });
@@ -1158,7 +1158,7 @@ describe("reader discovery and status", () => {
     await flush(el);
     await vi.waitFor(() => expect(inputFocused(el, "edit-reader-name")).toBe(true));
     expect(errorOf(el, "edit-reader-name")).toBe(t("payments.name_required"));
-    expect(await bottomOf(el, "reader-editor")).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el, "reader-editor")).toBe("");
     expect(isDisabled(el, "save-reader")).toBe(true);
 
     changeName(el, "[data-test=edit-reader-name]", "Garden");

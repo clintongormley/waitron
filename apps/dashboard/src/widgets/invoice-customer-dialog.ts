@@ -14,8 +14,8 @@ import {
   ChangeObserver,
   saveFile,
   baseStyles,
-  bottomMessage,
   FormFeedback,
+  focusFirstInvalid,
   draftScopeFor,
   submitOnEnter,
   type DataTableColumn,
@@ -244,6 +244,11 @@ export class InvoiceCustomerDialog extends LitElement {
     } finally {
       if (generation === this.#generation) this.searching = false;
     }
+    if (this.fieldRefusal) {
+      await this.updateComplete;
+      if (this.isConnected && generation === this.#generation && this.fieldRefusal)
+        await focusFirstInvalid(this.renderRoot);
+    }
   }
 
   async #downloadData(): Promise<void> {
@@ -366,13 +371,11 @@ export class InvoiceCustomerDialog extends LitElement {
 
   override render() {
     const ownProblem = this.#feedback.attempted && !this.#awaitingInput() ? this.#ownProblem() : "";
-    const problem = ownProblem || this.fieldRefusal;
     const errors = this.#feedback.attempted ? this.#ownErrors() : {};
     const fieldError = (field: keyof Draft) =>
       errors[field] || (this.refusedField === field ? this.fieldRefusal : "");
     const ready = !this.#awaitingInput() && ownProblem === "" && !this.downloading;
     const findRefusal = this.refusal?.action === "find" ? this.#refusalText(this.refusal) : "";
-    const bottom = bottomMessage(findRefusal, problem ? t("form.fix_fields") : "");
     const dialog = () => this.shadowRoot!.querySelector<WtDialog>("wt-dialog");
     return html`<wt-dialog
       .open=${this.open}
@@ -419,7 +422,7 @@ export class InvoiceCustomerDialog extends LitElement {
             </div>`
           : nothing
       }
-      <wt-form-actions slot="footer" .error=${bottom}>
+      <wt-form-actions slot="footer" .error=${findRefusal}>
         <wt-button
           slot="cancel"
           variant="secondary"

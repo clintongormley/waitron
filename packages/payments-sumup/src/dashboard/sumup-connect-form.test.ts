@@ -339,7 +339,7 @@ describe("sumup-connect-form", () => {
     expect(connectDisabled(el)).toBe(false);
   });
 
-  it("on an invalid press marks the key, says so above Connect, focuses the key and disables Connect", async () => {
+  it("on an invalid press marks the key, focuses the key and disables Connect", async () => {
     const request = vi.fn() as unknown as DashboardRequest;
     const { el } = await mountWidget<SumUpConnectForm>("sumup-connect-form", { request });
 
@@ -347,7 +347,7 @@ describe("sumup-connect-form", () => {
 
     expect(request).not.toHaveBeenCalled();
     expect(fieldError(el, "api-key")).toBe(t("payments.sumup.api_key_required"));
-    expect(await bottomOf(el)).toBe(t("payments.sumup.fix_fields"));
+    expect(await bottomOf(el)).toBe("");
     expect(connectDisabled(el)).toBe(true);
     await vi.waitFor(() => expect(focused(el, "api-key")).toBe(true));
   });
@@ -417,7 +417,7 @@ describe("sumup-connect-form", () => {
     expect(await bottomOf(el)).toBe("");
   });
 
-  it("says a refusal and the generic sentence together when the key then breaks", async () => {
+  it("keeps the request refusal when the key then breaks", async () => {
     registerCodeMessages({
       "payment.provider_unknown": {
         en: "Provider copy for this test",
@@ -433,9 +433,7 @@ describe("sumup-connect-form", () => {
     await connect(el);
     await setInput(el, "api-key", "");
 
-    expect(await bottomOf(el)).toBe(
-      `${codeMessage("payment.provider_unknown")} ${t("payments.sumup.fix_fields")}`,
-    );
+    expect(await bottomOf(el)).toBe(codeMessage("payment.provider_unknown"));
     expect(connectDisabled(el)).toBe(true);
   });
 
@@ -460,7 +458,7 @@ describe("sumup-connect-form", () => {
         .textContent,
     ).toBe(t("payments.sumup.merchant_required"));
     expect(fieldError(el, "merchant")).toBe(t("payments.sumup.merchant_required"));
-    expect(await bottomOf(el)).toBe(t("payments.sumup.fix_fields"));
+    expect(await bottomOf(el)).toBe("");
     expect(connectDisabled(el)).toBe(true);
     await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(select));
 

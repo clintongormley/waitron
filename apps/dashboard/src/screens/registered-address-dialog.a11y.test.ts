@@ -11,7 +11,7 @@ import type {
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
 import { venueDetailsFixture } from "../testing/venue-details-fixture.js";
 import type { DashboardApi } from "../api/client.js";
-import { setLocale } from "../i18n/t.js";
+import { setLocale, t } from "../i18n/t.js";
 import "./venue-details-panel.js";
 
 type Panel = HTMLElementTagNameMap["dashboard-venue-details-panel"];
@@ -146,9 +146,16 @@ it.each(cases)(
       );
       await dialogHost.updateComplete;
       save();
-      await expect.poll(() => actions.error).not.toBe("");
-      if (state === "refused") await expect.poll(() => input.error).not.toBe("");
-      await input.updateComplete;
+      if (state === "refused") {
+        await expect.poll(() => input.error).toBe(t("venue_details.taxpayer_domicile_unchanged"));
+        await input.updateComplete;
+        const native = input.shadowRoot!.querySelector("input")!;
+        await expect.poll(() => input.shadowRoot!.activeElement).toBe(native);
+        expect(native.getAttribute("aria-invalid")).toBe("true");
+        expect(actions.error).toBe("");
+      } else {
+        await expect.poll(() => actions.error).not.toBe("");
+      }
       await actions.updateComplete;
     }
     await dialog.updateComplete;

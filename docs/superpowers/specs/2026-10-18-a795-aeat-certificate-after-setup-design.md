@@ -540,6 +540,9 @@ nothing is sent to AEAT. Under the passphrase: "This passphrase does not open th
 bottom: "Correct the highlighted fields to continue." (mockup 07). Save stays enabled; she fixes it and
 saves.
 
+**2026-12-06, A1888:** The passphrase refusal stays under the field and Save remains
+enabled. The short-form rule removes the generic instruction above the buttons.
+
 **E3 — a certificate for another tax ID.** Marta also runs Lucía Catering S.L. (B87654321) and picks
 that company's file by mistake. Under the file: "This certificate is for tax ID B87654321, not
 B12345678." (mockup 08). Nothing reaches AEAT.

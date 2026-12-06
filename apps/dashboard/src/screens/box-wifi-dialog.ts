@@ -258,7 +258,7 @@ export class BoxWifiDialog extends LitElement {
             </div>`
           : nothing
       }
-      <wt-form-actions slot="footer" .error=${fieldError ? t("form.fix_fields") : this.bottom}>
+      <wt-form-actions slot="footer" .error=${this.bottom}>
         <wt-button
           slot="cancel"
           variant="secondary"

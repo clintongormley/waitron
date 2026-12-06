@@ -221,7 +221,7 @@ it("a custom name in use is refused beside its field", async () => {
   await pressAdd(el);
   expect(nameFields(el)[0]!.error).toBe("");
   expect(nameFields(el)[1]!.error).toBe("A table with that name already exists");
-  expect(formError(el)).toBe("Correct the highlighted fields to continue.");
+  expect(formError(el)).toBe("");
   expect(changes).toEqual([]);
   expect(addDialog(el).open).toBe(true);
   expect(addAction(el, "add-confirm").disabled).toBe(true);
@@ -241,7 +241,7 @@ it("a custom name used in another zone, or twice in the batch, is refused the sa
     "",
     "A table with that name already exists",
   ]);
-  expect(formError(el)).toBe("Correct the highlighted fields to continue.");
+  expect(formError(el)).toBe("");
   expect(changes).toEqual([]);
 });
 
@@ -251,7 +251,7 @@ it("an empty custom name asks for a name", async () => {
   await setNames(el, ["Patio 1", " "]);
   await pressAdd(el);
   expect(nameFields(el)[1]!.error).toBe("Enter a name.");
-  expect(formError(el)).toBe("Correct the highlighted fields to continue.");
+  expect(formError(el)).toBe("");
   expect(addAction(el, "add-confirm").disabled).toBe(true);
   expect(changes).toEqual([]);
 });
@@ -389,7 +389,7 @@ it("automatic short names the draft already holds are refused beside Prefix", as
   expect(preview(el)).toBe("Terrace 11");
   await pressAdd(el);
   expect(addField(el, "prefix").error).toBe("Patio already uses T11");
-  expect(formError(el)).toBe("Correct the highlighted fields to continue.");
+  expect(formError(el)).toBe("");
   expect(addAction(el, "add-confirm").disabled).toBe(true);
   expect(changes).toEqual([]);
   expect(addDialog(el).open).toBe(true);
@@ -436,19 +436,19 @@ it("a custom short name blank, too long, used by the draft or twice in the batch
   await set(el, shortNameFields(el)[0]!, "");
   await pressAdd(el);
   expect(shortNameFields(el)[0]!.error).toBe("Enter a short name.");
-  expect(formError(el)).toBe("Correct the highlighted fields to continue.");
+  expect(formError(el)).toBe("");
   await set(el, shortNameFields(el)[0]!, "ABCDEF");
   expect(shortNameFields(el)[0]!.error).toBe("Enter up to 5 characters.");
   await set(el, shortNameFields(el)[0]!, "t1");
   expect(shortNameFields(el)[0]!.error).toBe("Terrace 1 already uses t1");
-  expect(formError(el)).toBe("Correct the highlighted fields to continue.");
+  expect(formError(el)).toBe("");
   await setNames(el, ["Bar 1", "Bar 2"]);
   await set(el, shortNameFields(el)[0]!, "X1");
   await set(el, shortNameFields(el)[1]!, "X1");
   expect(shortNameFields(el).map((f) => f.error)).toEqual(["", "Bar 1 already uses X1"]);
   await set(el, nameFields(el)[0]!, "");
   expect(shortNameFields(el).map((f) => f.error)).toEqual(["", "Unnamed already uses X1"]);
-  expect(formError(el)).toBe("Correct the highlighted fields to continue.");
+  expect(formError(el)).toBe("");
   await pressAdd(el);
   expect(changes).toEqual([]);
   expect(addDialog(el).open).toBe(true);
@@ -461,7 +461,7 @@ it("a custom short name holding + is refused beside its field", async () => {
   await set(el, shortNameFields(el)[0]!, "A+B");
   await pressAdd(el);
   expect(shortNameFields(el)[0]!.error).toBe("Leave out +: it marks joined tables.");
-  expect(formError(el)).toBe("Correct the highlighted fields to continue.");
+  expect(formError(el)).toBe("");
   expect(changes).toEqual([]);
 });
 

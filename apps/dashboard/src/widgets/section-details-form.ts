@@ -237,7 +237,7 @@ export class SectionDetailsForm extends LitElement {
       error: (key: string) => errors[key] ?? "",
     };
     const fieldKeys = new Set(this.#fieldKeys(errors));
-    const bottom = this.#feedback.message(errors, fieldKeys, t("form.fix_fields"));
+    const bottom = this.#feedback.message(errors, fieldKeys);
     const invalid = this.#feedback.attempted && Object.keys(this.#validate()).length > 0;
     const action = saveActionState(this.#scope);
     return html`<wt-modal

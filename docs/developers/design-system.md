@@ -3980,10 +3980,10 @@ render-before-focus work for forms that repeat it. Reset it when the form resets
 bring back only that key's dismissal when the form has more than one refusal property, and ask
 `shows(key)` whether a key is still shown. Preserve field mapping,
 validation, message precedence and direct `updated()` focus behavior when adopting it.
-Use `message(errors, fieldKeys, fixFields)` to assemble the bottom message. Pass the messages
-already selected by your form, the keys marked beside fields, and the translated line for a long
-form or an empty string for a short form. It keeps refusals shown only at the bottom in entry
-order. Leave a table's own message out of `errors` when the table already shows it.
+Use `message(errors, fieldKeys)` in a short form. Pass the errors your form has selected and
+mark the keys the form already shows. The footer keeps unplaced refusals in entry order. Leave a
+table's own message out of `errors` when the table already shows it. Older callers may still pass
+a translated line as the third argument.
 `bottomMessage` joins message strings; `formMessage` renders them.
 
 Field errors wrap within the control's existing width without widening it. An intrinsic-width
@@ -4124,11 +4124,9 @@ refusal's pair, and none the stopped press's. The line goes when the next take-o
 the hold, and when the panel closes. A marked count's bottom message still follows both. A take-over
 refused because it names someone not signed in has no line: the till locks instead.
 
-The owner extended the Cash screen's rule on 2026-12-06 (A1888): “Short: none; long: say what”.
-In a short form such as a dialog or keypad, the error beside the field gives the explanation. This
-includes the till’s Cash and amount screens described above. A long form, such as a staff details
-page, also shows one localized line above the buttons that says what failed, for example
-“1 field is not valid”.
+The short-form rule continues the Cash decision (owner, 2026-12-04): “i would remove the
+"correct the highlighted fields" block - it's redundant on a short form”. The till’s amount
+screens apply it too ([#5286](https://github.com/clintongormley/waitron/pull/5286)).
 
 - mark every required field with `required`; `wt-input` renders the visible asterisk and forwards
   the native constraint. A field with `hide-label` draws no asterisk, so where one sits in a table
@@ -4137,9 +4135,8 @@ page, also shows one localized line above the buttons that says what failed, for
 - the primary action works until the first submission (for a form that saves, once its draft has
   changed — below). If that
   submission is invalid, pass a plain-language sentence to each invalid field's `error` property.
-  In a long form, pass one localized summary to `wt-form-actions`'s `error` property so it appears
-  directly above the buttons and is announced. Move focus to the first invalid field with
-  `focusFirstInvalid(form)`, passing the
+  The field’s own message may say what to enter there (owner, 2026-12-06).
+  Move focus to the first invalid field with `focusFirstInvalid(form)`, passing the
   shadow root when it holds only the form, and the form or dialog element when the shadow root
   holds more (a table, other panels), so focus cannot land on a marked control elsewhere on the
   page, and keep the entered values;
@@ -4158,11 +4155,15 @@ page, also shows one localized line above the buttons that says what failed, for
   field (owner, 2026-09-29, C62). A refusal that names no field the form shows (a
   network failure, a conflict, a field in a language the form does not show) goes in the bottom
   message instead, until the operator submits again;
-- show a refusal that names no field in the bottom message. A short form shows field errors beside
-  the field. A long form can show both a request refusal and a summary of its marked fields, one
-  after the other. The Patch live menu window adds,
-  last, the sentences saying how many changes a newer live version dropped or a removed content
-  language cut, so they are seen however far down its form the person is working;
+- short forms show invalid-field errors beside the fields. Long forms also show a localized line
+  above the buttons saying what failed, such as “1 field is not valid.” The owner chose “Short:
+  none; long: say what” on 2026-12-06. The long-form rollout is planned for A1888 cut 2. For an
+  in-page form, check at 390 px whether a field can be out of view of its submit button (watcher,
+  2026-12-06, A1888). Staff details is long, as the owner named it. Add user and Product editor
+  use short-form feedback. Bring a refusal that names no displayed field to `wt-form-actions` so
+  its own sentence is visible and announced. In a long form it can sit alongside the field count.
+  The Patch live menu window adds the sentences about changes a newer version or a removed
+  content language dropped;
 - a folded section (`wt-disclosure`) holding an invalid field opens on a failed submission — every
   fold around it, when folds nest — so the focus lands on the field;
 - reopening or resetting a form starts it again: no messages; a form that saves (below) has its
@@ -4289,9 +4290,9 @@ the draft keeps its own only on the dates it changed (`merge`, `special-day-pain
 `special-day-painter.save.test.ts`). A refresh that removes a department or zone with
 edits, or makes a department with edits inactive, drops those edits and says so beside Save; while
 a save is out, that waits for its answer or refusal; edits the save stored are not dropped, and
-after a refusal only the refusal is shown. Otherwise a refusal keeps the draft. One that names the name says so under Name, and one about a date that
-is not an overlap marks that date's heading; beside Save either says only "Correct the
-highlighted fields to continue.". Any other refusal is told beside Save: one that names a
+after a refusal only the refusal is shown. Otherwise a refusal keeps the draft. A name refusal
+appears under Name. A date refusal without an overlap marks that date’s heading. Other refusals
+appear beside Save. One that names a
 department's or zone's paint also switches the picker to it and marks that date's heading, and a
 date another special day holds says "<name> already holds <date>." and marks that date's column
 when it is one. Delete asks first, saying

@@ -4098,7 +4098,6 @@ export const en = {
   "menus.set_menu_variants_for": "Variants for {name}",
   "menus.set_menu_edit_variants": "Edit variants for {name}",
   "menus.set_menu_include_variant": "Include {name}",
-  "menus.set_menu_check_surcharges": "Check the marked surcharges before saving.",
   "menus.set_menu_copy_dishes": "Copy dishes from another set menu",
   "menus.set_menu_copy_confirm": "Copy dishes",
   "menus.set_menu_no_copy_source": "There are no other set menus to copy dishes from.",
@@ -4601,7 +4600,7 @@ export const en = {
   "menu_patch.queued_note": "The version going live on {date} does not include these changes.",
   "menu_patch.queued_note_many": "The versions going live on {dates} do not include these changes.",
   "menu_patch.needs_correcting": "Needs correcting",
-  "menu_patch.fix_items": "Correct the fields marked on {items} to continue.",
+  "menu_patch.fix_items": "Invalid fields in {items}.",
   "menu_patch.no_longer_fits":
     "One of these changes no longer fits the live menu, for example because the venue's languages changed while you were editing. Nothing was put live. Reload reads the live menu and languages again and checks each change: it drops each one that does not fit, says how many, and keeps the rest.",
   "menu_patch.products_note":
@@ -9507,7 +9506,6 @@ export const es: Record<StringKey, string> = {
   "menus.set_menu_variants_for": "Variantes de {name}",
   "menus.set_menu_edit_variants": "Editar variantes de {name}",
   "menus.set_menu_include_variant": "Incluir {name}",
-  "menus.set_menu_check_surcharges": "Revisa los suplementos marcados antes de guardar.",
   "menus.set_menu_copy_dishes": "Copiar platos de otro menú",
   "menus.set_menu_copy_confirm": "Copiar platos",
   "menus.set_menu_no_copy_source": "No hay otro menú del que copiar platos.",
@@ -10023,7 +10021,7 @@ export const es: Record<StringKey, string> = {
   "menu_patch.queued_note_many":
     "Las versiones que se publican en estas fechas no incluyen estas correcciones: {dates}.",
   "menu_patch.needs_correcting": "Necesita corrección",
-  "menu_patch.fix_items": "Corrige los campos marcados en {items} para continuar.",
+  "menu_patch.fix_items": "Hay campos no válidos en {items}.",
   "menu_patch.no_longer_fits":
     "Una de estas correcciones ya no encaja en la carta publicada, por ejemplo porque los idiomas del local han cambiado mientras editabas. No se ha publicado nada. Volver a cargar lee de nuevo la carta publicada y los idiomas y comprueba cada corrección: descarta las que no encajan, dice cuántas y conserva el resto.",
   "menu_patch.products_note":

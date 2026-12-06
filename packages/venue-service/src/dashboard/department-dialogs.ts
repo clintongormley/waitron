@@ -4,7 +4,6 @@ import { customElement, property, state } from "lit/decorators.js";
 import {
   baseStyles,
   FormFeedback,
-  bottomMessage,
   draftScopeFor,
   focusFirstInvalid,
   saveActionState,
@@ -465,7 +464,6 @@ export class DepartmentDialogs extends LitElement {
         ></wt-delete-dialog>`,
       );
     const errors = { ...(this.feedback.attempted ? this.errors : {}), ...this.refused };
-    const marked = Object.keys(errors).length > 0;
     const state = saveActionState(this.scope);
     return keyed(
       dialog,
@@ -521,9 +519,7 @@ export class DepartmentDialogs extends LitElement {
                 ></wt-input>`
           }
         </div>
-        <wt-form-actions
-          slot="footer"
-          .error=${bottomMessage(this.failure || this.impactFailure, marked ? t("venue.fix_fields") : "")}
+        <wt-form-actions slot="footer" .error=${this.failure || this.impactFailure}
           ><wt-button
             slot="cancel"
             variant="secondary"

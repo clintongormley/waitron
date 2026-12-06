@@ -49,7 +49,7 @@ see [Primitives](design-system.md#primitives).
 - `wt-form-actions` aligns the form's Save and Cancel controls. Select **Open form modal**. Set `stacked` to give each action a full-width row of its own, as Find a bill does on a phone.
 - `wt-invoice-email-dialog` collects the customer's email for the till and dashboard. Pass the screen's labels and send callback. Select **Open invoice email**.
 - `invoiceIdentifierFields` draws the customer number, identifier type and issuing country. Pass the screen's labels, errors and change handler. See **Invoice identifier**.
-- `wt-form-error-summary` draws a summary of a form’s validation errors. In **Team actions**, choose **Add team member** and select **Save** with the name blank. Use inline errors and the shared bottom message for new forms. [Forms](design-system.md#forms)
+- `wt-form-error-summary` draws a summary of a form’s validation errors. In **Team actions**, choose **Add team member** and select **Save** with the name blank. Use inline errors and follow the Forms rule for footer messages. [Forms](design-system.md#forms)
 
 ## Layout and navigation
 

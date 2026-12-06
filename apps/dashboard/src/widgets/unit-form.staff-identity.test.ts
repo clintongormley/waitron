@@ -6,7 +6,7 @@ import { setContentLanguages } from "@waitron/ui";
 import type { Unit } from "../api/catalog-api.js";
 import { unitRefusalErrors, type UnitForm } from "./unit-form.js";
 import { codeMessage } from "../i18n/codes.js";
-import { setLocale, t } from "../i18n/t.js";
+import { setLocale } from "../i18n/t.js";
 
 afterEach(() => {
   cleanupWidgets();
@@ -93,7 +93,7 @@ it.each(["staffName", "staffAbbreviation"] as const)(
     expect(save(el).disabled).toBe(true);
     expect(
       (await formMessageOf(el.shadowRoot!.querySelector("wt-form-actions")!))?.textContent,
-    ).toContain(t("form.fix_fields"));
+    ).toBeUndefined();
     await fill(el, name, name === "staffName" ? "New staff crate" : "new-cr");
     expect(save(el).disabled).toBe(false);
   },

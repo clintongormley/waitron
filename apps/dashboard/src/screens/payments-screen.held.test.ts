@@ -415,7 +415,7 @@ describe("the Record what was done dialog", () => {
     expect(field(el, "outcome").error).toBe("Choose what was done.");
     expect(field(el, "pin").error).toBe("");
     expect(field(el, "note").error).toBe("");
-    expect(await bottom(el)).toBe("Correct the highlighted fields to continue.");
+    expect(await bottom(el)).toBe("");
     expect(record(el).disabled).toBe(true);
   });
 
@@ -441,7 +441,7 @@ describe("the Record what was done dialog", () => {
       await flush(el);
       await submit(el);
       expect(field(el, "pin").error).toBe(codeMessage(code));
-      expect(await bottom(el)).toBe("Correct the highlighted fields to continue.");
+      expect(await bottom(el)).toBe("");
       expect(dialog(el)).not.toBeNull();
       expect(record(el).disabled, "a refusal alone leaves Record enabled").toBe(false);
       change(el, "note", "Checked Stripe");
@@ -467,7 +467,7 @@ describe("the Record what was done dialog", () => {
     await submit(el);
     expect(field(el, "note").error).toBe(codeMessage("management.request_invalid"));
     expect(field(el, "pin").error).toBe("");
-    expect(await bottom(el)).toBe("Correct the highlighted fields to continue.");
+    expect(await bottom(el)).toBe("");
   });
 
   it("shows any other refusal at the bottom and keeps the dialog open", async () => {

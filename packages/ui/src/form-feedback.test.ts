@@ -112,6 +112,7 @@ it("keeps unshown refusals in order and adds one correction for marked fields", 
   expect(feedback.message(errors, new Set(["name"]), "Correct the fields.")).toBe(
     "Request refused. Translation missing. Correct the fields.",
   );
+  expect(feedback.message(errors, new Set(["name"]))).toBe("Request refused. Translation missing.");
   expect(feedback.message(errors, new Set(), "Correct the fields.")).toBe(
     "Request refused. Name required. Translation missing.",
   );

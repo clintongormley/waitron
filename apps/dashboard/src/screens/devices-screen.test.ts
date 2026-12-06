@@ -1993,7 +1993,7 @@ describe("the Edit dialog", () => {
     expect(q(el, "[data-test=edit-device-modal]")).not.toBeNull();
     expect(api.updateDevice).toHaveBeenCalledTimes(1);
     expect(field(el, "edit-name").error).toBe("");
-    expect(await bottom(el)).toBe(t("form.fix_fields"));
+    expect(await bottom(el)).toBe("");
     expect((q(el, "[data-test=edit-save]") as Button).disabled).toBe(false);
     // The device's changes were written, so the list is read again.
     await vi.waitFor(() => expect(api.listDevices).toHaveBeenCalledTimes(reads + 1));
@@ -2030,7 +2030,7 @@ describe("the Edit dialog", () => {
         await save(el);
 
         await vi.waitFor(() => expect(field(el, "edit-reader").error).toBe(sentence));
-        expect(await bottom(el)).toBe(t("form.fix_fields"));
+        expect(await bottom(el)).toBe("");
         expect(q(el, "[data-test=edit-device-modal]")).not.toBeNull();
         expect(api.setDeviceReader).toHaveBeenCalledExactlyOnceWith("t1", "r1");
 
@@ -2191,9 +2191,7 @@ describe("the Edit dialog", () => {
     await flush(el);
     await save(el);
 
-    await vi.waitFor(async () =>
-      expect(await bottom(el)).toBe(`${codeMessage("connection.failed")} ${t("form.fix_fields")}`),
-    );
+    await vi.waitFor(async () => expect(await bottom(el)).toBe(codeMessage("connection.failed")));
     expect(field(el, "edit-reader").error).toBe(codeMessage("reader.not_found"));
   });
 
@@ -2469,7 +2467,7 @@ describe("the Edit dialog", () => {
       .poll(() => name.shadowRoot!.activeElement)
       .toBe(name.shadowRoot!.querySelector("input"));
     expect((q(el, "[data-test=edit-save]") as Button).disabled).toBe(true);
-    expect(await bottom(el)).toBe(t("form.fix_fields"));
+    expect(await bottom(el)).toBe("");
     wtChange(el, "[data-test=edit-name]", "Cash till 3");
     await flush(el);
     expect((q(el, "[data-test=edit-save]") as Button).disabled).toBe(false);
@@ -2488,7 +2486,7 @@ describe("the Edit dialog", () => {
       expect(field(el, "edit-name").error).toBe(codeMessage("device.name_taken")),
     );
     expect(q(el, "[data-test=edit-device-modal]")).not.toBeNull();
-    expect(await bottom(el)).toBe(t("form.fix_fields"));
+    expect(await bottom(el)).toBe("");
     // A refusal never disables the action by itself.
     expect((q(el, "[data-test=edit-save]") as Button).disabled).toBe(false);
     expect(api.setDeviceReader).not.toHaveBeenCalled();
@@ -2515,7 +2513,7 @@ describe("the Edit dialog", () => {
         expect(field(el, under).error).toBe(codeMessage("device.binding_invalid")),
       );
       expect(field(el, other).error).toBe("");
-      expect(await bottom(el)).toBe(t("form.fix_fields"));
+      expect(await bottom(el)).toBe("");
     },
   );
 
@@ -2533,7 +2531,7 @@ describe("the Edit dialog", () => {
     await save(el);
     await vi.waitFor(() => expect(field(el, under).error).toBe(codeMessage(code)));
     expect(field(el, "edit-name").error).toBe("");
-    expect(await bottom(el)).toBe(t("form.fix_fields"));
+    expect(await bottom(el)).toBe("");
   });
 
   it.each([
@@ -2688,7 +2686,7 @@ describe("the Edit dialog", () => {
           codeMessage("device_profile.incompatible"),
         ),
       );
-      expect(await bottom(el)).toBe(t("form.fix_fields"));
+      expect(await bottom(el)).toBe("");
       const profiles = page.getByRole("group", { name: t("devices.approved_profiles") });
       await expect
         .element(profiles, { timeout: 1_000 })
@@ -2720,7 +2718,7 @@ describe("the Edit dialog", () => {
       );
       expect(q(el, "[data-test=edit-profile]")!.getAttribute("aria-invalid")).not.toBe("true");
       expect((q(el, "[data-test=edit-profile]") as unknown as { error: string }).error).toBe("");
-      expect(await bottom(el)).toBe(t("form.fix_fields"));
+      expect(await bottom(el)).toBe("");
     });
 
     it("a payment in progress is said at the bottom", async () => {
@@ -3020,22 +3018,29 @@ describe("the Edit dialog", () => {
     it.each([
       {
         name: "the device's save is refused",
+        field: "edit-name",
         overrides: () => ({
           updateDevice: vi.fn().mockRejectedValue({ code: "device.name_taken" }),
         }),
       },
       {
         name: "the reader's save fails",
+        field: "edit-reader",
         overrides: () => ({
           setDeviceReader: vi.fn().mockRejectedValue({ code: "reader.not_found" }),
         }),
       },
-    ])("every field takes a value again once $name", async ({ overrides }) => {
+    ])("every field takes a value again once $name", async ({ field, overrides }) => {
       const api = editApi(overrides());
       const el = await openEdit(api);
       await chooseOption(q(el, "[data-test=edit-reader]")!, "r1");
       await save(el);
-      await vi.waitFor(async () => expect(await bottom(el)).toBe(t("form.fix_fields")));
+      await vi.waitFor(() =>
+        expect(
+          (q(el, `[data-test=${field}]`) as HTMLElementTagNameMap["wt-input"] | null)?.error,
+        ).toBeTruthy(),
+      );
+      expect(await bottom(el)).toBe("");
       expect(q(el, "[data-test=edit-device-modal]")).not.toBeNull();
       const after = editControlsDisabled(el);
       expect(Object.keys(after)).toEqual([
@@ -4728,7 +4733,7 @@ describe("add a device", () => {
       ),
     );
     expect(q(el, "[data-test=pair-modal]")).not.toBeNull();
-    expect(await bottomOf(el, "[data-test=pair-actions]")).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el, "[data-test=pair-actions]")).toBe("");
     // A refusal never disables the action by itself.
     expect((q(el, "[data-test=pair-submit]") as Button).disabled).toBe(false);
     typeField(el, "[data-test=pair-name]", "Bar 9");
@@ -4754,7 +4759,7 @@ describe("add a device", () => {
       .poll(() => name.shadowRoot!.activeElement)
       .toBe(name.shadowRoot!.querySelector("input"));
     expect((q(el, "[data-test=pair-submit]") as Button).disabled).toBe(true);
-    expect(await bottomOf(el, "[data-test=pair-actions]")).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el, "[data-test=pair-actions]")).toBe("");
     typeField(el, "[data-test=pair-name]", "Bar 3");
     await el.updateComplete;
     expect((q(el, "[data-test=pair-submit]") as Button).disabled).toBe(false);
@@ -5036,7 +5041,7 @@ describe("add a device", () => {
     {
       name: "a refusal naming a field",
       refusal: { code: "device.name_taken" },
-      bottom: t("form.fix_fields", "es-ES"),
+      bottom: "",
     },
     {
       name: "a refusal naming no field",

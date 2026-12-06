@@ -3,7 +3,6 @@ import { unitPresentation } from "@waitron/menu/src/unit-presentation.js";
 import {
   rowActionTail,
   FormFeedback,
-  bottomMessage,
   ReorderController,
   ContentLanguageController,
   currentContentLanguages,
@@ -653,11 +652,7 @@ export class ProductEditor extends LitElement {
     const rows = this.variantRows(local);
     const shown = this.shownFields();
     const fieldKeys = Object.keys(errors).filter((key) => shown.has(key));
-    const formMessages = Object.entries(errors)
-      .filter(([key]) => !shown.has(key))
-      .map(([, message]) => message);
-    const marked = fieldKeys.length > 0 || Object.keys(rows).length > 0;
-    const bottom = bottomMessage(...formMessages, marked ? t("form.fix_fields") : null);
+    const bottom = this.feedback.message(errors, shown);
     return { errors, fieldKeys, rows, bottom };
   }
   /**

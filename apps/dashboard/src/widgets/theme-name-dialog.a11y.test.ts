@@ -69,10 +69,12 @@ it.each(cases)(
         await el.updateComplete;
       }
       dialog.querySelector<HTMLElement>("wt-button[data-test=name-save]")!.click();
-      await expect.poll(() => actions.error).not.toBe("");
       await expect.poll(() => input.error).not.toBe("");
       await input.updateComplete;
-      await actions.updateComplete;
+      const native = input.shadowRoot!.querySelector("input")!;
+      await expect.poll(() => input.shadowRoot!.activeElement).toBe(native);
+      expect(native.getAttribute("aria-invalid")).toBe("true");
+      expect(actions.error).toBe("");
     }
     if (state === "warning") {
       await expect.poll(() => dialog.querySelector("[data-test=name-warnings] li")).toBeTruthy();

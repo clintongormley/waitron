@@ -457,7 +457,7 @@ export class UnitForm extends LitElement {
   override render() {
     const errors = this.#errors();
     const fieldKeys = new Set(this.#fieldKeys(errors));
-    const bottom = this.#feedback.message(errors, fieldKeys, t("form.fix_fields"));
+    const bottom = this.#feedback.message(errors, fieldKeys);
     const invalid = this.#feedback.attempted && Object.keys(this.#validate()).length > 0;
     const saveAction = saveActionState(this.#scope);
     const measureHint = t("units.measure_hint").replace(

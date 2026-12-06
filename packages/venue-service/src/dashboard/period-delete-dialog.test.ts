@@ -292,7 +292,7 @@ it("a failed re-read beside a shown impact keeps a refusal's sentence at the bot
 
   el.refusal = { code: "menu_period.invalid", params: { field: "replacementPeriodId" } };
   await el.updateComplete;
-  expect(bottom(el)).toBe("Correct the highlighted fields to continue.");
+  expect(bottom(el)).toBe("What deleting it changes could not be read.");
   expect(picker(el)!.error).toBe("Choose another period.");
   expect(el.shadowRoot!.querySelector("[data-test=retry-delete]")).not.toBeNull();
 });
@@ -310,15 +310,29 @@ it("a Replace-with choice is dropped when a new impact no longer offers the pick
   expect(confirmed).toEqual([{ periodId: "p1", replacementPeriodId: null }]);
 });
 
-it("a replacement refusal marks Replace with and the bottom asks to correct it; Confirm stays enabled", async () => {
-  const el = await mount(impactOf({ seasons: ["Winter"] }));
-  await choose(el, "p2");
-  el.refusal = { code: "menu_period.invalid", params: { field: "replacementPeriodId" } };
-  await el.updateComplete;
-  expect(picker(el)!.error).toBe("Choose another period.");
-  expect(bottom(el)).toBe("Correct the highlighted fields to continue.");
-  expect(confirm(el).disabled).toBe(false);
-});
+it.each([false, true])(
+  "a replacement refusal marks Replace with and keeps Confirm enabled (busy: %s)",
+  async (busy) => {
+    const el = await mount(impactOf({ seasons: ["Winter"] }));
+    await choose(el, "p2");
+    const remove = confirm(el);
+    await remove.updateComplete;
+    remove.shadowRoot!.querySelector("button")!.focus();
+    expect(el.shadowRoot!.activeElement).toBe(remove);
+    el.busy = busy;
+    await el.updateComplete;
+    el.refusal = { code: "menu_period.invalid", params: { field: "replacementPeriodId" } };
+    await el.updateComplete;
+    expect(picker(el)!.error).toBe("Choose another period.");
+    expect(bottom(el)).toBe("");
+    if (busy) {
+      expect(el.shadowRoot!.activeElement).not.toBe(picker(el));
+      el.busy = false;
+    }
+    await expect.poll(() => el.shadowRoot!.activeElement).toBe(picker(el));
+    expect(confirm(el).disabled).toBe(false);
+  },
+);
 
 it("any other refusal shows one sentence at the bottom and keeps Confirm", async () => {
   const el = await mount(impactOf({ seasons: ["Winter"] }));

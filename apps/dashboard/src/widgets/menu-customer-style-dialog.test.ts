@@ -531,7 +531,7 @@ it("refuses a colour code that is not #rrggbb beside its field, and saves once i
   await saveButton().click();
   await expect.element(colourField("Page colour")).toHaveAttribute("aria-invalid", "true");
   await expect.element(page.getByText("This colour code is invalid.")).toBeVisible();
-  expect(await dialogMessageOf(modalOf(el))).toBe("Correct the highlighted fields to continue.");
+  expect(await dialogMessageOf(modalOf(el))).toBe("");
   const field = colourField("Page colour").element();
   expect((field.getRootNode() as ShadowRoot).activeElement).toBe(field);
   await expect.element(saveButton()).toBeDisabled();
@@ -591,7 +591,7 @@ it("shows a colour refusal beside its field and clears it once the colour is edi
   await expect.element(colourField("Heading colour")).toHaveAttribute("aria-invalid", "true");
   await expect.element(page.getByText(codeMessage(refusal.code))).toBeVisible();
   await expect.element(colourField("Page colour")).not.toHaveAttribute("aria-invalid", "true");
-  expect(await dialogMessageOf(modalOf(el))).toBe("Correct the highlighted fields to continue.");
+  expect(await dialogMessageOf(modalOf(el))).toBe("");
   await expect.element(dialog()).toBeVisible();
   expect(saved).not.toHaveBeenCalled();
   await colourField("Heading colour").fill("#123457");

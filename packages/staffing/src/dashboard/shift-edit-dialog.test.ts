@@ -139,6 +139,7 @@ it("marks missing fields after an invalid attempt, then lets a server refusal re
   expect(field("endsAt").error).toBeTruthy();
   await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(field("area")));
   expect(button("save").disabled).toBe(true);
+  expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
   await change("area", "station:kitchen");
   await change("staffRoleId", "sous");
   await change("endsAt", "17:00");
@@ -151,7 +152,7 @@ it("marks missing fields after an invalid attempt, then lets a server refusal re
   expect(button("save").disabled).toBe(false);
   expect(
     (el.shadowRoot!.querySelector("wt-form-actions")! as HTMLElement & { error: string }).error,
-  ).toBe("Correct the highlighted fields to continue.");
+  ).toBe("");
   button("save").click();
   await vi.waitFor(() => expect(el.open).toBe(false));
   expect(api.addRotaShift).toHaveBeenCalledTimes(2);
@@ -159,6 +160,20 @@ it("marks missing fields after an invalid attempt, then lets a server refusal re
   await el.updateComplete;
   expect(field("area").error).toBe("");
   expect(field("endsAt").error).toBe("");
+});
+it("keeps a shift request refusal visible when an edit marks a field", async () => {
+  const api = await mount();
+  await change("endsAt", "18:00");
+  api.updateRotaShift.mockRejectedValueOnce({ code: "staffing.invalid" });
+  button("save").click();
+  const footer = el.shadowRoot!.querySelector("wt-form-actions")!;
+  await expect.poll(() => footer.error).toBe("Some of the details are not valid");
+  expect(button("save").disabled).toBe(false);
+
+  await change("endsAt", "");
+  expect(field("endsAt").error).toBeTruthy();
+  expect(footer.error).toBe("Some of the details are not valid");
+  expect(button("save").disabled).toBe(true);
 });
 it("asks before deletion and before changing an open swap's person or time", async () => {
   const api = await mount(true, true);
@@ -269,7 +284,7 @@ it.each([
   expect(button("save").disabled).toBe(false);
   expect(
     (el.shadowRoot!.querySelector("wt-form-actions")! as HTMLElement & { error: string }).error,
-  ).toBe("Correct the highlighted fields to continue.");
+  ).toBe("");
 });
 
 it("does not offer a hidden job role for a new assignment", async () => {

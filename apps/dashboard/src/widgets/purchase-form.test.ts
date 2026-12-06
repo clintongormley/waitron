@@ -56,7 +56,7 @@ const messageFor = (field: string): string =>
 
 async function expectRefused(el: PurchaseForm, field: string, message: string): Promise<void> {
   expect(errorOf(el, field), field).toBe(message);
-  expect((await bottomOf(el))?.textContent).toBe(t("form.fix_fields"));
+  expect(await bottomOf(el)).toBeNull();
   expect(el.shadowRoot!.querySelector("[role=alert]")).toBeNull();
 }
 
@@ -282,8 +282,7 @@ describe("purchase-form", () => {
       expect(errorOf(el, field), field).toBe(t(key));
     expect(errorOf(el, "total")).toBe(t("purchase.amount_invalid"));
     expect(errorOf(el, "note")).toBe("");
-    expect((await bottomOf(el))!.getAttribute("role")).toBe("alert");
-    expect((await bottomOf(el))!.textContent).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el)).toBeNull();
     expect(el.shadowRoot!.querySelector("[role=alert]")).toBeNull();
   });
 
@@ -303,7 +302,7 @@ describe("purchase-form", () => {
     expect(el.shadowRoot!.querySelector("[data-test=lines-error]")!.textContent).toContain(
       codeMessage("purchase.lines_required", "es-ES"),
     );
-    expect((await bottomOf(el))!.textContent).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el)).toBeNull();
     expect(confirmOf(el).hasAttribute("disabled")).toBe(true);
 
     await click(el, "add-line");
@@ -490,7 +489,7 @@ describe("purchase-form", () => {
     await fillValid(el);
     await setInput(el, "total", "abc");
     expect(confirmOf(el).hasAttribute("disabled")).toBe(true);
-    expect((await bottomOf(el))!.textContent).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el)).toBeNull();
 
     await setInput(el, "total", "121.00");
     expect(confirmOf(el).hasAttribute("disabled")).toBe(false);
@@ -889,7 +888,7 @@ describe("purchase-form — a server refusal", () => {
     await new Promise((resolve) => setTimeout(resolve));
 
     expect(errorOf(el, "deductible-proportion")).toBe("Refused proportion");
-    expect((await bottomOf(el))?.textContent).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el)).toBeNull();
     expect(confirmOf(el).hasAttribute("disabled")).toBe(false);
     const field = el.shadowRoot!.querySelector("[data-test=deductible-proportion]")!;
     expect(field.shadowRoot!.activeElement).toBe(field.shadowRoot!.querySelector("input"));

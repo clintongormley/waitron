@@ -1,12 +1,6 @@
 import { LitElement, type TemplateResult, css, html } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import {
-  baseStyles,
-  FormFeedback,
-  TickingClock,
-  bottomMessage,
-  leaveCoordinatorFor,
-} from "@waitron/ui";
+import { baseStyles, FormFeedback, TickingClock, leaveCoordinatorFor } from "@waitron/ui";
 import { keyed } from "lit/directives/keyed.js";
 import type { DraftScope, LeaveCoordinator, LeaveReason } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
@@ -434,10 +428,7 @@ export class SumUpAddReader extends LitElement {
     }
     const blocked = this.#blocked();
     return html`
-      <wt-form-actions
-        slot="footer"
-        .error=${bottomMessage(this.refusal, blocked ? t("payments.sumup.fix_fields") : "")}
-      >
+      <wt-form-actions slot="footer" .error=${this.refusal}>
         <wt-button slot="cancel" data-test="back" @click=${() => this.#cancel(opening)}
           >${t("payments.sumup.back")}</wt-button
         >

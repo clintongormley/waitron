@@ -117,7 +117,7 @@ export class HomeShortcutPicker extends LitElement {
           this.#scope?.changed();
         }}
       ></wt-combobox>
-      <wt-form-actions error=${fieldError ? t("form.fix_fields") : ""}>
+      <wt-form-actions>
         <slot name="cancel" slot="cancel"></slot>
         <wt-button
           variant=${addAction.variant}

@@ -612,7 +612,7 @@ describe("units-screen", () => {
   it("places server validation beside the offending field", async () => {
     const { form, bottom } = await refusedCreate({ code: "unit.precision_invalid" });
     expect(form.fieldErrors).toEqual({ precision: codeMessage("unit.precision_invalid") });
-    expect(bottom).toBe(t("form.fix_fields"));
+    expect(bottom).toBe("");
     expect(
       form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=submit]")!
         .disabled,
@@ -626,7 +626,7 @@ describe("units-screen", () => {
     });
     expect(fieldError("abbreviation-es")).toBe(codeMessage("unit.translation_required"));
     expect(fieldError("name-es")).toBe("");
-    expect(bottom).toBe(t("form.fix_fields"));
+    expect(bottom).toBe("");
   });
 
   it("puts a refused translation beside the language the server named, not the form's first", async () => {
@@ -636,7 +636,7 @@ describe("units-screen", () => {
     });
     expect(fieldError("name-en")).toBe(codeMessage("unit.translation_required"));
     expect(fieldError("name-es")).toBe("");
-    expect(bottom).toBe(t("form.fix_fields"));
+    expect(bottom).toBe("");
   });
 
   it("keeps the editor closed when refresh fails after a successful write", async () => {

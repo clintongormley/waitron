@@ -1061,11 +1061,7 @@ export class ExtraListForm extends LitElement {
     const { errors, fieldKeys } = this.#messages(validation);
     const fields = this.#fields(errors);
     // The items table shows its own message, even one that marks no field.
-    const bottom = this.#feedback.message(
-      { ...errors, items: undefined },
-      fieldKeys,
-      t("form.fix_fields"),
-    );
+    const bottom = this.#feedback.message({ ...errors, items: undefined }, fieldKeys);
     const invalid = Object.keys(validation).length > 0;
     const saveAction = saveActionState(this.#scope);
     return html`<wt-modal

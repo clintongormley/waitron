@@ -148,7 +148,7 @@ for (const [iban, key] of [
     await press(panel);
     expect(api.saveBankAccount).not.toHaveBeenCalled();
     expect(field(panel, "iban").error).toBe(t(key));
-    expect(actions(panel).error).toBe(t("form.fix_fields"));
+    expect(actions(panel).error).toBe("");
     expect(save(panel).disabled).toBe(true);
     await type(panel, "iban", "ES9121000418450200051332");
     expect(field(panel, "iban").error).toBe("");
@@ -169,7 +169,7 @@ it("a bank name over 70 characters is marked under the bank name and blocks Save
       fill("venue_details.bank_name_length", { max: "70" }),
     );
     expect(field(panel, "iban").error).toBe("");
-    expect(actions(panel).error).toBe(t("form.fix_fields"));
+    expect(actions(panel).error).toBe("");
     expect(save(panel).disabled).toBe(true);
     await type(panel, "bankName", ` ${"e\u0301".repeat(70)} `);
     expect(field(panel, "bankName").error).toBe("");
@@ -194,7 +194,7 @@ it("a server refusal of a too-long bank name shows under the bank name, in Engli
       fill("venue_details.bank_name_length", { max: "70" }),
     );
     expect(field(panel, "iban").error).toBe("");
-    expect(actions(panel).error).toBe(t("form.fix_fields"));
+    expect(actions(panel).error).toBe("");
     cleanupWidgets();
   }
 });
@@ -282,7 +282,7 @@ for (const [reason, key] of [
       await type(panel, "bankName", "Other bank");
       await press(panel);
       expect(field(panel, "iban").error).toBe(t(key));
-      expect(actions(panel).error).toBe(t("form.fix_fields"));
+      expect(actions(panel).error).toBe("");
       expect(save(panel).disabled).toBe(false);
       cleanupWidgets();
     }

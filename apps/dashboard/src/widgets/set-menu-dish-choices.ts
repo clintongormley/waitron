@@ -308,10 +308,7 @@ export class SetMenuDishChoices extends LitElement {
   #variantFooter(dish: Dish) {
     const save = saveActionState(this.#scope);
     const invalid = this.draft.some((choice) => this.#invalid(choice));
-    return html`<wt-form-actions
-      slot="footer"
-      .error=${this.error || (invalid ? t("menus.set_menu_check_surcharges") : "")}
-    >
+    return html`<wt-form-actions slot="footer" .error=${this.error}>
       ${this.#cancel()}
       <wt-button
         variant=${save.variant}

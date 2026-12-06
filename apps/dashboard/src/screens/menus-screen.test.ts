@@ -2418,7 +2418,7 @@ describe("the menus list's Status column and its changes link", () => {
   );
 });
 
-it("creating a menu needs a name: an empty one is explained beside the field and above Save", async () => {
+it("creating a menu needs a name: an empty one is explained beside the field", async () => {
   const client = api();
   const el = await mount(client);
   await click(el, "add-menu");
@@ -2431,7 +2431,7 @@ it("creating a menu needs a name: an empty one is explained beside the field and
   inModal(el, "menu-form", '[data-test="menu-save"]').click();
   await el.updateComplete;
   expect(name.error).toBe(t("menus.name_required"));
-  expect(await bottom(el, "menu-form")).toBe(t("form.fix_fields"));
+  expect(await bottom(el, "menu-form")).toBe("");
   expect(client.createMenu).not.toHaveBeenCalled();
 
   type(name, "  Brunch  ");
@@ -2490,7 +2490,7 @@ describe("unique menu names on Create and Rename", () => {
         await el.updateComplete;
         inModal(el, "menu-form", '[data-test="menu-save"]').click();
         await vi.waitFor(() => expect(name.error).toBe(t("menus.name_taken")));
-        expect(await bottom(el, "menu-form")).toBe(t("form.fix_fields"));
+        expect(await bottom(el, "menu-form")).toBe("");
         await name.updateComplete;
         const native = name.shadowRoot!.querySelector("input")!;
         expect(native.getAttribute("aria-invalid")).toBe("true");
@@ -2528,7 +2528,7 @@ describe("unique menu names on Create and Rename", () => {
       expect(name.error).toBe("");
       inModal(el, "menu-form", '[data-test="menu-save"]').click();
       await vi.waitFor(() => expect(name.error).toBe(t("menus.name_taken")));
-      expect(await bottom(el, "menu-form")).toBe(t("form.fix_fields"));
+      expect(await bottom(el, "menu-form")).toBe("");
       expect(
         inModal<HTMLElementTagNameMap["wt-button"]>(el, "menu-form", '[data-test="menu-save"]')
           .disabled,
@@ -2574,7 +2574,7 @@ describe("unique menu names on Create and Rename", () => {
       await el.updateComplete;
       inModal(el, "menu-form", '[data-test="menu-save"]').click();
       await vi.waitFor(() => expect(name.error).toBe(t("menus.name_taken")));
-      expect(await bottom(el, "menu-form")).toBe(t("form.fix_fields"));
+      expect(await bottom(el, "menu-form")).toBe("");
       expect(modal(el, "menu-form").open).toBe(true);
       expect(name.value).toBe("Brunch");
       expect(
@@ -2768,7 +2768,7 @@ describe("copying a menu from the list", () => {
     await form(el).updateComplete;
     expect(field(el).error).toBe(t("menus.name_taken"));
     expect(action(el).disabled).toBe(true);
-    expect(form(el).shadowRoot!.querySelector("wt-form-actions")!.error).toBe(t("form.fix_fields"));
+    expect(form(el).shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
     expect(client.duplicateMenu).not.toHaveBeenCalled();
     await name(el, "");
     expect(field(el).error).toBe(t("menus.name_required"));
@@ -3200,7 +3200,7 @@ it("creates a section without leaving the editor and adds it to the list being e
   inModal(el, "new-section", '[data-test="new-section-save"]').click();
   await el.updateComplete;
   expect(name.error).toBe(t("sections.internal_name_required"));
-  expect(await bottom(el, "new-section")).toBe(t("form.fix_fields"));
+  expect(await bottom(el, "new-section")).toBe("");
   expect(writeCalls(client)).toEqual([]);
 
   type(name, "Ciders");
@@ -8634,7 +8634,7 @@ describe("the name forms", () => {
       await el.updateComplete;
       await vi.waitFor(() => expect(focusedIn(name())).toBe(true));
       expect(name().error).toBe(t(form.required));
-      expect(await bottom(el, form.form)).toBe(t("form.fix_fields"));
+      expect(await bottom(el, form.form)).toBe("");
       expect(save().disabled).toBe(true);
 
       await rename(el, name(), "Terrace");
@@ -8662,7 +8662,7 @@ describe("the name forms", () => {
       save().click();
       await vi.waitFor(() => expect(name().error).toBe(codeMessage("management.request_invalid")));
       await vi.waitFor(() => expect(focusedIn(name())).toBe(true));
-      expect(await bottom(el, form.form)).toBe(t("form.fix_fields"));
+      expect(await bottom(el, form.form)).toBe("");
       expect(save().disabled).toBe(false);
 
       await rename(el, name(), "Terrace two");
@@ -8685,14 +8685,12 @@ describe("the name forms", () => {
       );
       expect(save().disabled).toBe(false);
 
-      // Re-checked since the first Save: the refusal and the generic sentence show together.
       await rename(el, name(), "");
-      expect(await bottom(el, form.form)).toBe(
-        `${codeMessage("server.internal")} ${t("form.fix_fields")}`,
-      );
+      expect(name().error).toBe(t(form.required));
+      expect(await bottom(el, form.form)).toBe(codeMessage("server.internal"));
       save().click();
       await el.updateComplete;
-      expect(await bottom(el, form.form)).toBe(t("form.fix_fields"));
+      expect(await bottom(el, form.form)).toBe("");
     },
   );
 
@@ -8720,7 +8718,7 @@ describe("the name forms", () => {
     await rename(el, name(), "");
     save().click();
     await el.updateComplete;
-    expect(await bottom(el, form.form)).toBe(t("form.fix_fields"));
+    expect(await bottom(el, form.form)).toBe("");
     await rename(el, customerName(), "");
     inModal(el, form.form, `[data-test="${form.form}-cancel"]`).click();
     await el.updateComplete;

@@ -354,7 +354,7 @@ describe("revealing the exact invalid cell", () => {
     expect(
       el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-form-actions"]>("wt-form-actions")!
         .error,
-    ).toBe(t("form.fix_fields"));
+    ).toBe("");
     expect(api.saveContentTranslations).not.toHaveBeenCalled();
     expect(items).toHaveBeenLastCalledWith({
       languages: ["en", "es", "fr"],

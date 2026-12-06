@@ -169,7 +169,7 @@ describe("option editor fields", () => {
   });
 });
 
-it("refuses a blank name beside the name and in the bottom message, and emits nothing", async () => {
+it("refuses a blank name beside the name and emits nothing", async () => {
   const { el, host } = await mount({ value: rare });
   const submitted = record(host);
 
@@ -179,7 +179,7 @@ it("refuses a blank name beside the name and in the bottom message, and emits no
   expect(submitted).toEqual([]);
   expect(field(el, "label-name").error).toBe(t("options.label_name_required"));
   expect(field(el, "label-name").invalid).toBe(true);
-  expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+  expect(await bottomOf(el)).toBe("");
   expect(el.shadowRoot!.querySelector("wt-form-error-summary")).toBeNull();
 
   await type(el, "label-name", "Rare");
@@ -260,7 +260,7 @@ it.each(["label-customer-name-en", "label-kitchen-name", "label-name"])(
 
     await toggle(el, "label-available", false);
     expect(field(el, key).error).toBe("Refused.");
-    expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el)).toBe("");
     expect(saveOf(el).disabled).toBe(false);
     expect(field(el, key).invalid).toBe(true);
     expect(field(el, key).checkVisibility()).toBe(true);
@@ -367,7 +367,7 @@ it("re-checks every change after a failed submission, and Save works again once 
 
   await type(el, "label-name", " ");
   expect(field(el, "label-name").error).toBe(t("options.label_name_required"));
-  expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+  expect(await bottomOf(el)).toBe("");
   expect(saveOf(el).hasAttribute("disabled")).toBe(true);
 });
 
@@ -442,13 +442,13 @@ it("keeps a refusal naming no field in the bottom message alone, leaving Save wo
   expect(await bottomOf(el)).toBe("");
 });
 
-it("shows a refusal naming no field and the generic sentence together when both apply", async () => {
+it("keeps the request refusal alongside an inline error", async () => {
   const { el } = await mount({
     value: rare,
     errors: { "label-available": "Refused.", "label-name": "Already used." },
   });
 
-  expect(await bottomOf(el)).toBe(`Refused. ${t("form.fix_fields")}`);
+  expect(await bottomOf(el)).toBe("Refused.");
 });
 
 it("starts again when reopened: no messages, Save quiet, and working after an edit", async () => {

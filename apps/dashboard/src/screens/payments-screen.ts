@@ -1844,7 +1844,6 @@ export class PaymentsScreen extends LitElement {
     const bottom = this.#heldFeedback.message(
       { ...errors, refusal: refusal?.field === null ? refusal.text : undefined },
       new Set(Object.keys(errors)),
-      t("form.fix_fields"),
     );
     const provider = this.#providerName(row.provider);
     const change = (field: HeldField, value: string) => {
@@ -1971,10 +1970,7 @@ export class PaymentsScreen extends LitElement {
       : checked;
     const invalid = Object.keys(checked).length > 0;
     const record = saveActionState(this.#billScope);
-    const bottom = [
-      ...(this.billFormError && !this.#billPinRefused() ? [this.billFormErrorText] : []),
-      ...(Object.keys(errors).length > 0 ? [t("form.fix_fields")] : []),
-    ].join(" ");
+    const bottom = this.billFormError && !this.#billPinRefused() ? this.billFormErrorText : "";
     return html`<wt-dialog
       data-test="bill-attest-dialog"
       .open=${true}
@@ -2353,13 +2349,7 @@ export class PaymentsScreen extends LitElement {
   #renderDiscovery(): TemplateResult | typeof nothing {
     if (this.discoveringId === null) return nothing;
     const version = this.#discoveryVersion;
-    const invalid = (this.available ?? []).some(
-      (reader) => reader.status !== "added" && this.#nameInvalid(reader.providerRef),
-    );
-    const bottom = [
-      ...(this.dialogError ? [codeMessage(this.dialogError)] : []),
-      ...(invalid ? [t("form.fix_fields")] : []),
-    ].join(" ");
+    const bottom = this.dialogError ? codeMessage(this.dialogError) : "";
     const provider = { provider: this.#providerName(this.discoveringId) };
     const firstAddable = this.available?.find((reader) => reader.status !== "added");
     const serial = (reader: AvailableReader) =>
@@ -2475,11 +2465,7 @@ export class PaymentsScreen extends LitElement {
     const listed = this.readers?.find(({ id }) => id === reader.id) ?? reader;
     const invalid = this.editAttempted && !this.editName.trim();
     const save = saveActionState(this.#editScope);
-    const dialogMessage = this.dialogError && codeMessage(this.dialogError);
-    const bottom = [
-      ...(dialogMessage ? [dialogMessage] : []),
-      ...(invalid ? [t("form.fix_fields")] : []),
-    ].join(" ");
+    const bottom = this.dialogError ? codeMessage(this.dialogError) : "";
     return html`<wt-dialog
       data-test="reader-editor"
       .open=${true}

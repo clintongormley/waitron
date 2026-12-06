@@ -67,6 +67,8 @@ decision 5 asks for.
    "Only in these places" is chosen, Places carries the required star. When the message first
    appears follows design-system.md → Forms. A role already left with no places (its last place
    was deleted) opens with the same refusal, so any save must fix it.
+   **2026-12-06, A1888:** Places still shows the error under its field. The short-form rule
+   removes the generic bottom message. See [Forms](../../developers/design-system.md#forms).
 6. **The server refuses an empty place list too**, on create and on edit, with its own error
    code (a name such as `staff_role.places_required`, declared in `packages/staffing/src/errors.ts`
    with English and Spanish wording). The dialog shows that refusal under Places as "Choose at

@@ -198,23 +198,18 @@ describe.each(["light", "dark"] as const)("the schedule form (%s)", (theme) => {
       }
       if (state !== "schedule form") {
         submit.click();
-        await vi.waitFor(() =>
-          expect(
-            dialog.querySelector<HTMLElementTagNameMap["wt-form-actions"]>("wt-form-actions")!
-              .error,
-          ).not.toBe(""),
-        );
+        const field = state === "schedule occurrence" ? "occurrence" : "time";
+        const fieldError = () =>
+          dialog.querySelector<HTMLElement & { error: string }>(`[name=${field}]`)?.error;
+        if (state === "schedule field errors") {
+          await expect.poll(fieldError).toBe("Choose a time.");
+        } else if (state === "schedule overtaken") {
+          await expect.poll(fieldError).toContain("Version 2");
+        } else {
+          await expect.poll(fieldError).toBeTruthy();
+        }
+        expect(dialog.querySelector("wt-form-actions")!.error).toBe("");
       }
-      if (state === "schedule field errors")
-        expect(
-          dialog.querySelector<HTMLElementTagNameMap["wt-input"]>('[name="time"]')!.error,
-        ).toBe("Choose a time.");
-      if (state === "schedule occurrence")
-        expect(dialog.querySelector('wt-combobox[name="occurrence"]')).not.toBeNull();
-      if (state === "schedule overtaken")
-        expect(
-          dialog.querySelector<HTMLElementTagNameMap["wt-input"]>('[name="time"]')!.error,
-        ).toContain("Version 2");
       await settle(el);
       await expectNoA11yViolations(host);
     },
@@ -323,18 +318,13 @@ describe.each(["light", "dark"] as const)("the Change time form (%s)", (theme) =
         await userEvent.fill(page.elementLocator(input.shadowRoot!.querySelector("input")!), value);
       }
       dialog.querySelector<HTMLElement>('[data-test="schedule-submit"]')!.click();
-      await vi.waitFor(() =>
-        expect(
-          dialog.querySelector<HTMLElementTagNameMap["wt-form-actions"]>("wt-form-actions")!.error,
-        ).not.toBe(""),
-      );
+      const field = state === "change time occurrence" ? "occurrence" : "time";
+      const fieldError = () =>
+        dialog.querySelector<HTMLElement & { error: string }>(`[name=${field}]`)?.error;
+      if (state === "change time overtaken") await expect.poll(fieldError).toContain("Version 3");
+      else await expect.poll(fieldError).toBeTruthy();
+      expect(dialog.querySelector("wt-form-actions")!.error).toBe("");
     }
-    if (state === "change time occurrence")
-      expect(dialog.querySelector('wt-combobox[name="occurrence"]')).not.toBeNull();
-    if (state === "change time overtaken")
-      expect(
-        dialog.querySelector<HTMLElementTagNameMap["wt-input"]>('[name="time"]')!.error,
-      ).toContain("Version 3");
     await settle(el);
     await expectNoA11yViolations(host);
   });

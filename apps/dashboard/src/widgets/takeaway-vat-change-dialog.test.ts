@@ -48,8 +48,6 @@ async function setFrom(el: TakeawayVatChangeDialog, input: WtInput, value: strin
   await el.updateComplete;
 }
 
-const FIX = "Correct the highlighted fields to continue.";
-
 it("marks both fields required, starts From at the earliest day and keeps Save quiet until the draft changes", async () => {
   const { el, rate, from, save } = await fixture();
   expect(rate().required).toBe(true);
@@ -77,7 +75,7 @@ it("says nothing about errors until Save is pressed, then marks each failing fie
   expect(saved).not.toHaveBeenCalled();
   expect(from().error).toBe("Choose a day.");
   expect(rate().error).toBe("Choose a rate.");
-  expect(bottom()).toBe(FIX);
+  expect(bottom()).toBe("");
   expect(save().disabled).toBe(true);
   expect(save().variant).toBe("primary");
   await chooseOption(rate(), "21");
@@ -99,7 +97,7 @@ it("refuses a day before the earliest under From once Save is pressed, and holds
   await el.updateComplete;
   expect(saved).not.toHaveBeenCalled();
   expect(from().error).toBe("The earliest day for a scheduled change is 1 Jan 2027.");
-  expect(bottom()).toBe(FIX);
+  expect(bottom()).toBe("");
   expect(save().disabled).toBe(true);
   await setFrom(el, from(), "2027-01-01");
   expect(from().error).toBe("");
@@ -226,7 +224,7 @@ it.each([
     const other = field === "from" ? rate() : from();
     expect(shown.error).toBe(words);
     expect(other.error).toBe("");
-    expect(bottom()).toBe(FIX);
+    expect(bottom()).toBe("");
     expect(save().disabled).toBe(false);
     setLocale("es-ES");
     await el.updateComplete;

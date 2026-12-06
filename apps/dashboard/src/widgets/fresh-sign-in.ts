@@ -106,11 +106,6 @@ export class FreshSignIn extends LitElement {
     return this.#checked !== null && Object.keys(this.#ownErrors(this.#checked)).length > 0;
   }
 
-  /** Whether any field shows a sentence, the form's own or a refusal's. */
-  get marked(): boolean {
-    return Object.keys(this.errors).length > 0;
-  }
-
   #ownErrors(way: "password" | "passkey"): Partial<Record<Field, string>> {
     const errors: Partial<Record<Field, string>> = {};
     if (way === "password" && this.password === "") errors.password = t("form.password_required");

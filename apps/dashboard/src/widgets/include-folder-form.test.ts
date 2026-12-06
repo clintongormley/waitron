@@ -340,7 +340,7 @@ const besideField: Record<string, (el: Form) => [string, boolean]> = {
   image: (el) => [errorText(el, "include-image-error"), uploadOf(el)!.invalid],
 };
 it.each(Object.keys(besideField))(
-  "shows a refusal beside the field it names (%s) and in one message at the bottom",
+  "shows a refusal beside the field it names (%s) and leaves the footer quiet",
   async (key) => {
     const el = await includeForm();
     const message = `Refused: ${key}`;
@@ -349,7 +349,7 @@ it.each(Object.keys(besideField))(
     el.fieldErrors = { [key]: message };
     await el.updateComplete;
     expect(besideField[key]!(el)).toEqual([message, true]);
-    expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el)).toBe("");
     const save =
       el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>('[data-test="save"]')!;
     expect(save.disabled).toBe(false);

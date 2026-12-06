@@ -4,7 +4,7 @@ import { userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { codeMessage } from "../i18n/codes.js";
-import { t, currentLocale, setLocale } from "../i18n/t.js";
+import { currentLocale, setLocale } from "../i18n/t.js";
 import type { DashboardApi } from "../api/client.js";
 import type { PurchaseInvoice } from "../api/reporting-api.js";
 import type { PurchaseList } from "../widgets/purchase-list.js";
@@ -269,7 +269,7 @@ describe("purchases-screen", () => {
         "[data-test=deductible-proportion]",
       )!.error,
     ).toBe(codeMessage("purchase.invalid", "es-ES"));
-    expect(await bottomOf(form(el))).toBe(t("form.fix_fields"));
+    expect(await bottomOf(form(el))).toBe("");
     expect(el.shadowRoot!.querySelector("[role=alert]")).toBeNull();
     expect(
       form(el).shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(
@@ -288,7 +288,7 @@ describe("purchases-screen", () => {
     await el.updateComplete;
     await createThroughForm(el);
     await flush(el);
-    expect(await bottomOf(form(el))).toBe(t("form.fix_fields"));
+    expect(await bottomOf(form(el))).toBe("");
     for (const key of ["supplier-tax-id", "supplier-invoice-number"])
       expect(
         form(el).shadowRoot!.querySelector<HTMLElement & { error: string }>(`[data-test=${key}]`)!

@@ -332,6 +332,13 @@ it.each([
     await expect
       .poll(() => (q(el, name) as HTMLElementTagNameMap["wt-input"]).error)
       .toBe("That access role name is already in use. Choose another name.");
+    if (action === "copy") {
+      expect(
+        el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-form-actions"]>(
+          "wt-dialog wt-form-actions",
+        )!.error,
+      ).toBe("");
+    }
     expect((q(el, submit) as HTMLElementTagNameMap["wt-button"]).disabled).toBe(false);
   },
 );

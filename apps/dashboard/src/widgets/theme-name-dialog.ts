@@ -258,7 +258,6 @@ export class ThemeNameDialog extends LitElement {
   override render(): TemplateResult {
     const request = this.request;
     const fieldError = this.refusal || this.#ownError();
-    const bottom = [this.bottom, fieldError ? t("form.fix_fields") : ""].filter(Boolean).join(" ");
     const action = this.#action();
     return html`<wt-dialog
       data-test="name-dialog"
@@ -273,7 +272,7 @@ export class ThemeNameDialog extends LitElement {
       }}
     >
       ${request ? this.#fields(request, fieldError) : nothing}
-      <wt-form-actions slot="footer" .error=${bottom}>
+      <wt-form-actions slot="footer" .error=${this.bottom}>
         <wt-button
           slot="cancel"
           variant="secondary"

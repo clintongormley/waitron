@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
-import { setLocale } from "../i18n/t.js";
+import { setLocale, t } from "../i18n/t.js";
+import { codeMessage } from "../i18n/codes.js";
 import type { DashboardApi } from "../api/client.js";
 import type { EmailSettingsView } from "../api/email-theme-api.js";
 import "./email-settings-panel.js";
@@ -178,10 +179,26 @@ describe.each(["light", "dark"] as const)("email settings in %s", (theme) => {
             await vi.waitFor(() =>
               expect(form.shadowRoot!.querySelector("[role=status]")).not.toBeNull(),
             );
-          if (["refused", "invalid", "port", "certificate", "encryption", "login"].includes(state))
-            await vi.waitFor(() =>
-              expect(form.shadowRoot!.querySelector("wt-form-actions")!.error).not.toBe(""),
-            );
+          const refusedField = {
+            invalid: ["user", t("email.settings.user_error")],
+            port: ["port", codeMessage("email.test_connection_refused")],
+            certificate: ["server", codeMessage("email.test_certificate_untrusted")],
+          } as const;
+          const actions = form.shadowRoot!.querySelector("wt-form-actions")!;
+          if (state === "invalid" || state === "port" || state === "certificate") {
+            const [name, error] = refusedField[state];
+            const field = form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
+              `[data-test=${name}]`,
+            )!;
+            await expect.poll(() => field.error).toBe(error);
+            await field.updateComplete;
+            const native = field.shadowRoot!.querySelector("input")!;
+            await expect.poll(() => field.shadowRoot!.activeElement).toBe(native);
+            expect(native.getAttribute("aria-invalid")).toBe("true");
+            expect(actions.error).toBe("");
+          } else if (state === "refused" || state === "encryption" || state === "login") {
+            await expect.poll(() => actions.error).not.toBe("");
+          }
         }
       }
       const family = getComputedStyle(host).getPropertyValue("--wt-font-family");

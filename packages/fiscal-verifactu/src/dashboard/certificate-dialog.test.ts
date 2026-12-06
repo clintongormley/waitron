@@ -17,8 +17,6 @@ import type { AeatCertificateDialog } from "./certificate-dialog.js";
 const CONNECTION_FAILED = "This browser could not connect to Waitron.";
 registerCodeMessages({ "connection.failed": { en: CONNECTION_FAILED, es: CONNECTION_FAILED } });
 
-const FIX = "Correct the highlighted fields to continue.";
-
 function view(over: Partial<CertificateCardView> = {}): CertificateCardView {
   return {
     filing: true,
@@ -190,12 +188,12 @@ describe("dashboard-aeat-certificate-dialog", () => {
     expect(install).not.toHaveBeenCalled();
   });
 
-  it("marks an empty passphrase and the bottom on Save, sends nothing, and re-checks on every change", async () => {
+  it("marks an empty passphrase on Save, sends nothing, and re-checks on every change", async () => {
     const { dialog, install } = await open({});
     await choose(dialog, certificate());
     await press(dialog);
     expect(passField(dialog).error).toBe("Enter the certificate passphrase.");
-    expect(actions(dialog).error).toBe(FIX);
+    expect(actions(dialog).error).toBe("");
     expect(save(dialog).disabled).toBe(true);
     expect(install).not.toHaveBeenCalled();
     await type(dialog, "x");
@@ -204,7 +202,7 @@ describe("dashboard-aeat-certificate-dialog", () => {
     expect(save(dialog).disabled).toBe(false);
     await type(dialog, "");
     expect(passField(dialog).error).toBe("Enter the certificate passphrase.");
-    expect(actions(dialog).error).toBe(FIX);
+    expect(actions(dialog).error).toBe("");
   });
 
   it.each([
@@ -230,7 +228,7 @@ describe("dashboard-aeat-certificate-dialog", () => {
     await type(dialog, "secret");
     await press(dialog);
     expect(fileField(dialog).error).toBe("This file is too large to be a certificate.");
-    expect(actions(dialog).error).toBe(FIX);
+    expect(actions(dialog).error).toBe("");
     expect(install).not.toHaveBeenCalled();
     await choose(dialog, new File([new Uint8Array(100 * 1024)], "limit.p12"));
     expect(fileField(dialog).error).toBe("");
@@ -427,7 +425,7 @@ describe("dashboard-aeat-certificate-dialog", () => {
       );
       if (place !== "file") expect(fileField(dialog).error).toBe("");
       if (place !== "passphrase") expect(passField(dialog).error).toBe("");
-      if (place !== "bottom") expect(actions(dialog).error).toBe(FIX);
+      if (place !== "bottom") expect(actions(dialog).error).toBe("");
       expect(save(dialog).disabled).toBe(false);
       expect(save(dialog).variant).toBe("primary");
     },
@@ -458,7 +456,7 @@ describe("dashboard-aeat-certificate-dialog", () => {
     await vi.waitFor(() =>
       expect(fileField(dialog).error).toBe("This certificate is already installed."),
     );
-    expect(actions(dialog).error).toBe(FIX);
+    expect(actions(dialog).error).toBe("");
     await choose(dialog, certificate());
     expect(fileField(dialog).error).toBe("");
     expect(actions(dialog).error).toBe("");
@@ -494,7 +492,7 @@ describe("dashboard-aeat-certificate-dialog", () => {
       await press(dialog);
       if (place === "file") {
         await vi.waitFor(() => expect(fileField(dialog).error).toBe(sentence));
-        expect(actions(dialog).error).toBe(FIX);
+        expect(actions(dialog).error).toBe("");
       } else {
         await vi.waitFor(() => expect(actions(dialog).error).toBe(sentence));
         expect(fileField(dialog).error).toBe("");

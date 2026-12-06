@@ -561,10 +561,10 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES": "El conjunt de canvis té un format o una mida no vàlids.",
   },
   "content.translation_refused": {
-    en: "Check the marked name before saving again.",
-    es: "Revisa el nombre señalado antes de volver a guardar.",
-    "ca-ES": "No s’ha pogut desar el nom marcat.",
-    "ca-ES-valencia": "No s’ha pogut guardar el nom marcat.",
+    en: "The translation could not be saved.",
+    es: "No se pudo guardar la traducción.",
+    "ca-ES": "No s’ha pogut desar la traducció.",
+    "ca-ES-valencia": "No s’ha pogut guardar la traducció.",
   },
   "content.translation_invalid": {
     en: "Enter text for each translation.",
@@ -1449,10 +1449,10 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES-valencia": "Este treball d’impressió ja no existix",
   },
   "agent.not_found": {
-    en: "That print agent no longer exists",
-    es: "Ese agente de impresión ya no existe",
-    "ca-ES": "Aquest agent d’impressió ja no existeix",
-    "ca-ES-valencia": "Este agent d’impressió ja no existix",
+    en: "That print agent no longer exists.",
+    es: "Ese agente de impresión ya no existe.",
+    "ca-ES": "Aquest agent d’impressió ja no existeix.",
+    "ca-ES-valencia": "Este agent d’impressió ja no existix.",
   },
   "allergen.kinds_required": {
     en: "Choose which cereals",

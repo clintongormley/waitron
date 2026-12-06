@@ -371,7 +371,7 @@ it("keeps a field refusal under the name and permits retry", async () => {
   await expect.poll(() => writes).toBe(2);
 });
 
-it("places a refused period name under Name with the bottom explanation and retry enabled", async () => {
+it("places a refused period name under Name and keeps retry enabled", async () => {
   const writes: unknown[] = [];
   const el = await mount((async (_path, method, body) => {
     if (method === "GET") return model();
@@ -385,7 +385,7 @@ it("places a refused period name under Name with the bottom explanation and retr
   expect(
     dialog.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-form-actions"]>("wt-form-actions")!
       .error,
-  ).toBe("Correct the highlighted fields to continue.");
+  ).toBe("");
   expect(saveButton(dialog).disabled).toBe(false);
   expect(nameField(dialog).value).toBe("Dinner");
   submit(dialog);
@@ -642,7 +642,7 @@ it("keeps a new period's selected colour through background reads and uses fresh
   expect(saveButton(reopened).disabled).toBe(true);
 });
 
-it("marks the new period's missing name, menu and department above the buttons without submitting", async () => {
+it("marks the new period's missing name, menu and department without submitting", async () => {
   const writes: unknown[] = [];
   const el = await mount((async (_path, method, body) => {
     if (method === "GET") return twoDepartments();
@@ -663,7 +663,7 @@ it("marks the new period's missing name, menu and department above the buttons w
   expect(
     dialog.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-form-actions"]>("wt-form-actions")!
       .error,
-  ).toBe("Correct the highlighted fields to continue.");
+  ).toBe("");
   expect(saveButton(dialog).disabled).toBe(true);
   expect(writes).toEqual([]);
 });

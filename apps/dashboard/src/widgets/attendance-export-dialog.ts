@@ -306,7 +306,6 @@ export class AttendanceExportDialog extends LitElement {
     const bottom = bottomMessage(
       this.actionError,
       this.readError,
-      Object.keys(errors).length ? t("form.fix_fields") : "",
       this.options && !this.options.available ? t("attendance_export.unavailable") : "",
     );
     const dialog = () => this.shadowRoot!.querySelector<WtDialog>("wt-dialog");

@@ -446,7 +446,7 @@ it("emptied required parts are marked under each and at the bottom, and block Sa
   expect(api.changeTaxpayerDomicile).not.toHaveBeenCalled();
   const required = t("venue_details.required");
   expect(errors(panel)).toEqual([required, "", required, required, ""]);
-  expect(actions(panel).error).toBe(t("form.fix_fields"));
+  expect(actions(panel).error).toBe("");
   expect(save(panel).disabled).toBe(true);
   await expect
     .poll(() => dialog(panel).querySelector(":focus")?.getAttribute("name"))
@@ -475,7 +475,7 @@ it("a postcode the country does not have, or a province the postcode is not in, 
       "",
       t("venue_details.registered_province_mismatch"),
     ]);
-    expect(actions(panel).error).toBe(t("form.fix_fields"));
+    expect(actions(panel).error).toBe("");
     expect(api.changeTaxpayerDomicile).not.toHaveBeenCalled();
     cleanupWidgets();
   }
@@ -493,7 +493,7 @@ it("a city with a comma, which the server would read back otherwise, marks City 
     await type(panel, { registeredPostalCode: "28013" });
     await press(panel);
     expect(errors(panel)).toEqual(["", "", "", t("venue_details.registered_city_comma"), ""]);
-    expect(actions(panel).error).toBe(t("form.fix_fields"));
+    expect(actions(panel).error).toBe("");
     expect(api.changeTaxpayerDomicile).not.toHaveBeenCalled();
     cleanupWidgets();
   }
@@ -536,7 +536,7 @@ for (const [reason, key] of [
         expected: OLD,
       });
       expect(errors(panel)).toEqual([t(key), "", "", "", ""]);
-      expect(actions(panel).error).toBe(t("form.fix_fields"));
+      expect(actions(panel).error).toBe("");
       expect(save(panel).disabled).toBe(false);
       expect(dialog(panel).open).toBe(true);
       await type(panel, { registeredStreet: "Carrer de Mallorca 2" });
@@ -564,7 +564,7 @@ it("a postcode refusal shows under Postal code with the bottom message, and leav
       expected: OLD,
     });
     expect(errors(panel)).toEqual(["", "", t("venue_details.taxpayer_domicile_postcode"), "", ""]);
-    expect(actions(panel).error).toBe(t("form.fix_fields"));
+    expect(actions(panel).error).toBe("");
     expect(save(panel).disabled).toBe(false);
     await type(panel, { registeredPostalCode: "08011" });
     expect(errors(panel)).toEqual(["", "", "", "", ""]);

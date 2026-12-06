@@ -845,14 +845,12 @@ export class FiscalFilingScreen extends LitElement {
     return (this.attempted && problem !== "") || this.#replacementRuledOut();
   }
 
-  #bottom(problem: string): string {
+  #bottom(): string {
     // A refused day is said under its field.
     const unsaid = this.refusal === "" || this.refusal === DAY_REFUSED;
     const key = unsaid ? undefined : refusalKey(this.refusal);
     const said = unsaid ? "" : key ? t(key) : codeMessage(this.refusal);
     const replaces = this.#replaces();
-    const marked = replaces ? this.#dayError(problem) : this.#descriptionError();
-    const fix = marked === "" ? "" : t("fiscal_filing.put_right.fix_fields");
     const today = this.#serverDay();
     const device = this.#deviceDay();
     const undated =
@@ -870,7 +868,7 @@ export class FiscalFilingScreen extends LitElement {
             device: calendarDay(device),
           })
         : "";
-    return [said, fix, undated, differs].filter((part) => part !== "").join(" ");
+    return [said, undated, differs].filter((part) => part !== "").join(" ");
   }
 
   #needsAdmin(): boolean {
@@ -1074,7 +1072,7 @@ export class FiscalFilingScreen extends LitElement {
     const replaces = this.#replaces();
     const blocked = replaces ? this.#replacementBlocked(problem) : this.#descriptionError() !== "";
     const variant = replaces && this.#replacementRuledOut() ? "secondary" : action.variant;
-    return html`<wt-form-actions slot="footer" .error=${this.#bottom(problem)}>
+    return html`<wt-form-actions slot="footer" .error=${this.#bottom()}>
       <wt-button
         slot="cancel"
         variant="secondary"

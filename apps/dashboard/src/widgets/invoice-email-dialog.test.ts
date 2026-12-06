@@ -104,7 +104,7 @@ it("opens with the cursor in the address field, so the person can type at once",
   expect(focused()).toBe(inner);
 });
 
-it("marks an address the server would refuse under the field and at the bottom, and holds Send until it is fixed", async () => {
+it("marks an address the server would refuse under the field, and holds Send until it is fixed", async () => {
   for (const locale of ["en-GB", "es-ES"]) {
     setLocale(locale);
     const api = stubApi();
@@ -114,7 +114,7 @@ it("marks an address the server would refuse under the field and at the bottom, 
     await press(el);
     expect(api.requestOrderEmailDelivery).not.toHaveBeenCalled();
     expect(input(el).error).toBe(t("receipts.invalid_email"));
-    expect(actions(el).error).toBe(t("form.fix_fields"));
+    expect(actions(el).error).toBe("");
     expect(send(el).disabled).toBe(true);
     expect(send(el).variant).toBe("primary");
     await vi.waitFor(() => expect(input(el).matches(":focus-within")).toBe(true));
@@ -188,7 +188,7 @@ it("opens empty again after a send, with no address kept from before", async () 
   expect(send(el).disabled).toBe(true);
 });
 
-it("puts a refused address under the field with the bottom message, and leaves Send enabled", async () => {
+it("puts a refused address under the field and leaves Send enabled", async () => {
   for (const locale of ["en-GB", "es-ES"]) {
     setLocale(locale);
     const api = stubApi();
@@ -201,7 +201,7 @@ it("puts a refused address under the field with the bottom message, and leaves S
     await type(el, "ana@example.com");
     await press(el);
     await vi.waitFor(() => expect(input(el).error).toBe(t("receipts.invalid_email")));
-    expect(actions(el).error).toBe(t("form.fix_fields"));
+    expect(actions(el).error).toBe("");
     expect(send(el).disabled).toBe(false);
     expect(dialog(el).open).toBe(true);
     await type(el, "ana@example.org");

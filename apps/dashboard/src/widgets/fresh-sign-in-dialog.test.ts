@@ -107,6 +107,8 @@ it("marks an empty password, then confirms and clears the typed password", async
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=confirm-proof]")!.click();
   submit();
   await vi.waitFor(() => expect(signIn.invalid).toBe(true));
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
   expect(api.confirmFreshSignIn).not.toHaveBeenCalled();
   const nativePassword = signIn
     .shadowRoot!.querySelector("wt-input")!

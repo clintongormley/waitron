@@ -1,6 +1,6 @@
 import { LitElement, type TemplateResult, css, html } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, FormFeedback, bottomMessage, leaveCoordinatorFor } from "@waitron/ui";
+import { baseStyles, FormFeedback, leaveCoordinatorFor } from "@waitron/ui";
 import type { DraftScope, LeaveCoordinator, LeaveReason } from "@waitron/ui";
 import { keyed } from "lit/directives/keyed.js";
 import "@waitron/ui/src/components/wt-button.js";
@@ -225,13 +225,7 @@ export class StripeAddReader extends LitElement {
           .value=${this.reference}
           @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onField(e, "reference", opening)}
         ></wt-input>
-        <wt-form-actions
-          slot="footer"
-          .error=${bottomMessage(
-            this.refusal,
-            blocked || this.refusedReference !== "" ? t("payments.stripe.fix_fields") : "",
-          )}
-        >
+        <wt-form-actions slot="footer" .error=${this.refusal}>
           <wt-button slot="cancel" data-test="cancel" @click=${() => this.#cancel(opening)}
             >${t("payments.stripe.cancel")}</wt-button
           >

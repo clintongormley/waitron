@@ -3,7 +3,6 @@ import { customElement, property, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
 import {
   baseStyles,
-  bottomMessage,
   draftScopeFor,
   FormFeedback,
   saveActionState,
@@ -152,10 +151,7 @@ export class MenuCopyDialog extends LitElement {
       : this.feedback.attempted
         ? this.ownError
         : "";
-    const bottom = bottomMessage(
-      this.requestError && !this.requestError.field ? this.requestError.message : "",
-      error ? t("form.fix_fields") : "",
-    );
+    const bottom = this.requestError && !this.requestError.field ? this.requestError.message : "";
     const generation = this.generation;
     return keyed(
       generation,

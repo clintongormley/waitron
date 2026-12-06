@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, type WtDialog } from "@waitron/ui";
+import { baseStyles, focusFirstInvalid, type WtDialog } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
@@ -8,7 +8,7 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import type { DashboardApi } from "../api/client.js";
 import type { PrintJobRow, Printer, PrintQueueMoveOffer } from "../api/printing-api.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
-import { bottomMessage, refusal } from "../i18n/form-message.js";
+import { refusal } from "../i18n/form-message.js";
 import { fill, t } from "../i18n/t.js";
 
 type ReprintPrinter = Pick<Printer, "id" | "name" | "active">;
@@ -120,6 +120,11 @@ export class PrintJobReprintDialog extends LitElement {
     } finally {
       if (opening === this.#opening) this.sending = false;
     }
+    if (this.printerErrorKey !== null) {
+      await this.updateComplete;
+      if (opening === this.#opening && this.printerErrorKey !== null)
+        await focusFirstInvalid(this.renderRoot);
+    }
   }
 
   #renderChoice(job: PrintJobRow | null, offers: ReprintPrinter[]) {
@@ -191,13 +196,7 @@ export class PrintJobReprintDialog extends LitElement {
       }}
     >
       ${open ? this.#renderChoice(job, offers) : nothing}
-      <wt-form-actions
-        slot="footer"
-        .error=${bottomMessage(
-          refusal(this.errorKey),
-          this.printerErrorKey === null ? null : t("form.fix_fields"),
-        )}
-      >
+      <wt-form-actions slot="footer" .error=${refusal(this.errorKey) ?? ""}>
         <wt-button
           slot="cancel"
           variant="secondary"

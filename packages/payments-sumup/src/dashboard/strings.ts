@@ -17,7 +17,6 @@ const en = {
   "payments.sumup.connected_as": "Connected as {name}",
   "payments.sumup.merchant_prompt":
     "This key covers more than one merchant. Choose which one to connect.",
-  "payments.sumup.fix_fields": "Correct the highlighted fields to continue.",
   "payments.sumup.api_key_required": "Enter your SumUp API key",
   "payments.sumup.merchant_required": "Choose a merchant to connect",
   "payments.sumup.merchant": "Merchant",
@@ -51,7 +50,6 @@ const es: Record<keyof typeof en, string> = {
   "payments.sumup.connect": "Conectar",
   "payments.sumup.connected_as": "Conectado como {name}",
   "payments.sumup.merchant_prompt": "Esta clave abarca más de un comercio. Elige cuál conectar.",
-  "payments.sumup.fix_fields": "Corrige los campos marcados para continuar.",
   "payments.sumup.api_key_required": "Introduce tu clave de API de SumUp",
   "payments.sumup.merchant_required": "Elige un comercio para conectar",
   "payments.sumup.merchant": "Comercio",
