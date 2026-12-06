@@ -96,17 +96,30 @@ export async function readLastOrders(
   if (periodOf.size === 0) return none;
 
   const offers = await VENUE_SERVICE.listZoneOffers(tx, zoneId, { at, withDefault: false });
-  const dishes = offers.offers
+  const menuOfVersion = new Map(offers.menus.map(({ id, versionId }) => [versionId, id]));
+  // A set menu's dish is judged as its full menu's, as the late checks judge it.
+  const dishes = [
+    ...offers.offers.map((offer) => ({ menuId: offer.menuId, offer, menuVersionId: undefined })),
+    ...offers.setMenus.flatMap(({ versionIds, offers: setMenuOffers }) =>
+      versionIds.flatMap((menuVersionId) => {
+        const menuId = menuOfVersion.get(menuVersionId);
+        return menuId === undefined
+          ? []
+          : setMenuOffers.map((offer) => ({ menuId, offer, menuVersionId }));
+      }),
+    ),
+  ]
     .filter(({ menuId }) => periodOf.has(menuId))
-    .map((offer) => ({ key: offer, menuId: offer.menuId, productId: offer.productId }));
+    .map((dish) => ({ key: dish, menuId: dish.menuId, productId: dish.offer.productId }));
   const stops = await dishStopTimes(service, zoneId, dishes, () => VENUE_SERVICE.routingAt(tx, at));
   const instantOf = (stop: number) =>
     new Date((minuteStart + stop - minute) * 60_000).toISOString();
-  const answered = dishes.map(({ key: offer }) => {
-    const { stopsAt, route } = stops.get(offer)!;
+  const answered = dishes.map(({ key: dish }) => {
+    const { stopsAt, route } = stops.get(dish)!;
     return {
-      menuId: offer.menuId,
-      menuItemId: offer.id,
+      menuId: dish.menuId,
+      menuItemId: dish.offer.id,
+      ...(dish.menuVersionId === undefined ? {} : { menuVersionId: dish.menuVersionId }),
       stopsAt: stopsAt === null ? null : instantOf(stopsAt),
       stationId: route?.kind === "station" ? route.stationId : null,
       noPreparation: route?.kind === "no_preparation",

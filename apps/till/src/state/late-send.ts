@@ -1,7 +1,7 @@
 import type { LateSend } from "../api/drafts-api.js";
 import { approverRefusal, type ApproverRefusal } from "../widgets/supervisor-override-dialog.js";
 import type { TillMenuOffer } from "../api/menu-api.js";
-import type { LastOrders } from "./last-orders.js";
+import { setMenuDishKey, type LastOrders } from "./last-orders.js";
 import type { OrderLine } from "./working-order.js";
 
 export interface EndedPeriod {
@@ -29,6 +29,12 @@ export function endedPeriodOf(
   at?: number,
 ): EndedPeriod | undefined {
   if (line.workingOrderLineId !== undefined) return undefined;
+  if (line.setMenuId !== undefined) {
+    const { menuVersionId, menuItemId } = line.product;
+    return menuVersionId === undefined || menuItemId === undefined
+      ? undefined
+      : lastOrders?.stoppedMark(setMenuDishKey(menuVersionId, menuItemId), at);
+  }
   if (lastOrders?.dish(line.product.menuItemId) !== undefined)
     return lastOrders.stoppedMark(line.product.menuItemId, at);
   const offer = index.byId.get(line.product.menuItemId ?? "");

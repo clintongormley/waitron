@@ -18,6 +18,12 @@ export interface MenuStatePolled {
 
 export const CLOCK_WINDOW_MS = 10 * 60_000;
 
+/** The key {@link LastOrders} answers a set menu's dish under: a set menu linked into two full
+ * menus can stop differently in each, so the dish is named with the full menu version holding it. */
+export function setMenuDishKey(menuVersionId: string, menuItemId: string): string {
+  return `${menuVersionId}/${menuItemId}`;
+}
+
 /** How far the tablet's clock may move against its steady clock before the answer is read again. */
 const DRIFT_MS = 60_000;
 
@@ -44,12 +50,17 @@ export class LastOrders {
     this.#boxAtRead = Date.parse(answer.now);
     const stations = new Map(answer.stations.map((station) => [station.id, station]));
     for (const dish of answer.dishes)
-      this.#dishes.set(dish.menuItemId, {
-        menuId: dish.menuId,
-        stopsAt: dish.stopsAt === null ? null : Date.parse(dish.stopsAt),
-        station: dish.stationId === null ? null : (stations.get(dish.stationId) ?? null),
-        noPreparation: dish.noPreparation,
-      });
+      this.#dishes.set(
+        dish.menuVersionId === undefined
+          ? dish.menuItemId
+          : setMenuDishKey(dish.menuVersionId, dish.menuItemId),
+        {
+          menuId: dish.menuId,
+          stopsAt: dish.stopsAt === null ? null : Date.parse(dish.stopsAt),
+          station: dish.stationId === null ? null : (stations.get(dish.stationId) ?? null),
+          noPreparation: dish.noPreparation,
+        },
+      );
   }
 
   /** `steadyAt` is `performance.now()` when the answer arrived. */

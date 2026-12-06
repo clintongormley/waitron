@@ -512,6 +512,9 @@ export interface LastOrdersState {
   dishes: {
     menuId: string;
     menuItemId: string;
+    /** Only on a set menu's dish, which `menuItemId` names in that set menu: the version of the
+     * full menu `menuId` holding it. */
+    menuVersionId?: string;
     /** Null when no period's routing makes the dish; otherwise at the latest when the business day
      * ends. */
     stopsAt: string | null;

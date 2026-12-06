@@ -2,6 +2,7 @@ import { afterEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, measured, mountWidget, textRects } from "./test-helpers.js";
 import { courses, daily, filtered } from "../../test/set-menu-widgets.js";
+import { LastOrders } from "../state/last-orders.js";
 
 import { TillSetMenuFolder } from "./set-menu-folder.js";
 
@@ -73,6 +74,52 @@ it("uses a listed variant's course and surcharge when a dish is sold as a varian
   expect(drink.querySelector("wt-button")?.textContent?.replace(/\s+/g, " ").trim()).toBe(
     "Wine +€2.00",
   );
+});
+
+it("clocks a choice within ten minutes of its stop and fades a stopped one, which still taps", async () => {
+  const now = Date.now();
+  const at = (minutes: number) => new Date(now + minutes * 60_000).toISOString();
+  const dish = (menuItemId: string, menuVersionId: string, minutes: number) => ({
+    menuId: "menu-lunch",
+    menuItemId,
+    menuVersionId,
+    stopsAt: at(minutes),
+    stationId: "st-kitchen",
+    noPreparation: false,
+  });
+  const { el } = await mountWidget<TillSetMenuFolder>("till-set-menu-folder", {
+    copy: daily,
+    versionId: "lunch",
+    courseNames: courses,
+    lastOrders: LastOrders.read({
+      stations: [{ id: "st-kitchen", name: "Kitchen" }],
+      menus: [{ menuId: "menu-lunch", periodName: "Lunch", ended: false, until: null }],
+      // Another full menu's copy of the soup has stopped; this folder's has not.
+      dishes: [dish("soup", "dinner", -1), dish("soup", "lunch", 5), dish("sirloin", "lunch", -1)],
+      now: at(0),
+    }),
+  });
+  const picked: unknown[] = [];
+  el.addEventListener("pick-set-menu-dish", (event) => picked.push((event as CustomEvent).detail));
+  const [soup, sirloin] = [...el.shadowRoot!.querySelectorAll<HTMLElement>("wt-button")];
+  const words = (button: HTMLElement) =>
+    button.querySelector(".last-orders-words")?.textContent!.replace(/\s+/g, " ").trim();
+  expect([soup!.dataset.lastOrders, sirloin!.dataset.lastOrders]).toEqual(["clock", "stopped"]);
+  for (const button of [soup!, sirloin!])
+    expect(button.querySelector('wt-icon.last-orders[name="clock"]')).not.toBeNull();
+  expect([words(soup!), words(sirloin!)]).toEqual([
+    ", Kitchen last orders in 5 min",
+    ", Kitchen closed",
+  ]);
+  const ink = (button: HTMLElement) =>
+    getComputedStyle(button.shadowRoot!.querySelector("[part~='button']")!).color;
+  const probe = document.createElement("span");
+  probe.style.color = "var(--wt-color-text-muted)";
+  el.shadowRoot!.append(probe);
+  expect(ink(sirloin!)).toBe(getComputedStyle(probe).color);
+  expect(ink(soup!)).not.toBe(getComputedStyle(probe).color);
+  await userEvent.click(sirloin!);
+  expect(picked).toEqual([{ setMenuId: "daily", offer: daily.offers[1], versionId: "lunch" }]);
 });
 
 function shownChoices(el: TillSetMenuFolder): [string, boolean][] {

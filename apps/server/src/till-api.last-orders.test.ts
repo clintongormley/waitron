@@ -32,6 +32,7 @@ import { createTable } from "./testing/live-table.js";
 import { openPartyTab } from "./testing/serve-line.js";
 import { combineParties } from "./testing/table-action-fixture.js";
 import { saveDraftForTest } from "./testing/draft-command-fixture.js";
+import { setMenuOnFullMenu } from "./testing/set-menu-bill-fixture.js";
 
 const suite = useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
@@ -139,6 +140,7 @@ async function lunchVenue(
         steak,
         steakId,
         flan,
+        flanId,
         kitchen,
         bar,
         tables,
@@ -204,6 +206,27 @@ it("gives each dish its stop and station while Lunch runs, read at 14:30", async
   expect(answer.dishes).toHaveLength(2);
   // The Counter's unsaved basket sends an id with no bill behind it.
   expect(await read(v, newRowId())).toEqual(answer);
+});
+
+it("gives a set menu's dish the stop and station the same dish has a la carte", async () => {
+  at("14:30");
+  const v = await lunchVenue();
+  const daily = await withTransaction(suite.db, (tx) => setMenuOnFullMenu(tx, v.menu, v.flanId));
+  const answer = await read(v);
+  expect(answer.dishes).toEqual(
+    expect.arrayContaining([
+      ...dishes(v, "14:45", "16:00"),
+      {
+        menuId: v.menu,
+        menuItemId: daily.menuItemId,
+        menuVersionId: daily.versionId,
+        stopsAt: instant("16:00"),
+        stationId: v.bar,
+        noPreparation: false,
+      },
+    ]),
+  );
+  expect(answer.dishes).toHaveLength(3);
 });
 
 it("gives Lunch's menus at 15:20 to a bill whose party, joined or not, ordered during Lunch, and to no other", async () => {
