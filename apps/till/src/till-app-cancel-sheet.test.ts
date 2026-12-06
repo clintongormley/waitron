@@ -11,6 +11,7 @@ import {
   tabLine,
 } from "../test/party-app-fixture.js";
 import { openSentDetails } from "../test/open-sent-row.js";
+import type { CancellationRead } from "./api/line-cancel-types.js";
 import type { AdjustmentReason } from "./api/payments-api.js";
 import { codeMessage } from "./i18n/codes.js";
 import type { CancelItemDetail } from "./screens/item-cancellation.js";
@@ -645,6 +646,39 @@ describe("a table's sent dish cancels in a step sheet", () => {
     await expect.poll(() => cancelSheet(el)).toBeNull();
     expect(banner(el)?.textContent).toContain(codeMessage("tab.cancel_context_changed"));
     expect(getCancellation).toHaveBeenCalledTimes(1);
+  });
+
+  it("closes, saying the dish changed, when the dish read again after a changed read has nothing left to cancel", async () => {
+    const read = cancellationStubs().getCancellation;
+    let cancelledElsewhere = false;
+    const getCancellation = vi.fn(async (...args: [unknown, string]) => {
+      const one: CancellationRead = await read(...args);
+      if (!cancelledElsewhere) return one;
+      return {
+        ...one,
+        context: {
+          ...one.context,
+          components: one.context.components.map((component) => ({
+            ...component,
+            cancelledQuantity: component.quantity,
+          })),
+        },
+      };
+    });
+    const el = await tableWithSentWine({
+      getCancellation,
+      cancelItem: vi.fn(async () => {
+        cancelledElsewhere = true;
+        throw { code: "tab.cancel_context_changed" };
+      }),
+    });
+    await openCancelSheet(el);
+    await tapInSheet(el, '[data-answer="cancel.started_charge"]');
+    await tapInSheet(el, "[data-no-reason]");
+    await expect.poll(() => getCancellation.mock.calls.length).toBe(2);
+    await flush(el);
+    expect(cancelSheet(el)).toBeNull();
+    expect(banner(el)?.textContent).toContain(codeMessage("tab.cancel_context_changed"));
   });
 
   it("keeps a paid bill's dish on a changed read, though the bill's lines cannot be read", async () => {

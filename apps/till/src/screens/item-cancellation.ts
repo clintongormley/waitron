@@ -694,6 +694,10 @@ export class ItemCancellation {
         if (!this.itemCancellationShown(open)) return;
         this.closeCancelItem();
         if (consent.billId !== open.billId) return;
+        if (!cancelLeft({ lineId: row.lineId, lineIds: row.lineIds, consent })) {
+          this.host.errorKey = { code };
+          return;
+        }
         const amounts =
           open.amounts === undefined
             ? undefined
