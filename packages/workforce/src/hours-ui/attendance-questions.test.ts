@@ -142,11 +142,24 @@ describe("attendance questions before work", () => {
     expect(monday!.querySelector("h2")!.textContent).toBe("lunes, 23 de noviembre");
     expect(lines(monday!)).toEqual([
       "Fichaste la entrada a las 19:10",
-      "Fichaste la salida 19:35 · añadida automáticamente",
-      "Respondiste 19:35",
+      "Fichaste la salida a las 19:35 · añadida automáticamente",
+      "Respondiste a las 19:35",
     ]);
     expect(tuesday!.querySelector("p")!.textContent).toBe("No hay fichajes.");
     expect(tuesday!.querySelector("[data-edit]")!.textContent).toBe("Añadir fichajes que faltan");
+  });
+
+  it("uses the singular Spanish hour article on clock-outs and answers at one", async () => {
+    const [prompt] = attendanceMissingTimesPrompts();
+    prompt.history = prompt.history.slice(1).map((entry) => ({
+      ...entry,
+      eventAt: "2026-11-24T00:35:00.000Z",
+    }));
+    const { el } = await mount({ locale: "es-ES", inbox: attendanceInbox([prompt]) });
+    const prefixes = Array.from(el.shadowRoot!.querySelectorAll("li"), (line) =>
+      words(line).split("01:35", 1)[0]!.slice(-5),
+    );
+    expect(prefixes).toEqual(["a la ", "a la "]);
   });
 
   it.each([

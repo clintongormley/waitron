@@ -118,7 +118,10 @@ export function questionAttendanceHistory(
     if (entry.entryKind === "correction" && status && status !== "requested")
       return html`<li>${t(attendanceStatusKey(status))} ${show(entry)}</li>`;
     if (entry.entryKind === "confirmation" && author === "worker")
-      return html`<li>${t("attendance.you_answered")} ${show(entry)}</li>`;
+      return html`<li>
+        ${withHourArticle("attendance.you_answered", entry.eventAt, entry.offsetMinutes)}
+        ${show(entry)}
+      </li>`;
     if (entry.entryKind === "out" && entry.entryId === automaticEntryId) {
       const [before, after] = withHourArticle(
         "attendance.automatic_out_question",

@@ -200,7 +200,7 @@ export class AttendanceQuestions extends LitElement {
           ? nothing
           : html`<wt-foot-button-bar>
               ${this.canRetry ? html`<wt-button data-retry-command variant="primary" .disabled=${this.busy || this.reading} @click=${(event: Event) => this.#emit(event, "retry-attendance-command")}>${this.#t("attendance.retry_response")}</wt-button>` : nothing}
-              ${this.canRetryRead ? html`<wt-button data-retry variant="secondary" .disabled=${this.busy || this.reading} @click=${(event: Event) => this.#emit(event, "retry-attendance")}>${this.#t("attendance.retry_read")}</wt-button>` : nothing}
+              ${this.canRetryRead ? html`<wt-button data-retry variant="secondary" .disabled=${this.busy || this.reading} @click=${(event: Event) => this.#emit(event, "retry-attendance")}>${this.#t("attendance.questions_retry_read")}</wt-button>` : nothing}
               ${
                 this.inDialog
                   ? nothing
