@@ -38,6 +38,7 @@ see [Primitives](design-system.md#primitives).
 - `wt-count-row` lays out an inline count with step buttons. See **How many** below **2 Croquettes**.
 - `wt-combobox` lets someone choose one or more options, with search where needed. See **Favourite tag** and **Dietary tags**.
 - `wt-switch` changes a setting between on and off. See **Training mode** and **Enabled** in **Ticket**.
+- `switchWithHint` draws a Dashboard switch's hint under its label, smaller and muted, and hides it from screen readers, which hear the switch's own `description`. See **Prints its own slip** on a card reader and **Offer tips at the till** in Venue settings. [Source](../../apps/dashboard/src/widgets/switch-hint.ts)
 - `wt-slider` adjusts a value along a bounded range. See **Columns** in **Ticket**.
 - `wt-file-input` picks one or more files. See **Photo** and **Photos** above the **Team** tab.
 - `wt-address-lookup` suggests addresses from a provider while accepting street text. See **Street address** in **Ticket**.

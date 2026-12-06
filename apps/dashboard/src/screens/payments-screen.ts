@@ -81,7 +81,8 @@ import {
 } from "../widgets/reader-list-columns.js";
 import { PhoneRows } from "../widgets/phone-row.js";
 import { readerUsedBy, readerUsedByStyles } from "../widgets/reader-used-by.js";
-import { readerSlipHint, readerSlipHintStyles } from "../widgets/reader-slip-hint.js";
+import { readerOwnSlip } from "../widgets/reader-own-slip.js";
+import { switchHintStyles } from "../widgets/switch-hint.js";
 import "../widgets/reader-details-dialog.js";
 import { modelName } from "../widgets/reader-model.js";
 import { HardwareDeleteDialog } from "../widgets/hardware-delete-dialog.js";
@@ -228,7 +229,7 @@ export class PaymentsScreen extends LitElement {
     cardProviderNeededStyles,
     readerListStyles,
     readerUsedByStyles,
-    readerSlipHintStyles,
+    switchHintStyles,
     pageToastStyles,
     css`
       :host {
@@ -257,11 +258,6 @@ export class PaymentsScreen extends LitElement {
       }
       .panel-slot {
         margin-top: var(--wt-space-3);
-      }
-      /* The settings end in wt-form-actions, whose own --wt-space-2 bottom padding is part of
-         this gap. */
-      dashboard-payments-settings {
-        margin-bottom: calc(var(--wt-space-5) - var(--wt-space-2));
       }
       dashboard-other-card-machines {
         margin-top: var(--wt-space-5);
@@ -2511,25 +2507,12 @@ export class PaymentsScreen extends LitElement {
           this.#editScope?.changed();
         }}
       ></wt-input>
-      <wt-switch
-        name="prints-own-slip-automatically"
-        data-test="reader-own-slip"
-        label=${t("payments.prints_own_slip")}
-        description=${t("payments.prints_own_slip_hint")}
-        .checked=${this.editOwnSlip}
-        ?disabled=${this.busy}
-        @wt-change=${(event: CustomEvent<{ checked: boolean }>) => {
-          if (
-            !this.isConnected ||
-            !(event.currentTarget as HTMLElement).isConnected ||
-            this.editor !== editor
-          )
-            return;
-          this.editOwnSlip = event.detail.checked;
-          this.#editScope?.changed();
-        }}
-      ></wt-switch>
-      ${readerSlipHint()} ${readerUsedBy(listed, this.canChangeProfiles)}
+      ${readerOwnSlip(this.editOwnSlip, this.busy, (checked, control) => {
+        if (!this.isConnected || !control.isConnected || this.editor !== editor) return;
+        this.editOwnSlip = checked;
+        this.#editScope?.changed();
+      })}
+      ${readerUsedBy(listed, this.canChangeProfiles)}
       <wt-form-actions slot="footer" .error=${bottom}>
         <wt-button
           slot="cancel"

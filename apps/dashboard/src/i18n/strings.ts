@@ -1651,6 +1651,7 @@ export const en = {
   "venue_settings.card.payments": "Payments",
   "venue_settings.tips_label": "Offer tips at the till",
   "venue_settings.tips_hint": "Staff can add a tip when taking a payment at the till.",
+  "venue_settings.payments_refreshed": "Payment settings changed while you were editing.",
   "venue_privacy.notice_url": "Privacy notice web page",
   "venue_privacy.notice_url_placeholder": "e.g. https://example.com/privacy",
   "venue_privacy.email": "Privacy email",
@@ -3719,8 +3720,8 @@ export const en = {
   "payments.abandoned.unconfirmed": "Unconfirmed. Check SumUp before refunding.",
   "payments.checks_title": "Check card payments",
   "payments.settings_heading": "Settings",
-  "payments.settings_refreshed":
-    "Payment settings changed while you were editing. Review the current switches.",
+  "payments.settings_refreshed": "Payment settings changed while you were editing.",
+  "payments.settings_retry": "Try again",
   "payments.test_providers_label": "Use card providers' test accounts",
   "payments.test_providers_hint":
     "On this Prepare box, take card payments through your provider's test account instead of the card simulator.",
@@ -6945,6 +6946,7 @@ export const es: Record<StringKey, string> = {
   "venue_settings.card.payments": "Pagos",
   "venue_settings.tips_label": "Ofrecer propina en la caja",
   "venue_settings.tips_hint": "El personal puede añadir una propina al cobrar en la caja.",
+  "venue_settings.payments_refreshed": "Los ajustes de pago cambiaron mientras los editabas.",
   "venue_privacy.notice_url": "Página web del aviso de privacidad",
   "venue_privacy.notice_url_placeholder": "p. ej. https://ejemplo.es/privacidad",
   "venue_privacy.email": "Correo de privacidad",
@@ -9124,8 +9126,8 @@ export const es: Record<StringKey, string> = {
   "payments.abandoned.unconfirmed": "Sin confirmar. Comprueba SumUp antes de devolver.",
   "payments.checks_title": "Comprobar pagos con tarjeta",
   "payments.settings_heading": "Ajustes",
-  "payments.settings_refreshed":
-    "Los ajustes de pago cambiaron mientras los editabas. Revisa las opciones actuales.",
+  "payments.settings_refreshed": "Los ajustes de pago cambiaron mientras los editabas.",
+  "payments.settings_retry": "Reintentar",
   "payments.test_providers_label": "Usar las cuentas de prueba de los proveedores de tarjetas",
   "payments.test_providers_hint":
     "En este servidor configurado para Preparar, cobra con la cuenta de prueba de tu proveedor en lugar del simulador de tarjetas.",

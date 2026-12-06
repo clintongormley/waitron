@@ -1,24 +1,24 @@
-import { css, html, nothing } from "lit";
+import { css, html, nothing, type PropertyValues } from "lit";
 import { customElement } from "lit/decorators.js";
 import { baseStyles } from "@waitron/ui";
-import type { PaymentSettingsView } from "../api/payments-api.js";
 import { t } from "../i18n/t.js";
-import { PaymentSwitchPanel } from "./payment-switch-panel.js";
+import { PaymentSwitchPanel, paymentSwitchStyles } from "./payment-switch-panel.js";
 
 @customElement("dashboard-payments-settings")
 export class PaymentsSettingsPanel extends PaymentSwitchPanel {
   static override styles = [
     baseStyles,
+    paymentSwitchStyles,
     css`
       :host {
         display: block;
       }
-      :host([hidden]) {
-        display: none;
-      }
+      /* Before the readers below: the section ends in wt-form-actions, whose own --wt-space-2
+         bottom padding is part of this gap. */
       section {
         display: grid;
         gap: var(--wt-space-3);
+        margin-bottom: calc(var(--wt-space-5) - var(--wt-space-2));
       }
       h2,
       p {
@@ -27,24 +27,33 @@ export class PaymentsSettingsPanel extends PaymentSwitchPanel {
     `,
   ];
   protected readonly field = "testProviders";
+  protected readonly conflictKey = "payments.settings_refreshed";
 
-  protected override viewReceived(view: PaymentSettingsView): void {
-    if (view.testProvidersAvailable)
+  override willUpdate(): void {
+    this.hidden = !this.readError && !this.latest?.testProvidersAvailable;
+  }
+
+  override updated(changed: PropertyValues): void {
+    if (changed.has("latest") && this.latest?.testProvidersAvailable)
       this.dispatchEvent(
-        new CustomEvent("payment-simulator-changed", { detail: !view.testProviders }),
+        new CustomEvent("payment-simulator-changed", { detail: !this.latest.testProviders }),
       );
   }
 
-  override willUpdate(): void {
-    this.hidden = !this.latest?.testProvidersAvailable;
-  }
-
   override render() {
-    if (this.hidden || this.draft === undefined) return nothing;
+    if (this.hidden) return nothing;
     return html`<section aria-labelledby="payment-settings-heading">
       <h2 id="payment-settings-heading">${t("payments.settings_heading")}</h2>
-      ${this.renderSwitch(t("payments.test_providers_label"), t("payments.test_providers_hint"))}
-      ${this.renderActions()}
+      ${this.renderReadError(t("payments.settings_retry"))}
+      ${
+        this.draft === undefined || !this.latest?.testProvidersAvailable
+          ? nothing
+          : html`${this.renderSwitch(
+              t("payments.test_providers_label"),
+              t("payments.test_providers_hint"),
+            )}
+            ${this.renderActions()}`
+      }
     </section>`;
   }
 }

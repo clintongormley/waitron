@@ -28,6 +28,7 @@ import { takesExtras } from "@waitron/menu/src/unit-extras.js";
 import { unitPresentation } from "@waitron/menu/src/unit-presentation.js";
 import { codeMessage, codeOf, paramsOf } from "../i18n/codes.js";
 import { currentLocale, t } from "../i18n/t.js";
+import { switchHintStyles, switchWithHint } from "./switch-hint.js";
 
 type UnitField = "name" | "precision" | "abbreviation" | "staffName" | "staffAbbreviation";
 type TranslatedField = `${"name" | "abbreviation"}-${string}`;
@@ -80,6 +81,7 @@ export class UnitForm extends LitElement {
 
   static override styles = [
     baseStyles,
+    switchHintStyles,
     css`
       fieldset {
         min-inline-size: 0;
@@ -119,9 +121,8 @@ export class UnitForm extends LitElement {
         display: block;
         margin-block-start: var(--wt-space-4);
       }
-      .measure + .hint {
-        margin-block-start: calc(-1 * var(--wt-space-3));
-        margin-inline-start: calc(var(--wt-tap-min) + var(--wt-space-3));
+      .switch-with-hint {
+        margin-block-end: var(--wt-space-3);
       }
       @media (width >= 640px) {
         .pair {
@@ -581,17 +582,19 @@ export class UnitForm extends LitElement {
                 </p>`
               : nothing
           }
-          <wt-switch
-            class="measure"
-            name="measure"
-            data-test="measure"
-            label=${t("units.measure")}
-            description=${measureHint}
-            .checked=${this.measure}
-            ?disabled=${this.busy}
-            @wt-change=${this.#changeMeasure}
-          ></wt-switch>
-          <p class="hint">${measureHint}</p>
+          ${switchWithHint(
+            html`<wt-switch
+              class="measure"
+              name="measure"
+              data-test="measure"
+              label=${t("units.measure")}
+              description=${measureHint}
+              .checked=${this.measure}
+              ?disabled=${this.busy}
+              @wt-change=${this.#changeMeasure}
+            ></wt-switch>`,
+            measureHint,
+          )}
           ${this.measureUsage > 0 ? html`<p role="status" data-test="measure-usage-warning">${t(this.measureUsage === 1 ? "units.measure_usage_warning_one" : "units.measure_usage_warning").replace("{count}", String(this.measureUsage))}</p>` : nothing}
           ${this.measureUsageUnavailable ? html`<p role="status" data-test="measure-usage-unavailable">${t("units.measure_usage_unavailable")}</p>` : nothing}
         </fieldset>

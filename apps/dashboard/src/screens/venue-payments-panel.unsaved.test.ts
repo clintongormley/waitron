@@ -49,3 +49,33 @@ it("keeps an unsaved switch when the manager chooses to stay on the page", async
   expect(await leaving).toBe("kept");
   await expect.element(tips).toBeChecked();
 });
+
+it("leaves without asking once the change is saved", async () => {
+  const { el } = await mountWidget<VenuePaymentsLeaveApp>("venue-payments-leave-test", {
+    api: {
+      getPaymentSettings: async () => ({
+        tipsEnabled: false,
+        testProviders: false,
+        testProvidersAvailable: false,
+        revision: 1,
+      }),
+      savePaymentSettings: async (draft: object) => ({
+        ...draft,
+        testProvidersAvailable: false,
+        revision: 2,
+      }),
+    } as unknown as DashboardApi,
+  });
+  await page.getByRole("switch", { name: "Offer tips at the till" }).click();
+  const save = page.getByRole("button", { name: "Save", exact: true });
+  await save.click();
+  await expect.element(save).toBeDisabled();
+  const dialog = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
+  const leaving = el.leave.coordinator.request({
+    scopes: "all",
+    reason: "navigation",
+    proceed() {},
+  });
+  expect(await leaving).toBe("proceeded");
+  expect(dialog.open).toBe(false);
+});
