@@ -145,14 +145,16 @@ it("a full invoice made from a receipt paid by card and cash prints both payment
   expect(paymentsOf((await a4(invoiceSaleId)).result)).toEqual(receipt);
 });
 
-it("the credit of a receipt that printed a price each prints none", async () => {
+it("the credit of a receipt that printed a price each prints one restaurant-service line and no price each", async () => {
   const receiptId = await paidByCardAndCash();
   const { creditSaleId } = await reissue(venue, brandSaleId(receiptId));
   const each = venue.cfg.locale.startsWith("es") ? "por unidad" : "each";
   expect(await printedText(receiptId)).toContain(each);
 
   const credit = await printedText(creditSaleId);
-  expect(credit).toContain("-50,00");
+  const service = receiptLabelsFor("es-ES").restaurantService;
+  expect(credit).toContain(`"caption":"${service}","amount":"-85,00"`);
+  expect(credit).not.toContain("Steak");
   expect(credit).not.toContain(each);
 });
 

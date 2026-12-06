@@ -31,7 +31,7 @@ import {
 } from "./receipt-figures.js";
 import { receiptDayNumeric } from "./receipt-dates.js";
 import { formatAmount, formatVatRate } from "./receipt-money.js";
-import { printsAsFullInvoice, type DatedInvoice } from "./invoice-typing.js";
+import { printsAsFullInvoice, type DatedInvoice, type OneLine } from "./invoice-typing.js";
 import {
   groupByParent,
   isCoveredDish,
@@ -185,7 +185,7 @@ export type ReceiptFacts = ReceiptFigures & {
     takeAway: boolean;
     duplicate: boolean;
   };
-  corrects?: DatedInvoice & { inFull: boolean; rectificationAmount?: string };
+  corrects?: DatedInvoice & { inFull: boolean; rectificationAmount?: string; oneLine?: OneLine };
   /** On a full invoice made from a receipt (`sale_reissues`), and on the credit cancelling that
    * receipt: what stood for the receipt when both were issued, its replacement if one was already
    * recorded, else the receipt. */
@@ -262,11 +262,86 @@ function chargedFor({ line, figures }: FiguredLine): Decimal {
   return decimal(line.listGross);
 }
 
-export function receiptFigures({
-  result,
-  invoiceLocale: locale,
-  namesLocale = locale,
-}: ReceiptDocumentInput): ReceiptFigures {
+/**
+ * A document taking its invoice to zero ({@link OneLine}): a line per VAT rate with something at
+ * it, or one at 0.00 when none has, then any advance taken off the bill, printed as its own row. A
+ * rate's line is the rate's figures less that advance's, so the advance stays shown as released.
+ */
+function oneLineFigures(input: ReceiptDocumentInput, oneLine: OneLine): ReceiptFigures {
+  const { result, invoiceLocale: locale } = input;
+  const label = receiptLabelsFor(locale);
+  const advances = result.lines.filter((line) => line.advance !== undefined);
+  const kept = { ...result, lines: advances };
+  delete kept.billAdjustments;
+  delete kept.reductions;
+  for (const key of ["corrects", "credits"] as const) {
+    const marked = kept[key];
+    if (marked === undefined) continue;
+    kept[key] = { ...marked };
+    delete kept[key].oneLine;
+  }
+  const figures = receiptFigures({ ...input, result: kept });
+  const item = oneLine === "takeaway" ? label.takeawayGoods : label.restaurantService;
+  const rates: { rate?: string; base: Decimal; gross: Decimal }[] = result.vatBreakdown.flatMap(
+    ({ rate, base, tax }) => {
+      const at = advances.filter((line) => sameRate(line.net?.rate ?? line.vatRate!, rate));
+      const lineBase = subtractDecimal(
+        decimal(base),
+        sumDecimals(at.map((line) => decimal(line.net?.base ?? "0.00"))),
+      );
+      const gross = subtractDecimal(
+        addDecimal(decimal(base), decimal(tax)),
+        sumDecimals(at.map((line) => decimal(line.gross))),
+      );
+      return isZeroDecimal(lineBase) && isZeroDecimal(gross)
+        ? []
+        : [{ rate, base: lineBase, gross }];
+    },
+  );
+  if (rates.length === 0) {
+    const [first] = result.vatBreakdown;
+    rates.push({ ...(first === undefined ? {} : { rate: first.rate }), base: ZERO, gross: ZERO });
+  }
+  if (figures.simplified) {
+    const letters = rateLetters(result.vatBreakdown);
+    const lines: FigureSection[] = rates.map(({ rate, gross }) => ({
+      kind: "withVat",
+      group: {
+        quantity: "",
+        item,
+        amount: gross,
+        rateLetter: (rate === undefined ? undefined : letters?.get(rate)) ?? "",
+        answers: [],
+        options: [],
+        adjustments: [],
+      },
+    }));
+    return { ...figures, sections: [...lines, ...figures.sections] };
+  }
+  const rows: FiledFigureRow[] = rates.map(({ rate, base, gross }) => ({
+    kind: "line",
+    units: formatDecimalInput("-1", locale),
+    item,
+    indent: 0,
+    unitPrice: isZeroDecimal(base) ? base : negateDecimal(base),
+    amountExVat: base,
+    ...(rate === undefined ? {} : { rate: decimal(rate) }),
+    chargedWithVat: gross,
+  }));
+  const [first, ...rest] = figures.sections;
+  return {
+    ...figures,
+    sections:
+      first?.kind === "filed"
+        ? [{ kind: "filed", rows: [...rows, ...first.rows] }, ...rest]
+        : [{ kind: "filed", rows }, ...figures.sections],
+  };
+}
+
+export function receiptFigures(input: ReceiptDocumentInput): ReceiptFigures {
+  const oneLine = input.result.corrects?.oneLine ?? input.result.credits?.oneLine;
+  if (oneLine !== undefined) return oneLineFigures(input, oneLine);
+  const { result, invoiceLocale: locale, namesLocale = locale } = input;
   const label = receiptLabelsFor(locale);
   const simplified = !printsAsFullInvoice(result.invoiceType);
   const letters = simplified ? rateLetters(result.vatBreakdown) : null;
@@ -652,6 +727,7 @@ export function receiptFacts(input: ReceiptDocumentInput): ReceiptFacts {
             ...(corrects.rectificationAmount === undefined
               ? {}
               : { rectificationAmount: corrects.rectificationAmount }),
+            ...(corrects.oneLine === undefined ? {} : { oneLine: corrects.oneLine }),
           },
         }),
     ...(replaces === undefined ? {} : { replaces: dated(replaces) }),

@@ -712,6 +712,13 @@ const reissuedIn = (locale: string): ReceiptDocumentInput => {
   };
   return input;
 };
+const negated = (lines: TillSaleResult["lines"]): TillSaleResult["lines"] =>
+  lines.map((sold) => {
+    const credited = { ...sold, quantity: `-${sold.quantity}`, gross: `-${sold.gross}` };
+    delete credited.unitPriceGross;
+    delete credited.listUnitPriceGross;
+    return credited;
+  });
 const creditIn = (locale: string): ReceiptDocumentInput => ({
   ...MOCKUP,
   invoiceLocale: locale,
@@ -721,15 +728,10 @@ const creditIn = (locale: string): ReceiptDocumentInput => ({
     invoiceType: "F2",
     invoiceNumber: "FS/124",
     issuedAt: "2026-08-20T09:15:00.000Z",
-    credits: { invoiceNumber: "FS/123", issuedAt: "2026-08-17T20:00:00.000Z" },
+    credits: { invoiceNumber: "FS/123", issuedAt: "2026-08-17T20:00:00.000Z", oneLine: "service" },
     total: "-407.00",
     vatBreakdown: [{ rate: "10.00", base: "-370.00", tax: "-37.00" }],
-    lines: MOCKUP.result.lines.map((sold) => {
-      const credited = { ...sold, quantity: `-${sold.quantity}`, gross: `-${sold.gross}` };
-      delete credited.unitPriceGross;
-      delete credited.listUnitPriceGross;
-      return credited;
-    }),
+    lines: negated(MOCKUP.result.lines),
     tender: { method: "unpaid" },
     qr: aeatQr("B00000000", "FS/124", "20-08-2026", "-407.00"),
   },
@@ -759,7 +761,7 @@ const toZeroIn = (locale: string, invoiceType: "R1" | "R4"): ReceiptDocumentInpu
     invoiceType,
     invoiceNumber: "FR/2",
     issuedAt: "2026-08-19T10:15:00.000Z",
-    corrects: { invoiceNumber: "FF/1", issuedAt: "2026-08-17T22:34:00.000Z" },
+    corrects: { invoiceNumber: "FF/1", issuedAt: "2026-08-17T22:34:00.000Z", oneLine: "service" },
     lines: input.result.lines.map((sold) => ({
       ...sold,
       quantity: minus(sold.quantity),
@@ -803,11 +805,110 @@ for (const locale of ["es-ES", "en-GB"])
       await sharp(page.pixels, { raw: { width: page.width, height: page.height, channels: 1 } })
         .png()
         .toFile(join(out, `${name}-a4-page${index + 1}.png`));
-    await ticketPng(
-      formatReceipt({ ...input, printer: PRINTERS["80mm-180"]! }),
-      `${name}-80mm-180.png`,
-    );
+    for (const [paper, printer] of Object.entries(PRINTERS))
+      await ticketPng(formatReceipt({ ...input, printer }), `${name}-${paper}.png`);
   }
+
+// Tickets backed out to zero: the restaurant one, a takeaway one at two rates, and one with an
+// advance taken off the bill, which stays its own row.
+const backOut = (
+  locale: string,
+  sale: Pick<TillSaleResult, "lines" | "vatBreakdown" | "total"> & {
+    oneLine: "service" | "takeaway";
+  },
+): ReceiptDocumentInput => ({
+  ...MOCKUP,
+  invoiceLocale: locale,
+  logo: LOGO,
+  result: {
+    ...MOCKUP.result,
+    invoiceType: "R5",
+    invoiceNumber: "TR/2",
+    issuedAt: "2026-10-13T16:05:00.000Z",
+    corrects: {
+      invoiceNumber: "T-2026/000112",
+      issuedAt: "2026-10-13T14:53:00.000Z",
+      oneLine: sale.oneLine,
+    },
+    lines: sale.lines,
+    vatBreakdown: sale.vatBreakdown,
+    total: sale.total,
+    tender: { method: "unpaid" },
+    qr: aeatQr("B00000000", "TR/2", "13-10-2026", sale.total),
+  },
+});
+const BACK_OUTS: Record<string, (locale: string) => ReceiptDocumentInput> = {
+  "back-out-R5": (locale) =>
+    backOut(locale, {
+      oneLine: "service",
+      lines: negated(MOCKUP.result.lines),
+      vatBreakdown: [{ rate: "10.00", base: "-370.00", tax: "-37.00" }],
+      total: "-407.00",
+    }),
+  "back-out-takeaway": (locale) =>
+    backOut(locale, {
+      oneLine: "takeaway",
+      lines: negated([
+        line("2", "Seafood paella", "24.00", "ea", { vatRate: "10.00" }),
+        line("2", "Bottle of cava", "18.15", "ea", { vatRate: "21.00" }),
+      ]),
+      vatBreakdown: [
+        { rate: "10.00", base: "-21.82", tax: "-2.18" },
+        { rate: "21.00", base: "-15.00", tax: "-3.15" },
+      ],
+      total: "-42.15",
+    }),
+  "back-out-advance": (locale) =>
+    backOut(locale, {
+      oneLine: "service",
+      lines: [
+        line("-1", "Rice for two", "-71.50", "ea", { vatRate: "10.00" }),
+        {
+          descriptions: { "es-ES": "Payment on account" },
+          quantity: "1",
+          gross: "22.00",
+          vatRate: "10.00",
+          net: {
+            unitPrice: "20.00",
+            priceQuantity: "1.000",
+            base: "20.00",
+            tax: "2.00",
+            rate: "10.00",
+          },
+          advance: { invoiceNumber: "S/90", issuedOn: "2026-03-19", base: "20.00", tax: "2.00" },
+        },
+      ],
+      vatBreakdown: [{ rate: "10.00", base: "-45.00", tax: "-4.50" }],
+      total: "-49.50",
+    }),
+};
+// The advance kept on a full invoice's corrective, where its own figures print across the roll.
+BACK_OUTS["back-out-advance-full"] = (locale) => {
+  const { result: sale } = BACK_OUTS["back-out-advance"]!(locale);
+  const input = fixture(locale);
+  return {
+    ...input,
+    result: {
+      ...input.result,
+      invoiceType: "R1",
+      invoiceNumber: "FR/3",
+      issuedAt: sale.issuedAt,
+      corrects: { invoiceNumber: "FF/2", issuedAt: "2026-10-13T14:53:00.000Z", oneLine: "service" },
+      lines: sale.lines,
+      vatBreakdown: sale.vatBreakdown,
+      total: sale.total,
+      tender: { method: "unpaid" },
+      qr: aeatQr("B12345678", "FR/3", "13-10-2026", sale.total),
+    },
+  };
+};
+for (const locale of ["es-ES", "en-GB"])
+  for (const [name, inLocale] of Object.entries(BACK_OUTS))
+    for (const [paper, printer] of Object.entries(PRINTERS))
+      await ticketPng(
+        formatReceipt({ ...inLocale(locale), printer }),
+        `${name}-${locale}-${paper}.png`,
+      );
 
 // A1642: the restatements and a Q37 replacement, as the till prints them.
 for (const [name, sample] of Object.entries(RESTATEMENTS)) {

@@ -368,7 +368,7 @@ describe("a full invoice's credit to zero", () => {
     ["other", "R4"],
     ["article_80", "R1"],
   ] as const)(
-    "types one for reason %s %s and prints it as a corrective of the invoice with minus its lines, for its customer",
+    "types one for reason %s %s and prints it as a full corrective of the invoice, one restaurant-service line at minus its base, for its customer",
     async (reason, type) => {
       const sale = await issue(false, true);
       const creditId = await creditToZero(sale.saleId, reason);
@@ -380,6 +380,7 @@ describe("a full invoice's credit to zero", () => {
           invoiceNumber: original.invoiceNumber,
           issuedAt: AT,
           issuedOffsetMinutes: 0,
+          oneLine: "service",
         });
         expect(ticket.recipient).toEqual(original.recipient);
         const job = await enqueueOriginalReceipt(tx, v.cfg, ticket, creditId, {
@@ -393,7 +394,9 @@ describe("a full invoice's credit to zero", () => {
         ).toMatchObject([{ medium: "receipt", printJobId: job.jobId, personId: v.adminId }]);
         const [savedJob] = await tx.select().from(printJobs).where(eq(printJobs.id, job.jobId));
         const { text } = previewPrintJob(savedJob!.payload!);
-        expect(text).toContain("Corrects invoice");
+        expect(text).toContain("Fully corrects invoice");
+        expect(text).toMatch(/^ +-1 Restaurant service +10\.00 -10\.00$/mu);
+        expect(text).not.toContain("Customer dish");
         expect(text).not.toContain("Fully replaces invoice");
         expect(text).not.toContain("Amount of the correction");
         expect(text).toContain(CUSTOMER.legalName);

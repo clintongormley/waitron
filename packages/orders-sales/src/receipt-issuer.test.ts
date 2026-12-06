@@ -189,6 +189,7 @@ it("reads saved ticket and corrective types by sale id", async () => {
         invoiceNumber: "T/4",
         issuedAt: "2026-10-16T23:30:00.000Z",
         issuedOffsetMinutes: 120,
+        oneLine: "service",
       },
       issuer,
     });
@@ -340,7 +341,7 @@ it("names the receipt on the full invoice and on the credit a reissue made of it
     });
     expect(await readInvoiceTyping(tx, credit)).toEqual({
       invoiceType: "F2",
-      credits: receipt,
+      credits: { ...receipt, oneLine: "service" },
       saleDay: "2026-10-17",
     });
   });
@@ -368,7 +369,10 @@ it("names the receipt's replacement, the document standing in its place", async 
       issuedOffsetMinutes: 120,
     };
     expect((await readInvoiceTyping(tx, invoice)).replaces).toEqual(standing);
-    expect((await readInvoiceTyping(tx, credit)).credits).toEqual(standing);
+    expect((await readInvoiceTyping(tx, credit)).credits).toEqual({
+      ...standing,
+      oneLine: "service",
+    });
   });
 });
 
@@ -393,7 +397,10 @@ it("keeps naming the receipt once a replacement of it is recorded after the reis
       issuedOffsetMinutes: 120,
     };
     expect((await readInvoiceTyping(tx, invoice)).replaces).toEqual(receipt);
-    expect((await readInvoiceTyping(tx, credit)).credits).toEqual(receipt);
+    expect((await readInvoiceTyping(tx, credit)).credits).toEqual({
+      ...receipt,
+      oneLine: "service",
+    });
   });
 });
 
@@ -491,9 +498,13 @@ it("types a full invoice's credit to zero R4 for another cause and R1 for articl
       corrects,
       recipient: { taxId: "AB123456", legalName: "Saved Customer", address: "2 Main Street" },
     });
-    for (const credited of [other!, article80!]) {
+    // Both credit the whole invoice; only the first, written while it still stood, takes it to zero.
+    for (const [credited, toZero] of [
+      [other!, { oneLine: "service" }],
+      [article80!, {}],
+    ] as const) {
       const typing = await readInvoiceTyping(tx, credited);
-      expect(typing.corrects).toEqual(corrects);
+      expect(typing.corrects).toEqual({ ...corrects, ...toZero });
       expect(printsAsFullInvoice(typing.invoiceType)).toBe(true);
     }
   });
