@@ -768,7 +768,7 @@ below.
 
 In every department, order entry, stored sends and dispatch use
 the same [routing rule](../superpowers/specs/2026-11-24-last-orders-per-station-design.md#2-is-this-dish-on-sale)
-for all its periods: a period with none stops every station at its end; while a period runs, a
+for all its periods: a period with no station last orders stops every station at its end; while a period runs, a
 stopped station's dish goes where the next period, or Any other time, would send it, and once it
 has ended, where the period running then sends it. A station can stop before the period ends. Another station can take over at the original menu
 price. A sent dish's new extras use the station holding that dish. A stopped quantity increase
@@ -841,7 +841,7 @@ the server sends it without asking)
 read does not answer.
 For extras added to a sent dish through Change dish, it opens the window
 from the refusal alone (`#lateExtrasDish`, `apps/till/src/till-app.ts`). For stored dishes it
-lists the refusal's `workingOrderLineIds` (`storedLinesAsked`, `apps/till/src/state/late-send.ts`). It sends `lateSend` only after the waiter chooses the agree button ("{station} agreed — send all") in its late-send window
+lists the refusal's `workingOrderLineIds` (`storedLinesAsked`, `apps/till/src/state/late-send.ts`). It sends `lateSend` only after the waiter chooses the agree button in its late-send window
 (`till-late-send-dialog`; plan D34–D38). Saving an unsent table draft does not check the window:
 the till gates additions and increases, and the server checks the window when the order is sent. A
 period save changes no time and takes no clock revision. Picking and sending remain separate from the department's actual open

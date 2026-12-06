@@ -572,7 +572,7 @@ pairs that fill with the theme's matching text token (`packages/ui/src/menu-tile
 sold-out tiles, the fill recedes to an edge stripe and the label uses the standard text colour.
 A dish within ten minutes of its station's last orders, or past them, carries the `clock` icon,
 `--wt-font-size-md` square, `--wt-space-1` from the tile's top start corner, in
-`--wt-color-text-muted` (a painted tile's own ink). A stopped dish (`data-last-orders="stopped"`) is
+`--wt-color-text`, `--wt-color-text-muted` once stopped (a painted tile's own ink). A stopped dish (`data-last-orders="stopped"`) is
 drawn on `--wt-color-surface` with its name and price in `--wt-color-text-muted` and stays tappable;
 the sold-out look wins when both apply. A set menu's choice uses the same clock and stopped look
 (`lastOrdersStyles` in `packages/ui/src/menu-tile-styles.ts`, used by
@@ -8383,7 +8383,8 @@ column is too narrow for the mark. A dish from a menu neither running nor ended 
 business day keeps the blocked chip "No longer on sale" (`.not-offered`).
 
 The window is `till-late-send-dialog` (`apps/till/src/widgets/late-send-dialog.ts`), a `wt-dialog`
-carrying `trackDialog()`. With one station, its heading is "{station} closed at {time}"; then
+carrying `trackDialog()`. With one station, its heading is "{station} closed at {time}"; a group of dishes no station
+makes is headed "{period} has ended" with "Check with the station before sending:". Then
 "Check with {station} before sending:" and the dishes, one per line as `dishLine` spells them
 ("2× Tortilla"). With several, the heading is "Stations closed" and each station has its own
 `<section aria-labelledby>` holding an `h3` with its "{station} closed at {time}", its "Check with
@@ -8396,7 +8397,9 @@ buttons stack into a column. When Change dish adds
 extras to a sent dish, the window lists the dish with its added extras ("1× Omelette + Bacon"), and
 the secondary reads Don't add them, which abandons the change. For a parked order's Place,
 the secondary reads Don't send them, which leaves them unsent. In both, the primary reads
-"{station} agreed — send" ("Stations agreed — send"). The window holds a choice, not staged input,
+"{station} agreed — send" ("Stations agreed — send"). In a closed zone the heading is "{zone}
+closed at {time}", each station has its own section even when it is the only one, then "Do it
+anyway?"; the footer holds Cancel and the agree button, or Continue when no dish is late. The window holds a choice, not staged input,
 so it takes no draft scope and has no `*.unsaved.test.ts`; Escape or closing it sends nothing and
 removes nothing. The app draws one at a time (`lateSendWindow` in `apps/till/src/till-app.ts`).
 

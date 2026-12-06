@@ -1309,8 +1309,8 @@ Abre **Más** y luego **Este dispositivo** para encontrar **Equipo**, **Idioma**
 
 Consulta la hora de cierre de la zona en el plano. Cuando el TPV pregunte por una zona cerrada,
 confirma para seguir con esa acción o elige
-**Cancelar** para abandonarla. Si el aviso también indica que ha terminado un periodo, consulta con
-la estación antes de confirmar. Para cambiar el horario de la zona ese día, usa **Calendario** en
+**Cancelar** para abandonarla. Si el aviso también lista platos, consulta con su estación antes de
+confirmar. Para cambiar el horario de la zona ese día, usa **Calendario** en
 el panel.
 
 ## Unir y separar mesas {#join-tables}

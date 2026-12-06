@@ -1229,8 +1229,8 @@ Open **More**, then **This device**, for **Equipment**, **Language** and **Theme
 
 Check when a zone closes on the floor screen. When the till asks about a closed zone,
 confirm to go ahead with that action or choose
-**Cancel** to leave it. If the question also names a period that has ended, check with the station
-before you confirm. To change a zone's hours for the day, use **Calendar** in the dashboard.
+**Cancel** to leave it. If the question also lists dishes, check with their station before you
+confirm. To change a zone's hours for the day, use **Calendar** in the dashboard.
 
 ## Join and split tables {#join-tables}
 
