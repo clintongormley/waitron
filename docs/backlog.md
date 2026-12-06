@@ -501,8 +501,9 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
 
 - **A1766. Back through till dialogs.** Give the remaining dialogs and full-screen pages their
   own steps so Back closes the top one. **Refund** over **Check again** still closes in place
-  under the payment lock. Pay after a failed balance read from a refused change, the refund approval
-  PIN prompt and the historical acknowledgment in **Find a bill** still need their own steps.
+  under the payment lock. Give Pay its step when a refused change opens it but the balance read fails.
+  Check the same opening while a payment is unresolved. The refund approval PIN prompt and the
+  historical acknowledgment in **Find a bill** still need their own steps.
   [Design](superpowers/specs/2026-12-01-till-browser-back-design.md)
 
 - **Overpaid open bills (OVERPAID-BILLS, lane F).** Cash back for a card uses Refund payments and asks for a PIN.
