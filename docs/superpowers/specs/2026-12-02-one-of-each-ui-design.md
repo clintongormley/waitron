@@ -1422,6 +1422,10 @@ last when two or more show. Removing a tag clears that filter as choosing its "A
   (and with them the Overview, `dashboard-overview-screen.ts`), `planned-actual-screen.ts`,
   `packages/adjustments/src/dashboard/reason-tables.ts`. Every `wt-data-table` user with a
   money or count column takes the numeric kind; `orders-screen.ts` first.
+  **2026-12-06:** The three Adjustment report breakdowns above come from
+  `packages/adjustments/src/dashboard/adjustment-report-screen.ts`. The `reason-tables.ts`
+  reference here and in the picture notes is the editable, reorderable list in Adjustments
+  settings. The Adjustment report plan covers the three report breakdowns.
 - The tags. `wt-data-table` draws a tag per chosen filter from its own filter state, with Clear
   all; `staff-screen.ts`'s own tag button goes. A screen-owned filter outside the table's state
   (if any remains after round 11) says so at its site.

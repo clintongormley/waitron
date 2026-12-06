@@ -116,7 +116,7 @@ async function open(el: AdjustmentReportScreen, key: string): Promise<void> {
 
 /** Each line of a breakdown table: its label, then its figures. */
 function breakdown(el: AdjustmentReportScreen, test: string): string[][] {
-  return [...part(el, test)!.querySelectorAll("tbody tr")].map((tr) =>
+  return [...part(el, test)!.shadowRoot!.querySelectorAll("tbody tr")].map((tr) =>
     [...tr.querySelectorAll("th, td")].map((cell) => text(cell)),
   );
 }
@@ -279,10 +279,7 @@ describe("the adjustment report", () => {
 
   it("breaks the totals down by action, by stage and by reason, reasons as they were recorded", async () => {
     const el = await mount(fakeApi());
-    const lines = (test: string) =>
-      [...part(el, test)!.querySelectorAll("tbody tr")].map((tr) =>
-        [...tr.querySelectorAll("th, td")].map((cell) => text(cell)),
-      );
+    const lines = (test: string) => breakdown(el, test);
     expect(lines("by-action")).toEqual([
       ["Cancellations", "2", "€25.00", "€37.00"],
       ["Discounts", "2", "€15.00", "€0.00"],
@@ -302,10 +299,9 @@ describe("the adjustment report", () => {
 
   /** The people a By reason cell lists, one per line. */
   function peopleIn(el: AdjustmentReportScreen, reasonRow: number, column: number): string[] {
-    const cell = part(el, "by-reason")!
-      .querySelectorAll("tbody tr")
-      [reasonRow]!.querySelectorAll("th, td")[column]!;
-    return [...cell.querySelectorAll("div")].map((line) => text(line));
+    const table = part(el, "by-reason")!.shadowRoot!;
+    const row = table.querySelectorAll<HTMLTableRowElement>("tbody tr")[reasonRow]!;
+    return row.cells[column]!.innerText.trim().split("\n");
   }
 
   it("lists a reason's guest requests after its people, and a person the directory no longer holds as unknown", async () => {
@@ -336,7 +332,7 @@ describe("the adjustment report", () => {
     setLocale("es-ES");
     const el = await mount(fakeApi());
     const headings = (test: string) =>
-      [...part(el, test)!.querySelectorAll("thead th")].map((th) => text(th));
+      [...part(el, test)!.shadowRoot!.querySelectorAll("thead th")].map((th) => text(th));
     expect(headings("by-reason").slice(4)).toEqual([
       ADJUSTMENTS_STRINGS.es["adjustment_report.entries.requested_by"],
       ADJUSTMENTS_STRINGS.es["adjustment_report.column.approved_by"],
@@ -429,9 +425,9 @@ describe("the adjustment report", () => {
     expect
       .soft(text(part(el, "summary")!.querySelector('[data-figure="cancelled"] dt')))
       .toBe("Valor de carta de lo cancelado");
-    expect([...part(el, "by-action")!.querySelectorAll("thead th")].map(text)).toContain(
-      "Valor de carta cancelado",
-    );
+    expect(
+      [...part(el, "by-action")!.shadowRoot!.querySelectorAll("thead th")].map(text),
+    ).toContain("Valor de carta cancelado");
   });
 
   it("names the open person in Spanish breakdown headings", async () => {
@@ -498,6 +494,19 @@ describe("the adjustment report", () => {
     });
   });
 
+  it("keeps all the Spanish stage totals visible on a wide window with no reasons", async () => {
+    await atWidth(1440, async () => {
+      setLocale("es-ES");
+      const el = await mount(fakeApi({ getReport: vi.fn().mockResolvedValue(emptyReport()) }));
+      const stage = part(el, "by-stage")!.shadowRoot!;
+      const scroll = stage.querySelector<HTMLElement>('[role="region"]')!;
+      expect(scroll.scrollWidth).toBeLessThanOrEqual(scroll.clientWidth);
+      expect(part(el, "no-reasons")!.getBoundingClientRect().top).toBeGreaterThan(
+        scroll.getBoundingClientRect().bottom,
+      );
+    });
+  });
+
   it.each([1280, 390])(
     "draws the Reason field as wide as its longest choice, uncut in Spanish, within %i pixels",
     async (width) => {
@@ -523,12 +532,83 @@ describe("the adjustment report", () => {
     await atWidth(390, async () => {
       const el = await mount(fakeApi());
       expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390);
-      const table = part(el, "by-reason")!;
-      const box = table.parentElement!;
+      const table = part(el, "by-reason")!.shadowRoot!;
+      const box = table.querySelector<HTMLElement>('[role="region"]')!;
       box.scrollLeft = box.scrollWidth;
       const last = [...table.querySelectorAll("thead th")].at(-1)!.getBoundingClientRect();
       expect(last.right).toBeLessThanOrEqual(box.getBoundingClientRect().right + 0.5);
       expect(box.getBoundingClientRect().right).toBeLessThanOrEqual(390.5);
+    });
+  });
+
+  it.each(["en-GB", "es-ES"])(
+    "keeps the breakdown figures readable at 390 px in %s",
+    async (locale) => {
+      await atWidth(390, async () => {
+        setLocale(locale);
+        const el = await mount(fakeApi());
+        for (const name of ["by-action", "by-stage", "by-reason"]) {
+          const table = part(el, name)!.shadowRoot!;
+          const box = table.querySelector<HTMLElement>('[role="region"]')!;
+          const firstLabel = table.querySelector("tbody th[scope=row]")!;
+          const lastFigure = table.querySelector("tfoot td:nth-child(4)")!;
+          expect(lastFigure.getBoundingClientRect().right, name).toBeLessThanOrEqual(
+            box.getBoundingClientRect().right + 0.5,
+          );
+          expect(
+            parseFloat(getComputedStyle(firstLabel).paddingInlineStart),
+            name,
+          ).toBeGreaterThanOrEqual(12);
+          expect(
+            parseFloat(getComputedStyle(lastFigure).paddingInlineEnd),
+            name,
+          ).toBeGreaterThanOrEqual(12);
+        }
+      });
+    },
+  );
+
+  it.each([390, 1440])(
+    "places the chooser beside each breakdown heading at %i px",
+    async (width) => {
+      await atWidth(width, async () => {
+        const el = await mount(fakeApi());
+        for (const name of ["by-action", "by-stage", "by-reason"]) {
+          const heading = part(el, `${name}-heading`)!.getBoundingClientRect();
+          const table = part(el, name)!.shadowRoot!;
+          const chooser = table.querySelector(".columns-trigger")!.getBoundingClientRect();
+          const card = table.querySelector('[role="region"]')!.getBoundingClientRect();
+          expect(chooser.top, name).toBeLessThan(heading.top);
+          expect(chooser.bottom, name).toBeGreaterThanOrEqual(heading.bottom);
+          expect(card.top - heading.bottom, name).toBeLessThanOrEqual(12);
+        }
+      });
+    },
+  );
+
+  it("gives By reason's desktop figures similar spacing and separates them from the people", async () => {
+    await atWidth(1440, async () => {
+      const el = await mount(fakeApi());
+      const card = part(el, "by-reason")!;
+      const table = card.shadowRoot!;
+      const cells = table.querySelector("tbody tr")!.children;
+      const boxes = [...cells].map((cell) => cell.getBoundingClientRect());
+      const countToReduction = boxes[2]!.right - boxes[1]!.right;
+      const reductionToCancelled = boxes[3]!.right - boxes[2]!.right;
+      expect(Math.abs(countToReduction - reductionToCancelled)).toBeLessThanOrEqual(1);
+      const requestedBy = document.createRange();
+      requestedBy.selectNodeContents(cells[4]!);
+      const cancelledContentRight =
+        boxes[3]!.right - parseFloat(getComputedStyle(cells[3]!).paddingInlineEnd);
+      expect(
+        requestedBy.getBoundingClientRect().left - cancelledContentRight,
+      ).toBeGreaterThanOrEqual(36);
+      card.style.setProperty("--wt-table-cell-padding-inline", "var(--wt-space-2)");
+      const heading = table.querySelector('[part="column-heading-requestedBy"]')!;
+      expect(heading.getBoundingClientRect().left).toBeCloseTo(
+        requestedBy.getBoundingClientRect().left,
+        0,
+      );
     });
   });
 });
@@ -1414,6 +1494,64 @@ describe("sorting and columns", () => {
       .click();
     await settle(el);
   }
+
+  it("sorts the reason breakdown by amount and keeps the selected totals below it", async () => {
+    const el = await mount(fakeApi());
+    const table = part(el, "by-reason")!;
+    const amounts = () => breakdown(el, "by-reason").map((line) => line[2]);
+    const footer = (partName: string) =>
+      [
+        ...(part(el, partName)!.shadowRoot ?? part(el, partName)!).querySelectorAll(
+          "tfoot th, tfoot td",
+        ),
+      ]
+        .slice(0, 4)
+        .map(text);
+    expect(amounts()).toEqual(["€25.00", "€12.00", "€3.00"]);
+    const expected = ["Total", "4", "€40.00", "€37.00"];
+    for (const name of ["by-action", "by-stage", "by-reason"])
+      expect(footer(name)).toEqual(expected);
+    await sortBy(el, "by-reason", "reduction");
+    expect(amounts()).toEqual(["€3.00", "€12.00", "€25.00"]);
+    expect(footer("by-reason")).toEqual(expected);
+
+    await open(el, ALEX);
+    expect(table.shadowRoot!.querySelector("table")!.ariaLabel).toBe(
+      "Alex's adjustments by reason",
+    );
+    for (const name of ["by-action", "by-stage", "by-reason"])
+      expect(footer(name)).toEqual(["Total", "3", "€37.00", "€37.00"]);
+  });
+
+  it("remembers a column choice for only the selected breakdown", async () => {
+    const first = await mount(fakeApi());
+    const reason = part(first, "by-reason")!.shadowRoot!;
+    reason.querySelector<HTMLButtonElement>('[aria-label="Customise columns"]')!.click();
+    await settle(first);
+    reason.querySelector<HTMLInputElement>('input[data-column="cancelled"]')!.click();
+    await settle(first);
+    first.remove();
+
+    const el = await mount(fakeApi());
+    const headers = (test: string) =>
+      [...part(el, test)!.shadowRoot!.querySelectorAll("thead th")].map(text);
+    expect(headers("by-reason")).not.toContain("List value cancelled");
+    expect(headers("by-action")).toContain("List value cancelled");
+    expect(headers("by-stage")).toContain("List value cancelled");
+  });
+
+  it("aligns figures in the people and entries tables with even-width digits", async () => {
+    const el = await mount(fakeApi());
+    await open(el, ALEX);
+    for (const name of ["people", "entries"]) {
+      const table = part(el, name)!;
+      const root = table.shadowRoot!;
+      const heading = root.querySelector('button[data-sort="reduction"]')!.closest("th")!;
+      const cell = root.querySelector<HTMLTableRowElement>("tbody tr")!.cells[heading.cellIndex]!;
+      expect(getComputedStyle(cell).fontVariantNumeric).toBe("tabular-nums");
+      expect(["end", "right"]).toContain(getComputedStyle(cell).textAlign);
+    }
+  });
 
   it("sorts the people by each column, a figure that does not apply last", async () => {
     localStorage.setItem(
