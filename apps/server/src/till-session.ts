@@ -23,6 +23,7 @@ import { isSharedDisplay, profileAllows, type ProfileAction } from "@waitron/lay
 import { codeOf } from "@waitron/server-kit";
 import {
   DEV_DEVICE_HEADER,
+  chosenDeviceId,
   type DeviceAuthDeps,
   deviceBindingColumns,
   assertProfileAction,
@@ -158,6 +159,7 @@ async function readSessionRow(tx: Database | Transaction, token: string, c: Cont
       personId: tillSessions.personId,
       deviceId: tillSessions.deviceId,
       active: devices.active,
+      tokenHash: devices.tokenHash,
       lastSeenAt: devices.lastSeenAt,
       ...deviceBindingColumns,
     })
@@ -215,10 +217,35 @@ export async function requireSession(
   c: Context,
   options: { permission?: Permission; action?: ProfileAction; passive?: boolean } = {},
 ): Promise<{ personId: string; sessionId: string; deviceId: DeviceId; device: DeviceBinding }> {
-  const chosen =
-    c.req.header(DEV_DEVICE_HEADER) === undefined
-      ? null
-      : await requireDeviceProof(deps, c, { passive: true });
+  const chosen = chosenDeviceId(deps, c);
+  if (chosen === null) throw new AppError("device.unauthorized", {});
+  let row: Awaited<ReturnType<typeof readSessionRow>>;
+  try {
+    row = await resolveSession(deps, c, options);
+  } catch (error) {
+    // The header's refusal wins over the session's.
+    if (chosen !== undefined) await requireDeviceProof(deps, c, { passive: true });
+    throw error;
+  }
+  if (chosen !== undefined || options.action !== undefined) {
+    // Session resolution owns the activity stamp, so the proof is passive.
+    const proven = await requireDeviceProof(deps, c, { passive: true, read: row });
+    if (proven.device.deviceId !== row.deviceId) throw new AppError("device.unauthorized", {});
+    provenDevices.set(c, row.deviceId);
+  }
+  return {
+    personId: row.personId,
+    sessionId: row.id,
+    deviceId: brandDeviceId(row.deviceId),
+    device: toDeviceBinding(row.deviceId, row),
+  };
+}
+
+async function resolveSession(
+  deps: DeviceAuthDeps,
+  c: Context,
+  options: { permission?: Permission; action?: ProfileAction; passive?: boolean },
+) {
   const token = readSessionToken(c);
   if (token === null) throw new AppError("session.required", {});
   const check = async (tx: Database | Transaction, stamp: boolean) => {
@@ -234,34 +261,28 @@ export async function requireSession(
     }
     return found;
   };
-  let row: Awaited<ReturnType<typeof check>>;
   try {
-    row = await withTransaction(deps.db, (tx) => check(tx, options.passive !== true));
+    return await withTransaction(deps.db, (tx) => check(tx, options.passive !== true));
   } catch (error) {
     if (!diskFullIn(error)) throw error;
-    row = await check(deps.db, false);
+    return check(deps.db, false);
   }
-  if (chosen !== null) {
-    if (chosen.device.deviceId !== row.deviceId) throw new AppError("device.unauthorized", {});
-  } else if (options.action !== undefined) {
-    await assertRequestDevice(deps, c, row);
-  }
-  return {
-    personId: row.personId,
-    sessionId: row.id,
-    deviceId: brandDeviceId(row.deviceId),
-    device: toDeviceBinding(row.deviceId, row),
-  };
 }
+
+// Module-private rather than Hono's request variables (`c.set`), so that nothing outside this file
+// can mark a device proven.
+const provenDevices = new WeakMap<Context, string>();
 
 export async function assertRequestDevice(
   deps: DeviceAuthDeps,
   c: Context,
   session: { deviceId: string },
 ): Promise<void> {
+  if (provenDevices.get(c) === session.deviceId) return;
   // Session resolution owns the activity stamp, including whether this request is passive.
   const proven = await requireDeviceProof(deps, c, { passive: true });
   if (proven.device.deviceId !== session.deviceId) throw new AppError("device.unauthorized", {});
+  provenDevices.set(c, session.deviceId);
 }
 
 /** Whether `session`'s device may deliver an invoice from this request: its profile may print
