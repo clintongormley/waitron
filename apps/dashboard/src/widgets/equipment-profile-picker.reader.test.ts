@@ -72,7 +72,7 @@ it("names the step after the paired reader, with a tick, and asks which profiles
   ]);
   expect(tick("deli").checked).toBe(true);
   expect(tick("kitchen").disabled).toBe(true);
-  expect(root().querySelector("#equipment-profile-unavailable-kitchen")?.textContent).toBe(
+  expect(root().querySelector("#equipment-profile-kitchen-description")?.textContent).toBe(
     t("equipment_profiles.reader_unavailable"),
   );
   await expect.element(tick("kitchen")).toHaveAccessibleName("Kitchen");
