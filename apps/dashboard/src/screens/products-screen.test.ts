@@ -347,6 +347,21 @@ beforeEach(() => localStorage.setItem("waitron.products.view", "tree"));
 afterEach(cleanupWidgets);
 afterEach(() => localStorage.clear());
 
+it.each([
+  ["ca-ES", "Afegeix un producte"],
+  ["ca-ES-valencia", "Afig un producte"],
+])("shows the staged Products action in %s", async (locale, addProduct) => {
+  const previous = currentLocale();
+  onTestFinished(() => setLocale(previous));
+  setLocale(locale);
+  const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api: stubApi() });
+  await flush(el);
+  expect(el.shadowRoot!.querySelector("h1")?.textContent).toBe("Productes");
+  expect(el.shadowRoot!.querySelector('[data-test="add-product"]')?.textContent?.trim()).toBe(
+    addProduct,
+  );
+});
+
 describe("menu-screen", () => {
   it("loads all product editor libraries and de-duplicates products from every menu", async () => {
     const oneCourse = {

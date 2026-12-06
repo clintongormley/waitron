@@ -303,22 +303,32 @@ export const CODE_MESSAGES: Readonly<
   "category.not_found": {
     en: "This category no longer exists.",
     es: "Esta categoría ya no existe.",
+    "ca-ES": "Aquesta categoria ja no existeix.",
+    "ca-ES-valencia": "Esta categoria ja no existix.",
   },
   "category.invalid": {
     en: "Enter a name for the category.",
     es: "Introduce un nombre para la categoría.",
+    "ca-ES": "Cal un nom per a la categoria.",
   },
   "category.parent_cycle": {
     en: "Choose a parent outside this category and its descendants.",
     es: "Elige una categoría superior fuera de esta categoría y sus descendientes.",
+    "ca-ES":
+      "La categoria superior no pot ser aquesta categoria ni una de les seves subcategories.",
+    "ca-ES-valencia":
+      "La categoria superior no pot ser esta categoria ni una de les seues subcategories.",
   },
   "category.name_taken": {
     en: "Another category in the same place already has this name.",
     es: "Otra categoría en el mismo lugar ya tiene este nombre.",
+    "ca-ES": "Ja hi ha una altra categoria amb aquest nom al mateix lloc.",
+    "ca-ES-valencia": "Ja hi ha una altra categoria amb este nom al mateix lloc.",
   },
   "category.contents_changed": {
     en: "What these categories hold has changed, so nothing was deleted.",
     es: "Lo que contienen estas categorías ha cambiado, así que no se ha eliminado nada.",
+    "ca-ES": "El contingut de les categories ha canviat i no s’ha eliminat res.",
   },
   "menu_section.not_found": {
     en: "This section, or the item in it, no longer exists.",
@@ -1457,14 +1467,18 @@ export const CODE_MESSAGES: Readonly<
   "allergen.kinds_required": {
     en: "Choose which cereals",
     es: "Elige los cereales",
+    "ca-ES": "Cal indicar quins cereals conté.",
   },
   "allergen.invalid_kind": {
     en: "Choose a valid cereal or nut",
     es: "Elige un cereal o fruto de cáscara válido",
+    "ca-ES": "El cereal o la fruita de closca no és vàlid.",
   },
   "allergen.invalid_code": {
     en: "That allergen isn't valid",
     es: "Ese alérgeno no es válido",
+    "ca-ES": "Aquest al·lergen no és vàlid.",
+    "ca-ES-valencia": "Este al·lergen no és vàlid.",
   },
   // `options.label_required` and `extras.limit_exceeded` are deliberately absent: only the order
   // path's selection validators throw them, never a management route.
@@ -1499,50 +1513,71 @@ export const CODE_MESSAGES: Readonly<
   "product.deleted": {
     en: "This product was deleted and can no longer be changed.",
     es: "Este producto se eliminó y ya no se puede modificar.",
+    "ca-ES": "Aquest producte s’ha eliminat i ja no es pot canviar.",
+    "ca-ES-valencia": "Este producte s’ha eliminat i ja no es pot canviar.",
   },
   "product.on_live_menu": {
     en: "It is on a live or scheduled menu.",
     es: "Está en una carta publicada o programada.",
+    "ca-ES": "És en una carta publicada o programada.",
   },
   "product.name_taken": {
     en: "Another active product or variant already has this name.",
     es: "Ya hay otro producto o variante activo con este nombre.",
+    "ca-ES": "Ja hi ha un altre producte o variant actius amb aquest nom.",
+    "ca-ES-valencia": "Ja hi ha un altre producte o variant actius amb este nom.",
   },
   "product.not_found": {
     en: "This product no longer exists.",
     es: "Este producto ya no existe.",
+    "ca-ES": "Aquest producte ja no existeix.",
+    "ca-ES-valencia": "Este producte ja no existix.",
   },
   "product.variant_not_found": {
     en: "This variant can no longer be used here.",
     es: "Esta variante ya no se puede usar aquí.",
+    "ca-ES": "Aquesta variant ja no es pot fer servir aquí.",
+    "ca-ES-valencia": "Esta variant ja no es pot usar ací.",
   },
   // `codeMessage` names the rate when the refusal carries one.
   "product.takeaway_vat_changed": {
     en: "Its takeaway VAT changed while you were editing.",
     es: "Su IVA para llevar cambió mientras lo editabas.",
+    "ca-ES": "L’IVA per emportar ha canviat mentre editaves el producte.",
+    "ca-ES-valencia": "L’IVA per a emportar ha canviat mentres editaves el producte.",
   },
   // `codeMessage` words the `started` reason.
   "product.takeaway_vat_change_gone": {
     en: "The takeaway VAT for that day changed meanwhile.",
     es: "El IVA para llevar de ese día ha cambiado mientras tanto.",
+    "ca-ES": "L’IVA per emportar d’aquell dia ha canviat mentrestant.",
+    "ca-ES-valencia": "L’IVA per a emportar d’aquell dia ha canviat mentrestant.",
   },
   // `codeMessage` words each reason the refusal carries.
   "product.takeaway_vat_history": {
     en: "This variant keeps a takeaway VAT rate of its own.",
     es: "Esta variante conserva un IVA para llevar propio.",
+    "ca-ES": "Aquesta variant conserva un IVA per emportar propi.",
+    "ca-ES-valencia": "Esta variant conserva un IVA per a emportar propi.",
   },
   // The screen shows the names of the lists after this sentence.
   "product.offered_as_extra": {
     en: "A product offered as an extra can't have active variants. It appears on these extras lists:",
     es: "Un producto que se ofrece como extra no puede tener variantes activas. Aparece en estas listas de extras:",
+    "ca-ES":
+      "Un producte que s’ofereix com a extra no pot tenir variants actives. Llistes d’extres on apareix:",
+    "ca-ES-valencia":
+      "Un producte que s’oferix com a extra no pot tindre variants actives. Llistes d’extres on apareix:",
   },
   "media.read_failed": {
     en: "The image couldn't be read",
     es: "No se pudo leer la imagen",
+    "ca-ES": "No s’ha pogut llegir la imatge",
   },
   "media.unsupported_type": {
     en: "That image type isn't supported",
     es: "Ese tipo de imagen no es compatible",
+    "ca-ES": "El tipus d’imatge no és compatible",
   },
   "roster.draft_exists": {
     en: "A draft already exists for that week",
@@ -2716,28 +2751,42 @@ export const SET_MENU_FIELDS: Record<string, { en: string; es: string }> = {
 
 registerCodeMessages(CODE_MESSAGES);
 
-const TAKEAWAY_VAT_WORDS: Readonly<Record<string, { en: string; es: string }>> = {
-  changed_to: {
-    en: "Its takeaway VAT changed to {rate} while you were editing.",
-    es: "Su IVA para llevar cambió a {rate} mientras lo editabas.",
-  },
-  changed_to_product: {
-    en: "Its takeaway VAT changed to its product's rate while you were editing.",
-    es: "Su IVA para llevar pasó a ser el de su producto mientras lo editabas.",
-  },
-  own_rate_before_today: {
-    en: "This variant had a takeaway VAT rate of its own before today, so it keeps one. Its product's current rate is {rate}.",
-    es: "Esta variante tenía un IVA para llevar propio antes de hoy, así que lo conserva. El tipo actual de su producto es del {rate}.",
-  },
-  change_started: {
-    en: "That change has already started, so it can no longer be removed.",
-    es: "Ese cambio ya ha empezado, así que ya no se puede quitar.",
-  },
-  scheduled_changes: {
-    en: "This variant has takeaway VAT changes scheduled, so it keeps a rate of its own.",
-    es: "Esta variante tiene cambios de IVA para llevar programados, así que conserva un IVA propio.",
-  },
-};
+const TAKEAWAY_VAT_WORDS: Readonly<Record<string, { en: string; es: string } & RegionalStaffText>> =
+  {
+    changed_to: {
+      en: "Its takeaway VAT changed to {rate} while you were editing.",
+      es: "Su IVA para llevar cambió a {rate} mientras lo editabas.",
+      "ca-ES": "L’IVA per emportar ha canviat a {rate} mentre l’editaves.",
+      "ca-ES-valencia": "L’IVA per a emportar ha canviat a {rate} mentres l’editaves.",
+    },
+    changed_to_product: {
+      en: "Its takeaway VAT changed to its product's rate while you were editing.",
+      es: "Su IVA para llevar pasó a ser el de su producto mientras lo editabas.",
+      "ca-ES": "L’IVA per emportar ha passat a ser el del producte mentre l’editaves.",
+      "ca-ES-valencia": "L’IVA per a emportar ha passat a ser el del producte mentres l’editaves.",
+    },
+    own_rate_before_today: {
+      en: "This variant had a takeaway VAT rate of its own before today, so it keeps one. Its product's current rate is {rate}.",
+      es: "Esta variante tenía un IVA para llevar propio antes de hoy, así que lo conserva. El tipo actual de su producto es del {rate}.",
+      "ca-ES":
+        "La variant conserva l’IVA per emportar propi perquè ja el tenia abans d’avui. L’IVA actual del seu producte és {rate}.",
+      "ca-ES-valencia":
+        "La variant conserva l’IVA per a emportar propi perquè ja el tenia abans de hui. L’IVA actual del seu producte és {rate}.",
+    },
+    change_started: {
+      en: "That change has already started, so it can no longer be removed.",
+      es: "Ese cambio ya ha empezado, así que ya no se puede quitar.",
+      "ca-ES": "El canvi ja ha començat i no es pot treure.",
+      "ca-ES-valencia": "El canvi ja ha començat i no es pot traure.",
+    },
+    scheduled_changes: {
+      en: "This variant has takeaway VAT changes scheduled, so it keeps a rate of its own.",
+      es: "Esta variante tiene cambios de IVA para llevar programados, así que conserva un IVA propio.",
+      "ca-ES": "La variant conserva un IVA per emportar propi perquè té canvis programats.",
+      "ca-ES-valencia":
+        "La variant conserva un IVA per a emportar propi perquè té canvis programats.",
+    },
+  };
 
 function takeawayVatWords(key: string, locale: string, rate = ""): string {
   const percent = rate ? vatRateText(rate, locale) : "";

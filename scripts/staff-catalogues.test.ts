@@ -54,6 +54,7 @@ import {
   recoveryHourStrings,
   recoveryHourValencia,
 } from "../packages/fiscal-verifactu/src/setup/recovery-hour-words.js";
+import { MEDIA_CODE_MESSAGES, MEDIA_STRINGS } from "../packages/media/src/dashboard/strings.js";
 import { PACK_WORDS } from "../packages/recovery-pack/src/i18n/pack-words.js";
 
 type Strings = Readonly<Record<string, string>>;
@@ -270,6 +271,30 @@ const topics: { name: string; english: Strings; base: Strings; overrides?: Strin
     overrides: dashboardVenueSettings(regionalDashboardCatalogues["ca-ES-valencia"]),
   },
   {
+    name: "Catalan and Valencian dashboard Products",
+    english: dashboardProducts(dashboardEnglish),
+    base: dashboardProducts(regionalDashboardCatalogues["ca-ES"]),
+    overrides: dashboardProducts(regionalDashboardCatalogues["ca-ES-valencia"]),
+  },
+  {
+    name: "Catalan and Valencian dashboard Products refusals",
+    english: productCodeText("en"),
+    base: productCodeText("ca-ES"),
+    overrides: productCodeText("ca-ES-valencia"),
+  },
+  {
+    name: "Catalan and Valencian image library",
+    english: MEDIA_STRINGS.en,
+    base: MEDIA_STRINGS["ca-ES"],
+    overrides: MEDIA_STRINGS["ca-ES-valencia"],
+  },
+  {
+    name: "Catalan and Valencian image library refusals",
+    english: localizedCodeText(MEDIA_CODE_MESSAGES, "en"),
+    base: localizedCodeText(MEDIA_CODE_MESSAGES, "ca-ES"),
+    overrides: localizedCodeText(MEDIA_CODE_MESSAGES, "ca-ES-valencia"),
+  },
+  {
     name: "Catalan and Valencian dashboard Appearance",
     english: dashboardAppearance(dashboardEnglish),
     base: dashboardAppearance(regionalDashboardCatalogues["ca-ES"]),
@@ -294,6 +319,34 @@ const topics: { name: string; english: Strings; base: Strings; overrides?: Strin
     overrides: dashboardLanguageCodeText("ca-ES-valencia"),
   },
 ];
+
+function dashboardProducts(strings: Strings): Strings {
+  const sections =
+    /^(add_to_menus|allergen|categories|category|editor|folders|image|inherit|product|products|takeaway_vat_change)\.|^help\.products\./;
+  return Object.fromEntries(
+    Object.entries(strings).filter(([key]) => sections.test(key) || key === "add_products.empty"),
+  );
+}
+
+function localizedCodeText(
+  messages: Record<string, Partial<Record<"en" | "ca-ES" | "ca-ES-valencia", string>>>,
+  locale: "en" | "ca-ES" | "ca-ES-valencia",
+): Strings {
+  return Object.fromEntries(
+    Object.entries(messages).flatMap(([code, words]) =>
+      words[locale] === undefined ? [] : [[code, words[locale]]],
+    ),
+  );
+}
+
+function productCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
+  const messages = Object.fromEntries(
+    Object.entries(dashboardCodes).filter(([code]) =>
+      /^(category|allergen|product|media)\./.test(code),
+    ),
+  );
+  return localizedCodeText(messages, locale);
+}
 
 function dashboardAppearance(strings: Strings): Strings {
   return Object.fromEntries(

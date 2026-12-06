@@ -76,6 +76,16 @@ beforeEach(() => {
   setContentLanguages({ defaultLanguage: "es", languages: ["es", "fr"] });
 });
 
+it.each(["ca-ES", "ca-ES-valencia"])("shows the staged image library in %s", async (locale) => {
+  setLocale(locale);
+  await mount();
+  expect(el.shadowRoot!.querySelector("h1")?.textContent).toBe("Biblioteca d’imatges");
+  expect(el.shadowRoot!.querySelector('[data-test="upload"]')?.textContent?.trim()).toBe(
+    "Puja fotos",
+  );
+  expect(el.shadowRoot!.querySelector("[data-image=one] h2")?.textContent).toBe("Pan");
+});
+
 it.each([
   ["en-GB", "en"],
   ["es-ES", "es"],
