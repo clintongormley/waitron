@@ -113,6 +113,8 @@ export class TillMainServerStrip extends LitElement {
   @property({ type: Boolean }) showCloud = false;
   @property({ type: Boolean }) cloudBusy = false;
   @property({ type: Boolean }) cloudRefused = false;
+  /** While no box answers, offer Try now, which asks the boxes again through a `try-now` event. */
+  @property({ type: Boolean }) showTryNow = false;
   /** When the main box was first found silent; the last contact is drawn only while it is set. */
   @property({ attribute: false }) silentSince: number | null = null;
   /** When the main box last answered; the last contact counts up from it once a second. */
@@ -175,6 +177,18 @@ export class TillMainServerStrip extends LitElement {
                   new CustomEvent("switch-to-spare", { bubbles: true, composed: true }),
                 )}
               >${t("server.switch_to_spare")}</wt-button
+            >`
+          : nothing
+      }
+      ${
+        this.noBoxAnswering && this.showTryNow
+          ? html`<wt-button
+              variant="secondary"
+              size=${this.panel ? "lg" : "md"}
+              data-try-now
+              @click=${() =>
+                this.dispatchEvent(new CustomEvent("try-now", { bubbles: true, composed: true }))}
+              >${t("refresh.try_now")}</wt-button
             >`
           : nothing
       }

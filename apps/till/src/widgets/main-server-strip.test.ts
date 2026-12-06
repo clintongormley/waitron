@@ -75,6 +75,33 @@ it("says only that it can't reach the box, with no switch, when no server answer
   expect(button(el)).toBeNull();
 });
 
+it("offers Try now, dispatching try-now, only while no box answers and it is asked to", async () => {
+  const { el } = await mountWidget<TillMainServerStrip>("till-main-server-strip", {
+    noBoxAnswering: true,
+    showTryNow: false,
+  });
+  const tryNow = () =>
+    el.shadowRoot!.querySelector<HTMLElement & LitElement>("wt-button[data-try-now]");
+  expect(tryNow()).toBeNull();
+  el.showTryNow = true;
+  await el.updateComplete;
+  expect(tryNow()!.textContent!.trim()).toBe(t("refresh.try_now"));
+  const pressed = vi.fn<(event: Event) => void>();
+  document.addEventListener("try-now", pressed);
+  try {
+    await tryNow()!.updateComplete;
+    tryNow()!.shadowRoot!.querySelector("button")!.click();
+    expect(pressed).toHaveBeenCalledTimes(1);
+    expect(pressed.mock.calls[0]![0].composed).toBe(true);
+  } finally {
+    document.removeEventListener("try-now", pressed);
+  }
+  el.noBoxAnswering = false;
+  el.spareAnswering = true;
+  await el.updateComplete;
+  expect(tryNow()).toBeNull();
+});
+
 it.each([
   ["another box replies but the spare is silent", false],
   ["the spare replies before the round finishes", true],

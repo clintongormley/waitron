@@ -345,6 +345,11 @@ describe("a signed-in till while the main box stays silent", () => {
     return { el, router, fetchImpl };
   }
 
+  const tryNowButtons = (el: TillApp) =>
+    deepButtons(el.shadowRoot!).filter(
+      (button) => button.textContent!.trim() === t("refresh.try_now"),
+    );
+
   it("keeps the switch to the spare on the Floor after its first read found no box", async () => {
     const { el } = await prolongedOutage(true);
     emit(el.shadowRoot!.querySelector("till-shell")!, "screen-select", { screen: "floor" });
@@ -356,5 +361,24 @@ describe("a signed-in till while the main box stays silent", () => {
     const words = deepText(el.shadowRoot!);
     expect(words).toContain(t("offline.title"));
     expect(occurrences(words, "reach the box")).toBe(1);
+  });
+
+  it("offers one Try now on the Counter while neither box answers, which asks the boxes again", async () => {
+    const { el, fetchImpl } = await prolongedOutage(false);
+
+    const tryNow = tryNowButtons(el);
+    expect(tryNow).toHaveLength(1);
+    const strip = el.shadowRoot!.querySelector("till-main-server-strip")!;
+    expect(tryNow[0]!.getRootNode()).toBe(strip.shadowRoot);
+    expect(occurrences(deepText(el.shadowRoot!), UNREACHABLE)).toBe(1);
+
+    const probes = vi.mocked(fetchImpl).mock.calls.length;
+    tryNow[0]!.click();
+    await vi.waitFor(() => expect(vi.mocked(fetchImpl).mock.calls.length).toBeGreaterThan(probes));
+  });
+
+  it("offers no Try now in the strip while the spare answers", async () => {
+    const { el } = await prolongedOutage(true);
+    expect(tryNowButtons(el)).toHaveLength(0);
   });
 });

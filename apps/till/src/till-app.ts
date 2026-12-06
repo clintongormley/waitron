@@ -1094,11 +1094,6 @@ export class TillApp extends LitElement {
     this.#decideReload();
   };
 
-  async #checkBoxesNow(): Promise<void> {
-    await this.router?.checkNow();
-    if (this.router?.noBoxAnswering === false) await this.#counterListRefresh.retryPending();
-  }
-
   readonly #onSalesWait = (): void => {
     if (this.screen !== "lock" || this.formFactor === "kds") return;
     if (!this.router?.waiting && !this.#venueLocaleReady && this.errorKey === "boot.error") {
@@ -15520,7 +15515,7 @@ export class TillApp extends LitElement {
                 cloudRefused: this.cloudEmergencyRefused,
                 switchToSpare: () => void this.#onSwitchToSpare(),
                 startInCloud: () => void this.#onStartInCloud(),
-                tryNow: () => void this.#checkBoxesNow(),
+                retryLists: () => this.#counterListRefresh.retryPending(),
               })
         }
         ${
