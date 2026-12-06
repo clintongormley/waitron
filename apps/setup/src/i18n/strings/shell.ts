@@ -24,11 +24,11 @@ export const shellEn = {
   "shell.setup_conflict":
     "Another setup on this box is in the way, so the box did not do this. Reload shows where setup on this box stands and what can be done next.",
   "shell.provisioning.first_setup_held":
-    "This box holds an unfinished first setup, so it sets nothing else up while that setup is there. Reload shows that setup and what can be done with it.",
+    "This box holds an unfinished first setup, so it sets nothing else up while that setup is there.",
   "shell.restore.first_setup_held":
     "This box holds an unfinished first setup, so it restores no copy while that setup is there.",
   "shell.reset.first_setup_held":
-    "This box holds an unfinished first setup, so it resets nothing while that setup is there. Reload shows that setup and what can be done with it.",
+    "This box holds an unfinished first setup, so it resets nothing while that setup is there.",
   "shell.first_setup.attempt_invalid":
     "Waitron cannot read or save part of what it keeps about this setup, so this step cannot go on.",
   "shell.first_setup.start_again_incomplete": "Deletion interrupted. Reload the page to continue.",
@@ -145,7 +145,7 @@ export const shellEn = {
     "The copy in the backup location was made by a different version of Waitron. This box's version cannot restore it.",
   "shell.bucket.copy_changed": "The continuous copy changed after review.",
   "shell.bucket.key_or_access": "The backup location refused this copy.",
-  "shell.bucket.pointer_missing": "No copy was found here.",
+  "shell.bucket.pointer_missing": "No copy was found at the selected backup location.",
   "shell.bucket.pointer_unverified": "The copy’s signature could not be verified.",
   "shell.bucket.venue_unconfirmed":
     "The copy in the backup location names no business tax id, so it cannot be confirmed or restored.",
@@ -185,8 +185,7 @@ export const shellEn = {
     "This export assigns tables to a counter. On the original box, set each zone with tables to Table service, then export the configuration again.",
   "shell.configuration.could_not_open":
     "The configuration export could not be opened. Check the file and passphrase.",
-  "shell.configuration.unreadable":
-    "This file is not a configuration export Waitron can read. Export it again from the box you exported from, then load the new export.",
+  "shell.configuration.unreadable": "This file is not a configuration export Waitron can read.",
   "shell.configuration.category_name_taken":
     "The export has two categories named “{name}” in the same place. Rename one in the restaurant you exported from, export again, then load the new export.",
   "shell.configuration.product_name_taken":
@@ -227,11 +226,11 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
   "shell.setup_conflict":
     "Otra configuración de este servidor lo impide, así que el servidor no lo ha hecho. Recargar muestra en qué punto está la configuración de este servidor y qué se puede hacer después.",
   "shell.provisioning.first_setup_held":
-    "Este servidor tiene una primera configuración sin terminar, así que no configura nada más mientras esa configuración siga ahí. Recargar muestra esa configuración y lo que se puede hacer con ella.",
+    "Este servidor tiene una primera configuración sin terminar, así que no configura nada más mientras esa configuración siga ahí.",
   "shell.restore.first_setup_held":
     "Este servidor tiene una primera configuración sin terminar, así que no restaura ninguna copia mientras esa configuración siga ahí.",
   "shell.reset.first_setup_held":
-    "Este servidor tiene una primera configuración sin terminar, así que no restablece nada mientras esa configuración siga ahí. Recargar muestra esa configuración y lo que se puede hacer con ella.",
+    "Este servidor tiene una primera configuración sin terminar, así que no restablece nada mientras esa configuración siga ahí.",
   "shell.first_setup.attempt_invalid":
     "Waitron no puede leer o guardar parte de lo que conserva sobre esta configuración, así que este paso no puede seguir.",
   "shell.first_setup.start_again_incomplete":
@@ -354,7 +353,7 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
   "shell.bucket.copy_changed": "La copia continua cambió después de revisarla.",
   "shell.bucket.key_or_access":
     "La ubicación de la copia de seguridad rechazó el acceso a esta copia.",
-  "shell.bucket.pointer_missing": "No se ha encontrado ninguna copia.",
+  "shell.bucket.pointer_missing": "No se ha encontrado ninguna copia en la ubicación seleccionada.",
   "shell.bucket.pointer_unverified": "No se ha podido verificar la firma de la copia.",
   "shell.bucket.venue_unconfirmed":
     "La copia de la ubicación de la copia de seguridad no indica ningún NIF del negocio, así que no se puede confirmar ni restaurar.",
@@ -397,7 +396,7 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
   "shell.configuration.could_not_open":
     "No se ha podido abrir la exportación de configuración. Revisa el archivo y la contraseña de exportación.",
   "shell.configuration.unreadable":
-    "Este archivo no es una exportación de configuración que Waitron pueda leer. Vuelve a exportarla desde el servidor del que la exportaste y carga la nueva exportación.",
+    "Este archivo no es una exportación de configuración que Waitron pueda leer.",
   "shell.configuration.category_name_taken":
     "La exportación tiene dos categorías llamadas «{name}» en el mismo lugar. Cambia el nombre de una en el restaurante de origen, vuelve a exportar y carga la nueva exportación.",
   "shell.configuration.product_name_taken":
@@ -438,11 +437,11 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
   "shell.setup_conflict":
     "El servidor té una altra configuració en curs i no ha pogut completar l’operació. Torna a carregar la pàgina. Podràs veure l’estat de la configuració i què pots fer ara.",
   "shell.provisioning.first_setup_held":
-    "El servidor té una configuració inicial inacabada que impedeix iniciar-ne una altra. Torna a carregar la pàgina per veure la configuració i les opcions disponibles.",
+    "El servidor té una configuració inicial inacabada que impedeix iniciar-ne una altra.",
   "shell.restore.first_setup_held":
     "El servidor té una configuració inicial inacabada i ara no pot restaurar cap còpia.",
   "shell.reset.first_setup_held":
-    "El servidor té una configuració inicial inacabada i ara no es pot restablir. Torna a carregar la pàgina per veure la configuració i les opcions disponibles.",
+    "El servidor té una configuració inicial inacabada i ara no es pot restablir.",
   "shell.first_setup.attempt_invalid":
     "Waitron no pot llegir o conservar part de les dades de la configuració i el pas no pot continuar.",
   "shell.first_setup.start_again_incomplete":
@@ -566,7 +565,7 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
     "La còpia de la ubicació de la còpia de seguretat prové d’una altra versió de Waitron i la versió instal·lada al servidor no la pot restaurar.",
   "shell.bucket.copy_changed": "La còpia contínua ha canviat després de la revisió.",
   "shell.bucket.key_or_access": "La ubicació de la còpia de seguretat ha rebutjat la còpia.",
-  "shell.bucket.pointer_missing": "No s’hi ha trobat cap còpia.",
+  "shell.bucket.pointer_missing": "No s’ha trobat cap còpia a la ubicació seleccionada.",
   "shell.bucket.pointer_unverified": "No s’ha pogut verificar la signatura de la còpia.",
   "shell.bucket.venue_unconfirmed":
     "La còpia de la ubicació de la còpia de seguretat no indica cap identificador fiscal de l’empresa. No es pot confirmar ni restaurar.",
@@ -608,8 +607,7 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
     "El fitxer exportat assigna taules a una barra. Al servidor d’origen, assigna Servei de taula a cada zona amb taules i torna a exportar la configuració.",
   "shell.configuration.could_not_open":
     "No s’ha pogut obrir el fitxer de configuració. Comprova el fitxer i la frase de pas.",
-  "shell.configuration.unreadable":
-    "Waitron no pot llegir el fitxer com a configuració exportada. Torna a exportar-lo des del servidor d’origen i carrega el fitxer nou.",
+  "shell.configuration.unreadable": "Waitron no pot llegir el fitxer com a configuració exportada.",
   "shell.configuration.category_name_taken":
     "Hi ha dues categories amb el nom «{name}» al mateix lloc del fitxer exportat. Canvia el nom d’una al restaurant d’origen, torna a exportar la configuració i carrega el fitxer nou.",
   "shell.configuration.product_name_taken":
@@ -635,11 +633,7 @@ export const shellValencia = {
   "shell.first_setup.owner_required":
     "El servidor ja no permet continuar la configuració des d’esta pàgina.",
   "shell.provisioning.first_setup_held":
-    "El servidor té una configuració inicial inacabada que impedix iniciar-ne una altra. Torna a carregar la pàgina per a veure la configuració i les opcions disponibles.",
-  "shell.restore.first_setup_held":
-    "El servidor té una configuració inicial inacabada i ara no pot restaurar cap còpia.",
-  "shell.reset.first_setup_held":
-    "El servidor té una configuració inicial inacabada i ara no es pot restablir. Torna a carregar la pàgina per a veure la configuració i les opcions disponibles.",
+    "El servidor té una configuració inicial inacabada que impedix iniciar-ne una altra.",
   "shell.first_setup.start_again_incomplete":
     "S’ha interromput la supressió. Torna a carregar la pàgina per a continuar.",
   "shell.first_setup.disk_full":
@@ -669,24 +663,8 @@ export const shellValencia = {
     "El servidor s’està restablint i es reiniciarà. Espera un minut i torna a carregar la pàgina per a començar la configuració. Si el nou intent d’unir el servidor indica que l’anterior es va parar a mitjan procés, el restabliment no s’ha fet. Torna a prémer Restablix este servidor.",
   "shell.reset.unavailable":
     "No hi ha cap unió a mig fer per a restablir en el servidor. Torna a carregar la pàgina per a començar la configuració.",
-  "shell.restore.staging_failed":
-    "No s’ha pogut preparar la còpia de seguretat. Si encara hi ha una restauració pendent, s’executarà en arrencar el servidor.",
-  "shell.restore.staging_failed_code":
-    "No s’ha pogut preparar la còpia de seguretat. ({code}) Si encara hi ha una restauració pendent, s’executarà en arrencar el servidor.",
-  "shell.bucket.no_answer":
-    "No s’ha pogut restaurar la còpia. Si encara hi ha una restauració pendent, s’executarà en arrencar el servidor.",
-  "shell.bucket.refused_code":
-    "No s’ha pogut restaurar la còpia. ({code}) Si encara hi ha una restauració pendent, s’executarà en arrencar el servidor.",
-  "shell.bucket.unopenable": "No s’ha pogut obrir la còpia contínua.",
-  "shell.bucket.key_or_access": "La ubicació de la còpia de seguretat ha rebutjat la còpia.",
   "shell.bucket.state_missing":
     "La còpia de la ubicació de la còpia de seguretat no conté la configuració bloquejada del servidor antic. No es pot fer servir per a reconstruir el servidor.",
-  "shell.bucket.restore_failed":
-    "No s’ha pogut descarregar la còpia de la ubicació de la còpia de seguretat.",
-  "shell.bucket.request_failed":
-    "La ubicació de la còpia de seguretat no ha respost o ha denegat l’accés.",
   "shell.cloud.environment_mismatch":
     "La instantània no prové d’un local en preparació ni d’un de demostració. Cloud només pot restaurar estos locals.",
-  "shell.cloud.restore_unavailable":
-    "La recuperació des de Cloud no està disponible. Si encara hi ha una restauració pendent, s’executarà en arrencar el servidor.",
 } satisfies Partial<typeof shellCa>;

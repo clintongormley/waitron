@@ -54,7 +54,7 @@ export const setupPageWords: Record<SetupPageWords["lang"], SetupPageWords> = {
     waiting: "Waiting for approval.",
     verification: "Waiting for approval — verification code",
     matchCode: "Match this number in the dashboard to accept the agent.",
-    pairingClosed: "The box did not accept the pairing request. The agent is still asking to pair.",
+    pairingClosed: "The print agent could not pair. It will keep asking to pair.",
     connected: "Connected and printing.",
     following: "Following",
     lastJob: "Last job",
@@ -104,8 +104,7 @@ export const setupPageWords: Record<SetupPageWords["lang"], SetupPageWords> = {
     waiting: "Esperando aprobación.",
     verification: "Esperando aprobación. Código de verificación:",
     matchCode: "Comprueba que este código coincide con el del panel de control y acepta el agente.",
-    pairingClosed:
-      "El servidor no ha aceptado la solicitud de emparejamiento. El agente sigue solicitando emparejarse.",
+    pairingClosed: "El agente de impresión no ha podido emparejarse. Seguirá intentándolo.",
     connected: "Conectado y listo para imprimir.",
     following: "Servidor conectado",
     lastJob: "Último trabajo",

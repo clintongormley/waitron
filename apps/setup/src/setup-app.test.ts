@@ -259,16 +259,16 @@ async function screenText(el: SetupApp, screen: Screen, sel: string): Promise<st
 /** The words for a setup request refused while the server holds a first setup this page does not. */
 const FIRST_SETUP_HELD = {
   provision: [
-    "This box holds an unfinished first setup, so it sets nothing else up while that setup is there. Reload shows that setup and what can be done with it.",
-    "Este servidor tiene una primera configuración sin terminar, así que no configura nada más mientras esa configuración siga ahí. Recargar muestra esa configuración y lo que se puede hacer con ella.",
+    "This box holds an unfinished first setup, so it sets nothing else up while that setup is there.",
+    "Este servidor tiene una primera configuración sin terminar, así que no configura nada más mientras esa configuración siga ahí.",
   ],
   restore: [
     "This box holds an unfinished first setup, so it restores no copy while that setup is there.",
     "Este servidor tiene una primera configuración sin terminar, así que no restaura ninguna copia mientras esa configuración siga ahí.",
   ],
   reset: [
-    "This box holds an unfinished first setup, so it resets nothing while that setup is there. Reload shows that setup and what can be done with it.",
-    "Este servidor tiene una primera configuración sin terminar, así que no restablece nada mientras esa configuración siga ahí. Recargar muestra esa configuración y lo que se puede hacer con ella.",
+    "This box holds an unfinished first setup, so it resets nothing while that setup is there.",
+    "Este servidor tiene una primera configuración sin terminar, así que no restablece nada mientras esa configuración siga ahí.",
   ],
 } as const;
 const SETUP_NOT_ACCEPTED = [
@@ -3768,12 +3768,12 @@ describe("restore, configuration and fiscal-test outcomes", () => {
   it.each([
     [
       "en-GB",
-      "This file is not a configuration export Waitron can read. Export it again from the box you exported from, then load the new export.",
+      "This file is not a configuration export Waitron can read.",
       "Correct the highlighted fields to continue.",
     ],
     [
       "es-ES",
-      "Este archivo no es una exportación de configuración que Waitron pueda leer. Vuelve a exportarla desde el servidor del que la exportaste y carga la nueva exportación.",
+      "Este archivo no es una exportación de configuración que Waitron pueda leer.",
       "Corrige los campos marcados para continuar.",
     ],
   ])(
@@ -3943,8 +3943,7 @@ describe("restore, configuration and fiscal-test outcomes", () => {
     },
   );
 
-  const UNREADABLE_EN =
-    "This file is not a configuration export Waitron can read. Export it again from the box you exported from, then load the new export.";
+  const UNREADABLE_EN = "This file is not a configuration export Waitron can read.";
 
   it("keeps an unreadable export's refusal cleared by a new file when the language changes", async () => {
     const before = currentLocale();
@@ -4614,7 +4613,11 @@ describe("restore from my bucket", () => {
     "setup.request_invalid": "prefix",
   };
   it.each([
-    ["restore.stream_pointer_missing", undefined, "No copy was found here."],
+    [
+      "restore.stream_pointer_missing",
+      undefined,
+      "No copy was found at the selected backup location.",
+    ],
     ["restore.stream_pointer_unverified", undefined, "The copy’s signature could not be verified."],
     [
       "restore.stream_pointer_unverified",

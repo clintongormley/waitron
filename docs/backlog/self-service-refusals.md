@@ -498,6 +498,11 @@ Route (audit before 2026-11-16): Missing: a next step for each place above. A104
 
 _2026-11-16, SETUP-ATTEMPT-INVALID-WORDING (queued by the watcher; the words are not owner-reviewed): the words no longer send the person to support. They now read "Waitron cannot read or save part of what it keeps about this setup, so this step cannot go on. Reload the page, or press Reconnect where it is shown, to try again. If this message comes back, paste this page's address into a new tab: a new tab does not use this tab's own copy of the setup. Where they are offered, Start again and Recover from backup ask before they delete anything." (Spanish to match). Still open: after a reload or a new tab, the repair page can still refuse Start again for the causes in A1159 and A1161 (under [setup-state](#setup-state)). The rest of this entry records the earlier tree._
 
+_2026-12-06, A1879: Setup now says that Waitron cannot read or save part of the setup.
+When a tab's saved copy is unreadable, Reconnect in the same tab repeats the refusal. A fresh
+tab can reach Start again. The page has no control to open a fresh tab. The earlier recovery
+limits still apply._
+
 ### `shell.operation_conflict`
 
 Screen: Setup wizard. Fix: [setup-state](#setup-state).
@@ -578,7 +583,9 @@ confirmed payment evidence.
 
 Message: `shell.not_ready`. Fix: [setup-readiness](#setup-readiness).
 
-| Language | Current words |
+_2026-12-06, A1879: the message now says only that the box is not ready yet._
+
+| Language | Words at the audit |
 | --- | --- |
 | EN | The server isn't ready yet. Wait a moment, then try again. |
 | ES | El servidor aún no está listo. Espera un momento e inténtalo de nuevo. |

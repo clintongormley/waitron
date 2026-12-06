@@ -226,9 +226,7 @@ describe("createSetupApp — rendering", () => {
         "192.168.20.5",
       )
     ).text();
-    expect(closedHtml).toContain(
-      "The box did not accept the pairing request. The agent is still asking to pair.",
-    );
+    expect(closedHtml).toContain("The print agent could not pair. It will keep asking to pair.");
     expect(closedHtml).toContain('name="serverUrl"');
   });
 
