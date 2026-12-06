@@ -155,6 +155,12 @@ describe("the Counter's form, collecting an issued order: Cash", () => {
     }
   });
 
+  it("the cash field has no bottom margin, so the keypad sits where Find a bill's does", async () => {
+    const { form } = await mount();
+    await pressCash(form);
+    expect(getComputedStyle(cashField(form)!).marginBlockEnd).toBe("0px");
+  });
+
   it("a part-paid bill shows what is still owed, and €70 is not short", async () => {
     const { app, form } = await mount("80.52", { readOwed: async () => owing("60.52") });
     await pressCash(form);
@@ -242,6 +248,28 @@ describe("the Counter's form, collecting an issued order: Cash", () => {
     form.shadowRoot!.querySelector<HTMLElement>(".confirm")!.click();
     expect(readOwed).not.toHaveBeenCalled();
     expect(app.collected).toEqual([{ method: "cash", amount: "0" }]);
+  });
+
+  it("at €0.00, the form after Cash is inset from both sides as the order's Total row is", async () => {
+    const { form } = await mount("0.00");
+    form.shadowRoot!.querySelector<HTMLElement>(".pay")!.click();
+    await form.updateComplete;
+    const edges = form.getBoundingClientRect();
+    const token = getComputedStyle(form).getPropertyValue("--wt-space-4").trim();
+    const probe = document.createElement("div");
+    probe.style.width = token;
+    form.shadowRoot!.append(probe);
+    const space4 = probe.getBoundingClientRect().width;
+    probe.remove();
+    expect(space4).toBeGreaterThan(0);
+    for (const selector of [".tender-kind", ".row", ".confirm", ".cancel"]) {
+      const box = form.shadowRoot!.querySelector(selector)!.getBoundingClientRect();
+      expect([selector, box.left - edges.left, edges.right - box.right]).toEqual([
+        selector,
+        space4,
+        space4,
+      ]);
+    }
   });
 
   it("at €0.00, Escape after pressing Cash does what Cancel does: back to the Counter, nothing sent", async () => {

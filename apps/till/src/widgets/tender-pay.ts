@@ -1472,14 +1472,18 @@ export class TillTenderPay extends LitElement {
         },
       });
     return html`
-      <div class="summary">
+      <div class="summary" data-zero-due>
         <p class="tender-kind">${t("tender.cash")}</p>
         <div class="row">
           <span class="label">${t(this.#dueLabel)}</span>
           <span class="amount total">${formatMoney(this.#due, currentLocale())}</span>
         </div>
       </div>
-      <div class="actions" @keydown=${(event: KeyboardEvent) => this.#onFormKey(event)}>
+      <div
+        class="actions"
+        data-zero-due
+        @keydown=${(event: KeyboardEvent) => this.#onFormKey(event)}
+      >
         <wt-button
           class="confirm"
           variant=${this.payQuiet ? "secondary" : "primary"}
