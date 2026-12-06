@@ -6049,6 +6049,7 @@ export class TillTableOrderScreen extends LitElement {
     if (this.loading || this.busy || this.party === null) return;
     this.#leavingActions(() => {
       this.#menuOpener = "[data-party-menu]";
+      if (this.wide) this.#orderBeforeWide = true;
       if (action === "finish") this.#dispatch("finish-table", {});
       else this.#chooseTableAction(action);
     });

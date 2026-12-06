@@ -309,7 +309,7 @@ describe("till-table-order-screen: browsing and the order by the window's width"
     expect(pane.left).toBeGreaterThanOrEqual(side.right);
   });
 
-  it("goes back to Order below the width, from side by side", async () => {
+  it("goes to Menu when a fresh wide Order narrows", async () => {
     const { el, host } = await mount();
     await resizeTestWindow(1280);
     host.style.width = "1280px";
