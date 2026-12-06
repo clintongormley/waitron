@@ -1645,8 +1645,8 @@ breaks Pay's or Send's label between its words inside the button. Narrow, the bo
 `margin-block-start: auto`, so it sits at the window's foot under a short order too
 (`apps/till/src/screens/table-order-layout.ts`). It runs to the window's bottom and, narrow, to both
 sides: the shell's box holding the screen (`main.body`, or the drill box on a till) reaches over the
-page's padding while it holds the table order, or a finished sale's receipt screen (the shell's
-`drillEdge`) (`data-order-edge`, `apps/till/src/widgets/shell-edge.ts`), and sets `--wt-screen-edge`, which the screen pads itself back by; the dock reaches out again by that
+page's padding while it holds the table order, or a finished sale opened from Find a bill or another
+screen (the shell's `drillEdge`) (`data-order-edge`, `apps/till/src/widgets/shell-edge.ts`), and sets `--wt-screen-edge`, which the screen pads itself back by; the dock reaches out again by that
 and the screen's own inline padding (`--order-end-reach`), and its quiet sentence stays inside
 them. Narrow, it is a child of the screen, not of the
 order pane, since a sticky box cannot rise above its parent's top, and it is hidden on Menu. Side by
@@ -7861,8 +7861,8 @@ printer choices and the print status are as wide as the rows and line up with th
 held sideways (`LANDSCAPE_PHONE`) the rows stand in a column at the right, beside the receipt,
 under the full-width top bar, so the receipt keeps most of the screen's height. On a phone
 (`PHONE_WIDTH` or `LANDSCAPE_PHONE`) the screen reaches the window's top and sides; wider screens
-keep the page's padding around it. Within `PHONE_WIDTH` the paper is `--wt-space-4` in from each
-side and the rows `--wt-space-3`; wider screens cap both at the ticket column's width.
+keep the page's padding above and beside it. Within `PHONE_WIDTH` the paper is `--wt-space-4` in from each
+side and the rows `--wt-space-3`; wider screens cap the paper at the ticket column's width.
 
 **Kitchen screens** in the chooser lists the available Pass, Pass display or prep stations when
 the device and profile permit them. When there is work, a green pill shows how many dishes the pass

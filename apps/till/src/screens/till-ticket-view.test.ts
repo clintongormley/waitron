@@ -314,10 +314,6 @@ describe("till-ticket-view", () => {
       const toggle = el.shadowRoot!.querySelector<HTMLElement & { label?: string }>(
         "[data-test=document-print-toggle]",
       )!;
-      if (invoiceType === "F2") {
-        await userEvent.click(toggle);
-        await el.updateComplete;
-      }
       const status = el.shadowRoot!.querySelector("[data-test=original-delivery]")!;
       expect(status.querySelector("p:not([role])")?.textContent?.trim()).toBe(message);
       if (invoiceType === "F1")
@@ -435,7 +431,7 @@ describe("till-ticket-view", () => {
     expect(el.shadowRoot!.querySelector("[data-test=refresh-receipt]")).not.toBeNull();
   });
 
-  it("still says a bill found in Find a bill has not been sent to a printer, with a working printer", async () => {
+  it("says a bill found in Find a bill has not been sent to a printer once Print again is pressed, with a working printer", async () => {
     const bar = equipmentItem("bar", "Bar", { kind: "receipt" });
     const { el } = await mountWidget<TillTicketView>("till-ticket-view", {
       result: { ...result, invoiceType: "F2" },
