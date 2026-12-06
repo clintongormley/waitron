@@ -3828,6 +3828,8 @@ export class TillTableOrderScreen extends LitElement {
   #draftSections(store: WorkingOrderStore): TemplateResult {
     const layout = this.#draftLayout(store);
     const names = draftNames(store, layout, this.groups);
+    const scope = this.#draftArrangementScope();
+    const api = this.api;
     return html`<div class="draft-sections" data-draft-sections ?data-ruled=${this.tablePayFirst}>
       ${this.tablePayFirst ? nothing : draftTitle(false)}
       ${repeat(
@@ -3875,7 +3877,8 @@ export class TillTableOrderScreen extends LitElement {
                     selecting: this.#selecting.active,
                     selected: this.#selected,
                     tickOff: this.#tickOff(store),
-                    busy: this.busy,
+                    canToggle: () =>
+                      !this.busy && scope === this.#draftArrangementScope() && api === this.api,
                     payFirst: this.tablePayFirst,
                     canEdit: (line) => this.#canEditDraftLine(store, line),
                     marked: (line) => this.#draftAllergyGuest(line) !== undefined,

@@ -18,7 +18,7 @@ interface TableDraftPortionRows {
   selecting: boolean;
   selected: OrderSelection;
   tickOff: boolean;
-  busy: boolean;
+  canToggle(): boolean;
   payFirst: boolean;
   canEdit(line: OrderLine): boolean;
   marked(line: OrderLine): boolean;
@@ -68,7 +68,7 @@ export function tableDraftPortionRows(view: TableDraftPortionRows) {
         expanded,
         keepsOpen: mustShow,
         lastAddedIndex: expanded ? undefined : latest,
-        canToggle: () => !view.busy && current(),
+        canToggle: () => view.canToggle() && current(),
         toggle: () => {
           for (const member of family) {
             if (expanded) {
