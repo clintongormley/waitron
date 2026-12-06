@@ -1092,7 +1092,9 @@ describe("dashboard-sales-screen accountant workbook", () => {
       .toEqual(["2026-08-01", "2026-08-29"]);
     await choose("This business day");
     await expect.poll(() => getSalesOverview.mock.calls.length).toBe(2);
-    await el.updateComplete;
+    await expect
+      .element(page.getByRole("button", { name: "Business days: 1 Aug – 29 Aug" }))
+      .toBeVisible();
     const printButton = el.shadowRoot!.querySelector<WtButton>("[data-test=print-categories]")!;
     button(el)!.click();
     printButton.click();
