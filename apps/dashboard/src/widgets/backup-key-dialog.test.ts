@@ -422,7 +422,7 @@ it("after a failed reload, says backups still use the old key only when the box 
 
 it.each([
   ["en-GB", "Saved, but the box could not load the new settings."],
-  ["es-ES", "El cambio se guardó, pero el servidor no ha podido cargar los ajustes nuevos."],
+  ["es-ES", es["backup_key_dialog.saved_not_loaded"]],
 ] as const)(
   "after a failed reload with the new key loaded, says only that the settings did not load (%s)",
   async (locale, sentence) => {
