@@ -106,13 +106,39 @@ it("ticks a transfer's wait even when there are no table jobs", async () => {
   }
 });
 
-it("groups wide All zones jobs by room without repeating shared actions", async () => {
+it("groups All zones collection by station, most urgent first, without repeating shared actions", async () => {
   const markServed = vi.fn().mockResolvedValue({ revision: 4 });
   const unmarkServed = vi.fn().mockResolvedValue({ revision: 5 });
   const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
     zones: [zone, { ...zone, id: "z2", name: "Terrace", displayOrder: 1 }],
     tables: [
       seated({ signals: [ready] }),
+      seated(
+        { id: "t9", label: "9", zoneId: "z2", signals: [ready] },
+        { id: "v9", tableIds: ["t9"] },
+      ),
+      seated(
+        {
+          id: "t10",
+          label: "10",
+          zoneId: "z2",
+          signals: [
+            {
+              kind: "ready",
+              byStation: [
+                {
+                  stationId: "kitchen",
+                  stationName: "Kitchen",
+                  count: 1,
+                  oldestReadyAt: new Date(now - 480_000).toISOString(),
+                  readyWarningAfterMinutes: 3,
+                },
+              ],
+            },
+          ],
+        },
+        { id: "v10", tableIds: ["t10"] },
+      ),
       seated(
         {
           id: "t8",
@@ -133,14 +159,21 @@ it("groups wide All zones jobs by room without repeating shared actions", async 
     now,
   });
   const jobs = el.shadowRoot!.querySelector("[data-floor-job-list]")!;
-  const rooms = [...jobs.querySelectorAll("[data-floor-job-zone]")];
-  expect(rooms.map((room) => room.querySelector("h2")?.textContent?.trim())).toEqual([
-    "Comedor",
-    "Terrace",
+  const stations = [...jobs.querySelectorAll(".floor-job-station")];
+  expect(stations.map((station) => station.textContent?.trim().replace(/\s+/g, " "))).toEqual([
+    "Kitchen 1 table",
+    "Bar 2 tables",
   ]);
-  expect(rooms[0]!.textContent).toContain("Bar");
-  expect(rooms[0]!.textContent).toContain("2 Lager");
-  expect(rooms[1]!.querySelector('[data-job-table="t8"]')).not.toBeNull();
+  const barJobs = stations[1]!.nextElementSibling!;
+  expect(
+    [...barJobs.querySelectorAll<HTMLElement>("[data-job-table]")].map(
+      (row) => row.dataset.jobTable,
+    ),
+  ).toEqual(["t4", "t9"]);
+  expect(barJobs.textContent).toContain("2 Lager");
+  expect(barJobs.querySelector('[data-job-table="t4"]')?.textContent).toContain("Comedor");
+  expect(barJobs.querySelector('[data-job-table="t9"]')?.textContent).toContain("Terrace");
+  expect(jobs.querySelector('[data-job-table="t8"]')).not.toBeNull();
   expect(page.getByRole("button", { name: /Counter.*1 order ready/ }).all()).toHaveLength(1);
   expect(page.getByRole("button", { name: /Incoming tab transfer/ }).all()).toHaveLength(1);
   await page.getByRole("button", { name: /Collected.*Table 4/ }).click();

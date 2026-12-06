@@ -1872,7 +1872,7 @@ export class TillFloorScreen extends LitElement {
             open: (table, job) => this.#openTable(table, null, undefined, job),
             card: (table) => this.#card(table),
             allZones: this.#showAllZones,
-            rooms: overviewRooms,
+            rooms: this.#showAllZones ? this.#zone.tabs : undefined,
             counters: this.#showAllZones ? this.counterReady : [],
             transfers: this.incomingTransfers,
             zoneId: transferZoneId,
