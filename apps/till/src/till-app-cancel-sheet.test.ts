@@ -193,45 +193,49 @@ describe("a table's sent dish cancels in a step sheet", () => {
     }
   });
 
-  it("keeps the dish's ⋮ sheet and every Cancel step off the dish's row at 1280 × 800", async () => {
-    await page.viewport(1280, 800);
-    const reasons = ["Entry error", "Sold out", "Guest changed", "Not served", "Other"].map(
-      (name, i) => ({ ...cancelReason, id: `reason-${i}`, name }),
-    );
-    const el = await tableWithSentWine({
-      listAdjustmentReasons: vi.fn().mockResolvedValue(reasons),
-    });
-    const foot = el
-      .shadowRoot!.querySelector("till-table-order-screen")!
-      .shadowRoot!.querySelector("[data-order-foot-bar]")!;
-    const dishRow = () => panelOf(el).shadowRoot!.querySelector("li[data-open]")!;
-    const expectOffRow = async (step: string, panel: Element) => {
-      await new Promise((resolve) => requestAnimationFrame(resolve));
-      await new Promise((resolve) => requestAnimationFrame(resolve));
-      const box = panel.getBoundingClientRect();
-      const row = dishRow().getBoundingClientRect();
-      const off = box.bottom <= row.top || box.top >= row.bottom || box.right <= row.left;
-      expect(off, `${step}: ${JSON.stringify({ box, row })}`).toBe(true);
-      expect(box.bottom, step).toBeLessThanOrEqual(foot.getBoundingClientRect().top);
-    };
-    const more = (await openSentDetails(panelOf(el), "line-1")) as WtRowActions;
-    await expectOffRow(
-      "menu",
-      more.shadowRoot!.querySelector("wt-step-sheet")!.shadowRoot!.querySelector(".sheet")!,
-    );
-    await userEvent.click(
-      panelOf(el).shadowRoot!.querySelector<HTMLElement>("li[data-open] [data-sent-line-void]")!,
-    );
-    await expect.poll(() => cancelSheet(el)).not.toBeNull();
-    await cancelSheet(el)!.updateComplete;
-    const panel = stepSheet(el).shadowRoot!.querySelector(".sheet")!;
-    await expectOffRow("answers", panel);
-    await tapInSheet(el, '[data-answer="cancel.started_charge"]');
-    await expect
-      .poll(() => cancelSheet(el)!.shadowRoot!.querySelectorAll("[data-reason]").length)
-      .toBe(5);
-    await expectOffRow("why", panel);
-  });
+  // At 560 high the ⋮ sheet fits neither below nor above the row, so it and every step sit beside it.
+  it.each([800, 560])(
+    "keeps the dish's ⋮ sheet and every Cancel step off the dish's row at 1280 × %i",
+    async (height) => {
+      await page.viewport(1280, height);
+      const reasons = ["Entry error", "Sold out", "Guest changed", "Not served", "Other"].map(
+        (name, i) => ({ ...cancelReason, id: `reason-${i}`, name }),
+      );
+      const el = await tableWithSentWine({
+        listAdjustmentReasons: vi.fn().mockResolvedValue(reasons),
+      });
+      const foot = el
+        .shadowRoot!.querySelector("till-table-order-screen")!
+        .shadowRoot!.querySelector("[data-order-foot-bar]")!;
+      const dishRow = () => panelOf(el).shadowRoot!.querySelector("li[data-open]")!;
+      const expectOffRow = async (step: string, panel: Element) => {
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        const box = panel.getBoundingClientRect();
+        const row = dishRow().getBoundingClientRect();
+        const off = box.bottom <= row.top || box.top >= row.bottom || box.right <= row.left;
+        expect(off, `${step}: ${JSON.stringify({ box, row })}`).toBe(true);
+        expect(box.bottom, step).toBeLessThanOrEqual(foot.getBoundingClientRect().top);
+      };
+      const more = (await openSentDetails(panelOf(el), "line-1")) as WtRowActions;
+      await expectOffRow(
+        "menu",
+        more.shadowRoot!.querySelector("wt-step-sheet")!.shadowRoot!.querySelector(".sheet")!,
+      );
+      await userEvent.click(
+        panelOf(el).shadowRoot!.querySelector<HTMLElement>("li[data-open] [data-sent-line-void]")!,
+      );
+      await expect.poll(() => cancelSheet(el)).not.toBeNull();
+      await cancelSheet(el)!.updateComplete;
+      const panel = stepSheet(el).shadowRoot!.querySelector(".sheet")!;
+      await expectOffRow("answers", panel);
+      await tapInSheet(el, '[data-answer="cancel.started_charge"]');
+      await expect
+        .poll(() => cancelSheet(el)!.shadowRoot!.querySelectorAll("[data-reason]").length)
+        .toBe(5);
+      await expectOffRow("why", panel);
+    },
+  );
 
   it("gives the dish's ⋮ sheet the order's Pay and Send to stay above", async () => {
     await page.viewport(1280, 800);

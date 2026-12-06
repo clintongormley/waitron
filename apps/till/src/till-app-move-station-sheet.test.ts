@@ -367,6 +367,18 @@ describe("a table's sent dish moves station in a step sheet", () => {
     ]);
   });
 
+  // At 560 high the ⋮ sheet has no room below or above the row, so it and the step sit beside it.
+  it("keeps off the dish's row, as the Cancel sheet does, on a 1280 × 560 till", async () => {
+    await page.viewport(1280, 560);
+    const { el } = await tableWithSentWine();
+    const sheet = await openStationSheet(el);
+    await frames(3);
+    const box = sheet.shadowRoot!.querySelector("[part='sheet']")!.getBoundingClientRect();
+    const row = panelOf(el).shadowRoot!.querySelector("li[data-open]")!.getBoundingClientRect();
+    const off = box.bottom <= row.top || box.top >= row.bottom || box.right <= row.left;
+    expect(off, JSON.stringify({ box, row })).toBe(true);
+  });
+
   it("keeps above the order's Pay and Send, as the Cancel sheet does", async () => {
     const { el } = await tableWithSentWine();
     const sheet = await openStationSheet(el);
