@@ -3524,10 +3524,12 @@ describe("till-app: a bill paid more than it comes to", () => {
     const push = vi.spyOn(history, "pushState");
     const replace = vi.spyOn(history, "replaceState");
     const back = vi.spyOn(history, "back");
+    const go = vi.spyOn(history, "go");
     onTestFinished(() => {
       push.mockRestore();
       replace.mockRestore();
       back.mockRestore();
+      go.mockRestore();
     });
 
     order.shadowRoot!.querySelector<HTMLElement>("[data-give-back]")!.click();
@@ -3546,6 +3548,7 @@ describe("till-app: a bill paid more than it comes to", () => {
     expect(push).not.toHaveBeenCalled();
     expect(replace).not.toHaveBeenCalled();
     expect(back).not.toHaveBeenCalled();
+    expect(go).not.toHaveBeenCalled();
   });
 
   it("Back from a refund acknowledgment returns to View payments without opening Pay", async () => {
@@ -3668,6 +3671,31 @@ describe("till-app: a bill paid more than it comes to", () => {
     expect(refund()).toBeNull();
   });
 
+  it("opening Refund from Pay keeps the Pay address", async () => {
+    const { el } = await mountApp({
+      getBillBalance: vi
+        .fn()
+        .mockResolvedValue(
+          balanceOf({
+            received: "5.00",
+            outstanding: "115.00",
+            payments: [paymentOf({ applied: "5.00" })],
+          }),
+        ),
+    });
+    await openTable(el);
+    await openDialog(el, "rest");
+    const payPath = location.pathname;
+    expect(payPath).toMatch(/\/payment\/pay$/);
+    const push = vi.spyOn(history, "pushState");
+    onTestFinished(() => push.mockRestore());
+
+    await press(el, '[data-payment-refund="pay-1"]');
+    await expect.poll(() => billRefundWindow(el)).not.toBeNull();
+    expect(location.pathname).toBe(payPath);
+    expect(push).not.toHaveBeenCalled();
+  });
+
   it("Back with an edited Refund amount can keep editing or discard and return to View payments", async () => {
     const refundBillPayment = vi.fn();
     const { el, orderPath, action, listPath } = await refundFromPayments({ refundBillPayment });
@@ -3777,13 +3805,12 @@ describe("till-app: a bill paid more than it comes to", () => {
 
   it("keeps the Refund window open on Back while the box is recording the refund", async () => {
     const balance = await completedBillRefund(overpaidBalance).getBillBalance("wo-4");
+    const payment = paymentOf({ id: "pay-2", applied: "5.00", tendered: "5.00" });
+    let updatedBalance = { ...balance, payments: [...balance.payments, payment] };
     const sent = deferred<Awaited<ReturnType<TillApi["refundBillPayment"]>>>();
     const { el } = await mountApp({
       getPartyBills: vi.fn().mockResolvedValue([overpaidRow]),
-      getBillBalance: vi.fn().mockResolvedValue({
-        ...balance,
-        payments: [...balance.payments, paymentOf({ id: "pay-2", applied: "5.00" })],
-      }),
+      getBillBalance: vi.fn(async () => updatedBalance),
       refundBillPayment: vi.fn(() => sent.promise),
     });
     const order = await openTable(el);
@@ -3812,12 +3839,25 @@ describe("till-app: a bill paid more than it comes to", () => {
     await traversed;
     await expect.poll(() => location.pathname).toBe(refundPath);
     expect(refund()?.busy).toBe(true);
+    const recorded = {
+      ...balance.payments[0]!.refunds[0]!,
+      id: "other-refund",
+      paymentId: payment.id,
+      appliedAmount: "5.00",
+    };
+    updatedBalance = {
+      ...updatedBalance,
+      payments: [...balance.payments, { ...payment, left: "0.00", refunds: [recorded] }],
+    };
     sent.reject(refusal);
     await expect.poll(() => refund()?.refusal?.code).toBe(refusal.code);
+    await expect.poll(() => inDialog(el, action)).toBeNull();
     history.back();
     await expect.poll(refund).toBeNull();
     expect(location.pathname).toBe(listPath);
-    expect(inDialog(el, action)).not.toBeNull();
+    await expect
+      .poll(() => dialog(el)?.shadowRoot?.activeElement)
+      .toBe(inDialog(el, "wt-form-actions wt-button"));
     expect(api.refundBillPayment).toHaveBeenCalledOnce();
   });
 
@@ -3858,6 +3898,8 @@ describe("till-app: a bill paid more than it comes to", () => {
     history.back();
     await expect.poll(() => dialog(el)).toBeNull();
     expect(location.pathname).toBe(orderPath);
+    history.back();
+    await expect.poll(() => location.pathname).toBe("/pos/tabs/floor");
     expect(api.refundBillPayment).toHaveBeenCalledOnce();
   });
 });
