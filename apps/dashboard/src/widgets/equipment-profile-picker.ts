@@ -14,10 +14,11 @@ import {
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
+import "@waitron/ui/src/components/wt-icon.js";
 import { isSharedDisplay } from "../device-profile-types.js";
 import type { DashboardApi } from "../api/client.js";
 import { codeOf, codeMessage } from "../i18n/codes.js";
-import { t } from "../i18n/t.js";
+import { fill, t } from "../i18n/t.js";
 
 export interface EquipmentProfileAssignment {
   name: string;
@@ -55,6 +56,15 @@ export class EquipmentProfilePicker extends LitElement {
       .hint {
         display: block;
         color: var(--wt-color-text-muted);
+      }
+      .paired-tick {
+        width: var(--wt-space-5);
+        height: var(--wt-space-5);
+        color: var(--wt-color-success);
+      }
+      .later {
+        color: var(--wt-color-text-muted);
+        font-size: var(--wt-font-size-md);
       }
     `,
   ];
@@ -102,6 +112,10 @@ export class EquipmentProfilePicker extends LitElement {
     }
   }
 
+  get #loading(): boolean {
+    return this.choices === undefined && this.error === null;
+  }
+
   readonly #beforeClose = async (reason: LeaveReason) =>
     !this.busy &&
     (!this.#leave ||
@@ -114,15 +128,23 @@ export class EquipmentProfilePicker extends LitElement {
     this.#scope?.changed();
   }
 
-  async #save(): Promise<void> {
-    if (this.busy || this.selected.length === 0) return;
+  /** A reader's step may finish with nothing ticked: the route only adds, so there is nothing to
+   * send, and the empty ticks are committed so the unsaved-changes guard does not ask. */
+  async #save(addAnother = false): Promise<void> {
+    if (
+      this.busy ||
+      this.#loading ||
+      (this.selected.length === 0 && this.assignment.kind !== "reader")
+    )
+      return;
     this.error = null;
     this.busy = true;
     const submitted = this.selected;
     try {
-      await this.assignment.save(submitted);
+      if (submitted.length > 0) await this.assignment.save(submitted);
       if (!this.isConnected) return;
       this.#scope?.commit(submitted);
+      if (addAnother) this.dispatchEvent(new CustomEvent("equipment-profiles-add-another"));
       this.renderRoot.querySelector<WtDialog>("wt-dialog")!.closeAfter("saved");
     } catch (error) {
       this.error = codeOf(error);
@@ -133,20 +155,34 @@ export class EquipmentProfilePicker extends LitElement {
 
   override render() {
     const { kind, name } = this.assignment;
-    const action = saveActionState(this.#scope, {
-      savableAtOpen: this.assignment.selectEligible ?? false,
-    });
+    const reader = kind === "reader";
+    const failed = this.choices === undefined && this.error !== null;
+    const loading = this.#loading;
+    const retry = html`<wt-button variant="primary" @click=${() => void this.#load()}
+      >${t("equipment_profiles.retry")}</wt-button
+    >`;
     return html`<wt-dialog
       data-test="equipment-profile-picker"
-      heading=${t(kind === "reader" ? "equipment_profiles.reader_heading" : "equipment_profiles.printer_heading")}
+      heading=${
+        reader
+          ? fill("equipment_profiles.reader_paired", { name })
+          : t("equipment_profiles.printer_heading")
+      }
       .open=${true}
       .beforeClose=${this.#beforeClose}
       @wt-close=${() => this.dispatchEvent(new CustomEvent("equipment-profiles-closed"))}
     >
-      <p>
-        ${name}
-        ${kind === "reader" ? nothing : html`<span class="hint">${t(`equipment_profiles.${kind}`)}</span>`}
-      </p>
+      ${
+        reader
+          ? html`<wt-icon
+                slot="heading-icon"
+                class="paired-tick"
+                name="check"
+                aria-hidden="true"
+              ></wt-icon>
+              <p>${t("equipment_profiles.reader_heading")}</p>`
+          : html`<p>${name}<span class="hint">${t(`equipment_profiles.${kind}`)}</span></p>`
+      }
       ${
         this.choices === undefined
           ? this.error === null
@@ -171,31 +207,56 @@ export class EquipmentProfilePicker extends LitElement {
                 })}
               </fieldset>`
       }
+      ${reader ? html`<p class="later">${t("equipment_profiles.reader_later")}</p>` : nothing}
       <wt-form-actions slot="footer" .error=${this.error === null ? "" : codeMessage(this.error)}>
-        <wt-button
-          slot="cancel"
-          data-test="leave-equipment-unassigned"
-          ?disabled=${this.busy}
-          @click=${() => void this.renderRoot.querySelector<WtDialog>("wt-dialog")!.requestClose("cancel")}
-        >
-          ${t("equipment_profiles.leave")}
-        </wt-button>
         ${
-          this.choices === undefined && this.error !== null
-            ? html`<wt-button variant="primary" @click=${() => void this.#load()}
-                >${t("equipment_profiles.retry")}</wt-button
+          reader
+            ? html`<wt-button
+                slot="cancel"
+                data-test="add-another-reader"
+                ?disabled=${this.busy || loading}
+                @click=${() => void this.#save(true)}
+                >${t("equipment_profiles.add_another_reader")}</wt-button
               >`
             : html`<wt-button
-                data-test="save-equipment-profiles"
-                variant=${this.selected.length === 0 ? "secondary" : action.variant}
-                ?disabled=${this.selected.length === 0}
-                ?loading=${this.busy}
-                @click=${() => void this.#save()}
-                >${t("equipment_profiles.save")}</wt-button
-              >`
+                slot="cancel"
+                data-test="leave-equipment-unassigned"
+                ?disabled=${this.busy}
+                @click=${() => void this.renderRoot.querySelector<WtDialog>("wt-dialog")!.requestClose("cancel")}
+              >
+                ${t("equipment_profiles.leave")}
+              </wt-button>`
+        }
+        ${
+          failed
+            ? retry
+            : reader
+              ? html`<wt-button
+                  data-test="save-equipment-profiles"
+                  variant=${loading ? "secondary" : "primary"}
+                  ?disabled=${loading}
+                  ?loading=${this.busy}
+                  @click=${() => void this.#save()}
+                  >${t("action.done")}</wt-button
+                >`
+              : this.#printerSave()
         }
       </wt-form-actions>
     </wt-dialog>`;
+  }
+
+  #printerSave() {
+    const action = saveActionState(this.#scope, {
+      savableAtOpen: this.assignment.selectEligible ?? false,
+    });
+    return html`<wt-button
+      data-test="save-equipment-profiles"
+      variant=${this.selected.length === 0 ? "secondary" : action.variant}
+      ?disabled=${this.selected.length === 0}
+      ?loading=${this.busy}
+      @click=${() => void this.#save()}
+      >${t("equipment_profiles.save")}</wt-button
+    >`;
   }
 }
 

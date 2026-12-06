@@ -682,10 +682,11 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
   failed states, delete dialog wording, row menu order) and 1b (one red Remove action in place of
   Unpair and Delete, owner, 2026-12-05) and 1c (Details with one shared status dot) and 2a (the
   list's title row, columns and Used by) and Other card machines in its own box and 3 (the first
-  visit's Connect your card provider first box) and 4a (the add list and the pair dialog). Still
-  open: phone rows (Part 2's last task, waiting on whether a phone row keeps its ⋮ menu), 4b (the
-  "paired" step), Part 5 (the edit dialog; tips move to Venue settings → Venue), Part 6 (the guide
-  page) and Part 7 (the dashboard's phone padding, 8 to 12 px on every page).
+  visit's Connect your card provider first box) and 4a (the add list and the pair dialog) and 4b
+  (the "paired" step). Still
+  open: phone rows (Part 2's last task, waiting on whether a phone row keeps its ⋮ menu), Part 5
+  (the edit dialog; tips move to Venue settings → Venue), Part 6 (the guide page) and Part 7 (the
+  dashboard's phone padding, 8 to 12 px on every page).
 
 - **A742 — the guest types what they pay, and a tip (owner, 2026-10-15; on the backlog, NOT to be
   queued yet).** A flow where staff hand the device to the customer, who enters how much they want
@@ -1213,7 +1214,9 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
 - **A1806. One of each, round 7: search boxes and pick-several lists** (owner, 2026-12-02). Search
   uses the shared outlined field, and closed pick-several fields show the picked names. Add products,
   the device profile pickers and scheduled declaration corrections share their tick rows. Retire the
-  unused allergen picker. Lane item;
+  unused allergen picker. Card readers' "{name} is paired" step (A1854 4b) uses those rows too, so it
+  draws a line between profiles and the browser's own box size where frame r12 has no lines and 20 px
+  boxes; whether the tick rows gain options for that look is open. Lane item;
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-7--search-boxes-and-pick-several-lists-a1806).
 - **A1807. One of each, round 8: number, money, percentage and time entry** (owner, 2026-12-02).
   The till’s shared keypad has 1 2 3 on top and follows the selected amount on Pay. Adjustments,

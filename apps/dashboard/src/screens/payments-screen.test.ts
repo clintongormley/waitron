@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi, type Mock } 
 import { html } from "lit";
 import type { CardProviderPanel } from "@waitron/dashboard-kit";
 import { createRequest, LiveData, registerCatalogue, type FetchLike } from "@waitron/dashboard-kit";
-import { currentLocale, setLocale, t } from "../i18n/t.js";
+import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import { formatRecentMinute } from "../date-utils.js";
 import type { DashboardApi } from "../api/client.js";
@@ -19,6 +19,7 @@ import {
 import "./payments-screen.js";
 import { PaymentsScreen } from "./payments-screen.js";
 import { formatEquipmentCode } from "@waitron/shared";
+import type { WtDialog } from "@waitron/ui";
 import { decodeQrImage } from "../testing/decode-qr.js";
 import type { EquipmentQrLabel } from "../widgets/equipment-qr-label.js";
 
@@ -490,8 +491,8 @@ describe("payments-screen", () => {
       ["second", "Second terminal"],
     ]) {
       await vi.waitFor(() => {
-        const dialog = qProfile(el, "[data-test=equipment-profile-picker]");
-        expect(dialog?.textContent).toContain(name);
+        const dialog = qProfile(el, "[data-test=equipment-profile-picker]") as WtDialog | null;
+        expect(dialog?.heading).toBe(fill("equipment_profiles.reader_paired", { name }));
         expect(dialog?.shadowRoot?.querySelector("dialog")?.open).toBe(true);
       });
       await vi.waitFor(() =>
@@ -816,6 +817,7 @@ describe("reader discovery and status", () => {
         listReaderProfileChoices: vi
           .fn()
           .mockResolvedValue([{ id: "till", name: "Till", eligible: true }]),
+        assignReaderProfiles: vi.fn(),
       }),
     );
     await openAdd(el);
@@ -826,9 +828,46 @@ describe("reader discovery and status", () => {
     expect((qProfile(el, "[data-test=equipment-profile-till]") as HTMLInputElement).checked).toBe(
       false,
     );
-    qProfile(el, "[data-test=leave-equipment-unassigned]")!.click();
+    qProfile(el, "[data-test=save-equipment-profiles]")!.click();
     await vi.waitFor(() => expect(qProfile(el, "[data-test=equipment-profile-picker]")).toBeNull());
     expect(api.adoptReader).toHaveBeenCalledTimes(1);
+    expect(api.assignReaderProfiles).not.toHaveBeenCalled();
+  });
+
+  it("Add another reader opens the list for the same provider after a pairing", async () => {
+    const panel = {
+      ...PANELS[0]!,
+      renderAddReader: (ctx: Parameters<CardProviderPanel["renderAddReader"]>[0]) =>
+        html`<button
+          data-test="pair-success-and-close"
+          @click=${() => {
+            ctx.onAdded({ id: "r-2", name: "Garden terminal" });
+            ctx.onClose();
+          }}
+        ></button>`,
+    };
+    const { el, api } = await mount(
+      stubApi({
+        listReaderProfileChoices: vi
+          .fn()
+          .mockResolvedValue([{ id: "till", name: "Till", eligible: true }]),
+        assignReaderProfiles: vi.fn().mockResolvedValue(undefined),
+      }),
+      { panels: [panel] },
+    );
+    await openAdd(el);
+    q(el, "[data-test=pair-new-reader]")!.click();
+    await flush(el);
+    q(el, "[data-test=pair-success-and-close]")!.click();
+    await vi.waitFor(() =>
+      expect(qProfile(el, "[data-test=equipment-profile-till]")).not.toBeNull(),
+    );
+    expect(q(el, "[data-test=reader-discovery]")).toBeNull();
+    qProfile(el, "[data-test=add-another-reader]")!.click();
+    await vi.waitFor(() => expect(q(el, "[data-test=reader-discovery]")).not.toBeNull());
+    expect(api.assignReaderProfiles).toHaveBeenCalledExactlyOnceWith("r-2", ["till"]);
+    expect(api.availableReaders).toHaveBeenNthCalledWith(2, panel.providerId);
+    expect(qProfile(el, "[data-test=equipment-profile-picker]")).toBeNull();
   });
 
   it("shows an empty-name field error and the bottom message before adoption", async () => {
