@@ -5,7 +5,6 @@ import {
 } from "./state/table-print-status.js";
 import type { TableWarningSnooze } from "./widgets/step-chip.js";
 import type { PayNotice, PaymentSlipAction } from "./widgets/pay-equipment.js";
-import { outsideCardValues } from "./widgets/outside-card.js";
 import type { UnreadDiningChoice } from "./widgets/dining-choice.js";
 import { TillLiveConnection, TILL_LIVE_TYPES } from "./api/live-connection.js";
 import { standsAsFullInvoice } from "./screens/ticket-delivery.js";
@@ -311,6 +310,7 @@ import {
 } from "./state/deferred-close.js";
 import "./widgets/presented-pay-dialog.js";
 import type { PresentedPayDetail, TillPresentedPayDialog } from "./widgets/presented-pay-dialog.js";
+import { PresentedTender } from "./state/presented-tender.js";
 import type {
   InvoiceRecipientDetail,
   TillInvoiceDetailsScreen,
@@ -8298,8 +8298,8 @@ export class TillApp extends LitElement {
       @pay-equipment-sticker=${(event: CustomEvent<EquipmentCode>) =>
         void this.#equipmentFlow.pickUpSticker(event.detail)}
       @pay-equipment-nfc=${() => this.#equipmentFlow.askNfc()}
-      @presented-pay=${(event: Event) => void this.#onPresentedPay(event)}
-      @presented-pay-resend=${() => void this.#onPresentedResend()}
+      @presented-pay=${(event: CustomEvent<PresentedPayDetail>) => void this.#presentedTender.pay(event.detail)}
+      @presented-pay-resend=${() => void this.#presentedTender.resend()}
       @presented-pay-parts=${() => {
         if (!canPayInParts || this.submitting || this.#presentedNow(open.id) === null) return;
         this.#closePresented(open.id);
@@ -12120,70 +12120,22 @@ export class TillApp extends LitElement {
     };
   }
 
-  /** The presented bill's whole-payment sheet reopens locked on a tender that got no answer. */
-  async #onPresentedPay(event: Event): Promise<void> {
-    const open = this.#presentedNow();
-    if (open === null || this.submitting) return;
-    const bill = this.partyBills.find((row) => row.workingOrderId === open.billId);
-    if (bill === undefined) return;
-    if (this.#presentedHeld(open)) return;
-    const detail = (event as CustomEvent<PresentedPayDetail>).detail;
-    this.presentedPaying = { ...open, refusal: null };
-    this.#paymentsStarted++;
-    if (detail.method === "card") {
-      await this.#payPresentedOnReader(open.id, bill, detail.readerId);
-      return;
-    }
-    const tender: ConfirmPaymentDetail =
-      detail.method === "cash"
-        ? { method: "cash", amount: detail.tendered }
-        : {
-            method: "card",
-            amount: bill.outstanding,
-            ...(detail.externalRef === undefined ? {} : { externalRef: detail.externalRef }),
-            ...outsideCardValues(detail),
-          };
-    const paid = await this.#payWholeTab(tender, (error, earlierUnanswered) => {
-      if (this.#presentedNow(open.id) === null) return false;
-      if (this.#copiedBills.refused(error, open.billId)) {
-        this.#closePresented(open.id);
-        return true;
-      }
-      if (isNetworkFailure(error)) {
-        this.#closePresented(open.id);
-        return false;
-      }
-      this.#showPresentedRefusal(
-        open.id,
-        this.#counterRefusal(
-          wholeTabErrorOf(error, { manualCard: tender.method === "card" }, earlierUnanswered),
-        ),
-      );
-      return true;
-    });
-    if (paid) this.#closePresented(open.id);
-  }
-
-  /** The locked sheet's one action: {@link #payWholeTab} sends the payment it holds for the bill as
-   * it was first sent. With no answer again the sheet stays, still locked. */
-  async #onPresentedResend(): Promise<void> {
-    const open = this.#presentedNow();
-    if (open === null || this.submitting) return;
-    const held = this.#unansweredWholePayments.get(open.billId);
-    if (held === undefined || this.#presentedHeld(open)) return;
-    this.presentedPaying = { ...open, refusal: null };
-    const manualCard = held.tender.method === "card";
-    const paid = await this.#payWholeTab(held.tender, (error, earlierUnanswered) => {
-      if (this.#presentedNow(open.id) === null) return false;
-      if (!isNetworkFailure(error) && !unknownAfterRefusalBeforeRoute(error, earlierUnanswered))
-        this.#showPresentedRefusal(
-          open.id,
-          this.#counterRefusal(wholeTabErrorOf(error, { manualCard })),
-        );
-      return true;
-    });
-    if (paid) this.#closePresented(open.id);
-  }
+  readonly #presentedTender = new PresentedTender({
+    current: (id) => this.#presentedNow(id),
+    submitting: () => this.submitting,
+    bill: (id) => this.partyBills.find((row) => row.workingOrderId === id),
+    held: (open) => this.#presentedHeld(open),
+    show: (open) => (this.presentedPaying = open),
+    start: () => {
+      this.#paymentsStarted++;
+    },
+    payOnReader: (...args) => this.#payPresentedOnReader(...args),
+    payWhole: (...args) => this.#payWholeTab(...args),
+    copiedRefusal: (...args) => this.#copiedBills.refused(...args),
+    refuse: (id, error) => this.#showPresentedRefusal(id, this.#counterRefusal(error)),
+    unanswered: (billId) => this.#unansweredWholePayments.get(billId)?.tender,
+    close: (id) => this.#closePresented(id),
+  });
 
   async #payPresentedOnReader(
     id: number,

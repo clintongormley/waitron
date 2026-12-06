@@ -1,0 +1,89 @@
+import { isNetworkFailure } from "../api/client.js";
+import type { PartyBill } from "../api/floor-api.js";
+import { outsideCardValues } from "../widgets/outside-card.js";
+import type { PresentedPayDetail } from "../widgets/presented-pay-dialog.js";
+import type { ConfirmPaymentDetail } from "../widgets/tender-pay.js";
+import type { CounterError } from "./counter-error.js";
+import { unknownAfterRefusalBeforeRoute, wholeTabErrorOf } from "./sale-refusals.js";
+import type { PresentedPaying } from "./till-app-types.js";
+
+interface PresentedTenderHost {
+  current(id?: number): PresentedPaying | null;
+  submitting(): boolean;
+  bill(billId: string): PartyBill | undefined;
+  held(open: PresentedPaying): boolean;
+  show(open: PresentedPaying): void;
+  start(): void;
+  payOnReader(id: number, bill: PartyBill, readerId: string | undefined): Promise<void>;
+  payWhole(
+    tender: ConfirmPaymentDetail,
+    refused: (error: unknown, earlierUnanswered: boolean) => boolean,
+  ): Promise<boolean>;
+  copiedRefusal(error: unknown, billId: string): boolean;
+  refuse(id: number, error: CounterError): void;
+  unanswered(billId: string): ConfirmPaymentDetail | undefined;
+  close(id: number): void;
+}
+
+export class PresentedTender {
+  constructor(private readonly host: PresentedTenderHost) {}
+
+  /** The presented bill's whole-payment sheet reopens locked on a tender that got no answer. */
+  async pay(detail: PresentedPayDetail): Promise<void> {
+    const open = this.host.current();
+    if (open === null || this.host.submitting()) return;
+    const bill = this.host.bill(open.billId);
+    if (bill === undefined) return;
+    if (this.host.held(open)) return;
+    this.host.show({ ...open, refusal: null });
+    this.host.start();
+    if (detail.method === "card") {
+      await this.host.payOnReader(open.id, bill, detail.readerId);
+      return;
+    }
+    const tender: ConfirmPaymentDetail =
+      detail.method === "cash"
+        ? { method: "cash", amount: detail.tendered }
+        : {
+            method: "card",
+            amount: bill.outstanding,
+            ...(detail.externalRef === undefined ? {} : { externalRef: detail.externalRef }),
+            ...outsideCardValues(detail),
+          };
+    const paid = await this.host.payWhole(tender, (error, earlierUnanswered) => {
+      if (this.host.current(open.id) === null) return false;
+      if (this.host.copiedRefusal(error, open.billId)) {
+        this.host.close(open.id);
+        return true;
+      }
+      if (isNetworkFailure(error)) {
+        this.host.close(open.id);
+        return false;
+      }
+      this.host.refuse(
+        open.id,
+        wholeTabErrorOf(error, { manualCard: tender.method === "card" }, earlierUnanswered),
+      );
+      return true;
+    });
+    if (paid) this.host.close(open.id);
+  }
+
+  /** The locked sheet's one action: {@link PresentedTenderHost.payWhole} sends the payment it holds for the bill as
+   * it was first sent. With no answer again the sheet stays, still locked. */
+  async resend(): Promise<void> {
+    const open = this.host.current();
+    if (open === null || this.host.submitting()) return;
+    const tender = this.host.unanswered(open.billId);
+    if (tender === undefined || this.host.held(open)) return;
+    this.host.show({ ...open, refusal: null });
+    const manualCard = tender.method === "card";
+    const paid = await this.host.payWhole(tender, (error, earlierUnanswered) => {
+      if (this.host.current(open.id) === null) return false;
+      if (!isNetworkFailure(error) && !unknownAfterRefusalBeforeRoute(error, earlierUnanswered))
+        this.host.refuse(open.id, wholeTabErrorOf(error, { manualCard }));
+      return true;
+    });
+    if (paid) this.host.close(open.id);
+  }
+}
