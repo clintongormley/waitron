@@ -38,6 +38,7 @@ export const GUIDE_LINKS = {
   "printers.add-printer": { page: "printers", section: "add-printer" },
   "printers.calibrate": { page: "printers", section: "calibrate" },
   "printers.printer-details": { page: "printers", section: "printer-details" },
+  "card-readers.add-reader": { page: "card-readers", section: "add-reader" },
   "invoices.overview": { page: "invoices" },
   "sales.drawer-close-history": { page: "sales", section: "drawer-close-history" },
   "table-service.bill-switcher": { page: "table-service", section: "bill-switcher" },

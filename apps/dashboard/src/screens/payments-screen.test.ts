@@ -15,6 +15,7 @@ import type { CardProviderPanel } from "@waitron/dashboard-kit";
 import { createRequest, LiveData, registerCatalogue, type FetchLike } from "@waitron/dashboard-kit";
 import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
+import { guideHref } from "../help-guide.js";
 import { formatRecentMinute } from "../date-utils.js";
 import type { DashboardApi } from "../api/client.js";
 import type { PaymentProviderRow, ReaderRow, ReaderStatusView } from "../api/payments-api.js";
@@ -725,6 +726,22 @@ async function openRename(el: PaymentsScreen) {
 }
 
 describe("reader discovery and status", () => {
+  it("explains adding a card reader in a help bubble that links to the guide", async () => {
+    const { el } = await mount(
+      stubApi({ availableReaders: vi.fn().mockResolvedValue(VENDOR_READERS) }),
+    );
+    await openAdd(el);
+    const tooltip = q(el, "[data-test=reader-discovery] wt-help-tooltip")!;
+    expect(tooltip.getAttribute("slot")).toBe("help");
+    expect(tooltip.getAttribute("mode")).toBe("help-mode");
+    expect(tooltip.getAttribute("aria-label")).toBe(
+      fill("help.badge_label", { part: t("payments.discovery_heading") }),
+    );
+    expect(tooltip.textContent!.trim()).toBe(t("payments.add_reader_help"));
+    expect(tooltip.getAttribute("guide-href")).toBe(guideHref("card-readers.add-reader"));
+    expect(tooltip.getAttribute("guide-label")).toBe(t("help.guide_link"));
+  });
+
   it("offers new names, Add for retained readers and already added rows", async () => {
     const { el, api } = await mount(
       stubApi({ availableReaders: vi.fn().mockResolvedValue(VENDOR_READERS) }),
