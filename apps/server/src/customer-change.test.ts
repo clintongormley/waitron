@@ -44,7 +44,8 @@ import { printed } from "./testing/split-after-print-fixture.js";
 import {
   openedCorrection,
   previewedSplit,
-  seedFullInvoiceCorrectionByDifferences,
+  adminSessionOf,
+  seedFullInvoiceCorrection,
 } from "./testing/invoice-correction.js";
 import { BASIC_ACTIONS } from "./testing/session-device.js";
 import { gateSeatOnStartClock } from "./start-clock-gate.js";
@@ -288,14 +289,9 @@ describe("GET /api/transactions/:saleId/customer-change", () => {
 
   it("does not offer a change once a correction by differences is filed, naming the write's refusal", async () => {
     const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
-    const session = await withTransaction(venue.db, (tx) =>
-      loginWithPin(tx, { deviceId: venue.deviceId, personId: venue.adminId, pin: "1234" }),
-    );
-    await seedFullInvoiceCorrectionByDifferences(
-      { ...venue, operator: { personId: venue.adminId, sessionId: session.id } },
-      brandSaleId(saleId),
-      "1.10",
-    );
+    await seedFullInvoiceCorrection(venue, brandSaleId(saleId), "1.10", {
+      sessionId: await adminSessionOf(venue),
+    });
 
     const shown = await read(saleId);
     expect(shown.status, JSON.stringify(shown.json)).toBe(200);

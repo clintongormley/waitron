@@ -27,10 +27,7 @@ import { readTransactionReceipt } from "./transaction-receipt.js";
 import { readOrderRevision } from "./working-order-context.js";
 import { BAR_SOL, fullInvoice } from "./testing/bill-invoice-fixture.js";
 import { GIVE_AWAY_REASON, reasonIdOf } from "./testing/cancel-line.js";
-import {
-  giveBackCash,
-  seedFullInvoiceCorrectionByDifferences,
-} from "./testing/invoice-correction.js";
+import { giveBackCash, seedFullInvoiceCorrection } from "./testing/invoice-correction.js";
 import { addTabRound } from "./testing/order-writer-fixture.js";
 import {
   cashContribution,
@@ -161,7 +158,10 @@ const giveBack = async (saleId: SaleId, gross: string, lineIds?: string[]) =>
  * give-backs file by differences too, printing the corrective's own rows; one leaving it above
  * zero on an invoice holding no correction by differences would restate it instead. */
 const heldByDifferences = (saleId: string, lineId: string) =>
-  seedFullInvoiceCorrectionByDifferences(venue, brandSaleId(saleId), "0.01", [lineId]);
+  seedFullInvoiceCorrection(venue, brandSaleId(saleId), "0.01", {
+    sessionId: venue.operator.sessionId,
+    lineIds: [lineId],
+  });
 
 /** The corrective's rows given back in part, by name, as the receipt and the emailed document carry them. */
 async function inPart(correctiveId: string) {

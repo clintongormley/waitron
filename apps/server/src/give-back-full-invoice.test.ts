@@ -1,25 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { createAdjustmentReason, listAdjustmentReasons } from "@waitron/adjustments";
-import { previewCorrectionAmounts, recordReplacement } from "@waitron/core";
-import { seedReceiptCorrectionByDifferences } from "@waitron/core/test/seeded-corrections.js";
-import {
-  billAdvances,
-  invoiceCorrections,
-  invoiceSeries,
-  readLiveSeriesIdTx,
-  sales,
-  taxpayer,
-  withTransaction,
-} from "@waitron/db";
+import { recordReplacement } from "@waitron/core";
+import { billAdvances, invoiceCorrections, readLiveSeriesIdTx, sales, taxpayer } from "@waitron/db";
 import { loginWithPin } from "@waitron/identity";
-import {
-  decimal,
-  negateDecimal,
-  saleId as brandSaleId,
-  seriesId as brandSeriesId,
-} from "@waitron/shared";
+import { saleId as brandSaleId, seriesId as brandSeriesId } from "@waitron/shared";
 import {
   filedInvoiceOf,
   filedOperationDateOf,
@@ -47,10 +33,10 @@ import {
   tabWith,
   type BillVenue,
 } from "./testing/bill-venue.js";
+import { adminSessionOf, seedFullInvoiceCorrection } from "./testing/invoice-correction.js";
 import { addTabRound } from "./testing/order-writer-fixture.js";
 import { takeOver } from "./testing/taken-over.js";
 import { clockAtIso } from "./testing/later-sale-date-fixture.js";
-import { AS_ADMITTED } from "./invoice-correction-legs.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 
 let venue: BillVenue;
@@ -420,46 +406,8 @@ describe("Give back on a full invoice files a restatement while something is lef
 
   it("files by differences on an F1 already holding a correction by differences", async () => {
     const { saleId } = await fullInvoice({ cash: "37.00" });
-    await withTransaction(venue.db, async (tx) => {
-      const preview = await previewCorrectionAmounts(
-        tx,
-        venue.backend,
-        brandSaleId(saleId),
-        venue.cfg.nodeId,
-        { gross: decimal("3.00") },
-        AS_ADMITTED,
-      );
-      const [series] = await tx
-        .select({ id: invoiceSeries.id })
-        .from(invoiceSeries)
-        .where(
-          and(
-            eq(invoiceSeries.nodeId, venue.cfg.nodeId),
-            eq(invoiceSeries.purpose, "full_corrective"),
-          ),
-        );
-      const session = await loginWithPin(tx, {
-        deviceId: venue.deviceId,
-        personId: venue.adminId,
-        pin: "1234",
-      });
-      await seedReceiptCorrectionByDifferences(tx, venue.backend, {
-        operationDescription: "Restaurant service",
-        origin: venue.cfg.origin,
-        nodeId: venue.cfg.nodeId,
-        seriesId: brandSeriesId(series!.id),
-        correctsSaleId: brandSaleId(saleId),
-        fullInvoice: true,
-        total: negateDecimal(preview.gross),
-        lines: preview.lines,
-        partialVatBreakdown: preview.vatBreakdown.map(({ rate, base, tax }) => ({
-          rate,
-          base: negateDecimal(base),
-          tax: negateDecimal(tax),
-        })),
-        clock: venue.clock,
-        authz: { sessionId: session.id },
-      });
+    await seedFullInvoiceCorrection(venue, brandSaleId(saleId), "3.00", {
+      sessionId: await adminSessionOf(venue),
     });
 
     expect((await give(saleId, await giveBody(saleId, ask("goodwill", "10.00")))).status).toBe(200);

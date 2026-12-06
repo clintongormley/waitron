@@ -1,25 +1,17 @@
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { describe, expect, it } from "vitest";
 import { receiptLabelsFor } from "@waitron/country-packs";
-import { previewCorrectionAmounts, recordCorrection } from "@waitron/core";
-import { invoiceSeries, sales, withTransaction } from "@waitron/db";
+import { sales } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { loginWithPin } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { readBankAccount, saveBankAccount } from "@waitron/provisioning";
-import {
-  decimal,
-  ibanGroups,
-  negateDecimal,
-  saleId as brandSaleId,
-  seriesId as brandSeriesId,
-} from "@waitron/shared";
-import { AS_ADMITTED } from "./invoice-correction-legs.js";
+import { ibanGroups, saleId as brandSaleId } from "@waitron/shared";
 import { readReceiptEmailDocument } from "./invoice-document.js";
 import { composeInvoiceEmail } from "./invoice-email.js";
 import { layoutA4Invoice } from "./invoice-layout.js";
 import { inTx, seatedWith } from "./testing/bill-venue.js";
+import { adminSessionOf, seedFullInvoiceCorrection } from "./testing/invoice-correction.js";
 import {
   RECIPIENT,
   deferredCloseVenue,
@@ -73,47 +65,9 @@ async function transferF1(): Promise<string> {
 
 /** Files `gross` of goodwill off the full invoice `saleId` through core; the corrective's id. */
 async function corrected(saleId: string, gross: string): Promise<string> {
-  return withTransaction(t.venue.db, async (tx) => {
-    const preview = await previewCorrectionAmounts(
-      tx,
-      t.venue.backend,
-      brandSaleId(saleId),
-      t.venue.cfg.nodeId,
-      { gross: decimal(gross) },
-      AS_ADMITTED,
-    );
-    const [series] = await tx
-      .select({ id: invoiceSeries.id })
-      .from(invoiceSeries)
-      .where(
-        and(
-          eq(invoiceSeries.nodeId, t.venue.cfg.nodeId),
-          eq(invoiceSeries.purpose, "full_corrective"),
-        ),
-      );
-    const session = await loginWithPin(tx, {
-      deviceId: t.venue.deviceId,
-      personId: t.venue.adminId,
-      pin: "1234",
-    });
-    const filed = await recordCorrection(tx, t.venue.backend, {
-      operationDescription: "Restaurant service",
-      origin: t.venue.cfg.origin,
-      nodeId: t.venue.cfg.nodeId,
-      seriesId: brandSeriesId(series!.id),
-      correctsSaleId: brandSaleId(saleId),
-      fullInvoice: true,
-      total: negateDecimal(preview.gross),
-      lines: preview.lines,
-      partialVatBreakdown: preview.vatBreakdown.map(({ rate, base, tax }) => ({
-        rate,
-        base: negateDecimal(base),
-        tax: negateDecimal(tax),
-      })),
-      clock: t.venue.clock,
-      authz: { sessionId: session.id },
-    });
-    return filed.saleId;
+  return seedFullInvoiceCorrection(t.venue, brandSaleId(saleId), gross, {
+    sessionId: await adminSessionOf(t.venue),
+    filing: "live",
   });
 }
 
