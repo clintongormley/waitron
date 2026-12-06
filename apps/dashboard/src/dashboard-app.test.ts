@@ -6355,8 +6355,8 @@ it("keeps a page gutter around the Image library in the phone dashboard", async 
     expect(gutter).toBe(16);
     for (const selector of ["h1", ".filters", ".grid"]) {
       const box = library()!.querySelector(selector)!.getBoundingClientRect();
-      expect(box.left, selector).toBeGreaterThanOrEqual(gutter);
-      expect(window.innerWidth - box.right, selector).toBeGreaterThanOrEqual(gutter);
+      expect(box.left, selector).toBe(gutter);
+      expect(window.innerWidth - box.right, selector).toBe(gutter);
     }
   } finally {
     await unmount();
