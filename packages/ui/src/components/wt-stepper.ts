@@ -128,19 +128,24 @@ export class WtStepper extends LitElement {
 
       .stepper.round {
         align-items: center;
-        gap: calc(var(--wt-space-4) + var(--wt-space-1) / 2);
+        gap: var(--wt-stepper-round-gap, calc(var(--wt-space-4) + var(--wt-space-1) / 2));
         height: auto;
         border: none;
         background-color: transparent;
       }
 
       .round button {
-        width: calc(var(--wt-tap-min) + var(--wt-space-3));
-        height: calc(var(--wt-tap-min) + var(--wt-space-3));
+        width: var(--wt-stepper-round-size, calc(var(--wt-tap-min) + var(--wt-space-3)));
+        height: var(--wt-stepper-round-size, calc(var(--wt-tap-min) + var(--wt-space-3)));
         margin-block: 0;
-        border: var(--wt-field-line-width) solid var(--wt-color-border);
+        border: var(--wt-stepper-round-line, var(--wt-field-line-width)) solid
+          var(--wt-stepper-round-border, var(--wt-color-border));
         border-radius: 50%;
         background-color: var(--wt-color-surface);
+      }
+
+      .round button[data-step="-1"] .mark {
+        color: var(--wt-stepper-round-mark, var(--wt-color-text));
       }
 
       .round .mark {
@@ -150,7 +155,7 @@ export class WtStepper extends LitElement {
 
       .round .count {
         min-width: calc(var(--wt-tap-min) + var(--wt-space-5));
-        font-size: var(--wt-font-size-payment-amount);
+        font-size: var(--wt-stepper-round-number, var(--wt-font-size-payment-amount));
       }
     `,
   ];

@@ -26,7 +26,6 @@ const field = (el: TillTodaySeatsDialog) =>
   el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-count-row"]>("wt-count-row[name=seats]")!;
 const action = (el: TillTodaySeatsDialog) =>
   el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-seats-action]")!;
-const bottom = (el: TillTodaySeatsDialog) => el.shadowRoot!.querySelector("wt-form-actions")!;
 async function setCount(el: TillTodaySeatsDialog, value: number): Promise<void> {
   await stepCountTo(field(el), value);
   await el.updateComplete;
@@ -47,10 +46,21 @@ function captured(el: TillTodaySeatsDialog) {
   return seen;
 }
 
+it("shows the seat count between 64 px buttons without opening a text field", async () => {
+  const el = await mount({ seats: 8, action: "join" });
+  const row = field(el);
+  expect(countButton(row, 1).getBoundingClientRect().width).toBe(64);
+  expect(countButton(row, -1).getBoundingClientRect().height).toBe(64);
+  expect(getComputedStyle(countStepper(row).renderRoot.querySelector(".count")!).fontSize).toBe(
+    "48px",
+  );
+  expect(countStepper(row).renderRoot.querySelector("input")).toBeNull();
+});
+
 it("opens empty for a merge and sends the number stepped to", async () => {
   const el = await mount({ seats: null, action: "join" });
   const seen = captured(el);
-  expect(el.shadowRoot!.querySelector("wt-dialog")!.heading).toBe("Seats for 4+5");
+  expect(el.renderRoot.querySelector("h2")!.textContent).toBe("Seats for 4+5");
   expect(countShown(field(el))).toBe("–");
   expect(field(el).getAttribute("name")).toBe("seats");
   expect(field(el).required).toBe(true);
@@ -111,13 +121,11 @@ it("refuses a number outside 1 to 999 beside the field alone", async () => {
     expect(field(el).shadowRoot!.querySelector("[data-error]")!.textContent).toBe(
       "Seats must be from 1 to 999",
     );
-    expect(bottom(el).error).toBe("");
     expect(action(el).disabled).toBe(true);
   }
 
   await setCount(el, 999);
   expect(field(el).error).toBe("");
-  expect(bottom(el).error).toBe("");
   expect(action(el).disabled).toBe(false);
   action(el).click();
   expect(seen.confirmed).toEqual([{ seats: 999 }]);
@@ -135,7 +143,6 @@ for (const offered of [2.5]) {
 
     expect(seen.confirmed).toEqual([]);
     expect(field(el).error).toBe("Seats must be from 1 to 999");
-    expect(bottom(el).error).toBe("");
   });
 }
 
@@ -150,7 +157,6 @@ it("says there is no seat count when one is pressed without a count", async () =
 
   expect(seen.confirmed).toEqual([]);
   expect(field(el).error).toBe("No seat count");
-  expect(bottom(el).error).toBe("");
   expect(action(el).disabled).toBe(true);
 });
 
@@ -165,7 +171,6 @@ it("explains nothing before the first press", async () => {
   const el = await mount({ seats: 6 });
   await offer(el, 0);
   expect(field(el).error).toBe("");
-  expect(bottom(el).error).toBe("");
 });
 
 it("confirms with Enter from the row's buttons, without stepping", async () => {
@@ -234,7 +239,10 @@ it("keeps the window's width when the count is refused, at phone width", async (
   try {
     const el = await mount({ seats: 6 });
     const panel = () =>
-      el.shadowRoot!.querySelector("wt-dialog")!.shadowRoot!.querySelector('[part="dialog"]')!;
+      el.renderRoot
+        .querySelector("wt-step-sheet")!
+        .renderRoot.querySelector("wt-dialog")!
+        .renderRoot.querySelector("dialog")!;
     const atRest = panel().getBoundingClientRect().width;
 
     await offer(el, 0);
@@ -242,7 +250,6 @@ it("keeps the window's width when the count is refused, at phone width", async (
     await el.updateComplete;
     await field(el).updateComplete;
     expect(field(el).error).toBe("Seats must be from 1 to 999");
-    expect(bottom(el).error).toBe("");
 
     expect(panel().getBoundingClientRect().width).toBe(atRest);
     const cancel = el.shadowRoot!.querySelector("[data-seats-cancel]")!.getBoundingClientRect();
@@ -252,7 +259,7 @@ it("keeps the window's width when the count is refused, at phone width", async (
   }
 });
 
-it("starts the seats label at Cancel's edge and ends the box at Save's", async () => {
+it("lines up the label and gives Cancel and Save equal widths", async () => {
   const el = await mount({ seats: 6 });
   await field(el).updateComplete;
   const label = field(el).shadowRoot!.querySelector('[part="label"]')!.getBoundingClientRect();
@@ -260,5 +267,7 @@ it("starts the seats label at Cancel's edge and ends the box at Save's", async (
   const cancel = el.shadowRoot!.querySelector("[data-seats-cancel]")!.getBoundingClientRect();
 
   expect(label.left).toBe(cancel.left);
-  expect(box.right).toBe(action(el).getBoundingClientRect().right);
+  expect(box.left).toBeGreaterThan(cancel.left);
+  expect(box.right).toBeLessThan(action(el).getBoundingClientRect().right);
+  expect(cancel.width).toBeCloseTo(action(el).getBoundingClientRect().width, 0);
 });

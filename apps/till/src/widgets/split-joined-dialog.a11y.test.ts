@@ -1,9 +1,13 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
-import { setLocale } from "../i18n/t.js";
+import { setLocale, t } from "../i18n/t.js";
 import type { TableState, TableToday } from "../api/floor-api.js";
 import "./split-joined-dialog.js";
 import type { TillSplitJoinedDialog } from "./split-joined-dialog.js";
+import {
+  chooseSplitParts as choose,
+  splitChoiceError,
+} from "./split-joined-dialog.test-helpers.js";
 
 afterEach(cleanupWidgets);
 afterEach(() => setLocale("en"));
@@ -65,10 +69,8 @@ const parts = [
   table("c5", "Counter 5", today(4, {})),
 ];
 
-async function choose(el: TillSplitJoinedDialog, values: string[]) {
-  el.shadowRoot!.querySelector("wt-combobox")!.dispatchEvent(
-    new CustomEvent("wt-change", { detail: { values }, bubbles: true, composed: true }),
-  );
+async function pressSplit(el: TillSplitJoinedDialog) {
+  el.renderRoot.querySelector<HTMLElement>("[data-split-action]")!.click();
   await el.updateComplete;
 }
 
@@ -82,7 +84,7 @@ describe.each(["light", "dark"] as const)("till-split-joined-dialog a11y (%s the
     );
   }
 
-  it("has no violations on a group, with Seats for what stays shown", async () => {
+  it("has no violations on a group, on the seats step", async () => {
     setLocale("es-ES");
     const inGroup = (id: string, label: string, seats: number) =>
       table(id, label, today(seats, { joinId: "g" }));
@@ -98,13 +100,16 @@ describe.each(["light", "dark"] as const)("till-split-joined-dialog a11y (%s the
     );
     await expectNoA11yViolations(host);
     await choose(el, ["c4"]);
+    await pressSplit(el);
     expect(el.shadowRoot!.querySelector("[name=seats]")).not.toBeNull();
     await expectNoA11yViolations(host);
   });
 
   it("has no violations on a group with every table the guests hold ticked", async () => {
     setLocale("es-ES");
-    const bar = table("bar", "Bar", today(4, { joinId: "g" }));
+    const bar = table("bar", "Bar", today(4, { joinId: "g" }), {
+      party: { ...joined.party!, tableIds: ["bar"] },
+    });
     const c3 = table("c3", "Counter 3", today(2, { joinId: "g" }));
     const { el, host } = await mountWidget<TillSplitJoinedDialog>(
       "till-split-joined-dialog",
@@ -117,11 +122,8 @@ describe.each(["light", "dark"] as const)("till-split-joined-dialog a11y (%s the
       theme,
     );
     await choose(el, ["bar"]);
-    el.shadowRoot!.querySelector<HTMLElement>("[data-split-action]")!.click();
-    await el.updateComplete;
-    expect(el.shadowRoot!.querySelector("wt-combobox")!.error).toBe(
-      "Esta separación dejaría a algunos clientes sin mesa.",
-    );
+    await pressSplit(el);
+    expect(splitChoiceError(el)).toBe(t("floor.split_strands"));
     await expectNoA11yViolations(host);
   });
 
@@ -129,17 +131,10 @@ describe.each(["light", "dark"] as const)("till-split-joined-dialog a11y (%s the
     const { el, host } = await mount();
     await expectNoA11yViolations(host);
     await choose(el, ["c4", "c5"]);
-    await choose(el, ["c5"]);
-    expect(el.shadowRoot!.querySelector("[name=seats]")).not.toBeNull();
     await expectNoA11yViolations(host);
-  });
-
-  it("has no violations with every part chosen and refused", async () => {
-    const { el, host } = await mount();
-    await choose(el, ["c3", "c4", "c5"]);
-    el.shadowRoot!.querySelector<HTMLElement>("[data-split-action]")!.click();
-    await el.updateComplete;
-    expect(el.shadowRoot!.querySelector("wt-combobox")!.error).not.toBe("");
+    await choose(el, ["c5"]);
+    await pressSplit(el);
+    expect(el.shadowRoot!.querySelector("[name=seats]")).not.toBeNull();
     await expectNoA11yViolations(host);
   });
 
@@ -148,14 +143,16 @@ describe.each(["light", "dark"] as const)("till-split-joined-dialog a11y (%s the
     await choose(el, ["c4", "c5"]);
     el.refusal = { code: "merge.member_invalid", field: "partIds" };
     await el.updateComplete;
-    expect(el.shadowRoot!.querySelector("wt-combobox")!.error).not.toBe("");
+    expect(splitChoiceError(el)).not.toBe("");
     await expectNoA11yViolations(host);
   });
 
   it("has no violations with the guests-move line", async () => {
     const { el, host } = await mount();
     await choose(el, ["c4", "c5"]);
-    expect(el.shadowRoot!.textContent).toContain("Los clientes pasan a Counter 3");
+    expect(el.shadowRoot!.textContent).toContain(
+      t("floor.split_guests_move").replace("{table}", "Counter 3"),
+    );
     await expectNoA11yViolations(host);
   });
 });

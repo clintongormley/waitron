@@ -629,14 +629,6 @@ describe("Split tables… on a group", () => {
     expect(groupSplitOf(table("t", "1"), zone)).toBeNull();
   });
 
-  it("asks seats whenever two or more tables stay", () => {
-    const asks = groupSplitOf(bar, zone)!.asksSeats;
-    expect(asks(["c3", "c4", "c5"])).toBe(true);
-    expect(asks(["c3", "c4"])).toBe(true);
-    expect(asks(["bar", "c3", "c4"])).toBe(true);
-    expect(asks(["c3"])).toBe(false);
-  });
-
   describe("where the guests go", () => {
     const seatedAt = (...ids: string[]) => {
       const p = party("p", ids);

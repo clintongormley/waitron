@@ -100,6 +100,23 @@ export class WtStepSheet extends LitElement {
         border-radius: var(--wt-radius-lg) var(--wt-radius-lg) 0 0;
         box-shadow: var(--wt-menu-sheet-shadow);
       }
+      @media (min-width: 480px) {
+        :host([centered]) wt-dialog::part(dialog) {
+          --wt-step-sheet-centered-width: 400px;
+          inset-block: var(--wt-keyboard-top) var(--wt-keyboard-inset);
+          inline-size: var(--wt-step-sheet-centered-width);
+          margin-block: auto;
+          border-radius: var(--wt-radius-lg);
+          box-shadow: var(--wt-shadow-2);
+        }
+        :host([centered]) wt-dialog .sheet {
+          border-radius: 0;
+          box-shadow: none;
+        }
+        :host([centered]) wt-dialog .handle {
+          display: none;
+        }
+      }
       wt-dialog::part(body) {
         display: flex;
         padding: 0;
@@ -207,6 +224,7 @@ export class WtStepSheet extends LitElement {
   @property({ type: Boolean, reflect: true }) open = false;
   @property() heading = "";
   @property({ type: Boolean, reflect: true }) modal = false;
+  @property({ type: Boolean, reflect: true }) centered = false;
   @property({ type: Boolean, attribute: "focus-sheet" }) focusSheet = false;
   @property({ type: Boolean, reflect: true, attribute: "action-sheet" }) actionSheet = false;
   @property({ type: Boolean, reflect: true, attribute: "dock-to-bar" }) dockToBar = false;

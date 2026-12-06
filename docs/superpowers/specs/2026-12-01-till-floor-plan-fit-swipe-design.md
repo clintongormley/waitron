@@ -133,6 +133,10 @@ From the same width as today's switch (800 px):
   till-wide look of `wt-number-stepper`; the dashboard keeps its compact stepper. The lane posts a
   picture of each till screen that has one.
 
+6 December 2026: the [number-entry decision](2026-12-02-one-of-each-ui-design.md#round-8--number-money-percentage-and-time-of-day-entry-a1807)
+supersedes typed seats on the Till. Keep the larger button-only count for the three Floor questions,
+as recorded in the [Seats and Split plan](../plans/2026-12-05-f-a1771-seats-split.md).
+
 ### 8. Splitting a join (owner)
 
 The owner: "when you split tables, you can choose to split both tables. perhaps the last one can't

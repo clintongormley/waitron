@@ -1,3 +1,4 @@
+import { knownGuestCount } from "../widgets/floor-question.js";
 import { inNumberOrder, type FloorMapDrop } from "@waitron/ui";
 import { html, nothing, type TemplateResult } from "lit";
 import type { TillApi } from "../api/client.js";
@@ -28,6 +29,7 @@ import {
   dropAction,
   dropSeatingRefusal,
   groupSplitOf,
+  joinSeatHeading,
   nextFloorMoment,
   onTodaysPlan,
   pendingPlaces,
@@ -95,7 +97,6 @@ interface SplitShown {
   joined: TableState;
   parts: TableState[];
   name: string;
-  asksSeats(staying: readonly string[]): boolean;
   guestsMoveTo(ticked: readonly string[]): string[];
   strandsGuests(ticked: readonly string[]): boolean;
 }
@@ -105,8 +106,6 @@ interface SplittingJoined {
   /** What the window showed when Split was pressed, until its answer arrives. */
   sent: SplitShown | null;
   refusal: { code: string; field?: string } | null;
-  /** The server refused for want of seats, which the till's own `asksSeats` did not foresee. */
-  seatsRequired: boolean;
 }
 
 /** A server refusal: its code, and its params as the client spreads them beside it. */
@@ -114,6 +113,7 @@ export type Refused = { code?: string; field?: unknown } & Record<string, unknow
 
 interface AskingSeats {
   heading: string;
+  guestCount?: number | null;
   seats: number | null;
   action: "join" | "save";
   resend: (seats: number) => void;
@@ -335,7 +335,12 @@ export class FloorLayoutEdits {
         const preview = this.#previewDrop(api, action);
         const revision = this.#dropRoom(drop.tableId).revision;
         this.#setAskingSeats({
-          heading: action.heading,
+          heading: joinSeatHeading(
+            this.options.host.tables,
+            action.tableId,
+            action.targetId,
+            action.heading,
+          ),
           seats: this.#joinSeats(action.tableId, action.targetId),
           action: "join",
           resend: (chosen) => void this.#merge(api, action, revision, chosen, preview),
@@ -392,14 +397,14 @@ export class FloorLayoutEdits {
         this.#setJoiningWith({ tableId });
         return;
       case "split-off":
-        this.#setSplittingJoined({ tableId, sent: null, refusal: null, seatsRequired: false });
+        this.#setSplittingJoined({ tableId, sent: null, refusal: null });
         return;
       case "rotate":
         send((sent) => api.rotateToday(table.id, sent));
         return;
       case "seats":
         this.#setAskingSeats({
-          heading: this.options.shownAs(table),
+          heading: t("floor.seats_title").replace("{table}", () => this.options.shownAs(table)),
           seats: seatsFor(table) ?? 0,
           action: "save",
           resend: (seats) => send((sent) => api.setSeatsToday(table.id, seats, sent)),
@@ -571,6 +576,10 @@ export class FloorLayoutEdits {
       parties: [],
     };
     this.#joinWork = asked;
+    const { merge } = action;
+    const heading =
+      merge &&
+      joinSeatHeading(this.options.host.tables, merge.moving, merge.target, action.heading);
     const limit = limited(TABLE_REQUEST_LIMIT_MS, asked.read.signal);
     try {
       for (const party of [action.party, ...(action.other === null ? [] : [action.other])]) {
@@ -591,11 +600,11 @@ export class FloorLayoutEdits {
         .sort((a, b) => (a.billId < b.billId ? -1 : a.billId > b.billId ? 1 : 0));
       if (new Set(expectedEdits.map(({ billId }) => billId)).size !== expectedEdits.length)
         throw { code: "draft.out_of_date" };
-      const { merge } = action;
-      if (merge === null) await this.#join(asked, null, expectedEdits);
+      if (merge === null || heading === null) await this.#join(asked, null, expectedEdits);
       else
         this.#setAskingSeats({
-          heading: action.heading,
+          heading,
+          guestCount: knownGuestCount([action.party, action.other]),
           seats: this.#joinSeats(merge.moving, merge.target),
           action: "join",
           resend: (chosen) => void this.#join(asked, { ...merge, seats: chosen }, expectedEdits),
@@ -727,7 +736,8 @@ export class FloorLayoutEdits {
     if (asking === null) return nothing;
     return html`<till-today-seats-dialog
       .action=${asking.action}
-      .heading=${t("floor.seats_title").replace("{table}", () => asking.heading)}
+      .heading=${asking.heading}
+      .guestCount=${asking.guestCount ?? null}
       .seats=${asking.seats}
       @today-seats-confirm=${(event: Event) => {
         event.stopPropagation();
@@ -762,8 +772,8 @@ export class FloorLayoutEdits {
       this.options.host.tables.filter((each) => each.zoneId === joined.zoneId),
     );
     if (group === null) return undefined;
-    const { members, name, asksSeats, guestsMoveTo, strandsGuests } = group;
-    return { joined, parts: members, name, asksSeats, guestsMoveTo, strandsGuests };
+    const { members, name, guestsMoveTo, strandsGuests } = group;
+    return { joined, parts: members, name, guestsMoveTo, strandsGuests };
   }
 
   splitJoined(): TemplateResult | typeof nothing {
@@ -774,10 +784,8 @@ export class FloorLayoutEdits {
       .joined=${shown.joined}
       .parts=${shown.parts}
       .name=${shown.name}
-      .asksSeats=${shown.asksSeats}
       .guestsMoveTo=${shown.guestsMoveTo}
       .strandsGuests=${shown.strandsGuests}
-      .seatsRequired=${splitting.seatsRequired}
       .busy=${splitting.sent !== null}
       .refusal=${splitting.refusal}
       @split-joined-confirm=${(event: CustomEvent<SplitJoinedDetail>) => {
@@ -841,7 +849,6 @@ export class FloorLayoutEdits {
           ...splitting,
           sent: null,
           refusal: typeof refused.field === "string" ? { code, field: refused.field } : { code },
-          seatsRequired: splitting.seatsRequired || code === "merge.seats_required",
         });
       else if (this.#splittingJoined === sending || this.#splittingJoined === null) {
         this.#setSplittingJoined(null);

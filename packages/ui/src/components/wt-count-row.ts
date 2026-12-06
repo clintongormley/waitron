@@ -52,6 +52,7 @@ export class WtCountRow extends LitElement {
   @property({ type: Number }) min = 0;
   @property({ type: Number }) max: number | null = null;
   @property() label = "";
+  @property() variant: "box" | "round" = "box";
   @property() error = "";
   @property({ type: Boolean }) clearable = false;
   @property({ type: Boolean }) required = false;
@@ -93,7 +94,7 @@ export class WtCountRow extends LitElement {
           }</span
         >
         <wt-stepper
-          variant="box"
+          .variant=${this.variant}
           .value=${live(this.value)}
           .min=${this.min}
           .max=${this.max}

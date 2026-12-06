@@ -2,15 +2,20 @@ import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { live } from "lit/directives/live.js";
 import { customElement, property, state } from "lit/decorators.js";
 import { trackDialog } from "./track-dialog.js";
-import { baseStyles, focusFirstInvalid, draftScopeFor, saveActionState } from "@waitron/ui";
-import type { WtDialog, DraftScope, LeaveCoordinator, LeaveReason } from "@waitron/ui";
+import { baseStyles, focusFirstInvalid, draftScopeFor } from "@waitron/ui";
+import type { DraftScope, LeaveCoordinator } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
-import "@waitron/ui/src/components/wt-combobox.js";
-import "@waitron/ui/src/components/wt-dialog.js";
-import "@waitron/ui/src/components/wt-form-actions.js";
-import { countOf, decreaseLabel, increaseLabel, textOf } from "./count-row.js";
+import "@waitron/ui/src/components/wt-step-sheet.js";
+import "@waitron/ui/src/components/wt-foot-button-bar.js";
+import { textOf } from "./count-row.js";
+import {
+  floorQuestionStyles,
+  floorSeatCount,
+  knownGuestCount,
+  seatsFrom,
+} from "./floor-question.js";
 import type { TableState } from "../api/floor-api.js";
-import { countText, t } from "../i18n/t.js";
+import { countText, fill, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import { totalSeats } from "../state/floor-map.js";
 import { shownName } from "../state/floor-today.js";
@@ -25,29 +30,56 @@ interface Draft {
   seats: string;
 }
 
-const SEATS_MAX = 999;
-
-function seatsFrom(value: string): number | null {
-  const trimmed = value.trim();
-  if (!/^\d+$/.test(trimmed)) return null;
-  const seats = Number(trimmed);
-  return seats >= 1 && seats <= SEATS_MAX ? seats : null;
-}
-
 @customElement("till-split-joined-dialog")
 export class TillSplitJoinedDialog extends LitElement {
   static override styles = [
     baseStyles,
+    floorQuestionStyles,
     css`
-      .fields {
+      fieldset {
+        margin: 0;
+        padding: 0;
+        border: 0;
+        min-inline-size: 0;
+      }
+      legend {
+        margin-block-end: var(--wt-space-2);
+        padding: 0;
+      }
+      label {
         display: flex;
-        flex-direction: column;
-        gap: var(--wt-space-4);
-        --wt-count-row-inset: 0;
-        width: min(
-          var(--wt-form-max-width),
-          calc(var(--wt-dialog-max-width) - 2 * var(--wt-space-5))
-        );
+        align-items: center;
+        gap: var(--wt-space-3);
+        min-block-size: var(--wt-field-height);
+        padding-inline: var(--wt-space-3);
+        border: var(--wt-field-line-width) solid var(--wt-color-border);
+        overflow-wrap: anywhere;
+      }
+      label:first-of-type {
+        border-start-start-radius: var(--wt-radius-md);
+        border-start-end-radius: var(--wt-radius-md);
+      }
+      label:last-of-type {
+        border-end-start-radius: var(--wt-radius-md);
+        border-end-end-radius: var(--wt-radius-md);
+      }
+      label + label {
+        border-block-start: 0;
+      }
+      label:has(input:disabled) {
+        color: var(--wt-color-text-muted);
+        background: var(--wt-color-bg);
+      }
+      input {
+        flex: none;
+        accent-color: var(--wt-color-primary);
+      }
+      .choice-seats {
+        color: var(--wt-color-text-muted);
+      }
+      .choice-error,
+      [data-split-refusal] {
+        color: var(--wt-color-danger);
       }
       p {
         margin: 0;
@@ -58,17 +90,11 @@ export class TillSplitJoinedDialog extends LitElement {
   @property({ attribute: false }) joined!: TableState;
   @property({ attribute: false }) parts: TableState[] = [];
   @property() name = "";
-  /** Whether the tables left would need their seats, given their ids. */
-  @property({ attribute: false }) asksSeats: (staying: readonly string[]) => boolean = (staying) =>
-    staying.length >= 2;
   /** In a group's window, where the guests go for the tables ticked, one name per party. */
   @property({ attribute: false }) guestsMoveTo: (ticked: readonly string[]) => string[] = () => [];
   /** In a group's window, whether the tables ticked hold every table some party holds. */
   @property({ attribute: false }) strandsGuests: (ticked: readonly string[]) => boolean = () =>
     false;
-  /** Asks the seats while two or more tables are left, as when the server refused a split for want
-   * of them. */
-  @property({ type: Boolean }) seatsRequired = false;
   @property({ type: Boolean }) busy = false;
   @property({ attribute: false }) refusal: { code: string; field?: string } | null = null;
 
@@ -77,21 +103,37 @@ export class TillSplitJoinedDialog extends LitElement {
   @state() private attempted = false;
   @state() private refusalDismissed = false;
   @state() private active = true;
+  @state() private seatStep = false;
   #scope?: DraftScope<Draft>;
   #leave?: LeaveCoordinator;
   #baseline?: Draft;
   #seatsEdited = false;
-  readonly #beforeClose = async (reason: LeaveReason): Promise<boolean> =>
-    !this.busy &&
-    (await this.#leave!.request({ scopes: [this], reason, proceed() {} })) === "proceeded";
 
   override connectedCallback(): void {
     super.connectedCallback();
     this.requestUpdate();
   }
 
-  override willUpdate(changed: PropertyValues): void {
-    if (changed.has("refusal")) this.refusalDismissed = false;
+  override willUpdate(changed: PropertyValues<this>): void {
+    if (
+      this.seatStep &&
+      changed.has("parts") &&
+      changed
+        .get("parts")
+        ?.some(
+          (part, index, parts) =>
+            parts.length !== this.parts.length || part.id !== this.parts[index]?.id,
+        )
+    ) {
+      this.seatStep = false;
+      this.chosen = [];
+      this.#seatsEdited = false;
+      this.attempted = false;
+    }
+    if (changed.has("refusal")) {
+      this.refusalDismissed = false;
+      if (this.refusal?.field === "partIds") this.seatStep = false;
+    }
     if (!this.isConnected || !this.active) return;
     if (!this.#seatsEdited)
       this.seats = String(totalSeats(this.#left().map((part) => part.today?.seats ?? null)) ?? "");
@@ -99,7 +141,7 @@ export class TillSplitJoinedDialog extends LitElement {
     this.#baseline ??= { chosen: [], seats: this.seats };
     const { coordinator, scope } = draftScopeFor<Draft>(this, {
       id: this,
-      current: () => ({ chosen: this.#chosen(), seats: this.seats }),
+      current: () => ({ chosen: this.#picked(), seats: this.seats }),
       snapshot: (value) => ({ chosen: [...value.chosen], seats: value.seats }),
       equal: (a, b) => {
         const [x, y] = [seatsFrom(a.seats), seatsFrom(b.seats)];
@@ -126,13 +168,30 @@ export class TillSplitJoinedDialog extends LitElement {
   /** Marks the current choice saved, so the holder can close the window without the leave question. */
   commit(): void {
     if (!this.isConnected || !this.active) return;
-    this.#baseline = { chosen: this.#chosen(), seats: this.seats };
+    this.#baseline = { chosen: this.#picked(), seats: this.seats };
     this.#scope?.commit(this.#baseline);
   }
 
   /** The chosen parts that are still parts, in the order the parts are given. */
-  #chosen(): string[] {
+  #picked(): string[] {
     return this.parts.map((part) => part.id).filter((id) => this.chosen.includes(id));
+  }
+
+  #choiceKind(): "empty-pair" | "keep" | "remove" {
+    const [first, second] = this.parts;
+    if (this.parts.length !== 2 || !first || !second) return "remove";
+    if (first.party === null && second.party === null && this.joined.party === null)
+      return "empty-pair";
+    if (first.party !== null && first.party.id === second.party?.id) return "keep";
+    return "remove";
+  }
+
+  #chosen(): string[] {
+    return this.#choiceKind() === "empty-pair" ? [this.parts[1]!.id] : this.#picked();
+  }
+
+  #ready(): boolean {
+    return this.#chosen().length > 0;
   }
 
   #left(): TableState[] {
@@ -140,35 +199,36 @@ export class TillSplitJoinedDialog extends LitElement {
     return this.parts.filter((part) => !chosen.includes(part.id));
   }
 
-  #asksSeats(): boolean {
-    const left = this.#left().map((part) => part.id);
-    return (this.seatsRequired && left.length >= 2) || this.asksSeats(left);
-  }
-
   #partsError(): string {
     if (!this.attempted) return "";
-    if (this.#chosen().length === 0) return t("floor.split_none");
     if (this.#left().length === 0) return t("floor.split_all");
     if (this.strandsGuests(this.#chosen())) return t("floor.split_strands");
     return "";
   }
 
   #seatsError(): string {
-    if (!this.attempted || !this.#asksSeats() || seatsFrom(this.seats) !== null) return "";
+    if (!this.attempted || !this.seatStep || seatsFrom(this.seats) !== null) return "";
     return this.seats.trim() === "" ? t("floor.seats_missing") : t("floor.seats_invalid");
   }
 
   /** A refusal naming a field not shown goes to the foot, so it is never silent. */
   #shownRefusal(): { code: string; field?: string } | null {
     if (this.refusal === null || this.refusalDismissed) return null;
-    if (this.refusal.field === "seats" && !this.#asksSeats()) return { code: this.refusal.code };
+    if (this.refusal.field === "partIds" && this.#choiceKind() === "empty-pair")
+      return { code: this.refusal.code };
+    if (this.refusal.field === "seats" && !this.seatStep) return { code: this.refusal.code };
     return this.refusal;
   }
 
-  #onChoose(event: CustomEvent<{ values: string[] }>): void {
-    event.stopPropagation();
-    if (!this.isConnected || !this.active || this.busy) return;
-    this.chosen = [...event.detail.values];
+  #onChoose(event: Event): void {
+    const input = event.currentTarget as HTMLInputElement;
+    if (!this.isConnected || !this.active || this.busy || input.disabled) return;
+    this.chosen =
+      input.type === "radio"
+        ? this.parts.filter((part) => part.id !== input.value).map((part) => part.id)
+        : input.checked
+          ? [...this.#picked(), input.value]
+          : this.#picked().filter((id) => id !== input.value);
     if (!this.#seatsEdited)
       this.seats = String(totalSeats(this.#left().map((part) => part.today?.seats ?? null)) ?? "");
     if (this.#shownRefusal()?.field === "partIds") this.refusalDismissed = true;
@@ -186,18 +246,22 @@ export class TillSplitJoinedDialog extends LitElement {
 
   async #confirm(): Promise<void> {
     if (!this.isConnected || !this.active || this.busy) return;
-    if (saveActionState(this.#scope).unchanged) return;
+    if (!this.#ready()) return;
     this.attempted = true;
     this.refusalDismissed = true;
     if (this.#partsError() !== "" || this.#seatsError() !== "") {
       await focusFirstInvalid(this.shadowRoot!);
       return;
     }
+    if (!this.seatStep && this.#left().length >= 2) {
+      await this.#showSeats(true);
+      return;
+    }
     this.dispatchEvent(
       new CustomEvent<SplitJoinedDetail>("split-joined-confirm", {
         detail: {
           partIds: this.#chosen(),
-          seats: this.#asksSeats() ? seatsFrom(this.seats) : null,
+          seats: this.seatStep ? seatsFrom(this.seats) : null,
         },
         bubbles: true,
         composed: true,
@@ -205,18 +269,82 @@ export class TillSplitJoinedDialog extends LitElement {
     );
   }
 
-  #cancel(): void {
+  async #showSeats(show: boolean): Promise<void> {
     if (!this.isConnected || !this.active || this.busy) return;
-    void this.shadowRoot!.querySelector<WtDialog>("wt-dialog")!.requestClose("cancel");
+    this.seatStep = show;
+    this.attempted = false;
+    await this.updateComplete;
+    this.renderRoot.querySelector<HTMLElement>("[slot=heading]")?.focus();
   }
 
-  #closed(event: Event): void {
-    event.stopPropagation();
-    if (event.target !== event.currentTarget || !this.isConnected || !this.active) return;
+  async #cancel(reason: "cancel" | "escape" | "backdrop" | "swipe"): Promise<void> {
+    if (!this.isConnected || !this.active || this.busy) return;
+    const leaveReason = reason === "swipe" ? "cancel" : reason;
+    if (
+      this.#leave &&
+      (await this.#leave.request({ scopes: [this], reason: leaveReason, proceed() {} })) !==
+        "proceeded"
+    )
+      return;
+    if (!this.isConnected || !this.active) return;
     this.active = false;
     this.#scope?.dispose();
     this.#scope = undefined;
     this.dispatchEvent(new CustomEvent("split-joined-cancel", { bubbles: true, composed: true }));
+  }
+
+  #choices(message: string) {
+    const kind = this.#choiceKind();
+    if (kind === "empty-pair") return nothing;
+    const keep = kind === "keep";
+    const picked = this.#picked();
+    return html`<fieldset
+      aria-describedby=${message ? "split-parts-error" : nothing}
+      aria-invalid=${message ? "true" : nothing}
+    >
+      <legend>${t(keep ? "floor.split_keep" : "floor.split_parts")}</legend>
+      ${this.parts.map((part) => {
+        const selected = picked.includes(part.id);
+        const seats = part.today?.seats ?? null;
+        return html`<label>
+          ${
+            keep
+              ? html`<input
+                  name="split-off"
+                  type="radio"
+                  value=${part.id}
+                  .checked=${live(picked.length > 0 && !selected)}
+                  ?disabled=${this.busy}
+                  @change=${(event: Event) => this.#onChoose(event)}
+                />`
+              : html`<input
+                  name="split-off"
+                  type="checkbox"
+                  value=${part.id}
+                  .checked=${live(selected)}
+                  ?disabled=${this.busy || (!selected && picked.length === this.parts.length - 1)}
+                  @change=${(event: Event) => this.#onChoose(event)}
+                />`
+          }
+          <span
+            >${shownName(part)}
+            ${seats === null ? nothing : html`<small class="choice-seats"> · ${countText(seats, "floor.seats", "floor.seats_one")}</small>`}
+          </span>
+        </label>`;
+      })}
+      ${message ? html`<p class="choice-error" id="split-parts-error" role="alert">${message}</p>` : nothing}
+    </fieldset>`;
+  }
+
+  #heading(): string {
+    if (this.seatStep)
+      return fill(t("floor.split_seats_at"), { table: this.#left().map(shownName).join(" + ") });
+    if (this.#choiceKind() === "empty-pair")
+      return fill(t("floor.split_pair"), {
+        first: shownName(this.parts[0]!),
+        second: shownName(this.parts[1]!),
+      });
+    return fill(t("floor.split_title"), { table: this.name });
   }
 
   override render() {
@@ -228,90 +356,74 @@ export class TillSplitJoinedDialog extends LitElement {
     const seatsMessage = seatsError || (refusal?.field === "seats" ? refusalText : "");
     const invalid = partsError !== "" || seatsError !== "";
     const footError = refusal?.field === "partIds" || refusal?.field === "seats" ? "" : refusalText;
-    const actionState = saveActionState(this.#scope);
-    const guestsMove = this.guestsMoveTo(this.#chosen());
-    const heading = (key: "floor.split_title" | "floor.seats_title") =>
-      t(key).replace("{table}", () => this.name);
-    return html`<wt-dialog
+    const ready = this.#ready();
+    const guestsMove = this.#choiceKind() === "remove" ? this.guestsMoveTo(this.#chosen()) : [];
+    const heading = this.#heading();
+    return html`<wt-step-sheet
       ${trackDialog()}
+      modal
+      centered
       .open=${this.active}
-      .beforeClose=${this.#leave ? this.#beforeClose : () => Promise.resolve(!this.busy)}
-      .heading=${heading("floor.split_title")}
-      @wt-close=${(event: Event) => this.#closed(event)}
+      .busy=${this.busy}
+      .backLabel=${this.seatStep ? t("action.back") : ""}
+      aria-label=${heading}
+      @wt-step-sheet-back=${() => void this.#showSeats(false)}
+      @wt-step-sheet-dismiss=${(
+        event: CustomEvent<{ reason: "escape" | "backdrop" | "swipe" }>,
+      ) => {
+        event.stopPropagation();
+        void this.#cancel(event.detail.reason);
+      }}
     >
+      <h2 tabindex="-1" slot="heading">${heading}</h2>
       <div class="fields">
-        <wt-combobox
-          name="split-off"
-          required
-          multiple
-          search="never"
-          label=${t("floor.split_parts")}
-          .options=${this.parts.map((part) => {
-            const seats = part.today?.seats ?? null;
-            return seats === null
-              ? { value: part.id, label: shownName(part) }
-              : {
-                  value: part.id,
-                  label: shownName(part),
-                  description: countText(seats, "floor.seats", "floor.seats_one"),
-                };
-          })}
-          .values=${this.#chosen()}
-          .disabled=${this.busy}
-          .error=${partsMessage}
-          @wt-change=${(event: CustomEvent<{ values: string[] }>) => this.#onChoose(event)}
-        ></wt-combobox>
         ${
-          this.#asksSeats()
-            ? html`<wt-count-row
-                name="seats"
-                required
-                .min=${1}
-                .max=${SEATS_MAX}
-                .label=${t("floor.seats_staying")}
-                .requiredLabel=${t("form.required")}
-                .decreaseLabel=${decreaseLabel}
-                .increaseLabel=${increaseLabel}
-                .value=${live(countOf(this.seats))}
-                .disabled=${this.busy}
-                .error=${seatsMessage}
-                @wt-count-change=${(event: CustomEvent<{ value: number | null }>) =>
-                  this.#onSeats(event)}
-              ></wt-count-row>`
-            : nothing
+          this.seatStep
+            ? floorSeatCount({
+                value: this.seats,
+                error: seatsMessage,
+                disabled: this.busy,
+                guestCount: knownGuestCount(this.#left().map((part) => part.party)),
+                onChange: (event) => this.#onSeats(event),
+              })
+            : this.#choices(partsMessage)
         }
         ${
-          this.joined.nextReservation === null
+          this.seatStep || this.joined.nextReservation === null
             ? nothing
             : html`<p data-reserved>${t("floor.reserved")} ${this.joined.nextReservation.time}</p>`
         }
-        ${guestsMove.map(
-          (to) =>
-            html`<p data-guests-move>
-              ${t("floor.split_guests_move").replace("{table}", () => to)}
-            </p>`,
-        )}
-        <wt-form-actions .error=${footError}>
+        ${
+          !this.seatStep
+            ? guestsMove.map(
+                (to) =>
+                  html`<p data-guests-move>
+                    ${t("floor.split_guests_move").replace("{table}", () => to)}
+                  </p>`,
+              )
+            : nothing
+        }
+        ${footError ? html`<p data-split-refusal role="alert">${footError}</p>` : nothing}
+        <wt-foot-button-bar layout="row">
           <wt-button
-            slot="cancel"
             data-split-cancel
             variant="secondary"
             ?disabled=${this.busy}
-            @click=${() => this.#cancel()}
+            @click=${() => void this.#cancel("cancel")}
           >
             ${t("action.cancel")}
           </wt-button>
           <wt-button
             data-split-action
-            variant=${actionState.variant}
-            ?disabled=${this.busy || actionState.unchanged || invalid}
+            variant=${ready ? "primary" : "secondary"}
+            ?disabled=${this.busy || !ready || invalid}
             @click=${() => void this.#confirm()}
           >
             ${t("floor.split")}
           </wt-button>
-        </wt-form-actions>
+        </wt-foot-button-bar>
       </div>
-    </wt-dialog>`;
+    </wt-step-sheet>`;
   }
 }
 

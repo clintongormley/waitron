@@ -7,6 +7,7 @@ import { setLocale, t } from "../i18n/t.js";
 import type { TableState, TableToday } from "../api/floor-api.js";
 import "./split-joined-dialog.js";
 import type { SplitJoinedDetail, TillSplitJoinedDialog } from "./split-joined-dialog.js";
+import { chooseSplitParts as choose, splitChoices } from "./split-joined-dialog.test-helpers.js";
 
 function today(seats: number, over: Partial<TableToday> = {}): TableToday {
   return {
@@ -77,16 +78,8 @@ async function mount(props: Partial<SplitJoinedLeaveApp> = {}) {
   const { el: app } = await mountWidget<SplitJoinedLeaveApp>("split-joined-leave-test-app", props);
   const form = app.shadowRoot!.querySelector<TillSplitJoinedDialog>("till-split-joined-dialog")!;
   await form.updateComplete;
-  await form.shadowRoot!.querySelector("wt-dialog")!.updateComplete;
+  await form.shadowRoot!.querySelector("wt-step-sheet")!.updateComplete;
   return { app, form };
-}
-async function choose(form: TillSplitJoinedDialog, values: string[]) {
-  form
-    .shadowRoot!.querySelector("wt-combobox")!
-    .dispatchEvent(
-      new CustomEvent("wt-change", { detail: { values }, bubbles: true, composed: true }),
-    );
-  await form.updateComplete;
 }
 function cancel(form: TillSplitJoinedDialog) {
   form.shadowRoot!.querySelector<HTMLElement>("[data-split-cancel]")!.click();
@@ -113,7 +106,11 @@ it("closing with a choice asks first", async () => {
   expect(q.open).toBe(true);
   q.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
   await expect.poll(() => q.open).toBe(false);
-  expect(form.shadowRoot!.querySelector("wt-combobox")!.values).toEqual(["c4", "c5"]);
+  expect(
+    splitChoices(form)
+      .filter((choice) => choice.checked)
+      .map((choice) => choice.value),
+  ).toEqual(["c4", "c5"]);
   expect(app.closes).toBe(0);
   await userEvent.keyboard("{Escape}");
   await question(app);
@@ -150,7 +147,11 @@ it("after commit() nothing is left unsaved", async () => {
 it("closing a group's window with a table ticked asks first", async () => {
   const bar = table("bar", "Bar", today(4, { joinId: "g" }));
   const c3 = table("c3", "Counter 3", today(2, { joinId: "g" }));
-  const { app, form } = await mount({ joined: bar, parts: [bar, c3], name: "Bar+Counter 3" });
+  const { app, form } = await mount({
+    joined: bar,
+    parts: [bar, c3, parts[1]!],
+    name: "Bar+Counter 3+Counter 4",
+  });
   await choose(form, ["bar"]);
   expect(unload()).toBe(true);
   await userEvent.keyboard("{Escape}");

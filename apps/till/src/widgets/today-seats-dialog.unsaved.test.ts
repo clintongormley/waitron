@@ -38,7 +38,7 @@ async function mount(props: Partial<TodaySeatsLeaveApp> = {}) {
   const { el: app } = await mountWidget<TodaySeatsLeaveApp>("today-seats-leave-test-app", props);
   const form = app.shadowRoot!.querySelector("till-today-seats-dialog")!;
   await form.updateComplete;
-  await form.shadowRoot!.querySelector("wt-dialog")!.updateComplete;
+  await form.shadowRoot!.querySelector("wt-step-sheet")!.updateComplete;
   return { app, form };
 }
 async function fill(form: TillTodaySeatsDialog, value: number) {
@@ -79,7 +79,7 @@ it("leaving with a changed number asks first", async () => {
   await question(app);
   q.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
   await expect.poll(() => app.closes).toBe(1);
-  expect(form.shadowRoot!.querySelector("wt-dialog")!.open).toBe(false);
+  expect(form.shadowRoot!.querySelector("wt-step-sheet")!.open).toBe(false);
   expect(app.submitted).toEqual([]);
   expect(unload()).toBe(false);
 });
