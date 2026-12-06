@@ -1,4 +1,5 @@
-import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
+import { LitElement, html, nothing, type PropertyValues, type TemplateResult } from "lit";
+import { adjustmentDialogStyles } from "./adjustment-dialog-styles.js";
 import { live } from "lit/directives/live.js";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, focusFirstInvalid, submitOnEnter, leaveCoordinatorFor } from "@waitron/ui";
@@ -118,93 +119,7 @@ const TYPED_AMOUNT = /^\d{1,9}(\.\d{1,2})?$/;
 
 @customElement("till-adjustment-dialog")
 export class TillAdjustmentDialog extends LitElement {
-  static override styles = [
-    baseStyles,
-    choiceRowStyles,
-    formMessageStyles,
-    css`
-      .body {
-        display: flex;
-        flex-direction: column;
-        gap: var(--wt-space-4);
-      }
-
-      wt-full-screen-panel .body {
-        padding: var(--wt-space-3);
-      }
-
-      wt-full-screen-panel .choice legend,
-      wt-segmented-control::part(label) {
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
-        font-weight: var(--wt-font-weight-bold);
-        letter-spacing: var(--wt-letter-spacing-caps);
-        text-transform: uppercase;
-      }
-
-      wt-segmented-control {
-        max-inline-size: none;
-      }
-
-      wt-segmented-control::part(button) {
-        font-size: var(--wt-font-size-md);
-      }
-
-      .reason-tiles {
-        display: grid;
-        gap: var(--wt-space-2);
-      }
-
-      wt-foot-button-bar {
-        --wt-foot-padding-inline: var(--wt-space-3);
-      }
-
-      .form-message {
-        padding-inline: var(--wt-space-3);
-      }
-
-      .scope {
-        margin: 0;
-        font-weight: var(--wt-font-weight-bold);
-        overflow-wrap: anywhere;
-      }
-
-      .lead,
-      .detail {
-        margin: 0;
-      }
-
-      .detail {
-        color: var(--wt-color-text-muted);
-        overflow-wrap: anywhere;
-      }
-
-      .required,
-      .field-error {
-        color: var(--wt-color-danger);
-      }
-
-      .required {
-        margin-inline-start: var(--wt-space-1);
-      }
-
-      .field-error {
-        margin: var(--wt-space-1) 0 0;
-        font-size: var(--wt-font-size-sm);
-      }
-
-      .takes-off {
-        margin: 0;
-        font-size: var(--wt-font-size-lg);
-        font-weight: var(--wt-font-weight-bold);
-      }
-
-      .approval {
-        margin: 0;
-        font-weight: var(--wt-font-weight-bold);
-      }
-    `,
-  ];
+  static override styles = [baseStyles, choiceRowStyles, formMessageStyles, adjustmentDialogStyles];
 
   /** `comp` opens the Discount window on a dish or extra; `discount` comps the whole bill; `cancel`
    * cancels a dish or extra. */

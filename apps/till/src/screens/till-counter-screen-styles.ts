@@ -5,7 +5,7 @@ import { tableMenuSheetStyles } from "./table-menu-sheet.js";
 import { LANDSCAPE_PHONE } from "../widgets/chooser-styles.js";
 import { customItemTileStyles } from "../widgets/menu-tiles.js";
 import { draftSlotStyles } from "../widgets/draft-row-open.js";
-import { orderColumnShared } from "./order-columns.js";
+import { orderColumnShared } from "./order-column-styles.js";
 import { receiptStatusStyles } from "../widgets/service-period.js";
 
 export const counterScreenStyles = [

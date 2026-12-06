@@ -3,12 +3,12 @@ import "@waitron/ui/src/components/wt-lozenge.js";
 import {
   floorOtherZone,
   pendingFloorControls,
-  floorScreenLayoutStyles,
   floorZoneControls,
   floorZoneMarks,
   type ZoneJob,
   type FloorChooserActions,
 } from "../widgets/floor-bar.js";
+import { floorScreenLayoutStyles } from "../widgets/floor-bar-styles.js";
 import { TILL_LIVE_TYPES, type TillLiveConnection } from "../api/live-connection.js";
 import { liveGate } from "../state/live-gate.js";
 import { watchCounterOrders, type CounterReadyZone } from "../state/counter-ready.js";

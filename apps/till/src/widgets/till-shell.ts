@@ -22,7 +22,6 @@ import { currentLocale, t } from "../i18n/t.js";
 import type { TillFloorScreen } from "../screens/till-floor-screen.js";
 import {
   drillControls,
-  floorBarStyles,
   floorBarTable,
   floorControls,
   floorHoursRows,
@@ -36,6 +35,7 @@ import {
   type CounterFloorContext,
   type FloorKitchenRow,
 } from "./floor-bar.js";
+import { floorBarStyles } from "./floor-bar-styles.js";
 import { floorMoreLayers } from "./floor-menu-layers.js";
 import { floorClockStyles, floorOperatorLine, floorShiftActions } from "./floor-clock-controls.js";
 import { type HelpKey, helpBadgeLabel, helpText } from "../i18n/help-strings.js";

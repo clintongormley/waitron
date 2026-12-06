@@ -1,5 +1,29 @@
 import { css, unsafeCSS } from "lit";
-import { visuallyHiddenStyles } from "@waitron/ui";
+import { visuallyHiddenStyles, floorChipStyles, formMessageStyles, baseStyles } from "@waitron/ui";
+import { flagChoiceStyles } from "../widgets/flag-choice.js";
+import { dishDetailsWindowStyles } from "../widgets/dish-details-window-styles.js";
+import { tableOrderLoadingStyles } from "./table-order-loading.js";
+import { tableSetMenuViewStyles } from "./table-set-menu-views.js";
+import { tableMenuSheetStyles } from "./table-menu-sheet.js";
+import { allergyMarkStyles } from "../widgets/party-allergy-mark.js";
+import { nutritionIconStyles } from "../widgets/nutrition-icons.js";
+import { tableServicePeriodStyles } from "../widgets/service-period.js";
+import { tableActionPanelStyles } from "./table-action-panel.js";
+import { draftSlotStyles } from "../widgets/draft-row-open.js";
+import { draftSelectingStyles } from "./draft-selecting.js";
+import { draftMoveStyles } from "./draft-move.js";
+import { draftNewCourseStyles } from "./draft-lift.js";
+import { tableTargetStyles } from "../widgets/table-targets.js";
+import { priceWasStyles } from "../widgets/price-was.js";
+import { orderLayoutStyles } from "./table-order-layout.js";
+import { undoBarStyles } from "./draft-undo.js";
+import { draftCourseHeadingStyles } from "./draft-course-heading.js";
+import { guestsStepperStyles } from "../widgets/guest-count.js";
+import { billControlStyles } from "./table-bill-controls.js";
+import { orderFootStyles } from "../widgets/order-foot.js";
+import { tablePartyMenuStyles } from "./table-party-menu.js";
+import { billMoneyNoticeStyles } from "./bill-money-notice.js";
+import { orderColumnStyles } from "./order-column-styles.js";
 import { PHONE_WIDTH } from "../widgets/chooser-styles.js";
 
 export const tableOrderDetailStyles = css`
@@ -481,3 +505,35 @@ export const tableOrderScreenStyles = css`
     scroll-margin-block-end: calc(var(--order-dock-size, 0px) + var(--wt-space-1));
   }
 `;
+
+export const tableOrderStyleSheets = [
+  orderLayoutStyles,
+  undoBarStyles,
+  orderFootStyles,
+  priceWasStyles,
+  billControlStyles,
+  tableSetMenuViewStyles,
+  tablePartyMenuStyles,
+  tableActionPanelStyles,
+  billMoneyNoticeStyles,
+  ...tableOrderLoadingStyles,
+  guestsStepperStyles,
+  formMessageStyles,
+  flagChoiceStyles,
+  dishDetailsWindowStyles,
+  floorChipStyles,
+  draftSlotStyles,
+  draftNewCourseStyles,
+  draftMoveStyles,
+  draftCourseHeadingStyles,
+  tableOrderDetailStyles,
+  baseStyles,
+  nutritionIconStyles,
+  allergyMarkStyles,
+  tableServicePeriodStyles,
+  tableMenuSheetStyles,
+  tableTargetStyles,
+  tableOrderScreenStyles,
+  orderColumnStyles,
+  draftSelectingStyles,
+];

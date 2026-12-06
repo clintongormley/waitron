@@ -1,7 +1,8 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { cardFrameStyles, type FloorMapTable, type ZoneTab } from "@waitron/ui";
-import { floorZoneMarkStyles, zoneMark, type ZoneJob } from "../widgets/floor-bar.js";
+import { zoneMark, type ZoneJob } from "../widgets/floor-bar.js";
+import { floorZoneMarkStyles } from "../widgets/floor-bar-styles.js";
 
 export interface OverviewRoom extends ZoneTab {
   tables: FloorMapTable[];
