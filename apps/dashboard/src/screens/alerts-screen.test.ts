@@ -307,8 +307,8 @@ describe("dashboard-alerts-screen", () => {
       rows(el, "open-alerts-table")[0]!.querySelector<HTMLElement>("[data-test=alert-handle]")!,
     );
     await flush(el);
-    expect(el.shadowRoot!.querySelector("[data-test=alerts-error]")!.textContent).toContain(
-      "This alert no longer exists",
+    expect(el.shadowRoot!.querySelector("[data-test=alerts-error]")!.textContent).toBe(
+      "This alert no longer exists.",
     );
     expect(rows(el, "open-alerts-table")).toHaveLength(2);
   });

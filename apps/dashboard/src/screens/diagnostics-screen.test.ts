@@ -565,6 +565,7 @@ it("sends one decision when the button is pressed twice before the screen redraw
 });
 
 it("keeps the draft and says the decision failed when the server refuses it", async () => {
+  setLocale("en-GB");
   const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", {
     api: stubApi({
       getProblemDescriptions: async () => [DRAFT],
@@ -576,7 +577,7 @@ it("keeps the draft and says the decision failed when the server refuses it", as
   await userEvent.click(q(el, '[data-description-decision="discard"]')!);
   await expect
     .poll(() => q(el, ".error[role=alert]")?.textContent)
-    .toBe(t("problem_report.review_failed"));
+    .toBe("Request unsuccessful, please try again.");
   expect(q(el, "[data-problem-description]")?.textContent).toContain("Printer jammed");
 });
 

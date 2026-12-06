@@ -55,7 +55,7 @@ export const catalanPrinters = {
   "printers.list_shown_first_one": "Apareix primer.",
   "printers.list_show_attention": "Mostra només aquestes",
   "printers.enable": "Activa",
-  "printers.add_again_hint": "Torna a afegir aquesta impressora per fer-la servir.",
+  "printers.add_again_hint": "Aquesta impressora està desactivada a Waitron.",
   "printers.used_by": "On es fa servir",
   "printers.used_by_stations": "Estacions de preparació",
   "printers.used_by_departments": "Departaments",
@@ -491,7 +491,7 @@ export const valencianPrinters = {
   "printers.list_show_attention": "Mostra només estes",
   "printers.add_agent": "Afig un agent",
   "printers.open": "Obri",
-  "printers.add_again_hint": "Torna a afegir esta impressora per a usar-la.",
+  "printers.add_again_hint": "Esta impressora està desactivada a Waitron.",
   "printers.used_by": "On s’usa",
   "printers.used_by_nothing":
     "Encara no hi ha cap perfil de dispositiu ni cap estació de preparació que use esta impressora.",

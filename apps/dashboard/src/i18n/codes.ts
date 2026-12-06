@@ -2629,8 +2629,8 @@ export const CODE_MESSAGES: Readonly<
     es: "Este servidor tiene un traspaso sin terminar que un cambio de emergencia no puede sustituir.",
   },
   "alert.not_found": {
-    en: "This alert no longer exists. Refresh the list.",
-    es: "Este aviso ya no existe. Actualiza la lista.",
+    en: "This alert no longer exists.",
+    es: "Este aviso ya no existe.",
   },
   "fiscal.not_filing": {
     en: "This box does not send records to the tax agency.",
