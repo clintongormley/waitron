@@ -487,9 +487,7 @@ describe("attendance correction time and reason", () => {
     el.error = "The record changed.";
     await el.updateComplete;
     expect((field(el, "attendanceReason") as unknown as { error: string }).error).toContain("500");
-    expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe(
-      "The record changed.",
-    );
+    expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("The record changed.");
     expect(save(el).hasAttribute("disabled")).toBe(true);
     await fill(el, "attendanceReason", "Late close");
     expect(save(el).hasAttribute("disabled")).toBe(false);
