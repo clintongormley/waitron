@@ -1263,8 +1263,8 @@ export const CODE_MESSAGES: Readonly<
       "El perfil d’este dispositiu no inclou esta estació. Tria’n una de les que inclou",
   },
   "device_profile.access_invalid": {
-    en: "Something this profile names is no longer available.",
-    es: "Algo que nombra este perfil ya no está disponible.",
+    en: "Something this profile uses is no longer available.",
+    es: "Algo que usa este perfil ya no está disponible.",
     "ca-ES": "Alguna opció d’aquest perfil ja no està disponible.",
     "ca-ES-valencia": "Alguna opció d’este perfil ja no està disponible.",
   },

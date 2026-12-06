@@ -10675,7 +10675,7 @@ export const es: Record<StringKey, string> = {
   "box_status.clock.admin.set.refused.pending_step":
     "El servidor aún no ha terminado de guardar su último cambio de hora.",
   "box_status.clock.admin.set.refused.same_machine":
-    "Esta pantalla es el propio servidor, así que su hora es la del servidor.",
+    "Esta pantalla es la del propio servidor, así que su reloj es el del servidor.",
   "box_status.clock.admin.set.refused.not_stopped":
     "El reloj del servidor ya no necesita ponerse en hora.",
   "box_status.clock.admin.set.refused.stopped":
