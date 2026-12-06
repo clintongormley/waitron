@@ -312,6 +312,55 @@ describe("a manager's direct edit of an unfinished shift", () => {
       [{ target: { entryId: "time-0" }, at: "2026-01-05T07:30:00.000Z", offsetMinutes: 60 }],
     ]);
   });
+
+  async function edit(el: AttendanceCorrectionDialog, name: string, value: string) {
+    field(el, name).dispatchEvent(
+      new CustomEvent("wt-change", { detail: { value }, bubbles: true }),
+    );
+    await el.updateComplete;
+  }
+  const error = (el: AttendanceCorrectionDialog, name: string) =>
+    (field(el, name) as HTMLElementTagNameMap["wt-input"]).error;
+  const total = (el: AttendanceCorrectionDialog) =>
+    el.shadowRoot!.querySelector(".spoken-total")!.textContent;
+
+  it("still refuses a break out of order or before the clock-in while the clock-out is blank", async () => {
+    const { el } = await mount({ managerDay: { name: "Javier", view: openShift(true) } });
+    const sent = watch(el);
+    await page
+      .getByRole("group", { name: "Shift 2", exact: true })
+      .getByRole("button", { name: "Add a break" })
+      .click();
+    await edit(el, "attendanceTime3", "12:30");
+    await edit(el, "attendanceTime4", "12:00");
+    await fill(el, "attendanceReason", "Add the missed break");
+    await userEvent.click(save(el));
+    expect(error(el, "attendanceTime4")).toBe("End the break after it starts.");
+    expect(total(el)).not.toContain("Worked would be");
+    await edit(el, "attendanceDate3", "2026-01-05");
+    await edit(el, "attendanceTime4", "13:30");
+    await edit(el, "attendanceDate4", "2026-01-05");
+    expect(error(el, "attendanceTime3")).toBe("Keep the break inside its shift.");
+    expect(total(el)).not.toContain("Worked would be");
+    expect(sent).toEqual([]);
+  });
+
+  it.each([
+    ["inside", "10:00", "attendanceTime2"],
+    ["before", "07:00", "attendanceTime0"],
+  ])(
+    "still refuses an open shift's clock-in moved %s a finished shift",
+    async (_, time, refused) => {
+      const { el } = await mount({ managerDay: { name: "Javier", view: openShift(true) } });
+      const sent = watch(el);
+      await edit(el, "attendanceTime2", time);
+      await fill(el, "attendanceReason", "Started earlier");
+      await userEvent.click(save(el));
+      expect(error(el, refused)).toBe("This shift overlaps another shift.");
+      expect(total(el)).not.toContain("Worked would be");
+      expect(sent).toEqual([]);
+    },
+  );
 });
 
 describe("attendance correction time and reason", () => {

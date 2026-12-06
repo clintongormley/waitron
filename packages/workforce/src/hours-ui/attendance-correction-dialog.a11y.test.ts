@@ -5,9 +5,16 @@ import { hoursDay } from "../../test/hours-view-fixtures.js";
 import type { AttendanceCorrectionDialog } from "./attendance-correction-dialog.js";
 import "./attendance-correction-dialog.js";
 afterEach(cleanup);
+function openShift() {
+  const day = hoursDay();
+  const row = day.record.entries[0]!;
+  const entry = { ...row.entry, entryKind: "in" as const, eventAt: "2026-10-14T07:00:00.000Z" };
+  day.record.entries = [{ ...row, entry }];
+  return day;
+}
 describe.each(["light", "dark"] as const)("attendance correction in %s", (theme) => {
   it.each(["en-GB", "es-ES"])(
-    "original, missing pair, disagreement, busy and refused in %s",
+    "original, missing pair, disagreement, open shift, busy and refused in %s",
     async (locale) => {
       for (const props of [
         {
@@ -31,6 +38,7 @@ describe.each(["light", "dark"] as const)("attendance correction in %s", (theme)
           initialChanges: [{ target: { missingKind: "out" as const }, at: "", offsetMinutes: 0 }],
         },
         { dashboard: true, workerDay: hoursDay() },
+        { dashboard: true, managerDay: { name: "Ana", view: openShift() } },
         {
           busy: true,
           initialChanges: [{ target: { missingKind: "in" as const }, at: "", offsetMinutes: 0 }],
@@ -54,6 +62,13 @@ describe.each(["light", "dark"] as const)("attendance correction in %s", (theme)
         await el.updateComplete;
         await el.shadowRoot!.querySelector("wt-dialog")!.updateComplete;
         expect(el.shadowRoot!.querySelector("wt-textarea")).not.toBeNull();
+        if ("managerDay" in props) {
+          const times =
+            el.shadowRoot!.querySelectorAll<HTMLElementTagNameMap["wt-input"]>(
+              'wt-input[type="time"]',
+            );
+          expect([...times].map(({ value }) => value)).toEqual(["09:00", ""]);
+        }
         await expectNoA11yViolations(host);
         host.remove();
       }

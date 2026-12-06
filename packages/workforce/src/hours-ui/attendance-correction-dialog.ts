@@ -259,10 +259,9 @@ export class AttendanceCorrectionDialog extends LitElement {
     for (const indices of this.#shifts().values()) {
       const inIndex = indices.find((index) => rows[index]!.kind === "in");
       const outIndex = indices.find((index) => rows[index]!.kind === "out");
-      if (inIndex === undefined || outIndex === undefined || this.#skipped(rows[outIndex]!))
-        continue;
+      if (inIndex === undefined || outIndex === undefined) continue;
       const start = instants[inIndex]!;
-      const end = instants[outIndex]!;
+      const end = this.#skipped(rows[outIndex]!) ? Infinity : instants[outIndex]!;
       if (end <= start) {
         errors[outIndex]!.time = this.#t("attendance.time_order");
         continue;
