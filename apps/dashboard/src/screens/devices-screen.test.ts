@@ -4327,7 +4327,10 @@ describe("add a device", () => {
       await toSettings(el);
       const modal = q(el, "[data-test=pair-modal]")!;
       const body = modal.shadowRoot!.querySelector(".body")!;
+      const dialog = modal.shadowRoot!.querySelector("dialog")!;
       const last = q(el, "[data-test=pair-profile] label:last-of-type")!;
+      expect(dialog.getBoundingClientRect().bottom).toBeLessThanOrEqual(860);
+      expect(body.scrollHeight).toBeLessThanOrEqual(body.clientHeight);
       expect(last.getBoundingClientRect().bottom).toBeLessThanOrEqual(
         body.getBoundingClientRect().bottom,
       );
@@ -4815,6 +4818,7 @@ describe("add a device", () => {
     q(el, "[data-test=pair-submit]")!.click();
     await flush(el);
     expect(api.acceptDeviceJoinRequest).not.toHaveBeenCalled();
+    expect(text(el, "[data-test=pair-profile-error]")).toBe(t("devices.join_profile_required"));
   });
 
   it("puts a request-invalid refusal under the field its params name", async () => {
