@@ -4143,6 +4143,7 @@ BEGIN
         AND new.editor_id IS old.editor_id
         AND new.editor_version IS old.editor_version
         AND new.delivery_table_label IS old.delivery_table_label)
+    -- settled: party, bill number, bill name and editor may change (owner, 2026-11-04)
     -- A settled delivery without a party may change its destination alone until collected.
     OR (old.status = 'settled' AND new.status = 'settled'
         AND new.kitchen_ticketed IS old.kitchen_ticketed

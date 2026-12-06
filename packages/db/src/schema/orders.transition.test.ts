@@ -1085,8 +1085,11 @@ describe("working_orders state machine (enforce_transition)", () => {
       "-- settled: party, bill number, bill name and editor may change (owner, 2026-11-04)";
     const start = text.indexOf(anchor);
     expect(start).toBeGreaterThan(-1);
-    const next = text.indexOf("OR (", text.indexOf("OR (", start) + 1);
-    const branch = text.slice(start, next === -1 ? undefined : next);
+    const settled = text.indexOf("\n    OR (", start);
+    const next = text.indexOf("\n    OR (", settled + 1);
+    expect(settled).toBeGreaterThan(start);
+    expect(next).toBeGreaterThan(settled);
+    const branch = text.slice(settled, next);
     expect(columns).toContain("revision");
     for (const column of columns.filter(
       (c) => !["party_id", "bill_number", "bill_name", "editor_id", "editor_version"].includes(c),
