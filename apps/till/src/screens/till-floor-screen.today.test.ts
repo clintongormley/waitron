@@ -391,7 +391,7 @@ describe("till-floor-screen: dragging on today's plan", () => {
       .mockRejectedValueOnce({ code: "floor_plan.invalid", status: 400, field: "side" });
     const el = await mount([planned("t1", 2), planned("t2", 20)], api);
     for (const words of [
-      "Enter the seats for this merge",
+      "The number of seats for the joined tables is missing.",
       "Request unsuccessful, please try again.",
     ]) {
       await drop(el, { tableId: "t2", x: 5, y: 3, targetId: "t1" });

@@ -660,7 +660,7 @@ describe("till-floor-screen: Split tables… on a group", () => {
     expect(opened.strandsGuests(["c4"])).toBe(false);
   });
 
-  it("a merge.strands_party refusal shows under the list as the guests' tables", async () => {
+  it("a merge.strands_party refusal shows under the list with the reason the split was refused", async () => {
     const api = stubApi();
     api.splitOffToday.mockRejectedValueOnce({
       code: "merge.strands_party",
@@ -673,7 +673,7 @@ describe("till-floor-screen: Split tables… on a group", () => {
     await settle(el);
     expect(windowOf(el)).toBe(opened);
     await opened.updateComplete;
-    expect(pickError(el)).toBe("Leave one of the guests' tables");
+    expect(pickError(el)).toBe("This split would leave some guests without a table.");
     expect(footError(el)).toBe("");
     expect(floorRefusal(el)).toBeNull();
   });

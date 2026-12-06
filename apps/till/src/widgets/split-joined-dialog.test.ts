@@ -538,7 +538,7 @@ describe("on a group", () => {
     expect(pick(el).error).toBe("");
     await press(el);
     expect(seen.confirmed).toEqual([]);
-    expect(pick(el).error).toBe("Leave one of the guests' tables.");
+    expect(pick(el).error).toBe("This split would leave some guests without a table.");
     expect(foot(el).error).toBe("");
     expect(action(el).disabled).toBe(true);
     await choose(el, ["c3"]);
@@ -558,12 +558,12 @@ describe("on a group", () => {
     expect(seen.confirmed).toEqual([{ partIds: ["bar"], seats: 8 }]);
   });
 
-  it("shows a merge.strands_party refusal under the list as the guests' tables, until the choice changes, without disabling Split", async () => {
+  it("shows a merge.strands_party refusal under the list with the reason the split was refused, until the choice changes, without disabling Split", async () => {
     const el = await mountGroup();
     await choose(el, ["bar"]);
     el.refusal = { code: "merge.strands_party", field: "partIds" };
     await el.updateComplete;
-    expect(pick(el).error).toBe("Leave one of the guests' tables");
+    expect(pick(el).error).toBe("This split would leave some guests without a table.");
     expect(foot(el).error).toBe("");
     expect(action(el).disabled).toBe(false);
     await choose(el, ["c3"]);
@@ -599,7 +599,7 @@ describe("on a group", () => {
     expect(seatsField(el)!.label).toBe("Plazas para lo que queda");
     el.refusal = { code: "merge.strands_party", field: "partIds" };
     await el.updateComplete;
-    expect(pick(el).error).toBe("Deja una de las mesas de los clientes");
+    expect(pick(el).error).toBe("Esta separación dejaría a algunos clientes sin mesa.");
   });
 });
 
