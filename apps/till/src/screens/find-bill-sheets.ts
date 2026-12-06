@@ -1,13 +1,15 @@
 import { css, html, type TemplateResult } from "lit";
 import { ifDefined } from "lit/directives/if-defined.js";
 import {
+  addDecimal,
   calendarDateKey,
+  decimal,
   formatAbsoluteDate,
   formatMoney,
   formatRecentMinute,
 } from "@waitron/shared";
 import type { BillRow } from "../api/find-bill-types.js";
-import type { OpenInvoiceCorrection } from "../api/invoice-correction-types.js";
+import type { OpenInvoiceCorrection, WaitingCardRefund } from "../api/invoice-correction-types.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { menuSheetSectionHeadingStyles } from "@waitron/ui/src/components/wt-row-actions.js";
@@ -194,5 +196,22 @@ export function refundLines(
       reason: correction.reason,
     }),
     value: formatMoney(waiting ? correction.pending : correction.left, locale),
+  };
+}
+
+export const refundTotal = (refund: WaitingCardRefund) =>
+  addDecimal(decimal(refund.appliedAmount), decimal(refund.tipAmount));
+
+export function waitingRefundLines(
+  refund: WaitingCardRefund,
+  timeZone: string,
+): { label: string; value: string } {
+  const locale = currentLocale();
+  return {
+    label: fill(t("find_page.refund_row_card_waiting"), {
+      invoice: refund.invoiceNumber,
+      when: formatRecentMinute(refund.createdAt, locale, { timeZone }),
+    }),
+    value: formatMoney(refundTotal(refund), locale),
   };
 }

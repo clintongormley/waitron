@@ -1801,7 +1801,7 @@ it("lists the refunds under way in a lifted strip whose sheet opens the one chos
     chevron: true,
   });
   const opened = vi.fn();
-  el.addEventListener("find-correction-open", opened);
+  el.addEventListener("find-refund-open", opened);
   await userEvent.click(button);
   expect(opened.mock.calls[0]![0].detail).toEqual({ saleId: "sale-1" });
   expect(isOpen(strip)).toBe(false);
@@ -1814,13 +1814,15 @@ const waitingRefund = (patch: Record<string, unknown> = {}) => ({
   state: "pending",
   appliedAmount: "10.00",
   tipAmount: "1.50",
-  createdAt: "2026-10-15T12:00:00Z",
+  createdAt: "2026-10-16T08:30:00Z",
   completedAt: null,
   invoiceNumber: "T/0020",
   ...patch,
 });
 
 it("counts card refunds still waiting beside the corrections, and a refund's row opens its sale", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-10-20T12:00:00Z"));
   const { el } = await mount(findBillApi(undefined, [openCorrection()], [waitingRefund()]));
   await ready(el);
   const strip = await vi.waitFor(() => {
@@ -1832,17 +1834,19 @@ it("counts card refunds still waiting beside the corrections, and a refund's row
   await openSheet(el, "refunds-strip");
   const row = el.shadowRoot!.querySelector<HTMLElement>('[data-refund="refund-1"]')!;
   expect(menuRow(row)).toEqual({
-    label: "T/0020 · Waiting for the card company",
+    label: "T/0020 · 16 Oct 10:30 · Waiting for the card company",
     value: "€11.50",
     chevron: true,
   });
   const opened = vi.fn();
-  el.addEventListener("find-correction-open", opened);
+  el.addEventListener("find-refund-open", opened);
   await userEvent.click(row);
   expect(opened.mock.calls[0]![0].detail).toEqual({ saleId: "sale-20" });
 });
 
 it("says one card refund waits, in Spanish too, when no correction is under way", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-10-20T12:00:00Z"));
   const { el } = await mount(findBillApi(undefined, [], [waitingRefund()]));
   await ready(el);
   const strip = await vi.waitFor(() => {
@@ -1858,7 +1862,7 @@ it("says one card refund waits, in Spanish too, when no correction is under way"
   await el.updateComplete;
   await openSheet(el, "refunds-strip");
   expect(menuRow(el.shadowRoot!.querySelector('[data-refund="refund-1"]')!)).toEqual({
-    label: "T/0020 · Pendiente de la tarjeta",
+    label: "T/0020 · 16 oct 10:30 · Pendiente de la tarjeta",
     value: "11,50\u00a0€",
     chevron: true,
   });

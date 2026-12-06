@@ -288,7 +288,9 @@ from the button under the search. Choose **Any date** or choose **From / To** an
 dates. The buttons beside it show one
 person's sales or one kind, such as refunds. Above the sales, a strip counts the bills guests left
 without paying and the counter orders not yet finished: tap it and choose one to open it. Refunds not
-yet finished sit in a strip of their own above it: tap it and choose one to carry on.
+yet finished, and card refunds still waiting for the card company, sit in a strip of their own above
+it: tap it and choose one to carry on. Choosing a card refund opens its receipt's **Refund** window,
+where **Check again** asks the card company about it.
 
 On a handheld, tap a table shortcut beside **More** to open that table. Use the back arrow on the
 table order to return to **Find a bill**.
@@ -574,6 +576,9 @@ on:
 - **Stop here**, offered instead while money is left, keeps what has already been refunded and
   refunds no more.
 - **Cancel this refund** ends one that has refunded nothing.
+
+A card refund still waiting for the card company opens the receipt's **Refund** window instead:
+choose **Check again** there.
 
 ## Refund a card payment on a separate terminal {#separate-terminal}
 

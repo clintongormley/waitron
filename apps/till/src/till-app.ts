@@ -5770,7 +5770,7 @@ export class TillApp extends LitElement {
     this.givingBack = null;
   }
 
-  async #onFindCorrectionOpen(event: CustomEvent<{ saleId: string }>): Promise<void> {
+  async #onFindRefundOpen(event: CustomEvent<{ saleId: string }>): Promise<void> {
     if (this.drill?.kind !== "find-bill") return;
     this.#foundDeferred.selected();
     const { saleId } = event.detail;
@@ -5878,7 +5878,7 @@ export class TillApp extends LitElement {
         void this.#onFindBillOpen(event.detail.row.workingOrderId)}
       @find-bill-back=${() => this.#requestLeave(() => this.#onBackToCounter(true))}
       @find-transaction-open=${(event: CustomEvent<{ row: TransactionRow }>) => void this.#onFindTransactionOpen(event)}
-      @find-correction-open=${(event: CustomEvent<{ saleId: string }>) => void this.#onFindCorrectionOpen(event)}
+      @find-refund-open=${(event: CustomEvent<{ saleId: string }>) => void this.#onFindRefundOpen(event)}
     ></till-find-bill-screen>`;
   }
 

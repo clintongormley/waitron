@@ -1,7 +1,7 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles } from "@waitron/ui";
-import { addDecimal, decimal, formatAbsoluteDate, formatMoney } from "@waitron/shared";
+import { formatAbsoluteDate, formatMoney } from "@waitron/shared";
 import { actionChoiceStyles } from "@waitron/ui/src/components/wt-row-actions.js";
 import { choiceChip, choiceChipStyles } from "@waitron/ui/src/components/choice-chip.js";
 import type { TillApi } from "../api/client.js";
@@ -28,6 +28,8 @@ import {
   findBillSheetStyles,
   findBillStrip,
   refundLines,
+  refundTotal,
+  waitingRefundLines,
 } from "./find-bill-sheets.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-date-range-filter.js";
@@ -47,8 +49,6 @@ const presets = [
 ] as const;
 const kinds = ["any", "sale", "full-invoice", "corrective", "refund"] as const;
 const label = (key: string) => t(`find_page.${key}` as StringKey);
-const refundTotal = (refund: WaitingCardRefund) =>
-  addDecimal(decimal(refund.appliedAmount), decimal(refund.tipAmount));
 function validDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(`${value}T00:00:00Z`);
@@ -403,20 +403,15 @@ export class TillFindBillScreen extends LitElement {
                   findBillSheetRow(
                     refundLines(correction, timeZone),
                     this.busy,
-                    () => this.#emit("find-correction-open", { saleId: correction.saleId }),
+                    () => this.#emit("find-refund-open", { saleId: correction.saleId }),
                     { correction: correction.id },
                   ),
                 )}
                 ${waitingRefunds.map((refund) =>
                   findBillSheetRow(
-                    {
-                      label: fill(label("refund_row_card_waiting"), {
-                        invoice: refund.invoiceNumber,
-                      }),
-                      value: formatMoney(refundTotal(refund), currentLocale()),
-                    },
+                    waitingRefundLines(refund, timeZone),
                     this.busy,
-                    () => this.#emit("find-correction-open", { saleId: refund.saleId }),
+                    () => this.#emit("find-refund-open", { saleId: refund.saleId }),
                     { refund: refund.id },
                   ),
                 )}

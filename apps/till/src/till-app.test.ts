@@ -28818,7 +28818,7 @@ describe("A737 post-invoice refund integration", () => {
       await flush(el);
       vi.mocked(currentApi.getTransactionReceipt).mockClear();
 
-      emit(view, "find-correction-open", { saleId: "sale-1" });
+      emit(view, "find-refund-open", { saleId: "sale-1" });
       await vi.waitFor(() => expect(giveBack(el)).not.toBeNull());
       expect(currentApi.getTransactionReceipt).toHaveBeenCalledWith("sale-1", expect.anything());
       expect(ticket(el)).not.toBeNull();
