@@ -1548,8 +1548,11 @@ In the [manual follow-up](https://github.com/clintongormley/waitron/actions/runs
 jobs 44 and 12 took 44m03s and 40m07s. The next layout uses job 44's measured weights of 5,120.1
 seconds for `navigation-guard.ts` and 1,671.2 for `page-language.ts` to put them on separate jobs.
 The data-table range in job 12 splits before `willUpdate`. The report recorded 3,303.7 and 3,646.8
-worker-seconds on either side of that boundary. The 54-job layout has 34 ranges and 20 whole-file
-jobs. The manual timing check measures it against 40 minutes per UI job.
+worker-seconds on either side of that boundary. In the 54-job candidate, table ranges run in
+jobs 12 and 13, navigation runs alone in job 38, and page language runs in job 49. The manual
+timing check measures all UI jobs against 40 minutes. When refreshing the weights, run the sharder
+and check that the two files still run apart. Restoring both earlier weights put them together
+again in the 54-job matrix.
 
 **Refreshing the browser tables.** Download available reports from several runs into separate
 folders. Set `pkg` to `ui` or `ui-core` in the recipe you run from the repository root. Download
