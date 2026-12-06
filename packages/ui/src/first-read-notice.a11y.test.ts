@@ -1,5 +1,5 @@
 import { render } from "lit";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it } from "vitest";
 import { expectNoA11yViolations, mountThemed } from "./a11y-helpers.js";
 import { emptyReadMessage, emptyReadMessageStyles } from "./empty-read-message.js";
 import { firstReadNotice, firstReadNoticeStyles, listReadShapes } from "./first-read-notice.js";
@@ -41,13 +41,11 @@ it.each(["light", "dark"] as const)(
   },
 );
 
-it("lets staff retry a pending read from its waiting notice", async () => {
+it("keeps a pending read's retry outside the status announcement", async () => {
   const view = await mountThemed('<div class="first-content-read"></div>', "light");
   const styles = host.appendChild(document.createElement("style"));
   styles.textContent = firstReadNoticeStyles.cssText;
-  const retry = vi.fn();
-
-  render(firstReadNotice("waiting", copy, retry), view);
+  render(firstReadNotice("waiting", copy, { whileWaiting: () => {} }), view);
   const message = view.querySelector("[role=status]")!;
   const button = view.querySelector<HTMLElement>("[data-first-read-retry]");
 
@@ -56,7 +54,5 @@ it("lets staff retry a pending read from its waiting notice", async () => {
   expect(view.querySelector("[data-first-read-failed]")).toBeNull();
   expect(button?.textContent?.trim()).toBe(copy.retry);
   expect(message.contains(button)).toBe(false);
-  button!.click();
-  expect(retry).toHaveBeenCalledOnce();
   await expectNoA11yViolations(host);
 });

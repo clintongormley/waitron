@@ -6,7 +6,7 @@ import {
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { currentLocale, t } from "../i18n/t.js";
-import { firstReadFailed, type FirstReadView } from "../state/first-read.js";
+import type { FirstReadView } from "../state/first-read.js";
 
 const tillReadStyles = css`
   .first-floor-read {
@@ -137,10 +137,11 @@ export const firstReadNoticeStyles = [noticeStyles, tillReadStyles, emptyReadMes
 export function firstReadNotice(view: FirstReadView, retry?: () => void) {
   const stage =
     view === "box-unreachable" ? "unreachable" : view === "unreachable" ? "waiting" : view;
+  const action = view === "unreachable" && retry ? { whileWaiting: retry } : retry;
   return renderFirstReadNotice(
     typeof stage === "object" ? { failed: t(stage.failed) } : stage,
     { ...readStateCopy(currentLocale()), unreachable: t("offline.title") },
-    firstReadFailed(view) ? retry : undefined,
+    action,
   );
 }
 

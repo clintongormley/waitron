@@ -16,12 +16,27 @@ const copy = {
   retry: "Try again",
 };
 
-it("shows the supplied waiting copy and offers the supplied action only for a failure", async () => {
+it("keeps the failure retry out of the waiting notice", async () => {
   const view = await mount("<div></div>");
-  const retry = vi.fn();
-  render(firstReadNotice("waiting", copy, retry), view);
+  render(
+    firstReadNotice("waiting", copy, () => {}),
+    view,
+  );
   expect(view.querySelector("[role=status]")!.textContent).toContain(copy.waiting);
   expect(view.querySelector("[data-first-read-retry]")).toBeNull();
+});
+
+it("offers a retry during a wait when the caller asks for it", async () => {
+  const view = await mount("<div></div>");
+  const retry = vi.fn();
+  render(firstReadNotice("waiting", copy, { whileWaiting: retry }), view);
+  await userEvent.click(view.querySelector("[data-first-read-retry]")!);
+  expect(retry).toHaveBeenCalledOnce();
+});
+
+it("offers the supplied retry on a connection failure", async () => {
+  const view = await mount("<div></div>");
+  const retry = vi.fn();
   render(firstReadNotice("unreachable", copy, retry), view);
   expect(view.querySelector("[role=alert]")!.textContent).toContain(copy.connectionHint);
   await userEvent.click(view.querySelector("[data-first-read-retry]")!);
