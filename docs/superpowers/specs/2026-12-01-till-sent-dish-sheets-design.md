@@ -141,7 +141,8 @@ The sheet steps in place (a Back arrow at its top returns to the ⋮ sheet):
 **2026-12-06 (A1762 PR 5b-1, as built for tables):** Back on the answers is named for the dish and
 reopens the dish's ⋮ sheet; an answer shows its amount only where the till can know it (none for a
 dish under a held discount, in a set menu, on a bill with a whole-bill percentage discount, when
-a share is not whole cents, or when the bill's lines and its summary are not both at the revision the cancel's read names); after a changed read the sheet returns to the answers, its rows worked
+a share is not whole cents, or when the bill's lines and its summary are not both at the revision the cancel's read names); after a changed read the sheet returns to the answers (or closes, saying the dish changed, when
+the new read leaves nothing of the dish to cancel), its rows worked
 out again and each amount shown only where the bill's lines and its summary, read again, are at the
 revision the cancel's new read names. A refusal of the row's lines counts as a changed read only when
 the bill, read again, lists fewer of the row's dishes; otherwise the sheet stays as it was and says
@@ -149,6 +150,13 @@ only "Request unsuccessful, please try again." (§6 keeps the step for other ref
 phone A does. Two differences from the frames are kept: the rows have the shared sheet's line under
 every answer (A1798, #5111) where the frames draw one above, and How many's number is the shared
 `wt-count-row`'s 18 / 600 where phone A has 16.
+
+**2026-12-06 (A1762 PR 5b-2, as built for the Counter):** the Counter's × and Cancel on a sent dish
+open this sheet headed "Cancel {dish}", with no Back on its answers (the watcher's default for Q5);
+Escape or a tap outside closes it. Its amounts follow the same rule as a table's, from the Counter's
+own lines and discounts. A changed read, a refusal of the row's lines, or a refusal because someone
+else changed the order reads the order again and opens the sheet afresh on what is left. The old
+Cancel item window is gone.
 
 ### 3. Discount (owner approved phones 3 and 4)
 
