@@ -13,6 +13,12 @@ describe.each(["light", "dark"] as const)("wt-button a11y (%s theme)", (theme) =
     await expectNoA11yViolations(host);
   });
 
+  test("navigation in a primary button", async () => {
+    await mountThemed('<wt-button variant="primary" href="#account">Account</wt-button>', theme);
+    await expect.element(page.getByRole("link", { name: "Account" })).toBeVisible();
+    await expectNoA11yViolations(host);
+  });
+
   // wt-icon's SVG is aria-hidden and there's no text content, so without a forwarded aria-label
   // the button has no accessible name at all.
   test("icon-only button", async () => {

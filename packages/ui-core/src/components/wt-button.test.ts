@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 import { cleanup, host, mount } from "../test-helpers.js";
 import "./wt-button.js";
@@ -14,6 +14,67 @@ afterEach(cleanup);
 test("renders slotted content", async () => {
   const el = await mount("<wt-button>Pay</wt-button>");
   expect(el.textContent?.trim()).toBe("Pay");
+});
+
+test("focuses and follows a real link with Enter", async () => {
+  const el = await mount(
+    '<wt-button href="#account" aria-label="Account settings">Account</wt-button>',
+  );
+  const link = page.getByRole("link", { name: "Account settings" });
+  await expect.element(link).toHaveAttribute("href", "#account");
+  const anchor = el.shadowRoot!.querySelector("a")!;
+  expect(anchor.getAttribute("part")).toBe("button");
+  el.focus();
+  expect(el.shadowRoot!.activeElement).toBe(anchor);
+  const oldUrl = location.href;
+  try {
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => location.hash).toBe("#account");
+  } finally {
+    history.replaceState(null, "", oldUrl);
+  }
+});
+
+test("a disabled link announces its state and offers no address or click", async () => {
+  const el = await mount('<wt-button href="#account" disabled>Account</wt-button>');
+  const link = page.getByRole("link", { name: "Account" });
+  await expect.element(link).toHaveAttribute("aria-disabled", "true");
+  const anchor = el.shadowRoot!.querySelector("a")!;
+  expect(anchor.hasAttribute("href")).toBe(false);
+  const clicked = vi.fn();
+  el.addEventListener("click", clicked);
+  anchor.click();
+  expect(clicked).not.toHaveBeenCalled();
+});
+
+test.each(["primary", "secondary"])("a %s link paints like its button", async (variant) => {
+  const action = await mount(`<wt-button variant="${variant}">Account</wt-button>`);
+  const navigation = await mount(
+    `<wt-button variant="${variant}" href="#account">Account</wt-button>`,
+  );
+  const button = action.shadowRoot!.querySelector("button")!;
+  const link = navigation.shadowRoot!.querySelector("a")!;
+  expect(link).toBeInstanceOf(HTMLAnchorElement);
+  const paint = (el: HTMLElement) => {
+    const { backgroundColor, color, borderTopColor, textDecorationLine } = getComputedStyle(el);
+    return { backgroundColor, color, borderTopColor, textDecorationLine };
+  };
+  host.style.setProperty("--wt-tabs-sticky-height", "48px");
+  expect(getComputedStyle(link).scrollMarginBlockStart).toBe("48px");
+  expect(paint(link)).toEqual(paint(button));
+  await userEvent.hover(button);
+  const hovered = paint(button);
+  await userEvent.hover(link);
+  expect(paint(link)).toEqual(hovered);
+});
+
+test("a ghost link picks up its caller's hover fill", async () => {
+  const el = await mount('<wt-button variant="ghost" href="#account">Account</wt-button>');
+  const link = el.shadowRoot!.querySelector("a")!;
+  host.style.setProperty("--wt-action-hover", "rgb(12, 34, 56)");
+  expect(getComputedStyle(link).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+  await userEvent.hover(link);
+  expect(getComputedStyle(link).backgroundColor).toBe("rgb(12, 34, 56)");
 });
 
 test("defaults to the secondary variant", async () => {

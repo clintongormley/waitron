@@ -382,6 +382,29 @@ async function connectSumup(el: DashboardApp, providers: ReturnType<typeof vi.fn
   form.shadowRoot!.querySelector<HTMLElement>("[data-test=connect]")!.click();
 }
 
+it("follows the Card providers link in the dashboard with one history entry", async () => {
+  const { el } = await mountForCardSetup("/payments");
+  const link = await vi.waitFor(() => {
+    const anchor = el
+      .shadowRoot!.querySelector("dashboard-payments-screen")
+      ?.shadowRoot?.querySelector("[data-test=connect-provider]")
+      ?.shadowRoot?.querySelector("a[href]");
+    expect(anchor).toBeInstanceOf(HTMLAnchorElement);
+    return anchor!;
+  });
+  const push = vi.spyOn(history, "pushState");
+  try {
+    await userEvent.click(link);
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.querySelector("dashboard-modules-screen")).not.toBeNull(),
+    );
+    expect(location.pathname).toBe(FROM_READERS);
+    expect(push).toHaveBeenCalledTimes(1);
+  } finally {
+    push.mockRestore();
+  }
+});
+
 it("opens Card readers once a provider connects on Modules, when Card readers sent the person there", async () => {
   const { el, providers, availableReaders } = await mountForCardSetup(FROM_READERS);
   const modules = await vi.waitFor(() => {

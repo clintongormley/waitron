@@ -12,7 +12,7 @@ export type WtButtonShape = "default" | "round";
 
 @customElement("wt-button")
 export class WtButton extends LitElement {
-  // Delegates .focus() on the host to the inner <button> — a POS constantly needs to
+  // Delegates .focus() on the host to the inner control — a POS constantly needs to
   // programmatically focus a specific control (e.g. "focus the quantity field" after an action),
   // and without this the host absorbs the call while the inner control stays unfocused.
   static override shadowRootOptions = delegatesFocusShadowRootOptions;
@@ -24,7 +24,7 @@ export class WtButton extends LitElement {
         display: inline-block;
       }
 
-      button {
+      .control {
         display: inline-flex;
         align-items: center;
         justify-content: var(--wt-button-justify, center);
@@ -42,12 +42,17 @@ export class WtButton extends LitElement {
         font-weight: var(--wt-action-weight, var(--wt-font-weight-bold));
         font-size: var(--wt-action-font-size, inherit);
         text-align: var(--wt-action-text-align, center);
+        text-decoration: none;
         cursor: pointer;
         background: var(--wt-action-background, var(--wt-color-surface));
         color: var(--wt-action-text, var(--wt-color-text));
       }
 
-      button:is(:hover, :active):enabled:not([aria-disabled="true"]) {
+      a.control {
+        scroll-margin-block-start: var(--wt-tabs-sticky-height);
+      }
+
+      .control:is(:hover, :active):is(:enabled, :any-link):not([aria-disabled="true"]) {
         --wt-action-background: var(--wt-action-hover);
       }
 
@@ -60,60 +65,62 @@ export class WtButton extends LitElement {
         color: var(--wt-action-danger-text, currentColor);
       }
 
-      button:disabled,
-      button[aria-disabled="true"] {
+      .control:disabled,
+      .control[aria-disabled="true"] {
         ${disabledStyles}
       }
 
-      :host([variant="secondary"]) button:hover:enabled:not([aria-disabled="true"]),
-      :host([variant="ghost"]) button:hover:enabled:not([aria-disabled="true"]) {
+      :host([variant="secondary"])
+        .control:hover:is(:enabled, :any-link):not([aria-disabled="true"]),
+      :host([variant="ghost"]) .control:hover:is(:enabled, :any-link):not([aria-disabled="true"]) {
         border-color: var(--wt-action-border-color, var(--wt-color-primary-text));
       }
 
-      :host([size="sm"]) button {
+      :host([size="sm"]) .control {
         min-height: var(--wt-space-6);
         padding: var(--wt-space-1) var(--wt-space-3);
         font-size: var(--wt-font-size-sm);
       }
 
-      :host([size="lg"]) button {
+      :host([size="lg"]) .control {
         min-height: calc(var(--wt-tap-min) * 1.4);
         padding: var(--wt-space-3) var(--wt-space-5);
         font-size: var(--wt-font-size-lg);
       }
 
-      :host([variant="primary"]) button {
+      :host([variant="primary"]) .control {
         background: var(--wt-action-background, var(--wt-color-primary));
         color: var(--wt-action-text, var(--wt-color-on-primary));
       }
 
-      :host([variant="secondary"]) button {
+      :host([variant="secondary"]) .control {
         background: var(--wt-action-background, var(--wt-color-surface));
         color: var(--wt-action-text, var(--wt-color-text));
         border-color: var(--wt-action-border-color, var(--wt-color-border));
       }
 
-      :host([variant="danger"]) button {
+      :host([variant="danger"]) .control {
         background: var(--wt-action-background, var(--wt-color-danger));
         color: var(--wt-action-danger-text, var(--wt-color-on-danger));
       }
 
-      :host([variant="primary"]) button:hover:enabled:not([aria-disabled="true"]) {
+      :host([variant="primary"])
+        .control:hover:is(:enabled, :any-link):not([aria-disabled="true"]) {
         background: var(--wt-action-hover, var(--wt-color-primary-hover));
         opacity: 1;
       }
 
-      :host([variant="danger"]) button:hover:enabled:not([aria-disabled="true"]) {
+      :host([variant="danger"]) .control:hover:is(:enabled, :any-link):not([aria-disabled="true"]) {
         background: var(--wt-action-hover, var(--wt-color-danger-hover));
         opacity: 1;
       }
 
-      :host([variant="ghost"]) button {
+      :host([variant="ghost"]) .control {
         background: var(--wt-action-background, transparent);
         color: var(--wt-action-text, var(--wt-color-text));
       }
 
-      :host([variant="link"]) button {
+      :host([variant="link"]) .control {
         padding-inline: 0;
         background: var(--wt-action-background, transparent);
         color: var(--wt-action-text, var(--wt-color-primary-text));
@@ -122,11 +129,24 @@ export class WtButton extends LitElement {
       }
 
       @media (forced-colors: active) {
-        :host([variant="link"]) button {
+        a.control:any-link {
+          --wt-action-text: ButtonText;
+          --wt-action-danger-text: ButtonText;
+          --wt-action-border-color: ButtonBorder;
+          border-color: var(--wt-action-border-color);
+        }
+        a.control:any-link:hover {
+          --wt-action-border-color: Highlight;
+        }
+        :host(:not([variant="ghost"], [variant="link"])) a.control:any-link {
+          --wt-action-background: ButtonFace;
+          --wt-action-hover: ButtonFace;
+        }
+        :host([variant="link"]) .control {
           border-color: Canvas;
         }
-        :host([variant="link"]) button:disabled,
-        :host([variant="link"]) button[aria-disabled="true"] {
+        :host([variant="link"]) .control:disabled,
+        :host([variant="link"]) .control[aria-disabled="true"] {
           color: GrayText;
         }
         wt-spinner {
@@ -139,13 +159,15 @@ export class WtButton extends LitElement {
       }
 
       /* Final colours, so no fade on top. */
-      :host([variant="primary"][disabled]:not([loading])) button {
+      :host([variant="primary"][disabled]:not([loading])) button,
+      :host([variant="primary"]) a[aria-disabled="true"] {
         background: var(--wt-action-background, var(--wt-color-primary-disabled));
         color: var(--wt-action-text, var(--wt-color-on-primary-disabled));
         opacity: var(--wt-action-disabled-opacity, 1);
       }
 
-      :host([variant="danger"][disabled]:not([loading])) button {
+      :host([variant="danger"][disabled]:not([loading])) button,
+      :host([variant="danger"]) a[aria-disabled="true"] {
         background: var(--wt-action-background, var(--wt-color-danger-disabled));
         color: var(--wt-action-danger-text, var(--wt-color-on-danger-disabled));
         opacity: var(--wt-action-disabled-opacity, 1);
@@ -161,11 +183,11 @@ export class WtButton extends LitElement {
         --wt-spinner-track: var(--wt-color-spinner-track);
       }
 
-      :host([align="start"]) button {
+      :host([align="start"]) .control {
         justify-content: var(--wt-button-justify, flex-start);
       }
 
-      :host([shape="round"]) button {
+      :host([shape="round"]) .control {
         width: var(--wt-tap-min);
         min-width: var(--wt-tap-min);
         height: var(--wt-tap-min);
@@ -175,6 +197,7 @@ export class WtButton extends LitElement {
     `,
   ];
 
+  @property() href?: string;
   @property() icon = "";
   @property({ reflect: true }) variant: WtButtonVariant = "secondary";
   @property({ reflect: true }) size: WtButtonSize = "md";
@@ -186,7 +209,7 @@ export class WtButton extends LitElement {
    * it for what is happening ("Scanning…" / "Buscando…") in the screen's own language. */
   @property({ type: Boolean, reflect: true }) loading = false;
 
-  // Shadows the native ARIAMixin accessor so the value reaches the inner shadow <button> — the
+  // Shadows the native ARIAMixin accessor so the value reaches the inner control — the
   // element that is actually focusable and clickable. The host's own aria-label attribute (which
   // the native accessor would otherwise just read/write) never reaches an icon-only button's
   // accessible name on its own, since the host itself carries no interactive semantics.
@@ -210,9 +233,31 @@ export class WtButton extends LitElement {
     event.stopImmediatePropagation();
   }
 
+  private ignoreDisabledLink(event: MouseEvent): void {
+    event.stopImmediatePropagation();
+  }
+
   override render() {
+    const icon = this.icon ? html`<wt-icon name=${this.icon} size="lg"></wt-icon>` : nothing;
+    if (this.href != null) {
+      return html`
+        <a
+          class="control"
+          part="button"
+          href=${this.disabled ? nothing : this.href}
+          role=${this.disabled ? "link" : nothing}
+          aria-disabled=${this.disabled ? "true" : nothing}
+          aria-label=${this.ariaLabel ?? nothing}
+          @click=${this.disabled ? this.ignoreDisabledLink : nothing}
+        >
+          ${icon}
+          <slot></slot>
+        </a>
+      `;
+    }
     return html`
       <button
+        class="control"
         type="button"
         part="button"
         ?disabled=${this.disabled}
@@ -225,13 +270,7 @@ export class WtButton extends LitElement {
         aria-invalid=${this.ariaInvalid ?? nothing}
         @click=${this.ignoreWhileLoading}
       >
-        ${
-          this.loading
-            ? html`<wt-spinner size="lg" decorative></wt-spinner>`
-            : this.icon
-              ? html`<wt-icon name=${this.icon} size="lg"></wt-icon>`
-              : nothing
-        }
+        ${this.loading ? html`<wt-spinner size="lg" decorative></wt-spinner>` : icon}
         <slot></slot>
       </button>
     `;
