@@ -391,9 +391,9 @@ describe.each(["light", "dark"] as const)("till-menu-browser a11y (%s theme)", (
     );
     await search(el, "porridge");
     expect(groupHeadings(el)).toEqual(["Lunch (this menu)", "Brunch"]);
-    expect(el.shadowRoot!.querySelector('[data-menu="menu-lunch"] .empty')!.textContent).toBe(
-      "No products match in this menu",
-    );
+    expect(
+      el.shadowRoot!.querySelector('[data-menu="menu-lunch"] [role="status"]')?.textContent,
+    ).toBe("No products match in this menu");
     await expectNoA11yViolations(host);
   });
 

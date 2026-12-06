@@ -5,7 +5,6 @@ export const menuBrowserStyles = css`
   :host {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--wt-space-4);
     align-content: start;
   }
 
@@ -47,6 +46,14 @@ export const menuBrowserStyles = css`
     gap: var(--wt-space-4);
   }
 
+  [data-menu-head] + [data-menu-content] {
+    margin-block-start: var(--wt-space-4);
+  }
+
+  [data-menu-content]:has(> [data-region="results"]:first-child > .empty-read-message) {
+    margin-block-start: 0;
+  }
+
   [data-region="search"][inert],
   [data-menu-content][inert] {
     opacity: var(--wt-opacity-disabled);
@@ -77,15 +84,6 @@ export const menuBrowserStyles = css`
   section[data-menu] + section[data-menu] {
     padding-block-start: var(--wt-space-2);
     border-block-start: 1px solid var(--wt-color-border);
-  }
-
-  .empty {
-    color: var(--wt-color-text-muted);
-    font-size: var(--wt-font-size-sm);
-  }
-
-  .empty {
-    margin: 0;
   }
 
   .notice {

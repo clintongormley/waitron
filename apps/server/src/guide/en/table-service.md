@@ -761,7 +761,7 @@ cost. Tap the product to choose one and see its price.
 ## Find dishes on the menu {#till-menu}
 
 Type a dish's name in **Search the menu** to find it in the menu on screen and in the other menus
-on now. Clear the search to go back to where you were.
+on now. If no products match, change your search or clear it to go back to where you were.
 
 Tap a section to open it. Above its dishes, the path shows where you are: tap the house to go back
 to the start of the menu, or a section's name to go back to that section.

@@ -1,5 +1,6 @@
 import { css, unsafeCSS } from "lit";
 import { baseStyles } from "@waitron/ui";
+import { emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { billNoteMenuStyles } from "./bill-note-menu.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import { allergenChipStyles, dietBadgeStyles } from "./diet-badges.js";
@@ -11,6 +12,7 @@ import { setMenuTagStyles } from "./set-menu-presentation.js";
 
 export const basketStyles = [
   baseStyles,
+  emptyReadMessageStyles,
   nutritionIconStyles,
   setMenuTagStyles,
   dietBadgeStyles,
@@ -85,13 +87,6 @@ export const basketStyles = [
     .edits-paused {
       margin: 0;
       padding: var(--wt-space-2) var(--wt-space-4);
-      color: var(--wt-color-text-muted);
-      text-align: center;
-    }
-
-    .empty {
-      margin: 0;
-      padding: var(--wt-space-4);
       color: var(--wt-color-text-muted);
       text-align: center;
     }

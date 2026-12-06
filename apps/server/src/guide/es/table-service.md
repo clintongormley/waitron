@@ -814,7 +814,8 @@ cuestan las variantes. Toca el producto para elegir una y ver su precio.
 ## Buscar platos en la carta {#till-menu}
 
 Escribe el nombre de un plato en **Buscar en la carta** para encontrarlo en la carta en pantalla y
-en las demás cartas disponibles ahora. Borra la búsqueda para volver a donde estabas.
+en las demás cartas disponibles ahora. Si ningún producto coincide, cambia la búsqueda o bórrala
+para volver a donde estabas.
 
 Toca una sección para abrirla. Encima de sus platos, la ruta muestra dónde estás: toca la casa para
 volver al principio de la carta, o el nombre de una sección para volver a ella.

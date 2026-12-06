@@ -8,6 +8,7 @@ import {
 import "./modifier-picker.js";
 import "./order-kitchen-note.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
+import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import { counterBasketRows, counterRoundHeading } from "./counter-basket-rows.js";
 import type { SaveKitchenNoteDetail } from "./order-kitchen-note.js";
 import { billNoteMenu } from "./bill-note-menu.js";
@@ -572,9 +573,8 @@ export class TillBasket extends LitElement {
         : kitchenNote;
     const afterLines = billLabel ? kitchenNote : nothing;
     if (lines.length === 0) {
-      return html`${beforeLines} ${this.#pausedNote()}
-        <p class="empty">${t("basket.empty")}</p>
-        ${afterLines}`;
+      return html`${beforeLines} ${this.#pausedNote()} ${emptyReadMessage(t("basket.empty"))}
+      ${afterLines}`;
     }
     // The owner of `lineIndexes` hears of a change after this basket does, so a place the store no
     // longer has is skipped until it catches up.

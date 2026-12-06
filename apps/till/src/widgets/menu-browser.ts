@@ -1,4 +1,5 @@
 import "@waitron/ui/src/components/wt-input.js";
+import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import type { FirstReadView } from "../state/first-read.js";
 import type { LastOrders } from "../state/last-orders.js";
 import { LastOrdersRedraw, sectionMenuItemIds } from "./last-orders-tiles.js";
@@ -778,15 +779,19 @@ export class TillMenuBrowser extends LitElement {
       .filter((other) => other.found.length > 0);
     const tiles = (results: SearchResult[], menuId: string) =>
       menuGrid(results.map((result) => this.#resultTile(result, menuId)));
-    const empty = (text: string) => html`<p class="empty">${text}</p>`;
     let body: TemplateResult;
     if (otherMenus.length === 0)
-      body = found.length === 0 ? empty(t("menu.no_results")) : tiles(found, menu.id);
-    else if (found.length === 0 && others.length === 0) body = empty(t("menu.no_results_any_menu"));
+      body = found.length === 0 ? emptyReadMessage(t("menu.no_results")) : tiles(found, menu.id);
+    else if (found.length === 0 && others.length === 0)
+      body = emptyReadMessage(t("menu.no_results_any_menu"));
     else
       body = html`<section data-menu=${menu.id}>
           <h3>${t("menu.results_this_menu").replace("{menu}", () => menu.name)}</h3>
-          ${found.length === 0 ? empty(t("menu.no_results_this_menu")) : tiles(found, menu.id)}
+          ${
+            found.length === 0
+              ? emptyReadMessage(t("menu.no_results_this_menu"))
+              : tiles(found, menu.id)
+          }
         </section>
         ${others.map(
           (other) =>

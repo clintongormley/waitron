@@ -1823,7 +1823,7 @@ describe("till-menu-browser", () => {
         menu: group.dataset.menu!,
         heading: group.querySelector("h3")!.textContent!.trim(),
         names: names([...group.querySelectorAll<Button>("wt-button[data-kind]")]),
-        empty: group.querySelector(".empty")?.textContent?.trim() ?? null,
+        empty: group.querySelector('[role="status"]')?.textContent?.trim() ?? null,
       }));
     }
 
@@ -1836,8 +1836,14 @@ describe("till-menu-browser", () => {
       return found;
     }
 
-    const resultsText = (el: TillMenuBrowser) =>
-      root(el).querySelector('[data-region="results"]')!.textContent!;
+    const resultsStatus = (el: TillMenuBrowser) =>
+      root(el).querySelector('[data-region="results"] [role="status"]');
+
+    function searchResultsGap(el: TillMenuBrowser) {
+      const field = root(el).querySelector('[data-region="search"]')!;
+      const results = root(el).querySelector('[data-region="results"]')!;
+      return results.getBoundingClientRect().top - field.getBoundingClientRect().bottom;
+    }
 
     it("search never offers retained ended or future menus", async () => {
       const drinks = { ...drinksMenu(), orderable: false };
@@ -1886,12 +1892,21 @@ describe("till-menu-browser", () => {
       ]);
     });
 
-    it("says no menu has a match when none does", async () => {
-      const { el } = await served();
+    it.each([
+      { setup: "without a scale", weighs: false },
+      { setup: "with a scale", weighs: true },
+    ])("says no menu has a match $setup", async ({ weighs }) => {
+      const { el } = await served({ weighs });
       await search(el, "zzz");
       expect(groups(el)).toEqual([]);
       expect(entries(el, "results")).toEqual([]);
-      expect(resultsText(el)).toContain("No products match in any menu");
+      const status = resultsStatus(el)!;
+      expect(status.textContent).toBe("No products match in any menu");
+      expect(getComputedStyle(status).textAlign).toBe("center");
+      expect(searchResultsGap(el)).toBeCloseTo(0);
+
+      await search(el, "co");
+      expect(searchResultsGap(el)).toBeCloseTo(16);
     });
 
     it("draws one menu's results as before", async () => {
@@ -1903,8 +1918,9 @@ describe("till-menu-browser", () => {
         "Search results",
       );
       await search(el, "zzz");
-      expect(resultsText(el)).toContain("No products match");
-      expect(resultsText(el)).not.toContain("menu");
+      expect(resultsStatus(el)?.textContent).toBe("No products match");
+      expect(searchResultsGap(el)).toBeCloseTo(0);
+      expect(root(el).querySelector('[data-region="results"]')!.textContent).not.toContain("menu");
     });
 
     it("searches only the menus it is served", async () => {
