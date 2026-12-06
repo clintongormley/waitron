@@ -53,6 +53,7 @@ export class WtTopBar extends LitElement {
         --wt-action-text: var(--wt-color-primary-text);
         --wt-action-font-size: var(--wt-font-size-md);
         --wt-button-justify: start;
+        --wt-action-text-align: start;
         --wt-action-gap: var(--wt-space-1);
       }
 

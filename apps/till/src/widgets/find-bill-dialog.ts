@@ -120,6 +120,10 @@ export class TillFindBillDialog extends LitElement {
       wt-top-bar::part(back-label) {
         white-space: normal;
       }
+      /* The bar caps Back at a third of its width; in the pane the short title gives way instead. */
+      wt-dialog[data-pay-docked] wt-top-bar::part(back) {
+        max-inline-size: none;
+      }
     `,
   ];
 

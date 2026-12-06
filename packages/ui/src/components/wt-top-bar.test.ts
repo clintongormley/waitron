@@ -161,3 +161,28 @@ test("removing the subtitle leaves no subtitle line", async () => {
   await (bar as WtTopBar).updateComplete;
   expect(bar.shadowRoot!.querySelector(".subtitle")).toBeNull();
 });
+
+test("a Back label wrapped onto several lines starts each line beside the chevron", async () => {
+  await page.viewport(390, 844);
+  const wrap = document.createElement("style");
+  wrap.textContent = "wt-top-bar::part(back-label) { white-space: normal; }";
+  document.head.append(wrap);
+  try {
+    const element = await mountThemed(
+      `<wt-top-bar heading="Efectivo" subtitle="Lucía" back-label="Volver al mostrador"></wt-top-bar>`,
+      "light",
+    );
+    const label = element.shadowRoot!.querySelector<HTMLElement>(".back-label")!;
+    const range = document.createRange();
+    range.selectNodeContents(label);
+    const lines = [...range.getClientRects()];
+    expect(lines.length).toBeGreaterThan(1);
+    const chevron = element.shadowRoot!.querySelector("wt-icon")!.getBoundingClientRect();
+    for (const line of lines) {
+      expect(line.left - chevron.right).toBeGreaterThanOrEqual(0);
+      expect(line.left - chevron.right).toBeLessThan(6);
+    }
+  } finally {
+    wrap.remove();
+  }
+});

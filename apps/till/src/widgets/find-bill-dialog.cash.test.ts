@@ -278,6 +278,26 @@ describe("Find a bill: where the Cash screen sits", () => {
     }
   });
 
+  it("at 768 by 1024 in Spanish the pane keeps Back on one line beside the short title", async () => {
+    await pageAt(768, 1024);
+    try {
+      setLocale("es-ES");
+      const { el } = await mount();
+      await pressCollect(el);
+      const bar = root(el).querySelector<HTMLElement>("[data-cash-pay] wt-top-bar")!;
+      const label = bar.shadowRoot!.querySelector<HTMLElement>('[part="back-label"]')!;
+      const title = bar.shadowRoot!.querySelector<HTMLElement>('[part="heading"]')!;
+      expect(label.textContent).toBe(t("find_bill.title"));
+      expect(textRects(label)).toHaveLength(1);
+      const header = bar.shadowRoot!.querySelector("header")!.getBoundingClientRect();
+      const heading = title.getBoundingClientRect();
+      expect(heading.left + heading.width / 2).toBeCloseTo(header.left + header.width / 2, 0);
+      expect(label.getBoundingClientRect().right).toBeLessThanOrEqual(heading.left);
+    } finally {
+      await resetPage();
+    }
+  });
+
   it("on a 390 px phone the Cash screen fills the screen", async () => {
     await pageAt(390, 844);
     try {
