@@ -1533,8 +1533,10 @@ En un pedido presentado sin ticket, confirma el cobro de otro datáfono con **Pa
 
 **Una cuenta pagada de más.** Una cuenta puede recibir más de lo que suma, por ejemplo una
 aportación seguida de platos cobrados en una cuenta propia. Entonces indica cuánto de más y
-ofrece **Devolver 5,00 €**. La ventana se abre sobre la cuenta con el pago y el importe ya
-elegidos. Usa el botón o el gesto Atrás del navegador, **Cancelar** o Esc para volver a la cuenta.
+ofrece **Devolver 5,00 €**. Si ves la lista de pagos, elige un pago. La ventana de devolución
+sugiere un importe. Usa el botón o el gesto Atrás del navegador, **Cancelar** o Esc para
+volver a la cuenta o a la lista de pagos que está debajo. Cierra la lista o vuelve atrás otra vez
+para regresar a la cuenta o al pedido de mostrador.
 Elige otro pago si el cliente te lo pide. Si ningún pago sin documento propio admite la
 devolución, el punto de venta abre la devolución en el ticket o la factura de un pago que tenga uno.
 Si introduces más de lo pagado de más en la ventana de la cuenta, elige un motivo y confirma con

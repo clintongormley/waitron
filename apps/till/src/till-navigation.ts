@@ -33,8 +33,8 @@ export type PayChild =
   | "refund-acknowledgment";
 type PayChildStep = PayChild | "refund";
 type PayParent = [index: number, phase: PayPhase];
-type PayRoot = "pay" | "payments" | "refund";
-type PayPhase = PayRoot | "share" | PayChildStep | "split" | "receipt";
+type PayRoot = "pay" | "payments" | "refund" | "receipt";
+type PayPhase = PayRoot | "share" | PayChildStep | "split";
 
 function isPayChild(phase: string | null | undefined): phase is PayChildStep {
   return (
@@ -486,7 +486,7 @@ export class TillNavigation {
     const pay = this.#currentPay();
     if (!pay || !isPayChild(pay.phase)) return;
     if (phase === "refund" && this.#isDirectRefund(pay)) {
-      this.#retireDirectRefund(pay.parent);
+      this.#retirePayToOrder(pay.parent);
       return;
     }
     let retiring = pay.phase === phase;
@@ -636,7 +636,13 @@ export class TillNavigation {
     this.screen.closePayReceipt(next);
   }
 
-  #retireDirectRefund(parent: number): void {
+  retireCounterPayments(): void {
+    const pay = this.#currentPay();
+    if (pay?.phase === "payments" && pay.counterBill !== undefined)
+      this.#retirePayToOrder(pay.parent);
+  }
+
+  #retirePayToOrder(parent: number): void {
     this.#retirePay(parent);
     // The Counter tab can be the duplicate parent even when navigation did not record its step.
     const step = this.#step();
@@ -810,16 +816,16 @@ export class TillNavigation {
         }
       }
     }
-    // Forward can revisit a closed Refund while the order beneath it is still on screen.
+    // Forward can revisit a closed payment step while its order is still on screen.
     if (
       !pay &&
-      phase === "refund" &&
+      (phase === "refund" || phase === "receipt" || phase === "payments") &&
       step &&
       from?.epoch === step.epoch &&
       from.index === step.parent &&
       from.route === this.#route(undefined, null)
     ) {
-      this.#retireDirectRefund(step.parent);
+      this.#retirePayToOrder(step.parent);
       return;
     }
     const betweenPayScreens = phase === "pay" || phase === "split";

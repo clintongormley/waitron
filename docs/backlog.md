@@ -494,8 +494,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   [Design and box measurement](superpowers/specs/2026-12-01-a1761-pos-device-design.md).
 
 - **A1766. Back through till dialogs.** Give the remaining dialogs and full-screen pages their
-  own steps so Back closes the top one. The payments list from **Give back**, the **Refund**
-  windows from **Pay** and a refused dish move, the refund approval PIN prompt and the
+  own steps so Back closes the top one. The **Refund** windows from **Pay** and a refused dish
+  move, the refund approval PIN prompt and the
   historical acknowledgment in **Find a bill** still need their own steps.
   [Design](superpowers/specs/2026-12-01-till-browser-back-design.md)
 

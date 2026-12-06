@@ -120,6 +120,16 @@ interface ReceiptRefundTarget {
   workingOrderId: null;
   refundId: null;
   returnTo: "origin";
+  paymentOrder?: PayingOrder;
+}
+
+export function refundReceiptOf(open: BillPaying, payment: BillPaymentView): string | undefined {
+  if (
+    payment.saleId !== undefined &&
+    ((payment.hasTicket === true && open.printed !== true) ||
+      (payment.takenOffBy !== undefined && open.printed === true))
+  )
+    return payment.fullInvoiceSaleId ?? payment.saleId;
 }
 
 export function directBillRefund(
@@ -138,7 +148,21 @@ export function directBillRefund(
   if (balance.payments.some(({ refunds }) => refunds.some(({ state }) => state === "pending")))
     return { error: { code: "bill.refund_in_progress" } };
   if (overpaidOf(balance) === null) return { error: { code: "bill.not_overpaid" } };
-  if (pay.printed || balance.dayClosed) return undefined;
+  if (pay.printed || balance.dayClosed) {
+    const offered = balance.payments.filter((payment) => refundOffered(payment, balance.status));
+    const saleId = offered.length === 1 ? refundReceiptOf(pay, offered[0]!) : undefined;
+    return saleId === undefined
+      ? undefined
+      : {
+          receipt: {
+            saleId,
+            workingOrderId: null,
+            refundId: null,
+            returnTo: "origin",
+            paymentOrder: order,
+          },
+        };
+  }
   const payment = liveRefundPayments(balance)[0];
   if (payment === undefined) {
     const receipt = liveRefundPayments(balance, true)[0];

@@ -595,6 +595,7 @@ import {
   focusAfterRefundView,
   refundNoticeOf,
   refundBalance,
+  refundReceiptOf,
   readRefundBalance,
   renderBillRefunding,
   shownRefundOutcome,
@@ -5577,6 +5578,7 @@ export class TillApp extends LitElement {
       refundId: string | null;
       returnTo?: "origin";
       giveBack?: false;
+      paymentOrder?: PayingOrder;
     },
     cancellation?: CancellingItem | (() => boolean),
     fill?: GiveBackFill,
@@ -5634,6 +5636,8 @@ export class TillApp extends LitElement {
       } else {
         const result = await api.getTransactionReceipt(saleId, { signal: controller.signal });
         if (!current()) return;
+        if (row.paymentOrder)
+          this.#navigation.openPay(row.paymentOrder.billId, row.paymentOrder.surface, "receipt");
         this.result = result;
         this.#showTicket(workingOrderId ?? undefined, false, null, {
           kind: "invoice",
@@ -5825,6 +5829,8 @@ export class TillApp extends LitElement {
 
   #backToFindBill(): void {
     if (this.historicalReceipt === null) return;
+    if (this.#navigation.read("till-payment") === "receipt")
+      return this.#navigation.closePayReceipt(null);
     const toOrigin = this.historicalReceipt.returnTo === "origin";
     this.#cancelFindBillRead();
     this.historicalReceipt = null;
@@ -12407,13 +12413,14 @@ export class TillApp extends LitElement {
         }
         return;
       }
-      now = { ...now, openingRefund: false, paymentsOnly: true };
+      now = { ...now, openingRefund: false, paymentsOnly: true, refundExcess: true };
       this.billPaying = now;
     }
     if (balance === null || now.refusal !== null || this.billRefunding !== null) return;
+    if (order) this.#navigation.openPay(now.billId, now.surface, "payments");
     const offered = balance.payments.filter((payment) => refundOffered(payment, balance.status));
     if (offered.length === 1) this.#refundPayment(now, offered[0]!, excess);
-    else this.billPaying = { ...now, openingRefund: false, refundExcess: true };
+    else if (!order) this.billPaying = { ...now, openingRefund: false, refundExcess: true };
   }
 
   /** Persist the Counter basket before the payment window allocates its stored dishes. */
@@ -13801,12 +13808,8 @@ export class TillApp extends LitElement {
   }
 
   #refundPayment(open: BillPaying, payment: BillPaymentView, suggested: string | null): void {
-    if (
-      payment.saleId !== undefined &&
-      ((payment.hasTicket === true && open.printed !== true) ||
-        (payment.takenOffBy !== undefined && open.printed === true))
-    ) {
-      const saleId = payment.fullInvoiceSaleId ?? payment.saleId;
+    const saleId = refundReceiptOf(open, payment);
+    if (saleId !== undefined) {
       this.#requestLeave(() => this.#openReceiptFromPay(open, saleId));
       return;
     }
@@ -13990,6 +13993,10 @@ export class TillApp extends LitElement {
     else if (open.live)
       this.refundedOn = { id: result.refund.id, notice: refunded, current: open.live.current };
     if (open.surface === "counter" && result.balance.status === "settled") {
+      if (paying?.paymentsOnly && paying.refundExcess) {
+        this.#navigation.retireCounterPayments();
+        this.#closeBillPaying();
+      }
       if (!this.#hasLeftCounterOrder(open.billId, open.visit)) await this.#newSaleAfterSettled();
       return;
     }
