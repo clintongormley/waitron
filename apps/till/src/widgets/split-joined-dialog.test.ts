@@ -170,6 +170,9 @@ it("leaves the last unticked table disabled until staff untick another", async (
   await expect.element(last).toBeDisabled();
   expect(mark.getBoundingClientRect().width).toBe(22);
   expect(getComputedStyle(mark).backgroundColor).not.toBe(enabledFill);
+  const check = splitChoices(el)[1]!.nextElementSibling!.querySelector("wt-icon")!;
+  const primaryAction = action(el).renderRoot.querySelector("button")!;
+  expect(getComputedStyle(check).color).toBe(getComputedStyle(primaryAction).color);
   await second.click();
   await expect.element(last).toBeEnabled();
   expect(getComputedStyle(mark).backgroundColor).toBe(enabledFill);

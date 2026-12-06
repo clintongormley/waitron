@@ -58,7 +58,7 @@ export const choiceControlRowStyles = css`
     block-size: 22px;
     border: var(--wt-field-line-width-active) solid var(--wt-color-field-line);
     border-radius: calc(var(--wt-radius-sm) + var(--wt-field-line-width));
-    color: var(--wt-color-on-primary);
+    --wt-action-native-icon-color: var(--wt-color-on-primary);
   }
 
   input[type="radio"] + .choice-control-mark {
