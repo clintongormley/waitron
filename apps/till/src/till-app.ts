@@ -161,7 +161,7 @@ import { ChangedDishQuestion, type ChangedDishRequest } from "./state/changed-di
 import { checkWording, type CheckWording } from "./state/discount-check-words.js";
 import { cancelBelowPaidView, paidOn } from "./state/cancel-below-paid.js";
 import { cancelSheetView } from "./widgets/cancel-sheet-view.js";
-import { returnFocus } from "./widgets/return-focus.js";
+import { focusOutward, takesFocus } from "@waitron/ui/src/tabbable.js";
 import { isPermanentSaleRefusal } from "./state/meal-end-refusals.js";
 import type {
   Adjusting,
@@ -10098,16 +10098,22 @@ export class TillApp extends LitElement {
     await Promise.all([read, showing() ? this.#loadTabLines() : undefined]);
   };
 
-  /** Once the basket shows the order as it now is, focus goes back to the control that opened the
-   * Counter's Cancel sheet `open` while its dish is still listed. */
+  /** Once the basket shows the order as it now is, focus goes back to the Cancel of the dish the
+   * Counter's Cancel sheet `open` was for while the dish is still listed; otherwise, as `wt-dialog`
+   * does when what opened it is gone, to the first control outward from the till's page. */
   async #returnCounterFocus(open: CancellingItem): Promise<void> {
     await this.updateComplete;
     const screen = this.renderRoot.querySelector("till-counter-screen");
     await screen?.updateComplete;
-    await screen?.shadowRoot?.querySelector("till-basket")?.updateComplete;
+    const basket = screen?.shadowRoot?.querySelector("till-basket");
+    await basket?.updateComplete;
     if (this.cancellingItem !== null || this.#cancelItemRead !== undefined) return;
-    const kept = this.#itemCancellation.counterListed(open.billId, [open.lineId]).length > 0;
-    returnFocus(open.opener, kept, this.renderRoot);
+    const [listed] = this.#itemCancellation.counterListed(
+      open.billId,
+      open.lineIds ?? [open.lineId],
+    );
+    const control = listed === undefined ? null : (basket?.cancelControl(listed) ?? null);
+    if (control === null || !takesFocus(control)) focusOutward(this.renderRoot);
   }
 
   /** The counter's basket still holds the stored order it held when `open` was opened, at the same

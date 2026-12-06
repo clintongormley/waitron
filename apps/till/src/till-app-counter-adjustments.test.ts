@@ -2914,6 +2914,52 @@ describe("till-app: comping a stored counter order", () => {
       expect(first).toBeDefined();
       await expect.poll(() => holds(first, focused())).toBe(true);
     });
+
+    it("goes back to the same dish's Cancel when a row above it is gone after the cancel", async () => {
+      const bread = {
+        workingOrderLineId: "l-0",
+        productId: "pan",
+        quantity: "1.000",
+        product: product("pan", "Pan", "1.50"),
+      };
+      const sentBread = tabLine({
+        id: "l-0",
+        lineNo: 0,
+        name: "Pan",
+        productId: "pan",
+        unitPriceGross: "1.50",
+        sentAt: "2026-09-30T09:00:00.000Z",
+        firedAt: "2026-09-30T09:00:00.000Z",
+        state: "queued",
+      });
+      const withBread = (order: HeldOrder): HeldOrder => ({
+        ...order,
+        lines: [bread, ...order.lines],
+      });
+      const el = await retrieved({
+        getCancellation: vi.fn().mockResolvedValue(counterCancellationRead()),
+        cancelItem: vi.fn().mockResolvedValue({ revision: 5 }),
+        retrieveWorkingOrder: vi
+          .fn()
+          .mockResolvedValueOnce(withBread(heldOrder(4)))
+          .mockResolvedValue(heldOrder(5)),
+        getTabLines: vi
+          .fn()
+          .mockResolvedValueOnce({ ...listing(4), lines: [sentBread, ...listing(4).lines] })
+          .mockResolvedValue(listing(5)),
+      });
+      const opener = inBasket(el, '[data-cancel-line="1"]')!;
+      expect(opener.getAttribute("aria-label")).toContain("Croquetas");
+      await userEvent.click(page.elementLocator(opener));
+      await flush(el);
+      await expect.poll(() => cancelSheet(el)).not.toBeNull();
+      send(el);
+      await flush(el, 8);
+      expect(cancelSheet(el)).toBeNull();
+      const drawnAgain = inBasket(el, '[data-cancel-line="0"]')!;
+      expect(drawnAgain.getAttribute("aria-label")).toContain("Croquetas");
+      await expect.poll(() => basket(el).shadowRoot!.activeElement).toBe(drawnAgain);
+    });
   });
 
   it("opens the receipt once and lets the order go when a cancel closes a part-paid Counter order", async () => {

@@ -19,7 +19,6 @@ import type { DepartingBill } from "../widgets/unpaid-departure-dialog.js";
 import type { DialogRefusal } from "./bill-payment.js";
 import type { ListedDiscount } from "./cancel-below-paid.js";
 import type { DraftSync } from "./draft-sync.js";
-import type { FocusOpener } from "../widgets/return-focus.js";
 
 export interface Sent {
   session: number;
@@ -54,8 +53,6 @@ export interface CancellingItem {
   /** Staff already said, on the table screen, that the kitchen has started the dish. */
   preparationStarted?: true;
   amounts?: CancelAmounts;
-  /** On the Counter, the control that opened the sheet, which focus goes back to as it closes. */
-  opener?: FocusOpener;
   name: string;
   unitPrecision: number;
   session: number;

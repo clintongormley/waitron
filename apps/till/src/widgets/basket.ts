@@ -153,6 +153,13 @@ export class TillBasket extends LitElement {
     this.#pressedLine = null;
   };
 
+  /** The Cancel drawn for the sent dish, or the row of portions, holding line `lineId`. */
+  cancelControl(lineId: string): HTMLElement | null {
+    return this.renderRoot.querySelector<HTMLElement>(
+      `[data-cancel-dish~="${CSS.escape(lineId)}"]`,
+    );
+  }
+
   openLineDetails(line: OrderLine, { note = false }: { note?: boolean } = {}): void {
     if (!this.isConnected || !this.store.lines.includes(line)) return;
     this.#openModifierPicker(line);

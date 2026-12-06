@@ -32,7 +32,6 @@ import { refusalField } from "../widgets/adjustment-dialog.js";
 import { cancelLeft, type CancelAmounts, type CancelItemChoice } from "../state/cancel-answers.js";
 import type { GiveBackFill } from "../widgets/give-back-draft.js";
 import { approverRefusal } from "../widgets/supervisor-override-dialog.js";
-import { focusedControl, type FocusOpener } from "../widgets/return-focus.js";
 
 /** What a screen's `cancel-item` event names: the row to cancel, and what staff already said of it. */
 export type CancelItemDetail = Pick<
@@ -507,13 +506,12 @@ export class ItemCancellation {
   }
 
   /** The Counter's Cancel sheet for the sent dish or row `target`. `reopen`, after a refusal once the
-   * order is read again: the refusal to say, and the control that opened the sheet first. Reopened
+   * order is read again: the refusal to say. Reopened
    * on a dish with nothing left to cancel, it stays closed, saying the dish changed. */
   async openCounter(
     target: { lineId: string; lineIds?: string[]; name: string },
-    reopen?: { refusal: string; opener: FocusOpener | undefined },
+    reopen?: { refusal: string },
   ): Promise<void> {
-    const opener = reopen === undefined ? focusedControl() : reopen.opener;
     const billId = this.host.store.id;
     const revision = this.host.store.revision;
     if (!this.host.counterStillAdjustable({ orderId: billId, revision })) return;
@@ -565,7 +563,6 @@ export class ItemCancellation {
         refundableTenders: [],
         busy: false,
         refusal: reopen?.refusal ?? "",
-        ...(opener === undefined ? {} : { opener }),
       };
     } catch (error) {
       if (this.host.cancelItemRead === opening && this.cancellationCurrent(opening))
@@ -605,10 +602,7 @@ export class ItemCancellation {
     if (ids.length > 0)
       await this.openCounter(
         { lineId: ids[0]!, ...(ids.length > 1 ? { lineIds: ids } : {}), name: open.name },
-        {
-          refusal: refusal === "row" ? codeMessage(code) : (refusal.said ?? codeMessage(code)),
-          opener: open.opener,
-        },
+        { refusal: refusal === "row" ? codeMessage(code) : (refusal.said ?? codeMessage(code)) },
       );
     if (this.host.cancellingItem?.id === open.id) this.closeCancelItem();
     if (
