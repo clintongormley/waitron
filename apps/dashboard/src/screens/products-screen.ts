@@ -166,6 +166,7 @@ export class ProductsScreen extends LitElement {
     choices: () => this.#editorChoices(),
     clearError: () => this.#showError(null),
     readError: (error) => this.#showReadError(error),
+    unavailableFromAddress: (code) => this.#linkedProductUnavailable(code),
     refused: (error) => this.#showSaveRefusal(error),
     lateRefused: (_product, error) => this.#showSaveRefusal(error),
     opened: (productId, field) => this.#history.push({ productId, field }),
@@ -335,10 +336,17 @@ export class ProductsScreen extends LitElement {
       this.#linkedEditor = null;
       if (this.units.length && this.contentLanguages?.languages.length) this.#editor.openNew(null);
       else this.#history.close();
-    } else if (knowsEditorProduct(this.products, productId)) {
+    } else {
       this.#linkedEditor = null;
-      await this.#editor.openExisting(productId, field, { fromAddress: true });
+      if (knowsEditorProduct(this.products, productId))
+        await this.#editor.openExisting(productId, field, { fromAddress: true });
+      else this.#linkedProductUnavailable("product.not_found");
     }
+  }
+
+  #linkedProductUnavailable(code: string): void {
+    this.#showError(code);
+    this.#history.close({ replace: true });
   }
 
   #addProduct(categoryId: string | null): void {

@@ -1,5 +1,5 @@
 import { encodePathSegment, navigationGuardFor, type UrlStateController } from "@waitron/ui";
-import { dashboardPath } from "../navigation.js";
+import { dashboardPath, productAddress } from "../navigation.js";
 
 export interface ProductsEditorAddress {
   productId: string | null;
@@ -46,8 +46,12 @@ export class ProductsEditorHistory {
     const guard = navigationGuardFor(window);
     const url = new URL(guard?.href ?? location.href);
     const category = this.url.read("category");
-    url.pathname = `${dashboardPath.basePath}/products/${editorPath(address)}`;
-    if (category !== null) url.pathname += `/category/${encodePathSegment(category)}`;
+    if (address.productId === null) {
+      url.pathname = `${dashboardPath.basePath}/products/editor/new`;
+      if (category !== null) url.pathname += `/category/${encodePathSegment(category)}`;
+    } else {
+      url.pathname = `${dashboardPath.basePath}${productAddress(address.productId, category)}`;
+    }
     if (address.field) url.searchParams.set("field", address.field);
     else url.searchParams.delete("field");
     if (url.href === (guard?.href ?? location.href)) return;
@@ -76,11 +80,11 @@ export class ProductsEditorHistory {
     }
   }
 
-  close(): void {
+  close({ replace = false } = {}): void {
     this.#deferred = null;
     if (this.url.read("dashboard") !== "products") return;
     const address = this.#read();
-    if (address !== null && this.#owns(editorKey(address))) {
+    if (!replace && address !== null && this.#owns(editorKey(address))) {
       history.back();
     } else {
       void this.url.write({ product: null, editor: null }, true, ["field"]);
