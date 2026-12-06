@@ -252,8 +252,8 @@ function expectClear(panel: HTMLElement, row: HTMLElement) {
 }
 
 test.each([
-  { rowTop: 100, height: 200, side: "below", top: 208, bottom: 408, left: 670 },
-  { rowTop: 400, height: 200, side: "above", top: 192, bottom: 392, left: 670 },
+  { rowTop: 100, height: 200, side: "beside", top: 100, bottom: 300, left: 312 },
+  { rowTop: 400, height: 200, side: "beside", top: 352, bottom: 552, left: 312 },
   { rowTop: 200, height: 320, side: "beside", top: 200, bottom: 520, left: 312 },
   { rowTop: 200, height: 400, side: "beside", top: 152, bottom: 552, left: 312 },
 ] as const)(
@@ -267,7 +267,7 @@ test.each([
 );
 
 test.each([
-  { height: 200, side: "above", top: 352, bottom: 552, left: 670 },
+  { height: 200, side: "beside", top: 352, bottom: 552, left: 312 },
   { height: 550, side: "beside", top: 8, bottom: 552, left: 312 },
 ] as const)(
   "ends a $height px panel above the floor's gap, $side a row starting below the floor",
@@ -275,6 +275,34 @@ test.each([
     const { row, panel, show } = await rowPlacement(575, 40);
     expectPlacement(panel, show(height), expected);
     expect(panel.getBoundingClientRect().left).toBe(left);
+    expectClear(panel, row);
+  },
+);
+
+test("opens every step of a middle row beside it, so nothing moves between steps", async () => {
+  const { row, panel, show } = await rowPlacement(100);
+  const menu = show(150);
+  expectPlacement(panel, menu, { side: "beside", top: 100, bottom: 250 });
+  expect(panel.getBoundingClientRect().left).toBe(312);
+  expectClear(panel, row);
+  expectPlacement(panel, show(400, { place: menu!, same: false }), {
+    side: "beside",
+    top: 100,
+    bottom: 500,
+  });
+  expect(panel.getBoundingClientRect().left).toBe(312);
+  expectClear(panel, row);
+});
+
+test.each([
+  { rowTop: 400, side: "above", top: 192, bottom: 392 },
+  { rowTop: 100, side: "below", top: 208, bottom: 408 },
+] as const)(
+  "puts a panel $side a row at $rowTop with no room beside it where it fits",
+  async ({ rowTop, ...expected }) => {
+    const { row, panel, show } = await rowPlacement(rowTop, 100, 100);
+    expectPlacement(panel, show(200), expected);
+    expect(panel.getBoundingClientRect().left).toBe(670);
     expectClear(panel, row);
   },
 );
@@ -339,7 +367,7 @@ test.each([
     from: { side: "kept-top", top: 100, bottom: 400 },
     same: false,
     height: 200,
-    expected: { side: "above", top: 192, bottom: 392 },
+    expected: { side: "beside", top: 352, bottom: 552 },
   },
 ] as const)("$name", async ({ rowTop, from, same, height, expected }) => {
   const { row, panel, show } = await rowPlacement(rowTop);

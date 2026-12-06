@@ -133,6 +133,10 @@ describe("a table's sent dish moves station in a step sheet", () => {
     await openSentDetails(panelOf(el), "line-1");
     await flush(el);
     const more = panelOf(el).shadowRoot!.querySelector("li[data-open] [data-sent-more]")!;
+    // Until it is placed with its rows in, the sheet is unseen where it was first put.
+    await expect
+      .poll(() => more.shadowRoot!.querySelector("wt-step-sheet")!.hasAttribute("data-placing"))
+      .toBe(false);
     const dish = box(actionSheetPart(more.shadowRoot!, "sheet"));
     await userEvent.click(
       panelOf(el).shadowRoot!.querySelector<HTMLElement>("[data-sent-line-station]")!,

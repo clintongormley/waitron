@@ -237,6 +237,69 @@ describe("a table's sent dish cancels in a step sheet", () => {
     },
   );
 
+  // line-3 is a middle row, line-9 a low row whose every step would also fit above it.
+  it.each(["line-3", "line-9"])(
+    "opens the ⋮ sheet and every Cancel step of %s to its left, at one left edge, at 1280 × 800",
+    async (opened) => {
+      await page.viewport(1280, 800);
+      const reasons = ["Entry error", "Sold out", "Guest changed", "Not served", "Other"].map(
+        (name, i) => ({ ...cancelReason, id: `reason-${i}`, name }),
+      );
+      const ids = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `line-${n}`);
+      const el = await tableWithSentWine({
+        getTabLines: vi.fn().mockResolvedValue({
+          lines: ids.map((id, i) => ({ ...sentWine, id, lineNo: i + 1 })),
+          revision: 1,
+        }),
+        readCurrentOrders: vi.fn().mockResolvedValue({
+          ...orders,
+          ungrouped: ids.map((id, i) =>
+            row(id, "Vino", "1.000", {
+              lineNo: i + 1,
+              kitchen: { stationId: "kitchen", movable: true, state: "queued", firedAt: fired },
+            }),
+          ),
+        }),
+        listAdjustmentReasons: vi.fn().mockResolvedValue(reasons),
+      });
+      const foot = el
+        .shadowRoot!.querySelector("till-table-order-screen")!
+        .shadowRoot!.querySelector("[data-order-foot-bar]")!;
+      const lefts: number[] = [];
+      const expectLeft = async (step: string, panel: Element) => {
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        const box = panel.getBoundingClientRect();
+        const dish = panelOf(el)
+          .shadowRoot!.querySelector("li[data-open]")!
+          .getBoundingClientRect();
+        expect(box.right, `${step}: ${JSON.stringify({ box, dish })}`).toBeLessThanOrEqual(
+          dish.left,
+        );
+        expect(box.bottom, step).toBeLessThanOrEqual(foot.getBoundingClientRect().top);
+        lefts.push(box.left);
+      };
+      const more = (await openSentDetails(panelOf(el), opened)) as WtRowActions;
+      await expectLeft(
+        "menu",
+        more.shadowRoot!.querySelector("wt-step-sheet")!.shadowRoot!.querySelector(".sheet")!,
+      );
+      await userEvent.click(
+        panelOf(el).shadowRoot!.querySelector<HTMLElement>("li[data-open] [data-sent-line-void]")!,
+      );
+      await expect.poll(() => cancelSheet(el)).not.toBeNull();
+      await cancelSheet(el)!.updateComplete;
+      const panel = stepSheet(el).shadowRoot!.querySelector(".sheet")!;
+      await expectLeft("answers", panel);
+      await tapInSheet(el, '[data-answer="cancel.started_charge"]');
+      await expect
+        .poll(() => cancelSheet(el)!.shadowRoot!.querySelectorAll("[data-reason]").length)
+        .toBe(5);
+      await expectLeft("why", panel);
+      expect(new Set(lefts).size, JSON.stringify(lefts)).toBe(1);
+    },
+  );
+
   it("gives the dish's ⋮ sheet the order's Pay and Send to stay above", async () => {
     await page.viewport(1280, 800);
     const el = await tableWithSentWine();

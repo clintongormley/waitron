@@ -56,9 +56,9 @@ export interface MenuPanelFrom {
  * higher, the side above the trigger included. A panel's height is capped at the room from the edge
  * it is held by to the far margin.
  *
- * With a `clear` box, such as the row the trigger acts on, the panel keeps a gap from it: below it
- * where it fits, else above it, else beside it, ending a gap before its left edge with its top level
- * with the box's top, moved up only as far as it must be to fit. Continuing from above or below the
+ * With a `clear` box, such as the row the trigger acts on, the panel keeps a gap from it: beside it,
+ * ending a gap before its left edge with its top level with the box's top, moved up only as far as it
+ * must be to fit; with no room beside, above it where it fits, else below it. Continuing from above or below the
  * box, it stays on that side while it fits, else moves beside it, else to its other side;
  * continuing beside, it keeps its top, moved up only as far as it must be to fit. With no room
  * beside either, it is placed as without the box.
@@ -204,7 +204,7 @@ function placeClear(
         ? ["above", "beside", "below"]
         : from?.side === "below"
           ? ["below", "beside", "above"]
-          : ["below", "above", "beside"];
+          : ["beside", "above", "below"];
   const side = order.find((each) => room[each]);
   if (side === undefined) return undefined;
   const top =

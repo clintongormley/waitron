@@ -835,8 +835,8 @@ describe("continuing a menu sheet from its anchor", () => {
 
   it.each([
     { name: "a first row with room on neither side", rowTop: 290, rowBottom: 400, at: "beside" },
-    { name: "a low row", rowTop: 540, rowBottom: 640, at: "above" },
-    { name: "a row with room below it", rowTop: 100, rowBottom: 160, at: "below" },
+    { name: "a low row", rowTop: 540, rowBottom: 640, at: "beside" },
+    { name: "a middle row with room below it", rowTop: 100, rowBottom: 160, at: "beside" },
   ] as const)(
     "keeps the menu and every step after it $at $name, clear of the row and above Pay and Send",
     async ({ rowTop, rowBottom, at }) => {
@@ -861,11 +861,12 @@ describe("continuing a menu sheet from its anchor", () => {
   );
 
   /** A Cancel step of four answers on a 1280 × 800 till, open and settled below a dish's row from
-   * y 100 to 160 that it keeps clear of, its ⋮ 6 px above the row's bottom. */
+   * y 100 to 160 that it keeps clear of, its ⋮ 6 px above the row's bottom; the row spans the
+   * window, so the step has room neither above nor beside it. */
   async function clearedStep() {
     await page.viewport(1280, 800);
     const row = document.createElement("div");
-    row.style.cssText = "position: fixed; left: 873px; width: 395px; top: 100px; height: 60px";
+    row.style.cssText = "position: fixed; left: 0px; width: 1268px; top: 100px; height: 60px";
     const opener = document.createElement("button");
     opener.style.cssText = "position: fixed; width: 44px; height: 44px; right: 30px; top: 110px";
     const step = (await mount(
@@ -892,7 +893,7 @@ describe("continuing a menu sheet from its anchor", () => {
   it("is placed again when the row it keeps clear of is replaced, or taken away, while it is open", async () => {
     const { step } = await clearedStep();
     const lower = document.createElement("div");
-    lower.style.cssText = "position: fixed; left: 873px; width: 395px; top: 300px; height: 60px";
+    lower.style.cssText = "position: fixed; left: 0px; width: 1268px; top: 300px; height: 60px";
     host.append(lower);
     step.clear = lower;
     await step.updateComplete;
