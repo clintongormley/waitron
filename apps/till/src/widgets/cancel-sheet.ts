@@ -13,14 +13,13 @@ import type { CancelBelowPaidView } from "../state/cancel-below-paid.js";
 import {
   cancelAnswers,
   cancelCanRefund,
-  cancelFreeServed,
   cancelQuantityValue,
   cancelRemaining,
   consentKey,
+  type CancelAmounts,
   type CancelAnswer,
   type CancelAnswerFacts,
   type CancelItemChoice,
-  type CancelPrice,
 } from "../state/cancel-answers.js";
 import { cancelBelowPaid, cancelBelowPaidStyles } from "./cancel-below-paid.js";
 import { quantityText, trimQuantity } from "./dish-format.js";
@@ -32,6 +31,22 @@ type Step =
   | { kind: "answers" }
   | { kind: "reasons"; answer: CancelAnswer }
   | { kind: "few-words"; answer: CancelAnswer; reason: AdjustmentReason };
+
+/** The row the box is answering for: an answer by its place, a reason (`null` for No reason), or
+ * the few words' confirm. */
+type Tapped =
+  | { kind: "answer"; index: number }
+  | { kind: "reason"; reasonId: string | null }
+  | { kind: "few-words" };
+
+const NO_AMOUNTS: Pick<CancelAnswerFacts, "price" | "discounts" | "setMenuDishes"> = {
+  price: undefined,
+  discounts: [],
+  setMenuDishes: new Map(),
+};
+
+/** Every property `willUpdate`'s key reads: the key is rebuilt only when one of them changed. */
+const KEYED = ["lineId", "preparationStarted", "lineIds", "unitPrecision", "consent"] as const;
 
 /** Cancel… for one sent dish, as a step sheet: how many, "Has the kitchen started it?" where a paid
  * dish has to be asked first, the answers, then the reason where the answer takes one. One tap on an
@@ -71,11 +86,7 @@ export class TillCancelSheet extends LitElement {
   @property({ type: Boolean }) counter = false;
   /** Staff already said, on the till, that the kitchen has started the dish. */
   @property({ type: Boolean }) preparationStarted = false;
-  /** What the bill holds for the dish; no amounts without it. */
-  @property({ attribute: false }) price: CancelPrice | undefined = undefined;
-  /** The bill's held discounts. */
-  @property({ attribute: false }) discounts: CancelAnswerFacts["discounts"] = [];
-  @property({ attribute: false }) setMenuDishes: ReadonlyMap<string, unknown> = new Map();
+  @property({ attribute: false }) amounts: CancelAmounts | undefined = undefined;
   /** What Back is named for, on the answers; no Back there without it. */
   @property({ attribute: "back-label" }) backLabel = "";
   /** The control whose menu sheet this sheet continues, as `wt-step-sheet`'s. */
@@ -85,11 +96,11 @@ export class TillCancelSheet extends LitElement {
   @state() private started: boolean | null = null;
   @state() private note = "";
   @state() private sending = false;
-  /** The row the box is answering for. */
-  @state() private tapped: string | null = null;
+  @state() private tapped: Tapped | null = null;
   @state() private shownRefusal = "";
   @state() private shownRefusalField: TillCancelSheet["refusalField"] = null;
   #key?: string;
+  /** Outlives `tapped`, which clears once the box stops answering: a refusal can come after. */
   #sent?: { answer: CancelAnswer; reason?: AdjustmentReason };
 
   #busy(): boolean {
@@ -103,9 +114,7 @@ export class TillCancelSheet extends LitElement {
       consent: this.consent,
       refundAvailable: this.refundAvailable,
       preparationStarted: this.preparationStarted,
-      price: this.price,
-      discounts: this.discounts,
-      setMenuDishes: this.setMenuDishes,
+      ...(this.amounts ?? NO_AMOUNTS),
     };
   }
   #answers() {
@@ -134,6 +143,7 @@ export class TillCancelSheet extends LitElement {
     }
     if (changed.has("busy") && !this.busy) this.sending = false;
     if (!this.#busy()) this.tapped = null;
+    if (this.#key !== undefined && !KEYED.some((name) => changed.has(name))) return;
     const key = JSON.stringify([
       this.lineId,
       this.preparationStarted,
@@ -159,7 +169,7 @@ export class TillCancelSheet extends LitElement {
   #requestReasons(): void {
     if (this.reasons === null && !this.reasonsLoading) this.#emit("cancel-item-reasons");
   }
-  #send(row: string, answer: CancelAnswer, reason?: AdjustmentReason, note?: string): void {
+  #send(row: Tapped, answer: CancelAnswer, reason?: AdjustmentReason, note?: string): void {
     if (this.#busy()) return;
     this.sending = true;
     this.tapped = row;
@@ -178,10 +188,10 @@ export class TillCancelSheet extends LitElement {
       }),
     );
   }
-  #pickAnswer(answer: CancelAnswer, row: string): void {
+  #pickAnswer(answer: CancelAnswer, index: number): void {
     if (this.#busy()) return;
     if (answer.reason === "none") {
-      this.#send(row, answer);
+      this.#send({ kind: "answer", index }, answer);
       return;
     }
     this.step = { kind: "reasons", answer };
@@ -189,11 +199,11 @@ export class TillCancelSheet extends LitElement {
   }
   #pickReason(answer: CancelAnswer, reason: AdjustmentReason | null): void {
     if (this.#busy()) return;
-    if (reason === null) this.#send("no-reason", answer);
+    if (reason === null) this.#send({ kind: "reason", reasonId: null }, answer);
     else if (reason.noteRequired) {
       this.note = "";
       this.step = { kind: "few-words", answer, reason };
-    } else this.#send(`reason-${reason.id}`, answer, reason);
+    } else this.#send({ kind: "reason", reasonId: reason.id }, answer, reason);
   }
   #back(): void {
     if (this.#busy()) return;
@@ -231,8 +241,7 @@ export class TillCancelSheet extends LitElement {
     });
   }
 
-  #quantityLine() {
-    const remaining = cancelRemaining(this.#facts());
+  #quantityLine(remaining: string) {
     if (this.unitPrecision !== 0)
       return html`<p data-sheet-message data-whole-quantity>
         ${t("adjust.quantity")}: ${quantityText(remaining)}
@@ -253,12 +262,12 @@ export class TillCancelSheet extends LitElement {
     ></wt-count-row>`;
   }
   #answersStep() {
-    const { asksStarted, answers } = this.#answers();
+    const { asksStarted, answers, remaining, freeServed } = this.#answers();
     const busy = this.#busy();
-    const facts = this.#facts();
     const paid = this.#paid();
     const question = asksStarted && paid;
-    return html`${this.#quantityLine()}${
+    const tapped = busy ? this.tapped : null;
+    return html`${this.#quantityLine(remaining)}${
       question
         ? sentChangeQuestion(
             null,
@@ -277,7 +286,6 @@ export class TillCancelSheet extends LitElement {
         : answers.length === 0
           ? html`<p data-sheet-message data-unavailable>${t("cancel_item.unavailable")}</p>`
           : answers.map((answer, index) => {
-              const row = `answer-${index}`;
               const free = answer.free ?? [];
               return html`<wt-answer-row
                 data-answer=${answer.words}
@@ -294,15 +302,12 @@ export class TillCancelSheet extends LitElement {
                       : t(answer.does as StringKey)
                 }
                 amount=${this.#answerAmount(answer)}
-                ?busy=${busy && this.tapped === row}
-                @click=${() => this.#pickAnswer(answer, row)}
+                ?busy=${tapped?.kind === "answer" && tapped.index === index}
+                @click=${() => this.#pickAnswer(answer, index)}
               ></wt-answer-row>`;
             })
     }${
-      paid &&
-      !question &&
-      cancelCanRefund(facts) &&
-      cancelFreeServed(facts, { quantity: this.quantity })
+      paid && !question && cancelCanRefund(this.#facts()) && freeServed
         ? html`<p data-sheet-message data-free-served>${t("cancel_item.free_served")}</p>`
         : nothing
     }${
@@ -315,11 +320,14 @@ export class TillCancelSheet extends LitElement {
   override render() {
     const step = this.step;
     const busy = this.#busy();
+    const tapped = busy ? this.tapped : null;
+    const need =
+      step.kind !== "answers" && step.answer.reason === "required" ? "required" : "optional";
     const heading =
       step.kind === "answers"
         ? t("table.cancel_line")
         : step.kind === "reasons"
-          ? reasonStepHeading(step.answer.reason === "required" ? "required" : "optional")
+          ? reasonStepHeading(need)
           : t("cancel.few_words");
     const backLabel =
       step.kind === "answers"
@@ -351,13 +359,8 @@ export class TillCancelSheet extends LitElement {
             ? reasonStep({
                 reasons: this.reasons === null ? null : voidReasons(this.reasons),
                 loading: this.reasonsLoading,
-                need: step.answer.reason === "required" ? "required" : "optional",
-                sending:
-                  busy && this.tapped?.startsWith("reason-")
-                    ? { reasonId: this.tapped.slice("reason-".length) }
-                    : busy && this.tapped === "no-reason"
-                      ? { reasonId: null }
-                      : null,
+                need,
+                sending: tapped?.kind === "reason" ? { reasonId: tapped.reasonId } : null,
                 pick: (reason) => this.#pickReason(step.answer, reason),
                 retry: () => {
                   if (busy) return;
@@ -371,14 +374,14 @@ export class TillCancelSheet extends LitElement {
                   step.answer.choice.outcome === "refund"
                     ? this.#answerLabel(step.answer)
                     : this.#named("cancel.confirm", ""),
-                busy: busy && this.tapped === "few-words",
+                busy: tapped?.kind === "few-words",
                 error: this.shownRefusalField === "note" ? this.shownRefusal : "",
                 input: (note) => {
                   if (this.#busy()) return;
                   this.note = note;
                   this.#clearRefusal("note");
                 },
-                send: (note) => this.#send("few-words", step.answer, step.reason, note),
+                send: (note) => this.#send({ kind: "few-words" }, step.answer, step.reason, note),
               })
       }${cancelBelowPaid(this.belowPaid, this.counter)}</wt-step-sheet
     >`;

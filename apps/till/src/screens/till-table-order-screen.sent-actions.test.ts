@@ -371,9 +371,11 @@ it("Cancel passes on what the bill holds for the dish, the bill's held discounts
   expect(seen.map((event) => event.detail)).toEqual([
     {
       lineId: "l-flan",
-      price: { totals: { "l-flan": "4.00" }, quantity: "2.000" },
-      discounts: [tenPercent],
-      setMenuDishes: new Map(),
+      amounts: {
+        price: { totals: { "l-flan": "4.00" }, quantity: "2.000" },
+        discounts: [tenPercent],
+        setMenuDishes: new Map(),
+      },
     },
   ]);
 });

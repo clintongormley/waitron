@@ -62,14 +62,10 @@ export async function sentFallbackFor(screen: TillTableOrderScreen): Promise<HTM
   return fallback!;
 }
 
-const CANCEL_AMOUNT_FACTS = new Set(["price", "discounts", "setMenuDishes"]);
-
 /** A `cancel-item` detail without the facts the Cancel sheet's amounts read, which
  * `till-table-order-screen.sent-actions.test.ts` checks on their own. */
 export function cancelAsked(detail: unknown): Record<string, unknown> {
-  return Object.fromEntries(
-    Object.entries(detail as Record<string, unknown>).filter(
-      ([key]) => !CANCEL_AMOUNT_FACTS.has(key),
-    ),
-  );
+  const asked = { ...(detail as Record<string, unknown>) };
+  delete asked.amounts;
+  return asked;
 }

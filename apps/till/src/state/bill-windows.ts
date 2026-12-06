@@ -13,7 +13,7 @@ import type { RefundableTender } from "../api/tender-refund-types.js";
 import type { BuiltInScreen } from "../built-in-screens.js";
 import type { GiveBackFill } from "../widgets/give-back-dialog.js";
 import type { AdjustKind, AdjustmentChoice, AdjustTarget } from "../widgets/adjustment-dialog.js";
-import type { CancelAnswerFacts, CancelItemChoice } from "./cancel-answers.js";
+import type { CancelAmounts, CancelItemChoice } from "./cancel-answers.js";
 import type { ApproverRefusal } from "../widgets/supervisor-override-dialog.js";
 import type { DepartingBill } from "../widgets/unpaid-departure-dialog.js";
 import type { DialogRefusal } from "./bill-payment.js";
@@ -52,9 +52,7 @@ export interface CancellingItem {
   lineIds?: string[];
   /** Staff already said, on the table screen, that the kitchen has started the dish. */
   preparationStarted?: true;
-  price?: CancelAnswerFacts["price"];
-  discounts?: CancelAnswerFacts["discounts"];
-  setMenuDishes?: CancelAnswerFacts["setMenuDishes"];
+  amounts?: CancelAmounts;
   name: string;
   unitPrecision: number;
   session: number;

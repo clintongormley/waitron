@@ -115,20 +115,26 @@ export function cancelRemaining(facts: CancelFacts): string {
 }
 
 /** Whether anything of the dish is left to cancel on a bill that can still change. */
-function cancellable(facts: CancelFacts): boolean {
+function cancellable(facts: CancelFacts, remaining: string): boolean {
   const context = facts.consent?.context;
   return (
     context !== undefined &&
     context.billStatus !== "abandoned" &&
-    compareDecimal(decimal(cancelRemaining(facts)), decimal("0")) > 0
+    compareDecimal(decimal(remaining), decimal("0")) > 0
   );
 }
 
-export function cancelOptions(facts: CancelFacts, draft: Quantity & Started): CancelOutcome[] {
-  if (!cancellable(facts)) return [];
+// Each `remaining` parameter is `cancelRemaining(facts)`, passed in by a caller that has it already.
+
+export function cancelOptions(
+  facts: CancelFacts,
+  draft: Quantity & Started,
+  remaining = cancelRemaining(facts),
+): CancelOutcome[] {
+  if (!cancellable(facts, remaining)) return [];
   if (cancelAsksPreparation(facts) && draft.preparationStarted === null) return [];
   if (facts.consent!.context.billStatus === "settled")
-    return cancelCanRefund(facts) && !cancelFreeServed(facts, draft)
+    return cancelCanRefund(facts) && !cancelFreeServed(facts, draft, remaining)
       ? ["keep_charge", "refund"]
       : ["keep_charge"];
   return cancelStarted(facts, draft) ? ["keep_charge", "remove_charge"] : ["remove_charge"];
@@ -155,8 +161,12 @@ export function cancelCanRefund(facts: CancelFacts): boolean {
 
 /** What a refund of the chosen quantity gives back, free items included; none for an invalid
  * quantity or a read with no filed value. */
-export function cancelRefundTotal(facts: CancelFacts, draft: Chosen): Decimal | undefined {
-  if (facts.consent === null || !cancelQuantityValid(facts, draft)) return undefined;
+export function cancelRefundTotal(
+  facts: CancelFacts,
+  draft: Chosen,
+  remaining = cancelRemaining(facts),
+): Decimal | undefined {
+  if (facts.consent === null || !cancelQuantityValid(facts, draft, remaining)) return undefined;
   const own = cancelRefundOf(
     facts.consent,
     facts.lineIds !== undefined,
@@ -166,18 +176,19 @@ export function cancelRefundTotal(facts: CancelFacts, draft: Chosen): Decimal | 
   if (own === undefined) return undefined;
   return sumDecimals([
     own,
-    ...cancelFreeBack(facts, draft).map((item) => decimal(item.refundAmount)),
+    ...cancelFreeBack(facts, draft, remaining).map((item) => decimal(item.refundAmount)),
   ]);
 }
 
 /** Whether the cancel takes every portion the dish has left. */
-export function cancelTakesAll(facts: CancelFacts, draft: Quantity): boolean {
+export function cancelTakesAll(
+  facts: CancelFacts,
+  draft: Quantity,
+  remaining = cancelRemaining(facts),
+): boolean {
   return (
-    cancelQuantityValid(facts, draft) &&
-    compareDecimal(
-      decimal(cancelQuantityValue(draft.quantity)),
-      decimal(cancelRemaining(facts)),
-    ) === 0
+    cancelQuantityValid(facts, draft, remaining) &&
+    compareDecimal(decimal(cancelQuantityValue(draft.quantity)), decimal(remaining)) === 0
   );
 }
 
@@ -186,17 +197,24 @@ export function cancelTakesAll(facts: CancelFacts, draft: Quantity): boolean {
 export function cancelFreeBack(
   facts: CancelFacts,
   draft: Chosen,
+  remaining = cancelRemaining(facts),
 ): NonNullable<CancellationRead["withFree"]> {
   const free = facts.consent?.withFree ?? [];
-  return free.length > 0 && draft.outcome === "refund" && cancelTakesAll(facts, draft) ? free : [];
+  return free.length > 0 && draft.outcome === "refund" && cancelTakesAll(facts, draft, remaining)
+    ? free
+    : [];
 }
 
 /** Whether the cancel would have to bring back a free item already served, which cannot come
  * back, so it gives no money back. */
-export function cancelFreeServed(facts: CancelFacts, draft: Quantity): boolean {
+export function cancelFreeServed(
+  facts: CancelFacts,
+  draft: Quantity,
+  remaining = cancelRemaining(facts),
+): boolean {
   return (
     (facts.consent?.withFree ?? []).some((item) => item.served === true) &&
-    cancelTakesAll(facts, draft)
+    cancelTakesAll(facts, draft, remaining)
   );
 }
 
@@ -211,13 +229,17 @@ export function cancelStarted(facts: CancelFacts, draft: Started): boolean {
   return facts.consent?.context.stage === "started" || draft.preparationStarted === true;
 }
 
-export function cancelQuantityValid(facts: CancelFacts, draft: Quantity): boolean {
+export function cancelQuantityValid(
+  facts: CancelFacts,
+  draft: Quantity,
+  remaining?: string,
+): boolean {
   const quantity = cancelQuantityValue(draft.quantity);
   if (facts.unitPrecision !== 0) return compareDecimal(decimal(quantity || "0"), decimal("0")) > 0;
   return (
     /^\d+$/.test(quantity) &&
     compareDecimal(decimal(quantity), decimal("0")) > 0 &&
-    compareDecimal(decimal(quantity), decimal(cancelRemaining(facts))) <= 0
+    compareDecimal(decimal(quantity), decimal(remaining ?? cancelRemaining(facts))) <= 0
   );
 }
 
@@ -238,6 +260,11 @@ export interface CancelAnswerFacts extends CancelFacts {
   discounts: readonly Pick<PendingDiscountView, "target">[];
   setMenuDishes: ReadonlyMap<string, unknown>;
 }
+
+/** What a cancel's amounts are worked out from; without it the answers show none. */
+export type CancelAmounts = Pick<CancelAnswerFacts, "discounts" | "setMenuDishes"> & {
+  price: CancelPrice;
+};
 
 export type CancelReasonNeed = "required" | "optional" | "none";
 
@@ -261,6 +288,10 @@ export interface CancelAnswers {
    * asked first and `answers` stays empty until it is answered. */
   asksStarted: boolean;
   answers: CancelAnswer[];
+  /** `cancelRemaining` of the facts. */
+  remaining: string;
+  /** `cancelFreeServed` of the facts and the quantity chosen. */
+  freeServed: boolean;
 }
 
 /** The answers Cancel… offers for one dish or one row, for the quantity chosen. */
@@ -268,8 +299,10 @@ export function cancelAnswers(facts: CancelAnswerFacts, draft: Quantity & Starte
   const answered = facts.preparationStarted ? true : draft.preparationStarted;
   const asks = cancelAsksPreparation(facts);
   const asksStarted = asks && answered === null;
-  if (!cancellable(facts)) return { asksStarted, answers: [] };
+  const remaining = cancelRemaining(facts);
   const quantity = cancelQuantityValue(draft.quantity);
+  const known = { remaining, freeServed: cancelFreeServed(facts, { quantity }, remaining) };
+  if (!cancellable(facts, remaining)) return { asksStarted, answers: [], ...known };
   const choice = (outcome: CancelOutcome, started: boolean | null) => ({
     lineId: facts.lineId,
     quantity,
@@ -278,7 +311,7 @@ export function cancelAnswers(facts: CancelAnswerFacts, draft: Quantity & Starte
     ...(asks && started !== null ? { preparationStarted: started } : {}),
   });
   if (facts.consent!.context.billStatus === "settled") {
-    if (asksStarted) return { asksStarted, answers: [] };
+    if (asksStarted) return { asksStarted, answers: [], ...known };
     const answers: CancelAnswer[] = [
       {
         words: "cancel_item.still_charge",
@@ -287,10 +320,12 @@ export function cancelAnswers(facts: CancelAnswerFacts, draft: Quantity & Starte
         choice: choice("keep_charge", answered),
       },
     ];
-    if (cancelOptions(facts, { quantity, preparationStarted: answered }).includes("refund")) {
+    if (
+      cancelOptions(facts, { quantity, preparationStarted: answered }, remaining).includes("refund")
+    ) {
       const chosen = { quantity, outcome: "refund" as const };
-      const free = cancelFreeBack(facts, chosen);
-      const amount = cancelRefundTotal(facts, chosen);
+      const free = cancelFreeBack(facts, chosen, remaining);
+      const amount = cancelRefundTotal(facts, chosen, remaining);
       answers.push({
         words: "cancel_item.refund",
         does: null,
@@ -303,9 +338,9 @@ export function cancelAnswers(facts: CancelAnswerFacts, draft: Quantity & Starte
         },
       });
     }
-    return { asksStarted, answers };
+    return { asksStarted, answers, ...known };
   }
-  const loses = billLoses(facts, quantity);
+  const loses = billLoses(facts, quantity, remaining);
   const lost = loses === undefined ? {} : { amount: loses };
   const startedCharge: CancelAnswer = {
     words: "cancel.started_charge",
@@ -324,6 +359,7 @@ export function cancelAnswers(facts: CancelAnswerFacts, draft: Quantity & Starte
   if (asksStarted)
     return {
       asksStarted,
+      ...known,
       answers: [
         {
           words: "table.sent_not_started",
@@ -337,9 +373,10 @@ export function cancelAnswers(facts: CancelAnswerFacts, draft: Quantity & Starte
       ],
     };
   if (cancelStarted(facts, { preparationStarted: answered }))
-    return { asksStarted, answers: [startedCharge, startedNoCharge] };
+    return { asksStarted, answers: [startedCharge, startedNoCharge], ...known };
   return {
     asksStarted,
+    ...known,
     answers: [
       {
         words: "cancel.off_bill",
@@ -357,9 +394,13 @@ export function cancelAnswers(facts: CancelAnswerFacts, draft: Quantity & Starte
  * still left (`line-cancel.ts`'s `taken`); a single line its total, or its share when that is whole
  * cents. None where a discount, a set menu or rounding would make the box's sum differ.
  */
-function billLoses(facts: CancelAnswerFacts, quantity: string): Decimal | undefined {
+function billLoses(
+  facts: CancelAnswerFacts,
+  quantity: string,
+  remaining: string,
+): Decimal | undefined {
   const price = facts.price;
-  if (price === undefined || !cancelQuantityValid(facts, { quantity })) return undefined;
+  if (price === undefined || !cancelQuantityValid(facts, { quantity }, remaining)) return undefined;
   const ids = facts.lineIds ?? [facts.lineId];
   const discounted = discountedLineIds(facts.discounts);
   if (
@@ -374,11 +415,12 @@ function billLoses(facts: CancelAnswerFacts, quantity: string): Decimal | undefi
   const totalOf = (id: string) => price.totals[id];
   if (facts.lineIds !== undefined) {
     const settled = facts.consent!.context.billStatus === "settled";
-    const left = facts.lineIds.filter((id) =>
-      cancelDishes({ ...facts, lineIds: [id] }).some(
-        (row) => compareDecimal(remainingOf(row, settled), decimal("0")) > 0,
-      ),
+    const open = new Set(
+      cancelDishes(facts)
+        .filter((row) => compareDecimal(remainingOf(row, settled), decimal("0")) > 0)
+        .map((row) => row.lineId),
     );
+    const left = facts.lineIds.filter((id) => open.has(id));
     const taken = left.slice(left.length - Number(quantity)).map(totalOf);
     if (taken.some((total) => total === undefined)) return undefined;
     return sumDecimals(taken.map((total) => decimal(total!)));

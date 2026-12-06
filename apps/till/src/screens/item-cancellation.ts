@@ -28,7 +28,7 @@ import { approverRefusal } from "../widgets/supervisor-override-dialog.js";
 /** What a screen's `cancel-item` event names: the row to cancel, and what staff already said of it. */
 export type CancelItemDetail = Pick<
   CancellingItem,
-  "lineId" | "lineIds" | "preparationStarted" | "price" | "discounts" | "setMenuDishes"
+  "lineId" | "lineIds" | "preparationStarted" | "amounts"
 >;
 
 type CancellationScope = Pick<
@@ -195,11 +195,7 @@ export class ItemCancellation {
         lineId,
         ...lineIds,
         ...(event.detail.preparationStarted ? { preparationStarted: true as const } : {}),
-        ...(event.detail.price === undefined ? {} : { price: event.detail.price }),
-        ...(event.detail.discounts === undefined ? {} : { discounts: event.detail.discounts }),
-        ...(event.detail.setMenuDishes === undefined
-          ? {}
-          : { setMenuDishes: event.detail.setMenuDishes }),
+        ...(event.detail.amounts === undefined ? {} : { amounts: event.detail.amounts }),
         name: line?.name ?? recorded?.name ?? "",
         unitPrecision: line?.unitPrecision ?? recorded?.unitPrecision ?? 0,
         consent,
@@ -501,9 +497,7 @@ export class ItemCancellation {
         if (consent.billId !== open.billId) return;
         // What the bill held for the dish was taken before this read; it may no longer hold.
         const kept: CancellingItem = { ...open };
-        delete kept.price;
-        delete kept.discounts;
-        delete kept.setMenuDishes;
+        delete kept.amounts;
         this.host.cancellingItem = {
           ...kept,
           id: ++this.host.cancelItems,

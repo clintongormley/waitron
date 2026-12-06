@@ -3203,10 +3203,14 @@ export class TillTableOrderScreen extends LitElement {
         ...lineIds,
         ...(started ? { preparationStarted: true } : {}),
         ...(dishes.every((dish) => dish !== undefined)
-          ? { price: cancelPrice(dishes, this.lines) }
+          ? {
+              amounts: {
+                price: cancelPrice(dishes, this.lines),
+                discounts: this.#shownBill?.discounts ?? [],
+                setMenuDishes: this.#menuDishes(),
+              },
+            }
           : {}),
-        discounts: this.#shownBill?.discounts ?? [],
-        setMenuDishes: this.#menuDishes(),
       } satisfies CancelItemDetail);
     } else {
       this.sentStationAsking = pending;

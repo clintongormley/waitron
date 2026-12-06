@@ -2,25 +2,16 @@ import { html, type TemplateResult } from "lit";
 import { styleMap } from "lit/directives/style-map.js";
 import type { Station } from "../api/kitchen-api.js";
 import { t } from "../i18n/t.js";
-import {
-  type OrderSheetInsets,
-  orderSheetPlacement,
-} from "../screens/table-action-panel-placement.js";
 import type { DishMove } from "../state/station-move-types.js";
+import { sentDishStep, type SentDishStep } from "./sent-dish-step.js";
 import { moveRefusalText } from "./station-choice-dialog.js";
 import "@waitron/ui/src/components/wt-answer-row.js";
 import "@waitron/ui/src/components/wt-step-sheet.js";
 
-export interface MoveStationSheetView {
+export interface MoveStationSheetView extends SentDishStep {
   open: DishMove;
   stations: readonly Station[];
   choose: (stationId: string) => void;
-  /** Back to the dish's ⋮ sheet. */
-  back: () => void;
-  dismiss: () => void;
-  /** The order column's, and the dish's ⋮, so the sheet opens where the dish's ⋮ sheet was. */
-  insets: OrderSheetInsets;
-  anchor: Element | null;
 }
 
 /** A table's sent dish moving station: the stations as answers, the one making it now ticked; one
@@ -30,7 +21,7 @@ export function moveStationSheet(view: MoveStationSheetView): TemplateResult {
   return html`<wt-step-sheet
     data-move-station-sheet
     open
-    style=${styleMap(orderSheetPlacement(view.insets))}
+    style=${styleMap(view.style)}
     .anchor=${view.anchor}
     heading=${t("table.move_station_heading")}
     back-label=${open.name}
@@ -67,28 +58,17 @@ export interface SentDishMoveStep {
   close: () => void;
 }
 
-/** The move step raised from a table's sent dish ⋮ sheet in `root`: Back reopens that sheet, and a
- * dismissal hands focus back to the dish's ⋮. */
+/** The move step raised from a table's sent dish ⋮ sheet in `root`, as {@link sentDishStep}. */
 export function sentDishMoveStep(root: ParentNode, step: SentDishMoveStep): TemplateResult {
   const { open } = step;
-  const screen = () => root.querySelector("till-table-order-screen");
-  const sentOrders = () => screen()?.shadowRoot?.querySelector("till-sent-orders");
   return moveStationSheet({
     open,
     stations: step.stations,
     choose: step.choose,
-    back: () => {
-      if (!step.showing() || open.busy) return;
-      step.close();
-      sentOrders()?.openMore(open.lineId)?.show();
-    },
-    // Taken off the page rather than closed, the step cannot give focus back itself.
-    dismiss: () => {
-      if (!step.showing()) return;
-      step.close();
-      sentOrders()?.openMore(open.lineId)?.focus();
-    },
-    insets: screen()?.orderSheetInsets ?? { start: 0, end: 0 },
-    anchor: sentOrders()?.openMore(open.lineId) ?? null,
+    ...sentDishStep(root, open.lineId, {
+      showing: step.showing,
+      close: step.close,
+      busy: open.busy,
+    }),
   });
 }
