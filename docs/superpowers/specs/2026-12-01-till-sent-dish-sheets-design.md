@@ -140,8 +140,8 @@ The sheet steps in place (a Back arrow at its top returns to the ⋮ sheet):
 
 **2026-12-06 (A1762 PR 5b-1, as built for tables):** Back on the answers is named for the dish and
 reopens the dish's ⋮ sheet; an answer shows its amount only where the till can know it (none for a
-dish under a held discount, in a set menu, on a bill with a whole-bill percentage discount, or when
-a share is not whole cents); after a changed read the sheet returns to the answers, its rows worked
+dish under a held discount, in a set menu, on a bill with a whole-bill percentage discount, when
+a share is not whole cents, or when the till does not hold the bill's summary at its lines' revision); after a changed read the sheet returns to the answers, its rows worked
 out again and each amount shown only where the bill's lines and its summary, read again, are at the
 revision the cancel's new read names. A refusal of the row's lines counts as a changed read only when
 the bill, read again, lists fewer of the row's dishes; otherwise the sheet stays as it was and says
